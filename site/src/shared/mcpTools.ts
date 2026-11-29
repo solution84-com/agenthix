@@ -16,7 +16,7 @@
  * Runtime adapters are responsible for translating to their own naming scheme.
  */
 
-import { FIND_TOOLS, PROPOSE_SKILL_TOOL, USE_TOOL, WORKFLOW_TOOL_NAMES } from '@agenthix/core'
+import { ATTACHMENT_COPY_TOOL, FIND_TOOLS, PROPOSE_SKILL_TOOL, USE_TOOL, WORKFLOW_TOOL_NAMES } from '@agenthix/core'
 import { ALL_RUNTIME_TOOL_NAMES } from './runtimeTools'
 
 // ── Tool registry (by domain) ─────────────────────────────────────────────────
@@ -80,6 +80,8 @@ export const SYSTEM_MCP_TOOLS = {
     LIST_ACTIVE_RUNS: 'list_active_runs',
     /** A run states what it achieved, at its end (workers and results spec, Results). */
     SET_RESULT:       'set_result',
+    /** A task's run asks another agent, read-only, in an agent conversation (the unit's agent conversations spec). */
+    ASK_AGENT:        'ask_agent',
   },
 
   /**
@@ -168,6 +170,14 @@ export const SYSTEM_MCP_TOOLS = {
   },
 
   /**
+   * A conversation's attachments (attachments spec section 6): copying one into the run's own place, its only tool on
+   * one. Always injected: hq reaches only the calling worker's conversation and place.
+   */
+  ATTACHMENT: {
+    ATTACHMENT_COPY: ATTACHMENT_COPY_TOOL,
+  },
+
+  /**
    * The tool search (ADR-0193): a run finds the tools it is not shown and calls them through use_tool, which the gate
    * decides as the tool it names. Always injected: searching grants nothing.
    */
@@ -190,12 +200,14 @@ export const ALWAYS_INJECTED_MCP_TOOLS: string[] = [
   SYSTEM_MCP_TOOLS.TASK.ADD_COMMENT,
   SYSTEM_MCP_TOOLS.TASK.RUN_TASK,
   SYSTEM_MCP_TOOLS.RUN.SET_RESULT,
+  SYSTEM_MCP_TOOLS.RUN.ASK_AGENT,
   SYSTEM_MCP_TOOLS.MEMORY.REMEMBER,
   SYSTEM_MCP_TOOLS.MEMORY.FORGET,
   SYSTEM_MCP_TOOLS.MEMORY.RECALL,
   ...Object.values(SYSTEM_MCP_TOOLS.WORKFLOW),
   ...Object.values(SYSTEM_MCP_TOOLS.KNOWLEDGE),
   ...Object.values(SYSTEM_MCP_TOOLS.SKILL),
+  ...Object.values(SYSTEM_MCP_TOOLS.ATTACHMENT),
   ...Object.values(SYSTEM_MCP_TOOLS.TOOL_SEARCH),
 ]
 

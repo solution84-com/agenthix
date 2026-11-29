@@ -77,7 +77,7 @@ function seal(plain) {
 let c = await p.conversation.findFirst({ where: { openedById: userId, home: 'PERSON', title: 'operator private conversation' } })
 if (!c) {
   c = await p.conversation.create({
-    data: { home: 'PERSON', openedById: userId, agentId: agent.id, title: 'operator private conversation', lastSeq: 1 },
+    data: { home: 'PERSON', openedById: userId, agentId: agent.id, title: 'operator private conversation', lastSeq: 1, members: { create: { personId: userId, role: 'ADMIN', addedById: userId } } },
   })
   await p.conversationMessage.create({
     data: {

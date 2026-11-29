@@ -1,11 +1,18 @@
 /**
- * Storage paths (ADR-0039)
- * ========================
+ * Storage paths (ADR-0039, adr-0199)
+ * ==================================
  * Nested storage keyed by immutable id. Ownership is encoded in the path and the
  * path is DERIVED from (ownerType, ownerId, workspaceId?) — never stored.
  *
- *   {STORAGE_ROOT}/{ownerType-plural}/{ownerId}/files
- *   {STORAGE_ROOT}/{ownerType-plural}/{ownerId}/workspaces/{workspaceId}
+ *   {STORAGE_ROOT}/{ownerType-plural}/{ownerId}/                 the place's folder: never mounted
+ *   ├── container/                                              the one storage bind, at /{plural}/{ownerId}
+ *   │   ├── files/  workspaces/{id}/  tasks/{id}/  members/{id}/  clones/{id}/
+ *   ├── knowledge/                                              protected: pages/, versions/
+ *   └── code/{workspaceId}/                                     protected: each repository's main
+ *
+ * Under `container/` is what every container of the owner gets, read-write; everything beside it is protected by never
+ * being mounted, and only the site writes it. A folder added later beside `container/` is protected by default, and
+ * inside it writable by every container of the owner: where it goes is a security decision.
  *
  * Names are display labels only (rename-safe). Owner is permanent (move-free).
  *
@@ -33,8 +40,6 @@ const PLURAL: Record<WorkspaceOwnerType, string> = {
   user: 'users',
 }
 
-const KNOWLEDGE_PLURAL: Record<KnowledgeOwnerType, string> = { ...PLURAL, org: 'org' }
-
 /** No leading dot, no separator: `.`, `..` and anything path-shaped are not ids. `projects/.` is every project's storage. */
 export const SAFE_ID = /^[A-Za-z0-9_][A-Za-z0-9._-]*$/
 
@@ -45,13 +50,60 @@ function assertSafeId(id: string): void {
   }
 }
 
-export function ownerDir(ownerType: WorkspaceOwnerType, ownerId: string): string {
+/** The writable half of a place's folder: the one thing any container is given of it (adr-0199). */
+export const PLACE_CONTAINER_FOLDER = 'container'
+
+/** Where one owner kind's places are, for a walk over every place on this site. */
+export function getOwnerKindDir(ownerType: WorkspaceOwnerType): string {
+  return ownerKindDirIn(getStorageRoot(), ownerType)
+}
+
+/** `getOwnerKindDir` under a storage root given by the caller. */
+export function ownerKindDirIn(root: string, ownerType: WorkspaceOwnerType): string {
+  return path.join(root, PLURAL[ownerType])
+}
+
+/**
+ * A place's whole folder (`projects/<id>/`, `users/<id>/`): never mounted into any container, so nothing a container
+ * writes runs through it, and the site may act on `knowledge/` and `code/` in it (storage spec section 9). Only the
+ * site's own whole-place work starts here: removing a place, listing the places it holds.
+ */
+export function placeDir(ownerType: WorkspaceOwnerType, ownerId: string): string {
+  return placeDirIn(getStorageRoot(), ownerType, ownerId)
+}
+
+/**
+ * The place's `container/` half: the source of the one storage bind every container of the owner gets, and the root
+ * every site walk inside agent-writable storage starts from (storage spec section 9, item 4). Inside a container it is
+ * the mount point itself, which cannot be moved or replaced from inside.
+ */
+export function placeContainerDir(ownerType: WorkspaceOwnerType, ownerId: string): string {
+  return placeContainerDirIn(getStorageRoot(), ownerType, ownerId)
+}
+
+/** `placeDir` under a storage root given by the caller: the root as Docker on this machine names it. */
+export function placeDirIn(root: string, ownerType: WorkspaceOwnerType, ownerId: string): string {
   assertSafeId(ownerId)
-  return path.join(getStorageRoot(), PLURAL[ownerType], ownerId)
+  return path.join(ownerKindDirIn(root, ownerType), ownerId)
+}
+
+/** `placeContainerDir` under a storage root given by the caller: the one bind's source as Docker is given it. */
+export function placeContainerDirIn(root: string, ownerType: WorkspaceOwnerType, ownerId: string): string {
+  return path.join(placeDirIn(root, ownerType, ownerId), PLACE_CONTAINER_FOLDER)
+}
+
+/**
+ * Where a container sees its place's `container/` half: the site path with the site root and `container/` removed,
+ * `/projects/<id>` or `/users/<id>`, unchanged from before the split so a harness's sessions, filed by working
+ * directory, still resume (ADR-0074). Every container-side path is built from this.
+ */
+export function placeMountPath(ownerType: WorkspaceOwnerType, ownerId: string): string {
+  assertSafeId(ownerId)
+  return `/${PLURAL[ownerType]}/${ownerId}`
 }
 
 export function locationDir(ref: LocationRef): string {
-  const base = ownerDir(ref.ownerType, ref.ownerId)
+  const base = placeContainerDir(ref.ownerType, ref.ownerId)
   if (ref.taskId) {
     // taskId and workspaceId are mutually exclusive — taskId takes precedence
     assertSafeId(ref.taskId)
@@ -78,26 +130,25 @@ export function getWorkspaceDir(ws: { ownerType: WorkspaceOwnerType; ownerId: st
 }
 
 /**
- * The code space (adr-0173): `{STORAGE_ROOT}/code/<projects|users>/<owner id>/<workspace id>/`, where a repository
- * workspace's `main` lives. Outside every owner's folder, so no container can write it or change the path to it: it
- * is mounted read-only at the workspace's usual place in the boundary, the commit helper is given it, and every git
- * command the site runs on the repository runs here.
+ * The code space (adr-0173, adr-0199): `{place}/code/<workspace id>/`, where a repository workspace's `main` lives.
+ * Beside the place's `container/`, never in it, so no container can write it or change the path to it: it is mounted
+ * read-only at the workspace's usual place in the boundary, the commit helper is given it, and every git command the
+ * site runs on the repository runs here.
  */
 export function getCodeDir(ws: { ownerType: WorkspaceOwnerType; ownerId: string; workspaceId: string }): string {
   assertSafeId(ws.workspaceId)
   return path.join(getCodeOwnerDir(ws.ownerType, ws.ownerId), ws.workspaceId)
 }
 
-/** One owner's folder in the code space, holding a folder per repository workspace. */
+/** One place's code space, holding a folder per repository workspace. */
 export function getCodeOwnerDir(ownerType: WorkspaceOwnerType, ownerId: string): string {
-  assertSafeId(ownerId)
-  return path.join(getStorageRoot(), 'code', PLURAL[ownerType], ownerId)
+  return path.join(placeDir(ownerType, ownerId), 'code')
 }
 
 /**
  * Where the site works on a copy of a boundary's files before putting a result back (adr-0173): turning a workspace
  * into a repository builds the repository here first, and backing `files/` up to GitHub makes its first push from
- * here. Site-only, beside the code space's owners, and on the same disk so a finished repository is renamed into place.
+ * here. Site-only, outside every place, and on the same disk so a finished repository is renamed into place.
  */
 export function getCodeWorkDir(): string {
   return path.join(getStorageRoot(), 'code', '.work')
@@ -109,33 +160,31 @@ export function getCodeWorkDir(): string {
  * it: visible to the project like everything else there, so someone who wants
  * something private works in their own storage instead.
  *
- * The run mounts the `members/` ROOT, exactly as it mounts the `tasks/` root, so
- * a person's area is a path inside the run's mounts rather than a bind of its
+ * It is a folder inside the place's one bind, as `tasks/` is, never a bind of its
  * own — which also keeps the mount set a function of the owner alone (ADR-0057).
  */
 export function getMemberDir(projectId: string, userId: string): string {
   assertSafeId(userId)
-  return path.join(ownerDir('project', projectId), 'members', userId)
+  return path.join(placeContainerDir('project', projectId), 'members', userId)
 }
 
 /**
- * An owner's knowledge root (agent knowledge spec, part 2, *Where it is stored*):
- * `{STORAGE_ROOT}/knowledge/<projects|users|org>/<id>`, holding `pages/` and
- * `versions/`. Outside the owner's folder on purpose: a run mounts that folder
- * whole, and Docker cannot leave one folder out of a bind, so knowledge lives
- * where no run reaches it and the only way to change it is the gate
- * (`../knowledge/gate.ts`). The organisation's id is always
- * `KNOWLEDGE_ORG_OWNER_ID`. A `knowledge/` folder left inside an owner's folder
- * by an older site is ignored, never converted.
+ * An owner's knowledge root (agent knowledge spec, part 2, *Where it is stored*), holding `pages/` and `versions/`:
+ * a place's is `{place}/knowledge/`, beside its `container/` and never mounted, so the only way to change it is the
+ * gate (`../knowledge/gate.ts`); the organisation's, which has no place, is `{STORAGE_ROOT}/knowledge/org/<id>`, and
+ * its id is always `KNOWLEDGE_ORG_OWNER_ID`.
  */
 export function getKnowledgeDir(ownerType: KnowledgeOwnerType, ownerId: string): string {
-  assertSafeId(ownerId)
-  return path.join(getStorageRoot(), 'knowledge', KNOWLEDGE_PLURAL[ownerType], ownerId)
+  if (ownerType === 'org') {
+    assertSafeId(ownerId)
+    return path.join(getStorageRoot(), 'knowledge', 'org', ownerId)
+  }
+  return path.join(placeDir(ownerType, ownerId), 'knowledge')
 }
 
-/** Every owner kind's folder under the knowledge root, for a walk over all owners (pruning). */
-export function getKnowledgeKindDir(ownerType: KnowledgeOwnerType): string {
-  return path.join(getStorageRoot(), 'knowledge', KNOWLEDGE_PLURAL[ownerType])
+/** Where the organisation's knowledge roots are, for a walk over every owner (pruning). A place's is in its folder. */
+export function getOrgKnowledgeKindDir(): string {
+  return path.join(getStorageRoot(), 'knowledge', 'org')
 }
 
 /** The pages themselves, in any sections: `pages/<sections…>/<page>.md`. */
@@ -149,34 +198,22 @@ export function knowledgeVersionsDir(owner: KnowledgeOwnerRef): string {
 }
 
 /**
- * Where an artefact lives: a file an agent produced for people to read back,
- * kept in the storage of the boundary the work was done for, because that is
- * who it is for. A sibling of `files/`, so a run reaches it the
- * same way it reaches the rest of that owner's storage, and hq serves it back
- * addressed by the boundary rather than by whichever agent happened to write it.
- *
- * Each artefact is one file directly in this directory — no folder per set —
- * and hq lists and reads it by its name, for the Artefacts tool and the link an
- * agent's reply makes to it.
- */
-export function getArtefactsDir(ownerType: WorkspaceOwnerType, ownerId: string): string {
-  return path.join(ownerDir(ownerType, ownerId), 'artefacts')
-}
-
-/**
- * A branch's copy in a boundary's `clones/`, read back from its path as this module builds it: the boundary's folder
- * and the copy's id, or null for any other path. What mounts a copy into a container mounts the boundary's folder and
- * finds the copy inside it, never the copy's own path, which runs through folders a container writes (adr-0173).
+ * A branch's copy in a place's `clones/`, read back from its path as this module builds it: the place's `container/`
+ * half and the copy's id, or null for any other path. What mounts a copy into a container mounts that `container/` and
+ * finds the copy inside it, never the copy's own path, which runs through folders a container writes (adr-0173), and
+ * never the place's folder, which holds `knowledge/` and `code/` (adr-0199).
  */
 export function boundaryCopyOf(dir: string): { boundary: string; copyId: string; containerRoot: string } | null {
   const rel = path.relative(getStorageRoot(), path.resolve(dir)).split(path.sep)
-  if (rel.length !== 4 || rel[2] !== 'clones' || !Object.values(PLURAL).includes(rel[0])) return null
-  const [plural, ownerId, , copyId] = rel
+  if (rel.length !== 5 || rel[2] !== PLACE_CONTAINER_FOLDER || rel[3] !== 'clones') return null
+  const [plural, ownerId, , , copyId] = rel
+  const ownerType = (Object.keys(PLURAL) as WorkspaceOwnerType[]).find(t => PLURAL[t] === plural)
+  if (!ownerType) return null
   try {
     assertSafeId(ownerId)
     assertSafeId(copyId)
   } catch {
     return null
   }
-  return { boundary: path.join(getStorageRoot(), plural, ownerId), copyId, containerRoot: `/${plural}/${ownerId}` }
+  return { boundary: placeContainerDir(ownerType, ownerId), copyId, containerRoot: placeMountPath(ownerType, ownerId) }
 }

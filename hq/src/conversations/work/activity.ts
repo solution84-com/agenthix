@@ -6,6 +6,7 @@
  * to those who may speak in it.
  */
 import { HttpError, prisma } from 'wasp/server'
+import { maySeeRecord, viewerFilter, type ViewerFilter } from '../members/reading'
 import { workLine, type TranscriptRow } from '@agenthix/core'
 import {
   OUTSTANDING_OPERATION_STATES,
@@ -27,8 +28,9 @@ import { contextUseByOperation } from './activityContext'
 import { mayAdministerPlace, type WorkflowPlace } from '../../workflows/placeAccess'
 import { usedSkillSteps } from '../../assets/conversation/usedSkillView'
 import { noteSkillUses, type RunPlace } from '../../assets/conversation/lastUsed'
-import { isProjectMember } from '../../projects/membership'
+import { isProjectMember, mayWorkInProject } from '../../projects/membership'
 import { mergeCardView } from '../../branches/mergeCardView'
+import { mayStopRefusal } from './runActs'
 import { packageCardView } from '../../branches/packageCardView'
 
 type Ctx = { user?: { id: string } | null }
@@ -82,14 +84,16 @@ async function workflowPlace(workflowId: string): Promise<WorkflowPlace | null> 
 }
 
 /** Each waiting operation's latest request for the person's okay, from its card: what would run and why. */
-async function requestsOf(conversationId: string, operationIds: string[], viewerId: string): Promise<Map<string, Request>> {
+async function requestsOf(conversationId: string, operationIds: string[], viewerId: string, shown?: ViewerFilter): Promise<Map<string, Request>> {
   if (operationIds.length === 0) return new Map()
   const cards = await prisma.conversationMessage.findMany({
     where: { conversationId, kind: 'APPROVAL_REQUEST', operationId: { in: operationIds } },
     orderBy: { seq: 'asc' },
   })
   const requests = new Map<string, Request>()
-  for (const card of cards.map(toMessageView)) {
+  for (const row of cards) {
+    if (shown && !shown.sees(row)) continue
+    const card = toMessageView(row)
     if (card.kind !== 'APPROVAL_REQUEST' || !card.operationId) continue
     const { what, title, reason, askedBy, workflow } = card.body
     // A workflow's card: its buttons are for the place's administrators only.
@@ -104,15 +108,17 @@ export const getConversationActivity = async (args: GetConversationActivityArgs,
   const userId = requireUser(context)
   const { ref, speakingRefusal } = await readConversationAs(args?.conversationId, userId)
 
-  const outstanding = await prisma.operation.findMany({
-    where: { conversationId: ref.id, state: { in: [...OUTSTANDING_OPERATION_STATES] }, ...showsInSheet },
+  // The one rule (members/reading.ts): the sheet lists only work this person may see.
+  const shown = await viewerFilter(ref.id, userId)
+  const outstanding = (await prisma.operation.findMany({
+    where: { conversationId: ref.id, state: { in: [...OUTSTANDING_OPERATION_STATES] }, ...showsInSheet, ...shown.where() },
     orderBy: { createdAt: 'desc' },
-  })
+  })).filter(row => shown.sees(row))
   const rows = outstanding
   const [tasks, contextUse, requests] = await Promise.all([
     taskFactsOf(rows.flatMap((r) => (r.kind === 'TASK' && r.taskId ? [r.taskId] : []))),
     contextUseByOperation(rows),
-    requestsOf(ref.id, outstanding.filter((r) => r.state === 'WAITING_FOR_APPROVAL').map((r) => r.id), userId),
+    requestsOf(ref.id, outstanding.filter((r) => r.state === 'WAITING_FOR_APPROVAL').map((r) => r.id), userId, shown),
   ])
   const boundaries = new Map<string, string>()
   const boundaryOf = async (type: 'user' | 'project' | null, id: string | null): Promise<string | null> => {
@@ -122,6 +128,13 @@ export const getConversationActivity = async (args: GetConversationActivityArgs,
     const name = await boundaryName(type, id)
     boundaries.set(`${type}:${id}`, name)
     return name
+  }
+
+  // Stop's own rule, per row: the rows are already only work this person may see. One project read per project.
+  const working = new Map<string, Promise<boolean>>()
+  const mayWork = (projectId: string, viewerId: string) => {
+    if (!working.has(projectId)) working.set(projectId, mayWorkInProject(projectId, viewerId))
+    return working.get(projectId)!
   }
 
   const views: ActivityRow[] = []
@@ -145,6 +158,8 @@ export const getConversationActivity = async (args: GetConversationActivityArgs,
       ...(row.state === 'WAITING_FOR_APPROVAL' ? await mergeCardView(row, userId) : {}),
       ...(row.state === 'WAITING_FOR_APPROVAL' ? await packageCardView(row, userId) : {}),
       runHref: runHrefOf({ runId: row.runId, sessionId: task ? task.sessionId : row.workerSessionId }, ref.id),
+      mayStop: (await mayStopRefusal(ref.home, row, true, userId, mayWork)) === null,
+      forPersonId: row.authorisedById,
     })
   }
   const canStop = speakingRefusal === null
@@ -176,7 +191,9 @@ async function runWork(siteId: string, runId: string, viewerId: string, place: R
 export const getOperationResult = async (args: GetOperationResultArgs, context: Ctx): Promise<OperationResultView> => {
   const userId = requireUser(context)
   const ref = await requireConversationReader(args?.conversationId, userId)
-  const row = await prisma.operation.findFirst({ where: { id: args.operationId, conversationId: ref.id } })
+  const found = await prisma.operation.findFirst({ where: { id: args.operationId, conversationId: ref.id } })
+  // Work this person may not see is answered as work that is not here.
+  const row = found && (await maySeeRecord(ref.id, found, userId)) ? found : null
   if (!row) throw new HttpError(404, 'That work is not in this conversation')
 
   const result = row.resultSummary ? openJson<OperationResult>(row.resultSummary) : null

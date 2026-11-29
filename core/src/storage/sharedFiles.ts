@@ -7,7 +7,11 @@
  * again before it writes, and writes only into this folder.
  */
 
-/** The folder of a place's files that holds what was shared in its conversations. */
+/**
+ * The folder of a place's files that holds what was shared in its conversations.
+ * @deprecated since 1.2; stops working in 3.0. Nothing replaces it: a person's photos and files are the
+ * conversation's attachments (`files/attachments.ts`).
+ */
 export const SHARED_FOLDER = 'Shared in conversations'
 
 /** The largest file one share takes, checked in the browser, by hq and by the site. */

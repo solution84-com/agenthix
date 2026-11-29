@@ -17,8 +17,9 @@
  * - **The target is contained to the storage root, symlinks resolved.** A
  *   target whose real path lands outside the root is refused, not unlinked.
  * - **Depth is checked as well.** The target must sit at least two segments
- *   below the root for an owner and three for a location, so no reading of a
- *   path can name the root or a whole owner-kind directory. Redundant with the
+ *   below the root for a whole place and four for a location (`projects/<id>/
+ *   container/files`), so no reading of a path can name the root, a whole
+ *   owner-kind directory, or a place's `container/` half. Redundant with the
  *   id rule by design: this is the guard whose failure is a lost disk.
  *
  * - **The walk never follows a link, and never trusts a path twice.** Agents
@@ -54,7 +55,7 @@ import {
   resolveContained,
 } from '../../agents/runtime/containedFile'
 import { describeLocation, locationFileError, parseParams, refuse } from './locationContainment'
-import { SAFE_ID, getCodeDir, getCodeOwnerDir, getKnowledgeDir, getStorageRoot, locationDir, ownerDir, type LocationRef } from './paths'
+import { SAFE_ID, getCodeDir, getStorageRoot, locationDir, placeContainerDir, placeDir, type LocationRef } from './paths'
 
 const METHOD = LOCATION_FILE_METHODS.removeLocation
 
@@ -80,7 +81,7 @@ const OUTSIDE = 'the path is outside the storage root'
 /** The directory to delete, or a refusal that names the location and nothing on disk. */
 function targetFor(loc: LocationRef, wholeOwner: boolean): string {
   try {
-    return wholeOwner ? ownerDir(loc.ownerType, loc.ownerId) : locationDir(loc)
+    return wholeOwner ? placeDir(loc.ownerType, loc.ownerId) : locationDir(loc)
   } catch {
     throw locationFileError('outside', METHOD, loc)
   }
@@ -96,23 +97,18 @@ export async function removeLocation(params: unknown): Promise<LocationRemoveRes
   }
 
   const target = targetFor(loc, !!wholeOwner)
+  // A whole place is its one folder: its `container/`, its knowledge and its code space go together (adr-0199).
   const removed = await removeTarget(loc, target, !!wholeOwner)
-  // A repository workspace's main lives in the code space (adr-0173), outside the owner's folder, and goes with it.
-  if (!wholeOwner) {
-    if (!loc.workspaceId || loc.taskId) return { removed }
-    const main = await removeTarget(loc, getCodeDir({ ownerType: loc.ownerType, ownerId: loc.ownerId, workspaceId: loc.workspaceId }), true)
-    return { removed: removed || main }
-  }
-  // An owner's knowledge and code space live outside its folder (so runs never mount them), and go with it.
-  const knowledge = await removeTarget(loc, getKnowledgeDir(loc.ownerType, loc.ownerId), true)
-  const code = await removeTarget(loc, getCodeOwnerDir(loc.ownerType, loc.ownerId), true)
-  return { removed: removed || knowledge || code }
+  if (wholeOwner || !loc.workspaceId || loc.taskId) return { removed }
+  // A repository workspace's main lives in the place's code space, beside `container/`, and goes with it.
+  const main = await removeTarget(loc, getCodeDir({ ownerType: loc.ownerType, ownerId: loc.ownerId, workspaceId: loc.workspaceId }), true)
+  return { removed: removed || main }
 }
 
 async function removeTarget(loc: LocationRef, target: string, wholeOwner: boolean): Promise<boolean> {
   const root = getStorageRoot()
   const depth = path.relative(root, target).split(path.sep).filter(Boolean).length
-  if (depth < (wholeOwner ? 2 : 3)) throw locationFileError('outside', METHOD, loc)
+  if (depth < (wholeOwner ? 2 : 4)) throw locationFileError('outside', METHOD, loc)
 
   try {
     const { realRoot, realTarget } = await resolveContained(root, target, OUTSIDE)
@@ -128,9 +124,10 @@ async function removeTarget(loc: LocationRef, target: string, wholeOwner: boolea
       return true
     }
     // A link above the location's own directory (`workspaces/` replaced by
-    // one) would make this some other directory under the storage root.
+    // one) would make this some other directory under the storage root. The
+    // place's `container/` is the mount point, which no run can replace.
     if (!wholeOwner) {
-      const home = ownerDir(loc.ownerType, loc.ownerId)
+      const home = placeContainerDir(loc.ownerType, loc.ownerId)
       if (realTarget !== path.join(await fs.realpath(home), path.relative(home, target))) throw locationFileError('outside', METHOD, loc)
     }
     await removeTree(realRoot, realTarget)

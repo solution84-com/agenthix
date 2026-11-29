@@ -253,12 +253,13 @@ export async function startHq(options: StartHqOptions = {}): Promise<void> {
 
 /**
  * hq's relay, as the host service runs it beside hq: it dials hq-server with the shared secret, answers browsers on
- * files.localhost (hq's web page passes it `/t/` and `/relay/`), and reads hq's uploads from hq's storage folder. It
+ * files.localhost (hq's web page passes it `/t/` and `/relay/`), and reads hq's uploads from hq's storage folder and
+ * conversations' files from its conversation store. It
  * redials hq on its own when hq restarts, so it is started once for the run.
  */
 export async function startRelay(): Promise<void> {
-  // The relay looks for the folder once, at start: it must be there before then.
-  mkdirSync(HQ_STORAGE_DIR, { recursive: true })
+  // The relay looks for each folder once, at start: they must be there before then.
+  mkdirSync(join(HQ_STORAGE_DIR, 'conversations'), { recursive: true })
   relayHandle = spawnApp('relay', RELAY_ROOT, {
     RELAY_HQ_ADDRESS: HQ_URL,
     HQ_RELAY_SECRET: RELAY_SECRET,
@@ -267,6 +268,7 @@ export async function startRelay(): Promise<void> {
     RELAY_PORT: String(PORTS.relay),
     RELAY_LISTEN_HOST: '127.0.0.1',
     HQ_UPLOADS_ROOT: HQ_STORAGE_DIR,
+    HQ_CONVERSATIONS_ROOT: join(HQ_STORAGE_DIR, 'conversations'),
   })
 }
 

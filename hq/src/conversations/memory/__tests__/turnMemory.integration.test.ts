@@ -6,7 +6,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { prisma } from '../../../test/db'
-import { createAgent, createConversation, createProject, createUser } from '../../../test/factories'
+import { createAgent, createConversation, createProject, createUser, joinProjectAs } from '../../../test/factories'
 import { sealText } from '../../sealing'
 import { turnCapability } from '../../../server/controlplane/__tests__/turnFixtures'
 import type { ConversationMessageView } from '../../../shared/conversations/protocol'
@@ -48,6 +48,8 @@ beforeEach(async () => {
   bob = (await createUser()).id
   agent = (await createAgent()).id
   shop = (await createProject({ name: 'Shop' })).id
+  // Alice works in Shop, so her turns act in the conversation's home and use its memory (members/home.ts).
+  await joinProjectAs(shop, alice)
   conversationId = (await createConversation({ openedById: alice, agentId: agent, home: 'PROJECT', projectId: shop })).id
   const place = { type: 'project' as const, id: shop }
   await saved({ personId: alice, agentId: agent, place }, 'Review the README', 'Alice found three issues in the install section')
@@ -65,7 +67,7 @@ async function operationFor(personId: string) {
 
 const conversation = () => ({ id: conversationId, home: 'PROJECT' as const, projectId: shop, taskId: null, openedById: alice, agentId: agent })
 
-describe('a report turn\'s probe @SC-989', () => {
+describe('a report turn\'s probe @SC-989 @SC-2286', () => {
   it('reads the memory of the person the operation was for, and no one else\'s', async () => {
     const op = await operationFor(alice)
     const block = await memoryForTurn({

@@ -1,3 +1,4 @@
+import type { Prisma } from '@prisma/client'
 import { prisma } from './db'
 import { builtInTaskTypes } from '@agenthix/core'
 
@@ -180,6 +181,36 @@ export async function epicTypeOf(projectId: string): Promise<string> {
 }
 
 /**
+ * A conversation's data with its opener's member row, as `startConversation` writes it (adr-0209): its opener is its
+ * first admin, and nobody else reads it. A task's conversation has no members of its own. For a test that makes the
+ * conversation itself, with `prisma.conversation.create({ data: withOpener({ ... }) })`.
+ */
+export function withOpener(data: Prisma.ConversationUncheckedCreateInput): Prisma.ConversationUncheckedCreateInput {
+  if (data.home === 'TASK') return data
+  return { ...data, members: { create: { personId: data.openedById, role: 'ADMIN', addedById: data.openedById } } }
+}
+
+/** Someone else in a conversation, as Add person puts them there: a member, added by its opener. */
+export async function addMember(conversationId: string, personId: string) {
+  const { openedById } = await prisma.conversation.findUniqueOrThrow({ where: { id: conversationId }, select: { openedById: true } })
+  return prisma.conversationMember.create({ data: { conversationId, personId, role: 'MEMBER', addedById: openedById } })
+}
+
+/**
+ * The conversation a turn fixture names (`turnFixtures.ts`, `conv-1`), made with each of `people` in it, the first its
+ * opener and admin: a turn acts only for someone still in its conversation (members/standing.ts).
+ */
+export async function conversationOf(people: readonly string[], data: Partial<Prisma.ConversationUncheckedCreateInput> = {}) {
+  const [opener, ...others] = people
+  return prisma.conversation.create({
+    data: {
+      id: 'conv-1', home: 'PERSON', openedById: opener!, ...data,
+      members: { create: [{ personId: opener!, role: 'ADMIN', addedById: opener! }, ...others.map(personId => ({ personId, role: 'MEMBER' as const, addedById: opener! }))] },
+    },
+  })
+}
+
+/**
  * A conversation in hq, in its opener's own space unless `home` says otherwise; the opener and the agent are made
  * when not given. Its messages go through the store (`conversations/store/messages.ts`), which seals them.
  */
@@ -189,7 +220,9 @@ export async function createConversation(
   const { openedById, agentId, ...rest } = opts
   const resolvedOpener = openedById ?? (await createUser()).id
   const resolvedAgent = agentId === undefined ? (await createAgent()).id : agentId
+  // Its opener is its first admin, as `startConversation` writes it (adr-0209); a task's conversation has no members of its own.
+  const members = rest.home === 'TASK' ? {} : { members: { create: { personId: resolvedOpener, role: 'ADMIN', addedById: resolvedOpener } } }
   return prisma.conversation.create({
-    data: { home: 'PERSON', openedById: resolvedOpener, agentId: resolvedAgent, ...rest } as any,
+    data: { home: 'PERSON', openedById: resolvedOpener, agentId: resolvedAgent, ...members, ...rest } as any,
   })
 }

@@ -52,14 +52,14 @@ describe('read_knowledge', () => {
     expect(sites.calls).toEqual([])
   })
 
-  it("in a conversation, says a level outside its places is out of reach, not empty, offered with suggest_place, alike for a real place and a made-up one (P6, F10) @SC-1401", async () => {
+  it("in a conversation, says a level outside its places is out of reach, not empty, asked for by starting work there, alike for a real place and a made-up one (P6, F10) @SC-1401", async () => {
     const { service, sites } = setup()
     const inConversation = reach({ places: [{ level: 'website-rebuild', owner: WEB }] })
     for (const level of ['shop', 'no-such-place']) {
       expect(await service.readKnowledge(inConversation, { page: `${level}:secret.md` })).toBe(
         `"${level}" is not among this conversation's places, so nothing in it was read: what is in it is not known, not empty. ` +
         'The places you can reach are website-rebuild:, the organisation (org:) and the platform guide (platform:). ' +
-        "If it is a project or the person's space, suggest_place offers it to the person; nothing in it can be read or changed until they add it. Nothing was changed.",
+        "If it is a project or the person's space, it is not searched from here: when the person asks for work there, start it there for them with start_work, and its result goes to the people who can access it. Nothing was changed.",
       )
     }
     expect(await service.editKnowledge(inConversation, { page: 'shop:secret.md', old_string: 'a', new_string: 'b' })).toMatch(/^"shop" is not among this conversation's places/)

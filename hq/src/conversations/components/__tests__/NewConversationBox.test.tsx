@@ -422,3 +422,37 @@ describe("the demo's suggestions under the box that starts a conversation (ADR-0
     expect(screen.queryByTestId('suggested-prompts')).toBeNull()
   })
 })
+
+describe('people in With (since 1.7 on the server)', () => {
+  const box = (props: { people?: string[]; peopleOnly?: boolean; home?: 'PERSON' | 'PROJECT'; projectId?: string }) => render(
+    <MemoryRouter initialEntries={['/chat']}><Routes>
+      <Route path="*" element={<NewConversationBox home={props.home ?? 'PERSON'} projectId={props.projectId} basePath="/chat" placeholder="Ask your agent…" noAgentsNotice="Add an agent first" people={props.people} peopleOnly={props.peopleOnly} />} />
+    </Routes></MemoryRouter>,
+  )
+
+  it('starts with the people chosen beside the agent', async () => {
+    box({ people: ['mia'] })
+    fireEvent.change(screen.getByLabelText('Ask your agent…'), { target: { value: 'Hello' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+    await waitFor(() => expect(h.start).toHaveBeenCalled())
+    expect(h.start.mock.calls[0][0]).toMatchObject({ home: 'PERSON', text: 'Hello', people: ['mia'] })
+  })
+
+  it('people only: from the starter’s own space, with no agent and no model, even from inside a project', async () => {
+    box({ people: ['mia'], peopleOnly: true, home: 'PROJECT', projectId: 'p1' })
+    fireEvent.change(screen.getByLabelText('Ask your agent…'), { target: { value: 'Hello' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+    await waitFor(() => expect(h.start).toHaveBeenCalled())
+    const args = h.start.mock.calls[0][0]
+    expect(args).toMatchObject({ home: 'PERSON', text: 'Hello', people: ['mia'], peopleOnly: true })
+    expect(args.projectId).toBeUndefined()
+    expect(args.agentId).toBeUndefined()
+    expect(args.model).toBeUndefined()
+  })
+
+  it('people only with nobody in With sends nothing', () => {
+    box({ people: [], peopleOnly: true })
+    fireEvent.change(screen.getByLabelText('Ask your agent…'), { target: { value: 'Hello' } })
+    expect((screen.getByRole('button', { name: 'Send' }) as HTMLButtonElement).disabled).toBe(true)
+  })
+})

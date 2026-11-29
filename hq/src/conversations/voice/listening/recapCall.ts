@@ -13,6 +13,8 @@ import type { ConversationHomeRef, ModelAdapter, ResolveConversationAccess } fro
 import { costedFor } from '../../../billing/sources/hqCalls'
 import { personName } from '../../../sessions/transcriptAuthors'
 import { buildRecapCall, readRecap, LISTENER_SETTINGS } from '../listener'
+import { partFilter } from '../../members/parts'
+import { recapReadable } from './reads'
 
 /** How long the recap call may take: well within the time the reply takes to be heard. */
 const RECAP_WAIT_MS = 20_000
@@ -22,6 +24,7 @@ export interface RecapDeps {
   resolveAccess: ResolveConversationAccess
   log(line: string): void
 }
+
 
 export interface RecapTurn {
   conversation: ConversationHomeRef
@@ -35,6 +38,8 @@ export interface RecapTurn {
 export async function writeRecap(turn: RecapTurn, deps: RecapDeps, unheard?: AbortSignal): Promise<void> {
   const { conversation } = turn
   if (unheard?.aborted) return
+  // Where others read the main part, no recap is kept (reads.ts, `recapReadable`).
+  if (!recapReadable(await partFilter(conversation))) return
   const [row, inputs, agent, person] = await Promise.all([
     prisma.conversation.findUnique({ where: { id: conversation.id }, select: { voiceRecap: true } }),
     prisma.conversationMessage.findMany({
@@ -64,6 +69,8 @@ export async function writeRecap(turn: RecapTurn, deps: RecapDeps, unheard?: Abo
   const recap = readRecap(text, LISTENER_SETTINGS)
   if (!recap) return deps.log(`recap ${conversation.id}: empty, the last one kept`)
   if (unheard?.aborted) return deps.log(`recap ${conversation.id}: its reply was not heard, the last one kept`)
+  // Asked again: someone may have joined while the model wrote it, and it was drawn from what fewer people read.
+  if (!recapReadable(await partFilter(conversation))) return deps.log(`recap ${conversation.id}: others read it now, not kept`)
   const previous = row?.voiceRecap ?? null
   await prisma.conversation.update({ where: { id: conversation.id }, data: { voiceRecap: recap } })
   deps.log(`recap ${conversation.id}: ${recap.split(/\s+/).length} words in ${Date.now() - started} ms`)

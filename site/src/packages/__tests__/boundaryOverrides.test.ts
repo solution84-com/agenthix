@@ -14,8 +14,8 @@ const project = { ownerType: 'project' as const, ownerId: 'p1' }
 describe('boundary overrides', () => {
   it('lives in the boundary\'s files home, keyed on the agent id', () => {
     expect(boundaryOverridePath(project, 'agent-1')).toEqual({
-      filesHome: path.join(root, 'projects', 'p1', 'files'),
-      dir: path.join(root, 'projects', 'p1', 'files', '.agents', 'agents', 'agent-1'),
+      filesHome: path.join(root, 'projects', 'p1', 'container', 'files'),
+      dir: path.join(root, 'projects', 'p1', 'container', 'files', '.agents', 'agents', 'agent-1'),
     })
     expect(() => boundaryOverridePath(project, '../x')).toThrow(/agent id/)
   })
@@ -36,7 +36,7 @@ describe('boundary overrides', () => {
     try {
       await fs.mkdir(path.dirname(dir), { recursive: true })
       await fs.symlink(outside, dir)
-      expect(filesHome).toBe(path.join(root, 'projects', 'p1', 'files'))
+      expect(filesHome).toBe(path.join(root, 'projects', 'p1', 'container', 'files'))
       expect(await resolveBoundaryOverrideDir(project, 'agent-1')).toBeNull()
     } finally {
       await fs.rm(outside, { recursive: true, force: true })

@@ -1,6 +1,6 @@
 import ReactMarkdown, { type Options } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import { isValidElement, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react'
+import { cloneElement, createElement, isValidElement, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react'
 import { Check, Copy } from 'lucide-react'
 import { DISABLED, FOCUS_RING } from '@agenthix/ui/primitives'
 import { useAttentionWhen } from '@agenthix/ui/attention'
@@ -66,6 +66,33 @@ interface MarkdownMessageProps {
   reveal?: RevealMarks
   /** Remark plugins run after the text's own, such as a task's that links the files a run's result names. */
   moreRemarkPlugins?: Options['remarkPlugins']
+  /**
+   * Each block (heading, paragraph, list item, table row, quote) carries its source lines as `data-src-lines`, for
+   * picking a comment's part in the file viewer. Off everywhere else, so a message draws as before.
+   */
+  sourceLines?: boolean
+}
+
+type Components = NonNullable<Options['components']>
+type Positioned = { node?: { position?: { start: { line: number }; end: { line: number } } } }
+const BLOCKS = ['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'li', 'tr', 'blockquote'] as const
+
+/** The components with each block's source lines put on what it draws. */
+function withSourceLines(components: Components): Components {
+  type Draw = (props: Positioned & Record<string, unknown>) => ReactNode
+  // Indexed as plain records: the components' own map type is too large a union to index by a list of tags.
+  const given = components as Record<string, Draw | undefined>
+  const out: Record<string, Draw | undefined> = { ...given }
+  for (const tag of BLOCKS) {
+    const draw = given[tag]
+    out[tag] = (props) => {
+      const drawn = draw ? draw(props) : createElement(tag, null, props.children as ReactNode)
+      const at = props.node?.position
+      if (!at || !isValidElement(drawn)) return drawn
+      return cloneElement(drawn as ReactElement<Record<string, unknown>>, { 'data-src-lines': `${at.start.line}-${at.end.line}` })
+    }
+  }
+  return out as Components
 }
 
 const link = (href: string | undefined, children: ReactNode) => (
@@ -110,7 +137,7 @@ function useEmbedComponents(embed: MarkdownEmbedContext | undefined) {
   }, [key])
 }
 
-export function MarkdownMessage({ content, className, embed, reveal, moreRemarkPlugins }: MarkdownMessageProps) {
+export function MarkdownMessage({ content, className, embed, reveal, moreRemarkPlugins, sourceLines }: MarkdownMessageProps) {
   const embedded = useEmbedComponents(embed)
   const rehypePlugins: Options['rehypePlugins'] = reveal
     ? [...(embedded ? embedRehypePlugins : []), [rehypeReveal, { marks: reveal }]]
@@ -121,7 +148,7 @@ export function MarkdownMessage({ content, className, embed, reveal, moreRemarkP
       <ReactMarkdown
         remarkPlugins={moreRemarkPlugins?.length ? [...ownPlugins, ...moreRemarkPlugins] : ownPlugins}
         rehypePlugins={rehypePlugins}
-        components={{
+        components={(sourceLines ? withSourceLines : (c: Components) => c)({
           // A fenced block arrives as <pre><code>; only that is a block. Judging by the language class instead
           // made a block with no language render inline, its lines run together.
           code: ({ children }) => (
@@ -185,7 +212,7 @@ export function MarkdownMessage({ content, className, embed, reveal, moreRemarkP
             <tr className="border-b border-border hover:bg-surface-hover">{children}</tr>
           ),
           ...embedded,
-        }}
+        })}
       >
         {content}
       </ReactMarkdown>
@@ -194,6 +221,6 @@ export function MarkdownMessage({ content, className, embed, reveal, moreRemarkP
 }
 
 /** For a renderer that draws Markdown from text alone (the Files tool's): Markdown drawn with this place's embeds. */
-export const renderMarkdownIn = (embed?: MarkdownEmbedContext) => (markdown: string) => (
-  <MarkdownMessage content={markdown} embed={embed} />
+export const renderMarkdownIn = (embed?: MarkdownEmbedContext) => (markdown: string, options?: { sourceLines?: boolean }) => (
+  <MarkdownMessage content={markdown} embed={embed} sourceLines={options?.sourceLines} />
 )

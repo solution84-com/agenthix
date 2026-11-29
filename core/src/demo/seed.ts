@@ -271,7 +271,11 @@ export type SeedFile = { project: string; path: string; content: string }
 /** A task's attachment, stored under the task by its uuid; `base64` is the file's bytes. */
 export type SeedAttachmentFile = { task: string; uuid: string; fileName: string; base64: string }
 
-/** An artefact an agent made in a project: one file, read back in the project's Artefacts. */
+/**
+ * An artefact an agent made in a project, as one file of the old `artefacts/` folder.
+ * @deprecated The 0.2 layout has no artefacts folder, so a seed's `site.artefacts` is read and ignored. Put the file
+ * in `site.files` instead.
+ */
 export type SeedArtefact = { project: string; name: string; content: string }
 
 export type SeedSite = {
@@ -279,7 +283,8 @@ export type SeedSite = {
   knowledge: SeedKnowledge[]
   files: SeedFile[]
   attachmentFiles: SeedAttachmentFile[]
-  artefacts: SeedArtefact[]
+  /** @deprecated Ignored: the 0.2 layout has no artefacts folder. */
+  artefacts?: SeedArtefact[]
 }
 
 export type DemoSeed = { organisation: SeedOrganisation; activity: SeedActivity; library: SeedLibrary; site: SeedSite }

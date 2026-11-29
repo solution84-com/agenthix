@@ -11,11 +11,22 @@ import type {
   ConversationView, GetConversationArgs, GetConversationMessagesArgs, GetConversationsArgs, GetModelChoicesArgs,
   MarkConversationReadArgs, ModelChoices, SendConversationMessageArgs, SendConversationMessageResult,
   SetConversationModelArgs, ShareConversationFileArgs, ShareConversationFileResult, StartConversationArgs,
-  StartConversationResult, WaitingMessageArgs,
+  StartConversationResult, WaitingMessageArgs, GetConversationAttachmentsArgs, GetAttachmentLinkArgs,
+  GetAttachmentLinkResult,
 } from './conversation.js'
+import type { AttachmentView } from '../files/attachments.js'
+import type { ConversationPartsView, GetConversationPartsArgs } from './conversationParts.js'
+import type { AnswerMemoryNoteArgs, AnswerMemoryNoteResult } from './conversationPrivate.js'
+import type {
+  AddConversationMemberArgs, AddPersonFacts, ConversationMembersView, GetAddPersonFactsArgs, GetConversationMembersArgs,
+  LeaveConversationArgs, MembershipChange, RemoveConversationMemberArgs, SetConversationMemberRoleArgs,
+} from './members.js'
+import type {
+  ChangeConversationHomeArgs, ConversationHeaderView, GetConversationHeaderArgs, GetHomeChoicesArgs, HomeChange, HomeChoices,
+} from './conversationHeader.js'
 import type { AnswerApprovalArgs, ConversationActivity, GetConversationActivityArgs } from './conversationWork.js'
 import {
-  CONVERSATION_SOCKET as C,
+  CONVERSATION_SOCKET as C, CONVERSATION_PERSON_SOCKET as P, type ConversationPartsChangedEvent,
   type ConversationDeltaEvent, type ConversationMessageEvent, type ConversationOperationEvent,
   type ConversationOperationLinesEvent, type ConversationReplayEvent, type ConversationRoomArg,
   type ConversationStepsEvent, type ConversationTurnEvent,
@@ -94,13 +105,30 @@ export type MobileOperations = {
   getModelChoices: Query<GetModelChoicesArgs, ModelChoices>
   startConversation: Action<StartConversationArgs, StartConversationResult>
   sendConversationMessage: Action<SendConversationMessageArgs, SendConversationMessageResult>
+  /** @deprecated since 1.4; stops working in 3.0. Use `ATTACHMENT_UPLOAD_PATH` instead. */
   shareConversationFile: Action<ShareConversationFileArgs, ShareConversationFileResult>
+  getConversationAttachments: Query<GetConversationAttachmentsArgs, AttachmentView[]>
+  getAttachmentLink: Action<GetAttachmentLinkArgs, GetAttachmentLinkResult>
   stopConversationTurn: Action<ConversationIdArgs, void>
   answerConversationApproval: Action<AnswerApprovalArgs, SendConversationMessageResult>
   sendWaitingConversationMessageNow: Action<WaitingMessageArgs, void>
   cancelWaitingConversationMessage: Action<WaitingMessageArgs, void>
   setConversationModel: Action<SetConversationModelArgs, void>
   markConversationRead: Action<MarkConversationReadArgs, void>
+  // Shared conversations (since 1.6; refused while they are off)
+  getConversationParts: Query<GetConversationPartsArgs, ConversationPartsView>
+  getConversationMembers: Query<GetConversationMembersArgs, ConversationMembersView>
+  getAddPersonFacts: Query<GetAddPersonFactsArgs, AddPersonFacts>
+  addConversationMember: Action<AddConversationMemberArgs, MembershipChange>
+  setConversationMemberRole: Action<SetConversationMemberRoleArgs, MembershipChange>
+  removeConversationMember: Action<RemoveConversationMemberArgs, MembershipChange>
+  leaveConversation: Action<LeaveConversationArgs, MembershipChange>
+  // The header and the home (since 1.7; refused while shared conversations are off)
+  getConversationHeader: Query<GetConversationHeaderArgs, ConversationHeaderView>
+  getHomeChoices: Query<GetHomeChoicesArgs, HomeChoices>
+  changeConversationHome: Action<ChangeConversationHomeArgs, HomeChange>
+  // The Private channel (since 1.8; refused while shared conversations are off)
+  answerMemoryNote: Action<AnswerMemoryNoteArgs, AnswerMemoryNoteResult>
   // Work
   getProjects: Query<void, ProjectListItem[]>
   getProject: Query<ProjectIdArgs, ProjectDetail>
@@ -159,8 +187,13 @@ export const MOBILE_OPERATIONS: { readonly [K in MobileOperationName]: MobileOpe
   getConversations: 'query', getConversation: 'query', getConversationMessages: 'query',
   getConversationActivity: 'query', getConversationAgentChoices: 'query', getModelChoices: 'query',
   startConversation: 'action', sendConversationMessage: 'action', shareConversationFile: 'action', stopConversationTurn: 'action',
+  getConversationAttachments: 'query', getAttachmentLink: 'action',
   answerConversationApproval: 'action', sendWaitingConversationMessageNow: 'action',
   cancelWaitingConversationMessage: 'action', setConversationModel: 'action', markConversationRead: 'action',
+  getConversationParts: 'query', getConversationMembers: 'query', getAddPersonFacts: 'query', addConversationMember: 'action',
+  setConversationMemberRole: 'action', removeConversationMember: 'action', leaveConversation: 'action',
+  getConversationHeader: 'query', getHomeChoices: 'query', changeConversationHome: 'action',
+  answerMemoryNote: 'action',
   getProjects: 'query', getProject: 'query', getProjectByKey: 'query', getProjectCards: 'query',
   getProjectBoards: 'query', getBoards: 'query', getAllBoards: 'query', getBoard: 'query', getTasks: 'query',
   getMyTasks: 'query', getTask: 'query', getTaskByKey: 'query', getTaskComments: 'query', addTaskComment: 'action',
@@ -209,6 +242,8 @@ export type MobileHqToClientEvents = {
   [C.operation]: ConversationOperationEvent
   [C.operationLines]: ConversationOperationLinesEvent
   [C.replay]: ConversationReplayEvent
+  /** Since 1.9. To the person's own sockets: read these conversations' parts again. */
+  [P.partsChanged]?: ConversationPartsChangedEvent
   [V.state]: VoiceStateEvent
   [V.sentence]: VoiceSentenceEvent
   [V.audio]: VoiceAudioEvent
@@ -241,7 +276,7 @@ const CLIENT_TO_HQ: Record<keyof MobileClientToHqEvents, true> = {
 }
 const HQ_TO_CLIENT: Record<keyof MobileHqToClientEvents, true> = {
   [C.delta]: true, [C.message]: true, [C.messageUpdated]: true, [C.turn]: true, [C.steps]: true,
-  [C.operation]: true, [C.operationLines]: true, [C.replay]: true,
+  [C.operation]: true, [C.operationLines]: true, [C.replay]: true, [P.partsChanged]: true,
   [V.state]: true, [V.sentence]: true, [V.audio]: true, [V.turnSpoken]: true, [V.heardPrefix]: true, [V.turnHeld]: true, [V.listened]: true, [V.line]: true, [V.phrase]: true,
   [V.silenceWarning]: true, [V.ended]: true, [V.error]: true, [V.update]: true,
   [R.runStatus]: true, [R.streamDelta]: true, [R.taskSessionStarted]: true, [R.manifestPendingApproval]: true,

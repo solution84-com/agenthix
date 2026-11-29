@@ -15,8 +15,8 @@ import { CONTROL_PLANE_TOOLS } from '../../../server/controlplane/toolSchemas'
 import { turnCapability } from '../../../server/controlplane/__tests__/turnFixtures'
 
 // The conversation's own tools read the database; each is tested beside its own code.
-vi.mock('../../work/workers', () => ({ workerTools: [], workerOwner: {} }))
-vi.mock('../../work/toolCalls', () => ({ toolCallTools: [], toolCallOwner: {} }))
+vi.mock('../../work/workers', () => ({ workerTools: () => [], workerOwner: {} }))
+vi.mock('../../work/toolCalls', () => ({ toolCallTools: () => [], toolCallOwner: {} }))
 vi.mock('../../memory', () => ({ memoryTools: [] }))
 vi.mock('../../memory/leadKnowledgeTools', () => ({ knowledgeTools: [] }))
 vi.mock('../../placesSuggest', () => ({ placeTools: [] }))
@@ -33,6 +33,7 @@ const rows: ToolOperationRows = {
   async admit(input) { admitted.push({ toolName: input.toolName }); return { operationId: `op-${admitted.length}`, alreadyRunning: false } },
   async promote() {},
   async settle() {},
+  async addRead(_id, read) { return read },
 }
 let call: ReturnType<typeof vi.fn<(name: string, capability: TurnCapability, args: unknown) => Promise<unknown>>>
 let ask: ReturnType<typeof vi.fn<(input: AskInput) => Promise<ToolCallOutcome>>>

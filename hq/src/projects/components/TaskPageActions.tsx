@@ -21,6 +21,8 @@ export interface TaskPageActionsInput {
   /** A request's card is on the page, with its own filled Approve. */
   requestShown: boolean
   talk: { label: string; open: () => void; refusal?: string } | null
+  /** Steer beside Stop while a run goes, where the viewer may steer it (TaskSteer.tsx); `open` for the phone's ⋯. */
+  steer?: { button: ReactNode; open: () => void; boxOpen?: boolean } | null
   menu: OverflowItem[]
   on: { runNow: () => void; runAt: () => void; stop: () => void; review: () => void; addTask: () => void }
 }
@@ -41,7 +43,11 @@ export function taskPrimary(a: TaskPageActionsInput): ReactNode {
       return <TaskRunButton disabledWhy={a.refusal} busy={a.busy} onRunNow={a.on.runNow} onRunAt={a.on.runAt} />
     case 'stop':
       return (
-        <Button leadingIcon={<Square size={12} aria-hidden />} disabled={!!a.stopRefusal || a.busy} title={a.stopRefusal} onClick={a.on.stop}>Stop</Button>
+        <>
+          {/* While Steer's box is open, its Send is the page's one filled button. */}
+          <Button variant={a.steer?.boxOpen ? 'secondary' : 'primary'} leadingIcon={<Square size={12} aria-hidden />} disabled={!!a.stopRefusal || a.busy} title={a.stopRefusal} onClick={a.on.stop}>Stop</Button>
+          {a.steer?.button}
+        </>
       )
     case 'runAgain':
       return <Button disabled={!!a.refusal || a.busy} title={a.refusal} onClick={a.on.runNow}>Run again</Button>
@@ -65,7 +71,8 @@ export function taskPhoneActions(a: TaskPageActionsInput): PhoneAction[] {
           { label: 'Run now', onSelect: a.on.runNow, disabledWhy: a.refusal },
           { label: 'Run at…', hint: 'a date and time', onSelect: a.on.runAt, disabledWhy: a.refusal },
         ]
-      : a.button === 'stop' ? [{ label: 'Stop', onSelect: a.on.stop, disabledWhy: a.stopRefusal }]
+      : a.button === 'stop'
+        ? [{ label: 'Stop', onSelect: a.on.stop, disabledWhy: a.stopRefusal }, ...(a.steer ? [{ label: 'Steer', onSelect: a.steer.open }] : [])]
         : a.button === 'runAgain' ? [{ label: 'Run again', onSelect: a.on.runNow, disabledWhy: a.refusal }]
           : a.button === 'review' || a.button === 'answer' ? [{ label: SECOND_WORD[a.button], onSelect: a.on.review }]
             : []

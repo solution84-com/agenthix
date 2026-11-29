@@ -1,8 +1,8 @@
 /**
  * Whether a person may start voice in a conversation now, and why not (conversational experience spec, Voice ›
  * The message box): they may speak in it, its agent has a voice, the organisation has speech to text and text to
- * speech, a model access serves a reply, and nobody else holds voice in it. The reason is what the greyed button
- * says. Every agent has a voice (models from one place, part 4): speech to text and text to speech are resolved like
+ * speech, a model access serves a reply, nobody else holds voice in it, and no other person is in it. The reason is
+ * what the greyed button says. Every agent has a voice (models from one place, part 4): speech to text and text to speech are resolved like
  * a model, and when no provider of a type works the button stays and says voice is down.
  */
 import { prisma } from 'wasp/server'
@@ -21,9 +21,19 @@ export interface VoiceFacts {
   /** Why no model access serves a reply here; null when one does. */
   accessProblem: string | null
   holder: { id: string; name: string } | null
+  /** More than one person is in the conversation: live voice there would be a voice call. */
+  severalPeople?: boolean
 }
 
 export const NO_AGENT = "This conversation's agent no longer exists."
+
+/**
+ * Live voice is for one person (the unit's collaboration safeguards, section 8; security rule 24): with more than one
+ * person in the conversation it would be a voice call. The button says this; voice ending when a second person is
+ * added says it too.
+ */
+export const VOICE_CALL =
+  "Voice isn't available when more than one person is in a conversation: that would be a voice call, and Agenthix doesn't support those yet. Dictation and Read aloud still work."
 
 export function inUse(holderName: string): string {
   return `${holderName} is using voice in this conversation. One person talks at a time.`
@@ -33,6 +43,7 @@ export function inUse(holderName: string): string {
 export function voiceRefusal(facts: VoiceFacts, userId: string): string | null {
   if (facts.speakingRefusal) return facts.speakingRefusal
   if (!facts.agent) return NO_AGENT
+  if (facts.severalPeople) return VOICE_CALL
   // The demo's voice plays recorded lines: no speech service, model access or other holder stands in the way.
   if (demoOn()) return null
   if (facts.speechToTextDown) return facts.speechToTextDown
@@ -67,6 +78,7 @@ export async function loadVoiceFacts(input: {
   holderId: string | null
   speakingRefusal: string | null
   accessProblem: string | null
+  severalPeople?: boolean
 }): Promise<VoiceFacts> {
   const [agent, speechToTextDown, textToSpeechDown, holderName] = await Promise.all([
     input.agentId ? prisma.agent.findUnique({ where: { id: input.agentId }, select: { name: true } }) : null,
@@ -81,6 +93,7 @@ export async function loadVoiceFacts(input: {
     textToSpeechDown,
     accessProblem: input.accessProblem,
     holder: input.holderId ? { id: input.holderId, name: holderName! } : null,
+    severalPeople: input.severalPeople === true,
   }
 }
 

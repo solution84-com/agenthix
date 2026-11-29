@@ -4,6 +4,7 @@
  * first, then the skill's own access (security review M6). Hosted in `assets.wasp.ts`.
  */
 import { HttpError, prisma } from 'wasp/server'
+import { maySeeRecord } from '../../conversations/members/reading'
 import type { OperationResult } from '../../shared/conversations/protocol'
 import * as siteRuntimeStore from '../../sessions/siteRuntimeStore'
 import { SiteUnreachableError } from '../../storage/workspaceStore'
@@ -27,7 +28,9 @@ export const getUsedSkill = async (args: GetUsedSkillArgs, context: Ctx): Promis
   const name = text(args?.name, 64)
   const path = args?.path === undefined ? undefined : text(args.path)
   if (!operationId || !name || path === null) throw new HttpError(400, 'Say which skill to open.')
-  const row = await prisma.operation.findFirst({ where: { id: operationId, conversationId: ref.id }, select: { siteId: true, runId: true, resultSummary: true, boundaryType: true, boundaryId: true } })
+  const found = await prisma.operation.findFirst({ where: { id: operationId, conversationId: ref.id }, select: { siteId: true, runId: true, resultSummary: true, boundaryType: true, boundaryId: true, sourcePlaces: true, channelId: true } })
+  // The one reading rule: work this person may not see is answered as work that is not here.
+  const row = found && (await maySeeRecord(ref.id, found, userId)) ? found : null
   const result = row?.resultSummary ? openJson<OperationResult>(row.resultSummary) : null
   const runId = result?.runId ?? row?.runId
   if (!row?.siteId || !runId) throw new HttpError(404, USED_SKILL_NOT_FOUND)

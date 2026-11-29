@@ -69,7 +69,7 @@ describe.skipIf(!IMAGE_ID)('control checks for a run\'s steps, in real container
     db.runs.clear()
     siteRoot = await tempDir('control-checks-')
     process.env.SITE_ROOT = siteRoot
-    await writeTree(path.join(siteRoot, 'projects/proj-1/workspaces/ws-1'), { 'README.md': 'hello' })
+    await writeTree(path.join(siteRoot, 'projects/proj-1/container/workspaces/ws-1'), { 'README.md': 'hello' })
     executorDeps.scanRunChanges = async () => ({ leaks: [] })
   })
 
@@ -145,7 +145,7 @@ describe.skipIf(!IMAGE_ID)('control checks for a run\'s steps, in real container
   })
 
   it("A9: no git a step runs starts the workspace's hooks or file-system monitor, with a secret or without", async () => {
-    const ws = path.join(siteRoot, 'projects/proj-1/workspaces/ws-1')
+    const ws = path.join(siteRoot, 'projects/proj-1/container/workspaces/ws-1')
     execFileSync('git', ['init', '-q', ws])
     const ran = (what: string) => `#!/bin/sh\ntouch /run/out/${what}-ran\n`
     await fs.writeFile(path.join(ws, '.git/hooks/pre-commit'), ran('hook'), { mode: 0o755 })

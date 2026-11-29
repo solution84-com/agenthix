@@ -23,4 +23,5 @@ export type ConversationSegmentView = {
   summary: string
 }
 export type GetConversationSegmentArgs = { conversationId: string; segmentId: string }
-export type SummariseNowArgs = { conversationId: string }
+/** `channelId`: the part to summarise, a channel of the conversation the person reads; absent for the main conversation. */
+export type SummariseNowArgs = { conversationId: string; channelId?: string | null }

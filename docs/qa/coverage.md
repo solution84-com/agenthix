@@ -1,7 +1,7 @@
 ---
 name: User-journey coverage map
 description: For each kind of person who uses Agenthix, the journeys that matter to them, what "works" means, which scenarios cover each, and whether a test backs them. Written from users' expectations, not from the code.
-updated: 2026-11-18
+updated: 2026-11-29
 ---
 
 # User-journey coverage map
@@ -143,8 +143,8 @@ These are not yet counted in the summary below; the full audit before the first 
 
 | Journey | Weight | What "works" means | Scenarios | Tests cite | Status |
 |---|---|---|---|---|---|
-| **OPR-35** Open what an agent made, where I am | Critical | A file opens read-only, in one file viewer with the chat beside it, or in the Files tool, from Files, a workspace, an artefact, a knowledge page, a task, a link or a chip; each kind is drawn properly, a file too large shows its start, and every way it cannot open is said in words with the machine named; someone outside the place gets "not found". | SC-1447 to SC-1451, SC-1490, SC-1491, SC-1509 to SC-1517, SC-1532 to SC-1534, SC-1575 to SC-1577, SC-1578 to SC-1590, SC-1869 to SC-1899 | 66 of 66 | Covered by a scenario and a test |
-| **OPR-36** Download any file, and attach one | Important | Download is there for every file of any kind and size; a task attachment of up to 10 MB uploads and a larger file is refused with the limit said first. | SC-1494, SC-1518, SC-1531 | 3 of 3 | Covered by a scenario and a test |
+| **OPR-35** Open what an agent made, where I am | Critical | A file opens read-only, in the full-screen view with its conversation as the Chat, or in the Files tool, from Files, a workspace, an artefact, a knowledge page, a task, a link or a chip; each kind is drawn properly, a file too large shows its start, and every way it cannot open is said in words with the machine named; someone outside the place gets "not found". | SC-1447 to SC-1451, SC-1490, SC-1491, SC-1509 to SC-1517, SC-1532 to SC-1534, SC-1575 to SC-1577, SC-1578 to SC-1590, SC-1869 to SC-1899, SC-2296 | 66 of 66 | Covered by a scenario and a test |
+| **OPR-36** Download any file, and attach one | Important | Download is there for every file of any kind and size; a file of up to 10 MB uploads into a folder I may work in and a larger one is refused with the limit said first. | SC-1494, SC-1518, SC-2268 | 3 of 3 | Covered by a scenario and a test |
 | **OPR-37** See pictures and files where they are written | Important | Images in files, knowledge pages, task text and replies are drawn where written; another website's image waits for Load; only an image with its four attributes is drawn inside text. | SC-1550 to SC-1558, SC-1580, SC-1581 | 11 of 11 | Covered by a scenario and a test |
 | **OPR-38** Reach a file from where it is named | Important | One link per file; chips for files, folders, tasks and attachments; Mention and `@` put them in a message; agents are told how to name them. | SC-1535 to SC-1548 | 14 of 14 | Covered by a scenario and a test |
 | **OPR-39** See a task's files where I asked for the work | Important | Attachments and the task's working files open in the file viewer over the task, with a link that names the task and the file. | SC-1516, SC-1517, SC-1557, SC-1559 to SC-1561, SC-1879 | 7 of 7 | Covered by a scenario and a test |
@@ -255,6 +255,22 @@ These are not yet counted in the summary below; the full audit before the first 
 | **OPR-66** Ask the agent to listen differently | Important | "Stop humming", "fewer of those", "let me finish" and "back to normal" are said back to me by the agent's own reply and hold for the rest of the conversation, in the page only. | SC-2232 | 1 of 1 | Covered by a scenario and a test |
 
 SC-2222 to SC-2225 and SC-2227 (the light model's settings object, the client protocol's events, and the voice playground's light model, scripted set, Log and Tuning, a development page) serve no journey, as SC-1838 to SC-1840 do. SC-2235 to SC-2242 were added on 19 Nov and are counted above: SC-2241 under OPR-54 and SC-2242, Inworld told English, under OPR-30.
+
+### Journeys added at the close of *the visual companion and collaboration*
+
+These are not yet counted in the summary below; the full audit before the next release counts them. Citations are on a whole group of tests (a `describe`), so the audit re-reads them.
+
+| Journey | Weight | What "works" means | Scenarios | Tests cite | Status |
+|---|---|---|---|---|---|
+| **OPR-67** Show and review what an agent made | Important | An agent's page, diagram, document or file opens in one place drawn for what it is, refreshes when the agent publishes again, can send nothing out without my click, and is seen only by people who can read its conversation; I can delete and restore it for 30 days and keep a copy in the place it came from. | SC-2243 to SC-2251 | 9 of 9 | Covered by a scenario and a test |
+| **OPR-68** Comment on any part of a file and have the agent act on it | Important | I point at a part of any file or artefact and everyone who sees it sees my comment; I send it to the conversation, the agent changes the work and replies in the thread and the pin follows the change; only I resolve it. | SC-2252 to SC-2262 | 11 of 11 | Covered by a scenario and a test |
+| **OPR-69** Add photos and files to a message, and a task's files | Important | A photo or file I add is kept as I sent it, open to those who read that part of the conversation, copied into a place only into its source place; a task's files are its folder, where I can upload. | SC-2263 to SC-2268, SC-1577 | 7 of 7 | Covered by a scenario and a test |
+| **OPR-70** Rely on a conversation's files and an agent's folders being safe | Critical | A conversation's files are sealed in hq and opened only on a ticket; a container reaches one folder and never the protected knowledge or code; a folder copy refuses links and oversize; a run that only reads cannot write; deleting leaves nothing reachable. | SC-2269 to SC-2274 | 6 of 6 | Covered by a scenario and a test |
+| **OPR-71** Share a conversation with teammates and their agents | Important | I add anyone, with admins, a home and a header of their own; leaving or being removed leaves the others a conversation with an admin; mentions bring an agent in. | SC-2275 to SC-2278 | 4 of 4 | Covered by a scenario and a test |
+| **OPR-72** Work in places not everyone can access, with nothing crossing | Critical | Work in a place some members cannot access lands in that place's block and no one without it sees any of it on any screen or count; a newcomer is told, Share is mine and previewed, an agent's answer is built from what everyone who reads it may read, and work starts only where the asker can act. | SC-2279 to SC-2285, SC-2288 | 8 of 8 | Covered by a scenario and a test |
+| **OPR-73** Keep what is personal to me where others read | Critical | My memory, my live voice and my own model plan stay with a conversation I am alone in; where others read, a memory is offered only to me and my plan is not used. | SC-2286 to SC-2287, SC-2292 | 3 of 3 | Covered by a scenario and a test |
+| **OPR-74** Act on a teammate's task run, and choose which model answers me | Important | I steer, stop, approve or deny a teammate's task run and it is recorded under my name; Automatic or my own pick answers me, each answer names its model. | SC-2289 to SC-2291 | 3 of 3 | Covered by a scenario and a test |
+| **OPR-75** Let agents ask each other within a project | Important | An agent asks only agents of its run's project for its person, read-only and without the internet; I step in, and I stop a task's waiting. | SC-2293 to SC-2295 | 3 of 3 | Covered by a scenario and a test |
 
 ## Viewer
 

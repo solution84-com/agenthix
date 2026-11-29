@@ -22,18 +22,24 @@ afterEach(() => {
   fs.rmSync(root, { recursive: true, force: true })
 })
 
-const boundary = () => path.join(root, 'projects', 'p1')
-const main = () => path.join(root, 'code', 'projects', 'p1', 'w1')
+const boundary = () => path.join(root, 'projects', 'p1', 'container')
+const main = () => path.join(root, 'projects', 'p1', 'code', 'w1')
 const COPY = '11111111-1111-4111-8111-111111111111'
 
-/** Whether `source` is below a boundary's folder: what no mount may be. */
+/**
+ * Whether `source` is what no mount may be (adr-0173, adr-0199): a place's folder itself, which holds `knowledge/` and
+ * `code/`, or a path below its `container/`, which runs through folders a container writes. A place's `container/`
+ * and a `main` in its code space are what a mount may be.
+ */
 const belowABoundary = (source: string) => {
   const rel = path.relative(root, source).split(path.sep)
-  return (rel[0] === 'projects' || rel[0] === 'users') && rel.length > 2
+  if (rel[0] !== 'projects' && rel[0] !== 'users') return false
+  if (rel.length === 2) return true
+  return rel[2] === 'container' ? rel.length > 3 : rel[2] !== 'code' || rel.length !== 4
 }
 
 describe("the commit helper's mounts", () => {
-  it("mounts main from the code space and a branch's copy through the boundary's whole folder", () => {
+  it("mounts main from the code space and a branch's copy through the place's container/, never the place's folder", () => {
     const spec: HelperSpec = {
       workspaceId: 'w1', ws: { dir: main(), readOnly: false },
       copy: { dir: path.join(boundary(), 'clones', COPY), readOnly: true }, network: false, timeoutMs: 1000,
@@ -44,6 +50,7 @@ describe("the commit helper's mounts", () => {
       { source: boundary(), target: '/o/b', readOnly: true },
     ])
     for (const m of mounts) expect(belowABoundary(m.source)).toBe(false)
+    expect(mounts.some(m => m.source === path.dirname(boundary()))).toBe(false)
     expect(containerRoots(spec)).toMatchObject({ copy: `/o/b/clones/${COPY}`, within: '/o/b', wsSeen: '/o/b/workspaces/w1' })
   })
 
@@ -75,9 +82,10 @@ describe("the commit helper's mounts", () => {
 })
 
 describe("a live preview's mount", () => {
-  it("is the boundary's whole folder at its usual place for a branch's copy, and the copy's own folder for main's", () => {
-    expect(copyMount({ hostDir: path.join(boundary(), 'clones', COPY), containerDir: `/projects/p1/clones/${COPY}` }))
-      .toEqual({ source: boundary(), target: '/projects/p1', readOnly: false })
+  it("is the place's container/ whole at its usual place for a branch's copy, and the copy's own folder for main's", () => {
+    const mount = copyMount({ hostDir: path.join(boundary(), 'clones', COPY), containerDir: `/projects/p1/clones/${COPY}` })
+    expect(mount).toEqual({ source: boundary(), target: '/projects/p1', readOnly: false })
+    expect(belowABoundary(mount.source)).toBe(false)
     const own = path.join(root, 'live-preview-copies', COPY)
     expect(copyMount({ hostDir: own, containerDir: `/main/${COPY}` })).toEqual({ source: own, target: `/main/${COPY}`, readOnly: false })
   })

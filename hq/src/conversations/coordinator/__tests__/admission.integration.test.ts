@@ -4,7 +4,11 @@
  * or stops the turn by the sender's setting; a waiting message is cancelled only by its sender and only while
  * it waits. Turns themselves are not run here: scheduling is replaced.
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import fs from 'node:fs/promises'
+import os from 'node:os'
+import path from 'node:path'
+import { SHARED_FILES_PER_MESSAGE } from '@agenthix/core'
 import { prisma } from '../../../test/db'
 import { createConversation, createUserWithRole } from '../../../test/factories'
 
@@ -25,6 +29,8 @@ import { cancelWaitingConversationMessage, sendWaitingConversationMessageNow } f
 import { stopConversationTurn } from '../../stopTurn'
 import { scheduleConversation } from '../scheduler'
 import { openJson } from '../../sealing'
+import { addAttachmentWith } from '../../attachments/adding'
+import { addAttachmentDeps } from '../../attachments/addingDeps'
 
 const ctx = (user: { id: string }) => ({ user })
 let n = 0
@@ -43,15 +49,29 @@ async function running(conversationId: string) {
   return turn
 }
 
-beforeEach(() => vi.mocked(scheduleConversation).mockClear())
+const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3])
+let storage: string
 
-describe('sending a message @SC-945', () => {
+/** A photo added to the message box: uploaded into hq's conversation store first, its record with no message yet. */
+const add = (userId: string, conversationId: string) =>
+  addAttachmentWith({ conversationId, name: 'shot.png', bytes: PNG }, userId, addAttachmentDeps)
+
+beforeEach(async () => {
+  vi.mocked(scheduleConversation).mockClear()
+  storage = await fs.mkdtemp(path.join(os.tmpdir(), 'admission-'))
+  process.env.HQ_STORAGE_ROOT = storage
+})
+afterEach(async () => { await fs.rm(storage, { recursive: true, force: true }) })
+
+describe('sending a message @SC-945 @SC-2285', () => {
   it('stores it in order, not waiting, and schedules a turn when none runs', async () => {
     const { person, conversation } = await conversationOf()
     const result = await send(person, conversation.id)
-    expect(result).toMatchObject({ seq: 1, queued: false, duplicate: false })
+    expect(result).toMatchObject({ queued: false, duplicate: false })
     const row = await prisma.conversationMessage.findUniqueOrThrow({ where: { id: result.messageId } })
-    expect(row).toMatchObject({ role: 'PERSON', kind: 'TEXT', authorId: person.id, queueState: null, turnId: null })
+    expect(row).toMatchObject({ seq: 1, role: 'PERSON', kind: 'TEXT', authorId: person.id, queueState: null, turnId: null })
+    // A client is given the time it was written, never its part's number (store/timeline.ts).
+    expect(result.seq).toBe(row.createdAt.getTime())
     expect(scheduleConversation).toHaveBeenCalledWith(conversation.id)
   })
 
@@ -68,25 +88,42 @@ describe('sending a message @SC-945', () => {
 
   it('keeps the photos and files added to the message, sends one with no words, and refuses a malformed one, storing nothing', async () => {
     const { person, conversation } = await conversationOf()
-    const shot = { name: 'shot.png', kind: 'image' as const, mime: 'image/png', size: 120 }
-    const sent = await sendConversationMessage({ conversationId: conversation.id, clientMessageId: `c-${n++}`, text: '', shared: [shot] }, ctx(person))
+    const added = await add(person.id, conversation.id)
+    const sent = await sendConversationMessage({ conversationId: conversation.id, clientMessageId: `c-${n++}`, text: '', attachments: [{ id: added.id }] }, ctx(person))
     const row = await prisma.conversationMessage.findUniqueOrThrow({ where: { id: sent.messageId } })
-    expect(openJson(row.body)).toEqual({ text: '', shared: [shot] })
+    expect(openJson(row.body)).toEqual({
+      text: '', attachments: [{ id: added.id }], shared: [{ name: 'shot.png', kind: 'image', mime: 'image/png', size: PNG.length }],
+    })
 
-    for (const shared of [[{ ...shot, name: '../escape.png' }], Array.from({ length: 7 }, () => shot), 'shot.png']) {
+    const waiting = await Promise.all(Array.from({ length: SHARED_FILES_PER_MESSAGE + 1 }, () => add(person.id, conversation.id)))
+    const ids = waiting.map(w => ({ id: w.id }))
+    const refused: Array<[unknown, RegExp]> = [
+      [ids, new RegExp(`at most ${SHARED_FILES_PER_MESSAGE}`)],
+      [[{ id: '20261124T101200456Z-ffffffff' }], /not one you added here/],
+      [[{ id: 7 }], new RegExp(`at most ${SHARED_FILES_PER_MESSAGE}`)],
+      [waiting[0].id, new RegExp(`at most ${SHARED_FILES_PER_MESSAGE}`)],
+    ]
+    for (const [attachments, why] of refused) {
+      await expect(sendConversationMessage({ conversationId: conversation.id, clientMessageId: `c-${n++}`, text: 'x', attachments: attachments as never }, ctx(person)))
+        .rejects.toMatchObject({ statusCode: 400, message: expect.stringMatching(why) })
+    }
+    // A client before 1.4 names them in `shared`: a malformed entry is refused the same way.
+    const shot = { name: 'shot.png', kind: 'image' as const, mime: 'image/png', size: PNG.length }
+    for (const shared of [[{ ...shot, name: '../escape.png' }], Array.from({ length: SHARED_FILES_PER_MESSAGE + 1 }, () => shot), 'shot.png']) {
       await expect(sendConversationMessage({ conversationId: conversation.id, clientMessageId: `c-${n++}`, text: 'x', shared: shared as never }, ctx(person)))
         .rejects.toMatchObject({ statusCode: 400 })
     }
     await expect(sendConversationMessage({ conversationId: conversation.id, clientMessageId: `c-${n++}`, text: '  ' }, ctx(person)))
       .rejects.toMatchObject({ statusCode: 400 })
     expect(await prisma.conversationMessage.count({ where: { conversationId: conversation.id } })).toBe(1)
+    expect(await prisma.conversationAttachment.count({ where: { id: { in: waiting.map(w => w.id) }, messageId: null } })).toBe(waiting.length)
   })
 
   it('stores a message sent twice once', async () => {
     const { person, conversation } = await conversationOf()
     const first = await send(person, conversation.id, 'hi', 'same')
     const again = await send(person, conversation.id, 'hi', 'same')
-    expect(again).toMatchObject({ messageId: first.messageId, seq: 1, duplicate: true })
+    expect(again).toMatchObject({ messageId: first.messageId, seq: first.seq, duplicate: true })
     expect(await prisma.conversationMessage.count({ where: { conversationId: conversation.id } })).toBe(1)
   })
 

@@ -10,7 +10,7 @@ export interface TaskEmbedFacts {
 }
 
 /**
- * A task's text resolves images and file links in the task's own folder of its project; `files/…`, `artefacts/…` and
+ * A task's text resolves images and file links in the task's own folder of its project; `files/…` and
  * `workspaces/<id>/…` in its project's storage (in its person's own for a task of Your space, which works there), and
  * `attachments/<its key>/<file>` to one of its own attachments.
  */

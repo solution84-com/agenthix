@@ -55,7 +55,8 @@ vi.mock('../../agentDiskPaths', () => ({
 vi.mock('../credentialFile', () => import('./fakeCredentialFile'))
 vi.mock('../homeFolder', () => import('./fakeHomeFolder'))
 vi.mock('node:fs/promises', () => ({
-  default: { mkdir: vi.fn().mockResolvedValue(undefined) },
+  // rm: a run's scratch folder is removed as the run ends (runScratch.ts).
+  default: { mkdir: vi.fn().mockResolvedValue(undefined), rm: vi.fn().mockResolvedValue(undefined) },
 }))
 
 vi.mock('../../AgentPromptBuilder', () => ({

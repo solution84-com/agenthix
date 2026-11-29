@@ -9,12 +9,18 @@ export type WorkContext = {
   newConversationHref?: string
   /** The place's address, where an action line's *Show in …* opens a tool. */
   placePath?: string
-  /** Whether the viewer is the conversation's person, who alone adds a place (the suggest-a-place card's buttons). */
-  canChangePlaces?: boolean
-  /** Everyone who has spoken here; their names are shown once more than one has. */
+  /** Everyone who has spoken here, by whose names another person's messages are named. */
   people?: ConversationPersonView[]
   /** In a task's thread, every agent that may have answered in it, so a reply keeps the name of the agent that wrote it after the task changed hands. */
   agentsById?: Record<string, ConversationAgentView>
   /** In a task's conversation, for someone who may comment: saves a message's words to the task as a comment. */
   saveToTask?: SaveToTask
+}
+
+/**
+ * The agents a thread names replies by: a task's thread passes its own; an agent conversation's view says which
+ * agents wrote in it, so each answer is named by the agent that gave it rather than the conversation's agent.
+ */
+export function writersById(given: Record<string, ConversationAgentView> | undefined, view: { agents?: ConversationAgentView[] }): Record<string, ConversationAgentView> | undefined {
+  return given ?? (view.agents ? Object.fromEntries(view.agents.map(a => [a.id, a])) : undefined)
 }

@@ -160,7 +160,7 @@ The conversation's staged folder is removed when the conversation goes idle or e
 [ADR-0072](../../adr/adr-0072-an-agent-is-defined-once-in-hq-and-overridden-per-boundary.md) ·
 [ADR-0084](../../adr/adr-0084-an-agents-skills-are-staged-by-agenthix-per-turn.md) ·
 [ADR-0149](../../adr/adr-0149-platform-knowledge-is-the-user-guide.md) ·
-[ADR-0152](../../adr/adr-0152-a-conversation-reaches-only-its-own-place-and-the-places-its-person-added.md) ·
+[ADR-0207](../../adr/adr-0207-a-conversation-reaches-the-places-its-askers-can-access-contained-by-a-conversations-channel.md) ·
 [ADR-0156](../../adr/adr-0156-built-in-skills-sit-beside-platform-knowledge.md) ·
 [ADR-0157](../../adr/adr-0157-every-library-item-is-a-versioned-asset-pinned-once-per-organisation.md) ·
 [ADR-0158](../../adr/adr-0158-an-asset-is-installed-from-anywhere-through-one-signed-protocol.md) ·

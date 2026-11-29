@@ -11,19 +11,22 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 const h = vi.hoisted(() => ({ thread: {} as Record<string, unknown>, archive: vi.fn() }))
 vi.mock('wasp/client/auth', () => ({ useAuth: () => ({ data: { id: 'u1' } }) }))
 vi.mock('wasp/client/operations', () => ({
+  getConversationHeader: 'getConversationHeader', getUserSettings: 'getUserSettings',
+  getConversationArtefacts: 'getConversationArtefacts',
   archiveConversation: (args: unknown) => h.archive(args),
   setConversationKeep: vi.fn(),
   useQuery: () => ({ data: undefined }),
-  getConversationPlaces: 'getConversationPlaces',
+  // Photos and files' tools and list.
+  getFeatures: 'getFeatures', getConversationAttachments: 'getConversationAttachments', getProjects: 'getProjects',
+  getAttachmentLink: vi.fn(), copyAttachmentTo: vi.fn(), listLocationFiles: 'listLocationFiles', openConversationAttachment: vi.fn(),
+  getConversationPlaces: 'getConversationPlaces', getCopyPlaces: 'getCopyPlaces',
   getReplyVoice: 'getReplyVoice', getAnswerFacts: 'getAnswerFacts', speakAnswer: vi.fn(),
+  // The parts of a shared conversation: none here, so the box and thread are as before.
+  getConversation: 'getConversation', getConversationParts: 'getConversationParts', getSharePreview: 'getSharePreview',
+  getCommentSendWhere: 'getCommentSendWhere', answerMemoryNote: vi.fn(), shareConversationMessage: vi.fn(), queryClientInitialized: new Promise(() => {}),
 }))
 vi.mock('../../../shared/providers/VoiceCallProvider', () => ({
   useVoiceCall: () => ({ voice: { conversationId: null, phase: 'off', partial: '' }, revealLimit: () => null }),
-}))
-vi.mock('../ConversationPlaces', () => ({
-  ConversationPlaces: ({ agentName, canChange }: { agentName: string; canChange: boolean }) => (
-    <span data-testid="places-for" data-agent={agentName} data-can-change={String(canChange)} />
-  ),
 }))
 vi.mock('../../hooks/useConversationWorkflowRuns', () => ({ useConversationWorkflowRuns: () => [] }))
 vi.mock('../../hooks/useConversationThread', () => ({ useConversationThread: () => h.thread }))

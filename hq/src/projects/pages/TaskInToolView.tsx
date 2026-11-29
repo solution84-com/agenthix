@@ -16,10 +16,14 @@ import { EpicTasks } from '../components/TaskEpic'
 import { isManifestApprovalComment } from '../components/ManifestApprovalComment'
 import { TaskFactsPanel, type TaskChange } from '../components/TaskFactsPanel'
 import { TaskWaiting } from '../components/TaskWaiting'
+import { useRunPeople } from '../components/useRunPeople'
 import { TaskThreadSection, useTalkAboutTask } from '../components/TaskThreadSection'
-import { TaskAttachments } from '../components/TaskAttachments'
 import { TaskHeader } from '../components/TaskHeader'
 import { TaskNow } from '../components/TaskNow'
+import { TaskAgentAsks } from '../components/agentAsks/TaskAgentAsks'
+import { NowOrAsks } from '../components/agentAsks/NowOrAsks'
+import { waitsForAnswer } from '../components/agentAsks/agentAskWords'
+import { useTaskSteer } from '../components/TaskSteer'
 import { TaskTitleField, TaskDescriptionField } from '../components/TaskTextFields'
 import { TaskDeleteDialog, TaskGone } from '../components/TaskDeleteDialog'
 import { EpicPage, useEpicPage } from '../components/TaskEpicPage'
@@ -70,6 +74,8 @@ interface TaskView {
   assignedAgent: { name: string } | null
   column: string | null
   projectId: string
+  onBehalfOfUserId?: string | null
+  runOnBehalfOfUserId?: string | null
 }
 
 /**
@@ -122,6 +128,12 @@ export function TaskInToolView({ taskKey, focusWaiting, backLabel, onBack, onGon
   // Whether a shell's phone top bar is there to hold the actions; they are published below, once they are known.
   const actionsInTopBar = usePhoneActions(null)
   const sprint = useTaskSprintName(task)
+  // Someone else's run: whose it stays, and who was told of its request.
+  const runPeople = useRunPeople(task)
+  const steer = useTaskSteer({
+    taskId: task?.id ?? '', going: !!task && !isEpicTask(task) && task.runState === 'RUN_ACTIVE', agentName: task?.assignedAgent?.name ?? 'the agent',
+    startedBy: runPeople.startedBy, show: attention.show,
+  })
   const [deleting, setDeleting] = useState<'asked' | 'busy' | null>(null)
   const [deleted, setDeleted] = useState(false)
   const nowRef = useRef<HTMLDivElement>(null)
@@ -228,6 +240,7 @@ export function TaskInToolView({ taskKey, focusWaiting, backLabel, onBack, onGon
     busy: detail.actionBusy,
     requestShown: !!pending,
     talk: talk ? { label: talkLabel, open: talk.open, refusal: talk.refusal ?? undefined } : null,
+    steer: steer.open ? { button: steer.button, open: steer.open, boxOpen: steer.boxOpen } : null,
     menu: menuItems,
     on: {
       runNow: start, runAt: () => setRunAtOpen(true), stop,
@@ -266,27 +279,30 @@ export function TaskInToolView({ taskKey, focusWaiting, backLabel, onBack, onGon
         description={
           <div className="space-y-6">
             <TaskDescriptionField value={task.description ?? ''} readOnly={!canChange} embed={embed} onSave={detail.handleSaveDescription} help={help} />
-            {!isEpicTask(task) && <TaskAttachments taskId={task.id} disabledReason={canChange ? undefined : VIEWER_CANNOT_WORK} {...files.attachments} />}
           </div>
         }
         now={
           <div ref={nowRef} className="scroll-mt-14">
+            {steer.box}
             {isEpicTask(task) ? <EpicPage.Progress epic={epic} now={now} /> : (
-              <TaskNow
+              <NowOrAsks task={task} now={<TaskNow
                 kind={nowKind(words, task, latest)} words={words} latest={latest} result={task.result}
-                agentName={task.assignedAgent?.name ?? null} now={now} readOnly={!canChange} busy={detail.actionBusy}
+                agentName={task.assignedAgent?.name ?? null} now={now} readOnly={!canChange} busy={detail.actionBusy} startedBy={runPeople.startedBy}
                 waitText={heldTaskNotice(task) ?? runWaitText(task.runWait)}
                 noRetryReason={lostAccess}
                 approval={
                   <TaskWaiting
                     session={session ? { id: session.id, agentName: task.assignedAgent?.name ?? 'Agent', runCount: runCountOf(runs) } : null}
-                    pending={pending} onOpenSession={onOpenSession} onSettled={refresh} readOnly={!canChange}
+                    pending={pending} onOpenSession={onOpenSession} onSettled={refresh} readOnly={!canChange} runPerson={runPeople.notified}
                   />
                 }
                 onDismiss={() => change('The run', () => detail.handleDismissRun())}
                 onSeeRun={seeRuns}
                 renderMarkdown={text => <TaskResultMarkdown content={text} className="text-reading" embed={embed} loc={files.working.loc} />}
-              />
+              />} asks={
+                <TaskAgentAsks taskId={task.id} projectKey={project?.key ?? taskKey.split('-')[0]} version={`${task.runState}|${task.runStateReason ?? ''}`} waiting={waitsForAnswer(task)} onChanged={refresh}
+                  agentName={task.assignedAgent?.name ?? 'The agent'} onStopWaiting={canChange ? () => detail.handleDismissRun() : undefined} />
+              } />
             )}
           </div>
         }

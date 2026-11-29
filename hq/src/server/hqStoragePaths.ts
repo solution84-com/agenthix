@@ -47,24 +47,6 @@ export function getPersonImagesDir(userId: string): string {
 }
 
 /**
- * Where one task attachment lives. Keyed by the task's id for the same reason as
- * an agent's images: the id is immutable, so nothing moves when a task is
- * renamed, and the id is what the serving route is addressed by.
- *
- * Each attachment keeps its own directory beneath the task, so two uploads of
- * the same filename do not collide and the stored reference stays valid — the
- * shape the site's disk already used, moved root and all.
- */
-export function getTaskAttachmentDir(taskId: string, uuid: string): string {
-  return path.join(getHqStorageRoot(), 'tasks', taskId, uuid)
-}
-
-/** Every attachment of one task: the folder that goes when the task does. */
-export function getTaskAttachmentsDir(taskId: string): string {
-  return path.join(getHqStorageRoot(), 'tasks', taskId)
-}
-
-/**
  * Where the cached voice-preview list, sample phrases and synthesised audio
  * live (voice/voiceCache.ts). Org-global — not keyed to anything, since the
  * cache is addressed entirely by content hash and voice id.

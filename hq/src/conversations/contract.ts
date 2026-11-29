@@ -46,14 +46,32 @@ export interface AppendMessageInput<K extends ConversationMessageKindValue = Con
   spoken?: boolean
   /** A reply that only asks the person to go on (voice, active listening). */
   encouragement?: boolean
+  /**
+   * Places hq found the content came from beyond its default (adr-0206): a reply's context and what its tools read,
+   * a summary's folded messages. Added to the default, never in place of it; never taken from an agent or a client.
+   */
+  alsoFrom?: readonly string[]
+  /**
+   * `alsoFrom` is everything this message's words came from: its writer is hq code that knows all of it (a turn's
+   * reply, from its context and what its tools read). Outside a task's conversation, such a message of the main
+   * conversation carries exactly those places and not the home by default. A writer that does not say so keeps the
+   * home, whatever it adds.
+   */
+  onlyFrom?: boolean
+  /** The channel it is written in; the main conversation when absent. Set only by hq's routing. */
+  channelId?: string | null
 }
 
 /**
  * Stores one message at the conversation's next seq, its body encrypted, and moves lastMessageAt. A repeat of a
  * clientMessageId returns the message already stored, with `duplicate` true.
  */
-export type AppendMessage = (input: AppendMessageInput) => Promise<{ message: ConversationMessageView; duplicate: boolean }>
-export type ReadMessages = (conversationId: string, page: { beforeSeq?: number; limit: number }) => Promise<ConversationMessageView[]>
+/** `line`: the line hq wrote in the main conversation in place of this message, when it went to a channel some member cannot read (store/messages.ts). */
+export type AppendMessage = (input: AppendMessageInput) => Promise<{ message: ConversationMessageView; duplicate: boolean; line?: ConversationMessageView }>
+/** `shown`: the viewer's filter (members/reading.ts), given by every read made for a person; absent, every message of the conversation. */
+export type ReadMessages = (
+  conversationId: string, page: { beforeSeq?: number; limit: number }, shown?: import('./members/reading').ViewerFilter,
+) => Promise<ConversationMessageView[]>
 export type UpdateMessage = (
   messageId: string,
   patch: { queueState?: ConversationQueueStateValue | null; turnId?: string | null; interrupted?: boolean; withdrawn?: boolean },
@@ -100,9 +118,9 @@ export type ResolveConversationAccess = (
 
 export interface LeadToolCall { id: string; name: string; input: unknown }
 
-/** A photo or file a person's message carries, as the lead's context names it: its message, its name in the shared folder. */
-export interface LeadShared { messageId: string; name: string; kind: 'image' | 'file' }
-/** A picture given to the model beside the words, read from the place's shared folder for this turn. */
+/** A photo or file a person's message carries, as the lead's context names it: its message, its attachment and name. */
+export interface LeadShared { messageId: string; name: string; kind: 'image' | 'file'; attachmentId?: string }
+/** A picture given to the model beside the words, read from hq's conversation store for this turn. */
 export interface LeadImage { mediaType: string; data: Uint8Array }
 
 export type LeadMessage =
@@ -178,6 +196,11 @@ export interface TurnCapability {
   conversationId: string
   turnId: string
   agentId: string
+  /**
+   * The place the turn acts in, as a conversation's home reads: the conversation's own home, or `PERSON` (with no
+   * project) where its asker cannot act in the home and acts in their own space instead (tools/turnPlace.ts). Every
+   * check of a turn's place reads it; it is not always the conversation's own home.
+   */
   home: ConversationHomeValue
   projectId: string | null
   taskId: string | null
@@ -187,6 +210,8 @@ export interface TurnCapability {
    * personal or project conversation, who alone may read it. Null in a task's thread, which has no one reader.
    */
   readerUserId?: string | null
+  /** The part the turn answers in (adr-0206): a channel, or the main conversation when null or absent. Set by hq from the messages it answers. */
+  channelId?: string | null
   /** What the turn answers: a report turn is offered no tools; a continuation acts as the person who authorised it. */
   trigger?: 'MESSAGE' | 'REPORT' | 'CONTINUATION'
   /** For a continuation turn: how deep its sequence already is (the obligation it carries out). */
@@ -205,6 +230,8 @@ export type MintTurnCapability = (input: {
   trigger?: TurnCapability['trigger']
   /** For a continuation turn: the depth of the obligation it carries out. */
   continuationDepth?: number
+  /** For a report: the person whose work it reports, whom it reads as (coordinator/claim.ts). */
+  reportForUserId?: string
 }) => Promise<TurnCapability>
 
 /**
@@ -212,7 +239,11 @@ export type MintTurnCapability = (input: {
  * call did, which its work step keeps for the screen; never shown to the model.
  */
 export type ToolCallOutcome =
-  | { status: 'done'; operationId: string; result: unknown; knowledge?: KnowledgeStepView }
+  | {
+    status: 'done'; operationId: string; result: unknown; knowledge?: KnowledgeStepView
+    /** The places what the call gave came from, found by hq (adr-0206): the reply that reads it carries them. */
+    sourcePlaces?: readonly string[]
+  }
   | { status: 'accepted'; operationId: string }
   | { status: 'waitingApproval'; operationId: string }
   | { status: 'refused'; reason: string }
@@ -234,7 +265,11 @@ export interface ToolAdapter {
   call(
     capability: TurnCapability,
     call: LeadToolCall,
-    options: { waitLimitMs: number; signal: AbortSignal; mailbox: MailboxSink },
+    options: {
+      waitLimitMs: number; signal: AbortSignal; mailbox: MailboxSink
+      /** The tools the part the turn answers in is not offered (coordinator/partTools.ts): the tool search finds and runs none of them. */
+      notOffered?: (name: string) => boolean
+    },
   ): Promise<ToolCallOutcome>
   /**
    * Whether this call only reads and runs as asked, without a person's approval: such calls in one step run side by

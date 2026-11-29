@@ -1,20 +1,9 @@
 import type { ReactNode } from 'react'
-import type { ApprovalItem } from '@agenthix/core'
+import { approvalRequestPhrase, type ApprovalItem } from '@agenthix/core'
 import { RequestCard, type RequestCardAnswer, type RequestCardFailureAs, type RequestCardState } from './RequestCard'
 
-const lowerFirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1)
-
-function joined(parts: string[]): string {
-  return parts.length <= 1 ? parts.join('') : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`
-}
-
 /** What a run's request asks, as the end of "Writer asks to …": "fetch a web page and run one command". */
-export function requestPhrase(items: ApprovalItem[]): string {
-  const tools = [...new Set(items.filter(i => !i.command).map(i => lowerFirst(i.does)))]
-  const commands = items.filter(i => i.command).length
-  const parts = commands === 0 ? tools : [...tools, commands === 1 ? 'run one command' : `run ${commands} commands`]
-  return parts.length > 0 ? joined(parts) : 'go on'
-}
+export const requestPhrase = approvalRequestPhrase
 
 /** A run's request for more than its agent may do on its own, as the one request card: each item whole, never folded. */
 export function ManifestRequestCard({ agentName, items, summary, state, answer, waitingFor, error, failureAs, footer }: {

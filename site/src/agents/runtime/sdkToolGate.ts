@@ -17,6 +17,8 @@ import path from 'node:path'
 import { decideToolCall, recordToolCall } from './toolGate'
 import type { GateCall } from './toolGate'
 import { containerHarnessPathPolicy, hostHarnessPathPolicy } from './harnessPathRule'
+import { withRunScratch } from '../../server/artefacts/runScratch'
+import { withRunStagingRule } from './runStagingPathRule'
 import type { HarnessPathPolicy, HarnessRealPaths, RealPathResolver } from './harnessPathRule'
 import { claudeProjectFolderName } from './claudeSessionFile'
 import { BRANDING } from '@agenthix/core'
@@ -107,11 +109,13 @@ export interface ClaudeGateOptions {
 }
 
 /**
- * Where Claude's file tools may not go. In a container: the image user's home
- * and `/proc`. On this machine: the runner's harness home, the process's own
- * Claude config folder, and `/proc`. Readable inside them: the run's staged
- * skills, and the folder Claude Code saves this session's large tool results
- * to and then tells the model to read.
+ * Where Claude's file tools may not go. In a container: the image user's home,
+ * `/proc`, the run staging and the runner's scratch folders. On this machine:
+ * the runner's harness home, the process's own Claude config folder, `/proc`,
+ * the run staging and the runner's scratch folders. Readable inside them: the
+ * process's staged skills, the session's own pinned memory file, and the
+ * folder Claude Code saves this session's large tool results to and then tells
+ * the model to read. Open to every tool: the run's own scratch folder.
  */
 export function claudeHarnessPathPolicy(context: RunContext, options: ClaudeGateOptions = {}): HarnessPathPolicy {
   const sdkSessionId = context.sessionId
@@ -121,10 +125,12 @@ export function claudeHarnessPathPolicy(context: RunContext, options: ClaudeGate
   const toolResults = path.posix.join(configDir, 'projects', claudeProjectFolderName(context.cwd), sdkSessionId, 'tool-results')
   const readable = [...(options.skillsDir ? [options.skillsDir] : []), toolResults]
   if (context.containerName) {
-    return containerHarnessPathPolicy(context.containerName, context.cwd, readable, options.resolveRealPath)
+    const policy = containerHarnessPathPolicy(context.containerName, context.cwd, readable, options.resolveRealPath)
+    return withRunScratch(withRunStagingRule(policy, context, true), context.runId, context.sessionId, true)
   }
   const homes = [path.posix.dirname(context.claudeHome.visibleDir), configDir]
-  return hostHarnessPathPolicy(context.cwd, homes, readable, options.resolveRealPath)
+  const policy = hostHarnessPathPolicy(context.cwd, homes, readable, options.resolveRealPath)
+  return withRunScratch(withRunStagingRule(policy, context, false), context.runId, context.sessionId, false)
 }
 
 export function buildPreToolUseHook(

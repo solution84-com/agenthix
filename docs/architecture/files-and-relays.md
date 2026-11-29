@@ -11,7 +11,7 @@ flowchart LR
         HW["(2) hq-web: one door,<br>two names"]
         HS["(3) hq-server"]
         RL["(4) hq's relay"]
-        UP[("(5) hq's storage,<br>mounted read-only")]
+        UP[("(5) hq's storage: only the<br>folders it serves, read-only")]
     end
     ST["(6) Execution Site"]
     BR -->|"open a file: an action"| HW --> HS
@@ -30,8 +30,9 @@ flowchart LR
 3. **hq-server** decides: it checks the person's access, asks the site about the file, chooses the file's kind, signs
    the ticket and records it. It never carries a byte of a file.
 4. **hq's relay** carries the bytes: a ticket's request goes down the line the file's site holds to it.
-5. **hq's storage**: the files hq keeps itself (task attachments, pictures), which hq's relay serves from its own
-   read-only mount.
+5. **hq's storage**: the files hq keeps itself (task attachments, pictures, and conversations' files in its
+   conversation store), which hq's relay serves. The relay is given only the folders it serves, each mounted read-only
+   on its own; never hq's storage whole, which also holds hq's logs, models, caches and skill sources.
 6. **The site** verifies the ticket, confines the path to the place's storage, checks the file has not changed, and
    streams the bytes.
 
@@ -50,7 +51,7 @@ Nothing listens on a site; a site dials its relay as it dials hq.
 | **Ticket** | hq's signed permission for one stream: one purpose, one file at one version, one person, one relay, five minutes |
 | **Relay pass** | hq's signed permission for one site to hold a line to one relay, an hour long |
 | **Line** | The WebSocket a site dials to its relay, on which the relay asks for files |
-| **Space** | Where a file is named: a place's storage (`place`, optionally at a `commit` of a workspace's repository), an owner's `artefacts/` (`artefact`), a knowledge page (`knowledge`), or a file hq keeps (`upload`) (`core/src/files/refs.ts`) |
+| **Space** | Where a file is named: a place's storage (`place`, optionally at a `commit` of a workspace's repository), an owner's `artefacts/` (`artefact`, deprecated in site protocol 1.1: the 0.2 layout has no such folder, so a site finds nothing in it and hq signs no ticket for it), a knowledge page (`knowledge`), a file hq keeps (`upload`) (`core/src/files/refs.ts`), or a conversation's file in hq's conversation store (`conversation`, relay protocol 1.1, `core/src/files/conversationFiles.ts`) |
 
 ## Opening a file, end to end
 
@@ -133,7 +134,7 @@ verified in one place, `verifyRelayToken` (`core/src/relay/verifyToken.ts`): sig
 
 | Claim | File ticket | Relay pass |
 |---|---|---|
-| `aud` | The site that serves the file; for an upload, the relay itself | The relay |
+| `aud` | The site that serves the file; for an upload or a conversation's file, the relay itself | The relay |
 | `sub` | — | The site |
 | `purpose` | `preview` or `download`; `diff` and `ide-session` are reserved and refused today | — |
 | The file | Its space and its name in that space (`readFileRef`) | — |
@@ -185,6 +186,12 @@ A plain Node server (`relay/`, [`relay/AGENTS.md`](../../relay/AGENTS.md)) that 
   credentials. Cookies and authorisation headers are dropped. Ranges are passed to the site as the browser sent them.
 - **hq's uploads.** An `upload` ticket names the relay as its audience, so the relay verifies it itself, as a site
   would, and opens the file from `HQ_UPLOADS_ROOT` with no link anywhere on the way and no second hard link.
+- **Conversations' files.** A `conversation` ticket also names the relay as its audience, and the relay verifies it
+  for that space alone. The files are sealed at rest, and the ticket carries the key for what it names (one file's
+  key, or an item's for its folder), sealed for hq's relay alone; the relay opens only that, from its own setting,
+  `HQ_CONVERSATIONS_ROOT`, never through `HQ_UPLOADS_ROOT`. A folder ticket is fetched as `/t/<ticket>/<path>`, the
+  path decoded once and checked part by part; no other ticket takes a path after it
+  ([storage-and-placement.md](storage-and-placement.md#hqs-conversation-store)).
 - **The PDF viewer page**, `/viewer/pdf`, on the files address only (see
   [files-in-the-browser.md](files-in-the-browser.md#the-renderers)).
 - **The hq link.** The relay dials hq at `/relay-link` with the secret it shares with hq; hq answers `relay.welcome`
@@ -196,6 +203,11 @@ A plain Node server (`relay/`, [`relay/AGENTS.md`](../../relay/AGENTS.md)) that 
 
 Configuration, not enrolment, as hq's site is ([ADR-0070](../adr/adr-0070-hq-and-its-own-site-are-connected-by-configuration.md)):
 
+- **What of hq's storage it is given**: the folders the upload patterns name (`tasks/`, `agents/`, `people/`,
+  `teams/`, `org/images/`) at `/hq-storage`, and the conversation store at `/hq-conversations`, each its own read-only
+  mount of a folder of hq's storage volume (`host/src/compose/relayStorage.ts`, `hq/compose.yml`). A one-shot,
+  `hq-storage-folders`, run from hq-server's image as its user, makes each folder before the relay starts, since a
+  folder of a volume can be mounted only once it exists.
 - **One secret**, `HQ_RELAY_SECRET` (at least 32 characters), in hq-server's and the relay's environment; the host
   service makes it at install. hq keeps a single `Relay` row with `isHq` and the secret's hash
   (`hq/src/relays/hqRelay.ts`), rebuilt from the secret at each start. Without the secret, hq logs that files cannot
@@ -218,8 +230,8 @@ How it is installed and routed is [deployment.md](deployment.md#hqs-address); it
 hq reads a file's content through the content transport only for its own work, never to hand it to a browser:
 `location.readFile` for a place's instruction file the lead reads, `location.readKnowledge` for knowledge pages (the
 Knowledge tool's reader and editor and the lead's knowledge tools), and `packages.put`. A live app's bytes and a branch carried to another site cross a relay, never hq
-([ADR-0169](../adr/adr-0169-live-apps-travel-through-relays.md)). The site has no method that streams an owner's
-artefact to hq; `location.listArtefacts` only lists them.
+([ADR-0169](../adr/adr-0169-live-apps-travel-through-relays.md)). The site has no `artefacts/`
+folder any more; the deprecated `location.listArtefacts` answers empty.
 
 ## Where things are in the code
 
@@ -230,6 +242,9 @@ artefact to hq; `location.listArtefacts` only lists them.
 | Opening a file, embeds, chips' facts, a task's attachment | `hq/src/files/` |
 | Signing, recording, placement, assignment, hq's relay, the relay link | `hq/src/relays/` |
 | Links to hq's uploads and pictures | `hq/src/server/files/` |
+| hq's conversation store, and a conversation file's ticket | `hq/src/storage/conversationStore/`, `hq/src/relays/conversationTickets.ts` |
+| The sealed file format | `core/src/files/sealed/` (`@agenthix/core/sealed-files`) |
+| What of hq's storage hq's relay is given | `host/src/compose/relayStorage.ts`, `hq/compose.yml` |
 | `file.about`, the ticket-checked reader, a workspace's file at a commit, the site's lines | `site/src/server/files/` (`gitFiles.ts`), `site/src/server/relay/` |
 | The relay | `relay/src/`; its image `relay/docker/Dockerfile` |
 | hq-web's routes | `hq/docker/Caddyfile` |
@@ -240,6 +255,8 @@ artefact to hq; `location.listArtefacts` only lists them.
   through `issueFileTicket` and is carried by a relay.
 - **Access before a site is asked**, and a disconnected relay answered before anything is signed.
 - **The site verifies every ticket itself.** A relay passes a site's ticket on unverified and decides nothing.
+- **hq's relay is given only what it serves**, each folder read-only, never hq's storage whole; a new upload pattern
+  comes with its folder's mount, or `relayStorage.test.ts` fails.
 - **Nothing dials a site.** A site dials its relay only at an address hq gave it.
 - **Nothing is served inline on hq's own origin.** The bare door's rule holds whatever path a request came by.
 

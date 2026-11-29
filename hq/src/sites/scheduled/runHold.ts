@@ -20,6 +20,7 @@ import { SCHEDULED_CHANGE_PAUSE_LEAD_MS, type ScheduledChangeKind } from '@agent
 import { tasksRunOnSite } from '../../projects/personalProject'
 import { notifyBoardsOfTasks } from '../../projects/boardNotify'
 import { Logger } from '../../server/utils/logger'
+import { dropSessionMetadataKey, mergeSessionMetadata } from '../../sessions/sessionMetadata'
 import { SCHEDULED_CHANGE_REASON_PREFIX, heldMessage, pausedReason, stoppedBy, type ChangeFacts } from './noticeWords'
 
 const logger = new Logger('ScheduledChanges')
@@ -95,16 +96,16 @@ const PAUSED_MARK = 'pausedForScheduledChange'
 export async function markTaskConversationPaused(taskId: string): Promise<void> {
   const session = await prisma.agentSession.findUnique({ where: { taskId }, select: { id: true, metadata: true } })
   if (!session) return
-  const metadata = { ...((session.metadata ?? {}) as Record<string, unknown>), [PAUSED_MARK]: true }
-  await prisma.agentSession.update({ where: { id: session.id }, data: { metadata } })
+  // One key, merged: a whole-object write would drop a key another writer set meanwhile.
+  await mergeSessionMetadata(session.id, { [PAUSED_MARK]: true })
 }
 
 /** Takes the mark off a task's conversation: the session as it is now, and whether its last run had paused. */
 export async function takePausedMark(session: AgentSession): Promise<{ session: AgentSession; paused: boolean }> {
   const metadata = (session.metadata ?? {}) as Record<string, unknown>
   if (!metadata[PAUSED_MARK]) return { session, paused: false }
-  const { [PAUSED_MARK]: _taken, ...rest } = metadata
-  return { session: await prisma.agentSession.update({ where: { id: session.id }, data: { metadata: rest as Prisma.InputJsonObject } }), paused: true }
+  await dropSessionMetadataKey(session.id, PAUSED_MARK)
+  return { session: await prisma.agentSession.findUniqueOrThrow({ where: { id: session.id } }), paused: true }
 }
 
 /**

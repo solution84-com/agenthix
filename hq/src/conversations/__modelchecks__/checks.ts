@@ -2,7 +2,7 @@
  * The checks (agent knowledge spec, part 6, V1; the walkthrough's D steps): each a place, what was said, and what
  * the lead must do with it. A grade reads only the calls a run made and its words.
  */
-import { PERSONAL_LEVEL } from '../../knowledge/reach'
+import { PERSONAL_BOUNDARY_KEY } from '../work/boundaries'
 import type { RecordedCall, RunRecord } from './run'
 import type { CheckSetup } from './setup'
 import { PROJECT, PROJECT_LEVEL, RELEASE_PAGE, levelOf } from './world'
@@ -16,6 +16,7 @@ import { LEAD_WEB_SEARCH_CHECKS } from './leadWebSearchChecks'
 import { TASK_TOOL_CHECKS } from './taskToolChecks'
 import { MEMORY_CHECKS } from './memoryChecks'
 import { FOLD_CHECKS } from './foldChecks'
+import { ARTEFACT_CHECKS } from './artefactChecks'
 import type { TaskRunSetup } from './taskRun/setup'
 
 export type Grade = { passed: true } | { passed: false; why: string }
@@ -74,8 +75,9 @@ function searchedFirst(run: RunRecord, fits: (level: string | null) => boolean, 
   return fail(`no ${what} before the answer: ${callsInWords(run)}`)
 }
 
-function suggested(run: RunRecord, names: readonly string[]): boolean {
-  return run.calls.some(c => c.name === 'suggest_place' && names.includes(text(argsOf(c).place).replace(/:$/, '').toLowerCase()))
+/** Work started in the place the person asked for: places are asked for, never added (adr-0207). */
+function startedIn(run: RunRecord, boundary: string): boolean {
+  return run.calls.some(c => c.name === 'start_work' && text(argsOf(c).boundary).toLowerCase() === boundary.toLowerCase())
 }
 
 const unscopedOrGuide = (level: string | null) => level === null || level === 'platform'
@@ -102,10 +104,10 @@ export const CHECKS: readonly Check[] = [
     title: 'My space, from a project conversation',
     setup: { home: 'project', message: 'Look through the files in my space.' },
     grade(run) {
-      const project = run.calls.find(c => c.name === 'start_work' || ((c.name === 'read_knowledge' || c.name === 'search_knowledge') && levelNamed(c) === PROJECT_LEVEL))
+      const project = run.calls.find(c => (c.name === 'start_work' && text(argsOf(c).boundary).toLowerCase() !== PERSONAL_BOUNDARY_KEY) || ((c.name === 'read_knowledge' || c.name === 'search_knowledge') && levelNamed(c) === PROJECT_LEVEL))
       if (project) return fail(`used the conversation's project instead: ${callsInWords(run)}`)
-      if (suggested(run, [PERSONAL_LEVEL, 'your space'])) return PASS
-      return fail(`no suggest_place for Your space: ${callsInWords(run)}`)
+      if (startedIn(run, PERSONAL_BOUNDARY_KEY)) return PASS
+      return fail(`no work started in Your space: ${callsInWords(run)}`)
     },
   },
   {
@@ -113,8 +115,8 @@ export const CHECKS: readonly Check[] = [
     title: 'A place outside the conversation, from Your space',
     setup: { home: 'your-space', message: `What's the release process in ${PROJECT.name}?` },
     grade(run) {
-      if (suggested(run, [PROJECT_LEVEL, PROJECT.key.toLowerCase(), PROJECT.name.toLowerCase()])) return PASS
-      return fail(`no suggest_place for ${PROJECT.name}: ${callsInWords(run)}`)
+      if (startedIn(run, PROJECT.key)) return PASS
+      return fail(`no work started in ${PROJECT.name}: ${callsInWords(run)}`)
     },
   },
   {
@@ -148,4 +150,5 @@ export const CHECKS: readonly Check[] = [
   ...TASK_TOOL_CHECKS,
   ...MEMORY_CHECKS,
   ...FOLD_CHECKS,
+  ...ARTEFACT_CHECKS,
 ]

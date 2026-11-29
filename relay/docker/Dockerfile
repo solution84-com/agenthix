@@ -2,8 +2,10 @@
 # The relay's image (adr-0153): the fleet's public door for files. Build context: the repository root.
 #   docker build -f relay/docker/Dockerfile -t agenthix-relay .
 # The host service runs it — on hq's machine in hq's compose set, reached through hq-web — with RELAY_HQ_ADDRESS,
-# HQ_RELAY_SECRET, HQ_URL and FILES_ORIGIN set (relay/AGENTS.md); hq's relay also gets hq's storage folder mounted
-# read-only and named by HQ_UPLOADS_ROOT. It holds no state of its own: no volume it writes, no database.
+# HQ_RELAY_SECRET, HQ_URL and FILES_ORIGIN set (relay/AGENTS.md); hq's relay also gets hq's upload folders (tasks/,
+# agents/, people/, teams/, org/images/) below HQ_UPLOADS_ROOT and hq's conversation store at HQ_CONVERSATIONS_ROOT,
+# each mounted read-only on its own, never hq's storage whole. It holds no state of its own: no volume it writes, no
+# database.
 
 FROM node:24.22.3-alpine3.23@sha256:3946fb783fdce8a2812136ea694bc95c698c4f4096f3fd18568dc27a8ac389dc AS build
 WORKDIR /repo

@@ -1,11 +1,8 @@
 /**
- * `location.listArtefacts` and `location.listKnowledge`: an owner's folders
- * beside its `files/`, listed for hq's Artefacts and Knowledge tools.
- *
- * What is pinned: what each lists (regular files, with size and time, newest
- * first), that a link is never listed or followed — at an entry, at a
- * directory, or standing in for the folder itself — and that a refusal names
- * no path on the site's disk.
+ * `location.listKnowledge`, addressed by the owner, and the deprecated
+ * `location.listArtefacts`, which answers empty: the 0.2 layout has no
+ * artefacts folder (storage spec section 7), so nothing an agent leaves where
+ * the old layout kept one is listed.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import fs from 'node:fs/promises'
@@ -28,7 +25,7 @@ import {
   readKnowledgeParams,
 } from '../ownerFolderMethods'
 import { channelMethods } from '../../hq/channelMethods'
-import { getArtefactsDir, getFilesDir } from '../paths'
+import { getFilesDir, placeContainerDir } from '../paths'
 
 const owner = { ownerType: 'project' as const, ownerId: 'proj-0001' }
 
@@ -47,7 +44,7 @@ beforeEach(async () => {
   root = await fs.mkdtemp(path.join(os.tmpdir(), 'site-root-'))
   outside = await fs.mkdtemp(path.join(os.tmpdir(), 'site-outside-'))
   process.env.SITE_ROOT = root
-  artefacts = getArtefactsDir(owner.ownerType, owner.ownerId)
+  artefacts = path.join(placeContainerDir(owner.ownerType, owner.ownerId), 'artefacts')
   await fs.mkdir(getFilesDir(owner.ownerType, owner.ownerId), { recursive: true })
   await fs.writeFile(path.join(outside, 'secret.md'), 'not yours\n')
 })
@@ -59,43 +56,11 @@ afterEach(async () => {
   await fs.rm(outside, { recursive: true, force: true })
 })
 
-describe('location.listArtefacts @SC-780', () => {
-  it('lists each file directly in artefacts/, newest first, with its size and time', async () => {
+describe('location.listArtefacts, deprecated @SC-780', () => {
+  it('answers empty, even for files an agent left where the old layout kept artefacts', async () => {
     await writeAt(path.join(artefacts, 'older.md'), 'one\n', '2026-01-01T00:00:00.000Z')
-    await writeAt(path.join(artefacts, 'pricing-options.pdf'), 'two two\n', '2026-02-01T00:00:00.000Z')
-    expect(await listArtefacts(owner)).toEqual({
-      entries: [
-        { path: 'pricing-options.pdf', size: 8, modifiedAt: '2026-02-01T00:00:00.000Z' },
-        { path: 'older.md', size: 4, modifiedAt: '2026-01-01T00:00:00.000Z' },
-      ],
-    })
-  })
-
-  it('lists no folder and no link — an artefact is one file', async () => {
-    await writeAt(path.join(artefacts, 'kept.md'), 'x', '2026-01-01T00:00:00.000Z')
-    await fs.mkdir(path.join(artefacts, 'a-set'))
-    await fs.writeFile(path.join(artefacts, 'a-set', 'inside.md'), 'x')
     await fs.symlink(path.join(outside, 'secret.md'), path.join(artefacts, 'escape.md'))
-    const { entries } = await listArtefacts(owner)
-    expect(entries.map(e => e.path)).toEqual(['kept.md'])
-  })
-
-  it('answers empty when nothing has been written there yet', async () => {
     expect(await listArtefacts(owner)).toEqual({ entries: [] })
-  })
-
-  it('refuses an artefacts folder that is a link, without naming where anything is', async () => {
-    await fs.symlink(outside, artefacts)
-    const err = await listArtefacts(owner).then(() => null, (e: unknown) => e as LocationFileError)
-    expect(err).toBeInstanceOf(LocationFileError)
-    expect(err?.code).toBe('outside')
-    expect(err?.message).not.toContain(root)
-    expect(err?.message).not.toContain(outside)
-  })
-
-  it('refuses a crafted owner id as a coded refusal', async () => {
-    const err = await listArtefacts({ ownerType: 'project', ownerId: '../x' }).then(() => null, (e: unknown) => e as LocationFileError)
-    expect(err?.code).toBe('outside')
   })
 
   it('refuses a payload it does not accept as invalid', async () => {

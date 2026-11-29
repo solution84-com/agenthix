@@ -15,7 +15,7 @@ export const VISITOR_TASKS: readonly { title: string; description: string; prior
   {
     title: 'Review the launch-week checklist',
     description: 'Sam asked you to look over the checklist for launch week before Friday. It is in Website relaunch › '
-      + 'Artefacts, as launch-week-checklist.md. Say there if anything is missing.',
+      + 'Files, as launch-week-checklist.md. Say there if anything is missing.',
     priority: 'HIGH',
   },
   {

@@ -12,6 +12,7 @@ import { conversationEvents } from '../conversations/coordinator/events'
 import { createTaskComment } from '../projects/taskStateService'
 import { askedToStart } from '../projects/taskQueueing'
 import { LOST_ACCESS_REASON, personQueuer } from '../projects/taskOnBehalfOf'
+import { WAITING_FOR_ANSWER_REASON } from '../agents/taskExecutionReasons'
 import { notifyBoardsOfTasks } from '../projects/boardNotify'
 import { replaceTaskRequests } from '../agents/manifestRequests'
 import { Logger } from '../server/utils/logger'
@@ -52,20 +53,21 @@ export async function askAgentAboutClash(work: WorkOf, personId: string, text: s
 /**
  * The task runs again as the person's. A run already queued or going reads the comment at its next start. A task
  * waiting for an approval runs now too, as a person's Run does: the comment is newer than the request, which it
- * replaces. Only a task held because its person lost access to the project is left, as Run leaves it.
+ * replaces. A task held because its person lost access to the project is left, as Run leaves it, and so is one
+ * waiting for another agent's answer, which that answer wakes.
  */
 async function runTaskAgain(taskId: string, personId: string): Promise<boolean> {
   const task = await prisma.task.findUnique({ where: { id: taskId }, include: { assignedAgent: true } })
   if (!task?.assignedAgent) return false
   if (task.runState === 'RUN_ACTIVE' || task.runState === 'RUN_QUEUED') return true
-  if (task.runState === 'RUN_BLOCKED' && task.runStateReason === LOST_ACCESS_REASON) return false
+  if (task.runState === 'RUN_BLOCKED' && (task.runStateReason === LOST_ACCESS_REASON || task.runStateReason === WAITING_FOR_ANSWER_REASON)) return false
   const { count } = await prisma.task.updateMany({
     where: {
       id: taskId,
       OR: [
         { runState: { in: ['RUN_NONE', 'RUN_FAILED'] } },
         { runState: 'RUN_BLOCKED', runStateReason: null },
-        { runState: 'RUN_BLOCKED', NOT: { runStateReason: LOST_ACCESS_REASON } },
+        { runState: 'RUN_BLOCKED', NOT: { runStateReason: { in: [LOST_ACCESS_REASON, WAITING_FOR_ANSWER_REASON] } } },
       ],
     },
     data: askedToStart('person', personQueuer(personId), 'queued to bring its branch up to date with main'),

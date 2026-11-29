@@ -17,7 +17,8 @@ vi.mock('../../projects/components/TaskThreadSection', () => ({
 }))
 vi.mock('../../conversations/components/NewConversationBox', () => ({ NewConversationBox: () => <div data-testid="new-box" /> }))
 vi.mock('../DockPlaceList', () => ({ DockPlaceList: () => <div data-testid="place-list" /> }))
-vi.mock('wasp/client/operations', () => ({ useQuery: () => ({ data: [] }), getPins: 'getPins', getProjects: 'getProjects', getProjectByKey: 'getProjectByKey' }))
+vi.mock('wasp/client/auth', () => ({ useAuth: () => ({ data: undefined }) }))
+vi.mock('wasp/client/operations', () => ({ useQuery: () => ({ data: [] }), getPins: 'getPins', getProjects: 'getProjects', getProjectByKey: 'getProjectByKey', getStartDefaults: 'getStartDefaults', getConversationAgentChoices: 'getConversationAgentChoices' }))
 
 import { DockNewConversation } from '../DockNewConversation'
 

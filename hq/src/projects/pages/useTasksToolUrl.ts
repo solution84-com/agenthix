@@ -19,18 +19,16 @@ export function screenOf(params: URLSearchParams): TasksScreen {
 }
 
 /** A file of a task: one of its working files, or an attachment. */
-export type OpenTaskFile = { kind: 'working'; path: string } | { kind: 'attachment'; id: string }
+export type OpenTaskFile = { kind: 'working'; path: string }
 
 /**
  * The task's file a stable link names: `?task=WEB-42&file=notes.md` for a working file (spec part 3, *Stable links*),
- * the path inside the task's folder; `&attachment=<id>` for an attachment. It opens in the file viewer over the task.
+ * the path inside the task's folder. It opens in the file viewer over the task. A task has no attachments (adr-0204).
  */
 export function taskFileOf(params: URLSearchParams): OpenTaskFile | null {
   if (!params.get('task')) return null
   const path = params.get('file')
-  if (path) return { kind: 'working', path }
-  const id = params.get('attachment')
-  return id ? { kind: 'attachment', id } : null
+  return path ? { kind: 'working', path } : null
 }
 
 /**

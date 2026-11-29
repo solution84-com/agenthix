@@ -68,7 +68,7 @@ describe.skipIf(!IMAGE_ID)('masking and the scan, in real containers', () => {
     db.runs.clear()
     siteRoot = await tempDir('executor-masking-')
     process.env.SITE_ROOT = siteRoot
-    ws = path.join(siteRoot, 'projects/proj-1/workspaces/ws-1')
+    ws = path.join(siteRoot, 'projects/proj-1/container/workspaces/ws-1')
     await writeTree(ws, { 'README.md': 'hello' })
   })
 

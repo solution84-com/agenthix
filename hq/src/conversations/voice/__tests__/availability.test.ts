@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { setDemoModeForTests } from '../../../demo/demoMode'
-import { voiceRefusal, type VoiceFacts } from '../availability'
+import { VOICE_CALL, voiceRefusal, type VoiceFacts } from '../availability'
 
 const facts: VoiceFacts = {
   speakingRefusal: null, agent: { name: 'Kernel' }, speechToTextDown: null, textToSpeechDown: null, accessProblem: null, holder: null,
@@ -20,6 +20,24 @@ describe('voiceRefusal', () => {
   it('then the model access problem, then another person holding voice', () => {
     expect(voiceRefusal({ ...facts, accessProblem: 'no model' }, 'u1')).toBe('no model')
     expect(voiceRefusal({ ...facts, holder: { id: 'u2', name: 'Ana' } }, 'u1')).toContain('Ana is using voice')
+  })
+})
+
+describe('voiceRefusal with more than one person in the conversation (security rule 24)', () => {
+  it('refuses as a voice call, saying dictation and Read aloud still work, before speech, model or holder', () => {
+    const reason = voiceRefusal({ ...facts, severalPeople: true, speechToTextDown: 'stt down', holder: { id: 'u2', name: 'Ana' } }, 'u1')
+    expect(reason).toBe(VOICE_CALL)
+    expect(reason).toContain('that would be a voice call')
+    expect(reason).toContain('Dictation and Read aloud still work.')
+  })
+
+  it('still says first why the person may not speak here at all', () => {
+    expect(voiceRefusal({ ...facts, severalPeople: true, speakingRefusal: 'closed' }, 'u1')).toBe('closed')
+  })
+
+  it('refuses in the demo too', () => {
+    setDemoModeForTests(true)
+    try { expect(voiceRefusal({ ...facts, severalPeople: true }, 'u1')).toBe(VOICE_CALL) } finally { setDemoModeForTests(null) }
   })
 })
 

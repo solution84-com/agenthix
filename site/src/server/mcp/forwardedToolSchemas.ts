@@ -21,10 +21,12 @@ import type { ToolArea } from '@agenthix/core'
 import { FORWARDED_PLANNING_TOOLS } from './forwardedPlanningSchemas'
 import { FORWARDED_TASK_TOOLS } from './forwardedTaskSchemas'
 import { FORWARDED_WORKFLOW_TOOLS } from './forwardedWorkflowSchemas'
-import { FORWARDED_SKILL_TOOLS } from './forwardedSkillSchemas'
+import { FORWARDED_ATTACHMENT_TOOLS, FORWARDED_SKILL_TOOLS } from './forwardedSkillSchemas'
 import { FORWARDED_KNOWLEDGE_TOOLS } from './forwardedKnowledgeSchemas'
 import { FORWARDED_CODE_TOOLS } from './forwardedCodeSchemas'
 import { FORWARDED_APP_TOOLS } from './forwardedAppSchemas'
+import { FORWARDED_ARTEFACT_TOOLS } from './forwardedArtefactSchemas'
+import { FORWARDED_COMMENT_TOOLS } from './forwardedCommentSchemas'
 
 export interface ForwardedTool {
   name: string
@@ -109,14 +111,15 @@ export const FORWARDED_TOOLS: ForwardedTool[] = [
     name: 'attach_file',
     area: 'tasks',
     description:
-      'Attach a file to a task. Answers with its reference (attachments/WAL-2/notes.md), which shows the file when ' +
-      'written in a reply as it is.',
+      'Deprecated: write the file in the task\'s folder with your own tools instead, and name it in your reply. ' +
+      'Writes a text file into the task\'s folder, under attachments/, and answers its reference ' +
+      '(tasks/WAL-2/attachments/notes.md), which shows the file when written in a reply as it is.',
     schema: {
       taskId: z.string().describe(TASK_KEY),
       name: z.string().describe('Its display name, e.g. "Auth design notes"'),
       filename: z.string().describe('Its file name, e.g. auth-design.md'),
       content: z.string().describe('The file\'s full content'),
-      label: z.string().optional().describe('A label, e.g. draft'),
+      label: z.string().optional().describe('Ignored: files have no labels'),
     },
   },
   {
@@ -168,9 +171,12 @@ export const FORWARDED_TOOLS: ForwardedTool[] = [
   // Workflows (adr-0148): built from core's declarations, as hq's copy is.
   ...FORWARDED_WORKFLOW_TOOLS,
   ...FORWARDED_SKILL_TOOLS,
+  ...FORWARDED_ATTACHMENT_TOOLS,
   ...FORWARDED_KNOWLEDGE_TOOLS,
   ...FORWARDED_CODE_TOOLS,
   ...FORWARDED_APP_TOOLS,
+  ...FORWARDED_ARTEFACT_TOOLS,
+  ...FORWARDED_COMMENT_TOOLS,
   {
     name: 'add_comment',
     area: 'tasks',
@@ -253,6 +259,22 @@ export const FORWARDED_TOOLS: ForwardedTool[] = [
     },
   },
 
+  // ── An agent conversation (the unit's agent conversations spec) ─────────
+  {
+    name: 'ask_agent',
+    area: 'run',
+    description:
+      'Ask another agent in this project for its knowledge while you work on this task, on behalf of the person this ' +
+      'run is for. Only agents in this project can be asked; an agent in another project cannot. It answers ' +
+      'read-only. End your turn after asking: this run is woken with the answer.',
+    schema: {
+      agent: z.string().min(1).max(200).describe('The agent to ask: its handle or name'),
+      project: z.string().min(1).max(200).optional().describe("Leave it out: only this task's project can be asked in, and any other is refused"),
+      question: z.string().min(1).max(8000).describe('What you want to know, with what it needs to answer'),
+      runId: z.string().optional().describe('Filled in by the site with the run this is called from; leave it out'),
+    },
+    runIdFromCaller: true,
+  },
   // ── The run's result (workers and results spec, Results) ───────────────
   {
     name: 'set_result',

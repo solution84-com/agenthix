@@ -28,6 +28,7 @@ import { personRow } from '../org/teams/teamRoles'
 import { closeProjectConversations, declineWaitingInProject } from '../conversations/closing'
 import { appTickets } from '../relays'
 import { leaveRoomsNoLongerAllowed } from '../server/roomAccess'
+import { partsMayHaveChanged } from '../server/partsChanged'
 import { requireId } from './requireId'
 
 const PROJECT_ROLES: readonly string[] = ['ADMIN', 'MEMBER', 'VIEWER'] satisfies ProjectRole[]
@@ -110,6 +111,7 @@ export const addProjectMember = async (
     const row = await tx.projectMember.findUnique({ where: { projectId_userId: { projectId, userId } }, select: { direct: true } })
     if (!row?.direct) await writePerson(tx, projectId, userId, role)
   })
+  partsMayHaveChanged([userId])
   return prisma.projectMember.findUniqueOrThrow({ where: { projectId_userId: { projectId, userId } } })
 }
 
@@ -223,6 +225,7 @@ export const joinProject = async ({ projectId }: { projectId: string }, context:
     const row = await tx.projectMember.findUnique({ where: { projectId_userId: { projectId, userId } }, select: { direct: true } })
     if (!row?.direct) await writePerson(tx, projectId, userId, 'MEMBER')
   })
+  partsMayHaveChanged([userId])
   return { ok: true }
 }
 

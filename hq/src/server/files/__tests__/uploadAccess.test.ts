@@ -70,23 +70,10 @@ const status = async (p: string, user: string | null) => {
   return access.ok ? 200 : access.status
 }
 
-describe('a task attachment @SC-1520', () => {
-  it("opens to a member of the task's project, with the stat its ticket's version is made from", async () => {
-    const access = await uploadAccess('/files/task/tsk_1/u-1/notes v2.pdf', 'usr_alice')
-    expect(access.ok).toBe(true)
-    const stat = await fs.stat(path.join(storage, 'tasks/tsk_1/u-1/notes v2.pdf'))
-    expect(access.ok && fileVersion(access.stat.size, access.stat.mtimeMs)).toBe(fileVersion(stat.size, stat.mtimeMs))
-  })
-
-  it('refuses someone outside the project the same way whether the file is there or not', async () => {
-    expect(await status('/files/task/tsk_1/u-1/notes v2.pdf', 'usr_bob')).toBe(404)
-    expect(await status('/files/task/tsk_1/u-1/none.pdf', 'usr_bob')).toBe(404)
-  })
-
-  it('refuses without a session, for a task that is not there, and for a file that is not', async () => {
+describe('a task attachment @SC-1520 @SC-2268', () => {
+  it('opens to no one: a task keeps no attachments on hq (adr-0204), even with its file left on the disk', async () => {
+    expect(await status('/files/task/tsk_1/u-1/notes v2.pdf', 'usr_alice')).toBe(404)
     expect(await status('/files/task/tsk_1/u-1/notes v2.pdf', null)).toBe(401)
-    expect(await status('/files/task/tsk_9/u-1/notes v2.pdf', 'usr_alice')).toBe(404)
-    expect(await status('/files/task/tsk_1/u-1/none.pdf', 'usr_alice')).toBe(404)
   })
 })
 

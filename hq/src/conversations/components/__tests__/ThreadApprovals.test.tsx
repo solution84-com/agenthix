@@ -10,6 +10,11 @@ const h = vi.hoisted(() => ({ thread: {} as Record<string, unknown> }))
 vi.mock('wasp/client/auth', () => ({ useAuth: () => ({ data: { id: 'u1' } }) }))
 vi.mock('wasp/client/webSocket', () => ({ useSocket: () => ({ socket: { on: () => {}, off: () => {}, emit: () => {} } }) }))
 vi.mock('wasp/client/operations', () => ({
+  getConversationHeader: 'getConversationHeader', getUserSettings: 'getUserSettings',
+  getConversationArtefacts: 'getConversationArtefacts',
+  // Photos and files' tools and list.
+  getFeatures: 'getFeatures', getConversationAttachments: 'getConversationAttachments', getProjects: 'getProjects',
+  getAttachmentLink: vi.fn(), copyAttachmentTo: vi.fn(), listLocationFiles: 'listLocationFiles', openConversationAttachment: vi.fn(),
   getDemoInfo: 'getDemoInfo',
   useQuery: () => ({ data: undefined, error: null, isLoading: true }),
   // The box's photos and files: kept through these, and the model's list read for which models see images.
@@ -17,12 +22,17 @@ vi.mock('wasp/client/operations', () => ({
   shareConversationFile: 'shareConversationFile',
   setConversationModel: 'setConversationModel',
   getModelChoices: 'getModelChoices',
+  getFilesNotice: 'getFilesNotice',
+  dismissFilesNotice: async () => undefined,
+  // The parts of a shared conversation: none here, so the box and thread are as before.
+  getConversation: 'getConversation', getConversationParts: 'getConversationParts', getSharePreview: 'getSharePreview',
+  getCommentSendWhere: 'getCommentSendWhere', answerMemoryNote: vi.fn(), shareConversationMessage: vi.fn(), queryClientInitialized: new Promise(() => {}),
   getConversationDeletePreview: 'getConversationDeletePreview',
   deleteConversation: vi.fn(),
   summariseConversationNow: vi.fn(),
   setConversationKeep: vi.fn(),
   getOperationResult: 'getOperationResult',
-  getConversationPlaces: 'getConversationPlaces',
+  getConversationPlaces: 'getConversationPlaces', getCopyPlaces: 'getCopyPlaces',
   getAssetRequestChange: 'getAssetRequestChange',
   getReplyVoice: 'getReplyVoice', getAnswerFacts: 'getAnswerFacts', speakAnswer: vi.fn(),
 }))
@@ -39,7 +49,6 @@ vi.mock('../../hooks/useConversationThread', () => ({ useConversationThread: () 
 vi.mock('../../../agents/profile/AgentProfileCard', () => ({ AgentProfileTrigger: ({ children }: { children: React.ReactNode }) => <>{children}</> }))
 vi.mock('../../../shared/components/AuthedAgentAvatar', () => ({ AuthedAgentAvatar: () => <i /> }))
 vi.mock('../../../shared/components/MarkdownMessage', () => ({ MarkdownMessage: ({ content }: { content: string }) => <p>{content}</p> }))
-vi.mock('../ConversationPlaces', () => ({ ConversationPlaces: () => null }))
 vi.mock('../ConversationModelPicker', () => ({ ConversationModelPicker: () => null }))
 
 import { ConversationThread } from '../ConversationThread'

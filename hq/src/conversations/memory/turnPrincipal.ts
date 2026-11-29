@@ -11,6 +11,8 @@ import type { MemoryPrincipal, Place } from '../../memory/contract'
 import { personOfTurnHome } from '../../memory/scopes'
 import { personalOwnerOf, taskRunOwner } from '../../projects/personalProject'
 import type { ConversationHomeRef } from '../contract'
+import { asActedIn } from '../tools/turnPlace'
+import { mayUseMemory } from './memoryRule'
 
 /** The conversation's place now: the opener's own space, its project (a personal one is its person's), or its task's. */
 export async function conversationPlace(conversation: ConversationHomeRef): Promise<Place | null> {
@@ -47,9 +49,18 @@ export async function turnPrincipal(input: {
   actingUserId: string | null
   /** The operations of the cards a report or continuation turn takes. */
   operationIds: readonly string[]
+  /** The turn, and the part it answers in (null: the main conversation), for the one memory rule. */
+  turnId?: string | null
+  channelId?: string | null
 }): Promise<MemoryPrincipal> {
   const person = input.trigger === 'REPORT' ? await commissionedBy(input.operationIds) : input.actingUserId
-  const place = await conversationPlace(input.conversation)
-  const personId = await stillHere(personOfTurnHome(input.conversation.home, place, person))
+  // The turn's place: the home, or the asker's own space where they cannot act in it (tools/turnPlace.ts).
+  const place = await conversationPlace(await asActedIn(input.conversation, person))
+  // No personal memory where others read (collaboration security rules 8 and 19): the one memory rule decides.
+  const candidate = await stillHere(personOfTurnHome(input.conversation.home, place, person))
+  const allowed = await mayUseMemory(candidate, {
+    kind: 'turn', conversationId: input.conversation.id, channelId: input.channelId ?? null, turnId: input.turnId ?? null,
+  })
+  const personId = allowed ? candidate : null
   return { personId, agentId: input.agentId, place }
 }

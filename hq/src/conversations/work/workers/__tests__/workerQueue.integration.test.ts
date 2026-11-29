@@ -7,7 +7,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { CLAUDE_SDK_MODELS } from '@agenthix/core'
 import { prisma } from '../../../../test/db'
-import { createUserWithRole, joinProjectAs } from '../../../../test/factories'
+import { createUserWithRole, joinProjectAs, addMember } from '../../../../test/factories'
 process.env.SECRETS_MASTER_KEY ??= Buffer.alloc(32, 7).toString('base64')
 import { createProvider, setAgentChoices, setList, setOrgDefaults } from '../../../../routing/__tests__/routingFixtures'
 
@@ -111,12 +111,12 @@ describe("one standing worker's briefs @SC-960", () => {
     const [orgs, picked, later] = CLAUDE_SDK_MODELS.map(m => m.value)
     const anthropic = await createProvider({ vendor: 'anthropic' })
     await setOrgDefaults({ conversation: { providerId: anthropic.id, model: orgs } })
-    await prisma.conversation.update({ where: { id: w.conversation.id }, data: { talkingProviderId: anthropic.id, talkingModel: picked } })
+    await prisma.conversationMember.updateMany({ where: { conversationId: w.conversation.id, personId: w.person.id }, data: { modelPickProviderId: anthropic.id, modelPick: picked } })
     const a = await brief('First job')
     await pump(a.workerSessionId!)
-    expect(dispatch.dispatchChatRun.mock.calls[0][4]?.choice?.resolution).toMatchObject({ model: { model: picked }, from: 'conversation' })
+    expect(dispatch.dispatchChatRun.mock.calls[0][4]?.choice?.resolution).toMatchObject({ model: { model: picked }, from: 'pick' })
 
-    await prisma.conversation.update({ where: { id: w.conversation.id }, data: { talkingModel: later } })
+    await prisma.conversationMember.updateMany({ where: { conversationId: w.conversation.id, personId: w.person.id }, data: { modelPick: later } })
     // The first brief carried on after an approval stays on the model it began on.
     await prisma.operation.update({ where: { id: a.id }, data: { state: 'ACCEPTED' } })
     await dispatchAccepted(a.id, { text: 'Carry on.', hidden: true })
@@ -130,7 +130,7 @@ describe("one standing worker's briefs @SC-960", () => {
   it("run on the next allowed model when a list rules the conversation's out where the work is, and its arguments say so @SC-955", async () => {
     const anthropic = await createProvider({ vendor: 'anthropic' })
     await setOrgDefaults({ conversation: { providerId: anthropic.id, model: 'claude-haiku-4-5' } })
-    await prisma.conversation.update({ where: { id: w.conversation.id }, data: { talkingProviderId: anthropic.id, talkingModel: 'claude-opus-4-5' } })
+    await prisma.conversationMember.updateMany({ where: { conversationId: w.conversation.id, personId: w.person.id }, data: { modelPickProviderId: anthropic.id, modelPick: 'claude-opus-4-5' } })
     await setList('project', w.project.id, 'every', [{ effect: 'never', pattern: 'anthropic/claude-opus-*' }])
     const op = await brief('Ruled out')
     await pump(op.workerSessionId!)
@@ -162,9 +162,11 @@ describe('briefs to two boundaries @SC-960', () => {
 
 describe("two people's briefs to one boundary @SC-960", () => {
   it("run at once, each on that person's own worker and for that person, never on the other's", async () => {
-    const mine = await brief('Mine')
+    // Both are in the conversation from the start: a worker whose part gains a reader starts a fresh session (adr-0206).
     const other = await createUserWithRole('MEMBER')
+    await addMember(w.conversation.id, other.id)
     await joinProjectAs(w.project.id, other.id, 'MEMBER')
+    const mine = await brief('Mine')
     const outcome = await tool.run({ ...w.capability, actingUserId: other.id }, { boundary: w.project.key, title: 'Theirs', brief: 'Theirs' }, NEVER_ABORTED)
     const theirs = await prisma.operation.findUniqueOrThrow({ where: { id: (outcome as { operationId: string }).operationId } })
     await pump(mine.workerSessionId!)

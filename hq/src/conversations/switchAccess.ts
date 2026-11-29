@@ -12,6 +12,7 @@ import { appendMessage } from './store/messages'
 import type { AppendMessage } from './contract'
 import { conversationEvents } from './coordinator/events'
 import { scheduleConversation } from './coordinator/scheduler'
+import { picksArePersonal, switchPersonToOffer } from './answering/personPick'
 
 type Ctx = { user?: { id: string } | null }
 
@@ -24,6 +25,8 @@ export const switchConversationAccess = async (args: ConversationIdArgs, context
     conversationEvents.message(ref.id, stored.message)
     return stored
   }
-  await switchToOffer(ref, context.user.id, appendAndShow)
+  // In a shared conversation only the asker's own pick moves (answering/personPick.ts).
+  if (await picksArePersonal(ref)) await switchPersonToOffer(ref, context.user.id)
+  else await switchToOffer(ref, context.user.id, appendAndShow)
   scheduleConversation(ref.id)
 }

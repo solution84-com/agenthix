@@ -6,3 +6,8 @@ import type { SpeechScope } from './speechAccess'
 export async function scopeOfConversation(ref: Pick<ConversationHomeRef, 'id' | 'home' | 'projectId' | 'taskId' | 'openedById'>, userId: string): Promise<SpeechScope> {
   return { place: await placeOfConversation(ref), userId, conversationId: ref.id }
 }
+
+/** Speech a person uses as their own, in no conversation's place: costed to the organisation's, in their name. */
+export function ownSpeechScope(userId: string): SpeechScope {
+  return { userId }
+}

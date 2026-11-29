@@ -40,5 +40,5 @@ export function useFileViewer() {
     navigate({ pathname: location.pathname, search: withViewer(location.search, null), hash: location.hash }, { replace: true, state })
   }, [target, openedHere, navigate, location.pathname, location.search, location.hash, state])
 
-  return { target, open, close }
+  return { target, open, close, openedHere }
 }

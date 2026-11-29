@@ -14,8 +14,10 @@ These pages use a project on **HQ**, your organisation's home in Agenthix, and t
 5. [Files, workspaces and previews](files-and-previews.md): what a project keeps, and the apps agents build in it.
 6. [Knowledge](knowledge.md): the processes, decisions and reference a place shares, as pages that people and agents search, edit and restore.
 7. [Open and download files](open-and-download-files.md): read what agents made in place, copy its link, and what to do when a file can't be opened.
-8. [A task's files](task-files.md): attachments, working files and links to them.
+8. [A task's files](task-files.md): the files its runs write, uploading into its folder, and links to them.
 9. [Files in conversations](files-in-conversations.md): chips, Mention and `@`, and how agents point at files and tasks.
 10. [Images in pages](images-in-pages.md): show a picture in a knowledge page, a task or a reply.
 11. [Code workspaces and branches](code-workspaces.md): turn Git on, a working copy for each branch, the workspace view, merging into main and restoring a version.
-12. [Live previews](live-previews.md) (not available yet): see the app an agent is building run beside the conversation, with its services, packages and secrets.
+12. [Conversations with other people](shared-conversations.md): members and admins, homes, what each person sees, and which model answers.
+13. [Comments](comments.md): point at part of a file or artefact and send it to an agent.
+14. [Live previews](live-previews.md) (not available yet): see the app an agent is building run beside the conversation, with its services, packages and secrets.

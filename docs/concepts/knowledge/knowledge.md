@@ -76,7 +76,7 @@ the limit a person is told is the one applied.
 | The place's `AGENTS.md` | What every run must read |
 | [Memory](../memory/memory.md) | Preferences, and what an agent learned along the way |
 | A repository, in a workspace | Code and what belongs with it |
-| Files and artefacts | Files made or uploaded, linked from a page |
+| Files | Files made or uploaded, linked from a page |
 
 ## How agents find, read and change it
 
@@ -143,18 +143,18 @@ gate, is still listed, with its problems, under *Needs fixing*. Reading is never
 | **Read** | Anyone | Every member; every agent | Its members; agents working in it | The person; agents in their space |
 | **Change** | Maintainers only | Organisation admins; agents acting for one | Anyone who may change the project's files; agents asked to | The person; agents asked to |
 
-What a **conversation** reaches is its own place, plus the places its person added, plus the organisation and the
+What a **conversation's lead** reaches is the places every reader of the part it answers in can access, plus the organisation and the
 platform guide ([places](../projects/places.md#the-places-a-conversation-reaches)). A worker, or a task's run, has the
 one place it works in. Knowledge is not mounted into any run, so there is no way to read or change a page except the
 tools.
 
 ## Where it is held
 
-Pages are files on a site, outside the folder a run mounts:
+Pages are files on a site, beside the `container/` folder a run mounts and never inside it:
 
 ```
-<site root>/knowledge/projects/<project id>/   a project's: pages/ and versions/
-<site root>/knowledge/users/<person id>/       a person's: the same
+<site root>/projects/<project id>/knowledge/   a project's: pages/ and versions/
+<site root>/users/<person id>/knowledge/       a person's: the same
 <site root>/knowledge/org/                     the organisation's, on its default site
 ```
 
@@ -176,7 +176,7 @@ person's text and lets them see the change or save over it.
 
 - A page changes only through the gate; no run mounts knowledge.
 - A tool call can name only the levels its caller holds.
-- A conversation reaches only its own place and the places its person added.
+- A conversation's lead reaches only the places every reader of its part can access; work in another place is started for the person who asks, never read by the lead.
 - A change always records who made it, and its previous version is kept until pruned.
 - Nothing is left out of a failed call silently: every refusal says what is wrong and ends "Nothing was changed."
 
@@ -200,5 +200,5 @@ person's text and lets them see the change or save over it.
 [ADR-0150](../../adr/adr-0150-agents-reach-knowledge-only-through-tools-shaped-like-the-native-ones.md) (agents reach
 knowledge only through tools shaped like the native ones) ·
 [ADR-0151](../../adr/adr-0151-every-change-to-knowledge-goes-through-one-gate.md) (every change goes through one gate) ·
-[ADR-0152](../../adr/adr-0152-a-conversation-reaches-only-its-own-place-and-the-places-its-person-added.md) (a
-conversation reaches only its own place and the places its person added)
+[ADR-0207](../../adr/adr-0207-a-conversation-reaches-the-places-its-askers-can-access-contained-by-a-conversations-channel.md) (a
+conversation reaches the places its askers can access, contained by a channel)

@@ -18,6 +18,10 @@ import { openLinesOf, revealedText } from '../voiceClient/reveal'
 import { cutLimit, useHeardCut } from '../voiceClient/heardCut'
 import { Nudge, ReadNudgesHeld } from '@agenthix/ui/attention'
 import type { ThreadNudge } from '../hooks/useThreadNudges'
+import { oldestSeq } from '../hooks/threadState'
+import { END_KEY, LIVE_KEY, placeArtefactCards } from '../../artefacts/cardPlacement'
+import type { ArtefactView } from '../../artefacts/rows'
+import { InStreamPart, ThreadInParts } from './parts/ThreadInParts'
 
 /** How close to the top of the thread counts as scrolling up to older messages, in pixels. */
 const NEAR_TOP = 120
@@ -31,7 +35,7 @@ const NO_WORDS: Pick<TurnBlock, 'cards' | 'words' | 'set'> = { cards: [], words:
  * it, and the work bar as the last thing in it. Finished workflow runs sit where they ended, and requests for the
  * person's okay where they were asked.
  */
-export function ThreadMessages({ messages, waiting, stream, running, turnId, turnSince, steps, agent, hasMore, loadingOlder, onLoadOlder, busy, onSendNow, onCancel, work, reply, listening, runs = [], bar, onTryAgain, offer, floatingHeight = 0, floating, nudges = [], onNudgeAction, stale, olderFailed = false, olderHeld = false, toEnd = false }: {
+export function ThreadMessages({ messages, waiting, stream, running, turnId, turnSince, steps, agent, hasMore, loadingOlder, onLoadOlder, busy, onSendNow, onCancel, work, reply, listening, runs = [], bar, onTryAgain, offer, floatingHeight = 0, floating, nudges = [], onNudgeAction, stale, olderFailed = false, olderHeld = false, toEnd = false, artefacts }: {
   messages: ConversationMessageView[]
   waiting: ConversationMessageView[]
   stream: StreamState | null
@@ -80,6 +84,8 @@ export function ThreadMessages({ messages, waiting, stream, running, turnId, tur
    * it starts (ADR-0186), whose panel grows the box over the thread. Never set outside the demo.
    */
   toEnd?: boolean
+  /** The conversation's artefacts: each card drawn under the reply that showed it. */
+  artefacts?: { views: readonly ArtefactView[]; render: (views: ArtefactView[]) => ReactNode }
 }) {
   const held = useContext(ReadNudgesHeld)
   const box = useRef<HTMLDivElement>(null)
@@ -168,6 +174,11 @@ export function ThreadMessages({ messages, waiting, stream, running, turnId, tur
     if (el && hasMore && !loadingOlder && !olderFailed && !olderHeld && el.scrollHeight <= el.clientHeight) onLoadOlder()
   }, [hasMore, loadingOlder, olderFailed, olderHeld, messages.length])
 
+  const cardsAt = artefacts ? placeArtefactCards(artefacts.views, { items, live: !!live, oldestSeq: oldestSeq(messages) ?? null, hasMore }) : null
+  const cards = (key: string) => {
+    const views = cardsAt?.get(key)
+    return views && artefacts ? <div className="mt-3 space-y-2">{artefacts.render(views)}</div> : null
+  }
   const failedTurn = failedTurnOf(messages)
   const lastTurnKey = [...items].reverse().find((i) => i.kind === 'turn')?.key
   const noMoreBefore = !hasMore && messages.length > 0
@@ -189,7 +200,7 @@ export function ThreadMessages({ messages, waiting, stream, running, turnId, tur
           </div>
         )}
         {noMoreBefore && <p data-testid="conversation-start" className="text-center text-micro text-text-muted">Start of the conversation</p>}
-        {items.map((item) => item.kind === 'message'
+        <ThreadInParts items={items} render={(item) => item.kind === 'message'
           ? <MessageItem key={item.message.id} message={item.message} agent={agent} work={work} reply={reply} />
           : item.kind === 'run'
           ? <WorkflowRunCard key={`run:${item.card.runId}`} card={item.card} />
@@ -202,11 +213,12 @@ export function ThreadMessages({ messages, waiting, stream, running, turnId, tur
                 onTryAgain={item.key === lastTurnKey && !live ? onTryAgain : undefined}
                 offer={item.key === lastTurnKey && failedTurn !== null && !live ? offer : undefined}
               />
+              {cards(item.key)}
             </div>
-          ))}
+          )} />
         {openAlone && open.before && <LivePersonBubble text={open.before} since={said!.since} />}
         {(live || openAlone) && (
-          <div data-turn>
+          <InStreamPart channelId={stream?.channelId}><div data-turn>
             <TurnBlockView
               block={live ?? NO_WORDS}
               agent={agent}
@@ -216,7 +228,8 @@ export function ThreadMessages({ messages, waiting, stream, running, turnId, tur
                 ? { thinking: liveSteps ?? { since: liveSince, steps: [] }, stream: shownStream ? { ...shownStream, limit: streamLimit, target: streamTarget } : null }
                 : { thinking: null, stream: openStream }}
             />
-          </div>
+            {cards(LIVE_KEY)}
+          </div></InStreamPart>
         )}
         {open && !openAlone && <>
           {open.before && <LivePersonBubble text={open.before} since={said!.since} />}
@@ -225,8 +238,12 @@ export function ThreadMessages({ messages, waiting, stream, running, turnId, tur
         {open ? open.after && <LivePersonBubble text={open.after} since={said!.since} />
           : said && <LivePersonBubble text={said.text} since={said.since} />}
         {waiting.map((m) => m.kind === 'TEXT' && (
-          <PersonBubble key={m.id} message={m} waiting busy={busy} onSendNow={() => onSendNow(m.id)} onCancel={() => onCancel(m.id)} />
+          // Another person's message waiting its turn is theirs: named, without Send now or Cancel.
+          work?.myId && m.authorId && m.authorId !== work.myId
+            ? <MessageItem key={m.id} message={m} agent={agent} work={work} />
+            : <PersonBubble key={m.id} message={m} waiting busy={busy} onSendNow={() => onSendNow(m.id)} onCancel={() => onCancel(m.id)} />
         ))}
+        {cards(END_KEY)}
         {nudges.map((n) => (
           <Nudge key={n.key} place="thread" action={n.retry && { label: n.actionLabel ?? 'Try again', onClick: () => (onNudgeAction ? onNudgeAction(n) : n.retry?.()) }}>{n.text}</Nudge>
         ))}

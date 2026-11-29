@@ -20,6 +20,8 @@ import { useStartSkillPicker } from './atPicker/useStartSkillPicker'
 import { SuggestedPrompts } from '../../demo/lead/SuggestedPrompts'
 import { useSuggestedPrompts } from '../../demo/lead/useSuggestedPrompts'
 import { PROVIDERS_URL } from '../../admin/aiPage'
+import { useCommentTray } from '../../comments/commentTray'
+import { TrayComments } from '../../comments/components/TrayComments'
 
 /**
  * The message box that starts a conversation — on Home, in Chat and in a project. Typing and sending creates it
@@ -30,7 +32,7 @@ import { PROVIDERS_URL } from '../../admin/aiPage'
  * the start of the message picks one of its skills, sent beside the first message. It is the one box a conversation
  * is started from: the dock's, Home's, a place's Conversations and an agent's page (`onlyAgentIds`, that agent alone).
  */
-export function NewConversationBox({ home, projectId, basePath, placeholder, noAgentsNotice, autoFocus = false, agentId: given, onlyAgentIds, onAgentChange }: {
+export function NewConversationBox({ home, projectId, basePath, placeholder, noAgentsNotice, autoFocus = false, agentId: given, onlyAgentIds, onAgentChange, initialText, agentInWith = false, people = [], peopleOnly = false }: {
   home: 'PERSON' | 'PROJECT'
   projectId?: string
   /** The place whose list the new conversation opens under: `/chat` or `/projects/KEY`. */
@@ -44,10 +46,24 @@ export function NewConversationBox({ home, projectId, basePath, placeholder, noA
   onlyAgentIds?: readonly string[]
   /** Called with the agent the box starts with, and again with each one the person picks. */
   onAgentChange?: (agent: ConversationAgentView | null) => void
+  /** What the box starts with: a file mentioned, for *Talk about <file> in…* *New conversation*. */
+  initialText?: string
+  /** The agent is chosen in the draft's *With* row (`agentId`), so the box draws no agent picker of its own. */
+  agentInWith?: boolean
+  /** The people in the draft's *With*, by id: each is added as a member when it starts (since 1.7). */
+  people?: readonly string[]
+  /**
+   * No agent in *With*: a conversation of people only, in the starter's own space, with no model, skill or voice. It
+   * starts once a person is in *With*.
+   */
+  peopleOnly?: boolean
 }) {
   const navigate = useNavigate()
   const [search] = useSearchParams()
   const start = useAction(startConversation)
+  // Comments put in the box by Send to chat, in the full-screen view's *Talk about… › New conversation*: they go with
+  // the first message, checked by hq when the conversation is created.
+  const commentTray = useCommentTray()
   const voiceCall = useVoiceCall()
   const demo = useDemo()
   const { data: allChoices, error: choicesError, refetch: refetchChoices } = useQuery(getConversationAgentChoices, { home, projectId })
@@ -57,7 +73,7 @@ export function NewConversationBox({ home, projectId, basePath, placeholder, noA
     // Keyed by the ids, so a list given anew each render does not make a new choice list.
     [allChoices, onlyKey], // eslint-disable-line react-hooks/exhaustive-deps
   )
-  const [text, setText] = useState('')
+  const [text, setText] = useState(initialText ?? '')
   useMentionTarget(useCallback((t: string) => setText((p) => (p.trim() ? `${p.trimEnd()} ${t} ` : `${t} `)), []))
   const [picked, setPicked] = useState<string | null>(null)
   const [model, setModel] = useState<string | null>(null)
@@ -69,7 +85,9 @@ export function NewConversationBox({ home, projectId, basePath, placeholder, noA
   const wanted = search.get('agent')
   const agentId = [picked, given, wanted].find((id) => id && choices?.some((a) => a.id === id)) ?? choices?.[0]?.id ?? ''
   const current = choices?.find((a) => a.id === agentId)
-  const { skills, box, textarea } = useStartSkillPicker({ enabled: Boolean(current), agentId, text, setText })
+  const { skills, box, textarea } = useStartSkillPicker({ enabled: !peopleOnly && Boolean(current), agentId, text, setText })
+  // Who it starts with is enough to send: an agent, or (people only) at least one person.
+  const someone = peopleOnly ? people.length > 0 : !!agentId
   // The demo's suggestions for the chosen agent (ADR-0186); none outside the demo.
   const prompts = useSuggestedPrompts(current?.handle)
   // hq's reason first; then the page, which must be secure for the microphone.
@@ -114,12 +132,12 @@ export function NewConversationBox({ home, projectId, basePath, placeholder, noA
   )
 
   // Data before error: the agents read once stay when a re-read of them fails.
-  const unread = !allChoices && choicesError ? choicesError : null
+  const unread = !peopleOnly && !allChoices && choicesError ? choicesError : null
   const readsHeld = useContext(ReadNudgesHeld)
-  const reason = unread ? unread.message : choices && choices.length === 0 ? noAgentsNotice : null
+  const reason = unread ? unread.message : !peopleOnly && choices && choices.length === 0 ? noAgentsNotice : null
   const focused = useRef(false)
   useEffect(() => {
-    if (!autoFocus || focused.current || reason || !choices) return
+    if (!autoFocus || focused.current || reason || (!choices && !peopleOnly)) return
     focused.current = true
     // The box fills in late, once its agents are known: it never takes the caret from a field being typed in.
     const typing = document.activeElement
@@ -133,18 +151,24 @@ export function NewConversationBox({ home, projectId, basePath, placeholder, noA
   /** `suggestion`: one of the demo's suggestions, tapped, sent as it is. */
   const send = async (suggestion?: string) => {
     const value = suggestion ?? skills.wordsOf(text)
-    if (!value || !agentId || sending || reason) return
+    if (!value || !someone || sending || reason) return
     setSending(true)
     setError('')
-    attempt.current = clientIdFor(attempt.current, value)
+    const comments = commentTray?.comments.map(c => c.id) ?? []
+    attempt.current = clientIdFor(attempt.current, comments.length > 0 ? `comments:${comments.join(',')}\n${value}` : value)
     try {
-      const result = await start({
-        home, projectId, clientMessageId: attempt.current.id, text: value,
-        ...(picked || given || wanted ? { agentId } : {}),
-        ...(model ? { model } : {}),
-        ...(skills.skill && suggestion === undefined ? { skill: { name: skills.skill.name } } : {}),
-      })
+      const result = await start(peopleOnly
+        ? { home: 'PERSON' as const, clientMessageId: attempt.current.id, text: value, people: [...people], peopleOnly: true, ...(comments.length > 0 ? { comments } : {}) }
+        : {
+            home, projectId, clientMessageId: attempt.current.id, text: value,
+            ...(picked || given || wanted ? { agentId } : {}),
+            ...(model ? { model } : {}),
+            ...(skills.skill && suggestion === undefined ? { skill: { name: skills.skill.name } } : {}),
+            ...(comments.length > 0 ? { comments } : {}),
+            ...(people.length > 0 ? { people: [...people] } : {}),
+          })
       attempt.current = null
+      commentTray?.clear()
       setText(''); skills.reset(); setSending(false)
       navigate(threadPath(basePath, result.conversationId))
     } catch (err) {
@@ -154,7 +178,7 @@ export function NewConversationBox({ home, projectId, basePath, placeholder, noA
   }
 
   const talk = async () => {
-    if (!current || sending || reason) return
+    if (!current || peopleOnly || sending || reason) return
     setSending(true)
     setError('')
     try {
@@ -162,6 +186,7 @@ export function NewConversationBox({ home, projectId, basePath, placeholder, noA
         home, projectId, clientMessageId: randomId(), text: '', voice: true,
         ...(picked || given || wanted ? { agentId } : {}),
         ...(model ? { model } : {}),
+        ...(people.length > 0 ? { people: [...people] } : {}),
       })
       const path = threadPath(basePath, result.conversationId)
       voiceCall.start(result.conversationId, { handle: current.handle, name: current.name, avatarUrl: current.avatarUrl }, path)
@@ -187,6 +212,7 @@ export function NewConversationBox({ home, projectId, basePath, placeholder, noA
 
   const inside = (
     <>
+        {commentTray && <TrayComments tray={commentTray} />}
         <SkillBackdrop text={text} skill={skills.skill?.name ?? null}>
         <textarea
           ref={box}
@@ -206,17 +232,17 @@ export function NewConversationBox({ home, projectId, basePath, placeholder, noA
           className="relative max-h-32 min-h-[36px] w-full resize-none bg-transparent px-2 py-1.5 text-body text-text-primary placeholder:text-text-muted focus:outline-none"
         />
         </SkillBackdrop>
-        {skills.open && current && <StartSkillPicker start={{ home, ...(projectId ? { projectId } : {}), agentId }} picker={skills} left={0} />}
+        {skills.open && current && !peopleOnly && <StartSkillPicker start={{ home, ...(projectId ? { projectId } : {}), agentId }} picker={skills} left={0} />}
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 flex-wrap items-center gap-1">
-            {choices && <AgentPicker agents={choices} selectedId={agentId} onSelect={setPicked} disabled={sending} above />}
-            <StartModelPicker home={home} projectId={projectId} picked={model} onPick={setModel} disabled={sending} />
+            {choices && !agentInWith && <AgentPicker agents={choices} selectedId={agentId} onSelect={setPicked} disabled={sending} above />}
+            {!peopleOnly && <StartModelPicker home={home} projectId={projectId} picked={model} onPick={setModel} disabled={sending} />}
           </div>
-          {skills.wordsOf(text) || !current ? (
+          {skills.wordsOf(text) || !current || peopleOnly ? (
             <button
               type="submit"
               aria-label="Send"
-              disabled={!skills.wordsOf(text) || sending || !agentId}
+              disabled={!skills.wordsOf(text) || sending || !someone}
               className={`flex shrink-0 items-center justify-center rounded-lg p-2 ${BUTTON_PRIMARY}`}
             >
               <Send size={14} />

@@ -37,7 +37,7 @@ describe('toolGate — the harness path rule', () => {
     ['/projects/p1/files/../../../proc/1/environ'],
   ])('refuses %s as written, even for a bypassed agent', async (p) => {
     const d = await decide({ toolName: 'read_file', input: { file_path: p }, toolUseId: 'call-9', paths: [p] })
-    expect(d).toEqual({ allow: false, reason: `read_file cannot reach ${p}: the harness's own files and /proc are not available to agent tools. Work with the project's files instead.` })
+    expect(d).toEqual({ allow: false, reason: expect.stringContaining(`read_file cannot reach ${p}: that path is not available to agent tools.`) })
     expect(rows()).toEqual([expect.objectContaining({ toolName: 'read_file', toolUseId: 'call-9', blocked: true, riskLevel: 'FLAGGED', blockReason: 'harness-path-protected' })])
   })
 

@@ -43,7 +43,10 @@ Every agent has a voice. To give one agent a different voice or hearing model, a
 
 The voice button is greyed when voice cannot start, and its tooltip says why: no provider that hears or no provider
 that speaks works for this agent, no model reaches the conversation, the page is not secure (see
-[Install Agenthix](../getting-started/install.md)), or someone else is already using voice in the conversation. Select
+[Install Agenthix](../getting-started/install.md)), or someone else is already using voice in the conversation. Voice
+works only while you are the one person in the conversation (with any number of agents): with more people it would be
+a voice call, which Agenthix doesn't support yet, so voice is greyed, and voice that is on ends when someone is added.
+Dictation and Read aloud still work in every conversation. Select
 the greyed button to see the reason written under the box.
 
 There is one way of talking: hands-free.

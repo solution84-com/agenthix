@@ -15,11 +15,15 @@ import {
 } from '../shared/conversations/protocol'
 import { projectStanding } from '../projects/membership'
 import { CLOSED_WITH_ITS_PROJECT, readConversationAs, requireConversationReader } from './readingRule'
-import { readMessages, readWaitingMessages } from './store/messages'
+import { readWaitingMessages } from './store/messages'
+import { inTimelineAll, readTimeline } from './store/timeline'
+import { newestShownAt } from './readMarks'
+import { viewerFilter } from './members/reading'
+import { severalPeopleIn } from './voice/holder'
 import { toAgentView } from './primaryAgent'
 import { choiceValue, resolveTalking } from './access/talkingModel'
 import { loadVoiceFacts, voiceStartedAt, voiceView } from './voice/availability'
-import { peopleOf } from './people'
+import { namedIn, peopleOf } from './people'
 
 type Ctx = { user?: { id: string } | null }
 
@@ -63,9 +67,10 @@ export const getConversations = async (args: GetConversationsArgs, context: Ctx)
   } else if (args?.home !== 'PERSON') {
     throw new HttpError(400, 'Conversations are listed in your own space or in a project')
   }
+  // The person's conversations are those they are a member of (adr-0209).
   const rows = await prisma.conversation.findMany({
     where: {
-      openedById: userId,
+      members: { some: { personId: userId } },
       home: args.home,
       ...(args.home === 'PROJECT' ? { projectId: args.projectId } : {}),
       ...(onlyClosedWithIt
@@ -77,7 +82,11 @@ export const getConversations = async (args: GetConversationsArgs, context: Ctx)
     take: CONVERSATION_LIST_LIMIT,
   })
   if (onlyClosedWithIt && rows.length === 0) throw new HttpError(404, 'Project not found')
-  return rows.map(toSummaryView)
+  // Each conversation's place in the list is the newest record this person may read in it (readMarks.ts).
+  const newest = await newestShownAt(rows.map(r => r.id), userId)
+  return rows
+    .map(r => toSummaryView({ ...r, lastMessageAt: newest.get(r.id) ?? r.createdAt }))
+    .sort((a, b) => Date.parse(b.lastMessageAt) - Date.parse(a.lastMessageAt))
 }
 
 export const getConversation = async (args: GetConversationArgs, context: Ctx): Promise<ConversationView> => {
@@ -90,23 +99,51 @@ export async function conversationViewFor(conversationId: string, userId: string
   const found = await prisma.conversation.findUniqueOrThrow({ where: { id: ref.id }, include: { agent: AGENT_SELECT } })
   const row: WithAgent = ref.home === 'TASK' ? { ...found, agent: await agentRow(ref.agentId) } : found
   const access = speakingRefusal === null ? await accessState(ref, userId) : { accessProblem: null, accessOffer: null }
-  const [voiceFacts, startedAt, people] = await Promise.all([
-    loadVoiceFacts({ agentId: ref.agentId, holderId: row.voiceHolderId, speakingRefusal, accessProblem: access.accessProblem }),
+  const shown = await viewerFilter(ref.id, userId)
+  const severalPeople = await severalPeopleIn(prisma, ref.id)
+  const [voiceFacts, startedAt, people, named, agentConversation] = await Promise.all([
+    loadVoiceFacts({ agentId: ref.agentId, holderId: row.voiceHolderId, speakingRefusal, accessProblem: access.accessProblem, severalPeople }),
     row.voiceHolderId ? voiceStartedAt(ref.id) : null,
-    peopleOf(ref.id),
+    peopleOf(ref.id, shown),
+    namedIn(ref.id, shown),
+    prisma.agentConversation.findUnique({ where: { conversationId: ref.id }, select: { conversationId: true } }),
   ])
+  const agents = agentConversation ? await agentsWhoWrote(ref.id, shown) : null
+  const lastMessageAt = (await newestShownAt([ref.id], userId)).get(ref.id) ?? row.createdAt
   return {
-    ...toSummaryView(row),
+    ...toSummaryView({ ...row, lastMessageAt }),
     openedById: row.openedById,
     talkingModel: row.talkingModel && row.talkingProviderId ? choiceValue({ providerId: row.talkingProviderId, model: row.talkingModel }) : null,
     activeTurnId: row.activeTurnId,
-    waiting: await readWaitingMessages(ref.id),
+    waiting: await inTimelineAll(await readWaitingMessages(ref.id, shown)),
     ...access,
     canSpeak: speakingRefusal === null,
     voice: voiceView(voiceFacts, userId, startedAt),
     people,
+    named,
     keep: row.keep,
+    ...(agentConversation && { agentConversation: true as const }),
+    ...(agents && { agents }),
   }
+}
+
+/**
+ * The agents of an agent conversation: every agent that wrote a message in it this viewer may read, and the asking
+ * and asked agents of its asks, so an answer that arrives while it is open is named by its agent without the view
+ * being read again.
+ */
+async function agentsWhoWrote(conversationId: string, shown: Awaited<ReturnType<typeof viewerFilter>>): Promise<ConversationView['agents']> {
+  const [rows, asks] = await Promise.all([
+    prisma.conversationMessage.findMany({
+      where: { conversationId, role: 'AGENT', agentId: { not: null }, ...shown.where() },
+      distinct: ['agentId'], select: { agentId: true },
+    }),
+    prisma.agentAsk.findMany({ where: { conversationId }, select: { askingAgentId: true, askedAgentId: true } }),
+  ])
+  const ids = [...new Set([...rows.flatMap(r => (r.agentId ? [r.agentId] : [])), ...asks.flatMap(a => [a.askingAgentId, a.askedAgentId])])]
+  if (ids.length === 0) return []
+  const agents = await prisma.agent.findMany({ where: { id: { in: ids } }, ...AGENT_SELECT })
+  return agents.map(toAgentView)
 }
 
 /**
@@ -123,13 +160,17 @@ export async function accessState(
   return { accessProblem: problem, accessOffer: offer ? { label: offer.label } : null }
 }
 
-/** A page of the thread, newest first: `beforeSeq` pages back from there. */
+/**
+ * A page of the thread, newest first: `beforeSeq` pages back from there, or `before`, a message the screen was given.
+ * It is the viewer's one timeline (store/timeline.ts), and `beforeSeq` is a time.
+ */
 export const getConversationMessages = async (args: GetConversationMessagesArgs, context: Ctx): Promise<ConversationPage> => {
   const userId = requireUser(context)
   const ref = await requireConversationReader(args?.conversationId, userId)
   if (args.limit !== undefined && !Number.isInteger(args.limit)) throw new HttpError(400, 'limit is a number of messages')
   const limit = Math.min(Math.max(args.limit ?? MESSAGE_PAGE_SIZE, 1), MESSAGE_PAGE_SIZE)
   if (args.beforeSeq !== undefined && !Number.isInteger(args.beforeSeq)) throw new HttpError(400, 'beforeSeq is a message number')
-  const rows = await readMessages(ref.id, { beforeSeq: args.beforeSeq, limit: limit + 1 })
-  return { messages: rows.slice(0, limit), hasMore: rows.length > limit }
+  if (args.before !== undefined && (typeof args.before !== 'string' || args.before === '')) throw new HttpError(400, 'before is a message id')
+  const shown = await viewerFilter(ref.id, userId)
+  return readTimeline(ref.id, { before: args.before, beforeMs: args.beforeSeq, limit }, shown)
 }

@@ -14,7 +14,7 @@ import type { PlaceNav } from './placeNavTypes'
 import { isAdminPath } from '../../admin/adminPaths'
 import { AdminSidebar } from '../../admin/components/AdminSidebar'
 import { AdminGate } from '../../admin/components/AdminGate'
-import { FileViewerHost } from '../../storage/pages/viewer/FileViewerHost'
+import { ShellFileViewer } from '../../storage/pages/viewer/FileViewerHost'
 
 interface ShellFrameProps {
   children: ReactNode
@@ -105,8 +105,8 @@ export function ShellFrame({ children, framed, breadcrumbs, screenBarRight, mobi
           */}
           <div data-testid="shell-content" className={drawn && frameLine ? 'relative flex min-h-0 min-w-0 flex-1 flex-col' : 'contents'}>
             {inAdmin ? <AdminGate>{children}</AdminGate> : children}
-            {/* Over the screen, between the menu and the chat: a file opened where it was mentioned. */}
-            {framed && !inAdmin && <FileViewerHost pageTitle={breadcrumbs.length ? mobileTitle : null} />}
+            {/* A file or an artefact opened where it was mentioned, in its own full-screen view. */}
+            {framed && !inAdmin && <ShellFileViewer />}
           </div>
           {inAdmin && <ShellPanelHost />}
         </div>

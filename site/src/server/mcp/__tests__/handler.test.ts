@@ -167,13 +167,14 @@ describe('MCP handler — the one auth branch', () => {
     expect(h.createMcpServer).toHaveBeenLastCalledWith(expect.objectContaining({ siteTools: { context: null, openCode: false } }))
   })
 
-  it('leaves the knowledge change tools out of the list of a run that may change no files, and keeps its never-listed tools @SC-1395', async () => {
+  it('leaves the knowledge change tools, the working-copy tools and the copies out of the list of a run that may change no files, and keeps its never-listed tools @SC-1395', async () => {
     const claims = { ...CLAIMS, permissions: { ...CLAIMS.permissions, allowedTools: [{ name: 'read_file', state: 'always' as const }], neverTools: ['delete_task'] } }
     h.resolvePlatformToken.mockReturnValue({ holder: { jwt: 'holder-jwt', expiresAt: Date.now() + 60_000 }, runId: null })
     h.verifyHqToken.mockResolvedValue(claims)
     await mcpHandler(makeReqRes({ authorization: 'Bearer t' }).req, makeReqRes().res)
     expect(h.createMcpServer).toHaveBeenLastCalledWith(expect.objectContaining({
-      disabledTools: new Set(['delete_task', 'write_knowledge', 'edit_knowledge', 'delete_knowledge']),
+      disabledTools: new Set(['delete_task', 'write_knowledge', 'edit_knowledge', 'delete_knowledge',
+        'artefact_new', 'artefact_open', 'artefact_show', 'artefact_copy', 'artefact_delete', 'attachment_copy']),
     }))
   })
 

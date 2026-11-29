@@ -60,7 +60,7 @@ describe('choosing a file\'s kind, over every renderer in the table @SC-1447', (
   })
 
   it('names every kind it can return', () => {
-    expect([...FILE_KINDS]).toEqual(['markdown', 'text', 'code', 'json', 'csv', 'image', 'pdf', 'none'])
+    expect([...FILE_KINDS]).toEqual(['markdown', 'text', 'code', 'json', 'csv', 'image', 'pdf', 'none', 'page', 'diagram'])
   })
 })
 
@@ -98,5 +98,24 @@ describe('a file\'s version @SC-1449', () => {
   it('refuses what is not a size and a time', () => {
     expect(() => fileVersion(-1, 0)).toThrow()
     expect(() => fileVersion(1, 'not a time')).toThrow()
+  })
+})
+
+describe("an artefact's entry (artefacts spec section 2)", () => {
+  it('an .html entry is a Page, and a .mmd or .mermaid entry a Diagram', () => {
+    expect(chooseFileKind('index.html', true, { entry: true })).toEqual({ kind: 'page', contentType: 'text/html' })
+    expect(chooseFileKind('board.HTM', true, { entry: true }).kind).toBe('page')
+    expect(chooseFileKind('flow.mmd', true, { entry: true }).kind).toBe('diagram')
+    expect(chooseFileKind('flow.mermaid', true, { entry: true }).kind).toBe('diagram')
+  })
+
+  it('leaves every other file as it was, an .html or .mmd file in Files included', () => {
+    expect(chooseFileKind('index.html', true)).toMatchObject({ kind: 'code', language: 'html' })
+    expect(chooseFileKind('flow.mmd', true).kind).toBe('text')
+    expect(chooseFileKind('notes.md', true, { entry: true }).kind).toBe('markdown')
+  })
+
+  it('a binary entry is still none, whatever its name', () => {
+    expect(chooseFileKind('index.html', false, { entry: true }).kind).toBe('none')
   })
 })

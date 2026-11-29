@@ -47,7 +47,7 @@ export function ModelPopover({ open, onClose, above = false, block = false, trig
   })
 
   return (
-    <div ref={root} className={`relative ${block ? 'block' : 'inline-block'}`}>
+    <div ref={root} className={`relative ${block ? 'block' : 'inline-block min-w-0 max-w-full'}`}>
       {trigger(anchor)}
       {open && (
         <>

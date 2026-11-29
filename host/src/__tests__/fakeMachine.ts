@@ -74,6 +74,8 @@ export type FakeMachine = {
   landlock: { stdout: string; code: number }
   /** What `docker info` says of the system and kernel the containers run on. */
   system: { operatingSystem: string; kernel: string }
+  /** What `docker version` says of the engine: its version and API version; 29.0.0 and 1.52 by default. */
+  engine: { version: string; apiVersion: string; code: number }
   cleanup: () => void
 }
 
@@ -102,6 +104,7 @@ export function fakeMachine(ns = 'agenthix'): FakeMachine {
   const consoleAnswers: FakeMachine['consoleAnswers'] = {}
   const landlock: FakeMachine['landlock'] = { stdout: '8\n', code: 0 }
   const system: FakeMachine['system'] = { operatingSystem: 'Debian GNU/Linux 13 (trixie)', kernel: '6.12.48+deb13-amd64' }
+  const engine: FakeMachine['engine'] = { version: '29.0.0', apiVersion: '1.52', code: 0 }
   const volumes: string[] = []
   const images: string[] = []
   const imagesInUse = new Set<string>()
@@ -143,7 +146,11 @@ export function fakeMachine(ns = 'agenthix'): FakeMachine {
     if (args[0] === 'container' && args[1] === 'inspect') return ok(JSON.stringify([{ Source: '/home/sam/.agenthix', Destination: '/state' }]))
     if (args[0] === 'image') return missingImages.has(args[args.length - 1]) ? { code: 1, stdout: '', stderr: 'No such image' } : ok('sha256:1')
     if (args[0] === 'pull') return missingImages.has(args[args.length - 1]) ? { code: 1, stdout: '', stderr: 'not found' } : ok()
-    if (args[0] === 'version') return ok('29.0.0\n')
+    if (args[0] === 'version' && args.some(a => a.includes('APIVersion'))) {
+      // As Docker prints it: the two values come back separated by aligned spaces.
+      return engine.code === 0 ? ok(`${engine.version}              ${engine.apiVersion}\n`) : { code: engine.code, stdout: '', stderr: 'Cannot connect to the Docker daemon' }
+    }
+    if (args[0] === 'version') return ok(`${engine.version}\n`)
     if (args[0] === 'info') return ok(`${system.operatingSystem}\t${system.kernel}\n`)
     if (args[0] === 'run' && args[args.length - 1] === '--abi') return { code: landlock.code, stdout: landlock.stdout, stderr: '' }
     if (args[0] === 'compose') {
@@ -274,7 +281,7 @@ export function fakeMachine(ns = 'agenthix'): FakeMachine {
     // Never the real registry: a test that wants an answer gives its own.
     registryPlatformDigest: async () => null,
   }
-  return { ctx, calls, dir, hq, up, missingImages, signatures, checked, caddyRefuses, backups, tags, registryDown, agentContainers, agentNetworks, dockerNetworks, machineContainers, heldPorts, containerEnvs, siteReport, containers, consoleLocalJoin, consoleAnswers, landlock, system, volumes, images, imagesInUse, dockerFails, cleanup: () => fs.rmSync(dir, { recursive: true, force: true }) }
+  return { ctx, calls, dir, hq, up, missingImages, signatures, checked, caddyRefuses, backups, tags, registryDown, agentContainers, agentNetworks, dockerNetworks, machineContainers, heldPorts, containerEnvs, siteReport, containers, consoleLocalJoin, consoleAnswers, landlock, system, engine, volumes, images, imagesInUse, dockerFails, cleanup: () => fs.rmSync(dir, { recursive: true, force: true }) }
 }
 
 /** A digest that stands in for an image's, the same for the same name. */

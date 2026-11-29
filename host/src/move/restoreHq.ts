@@ -25,6 +25,7 @@ import { keepAgentSlice, pickAgentSlice } from '../compose/agentSlice'
 import { readInstallation, recordPorts } from '../state/installation'
 import { chooseConsolePort, chooseHqPort, type PortChoice } from '../install/ports'
 import { checkPorts, restoredPortAsks } from '../install/portCheck'
+import { refuseOldEngine } from '../install/dockerEngine'
 
 const SECRETS_BEFORE = ['move', 'secrets-before.json']
 
@@ -53,6 +54,7 @@ export async function restoreMovedHq(ctx: Context, file: string, keys: HostKeys,
 
     const manifest = await readManifest(records)
     if (!manifest.hq) throw new Refusal('conflict', 'The backup that arrived does not hold HQ.')
+    await refuseOldEngine(ctx, manifest.hq.version, 'restore')
     // Ports belong to this machine, not to HQ's data: chosen here, before anything is fetched.
     const recorded = readInstallation(ctx.state)?.ports ?? { hq: null, console: null }
     const chosen = {

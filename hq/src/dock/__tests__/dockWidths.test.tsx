@@ -10,6 +10,7 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-libra
 import { Link } from 'react-router'
 
 const h = vi.hoisted(() => ({ threadMounts: 0, working: false }))
+vi.mock('../../conversations/hooks/useProjectConversations', async () => (await import('./dockFakes')).projectConversationsModule)
 vi.mock('../useConversationInbox', async () => (await import('./dockFakes')).inboxModule)
 vi.mock('../useMarkShownRead', async () => (await import('./dockFakes')).markModule)
 vi.mock('../pinnedPlaces', async (orig) => (await import('./dockFakes')).pinnedModule(await orig()))
@@ -49,9 +50,11 @@ vi.mock('wasp/client/operations', () => {
   const getConversation = async () => null
   const getConversationActivity = async () => ({ operations: [] })
   return {
+  getFeatures: 'getFeatures',
     getDemoInfo: 'getDemoInfo',
     getConversation, getConversationActivity, getProject: async () => null, getTask: async () => null,
     getConversations: async () => [],
+    getStartDefaults: 'getStartDefaults', getConversationAgentChoices: 'getConversationAgentChoices', getPins: 'getPins', getProjects: 'getProjects', getProjectByKey: 'getProjectByKey',
     getLastWrittenConversation: async () => null,
     useQuery: (fn: unknown, args: { conversationId?: string }, opts?: { enabled?: boolean }) => {
       if (opts?.enabled === false) return { data: undefined }
@@ -156,6 +159,8 @@ describe('which form shows at each width', () => {
     expect(screen.queryByTestId('dock-bar')).toBeNull()
     expect(screen.queryByRole('button', { name: 'Conversation menu' })).toBeNull()
     expect(screen.getByRole('button', { name: /^Chat menu/ })).toBeTruthy()
+    // The conversation's title is in the top bar, between ⌄ and ⋮, as the thread's own header leaves it out on a phone.
+    expect(within(screen.getByTestId('dock-header')).getByRole('heading', { name: 'Release checklist' })).toBeTruthy()
 
     press('Fold the chat away')
     expect(dock().className).toBe('hidden')

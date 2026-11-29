@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { signIn, ADMIN } from './fixtures/auth'
-import { REPLY } from './fixtures/standInModel'
+import { REPLY, SLOWLY } from './fixtures/standInModel'
 
 // SC-077 — "Chat response streams token-by-token (socket)." Open the dock, send a message, and observe the
 // assistant reply growing over the socket rather than appearing all at once. The organisation talks on a stand-in
@@ -11,8 +11,9 @@ test.describe('chat streaming', () => {
     test.setTimeout(60_000)
     // The seeded e2e admin, and the default agent on HQ's own site.
     await signIn(page, ADMIN)
-    // The reply's pieces, as the socket carries them: the stand-in answers in a moment, faster than the thread's
-    // text could be sampled, so its growth is counted where it arrives.
+    // The reply's pieces, as the socket carries them, counted where they arrive. The stand-in is asked for its reply
+    // slowly, a word at a time: at its usual speed the whole reply can be over before the new conversation's thread has
+    // joined its room, and then nothing is left to stream to it.
     let deltas = 0
     page.on('websocket', (ws) => ws.on('framereceived', ({ payload }) => {
       if (typeof payload === 'string' && payload.includes('"conversation:delta"')) deltas += 1
@@ -25,12 +26,11 @@ test.describe('chat streaming', () => {
     await page.waitForLoadState('networkidle')
     // The chat's bar starts minimised. With nothing open, the panel fills itself with a new conversation; over an
     // open one, Talk opens a new one as a dialog.
-    const filledWithDraft = (await thread.getByTestId('dock-draft').count()) > 0
     await page.getByTestId('chat-list-header').getByRole('button', { name: 'New conversation' }).click()
-    const draft = filledWithDraft ? thread.getByTestId('dock-draft') : page.getByRole('dialog', { name: 'New conversation' })
+    const draft = thread.getByTestId('dock-draft')
     const input = draft.getByRole('textbox', { name: 'Ask any agent…' })
     await expect(input).toBeVisible()
-    await input.fill('Say hello in three short sentences.')
+    await input.fill(`Say hello in three short sentences. ${SLOWLY}`)
     await expect(draft.getByRole('button', { name: 'Send' })).toBeEnabled()
     await input.press('Enter')
 

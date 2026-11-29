@@ -108,7 +108,7 @@ describe('parseDemoSeed @SC-1985', () => {
   })
 })
 
-describe("parseDemoSeed: the sprint, the invitation, the skill's places and the artefacts @SC-1985", () => {
+describe("parseDemoSeed: the sprint, the invitation and the skill's places @SC-1985", () => {
   const mutate = async (file: 'organisation' | 'library' | 'site', change: (doc: any) => void) => { // eslint-disable-line @typescript-eslint/no-explicit-any -- a test edits the parsed JSON freely
     const texts = await readDemoSeed(REPO_DEMO, nodeReader)
     const doc = JSON.parse(texts[file])
@@ -135,9 +135,9 @@ describe("parseDemoSeed: the sprint, the invitation, the skill's places and the 
     expect(() => parseDemoSeed(texts)).toThrow(/site.files has no .agents\/skills\/client-report-style\/SKILL.md there/)
   })
 
-  it('refuses an artefact whose name is a path', async () => {
-    const texts = await mutate('site', d => { d.artefacts[0].name = '../escape.md' })
-    expect(() => parseDemoSeed(texts)).toThrow(/not a plain file name/)
+  it("reads a seed that still has the old artefacts list, and ignores it: the 0.2 layout has no artefacts folder", async () => {
+    const texts = await mutate('site', d => { d.artefacts = [{ project: 'WEB', name: '../escape.md', content: 'x' }] })
+    expect(() => parseDemoSeed(texts)).not.toThrow()
   })
 })
 

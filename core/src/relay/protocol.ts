@@ -20,10 +20,13 @@
  *   stream broken). The destination site reports what it kept to hq itself (`bundle.landed`).
  * - **A workspace file at a commit**: a ticket for a place's file may name a `commit` (refs.ts), served by
  *   the site from the workspace's repository. The relay routes it as any other ticket.
+ * - **A conversation's file** (1.1, adr-0200): a ticket in the `conversation` space, served by hq's relay itself from
+ *   hq's conversation store, with the key for what it names sealed for that relay alone. A ticket for one item's folder
+ *   is fetched as `RELAY_TICKET_PATH_PREFIX` + ticket + `/` + a path inside the folder; no other ticket takes a path.
  */
 import type { RelayAppRefusal } from './appDoor.js'
 
-export const RELAY_PROTOCOL_VERSION = '1.0'
+export const RELAY_PROTOCOL_VERSION = '1.1'
 export const RELAY_PROTOCOL_VERSION_HEADER = 'X-Relay-Protocol-Version'
 
 export const RELAY_SITE_LINE_PATH = '/relay-line'

@@ -56,6 +56,7 @@ import { PAUSED_WAITING_REASON, markTaskConversationPaused, pausedTaskReason } f
 import { shortRunSentence, siteNameOf } from '../sites/resources/runResourceWords'
 import { recordTaskActivity } from '../projects/taskActivity'
 import { approvalReasonOfRun } from './approvalReason'
+import { answersAwaitedBy, wakeIfAnswered } from '../conversations/agentConversations/wake'
 
 const logger = new Logger('TaskRunner')
 
@@ -123,7 +124,9 @@ async function processTaskStatus(e: RunStatusEvent, taskId: string, siteId: stri
   }
 
   await recordRunEnd(e, taskId, task.assignedAgentId)
-  const settled = settledRunState(e)
+  // A run that asked another agent waits, its session kept, and is woken with the answer (agent conversations).
+  const awaited = await answersAwaitedBy(taskId, e)
+  const settled = awaited ?? settledRunState(e)
   if (settled.runState === 'RUN_QUEUED') settled.reason = await pausedTaskReason(siteId)
   // A run that stopped for lack of resources says so, with the limit it hit and who was told (spec §10).
   if (settled.runState === 'RUN_FAILED' && e.resource) settled.reason = shortRunSentence(e.resource, await siteNameOf(siteId)) ?? settled.reason
@@ -137,6 +140,8 @@ async function processTaskStatus(e: RunStatusEvent, taskId: string, siteId: stri
     await afterSettled(e, taskId, siteId, settled.runState)
     // A tool request is told by its approval notification, in afterSettled.
     if (settled.runState === 'RUN_BLOCKED' && !e.manifestPending) await notifyTaskWaiting(taskId, settled.reason)
+    // Answers that came back while the run was going wake it now.
+    if (awaited) await wakeIfAnswered(taskId)
   }
   else logger.info(`TaskRunner: run ${e.runId} of task ${taskId} ended after its run state was settled — left as it is`)
 

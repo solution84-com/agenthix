@@ -8,11 +8,13 @@
  * Titles and summaries are made on the conversation's own model (`purpose`).
  */
 import { HttpError, prisma } from 'wasp/server'
-import { modelViaProviderLabel, type ModelViaProvider, type ResolveRequest, type Resolution, type UsagePurpose } from '@agenthix/core'
+import { modelViaProviderLabel, type ModelViaProvider, type ResolvePlace, type ResolveRequest, type Resolution, type UsagePurpose } from '@agenthix/core'
 import type { AppendMessage, ConversationHomeRef, ModelOffer, ResolveConversationAccess, ResolvedAccess } from '../contract'
 import { conversationOffer, resolve } from '../../routing/resolver'
 import { hqCallAccess } from '../../routing/reaching'
-import { placeOfConversation } from '../../routing/place'
+import { placeOfConversation, placeOfProject } from '../../routing/place'
+import { talkBilledTo } from '../members/home'
+import { parsePlace, type PlaceValue } from '../sourcePlaces'
 import { modelLabel } from '../../routing/modelKeys'
 import { costingOf } from '../../billing/costing'
 
@@ -32,14 +34,27 @@ export function parseChoiceValue(value: unknown): ModelViaProvider | null {
   return { providerId: value.slice(0, slash), model: value.slice(slash + 1) }
 }
 
+/** A place value as the resolver takes it: a person's own space, or a project (a personal one is its owner's own). */
+async function resolvePlaceOf(place: PlaceValue): Promise<ResolvePlace> {
+  const parsed = parsePlace(place)
+  if (!parsed) throw new HttpError(500, 'A conversation names no home')
+  return parsed.kind === 'person' ? { kind: 'own', userId: parsed.id } : placeOfProject(parsed.id)
+}
+
+/**
+ * The request for a conversation's own call, on behalf of `userId`: talk is billed to the home and attributed to the
+ * person whose message it answers (adr-0208, `talkBilledTo`); a task's thread is its task's project's.
+ */
 export async function talkingRequest(
   ref: ConversationHomeRef, userId: string | null, purpose: UsagePurpose = 'conversation',
 ): Promise<ResolveRequest> {
+  const billed = ref.home === 'TASK' ? null : talkBilledTo(ref, userId)
+  const attributedTo = billed ? billed.attributedTo : userId
   return {
     purpose,
-    place: await placeOfConversation(ref),
+    place: billed ? await resolvePlaceOf(billed.place) : await placeOfConversation(ref),
     ...(ref.agentId ? { agentId: ref.agentId } : {}),
-    ...(userId ? { userId } : {}),
+    ...(attributedTo ? { userId: attributedTo } : {}),
     ...(ref.id ? { conversationId: ref.id } : {}),
   }
 }
@@ -73,6 +88,10 @@ export const resolveTalking: ResolveConversationAccess = (ref, userId) => resolv
 
 /** Fixes the model of a conversation that has none yet; one that has one keeps it. Whether this call fixed it. */
 export async function fixTalkingAccess(conversationId: string, access: ResolvedAccess): Promise<boolean> {
+  // Nothing fixes a conversation's model but a task's: each person picks their own, and *Automatic* follows each
+  // agent's current setting (collaboration, *Which model answers*).
+  const row = await prisma.conversation.findUnique({ where: { id: conversationId }, select: { home: true } })
+  if (row && row.home !== 'TASK') return false
   const { count } = await prisma.conversation.updateMany({
     where: { id: conversationId, talkingModel: null },
     data: { talkingModel: access.model, talkingProviderId: access.providerId },

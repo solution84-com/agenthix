@@ -16,7 +16,8 @@ import { PERSONAL_LEVEL } from '../../knowledge/reach'
 import type { TurnCapability } from '../../conversations/contract'
 import { placeStorageOf } from '../../projects/personalProject'
 import { WRITE_TOOLS } from '../../agents/toolPermissions'
-import { addedPlaces, placesConversation, projectLevel } from '../../conversations/places'
+import { projectLevel } from '../../conversations/places'
+import { placesBesidesOwn } from '../../conversations/placesUsed'
 
 export type KnowledgePlace = KnowledgeReach['places'][number]
 
@@ -57,13 +58,13 @@ async function turnOwnPlace(turn: TurnCapability): Promise<KnowledgePlace | null
 
 /**
  * A turn's places (adr-0152): its own first, then each its person added, oldest first, re-checked as they are read —
- * a place the person can no longer open is not among them. A task's thread has its project only.
+ * a place the person can no longer open is not among them. A task's thread has its project only. With shared
+ * conversations on, the places the conversation already used that the turn's person can open (adr-0207).
  */
 export async function turnPlaces(turn: TurnCapability): Promise<KnowledgePlace[]> {
   const own = await turnOwnPlace(turn)
   const places = own ? [own] : []
-  const conversation = turn.home === 'TASK' ? null : await placesConversation(turn.conversationId)
-  for (const { place } of conversation ? await addedPlaces(conversation) : []) {
+  for (const place of await placesBesidesOwn(turn)) {
     const reached = place.type === 'user' ? personal(place.id) : await placeOfProject(place.id)
     if (reached && !places.some(p => p.owner.ownerType === reached.owner.ownerType && p.owner.ownerId === reached.owner.ownerId)) places.push(reached)
   }

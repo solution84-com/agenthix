@@ -22,9 +22,9 @@ task types, boards, tasks and [routines](../tasks/routines.md), and start work t
 | How many | One per person, marked `Project.personalSpace`; a partial unique index on `(personalOwnerId) WHERE personalSpace` keeps it one | As many as the person likes |
 | Made by | The account: `ensurePersonalProject` runs when it is created and at boot for any account without one | The person, with *New project* › *Just for you* (`createPersonalProject`) |
 | Name, key | **My tasks**, shown as **Your space**; key `MY` and letters | Their own name; a key made from it, as for any project |
-| Storage | None of its own: the person's own storage, on the site that holds it | Its own (`files/`, `workspaces/`, `artefacts/`, `tasks/`), on the site that holds the person's |
+| Storage | None of its own: the person's own storage, on the site that holds it | Its own (`files/`, `workspaces/`, `tasks/`), on the site that holds the person's |
 | Knowledge | The person's own, at the `personal:` level | Its own pages, at the level named after the project: a place of its own, never `personal:` |
-| In a conversation | Reached as the conversation's own place when the conversation is in it; otherwise only when the person adds it | A place like any project: reached only when it is the conversation's place or the person adds it |
+| In a conversation | Reached as the conversation's home when the conversation is in it; otherwise when the person asks for work there | A place like any project: reached when it is the conversation's home or the person asks for work there |
 | Deleted | Never, before the person is erased | By its owner, who types its name |
 | Settings | The project's Settings tabs (General, Task types, Custom fields, Runs and finished tasks); General holds only the description, and there is no Delete | The same tabs; General holds name and description, whether agents may set start times when asked, and Delete. A project has no picture yet |
 
@@ -77,6 +77,6 @@ send a person to Chat instead of a project (the project pages, the dock, the bre
 [ADR-0175](../../adr/adr-0175-work-starts-only-by-an-explicit-act.md) (work starts only by an explicit act, in a person's own place as in a project),
 [ADR-0089](../../adr/adr-0089-every-task-runs-on-behalf-of-a-person.md) (every task runs on behalf of a person),
 [ADR-0096](../../adr/adr-0096-a-conversation-belongs-to-a-place.md) (a conversation belongs to a place),
-[ADR-0152](../../adr/adr-0152-a-conversation-reaches-only-its-own-place-and-the-places-its-person-added.md) (a
-conversation reaches only its own place and the places its person added),
+[ADR-0207](../../adr/adr-0207-a-conversation-reaches-the-places-its-askers-can-access-contained-by-a-conversations-channel.md) (a
+conversation reaches the places its askers can access, contained by a channel),
 [ADR-0100](../../adr/adr-0100-leaving-deactivates-erasing-is-separate.md) (leaving and erasing).

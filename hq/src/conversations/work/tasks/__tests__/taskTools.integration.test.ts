@@ -6,7 +6,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { prisma } from '../../../../test/db'
-import { createAgent, createUserWithRole } from '../../../../test/factories'
+import { createAgent, createUserWithRole, addMember } from '../../../../test/factories'
 
 vi.mock('wasp/server', async () => {
   const { prisma } = await import('../../../../test/db')
@@ -33,6 +33,7 @@ import { runTaskTool } from '../runTaskTool'
 import { createTaskTool, NO_THEN_AT_A_TIME } from '../createTaskTool'
 import { attachStartedRun, setTaskStart } from '../taskOperations'
 import { laterLine } from '../when'
+import { WAITING_FOR_ANSWER_REASON, WAITING_FOR_ANSWER_RUN_REFUSAL } from '../../../../agents/taskExecutionReasons'
 import { operationsOf, taskWorld, type TaskWorld } from './taskWorld'
 
 const signal = new AbortController().signal
@@ -110,6 +111,13 @@ describe('run_task in a turn @SC-969', () => {
     expect(await operationsOf(w.conversationId)).toEqual([])
   })
 
+  it('refuses a task waiting for another agent’s answer, starting nothing: the answer wakes it', async () => {
+    await prisma.task.update({ where: { id: w.taskId }, data: { runState: 'RUN_BLOCKED', runStateReason: WAITING_FOR_ANSWER_REASON } })
+    expect(await runTask({ taskId: w.taskId })).toMatchObject({ status: 'refused', reason: WAITING_FOR_ANSWER_RUN_REFUSAL })
+    expect((await prisma.task.findUniqueOrThrow({ where: { id: w.taskId } })).runState).toBe('RUN_BLOCKED')
+    expect(runnerFake.taskRunner.runTask).not.toHaveBeenCalled()
+  })
+
   it('is never held back by work agents already hold queued: there is no queue limit (adr-0175)', async () => {
     await fillQueue()
     await runTask({ taskId: w.taskId })
@@ -118,6 +126,8 @@ describe('run_task in a turn @SC-969', () => {
 
   it('refuses for a person who does not work in the project', async () => {
     const stranger = await createUserWithRole('MEMBER')
+    // In the conversation, so what refuses them is the project, not the conversation.
+    await addMember(w.conversationId, stranger.id)
     const outcome = await runTask({ taskId: w.taskId }, { ...w.capability, actingUserId: stranger.id })
     expect(outcome).toMatchObject({ status: 'refused', reason: expect.stringMatching(/membership/) })
     expect(await operationsOf(w.conversationId)).toEqual([])

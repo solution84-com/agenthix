@@ -46,7 +46,7 @@ const NO_VOICE: MessageBoxVoice = {
  * in the box when sending is refused: "Not sent", with why and Send again, in the box's own slot above it, which also
  * says why dictation stopped part-way.
  */
-export function MessageBox({ agentId, conversationId, placeholder, running, sending, onSend, onStop, plusItems = [], model, voice = NO_VOICE, takesMentions = false, takesSkills = false, tray, onFiles, hasShared = false, refusal, dictateRefusal, notSent }: {
+export function MessageBox({ agentId, conversationId, placeholder, running, sending, onSend, onStop, plusItems = [], model, voice = NO_VOICE, takesMentions = false, takesSkills = false, tray, onFiles, hasShared = false, refusal, dictateRefusal, notSent, to, under }: {
   placeholder: string
   running: boolean
   sending: boolean
@@ -78,6 +78,10 @@ export function MessageBox({ agentId, conversationId, placeholder, running, send
   notSent?: string | null
   /** Dictation is not offered here (the public demo): the microphone is a refused control and never asks for the microphone. */
   dictateRefusal?: Refusal
+  /** Who the message goes to, in row two after the plus (a shared conversation's *To:*). */
+  to?: ReactNode
+  /** A line under the box (who can read what is typed). */
+  under?: ReactNode
 }) {
   const [text, setText] = useState('')
   const refused = useRefusal(refusal)
@@ -181,8 +185,12 @@ export function MessageBox({ agentId, conversationId, placeholder, running, send
           {textField}
           <div className="flex items-center gap-1" data-testid="message-actions">
             <PlusMenu items={plusItems} />
-            {model}
-            <span aria-hidden className="flex-1" />
+            {/* To: and the model give way before Dictate and voice: the model's name is cut short, never drawn under them. */}
+            <div className="flex min-w-0 flex-1 items-center gap-1" data-testid="message-choices">
+              {to}
+              {/* Never squeezed out of sight by a long To: label: its name is cut short instead. */}
+              {model && <div className="flex min-w-[4.5rem] shrink items-center empty:hidden">{model}</div>}
+            </div>
             {mic}
             {right}
           </div>
@@ -219,6 +227,7 @@ export function MessageBox({ agentId, conversationId, placeholder, running, send
       <div className="flex items-end gap-2">
         {refused.tooltip ? <Tooltip label={refused.tooltip} side="top" wrap>{pillForm}</Tooltip> : pillForm}
       </div>
+      {under}
       {takesMentions && <MentionTarget onMention={mentioned} />}
       {refused.dialog}
       {dictateRefused.dialog}

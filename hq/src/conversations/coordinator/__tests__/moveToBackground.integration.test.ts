@@ -6,6 +6,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { prisma } from '../../../test/db'
+import { withOpener } from '../../../test/factories'
 
 process.env.SECRETS_MASTER_KEY = Buffer.alloc(32, 7).toString('base64')
 
@@ -62,7 +63,8 @@ function deps(requests: LeadRequest[]): TurnDeps {
     async resolveAccess() { return { access: { providerId: 'p-ant', providerName: 'Anthropic', provider: 'anthropic', model: 'claude-sonnet-5', apiKey: 'sk-test-fake' }, problem: null, offer: null } },
     async fixTalkingAccess() { return true },
     async titleConversation() {},
-    async context() { return { system: [{ text: 'base' }], messages: [{ role: 'user', content: ASK }] } },
+    // It read what the turn answers: a turn given none of it says nothing (turn.ts).
+    async context(_c, _a, turn) { return { system: [{ text: 'base' }], messages: [{ role: 'user', content: ASK }], readIds: [...turn.inputIds] } },
     model: {
       async *stream(request): AsyncGenerator<LeadStreamEvent> {
         requests.push(request)
@@ -108,7 +110,7 @@ describe("hq's own move to the background @SC-967", () => {
   })
 
   it("starts it in a project conversation's own project", async () => {
-    const conversation = await prisma.conversation.create({ data: { home: 'PROJECT', projectId: w.project.id, openedById: w.person.id, agentId: w.agent.id } })
+    const conversation = await prisma.conversation.create({ data: withOpener({ home: 'PROJECT', projectId: w.project.id, openedById: w.person.id, agentId: w.agent.id }) })
     await asks(conversation.id)
 
     await driveConversation(conversation.id, deps([]))

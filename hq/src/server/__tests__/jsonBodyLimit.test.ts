@@ -32,8 +32,8 @@ const post = (name: string, bytes: number) => fetch(`${url}/operations/${name}`,
 })
 
 describe('JSON body limits @SC-1531', () => {
-  it('lets a task attachment of several megabytes through', async () => {
-    expect((await post('upload-task-attachment', 8 * 1024 * 1024)).status).toBe(200)
+  it('lets a file shared the earlier way, of several megabytes, through', async () => {
+    expect((await post('share-conversation-file', 8 * 1024 * 1024)).status).toBe(200)
   })
 
   it('lets a picture through', async () => {

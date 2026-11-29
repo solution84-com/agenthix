@@ -38,7 +38,7 @@
  * call time (inside function bodies here, never at module-eval time).
  */
 import { prisma } from 'wasp/server'
-import type { Prisma } from '@prisma/client'
+import { dropSessionMetadataKey, mergeSessionMetadata } from './sessionMetadata'
 import { siteChannelRegistry } from '../sites/channel'
 import * as siteRuntimeStore from './siteRuntimeStore'
 import { resolveSiteIdForSession } from '../agents/dispatchSiteResolution'
@@ -92,19 +92,13 @@ export async function reconcileDanglingSessions(siteId: string): Promise<{ check
         const row = await siteRuntimeStore.getSession(siteId, session.id)
         if (row === null) {
           if (meta.dangling !== true) {
-            await prisma.agentSession.update({
-              where: { id: session.id },
-              data: { metadata: { ...meta, dangling: true } },
-            })
+            // One key, merged: a whole-object write would drop a key another writer set meanwhile.
+            await mergeSessionMetadata(session.id, { dangling: true })
             flagged++
           }
         } else {
           if (meta.dangling === true) {
-            const { dangling: _unused, ...rest } = meta
-            await prisma.agentSession.update({
-              where: { id: session.id },
-              data: { metadata: rest as Prisma.InputJsonValue },
-            })
+            await dropSessionMetadataKey(session.id, 'dangling')
             unflagged++
           }
           // A title site gave the session whose frame never reached hq (its run

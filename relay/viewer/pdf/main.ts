@@ -8,7 +8,8 @@ import type { RendererReport } from '@agenthix/core'
 import { readAddress } from './address'
 import { RANGE_CHUNK_SIZE, VIEWER_ROOT, documentOptions, failureOfError } from './documentOptions'
 import { fitWidthScale, nextZoom, pageAt } from './layout'
-import { readHostMessage, viewerMessage } from './messages'
+import { pdfViewerPickMessage, pdfViewerPlacesMessage, readHostCommand, viewerMessage } from './messages'
+import { PdfComments } from './comments'
 import { TicketSource, rangeTransport } from './ticketSource'
 import { buildToolbar, type Toolbar } from './toolbar'
 
@@ -158,17 +159,24 @@ async function start(): Promise<void> {
     return
   }
   const source = new TicketSource(address.ticketPath, location.origin)
-  // A renewed ticket, only from the page that framed this one and only from hq's origin.
-  window.addEventListener('message', event => {
-    if (!reportTo || event.source !== window.parent || event.origin !== reportTo) return
-    const path = readHostMessage(event.data)
-    if (path) source.renew(path)
-  })
   document.documentElement.dataset.theme = address.theme
   const toolbar = buildToolbar(document.body)
   const pages = document.createElement('main')
   pages.className = 'pages'
   document.body.append(pages)
+  const comments = new PdfComments(pages, body => {
+    if (!reportTo || window.parent === window) return
+    window.parent.postMessage('pick' in body ? pdfViewerPickMessage(body.pick) : pdfViewerPlacesMessage(body.places), reportTo)
+  })
+  // A renewed ticket, Comments mode's picking and pins: only from the page that framed this one, only from hq's origin.
+  window.addEventListener('message', event => {
+    if (!reportTo || event.source !== window.parent || event.origin !== reportTo) return
+    const command = readHostCommand(event.data)
+    if (!command) return
+    if ('link' in command) source.renew(command.link)
+    else if ('picking' in command) comments.setPicking(command.picking)
+    else comments.setPins(command.pins, command.reveal)
+  })
   try {
     const opened = await source.open(RANGE_CHUNK_SIZE)
     const doc = await getDocument({ ...documentOptions(location.origin), range: rangeTransport(source, opened, fail) }).promise

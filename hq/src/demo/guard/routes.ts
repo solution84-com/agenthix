@@ -9,6 +9,9 @@
 export const DEMO_WRITES: ReadonlySet<string> = new Set([
   '/auth/logout',
   '/api/demo/enter',
+  // The streamed uploads, held to the demo's smaller cap and its byte budget by the routes themselves (uploadRoutes.ts).
+  '/api/conversations/attachments',
+  '/api/files/upload',
   '/api/v1/capabilities/renew',
   '/api/v1/data',
   '/api/v1/usage/report',

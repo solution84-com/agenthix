@@ -42,6 +42,12 @@ export function fileOpenedEntry(input: FileTicketInput): FileOpenedEntry {
       }
     case 'upload':
       return { ...common, ...none, space: 'upload', siteId: null, path: input.path }
+    case 'conversation':
+      // Never the key it carries: the row records what was opened, not how.
+      return {
+        ...common, ...none, space: 'conversation', siteId: null,
+        path: [input.conversation, input.kind, input.item, ...(input.path ? [input.path] : [])].join('/'),
+      }
   }
 }
 

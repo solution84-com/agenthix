@@ -55,6 +55,9 @@ async function conversationWith(pairs: number, tokens = 50) {
     await appendMessage({ conversationId: conversation.id, role: 'PERSON', kind: 'TEXT', body: { text: `Question ${i} ${'q'.repeat(tokens * 4)}` }, authorId: person.id, turnId: `t${i}` })
     await appendMessage({ conversationId: conversation.id, role: 'AGENT', kind: 'TEXT', body: { text: `Answer ${i} ${'a'.repeat(tokens * 4)}` }, turnId: `t${i}` })
   }
+  // Its answers were turns: a conversation with a reply written has begun (long/segmentOperations.ts). It measured
+  // nothing, so it does not make compaction due.
+  if (pairs > 0) await prisma.inferenceTurn.create({ data: { conversationId: conversation.id, trigger: 'MESSAGE', state: 'COMPLETED', contextTokens: 0, endedAt: new Date() } })
   return { person, conversation }
 }
 
@@ -133,6 +136,13 @@ describe('compact @SC-979', () => {
     const { compactor, ledger } = setup()
     const { conversation } = await conversationWith(20)
     await ledger.record(conversation.id, { kind: 'decision', text: 'Ship on Friday', sourceSeq: 3 })
+    // Work that is there, in the conversation's own place: its entry is read by everyone the segment is for.
+    await prisma.operation.create({
+      data: {
+        id: 'op-1', conversationId: conversation.id, kind: 'WORKER', mode: 'BACKGROUND', toolName: 'start_work', idempotencyKey: 'k-op-1',
+        state: 'RUNNING', title: 'sealed', authorisedById: conversation.openedById, sourcePlaces: [`person:${conversation.openedById}`],
+      } as never,
+    })
     await ledger.record(conversation.id, { kind: 'open-operation', text: 'Review the README', operationId: 'op-1', sourceSeq: 5 })
     const done = (await compactor.compact(conversation.id, access, 'marks'))!
 
@@ -229,7 +239,9 @@ describe('getConversationSegment @SC-982', () => {
     const { person, conversation } = await conversationWith(20)
     const done = (await compactor.compact(conversation.id, access, 'marks'))!
     const view = await getConversationSegment({ conversationId: conversation.id, segmentId: done.segmentId }, { user: { id: person.id } })
-    expect(view).toMatchObject({ id: done.segmentId, firstSeq: 1, brief: 'Brief 1', summary: 'Summary 1' })
+    // A span is named by its times, never its numbers (store/timeline.ts).
+    const row = await prisma.conversationSegment.findUniqueOrThrow({ where: { id: done.segmentId } })
+    expect(view).toMatchObject({ id: done.segmentId, firstSeq: row.firstAt.getTime(), lastSeq: row.lastAt.getTime(), brief: 'Brief 1', summary: 'Summary 1' })
     expect(view).not.toHaveProperty('ledgerHead')
 
     const stranger = await createUserWithRole('MEMBER')

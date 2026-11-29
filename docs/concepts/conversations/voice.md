@@ -43,7 +43,10 @@ organisation's default model and costed to the organisation. A voice left as the
 The voice button in the message box is greyed, with the reason on selecting it, when the person may not speak in the
 conversation, the agent no longer exists, **voice is down** (no speech-to-text or text-to-speech provider works, said as
 an outage and not as a setting, with an organisation admin told), no model serves the conversation, or someone else holds
-voice in it. Anyone who may speak in the conversation may start voice.
+voice in it, or more than one person is in it. Live voice is for one person, with any number of agents: with more
+people it would be a voice call, which Agenthix does not support, and voice that is on ends when a second person is
+added. Otherwise anyone who may speak in the conversation may start voice. Dictation and Read aloud work in every
+conversation, each for the person using it alone.
 
 **One person holds voice at a time**, recorded on the conversation. Voice starts and ends write a quiet line into the
 thread (*Voice · 10:58*, *Voice ended · 4 min*) that every client reads from the record. In a task's thread, another

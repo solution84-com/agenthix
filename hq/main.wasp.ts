@@ -16,6 +16,8 @@ import { setupServer } from "./src/server/setup" with { type: "ref" };
 import { middlewareConfig } from "./src/server/middleware" with { type: "ref" };
 import { seed } from "./src/server/seed" with { type: "ref" };
 import { adminSpec } from "./src/admin/admin.wasp";
+import { artefactsSpec } from "./src/artefacts/artefacts.wasp";
+import { commentsSpec } from "./src/comments/comments.wasp";
 import { agentsSpec } from "./src/agents/agents.wasp";
 import { authSpec } from "./src/auth/auth.wasp";
 import { billingSpec } from "./src/billing/billing.wasp";
@@ -24,6 +26,7 @@ import { chatSpec } from "./src/chat/chat.wasp";
 import { cloudSpec } from "./src/cloud/cloud.wasp";
 import { connectionsSpec } from "./src/connections/connections.wasp";
 import { conversationsSpec } from "./src/conversations/conversations.wasp";
+import { agentConversationsSpec } from "./src/conversations/agentConversations/agentConversations.wasp";
 import { dashboardSpec } from "./src/dashboard/dashboard.wasp";
 import { demoSpec } from "./src/demo/demo.wasp";
 import { filesSpec } from "./src/files/files.wasp";
@@ -91,6 +94,8 @@ export default app({
     api("POST", "/api/v1/capabilities/renew", renewCapabilityApi, { auth: false }),
     api("POST", "/api/v1/data", dataApi, { auth: false }),
     agentsSpec,
+    artefactsSpec,
+    commentsSpec,
     authSpec,
     billingSpec,
     branchesSpec,
@@ -101,6 +106,7 @@ export default app({
     cloudSpec,
     connectionsSpec,
     conversationsSpec,
+    agentConversationsSpec,
     dashboardSpec,
     demoSpec,
     filesSpec,

@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Button } from './Button'
-import { Modal } from './Modal'
+import { Modal, ModalLayerContext } from './Modal'
 import type { ButtonVariant } from './buttonStyles'
 import { saysDemoRefusal } from './demoRefusal'
 
@@ -49,16 +49,16 @@ export function AttentionDialog({ attention, onClose }: { attention: Attention |
  * keys and focus are untouched, so nothing in the dialog is changed by it.
  */
 function Layer({ children }: { children: ReactNode }) {
-  const layer = useRef<HTMLDivElement>(null)
+  const [el, setEl] = useState<HTMLDivElement | null>(null)
   useEffect(() => {
-    const el = layer.current
     if (!el) return
     const keep = (e: Event) => e.stopPropagation()
     el.addEventListener('mousedown', keep)
     el.addEventListener('pointerdown', keep)
     return () => { el.removeEventListener('mousedown', keep); el.removeEventListener('pointerdown', keep) }
-  }, [])
-  return <div ref={layer} data-attention>{children}</div>
+  }, [el])
+  // The dialog is drawn inside this element (not beside it at the body), so the two presses it keeps reach it first.
+  return <div ref={setEl} data-attention>{el && <ModalLayerContext.Provider value={el}>{children}</ModalLayerContext.Provider>}</div>
 }
 
 /** `show(...)` opens the dialog; render `dialog` once, anywhere. */

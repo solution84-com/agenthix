@@ -7,11 +7,17 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 
 vi.mock('wasp/server', () => ({ prisma: {}, HttpError: class extends Error {} }))
 vi.mock('../../conversations/voice/service', () => ({ endVoiceNoLongerAllowed: vi.fn(async () => {}) }))
+vi.mock('../../conversations/voice/recapAccess', () => ({ forgetVoiceRecapsOf: vi.fn(async () => 0) }))
 vi.mock('../../conversations/readingRule', () => ({ requireConversationReader: vi.fn() }))
+vi.mock('../../conversations/coordinator/entitledEmit', () => ({ recheckTurnAudiences: vi.fn(async () => {}) }))
+vi.mock('../../conversations/work/stopping', () => ({ stopWorkNoLongerEntitled: vi.fn(async () => ({ stopped: [], failed: [] })) }))
 vi.mock('../../branches/workspaceAccess', () => ({ reachWorkspace: vi.fn() }))
 
 import { revalidateSockets, disconnectPerson, leaveRoomsNoLongerAllowed, type RoomChecks, type RoomSocket } from '../roomAccess'
 import { endVoiceNoLongerAllowed } from '../../conversations/voice/service'
+import { forgetVoiceRecapsOf } from '../../conversations/voice/recapAccess'
+import { recheckTurnAudiences } from '../../conversations/coordinator/entitledEmit'
+import { stopWorkNoLongerEntitled } from '../../conversations/work/stopping'
 
 function socket(id: string, userId: string | undefined, rooms: string[]): RoomSocket & { disconnected: boolean } {
   const s = {
@@ -33,7 +39,7 @@ const rules: RoomChecks = [
   ['board:', async () => { throw new Error('database down') }],
 ]
 
-describe('checking the rooms a socket has already joined', () => {
+describe('checking the rooms a socket has already joined @SC-2288', () => {
   it('takes it out of every room its person may no longer read, and leaves the rest', async () => {
     const ana = socket('s1', 'ana', ['task:t1', 'task:t2', 'session:x', 'conversation:c1', 'conversation:c2', 'person:ana'])
     const left = await revalidateSockets([ana], rules)
@@ -78,11 +84,33 @@ describe('a person removed from the organisation', () => {
 describe('a change that may end someone\'s access', () => {
   afterEach(() => { delete (globalThis as { __wasp_io__?: unknown }).__wasp_io__ })
 
+  it('clears the voice recap of the conversations of the people it names, with no socket server too; none with nobody named', async () => {
+    vi.mocked(forgetVoiceRecapsOf).mockClear()
+    await leaveRoomsNoLongerAllowed(new Set(['ana']))
+    expect(forgetVoiceRecapsOf).toHaveBeenLastCalledWith(['ana'])
+    vi.mocked(forgetVoiceRecapsOf).mockClear()
+    await leaveRoomsNoLongerAllowed()
+    expect(forgetVoiceRecapsOf).not.toHaveBeenCalled()
+  })
+
   it('ends voice held by the people it names who may no longer speak there, or checks everyone\'s with none named', async () => {
     ;(globalThis as { __wasp_io__?: unknown }).__wasp_io__ = { fetchSockets: async () => [] }
     await leaveRoomsNoLongerAllowed(new Set(['ana']))
     expect(endVoiceNoLongerAllowed).toHaveBeenLastCalledWith(['ana'])
     await leaveRoomsNoLongerAllowed()
     expect(endVoiceNoLongerAllowed).toHaveBeenLastCalledWith(undefined)
+  })
+
+  it("asks a running turn's stream and a person's conversation work again, with or without a socket server (rules 13, 20, 22)", async () => {
+    delete (globalThis as { __wasp_io__?: unknown }).__wasp_io__
+    await leaveRoomsNoLongerAllowed(['mia'])
+    expect(recheckTurnAudiences).toHaveBeenLastCalledWith(['mia'])
+    expect(stopWorkNoLongerEntitled).toHaveBeenLastCalledWith({ personIds: ['mia'] })
+    await leaveRoomsNoLongerAllowed()
+    expect(stopWorkNoLongerEntitled).toHaveBeenLastCalledWith({})
+    vi.mocked(stopWorkNoLongerEntitled).mockClear()
+    await leaveRoomsNoLongerAllowed(['mia'], { stopWork: false })
+    expect(recheckTurnAudiences).toHaveBeenLastCalledWith(['mia'])
+    expect(stopWorkNoLongerEntitled).not.toHaveBeenCalled()
   })
 })

@@ -1,17 +1,14 @@
 /**
  * A conversation's places (agent knowledge spec, part 4; adr-0152): its own place, worked out from the conversation
- * and never stored, and the places its person added, each a `ConversationPlace` row with who added it and when.
- * Every path by which the lead reaches a place — its knowledge tools and starting work — reads them here.
- *
- * Access is checked when a place is added and on every read: a place the conversation's person can no longer open
- * drops out, its row removed, so nothing reaches it from that moment. A task's thread holds its project only.
+ * and never stored, and the places its person added before places were asked for (adr-0207), each a deprecated
+ * `ConversationPlace` row that is only read now (placesUsed.ts). Access is checked on every read: a place the
+ * conversation's person can no longer open is left out. A task's thread holds its project only.
  */
-import { Prisma } from '@prisma/client'
 import { prisma } from 'wasp/server'
 import { isYourSpace } from '../projects/personalProject'
 import { projectStanding } from '../projects/membership'
 import { PERSONAL_LEVEL } from '../knowledge/reach'
-import type { PlaceRef, PlaceSummary } from './placesProtocol'
+import type { PlaceSummary } from './placesProtocol'
 
 /** A place as the rest of the conversation layer names a boundary: the person's own space, or a project. */
 export type Place = { type: 'user'; id: string } | { type: 'project'; id: string }
@@ -75,8 +72,9 @@ const rowPlace = (row: { placeKind: string; projectId: string | null; userId: st
 }
 
 /**
- * The places the person added, oldest first, after the re-check: a row the conversation's person can no longer
- * open is removed and left out. A task's thread has none.
+ * The places the person added before places were asked for, oldest first: a row the conversation's person can no
+ * longer open is left out. A task's thread has none. The rows are deprecated and only read (placesUsed.ts carries
+ * them forward as places already used): none is removed, whoever lost access.
  */
 export async function addedPlaces(conversation: PlacesConversation): Promise<AddedPlaceRow[]> {
   if (conversation.home === 'TASK') return []
@@ -86,20 +84,11 @@ export async function addedPlaces(conversation: PlacesConversation): Promise<Add
     select: { id: true, placeKind: true, projectId: true, userId: true, addedById: true, addedAt: true },
   })
   const kept: AddedPlaceRow[] = []
-  const lost: string[] = []
   for (const row of rows) {
     const place = rowPlace(row)
     if (place && (await mayOpenPlace(conversation.openedById, place))) kept.push({ place, addedById: row.addedById, addedAt: row.addedAt })
-    else lost.push(row.id)
   }
-  if (lost.length > 0) await prisma.conversationPlace.deleteMany({ where: { id: { in: lost } } })
   return kept
-}
-
-/** The re-check at the start of a turn: the places the person lost drop out of the conversation. */
-export async function dropLostPlaces(conversationId: string): Promise<void> {
-  const conversation = await placesConversation(conversationId)
-  if (conversation) await addedPlaces(conversation)
 }
 
 /** Every place the conversation reaches, its own first, then those added, oldest first. */
@@ -117,18 +106,6 @@ export async function holdsPlace(conversationId: string, place: Place): Promise<
   return (await placesOf(conversationId)).some(p => samePlace(p, place))
 }
 
-/**
- * The place a reference names for this person: `user` is their own space, and a project that is their space is
- * that too. Null for a project that does not exist.
- */
-export async function placeOfRef(personId: string, ref: PlaceRef): Promise<Place | null> {
-  if (ref.kind === 'user') return { type: 'user', id: personId }
-  const project = await prisma.project.findUnique({ where: { id: ref.projectId }, select: { id: true, personalOwnerId: true, personalSpace: true } })
-  if (!project) return null
-  if (isYourSpace(project)) return project.personalOwnerId === personId ? { type: 'user', id: personId } : null
-  return { type: 'project', id: project.id }
-}
-
 /** How a place reads on screen and to the lead. */
 export async function summaries(places: Place[]): Promise<Map<string, PlaceSummary>> {
   const ids = places.filter(p => p.type === 'project').map(p => p.id)
@@ -142,37 +119,3 @@ export async function summaries(places: Place[]): Promise<Map<string, PlaceSumma
 }
 
 export const placeKey = (place: Place): string => `${place.type}:${place.id}`
-
-export type AddOutcome = 'added' | 'already' | 'unreachable'
-
-/**
- * Adds a place to the conversation for its person, recording who and when. The caller has checked that the person
- * is the conversation's own; this checks they may open the place. Adding one it already holds changes nothing.
- */
-export async function addPlace(conversation: PlacesConversation, personId: string, place: Place): Promise<AddOutcome> {
-  if (!(await mayOpenPlace(personId, place))) return 'unreachable'
-  const own = await ownPlace(conversation)
-  if (own && samePlace(own, place)) return 'already'
-  try {
-    await prisma.conversationPlace.create({
-      data: {
-        conversationId: conversation.id,
-        placeKind: place.type === 'user' ? 'USER' : 'PROJECT',
-        ...(place.type === 'user' ? { userId: place.id } : { projectId: place.id }),
-        addedById: personId,
-      },
-    })
-    return 'added'
-  } catch (err) {
-    // Added twice at once: the unique index keeps one.
-    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') return 'already'
-    throw err
-  }
-}
-
-/** Removes an added place; from then on nothing in the conversation reaches it. Work started there carries on. */
-export async function removePlace(conversationId: string, place: Place): Promise<void> {
-  await prisma.conversationPlace.deleteMany({
-    where: { conversationId, ...(place.type === 'user' ? { placeKind: 'USER', userId: place.id } : { placeKind: 'PROJECT', projectId: place.id }) },
-  })
-}

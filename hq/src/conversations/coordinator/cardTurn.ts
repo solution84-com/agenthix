@@ -1,6 +1,7 @@
 /**
  * The turn every card awaiting one becomes (conversation layer spec, A completion while a reply streams;
- * Authorised automatic continuation): one REPORT turn over all of them, which answers no one; or, when a
+ * Authorised automatic continuation): one REPORT turn over the cards of one part and one person (oneTurnsCards),
+ * which answers no one; or, when a
  * completed operation carries a continuation whose checks still pass, one CONTINUATION turn in its place, acting
  * as the person who authorised it. Never both for one card.
  *
@@ -41,6 +42,18 @@ function mayContinue(card: AwaitingCard): card is Continuing {
     && card.operationState === 'COMPLETED'
     && card.continuation !== null
     && card.continuation.depth <= CONTINUATION_MAX_DEPTH
+}
+
+/**
+ * The cards one report or continuation turn takes, of those waiting oldest first: the part and the person of the one
+ * that has waited longest (the unit's collaboration safeguards, section 7). A turn is built for one part, and a report
+ * of one person's work is not read beside another's: each person's results get a turn of their own, in order.
+ * `personId` is who the card's work is for, its operation's person; a card of no operation is no one's.
+ */
+export function oneTurnsCards<T extends { channelId: string | null; personId: string | null }>(waiting: readonly T[]): T[] {
+  const first = waiting[0]
+  if (!first) return []
+  return waiting.filter(c => c.channelId === first.channelId && c.personId === first.personId)
 }
 
 export async function planCardTurn(cards: readonly AwaitingCard[], check: ContinuationCheck): Promise<CardTurnPlan | null> {

@@ -62,6 +62,8 @@ export interface FrameHeaderProps {
   /** Undefined greys Download; null leaves it out (a file that could not be opened). */
   downloadLink?: string | null
   onFullScreen?: () => void
+  /** *Comments · n* (comments spec section 6, opened from the Files tool): opens the file full screen in Comments mode. */
+  commentsButton?: { count: number; onOpen: () => void }
   menu?: OverflowItem[]
   /** ✕: closing returns to the same page (full screen back to the viewer). */
   onClose?: () => void
@@ -98,6 +100,12 @@ export function FrameHeader(p: FrameHeaderProps) {
           <h3 className="truncate text-h3 font-medium text-text-primary">{p.title}</h3>
         </div>
         <div className="relative ml-auto flex shrink-0 items-center gap-2">
+          {p.commentsButton && (
+            <button type="button" onClick={p.commentsButton.onOpen} data-testid="file-frame-comments"
+              className={`${CONTROL_HEIGHT} inline-flex shrink-0 items-center rounded-lg px-3 text-small font-medium max-sm:min-h-11 ${BUTTON_SECONDARY}`}>
+              Comments · {p.commentsButton.count}
+            </button>
+          )}
           {p.downloadLink !== null && <HeaderDownload link={p.downloadLink} />}
           {p.onFullScreen && (
             <IconButton label="Full screen" onClick={p.onFullScreen} className="max-sm:hidden">

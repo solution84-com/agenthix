@@ -41,7 +41,7 @@ import type {
   KnowledgeChangeResult, LocationDeleteKnowledgeParams, LocationEditKnowledgeParams, LocationKnowledgeVersionsParams,
   LocationKnowledgeVersionsResult, LocationRestoreKnowledgeParams, LocationWriteKnowledgeParams,
   LocationFindFilesParams, LocationFindFilesResult, LocationScanSkillsParams, LocationScanSkillsResult,
-  LocationRemoveSkillParams, LocationRemoveSkillResult, LocationWriteSkillParams, LocationShareFileParams,
+  LocationRemoveSkillParams, LocationRemoveSkillResult, LocationWriteSkillParams, LocationShareFileParams, LocationUploadFileParams,
 } from './locationFiles.js'
 import { REPO_WORK_METHODS } from './repoWork.js'
 import type { RepoConnectParams, RepoConnectResult, RepoStateParams, RepoStateResult } from './repoWork.js'
@@ -100,6 +100,14 @@ import { BRANCH_PACKAGE_USE_METHOD } from './branchPackages.js'
 import type { BranchPackageUseParams, BranchPackageUseResult } from './branchPackages.js'
 import type { AppServeParams } from './appStream.js'
 import { WORKFLOW_RUN_METHODS } from './workflowRuns.js'
+import { ARTEFACT_SITE_METHODS } from '../artefacts/artefactProtocol.js'
+import { FILE_QUOTE_PART_METHOD } from '../comments/commentProtocol.js'
+import type { FileQuotePartParams, FileQuotePartResult } from '../comments/commentProtocol.js'
+import { FILE_CUT_PICTURE_METHOD } from '../comments/commentPicture.js'
+import { RUN_STEER_METHOD } from './runSteer.js'
+import type { RunSteerParams, RunSteerResult } from './runSteer.js'
+import type { FileCutPictureParams, FileCutPictureResult } from '../comments/commentPicture.js'
+import type { ArtefactCollectParams, ArtefactPlaceParams } from '../artefacts/artefactProtocol.js'
 import type {
   WorkflowGetParams, WorkflowReadFilesParams, WorkflowReadFilesResult, WorkflowRunAcceptance, WorkflowRunInstruction,
   WorkflowRunReport, WorkflowStopParams, WorkflowStopResult,
@@ -115,6 +123,10 @@ export type SiteMethods = {
   [RELAY_ASSIGN_METHOD]: { params: RelayAssignParams; result: RelayAssignResult }
   /** Before hq opens a file: its facts, never its content. */
   [FILE_ABOUT_METHOD]: { params: FileAboutParams; result: FileAboutResult }
+  /** For an agent's move of a comment (1.3): a part's text read from a place's file, and the file's fingerprint. */
+  [FILE_QUOTE_PART_METHOD]: { params: FileQuotePartParams; result: FileQuotePartResult }
+  /** For a turn given a comment on an image's area (1.4): a small picture of that area, never stored. */
+  [FILE_CUT_PICTURE_METHOD]: { params: FileCutPictureParams; result: FileCutPictureResult }
 
   [SITE_DATA_METHODS.workspaceGet]: { params: ByIdParams; result: WorkspaceRow | null }
   /** Ordered by creation, oldest first. */
@@ -158,6 +170,8 @@ export type SiteMethods = {
   [RUNTIME_METHODS.runCancel]: { params: RunCancelParams; result: OkResult }
   [RUNTIME_METHODS.runApprove]: { params: RunApproveParams; result: ApprovedResult }
   [RUNTIME_METHODS.runReject]: { params: RunRejectParams; result: OkResult }
+  /** A person's message into a task's run that is going (1.4): delivered, or why not. */
+  [RUN_STEER_METHOD]: { params: RunSteerParams; result: RunSteerResult }
   [RUNTIME_METHODS.agentStop]: { params: AgentHandleParams; result: OkResult }
   [RUNTIME_METHODS.agentRemoveDirectory]: { params: AgentHandleParams; result: RemovedResult }
   [RUNTIME_METHODS.agentPromptPreview]: { params: AgentPromptPreviewParams; result: AgentPromptPreviewResult }
@@ -176,6 +190,7 @@ export type SiteMethods = {
   [LOCATION_FILE_METHODS.seedFiles]: { params: LocationSeedFilesParams; result: LocationSeedFilesResult }
   [LOCATION_FILE_METHODS.ensureDir]: { params: LocationEnsureDirParams; result: LocationEnsureDirResult }
   [LOCATION_FILE_METHODS.removeLocation]: { params: LocationRemoveParams; result: LocationRemoveResult }
+  /** @deprecated since 1.1; stops working in 3.0. Nothing replaces it. */
   [LOCATION_FILE_METHODS.listArtefacts]: { params: LocationListArtefactsParams; result: LocationListArtefactsResult }
   [LOCATION_FILE_METHODS.listKnowledge]: { params: LocationListKnowledgeParams; result: LocationListKnowledgeResult }
   [LOCATION_FILE_METHODS.searchKnowledge]: { params: LocationSearchKnowledgeParams; result: LocationSearchKnowledgeResult }
@@ -259,6 +274,8 @@ export type SiteContentMethods = {
   [LOCATION_FILE_METHODS.writeSkill]: { params: LocationWriteSkillParams }
   /** The stream carries the file's bytes, and the site answers a `LocationShareFileResult`. */
   [LOCATION_FILE_METHODS.shareFile]: { params: LocationShareFileParams }
+  /** The stream carries the file's bytes, and the site answers a `LocationUploadFileResult`. */
+  [LOCATION_FILE_METHODS.uploadFile]: { params: LocationUploadFileParams }
   [LOCATION_FILE_METHODS.readKnowledge]: { params: LocationReadKnowledgeParams }
   /** Opened by a relay on a site's relay line, not by hq: the site verifies the ticket itself. */
   [FILES_SERVE_METHOD]: { params: FilesServeParams }
@@ -267,6 +284,10 @@ export type SiteContentMethods = {
   /** Opened by a relay: a bundle's source and, duplex, its destination (branchBundles.ts). */
   [BUNDLE_METHODS.read]: { params: BundleReadParams }
   [BUNDLE_METHODS.write]: { params: BundleWriteParams }
+  /** Since 1.2. The site answers an artefact bundle read from the run's working copy (artefacts/artefactProtocol.ts). */
+  [ARTEFACT_SITE_METHODS.collect]: { params: ArtefactCollectParams }
+  /** Since 1.2. hq sends an artefact bundle; the site writes it and answers an `ArtefactPlaceResult`. */
+  [ARTEFACT_SITE_METHODS.place]: { params: ArtefactPlaceParams }
 }
 
 export type SiteContentMethodName = keyof SiteContentMethods

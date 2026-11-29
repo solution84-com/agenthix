@@ -20,7 +20,7 @@
  *
  * Agents write inside a location, so a link can also be swapped in AFTER the
  * check. Every operation therefore opens the path once and acts on the
- * descriptor (`openInLocation`, `openInOwnerFolder`, built on
+ * descriptor (`openInLocation`, built on
  * `agents/runtime/containedFile.ts`), rather than checking a path and then
  * using it by path again.
  *
@@ -40,8 +40,8 @@ import fs from 'node:fs/promises'
 import { constants as fsConstants } from 'node:fs'
 import path from 'node:path'
 import { ZodError } from 'zod'
-import { LocationFileError, type LocationFileErrorCode, type StorageOwnerRef } from '@agenthix/core'
-import { getCodeDir, getCodeOwnerDir, locationDir, ownerDir, type LocationRef } from './paths'
+import { LocationFileError, type LocationFileErrorCode } from '@agenthix/core'
+import { getCodeDir, getCodeOwnerDir, locationDir, placeContainerDir, type LocationRef } from './paths'
 import { lstatSync } from 'node:fs'
 import { WorkspaceService } from '../../agents/agentDiskPaths'
 import {
@@ -202,12 +202,13 @@ async function contained<T>(work: () => Promise<T>, coded: (err: unknown) => nev
 }
 
 /**
- * The real path a location's directory must have: the owner's real folder plus
- * the layout's own path below it. A run mounts the owner's whole folder, so an
- * agent can replace `files/`, `workspaces/` or `tasks/` (or one entry in them)
+ * The real path a location's directory must have: the place's real `container/`
+ * plus the layout's own path below it. A run mounts the place's `container/`, so
+ * an agent can replace `files/`, `workspaces/` or `tasks/` (or one entry in them)
  * with a link; resolving a location's base through such a link would make the
- * link's target the boundary. The owner's folder itself is site-made and is the
- * mount point, which a run cannot replace.
+ * link's target the boundary. `container/` itself is site-made and is the mount
+ * point, which a run cannot replace, and the place's folder above it is in no
+ * container (adr-0199).
  */
 export async function layoutRealBase(loc: LocationRef, base: string): Promise<string | null> {
   const home = layoutHome(loc, base)
@@ -215,10 +216,10 @@ export async function layoutRealBase(loc: LocationRef, base: string): Promise<st
   return realHome === null ? null : path.join(realHome, path.relative(home, base))
 }
 
-/** The folder no run can replace that `base` is laid out under: the owner's folder, or its folder in the code space. */
+/** The folder no run can replace that `base` is laid out under: the place's `container/`, or its code space. */
 function layoutHome(loc: LocationRef, base: string): string {
   const code = getCodeOwnerDir(loc.ownerType, loc.ownerId)
-  return base.startsWith(code + path.sep) ? code : ownerDir(loc.ownerType, loc.ownerId)
+  return base.startsWith(code + path.sep) ? code : placeContainerDir(loc.ownerType, loc.ownerId)
 }
 
 async function realpathOrMissing(p: string): Promise<string | null> {
@@ -315,82 +316,5 @@ export async function openInLocation(
     if (!(await isAtLayoutPath(loc, base)) || (expected !== null && resolved.realRoot !== expected)) outside()
     if (opts.createParents) await fs.mkdir(path.dirname(resolved.realTarget), { recursive: true })
     return { ...resolved, base, abs, handle: await openResolved(resolved, flags, OUTSIDE) }
-  }, coded, outside)
-}
-
-/** The folders beside an owner's `files/` that hq reads by the owner rather than by a location. */
-export type OwnerFolder = 'artefacts' | 'knowledge'
-
-/** The same rule as `describeLocation`: hq's own ids, never a path on this disk. */
-export function describeOwnerFolder(owner: StorageOwnerRef, folder: OwnerFolder): string {
-  return `${owner.ownerType} ${owner.ownerId} ${folder}`
-}
-
-export interface OpenedInOwnerFolder extends Resolved {
-  handle: FileHandle
-}
-
-/**
- * One path inside one of an owner's folders, opened once, with every link
- * refused — not only a link that leads out.
- *
- * Stricter than `openInLocation`, which follows a link that stays inside. An
- * agent writes these folders through its mount and hq shows what is in them,
- * so the rule is the simple one: what hq lists and reads here is a real file
- * at the path named. Three checks, each against the real disk:
- *
- *  - the folder itself is a real directory where the layout puts it. A run
- *    mounts the owner's whole folder, so an agent can replace `artefacts/` or
- *    `knowledge/` with a link to anywhere on this machine; resolving the base
- *    through such a link would make the link's target the boundary;
- *  - the path's real form is its lexical form under the folder, so no part of
- *    it is a link;
- *  - the open does not follow a link at its last part, and the descriptor is
- *    confirmed to be the entry a link-free walk finds (`openResolved`), so a
- *    link swapped in after the checks is refused too.
- *
- * A missing folder or file is `not_found`. The caller closes the handle.
- */
-export async function openInOwnerFolder(
-  owner: StorageOwnerRef,
-  folder: OwnerFolder,
-  method: string,
-  relPath: string,
-  flags: number,
-): Promise<OpenedInOwnerFolder> {
-  const described = `${method} "${relPath || '.'}" in ${describeOwnerFolder(owner, folder)}`
-  // Annotated, not inferred: TypeScript narrows on a `never`-returning call
-  // only when the name it is called through carries an explicit type.
-  const outside: () => never = () => {
-    throw new LocationFileError('outside', described)
-  }
-  const coded = (err: unknown): never => {
-    throw new LocationFileError(locationFileCodeFor(err), described)
-  }
-  if (path.isAbsolute(relPath)) {
-    // Not echoed: an absolute path is a path on this disk, whoever wrote it.
-    throw new LocationFileError('outside', `${method} needs a relative path inside ${describeOwnerFolder(owner, folder)}`)
-  }
-
-  let home: string
-  try {
-    home = ownerDir(owner.ownerType, owner.ownerId)
-  } catch {
-    // `assertSafeId`'s message echoes the rejected id raw — the same reason
-    // `baseDir` above exists.
-    outside()
-  }
-  const base = path.join(home, folder)
-  const target = path.resolve(base, relPath)
-  if (target !== base && !target.startsWith(base + path.sep)) outside()
-
-  return contained(async () => {
-    const realHome = await fs.realpath(home)
-    const realRoot = await fs.realpath(base)
-    if (realRoot !== path.join(realHome, folder)) outside()
-    const realTarget = await fs.realpath(target)
-    if (realTarget !== path.join(realRoot, path.relative(base, target))) outside()
-    const resolved = { realRoot, realTarget }
-    return { ...resolved, handle: await openResolved(resolved, flags, OUTSIDE) }
   }, coded, outside)
 }

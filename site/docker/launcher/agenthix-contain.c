@@ -19,11 +19,20 @@
  *       files      every access beneath each entry of / except /home and
  *                  /run, beneath each /home/<x> except the harness home
  *                  /home/appuser, and beneath each /run/<x> except the run
- *                  staging /run/staging, so the harness home and what the site
- *                  staged for every conversation are out of reach; plus
- *                  read-only access beneath each folder named in
- *                  SITE_COMMAND_READABLE (colon-separated, each inside the run
- *                  staging: the command's own conversation's staged skills);
+ *                  staging /run/staging and the runner's scratch folders
+ *                  /run/scratch, so the harness home, what the site staged for
+ *                  every conversation and every run's working copies are out
+ *                  of reach; plus read-only access beneath each folder named
+ *                  in SITE_COMMAND_READABLE (colon-separated, each inside the
+ *                  run staging: the command's own conversation's staged
+ *                  skills); plus every access beneath /run/scratch/<id>, where
+ *                  <id> is the command's own conversation, its process tag
+ *                  SITE_SESSION: the folder that holds the conversation's
+ *                  running turn's working copies, and nothing else of
+ *                  /run/scratch. The site makes that folder afresh as each of
+ *                  the conversation's runs starts, and a rule holds the folder
+ *                  it was given, so a command left over from an earlier run
+ *                  keeps no reach into a later one's;
  *       processes  signals and abstract Unix sockets only within the sandbox
  *                  (ABI 6). Landlock itself refuses ptrace of any process
  *                  outside the sandbox, and with it /proc/<pid>/environ,
@@ -104,6 +113,10 @@ struct ll_path_beneath_attr {
 #define COMMAND_HOME "/home/agent"
 #define RUN_STAGING "/run/staging"
 #define RUN_STAGING_NAME "staging"
+#define RUN_SCRATCH "/run/scratch"
+#define RUN_SCRATCH_NAME "scratch"
+#define SESSION_ENV "SITE_SESSION"
+#define SESSION_NAME_MAX 128
 #define READABLE_ENV "SITE_COMMAND_READABLE"
 
 #define EXIT_REFUSED 126
@@ -131,14 +144,9 @@ static int landlock_abi(void) {
   return abi < 0 ? 0 : (int)abi;
 }
 
-/* Grants `rights` beneath `path`, narrowed to file rights when it is not a
- * folder. A path that does not exist is skipped: it holds nothing to reach. */
-static void allow(const char *path, uint64_t rights) {
-  int fd = open(path, O_PATH | O_CLOEXEC);
-  if (fd < 0) {
-    if (errno == ENOENT) return;
-    refuse("cannot open %s: %s", path, strerror(errno));
-  }
+/* Grants `rights` beneath the open `fd` (`path` names it in a refusal),
+ * narrowed to file rights when it is not a folder, and closes it. */
+static void allow_fd(int fd, const char *path, uint64_t rights) {
   struct stat st;
   if (fstat(fd, &st) != 0) refuse("cannot stat %s: %s", path, strerror(errno));
   if (!S_ISDIR(st.st_mode)) rights &= LL_FS_FILE_ONLY;
@@ -146,6 +154,17 @@ static void allow(const char *path, uint64_t rights) {
   if (syscall(__NR_landlock_add_rule, ruleset_fd, LL_RULE_PATH_BENEATH, &rule, 0) != 0)
     refuse("cannot add a rule for %s: %s", path, strerror(errno));
   close(fd);
+}
+
+/* Grants `rights` beneath `path`. A path that does not exist is skipped: it
+ * holds nothing to reach. */
+static void allow(const char *path, uint64_t rights) {
+  int fd = open(path, O_PATH | O_CLOEXEC);
+  if (fd < 0) {
+    if (errno == ENOENT) return;
+    refuse("cannot open %s: %s", path, strerror(errno));
+  }
+  allow_fd(fd, path, rights);
 }
 
 /* Grants every right beneath each entry of `dir` but those named in `except`
@@ -190,6 +209,46 @@ static void allow_readable(void) {
   free(copy);
 }
 
+/* One plain name, as the site writes a conversation's id into the tag and
+ * names its scratch folder: a letter or digit, then letters, digits, `_` and
+ * `-`. Nothing that could climb (`..`) or name a deeper folder (`/`). */
+static int plain_name(const char *name) {
+  size_t n = strlen(name);
+  if (n == 0 || n > SESSION_NAME_MAX) return 0;
+  for (size_t i = 0; i < n; i++) {
+    char c = name[i];
+    int alnum = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9');
+    if (!alnum && (i == 0 || (c != '_' && c != '-'))) return 0;
+  }
+  return 1;
+}
+
+/* Every access beneath the command's own conversation's scratch folder,
+ * /run/scratch/<SITE_SESSION>, and nothing else of /run/scratch. The folder is
+ * reached from an open /run/scratch by its one plain name with O_NOFOLLOW, so
+ * a link standing there, or a name that climbs, never leads the rule to
+ * another conversation's folder or anywhere else. No tag, a tag that is not
+ * one plain name, or no folder (no scratch bind, or no run of the
+ * conversation going) grants nothing; the tag stays set, since the
+ * conversation's processes are found by it. */
+static void allow_scratch(void) {
+  const char *session = getenv(SESSION_ENV);
+  if (!session || !plain_name(session)) return;
+  int root = open(RUN_SCRATCH, O_PATH | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+  if (root < 0) {
+    if (errno == ENOENT) return;
+    refuse("cannot open %s: %s", RUN_SCRATCH, strerror(errno));
+  }
+  int fd = openat(root, session, O_PATH | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+  int err = errno;
+  close(root);
+  if (fd < 0) {
+    if (err == ENOENT) return;
+    refuse("cannot open %s/%s: %s", RUN_SCRATCH, session, strerror(err));
+  }
+  allow_fd(fd, RUN_SCRATCH, LL_FS_ALL);
+}
+
 static void restrict_self(void) {
   struct ll_ruleset_attr attr = {
       .handled_access_fs = LL_FS_ALL,
@@ -201,8 +260,9 @@ static void restrict_self(void) {
 
   allow_entries_except("/", (const char *const[]){"home", "run", NULL});
   allow_entries_except("/home", (const char *const[]){HARNESS_HOME_NAME, NULL});
-  allow_entries_except("/run", (const char *const[]){RUN_STAGING_NAME, NULL});
+  allow_entries_except("/run", (const char *const[]){RUN_STAGING_NAME, RUN_SCRATCH_NAME, NULL});
   allow_readable();
+  allow_scratch();
 
   if (prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) != 0) refuse("cannot set no_new_privs: %s", strerror(errno));
   if (syscall(__NR_landlock_restrict_self, ruleset_fd, 0) != 0)

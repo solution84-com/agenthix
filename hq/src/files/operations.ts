@@ -4,8 +4,6 @@ import { openFile } from './openFile'
 import { openFileDeps } from './openFileDeps'
 import { MAX_FILES_PER_OPEN, openFiles, readFileRefs, withOrgOwner } from './openFiles'
 import { fileFacts, type FileFactsAnswer } from './fileFacts'
-import { openTaskAttachment } from './openTaskAttachment'
-import { openTaskAttachmentDeps } from './openTaskAttachmentDeps'
 import { taskReferenceFacts } from './taskReferenceFacts'
 import { taskReferenceFactsDeps } from './taskReferenceFactsDeps'
 import type { TaskReferenceAnswer } from './taskReferenceAnswer'
@@ -21,7 +19,6 @@ export type OpenFilesArgs = Plain<{ files: SiteFileRef[] }>
 export type OpenFilesAnswer = Plain<{ answers: FileOpenAnswer[] }>
 export type FileFactsArgs = Plain<{ files: SiteFileRef[] }>
 export type FileFactsResult = Plain<{ answers: FileFactsAnswer[] }>
-export type OpenTaskAttachmentArgs = { attachmentId: string }
 export type TaskReferenceFactsArgs = { references: string[] }
 export type TaskReferenceFactsResult = Plain<{ answers: TaskReferenceAnswer[] }>
 
@@ -61,20 +58,7 @@ export const getFileFactsQuery = async (args: FileFactsArgs, context: Ctx): Prom
 }
 
 /**
- * A task's attachment, opened beside the task: the same answer as `openFileAction`, for a file hq keeps itself and
- * its relay serves (D18), after the access check `/file-link` applies. An action for the same reason: it signs and
- * records tickets.
- */
-export const openTaskAttachmentAction = async (args: OpenTaskAttachmentArgs, context: Ctx): Promise<OpenFileAnswer> => {
-  if (!context.user) throw new HttpError(401, 'Not authenticated')
-  const id = args?.attachmentId
-  if (typeof id !== 'string' || id.length === 0 || id.length > 64) return { state: 'not-found' }
-  return openTaskAttachment(id, context.user.id, openTaskAttachmentDeps)
-}
-
-/**
- * What chips naming a task or one of its files show (`tasks/MOP-1`, `tasks/MOP-1/notes.md`,
- * `attachments/MOP-1/a.png`), up to `MAX_FILES_PER_OPEN` at once. A query, as `getFileFacts` is: it signs no ticket
+ * What chips naming a task or one of its files show (`tasks/MOP-1`, `tasks/MOP-1/notes.md`), up to `MAX_FILES_PER_OPEN` at once. A query, as `getFileFacts` is: it signs no ticket
  * and writes no record. A task the person may not see answers `not-found`, as one that does not exist does.
  */
 export const getTaskReferenceFactsQuery = async (args: TaskReferenceFactsArgs, context: Ctx): Promise<TaskReferenceFactsResult> => {
@@ -85,7 +69,7 @@ export const getTaskReferenceFactsQuery = async (args: TaskReferenceFactsArgs, c
   }
   const refs = references.map(r => {
     const ref = readTaskReference(r)
-    if (!ref) throw new HttpError(400, "That isn't a task or a task's file: write tasks/<task>, tasks/<task>/<path> or attachments/<task>/<file name>. Nothing was changed.")
+    if (!ref) throw new HttpError(400, "That isn't a task or a task's file: write tasks/<task> or tasks/<task>/<path>. Nothing was changed.")
     return ref
   })
   return { answers: await taskReferenceFacts(refs, context.user.id, taskReferenceFactsDeps) }

@@ -6,6 +6,7 @@ import { cleanup, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { fake, resetFake, row, setInbox } from './dockFakes'
 
+vi.mock('../../conversations/hooks/useProjectConversations', async () => (await import('./dockFakes')).projectConversationsModule)
 vi.mock('../useConversationInbox', () => ({
   useConversationInbox: () => ({ inbox: fake.inbox, loaded: true, stale: <p data-testid="stale">Not up to date</p> }),
 }))

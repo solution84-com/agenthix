@@ -52,7 +52,7 @@ describe('a demo reset @SC-1995', () => {
     const order = calls.map(say)
     expect(order.indexOf('compose -p demo-site -f ' + m.ctx.state.path('site', 'compose.json') + ' stop')).toBeGreaterThanOrEqual(0)
     expect(calls.filter(c => c[0] === 'rm').map(c => c[2]).sort()).toEqual(
-      ['demo-hq-db', 'demo-hq-server', 'demo-hq-web', 'demo-relay', 'demo-site-db', 'demo-site-server'])
+      ['demo-hq-db', 'demo-hq-server', 'demo-hq-storage-folders', 'demo-hq-web', 'demo-relay', 'demo-site-db', 'demo-site-server'])
     expect(calls.filter(c => c[0] === 'volume' && c[1] === 'rm').map(c => c[2])).toEqual(['demo-site-db-data', 'demo-hq-db-data', 'demo-hq-storage'])
     // Another installation's volumes and the host service's own are left alone.
     expect(m.volumes).toEqual(['demo-host-figures', 'agenthix-hq-db-data'])

@@ -15,7 +15,7 @@ vi.mock('#db', () => ({ prisma: {} }))
 
 import { listFiles, statFile, seedFiles, ensureDir } from '../locationFileMethods'
 import { removeLocation } from '../locationRemove'
-import { locationDir, ownerDir } from '../paths'
+import { locationDir, placeContainerDir } from '../paths'
 import { swapAfterCheck, replaceWithLink } from './swapAfterCheck'
 
 const loc: LocationRef = { ownerType: 'project', ownerId: 'proj-1' }
@@ -149,7 +149,7 @@ describe('location.remove against a swap mid-delete', () => {
     await fs.symlink(outside, path.join(dir, 'docs', 'escape'))
     await fs.symlink(path.join(outside, 'a.md'), path.join(dir, 'docs', 'nested', 'file-link'))
     expect(await removeLocation({ loc: { ownerType: 'project', ownerId: 'proj-1' }, wholeOwner: true })).toEqual({ removed: true })
-    await expect(fs.lstat(ownerDir('project', 'proj-1'))).rejects.toThrow()
+    await expect(fs.lstat(placeContainerDir('project', 'proj-1'))).rejects.toThrow()
     expect(await fs.readFile(path.join(outside, 'a.md'), 'utf8')).toContain('OUTSIDE SECRET')
     expect(await fs.readFile(path.join(outside, 'nested', 'b.md'), 'utf8')).toBe('keep me')
   })

@@ -14,6 +14,7 @@ vi.mock('wasp/server', async () => {
   return { ...actual, prisma }
 })
 
+import { closeProjectConversations } from '../closing'
 import { getLastWrittenConversation } from '../lastWritten'
 import { appendMessage } from '../store/messages'
 
@@ -50,7 +51,9 @@ describe('the conversation the dock opens', () => {
     await wrote(left.id, person.id, '2026-10-01T11:00:00Z')
     await prisma.conversation.update({ where: { id: archived.id }, data: { status: 'ARCHIVED' } })
     await prisma.conversation.update({ where: { id: closed.id }, data: { status: 'CLOSED', closedReason: 'LEFT_ORGANISATION' } })
+    // Leaving the project closes the conversations there that only they are in (closing.ts).
     await prisma.projectMember.deleteMany({ where: { projectId: project.id, userId: person.id } })
+    await prisma.$transaction(tx => closeProjectConversations(tx, project.id, 'LEFT_PROJECT', [person.id]))
 
     expect(await getLastWrittenConversation(undefined, ctx(person))).toEqual({ conversationId: kept.id })
   })

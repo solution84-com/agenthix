@@ -43,7 +43,8 @@ vi.mock('../../agentDiskPaths', () => ({
 vi.mock('../credentialFile', () => import('./fakeCredentialFile'))
 vi.mock('../homeFolder', () => import('./fakeHomeFolder'))
 vi.mock('node:fs/promises', () => ({
-  default: { mkdir: vi.fn().mockResolvedValue(undefined) },
+  // rm: a run's scratch folder is removed as the run ends (runScratch.ts).
+  default: { mkdir: vi.fn().mockResolvedValue(undefined), rm: vi.fn().mockResolvedValue(undefined) },
 }))
 
 const FAKE_OVERRIDE = { dir: '/files/.agents/agents/agent-1', filesHome: '/files' }

@@ -1,15 +1,15 @@
 /**
  * How a file of a place is named in a message, and read back (spec part 3, *Stable links*, *Chips in conversations*).
  *
- * A conversation's agent sees its place's storage as one folder: `files/…`, `artefacts/<name>`,
- * `workspaces/<id>/…` and `tasks/<id>/…` (the run's mounts). A path written that way — by Mention or by the agent —
+ * A conversation's agent sees its place's storage as one folder: `files/…`, `workspaces/<id>/…` and `tasks/<id>/…`
+ * (the run's mounts). A path written that way — by Mention or by the agent —
  * is a *reference*. A stable link is the place's own address with the tool and the file, never a site, a relay or a
  * ticket.
  */
 import { readFileRef, type SiteFileRef, type StorageOwnerRef } from '@agenthix/core'
 import { isTaskName } from '../../shared/taskReferences'
 
-export type FilesToolKind = 'files' | 'artefacts' | 'knowledge'
+export type FilesToolKind = 'files' | 'knowledge'
 
 /** What Mention puts into the message box: the file's path in the place, which agents see as its folder. */
 export function mentionReference(kind: FilesToolKind, path: string): string {
@@ -24,15 +24,16 @@ export function referenceOf(ref: SiteFileRef): string | null {
       if (ref.loc.workspaceId) return `workspaces/${ref.loc.workspaceId}/${ref.path}`
       return `files/${ref.path}`
     case 'artefact':
-      return `artefacts/${ref.name}`
+      // The deprecated space: the 0.2 layout has no artefacts folder, so no agent has a path to one.
+      return null
     case 'knowledge':
       return `knowledge/${ref.path}`
   }
 }
 
 /**
- * The file a reference names in an owner's folder, from its parts with `.` and `..` already settled: `files/…`, a
- * workspace's `workspaces/<id>/…` or `artefacts/<name>`. Anything else names no file a person can open from a message.
+ * The file a reference names in an owner's folder, from its parts with `.` and `..` already settled: `files/…` or a
+ * workspace's `workspaces/<id>/…`. Anything else names no file a person can open from a message.
  */
 export function refOfReference(owner: StorageOwnerRef, parts: readonly string[]): SiteFileRef | null {
   const loc = { ownerType: owner.ownerType, ownerId: owner.ownerId, workspaceId: null, taskId: null }
@@ -41,12 +42,12 @@ export function refOfReference(owner: StorageOwnerRef, parts: readonly string[])
   if (root === 'files' && rest.length > 0) candidate = { space: 'place', loc, path: rest.join('/') }
   else if (root === 'workspaces' && rest.length > 1) {
     candidate = { space: 'place', loc: { ...loc, workspaceId: rest[0] }, path: rest.slice(1).join('/') }
-  } else if (root === 'artefacts' && rest.length === 1) candidate = { space: 'artefact', owner, name: rest[0] }
+  }
   const ref = candidate === null ? null : readFileRef(candidate)
   return ref && ref.space !== 'upload' ? ref : null
 }
 
-/** What a chip writes for a reference: its path after the root folder (`reports/q3.pdf`), or an artefact's name. */
+/** What a chip writes for a reference: its path after the root folder (`reports/q3.pdf`). */
 export function referenceLabel(reference: string): string {
   const parts = reference.split('/').filter(Boolean)
   if (parts[0] === 'tasks' && parts.length === 2) return parts[1]
@@ -56,7 +57,6 @@ export function referenceLabel(reference: string): string {
 
 /** A file's stable link's parameters, by where it is; null for one with no tool of its own to open in. */
 export function linkParamsOf(ref: SiteFileRef): Record<string, string> | null {
-  if (ref.space === 'artefact') return { tool: 'artefacts', artefact: ref.name }
   if (ref.space !== 'place' || ref.loc.taskId) return null
   if (ref.loc.workspaceId) return { tool: 'workspaces', workspace: ref.loc.workspaceId, wfile: ref.path }
   return { tool: 'files', file: ref.path }
@@ -90,35 +90,19 @@ export function readStableLink(href: string, origin: string): { placePath: strin
   let reference: string | null = null
   if (tool === 'files' && q.get('file')) reference = `files/${q.get('file')}`
   else if (tool === 'workspaces' && q.get('workspace') && q.get('wfile')) reference = `workspaces/${q.get('workspace')}/${q.get('wfile')}`
-  else if (tool === 'artefacts' && q.get('artefact')) reference = `artefacts/${q.get('artefact')}`
   else if ((!tool || tool === 'tasks') && q.get('task') && isTaskName(q.get('task')!) && !q.get('attachment')) {
     reference = q.get('file') ? `tasks/${q.get('task')}/${q.get('file')}` : `tasks/${q.get('task')}`
   }
   return reference ? { placePath: url.pathname, reference } : null
 }
 
-const ARTEFACT_LINK = /^(?:\.\/)?artefacts\/([^/?#]+)$/
-
-/** The file an agent's link `artefacts/<file name>` points at, or null for any other link. */
-export function artefactNameFromHref(href: string | null): string | null {
-  const match = href ? ARTEFACT_LINK.exec(href) : null
-  if (!match) return null
-  try {
-    return decodeURIComponent(match[1])
-  } catch {
-    return null
-  }
-}
-
 const FILE_LINK = /^(?:\.\/)?(files|workspaces)\/([^?#]+)$/
 
 /**
  * The tool parameters an agent's link to a file of its place opens, for a transcript drawn without its place:
- * `artefacts/<name>`, `files/…` or `workspaces/<id>/…`. Null for every other link.
+ * `files/…` or `workspaces/<id>/…`. Null for every other link.
  */
 export function toolParamsForHref(href: string | null): Record<string, string> | null {
-  const artefact = artefactNameFromHref(href)
-  if (artefact) return { tool: 'artefacts', artefact }
   const match = href ? FILE_LINK.exec(href) : null
   if (!match) return null
   let path: string
@@ -134,7 +118,7 @@ export function toolParamsForHref(href: string | null): Record<string, string> |
 }
 
 /** A reference written in plain text: one of the place's folders, a task or a task's attachments, then a path with no spaces. */
-const REFERENCE_IN_TEXT = /(?<![\w/.-])(?:files|artefacts|workspaces|tasks|attachments)\/[^\s<>()[\]{}"'`]+/g
+const REFERENCE_IN_TEXT = /(?<![\w/.-])(?:files|workspaces|tasks|attachments)\/[^\s<>()[\]{}"'`]+/g
 const TRAILING = /[.,;:!?]+$/
 
 export type TextPiece = { kind: 'text'; text: string } | { kind: 'reference'; reference: string } | { kind: 'link'; href: string }

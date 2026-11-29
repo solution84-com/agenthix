@@ -2,6 +2,7 @@ import { roleAtLeast, minRoleForOrgEscapingTool, type OrgEscapingTool } from '..
 import { projectStanding } from '../../projects/membership'
 import { ControlPlaneError, type CallerContext, type ConnectionGrant } from './types'
 import { actingPerson, confinedProjectId, reachesOwnSpace } from './runPerson'
+import { noteProjectRead } from '../../conversations/placesRead'
 
 /**
  * A run may do in hq only what both its boundary and the person it is for may
@@ -54,10 +55,11 @@ export function requireProjectScope(ctx: CallerContext, entityProjectId: string 
     requireWithinConnectionProjects(ctx.connection, entityProjectId, what)
     return
   }
-  if (reachesOwnSpace(ctx)) return
-  if (entityProjectId === null || entityProjectId !== confinedProjectId(ctx)) {
+  if (!reachesOwnSpace(ctx) && (entityProjectId === null || entityProjectId !== confinedProjectId(ctx))) {
     throw new ControlPlaneError('forbidden', `${what} is outside this ${ctx.kind}'s project scope`)
   }
+  // A turn's tool call that reaches a project reads it: its reply carries that place (conversations/placesRead.ts).
+  if (entityProjectId !== null) noteProjectRead(entityProjectId)
 }
 
 /** What an operation does in a project: reads it, or works in it — any change. */

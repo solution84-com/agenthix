@@ -1,7 +1,7 @@
 /** Rename, against the real test database: who may rename, what a title may be, and that the title stays. */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { prisma } from '../../test/db'
-import { createAgent, createProject, createUserWithRole, joinProjectAs } from '../../test/factories'
+import { createAgent, createProject, createUserWithRole, joinProjectAs, withOpener } from '../../test/factories'
 
 vi.mock('wasp/server', async () => {
   const actual = await vi.importActual<object>('wasp/server')
@@ -23,7 +23,7 @@ beforeEach(async () => {
   const project = await createProject({ name: 'Shop' })
   await joinProjectAs(project.id, personId, 'MEMBER')
   conversationId = (await prisma.conversation.create({
-    data: { home: 'PROJECT', projectId: project.id, openedById: personId, agentId: agent.id, title: 'First words of an answer' } as never,
+    data: withOpener({ home: 'PROJECT', projectId: project.id, openedById: personId, agentId: agent.id, title: 'First words of an answer' }) as never,
   })).id
 })
 

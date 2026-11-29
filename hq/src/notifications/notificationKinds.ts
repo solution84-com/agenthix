@@ -102,9 +102,16 @@ export const CONVERSATION_NOTIFICATION_TYPES = {
   approval: 'conversation_approval',
 } as const
 
+/**
+ * A request to a project's admins to add an agent to the project, from a conversation's way-in card
+ * (conversations/wayIn/operations.ts): fixed words naming the asker, the agent and the project, and nothing of the
+ * conversation, answered with Add or Not now.
+ */
+export const AGENT_JOIN_REQUEST_TYPE = 'conversation_agent_request'
+
 /** The kinds that ask the person to act: approve, open a waiting task, renew access, and the persistent ones. */
 export const NEEDS_ACTION_TYPES: readonly string[] = [
-  ...TASK_NOTIFICATION_TYPES, CONVERSATION_NOTIFICATION_TYPES.approval, 'credential_health', ...PERSISTENT_TYPES,
+  ...TASK_NOTIFICATION_TYPES, CONVERSATION_NOTIFICATION_TYPES.approval, AGENT_JOIN_REQUEST_TYPE, 'credential_health', ...PERSISTENT_TYPES,
 ]
 
 /** Statuses of a notification that still waits on its person. */

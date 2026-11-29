@@ -1,11 +1,9 @@
 /**
- * The conversations list's rows apart from the database: which of a person's conversations they may open, and each
- * one's view from what was read about it. Pure, so the scope and the state are unit-tested.
+ * The conversations list's rows apart from the database: each one's view from what was read about it. Pure, so the scope and the state are unit-tested.
  */
 import type { ConversationAgentView } from '@agenthix/core'
 import type { InboxConversation, InboxPlace } from '../../shared/conversations/inbox'
 import { cutShort, plainText } from '../plainText'
-import { CLOSED_WITH_ITS_PROJECT } from '../readingRule'
 
 /** How long the last line may be on a row. */
 export const LAST_LINE_MAX = 140
@@ -14,8 +12,6 @@ export const LAST_LINE_MAX = 140
 export function inboxStatusWhere(archived: boolean): { status: 'ARCHIVED' } | { status: { not: 'ARCHIVED' } } {
   return archived ? { status: 'ARCHIVED' } : { status: { not: 'ARCHIVED' } }
 }
-
-export type Standing = 'works' | 'reads' | 'none'
 
 export interface InboxSource {
   id: string
@@ -31,18 +27,6 @@ export interface InboxSource {
   project: { id: string; key: string; name: string; personalSpace: boolean } | null
 }
 
-/**
- * The reading rule (readingRule.ts) for the person's own conversations, given their standing in each project: a
- * conversation in their space is theirs; one in a project needs them still on it, unless it closed because they left
- * or the project was deleted.
- */
-export function mayOpen(row: Pick<InboxSource, 'home' | 'projectId' | 'status' | 'closedReason'>, standing: (projectId: string) => Standing): boolean {
-  if (row.home === 'PERSON') return true
-  if (row.home !== 'PROJECT' || !row.projectId) return false
-  if (standing(row.projectId) !== 'none') return true
-  return row.status === 'CLOSED' && (CLOSED_WITH_ITS_PROJECT as readonly string[]).includes(row.closedReason ?? '')
-}
-
 /** A person's own space is a project underneath; it is shown as their space. */
 export function placeOf(row: Pick<InboxSource, 'home' | 'project'>): InboxPlace {
   if (row.home !== 'PROJECT' || !row.project || row.project.personalSpace) return { kind: 'space' }
@@ -54,7 +38,9 @@ export interface InboxFacts {
   needsYou: number
   /** Work under way that is not waiting for the person. */
   otherLiveWork: boolean
-  lastText: { byPerson: boolean; text: string } | null
+  lastText: { byPerson: boolean; text: string; who?: { kind: 'person' | 'agent'; id: string; name: string } | null } | null
+  members?: InboxConversation['members']
+  workedIn?: string[]
 }
 
 export function inboxConversationOf(row: InboxSource, facts: InboxFacts): InboxConversation {
@@ -66,7 +52,11 @@ export function inboxConversationOf(row: InboxSource, facts: InboxFacts): InboxC
     agent: row.agent,
     lastMessageAt: row.lastMessageAt.toISOString(),
     lastSeq: row.lastSeq,
-    lastLine: facts.lastText && text ? { by: facts.lastText.byPerson ? 'you' : 'agent', text } : null,
+    lastLine: facts.lastText && text
+      ? { by: facts.lastText.byPerson ? 'you' : 'agent', text, ...(facts.lastText.who !== undefined ? { who: facts.lastText.who } : {}) }
+      : null,
+    ...(facts.members ? { members: facts.members } : {}),
+    ...(facts.workedIn ? { workedIn: facts.workedIn } : {}),
     needsYou: facts.needsYou,
     unread: facts.unread,
     working: row.activeTurnId !== null || facts.otherLiveWork,

@@ -45,13 +45,18 @@ starts the right harness in it, gates each tool call, and records what happened.
   the turn's skills and each run's memory file. It is laid out like the homes, under
   `<SITE_ROOT>/run-staging/`, and mounted read-only at `/run/staging`, never inside the writable harness home,
   where a run could move a folder aside and have the harness load a skill the site never checked.
+- A run's **scratch folder** holds its artefacts' working copies, read-write, and is removed when the run ends. It is
+  laid out like the homes, under `<SITE_ROOT>/run-scratch/`, with one folder per conversation and in it one per run,
+  and is private to the run ([storage-and-placement.md](storage-and-placement.md#on-the-sites-disk)).
 
 **No path a container can change is acted on from outside it**
 ([ADR-0173](../adr/adr-0173-nothing-outside-a-container-acts-on-a-path-a-container-can-change.md)). Docker resolves a
 mount's source on the machine, following any symbolic link (symlink) on the way, and so does the site's own file work
-and git. So every mount's source is a boundary's own folder, mounted whole, or a folder only the site writes (the code
-space, run staging, a harness home); and where the site itself works in a boundary's folder, it goes down from that
-folder through open folders and refuses a symlink on the way.
+and git. So every mount's source is a place's `container/`, mounted whole, or a folder only the site writes (a
+repository's `main` in the place's code space, run staging, a harness home), and never a place's folder itself, which
+holds its `knowledge/` and `code/` ([adr-0199](../adr/adr-0199-a-run-mounts-its-owners-container-folder-never-the-owners-folder.md));
+and where the site itself works in `container/`, it goes down from it through open folders and refuses a symlink on
+the way.
 
 ---
 
@@ -138,9 +143,10 @@ key (`containerNameFor`, `containerLabels.ts`), for example `agenthix-dev-agent-
 | | |
 |---|---|
 | Image | `agenthix-agent`, built from `site/docker/agent.Dockerfile`: Node, git, ripgrep, the pinned Claude Code and OpenCode versions and the Landlock launcher. Its tools stage is shared with the executor image. git has no credential: its only configured helper refuses and names the `push` workflow. Its user is `appuser` (uid 1001) |
-| Storage | One bind mount: the whole boundary, at `/projects/<id>` or `/users/<id>`, writable only if the run's tools can write; and each repository workspace's `main`, from the code space, mounted read-only over its place in the boundary ([storage-and-placement.md](storage-and-placement.md#how-a-run-sees-storage)) |
+| Storage | One bind mount: the place's `container/`, at `/projects/<id>` or `/users/<id>`, writable only if the run's tools can write; and each repository workspace's `main`, from the place's code space, mounted read-only over its place in the boundary ([storage-and-placement.md](storage-and-placement.md#how-a-run-sees-storage)) |
 | Harness home | The runner's harness home, bound at `/home/appuser` |
 | Run staging | The runner's run staging, mounted read-only at `/run/staging` on the read-only root, outside the harness home: the turn's checked skills (`skills/`), which the harness loads from there, and each session's memory file (`pinned-memory/`, a folder that keeps its older name) (`runStaging.ts`). A command in the container reads only its own conversation's staged skills there (`SITE_COMMAND_READABLE`, [tool control](tools/tool-control.md)) |
+| Scratch folders | The runner's scratch folders, bound read-write at `/run/scratch` in a read-write container only, one folder per conversation holding the running turn's folder (`site/src/server/artefacts/runScratch.ts`). A command reaches only its own conversation's folder there: the launcher gives no rule for the rest of `/run/scratch`, and adds one for `/run/scratch/<id>`, `<id>` being the command's process tag (`SITE_SESSION`). The site makes that folder afresh as each of the conversation's runs starts, so a command an earlier run left going cannot reach a later run's. The harness's own file tools reach only the run's own folder: the gate refuses the rest |
 | Commands' home | `/home/agent`, which lives only in the container; agent commands run with it as `HOME` and cannot reach `/home/appuser` |
 | Network | A private Docker network of its own, whose only other member is the site ([ADR-0066](../adr/adr-0066-a-site-reaches-its-agents-over-a-private-network-per-boundary.md); `containerNetwork.ts`) |
 | Limits | The host service's ceilings for the machine, read from its figures socket (`site/src/server/host/hostFigures.ts`): 8 GB, 2 processors and 4096 processes per container unless set otherwise. `AGENT_CONTAINER_MEMORY`, `AGENT_CONTAINER_PIDS_LIMIT` and `AGENT_CONTAINER_CPUS` may only narrow them, and are the limits themselves where no host service runs the site (`containerLimits.ts`) |
@@ -287,6 +293,9 @@ id. The history stays readable.
   opaque tokens the site can revoke.
 - **No harness starts where commands cannot be contained**: without Landlock version 6, no run.
 - **Only a conversation is ordered.** Adding a lock between runs in a boundary undoes ADR-0075.
+- **A run's scratch folder is reached by that run alone**: by its commands through the launcher's rule for its
+  conversation's folder, made afresh each run, and by its harness's file tools through the gate. The conversation
+  ordering above is what makes the first per run.
 - **A resumed conversation that its harness has lost is closed, never restarted silently.**
 
 ## Decisions behind this

@@ -15,6 +15,14 @@ model User {
   settings      UserSettings?
   sessions      AgentSession[]
   conversationsOpened Conversation[] @relation("ConversationOpener")
+  conversationMemberships ConversationMember[] @relation("ConversationMemberPerson")
+  conversationMembersAdded ConversationMember[] @relation("ConversationMemberAddedBy")
+  attachmentsAdded ConversationAttachment[]
+  /// Comments they wrote, replies, resolves and sends (adr-0205); kept, as "a former member", once they are erased.
+  commentsWritten  Comment[]          @relation("CommentAuthor")
+  commentsResolved Comment[]          @relation("CommentResolver")
+  commentReplies   CommentReply[]
+  commentSends     CommentSend[]
   projectMemberships ProjectMember[]
   notifications    Notification[]
   mobileAuthTokens MobileAuthToken[]
@@ -22,6 +30,7 @@ model User {
   cloudAccountLink CloudAccountLink?
   cloudSignInAsk   CloudSignInAsk?
   offerDismissals  OfferDismissal[]
+  filesNoticesSeen ConversationFilesNoticeSeen[]
   memoryRecords    MemoryItem[]
   storagePlacement UserStoragePlacement?
   knowledgeChanges KnowledgeChange[]   @relation("KnowledgeChangePersonPlace")
@@ -352,6 +361,8 @@ model Agent {
   projectAssignments ProjectAgent[]
   sessions     AgentSession[]
   conversations Conversation[]
+  conversationMemberships ConversationMember[]
+  conversationFloor ConversationFloor[]
   assignedTasks Task[]
   taskComments TaskComment[]
   avatarUrl    String?        // /agents/{id}/images/{uuid}.{ext} — null until first upload
@@ -417,17 +428,23 @@ model AgentSession {
   /// A conversation's standing worker in one boundary (workers and results spec): the conversation it serves,
   /// its boundary being primaryOwnerType/primaryOwnerId, the person it works for being userId, and the workspace
   /// the lead's brief named being primaryWorkspaceId (null for the boundary's own files). One per conversation,
-  /// boundary, person and workspace — in a task's thread each person who briefs a boundary gets their own, acting
-  /// with their own authority and memory; it runs one brief at a time. Null for a chat from before and for a
-  /// task's session.
+  /// boundary, person, workspace and part (workerChannelId) — in a task's thread each person who briefs a boundary
+  /// gets their own, acting with their own authority and memory; it runs one brief at a time. Null for a chat from
+  /// before and for a task's session.
   conversationId    String?
-  /// How many times the worker's slot (conversation, boundary, person, workspace) was started fresh before this
+  /// How many times the worker's slot (conversation, boundary, person, workspace, part) was started fresh before this
   /// session (long conversations spec, Workers and tasks): the slot's worker is its newest; an older one keeps its
   /// runs and their results, and takes no brief. A slot's workers are made under its lock, since the unique below
   /// does not hold two rows apart whose workspace is null.
   workerGeneration  Int     @default(0)
+  /// The part of the conversation a standing worker serves (the unit's collaboration spec, section 6, Workers): the
+  /// channel its briefs' records go to, or null for the main conversation. A harness session keeps what it read, so
+  /// a worker serves one part only, and its slot is (conversation, boundary, person, workspace, part). No foreign
+  /// key: a channel's removal must never turn its worker into the main conversation's. A session from before this
+  /// column reads as the main conversation's, and takes no brief once it has run one of another part.
+  workerChannelId   String?
 
-  @@unique([conversationId, primaryOwnerType, primaryOwnerId, userId, primaryWorkspaceId, workerGeneration])
+  @@unique([conversationId, primaryOwnerType, primaryOwnerId, userId, primaryWorkspaceId, workerChannelId, workerGeneration])
 }
 
 enum SessionStatus {
@@ -511,7 +528,16 @@ model Conversation {
   /// the conversation is offered another.
   talkingModel  String?
   talkingProviderId String?
-  /// The order counter for messages: each new message takes lastSeq + 1.
+  /// (adr-0218): when the line saying it now answers on the organisation's models was
+  /// written, once someone joined a conversation homed in a space whose person has a model plan of their own. Null
+  /// until then; it marks the line as written once.
+  organisationModelsNotedAt DateTime?
+  /// *Agents answer only when mentioned* (collaboration, section 7): off by default; set by an admin.
+  agentsAnswerOnlyWhenMentioned Boolean @default(false)
+  /// The agents still to answer a message several agents answer, one turn each, in order (collaboration, section 7).
+  floor         ConversationFloor[]
+  /// The order counter for the main conversation's messages: each new one takes lastSeq + 1. A channel's messages
+  /// are counted on the channel's own (ConversationChannel.lastSeq).
   lastSeq       Int                  @default(0)
   lastMessageAt DateTime             @default(now())
   /// The one-turn lock (conversation layer spec): the turn that owns inference
@@ -541,11 +567,65 @@ model Conversation {
   segments      ConversationSegment[]
   readers       ConversationReader[]
   places        ConversationPlace[]
+  /// Its people and agents (adr-0209): none for a task's conversation, which derives them from its project.
+  members       ConversationMember[]
+  /// Its parts other than the main conversation (adr-0206), opened by hq when a record must go there.
+  channels      ConversationChannel[]
+  /// What its agents made to show its people (adr-0201).
+  artefacts     ConversationArtefact[]
   /// The memories saved in it, which link back to it.
   memoriesSaved MemoryItem[]
+  /// The photos and files people added to its messages (adr-0203).
+  attachments   ConversationAttachment[]
+  /// The comments on its artefacts and attachments, those sent to it, and the replies its agents wrote (adr-0205).
+  comments      Comment[]
+  commentSends  CommentSend[]
+  commentRepliesWritten CommentReply[] @relation("CommentReplyWrittenIn")
+  commentRepliesSent    CommentReply[] @relation("CommentReplySentTo")
+  /// Set when it is an agent conversation (the unit's agent conversations spec): the asking run, its cap and state.
+  agentConversation AgentConversation?
+  agentAsks     AgentAsk[]
 
   @@index([openedById, home, status, lastMessageAt])
   @@index([projectId, openedById, status])
+}
+
+/// A photo or file a person added to a message (adr-0203; attachments spec section 2): the conversation's, its file in
+/// hq's conversation store at `conversations/<conversationId>/attachments/<id>/<name>`, written before this row and
+/// never changed. The row is the truth: a file with no row is never shown, and a row is shown only once its message
+/// exists, to someone who may read that message; until then only to its adder.
+model ConversationAttachment {
+  /// Minted by hq: the time and a random part, `20261124T101200456Z-3f2e1d0c` (core's attachmentIdAt).
+  id             String               @id
+  conversation   Conversation         @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  conversationId String
+  /// The place of the conversation's channel it was added in, `project:<id>` or `person:<id>`; null in the main
+  /// conversation. Also its channel.
+  sourcePlace    String?
+  /// The cleaned name (core's cleanSharedName), `image` or `file`, the type read from its bytes, the byte count.
+  name           String
+  kind           String
+  type           String
+  size           Int
+  /// The SHA-256 of the bytes hq checked, as hex.
+  fingerprint    String
+  addedBy        User?                @relation(fields: [addedById], references: [id], onDelete: SetNull)
+  /// Null once the person who added it is erased: "added by a former member".
+  addedById      String?
+  addedAt        DateTime             @default(now())
+  /// The message that carries it; null until that message is admitted. Deleting the message deletes the row.
+  message        ConversationMessage? @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  messageId      String?
+  /// When the organisation's retention setting moved it to Recently deleted, and when its file was then removed.
+  deletedAt      DateTime?
+  removedAt      DateTime?
+  /// The comments on it (adr-0205): they go with the row.
+  comments       Comment[]
+
+  @@index([conversationId, messageId])
+  @@index([messageId])
+  @@index([addedById])
+  @@index([sourcePlace])
 }
 
 enum ConversationRole {
@@ -586,7 +666,8 @@ model ConversationMessage {
   id             String               @id @default(uuid())
   conversation   Conversation         @relation(fields: [conversationId], references: [id], onDelete: Cascade)
   conversationId String
-  /// Its place in the conversation: 1, 2, 3 … with no gaps (Conversation.lastSeq).
+  /// Its place in its part of the conversation: 1, 2, 3 … with no gaps, counted by Conversation.lastSeq for the main
+  /// conversation and by its channel's lastSeq otherwise.
   seq            Int
   /// The id the client gave a person's message, for idempotent admission.
   clientMessageId String?
@@ -615,13 +696,31 @@ model ConversationMessage {
   /// A PLATFORM card (a completion, an approval request) the lead has still to present: the next report or
   /// continuation turn takes every one waiting, marking it with its turnId.
   awaitsTurn     Boolean              @default(false)
+  /// The places its content came from, as `project:<id>` or `person:<id>` (adr-0206; conversations/sourcePlaces.ts):
+  /// set by hq when the message is written (store/messages.ts), never by an agent or a client.
+  sourcePlaces   String[]             @default([])
+  /// The part it shows in: a channel, or null for the main conversation.
+  channel        ConversationChannel? @relation(fields: [channelId], references: [id], onDelete: NoAction)
+  channelId      String?
+  /// The photos and files it carries (adr-0203).
+  attachments    ConversationAttachment[]
+  /// The comments it carried (adr-0205).
+  commentSends   CommentSend[]
+  /// The site run that wrote it, in an agent conversation (*run ›*): its tool calls stay on the site and load only
+  /// when opened. Null for every other message.
+  runId          String?
   createdAt      DateTime             @default(now())
 
-  @@unique([conversationId, seq])
+  /// Numbered within its part. The main conversation's numbers are unique by the partial unique index
+  /// `ConversationMessage_main_seq_key` the migration adds by hand, since a null channel is never equal to another:
+  /// CREATE UNIQUE INDEX "ConversationMessage_main_seq_key" ON "ConversationMessage" ("conversationId", seq) WHERE "channelId" IS NULL;
+  @@unique([conversationId, channelId, seq])
   @@unique([conversationId, clientMessageId])
   @@index([conversationId, queueState])
   @@index([conversationId, awaitsTurn])
   @@index([authorId, createdAt])
+  @@index([conversationId, seq])
+  @@index([sourcePlaces], type: Gin)
 }
 
 enum InferenceTurnState {
@@ -743,6 +842,12 @@ model Operation {
   workerSessionId String?
   /// Ends without a report turn: the person stopped it, or cut the turn that asked for it. Its card is still written.
   noReport       Boolean              @default(false)
+  /// The places its content came from (adr-0206): the place it was admitted in, set by hq at admission
+  /// (store/operations.ts), and for a tool call the places the call read. Its cards carry the same.
+  sourcePlaces   String[]             @default([])
+  /// The part it shows in: a channel, or null for the main conversation.
+  channel        ConversationChannel? @relation(fields: [channelId], references: [id], onDelete: NoAction)
+  channelId      String?
   createdAt      DateTime             @default(now())
   updatedAt      DateTime             @updatedAt
 
@@ -751,6 +856,7 @@ model Operation {
   @@index([siteId, runId])
   @@index([workerSessionId, state])
   @@index([taskId, state])
+  @@index([sourcePlaces], type: Gin)
 }
 
 /// What a run said it achieved (workers and results spec, Results): stated by the run's agent with set_result,
@@ -778,6 +884,9 @@ model ConversationReader {
   conversationId String
   userId         String
   lastReadSeq    Int          @default(0)
+  /// Read through this time across every part the reader may read (one timeline,
+  /// ordered by time; each part numbered on its own). Null until first marked so: lastReadSeq's message stands for it.
+  lastReadAt     DateTime?
   updatedAt      DateTime     @updatedAt
 
   @@id([conversationId, userId])
@@ -798,9 +907,278 @@ model ConversationSegment {
   summary        String
   /// The ledger as it stood when the segment was written.
   ledgerHead     Json
+  /// The places of the messages it folds (adr-0206), set by hq when it is written (long/compactor.ts).
+  sourcePlaces   String[]             @default([])
+  /// The part whose messages it folds: a channel, or null for the main conversation.
+  channel        ConversationChannel? @relation(fields: [channelId], references: [id], onDelete: NoAction)
+  channelId      String?
   createdAt      DateTime             @default(now())
 
   @@index([conversationId, firstSeq])
+  @@index([sourcePlaces], type: Gin)
+}
+
+/// One part of a conversation other than the main one (adr-0206): a place's channel, or a person's Private channel
+/// (the channel of their own space). Opened by hq the first time a record must go there, never by an agent or by
+/// hand. Who reads it is never stored: whoever is a member and can access its place at the moment of reading.
+enum ConversationMemberRole {
+  ADMIN
+  MEMBER
+}
+
+/// One person or agent in a conversation that has members of its own (adr-0209; the unit's collaboration records): a
+/// conversation homed in a project or a person's own space. A task's conversation derives its readers from its
+/// project and has no rows. Leaving or being removed deletes the row; joining again makes a new one.
+///
+/// Exactly one of `personId` and `agentId` is set, by the check the migration adds by hand:
+/// ALTER TABLE "ConversationMember" ADD CONSTRAINT "ConversationMember_one_of_check" CHECK (("personId" IS NULL) <> ("agentId" IS NULL));
+/// and an agent is never an admin:
+/// ALTER TABLE "ConversationMember" ADD CONSTRAINT "ConversationMember_agent_role_check" CHECK ("agentId" IS NULL OR role = 'MEMBER');
+/// An agent still to answer a person's messages that several agents answer (the unit's collaboration spec, section 7):
+/// the first agent's turn takes the messages; each later agent waits here and gets a turn of its own on the same
+/// messages, oldest first, before any newer message is answered. Deleted when its turn is claimed.
+model ConversationFloor {
+  id             String       @id @default(uuid())
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  conversationId String
+  agent          Agent        @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  agentId        String
+  /// The person the messages are from, whom the turn acts as.
+  actingUserId   String
+  /// The part the messages were written in; null for the main conversation.
+  channelId      String?
+  /// The messages it answers, oldest first.
+  inputIds       String[]
+  /// When the first of them arrived: its turn's queued wait.
+  queuedAt       DateTime
+  createdAt      DateTime     @default(now())
+
+  @@index([conversationId, createdAt])
+}
+
+model ConversationMember {
+  id             String                 @id @default(uuid())
+  conversation   Conversation           @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  conversationId String
+  person         User?                  @relation("ConversationMemberPerson", fields: [personId], references: [id], onDelete: Cascade)
+  personId       String?
+  agent          Agent?                 @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  agentId        String?
+  /// An agent is always MEMBER.
+  role           ConversationMemberRole @default(MEMBER)
+  /// Orders the conversation's picture, and decides the longest-standing member and admin.
+  joinedAt       DateTime               @default(now())
+  /// The person who added them; for the opener, themselves.
+  addedBy        User?                  @relation("ConversationMemberAddedBy", fields: [addedById], references: [id], onDelete: SetNull)
+  addedById      String?
+  /// A person's own pick of model, a model via a provider (an AiProvider's id, not a foreign key); both null for
+  /// Automatic, and always for an agent.
+  modelPick      String?
+  modelPickProviderId String?
+
+  @@unique([conversationId, personId])
+  @@unique([conversationId, agentId])
+  @@index([personId])
+  @@index([agentId])
+}
+
+model ConversationChannel {
+  id             String                @id @default(uuid())
+  conversation   Conversation          @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  conversationId String
+  /// The place whose channel it is, as `project:<id>` or `person:<id>` (conversations/sourcePlaces.ts).
+  place          String
+  openedAt       DateTime              @default(now())
+  /// The order counter for this part's messages, counted on its own; the main conversation keeps Conversation.lastSeq.
+  lastSeq        Int                   @default(0)
+  /// Its generated title, when it has one.
+  title          String?
+  messages       ConversationMessage[]
+  operations     Operation[]
+  segments       ConversationSegment[]
+  artefacts      ConversationArtefact[]
+  comments       Comment[]
+  commentSends   CommentSend[]
+  commentRepliesWritten CommentReply[] @relation("CommentReplyWrittenIn")
+  commentRepliesSent    CommentReply[] @relation("CommentReplySentTo")
+
+  @@unique([conversationId, place])
+  @@index([place])
+}
+
+/// An artefact (adr-0201, artefacts spec section 3): what an agent made to show people in a conversation. The row is the
+/// truth about what exists: its published files are in hq's conversation store under `contentId`
+/// (`conversations/<conversation id>/artefacts/<content id>/`), and a folder there with no row is never listed, opened
+/// or ticketed. Written only by hq (src/artefacts/), never by an agent or a client.
+model ConversationArtefact {
+  /// core's makeArtefactId: the time it was made, then a random part; sorts by creation and is never reused.
+  id             String               @id
+  conversation   Conversation         @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  conversationId String
+  /// The part it shows in: a channel, or null for the main conversation.
+  channel        ConversationChannel? @relation(fields: [channelId], references: [id], onDelete: NoAction)
+  channelId      String?
+  /// The places its content came from, as `project:<id>` or `person:<id>` (adr-0206): the place the making run's work
+  /// was admitted in, and each place a run published it from. Set by hq; empty only for a Share snapshot.
+  sourcePlaces   String[]             @default([])
+  title          String
+  /// core's ArtefactKind, decided from the entry's name (chooseFileKind with `entry`); never the agent's choice.
+  kind           String
+  /// The file the viewer opens first, a path inside the artefact (`index.html`).
+  entry          String
+  /// The agent that made it, and the place its run was working in.
+  madeByAgentId  String?
+  madeInPlace    String
+  /// The person the making run was for: whose authority it carried (ADR-0095).
+  madeForUserId  String?
+  /// The published files' content id in hq's store, null until it is first shown; each publish writes a new one.
+  contentId      String?
+  /// The published files: core's ArtefactFile[] (path, size, SHA-256), what publishing compares by content hash.
+  files          Json                 @default("[]")
+  /// The part's message number when it was first shown, so its card sits after that message; null until then.
+  shownAfterSeq  Int?
+  firstShownAt   DateTime?
+  /// When it was last published.
+  publishedAt    DateTime?
+  /// In Recently deleted since then, with Restore, until hq's daily job removes its files and then the row.
+  deletedAt      DateTime?
+  deletedById    String?
+  /// Its files were removed under the organisation's retention setting; the row stays to say so.
+  removedAt      DateTime?
+  /// A Share snapshot's source: the artefact it was shared from, so sharing that again replaces this snapshot. Kept by
+  /// hq alone, never given to a client; no relation, since the source may be deleted first.
+  sharedFromArtefactId String?
+  createdAt      DateTime             @default(now())
+  /// The comments on its files (adr-0205): they go with the row.
+  comments       Comment[]
+
+  @@index([conversationId, createdAt])
+  @@index([deletedAt])
+  @@index([sourcePlaces], type: Gin)
+  @@index([conversationId, sharedFromArtefactId])
+}
+
+
+/// A comment (adr-0205; the unit's comments spec and its record file): a thread on one part of a file or an artefact,
+/// a record of what it is on, seen by whoever sees that. Written only by hq (src/comments/), never by an agent or a
+/// client: a person adds, edits (until first sent), resolves (final) and deletes (until first sent) it; an agent's
+/// only change is a reply, which may move its part. The words and the part are sealed as a message body is.
+model Comment {
+  /// core's makeCommentId: the time it was made, then a random part.
+  id              String                  @id
+  /// core's commentFileKey of what it is on: what a file's comments are listed and counted by.
+  fileKey         String
+  /// What it is on, core's CommentTarget: a place's file `{ loc, path }`, `{ artefact, path }` or `{ attachment }`.
+  file            Json
+  /// The artefact or attachment it is on: it goes with that record's row.
+  artefact        ConversationArtefact?   @relation(fields: [artefactId], references: [id], onDelete: Cascade)
+  artefactId      String?
+  attachment      ConversationAttachment? @relation(fields: [attachmentId], references: [id], onDelete: Cascade)
+  attachmentId    String?
+  /// The place whose content the part quotes (`project:<id>` or `person:<id>`): a place's file's place, or the
+  /// artefact's or attachment's own source place, which may be none. Deleting the place deletes the comment.
+  sourcePlace     String?
+  /// For an artefact's or attachment's comment only: its conversation and the part of it the record is in.
+  conversation    Conversation?           @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  conversationId  String?
+  channel         ConversationChannel?    @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  channelId       String?
+  by              User?                   @relation("CommentAuthor", fields: [byId], references: [id], onDelete: SetNull)
+  byId            String?
+  at              DateTime                @default(now())
+  /// Sealed JSON, core's CommentPart: the part the person picked, until an agent's reply moves it.
+  part            String
+  /// The part was reported by a framed renderer (an HTML page, a PDF).
+  fromPage        Boolean                 @default(false)
+  /// `sha256:` and the hash of the file's content the part was taken from; null from a site that gives none.
+  fileFingerprint String?
+  /// The file's version (size and time) when its site gave no fingerprint.
+  fileVersion     String?
+  /// In the Changes view only: the pair of fingerprints compared.
+  versions        Json?
+  /// Sealed: the person's words, the thread's first entry.
+  says            String
+  /// `open` or `resolved`, core's CommentState. Resolved is final.
+  state           String                  @default("open")
+  resolvedBy      User?                   @relation("CommentResolver", fields: [resolvedById], references: [id], onDelete: SetNull)
+  resolvedById    String?
+  resolvedAt      DateTime?
+  /// When hq first learned the file is gone; null while it is there.
+  missingSince    DateTime?
+  editedAt        DateTime?
+  /// Raised by every reply, send and move, so two writes to one thread are taken one after the other.
+  revision        Int                     @default(0)
+  replies         CommentReply[]
+  sends           CommentSend[]
+
+  @@index([fileKey, state])
+  @@index([sourcePlace])
+  @@index([conversationId])
+  @@index([state, resolvedAt])
+  @@index([missingSince])
+}
+
+/// One reply in a comment's thread, in order: a person's or an agent's. An agent's reply goes with the conversation
+/// its turn ran in; a person's reply stays when the conversation it went to is deleted.
+model CommentReply {
+  id                      String               @id
+  comment                 Comment              @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  commentId               String
+  byUser                  User?                @relation(fields: [byUserId], references: [id], onDelete: SetNull)
+  byUserId                String?
+  /// Set for an agent's reply.
+  byAgentId               String?
+  at                      DateTime             @default(now())
+  /// Sealed: the reply's words.
+  says                    String
+  /// An agent's reply: where its turn ran.
+  writtenInConversation   Conversation?        @relation("CommentReplyWrittenIn", fields: [writtenInConversationId], references: [id], onDelete: Cascade)
+  writtenInConversationId String?
+  writtenInChannel        ConversationChannel? @relation("CommentReplyWrittenIn", fields: [writtenInChannelId], references: [id], onDelete: Cascade)
+  writtenInChannelId      String?
+  /// A person's reply that went to a conversation, in the part it was sent in; null when it stayed on the comment.
+  sentToConversation      Conversation?        @relation("CommentReplySentTo", fields: [sentToConversationId], references: [id], onDelete: SetNull)
+  sentToConversationId    String?
+  sentToChannel           ConversationChannel? @relation("CommentReplySentTo", fields: [sentToChannelId], references: [id], onDelete: SetNull)
+  sentToChannelId         String?
+  /// An agent's reply: the places its turn read, computed by hq. With where it was written, they decide who reads it.
+  readPlaces              String[]             @default([])
+  /// Sealed JSON: the part and fingerprint an agent's reply moved the comment from.
+  movedFrom               String?
+  /// An agent's reply: the run it came from and the hash of its call, so the same call again changes nothing.
+  runId                   String?
+  callKey                 String?
+  editedAt                DateTime?
+  sends                   CommentSend[]
+
+  @@unique([commentId, runId, callKey])
+  @@index([commentId, at])
+  @@index([readPlaces], type: Gin)
+}
+
+/// One message that carried a comment: Send to chat, or a person's reply in its thread. Goes with its conversation,
+/// its message and its comment.
+model CommentSend {
+  id             String               @id @default(uuid())
+  comment        Comment              @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  commentId      String
+  conversation   Conversation         @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  conversationId String
+  channel        ConversationChannel? @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  channelId      String?
+  message        ConversationMessage  @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  messageId      String
+  by             User?                @relation(fields: [byId], references: [id], onDelete: SetNull)
+  byId           String?
+  at             DateTime             @default(now())
+  /// The person's reply it carried; null for a Send to chat.
+  reply          CommentReply?        @relation(fields: [replyId], references: [id], onDelete: SetNull)
+  replyId        String?
+
+  @@unique([commentId, messageId])
+  @@index([commentId])
+  @@index([conversationId])
+  @@index([messageId])
 }
 
 /// The models a boundary prefers (model access spec, Model selection): set by a
@@ -939,6 +1317,19 @@ model CloudSignInAsk {
   userId  String   @id
   askedAt DateTime @default(now())
   user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// The one-time notice in a project conversation's message box (the unit's collaboration spec, section 2: what stays in a
+// conversation and what a copy into the project shares), answered with Got it: one row per person and project, for good.
+model ConversationFilesNoticeSeen {
+  userId    String
+  projectId String
+  seenAt    DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@id([userId, projectId])
+  @@index([projectId])
 }
 
 // An offer of Agenthix Cloud a person dismissed ("site", "backups", "address"), per person and per offer, for good.
@@ -1117,14 +1508,14 @@ model FileOpened {
   id            String   @id @default(uuid())
   /// Who it was made for. Null only for a picture the sign-in page shows, opened before anyone signs in.
   personId      String?
-  /// Which space the file is in: core's FileSpace (place, artefact, knowledge, upload).
+  /// Which space the file is in: core's FileSpace (place, artefact, knowledge, upload, conversation).
   space         String
   /// The owner the file belongs to (`user`, `project`, or `org` for the organisation's knowledge); null for an upload.
   ownerType     String?
   ownerId       String?
   workspaceId   String?
   taskId        String?
-  /// Its path in the space: a place's path, an artefact's name, a page's path, an upload's path.
+  /// Its path in the space: a place's path, an artefact's name, a page's path, an upload's path, or a conversation's file as <conversation>/<kind>/<item>[/<path>].
   path          String
   /// A knowledge page's kept version, when a kept version was opened.
   pageVersionId String?
@@ -1322,6 +1713,7 @@ model Project {
   defaultGitHubInstallationId String?
   defaultGitHubInstallation   GitHubInstallation? @relation("ProjectDefaultGitHubAccount", fields: [defaultGitHubInstallationId], references: [id], onDelete: SetNull)
   gitHubInstallations         GitHubInstallationProject[]
+  filesNoticesSeen            ConversationFilesNoticeSeen[]
   createdAt      DateTime        @default(now())
   updatedAt      DateTime        @updatedAt
 
@@ -1638,7 +2030,6 @@ model Task {
   workspaceId      String?
   branches         WorkspaceBranch[]
   session          AgentSession?                // back-relation to the task's session (ADR-0030)
-  attachments      TaskAttachment[]
   comments         TaskComment[]
   activity         TaskActivity[]
   createdAt        DateTime           @default(now())
@@ -1654,20 +2045,13 @@ model Task {
   @@index([scheduleNextDueAt])
   @@index([onBehalfOfUserId])
   @@index([doneAt])
+  /// The cap on its runs' asks to other agents (agent conversations), which outlives its agent conversation.
+  agentAskCounter AgentAskCounter?
+
   @@index([workspaceId])
   @@unique([projectId, number])
 }
 
-model TaskAttachment {
-  id            String   @id @default(cuid())
-  taskId        String
-  task          Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
-  uuid          String   // the directory UUID under tasks/<taskId>/
-  fileName      String
-  fileSizeBytes Int?
-  label         String?  // e.g. "application", "draft-selections", "confirmed-selections"
-  createdAt     DateTime @default(now())
-}
 
 // ──────────────────────────────────────────────
 // Module: Org
@@ -2267,6 +2651,8 @@ enum TaskActivityKind {
   COMMENTED
   ARCHIVED
   UNARCHIVED
+  /// A person's message joined its run (Steer). One row per steer, so its run is in `detail`, not `runId`.
+  RUN_STEERED
 }
 
 /// One thing that happened to a task, with who did it and when: its Activity (taskActivity.ts). Kept as long as
@@ -2472,6 +2858,9 @@ model KnowledgeChange {
 
 /// A place added to a conversation, with who added it and when (places.md, P1). The conversation's own place is not
 /// a row: it is the conversation's place today.
+/// Deprecated since 0.2 (adr-0207): a conversation keeps no places; these rows are
+/// only read, as places already used (src/conversations/placesUsed.ts), and nothing adds or removes one. Kept until
+/// a release that may remove it, which carries the rows forward first.
 model ConversationPlace {
   id             String             @id @default(uuid())
   conversationId String
@@ -2548,9 +2937,13 @@ model Notification {
   /// request notifies as a task run does. Logical references; null otherwise.
   conversationId String?
   operationId    String?
+  /// The person whose act it is about (who asked for an agent to join a project), named when it is read; never
+  /// their name in stored text. A logical reference, blanked when that person is erased (settings/erasePerson.ts).
+  actorId        String?
   createdAt   DateTime @default(now())
 
   @@index([type, subjectKey])
+  @@index([actorId])
 }
 
 // ──────────────────────────────────────────────
@@ -3199,6 +3592,8 @@ enum UsagePurpose {
   workflow_review
   listener
   backchannel
+  /// The lead of a shared conversation deciding which agents answer, on the listener's light model.
+  lead
 }
 
 /// core's COST_BASES.
@@ -3817,4 +4212,88 @@ model LiveAppRun {
 model LivePreviewGuardReport {
   executionSiteId String   @id
   at              DateTime
+}
+
+/// An agent conversation (the unit's agent conversations spec): an ordinary PROJECT conversation an agent's task run
+/// started with other agents, on behalf of the run's person. One per asking task, made at its first ask and reused by
+/// every later run of that task, so neither side can reset its cap by starting another. Its home is the asking run's
+/// project; its one member is the run's person, as admin.
+model AgentConversation {
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  conversationId String       @id
+  /// The task whose runs ask. Unique: one agent conversation per task.
+  askingTaskId   String       @unique
+  /// The run's person: the conversation's admin, the one who answers a held answer.
+  personId       String
+  /// The asking agent.
+  askingAgentId  String
+  createdAt      DateTime     @default(now())
+}
+
+/// The cap on a task's asks to other agents (the unit's agent conversations spec, *Capped*): kept on the task, not on
+/// its agent conversation, so deleting the conversation does not reset it. No foreign key to the conversation; deleted
+/// with its task.
+model AgentAskCounter {
+  task       Task      @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  taskId     String    @id
+  /// Exchanges so far: raised by one, under a condition on the cap, at each ask; never lowered.
+  exchanges  Int       @default(0)
+  /// The cap on exchanges, fixed when it is made.
+  cap        Int       @default(20)
+  /// When an ask met the cap; the task says so.
+  stoppedAt  DateTime?
+}
+
+/// One ask in an agent conversation and what became of its answer.
+model AgentAsk {
+  id                 String         @id @default(uuid())
+  conversation       Conversation   @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  conversationId     String
+  /// The asking task and the run that asked; the run is the site's id.
+  askingTaskId       String
+  askingRunId        String
+  askingAgentId      String
+  /// What started the asking run (core's RunStartedBy): the woken run is started the same way, so a scheduled run
+  /// is never woken as a person's.
+  askingStartedBy    String
+  /// The run's person, from the capability: the one person who may read, let in or keep out a held answer.
+  personId           String
+  askedAgentId       String
+  /// The answering worker's place, `project:<id>`: the place the answer carries, never worked out from its content.
+  place              String
+  /// The asking run's place, `project:<id>`.
+  askingPlace        String
+  questionMessageId  String
+  answeringSessionId String?
+  answeringRunId     String?
+  answerMessageId    String?
+  /// The copy put in the person's Private channel by Read it first: the one message Let it in admits.
+  readMessageId      String?
+  state              AgentAskState  @default(ASKED)
+  /// When the person pressed Read it first; Let it in is refused until it is set.
+  readAt             DateTime?
+  decidedAt          DateTime?
+  decidedById        String?
+  /// When the asking run was woken with what became of it.
+  deliveredAt        DateTime?
+  /// Why a FAILED ask was not answered: one of core's AGENT_ASK_FAILURES, never the site's or the provider's words.
+  failureReason      String?
+  createdAt          DateTime       @default(now())
+
+  @@index([askingTaskId, state])
+  @@index([answeringRunId])
+  @@index([personId, state])
+}
+
+/// ASKED: the worker is answering. ANSWERED: an answer from the asking run's own place, which goes straight back.
+/// HELD: an answer from another place, waiting for the person. LET_IN and KEPT_OUT: what they chose. FAILED: no
+/// answer came. CANCELLED: the person lost access or left before they chose.
+enum AgentAskState {
+  ASKED
+  ANSWERED
+  HELD
+  LET_IN
+  KEPT_OUT
+  FAILED
+  CANCELLED
 }

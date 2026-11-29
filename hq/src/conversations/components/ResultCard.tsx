@@ -3,8 +3,9 @@ import { FOCUS_RING } from '@agenthix/ui/primitives'
 import { AlertCircle, CheckCircle2, CircleSlash } from 'lucide-react'
 import { useQuery, getOperationResult } from 'wasp/client/operations'
 import type { ConversationMessageView } from '../../shared/conversations/protocol'
-import { cardSummaryLine } from '../hooks/activityState'
+import { resultCardLine } from '../hooks/activityState'
 import { useUsedSkillOpener } from '../../assets/conversation/usedSkillOpener'
+import { ShareAction } from './parts/ShareAction'
 import { useBackgroundRead } from '@agenthix/ui/attention'
 
 type ResultMessage = Extract<ConversationMessageView, { kind: 'RESULT' }>
@@ -67,7 +68,7 @@ export function ResultCard({ message, conversationId }: { message: ResultMessage
           <p className="text-small font-medium text-text-primary">
             {label}: {title}{boundaryName && <span className="font-normal text-text-muted"> · {boundaryName}</span>}
           </p>
-          {summary && <p className="mt-0.5 text-small text-text-secondary">{cardSummaryLine(summary)}</p>}
+          {summary && <p className="mt-0.5 text-small text-text-secondary">{resultCardLine(summary, message.body.stated, outcome)}</p>}
         </div>
         {message.operationId && conversationId && (
           <button
@@ -79,6 +80,7 @@ export function ResultCard({ message, conversationId }: { message: ResultMessage
             {open ? 'Hide results' : 'View results'}
           </button>
         )}
+        <ShareAction messageId={message.id} />
       </div>
       {open && message.operationId && conversationId && <ResultDetail conversationId={conversationId} operationId={message.operationId} />}
     </div>

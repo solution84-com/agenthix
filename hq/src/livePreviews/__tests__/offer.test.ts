@@ -41,6 +41,10 @@ describe(`${OFFER_LIVE_PREVIEW_TOOL} @SC-1708`, () => {
     }))
   })
 
+  it("names the conversation's project as where its answer came from: it names a workspace and a branch there (adr-0206)", async () => {
+    expect(await run(tool().tool, { workspaceId: 'ws-app', task: 'WEB-3', why: 'See it running' })).toMatchObject({ sourcePlaces: ['project:p'] })
+  })
+
   it('refuses a workspace without Git, and a task with no branch', async () => {
     const t = tool()
     expect(await run(t.tool, { workspaceId: 'ws-docs', why: 'x' })).toMatchObject({ status: 'refused' })

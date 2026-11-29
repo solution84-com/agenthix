@@ -89,9 +89,12 @@ export async function dispatchAccepted(operationId: string, input: RunInput = {}
     if (!session) throw new Error(`operation ${op.id} names no standing worker`)
     const closed = workerClosedReason(session, boundaryName)
     if (closed) throw new HttpError(409, `${closed.charAt(0).toUpperCase()}${closed.slice(1)}.`)
-    const agent = await prisma.agent.findUniqueOrThrow({ where: { id: session.agentId } })
     // A run that carries the brief on stays on its session's model (workModel.ts).
     const carriesOn = input.text !== undefined
+    // A new brief runs only on a worker of its own part (freshStart.ts moves it there first); a run carrying a brief
+    // on is that brief's own session already.
+    if (!carriesOn && op.channelId !== session.workerChannelId) throw new Error(`operation ${op.id} is of another part than worker ${session.id}`)
+    const agent = await prisma.agent.findUniqueOrThrow({ where: { id: session.agentId } })
     const choice = await briefChoice(op, session, agent, carriesOn)
     const { model } = choice
     if (!carriesOn) await keepModelNote(op.id, op.args, await fellBackLine(choice.resolution))
@@ -142,11 +145,15 @@ export async function pump(workerSessionId: string): Promise<void> {
   for (;;) {
     const next = await takeNext(workerSessionId)
     if (!next) return
-    const movedTo = await neededRuntime(next).then(runtime => placeTakenBrief(workerSessionId, runtime)).catch((err) => {
+    const movedTo = await neededRuntime(next).then(runtime => placeTakenBrief(workerSessionId, next, runtime)).catch((err) => {
       logger.warn(`could not check whether worker ${workerSessionId} should start fresh; it carries on: ${String(err)}`)
       return null
     })
-    if (movedTo) return pump(movedTo)
+    if (movedTo) {
+      // Briefs of another part, left on a session from before parts were kept apart, move when each is taken.
+      schedulePump(workerSessionId)
+      return pump(movedTo)
+    }
     if (await dispatchAccepted(next)) return
   }
 }

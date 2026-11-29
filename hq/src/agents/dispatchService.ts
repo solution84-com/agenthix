@@ -29,6 +29,8 @@
  * getAgentPromptPreview's re-point) pushed it back over.
  */
 import { HttpError, prisma } from 'wasp/server'
+import { sessionMayUseMemory } from '../conversations/memory/memoryRule'
+import { noteHeldMemory } from '../conversations/memory/heldMemoryMark'
 import type { Agent } from '@prisma/client'
 import type { ModelViaProvider, PickedSkill, RunDispatchPayload, RunStartedBy } from '@agenthix/core'
 import { Logger } from '../server/utils/logger'
@@ -57,6 +59,7 @@ import { resolveSiteIdForSession } from './dispatchSiteResolution'
 import { isOwnConversation } from '../assets/delivery/personSkills'
 import { codeWorkForRun } from '../branches/runCodeWork'
 import type { PreparedCodeWork } from '../branches/codeWorkDispatch'
+import { markWakeTaken, wakeInputFor } from '../conversations/agentConversations/wake'
 
 const logger = new Logger('DispatchService')
 
@@ -127,6 +130,7 @@ export async function dispatchChatRun(
     startedBy,
     choice,
     grantTo: grantTargetOf(claims),
+    memoryBarred: !(await sessionMayUseMemory(session, session.taskId ? senderId : session.userId)),
     // The person's own chat, or a worker their own conversation briefed on their behalf (skills spec part 4).
     ownConversation: isOwnConversation({
       taskId: session.taskId, sessionUserId: session.userId, senderId, conversationId: session.conversationId,
@@ -136,6 +140,8 @@ export async function dispatchChatRun(
     }),
   })
   const { token: capabilityJwt } = await signCapability(claims)
+  // A conversation's worker given its person's memory is marked, so a later join can withdraw it (memory/heldMemory.ts).
+  if (context.memory && session.conversationId) await noteHeldMemory(session.id)
 
   const payload: RunDispatchPayload = {
     kind: 'chat',
@@ -349,14 +355,16 @@ export async function dispatchTaskRun(
   const { token: capabilityJwt } = await signCapability(claims)
 
   const ask = startedBy === 'person' ? await askForTaskRun(taskId) : null
+  // A run woken with the answers to what its task's last run asked other agents (agent conversations).
+  const woken = await wakeInputFor(taskId, runPersonId)
   const payload: RunDispatchPayload = {
     kind: 'task',
     startedBy,
     capabilityJwt,
     session: toSeed(agentSession),
     // A run asked for in the task's thread carries the person's ask as its brief.
-    inputText: paused ? TASK_CONTINUE_MESSAGE : taskRunInput(TASK_INPUT_MESSAGE, ask?.brief ?? null),
-    ...(ask?.skill && !paused ? { skill: ask.skill } : {}),
+    inputText: woken?.text ?? (paused ? TASK_CONTINUE_MESSAGE : taskRunInput(TASK_INPUT_MESSAGE, ask?.brief ?? null)),
+    ...(ask?.skill && !paused && !woken ? { skill: ask.skill } : {}),
     model: choice.model || agentSession.model || '',
     hideUserMessage: false,
     context,
@@ -367,6 +375,8 @@ export async function dispatchTaskRun(
   const code = await codeWorkForRun({ session: agentSession, primaryLoc, personId: runPersonId, agentId: agent.id, runSiteId: claims.siteId })
   if (code) context.codeWork = code.codeWork
   const result = await dispatchHolding(code, () => siteRuntimeStore.dispatchRun(claims.siteId, payload))
+  // Taken only now the site holds the run with its first message: a dispatch that failed loses no answer.
+  await markWakeTaken(taskId, woken, runPersonId)
   return { runId: result.runId, sessionId: result.sessionId }
 }
 

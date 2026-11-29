@@ -20,7 +20,7 @@ import { repoConnect, repoState } from '../repoWorkMethods'
 import { gitStatus } from '../gitStatusMethod'
 import { becomeRepository, isCodeWorkspace, untilSwitched } from '../codeSpace'
 import { copyOutOfBoundary, CopyRefused } from '../boundaryTreeCopy'
-import { getCodeDir, ownerDir } from '../paths'
+import { getCodeDir, placeContainerDir } from '../paths'
 
 const run = promisify(execFile)
 const git = async (cwd: string, ...args: string[]) => (await run('git', ['-C', cwd, ...args])).stdout.trim()
@@ -30,7 +30,7 @@ let root: string
 let remote: string
 const saved = { root: process.env.SITE_ROOT, global: process.env.GIT_CONFIG_GLOBAL, system: process.env.GIT_CONFIG_SYSTEM }
 const ws = { ownerType: 'project' as const, ownerId: 'p1', workspaceId: 'w1' }
-const boundary = () => ownerDir('project', 'p1')
+const boundary = () => placeContainerDir('project', 'p1')
 const wsFolder = () => path.join(boundary(), 'workspaces', 'w1')
 const filesFolder = () => path.join(boundary(), 'files')
 const exists = (p: string) => fs.lstat(p).then(() => true, () => false)

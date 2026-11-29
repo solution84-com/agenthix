@@ -49,13 +49,13 @@ export interface Ledger extends LedgerKeeper {
   /** Every entry kept, opened, oldest first. */
   entries(conversationId: string): Promise<KeptEntry[]>
   /** The lead's own entry: returns its id. */
-  add(conversationId: string, entry: { kind: LedgerEntryKind; text: string }): Promise<string | null>
+  add(conversationId: string, entry: { kind: LedgerEntryKind; text: string; places?: string[]; channel?: string }): Promise<string | null>
   /** Marks an entry done, which trims it to one line; false when there is no such entry. */
   markDone(conversationId: string, id: string): Promise<boolean>
 }
 
 export function createLedger(now: () => Date = () => new Date()): Ledger {
-  async function append(conversationId: string, entry: { kind: LedgerEntryKind; text: string; operationId?: string; sourceSeq?: number }): Promise<string | null> {
+  async function append(conversationId: string, entry: { kind: LedgerEntryKind; text: string; operationId?: string; sourceSeq?: number; places?: string[]; channel?: string }): Promise<string | null> {
     return prisma.$transaction(async (tx) => {
       const sealed = await lockedLedger(tx, conversationId)
       if (!sealed) return null
@@ -66,6 +66,9 @@ export function createLedger(now: () => Date = () => new Date()): Ledger {
         id, kind: entry.kind, text: sealText(entry.text), at: now().toISOString(),
         ...(entry.operationId ? { operationId: entry.operationId } : {}),
         ...(entry.sourceSeq !== undefined ? { sourceSeq: entry.sourceSeq } : {}),
+        // Its label, when hq gave one (ledgerTool.ts): what the turn that wrote it had read, and its part.
+        ...(entry.places ? { places: entry.places } : {}),
+        ...(entry.channel ? { channel: entry.channel } : {}),
       }
       await save(tx, conversationId, pruned([...sealed, kept]))
       return id

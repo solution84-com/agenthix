@@ -13,6 +13,8 @@ import { screenCovered } from '../../dock/dockLayout'
 import { Dock } from '../../dock/Dock'
 import { DockGuard } from '../../dock/DockGuard'
 import { useOpenConversation } from '../../dock/useOpenConversation'
+import { useAuth } from 'wasp/client/auth'
+import { ViewerContext } from '../viewer'
 
 interface Published extends ShellParts {
   id: string
@@ -37,6 +39,7 @@ export function RootShell({ children, dataRouter = false }: {
   const [barSlot, setBarSlot] = useState<HTMLElement | null>(null)
   const [headerSlot, setHeaderSlot] = useState<HTMLElement | null>(null)
   const dock = useOpenConversation()
+  const { data: me } = useAuth()
   const [frame, setFrame] = useState<FrameLineState>(NO_FRAME_LINE)
 
   const publish = useCallback((id: string, parts: ShellParts) => {
@@ -64,6 +67,7 @@ export function RootShell({ children, dataRouter = false }: {
     <ShellPublisherContext.Provider value={publisher}>
       <ShellSlotsContext.Provider value={slots}>
         <DockContext.Provider value={dock}>
+        <ViewerContext.Provider value={me?.id ?? null}>
           {dataRouter && <DockGuard />}
           <ShellNotices onChange={setFrame} />
           {/* While the frame line says HQ is not answering, each screen's own "could not be read" is held back. */}
@@ -91,6 +95,7 @@ export function RootShell({ children, dataRouter = false }: {
           </ReadNudgesHeld.Provider>
           {/* Lifted above a conversation's message box, so a toast never covers it. */}
           <ToastHost />
+        </ViewerContext.Provider>
         </DockContext.Provider>
       </ShellSlotsContext.Provider>
     </ShellPublisherContext.Provider>

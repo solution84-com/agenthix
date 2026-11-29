@@ -1,11 +1,11 @@
 /**
- * The Conversations list's rows apart from the database: who may open which, where each lives, and its state.
+ * The Conversations list's rows apart from the database: where each lives, and its state.
  */
 import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('wasp/server', () => ({ HttpError: class extends Error {}, prisma: {} }))
 
-import { inboxConversationOf, inboxStatusWhere, mayOpen, placeOf, type InboxSource } from '../inboxRows'
+import { inboxConversationOf, inboxStatusWhere, placeOf, type InboxSource } from '../inboxRows'
 
 const source = (more: Partial<InboxSource> = {}): InboxSource => ({
   id: 'c1', home: 'PERSON', projectId: null, status: 'ACTIVE', closedReason: null, title: 'Plan my week', lastSeq: 7,
@@ -13,32 +13,7 @@ const source = (more: Partial<InboxSource> = {}): InboxSource => ({
 })
 const NONE = { unread: 0, needsYou: 0, otherLiveWork: false, lastText: null }
 
-describe('which of their conversations a person may open', () => {
-  const standing = (s: 'works' | 'reads' | 'none') => () => s
-
-  it('opens one in their own space', () => {
-    expect(mayOpen(source(), standing('none'))).toBe(true)
-  })
-
-  it('opens one in a project while they are on it, as a Viewer too', () => {
-    const row = source({ home: 'PROJECT', projectId: 'p1' })
-    expect(mayOpen(row, standing('works'))).toBe(true)
-    expect(mayOpen(row, standing('reads'))).toBe(true)
-  })
-
-  it('leaves out one in a project they left, unless it closed because they left or it was deleted', () => {
-    expect(mayOpen(source({ home: 'PROJECT', projectId: 'p1' }), standing('none'))).toBe(false)
-    expect(mayOpen(source({ home: 'PROJECT', projectId: 'p1', status: 'CLOSED', closedReason: 'LEFT_PROJECT' }), standing('none'))).toBe(true)
-    expect(mayOpen(source({ home: 'PROJECT', projectId: 'p1', status: 'CLOSED', closedReason: 'PROJECT_DELETED' }), standing('none'))).toBe(true)
-    expect(mayOpen(source({ home: 'PROJECT', projectId: 'p1', status: 'CLOSED', closedReason: 'LEFT_ORGANISATION' }), standing('none'))).toBe(false)
-  })
-
-  it('never lists a task thread', () => {
-    expect(mayOpen(source({ home: 'TASK', projectId: 'p1' }), standing('works'))).toBe(false)
-  })
-})
-
-describe('where a conversation lives', () => {
+describe('where a conversation lives @SC-2288', () => {
   it('is the project, or the person’s space when the project is their own space', () => {
     const project = { id: 'p1', key: 'WEB', name: 'Website relaunch', personalSpace: false }
     expect(placeOf(source({ home: 'PROJECT', project }))).toEqual({ kind: 'project', id: 'p1', key: 'WEB', name: 'Website relaunch' })
@@ -55,6 +30,14 @@ describe('a row’s state', () => {
     const long = inboxConversationOf(source(), { ...NONE, lastText: { byPerson: true, text: 'x'.repeat(500) } })
     expect(long.lastLine?.by).toBe('you')
     expect(long.lastLine!.text.length).toBeLessThanOrEqual(140)
+  })
+
+  it('carries who is in it, who said the last line and where it worked, as they were read for the person', () => {
+    const members = { others: [{ kind: 'person' as const, id: 'mia', name: 'Mia', avatarUrl: null }], more: 0 }
+    const who = { kind: 'person' as const, id: 'leo', name: 'Leo' }
+    const row = inboxConversationOf(source(), { ...NONE, lastText: { byPerson: true, text: 'Shipped', who }, members, workedIn: ['p1'] })
+    expect(row).toMatchObject({ members, workedIn: ['p1'], lastLine: { by: 'you', text: 'Shipped', who } })
+    expect(inboxConversationOf(source(), NONE)).not.toHaveProperty('members')
   })
 
   it('is working while a turn holds it or other work is live', () => {

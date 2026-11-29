@@ -55,6 +55,12 @@ describe('a pinned place’s tile', () => {
     expect(placeSignals(list, 'p9')).toEqual({ needsYou: 0, unread: 0, working: false, conversations: 0 })
   })
 
+  it('counts a conversation that worked in the project for this person, not only those homed there', () => {
+    const elsewhere = { ...list.find(c => c.place.kind === 'space')!, id: 'worked', workedIn: ['p9'] }
+    expect(placeSignals([...list, elsewhere], 'p9').conversations).toBe(1)
+    expect(placeSignals([...list, elsewhere], 'p1').conversations).toBe(3)
+  })
+
   it('says it in words on hover', () => {
     expect(placeSignalWords('Website relaunch', placeSignals(list, 'p1'))).toBe('Website relaunch · 1 needs you · 1 unread · working · 3 conversations')
     expect(placeSignalWords('Your space', placeSignals([], null))).toBe('Your space · 0 conversations')

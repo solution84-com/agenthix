@@ -289,7 +289,7 @@ describe('sdkToolGate — Claude file tools and the harness home', () => {
     ['Grep', { pattern: 'KEY', path: '/' }],
   ])('refuses %s %j', async (tool, input) => {
     const r = await ask(tool, input)
-    expect(r).toEqual({ decision: 'block', reason: expect.stringContaining('the harness\'s own files and /proc are not available') })
+    expect(r).toEqual({ decision: 'block', reason: expect.stringContaining('that path is not available to agent tools') })
     expect(rows()[0]).toEqual(expect.objectContaining({ toolUseId: 'tu-7', blocked: true, blockReason: 'harness-path-protected' }))
   })
 

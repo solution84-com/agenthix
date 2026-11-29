@@ -10,13 +10,14 @@ import { expandSegments } from './expand'
 import { pageOfSpan } from './readSpan'
 import { tokensOf, type SegmentRecord } from './spans'
 
+/** Each read is made for the calling turn, so its part's filter cuts it (index.ts): a turn zooms only into what its part may be given. */
 export interface ZoomDeps {
   /** The conversation's segments, oldest first, opened. */
-  segments(conversationId: string): Promise<SegmentRecord[]>
+  segments(capability: TurnCapability): Promise<SegmentRecord[]>
   /** Whether anything in the conversation has been folded into a segment. */
-  folded(conversationId: string): Promise<boolean>
+  folded(capability: TurnCapability): Promise<boolean>
   /** The messages of a span, oldest first. */
-  messagesIn(conversationId: string, firstSeq: number, lastSeq: number): Promise<ConversationMessageView[]>
+  messagesIn(capability: TurnCapability, firstSeq: number, lastSeq: number, channelId?: string | null): Promise<ConversationMessageView[]>
   /** How many tokens the window can still take before the high mark. */
   roomTokens(capability: TurnCapability): Promise<number>
   /** Writes the offer line into the conversation. */
@@ -57,7 +58,7 @@ export function createZoomTools(deps: ZoomDeps): ConversationTool[] {
     if (spent.size > SPENT_TURNS_KEPT) spent.delete(spent.keys().next().value as string)
   }
   // Offered only once something is folded; a conversation whose segments cannot be read has nothing to zoom into.
-  const offered = async (capability: TurnCapability) => usable(capability) && (await deps.folded(capability.conversationId).catch(() => false))
+  const offered = async (capability: TurnCapability) => usable(capability) && (await deps.folded(capability).catch(() => false))
   return [
     {
       name: 'expand',
@@ -69,7 +70,7 @@ export function createZoomTools(deps: ZoomDeps): ConversationTool[] {
         if (!usable(capability)) return refused('expand is not available in this reply')
         const parsed = expandInput.safeParse(input)
         if (!parsed.success) return badArguments('expand', parsed.error)
-        const segments = await deps.segments(capability.conversationId)
+        const segments = await deps.segments(capability)
         if (segments.length === 0) return refused('This conversation has not been compacted: everything is still in front of you.')
         const result = expandSegments(segments, parsed.data.segments, await roomFor(capability))
         spend(capability, result.expanded.reduce((n, e) => n + tokensOf(e.summary), 0))
@@ -86,9 +87,9 @@ export function createZoomTools(deps: ZoomDeps): ConversationTool[] {
         if (!usable(capability)) return refused('messages is not available in this reply')
         const parsed = messagesInput.safeParse(input)
         if (!parsed.success) return badArguments('messages', parsed.error)
-        const segment = (await deps.segments(capability.conversationId)).find(s => s.id === parsed.data.segment)
+        const segment = (await deps.segments(capability)).find(s => s.id === parsed.data.segment)
         if (!segment) return refused(`No such segment: ${parsed.data.segment}`)
-        const record = await deps.messagesIn(capability.conversationId, segment.firstSeq, segment.lastSeq)
+        const record = await deps.messagesIn(capability, segment.firstSeq, segment.lastSeq, segment.channelId ?? null)
         return done(capability, pageOfSpan(segment, record, parsed.data.page ?? 1))
       },
     },

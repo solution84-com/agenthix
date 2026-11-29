@@ -18,7 +18,7 @@ import { callOperation } from '../../server/controlplane/operations'
 import { Logger } from '../../server/utils/logger'
 import { ControlPlaneError } from '../../server/controlplane/types'
 import { isReadTool, turnToolAsks, turnToolRefusal } from '../../server/controlplane/turnCaller'
-import type { LeadToolCall, MailboxSink, OperationEnd, SettleOperation, ToolAdapter, ToolCallOutcome, TurnCapability } from '../contract'
+import type { LeadToolCall, OfferedTool, OperationEnd, SettleOperation, ToolAdapter, ToolCallOutcome, TurnCapability } from '../contract'
 import { capResult, idempotencyKey, toolCallTitle, turnTool } from './turnTools'
 import { commissioner, operationRows, type ToolCallSettlement, type ToolOperationRows } from './operationRows'
 import { conversationTool, conversationTools } from '../work/registry'
@@ -30,6 +30,8 @@ import { leanTool } from './leanTaskTools'
 import { leadToolOffer, offerCache, ownToolAsks } from './leadOffer'
 import { FIND_TOOLS, USE_TOOL, inputRefusal, notAToolRefusal } from '@agenthix/core'
 import { entryOf, findTools, fold, foldedNames, unwrapUseTool } from './foldedTools'
+import { readingPlaces, withPlacesRead } from '../placesRead'
+import { backgroundOnlyRefusal, backgroundWorkTools } from './backgroundWorkTools'
 
 export { leadToolDefinitions, leadToolOffer } from './leadOffer'
 import type { SearchOptions } from '../../tools/search'
@@ -51,7 +53,7 @@ export interface ToolAdapterDeps {
   logError: (message: string, err: unknown) => void
 }
 
-type Ended = { ok: true; result: unknown } | { ok: false; refusal: string } | { ok: false; failure: unknown }
+type Ended = { ok: true; result: unknown; read: readonly string[] } | { ok: false; refusal: string } | { ok: false; failure: unknown }
 
 /** What a person or the lead reads of a failure: a refusal's own words, never an internal error's. */
 function settlementOf(name: string, ended: Ended): ToolCallSettlement {
@@ -100,23 +102,23 @@ function waitFor(running: Promise<Ended>, waitLimitMs: number, signal: AbortSign
 
 export function createToolAdapter(deps: ToolAdapterDeps): ToolAdapter {
   /** The line for a call that completed; a failure to write it never fails the call. */
-  async function recordAction(capability: TurnCapability, call: LeadToolCall, result: unknown, removed: TaskFacts | null): Promise<void> {
+  async function recordAction(capability: TurnCapability, call: LeadToolCall, result: unknown, removed: TaskFacts | null, places: readonly string[] = []): Promise<void> {
     try {
-      await deps.actions?.write(capability, call.name, call.input ?? {}, result, removed)
+      await deps.actions?.write(capability, call.name, call.input ?? {}, result, removed, places)
     } catch (err) {
       deps.logError(`Could not write the action line of ${call.name} in turn ${capability.turnId}`, err)
     }
   }
 
-  const offerOf = offerCache(capability => leadToolOffer(capability, conversationTools()))
+  const wholeOfferOf = offerCache(capability => leadToolOffer(capability, conversationTools()))
 
   return {
     async toolsFor(capability) {
-      return fold(await offerOf(capability)).shown
+      return fold(await wholeOfferOf(capability)).shown
     },
 
     async foldedFor(capability) {
-      return foldedNames(fold(await offerOf(capability)).folded)
+      return foldedNames(fold(await wholeOfferOf(capability)).folded)
     },
 
     // Only the control plane's read tools are known to change nothing; a conversation's own tools may write.
@@ -128,14 +130,26 @@ export function createToolAdapter(deps: ToolAdapterDeps): ToolAdapter {
       return isReadTool(call.name) && turnToolRefusal(capability, call.name) === null
     },
 
-    async call(capability: TurnCapability, asked: LeadToolCall, options: { waitLimitMs: number; signal: AbortSignal; mailbox: MailboxSink }): Promise<ToolCallOutcome> {
+    async call(capability: TurnCapability, asked: LeadToolCall, options: Parameters<ToolAdapter['call']>[2]): Promise<ToolCallOutcome> {
       if (capability.trigger === 'REPORT') return { status: 'refused', reason: 'This reply presents what came back and calls no tools' }
+      // The offer as the turn's part has it: a tool the part is not offered is neither found nor run through the search.
+      const offerOf = async (c: TurnCapability) => (await wholeOfferOf(c)).filter(t => !options.notOffered?.(t.name))
+      // What its background work would have, as the part has it: found marked, and never run from the reply.
+      const backgroundOf = async (offered: readonly OfferedTool[]) => {
+        const background = backgroundWorkTools(capability, offered, ownToolNames())
+        return { ...background, entries: background.entries.filter(e => !options.notOffered?.(e.name)) }
+      }
       if (asked.name === FIND_TOOLS) {
-        const answer = await findTools(asked.input, fold(await offerOf(capability)).folded, deps.search)
+        const offered = await offerOf(capability)
+        const answer = await findTools(asked.input, fold(offered).folded, deps.search, await backgroundOf(offered))
         return { status: 'done', operationId: capability.turnId, result: answer }
       }
       // A use_tool call runs the tool it names, through the path a native call takes, under that tool's name.
       const call = unwrapUseTool(asked)
+      const background = await backgroundOf(await offerOf(capability))
+      if (background.entries.some(e => e.name === call.name)) {
+        return { status: 'refused', reason: backgroundOnlyRefusal(call.name, background.starters) }
+      }
       if (call.via) {
         const offered = await offerOf(capability)
         const named = offered.find(t => t.name === call.name)
@@ -152,8 +166,8 @@ export function createToolAdapter(deps: ToolAdapterDeps): ToolAdapter {
         if (asks && !(await ownToolAsks(own, capability))) return { status: 'refused', reason: `${call.name} is not available in this reply` }
         if (options.signal.aborted) return { status: 'refused', reason: 'The reply was stopped before the call started' }
         if (!asks) {
-          const outcome = await own.run(capability, call.input ?? {}, { signal: options.signal })
-          if (outcome.status === 'done') await recordAction(capability, call, outcome.result, null)
+          const outcome = withPlacesRead(await readingPlaces(() => own.run(capability, call.input ?? {}, { signal: options.signal })))
+          if (outcome.status === 'done') await recordAction(capability, call, outcome.result, null, outcome.sourcePlaces)
           return outcome
         }
         const parsed = withReason(own.input).safeParse(call.input ?? {})
@@ -198,8 +212,9 @@ export function createToolAdapter(deps: ToolAdapterDeps): ToolAdapter {
       const { operationId } = admitted
 
       const removed = (await deps.actions?.before(name, parsed.data).catch(() => null)) ?? null
-      const running: Promise<Ended> = deps.call(name, capability, parsed.data).then(
-        result => ({ ok: true as const, result }),
+      // What the call reads is collected as it runs (placesRead.ts): its operation and the reply carry those places.
+      const running: Promise<Ended> = readingPlaces(() => deps.call(name, capability, parsed.data)).then(
+        ({ result, read }) => ({ ok: true as const, result, read }),
         (err: unknown) => {
           if (err instanceof ControlPlaneError) return { ok: false as const, refusal: err.message }
           deps.logError(`${name} failed in operation ${operationId}`, err)
@@ -210,10 +225,11 @@ export function createToolAdapter(deps: ToolAdapterDeps): ToolAdapter {
       if ((await waitFor(running, options.waitLimitMs, options.signal)) === 'ended') {
         const ended = await running
         const settlement = settlementOf(name, ended)
+        const sourcePlaces = ended.ok ? await deps.rows.addRead(operationId, ended.read) : []
         await deps.rows.settle(operationId, settlement)
         if (settlement.state === 'COMPLETED') {
-          await recordAction(capability, { ...call, name }, ended.ok ? ended.result : undefined, removed)
-          return { status: 'done', operationId, result: settlement.result }
+          await recordAction(capability, { ...call, name }, ended.ok ? ended.result : undefined, removed, sourcePlaces)
+          return { status: 'done', operationId, result: settlement.result, sourcePlaces }
         }
         return { status: 'refused', reason: settlement.error }
       }
@@ -222,11 +238,20 @@ export function createToolAdapter(deps: ToolAdapterDeps): ToolAdapter {
       const noReport = cutByPerson(options.signal)
       // Settled once, from whatever state it is in now: a call stopped meanwhile has its result abandoned.
       void running
-        .then(ended => deps.settle(operationId, endOf(settlementOf(name, ended), noReport)))
+        .then(async ended => {
+          // Its card is written from the operation, so the places it read are added first.
+          if (ended.ok) await deps.rows.addRead(operationId, ended.read)
+          await deps.settle(operationId, endOf(settlementOf(name, ended), noReport))
+        })
         .catch(err => deps.logError(`Could not record the end of operation ${operationId}`, err))
       return { status: 'accepted', operationId }
     },
   }
+}
+
+/** The conversation's own tools' names: never a background work's tool, whether or not this turn is offered one. */
+function ownToolNames(): ReadonlySet<string> {
+  return new Set(conversationTools().map(t => t.name))
 }
 
 const logger = new Logger('ConversationTools')

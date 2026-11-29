@@ -231,7 +231,7 @@ the installation runs carries them as labels, which another installation's host 
 anything (`host/src/state/installation.ts`).
 
 Every name on the machine is `<namespace>-<part>[-<what>]`, from that namespace (`host/src/state/namespace.ts`): the containers `agenthix-host`,
-`agenthix-hq-server`, `agenthix-hq-web`, `agenthix-relay`, `agenthix-hq-db`, `agenthix-site-server`, `agenthix-site-db`,
+`agenthix-hq-server`, `agenthix-hq-web`, `agenthix-relay`, `agenthix-hq-storage-folders` (a one-shot that exits), `agenthix-hq-db`, `agenthix-site-server`, `agenthix-site-db`,
 `agenthix-console` and `agenthix-agent-<id>`; the volumes `agenthix-hq-db-data`, `agenthix-hq-storage`,
 `agenthix-site-db-data`, `agenthix-console-state` and `agenthix-host-figures`; the networks `agenthix-hq-internal`,
 `agenthix-site-internal`, `agenthix-hq-link`, `agenthix-edge` and `agenthix-console`; and the databases `agenthix_hq`
@@ -416,8 +416,8 @@ preview needs a files address.
 
 ### hq's relay
 
-The `relay` container in hq's compose set carries the bytes of every file a browser opens: a site's, and the uploads
-hq keeps (task attachments, pictures)
+The `relay` container in hq's compose set carries the bytes of every file a browser opens: a site's, the uploads
+hq keeps (task attachments, pictures), and conversations' files from hq's conversation store
 ([ADR-0153](../adr/adr-0153-relays-carry-every-file-byte-and-hq-only-signs-tickets.md);
 [files-and-relays.md](files-and-relays.md)). hq-server serves no file. It publishes nothing and is reached by hq-web
 alone (`hq/docker/Caddyfile`):
@@ -438,7 +438,18 @@ route through hq-web. Its environment (`host/src/compose/projects.ts`; the full 
 | `RELAY_HQ_ADDRESS` | hq-server on hq's private network |
 | `HQ_URL`, `FILES_ORIGIN` | hq's address, the one origin given CORS, and the files address |
 | `RELAY_PORT` | The relay's server port ([ports.md](ports.md)) |
-| `HQ_UPLOADS_ROOT` | hq's storage volume, mounted read-only at `/hq-storage` |
+| `HQ_UPLOADS_ROOT` | `/hq-storage`, where the upload folders of hq's storage volume are mounted, each read-only: `tasks/`, `agents/`, `people/`, `teams/` and `org/images/`, and nothing else of the volume |
+| `HQ_CONVERSATIONS_ROOT` | `/hq-conversations`, where the volume's `conversations/` folder, hq's conversation store, is mounted read-only, apart from the uploads |
+
+**The relay is never given hq's storage volume whole**, which also holds hq's logs, models, caches and the
+organisation's skill sources: each folder it serves is a mount of its own, of that folder of the volume
+(`host/src/compose/relayStorage.ts`, `hq/compose.yml`). A folder of a volume can be mounted only once it exists, so
+the one-shot `hq-storage-folders`, run from hq-server's image as hq-server's user, with no network and no
+capabilities, makes each one, and the relay starts once it has finished. It exits when done, so it is listed as
+exited, not running. Mounting a folder of a volume needs Docker Engine 26.0 or later (API 1.45), so the host
+service refuses to install, upgrade or restore HQ on an older engine, saying which engine it found
+(`host/src/install/dockerEngine.ts`). The host service carries its own Compose; running `hq/compose.yml` by hand
+needs a current Compose that supports volume subpaths.
 
 When the relay is stopped, files cannot be opened or downloaded and screens say so; the rest of hq carries on.
 

@@ -99,12 +99,12 @@ function replaced(): Partial<TurnDeps> {
     },
     async fixTalkingAccess() { return true },
     async clock() { return null },
-    async mint({ turnId, actingUserId, trigger }) { return turnCapability({ turnId, actingUserId, trigger }) },
+    async mint({ conversation, turnId, actingUserId, trigger }) { return turnCapability({ conversationId: conversation.id, turnId, actingUserId, trigger }) },
     tools: { async toolsFor() { return [] }, async call() { return { status: 'refused', reason: 'none' } } },
     async context(_conversation, _agentId, turn) {
       const rows = await prisma.conversationMessage.findMany({ where: { id: { in: turn.inputIds } }, orderBy: { seq: 'asc' } })
       const asked = rows.map(toMessageView).map(m => (m.kind === 'TEXT' ? m.body.text : '')).join(' / ')
-      return { system: [{ text: `${TURN}${turn.turnId}` }], messages: [{ role: 'user' as const, content: asked }] }
+      return { system: [{ text: `${TURN}${turn.turnId}` }], messages: [{ role: 'user' as const, content: asked }], readIds: [...turn.inputIds] }
     },
   }
 }

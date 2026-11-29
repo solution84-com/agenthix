@@ -7,9 +7,9 @@
  * A task's thread notifies everyone who has spoken in it and the person the task is for (taskThread/recipients.ts),
  * titled with the task's agent now.
  */
-import { HttpError, prisma } from 'wasp/server'
+import { prisma } from 'wasp/server'
+import { maySeeRecord, peopleIn, type ReadRecord } from '../members/reading'
 import { CONVERSATION_NOTIFICATION_TYPES, taskActionUrl } from '../../notifications/notificationKinds'
-import { requireConversationReader } from '../readingRule'
 import { toMessageView } from '../store/messages'
 import { threadPath } from '../threadPaths'
 import type { ConversationMessageView } from '../../shared/conversations/protocol'
@@ -28,6 +28,8 @@ export interface CardNotice {
   line: string
   /** Whether any card it stands for asks for approval. */
   approval: boolean
+  /** The reply the line was taken from, when it was: its label decides who may be sent that line. */
+  reply?: ReadRecord | null
 }
 
 export function cardLine(card: Card): string {
@@ -36,13 +38,8 @@ export function cardLine(card: Card): string {
 
 async function readersOf(conversation: { id: string; home: string; openedById: string; taskId: string | null; projectId: string | null }): Promise<string[]> {
   if (conversation.home === 'TASK') return taskThreadRecipients(conversation)
-  try {
-    await requireConversationReader(conversation.id, conversation.openedById)
-    return [conversation.openedById]
-  } catch (err) {
-    if (err instanceof HttpError) return []
-    throw err
-  }
+  // A conversation's people are its members; each is then sent only what they may see.
+  return peopleIn(conversation.id)
 }
 
 async function linkOf(conversation: { id: string; home: string; projectId: string | null; taskId: string | null }): Promise<string | null> {
@@ -76,7 +73,12 @@ export async function notifyCard(notice: CardNotice): Promise<void> {
   const type = notice.approval ? CONVERSATION_NOTIFICATION_TYPES.approval : CONVERSATION_NOTIFICATION_TYPES.result
   const subjectKey = `card:${notice.card.id}`
   const actionUrl = await linkOf(conversation)
+  // The one rule (members/reading.ts): a notification's line is content, so it goes only to someone who may see the
+  // card, and carries the reply's line only to someone who may see the reply.
+  const cardRow = await prisma.conversationMessage.findUnique({ where: { id: notice.card.id }, select: { sourcePlaces: true, channelId: true } })
   for (const userId of readers) {
+    if (!cardRow || !(await maySeeRecord(conversation.id, cardRow, userId))) continue
+    const line = notice.reply && !(await maySeeRecord(conversation.id, notice.reply, userId)) ? cardLine(notice.card) : notice.line
     const already = await prisma.notification.findFirst({ where: { userId, subjectKey, type: { in: Object.values(CONVERSATION_NOTIFICATION_TYPES) } }, select: { id: true } })
     if (already) continue
     await prisma.notification.create({
@@ -84,7 +86,7 @@ export async function notifyCard(notice: CardNotice): Promise<void> {
         userId,
         type,
         title: agentName ?? notice.card.body.title,
-        body: notice.line,
+        body: line,
         actionLabel: OPEN_CONVERSATION,
         actionUrl,
         subjectKey,
@@ -110,7 +112,12 @@ export async function notifyAfterCardTurn(conversationId: string, turnId: string
   if (!first) return
   const line = firstLine(text)
   if (line) {
-    await notifyCard({ conversationId, card: first, line, approval: cards.some(c => c.kind === 'APPROVAL_REQUEST') })
+    // The reply's own label decides who is sent its line; one that cannot be found is treated as one nobody may see,
+    // and each reader gets the card's own line.
+    const reply = (await prisma.conversationMessage.findFirst({
+      where: { conversationId, turnId, role: 'AGENT', kind: 'TEXT' }, orderBy: { seq: 'desc' }, select: { sourcePlaces: true, channelId: true },
+    })) ?? { sourcePlaces: ['unknown:'] }
+    await notifyCard({ conversationId, card: first, line, approval: cards.some(c => c.kind === 'APPROVAL_REQUEST'), reply })
     return
   }
   for (const card of cards) await notifyCard({ conversationId, card, line: cardLine(card), approval: card.kind === 'APPROVAL_REQUEST' })

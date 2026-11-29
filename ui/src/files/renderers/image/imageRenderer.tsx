@@ -1,6 +1,27 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Renderer, RendererProps } from '../../renderer'
 import { ViewTabs } from '../ViewControls'
+import { CommentLayer } from '../../comments/CommentLayer'
+import { AREA_ATTR, areaKey, areaPlacing } from '../../comments/areaPlacing'
+import type { RendererComments } from '../../comments/rendererComments'
+
+function Wrap({ on, className, children }: { on: boolean; className: string; children: ReactNode }) {
+  return on ? <span className={className}>{children}</span> : <>{children}</>
+}
+
+/** Each comment's area, and the one being picked, as an invisible box over the picture for the layer to pin and outline. */
+function AreaMarks({ comments }: { comments: RendererComments }) {
+  const areas = [...comments.pins.map(p => p.part), ...(comments.picked ? [comments.picked] : [])]
+    .flatMap(p => (p.kind === 'area' ? [p.area] : []))
+  return (
+    <>
+      {areas.map(([l, t, w, h]) => (
+        <span key={areaKey([l, t, w, h])} aria-hidden {...{ [AREA_ATTR]: areaKey([l, t, w, h]) }}
+          className="pointer-events-none absolute" style={{ left: `${l * 100}%`, top: `${t * 100}%`, width: `${w * 100}%`, height: `${h * 100}%` }} />
+      ))}
+    </>
+  )
+}
 
 /** Past this an image is not loaded (spec part 6). */
 export const IMAGE_LIMIT = 20 * 1024 * 1024
@@ -17,11 +38,13 @@ const GROUND = {
  * An image is drawn as an `<img>` from the relay's preview link and never fetched here: the relay sends it as
  * cross-origin readable, and an SVG is only ever an image, so any script in it never runs.
  */
-function ImageView({ facts, bytes, mode, report, fact }: RendererProps) {
+function ImageView({ facts, bytes, mode, report, fact, comments }: RendererProps) {
   const [fit, setFit] = useState(true)
   const [failed, setFailed] = useState(false)
   const [natural, setNatural] = useState<{ width: number; height: number } | null>(null)
   const tooLarge = facts.size > IMAGE_LIMIT
+  const picture = useRef<HTMLImageElement>(null)
+  const placing = useMemo(() => areaPlacing(() => picture.current), [])
 
   useEffect(() => {
     if (tooLarge) report({ state: 'failed', reason: 'too-large' })
@@ -38,8 +61,12 @@ function ImageView({ facts, bytes, mode, report, fact }: RendererProps) {
           <ViewTabs label="Size" value={fit ? 'fit' : 'full'} onChange={v => setFit(v === 'fit')} tabs={[{ value: 'fit', label: 'Fit' }, { value: 'full', label: '100%' }]} />
         </div>
       )}
+      <CommentLayer comments={comments} placing={placing}>
       <div style={GROUND} className="flex overflow-auto rounded-md border border-border-subtle [justify-content:safe_center]">
+        {/* In Comments mode the picture is wrapped, so each comment's area sits over it in its own fractions. */}
+        <Wrap on={!!comments} className={`relative inline-block ${embedded || fit ? 'max-w-full' : 'max-w-none shrink-0'}`}>
         <img
+          ref={picture} draggable={comments ? false : undefined}
           src={bytes.link} alt={facts.name} referrerPolicy="no-referrer" decoding="async" className={`block ${size}`}
           style={!embedded && !fit && natural ? { width: natural.width, height: natural.height } : undefined}
           onLoad={e => {
@@ -50,7 +77,10 @@ function ImageView({ facts, bytes, mode, report, fact }: RendererProps) {
           }}
           onError={() => { setFailed(true); report({ state: 'failed', reason: 'unreadable' }) }}
         />
+        {comments && <AreaMarks comments={comments} />}
+        </Wrap>
       </div>
+      </CommentLayer>
     </div>
   )
 }
@@ -61,5 +91,6 @@ export const imageRenderer: Renderer = {
   runs: 'page',
   previewLimit: IMAGE_LIMIT,
   embeds: true,
+  comments: { parts: ['area'] },
   render: props => <ImageView {...props} />,
 }

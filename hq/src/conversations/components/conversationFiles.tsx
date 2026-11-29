@@ -10,23 +10,21 @@ import type { OpenedTaskFile } from '../../shared/components/markdownEmbed/taskC
 import type { ViewerTarget } from '../../storage/pages/viewer/viewerAddress'
 import { projectPathOfTask } from '../../storage/pages/viewer/viewerFileParts'
 
-const FROM_CONVERSATION = { kind: 'conversation' } as const
+/** Where a chip's file was opened from: the conversation, by its id, so the file's Chat opens it (artefacts spec section 6). */
+const fromConversation = (conversationId: string) => ({ kind: 'conversation', conversationId }) as const
 
 /** What the viewer opens for a chip's file: the file of the conversation's place, at `placePath`. Knowledge has no chip. */
-export function conversationFileTarget(ref: SiteFileRef, placePath: string): ViewerTarget | null {
+export function conversationFileTarget(ref: SiteFileRef, placePath: string, conversationId: string): ViewerTarget | null {
   if (ref.space === 'knowledge') return null
-  return { kind: 'file', ref, placePath, from: FROM_CONVERSATION }
+  return { kind: 'file', ref, placePath, from: fromConversation(conversationId) }
 }
 
-/** What the viewer opens for a task chip's file: its working file in its folder, or its attachment. */
-export function conversationTaskFileTarget(opened: OpenedTaskFile): ViewerTarget | null {
-  if (opened.file.kind === 'attachment') {
-    return { kind: 'attachment', taskId: opened.taskId, taskKey: opened.taskKey, id: opened.file.id, from: FROM_CONVERSATION }
-  }
+/** What the viewer opens for a task chip's file: its working file in its folder. */
+export function conversationTaskFileTarget(opened: OpenedTaskFile, conversationId: string): ViewerTarget | null {
   if (!opened.loc) return null
   return {
     kind: 'file', ref: { space: 'place', loc: opened.loc, path: opened.file.path },
-    placePath: projectPathOfTask(opened.taskKey), taskKey: opened.taskKey, from: FROM_CONVERSATION,
+    placePath: projectPathOfTask(opened.taskKey), taskKey: opened.taskKey, from: fromConversation(conversationId),
   }
 }
 
@@ -35,8 +33,11 @@ export type ConversationFiles = {
   /** The place's address, for stable links: `/projects/AGX`, `/chat`. */
   placePath: string
   onOpen: (ref: SiteFileRef) => void
-  /** Opens a task's working file or attachment in the file viewer, from a task chip. */
+  /** Opens a task's working file in the file viewer, from a task chip. */
   onOpenTaskFile: (file: OpenedTaskFile) => void
+  /** The conversation, and opening one of its photos and files (adr-0203) in the file viewer. */
+  conversationId?: string
+  onOpenAttachment?: (attachment: { id: string; name: string }) => void
 }
 
 export const ConversationFilesContext = createContext<ConversationFiles | null>(null)

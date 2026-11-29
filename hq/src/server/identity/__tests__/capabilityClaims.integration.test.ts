@@ -8,6 +8,7 @@
 process.env.SECRETS_MASTER_KEY = Buffer.alloc(32, 7).toString('base64')
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { ARTEFACT_TOOL_DECLARATIONS } from '@agenthix/core'
 import { prisma } from '../../../test/db'
 import { withFeature } from '../../../test/withFeature'
 
@@ -38,6 +39,10 @@ beforeEach(async () => {
   workspaceList({})
 })
 
+/** As shipped, every flagged feature is off, so a run is withheld all their tools, in the flags' order (adr-0172). */
+// Every flagged feature is off as shipped, so each one's tools are withheld, in the list's order.
+const WITHHELD = Object.values(FLAGGED_TOOLS).flatMap(tools => tools ?? [])
+
 const mint = (overrides: Partial<Parameters<typeof resolveCapabilityClaims>[0]> = {}) =>
   resolveCapabilityClaims({ agent, session: chatSession, primaryLoc: chatLoc, taskId: null, startedBy: 'person', ...overrides })
 
@@ -49,7 +54,7 @@ describe('resolveCapabilityClaims @SC-272', () => {
     expect(claims.permissions.allowedTools.some(t => t.name === 'read_file' && t.state === 'always')).toBe(true)
     // The agent's own Never tools, then the tools of every flagged feature that is off (adr-0172).
     expect(claims.permissions.neverTools).toEqual([...new Set([
-      ...claims.permissions.allowedTools.filter(t => t.state === 'never').map(t => t.name), ...FLAGGED_TOOLS.livePreview!,
+      ...claims.permissions.allowedTools.filter(t => t.state === 'never').map(t => t.name), ...WITHHELD,
     ])])
   })
 
@@ -80,6 +85,13 @@ describe("the live preview's app tools in a run's capability @SC-1769 @SC-1772",
       const claims = await mint()
       for (const tool of FLAGGED_TOOLS.livePreview!) expect(claims.permissions.neverTools).not.toContain(tool)
     })
+  })
+})
+
+describe("the artefact tools in a run's capability", () => {
+  it('are never withheld for a flag, which no longer holds them back', async () => {
+    const claims = await mint()
+    for (const tool of ARTEFACT_TOOL_DECLARATIONS.map(d => d.name)) expect(claims.permissions.neverTools).not.toContain(tool)
   })
 })
 
@@ -146,7 +158,7 @@ describe("a workspace's allowed tools guard only runs working in it @SC-301 (ADR
     workspaceList({ w1: [] })
     const claims = await mint({ agent: defaultAgent })
     expect(claims.permissions.allowedTools.every(t => t.state === 'never')).toBe(true)
-    expect(claims.permissions.neverTools).toEqual([...new Set([...claims.permissions.allowedTools.map(t => t.name), ...FLAGGED_TOOLS.livePreview!])])
+    expect(claims.permissions.neverTools).toEqual([...new Set([...claims.permissions.allowedTools.map(t => t.name), ...WITHHELD])])
     expect(claims.permissions.allowedTools.length).toBeGreaterThan(0)
   })
 
@@ -299,7 +311,7 @@ describe("bypassed switches off the agent's own permissions, platform tools incl
     const claims = await mint({ agent: { ...agent, allowedTools: saved, approval: 'bypassed' }, ...personalChat })
     expect(claims.permissions.bypassed).toBe(true)
     // Only the tools of a flagged feature that is off, which bind whatever the agent's approval (adr-0172).
-    expect(claims.permissions.neverTools).toEqual(FLAGGED_TOOLS.livePreview)
+    expect(claims.permissions.neverTools).toEqual(WITHHELD)
   })
 
   it("still carries a workspace's cap, after everything", async () => {
@@ -313,6 +325,6 @@ describe("bypassed switches off the agent's own permissions, platform tools incl
     await override('user', 'u1', { approval: 'deferred', allowedTools: [{ name: 'create_agent', state: 'never' }] })
     const claims = await mint({ agent: { ...agent, allowedTools: saved, approval: 'bypassed' }, ...personalChat })
     expect(claims.permissions.bypassed).toBe(false)
-    expect(claims.permissions.neverTools).toEqual(['create_agent', ...FLAGGED_TOOLS.livePreview!])
+    expect(claims.permissions.neverTools).toEqual(['create_agent', ...WITHHELD])
   })
 })

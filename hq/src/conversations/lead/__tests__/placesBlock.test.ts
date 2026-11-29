@@ -44,11 +44,12 @@ describe("the turn's places block (P6) @SC-1438", () => {
     expect(after).not.toContain('my-org-project')
   })
 
-  it('says any other place is out of reach until added, offered with suggest_place, never answered as empty', () => {
+  it("in a task's conversation, says any other place is out of reach, never answered as empty, and names no way to add one", () => {
     const text = placesTurnBlock({ own: yours, added: [] })
-    expect(text).toMatch(/Any other place, a project or the person's space, is out of reach until the person adds it/)
+    expect(text).toMatch(/Any other place, a project or the person's space, is out of reach in a task's conversation/)
     expect(text).toMatch(/finding nothing in it does not mean it is empty/)
-    expect(text).toMatch(/offer it with suggest_place; never answer as if it were empty, and never use one of these places instead\./)
+    expect(text).toMatch(/say it is out of reach here; never answer as if it were empty, and never use one of these places instead\./)
+    expect(text).not.toContain('suggest_place')
   })
 
   it("names the conversation's own branches, so a change or a merge there names the workspace", () => {

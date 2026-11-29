@@ -44,3 +44,14 @@ export const markModule = {
 export function pinnedModule(real: typeof import('../pinnedPlaces')) {
   return { ...real, usePinnedPlaces: () => [real.SPACE_PLACE, ...fake.pinned] }
 }
+
+/**
+ * A pinned project's list (`useProjectConversations`), from the fake conversations: those homed in the project. The
+ * project's own reads (by where conversations worked) are tested with the hook.
+ */
+export const projectConversationsModule = {
+  useProjectConversations: (projectId: string | null) => ({
+    rows: projectId ? fake.inbox.conversations.filter((c) => c.place.kind === 'project' && c.place.id === projectId).map((c) => ({ ...c, openedByMe: true })) : [],
+    loaded: true, failed: null, stale: null,
+  }),
+}

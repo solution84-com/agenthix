@@ -14,6 +14,7 @@ import { getProduct, createProduct, updateProduct, deleteProduct, type ProjectVi
 import type { CallerContext } from './types'
 import { requireRoleFloor } from './authorize'
 import { actingPerson, confinedProjectId, reachesOwnSpace } from './runPerson'
+import { noteProjectRead } from '../../conversations/placesRead'
 
 // ── list_products ─────────────────────────────────────────────────────────
 // A product groups projects and owns nothing (ADR-0061), so there is no
@@ -43,6 +44,8 @@ async function viewerOf(ctx: CallerContext): Promise<ProjectViewer> {
 
 export async function getProductOp(ctx: CallerContext, args: { productId: string }) {
   const product = await getProduct(args.productId, await viewerOf(ctx))
+  // A turn's call reads each project it is shown under the product: its reply carries them (conversations/placesRead.ts).
+  for (const project of product.projects) noteProjectRead(project.id)
   return { product }
 }
 

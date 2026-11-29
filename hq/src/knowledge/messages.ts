@@ -21,6 +21,13 @@ export function levelsInWords(levels: readonly string[], last: 'and' | 'or'): st
   return `${words.slice(0, -1).join(', ')} ${last} ${words[words.length - 1]}`
 }
 
+/**
+ * There is no suggest_place (adr-0207): a person brings a place in by asking for work
+ * there, which the lead starts for them in that place; its results are shown to the people who can access it.
+ */
+export const PLACES_ASKED_FOR =
+  'it is not searched from here: when the person asks for work there, start it there for them with start_work, and its result goes to the people who can access it.'
+
 export const MESSAGES = {
   noLevel: (levels: string) =>
     `Name the page with its level first, as search_knowledge shows it: one of ${levels} followed by the page, such as org:how-we-work/code-review.md. ${UNCHANGED}`,
@@ -31,11 +38,11 @@ export const MESSAGES = {
   searchNotInConversation: (asked: string, levels: readonly string[]) =>
     `"${asked}" is not among this conversation's places, so it was not searched: what is in it is not known, not empty. ` +
     `The places you can search are ${levelsInWords(levels, 'and')}. If it is a project or the person's space, ` +
-    'suggest_place offers it to the person; nothing in it can be read until they add it.',
+    PLACES_ASKED_FOR,
   pageNotInConversation: (asked: string, levels: readonly string[]) =>
     `"${asked}" is not among this conversation's places, so nothing in it was read: what is in it is not known, not ` +
     `empty. The places you can reach are ${levelsInWords(levels, 'and')}. If it is a project or the person's space, ` +
-    `suggest_place offers it to the person; nothing in it can be read or changed until they add it. ${UNCHANGED}`,
+    `${PLACES_ASKED_FOR} ${UNCHANGED}`,
   notInReach: (levels: string) =>
     `There is no level by that name here. The levels you can reach are ${levels}; a page's name starts with one of them, as search_knowledge shows it. ${UNCHANGED}`,
   badPage: () =>

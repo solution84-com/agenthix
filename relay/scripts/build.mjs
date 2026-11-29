@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// Builds the relay into dist/relay.js, and the PDF viewer page's files into dist/viewer/pdf.
+// Builds the relay into dist/relay.js, the PDF viewer page's files into dist/viewer/pdf, and the diagram viewer's into
+// dist/viewer/diagram (scripts/buildDiagramViewer.mjs).
 //
 // The server: as in console/, packages from npm (ws) stay external and load from node_modules at run time, and
 // @agenthix/core is bundled: it is this repository's own source, and its built output uses extensionless imports that
@@ -12,6 +13,7 @@ import { build } from 'esbuild'
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { buildDiagramViewer } from './buildDiagramViewer.mjs'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const bundled = path => path === '@agenthix/core' || path.startsWith('@agenthix/core/')
@@ -66,3 +68,5 @@ cpSync(join(pdfjs, 'LICENSE'), join(viewer, 'LICENSE_PDFJS'))
 const tokens = readFileSync(join(root, '../ui/src/theme/tokens.css'), 'utf8').replace(/@theme\s*\{/, ':root {')
 writeFileSync(join(viewer, 'viewer.css'), `${tokens}\n${readFileSync(join(root, 'viewer/pdf/viewer.css'), 'utf8')}`)
 console.log(`viewer: ${viewer}`)
+
+console.log(`diagram viewer: ${await buildDiagramViewer(join(root, 'dist/viewer/diagram'))}`)

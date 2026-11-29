@@ -13,9 +13,9 @@
 
 import { createRequire } from 'node:module'
 import { builtInTaskTypes, rankBetween } from '@agenthix/core'
-import { readFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, utimesSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { dirname, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { assertGuideDatabase, assertGuideSecretsKey } from '../../scripts/guide/databaseUrls.mjs'
 import { seedAgentInstructions } from './guide-sample-agents.mjs'
 import { seedRuns } from './guide-sample-runs.mjs'
@@ -63,6 +63,17 @@ const NOW = new Date(sample.clock.now).getTime()
 const ago = (minutes) => new Date(NOW - minutes * 60_000)
 const ahead = (minutes) => new Date(NOW + minutes * 60_000)
 const DAY = 24 * 60
+
+// A file in a task's own folder on the site, where Upload and the task's agents put them: under SITE_ROOT, the
+// directory the guide's site is started with, at the place the site keeps a project's tasks
+// (site/src/server/storage/paths.ts). Without SITE_ROOT nothing is written, as for the Knowledge pages.
+function seedTaskFile({ projectId, taskId, name, at, content }) {
+  if (!process.env.SITE_ROOT) return
+  const dir = join(process.env.SITE_ROOT, 'projects', String(projectId), 'container', 'tasks', String(taskId))
+  mkdirSync(dir, { recursive: true })
+  writeFileSync(join(dir, name), content)
+  utimesSync(join(dir, name), at, at)
+}
 
 const defaultSite = await hq.executionSite.findFirst({ where: { isDefault: true } })
 if (!defaultSite) {
@@ -283,7 +294,7 @@ await task('QTR', 2, 'Draft the written summary', 'Half a page on the quarter, i
 await task('QTR', 3, 'Review the draft for clarity', null, qtr, 'To do', agents.reviewer, 'MEDIUM', jordan)
 await task('QTR', 4, 'Make the charts for the report', 'Three charts: projects finished, hours billed, time to finish.', qtr, 'To do', null, 'MEDIUM', sam)
 
-// ── Comments and an attachment ────────────────────────────────────────────────────────────────
+// ── Comments, and a file in a task's folder ────────────────────────────────────────────────────
 await hq.taskComment.createMany({
   data: [
     { taskId: tasks['WEB-1'].id, authorType: 'AGENT', agentId: agents.writer.id, content: 'The site map is ready: eight pages, with the case studies grouped under Work.', createdAt: ago(12 * DAY) },
@@ -294,9 +305,10 @@ await hq.taskComment.createMany({
     { taskId: tasks['RES-2'].id, authorType: 'USER', userId: alex.id, content: 'The second interview ran long, so its notes are the fullest.', createdAt: ago(3 * DAY) },
   ],
 })
-await hq.taskAttachment.create({
-  data: { taskId: tasks['WEB-1'].id, uuid: '0b7a3f55-6f0e-4b52-9f43-1f2d5b8f6c11', fileName: 'site-map.pdf', fileSizeBytes: 184_320, createdAt: ago(13 * DAY) },
-})
+seedTaskFile({ projectId: projects.WEB.id, taskId: tasks['WEB-1'].id, name: 'site-map.md', at: ago(13 * DAY), content: [
+  '# Site map', '',
+  '- Home', '- Work', '  - Case studies', '- Services', '- About', '- Team', '- Journal', '- Contact', '',
+].join('\n') })
 
 // ── Automation, routines and the organisation's schedule setting ─────────────────────────────
 await seedAutomation({ hq, ago, ahead, NOW, DAY, sample, people, agents, projects, tasks, types: { qtr }, nextRank: () => (rank = rankBetween(rank, null)) })

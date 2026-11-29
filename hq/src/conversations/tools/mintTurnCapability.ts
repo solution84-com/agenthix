@@ -1,6 +1,7 @@
 /**
  * The authority one turn acts with (adr-0082, conversation layer spec, Tool execution contract): minted for the
- * author of the message the turn answers, in the conversation's place, and never stored.
+ * author of the message the turn answers, in the place the turn acts in (turnPlace.ts: the home, or the asker's own
+ * space where they cannot act in the home), and never stored.
  *
  * Its tool permissions are the agent's in that place, as a run's are: the agent's own with the place's boundary
  * narrowing on top, the strictest level winning (`runPermissions`, the resolution a run's capability is minted
@@ -11,30 +12,13 @@ import { CAPABILITY_TTL_SECONDS, type CapabilityEffectivePermissions } from '@ag
 import { runPermissions, type OverrideBoundary } from '../../agents/overrides/agentOverrideService'
 import { capabilityPermissions } from '../../agents/permissions/effectivePermissions'
 import { projectStanding } from '../../projects/membership'
-import { taskRunOwner } from '../../projects/personalProject'
 import { ControlPlaneError } from '../../server/controlplane/types'
 import type { ConversationHomeRef, MintTurnCapability, TurnCapability } from '../contract'
+import { stillInConversation } from '../members/standing'
+import { turnPlaceFor, type TurnPlace } from './turnPlace'
 
 /** As long as a run's capability lives; a turn that outlasts it is refused its next tool call. */
 export const TURN_CAPABILITY_TTL_MS = CAPABILITY_TTL_SECONDS * 1000
-
-interface Place { boundary: OverrideBoundary; projectId: string | null; taskId: string | null }
-
-/** The conversation's place now: the opener's own space, its project, or its task's current project. */
-async function placeOf(conversation: ConversationHomeRef): Promise<Place> {
-  if (conversation.home === 'PERSON') {
-    return { boundary: { type: 'user', id: conversation.openedById }, projectId: null, taskId: null }
-  }
-  if (conversation.home === 'PROJECT') {
-    if (!conversation.projectId) throw new ControlPlaneError('invalid', 'A project conversation names no project')
-    return { boundary: { type: 'project', id: conversation.projectId }, projectId: conversation.projectId, taskId: null }
-  }
-  if (!conversation.taskId) throw new ControlPlaneError('invalid', "A task's conversation names no task")
-  // Read from the task as it is now: a task in a personal project is its person's, any other its project's.
-  const owner = await taskRunOwner(conversation.taskId)
-  if (!owner) throw new ControlPlaneError('not_found', "This conversation's task no longer exists")
-  return { boundary: { type: owner.ownerType, id: owner.ownerId }, projectId: owner.projectId, taskId: conversation.taskId }
-}
 
 async function readerOf(conversation: ConversationHomeRef): Promise<string | null> {
   if (conversation.home !== 'TASK') return conversation.openedById
@@ -43,8 +27,8 @@ async function readerOf(conversation: ConversationHomeRef): Promise<string | nul
   return task?.onBehalfOfUserId ?? null
 }
 
-/** The person as they are now: still in the organisation, their role, and able to read the conversation's place. */
-async function personInPlace(userId: string, conversation: ConversationHomeRef, place: Place) {
+/** The person as they are now: still in the organisation, their role, and able to act in the turn's place. */
+async function personInPlace(userId: string, conversation: ConversationHomeRef, place: TurnPlace) {
   const row = await prisma.user.findUnique({
     where: { id: userId },
     select: { deactivatedAt: true, settings: { select: { role: true } } },
@@ -52,7 +36,11 @@ async function personInPlace(userId: string, conversation: ConversationHomeRef, 
   if (!row || row.deactivatedAt !== null) {
     throw new ControlPlaneError('forbidden', 'The person this turn would act for is no longer in the organisation')
   }
-  if (conversation.home === 'PERSON' && userId !== conversation.openedById) {
+  if (!(await stillInConversation(conversation.id, userId))) {
+    throw new ControlPlaneError('forbidden', 'The person this turn would act for is no longer in the conversation')
+  }
+  // A person's own space is acted in for that person alone: a turn in someone else's is never minted (turnPlace.ts).
+  if (place.home === 'PERSON' && place.boundary.id !== userId) {
     throw new ControlPlaneError('forbidden', "A conversation in a person's own space acts for that person alone")
   }
   if (place.projectId !== null && (await projectStanding(place.projectId, userId)) === 'none') {
@@ -71,17 +59,29 @@ export async function permissionsOf(agentId: string, boundary: OverrideBoundary)
   return capabilityPermissions(await runPermissions(agent, boundary))
 }
 
-export const mintTurnCapability: MintTurnCapability = async ({ conversation, turnId, agentId, actingUserId, trigger, continuationDepth }) => {
-  const place = await placeOf(conversation)
+/**
+ * Whom a report reads as (the unit's collaboration safeguards, section 7): the person whose work it reports, while
+ * they are still in the conversation; null otherwise, and the report reads as before.
+ */
+async function reportReader(conversation: ConversationHomeRef, reportForUserId: string | undefined): Promise<string | null> {
+  if (!reportForUserId || conversation.home === 'TASK') return null
+  return (await stillInConversation(conversation.id, reportForUserId)) ? reportForUserId : null
+}
+
+export const mintTurnCapability: MintTurnCapability = async ({ conversation, turnId, agentId, actingUserId, trigger, continuationDepth, reportForUserId }) => {
+  const reportsTo = actingUserId === null && trigger === 'REPORT' ? await reportReader(conversation, reportForUserId) : null
+  // A report for someone reads in the place they act in: the home, or their own space where they cannot act in it.
+  const place = await turnPlaceFor(conversation, actingUserId ?? reportsTo)
   const { role } = actingUserId ? await personInPlace(actingUserId, conversation, place) : { role: null }
-  // A turn that answers no one reads as the conversation's one reader; in a task's thread, as the person the task
-  // is for, whose work it is.
-  const readerUserId = actingUserId === null ? await readerOf(conversation) : null
+  // A turn that answers no one reads as the person its report is for; else as the conversation's one reader; in a
+  // task's thread, as the person the task is for, whose work it is.
+  const readerUserId = actingUserId === null ? reportsTo ?? await readerOf(conversation) : null
   const capability: TurnCapability = {
     conversationId: conversation.id,
     turnId,
     agentId,
-    home: conversation.home,
+    // The place the turn acts in: the home, or the asker's own space where they cannot act in the home (turnPlace.ts).
+    home: place.home,
     projectId: place.projectId,
     taskId: place.taskId,
     actingUserId,

@@ -10,7 +10,7 @@ import {
 } from '@agenthix/core'
 import { prisma } from '#db'
 import { updateOwnCopyFromMain } from '../livePreviews/livePreviewUpdate'
-import { PLURAL_OWNER } from '../../agents/runtime/locationResolver'
+import { placeMountPath } from '../storage/paths'
 import {
   copyOf, copyState, describeWorkspace, freshCopyDir, helperCall, inTurn, parse, placeWorkspace, removeCopyDir, requireCopy,
   type Placed,
@@ -25,7 +25,7 @@ const budget = BRANCH_WORK_SITE_BUDGET_MS
 const today = () => new Date().toISOString().slice(0, 10)
 
 /** Where the workspace's folder is inside a run's container: the copy's `origin`, for the agent's own `git fetch`. */
-const originUrl = (p: Placed) => `/${PLURAL_OWNER[p.ref.ownerType]}/${p.ref.ownerId}/workspaces/${p.ref.workspaceId}`
+const originUrl = (p: Placed) => `${placeMountPath(p.ref.ownerType, p.ref.ownerId)}/workspaces/${p.ref.workspaceId}`
 
 async function makeCopy(p: Placed, copyId: string, branch: string, op: 'create' | 'copy', method: string): Promise<BranchCopyResult> {
   if (await prisma.branchCopy.findUnique({ where: { id: copyId }, select: { id: true } })) {

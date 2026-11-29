@@ -85,10 +85,10 @@ describe('search_knowledge across levels', () => {
     const inConversation = reach({ agent: { agentId: 'a1', conversationId: 'c1' } })
     const text = await service.searchKnowledge(inConversation, { pattern: 'no-such-words', output_mode: 'files_with_matches' })
     expect(text).toMatch(/^No pages found: nothing in website-rebuild:, the organisation \(org:\) or the platform guide \(platform:\)\.\n/)
-    expect(text).toContain('A place not in this conversation was not searched: that is not the same as it being empty. suggest_place offers it to the person.')
+    expect(text).toContain('A place not in this conversation was not searched: that is not the same as it being empty. When the person asks for work there, start it there for them with start_work.')
   })
 
-  it("in a conversation, says a scope outside its places isn't in it and that suggest_place offers it, without saying whether it exists (F10) @SC-1401", async () => {
+  it("in a conversation, says a scope outside its places isn't in it and that work is started there instead, without saying whether it exists (F10) @SC-1401", async () => {
     const { service, sites } = setup()
     const inConversation = reach({ agent: { agentId: 'a1', conversationId: 'c1' } })
     for (const scope of ['shop', 'no-such-place']) {
@@ -96,7 +96,7 @@ describe('search_knowledge across levels', () => {
       expect(text).toBe(
         `"${scope}" is not among this conversation's places, so it was not searched: what is in it is not known, not empty. ` +
         'The places you can search are website-rebuild:, the organisation (org:) and the platform guide (platform:). ' +
-        "If it is a project or the person's space, suggest_place offers it to the person; nothing in it can be read until they add it.",
+        "If it is a project or the person's space, it is not searched from here: when the person asks for work there, start it there for them with start_work, and its result goes to the people who can access it.",
       )
     }
     expect(sites.calls).toEqual([])

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { PDF_PREVIEW_LIMIT, pdfViewerHostMessage, readPdfViewerMessage } from '@agenthix/core'
 import type { Renderer, RendererProps } from '../../renderer'
+import { FramePinsOverlay } from '../../comments/FramePins'
+import { usePdfComments } from './pdfComments'
 
 const VIEWER_PATH = '/viewer/pdf'
 const TICKET_PATH = /^\/t\/[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*$/
@@ -31,7 +33,7 @@ const themeOfPage = (): 'light' | 'dark' => (document.documentElement.dataset.th
  * read the ticket by range and start its worker; it reports by `postMessage`, taken only from that frame and origin,
  * and is told each renewed ticket the same way, sent only to that frame and origin.
  */
-function PdfFrame({ facts, link, report, fact }: RendererProps) {
+function PdfFrame({ facts, link, report, fact, comments }: RendererProps) {
   const frame = useRef<HTMLIFrameElement>(null)
   // The page is loaded once, from the first ticket; a renewed one goes to it by message, so it keeps its page.
   const [first] = useState(link)
@@ -39,6 +41,7 @@ function PdfFrame({ facts, link, report, fact }: RendererProps) {
   const tooLarge = facts.size > PDF_PREVIEW_LIMIT
   const source = tooLarge ? null : viewerSource(first, themeOfPage())
   const origin = source?.origin
+  const pins = usePdfComments(frame, origin, comments)
 
   useEffect(() => {
     if (link === handed.current || !origin) return
@@ -71,14 +74,18 @@ function PdfFrame({ facts, link, report, fact }: RendererProps) {
 
   if (!source) return null
   return (
-    <iframe
-      ref={frame}
-      title={facts.name}
-      src={source.src}
-      sandbox="allow-scripts allow-same-origin"
-      referrerPolicy="no-referrer"
-      className="block h-full min-h-[24rem] w-full rounded-md border border-border bg-surface-0"
-    />
+    <div className="relative h-full">
+      <iframe
+        ref={frame}
+        title={facts.name}
+        src={source.src}
+        sandbox="allow-scripts allow-same-origin"
+        referrerPolicy="no-referrer"
+        onLoad={pins.tell}
+        className="block h-full min-h-[24rem] w-full rounded-md border border-border bg-surface-0"
+      />
+      {comments && <FramePinsOverlay comments={comments} places={pins.places} keys={pins.keys} />}
+    </div>
   )
 }
 
@@ -90,5 +97,7 @@ export const pdfRenderer: Renderer = {
   embeds: false,
   fills: true,
   viewer: VIEWER_PATH,
+  // An area of a page, drawn in the viewer while ＋ Add is picking; the pins are drawn over the frame (`pdfComments.ts`).
+  comments: { parts: ['area'] },
   render: props => <PdfFrame {...props} />,
 }

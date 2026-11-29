@@ -93,6 +93,8 @@ export function useThreadFollow({ box, inner, floating, floatingHeight, replying
     /** Typed: the person asked to keep up (the jump button): the end is followed until they scroll or send. */
     chase: false,
     below: false,
+    /** The floating box's height at the last look while the thread was shown; null before. */
+    boxHeight: null as number | null,
   }).current
   const props = useRef({ floating, floatingHeight, replying, voice, sent })
   props.current = { floating, floatingHeight, replying, voice, sent }
@@ -130,6 +132,24 @@ export function useThreadFollow({ box, inner, floating, floatingHeight, replying
     const foot = top - el.getBoundingClientRect().top
     // The box covers the view from its top down, its margin under it included.
     return { foot, height: Math.max(0, el.clientHeight - foot) }
+  }
+
+  /**
+   * The box growing at rest (a "Not sent" line over it, a longer message being written) would cover the lines just
+   * above it: the view moves up by as much, once its room is written, so they stay in sight. Not while the person's
+   * scroll moves, nor while a reply or held words place the view themselves.
+   */
+  const keepAboveBox = (el: HTMLElement, height: number, atRest: boolean) => {
+    if (el.clientHeight === 0) return
+    const grew = s.boxHeight === null ? 0 : height - s.boxHeight
+    s.boxHeight = height
+    if (!atRest || s.scrolling || grew <= 0.5) return
+    const to = Math.min(el.scrollHeight - el.clientHeight, el.scrollTop + grew)
+    if (to <= el.scrollTop) return
+    el.scrollTop = to
+    s.lastSet = el.scrollTop
+    s.lastTop = el.scrollTop
+    if (s.g) s.g = { y: el.scrollTop, v: 0 }
   }
 
   /** In voice, where the thread's scrolling ends so the person's latest words are held at the top (`pinEnd`), else null. */
@@ -201,6 +221,7 @@ export function useThreadFollow({ box, inner, floating, floatingHeight, replying
       pad = Math.max(pad, Math.ceil(pin - end))
     }
     setPad(pad)
+    keepAboveBox(el, boxHeight, pin === null && s.room.phase === 'rest' && !props.current.replying)
     // Text taken away under the held words (the stream giving way to the stored reply) shortens the scroll before this
     // room is written, and the browser pulls the view up to fit; put it back where it was, before it is painted.
     if (pin !== null && !s.scrolling && el.scrollTop < s.lastTop - 1) el.scrollTop = s.lastTop
@@ -345,7 +366,26 @@ export function useThreadFollow({ box, inner, floating, floatingHeight, replying
     const wheel = (e: WheelEvent) => { on({ kind: 'wheel', deltaY: e.deltaY }); if (e.deltaY > 0) personScrolls() }
     const touch = () => on({ kind: 'touch' })
     const key = (e: KeyboardEvent) => { on({ kind: 'key', key: e.key }); if (DOWN_KEYS.has(e.key)) personScrolls() }
-    const press = (e: PointerEvent) => on({ kind: 'press', onScrollBar: e.target === el })
+    // A press on something in the thread (a button, a file in a message) takes control once it is over, after its
+    // click: taking the room away at the press moved what was pressed from under the pointer before its release, and
+    // the click went to whatever was there instead. A press on the scroll bar takes control at once.
+    const pending: { stop: (() => void) | null } = { stop: null }
+    const press = (e: PointerEvent) => {
+      if (e.target === el) { on({ kind: 'press', onScrollBar: true }); return }
+      if (pending.stop) return
+      const after = () => {
+        stopWaiting()
+        setTimeout(() => on({ kind: 'press', onScrollBar: false }), 0)
+      }
+      const stopWaiting = () => {
+        window.removeEventListener('pointerup', after, true)
+        window.removeEventListener('pointercancel', after, true)
+        pending.stop = null
+      }
+      pending.stop = stopWaiting
+      window.addEventListener('pointerup', after, true)
+      window.addEventListener('pointercancel', after, true)
+    }
     el.addEventListener('wheel', wheel, { passive: true })
     el.addEventListener('touchstart', touch, { passive: true })
     el.addEventListener('keydown', key)
@@ -355,6 +395,7 @@ export function useThreadFollow({ box, inner, floating, floatingHeight, replying
       el.removeEventListener('touchstart', touch)
       el.removeEventListener('keydown', key)
       el.removeEventListener('pointerdown', press)
+      pending.stop?.()
     }
   }, [letGo, personScrolls])
 

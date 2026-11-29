@@ -15,6 +15,8 @@ import { useFolder } from './filesToolData'
 import { useToolParams, useWide } from './useToolParams'
 import { ShowAttention, useBackgroundRead } from '@agenthix/ui/attention'
 import { pressFailureWords } from '../../shared/failureWords'
+import { useMayWork } from '../../shared/hooks/useMayWork'
+import { UploadIntoFolder } from '../components/UploadIntoFolder'
 
 /**
  * A workspace opened inside the Workspaces tool (spec §3): it opens as its file explorer. A box at the top says
@@ -44,6 +46,8 @@ export function WorkspaceView({ workspaceId, siteLabel, connecting, onBack }: {
   // The branches a delete takes with it; a Viewer, who cannot delete, is refused this and sees none.
   const { data: removal } = useQuery(getWorkspaceRemoval, { workspaceId }, { enabled: !!ws, retry: false })
   const top = useFolder(target, '', !!ws)
+  // A person's own workspace is always theirs to work in; a project's, for its Members and Admins (hq checks either way).
+  const mayWork = useMayWork(ws?.ownerType === 'project' ? ws.ownerId : null)
   const chosen = url.get('wfile')
   // Wide, the explorer opens on the README when there is one, as a repository's home page does.
   const readme = top.data?.find(e => !e.isDir && /^readme(\.md)?$/i.test(e.name))?.name ?? null
@@ -130,9 +134,12 @@ export function WorkspaceView({ workspaceId, siteLabel, connecting, onBack }: {
       {box}
       {connect}
       <GitLine target={target} className="mx-4 mt-3 rounded-xl border border-border-subtle" />
-      {wide ? (
-        <div className="mx-4 my-3 flex min-h-0 flex-1 overflow-hidden rounded-xl border border-border-subtle">{browser}</div>
-      ) : browser}
+      <UploadIntoFolder at={{ ...owner, workspaceId: ws.id, folder: '' }} mayWork={mayWork} offered={!file || !!(wide && !chosen)}
+        onUploaded={() => { void top.refetch() }} className="flex min-h-0 flex-1 flex-col" barClassName="px-4 pt-2">
+        {wide ? (
+          <div className="mx-4 my-3 flex min-h-0 flex-1 overflow-hidden rounded-xl border border-border-subtle">{browser}</div>
+        ) : browser}
+      </UploadIntoFolder>
     </div>
   )
 }

@@ -1,7 +1,8 @@
 /**
  * Who may read a conversation and who may speak in it (conversational experience spec, Where a conversation's
- * record lives), against the real test database: a person's or project's conversation is its opener's alone,
- * for every role; a project's needs them still on it; a closed one is read, not spoken in.
+ * record lives; adr-0209), against the real test database: a person's or project's conversation is read by its
+ * members alone, for every role; a member no longer on its project still reads it, and sees nothing of the project
+ * (members/reading.ts); a closed one is read, not spoken in.
  */
 import { describe, it, expect, vi } from 'vitest'
 import { prisma } from '../../test/db'
@@ -23,7 +24,7 @@ async function projectConversation(role: 'ADMIN' | 'MEMBER' | 'VIEWER' = 'MEMBER
   return { person, project, conversation }
 }
 
-describe("a person's own conversation @SC-942", () => {
+describe("a person's own conversation @SC-942 @SC-2281", () => {
   it('is read and spoken in by the person who opened it', async () => {
     const conversation = await createConversation()
     await expect(requireConversationReader(conversation.id, conversation.openedById)).resolves.toMatchObject({ id: conversation.id, home: 'PERSON' })
@@ -44,7 +45,7 @@ describe("a person's own conversation @SC-942", () => {
 })
 
 describe("a project's conversation @SC-942", () => {
-  it("is its opener's while they are on the project", async () => {
+  it("is its opener's, as its first member, while they are on the project", async () => {
     const { person, conversation } = await projectConversation()
     await expect(requireConversationSpeaker(conversation.id, person.id)).resolves.toMatchObject({ home: 'PROJECT' })
   })
@@ -56,9 +57,18 @@ describe("a project's conversation @SC-942", () => {
     await expect(requireConversationReader(conversation.id, projectAdmin.id)).rejects.toMatchObject({ statusCode: 404 })
   })
 
-  it('does not exist for its opener once they have left the project', async () => {
+  it('is still its member\'s once they have left the project, and is nobody else\'s', async () => {
     const { person, project, conversation } = await projectConversation()
     await prisma.projectMember.deleteMany({ where: { projectId: project.id, userId: person.id } })
+    await expect(requireConversationReader(conversation.id, person.id)).resolves.toMatchObject({ id: conversation.id })
+    const stillOnIt = await createUserWithRole('MEMBER')
+    await joinProjectAs(project.id, stillOnIt.id, 'MEMBER')
+    await expect(requireConversationReader(conversation.id, stillOnIt.id)).rejects.toMatchObject({ statusCode: 404 })
+  })
+
+  it('does not exist for its opener once their member row is gone', async () => {
+    const { person, conversation } = await projectConversation()
+    await prisma.conversationMember.deleteMany({ where: { conversationId: conversation.id } })
     await expect(requireConversationReader(conversation.id, person.id)).rejects.toMatchObject({ statusCode: 404 })
   })
 
@@ -107,10 +117,12 @@ describe('a project conversation closed with its project @SC-943', () => {
       .rejects.toMatchObject({ statusCode: 409, message: expect.stringContaining('its project was deleted') })
   })
 
-  it('closed for another reason, is not read by someone no longer on the project', async () => {
+  it('closed for another reason, is read and never spoken in by its member, and is not read by anyone else', async () => {
     const { person, project, conversation } = await projectConversation()
     await prisma.conversation.update({ where: { id: conversation.id }, data: { status: 'CLOSED', closedReason: 'LEFT_ORGANISATION' } })
     await prisma.projectMember.deleteMany({ where: { projectId: project.id, userId: person.id } })
-    await expect(requireConversationReader(conversation.id, person.id)).rejects.toMatchObject({ statusCode: 404 })
+    await expect(requireConversationReader(conversation.id, person.id)).resolves.toMatchObject({ id: conversation.id })
+    await expect(requireConversationSpeaker(conversation.id, person.id)).rejects.toMatchObject({ statusCode: 409 })
+    await expect(requireConversationReader(conversation.id, (await createUserWithRole('ADMIN')).id)).rejects.toMatchObject({ statusCode: 404 })
   })
 })

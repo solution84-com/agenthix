@@ -184,10 +184,11 @@ describe('reading conversations @SC-942', () => {
     const opener = ctx({ id: conversation.openedById })
 
     const page = await getConversationMessages({ conversationId: conversation.id, limit: 2 }, opener)
-    expect(page.messages.map(m => m.seq)).toEqual([3, 2])
+    expect(page.messages.map(m => m.body)).toEqual([{ text: '3' }, { text: '2' }])
     expect(page.hasMore).toBe(true)
-    const rest = await getConversationMessages({ conversationId: conversation.id, beforeSeq: 2, limit: 2 }, opener)
-    expect(rest).toMatchObject({ hasMore: false, messages: [{ seq: 1, body: { text: '1' } }] })
+    // A screen pages back from a message it was given, by its id; a view's number is the time it was written.
+    const rest = await getConversationMessages({ conversationId: conversation.id, before: page.messages[1]!.id, limit: 2 }, opener)
+    expect(rest).toMatchObject({ hasMore: false, messages: [{ body: { text: '1' } }] })
   })
 
   it("does not show anyone else's conversation", async () => {

@@ -2,7 +2,7 @@
  * Who may open which file hq keeps itself (adr-0153): decided when hq signs the ticket, since hq's relay serves the
  * file on that ticket alone. The rules are the ones the upload routes applied per request before they went:
  *
- * - a task attachment: a member of the task's project;
+ * - a task attachment: never any more — a task's files are its folder (adr-0204), so hq keeps none;
  * - an agent's, a person's or a team's picture: anyone signed in;
  * - the organisation's picture or cover: anyone signed in, and without a session only the current ones while the
  *   sign-in page shows the whole cover.
@@ -17,7 +17,6 @@ import path from 'node:path'
 import { prisma } from 'wasp/server'
 import { isUploadPath } from '@agenthix/core'
 import { getHqStorageRoot } from '../hqStoragePaths'
-import { requireProjectMember } from '../../projects/membership'
 
 export type UploadAccess = { ok: true; stat: Stats } | { ok: false; status: 401 | 404 }
 
@@ -41,17 +40,8 @@ export async function orgImageShownBeforeSignIn(filename: string): Promise<boole
 
 async function mayOpen(segments: string[], userId: string | null): Promise<boolean | 'unauthorized'> {
   const [first, second, third, fourth] = segments
-  if (first === 'files') {
-    if (!userId) return 'unauthorized'
-    const task = await prisma.task.findUnique({ where: { id: third }, select: { projectId: true } })
-    if (!task) return false
-    try {
-      await requireProjectMember(task.projectId, userId, "Opening this task's attachment")
-      return true
-    } catch {
-      return false
-    }
-  }
+  // A task attachment's path: hq keeps none since a task's files are its folder (adr-0204).
+  if (first === 'files') return userId ? false : 'unauthorized'
   if (first === 'org') {
     if (!PICTURE_NAME.test(third)) return userId ? false : 'unauthorized'
     return userId ? true : (await orgImageShownBeforeSignIn(third)) || 'unauthorized'
@@ -61,15 +51,10 @@ async function mayOpen(segments: string[], userId: string | null): Promise<boole
   return PICTURE_NAME.test(fourth)
 }
 
-/** Where hq keeps an upload on its disk: task attachments under `tasks/`, every other path as it reads (as the relay maps it). */
-function diskSegments(segments: string[]): string[] {
-  return segments[0] === 'files' ? ['tasks', ...segments.slice(2)] : segments
-}
-
 async function plainFileAt(segments: string[]): Promise<Stats | null> {
   try {
     const root = await fs.realpath(getHqStorageRoot())
-    const target = path.join(root, ...diskSegments(segments))
+    const target = path.join(root, ...segments)
     if ((await fs.realpath(target)) !== target) return null
     const stat = await fs.stat(target)
     return stat.isFile() ? stat : null

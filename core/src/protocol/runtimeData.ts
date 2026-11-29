@@ -114,7 +114,8 @@ export type RuntimeMethod = (typeof RUNTIME_METHODS)[keyof typeof RUNTIME_METHOD
 /** Single source for the session-type vocabulary — runtimeChannelMethods.ts's
  *  zod validator feeds from this array, so widening it here widens the
  *  validator too, without a second edit. */
-export const SESSION_TYPES = ['chat', 'task'] as const
+/** `answer`: an answering worker in an agent conversation (answeringRun.ts), added in site protocol 1.4. */
+export const SESSION_TYPES = ['chat', 'task', 'answer'] as const
 
 /** Session creation-time fields — written by hq, upserted verbatim by site (D3). */
 export type SessionSeed = {

@@ -61,6 +61,8 @@ export function factsOfAbout(about: Extract<FileAboutResult, { ok: true }>): Fil
   return {
     name: about.name, size: about.size, version: about.version, contentType: choice.contentType, kind: choice.kind,
     ...(choice.language ? { language: choice.language } : {}),
+    // What a comment's part is pinned to, from a site that gives it (1.3).
+    ...(about.fingerprint ? { fingerprint: about.fingerprint } : {}),
   }
 }
 

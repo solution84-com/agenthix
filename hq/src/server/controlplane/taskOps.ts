@@ -11,18 +11,16 @@
  * how to render an error.
  */
 import { prisma } from 'wasp/server'
-import { randomUUID } from 'node:crypto'
-import fs from 'node:fs/promises'
-import nodePath from 'node:path'
+import { LocationFileError, PLACE_UPLOAD_MAX_BYTES, placeFileNameProblem } from '@agenthix/core'
 import { ControlPlaneError, type CallerContext } from './types'
 import { actingAgentId } from './authorize'
 import { loadTaskScoped } from './taskScoped'
 import { projectsVisibleToRun } from './runProjectScope'
 import { readToolTask } from './taskToolShapes'
 import { taskCommentsForAgent } from '../../agents/taskCommentsForRun'
-import { getTaskAttachmentDir } from '../hqStoragePaths'
-import { attachmentFileNameProblem } from '../../shared/attachmentFileName'
-import { attachmentReference, taskReference } from '../../shared/taskReferences'
+import { referencePart, taskReference, writeTaskReference } from '../../shared/taskReferences'
+import { uploadFileOnSite } from '../../storage/placeUpload'
+import { SiteUnreachableError } from '../../storage/workspaceStore'
 import {
   listAgentTasks,
   getTask,
@@ -65,10 +63,7 @@ export async function getTaskDetailsOp(ctx: CallerContext, args: { taskId: strin
   const task = await withDisplayReason(await getTask(args.taskId))
   if (!task) throw new ControlPlaneError('not_found', `Task ${args.taskId} not found`)
   const taskKey = `${task.project.key}-${task.number}`
-  const [attachments, place, fieldValues] = await Promise.all([
-    prisma.taskAttachment.findMany({
-      where: { taskId: task.id }, orderBy: { createdAt: 'asc' }, select: { fileName: true, fileSizeBytes: true, label: true },
-    }),
+  const [place, fieldValues] = await Promise.all([
     readToolTask(task.id),
     taskFieldValues(task.id),
   ])
@@ -77,7 +72,7 @@ export async function getTaskDetailsOp(ctx: CallerContext, args: { taskId: strin
     : []
   const day = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null)
   return {
-    // What a reply writes to show the task to a person, as each attachment's reference below.
+    // What a reply writes to show the task to a person.
     taskId: task.id, taskKey, reference: taskReference(taskKey), title: task.title, description: task.description,
     priority: task.priority, projectId: task.projectId, assignedAgentId: task.assignedAgentId,
     // Where it is in the plan: its type and column, so its task state (adr-0174); what an agent is doing with it is
@@ -96,10 +91,11 @@ export async function getTaskDetailsOp(ctx: CallerContext, args: { taskId: strin
     milestone: task.milestone ? { milestoneId: task.milestone.id, name: task.milestone.name, date: day(task.milestone.date) } : null,
     // Every comment, oldest first: a run is opened with only those new since its last (spec §9).
     comments: await taskCommentsForAgent(args.taskId),
-    // Each attachment's reference is what a reply writes to show the file to a person; there is no address to write.
-    attachments: attachments.map(a => ({
-      name: a.fileName, sizeBytes: a.fileSizeBytes, label: a.label, reference: attachmentReference(taskKey, a.fileName),
-    })),
+    /**
+     * Always empty: a task's files are its folder (adr-0204), which its runs read directly.
+     * @deprecated since 0.2; stops working in 0.3. Nothing replaces it: list the task's folder.
+     */
+    attachments: [] as never[],
     source: 'local',
   }
 }
@@ -130,7 +126,7 @@ export async function tickSubtaskOp(): Promise<never> {
   throw new ControlPlaneError('invalid', 'tick_subtask is deprecated — use update_task instead.')
 }
 
-// ── attach_file ───────────────────────────────────────────────────────────────
+// ── attach_file (DEPRECATED) ─────────────────────────────────────────────────
 
 interface AttachFileArgs {
   agentId?: string
@@ -141,37 +137,40 @@ interface AttachFileArgs {
   label?: string
 }
 
-export async function attachFileOp(ctx: CallerContext, args: AttachFileArgs) {
-  // Confinement check MUST happen before any filesystem write — a fabricated
-  // taskId must 404 rather than land bytes for a task that doesn't exist.
-  //
-  // Membership, not role alone: the browser's own upload asks for it
-  // (projects/actions.ts), and a chat caller is a person's authority carried
-  // into a run, not a way past the rule that person is held to. Without it any
-  // signed-in person could attach a file to any task in the org, private
-  // projects included — which is why every task operation above now asks for
-  // the same thing.
+/** Where `attach_file` writes now: a folder of the task's own folder, where its runs work (adr-0204). */
+export const ATTACH_FILE_FOLDER = 'attachments'
+
+/**
+ * Deprecated (adr-0204): a task's files are its folder, and an agent writes a file there with its own tools and names
+ * it in a message. While it lives it writes the file into `tasks/<task>/attachments/` through the site's checked write,
+ * with no row, a taken name numbered; it answers the file's reference, `tasks/<key>/attachments/<name>`. `label` is
+ * ignored.
+ * @deprecated since 0.2; stops working in 0.3. Write the file in the task's folder instead.
+ */
+export async function attachFileOp(ctx: CallerContext, args: AttachFileArgs, write: typeof uploadFileOnSite = uploadFileOnSite) {
+  // Confinement check MUST happen before any write: a fabricated taskId must 404 rather than land bytes for a task
+  // that doesn't exist, and a person's authority carried into a run is no way past the rule that person is held to.
   const task = await loadTaskScoped(ctx, args.taskId, 'attach_file', 'work')
 
-  const nameProblem = attachmentFileNameProblem(args.filename)
+  const nameProblem = placeFileNameProblem(args.filename)
   if (nameProblem) throw new ControlPlaneError('invalid', nameProblem)
+  const bytes = Buffer.from(typeof args.content === 'string' ? args.content : '', 'utf-8')
+  if (bytes.length > PLACE_UPLOAD_MAX_BYTES) throw new ControlPlaneError('invalid', 'A file can be up to 10 MB.')
 
-  const uuid = randomUUID()
-  const dir = getTaskAttachmentDir(task.id, uuid)
-  await fs.mkdir(dir, { recursive: true })
-  const filePath = nodePath.join(dir, args.filename)
-  await fs.writeFile(filePath, args.content, 'utf-8')
-  const attachment = await prisma.taskAttachment.create({
-    data: { taskId: task.id, uuid, fileName: args.filename, label: args.label ?? null, fileSizeBytes: Buffer.byteLength(args.content, 'utf-8') },
-  })
-  const named = await prisma.task.findUniqueOrThrow({ where: { id: task.id }, select: { number: true, project: { select: { key: true } } } })
-
-  // No URL and no path: an agent carries a run capability, not a browser
-  // session, so a link would answer 401, and hq's disk path means nothing to it.
-  // The reference is what its reply writes to show the file to a person.
+  const named = await prisma.task.findUniqueOrThrow({ where: { id: task.id }, select: { number: true, projectId: true, project: { select: { key: true } } } })
+  let written: { name: string; path: string }
+  try {
+    written = await write({ ownerType: 'project', ownerId: named.projectId, workspaceId: null, taskId: task.id }, ATTACH_FILE_FOLDER, args.filename, bytes)
+  } catch (err) {
+    if (err instanceof SiteUnreachableError) throw new ControlPlaneError('unavailable', err.message)
+    if (err instanceof LocationFileError) throw new ControlPlaneError('invalid', `The task's folder couldn't take the file (${err.code}). Nothing was written.`)
+    throw err
+  }
+  // No URL and no path on hq's disk: the reference is what a reply writes to show the file to a person.
+  const key = `${named.project.key}-${named.number}`
   return {
-    success: true, attachmentId: attachment.id, fileName: args.filename,
-    reference: attachmentReference(`${named.project.key}-${named.number}`, args.filename),
+    success: true, fileName: written.name,
+    reference: writeTaskReference({ kind: 'working', task: key, path: written.path.split('/').map(referencePart).join('/') }),
   }
 }
 

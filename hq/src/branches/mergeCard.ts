@@ -22,6 +22,7 @@ import { sealJson, sealText } from '../conversations/sealing'
 import { lockWork, mergeBaseOf, refOfBranch, workOfBranch, type BranchWithCopies, type WorkOf } from './branchRows'
 import { siteCall } from './siteCalls'
 import { MERGE_CARD_TOOL, mergeCardKeyPrefix, type MergeCardArgs } from './mergeCardArgs'
+import { createOperation } from '../conversations/store/operations'
 
 export type MergeAskInput = {
   branch: BranchWithCopies
@@ -98,7 +99,7 @@ export async function askToMerge(input: MergeAskInput): Promise<MergeToolResult>
       select: { id: true },
     })
     if (waiting) return null
-    return tx.operation.create({
+    return createOperation(tx, {
       data: {
         conversationId, kind: 'TOOL', mode: 'BACKGROUND', toolName: MERGE_CARD_TOOL,
         idempotencyKey: `${mergeCardKeyPrefix(b.id)}${randomUUID()}`,

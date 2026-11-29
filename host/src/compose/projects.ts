@@ -1,6 +1,6 @@
 /**
  * The compose projects the host service writes into its state folder and runs (host-management spec §6): hq
- * (hq-db, hq-server, the relay from the version that has one, hq-web) and its default site (site-db, site). Every stored name comes from the recorded
+ * (hq-db, hq-server, the relay from the version that has one with the one-shot that makes its folders, hq-web) and its default site (site-db, site). Every stored name comes from the recorded
  * namespace; every image name from the branding module's `imageName`. Each image is the one install checked and
  * fetched (`images/images.ts`), fixed by its digest, and compose never fetches one itself (`pull_policy: never`).
  *
@@ -17,6 +17,7 @@ import { ipam, type InstallSubnets } from './subnets'
 import { installationLabels, type Installation } from '../state/installation'
 import { isLocalAddress } from '../install/address'
 import { hasPart } from '../images/partsOfVersion'
+import { relayStorageEnv, relayStorageVolumes, STORAGE_FOLDERS_SERVICE, storageFoldersService } from './relayStorage'
 
 /** Where the host service's state folder is on the machine, which bind mounts must name (the CLI runs inside). */
 export type MachinePaths = { state: string }
@@ -156,8 +157,9 @@ export function hqPortOf(installation: Installation): number {
 }
 
 /**
- * hq's relay (adr-0153) carries the bytes of every file a browser opens: a site's, and hq's own uploads, which it
- * reads from hq's storage volume mounted read-only. It dials hq-server on the private network, is reached by
+ * hq's relay (adr-0153) carries the bytes of every file a browser opens: a site's, and hq's own uploads and
+ * conversations' files, which it reads from the folders of hq's storage volume that hold them, each mounted read-only
+ * and nothing else of the volume (`relayStorage.ts`). It dials hq-server on the private network, is reached by
  * hq-web alone, and publishes nothing: hq-web sends it the tickets (on the files address, or under the bare
  * prefix on HQ's own) and the line sites dial.
  */
@@ -173,13 +175,16 @@ function relayService(names: InstallNames, hq: HqSettings, secrets: InstallSecre
       FILES_ORIGIN: hq.filesOrigin ?? '',
       PREVIEW_PATTERN: previewPatternOf(hq),
       RELAY_PORT: String(SERVICE_PORTS.relay.server),
-      HQ_UPLOADS_ROOT: '/hq-storage',
+      ...relayStorageEnv(),
       // A demo's relay serves every file as a download, so a visitor's upload never shows as a page.
       ...demoEnv(installation),
     },
-    volumes: ['storage:/hq-storage:ro'],
+    volumes: relayStorageVolumes('storage'),
     networks: ['internal'],
-    depends_on: ['hq-server'],
+    depends_on: {
+      'hq-server': { condition: 'service_started' },
+      [STORAGE_FOLDERS_SERVICE]: { condition: 'service_completed_successfully' },
+    },
     healthcheck: {
       test: ['CMD', 'node', '-e', `fetch('http://127.0.0.1:${SERVICE_PORTS.relay.server}/health').then(r => process.exit(r.status === 200 ? 0 : 1), () => process.exit(1))`],
       interval: '10s', timeout: '5s', retries: 5, start_period: '10s',
@@ -237,7 +242,10 @@ export function hqProject(
         restart: 'unless-stopped',
         labels: labels(names, 'hq', installation, hq.version),
       },
-      ...(relayed ? { relay: relayService(names, hq, secrets, installation) } : {}),
+      ...(relayed ? {
+        [STORAGE_FOLDERS_SERVICE]: storageFoldersService(names, image(hq, 'hq-server'), 'storage', labels(names, 'hq', installation, hq.version)),
+        relay: relayService(names, hq, secrets, installation),
+      } : {}),
       'hq-web': {
         image: image(hq, 'hq-web'),
         pull_policy: 'never',

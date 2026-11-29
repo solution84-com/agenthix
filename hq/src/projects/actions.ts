@@ -32,7 +32,7 @@ import { isOrgAdmin, requireProjectAdmin, requireMayWorkInProject, requireMayAss
 import { requireTaskAccess, requireAgentOnProject } from './resourceEntitlement'
 import { originByPerson, personQueuer } from './taskOnBehalfOf'
 import { checkedTaskWorkspace } from '../branches/taskWorkspace'
-import { askedToStart } from './taskQueueing'
+import { askedToStart, RUNNABLE_AGAIN } from './taskQueueing'
 import { rethrowLocationFileErrorAsHttp } from '../storage/httpErrors'
 import { findProjectStorageSite, removeProjectStorageOnSite } from './projectStorageRemoval'
 import { stopProjectRuns } from './projectRunStop'
@@ -43,7 +43,7 @@ import { sitesForProject } from '../sites/membershipEnding'
 import { closeProjectConversations, closeProjectSessions, declineWaitingInProject } from '../conversations/closing'
 import { notifyBoardsOfTasks } from './boardNotify'
 import { LOST_ACCESS_REASON } from './taskOnBehalfOf'
-import { LOST_ACCESS_RUN_REFUSAL } from '../agents/taskExecutionReasons'
+import { LOST_ACCESS_RUN_REFUSAL, WAITING_FOR_ANSWER_REASON, WAITING_FOR_ANSWER_RUN_REFUSAL } from '../agents/taskExecutionReasons'
 import { personActor } from './taskActivity'
 import { refuseRunOfEpic } from './epicRules'
 import { moveTask as moveTaskInPlan } from './taskColumnService'
@@ -224,6 +224,10 @@ export const runTask: RunTask<{ taskId: string }, void> = async ({ taskId }, con
   if (task.runState === 'RUN_BLOCKED' && task.runStateReason === LOST_ACCESS_REASON) {
     throw new HttpError(409, LOST_ACCESS_RUN_REFUSAL)
   }
+  // Its answer wakes it: a run started now would leave that answer with no run to take it.
+  if (task.runState === 'RUN_BLOCKED' && task.runStateReason === WAITING_FOR_ANSWER_REASON) {
+    throw new HttpError(409, WAITING_FOR_ANSWER_RUN_REFUSAL)
+  }
   const agent = await context.entities.Agent.findUnique({ where: { id: task.assignedAgentId } })
   if (!agent) throw new HttpError(404, 'Assigned agent not found')
   // TaskRunner.runTask claims a queued run, so put it in its agent's line first,
@@ -231,7 +235,7 @@ export const runTask: RunTask<{ taskId: string }, void> = async ({ taskId }, con
   // failed or blocked one, which running again clears (spec §6) — never over a
   // run already queued or going.
   const { count } = await context.entities.Task.updateMany({
-    where: { id: taskId, runState: { in: ['RUN_NONE', 'RUN_FAILED', 'RUN_BLOCKED'] } },
+    where: { id: taskId, ...RUNNABLE_AGAIN },
     data: askedToStart('person', personQueuer(context.user.id), 'queued by user'),
   })
   if (count === 0) throw new HttpError(409, 'A run of this task is already queued or under way')
@@ -308,4 +312,3 @@ export const addTaskComment: AddTaskComment<AddTaskCommentArgs, TaskCommentView>
 export { stopTask } from './stopTask'
 export { dismissTaskRun } from './dismissTaskRun'
 export { archiveTask, unarchiveTask } from './taskArchiveActions'
-export { uploadTaskAttachment } from './uploadTaskAttachment'

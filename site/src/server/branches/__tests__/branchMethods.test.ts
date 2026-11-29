@@ -43,9 +43,9 @@ import { AGENT, AUTHOR, COPY_A, COPY_B, sh, write } from './gitFixture'
 
 let root: string
 const workspace = { ownerType: 'project' as const, ownerId: 'p1', workspaceId: 'w1' }
-const wsDir = () => path.join(root, 'projects', 'p1', 'workspaces', 'w1')
+const wsDir = () => path.join(root, 'projects', 'p1', 'container', 'workspaces', 'w1')
 /** Where `main` lives once Git is on: the code space, outside the boundary (adr-0173). */
-const mainDir = () => path.join(root, 'code', 'projects', 'p1', 'w1')
+const mainDir = () => path.join(root, 'projects', 'p1', 'code', 'w1')
 const call = (method: string, params: unknown) => (channelMethods as unknown as Record<string, (p: unknown) => Promise<Record<string, unknown>>>)[method]!(params)
 
 beforeEach(async () => {
@@ -74,7 +74,7 @@ describe('turning Git on, then a branch from making to merging @SC-1726', () => 
     expect(made).toMatchObject({ branch: 'add-login-page', copyId: COPY_A, head: (init.version as { commit: string }).commit })
     expect(db.copies.get(COPY_A)).toMatchObject({ workspaceId: 'w1', branch: 'add-login-page' })
 
-    const copy = path.join(root, 'projects', 'p1', 'clones', COPY_A)
+    const copy = path.join(root, 'projects', 'p1', 'container', 'clones', COPY_A)
     write(copy, 'login.html', '<form></form>\n')
     const committed = await call('branch.commit', {
       workspace, copyId: COPY_A, branch: 'add-login-page', message: 'Add the login form', author: AGENT, onBehalfOf: AUTHOR, runId: 'run-1',
@@ -117,7 +117,7 @@ describe('turning Git on, then a branch from making to merging @SC-1726', () => 
 describe('branch.updateFromMain @SC-1727', () => {
   const update = (branch: string, copyId = COPY_B) =>
     call('branch.updateFromMain', { workspace, copyId, branch, author: AGENT, onBehalfOf: AUTHOR, runId: 'run-1' })
-  const copyOf = (id: string) => path.join(root, 'projects', 'p1', 'clones', id)
+  const copyOf = (id: string) => path.join(root, 'projects', 'p1', 'container', 'clones', id)
 
   it('merges main into the branch with the person named, brings it back, and reports clashes as the copy holds them', async () => {
     const init = await call('git.init', { workspace, author: AUTHOR })
@@ -181,7 +181,7 @@ describe('the site\'s own record of a copy decides, never the copy @SC-1724', ()
 
   it('a copy of another workspace is not this one\'s', async () => {
     db.workspaces.add('w2')
-    fs.mkdirSync(path.join(root, 'projects', 'p1', 'workspaces', 'w2'), { recursive: true })
+    fs.mkdirSync(path.join(root, 'projects', 'p1', 'container', 'workspaces', 'w2'), { recursive: true })
     const err = await call('branch.bringBack', { workspace: { ...workspace, workspaceId: 'w2' }, copyId: COPY_A, branch: 'add-login-page' }).catch((e: unknown) => e)
     expect((err as BranchWorkError).code).toBe('no_copy')
   })
@@ -194,7 +194,7 @@ describe('the site\'s own record of a copy decides, never the copy @SC-1724', ()
   })
 
   it('deleting a branch says how many commits are lost and removes its copy', async () => {
-    write(path.join(root, 'projects', 'p1', 'clones', COPY_A), 'a.txt', 'a\n')
+    write(path.join(root, 'projects', 'p1', 'container', 'clones', COPY_A), 'a.txt', 'a\n')
     await call('branch.commit', { workspace, copyId: COPY_A, branch: 'add-login-page', message: 'a', author: AGENT, onBehalfOf: null, runId: 'r' })
     expect(await call('branch.delete', { workspace, branch: 'add-login-page', copyId: COPY_A })).toEqual({ deleted: true, lostCommits: 1 })
     expect(db.copies.size).toBe(0)

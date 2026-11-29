@@ -29,7 +29,6 @@ function deps() {
       workspaceDir: (p, w) => `/root/projects/${p}/workspaces/${w}`,
       taskDir: (p, t) => `/root/projects/${p}/tasks/${t}`,
       knowledgePagesDir: o => `/root/knowledge/${o.ownerType}/${o.ownerId}/pages`,
-      artefactsDir: p => `/root/projects/${p}/artefacts`,
     },
     writeFile: async (file, content) => { written.set(file, content) },
     makeDir: async dir => { dirs.push(dir) },
@@ -146,11 +145,12 @@ describe('the site\'s part of the seed @SC-1991', () => {
     expect(written.get(`/root/projects/${web}/workspaces/${code.id}/README.md`)?.toString()).toContain('# Fernhill & Co website')
   })
 
-  it('writes an artefact in Website relaunch, and the organisation skill it was given there', async () => {
+  it("writes the launch-week checklist in Website relaunch's files, and the organisation skill it was given there; nothing in an artefacts folder", async () => {
     const { d, written } = deps()
     await seedFiles(seed, d)
     const web = seedIds(seed).projects.WEB
-    expect(written.get(`/root/projects/${web}/artefacts/launch-week-checklist.md`)?.toString()).toContain('# Launch week checklist')
+    expect(written.get(`/root/projects/${web}/files/launch-week-checklist.md`)?.toString()).toContain('# Launch week checklist')
+    expect([...written.keys()].some(k => k.includes('/artefacts/'))).toBe(false)
     expect(written.get(`/root/projects/${web}/files/.agents/skills/client-report-style/SKILL.md`)?.toString()).toContain('identity: ')
   })
 })

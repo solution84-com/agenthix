@@ -9,9 +9,9 @@ flowchart LR
     P["A person"] -->|"talks in"| PRJ["A project"]
     P -->|"talks in"| CHAT["Your space: their own"]
     PRJ --> PC["Conversations with the project's agents, in its storage"]
-    PRJ --> PT["Its sections: overview, conversations, tasks, boards, sprints, timeline, workroom, runs, routines, automation, files, artefacts, knowledge, workspaces, members, settings"]
+    PRJ --> PT["Its sections: overview, conversations, tasks, boards, sprints, timeline, workroom, runs, routines, automation, files, knowledge, workspaces, members, settings"]
     CHAT --> CC["Conversations with any agent, in the person's own storage"]
-    CHAT --> CT["Its sections: overview, conversations, tasks, boards, runs, routines, automation, files, artefacts, knowledge, workspaces, agents"]
+    CHAT --> CT["Its sections: overview, conversations, tasks, boards, runs, routines, automation, files, knowledge, workspaces, agents"]
 ```
 
 ## A conversation belongs to one place
@@ -23,38 +23,40 @@ Every conversation belongs to one place, fixed when it starts
 |---|---|---|
 | Started from | The dock's new conversation, with the project chosen | The dock's new conversation with your space chosen, Home, or an agent's page |
 | Works in | The project's storage, with the project's authority | The person's own storage |
-| Agents | Only the project's; another is refused when the conversation is created | Any agent in the organisation |
-| Who sees it | Only the person who started it ([ADR-0041](../../adr/adr-0041-chat-session-privacy.md)) | Only the person |
+| Agents | The project's agents, those assigned to it | Any agent in the organisation |
+| Who sees it | Its members: the person who started it and whoever they add ([ADR-0209](../../adr/adr-0209-a-conversation-has-its-own-members-and-admins-never-without-an-admin.md)) | Its members, the person alone to begin with |
 
-A conversation is never moved; one about another place is started there. Besides its own place, a conversation reaches
-the places its person adds to it, and no others
-([below](#the-places-a-conversation-reaches)); the conversation stays where it was started
-([conversations](../conversations/conversations.md#where-a-conversation-lives)).
+A place is the conversation's **home**: it decides where agents work when a request names no place, and who pays for talk,
+never who may join ([ADR-0208](../../adr/adr-0208-every-conversation-has-a-home-which-never-decides-who-may-join.md)). A
+conversation's admin can change its home; nothing already written moves. A conversation does not keep a list of other places:
+it reaches one when a person asks for work there ([below](#the-places-a-conversation-reaches)), and the conversation stays
+where it was started ([conversations](../conversations/conversations.md#where-a-conversation-lives)).
 A task has a third home, its own page, where its thread is shared with the project; a task's session is the agent's
 working record and is shared too ([sessions](../agents/sessions.md#a-tasks-session-is-shared)).
 
 ## The places a conversation reaches
 
-A place is a project, Your space included. A conversation starts with its own place. Its person can **add** other
-places to it, in the conversation's header (*Places: Your space · Website rebuild ✕ · + Add place…*; on a phone, "2 places"
-and a sheet), and the lead can only ask for one: it shows a card, *Add a place to this conversation: Shop*, and only
-the person's click adds it. Only places the person can open are offered, and one they lose access to drops out.
+A place is a project, Your space included. A conversation has no list of places to add to: the act that brings a place in is
+a person **asking for work there**. That work starts in the place for that person, if they are a member of it, the agent is
+assigned there and the tool is allowed there, and it is shown only to people who can access the place. A request that names
+no place runs in the conversation's home when the person can access it, and otherwise in their own space.
 
-| A conversation can, in a place it reaches | In any other place |
+| For a person's request in a place they can access | In a place they cannot |
 |---|---|
-| Search and read the place's [knowledge](../knowledge/knowledge.md), and start work there, each piece of work authorised for that place alone | Nothing; the lead is told the place is out of reach, and never answers as if it were empty |
+| Work starts there for them, with that place's authority alone; its results are read by whoever can access the place | Refused, in words ("you're not a member of Finance") |
 
-The organisation's knowledge and the platform guide are always in reach. The lead is told its places every turn, by the
-names the person sees: **Your space**, a project's name, or a personal project's own name. A worker, or a task's run,
-reaches the one place it works in. How this is built is in
-[the conversation layer](../../architecture/conversation-layer.md#a-conversations-places).
+What the lead itself searches and reads is limited to the places every reader of the part it answers in can access; the
+organisation's knowledge and the platform guide are always in reach. The lead is told, every turn, the place work runs in
+when none is named and the places the conversation has already used that the person can open, by the names the person sees:
+**Your space**, a project's name, or a personal project's own name. A worker, or a task's run, reaches the one place it works
+in. How this is built is in [the conversation layer](../../architecture/conversation-layer.md#a-conversations-places).
 
 ## The person's own place
 
 A person's own place is **Your space** and every [personal project](personal-projects.md) they make. Only they see
 them, agents work in them as the person, and the person's own Claude subscription serves Claude models there and
 nowhere else. Your space is the person's default personal project; any other personal project is a place of its own,
-like any project, and a conversation reaches it only when it is the conversation's place or the person adds it.
+like any project, and a conversation reaches it when it is the conversation's home or the person asks for work there.
 
 **Your space** is the person's default personal project, which every person has, together with their own storage,
 shown through the same screens as a project. It has its own entry, fixed at the top of the navigation under Chat, and the same
@@ -67,7 +69,7 @@ Your space or Chat.
 
 **A personal project** the person made is a place of its own at `/projects/KEY`, marked *Only you* in the Projects page
 under *Your personal projects*, in the project switcher and in the dock's list of places. It has the sections of Your
-space and a Settings, and its own storage, so its Files, Artefacts, Knowledge and Workspaces are its own and not the
+space and a Settings, and its own storage, so its Files, Knowledge and Workspaces are its own and not the
 person's. Its knowledge is at its own level, named after the project, and only Your space is `personal:`. Its conversations are listed in it, and only with the person's own choices (the person's list, not the
 project's).
 
@@ -81,8 +83,8 @@ Projects, the place's name and the section. The same model serves a project, you
 
 | Place | Sections, in this order |
 |---|---|
-| A project | Overview, Conversations, Tasks, Boards, Sprints, Timeline, Workroom, Runs, Routines, Automation, Workflows, Skills, Files, Artefacts, Knowledge, Workspaces, Members, GitHub, Vault, Settings |
-| Your space, and a personal project | Overview, Conversations, Tasks, Boards, Runs, Routines, Automation, Workflows, Skills, Files, Artefacts, Knowledge, Workspaces, Agents, Vault, Settings |
+| A project | Overview, Conversations, Tasks, Boards, Sprints, Timeline, Workroom, Runs, Routines, Automation, Workflows, Skills, Files, Knowledge, Workspaces, Members, GitHub, Vault, Settings |
+| Your space, and a personal project | Overview, Conversations, Tasks, Boards, Runs, Routines, Automation, Workflows, Skills, Files, Knowledge, Workspaces, Agents, Vault, Settings |
 | An agent's page | Overview, Conversations, Now, Projects, Runs, Usage, Your instructions, Memory, Your settings |
 
 The section is the address's `?tool=` (none opens Overview), so a link, a reload and Back return to it. On a medium
@@ -92,7 +94,7 @@ lists the sections. There is no reordering. A project's former page addresses (`
 
 **Overview** holds the place's **facts** — for a project: Lead, Site, Default agent, Product and Access — then **Members**
 as a row without a heading, then each section as a row with a short count or state, in groups: Tasks, Boards and (in a
-project) Sprints and Timeline; Workroom, Runs, Routines and Automation; Files, Artefacts, Knowledge and Workspaces; and a
+project) Sprints and Timeline; Workroom, Runs, Routines and Automation; Files, Knowledge and Workspaces; and a
 project's Settings. A row opens its section. **Conversations** is the list of the place's conversations; choosing one opens
 it in the dock.
 
@@ -145,7 +147,7 @@ Some facts about what a place holds, in a project:
 | Chat as a place | `hq/src/chat/` |
 | Personal projects: making, deleting, where a run works | `hq/src/projects/personalProject.ts`, `personalProjectActions.ts`, `projectService.ts` ([personal projects](personal-projects.md)) |
 | A conversation's place and a place's conversations | `hq/src/conversations/` ([conversations](../conversations/conversations.md)) |
-| A conversation's added places, and the header that lists them | `hq/src/conversations/places.ts`, `components/PlacesBar.tsx`, `components/SuggestPlaceCard.tsx` |
+| Where a conversation's work is admitted, and the places it has used | `hq/src/conversations/work/boundaries.ts`, `places.ts`, `placesUsed.ts` |
 | Lead, first agent as default, Stop all | `hq/src/projects/projectLead.ts`, `agentAssignment.ts`, `placeRunStop.ts` |
 | A project's Members view | `hq/src/projects/place/members/`, `hq/src/projects/place/teamRows.tsx` |
 | An agent's instructions in a place | `hq/src/agents/projectAgentQueries.ts`, `hq/src/storage/placeInstructions.ts` |
@@ -157,8 +159,8 @@ Some facts about what a place holds, in a project:
 ## Decisions behind this
 
 [ADR-0096](../../adr/adr-0096-a-conversation-belongs-to-a-place.md) (a conversation belongs to a place),
-[ADR-0152](../../adr/adr-0152-a-conversation-reaches-only-its-own-place-and-the-places-its-person-added.md) (a
-conversation reaches only its own place and the places its person added),
+[ADR-0207](../../adr/adr-0207-a-conversation-reaches-the-places-its-askers-can-access-contained-by-a-conversations-channel.md) (a
+conversation reaches the places its askers can access, contained by a channel),
 [ADR-0039](../../adr/adr-0039-files-and-workspaces.md) (a run's primary location),
 [ADR-0041](../../adr/adr-0041-chat-session-privacy.md) and
 [ADR-0077](../../adr/adr-0077-within-a-boundary-a-running-chat-is-visible-its-content-is-not.md) (a

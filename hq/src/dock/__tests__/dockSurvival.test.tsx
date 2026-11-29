@@ -53,6 +53,7 @@ vi.mock('wasp/client/operations', () => {
   const getProject = async () => null
   const getTask = async () => null
   return {
+  getFeatures: 'getFeatures',
     getDemoInfo: 'getDemoInfo',
     getConversation, getProject, getTask,
     getLastWrittenConversation: async () => null,

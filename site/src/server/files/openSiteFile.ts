@@ -3,7 +3,8 @@
  * same confinement as every read of that space:
  *
  *  - a place's file: `openInLocation`, which resolves links on both sides and refuses a real path outside the place;
- *  - an artefact: `openInOwnerFolder` on the owner's `artefacts/`, which refuses every link;
+ *  - an artefact (the deprecated `artefact` space): nothing, since the 0.2 layout has no `artefacts/` folder, so it is
+ *    answered as not found;
  *  - a knowledge page or kept version: `openKnowledgeForRead`, which refuses `..`, absolute names and every link;
  *  - a workspace's file at a commit (1.18): `openGitFile`, read from the workspace's repository by the commit helper,
  *    never from the folder, with its blob id as its version.
@@ -14,14 +15,13 @@
  *
  * A file with more than one hard link is refused as `linked` (the relay still answers a ticket for it as not found): a hard link is the same file as one somewhere else,
  * possibly outside the place, and no path check can tell which of its names is the real one. That refusal is for what
- * a person is shown: `location.readFile` and `location.readArtefact`, which hq reads for its own use through the same
- * containment, do not make it, and a hard link cannot leave the owner's folder an agent mounts, so they reach no
- * further than the agent could copy.
+ * a person is shown: `location.readFile`, which hq reads for its own use through the same containment, does not make
+ * it, and a hard link cannot leave the `container/` an agent mounts, so it reaches no further than the agent could copy.
  */
 import { constants as fsConstants, type Stats } from 'node:fs'
 import { LocationFileError, fileRefName, fileVersion, type SiteFileRef } from '@agenthix/core'
 import type { FileHandle } from '../../agents/runtime/containedFile'
-import { openInLocation, openInOwnerFolder } from '../storage/locationContainment'
+import { openInLocation } from '../storage/locationContainment'
 import { openKnowledgeForRead } from '../knowledge/knowledgeRead'
 import { isAtCommit, openGitFile } from './gitFiles'
 
@@ -40,7 +40,7 @@ async function openRef(ref: SiteFileRef, method: string): Promise<FileHandle> {
     case 'place':
       return (await openInLocation(ref.loc, method, ref.path, fsConstants.O_RDONLY)).handle
     case 'artefact':
-      return (await openInOwnerFolder(ref.owner, 'artefacts', method, ref.name, fsConstants.O_RDONLY)).handle
+      throw new LocationFileError('not_found', `${method} "${fileRefName(ref)}": there is no artefacts folder on this site`)
     case 'knowledge':
       return openKnowledgeForRead(method, ref.owner, ref.path, ref.versionId)
   }

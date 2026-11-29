@@ -32,7 +32,7 @@ provider. For an admin it links to **Manage organisation › AI**: see [the AI p
 ![A conversation with Kernel in Chat](https://github.com/solution84-com/agenthix/releases/download/v0.1.0/chat-conversation.png)
 
 Your conversation opens beside the page, on the right of the screen, where it stays as you move around HQ. It belongs
-to **Your space**, your own private place, outside any project. The bar at the top shows the agent's picture and name, with the conversation's title under the name: the agent names the conversation in a few words after its first reply, and until then it is **New conversation**. A long title is cut with **…**; rest the pointer on it to read it all, and rename it from **⋯**. On the right of the same bar, where the conversation lives and what else it reads are small stacked tiles (see [Places in a conversation](#places-in-a-conversation)), with **⋯** beside them. The thread runs under the message box, which floats over its foot; the last lines fade out above it, and a round **↓** appears just above the box when you have scrolled up. The agent answers as soon as it can; keep writing in the message box to reply, and select **Stop** (the button
+to **Your space**, your own private place, outside any project. The bar at the top shows the conversation's picture, its title and, under the title, where it is and with whom, such as **Your space · Kernel**. The agent names the conversation in a few words after its first reply, and until then it is **New conversation**. A long title is cut with **…**; rest the pointer on it to read it all, and rename it from **⋯**. The picture is made from the other people or agents in the conversation; in a direct chat with an agent, select it to open the agent's profile. **⋯** is on the right of the bar. The thread runs under the message box, which floats over its foot; the last lines fade out above it, and a round **↓** appears just above the box when you have scrolled up. The agent answers as soon as it can; keep writing in the message box to reply, and select **Stop** (the button
 at the right of the box while it answers) to stop it: the answer ends where it had reached and says **You stopped it
 here**. A message you send while the agent is still answering waits behind
 its reply, marked as waiting, with **Send now**, which stops the reply to answer you first, and **Cancel**; your
@@ -65,16 +65,21 @@ its reply, marked as waiting, with **Send now**, which stops the reply to answer
   plus when there is one) and, at the right, dictation and the send button. Rest the pointer on the send button to read
   *Send (Enter) · Shift+Enter for a new line*.
 - **Change the model:** select the model button in the message box. Type to search, or narrow the list by **Maker**,
-  **Provider** and **Price**. It starts with **Default**, the model the conversation talks on unless you pick one,
-  then the models grouped by maker, each with its price from **$** (low) to **$$$** (high). The model you pick is the
-  one the agent answers on and the one the work it starts for you runs on. A change applies to the next answer and the
+  **Provider** and **Price**. It starts with **Automatic**, where each agent answers on its own model, the agent's choice and then the organisation's default,
+  then the models grouped by maker, each with its price from **$** (low) to **$$$** (high). The model you pick is the one the agent
+  answers you on and the one the work it starts for you runs on. In a conversation with other people the pick is yours alone: see
+  [Which model answers](../projects/shared-conversations.md#which-model-answers). A change applies to the next answer and the
   next piece of work, not to work already running.
 - **Before the first message,** the box also lets you choose the agent. After it, a conversation keeps its agent; to
   talk to another, start a new conversation.
-- **The menu** (⋯) at the top holds **Rename**, **Summarise now**, **Show its runs**, **Keep it**, **Archive** and
-  **Delete…**, each with an icon. **Rename** is for anyone who can write in the conversation; it gives the conversation a
-  name of your own in place of the agent's. **Keep it** keeps the conversation out of archiving when it is idle.
-  **Archive** and **Delete…** are for the person who started the conversation. A long conversation is summarised for you as it grows: see
+- **The menu** (⋯) at the top holds **Over the page**, **Artefacts · n**, **Photos and files · n**, **Members**, **Rename**,
+  **Change home**, **Summarise now**, **Show its runs**, **Keep it**, **Archive** and **Delete…**, each with an icon.
+  **Artefacts** lists what the agent has made to show you (see [Artefacts](../projects/files-and-previews.md#artefacts)) and
+  **Photos and files** what people added (see [Files in conversations](../projects/files-in-conversations.md)). **Members**
+  shows who is in the conversation, and **Change home** moves it: see
+  [Conversations with other people](../projects/shared-conversations.md). **Rename** gives the conversation a name of your
+  own in place of the agent's. **Keep it** keeps the conversation out of archiving when it is idle. **Archive**, **Delete…**
+  and **Change home** are for the person who started the conversation, and any other admin it has. A long conversation is summarised for you as it grows: see
   [Long conversations](#long-conversations).
 
 **Chat** is the list for working through your conversations, newest first: those in **Your space** and in your
@@ -97,14 +102,14 @@ one you last wrote in, on this or any other device; if you have not written in o
 
 ![A conversation docked on the right while the Tasks page is open](https://github.com/solution84-com/agenthix/releases/download/v0.1.0/docked-conversation.png)
 
-A reply keeps arriving, and a voice call keeps going, while you move between pages. At the top of the conversation, a
-small label says where it lives: **Your space**, a project or a task. Select it to open that place on the page.
+A reply keeps arriving, and a voice call keeps going, while you move between pages. The line under the
+conversation's title says its **home**, where it lives: **Your space** or a project (see [Conversations with other
+people](../projects/shared-conversations.md#the-home)).
 
 To give the conversation the page's width, read in a centred column with the side bar still there, open the **⋯** menu
 at the top of the conversation and choose **Over the page**; there the same entry reads **Back beside the page**.
 Moving to another page puts it back beside the page, so it never hides where you went. On a phone the conversation is
-already the whole screen, so the entry is not shown, and while a file is open it is greyed, because the conversation
-stays beside the file.
+already the whole screen, so the entry is not shown.
 
 On the conversation's right is the chat's bar. From the top:
 
@@ -141,8 +146,7 @@ width on that browser. It is never narrower than the usual width, and never wide
 - **Medium windows** (768 to 1279 px) slide the conversation over the page, and from 1024 px a place's menu shows
   its sections as icons, with their names when you point at them; below that the side bar is behind the **☰** button.
   When you go to another page, the conversation is minimised to its bar, so you see where you went; select the chat
-  button at the top of the bar to bring it back. While a file is open in the file viewer, the conversation sits beside the file rather
-  than over it.
+  button at the top of the bar to bring it back. A file opens full screen, and **Chat** in its bar brings the conversation beside it.
 - **Narrow windows** (under 768 px, a phone) show the chat as one icon in the bar at the top, beside notifications,
   with the badge for everything waiting. Select it to show the conversation full screen; **⌄** at its top folds it
   away again. **⋮** at its top right opens the chat's menu from the bottom of the screen: **Conversations**, **New
@@ -154,17 +158,18 @@ Resizing the window never loses the conversation, its place in the thread or wha
 ## Start a new conversation
 
 Select **＋** in the chat's bar, or **Talk about** a project (or **Talk in your space**) in the bar at the top of a
-page. A new conversation opens over the one you were in, with the rest of the app dimmed. If no conversation was open,
-it fills the conversation's place instead, headed **New conversation**, with **Cancel** at its right.
+page. A new conversation fills the conversation's place, headed **New conversation**, with **Cancel** at its right.
+**Cancel** (or Esc) puts back the conversation you were in, as you left it. On a phone, over an open conversation, it
+opens as a sheet of its own.
 
 ![A new conversation in the dock, with the places to choose from and the project already chosen](https://github.com/solution84-com/agenthix/releases/download/v0.1.0/new-conversation-draft.png)
 
-The draft lists the places you can start in, under **You're here**, **Your space**, **Pinned** and **All projects**, with
-a search box at the top (**Find a place…**). The place you are on is already chosen, and the message box is ready, so
-usually you type and send. Only the chosen place shows a line about it: what it is and who can see what is said there.
-Above the box, a line says which agent leads the conversation and what it can use. To start somewhere else, select
-another place; searching narrows the list without moving your choice. The agent picker in the box lists the agents of the
-place you chose.
+The message box is ready at once, so usually you type and send. Above it are two rows. **With** shows who the conversation
+starts with, the agent you talked to last or, inside a project, that project's agent; **Add** puts in other agents or people,
+and **✕** on a chip takes one out. **Where** shows once an agent is in **With**: the conversation's home, your space unless you
+started in a project, which says *From Storefront: work goes there unless you say otherwise.* Select it to choose another
+place from a list headed **You're here**, **Pinned** and **All projects**, with **Find a place…** to search. The agent picker
+names the projects each agent works in. See [Conversations with other people](../projects/shared-conversations.md#start-with-people).
 
 Anything inside a project, such as a task, a board or a file, counts as that project: a conversation there is about the
 whole project.
@@ -177,33 +182,14 @@ To talk instead of typing, select the voice button at the right of the empty box
 chosen place with the chosen agent, opens, and voice starts at once, so what you say is its first message. The button
 is greyed when that agent cannot talk; select it to see why. See [Voice](../your-tools/phone-and-voice.md).
 
-## Places in a conversation
+## Where a conversation works
 
-A **place** is a project, **Your space** included. A conversation starts in one place, the one you started it in, and
-agents in it can read that place's knowledge, the organisation's knowledge and this guide. They cannot see any other
-place, even one you can open yourself, until you add it to the conversation. **Your space** is your default personal
-project; any other personal project is a place of its own, like any project.
-
-On the right of the bar at the top of the conversation, the places are small stacked tiles: where the conversation
-lives first, then what else it reads, two shown and **+1**, **+2** and so on for the rest. Rest the pointer on a tile to
-read the place's name. Select the tiles, or the **▾** beside them, to open the places by name; select a place's name to open that place in the page. On a phone the same list
-opens from the bottom of the screen. The conversation's own place comes first and cannot be removed.
-
-1. Open the places and select **Add a place**, then choose a place. Only places you can open are listed.
-2. Read the notice. It says that the agent will be able to read that place's knowledge and start work there, and that what
-   it finds can reach the other places in the conversation.
-3. Select **Add** and the place's name.
-
-To take a place out, select **✕** beside it. It takes effect from the next message; work already started there carries on.
-If you lose access to a place, it drops out of the conversation.
-
-An agent cannot add a place itself. When it needs one, a card appears in the conversation: **Add a place to this
-conversation**, with the place's name and the agent's reason. Select **Add** and the place's name to add it, or **Not now** to
-leave it. Only the person in the conversation sees these buttons. If a question is about a place that is not in the
-conversation, the agent says so and offers the card, rather than answering as if the place were empty.
-
-Anything an agent finds can go into what it writes or hands on in the same conversation, so add only places you are happy to
-have worked on together. See [Knowledge](../projects/knowledge.md#four-levels) for what each place's knowledge holds.
+A conversation has a **home**, a project or your own space, and agents work there unless you ask for another place. Asking for
+work in a project you can open runs it for you, with only the access you have there; the result shows to people who can open
+that project. Nothing is added to a conversation beforehand. What an agent reads in a conversation is limited to places everyone
+who reads that part can access. Agents in a conversation can read the knowledge of those places, the organisation's knowledge
+and this guide. If an agent is not in the project you ask about, a card offers the way in. See
+[Conversations with other people](../projects/shared-conversations.md) and [Knowledge](../projects/knowledge.md#four-levels).
 
 ## Your space
 
@@ -257,9 +243,9 @@ for you*; **Show** brings the card into view.
 - Select **Deny** to refuse. You can say why (the box says *Say why, if you like*), and the agent reads it.
 
 Once it is answered, the buttons go and the card says what happened, such as *You approved it · 06:31 PM*, or names who
-answered. The request is also in **Notifications** under **Needs you** until someone answers it. Only the person having
-the conversation can answer in a personal or project conversation. In a task's conversation, anyone who works in the
-project can; anyone else sees the card without its buttons.
+answered. The request is also in **Notifications** under **Needs you** until someone answers it. Only the person whose work it is can answer
+a request in a conversation. Others in it may stop that work in a part they read, but never answer for the person. In a task's
+conversation, anyone who works in the project can answer.
 
 You decide what needs approval for each agent: see [Permissions and approvals](../agents/permissions.md).
 

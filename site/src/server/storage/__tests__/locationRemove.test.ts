@@ -16,7 +16,7 @@ vi.mock('#db', () => ({ prisma: {} }))
 
 import { removeLocation, REMOVE_LOCATION_PARAMS_SHAPE } from '../locationRemove'
 import { channelMethods } from '../../hq/channelMethods'
-import { getCodeDir, getKnowledgeDir, locationDir, ownerDir } from '../paths'
+import { getCodeDir, getKnowledgeDir, locationDir, placeContainerDir, placeDir } from '../paths'
 
 let root: string
 let outside: string
@@ -24,11 +24,11 @@ const savedSiteRoot = process.env.SITE_ROOT
 
 const exists = (p: string) => fs.lstat(p).then(() => true, () => false)
 
+/** A project's place: its `container/` half, returned, with knowledge beside it (adr-0199). */
 async function seedProject(id: string) {
-  const owner = ownerDir('project', id)
+  const owner = placeContainerDir('project', id)
   await fs.mkdir(path.join(owner, 'files', 'history'), { recursive: true })
-  await fs.mkdir(path.join(owner, 'knowledge'), { recursive: true })
-  await fs.mkdir(path.join(owner, 'artefacts', 'set-1'), { recursive: true })
+  await fs.mkdir(path.join(getKnowledgeDir('project', id), 'pages'), { recursive: true })
   await fs.mkdir(path.join(owner, 'workspaces', 'ws-1'), { recursive: true })
   await fs.mkdir(path.join(owner, 'tasks', 't-1'), { recursive: true })
   await fs.writeFile(path.join(owner, 'files', 'ROADMAP.md'), '# roadmap\n')
@@ -61,13 +61,14 @@ afterEach(async () => {
 })
 
 describe('location.remove — a whole owner', () => {
-  it('deletes the owner\'s entire storage directory and says it did', async () => {
+  it('deletes the place\'s entire folder, its container/ half included, and says it did', async () => {
     const owner = await seedProject('proj-1')
     expect(await removeLocation({ loc: { ownerType: 'project', ownerId: 'proj-1' }, wholeOwner: true })).toEqual({ removed: true })
     expect(await exists(owner)).toBe(false)
+    expect(await exists(placeDir('project', 'proj-1'))).toBe(false)
   })
 
-  it('deletes the owner\'s knowledge too, which lives outside its folder @SC-1384', async () => {
+  it('deletes the owner\'s knowledge too, which sits beside container/ @SC-1384', async () => {
     await seedProject('proj-1')
     const knowledge = getKnowledgeDir('project', 'proj-1')
     await fs.mkdir(path.join(knowledge, 'pages', 'processes'), { recursive: true })
@@ -144,7 +145,8 @@ describe('location.remove — one location', () => {
     const owner = await seedProject('proj-1')
     await removeLocation({ loc: { ownerType: 'project', ownerId: 'proj-1' } })
     expect(await exists(locationDir({ ownerType: 'project', ownerId: 'proj-1' }))).toBe(false)
-    expect(await exists(path.join(owner, 'knowledge'))).toBe(true)
+    expect(await exists(getKnowledgeDir('project', 'proj-1'))).toBe(true)
+    expect(await exists(owner)).toBe(true)
     expect(await exists(path.join(owner, 'workspaces', 'ws-1', 'a.txt'))).toBe(true)
   })
 
@@ -162,7 +164,7 @@ describe('location.remove — it cannot delete outside the storage root or beyon
     const err = await refusalOf({ loc: { ownerType: 'project', ownerId }, wholeOwner: true })
     expect(err.code).toBe('invalid')
     // Nothing was touched: the projects directory and its one project are still there.
-    expect(await exists(path.join(ownerDir('project', 'proj-1'), 'files', 'ROADMAP.md'))).toBe(true)
+    expect(await exists(path.join(placeContainerDir('project', 'proj-1'), 'files', 'ROADMAP.md'))).toBe(true)
   })
 
   it.each(['.', '..', '../x', 'a/b'])('refuses %j as a workspace id, which would name the directory above it', async (workspaceId) => {
@@ -173,19 +175,29 @@ describe('location.remove — it cannot delete outside the storage root or beyon
   })
 
   it('refuses an owner directory that is a symlink pointing outside the root, leaving the target intact', async () => {
-    await fs.mkdir(path.dirname(ownerDir('project', 'linked')), { recursive: true })
-    await fs.symlink(outside, ownerDir('project', 'linked'))
+    await fs.mkdir(path.dirname(placeDir('project', 'linked')), { recursive: true })
+    await fs.symlink(outside, placeDir('project', 'linked'))
     const err = await refusalOf({ loc: { ownerType: 'project', ownerId: 'linked' }, wholeOwner: true })
     expect(err.code).toBe('outside')
     expect(await fs.readFile(path.join(outside, 'precious.txt'), 'utf8')).toBe('keep me')
   })
 
   it('refuses when the owner-kind directory itself is a symlink out of the root', async () => {
-    await fs.mkdir(path.join(outside, 'proj-9', 'files'), { recursive: true })
+    await fs.mkdir(path.join(outside, 'proj-9', 'container', 'files'), { recursive: true })
     await fs.symlink(outside, path.join(root, 'projects'))
     const err = await refusalOf({ loc: { ownerType: 'project', ownerId: 'proj-9' }, wholeOwner: true })
     expect(err.code).toBe('outside')
-    expect(await exists(path.join(outside, 'proj-9', 'files'))).toBe(true)
+    expect(await exists(path.join(outside, 'proj-9', 'container', 'files'))).toBe(true)
+  })
+
+  it("refuses a location whose container/ half is a link, though no run can make one there (adr-0199)", async () => {
+    const owner = await seedProject('proj-1')
+    await fs.rm(owner, { recursive: true })
+    await fs.mkdir(path.join(outside, 'files'), { recursive: true })
+    await fs.symlink(outside, owner)
+    const err = await refusalOf({ loc: { ownerType: 'project', ownerId: 'proj-1' } })
+    expect(err.code).toBe('outside')
+    expect(await exists(path.join(outside, 'files'))).toBe(true)
   })
 
   it('removes a link planted inside a location as a link, never following it to what it points at', async () => {
@@ -204,8 +216,8 @@ describe('location.remove — it cannot delete outside the storage root or beyon
   })
 
   it('never names a path on the site\'s disk in a refusal', async () => {
-    await fs.mkdir(path.dirname(ownerDir('project', 'linked')), { recursive: true })
-    await fs.symlink(outside, ownerDir('project', 'linked'))
+    await fs.mkdir(path.dirname(placeDir('project', 'linked')), { recursive: true })
+    await fs.symlink(outside, placeDir('project', 'linked'))
     const err = await refusalOf({ loc: { ownerType: 'project', ownerId: 'linked' }, wholeOwner: true })
     expect(err.message).not.toContain(root)
     expect(err.message).not.toContain(outside)

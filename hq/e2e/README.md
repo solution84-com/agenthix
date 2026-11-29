@@ -21,7 +21,7 @@ npm run e2e          # headless
 npm run e2e:ui       # Playwright UI mode (watch / debug)
 ```
 
-A spec that needs seeded data (`E2E_FILES_FOLDER`, `E2E_KNOWLEDGE_PROJECT_KEY`, `E2E_PLACES_*`) skips when its variable is
+A spec that needs seeded data (`E2E_FILES_FOLDER`, `E2E_KNOWLEDGE_PROJECT_KEY`, `E2E_PRIVATE_PROJECT_KEY`, `E2E_TASK_FILES_PROJECT_KEY`, `E2E_PLACES_*`) skips when its variable is
 missing. The full regression runs every seed first and sets `E2E_REQUIRE_SEEDED=1`, and then a missing variable fails the
 spec instead (`fixtures/seeded.ts`).
 
@@ -57,7 +57,15 @@ E2E_CLIENT_URL=<hq's web address> E2E_SERVER_URL=<hq's server address> npm run e
 | `fileLinks.spec.ts` | A file's stable link: Copy link gives the place's address with the file and opens it in place; a gone file says so with its folder; a place someone can't see answers its usual "not found" without the file's name; uses the same seeded files as `filesFrame.spec.ts` | Reads the administrator's seeded Files |
 | `workspaceView.spec.ts` | The full-screen workspace view: no HQ navigation, Live preview kept stopped, main's versions and Deploy…, a branch's changes and its diff, the Merge dialog's clash, a Viewer's disabled actions, a workspace without Git, and the laptop, tablet and phone widths; opens a real workspace (`E2E_WORKSPACE_ID`, skips without it) and answers the branch operations itself | No |
 | `conversationPhotos.spec.ts` | Photos and files in a conversation: ＋ › Photo or file adds a picture to the tray, sending keeps it in the place's *Shared in conversations* and shows it in the message, the stand-in model sees it; a provider refusing the picture is asked again without it and the message says so; needs a site answering for the administrator's own space | Yes, writes into the administrator's own Files |
-| `conversationPlaces.spec.ts` | A conversation's places: the header's tiles, Add a place with its notice, the cross, the lead's card, the phone sheet; needs `E2E_PLACES_CONVERSATION_ID` and `E2E_PLACES_PROJECT_NAME` from the same seed | Yes |
+| `attachments.spec.ts` | A conversation's photos and files: a photo and a text file added with ＋, sent, shown and opened in the full-screen view; a file too large and one of a kind not taken refused, saying why; a thumbnail hq's relay can't serve, with Try again; Upload in a task's Files tab (needs `E2E_TASK_FILES_PROJECT_KEY` from `fixtures/seed-e2e-knowledge.mjs`); a message's file's ⋯, Photos and files from the conversation's ⋯, Copy to… with its folder picker and *Open in <place>* (a site answering for the administrator's own space), a refused Copy to… and a failed Download made on purpose; talks on the stand-in model, and reads through the development relay | Yes, writes into hq's conversation store, the administrator's own Files and the task's folder |
+| `artefacts.spec.ts` | Artefacts, made present by `fixtures/conversationRecords.ts` (the record and its files written through hq's store, no model or site): the card, the view by its own address, a page drawn inside the platform's wrapper with its own scripts run and a link out asked first, Chat pinned to the conversation, the dock still hearing the conversation after the view closes (stand-in model), the conversation's list with Delete, Recently deleted and Restore, Your artefacts, Copy to… (a site for the administrator's own space), and four failures made on purpose. Runs on hq's machine with hq's `.env.server`, and needs the development relay | Yes, writes conversations and artefacts into hq's database and conversation store, and copies into the administrator's own Files |
+| `comments.spec.ts` | Comments on a place's file: Comments mode of the full-screen view on a Markdown file, ＋ Add on a block, its pin, a thread with a reply, two comments at one spot as one pin with a count, Resolve, Open and Resolved, Escape; Mention with its chip in the box and in the sent message, the chip opening the comment, and a reply from the thread going to that conversation (stand-in model). Writes its files into the site's storage (`fixtures/placeFiles.ts`, `SITE_ROOT`) | Yes, files in the administrator's own Files (`e2e-comments/`), comments, conversations |
+| `commentsParts.spec.ts` | Comments on each kind of part: a table's cell, row and column, whose pins stay with their rows when sorted; a page artefact's heading picked inside the page and marked so, a link not followed while picking and asked for after Cancel; a place's file changed while open, said in the panel with no pins until *Show the new version* | Yes, as above, and an artefact |
+| `conversationMembers.spec.ts` | The header every conversation shares, Members and adding someone: the starter is its admin and adds a person, *Agents answer only when mentioned*, a conversation of people only, Make admin and Remove, and an add and a Make admin that do not reach hq | Yes, conversations and members |
+| `conversationParts.spec.ts` | A conversation two people are in (the collaboration spec's *One timeline*): who can read what is typed; work in a project the operator is not in (`E2E_PRIVATE_PROJECT_KEY`, records from `fixtures/partRecords.ts`) as a marked block with *Reply in* for the administrator and one line in place of the answer for the operator; Share for a message and for an artefact, and a share that fails; the Add warning and the newcomer's line; the Only you block's memory note; a place lost while open; live voice refused with two people | Yes, conversations, channels, shares and a project per run for the lost place |
+| `collaborationFinding.spec.ts` | Finding a conversation by where it worked: a project's Conversations tab, a pinned project's list in the chat's right nav (it pins the project for the administrator), New conversation's *With* and *Where*, and the way-in card | Yes, conversations, and a pin |
+| `agentConversations.spec.ts` | Agent conversations on a task's page (a held answer's card, its line for anyone else, a failed ask, a refused *Let it in*) and *My agent conversations*; hq's answers are given in the browser, on the first task of `E2E_TASK_FILES_PROJECT_KEY` | No |
+| `taskSteer.spec.ts` | Steer on a task whose run hq holds as going: the box beside Stop, a refusal with hq's reason, and no Steer for a Viewer; no site runs it, so the main path's delivery is answered in the browser (delivery itself is the cross-app and site container suites') | A task per test, put back to no run |
 | `install/walkthrough.spec.ts` | HQ as installed, run by `scripts/install-test/run.sh` — see below | On the test's own install |
 
 The canary is deliberately **read-only** so it needs no test-data setup. It
@@ -90,8 +98,17 @@ runs its tests in one worker, in order, with the feature's hidden-while-off test
 `withFeatureOff(flag, test => { … })`, so they hold in the run with every flag on too. A group's test opens its own page:
 the file's own `beforeEach` runs before the group switches the flag, so a page it opened shows the flag as it was.
 
-A failing test in the group of a flag at experimental is recorded and reported as skipped; the run's end lists it under
+A group holds its flag while each of its tests runs (a folder in the machine's temporary folder, per hq), so a group of
+the same flag in another file waits rather than switching it under the first; groups nest, a test inside two holding
+both. A failing test in the group of a flag at experimental is recorded and reported as skipped, with a screenshot of
+the page as it failed in its output folder (`experimental-failure.png`); the run's end lists it under
 *Experimental failures*. The full regression's extra run seeds with `TEST_ALL_FEATURES=1`, which switches every flag on.
+A test whose screens follow a flag it does not switch calls `holdFeature(flag)` in its `describe`, outside any group:
+it holds that flag as the run set it and says whether it is on, so the test looks for the screen that flag gives. Holds
+are taken outermost first, so two files never wait on each other.
+
+A timed-out test in an experimental group is recorded but still fails (a timeout can't be turned into a skip), and
+Playwright names every test of such a group by `fixtures/withFeature.ts`'s line, so a rerun by file and line finds none.
 
 ## At an address that is not secure (the `not-secure` project)
 

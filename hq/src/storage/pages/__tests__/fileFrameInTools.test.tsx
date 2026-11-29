@@ -35,6 +35,8 @@ vi.mock('react-router', async () => {
 })
 vi.mock('../filesToolData', async () => (await import('./filesToolsTestKit')).data)
 vi.mock('wasp/client/operations', async () => (await import('./filesToolsTestKit')).opened)
+vi.mock('../../../features/useFeature', () => ({ useFeature: () => false }))
+vi.mock('../../../shared/hooks/useMayWork', () => ({ useMayWork: () => true }))
 vi.mock('../BackupLine', () => ({ BackupLine: () => <div data-testid="backup" />, repoName: (u: string) => u.replace('https://github.com/', '') }))
 vi.mock('../../../shared/components/NoExecutionSiteNotice', () => ({ NoExecutionSiteNotice: () => null, useNoExecutionSite: () => false }))
 

@@ -1,6 +1,6 @@
 /** Everything the Files tools read, behind one module (every screen reviewed spec §3). */
 import {
-  useQuery, listLocationFiles, getMyStorage, listArtefacts, listKnowledgePages,
+  useQuery, listLocationFiles, getMyStorage, listKnowledgePages,
 } from 'wasp/client/operations'
 import type { SiteSilence } from '@agenthix/core'
 import type { ListedEntry } from '@agenthix/ui/projects'
@@ -29,11 +29,6 @@ export interface Read<T> {
 export function useFolder(target: Target, subPath: string, enabled = true): Read<ListedEntry[]> {
   const { data, isLoading, error, dataUpdatedAt, refetch } = useQuery(listLocationFiles, { target, subPath: subPath || undefined }, { enabled, retry: siteReadRetry })
   return { data: data?.entries as ListedEntry[] | undefined, isLoading, error, dataUpdatedAt, refetch }
-}
-
-export function useArtefacts(owner: Owner, enabled = true): Read<ListedEntry[]> {
-  const { data, isLoading, error, dataUpdatedAt, refetch } = useQuery(listArtefacts, { ownerType: owner.ownerType, ownerId: owner.ownerId }, { enabled, retry: siteReadRetry })
-  return { data: data?.entries.map(e => ({ ...e, isDir: false })), isLoading, error, dataUpdatedAt, refetch }
 }
 
 /** The pages of a place's knowledge, for the count beside the tool's name; the tool itself reads the whole list. */

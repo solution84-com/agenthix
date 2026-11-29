@@ -20,7 +20,7 @@ vi.mock('../../sites/channel', async () => {
 
 import { storeContent } from '../../assets/content'
 import { listConversationSkillsQuery, listStartSkillsQuery } from '../listConversationSkills'
-import { createAgent, createConversation, createProject, createSession, createUserWithRole, joinProjectAs } from '../../test/factories'
+import { addMember, createAgent, createConversation, createProject, createSession, createUserWithRole, joinProjectAs } from '../../test/factories'
 
 const F = 'f'.repeat(64)
 const ctx = (user?: { id: string }) => ({ user })
@@ -124,7 +124,16 @@ describe('the / picker\'s skills @SC-1656', () => {
     expect(skills.map(s => s.source)).toEqual(['every-agent'])
   })
 
-  it('is refused to anyone but the conversation\'s own person, and writes nothing', async () => {
+  it('lists a member who is not its opener their own list, and no workspace hint from others\' work', async () => {
+    await installed('code-review', { givenToAll: true })
+    const conversation = await createConversation({ openedById: person.id, agentId: agent.id })
+    const mia = await createUserWithRole('MEMBER')
+    await addMember(conversation.id, mia.id)
+    const { skills } = await listConversationSkillsQuery({ conversationId: conversation.id }, ctx(mia))
+    expect(skills.map(s => s.name)).toContain('org-code-review')
+  })
+
+  it('is refused to anyone not in the conversation, and writes nothing', async () => {
     await installed('code-review', { givenToAll: true })
     const conversation = await createConversation({ openedById: person.id, agentId: agent.id })
     const stranger = await createUserWithRole('MEMBER')

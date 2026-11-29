@@ -191,6 +191,21 @@ describe('the box grows with its text @SC-1007', () => {
   })
 })
 
+describe('row two never lets a chip run under Dictate and voice', () => {
+  it('puts To: and the model in a part of the row that gives way, the model last, the buttons outside it', () => {
+    box({ to: <button aria-label="Who this goes to: Storefront only">To: Storefront only</button>, model: <button aria-label="Model">Automatic</button> })
+    const choices = screen.getByTestId('message-choices')
+    expect(choices.className).toMatch(/\bmin-w-0\b/)
+    expect(choices.className).toMatch(/\bflex-1\b/)
+    expect(choices.contains(screen.getByRole('button', { name: 'Model' }))).toBe(true)
+    expect(choices.contains(screen.getByRole('button', { name: /Who this goes to/ }))).toBe(true)
+    expect(choices.contains(screen.getByRole('button', { name: 'Dictate' }))).toBe(false)
+    expect(choices.contains(screen.getByRole('button', { name: 'Start voice' }))).toBe(false)
+    // The model keeps a width of its own however long To: is; To: is cut short instead.
+    expect(screen.getByRole('button', { name: 'Model' }).parentElement!.className).toMatch(/min-w-\[4\.5rem\]/)
+  })
+})
+
 describe('the box is always two rows @SC-1007', () => {
   it('has what is typed in row one and the buttons in row two, however long the text', () => {
     box()

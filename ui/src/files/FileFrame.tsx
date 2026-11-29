@@ -8,6 +8,7 @@ import {
 } from './frameStates'
 import { defaultRegistry, type RendererRegistry } from './registry'
 import { RendererHost } from './RendererHost'
+import type { RendererComments } from './comments/rendererComments'
 
 export interface FileFrameProps {
   /** hq's open answer; undefined while it is being asked for. */
@@ -41,6 +42,8 @@ export interface FileFrameProps {
   /** Opens the file in its place's Files tool (a file opened where it was mentioned). */
   onShowInFiles?: () => void
   onFullScreen?: () => void
+  /** *Comments · n* in the header: the file opened full screen in Comments mode. */
+  commentsButton?: { count: number; onOpen: () => void }
   /** ✕ in the header: closing returns to the same page (full screen back to the viewer). */
   onClose?: () => void
   /** "Ask the agent" on a file that can't be opened: puts the request in the chat's message box for the person to send. */
@@ -51,6 +54,8 @@ export interface FileFrameProps {
   onOpen?: () => void
   /** What an admin can do, drawn under a state's words: a link to how to set up a files address or a relay. */
   adminHint?: (state: FrameStateId) => ReactNode
+  /** Comments mode on the opened file, given to a renderer that takes comments (its entry's `comments`). */
+  comments?: RendererComments
 }
 
 function menuItems(props: FileFrameProps): OverflowItem[] {
@@ -91,7 +96,7 @@ function FrameForView({ view, ...props }: FileFrameProps & { view: FrameView }) 
   const mode = props.mode ?? 'opened'
   const line = factsLine(facts, props.changed, kindFact)
   const renderer = view.phase === 'render' && !notice ? (
-    <RendererHost renderer={view.renderer} facts={view.facts} link={view.previewLink} mode={mode} onReport={onReport} onFact={onFact} />
+    <RendererHost renderer={view.renderer} facts={view.facts} link={view.previewLink} mode={mode} onReport={onReport} onFact={onFact} comments={mode === 'opened' ? props.comments : undefined} />
   ) : null
 
   if (mode === 'embedded') {
@@ -110,7 +115,7 @@ function FrameForView({ view, ...props }: FileFrameProps & { view: FrameView }) 
     <div className={props.grow ? 'min-w-0' : 'flex h-full min-h-0 min-w-0 flex-1 flex-col'} data-testid="file-frame">
       <FrameHeader
         title={title} breadcrumb={props.breadcrumb} back={props.back} folderToggle={props.folderToggle}
-        downloadLink={downloadLink} onFullScreen={props.onFullScreen} menu={menuItems(props)} onClose={props.onClose}
+        downloadLink={downloadLink} onFullScreen={props.onFullScreen} commentsButton={props.commentsButton} menu={menuItems(props)} onClose={props.onClose}
         notice={props.notice}
       />
       {statusLine && (

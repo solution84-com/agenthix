@@ -38,57 +38,110 @@ replaced by a fresh session between briefs, never during one ([long conversation
 
 ## Where a conversation lives
 
-A conversation has one **home**, fixed when it starts, which decides who reads it, who speaks in it and which billing profile its cost belongs to:
+A conversation has one **home**, which decides three things and nothing else: where agents work when a request names no
+place, which billing profile pays for the lead's and the agents' replies (each attributed to the person asked), and where its
+artefacts are listed. A home is a person's own space or a project, an admin may change it, and a task's conversation is
+homed in its task's project. **The home never decides who may join.**
 
-| Home | Read and spoken in by | Cost belongs to | Listed in |
+| Home | Read and spoken in by | Cost of talk belongs to | Listed in |
 |---|---|---|---|
-| **A person's own space** (Chat) | The person who opened it, alone | The organisation's default billing profile | Chat |
-| **A project** | The person who opened it, alone (a Viewer of the project who opened one reads it but cannot speak) | The project's billing profile | The project's conversations |
+| **A person's own space** (Chat) | Its members: the person who opened it, and anyone they add | The organisation's default billing profile | Chat |
+| **A project** | Its members, whatever their role in the project (a Viewer of the project who is a member reads but cannot speak) | The project's billing profile | The project's conversations |
 | **A task** | The team: anyone who can see the task reads it; anyone who works in the project speaks | The project's billing profile | The task's page, and a mark on the task's card on the board |
 
-A personal or project conversation is private to the person who opened it, administrators included
-([ADR-0041](../../adr/adr-0041-chat-session-privacy.md)); hq decides it from the home before reading anything. It keeps
-its agent for its life; talking to another agent is a new conversation. Which agent a new one starts with is the
-person's **primary agent** (**Kernel** to begin with, changed in Settings); a picker offers the others the home allows.
-One starts from the message box of Chat, a project or Home; from one of Home's first suggestions, with the built-in
-agent in the person's own space; or from an agent's page, with that agent in the person's own space. *New
-conversation* on an agent's card or on the Agents screen opens the box of the place the person is in (Chat
-elsewhere) with that agent picked.
+A personal or project conversation is read only by its **members**, administrators of the organisation or the project
+included; anyone else is told it does not exist ([ADR-0041](../../adr/adr-0041-chat-session-privacy.md),
+[ADR-0209](../../adr/adr-0209-a-conversation-has-its-own-members-and-admins-never-without-an-admin.md)); hq decides it before reading anything. Anyone in the
+organisation can be added to any conversation; an agent joins only where it can answer in the home (any agent in a person's
+own space, one assigned to the project in a project). A conversation with one person in it reads and behaves
+as a chat always did.
+
+Which agent a new conversation starts with is the person's **primary agent** (**Kernel** to begin with, changed in
+Settings); a picker offers the others the home allows, and the person can start it **With** other people, or with people
+only, which is homed in their own space and runs no agent until one joins. One starts from the message box of Chat, a
+project or Home; from one of Home's first suggestions, with the built-in agent in the person's own space; or from an
+agent's page, with that agent in the person's own space. *New conversation* on an agent's card or on the Agents screen opens
+the box of the place the person is in (Chat elsewhere) with that agent picked.
 
 A person has one conversation open at a time, and it is shown in the **dock**, docked on the right of every page, not on the page of its place: moving about hq never closes or changes it, and a new one begins as a draft in the dock, with the list of places to choose from ([places](../projects/places.md#the-docked-conversation)). Where it is shown does not change the place it belongs to.
 
 The home is where the lead reads directly (the place's tasks, board and knowledge), with that place's authority.
 
+### Members and admins
+
+**Members** shows who is in a conversation, people and agents. Any member adds a person (**Add people**) or an agent, and
+mentioning an agent in the main conversation adds it where it can answer in the home. When work is refused because the agent is not in the project the person asks in,
+hq shows a card, to a person who may start work there, that assigns the agent to it. Only an **admin** removes someone else
+or makes someone an admin (**Make admin**); an agent is a member that answers and is never an admin. A conversation is never
+without an admin: when the last one leaves, the longest-standing person still in the organisation becomes one. **Leave**
+removes the person; the last person to leave deletes the conversation, after a confirmation that says so. An admin can
+**Change home**: nothing already written moves, so nobody gains the old home's records or loses their own. Adding a person
+who cannot read some of what is already there warns the adder first (naming only the places the adder can access), and the newcomer is told once, in their own Private
+channel, that earlier messages are not shown to them, without a count or any name they may not already know.
+
+An admin can also turn on **Agents answer only when mentioned**; with it on, an agent answers a message only when it is
+named in it, or when only one person reads the part (below).
+
+### Parts, channels and who reads what
+
+Every message, result and file records the places its content came from, and **a person reads a record only if they can
+access every one of those places**, checked at every read. When everyone in the conversation can access them, the record is
+in the **main conversation**, where everyone reads it: what people say to each other, plain talk, shared items, and work
+from places every member can access. When someone cannot, hq writes it in the **channel** of a place they cannot access,
+opened the first time it is needed, and only members who can access that place read it. A reader sees a channel's messages
+in the one timeline, in a block marked, for example, *Payments only*; a member who cannot access Payments sees a person's
+own request in the main conversation, and one line saying the answer is in Payments and who can see it, and nothing of the
+work. A conversation that has no such place has no channels, and looks and behaves as one thread.
+
+A person's own space is their **Private channel**, marked **Only you**: only that person and the agents answering them read
+it. It is where work in their own space lands, and where hq offers a memory that matches: **Use it here** shares it in the main
+conversation as their own message, **Not now** leaves it. A person's memory is used only where they are the only reader: a
+conversation with no other person, or their own Private channel. In a conversation of several, no worker is given it, and a memory
+reaches the main conversation only by that choice.
+
+**Share** is the only way from a channel into the main conversation, and it is a person's act. **Share…**, offered on a
+message in a block, shows a preview that names who will see it, including people who cannot access where it came from, and
+only then posts it under the sharer's own name, labelled with where it came from. Only the words cross (an agent's or a
+person's text, a result card's title and summary); a link back, files, comments and the source's number or time stay behind.
+Sharing an artefact copies its files into a snapshot that does not follow later changes. A share is not a request: no agent
+acts on it, and agents have no Share. **Copy to…** writes a copy into the item's own place, and an agent's copy goes there
+too.
+
+### Which agent answers
+
+A message that mentions an agent goes straight to it. Where only one person reads the part, every message goes to the
+conversation's agent, as it always did. Otherwise **the lead** decides, on a light model, which of the conversation's agents
+should answer: none, one, or several, which then answer one after another in the main conversation (in a channel, only the
+first). If it cannot decide, the conversation's own agent answers, so a message is never left unanswered by a fault. A
+conversation of people only has no agent and runs no model. A person who leaves is answered no more: their messages still
+waiting are set aside, and work started for them stops.
+
+### Someone else's run
+
+Any member who may start runs may **stop, steer, approve or deny** a teammate's task run, from the run or the task's page.
+**Steer** sends a person's message into a run that is going; the run stays its starter's, and it works for a run on the Claude
+harness. Each act is recorded under the person's name in the task's conversation, and a worker of a conversation stopped by
+someone other than its person is recorded beside it.
+
 ### A conversation's places
 
-A conversation reaches its **own place** and the places its person has **added**. It also always reaches the
-organisation's knowledge and the platform guide. It reaches no other place, even one the person belongs to.
+A conversation keeps **no list of places**. Reaching a place is something a person asks for, one request at a time, and
+the request is checked against that person:
 
-| | What the lead can do |
-|---|---|
-| **Its own place** | Read and search the place's knowledge, and start work in it |
-| **A place the person added** | The same: search and read that place's knowledge, and start work there |
-| **Any other place** | Nothing. It is out of reach, and the lead is told so: finding nothing in it does not mean it is empty |
-
-Only the person adds a place, with *Add place…* in the conversation's header (a project they can open, or another
-personal project of theirs), and they can remove it again; removing takes effect from the next turn, and work already
-started there carries on. Adding asks once, and says what it allows: the lead will be able to read that place's
-knowledge and start work there, and what it finds can reach the other places in the conversation. When the lead needs
-a place the conversation does not hold, it cannot add it: it calls `suggest_place`, which leaves a card in the thread
-(*Add a place to this conversation: Shop*, with *Not now* and *Add Shop*), and only the person's click adds the place.
-A place the person cannot open is never suggested. A task's conversation works only in its task's project and has no places to add. The person's access is checked when the place is added and on every
-turn, and a place they lose access to drops out of the conversation.
-
-The lead is told its places at the start of every turn, by the names the person sees: the conversation's places (**Your
-space** for the person's default personal project, any other personal project by its own name), that the
-organisation's knowledge and the platform guide are always in reach, and that anything in another place is out of
-reach until the person adds it. A search that finds nothing names the places it searched.
-
-**Work may be commissioned only in a place of the conversation**, and each piece of work is authorised on its own for
-its own boundary: the person must be a member, the agent assigned there, the tool allowed there. Nothing is unioned,
-and a refusal is said in words ("you're not a member of Finance"; "Shop isn't in this conversation, so no work can
-start there"). Whatever a conversation carries between its places it carries between places its person chose to put
-together; a worker holds only its own boundary's authority and sees only that place's knowledge.
+- **Asking for work in a place** starts it there, for them, if they are a member of that place, the agent is assigned there
+  and the tool is allowed there. A request that names no place runs in the home, or in the person's own space when they
+  cannot work in the home, where its results are theirs alone. Nothing is added up across people or places, and a worker
+  holds only its own boundary's authority and sees only that place's knowledge. A refusal is said in words ("you're not a
+  member of Finance").
+- **What the lead reads itself** is limited to the places every reader of the part it answers in can access, plus the
+  organisation's knowledge and the platform guide, which are always in reach. In the main conversation it may start work for
+  the person who asks in a place some members cannot access, but it does not read that place; the result goes to that place's
+  channel, and the asker reads it there or shares it.
+- **The lead is told its places** at the start of each turn, by the names the person sees (**Your space** for their default
+  personal project, any other personal project by its own name): where work runs when none is named, and the places the
+  conversation has already used that they can open. It is told that finding nothing in a place it cannot search does not
+  mean the place is empty. A search that finds nothing names the places it searched.
+- **A task's conversation** works only in its task's project; any other place is out of reach there, and the lead says so.
 
 ### A task's conversation
 
@@ -144,10 +197,10 @@ reason, and the call waits for an answer.
 
 The lead's own tools are `start_work`, `create_task`, `run_task`, `cancel_operation`, `answer_approval`, `ledger`,
 `recall`, `remember`, `forget`, `expand` and `messages`, and the knowledge tools `search_knowledge`, `read_knowledge`,
-`write_knowledge`, `edit_knowledge`, `delete_knowledge` and `suggest_place`, besides hq's task, board and project
+`write_knowledge`, `edit_knowledge` and `delete_knowledge`, besides hq's task, board and project
 tools. `recall` searches memory only; knowledge is searched with `search_knowledge`
 ([knowledge](../knowledge/knowledge.md)). The change tools are offered only in a turn that answers a person. A worker gets
-the platform tools too, and `set_result`, with which a run states what it achieved.
+the platform tools too, and `set_result`, with which a run states what it achieved; a task's run can also `ask_agent` ([below](#agents-asking-agents)).
 
 `create_task` is three asks: *now* (started for its agent, as the person asked), *later* (Backlog, nothing runs) and *at a time* (a Run at… time). A task
 set for a time is done in the turn that sets it: its card shows the time, and nothing comes back to the conversation
@@ -195,7 +248,9 @@ stateDiagram-v2
   person already authorised ("investigate, then create the task") continues with work, as a *continuation turn*
   acting as that person, if its checks still pass. A conversation closed meanwhile takes no turn, and the person is
   told the result's one line.
-- **Stop** is on every row of the work bar for anyone who may speak; the lead has `cancel_operation` for when the person says
+- **Stop** is on a row of the work bar for anyone who may stop that work: the person it is for, a member who may start runs
+  for a task's run, or someone who may work in the place for another person's worker, and the row says who the work is
+  for. The lead has `cancel_operation` for when the person says
   so. A stopped worker's partial output stays on its run.
 
 ### Approvals
@@ -222,16 +277,24 @@ turn. Paying with a person's ChatGPT plan is designed but not built: it waits on
 The **talking model** is fixed when the first turn is answered, from the agent's own default model, else the
 organisation's ([models](../models/models.md)). The person changes it at any time from the **model picker** in the message
 box's plus menu, which lists the models that may run here: the organisation's, the agent's, the project's and the
-person's [lists](../models/lists.md) all narrow it. A switch writes a quiet line and costs one reply that reads the
-conversation again. A task's thread has no picker: it talks on its agent's default model. A conversation is never
+person's [lists](../models/lists.md) all narrow it, and it opens on **Automatic**, where each agent answers on its own
+model. In a conversation with several people, **a pick is each person's own**: it answers that person's messages, from every
+agent that answers them where the lists allow it (an agent whose lists do not allow it answers on its own model instead),
+is shown only to them, and never changes the answers to anyone else's. Switching writes a quiet line only they see. Every
+answer shows the model that wrote it. A switch costs one reply that reads the conversation again. A conversation of people
+only has no picker, and a task's thread has none either: it talks on its agent's default model. A conversation is never
 switched silently: if its provider stops working or its model stops being allowed, it says what is missing, offers the
 same model via another provider or the default, and waits for the person to accept. Titles and summaries use the
-conversation's own model, and so does the work the lead hands off: one pick sets the model of the lead and its workers.
-The lead names a worker's model only when the person's instruction does. Work whose place rules the conversation's model
-out, or whose provider is not working, runs on the next allowed, and its run's page says so. A pick applies to later
-replies and later work; a worker already running is not switched. A task the lead creates takes the conversation's
-model into its own Model field unless the person names another, and a task with no model of its own that the lead runs
-takes the conversation's model for that run ([models](../models/models.md#choosing-a-model-as-a-person)).
+conversation's own model, and so does the work the lead hands off: the pick of the person asked sets the model of the lead
+and its workers for that request. The lead names a worker's model only when the person's instruction does. Work whose place
+rules the conversation's model out, or whose provider is not working, runs on the next allowed, and its run's page says so.
+A pick applies to later replies and later work; a worker already running is not switched. A task the lead creates takes the
+pick into its own Model field unless the person names another, and a task with no model of its own that the lead runs takes
+it for that run ([models](../models/models.md#choosing-a-model-as-a-person)).
+
+A person's own Claude subscription serves their workers only in their own space and personal projects, and only while no one
+else is in the conversation: once someone joins a conversation homed in their space, its work runs on the organisation's
+providers, and a quiet line says so once to everyone in it.
 
 ## Memory
 
@@ -241,13 +304,34 @@ brief as a file and can recall the rest. [Memory](../memory/memory.md) has the s
 [knowledge](../knowledge/knowledge.md), which the lead and workers search and read by other tools. When a person
 corrects what a knowledge page says, the lead changes the page and does not also remember the correction.
 
+## Agents asking agents
+
+A task's run can ask another agent of the same project a question with `ask_agent`, on behalf of the person the run is
+for, and then ends its turn: its task waits, and a new run starts with the answer. The questions and answers are written in
+one **agent conversation** for the task, an ordinary project conversation whose one member is that person, listed for them
+as *My agent conversations* in the project's Conversations; each answer is named by the agent that gave it and links to the
+run that wrote it (*run ›*). The asked agent answers in a read-only run that runs as the project, with no person's sign-ins
+or memory, nothing it can change, and no network. Only an agent in the run's own project can be asked: an agent in another
+project is refused in the same words as one that is not there. A task's agent conversation has a cap of exchanges (20 by
+default); when it is reached the task says so, and **Stop waiting** on the task cancels what is open without losing anything.
+
+## Artefacts, attachments and comments
+
+An **artefact** is what an agent makes to show people in a conversation, such as a page, a document or a diagram: a card in
+the thread opens it in the full-screen viewer. A person can add **photos and files** to a message, which belong to the
+conversation and are kept with it, and a person can **comment** on a part of an artefact, an attachment or a file in a place;
+a comment is sent to a conversation when its author chooses, and an agent of that conversation can read it and reply, and
+move the comment's pin when its change moved the part. All three are read by the same rule as a message, so they show in
+the part their source places belong to. A deleted artefact stays in Recently deleted for 30 days. How files reach people
+is [file sharing](../file-sharing/file-sharing.md).
+
 ## Closing, archiving, deleting
 
 | | What it means |
 |---|---|
 | **Closed** | Final: the person left the project or organisation, or the project (or a task's thread's task) was deleted. The history stays; the message box gives way to *start a new conversation with this agent*. Closing declines its workers' waiting requests; a task's request stays on the task |
 | **Archived** | Hidden, not closed. A conversation idle for the organisation's number of days (90 by default) is archived unless it is kept out of archiving, has work or a reply going on, or is a task's thread. It returns when reopened, or when a completion or request arrives |
-| **Deleted** | By the person who opened it (a project administrator for a task's thread), after a confirm that names what goes and offers **Archive** beside **Delete**. Its worker operations are stopped and its workers' sessions ended on their sites (a site that cannot be reached refuses the delete); its task operations are detached and the tasks stay |
+| **Deleted** | By an admin of the conversation (a project administrator for a task's thread), after a confirm that names what goes and offers **Archive** beside **Delete**. Its worker operations are stopped and its workers' sessions ended on their sites (a site that cannot be reached refuses the delete); its task operations are detached and the tasks stay |
 | **From before** | A chat held on a site before the conversations held in hq is not carried over: no list shows it, its session address goes to Chat, and anything sent into it is refused. Its row is left as it is |
 
 Conversations are found again from the conversation's menu: **Summarise now**, **Keep out of archiving** and **Show its
@@ -272,7 +356,11 @@ wants seen) as a card in voice and inline otherwise.
 | A task's thread | `hq/src/conversations/taskThread/` |
 | The model a conversation talks on and the picker | `hq/src/conversations/access/`, `modelChoice.ts`; the rule `hq/src/routing/` ([models](../models/models.md)) |
 | Screens | `hq/src/conversations/components/`, `pages/`, `hooks/` |
-| A conversation's places, `suggest_place`, what the lead is told of them | `hq/src/conversations/places.ts`, `placesSuggest.ts`, `lead/placesBlock.ts`; `hq/schema.prisma` (`ConversationPlace`) |
+| Work admitted per place, and what the lead is told of places | `hq/src/conversations/work/boundaries.ts`, `places.ts`, `placesUsed.ts`, `lead/placesBlock.ts` |
+| Members, parts and the reading rule | `hq/src/conversations/members/`, `store/routing.ts`; `hq/schema.prisma` (`ConversationMember`, `ConversationChannel`) |
+| Share, and which agent answers | `hq/src/conversations/sharing/`, `answering/` |
+| Agent conversations | `hq/src/conversations/agentConversations/` |
+| Artefacts, attachments, comments | `hq/src/artefacts/`, `hq/src/conversations/attachments/`, `hq/src/comments/` |
 | Archive, deleting, closing | `hq/src/conversations/archive/`, `work/deleting.ts`, `closing.ts` |
 
 How the parts fit together as a system: [the conversation layer](../../architecture/conversation-layer.md).
@@ -283,4 +371,8 @@ How the parts fit together as a system: [the conversation layer](../../architect
 [ADR-0075](../../adr/adr-0075-work-in-a-boundary-runs-in-parallel-only-a-conversation-is-ordered.md),
 [ADR-0082](../../adr/adr-0082-a-conversation-acts-with-its-current-turns-authority.md),
 [ADR-0096](../../adr/adr-0096-a-conversation-belongs-to-a-place.md),
-[ADR-0101](../../adr/adr-0101-a-run-is-bounded-by-the-person-it-is-for.md).
+[ADR-0101](../../adr/adr-0101-a-run-is-bounded-by-the-person-it-is-for.md),
+[ADR-0206](../../adr/adr-0206-every-record-of-a-conversation-carries-its-source-place.md),
+[ADR-0207](../../adr/adr-0207-a-conversation-reaches-the-places-its-askers-can-access-contained-by-a-conversations-channel.md),
+[ADR-0208](../../adr/adr-0208-every-conversation-has-a-home-which-never-decides-who-may-join.md),
+[ADR-0209](../../adr/adr-0209-a-conversation-has-its-own-members-and-admins-never-without-an-admin.md).

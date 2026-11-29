@@ -13,7 +13,7 @@ import {
   type BranchWorkErrorCode, type RepoWorkErrorCode, type WorkspaceRepoRef,
 } from '@agenthix/core'
 import { prisma } from '#db'
-import { getCodeDir, ownerDir } from '../storage/paths'
+import { getCodeDir, placeContainerDir } from '../storage/paths'
 import { closeDir, inDir, LinkRefused, lstatIn, openDirPath, openRoot, type Dir } from '../../agents/runtime/safeTree'
 import { redactToken } from '../storage/repoWorkRefusals'
 import { Logger } from '../utils/logger'
@@ -33,14 +33,14 @@ export function parse<T>(schema: ZodType<T>, params: unknown, method: string): T
   }
 }
 
-/** A workspace this site holds: the boundary's folder (`owner`) and `main` in the code space (`ws`, adr-0173). */
+/** A workspace this site holds: its place's `container/` (`owner`) and `main` in the place's code space (`ws`, adr-0173, adr-0199). */
 export type Placed = { ref: WorkspaceRepoRef; owner: string; ws: string }
 
 /** The workspace's folders, when this site holds that workspace for that owner. */
 export async function placeWorkspace(ref: WorkspaceRepoRef, method: string): Promise<Placed> {
   const row = await prisma.workspace.findFirst({ where: { id: ref.workspaceId, ownerType: ref.ownerType, ownerId: ref.ownerId }, select: { id: true } })
   let owner: string | null = null
-  try { owner = row ? ownerDir(ref.ownerType, ref.ownerId) : null } catch { owner = null }
+  try { owner = row ? placeContainerDir(ref.ownerType, ref.ownerId) : null } catch { owner = null }
   if (!owner || ref.workspaceId.includes('/') || ref.workspaceId.includes('..')) {
     throw new RepoWorkError('outside', `${method}: this site holds no ${describeWorkspace(ref)}. Nothing was changed.`)
   }

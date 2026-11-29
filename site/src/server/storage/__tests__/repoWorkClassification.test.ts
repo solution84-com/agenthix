@@ -152,7 +152,7 @@ describe('a location this site may not read', () => {
    */
   it('is refused, not reported as an empty location', async () => {
     // `files/` is read through open folders from the boundary's own (adr-0173), so the folder itself is made unreadable.
-    const files = path.join(root, 'projects', 'proj-0001', 'files')
+    const files = path.join(root, 'projects', 'proj-0001', 'container', 'files')
     await fs.mkdir(files, { recursive: true })
     await fs.chmod(files, 0o000)
     try {

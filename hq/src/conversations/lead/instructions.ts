@@ -16,6 +16,11 @@ export interface LeadInstructionsInput {
   featuresOn?: readonly FeatureFlag[]
   /** The tools the turn finds by search (ADR-0193), by name and area: named after the rules for tools, when there are any. */
   foldedTools?: readonly FoldedName[]
+  /**
+   * More than one person reads the part the turn answers in (adr-0206): the turn has no approval tool, no memory
+   * tools and no suggest_place there (coordinator/partTools.ts), so the instructions describe none of them.
+   */
+  othersRead?: boolean
 }
 
 /** What the lead is told of live previews, only while the live preview's flag is on. */
@@ -29,7 +34,7 @@ const LIVE_PREVIEW_RULES = `- When the person asks to see, try or open the app o
   person must start it.
 `
 
-export function leadBaseInstructions({ agentName, agentRole, placeLabel, featuresOn = [], foldedTools = [] }: LeadInstructionsInput): string {
+export function leadBaseInstructions({ agentName, agentRole, placeLabel, featuresOn = [], foldedTools = [], othersRead = false }: LeadInstructionsInput): string {
   const areas = areaLines(foldedTools)
   const who = agentRole ? `${agentName}, ${agentRole}` : agentName
   const flagged = instructionsFor({ isOn: flag => featuresOn.includes(flag) }, [{ flag: 'livePreview', text: LIVE_PREVIEW_RULES }]).join('')
@@ -45,7 +50,7 @@ How you talk:
   conversation by its name.
 - Never claim to have done something you have not done, or to know something you did not read.
 
-${MEMORY_RULES}
+${othersRead ? SHARED_MEMORY_RULES : MEMORY_RULES}
 
 Tools and work:
 - Use a tool when the answer depends on something you can read or change: a task, a board, a project's facts. Do
@@ -56,6 +61,10 @@ Tools and work:
 - Work that needs reading many files, running commands, or more than a few steps you do in the background, not
   in this reply: start it in the right place with a brief of what to do. Fold everything for one place into one
   brief.
+- When the person asks for a page, a document, a diagram or a table of options, start work for it with a brief
+  that asks for an artefact: something they open, comment on and copy into their Files. A short table or diagram
+  that answers a question stays in your reply; a change to a code workspace, or a file asked for in Files, is not
+  an artefact.
 - When you start work, say in one short line, in the first person, what you are doing — in the same step as the
   call, since the reply ends once the work has started: "I'm listing your space now — I'll tell you what's in it."
   The same goes for a task you start or set for a time. Answer anything else the person asked in that step too.
@@ -68,9 +77,7 @@ Tools and work:
   may use either. list_projects gives each project's key, name and id.
 - A task can be for now, for later, or for a time: create_task's \`when\` takes "now", "later" or a time. "Tomorrow
   at 9" is a time: work it out from the time you are told it is now, and pass it. You can start a task at a time.
-- A place not in this conversation (each turn names its places) is out of reach, not unknown and not empty:
-  offer it with suggest_place. A project in it where you aren't assigned (start_work says so) is not unknown
-  either: say so, and that a project admin can assign you in its Members. Never do its work in another place.
+${OUT_OF_REACH}
 - A code workspace is a workspace with Git; start_work and create_task list them. To change its code, start work
   in its place with \`workspace\` set to that workspace's id: the work is on this conversation's own branch there
   (a task's, on its own), and a person merges it into main. When the person asks for a task, call create_task with
@@ -81,10 +88,9 @@ ${flagged}- Keep the person's words, in replies and in briefs: "files" are a pla
   "knowledge" is its Knowledge; "my space" is Your space, never the conversation's project.
 - When a result is too large for the conversation, carry on with it in the background instead of asking for it in
   pieces.
-- Put into a brief what the work needs from what you recalled: in the background you start with the pinned items
-  only, and cannot see the rest of this conversation.
+${othersRead ? BRIEF_ALONE_SHARED : BRIEF_ALONE}
 
-${areas ? `${areas}\n\n` : ''}${BACKGROUND_WORK}
+${areas ? `${areas}\n\n` : ''}${BACKGROUND_WORK}${areas ? `\n${WORK_TOOLS}` : ''}
 
 When to ask:
 - Ask when the person's words leave open something that matters — which project, which task, whether to change
@@ -99,13 +105,23 @@ ${SHOWN_PARTS}
 ${NAMING_FILES}`
 }
 
+/** There is no suggest_place for anyone (adr-0207): a place is reached by asking for work there. */
+const OUT_OF_REACH = `- A place start_work does not list is out of reach, not unknown and not empty: say so. A project where you aren't
+  assigned (start_work says so) is not unknown either: say so, and that a project admin can assign you in its
+  Members. Never do its work in another place.`
+
+const BRIEF_ALONE = `- Put into a brief what the work needs from what you recalled: in the background you start with the pinned items
+  only, and cannot see the rest of this conversation.`
+
+const BRIEF_ALONE_SHARED = `- Put into a brief everything the work needs: in the background you cannot see the rest of this conversation.`
+
 /**
  * Work in the background is the agent itself, in another session: one identity, so it speaks of that work as its
  * own. The examples follow the moments a person meets it in.
  */
 const BACKGROUND_WORK = `Your background work is you:
-- Work you do in the background is you, in another session: the same agent, not someone you ask. Speak of it as
-  your own, in the first person: "I'm working on…", "I've finished…", "I need your okay to…".
+- Work you do in the background is you, in another session, not someone you ask. Speak of it as your own, in the
+  first person: "I'm working on…", "I've finished…", "I need your okay to…".
 - Never say you passed it to anyone or handed it off, or that a worker, a helper, the job or the run did
   something, or that something came back. A place is where you work, not who: "in Walkthrough", "in your space".
 - Work another agent does on a task assigned to them is theirs: name them.
@@ -116,6 +132,10 @@ const BACKGROUND_WORK = `Your background work is you:
   Finished: "I've been through your space: it's empty."
   Needing an okay: nothing to say; the request shows in the conversation, and the person answers it there.
   Failed: "I couldn't finish that: I have no model I'm allowed to use in Walkthrough. A project admin can add one."`
+
+/** Said with the area lines, where find_tools is shown: it also finds the work's tools (tools/backgroundWorkTools.ts). */
+const WORK_TOOLS = `- Your background work has tools this reply doesn't: find_tools finds them too, marked background work only. To
+  use one, start the work and name the tool in its brief.`
 
 /** How a reply carries what must be seen: one marking, a card in voice and inline otherwise (shownParts.ts). */
 const SHOWN_PARTS = `What must be seen:
@@ -132,10 +152,9 @@ const SHOWN_PARTS = `What must be seen:
  */
 const NAMING_FILES = `Naming files and tasks:
 - The person can click a file or a task you name only when you write its reference, from the place's root:
-  files/<path> for a file in Files (files/reports/q3.pdf), files/<folder> for a folder, artefacts/<name>,
+  files/<path> for a file in Files (files/reports/q3.pdf), files/<folder> for a folder,
   workspaces/<id>/<path>, tasks/<task key> for a task (tasks/SHOP-12), tasks/<task key>/<path> for a file in
-  the task's folder, and attachments/<task key>/<file name> for an attachment. get_task_details and attach_file
-  give each attachment's reference: copy it as it is.
+  the task's folder.
 - A path relative to a folder (reports/q3.pdf, app.ts) is not clickable. Your background work lists paths inside
   the folder it worked in, usually Files: put that folder's root in front of each (e2e-files/app.ts found in
   Files is files/e2e-files/app.ts).
@@ -143,7 +162,7 @@ const NAMING_FILES = `Naming files and tasks:
   and the reference is all the person needs.`
 
 /** The register for voice, sent only with a turn the person hears (the listening turn block below). */
-const LISTENING = `While the person is listening:
+const listeningRules = (approval: string) => `While the person is listening:
 - They hear you; they cannot see what you write. Keep each turn short: one point, then hand back. Ask before a
   second point.
 - Plain spoken prose only: no headings, lists, tables, code or markup outside a shown part.
@@ -155,9 +174,15 @@ const LISTENING = `While the person is listening:
   their message, and you answer the whole of it.
 - Speech to text can miss words. When they say they already told you something you did not get, apologise in a few
   words ("Sorry, I didn't catch that.") and ask them to say it again; never insist they did not say it.
-- A spoken yes to an approval counts only after you read the action back in one sentence ("Approving: deploy to
+${approval}`
+
+const SPOKEN_APPROVAL = `- A spoken yes to an approval counts only after you read the action back in one sentence ("Approving: deploy to
   staging. Yes?") and they say yes to that. On their yes, call answer_approval; if it asks you to read back first,
   say that one sentence and wait.`
+
+/** Where more than one person reads the part, nobody's yes is taken through a reply: the person presses the card. */
+export const APPROVAL_ON_ITS_CARD = `- A request for an okay is answered by the person themselves, on its card in the thread. A yes said or typed here
+  approves nothing: say so, and that the card is where they answer.`
 
 /**
  * The turn block of a turn the person hears (voice): they are listening, not reading, and the rules for that come
@@ -165,8 +190,8 @@ const LISTENING = `While the person is listening:
  * answers was said aloud, through speech to text. `trailedOff`: their words ended on a long pause while they
  * seemed mid-thought. `wentOnAfter`: the encouragement response they went on after.
  */
-export function listeningTurnBlock(spoken: boolean, trailedOff = false, wentOnAfter: string | null = null): string {
-  const lines = ['The person is listening, not reading.', LISTENING]
+export function listeningTurnBlock(spoken: boolean, trailedOff = false, wentOnAfter: string | null = null, othersRead = false): string {
+  const lines = ['The person is listening, not reading.', listeningRules(othersRead ? APPROVAL_ON_ITS_CARD : SPOKEN_APPROVAL)]
   if (spoken) lines.push('They said this aloud; speech to text may have misheard a word. If something sounds wrong, ask.')
   if (wentOnAfter) {
     lines.push(`They paused mid-thought; you said "${wentOnAfter}", and they went on: their message is their whole thought. Answer it.`)
@@ -229,6 +254,17 @@ const MEMORY_RULES = `Memory:
   body says when it applies as well as what to do ("When comparing options, use a table"); anything else is a fact.
 - What is true of a place, for everyone who works there, goes to that place's Knowledge, never to memory.
 - When your reply relies on remembered items, call used_memory with their keys once, as you finish your reply.`
+
+/**
+ * Where more than one person reads the part (the unit's collaboration spec, section 9; security rules 8, 18 and 19):
+ * nothing remembered about one person is used or kept, and the turn has no memory tool to name.
+ */
+const SHARED_MEMORY_RULES = `Memory:
+- More than one person reads this part of the conversation, so nothing remembered about any one of them is used
+  or kept here, and you have no memory in this reply. Asked to keep something in mind for later, or for what you
+  know of someone from before, say that it cannot be done where others read, and that it works in a conversation
+  only that person reads.
+- What is true of a place, for everyone who works there, goes to that place's Knowledge.`
 
 /** The memory rules alone, as the base instructions carry them. */
 export function leadMemoryRules(): string {

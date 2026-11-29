@@ -11,7 +11,7 @@ vi.mock('wasp/client/operations', () => ({
   useQuery: () => ({ data: { role: h.role } }),
   useAction: () => vi.fn(),
   getUserSettings: 'getUserSettings',
-  getConversationPlaces: 'getConversationPlaces',
+  getConversationPlaces: 'getConversationPlaces', getCopyPlaces: 'getCopyPlaces',
   addConversationPlace: vi.fn(),
 }))
 vi.mock('../../../shared/components/AuthedAgentAvatar', () => ({ AuthedAgentAvatar: () => null }))

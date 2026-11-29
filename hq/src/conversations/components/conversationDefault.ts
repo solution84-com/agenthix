@@ -1,3 +1,4 @@
+import { AUTOMATIC_MODEL } from '@agenthix/core'
 import type { ModelChoices } from '../../shared/conversations/protocol'
 import type { DefaultRow } from '../../shared/components/models/ModelList'
 
@@ -9,4 +10,12 @@ export function defaultRowOf(choices: ModelChoices | undefined, agentName?: stri
   const model = choices?.recommended?.[0]
   if (!model) return undefined
   return { model: model.label, value: model.value, setBy: `${agentName ?? 'the agent'} or the organisation` }
+}
+
+/**
+ * The picker's first entry where each person picks their own (anywhere but a task's conversation): *Automatic*, each
+ * agent answering on its own model, the agent's choice and then the organisation's default.
+ */
+export function automaticRow(): DefaultRow {
+  return { label: 'Automatic', under: 'Each agent answers on its own model', setBy: 'each agent', value: AUTOMATIC_MODEL }
 }

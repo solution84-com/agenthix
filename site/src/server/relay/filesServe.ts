@@ -4,8 +4,8 @@
  *
  *  1. The ticket is verified with core's `verifyRelayToken` against hq's key set — signature first, then the type,
  *     the purpose, the expiry, `aud` this site, and `relay` the relay this line goes to — before any file is opened.
- *  2. The file is opened once through `openSiteFile`, whichever space the ticket names (a place's file, an artefact,
- *     a knowledge page): the confinement of that space's reads, the descriptor confirmed to be the entry the check
+ *  2. The file is opened once through `openSiteFile`, whichever space the ticket names (a place's file or a knowledge
+ *     page; the deprecated artefact space finds nothing): the confinement of that space's reads, the descriptor confirmed to be the entry the check
  *     approved, and a file with more than one hard link refused. A ticket for an upload is never served here.
  *     Everything after the open is one reader for every space.
  *  3. The version is computed from the open descriptor's own stat, so the file checked is the file read; for a
@@ -82,10 +82,11 @@ async function verifyTicket(
   let verdict = await expect()
   // hq may have rotated its key since the set was fetched: fetch once more, then decide.
   if (!verdict.ok && verdict.refusal === 'unknown-key' && (await opts.keys.refresh())) verdict = await expect()
-  // The verifier's default spaces are the site's; an upload is refused here again, so no change there can open one.
+  // The verifier's default spaces are the site's; an upload or a conversation's file (hq's, served by hq's relay) is
+  // refused here again, so no change there can open one.
   if (verdict.ok) {
     const claims = verdict.claims
-    if (claims.space === 'upload') return { ok: false, refusal: 'ticket-invalid', why: 'wrong-space' }
+    if (claims.space === 'upload' || claims.space === 'conversation') return { ok: false, refusal: 'ticket-invalid', why: 'wrong-space' }
     return { ok: true, claims }
   }
   return { ok: false, refusal: verdict.refusal === 'expired' ? 'ticket-expired' : 'ticket-invalid', why: verdict.refusal }

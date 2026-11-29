@@ -26,7 +26,6 @@ import * as siteRuntimeStore from '../sessions/siteRuntimeStore'
 import { rethrowSiteUnreachableAsHttp } from '../storage/httpErrors'
 import { removeLocationOnSite } from '../storage/locationFileStore'
 import { removeProjectStorageOnSite } from '../projects/projectStorageRemoval'
-import { removeTaskAttachmentFolders } from '../projects/taskAttachmentFiles'
 import { resolveStorageSite } from '../storage/storageSite'
 import { getPersonImagesDir } from '../server/hqStoragePaths'
 import { PERSON_SELECT, personSummary } from '../server/identity/personSummary'
@@ -36,6 +35,10 @@ import { sitesForProject } from '../sites/membershipEnding'
 import { Logger } from '../server/utils/logger'
 import { deletePlaceRecordsOf } from '../secrets/placeDeletion'
 import { personSkillErasure } from '../assets/conversation/usedSkillErase'
+import { conversationRecordErasure } from '../conversations/placeErasure'
+import { onlyTheirs } from '../conversations/members/ownConversations'
+import { removePersonEverywhere } from '../conversations/members/membership'
+import { afterDepartures } from '../conversations/members/departure'
 
 const logger = new Logger('ErasePerson')
 
@@ -134,14 +137,25 @@ export const erasePerson = async (
   const ownPlaces = [{ type: 'user' as const, id: userId }, ...ownProjectIds.map(id => ({ type: 'project' as const, id }))]
   // Read first: what the transaction then deletes of the skills in their own places, with the content kept for them.
   const skillErasure = await personSkillErasure(prisma, ownPlaces)
+  // And every conversation record sourced from their space or any project of theirs, in anyone's conversation
+  // (adr-0206). Their space is a project of theirs too, so its id is among them.
+  const everyOwnProject = await prisma.project.findMany({ where: { personalOwnerId: userId }, select: { id: true } })
+  const recordErasure = await conversationRecordErasure(prisma, [
+    { type: 'user', id: userId }, ...everyOwnProject.map(p => ({ type: 'project' as const, id: p.id })),
+  ])
   const ownTaskIds = (await prisma.task.findMany({ where: { project: ownProject }, select: { id: true } })).map(t => t.id)
+  // A conversation other people are in is never deleted because they are erased: they leave it (as Remove already
+  // did), and only those no other person is in are deleted, whoever opened them.
+  const left = await removePersonEverywhere(userId)
   await prisma.$transaction([
     // Told to every site that holds any of their projects' homes and containers; a site that is down gets it later.
     prisma.heldSiteInstruction.createMany({
       data: ownProjectIds.flatMap(projectId => heldInstructionRows([...instructSites], { method: MEMBERSHIP_METHODS.projectDeleted, params: { projectId } })),
     }),
     prisma.agentSession.deleteMany({ where: { id: { in: sessions.map(s => s.id) } } }),
-    prisma.conversation.deleteMany({ where: { openedById: userId, home: { in: OWN_CONVERSATION_HOMES } } }),
+    // Their places' records in other people's conversations go first, then their own conversations whole.
+    ...recordErasure,
+    prisma.conversation.deleteMany({ where: { ...onlyTheirs([userId]), home: { in: OWN_CONVERSATION_HOMES } } }),
     prisma.task.deleteMany({ where: { project: ownProject } }),
     prisma.board.deleteMany({ where: { project: ownProject } }),
     prisma.project.deleteMany({ where: ownProject }),
@@ -160,6 +174,8 @@ export const erasePerson = async (
     // Their own skills and every version and draft of them: a run that used one keeps only its identity and fingerprint.
     ...skillErasure,
     prisma.notification.deleteMany({ where: { userId } }),
+    // Someone else's notification that names them as its actor keeps its words, which name no one, and loses them.
+    prisma.notification.updateMany({ where: { actorId: userId }, data: { actorId: null } }),
     prisma.mobileAuthToken.deleteMany({ where: { userId } }),
     prisma.deviceSession.deleteMany({ where: { userId } }),
     prisma.pin.deleteMany({ where: { userId } }),
@@ -172,9 +188,9 @@ export const erasePerson = async (
     prisma.user.update({ where: { id: userId }, data: { displayName: null, avatarUrl: null, avatarRecipe: Prisma.DbNull, coverUrl: null, coverRecipe: Prisma.DbNull, erasedAt: new Date() } }),
   ])
   void deliverHeldInstructionsTo(instructSites)
+  await afterDepartures(left, context.user!.id)
   await removeOwnStorage(userId, storageSite)
   for (const p of ownProjects) await removeProjectStorageOnSite(p.id, p.siteId)
   await fs.rm(getPersonImagesDir(userId), { recursive: true, force: true })
-  await removeTaskAttachmentFolders(ownTaskIds)
   return { ok: true }
 }

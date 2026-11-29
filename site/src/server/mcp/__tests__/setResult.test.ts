@@ -64,6 +64,19 @@ describe('what the forward tells hq, and the run, of a stated result and of a re
     expect(context.resultStated).toBe(true)
   })
 
+  it('marks the run as waiting for another agent once hq takes its ask, and not when hq refuses it', async () => {
+    const context = { runId: 'run-7', sessionId: 's1' } as { runId: string; sessionId: string; askedAgent?: boolean }
+    createMcpServer({ capabilityJwt: 'jwt-1', siteTools: { context: context as never, openCode: false } })
+    mockCallHqData.mockRejectedValueOnce(new Error('refused'))
+    // ask_agent is found by search, not shown: it is called through use_tool, which forwards it as its native call.
+    await registrations.get('use_tool')!.handler({ name: 'ask_agent', input: { agent: 'architect', question: 'q' } }).catch(() => {})
+    expect(context.askedAgent).toBeUndefined()
+    mockCallHqData.mockResolvedValue({ asked: true })
+    await registrations.get('use_tool')!.handler({ name: 'ask_agent', input: { agent: 'architect', question: 'q' } })
+    expect(context.askedAgent).toBe(true)
+    expect(mockCallHqData).toHaveBeenLastCalledWith('ask_agent', { agent: 'architect', question: 'q', runId: 'run-7' }, 'jwt-1')
+  })
+
   it('tells hq when the run has asked for something that waits for approval, and only then', async () => {
     mockCallHqData.mockResolvedValue({ success: true })
     const context = { runId: 'run-7', sessionId: 's1', deferredManifest: { tools: [], bashPatterns: [] } }

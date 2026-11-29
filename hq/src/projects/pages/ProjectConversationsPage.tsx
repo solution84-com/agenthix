@@ -3,8 +3,7 @@ import { PlaceScreen } from '../../places/components/PlaceScreen'
 import { PlaceMobileHeader } from '../../places/components/PlaceMobileHeader'
 import { useProjectPlace } from '../place/useProjectPlace'
 import { ProjectPlaceMissing } from '../place/ProjectPlaceMissing'
-import { WelcomeLine } from '../../home/components/WelcomeLine'
-import { NewConversationsList } from '../../conversations/components/NewConversationsList'
+import { ProjectConversationsTab } from '../../conversations/components/ProjectConversationsTab'
 import { SPACE_PATH } from '../../chat/chatPlacePaths'
 import { taskLinkInTool } from './useTasksToolUrl'
 
@@ -26,14 +25,7 @@ export function ProjectConversationsPage() {
       place={place}
       breadcrumbs={[place.breadcrumbs[0], { label: project.name }]}
       mobileHeader={<PlaceMobileHeader backHref={place.backHref} title={project.name} />}
-      conversations={
-        <NewConversationsList
-          place={place}
-          header={<WelcomeLine />}
-          home="PROJECT"
-          projectId={project.id}
-        />
-      }
+      conversations={<ProjectConversationsTab place={place} project={project} />}
     />
   )
 }

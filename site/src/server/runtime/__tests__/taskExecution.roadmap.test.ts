@@ -87,7 +87,7 @@ describe('a task run\'s roadmap path is derived by the site', () => {
 
   it('without container isolation, is the project files directory on this site\'s disk', async () => {
     delete process.env.AGENT_CONTAINER_ISOLATION
-    expect(await roadmapPathFor(TASK)).toBe(path.join('/srv/site', 'projects', 'proj-uuid', 'files', 'ROADMAP.md'))
+    expect(await roadmapPathFor(TASK)).toBe(path.join('/srv/site', 'projects', 'proj-uuid', 'container', 'files', 'ROADMAP.md'))
   })
 
   it('ignores a roadmap path in what hq sends', async () => {

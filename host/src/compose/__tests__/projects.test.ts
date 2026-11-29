@@ -89,9 +89,12 @@ describe('the compose projects', () => {
       HQ_URL: 'https://hq.acme.example', FILES_ORIGIN: 'https://files.hq.acme.example',
     })
     expect(h.services['hq-server'].environment.HQ_RELAY_SECRET).toBe(secrets.relaySecret)
-    expect(relay.depends_on).toEqual(['hq-server'])
+    expect(relay.depends_on).toEqual({
+      'hq-server': { condition: 'service_started' },
+      'hq-storage-folders': { condition: 'service_completed_successfully' },
+    })
     expect(relay.environment.HQ_UPLOADS_ROOT).toBe('/hq-storage')
-    expect(relay.volumes).toEqual(['storage:/hq-storage:ro'])
+    expect(relay.environment.HQ_CONVERSATIONS_ROOT).toBe('/hq-conversations')
     expect(relay.healthcheck.test.join(' ')).toContain('127.0.0.1:4401/health')
     expect(h.services['hq-web'].networks).toContain('internal')
   })
@@ -134,7 +137,7 @@ describe('the compose projects', () => {
     const names = namesFor('agenthix')
     const h = hqProject(names, hq, secrets, 'hq-box', any(names), inst)
     const s = defaultSiteProject(names, site, secrets, paths, any(names), inst)
-    expect(Object.values(h.services).map(v => v.container_name)).toEqual(['agenthix-hq-db', 'agenthix-hq-server', 'agenthix-relay', 'agenthix-hq-web'])
+    expect(Object.values(h.services).map(v => v.container_name)).toEqual(['agenthix-hq-db', 'agenthix-hq-server', 'agenthix-hq-storage-folders', 'agenthix-relay', 'agenthix-hq-web'])
     expect(Object.values(s.services).map(v => v.container_name)).toEqual(['agenthix-site-db', 'agenthix-site-server'])
     expect(h.networks).toMatchObject({ internal: { name: 'agenthix-hq-internal' }, edge: { name: 'agenthix-edge' }, link: { name: 'agenthix-hq-link' } })
     expect(h.volumes).toEqual({ db_data: { name: 'agenthix-hq-db-data' }, storage: { name: 'agenthix-hq-storage' } })
@@ -176,12 +179,13 @@ describe('the compose projects', () => {
       const names = namesFor(ns)
       const fleetConsole = consoleProject(names, { version: '0.2.0', hqAddress: 'http://127.0.0.1:4100', onHqMachine: true, installedAt: inst.recordedAt },
         'hq-box', {}, any(names), inst)
-      const services: [string, { networks: string[]; cap_drop?: string[] }][] = [
+      // A service with no network of its own (the one-shot that makes the relay's folders) is on none.
+      const services: [string, { networks?: string[]; cap_drop?: string[] }][] = [
         ...Object.entries(hqProject(names, hq, secrets, 'hq-box', any(names), inst).services),
         ...Object.entries(defaultSiteProject(names, site, secrets, paths, any(names), inst).services),
         ...Object.entries(fleetConsole.services),
-      ].map(([name, s]) => [name, s as { networks: string[]; cap_drop?: string[] }])
-      const onLink = services.filter(([, s]) => s.networks.includes('link'))
+      ].map(([name, s]) => [name, s as { networks?: string[]; cap_drop?: string[] }])
+      const onLink = services.filter(([, s]) => s.networks?.includes('link'))
       expect(onLink.map(([name]) => name).sort()).toEqual(['console', 'hq-web', 'site'])
       for (const [name, s] of onLink) expect({ name, capDrop: s.cap_drop }).toEqual({ name, capDrop: expect.arrayContaining(['NET_RAW']) })
     }

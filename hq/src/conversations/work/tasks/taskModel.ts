@@ -11,7 +11,8 @@
  * 4. Otherwise, the agent's default model, then the organisation's.
  */
 import { HttpError, prisma } from 'wasp/server'
-import type { ModelViaProvider } from '@agenthix/core'
+import { AUTOMATIC_MODEL, type ModelViaProvider } from '@agenthix/core'
+import { personPickValue, picksArePersonal } from '../../answering/personPick'
 import { choiceValue, parseChoiceValue } from '../../access/talkingModel'
 import { openJson } from '../../sealing'
 import { checkedTaskModel } from '../../../models-settings/taskModelChoice'
@@ -20,9 +21,16 @@ import { BEFORE_ITS_RUN } from './taskOperations'
 /** What a task operation's sealed arguments hold. */
 export type TaskOperationArgs = { skill?: unknown; model?: string; modelNote?: string }
 
-/** The conversation's current model as a picker value; null before its first turn fixed one. */
-export async function conversationModelValue(conversationId: string): Promise<string | null> {
-  const row = await prisma.conversation.findUnique({ where: { id: conversationId }, select: { talkingProviderId: true, talkingModel: true } })
+/**
+ * The conversation's current model as a picker value; null before its first turn fixed one. In a shared conversation,
+ * the asking person's own pick, null on *Automatic* (collaboration, *Which model answers*).
+ */
+export async function conversationModelValue(conversationId: string, userId?: string): Promise<string | null> {
+  const row = await prisma.conversation.findUnique({ where: { id: conversationId }, select: { home: true, talkingProviderId: true, talkingModel: true } })
+  if (row && userId && (await picksArePersonal(row))) {
+    const value = await personPickValue(conversationId, userId)
+    return value === AUTOMATIC_MODEL ? null : value
+  }
   return row?.talkingProviderId && row.talkingModel ? choiceValue({ providerId: row.talkingProviderId, model: row.talkingModel }) : null
 }
 
@@ -39,7 +47,7 @@ export async function modelForCreatedTask(input: {
 }): Promise<string | null> {
   const where = { projectId: input.projectId, agentId: input.agentId ?? null, userId: input.userId }
   if (input.named) return checkedTaskModel(input.named, where)
-  const own = await conversationModelValue(input.conversationId)
+  const own = await conversationModelValue(input.conversationId, input.userId)
   if (!own) return null
   try {
     return await checkedTaskModel(own, where)

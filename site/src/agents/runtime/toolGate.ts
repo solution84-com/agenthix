@@ -27,6 +27,7 @@ import type { RunContext } from './types'
 import { FINISHED_RUN_ASKS_TEXT, refusalWhileAsking } from './askingRun'
 import { grantPass } from './gatePasses'
 import { gateCallOf } from './toolSearchCall'
+import { answeringGateRefusal } from './answeringRun'
 import { Logger } from '../../server/utils/logger'
 
 const logger = new Logger('ToolGate')
@@ -140,6 +141,12 @@ export async function decideToolCall(context: RunContext, asCalled: GateCall, op
 
 async function decide(context: RunContext, call: GateCall, options: GateOptions): Promise<GateDecision> {
   const { toolName, input: toolInput } = call
+  // An answering run reads only: decided before paths, permissions or approval, so a bypassed agent is held too.
+  const answering = answeringGateRefusal(context, toolName)
+  if (answering) {
+    await recordToolCall(context, call, { riskLevel: 'FLAGGED', blocked: true, blockReason: 'answering-read-only' })
+    return refuse(answering)
+  }
 
   let realPaths: HarnessRealPaths = {}
   if (call.paths?.length) {

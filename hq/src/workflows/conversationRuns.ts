@@ -6,6 +6,7 @@
  */
 import type { GetConversationWorkflowRuns } from 'wasp/server/operations'
 import { HttpError, prisma } from 'wasp/server'
+import { viewerFilter } from '../conversations/members/reading'
 import { requireConversationReader } from '../conversations/readingRule'
 import { mayReadPlace } from './placeAccess'
 
@@ -65,12 +66,14 @@ export const getConversationWorkflowRuns: GetConversationWorkflowRuns<{ conversa
   if (!context.user) throw new HttpError(401, 'Not authenticated')
   const userId = context.user.id
   const ref = await requireConversationReader(args?.conversationId, userId)
-  const ops = await prisma.operation.findMany({
-    where: { conversationId: ref.id, runId: { not: null } },
+  // The one reading rule: only the runs of work this person may see in the conversation.
+  const shown = await viewerFilter(ref.id, userId)
+  const ops = (await prisma.operation.findMany({
+    where: { conversationId: ref.id, runId: { not: null }, ...shown.where() },
     orderBy: { createdAt: 'desc' },
     take: 200,
-    select: { runId: true },
-  })
+    select: { runId: true, sourcePlaces: true, channelId: true },
+  })).filter(op => shown.sees(op))
   const agentRunIds = [...new Set(ops.flatMap((o) => (o.runId ? [o.runId] : [])))]
   if (agentRunIds.length === 0) return []
   const runs = await prisma.workflowRun.findMany({

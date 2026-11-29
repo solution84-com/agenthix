@@ -3,12 +3,14 @@
  * person the task is on behalf of — each only while they can still see the task and are in the organisation.
  */
 import { prisma } from 'wasp/server'
+import type { ViewerFilter } from '../members/reading'
 import { projectStanding } from '../../projects/membership'
 
 /** The people who have spoken in a thread: the authors of its people's messages and answers, first spoken first. */
-export async function speakersOf(conversationId: string): Promise<string[]> {
+export async function speakersOf(conversationId: string, shown?: ViewerFilter): Promise<string[]> {
   const rows = await prisma.conversationMessage.findMany({
-    where: { conversationId, role: 'PERSON', authorId: { not: null } },
+    // For a viewer (`shown`), only those whose words they may see: a name never tells of a message that is hidden.
+    where: { conversationId, role: 'PERSON', authorId: { not: null }, ...(shown ? shown.where() : {}) },
     select: { authorId: true },
     distinct: ['authorId'],
     orderBy: { seq: 'asc' },

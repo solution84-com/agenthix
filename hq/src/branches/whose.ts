@@ -12,11 +12,15 @@ type Row = Pick<WorkspaceBranch, 'id' | 'taskId' | 'conversationId' | 'userId' |
 
 const TITLE_MAX = 120
 
-/** What the person first asked in a conversation, as one line; null when nothing was asked yet. */
+/**
+ * What the person first asked in the main conversation, as one line; null when nothing was asked there yet. Only the
+ * main conversation's unlabelled messages: the branch select shows this to every reader of the workspace, and a
+ * channel's or a Private message is not theirs to read (a channel counts its seq from 1 too, so seq alone can't order).
+ */
 export async function firstAsk(conversationId: string): Promise<string | null> {
   const first = await prisma.conversationMessage.findFirst({
-    where: { conversationId, role: 'PERSON' },
-    orderBy: { seq: 'asc' },
+    where: { conversationId, role: 'PERSON', channelId: null, sourcePlaces: { isEmpty: true } },
+    orderBy: [{ createdAt: 'asc' }, { seq: 'asc' }],
     select: { body: true },
   })
   if (!first) return null

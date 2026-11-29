@@ -17,6 +17,8 @@ import { livePreviewsHaveAnAddress } from '../relays'
 import { taskIdFor } from '../server/controlplane/taskKey'
 import { livePreviewFeatureOn } from './flag'
 import { OFFER_LIVE_PREVIEW_TOOL } from '../conversations/tools/toolNames'
+import { projectPlace } from '../conversations/sourcePlaces'
+import { noteProjectRead } from '../conversations/placesRead'
 
 export { OFFER_LIVE_PREVIEW_TOOL }
 /** The card's target kind: a code workspace by id; `params` names the branch (`branchId`, `branch`), none for `main`. */
@@ -62,6 +64,9 @@ export function createOfferLivePreviewTool(deps: OfferDeps): ConversationTool {
     describe: async () => OFFER_LIVE_PREVIEW_DESCRIPTION,
     offered: async capability => (await offerable(capability, deps)).length > 0,
     async run(capability, raw) {
+      // It reads the conversation's project, its workspaces and branches: a turn cut to a part whose readers cannot all
+      // access that project is refused here, before anything is read or a card written (conversations/placesRead.ts).
+      if (capability.projectId) noteProjectRead(capability.projectId)
       const code = await offerable(capability, deps)
       if (code.length === 0) return refused(`${OFFER_LIVE_PREVIEW_TOOL} is not available in this reply`)
       const parsed = input.safeParse(raw ?? {})
@@ -77,6 +82,8 @@ export function createOfferLivePreviewTool(deps: OfferDeps): ConversationTool {
       })
       return {
         status: 'done', operationId: capability.turnId,
+        // What it gives names a workspace and a branch of the conversation's project (adr-0206): the reply carries that place.
+        sourcePlaces: [projectPlace(capability.projectId!)],
         result: { offered: true, note: `The person sees a card with Live preview for ${branch ? branch.name : 'main'} in ${ws.name}. Nothing runs until they choose it. Do not repeat the offer.` },
       }
     },

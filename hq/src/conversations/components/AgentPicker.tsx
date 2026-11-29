@@ -3,7 +3,7 @@ import { Check, ChevronDown, Search } from 'lucide-react'
 import { ROW_CHOSEN, BUTTON_GHOST } from '@agenthix/ui/primitives'
 import type { ConversationAgentView } from '../../shared/conversations/protocol'
 import { AuthedAgentAvatar } from '../../shared/components/AuthedAgentAvatar'
-import { filterAgents } from './agentPickerLogic'
+import { agentWhereWords, filterAgents } from './agentPickerLogic'
 import { moveHighlight } from '../../shared/components/models/modelPickerLogic'
 
 type Props = {
@@ -73,7 +73,7 @@ export function AgentPicker({ agents, selectedId, onSelect, disabled = false, ab
           <div
             data-testid="agent-picker"
             onKeyDown={onKeyDown}
-            className={`fixed inset-x-0 bottom-0 z-50 flex max-h-[80vh] flex-col overflow-hidden rounded-t-2xl border border-border bg-popover shadow-pop lg:absolute lg:inset-x-auto lg:bottom-auto lg:left-0 lg:max-h-[420px] lg:w-96 lg:rounded-xl ${above ? 'lg:bottom-full lg:mb-1' : 'lg:top-full lg:mt-1'}`}
+            className={`fixed inset-x-0 bottom-0 z-50 flex max-h-[80vh] flex-col overflow-hidden rounded-t-2xl border border-border bg-popover shadow-pop lg:absolute lg:inset-x-auto lg:bottom-auto lg:left-0 lg:max-h-[420px] lg:w-80 lg:rounded-xl ${above ? 'lg:bottom-full lg:mb-1' : 'lg:top-full lg:mt-1'}`}
           >
             <div className="mx-auto mt-2 h-1 w-10 rounded-full bg-border lg:hidden" aria-hidden />
             <div className="flex items-center gap-2 border-b border-border-subtle px-3 py-2">
@@ -105,8 +105,17 @@ export function AgentPicker({ agents, selectedId, onSelect, disabled = false, ab
                 >
                   <span className="w-4 shrink-0 text-text-primary">{a.id === selectedId && <Check size={14} aria-hidden />}</span>
                   <AuthedAgentAvatar name={a.name} avatarUrl={a.avatarUrl} size="sm" />
-                  <span className="min-w-0 flex-1 truncate">{a.name}</span>
-                  {a.role && <span className="max-w-[45%] shrink-0 truncate text-text-muted">{a.role}</span>}
+                  {agentWhereWords(a) ? (
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate">{a.name}</span>
+                      <span data-testid="agent-where" className="block truncate text-micro text-text-muted">{agentWhereWords(a)}</span>
+                    </span>
+                  ) : (
+                    <>
+                      <span className="min-w-0 flex-1 truncate">{a.name}</span>
+                      {a.role && <span className="max-w-[45%] shrink-0 truncate text-text-muted">{a.role}</span>}
+                    </>
+                  )}
                 </li>
               ))}
               {shown.length === 0 && <li role="presentation" className="px-2 py-3 text-small text-text-muted">No agent matches “{query}”.</li>}

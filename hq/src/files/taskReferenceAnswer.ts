@@ -14,5 +14,3 @@ export type TaskReferenceAnswer =
   | { state: 'task'; task: TaskFacts }
   /** A file in the task's folder; `loc` null for a task of Your space, which has no folder to open by task. */
   | { state: 'working'; task: TaskFacts; loc: LocationRef | null; path: string; file: FileFactsAnswer }
-  /** One of its attachments; `attachmentId` null when it has none by that name. */
-  | { state: 'attachment'; task: TaskFacts; attachmentId: string | null; file: FileFactsAnswer }

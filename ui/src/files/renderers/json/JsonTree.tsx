@@ -25,18 +25,27 @@ function summary(value: object): string {
   return `{${Object.keys(value).length}}`
 }
 
-function Node({ name, value, open: startOpen }: { name?: string; value: unknown; open: boolean }) {
+/** The attribute each drawn key carries: its path in the tree, as a comment names it (`orders[3].total`). */
+export const JSON_PATH_ATTR = 'data-json-path'
+
+function childPath(path: string, key: string, inArray: boolean): string {
+  if (inArray) return `${path}[${key}]`
+  if (/^[A-Za-z_$][\w$-]*$/.test(key)) return path ? `${path}.${key}` : key
+  return `${path}[${JSON.stringify(key)}]`
+}
+
+function Node({ name, value, open: startOpen, path = '' }: { name?: string; value: unknown; open: boolean; path?: string }) {
   const [open, setOpen] = useState(startOpen)
   const [shown, setShown] = useState(PAGE)
   const label = name === undefined ? null : <span className="text-syntax-attr">{name}: </span>
   if (!isBranch(value)) {
-    return <div role="treeitem" aria-selected="false" className="py-0.5 pl-5">{label}<Leaf value={value} /></div>
+    return <div role="treeitem" aria-selected="false" {...{ [JSON_PATH_ATTR]: path }} className="py-0.5 pl-5">{label}<Leaf value={value} /></div>
   }
   const entries: [string, unknown][] = Array.isArray(value)
     ? value.map((v, i) => [String(i), v])
     : Object.entries(value)
   return (
-    <div role="treeitem" aria-selected="false" aria-expanded={open}>
+    <div role="treeitem" aria-selected="false" aria-expanded={open} {...(path ? { [JSON_PATH_ATTR]: path } : {})}>
       <button
         type="button" onClick={() => setOpen(!open)} aria-label={`${name ?? 'root'} ${summary(value)}`}
         className="flex items-baseline gap-1.5 rounded-sm py-0.5 text-left hover:bg-selected"
@@ -46,7 +55,7 @@ function Node({ name, value, open: startOpen }: { name?: string; value: unknown;
       </button>
       {open && (
         <div role="group" className="ml-1.5 border-l border-border-subtle pl-3">
-          {entries.slice(0, shown).map(([key, child]) => <Node key={key} name={key} value={child} open={false} />)}
+          {entries.slice(0, shown).map(([key, child]) => <Node key={key} name={key} value={child} open={false} path={childPath(path, key, Array.isArray(value))} />)}
           {entries.length > shown && (
             <button type="button" onClick={() => setShown(shown + PAGE)} className="py-0.5 pl-5 text-text-secondary hover:text-text-primary">
               Show {Math.min(PAGE, entries.length - shown).toLocaleString('en-GB')} more of {(entries.length - shown).toLocaleString('en-GB')}

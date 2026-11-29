@@ -21,6 +21,7 @@ vi.mock('../coordinator/scheduler', async (importOriginal) => ({
 }))
 
 import { getModelChoices, setConversationModel } from '../modelChoice'
+import { personPickValue } from '../answering/personPick'
 import { startConversation } from '../startConversation'
 import { choiceValue } from '../access/talkingModel'
 
@@ -37,7 +38,7 @@ async function world() {
 
 const values = (choices: { value: string }[]) => choices.map(c => c.value)
 
-describe('the models offered @SC-953 @SC-1198', () => {
+describe('the models offered @SC-953 @SC-1198 @SC-2291', () => {
   it('are every model via a provider that works, each with where it comes from, the default first chosen', async () => {
     const { me, anthropic, openrouter } = await world()
     const choices = await getModelChoices({ home: 'PERSON' }, ctx(me))
@@ -75,7 +76,8 @@ describe('picking a model', () => {
     const conversation = await createConversation({ openedById: me.id, talkingModel: SONNET, talkingProviderId: anthropic.id })
     const pick = choiceValue({ providerId: openrouter.id, model: 'openai/gpt-4.1' })
     await setConversationModel({ conversationId: conversation.id, model: pick }, ctx(me))
-    expect(await prisma.conversation.findUniqueOrThrow({ where: { id: conversation.id } })).toMatchObject({ talkingProviderId: openrouter.id, talkingModel: 'openai/gpt-4.1' })
+    // The pick is the person's own, on their member row (collaboration, *Which model answers*).
+    expect(await personPickValue(conversation.id, me.id)).toBe(pick)
     const notice = await prisma.conversationMessage.findFirst({ where: { conversationId: conversation.id, kind: 'NOTICE' } })
     expect(notice).not.toBeNull()
 
@@ -87,5 +89,7 @@ describe('picking a model', () => {
     const pick = choiceValue({ providerId: openrouter.id, model: 'openai/gpt-4.1' })
     const { conversationId } = await startConversation({ home: 'PERSON', text: 'Hello', clientMessageId: 'c1', model: pick }, ctx(me))
     expect(await prisma.conversation.findUniqueOrThrow({ where: { id: conversationId } })).toMatchObject({ talkingProviderId: openrouter.id, talkingModel: 'openai/gpt-4.1' })
+    // And it is the opener's own pick, which is what answers them.
+    expect(await personPickValue(conversationId, me.id)).toBe(pick)
   })
 })

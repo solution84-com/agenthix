@@ -23,6 +23,8 @@ import { ZodError, type ZodType } from 'zod'
 import { prisma } from '#db'
 import {
   RUNTIME_METHODS,
+  RUN_STEER_METHOD,
+  type RunSteerResult,
   type RunDispatchPayload,
   type RunDispatchResult,
   type AgentPromptPreviewResult,
@@ -46,6 +48,7 @@ import {
   runApproveParams,
   runCancelParams,
   runRejectParams,
+  runSteerParams,
   agentStopParams,
   agentRemoveDirectoryParams,
   agentPromptPreviewParams,
@@ -91,6 +94,13 @@ export async function handleRunCancel(params: unknown): Promise<{ ok: true }> {
   const { runId, reason, by } = parseParams(runCancelParams, params, RUNTIME_METHODS.runCancel)
   await agentEngine.cancelRun(runId, reason, by)
   return { ok: true }
+}
+
+// ── run.steer ───────────────────────────────────────────────────────────────
+
+/** A person's message into a task's run going here (site protocol 1.4): delivered, or why not. Never throws for a run. */
+export async function handleRunSteer(params: unknown): Promise<RunSteerResult> {
+  return agentEngine.steerRun(parseParams(runSteerParams, params, RUN_STEER_METHOD))
 }
 
 // ── run.approve ─────────────────────────────────────────────────────────────

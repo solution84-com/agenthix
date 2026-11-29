@@ -15,11 +15,12 @@ import { conversationTools } from '../../work/registry'
 import { idempotencyKey } from '../turnTools'
 import type { AdmitToolCall, ToolCallSettlement, ToolOperationRows } from '../operationRows'
 import { turnCapability } from '../../../server/controlplane/__tests__/turnFixtures'
+import { noteProjectRead } from '../../placesRead'
 
 // start_work reads the database to find the places it may offer; it is tested beside its own code.
-vi.mock('../../work/workers', () => ({ workerTools: [], workerOwner: {} }))
+vi.mock('../../work/workers', () => ({ workerTools: () => [], workerOwner: {} }))
 // answer_approval and cancel_operation count what waits in the conversation; they are tested beside their own code.
-vi.mock('../../work/toolCalls', () => ({ toolCallTools: [], toolCallOwner: {} }))
+vi.mock('../../work/toolCalls', () => ({ toolCallTools: () => [], toolCallOwner: {} }))
 // The lead's own recall, remember, forget and used_memory read memory; they are tested beside their own code.
 vi.mock('../../memory', () => ({ memoryTools: [] }))
 // The lead's knowledge tools are tested beside their own code.
@@ -44,6 +45,8 @@ interface Row {
   promoted: boolean
   settlement?: ToolCallSettlement
   end?: OperationEnd
+  /** Its label: admitted in the home, then grown by what the call read. */
+  places: string[]
 }
 
 function memoryRows(): ToolOperationRows & { rows: Row[] } {
@@ -53,7 +56,7 @@ function memoryRows(): ToolOperationRows & { rows: Row[] } {
     async admit({ idempotencyKey: key }: AdmitToolCall) {
       const pending = rows.find(r => r.key === key && r.state === 'RUNNING')
       if (pending) return { operationId: pending.id, alreadyRunning: true }
-      const row: Row = { id: `op-${rows.length + 1}`, key, state: 'RUNNING', promoted: false }
+      const row: Row = { id: `op-${rows.length + 1}`, key, state: 'RUNNING', promoted: false, places: ['person:u1'] }
       rows.push(row)
       return { operationId: row.id, alreadyRunning: false }
     },
@@ -62,6 +65,11 @@ function memoryRows(): ToolOperationRows & { rows: Row[] } {
       const row = rows.find(r => r.id === id)!
       row.state = settlement.state
       row.settlement = settlement
+    },
+    async addRead(id, read) {
+      const row = rows.find(r => r.id === id)!
+      row.places = [...new Set([...row.places, ...read])].sort()
+      return row.places
     },
   }
 }
@@ -111,7 +119,7 @@ beforeEach(() => {
 describe('a call that answers within the wait limit @SC-957', () => {
   it("is done in the turn, its row created first and completed at once, and the mailbox is not told", async () => {
     const outcome = await adapter.call(capability, { id: 'c1', name: 'list_tasks', input: { projectId: 'p1' } }, options())
-    expect(outcome).toEqual({ status: 'done', operationId: 'op-1', result: { tasks: [] } })
+    expect(outcome).toEqual({ status: 'done', operationId: 'op-1', result: { tasks: [] }, sourcePlaces: ['person:u1'] })
     expect(rows.rows).toMatchObject([{ id: 'op-1', state: 'COMPLETED', promoted: false }])
     expect(call).toHaveBeenCalledWith('list_tasks', capability, { projectId: 'p1' })
     expect(mailbox.operationSettled).not.toHaveBeenCalled()
@@ -419,7 +427,7 @@ describe('the action line of a call that completed @SC-1010', () => {
     const { write } = withActions()
     call.mockResolvedValueOnce({ success: true, taskId: 't1' })
     await adapter.call(capability, { id: 'c1', name: 'update_task', input: { taskId: 't1' } }, options())
-    expect(write).toHaveBeenCalledExactlyOnceWith(capability, 'update_task', { taskId: 't1' }, { success: true, taskId: 't1' }, null)
+    expect(write).toHaveBeenCalledExactlyOnceWith(capability, 'update_task', { taskId: 't1' }, { success: true, taskId: 't1' }, null, ['person:u1'])
   })
 
   it('is not written for a refused call, nor for one detached past the wait limit', async () => {
@@ -437,5 +445,54 @@ describe('the action line of a call that completed @SC-1010', () => {
     const outcome = await adapter.call(capability, { id: 'c1', name: 'update_task', input: { taskId: 't1' } }, options())
     expect(outcome.status).toBe('done')
     expect(logError).toHaveBeenCalledOnce()
+  })
+})
+
+describe('what a call read (adr-0206)', () => {
+  it('labels its operation and its answer with the places its checks let it into', async () => {
+    call.mockImplementationOnce(async () => {
+      noteProjectRead('storefront')
+      await tick()
+      noteProjectRead('payments')
+      return { tasks: [] }
+    })
+    const outcome = await adapter.call(capability, { id: 'c1', name: 'list_tasks', input: { projectId: 'p1' } }, options())
+    expect(outcome).toMatchObject({ status: 'done', sourcePlaces: ['person:u1', 'project:payments', 'project:storefront'] })
+    expect(rows.rows[0]!.places).toEqual(['person:u1', 'project:payments', 'project:storefront'])
+  })
+
+  it('labels a detached call before its end is settled, so its card carries what it read', async () => {
+    const answer = deferred<unknown>()
+    call.mockImplementationOnce(async () => {
+      noteProjectRead('payments')
+      return answer.promise
+    })
+    const outcome = await adapter.call(capability, { id: 'c1', name: 'list_tasks', input: { projectId: 'p1' } }, options(5))
+    expect(outcome).toEqual({ status: 'accepted', operationId: 'op-1' })
+    let placesWhenSettled: string[] | null = null
+    settle.mockImplementationOnce(async (id: string) => { placesWhenSettled = [...rows.rows.find(r => r.id === id)!.places]; return true })
+    answer.resolve({ tasks: [] })
+    await vi.waitFor(() => expect(settle).toHaveBeenCalled())
+    expect(placesWhenSettled).toEqual(['person:u1', 'project:payments'])
+  })
+
+  it('notes nothing outside a call', () => {
+    expect(() => noteProjectRead('storefront')).not.toThrow()
+  })
+})
+
+describe('the tool search under a part that is not offered a tool', () => {
+  const viaUseTool = { id: 'c1', name: 'use_tool', input: { name: 'list_boards', input: { projectId: 'p1' } } }
+
+  it('runs a folded tool through use_tool as before when the part is offered it', async () => {
+    expect((await offerOf(capability)).map(t => t.name)).toContain('list_boards')
+    expect(await adapter.call(capability, viaUseTool, options())).toMatchObject({ status: 'done' })
+  })
+
+  it('refuses it as no tool of this turn, without running it, when the part is not offered it', async () => {
+    const outcome = await adapter.call(capability, viaUseTool, { ...options(), notOffered: name => name === 'list_boards' })
+    expect(outcome).toMatchObject({ status: 'refused' })
+    expect(call).not.toHaveBeenCalled()
+    expect(rows.rows).toHaveLength(0)
   })
 })

@@ -5,6 +5,7 @@
  */
 import { HQ_TOKEN_ISSUER } from '../protocol/capability.js'
 import { readFileRef, SITE_FILE_SPACES, type FileSpace } from '../files/refs.js'
+import { CONVERSATION_FILE_SPACE, readConversationFileRef } from '../files/conversationFiles.js'
 import { mayBeShownBeforeSignIn } from '../files/uploadPaths.js'
 import { isRs256Key, parseCompactJwt, rs256Verifies, type JsonWebKeySet } from './rs256.js'
 import { APP_TICKET_TOKEN_TYPE, APP_TICKET_TTL_SECONDS, BUNDLE_TICKET_TOKEN_TYPE, BUNDLE_TICKET_TTL_SECONDS } from './appTickets.js'
@@ -37,9 +38,9 @@ export type RelayTokenExpectation =
     purposes?: readonly TicketPurpose[]
     /**
      * The spaces this party serves files from. A site leaves it out and serves its own three (`SITE_FILE_SPACES`);
-     * hq's relay names `['upload']`, with its own id as the audience.
+     * hq's relay names `['upload', 'conversation']`, with its own id as the audience.
      */
-    spaces?: readonly FileSpace[]
+    spaces?: readonly (FileSpace | typeof CONVERSATION_FILE_SPACE)[]
   })
   | (Common & {
     type: typeof RELAY_PASS_TOKEN_TYPE
@@ -101,6 +102,10 @@ export async function verifyRelayToken<E extends RelayTokenExpectation>(
     const accepted: readonly string[] = expect.purposes ?? TICKET_PURPOSES
     if (typeof c.purpose !== 'string' || !(TICKET_PURPOSES as readonly string[]).includes(c.purpose)
       || !accepted.includes(c.purpose)) return refuse('wrong-purpose', 'for a purpose not accepted here')
+    if (c.space === CONVERSATION_FILE_SPACE) {
+      const read = readConversationTicket(c, iat, exp, expect)
+      return read.ok ? { ok: true, claims: read.claims as unknown as RelayTokenClaims<E['type']> } : read
+    }
     const file = readFileRef(c)
     if (!file) return refuse('malformed', 'names no file in a space it may be in')
     if (!(expect.spaces ?? SITE_FILE_SPACES).includes(file.space)) return refuse('wrong-space', 'for a file served elsewhere')
@@ -125,10 +130,36 @@ export async function verifyRelayToken<E extends RelayTokenExpectation>(
   return { ok: true, claims: c as unknown as RelayTokenClaims<E['type']> }
 }
 
+/**
+ * A conversation's file (adr-0200): served by hq's relay alone, as an upload is, so it names no site and its relay is
+ * its audience; always for one person, and carrying the sealed key for what it names, which only that relay opens.
+ */
+function readConversationTicket(
+  c: Record<string, unknown>, iat: number, exp: number, expect: { spaces?: readonly string[]; relay?: string },
+): RelayTokenVerdict<Record<string, unknown>> {
+  const file = readConversationFileRef(c)
+  if (!file) return refuse('malformed', 'names no conversation file')
+  const spaces: readonly string[] = expect.spaces ?? SITE_FILE_SPACES
+  if (!spaces.includes(file.space)) return refuse('wrong-space', 'for a file served elsewhere')
+  if (!text(c.version) || !text(c.relay) || !text(c.person)) return refuse('malformed', 'a field is missing')
+  if (typeof c.key !== 'string' || !SEALED_TICKET_KEY_SHAPE.test(c.key)) return refuse('malformed', 'carries no sealed key')
+  if (['site', 'loc', 'owner', 'name'].some(k => k in c)) return refuse('malformed', 'a conversation file names a site\'s file')
+  if (c.relay !== c.aud) return refuse('malformed', 'its relay and audience disagree')
+  if (expect.relay !== undefined && c.relay !== expect.relay) return refuse('wrong-relay', 'made for another relay')
+  const claims = {
+    iss: c.iss, aud: c.aud, iat, exp, ...(c.sub === undefined ? {} : { sub: c.sub }),
+    tokenType: c.tokenType, purpose: c.purpose, version: c.version, person: c.person, relay: c.relay, key: c.key, ...file,
+  }
+  return { ok: true, claims }
+}
+
+/** The shape of a sealed ticket key (`@agenthix/core/sealed-files`): IV, key and tag, in base64url. */
+const SEALED_TICKET_KEY_SHAPE = /^[A-Za-z0-9_-]{80}$/
+
 /** Where a ticket says it goes: down a site's line, or (an upload) to the relay itself. */
 export type TicketRoute =
   | { servedBy: 'site'; site: string; person: string }
-  /** `person` null: a picture shown before sign-in, whose streams the relay counts together. */
+  /** An upload or a conversation's file. `person` null: a picture shown before sign-in, whose streams the relay counts together. */
   | { servedBy: 'relay'; person: string | null }
 
 /**
@@ -141,6 +172,8 @@ export function readTicketRoute(token: string): TicketRoute | null {
   if (!jwt) return null
   const { space, site, person } = jwt.payload
   if (space === 'upload' && (person === null || text(person))) return { servedBy: 'relay', person }
+  // A conversation's file is hq's, served by hq's relay itself; it is always for one person.
+  if (space === CONVERSATION_FILE_SPACE && text(person)) return { servedBy: 'relay', person }
   if (!text(person)) return null
   return typeof space === 'string' && (SITE_FILE_SPACES as readonly string[]).includes(space) && text(site)
     ? { servedBy: 'site', site, person }

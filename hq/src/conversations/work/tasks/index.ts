@@ -8,6 +8,9 @@ import { runTaskTool } from './runTaskTool'
 import { createTaskTool } from './createTaskTool'
 import { openBoardTool } from './openBoardTool'
 
-export const taskTools: ConversationTool[] = [runTaskTool, createTaskTool, openBoardTool]
+/** Built when asked, not when this module loads: see work/workers/index.ts. */
+export function taskTools(): ConversationTool[] {
+  return [runTaskTool, createTaskTool, openBoardTool]
+}
 export { taskOwner } from './owner'
 export { registerTaskOperationListener } from './runListener'

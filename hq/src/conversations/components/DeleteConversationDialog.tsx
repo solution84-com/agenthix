@@ -40,6 +40,18 @@ export function DeleteConversationDialog({ conversationId, onClose, onDeleted, o
         {data && (
           <>
             <p className="text-small text-text-secondary" data-testid="delete-counts">{goesWith(data.messages, data.runs)}</p>
+            {(data.attachments?.length ?? 0) + (data.otherAttachments ?? 0) > 0 && (
+              <div>
+                <p className="text-small font-medium text-text-primary">Photos and files added to it</p>
+                <ul className="mt-1 list-disc pl-5 text-small text-text-secondary" data-testid="delete-attachments">
+                  {(data.attachments ?? []).map((name, i) => <li key={`${name}-${i}`}>{name}</li>)}
+                  {(data.otherAttachments ?? 0) > 0 && (
+                    <li>{data.otherAttachments} more, in parts of the conversation you can't read</li>
+                  )}
+                </ul>
+                <p className="mt-1 text-small text-text-muted">Copies made into a place's files stay there.</p>
+              </div>
+            )}
             {data.stops.length > 0 && (
               <div>
                 <p className="text-small font-medium text-text-primary">Stops and goes</p>

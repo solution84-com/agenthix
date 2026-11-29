@@ -6,11 +6,16 @@ const BREAK = /[,}\] ]/g
 
 /** The text as lines, any line longer than `max` cut into pieces (at a comma, bracket or space where it can be). */
 export function splitLines(text: string, max = LINE_CHUNK): string[] {
+  return numberedLines(text, max).map(p => p.text)
+}
+
+/** `splitLines`, each piece with the file's line it is part of (counted from 1). */
+export function numberedLines(text: string, max = LINE_CHUNK): { text: string; line: number }[] {
   if (text === '') return []
   const lines = text.split('\n')
   if (text.endsWith('\n')) lines.pop()
-  const out: string[] = []
-  for (const line of lines) {
+  const out: { text: string; line: number }[] = []
+  for (const [index, line] of lines.entries()) {
     let rest = line
     while (rest.length > max) {
       const window = rest.slice(0, max)
@@ -18,10 +23,10 @@ export function splitLines(text: string, max = LINE_CHUNK): string[] {
       let cut = 0
       for (let m = BREAK.exec(window); m; m = BREAK.exec(window)) cut = m.index + 1
       if (cut < max / 2) cut = max
-      out.push(rest.slice(0, cut))
+      out.push({ text: rest.slice(0, cut), line: index + 1 })
       rest = rest.slice(cut)
     }
-    out.push(rest)
+    out.push({ text: rest, line: index + 1 })
   }
   return out
 }
@@ -30,7 +35,7 @@ export function splitLines(text: string, max = LINE_CHUNK): string[] {
 export function TextLines({ text }: { text: string }) {
   return (
     <pre className="whitespace-pre-wrap break-words font-mono text-small text-text-primary">
-      {splitLines(text).map((line, i) => <span key={i} className="block min-h-[1lh]">{line}</span>)}
+      {numberedLines(text).map((piece, i) => <span key={i} data-line={piece.line} className="block min-h-[1lh]">{piece.text}</span>)}
     </pre>
   )
 }

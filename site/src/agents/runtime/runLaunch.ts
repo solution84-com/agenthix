@@ -46,6 +46,7 @@ import { markCodeWorkspaceFolders } from './codeWorkspaceMounts'
 import type { AgentSession } from '@prisma/client'
 import type { CapabilityClaims, RunContextPayload } from '@agenthix/core'
 import { prepareAgentContainer, resolveContainerKey } from './containerPrep'
+import { requireAnsweringFit, requireNoPersonalLogin } from './answeringRun'
 import { runnerClaudeHome, resolveVisibleClaudeHome } from './boundaryClaudeHome'
 import { joinSubscriptionLogin, type SubscriptionMembership } from './subscriptionLogins'
 import { resolveRunAgenda } from './locationResolver'
@@ -55,9 +56,12 @@ import { ReadableRunError } from './readableRunError'
 import { readContainerCounters, type ContainerCounters } from './runResourceCause'
 import { homeIsShared, writePinnedMemory } from './pinnedMemoryFiles'
 import { runStagingOf } from './runStaging'
+import { registerRunScratch } from '../../server/artefacts/runScratch'
 import { resolveCodeWork, startCodeWork, type CodeWorkRun } from '../../server/branches/codeWorkRun'
 import { withCodeWorkTools } from '../../server/mcp/forwardedCodeSchemas'
 import { withAppTools } from '../../server/mcp/forwardedAppSchemas'
+import { withArtefactTools } from '../../server/mcp/forwardedArtefactSchemas'
+import { withCommentTools } from '../../server/mcp/forwardedCommentSchemas'
 
 const logger = new Logger('AgentEngine')
 
@@ -84,6 +88,8 @@ export interface RunLaunchSink {
   pinnedMemory?: { staging: string; sessionId: string } | null
   /** The runner's run staging as this process sees it, which holds the conversation's staged skills. */
   runStaging?: string | null
+  /** The run whose scratch folder this launch registered, which `releaseRunResources` removes (artefacts/runScratch.ts). */
+  scratchRunId?: string | null
   /** A run on a branch's copy: swept while it goes, and its branch brought back at its end (codeWorkRun.ts). */
   codeWork?: CodeWorkRun | null
 }
@@ -143,6 +149,7 @@ export async function assembleRunLaunch(
   const capabilityExpiresAt = verified.exp * 1000
   // Who the run is for, checked against the boundary it works in.
   const runner = requireRunnerForBoundary(verified, sessionRow)
+  const answering = requireAnsweringFit(verified, runner, sessionRow?.sessionType ?? null)
 
   // Single holder instance for this run's capability — issueRunToken, the
   // renewal loop (AgentEngine.ts), and context.capability all reference THIS
@@ -205,6 +212,7 @@ export async function assembleRunLaunch(
   const runtimeName = session.runtime ?? agent.runtime
   // The run's providers, from hq's descriptor.
   const access = runAccessOf(ctx)
+  requireNoPersonalLogin(answering, access.credential)
   // The demo's runs are scripted: no model is called, so no credential is needed.
   if (runtimeName === CLAUDE_SDK_RUNTIME && !access.credential && !siteInDemoMode()) {
     const boundaryKind = primaryLoc.ownerType === 'project' ? 'project' : 'person'
@@ -272,6 +280,7 @@ export async function assembleRunLaunch(
     primaryLoc,
     { bypassed, allowedTools: toolPermissions, neverTools },
     runner,
+    answering !== null,
   )
   const claudeHome = {
     serverDir: runnerClaudeHome(containerKey),
@@ -280,6 +289,10 @@ export async function assembleRunLaunch(
   sink.claudeHome = claudeHome.serverDir
   const runStaging = runStagingOf(containerKey)
   sink.runStaging = runStaging.serverDir
+  // The run's scratch folder for its artefacts' working copies, made afresh now and removed when it ends
+  // (releaseRunResources). None for a run whose role only reads.
+  await registerRunScratch(runId, session.id, containerKey)
+  sink.scratchRunId = runId
 
   // A granted subscription is counted into its login's copies before the
   // container is prepared, so the write at launch can hand this run the
@@ -352,7 +365,7 @@ export async function assembleRunLaunch(
   // every member's task runs share it.
   sink.pinnedMemory = { staging: runStaging.serverDir, sessionId: session.id }
   const pinnedMemoryPath = await writePinnedMemory(
-    { ...runStaging, shared: homeIsShared(containerKey.runner) }, session.id, ctx.memory,
+    { ...runStaging, shared: homeIsShared(containerKey.runner) }, session.id, answering ? undefined : ctx.memory,
   )
   const builder = new AgentPromptBuilder(agent, await loadPromptContent(packages, boundaryOverride, primaryLoc))
   const { systemPrompt } = await (() => {
@@ -416,7 +429,7 @@ export async function assembleRunLaunch(
     mcpServers,
     bypassed,
     immediateApproval,
-    allowedTools: bypassed ? undefined : withToolSearchTools(codeWork ? withAppTools(withCodeWorkTools(toolPermissions), options.features) : toolPermissions),
+    allowedTools: bypassed ? undefined : withToolSearchTools(withCommentTools(withArtefactTools(codeWork ? withAppTools(withCodeWorkTools(toolPermissions), options.features) : toolPermissions, containerKey.mode))),
     allowedBashPatterns: bashPermissions,
     neverTools,
     approvedManifest,
@@ -432,7 +445,8 @@ export async function assembleRunLaunch(
     fallbackCredentials: access.others,
     ...(access.billingProfileId ? { billingProfileId: access.billingProfileId } : {}),
     ...(options.features ? { features: options.features } : {}),
-    webSearchKey: ctx.webSearchKey,
+    webSearchKey: answering ? undefined : ctx.webSearchKey,
+    ...(answering ? { answering } : {}),
     riskRules: ctx.riskRules,
     packages,
     boundaryOverride,

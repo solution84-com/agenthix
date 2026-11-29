@@ -118,7 +118,8 @@ describe('the notices panel @SC-916', () => {
     expect(all.compareDocumentPosition(within(panel).getByRole('list', { name: 'Notices' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
 
     fireEvent.click(all)
-    fireEvent.click(within(panel).getByRole('button', { name: 'Yes, dismiss 58' }))
+    // The confirmation is drawn over the whole page, outside the panel.
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, dismiss 58' }))
     await waitFor(() => expect(within(nav).getByRole('button', { name: 'Notices, 1 new' })).toBeTruthy())
     expect(requests.filter(r => r.method === 'POST')).toHaveLength(58)
     expect(within(panel).getByRole('article', { name: silent.title })).toBeTruthy()

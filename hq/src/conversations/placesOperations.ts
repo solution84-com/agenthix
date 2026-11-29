@@ -1,25 +1,23 @@
 /**
- * The conversation header's places (screens C3; agent knowledge spec, part 4): listing a conversation's places and
- * those its person could add, and adding and removing one. Only the conversation's person adds or removes, by their
- * own click; no agent can (B6). A removal takes effect from the next call that reads the places.
+ * The conversation header's places (screens C3; agent knowledge spec, part 4), deprecated: there is no list to add to
+ * (adr-0207). Adding and removing are refused, and the list reads the places a person added before as they stand
+ * (placesUsed.ts), with nothing addable. Kept answering so an older client is refused in words, not by a missing
+ * operation.
  */
-import { HttpError, prisma } from 'wasp/server'
+import { HttpError } from 'wasp/server'
+import { canAccessPlace } from './members/reading'
+import { personPlace, projectPlace } from './sourcePlaces'
 import { z } from 'zod'
 import { peopleByIds } from '../server/identity/people'
-import { entitledProjectsFilter } from '../projects/membership'
-import { requireConversationReader, requireConversationSpeaker } from './readingRule'
+import { requireConversationReader } from './readingRule'
 import type { ConversationHomeRef } from './contract'
-import {
-  addPlace, addedPlaces, ownPlace, placeKey, placeOfRef, removePlace, samePlace, summaries, type Place, type PlacesConversation,
-} from './places'
-import type { ConversationPlaceArgs, ConversationPlaces, GetConversationPlacesArgs, PlaceSummary } from './placesProtocol'
+import { addedPlaces, ownPlace, placeKey, summaries, type PlacesConversation } from './places'
+import type { ConversationPlaceArgs, ConversationPlaces, GetConversationPlacesArgs } from './placesProtocol'
 
 type Ctx = { user?: { id: string } | null }
 
-export const NOT_THEIR_CONVERSATION = "Only the person whose conversation this is can change its places. Nothing was changed."
-export const TASK_THREAD_PLACES = "A task's conversation works only in its task's project, so places can't be added to it. Nothing was changed."
-export const PLACE_UNREACHABLE = "You can't open that place, so it can't be added to this conversation; ask one of its admins to add you to it. Nothing was changed."
-export const OWN_PLACE_STAYS = "This conversation's own place is always in it and can't be removed. Nothing was changed."
+export const PLACES_ARE_ASKED_FOR =
+  "Places are no longer added to a conversation: ask for work in a place, and it starts there for you, shown only to people who can access it. Nothing was changed."
 
 const placeRef = z.union([
   z.object({ kind: z.literal('project'), projectId: z.string().min(1).max(100) }).strict(),
@@ -30,29 +28,23 @@ const changeArgs = z.object({ conversationId: z.string().min(1).max(100), place:
 const asConversation = (ref: ConversationHomeRef): PlacesConversation =>
   ({ id: ref.id, home: ref.home, projectId: ref.projectId, openedById: ref.openedById })
 
-/** The projects and the own space the person can open, not among the places held. */
-async function addableFor(personId: string, held: Place[]): Promise<PlaceSummary[]> {
-  const projects = await prisma.project.findMany({
-    where: { ...entitledProjectsFilter(personId), NOT: { personalSpace: true } },
-    select: { id: true },
-    orderBy: { name: 'asc' },
-  })
-  const candidates: Place[] = [{ type: 'user', id: personId }, ...projects.map(p => ({ type: 'project' as const, id: p.id }))]
-  const open = candidates.filter(c => !held.some(h => samePlace(h, c)))
-  const named = await summaries(open)
-  return open.map(p => named.get(placeKey(p))).filter((s): s is PlaceSummary => s !== undefined)
-}
-
+// A conversation keeps no places (adr-0207).
+/** @deprecated since 0.2; stops working in 2.0. Nothing replaces it. */
 export const getConversationPlaces = async (args: GetConversationPlacesArgs, context: Ctx): Promise<ConversationPlaces> => {
   if (!context.user) throw new HttpError(401)
   const userId = context.user.id
   const conversation = asConversation(await requireConversationReader(args?.conversationId, userId))
   const own = await ownPlace(conversation)
   if (!own) throw new HttpError(404, "This conversation's place no longer exists")
-  const added = await addedPlaces(conversation)
+  // A reader is told only of added places they can access themselves: a place's name is not theirs to learn from a
+  // conversation.
+  const everyAdded = await addedPlaces(conversation)
+  const added: typeof everyAdded = []
+  for (const a of everyAdded) {
+    if ((await canAccessPlace(a.place.type === 'user' ? personPlace(a.place.id) : projectPlace(a.place.id), userId))) added.push(a)
+  }
   const held = [own, ...added.map(a => a.place)]
   const [named, people] = await Promise.all([summaries(held), peopleByIds(added.map(a => a.addedById))])
-  const theirs = conversation.home !== 'TASK' && conversation.openedById === userId
   return {
     own: named.get(placeKey(own))!,
     added: added.flatMap(a => {
@@ -60,32 +52,26 @@ export const getConversationPlaces = async (args: GetConversationPlacesArgs, con
       if (!summary) return []
       return [{ ...summary, addedBy: { id: a.addedById, name: people.get(a.addedById)?.name ?? '' }, addedAt: a.addedAt.toISOString() }]
     }),
-    addable: theirs ? await addableFor(userId, held) : [],
+    addable: [],
   }
 }
 
-/** The conversation, when the caller is its person and it may hold added places; refused otherwise. */
-async function theirConversation(raw: unknown, userId: string): Promise<{ conversation: PlacesConversation; place: Place | null }> {
-  const parsed = changeArgs.safeParse(raw)
-  if (!parsed.success) throw new HttpError(400, 'Say which conversation and which place. Nothing was changed.')
-  const conversation = asConversation(await requireConversationSpeaker(parsed.data.conversationId, userId))
-  if (conversation.home === 'TASK') throw new HttpError(409, TASK_THREAD_PLACES)
-  if (conversation.openedById !== userId) throw new HttpError(403, NOT_THEIR_CONVERSATION)
-  return { conversation, place: await placeOfRef(userId, parsed.data.place) }
+/** Adding and removing are refused: places are asked for, never added (adr-0207). The arguments are still checked. */
+function refuseChange(raw: unknown): never {
+  if (!changeArgs.safeParse(raw).success) throw new HttpError(400, 'Say which conversation and which place. Nothing was changed.')
+  throw new HttpError(409, PLACES_ARE_ASKED_FOR)
 }
 
+// Work is asked for in a place instead (adr-0207).
+/** @deprecated since 0.2; stops working in 2.0. Nothing replaces it. */
 export const addConversationPlace = async (args: ConversationPlaceArgs, context: Ctx): Promise<void> => {
   if (!context.user) throw new HttpError(401)
-  const { conversation, place } = await theirConversation(args, context.user.id)
-  // A project that does not exist and one the person can't open are refused alike, so neither says which it is.
-  if (!place || (await addPlace(conversation, context.user.id, place)) === 'unreachable') throw new HttpError(403, PLACE_UNREACHABLE)
+  refuseChange(args)
 }
 
+// Work is asked for in a place instead (adr-0207).
+/** @deprecated since 0.2; stops working in 2.0. Nothing replaces it. */
 export const removeConversationPlace = async (args: ConversationPlaceArgs, context: Ctx): Promise<void> => {
   if (!context.user) throw new HttpError(401)
-  const { conversation, place } = await theirConversation(args, context.user.id)
-  if (!place) return
-  const own = await ownPlace(conversation)
-  if (own && samePlace(own, place)) throw new HttpError(409, OWN_PLACE_STAYS)
-  await removePlace(conversation.id, place)
+  refuseChange(args)
 }

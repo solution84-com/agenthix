@@ -7,7 +7,7 @@ export interface NewTaskActions {
   setTaskSchedule: (args: { taskId: string; at: string }) => Promise<unknown>
   addTasksToSprint: (args: { sprintId: string; taskIds: string[] }) => Promise<unknown>
   setTaskFieldValue: (args: { taskId: string; fieldId: string; optionId: string | null }) => Promise<unknown>
-  uploadFile: (taskId: string, file: File) => Promise<unknown>
+  uploadFile: (projectId: string, taskId: string, file: File) => Promise<unknown>
 }
 
 /**
@@ -70,6 +70,6 @@ export async function createNewTask(
   if (v.startsAt) {
     await step('start', () => a.setTaskSchedule({ taskId, at: startIso(v)! }))
   }
-  for (const [i, file] of v.files.entries()) await step(`file:${i}`, () => a.uploadFile(taskId, file))
+  for (const [i, file] of v.files.entries()) await step(`file:${i}`, () => a.uploadFile(projectId, taskId, file))
   return { id: taskId, number: progress.number }
 }

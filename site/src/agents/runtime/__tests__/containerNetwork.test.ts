@@ -69,6 +69,33 @@ describe('ensureAgentNetwork', () => {
     releaseAgentNetwork('c1')
   })
 
+  it('makes an answering run’s network internal, so Docker routes nothing off it', async () => {
+    mockDocker(args => {
+      if (args[0] === 'network' && args[1] === 'inspect' && args[2] === 'a1-net') return { err: new Error('No such network') }
+      if (args[0] === 'network' && args[1] === 'ls') return { stdout: '' }
+      return {}
+    })
+    await ensureAgentNetwork('a1', 'agents', { internal: true })
+    expect(calls().find(c => c.startsWith('network create'))).toContain('--internal')
+    releaseAgentNetwork('a1')
+  })
+
+  it('never puts an answering run on an existing network that has a way out', async () => {
+    mockDocker(args => (args.includes('{{.Internal}}') ? { stdout: 'false\n' } : {}))
+    await expect(ensureAgentNetwork('a2', 'agents', { internal: true })).rejects.toThrow(/way out/)
+  })
+
+  it('creates an ordinary network with a way out', async () => {
+    mockDocker(args => {
+      if (args[0] === 'network' && args[1] === 'inspect' && args[2] === 'o1-net') return { err: new Error('No such network') }
+      if (args[0] === 'network' && args[1] === 'ls') return { stdout: '' }
+      return {}
+    })
+    await ensureAgentNetwork('o1')
+    expect(calls().find(c => c.startsWith('network create'))).not.toContain('--internal')
+    releaseAgentNetwork('o1')
+  })
+
   it('reuses an existing network without creating one', async () => {
     mockDocker(() => ({}))
     await ensureAgentNetwork('c2')

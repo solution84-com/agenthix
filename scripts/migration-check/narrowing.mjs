@@ -112,6 +112,17 @@ export function unmarkedLosses(migrations, read) {
     messages.some(isMarkedBreaking) ? [] : dataLosses(read(file)).map((loss) => describeLoss(file, loss)))
 }
 
+/**
+ * The tables an app's new migrations drop where the check accepts it: each `drops the table` loss in a migration of
+ * `app` (`hq` or `site`) that a commit marked breaking made, as `{ table, file }`. Nothing else a marked commit loses is
+ * listed: a dropped column or a changed type leaves the table, whose rows the check still counts.
+ */
+export function droppedAsBreaking(migrations, read, app) {
+  return migrations
+    .filter(({ file, messages }) => file.startsWith(`${app}/migrations/`) && messages.some(isMarkedBreaking))
+    .flatMap(({ file }) => dataLosses(read(file)).filter((loss) => loss.what === 'drops the table').map((loss) => ({ table: loss.table, file })))
+}
+
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const [release] = process.argv.slice(2)
   const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..')

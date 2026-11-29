@@ -62,7 +62,7 @@ import {
   copyEntriesInto, copyIntoBoundaryFolder, copyOutOfBoundary, CopyRefused, namesInBoundaryFolder, withBoundaryFolder,
 } from './boundaryTreeCopy'
 import { AlreadyRepository, becomeRepository, isCodeWorkspace, withCodeWorkFolder } from './codeSpace'
-import { getCodeDir, ownerDir } from './paths'
+import { getCodeDir, placeContainerDir } from './paths'
 import { detailFor, locationDirFor, parseParams, refuse, UNPARSED_LOCATION } from './repoWorkRefusals'
 
 const logger = new Logger('repoWork')
@@ -114,7 +114,7 @@ type Place =
 function placeOf(loc: WireLocationRef, method: string): Place {
   const dir = locationDirFor(loc, method)
   if (loc.workspaceId && !loc.taskId) return { kind: 'workspace', ws: { ownerType: loc.ownerType, ownerId: loc.ownerId, workspaceId: loc.workspaceId } }
-  const boundary = ownerDir(loc.ownerType, loc.ownerId)
+  const boundary = placeContainerDir(loc.ownerType, loc.ownerId)
   return { kind: 'folder', boundary, rel: path.relative(boundary, dir).split(path.sep).join('/') }
 }
 
@@ -137,7 +137,7 @@ export async function repoState(params: unknown): Promise<RepoStateResult> {
   try {
     if (place.kind === 'folder') return await folderState(place.boundary, place.rel)
     if (await isCodeWorkspace(place.ws)) return await getContentState(getCodeDir(place.ws))
-    const boundary = ownerDir(place.ws.ownerType, place.ws.ownerId)
+    const boundary = placeContainerDir(place.ws.ownerType, place.ws.ownerId)
     return { isGitRepo: false, hasFiles: (await folderState(boundary, `workspaces/${place.ws.workspaceId}`)).hasFiles }
   } catch (err) {
     // No token to redact against: this method is never given one.
@@ -193,7 +193,7 @@ async function connectWorkspace(
     return initAndPushRepo(main, repoUrl, token, deadline)
   }
   if (direction === 'pull') {
-    const boundary = ownerDir(ws.ownerType, ws.ownerId)
+    const boundary = placeContainerDir(ws.ownerType, ws.ownerId)
     if ((await folderState(boundary, `workspaces/${ws.workspaceId}`)).hasFiles) hasFiles()
     await becomeRepository(ws, 'empty', dir => linkAndPullRepo(dir, repoUrl, token, deadline))
     return

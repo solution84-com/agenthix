@@ -11,7 +11,7 @@ vi.mock('wasp/client/operations', () => ({
   useQuery: () => ({ data: { own: { kind: 'user', name: 'Your space', level: 'personal' }, added: [], addable: [] } }),
   useAction: () => vi.fn(),
   getUserSettings: 'getUserSettings',
-  getConversationPlaces: 'getConversationPlaces',
+  getConversationPlaces: 'getConversationPlaces', getCopyPlaces: 'getCopyPlaces',
   addConversationPlace: vi.fn(),
 }))
 
@@ -74,7 +74,7 @@ describe('a message waiting behind a reply @SC-1008', () => {
   })
 })
 
-describe('the lead\'s suggest-a-place card @SC-1440', () => {
+describe('a suggest-a-place card from before places were asked for @SC-1440', () => {
   const body = {
     text: 'Add a place to this conversation: Shop',
     toolName: 'suggest_place',
@@ -82,17 +82,11 @@ describe('the lead\'s suggest-a-place card @SC-1440', () => {
   }
   const work = { conversationId: 'c1', myId: 'u1' }
 
-  it('draws the card, with buttons for the conversation\'s person', () => {
-    render(<MessageItem message={msg({ kind: 'ACTION', body })} agent={agent} work={{ ...work, canChangePlaces: true }} />)
-    expect(screen.getByText('Add a place to this conversation: Shop')).toBeTruthy()
-    expect(screen.getByText('To set the process up there.')).toBeTruthy()
-    expect(screen.getByText('Add Shop')).toBeTruthy()
-  })
-
-  it('shows no buttons to anyone else', () => {
+  it('is not shown: nothing can answer it now', () => {
     render(<MessageItem message={msg({ kind: 'ACTION', body })} agent={agent} work={work} />)
+    expect(screen.queryByText('Add a place to this conversation: Shop')).toBeNull()
     expect(screen.queryByText('Add Shop')).toBeNull()
-    expect(screen.queryByText('Not now')).toBeNull()
+    expect(screen.queryByRole('button')).toBeNull()
   })
 
   it('draws any other action as its line', () => {

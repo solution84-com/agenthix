@@ -32,5 +32,10 @@ export type FileAboutResult =
     /** `contentTypeForName`'s guess from the name. */
     contentType: string
     looksLikeText: boolean
+    /**
+     * `sha256:` and the hex SHA-256 of its content (1.3), for a file of at most `PART_QUOTE_MAX_BYTES` on disk; cached
+     * by version. Absent from a site before 1.3, for a file at a commit, and for a larger file.
+     */
+    fingerprint?: string
   }
   | { ok: false; refusal: FileAboutRefusal }

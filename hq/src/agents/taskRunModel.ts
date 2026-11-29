@@ -40,7 +40,9 @@ export function chooseTaskRun(
   ask: RunAsk = null,
 ): Promise<TaskRunChoice> {
   const pick = ask?.pick ?? parseChoiceValue(modelChoice)
-  return chooseBoundaryRun(boundary, agent.id, personId, pick, pick ? null : ask?.conversationId ?? null)
+  // The conversation goes with a pick too: a pick is used as it is, and the conversation says whether a person's own
+  // plan may serve it (adr-0218).
+  return chooseBoundaryRun(boundary, agent.id, personId, pick, ask?.conversationId ?? null)
 }
 
 type NewestRun = Pick<RunRow, 'status' | 'manifestStatus' | 'pendingManifest'> | null

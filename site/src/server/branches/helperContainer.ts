@@ -9,9 +9,11 @@
  * protections for agents cover; hq's token travels on standard input.
  *
  * **What it mounts (adr-0173): only folders whose path no container can change.** The workspace's `main`, from the
- * code space, at `/o/main`. A branch's copy lives in the boundary's `clones/`, so the helper is given the boundary's
- * whole folder at `/o/b` and finds the copy inside it (`/o/b/clones/<id>`): a symbolic link (symlink) a run put on the
- * way is then followed inside the helper, where it reaches only that boundary, never by Docker on this machine. A
+ * code space, at `/o/main`. A branch's copy lives in the place's `container/clones/`, so the helper is given the place's
+ * `container/` whole at `/o/b` and finds the copy inside it (`/o/b/clones/<id>`): a symbolic link (symlink) a run put on
+ * the way is then followed inside the helper, where it reaches only what every container of that place already has,
+ * never by Docker on this machine. It is never given the place's folder itself, which holds `knowledge/` and `code/`
+ * (adr-0199). A
  * copy that lives in the site's own data (a live preview's copy of `main`) is mounted as it is, at `/o/clones/<id>`.
  * Each is read-only unless the operation writes it.
  *
@@ -49,8 +51,8 @@ export type HelperSpec = {
   /** The workspace's `main` in the code space, and whether the operation writes it; left out when it needs none. */
   ws?: { dir: string; readOnly: boolean }
   /**
-   * A copy the operation reads or writes: one in a boundary's `clones/`, named by the boundary's folder and the copy's
-   * id (the boundary is mounted whole), or a folder in the site's own data, by its path.
+   * A copy the operation reads or writes: one in a place's `clones/`, named by the place's `container/` and the copy's
+   * id (that `container/` is mounted whole), or a folder in the site's own data, by its path.
    */
   copy?: BoundaryCopy | { dir: string; readOnly: boolean }
   /** A Git bundle the operation reads (read-only), and the folder it writes one into: both in the site's own data. */
@@ -65,7 +67,7 @@ export type HelperSpec = {
   timeoutMs: number
 }
 
-/** A branch's copy in a boundary: `<boundary>/clones/<copyId>`. */
+/** A branch's copy in a boundary: `<boundary>/clones/<copyId>`, `boundary` being the place's `container/` (`paths.ts`). */
 export type BoundaryCopy = { boundary: string; copyId: string; readOnly: boolean }
 
 const inBoundary = (copy: HelperSpec['copy']): copy is BoundaryCopy => !!copy && 'boundary' in copy

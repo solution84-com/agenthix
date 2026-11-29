@@ -26,8 +26,9 @@ import { upgradeSide } from '../sites/siteStanding'
 import { closeTaskThreads, declineWaitingInThreads } from '../conversations/taskThread/lifecycle'
 import { profileForNewProject } from '../billing/profiles'
 import { deletePlaceRecordsOf } from '../secrets/placeDeletion'
+import { conversationRecordErasure } from '../conversations/placeErasure'
 import { projectSkillErasure } from './projectSkillErase'
-import { removeTaskAttachmentFolders } from './taskAttachmentFiles'
+import { partsMayHaveChanged } from '../server/partsChanged'
 
 const logger = new Logger('Projects')
 
@@ -270,6 +271,12 @@ export async function deleteProject(
 ) {
   let closedThreads: string[] = []
   const taskIds = (await prisma.task.findMany({ where: { projectId }, select: { id: true } })).map(t => t.id)
+  // Its members lose a place their conversations may have parts of: read before the rows go with the project.
+  const [rows, owner] = await Promise.all([
+    prisma.projectMember.findMany({ where: { projectId }, select: { userId: true } }),
+    prisma.project.findUnique({ where: { id: projectId }, select: { personalOwnerId: true } }),
+  ])
+  const members = [...rows.map(m => m.userId), ...(owner?.personalOwnerId ? [owner.personalOwnerId] : [])]
   await prisma.$transaction(async (tx) => {
     await alsoInTransaction?.(tx)
     closedThreads = await closeTaskThreads(tx, { projectId }, 'PROJECT_DELETED')
@@ -280,11 +287,13 @@ export async function deleteProject(
     // A project's model list is keyed by its id, not a relation, so it cascades from nothing.
     await tx.modelList.deleteMany({ where: { owner: 'project', ownerId: projectId } })
     await Promise.all(deletePlaceRecordsOf(tx, [{ type: 'project', id: projectId }]))
+    // Every conversation record sourced from it, in any conversation (adr-0206), one after another: a channel last.
+    for (const write of await conversationRecordErasure(tx, [{ type: 'project', id: projectId }])) await write
     await projectSkillErasure(tx, projectId)
     await tx.project.delete({ where: { id: projectId } })
   })
-  await removeTaskAttachmentFolders(taskIds)
   await declineWaitingInThreads(closedThreads)
   triggerSnapshotPush()
   void leaveRoomsNoLongerAllowed()
+  partsMayHaveChanged(members)
 }

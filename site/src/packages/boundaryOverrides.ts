@@ -17,7 +17,7 @@ import { constants as fsConstants } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { PACKAGE_KEY_PATTERN } from '@agenthix/core'
-import { getFilesDir, ownerDir, type LocationRef } from '../server/storage/paths'
+import { getFilesDir, placeContainerDir, type LocationRef } from '../server/storage/paths'
 
 export const OVERRIDES_DIR = '.agents/agents'
 
@@ -56,7 +56,7 @@ export function isInsideHome(home: string, real: string): boolean {
  * resolving through it would make the link's target the boundary.
  */
 export async function realFilesHome(loc: Pick<LocationRef, 'ownerType' | 'ownerId'>, filesHome: string): Promise<string | null> {
-  const [realHome, realOwner] = await Promise.all([realpathOrNull(filesHome), realpathOrNull(ownerDir(loc.ownerType, loc.ownerId))])
+  const [realHome, realOwner] = await Promise.all([realpathOrNull(filesHome), realpathOrNull(placeContainerDir(loc.ownerType, loc.ownerId))])
   if (!realHome || !realOwner || realHome !== path.join(realOwner, path.basename(filesHome))) return null
   return realHome
 }

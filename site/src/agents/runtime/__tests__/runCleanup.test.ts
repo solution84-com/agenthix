@@ -222,3 +222,64 @@ describe("a run's pinned memory leaves run staging when the run ends", () => {
     expect(await exists(folder)).toBe(false)
   })
 })
+
+describe("a run's scratch folder leaves with the run that registered it", () => {
+  const KEY = { scope: 'storage', ownerType: 'project', ownerId: 'p1', mode: 'rw', runner: { kind: 'person', userId: 'u1' } } as never
+
+  it('is removed by the end of the launch that registered it, and kept by a launch that skipped the run', async () => {
+    const { registerRunScratch, runScratchFor, runScratchOf, forgetRunScratch } = await import('../../../server/artefacts/runScratch')
+    const before = process.env.SITE_ROOT
+    process.env.SITE_ROOT = home
+    try {
+      forgetRunScratch()
+      await registerRunScratch('run-live', 'sess1', KEY)
+      const folder = path.join(runScratchFor(KEY), 'sess1', 'run-live', 'artefact')
+      await fs.mkdir(folder, { recursive: true })
+
+      // A second launch of the same run, which skipped it as already going, took no scratch.
+      const skipped = createRunLaunchSink()
+      skipped.run = { id: 'run-live' } as never
+      await releaseRunResources(skipped, null)
+      expect(await exists(folder)).toBe(true)
+      expect(runScratchOf('run-live', 'sess1')).not.toBeNull()
+
+      const owner = createRunLaunchSink()
+      owner.scratchRunId = 'run-live'
+      await releaseRunResources(owner, null)
+      expect(await exists(path.join(runScratchFor(KEY), 'sess1', 'run-live'))).toBe(false)
+      expect(runScratchOf('run-live', 'sess1')).toBeNull()
+    } finally {
+      if (before === undefined) delete process.env.SITE_ROOT
+      else process.env.SITE_ROOT = before
+      forgetRunScratch()
+    }
+  })
+
+  it('a scratch folder that cannot be removed still lets the cleanup go on to the credential and the container', async () => {
+    const { registerRunScratch, runScratchFor, forgetRunScratch } = await import('../../../server/artefacts/runScratch')
+    const before = process.env.SITE_ROOT
+    process.env.SITE_ROOT = home
+    const realRmdir = fs.rmdir.bind(fs)
+    // Only the scratch folder's removal fails, and synchronously: the credential's own removal is real.
+    const rmdir = vi.spyOn(fs, 'rmdir').mockImplementation((target, opts) => {
+      if (path.basename(String(target)) === 'run-stuck') throw new Error('refused')
+      return realRmdir(target, opts)
+    })
+    try {
+      forgetRunScratch()
+      await registerRunScratch('run-stuck', 'sess1', KEY)
+      await fs.mkdir(path.join(runScratchFor(KEY), 'sess1', 'run-stuck'))
+      const sink = await arrive()
+      sink.scratchRunId = 'run-stuck'
+      await expect(releaseRunResources(sink, null)).resolves.toBeUndefined()
+      expect(rmdir.mock.calls.some(([target]) => path.basename(String(target)) === 'run-stuck')).toBe(true)
+      expect(await exists(credentialFile())).toBe(false)
+      expect(h.markRunEnd).toHaveBeenCalledWith('agent-container')
+    } finally {
+      rmdir.mockRestore()
+      if (before === undefined) delete process.env.SITE_ROOT
+      else process.env.SITE_ROOT = before
+      forgetRunScratch()
+    }
+  })
+})

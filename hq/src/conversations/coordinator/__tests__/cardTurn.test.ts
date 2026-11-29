@@ -5,7 +5,7 @@
  */
 import { describe, it, expect, vi } from 'vitest'
 import { CONTINUATION_MAX_DEPTH, type ContinuationObligation } from '../../../shared/conversations/protocol'
-import { planCardTurn, type AwaitingCard, type ContinuationCheck } from '../cardTurn'
+import { oneTurnsCards, planCardTurn, type AwaitingCard, type ContinuationCheck } from '../cardTurn'
 
 function card(seq: number, extra: Partial<AwaitingCard> = {}): AwaitingCard {
   return {
@@ -66,5 +66,21 @@ describe('planCardTurn @SC-962 @SC-963', () => {
   it('carries every passing obligation of the same person, at the deepest depth', async () => {
     const plan = await planCardTurn([card(1, { continuation: then('u1', 'a', 1) }), card(2, { continuation: then('u1', 'b', 3) })], passes)
     expect(plan).toMatchObject({ continuationDepth: 3, continuations: [{ operationId: 'op1', nextStep: 'a' }, { operationId: 'op2', nextStep: 'b' }] })
+  })
+})
+
+describe('oneTurnsCards: a report turn is one per part and per person', () => {
+  const waiting = (id: string, channelId: string | null, personId: string | null) => ({ id, channelId, personId })
+
+  it("takes the cards of the longest-waiting card's part and person only", () => {
+    const cards = [waiting('a', null, 'sam'), waiting('b', null, 'mia'), waiting('c', 'ch1', 'sam'), waiting('d', null, 'sam')]
+    expect(oneTurnsCards(cards).map(c => c.id)).toEqual(['a', 'd'])
+  })
+
+  it("leaves another person's results and another part's for turns of their own", () => {
+    const cards = [waiting('b', null, 'mia'), waiting('a', null, 'sam'), waiting('d', null, 'mia')]
+    expect(oneTurnsCards(cards).map(c => c.id)).toEqual(['b', 'd'])
+    expect(oneTurnsCards([waiting('x', null, null), waiting('y', null, 'sam')]).map(c => c.id)).toEqual(['x'])
+    expect(oneTurnsCards([])).toEqual([])
   })
 })

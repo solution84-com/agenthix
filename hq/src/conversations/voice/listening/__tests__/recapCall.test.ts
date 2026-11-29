@@ -15,6 +15,9 @@ const db = vi.hoisted(() => ({
   agent: { findUnique: vi.fn(async () => ({ name: 'Kernel' })) },
 }))
 vi.mock('wasp/server', () => ({ prisma: db }))
+// One person reads the conversation, as before shared conversations: the recap is kept.
+const readers = vi.hoisted(() => ({ others: false }))
+vi.mock('../../../members/parts', () => ({ partFilter: async () => ({ all: false, readers: readers.others ? ['u1', 'u2'] : ['u1'] }), othersReadPart: (p: { readers: string[] }) => p.readers.length > 1 }))
 vi.mock('../../../sealing', () => ({ openJson: (body: unknown) => body }))
 vi.mock('../../../../sessions/transcriptAuthors', () => ({ personName: vi.fn(async () => 'Sam') }))
 vi.mock('../../../../billing/sources/hqCalls', () => ({ costedFor: (access: unknown) => access }))
@@ -30,7 +33,7 @@ function deps(complete: RecapDeps['model']['complete'] = async () => ({ text: 'S
 
 const flush = () => new Promise(resolve => setTimeout(resolve, 0))
 
-beforeEach(() => vi.clearAllMocks())
+beforeEach(() => { vi.clearAllMocks(); readers.others = false })
 
 describe('the recap of a reply that was not heard @SC-2217', () => {
   it('a heard reply stores its recap, and nothing is put back', async () => {
@@ -69,5 +72,15 @@ describe('the recap of a reply that was not heard @SC-2217', () => {
     expect(db.conversation.updateMany).toHaveBeenCalledWith({
       where: { id: 'c1', voiceRecap: 'Sam asked who owns the rota; it is Sam.' }, data: { voiceRecap: 'The person asked about the launch.' },
     })
+  })
+
+  it('someone joins while the call runs: what fewer people read is not kept', async () => {
+    const d = deps(async () => {
+      readers.others = true
+      return { text: 'Sam asked who owns the rota; it is Sam.', usage: { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 } }
+    })
+    await writeRecap(turn, d)
+    expect(d.model.complete).toHaveBeenCalled()
+    expect(db.conversation.update).not.toHaveBeenCalled()
   })
 })

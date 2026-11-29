@@ -7,7 +7,7 @@
  */
 import { describe, it, expect, vi } from 'vitest'
 import { prisma } from '../../../test/db'
-import { createConversation, createUserWithRole } from '../../../test/factories'
+import { addMember, createConversation, createProject, createUserWithRole, joinProjectAs } from '../../../test/factories'
 
 process.env.SECRETS_MASTER_KEY = Buffer.alloc(32, 7).toString('base64')
 
@@ -19,6 +19,7 @@ vi.mock('wasp/server', async () => {
 
 import { sealJson, sealText } from '../../sealing'
 import { appendMessage } from '../../store/messages'
+import { createOperation } from '../../store/operations'
 import { claimNextTurn } from '../claim'
 import { createMailbox } from '../mailbox'
 import { notifyCard } from '../notify'
@@ -76,6 +77,27 @@ describe('claiming the turn cards cause @SC-962', () => {
     expect(cards.every(c => c.turnId === claimed!.turnId && !c.awaitsTurn)).toBe(true)
   })
 
+  it("names the person whose results a report presents, when that is not the conversation's opener", async () => {
+    const [sam, leo] = await Promise.all([createUserWithRole('MEMBER'), createUserWithRole('MEMBER')])
+    const storefront = await createProject()
+    await Promise.all([joinProjectAs(storefront.id, sam.id), joinProjectAs(storefront.id, leo.id)])
+    const conversation = await createConversation({ openedById: sam.id, home: 'PROJECT', projectId: storefront.id })
+    await addMember(conversation.id, leo.id)
+    const op = await createOperation(prisma, {
+      data: {
+        conversationId: conversation.id, kind: 'WORKER', mode: 'BACKGROUND', toolName: 'start_work', idempotencyKey: `k-${Math.random()}`,
+        state: 'COMPLETED', title: sealText('Check refunds'), authorisedById: leo.id, boundaryType: 'project', boundaryId: storefront.id,
+        resultSummary: sealJson({ summary: 'Found 3 issues', stated: true }),
+      },
+      select: { id: true },
+    })
+    await mailbox.operationEnded(op.id)
+
+    const { claimed } = await claimNextTurn(conversation.id)
+    expect(claimed).toMatchObject({ trigger: 'REPORT', actingUserId: null, reportForUserId: leo.id })
+    expect(claimed!.channelId).toBeUndefined()
+  })
+
   it('continues in place of the report when the check passes, as the person who authorised it @SC-963', async () => {
     const { person, conversation } = await conversationOf()
     const op = await ended(conversation.id, person.id, then(person.id, 2))
@@ -127,9 +149,10 @@ describe('the notification after a report @SC-962', () => {
           : { access: { providerId: 'p-ant', providerName: 'Anthropic', provider: 'anthropic', model: 'claude-sonnet-5', apiKey: 'sk-test-fake' }, problem: null, offer: null }
       },
       async fixTalkingAccess() { return true },
-      async mint({ turnId, actingUserId, trigger }) { return turnCapability({ turnId, actingUserId, trigger }) },
+      async mint({ conversation, turnId, actingUserId, trigger }) { return turnCapability({ conversationId: conversation.id, turnId, actingUserId, trigger }) },
       tools: { async toolsFor() { return [] }, async call() { return { status: 'refused', reason: 'none' } } },
-      async context() { return { system: [{ text: 'base' }], messages: [{ role: 'user', content: 'x' }] } },
+      // It read what the turn answers: a turn given none of it says nothing (turn.ts).
+      async context(_c, _a, turn) { return { system: [{ text: 'base' }], messages: [{ role: 'user', content: 'x' }], readIds: [...turn.inputIds] } },
       model: {
         async *stream(): AsyncGenerator<LeadStreamEvent> {
           yield { type: 'text', text: reply ?? '' }

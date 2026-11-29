@@ -60,9 +60,13 @@ import { startConversationRecovery } from '../conversations/coordinator/recovery
 import { startConversationArchiveSweep } from '../conversations/archive/sweep'
 import { startRejectedProposalSweep } from '../assets/proposals/sweep'
 import { startPictureSweep } from '../pictures/sweep'
+import { prismaSweepDeps, startConversationStoreSweep } from '../storage/conversationStore'
+import { artefactItemsRecorded, startArtefactClearing } from '../artefacts/clearing'
+import { startCommentClearing } from '../comments/clearing'
 import { registerTaskOperationListener } from '../conversations/work/tasks'
 import { registerRunResultListener } from './controlplane/runResults'
 import { registerWorkerRunListener } from '../conversations/work/workers'
+import { registerAnswerRunListener } from '../conversations/agentConversations/answers'
 import { reconcileSiteWork } from '../conversations/work/reconcile'
 import { onSiteReconciled } from '../agents/reconcileService'
 import { refreshRunsOfSite } from '../workflows/runsEvents'
@@ -286,11 +290,22 @@ export const setupServer: ServerSetupFn = async ({ app }) => {
   startRejectedProposalSweep()
   // Picture files and folders no row names, older than an hour: at start and once a day (ADR-0187).
   startPictureSweep()
+  // Folders in hq's conversation store with no record, more than a day old: at start and once a day (adr-0200).
+  // Artefacts' records say which of a conversation's artefact folders are kept; Recently deleted is cleared daily.
+  // Each kind answers from its own records: attachments from theirs, artefacts from theirs.
+  startConversationStoreSweep(undefined, {
+    ...prismaSweepDeps,
+    itemsRecorded: (conversationId, kind, ids) =>
+      kind === 'artefact' ? artefactItemsRecorded(conversationId, kind, ids) : prismaSweepDeps.itemsRecorded!(conversationId, kind, ids),
+  })
+  startArtefactClearing()
+  startCommentClearing()
   // A run's end: its result marked, then any conversation's task operation it carries out (after the task's own state).
   registerRunResultListener()
   registerTaskOperationListener()
   // Conversations' standing workers: their runs' events into the operations they carry out.
   registerWorkerRunListener()
+  registerAnswerRunListener()
   onRunStatus('conversation-activity', handleOperationRunStatus)
   // When a site connects: its conversations' briefs and task runs, read against what it holds.
   onSiteReconciled('conversation-work', reconcileSiteWork)

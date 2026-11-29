@@ -123,7 +123,8 @@ describe('hq\'s part of the seed @SC-1977', () => {
     expect(failed.steps.create.map((s: { state: string }) => s.state)).toEqual(['PASSED', 'FAILED', 'SKIPPED'])
     expect(calls.some(c => c.model === 'placeSecret')).toBe(false)
     expect(created(calls, 'workspacePlacement').map(w => w.workspaceId)).toEqual(seed.site.workspaces.map(w => w.id))
-    expect(created(calls, 'taskAttachment').map(a => a.fileName)).toEqual(['site-map.pdf'])
+    // A task's files are its folder (adr-0204): no task attachment rows are seeded.
+    expect(created(calls, 'taskAttachment')).toEqual([])
     expect(d.instructions).toHaveLength(seed.organisation.agents.length)
   })
 

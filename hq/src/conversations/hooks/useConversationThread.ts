@@ -5,7 +5,8 @@ import {
   getConversationActivity, answerConversationApproval, cancelConversationOperation,
 } from 'wasp/client/operations'
 import { useSocket } from 'wasp/client/webSocket'
-import type { PickedSkill, SharedFile } from '@agenthix/core'
+import { isRemoval } from './removal'
+import type { AttachmentView, ConversationPartRef, PickedSkill } from '@agenthix/core'
 import {
   CONVERSATION_SOCKET,
   CONVERSATION_VOICE_SOCKET,
@@ -26,6 +27,7 @@ import {
 import { applyLines, type LiveLines } from './activityState'
 import { retryRead } from '@agenthix/ui/attention'
 import { threadLine, useThreadNudges } from './useThreadNudges'
+import { holdConversationRoom, joinConversationRoom, releaseConversationRoom } from './conversationRoom'
 
 /** The socket as these events use it: the app's typed socket does not list the conversation room's events. */
 type LooseSocket = {
@@ -66,6 +68,8 @@ export function useConversationThread(conversationId: string) {
   const attempt = useRef<{ text: string; id: string } | null>(null)
   const answerAttempt = useRef<{ text: string; id: string } | null>(null)
   const rejoining = useRef(false)
+  const allRef = useRef(all)
+  allRef.current = all
   // The stream is read by the socket's handlers, which must not wait for a render to see what came before.
   const streamRef = useRef<StreamState | null>(null)
   const changeStream = useCallback((fn: (held: StreamState | null) => StreamState | null) => {
@@ -75,8 +79,14 @@ export function useConversationThread(conversationId: string) {
 
   const refetchActivity = useCallback(() => { void refetchActivityQuery?.() }, [refetchActivityQuery])
 
+  // Moves when a part is lost: a page read before that may hold its records, and is dropped when it lands.
+  const generation = useRef(0)
+  // Set once the viewer is removed from it: no page read after that is kept.
+  const gone = useRef(false)
   const loadLatest = useCallback(async (first: boolean) => {
+    const asked = generation.current
     const page = await getConversationMessages({ conversationId })
+    if (asked !== generation.current || gone.current) return
     setAll((held) => mergeMessages(held, page.messages))
     if (first) {
       setHasMore(page.hasMore)
@@ -114,8 +124,8 @@ export function useConversationThread(conversationId: string) {
     const joined = (ok: unknown) => {
       if (ok === true) reread()
     }
-    const join = () => s.emit(CONVERSATION_SOCKET.subscribe, conversationId, joined)
-    const mine = (e: { conversationId: string }) => e.conversationId === conversationId
+    const join = () => joinConversationRoom(s, conversationId, joined)
+    const mine = (e: { conversationId: string }) => e.conversationId === conversationId && !gone.current
 
     const onMessage = (e: ConversationMessageEvent) => {
       if (!mine(e)) return
@@ -194,7 +204,7 @@ export function useConversationThread(conversationId: string) {
     s.on(CONVERSATION_SOCKET.operationLines, onLines as never)
     s.on(CONVERSATION_VOICE_SOCKET.state, onVoiceState as never)
     s.on('connect', onReconnect as never)
-    join()
+    holdConversationRoom(s, conversationId, joined)
     return () => {
       s.off(CONVERSATION_SOCKET.message, onMessage as never)
       s.off(CONVERSATION_SOCKET.messageUpdated, onMessage as never)
@@ -207,7 +217,7 @@ export function useConversationThread(conversationId: string) {
       s.off(CONVERSATION_SOCKET.operationLines, onLines as never)
       s.off(CONVERSATION_VOICE_SOCKET.state, onVoiceState as never)
       s.off('connect', onReconnect as never)
-      s.emit(CONVERSATION_SOCKET.unsubscribe, conversationId)
+      releaseConversationRoom(s, conversationId)
     }
   }, [socket, conversationId, reread, refetchView, refetchActivity, changeStream])
 
@@ -224,7 +234,9 @@ export function useConversationThread(conversationId: string) {
     setPressFailure(null)
     try {
       const read = () => getConversationMessages({ conversationId, beforeSeq: before })
+      const asked = generation.current
       const page = await (pressed ? read() : retryRead(read))
+      if (asked !== generation.current) return
       setAll((held) => mergeMessages(held, page.messages))
       setHasMore(page.hasMore)
       setPressHeld(false)
@@ -257,15 +269,18 @@ export function useConversationThread(conversationId: string) {
   }, [push, clear, reread])
 
   /** Posts a message of the person's, once per attempt however often it is tried; throws its refusal. */
-  const post = useCallback(async (text: string, skill?: PickedSkill, shared: SharedFile[] = []): Promise<void> => {
-    // The same words with another skill, or other files, are another message.
-    const files = shared.map(f => f.name).join('\n')
-    attempt.current = clientIdFor(attempt.current, `${skill ? `${skill.name}\n` : ''}${files ? `${files}\n` : ''}${text}`)
+  const post = useCallback(async (text: string, skill?: PickedSkill, shared: AttachmentView[] = [], comments: string[] = [], to?: ConversationPartRef): Promise<void> => {
+    // The same words with another skill, other files or other comments are another message.
+    const files = shared.map(f => f.id).join('\n')
+    const carried = comments.length > 0 ? `comments:${comments.join(',')}\n` : ''
+    const part = to ? `to:${to.kind === 'place' ? to.channelId : to.kind}\n` : ''
+    attempt.current = clientIdFor(attempt.current, `${part}${skill ? `${skill.name}\n` : ''}${files ? `${files}\n` : ''}${carried}${text}`)
     const { id } = attempt.current
     setSending(true)
     try {
       await sendConversationMessage({
-        conversationId, clientMessageId: id, text, ...(skill ? { skill } : {}), ...(shared.length > 0 ? { shared } : {}),
+        conversationId, clientMessageId: id, text, ...(skill ? { skill } : {}), ...(shared.length > 0 ? { attachments: shared.map(f => ({ id: f.id })) } : {}),
+        ...(comments.length > 0 ? { comments } : {}), ...(to ? { to } : {}),
       })
       attempt.current = null
     } finally {
@@ -274,10 +289,10 @@ export function useConversationThread(conversationId: string) {
   }, [conversationId])
 
   /** The message box's Send: refused, it is "Not sent" in the box, the words kept there. */
-  const send = useCallback(async (text: string, skill?: PickedSkill, shared: SharedFile[] = []): Promise<boolean> => {
+  const send = useCallback(async (text: string, skill?: PickedSkill, shared: AttachmentView[] = [], comments: string[] = [], to?: ConversationPartRef): Promise<boolean> => {
     setSendError(null)
     try {
-      await post(text, skill, shared)
+      await post(text, skill, shared, comments, to)
     } catch (err) {
       setSendError(actionErrorText(err))
       return false
@@ -286,6 +301,61 @@ export function useConversationThread(conversationId: string) {
     reread()
     return true
   }, [post, reread])
+
+  /**
+   * The viewer lost these channels: nothing the screen holds may stay, so every record, the reply being written and
+   * the live lines go, and the thread is read again as hq now filters it. The earliest time held of them, for the line
+   * saying why.
+   */
+  const dropParts = useCallback((channelIds: string[]): number | null => {
+    const times = allRef.current.flatMap(m => (m.channelId && channelIds.includes(m.channelId) ? [m.seq] : []))
+    generation.current += 1
+    setAll([])
+    changeStream(() => null)
+    setLiveSteps(null)
+    setLiveLines({})
+    retryRead(() => loadLatest(true)).catch(() => undefined)
+    void refetchView()
+    refetchActivity()
+    return times.length > 0 ? Math.min(...times) : null
+  }, [changeStream, loadLatest, refetchView, refetchActivity])
+
+  /**
+   * The viewer was removed from the conversation: every record, the reply being written, the live lines and what is
+   * waiting go, and nothing is read again (hq refuses it now). A page read before this and landing after is dropped.
+   */
+  const [removed, setRemoved] = useState(false)
+  const dropAll = useCallback(() => {
+    gone.current = true
+    generation.current += 1
+    setRemoved(true)
+    setAll([])
+    changeStream(() => null)
+    setLiveSteps(null)
+    setLiveLines({})
+    setActiveTurnId(null)
+  }, [changeStream])
+
+  /**
+   * The person's access to the conversation changed (hq's `conversations:partsChanged`): what is held is replaced by
+   * the newest page as hq now filters it, never merged with it, so a record no longer readable (hidden by its source
+   * place, with no part of its own to lose) goes at once. A refusal of that read means they were removed: nothing stays.
+   */
+  const refreshForAccess = useCallback(async () => {
+    if (gone.current) return
+    generation.current += 1
+    const asked = generation.current
+    try {
+      const page = await getConversationMessages({ conversationId })
+      if (asked !== generation.current || gone.current) return
+      setAll(page.messages)
+      setHasMore(page.hasMore)
+    } catch (err) {
+      if (isRemoval(err)) dropAll()
+    }
+    void refetchView()
+    refetchActivity()
+  }, [conversationId, dropAll, refetchView, refetchActivity])
 
   const answerApproval = useCallback(async (operationId: string, answer: 'approve' | 'decline', note?: string): Promise<boolean> => {
     answerAttempt.current = clientIdFor(answerAttempt.current, `${operationId}:${answer}:${note ?? ''}`)
@@ -336,6 +406,12 @@ export function useConversationThread(conversationId: string) {
     // The running reply's steps, once it has taken one: its pill, in place of the typing indicator.
     steps: liveSteps && liveSteps.turnId === activeTurnId ? liveSteps : null,
     nudges,
+    dropParts,
+    /** The viewer is no longer in it: nothing of it is held, and the thread says so in place of itself. */
+    removed,
+    dropAll,
+    /** The person's access changed: the thread is read again in place of what is held. */
+    refreshForAccess,
     sendError,
     sending,
     send,

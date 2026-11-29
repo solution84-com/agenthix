@@ -67,8 +67,15 @@ export const LOCATION_FILE_METHODS = {
   /**
    * Content transport: one photo or file a person added to a conversation, written into the place's shared
    * folder under a name of its own, never over another file — `../storage/sharedFiles.ts`.
+   * @deprecated since 1.2; stops working in 3.0. Use `uploadFile` instead: a person's photos and files are the
+   * conversation's, kept by hq (adr-0203).
    */
   shareFile: 'location.shareFile',
+  /**
+   * Content transport: one new file written into a folder of a location by the site's checked write, never over
+   * another — a person's Upload, a copy of a conversation's attachment, an agent's `attach_file` (adr-0204).
+   */
+  uploadFile: 'location.uploadFile',
   /** Control channel: one entry's kind, size and modification time. */
   statFile: 'location.statFile',
   /** Control channel: write a new location's starter documents, each saying whether it may replace one. */
@@ -83,17 +90,19 @@ export const LOCATION_FILE_METHODS = {
   /** Content transport: one file's bytes, streamed. Never a control method — see this file's header. */
   readFile: 'location.readFile',
   /**
-   * Control channel: the files directly in an owner's `artefacts/` folder.
-   *
-   * This and the knowledge methods below are addressed by the OWNER rather than by a
-   * `LocationRef`: `artefacts/` and `knowledge/` sit BESIDE the owner's
-   * `files/`, so no location names them, and a location-relative path reaching
-   * them would be an escape from the location. A fourth field on `LocationRef`
-   * would make every caller of every location method carry a dimension only
-   * these use.
+   * Control channel: the files directly in an owner's `artefacts/` folder. The 0.2 layout has none, so a site answers
+   * every owner with an empty list.
+   * @deprecated since 1.1; stops working in 3.0. Nothing replaces it.
    */
   listArtefacts: 'location.listArtefacts',
-  /** Control channel: an owner's knowledge sections and pages, each page with its index entry and problems. */
+  /**
+   * Control channel: an owner's knowledge sections and pages, each page with its index entry and problems.
+   *
+   * This and the knowledge methods below are addressed by the OWNER rather than by a `LocationRef`: `knowledge/` sits
+   * beside the place's `container/`, where no location is, so no location names it, and a location-relative path
+   * reaching it would be an escape from the location. A fourth field on `LocationRef` would make every caller of
+   * every location method carry a dimension only these use.
+   */
   listKnowledge: 'location.listKnowledge',
   /** Content transport: one page's bytes, or one kept version's. */
   readKnowledge: 'location.readKnowledge',
@@ -335,11 +344,11 @@ export interface LocationEnsureDirResult {
  * one workspace, or one task's directory — and everything under it.
  *
  * `wholeOwner: true` deletes the OWNER's entire storage directory instead: its
- * files, knowledge, artefacts, workspaces, tasks and members. That is what
- * deleting a project has to do, and it cannot be expressed with a location,
- * because `files/`, `knowledge/` and `artefacts/` are siblings and no
- * `LocationRef` names the directory above them (the same reason
- * `location.listArtefacts` and the rest are addressed by the owner). It is a separate, literal
+ * `container/` (files, workspaces, tasks, members, branch copies), its knowledge
+ * and its code space. That is what deleting a project has to do, and it cannot
+ * be expressed with a location, because no `LocationRef` names the place's
+ * folder above them (the same reason `location.listKnowledge` and the rest are
+ * addressed by the owner). It is a separate, literal
  * flag rather than a reading of an owner-only `loc` on purpose: an owner-only
  * `loc` already means "the files directory" to every other method, so giving it
  * a second meaning here would let a caller wipe a whole owner's storage
@@ -374,11 +383,13 @@ export interface OwnerFolderFile {
   modifiedAt: string
 }
 
+/** @deprecated since 1.1; stops working in 3.0. Nothing replaces it. */
 export type LocationListArtefactsParams = StorageOwnerRef
 
 /**
  * The FILES directly in `artefacts/`, each one artefact (one item an agent
- * made, one file). A directory or a link there is not one and is not listed.
+ * made, one file). The 0.2 layout has no such folder, so it is always empty.
+ * @deprecated since 1.1; stops working in 3.0. Nothing replaces it.
  */
 export interface LocationListArtefactsResult {
   entries: OwnerFolderFile[]
@@ -418,6 +429,27 @@ export interface LocationSearchKnowledgeResult {
   /** The site stopped reading files at the listing bound, so matches may be missing. */
   truncated: boolean
   grep: KnowledgeGrepResult
+}
+
+/**
+ * `location.uploadFile`: the stream carries the file's bytes, exactly `size` of them, at most
+ * `PLACE_UPLOAD_MAX_BYTES`. The site writes them as a new file named `name` (`placeFileNameProblem` must pass) in
+ * `folder` (a path inside the location, `''` for its top, made where missing), or, when that name is taken, under the
+ * first free `numberedFileName`; through open folders from the place's `container/`, refusing a link or a file with a
+ * second hard link on the way, and never overwriting. A stream that ends short or runs long writes nothing. It answers
+ * on the stream with a `LocationUploadFileResult` as JSON, then ends.
+ */
+export interface LocationUploadFileParams {
+  loc: LocationRef
+  folder: string
+  name: string
+  size: number
+}
+
+/** The name the file was written under, and its path inside the location. */
+export interface LocationUploadFileResult {
+  name: string
+  path: string
 }
 
 /**

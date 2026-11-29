@@ -10,7 +10,7 @@ vi.mock('../MobileHeader', () => ({ MobileHeader: () => <header data-testid="mob
 vi.mock('../ScreenBar', async (importOriginal) => ({ ...(await importOriginal<object>()), ScreenBar: () => <div data-testid="screen-bar" /> }))
 vi.mock('../ShellPanelHost', () => ({ ShellPanelHost: () => null }))
 vi.mock('../VoiceBar', () => ({ VoiceBar: () => null }))
-vi.mock('../../../storage/pages/viewer/FileViewerHost', () => ({ FileViewerHost: () => <section data-testid="file-viewer" className="absolute inset-0" /> }))
+vi.mock('../../../storage/pages/viewer/FileViewerHost', () => ({ ShellFileViewer: () => <section data-testid="file-viewer" className="absolute inset-0" /> }))
 
 import { ShellFrame } from '../ShellFrame'
 import { NavDrawerProvider } from '../../context/NavDrawerContext'

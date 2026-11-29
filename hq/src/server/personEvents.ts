@@ -7,6 +7,8 @@ export const PERSON_EVENTS = {
   notificationsChanged: 'notifications:changed',
   needsYouChanged: 'needsYou:changed',
   runsChanged: 'runs:changed',
+  /** What the person may read of these conversations may have changed (partsChanged.ts): read their parts again. */
+  conversationPartsChanged: 'conversations:partsChanged',
 } as const
 
 export type PersonEvent = (typeof PERSON_EVENTS)[keyof typeof PERSON_EVENTS]
@@ -14,6 +16,7 @@ export type PersonEvent = (typeof PERSON_EVENTS)[keyof typeof PERSON_EVENTS]
 export type PersonEventPayload =
   | { ids?: string[] }
   | { runId: string; sessionId: string; status: string }
+  | { conversationIds: string[] }
 
 export const personRoom = (userId: string) => `person:${userId}`
 

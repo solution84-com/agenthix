@@ -1,8 +1,9 @@
 import { lstat, readdir } from 'node:fs/promises'
 import path from 'node:path'
+import { ownerKindDirIn, placeContainerDirIn } from '../storage/paths'
 
-/** Owners' folders that hold branch copies, under the storage root (`storage/paths.ts`). */
-const OWNER_KINDS = ['projects', 'users']
+/** Owner kinds whose places hold branch copies, in their `container/clones/` (`storage/paths.ts`). */
+const OWNER_KINDS = ['project', 'user'] as const
 
 /** Bytes under a folder, counting each entry as the disk does and never following a link: an agent writes these folders. */
 async function sizeOf(dir: string): Promise<number> {
@@ -26,17 +27,25 @@ async function sizeOf(dir: string): Promise<number> {
   return total
 }
 
-/** The disk the branches' working copies use: every owner's `clones/` folder. */
+/** The disk the branches' working copies use: every place's `container/clones/` folder. */
 export async function branchCopiesBytes(storageRoot: string): Promise<number> {
   let total = 0
   for (const kind of OWNER_KINDS) {
     let owners: string[]
     try {
-      owners = await readdir(path.join(storageRoot, kind))
+      owners = await readdir(ownerKindDirIn(storageRoot, kind))
     } catch {
       continue
     }
-    for (const owner of owners) total += await sizeOf(path.join(storageRoot, kind, owner, 'clones'))
+    for (const owner of owners) {
+      let clones: string
+      try {
+        clones = path.join(placeContainerDirIn(storageRoot, kind, owner), 'clones')
+      } catch {
+        continue
+      }
+      total += await sizeOf(clones)
+    }
   }
   return total
 }

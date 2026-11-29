@@ -6,7 +6,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { prisma } from '../../../test/db'
-import { createAgent, createProject, createUserWithRole, joinProjectAs } from '../../../test/factories'
+import { createAgent, createProject, createUserWithRole, joinProjectAs, withOpener } from '../../../test/factories'
 
 process.env.SECRETS_MASTER_KEY = Buffer.alloc(32, 7).toString('base64')
 
@@ -32,7 +32,7 @@ beforeEach(async () => {
   await joinProjectAs(shop.id, person.id, 'MEMBER')
   await prisma.projectAgent.create({ data: { projectId: shop.id, agentId: agent.id } })
   // The person's own conversation, which commissioned work in Shop.
-  const conversation = await prisma.conversation.create({ data: { home: 'PERSON', openedById: person.id, agentId: agent.id } })
+  const conversation = await prisma.conversation.create({ data: withOpener({ home: 'PERSON', openedById: person.id, agentId: agent.id }) })
   conversationId = conversation.id
   const op = await prisma.operation.create({
     data: {
@@ -49,7 +49,7 @@ const passes = () =>
     continuation: { authorisedById: person.id, authorisingTurnId: 't', nextStep: 'open a task for each', depth: 1 },
   })
 
-describe('a continuation @SC-963', () => {
+describe('a continuation @SC-963 @SC-2285', () => {
   it('goes on while the person, the agent and the tool are all still admitted where the work ran', async () => {
     expect(await passes()).toBe(true)
   })

@@ -1,8 +1,8 @@
-import { useRef, useState, type ChangeEvent } from 'react'
+import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { useAuth } from 'wasp/client/auth'
-import { useAction, useQuery, getModelChoices, setConversationModel, shareConversationFile } from 'wasp/client/operations'
+import { useAction, useQuery, getModelChoices, setConversationModel } from 'wasp/client/operations'
 import { Camera, ImagePlus } from 'lucide-react'
-import { SHARED_KINDS_WORDS, SHARED_PICKER_ACCEPT, type PickedSkill, type SharedFile } from '@agenthix/core'
+import { SHARED_KINDS_WORDS, SHARED_PICKER_ACCEPT, type AttachmentView, type ConversationPartRef, type PickedSkill } from '@agenthix/core'
 import type { ConversationView } from '../../shared/conversations/protocol'
 import { useVoiceCall } from '../../shared/providers/VoiceCallProvider'
 import { speakerOf, voiceHere } from '../voiceClient/voiceUi'
@@ -11,6 +11,7 @@ import { ConversationModelPicker } from './ConversationModelPicker'
 import { MessageBox } from './MessageBox'
 import type { PlusItem } from './composerPlus'
 import { useSharedFiles } from '../hooks/useSharedFiles'
+import { uploadAttachment } from '../../shared/files/streamUpload'
 import type { Refusal } from '@agenthix/ui/primitives'
 import { actionErrorText } from '../hooks/threadState'
 import { ThreadFailure } from './ThreadFailure'
@@ -20,6 +21,14 @@ import { SuggestedPrompts } from '../../demo/lead/SuggestedPrompts'
 import { useSuggestedPrompts } from '../../demo/lead/useSuggestedPrompts'
 import { DEMO_CONTROL, useDemo } from '../../demo/useDemo'
 import { DemoVoicePanel } from './DemoVoicePanel'
+import { useCommentTray } from '../../comments/commentTray'
+import { TrayComments } from '../../comments/components/TrayComments'
+import { FilesNoticeTray } from './FilesNoticeTray'
+import { ReadersLine, ToChoice, useTrayPart } from './parts/ToChoice'
+import { useParts } from './parts/useConversationParts'
+import { MESSAGE_EVERYONE, sendRef } from './parts/partsWords'
+import { MENTION_TO_STEP_IN } from './agentConversations/agentConversationWords'
+import { uploadPlace } from './parts/uploadPlace'
 
 /** A phone or tablet, whose camera ＋ can open; a pointer that hovers has none to offer. */
 const hasCamera = () => typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches === true
@@ -37,7 +46,8 @@ export function ConversationComposer({ conversationId, view, running, sending, o
   view: ConversationView
   running: boolean
   sending: boolean
-  onSend: (text: string, skill?: PickedSkill, shared?: SharedFile[]) => Promise<boolean>
+  /** `comments`: the ids of the comments in the tray, sent with the message (comments spec section 6). */
+  onSend: (text: string, skill?: PickedSkill, shared?: AttachmentView[], comments?: string[], to?: ConversationPartRef) => Promise<boolean>
   onStop: () => Promise<unknown>
   /** What the plus can add; a feature that adds to the box passes its items here. */
   plusItems?: PlusItem[]
@@ -58,7 +68,18 @@ export function ConversationComposer({ conversationId, view, running, sending, o
   // A tap on the raised hand is the person's invitation; the hand-raise decides what follows.
   const invite = () => { const rt = runtime(); rt?.publish({ kind: 'person.tap', target: 'hand-raise', t: rt.now() }) }
 
-  const shared = useSharedFiles(conversationId, useAction(shareConversationFile))
+  // Only the full-screen view's pinned chat gives a tray of comments; every other box has none.
+  const commentTray = useCommentTray()
+  const trayComments = commentTray?.comments ?? []
+  // A shared conversation's parts: comments in the tray decide where the message goes, else *To:* does.
+  const parts = useParts()
+  const trayPart = useTrayPart(trayComments.map(c => c.id))
+  const part = trayPart ?? parts?.to ?? null
+  const channel = uploadPlace(part, me?.id ?? null)
+  const shared = useSharedFiles(conversationId, (id, file, opts) => uploadAttachment(id, file, { ...opts, ...(channel ? { channel } : {}) }))
+  // What was typed for a part the person can no longer read goes with it.
+  const draftKey = parts?.draftKey ?? 0
+  useEffect(() => { if (draftKey > 0) { shared.clear(); commentTray?.clear() } }, [draftKey])
   const { data: choices } = useQuery(getModelChoices, { conversationId })
   const changeModel = useAction(setConversationModel)
   const pickFile = useRef<HTMLInputElement>(null)
@@ -90,8 +111,10 @@ export function ConversationComposer({ conversationId, view, running, sending, o
   const send = async (text: string, skill?: PickedSkill): Promise<boolean> => {
     const files = shared.items.length > 0 ? await shared.keepAll() : []
     if (files === null) return false
-    const ok = await onSend(text, skill, files)
-    if (ok) { shared.clear(); setSpoke(true) }
+    const ids = trayComments.map(c => c.id)
+    const to = ids.length > 0 ? undefined : sendRef(parts?.to ?? null)
+    const ok = ids.length > 0 ? await onSend(text, skill, files, ids) : to ? await onSend(text, skill, files, [], to) : await onSend(text, skill, files)
+    if (ok) { shared.clear(); commentTray?.clear(); setSpoke(true) }
     return ok
   }
   const picked = (e: ChangeEvent<HTMLInputElement>) => {
@@ -109,20 +132,24 @@ export function ConversationComposer({ conversationId, view, running, sending, o
       {/* The text suggestions sit above the box; in the demo's voice only the voice lines show. */}
       {!refusal && !(inVoice && demo.on) && <SuggestedPrompts prompts={prompts} compact={spoken} disabled={running || sending} onPick={text => void send(text)} />}
       <MessageBox
+        key={draftKey}
+        to={<ToChoice fixed={trayPart} />}
+        under={<ReadersLine fixed={trayPart} />}
         agentId={agent?.id}
         conversationId={conversationId}
         takesMentions
         takesSkills
-        placeholder={agent ? `Message ${agent.name}…` : 'Write a message…'}
+        placeholder={view.agentConversation ? MENTION_TO_STEP_IN : parts?.choose && part?.kind === 'main' ? MESSAGE_EVERYONE : agent ? `Message ${agent.name}…` : 'Write a message…'}
         running={running}
-        sending={sending || shared.keeping}
+        // In a conversation more than one person is in, Send waits until where it goes is known.
+        sending={sending || shared.keeping || !!parts?.sendHeld}
         onSend={send}
         // A reply being spoken stops like the person speaking over it; otherwise the turn itself is stopped.
         onStop={() => { if (!stopSpeaking()) void onStop() }}
         plusItems={items}
-        tray={<SharedTray shared={shared} textOnly={warning} />}
+        tray={<>{commentTray && <TrayComments tray={commentTray} conversationId={conversationId} />}<FilesNoticeTray conversationId={conversationId} hasFiles={shared.items.length > 0} /><SharedTray shared={shared} textOnly={warning} /></>}
         onFiles={shared.add}
-        hasShared={shared.items.length > 0}
+        hasShared={shared.items.length > 0 || trayComments.length > 0}
         refusal={refusal}
         // The demo listens to nothing: Dictate is refused, so the browser never asks for the microphone.
         dictateRefusal={demo.on ? DEMO_CONTROL : undefined}

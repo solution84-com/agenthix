@@ -15,8 +15,8 @@ import type { ActionWriter } from '../actionLines'
 import { turnCapability } from '../../../server/controlplane/__tests__/turnFixtures'
 
 // The conversation's own tools read the database; each is tested beside its own code.
-vi.mock('../../work/workers', () => ({ workerTools: [], workerOwner: {} }))
-vi.mock('../../work/toolCalls', () => ({ toolCallTools: [], toolCallOwner: {} }))
+vi.mock('../../work/workers', () => ({ workerTools: () => [], workerOwner: {} }))
+vi.mock('../../work/toolCalls', () => ({ toolCallTools: () => [], toolCallOwner: {} }))
 vi.mock('../../memory', () => ({ memoryTools: [] }))
 vi.mock('../../memory/leadKnowledgeTools', () => ({ knowledgeTools: [] }))
 vi.mock('../../placesSuggest', () => ({ placeTools: [] }))
@@ -33,6 +33,7 @@ const rows: ToolOperationRows = {
   async admit(input) { admitted.push(input.toolName); return { operationId: `op-${admitted.length}`, alreadyRunning: false } },
   async promote() {},
   async settle() {},
+  async addRead(_id, read) { return read },
 }
 let call: ReturnType<typeof vi.fn<(name: string, capability: TurnCapability, args: unknown) => Promise<unknown>>>
 let ask: ReturnType<typeof vi.fn<(input: AskInput) => Promise<ToolCallOutcome>>>
@@ -108,7 +109,7 @@ describe('use_tool @SC-2175', () => {
     expect(outcome.status).toBe('done')
     expect(admitted).toEqual(['add_comment'])
     expect(call).toHaveBeenCalledWith('add_comment', expect.anything(), { taskId: 't1', content: 'Approved' })
-    expect(write).toHaveBeenCalledWith(expect.anything(), 'add_comment', expect.anything(), expect.anything(), null)
+    expect(write).toHaveBeenCalledWith(expect.anything(), 'add_comment', expect.anything(), expect.anything(), null, expect.any(Array))
   })
 
   it("runs a lean tool as the tool it runs: plan_task's row is update_task's", async () => {

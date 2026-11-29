@@ -118,8 +118,15 @@ describe('the zoom tools @SC-982', () => {
   it('messages reads the span of the segment asked for', async () => {
     const messagesIn = vi.fn(async () => [msg(10, 'Hello')])
     const out = await tool(deps({ messagesIn }), 'messages').run(capability, { segment: 's2', page: 1 }, { signal: new AbortController().signal })
-    expect(messagesIn).toHaveBeenCalledWith('c1', 20, 29)
+    expect(messagesIn).toHaveBeenCalledWith(capability, 20, 29, null)
     expect(out).toMatchObject({ status: 'done' })
+  })
+
+  it("messages reads a channel's segment from that channel: each part is numbered on its own", async () => {
+    const messagesIn = vi.fn(async () => [msg(10, 'Hello')])
+    const segments = async () => [{ ...seg(2), channelId: 'ch-pay' }]
+    await tool(deps({ messagesIn, segments }), 'messages').run(capability, { segment: 's2' }, { signal: new AbortController().signal })
+    expect(messagesIn).toHaveBeenCalledWith(capability, 20, 29, 'ch-pay')
   })
 
   it('offers no tool to a report turn, and the offer only to a turn a person reads', async () => {

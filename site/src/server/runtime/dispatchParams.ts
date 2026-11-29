@@ -5,7 +5,7 @@
  */
 import { z } from 'zod'
 import { APPROVALS, SESSION_TYPES, WORKSPACE_OWNER_TYPES, PACKAGE_KINDS, PACKAGE_KEY_PATTERN, PACKAGE_DIGEST_PATTERN, RUN_TIME_LIMIT_MINUTES_BOUNDS, RUN_TURN_LIMIT_BOUNDS, TASK_COMMENTS_FOR_RUN_MAX, TASK_COMMENT_TEXT_MAX } from '@agenthix/core'
-import { BRANCH_LIST_MAX, isCopyId, isGitBranchName } from '@agenthix/core'
+import { BRANCH_LIST_MAX, STEER_MAX_CHARS, isCopyId, isGitBranchName } from '@agenthix/core'
 import type { AiProviderVendor, RunCancelReason } from '@agenthix/core'
 import { gitPerson, workspaceRef } from '../branches/branchSchemas'
 
@@ -251,6 +251,10 @@ export const runCancelParams = z
 /** `replaced`: the request was replaced by something newer, not answered by a person. */
 export const runRejectParams = z
   .object({ runId: z.string().min(1), reason: z.string().optional(), replaced: z.literal(true).optional(), decidedBy: z.string().min(1).optional() })
+/** `run.steer`'s params (core's `RunSteerParams`): its id is the harness's id for the message, so a UUID. */
+export const runSteerParams = z.object({
+  runId: z.string().min(1), steerId: z.string().uuid(), text: z.string().trim().min(1).max(STEER_MAX_CHARS), byUserId: z.string().min(1),
+})
 export const agentStopParams = z.object({ handle: z.string().min(1) })
 /** The handler derives the directory from this site's own root: a `path` (or anything
  *  else) in the params is dropped by the parse and never reaches it. */

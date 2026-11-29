@@ -20,6 +20,7 @@ import {
 import type { FileHandle } from '../../agents/runtime/containedFile'
 import { aboutGitFile, isAtCommit } from './gitFiles'
 import { openSiteFile } from './openSiteFile'
+import { fileFingerprint } from './fileFingerprint'
 
 /**
  * The file the params name, or the answer when they name one only by a path that steps out of its folder (`..`, a
@@ -33,7 +34,7 @@ function readParams(params: unknown): SiteFileRef | 'steps-out' {
     const rest = readFileRef({ ...params, path: 'x', name: 'x' })
     if (rest && rest.space !== 'upload') return 'steps-out'
   }
-  throw new LocationFileError('invalid', `${FILE_ABOUT_METHOD} needs a file in a place, an artefact or a knowledge page`)
+  throw new LocationFileError('invalid', `${FILE_ABOUT_METHOD} needs a file in a place or a knowledge page`)
 }
 
 async function firstBytes(handle: FileHandle, size: number): Promise<Uint8Array> {
@@ -56,6 +57,7 @@ export async function fileAbout(params: unknown): Promise<FileAboutResult> {
   if (!opened.ok) return opened
   const { handle, stat, name, version, modifiedAt } = opened
   try {
+    const fingerprint = await fileFingerprint(ref, version, handle, stat.size)
     return {
       ok: true,
       name,
@@ -64,6 +66,7 @@ export async function fileAbout(params: unknown): Promise<FileAboutResult> {
       version,
       contentType: contentTypeForName(name),
       looksLikeText: looksLikeText(await firstBytes(handle, stat.size)),
+      ...(fingerprint && { fingerprint }),
     }
   } catch (err) {
     throw new LocationFileError('failed', `${FILE_ABOUT_METHOD} could not read "${name}" (${(err as NodeJS.ErrnoException | null)?.code ?? 'unknown'})`)

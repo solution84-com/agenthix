@@ -2,15 +2,14 @@ import { describe, it, expect } from 'vitest'
 import { filesToolCounts } from '../filesToolCounts'
 import { silentSitesLine, allowedToolsText } from '../workspaceNotices'
 
-describe('what the four tools show in the tools list', () => {
+describe('what the three tools show in the tools list', () => {
   it('counts each list once it has been read, and says nothing before @SC-1431', () => {
     expect(filesToolCounts({})).toEqual({})
     expect(filesToolCounts({
       files: [{ name: 'AGENTS.md' }, { name: '.agents', isDir: true }, { name: 'specs', isDir: true }],
-      artefacts: [{ name: 'a.md' }],
       pages: [{}, {}],
       workspaces: [{}, {}, {}],
-    })).toEqual({ files: '2', artefacts: '1', knowledge: '2 pages', workspaces: '3' })
+    })).toEqual({ files: '2', knowledge: '2 pages', workspaces: '3' })
   })
 
   it('says "1 page" for one @SC-1431', () => {

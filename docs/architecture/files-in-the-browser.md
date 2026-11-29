@@ -29,8 +29,8 @@ flowchart TB
    state in words.
 4. **The registry** finds the renderer for the file's kind.
 5. **A page renderer** draws a text-like kind in hq's page, by trusted code, as text and never as HTML.
-6. **A framed renderer** draws an active kind (PDF) in a sandboxed frame loaded from a viewer page on the files
-   address, where there is no hq session, and reports by `postMessage`, checked against that origin.
+6. **A framed renderer** draws an active kind (a PDF, a page or a diagram) in a sandboxed frame loaded from a viewer page
+   on the files address, where there is no hq session, and reports by `postMessage`, checked against that origin.
 7. **The relay** serves the bytes on the ticket, by range where the renderer asks.
 
 The rule is [ADR-0155](../adr/adr-0155-a-file-is-drawn-only-by-a-renderer-behind-one-boundary.md): **a file is drawn
@@ -41,7 +41,9 @@ only by a renderer behind one boundary.** Adding a format is adding a registry e
 One function in core, `chooseFileKind` (`core/src/files/kind.ts`), so hq and the page agree. The name gives a content
 type; the site's look at the first bytes (`looksLikeText`) says whether it is text. It returns `markdown`, `text`,
 `code` (with a language), `json`, `csv`, `image`, `pdf` or `none`. Images and PDFs are chosen by name alone, and an SVG
-is always drawn as an image, never as markup; any other binary file is `none`.
+is always drawn as an image, never as markup; any other binary file is `none`. Two more kinds exist only for the entry
+file of an artefact (`chooseFileKind` with `entry`): an `.html` entry is a `page` and a `.mmd` or `.mermaid` entry a
+`diagram`; the same file in a place's Files is drawn as before, as code or text.
 
 ## The contract
 
@@ -73,6 +75,8 @@ The core half (`core/src/files/contract.ts`) is what a renderer is given and wha
 | Table | csv | page | 10,000 rows, 5 MB; a table shown in part is not sortable |
 | Image | image | page; the only one that embeds | 20 MB |
 | PDF | pdf | frame, on the files address | 50 MB, by range |
+| Page | page | two frames, on the files address | the page's own files, each by the ticket of its folder |
+| Diagram | diagram | two frames, on the files address | `DIAGRAM_PREVIEW_LIMIT` |
 
 Each lives in `ui/src/files/renderers/<name>/`, listed in `RENDERERS` (`registry.ts`). Code, Markdown's Source view and
 a JSON file that does not parse share one text surface (`CodeSurface`): every line is its number in a column of its own
@@ -89,6 +93,42 @@ and reports to hq's origin only. It uses no pdf.js viewer component, scripting o
 nothing to run it; its policy allows scripts, styles and connections from its own origin only, and framing by hq's
 origin only. The browser's built-in viewer is not used, since browsers refuse it inside a sandboxed frame. On a bare
 address there is no viewer page, and a PDF offers Download.
+
+**The page** is an artefact's HTML entry, drawn whole with its own files, scripts included, so it runs where it cannot
+reach hq (`ui/src/files/renderers/page/`, [ADR-0202](../adr/adr-0202-artefact-pages-are-sandboxed-and-send-nothing-without-a-click.md)).
+hq's viewer frames a small platform document, the **wrapper**, at the artefact's folder ticket on the files address (scripts and
+the files address's own origin, as the PDF viewer has), and the wrapper frames the page. The wrapper's policy lets it frame only
+that ticket path, and a frame's navigations are checked against its parent's, so a page that sets its own location elsewhere
+is refused. The page's frame is sandboxed with scripts alone (`ARTEFACT_PAGE_FRAME_SANDBOX`, `core/src/artefacts/pagePolicy.ts`):
+no same-origin access, so it has an origin of its own with no session and no way to read the viewer; no top-level navigation,
+pop-ups or forms. Its files are
+answered with a policy that lets the page load only its own files and allows requests only to that address
+(`artefactPagePolicy`), with CORS for the opaque origin, since the ticket in the address is the only authority. The relay puts
+one platform **guard** script first in every HTML file of the page: it removes the WebRTC constructors and turns a click on a
+link that leaves the folder into a message the viewer decides on, so a link opens in a new tab only through the viewer, and
+only after the person confirms anything but hq's own address and the allow-list. The relay serves the wrapper and the guarded
+files (`relay/src/conversations/serveConversation.ts`; `core/src/artefacts/pageServing.ts`).
+
+**The diagram** is a Mermaid file drawn in two frames, because its text is untrusted: the viewer page on the files address
+reads the file by the ticket in its fragment and hands the text by message to a drawing frame with scripts alone and an
+origin of its own, where Mermaid runs in its strict mode, with no request of any kind. Links in a diagram are never followed
+(`relay/src/viewer/`, `core/src/files/diagramViewer.ts`).
+
+**Picking and pins.** A comment is on a part of a file, and each renderer says how a part is picked (`comments` on its
+registry entry). For a page and a diagram the part is picked inside the frame, so the rule is kept at each window
+(`core/src/artefacts/pagePick.ts`, `pagePins.ts`):
+
+- hq's viewer tells the wrapper whether ＋ Add is picking, and while it is, outlines over the frame what the pointer is on, as
+  hq's own element. What reaches hq is only a rebuilt part (an element's selector, text and position, or an area's four
+  fractions), taken only from the wrapper's window, on the files address, while picking, and read again with
+  `readCommentPart`; no words, press or state travel in a message.
+- The **pins** are hq's own elements drawn over the frame. hq sends the wrapper the parts to find under their index, with no
+  comment id, number or author; the page's own script finds each (by its selector with the same text, then by the text
+  alone, then by the text nearest where it sat, and a changed element only with evidence it is the same one) and reports a
+  rectangle, or that it is lost, shown as *Unpinned*. The script runs in the page's realm, so a page can misplace a pin or
+  call a part lost, and nothing more.
+- An agent that changed a page can move a comment to a selector that names one element, read in the page's source with no
+  script run (`core/src/comments/pageSelector.ts`, `pageSource.ts`).
 
 ## The frame and its states
 
@@ -118,24 +158,25 @@ Download is greyed when no byte can be fetched: in the last three, and for a har
 (`askToSaveAgain`): it puts the request in the conversation's message box, and copies it when no box is open.
 
 **Where the frame is used:** one component, `OpenedFile` (`hq/src/storage/pages/OpenedFile.tsx`), draws a file in the
-Files, Workspaces and Artefacts tools, in the workspace view (a file at a commit, through its own `source`), and in the
+Files and Workspaces tools, in the workspace view (a file at a commit, through its own `source`), and in the
 file viewer below.
 
 ## The file viewer
 
 A file clicked where it is mentioned (a chip, a task's attachment, working file or description, a link in a page) opens
-in the file viewer, not in a place of its own (`hq/src/storage/pages/viewer/`):
+in a full-screen view of its own, the same view an artefact opens in (`hq/src/storage/pages/viewer/`):
 
 - **The address holds it.** `?open=` on whatever page is under the viewer carries the file and where the person came from,
   as base64url JSON read like any outside value (`viewerAddress.ts`): each field checked, the file's name through core's
   `readFileRef`, anything else dropped. Opening adds a history entry, so the browser's Back closes it; opening another file
   from inside replaces it. hq still checks access when the file is opened.
-- **One host.** `FileViewerHost`, mounted once by the shell (`ShellFrame.tsx`), draws it over the main area between the
-  menu and the chat; the page underneath stays as it was. Below the dock's medium width it is the whole screen.
-- **ViewerFile** opens the target through `OpenedFile` (a task's attachment through hq's own relay, as `source`). Its
-  words are pure functions of the target (`viewerFileParts.ts`, `fileWords.ts`): the folder line, ‹ back's name, Copy link,
-  Show in Files and what a path that names nothing says.
-- **The chat stays beside it.** `useFileBeside` (`hq/src/dock/useOpenConversation.ts`) drops a chat that was over the page
+- **One host.** `FileViewerHost`, mounted once by the shell (`ShellFrame.tsx`), draws `FileView` as a layer over the
+  whole window, the rail and the chat included; the page underneath stays as it was. Its bar has Close, the file's name
+  and where it lives, its actions and Chat, which pins the conversation the file came from (artefacts spec section 6).
+- **ViewerFile** opens the target through `OpenedFile` (a task's attachment through hq's own relay, as `source`), inside
+  `FileView`. Its words are pure functions of the target (`viewerFileParts.ts`, `fileWords.ts`): the folder line, Copy
+  link, Show in Files and what a path that names nothing says.
+- **The dock under it.** `useFileBeside` (`hq/src/dock/useOpenConversation.ts`) drops a chat that was over the page
   to its docked place when a file opens, and puts back the position it had when the file closes. At a medium width
   (768–1,279 px) the docked chat sits beside the file instead of sliding over the page (`dockClasses`, `slidesOver` in
   `dockLayout.ts`); the bar's open and minimise button and ⌘J work as always and hold from file to file, and Over the page, in the conversation's ⋯ menu, is greyed
@@ -151,8 +192,8 @@ Markdown files, knowledge pages, a task's description and comments, and agents' 
 
 - **Where a path points** is read against the place the text belongs to (`embedTarget.ts`): a relative path against
   the page's folder, `/…` against the place's top. A path that leaves the place shows as a broken image with its name.
-- **A place's folders are siblings.** In a knowledge page or a task's text, a path starting `files/…`, `artefacts/…`
-  or `workspaces/<id>/…` names that file of the owner's storage; in a task's text, `attachments/<task key>/<file>`
+- **A place's folders are siblings.** In a knowledge page or a task's text, a path starting `files/…` or
+  `workspaces/<id>/…` names that file of the owner's storage; in a task's text, `attachments/<task key>/<file>`
   names one of the task's attachments. `..` never steps from one of these roots into another. The organisation's own
   knowledge has no Files, so only its own paths resolve.
 - **An image** is drawn inline, up to 480 px tall; **another file** is a card, or a chip inline. The embeds on a screen
@@ -164,7 +205,7 @@ Markdown files, knowledge pages, a task's description and comments, and agents' 
 
 ## Chips and references
 
-A **reference** is a path from a place's root that a person can click: `files/…`, `artefacts/…`,
+A **reference** is a path from a place's root that a person can click: `files/…`,
 `workspaces/<id>/…`, and for tasks `tasks/<key>`, `tasks/<key>/<path>` (a task's working file) and
 `attachments/<key>/<file>`. Agents learn them from their tools: reading a task lists its attachments, each with its
 reference, and attaching a file answers with one (`hq/src/server/controlplane/taskOps.ts`). An agent's instructions

@@ -10,6 +10,7 @@ import {
 } from '@agenthix/core'
 import type { LeadToolCall, LeadToolDefinition, OfferedTool } from '../contract'
 import { searchTools, type SearchOptions, type ToolEntry } from '../../tools/search'
+import { backgroundNote, findBackgroundTools, type BackgroundTools } from './backgroundWorkTools'
 import { ANSWER_APPROVAL, CANCEL_OPERATION, OFFER_LIVE_PREVIEW_TOOL } from './toolNames'
 import { KEEP_LISTENING } from '../lead/voiceLogic'
 import { SET_LISTENING_STYLE } from '../lead/listeningStyle'
@@ -66,10 +67,19 @@ export function entryOf(tool: OfferedTool): ToolEntry {
   return { name: tool.name, area: tool.area, description: tool.description, input: z.toJSONSchema(tool.input) }
 }
 
-export async function findTools(input: unknown, folded: readonly OfferedTool[], opts?: SearchOptions): Promise<FindToolsAnswer> {
+/**
+ * The turn's folded tools that match, searched as they always were, and after them, searched apart so they never
+ * change what the turn's own search finds, those its background work would have (backgroundWorkTools.ts).
+ */
+export async function findTools(
+  input: unknown, folded: readonly OfferedTool[], opts?: SearchOptions, background?: BackgroundTools,
+): Promise<FindToolsAnswer> {
   const query = input && typeof input === 'object' ? (input as { query?: unknown }).query : undefined
-  const tools = typeof query === 'string' ? await searchTools(query, folded.map(entryOf), opts) : []
-  return tools.length > 0 ? { tools } : { tools: [], note: nothingFoundNote() }
+  if (typeof query !== 'string') return { tools: [], note: nothingFoundNote() }
+  const own = await searchTools(query, folded.map(entryOf), opts)
+  const work = background ? await findBackgroundTools(query, background, opts) : []
+  if (work.length > 0) return { tools: [...own, ...work], note: backgroundNote(background!.starters) }
+  return own.length > 0 ? { tools: own } : { tools: [], note: nothingFoundNote() }
 }
 
 /** A call as it runs: a use_tool call is the call of the tool it names, marked as having come through use_tool. */

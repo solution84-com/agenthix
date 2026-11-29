@@ -54,6 +54,23 @@ export function approvalAnswer(status: TranscriptApproval['status']): ApprovalAn
   }
 }
 
+const lowerFirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1)
+
+function joined(parts: string[]): string {
+  return parts.length <= 1 ? parts.join('') : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`
+}
+
+/**
+ * What a run's request asks, as the end of "Writer asks to …": "fetch a web page and run one command". Commands are
+ * counted, never quoted, so the phrase can be said where the command itself is not shown.
+ */
+export function approvalRequestPhrase(items: ApprovalItem[]): string {
+  const tools = [...new Set(items.filter(i => !i.command).map(i => lowerFirst(i.does)))]
+  const commands = items.filter(i => i.command).length
+  const parts = commands === 0 ? tools : [...tools, commands === 1 ? 'run one command' : `run ${commands} commands`]
+  return parts.length > 0 ? joined(parts) : 'go on'
+}
+
 /** The folded line's list: "fetch a web page, npm install +3" — the first two items, and how many more. */
 export function approvalItemsLine(items: ApprovalItem[], shown = 2): string {
   const named = items.slice(0, shown).map(i => (i.command ? i.does : i.does.charAt(0).toLowerCase() + i.does.slice(1)))

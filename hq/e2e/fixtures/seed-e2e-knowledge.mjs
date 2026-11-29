@@ -1,9 +1,13 @@
-// Data for the Knowledge specs (knowledge.spec.ts, orgKnowledge.spec.ts, conversationPlaces.spec.ts), made through hq's
+// Data for the Knowledge specs (knowledge.spec.ts, orgKnowledge.spec.ts, skillPicker.spec.ts), made through hq's
 // own operations as the e2e administrator, so nothing is written into storage by hand. Run it after seed-e2e-users.mjs,
 // with hq running; it can be run again and leaves what it made. Prints the lines to export:
 //   E2E_KNOWLEDGE_PROJECT_KEY   a project the administrator changes and the e2e operator reads as a Viewer
-//   E2E_PLACES_PROJECT_NAME     a project the operator is a Member of, for adding to a conversation
-//   E2E_PLACES_CONVERSATION_ID  the operator's own conversation, holding the lead's card asking to add that project
+//   E2E_PLACES_PROJECT_NAME     a project the operator is a Member of
+//   E2E_PLACES_CONVERSATION_ID  the operator's own conversation, holding a card from before places were asked for,
+//                               which the thread no longer shows
+//   E2E_TASK_FILES_PROJECT_KEY  a project the administrator works in, whose task 1 takes an Upload (attachments.spec.ts)
+//   E2E_PRIVATE_PROJECT_KEY     a project the administrator works in and the e2e operator is not in, for work in a
+//                               place not every member of a conversation can access (fixtures/partRecords.ts)
 import { createRequire } from 'node:module'
 import { createCipheriv, randomBytes } from 'node:crypto'
 import { readFileSync, existsSync } from 'node:fs'
@@ -55,11 +59,16 @@ async function ensureProject(key, name, operatorRole) {
   let project = await prisma.project.findUnique({ where: { key } })
   if (!project) project = await operation('create-project', { name, key })
   await operation('add-project-member', { projectId: project.id, userId: adminId, role: 'ADMIN' })
-  await operation('add-project-member', { projectId: project.id, userId: operatorId, role: operatorRole })
+  if (operatorRole) await operation('add-project-member', { projectId: project.id, userId: operatorId, role: operatorRole })
   return prisma.project.findUniqueOrThrow({ where: { key } })
 }
 const knowledgeProject = await ensureProject('EKNOW', 'E2E knowledge', 'VIEWER')
 const placesProject = await ensureProject('EPLACE', 'E2E places project', 'MEMBER')
+const taskFilesProject = await ensureProject('EFILES', 'E2E task files', 'VIEWER')
+const privateProject = await ensureProject('EPRIV', 'E2E payments', null)
+if (await prisma.task.count({ where: { projectId: taskFilesProject.id } }) === 0) {
+  await operation('create-task', { projectId: taskFilesProject.id, title: 'Keep the uploaded notes' })
+}
 
 // The operator's conversation, with the lead's card as hq stores it (an ACTION line naming the place; the format is
 // src/conversations/placesProtocol.ts), sealed the way hq seals bodies (AES-256-GCM under SECRETS_MASTER_KEY).
@@ -75,7 +84,7 @@ const agent = await prisma.agent.findFirst()
 const title = 'e2e places conversation'
 let conversation = await prisma.conversation.findFirst({ where: { openedById: operatorId, home: 'PERSON', title } })
 if (!conversation) {
-  conversation = await prisma.conversation.create({ data: { home: 'PERSON', openedById: operatorId, agentId: agent.id, title, lastSeq: 1 } })
+  conversation = await prisma.conversation.create({ data: { home: 'PERSON', openedById: operatorId, agentId: agent.id, title, lastSeq: 1, members: { create: { personId: operatorId, role: 'ADMIN', addedById: operatorId } } } })
   const card = {
     text: `Add a place to this conversation: ${placesProject.name}`,
     toolName: 'suggest_place',
@@ -88,4 +97,6 @@ if (!conversation) {
 console.log('E2E_KNOWLEDGE_PROJECT_KEY=' + knowledgeProject.key)
 console.log('E2E_PLACES_PROJECT_NAME=' + placesProject.name)
 console.log('E2E_PLACES_CONVERSATION_ID=' + conversation.id)
+console.log('E2E_TASK_FILES_PROJECT_KEY=' + taskFilesProject.key)
+console.log('E2E_PRIVATE_PROJECT_KEY=' + privateProject.key)
 await prisma.$disconnect()

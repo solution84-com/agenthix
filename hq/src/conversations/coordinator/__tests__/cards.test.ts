@@ -74,6 +74,22 @@ describe('what the agent is told of its own background work @SC-962', () => {
     expect(text).not.toMatch(SPLIT)
   })
 
+  it('names what the work published by title, and that it is not in Files, after the summary', () => {
+    const artefacts = [{ id: 'a1', title: 'Storefront 2.0 launch announcement', kind: 'page' as const, first: true }]
+    const body = resultBodyOf({ title: 'T', state: 'COMPLETED', error: null, result: { summary: 'Made index.html.' }, artefacts })
+    expect(body.artefacts).toEqual(artefacts)
+    expect(resultBodyOf({ title: 'T', state: 'COMPLETED', error: null, result: null, artefacts: [] })).not.toHaveProperty('artefacts')
+    const text = resultForLead(body)
+    expect(text.split('\n')).toEqual([
+      '[Your work finished: "T"]',
+      'Made index.html.',
+      '[That work published an artefact: "Storefront 2.0 launch announcement" (page, new). Each shows as its own card in this conversation, where the person opens it, comments on it and copies it where they like. An artefact is not in Files: call it by its title, and never write a files/ path or "in your Files" for it or for a file inside it (such as index.html).]',
+    ])
+    expect(text).not.toMatch(SPLIT)
+    const two = resultForLead({ ...body, artefacts: [...artefacts, { id: 'a2', title: 'Plan', kind: 'document', first: false }] })
+    expect(two).toContain('published artefacts: "Storefront 2.0 launch announcement" (page, new), "Plan" (document, updated).')
+  })
+
   it('reads its own approval request as its work needing the person\'s okay, with why', () => {
     const text = approvalForLead({ title: 'Survey the space', reason: 'I need to see the hidden files', askedBy: 'Kernel', what: 'Run the command `ls`', boundaryName: 'Walkthrough' }, 'Kernel')
     expect(text).toBe('[Your work in Walkthrough on "Survey the space" needs the person\'s okay to run the command `ls`, because: I need to see the hidden files. They answer it on its card; say nothing about it unless they ask.]')

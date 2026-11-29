@@ -34,7 +34,9 @@ const boundaryOf = (op: BriefOp, session: WorkerSession) =>
 export async function briefChoice(op: BriefOp, session: WorkerSession, agent: Pick<Agent, 'id'>, carriesOn = false): Promise<RunChoice> {
   const boundary = boundaryOf(op, session)
   if (carriesOn && session.runtime && session.model) {
-    return chooseKeptSessionRun({ agentId: agent.id, boundary, userId: op.authorisedById, session: { runtime: session.runtime, model: session.model } })
+    return chooseKeptSessionRun({
+      agentId: agent.id, boundary, userId: op.authorisedById, session: { runtime: session.runtime, model: session.model }, conversationId: op.conversationId,
+    })
   }
   const named = op.args ? openJson<WorkerArgs>(op.args).model : undefined
   return chooseBoundaryRun(boundary, agent.id, op.authorisedById, parseChoiceValue(named), op.conversationId)

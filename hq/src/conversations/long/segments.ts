@@ -15,10 +15,12 @@ export function openSegment(row: ConversationSegment): OpenedSegment {
     brief: openText(row.brief),
     summary: openText(row.summary),
     ledgerHead: (row.ledgerHead as unknown as KeptEntry[]).map(e => ({ ...e, text: openText(e.text) })),
+    sourcePlaces: row.sourcePlaces,
+    channelId: row.channelId,
   }
 }
 
 export async function readSegments(conversationId: string): Promise<OpenedSegment[]> {
-  const rows = await prisma.conversationSegment.findMany({ where: { conversationId }, orderBy: { firstSeq: 'asc' } })
+  const rows = await prisma.conversationSegment.findMany({ where: { conversationId }, orderBy: [{ firstSeq: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }] })
   return rows.map(openSegment)
 }

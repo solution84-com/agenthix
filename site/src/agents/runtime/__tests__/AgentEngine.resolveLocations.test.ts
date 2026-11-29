@@ -2,11 +2,12 @@
  * Unit tests for the boundary's one bind, the folders inside it, and the per-run
  * cwd (ADR-0074, ADR-0079).
  *
- * A container binds its STORAGE OWNER's folder whole. The folders listed for
- * the prompt — a project's files/, every workspace, tasks/ and members/; a
- * person's files/ and every workspace — are all inside that one bind. Nothing
- * about the run varies it. Knowledge is none of them: it lives outside the
- * owner's folder and runs reach it only through the knowledge tools.
+ * A container binds its STORAGE OWNER's `container/` half whole (adr-0199). The
+ * folders listed for the prompt — a project's files/, every workspace, tasks/
+ * and members/; a person's files/ and every workspace — are all inside that one
+ * bind. Nothing about the run varies it. Knowledge and code are none of them:
+ * they sit beside `container/`, never mounted, and runs reach knowledge only
+ * through the knowledge tools.
  *
  * The cwd still varies per run, and is always a path INSIDE that set — never a
  * mount of its own. A task run's cwd points into the mounted tasks/ root.
@@ -30,7 +31,7 @@ import {
 } from '../locationResolver'
 import path from 'node:path'
 import {
-  getArtefactsDir, getFilesDir, getKnowledgeDir, getMemberDir, getTaskDir, getWorkspaceDir,
+  getCodeOwnerDir, getFilesDir, getKnowledgeDir, getMemberDir, getTaskDir, getWorkspaceDir, placeContainerDir, placeDir,
 } from '../../../server/storage/paths'
 import type { LocationRef } from '../../../server/storage/paths'
 
@@ -38,7 +39,7 @@ const SITE = '/home/deploy/site'
 
 // The storage-path module reads SITE_ROOT at call time. Pointing it at the same
 // root the mount set is built against is what lets the two be compared directly
-// rather than both against a literal — see the artefacts pin below.
+// rather than both against a literal.
 const savedSiteRoot = process.env.SITE_ROOT
 beforeAll(() => { process.env.SITE_ROOT = SITE })
 afterAll(() => {
@@ -61,10 +62,9 @@ function dirs(owner: StorageOwner, workspaces = WORKSPACES): string[] {
 // ── the set is a function of the owner ───────────────────────────────────────
 
 describe('resolveAccessibleLocations — a project\'s storage', () => {
-  it('mounts files, artefacts, every workspace, the tasks root and the members root', () => {
+  it('lists files, every workspace, the tasks root and the members root, and no artefacts folder', () => {
     expect(new Set(dirs(PROJECT))).toEqual(new Set([
       '/projects/proj-uuid/files',
-      '/projects/proj-uuid/artefacts',
       '/projects/proj-uuid/workspaces/ws-uuid-a',
       '/projects/proj-uuid/workspaces/ws-uuid-b',
       '/projects/proj-uuid/tasks',
@@ -72,38 +72,14 @@ describe('resolveAccessibleLocations — a project\'s storage', () => {
     ]))
   })
 
-  it('mounts the artefacts root, so the run can write what hq serves back', () => {
-    // The agent used to write these inside its own workspace, the one directory
-    // it had. They belong to whoever the work was done for, so the run reaches
-    // them the same way it reaches the rest of that owner's storage.
-    //
-    // Compared against what the storage-path module PRODUCES, not against a
-    // literal: this function composes its host paths itself, from its own
-    // segment strings, and hq reads the same directory through that module. A
-    // literal on both sides would let the two spellings be changed apart — the
-    // run writing one name while hq reads another — with every test still
-    // green. Files, workspaces, members and tasks are pinned the same
-    // way below.
-    const locations = resolveAccessibleLocations(PROJECT, SITE, [])
-    const artefacts = locations.find(l => l.containerDir === '/projects/proj-uuid/artefacts')!
-    expect(artefacts.hostDir).toBe(getArtefactsDir('project', 'proj-uuid'))
-  })
-
-  it('tells the agent to save each artefact as one file directly in artefacts/, and to link to it in its reply', () => {
-    const artefacts = resolveAccessibleLocations(PROJECT, SITE, []).find(l => l.containerDir === '/projects/proj-uuid/artefacts')!
-    expect(artefacts.description).toMatch(/one file/)
-    expect(artefacts.description).toMatch(/no subfolder/)
-    expect(artefacts.description).toContain('[title](artefacts/<file name>)')
-    expect(artefacts.description).not.toMatch(/set/)
-  })
-
-  it('lists no knowledge folder, and the knowledge root is outside the bind @SC-1384', () => {
+  it('lists no knowledge folder, and the knowledge root and code space are outside the bind @SC-1384', () => {
     for (const owner of [PROJECT, PERSON]) {
       const locations = resolveAccessibleLocations(owner, SITE, [])
       expect(locations.some(l => l.containerDir.endsWith('/knowledge'))).toBe(false)
       const bind = resolveBoundaryMount(owner, SITE)
-      const knowledge = getKnowledgeDir(owner.ownerType, owner.ownerId)
-      expect(knowledge === bind.hostDir || knowledge.startsWith(`${bind.hostDir}/`)).toBe(false)
+      for (const protectedDir of [getKnowledgeDir(owner.ownerType, owner.ownerId), getCodeOwnerDir(owner.ownerType, owner.ownerId)]) {
+        expect(protectedDir === bind.hostDir || protectedDir.startsWith(`${bind.hostDir}/`)).toBe(false)
+      }
     }
   })
 
@@ -125,13 +101,13 @@ describe('resolveAccessibleLocations — a project\'s storage', () => {
     expect(locations.some(l => l.containerDir.startsWith('/projects/proj-uuid/tasks/'))).toBe(false)
   })
 
-  it('both sides of every bind are id-keyed — the container path is the site path without its root (ADR-0074)', () => {
+  it('both sides of every bind are id-keyed — the container path is the site path without its root or container/ (ADR-0074, adr-0199)', () => {
     const locations = resolveAccessibleLocations(PROJECT, SITE, WORKSPACES)
     const files = locations.find(l => l.containerDir === '/projects/proj-uuid/files')!
     expect(files.hostDir).toBe(getFilesDir('project', 'proj-uuid'))
     const ws = locations.find(l => l.containerDir === '/projects/proj-uuid/workspaces/ws-uuid-a')!
     expect(ws.hostDir).toBe(getWorkspaceDir({ ownerType: 'project', ownerId: 'proj-uuid', id: 'ws-uuid-a' }))
-    for (const l of locations) expect(l.hostDir).toBe(`${SITE}${l.containerDir}`)
+    for (const l of locations) expect(l.hostDir).toBe(`${SITE}${l.containerDir.replace('/projects/proj-uuid', '/projects/proj-uuid/container')}`)
   })
 
   it('renaming the project or a workspace changes no container path — only the names the prompt prints', () => {
@@ -161,7 +137,7 @@ describe('resolveAccessibleLocations — a project\'s storage', () => {
   it('every mount belongs to that one owner and no other', () => {
     for (const l of resolveAccessibleLocations(PROJECT, SITE, WORKSPACES)) {
       expect(l.containerDir, `${l.containerDir} belongs to another owner`).toMatch(/^\/projects\/proj-uuid\//)
-      expect(l.hostDir, `${l.hostDir} belongs to another owner`).toMatch(/^\/home\/deploy\/site\/projects\/proj-uuid\//)
+      expect(l.hostDir, `${l.hostDir} belongs to another owner`).toMatch(/^\/home\/deploy\/site\/projects\/proj-uuid\/container\//)
     }
   })
 
@@ -177,9 +153,11 @@ describe('resolveAccessibleLocations — a project\'s storage', () => {
     expect(listed).toContain('/projects/proj-uuid/workspaces/ws-uuid-b')
   })
 
-  it('binds the whole boundary once, and every listed folder is inside that bind', () => {
+  it("binds the place's container/ once, never the place's folder, and every listed folder is inside that bind", () => {
     const bind = resolveBoundaryMount(PROJECT, SITE)
-    expect(bind).toEqual({ hostDir: `${SITE}/projects/proj-uuid`, containerDir: '/projects/proj-uuid' })
+    expect(bind).toEqual({ hostDir: `${SITE}/projects/proj-uuid/container`, containerDir: '/projects/proj-uuid' })
+    expect(bind.hostDir).toBe(placeContainerDir('project', 'proj-uuid'))
+    expect(bind.hostDir).not.toBe(placeDir('project', 'proj-uuid'))
     for (const l of resolveAccessibleLocations(PROJECT, SITE, WORKSPACES)) {
       expect(l.containerDir.startsWith(`${bind.containerDir}/`)).toBe(true)
       expect(l.hostDir.startsWith(`${bind.hostDir}/`)).toBe(true)
@@ -210,10 +188,9 @@ describe('resolveAccessibleLocations — a person\'s own storage', () => {
     expect(dirs(PERSON, [])).not.toContain('/users/user-uuid-1/members')
   })
 
-  it('mounts artefacts in a person\'s own storage too', () => {
-    const locations = resolveAccessibleLocations(PERSON, SITE, [])
-    const artefacts = locations.find(l => l.containerDir === '/users/user-uuid-1/artefacts')!
-    expect(artefacts.hostDir).toBe(getArtefactsDir('user', 'user-uuid-1'))
+  it("binds a person's container/ at /users/<id>, and lists no artefacts folder there", () => {
+    expect(resolveBoundaryMount(PERSON, SITE)).toEqual({ hostDir: `${SITE}/users/user-uuid-1/container`, containerDir: '/users/user-uuid-1' })
+    expect(dirs(PERSON, [])).not.toContain('/users/user-uuid-1/artefacts')
   })
 
   it('lists no knowledge folder in a person\'s own space either @SC-1384', () => {

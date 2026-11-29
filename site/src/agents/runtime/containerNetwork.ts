@@ -106,7 +106,7 @@ async function subnetsInUse(): Promise<Set<string>> {
   return new Set(out.stdout.split(/\s+/).filter(Boolean))
 }
 
-async function create(name: string, part: NetworkPart): Promise<void> {
+async function create(name: string, part: NetworkPart, internal: boolean): Promise<void> {
   const used = await subnetsInUse()
   for (let attempt = 1; ; attempt++) {
     const subnet = allocateSubnet(used, agentRange(), part)
@@ -116,6 +116,8 @@ async function create(name: string, part: NetworkPart): Promise<void> {
         // IPv4 only, even where the daemon's default-network-opts turn IPv6 on: the host service's agent
         // protections match the agents' IPv4 range, and an IPv6 address would be outside them.
         '--ipv6=false',
+        // An answering run's network (answeringRun.ts): Docker routes nothing off it, so its only peer is the site.
+        ...(internal ? ['--internal'] : []),
         '--label', `${agentNetworkLabel()}=agent`,
         '--label', `com.docker.compose.project=${resolveComposeProjectName()}`,
         ...siteIdLabelArgs(),
@@ -146,7 +148,13 @@ async function connectSite(network: string, self: string): Promise<void> {
   })
 }
 
-async function ensure(containerName: string, part: NetworkPart): Promise<string> {
+/** Whether an existing network is internal: one that is not is never used for an answering run. */
+async function isInternal(name: string): Promise<boolean> {
+  const { stdout } = await docker(['network', 'inspect', '--format', '{{.Internal}}', name])
+  return stdout.trim() === 'true'
+}
+
+async function ensure(containerName: string, part: NetworkPart, internal: boolean): Promise<string> {
   const name = agentNetworkName(containerName)
   pending.add(containerName)
   // A caller whose `ensureAgentNetwork` rejects never reaches `_start`'s
@@ -156,7 +164,8 @@ async function ensure(containerName: string, part: NetworkPart): Promise<string>
   // is left pending to attach to it.
   try {
     const exists = await docker(['network', 'inspect', name]).then(() => true, () => false)
-    if (!exists) await create(name, part)
+    if (!exists) await create(name, part, internal)
+    else if (internal && !(await isInternal(name))) throw new Error(`Network ${name} has a way out, so an answering run does not use it`)
     const self = process.env.SITE_CONTAINER_NAME
     if (self) {
       await connectSite(name, self)
@@ -175,8 +184,8 @@ function serialised<T>(fn: () => Promise<T>): Promise<T> {
 }
 
 /** Serialised, so two containers starting together cannot pick the same block. */
-export function ensureAgentNetwork(containerName: string, part: NetworkPart = 'agents'): Promise<string> {
-  return serialised(() => ensure(containerName, part))
+export function ensureAgentNetwork(containerName: string, part: NetworkPart = 'agents', opts: { internal?: boolean } = {}): Promise<string> {
+  return serialised(() => ensure(containerName, part, opts.internal === true))
 }
 
 export function releaseAgentNetwork(containerName: string): void {

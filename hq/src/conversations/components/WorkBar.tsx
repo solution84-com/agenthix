@@ -15,7 +15,7 @@ export function contextLine(use: ContextUse | null | undefined): string | null {
 }
 
 export type WorkBarActions = {
-  /** Whether the viewer may speak here: only they can stop work. */
+  /** Whether the viewer may speak here: only they can stop work, and only what each row says they may stop. */
   canAct: boolean
   busy: boolean
   onStop: (operationId: string) => void
@@ -26,8 +26,21 @@ function Title({ row }: { row: OperationActivityView }) {
   return row.runHref ? <Link to={row.runHref} className={`rounded hover:underline ${FOCUS_RING}`}>{title}</Link> : title
 }
 
-/** Work under way: its title (opening its run), where, how it goes, its live lines, and Stop. */
-function WorkRow({ row, live, actions }: { row: OperationActivityView; live: LiveLines[string] | undefined; actions: WorkBarActions }) {
+/** Whom a row's work is for, when someone else: "for Mia". Null for the viewer's own, and where nobody names people. */
+export function forWords(row: Pick<OperationActivityView, 'forPersonId'>, myId: string | null | undefined, nameOf: ((id: string) => string) | undefined): string | null {
+  if (!row.forPersonId || row.forPersonId === myId || !nameOf) return null
+  return `for ${nameOf(row.forPersonId)}`
+}
+
+/**
+ * Stop on a row: where the viewer may speak, and by the rule Stop itself is checked by (`mayStop`, since 1.9); a row
+ * from an older hq without it falls back to whether they may speak.
+ */
+export const showsStop = (row: Pick<OperationActivityView, 'canStop' | 'mayStop'>, actions: Pick<WorkBarActions, 'canAct'>): boolean =>
+  actions.canAct && (row.mayStop ?? row.canStop)
+
+/** Work under way: its title (opening its run), where, whom it is for, how it goes, its live lines, and Stop. */
+function WorkRow({ row, live, actions, forWho }: { row: OperationActivityView; live: LiveLines[string] | undefined; actions: WorkBarActions; forWho: string | null }) {
   const lines = live?.lines ?? row.lines
   const ended = live?.endedHelpers ?? row.endedHelpers
   const context = contextLine(row.contextUse)
@@ -38,9 +51,10 @@ function WorkRow({ row, live, actions }: { row: OperationActivityView; live: Liv
         <p className="min-w-0 flex-1 truncate text-small text-text-muted">
           <Title row={row} />
           {row.boundaryName && <span> · {row.boundaryName}</span>}
+          {forWho && <span data-testid="work-bar-for"> · {forWho}</span>}
           <span> · {stateWord(row.state)}</span>
         </p>
-        {actions.canAct && row.canStop && (
+        {showsStop(row, actions) && (
           <button
             type="button"
             disabled={actions.busy}
@@ -71,10 +85,13 @@ function WorkRow({ row, live, actions }: { row: OperationActivityView; live: Liv
  * scrolls. Absent when nothing is live. A request for the person's okay is not here: it is its card in the thread,
  * and the waiting strip above the box keeps it in view.
  */
-export function WorkBar({ rows, liveLines, actions, workflowRuns = [] }: {
+export function WorkBar({ rows, liveLines, actions, workflowRuns = [], myId, nameOf }: {
   rows: OperationActivityView[]
   liveLines: LiveLines
   actions: WorkBarActions
+  myId?: string | null
+  /** Names a person by id (the conversation's parts' naming: its members, its speakers and its `named` people). */
+  nameOf?: (personId: string) => string
   /** The workflow runs this conversation started: those under way are work; a finished one has its card in the thread. */
   workflowRuns?: ConversationRunCard[]
 }) {
@@ -105,7 +122,7 @@ export function WorkBar({ rows, liveLines, actions, workflowRuns = [] }: {
       </button>
       {open && (
         <ul className="max-h-80 divide-y divide-border-subtle overflow-y-auto border-t border-border-subtle" data-testid="work-bar-list">
-          {bar.others.map((r) => <WorkRow key={r.operationId} row={r} live={liveLines[r.operationId]} actions={actions} />)}
+          {bar.others.map((r) => <WorkRow key={r.operationId} row={r} live={liveLines[r.operationId]} actions={actions} forWho={forWords(r, myId, nameOf)} />)}
           {runs.map((c) => <WorkflowRunRow key={c.runId} card={c} />)}
         </ul>
       )}

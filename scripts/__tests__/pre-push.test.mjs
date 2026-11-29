@@ -85,6 +85,19 @@ test('a push to the remote named private is never checked', (t) => {
   assert.equal(push(work, 'private', 'HEAD').code, 0)
 })
 
+test('a branch set to push to another remote is refused here, and passes there', (t) => {
+  const work = repo(t)
+  ok(work, 'checkout', '-qb', 'feature/unfinished')
+  commit(work, { 'README.md': 'Agenthix runs agents.\n' })
+  ok(work, 'config', 'branch.feature/unfinished.pushRemote', 'private')
+  const refused = push(work, 'origin', 'feature/unfinished')
+  assert.notEqual(refused.code, 0)
+  assert.match(refused.out, /is set to push to "private"/)
+  assert.equal(push(work, 'private', 'feature/unfinished').code, 0)
+  ok(work, 'config', '--unset', 'branch.feature/unfinished.pushRemote')
+  assert.equal(push(work, 'origin', 'feature/unfinished').code, 0)
+})
+
 test('--no-verify overrides the hook', (t) => {
   const work = repo(t)
   commit(work, { 'notes.md': 'see planning#12\n' })

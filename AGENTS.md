@@ -68,8 +68,9 @@ into code or a document as a new literal.
   committed.
 - **Comments** only where the logic is not obvious. No docstrings on simple functions, no comment restating the code.
 - **Match the surrounding code** — naming, idiom, comment density.
-- **A feature that is not ready ships behind a flag with a stage**, checked where it runs:
-  [`docs/architecture/feature-flags.md`](docs/architecture/feature-flags.md).
+- **Work is built to be released; a flag is the exception.** Use one only for an added feature released for preview
+  that a single switch can hold back, never for a change of architecture (a migration carries that), and not at all for
+  work that lands only when complete. How a flag works: [`docs/architecture/feature-flags.md`](docs/architecture/feature-flags.md).
 - **A change to anything another part receives** — a channel message, an HTTP route or its answer, a socket event,
   a stored format — follows [`docs/architecture/versioning.md`](docs/architecture/versioning.md): its version moves,
   and nothing is removed without a deprecation mark first.

@@ -67,7 +67,7 @@ export function TaskRecordTabs({ task, canChange, embed, tasks, files }: {
         commentCount={commentCount}
         runCount={runs.runCount}
         fileCount={fileCount}
-        files={loc && files ? <TaskWorkingFiles loc={loc} selected={files.selected} onOpen={files.onOpen} /> : undefined}
+        files={loc && files ? <TaskWorkingFiles loc={loc} selected={files.selected} onOpen={files.onOpen} mayWork={canChange} /> : undefined}
         comments={
           <TaskCommentsTab
             taskId={task.id} taskKey={task.key} agentName={task.assignedAgent?.name} canComment={canChange} embed={embed}

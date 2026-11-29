@@ -7,8 +7,8 @@
  * can't read is left out without a word. A site that doesn't answer leaves its place out with a note, never an error
  * for the whole picker.
  *
- * Only the conversation's own place is searched: a reference in a conversation (`files/…`) is read in its own place's
- * folder, so a file of an added place would be named as a file of the own place.
+ * Only the place the person's turn acts in is searched (`actingPlace.ts`): the home, or their own space when they
+ * cannot act in it. A reference (`files/…`) is read by their turn in that place's folder.
  */
 import { HttpError } from 'wasp/server'
 import {
@@ -20,7 +20,8 @@ import { resolveStorageSite } from '../storage/storageSite'
 import { siteChannelRegistry } from '../sites/channel'
 import { referenceOf } from '../storage/pages/fileReferences'
 import { requireConversationReader } from './readingRule'
-import { ownPlace, placeKey, summaries, type Place } from './places'
+import { placeKey, summaries, type Place } from './places'
+import { actingPlaceOf } from './actingPlace'
 
 /** Short: a person is typing, and a site this slow is as good as away. The site's own walk stops well before. */
 export const FIND_FILES_TIMEOUT_MS = 5_000
@@ -86,7 +87,8 @@ export async function findConversationFiles(
 export const findConversationFilesDeps: FindConversationFilesDeps = {
   async placesOf(conversationId, userId) {
     const ref = await requireConversationReader(conversationId, userId)
-    const own = await ownPlace({ id: ref.id, home: ref.home, projectId: ref.projectId, openedById: ref.openedById })
+    // Where this person's turn acts: the home, or their own space when they cannot act in it.
+    const own = await actingPlaceOf({ id: ref.id, home: ref.home, projectId: ref.projectId, openedById: ref.openedById }, userId)
     if (!own) return []
     const named = await summaries([own])
     return [{ place: own, name: named.get(placeKey(own))?.name ?? '' }]

@@ -12,7 +12,11 @@ import { SITE_RESTORE_METHODS } from '../siteRestore.js'
 import { SITE_HQ_ADDRESS_METHOD } from '../hqAddress.js'
 import { FILES_SERVE_METHOD, RELAY_ASSIGN_METHOD } from '../relayFiles.js'
 import { FILE_ABOUT_METHOD } from '../fileAbout.js'
+import { ARTEFACT_SITE_METHODS } from '../../artefacts/artefactProtocol.js'
+import { FILE_QUOTE_PART_METHOD } from '../../comments/commentProtocol.js'
+import { FILE_CUT_PICTURE_METHOD } from '../../comments/commentPicture.js'
 import { GIT_STATUS_METHOD } from '../gitStatus.js'
+import { RUN_STEER_METHOD } from '../runSteer.js'
 import { CLAUDE_LOGIN_METHODS } from '../claudeLogin.js'
 import { SESSION_PATCH_EVENT, RUN_WAITING_EVENT } from '../runtimeEvents.js'
 import { SITE_HEALTH_EVENT } from '../siteHealth.js'
@@ -44,6 +48,7 @@ const CONTROL_LIST = [
   ...Object.values(BRANCH_WORK_METHODS), ...Object.values(BRANCH_READ_METHODS), ...Object.values(MAIN_WORK_METHODS),
   ...Object.values(LIVE_PREVIEW_METHODS), ...Object.values(LIVE_PREVIEW_APP_METHODS), SITE_LIVE_PREVIEWS_METHOD,
   BUNDLE_METHODS.make, BUNDLE_METHODS.drop, BRANCH_BRING_BACK_BUNDLE_METHOD, BRANCH_PACKAGE_USE_METHOD,
+  FILE_QUOTE_PART_METHOD, FILE_CUT_PICTURE_METHOD, RUN_STEER_METHOD,
 ] as const
 type Listed = (typeof CONTROL_LIST)[number]
 const listsEveryMethod: [Exclude<SiteMethodName, Listed>] extends [never] ? true : never = true
@@ -53,8 +58,9 @@ const CONTROL = new Set<string>(CONTROL_LIST)
 
 const CONTENT: Record<SiteContentMethodName, true> = {
   'packages.put': true, 'location.readFile': true, 'location.readKnowledge': true,
-  'location.writeSkill': true, 'location.shareFile': true, [FILES_SERVE_METHOD]: true,
+  'location.writeSkill': true, 'location.shareFile': true, 'location.uploadFile': true, [FILES_SERVE_METHOD]: true,
   [APP_SERVE_METHOD]: true, [BUNDLE_METHODS.read]: true, [BUNDLE_METHODS.write]: true,
+  [ARTEFACT_SITE_METHODS.collect]: true, [ARTEFACT_SITE_METHODS.place]: true,
 }
 
 const EVENTS: Record<SiteEventName, true> = {
@@ -71,10 +77,11 @@ const EVERY_METHOD_CONSTANT = [
   SITE_DATA_METHODS, RUNTIME_METHODS, MEMBERSHIP_METHODS, PACKAGE_METHODS, LOCATION_FILE_METHODS, REPO_WORK_METHODS,
   SITE_DIAGNOSTICS_METHODS, SITE_RESTORE_METHODS, CLAUDE_LOGIN_METHODS, WORKFLOW_RUN_METHODS,
   BRANCH_WORK_METHODS, BRANCH_READ_METHODS, MAIN_WORK_METHODS, LIVE_PREVIEW_METHODS, LIVE_PREVIEW_APP_METHODS,
-  BUNDLE_METHODS,
+  BUNDLE_METHODS, ARTEFACT_SITE_METHODS,
 ].flatMap(group => Object.values(group) as string[]).concat(
   SITE_HQ_ADDRESS_METHOD, RELAY_ASSIGN_METHOD, FILES_SERVE_METHOD, FILE_ABOUT_METHOD, GIT_STATUS_METHOD,
   SITE_LIVE_PREVIEWS_METHOD, BRANCH_BRING_BACK_BUNDLE_METHOD, APP_SERVE_METHOD, BRANCH_PACKAGE_USE_METHOD,
+  FILE_QUOTE_PART_METHOD, FILE_CUT_PICTURE_METHOD, RUN_STEER_METHOD,
 )
 
 describe('the site connection declared whole @SC-1128', () => {

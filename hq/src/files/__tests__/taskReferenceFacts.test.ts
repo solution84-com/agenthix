@@ -14,8 +14,6 @@ function deps(over: Partial<TaskReferenceDeps> = {}) {
     findTask: vi.fn(async (name: string) => tasks.find(t => t.key === name || t.id === name) ?? null),
     canSee: async projectId => projectId !== 'p2',
     fileFacts: vi.fn(async (refs: SiteFileRef[]) => refs.map(() => ({ state: 'ready' as const, facts }))),
-    findAttachment: vi.fn(async (_taskId: string, name: string) => (name === 'a.png' ? { id: 'att-1', uploadPath: '/files/task/t1/u/a.png', name } : null)),
-    attachmentFacts: vi.fn(async () => ({ state: 'ready' as const, facts: { ...facts, name: 'a.png', kind: 'image' as const, contentType: 'image/png' } })),
     ...over,
   }
   return d
@@ -34,12 +32,11 @@ describe('task chip facts @SC-1517', () => {
   it('answers not-found for a task the person may not see and for no task, asking after none of its files', async () => {
     const d = deps()
     const answers = await taskReferenceFacts([
-      { kind: 'task', task: 'SEC-1' }, { kind: 'working', task: 'SEC-1', path: 'x.md' }, { kind: 'attachment', task: 'SEC-1', name: 'a.png' },
+      { kind: 'task', task: 'SEC-1' }, { kind: 'working', task: 'SEC-1', path: 'x.md' },
       { kind: 'task', task: 'NOPE-9' },
     ], 'u1', d)
-    expect(answers).toEqual([{ state: 'not-found' }, { state: 'not-found' }, { state: 'not-found' }, { state: 'not-found' }])
+    expect(answers).toEqual([{ state: 'not-found' }, { state: 'not-found' }, { state: 'not-found' }])
     expect(d.fileFacts).not.toHaveBeenCalled()
-    expect(d.findAttachment).not.toHaveBeenCalled()
   })
 
   it("asks a working file's facts in the task's own folder, all in one request", async () => {
@@ -58,9 +55,4 @@ describe('task chip facts @SC-1517', () => {
     expect(d.fileFacts).not.toHaveBeenCalled()
   })
 
-  it("answers an attachment's facts and id, and gone when the task has none by that name", async () => {
-    const answers = await taskReferenceFacts([{ kind: 'attachment', task: 'MOP-1', name: 'a.png' }, { kind: 'attachment', task: 'MOP-1', name: 'b.png' }], 'u1', deps())
-    expect(answers[0]).toMatchObject({ state: 'attachment', attachmentId: 'att-1', file: { state: 'ready', facts: { name: 'a.png' } } })
-    expect(answers[1]).toEqual({ state: 'attachment', task: task(visible), attachmentId: null, file: { state: 'gone' } })
-  })
 })

@@ -207,16 +207,35 @@ permissions counts as `ask`, bash included.
 ## The harness path rule
 
 The harness's own file tools run inside the harness, as its user, and can open anything it can — its
-credentials and session database in its home, and through `/proc/self/environ` its secrets. So the gate
-refuses those tools any path under a protected root: the harness home (`/home/appuser` in a container)
-and `/proc` (`harnessPathRule.ts`). A path is judged both as written and by where it really leads,
-resolved in the container by one `docker exec` (`harnessRealPath.ts`), so a link already planted cannot
-lead there. A glob is judged by the folder before its first wildcard and refused if it climbs (`..`)
-after one; a search is also refused a folder that holds a protected root, such as `/`.
+credentials and session database in its home, through `/proc/self/environ` its secrets, and every
+conversation's files that the site hands the runner's containers. So the gate refuses those tools any path
+under a protected root (`harnessPathRule.ts`):
 
-Read-only tools may still read a few folders inside the home that the harness itself hands the model:
-the skills staged for the turn, and the folder where the harness saves a long tool result (Claude's
-session `tool-results`, OpenCode's `.local/share/opencode/tool-output`).
+| Protected root (in a container) | What it holds | What a run may still use there |
+|---|---|---|
+| The harness home, `/home/appuser` | The harness's credentials, configuration and session data | Read-only tools: the folder where the harness saves a long tool result (Claude's session `tool-results`, OpenCode's `.local/share/opencode/tool-output`) |
+| `/proc` | Every process's environment and memory | Nothing |
+| The run staging, `/run/staging` | Every conversation's staged skills and every session's pinned memory | Read-only tools: the skills staged for the run's own conversation, and its own session's pinned memory file, `pinned-memory/<session id>/pinned.md` (`runStagingPathRule.ts`) |
+| The scratch folders, `/run/scratch` | Every run's working copies | Every file tool: the run's own folder, `<conversation id>/<run id>` (`withRunScratch`, `artefacts/runScratch.ts`) |
+
+On a site that runs harnesses without containers the same rule holds over the runner's harness home, the
+process's own Claude configuration folder, `/proc`, the whole of the site's `run-staging/` and the runner's
+scratch root.
+
+A path is judged both as written (relative to the working directory, `..` collapsed) and by where it really
+leads, resolved in the container by one `docker exec` (`harnessRealPath.ts`). Each judgement must pass, so a
+link already planted cannot lead into a protected root, nor from the run's own folder into another's. A
+glob is judged by the folder before its first wildcard and refused if it climbs (`..`) after one; a search
+is also refused a folder that holds a protected root, such as `/` or `/run`. What the rule lets a run use is
+worked out afresh for each turn from that turn's run and conversation, so the next turn of another
+conversation in the same container is given its own and nothing of this one's.
+
+`Grep` and `Glob` pass the rule and then run `rg` through the command launcher (below), so they find only
+what the launcher also lets the command read. Claude's `rg` carries the conversation's tag and its staged
+skills from the `claude` process. OpenCode's `grep` and `glob` run `rg` from OpenCode's server, which serves
+every conversation of the container and carries no conversation's tag, so under `/run/scratch` and
+`/run/staging` they find nothing; the file tools that open a file themselves (`read`, `write`, `edit`) reach
+what the rule allows. Pinned memory is read with the read tool: no command can read it.
 
 The rule cannot see a link swapped in between the check and the open. How far each runtime closes that:
 
@@ -251,13 +270,20 @@ Before the command runs, the launcher:
 - removes the harness's secrets from its environment — the list is `site/docker/launcher/secret-env.list`,
   which a unit test holds equal to the site's `HARNESS_SECRET_ENV`;
 - sets `HOME` to the commands' own home, `/home/agent`, which lives in the container and goes with it;
-- restricts itself: no access beneath the harness home or the run staging at `/run/staging`, except read-only
-  access to the folders named in `SITE_COMMAND_READABLE`, each strictly inside the run staging (anything else
-  makes it refuse). The site names the command's own conversation's staged skills there, so a command reads
-  and runs scripts from its own conversation's skills only, never another conversation's, and never pinned
-  memory; and, with Landlock ABI 6, signals and abstract Unix sockets only
-  within the sandbox. Landlock also refuses tracing any process outside the sandbox, and with it that
-  process's `/proc/<pid>/environ`.
+- restricts itself: no access beneath the harness home, the run staging at `/run/staging` or the scratch
+  folders at `/run/scratch`, except
+  - read-only access to the folders named in `SITE_COMMAND_READABLE`, each strictly inside the run staging
+    (anything else makes it refuse). The site names the command's own conversation's staged skills there, so a
+    command reads and runs scripts from its own conversation's skills only, never another conversation's, and
+    never pinned memory;
+  - every access beneath `/run/scratch/<conversation id>`, the conversation named by the command's process tag
+    `SITE_SESSION`, which must be one plain name. The launcher opens that folder from `/run/scratch` without
+    following a link, and grants nothing when there is no tag, a malformed one or no folder. The site removes
+    and makes the conversation's folder afresh as each of its runs starts, and a conversation's runs never
+    overlap, so a command reaches only the running turn's working copies; one left from an earlier run holds a
+    rule on a folder that is gone;
+- with Landlock ABI 6, allows signals and abstract Unix sockets only within the sandbox. Landlock also refuses
+  tracing any process outside the sandbox, and with it that process's `/proc/<pid>/environ`.
 
 It never runs a command uncontained: below ABI 6, or when any step fails, it exits 126. It can be started
 from inside its own sandbox — a command that runs `rg` — and then keeps that sandbox rather than building
@@ -309,7 +335,7 @@ name. Call ids are opaque strings in each provider's own format.
 | `site/src/server/harness/harnessGateApi.ts` | The endpoint OpenCode's plugin asks |
 | `site/opencode-plugin/src/hooks.ts` | The plugin's gate, `shell.env` and `chat.headers` hooks |
 | `site/src/agents/runtime/toolGateRuns.ts` | Stopped runs, pending decisions, running turns by run id |
-| `site/src/agents/runtime/harnessPathRule.ts`, `harnessRealPath.ts` | The harness path rule |
+| `site/src/agents/runtime/harnessPathRule.ts`, `harnessRealPath.ts`, `runStagingPathRule.ts`; `site/src/server/artefacts/runScratch.ts` (`withRunScratch`) | The harness path rule |
 | `site/src/agents/runtime/sdkNames.ts`, `opencode/openCodeNames.ts` | Each runtime's tool names |
 | `site/src/agents/runtime/riskRating.ts` | Risk level per call, on canonical names |
 | `site/src/agents/runtime/landlockCheck.ts` | The kernel check before any harness starts |

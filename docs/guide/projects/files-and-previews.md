@@ -5,13 +5,13 @@ sidebar:
   order: 4
 ---
 
-A project keeps its files on its **Execution Site**, the machine that runs its agents. Four tools under **Files** in a project show them: **Files**, **Artefacts**, **Knowledge** and **Workspaces**. Everyone in the project can read all four, viewers included, and every agent that runs in the project works with the whole of it. To keep something from other people or from agents, keep it in your own space in **Chat**, or in a project they aren't part of.
+A project keeps its files on its **Execution Site**, the machine that runs its agents. Four tools under **Files** in a project show them: **Files**, **Artefacts**, **Knowledge** and **Workspaces**. Everyone in the project can read **Files**, **Knowledge** and **Workspaces**, viewers included (**Artefacts** lists what you may read of its conversations), and every agent that runs in the project works with the whole of it. To keep something from other people or from agents, keep it in your own space in **Chat**, or in a project they aren't part of.
 
 ## Files
 
 **Files** holds the project's documents, newest first. Search by name, open a folder, or select a file to read it. An open file takes the whole tool, and **▤** in its header shows the folders beside it again.
 
-Agents write the files; you read them. If a project has none, **Files** says so and suggests asking an agent to write one, for example "put this in specs". A file opens in place, the folders folding away, and **Download** saves it: see [Open and download files](open-and-download-files.md). **Full screen** is in its header, and the **⋯** menu has **Copy link**, **Copy path** and **Mention**, which puts the file into the message you are writing. Files attached to one task are on that task, under **Attachments**; the files its runs wrote are in its **Files** tab: see [A task's files](task-files.md).
+Agents write the files; you read them. If a project has none, **Files** says so and suggests asking an agent to write one, for example "put this in specs". A file opens in place, the folders folding away, and **Download** saves it: see [Open and download files](open-and-download-files.md). **Full screen** is in its header, and the **⋯** menu has **Copy link**, **Copy path** and **Mention**, which puts the file into the message you are writing. **Upload** puts files into the folder shown, for anyone who may work in the project, and files can be dropped on it: see [A task's files](task-files.md#upload-a-file). The files a task's runs wrote are in the task's **Files** tab.
 
 If the project's files are a git repository, the git line above them, described under [Git at a glance](#git-at-a-glance) below, says where it stands.
 
@@ -27,7 +27,15 @@ Only a project administrator can back a project up or disconnect one. Connecting
 
 ## Artefacts
 
-**Artefacts** are the throwaway things agents made for you in conversations, newest first under **Today**, **This week** and **Older**. They open in the same view as a file. To keep one, ask an agent to move it into **Files**.
+An **artefact** is what an agent makes in a conversation for you to open and improve together: a page, a document, a diagram, a table of options, or any set of files. Ask for one in a conversation, for example "make a small page about our launch", and its card appears there. An artefact is kept with its conversation, not in **Files**, and always shows the agent's latest version. **Artefacts · n** in the conversation's **⋯** menu lists its artefacts, last updated first, with **Recently deleted** under them. A project's **Artefacts** lists those of the conversations homed in it that you can read, its tasks' conversations included, newest first under **Today**, **This week** and **Older**, each naming its conversation; **Your artefacts** lists every one you can read.
+
+An artefact opens full screen. An HTML page is drawn running, but sandboxed: it can run scripts and load its own files, and it can send nothing anywhere and open nothing on its own. A link in it opens in a new tab at once only for a place in Agenthix or on a short list of trusted sites; for any other, a dialog, **Leaving Agenthix**, shows the full address and opens it only when you select **Open**. A Mermaid diagram is drawn as a diagram. Any other file is drawn as it is in [Open and download files](open-and-download-files.md). With several artefacts in a conversation, the bar steps through them in the order they were first shown.
+
+Its bar has **Comments · n** to [comment](comments.md) on any part, **Chat** to talk about it beside it, and **Copy to…**. **⋯** has **Files (n)**, **Share…**, **Download** and **Delete**.
+
+- **Copy to…** copies its files into a new folder inside a folder you choose in a place, as ordinary files of that place from then on. The new folder is named after the artefact, and the screen says its name before you press; if a folder of that name is already there the new one gets a number, and nothing is replaced or merged. A copy goes only into the place the artefact came from, or, for one made in the whole conversation, any place you may write in; otherwise the screen says *This came from Payments; copy it there, or share it first*. An agent's `artefact_copy` follows the same rule.
+- **Share…**, for an artefact made in a project's part of a conversation, puts all of it into the whole conversation, as a snapshot marked *shared from* the project, after a preview of who will see it. See [Conversations with other people](shared-conversations.md#what-each-person-sees).
+- **Delete** keeps it in **Recently deleted** for 30 days, where **Restore** brings it back. An organisation's retention setting may clear one sooner, and its card then says **Removed under the organisation's retention policy**. Deleting its conversation deletes its artefacts.
 
 ## Knowledge
 

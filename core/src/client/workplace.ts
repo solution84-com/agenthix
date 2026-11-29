@@ -74,6 +74,11 @@ export type NotificationItem = {
   detail: string
   /** A tool request's first command: line 2 reads "Wants to run <command> <detail>". */
   command: string | null
+  /**
+   * Since 1.9. The person whose act the notification is about (who asked for an agent to join a project), named by
+   * hq's one naming rule when it is read. Null or absent when it names no one; erasing that person blanks it.
+   */
+  actor?: { id: string; name: string; avatarUrl: string | null } | null
 }
 
 // ── Pins ──

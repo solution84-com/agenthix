@@ -17,6 +17,16 @@ export class TurnInput implements AsyncIterable<SDKUserMessage> {
     this.wake?.()
   }
 
+  /**
+   * A further message into the turn going (a steer): the CLI reads it once the running tool calls finish, in the
+   * same turn. `uuid` names it in the session.
+   */
+  pushSteer(text: string, uuid: string): void {
+    if (this.ended) throw new Error('This Claude process takes no more turns')
+    this.queue.push({ type: 'user', message: { role: 'user', content: text }, parent_tool_use_id: null, priority: 'next', uuid: uuid as SDKUserMessage['uuid'] })
+    this.wake?.()
+  }
+
   end(): void {
     this.ended = true
     this.wake?.()

@@ -7,7 +7,10 @@
 # on this machine. HQ_URL and FILES_ORIGIN are read from hq/.env.server (HQ's address as the browser opens it, and
 # the files address where hq has one). It reads hq's uploads (task attachments, pictures) from hq's storage folder,
 # the same one hq-server writes: HQ_STORAGE_ROOT from the environment or hq/.env.server, else hq/storage, which is
-# where hq's own fallback is. Nothing is printed of the secret.
+# where hq's own fallback is; and conversations' files from hq's conversation store, that folder's conversations/,
+# made here first because the relay looks for it once, at start. In development the relay runs as the developer, so
+# nothing narrows what of the folder it can read; the compose sets mount only what it serves. Nothing is printed of
+# the secret.
 #
 # Usage: relay.sh          builds it, then runs it in the foreground
 set -euo pipefail
@@ -49,7 +52,9 @@ export FILES_ORIGIN="$(env_value FILES_ORIGIN "$HQ_ENV_FILE")"
 storage_root="${HQ_STORAGE_ROOT:-$(env_value HQ_STORAGE_ROOT "$HQ_ENV_FILE")}"
 [ -n "$storage_root" ] || storage_root="$ROOT/hq/storage"
 case "$storage_root" in "~/"*) storage_root="$HOME/${storage_root#\~/}" ;; esac
+mkdir -p "$storage_root/conversations"
 export HQ_UPLOADS_ROOT="$storage_root"
+export HQ_CONVERSATIONS_ROOT="$storage_root/conversations"
 export RELAY_PORT="$RELAY_SERVER_PORT"
 
 cd "$ROOT/relay"

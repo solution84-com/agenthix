@@ -47,9 +47,10 @@ export const LIVE_PREVIEW_COMMAND = ['tail', '-f', '/dev/null']
 export type CopyBind = { hostDir: string; containerDir: string }
 
 /**
- * What the app's container mounts for its copy. A branch's copy lives in a boundary's `clones/`, whose path runs through
- * folders a container writes, so the boundary's whole folder is mounted at its usual place and the copy is found
- * inside it (adr-0173); a copy in the site's own data (`main`'s) is mounted as it is.
+ * What the app's container mounts for its copy. A branch's copy lives in a place's `container/clones/`, whose path runs
+ * through folders a container writes, so the place's `container/` is mounted whole at its usual place and the copy is
+ * found inside it (adr-0173); never the place's folder, which holds `knowledge/` and `code/` (adr-0199). A copy in the
+ * site's own data (`main`'s) is mounted as it is.
  */
 export function copyMount(copy: CopyBind): LivePreviewMount {
   const inBoundary = boundaryCopyOf(copy.hostDir)

@@ -15,6 +15,7 @@
   },
   "devDependencies": {
     "@agenthix/core": "file:../core",
+    "@mermaid-js/tiny": "^12.3.0",
     "@types/node": "^24.0.0",
     "@types/ws": "^8.18.1",
     "esbuild": "^0.28.2",

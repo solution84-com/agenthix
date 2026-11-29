@@ -9,7 +9,8 @@ import { FIND_TOOLS, answerRead, readCall } from './readCall'
 import { foundNames } from './trace'
 import { answer } from './script'
 import { capabilityOf, contextOf, toolOfferOf, type CheckSetup } from './setup'
-import { foldedNames } from '../tools/foldedTools'
+import { findTools, foldedNames } from '../tools/foldedTools'
+import { backgroundOnlyRefusal } from '../tools/backgroundWorkTools'
 import { CHECK_NOW } from './world'
 
 /** Model calls in one run at most: enough for a search, a read and a change, then the answer. */
@@ -52,10 +53,16 @@ export interface RunOptions {
 export async function runCheck(
   model: ModelAdapter, access: ResolvedAccess, setup: CheckSetup, signal = AbortSignal.timeout(RUN_TIME_LIMIT_MS), options: RunOptions = {},
 ): Promise<RunRecord> {
-  const capability = capabilityOf(setup.home, setup.never)
-  const { shown: tools, folded } = await toolOfferOf(capability, setup.home, setup.features ?? [])
+  const capability = capabilityOf(setup.home, setup.never, setup.report !== undefined)
+  const { shown: tools, folded, background } = await toolOfferOf(capability, setup.home, setup.features ?? [])
   const { system, messages: start } = contextOf(setup, CHECK_NOW, foldedNames(folded))
   const read = { embedder: options.embedder ?? null, permitted: [...tools, ...folded].map(t => t.name), definitions: [...tools, ...folded] }
+  // find_tools and a call of the background work's tool are answered by the turn's own code (tools/foldedTools.ts).
+  const answerOf = async (call: LeadToolCall, name: string): Promise<unknown> => {
+    if (call.name === FIND_TOOLS) return (await findTools(call.input, folded, { embedder: read.embedder }, background))
+    if (background.entries.some(e => e.name === name)) return { status: 'refused', reason: backgroundOnlyRefusal(name, background.starters) }
+    return answerRead(call, folded, (n, input) => answer(n, input, capability, setup.home, setup.memory?.items, setup.taskDone ?? false), read)
+  }
   const messages: LeadMessage[] = [...start]
   const record: RunRecord = { calls: [], texts: [], answer: null, firstRequestTokens: null }
   for (let round = 0; round < MAX_ROUNDS; round++) {
@@ -74,7 +81,7 @@ export async function runCheck(
     messages.push({ role: 'assistant', content: text, toolCalls: calls })
     for (const call of calls) {
       const asked = call.name === FIND_TOOLS ? call : readCall(call.name, call.input)
-      const result = await answerRead(call, folded, (name, input) => answer(name, input, capability, setup.home, setup.memory?.items, setup.taskDone ?? false), read)
+      const result = await answerOf(call, asked.name)
       record.calls.push(recorded(round, asked, result))
       messages.push({ role: 'tool', toolCallId: call.id, toolName: call.name, result })
     }

@@ -35,6 +35,7 @@ import { PromptSection } from '../shared/promptSections'
 import type { PromptContent } from './promptContent'
 import { chatPreviewSections, taskPreviewSections } from './promptSectionLists'
 import { isSiteFeatureOn } from '../server/features/siteFeatures'
+import { ARTEFACT_PROMPT_LINES, COMMENT_PROMPT_LINES } from '@agenthix/core'
 import {
   type AgentLike,
   buildAgentIdentityContent,
@@ -174,6 +175,8 @@ export class AgentPromptBuilder {
       sections.push(buildFilesystemSection(context.containerMounts))
     }
     if (context.codeWork) sections.push(codeWorkPromptText(context.codeWork, { livePreview: isSiteFeatureOn('livePreview') }))
+    sections.push(ARTEFACT_PROMPT_LINES)
+    sections.push(COMMENT_PROMPT_LINES)
 
     return {
       systemPrompt: joinSections(sections),
@@ -223,6 +226,8 @@ export class AgentPromptBuilder {
       sections.push(buildFilesystemSection(context.containerMounts))
     }
     if (context.codeWork) sections.push(codeWorkPromptText(context.codeWork, { livePreview: isSiteFeatureOn('livePreview') }))
+    sections.push(ARTEFACT_PROMPT_LINES)
+    sections.push(COMMENT_PROMPT_LINES)
 
     return {
       systemPrompt: joinSections(sections),

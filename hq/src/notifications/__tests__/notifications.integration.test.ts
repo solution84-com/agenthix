@@ -110,6 +110,21 @@ describe('getNotifications @SC-109 @SC-525', () => {
     })
   })
 
+  it('names the person a notification is about from its actor id, by the one naming rule, and no one when it has none', async () => {
+    const me = await createUser()
+    const asker = await createUser({ displayName: 'Sam' })
+    const asked = await notify(me.id, { actorId: asker.id })
+    const plain = await notify(me.id, { createdAt: new Date('2020-01-01') })
+    const gone = await notify(me.id, { actorId: 'no-such-person', createdAt: new Date('2019-01-01') })
+
+    const result = await getNotifications(undefined as any, ctx(me))
+    const byId = new Map(result.map(n => [n.id, n]))
+
+    expect(byId.get(asked.id)!.actor).toEqual({ id: asker.id, name: 'Sam', avatarUrl: null })
+    expect(byId.get(plain.id)!.actor).toBeNull()
+    expect(byId.get(gone.id)!.actor).toMatchObject({ id: 'no-such-person', name: 'Former member', avatarUrl: null })
+  })
+
   it('refuses a caller who is not signed in (401)', async () => {
     await expect(getNotifications(undefined as any, ctx())).rejects.toMatchObject({ statusCode: 401 })
   })

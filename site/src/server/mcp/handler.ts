@@ -25,9 +25,12 @@ import { gateRunContext } from '../../agents/runtime/toolGateRuns'
 import { verifyHqToken } from '../identity/verifyHqToken'
 import { createMcpServer } from './mcpServer'
 import { KNOWLEDGE_CHANGE_TOOLS } from './forwardedKnowledgeSchemas'
+import { WITHHELD_FROM_READ_ONLY_RUNS } from './forwardedArtefactSchemas'
 import { runHasWriteTools } from '../../agents/runtime/toolPermissions'
 import { OPENCODE_HARNESS, PLATFORM_TOOLS_HARNESS_HEADER } from './siteTools'
 import { refusePlatformCall } from './mcpCallGate'
+import { AnsweringWithheld } from '../../agents/runtime/answeringRun'
+import { claimsAnswering } from '@agenthix/core'
 import { Logger } from '../utils/logger'
 
 const logger = new Logger('mcp')
@@ -59,12 +62,15 @@ export const mcpHandler: ApiHandler = async (req, res) => {
   }
 
   // A run that may change no files changes no knowledge either: its change tools are not offered (agent knowledge
-  // spec, part 3). hq refuses them for it as well.
+  // spec, part 3). hq refuses them for it as well. Nor is it offered the tools of a working copy or of a copy into its
+  // place, which it has no folder for and may not write (forwardedArtefactSchemas.ts).
   const withheld = [
     ...claims.permissions.neverTools,
-    ...(runHasWriteTools(claims.permissions) ? [] : KNOWLEDGE_CHANGE_TOOLS),
+    ...(runHasWriteTools(claims.permissions) ? [] : [...KNOWLEDGE_CHANGE_TOOLS, ...WITHHELD_FROM_READ_ONLY_RUNS]),
   ]
-  const disabledTools = withheld.length > 0 ? new Set(withheld) : undefined
+  // An answering run is shown only the tools core names for it (answeringRun.ts); the gate refuses the rest too.
+  const disabledTools = claimsAnswering(claims as unknown as Record<string, unknown>) ? new AnsweringWithheld(withheld)
+    : withheld.length > 0 ? new Set(withheld) : undefined
 
   // Every tool call passes the gate here too (mcpCallGate.ts), so it needs one call per request to decide on.
   const body = req.body as { method?: unknown; params?: { name?: unknown; arguments?: unknown } } | unknown[] | undefined

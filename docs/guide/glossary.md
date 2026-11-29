@@ -22,6 +22,11 @@ A worker defined once for the organisation, with its own instructions, permissio
 conversations and tasks. Where: **Agents** in the main navigation (`/agents`); organisation admins also manage them under **Manage › Agents** (`/admin/agents`).
 Also said: bot, assistant, worker, AI.
 
+## Agent conversation
+
+A conversation an agent starts with other agents in the same project while it works on a task or a routine. They answer read-only, it stops after 20 exchanges, and it is yours alone. Where: **My agent conversations** in a project's **Conversations**. See [Agents asking agents](projects/runs-and-approvals.md#agents-asking-agents).
+Also said: agents talking to agents, ask.
+
 ## AI
 
 The page where an organisation admin sees where the organisation's AI comes from and what agents can do with it: **Your providers**, **What agents can do** and **Which models may run**. Where: **Manage › Models and billing › AI** (`/admin/ai`). See [The AI page](your-tools/providers.md).
@@ -34,7 +39,7 @@ Also said: permission request, sign-off, ask, "needs you".
 
 ## Artefacts
 
-The throwaway things agents made for you in conversations, such as a draft or a chart. Keep one by asking an agent to move it into **Files**. Where: **Artefacts** in a project or in **Your space** (`/space?tool=artefacts`).
+What an agent makes in a conversation for you to open and improve together, such as a page, a document or a diagram. An artefact is kept with its conversation, opens full screen, and takes comments; **Copy to…** copies its files into a new folder, named after the artefact, inside a folder of a place you choose, as ordinary files. Where: its card in the conversation, **Your artefacts** (`/artefacts`), and **Artefacts** in a project.
 Also said: artifacts, outputs, generated files, things the agent made.
 
 ## Asset
@@ -44,8 +49,8 @@ Also said: package, item, template (for an agent, task template or team), librar
 
 ## Attachment
 
-A file that belongs to a task, attached by a person or by an agent as a deliverable, up to 10 MB. It opens in the file viewer over the task, and downloads. Where: **Attachments** on a task's page (`/projects/<key>?task=<number>`). See [A task's files](projects/task-files.md).
-Also said: task file, upload, deliverable, attached file.
+A photo or file a person adds to a message, kept with the conversation exactly as sent and deleted with it: PNG, JPEG, GIF, WebP, PDF or text, up to 10 MB each and six to a message. It opens full screen, takes comments, and **Copy to…** makes a lasting copy in a place's **Files**. Where: **Photos and files · n** in a conversation's **⋯** menu. See [Files in conversations](projects/files-in-conversations.md).
+Also said: photo, picture, upload, attached file.
 
 ## Backlog
 
@@ -81,6 +86,11 @@ Also said: file link, mention, reference, tag, pill.
 
 One of a task type's own named columns, such as **Reported** or **Fixed**. Each sits in one task state, so a task's column sets its state. On a board grouped another way, the columns are the states or a field's options. Where: a task's **Column**, and a board's **Columns** menu. See [Tasks](projects/tasks.md#types-and-columns).
 Also said: lane, stage, step, status.
+
+## Comment
+
+A note on one part of a file, an artefact, or a photo or file in a conversation, seen by everyone who sees what it is on, with replies, and **Resolve** to close it. **Mention** puts it in the message box to send to an agent. Where: **Comments · n** in the file's bar. See [Comments](projects/comments.md).
+Also said: review comment, pin, annotation, feedback.
 
 ## Connection
 
@@ -134,7 +144,8 @@ Also said: documents, folder, attachments, project files.
 
 ## File viewer
 
-Where a file opens when you select it where it is mentioned: a piece in a conversation, a task's attachment or working file, a link in a task's description or a page. It covers the page between the menu and the conversation, which stays beside it, on a medium window too; the chat button in its bar (⌘J) gives the file the full width. **‹** goes back to where you came from, and so does the browser's **Back**. Its header is the same wherever a file opens: **Download**, **Full screen** and **⋯** (**Copy link**, **Copy path**, **Show in Files**, **Mention**). In **Files** a file opens in the tool itself, the folders folded away; **▤** shows them again. See [Open and download files](projects/open-and-download-files.md#open-a-file). Where: over any page, its address ending in `open=…`.
+Where a file opens when you select it where it is mentioned: a piece in a conversation, a task's working file, a link in a task's description or a page. It fills the window, with **Close**, **Comments · n**, **Download**, **Chat** (the conversation beside the file) and **⋯** (**Copy link**, **Show in Files**, **Mention**) in its bar. In **Files** a file opens in the tool itself, the folders folded away; **▤** shows them again. See [Open and download files](projects/open-and-download-files.md#open-a-file). Where: over any page, its address ending in `open=…`.
+Also said: full-screen view, preview, open file.
 
 ## Fleet Console
 
@@ -144,6 +155,7 @@ Also said: console, fleet admin portal, host management.
 ## Home
 
 The first screen after you sign in, with what needs you and ways to begin with the built-in agent. Where: **Home** (`/`).
+A conversation also has a home, a project or its starter's own space: see [The home](projects/shared-conversations.md#the-home).
 Also said: dashboard, start page, landing page.
 
 ## HQ
@@ -192,7 +204,7 @@ Also said: admin, admin area, organisation settings, administration.
 
 ## Members
 
-The people, agents and teams that belong to a project, each with a role there: admin, member or viewer. Where: **Members** in a project (`/projects/<key>?tool=people`).
+The people, agents and teams that belong to a project, each with a role there: admin, member or viewer. A conversation has its own members too, each an admin or a member: see [Conversations with other people](projects/shared-conversations.md#who-is-in-a-conversation). Where: **Members** in a project (`/projects/<key>?tool=people`), and **Members** in a conversation's **⋯** menu.
 Also said: team members, collaborators, who is in this project, access.
 
 ## Memory
@@ -247,7 +259,7 @@ Also said: favourites, bookmarks, shortcuts.
 
 ## Place
 
-A project, **Your space** included. A conversation starts in one place and reaches only the places you add to it; agents search the knowledge of each place a conversation reaches. Where: the place tiles under a conversation's title, and **Add a place** in the list the **▾** beside them opens (see [Places in a conversation](getting-started/first-conversation.md#places-in-a-conversation)).
+A project, **Your space** included. A conversation has a home place, and an agent works there unless someone asks for another place, run for the person who asked with only the access they have there. Where: the second line of a conversation's header, and **Where** when you start one. See [Conversations with other people](projects/shared-conversations.md#the-home).
 Also said: area, project, where we are.
 
 ## Product
@@ -320,6 +332,11 @@ Also said: overridden, shadowed, disabled, replaced.
 Your own settings: profile, appearance, conversations, your Claude subscription, memory, devices and sign-in. Where: **Your settings** in the menu behind your name (`/settings`).
 Also said: preferences, my account, profile, options.
 
+## Share
+
+Copying a message or artefact from a part of a conversation only some people can read into the whole conversation, after a preview, under your name. Where: **Share…** under a message, and in an artefact's **⋯**. See [What each person sees](projects/shared-conversations.md#what-each-person-sees).
+Also said: share into the conversation.
+
 ## Signed
 
 A package with a signature that matches it, so HQ can tell who published it and that it was not changed on the way. A signature never says a package is safe. Where: the install dialog on **Library › ＋ Add**, and **Signed by** on a row in the **Library**. See [Add a skill](skills/add-a-skill.md#what-the-check-says).
@@ -334,6 +351,11 @@ Also said: playbook, instructions, how-to, recipe, slash command.
 
 A numbered stretch of time in the project's one series of sprints. A task is in at most one. Where: **Sprints** in a project (`/projects/<key>?tool=sprints`). See [Sprints and the timeline](projects/sprints-and-timeline.md).
 Also said: iteration, cycle, time box.
+
+## Steer
+
+A message sent into a run that is going, to change what it does, from a task's page. The run stays its starter's. Where: **Steer** beside **Stop** on a task. See [Steer a run](projects/runs-and-approvals.md#steer-a-run).
+Also said: redirect, nudge, tell the agent mid-run.
 
 ## Task
 
@@ -412,7 +434,7 @@ Also said: pipeline, script, automation (loosely), job, GitHub action.
 
 ## Working files
 
-What a task's runs wrote in the task's own folder: notes, outputs and drafts. They open in the file viewer over the task. Where: the **Files** tab on a task's page. See [A task's files](projects/task-files.md).
+What a task's runs wrote in the task's own folder: notes, outputs and drafts. They open full screen, and **Upload** adds more. Where: the **Files** tab on a task's page. See [A task's files](projects/task-files.md).
 Also said: task folder, outputs, run files, files the agent wrote.
 
 ## Workroom
@@ -427,5 +449,5 @@ Also said: repo, checkout, code, working folder, sandbox.
 
 ## Your space
 
-Your own place, your default personal project, drawn like a project with an Overview, Settings and the Vault: Chat, your own tasks, Files and Knowledge. Only you see it. Any other personal project of yours is a place of its own, with its own files and knowledge, reached by a conversation only when you add it. Where: **Your space**, under **Chat** in the side bar (`/space`; its conversations at `/chat`).
+Your own place, your default personal project, drawn like a project with an Overview, Settings and the Vault: Chat, your own tasks, Files and Knowledge. Only you see it. Any other personal project of yours is a place of its own, with its own files and knowledge. Where: **Your space**, under **Chat** in the side bar (`/space`; its conversations at `/chat`).
 Also said: my space, personal space, my stuff, private space, my files, my area.

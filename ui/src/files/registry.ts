@@ -7,6 +7,8 @@ import { tableRenderer } from './renderers/table/tableRenderer'
 import { imageRenderer } from './renderers/image/imageRenderer'
 import { pdfRenderer } from './renderers/pdf/pdfRenderer'
 import { textRenderer } from './renderers/text/textRenderer'
+import { pageRenderer } from './renderers/page/pageRenderer'
+import { diagramRenderer } from './renderers/diagram/diagramRenderer'
 
 export interface RendererRegistry {
   readonly renderers: readonly Renderer[]
@@ -30,6 +32,8 @@ export const RENDERERS: readonly Renderer[] = [
   tableRenderer,
   imageRenderer,
   pdfRenderer,
+  pageRenderer,
+  diagramRenderer,
 ]
 
 export const defaultRegistry: RendererRegistry = createRegistry(RENDERERS)
@@ -37,3 +41,10 @@ export const defaultRegistry: RendererRegistry = createRegistry(RENDERERS)
 /** The default list with Markdown drawn by the caller's own renderer, which is found first. */
 export const withMarkdown = (renderMarkdown: RenderMarkdown): RendererRegistry =>
   createRegistry([createMarkdownRenderer(renderMarkdown), ...RENDERERS])
+
+const withAnyMarkdown = withMarkdown(() => null)
+
+/** Whether the renderer that draws this kind can pick a comment's part (its entry's `comments`), Markdown drawn by the caller included. */
+export function rendererTakesComments(kind: FileKind | undefined, registry: RendererRegistry = withAnyMarkdown): boolean {
+  return !!kind && !!registry.find(kind)?.comments
+}

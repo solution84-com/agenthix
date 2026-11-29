@@ -24,8 +24,9 @@ vi.mock('#db', () => ({
 
 const mockEngineRun = vi.hoisted(() => vi.fn())
 const mockEngineCancelRun = vi.hoisted(() => vi.fn())
+const mockEngineSteerRun = vi.hoisted(() => vi.fn())
 vi.mock('../../../agents/runtime/AgentEngine', () => ({
-  agentEngine: { run: mockEngineRun, cancelRun: mockEngineCancelRun },
+  agentEngine: { run: mockEngineRun, cancelRun: mockEngineCancelRun, steerRun: mockEngineSteerRun },
 }))
 
 const mockStopAgent = vi.hoisted(() => vi.fn())
@@ -61,6 +62,7 @@ import path from 'node:path'
 import {
   handleRunDispatch,
   handleRunCancel,
+  handleRunSteer,
   handleRunReject,
   handleRunApprove,
   handleAgentStop,
@@ -201,6 +203,24 @@ describe('run.dispatch @SC-337', () => {
     const data = mockAgentRunCreate.mock.calls[0][0].data
     expect(Object.keys(data.metadata.dispatch).sort()).toEqual(['kind', 'runLimits', 'startedBy'])
     expect(data.metadata.dispatch).toEqual({ kind: 'chat', startedBy: 'person', runLimits: { timeLimitMinutes: 60, turnLimit: 100 } })
+  })
+})
+
+describe('run.steer (site protocol 1.4)', () => {
+  const steer = { runId: 'run-1', steerId: '11111111-2222-4333-8444-555555555555', text: '  Skip the payment tests ', byUserId: 'user-sam' }
+  beforeEach(() => mockEngineSteerRun.mockReset().mockResolvedValue({ delivered: true }))
+
+  it("hands the engine the steer, trimmed, and answers the engine's answer", async () => {
+    expect(await handleRunSteer(steer)).toEqual({ delivered: true })
+    expect(mockEngineSteerRun).toHaveBeenCalledWith({ ...steer, text: 'Skip the payment tests' })
+  })
+
+  it('refuses a steer with no text, too long a text, an id that is not a UUID, or no sender', async () => {
+    await expect(handleRunSteer({ ...steer, text: '   ' })).rejects.toThrow(/run\.steer: text/)
+    await expect(handleRunSteer({ ...steer, text: 'x'.repeat(32_001) })).rejects.toThrow(/run\.steer: text/)
+    await expect(handleRunSteer({ ...steer, steerId: 'not-a-uuid' })).rejects.toThrow(/run\.steer: steerId/)
+    await expect(handleRunSteer({ ...steer, byUserId: undefined })).rejects.toThrow(/run\.steer: byUserId/)
+    expect(mockEngineSteerRun).not.toHaveBeenCalled()
   })
 })
 

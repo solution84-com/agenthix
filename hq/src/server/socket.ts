@@ -38,9 +38,9 @@ import type {
   VoiceTurnSpokenEvent,
 } from '../shared/conversations/protocol'
 import type {
-  ManifestPendingApprovalClientEvent, ManifestRejectedClientEvent, RunStatusClientEvent, RunStreamDeltaClientEvent,
+  AgentAskChangedClientEvent, ManifestPendingApprovalClientEvent, ManifestRejectedClientEvent, RunStatusClientEvent, RunStreamDeltaClientEvent,
   TaskCommentAddedClientEvent, TaskSessionStartedClientEvent, TaskUpdatedClientEvent, WorkspaceBranchEvent, WorkspaceMainEvent,
-  WorkspaceLivePreviewEvent, WorkspaceLivePreviewReloadEvent,
+  WorkspaceLivePreviewEvent, WorkspaceLivePreviewReloadEvent, ConversationPartsChangedEvent,
 } from '@agenthix/core'
 
 const logger = new Logger('socket')
@@ -58,10 +58,14 @@ interface ServerToClientEvents {
   taskCommentAdded:  (data: Omit<TaskCommentAddedClientEvent, 'createdAt'> & { createdAt: Date }) => void
   manifestPendingApproval: (data: ManifestPendingApprovalClientEvent) => void
   manifestRejected: (data: ManifestRejectedClientEvent) => void
+  // One of the task's asks to another agent changed (agentConversations/askEvents.ts): ids only, the client reads again.
+  agentAskChanged: (data: AgentAskChangedClientEvent) => void
   // What needs a person changed (personEvents.ts): ids or counts only; the client reads again.
   'notifications:changed':   (data: { ids?: string[] }) => void
   'needsYou:changed':        (data: { ids?: string[] }) => void
   'runs:changed':            (data: { runId: string; sessionId: string; status: string }) => void
+  // To the person's own sockets: their access to a place, a project or a conversation changed (partsChanged.ts).
+  'conversations:partsChanged': (data: ConversationPartsChangedEvent) => void
   // A workflow run's step or state changed (workflows/runsLive.ts): ids and a state only; the screen reads the run.
   [WORKFLOW_RUN_SOCKET_EVENT]: (data: WorkflowRunSocketEvent) => void
   // A conversation's room (conversations/coordinator/): CONVERSATION_SOCKET's names.

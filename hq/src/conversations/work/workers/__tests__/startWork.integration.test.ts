@@ -6,7 +6,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { prisma } from '../../../../test/db'
-import { createProject, createUserWithRole, joinProjectAs } from '../../../../test/factories'
+import { createProject, createUserWithRole, joinProjectAs, withOpener, addMember } from '../../../../test/factories'
 
 vi.mock('wasp/server', async () => {
   const actual = await vi.importActual<object>('wasp/server')
@@ -214,6 +214,7 @@ describe('start_work admits a brief @SC-960', () => {
     const mine = await brief()
     const other = await createUserWithRole('MEMBER')
     await joinProjectAs(w.project.id, other.id, 'MEMBER')
+    await addMember(w.conversation.id, other.id)
     const theirs = await tool.run({ ...w.capability, actingUserId: other.id }, { boundary: w.project.key, title: 'Theirs', brief: 'Theirs.' }, NEVER_ABORTED)
     expect(theirs.status).toBe('accepted')
     const [a, b] = await Promise.all([mine, theirs].map(o => prisma.operation.findUniqueOrThrow({ where: { id: (o as { operationId: string }).operationId } })))
@@ -227,40 +228,27 @@ describe('start_work admits a brief @SC-960', () => {
   })
 })
 
-describe("start_work reaches only the conversation's places (adr-0152) @SC-1442", () => {
-  const notIn = (name: string) =>
-    `${name} isn't in this conversation, so no work can start there; the person can add it with Add place… in the ` +
-    "conversation's header, or you can ask them to with suggest_place"
-
-  it('refuses a project the person and the agent share that the conversation does not hold, saying the person can add it', async () => {
+describe("start_work reaches any place the person and the agent share: places are asked for (adr-0207) @SC-1442 @SC-2285", () => {
+  it('admits a project the person and the agent share that the conversation has not used, and lists it', async () => {
     const finance = await createProject({ name: 'Finance' })
     await joinProjectAs(finance.id, w.person.id, 'MEMBER')
     await prisma.projectAgent.create({ data: { projectId: finance.id, agentId: w.agent.id } })
-    expect(await brief({ boundary: finance.key })).toEqual({ status: 'refused', reason: notIn('Finance') })
-    expect(await prisma.operation.count()).toBe(0)
-    expect(await prisma.agentSession.count()).toBe(0)
-    expect(await tool.describe(w.capability)).not.toContain('Finance')
+    expect(await tool.describe(w.capability)).toContain(`- ${finance.key}: the Finance project`)
+    expect(await brief({ boundary: finance.key })).toMatchObject({ status: 'accepted' })
   })
 
-  it('admits it once the person has added it', async () => {
+  it("still refuses a project the person does not work in, whatever the conversation used before", async () => {
     const finance = await createProject({ name: 'Finance' })
-    await joinProjectAs(finance.id, w.person.id, 'MEMBER')
     await prisma.projectAgent.create({ data: { projectId: finance.id, agentId: w.agent.id } })
     await addToConversation(w.conversation.id, w.person.id, finance.id)
-    expect(await brief({ boundary: finance.key })).toMatchObject({ status: 'accepted' })
-    expect(await tool.describe(w.capability)).toContain(`- ${finance.key}: the Finance project`)
+    expect(await brief({ boundary: finance.key })).toMatchObject({ status: 'refused' })
+    expect(await prisma.operation.count()).toBe(0)
   })
 
-  it('refuses it again once the person has removed it', async () => {
-    await prisma.conversationPlace.deleteMany({ where: { conversationId: w.conversation.id } })
-    expect(await brief()).toEqual({ status: 'refused', reason: notIn('Shop') })
-  })
-
-  it("refuses the person's own space from a project's conversation that does not hold it", async () => {
-    const conversation = await prisma.conversation.create({ data: { home: 'PROJECT', projectId: w.project.id, openedById: w.person.id, agentId: w.agent.id } })
+  it("admits the person's own space from a project's conversation, and the project itself", async () => {
+    const conversation = await prisma.conversation.create({ data: withOpener({ home: 'PROJECT', projectId: w.project.id, openedById: w.person.id, agentId: w.agent.id }) })
     const capability = { ...w.capability, conversationId: conversation.id, home: 'PROJECT' as const, projectId: w.project.id }
-    const outcome = await tool.run(capability, { boundary: 'personal', title: 'Notes', brief: 'Tidy my notes.' }, NEVER_ABORTED)
-    expect(outcome).toEqual({ status: 'refused', reason: notIn('your space') })
+    expect(await tool.run(capability, { boundary: 'personal', title: 'Notes', brief: 'Tidy my notes.' }, NEVER_ABORTED)).toMatchObject({ status: 'accepted' })
     expect(await tool.run(capability, { boundary: w.project.key, title: 'Shop', brief: 'Measure.' }, NEVER_ABORTED)).toMatchObject({ status: 'accepted' })
   })
 })

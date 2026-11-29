@@ -8,7 +8,7 @@ export { HIGHLIGHT_LIMIT } from './CodeSurface'
 export function CodeView(props: RendererProps) {
   const text = useTextFile(props)
   if (text === null) return null
-  return <CodeSurface text={text} language={props.facts.language} />
+  return <CodeSurface text={text} language={props.facts.language} comments={props.comments} />
 }
 
 export const codeRenderer: Renderer = {
@@ -17,5 +17,6 @@ export const codeRenderer: Renderer = {
   runs: 'page',
   previewLimit: TEXT_LIMIT,
   embeds: false,
+  comments: { parts: ['lines'] },
   render: props => <CodeView {...props} />,
 }

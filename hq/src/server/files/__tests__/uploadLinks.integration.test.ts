@@ -1,7 +1,9 @@
 /**
  * hq's uploads through hq's relay (spec part 1, *hq's relay*; T2, T9, T11; V5's hq half), against the real test
  * database and a real filesystem: every kind of upload gets a link to hq's relay for someone allowed and none for
- * someone not, each ticket signed is recorded, and hq-server answers no upload path with its bytes.
+ * someone not, each ticket signed is recorded, and hq-server answers no upload path with its bytes. A task's
+ * attachment is no longer a kind: a task's files are its folder (adr-0204), so its old path opens for no one, even
+ * with a file left at it on hq's disk.
  *
  * Real: the route as hq-server registers it, access against real projects, members, tasks, the organisation and
  * teams, hq's relay's row and the `FileOpened` records. Stand-ins: a token names a person, the signing key, and the
@@ -88,7 +90,12 @@ async function put(rel: string, bytes: Buffer) {
   return fileVersion(stat.size, stat.mtimeMs)
 }
 
-type World = { relayId: string; member: string; outsider: string; paths: Record<string, string>; versions: Record<string, string> }
+type World = {
+  relayId: string; member: string; outsider: string; paths: Record<PictureKind, string>; versions: Record<PictureKind, string>
+  /** Where a task's attachment was kept before 0.2, with a file still at it on hq's disk. */
+  oldTaskAttachment: string
+}
+type PictureKind = 'agent' | 'person' | 'org' | 'team'
 let world: World
 
 beforeEach(async () => {
@@ -105,21 +112,20 @@ beforeEach(async () => {
   h.sessions.set('member-token', member.id)
   h.sessions.set('outsider-token', outsider.id)
   const paths = {
-    task: `/files/task/${task.id}/u-1/notes v2.pdf`,
     agent: '/agents/agt_1/images/avatar.png',
     person: `/people/${member.id}/images/me.png`,
     org: '/org/images/cover.png',
     team: `/teams/${team.id}/images/team.png`,
   }
+  await put(`tasks/${task.id}/u-1/notes v2.pdf`, PDF)
   const versions = {
-    task: await put(`tasks/${task.id}/u-1/notes v2.pdf`, PDF),
     agent: await put('agents/agt_1/images/avatar.png', PNG),
     person: await put(`people/${member.id}/images/me.png`, PNG),
     org: await put('org/images/cover.png', PNG),
     team: await put(`teams/${team.id}/images/team.png`, PNG),
   }
   await put('org/images/old.png', PNG)
-  world = { relayId: relay.id, member: member.id, outsider: outsider.id, paths, versions }
+  world = { relayId: relay.id, member: member.id, outsider: outsider.id, paths, versions, oldTaskAttachment: `/files/task/${task.id}/u-1/notes v2.pdf` }
 })
 
 afterEach(async () => {
@@ -148,29 +154,34 @@ async function claimsOf(url: string) {
   return verdict.ok ? verdict.claims : null
 }
 
-describe("an upload's link @SC-1518", () => {
+describe("an upload's link @SC-1518 @SC-2268", () => {
   it("is to hq's relay for someone allowed, for every kind, at the file's version, and each ticket is recorded", async () => {
-    for (const kind of ['task', 'agent', 'person', 'org', 'team'] as const) {
-      const res = await linkFor(world.paths[kind], 'member-token', kind === 'task')
+    for (const kind of ['agent', 'person', 'org', 'team'] as const) {
+      const res = await linkFor(world.paths[kind], 'member-token', kind === 'agent')
       expect(res.status, kind).toBe(200)
       expect(await claimsOf(res.body.url!), kind).toMatchObject({
         space: 'upload', path: world.paths[kind], person: world.member, version: world.versions[kind],
-        purpose: kind === 'task' ? 'download' : 'preview',
+        purpose: kind === 'agent' ? 'download' : 'preview',
       })
     }
     const rows = await prisma.fileOpened.findMany({ orderBy: { openedAt: 'asc' } })
     expect(rows.map(r => r.path)).toEqual(Object.values(world.paths))
-    expect(rows[0]).toMatchObject({ space: 'upload', personId: world.member, relayId: world.relayId, siteId: null, purpose: 'download', version: world.versions.task })
+    expect(rows[0]).toMatchObject({ space: 'upload', personId: world.member, relayId: world.relayId, siteId: null, purpose: 'download', version: world.versions.agent })
   })
 
-  it("is none for someone outside the task's project, whether the file is there or not, and records nothing", async () => {
-    expect((await linkFor(world.paths.task, 'outsider-token')).status).toBe(404)
-    expect((await linkFor(world.paths.task.replace('notes v2', 'none'), 'outsider-token')).status).toBe(404)
+  it("is none for a task attachment's old path, even for a member of its project with the file there, and records nothing", async () => {
+    for (const token of ['member-token', 'outsider-token']) {
+      for (const download of [false, true]) {
+        expect((await linkFor(world.oldTaskAttachment, token, download)).status, `${token} ${download}`).toBe(404)
+      }
+      expect((await linkFor(world.oldTaskAttachment.replace('notes v2', 'none'), token)).status, token).toBe(404)
+    }
     expect(await prisma.fileOpened.count()).toBe(0)
   })
 
   it('is none without a session, but for the picture the sign-in page shows, on a ticket naming no person', async () => {
-    for (const kind of ['task', 'agent', 'person', 'team'] as const) expect((await linkFor(world.paths[kind])).status, kind).toBe(401)
+    for (const kind of ['agent', 'person', 'team'] as const) expect((await linkFor(world.paths[kind])).status, kind).toBe(401)
+    expect((await linkFor(world.oldTaskAttachment)).status).toBe(401)
     expect((await linkFor('/org/images/old.png')).status).toBe(401)
     const res = await linkFor(world.paths.org)
     expect(res.status).toBe(200)
@@ -201,12 +212,6 @@ describe("a picture's link @SC-1521", () => {
     expect(await claimsOf(changed.body.url!)).toMatchObject({ version: fileVersion(PNG.length * 2, (await fs.stat(file)).mtimeMs) })
     await linkFor(world.paths.agent, 'outsider-token')
     expect(await prisma.fileOpened.count()).toBe(3)
-  })
-
-  it("is not reused for a task's attachment: every link is signed and recorded", async () => {
-    await linkFor(world.paths.task, 'member-token', true)
-    await linkFor(world.paths.task, 'member-token', true)
-    expect(await prisma.fileOpened.count()).toBe(2)
   })
 })
 
@@ -239,7 +244,7 @@ describe("a picture's small copy (size=small) @SC-2013", () => {
 
 describe('hq-server @SC-1519', () => {
   it('answers no upload path with its bytes, signed in or not', async () => {
-    for (const p of Object.values(world.paths)) {
+    for (const p of [...Object.values(world.paths), world.oldTaskAttachment]) {
       const asked: Record<string, string>[] = [{}, { authorization: 'Bearer member-token' }]
       for (const headers of asked) {
         const res = await fetch(`${base}${encode(p)}`, { headers })

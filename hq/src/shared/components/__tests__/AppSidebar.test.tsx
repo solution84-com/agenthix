@@ -14,6 +14,7 @@ vi.mock('wasp/client/auth', () => ({
 
 const me = vi.hoisted(() => ({ role: 'MEMBER' }))
 vi.mock('wasp/client/operations', () => ({
+  getFeatures: 'getFeatures',
   getDemoInfo: 'getDemoInfo',
   useQuery: (q: string) => ({ data: q === 'getUserSettings' ? { role: me.role } : undefined }),
   getOrgIdentity: 'getOrgIdentity',
@@ -71,7 +72,7 @@ import { AppSidebar } from '../AppSidebar'
 
 // --- Helpers ---
 
-const PLACES = ['Home', 'Chat', 'Your space', 'Projects', 'Boards', 'Your tasks', 'Workspaces', 'Routines', 'Workrooms', 'Agents', 'Library']
+const PLACES = ['Home', 'Chat', 'Your space', 'Projects', 'Boards', 'Your tasks', 'Your artefacts', 'Workspaces', 'Routines', 'Workrooms', 'Agents', 'Library']
 
 function renderSidebar(props: Partial<React.ComponentProps<typeof AppSidebar>> = {}, path = '/') {
   return render(
@@ -114,7 +115,7 @@ describe('the phone: the main drawer @SC-220', () => {
     expect(mockCloseDrawer).toHaveBeenCalled()
   })
 
-  it('lists the eleven places as rows in three groups, the organisation with ✕ first, and Notifications, Runs and you in the foot', () => {
+  it('lists the twelve places as rows in three groups, the organisation with ✕ first, and Notifications, Runs and you in the foot', () => {
     mobile.value = true
     mockNavDrawer.open = true
     renderSidebar()
@@ -144,11 +145,11 @@ describe('the phone: the main drawer @SC-220', () => {
 })
 
 describe('the rail @SC-011 @SC-150', () => {
-  it('lists the eleven places in three groups with a divider between, each an icon alone, named by a tooltip (D20)', () => {
+  it('lists the twelve places in three groups with a divider between, each an icon alone, named by a tooltip (D20)', () => {
     renderSidebar()
     expect(placeLabels().filter((l) => l !== 'Voice lab' && l !== 'Voice playground')).toEqual(PLACES)
     const order = [...nav().querySelectorAll('a, [data-testid="places-divider"]')].map((e) => e.getAttribute('aria-label') ?? 'divider')
-    expect(order.slice(0, order.indexOf('Library') + 1)).toEqual(['Home', 'Chat', 'Your space', 'divider', 'Projects', 'Boards', 'Your tasks', 'Workspaces', 'Routines', 'Workrooms', 'divider', 'Agents', 'Library'])
+    expect(order.slice(0, order.indexOf('Library') + 1)).toEqual(['Home', 'Chat', 'Your space', 'divider', 'Projects', 'Boards', 'Your tasks', 'Your artefacts', 'Workspaces', 'Routines', 'Workrooms', 'divider', 'Agents', 'Library'])
     expect(screen.getByRole('link', { name: 'Your tasks' }).getAttribute('href')).toBe('/tasks')
     expect(screen.queryByText('You')).toBeNull()
     expect(screen.getByRole('link', { name: 'Your space' }).textContent).toBe('')

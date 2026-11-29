@@ -27,7 +27,7 @@ needs one runs as an approved [workflow](../workflows/workflows.md), in containe
 
 ### The boundary
 
-A run happens in a container keyed on the storage boundary it works in — one person's storage or one project's — and on who is running in it: a person, or the project itself for a run with nobody behind it, such as a task ([ADR-0074](../../adr/adr-0074-a-container-is-keyed-on-its-boundary-and-its-runner.md)). The container mounts its boundary's whole folder once — files, artefacts, every workspace, tasks and member folders — read-write or read-only according to whether the run has write tools ([ADR-0079](../../adr/adr-0079-access-to-a-boundary-is-access-to-all-of-it.md)), plus that container's own harness home: the runtime's private state for the one runner it belongs to, kept on the site's disk beside storage, never inside it, and mounted at `/home/appuser`. An agent has no directory of its own to mount. The host filesystem is not otherwise accessible from inside the container.
+A run happens in a container keyed on the storage boundary it works in — one person's storage or one project's — and on who is running in it: a person, or the project itself for a run with nobody behind it, such as a task ([ADR-0074](../../adr/adr-0074-a-container-is-keyed-on-its-boundary-and-its-runner.md)). The container mounts its boundary's `container/` folder once — files, every workspace, tasks and member folders, never the knowledge or repositories' `main` kept beside it, except each `main` read-only over its workspace ([adr-0199](../../adr/adr-0199-a-run-mounts-its-owners-container-folder-never-the-owners-folder.md)) — read-write or read-only according to whether the run has write tools ([ADR-0079](../../adr/adr-0079-access-to-a-boundary-is-access-to-all-of-it.md)), plus that container's own harness home: the runtime's private state for the one runner it belongs to, kept on the site's disk beside storage, never inside it, and mounted at `/home/appuser`. An agent has no directory of its own to mount. The host filesystem is not otherwise accessible from inside the container.
 
 `cwd` is not a security boundary. It sets the starting directory for the subprocess but can be escaped via `cd ../`, absolute paths in `Bash`, or absolute paths passed to `Read`/`Write`/`Edit`/`Glob`/`Grep`. The container mount is the only real boundary.
 
@@ -189,7 +189,7 @@ home is given no memory at all: a person's memory is reached only from a run in 
 
 ### A shared project shares its storage, not its conversations
 
-In a project, the files, artefacts, workspaces and member folders are shared by everyone
+In a project, the files, workspaces and member folders are shared by everyone
 working in the project — that is the point of a project. What is not shared is what the harness keeps
 for a person: their raw transcript, the memory found for their run, and the run's credential. Their other memory stays in hq and is answered only to a call made for them.
 Two runs sharing project storage can still edit the same files at the same moment; the platform gives

@@ -1,7 +1,10 @@
 /**
- * A conversation's standing worker in one boundary for one person (workers and results spec, Workers): one harness
- * session of the conversation's agent, working in that boundary's storage with that boundary's authority, made the
- * first time the person commissions work there from the conversation and reused for their every later brief there.
+ * A conversation's standing worker in one boundary for one person and one part of the conversation (workers and
+ * results spec, Workers; the unit's collaboration spec, section 6): one harness session of the conversation's agent,
+ * working in that boundary's storage with that boundary's authority, made the first time the person commissions work
+ * there from that part and reused for their every later brief there. The part is the channel the brief's records go
+ * to (`store/operations.ts`), or the main conversation: a harness session keeps what it read, so nothing a Private
+ * channel's brief carried ever reaches a session whose results others read.
  * A brief that names a workspace of the boundary has a worker of its own there, since a harness session keeps the
  * folder it started in: in a code workspace its runs work on the conversation's own branch (`runCodeWork.ts`).
  * It is hq's `AgentSession` row, a chat session of that person, marked with the conversation it serves, so its runs
@@ -19,16 +22,24 @@ import { chooseBoundaryRun } from '../../../agents/runModel'
 import * as siteRuntimeStore from '../../../sessions/siteRuntimeStore'
 import { Logger } from '../../../server/utils/logger'
 import type { SharedBoundary } from '../../contract'
+import { partGainedReader, workerPartReaders } from '../../members/parts'
+import { heldMemory } from '../../memory/heldMemoryMark'
+import { sessionMayUseMemory } from '../../memory/memoryRule'
+import { boundaryPlace } from '../../sourcePlaces'
 
 const logger = new Logger('StandingWorker')
 
-/** `workspaceId`: the boundary's workspace the work is in, already checked to be the boundary's; null for its files. */
-export type Slot = { conversationId: string; boundary: Pick<SharedBoundary, 'type' | 'id'>; personId: string; workspaceId: string | null }
+/**
+ * `workspaceId`: the boundary's workspace the work is in, already checked to be the boundary's; null for its files.
+ * `channelId`: the part the work's records go to, as `store/operations.ts` routes them; null for the main conversation.
+ */
+export type Slot = { conversationId: string; boundary: Pick<SharedBoundary, 'type' | 'id'>; personId: string; workspaceId: string | null; channelId: string | null }
 
 type Db = Pick<Prisma.TransactionClient, 'agentSession'>
 
-function slotWhere({ conversationId, boundary, personId, workspaceId }: Slot) {
-  return { conversationId, primaryOwnerType: boundary.type, primaryOwnerId: boundary.id, userId: personId, primaryWorkspaceId: workspaceId }
+function slotWhere({ conversationId, boundary, personId, workspaceId, channelId }: Slot) {
+  // A chat session only: an agent conversation's answering worker (sessionType `answer`) is never a person's worker.
+  return { conversationId, sessionType: 'chat', primaryOwnerType: boundary.type, primaryOwnerId: boundary.id, userId: personId, primaryWorkspaceId: workspaceId, workerChannelId: channelId }
 }
 
 /** The slot's worker: its newest session, the ones before it having been started fresh from. */
@@ -37,18 +48,19 @@ export function findWorker(slot: Slot, db: Db = prisma): Promise<AgentSession | 
 }
 
 /** The slot a worker session fills; null for a session that is no conversation's worker. */
-export function slotOf(session: Pick<AgentSession, 'conversationId' | 'primaryOwnerType' | 'primaryOwnerId' | 'userId' | 'primaryWorkspaceId'>): Slot | null {
+export function slotOf(session: Pick<AgentSession, 'conversationId' | 'primaryOwnerType' | 'primaryOwnerId' | 'userId' | 'primaryWorkspaceId' | 'workerChannelId'>): Slot | null {
   if (!session.conversationId || !session.primaryOwnerType || !session.primaryOwnerId) return null
   return {
     conversationId: session.conversationId,
     boundary: { type: session.primaryOwnerType, id: session.primaryOwnerId },
     personId: session.userId,
     workspaceId: session.primaryWorkspaceId,
+    channelId: session.workerChannelId,
   }
 }
 
-function slotKey({ conversationId, boundary, personId, workspaceId }: Slot): string {
-  return `worker-slot:${conversationId}:${boundary.type}:${boundary.id}:${personId}:${workspaceId ?? ''}`
+function slotKey({ conversationId, boundary, personId, workspaceId, channelId }: Slot): string {
+  return `worker-slot:${conversationId}:${boundary.type}:${boundary.id}:${personId}:${workspaceId ?? ''}:${channelId ?? ''}`
 }
 
 /**
@@ -65,6 +77,7 @@ export function workerClosedReason(session: Pick<AgentSession, 'status' | 'close
  * lock, and the second finds the first's (the unique slot and generation cannot, for a slot with no workspace).
  */
 async function createWorker(slot: Slot, agent: { id: string; runtime: string | null }, title: string, generation: number): Promise<AgentSession> {
+  const partReaders = await readersNow(slot)
   let made: { session: AgentSession; isNew: boolean }
   try {
     made = await prisma.$transaction(async (tx) => {
@@ -77,13 +90,14 @@ async function createWorker(slot: Slot, agent: { id: string; runtime: string | n
           status: 'ACTIVE',
           sessionType: 'chat',
           runtime: agent.runtime,
-          metadata: { agentId: agent.id },
+          metadata: { agentId: agent.id, ...(partReaders && { partReaders }) },
           userId: slot.personId,
           agentId: agent.id,
           conversationId: slot.conversationId,
           primaryOwnerType: slot.boundary.type,
           primaryOwnerId: slot.boundary.id,
           primaryWorkspaceId: slot.workspaceId,
+          workerChannelId: slot.channelId,
           workerGeneration: generation,
         },
       })
@@ -119,7 +133,55 @@ export async function standingWorker(
     const { runtime } = await chooseBoundaryRun(slot.boundary, agent.id, slot.personId, null, slot.conversationId)
     return createWorker(slot, { id: agent.id, runtime }, title, 0)
   }
-  return isHarnessStateLost(existing) ? freshWorker(existing, slot) : existing
+  if (isHarnessStateLost(existing)) return freshWorker(existing, slot)
+  // Its part has gained a reader since its session began: the session keeps what it read, so the slot gets a fresh one.
+  return (await gainedReaderSince(existing, slot)) ? freshWorker(existing, slot) : existing
+}
+
+/**
+ * Whether the session may take no further brief of its slot, so the slot gets a fresh one: someone reads its part now
+ * who did not when it began; it holds its person's memory, which the one memory rule now refuses; or it has run a
+ * brief of another part (a session from before parts were kept apart). Never for reader growth where nothing is cut.
+ */
+export async function gainedReaderSince(session: Pick<AgentSession, 'metadata'> & { id?: string }, slot: Slot): Promise<boolean> {
+  if (await servedAnotherPart(session.id, slot)) return true
+  const facts = { conversationId: slot.conversationId, primaryOwnerType: slot.boundary.type, primaryOwnerId: slot.boundary.id }
+  if (heldMemory(session.metadata) && !(await sessionMayUseMemory(facts, slot.personId))) return true
+  const readers = await readersNow(slot)
+  return readers !== null && partGainedReader(readersThen(session), readers)
+}
+
+/**
+ * Whether a run of this session took a brief whose records go to another part than the slot's: what that run read
+ * is in the session, and the slot's readers are not that part's. Only work a run took counts: a brief moved to it and
+ * not yet run is what it is about to serve.
+ */
+async function servedAnotherPart(sessionId: string | undefined, slot: Slot): Promise<boolean> {
+  if (!sessionId) return false
+  const other = slot.channelId === null ? { channelId: { not: null } } : { OR: [{ channelId: null }, { channelId: { not: slot.channelId } }] }
+  const op = await prisma.operation.findFirst({ where: { workerSessionId: sessionId, runId: { not: null }, ...other }, select: { id: true } })
+  return op !== null
+}
+
+/**
+ * Who reads what the worker reads and writes now: the members who can access its place and, for a channel's worker,
+ * that channel's place too (members/parts.ts); null where nothing is cut. A channel that is gone is read by nobody.
+ */
+async function readersNow(slot: Slot): Promise<string[] | null> {
+  const place = boundaryPlace(slot.boundary.type, slot.boundary.id)
+  if (!place) return null
+  const ofPlace = await workerPartReaders(slot.conversationId, place)
+  if (ofPlace === null || slot.channelId === null) return ofPlace
+  const channel = await prisma.conversationChannel.findUnique({ where: { id: slot.channelId }, select: { conversationId: true, place: true } })
+  if (!channel || channel.conversationId !== slot.conversationId) return []
+  const ofChannel = await workerPartReaders(slot.conversationId, channel.place)
+  return ofChannel === null ? ofPlace : ofPlace.filter(reader => ofChannel.includes(reader))
+}
+
+/** Who read it when the session began, as recorded in its metadata; null for a session that recorded nobody. */
+export function readersThen(session: Pick<AgentSession, 'metadata'>): string[] | null {
+  const recorded = (session.metadata as { partReaders?: unknown } | null)?.partReaders
+  return Array.isArray(recorded) && recorded.every(r => typeof r === 'string') ? recorded : null
 }
 
 /**

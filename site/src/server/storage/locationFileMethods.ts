@@ -9,8 +9,7 @@
  * ## The site never asks who is calling
  *
  * Every params shape carries a location and a relative path, and NO user id.
- * An owner's `artefacts/` and `knowledge/` have methods of their own, in
- * `./ownerFolderMethods.ts`.
+ * An owner's `knowledge/` has methods of its own, in `./ownerFolderMethods.ts`.
  * hq applies its entitlement check before it asks; per ADR-0042 an Execution
  * Site holds no identity store and has nothing to re-derive that from, so a
  * `userId` on this wire would be a field the site could only take on trust

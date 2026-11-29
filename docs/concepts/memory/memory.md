@@ -67,6 +67,13 @@ into a task's session. A run nobody commissioned, such as a Run at… time's, is
 `remember`, `recall` or `forget` there is refused, with the reason. Nothing about who is asking is read from the call's
 arguments.
 
+**Memory is used only where its person is the only reader** (`hq/src/conversations/memory/memoryRule.ts`): in a conversation with
+no other person in it, or in that person's own Private channel of a shared conversation. In a conversation several people
+read, no turn answering there and no worker is given it, and neither may save to it. So that the person is not left without
+it, hq looks privately and, when something is a certain match, writes a note in their Private channel, *Use it here* or
+*Not now*; *Use it here* posts the memory in the main conversation as their own message, so everyone sees what is used. A
+comment someone else can read, once sent to a conversation, ends the rule's allowance there as well.
+
 **An item** has a title (at most 120 characters), a body (at most 1,500) and up to 8 tags, a kind, and a key hq assigns
 from the scope and the title unless the writer names one; writing to an existing key replaces it. It must **stand alone**:
 `remember` refuses one that cannot be understood without its conversation ("do that"). There are at most 2,000 per scope.

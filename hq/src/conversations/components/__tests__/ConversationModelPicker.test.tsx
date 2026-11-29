@@ -17,6 +17,8 @@ vi.mock('wasp/client/operations', () => ({
   useAction: () => h.change,
   useQuery: (...a: unknown[]) => h.query(...a),
   getModelChoices: 'getModelChoices',
+  getConversation: 'getConversation',
+  getConversationHeader: 'getConversationHeader',
   setConversationModel: 'setConversationModel',
 }))
 
@@ -25,16 +27,20 @@ import { StartModelPicker } from '../StartModelPicker'
 
 const c = (value: string, label: string) => ({ value, label, maker: 'Anthropic', via: 'via OpenRouter', price: 2 as const })
 const data = { current: 'claude-sonnet-5', recent: [], models: [c('claude-sonnet-5', 'Claude Sonnet 5'), c('claude-opus-5', 'Claude Opus 5')] }
+/** What each read answers: the model choices, the conversation (anywhere but a task's), its header. */
+let reads: Record<string, unknown> = {}
+const answer = (q: string, args: unknown) => (args === undefined ? { data: undefined } : { data: reads[q] })
 
 beforeEach(() => {
   h.change.mockReset()
   h.change.mockResolvedValue(undefined)
   h.query.mockReset()
-  h.query.mockReturnValue({ data })
+  reads = { getModelChoices: data, getConversation: { id: 'c1', home: 'PERSON' }, getConversationHeader: { peopleOnly: false } }
+  h.query.mockImplementation(answer)
 })
 afterEach(cleanup)
 
-describe('the model in a conversation @SC-953', () => {
+describe('the model in a conversation @SC-953 @SC-2291', () => {
   it('asks for the conversation’s choices and changes the model with setConversationModel', async () => {
     render(<ConversationModelPicker conversationId="c1" model="claude-sonnet-5" />)
     expect(h.query).toHaveBeenCalledWith('getModelChoices', { conversationId: 'c1' })
@@ -53,18 +59,41 @@ describe('the model in a conversation @SC-953', () => {
   it('does nothing when the current model is chosen again', () => {
     render(<ConversationModelPicker conversationId="c1" model="claude-sonnet-5" />)
     fireEvent.click(screen.getByLabelText('Model'))
-    fireEvent.click(within(screen.getByRole('listbox')).getAllByRole('option')[0])
+    fireEvent.click(within(screen.getByRole('listbox')).getAllByRole('option')[1])
     expect(h.change).not.toHaveBeenCalled()
   })
 
-  it('puts the model it talks on unless one is picked first, as Default, naming who may have set it', async () => {
-    h.query.mockReturnValue({ data: { ...data, current: 'claude-opus-5', recommended: [c('claude-sonnet-5', 'Claude Sonnet 5')] } })
-    render(<ConversationModelPicker conversationId="c1" model="claude-opus-5" agentName="Writer" />)
+  it('puts Automatic first, says so on the chip, and goes back to it with the value automatic', async () => {
+    reads.getModelChoices = { ...data, current: 'claude-opus-5', recommended: [c('claude-sonnet-5', 'Claude Sonnet 5')] }
+    render(<ConversationModelPicker conversationId="c1" model={null} agentName="Writer" />)
     fireEvent.click(screen.getByLabelText('Model'))
     const first = within(screen.getByRole('listbox')).getAllByRole('option')[0]
-    expect(first.textContent).toBe('Default · Claude Sonnet 5set by Writer or the organisation')
+    expect(first.textContent).toBe('AutomaticEach agent answers on its own model')
     fireEvent.click(first)
-    await waitFor(() => expect(h.change).toHaveBeenCalledWith({ conversationId: 'c1', model: 'claude-sonnet-5' }))
+    await waitFor(() => expect(h.change).toHaveBeenCalledWith({ conversationId: 'c1', model: 'automatic' }))
+  })
+
+  it('shows Automatic, not the raw value, while the person has picked nothing', () => {
+    reads.getModelChoices = { ...data, current: 'automatic' }
+    render(<ConversationModelPicker conversationId="c1" model={null} />)
+    expect(screen.getByLabelText('Model').textContent).toBe('Automatic')
+    fireEvent.click(screen.getByLabelText('Model'))
+    expect(within(screen.getByRole('listbox')).getAllByRole('option')[0].getAttribute('aria-selected')).toBe('true')
+  })
+
+  it('has no picker in a conversation of people only', () => {
+    reads.getConversationHeader = { peopleOnly: true }
+    render(<ConversationModelPicker conversationId="c1" model={null} />)
+    expect(screen.queryByLabelText('Model')).toBeNull()
+  })
+
+  it('keeps a task’s conversation on its one model: Default first, never Automatic', () => {
+    reads.getConversation = { id: 'c1', home: 'TASK' }
+    reads.getModelChoices = { current: 'claude-opus-5', recent: [], models: [], recommended: [c('claude-opus-5', 'Claude Opus 5')] }
+    render(<ConversationModelPicker conversationId="c1" model="claude-opus-5" agentName="Writer" />)
+    expect(h.query).not.toHaveBeenCalledWith('getConversationHeader', expect.anything())
+    fireEvent.click(screen.getByLabelText('Model'))
+    expect(within(screen.getByRole('listbox')).getAllByRole('option')[0].textContent).toBe('Default · Claude Opus 5set by Writer or the organisation')
   })
 
   it('says why when the server refuses the change', async () => {
@@ -77,13 +106,22 @@ describe('the model in a conversation @SC-953', () => {
 })
 
 describe('the model before the first message @SC-953', () => {
-  it('asks by home, shows the policy’s model, and reports a pick', () => {
+  it('asks by home, shows Automatic until one is picked, and reports a pick', () => {
     const onPick = vi.fn()
     render(<StartModelPicker home="PROJECT" projectId="p1" picked={null} onPick={onPick} />)
     expect(h.query).toHaveBeenCalledWith('getModelChoices', { home: 'PROJECT', projectId: 'p1' })
-    expect(screen.getByLabelText('Model').textContent).toBe('ANSonnet 5')
+    expect(screen.getByLabelText('Model').textContent).toBe('Automatic')
     fireEvent.click(screen.getByLabelText('Model'))
     fireEvent.click(screen.getByText('Claude Opus 5'))
     expect(onPick).toHaveBeenCalledWith('claude-opus-5')
+  })
+
+  it('shows a pick made, and reports Automatic as no pick', () => {
+    const onPick = vi.fn()
+    render(<StartModelPicker home="PERSON" picked="claude-opus-5" onPick={onPick} />)
+    expect(screen.getByLabelText('Model').textContent).toBe('ANOpus 5')
+    fireEvent.click(screen.getByLabelText('Model'))
+    fireEvent.click(within(screen.getByRole('listbox')).getAllByRole('option')[0])
+    expect(onPick).toHaveBeenCalledWith(null)
   })
 })

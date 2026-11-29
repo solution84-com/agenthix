@@ -7,8 +7,9 @@
  *    project, and the open tasks done on their behalf go where the admin chose
  *    for each project the admin can see, and wait everywhere else; every site ends their conversations, runs and
  *    harness logins (`personLeftOrganisation`), keeping the transcripts, and
- *    their own conversations in hq close the same way. With
- *    no sign-in and no project, none of their model logins is used again.
+ *    their own conversations in hq close the same way: they leave every
+ *    conversation other people are in, and only those no other person is in
+ *    close, whoever opened them. With no sign-in and no project, none of their model logins is used again.
  *  - **Reactivate** restores the same account. Projects are not restored.
  *  - **Erase**, only after Remove, is `erasePerson.ts`.
  *
@@ -25,6 +26,12 @@ import { parseDestinationsByProject, type OpenTasksDestination, type ProjectDest
 import { checkOpenTasksDestination, handOverOpenTasks, openTaskCountsOf } from '../projects/openTaskHandover'
 import { OWN_CONVERSATION_HOMES } from './erasePerson'
 import { disconnectPerson } from '../server/roomAccess'
+import { onlyTheirs } from '../conversations/members/ownConversations'
+import { removePersonEverywhereIn } from '../conversations/members/membership'
+import { afterDepartures } from '../conversations/members/departure'
+
+/** Leaving every conversation takes each one's row lock in turn, inside the removal's one transaction. */
+const LEAVING_TIMEOUT_MS = 60_000
 
 type Ctx = { user?: { id: string } | null }
 
@@ -101,30 +108,38 @@ export const removePerson = async (args: RemovePersonArgs, context: Ctx): Promis
 
   const instructSites = await sitesForPerson()
   const now = new Date()
-  await prisma.$transaction([
-    prisma.user.update({ where: { id: userId }, data: { deactivatedAt: now, deactivatedById: context.user!.id } }),
+  const left = await prisma.$transaction(async (tx) => {
+    // They leave every conversation other people are in, its admin and space home passing on in this same step
+    // (adr-0209); only the conversations nobody else is in close.
+    await tx.user.update({ where: { id: userId }, data: { deactivatedAt: now, deactivatedById: context.user!.id } })
     // Wasp's sessions are keyed by the auth row, not the user: every signed-in browser and device ends here.
-    prisma.session.deleteMany({ where: { auth: { userId } } }),
-    prisma.mobileAuthToken.deleteMany({ where: { userId } }),
-    prisma.personConnection.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: now } }),
+    await tx.session.deleteMany({ where: { auth: { userId } } })
+    await tx.mobileAuthToken.deleteMany({ where: { userId } })
+    await tx.personConnection.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: now } })
     // Their own project stays theirs, for Reactivate; every other membership ends.
-    prisma.projectMember.deleteMany({ where: { userId, project: { personalOwnerId: null } } }),
+    await tx.projectMember.deleteMany({ where: { userId, project: { personalOwnerId: null } } })
     // Out of their teams too, or the next change to a team would write them back into its projects (adr-0103).
-    prisma.teamPerson.deleteMany({ where: { userId } }),
+    await tx.teamPerson.deleteMany({ where: { userId } })
     // Their Library maintainer role ends with them; the history still names them by id (skills spec part 2).
-    prisma.libraryMaintainer.deleteMany({ where: { userId } }),
-    // Their own conversations close, as every site closes their chats, and keep what was said.
-    prisma.conversation.updateMany({
-      where: { openedById: userId, home: { in: OWN_CONVERSATION_HOMES }, status: { not: 'CLOSED' } },
+    await tx.libraryMaintainer.deleteMany({ where: { userId } })
+    const changes = await removePersonEverywhereIn(tx, userId)
+    // Their own conversations close, as every site closes their chats, and keep what was said: those no other person
+    // is in, whoever opened them.
+    await tx.conversation.updateMany({
+      where: { ...onlyTheirs([userId]), home: { in: OWN_CONVERSATION_HOMES }, status: { not: 'CLOSED' } },
       data: { status: 'CLOSED', closedReason: 'LEFT_ORGANISATION' },
-    }),
-    prisma.heldSiteInstruction.createMany({
+    })
+    await tx.heldSiteInstruction.createMany({
       data: heldInstructionRows(instructSites, { method: MEMBERSHIP_METHODS.personLeftOrganisation, params: { userId } }),
-    }),
-  ])
+    })
+    return changes
+  }, { timeout: LEAVING_TIMEOUT_MS })
   void deliverHeldInstructionsTo(instructSites)
   // Their sign-ins are gone; so are the screens they still have open, and every room those were in.
   void disconnectPerson(userId)
+  // Their work in the conversations they left stops, recorded under the admin who removed them; the room sweep asks
+  // again for any a site did not take.
+  await afterDepartures(left, context.user!.id)
 
   let moved = 0
   for (const [projectId, destination] of destinations) {

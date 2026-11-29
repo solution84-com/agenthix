@@ -13,7 +13,6 @@ their own space as one folder; a project's conversation sees the project's.
 |---|---|
 | `files/reports/q3.pdf` | A file in the place's Files |
 | `files/reports/` | A folder in the place's Files, written with a slash at the end |
-| `artefacts/summary.md` | An artefact, by its file name |
 | `workspaces/<id>/src/app.ts` | A file in one of the place's workspaces |
 | `tasks/MOP-1` | A task, by its key or its id |
 | `tasks/MOP-1/notes.md` | A file in the task's own folder, where its runs work |
@@ -82,7 +81,7 @@ drawn: a Markdown file, a knowledge page, a task's description and comments, and
 
 ### The sibling rule
 
-A place's folders are **siblings**: `files/`, `artefacts/`, `workspaces/<id>/`, and a task's attachments. A path that starts
+A place's folders are **siblings**: `files/`, `workspaces/<id>/`, and a task's attachments. A path that starts
 with one of them names that file of the place, wherever the text is written. So a knowledge page or a task's description
 can show `files/charts/q3.png`. Any other relative path is read against the folder of the page it is written in, and a path
 that steps above the top is outside. A task's text can also name its own task's attachments as

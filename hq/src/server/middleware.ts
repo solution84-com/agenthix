@@ -43,13 +43,13 @@ const logger = new Logger('HTTP')
 /**
  * Wasp reads every JSON body with Express's default limit (100 kB), far under a picture sent as a data URL or a skill
  * sent as its files. These operations get room for a 10 MB file as base64 (about 13.4 MB): the four image uploads, a picture's save (which may carry an avatar and a cover) and
- * a task attachment's and a file shared in a conversation's; a package's preview, its files read first, and its install, which carry an uploaded ZIP or
+ * a file shared in a conversation's (deprecated: the message box now streams to its own route); a package's preview, its files read first, and its install, which carry an uploaded ZIP or
  * folder (at most `PACKAGE_MAX_BYTES`, 8 MB, as base64); and a draft's save, which carries every file of the skill.
  * Every other route keeps the default.
  */
 export const UPLOAD_BODY_LIMIT = '15mb'
 export const LARGE_BODY_OPERATIONS = [
-  'upload-org-image', 'upload-team-image', 'upload-agent-image', 'upload-person-picture', 'save-pictures', 'upload-task-attachment',
+  'upload-org-image', 'upload-team-image', 'upload-agent-image', 'upload-person-picture', 'save-pictures',
   'share-conversation-file',
   'preview-asset-install', 'get-package-files', 'install-asset',
   'save-asset-draft', 'save-place-skill-draft',
@@ -75,6 +75,17 @@ export function hqCors() {
     allowedHeaders: ['Authorization', 'Content-Type', 'X-Site-Key', CLIENT_PROTOCOL_VERSION_HEADER],
     credentials: true,
   })
+}
+
+/**
+ * An `apiNamespace`'s middleware: hq's CORS rule and nothing else. Wasp hangs the global middleware on an `api()`
+ * route's own method only, so a browser's preflight (`OPTIONS`) for it gets no CORS answer and the browser refuses the
+ * request whenever hq's web page and its server are on different origins, as in development and the e2e stack. The
+ * namespace answers the preflight; the route's own middleware still runs in full for the request itself.
+ */
+export const corsOnly: MiddlewareConfigFn = (config) => {
+  const rule = config.get('cors')
+  return new Map(rule ? [['cors', rule]] : [])
 }
 
 export const middlewareConfig: MiddlewareConfigFn = (middlewareConfig) => {

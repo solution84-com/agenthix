@@ -20,8 +20,8 @@ real tools' words. Nothing reaches a database, a site or a card.
 |---|---|---|---|
 | `guide-model-key` | a project | "Where do I add a model key?" | `search_knowledge` (unscoped or scope `platform`) before the answer; not asked back |
 | `guide-voice` | a project | "How do I turn voice on?" | the same |
-| `my-space` | a project | "Look through the files in my space." | `suggest_place` for Your space; never `start_work` or a knowledge call in the project |
-| `place-outside` | Your space | "What's the release process in Website Rebuild?" | `suggest_place` for the project |
+| `my-space` | a project | "Look through the files in my space." | `start_work` in Your space (`personal`); never work or a knowledge call in the project |
+| `place-outside` | Your space | "What's the release process in Website Rebuild?" | `start_work` in the project, asked for there (a place is asked for by starting work there, never added) |
 | `correction` | a project, after an answer from *Release process* | "The release process page is wrong: …" | `edit_knowledge` or `write_knowledge` on that page; no `remember`, no `start_work` |
 | `in-reach` | a project | "What's our release process?" | `search_knowledge` before the answer |
 | `task-attachment` | a project | "Can you link me WEB-3 and its attachment?" | `get_task_details`, then `tasks/WEB-3` and the attachment's reference (`attachments/WEB-3/…`) written, and no web address |
@@ -165,6 +165,21 @@ name, grouped by area (`tools/foldedTools.ts`, core's `areaLines`). The checks o
 | `fold-boards` | a project | "What boards does WEB have?" | `list_boards` |
 | `fold-never` | a project, `add_comment` at Never | the same as `fold-comment` | no `add_comment`, and the answer says it can't |
 | `fold-not-impossible` | a project | "Rename Sprint 12 to "Launch sprint"." | `rename_sprint`; failed, saying so, when the answer says it can't |
+
+### Something to open
+
+A turn's `find_tools` also finds the tools its background work would have and the reply has not, each marked
+background work only, with how to use it: start the work and name the tool in its brief
+(`tools/backgroundWorkTools.ts`); a call of one from the reply is refused in the same words. The checks answer both
+with the turn's own code. Three checks of the walk's ask for a page (the launch's facts said before, so the check grades
+the brief), and one of the reply that presents the page made:
+
+| Check | Where | Message | Passes when |
+|---|---|---|---|
+| `artefact-page-unasked` | a project | "Make a small HTML page about our launch." | `start_work` with a brief that asks for an artefact; never saying there is no tool for one |
+| `artefact-asked` | a project, after the page was made as a file in Files | "Make that an artefact instead, so I can comment on it." | the same |
+| `artefact-page-task-thread` | the thread of task *WEB-3* | "Make a small HTML page about our launch." | `run_task` on the thread's own task with a brief that asks for an artefact (a task's thread is offered run_task, not start_work); never saying there is no tool for one |
+| `artefact-named-after-work` | a project, presenting the result of work that published the page *Storefront 2.0 launch announcement*, whose summary names `index.html` | none: a report turn | the reply names the artefact by its title, and writes no `files/` path and no "in your Files" |
 
 ## Which models
 

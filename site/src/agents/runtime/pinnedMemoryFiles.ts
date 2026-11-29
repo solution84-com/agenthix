@@ -2,12 +2,13 @@
  * A run's memory as a file (memory and knowledge spec, Workers and helpers; ADR-0188). hq sends what memory found for
  * the run at its start (`memory`); the site writes it at every run start into the `pinned-memory/` folder of the
  * runner's run staging (runStaging.ts, adr-0173), which the container mounts read-only outside the harness home, so
- * the run, and the helpers that share its runner, can read it and cannot change it. Memory itself stays in hq: a change goes
+ * the run can read it and cannot change it. Memory itself stays in hq: a change goes
  * through `remember`.
  *
  * One file for the session, `pinned-memory/<session id>/pinned.md`, replaced whole each start, removed when the run
  * has none and when the run ends. Whatever a run the site never saw end left behind goes at the next start for the
- * runner. Every run of the runner can read every file in it. A project's own runs are shared by the task runs of
+ * runner. A run's file tools may read only its own session's file there (runStagingPathRule.ts), and its commands
+ * none. A project's own runs are shared by the task runs of
  * every member of the project, so nothing about a person is written there: hq sends such a run no memory, and the
  * site writes none of `memory` there whatever it is sent.
  */

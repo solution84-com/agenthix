@@ -19,6 +19,8 @@ export interface TaskNowProps {
   /** Why Dismiss is not offered on this failure, when it is not. */
   noRetryReason?: string | null
   readOnly?: boolean
+  /** Whose the run is, when it is someone else's: "started by Mia". */
+  startedBy?: string | null
   busy?: boolean
   onDismiss: () => void
   /** Points down to the run in the Runs tab. */
@@ -62,7 +64,7 @@ export function TaskNow(p: TaskNowProps) {
             </p>
             <span className="ml-auto"><SeeRun run={latest} onSeeRun={p.onSeeRun} /></span>
           </div>
-          {latest?.startedAt && <p className="text-small text-text-muted">Started at {clockText(latest.startedAt)}</p>}
+          {latest?.startedAt && <p className="text-small text-text-muted">Started{p.startedBy ? ` by ${p.startedBy}` : ''} at {clockText(latest.startedAt)}</p>}
         </section>
       )
     case 'waiting':

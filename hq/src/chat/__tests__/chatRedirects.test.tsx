@@ -9,6 +9,7 @@ const state = vi.hoisted(() => ({
   project: undefined as Record<string, unknown> | undefined,
 }))
 
+vi.mock('wasp/client/auth', () => ({ useAuth: () => ({ data: undefined }) }))
 vi.mock('wasp/client/operations', () => ({
   getSession: 'getSession',
   getProject: 'getProject',

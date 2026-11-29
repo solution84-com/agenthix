@@ -42,6 +42,16 @@ describe('decide, for a brief just taken on a free worker @SC-960', () => {
     expect(decide({ isCurrent: false, closed: false, lost: true, use: null })).toBe('move')
   })
 
+  it('starts fresh when the slot\'s session began before someone who now reads its part: it holds what fewer people were given', () => {
+    expect(decide({ isCurrent: true, closed: false, gainedReader: true, use: use(20_000) })).toBe('fresh')
+    expect(decide({ isCurrent: true, closed: false, gainedReader: true, use: null })).toBe('fresh')
+    // A brief on an older session is not moved to a current one that predates the reader either.
+    expect(decide({ isCurrent: false, closed: false, gainedReader: true, use: null })).toBe('fresh')
+    // A closed worker still takes no brief: it fails with why.
+    expect(decide({ isCurrent: true, closed: true, gainedReader: true, use: null })).toBe('stay')
+    expect(decide({ isCurrent: true, closed: false, gainedReader: false, use: use(20_000) })).toBe('stay')
+  })
+
   it('moves a brief that reached a worker already started fresh from', () => {
     expect(decide({ isCurrent: false, closed: false, use: null })).toBe('move')
   })

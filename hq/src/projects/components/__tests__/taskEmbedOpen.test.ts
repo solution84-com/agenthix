@@ -11,7 +11,7 @@ function setup() {
   const open = vi.fn()
   return { open, ...taskEmbedOpeners({ taskId: 't1', taskKey: 'WEB-4', open }) }
 }
-const from = { kind: 'task', taskKey: 'WEB-4' }
+const from = { kind: 'task', taskKey: 'WEB-4', taskId: 't1' }
 
 describe('a file named in a task text opens in the file viewer over the task @SC-1557 @SC-1869', () => {
   it("opens the task's own working file, named under the task", () => {
@@ -20,24 +20,9 @@ describe('a file named in a task text opens in the file viewer over the task @SC
     expect(o.open).toHaveBeenCalledWith({ kind: 'file', ref: placeRef({}, 'notes/a.md'), placePath: '/projects/WEB', taskKey: 'WEB-4', from })
   })
 
-  it("opens the task's own attachment, and another task's, in the viewer", () => {
-    const o = setup()
-    o.onOpenTaskFile({ taskId: 't1', taskKey: 'WEB-4', loc: null, file: { kind: 'attachment', id: 'a1' } })
-    o.onOpenTaskFile({ taskId: 't9', taskKey: 'WEB-9', loc: null, file: { kind: 'attachment', id: 'a2' } })
-    expect(o.open).toHaveBeenNthCalledWith(1, { kind: 'attachment', taskId: 't1', taskKey: 'WEB-4', id: 'a1', from })
-    expect(o.open).toHaveBeenNthCalledWith(2, { kind: 'attachment', taskId: 't9', taskKey: 'WEB-9', id: 'a2', from })
-  })
-
   it("opens a file of the place's files/ over the task, not in the Files tool (S17)", () => {
     const o = setup()
     const ref = placeRef({ taskId: null }, 'reports/q3.pdf')
-    o.onOpen(ref)
-    expect(o.open).toHaveBeenCalledWith({ kind: 'file', ref, placePath: '/projects/WEB', from })
-  })
-
-  it('opens an artefact over the task', () => {
-    const o = setup()
-    const ref = { space: 'artefact', owner: { ownerType: 'project', ownerId: 'p1' }, name: 'brief v2.md' } as SiteFileRef
     o.onOpen(ref)
     expect(o.open).toHaveBeenCalledWith({ kind: 'file', ref, placePath: '/projects/WEB', from })
   })

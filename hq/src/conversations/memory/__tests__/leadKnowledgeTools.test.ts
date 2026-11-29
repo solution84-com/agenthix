@@ -18,7 +18,16 @@ vi.mock('wasp/server', () => ({
   },
 }))
 vi.mock('../../../projects/membership', () => ({ projectStanding: async () => 'works' }))
+// The places the conversation's records came from: none here; the rows a person added before are `placeRows`.
+vi.mock('../../members/reading', async importOriginal => ({
+  ...(await importOriginal<object>()), placesUsedIn: async () => ({ places: new Set<string>(), channels: new Map() }),
+}))
 vi.mock('../../../server/controlplane/runPerson', () => ({ actingPerson: h.actingPerson }))
+// The wired tools ask which part the turn answers in; here nothing is cut.
+vi.mock('../../members/parts', async importOriginal => {
+  const real = await importOriginal<typeof import('../../members/parts')>()
+  return { ...real, partFilterOf: async () => real.WHOLE }
+})
 vi.mock('../../../knowledge', () => {
   const answer = async () => 'text'
   return { searchKnowledge: h.search, readKnowledge: answer, writeKnowledge: answer, editKnowledge: answer, deleteKnowledge: answer }
@@ -103,7 +112,21 @@ describe('running them', () => {
     const outcome = await tools.search_knowledge!.run(turnCapability(), input, { signal })
     expect(deps.reachOf).toHaveBeenCalledWith(turnCapability({ expiresAt: expect.any(Number) as unknown as number }), 'search_knowledge')
     expect(deps.search).toHaveBeenCalledWith({ ...reach, onStep: expect.any(Function) }, input)
-    expect(outcome).toEqual({ status: 'done', operationId: 'turn-1', result: 'website-rebuild:processes/release.md:14: Staging deploys go out after the checks pass.' })
+    expect(outcome).toEqual({ status: 'done', operationId: 'turn-1', result: 'website-rebuild:processes/release.md:14: Staging deploys go out after the checks pass.', sourcePlaces: [] })
+  })
+
+  it('labels what it gave with every place its reach holds, the organisation being none (adr-0206)', async () => {
+    const { tools, deps } = setup()
+    deps.reachOf.mockResolvedValueOnce({
+      places: [
+        { level: 'website-rebuild', owner: { ownerType: 'project', ownerId: 'p1' } },
+        { level: 'personal', owner: { ownerType: 'user', ownerId: 'u1' } },
+        { level: 'org', owner: { ownerType: 'org', ownerId: 'org' } },
+      ],
+      userId: 'u1', mayChange: true, callerKey: 'conv-1',
+    })
+    const outcome = await tools.search_knowledge!.run(turnCapability(), { pattern: 'staging' }, { signal })
+    expect(outcome).toMatchObject({ status: 'done', sourcePlaces: ['person:u1', 'project:p1'] })
   })
 
   it("carries what a change did for the work step, apart from the model's text @SC-1414", async () => {
@@ -117,7 +140,7 @@ describe('running them', () => {
       return 'Done. Version 7.'
     })
     const outcome = await tools.edit_knowledge!.run(turnCapability(), { page: 'website-rebuild:processes/release.md', old_string: 'a', new_string: 'x' }, { signal })
-    expect(outcome).toEqual({ status: 'done', operationId: 'turn-1', result: 'Done. Version 7.', knowledge: change })
+    expect(outcome).toEqual({ status: 'done', operationId: 'turn-1', result: 'Done. Version 7.', knowledge: change, sourcePlaces: [] })
   })
 
   it("names a search's levels as the person knows them, keeping a level it cannot name as it is @SC-1414", async () => {
@@ -176,7 +199,7 @@ describe("the turn's reach, as wired @SC-1410", () => {
     expect(reach).toMatchObject({ userId: 'u2', mayChange: false, places: [{ level: 'personal', owner: { ownerType: 'user', ownerId: 'u2' } }] })
   })
 
-  it('a conversation reaches the places its person added, after its own', async () => {
+  it('a conversation reaches the places its person added before, after its own', async () => {
     h.conversation.mockResolvedValue({ id: 'conv-1', home: 'PERSON', projectId: null, openedById: 'u1' })
     h.placeRows.mockResolvedValue([{ id: 'r1', placeKind: 'PROJECT', projectId: 'p1', userId: null, addedById: 'u1', addedAt: new Date() }])
     h.findUnique.mockResolvedValue({ id: 'p1', slug: 'shop', key: 'SHP', personalOwnerId: null, personalSpace: false })
@@ -190,5 +213,49 @@ describe("the turn's reach, as wired @SC-1410", () => {
   it("a task's thread with no project and no one reaches no place", async () => {
     const reach = await reachFor({ home: 'TASK', taskId: 'task-1', actingUserId: null, readerUserId: null })
     expect(reach?.places).toEqual([])
+  })
+})
+
+describe('a turn\'s reach, cut to the part it answers in (security rule 4)', async () => {
+  const { partFilterFrom, WHOLE } = await import('../../members/parts')
+  const { reachInPart } = await import('../leadKnowledgeTools')
+  const STOREFRONT = 'project:storefront'
+  const PAYMENTS = 'project:payments'
+  const access = new Map([['sam', new Set([STOREFRONT, PAYMENTS, 'person:sam'])], ['mia', new Set([STOREFRONT, 'person:mia'])]])
+  const main = partFilterFrom(null, access, async () => access)
+  const samOnly = new Map([['sam', access.get('sam')!]])
+  const paymentsChannel = partFilterFrom('ch-pay', samOnly, async () => samOnly)
+  const reach: KnowledgeReach = {
+    userId: 'sam', mayChange: true, callerKey: 'conv-1',
+    places: [
+      { level: 'storefront', owner: { ownerType: 'project', ownerId: 'storefront' } },
+      { level: 'payments', owner: { ownerType: 'project', ownerId: 'payments' } },
+      { level: 'personal', owner: { ownerType: 'user', ownerId: 'sam' } },
+    ],
+  }
+  const levels = (r: KnowledgeReach) => r.places.map(p => p.level)
+
+  it('keeps, in the main conversation, only the places every member can access', async () => {
+    expect(levels(await reachInPart(reach, main))).toEqual(['storefront'])
+  })
+
+  it('keeps, in a place\'s channel, what its readers can all access', async () => {
+    expect(levels(await reachInPart(reach, paymentsChannel))).toEqual(['storefront', 'payments', 'personal'])
+  })
+
+  it('is the whole reach where nothing is cut', async () => {
+    expect(await reachInPart(reach, WHOLE)).toBe(reach)
+  })
+
+  it('searches, and names as its source, only the cut reach: a main-conversation search is every reader\'s', async () => {
+    const { deps, tools } = setup()
+    deps.reachOf.mockResolvedValue(reach)
+    const outcome = await createLeadKnowledgeTools({ ...deps, partOf: async () => main })
+      .find(t => t.name === 'search_knowledge')!.run(turnCapability({ actingUserId: 'sam' }), { query: 'refunds' }, { signal })
+    expect(levels(deps.search.mock.calls[0]![0])).toEqual(['storefront'])
+    expect(outcome).toMatchObject({ status: 'done', sourcePlaces: [STOREFRONT] })
+    // Without a part, as before: the whole reach, named whole.
+    const whole = await tools.search_knowledge!.run(turnCapability({ actingUserId: 'sam' }), { query: 'refunds' }, { signal })
+    expect(whole).toMatchObject({ sourcePlaces: ['person:sam', PAYMENTS, STOREFRONT] })
   })
 })

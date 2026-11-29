@@ -7,7 +7,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { prisma } from '../../../../test/db'
-import { createAgent, createProject, createUserWithRole } from '../../../../test/factories'
+import { createAgent, createProject, createUserWithRole, withOpener } from '../../../../test/factories'
 import { turnCapability } from '../../../../server/controlplane/__tests__/turnFixtures'
 
 vi.mock('wasp/server', async () => {
@@ -49,7 +49,7 @@ beforeEach(async () => {
   forgetReadBacks()
   person = await createUserWithRole('MEMBER')
   agent = await createAgent({ name: 'Kernel' })
-  const conversation = await prisma.conversation.create({ data: { home: 'PERSON', openedById: person.id, agentId: agent.id } })
+  const conversation = await prisma.conversation.create({ data: withOpener({ home: 'PERSON', openedById: person.id, agentId: agent.id }) })
   conversationId = conversation.id
   capability = turnCapability({
     conversationId, agentId: agent.id, actingUserId: person.id, trigger: 'MESSAGE',
@@ -286,7 +286,7 @@ describe('Stop @SC-965', () => {
   })
 
   it('refuses work of another conversation', async () => {
-    const other = await prisma.conversation.create({ data: { home: 'PERSON', openedById: person.id, agentId: agent.id } })
+    const other = await prisma.conversation.create({ data: withOpener({ home: 'PERSON', openedById: person.id, agentId: agent.id }) })
     const id = await asked()
     await expect(cancelConversationOperation({ conversationId: other.id, operationId: id }, ctx())).rejects.toMatchObject({ statusCode: 404 })
     expect((await operation(id)).state).toBe('WAITING_FOR_APPROVAL')

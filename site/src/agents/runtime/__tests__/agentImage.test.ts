@@ -22,7 +22,8 @@ import {
   landlockAbiSufficient,
   parseLandlockAbi,
 } from '../agentImage'
-import { RUN_STAGING_CONTAINER_DIR } from '../harnessHomes'
+import { RUN_SCRATCH_CONTAINER_DIR, RUN_STAGING_CONTAINER_DIR } from '../harnessHomes'
+import { CONVERSATION_PROCESS_TAG } from '@agenthix/core'
 
 const SITE = fileURLToPath(new URL('../../../../', import.meta.url))
 const read = (rel: string) => fs.readFileSync(path.join(SITE, rel), 'utf8')
@@ -108,6 +109,17 @@ describe('the agent image and the site agree', () => {
     expect(launcher).toContain(`#define RUN_STAGING_NAME "${path.posix.basename(RUN_STAGING_CONTAINER_DIR)}"`)
     expect(launcher).toContain(`#define READABLE_ENV "${COMMAND_READABLE_ENV}"`)
     expect(dockerfile).toContain(COMMAND_HOME)
+  })
+
+  it("keeps the runner's scratch folders out but the command's own conversation's, named by its process tag", () => {
+    expect(launcher).toContain(`#define RUN_SCRATCH "${RUN_SCRATCH_CONTAINER_DIR}"`)
+    expect(launcher).toContain(`#define RUN_SCRATCH_NAME "${path.posix.basename(RUN_SCRATCH_CONTAINER_DIR)}"`)
+    expect(launcher).toContain(`#define SESSION_ENV "${CONVERSATION_PROCESS_TAG}"`)
+    // /run/scratch is among the /run entries a command gets no rule for, and only the conversation's folder is added.
+    expect(launcher).toContain('allow_entries_except("/run", (const char *const[]){RUN_STAGING_NAME, RUN_SCRATCH_NAME, NULL});')
+    expect(launcher).toMatch(/openat\(root, session, O_PATH \| O_DIRECTORY \| O_NOFOLLOW \| O_CLOEXEC\)/)
+    // The tag is what a conversation's processes are found by: the launcher reads it and leaves it set.
+    expect(launcher).not.toMatch(/unsetenv\(SESSION_ENV\)/)
   })
 })
 

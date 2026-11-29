@@ -38,10 +38,12 @@ import { join } from 'node:path'
 import ts from 'typescript'
 import { FORWARDED_TOOLS } from '../forwardedToolSchemas'
 import { WORKFLOW_TOOL_NAME_SET } from '../forwardedWorkflowSchemas'
-import { FORWARDED_SKILL_TOOLS } from '../forwardedSkillSchemas'
+import { FORWARDED_SKILL_TOOLS, FORWARDED_ATTACHMENT_TOOLS } from '../forwardedSkillSchemas'
 import { CODE_TOOL_NAME_SET } from '../forwardedCodeSchemas'
 import { APP_TOOL_NAME_SET } from '../forwardedAppSchemas'
 import { TASK_TOOL_NAME_SET } from '../forwardedTaskSchemas'
+import { ARTEFACT_TOOL_NAMES_FORWARDED } from '../forwardedArtefactSchemas'
+import { COMMENT_TOOL_NAMES_FORWARDED } from '../forwardedCommentSchemas'
 
 interface ToolInfo { fields: string[]; description: string | undefined; area: string | undefined }
 
@@ -151,7 +153,7 @@ const hqFields = new Map([...hqInfo].map(([name, info]) => [name, info.fields]))
  */
 const HQ_TOOLS_NOT_FORWARDED = new Set<string>(['suggest_place'])
 
-describe('site forwardedToolSchemas.ts ↔ hq toolSchemas.ts field-set drift @SC-348 @SC-1394', () => {
+describe('site forwardedToolSchemas.ts ↔ hq toolSchemas.ts field-set drift @SC-348 @SC-1394 @SC-2267', () => {
   it('the extractor actually found tool entries on both sides (sanity check against a silently-empty parse)', () => {
     expect(siteFields.size).toBeGreaterThan(30)
     expect(hqFields.size).toBeGreaterThan(30)
@@ -161,6 +163,9 @@ describe('site forwardedToolSchemas.ts ↔ hq toolSchemas.ts field-set drift @SC
   // can't drift; forwardedWorkflowSchemas.test.ts, forwardedSkillSchemas.test.ts and forwardedTaskSchemas.test.ts.
   const declaredInCore = new Set([
     ...WORKFLOW_TOOL_NAME_SET, ...CODE_TOOL_NAME_SET, ...APP_TOOL_NAME_SET, ...TASK_TOOL_NAME_SET, ...FORWARDED_SKILL_TOOLS.map(t => t.name),
+    ...FORWARDED_ATTACHMENT_TOOLS.map(t => t.name),
+    ...ARTEFACT_TOOL_NAMES_FORWARDED,
+    ...COMMENT_TOOL_NAMES_FORWARDED,
   ])
   it.each(FORWARDED_TOOLS.map(t => t.name).filter(n => !declaredInCore.has(n)))('%s has the same field-name set on both sides', (name) => {
     const site = siteFields.get(name)

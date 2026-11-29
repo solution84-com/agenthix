@@ -43,7 +43,8 @@ beforeEach(async () => {
   runnerFake.taskRunner.runTask.mockImplementation(async () => ({ outcome: 'started' }))
   anthropic = await createProvider({ vendor: 'anthropic' })
   await setOrgDefaults({ conversation: { providerId: anthropic.id, model: orgs } })
-  await prisma.conversation.update({ where: { id: w.conversationId }, data: { talkingProviderId: anthropic.id, talkingModel: talking } })
+  // The model the conversation talks on for its person is their own pick (collaboration, *Which model answers*).
+  await prisma.conversationMember.updateMany({ where: { conversationId: w.conversationId, personId: w.personId }, data: { modelPickProviderId: anthropic.id, modelPick: talking } })
 })
 
 /** The model the task's next run would take, as dispatch asks for it. */

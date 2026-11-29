@@ -12,7 +12,7 @@ export async function seedWorkspaces(db: SeedDb, seed: DemoSeed, deps: SiteSeedD
   }
 }
 
-/** Files on the disk: workspace folders and their files, project files, artefacts, task attachments and Knowledge pages. Written after the rows. */
+/** Files on the disk: workspace folders and their files, project files, task attachments and Knowledge pages. Written after the rows. */
 export async function seedFiles(seed: DemoSeed, deps: SiteSeedDeps): Promise<void> {
   const ids = seedIds(seed)
   for (const w of seed.site.workspaces) {
@@ -22,9 +22,6 @@ export async function seedFiles(seed: DemoSeed, deps: SiteSeedDeps): Promise<voi
   }
   for (const f of seed.site.files) {
     await deps.writeFile(`${deps.paths.projectFilesDir(idFor(ids.projects, f.project, 'project'))}/${f.path}`, Buffer.from(f.content, 'utf-8'))
-  }
-  for (const a of seed.site.artefacts) {
-    await deps.writeFile(`${deps.paths.artefactsDir(idFor(ids.projects, a.project, 'project'))}/${a.name}`, Buffer.from(a.content, 'utf-8'))
   }
   for (const f of seed.site.attachmentFiles) {
     const task = seed.organisation.tasks.find(t => t.key === f.task)!

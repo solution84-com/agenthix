@@ -71,24 +71,27 @@ afterEach(cleanup)
 
 describe('paths an agent writes in its reply @SC-1539', () => {
   it('become chips with icon, name and kind, opening the file in the conversation\'s place', async () => {
-    const { onOpen } = setup('I put the report in files/reports/q3.pdf and the draft in `artefacts/draft.md`.')
+    const { onOpen } = setup('I put the report in files/reports/q3.pdf and the draft in `workspaces/w1/draft.md`.')
     fireEvent.click(screen.getByRole('button', { name: 'reports/q3.pdf PDF' }))
     expect(onOpen).toHaveBeenCalledWith({ space: 'place', loc, path: 'reports/q3.pdf' })
     fireEvent.click(screen.getByRole('button', { name: 'draft.md Markdown' }))
-    expect(onOpen).toHaveBeenCalledWith({ space: 'artefact', owner, name: 'draft.md' })
+    expect(onOpen).toHaveBeenCalledWith({ space: 'place', loc: { ...loc, workspaceId: 'w1' }, path: 'draft.md' })
   })
 
-  it('make a link to an artefact or a workspace file a chip too, as old messages wrote them', () => {
-    const { onOpen } = setup('See [Pricing options](artefacts/pricing.md) and [the app](workspaces/w1/src/app.ts) today.')
-    fireEvent.click(screen.getByRole('button', { name: /Pricing options/ }))
-    expect(onOpen).toHaveBeenCalledWith({ space: 'artefact', owner, name: 'pricing.md' })
+  it('make no chip of an old artefacts/<name> path: the 0.2 layout has no artefacts folder', () => {
+    setup('The draft was in `artefacts/draft.md`.')
+    expect(screen.queryByRole('button', { name: /draft\.md/ })).toBeNull()
+  })
+
+  it('make a link to a workspace file a chip too, as old messages wrote them', () => {
+    const { onOpen } = setup('See [the app](workspaces/w1/src/app.ts) today.')
     fireEvent.click(screen.getByRole('button', { name: /the app/ }))
     expect(onOpen).toHaveBeenCalledWith({ space: 'place', loc: { ...loc, workspaceId: 'w1' }, path: 'src/app.ts' })
   })
 
   it('ask after their files\' facts only, opening none, so no ticket is signed for a chip', async () => {
-    const { asked, factsAsked } = setup('See files/reports/q3.pdf and `artefacts/draft.md`.')
-    await waitFor(() => expect(factsAsked.sort()).toEqual(['artefact:draft.md', 'reports/q3.pdf']))
+    const { asked, factsAsked } = setup('See files/reports/q3.pdf and `workspaces/w1/draft.md`.')
+    await waitFor(() => expect(factsAsked.sort()).toEqual(['reports/q3.pdf', 'ws:w1/draft.md']))
     expect(asked).toEqual([])
   })
 

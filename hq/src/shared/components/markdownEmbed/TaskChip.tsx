@@ -60,15 +60,13 @@ export function TaskChip({ taskRef, reference, context }: { taskRef: TaskReferen
         <span className="shrink-0 text-micro text-text-muted">{STATE_WORDS[task.state] ?? task.state}</span>
       </a>
     )
-  } else if (answer?.state === 'working' || answer?.state === 'attachment') {
-    const name = answer.state === 'working' ? answer.path.split('/').pop() || answer.path : (taskRef.kind === 'attachment' ? taskRef.name : '')
+  } else if (answer?.state === 'working') {
+    const name = answer.path.split('/').pop() || answer.path
     const facts = answer.file.state === 'ready' ? answer.file.facts : undefined
     const { Icon, kind } = chipFacts(name, facts)
     const gone = answer.file.state === 'gone' || answer.file.state === 'not-found'
-    const file = answer.state === 'working'
-      ? answer.file.state === 'ready' && answer.loc ? { kind: 'working' as const, path: answer.path } : null
-      : answer.attachmentId && answer.file.state === 'ready' ? { kind: 'attachment' as const, id: answer.attachmentId } : null
-    const loc = answer.state === 'working' ? answer.loc : null
+    const file = answer.file.state === 'ready' && answer.loc ? { kind: 'working' as const, path: answer.path } : null
+    const loc = answer.loc
     const open = context.onOpenTaskFile && file
       ? () => context.onOpenTaskFile!({ taskId: answer.task.id, taskKey: answer.task.key, loc, file })
       : null

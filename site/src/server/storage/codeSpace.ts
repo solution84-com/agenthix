@@ -24,7 +24,7 @@ import type { WorkspaceRepoRef } from '@agenthix/core'
 import { closeDir, openDirPath, openRoot } from '../../agents/runtime/safeTree'
 import { removeEntryIn } from '../../agents/runtime/homeFolder'
 import { copyOutOfBoundary } from './boundaryTreeCopy'
-import { getCodeDir, getCodeOwnerDir, getCodeWorkDir, ownerDir } from './paths'
+import { getCodeDir, getCodeOwnerDir, getCodeWorkDir, placeContainerDir } from './paths'
 
 /** Whether the workspace's `main` is in the code space: its folder there holds a real `.git` folder. */
 export async function isCodeWorkspace(ws: WorkspaceRepoRef): Promise<boolean> {
@@ -69,7 +69,7 @@ export async function becomeRepository<T>(
     if (await isCodeWorkspace(ws)) throw new AlreadyRepository(`workspace ${ws.workspaceId} is already a repository`)
     return withCodeWorkFolder(async work => {
       const repo = path.join(work, 'repo')
-      const boundary = ownerDir(ws.ownerType, ws.ownerId)
+      const boundary = placeContainerDir(ws.ownerType, ws.ownerId)
       if (from === 'files') await copyOutOfBoundary(boundary, `workspaces/${ws.workspaceId}`, repo)
       else await fs.mkdir(repo)
       const result = await build(repo)

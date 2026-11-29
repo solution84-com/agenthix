@@ -32,7 +32,7 @@ function send(url: string, bytes: number, sayLength = true): Promise<Outcome> {
   })
 }
 
-const UPLOAD = '/operations/upload-task-attachment'
+const UPLOAD = '/operations/share-conversation-file'
 const OVER = DEMO_UPLOAD_BODY_MAX_BYTES + 1024
 
 describe('uploads in the demo @SC-1971', () => {

@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react'
 import { Check, MessageSquare } from 'lucide-react'
 import type { InboxConversation } from '../shared/conversations/inbox'
+import { lastLineWords } from '../conversations/hooks/projectConversationRows'
+import { useViewerId } from '../shared/viewer'
 import { rowTime } from '../places/conversationGroups'
 import { FOCUS_RING, PlaceAvatar, ROW_CHOSEN, ROW_ITEM } from '@agenthix/ui/primitives'
 import { AuthedAgentAvatar } from '../shared/components/AuthedAgentAvatar'
@@ -70,10 +72,11 @@ export function InboxRow({ conversation: c, open, showPlace = true, selected, on
   selected?: boolean
   onChoose: () => void
 }) {
+  const me = useViewerId()
   const title = c.title || 'New conversation'
   const words = stateWords(c, open)
   const line = showPlace
-    ? c.lastLine && `${c.lastLine.by === 'you' ? 'You' : c.agent?.name ?? 'Agent'}: ${c.lastLine.text}`
+    ? lastLineWords(c, me)
     : [c.agent?.name, words].filter(Boolean).join(' · ')
   return (
     <li className="min-w-0">

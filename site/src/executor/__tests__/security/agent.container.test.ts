@@ -51,7 +51,7 @@ describe.skipIf(!EXECUTOR_ID || !AGENT_ID)('control checks for the agent\'s cont
   beforeAll(async () => {
     siteRoot = await tempDir('control-checks-agent-')
     process.env.SITE_ROOT = siteRoot
-    const boundary = path.join(siteRoot, 'projects/proj-1')
+    const boundary = path.join(siteRoot, 'projects/proj-1/container')
     await writeTree(path.join(boundary, 'workspaces/ws-1'), { 'README.md': 'hello' })
     await fs.chmod(boundary, 0o777)
     await startAgent('proj-1', boundary)

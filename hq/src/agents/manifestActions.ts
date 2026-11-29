@@ -50,6 +50,7 @@ import { rethrowDispatchErrorAsHttp } from '../storage/httpErrors'
 import { CONTINUE_AFTER_APPROVAL, REPLACED_REQUEST_REFUSAL, continueAfterDenial, replaceRequestOnSite, requestIsCurrent } from './manifestRequests'
 import { taskRequestAnswered } from '../conversations/work/tasks/requestAnswered'
 import { recordTaskActivity } from '../projects/taskActivity'
+import { recordRunAct, requestPhraseForLine } from '../conversations/work/runActs'
 
 // A chat run's session owner is the real person driving the conversation, so
 // only they may approve/reject its tool manifest. A task's session is shared on
@@ -207,6 +208,7 @@ export async function approveRequest(args: ApproveManifestArgs, userId: string):
     if (count === 0) throw new HttpError(409, REPLACED_REQUEST_REFUSAL)
     await notifyBoardsOfTasks([taskId])
     await recordTaskActivity({ taskId, kind: 'APPROVED', actor: { kind: 'person', userId }, runId: args.runId })
+    await recordRunAct({ taskId, runId: args.runId, act: 'approved', byUserId: userId, what: requestPhraseForLine(session, taskId, run.pendingManifest) })
     // A conversation that commissioned the run follows the run this approval starts.
     await taskRequestAnswered(args.runId, 'approve')
     void taskRunner.runTask(taskId, agent, startedBy, task?.runOnBehalfOfUserId ?? null)
@@ -284,6 +286,7 @@ export async function rejectRequest(args: RejectManifestArgs, userId: string): P
     })
     await notifyBoardsOfTasks([run.taskId])
     await recordTaskActivity({ taskId: run.taskId, kind: 'DENIED', actor: { kind: 'person', userId }, runId: run.id })
+    await recordRunAct({ taskId: run.taskId, runId: run.id, act: 'denied', byUserId: userId, what: requestPhraseForLine(session, run.taskId, run.pendingManifest) })
     await taskRequestAnswered(run.id, 'decline')
     io?.to(`task:${run.taskId}`).emit('manifestRejected', { runId: run.id, taskId: run.taskId, reason: args.reason })
   } else {

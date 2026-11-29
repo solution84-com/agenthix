@@ -58,7 +58,7 @@ beforeAll(async () => {
   expect(saved.json?.outcome, JSON.stringify(saved.json)).toBe('done')
 }, 600_000)
 
-describe("a place's file opens through hq's relay", () => {
+describe("a place's file opens through hq's relay @SC-2274", () => {
   it('V1 V5: a member opens it — hq answers the facts and two links on the files address, and records both tickets @SC-1564 @SC-1572 @SC-1575', async () => {
     const before = await hqDb.fileOpened.count({ where: { path: 'reports/notes.txt' } })
     const answer = await openReady(placeFile('reports/notes.txt'))
@@ -177,12 +177,9 @@ describe('a ticket hq did not sign for that file is refused', () => {
 })
 
 describe('other spaces, and people outside the place', () => {
-  it('V2: an artefact and a knowledge page open and download through the relay @SC-1575', async () => {
-    const artefact = await openReady({ space: 'artefact', owner: { ownerType: 'project', ownerId: stage.project.id }, name: 'summary.md' })
-    expect(artefact.facts.kind).toBe('markdown')
-    const shown = await browserGet(artefact.previewLink)
-    expect(shown.status).toBe(200)
-    expect(shown.body.toString()).toContain(`${MARKER} in an artefact.`)
+  it('V2: a knowledge page opens and downloads through the relay; the deprecated artefact space opens nothing @SC-1575', async () => {
+    // What an agent leaves where the 0.1 layout kept artefacts is never served: the 0.2 layout has no artefacts folder.
+    expect(await open({ space: 'artefact', owner: { ownerType: 'project', ownerId: stage.project.id }, name: 'summary.md' })).toEqual({ state: 'not-found' })
 
     const page = await openReady({ space: 'knowledge', owner: { ownerType: 'project', ownerId: stage.project.id }, path: 'notes/relay.md' })
     const saved = await browserGet(page.downloadLink)

@@ -34,6 +34,8 @@ describe("a brief's model @SC-955", () => {
     expect(runModel.chooseBoundaryRun).not.toHaveBeenCalled()
     expect(runModel.chooseKeptSessionRun).toHaveBeenCalledWith({
       agentId: 'a1', boundary: { type: 'project', id: 'pr1' }, userId: 'u1', session: { runtime: 'opencode', model: 'openrouter/openai/gpt-5' },
+      // With the conversation, so a person's own plan stops serving it once another person is in it (adr-0218).
+      conversationId: 'c1',
     })
   })
 })

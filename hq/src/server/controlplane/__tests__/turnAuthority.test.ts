@@ -23,6 +23,9 @@ vi.mock('wasp/server', async (importOriginal) => ({
     },
   },
 }))
+// Whether its person is still in the conversation is the membership's question (conversations/members/standing.ts).
+const standing = vi.hoisted(() => ({ gone: new Set<string>() }))
+vi.mock('../../../conversations/members/standing', () => ({ stillInConversation: async (_c: string, personId: string) => !standing.gone.has(personId) }))
 vi.mock('../../../projects/membership', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../../projects/membership')>()),
   projectStanding: vi.fn(async (projectId: string, userId: string) => members.of.get(`${projectId}:${userId}`) ?? 'none'),
@@ -62,12 +65,19 @@ const noOne = (over = {}): CallerContext => projectTurn({ actingUserId: null, re
 beforeEach(() => {
   people.of = new Map([['u1', 'MEMBER']])
   members.of = new Map([['p1:u1', 'works'], ['p2:u1', 'works']])
+  standing.gone.clear()
 })
 
 describe('the person a turn acts for, as they are now @SC-950', () => {
   it('is the author of the message it answers, with their role read now, never the role it was minted with', async () => {
     people.of.set('u1', 'MEMBER')
     await expect(actingPerson(turnCaller({ role: 'ADMIN' }), 'thing')).resolves.toEqual({ userId: 'u1', role: 'MEMBER' })
+  })
+
+  it('is refused at every call once that person has left the conversation or been removed from it', async () => {
+    standing.gone.add('u1')
+    expect((await refusal(actingPerson(turnCaller(), 'list_tasks'))).message).toMatch(/no longer in the conversation/)
+    await expect(actingPerson(noOne(), 'list_tasks')).resolves.toMatchObject({ userId: 'u1' })
   })
 
   it('is refused once that person has left the organisation', async () => {

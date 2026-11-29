@@ -9,6 +9,9 @@ vi.mock('wasp/client/auth', () => ({ useAuth: () => ({ data: { id: 'u1' } }) }))
 vi.mock('wasp/client/operations', () => ({
   getDemoInfo: 'getDemoInfo',
   getModelChoices: 'getModelChoices',
+  // The parts of a shared conversation: none here, so the box and thread are as before.
+  getConversation: 'getConversation', getConversationParts: 'getConversationParts', getConversationHeader: 'getConversationHeader', getSharePreview: 'getSharePreview',
+  getCommentSendWhere: 'getCommentSendWhere', answerMemoryNote: vi.fn(), shareConversationMessage: vi.fn(), queryClientInitialized: new Promise(() => {}),
   setConversationModel: 'setConversationModel',
   shareConversationFile: 'shareConversationFile',
   useAction: () => vi.fn(),

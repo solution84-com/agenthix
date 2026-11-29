@@ -2,8 +2,11 @@
  * Joining a conversation's room (conversation layer spec, Failure, recovery): only after the reading rule, and
  * a socket that joins while a turn streams is sent what it has streamed so far.
  */
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { HttpError } from 'wasp/server'
+
+// What a replay carries for a part: none here, so it is sent as it is.
+vi.mock('../../store/timelineEvents', () => ({ shownAs: async () => null }))
 import { CONVERSATION_SOCKET } from '../../../shared/conversations/protocol'
 import { joinConversationRoom, registerConversationRoom, replayFor } from '../socketRoom'
 import { endLive, startLive } from '../liveTurns'
@@ -27,7 +30,7 @@ const log = { info() {}, warn() {} }
 const reads = async () => ({ id: 'c1', home: 'PERSON' as const, projectId: null, taskId: null, openedById: 'u1', agentId: 'a' })
 const refuses = async (): Promise<never> => { throw new HttpError(404, 'Conversation not found') }
 
-describe('joining a conversation room', () => {
+describe('joining a conversation room @SC-2288', () => {
   it('joins the room of a conversation the person may read', async () => {
     const s = socket()
     expect(await joinConversationRoom(s, 'c1', reads, log)).toBe(true)
@@ -43,13 +46,18 @@ describe('joining a conversation room', () => {
     expect(s.joined).toEqual([])
   })
 
-  it('replays what the running turn has streamed so far, to the joining socket only', async () => {
+  it('replays what the running turn has streamed so far, to the joining socket only, when the turn streams to them', async () => {
     const live = startLive('c2', 'turn-7')
     live.text = 'Half of it'
     try {
       const s = socket()
-      await joinConversationRoom(s, 'c2', reads, log)
+      await joinConversationRoom(s, 'c2', reads, log, async () => true)
       expect(s.emitted).toEqual([{ event: CONVERSATION_SOCKET.replay, payload: { conversationId: 'c2', turnId: 'turn-7', text: 'Half of it' } }])
+      // Someone the turn was not streaming to when it began is sent none of it (entitledEmit.ts, mayReplayTurn).
+      const other = socket('u2')
+      await joinConversationRoom(other, 'c2', reads, log)
+      expect(other.joined).toEqual(['conversation:c2'])
+      expect(other.emitted).toEqual([])
     } finally {
       endLive('c2', 'turn-7')
     }

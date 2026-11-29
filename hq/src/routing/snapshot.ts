@@ -11,6 +11,8 @@ import { prisma } from 'wasp/server'
 import { providerTypesOf, type ModelListOwner, ModelViaProvider, ResolvePlace, ResolveRequest } from '@agenthix/core'
 import type { AppliedList } from './listMatch'
 import type { Layers, RouteProvider, Snapshot, VoiceChoice } from './decide'
+import { othersRead } from '../conversations/members/reading'
+import { memoryDecision, type MemoryDecision, type MemoryRuleDeps } from '../conversations/memory/memoryRule'
 
 const PROVIDER = { id: true, name: true, vendor: true, credentialKind: true, state: true, ownerUserId: true } as const
 
@@ -99,10 +101,20 @@ export async function listsFor(orgId: string | null, req: Pick<ResolveRequest, '
   return rows
 }
 
-async function conversationModel(conversationId: string | undefined): Promise<ModelViaProvider | null> {
-  if (!conversationId) return null
-  const row = await prisma.conversation.findUnique({ where: { id: conversationId }, select: { talkingProviderId: true, talkingModel: true } })
-  return row ? pair(row.talkingProviderId, row.talkingModel) : null
+type ConversationModels = { fixed: ModelViaProvider | null; personPick: ModelViaProvider | null }
+
+/**
+ * The model a conversation talks on. Nothing fixes a conversation's model (other than a task's): each person has their own pick, on their member row, and *Automatic* (none) follows each agent's current
+ * setting (collaboration, *Which model answers*).
+ */
+async function conversationModels(conversationId: string | undefined, userId: string | undefined): Promise<ConversationModels> {
+  if (!conversationId) return { fixed: null, personPick: null }
+  const row = await prisma.conversation.findUnique({ where: { id: conversationId }, select: { home: true, talkingProviderId: true, talkingModel: true } })
+  if (!row) return { fixed: null, personPick: null }
+  if (row.home === 'TASK') return { fixed: pair(row.talkingProviderId, row.talkingModel), personPick: null }
+  if (!userId) return { fixed: null, personPick: null }
+  const member = await prisma.conversationMember.findFirst({ where: { conversationId, personId: userId }, select: { modelPick: true, modelPickProviderId: true } })
+  return { fixed: null, personPick: member ? pair(member.modelPickProviderId, member.modelPick) : null }
 }
 
 /**
@@ -118,17 +130,36 @@ export async function billingProfileOf(place: ResolvePlace): Promise<string> {
   return fallback?.id ?? ''
 }
 
+/**
+ * The one test of the memory rule, for a person's own plan (the unit's collaboration safeguards, section 4; *Which
+ * model answers*): their plan serves a conversation only while they are its one person and no comment others see has
+ * been sent to it. It is asked as for a worker, so a turn in their Private channel of a shared conversation is not
+ * served either: its call still carries what other members wrote. A fact that cannot be read refuses.
+ */
+export function ownPlanDecision(ownerId: string, conversationId: string, deps?: MemoryRuleDeps): Promise<MemoryDecision> {
+  return memoryDecision(ownerId, { kind: 'worker', conversationId, place: null }, deps)
+}
+
+async function ownPlanBarred(owner: string | null, conversationId: string | undefined | null): Promise<boolean> {
+  if (!conversationId) return false
+  if (!owner) return othersRead(conversationId)
+  return !(await ownPlanDecision(owner, conversationId)).allowed
+}
+
 export async function readSnapshot(req: ResolveRequest): Promise<Snapshot> {
   const owner = req.place.kind === 'own' ? req.place.userId : null
-  const [providers, org, agent, fixed, billingProfileId] = await Promise.all([
+  const [providers, org, agent, fixed, billingProfileId, othersIn] = await Promise.all([
     routeProviders(owner, req.pick?.providerId),
     orgLayers(),
     agentLayers(req.agentId),
-    conversationModel(req.conversationId),
+    conversationModels(req.conversationId, req.userId),
     billingProfileOf(req.place),
+    // A person's own plan serves only a conversation its owner alone is in, with no comment others see (adr-0218).
+    ownPlanBarred(owner, req.conversationId),
   ])
   return {
     providers, org: org.layers, agent: agent.layers, agentName: agent.name,
-    lists: await listsFor(org.orgId, req), conversationModel: fixed, billingProfileId,
+    lists: await listsFor(org.orgId, req), conversationModel: fixed.fixed, billingProfileId, ...(othersIn && { othersIn }),
+    ...(fixed.personPick && { personPick: fixed.personPick }),
   }
 }

@@ -20,7 +20,7 @@ vi.mock('#db', () => ({ prisma: {} }))
 import { readContainedFile, writeContainedFile, DESCRIPTOR_PATHS_PINNED } from '../../../agents/runtime/containedFile'
 import { listFiles } from '../locationFileMethods'
 import { removeLocation } from '../locationRemove'
-import { locationDir, ownerDir } from '../paths'
+import { locationDir, placeContainerDir } from '../paths'
 import { swapAfterCheck, replaceWithLink } from './swapAfterCheck'
 
 const LABEL = 'outside the storage this run works in'
@@ -130,7 +130,7 @@ describe.skipIf(process.platform !== 'linux')('on Linux, through the descriptor'
         const result = await originalReaddir(p, opts as never)
         if (!planted && String(p).startsWith('/proc/self/fd/')) {
           const listed = await fs.readlink(p).catch(() => '')
-          if (listed === ownerDir('project', 'proj-1')) {
+          if (listed === placeContainerDir('project', 'proj-1')) {
             planted = true
             await fs.symlink(outside, path.join(dir, 'docs', 'escape'))
           }
@@ -139,7 +139,7 @@ describe.skipIf(process.platform !== 'linux')('on Linux, through the descriptor'
       }) as typeof fs.readdir)
       expect(await removeLocation({ loc, wholeOwner: true })).toEqual({ removed: true })
       expect(planted).toBe(true)
-      expect(await exists(ownerDir('project', 'proj-1'))).toBe(false)
+      expect(await exists(placeContainerDir('project', 'proj-1'))).toBe(false)
       await outsideIsIntact()
     })
 

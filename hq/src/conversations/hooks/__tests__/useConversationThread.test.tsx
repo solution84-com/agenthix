@@ -201,6 +201,21 @@ describe('a conversation\'s thread @SC-1004', () => {
     expect(h.send.mock.calls[2][0].clientMessageId).not.toBe(h.send.mock.calls[0][0].clientMessageId)
   })
 
+  it('sends the comments in the tray with the message, and refused, keeps them for another try under the same id', async () => {
+    h.send.mockRejectedValueOnce(new Error('Not everyone who reads this part of the conversation can see this file\'s place, so the comment can\'t go here.'))
+    const { result } = await mounted()
+    await act(async () => { expect(await result.current.send('Can you fix these two?', undefined, [], ['c1', 'c2'])).toBe(false) })
+    expect(h.send.mock.calls[0][0]).toMatchObject({ text: 'Can you fix these two?', comments: ['c1', 'c2'] })
+    expect(result.current.sendError).toMatch(/can't go here/)
+    await act(async () => { expect(await result.current.send('Can you fix these two?', undefined, [], ['c1', 'c2'])).toBe(true) })
+    expect(h.send.mock.calls[1][0].clientMessageId).toBe(h.send.mock.calls[0][0].clientMessageId)
+    // The same words with other comments are another message.
+    await act(async () => { await result.current.send('Can you fix these two?', undefined, [], ['c1']) })
+    expect(h.send.mock.calls[2][0].clientMessageId).not.toBe(h.send.mock.calls[0][0].clientMessageId)
+    await act(async () => { await result.current.send('No comments') })
+    expect(h.send.mock.calls[3][0]).not.toHaveProperty('comments')
+  })
+
   it('stops the reply and sends a waiting message now through the conversation\'s actions', async () => {
     const { result } = await mounted()
     await act(() => result.current.stop())

@@ -164,6 +164,11 @@
       "project": "WEB",
       "path": ".agents/skills/client-report-style/SKILL.md",
       "content": "---\nname: \"client-report-style\"\ndescription: \"How Fernhill & Co writes a client report: plain words, the answer\n  first, one page a section. Use it whenever a report or summary for a client is\n  drafted or checked.\"\nmetadata:\n  version: 1.0.0\n  identity: fernhill-co/client-report-style\n---\n\n# Client report style\n\nOpen with the answer: what happened this quarter, in two sentences.\n\n- Use short sentences and everyday words. Say \"used\" rather than \"utilised\".\n- One section a page. Put the figures in a table, not in a paragraph.\n- Say plainly what did not go well, and what we will do about it.\n- End with what the client has to decide, and by when.\n\nHand the draft to a person to read before it goes anywhere.\n"
+    },
+    {
+      "project": "WEB",
+      "path": "launch-week-checklist.md",
+      "content": "# Launch week checklist\n\nWhat has to be true before the new site goes live, from the conversation about launch week.\n\n- [x] Site map agreed (WEB-1)\n- [ ] Home page copy signed off (WEB-2)\n- [ ] Links and spelling checked on every new page (WEB-3)\n- [ ] Case-study page drafted, with three case studies (WEB-4)\n- [ ] The two slow pages load in under two seconds (WEB-7)\n- [ ] Redirects from the old addresses in place (WEB-6)\n\nPriya signs off the launch; Sam tells the clients the day before.\n"
     }
   ],
   "attachmentFiles": [
@@ -172,13 +177,6 @@
       "uuid": "5f7d3c04-72c2-587f-a43b-60cc14ed2f73",
       "fileName": "site-map.pdf",
       "base64": "JVBERi0xLjQKMSAwIG9iago8PCAvVHlwZSAvQ2F0YWxvZyAvUGFnZXMgMiAwIFIgPj4KZW5kb2JqCjIgMCBvYmoKPDwgL1R5cGUgL1BhZ2VzIC9LaWRzIFszIDAgUl0gL0NvdW50IDEgPj4KZW5kb2JqCjMgMCBvYmoKPDwgL1R5cGUgL1BhZ2UgL1BhcmVudCAyIDAgUiAvTWVkaWFCb3ggWzAgMCA2MTIgNzkyXSAvQ29udGVudHMgNCAwIFIgL1Jlc291cmNlcyA8PCAvRm9udCA8PCAvRjEgNSAwIFIgPj4gPj4gPj4KZW5kb2JqCjQgMCBvYmoKPDwgL0xlbmd0aCA1NCA+PgpzdHJlYW0KQlQgL0YxIDE4IFRmIDcyIDcyMCBUZCAoRmVybmhpbGwgJiBDbzogc2l0ZSBtYXApIFRqIEVUCmVuZHN0cmVhbQplbmRvYmoKNSAwIG9iago8PCAvVHlwZSAvRm9udCAvU3VidHlwZSAvVHlwZTEgL0Jhc2VGb250IC9IZWx2ZXRpY2EgPj4KZW5kb2JqCnhyZWYKMCA2CjAwMDAwMDAwMDAgNjU1MzUgZiAKMDAwMDAwMDAwOSAwMDAwMCBuIAowMDAwMDAwMDU4IDAwMDAwIG4gCjAwMDAwMDAxMTUgMDAwMDAgbiAKMDAwMDAwMDI0MSAwMDAwMCBuIAowMDAwMDAwMzQ1IDAwMDAwIG4gCnRyYWlsZXIKPDwgL1NpemUgNiAvUm9vdCAxIDAgUiA+PgpzdGFydHhyZWYKNDE1CiUlRU9GCg=="
-    }
-  ],
-  "artefacts": [
-    {
-      "project": "WEB",
-      "name": "launch-week-checklist.md",
-      "content": "# Launch week checklist\n\nWhat has to be true before the new site goes live, from the conversation about launch week.\n\n- [x] Site map agreed (WEB-1)\n- [ ] Home page copy signed off (WEB-2)\n- [ ] Links and spelling checked on every new page (WEB-3)\n- [ ] Case-study page drafted, with three case studies (WEB-4)\n- [ ] The two slow pages load in under two seconds (WEB-7)\n- [ ] Redirects from the old addresses in place (WEB-6)\n\nPriya signs off the launch; Sam tells the clients the day before.\n"
     }
   ]
 }

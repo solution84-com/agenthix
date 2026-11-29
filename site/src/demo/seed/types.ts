@@ -13,7 +13,6 @@ export type SiteSeedDeps = {
     workspaceDir(projectId: string, workspaceId: string): string
     taskDir(projectId: string, taskId: string): string
     knowledgePagesDir(owner: KnowledgeOwnerRef): string
-    artefactsDir(projectId: string): string
   }
   /** Makes the folders on the way and writes the file; an existing file is replaced. */
   writeFile(path: string, content: Buffer): Promise<void>

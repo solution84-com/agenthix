@@ -25,6 +25,9 @@ import type { WorkerArgs } from './runReads'
 import { pickedSkillOfTurn } from '../pickedSkill'
 import { workspaceForBrief } from './briefWorkspace'
 import { workerWorkspaceLines } from '../../../branches/leadWorkspaces'
+import { createOperation, partOfOperation } from '../../store/operations'
+import { placesOfTurnPart } from '../../tools/describedPlaces'
+import { offerWayIn } from '../../wayIn/card'
 
 export const START_WORK = 'start_work'
 export const TITLE_MAX_CHARS = 120
@@ -48,17 +51,24 @@ export interface StartWorkPlaces {
   models?: string[]
   /** The lines listing the places' workspaces (`describeWorkerWorkspaces`). */
   workspaces?: string[]
+  /** The key of the place work runs in when the person names none (members/home.ts). */
+  defaultKey?: string
 }
 
 /** The tool's description, with the places the person and the agent share and those the agent is not on. */
-export function describeStartWork({ admitted, unassigned = [], models = [], workspaces = [] }: StartWorkPlaces): string {
+export function describeStartWork({ admitted, unassigned = [], models = [], workspaces = [], defaultKey }: StartWorkPlaces): string {
   const line = (b: SharedBoundary) => `- ${b.key}: ${b.type === 'user' ? "the person's own space" : `the ${b.name} project`}`
   const lines = [
     'Do work yourself in the background, in one place of this conversation: reading, comparing, summarising or',
     'producing many things. It returns at once: do not wait for it. When it ends you are told what you found.',
     '',
+    'A page, a document, a diagram or a table of options for the person to look at is made as an artefact, which they',
+    'open, comment on and copy where they like: say "as an artefact" in the brief, never "save it in Files".',
+    'Code work and a file asked for by name stay as they are.',
+    '',
     'Places you can start work in (pass the key as `boundary`; a project goes by its key or its name):',
     ...admitted.map(line),
+    ...(defaultKey ? ['', `When the person names no place, the work is in ${defaultKey}.`] : []),
   ]
   if (unassigned.length > 0) {
     lines.push(
@@ -71,6 +81,12 @@ export function describeStartWork({ admitted, unassigned = [], models = [], work
   }
   lines.push(...workspaces, ...models)
   return lines.join('\n')
+}
+
+/** The admitted place the turn's own is: where work with no place named runs (members/home.ts, minted into the turn). */
+async function defaultKeyOf(capability: TurnCapability, admitted: readonly SharedBoundary[]): Promise<{ defaultKey?: string }> {
+  const own = admitted.find(b => (capability.projectId ? b.type === 'project' && b.id === capability.projectId : b.type === 'user'))
+  return own ? { defaultKey: own.key } : {}
 }
 
 async function agentOf(agentId: string) {
@@ -126,8 +142,14 @@ export function createStartWorkTool(deps: StartWorkDeps = { moveOn: schedulePump
         admittedBoundaries(personId, capability.agentId, START_WORK, capability.conversationId),
         unassignedInConversation(personId, capability.agentId, capability.conversationId),
       ])
-      const [models, workspaces] = await Promise.all([describeWorkerModels(capability.agentId, personId), workerWorkspaceLines(admitted)])
-      return describeStartWork({ admitted, unassigned, models, workspaces })
+      // The places are named whoever reads the part, so work can be handed to one; their workspaces only where every
+      // reader can access the place (tools/describedPlaces.ts). The models are the asker's to name, not cut here:
+      // whose model answers where others read is decided with each person's own pick (the unit's plan, task 7.10).
+      const [models, workspaces] = await Promise.all([
+        describeWorkerModels(capability.agentId, personId),
+        workerWorkspaceLines(await placesOfTurnPart(capability, admitted)),
+      ])
+      return describeStartWork({ admitted, unassigned, models, workspaces, ...(await defaultKeyOf(capability, admitted)) })
     },
 
     async run(capability, raw, { signal }): Promise<ToolCallOutcome> {
@@ -145,7 +167,11 @@ export function createStartWorkTool(deps: StartWorkDeps = { moveOn: schedulePump
       if (!agent) return { status: 'refused', reason: 'this agent no longer exists' }
 
       const place = await placeFor(personId, agent.id, args.boundary, capability.conversationId)
-      if ('refusal' in place) return { status: 'refused', reason: place.refusal }
+      if ('refusal' in place) {
+        // The way in, when the refusal is that this agent is not in a project the person works in (wayIn/card.ts).
+        await offerWayIn(capability, agent.id, args.boundary)
+        return { status: 'refused', reason: place.refusal }
+      }
       const { boundary } = place
       const named = args.workspace ? await workspaceForBrief(personId, boundary, args.workspace) : null
       if (named && 'refusal' in named) return { status: 'refused', reason: named.refusal }
@@ -155,10 +181,6 @@ export function createStartWorkTool(deps: StartWorkDeps = { moveOn: schedulePump
       const pending = await pendingWithKey(capability.conversationId, key)
       if (pending) return { status: 'accepted', operationId: pending }
 
-      const worker = await standingWorker({ conversationId: capability.conversationId, boundary, personId, workspaceId }, agent, args.title)
-      const closed = workerClosedReason(worker, boundary.name)
-      if (closed) return { status: 'refused', reason: closed }
-
       let model: string | null
       try {
         model = await checkedModelFor(args.model, { place: await placeOfBoundary({ type: boundary.type, id: boundary.id }), agentId: agent.id, userId: personId })
@@ -167,12 +189,19 @@ export function createStartWorkTool(deps: StartWorkDeps = { moveOn: schedulePump
         throw err
       }
 
+      // The worker serves the part the work's records go to: a Private channel's brief never shares a session with
+      // the main conversation's work in the same place. The queue checks the part again before the brief runs.
+      const channelId = await partOfOperation(prisma, { conversationId: capability.conversationId, turnId: capability.turnId, boundaryType: boundary.type, boundaryId: boundary.id })
+      const worker = await standingWorker({ conversationId: capability.conversationId, boundary, personId, workspaceId, channelId }, agent, args.title)
+      const closed = workerClosedReason(worker, boundary.name)
+      if (closed) return { status: 'refused', reason: closed }
+
       const continuation = continuationFor(capability, args.then)
       const skill = await pickedSkillOfTurn(capability.turnId)
       const workerArgs: WorkerArgs = { effort: args.effort ?? 'light', ...(model ? { model } : {}), ...(skill ? { skill } : {}) }
       let operationId: string
       try {
-        const row = await prisma.operation.create({
+        const row = await createOperation(prisma, {
           data: {
             conversationId: capability.conversationId,
             turnId: capability.turnId,

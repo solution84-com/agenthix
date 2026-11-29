@@ -11,7 +11,6 @@ export function setAddress(query: string) {
 
 export const data = {
   useFolder: vi.fn(),
-  useArtefacts: vi.fn(),
   useWorkspaces: vi.fn(),
 }
 
@@ -20,6 +19,8 @@ export const opened = {
   openFile: vi.fn(), openFiles: vi.fn(),
   // Search files: what the site finds, at any depth.
   findLocationFiles: 'findLocationFiles',
+  // A file's comments, for *Comments · n* in its header.
+  getFileComments: 'getFileComments',
   useQuery: vi.fn((_op: string, _args?: unknown) => ({ data: { files: [] as unknown[], truncated: false }, isLoading: false, error: null })),
 }
 

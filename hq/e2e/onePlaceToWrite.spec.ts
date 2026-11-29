@@ -84,7 +84,7 @@ test.describe('a task has no box of its own @SC-976', () => {
     await expect(dock.getByRole('textbox').last()).toBeVisible()
   })
 
-  test('a new conversation started while the panel is minimised over an open one is a dialog of its own; the panel stays minimised until it starts', async ({ page }) => {
+  test('a new conversation started while the panel is minimised over an open one opens the panel with it; Esc minimises it again', async ({ page }) => {
     const id = process.env.E2E_CONVERSATION_ID
     test.skip(!id, 'needs the seeded conversation (fixtures/seed-e2e-data.mjs)')
     await page.goto(`/chat?c=${id}`)
@@ -93,10 +93,10 @@ test.describe('a task has no box of its own @SC-976', () => {
     await state(page, 'Minimise the chat (⌘J)')
     await expect(dock).toHaveAttribute('data-position', 'collapsed')
     await page.getByTestId('chat-list-header').getByRole('button', { name: 'New conversation' }).click()
-    await expect(page.getByRole('dialog', { name: 'New conversation' })).toBeVisible()
-    await expect(dock).toHaveAttribute('data-position', 'collapsed')
+    await expect(dock.getByTestId('dock-draft')).toBeVisible()
+    await expect(dock).toHaveAttribute('data-position', 'docked')
     await page.keyboard.press('Escape')
-    await expect(page.getByRole('dialog', { name: 'New conversation' })).toHaveCount(0)
+    await expect(dock.getByTestId('dock-draft')).toHaveCount(0)
     await expect(dock).toHaveAttribute('data-position', 'collapsed')
   })
 })

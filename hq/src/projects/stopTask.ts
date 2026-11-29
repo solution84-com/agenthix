@@ -8,6 +8,7 @@ import { rethrowSiteUnreachableAsHttp } from '../storage/httpErrors'
 import { requireTaskAccess } from './resourceEntitlement'
 import { updateTask as updateTaskRecord } from './projectService'
 import { recordTaskActivity } from './taskActivity'
+import { recordRunAct } from '../conversations/work/runActs'
 
 /**
  * The task page's Stop. It withdraws the task's pending run — cancelling it on
@@ -52,6 +53,8 @@ export const stopTask: StopTask<TaskIdArgs, StopResult> = async ({ taskId }, con
     for (const run of activeRuns) {
       await siteRuntimeStore.cancelRun(siteId, run.id, undefined, by)
     }
+    // Shown in the task's conversation under whoever stopped it, from whichever screen.
+    if (task.runId && activeRuns.length > 0) await recordRunAct({ taskId, runId: task.runId, act: 'stopped', byUserId: context.user.id })
     return { cancelled: activeRuns.length }
   } catch (err) {
     // The run goes on: its stop did not happen.

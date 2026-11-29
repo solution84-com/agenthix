@@ -8,7 +8,6 @@ import {
   type GetTask,
   type GetTaskByKey,
   type GetTaskComments,
-  type GetTaskAttachments,
   type GetAllBoards,
   type GetAllTasks,
   type GetActiveTaskCount,
@@ -213,28 +212,6 @@ export const getTaskComments: GetTaskComments<TaskIdArgs, TaskCommentListItem[]>
     ...taskCommentView(c),
     userName: c.userId === null ? null : c.userId === me ? 'You' : names.get(c.userId) ?? 'A removed person',
   }))
-}
-
-/**
- * The attachment inventory follows the project's visibility, like the bytes do
- * (plan §8.3b). Being signed in used to be the whole of it, which handed anyone
- * with an account every attachment's name, size and uuid on any task — and the
- * uuid is half the address the serving route is keyed by, so an inventory anyone
- * can read undoes the refusal that route makes.
- *
- * The task is resolved by the shared read rule rather than `context.entities`
- * because the operation declares only `TaskAttachment`. A task the caller may not
- * see answers as a task that does not exist.
- */
-export const getTaskAttachments: GetTaskAttachments<{ taskId: string }, any[]> = async ({ taskId }, context) => {
-  if (!context.user) throw new HttpError(401, 'Not authenticated')
-
-  await requireTaskVisible(taskId, context.user.id)
-
-  return context.entities.TaskAttachment.findMany({
-    where: { taskId },
-    orderBy: { createdAt: 'asc' },
-  })
 }
 
 /** Every board in the person's own projects, each with its counts (boardReads.ts). */

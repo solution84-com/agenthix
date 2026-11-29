@@ -5,7 +5,8 @@
  * - `place`: a file in a place's storage — an owner's `files/`, a workspace or a task (`LocationRef`) — by its path
  *   inside it. A file of a workspace with Git may name a `commit` instead: the file as that
  *   commit's tree holds it, by its path in the repository (`isRepoPath`), read from the workspace's own repository.
- * - `artefact`: one item an agent made, by its file name directly in an owner's `artefacts/`.
+ * - `artefact` (deprecated): one item an agent made, by its file name directly in an owner's `artefacts/`. The 0.2
+ *   layout has no such folder, so a site answers one as not found and hq signs no ticket for one.
  * - `knowledge`: a knowledge page, by its path inside an owner's pages, or one of its kept versions (as
  *   `location.readKnowledge` names it). The organisation's own pages are an owner here.
  * - `upload`: a file hq keeps itself, by its upload path (`isUploadPath`).
@@ -28,6 +29,10 @@ export type SiteFileSpace = (typeof SITE_FILE_SPACES)[number]
 
 /** `commit`: a full commit id of the workspace's repository; absent, the file on disk. */
 export type PlaceFileRef = { space: 'place'; loc: LocationRef; path: string; commit?: string }
+/**
+ * The 0.2 layout has no artefacts folder: a site finds nothing in this space.
+ * @deprecated since 1.1; stops working in 3.0. Nothing replaces it.
+ */
 export type ArtefactFileRef = { space: 'artefact'; owner: StorageOwnerRef; name: string }
 export type KnowledgeFileRef = { space: 'knowledge'; owner: KnowledgeOwnerRef; path: string; versionId?: string }
 export type UploadFileRef = { space: 'upload'; path: string }

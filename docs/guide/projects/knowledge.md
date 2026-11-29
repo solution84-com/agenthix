@@ -42,8 +42,8 @@ can reach.
 Any other [personal project](projects.md#personal-projects) is a project like any other, with its own knowledge, separate
 from Your space.
 
-Knowledge never moves between places by itself. A project's pages are not read in another project unless a conversation
-has been given both: see [Places in a conversation](../getting-started/first-conversation.md#places-in-a-conversation).
+Knowledge never moves between places by itself. What an agent reads in a conversation is limited to places everyone who reads that part can access: see
+[Where a conversation works](../getting-started/first-conversation.md#where-a-conversation-works).
 
 ## Find a page
 

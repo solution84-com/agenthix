@@ -37,7 +37,7 @@ async function leftPerson(handle = `dana${++taskNumber}`, role: 'ADMIN' | 'MEMBE
   return { user, handle }
 }
 
-describe('erasePerson — when it may run @SC-609', () => {
+describe('erasePerson — when it may run @SC-609 @SC-2277', () => {
   it('refuses someone who has not left, a wrong name, and a non-admin', async () => {
     const admin = await createUserWithRole('ADMIN')
     const here = await createUserWithRole('MEMBER', { displayName: 'Here' })
@@ -89,6 +89,20 @@ describe('erasePerson — what goes @SC-609', () => {
     expect(await prisma.auth.count({ where: { userId: user.id } })).toBe(0)
     expect(await prisma.userSettings.count({ where: { userId: user.id } })).toBe(0)
     expect(await personById(user.id)).toMatchObject({ name: FORMER_MEMBER, handle: null, state: 'erased' })
+  })
+
+  it("blanks them as the actor of someone else's notification, which keeps its words and names no one", async () => {
+    const admin = await createUserWithRole('ADMIN')
+    const { user } = await leftPerson()
+    const words = { type: 'conversation_agent_request', title: 'Add Kernel to Storefront?', body: 'Someone in a conversation asked for Kernel to work in Storefront.' }
+    const theirs = await prisma.notification.create({ data: { userId: admin.id, ...words, actorId: user.id } })
+    const another = await prisma.notification.create({ data: { userId: admin.id, ...words, actorId: admin.id } })
+
+    await erasePerson({ userId: user.id, confirm: 'Dana Reyes' }, ctx(admin.id))
+
+    expect(await prisma.notification.findUniqueOrThrow({ where: { id: theirs.id } })).toMatchObject({ ...words, actorId: null })
+    expect((await prisma.notification.findUniqueOrThrow({ where: { id: another.id } })).actorId).toBe(admin.id)
+    expect(await prisma.notification.count({ where: { actorId: user.id } })).toBe(0)
   })
 })
 

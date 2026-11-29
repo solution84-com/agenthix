@@ -3,7 +3,7 @@
  * a content type; the site's look at the first bytes says whether it is text. Nothing else decides.
  */
 
-export const FILE_KINDS = ['markdown', 'text', 'code', 'json', 'csv', 'image', 'pdf', 'none'] as const
+export const FILE_KINDS = ['markdown', 'text', 'code', 'json', 'csv', 'image', 'pdf', 'none', 'page', 'diagram'] as const
 export type FileKind = (typeof FILE_KINDS)[number]
 
 export type FileKindChoice = {
@@ -52,16 +52,28 @@ export function contentTypeForName(nameOrPath: string): string {
 }
 
 /**
+ * How a file is being looked at. `entry`: it is an artefact's entry file (adr-0201), the one an artefact's kind is
+ * decided from, and the two rules only an entry has apply (artefacts spec section 2): an `.html` entry is a Page, a
+ * `.mmd` or `.mermaid` entry a Diagram. Any other file, in a place's Files included, is drawn as before.
+ */
+export type FileKindOptions = { entry?: boolean }
+
+const PAGE_EXTENSIONS = new Set(['html', 'htm'])
+const DIAGRAM_EXTENSIONS = new Set(['mmd', 'mermaid'])
+
+/**
  * The one choice of kind. Images and PDFs by name alone, since they are binary by nature (an SVG is drawn as an
  * image, never as markup). Every other kind needs the first bytes to look like text: a binary file named `.md` is
  * `none`, as is any binary the name says nothing about. A text file with a name nothing else claims is `text`.
  */
-export function chooseFileKind(nameOrPath: string, looksLikeText: boolean): FileKindChoice {
+export function chooseFileKind(nameOrPath: string, looksLikeText: boolean, options: FileKindOptions = {}): FileKindChoice {
   const { base, ext } = split(nameOrPath)
   const contentType = contentTypeForName(nameOrPath)
   if (IMAGE_TYPES[ext]) return { kind: 'image', contentType }
   if (ext === 'pdf') return { kind: 'pdf', contentType }
   if (!looksLikeText) return { kind: 'none', contentType }
+  if (options.entry && PAGE_EXTENSIONS.has(ext)) return { kind: 'page', contentType: 'text/html' }
+  if (options.entry && DIAGRAM_EXTENSIONS.has(ext)) return { kind: 'diagram', contentType: 'text/plain' }
   if (ext === 'md' || ext === 'markdown') return { kind: 'markdown', contentType }
   if (ext === 'json') return { kind: 'json', contentType }
   if (ext === 'csv') return { kind: 'csv', contentType }

@@ -355,7 +355,7 @@ A skill's source, `org` or `agent`, names the level an installed skill was insta
 [ADR-0172](../adr/adr-0172-a-flag-has-a-stage.md) ·
 [ADR-0117](../adr/adr-0117-a-host-service-runs-only-signed-published-images.md) ·
 [ADR-0149](../adr/adr-0149-platform-knowledge-is-the-user-guide.md) ·
-[ADR-0152](../adr/adr-0152-a-conversation-reaches-only-its-own-place-and-the-places-its-person-added.md) ·
+[ADR-0207](../adr/adr-0207-a-conversation-reaches-the-places-its-askers-can-access-contained-by-a-conversations-channel.md) ·
 [ADR-0156](../adr/adr-0156-built-in-skills-sit-beside-platform-knowledge.md) ·
 [ADR-0157](../adr/adr-0157-every-library-item-is-a-versioned-asset-pinned-once-per-organisation.md) ·
 [ADR-0158](../adr/adr-0158-an-asset-is-installed-from-anywhere-through-one-signed-protocol.md) ·

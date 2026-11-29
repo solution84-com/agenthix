@@ -74,3 +74,9 @@ body {
 .page canvas {
   display: block;
 }
+/* Comments mode: while ＋ Add is picking, a drag over a page draws an area of it; nothing in the page is selected. */
+.pages.picking, .pages.picking .page {
+  cursor: crosshair;
+  user-select: none;
+  touch-action: none;
+}

@@ -31,8 +31,8 @@ describe('what open answers @SC-1451 @SC-1898', () => {
     expect(FILE_OPEN_STATES).toEqual(['ready', 'no-files-address', 'no-relay', 'relay-unavailable', 'site-unavailable', 'not-found', 'linked'])
   })
 
-  it('says a PDF needs a files address, and nothing else does', () => {
-    expect(KINDS_NEEDING_FILES_ADDRESS).toEqual(['pdf'])
+  it('says a PDF, a page and a diagram need a files address, and nothing else does', () => {
+    expect(KINDS_NEEDING_FILES_ADDRESS).toEqual(['pdf', 'page', 'diagram'])
     expect(needsFilesAddress('pdf')).toBe(true)
     for (const kind of ['markdown', 'text', 'code', 'json', 'csv', 'image', 'none'] as const) expect(needsFilesAddress(kind)).toBe(false)
   })

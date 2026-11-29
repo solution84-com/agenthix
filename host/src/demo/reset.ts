@@ -18,7 +18,8 @@ import { anySuspended } from '../lifecycle/suspend'
 import { isDemoInstallation } from '../state/installation'
 import { cmd } from '../cli/words'
 
-const HQ_CONTAINERS = ['hq-web', 'relay', 'hq-server', 'hq-db'] as const
+// The one-shot that makes the relay's folders holds the storage volume too, though it has exited.
+const HQ_CONTAINERS = ['hq-web', 'relay', 'hq-storage-folders', 'hq-server', 'hq-db'] as const
 
 /** What `demo.reset` answers: when it was reset, and the next scheduled reset. */
 export type DemoResetResult = { resetAt: string; nextResetAt: string }

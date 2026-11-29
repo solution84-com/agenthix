@@ -15,7 +15,7 @@
  * is still there, so a replacement never shares its session file with it.
  */
 import { spawn, type ChildProcess } from 'node:child_process'
-import { query, type HookInput, type Query, type SDKMessage, type SpawnOptions, type SpawnedProcess } from '@anthropic-ai/claude-agent-sdk'
+import { query, type HookInput, type Query, type SpawnOptions, type SpawnedProcess } from '@anthropic-ai/claude-agent-sdk'
 import { Logger } from '../../../server/utils/logger'
 import { spawnDockerClaude } from '../DockerSpawner'
 import { buildPreToolUseHook } from '../sdkToolGate'
@@ -27,6 +27,8 @@ import { claudeProcessMemoryMb, killClaudeProcess } from './claudeProcessProbe'
 import { removeStagedSkills, type StagedTurnSkills } from './claudeSkills'
 import type { ClaudeStart } from './claudeStart'
 import { TurnInput } from './turnInput'
+import { MessageReader } from './messageReader'
+import { addUsage, steerTurnFollows } from './claudeSteer'
 import { compactionOf, contextUseOfResult, contextUseOfUsage, tokensOfAssistant, type Compaction } from './claudeMemory'
 import { HARNESS_SERVER_KEY_ENV } from '@agenthix/core'
 import { issueClaudeKeyTicket, revokeClaudeKeyTicket } from '../../../server/runtime/claudeKeyTickets'
@@ -73,7 +75,7 @@ export class ClaudeProcess {
 
   private readonly input = new TurnInput()
   private readonly query: Query
-  private readonly messages: AsyncIterator<SDKMessage>
+  private readonly messages: MessageReader
   private readonly onClosed?: () => void
   private child: ChildProcess | null = null
   private exited = false
@@ -86,6 +88,14 @@ export class ClaudeProcess {
   private compactSummary: string | null = null
   private closing: Promise<void> | null = null
   private measuringMemory = false
+  /** The run whose turn is going now, once its prompt is in; null between turns (claudeSteer.ts). */
+  private turnRunId: string | null = null
+  /** The run of the last turn that got its result. */
+  private answeredRunId: string | null = null
+  /** Steers pushed into the turn going since its prompt, or since the last of its results. */
+  private steersPending = 0
+  /** Steers pushed into the turn going, in all. */
+  private steersInTurn = 0
   private readonly ticket: string | null
   /** The process's token at the model relay, pointed at each of its turns (relayTokens.ts). */
   private readonly relayToken: string | null
@@ -119,7 +129,7 @@ export class ClaudeProcess {
       ),
     }
     this.query = query({ prompt: this.input, options })
-    this.messages = this.query[Symbol.asyncIterator]()
+    this.messages = new MessageReader(this.query[Symbol.asyncIterator]())
   }
 
   /** Neither ended nor closing: it can take a turn. */
@@ -184,6 +194,8 @@ export class ClaudeProcess {
     let gaveUp: string | undefined
     const compactions: Compaction[] = []
     let lastTokens: number | null = null
+    // The usage of the run's earlier turns, when a steer was answered as one of the process's own.
+    let carriedUsage: Extract<RunEvent, { type: 'status' }>['usage']
     this.compactSummary = null
     this.gate = buildPreToolUseHook(context, { skillsDir: this.skills?.visibleDir ?? null, skillNames: this.skills?.names ?? [] })
     if (this.relayToken) pointRelayToken(this.relayToken, context.runId, turnModelCredentials(context), context.billingProfileId ?? null, context.features)
@@ -191,6 +203,9 @@ export class ClaudeProcess {
     signal?.addEventListener('abort', onAbort, { once: true })
     try {
       this.input.push(context.prompt)
+      this.turnRunId = context.runId
+      this.steersPending = 0
+      this.steersInTurn = 0
       if (signal?.aborted) onAbort()
       for (;;) {
         const next = await this.messages.next()
@@ -216,14 +231,29 @@ export class ClaudeProcess {
           continue
         }
         if (msg.type === 'result') {
+          // A steer the turn did not read is answered as a turn of the process's own: more of this run (claudeSteer.ts).
+          if (this.steersPending > 0) {
+            const follows = !gaveUp && !signal?.aborted && await steerTurnFollows(this.messages, () => this.steersPending)
+            const answered = resultEventOf(msg, reportedModel ?? context.model, sdkSessionId)
+            if (follows && answered.type === 'status' && answered.status === 'completed') {
+              this.steersPending = 0
+              carriedUsage = addUsage(carriedUsage, answered.usage)
+              continue
+            }
+            // Read in the turn, or not followed here: a turn the process might still start is never the next run's.
+            this.replaceBeforeNextTurn = true
+          }
+          this.turnRunId = null
+          this.answeredRunId = context.runId
           finished = true
           this.servedTurn = true
           // A turn the CLI answered itself would otherwise end with nothing said.
           const localAnswer = streamed ? undefined : localAnswerOf(msg)
           if (localAnswer) yield { type: 'text_delta', textDelta: localAnswer }
+          const answered = resultEventOf(msg, reportedModel ?? context.model, sdkSessionId)
           const event: RunEvent = gaveUp
             ? { type: 'status', status: 'failed', error: gaveUp }
-            : resultEventOf(msg, reportedModel ?? context.model, sdkSessionId)
+            : answered.type === 'status' && carriedUsage ? { ...answered, usage: addUsage(carriedUsage, answered.usage) } : answered
           if (event.type === 'status' && event.status === 'failed' && !signal?.aborted) this.replaceBeforeNextTurn = true
           for (const c of compactions) {
             yield { type: 'compacted', trigger: c.trigger, summary: this.takeCompactSummary(), tokensBefore: c.tokensBefore }
@@ -242,13 +272,28 @@ export class ClaudeProcess {
       this.markExited()
       throw err
     } finally {
+      this.turnRunId = null
       signal?.removeEventListener('abort', onAbort)
       if (!finished && this.alive) await this.settleUnfinishedTurn()
+      // A steer still queued could start a turn of its own after a stopped one: that process is not kept.
+      if ((!finished || signal?.aborted) && this.steersInTurn > 0 && this.alive) await this.close()
       if (this.relayToken) clearRelayTurn(this.relayToken, context.runId)
       this.gate = null
       if (finished) this.measureMemoryInBackground()
     }
   }
+
+  /** Pushes a steer into this run's turn, when that turn is going in this process now (claudeSteer.ts). */
+  steer(runId: string, text: string, uuid: string): boolean {
+    if (!this.alive || this.turnRunId !== runId) return false
+    this.input.pushSteer(text, uuid)
+    this.steersPending++
+    this.steersInTurn++
+    return true
+  }
+
+  /** Whether this run's turn has had its result in this process. */
+  answeredRun(runId: string): boolean { return this.answeredRunId === runId }
 
   /**
    * Ends the process: its input closes and the CLI exits. Anything still there

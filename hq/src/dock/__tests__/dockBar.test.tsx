@@ -20,6 +20,7 @@ const h = vi.hoisted(() => ({
   intervals: [] as unknown[],
   listed: [] as { args: Record<string, unknown> }[],
 }))
+vi.mock('../../conversations/hooks/useProjectConversations', async () => (await import('./dockFakes')).projectConversationsModule)
 vi.mock('../useConversationInbox', async () => (await import('./dockFakes')).inboxModule)
 vi.mock('../useMarkShownRead', async () => (await import('./dockFakes')).markModule)
 vi.mock('../pinnedPlaces', async (orig) => (await import('./dockFakes')).pinnedModule(await orig()))
@@ -77,9 +78,10 @@ vi.mock('wasp/client/operations', () => {
     WEB: { id: 'p2', key: 'WEB', name: 'Website', personalOwnerId: null },
   }
   return {
+  getFeatures: 'getFeatures',
     getDemoInfo: 'getDemoInfo',
     getConversation, getProject, getTask, getProjectByKey, getProjects, getConversations, getConversationActivity,
-    getPins, getConversationAgentChoices,
+    getPins, getConversationAgentChoices, getStartDefaults: 'getStartDefaults',
     getLastWrittenConversation: async () => null,
     useQuery: (fn: unknown, args: Record<string, string> | undefined, opts?: { enabled?: boolean; refetchInterval?: unknown }) => {
       if (opts?.enabled === false) return { data: undefined }
@@ -305,9 +307,9 @@ describe('pinned places in the bar', () => {
     expect(within(layer).getAllByTestId('inbox-row')[0].textContent).toContain('Kernel · needs your okay')
     expect(within(layer).getByRole('link', { name: /Open project/ }).getAttribute('href')).toBe('/projects/AGX')
     fireEvent.click(within(layer).getByRole('button', { name: /New conversation here/ }))
-    expect(screen.getByRole('dialog', { name: 'New conversation' })).toBeTruthy()
+    expect(within(screen.getByTestId('dock-draft')).getByTestId('new-box')).toBeTruthy()
     expect(box().dataset).toMatchObject({ home: 'PROJECT', project: 'p1' })
-    fireEvent.click(screen.getByTestId('dock-scrim'))
+    fireEvent.click(within(screen.getByTestId('dock-draft')).getByRole('button', { name: 'Cancel' }))
     fireEvent.click(screen.getAllByTestId('dock-place-tile')[1])
     fireEvent.click(within(screen.getByRole('dialog', { name: 'Agenthix' })).getAllByTestId('inbox-row')[0])
     await waitFor(() => expect(here()).toBe('/tasks?c=c5'))
