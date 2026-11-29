@@ -65,6 +65,27 @@ Losing data is never yours to decide alone. So:
 - **`wasp db migrate-dev --help` is not a help flag.** Wasp passes it through, so the command starts a real migration and then blocks. `npx wasp db` with no command prints the database commands and their flags instead.
 - `npx prisma migrate deploy` is **not** a substitute. It only applies migration files that already exist; it never generates one, so against an un-migrated schema change it reports nothing to do and exits cleanly — success-looking, and wrong.
 
+## One migration per app per unit
+
+A branch may make as many migrations as its work needs while it is open. **It lands on `main` with at most one per
+app**: squash them in the regroup before the merge, so a fault in a migration points at one unit and its commit,
+and steps that a later step undid within the unit never reach `main`.
+
+- **Never squash a migration an installation outside the maintainers' control has applied** — anything in a published
+  release or pre-release. Its name is recorded in that installation's `_prisma_migrations`; renamed or folded, the
+  next upgrade applies it again and fails. Migrations are not squashed per release for the same reason.
+- **Squash by joining the SQL in order** into one folder named after the unit, a `-- ──` line before each part, and
+  take the timestamp of the first. Prisma sends a migration file to Postgres in one piece, which runs it as one
+  transaction: an enum value added there (`ALTER TYPE … ADD VALUE`) can't be used later in the same file. Where a
+  unit both adds a value and uses it, that use stays a second migration — the one exception to one per app.
+- **Prove it before the merge:** apply the old migrations and the squashed one to two empty databases and compare
+  `pg_dump --schema-only` of each (only its random `\restrict` token may differ); `prisma migrate diff` from the
+  squashed database to the compiled schema is empty; the migration check passes, and still names any table dropped
+  by a commit marked breaking.
+- **A database of the maintainers' that applied the old names** — the development database, a test or walk
+  installation — is reset, or told the squashed migration is applied (`prisma migrate resolve --applied <name>`
+  after deleting the old names' rows from `_prisma_migrations`).
+
 ## The site — Prisma directly
 
 `site/` has no Wasp, so it migrates with Prisma itself, against the committed `site/schema.prisma` and `site/migrations/` — no copy is made anywhere. The scripts read `DATABASE_URL` from `site/.env.server`, and the environment wins over the file:

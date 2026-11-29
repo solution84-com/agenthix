@@ -61,13 +61,23 @@ installation, instead of walking all of it themselves.
   `LICENSING.md`.
 - **Before a merge, regroup the branch** into a few ordered commits with fixes folded into what they fix, unless its
   commits are cited somewhere; then leave them and write a clear merge message. Create a `backup/<branch>` before any
-  rebase, reset or regroup.
-- **A unit's branch merges to `main` with `--no-ff`**, so each piece of planned work lands as one merge commit with its
-  commits underneath. Fast-forward only for a branch that is genuinely one commit.
+  rebase, reset or regroup. The regroup also squashes the branch's migrations to at most one per app (the
+  `database-migrations` skill, *One migration per app per unit*).
 - **Never merge to `main` or push without the owner's explicit approval**, each time.
-- **Checks on `main`:** a pull request merges only once the *All checks passed* check passes. The owner pushes to
-  `main` without waiting for it, after the unit's regression (`testing-a-change`); when a run on such a push fails, the
-  fix is the next push. That is the only way a commit with failing checks reaches `main`.
+- **A unit lands through its own pull request, and nothing reaches `main` before *All checks passed* passes on it.**
+  The unit's branch is never merged locally; the pull request is the merge:
+  1. Close the unit on its branch: the close-out, the regroup, the full regression.
+  2. If `main` has moved, rebase the branch onto it (`git fetch`, then `git rebase origin/main`) and rerun the tests
+     for what the new commits touch.
+  3. Push the branch and open a pull request into `main`. Its title and description are public: follow
+     `writing-in-public`. A pull request's checks run on the branch merged into the current `main`, so they prove
+     the merge itself; the ruleset refuses the merge while the branch is behind `main`.
+  4. A check that fails is fixed on the branch, folded into the commit it fixes: `git commit --fixup=<commit>`, then
+     `GIT_SEQUENCE_EDITOR=: git rebase -i --autosquash origin/main`, and force-push the branch. `main` never gets a
+     commit whose only purpose is to make CI pass.
+  5. Ask "merge now?", then merge with a merge commit — `gh pr merge <n> --merge --subject "Merge <branch>: <what
+     it did>" --body <the unit's summary>` — which is the same `--no-ff` merge as merging locally: one merge commit
+     over the unit's commits. A branch of one commit is merged with `--squash`.
 - A change that also needs another repository updated is a separate commit there; there is no cross-repository commit.
 - **A push checks the text it adds.** `.githooks/pre-push` refuses a push whose added lines or commit messages match
   `.githooks/public-text-patterns` or, on a maintainer's clone, the maintainers' private pattern list. Symlink that
