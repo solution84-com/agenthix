@@ -9,7 +9,7 @@ const AVERY = { login: 'avery', id: 42, type: 'User' }
 const notFound = () => Object.assign(new Error('Not Found'), { status: 404 })
 
 /** Just enough of GitHub's REST client for the check: a repository with branches, files, comments and workflow runs. */
-function fakeGitHub({ record = null, branch = record !== null, runs = [] } = {}) {
+function fakeGitHub({ record = null, branch = record !== null, runs = [], permission = null } = {}) {
   const state = {
     branch,
     file: record === null ? null : { text: JSON.stringify(record), sha: 'sha-1' },
@@ -27,6 +27,7 @@ function fakeGitHub({ record = null, branch = record !== null, runs = [] } = {})
         if (!state.file) throw notFound()
         return { data: { content: Buffer.from(state.file.text).toString('base64'), sha: state.file.sha } }
       },
+      getCollaboratorPermissionLevel: async () => { if (!permission) throw notFound(); return { data: { permission } } },
       getBranch: async () => { if (!state.branch) throw notFound(); return { data: {} } },
       createOrUpdateFileContents: async ({ branch: b, path, sha, content }) => {
         assert.equal(b, SIGNATURES_BRANCH)
@@ -106,6 +107,21 @@ test('bots and maintainers pass without being asked', async () => {
     assert.equal(core.failed, null)
     assert.equal(state.comments.length, 0)
   }
+})
+
+test('a maintainer whose membership is private passes, and someone with read access is asked', async () => {
+  const contributor = pr({ author_association: 'CONTRIBUTOR' })
+  const maintainer = fakeGitHub({ permission: 'admin' })
+  const core = fakeCore()
+  await run({ github: maintainer.github, context: opened(contributor), core, claText: CLA })
+  assert.equal(core.failed, null)
+  assert.equal(maintainer.state.comments.length, 0)
+
+  const reader = fakeGitHub({ permission: 'read' })
+  const asked = fakeCore()
+  await run({ github: reader.github, context: opened(contributor), core: asked, claText: CLA })
+  assert.notEqual(asked.failed, null)
+  assert.equal(reader.state.comments.length, 1)
 })
 
 test('someone who agreed to this version passes', async () => {

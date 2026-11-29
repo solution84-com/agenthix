@@ -26,6 +26,7 @@ export async function run({ github, context, core, claText }) {
   const author = pr.user
 
   const exempt = exemption({ type: author.type, association: pr.author_association })
+    ?? await maintainerByPermission(where, author)
   if (exempt) {
     core.info(`${author.login} is ${exempt}, so is not asked to agree.`)
     return
@@ -139,5 +140,18 @@ async function runCheckAgain({ github, owner, repo }, headSha) {
   const latest = data.workflow_runs[0]
   if (latest && latest.status === 'completed' && latest.conclusion !== 'success') {
     await github.rest.actions.reRunWorkflow({ owner, repo, run_id: latest.id })
+  }
+}
+
+// A member whose organisation membership is private shows as a contributor in the pull request's association, so
+// their permission on the repository is asked as well.
+async function maintainerByPermission({ github, owner, repo }, author) {
+  if (author.type !== 'User') return null
+  try {
+    const { data } = await github.rest.repos.getCollaboratorPermissionLevel({ owner, repo, username: author.login })
+    return ['admin', 'maintain', 'write'].includes(data.permission) ? 'a maintainer' : null
+  } catch (error) {
+    if (error.status === 404) return null
+    throw error
   }
 }
