@@ -6,7 +6,7 @@ description: A conversation reaches its own place, the organisation's knowledge 
 # ADR-0152: A Conversation Reaches Only Its Own Place and the Places Its Person Added
 
 **Date:** 2026-10-25
-**Status:** Accepted
+**Status:** Superseded by adr-0207
 
 ## Context
 

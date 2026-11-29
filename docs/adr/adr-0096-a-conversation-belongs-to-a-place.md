@@ -27,6 +27,11 @@ and a run works in one boundary (adr-0060). Questions spanning projects are left
 
 ## Decision
 
+> ⚠️ **Superseded by adr-0208 — this section only.** Every conversation has a home, a project or its starter's own
+> space, which never decides who may join and which an admin of the conversation may change; its content is its
+> members', not one person's (adr-0209). **Still standing:** work in a project runs in that project's storage with its
+> authority.
+
 **Every conversation belongs to one place, fixed when it starts.**
 
 - **A project:** a conversation started from a project is created with the project as its primary location

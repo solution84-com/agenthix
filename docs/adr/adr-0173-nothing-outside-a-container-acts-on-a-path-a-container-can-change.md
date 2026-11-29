@@ -67,6 +67,8 @@ a workflow step), and the site must run git on repositories.
 
 ## Decision
 
+> ⚠️ **Superseded by adr-0199 — this section only.** The boundary's folder is no longer mounted whole: its `container/` subfolder is, and `main` and knowledge sit beside it, protected; read "the boundary's folder" below as `container/`. The rule itself, run staging, the open-folder walk and git only in a site-only folder all stand.
+
 **Nothing outside a container acts on a path that runs through a folder any container can write.** That covers
 Docker mounting, the site's own file work, git, and every integration.
 

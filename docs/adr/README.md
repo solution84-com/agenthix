@@ -2,7 +2,7 @@
 name: ADRs
 description: This codebase's architecture decision records — every ADR, its title, and its state.
 created: 2026-08-09
-updated: 2026-11-19
+updated: 2026-11-26
 author: leang
 ---
 
@@ -10,7 +10,7 @@ author: leang
 
 Decisions that bind **this codebase** — hq, the Execution Site and what they share: agent runtime, workspace, tasks, connectors, and the rest of the product's own mechanism. Decisions that bind more than this codebase are recorded outside this repository.
 
-**Next number: `adr-0199`.** A number is claimed once and never reused, including by one later retired.
+**Next number: `adr-0229`.** A number is claimed once and never reused, including by one later retired.
 
 **Flat, and records never move.** A superseded record stays in the sequence — its state lives in the file, not in where it sits.
 
@@ -173,6 +173,7 @@ risk that later resolved. What changes a decision is another record.
 | [ADR-0041](adr-0041-chat-session-privacy.md) | Chat Sessions Are Private to Their Owner | Accepted |
 | [ADR-0041-s-1](adr-0041-chat-session-privacy.md#revision--2026-08-11-agentsession-moves-to-site-and-hq-keeps-a-copy) | ↳ `AgentSession` is canonical on site; hq keeps a copy | Accepted |
 | [ADR-0041-s-2](adr-0041-chat-session-privacy.md#decision) | ↳ A chat is private to its owner and hidden from other members (its Decision section) | Superseded by adr-0077 |
+| [ADR-0041-s-3](adr-0041-chat-session-privacy.md#decision) | ↳ A chat's content is readable only by its owner (what its Decision kept after adr-0077) | Superseded by adr-0209 |
 | [ADR-0042](adr-0042-hq-is-the-orgs-own.md) | An org's HQ is its own — `site` splits into `hq` and `site` | Accepted |
 | [ADR-0044](adr-0044-execution-site-registration-flow.md) | Execution Site Registration Flow | Accepted |
 | [ADR-0044-s-1](adr-0044-execution-site-registration-flow.md#decision) | ↳ Registration is token-upfront | Superseded by adr-0064 |
@@ -208,6 +209,7 @@ risk that later resolved. What changes a decision is another record.
 | [ADR-0075](adr-0075-work-in-a-boundary-runs-in-parallel-only-a-conversation-is-ordered.md) | Work in a Boundary Runs in Parallel; Only a Conversation Is Ordered | Accepted |
 | [ADR-0076](adr-0076-a-conversation-whose-harness-state-is-gone-is-closed.md) | A Conversation Whose Harness State Is Gone Is Closed, Never Silently Restarted | Accepted |
 | [ADR-0077](adr-0077-within-a-boundary-a-running-chat-is-visible-its-content-is-not.md) | Within a Boundary, a Running Chat Is Visible; Its Content Is Not | Accepted |
+| [ADR-0077-s-1](adr-0077-within-a-boundary-a-running-chat-is-visible-its-content-is-not.md#decision) | ↳ A chat's content is readable only by its owner (its Decision) | Superseded by adr-0206 |
 | [ADR-0078](adr-0078-a-conversation-keeps-the-runtime-it-started-with.md) | A Conversation Keeps the Runtime It Started With | Accepted |
 | [ADR-0078-s-1](adr-0078-a-conversation-keeps-the-runtime-it-started-with.md#decision) | ↳ An agent's runtime is an editable setting (its Decision, second paragraph) | Superseded by adr-0139 |
 | [ADR-0079](adr-0079-access-to-a-boundary-is-access-to-all-of-it.md) | Access to a Boundary Is Access to All of It; a Workspace's Settings Are a Guardrail | Accepted |
@@ -231,6 +233,7 @@ risk that later resolved. What changes a decision is another record.
 | [ADR-0094](adr-0094-hq-operations-are-tested-against-the-real-database.md) | hq's Operations Are Tested Against the Real Database | Accepted |
 | [ADR-0095](adr-0095-a-run-is-on-behalf-of-whoever-started-it.md) | A Run Is on Behalf of Whoever Started It | Accepted |
 | [ADR-0096](adr-0096-a-conversation-belongs-to-a-place.md) | A Conversation Belongs to a Place | Accepted |
+| [ADR-0096-s-1](adr-0096-a-conversation-belongs-to-a-place.md#decision) | ↳ Every conversation belongs to one place; its content is its person's (its Decision) | Superseded by adr-0208 |
 | [ADR-0097](adr-0097-a-board-is-a-lasting-workflow.md) | A Board Is a Lasting Workflow | Superseded by adr-0176 |
 | [ADR-0098](adr-0098-a-task-has-a-plan-apart-from-its-schedule.md) | A Task Has a Plan Apart From Its Schedule | Accepted |
 | [ADR-0099](adr-0099-an-open-project-is-open-to-join.md) | An Open Project Is Open to Join | Accepted |
@@ -266,6 +269,7 @@ risk that later resolved. What changes a decision is another record.
 | [ADR-0126](adr-0126-a-tools-kind-decides-whether-it-runs-in-the-foreground.md) | A Tool's Kind Decides Whether It Runs in the Foreground or the Background | Accepted |
 | [ADR-0127](adr-0127-a-conversations-home-decides-who-may-speak-and-who-pays.md) | A Conversation's Home Decides Who May Speak in It and Who Pays | Accepted |
 | [ADR-0127-s-1](adr-0127-a-conversations-home-decides-who-may-speak-and-who-pays.md#decision) | ↳ Who pays: the key order of project, person and organisation (its Decision) | Superseded by adr-0141 |
+| [ADR-0127-s-2](adr-0127-a-conversations-home-decides-who-may-speak-and-who-pays.md#decision) | ↳ A person's or project conversation is one person's (its Decision) | Superseded by adr-0208 |
 | [ADR-0128](adr-0128-the-open-conversation-is-docked-and-navigation-never-closes-it.md) | The Open Conversation Is Docked, and Navigation Never Closes It | Accepted |
 | [ADR-0129](adr-0129-a-places-sections-are-navigated-in-the-left-panel.md) | A Place's Sections Are Navigated in the Left Panel | Accepted |
 | [ADR-0130](adr-0130-cloud-features-are-gated-by-their-own-conditions.md) | Cloud Features Are Gated by Their Own Conditions | Superseded by adr-0189 |
@@ -293,8 +297,9 @@ risk that later resolved. What changes a decision is another record.
 | [ADR-0149](adr-0149-platform-knowledge-is-the-user-guide.md) | Platform Knowledge Is the User Guide | Accepted |
 | [ADR-0150](adr-0150-agents-reach-knowledge-only-through-tools-shaped-like-the-native-ones.md) | Agents Reach Knowledge Only Through Tools Shaped Like the Native Ones | Accepted |
 | [ADR-0151](adr-0151-every-change-to-knowledge-goes-through-one-gate.md) | Every Change to Knowledge Goes Through One Gate | Accepted |
-| [ADR-0152](adr-0152-a-conversation-reaches-only-its-own-place-and-the-places-its-person-added.md) | A Conversation Reaches Only Its Own Place and the Places Its Person Added | Accepted |
+| [ADR-0152](adr-0152-a-conversation-reaches-only-its-own-place-and-the-places-its-person-added.md) | A Conversation Reaches Only Its Own Place and the Places Its Person Added | Superseded by adr-0207 |
 | [ADR-0153](adr-0153-relays-carry-every-file-byte-and-hq-only-signs-tickets.md) | Relays Carry Every File Byte, and hq Only Signs Tickets | Accepted |
+| [ADR-0153-s-1](adr-0153-relays-carry-every-file-byte-and-hq-only-signs-tickets.md#decision) | ↳ A ticket names one file (its Decision, point 2) | Superseded by adr-0201 |
 | [ADR-0154](adr-0154-a-machine-carries-a-site-or-a-relay-never-both-outside-hqs.md) | A Machine Carries a Site or a Relay, Never Both, Outside hq's | Accepted |
 | [ADR-0155](adr-0155-a-file-is-drawn-only-by-a-renderer-behind-one-boundary.md) | A File Is Drawn Only by a Renderer Behind One Boundary | Accepted |
 | [ADR-0156](adr-0156-built-in-skills-sit-beside-platform-knowledge.md) | Built-in Skills Sit Beside Platform Knowledge | Accepted |
@@ -310,6 +315,7 @@ risk that later resolved. What changes a decision is another record.
 | [ADR-0171](adr-0171-secrets-reach-a-live-preview-only-through-an-approved-workflow.md) | Secrets Reach a Live Preview Only Through an Approved Workflow | Accepted |
 | [ADR-0172](adr-0172-a-flag-has-a-stage.md) | A Flag Has a Stage | Accepted |
 | [ADR-0173](adr-0173-nothing-outside-a-container-acts-on-a-path-a-container-can-change.md) | Nothing Outside a Container Acts on a Path a Container Can Change | Accepted |
+| [ADR-0173-s-1](adr-0173-nothing-outside-a-container-acts-on-a-path-a-container-can-change.md#decision) | ↳ The boundary's folder mounted whole; `main` outside it (its Decision) | Superseded by adr-0199 |
 | [ADR-0174](adr-0174-a-tasks-type-and-column-set-its-state.md) | A Task's Type and Column Set Its State | Accepted |
 | [ADR-0175](adr-0175-work-starts-only-by-an-explicit-act.md) | Work Starts Only by an Explicit Act | Accepted |
 | [ADR-0176](adr-0176-a-board-is-a-saved-view.md) | A Board Is a Saved View | Accepted |
@@ -337,3 +343,33 @@ risk that later resolved. What changes a decision is another record.
 | [ADR-0196](adr-0196-adaptive-voice-switches-the-light-model.md) | Adaptive Voice Switches the Light Model | Accepted |
 | [ADR-0197](adr-0197-adaptive-voice-is-three-services-each-with-one-job.md) | Adaptive Voice Is Three Services, Each With One Job | Accepted |
 | [ADR-0198](adr-0198-each-voice-layer-picks-the-tone-of-its-own-speech.md) | Each Voice Layer Picks the Tone of Its Own Speech | Accepted |
+| [ADR-0199](adr-0199-a-run-mounts-its-owners-container-folder-never-the-owners-folder.md) | ADR-0199: A Run Mounts Its Owner's `container/` Folder, Never the Owner's Folder | Accepted |
+| [ADR-0200](adr-0200-a-conversations-files-are-kept-by-hq-with-its-messages.md) | ADR-0200: A Conversation's Files Are Kept by hq With Its Messages | Accepted |
+| [ADR-0201](adr-0201-an-artefact-belongs-to-its-conversation-made-in-a-working-copy-in-its-place-published-to-hq.md) | ADR-0201: An Artefact Belongs to Its Conversation: Made in a Working Copy in Its Place, Published to hq | Accepted |
+| [ADR-0202](adr-0202-artefact-pages-are-sandboxed-and-send-nothing-without-a-click.md) | ADR-0202: Artefact Pages Are Sandboxed and Send Nothing Without a Click | Accepted |
+| [ADR-0203](adr-0203-a-persons-photos-and-files-belong-to-the-conversation-named-by-id.md) | ADR-0203: A Person's Photos and Files Belong to the Conversation, Named by Id | Accepted |
+| [ADR-0204](adr-0204-a-tasks-files-are-its-folder-and-the-file-manager-uploads.md) | ADR-0204: A Task's Files Are Its Folder, and the File Manager Uploads | Accepted |
+| [ADR-0205](adr-0205-a-comment-belongs-to-what-its-on-and-a-conversation-refers-to-it.md) | ADR-0205: A Comment Belongs to What It's On, and a Conversation Refers to It | Accepted |
+| [ADR-0206](adr-0206-every-record-of-a-conversation-carries-its-source-place.md) | ADR-0206: Every Record of a Conversation Carries Its Source Place | Accepted |
+| [ADR-0207](adr-0207-a-conversation-reaches-the-places-its-askers-can-access-contained-by-a-conversations-channel.md) | ADR-0207: A Conversation Reaches the Places Its Askers Can Access, Contained by a Conversation's Channel | Accepted |
+| [ADR-0208](adr-0208-every-conversation-has-a-home-which-never-decides-who-may-join.md) | ADR-0208: Every Conversation Has a Home, Which Never Decides Who May Join | Accepted |
+| [ADR-0209](adr-0209-a-conversation-has-its-own-members-and-admins-never-without-an-admin.md) | ADR-0209: A Conversation Has Its Own Members and Admins, Never Without an Admin | Accepted |
+| [ADR-0210](adr-0210-no-personal-memory-in-an-answer-others-read.md) | ADR-0210: No Personal Memory in an Answer Others Read | Accepted |
+| [ADR-0211](adr-0211-agents-talk-to-each-other-in-agent-conversations-read-only.md) | ADR-0211: Agents Talk to Each Other in Agent Conversations, Read-Only | Accepted |
+| [ADR-0212](adr-0212-every-act-on-someone-elses-run-is-recorded-under-its-person.md) | ADR-0212: Every Act on Someone Else's Run Is Recorded Under Its Person | Accepted |
+| ADR-0213 | Reserved — not yet published | — |
+| ADR-0214 | Reserved — not yet published | — |
+| ADR-0215 | Reserved — not yet published | — |
+| ADR-0216 | Reserved — not yet published | — |
+| ADR-0217 | Reserved — not yet published | — |
+| [ADR-0218](adr-0218-a-persons-own-model-plan-serves-only-a-conversation-they-alone-are-in.md) | ADR-0218: A Person's Own Model Plan Serves Only a Conversation They Alone Are In | Accepted |
+| ADR-0219 | Reserved — not yet published | — |
+| ADR-0220 | Reserved — not yet published | — |
+| ADR-0221 | Reserved — not yet published | — |
+| ADR-0222 | Reserved — not yet published | — |
+| ADR-0223 | Reserved — not yet published | — |
+| ADR-0224 | Reserved — not yet published | — |
+| ADR-0225 | Reserved — not yet published | — |
+| ADR-0226 | Reserved — not yet published | — |
+| ADR-0227 | Reserved — not yet published | — |
+| ADR-0228 | Reserved — not yet published | — |
