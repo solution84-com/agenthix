@@ -2,7 +2,7 @@
 // assigned to that agent, and a conversation in the project whose turn answers the person. Each test file mocks
 // `wasp/server`, the task runner and the mailbox itself.
 import { prisma } from '../../../../test/db'
-import { createAgent, createProject, createTestTask, createUserWithRole, joinProjectAs } from '../../../../test/factories'
+import { createAgent, createProject, createTestTask, createUserWithRole, joinProjectAs, withOpener } from '../../../../test/factories'
 import { turnCapability } from '../../../../server/controlplane/__tests__/turnFixtures'
 import type { TurnCapability } from '../../../contract'
 
@@ -49,7 +49,7 @@ export async function taskWorld(): Promise<TaskWorld> {
     },
   })
   const conversation = await prisma.conversation.create({
-    data: { home: 'PROJECT', projectId: project.id, openedById: person.id, agentId: agent.id },
+    data: withOpener({ home: 'PROJECT', projectId: project.id, openedById: person.id, agentId: agent.id }),
   })
   const capability = turnCapability({
     conversationId: conversation.id, home: 'PROJECT', projectId: project.id, actingUserId: person.id, agentId: agent.id,

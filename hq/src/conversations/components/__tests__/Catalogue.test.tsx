@@ -11,7 +11,7 @@ vi.mock('../../../shared/components/AuthedAgentAvatar', () => ({ AuthedAgentAvat
 vi.mock('../../../shared/components/MarkdownMessage', () => ({ MarkdownMessage: ({ content }: { content: string }) => <p>{content}</p> }))
 
 import { MessageItem } from '../MessageItem'
-import type { WorkContext } from '../WorkContext'
+import { writersById, type WorkContext } from '../WorkContext'
 
 afterEach(cleanup)
 
@@ -36,6 +36,22 @@ describe('a reply in a task\'s thread after the task changed hands @SC-976', () 
     cleanup()
     draw(msg({ agentId: 'a1' }), work({ agentsById: { a0: ada, a1: agent } }))
     expect(screen.getByText('Kernel')).toBeTruthy()
+  })
+})
+
+describe('an answer in an agent conversation', () => {
+  it('is named by the agent that gave it, not the conversation’s agent, from the agents the view says wrote in it', () => {
+    const architect = { id: 'a2', name: 'Architect', handle: 'architect', avatarUrl: null }
+    // Kernel leads the agent conversation; Architect answered in it. No turn: each message is its own block.
+    draw(msg({ agentId: 'a2', turnId: null }), work({ agentsById: writersById(undefined, { agents: [agent, architect] }) }))
+    expect(screen.getByText('Architect')).toBeTruthy()
+    expect(screen.queryByText('Kernel')).toBeNull()
+  })
+
+  it('a thread given its own agents keeps them; a view that names none adds none', () => {
+    const given = { a0: { id: 'a0', name: 'Ada', handle: 'ada', avatarUrl: null } }
+    expect(writersById(given, { agents: [agent] })).toBe(given)
+    expect(writersById(undefined, {})).toBeUndefined()
   })
 })
 
@@ -85,10 +101,20 @@ describe('whose message it is @SC-978', () => {
   const person = (authorId: string) => msg({ role: 'PERSON', agentId: null, authorId })
   const two = [{ id: 'u1', name: 'Avery', avatarUrl: null }, { id: 'u2', name: 'Sam', avatarUrl: null }]
 
-  it('shows no author while only one person has spoken', () => {
+  it('names another person\'s message on its own side while only they have spoken, never as the viewer\'s', () => {
     draw(person('u2'), work({ people: [two[1]!] }))
-    expect(screen.getByTestId('person-message').textContent).toContain('You')
-    expect(screen.queryByText('Sam')).toBeNull()
+    const bubble = screen.getByTestId('person-message')
+    expect(bubble.textContent).toContain('Sam')
+    expect(bubble.textContent).not.toContain('You')
+    expect(bubble.className).toContain('justify-start')
+  })
+
+  it('keeps the viewer\'s own message as You in a conversation of one person', () => {
+    draw(person('u1'), work({ people: [two[0]!] }))
+    const bubble = screen.getByTestId('person-message')
+    expect(bubble.textContent).toContain('You')
+    expect(bubble.textContent).not.toContain('Avery')
+    expect(bubble.className).toContain('justify-end')
   })
 
   it('names another person once more than one has spoken, and keeps the viewer\'s own as You', () => {

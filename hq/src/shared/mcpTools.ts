@@ -20,7 +20,7 @@
  * Runtime adapters are responsible for translating to their own naming scheme.
  */
 import {
-  COMMIT_TOOL_NAME, LIST_APPS_TOOL, MERGE_TOOL_NAME, PROPOSE_SKILL_TOOL, RELOAD_VIEW_TOOL, SET_AUTO_RELOAD_TOOL, START_APP_TOOL,
+  ATTACHMENT_COPY_TOOL, COMMIT_TOOL_NAME, LIST_APPS_TOOL, MERGE_TOOL_NAME, PROPOSE_SKILL_TOOL, RELOAD_VIEW_TOOL, SET_AUTO_RELOAD_TOOL, START_APP_TOOL,
   STOP_APP_TOOL, UPDATE_TOOL_NAME, WORKFLOW_TOOL_NAMES,
 } from '@agenthix/core'
 import { ALL_RUNTIME_TOOL_NAMES } from './runtimeTools'
@@ -88,6 +88,8 @@ export const SYSTEM_MCP_TOOLS = {
     LIST_ACTIVE_RUNS: 'list_active_runs',
     /** A run states what it achieved, at its end (workers and results spec, Results). */
     SET_RESULT:       'set_result',
+    /** A task's run asks another agent, read-only, in an agent conversation (the unit's agent conversations spec). */
+    ASK_AGENT:        'ask_agent',
   },
 
   /**
@@ -176,6 +178,14 @@ export const SYSTEM_MCP_TOOLS = {
   },
 
   /**
+   * A conversation's attachments (attachments spec section 6): copying one into the run's own place, its only tool on
+   * one. Always injected: hq reaches only the calling worker's conversation and place.
+   */
+  ATTACHMENT: {
+    ATTACHMENT_COPY: ATTACHMENT_COPY_TOOL,
+  },
+
+  /**
    * The lead asking the person to add a place to its conversation (agent knowledge spec, part 4): the lead's own
    * conversation tool (conversations/placesSuggest.ts), never a run's, so in no access tier below.
    */
@@ -222,12 +232,14 @@ export const ALWAYS_INJECTED_MCP_TOOLS: string[] = [
   SYSTEM_MCP_TOOLS.TASK.ADD_COMMENT,
   SYSTEM_MCP_TOOLS.TASK.RUN_TASK,
   SYSTEM_MCP_TOOLS.RUN.SET_RESULT,
+  SYSTEM_MCP_TOOLS.RUN.ASK_AGENT,
   SYSTEM_MCP_TOOLS.MEMORY.REMEMBER,
   SYSTEM_MCP_TOOLS.MEMORY.FORGET,
   SYSTEM_MCP_TOOLS.MEMORY.RECALL,
   ...Object.values(SYSTEM_MCP_TOOLS.WORKFLOW),
   ...Object.values(SYSTEM_MCP_TOOLS.KNOWLEDGE),
   ...Object.values(SYSTEM_MCP_TOOLS.SKILL),
+  ...Object.values(SYSTEM_MCP_TOOLS.ATTACHMENT),
 ]
 
 /** Included by default when allowedTools is null. */

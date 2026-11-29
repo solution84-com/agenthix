@@ -44,9 +44,9 @@ const author = { name: 'Kernel', email: 'kernel@agents.hq.example' }
 const person = { name: 'Mia', email: 'mia@people.hq.example' }
 const codeWork = { workspace, copyId: COPY_A, branch: 'add-login-page', main: 'main', behindMain: 0, otherBranches: [], author, onBehalfOf: person }
 const boundary = { ownerType: 'project', ownerId: 'p1' }
-const ws = () => path.join(root, 'projects', 'p1', 'workspaces', 'w1')
-const main = () => path.join(root, 'code', 'projects', 'p1', 'w1')
-const copy = () => path.join(root, 'projects', 'p1', 'clones', COPY_A)
+const ws = () => path.join(root, 'projects', 'p1', 'container', 'workspaces', 'w1')
+const main = () => path.join(root, 'projects', 'p1', 'code', 'w1')
+const copy = () => path.join(root, 'projects', 'p1', 'container', 'clones', COPY_A)
 
 beforeEach(async () => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'code-work-run-'))

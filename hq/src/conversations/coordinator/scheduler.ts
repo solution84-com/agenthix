@@ -9,7 +9,7 @@ import { prisma } from 'wasp/server'
 import { WAIT_LIMIT_MS } from '../../shared/conversations/protocol'
 import { Logger } from '../../server/utils/logger'
 import { appendMessage, toMessageView, updateMessage } from '../store/messages'
-import { fixTalkingAccess, resolveTalking } from '../access/talkingModel'
+import { choiceLabel, fixTalkingAccess, resolveTalking } from '../access/talkingModel'
 import { reportCall } from '../../routing/resolver'
 import { mintTurnCapability } from '../tools/mintTurnCapability'
 import { toolAdapter } from '../tools/toolAdapter'
@@ -22,19 +22,22 @@ import { releaseLock, renewLock, TURN_RENEW_MS } from './lock'
 import { mailbox } from './mailbox'
 import { runTurn, type OperationLine, type StopReason, type TurnDeps } from './turn'
 import { requestStop, turnRecord } from './turnRecord'
-import { openJson, openText } from '../sealing'
+import { openText } from '../sealing'
 import { outstandingOperations } from '../work/settle'
 import { setTaskStart } from '../work/tasks/taskOperations'
 import { boundaryName, continuationCheck } from './continuationChecks'
 import { notifyAfterCardTurn } from './notify'
 import { listeningTurnVoice } from '../voice/listening/turnHooks'
-import { dropLostPlaces } from '../places'
 import { compactAtStart, ledger } from '../long'
 import { personTimezone } from '../../server/controlplane/personTimezone'
 import type { BackgroundSources } from './moveToBackground'
 import { clockNote } from './clock'
 import { titleFrom, titleRequest } from './titling'
 import { picturesFor } from '../shared/turnPicturesFor'
+import { partFilter, WHOLE } from '../members/parts'
+import { answeringFor } from '../answering/answering'
+import { picksArePersonal } from '../answering/personPick'
+import { titleSources } from './titleSources'
 
 const logger = new Logger('ConversationCoordinator')
 
@@ -85,12 +88,9 @@ export const turnDeps: TurnDeps = {
   tools: toolAdapter,
   resolveAccess: resolveTalking,
   fixTalkingAccess,
-  // Every turn starts with the conversation's places re-checked: one its person can no longer open drops out (adr-0152).
-  async mint(input) {
-    await dropLostPlaces(input.conversation.id)
-    return mintTurnCapability(input)
-  },
+  mint: mintTurnCapability,
   context: assembleContext,
+  part: partFilter,
   appendMessage,
   updateMessage,
   async hasOperationStarted(operationId) {
@@ -98,15 +98,12 @@ export const turnDeps: TurnDeps = {
     return row !== null
   },
   operationLine,
-  async titleConversation(conversationId, access, reply) {
-    const row = await prisma.conversation.findUnique({ where: { id: conversationId }, select: { title: true } })
+  async titleConversation(conversationId, access, reply, turnId) {
+    const row = await prisma.conversation.findUnique({ where: { id: conversationId }, select: { title: true, home: true } })
     if (!row || row.title) return
-    const first = await prisma.conversationMessage.findFirst({
-      where: { conversationId, role: 'PERSON', kind: 'TEXT' }, orderBy: { seq: 'asc' }, select: { body: true },
-    })
-    if (!first) return
-    const ask = openJson<{ text: string }>(first.body).text
-    const answer = await turnDeps.model.complete(titleRequest({ access, ask, reply, conversationId, signal: AbortSignal.timeout(TITLE_WAIT_MS) }))
+    const from = await titleSources({ id: conversationId, home: row.home }, reply, turnId)
+    if (!from) return
+    const answer = await turnDeps.model.complete(titleRequest({ access, ...from, conversationId, signal: AbortSignal.timeout(TITLE_WAIT_MS) }))
     const title = titleFrom(answer.text)
     if (title) await prisma.conversation.updateMany({ where: { id: conversationId, title: null }, data: { title } })
   },
@@ -128,6 +125,8 @@ export const turnDeps: TurnDeps = {
   compactAtStart,
   ledger,
   pictures: picturesFor,
+  // Every answer shows the model that wrote it, in a shared conversation (collaboration, *Which model answers*).
+  answerModel: async (conversation, access) => (await picksArePersonal(conversation)) ? choiceLabel({ providerId: access.providerId, model: access.model }) : null,
 }
 
 async function announceTaken(claimed: ClaimedTurn): Promise<void> {
@@ -149,7 +148,15 @@ async function runClaimed(claimed: ClaimedTurn, deps: TurnDeps): Promise<void> {
   renew.unref()
   let outcome: Awaited<ReturnType<typeof runTurn>> | null = null
   try {
-    outcome = await runTurn(deps, { claimed, signal, onText: text => { entry.text = text }, onSteps: live => { entry.steps = live } })
+    // Who answers (answering/): the agent it runs as, or nobody, and then nothing is said.
+    // A fault deciding never leaves the message unanswered: the conversation's agent answers, as before.
+    const answering = await answeringFor(claimed, { ...deps, part: (c, channelId) => deps.part?.(c, channelId) ?? Promise.resolve(WHOLE) })
+      .catch((err: unknown) => {
+        logger.error(`Could not decide who answers turn ${turnId}`, err)
+        return { kind: 'answer' as const, claimed }
+      })
+    outcome = answering.kind === 'none' ? answering.outcome
+      : await runTurn(deps, { claimed: answering.claimed, signal, onText: text => { entry.text = text }, onSteps: live => { entry.steps = live } })
   } finally {
     clearInterval(renew)
     endLive(conversationId, turnId)

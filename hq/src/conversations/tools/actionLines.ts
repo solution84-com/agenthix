@@ -14,8 +14,10 @@ import type { AppendMessage, TurnCapability } from '../contract'
 import { appendMessage } from '../store/messages'
 import { conversationEvents } from '../coordinator/events'
 import { toolCallTitle } from './turnTools'
+import { projectPlace } from '../sourcePlaces'
 
-export interface TaskFacts { id: string; key: string; title: string }
+/** `projectId`: the task's project, a place the line's words come from (adr-0206). */
+export interface TaskFacts { id: string; key: string; title: string; projectId?: string }
 
 export interface ActionLineDeps {
   taskOf: (taskId: string) => Promise<TaskFacts | null>
@@ -99,7 +101,8 @@ const asRecord = (v: unknown): Args => (v !== null && typeof v === 'object' && !
 
 export interface ActionWriter {
   /** `taskBefore`: a task as it stood before the call, for a call that removes it. */
-  write(capability: TurnCapability, toolName: string, args: unknown, result: unknown, taskBefore?: TaskFacts | null): Promise<void>
+  /** `places`: the source places of the call the line tells of (adr-0206); the line carries them, and its task's project. */
+  write(capability: TurnCapability, toolName: string, args: unknown, result: unknown, taskBefore?: TaskFacts | null, places?: readonly string[]): Promise<void>
   /** The task a call is about, read before it runs when the call will remove it. */
   before(toolName: string, args: unknown): Promise<TaskFacts | null>
 }
@@ -119,7 +122,7 @@ export function createActionWriter(deps: ActionLineDeps): ActionWriter {
       const id = str(asRecord(args).taskId)
       return id ? deps.taskOf(id) : null
     },
-    async write(capability, toolName, rawArgs, rawResult, taskBefore = null) {
+    async write(capability, toolName, rawArgs, rawResult, taskBefore = null, places = []) {
       if (!writesLine(toolName)) return
       const args = asRecord(rawArgs)
       const result = asRecord(rawResult)
@@ -128,7 +131,8 @@ export function createActionWriter(deps: ActionLineDeps): ActionWriter {
       const task = taskBefore ?? (taskId ? await deps.taskOf(taskId) : null)
       const draft = actionDraft(toolName, args, result, task)
       if (toolName === 'remember') draft.text = `${(await deps.agentName(capability.agentId)) ?? 'The agent'} ${draft.text}`
-      const common = { conversationId: capability.conversationId, role: 'AGENT' as const, agentId: capability.agentId, turnId: capability.turnId }
+      const alsoFrom = [...places, ...(task?.projectId ? [projectPlace(task.projectId)] : [])]
+      const common = { conversationId: capability.conversationId, role: 'AGENT' as const, agentId: capability.agentId, turnId: capability.turnId, alsoFrom }
       const body: ActionBody = { text: draft.text, toolName, ...(draft.target ? { target: draft.target } : {}) }
       const line = await deps.append({ ...common, kind: 'ACTION', body })
       deps.emit(capability.conversationId, line.message)
@@ -142,8 +146,8 @@ export function createActionWriter(deps: ActionLineDeps): ActionWriter {
 }
 
 async function taskFacts(id: string): Promise<TaskFacts | null> {
-  const task = await prisma.task.findUnique({ where: { id }, select: { id: true, number: true, title: true, project: { select: { key: true } } } })
-  return task ? { id: task.id, key: `${task.project.key}-${task.number}`, title: task.title } : null
+  const task = await prisma.task.findUnique({ where: { id }, select: { id: true, number: true, title: true, projectId: true, project: { select: { key: true } } } })
+  return task ? { id: task.id, key: `${task.project.key}-${task.number}`, title: task.title, projectId: task.projectId } : null
 }
 
 async function agentName(agentId: string): Promise<string | null> {

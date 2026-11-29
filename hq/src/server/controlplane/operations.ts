@@ -17,6 +17,9 @@ import { WORKFLOW_TOOL_OPERATIONS } from '../../workflows/agentTools'
 import { proposeSkillOp } from '../../assets/proposals/agentTool'
 import { commitOp, mergeIntoMainOp, updateFromMainOp } from '../../branches/agentTools'
 import { APP_TOOL_OPERATIONS } from '../../livePreviews/appTools'
+import { attachmentCopyOp } from '../../conversations/attachments/copyOperations'
+import { ARTEFACT_TOOL_OPERATIONS } from '../../artefacts/toolOps'
+import { COMMENT_TOOL_OPERATIONS } from '../../comments/toolOps'
 import { ControlPlaneError, type CallerContext } from './types'
 import { requireConnectionGroup } from './connectionGroups'
 import { actingPerson } from './runPerson'
@@ -24,6 +27,8 @@ import { requireTurnTool } from './turnCaller'
 import { withTaskId } from './taskKey'
 import { withProjectId } from './projectKey'
 import { isNoExecutionSiteError } from '../../shared/noExecutionSite'
+import { refuseAnsweringCall } from '../../conversations/agentConversations/answeringCapability'
+import { askAgentOp } from '../../conversations/agentConversations/askAgent'
 
 /** Registry keyed by MCP tool name — the single dispatch table for the MCP
  *  wrapper and the /api/v1/data endpoint. Grown by Task 4. */
@@ -86,6 +91,8 @@ export const operations: Record<string, (ctx: CallerContext, args: any) => Promi
   recall: memoryOps.recallOp,
   // a run's result (workers and results spec) — data-path-only: only a run states one
   set_result: resultOps.setResultOp,
+  // an agent conversation (the unit's agent conversations spec) — data-path-only: a task's run asks another agent
+  ask_agent: askAgentOp,
   // knowledge (agent knowledge spec, part 3) — data-path-only: a run's reach is its capability's (knowledgeOps.ts)
   search_knowledge: knowledgeOps.searchKnowledgeOp,
   read_knowledge: knowledgeOps.readKnowledgeOp,
@@ -96,12 +103,18 @@ export const operations: Record<string, (ctx: CallerContext, args: any) => Promi
   ...WORKFLOW_TOOL_OPERATIONS,
   // skills (skills spec part 5) — data-path-only: an agent's run drafts or proposes a skill, never publishes one
   propose_skill: proposeSkillOp,
+  // a conversation's attachments (attachments spec section 6) — data-path-only: the calling worker's own conversation
+  attachment_copy: attachmentCopyOp,
   // code work on branches (live preview spec, part 2) — data-path-only: the branch is the calling run's own
   commit: commitOp,
   merge_into_main: mergeIntoMainOp,
   update_from_main: updateFromMainOp,
   // a live preview's app tools (live preview spec section 4) — data-path-only: the live preview is the run's signed one
   ...APP_TOOL_OPERATIONS,
+  // the artefact tools (artefacts spec section 4) — data-path-only: the conversation and channel are the run's own
+  ...ARTEFACT_TOOL_OPERATIONS,
+  // the comment tools (comments spec, the agent's side) — data-path-only: the conversation and channel are the run's own
+  ...COMMENT_TOOL_OPERATIONS,
   // the tool search (adr-0193) — data-path-only: a run finds the tools it was not shown
   find_tools: findToolsOp,
 }
@@ -121,6 +134,8 @@ export async function callOperation(name: string, ctx: CallerContext, args: unkn
   // A person's connection reaches only the tools its permission groups cover (adr-0090).
   if (ctx.kind === 'connection') requireConnectionGroup(ctx.connection, name)
   else {
+    // A run answering another agent only reads (agent conversations, security rule 1), whatever else it may do.
+    if (ctx.kind === 'run') refuseAnsweringCall(ctx.claims, name)
     // A conversation's turn reaches only the quick tools its agent may use in its place (adr-0082).
     if (ctx.kind === 'turn') requireTurnTool(ctx, name)
     // Every run's and turn's call needs a person behind it who is still in the

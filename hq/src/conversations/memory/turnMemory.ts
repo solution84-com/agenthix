@@ -18,6 +18,8 @@ import { probe as defaultProbe, type TurnProbe } from './probe'
 import { keepScores } from './probeScores'
 import { memoryTurnBlock } from './turnBlock'
 import { turnPrincipal } from './turnPrincipal'
+import { offerInPrivate } from './privateNote'
+import { noteMemoryTurn } from './heldMemoryMark'
 
 const logger = new Logger('ConversationMemory')
 
@@ -27,7 +29,7 @@ export const PROBE_TIME_LIMIT_MS = 2_000
 export interface TurnMemoryInput {
   conversation: ConversationHomeRef
   agentId: string
-  turn: { turnId: string; trigger: 'MESSAGE' | 'REPORT' | 'CONTINUATION'; actingUserId: string | null; inputIds: readonly string[] }
+  turn: { turnId: string; trigger: 'MESSAGE' | 'REPORT' | 'CONTINUATION'; actingUserId: string | null; inputIds: readonly string[]; channelId?: string | null }
   history: readonly ConversationMessageView[]
 }
 
@@ -39,6 +41,10 @@ export interface TurnMemoryDeps {
   markRecalled(ids: string[], now: Date): Promise<void>
   now(): Date
   timeLimitMs: number
+  /** Where the turn may be given no memory of its person's: the note in their Private channel (privateNote.ts). */
+  privately?(input: TurnMemoryInput): Promise<unknown>
+  /** Notes the turn as built with its person's memory, so a join while it runs stops it (heldMemory.ts). */
+  noteMemoryTurn?(turnId: string): void
 }
 
 function within<T>(work: Promise<T>, ms: number): Promise<T> {
@@ -51,6 +57,12 @@ export async function memoryForTurn(input: TurnMemoryInput, deps: TurnMemoryDeps
   try {
     const { conversation, turn, history } = input
     const [principal, title] = await Promise.all([deps.principal(input), deps.title(conversation.id)])
+    if (!principal.personId) {
+      // Nothing of the person's memory reaches this turn; where others read its part, it is offered to them alone.
+      if (deps.privately) await within(deps.privately(input), deps.timeLimitMs)
+      return null
+    }
+    deps.noteMemoryTurn?.(turn.turnId)
     const found = await within(deps.probe(principal, composeQuery(history, turn.inputIds, title)), deps.timeLimitMs)
     // A report turn has no tools: a hint it cannot follow is left out.
     const canRecall = turn.trigger !== 'REPORT'
@@ -77,6 +89,8 @@ const defaultDeps: TurnMemoryDeps = {
     trigger: turn.trigger,
     actingUserId: turn.actingUserId,
     operationIds: history.filter(m => turn.inputIds.includes(m.id) && m.operationId).map(m => m.operationId!),
+    turnId: turn.turnId,
+    channelId: turn.channelId ?? null,
   }),
   async title(conversationId) {
     const row = await prisma.conversation.findUnique({ where: { id: conversationId }, select: { title: true } })
@@ -87,4 +101,6 @@ const defaultDeps: TurnMemoryDeps = {
   markRecalled,
   now: () => new Date(),
   timeLimitMs: PROBE_TIME_LIMIT_MS,
+  privately: input => offerInPrivate(input),
+  noteMemoryTurn,
 }

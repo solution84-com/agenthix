@@ -24,7 +24,6 @@ vi.mock('../../agents/dispatchService', () => import('../../test/fakes/dispatchS
 vi.mock('../../sessions/siteRuntimeStore', () => import('../../test/fakes/siteRuntimeStore'))
 
 import { addTaskComment, archiveTask, deleteTask, updateTask } from '../actions'
-import { getTaskAttachmentDir, getTaskAttachmentsDir } from '../../server/hqStoragePaths'
 
 beforeEach(async () => {
   process.env.HQ_STORAGE_ROOT = await fs.mkdtemp(path.join(os.tmpdir(), 'task-edit-'))
@@ -60,19 +59,6 @@ describe("a person's Delete and Archive of a running task (F-hq-6-01)", () => {
     expect(await fresh(task.id)).toBeNull()
   })
 
-  it("deleting a task removes its attachment files, and no other task's", async () => {
-    const { operator, task } = await cast()
-    const other = await makeTask(task.projectId)
-    for (const id of [task.id, other.id]) {
-      await fs.mkdir(getTaskAttachmentDir(id, 'u1'), { recursive: true })
-      await fs.writeFile(path.join(getTaskAttachmentDir(id, 'u1'), 'a.txt'), 'x')
-    }
-
-    await deleteTask({ taskId: task.id }, ctx(operator))
-
-    await expect(fs.stat(getTaskAttachmentsDir(task.id))).rejects.toMatchObject({ code: 'ENOENT' })
-    await expect(fs.stat(getTaskAttachmentsDir(other.id))).resolves.toBeTruthy()
-  })
 })
 
 describe('updateTask checks what it is sent (F-hq-6-03)', () => {

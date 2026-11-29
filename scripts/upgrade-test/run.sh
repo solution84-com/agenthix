@@ -76,9 +76,10 @@ ours() { # <containers|volumes|networks|tags>: what here carries the namespace
   esac || true
 }
 tag() { guard "$2"; docker tag "$1" "$2"; }
-running_all() { # every container of the installation runs: none created, exited or restarting
+running_all() { # every container of the installation runs: none created, exited or restarting, but for the
+  # one-shot ones: the host's launcher and uninstaller, and hq's storage folders set up once (exited with 0)
   local stopped
-  stopped="$(docker ps --all --filter "name=^$NS-" --format '{{.Names}} {{.State}}' | grep -v ' running$' | grep -vE "^$NS-host-(launcher|uninstall) " || true)"
+  stopped="$(docker ps --all --filter "name=^$NS-" --format '{{.Names}} {{.State}} {{.Status}}' | grep -v ' running ' | grep -vE "^$NS-host-(launcher|uninstall) " | grep -vE "^$NS-hq-storage-folders exited Exited \(0\)" || true)"
   [ -z "$stopped" ] || fail "left not running: $stopped"
 }
 
@@ -193,12 +194,26 @@ docker exec "$NS-host" "$CLI" status >/dev/null 2>&1 || fail 'the host service d
 host_cli() { docker exec -i "$NS-host" "$CLI" "$@"; }
 rows() { docker exec -i "$NS-hq-server" node - "$@" <"$HERE/rows.cjs"; }
 counts() { rows counts >"$LOGS/counts-$1.json" || fail "the rows could not be counted ($1)."; }
-no_rows_lost() { # <before> <after>: no table lost rows, and none went
+no_rows_lost() { # <before> <after> [<tables a breaking migration drops>]: no table lost rows, and none went
   node -e '
-    const [a, b] = process.argv.slice(1).map(f => JSON.parse(require("fs").readFileSync(f, "utf8")))
-    const lost = Object.entries(a).filter(([t, n]) => !(t in b) || b[t] < n).map(([t, n]) => `${t}: ${n} before, ${t in b ? b[t] : "no table"} after`)
+    const [a, b] = process.argv.slice(1, 3).map(f => JSON.parse(require("fs").readFileSync(f, "utf8")))
+    const dropped = new Set((process.argv[3] || "").split(",").filter(Boolean))
+    const lost = Object.entries(a).filter(([t, n]) => t in b ? b[t] < n : !dropped.has(t)).map(([t, n]) => `${t}: ${n} before, ${t in b ? b[t] : "no table"} after`)
+    for (const t of dropped) if (t in a && !(t in b)) console.log(`${t}: gone, dropped by a migration whose commit is marked breaking`)
     if (lost.length) { console.error(lost.join("\n")); process.exit(1) }
-  ' "$LOGS/counts-$1.json" "$LOGS/counts-$2.json" || fail "rows were lost between $1 and $2 (above)."
+  ' "$LOGS/counts-$1.json" "$LOGS/counts-$2.json" "${3:-}" || fail "rows were lost between $1 and $2 (above)."
+}
+# The tables hq's migrations since the version installed first drop in a commit marked breaking, as the migration
+# check accepts them (scripts/migration-check/narrowing.mjs); none when the version is not a release tag.
+dropped_as_breaking() {
+  [ -n "$FROM_VERSION" ] || return 0
+  (cd "$ROOT" && node --input-type=module -e '
+    import { execFileSync } from "node:child_process"
+    import { readFileSync } from "node:fs"
+    import { droppedAsBreaking, newMigrations } from "./scripts/migration-check/narrowing.mjs"
+    const git = (args) => execFileSync("git", args, { encoding: "utf8" })
+    console.log(droppedAsBreaking(newMigrations(git, process.argv[1], { tree: true }), (f) => readFileSync(f, "utf8"), "hq").map((d) => d.table).join(","))
+  ' "v$FROM_VERSION")
 }
 image_of() { docker container inspect --format '{{.Image}}' "$1"; }
 id_of() { docker image inspect --format '{{.Id}}' "$1"; }
@@ -219,7 +234,7 @@ host_cli hq upgrade --image-tag "$NS-to" --yes >"$LOGS/upgrade.txt" 2>&1 || { ca
 rows check one || fail 'rows were lost in the upgrade.'
 running_all
 counts upgraded
-no_rows_lost installed upgraded
+no_rows_lost installed upgraded "$(dropped_as_breaking)"
 
 # --- An upgrade that fails, put back --------------------------------------------------------------------------------
 rows seed two || fail 'the second rows could not be seeded.'

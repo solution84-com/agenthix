@@ -80,7 +80,7 @@ describe.skipIf(!IMAGE_ID)('the executor, in real containers @SC-1343', () => {
     db.runs.clear()
     siteRoot = await tempDir('executor-container-')
     process.env.SITE_ROOT = siteRoot
-    ws = path.join(siteRoot, 'projects/proj-1/workspaces/ws-1')
+    ws = path.join(siteRoot, 'projects/proj-1/container/workspaces/ws-1')
     await writeTree(ws, { 'README.md': 'hello' })
     executorDeps.scanRunChanges = async () => ({ leaks: [] })
   })

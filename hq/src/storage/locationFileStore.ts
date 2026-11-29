@@ -116,7 +116,7 @@ function toWireLocation(loc: LocationRef): LocationRef {
 
 /**
  * Both transports funnel their failures through here, so the two cannot
- * disagree — `./ownerFolderStore.ts` included.
+ * disagree.
  */
 export async function translateFailure(logicalSiteId: string, method: string, err: unknown): Promise<never> {
   const code = err instanceof ChannelRequestFailed || err instanceof ContentStreamFailed ? err.code : null
@@ -219,8 +219,8 @@ export function ensureDirOnSite(loc: LocationRef, subPath?: string | null): Prom
  * Nothing here checks who is asking — the caller applies entitlement first —
  * and this is the one method in the module whose effect cannot be undone.
  *
- * `wholeOwner` deletes the owner's entire storage directory (files, knowledge,
- * artefacts, workspaces, tasks, members) rather than the one location the ref
+ * `wholeOwner` deletes the owner's entire storage directory (its `container/`,
+ * knowledge and code space) rather than the one location the ref
  * names; `loc` must then carry the owner alone. It is what deleting a project
  * needs, and the flag is explicit so an owner-only `loc` — which means a
  * `files/` directory everywhere else — is never read as "wipe the owner".

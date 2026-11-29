@@ -4,14 +4,14 @@ import { Loader2 } from 'lucide-react'
 import { useAuth } from 'wasp/client/auth'
 import { archiveConversation, getReplyVoice, useQuery } from 'wasp/client/operations'
 import type { ConversationAgentView, ConversationMessageView } from '../../shared/conversations/protocol'
-import { AgentProfileTrigger } from '../../agents/profile/AgentProfileCard'
-import { AuthedAgentAvatar } from '../../shared/components/AuthedAgentAvatar'
 import { splitShownParts, type ShownPart } from '../../shared/conversations/shownParts'
 import { useVoiceCall } from '../../shared/providers/VoiceCallProvider'
 import { useFloatingRoom } from '../hooks/useFloatingRoom'
 import { headShown, replyTextOf, spokenReveal } from '../voiceClient/reveal'
 import { REVEAL } from '../../shared/components/reveal/pace'
 import { useConversationThread } from '../hooks/useConversationThread'
+import { PartsContext, useConversationParts } from './parts/useConversationParts'
+import { REMOVED_WORDS } from './parts/partsWords'
 import { useFailureControls } from '../hooks/useFailureControls'
 import { workBar } from '../hooks/workBarState'
 import { useSummariseNow } from '../hooks/useSummariseNow'
@@ -38,16 +38,19 @@ import { RequestsContext, mayAnswer, type RequestsView } from './approvals/reque
 import { stripRequests, WaitingStrip } from './approvals/WaitingStrip'
 import { useConversationWorkflowRuns } from '../hooks/useConversationWorkflowRuns'
 import { isRunActive } from './WorkflowRunRow'
-import { ConversationHeader } from './ConversationHeader'
+import { ConversationTop } from './members/ConversationTop'
+import { useMembership } from './members/useMembership'
 import { ConversationHeaderTools } from './ConversationHeaderTools'
+import { usePhotosAndFilesEntry } from './PhotosAndFiles'
+import { useArtefactsEntry } from '../../artefacts/components/ConversationArtefacts'
+import { AttachmentToolsProvider } from './AttachmentToolsProvider'
 import { usePanelPlacement } from '../../dock/panelPlacement'
 import { RenameConversationDialog } from './RenameConversationDialog'
 import { LiveLine } from './LiveLine'
 import { VoiceLine } from './VoiceLine'
 import { ListenContext } from './ListenButton'
-import { ConversationPlaces } from './ConversationPlaces'
 import { DeleteConversationDialog } from './DeleteConversationDialog'
-import type { WorkContext } from './WorkContext'
+import { writersById, type WorkContext } from './WorkContext'
 import { saveToTask } from './SaveToTask'
 import { UsedSkillOpenerContext, type UsedSkillRef } from '../../assets/conversation/usedSkillOpener'
 import { UsedSkillPanel } from '../../assets/conversation/UsedSkillPanel'
@@ -92,6 +95,7 @@ export function ConversationThread({ conversationId, listPath, agentsById, onSee
   const floating = useFloatingRoom()
   const canAct = !!view && view.canSpeak && view.status !== 'CLOSED'
   const myId = me?.id ?? null
+  const parts = useConversationParts({ conversationId, myId, messages: t.messages, agent: view?.agent ?? null, people: view?.people, onLost: t.dropParts, onRemoved: t.dropAll, onChanged: () => void t.refreshForAccess() })
   const { answerApproval } = t
   const requests = useMemo<RequestsView>(() => ({
     rows: t.activityRows, loaded: t.activityLoaded, canAct, busy: t.answering, myId, people: view?.people,
@@ -118,14 +122,19 @@ export function ConversationThread({ conversationId, listPath, agentsById, onSee
   const { push, clear } = t.nudges
   const nudgeApi = useMemo(() => ({ push, clear }), [push, clear])
   const viewRead = useBackgroundRead(t.viewQuery, { what: 'The conversation' })
+  const photos = usePhotosAndFilesEntry(conversationId, view?.people, me?.id ?? null)
+  const artefacts = useArtefactsEntry(conversationId, !!view?.canSpeak)
+  const membership = useMembership({ conversationId, title: view?.title ?? '', leadId: view?.agent?.id ?? null, isTask: view?.home === 'TASK', me: myId, agentConversation: view?.agentConversation === true, onLeft: () => { if (onDeleted) onDeleted(); else navigate(listPath) } })
   // The speaker under each answer shows only where text to speech works for the conversation's agent.
   const { data: replyVoice } = useQuery(getReplyVoice, { conversationId })
   const listen = useMemo(() => (replyVoice?.available ? { conversationId } : null), [replyVoice?.available, conversationId])
   const files = useMemo<ConversationFiles | null>(() => owner && {
     owner, placePath: listPath,
-    onOpen: (ref) => { const t = conversationFileTarget(ref, listPath); if (t) openInViewer(t) },
-    onOpenTaskFile: (file) => { const t = conversationTaskFileTarget(file); if (t) openInViewer(t) },
-  }, [owner, listPath, openInViewer])
+    onOpen: (ref) => { const t = conversationFileTarget(ref, listPath, conversationId); if (t) openInViewer(t) },
+    onOpenTaskFile: (file) => { const t = conversationTaskFileTarget(file, conversationId); if (t) openInViewer(t) },
+    conversationId,
+    onOpenAttachment: a => openInViewer({ kind: 'attachment', conversationId, id: a.id, name: a.name, from: { kind: 'conversation', conversationId } }),
+  }, [owner, listPath, openInViewer, conversationId])
   const inVoice = voiceCall.voice.conversationId === conversationId && voiceCall.voice.phase !== 'off'
   const voiceNudge = voiceNudgeOf(conversationId, voiceCall, view?.agent ?? null)
   // While voice speaks a reply, its text is laid out to the sentence being revealed and revealed a little ahead of the voice.
@@ -142,6 +151,7 @@ export function ConversationThread({ conversationId, listPath, agentsById, onSee
     onOpenPart: (key, index) => { setOpenedSkill(null); setOpened({ key, index }) },
   }), [inVoice, spoken, heading])
 
+  if (t.removed) return <ReadFailure what="The conversation" final={REMOVED_WORDS} />
   // Data before error: a thread on screen stays when a re-read of it fails.
   if (!view && viewRead.failedWithoutData) return <>{viewRead.nudge}</>
   if (view && !t.loaded && t.loadError) {
@@ -162,22 +172,25 @@ export function ConversationThread({ conversationId, listPath, agentsById, onSee
     newConversationHref: newConversationPath(listPath, agent?.id ?? null),
     placePath: listPath,
     people: view.people,
-    canChangePlaces: !closed && myId !== null && view.openedById === myId,
-    agentsById,
+    agentsById: writersById(agentsById, view),
     saveToTask: view.taskId && view.canSpeak ? saveToTask(view.taskId, push, clear) : undefined,
   }
   const tools = (
     <ConversationHeaderTools
-      canDelete={myId !== null && view.openedById === myId}
+      artefacts={artefacts.item}
+      photosAndFiles={photos.item}
+      onMembers={membership.members}
+      onChangeHome={membership.changeHome}
+      canDelete={membership.isAdmin ?? (myId !== null && view.openedById === myId)}
       onDelete={() => setDeleting(true)}
       onArchive={view.status === 'ACTIVE' ? () => void archive() : undefined}
-      canRename={view.canSpeak && !closed}
+      canRename={view.canSpeak && !closed && membership.isAdmin !== false}
       onRename={() => setRenaming(true)}
       canSummarise={view.canSpeak && !closed}
       summarising={summary.summarising || t.running}
       onSummarise={() => void summary.summarise()}
       keep={view.keep}
-      onToggleKeep={myId !== null && view.openedById === myId ? () => void toggleKeep() : undefined}
+      onToggleKeep={(membership.isAdmin ?? (myId !== null && view.openedById === myId)) ? () => void toggleKeep() : undefined}
       runsHref={`/runs?conversation=${conversationId}`}
       panel={panel}
     />
@@ -191,25 +204,20 @@ export function ConversationThread({ conversationId, listPath, agentsById, onSee
   const liveSteps = t.steps && (!t.turnId || t.steps.turnId === t.turnId) ? t.steps : null
   return (
     <ConversationFilesContext.Provider value={files}>
+    <PartsContext.Provider value={parts}>
     <ListenContext.Provider value={listen}>
     <UsedSkillOpenerContext.Provider value={openSkill}>
     <RequestsContext.Provider value={requests}>
     <ThreadNudgesContext.Provider value={nudgeApi}>
+    <AttachmentToolsProvider conversationId={conversationId} openedById={view.openedById}>
     <div ref={root} className="flex h-full min-h-0">
     <div className="relative isolate flex h-full min-h-0 min-w-0 flex-1 flex-col">
       <div className="shrink-0">
-        <ConversationHeader
-          title={view.title || ''}
-          avatar={agent && (
-            <AgentProfileTrigger agentId={agent.id}>
-              <AuthedAgentAvatar name={agent.name} avatarUrl={agent.avatarUrl} size="md" />
-            </AgentProfileTrigger>
-          )}
-          name={agent?.name}
-          places={<ConversationPlaces conversationId={conversationId} agentName={agent?.name ?? 'The agent'} canChange={work.canChangePlaces === true} />}
-          tools={tools}
-        />
+        <ConversationTop header={membership.header} title={view.title || ''} agent={agent} tools={tools} />
       </div>
+      {artefacts.panel}
+      {photos.panel}
+      {membership.panel}
 
       <div className="relative flex min-h-0 flex-1 flex-col">
       <ThreadMessages
@@ -241,6 +249,7 @@ export function ConversationThread({ conversationId, listPath, agentsById, onSee
         olderFailed={t.olderFailed}
         olderHeld={t.olderHeld}
         toEnd={inVoice && !!voiceCall.say}
+        artefacts={artefacts.cards}
         bar={<>
           {summary.summarising && (
             <div role="status" data-testid="summarising" className="mx-auto flex w-full max-w-[720px] items-center gap-2 px-4 py-1 text-small text-text-secondary">
@@ -252,6 +261,7 @@ export function ConversationThread({ conversationId, listPath, agentsById, onSee
             rows={t.activityRows}
             liveLines={t.liveLines}
             workflowRuns={workflowRuns.filter(isRunActive)}
+            myId={myId} nameOf={parts.nameOf}
             actions={{
               canAct: view.canSpeak && !closed,
               busy: t.answering,
@@ -353,10 +363,12 @@ export function ConversationThread({ conversationId, listPath, agentsById, onSee
     {openedPart && <ShownViewer part={openedPart} onClose={() => setOpened(null)} />}
     {openedSkill && <UsedSkillPanel conversationId={conversationId} skill={openedSkill} onClose={() => setOpenedSkill(null)} />}
     </div>
+    </AttachmentToolsProvider>
     </ThreadNudgesContext.Provider>
     </RequestsContext.Provider>
     </UsedSkillOpenerContext.Provider>
     </ListenContext.Provider>
+    </PartsContext.Provider>
     </ConversationFilesContext.Provider>
   )
 }

@@ -1,7 +1,11 @@
-import { type ReactNode, useEffect, useId, useRef } from 'react'
+import { type ReactNode, createContext, useContext, useEffect, useId, useRef } from 'react'
+import { createPortal } from 'react-dom'
 import { XGlyph } from './Glyphs'
 import { Tooltip } from './Tooltip'
 import { FOCUS_RING } from './controlStyles'
+
+/** Where a dialog is drawn when it is not the page body: the attention layer's element, which keeps presses to itself. */
+export const ModalLayerContext = createContext<HTMLElement | null>(null)
 
 // Open modals, innermost last: only the innermost answers Escape and holds Tab.
 const openModals: symbol[] = []
@@ -22,6 +26,13 @@ export interface ModalProps {
   side?: 'center' | 'right'
   /** `sm`: on a screen narrower than that, a centred dialog fills it: no margin, no rounding, full height. */
   fullScreenBelow?: 'sm'
+  /**
+   * The dialog never grows past the window: the header stays, `children` scroll inside, and `footer` (its buttons)
+   * stays in view under them. Without it the dialog is as tall as its content.
+   */
+  bounded?: boolean
+  /** Under the scrolling body, always in view; only with `bounded`. */
+  footer?: ReactNode
 }
 
 // Whole class names, so Tailwind finds them: the backdrop's padding, the dialog's frame, and its body's scroll.
@@ -32,8 +43,9 @@ const FULL_BELOW_SM = {
 }
 const NOT_FULL = { outer: '', dialog: '', body: '' }
 
-export function Modal({ open, onClose, title, children, maxWidth = 'max-w-lg', closeLabel, titleLead, side = 'center', fullScreenBelow }: ModalProps) {
+export function Modal({ open, onClose, title, children, maxWidth = 'max-w-lg', closeLabel, titleLead, side = 'center', fullScreenBelow, bounded, footer }: ModalProps) {
   const titleId = useId()
+  const layer = useContext(ModalLayerContext)
   const dialogRef = useRef<HTMLDivElement>(null)
   const onCloseRef = useRef(onClose)
   onCloseRef.current = onClose
@@ -76,7 +88,10 @@ export function Modal({ open, onClose, title, children, maxWidth = 'max-w-lg', c
 
   const right = side === 'right'
   const full = !right && fullScreenBelow === 'sm' ? FULL_BELOW_SM : NOT_FULL
-  return (
+  const bound = bounded && !right
+  // Drawn into the page's body, not where it is used: an ancestor with a transform, filter or containment would make
+  // `fixed` mean that ancestor, and the dialog would cover only its panel.
+  return createPortal(
     <div className={`fixed inset-0 z-50 flex ${right ? 'justify-end' : `items-center justify-center p-4 ${full.outer}`}`}>
       <div className={`absolute inset-0 bg-scrim ${right ? '' : 'backdrop-blur-sm'}`} onClick={onClose} />
       <div
@@ -84,10 +99,10 @@ export function Modal({ open, onClose, title, children, maxWidth = 'max-w-lg', c
         role="dialog" aria-modal="true" aria-labelledby={title ? titleId : undefined}
         className={right
           ? `relative flex h-full w-full ${maxWidth} flex-col border-l border-border bg-popover shadow-pop`
-          : `relative w-full ${maxWidth} bg-popover border border-border rounded-xl shadow-pop ${full.dialog}`}
+          : `relative w-full ${maxWidth} bg-popover border border-border rounded-xl shadow-pop ${bound ? 'flex max-h-full flex-col' : ''} ${full.dialog}`}
       >
         {title && (
-          <div className="flex items-center gap-2 px-6 pt-6 pb-4 border-b border-border max-sm:px-4">
+          <div className="flex shrink-0 items-center gap-2 px-6 pt-6 pb-4 border-b border-border max-sm:px-4">
             {titleLead}
             <h2 id={titleId} className="min-w-0 flex-1 text-h2 font-medium text-text-primary">{title}</h2>
             {closeLabel && (
@@ -102,9 +117,11 @@ export function Modal({ open, onClose, title, children, maxWidth = 'max-w-lg', c
             )}
           </div>
         )}
-        <div className={right ? 'min-h-0 flex-1 overflow-y-auto p-6' : `p-6 ${full.body}`}>{children}</div>
+        <div className={right ? 'min-h-0 flex-1 overflow-y-auto p-6' : `p-6 ${bound ? 'min-h-0 flex-1 overflow-y-auto' : ''} ${full.body}`}>{children}</div>
+        {bound && footer && <div data-testid="modal-footer" className="shrink-0 border-t border-border px-6 py-4 max-sm:px-4">{footer}</div>}
       </div>
-    </div>
+    </div>,
+    layer ?? document.body,
   )
 }
 

@@ -6,7 +6,7 @@
  */
 import { describe, it, expect, vi } from 'vitest'
 import { prisma } from '../../../test/db'
-import { createConversation, createUserWithRole } from '../../../test/factories'
+import { createConversation, createUserWithRole, addMember } from '../../../test/factories'
 
 process.env.SECRETS_MASTER_KEY = Buffer.alloc(32, 7).toString('base64')
 
@@ -59,6 +59,8 @@ describe('claiming a turn @SC-946', () => {
   it('takes the oldest messages by one author, and marks the waiting ones taken', async () => {
     const { person, conversation } = await conversationOf()
     const other = await createUserWithRole('MEMBER')
+    // Someone else in the conversation: the lead answers only its members (members/leadTurns.ts).
+    await addMember(conversation.id, other.id)
     const a = await says(conversation.id, person.id, 'one')
     const b = await says(conversation.id, person.id, 'two', 'WAITING')
     await says(conversation.id, other.id, 'three', 'WAITING')
@@ -101,9 +103,10 @@ describe('running a conversation @SC-946', () => {
       async resolveAccess() { return { access: { providerId: 'p-ant', providerName: 'Anthropic', provider: 'anthropic', model: 'claude-sonnet-5', apiKey: 'sk-test-fake' }, problem: null, offer: null } },
       async fixTalkingAccess() { return true },
       async titleConversation() {},
-      async mint({ turnId, actingUserId }) { return turnCapability({ turnId, actingUserId }) },
+      async mint({ conversation, turnId, actingUserId }) { return turnCapability({ conversationId: conversation.id, turnId, actingUserId }) },
       tools: { async toolsFor() { return [] }, async call() { return { status: 'refused', reason: 'none' } } },
-      async context() { return { system: [{ text: 'base' }], messages: [{ role: 'user', content: 'x' }] } },
+      // It read what the turn answers: a turn given none of it says nothing (turn.ts).
+      async context(_c, _a, turn) { return { system: [{ text: 'base' }], messages: [{ role: 'user', content: 'x' }], readIds: [...turn.inputIds] } },
       model: {
         async *stream(): AsyncGenerator<LeadStreamEvent> {
           yield { type: 'text', text: replies.shift() ?? '' }
@@ -117,6 +120,8 @@ describe('running a conversation @SC-946', () => {
   it('answers each run of messages in its own turn, in order, and releases the lock', async () => {
     const { person, conversation } = await conversationOf()
     const other = await createUserWithRole('MEMBER')
+    // Someone else in the conversation: the lead answers only its members (members/leadTurns.ts).
+    await addMember(conversation.id, other.id)
     await says(conversation.id, person.id, 'first')
     await says(conversation.id, other.id, 'second', 'WAITING')
 

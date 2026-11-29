@@ -19,6 +19,7 @@ import { consoleLog } from './log'
 import { SiteLines } from './lines/siteLines'
 import { createRelay } from './relay'
 import { openUploadFolder } from './uploads/uploadFolder'
+import { openConversationStore } from './conversations/conversationStore'
 import { loadViewerAssets } from './viewer/viewerAssets'
 
 function main(): void {
@@ -28,9 +29,14 @@ function main(): void {
   // Without the folder the relay still carries every site's files; only uploads are refused, and it says so.
   const uploads = openUploadFolder(config.uploadsRoot ?? undefined)
   if (!uploads.ok) consoleLog(uploads.problem)
+  // Read from its own setting alone, never through the uploads folder; without it, only conversations' files are refused.
+  const conversations = openConversationStore(config.conversationsRoot ?? undefined)
+  if (!conversations.ok) consoleLog(conversations.problem)
   // The build puts the PDF viewer beside the bundle (scripts/build.mjs).
   const viewer = loadViewerAssets(fileURLToPath(new URL('./viewer/pdf/', import.meta.url)))
   if (!viewer) consoleLog('the PDF viewer is not built into this relay: PDF preview is off, and PDFs can still be downloaded.')
+  const diagram = loadViewerAssets(fileURLToPath(new URL('./viewer/diagram/', import.meta.url)))
+  if (!diagram) consoleLog('the diagram viewer is not built into this relay: diagrams show only their source.')
   const appLoad = new Load(RELAY_APP_STREAMS_PER_PERSON)
   const jar = new AppJar()
   const refusals = new AppRefusals()
@@ -53,7 +59,10 @@ function main(): void {
     lines,
     load,
     uploads: uploads.ok ? uploads.folder : null,
+    conversations: conversations.ok ? conversations.store : null,
+    secret: config.secret,
     viewer,
+    diagram,
     previewPattern: config.previewPattern,
     ask: q => link.ask(q),
     appLoad,

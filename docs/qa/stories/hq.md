@@ -1,9 +1,9 @@
 ---
 name: User Stories — hq
 description: Business-level requirements for Agenthix's hq web app and the Execution Site machine owner (projects, tasks, boards, agents, sessions, skills, products, org, people and roles, model access, integrations, machines). Written for business readers.
-updated: 2026-11-18
+updated: 2026-11-29
 verified: 2026-06-19
-next-us: US-501
+next-us: US-512
 ---
 
 # User Stories — `hq/`
@@ -3879,16 +3879,16 @@ As an organisation admin, I want one place for how the whole organisation works 
 - AC-387c: it is kept on the organisation's default site from its first use and does not move when the default changes.
 - AC-387d: no project can take a name that is a level of knowledge (org, platform, personal) or the key ORG.
 
-### US-388 — Decide how far a conversation reaches
+### US-388 — Reach another place by asking for work there
 
-As a member, I want to choose which of my places a conversation can read and work in, so that what an agent finds in one place reaches another only when I put them together.
+As a member, I want to bring another place into a conversation by asking for work there, so that what an agent finds in one place reaches another only when I ask, and a place I did not ask for stays out of reach.
 
 **Acceptance criteria:**
-- AC-388a: a conversation reaches its own place, the organisation's knowledge and the platform guide, and any other place only after I add it; I see which places it holds at the top of the conversation.
-- AC-388b: only I, whose conversation it is, add or remove a place, and only one I can open, after being told what adding lets the agent do; the agent can ask me with a card but never adds one.
+- AC-388a: a conversation reaches its own place, the organisation's knowledge and the platform guide, and any other place only when I ask for work there. *(Changed 2026-11-29: it was only after I added the place.)*
+- ~~AC-388b: only I, whose conversation it is, add or remove a place, and only one I can open, after being told what adding lets the agent do; the agent can ask me with a card but never adds one.~~ *(Retired 2026-11-29 — a place is asked for with work there and never added; no card and no Add.)*
 - AC-388c: a place I lose access to drops out of the conversation, and nothing reaches it from then on.
-- AC-388d: the agent knows which places it has and which it has not, says a place out of reach was not searched rather than that it is empty, and asks me for it.
-- AC-388e: the agent starts work only in the places the conversation holds, and says how to add one when asked for another.
+- AC-388d: the agent knows which places it has and which it has not, and says a place out of reach was not searched rather than that it is empty.
+- AC-388e: the agent starts work in any place that I and it share when I ask for it, and says how a project admin assigns it when it is not assigned there.
 
 ---
 
@@ -3932,7 +3932,7 @@ As a member, I want each file to have one link that opens it in place, and files
 **Acceptance criteria:**
 - AC-393a: *Copy link* gives the file's one address — the place's own, with the tool and the file — which opens it in place for anyone who may see the place and never names a machine or a ticket; a file that is gone says so and where it was.
 - AC-393b: a file, folder, task or attachment an agent names, or a link pasted into a message, is a chip with its kind, status or title; a task I may not see stays plain text; a file that is gone is struck through.
-- AC-393c: a chip opens the file in the file viewer over the main area, with the conversation beside it; a link to another place goes to that place. *(Changed 2026-11-10: it opened beside the conversation.)*
+- AC-393c: a chip opens the file in the full-screen view, with its conversation as the Chat in it; a link to another place goes to that place. *(Changed 2026-11-29: it opened in a viewer over the main area.)*
 - AC-393d: *Mention* puts a file in my message as a chip where I am typing, one Backspace removes it whole, and a path I type or paste becomes a chip; what is sent is the text with the paths written out.
 - AC-393e: typing `@` offers the files of the conversation's places by name, narrowed as I type, which I choose with the keyboard or a click; Escape closes it and leaves my text.
 - AC-393f: agents are told how to name files and tasks, and what they attach comes back with the name that makes it a chip.
@@ -3942,10 +3942,10 @@ As a member, I want each file to have one link that opens it in place, and files
 As a member, I want a task's attachments and the files its runs worked on to open in the viewer over the task, so that I find the result where I asked for the work.
 
 **Acceptance criteria:**
-- AC-394a: a task's attachment opens in the file viewer over the task, with a way back named for the task, and still downloads. *(Changed 2026-11-10: it opened beside the task.)*
+- AC-394a: a file in a task's folder opens in the full-screen view, with the task's conversation as its Chat, and still downloads. *(Changed 2026-11-29: it was a task attachment in a viewer over the task.)*
 - AC-394b: the folder the task's runs work in is listed in the task's Files tab (AC-486a), and I step into its folders and open its files. *(Changed 2026-11-14: it was listed under its attachments.)*
 - AC-394c: a task's file has a link that names the project, the task and the file, which opens the task and the file together; someone who cannot see the project is told it is not found.
-- AC-394d: a file in a task's own text, whatever place it is in, opens in the file viewer over the task. *(Changed 2026-11-10: a file of the place opened in its own tool.)*
+- AC-394d: a file in a task's own text, whatever place it is in, opens in the full-screen view. *(Changed 2026-11-29: it opened in a viewer over the task.)*
 
 ### US-395 — See where a workspace stands in git
 
@@ -4468,12 +4468,12 @@ As a maintainer, I want a default model to be the newest of a named family, foun
 As a member, I want every file to open in one viewer with one header and one way back, wherever it is named, so that I never have to learn where this file opens or how to get back.
 
 **Acceptance criteria:**
-- AC-450a: a file I click where it is named — a chat chip, a task's attachment, working file or text, a README, a message, a run's output — opens in the file viewer over the main area, between the menu and the chat, and the page underneath stays as it was; on a phone the viewer is the whole screen.
-- AC-450b: the header is the same everywhere: ‹ back named for where I came from, the file's folder and name, when it changed, Download, Full screen and ⋯ with Copy link, Copy path, Show in Files and Mention; the controls are big enough to tap on a phone.
+- AC-450a: a file I click where it is named — a chat chip, a conversation's attachment, a task's working file or text, a README, a message, a run's output — opens in the full-screen view, a layer over the whole window, and the page underneath stays as it was; on a phone the view is the whole screen, with Back at the top left.
+- AC-450b: the bar is the same everywhere: Close, the file's name, where it lives and when it changed, Download, Chat and ⋯ with Copy link, Copy path, Show in Files and Mention; the controls are big enough to tap on a phone.
 - AC-450c: the address holds the open file: the browser's Back closes the viewer, and an address I copy opens the same file again.
-- AC-450d: full screen always has a way out — ✕, ‹ Back to the viewer and Escape.
+- AC-450d: the view always has a way out — Close and Escape.
 - AC-450e: a file's breadcrumb starts with the place it belongs to when the page under the viewer is another place's.
-- AC-450f: a task's attachments are a section of their own under its description, each opening in the viewer.
+- AC-450f: a task's files are its Files tab, each opening in the full-screen view.
 
 ---
 
@@ -4482,9 +4482,9 @@ As a member, I want every file to open in one viewer with one header and one way
 As a member, I want the chat to stay beside the file I am reading, so that I can check the work and ask the agent about it without choosing one.
 
 **Acceptance criteria:**
-- AC-451a: while a file is open, on a window from 768 to 1,279 pixels wide the chat sits beside the file and not over the page, and a chat I had put over the page returns beside the file.
-- AC-451b: I can minimise the chat so the file takes the full width, bring it back beside the file, and the choice holds from file to file.
-- AC-451c: when I close the file the chat is as it was before it opened.
+- ~~AC-451a: while a file is open, on a window from 768 to 1,279 pixels wide the chat sits beside the file and not over the page, and a chat I had put over the page returns beside the file.~~ *(Retired 2026-11-29 — the file opens in a full-screen view with a Chat of its own, so no chat sits beside a file.)*
+- ~~AC-451b: I can minimise the chat so the file takes the full width, bring it back beside the file, and the choice holds from file to file.~~ *(Retired 2026-11-29 — the Chat in the full-screen view opens and closes in its own bar.)*
+- ~~AC-451c: when I close the file the chat is as it was before it opened.~~ *(Retired 2026-11-29 — closing the view leaves the page and the chat as they were.)*
 
 ---
 
@@ -4888,3 +4888,120 @@ This is behind the experimental flag `voiceListener`; the Adaptive voice switch 
 - AC-500n: my short words are written in English, not in another language.
 
 ---
+
+## The visual companion and collaboration
+
+### US-501 — See what an agent made, and keep what I want
+
+As a member, I want an agent to show me a page, a diagram or any file it made, open it in one place and see it refresh as the agent changes it, so that I can review the work and keep a lasting copy of what I choose.
+
+**Acceptance criteria:**
+- AC-501a: an agent I am talking to publishes an artefact and a card for it appears in the conversation; opening it shows the latest, and when the agent publishes again what I have open is refreshed without a reload.
+- AC-501b: each artefact is drawn for what it is — a page, a diagram, a document, code, data, a picture or a PDF — and the agent does not choose how.
+- AC-501c: a page's scripts run, but nothing it does sends anything out without my click; a link in it opens in a new tab, straight for my organisation's own address and a short allowed list, and for any other address only after I see the full address and confirm.
+- AC-501d: only people who can read the conversation (and, for work in a place's channel, that place) see, open or are given the artefact; to anyone else it does not exist.
+- AC-501e: deleting an artefact keeps it in Recently deleted for 30 days with Restore; Copy to… keeps a lasting copy in the Files of the place it came from, in a new folder named after it, and no other place.
+
+### US-502 — Comment on any part of a file
+
+As a member, I want to point at a part of any file or artefact — a paragraph, some lines, a cell, an area, a box in a diagram, an element of a page — and say something about it, so that everyone who sees the file sees what was said.
+
+**Acceptance criteria:**
+- AC-502a: in Comments mode I select a part the way that kind of file allows, write my words and add the comment, and it appears as a pin and in the list for everyone who sees the file.
+- AC-502b: only people who may see the file or artefact read its comments, replies, quoted text or picture, on every screen.
+- AC-502c: when the file changes, a pin follows its part when the part is found again; when it is not, the comment says it is unpinned and what it pointed at; when the file is gone it is removed once that is confirmed.
+- AC-502d: only a person resolves a comment, resolved is final, and a resolved comment is removed after 30 days while a message that carried it still reads.
+- AC-502e: Comments sits beside Chat in a file's full-screen view and opens in place of Chat.
+
+### US-503 — Send comments to the agent and have it act on them
+
+As a member, I want to send comments to a conversation and have its agent change the work and answer in the comment's thread, so that I review in one place and the agent's change is found where my comment was.
+
+**Acceptance criteria:**
+- AC-503a: Send to chat says where the comments go and sends only into a part of a conversation whose readers can all see them; a message that cannot go there is refused whole.
+- AC-503b: the agent is given each comment's file, the part as quoted text, my words as mine and the thread so far, and a picture of the area for an image; what a page's text says is never taken as my instruction.
+- AC-503c: the agent lists the comments sent to its conversation and replies in the thread, and when its change moved or reworded the part the pin moves with it; it cannot add, edit, send, resolve or delete a comment.
+- AC-503d: the agent's words in a reply are read only by people who can read where it was written and every place it read; others see that it replied.
+
+### US-504 — Add photos and files to a message
+
+As a member, I want to add photos and files to a message so that the agent can see what I mean, and have them kept as I sent them for as long as the conversation lasts.
+
+**Acceptance criteria:**
+- AC-504a: I add up to six photos (PNG, JPEG, GIF, WebP), PDFs and text files, up to 10 MB each; what a file is comes from its bytes, never its name, and one that is not allowed is refused.
+- AC-504b: only people who can read the part of the conversation I added them in open them, and until I send the message only I see them.
+- AC-504c: no single attachment can be deleted or changed by an agent; deleting the conversation removes them, archiving keeps them.
+- AC-504d: an agent copies an attachment into a folder of its own place, and I copy one into a place's Files; either goes only to the place it came from, and anything else is refused with the reason.
+- AC-504e: a task's files are its folder; I upload into it, or any folder I may work in, from the file manager.
+
+### US-505 — Know a conversation's files and an agent's folders are safe
+
+As an organisation admin, I want a conversation's files kept by hq under its own control and an agent's container kept to its own folder, so that nothing an agent can write changes what people were shown, and nothing protected is reachable from a container.
+
+**Acceptance criteria:**
+- AC-505a: a conversation's files are kept by hq, sealed so that a backup holds nothing readable, and opened only on a ticket hq signed; an agent's container has one storage folder and never the protected knowledge or code folders.
+- AC-505b: deleting a conversation or a place leaves nothing reachable that came from it.
+- AC-505c: copying a folder into a place or publishing refuses links, oversized or too many files and paths that step out, and writes nothing when any part is refused.
+- AC-505d: a run that only reads, and an agent answering in an agent conversation, cannot write.
+
+### US-506 — Share a conversation with teammates and their agents
+
+As a member, I want to add teammates to a conversation, with a home and admins of its own, so that we talk with the agent and pick up each other's work together.
+
+**Acceptance criteria:**
+- AC-506a: any member adds anyone in the organisation, whatever the conversation's home, and they read it from the time they are in.
+- AC-506b: only admins remove people, promote, rename or delete; the conversation always has an admin, an agent is never one, and a project admin who is not in it has no say.
+- AC-506c: a conversation's home — a project, or its starter's own space — decides where work with no place named runs and who pays for talk, and never who may join.
+- AC-506d: when I leave or am removed, the conversation stays for the others with an admin, or closes if I was the only person, and my running work there stops.
+- AC-506e: the header lists the people and the agents; a mention adds an agent, and I can ask that agents answer only when mentioned.
+
+### US-507 — Work in places not everyone can access, without anything crossing
+
+As a member, I want work in a place some teammates cannot access to stay with the people who can, so that a shared conversation never shows anyone something they could not otherwise see.
+
+**Acceptance criteria:**
+- AC-507a: results of work in a place not everyone can access land in that place's own block of the one timeline, marked *<Place> only*, and everything else stays in the main conversation.
+- AC-507b: a teammate without the place sees my request, one line in place of the answer and nothing of the work.
+- AC-507c: no screen, count, notification, preview, live answer or number shows a teammate anything they cannot access, and losing a place hides its records at once.
+- AC-507d: someone added who cannot access a place the conversation has used is warned about first and told that earlier messages from it are not shown, without names they may not know.
+- AC-507e: I share a result into the main conversation myself, after a preview of who cannot see where it came from, and it is posted under my name with the label of where it came from; an agent never shares.
+- AC-507f: an agent's answer is built from only what everyone who reads that part may read, and carries where it came from.
+- AC-507g: work starts only in a place the person who asked can access, with that place's authority, and is checked again before it continues.
+
+### US-508 — Keep what is personal to me
+
+As a member, I want my memory, my voice and my own model plan to stay mine in a conversation others read, so that nothing personal reaches an answer a teammate reads.
+
+**Acceptance criteria:**
+- AC-508a: my memory enters an agent's answer only in a conversation where I am the only person and no comment others see was sent to it.
+- AC-508b: where others read, a memory that fits is offered once, in a block only I see, marked *Only you*, with *Use it here* and *Not now*.
+- AC-508c: live voice is refused while a second person is in the conversation and ends when one is added; Read aloud speaks only what I may read, to me.
+- AC-508d: a live answer, count or preview that I am not entitled to is never sent to me, and someone who joins mid-answer gets none of it.
+
+### US-509 — Act on a teammate's task run
+
+As a member who may start runs in a project, I want to stop, steer, approve or deny a teammate's task run, so that work does not wait on one person.
+
+**Acceptance criteria:**
+- AC-509a: I steer a run going on someone else's task by a message that joins it, and I stop it, approve or deny what it asks; each passes the checks as if I had started it, and a Viewer is offered none.
+- AC-509b: each act is recorded in the task's conversation under my name.
+- AC-509c: a conversation's own worker is not steered by anyone else, and a member who can read its channel stops it from the work bar.
+
+### US-510 — Choose which model answers me
+
+As a member, I want to pick the model that answers my messages, with each agent otherwise on its own, so that I decide how I am answered without changing it for anyone else.
+
+**Acceptance criteria:**
+- AC-510a: the picker's first entry is Automatic, on which each agent answers on its own model; a model I pick answers my messages from every agent that can use it, and is mine alone.
+- AC-510b: every answer shows the model and provider that wrote it.
+- AC-510c: my own plan is used only in a conversation where I am the only person, and once anyone else is in it everyone is told once that it now runs on the organisation's models.
+
+### US-511 — Let agents ask each other within a project
+
+As a member, I want my agents to ask the project's other agents while they work, so that a task gets the input it needs, without anything crossing out of the project.
+
+**Acceptance criteria:**
+- AC-511a: an agent asks only agents in the project its run is in, for the person its run acts for; an ask to another project is refused and the task is told.
+- AC-511b: asks are limited and an ask is refused up front when no working model serves the agent asked.
+- AC-511c: the agent that answers changes nothing and reaches nothing outside the platform.
+- AC-511d: I step into an agent conversation and talk in it, and I stop a task's waiting for an answer, after which a late answer does nothing.

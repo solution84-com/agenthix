@@ -7,7 +7,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { prisma } from '../../../test/db'
-import { createAgent, createProject, createSession, createTestTask, createUserWithRole, joinProjectAs } from '../../../test/factories'
+import { createAgent, createProject, createSession, createTestTask, createUserWithRole, joinProjectAs, withOpener } from '../../../test/factories'
 
 vi.mock('wasp/server', async () => {
   const actual = await vi.importActual<object>('wasp/server')
@@ -44,7 +44,7 @@ async function made(): Promise<Made> {
   const agent = await createAgent({ name: 'Developer' })
   const project = await createProject({ name: 'Shop', key: 'SHOP' })
   await joinProjectAs(project.id, person.id, 'MEMBER')
-  const conversation = await prisma.conversation.create({ data: { home: 'PERSON', openedById: person.id, agentId: agent.id } })
+  const conversation = await prisma.conversation.create({ data: withOpener({ home: 'PERSON', openedById: person.id, agentId: agent.id }) })
   const session = await createSession({
     userId: person.id, agentId: agent.id, conversationId: conversation.id, primaryOwnerType: 'project', primaryOwnerId: project.id,
   })
@@ -78,7 +78,7 @@ beforeEach(async () => {
   m = await made()
 })
 
-describe('the confirm @SC-975', () => {
+describe('the confirm @SC-975 @SC-2270', () => {
   it('names the work that stops, by title and place, the tasks that stay, by key, and offers archiving', async () => {
     expect(await getConversationDeletePreview({ conversationId: m.conversationId }, ctx())).toEqual({
       stops: ['Profile the pipeline · Shop'],
@@ -86,6 +86,31 @@ describe('the confirm @SC-975', () => {
       canArchive: true,
       messages: await prisma.conversationMessage.count({ where: { conversationId: m.conversationId } }),
       runs: await prisma.operation.count({ where: { conversationId: m.conversationId, kind: 'WORKER', runId: { not: null } } }),
+      attachments: [],
+      otherAttachments: 0,
+    })
+  })
+
+  it('names the photos and files sent in it, counts those in a channel the person cannot read, and leaves out unsent ones', async () => {
+    const hidden = await createProject({ name: 'Payroll', key: 'PAY', accessLevel: 'PRIVATE' })
+    const message = await prisma.conversationMessage.create({
+      data: { conversationId: m.conversationId, seq: 1, role: 'PERSON', kind: 'TEXT', body: sealText('see') },
+    })
+    let i = 0
+    const attachment = (name: string, fields: { messageId: string | null; sourcePlace?: string; addedById?: string }) =>
+      prisma.conversationAttachment.create({
+        data: {
+          id: `20261124T101200456Z-0000000${i++}`, conversationId: m.conversationId, name, kind: 'image', type: 'image/png', size: 3,
+          fingerprint: 'a'.repeat(64), addedById: fields.addedById ?? m.person.id, messageId: fields.messageId, sourcePlace: fields.sourcePlace ?? null,
+        },
+      })
+    await attachment('checkout-bug.png', { messageId: message.id })
+    await attachment('salaries.png', { messageId: message.id, sourcePlace: `project:${hidden.id}` })
+    await attachment('not-sent-yet.png', { messageId: null })
+
+    expect(await getConversationDeletePreview({ conversationId: m.conversationId }, ctx())).toMatchObject({
+      attachments: ['checkout-bug.png'],
+      otherAttachments: 1,
     })
   })
 

@@ -1,6 +1,6 @@
-import { useContext, useMemo, useRef, useState } from 'react'
-import type { FileOpenAnswer, SiteFileRef } from '@agenthix/core'
-import { FileFrame, withMarkdown, type FileFrameProps } from '@agenthix/ui/files'
+import { useContext, useMemo, useRef, useState, type ReactNode } from 'react'
+import type { FileFacts, FileKind, FileOpenAnswer, SiteFileRef } from '@agenthix/core'
+import { FileFrame, withMarkdown, type FileFrameProps, type RendererComments } from '@agenthix/ui/files'
 import { mentionInMessage } from '@agenthix/ui/sessions'
 import { renderMarkdownIn, type MarkdownEmbedContext } from '../../shared/components/MarkdownMessage'
 import { copyText as copy } from '../../shared/copyText'
@@ -8,6 +8,7 @@ import { useOpenAnswer, useOpenFile } from '../../files/useOpenFile'
 import { mentionReference, referenceOf, type FilesToolKind } from './fileReferences'
 import { FileNotThere, FullScreenFile, OpenFailed, stableLink, type NotThere } from './openedFileParts'
 import { askToSaveAgain, changedOfAnswer, GONE_WORDS, useActionNotice } from './viewer/fileWords'
+import { modifiedMs } from '../../shared/components/markdownEmbed/FileChip'
 import { Nudge, ReadNudgesHeld, toast, useAttentionWhen } from '@agenthix/ui/attention'
 
 export interface OpenedFileProps {
@@ -17,7 +18,7 @@ export interface OpenedFileProps {
   reference?: string
   /** Which tool's folder it is in, for Mention and Copy path. */
   kind: FilesToolKind
-  /** The path inside the tool's folder; for an artefact, its file name. */
+  /** The path inside the tool's folder. */
   path: string
   /** Where it lives, above the title: ["Files", "reports"]. */
   breadcrumb: readonly string[]
@@ -42,13 +43,58 @@ export interface OpenedFileProps {
    * file and version, so a new key opens it afresh.
    */
   source?: { key: string; open: () => Promise<FileOpenAnswer> }
+  /**
+   * The file's own full-screen view (artefacts spec section 6) draws the bar: it is handed the actions, from the open
+   * answer of this render (a renewed ticket's Download included), and the body to put under it. The frame's own header
+   * is the view's to hide; Full screen is left out, since the view is the whole window already.
+   */
+  inView?: (actions: FileViewActions, body: ReactNode) => ReactNode
+  /** In the Files tool: *Comments · n* in the header, opening the file full screen in Comments mode. */
+  commentsButton?: { count: number; onOpen: () => void }
+  /** In the full-screen view, Comments mode for the renderer of a file of this kind (comments spec section 4). */
+  commentsFor?: (kind: FileKind | undefined, fingerprint?: string) => RendererComments | undefined
+}
+
+/** What a file's full-screen view puts in its bar, from the one open answer: the file is opened once, not again for the bar. */
+export interface FileViewActions {
+  /** The file's facts, once hq has answered: the badge's kind. */
+  facts?: FileFacts
+  /** When it was last changed, from its version. */
+  changedAt?: string
+  /** Download through the relay; absent while no byte can be fetched. */
+  downloadLink?: string
+  onCopyLink?: () => void
+  onShowInFiles?: () => void
+  onMention?: () => void
+  /** What the agent reads for the file, for a new conversation that starts with it mentioned. */
+  reference?: string
+  /** Opens the file again, drawing it as it is now when it changed (comments: *Show the new version*). */
+  onReopen?: () => void
+}
+
+// The frame's own guard on a link it is handed (`SAFE_LINK` in ui's files): a relay's address, or one of hq's own.
+const SAFE_LINK = /^(https?:\/\/|\/(?!\/))/i
+
+function viewActionsOf(answer: FileOpenAnswer | undefined, frame: Pick<FileFrameProps, 'onCopyLink' | 'onShowInFiles' | 'onMention'> & { onReopen?: () => void }, reference: string | null): FileViewActions {
+  const held = answer && (answer.state === 'ready' || answer.state === 'no-files-address') ? answer : null
+  const ms = held ? modifiedMs(held.facts.version) : null
+  const link = held?.downloadLink
+  return {
+    facts: held?.facts,
+    ...(ms !== null ? { changedAt: new Date(ms).toISOString() } : {}),
+    ...(link && SAFE_LINK.test(link) ? { downloadLink: link } : {}),
+    onCopyLink: frame.onCopyLink, onShowInFiles: frame.onShowInFiles, onMention: frame.onMention,
+    ...(reference ? { reference } : {}),
+    ...(held && frame.onReopen ? { onReopen: frame.onReopen } : {}),
+  }
 }
 
 function embedPlace(file: SiteFileRef | null, path: string): Pick<MarkdownEmbedContext, 'place' | 'folder'> | null {
   if (!file) return null
   switch (file.space) {
     case 'place': return { place: { space: 'place', loc: file.loc }, folder: path.split('/').slice(0, -1).join('/') }
-    case 'artefact': return { place: { space: 'artefact', owner: file.owner }, folder: '' }
+    // The deprecated artefact space opens nothing (`files/openFileDeps.ts`), so it has no place to resolve in.
+    case 'artefact': return null
     case 'knowledge': return { place: { space: 'knowledge', owner: file.owner }, folder: path.split('/').slice(0, -1).join('/') }
   }
 }
@@ -101,7 +147,11 @@ export function OpenedFile(props: OpenedFileProps) {
     await copyThen(words, copied)
   }
 
-  if (error && !answer) return <OpenFailed name={name} error={error} back={back} onRetry={reopen} />
+  const inView = props.inView
+  if (error && !answer) {
+    const failed = <OpenFailed name={name} error={error} back={inView ? undefined : back} onRetry={reopen} />
+    return inView ? <>{inView(viewActionsOf(undefined, {}, reference), failed)}</> : failed
+  }
 
   if (answer?.state === 'not-found') {
     const where = breadcrumb.join(' › ')
@@ -109,7 +159,15 @@ export function OpenedFile(props: OpenedFileProps) {
       words: where ? `${GONE_WORDS} It was in ${where}.` : GONE_WORDS,
       action: where && (props.onOpenFolder ?? back) ? { label: `Open ${breadcrumb[breadcrumb.length - 1]}`, onAction: props.onOpenFolder ?? back!.onBack } : undefined,
     }
-    return <FileNotThere name={name} breadcrumb={breadcrumb} back={back} notThere={notThere} />
+    const gone = <FileNotThere name={name} breadcrumb={breadcrumb} back={inView ? undefined : back} notThere={notThere} />
+    return inView ? <>{inView(viewActionsOf(undefined, {}, reference), gone)}</> : gone
+  }
+
+  // A renewal that failed: the file stays, and a quiet line says it could not be opened again.
+  function renewFailedNudge() {
+    return error && answer && !held && (
+      <div className="px-4 py-1"><Nudge place="meta" action={{ label: 'Try again', onClick: reopen }}>This file could not be opened again, so Download may stop working.</Nudge></div>
+    )
   }
 
   const frame: FileFrameProps = {
@@ -125,15 +183,18 @@ export function OpenedFile(props: OpenedFileProps) {
     onAsk: reference ? () => void intoMessage(askToSaveAgain(reference), 'Copied the request') : undefined,
     onReopen: reopen,
   }
+  if (inView) {
+    const renewNudge = renewFailedNudge()
+    // The bar says when it changed; the facts line under it keeps the kind, the size and how much is shown.
+    const facts = answer && (answer.state === 'ready' || answer.state === 'no-files-address') ? answer.facts : undefined
+    return <>{inView(viewActionsOf(answer, frame, reference), <>{copyFailed}{renewNudge}<FileFrame {...frame} changed={undefined} comments={props.commentsFor?.(facts?.kind, facts?.fingerprint)} /></>)}</>
+  }
   if (full) {
     // In the Files tool full screen hides the folder: Show in Files puts the file back with its folder beside it.
     const toggle = props.folderToggle
     const showInFiles = props.onShowInFiles ?? (toggle ? () => { setFull(false); if (!toggle.shown) toggle.onToggle() } : undefined)
     return <>{copyFailed}<FullScreenFile frame={{ ...frame, onShowInFiles: showInFiles }} onClose={() => setFull(false)} /></>
   }
-  // A renewal that failed: the file stays, and a quiet line says it could not be opened again.
-  const renewFailed = error && answer && !held && (
-    <div className="px-4 py-1"><Nudge place="meta" action={{ label: 'Try again', onClick: reopen }}>This file could not be opened again, so Download may stop working.</Nudge></div>
-  )
-  return <>{copyFailed}{renewFailed}<FileFrame {...frame} back={back} folderToggle={props.folderToggle} onFullScreen={() => setFull(true)} /></>
+  const renewFailed = renewFailedNudge()
+  return <>{copyFailed}{renewFailed}<FileFrame {...frame} back={back} folderToggle={props.folderToggle} onFullScreen={() => setFull(true)} commentsButton={props.commentsButton} /></>
 }

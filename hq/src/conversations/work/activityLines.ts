@@ -64,6 +64,10 @@ export type ActivityRow = {
   /** An agent's ask about a blocked package in its branch's copy, with whether the viewer may answer it. */
   packageCard?: OperationActivityView['packageCard']
   runHref?: string | null
+  /** The viewer may stop it, by Stop's own rule (runActs.ts `mayStopRefusal`). */
+  mayStop?: boolean
+  /** Whom it is for: its person's id. */
+  forPersonId?: string | null
 }
 
 /** The run's address on the Runs screen, opened from this conversation; null before the work has a run. */
@@ -93,6 +97,8 @@ export function toActivityView(row: ActivityRow, canStop: boolean): OperationAct
     contextUse: isEnded(row.state) ? null : row.contextUse ?? null,
     // Stop is for work still outstanding; an ended row has nothing to stop.
     canStop: canStop && !isEnded(row.state),
+    mayStop: canStop && !isEnded(row.state) && row.mayStop === true,
+    ...(row.forPersonId ? { forPersonId: row.forPersonId } : {}),
     createdAt: row.createdAt.toISOString(),
     request: row.state === 'WAITING_FOR_APPROVAL' ? row.request ?? null : null,
     ...(row.state === 'WAITING_FOR_APPROVAL' && row.workflowCard ? { workflowCard: row.workflowCard } : {}),

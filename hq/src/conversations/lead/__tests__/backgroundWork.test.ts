@@ -59,3 +59,16 @@ describe('the turn block when its work ends @SC-962', () => {
     expect(block).toMatch(/offer to carry on with the rest in the background/)
   })
 })
+
+describe("the lead's instructions on what its background work can do", () => {
+  it('no longer say the work is the same agent, and say it has tools the reply has not, found with find_tools', () => {
+    expect(text).not.toMatch(/the same agent/)
+    const folded = leadBaseInstructions({ agentName: 'Kernel', agentRole: null, placeLabel: 'their own space', foldedTools: [{ name: 'add_comment', area: 'tasks' }] })
+    expect(folded).toMatch(/Your background work has tools this reply doesn't: find_tools finds them too, marked background work only\. To\s+use one, start the work and name the tool in its brief\./)
+    expect(text).not.toMatch(/find_tools finds them too/)
+  })
+
+  it('ask for an artefact unasked when the person asks for a page, a document, a diagram or a table of options', () => {
+    expect(text).toMatch(/When the person asks for a page, a document, a diagram or a table of options, start work for it with a brief\s+that asks for an artefact/)
+  })
+})

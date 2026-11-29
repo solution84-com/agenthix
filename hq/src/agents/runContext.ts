@@ -98,6 +98,8 @@ export async function buildContext(
      * on their behalf, never a task's — which alone takes the person's own skills (skills spec part 4).
      */
     ownConversation?: boolean
+    /** The one memory rule refuses this run its person's memory (conversations/memory/memoryRule.ts): it starts with none. */
+    memoryBarred?: boolean
   },
   precomputedPrimaryOwnerSlug?: string,
 ): Promise<RunContextPayload> {
@@ -128,7 +130,7 @@ export async function buildContext(
   const [person, memory, skills] = await Promise.all([
     personContext(extras?.personUserId),
     memoryForRun({
-      agentId: agent.id, personId: extras?.personUserId ?? null, startedBy: extras?.startedBy ?? null, boundary, runnerPersonId, brief,
+      agentId: agent.id, personId: extras?.memoryBarred ? null : extras?.personUserId ?? null, startedBy: extras?.startedBy ?? null, boundary, runnerPersonId, brief,
     }),
     runSkills(agent.id, kind, primaryLoc, extras),
   ])

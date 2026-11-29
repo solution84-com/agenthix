@@ -31,6 +31,8 @@ expose.
 
 ## Decision
 
+> ⚠️ **Superseded by adr-0201 — this section only, point 2's "one file".** A ticket may also name one artefact's folder, serving only that folder's files. Everything else in this decision stands.
+
 1. **A relay carries file bytes between browsers and the sites assigned to it, and decides nothing.** A relay is a
    fleet member. Every site dials out to the relay hq assigns it and keeps a line open, on the content channel's
    stream multiplexer, with the site as the server.

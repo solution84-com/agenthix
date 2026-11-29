@@ -13,7 +13,8 @@ import { requireConversationSpeaker } from '../../readingRule'
 import { openText } from '../../sealing'
 import { Logger } from '../../../server/utils/logger'
 import { answerRequest, NOTE_MAX_CHARS } from './answer'
-import { stopOperation } from './stop'
+import { stopOperation, WORK_NOT_FOUND } from './stop'
+import { partFilterOf, type PartFilter } from '../../members/parts'
 import { operationTitle, readBackFirst, spokenInput } from '../../voice/readBack'
 import { ANSWER_APPROVAL, CANCEL_OPERATION } from '../../tools/toolNames'
 
@@ -33,13 +34,38 @@ function answersAPerson(capability: TurnCapability): capability is TurnCapabilit
   return actsForAPerson(capability) && (capability.trigger ?? 'MESSAGE') === 'MESSAGE'
 }
 
-async function listed(conversationId: string, states: readonly string[]) {
+/** An operation as the part filter reads it: its label, and the part it was routed to. */
+export type PartOperation = { id: string; sourcePlaces: readonly string[]; channelId: string | null }
+
+/**
+ * The operations a turn in this part may be told of or act on (the unit's collaboration spec, section 6; security
+ * rules 5 and 15): its own part's, whose places every reader of the part can access. A main-conversation turn is so
+ * never given the title of work in a place's channel, and cannot stop or answer it.
+ */
+export function operationsOfPart<T extends PartOperation>(rows: readonly T[], part: PartFilter): T[] {
+  return part.all ? [...rows] : rows.filter(r => part.sees({ sourcePlaces: r.sourcePlaces, channelId: r.channelId }))
+}
+
+const partOf = (capability: TurnCapability) => partFilterOf(capability.conversationId, capability.channelId ?? null)
+
+async function listed(capability: TurnCapability, states: readonly string[]) {
   const rows = await prisma.operation.findMany({
-    where: { conversationId, state: { in: [...states] as (typeof OUTSTANDING_OPERATION_STATES)[number][] } },
-    select: { id: true, title: true, state: true },
+    where: { conversationId: capability.conversationId, state: { in: [...states] as (typeof OUTSTANDING_OPERATION_STATES)[number][] } },
+    select: { id: true, title: true, state: true, sourcePlaces: true, channelId: true },
     orderBy: { createdAt: 'asc' },
   })
-  return rows.map(r => ({ id: r.id, title: openText(r.title), state: r.state }))
+  return operationsOfPart(rows, await partOf(capability)).map(r => ({ id: r.id, title: openText(r.title), state: r.state }))
+}
+
+/** Whether the calling turn's part may be told of this operation: one it may not is refused as one that does not exist. */
+async function inPart(capability: TurnCapability, operationId: string): Promise<boolean> {
+  const part = await partOf(capability)
+  if (part.all) return true
+  const row = await prisma.operation.findFirst({
+    where: { id: operationId, conversationId: capability.conversationId }, select: { id: true, sourcePlaces: true, channelId: true },
+  })
+  // One that is gone is left to the call itself, which says so in its own words.
+  return !row || operationsOfPart([row], part).length > 0
 }
 
 /** A refusal the lead can say: the rule's own words, never an internal error's. */
@@ -70,10 +96,10 @@ export const answerApprovalTool: ConversationTool = {
   input: answerInput,
   async offered(capability) {
     if (!answersAPerson(capability)) return false
-    return (await prisma.operation.count({ where: { conversationId: capability.conversationId, state: 'WAITING_FOR_APPROVAL' } })) > 0
+    return (await listed(capability, ['WAITING_FOR_APPROVAL'])).length > 0
   },
   async describe(capability) {
-    const waiting = await listed(capability.conversationId, ['WAITING_FOR_APPROVAL'])
+    const waiting = await listed(capability, ['WAITING_FOR_APPROVAL'])
     return [
       'Answer a request waiting for the person\'s approval, when they answer it in words ("no, not on the shared',
       'machine", or a spoken "yes, go ahead"). Call it only on their clear answer to that request; read it back first',
@@ -92,6 +118,7 @@ export const answerApprovalTool: ConversationTool = {
     const { operationId, answer, note } = parsed.data
     try {
       await requireConversationSpeaker(capability.conversationId, capability.actingUserId)
+      if (!(await inPart(capability, operationId))) return { status: 'refused', reason: WORK_NOT_FOUND }
       const transcript = await spokenInput(capability.turnId)
       if (transcript === null && answer === 'approve') return { status: 'refused', reason: TYPED_APPROVAL_REFUSED }
       if (transcript !== null && answer === 'approve') {
@@ -120,10 +147,10 @@ export const cancelOperationTool: ConversationTool = {
   input: cancelInput,
   async offered(capability) {
     if (!actsForAPerson(capability)) return false
-    return (await prisma.operation.count({ where: { conversationId: capability.conversationId, state: { in: [...OUTSTANDING_OPERATION_STATES] } } })) > 0
+    return (await listed(capability, OUTSTANDING_OPERATION_STATES)).length > 0
   },
   async describe(capability) {
-    const running = await listed(capability.conversationId, OUTSTANDING_OPERATION_STATES)
+    const running = await listed(capability, OUTSTANDING_OPERATION_STATES)
     return [
       'Stop work under way in this conversation, when the person asks you to. Started work is stopped where it runs;',
       'a task is only no longer followed here, and carries on as the project\'s.',
@@ -139,6 +166,7 @@ export const cancelOperationTool: ConversationTool = {
     const { operationId } = parsed.data
     try {
       await requireConversationSpeaker(capability.conversationId, capability.actingUserId)
+      if (!(await inPart(capability, operationId))) return { status: 'refused', reason: WORK_NOT_FOUND }
       const { stopped } = await stopOperation(capability.conversationId, operationId, capability.actingUserId)
       return { status: 'done', operationId, result: stopped ? { stopped: true } : { stopped: false, note: 'It had already ended.' } }
     } catch (err) {

@@ -5,6 +5,7 @@
  * project, any agent; in any other project, the agents assigned to it, and only for a Member or Admin there.
  */
 import { loadVoiceFacts, voiceRefusal } from './voice/availability'
+import { agentProjectsFor } from './members/agentProjects'
 import { HttpError, prisma } from 'wasp/server'
 import type { Agent } from '@prisma/client'
 import { KERNEL_HANDLE } from '../agents/kernelGuards'
@@ -133,8 +134,10 @@ export const setPrimaryAgent = async (args: SetPrimaryAgentArgs, context: Ctx): 
 export const getConversationAgentChoices = async (args: HomeArgs, context: Ctx): Promise<ConversationAgentView[]> => {
   const userId = requireUser(context)
   const agents = await agentChoicesFor(args, userId)
+  // Each agent names its projects, only those the viewer can access.
+  const projects = await agentProjectsFor(agents.map(a => a.id), userId)
   return Promise.all(agents.map(async agent => {
     const facts = await loadVoiceFacts({ agentId: agent.id, holderId: null, speakingRefusal: null, accessProblem: null })
-    return { ...agent, voiceRefusal: voiceRefusal(facts, userId) }
+    return { ...agent, voiceRefusal: voiceRefusal(facts, userId), projects: projects.get(agent.id) ?? [] }
   }))
 }

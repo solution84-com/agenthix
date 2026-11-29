@@ -5,27 +5,27 @@ sidebar:
   order: 6
 ---
 
-Files open where you find them: in **Files**, **Artefacts**, a workspace, a task, or a link in a conversation. You read the
+Files open where you find them: in **Files**, a workspace, a task, or a link in a conversation. You read the
 file in place and can download any of them. This page uses **HQ**, your organisation's home in Agenthix, and the **Execution
 Site**, the machine that keeps a project's files; see [How Agenthix works](../getting-started/how-agenthix-works.md).
 
 ## Open a file
 
-Select a file in **Files**, **Artefacts** or a workspace. In **Files** and in a workspace's files the folders fold away and
+Select a file in **Files** or a workspace. An artefact opens from its card, from its conversation's **⋯** menu or from **Artefacts**. In **Files** and in a workspace's files the folders fold away and
 the file takes the whole tool, with **‹** and the name of its folder to go back. **▤** beside it shows the folder again next
 to the file, for going through files one by one. **Search files** finds a file by its name in every folder. On a narrow
 window the file replaces the list, and **‹** brings the list back.
 
-A file you select where it is mentioned (in a conversation, on a task, in a page or a README) opens in the **file viewer**:
-over the whole page between the menu and the conversation, which stays beside it so you can ask the agent about what you
-see. On a medium window, where the conversation otherwise slides over the page, it sits beside the file instead;
-the chat button at the top of its bar (⌘J) folds it to the bar so the file has the width, and brings it back beside the file.
-What you choose holds as you open other files, and closing the file puts the conversation back as it was before. While
-a file is open, **Over the page** in the conversation's **⋯** menu is greyed. **‹** goes back to where you came from, named for it: **‹ Conversation**,
-**‹ QR-1**. The browser's **Back** closes the viewer too, and the page's address, copied, opens the same file again. On a
-phone the viewer is the whole screen.
+A file you select where it is mentioned (in a conversation, on a task, in a page or a README) opens full screen, over the
+whole window. Its bar has **Close** (**Back** on a phone), the file's name, what kind it is, where it lives and when it
+changed, then **Comments · n**, **Download**, **Chat** and **⋯**. **Chat** shows a conversation beside the file, so you can ask the
+agent about what you see: the conversation the file came from, the task's, or, for a file with none, **Talk about q3.pdf in…**
+with your recent conversations or **New conversation**. **Comments · n** shows the file's [comments](comments.md). **⋯** holds
+**Copy link**, **Show in Files** and **Mention**, and, for a photo or file added to a conversation, **Copy to…** and **Message
+Kernel…**. **Close**, Escape or the browser's **Back** returns you to where you were, and the address, copied, opens the same
+file again.
 
-Every file has the same header: **‹** back, the folders it is in above its name, **Download**, **Full screen** and **⋯**.
+In **Files** and a workspace the file opens in the tool instead, with a header of **‹** back, the folders it is in above its name, **Download**, **Full screen** and **⋯**.
 On a narrow window the name has a line to itself, and **Download** is its icon alone. On a phone the controls are larger
 and there is no **Full screen**, because the viewer already fills the screen. Under the header is a line of facts: when it
 changed, what kind it is, how big it is, and one fact of its own kind, such as the number of pages or rows.
@@ -40,7 +40,8 @@ changed, what kind it is, how big it is, and one fact of its own kind, such as t
 | Images (PNG, JPEG, GIF, WebP, AVIF, SVG, ICO, BMP) | Fitted to the area on a checkered ground, so transparent parts show. **Fit** and **100%** switch the size, **100%** drawing it at its real size, scrolling if it is larger; the facts line gives the size in pixels |
 | PDF | Drawn page by page, with the page count, the page number and zoom |
 
-An SVG is drawn as a picture and never run. Any other file, such as a `.zip`, says **No preview for .zip files.** and offers
+An HTML page (`.html`) or a Mermaid diagram (`.mmd`, `.mermaid`) is drawn as a page or a diagram only as an
+[artefact](files-and-previews.md#artefacts); in **Files** it is shown as code. An SVG is drawn as a picture and never run. Any other file, such as a `.zip`, says **No preview for .zip files.** and offers
 **Download**. A file named `.md` or `.csv` whose contents are not text says **This doesn't look like text, so it isn't shown.**
 An image or a PDF that can't be read says **This image can't be drawn, so it isn't shown.** or **This PDF can't be read, so it
 isn't shown.** A file with nothing in it says **This file is empty.** where the preview would be, with no views to switch
@@ -79,7 +80,7 @@ Select **⋯** on an open file.
   link names the project, the tool and the file's path, never the machine that holds it, so it keeps working if the site
   moves. Someone who isn't in the project gets the same "not found" as for any page of it.
 - **Copy path** copies the file's path, such as `files/reports/q3.pdf`, to paste into a message.
-- **Show in Files** opens a file you found in a conversation or on a task in its project's **Files** (or **Artefacts**, or
+- **Show in Files** opens a file you found in a conversation or on a task in its project's **Files** (or
   the workspace). In full screen in **Files**, it leaves full screen with the folder shown beside the file.
 - **Mention** puts the file into the message you are writing; with no message box open, it copies the file's path to paste
   into one. See [Files in conversations](files-in-conversations.md).

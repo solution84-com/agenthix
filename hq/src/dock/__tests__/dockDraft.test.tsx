@@ -2,8 +2,9 @@
 /**
  * A new conversation is a draft (spec §10; the chat panel board's f1, state 6): ＋ or *Talk about* floats it over the
  * open conversation, which is remembered; a tap outside, ✕ or Esc puts it back — the same mounted thread. With
- * nothing open the draft fills the panel, with Cancel. Its area is the list of places, the current one selected and the box focused;
- * choosing a place hands it to a fresh box; sending turns the draft into the conversation.
+ * nothing open the draft fills the panel, with Cancel. Its area is *With* (the agent), *Where* (the place, from its
+ * list, the current one selected) and the box, focused; choosing a place hands it to a fresh box; sending turns the
+ * draft into the conversation.
  */
 import React from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -17,8 +18,9 @@ const h = vi.hoisted(() => ({
   width: 'wide' as 'wide' | 'medium' | 'narrow',
   views: {} as Record<string, View>,
   // The agents each place's box offers, by project id ('' for your space), its primary agent first.
-  agents: { p1: ['Kernel', 'Coder'], p2: ['Writer'], p4: ['Analyst'], p5: ['Kernel'], '': ['Kernel', 'Coder'] } as Record<string, string[]>,
+  agents: { p1: ['Kernel', 'Coder'], p2: ['Writer'], p4: ['Analyst'], p5: ['Kernel'], p6: [], '': ['Kernel', 'Coder'] } as Record<string, string[]>,
 }))
+vi.mock('../../conversations/hooks/useProjectConversations', async () => (await import('./dockFakes')).projectConversationsModule)
 vi.mock('../useConversationInbox', async () => (await import('./dockFakes')).inboxModule)
 vi.mock('../useMarkShownRead', async () => (await import('./dockFakes')).markModule)
 vi.mock('../pinnedPlaces', async (orig) => (await import('./dockFakes')).pinnedModule(await orig()))
@@ -29,6 +31,7 @@ vi.mock('../../shared/layouts/ShellNotices', () => ({ ShellNotices: () => null }
 vi.mock('../../shared/layouts/VoiceBar', () => ({ VoiceBar: () => null }))
 vi.mock('../../shared/hooks/useIsMobile', () => ({ useIsMobile: () => false }))
 vi.mock('../useDockWidth', () => ({ useDockWidth: () => h.width }))
+vi.mock('../../people/AuthedPersonAvatar', () => ({ AuthedPersonAvatar: () => <i /> }))
 vi.mock('../../shared/components/AuthedAgentAvatar', () => ({ AuthedAgentAvatar: ({ name }: { name: string }) => <span data-testid="avatar">{name}</span> }))
 vi.mock('../../conversations/components/ConversationThread', async () => {
   const { PanelMenu } = await import('./dockPanelHelpers')
@@ -45,18 +48,19 @@ vi.mock('../../conversations/components/ConversationThread', async () => {
 vi.mock('../../conversations/components/NewConversationBox', () => ({
   // Stands in for the box: the place and agent it was given, its own focus and unsent text, its agent picker, which
   // reports the agent it starts with and each one picked, and what it does on sending.
-  NewConversationBox: ({ home, projectId, basePath, autoFocus, agentId, onAgentChange }: {
+  NewConversationBox: ({ home, projectId, basePath, autoFocus, agentId, onAgentChange, people = [], peopleOnly = false }: {
     home: string; projectId?: string; basePath: string; autoFocus?: boolean; agentId?: string
     onAgentChange?: (agent: { id: string; name: string } | null) => void
+    people?: string[]; peopleOnly?: boolean
   }) => {
     const [instance] = React.useState(() => ++h.boxMounts)
     const navigate = useNavigate()
     const choices = h.agents[projectId ?? ''].map((name) => ({ id: `a-${name}`, name }))
     const [picked, setPicked] = React.useState<string | null>(null)
-    const current = choices.find((a) => a.id === (picked ?? agentId)) ?? choices[0]
-    React.useEffect(() => { onAgentChange?.(current) }, [current.id, onAgentChange])
+    const current = choices.find((a) => a.id === (picked ?? agentId)) ?? choices[0] ?? null
+    React.useEffect(() => { onAgentChange?.(current) }, [current?.id, onAgentChange])
     return (
-      <div data-testid="new-box" data-home={home} data-project={projectId ?? ''} data-base={basePath} data-instance={instance} data-agent={current.id}>
+      <div data-testid="new-box" data-home={home} data-project={projectId ?? ''} data-base={basePath} data-instance={instance} data-agent={current?.id ?? ''} data-people={people.join(',')} data-people-only={String(peopleOnly)}>
         <textarea aria-label="New message" defaultValue="" autoFocus={autoFocus} />
         {choices.map((a) => <button key={a.id} onClick={() => setPicked(a.id)}>pick {a.name}</button>)}
         <button onClick={() => navigate(`${basePath}/t/c9`)}>send it</button>
@@ -74,20 +78,30 @@ vi.mock('wasp/client/operations', () => {
   const getPins = async () => []
   const getConversations = async () => []
   const getConversationActivity = async () => ({ operations: [] })
+  const getConversationAgentChoices = async () => []
+  const getStartDefaults = async () => null
+  const getOrgPeopleToChoose = async () => ({ people: [], more: false })
   const projects: Record<string, { id: string; key: string; name: string; personalOwnerId: string | null }> = {
     AGX: { id: 'p1', key: 'AGX', name: 'Agenthix', personalOwnerId: null },
     WEB: { id: 'p2', key: 'WEB', name: 'Website relaunch', personalOwnerId: null },
     QRT: { id: 'p4', key: 'QRT', name: 'Quarterly report', personalOwnerId: null },
     CUS: { id: 'p5', key: 'CUS', name: 'Customer research', personalOwnerId: null },
+    NOP: { id: 'p6', key: 'NOP', name: 'Quiet corner', personalOwnerId: null },
   }
   return {
+  getFeatures: 'getFeatures',
     getDemoInfo: 'getDemoInfo',
     getConversation, getProject, getTask, getProjectByKey, getProjects, getPins, getConversations, getConversationActivity,
+    getConversationAgentChoices, getStartDefaults, getOrgPeopleToChoose,
     getLastWrittenConversation: async () => null,
     useQuery: (fn: unknown, args: Record<string, string> | undefined, opts?: { enabled?: boolean }) => {
       if (opts?.enabled === false) return { data: undefined }
       if (fn === getConversation) return { data: h.views[args!.conversationId] }
       if (fn === getConversationActivity) return { data: { operations: [] } }
+      if (fn === getOrgPeopleToChoose) return { data: { people: [{ id: 'mia', name: 'Mia Kovac', avatarUrl: null }, { id: 'leo', name: 'Leo Brandt', avatarUrl: null }], more: false }, error: null }
+      if (fn === getConversationAgentChoices) {
+        return { data: h.agents[args?.projectId ?? ''].map((name) => ({ id: `a-${name}`, name, handle: name.toLowerCase(), avatarUrl: null, projects: [] })) }
+      }
       if (fn === getProject && args?.projectId === 'p1') return { data: { key: 'AGX', name: 'Agenthix', personalOwnerId: null } }
       if (fn === getProjectByKey) return { data: projects[args!.key] }
       if (fn === getProjects) {
@@ -118,8 +132,14 @@ const layer = () => screen.getByRole('dialog', { name: 'New conversation' })
 const closeLayer = () => fireEvent.click(within(layer()).getByRole('button', { name: 'Close' }))
 const box = () => screen.getByTestId('new-box')
 const thread = () => screen.getByTestId('thread')
-const places = () => screen.getByRole('listbox', { name: 'Places' })
-const search = () => screen.getByRole('combobox', { name: 'Find a place' })
+const where = () => screen.getByTestId('draft-where')
+/** Opens *Where*'s list of places, when it is not open. */
+const places = () => {
+  if (where().getAttribute('aria-expanded') !== 'true') fireEvent.click(where())
+  return screen.getByRole('listbox', { name: 'Places' })
+}
+const withAgent = () => screen.getByTestId('draft-with').textContent
+const search = () => { places(); return screen.getByRole('combobox', { name: 'Find a place' }) }
 /** The list as read: group headings and place names, the selected one marked. */
 const listed = () => Array.from(places().querySelectorAll('[data-group], [role="option"]')).map((el) =>
   el.getAttribute('role') === 'option'
@@ -137,18 +157,20 @@ beforeEach(() => {
 afterEach(cleanup)
 
 describe('the draft and Cancel @SC-1035', () => {
-  it('＋ floats a draft over the open conversation; closing it puts back the same mounted conversation with its unsent text', async () => {
+  it('＋ opens the draft in the panel over the open conversation, with Cancel (mock-up 06); Cancel puts back the same mounted conversation with its unsent text', async () => {
     const { here } = renderDataRouter('/tasks?c=c1')
     const before = thread()
     fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'half a thought' } })
     press('New conversation')
     await waitFor(() => expect(here()).toBe('/tasks'))
-    expect(thread().closest('.hidden')).toBeNull()
-    expect(within(layer()).getByTestId('new-box')).toBeTruthy()
-    expect(within(layer()).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toContain('Close')
+    expect(screen.queryByRole('dialog', { name: 'New conversation' })).toBeNull()
+    expect(within(screen.getByTestId('dock-draft')).getByTestId('new-box')).toBeTruthy()
+    expect(thread().closest('.hidden')).not.toBeNull()
+    const header = screen.getAllByTestId('dock-header').find(el => el.closest('[data-testid="dock-draft"]'))!
+    expect(within(header).getAllByRole('button').map((b) => b.textContent)).toEqual(['Cancel'])
 
     fireEvent.change(screen.getByLabelText('New message'), { target: { value: 'not sent' } })
-    closeLayer()
+    fireEvent.click(within(header).getByRole('button', { name: 'Cancel' }))
     await waitFor(() => expect(here()).toBe('/tasks?c=c1'))
     expect(screen.queryByTestId('new-box')).toBeNull()
     expect(thread()).toBe(before)
@@ -185,15 +207,17 @@ describe('the draft and Cancel @SC-1035', () => {
 
   it('puts back the position too: over the page, or minimised to the bar', () => {
     renderDataRouter('/projects/AGX?c=c1')
+    const cancel = () => fireEvent.click(within(screen.getByTestId('dock-draft')).getByRole('button', { name: 'Cancel' }))
     state('Over the page')
     press('New conversation')
-    closeLayer()
+    cancel()
     expect(dock().dataset.position).toBe('expanded')
     state('Minimised (⌘J)')
     fireEvent.click(screen.getByRole('button', { name: 'Talk about Agenthix' }))
-    // Over an open conversation the new one is a dialog of its own: the minimised panel stays minimised.
-    expect(dock().dataset.position).toBe('collapsed')
-    closeLayer()
+    // The draft is in the panel, which opens for it; Cancel minimises it again.
+    expect(dock().dataset.position).toBe('docked')
+    expect(within(screen.getByTestId('dock-draft')).getByTestId('new-box')).toBeTruthy()
+    cancel()
     expect(dock().dataset.position).toBe('collapsed')
     expect(h.threadMounts).toBe(1)
   })
@@ -211,21 +235,31 @@ describe('the draft and Cancel @SC-1035', () => {
   })
 })
 
-describe('the list of places @SC-1036', () => {
+describe('With, Where and the list of places @SC-1036', () => {
   it('in a project: that project is selected with its explanation, then your space, pinned, all A–Z; the box has focus', () => {
     renderDataRouter('/projects/AGX?c=c1')
     press('New conversation')
     expect(listed()).toEqual([
       "# You're here", '* Agenthix', 'Your space',
       '# Pinned', 'Website relaunch',
-      '# All projects', 'Customer research', 'Quarterly report',
+      '# All projects', 'Customer research', 'Quarterly report', 'Quiet corner',
     ])
     const explained = places().querySelectorAll('[data-explanation]')
     expect(Array.from(explained).map((e) => e.textContent))
       .toEqual(["A project. Works in its files, with its agents. Others in it can see it's running, not what's said."])
     expect(document.activeElement).toBe(screen.getByLabelText('New message'))
     expect(box().dataset).toMatchObject({ home: 'PROJECT', project: 'p1', base: '/projects/AGX' })
-    expect(screen.getByTestId('dock-draft-lead').textContent).toBe("Kernel leads it. It can use Agenthix's files and tools.")
+    expect(withAgent()).toContain('Kernel')
+    expect(screen.getByTestId('draft-from').textContent).toBe('From Agenthix: work goes there unless you say otherwise.')
+  })
+
+  it('in a project with no agent to talk to, Where still shows, so another place can be chosen', () => {
+    renderDataRouter('/projects/NOP?c=c1')
+    press('New conversation')
+    expect(screen.getByTestId('draft-with').textContent).toBe('Add')
+    fireEvent.click(within(places()).getByRole('option', { name: /Your space/ }))
+    expect(box().dataset).toMatchObject({ home: 'PERSON', base: '/chat' })
+    expect(withAgent()).toContain('Kernel')
   })
 
   it('outside a project: your space is selected, with its own explanation and line', () => {
@@ -234,10 +268,12 @@ describe('the list of places @SC-1036', () => {
     expect(listed()).toEqual([
       "# You're here", '* Your space',
       '# Pinned', 'Website relaunch',
-      '# All projects', 'Agenthix', 'Customer research', 'Quarterly report',
+      '# All projects', 'Agenthix', 'Customer research', 'Quarterly report', 'Quiet corner',
     ])
     expect(places().querySelector('[data-explanation]')?.textContent).toBe('Private to you. Works in your own files.')
-    expect(screen.getByTestId('dock-draft-lead').textContent).toBe('Kernel leads it. It can use your own files.')
+    expect(withAgent()).toContain('Kernel')
+    expect(screen.queryByTestId('draft-from')).toBeNull()
+    expect(screen.getByTestId('draft-readers').textContent).toBe('Only you and Kernel can read it')
     expect(box().dataset).toMatchObject({ home: 'PERSON', base: '/chat' })
   })
 
@@ -249,17 +285,46 @@ describe('the list of places @SC-1036', () => {
     expect(listed()).toContain('* Website relaunch')
     expect(listed()[1]).toBe('Agenthix')
     expect(within(places()).getByRole('option', { name: /Website relaunch/ }).querySelector('[data-explanation]')).not.toBeNull()
-    expect(screen.getByTestId('dock-draft-lead').textContent).toBe("Writer leads it. It can use Website relaunch's files and tools.")
+    expect(withAgent()).toContain('Writer')
+    expect(screen.getByTestId('draft-from').textContent).toBe('From Website relaunch: work goes there unless you say otherwise.')
     fireEvent.click(within(places()).getByRole('option', { name: /Your space/ }))
     expect(box().dataset).toMatchObject({ home: 'PERSON', base: '/chat', instance: '3' })
   })
 
-  it('the line names the agent picked in the box, not only the one it starts with', () => {
+  it('*With* names the agent the box has, and picking another in *With* hands it to the box', () => {
     renderDataRouter('/projects/AGX?c=c1')
     press('New conversation')
-    expect(screen.getByTestId('dock-draft-lead').textContent).toBe("Kernel leads it. It can use Agenthix's files and tools.")
-    fireEvent.click(screen.getByText('pick Coder'))
-    expect(screen.getByTestId('dock-draft-lead').textContent).toBe("Coder leads it. It can use Agenthix's files and tools.")
+    expect(withAgent()).toContain('Kernel')
+    fireEvent.click(within(screen.getByTestId('draft-with')).getByRole('button', { name: 'Add' }))
+    fireEvent.click(within(screen.getByTestId('draft-with-picker')).getByRole('button', { name: /Coder/ }))
+    expect(box().dataset).toMatchObject({ agent: 'a-Coder' })
+    expect(withAgent()).toContain('Coder')
+    // One agent: the one picked takes the other's place.
+    expect(withAgent()).not.toContain('Kernel')
+  })
+
+  it('*With* adds people from the organisation, each with its ×, and they start in it', () => {
+    renderDataRouter('/projects/AGX?c=c1')
+    press('New conversation')
+    fireEvent.click(within(screen.getByTestId('draft-with')).getByRole('button', { name: 'Add' }))
+    const picker = screen.getByTestId('draft-with-picker')
+    expect(within(picker).getByRole('button', { name: /Mia Kovac/ }).textContent).toContain('Person')
+    fireEvent.click(within(picker).getByRole('button', { name: /Mia Kovac/ }))
+    expect(box().dataset).toMatchObject({ people: 'mia', peopleOnly: 'false' })
+    expect(screen.getByTestId('draft-readers').textContent).toBe('Only you, Mia Kovac and Kernel can read it')
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Mia Kovac' }))
+    expect(box().dataset).toMatchObject({ people: '' })
+  })
+
+  it('with the agent removed and a person in *With*, it is people only: no Where, sent from your space', () => {
+    renderDataRouter('/projects/AGX?c=c1')
+    press('New conversation')
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Kernel' }))
+    fireEvent.click(within(screen.getByTestId('draft-with')).getByRole('button', { name: 'Add' }))
+    fireEvent.click(within(screen.getByTestId('draft-with-picker')).getByRole('button', { name: /Mia Kovac/ }))
+    expect(box().dataset).toMatchObject({ people: 'mia', peopleOnly: 'true', base: '/chat' })
+    expect(screen.queryByTestId('draft-where')).toBeNull()
+    expect(screen.getByTestId('draft-readers').textContent).toBe('Only you and Mia Kovac can read it')
   })
 
   it('*Talk to <agent>* on an agent’s page starts one with that agent, in your space, the canvas staying @SC-1024', async () => {
@@ -267,7 +332,7 @@ describe('the list of places @SC-1036', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Talk to Coder' }))
     expect(box().dataset).toMatchObject({ home: 'PERSON', base: '/chat', agent: 'a-Coder' })
     expect(listed()).toContain('* Your space')
-    expect(screen.getByTestId('dock-draft-lead').textContent).toBe('Coder leads it. It can use your own files.')
+    expect(withAgent()).toContain('Coder')
     await waitFor(() => expect(here()).toBe('/agents/coder'))
     expect(screen.getByText('Agent page')).toBeTruthy()
   })

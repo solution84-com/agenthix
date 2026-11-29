@@ -20,7 +20,7 @@ export interface ActivityNames {
   field?: (fieldId: string) => string | null | undefined
 }
 
-export type ActivityIcon = 'created' | 'edited' | 'moved' | 'assigned' | 'started' | 'finished' | 'failed' | 'stopped' | 'approved' | 'denied' | 'comment' | 'archived'
+export type ActivityIcon = 'created' | 'edited' | 'moved' | 'assigned' | 'started' | 'finished' | 'failed' | 'stopped' | 'steered' | 'approved' | 'denied' | 'comment' | 'archived'
 
 export interface ActivityLine {
   id: string
@@ -34,6 +34,8 @@ export interface ActivityLine {
 type Detail = {
   fields?: string[]; fromColumnId?: string | null; toColumnId?: string | null; fromAgentId?: string | null; toAgentId?: string | null
   number?: number | null; startedBy?: string; reason?: string | null; commentId?: string; parentId?: string | null
+  /** A steer's: the run it joined and the agent of that run (its row names no run of its own: one row per steer). */
+  runId?: string; agentId?: string | null
 }
 
 const FIELD: Record<string, string> = {
@@ -107,6 +109,7 @@ export function activityLines(rows: TaskActivityRowLike[], names: ActivityNames 
       }
       case 'RUN_FAILED': return line('failed', `${run} failed${reason}`, opensRun)
       case 'RUN_STOPPED': return line('stopped', r.name ? `${who} stopped ${runAfter}${reason}` : `${run} stopped${reason}`, opensRun)
+      case 'RUN_STEERED': return line('steered', `${who} steered ${agent(d.agentId)}`, d.runId ? { opens: { tab: 'runs', runId: d.runId } } : {})
       case 'APPROVED': return line('approved', `${who} approved what ${runAfter} asked for`, opensRun)
       case 'DENIED': return line('denied', `${who} denied what ${runAfter} asked for`, opensRun)
       case 'COMMENTED': {

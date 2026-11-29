@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyLines, cardSummaryLine, oneLine, stateWord } from '../activityState'
+import { applyLines, cardSummaryLine, resultCardLine, oneLine, stateWord } from '../activityState'
 
 describe('live lines @SC-1009', () => {
   it('replace what is held for the work and drop it when nothing is left', () => {
@@ -23,5 +23,13 @@ describe('words @SC-1009', () => {
     expect(cardSummaryLine('## Part 1\n\n**The personal space is empty.** More')).toBe('The personal space is empty. More')
     expect(cardSummaryLine('# Only a heading')).toBe('Only a heading')
     expect(cardSummaryLine('```\n**Empty.**')).toBe('Empty.')
+  })
+
+  it("a work that stated no result is summed up by its last paragraph, what it made, not its opening intent", () => {
+    const said = "I'll find the artefact tools and create the landing page.\n\nCreated files/launch.html — a self-contained page.\nIt has one section."
+    expect(resultCardLine(said, false, 'completed')).toBe('Created files/launch.html — a self-contained page.')
+    expect(resultCardLine(said, true, 'completed')).toBe("I'll find the artefact tools and create the landing page.")
+    expect(resultCardLine(said, undefined, 'completed')).toBe("I'll find the artefact tools and create the landing page.")
+    expect(resultCardLine(said, false, 'failed')).toBe("I'll find the artefact tools and create the landing page.")
   })
 })

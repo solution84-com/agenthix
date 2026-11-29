@@ -142,11 +142,13 @@ describe("the board's thread marks @SC-978", () => {
     await expect(getTaskThreadMarks({ projectId }, ctx(member))).resolves.toEqual([{ taskId, conversationId, unread: 1 }])
     await expect(getTaskThreadMarks({ projectId }, ctx(other))).resolves.toEqual([{ taskId, conversationId, unread: 2 }])
 
-    await markConversationRead({ conversationId, throughSeq: 3 }, ctx(other))
+    // A mark is a time, as a view's number is the time it was written (store/timeline.ts).
+    const written = await prisma.conversationMessage.findMany({ where: { conversationId }, orderBy: { seq: 'asc' }, select: { createdAt: true } })
+    await markConversationRead({ conversationId, throughSeq: written.at(-1)!.createdAt.getTime() }, ctx(other))
     await expect(getTaskThreadMarks({ projectId }, ctx(other))).resolves.toEqual([{ taskId, conversationId, unread: 0 }])
-    // Never backwards, never past the last message.
-    await markConversationRead({ conversationId, throughSeq: 1 }, ctx(other))
-    await markConversationRead({ conversationId, throughSeq: 99 }, ctx(member))
+    // Never backwards, never past now.
+    await markConversationRead({ conversationId, throughSeq: written[0]!.createdAt.getTime() }, ctx(other))
+    await markConversationRead({ conversationId, throughSeq: Date.now() + 86_400_000 }, ctx(member))
     expect(await prisma.conversationReader.findMany({ orderBy: { userId: 'asc' } }))
       .toEqual(expect.arrayContaining([
         expect.objectContaining({ userId: other.id, lastReadSeq: 3 }),

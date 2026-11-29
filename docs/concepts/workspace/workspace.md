@@ -5,21 +5,27 @@ Where files live in Agenthix, who can see them, and what an agent sees when it w
 ```mermaid
 flowchart TD
     subgraph P ["A project's storage"]
-        PF["files/"]
-        PW["workspaces/"]
-        PA["artefacts/"]
-        PT["tasks/"]
-        PM["members/"]
+        subgraph PC ["container/: what agents can write"]
+            PF["files/"]
+            PW["workspaces/"]
+            PT["tasks/"]
+            PM["members/"]
+        end
+        PK["knowledge/ (protected)"]
+        PG["code/ (protected)"]
     end
     subgraph U ["A person's own storage"]
-        UF["files/"]
-        UW["workspaces/"]
-        UA["artefacts/"]
+        subgraph UC ["container/"]
+            UF["files/"]
+            UW["workspaces/"]
+            UT["tasks/"]
+        end
+        UK["knowledge/ (protected)"]
     end
     Members["Project members"] -->|"can read and use"| P
     Person["The person"] -->|"alone can use"| U
-    Run["An agent's run"] -->|"mounts one whole storage, never two"| P
-    Run -.->|"or this one"| U
+    Run["An agent's run"] -->|"mounts one storage's container/, never two"| PC
+    Run -.->|"or this one"| UC
 ```
 
 **Storage belongs to a project or to a person, and to nothing else.** Agents, products, programmes and
@@ -33,21 +39,25 @@ The files themselves sit on an Execution Site, not in hq; see
 
 ## What is in a storage
 
-| Folder | What it is for | In |
+A storage is one folder with two halves
+([adr-0199](../../adr/adr-0199-a-run-mounts-its-owners-container-folder-never-the-owners-folder.md)). Its
+`container/` holds everything below, and is what an agent's run is given; beside it, `knowledge/` and `code/` (each
+repository workspace's `main`) are protected: no run is given them, and only the platform writes them.
+
+| Folder in `container/` | What it is for | In |
 |---|---|---|
 | `files/` | The owner's own documents. A run that names no workspace works here. `AGENTS.md` at its top is the place's instructions for every agent, put into every run's prompt; a new project starts with it and a `ROADMAP.md`. | project, person |
 | `files/.agents/` | The place's own adjustments for its agents: `skills/<slug>/` for every agent working here, and `agents/<agent id>/` for one agent's own `instructions.md` and `skills/`. Agents may change them when asked. | project, person |
 | `workspaces/` | One named folder per workspace, below. | project, person |
-| `artefacts/` | The throwaway things an agent makes for people in a conversation, one file each, directly in the folder. The agent's reply links to it as `artefacts/<file name>`. | project, person |
-| `tasks/` | One working folder per task. A task run works here. | project only |
+| `tasks/` | One working folder per task. A task run works here; a person's own storage holds the tasks of their personal project. | project, person |
 | `members/` | One area per member, holding their `agenda.md` and drafts. Everyone with access to the project can read it. | project only |
+| `clones/` | A branch's working copy of a repository workspace, where the branch's runs work. | project, person |
 
-**Knowledge is not in a storage.** A place's [knowledge](../knowledge/knowledge.md), its pages in sections, is kept on
-the same site but beside the storage, never inside it, so no run mounts it and the only way to change a page is the
-gate. The organisation's knowledge sits there too, on its default site.
+**Knowledge is beside `container/`, never in it.** A place's [knowledge](../knowledge/knowledge.md), its pages in
+sections, is kept in its storage's `knowledge/`, so no run is given it and the only way to change a page is the gate.
+The organisation's knowledge, which has no storage of its own, is kept on its default site apart from every storage.
 
-A person's own storage has no `tasks/` or `members/`: a task belongs to a project, and an agenda in
-personal storage sits in `files/`. The layout on disk and the code that derives it are in
+A person's own storage has no `members/`: an agenda in personal storage sits in `files/`. The layout on disk and the code that derives it are in
 `site/src/server/storage/paths.ts`; paths are always built from immutable ids, so renaming a project or
 workspace never moves a file.
 
@@ -75,10 +85,8 @@ The pages for this are the project's Files and Workspaces pages (`/projects/:key
 
 ## What hq reads
 
-hq lists and reads a storage's `files/` (each entry with its size and when it last changed) and its
-`artefacts/`, always by asking the site that holds it, under the same access rule below
-(`hq/src/storage/queries.ts`, `ownerFolderQueries.ts`). For `artefacts/` the site refuses every link, including one
-that stays inside, and a folder that has itself been replaced by a link. A place's knowledge is read and changed
+hq lists and reads a storage's `files/` and workspaces (each entry with its size and when it last changed), always by
+asking the site that holds it, under the same access rule below (`hq/src/storage/queries.ts`). A place's knowledge is read and changed
 through its own tools and screens ([knowledge](../knowledge/knowledge.md)), not as a folder of files.
 
 ## Who can see what
@@ -100,15 +108,14 @@ they are not part of.
 
 ## What an agent sees
 
-A run's container mounts one whole storage, at `/projects/<project id>` or `/users/<person id>`, with
-every folder above inside it (not knowledge, which is kept outside the mount). A workspace created while it runs appears at once. The working folder is
+A run's container mounts one storage's `container/`, at `/projects/<project id>` or `/users/<person id>`, with
+every folder above inside it; never `knowledge/` or `code/`, except each repository workspace's `main`, read-only over
+its workspace. A workspace created while it runs appears at once. The working folder is
 `tasks/<id>` for a task, `workspaces/<id>` for a run in a workspace, and `files/` otherwise. The mount is
 writable only if the run's permissions include a tool that writes
 (`site/src/agents/runtime/locationResolver.ts`, `containerPrep.ts`).
 
-The agent's prompt names the folders it can see, and carries the place's `AGENTS.md`. It is told to save
-each throwaway item it makes for people as one file directly in `artefacts/` and link to it in its reply
-as `[title](artefacts/<file name>)`. It reaches knowledge only through the knowledge tools, which hold only the levels
+The agent's prompt names the folders it can see, and carries the place's `AGENTS.md`. It reaches knowledge only through the knowledge tools, which hold only the levels
 the run may see (`site/src/agents/promptSectionText.ts`). A run never reaches a second person's or project's storage, and
 never reaches the harness's own session files, which sit beside storage in a harness home, not inside it
 ([Memory](../memory/memory.md)).
@@ -116,8 +123,8 @@ never reaches the harness's own session files, which sit beside storage in a har
 ## Not in storage
 
 An agent's definition, what agents remember about a person, and files people upload to a task live in hq,
-not on a site ([Memory](../memory/memory.md)). How agents' files and artefacts are served back to people
-is [File sharing](../file-sharing/file-sharing.md).
+not on a site ([Memory](../memory/memory.md)). How agents' files are served back to people is
+[File sharing](../file-sharing/file-sharing.md).
 
 ## Where in the code
 
@@ -130,8 +137,8 @@ is [File sharing](../file-sharing/file-sharing.md).
 | The access rule | `hq/src/storage/locationAccess.ts` |
 | A new project's starter documents | `hq/src/storage/filesService.ts` |
 | Files listing and reading | `hq/src/storage/queries.ts`, `locationFileStore.ts` |
-| Artefacts listing and reading | `hq/src/storage/ownerFolderQueries.ts`, `ownerFolderStore.ts`; on the site `site/src/server/storage/ownerFolderMethods.ts` |
-| Knowledge, outside every storage | `site/src/server/storage/paths.ts` (`getKnowledgeDir`), `site/src/server/knowledge/`; [knowledge](../knowledge/knowledge.md) |
+| Knowledge, beside `container/` | `site/src/server/storage/paths.ts` (`getKnowledgeDir`), `site/src/server/knowledge/`; [knowledge](../knowledge/knowledge.md) |
+| What the site copies out of `container/` into a protected place | `site/src/server/storage/copyIn.ts` |
 | The place's instructions in the prompt | `site/src/agents/placeInstructions.ts` |
 | Which site holds a storage | [Storage and Placement](../../architecture/storage-and-placement.md) |
 
@@ -141,5 +148,7 @@ is [File sharing](../file-sharing/file-sharing.md).
 [ADR-0061](../../adr/adr-0061-a-product-and-a-programme-group-work-and-own-nothing.md) (only projects and
 people own storage) · [ADR-0074](../../adr/adr-0074-a-container-is-keyed-on-its-boundary-and-its-runner.md)
 (a container mounts one storage) ·
+[adr-0199](../../adr/adr-0199-a-run-mounts-its-owners-container-folder-never-the-owners-folder.md) (its `container/`,
+with knowledge and code beside it) ·
 [ADR-0079](../../adr/adr-0079-access-to-a-boundary-is-access-to-all-of-it.md) (all of it, with a workspace
 tool limit as a guardrail)

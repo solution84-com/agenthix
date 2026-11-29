@@ -64,5 +64,9 @@ export type ConversationDeletePreview = {
   /** What goes that is cheap to count: its messages, and the workers' runs on the sites. */
   messages: number
   runs: number
+  /** The photos and files added to it that the person sees, by name, which go with it (attachments spec section 8). */
+  attachments: string[]
+  /** Those added in a part of it the person cannot read: counted, not named. */
+  otherAttachments: number
 }
 export type DeleteConversationArgs = { conversationId: string }

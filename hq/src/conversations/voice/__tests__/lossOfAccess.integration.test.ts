@@ -5,7 +5,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { prisma } from '../../../test/db'
-import { createAgent, createProject, createUserWithRole, joinProjectAs } from '../../../test/factories'
+import { createAgent, createProject, createUserWithRole, joinProjectAs, withOpener } from '../../../test/factories'
 
 vi.mock('wasp/server', async () => {
   const actual = await vi.importActual<any>('wasp/server')
@@ -41,7 +41,7 @@ async function holding() {
   await joinProjectAs(project.id, admin.id, 'ADMIN')
   await joinProjectAs(project.id, person.id, 'MEMBER')
   const conversation = await prisma.conversation.create({
-    data: { home: 'PROJECT', projectId: project.id, openedById: person.id, agentId: agent.id },
+    data: withOpener({ home: 'PROJECT', projectId: project.id, openedById: person.id, agentId: agent.id }),
   })
   await takeVoice(conversation.id, person.id)
   openVoiceSession(conversation.id, person.id, 's1', deps())
@@ -62,7 +62,7 @@ afterEach(() => {
   delete (globalThis as Io).__wasp_io__
 })
 
-describe('a change in access ends voice', () => {
+describe('a change in access ends voice @SC-2287', () => {
   it('made a Viewer, the holder loses voice at once, and the record says why', async () => {
     const { admin, person, project, conversation } = await holding()
     await setProjectMemberRole({ projectId: project.id, userId: person.id, role: 'VIEWER' }, { user: { id: admin.id } })

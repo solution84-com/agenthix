@@ -44,17 +44,3 @@ export function placeSuggestionOf(body: ActionBody): PlaceSuggestion | null {
   const ref: PlaceRef = target.id === 'user' ? { kind: 'user' } : { kind: 'project', projectId: target.id }
   return { kind: 'suggest_place', place: { ...ref, name: target.label, level }, why }
 }
-
-/** The card's ACTION body for a place. */
-export function placeSuggestionBody(place: PlaceSummary, why: string): ActionBody {
-  return {
-    text: `Add a place to this conversation: ${place.name}`,
-    toolName: SUGGEST_PLACE_TOOL,
-    target: {
-      kind: PLACE_SUGGESTION_TARGET,
-      id: place.kind === 'user' ? 'user' : place.projectId,
-      label: place.name,
-      params: { level: place.level, why },
-    },
-  }
-}

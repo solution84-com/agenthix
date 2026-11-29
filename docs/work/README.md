@@ -2,7 +2,7 @@
 name: Units of Work
 description: Every unit of work this codebase has run — its kind, its state, and what it holds.
 created: 2026-08-25
-updated: 2026-11-04
+updated: 2026-11-23
 ---
 
 # Units of Work
@@ -72,3 +72,4 @@ shape for them, not a gap.
 | [2026-11-10-file-previews-and-the-vps](2026-11-10-file-previews-and-the-vps/) | initiative | Open — every file previewed so a person can check the agent's work, in one viewer; then a VPS deploy | README.md · spec.md · plan.md · boards/ |
 | [2026-11-11-live-demo](2026-11-11-live-demo/) | initiative | Open — a demo hq anyone can enter from one link, with scripted agents, a guard and a reset every 6 hours | README.md · spec.md · plan.md |
 | [2026-11-12-generated-avatars-and-covers](2026-11-12-generated-avatars-and-covers/) | initiative | Closed — every picture hq shows is drawn from a stored recipe or a cropped upload, with the picker, Kernel's own robot and the robots as a release asset; the presets removed | README.md · spec.md · plan.md · boards/ |
+| [2026-11-23-companion-collaboration](2026-11-23-companion-collaboration/) | initiative | Closed 29 Nov 2026 — artefacts, attachments, comments, shared conversations and agent conversations | README.md · spec.md · spec/ · plan.md |

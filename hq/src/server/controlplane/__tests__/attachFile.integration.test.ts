@@ -1,8 +1,8 @@
 /**
- * attach_file against the real test database and a real storage folder: who
- * may attach to a task (its project's entitlement), and that a file name is
- * one plain name — never a path out of the task's folder — and that the result
- * carries no URL or path. A refusal writes nothing, on disk or in the table.
+ * attach_file, deprecated (adr-0204), against the real test database: who may write to a task (its project's
+ * entitlement), that a file name is one plain name, and that the file goes into the task's own folder through the
+ * site's checked write (replaced here), under attachments/, with no row on hq and a reference to the task's file.
+ * A refusal writes nothing. get_task_details lists no attachments.
  */
 import { describe, it, expect, vi, beforeEach, beforeAll, afterAll } from 'vitest'
 import fs from 'node:fs/promises'
@@ -41,48 +41,41 @@ afterAll(async () => {
 })
 
 let w: World
+let writes: unknown[][]
+const write = vi.fn(async (loc: unknown, folder: string, name: string, bytes: Buffer) => {
+  writes.push([loc, folder, name, bytes.toString('utf8')])
+  return { name, path: `${folder}/${name}` }
+})
 beforeEach(async () => {
-  await fs.rm(path.join(root, 'tasks'), { recursive: true, force: true })
+  writes = []
   w = await seedWorld()
 })
 
 const attach = (ctx: Parameters<typeof attachFileOp>[0], filename = 'notes.md', content = 'hello') =>
-  attachFileOp(ctx, { taskId: w.task.id, filename, content })
-async function nothingWritten() {
-  expect(await fs.readdir(root)).toEqual([])
-  expect(await prisma.taskAttachment.count()).toBe(0)
-}
+  attachFileOp(ctx, { taskId: w.task.id, filename, content }, write)
 
-describe('attach_file — project entitlement', () => {
-  it("accepts one from a chat caller who is a member of the task's project, storing the bytes and the row", async () => {
+describe('attach_file — project entitlement @SC-2268', () => {
+  it("writes into the task's folder for a member of its project, with no row on hq", async () => {
     const result = await attach(chatCtx(w.member.id))
     expect(result.success).toBe(true)
-    const [uuid] = await fs.readdir(path.join(root, 'tasks', w.task.id))
-    expect(await fs.readFile(path.join(root, 'tasks', w.task.id, uuid, 'notes.md'), 'utf8')).toBe('hello')
-    expect(await prisma.taskAttachment.findFirstOrThrow()).toMatchObject({ taskId: w.task.id, uuid, fileName: 'notes.md' })
+    expect(writes).toEqual([[{ ownerType: 'project', ownerId: w.project.id, workspaceId: null, taskId: w.task.id }, 'attachments', 'notes.md', 'hello']])
+    expect(await fs.readdir(root)).toEqual([])
   })
 
-  // A refusal that still wrote the bytes would be no refusal at all.
   it("refuses a chat caller who is not entitled to the task's project, and writes nothing", async () => {
     await expectForbidden(attach(chatCtx(w.outsider.id)))
-    await nothingWritten()
+    expect(writes).toEqual([])
   })
 
   it('refuses an unattended run confined to another project, and writes nothing', async () => {
     await expectForbidden(attach(runCtx('another-project', { userId: w.member.id })))
-    await nothingWritten()
+    expect(writes).toEqual([])
   })
 
-  it("accepts one from a member's connection, and refuses a non-member's — an admin's included (adr-0090)", async () => {
-    expect((await attach(connCtx(w.member.id))).success).toBe(true)
-    await expectForbidden(attach(connCtx(w.outsider.id, { role: 'ADMIN' }), 'x.md', 'x'))
-    expect(await prisma.taskAttachment.count()).toBe(1)
-  })
-
-  it('404s an unknown task before any filesystem write', async () => {
-    const attempt = attachFileOp(runCtx(w.project.id), { taskId: 'no-such-task', filename: 'notes.md', content: 'hello' })
+  it('404s an unknown task before any write', async () => {
+    const attempt = attachFileOp(runCtx(w.project.id), { taskId: 'no-such-task', filename: 'notes.md', content: 'hello' }, write)
     await expect(attempt).rejects.toMatchObject({ code: 'not_found' })
-    await nothingWritten()
+    expect(writes).toEqual([])
   })
 })
 
@@ -93,45 +86,24 @@ describe('attach_file — file name', () => {
     const attempt = attach(runCtx(w.project.id), filename)
     await expect(attempt).rejects.toBeInstanceOf(ControlPlaneError)
     await expect(attempt).rejects.toMatchObject({ code: 'invalid' })
-    await nothingWritten()
+    expect(writes).toEqual([])
   })
 
-  it('stores a plain name as given and returns the attachment id, file name and reference — no URL, no path @SC-1548', async () => {
+  it("answers the file's reference in the task's folder, as the site named it — no URL, no path @SC-1548", async () => {
     const result = await attach(runCtx(w.project.id), 'notes v2.md')
-    const [uuid] = await fs.readdir(path.join(root, 'tasks', w.task.id))
-    expect(await fs.readFile(path.join(root, 'tasks', w.task.id, uuid, 'notes v2.md'), 'utf8')).toBe('hello')
-    const row = await prisma.taskAttachment.findFirstOrThrow()
-    expect(row).toMatchObject({ uuid, fileName: 'notes v2.md' })
     const project = await prisma.project.findUniqueOrThrow({ where: { id: w.project.id } })
-    expect(result).toEqual({ success: true, attachmentId: row.id, fileName: 'notes v2.md', reference: `attachments/${project.key}-1/notes%20v2.md` })
-    expect(row.fileSizeBytes).toBe(5)
+    expect(result).toEqual({ success: true, fileName: 'notes v2.md', reference: `tasks/${project.key}-1/attachments/notes%20v2.md` })
     expect(JSON.stringify(result)).not.toContain(root)
     expect(JSON.stringify(result)).not.toContain('hq.example')
   })
 })
 
-describe("get_task_details — the task's attachments @SC-1548", () => {
-  it("lists each attachment with its name, size, label and reference, oldest first, and the task's own key and reference", async () => {
-    await attach(chatCtx(w.member.id), 'plan.md', 'the plan')
-    await attachFileOp(chatCtx(w.member.id), { taskId: w.task.id, filename: 'shot one.png', content: 'png', label: 'evidence' })
-    const project = await prisma.project.findUniqueOrThrow({ where: { id: w.project.id } })
-    const key = `${project.key}-1`
-    const details = await getTaskDetailsOp(chatCtx(w.member.id), { taskId: w.task.id })
-    expect(details.taskKey).toBe(key)
-    expect(details.reference).toBe(`tasks/${key}`)
-    expect(details.attachments).toEqual([
-      { name: 'plan.md', sizeBytes: 8, label: null, reference: `attachments/${key}/plan.md` },
-      { name: 'shot one.png', sizeBytes: 3, label: 'evidence', reference: `attachments/${key}/shot%20one.png` },
-    ])
-    expect(JSON.stringify(details.attachments)).not.toContain(root)
-  })
-
-  it('answers an empty list for a task with none', async () => {
-    expect((await getTaskDetailsOp(chatCtx(w.member.id), { taskId: w.task.id })).attachments).toEqual([])
-  })
-
-  it("refuses a caller who is not entitled to the task's project, naming no attachment", async () => {
+describe('get_task_details — no attachments (adr-0204) @SC-1548', () => {
+  it("answers an empty attachments list, and the task's own key and reference", async () => {
     await attach(chatCtx(w.member.id))
-    await expectForbidden(getTaskDetailsOp(chatCtx(w.outsider.id), { taskId: w.task.id }))
+    const project = await prisma.project.findUniqueOrThrow({ where: { id: w.project.id } })
+    const details = await getTaskDetailsOp(chatCtx(w.member.id), { taskId: w.task.id })
+    expect(details.reference).toBe(`tasks/${project.key}-1`)
+    expect(details.attachments).toEqual([])
   })
 })

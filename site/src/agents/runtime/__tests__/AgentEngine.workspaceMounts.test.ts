@@ -35,6 +35,8 @@ vi.mock('node:fs/promises', () => ({
     mkdir: vi.fn().mockResolvedValue(undefined),
     // No workspace here is a Git repository (codeWorkspaceMounts.ts looks for a `.git`).
     lstat: vi.fn().mockRejectedValue(Object.assign(new Error('ENOENT'), { code: 'ENOENT' })),
+    // A run's scratch folder is removed as the run ends (runScratch.ts).
+    rm: vi.fn().mockResolvedValue(undefined),
   },
 }))
 
@@ -291,7 +293,7 @@ describe('AgentEngine — container mounts fail closed on the store @SC-322', ()
     expect(mounts.folders.map((l: any) => l.containerDir)).toContain('/users/u1/workspaces/ws9')
   })
 
-  it("binds the owner's whole folder once, so a workspace hq never listed is inside it too (ADR-0079)", async () => {
+  it("binds the owner's container/ once, so a workspace hq never listed is inside it too (ADR-0079)", async () => {
     primaryLocRef.current = { ownerType: 'user', ownerId: 'u1', workspaceId: null, taskId: null }
     h.resolveAgentContext.mockResolvedValue({ agent: AGENT_FIXTURE, session: CHAT_NO_WORKSPACE_SESSION_FIXTURE })
     h.storeListWorkspacesByOwner.mockResolvedValue([{ id: 'ws9', name: 'Notes' }, { id: 'ws-new', name: 'Fresh' }])
@@ -300,7 +302,7 @@ describe('AgentEngine — container mounts fail closed on the store @SC-322', ()
     await agentEngine.run('run-1', { dispatchContext: chatDispatchContext(), capabilityJwt: 'jwt', runLimits: DEFAULT_RUN_LIMITS })
 
     const mounts = h.ensureRunning.mock.calls[0][2]
-    expect(mounts.boundary).toEqual({ hostDir: '/site/users/u1', containerDir: '/users/u1' })
+    expect(mounts.boundary).toEqual({ hostDir: '/site/users/u1/container', containerDir: '/users/u1' })
     expect(mounts.folders.map((l: any) => l.containerDir)).toEqual(expect.arrayContaining(['/users/u1/workspaces/ws9', '/users/u1/workspaces/ws-new']))
   })
 
@@ -513,10 +515,10 @@ describe('AgentEngine — container mounts fail closed on the store @SC-322', ()
       // And the run carries no directory of the agent's own, in either view.
       expect(h.lastRunContext.agent).not.toHaveProperty('workspaceDir')
       expect(h.lastRunContext.agent).not.toHaveProperty('workspaceServerDir')
-      // The engine creates nothing on disk for this run at all — its pre-run
-      // mkdir of the agent's own directory was the only thing it ever made
-      // here.
-      expect(mockFs.mkdir).not.toHaveBeenCalled()
+      // The engine creates nothing on disk for this run but its scratch folder
+      // (runScratch.ts, outside every place) — its pre-run mkdir of the agent's
+      // own directory was the only other thing it ever made here.
+      for (const [target] of mockFs.mkdir.mock.calls) expect(String(target)).toMatch(/\/run-scratch\//)
       // ensureRunning is handed the boundary, the run's context and the mount
       // set, and nothing else: the two workspace arguments are gone.
       expect(h.ensureRunning.mock.calls[0]).toHaveLength(3)

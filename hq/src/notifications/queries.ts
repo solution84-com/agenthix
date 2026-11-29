@@ -7,6 +7,7 @@ import { staleRequestIds } from './staleRequests'
 import { isOrgAdmin } from '../projects/membership'
 import { syncAdminNotices } from './adminNotices'
 import { APPROVAL_COMMENT_PREFIX } from '../projects/taskArgs'
+import { PERSON_SELECT, missingPerson, personSummary } from '../server/identity/personSummary'
 
 /** How far back Earlier reaches; what needs the person is always listed in full. */
 const EARLIER_LIMIT = 50
@@ -43,14 +44,28 @@ export const getNotifications: GetNotifications<void, NotificationItem[]> = asyn
   }
   for (const n of list) if (answered.has(n.id)) n.status = 'handled'
   const tasks = await tasksOf(list.map(n => taskKeyOf(n.actionUrl)), me)
+  const actors = await actorsOf(list.map(n => n.actorId))
   return list.map((n) => {
     const task = tasks.get(taskKeyOf(n.actionUrl) ?? '') ?? null
     return {
       id: n.id, type: n.type, title: n.title, body: n.body, actionLabel: n.actionLabel, actionUrl: n.actionUrl,
       status: n.status, createdAt: n.createdAt, dismissible: n.dismissible,
       ...describeNotification(n, task),
+      actor: n.actorId ? actors.get(n.actorId) ?? null : null,
     }
   })
+}
+
+/** The people the notifications name as their actors, by the one naming rule; none is stored by name. */
+async function actorsOf(ids: (string | null)[]): Promise<Map<string, NonNullable<NotificationItem['actor']>>> {
+  const wanted = [...new Set(ids.filter((id): id is string => !!id))]
+  if (wanted.length === 0) return new Map()
+  const rows = await prisma.user.findMany({ where: { id: { in: wanted } }, select: PERSON_SELECT })
+  const found = new Map(rows.map(r => [r.id, personSummary(r)]))
+  return new Map(wanted.map(id => {
+    const p = found.get(id) ?? missingPerson(id)
+    return [id, { id, name: p.name, avatarUrl: p.avatarUrl }]
+  }))
 }
 
 /** The tasks the notifications name, in projects the caller can still see, with their pending tool requests. */

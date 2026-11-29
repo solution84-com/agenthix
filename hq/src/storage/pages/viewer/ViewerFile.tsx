@@ -1,11 +1,11 @@
-import { useMemo } from 'react'
+import { useMemo, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router'
-import { useQuery, getFileFacts, getProjects, getTaskAttachments } from 'wasp/client/operations'
-import type { SiteFileRef } from '@agenthix/core'
+import { useQuery, getFileFacts, getProjects, openConversationAttachment } from 'wasp/client/operations'
+import type { FileKind, FileOpenAnswer, SiteFileRef } from '@agenthix/core'
+import type { RendererComments } from '@agenthix/ui/files'
 import { writeTaskReference } from '../../../shared/taskReferences'
 import type { FileFactsAnswer } from '../../../files/fileFactsAnswer'
-import { openAttachmentThroughHq } from '../../../projects/hooks/useTaskFiles'
-import { OpenedFile } from '../OpenedFile'
+import { OpenedFile, type FileViewActions } from '../OpenedFile'
 import type { NotThere } from '../openedFileParts'
 import type { ViewerTarget } from './viewerAddress'
 import { noFileAt } from './fileWords'
@@ -17,18 +17,30 @@ type FileTarget = Extract<ViewerTarget, { kind: 'file' }>
 type AttachmentTarget = Extract<ViewerTarget, { kind: 'attachment' }>
 type Back = { label: string; onBack: () => void }
 
+/** What the file's full-screen view's bar shows besides its actions: where the file lives, and a way to its folder. */
+export type FileViewWhere = { words: string; onOpen?: () => void }
+
+/** The full-screen view's bar and body for this file (artefacts spec section 6); without it, the file viewer's frame. */
+export type InFileView = (actions: FileViewActions & { where: FileViewWhere | null }, body: ReactNode) => ReactNode
+
 /** The file a target names, in the one frame every file opens in, with ‹ back to where the person came from. */
-export function ViewerFile({ target, back, onOpen }: {
+type CommentsFor = (kind: FileKind | undefined, fingerprint?: string) => RendererComments | undefined
+
+export function ViewerFile({ target, back, onOpen, inView, commentsFor }: {
   target: ViewerTarget
   back: Back
   /** Opens another file in the viewer, from a link or an image in this one. */
   onOpen: (target: ViewerTarget) => void
+  inView?: InFileView
+  commentsFor?: CommentsFor
 }) {
-  if (target.kind === 'attachment') return <ViewerAttachment target={target} back={back} />
-  return <ViewerPlaceFile target={target} back={back} onOpen={onOpen} />
+  if (target.kind === 'attachment') return <ViewerAttachment target={target} back={back} inView={inView} commentsFor={commentsFor} />
+  // An artefact is drawn by its own full-screen view, never in this frame.
+  if (target.kind === 'artefact') return null
+  return <ViewerPlaceFile target={target} back={back} onOpen={onOpen} inView={inView} commentsFor={commentsFor} />
 }
 
-function ViewerPlaceFile({ target, back, onOpen }: { target: FileTarget; back: Back; onOpen: (target: ViewerTarget) => void }) {
+function ViewerPlaceFile({ target, back, onOpen, inView, commentsFor }: { target: FileTarget; back: Back; onOpen: (target: ViewerTarget) => void; inView?: InFileView; commentsFor?: CommentsFor }) {
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const { ref } = target
@@ -53,14 +65,19 @@ function ViewerPlaceFile({ target, back, onOpen }: { target: FileTarget; back: B
         : undefined,
   }
   const openNext = (next: SiteFileRef) => onOpen({ ...target, ref: next })
+  // "in Storefront › Files › plans", its place always named, since the view covers the page: the folder in Files, where
+  // it has one there; a task's own file is named, not linked.
+  const where: FileViewWhere = { words: breadcrumbOf(target, { project: projectName }).join(' › '), ...(folderAddress ? { onOpen: () => navigate(folderAddress) } : {}) }
 
   return (
     <OpenedFile
       key={JSON.stringify(ref)}
-      file={ref} kind={ref.space === 'artefact' ? 'artefacts' : ref.space === 'knowledge' ? 'knowledge' : 'files'}
+      file={ref} kind={ref.space === 'knowledge' ? 'knowledge' : 'files'}
       path={path} breadcrumb={breadcrumb} back={back}
       link={link?.names ?? {}} linkBase={link?.base} onOpenFile={openNext} notThere={notThere}
       onShowInFiles={showInFiles ? () => navigate(showInFiles) : undefined}
+      inView={inView && ((actions, body) => inView({ ...actions, where }, body))}
+      commentsFor={commentsFor}
     />
   )
 }
@@ -74,28 +91,24 @@ function useProjectName(ref: SiteFileRef): string | undefined {
   return projectId ? data?.find(p => p.id === projectId)?.name : undefined
 }
 
-interface Attachment { id: string; fileName: string }
-
-/** A task's attachment: an upload hq keeps itself, opened through hq's own relay (`openTaskAttachment`). */
-function ViewerAttachment({ target, back }: { target: AttachmentTarget; back: Back }) {
-  const { data } = useQuery(getTaskAttachments, { taskId: target.taskId })
-  const attachment = ((data ?? []) as Attachment[]).find(a => a.id === target.id)
-  const name = attachment?.fileName ?? 'Attachment'
+/** A photo or file a person added to a conversation (adr-0203): opened through hq's relay on a ticket for this reader. */
+function ViewerAttachment({ target, back, inView, commentsFor }: { target: AttachmentTarget; back: Back; inView?: InFileView; commentsFor?: CommentsFor }) {
   const source = useMemo(
-    () => ({ key: `attachment:${target.id}`, open: () => openAttachmentThroughHq(target.id) }),
-    [target.id],
+    () => ({
+      key: `attachment:${target.conversationId}:${target.id}`,
+      open: async () => (await openConversationAttachment({ conversationId: target.conversationId, attachmentId: target.id })) as FileOpenAnswer,
+    }),
+    [target.conversationId, target.id],
   )
-  const link = linkOf(target)
-  const reference = attachment
-    ? writeTaskReference({ kind: 'attachment', task: target.taskKey, name: attachment.fileName })
-    : undefined
   return (
     <OpenedFile
       key={target.id}
-      file={null} reference={reference} kind="files" path={name}
-      breadcrumb={[target.taskKey, 'Attachments']} back={back}
-      link={link?.names ?? {}} linkBase={link?.base} source={source}
-      notThere={{ words: `This attachment isn't on ${target.taskKey} any more.` }}
+      file={null} kind="files" path={target.name}
+      breadcrumb={['Photos and files']} back={back}
+      link={{}} source={source}
+      notThere={{ words: 'This photo or file is not in the conversation any more.' }}
+      inView={inView && ((actions, body) => inView({ ...actions, where: { words: 'Photos and files' } }, body))}
+      commentsFor={commentsFor}
     />
   )
 }

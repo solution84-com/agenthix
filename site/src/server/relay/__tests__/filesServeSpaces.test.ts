@@ -1,8 +1,9 @@
 /**
- * `files.serve` for the spaces beside a place (spec part 6, T5, T6, V2): an artefact and a knowledge page, or one of its
- * kept versions, served on a ticket through the same reader as a place's file — the same head, ranges and version
- * check — and confined as their reads are: every link refused, hard links refused, a version that is not there not
- * found. A ticket for an upload is never served by a site.
+ * `files.serve` for the spaces beside a place (spec part 6, T5, T6, V2): a knowledge page, or one of its kept versions,
+ * served on a ticket through the same reader as a place's file — the same head, ranges and version check — and
+ * confined as its reads are: every link refused, hard links refused, a version that is not there not found. A ticket
+ * for an upload is never served by a site, and one in the deprecated artefact space finds nothing: the 0.2 layout has
+ * no artefacts folder (storage spec section 7).
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import fs from 'node:fs/promises'
@@ -15,7 +16,7 @@ import {
   type FileServeHead,
   type SiteFileRef,
 } from '@agenthix/core'
-import { getArtefactsDir, knowledgePagesDir, knowledgeVersionsDir } from '../../storage/paths'
+import { knowledgePagesDir, knowledgeVersionsDir, placeContainerDir } from '../../storage/paths'
 import { openRead } from '../../hq/content/__tests__/contentReadHarness'
 import { createFilesServe } from '../filesServe'
 import { ReadSlots } from '../readSlots'
@@ -50,7 +51,8 @@ beforeEach(async () => {
   opened.count = 0
   root = await fs.mkdtemp(path.join(os.tmpdir(), 'site-root-'))
   process.env.SITE_ROOT = root
-  artefacts = getArtefactsDir(owner.ownerType, owner.ownerId)
+  // Where the old layout kept artefacts, inside what a run mounts.
+  artefacts = path.join(placeContainerDir(owner.ownerType, owner.ownerId), 'artefacts')
   pages = knowledgePagesDir(owner)
   versions = path.join(knowledgeVersionsDir(owner), 'decisions', 'auth.md')
   await fs.mkdir(artefacts, { recursive: true })
@@ -99,49 +101,11 @@ async function serve(params: unknown) {
 
 const refusalOf = (head: FileServeHead) => ('refusal' in head ? head.refusal : null)
 
-describe('files.serve: an artefact @SC-1496 @SC-1567', () => {
-  it('serves it whole, named and typed by its name, and ends its half', async () => {
-    const { head, bytes, read } = await serve({ ticket: await ticket(artefact('report.csv'), path.join(artefacts, 'report.csv')) })
-    expect(head).toEqual({ status: 200, size: REPORT.length, contentType: 'text/csv', purpose: 'preview', fileName: 'report.csv' })
-    expect(bytes.toString()).toBe(REPORT)
-    expect(read.writableEnded()).toBe(true)
-  })
-
-  it('serves a range of it, and a head alone', async () => {
-    const t = await ticket(artefact('report.csv'), path.join(artefacts, 'report.csv'), { purpose: 'download' })
-    const ranged = await serve({ ticket: t, range: 'bytes=0-5' })
-    expect(ranged.head).toMatchObject({ status: 206, range: { start: 0, end: 5 }, purpose: 'download' })
-    expect(ranged.bytes.toString()).toBe('region')
-    const headOnly = await serve({ ticket: t, headOnly: true })
-    expect(headOnly.head).toMatchObject({ status: 200, size: REPORT.length })
-    expect(headOnly.bytes.length).toBe(0)
-  })
-
-  it('refuses it once it has changed', async () => {
-    const t = await ticket(artefact('report.csv'), path.join(artefacts, 'report.csv'))
-    await fs.writeFile(path.join(artefacts, 'report.csv'), `${REPORT}east,4\n`)
-    expect(refusalOf((await serve({ ticket: t })).head)).toBe('changed')
-  })
-
-  it('refuses a symbolic link, even one that stays inside, and a hard link', async () => {
-    await fs.symlink(path.join(artefacts, 'report.csv'), path.join(artefacts, 'alias.csv'))
-    await fs.symlink(path.join(root, 'secret.md'), path.join(artefacts, 'escape.md'))
-    await fs.link(path.join(root, 'secret.md'), path.join(artefacts, 'hard.md'))
-    for (const [name, target] of [['alias.csv', 'report.csv'], ['escape.md', '../../../secret.md'], ['hard.md', 'hard.md']]) {
-      const { head, bytes } = await serve({ ticket: await ticket(artefact(name), path.join(artefacts, target)) })
-      expect(refusalOf(head)).toBe('not-found')
-      expect(bytes.length).toBe(0)
-    }
-  })
-
-  it('refuses when the artefacts folder itself has been replaced by a link out', async () => {
-    const elsewhere = path.join(root, 'elsewhere')
-    await fs.mkdir(elsewhere)
-    await fs.writeFile(path.join(elsewhere, 'report.csv'), REPORT)
-    await fs.rm(artefacts, { recursive: true })
-    await fs.symlink(elsewhere, artefacts)
-    expect(refusalOf((await serve({ ticket: await ticket(artefact('report.csv'), path.join(elsewhere, 'report.csv')) })).head))
-      .toBe('not-found')
+describe('files.serve: the deprecated artefact space @SC-1496 @SC-1567', () => {
+  it('serves nothing, even for a file an agent left where the old layout kept artefacts', async () => {
+    const { head, bytes } = await serve({ ticket: await ticket(artefact('report.csv'), path.join(artefacts, 'report.csv')) })
+    expect(refusalOf(head)).toBe('not-found')
+    expect(bytes.length).toBe(0)
   })
 })
 
@@ -196,8 +160,4 @@ describe('files.serve: what a site never serves @SC-1497', () => {
     expect(opened.count).toBe(0)
   })
 
-  it("refuses an artefact ticket naming another owner's file as not found, not as that owner's", async () => {
-    const other = { space: 'artefact' as const, owner: { ownerType: 'project' as const, ownerId: 'proj-0002' }, name: 'report.csv' }
-    expect(refusalOf((await serve({ ticket: await ticket(other, path.join(artefacts, 'report.csv')) })).head)).toBe('not-found')
-  })
 })

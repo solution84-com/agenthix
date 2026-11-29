@@ -20,6 +20,11 @@ Roles live on `UserSettings.role` (`ADMIN | OPERATOR | VIEWER`); there is no org
 
 ## Decision
 
+> ⚠️ **Superseded by adr-0209 — this section only.** A conversation now belongs to its members, not its owner,
+> so its content is no longer readable by its owner alone; who reads which part is adr-0206's. **Still standing:**
+> a task session is readable by its project's members, refusals do not confirm a conversation exists, no role
+> outside a conversation opens it, and adr-0041-s-1.
+
 > ⚠️ **Superseded by adr-0077 — this section only.** A chat is no longer hidden from the other
 > members of its boundary: adr-0077 lets them see that it is running, its agent, who started it, where
 > it is working and since when. **Still standing:** a chat's content, title included, is readable only

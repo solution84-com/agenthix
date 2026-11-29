@@ -9,6 +9,7 @@ import { ensureAgentNetwork, releaseAgentNetwork } from './containerNetwork'
 import { buildContainerRunCommand } from './containerRunArgs'
 import { prepareOpenCodeConfigMounts } from './openCodeConfigMounts'
 import { prepareRunStaging } from './runStaging'
+import { prepareRunScratch } from '../../server/artefacts/runScratch'
 import { prepareBoundaryFolders } from './boundaryFolders'
 import { ContainerRuns } from './containerRuns'
 import { mountSignature } from './mountSignature'
@@ -243,6 +244,7 @@ export class AgentContainerManager {
     // creates them root-owned and neither the run nor the site can write there.
     await prepareHarnessHome(key)
     await prepareRunStaging(key)
+    await prepareRunScratch(key)
     await prepareOpenCodeConfigMounts(key)
 
     // The boundary's folder, the folders inside it and the mount points of the binds in it, made as this process
@@ -263,7 +265,7 @@ export class AgentContainerManager {
     // the site — see containerNetwork.ts's own doc comment. Marked `pending`
     // until the container below is up, released in `finally` so a sweep
     // racing this start never takes a network with nothing attached to it yet.
-    const network = await ensureAgentNetwork(containerName)
+    const network = await ensureAgentNetwork(containerName, 'agents', { internal: key.offline === true })
     let startedId = ''
     try {
       logger.info(`[container] starting ${containerName} (storage: ${mounts.boundary.hostDir}→${mounts.boundary.containerDir})`)

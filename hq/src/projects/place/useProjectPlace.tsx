@@ -11,7 +11,7 @@ import { ProjectTimelineTool } from '../timeline/ProjectTimelineTool'
 import { ProjectSettingsPage } from '../pages/ProjectSettingsPage'
 import { filesToolGroup, useFilesToolCounts } from '../../storage/pages/filesToolGroup'
 import type { FilesToolCounts } from '../../storage/pages/filesToolCounts'
-import { useArtefactLinks } from '../../storage/pages/useArtefactLinks'
+import { usePlaceFileLinks } from '../../storage/pages/usePlaceFileLinks'
 import { ProjectRunsTool } from '../../runs/pages/ProjectRunsTool'
 import { WorkroomTool } from '../workroom/WorkroomTool'
 import { RoutinesTool } from '../routines/RoutinesTool'
@@ -136,6 +136,8 @@ export function projectTools(project: ProjectPlaceData, extra: {
       siteLabel: space ? space.siteLabel : project.executionSite?.label ?? null,
       counts: extra.filesCounts,
       personal,
+      // A shared project lists its conversations' artefacts.
+      artefactsOf: !personal && !space ? project.id : undefined,
     }),
     settings,
   ]
@@ -161,7 +163,7 @@ export function useProjectPlace(key: string | undefined) {
   // A personal project's conversations are the person's own, with any agent (spec §7).
   const { data: allAgents } = useQuery(getAgents, undefined, { enabled: personal })
   const { data: storageSite } = useQuery(getMyStorageSite, undefined, { enabled: kind === 'space' })
-  useArtefactLinks()
+  usePlaceFileLinks()
   const filesCounts = useFilesToolCounts(ownerId ? { ownerType: 'user', ownerId } : project ? { ownerType: 'project', ownerId: project.id } : undefined)
   const storagePlace = ownerId ? { type: 'user' as const, id: ownerId } : project ? { type: 'project' as const, id: project.id } : undefined
   const workflows = useWorkflowsTool(storagePlace)

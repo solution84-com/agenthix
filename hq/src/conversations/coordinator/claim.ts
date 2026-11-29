@@ -2,7 +2,8 @@
  * Claiming a conversation's next turn (conversation layer spec, A message while a reply streams; A completion
  * while a reply streams): under the conversation's row lock, and only while no live turn holds it, the oldest
  * untaken messages by one author become one new turn that holds the one-turn lock. With no person's message
- * waiting, every card awaiting a turn becomes one report or continuation turn (cardTurn.ts). A lock whose lease
+ * waiting, the cards awaiting a turn in one part (and, outside a task's conversation, for one person) become one
+ * report or continuation turn (cardTurn.ts). A lock whose lease
  * ran out belonged to a process that died: its turn is failed first, with a message saying so, and the lock
  * passes on.
  */
@@ -13,10 +14,13 @@ import type { ContinuationObligation, ConversationMessageView } from '../../shar
 import { appendMessageIn } from '../store/messages'
 import { claimLock, releaseLock } from './lock'
 import { nextBatch } from './batch'
-import { planCardTurn, type AwaitingCard, type CardTurnPlan, type ContinuationCheck } from './cardTurn'
+import { oneTurnsCards, planCardTurn, type AwaitingCard, type CardTurnPlan, type ContinuationCheck } from './cardTurn'
 import { continuationCheck } from './continuationChecks'
 import { leadAgentId } from '../taskThread/lead'
 import { heldUpdate, type HeldUpdate } from '../voice/hand'
+import { partOfTurn } from '../store/routing'
+import { answerableByLead } from '../members/leadTurns'
+import { claimFloorIn } from '../answering/floor'
 
 export const HQ_RESTARTED = 'HQ restarted before this reply finished. Send your message again to get an answer.'
 
@@ -32,6 +36,13 @@ export interface ClaimedTurn {
   trigger: 'MESSAGE' | 'REPORT' | 'CONTINUATION'
   /** The person the turn answers: the author of every message it takes; for a continuation, who authorised it. */
   actingUserId: string | null
+  /**
+   * For a report: the person whose work its cards report (oneTurnsCards), whom it reads as. Absent for a report of
+   * no one's work and in a task's conversation, which read as before.
+   */
+  reportForUserId?: string
+  /** The part it answers in (adr-0206): the channel its messages were written in; the main conversation when null or absent. */
+  channelId?: string | null
   /** The messages it answers, oldest first, marked taken by it in the same transaction as the claim. */
   inputIds: string[]
   /** For a continuation: the depth of the obligation it carries out. */
@@ -43,6 +54,8 @@ export interface ClaimedTurn {
   /** When its last message arrived, for a batch of several: a message that joined waited from here, not from `queuedAt`. */
   lastQueuedAt?: Date
   startedAt: Date
+  /** A later agent's turn on messages several agents answer (answering/floor.ts): who answers is decided already. */
+  floorAgentId?: string
 }
 
 export interface ClaimResult {
@@ -68,8 +81,10 @@ export async function abandonTurnIn(
   let failed: ConversationMessageView | null = null
   if (turn && (turn.state === 'RUNNING' || turn.state === 'QUEUED')) {
     await tx.inferenceTurn.update({ where: { id: turnId }, data: { state: 'FAILED', error: reason, endedAt: now } })
+    // In the part the turn answered in: its line never tells the main conversation of a channel's turn.
+    const channelId = await partOfTurn(tx, conversationId, turnId)
     const { message } = await appendMessageIn(tx, {
-      conversationId, role: 'AGENT', kind: 'FAILED', body: { reason }, agentId: turn.agentId, turnId,
+      conversationId, role: 'AGENT', kind: 'FAILED', body: { reason }, agentId: turn.agentId, turnId, alsoFrom: [], onlyFrom: true, ...(channelId && { channelId }),
     })
     failed = message
   }
@@ -100,16 +115,25 @@ function obligationOf(value: unknown): ContinuationObligation | null {
   return o as ContinuationObligation
 }
 
-async function awaitingCards(tx: Prisma.TransactionClient, conversationId: string): Promise<AwaitingCard[]> {
-  const cards = await tx.conversationMessage.findMany({
+/**
+ * The cards awaiting a turn in one part and for one person: those of the card that has waited longest (oneTurnsCards),
+ * since a turn is built for one part, and one person's results are reported apart from another's. A task's
+ * conversation, which this design leaves as it is, still reports every card in one turn.
+ */
+async function awaitingCards(tx: Prisma.TransactionClient, conversationId: string, home: string): Promise<{ cards: AwaitingCard[]; channelId: string | null; personId: string | null }> {
+  const waiting = await tx.conversationMessage.findMany({
     where: awaitingCardsWhere(conversationId),
-    orderBy: { seq: 'asc' },
-    select: { id: true, seq: true, kind: true, operationId: true, createdAt: true },
+    orderBy: [{ createdAt: 'asc' }, { seq: 'asc' }],
+    select: { id: true, seq: true, kind: true, operationId: true, createdAt: true, channelId: true },
   })
-  const operationIds = cards.map(c => c.operationId).filter((id): id is string => id !== null)
-  const operations = await tx.operation.findMany({ where: { id: { in: operationIds } }, select: { id: true, state: true, continuation: true } })
+  const operationIds = [...new Set(waiting.map(c => c.operationId).filter((id): id is string => id !== null))]
+  const operations = await tx.operation.findMany({ where: { id: { in: operationIds } }, select: { id: true, state: true, continuation: true, authorisedById: true } })
   const byId = new Map(operations.map(o => [o.id, o]))
-  return cards
+  const personOf = (c: (typeof waiting)[number]) => (home === 'TASK' || !c.operationId ? null : byId.get(c.operationId)?.authorisedById ?? null)
+  const cards = oneTurnsCards(waiting.map(c => ({ ...c, personId: personOf(c) })))
+  const channelId = cards[0]?.channelId ?? null
+  const personId = cards[0]?.personId ?? null
+  const taken = cards
     .filter((c): c is typeof c & { kind: AwaitingCard['kind'] } => c.kind === 'RESULT' || c.kind === 'APPROVAL_REQUEST')
     .map(c => {
       const op = c.operationId ? byId.get(c.operationId) : undefined
@@ -118,6 +142,7 @@ async function awaitingCards(tx: Prisma.TransactionClient, conversationId: strin
         operationState: op?.state ?? null, continuation: obligationOf(op?.continuation),
       }
     })
+  return { cards: taken, channelId, personId }
 }
 
 export type ContinuationCheckFor = (conversationId: string, agentId: string | null) => ContinuationCheck
@@ -145,18 +170,25 @@ export async function claimNextTurn(
     if (held) return { claimed: null, abandoned: null }
 
     const abandoned = row.activeTurnId ? await abandonTurnIn(tx, conversationId, row.activeTurnId, HQ_RESTARTED, now) : null
+    // An agent still to answer messages several agents answer goes before any newer message (answering/floor.ts).
+    const floor = row.home === 'TASK' ? null : await claimFloorIn(tx, { ...row, agentId }, now)
+    if (floor) return { claimed: floor, abandoned }
 
-    const pending = await tx.conversationMessage.findMany({
+    const pending = await answerableByLead(tx, { id: row.id, home: row.home, agentId: row.agentId }, await tx.conversationMessage.findMany({
       where: untakenWhere(conversationId),
-      orderBy: { seq: 'asc' },
-      select: { id: true, seq: true, authorId: true, createdAt: true, queueState: true },
-    })
+      orderBy: [{ createdAt: 'asc' }, { seq: 'asc' }],
+      select: { id: true, seq: true, authorId: true, createdAt: true, queueState: true, channelId: true },
+    }))
     const batch = nextBatch(pending)
     const first = batch[0]
     // Person messages first; with none waiting, the cards awaiting a turn.
     if (!agentId && row.home === 'TASK') return { claimed: null, abandoned }
-    const cards = first ? [] : await awaitingCards(tx, conversationId)
-    const hand = holdsCards(conversationId) ? heldUpdate(cards) : null
+    const awaiting = first ? { cards: [], channelId: null, personId: null } : await awaitingCards(tx, conversationId, row.home)
+    const cards = awaiting.cards
+    // The part this turn is built for: where its messages, or its cards, were written.
+    const channelId = first ? first.channelId ?? null : awaiting.channelId
+    // Only the main conversation's cards wait for a raised hand: a channel's turn is not spoken (turn.ts).
+    const hand = channelId === null && holdsCards(conversationId) ? heldUpdate(cards) : null
     if (hand) return { claimed: null, abandoned, held: hand }
     const plan = first ? null : await planCardTurn(cards, checkFor(conversationId, agentId))
     if (!first && !plan) return { claimed: null, abandoned }
@@ -204,6 +236,8 @@ export async function claimNextTurn(
           agentId, talkingModel: row.talkingModel, talkingProviderId: row.talkingProviderId,
         },
         actingUserId,
+        ...(plan?.trigger === 'REPORT' && awaiting.personId && { reportForUserId: awaiting.personId }),
+        ...(channelId && { channelId }),
         inputIds,
         ...(plan?.trigger === 'CONTINUATION' ? { continuationDepth: plan.continuationDepth, continuations: plan.continuations } : {}),
         queuedAt,

@@ -56,7 +56,6 @@ export function parseDemoSeed(texts: Record<(typeof DEMO_SEED_FILES)[number], st
     ['library.secrets', library?.secrets], ['library.variables', library?.variables], ['library.providers', library?.providers],
     ['library.billingProfiles', library?.billingProfiles], ['library.usage', library?.usage], ['site.workspaces', site?.workspaces],
     ['site.knowledge', site?.knowledge], ['site.files', site?.files], ['site.attachmentFiles', site?.attachmentFiles],
-    ['site.artefacts', site?.artefacts],
   ]
   for (const [at, value] of lists) if (!Array.isArray(value)) add(at, 'Missing, or not a list.')
   if (!organisation?.org) add('organisation.org', 'Missing.')
@@ -209,14 +208,6 @@ export function parseDemoSeed(texts: Record<(typeof DEMO_SEED_FILES)[number], st
   for (const k of site.knowledge) if ('project' in k.owner) need('site.knowledge', projects, 'The project', k.owner.project)
   for (const f of site.files) need('site.files', projects, 'The project', f.project)
   for (const f of site.attachmentFiles) need('site.attachmentFiles', tasks, 'The task', f.task)
-  const artefactNames = new Set<string>()
-  for (const a of site.artefacts) {
-    need('site.artefacts', projects, 'The project', a.project)
-    // An artefact is one file directly in its owner's artefacts folder: a plain name, no folder.
-    if (!/^[A-Za-z0-9][A-Za-z0-9._ -]*$/.test(a.name) || a.name.includes('..')) add('site.artefacts', `${a.name} is not a plain file name.`)
-    if (artefactNames.has(`${a.project}/${a.name}`)) add('site.artefacts', `${a.project}/${a.name} is there twice.`)
-    artefactNames.add(`${a.project}/${a.name}`)
-  }
   // Every picture is named by a recipe of the right kind; hq checks the rest of it against its style registry.
   const picture = (at: string, value: unknown, kind: 'avatar' | 'cover') => {
     const r = value as { kind?: unknown; style?: unknown; choices?: unknown } | null | undefined

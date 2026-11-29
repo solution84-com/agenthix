@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import type { FileBytes, FileFacts, FileKind, RendererMode, RendererReport, RendererRuns } from '@agenthix/core'
+import type { RendererCommentCapability, RendererComments } from './comments/rendererComments'
 
 export interface RendererProps {
   facts: FileFacts
@@ -14,6 +15,8 @@ export interface RendererProps {
   report: (report: RendererReport) => void
   /** The kind's own fact for the facts line, once known: "14 pages", "1,204 rows", "800 × 600". */
   fact: (text: string) => void
+  /** Comments mode, for a renderer whose entry has `comments`: the pins to draw and the pick to make. */
+  comments?: RendererComments
 }
 
 /**
@@ -35,4 +38,6 @@ export interface Renderer {
   render?: (props: RendererProps) => ReactNode
   /** A framed renderer's page on the files address. */
   viewer?: string
+  /** What it can point a comment at (`pick`, `locate`, `pin` and `reveal`); without it, no Comments mode. */
+  comments?: RendererCommentCapability
 }

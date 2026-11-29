@@ -42,9 +42,11 @@ export function resolveContainerKey(
   permissions: RunWritePermissions,
   /** The verified capability's runner (`requireRunnerForBoundary`). */
   runner: CapabilityRunner,
+  /** An answering run (answeringRun.ts): read-only and offline, whatever its tools are. */
+  answering = false,
 ): ContainerKey {
-  const mode: 'rw' | 'ro' = runHasWriteTools(permissions) ? 'rw' : 'ro'
-  const key: StorageBoundaryKey = { scope: 'storage', ownerType: primaryLoc.ownerType, ownerId: primaryLoc.ownerId, mode, runner }
+  const mode: 'rw' | 'ro' = !answering && runHasWriteTools(permissions) ? 'rw' : 'ro'
+  const key: StorageBoundaryKey = { scope: 'storage', ownerType: primaryLoc.ownerType, ownerId: primaryLoc.ownerId, mode, runner, ...(answering ? { offline: true as const } : {}) }
   assertRunnerFitsKey(key)
   return key
 }

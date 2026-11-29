@@ -2,11 +2,9 @@ import { useCallback, useRef } from 'react'
 import type { PanelPlacement } from '../conversations/components/ConversationMenu'
 import { useDock, type DockPosition, type DockValue } from './DockContext'
 
-export const OVER_REFUSED = 'Close the file to put the chat over the page.'
-
-/** Where the panel opens again: where the person left it, but never over a file or on a phone, where it can't be over. */
-export function reopenPosition(left: DockPosition, dock: Pick<DockValue, 'width' | 'besideFile'>): DockPosition {
-  return left === 'expanded' && dock.width !== 'narrow' && !dock.besideFile ? 'expanded' : 'docked'
+/** Where the panel opens again: where the person left it, but never over the page on a phone, where it can't be over. */
+export function reopenPosition(left: DockPosition, dock: Pick<DockValue, 'width'>): DockPosition {
+  return left === 'expanded' && dock.width !== 'narrow' ? 'expanded' : 'docked'
 }
 
 /**
@@ -35,7 +33,7 @@ export function usePanelPlacement(): PanelPlacement | undefined {
   const over = dock.position === 'expanded'
   return {
     over,
-    refused: dock.besideFile ? OVER_REFUSED : null,
+    refused: null,
     onToggle: () => dock.setPosition(over ? 'docked' : 'expanded'),
   }
 }

@@ -7,6 +7,8 @@
  */
 import { Prisma } from '@prisma/client'
 import { HttpError, prisma } from 'wasp/server'
+import { viewerFilter } from '../members/reading'
+import { markReadThroughTime, readThroughAt } from '../readMarks'
 import {
   MESSAGE_MAX_CHARS,
   type MarkConversationReadArgs,
@@ -144,15 +146,19 @@ export const getTaskThreadMarks = async (args: TaskThreadMarksArgs, context: Ctx
   await requireProjectVisible(args.projectId, userId)
   const threads = await prisma.conversation.findMany({
     where: { home: 'TASK', projectId: args.projectId, status: { not: 'CLOSED' }, taskId: { not: null } },
-    select: { id: true, taskId: true, readers: { where: { userId }, select: { lastReadSeq: true } } },
+    select: { id: true, taskId: true, readers: { where: { userId }, select: { lastReadSeq: true, lastReadAt: true } } },
   })
+  // The one rule (members/reading.ts): a count is only of what this viewer may see.
+  const shown = await viewerFilter(threads.map(t => t.id), userId)
   return Promise.all(threads.map(async (t) => ({
     taskId: t.taskId!,
     conversationId: t.id,
     unread: await prisma.conversationMessage.count({
       where: {
+        ...shown.where(),
         conversationId: t.id,
-        seq: { gt: t.readers[0]?.lastReadSeq ?? 0 },
+        // Read marks are times (readMarks.ts): a view's number is the time it was written.
+        createdAt: { gt: await readThroughAt(t.id, t.readers[0]) },
         kind: { in: [...UNREAD_KINDS] },
         OR: [{ authorId: null }, { authorId: { not: userId } }],
       },
@@ -160,20 +166,13 @@ export const getTaskThreadMarks = async (args: TaskThreadMarksArgs, context: Ctx
   })))
 }
 
-/** This person has read the conversation up to `throughSeq`: never backwards, never past its last message. */
+/**
+ * This person has read the conversation up to `throughSeq`: never backwards, never past now. `throughSeq` is a time,
+ * as a view's `seq` is the time it was written (store/timeline.ts), and the mark is a time over every part.
+ */
 export const markConversationRead = async (args: MarkConversationReadArgs, context: Ctx): Promise<void> => {
   const userId = requireUser(context)
   const ref = await requireConversationReader(args?.conversationId, userId)
   if (!Number.isInteger(args.throughSeq) || args.throughSeq < 0) throw new HttpError(400, 'throughSeq is a message number')
-  const { lastSeq } = await prisma.conversation.findUniqueOrThrow({ where: { id: ref.id }, select: { lastSeq: true } })
-  const through = Math.min(args.throughSeq, lastSeq)
-  await prisma.conversationReader.upsert({
-    where: { conversationId_userId: { conversationId: ref.id, userId } },
-    create: { conversationId: ref.id, userId, lastReadSeq: through },
-    update: {},
-  })
-  await prisma.conversationReader.updateMany({
-    where: { conversationId: ref.id, userId, lastReadSeq: { lt: through } },
-    data: { lastReadSeq: through },
-  })
+  await markReadThroughTime(ref.id, userId, new Date(args.throughSeq))
 }

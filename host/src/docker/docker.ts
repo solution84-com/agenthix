@@ -11,6 +11,7 @@ import { CONTAINER_FORMAT, parseContainerInspect, type MachineContainer } from '
 import { mountArg } from './mountArg'
 import { publishArgs, readPublishProbe } from './publishProbe'
 import { dockerSystem, probeLandlock, type DockerSystem } from './landlockProbe'
+import { dockerEngine, type DockerEngine } from './engineProbe'
 
 export type RunResult = { code: number; stdout: string; stderr: string }
 
@@ -194,6 +195,10 @@ export class Docker {
     const pairs = JSON.parse(r.stdout) as unknown
     if (!Array.isArray(pairs)) return null
     return Object.fromEntries(pairs.filter((p): p is string => typeof p === 'string' && p.includes('=')).map(p => [p.slice(0, p.indexOf('=')), p.slice(p.indexOf('=') + 1)]))
+  }
+
+  engine(): Promise<DockerEngine | null> {
+    return dockerEngine(this.run)
   }
 
   async version(): Promise<string | null> {

@@ -26,7 +26,20 @@ A request is the same card wherever you answer it, on the task, in its session a
 - **Approve** lets the work go on with the access it asked for, for this run only.
 - **Deny** refuses it. On the task, in its session and in a conversation you can give a reason, which the agent reads.
 
-Once it is answered the buttons go and the card says the outcome in place, such as *You approved it · 06:31 PM*. A request you denied on the task leaves *Request denied — run again to retry*. In a conversation the card is where the request was asked, with a line above the message box until it is answered, as in [Your first conversation](../getting-started/first-conversation.md#when-an-agent-asks-to-do-something). On a task, and in a task's conversation, anyone who works in the project, as a member or administrator, can answer; a viewer sees the request but can't. In a personal or project conversation, only the person having it can.
+Once it is answered the buttons go and the card says the outcome in place, such as *You approved it · 06:31 PM*. A request you denied on the task leaves *Request denied — run again to retry*. In a conversation the card is where the request was asked, with a line above the message box until it is answered, as in [Your first conversation](../getting-started/first-conversation.md#when-an-agent-asks-to-do-something). On a task, and in a task's conversation, anyone who works in the project, as a member or administrator, can answer; a viewer sees the request but can't. In a conversation, only the person whose work it is can answer; others may stop that work in a part they read, but never answer for them.
+
+## Steer a run
+
+**Steer** is beside **Stop** on a task's page while a run is going, for anyone who may stop it, a member or administrator of the
+project, including when someone else started the run. It opens a box, **Tell Kernel what to change**; **Send to Kernel** puts
+the message into the run, and Kernel reads it before its next step. The run stays the starter's, with their access, whoever
+steers it; the caption says so, and your steer is recorded under your name. Afterwards the box closes and the page shows *You
+steered at 10:42: "…"*, and the task's conversation has the line *Sam steered*. Steer is offered only for an agent that runs on the
+Claude harness. For one that runs on another it is not shown, and the message is refused with *This agent can't take a message while it works. Stop the run, then send your message.*
+It is also refused when no run is going, or the run is still starting. A conversation's own work is never steered by someone else.
+
+Every steer, approval, denial and stop on a task is written in its conversation under the person who did it: *Sam stopped the run*,
+*You approved the run's request*.
 
 ## Stop a run
 
@@ -36,3 +49,16 @@ task and **Run again**; **Dismiss** in the task's page clears one you don't want
 
 An organisation administrator can select **Stop all** in the Runs panel to stop every active run in the organisation. For the
 limits on what agents may start, see [Limits, and stopping everything](../automation/limits-and-stopping.md).
+
+## Agents asking agents
+
+While it works on a task or a routine, an agent can ask another agent, in an **agent conversation**, and its run waits and
+carries on with the answer. It may ask only agents in the project its run is in; any other ask is refused, and the task says
+*Kernel can only ask agents in Storefront, so nobody was asked.* The agent that answers can read the project but change nothing,
+and has no internet access. An agent conversation stops after 20 exchanges and says so on the task. It is yours alone, and nobody can
+be added to it; mention an agent to step in.
+
+Find them in the project's **Conversations** under **My agent conversations**, beside **My conversations**. The count says how many
+need a look: those stopped at the limit are marked and listed first. Each row shows who asked whom and from which task, such as
+*Kernel asked Architect · from QR-14*, how it stands (**Waiting for Architect**, **Answered**), and *Kernel wrote last · 4 of 20
+exchanges*. Each message links to the run that wrote it.

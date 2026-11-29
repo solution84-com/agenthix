@@ -15,6 +15,7 @@ import { UPDATE_TOOL_NAME } from '../codeWork/updateTool.js'
 import { START_APP_TOOL, STOP_APP_TOOL, LIST_APPS_TOOL, RELOAD_VIEW_TOOL, SET_AUTO_RELOAD_TOOL } from '../livePreview/appTools.js'
 import { WORKFLOW_TOOL_NAMES } from '../workflows/agentTools.js'
 import { PROPOSE_SKILL_TOOL } from '../assets/skillTools.js'
+import { ATTACHMENT_COPY_TOOL } from '../files/attachments.js'
 
 export type WorkStepKind = 'looked' | 'changed' | 'ran' | 'thought' | 'asked' | 'failed' | 'stopped' | 'other'
 
@@ -172,6 +173,7 @@ const SPECS: Record<string, Spec> = {
   [WORKFLOW_TOOL_NAMES.run]: { kind: 'ran', verb: 'Ran the workflow', noun: 'workflow', ask: 'Run workflows', text: a => str(a.name) || str(a.workflow) },
   [WORKFLOW_TOOL_NAMES.runState]: looked('Checked', 'workflow run', 'Check on workflow runs', () => 'a workflow run'),
   [PROPOSE_SKILL_TOOL]: changed('Proposed the skill', 'skill', 'Propose skills', a => str(a.name)),
+  [ATTACHMENT_COPY_TOOL]: changed('Copied', 'file', 'Copy a photo or file from the conversation into its place', a => str(a.to)),
 }
 
 /** Harness names for the same tools. */

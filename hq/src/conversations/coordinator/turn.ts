@@ -53,12 +53,19 @@ import type { HeldUpdate } from '../voice/hand'
 import type { CompactAtStart } from '../long/turnStart'
 import { costedToTurn } from '../../billing/sources/hqCalls'
 import type { TurnPictures } from './turnPictures'
+import { WHOLE, type PartFilter } from '../members/parts'
+import { toolsForPart } from './partTools'
+import { forgetTurnPlaces, noteTurnPlaces } from './turnPlaces'
 
 export const NO_AGENT = "This conversation's agent no longer exists. Start a new conversation to keep going."
 export const SOMETHING_WENT_WRONG = 'Something went wrong while writing this reply. Send your message again to retry.'
 
 /** Why a turn's signal was aborted: Stop, a message sent with Interrupt, or the lock lost to recovery. */
-export type StopReason = 'stop' | 'interrupt' | 'lost'
+/**
+ * `withheld`: stopped because what it was built from may no longer be shown to who reads its part now (a person's
+ * memory, when someone joins; conversations/memory/heldMemory.ts). It ends as stopped and writes nothing.
+ */
+export type StopReason = 'stop' | 'interrupt' | 'lost' | 'withheld'
 
 export interface TurnDeps {
   model: ModelAdapter
@@ -66,7 +73,12 @@ export interface TurnDeps {
   resolveAccess: ResolveConversationAccess
   fixTalkingAccess(conversationId: string, access: ResolvedAccess): Promise<boolean>
   mint: MintTurnCapability
-  context(conversation: TurnConversation, agentId: string, turn: ContextTurn, foldedTools?: readonly FoldedName[]): Promise<LeadContext>
+  context(conversation: TurnConversation, agentId: string, turn: ContextTurn, foldedTools?: readonly FoldedName[], part?: PartFilter): Promise<LeadContext>
+  /**
+   * What an agent answering in this part of the conversation may be given, as access stands now (members/parts.ts);
+   * without it, the whole conversation, as before shared conversations.
+   */
+  part?(conversation: TurnConversation, channelId: string | null): Promise<PartFilter>
   appendMessage: AppendMessage
   updateMessage: UpdateMessage
   /** Whether the thread already shows this operation as started. */
@@ -93,7 +105,7 @@ export interface TurnDeps {
   /** Names a step's line may show (a project's); without it, a step names none. */
   stepNames?: StepNames
   /** Names an untitled conversation from the person's first message and `reply`, on `access`; one titled is left. */
-  titleConversation?(conversationId: string, access: ResolvedAccess, reply: string): Promise<void>
+  titleConversation?(conversationId: string, access: ResolvedAccess, reply: string, turnId?: string): Promise<void>
   /** Voice (conversations/voice/): the turn's speech, when someone is listening to it. */
   voice?: {
     begin(claimed: ClaimedTurn): TurnSpeech | null
@@ -106,7 +118,9 @@ export interface TurnDeps {
   /** The ledger (long/): an operation this turn started is open in it. */
   ledger?: Pick<LedgerKeeper, 'record'>
   /** The pictures the turn gives its model beside the words (turnPictures.ts); without it, the words alone. */
-  pictures?(conversation: TurnConversation, access: ResolvedAccess, inputIds: readonly string[]): TurnPictures
+  pictures?(conversation: TurnConversation, access: ResolvedAccess, inputIds: readonly string[], part?: PartFilter): TurnPictures
+  /** The model a reply was written on, as its body carries it (core's `AnswerModel`); null to carry none. */
+  answerModel?(conversation: TurnConversation, access: ResolvedAccess): Promise<string | null>
 }
 
 export interface RunningTurn {
@@ -166,14 +180,25 @@ export async function runTurn(deps: TurnDeps, turn: RunningTurn): Promise<TurnOu
   let model: string | null = conversation.talkingModel
   /** The access the turn talks on, once resolved: the title is named on it too. */
   let talkedOn: ResolvedAccess | null = null
+  /** The model the reply is written on, as its body says it. */
+  let answeredOn: { model?: string } = {}
   let log: StepLog | null = null
-  const speech = deps.voice?.begin(claimed) ?? null
+  // Voice speaks and hears the main part only: a channel's reply is never spoken to whoever holds voice.
+  const speech = claimed.channelId ? null : deps.voice?.begin(claimed) ?? null
+  // The reply's source places (adr-0206): its context's and what its tools read, found by hq, never by the agent.
+  const placesRead = new Set<string>()
 
   deps.events.turn({ conversationId, turnId, state: 'RUNNING' })
 
+  // The part this turn answers in: everything it writes of its own goes there (a card of an operation goes where hq
+  // routed the operation, store/messages.ts).
+  const channelId = claimed.channelId ?? null
+  const inPart = <T extends Parameters<AppendMessage>[0]>(input: T): T => (channelId && !input.operationId ? { ...input, channelId } : input)
+
   async function commit(input: Parameters<AppendMessage>[0]) {
-    const { message } = await deps.appendMessage(input)
+    const { message, line } = await deps.appendMessage(inPart(input))
     deps.events.message(conversationId, message)
+    if (line) deps.events.message(conversationId, line)
     return message
   }
 
@@ -184,6 +209,7 @@ export async function runTurn(deps: TurnDeps, turn: RunningTurn): Promise<TurnOu
     try {
       return await record(state, error, errorKind, said, id => { written = id })
     } finally {
+      forgetTurnPlaces(turnId)
       // An interruption that reached the voice after `end` cuts this message once it is written.
       speech?.written(written)
     }
@@ -201,22 +227,27 @@ export async function runTurn(deps: TurnDeps, turn: RunningTurn): Promise<TurnOu
     if (!(await deps.record.finish(turnId, { state, usage, contextTokens, error, errorKind, at }))) return { state, error, text }
     const agentId = conversation.agentId
     const thinking = log?.thinking()
-    const kept = thinking ? { thinking } : {}
-    if (state === 'FAILED') {
-      await commit({ conversationId, role: 'AGENT', kind: 'FAILED', body: { reason: error!, ...(text ? { partialText: text } : {}), ...kept }, agentId, turnId })
+    const kept = { ...(thinking ? { thinking } : {}), ...answeredOn }
+    if (signal.reason === 'withheld') {
+      // Nothing of it is written: its words drew on what its new readers may not see.
+    } else if (state === 'FAILED') {
+      await commit({ conversationId, role: 'AGENT', kind: 'FAILED', body: { reason: error!, ...(text ? { partialText: text } : {}), ...kept }, agentId, turnId, alsoFrom: [...placesRead], onlyFrom: true })
     } else if (text || state === 'CANCELLED') {
       // A reply the person stopped before it said anything is still kept, empty and marked interrupted, so they
       // see their stop took effect (walkthrough finding 39) and what it had started stays in its record.
-      const { message } = await deps.appendMessage({
+      const { message, line } = await deps.appendMessage(inPart({
         conversationId, role: 'AGENT', kind: 'TEXT', body: { text, ...kept }, agentId, turnId, ...(encouragement && { encouragement }),
-      })
+        alsoFrom: [...placesRead], onlyFrom: true,
+      }))
+      if (line) deps.events.message(conversationId, line)
       wrote(message.id)
       const marks = { interrupted: true, ...(said.withdrawn && { withdrawn: true }) }
       deps.events.message(conversationId, said.interrupted ? await deps.updateMessage(message.id, marks) : message)
     }
     // An untitled conversation is named from its first reply, after it, so the reply never waits for it.
-    if (state === 'COMPLETED' && claimed.trigger === 'MESSAGE' && text && talkedOn) {
-      void deps.titleConversation?.(conversationId, talkedOn, text).catch(err => deps.logError(`Could not title conversation ${conversationId}`, err))
+    // Only from the main conversation: a channel's words never name the conversation everyone is shown.
+    if (state === 'COMPLETED' && claimed.trigger === 'MESSAGE' && text && talkedOn && !channelId) {
+      void deps.titleConversation?.(conversationId, talkedOn, text, turnId).catch(err => deps.logError(`Could not title conversation ${conversationId}`, err))
     }
     deps.events.turn({ conversationId, turnId, state, ...(error ? { error } : {}) })
     deps.log(turnLogLine({ turnId, conversationId, state, model, usage, queuedAt: claimed.queuedAt, lastQueuedAt: claimed.lastQueuedAt, startedAt: claimed.startedAt, firstTokenAt, endedAt: at }))
@@ -250,6 +281,8 @@ export async function runTurn(deps: TurnDeps, turn: RunningTurn): Promise<TurnOu
     const access = costedToTurn(resolved.access, turnId)
     talkedOn = access
     model = access.model
+    const label = await deps.answerModel?.(conversation, access).catch(() => null)
+    if (label) answeredOn = { model: label }
     // The first turn fixes the model, and says once when it is not the default it would have had.
     const firstToFix = !conversation.talkingModel && (await deps.fixTalkingAccess(conversationId, access))
     if (resolved.notice && firstToFix) {
@@ -257,20 +290,34 @@ export async function runTurn(deps: TurnDeps, turn: RunningTurn): Promise<TurnOu
     }
     await deps.record.setAccess(turnId, access)
 
-    const capability = await deps.mint({
+    const minted = await deps.mint({
       conversation, turnId, agentId, actingUserId: claimed.actingUserId, trigger: claimed.trigger,
       ...(claimed.continuationDepth !== undefined ? { continuationDepth: claimed.continuationDepth } : {}),
+      ...(claimed.reportForUserId ? { reportForUserId: claimed.reportForUserId } : {}),
     })
-    const compaction = await deps.compactAtStart?.(conversationId, access, claimed.inputIds, signal)
+    const capability = channelId ? { ...minted, channelId } : minted
+    // The turn is built for one part: its context is read through this filter, and so is every tool's answer.
+    const part = (await deps.part?.(conversation, channelId)) ?? WHOLE
+    const partTools = toolsForPart(deps.tools, part)
+    // Each part is compacted on its own: a channel's turn folds only its channel (long/compactor.ts).
+    const compaction = channelId
+      ? await deps.compactAtStart?.(conversationId, access, claimed.inputIds, signal, channelId)
+      : await deps.compactAtStart?.(conversationId, access, claimed.inputIds, signal)
     if (compaction) usage = add(usage, compaction)
     // The area lines name what the turn finds by search, so the instructions wait for its tools.
-    const [tools, foldedTools] = await Promise.all([deps.tools.toolsFor(capability), deps.tools.foldedFor?.(capability) ?? []])
-    const context = await deps.context(conversation, agentId, claimed, foldedTools)
+    const [tools, foldedTools] = await Promise.all([partTools.toolsFor(capability), partTools.foldedFor?.(capability) ?? []])
+    const context = await deps.context(conversation, agentId, claimed, foldedTools, ...(part.all ? [] : [part]))
+    // None of what this turn was to answer may be given to an agent in its part: nothing is said.
+    if (!part.all && (context.readIds ?? []).every(id => !claimed.inputIds.includes(id))) return await end('COMPLETED', null)
+    for (const place of context.sourcePlaces ?? []) placesRead.add(place)
+    noteTurnPlaces(turnId, placesRead)
     const person = claimed.actingUserId ?? capability.readerUserId ?? null
     const clock = await deps.clock?.(person)
     const timezone = person && deps.timezone ? await deps.timezone(person) : null
     const messages: LeadMessage[] = clock ? withClock(context.messages, clock, context.cacheAfterMessage) : [...context.messages]
-    const pictures = deps.pictures?.(conversation, access, claimed.inputIds) ?? null
+    // Pictures only of the messages the turn was given: one its part may not read brings no picture either.
+    const given = part.all ? claimed.inputIds : claimed.inputIds.filter(id => (context.readIds ?? []).includes(id))
+    const pictures = deps.pictures?.(conversation, access, given, part) ?? null
     await pictures?.give(messages)
     const from = deps.now()
     const stepLog = createStepLog({
@@ -294,7 +341,7 @@ export async function runTurn(deps: TurnDeps, turn: RunningTurn): Promise<TurnOu
       return !found.some(d => STARTS_WORK.has(d.call.name) && (d.outcome.status === 'accepted' || d.outcome.status === 'waitingApproval'))
     }
 
-    const stepTools = ignoringKeepListening(deps.tools)
+    const stepTools = ignoringKeepListening(partTools)
     async function runStep(calls: LeadToolCall[], askedAt: Date): Promise<StepCall[]> {
       await stepLog.begin(calls, askedAt)
       const done = await runStepTools({
@@ -315,6 +362,8 @@ export async function runTurn(deps: TurnDeps, turn: RunningTurn): Promise<TurnOu
         waiting: (operationId, title, boundaryName) => keepOpen(operationId, title, boundaryName),
       }, calls)
       await stepLog.finish(done)
+      for (const { outcome } of done) if (outcome.status === 'done') for (const place of outcome.sourcePlaces ?? []) placesRead.add(place)
+      noteTurnPlaces(turnId, placesRead)
       found.push(...done)
       return done
     }
@@ -371,7 +420,7 @@ export async function runTurn(deps: TurnDeps, turn: RunningTurn): Promise<TurnOu
       // model starts itself runs as asked.
       if (mode === 'move' && background && !calls.every(c => STARTS_WORK.has(c.name))) {
         const moved = await moveToBackground({
-          capability, inputIds: claimed.inputIds, found, sources: background, runStep: calls => runStep(calls, deps.now()),
+          capability, inputIds: given, found, sources: background, runStep: calls => runStep(calls, deps.now()),
         })
         if (signal.aborted) throw new ModelCallError('cancelled', 'The reply was stopped.')
         if (moved) {

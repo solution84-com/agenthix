@@ -22,6 +22,9 @@
  */
 import {
   RUNTIME_METHODS,
+  RUN_STEER_METHOD,
+  type RunSteerParams,
+  type RunSteerResult,
   type SessionSeed,
   type SessionRow,
   type RunRow,
@@ -257,6 +260,14 @@ export async function dispatchRun(siteId: string, payload: RunDispatchPayload): 
 /** `by` is the name of the person who stopped it. */
 export async function cancelRun(siteId: string, runId: string, reason?: RunCancelReason, by?: string): Promise<void> {
   await request(siteId, RUNTIME_METHODS.runCancel, { runId, reason, ...(by ? { by } : {}) })
+}
+
+/**
+ * A person's message into a task's run going on its site (site protocol 1.4, core's runSteer.ts): delivered, or why
+ * not. A site older than 1.4 is never sent it (channel/methodSince.ts).
+ */
+export async function steerRun(siteId: string, params: RunSteerParams): Promise<RunSteerResult> {
+  return request(siteId, RUN_STEER_METHOD, params)
 }
 
 /**

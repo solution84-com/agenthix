@@ -21,7 +21,6 @@ vi.mock('../../sites/channel', async () => {
 })
 
 import { findConversationFilesQuery } from '../findConversationFiles'
-import { addConversationPlace } from '../placesOperations'
 import { ChannelRequestFailed } from '../../sites/channel/pendingRequests'
 
 const ctx = (user?: { id: string }) => ({ user })
@@ -68,12 +67,13 @@ describe("the @ picker's files @SC-1546", () => {
     })
   })
 
-  it("searches the person's own files in their own conversation, and not a place they added", async () => {
+  it("searches the person's own files in their own conversation, and not a place it used before", async () => {
     await ensureExecutionSite()
     const shop = await createProject({ name: 'Shop', slug: 'shop' })
     await joinProjectAs(shop.id, person.id, 'MEMBER')
     const conversation = await createConversation({ openedById: person.id, agentId: agent.id })
-    await addConversationPlace({ conversationId: conversation.id, place: { kind: 'project', projectId: shop.id } }, ctx(person))
+    // A place added with *Add place…* before places were asked for: a place already used, not one the @ picker searches.
+    await prisma.conversationPlace.create({ data: { conversationId: conversation.id, placeKind: 'PROJECT', projectId: shop.id, addedById: person.id } })
 
     const result = await findConversationFilesQuery({ conversationId: conversation.id, fragment: '' }, ctx(person))
 
@@ -98,15 +98,15 @@ describe("the @ picker's files @SC-1546", () => {
     expect(channel.request).not.toHaveBeenCalled()
   })
 
-  it('leaves out a project the person is no longer in, without asking its site', async () => {
+  it('leaves out a project the person is no longer in, and offers their own space, where their turn now acts', async () => {
     await ensureExecutionSite()
     const shop = await createProject({ name: 'Shop', slug: 'shop' })
     await joinProjectAs(shop.id, person.id, 'MEMBER')
     const conversation = await createConversation({ openedById: person.id, agentId: agent.id, home: 'PROJECT', projectId: shop.id })
     await prisma.projectMember.deleteMany({ where: { projectId: shop.id, userId: person.id } })
     const result = await findConversationFilesQuery({ conversationId: conversation.id, fragment: 'q' }, ctx(person)).catch(() => ({ places: [] }))
-    expect(result.places).toEqual([])
-    expect(channel.request).not.toHaveBeenCalled()
+    expect(result.places.map(p => p.name)).toEqual(['Your space'])
+    expect(JSON.stringify(channel.request.mock.calls)).not.toContain(shop.id)
   })
 
   it('refuses without a session, and a fragment over the cap', async () => {

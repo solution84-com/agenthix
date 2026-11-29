@@ -2,9 +2,9 @@ import { test, expect, type Page } from '@playwright/test'
 import { signIn, ADMIN } from './fixtures/auth'
 import { REPLY } from './fixtures/standInModel'
 
-// Photos and files in a conversation: ＋ › Photo or file adds a picture to the box's tray, sending keeps it in the
-// place's Shared in conversations/ and shows it in the message, and the model is given it (the stand-in counts the
-// pictures it sees). A provider that refuses the picture is asked again without it, and the message says so. The
+// Photos and files in a conversation: ＋ › Photo or file adds a picture to the box's tray (streamed to hq's upload route
+// and kept as the conversation's attachment), sending shows it in the message, and the model is given it (the stand-in
+// counts the pictures it sees). A provider that refuses the picture is asked again without it, and the message says so. The
 // organisation talks on the stand-in endpoint (fixtures/standInModel.ts), a model nobody knows takes images, so the
 // picture is sent. Needs a site that answers for the administrator's own space.
 const PNG = Buffer.from(
@@ -15,9 +15,8 @@ async function openConversation(page: Page) {
   await page.goto('/chat')
   await page.waitForLoadState('networkidle')
   const thread = page.getByRole('complementary', { name: 'Conversation' })
-  const filledWithDraft = (await thread.getByTestId('dock-draft').count()) > 0
   await page.getByTestId('chat-list-header').getByRole('button', { name: 'New conversation' }).click()
-  const draft = filledWithDraft ? thread.getByTestId('dock-draft') : page.getByRole('dialog', { name: 'New conversation' })
+  const draft = thread.getByTestId('dock-draft')
   const input = draft.getByRole('textbox', { name: 'Ask any agent…' })
   await input.fill('Hello.')
   // Enter sends only once the box has its agent and model, as chatStreaming.spec.ts waits for too.

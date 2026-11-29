@@ -6,7 +6,7 @@
 import path from 'node:path'
 import { prisma } from '#db'
 import type { WorkflowRunWorkspace } from '@agenthix/core'
-import { getCodeDir, locationDir, ownerDir } from '../server/storage/paths'
+import { getCodeDir, locationDir, placeContainerDir } from '../server/storage/paths'
 import { isCodeWorkspace } from '../server/storage/codeSpace'
 import { resolvePrimaryContainerDir } from '../agents/runtime/locationResolver'
 import { closeDir, openRoot, type TreeRoot } from './safeTree'
@@ -16,7 +16,7 @@ export type WorkspaceTarget = {
   hostDir: string
   /**
    * How it is opened (adr-0173): a repository workspace's `main` in the code space by its path, which no container can
-   * change; any other folder through open folders from the boundary's own folder, never through a symlink a run left.
+   * change; any other folder through open folders from the place's `container/`, never through a symlink a run left.
    */
   root: TreeRoot
   /** Where the agent's container sees it, and where each step has the snapshot. */
@@ -39,7 +39,7 @@ export async function resolveWorkspaceTarget(ws: WorkflowRunWorkspace): Promise<
     if (await isCodeWorkspace(repo)) return { hostDir: getCodeDir(repo), root: getCodeDir(repo), containerDir }
   }
   const hostDir = locationDir(ref)
-  const base = ownerDir(ws.ownerType, ws.ownerId)
+  const base = placeContainerDir(ws.ownerType, ws.ownerId)
   const root = { base, rel: path.relative(base, hostDir).split(path.sep).join('/') }
   const opened = await openRoot(root).catch(() => null)
   if (!opened) return null

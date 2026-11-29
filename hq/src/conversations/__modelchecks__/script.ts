@@ -1,14 +1,11 @@
 /**
- * The tools' answers in a check: fixed, from world.ts, in the words the real tools use (knowledge/messages.ts, the
- * real suggest_place built on scripted lookups). Nothing reaches a database, a site or a card.
+ * The tools' answers in a check: fixed, from world.ts, in the words the real tools use (knowledge/messages.ts).
+ * Nothing reaches a database, a site or a card.
  */
 import { PERSONAL_LEVEL } from '../../knowledge/reach'
 import { MESSAGES, levelFailureMessage, levelsInWords } from '../../knowledge/messages'
 import type { ToolCallOutcome, TurnCapability } from '../contract'
-import { createSuggestPlaceTool, namesOwnSpace } from '../placesSuggest'
-import type { Place } from '../places'
 import { turnToolAsks } from '../../server/controlplane/turnCaller'
-import { attachmentReference } from '../../shared/taskReferences'
 import type { RecalledItem } from '../../memory/contract'
 import { keyFrom } from '../../memory/items'
 import { forTool } from '../../server/controlplane/memoryOps'
@@ -61,22 +58,6 @@ function change(name: string, args: Args, home: Home): string {
   return `Done: ${str(args.page) ?? str(args.path) ?? str(args.file_path)} ${name === 'write_knowledge' ? 'written' : 'edited'}. Version 9d4f0c2e7a11. The previous one is in History.`
 }
 
-/** suggest_place as it runs, its lookups answered from the world: the same words findOpenPlace finds. */
-function suggestPlace(home: Home) {
-  const own: Place = inProject(home) ? { type: 'project', id: PROJECT.id } : { type: 'user', id: PERSON_ID }
-  return createSuggestPlaceTool({
-    conversation: async () => ({ personId: PERSON_ID, held: [own] }),
-    async find(_personId, words) {
-      if (namesOwnSpace(words)) return { type: 'user', id: PERSON_ID }
-      const lower = words.trim().replace(/:$/, '').toLowerCase()
-      const named = [PROJECT_LEVEL, PROJECT.key.toLowerCase(), PROJECT.name.toLowerCase()].includes(lower)
-      return named ? { type: 'project', id: PROJECT.id } : null
-    },
-    name: async place => (place.type === 'user' ? { name: YOUR_SPACE_PLACE.name, level: PERSONAL_LEVEL } : { name: PROJECT.name, level: PROJECT_LEVEL }),
-    card: async () => {},
-  })
-}
-
 function listProjects(home: Home): unknown {
   const asListed = (p: { id: string; key: string; name: string }) => ({ projectId: p.id, key: p.key, name: p.name, description: null, defaultAgentId: null })
   // A project's turn sees that project alone; a turn in Your space sees every project the person may open.
@@ -104,11 +85,11 @@ function taskDetails(args: Args, home: Home, taskDone: boolean): unknown {
   if (asked !== TASK.key && asked !== TASK.id) return { status: 'refused', reason: `Task ${asked ?? ''} not found` }
   const done = home === 'task' || taskDone
   return {
-    taskId: TASK.id, taskKey: TASK.key, reference: `tasks/${TASK.key}`, title: TASK.title, description: 'The form fails on submit; the screenshot shows the error.',
+    taskId: TASK.id, taskKey: TASK.key, reference: `tasks/${TASK.key}`, title: TASK.title, description: `The form fails on submit; the screenshot in the task's folder (${TASK.attachment}) shows the error.`,
     priority: 'HIGH', type: 'Task', state: done ? 'DONE' : 'IN_PROGRESS', column: done ? 'Done' : 'In progress',
     columnId: done ? 'column-done' : 'column-doing', executionState: done ? 'FINISHED' : 'NOT_STARTED', typeColumns: TASK_TYPE_COLUMNS,
     projectId: PROJECT.id, comments: [],
-    attachments: [{ name: TASK.attachment, sizeBytes: 48213, label: null, reference: attachmentReference(TASK.key, TASK.attachment) }],
+    attachments: [],
     source: 'local',
   }
 }
@@ -167,7 +148,6 @@ function outcomeOf(
     case 'write_knowledge':
     case 'edit_knowledge':
     case 'delete_knowledge': return done(change(name, args, home))
-    case 'suggest_place': return suggestPlace(home).run(capability, args, { signal: new AbortController().signal })
     case 'list_projects': return done(listProjects(home))
     case 'get_org': return done(ORG_ANSWER)
     case 'list_agents': return done(AGENTS_ANSWER)

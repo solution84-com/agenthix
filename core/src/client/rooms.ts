@@ -26,6 +26,8 @@ export const TASK_CLIENT_SOCKET = {
   taskCommentAdded: 'taskCommentAdded',
   /** To the task's room for a task run, or the session's room for a conversation's: a person denied a run's request. */
   manifestRejected: 'manifestRejected',
+  /** Since 1.9. To the task's room: one of its runs' asks to another agent changed; the client reads the asks again. */
+  agentAskChanged: 'agentAskChanged',
 } as const
 
 /** `boardId` is the room's: a saved board's id, or the project's. */
@@ -43,5 +45,10 @@ export type TaskCommentAddedClientEvent = {
   content: string
   createdAt: string
 }
+/**
+ * Ids only, both of which every reader of the task may already read (`getAgentAskCards` lists every ask of the task):
+ * nothing of the question, the answer, its place or its state.
+ */
+export type AgentAskChangedClientEvent = { taskId: string; askId: string }
 /** `taskId` for a task run's denial, `sessionId` for a conversation run's. */
 export type ManifestRejectedClientEvent = { runId: string; taskId?: string; sessionId?: string; reason: string }

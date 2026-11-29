@@ -10,7 +10,7 @@ import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { RepoWorkError } from '@agenthix/core'
 import { gitStatus } from '../gitStatusMethod'
-import { locationDir, ownerDir } from '../paths'
+import { locationDir, placeContainerDir } from '../paths'
 
 const exec = promisify(execFile)
 const mine = { ownerType: 'project' as const, ownerId: 'proj-mine' }
@@ -23,7 +23,7 @@ const savedSiteRoot = process.env.SITE_ROOT
 beforeEach(async () => {
   root = await fs.mkdtemp(path.join(os.tmpdir(), 'site-root-'))
   process.env.SITE_ROOT = root
-  await fs.mkdir(ownerDir(mine.ownerType, mine.ownerId), { recursive: true })
+  await fs.mkdir(placeContainerDir(mine.ownerType, mine.ownerId), { recursive: true })
 })
 
 afterEach(async () => {
@@ -60,7 +60,7 @@ describe('git.status on the channel @SC-1508', () => {
     const other = locationDir({ ...theirs, workspaceId: 'ws-9' })
     await fs.mkdir(other, { recursive: true })
     await exec('git', ['-C', other, 'init', '-q'])
-    await fs.mkdir(path.join(ownerDir(mine.ownerType, mine.ownerId), 'workspaces'), { recursive: true })
+    await fs.mkdir(path.join(placeContainerDir(mine.ownerType, mine.ownerId), 'workspaces'), { recursive: true })
     await fs.symlink(other, locationDir(workspace))
     expect(await refusal({ loc: workspace })).toBe('outside')
   })

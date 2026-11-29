@@ -16,6 +16,7 @@ import { getTeams, getTeam, getProjectTeams } from "./teams/teamQueries" with { 
 import { createTeam, updateTeam, deleteTeam } from "./teams/teamActions" with { type: "ref" };
 import { addTeamToProject, setProjectTeamRole, removeTeamFromProject } from "./teams/projectTeamActions" with { type: "ref" };
 import { getWorkplacePeople, getOrgSettingsState } from "./workplaceQueries" with { type: "ref" };
+import { getOrgPeopleToChoose } from "./peopleToChoose" with { type: "ref" };
 import { getOrgIdentity, updateOrgIdentity } from "./identity" with { type: "ref" };
 import { publicOrgIdentityHandler as publicOrgIdentityApi, setSignInShows } from "./publicIdentity" with { type: "ref" };
 import { uploadOrgImage, removeOrgImage, uploadTeamImage, removeTeamImage } from "./identityImages" with { type: "ref" };
@@ -44,6 +45,7 @@ export const orgSpec: Spec = [
     api("GET", "/api/org/public-identity", publicOrgIdentityApi, { auth: false }),
     action(setSignInShows, { entities: ["Org", "UserSettings"] }),
     query(getWorkplacePeople, { entities: ["User", "UserSettings", "Invite"] }),
+    query(getOrgPeopleToChoose, { entities: ["User", "UserSettings"] }),
     query(getOrgSettingsState, { entities: ["Provider", "AiProvider", "GitHubInstallation", "Org", "SiteConfig"] }),
     query(getTeams, { entities: ["Team", "User"] }),
     query(getTeam, { entities: ["Team", "User", "Project"] }),

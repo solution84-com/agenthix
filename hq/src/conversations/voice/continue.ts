@@ -20,8 +20,10 @@ import { prisma } from 'wasp/server'
 import { MESSAGE_MAX_CHARS } from '../../shared/conversations/protocol'
 import { admitMessage } from '../coordinator/admission'
 import { conversationEvents } from '../coordinator/events'
-import { scheduleConversation, stopRunningTurn } from '../coordinator/scheduler'
+import { scheduleConversation } from '../coordinator/scheduler'
+import { interruptOwnTurn } from '../coordinator/interruptOwn'
 import { joinSpokenWords, joinWaitingWords, readEncouragement, updateMessage } from '../store/messages'
+import { partOfTurn } from '../store/routing'
 import { cancelReply, heldBySpeaker } from './service'
 import type { VoiceSession } from './session'
 
@@ -35,6 +37,19 @@ async function followJoined(session: VoiceSession, conversationId: string, turnI
   return row.turnId === turnId ? null : { turnId: row.turnId }
 }
 
+/**
+ * Whether words may act on the turn the browser names: one this voice spoke or held, or the holder's own turn in the
+ * main conversation. Any other is neither stopped nor joined, and the words are a message of their own in the main
+ * conversation: a turn of another conversation (the id is the browser's), a channel's (one person may still have
+ * channels from people who left), or one that acts for someone else or no one (a report voice did not speak).
+ */
+async function mayActOn(session: VoiceSession, conversationId: string, turnId: string): Promise<boolean> {
+  if (session.spoke(turnId) || session.wasHeld(turnId) || session.joinedMessage(turnId)) return true
+  const turn = await prisma.inferenceTurn.findFirst({ where: { id: turnId, conversationId }, select: { actingUserId: true } })
+  if (!turn || turn.actingUserId !== session.holderId) return false
+  return (await partOfTurn(prisma, conversationId, turnId)) === null
+}
+
 export async function continueVoice(
   socketId: string, userId: string, conversationId: string, named: string, text: string, trailedOff = false,
 ): Promise<void> {
@@ -44,6 +59,10 @@ export async function continueVoice(
   if (!session) return
   session.activity()
   session.trailedOff = trailedOff
+  if (!(await mayActOn(session, conversationId, named))) {
+    await admitMessage({ conversationId, text: words, clientMessageId: randomUUID(), spoken: true, trailedOff }, userId)
+    return
+  }
   // The reply these words cut: the one they name, or the one that answers again the message earlier words joined.
   let turnId = named
   const joinedBefore = await followJoined(session, conversationId, named)
@@ -80,7 +99,7 @@ export async function continueVoice(
   // The reply cancelled above is still ending; any other turn holding the conversation meets the person's setting.
   if (joined.busyWith && joined.busyWith !== turnId) {
     const settings = await prisma.userSettings.findUnique({ where: { userId }, select: { busyConversationMode: true } })
-    if (settings?.busyConversationMode === 'INTERRUPT') await stopRunningTurn(conversationId, 'interrupt')
+    if (settings?.busyConversationMode === 'INTERRUPT') await interruptOwnTurn(conversationId, userId)
   }
   scheduleConversation(conversationId)
 }

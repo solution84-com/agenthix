@@ -49,12 +49,10 @@ export interface DockValue {
   width: DockWidth
   /** Opens a conversation in the dock; the canvas stays where it is. */
   openConversation: (conversationId: string, basePath: string | null, how?: { replace?: boolean }) => void
-  /** Puts a new conversation in the dock, in `place`, over the open one, which is remembered for Cancel. */
+  /** Puts a new conversation in the dock's panel, in `place`, the open one kept under it for Cancel. */
   startNew: (place: PlaceRef, agentId?: string | null, task?: TaskTarget | null) => void
   close: () => void
   position: DockPosition
-  /** A file is open in the viewer: the chat stays beside it, so it can't go over the page. */
-  besideFile?: boolean
   setPosition: (position: DockPosition) => void
 }
 

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
-import { Archive, Check, ListChecks, Maximize2, MoreHorizontal, Pencil, PanelRight, Pin, Sparkles, Trash2 } from 'lucide-react'
+import { Archive, ArrowRightLeft, Check, Diamond, Image as ImageIcon, ListChecks, Maximize2, MoreHorizontal, Pencil, PanelRight, Pin, Sparkles, Trash2, Users } from 'lucide-react'
 import { FOCUS_RING, MENU_ITEM } from '@agenthix/ui/primitives'
 
 const ITEM = MENU_ITEM
@@ -27,12 +27,21 @@ export interface PanelPlacement {
 }
 
 /**
- * The conversation's menu, each entry with its icon: Over the page (Back beside the page while over it), Rename, Summarise now, Show its runs, Keep it, Archive and
+ * The conversation's menu, each entry with its icon: Over the page (Back beside the page while over it), Artefacts · n,
+ * Photos and files · n, Members, Rename, Change home (admins), Summarise now, Show its runs, Keep it, Archive and
  * Delete…. Only Summarise now and Keep it carry a short line, since the others say what they do.
  */
-export function ConversationMenu({ busy, onRename, onSummarise, keep, onToggleKeep, runsHref, onArchive, onDelete, panel }: {
+export function ConversationMenu({ busy, artefacts, photosAndFiles, onMembers, onRename, onChangeHome, onSummarise, keep, onToggleKeep, runsHref, onArchive, onDelete, panel }: {
   busy: boolean
+  /** The conversation's artefacts: how many, and opening their list. */
+  artefacts?: { count: number; onOpen: () => void }
+  /** The conversation's photos and files: how many, and opening their list. */
+  photosAndFiles?: { count: number; onOpen: () => void }
+  /** Members, where the conversation has members of its own (not a task's). */
+  onMembers?: () => void
   onRename?: () => void
+  /** Change home, for an admin of a conversation whose home can change. */
+  onChangeHome?: () => void
   onSummarise?: () => void
   /** Present where the viewer may choose whether idle archiving may take this conversation. */
   keep?: boolean
@@ -79,9 +88,29 @@ export function ConversationMenu({ busy, onRename, onSummarise, keep, onToggleKe
               <Words icon={panel.over ? <PanelRight size={14} /> : <Maximize2 size={14} />} label={panel.over ? 'Back beside the page' : 'Over the page'} />
             </button>
           )}
+          {artefacts && (
+            <button type="button" role="menuitem" onClick={pick(artefacts.onOpen)} className={ITEM}>
+              <Words icon={<Diamond size={14} />} label={`Artefacts · ${artefacts.count}`} />
+            </button>
+          )}
+          {photosAndFiles && (
+            <button type="button" role="menuitem" onClick={pick(photosAndFiles.onOpen)} className={ITEM}>
+              <Words icon={<ImageIcon size={14} />} label={`Photos and files · ${photosAndFiles.count}`} />
+            </button>
+          )}
+          {onMembers && (
+            <button type="button" role="menuitem" onClick={pick(onMembers)} className={ITEM}>
+              <Words icon={<Users size={14} />} label="Members" />
+            </button>
+          )}
           {onRename && (
             <button type="button" role="menuitem" onClick={pick(onRename)} className={ITEM}>
               <Words icon={<Pencil size={14} />} label="Rename" />
+            </button>
+          )}
+          {onChangeHome && (
+            <button type="button" role="menuitem" onClick={pick(onChangeHome)} className={ITEM}>
+              <Words icon={<ArrowRightLeft size={14} />} label="Change home" />
             </button>
           )}
           {onSummarise && (

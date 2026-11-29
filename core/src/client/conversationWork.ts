@@ -26,6 +26,13 @@ export type OperationActivityView = {
   /** A worker's context use, the runtime's own figure, while its work is under way; absent or null otherwise. */
   contextUse?: ContextUse | null
   canStop: boolean
+  /**
+   * Since 1.9: the viewer may stop this work now, by the rule Stop itself is checked by (their own work, a task's run,
+   * or someone else's worker where they may work); `canStop` stays whether they may speak in the conversation.
+   */
+  mayStop?: boolean
+  /** Since 1.9: the person this work is for, by id (named from the conversation's `named` people). */
+  forPersonId?: string
   createdAt: string
   /** While it waits for the person's okay: what it wants to run and why, from its latest request. */
   request?: { what: string; reason: string; askedBy: string } | null

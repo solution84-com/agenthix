@@ -10,8 +10,8 @@ import { canvasPlaceOf } from './startPlace'
 
 /**
  * What is open over the app from the chat's bar or, on a phone, its ⋮ menu: one overlay at a time, each replacing the
- * last. A new conversation started over an open one is an overlay too (the board's state 6); sending makes it the
- * conversation in the panel, and closing it puts back the one that was there.
+ * last. On a phone, a new conversation started over an open one is an overlay too; sending makes it the conversation
+ * in the panel, and closing it puts back the one that was there. Wider, it fills the panel (Dock.tsx).
  */
 export function DockOverlays({ dock, overlay, draftOver, draftFromMenu, openId, pathname, onOverlay, onNewFromMenu }: {
   dock: DockValue

@@ -8,6 +8,7 @@ import { ProjectBillingSection } from '../../billing/components/ProjectBillingSe
 import { ArchiveFinishedSection } from './ArchiveFinishedSection'
 import { AboutSection } from './settings/AboutSection'
 import { AccessSection } from './settings/AccessSection'
+import { FilesSharedLine } from './settings/FilesSharedLine'
 import { AgentsSection } from './settings/AgentsSection'
 import { DeleteSection } from './settings/DeleteSection'
 import { ModelsLine, ModelsSection } from './settings/ModelsSection'
@@ -101,6 +102,7 @@ export function ProjectSettingsPage({ projectKey }: { projectKey?: string } = {}
             {!personal && (
               <Section title="Access">
                 <AccessSection project={proj} canEdit={rights.editOwn} />
+                <FilesSharedLine projectName={proj.name} />
               </Section>
             )}
 

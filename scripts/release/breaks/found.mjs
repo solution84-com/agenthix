@@ -24,6 +24,7 @@ export const FORMATS = [
   { name: "the host service's envelopes (HOST_ENVELOPE_VERSION)", file: 'core/src/host/envelope.ts', pattern: constant('HOST_ENVELOPE_VERSION') },
   { name: "a moved hq's address check (MOVE_CHECK_VERSION)", file: 'core/src/host/moveCheck.ts', pattern: constant('MOVE_CHECK_VERSION') },
   { name: "a workflow version's hash (WORKFLOW_VERSION_FORMAT)", file: 'core/src/workflows/versionHash.ts', pattern: constant('WORKFLOW_VERSION_FORMAT') },
+  { name: "a conversation's sealed file (SEALED_FORMAT)", file: 'core/src/files/sealed/format.ts', pattern: constant('SEALED_FORMAT') },
   { name: "a sealed backup's header (format)", file: 'host/src/backups/seal.ts', pattern: /\n\s*format: (\d+)\n/ },
   { name: "a Library package's manifest (PACKAGE_FORMAT)", file: 'hq/src/library/packages/packageManifest.ts', pattern: constant('PACKAGE_FORMAT') },
   { name: "a stored secret's encryption (BOUND_FORMAT)", file: 'hq/src/server/crypto/secretCrypto.ts', pattern: constant('BOUND_FORMAT') },

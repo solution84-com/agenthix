@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/** A task's files open in the file viewer over the task (the file viewer's rule 1): attachments, working files, their link, a path a run's result names. */
+/** Files open in the file viewer (the file viewer's rule 1): a conversation's attachment, a task's working files, their link, a path a run's result names. */
 import React from 'react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, act, cleanup } from '@testing-library/react'
@@ -19,10 +19,10 @@ const ops = vi.hoisted(() => ({
   queried: [] as { op: string; args: unknown }[],
   openFile: vi.fn(),
   openFiles: vi.fn(),
-  openTaskAttachment: vi.fn(),
+  openConversationAttachment: vi.fn(),
 }))
 vi.mock('wasp/client/operations', () => ({
-  getTaskAttachments: 'getTaskAttachments', uploadTaskAttachment: 'uploadTaskAttachment', getFilesPlace: 'getFilesPlace',
+  getFilesPlace: 'getFilesPlace', getFeatures: 'getFeatures',
   listLocationFiles: 'listLocationFiles', getFileFacts: 'getFileFacts', getProjects: 'getProjects',
   useQuery: (op: string, args: unknown, opts?: { enabled?: boolean }) => {
     if (opts?.enabled === false) return { data: undefined, isLoading: false, error: null }
@@ -30,7 +30,7 @@ vi.mock('wasp/client/operations', () => ({
     return { data: ops.data[`${op}:${JSON.stringify(args)}`] ?? ops.data[op], isLoading: false, error: ops.data[`${op}:error`] ?? null }
   },
   useAction: () => vi.fn(),
-  openFile: ops.openFile, openFiles: ops.openFiles, openTaskAttachment: ops.openTaskAttachment,
+  openFile: ops.openFile, openFiles: ops.openFiles, openConversationAttachment: ops.openConversationAttachment,
 }))
 vi.mock('../../../shared/utils/agentImageUrl', () => ({ fileLink: vi.fn() }))
 
@@ -71,7 +71,7 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals())
 
 const from = { kind: 'task', taskKey: 'WEB-42' } as const
-const attachment = (id: string): ViewerTarget => ({ kind: 'attachment', taskId: 't1', taskKey: 'WEB-42', id, from })
+const attachment = (id: string): ViewerTarget => ({ kind: 'attachment', conversationId: 'c1', id, name: 'q3.md', from: { kind: 'conversation' } })
 const working = (path: string): ViewerTarget => ({ kind: 'file', ref: { space: 'place', loc, path }, placePath: '/projects/WEB', taskKey: 'WEB-42', from })
 
 function opened(target: ViewerTarget) {
@@ -80,39 +80,21 @@ function opened(target: ViewerTarget) {
   return props
 }
 
-describe('an attachment opened in the file viewer @SC-1559 @SC-1869 @SC-1935', () => {
-  it('opens through HQ\'s attachment action and draws in the frame, with Download on the relay', async () => {
-    ops.data.getTaskAttachments = [{ id: 'att1', uuid: 'u1', fileName: 'q3.md', fileSizeBytes: 20 }]
-    ops.openTaskAttachment.mockResolvedValue(ready('q3.md', 'markdown', 20))
+describe("a conversation's attachment opened in the file viewer", () => {
+  it("opens through HQ's attachment action and draws in the frame, with Download on the relay", async () => {
+    ops.openConversationAttachment.mockResolvedValue(ready('q3.md', 'markdown', 20))
     relayServing('# Q3 report\n\nGrew 6%.')
     opened(attachment('att1'))
     expect(await screen.findByRole('heading', { name: 'Q3 report' })).toBeTruthy()
-    expect(ops.openTaskAttachment).toHaveBeenCalledWith({ attachmentId: 'att1' })
+    expect(ops.openConversationAttachment).toHaveBeenCalledWith({ conversationId: 'c1', attachmentId: 'att1' })
     expect(ops.openFile).not.toHaveBeenCalled()
     expect(screen.getByRole('link', { name: 'Download' }).getAttribute('href')).toBe(DOWNLOAD)
-    expect(screen.getByRole('navigation', { name: 'Breadcrumb' }).textContent).toBe('WEB-42 › Attachments')
   })
 
-  it('one ‹ back, named for the task, returns to it; no ✕ overlapping ⋯ (S15, S21, M6) @SC-1879', async () => {
-    ops.openTaskAttachment.mockResolvedValue(ready('q3.md', 'markdown', 2))
-    relayServing('hi')
-    const props = opened(attachment('att1'))
-    expect(screen.queryByRole('button', { name: 'Close' })).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'WEB-42' }))
-    expect(props.back.onBack).toHaveBeenCalled()
-  })
-
-  it('has Mention and Copy path, naming it as the agent does (M10) @SC-1871', async () => {
-    ops.data.getTaskAttachments = [{ id: 'att1', uuid: 'u1', fileName: 'q3.md', fileSizeBytes: 20 }]
-    ops.openTaskAttachment.mockResolvedValue(ready('q3.md', 'markdown', 2))
-    relayServing('hi')
-    const writeText = vi.fn().mockResolvedValue(undefined)
-    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+  it('says so when it is not there any more', async () => {
+    ops.openConversationAttachment.mockResolvedValue({ state: 'not-found' })
     opened(attachment('att1'))
-    fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
-    expect(screen.getByRole('menuitem', { name: 'Mention' })).toBeTruthy()
-    await act(async () => { fireEvent.click(screen.getByRole('menuitem', { name: 'Copy path' })) })
-    expect(writeText).toHaveBeenCalledWith('attachments/WEB-42/q3.md')
+    expect(await screen.findByText(/not in the conversation any more/)).toBeTruthy()
   })
 })
 
@@ -181,7 +163,7 @@ describe('the task\'s working files @SC-1560 @SC-2119', () => {
     expect(onOpen).toHaveBeenCalledWith('notes.md')
     ops.data.listLocationFiles = { entries: [{ name: 'q3.png', isDir: false }] }
     fireEvent.click(screen.getByRole('button', { name: 'charts' }))
-    expect(ops.queried.at(-1)?.args).toEqual({ target: loc, subPath: 'charts' })
+    expect(ops.queried.filter(q => q.op === 'listLocationFiles').at(-1)?.args).toEqual({ target: loc, subPath: 'charts' })
     fireEvent.click(screen.getByRole('button', { name: 'q3.png' }))
     expect(onOpen).toHaveBeenLastCalledWith('charts/q3.png')
   })

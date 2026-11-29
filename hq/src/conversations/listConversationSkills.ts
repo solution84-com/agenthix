@@ -3,12 +3,15 @@
  * would have on its next turn, with the name each is staged under, the name a person reads, its description and where
  * it comes from. Read-only: hq's records are read and the site is never asked, so it answers while hq is read-only.
  *
- * Only the conversation's own person may list it: their own skills are among the list, and a task's thread or
- * someone else's conversation is told it does not exist. The site validates a pick again when the turn is staged.
+ * Any member may list it, for where their own turn acts (`actingPlace.ts`): the home, or their own space when they
+ * cannot act in it; their own skills are among the list, so it is only ever theirs. A task's thread, and a
+ * conversation they are not in, is told it does not exist. The site validates a pick again when the turn is staged.
  */
 import { HttpError, prisma } from 'wasp/server'
 import { requireConversationReader, CONVERSATION_NOT_FOUND } from './readingRule'
-import { mayOpenPlace, ownPlace, placeKey, summaries, type PlacesConversation } from './places'
+import { mayOpenPlace, ownPlace, placeKey, summaries, type Place, type PlacesConversation } from './places'
+import { actingPlaceOf } from './actingPlace'
+import { othersRead } from './members/reading'
 import { agentChoicesFor } from './primaryAgent'
 import { conversationSkills, type ConversationSkill } from './skillPicker/agentSkills'
 
@@ -25,10 +28,15 @@ export const listConversationSkillsQuery = async (args: ListConversationSkillsAr
   }
   const userId = context.user.id
   const ref = await requireConversationReader(conversationId, userId)
-  if (ref.home === 'TASK' || ref.openedById !== userId) throw new HttpError(404, CONVERSATION_NOT_FOUND)
+  if (ref.home === 'TASK') throw new HttpError(404, CONVERSATION_NOT_FOUND)
   if (!ref.agentId) return { skills: [] }
 
-  return { skills: await skillsAt({ id: ref.id, home: ref.home, projectId: ref.projectId, openedById: ref.openedById }, ref.agentId, userId) }
+  // Listed where this person's turn acts: the home, or their own space when they cannot act in it.
+  const conversation = { id: ref.id, home: ref.home, projectId: ref.projectId, openedById: ref.openedById }
+  // Whether a worker here used a repository is told only where no one else reads: their worker may be in a channel
+  // this person cannot read.
+  const hintFrom = (await othersRead(ref.id)) ? null : ref.id
+  return { skills: await skillsIn(await actingPlaceOf(conversation, userId), hintFrom, ref.agentId, userId) }
 }
 
 export type ListStartSkillsArgs = { home: 'PERSON' | 'PROJECT'; projectId?: string; agentId: string }
@@ -52,7 +60,10 @@ export const listStartSkillsQuery = async (args: ListStartSkillsArgs, context: C
 }
 
 async function skillsAt(conversation: Omit<PlacesConversation, 'id'> & { id: string | null }, agentId: string, userId: string): Promise<ConversationSkill[]> {
-  const own = await ownPlace({ ...conversation, id: conversation.id ?? '' })
+  return skillsIn(await ownPlace({ ...conversation, id: conversation.id ?? '' }), conversation.id, agentId, userId)
+}
+
+async function skillsIn(own: Place | null, conversationId: string | null, agentId: string, userId: string): Promise<ConversationSkill[]> {
   const open = own !== null && await mayOpenPlace(userId, own)
   const name = own ? (await summaries([own])).get(placeKey(own))?.name ?? '' : ''
   return conversationSkills(prisma, {
@@ -60,6 +71,6 @@ async function skillsAt(conversation: Omit<PlacesConversation, 'id'> & { id: str
     personId: userId,
     place: open && own ? { placeType: own.type, placeId: own.id } : null,
     placeName: name,
-    conversationId: conversation.id,
+    conversationId,
   })
 }

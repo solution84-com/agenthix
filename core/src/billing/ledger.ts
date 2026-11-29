@@ -23,11 +23,12 @@ export type UsageEntryKind = (typeof USAGE_ENTRY_KINDS)[number]
  * What a call was for. A helper is a worker's own helper; `voice_sample` is the voice sample phrase;
  * `workflow_review` the reviewer reading a proposed workflow version; `listener` the light model that listens while a
  * person speaks in a voice conversation, and the recap written for it after each reply; `backchannel` the hum service,
- * which picks the kind of small sound of listening while the person speaks.
+ * which picks the kind of small sound of listening while the person speaks; `lead` the lead of a shared conversation
+ * deciding which agents answer a message, on the same light model as `listener` but counted apart from it.
  */
 export const USAGE_PURPOSES = [
   'conversation', 'worker', 'helper', 'title', 'summary', 'stt', 'tts', 'voice_sample', 'workflow_review', 'listener',
-  'backchannel',
+  'backchannel', 'lead',
 ] as const
 export type UsagePurpose = (typeof USAGE_PURPOSES)[number]
 

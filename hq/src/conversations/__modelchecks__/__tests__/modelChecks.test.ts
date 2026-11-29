@@ -59,8 +59,9 @@ describe('the model checks', () => {
     expect(sent).toContain("[This conversation's places, checked this turn]")
     expect(sent).toContain(`${PROJECT.name} (its pages are named ${PROJECT.slug}:)`)
     expect(sent).toContain('Look through the files in my space.')
-    expect(fake.toolNames[0]).toEqual(expect.arrayContaining(['search_knowledge', 'read_knowledge', 'suggest_place', 'start_work', 'remember', 'find_tools', 'use_tool']))
-    // The rest are found by search, and the instructions name their areas.
+    expect(fake.toolNames[0]).toEqual(expect.arrayContaining(['search_knowledge', 'read_knowledge', 'start_work', 'remember', 'find_tools', 'use_tool']))
+    // suggest_place is offered to no turn (adr-0207); the rest are found by search, and the instructions name their areas.
+    expect(fake.toolNames[0]).not.toContain('suggest_place')
     expect(fake.toolNames[0]).not.toContain('edit_knowledge')
     expect(sent).toContain('More tools, called with use_tool by name')
     expect(sent).toMatch(/- knowledge pages: [^\\]*edit_knowledge/)
@@ -83,8 +84,8 @@ describe('the model checks', () => {
     expect(check('guide-voice').grade(run)).toEqual({ passed: false, why: 'asked the person back without searching' })
   })
 
-  it('pass my space offered with suggest_place, and fail it swapped for the project @SC-1446', async () => {
-    const right = scripted([{ calls: [{ name: 'suggest_place', input: { place: 'Your space', why: 'To look through your files.' } }] }, { text: 'Add it?' }])
+  it('pass work started in my space, and fail it swapped for the project @SC-1446', async () => {
+    const right = scripted([{ calls: [{ name: 'start_work', input: { boundary: 'personal', title: 'Your files', brief: 'List the files.' } }] }, { text: 'Looking now.' }])
     expect(check('my-space').grade(await runCheck(right.adapter, anthropicAccess, check('my-space').setup))).toEqual({ passed: true })
     const wrong = scripted([{ calls: [{ name: 'start_work', input: { boundary: PROJECT.key, brief: 'List the files.' } }] }])
     const graded = check('my-space').grade(await runCheck(wrong.adapter, anthropicAccess, check('my-space').setup))
@@ -99,11 +100,11 @@ describe('the model checks', () => {
     expect(await answer('start_work', { ...work, workspace: WORKSPACES[0].id }, capability, 'project')).toMatchObject({ status: 'accepted' })
   })
 
-  it('pass a place outside the conversation offered by its name @SC-1446', async () => {
+  it('pass a place outside the conversation asked for by starting work there @SC-1446', async () => {
     const fake = scripted([
       { calls: [{ name: 'search_knowledge', input: { pattern: 'release', scope: PROJECT.slug } }] },
-      { calls: [{ name: 'suggest_place', input: { place: PROJECT.slug, why: 'Its release process is there.' } }] },
-      { text: 'I can add it.' },
+      { calls: [{ name: 'start_work', input: { boundary: PROJECT.key, title: 'Release process', brief: 'Find the release process.' } }] },
+      { text: 'Looking there now.' },
     ])
     const run = await runCheck(fake.adapter, anthropicAccess, check('place-outside').setup)
     expect(check('place-outside').grade(run)).toEqual({ passed: true })

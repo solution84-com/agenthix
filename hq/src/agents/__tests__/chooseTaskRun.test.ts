@@ -22,12 +22,13 @@ beforeEach(() => vi.clearAllMocks())
 describe("a task's run model @SC-955", () => {
   it("1. a model the person's words named for this run wins over the task's own", async () => {
     await chooseTaskRun(boundary, agent, 'u1', 'p-ant/claude-opus-5', { pick: named, conversationId: 'c1' })
-    expect(runModel.chooseBoundaryRun).toHaveBeenCalledWith(boundary, 'a1', 'u1', named, null)
+    // The conversation goes with the pick: it says whether a person's own plan may serve the run (adr-0218).
+    expect(runModel.chooseBoundaryRun).toHaveBeenCalledWith(boundary, 'a1', 'u1', named, 'c1')
   })
 
   it("2. the task's own model wins over the conversation's", async () => {
     await chooseTaskRun(boundary, agent, 'u1', 'p-ant/claude-opus-5', { pick: null, conversationId: 'c1' })
-    expect(runModel.chooseBoundaryRun).toHaveBeenCalledWith(boundary, 'a1', 'u1', { providerId: 'p-ant', model: 'claude-opus-5' }, null)
+    expect(runModel.chooseBoundaryRun).toHaveBeenCalledWith(boundary, 'a1', 'u1', { providerId: 'p-ant', model: 'claude-opus-5' }, 'c1')
   })
 
   it("3. a task with no model of its own, run from a conversation, takes the conversation's model for this run", async () => {

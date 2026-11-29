@@ -7,7 +7,7 @@
  */
 import { BRANCH_WORK_SITE_BUDGET_MS, type FeatureSwitches, type RunCodeWork } from '@agenthix/core'
 import { ReadableRunError } from '../../agents/runtime/readableRunError'
-import { getCodeDir, ownerDir } from '../storage/paths'
+import { getCodeDir, placeContainerDir } from '../storage/paths'
 import type { CodeWorkRun } from '../branches/codeWorkRun'
 import { withOnBehalfOf } from '../branches/branchWorkMethods'
 import { runEnded, runStarted } from './livePreviewActivity'
@@ -35,7 +35,7 @@ export async function resolveLivePreviewCopy(
     || row.branch !== codeWork.branch || ref.ownerType !== boundary.ownerType || ref.ownerId !== boundary.ownerId) throw refused
   const copyDir = copyPlaceOf(row).hostDir
   if (!(await copyFolderState(copyDir)).git) throw refused
-  const owner = ownerDir(ref.ownerType, ref.ownerId)
+  const owner = placeContainerDir(ref.ownerType, ref.ownerId)
   return {
     runId, placed: { ref, owner, ws: getCodeDir(ref) }, copyId: row.copyId, branch: row.branch,
     copyDir, author: codeWork.author, onBehalfOf: codeWork.onBehalfOf, livePreviewId: row.id,

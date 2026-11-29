@@ -7,7 +7,16 @@ import { LEDGER_HEAD_MAX_TOKENS, type LedgerEntry, type LedgerEntryKind } from '
 import { estimateTokens } from './windows'
 
 /** An entry as the ledger keeps it: `closed` for an operation that ended, or an obligation the lead marked done. */
-export type KeptEntry = LedgerEntry & { closed?: boolean }
+export type KeptEntry = LedgerEntry & {
+  closed?: boolean
+  /**
+   * Its label (adr-0206), set by hq when it is kept: the places of what the turn that wrote it had read, and the
+   * channel that turn answered in. An entry kept before labels has neither, and is read as its operation's or its
+   * message's, else as the home's (partSegments.ts): never as an entry with no source place.
+   */
+  places?: string[]
+  channel?: string
+}
 
 export const ENTRY_MAX_CHARS = 400
 export const CLOSED_LINE_MAX_CHARS = 120

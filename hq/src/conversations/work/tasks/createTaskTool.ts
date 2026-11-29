@@ -29,6 +29,7 @@ import { queueAsPerson, startTaskOperation } from './startRun'
 import { laterLine, readWhen, WHEN_DESCRIPTION, type TaskWhen } from './when'
 import { modelForCreatedTask } from './taskModel'
 import { MODEL_CHOICE_MAX_CHARS } from '../../../models-settings/taskModelChoice'
+import { placesOfTurnPart } from '../../tools/describedPlaces'
 import { describeWorkerModels } from '../../../models-settings/startWorkModels'
 
 const logger = new Logger('ConversationTasks')
@@ -187,7 +188,10 @@ export const createTaskTool: ConversationTool = {
     const personId = capability.actingUserId ?? capability.readerUserId
     if (!personId) return CREATE_TASK_DESCRIPTION
     const places = await admittedBoundaries(personId, capability.agentId, 'start_work', capability.conversationId).catch(() => [])
-    const [workspaces, models] = await Promise.all([workspaceLines(places), describeWorkerModels(capability.agentId, personId).catch(() => [])])
+    // Workspaces only of places every reader of the turn's part can access (tools/describedPlaces.ts); a place whose
+    // part cannot be read lists none. The models are the asker's to name, not cut here: that is the unit's task 7.10.
+    const listed = await placesOfTurnPart(capability, places).catch(() => [])
+    const [workspaces, models] = await Promise.all([workspaceLines(listed), describeWorkerModels(capability.agentId, personId).catch(() => [])])
     return [CREATE_TASK_DESCRIPTION, ...workspaces, ...models].join('\n')
   },
   async offered(capability) {

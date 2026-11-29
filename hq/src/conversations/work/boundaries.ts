@@ -4,8 +4,9 @@
  * place; each operation is admitted on its own, for its own boundary, as things stand at that moment: the person
  * is a member there, the agent is assigned there, and the tool is allowed there.
  *
- * Work started from a conversation is admitted only in one of its places (adr-0152): its own, or one its person
- * added. A refusal is the lead's words to say, about the person it talks to ("you're not a member of Finance").
+ * A conversation keeps no list of places (adr-0207): work is admitted in any place the asker and the agent share, by
+ * the same three checks, for that asker alone; a task's conversation still reaches its task's project only. A refusal is the lead's words to say, about the
+ * person it talks to ("you're not a member of Finance").
  */
 import { prisma } from 'wasp/server'
 import type { CapabilityEffectivePermissions } from '@agenthix/core'
@@ -14,6 +15,8 @@ import { projectStanding } from '../../projects/membership'
 import { turnToolState } from '../../server/controlplane/turnCaller'
 import type { AdmitToBoundary, SharedBoundary } from '../contract'
 import { holdsPlace, placesOf, samePlace } from '../places'
+import { placesAreAskedIn } from '../placesUsed'
+import { NO_LONGER_IN_IT, stillInConversation } from '../members/standing'
 
 /** What the lead passes as `boundary` for the person's own space. */
 export const PERSONAL_BOUNDARY_KEY = 'personal'
@@ -137,10 +140,12 @@ async function agentRefusal(agentId: string, boundary: SharedBoundary, tool: str
   return null
 }
 
-/** What the lead says of a place the person can reach that its conversation does not hold. */
+/**
+ * What the lead says of a place the person can reach that a task's conversation does not hold: places are not added
+ * to any conversation (adr-0207), so the words name no way to add one.
+ */
 export function notInConversation(name: string): string {
-  return `${name} isn't in this conversation, so no work can start there; the person can add it with Add place… in ` +
-    "the conversation's header, or you can ask them to with suggest_place"
+  return `${name} isn't in this conversation, so no work can start there`
 }
 
 const boundaryName = (b: SharedBoundary) => (b.type === 'user' ? PERSONAL_BOUNDARY_NAME : b.name)
@@ -148,16 +153,17 @@ const boundaryName = (b: SharedBoundary) => (b.type === 'user' ? PERSONAL_BOUNDA
 export const admitToBoundary: AdmitToBoundary = async ({ personId, agentId, boundary, tool, conversationId }) => {
   const member = await memberRefusal(personId, boundary)
   if (member) return { ok: false, reason: member }
-  if (conversationId && !(await holdsPlace(conversationId, { type: boundary.type, id: boundary.id }))) {
+  if (conversationId && !(await stillInConversation(conversationId, personId))) return { ok: false, reason: NO_LONGER_IN_IT }
+  if (conversationId && !(await placesAreAskedIn(conversationId)) && !(await holdsPlace(conversationId, { type: boundary.type, id: boundary.id }))) {
     return { ok: false, reason: notInConversation(boundaryName(boundary)) }
   }
   const reason = await agentRefusal(agentId, boundary, tool)
   return reason ? { ok: false, reason } : { ok: true }
 }
 
-/** Only the boundaries among the conversation's places, when one is given. */
+/** Only the boundaries among the conversation's places, when one is given and it keeps a list of them. */
 async function inConversation(boundaries: SharedBoundary[], conversationId?: string): Promise<SharedBoundary[]> {
-  if (!conversationId) return boundaries
+  if (!conversationId || (await placesAreAskedIn(conversationId))) return boundaries
   const places = await placesOf(conversationId)
   return boundaries.filter(b => places.some(p => samePlace(p, { type: b.type, id: b.id })))
 }

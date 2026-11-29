@@ -19,7 +19,7 @@ const session: AgentSession = {
   sessionType: 'task', model: null, metadata: { dispatch: { startedBy: 'person' } }, totalInputTokens: 1,
   totalOutputTokens: 2, totalCacheReadTokens: 0, totalCacheWriteTokens: 0, createdAt: at, updatedAt: at,
   taskId: 't1', primaryOwnerType: 'project', primaryOwnerId: 'p1', primaryWorkspaceId: null,
-  closedReason: null, runtime: 'claude-sdk', conversationId: null, workerGeneration: 0,
+  closedReason: null, runtime: 'claude-sdk', conversationId: null, workerGeneration: 0, workerChannelId: null,
 }
 
 describe("a task session's record as the client protocol declares it @SC-1142", () => {

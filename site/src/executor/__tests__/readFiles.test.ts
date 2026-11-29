@@ -18,7 +18,7 @@ const savedRoot = process.env.SITE_ROOT
 beforeEach(async () => {
   siteRoot = await tempDir('executor-read-')
   process.env.SITE_ROOT = siteRoot
-  ws = path.join(siteRoot, 'projects/proj-1/workspaces/ws-1')
+  ws = path.join(siteRoot, 'projects/proj-1/container/workspaces/ws-1')
   outside = path.join(siteRoot, 'outside')
   await writeTree(ws, { 'wf/workflow.yaml': 'name: x\n', 'wf/deploy.sh': '#!/bin/sh\n' })
   await fs.chmod(path.join(ws, 'wf/deploy.sh'), 0o755)

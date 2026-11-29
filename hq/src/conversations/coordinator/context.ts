@@ -14,15 +14,19 @@
  * disk; the lead, in hq, does not read them.
  */
 import { prisma } from 'wasp/server'
-import { pickedSkillOf, sharedFilesOf, type FeatureFlag, type FoldedName } from '@agenthix/core'
+import { pickedSkillOf, type FeatureFlag, type FoldedName } from '@agenthix/core'
 import type { LeadMessage, PromptPart } from '../contract'
 import type { ConversationMessageView } from '../../shared/conversations/protocol'
-import { MESSAGE_PAGE_SIZE } from '../../shared/conversations/protocol'
 import { unseenWithdrawn } from '../../shared/conversations/withdrawn'
 import { readAgentContent } from '../../packages/agentPackageService'
 import { readCurrentFiles } from '../../packages/packageStore'
 import { ORG_FILE } from '../../packages/orgPackageService'
-import { readMessages } from '../store/messages'
+import { othersReadPart, partFilter, type PartFilter } from '../members/parts'
+import { channelWindow, labelEntries, segmentsForPart } from '../long/partSegments'
+import { unionPlaces } from '../sourcePlaces'
+import { bySeq, byTime, othersWordsBlock, readPart, type MessageOrder } from './partRead'
+
+export { bySeq, byTime, othersWordsBlock, readAll, readPart, type MessageOrder } from './partRead'
 import { cardTurnBlock, leadBaseInstructions, leadKnowledgeRules, leadLongRules, listeningTurnBlock, type ContinuationStep } from '../lead/instructions'
 import { voiceTurnBlock } from '../lead/voiceTurnBlock'
 import { voiceBlockOf } from './voiceBlock'
@@ -36,12 +40,15 @@ import { awaitingCardsWhere, type ClaimedTurn, type TurnConversation } from './c
 import { answerForLead, approvalForLead, resultForLead, wasCapped } from './cards'
 import { madeForLead } from './startedWords'
 import { pickedSkillNote } from '../work/pickedSkill'
-import { placesForLead, placesTurnBlock, type PlacesForLead } from '../lead/placesBlock'
+import { placesForLead, placesReaderOf, placesTurnBlock, type PlacesForLead } from '../lead/placesBlock'
+import { asActedIn } from '../tools/turnPlace'
 import { backgroundSearchFor, webSearchTurnBlock, type BackgroundSearch } from '../lead/webSearchBlock'
 import { outcomeForLead } from '../../assets/proposals/types'
 import { featuresOn } from '../../features/switches'
 import { usernames } from '../../projects/onBehalfOfOperations'
 import { joinLead, withShared } from '../shared/forLead'
+import { contextPlaces } from './contextPlaces'
+import { withComments } from '../../comments/copies'
 
 export interface LeadContext {
   system: PromptPart[]
@@ -55,6 +62,10 @@ export interface LeadContext {
   spokenMessage?: boolean
   /** The voice turn block asked the reply for a `[tone: …]` tag (Tone on): the turn takes it out (lead/toneTag.ts). */
   toneTag?: boolean
+  /** The messages the window gave the model, by id: what the reply's source places are drawn from (contextPlaces.ts). */
+  readIds?: readonly string[]
+  /** The source places of everything put in the context (adr-0206), once assembled: the reply carries them. */
+  sourcePlaces?: readonly string[]
 }
 
 export interface Instructions {
@@ -67,6 +78,8 @@ export interface Instructions {
   featuresOn?: readonly FeatureFlag[]
   /** The turn's folded tools by name and area (tools/foldedTools.ts), for the area lines. */
   foldedTools?: readonly FoldedName[]
+  /** More than one person reads the turn's part: the instructions describe no approval, memory or place tool (lead/instructions.ts). */
+  othersRead?: boolean
 }
 
 export function systemParts(i: Instructions): PromptPart[] {
@@ -121,7 +134,7 @@ export function asLead(message: ConversationMessageView, self?: string, speakers
       if (message.role === 'PERSON') {
         const skill = pickedSkillOf(message.body.skill)
         const said = skill ? `${message.body.text}\n\n${pickedSkillNote(skill)}` : message.body.text
-        const words = withShared(said, message.id, sharedFilesOf(message.body.shared))
+        const words = withShared(withComments(said, message.body as { commentCopies?: unknown }), message.id, message.body)
         // Where several people speak, each message says whose it is: the run of them joins into one turn of the model's.
         if (speakers && message.authorId) return { role: 'user', ...words, content: `${speakers.get(message.authorId) ?? 'Someone'}: ${words.content}` }
         return { role: 'user', ...words }
@@ -167,20 +180,24 @@ export function leadMessages(
   awaiting: ReadonlySet<string> = new Set(),
   self?: string,
   speakers?: Speakers,
-): { messages: LeadMessage[]; cacheAfter?: number } {
-  const ordered = [...history].sort((a, b) => a.seq - b.seq)
-  const inputSeqs = ordered.filter(m => inputIds.includes(m.id)).map(m => m.seq)
-  const firstInput = Math.min(...inputSeqs)
-  const lastInput = Math.max(...inputSeqs)
+  order: MessageOrder = bySeq,
+): { messages: LeadMessage[]; cacheAfter?: number; readIds: string[] } {
+  const ordered = [...history].sort(order)
+  // By position, not by number: a channel's part reads two numberings as one, in time order.
+  const inputAt = ordered.flatMap((m, at) => (inputIds.includes(m.id) ? [at] : []))
+  const firstInput = Math.min(...inputAt)
+  const lastInput = Math.max(...inputAt)
   const messages: LeadMessage[] = []
+  const readIds: string[] = []
   let cacheAfter: number | undefined
-  for (const message of ordered) {
-    if (message.seq > lastInput) break
+  for (const [at, message] of ordered.entries()) {
+    if (at > lastInput) break
     if (message.role === 'PERSON' && (message.kind === 'TEXT' || message.kind === 'APPROVAL_ANSWER') && message.turnId === null && !inputIds.includes(message.id)) continue
     if (awaiting.has(message.id) && !inputIds.includes(message.id)) continue
     const lead = asLead(message, self, speakers)
     if (!lead) continue
-    const before = message.seq < firstInput
+    readIds.push(message.id)
+    const before = at < firstInput
     const last = messages[messages.length - 1]
     if (last && last.role === lead.role && lead.role !== 'tool') {
       messages[messages.length - 1] = joinLead(last, lead)
@@ -191,7 +208,7 @@ export function leadMessages(
     }
     if (before) cacheAfter = messages.length - 1
   }
-  return { messages, cacheAfter }
+  return { messages, cacheAfter, readIds }
 }
 
 /** Messages in order as the model reads them, each side's run joined: what a compaction folds. */
@@ -212,19 +229,9 @@ export function joinedMessages(history: readonly ConversationMessageView[], spea
 
 /** The window: the messages after the latest segment's span. */
 export function windowOf<T extends { seq: number }>(history: readonly T[], segments: readonly OpenedSegment[]): T[] {
-  const after = segments[segments.length - 1]?.lastSeq ?? 0
+  // Several segments may fold one span (one per source-place set, long/compactor.ts): the window starts after the last.
+  const after = segments.reduce((last, s) => Math.max(last, s.lastSeq), 0)
   return history.filter(m => m.seq > after)
-}
-
-export async function readAll(conversationId: string): Promise<ConversationMessageView[]> {
-  const all: ConversationMessageView[] = []
-  let beforeSeq: number | undefined
-  for (;;) {
-    const page = await readMessages(conversationId, { beforeSeq, limit: MESSAGE_PAGE_SIZE })
-    all.push(...page)
-    if (page.length < MESSAGE_PAGE_SIZE) return all
-    beforeSeq = page[page.length - 1]!.seq
-  }
 }
 
 type Place = Pick<TurnConversation, 'home' | 'projectId'> & { taskId?: string | null }
@@ -288,6 +295,7 @@ export function withTurnBlock(
   trailedOff = false,
   wentOnAfter: string | null = null,
   voiceBlock: VoiceBlockOptions | null = null,
+  othersRead = false,
 ): LeadMessage[] {
   const inputs = history.filter(m => turn.inputIds.includes(m.id))
   const spoken = inputs.some(m => m.role === 'PERSON' && m.spoken)
@@ -295,9 +303,9 @@ export function withTurnBlock(
     ? voiceTurnBlock({
       spoken: spoken && turn.trigger === 'MESSAGE', adaptiveVoice: voiceBlock.adaptiveVoice, trailedOff: spoken && trailedOff,
       wentOn: spoken && (voiceBlock.wentOnAfterHold || wentOnAfter !== null), listener: voiceBlock.listener === true,
-      toneTag: voiceBlock.toneTag === true,
+      toneTag: voiceBlock.toneTag === true, othersRead,
     })
-    : listeningTurnBlock(spoken, spoken && trailedOff, spoken ? wentOnAfter : null)
+    : listeningTurnBlock(spoken, spoken && trailedOff, spoken ? wentOnAfter : null, othersRead)
   if (turn.trigger === 'MESSAGE') return voice ? appendBlock(messages, voice) : messages
   const cards = inputs
   const titleOf = (operationId: string) => {
@@ -315,7 +323,7 @@ export async function awaitingCardIds(conversationId: string): Promise<Set<strin
   return new Set(rows.map(r => r.id))
 }
 
-export type ContextTurn = Pick<ClaimedTurn, 'turnId' | 'trigger' | 'actingUserId' | 'inputIds' | 'continuations'>
+export type ContextTurn = Pick<ClaimedTurn, 'turnId' | 'trigger' | 'actingUserId' | 'inputIds' | 'continuations' | 'channelId'>
 
 async function instructionsFor(conversation: Place, agentId: string): Promise<Instructions> {
   const [agent, content, org, place, features] = await Promise.all([
@@ -363,23 +371,34 @@ export interface ContextParts {
   listening: { trailedOff: boolean; wentOnAfter: string | null; wentOnAfterHold?: boolean; adaptiveVoice?: boolean; toneOn?: boolean } | null
   /** Who said what, when several people share the conversation. */
   speakers?: Speakers
+  /**
+   * The window when it is not simply `history` after the segments: a channel's part reads its own messages and the
+   * main conversation's after the main segments, in time order (`order`).
+   */
+  window?: readonly ConversationMessageView[]
+  order?: MessageOrder
+  /** The person this turn answers, where others read its part too: what anyone else wrote is theirs, not a request. */
+  answering?: string | null
 }
 
 export function contextFrom(parts: ContextParts): LeadContext {
   const { instructions, segments, history, awaiting, turn, memory, places, webSearch, listening, speakers } = parts
   const system = systemWithBlock(instructions, segments)
-  const messages = leadMessages(windowOf(history, segments), turn.inputIds, awaiting, instructions.agentName, speakers)
+  const messages = leadMessages(parts.window ?? windowOf(history, segments), turn.inputIds, awaiting, instructions.agentName, speakers, parts.order)
   const voiceBlock = voiceBlockOf(instructions.featuresOn, listening)
   const withTurn = withTurnBlock(
     messages.messages, history, turn, listening !== null, listening?.trailedOff ?? false, listening?.wentOnAfter ?? null, voiceBlock,
+    instructions.othersRead === true,
   )
   // The places, re-checked every turn (P6), go after the cached prefix like memory does.
   const withPlaces = places ? appendBlock(withTurn, placesTurnBlock(places)) : withTurn
   const withSearch = webSearch ? appendBlock(withPlaces, webSearchTurnBlock(webSearch)) : withPlaces
+  const withOthers = parts.answering ? appendBlock(withSearch, othersWordsBlock(parts.answering)) : withSearch
   return {
     system,
-    messages: withMemoryBlock(withSearch, memory),
+    messages: withMemoryBlock(withOthers, memory),
     cacheAfterMessage: messages.cacheAfter,
+    readIds: messages.readIds,
     ...(voiceBlock && !voiceBlock.listener && listening && answersSpokenMessage(history, turn) ? { spokenMessage: true } : {}),
     ...(listening && voiceBlock?.toneTag && { toneTag: true }),
   }
@@ -391,31 +410,58 @@ async function adaptiveVoiceOf(userId: string): Promise<boolean> {
   return row?.adaptiveVoice ?? true
 }
 
+/** The people a shared part's messages are named by: everyone who wrote in what the turn reads, even one alone. */
+async function speakersIn(history: readonly ConversationMessageView[], part: PartFilter): Promise<Speakers | undefined> {
+  if (!othersReadPart(part)) return speakersOf(history)
+  const authors = personAuthors(history)
+  return authors.length > 0 ? usernames(authors) : undefined
+}
+
 export async function assembleContext(
   conversation: TurnConversation,
   agentId: string,
   turn: ContextTurn,
   foldedTools: readonly FoldedName[] = [],
+  given?: PartFilter,
 ): Promise<LeadContext> {
-  const [segments, history, awaiting] = await Promise.all([
+  // Everything below is read for one part: the main conversation, or the channel this turn answers in (adr-0206).
+  const part = given ?? await partFilter(conversation, turn.channelId ?? null)
+  const [stored, read, awaiting] = await Promise.all([
     readSegments(conversation.id),
-    readAll(conversation.id),
+    readPart(conversation.id, part),
     awaitingCardIds(conversation.id),
   ])
-  const instructions = { ...(await instructionsFor(conversation, agentId)), foldedTools }
+  const segments = await segmentsForPart(conversation, stored, part)
+  const history = [...read.main, ...read.own]
+  const mainWindow = windowOf(read.main, stored.filter(s => !s.channelId))
+  const window = part.channelId ? [...mainWindow, ...channelWindow(read.own, stored, part.channelId)] : mainWindow
+  const shared = othersReadPart(part)
+  const instructions = { ...(await instructionsFor(await asActedIn(conversation, turn.actingUserId), agentId)), foldedTools, ...(shared && { othersRead: true }) }
   // What memory the probe found goes with the turn's own message, after the cached prefix.
   // A report turn presents results and starts no work, so it is not told of web search.
+  // The places a person added (adr-0152) are that person's list: where others read the part, it is not put before them.
   const [memory, places, webSearch] = await Promise.all([
     memoryForTurn({ conversation, agentId, turn, history }),
-    placesForLead(conversation.id),
-    turn.trigger === 'REPORT' ? null : backgroundSearchFor(conversation, agentId, turn.actingUserId),
+    shared ? null : placesForLead(conversation.id, placesReaderOf(part)),
+    turn.trigger === 'REPORT' ? null : asActedIn(conversation, turn.actingUserId).then(c => backgroundSearchFor(c, agentId, turn.actingUserId)),
   ])
-  const session = listeningSession(conversation.id, turn)
+  const session = turn.channelId ? null : listeningSession(conversation.id, turn)
   const listening = session && instructions.featuresOn?.some(f => f === 'voiceBridge' || f === 'voiceListener')
     ? {
       trailedOff: session.trailedOff, wentOnAfter: session.wentOnAfter, wentOnAfterHold: session.wentOnAfterHold,
       adaptiveVoice: await adaptiveVoiceOf(session.holderId), toneOn: session.tone.on,
     }
     : session
-  return contextFrom({ instructions, segments, history, awaiting, turn, memory, places, webSearch, listening, speakers: await speakersOf(history) })
+  const speakers = await speakersIn(history, part)
+  const answering = shared && turn.actingUserId ? speakers?.get(turn.actingUserId) ?? (await usernames([turn.actingUserId])).get(turn.actingUserId) ?? null : null
+  const context = contextFrom({
+    instructions, segments, history, awaiting, turn, memory, places, webSearch, listening, speakers, window,
+    ...(part.channelId ? { order: byTime } : {}), answering,
+  })
+  const drawn = await contextPlaces(conversation.id, context.readIds ?? [], segments)
+  if (part.all) return { ...context, sourcePlaces: drawn }
+  // An entry kept before labels is read as its operation's, its message's or the home's (partSegments.ts): the
+  // reply that was shown it carries that too.
+  const shown = await labelEntries(conversation.id, segments.flatMap(s => s.ledgerHead))
+  return { ...context, sourcePlaces: unionPlaces(drawn, ...shown.map(l => l.sourcePlaces)) }
 }

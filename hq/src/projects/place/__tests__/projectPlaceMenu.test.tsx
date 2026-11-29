@@ -19,7 +19,7 @@ vi.mock('../../../workflows/pages/useWorkflowsTool', () => ({ useWorkflowsTool: 
 vi.mock('../../../secrets/pages/useSecretsTool', () => ({ useSecretsTool: none }))
 vi.mock('../../../github/components/useGitHubTool', () => ({ useGitHubTool: none }))
 vi.mock('../../../assets/pages/place/useSkillsTool', () => ({ useSkillsTool: none }))
-vi.mock('../../../storage/pages/useArtefactLinks', () => ({ useArtefactLinks: none }))
+vi.mock('../../../storage/pages/usePlaceFileLinks', () => ({ usePlaceFileLinks: none }))
 vi.mock('../../../chat/ChatAgentsTool', () => ({ ChatAgentsTool: none }))
 vi.mock('../../../chat/ChatAgentsFact', () => ({ ChatAgentsFact: none }))
 vi.mock('../PersonalProjectsFact', () => ({ PersonalProjectsFact: none }))
@@ -28,7 +28,7 @@ vi.mock('../../../storage/pages/filesToolGroup', () => ({
   useFilesToolCounts: () => ({}),
   filesToolGroup: ({ owner }: { owner: { ownerType: string } }) => ({
     label: 'Files',
-    tools: ['files', 'artefacts', 'knowledge', 'workspaces'].map((id) => ({ id, label: id[0].toUpperCase() + id.slice(1), owner: owner.ownerType, render: () => null })),
+    tools: ['files', 'knowledge', 'workspaces'].map((id) => ({ id, label: id[0].toUpperCase() + id.slice(1), owner: owner.ownerType, render: () => null })),
   }),
 }))
 
@@ -70,7 +70,7 @@ function menu(kind: ProjectPlaceKind) {
 
 const PERSONAL_MENU = [
   'Overview', 'Conversations', 'Tasks', 'Boards', 'Runs', 'Routines', 'Automation', 'Workflows', 'Skills',
-  'Files', 'Artefacts', 'Knowledge', 'Workspaces', 'Agents', 'Vault', 'Settings',
+  'Files', 'Knowledge', 'Workspaces', 'Agents', 'Vault', 'Settings',
 ]
 
 describe('the side menu of a project place @SC-2114 @SC-2118', () => {

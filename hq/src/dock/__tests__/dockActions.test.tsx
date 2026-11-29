@@ -20,6 +20,7 @@ const h = vi.hoisted(() => ({
   intervals: [] as unknown[],
   listed: [] as { args: Record<string, unknown> }[],
 }))
+vi.mock('../../conversations/hooks/useProjectConversations', async () => (await import('./dockFakes')).projectConversationsModule)
 vi.mock('../useConversationInbox', async () => (await import('./dockFakes')).inboxModule)
 vi.mock('../useMarkShownRead', async () => (await import('./dockFakes')).markModule)
 vi.mock('../pinnedPlaces', async (orig) => (await import('./dockFakes')).pinnedModule(await orig()))
@@ -50,10 +51,14 @@ vi.mock('../../conversations/components/ConversationThread', async () => {
   },
 } })
 vi.mock('../../conversations/components/NewConversationBox', () => ({
-  // Stands in for the box: the place it was given, and what it does once a conversation is started.
-  NewConversationBox: ({ home, projectId, basePath }: { home: string; projectId?: string; basePath: string }) => {
+  // Stands in for the box: the place it was given, the agent it starts with (so the draft shows *Where*), and what it
+  // does once a conversation is started.
+  NewConversationBox: ({ home, projectId, basePath, onAgentChange }: {
+    home: string; projectId?: string; basePath: string; onAgentChange?: (agent: { id: string; name: string } | null) => void
+  }) => {
     const [instance] = React.useState(() => ++h.boxMounts)
     const navigate = useNavigate()
+    React.useEffect(() => { onAgentChange?.({ id: 'a-Kernel', name: 'Kernel' }) }, [onAgentChange])
     return (
       <div data-testid="new-box" data-home={home} data-project={projectId ?? ''} data-base={basePath} data-instance={instance}>
         <button onClick={() => navigate(`${basePath}/t/c9`)}>send it</button>
@@ -77,9 +82,10 @@ vi.mock('wasp/client/operations', () => {
     WEB: { id: 'p2', key: 'WEB', name: 'Website', personalOwnerId: null },
   }
   return {
+  getFeatures: 'getFeatures',
     getDemoInfo: 'getDemoInfo',
     getConversation, getProject, getTask, getProjectByKey, getProjects, getConversations, getConversationActivity,
-    getPins, getConversationAgentChoices,
+    getPins, getConversationAgentChoices, getStartDefaults: 'getStartDefaults',
     getLastWrittenConversation: async () => null,
     useQuery: (fn: unknown, args: Record<string, string> | undefined, opts?: { enabled?: boolean; refetchInterval?: unknown }) => {
       if (opts?.enabled === false) return { data: undefined }
@@ -107,7 +113,12 @@ const go = (name: string) => fireEvent.click(screen.getByRole('link', { name }))
 const dock = () => screen.getByTestId('dock')
 const press = (name: string | RegExp) => fireEvent.click(within(dock()).getByRole('button', { name }))
 const box = () => screen.getByTestId('new-box')
-const selectedPlace = () => screen.getByRole('option', { selected: true }).textContent
+/** The place the draft starts in: *Where*, as its list marks it (opened when it is not). */
+const selectedPlace = () => {
+  const where = screen.getByTestId('draft-where')
+  if (where.getAttribute('aria-expanded') !== 'true') fireEvent.click(where)
+  return screen.getByRole('option', { selected: true }).textContent
+}
 const view = (id: string, home: string, more: Partial<View> = {}): View =>
   ({ id, home, projectId: null, taskId: null, title: `Talk ${id}`, status: 'ACTIVE', agent: { id: 'k', name: 'Kernel', avatarUrl: null }, ...more })
 
@@ -126,9 +137,10 @@ describe('a new conversation from the bar', () => {
   it('＋ starts one in the project the canvas is on, over the open one, and sending makes it the conversation in the panel @SC-1035', async () => {
     const { here } = renderDataRouter('/projects/AGX?c=c1')
     press('New conversation')
-    const layer = screen.getByRole('dialog', { name: 'New conversation' })
-    expect(within(layer).getByTestId('new-box').dataset).toMatchObject({ home: 'PROJECT', project: 'p1', base: '/projects/AGX' })
-    expect(screen.getByTestId('thread').closest('.hidden')).toBeNull()
+    // In the panel, with Cancel (mock-up 06); the open conversation stays mounted under it.
+    expect(screen.queryByRole('dialog', { name: 'New conversation' })).toBeNull()
+    expect(within(screen.getByTestId('dock-draft')).getByTestId('new-box').dataset).toMatchObject({ home: 'PROJECT', project: 'p1', base: '/projects/AGX' })
+    expect(screen.getByTestId('thread').closest('.hidden')).not.toBeNull()
     expect(selectedPlace()).toContain('Agenthix')
     await waitFor(() => expect(here()).toBe('/projects/AGX'))
 
@@ -136,20 +148,20 @@ describe('a new conversation from the bar', () => {
     await waitFor(() => expect(here()).toBe('/projects/AGX?c=c9'))
     expect(screen.getByTestId('thread').getAttribute('data-id')).toBe('c9')
     expect(screen.getByText('Project page')).toBeTruthy()
-    expect(screen.queryByRole('dialog', { name: 'New conversation' })).toBeNull()
+    expect(screen.queryByTestId('dock-draft')).toBeNull()
   })
 
-  it('a tap outside it, or Esc, puts back the conversation that was open, as it was', async () => {
+  it('Cancel, or Esc, puts back the conversation that was open, as it was', async () => {
     const { here } = renderDataRouter('/projects/AGX?c=c1')
     fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'half a thought' } })
     press('New conversation')
-    fireEvent.click(screen.getByTestId('dock-scrim'))
+    fireEvent.click(within(screen.getByTestId('dock-draft')).getByRole('button', { name: 'Cancel' }))
     await waitFor(() => expect(here()).toBe('/projects/AGX?c=c1'))
-    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.queryByTestId('dock-draft')).toBeNull()
     press('New conversation')
-    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' })
+    fireEvent.keyDown(box(), { key: 'Escape' })
     await waitFor(() => expect(here()).toBe('/projects/AGX?c=c1'))
-    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.queryByTestId('dock-draft')).toBeNull()
     expect(h.threadMounts).toBe(1)
     expect((screen.getByLabelText('Message') as HTMLTextAreaElement).value).toBe('half a thought')
   })
@@ -173,13 +185,13 @@ describe('a new conversation from the bar', () => {
     expect(screen.getByText('Project page')).toBeTruthy()
   })
 
-  it('from the panel minimised, the new conversation is a dialog of its own and the panel stays minimised; closing it changes nothing', async () => {
+  it('from the panel minimised, the panel opens with the new conversation in it; Cancel minimises it again', async () => {
     renderDataRouter('/tasks?c=c1')
     state('Minimised (⌘J)')
     press('New conversation')
-    expect(dock().dataset.position).toBe('collapsed')
-    expect(screen.getByRole('dialog', { name: 'New conversation' })).toBeTruthy()
-    fireEvent.click(screen.getByTestId('dock-scrim'))
+    expect(dock().dataset.position).toBe('docked')
+    expect(within(screen.getByTestId('dock-draft')).getByTestId('new-box')).toBeTruthy()
+    fireEvent.click(within(screen.getByTestId('dock-draft')).getByRole('button', { name: 'Cancel' }))
     await waitFor(() => expect(dock().dataset.position).toBe('collapsed'))
   })
 

@@ -15,6 +15,8 @@ import { personOfRun } from '../server/controlplane/runOnBehalfOf'
 import { personalOwnerOf } from '../projects/personalProject'
 import type { MemoryPrincipal, Place } from './contract'
 import { personOfTurnHome } from './scopes'
+import { mayUseMemory, sessionMayUseMemory } from '../conversations/memory/memoryRule'
+import { noteMemoryTurn } from '../conversations/memory/heldMemoryMark'
 
 /** A project's place, or its person's own space for a personal project, whose work is that person's. */
 async function placeOfProject(projectId: string): Promise<Place> {
@@ -32,6 +34,18 @@ async function runPerson(claims: CapabilityClaims): Promise<string | null> {
   if (claims.runner?.kind !== 'person') return null
   const person = await personOfRun(claims)
   return person === claims.runner.userId ? person : null
+}
+
+/**
+ * Whether the one memory rule lets a run serving a conversation use this person's memory (conversations/memory/
+ * memoryRule.ts): the worker's place, from its session, is the part it writes to. A run serving no conversation is
+ * left to the rules above.
+ */
+async function runMayUseMemory(claims: CapabilityClaims, personId: string | null): Promise<boolean> {
+  if (!personId || !claims.sessionId) return true
+  const session = await prisma.agentSession.findUnique({ where: { id: claims.sessionId }, select: { conversationId: true, primaryOwnerType: true, primaryOwnerId: true } })
+  // A session the capability names and hq cannot find is no one's to read memory in.
+  return session ? sessionMayUseMemory(session, personId) : false
 }
 
 async function runPlace(claims: CapabilityClaims): Promise<Place | null> {
@@ -65,11 +79,18 @@ export async function memoryPrincipalOf(ctx: CallerContext, tool: string): Promi
   }
   if (ctx.kind === 'turn') {
     const place = await turnPlace(ctx.turn)
-    return { personId: await stillHere(personOfTurnHome(ctx.turn.home, place, ctx.turn.actingUserId)), agentId: ctx.turn.agentId, place }
+    const person = await stillHere(personOfTurnHome(ctx.turn.home, place, ctx.turn.actingUserId))
+    // No personal memory where others read (collaboration security rules 8 and 19): the one memory rule decides.
+    const allowed = await mayUseMemory(person, {
+      kind: 'turn', conversationId: ctx.turn.conversationId, channelId: ctx.turn.channelId ?? null, turnId: ctx.turn.turnId,
+    })
+    if (allowed && person) noteMemoryTurn(ctx.turn.turnId)
+    return { personId: allowed ? person : null, agentId: ctx.turn.agentId, place }
   }
   const { claims } = ctx
   if (!claims.agentId) throw new ControlPlaneError('forbidden', `${tool} needs a run acting as an agent`)
-  return { personId: await stillHere(await runPerson(claims)), agentId: claims.agentId, place: await runPlace(claims) }
+  const person = await stillHere(await runPerson(claims))
+  return { personId: (await runMayUseMemory(claims, person)) ? person : null, agentId: claims.agentId, place: await runPlace(claims) }
 }
 
 /** A turn that answers no one only reads, as everywhere else (turnCaller.ts). */

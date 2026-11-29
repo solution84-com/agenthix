@@ -9,14 +9,14 @@ beforeEach(async () => { root = await mkdtemp(path.join(os.tmpdir(), 'copies-'))
 afterEach(async () => { await rm(root, { recursive: true, force: true }) })
 
 describe('the disk branch copies use @SC-1730', () => {
-  it('counts every owner\'s clones folder and nothing else, and follows no link', async () => {
-    await mkdir(path.join(root, 'projects', 'p1', 'clones', 'c1'), { recursive: true })
-    await mkdir(path.join(root, 'users', 'u1', 'clones', 'c2'), { recursive: true })
-    await mkdir(path.join(root, 'projects', 'p1', 'workspaces', 'w'), { recursive: true })
-    await writeFile(path.join(root, 'projects', 'p1', 'clones', 'c1', 'a'), Buffer.alloc(20_000))
-    await writeFile(path.join(root, 'users', 'u1', 'clones', 'c2', 'b'), Buffer.alloc(20_000))
-    await writeFile(path.join(root, 'projects', 'p1', 'workspaces', 'w', 'big'), Buffer.alloc(400_000))
-    await symlink(path.join(root, 'projects', 'p1', 'workspaces', 'w', 'big'), path.join(root, 'projects', 'p1', 'clones', 'c1', 'link'))
+  it('counts every place\'s container/clones folder and nothing else, and follows no link', async () => {
+    await mkdir(path.join(root, 'projects', 'p1', 'container', 'clones', 'c1'), { recursive: true })
+    await mkdir(path.join(root, 'users', 'u1', 'container', 'clones', 'c2'), { recursive: true })
+    await mkdir(path.join(root, 'projects', 'p1', 'container', 'workspaces', 'w'), { recursive: true })
+    await writeFile(path.join(root, 'projects', 'p1', 'container', 'clones', 'c1', 'a'), Buffer.alloc(20_000))
+    await writeFile(path.join(root, 'users', 'u1', 'container', 'clones', 'c2', 'b'), Buffer.alloc(20_000))
+    await writeFile(path.join(root, 'projects', 'p1', 'container', 'workspaces', 'w', 'big'), Buffer.alloc(400_000))
+    await symlink(path.join(root, 'projects', 'p1', 'container', 'workspaces', 'w', 'big'), path.join(root, 'projects', 'p1', 'container', 'clones', 'c1', 'link'))
     const bytes = await branchCopiesBytes(root)
     expect(bytes).toBeGreaterThanOrEqual(40_000)
     expect(bytes).toBeLessThan(100_000)

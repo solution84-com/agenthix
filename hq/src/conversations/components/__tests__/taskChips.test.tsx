@@ -39,8 +39,7 @@ const png = { name: 'shot.png', size: 10, version: '10:1', contentType: 'image/p
 function taskAnswer(ref: TaskReference): TaskReferenceAnswer {
   if (ref.task !== 'MOP-1') return { state: 'not-found' }
   if (ref.kind === 'task') return { state: 'task', task }
-  if (ref.kind === 'working') return { state: 'working', task, loc: taskLoc, path: ref.path, file: { state: 'ready', facts: { ...png, name: 'notes.md', kind: 'markdown', contentType: 'text/markdown' } } }
-  return { state: 'attachment', task, attachmentId: 'att-1', file: { state: 'ready', facts: png } }
+  return { state: 'working', task, loc: taskLoc, path: ref.path, file: { state: 'ready', facts: { ...png, name: 'notes.md', kind: 'markdown', contentType: 'text/markdown' } } }
 }
 
 function inConversation(node: React.ReactNode, factsOf: (ref: SiteFileRef) => FileFactsAnswer = () => ({ state: 'folder' })) {
@@ -79,12 +78,6 @@ describe('a task named in a reply @SC-1541', () => {
     inConversation(<ReplyBody text="See tasks/SEC-1 too" replyKey="t1" />)
     expect(await screen.findByText('tasks/SEC-1')).toBeTruthy()
     expect(document.querySelector('a')).toBeNull()
-  })
-
-  it("opens an attachment beside the thread through the task's opening", async () => {
-    const { onOpenTaskFile } = inConversation(<ReplyBody text="The screenshot: attachments/MOP-1/shot.png" replyKey="t1" />)
-    fireEvent.click(await screen.findByRole('button', { name: /shot\.png/ }))
-    expect(onOpenTaskFile).toHaveBeenCalledWith({ taskId: 't1', taskKey: 'MOP-1', loc: null, file: { kind: 'attachment', id: 'att-1' } })
   })
 
   it("opens a working file beside the thread in the task's folder", async () => {

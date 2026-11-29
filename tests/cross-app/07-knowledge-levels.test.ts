@@ -2,8 +2,9 @@
 // V5 and V7): pages a person saves at a project, at the organisation, and the platform guide hq holds. The lead of a
 // conversation in that project searches with search_knowledge: hq asks the site for the project's and the
 // organisation's pages over the channel and greps its own guide, and the answer marks every page with its level, the
-// most specific first (the place, then the organisation, then the guide). A project the person is in but has not added
-// to the conversation is out of reach — named in the answer as not searched, never as empty — until the person adds it.
+// most specific first (the place, then the organisation, then the guide). A project the person is in that the
+// conversation has not used is out of reach — named in the answer as not searched, never as empty — and is asked for
+// by starting work there, never added.
 //
 // The model is the stand-in vendor (harness/fakeVendor.ts), scripted to call the tool the person's message names, so
 // what the lead's tool answered is what the vendor is sent back. No real model is called.
@@ -157,24 +158,26 @@ describe("a conversation's search across levels @SC-1444", () => {
     const hits = text.split('\n').filter(l => l.endsWith('.md'))
     for (const hit of hits) expect(hit, text).toMatch(new RegExp(`^(${here.slug}|org|platform):`))
     expect(text).toContain(`[Searched ${here.slug}:, the organisation (org:) and the platform guide (platform:).]`)
-    // A project the person is in, but has not added to this conversation, is not searched.
+    // A project the person is in, but this conversation has not used, is not searched.
     expect(text).not.toContain(elsewhere.slug)
     expect(text).not.toContain('notes/levels.md')
   })
 })
 
-describe('a place the conversation lacks is out of reach until the person adds it @SC-1444', () => {
+describe('a place the conversation lacks is out of reach, and is asked for rather than added @SC-1444', () => {
   it('refuses a search scoped to it, as not searched rather than empty, giving nothing of it', async () => {
     const text = await search({ pattern: MARK, scope: elsewhere.slug, output_mode: 'files_with_matches' })
     expect(text).toContain(`"${elsewhere.slug}" is not among this conversation's places, so it was not searched`)
-    expect(text).toContain('suggest_place')
+    // Places are asked for: the words say to start the work there, and name no tool to add one.
+    expect(text).toContain('start_work')
+    expect(text).not.toContain('suggest_place')
     expect(text).not.toContain('notes/levels.md')
   })
 
-  it('reaches it once the person adds it to the conversation', async () => {
+  it('refuses adding it to the conversation, and the search still does not reach it', async () => {
     const added = await op(HQ_URL, 'add-conversation-place', { conversationId, place: { kind: 'project', projectId: elsewhere.id } }, adminToken)
-    expect(added.status, JSON.stringify(added.json)).toBe(200)
+    expect(added.status, JSON.stringify(added.json)).toBe(409)
     const text = await search({ pattern: MARK, scope: elsewhere.slug, output_mode: 'files_with_matches' })
-    expect(text).toContain(`${elsewhere.slug}:notes/levels.md`)
+    expect(text).not.toContain(`${elsewhere.slug}:notes/levels.md`)
   })
 })

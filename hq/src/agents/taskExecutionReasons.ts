@@ -46,6 +46,19 @@ export const LOST_ACCESS_REASON =
 export const LOST_ACCESS_RUN_REFUSAL =
   'This task cannot be run: the person it is done on behalf of can no longer work in its project. A project admin must choose someone else for it first.'
 
+/**
+ * The stored RUN_BLOCKED reason while a task's last run waits for another agent's answer (agent conversations,
+ * wake.ts): the answer starts its next run, which only finds the task while it still waits this way.
+ */
+export const WAITING_FOR_ANSWER_REASON = 'Waiting for an answer from another agent'
+
+/**
+ * Why Run, Run again and Dismiss are refused on a task waiting for an answer: each would move it off that wait, and
+ * the answer would then wake no run (or be counted as taken by a run another person started).
+ */
+export const WAITING_FOR_ANSWER_RUN_REFUSAL =
+  'This task is waiting for an answer from another agent, and carries on by itself once it has it. Nothing was changed.'
+
 /** The RUN_FAILED reason when the person who started a run can no longer reach the task's project; anyone on it may run it again. */
 export const RUN_PERSON_LOST_ACCESS_REASON = 'the person who started this run can no longer work in its project'
 

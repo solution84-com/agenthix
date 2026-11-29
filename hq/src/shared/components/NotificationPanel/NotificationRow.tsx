@@ -2,7 +2,9 @@ import type { ReactNode } from 'react'
 import { useNavigate } from 'react-router'
 import { KeyRound, Settings2 } from 'lucide-react'
 import { PanelItem, PanelItemAction } from '@agenthix/ui/primitives'
-import { PERSISTENT_TYPES, type NotificationItem } from '../../../notifications/notificationKinds'
+import { AGENT_JOIN_REQUEST_TYPE, PERSISTENT_TYPES, type NotificationItem } from '../../../notifications/notificationKinds'
+import { AgentJoinRequestActions } from './AgentJoinRequestActions'
+import { joinRequestDetail } from './joinRequestWords'
 import { AgentAvatar } from '../SessionComponents'
 import { useAgentImageUrl } from '../../hooks/useAgentImageUrl'
 import { useApproveNow } from './useApproveNow'
@@ -47,6 +49,8 @@ export function NotificationRow({ n, needsYou, onOpenRequest, onDismiss }: {
         Approve
       </PanelItemAction>
     )
+  } else if (needsYou && n.type === AGENT_JOIN_REQUEST_TYPE) {
+    action = <AgentJoinRequestActions notificationId={n.id} addLabel={n.actionLabel ?? null} />
   } else if (go) {
     action = <PanelItemAction onClick={go}>{needsYou ? n.actionLabel ?? ACTION_LABEL[n.type] ?? 'Open' : 'Open'}</PanelItemAction>
   }
@@ -56,7 +60,7 @@ export function NotificationRow({ n, needsYou, onOpenRequest, onDismiss }: {
 
   const detail = n.command
     ? <>Wants to run <code className="font-mono text-text-primary">{n.command}</code>{n.detail && ` ${n.detail}`}</>
-    : n.detail
+    : n.type === AGENT_JOIN_REQUEST_TYPE ? joinRequestDetail(n) : n.detail
 
   return (
     <>

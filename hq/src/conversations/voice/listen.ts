@@ -3,13 +3,17 @@
  * to speech provider voice in a conversation uses (`agentVoice`), costed to the conversation's place like voice. The
  * answer is read as voice reads a reply (`speechUnits`: markup stripped, code blocks and tables skipped), cut into
  * parts of whole sentences the provider takes in one call; the screen asks for them one after another. Anyone who can
- * read the conversation can hear its answers. The speaker is shown only where text to speech works for its agent.
+ * read an answer can hear it, in the main conversation or a channel (the unit's collaboration safeguards, section 8):
+ * the audio is the result of the presser's own call, sent to nobody else and never stored. A reader with the home's
+ * own authority hears it on the home's speech access; any other reader on their own, so it costs the home nothing.
+ * The speaker is shown only where text to speech works for its agent.
  */
 import { HttpError, prisma } from 'wasp/server'
+import { actsInHome, maySeeRecord } from '../members/reading'
 import type { ConversationHomeRef } from '../contract'
 import { requireConversationReader } from '../readingRule'
 import { toMessageView } from '../store/messages'
-import { scopeOfConversation } from '../../voice/speechScope'
+import { ownSpeechScope, scopeOfConversation } from '../../voice/speechScope'
 import { inworldTtsAdapter } from '../../voice/inworldAdapter'
 import { failureKind } from '../../voice/speechAccess'
 import { reportCall } from '../../routing/resolver'
@@ -43,8 +47,8 @@ export type SpeakAnswerResult = { audio: string; parts: number }
 
 export interface ListenDeps {
   reader(conversationId: string, userId: string): Promise<ConversationHomeRef>
-  /** The words of an agent's answer in the conversation; null when the message is not one. */
-  answer(conversationId: string, messageId: string): Promise<{ text: string; agentId: string | null } | null>
+  /** The words of an agent's answer in the conversation, as this person may read it; null when the message is not one they see. */
+  answer(conversationId: string, messageId: string, userId: string): Promise<{ text: string; agentId: string | null } | null>
   voice(agentId: string, ref: ConversationHomeRef, userId: string): Promise<{ voice: AgentVoice } | { reason: string }>
   synthesize(text: string, voice: AgentVoice): Promise<Buffer>
   /** What the call came to, for the provider's health, and its characters for the ledger. */
@@ -67,7 +71,7 @@ export function createListen(deps: ListenDeps) {
     async speak(args: SpeakAnswerArgs, userId: string): Promise<SpeakAnswerResult> {
       if (demoOn()) throw new HttpError(403, DEMO_NO_READ_ALOUD)
       const ref = await deps.reader(args.conversationId, userId)
-      const answer = typeof args.messageId === 'string' ? await deps.answer(ref.id, args.messageId) : null
+      const answer = typeof args.messageId === 'string' ? await deps.answer(ref.id, args.messageId, userId) : null
       if (!answer) throw new HttpError(404, NOT_AN_ANSWER)
       const parts = listenParts(answer.text)
       const index = args.part
@@ -88,16 +92,28 @@ export function createListen(deps: ListenDeps) {
   }
 }
 
+/** The live `answer`: the one reading rule, wherever the answer is. */
+export const readAnswer: ListenDeps['answer'] = async (conversationId, messageId, userId) => {
+  const row = await prisma.conversationMessage.findFirst({ where: { id: messageId, conversationId, role: 'AGENT', kind: { in: ['TEXT', 'FAILED'] } } })
+  // The one reading rule: an answer this person may not see is not read aloud to them.
+  if (!row || !(await maySeeRecord(conversationId, row, userId))) return null
+  const view = toMessageView(row)
+  const text = view.kind === 'TEXT' ? view.body.text : view.kind === 'FAILED' ? view.body.partialText ?? '' : ''
+  return text.trim() ? { text, agentId: view.agentId } : null
+}
+
+/**
+ * The voice an answer is read in for this reader: on the home's speech access for a reader with the home's own
+ * authority; otherwise on the reader's own, as speech used outside any conversation is (`speechScope.ts`), so reading
+ * aloud never spends the home's.
+ */
+export const readAloudVoice: ListenDeps['voice'] = async (agentId, ref, userId) =>
+  agentVoice(agentId, (await actsInHome(ref, userId)) ? await scopeOfConversation(ref, userId) : ownSpeechScope(userId))
+
 const listen = createListen({
   reader: requireConversationReader,
-  async answer(conversationId, messageId) {
-    const row = await prisma.conversationMessage.findFirst({ where: { id: messageId, conversationId, role: 'AGENT', kind: { in: ['TEXT', 'FAILED'] } } })
-    if (!row) return null
-    const view = toMessageView(row)
-    const text = view.kind === 'TEXT' ? view.body.text : view.kind === 'FAILED' ? view.body.partialText ?? '' : ''
-    return text.trim() ? { text, agentId: view.agentId } : null
-  },
-  voice: async (agentId, ref, userId) => agentVoice(agentId, await scopeOfConversation(ref, userId)),
+  answer: readAnswer,
+  voice: readAloudVoice,
   synthesize: (text, voice) => inworldTtsAdapter.synthesize(text, { apiKey: voice.apiKey, voiceId: voice.voiceId, model: voice.model }),
   spent(voice, characters, conversationId) {
     reportCall(voice.providerId, null)

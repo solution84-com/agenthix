@@ -20,7 +20,8 @@ export function titleRequest(input: {
   return {
     access: costedFor(input.access, 'title'),
     system: [{ text: TITLE_INSTRUCTION }],
-    messages: [{ role: 'user', content: `The person said: ${input.ask}\n\nThe reply: ${input.reply}` }],
+    // The reply is left out when it may not be drawn on (scheduler.ts, `titleSources`): the name is then the ask's alone.
+    messages: [{ role: 'user', content: input.reply ? `The person said: ${input.ask}\n\nThe reply: ${input.reply}` : `The person said: ${input.ask}` }],
     cacheKey: input.conversationId,
     maxOutputTokens: 30,
     // Asks for no reasoning where the provider offers that: a name needs none.

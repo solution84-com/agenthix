@@ -29,6 +29,7 @@ import { boundaryName } from './continuationChecks'
 import { notifyCard, type CardNotice } from './notify'
 import { scheduleConversation } from './scheduler'
 import { ledger } from '../long/ledger'
+import { artefactsOfWork } from './resultArtefacts'
 
 const logger = new Logger('ConversationMailbox')
 
@@ -50,6 +51,8 @@ type CardInput =
 
 interface WrittenCard {
   message: ConversationMessageView
+  /** The line hq wrote in the main conversation in place of a result that went to a channel. */
+  line?: ConversationMessageView
   duplicate: boolean
   /** Awaiting a turn now: written so, and no turn has taken it yet. */
   awaitsTurn: boolean
@@ -62,7 +65,7 @@ interface WrittenCard {
  */
 async function writeCard(conversationId: string, operationId: string, key: string, card: CardInput, noReport: boolean): Promise<WrittenCard> {
   return prisma.$transaction(async (tx) => {
-    const { message, duplicate } = await appendMessageIn(tx, {
+    const { message, duplicate, line } = await appendMessageIn(tx, {
       conversationId, role: 'PLATFORM', kind: card.kind, body: card.body, operationId, clientMessageId: key,
     })
     const { status } = await tx.conversation.findUniqueOrThrow({ where: { id: conversationId }, select: { status: true } })
@@ -75,7 +78,7 @@ async function writeCard(conversationId: string, operationId: string, key: strin
     const awaitsTurn = wakes && card.kind === 'RESULT'
     if (awaitsTurn) await tx.conversationMessage.update({ where: { id: message.id }, data: { awaitsTurn: true } })
     if (wakes && status === 'ARCHIVED') await tx.conversation.update({ where: { id: conversationId }, data: { status: 'ACTIVE', archivedAt: null } })
-    return { message, duplicate, awaitsTurn, closed }
+    return { message, duplicate, awaitsTurn, closed, ...(line && { line }) }
   })
 }
 
@@ -93,7 +96,7 @@ async function readOperation(operationId: string) {
     where: { id: operationId },
     select: {
       id: true, conversationId: true, kind: true, state: true, title: true, resultSummary: true, error: true, noReport: true,
-      boundaryType: true, boundaryId: true, taskId: true, conversation: { select: { agent: { select: { name: true } } } },
+      boundaryType: true, boundaryId: true, taskId: true, channelId: true, sourcePlaces: true, createdAt: true, workerSessionId: true, conversation: { select: { agent: { select: { name: true } } } },
     },
   })
   if (!row) return null
@@ -114,6 +117,7 @@ export function createMailbox(deps: MailboxDeps): Mailbox {
   async function deliver(conversationId: string, written: WrittenCard, line: string | null): Promise<void> {
     // A repeat delivers again what the first may have stopped short of: scheduling and notifying are both safe twice.
     if (!written.duplicate) deps.events.message(conversationId, written.message)
+    if (written.line) deps.events.message(conversationId, written.line)
     if (written.awaitsTurn) deps.schedule(conversationId)
     else if (written.closed && line) {
       await deps.notify({ conversationId, card: written.message as CardNotice['card'], line, approval: false })
@@ -131,8 +135,13 @@ export function createMailbox(deps: MailboxDeps): Mailbox {
       await announce(op.conversationId, op.id, op.state, op.title)
       if (!ended(op.state)) return
       const task = await taskOf(op.taskId)
+      // What the work published is named on its card; a failure to read it never holds the card back.
+      const artefacts = await artefactsOfWork(op).catch(err => {
+        logger.error(`Could not read the artefacts of operation ${op.id}`, err)
+        return []
+      })
       const body = resultBodyOf({
-        title: op.title, state: op.state, result: op.result, error: op.error, boundaryName: op.boundaryName, task,
+        title: op.title, state: op.state, result: op.result, error: op.error, boundaryName: op.boundaryName, task, artefacts,
       })
       const written = await writeCard(op.conversationId, op.id, `result:${op.id}`, { kind: 'RESULT', body }, op.noReport)
       if (!written.duplicate) {

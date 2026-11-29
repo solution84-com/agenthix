@@ -142,6 +142,27 @@ export function kernelRefusal(o: { for: KernelCheckFor; abi: number | null; kern
     `could work here. It has ${has}. ${needed} Nothing was changed. ${kernelFix(o.system)}`
 }
 
+export type EngineCheckFor = 'install' | 'upgrade' | 'restore'
+
+const ENGINE_STOPPED: Record<EngineCheckFor, string> = {
+  install: `${product} was not installed`,
+  upgrade: 'Not upgraded',
+  restore: 'Not restored',
+}
+
+/**
+ * Why HQ cannot run on this machine's Docker Engine: the engine found, by its version and API version, or that it
+ * could not be read, and the engine HQ needs.
+ */
+export function engineRefusal(o: { for: EngineCheckFor; found: { version: string; apiVersion: string } | null; needed: { version: string; apiVersion: string } }): string {
+  const needed = `HQ needs Docker Engine ${o.needed.version} or later (API ${o.needed.apiVersion}), which can mount one folder of a volume on its own: ` +
+    "HQ's relay is given only the folders of HQ's storage it serves."
+  const found = o.found
+    ? `this machine's Docker Engine is ${o.found.version || 'of a version it did not say'} (API ${o.found.apiVersion}), too old for HQ`
+    : "Docker did not say which Docker Engine this machine runs (docker version answered nothing the host service could read)"
+  return `${ENGINE_STOPPED[o.for]}: ${found}. ${needed} Nothing was changed. Upgrade Docker Engine on this machine, then run this again.`
+}
+
 export const INVITATION_QUESTION = (people: number) => wrap(
   `HQ has ${people === 1 ? '1 person' : `${people} people`}. This is for when no organisation admin can sign in. ` +
   "It makes an invitation to join as an organisation admin, marked in HQ as made on HQ's machine, and every organisation admin is told.",

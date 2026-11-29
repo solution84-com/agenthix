@@ -178,14 +178,14 @@ describe('the states @SC-1511', () => {
 })
 
 describe('artefacts and knowledge @SC-1513', () => {
-  it('opens a project\'s artefact for a member, and not for anyone else', async () => {
+  it("opens nothing in the deprecated artefact space, even for a member, and signs no ticket: the 0.2 layout has no artefacts folder", async () => {
     await fleet()
     const { project, me } = await member()
     const file = { space: 'artefact' as const, owner: { ownerType: 'project' as const, ownerId: project.id }, name: 'chart.png' }
     channel.request.mockResolvedValue(answer('chart.png', false))
-    expect(await openFileAction({ file }, ctx(me))).toMatchObject({ state: 'ready', facts: { kind: 'image' } })
-    expect(await openFileAction({ file }, ctx(await createUser()))).toEqual({ state: 'not-found' })
-    expect(await prisma.fileOpened.findFirst()).toMatchObject({ space: 'artefact', path: 'chart.png', ownerId: project.id })
+    expect(await openFileAction({ file }, ctx(me))).toEqual({ state: 'not-found' })
+    expect(channel.request).not.toHaveBeenCalled()
+    expect(await prisma.fileOpened.count()).toBe(0)
   })
 
   it('opens the organisation\'s page for anyone, named without an id, and a person\'s own pages only for them', async () => {

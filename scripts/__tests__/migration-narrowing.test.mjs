@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { dataLosses, unmarkedLosses } from '../migration-check/narrowing.mjs'
+import { dataLosses, droppedAsBreaking, unmarkedLosses } from '../migration-check/narrowing.mjs'
+import { lostRows } from '../migration-check/compare.mjs'
 
 const whats = (sql) => dataLosses(sql).map((l) => `${l.what} ${l.table}${l.column ? `.${l.column}` : ''}`)
 
@@ -53,4 +54,37 @@ test('the check refuses a loss only when no commit that made the migration is ma
     ['hq/migrations/2_drop/migration.sql drops the column "Run"."legacy"'])
   assert.deepEqual(unmarkedLosses([{ file, messages: [] }], read).length, 1)
   assert.deepEqual(unmarkedLosses([{ file, messages: ['feat(hq)!: runs lose their legacy field\n\nBREAKING CHANGE: export it first.'] }], read), [])
+})
+
+const MARKED = 'feat(hq)!: task attachments go\n\nBREAKING CHANGE: install 0.1 again.'
+const sqlOf = {
+  'hq/migrations/3_drop/migration.sql': 'DROP TABLE "TaskAttachment"; ALTER TABLE "Task" DROP COLUMN "label";',
+  'site/migrations/3_drop/migration.sql': 'DROP TABLE "Lease";',
+}
+const readSql = (file) => sqlOf[file]
+
+test('a table is accepted as dropped only from its own app\'s migration, made in a commit marked breaking @SC-2192', () => {
+  const hq = { file: 'hq/migrations/3_drop/migration.sql', messages: [MARKED] }
+  const site = { file: 'site/migrations/3_drop/migration.sql', messages: [MARKED] }
+  assert.deepEqual(droppedAsBreaking([hq, site], readSql, 'hq'), [{ table: 'TaskAttachment', file: hq.file }])
+  assert.deepEqual(droppedAsBreaking([hq, site], readSql, 'site'), [{ table: 'Lease', file: site.file }])
+  assert.deepEqual(droppedAsBreaking([{ ...hq, messages: ['feat(hq): task attachments go'] }], readSql, 'hq'), [])
+  assert.deepEqual(droppedAsBreaking([{ ...hq, messages: [] }], readSql, 'hq'), [])
+})
+
+const before = 'Task|1\nTaskAttachment|2\nTask|seeded|1\nTaskAttachment|seeded|0\n'
+
+test('a table dropped by a migration marked breaking may be gone after, both its counts with it @SC-2192', () => {
+  assert.deepEqual(lostRows(before, 'Task|1\nTask|seeded|1\n', ['TaskAttachment']), [])
+})
+
+test('a table gone without that mark still fails, and so do rows lost from a table still there @SC-2192', () => {
+  assert.deepEqual(lostRows(before, 'Task|1\nTask|seeded|1\n', []),
+    ['TaskAttachment: 2 before, no table after', 'TaskAttachment|seeded: 0 before, no table after'])
+  assert.deepEqual(lostRows(before, 'Task|0\nTask|seeded|0\n', ['TaskAttachment']),
+    ['Task: 1 before, 0 after', 'Task|seeded: 1 before, 0 after'])
+  assert.deepEqual(lostRows(before, 'Task|1\nTaskAttachment|1\nTask|seeded|1\nTaskAttachment|seeded|0\n', ['TaskAttachment']),
+    ['TaskAttachment: 2 before, 1 after'])
+  assert.deepEqual(lostRows(before, 'TaskAttachment|2\nTaskAttachment|seeded|0\n', ['TaskAttachment']),
+    ['Task: 1 before, no table after', 'Task|seeded: 1 before, no table after'])
 })

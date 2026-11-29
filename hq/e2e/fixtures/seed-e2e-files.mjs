@@ -1,8 +1,9 @@
 // Files for filesFrame.spec.ts: one of each kind the frame draws, in the e2e administrator's own Files, in a folder
 // `e2e-files`. HQ has no operation that writes a place's file (agents write them), so they are written straight into
-// the development site's storage, at the path the site keeps a person's files: {SITE_ROOT}/users/<id>/files. Run it
-// after seed-e2e-users.mjs, on the machine the site runs on; it can be run again and writes the same files. SITE_ROOT
-// comes from the environment, else site/.env.server, else the site's default (site/site). Prints the line to export:
+// the development site's storage, at the path the site keeps a person's files: {SITE_ROOT}/users/<id>/container/files
+// (site/src/server/storage/paths.ts). Run it after seed-e2e-users.mjs, on the machine the site runs on; it can be run
+// again and writes the same files. SITE_ROOT comes from the environment, else site/.env.server, else the site's default
+// (site/site). Prints the line to export:
 //   E2E_FILES_FOLDER   the folder in the administrator's Files holding the files
 import { createRequire } from 'node:module'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -40,7 +41,7 @@ await prisma.$disconnect()
 if (!identity) { console.error('[seed-e2e-files] there is no e2e administrator; run seed-e2e-users.mjs first'); process.exit(1) }
 
 const FOLDER = 'e2e-files'
-const dir = join(siteRoot, 'users', identity.auth.userId, 'files', FOLDER)
+const dir = join(siteRoot, 'users', identity.auth.userId, 'container', 'files', FOLDER)
 
 /** A `size`×`size` picture, all one colour. */
 function png(size) {

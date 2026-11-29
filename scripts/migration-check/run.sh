@@ -6,7 +6,9 @@
 #      `migrate deploy`, as the app does when it starts;
 #   2. puts rows in it (seed-<app>.sql) and counts every table's rows (counts.sql);
 #   3. applies this working tree's migrations on top, as an upgrade does;
-#   4. counts again: no table may have lost a row or gone, and every seeded row must still be there.
+#   4. counts again: no table may have lost a row or gone, and every seeded row must still be there
+#      (scripts/migration-check/compare.mjs). The one exception is a table that a new migration of the app drops in a
+#      commit marked breaking, as narrowing.mjs reads the commits: it may be gone, and the run names it.
 # Before any of it, a new migration that drops a table or a column, changes a column's type, or makes one required
 # with no default or backfill fails the check unless the commit that made it is marked breaking
 # (scripts/migration-check/narrowing.mjs; CONTRIBUTING.md): rows counted can't show a column's values lost.
@@ -97,13 +99,10 @@ for app in hq site; do
   migrations "$app" "$WORK/$app/tree" tree
   deploy "$app" "$WORK/$app/tree" "$database"
   psql "$database" -t -A <"$HERE/counts.sql" >"$WORK/$app-after.txt"
-  lost="$(awk -F'|' '
-    NR == FNR { key = ($2 == "seeded") ? $1 "|seeded" : $1; n = ($2 == "seeded") ? $3 : $2; before[key] = n; next }
-    { key = ($2 == "seeded") ? $1 "|seeded" : $1; n = ($2 == "seeded") ? $3 : $2; after[key] = n }
-    END { for (k in before) if (!(k in after)) print k ": " before[k] " before, no table after"; else if (after[k] + 0 < before[k] + 0) print k ": " before[k] " before, " after[k] " after" }
-  ' "$WORK/$app-before.txt" "$WORK/$app-after.txt")"
-  [ -z "$lost" ] || fail "$app's migrations lost rows:
-$lost"
+  lost="$(node "$HERE/compare.mjs" "$FROM" "$app" "$WORK/$app-before.txt" "$WORK/$app-after.txt" 2>&1 >"$WORK/$app-accepted.txt")" \
+    || fail "$app's migrations lost rows:
+${lost:-the comparison did not run}"
+  [ ! -s "$WORK/$app-accepted.txt" ] || cat "$WORK/$app-accepted.txt"
   echo "Every row is still there ($(grep -c . "$WORK/$app-before.txt") counts compared)."
 done
 [ "$CHECKED" -gt 0 ] || say 'The migration check passed: every app was skipped, see above'

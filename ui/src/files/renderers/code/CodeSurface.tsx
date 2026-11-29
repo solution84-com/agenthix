@@ -1,9 +1,12 @@
-import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { SCROLL_MORE_FADE } from '../../../primitives/controlStyles'
 import { TextLines } from '../text/TextLines'
 import { ToggleButton } from '../ViewControls'
 import { useMoreToRight } from '../useMoreToRight'
 import { SyntaxHighlighter, grammarFor } from './codeLanguages'
+import { CommentLayer } from '../../comments/CommentLayer'
+import { LINE_ATTR, linePlacing } from '../../comments/linePlacing'
+import type { RendererComments } from '../../comments/rendererComments'
 
 /** Past this many bytes the text is drawn plain: highlighting a large file would stall the page. */
 export const HIGHLIGHT_LIMIT = 512 * 1024
@@ -40,7 +43,7 @@ function lineRows({ rows, wrap, marked }: { rows: HastNode[]; wrap: boolean; mar
   return (
     <div className={wrap ? '' : 'w-max min-w-full'}>
       {rows.map((row, i) => (
-        <div key={i} className={`flex items-start ${i + 1 === marked ? 'bg-warning/15' : ''}`} data-problem={i + 1 === marked ? 'true' : undefined}>
+        <div key={i} {...{ [LINE_ATTR]: i + 1 }} className={`flex items-start ${i + 1 === marked ? 'bg-warning/15' : ''}`} data-problem={i + 1 === marked ? 'true' : undefined}>
           <span className="react-syntax-highlighter-line-number shrink-0">{i + 1}</span>
           <span className={`min-h-[1lh] min-w-0 flex-1 ${wrap ? 'whitespace-pre-wrap break-words pl-[2ch] indent-[-2ch]' : 'whitespace-pre'}`}>
             {tokens(row.children ?? [], true)}
@@ -80,12 +83,14 @@ function useNarrowView() {
  * more lies to the right, and one line marked as the problem line when `markLine` names it. Colours are spans of text,
  * never markup.
  */
-export function CodeSurface({ text, language, markLine, wrapStart = false }: {
+export function CodeSurface({ text, language, markLine, wrapStart = false, comments }: {
   text: string
   language: string | undefined
   markLine?: number
   /** Wrap starts on whatever the width. */
   wrapStart?: boolean
+  /** Comments mode: a line or a run of lines picked by a press or a drag, and a pin beside each comment's lines. */
+  comments?: RendererComments
 }) {
   const view = useNarrowView()
   const [chosen, setChosen] = useState<boolean | null>(null)
@@ -97,6 +102,7 @@ export function CodeSurface({ text, language, markLine, wrapStart = false }: {
   // The text without its final newline is what is drawn, so a problem past the last line marks the last one.
   const shown = text.replace(/\n$/, '')
   const marked = markLine === undefined ? undefined : Math.min(markLine, shown.split('\n').length)
+  const placing = useMemo(() => linePlacing(text), [text])
   return (
     <div ref={view.ref}>
       <div className="mb-3 flex items-center justify-between gap-3 text-small text-text-secondary">
@@ -107,6 +113,7 @@ export function CodeSurface({ text, language, markLine, wrapStart = false }: {
         ref={scroller.ref} onScroll={scroller.onScroll}
         className={`overflow-x-auto font-mono text-small text-text-primary ${scroller.more ? SCROLL_MORE_FADE : ''}`}
       >
+        <CommentLayer comments={comments} placing={placing}>
         {plain ? (
           <TextLines text={text} />
         ) : (
@@ -121,6 +128,7 @@ export function CodeSurface({ text, language, markLine, wrapStart = false }: {
             {shown}
           </SyntaxHighlighter>
         )}
+        </CommentLayer>
       </div>
     </div>
   )

@@ -9,7 +9,7 @@ export function pageFolder(page: string): string {
 
 /**
  * A page's images and file links resolve in its owner's knowledge, against `folder`, the page's own section; a
- * project's or a person's page also reaches that owner's storage (`files/…`, `artefacts/…`, `workspaces/<id>/…`), its
+ * project's or a person's page also reaches that owner's storage (`files/…`, `workspaces/<id>/…`), its
  * sibling. The organisation's knowledge has no storage beside it.
  */
 export function pageEmbed(owner: KnowledgeOwner, folder: string): MarkdownEmbedContext {

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Archive, ArrowLeftRight, Check, CircleX, MessageSquare, Pencil, Play, Plus, Square, ThumbsDown, ThumbsUp, UserRound } from 'lucide-react'
+import { Archive, ArrowLeftRight, Check, CircleX, CornerDownRight, MessageSquare, Pencil, Play, Plus, Square, ThumbsDown, ThumbsUp, UserRound } from 'lucide-react'
 import type { ActivityIcon, ActivityLine } from './taskActivityWords'
 import { whenText } from './taskRunLines'
 import { EmptyState } from '../primitives/EmptyState'
@@ -14,6 +14,7 @@ const ICON: Record<ActivityIcon, ReactNode> = {
   finished: <Check size={13} aria-hidden className="text-success" />,
   failed: <CircleX size={13} aria-hidden className="text-danger" />,
   stopped: <Square size={12} aria-hidden />,
+  steered: <CornerDownRight size={13} aria-hidden />,
   approved: <ThumbsUp size={13} aria-hidden />,
   denied: <ThumbsDown size={13} aria-hidden />,
   comment: <MessageSquare size={13} aria-hidden />,

@@ -11,10 +11,11 @@ import type { SiteRunCredential } from '../../server/modelRelay/runAccess'
 /**
  * One directory of a boundary's storage, on both sides of the container's bind.
  *
- * Both sides are id-keyed (ADR-0074) — the container side is the host side with
- * the site root removed, so a rename moves nothing:
- *   the boundary: {SITE_ROOT}/{plural}/{ownerId}                 → /{plural}/{ownerId}
- *   a workspace:  {SITE_ROOT}/{plural}/{ownerId}/workspaces/{id} → /{plural}/{ownerId}/workspaces/{id}
+ * Both sides are id-keyed (ADR-0074) — the container side is the place's site
+ * path with the site root and `container/` removed, so a rename moves nothing
+ * (adr-0199):
+ *   the boundary: {SITE_ROOT}/{plural}/{ownerId}/container                 → /{plural}/{ownerId}
+ *   a workspace:  {SITE_ROOT}/{plural}/{ownerId}/container/workspaces/{id} → /{plural}/{ownerId}/workspaces/{id}
  *
  * cwd for the run is set to the primary location's containerDir (ADR-0039 §9).
  *
@@ -31,9 +32,10 @@ export interface LocationMount {
 /**
  * What a run's container has of its boundary's storage (ADR-0079).
  *
- * `boundary` is the ONE bind: the owner's whole folder, `/projects/<id>` or
- * `/users/<id>`, with everything in it — files, artefacts, every
- * workspace, tasks and member folders. A workspace created while the container
+ * `boundary` is the ONE bind: the place's `container/`, seen at `/projects/<id>`
+ * or `/users/<id>`, with everything in it — files, every workspace, tasks,
+ * member folders and branch copies. The place's folder itself, and the
+ * `knowledge/` and `code/` beside `container/`, are never bound (adr-0199). A workspace created while the container
  * runs is a new directory inside that bind and appears in it straight away, so
  * the bind never changes for a given key.
  *
@@ -92,6 +94,11 @@ export interface StorageBoundaryKey {
    * person's own storage it can only be that person.
    */
   runner: CapabilityRunner
+  /**
+   * An answering run's container (answeringRun.ts): always `ro`, on an internal network with no way out and no
+   * resolver outside it. Part of the key, so an answering run never joins a read-only container that has a network.
+   */
+  offline?: true
 }
 
 /** Which container a run gets: every run is keyed by the storage it works in. */

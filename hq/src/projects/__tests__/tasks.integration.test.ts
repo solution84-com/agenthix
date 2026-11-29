@@ -61,7 +61,6 @@ function ctx(user: { id: string } | null = USER) {
       Agent: prisma.agent,
       Project: prisma.project,
       AgentSession: prisma.agentSession,
-      TaskAttachment: prisma.taskAttachment,
     },
   } as any
 }

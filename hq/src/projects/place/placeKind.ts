@@ -15,5 +15,5 @@ export function projectPlaceKind(project: { personalOwnerId: string | null; pers
  * Agents roster where a shared project has Members.
  */
 export const PERSONAL_SECTION_ORDER = [
-  'tasks', 'boards', 'runs', 'routines', 'automation', 'workflows', 'skills', 'files', 'artefacts', 'knowledge', 'workspaces', 'agents', 'secrets', 'settings',
+  'tasks', 'boards', 'runs', 'routines', 'automation', 'workflows', 'skills', 'files', 'knowledge', 'workspaces', 'agents', 'secrets', 'settings',
 ]

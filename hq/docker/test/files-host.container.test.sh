@@ -1,6 +1,6 @@
 #!/bin/sh
 # hq-web's routing for files (adr-0114, adr-0153) against a real Docker: on files.localhost only a ticket under /t/ and
-# the PDF viewer under /viewer/pdf go anywhere (to the relay); on HQ's own host the bare prefix /relay/ and /relay-line go to the relay and /file-link to
+# the PDF and diagram viewers under /viewer/pdf and /viewer/diagram go anywhere (to the relay); on HQ's own host the bare prefix /relay/ and /relay-line go to the relay and /file-link to
 # hq-server; no upload path goes to hq-server on either host, since it serves no file. hq-server is stood in by a small
 # server that answers with the host and path it was asked for, and hq's relay by another. Run at the repository root:
 #   sh hq/docker/test/files-host.container.test.sh
@@ -60,7 +60,10 @@ check "forwards a ticket on the files host to the relay, host intact" $?
 [ "$(files_body '/viewer/pdf')" = "relay files.localhost:$PORT/viewer/pdf" ] \
   && [ "$(files_body '/viewer/pdf/pdf.worker.mjs')" = "relay files.localhost:$PORT/viewer/pdf/pdf.worker.mjs" ]
 check "forwards the PDF viewer page and its files on the files host to the relay, host intact" $?
-[ "$(files '/viewer/other')" = 404 ] && [ "$(files '/viewer/pdfx')" = 404 ]
+[ "$(files_body '/viewer/diagram')" = "relay files.localhost:$PORT/viewer/diagram" ] \
+  && [ "$(files_body '/viewer/diagram/draw')" = "relay files.localhost:$PORT/viewer/diagram/draw" ]
+check "forwards the diagram viewer page and its drawing on the files host to the relay, host intact" $?
+[ "$(files '/viewer/other')" = 404 ] && [ "$(files '/viewer/pdfx')" = 404 ] && [ "$(files '/viewer/diagramx')" = 404 ]
 check "forwards nothing else under /viewer on the files host" $?
 [ "$(files '/relay-line')" = 404 ] && [ "$(files '/t')" = 404 ]
 check "forwards the relay's line, and anything but a ticket, nowhere on the files host" $?

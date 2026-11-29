@@ -28,6 +28,9 @@ import { z, type ZodRawShape } from 'zod'
 import type { ToolArea } from '@agenthix/core'
 import { CODE_WORK_TOOL_SCHEMAS } from './codeWorkToolSchemas'
 import { APP_TOOL_SCHEMAS } from './appToolSchemas'
+import { ARTEFACT_TOOL_SCHEMAS } from '../../artefacts/toolSchemas'
+import { COMMENT_TOOL_SCHEMAS } from '../../comments/toolSchemas'
+import { ATTACHMENT_TOOL_SCHEMAS } from '../../conversations/attachments/toolSchemas'
 import { PLANNING_TOOLS } from './planningToolSchemas'
 import { TASK_TOOLS } from './taskToolSchemas'
 import { KNOWLEDGE_DATA_PATH_TOOLS } from './knowledgeToolSchemas'
@@ -114,14 +117,15 @@ export const CONTROL_PLANE_TOOLS: ControlPlaneTool[] = [
     name: 'attach_file',
     area: 'tasks',
     description:
-      'Attach a file to a task. Answers with its reference (attachments/WAL-2/notes.md), which shows the file when ' +
-      'written in a reply as it is.',
+      'Deprecated: write the file in the task\'s folder with your own tools instead, and name it in your reply. ' +
+      'Writes a text file into the task\'s folder, under attachments/, and answers its reference ' +
+      '(tasks/WAL-2/attachments/notes.md), which shows the file when written in a reply as it is.',
     schema: {
       taskId: z.string().describe(TASK_KEY),
       name: z.string().describe('Its display name, e.g. "Auth design notes"'),
       filename: z.string().describe('Its file name, e.g. auth-design.md'),
       content: z.string().describe('The file\'s full content'),
-      label: z.string().optional().describe('A label, e.g. draft'),
+      label: z.string().optional().describe('Ignored: files have no labels'),
     },
   },
   {
@@ -271,6 +275,21 @@ export const WORKFORCE_TOOLS: ControlPlaneTool[] = [
  * that is what `dataApi.ts` validates against.
  */
 export const DATA_PATH_ONLY_TOOLS: ControlPlaneTool[] = [
+  // An agent conversation (the unit's agent conversations spec): a task's run asks another agent, read-only
+  {
+    name: 'ask_agent',
+    area: 'run',
+    description:
+      'Ask another agent in this project for its knowledge while you work on this task, on behalf of the person this ' +
+      'run is for. Only agents in this project can be asked; an agent in another project cannot. It answers ' +
+      'read-only. End your turn after asking: this run is woken with the answer.',
+    schema: {
+      agent: z.string().min(1).max(200).describe('The agent to ask: its handle or name'),
+      project: z.string().min(1).max(200).optional().describe("Leave it out: only this task's project can be asked in, and any other is refused"),
+      question: z.string().min(1).max(8000).describe('What you want to know, with what it needs to answer'),
+      runId: z.string().optional().describe('Filled in by the site with the run this is called from; leave it out'),
+    },
+  },
   {
     name: 'set_result',
     area: 'run',
@@ -337,6 +356,12 @@ export const ALL_CONTROL_PLANE_TOOLS: ControlPlaneTool[] = [
   ...CODE_WORK_TOOL_SCHEMAS,
   // Data-path-only too: only a run on a branch with a live preview has them (appToolSchemas.ts).
   ...APP_TOOL_SCHEMAS,
+  // Data-path-only too: a run for a conversation (artefacts/toolSchemas.ts).
+  ...ARTEFACT_TOOL_SCHEMAS,
+  // Data-path-only too: a run for a conversation (comments/toolSchemas.ts).
+  ...COMMENT_TOOL_SCHEMAS,
+  // Data-path-only too: a run for a conversation (conversations/attachments/toolSchemas.ts).
+  ...ATTACHMENT_TOOL_SCHEMAS,
 ]
 
 export { COMMIT_TOOL_SCHEMA, MERGE_TOOL_SCHEMA, UPDATE_TOOL_SCHEMA } from './codeWorkToolSchemas'

@@ -58,6 +58,14 @@ describe('a turn in a long conversation', () => {
     expect(h.ended[0]!.usage).toEqual({ inputTokens: 13, outputTokens: 8, cacheReadTokens: 100, cacheWriteTokens: 0 })
   })
 
+  it("compacts a channel's turn in its own channel, and only there", async () => {
+    const model = scriptedModel([[{ type: 'text', text: 'Done' }, finish(usage(1))]])
+    const h = harness(model, {})
+    h.deps.compactAtStart = vi.fn(async () => null)
+    await runTurn(h.deps, h.run({ ...claimed(), channelId: 'ch-pay' }).running)
+    expect(h.deps.compactAtStart).toHaveBeenCalledWith('conv-1', expect.anything(), ['m1'], expect.any(AbortSignal), 'ch-pay')
+  })
+
   it('records the context\'s size as what its last model call sent @SC-980', async () => {
     const model = scriptedModel([
       [call('c1', 'list_tasks'), finish({ inputTokens: 50, outputTokens: 1, cacheReadTokens: 900, cacheWriteTokens: 0 }, 'tool-calls')],

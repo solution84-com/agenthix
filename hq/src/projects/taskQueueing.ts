@@ -14,6 +14,20 @@ import { withExecutionState } from './executionState'
 import type { Prisma } from '@prisma/client'
 import type { ExplicitStarter } from '../agents/agentLineOrder'
 import { queuedBy, type Queuer } from './taskOnBehalfOf'
+import { WAITING_FOR_ANSWER_REASON } from '../agents/taskExecutionReasons'
+
+/**
+ * Where a person's Run again may queue a task: no run pending, or over a failed or blocked one, which running again
+ * clears (spec §6). Never over one waiting for another agent's answer: that answer wakes it (agent conversations).
+ * Each caller still refuses a block for lost access first, with its own words.
+ */
+export const RUNNABLE_AGAIN: Prisma.TaskWhereInput = {
+  OR: [
+    { runState: { in: ['RUN_NONE', 'RUN_FAILED'] } },
+    { runState: 'RUN_BLOCKED', runStateReason: null },
+    { runState: 'RUN_BLOCKED', NOT: { runStateReason: WAITING_FOR_ANSWER_REASON } },
+  ],
+}
 
 /** The fields of a task someone started: in its agent's line, at `depth` (0 unless an agent started it). */
 export function askedToStart(

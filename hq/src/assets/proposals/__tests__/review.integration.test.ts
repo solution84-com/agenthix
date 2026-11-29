@@ -14,7 +14,7 @@ vi.mock('wasp/server', async () => {
 })
 vi.mock('../../places/siteSkills', () => import('../../places/__tests__/fakeSite'))
 
-import { createAgent, createProject, createUserWithRole, joinProjectAs } from '../../../test/factories'
+import { createAgent, createProject, createUserWithRole, joinProjectAs, withOpener } from '../../../test/factories'
 import { sealText } from '../../../conversations/sealing'
 import { disk } from '../../places/__tests__/fakeSite'
 import { proposeSkill } from '../propose'
@@ -44,7 +44,7 @@ beforeEach(async () => {
   orgAdmin = await createUserWithRole('ADMIN', { displayName: 'Sam Rivera' })
   await joinProjectAs(project.id, member.id, 'MEMBER')
   await joinProjectAs(project.id, projectAdmin.id, 'ADMIN')
-  const c = await prisma.conversation.create({ data: { home: 'PROJECT', projectId: project.id, openedById: member.id, agentId: agent.id } })
+  const c = await prisma.conversation.create({ data: withOpener({ home: 'PROJECT', projectId: project.id, openedById: member.id, agentId: agent.id }) })
   conversationId = c.id
 })
 

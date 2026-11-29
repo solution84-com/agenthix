@@ -102,7 +102,7 @@ describe('the conversation menu', () => {
     expect(screen.queryByRole('menuitem', { name: 'Over the page' })).toBeNull()
   })
 
-  it('greys Over the page with the reason in its tooltip while a file is open @SC-1032 @SC-1875', () => {
+  it('greys Over the page with the reason in its tooltip while a file is open @SC-1032', () => {
     const onToggle = vi.fn()
     render(<ConversationMenu busy={false} panel={{ over: false, refused: 'Close the file to put the chat over the page.', onToggle }} />)
     fireEvent.click(screen.getByRole('button', { name: 'Conversation menu' }))

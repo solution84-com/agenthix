@@ -1,34 +1,36 @@
 ---
 title: A task's files
-description: Attach files to a task, open them over it, find the files its runs wrote, and link to them.
+description: Find the files a task's runs wrote, upload files into its folder, open them, and link to them.
 sidebar:
   order: 7
 ---
 
-A task is where you asked for the work, so it is where its files are. On a task's page, **Attachments** are under the
-description, and the files its runs wrote are in its **Files** tab, beside **Activity**, **Comments** and **Runs**.
+A task is where you asked for the work, so it is where its files are. A task has one place for its files, its own folder
+on the Execution Site, where its runs work. On the task's page they are in its **Files** tab, beside **Activity**,
+**Comments** and **Runs**. A task in **Your space** has no folder of its own, so it has no **Files** tab.
 
-## Attachments
+## The folder
 
-**Attachments** are files that belong to the task: ones you attach, and ones an agent attaches as a deliverable.
+The tab lists the folder, folder by folder, and its count says how many files and folders are at the top. Until something is
+written, it says **The files this task's runs write in its own folder show here.** Select a file to open it in the full-screen
+view, where it takes [comments](comments.md) like any file; see [Open and download files](open-and-download-files.md). When a run's
+result names one of these files, for example `pages/work.md`, the name is a link that opens it.
 
-1. Open the task and, under **Attachments**, select **Attach file**.
-2. Choose the file. It can be up to **10 MB**. A larger file is refused with a line saying its size and the limit.
+If the machine that keeps them is off, the tab says **The site holding this task's files isn't answering.**
 
-Each attachment shows its kind, its size and when it was attached. Select one to open it in the file viewer, over the task,
-with **‹** and the task's number to go back to it (see [Open and download files](open-and-download-files.md)); **Download**
-is in its header. A file named in the task's description opens the same way, so nothing takes you away from the task.
-Anyone who is a member of the task's project can open its attachments.
+## Upload a file
 
-## Working files
+Anyone who may work in the project can put a file into the folder, for the agent to use or for the team to keep with the task.
 
-**Working files** are what the task's runs wrote in the task's own folder: the notes, outputs and drafts of the work. They
-are listed folder by folder in the task's **Files** tab, whose count says how many files and folders are at the top of
-the folder, and open over the task the same way. Until a run has written something, the tab says **The files this
-task's runs write in its own folder show here.** When a run's result names one of these files, for example
-`pages/work.md`, the name is a link that opens it. A task in **Your space** has no folder of its own, so it has none.
+1. Select **Upload** in the **Files** tab, and choose one or more files, or drop files on the folder shown. Dropping on a
+   folder in the list uploads into that folder.
+2. Each file is checked and written on its own. A file can be up to **10 MB**, and a larger one is refused with a line saying
+   the limit. One failing stops none of the others, and a failed one has **Try again** and **Remove**.
+3. A name already taken is never replaced. The new file is numbered and the list says so, for example **Uploaded as report
+   (2).pdf: the name was taken.**
 
-If the machine that keeps them is off, the list says **The site holding this task's files isn't answering.**
+Someone who may only read the folder has no **Upload**; dropping a file says why nothing was uploaded. The same **Upload** is in
+**Files** and in a workspace.
 
 ## Link to a task's file
 
@@ -38,8 +40,6 @@ to someone in the project.
 A file named in the task's text that isn't in its folder says so, for example **There's no file at report/q3.md in QR-1's
 working files.** When the project's **Files** has a file at that path, a button opens it.
 
-To point an agent at a task or one of its files, write its reference in a message: `tasks/MOP-1` for the task,
-`tasks/MOP-1/notes.md` for a working file, `attachments/MOP-1/screenshot.png` for an attachment. Each becomes a small
-piece you can select. See [Files in conversations](files-in-conversations.md#tasks-and-their-files).
-
-Agents can read a task's attachments too: asking for a task's details lists them, with their names and sizes.
+To point an agent at a task or one of its files, write its reference in a message: `tasks/MOP-1` for the task and
+`tasks/MOP-1/notes.md` for a file in its folder. Each becomes a small piece you can select. See
+[Files in conversations](files-in-conversations.md#tasks-and-their-files).

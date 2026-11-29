@@ -7,6 +7,8 @@ vi.mock('wasp/server', () => ({ HttpError: class extends Error { constructor(pub
 vi.mock('../../routing/resolver', () => ({ reportCall: vi.fn() }))
 vi.mock('../speechAccess', async (importOriginal) => ({ ...(await importOriginal<typeof import('../speechAccess')>()), speechAccess }))
 vi.mock('../../conversations/readingRule', () => ({ requireConversationSpeaker: requireSpeaker }))
+// Whether the person may use the home's speech access is its own test (conversations/voice/__tests__/voiceInHome.test.ts).
+vi.mock('../../conversations/voice/homeVoice', () => ({ NOT_VOICED_HERE: 'not here', mayUseHomeVoice: async () => true }))
 vi.mock('../../routing/place', () => ({ placeOfConversation }))
 vi.mock('../../providers/store', () => ({ providerStore: () => ({ list: async () => [] }) }))
 

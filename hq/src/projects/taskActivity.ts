@@ -22,6 +22,7 @@ export type TaskActivityDetail =
   | { fromAgentId: string | null; toAgentId: string | null }
   | { number: number | null; startedBy?: string; reason?: string | null }
   | { commentId: string; parentId: string | null }
+  | { runId: string; messageId: string; agentId: string | null }
   | Record<string, never>
 
 export type TaskActivityEntry = {

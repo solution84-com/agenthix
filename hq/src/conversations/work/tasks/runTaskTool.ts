@@ -39,6 +39,12 @@ export const RUN_TASK_DESCRIPTION =
   'Start a new run of a task now, as the person would press Run. It starts when the task\'s agent is free, and its ' +
   'result comes back here: do not wait for it. The task needs an agent.'
 
+/** The same words as start_work's (workers/startWork.ts): a lead in a task's thread is offered run_task, not start_work. */
+const ARTEFACT_BRIEF =
+  'A page, a document, a diagram or a table of options for the person to look at is made as an artefact, which they ' +
+  'open, comment on and copy where they like: say "as an artefact" in the brief, never "save it in Files". Code work ' +
+  'and a file asked for by name stay as they are.'
+
 /** `livePreview`: whether the live preview's flag is on; off, the description says nothing of its app (adr-0172). */
 export function describeRunTask(capability: Pick<TurnCapability, 'home'>, livePreview = false): string {
   if (capability.home !== 'TASK') return RUN_TASK_DESCRIPTION
@@ -48,7 +54,8 @@ export function describeRunTask(capability: Pick<TurnCapability, 'home'>, livePr
     (livePreview
       ? 'task\'s state, a done task too: changing its code, or starting, changing or reloading its app in the live ' +
         'preview, since its run works on the task\'s branch and has the app tools.'
-      : 'task\'s state, a done task too, such as changing its code, since its run works on the task\'s branch.')
+      : 'task\'s state, a done task too, such as changing its code, since its run works on the task\'s branch.') +
+    '\n' + ARTEFACT_BRIEF
 }
 
 export async function runTaskCall(capability: TurnCapability, raw: unknown): Promise<ToolCallOutcome> {

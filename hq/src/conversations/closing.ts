@@ -1,7 +1,8 @@
 /**
  * Closing a project's conversations when the project or a person's place in it ends, beside where the same
  * happens to today's chats on each site (`memberLeftProject`, `projectDeleted`). Run inside the transaction that
- * ends it. A closed conversation keeps what was said and takes nothing more.
+ * ends it. A closed conversation keeps what was said and takes nothing more, except when its project is deleted:
+ * every record sourced from the project goes with it (placeErasure.ts, adr-0206).
  *
  * Closing declines every request still waiting for an answer in it (conversation layer spec, Lifecycle contracts,
  * Conversation), so no worker is left waiting on an answer nobody can give there; its other work finishes on its
@@ -13,6 +14,7 @@ import { prisma } from 'wasp/server'
 import { Logger } from '../server/utils/logger'
 import { operationOwner } from './work/registry'
 import { requestDone } from './work/toolCalls/requests'
+import { onlyTheirs } from './members/ownConversations'
 
 const logger = new Logger('ConversationClosing')
 
@@ -25,8 +27,12 @@ export async function closeProjectConversations(
   reason: 'LEFT_PROJECT' | 'PROJECT_DELETED',
   openedBy?: string[],
 ) {
+  // People leaving a project close only the conversations no other person is in, whoever opened them (`openedBy` is
+  // then who leaves): the others stay, the leavers lose the home's records and their work there stops (collaboration,
+  // section 8; work/stopping.ts).
+  const leaving = !openedBy ? {} : onlyTheirs(openedBy)
   return tx.conversation.updateMany({
-    where: { home: 'PROJECT', projectId, status: { not: 'CLOSED' }, ...(openedBy ? { openedById: { in: openedBy } } : {}) },
+    where: { home: 'PROJECT', projectId, status: { not: 'CLOSED' }, ...leaving },
     data: { status: 'CLOSED', closedReason: reason },
   })
 }

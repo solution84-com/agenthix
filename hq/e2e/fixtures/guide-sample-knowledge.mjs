@@ -29,8 +29,10 @@ export async function seedKnowledge({ projects, hqRoot }) {
   const core = await import(pathToFileURL(resolve(hqRoot, '../core/dist/index.js')).href)
   const { knowledge } = JSON.parse(readFileSync(resolve(hqRoot, '../demo/seed/site.json'), 'utf8'))
   for (const k of knowledge.filter((entry) => entry.inGuide)) {
+    // Where the site keeps them (site/src/server/storage/paths.ts): a project's beside its container/, the
+    // organisation's under the root's knowledge/.
     const where = 'project' in k.owner
-      ? join(siteRoot, 'knowledge', 'projects', String(projects[k.owner.project].id), 'pages')
+      ? join(siteRoot, 'projects', String(projects[k.owner.project].id), 'knowledge', 'pages')
       : join(siteRoot, 'knowledge', 'org', core.KNOWLEDGE_ORG_OWNER_ID, 'pages')
     writePages(where, k.pages.map(({ path, content, guide }) => ({ path, content: guide ?? content })))
   }

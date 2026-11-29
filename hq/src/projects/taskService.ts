@@ -16,7 +16,6 @@ import { taskDeleted, taskLeadChanged } from '../conversations/taskThread/lifecy
 import { deleteTaskSessionsOnSites } from '../sessions/taskSessionDeletion'
 import { resolveSiteIdForTask } from '../agents/dispatchSiteResolution'
 import { leaveRoomsNoLongerAllowed } from '../server/roomAccess'
-import { removeTaskAttachmentFolders } from './taskAttachmentFiles'
 import { actorOf, changedFields, recordTaskActivity, type TaskActor } from './taskActivity'
 import { withExecutionState } from './executionState'
 import { lockProjectOrder, placeData, rankAtEnd, resolveNewTaskPlace } from './taskPlace'
@@ -173,7 +172,6 @@ export async function deleteTask(taskId: string) {
     prisma.task.delete({ where: { id: taskId } }),
   ])
   await taskDeleted(taskId)
-  await removeTaskAttachmentFolders([taskId])
   triggerSnapshotPush()
   void leaveRoomsNoLongerAllowed()
   return result

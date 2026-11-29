@@ -1,8 +1,8 @@
 # File Sharing
 
-File sharing in Agenthix covers how runs, tasks and the platform store files, who is allowed to read them back, and how they reach a person's browser. There are three buckets — artefacts, task attachments and identity images (the pictures and covers of agents, people, teams and the organisation). How any of them is opened, and how a file is named in a message, are in [opening-files.md](opening-files.md) and [references-and-chips.md](references-and-chips.md).
+File sharing in Agenthix covers how runs, tasks and the platform store files, who is allowed to read them back, and how they reach a person's browser. There are three buckets — a place's files, task attachments and identity images (the pictures and covers of agents, people, teams and the organisation). How any of them is opened, and how a file is named in a message, are in [opening-files.md](opening-files.md) and [references-and-chips.md](references-and-chips.md).
 
-Where the bytes sit is the first thing to know about each bucket. **Artefacts live on the site that holds the storage boundary they were produced for.** Task attachments and identity images are hq's own storage. **No file byte passes through hq's server:** hq checks access and signs a short-lived ticket, and a relay carries the bytes, from the site or from hq's upload folder (see [opening-files.md](opening-files.md)). hq never reads or writes a site's disk: it derives no path under a site's root, and names a location by its owner and asks the site that holds it. So hq and a site need not share a filesystem, and nothing on this page assumes they do.
+Where the bytes sit is the first thing to know about each bucket. **A place's files live on the site that holds its storage.** Task attachments and identity images are hq's own storage. **No file byte passes through hq's server:** hq checks access and signs a short-lived ticket, and a relay carries the bytes, from the site or from hq's upload folder (see [opening-files.md](opening-files.md)). hq never reads or writes a site's disk: it derives no path under a site's root, and names a location by its owner and asks the site that holds it. So hq and a site need not share a filesystem, and nothing on this page assumes they do.
 
 ---
 
@@ -13,41 +13,38 @@ Every query, every operation and every ticket hq signs requires a signed-in user
 | Mechanism | How it works | Used for |
 |---|---|---|
 | **User session** | `Authorization: Bearer <sessionId>`, resolved by `resolveSessionUserId`; for a query or an operation, Wasp's own session. | Every request to hq |
-| **Location access rule** | `assertLocationAccess` — your own personal storage, or a project you are a member of or may view (`hq/src/storage/locationAccess.ts`). | Files in a place, artefacts |
+| **Location access rule** | `assertLocationAccess` — your own personal storage, or a project you are a member of or may view (`hq/src/storage/locationAccess.ts`). | Files in a place |
 | **Project membership** | `requireProjectMember` against the task's project, decided when the ticket is signed (`hq/src/server/files/uploadAccess.ts`). | Task attachments |
 | **Ticket** | A signed permission for one file at one version, one purpose and one person, valid five minutes, checked by the site or by hq's relay (`FILE_TICKET_TTL_SECONDS` in `core/src/relay/tokens.ts`). | Every byte a browser receives |
 
 A machine-to-machine `X-Site-Key` header no longer serves any file route. The namespace it used to authenticate — an agent's `.private/` directory over `GET|PUT /agents/:agentId/config/*` — had no caller and has been removed.
 
-**An address is stable, not its content.** hq exposes no way to write an artefact or an attachment, so an address, once handed out, keeps pointing at the same place. That is not the same as the file being immutable: a run whose effective tool set includes write tools gets its storage mounted read-write and can replace an artefact in place (the mode is chosen in `resolveContainerKey` in `site/src/agents/runtime/containerPrep.ts`, and applied as the mount's `:rw` or `:ro` suffix in `site/src/agents/runtime/containerRunArgs.ts`). Treat an address as a name, never as a guarantee about bytes and never as a credential.
+**An address is stable, not its content.** hq exposes no way to write a place's file or an attachment, so an address, once handed out, keeps pointing at the same place. That is not the same as the file being immutable: a run whose effective tool set includes write tools gets its storage mounted read-write and can replace a file in place (the mode is chosen in `resolveContainerKey` in `site/src/agents/runtime/containerPrep.ts`, and applied as the mount's `:rw` or `:ro` suffix in `site/src/agents/runtime/containerRunArgs.ts`). Treat an address as a name, never as a guarantee about bytes and never as a credential.
 
 **Public visibility is a future extension.** Each bucket could eventually support a `visibility: public | private` flag per file, so a public file could be shared with people outside the platform by capability URL. Nothing in the code implements this today — everything is private.
 
-**Scoping is about ownership, not about which agent did the work.** Artefacts are addressed by the storage boundary they were produced for — a project or a person — and served to whoever that boundary already entitles. Task attachments are addressed by the task and served to that task's project members.
+**Scoping is about ownership, not about which agent did the work.** A place's files are addressed by the storage boundary they are in — a project or a person — and served to whoever that boundary already entitles. Task attachments are addressed by the task and served to that task's project members.
 
 ---
 
-## Bucket 1 — Artefacts
+## Bucket 1 — A place's files
 
-The throwaway things an agent makes for people in a conversation — a draft, a table, a comparison. Each is one file directly in the owner's `artefacts/` folder, beside its `files/`, with no folder per conversation or per set:
+What an agent makes or a person keeps in a place: its `files/`, its workspaces and its tasks' folders, all in the
+place's `container/` on the site that holds it (see [storage and workspaces](../workspace/workspace.md)). An agent
+writes them with its own file tools, through its mount of that `container/`. **Opened as any file is:** hq asks the
+site about the file (`file.about`), signs a ticket, and the relay carries the bytes ([opening-files.md](opening-files.md)).
 
-```
-{projects|users}/{ownerId}/artefacts/
-  pricing-options.md
-  launch-checklist.pdf
-```
-
-The path is built in one place, on the site that holds the storage: `getArtefactsDir` (`site/src/server/storage/paths.ts`). hq keeps no copy of it.
-
-**Who writes:** the run itself, with its own file-write tooling, through its mount of the owner's storage. The prompt's description of `artefacts/` tells it to save each item as one file there and to link to it in its reply as `[title](artefacts/<file name>)` (`ARTEFACTS_DESCRIPTION` in `site/src/agents/runtime/locationResolver.ts`); hq's conversation view opens such a link in the Artefacts tool. There is no server-side writer and no MCP tool for it. A person keeps an artefact by asking an agent to move it into `files/`. Nothing records which conversation made an artefact.
-
-**Listed by:** the `listArtefacts` query (`hq/src/storage/ownerFolderQueries.ts`), which applies the location access rule to the owner before anything else and asks the site for each file's name, size and modification time, newest first (`location.listArtefacts`). **Opened as any file is:** hq asks the site about the file (`file.about`), signs a ticket, and the relay carries the bytes ([opening-files.md](opening-files.md)).
+**There is no `artefacts/` folder any more.** Up to 0.1 an agent saved the throwaway things it made for people as one
+file each in its place's `artefacts/`, listed in an Artefacts tool. The 0.2 layout has no such folder, and nothing
+carries those files over: the `artefact` file space and `location.listArtefacts` are deprecated, a site finds nothing
+in them, and hq opens nothing in them, so it signs no ticket for one. An artefact is a record of the conversation
+that showed it, its files kept by hq with the conversation's messages.
 
 ### How the bytes get to the person
 
 hq does not open the file. A site that holds the storage describes the file to hq (its size, when it changed and whether its first bytes look like text), hq chooses the kind and signs the ticket, and the person's browser fetches the bytes from the relay on the ticket. No request to a site carries a user id: the site holds no identity store, so hq applies the entitlement check before it asks, and the parameter shapes are `.strict()`, so a `userId` would be refused rather than ignored.
 
-The site checks containment, and refuses every symbolic link: one at the file, even one pointing back inside, and an `artefacts/` folder that has itself been replaced by a link (`openInOwnerFolder` in `site/src/server/storage/locationContainment.ts`). A listing shows regular files only, so it never offers an entry its read would refuse. A site that is down answers 503, as every storage read does, and the frame says so.
+The site checks containment: the path must land inside the location named, with links resolved on both sides, and a location whose own folder has been replaced by a link is refused (`openInLocation` in `site/src/server/storage/locationContainment.ts`). A file with a second hard link is refused as `linked`. A site that is down answers 503, as every storage read does, and the frame says so.
 
 ---
 
@@ -100,7 +97,7 @@ Each is keyed by the owner's immutable id, so a rename moves nothing (`getAgentI
 | What | Auth | Bucket | Bytes come from |
 |---|---|---|---|
 | `GET /file-link?path=…` (an attachment or a picture) | User session, and project membership for an attachment | Task attachments, identity images | hq's upload folder, through hq's relay |
-| A file in a place, or an artefact, opened by the Files tool, a task or a chip | The location access rule, checked when hq signs the ticket | Files, artefacts | The site, through its relay |
+| A file in a place, opened by the Files tool, a task or a chip | The location access rule, checked when hq signs the ticket | Files | The site, through its relay |
 
 hq-server serves no file bytes of its own. A site's files and hq's uploads both reach the browser as a ticket's link on a relay, and none of them is mutable through a route of its own.
 
@@ -118,5 +115,5 @@ The review page saves in-progress selections to `applicationData.draftSelections
 
 - [opening-files.md](opening-files.md) — tickets, relays, renderers and the frame
 - [references-and-chips.md](references-and-chips.md) — how a file, folder, task or attachment is named in text, chips and embeds
-- [workspace.md](../workspace/workspace.md) — Storage and Workspaces: the current storage layout, where each owner's `files/` and `artefacts/` sit
+- [workspace.md](../workspace/workspace.md) — Storage and Workspaces: the current storage layout, where each owner's `files/`, workspaces and tasks sit
 - [workforce-templates.md](../workforce/workforce-templates.md) — workforce template review flow

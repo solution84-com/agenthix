@@ -56,8 +56,9 @@ export async function stageFileRelay(projectName: string): Promise<FileRelayStag
 }
 
 /** Writes a file into a project's storage on the site, as an agent's run would. */
+/** Writes a file into a project's place on the site, under its `container/` (the 0.2 layout, adr-0199). */
 export function putOnSite(projectId: string, folder: 'files' | 'artefacts', path: string, content: string | Buffer): string {
-  const full = join(SITE_ROOT_DIR, 'projects', projectId, folder, path)
+  const full = join(SITE_ROOT_DIR, 'projects', projectId, 'container', folder, path)
   mkdirSync(dirname(full), { recursive: true })
   writeFileSync(full, content)
   return full

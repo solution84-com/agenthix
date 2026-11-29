@@ -15,13 +15,14 @@ describe("the lead's instructions on places, projects and failures @SC-961", () 
     expect(text).toContain("list_projects gives each project's key, name and id")
   })
 
-  it("say a place not in the conversation is out of reach, not empty, and offered with suggest_place (P6) @SC-1443", () => {
-    expect(text).toMatch(/A place not in this conversation .* is out of reach, not unknown and not empty:\s+offer it with suggest_place/s)
+  it("say a place start_work does not list is out of reach, not empty, and name no suggest_place (P6) @SC-1443", () => {
+    expect(text).toMatch(/A place start_work does not list is out of reach, not unknown and not empty: say so/s)
+    expect(text).not.toContain('suggest_place')
   })
 
   it("say an unassigned project is not unknown, and how a project admin assigns the agent @SC-1443", () => {
-    expect(text).toMatch(/where you aren't assigned .* is not unknown/s)
-    expect(text).toMatch(/a project admin can assign you in its Members/)
+    expect(text).toMatch(/where you aren't\s+assigned .* is not unknown/s)
+    expect(text).toMatch(/a project admin can assign you in its\s+Members/)
   })
 
   it("keep the person's words: Files, Knowledge and Your space (F8, F9) @SC-1443", () => {

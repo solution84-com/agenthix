@@ -9,8 +9,9 @@ import {
   APP_TICKET_ENTRY_SECONDS, APP_TICKET_TOKEN_TYPE, APP_TICKET_TTL_SECONDS, BUNDLE_TICKET_TOKEN_TYPE, BUNDLE_TICKET_TTL_SECONDS,
   isAppId, type AppTicketInput, type BundleTicketInput,
   HQ_TOKEN_ISSUER, FILE_TICKET_TOKEN_TYPE, FILE_TICKET_TTL_SECONDS, RELAY_PASS_TOKEN_TYPE, RELAY_PASS_TTL_SECONDS,
-  isTicketPurpose, mayBeShownBeforeSignIn, readFileRef, type FileTicketInput,
+  isTicketPurpose, mayBeShownBeforeSignIn, readConversationFileRef, readFileRef, type FileTicketInput,
 } from '@agenthix/core'
+import { SEALED_TICKET_KEY } from '@agenthix/core/sealed-files'
 import { getSigningKey, SIGNING_ALG } from '../server/identity/signingKeyService'
 
 export type SignedRelayToken = { token: string; expiresAt: number }
@@ -38,12 +39,21 @@ async function sign(
 
 /**
  * A ticket for one file at one version, for one person, through `relay`: a site's file (its audience the site), or an
- * upload hq keeps (its audience hq's relay, which serves it). Only `fileTickets.ts` calls this, so that every ticket
+ * upload or a conversation's file hq keeps (its audience hq's relay, which serves it). Only `fileTickets.ts` calls this, so that every ticket
  * that leaves hq is recorded.
  */
 export async function signFileTicket(input: FileTicketInput): Promise<SignedRelayToken> {
   // The verifier refuses these anyway; hq refusing to sign them keeps a caller's mistake out of a browser's link.
   if (!isTicketPurpose(input.purpose)) throw new Error('A file ticket must name an accepted purpose.')
+  if (input.space === 'conversation') {
+    // Served by hq's relay itself: its audience the relay, for one person, with the key sealed for that relay.
+    const file = readConversationFileRef(input)
+    if (!file) throw new Error('A file ticket must name one conversation file or item folder.')
+    if (!input.relay || !input.version || !input.person) throw new Error('A file ticket must name its relay, version and person.')
+    if (!SEALED_TICKET_KEY.test(input.key)) throw new Error('A conversation file ticket must carry its sealed key.')
+    const { purpose, version, person, relay, key } = input
+    return sign({ tokenType: FILE_TICKET_TOKEN_TYPE, purpose, version, person, relay, key, ...file }, relay, FILE_TICKET_TTL_SECONDS)
+  }
   const file = readFileRef(input)
   if (!file || file.space !== input.space) throw new Error('A file ticket must name one file in its space.')
   if (!input.relay || !input.version) throw new Error('A file ticket must name its relay and version.')

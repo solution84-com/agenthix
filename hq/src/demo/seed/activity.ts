@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { idFor, type SeedRun } from '@agenthix/core'
 import type { SeedContext } from './types'
+import { homePlace } from '../../conversations/sourcePlaces'
 
 /** A run that finished with its answer stated it as its result; one that failed or stopped to ask stated none. */
 const stated = (run: SeedRun): run is SeedRun & { output: string } => run.status === 'COMPLETED' && !run.endsWith && !!run.output
@@ -48,14 +49,20 @@ export async function seedActivity(c: SeedContext): Promise<void> {
     const sealed = (text: string) => c.deps.seal(JSON.stringify({ text }))
     const openedById = idFor(ids.people, v.openedBy, 'person')
     const agentId = v.agent === 'kernel' ? c.kernelId : idFor(ids.agents, v.agent, 'agent')
+    const home = v.project ? 'PROJECT' as const : 'PERSON' as const
+    const projectId = v.project ? idFor(ids.projects, v.project, 'project') : null
+    // Labelled with its home (adr-0206), which every reader of a conversation in one person's space or their project reads.
+    const sourcePlaces = [homePlace({ home, projectId, openedById })]
     await db.conversation.create({
       data: {
-        id: v.id, home: v.project ? 'PROJECT' : 'PERSON', projectId: v.project ? idFor(ids.projects, v.project, 'project') : null,
+        id: v.id, home, projectId,
         openedById, agentId, title: v.title, lastSeq: 2, lastMessageAt: answered, createdAt: asked,
+        // Its opener is its first member and admin (adr-0209): nobody else reads it.
+        members: { create: { personId: openedById, role: 'ADMIN', addedById: openedById, joinedAt: asked } },
         messages: {
           create: [
-            { seq: 1, role: 'PERSON', kind: 'TEXT', authorId: openedById, turnId, body: sealed(v.asked), createdAt: asked },
-            { seq: 2, role: 'AGENT', kind: 'TEXT', agentId, turnId, body: sealed(v.answer), createdAt: answered },
+            { seq: 1, role: 'PERSON', kind: 'TEXT', authorId: openedById, turnId, body: sealed(v.asked), sourcePlaces, createdAt: asked },
+            { seq: 2, role: 'AGENT', kind: 'TEXT', agentId, turnId, body: sealed(v.answer), sourcePlaces, createdAt: answered },
           ],
         },
       },

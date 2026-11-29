@@ -11,8 +11,8 @@ import type {
 } from '../../shared/conversations/protocol'
 import { randomId } from '../../shared/randomId'
 
-/** What the running reply has streamed so far. */
-export type StreamState = { turnId: string; text: string }
+/** What the running reply has streamed so far; `channelId` when it answers in a channel, so it is drawn in its block. */
+export type StreamState = { turnId: string; text: string; channelId?: string }
 
 /** Messages by seq, oldest first, each id once; an incoming copy replaces what was held (a waiting message taken, say). */
 export function mergeMessages(held: ConversationMessageView[], incoming: ConversationMessageView[]): ConversationMessageView[] {
@@ -45,13 +45,13 @@ export function applyDelta(stream: StreamState | null, event: ConversationDeltaE
   if (event.offset > held.length) return { stream, gap: true }
   const end = event.offset + event.text.length
   if (end <= held.length) return { stream, gap: false }
-  return { stream: { turnId: event.turnId, text: held + event.text.slice(held.length - event.offset) }, gap: false }
+  return { stream: { turnId: event.turnId, text: held + event.text.slice(held.length - event.offset), ...(event.channelId ? { channelId: event.channelId } : {}) }, gap: false }
 }
 
 /** What a rejoin returns: never shorter than text already held for the same reply. */
 export function applyReplay(stream: StreamState | null, event: ConversationReplayEvent): StreamState {
   if (stream && stream.turnId === event.turnId && stream.text.length >= event.text.length) return stream
-  return { turnId: event.turnId, text: event.text }
+  return { turnId: event.turnId, text: event.text, ...(event.channelId ? { channelId: event.channelId } : {}) }
 }
 
 /** The running reply's steps, and when it began to work on this screen's clock, so its pill counts on from there. */

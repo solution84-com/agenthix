@@ -7,6 +7,19 @@ Agenthix, not for its developers. The rule for when an entry is written is in
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking: install 0.2 fresh; an installation from 0.1 is not upgraded.** A place's files are kept in a new shape
+  on its site: what agents can write is in one folder, and its knowledge and each repository's main sit beside it,
+  where no agent's container can reach them. Nothing moves files from the 0.1 shape. Before you install 0.2, copy out
+  any files worth keeping (a project's Files, workspaces and task files, and the knowledge pages), install 0.2 fresh,
+  and copy them back in by hand.
+
+### Removed
+
+- The Artefacts tool in a place's Files, and the `artefacts/` folder agents wrote into. What an agent made there in
+  0.1 is not carried over.
+
 ### Fixed
 
 - `agenthix status` says "today", not "last night", for a backup taken minutes before it is read in the small hours.

@@ -18,6 +18,11 @@ import { openJson } from '../../sealing'
 import { capResult } from '../../tools/turnTools'
 import { mintTurnCapability } from '../../tools/mintTurnCapability'
 import { leadAgentId } from '../../taskThread/lead'
+import { readingPlaces, withinPlaces } from '../../placesRead'
+import { reachOfCall } from '../../tools/partReach'
+import { notInPart } from '../../coordinator/partTools'
+import { partFilterOf } from '../../members/parts'
+import { addPlacesRead } from '../../store/operations'
 
 const logger = new Logger('ConversationReconcile')
 
@@ -76,7 +81,11 @@ export async function reconcileCall(call: UncertainCall, deps: CallReconcileDeps
   return deps.settle(call.id, await endOfRead(call, deps))
 }
 
-async function rerunAsAsker(call: UncertainCall, args: unknown): Promise<unknown> {
+/**
+ * Runs the read again as the person who asked for it, held to the part its operation was routed to, as the first
+ * run was (tools/partReach.ts): a read outside what every reader of that part can access is refused, not run.
+ */
+export async function rerunAsAsker(call: UncertainCall, args: unknown): Promise<unknown> {
   const conversation = await prisma.conversation.findUnique({
     where: { id: call.conversationId },
     select: { id: true, home: true, projectId: true, taskId: true, openedById: true, agentId: true },
@@ -89,7 +98,17 @@ async function rerunAsAsker(call: UncertainCall, args: unknown): Promise<unknown
     agentId,
     actingUserId: call.authorisedById,
   })
-  return callOperation(call.toolName, { kind: 'turn', turn: capability }, args)
+  const routed = await prisma.operation.findUnique({ where: { id: call.id }, select: { channelId: true } })
+  const channelId = routed?.channelId ?? null
+  const part = await partFilterOf(call.conversationId, channelId)
+  const refused = notInPart(call.toolName, part)
+  if (refused) throw new ControlPlaneError('forbidden', refused)
+  const reach = await reachOfCall(call.toolName, part)
+  const turn = channelId ? { ...capability, channelId } : capability
+  // Its card is written from the operation once settled: the places the call read are added to it first (adr-0206).
+  const { result, read } = await readingPlaces(() => withinPlaces(reach, () => callOperation(call.toolName, { kind: 'turn', turn }, args)))
+  await addPlacesRead(prisma, call.id, read)
+  return result
 }
 
 /** Every uncertain call of every conversation, reconciled. Returns how many this sweep ended. */

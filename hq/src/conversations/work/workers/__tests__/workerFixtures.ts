@@ -6,7 +6,7 @@
  */
 import { vi } from 'vitest'
 import { prisma } from '../../../../test/db'
-import { createAgent, createProject, createUserWithRole, ensureExecutionSite, joinProjectAs } from '../../../../test/factories'
+import { createAgent, createProject, createUserWithRole, ensureExecutionSite, joinProjectAs, withOpener } from '../../../../test/factories'
 import { turnCapability } from '../../../../server/controlplane/__tests__/turnFixtures'
 import type { Mailbox, TurnCapability } from '../../../contract'
 
@@ -25,7 +25,7 @@ export async function world(): Promise<World> {
   const project = await createProject({ name: 'Shop' })
   await joinProjectAs(project.id, person.id, 'MEMBER')
   await prisma.projectAgent.create({ data: { projectId: project.id, agentId: agent.id } })
-  const conversation = await prisma.conversation.create({ data: { home: 'PERSON', openedById: person.id, agentId: agent.id } })
+  const conversation = await prisma.conversation.create({ data: withOpener({ home: 'PERSON', openedById: person.id, agentId: agent.id }) })
   // The person has added the project to the conversation, so work can start there (adr-0152).
   await addToConversation(conversation.id, person.id, project.id)
   const capability = turnCapability({ conversationId: conversation.id, agentId: agent.id, actingUserId: person.id, trigger: 'MESSAGE' })

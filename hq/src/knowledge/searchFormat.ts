@@ -88,7 +88,9 @@ export function mergeSearch(input: MergeInput): string {
     }
     const none = input.mode === 'content' ? 'No matches found' : 'No pages found'
     body.push(searched.length ? `${none}: nothing in ${levelsInWords(searched, 'or')}.` : none)
-    if (input.inConversation) body.push('[A place not in this conversation was not searched: that is not the same as it being empty. suggest_place offers it to the person.]')
+    if (input.inConversation) {
+      body.push('[A place not in this conversation was not searched: that is not the same as it being empty. When the person asks for work there, start it there for them with start_work.]')
+    }
     return body.join('\n')
   }
   if (head && input.mode === 'files_with_matches') body.push(head)

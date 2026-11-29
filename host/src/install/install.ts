@@ -32,6 +32,7 @@ import { keepAgentSlice, pickAgentSlice } from '../compose/agentSlice'
 import { chooseHqPort, choosePorts, refuseOtherPort, type PortChoice } from './ports'
 import { readInstallation, recordDemo, recordPorts } from '../state/installation'
 import { checkPorts, CONSOLE_BIND } from './portCheck'
+import { refuseOldEngine } from './dockerEngine'
 import { refuseWhileReceiving } from '../move/record'
 import { kernelStep } from './landlock'
 
@@ -174,6 +175,8 @@ async function run(ctx: Context, ask: InstallAsk, progress: (p: Progress) => voi
   const keptHq: StoredHq = before.hq?.settings ?? { address, ...listenerFor(address), ...(files ?? filesKept(ctx.state, address)), version, installedAt: at }
   // Every machine carries one site, always named after the machine (spec §6).
   const keptSite: StoredSite = { ...(before.site?.settings ?? { version, installedAt: at }), name: ctx.machine.name }
+  // Before anything is fetched or written: an engine that cannot mount the relay's folders could never start HQ.
+  await refuseOldEngine(ctx, keptHq.version, 'install')
   // Before anything is written: an image that fails its check leaves the machine as it was.
   const images = await getImages(progress, ctx, keptHq, keptSite, !demo, ask.imageTag)
   // Nothing is installed where no agent could work: asked of the agent image just fetched, before anything is written.

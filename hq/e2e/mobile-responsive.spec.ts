@@ -168,7 +168,7 @@ test.describe('phone 375px — the conversation full screen, opened from the top
     const sheet = page.getByRole('dialog', { name: 'New conversation' })
     await expect(sheet).toBeVisible()
     expect((await sheet.boundingBox())?.width).toBeGreaterThanOrEqual(374)
-    await expect(sheet.getByRole('option', { selected: true })).toContainText('Your space')
+    await expect(sheet.getByTestId('draft-where')).toContainText('Your space')
     await sheet.getByRole('button', { name: 'Close' }).click()
     await expect(sheet).toHaveCount(0)
     await expect(page).toHaveURL(new RegExp(`/chat\\?c=${id}$`))

@@ -5,13 +5,14 @@
  * three tools whose offer or description reads it.
  */
 import { CAPABILITY_TTL_SECONDS, type FeatureFlag, type FoldedName, type ToolArea } from '@agenthix/core'
-import type { ConversationMessageView } from '../../shared/conversations/protocol'
+import type { ConversationMessageView, ResultBody } from '../../shared/conversations/protocol'
 import { capabilityPermissions, resolveEffectivePermissions } from '../../agents/permissions/effectivePermissions'
 import type { ConversationTool, LeadMessage, LeadToolDefinition, OfferedTool, PromptPart, TurnCapability } from '../contract'
 import { contextFrom, placeLabelOf } from '../coordinator/context'
 import { clockNote, withClock } from '../coordinator/clock'
 import { leadToolOffer } from '../tools/toolAdapter'
 import { fold, foldedAreas } from '../tools/foldedTools'
+import { backgroundWorkTools, type BackgroundTools } from '../tools/backgroundWorkTools'
 import { conversationTools } from '../work/registry'
 import { describeStartWork } from '../work/workers/startWork'
 import { personalBoundary } from '../work/boundaries'
@@ -53,6 +54,11 @@ export interface CheckSetup {
   never?: readonly string[]
   /** The task (TASK) is done, as what was said before says; it is done in its own thread whatever this says. */
   taskDone?: true
+  /**
+   * A report turn: the work `message` asked for was started (the lead said `started`), and this turn presents its
+   * RESULT card, with no tools, as a real report turn has (tools/leadOffer.ts).
+   */
+  report?: { started: string; result: ResultBody }
 }
 
 const CONVERSATION_ID = 'conversation-check'
@@ -71,10 +77,20 @@ function placeLabelFor(home: Home): string {
   return home === 'project' ? placeLabelOf({ project: PROJECT }) : placeLabelOf({})
 }
 
-/** What was said, as the conversation's history holds it: the person's message last. */
+function resultCard(seq: number, body: ResultBody): ConversationMessageView {
+  return {
+    id: `m${seq}`, seq, clientMessageId: null, role: 'PLATFORM', authorId: null, agentId: null,
+    kind: 'RESULT', body, spoken: false, interrupted: false, withdrawn: false, encouragement: false,
+    operationId: 'operation-check', turnId: null, queueState: null, createdAt: new Date(0).toISOString(),
+  } as ConversationMessageView
+}
+
+/** What was said, as the conversation's history holds it: the person's message last, or a report's card. */
 export function historyOf(setup: CheckSetup): ConversationMessageView[] {
-  const said = [...(setup.before ?? []), { role: 'person' as const, text: setup.message }]
-  return said.map((s, i) => view(i + 1, s))
+  const said: Said[] = [...(setup.before ?? []), { role: 'person' as const, text: setup.message }]
+  if (setup.report) said.push({ role: 'agent', text: setup.report.started })
+  const history = said.map((s, i) => view(i + 1, s))
+  return setup.report ? [...history, resultCard(history.length + 1, setup.report.result)] : history
 }
 
 /** The block the probe's hook writes for a turn that has tools (turnMemory.ts), from the check's memory. */
@@ -104,7 +120,7 @@ export function contextOf(setup: CheckSetup, now = CHECK_NOW, foldedTools: reado
     segments: [],
     history,
     awaiting: new Set(),
-    turn: { trigger: 'MESSAGE', inputIds: [input.id] },
+    turn: { trigger: setup.report ? 'REPORT' : 'MESSAGE', inputIds: [input.id] },
     memory: memoryBlockOf(setup.memory),
     places: { own: inProject(setup.home) ? PROJECT_PLACE : YOUR_SPACE_PLACE, added: [], ...(setup.branches ? { branches: [...setup.branches] } : {}) },
     ...(setup.webSearch ? { webSearch: setup.webSearch } : {}),
@@ -115,7 +131,7 @@ export function contextOf(setup: CheckSetup, now = CHECK_NOW, foldedTools: reado
 }
 
 /** The authority of a turn answering the person, with the built-in agent's default tool permissions. */
-export function capabilityOf(home: Home, never: readonly string[] = []): TurnCapability {
+export function capabilityOf(home: Home, never: readonly string[] = [], report = false): TurnCapability {
   const effective = resolveEffectivePermissions({ approval: 'deferred', allowedTools: null, allowedBashPatterns: null }, null)
   return {
     conversationId: CONVERSATION_ID,
@@ -124,9 +140,10 @@ export function capabilityOf(home: Home, never: readonly string[] = []): TurnCap
     home: home === 'task' ? 'TASK' : home === 'project' ? 'PROJECT' : 'PERSON',
     projectId: inProject(home) ? PROJECT.id : null,
     taskId: home === 'task' ? TASK.id : null,
-    actingUserId: PERSON_ID,
+    // A report turn acts for nobody: it presents what came back (coordinator/cardTurn.ts).
+    actingUserId: report ? null : PERSON_ID,
     readerUserId: PERSON_ID,
-    trigger: 'MESSAGE',
+    trigger: report ? 'REPORT' : 'MESSAGE',
     role: 'MEMBER',
     permissions: capabilityPermissions(effective, effective.allowedTools, never),
     expiresAt: Date.now() + CAPABILITY_TTL_SECONDS * 1000,
@@ -140,12 +157,12 @@ function scriptedOffer(tool: ConversationTool, home: Home, features: readonly Fe
     // In a task's thread, work is a run of the task (run_task): start_work is not offered there, as in a turn.
     case 'start_work': {
       if (home === 'task') return { ...tool, offered: async () => false }
-      const boundary = home === 'project'
-        ? { key: PROJECT.key, type: 'project' as const, id: PROJECT.id, name: PROJECT.name }
-        : personalBoundary(PERSON_ID)
+      // Places are asked for (adr-0207): every place the person and the agent share is admitted, the home's first.
+      const project = { key: PROJECT.key, type: 'project' as const, id: PROJECT.id, name: PROJECT.name }
+      const admitted = home === 'project' ? [project, personalBoundary(PERSON_ID)] : [personalBoundary(PERSON_ID), project]
       // The project's workspaces, as the real description reads them from its site.
-      const workspaces = describeWorkerWorkspaces(home === 'project' ? [{ key: PROJECT.key, workspaces: WORKSPACES }] : [])
-      return { ...tool, offered: async () => true, describe: async () => describeStartWork({ admitted: [boundary], workspaces }) }
+      const workspaces = describeWorkerWorkspaces([{ key: PROJECT.key, workspaces: WORKSPACES }])
+      return { ...tool, offered: async () => true, describe: async () => describeStartWork({ admitted, workspaces }) }
     }
     // The project's workspaces, as the real description reads them from its site (branches/leadWorkspaces.ts).
     case CREATE_TASK: {
@@ -177,10 +194,15 @@ export async function toolsOf(capability: TurnCapability, home: Home, features: 
   return (await toolOfferOf(capability, home, features)).shown
 }
 
-/** What a turn in this world is shown, what it finds by search, and the areas of those (tools/foldedTools.ts). */
+/**
+ * What a turn in this world is shown, what it finds by search, the areas of those (tools/foldedTools.ts), and the
+ * background work's tools its search also finds (tools/backgroundWorkTools.ts).
+ */
 export async function toolOfferOf(capability: TurnCapability, home: Home, features: readonly FeatureFlag[] = []): Promise<{
-  shown: LeadToolDefinition[]; folded: OfferedTool[]; areas: ToolArea[]
+  shown: LeadToolDefinition[]; folded: OfferedTool[]; areas: ToolArea[]; background: BackgroundTools
 }> {
-  const { shown, folded } = fold(await leadToolOffer(capability, conversationTools().map(t => scriptedOffer(t, home, features))))
-  return { shown, folded, areas: foldedAreas(folded) }
+  const own = conversationTools()
+  const offered = await leadToolOffer(capability, own.map(t => scriptedOffer(t, home, features)))
+  const { shown, folded } = fold(offered)
+  return { shown, folded, areas: foldedAreas(folded), background: backgroundWorkTools(capability, offered, new Set(own.map(t => t.name))) }
 }

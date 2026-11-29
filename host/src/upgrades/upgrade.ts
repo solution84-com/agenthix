@@ -32,6 +32,7 @@ import { putBack, startDatabases, startTarget, stopTarget, writeProjects } from 
 import { readUpgrades, writeUpgrades, type Stopping, type UnderWay } from './settings'
 import { PARTS_OF } from './versions'
 import { refuseUnwritable } from './preflight'
+import { refuseOldEngine } from '../install/dockerEngine'
 import { againCommand, builtPins, builtText, checkBuiltUpgrade, type BuiltImages } from './builtUpgrade'
 import { DEVELOPMENT } from '../images/ownVersion'
 import { consoleFollowsHq, moveConsoleWithHq } from './consoleFollows'
@@ -179,6 +180,8 @@ export function upgrade(
 async function run(ctx: Context, target: Target, version: string, builtTag: string | null, progress: Report): Promise<UpgradeOutcome> {
   const from = builtTag ? installed(ctx)[target]!.settings.version : checkUpgrade(ctx, target, version)
   const log = logOf(ctx, target, builtTag ? builtText(builtTag) : version)
+  // Before anything is fetched or stops: HQ at a version this machine's Docker Engine cannot start is never stopped for it.
+  if (target === 'hq') await refuseOldEngine(ctx, version, 'upgrade')
   // Before anything is fetched: HQ started again on a port another program took meanwhile would only fail its health check.
   const hq = installed(ctx).hq
   if (target === 'hq' && hq?.port != null) {

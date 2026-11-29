@@ -52,19 +52,31 @@ describe('the thread under the floating box @SC-1916 @SC-1923', () => {
     act(() => { fireEvent.wheel(box, { deltaY: -40 }) })
     expect(screen.getByTestId('jump-to-latest').style.bottom).toBe('132px')
   })
+
+  it('sits at the thread’s right edge, never in the middle over the cards and messages', () => {
+    render(thread(120))
+    const box = screen.getByTestId('thread-messages')
+    Object.defineProperty(box, 'scrollHeight', { configurable: true, value: 2000 })
+    Object.defineProperty(box, 'clientHeight', { configurable: true, value: 500 })
+    act(() => { fireEvent.wheel(box, { deltaY: -40 }) })
+    const cls = screen.getByTestId('jump-to-latest').className
+    expect(cls).toContain('right-3')
+    expect(cls).not.toContain('left-1/2')
+  })
 })
 
 import { ConversationHeader } from '../ConversationHeader'
 
 describe('the conversation’s header', () => {
-  it('is one bar: avatar, then name over title, then the places and ⋯, with a hairline the panel’s full width under it, not inside the bar', () => {
-    render(<ConversationHeader title="A very long title" avatar={<i data-testid="av" />} name="Kernel" places={<b data-testid="pl" />} tools={<u data-testid="tl" />} />)
+  it('is one bar: picture, then the title over where and with whom, then ⋯, with a hairline the panel’s full width under it, not inside the bar', () => {
+    render(<ConversationHeader title="A very long title" avatar={<i data-testid="av" />} line="Storefront · Mia and Kernel" tools={<u data-testid="tl" />} />)
     const bar = screen.getByTestId('conversation-header')
-    const order = [...bar.querySelectorAll('[data-testid="av"],[data-testid="conversation-header-name"],[data-testid="conversation-header-title"],[data-testid="pl"],[data-testid="tl"]')].map((e) => e.getAttribute('data-testid'))
-    expect(order).toEqual(['av', 'conversation-header-name', 'conversation-header-title', 'pl', 'tl'])
-    expect(screen.getByTestId('conversation-header-name').className).toContain('font-medium')
-    expect(screen.getByTestId('conversation-header-name').className).toContain('text-text-primary')
-    expect(screen.getByTestId('conversation-header-title').className).toContain('text-text-secondary')
+    const order = [...bar.querySelectorAll('[data-testid="av"],[data-testid="conversation-header-title"],[data-testid="conversation-header-line"],[data-testid="tl"]')].map((e) => e.getAttribute('data-testid'))
+    expect(order).toEqual(['av', 'conversation-header-title', 'conversation-header-line', 'tl'])
+    expect(screen.getByTestId('conversation-header-title').className).toContain('font-medium')
+    expect(screen.getByTestId('conversation-header-title').className).toContain('text-text-primary')
+    expect(screen.getByTestId('conversation-header-line').className).toContain('text-text-muted')
+    expect(screen.getByTestId('conversation-header-line').textContent).toBe('Storefront · Mia and Kernel')
     expect(screen.getByTestId('conversation-header-title').getAttribute('title')).toBe('A very long title')
     expect(bar.className).not.toMatch(/border-b/)
     expect(bar.parentElement?.className ?? '').toMatch(/border-b/)

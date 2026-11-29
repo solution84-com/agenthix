@@ -14,7 +14,6 @@ export function ctx(user: { id: string } | undefined | null) {
       Project: prisma.project,
       Board: prisma.board,
       AgentSession: prisma.agentSession,
-      TaskAttachment: prisma.taskAttachment,
       TaskComment: prisma.taskComment,
       ProjectMember: prisma.projectMember,
       User: prisma.user,

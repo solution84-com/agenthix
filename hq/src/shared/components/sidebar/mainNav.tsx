@@ -1,6 +1,6 @@
 import { Fragment } from 'react'
 import { Link, useLocation } from 'react-router'
-import { AudioLines, Building2, FlaskConical, Settings, ShieldCheck } from 'lucide-react'
+import { AudioLines, Building2, Diamond, FlaskConical, Settings, ShieldCheck } from 'lucide-react'
 import { FOCUS_RING, ROW_CHOSEN, ROW_ITEM, Tooltip } from '@agenthix/ui/primitives'
 import type { NavIcon } from './NavItem'
 import { PLACE_ICONS } from './placeIcons'
@@ -18,9 +18,9 @@ const within = (pathname: string, prefix: string) => pathname === prefix || path
 export const WORKROOMS_HREF = '/workrooms'
 
 /**
- * The app's eleven places in three groups (D20), the rail on a wide screen and the main drawer on a phone: where a person
- * starts and talks; the organisation's work; who does the work and what they can use. Boards, Your tasks, Workspaces,
- * Routines and Workrooms are lists across every project; inside a project its own menu says where the person is.
+ * The app's twelve places in three groups (D20), the rail on a wide screen and the main drawer on a phone: where a person
+ * starts and talks; the organisation's work; who does the work and what they can use. Boards, Your tasks, Your artefacts,
+ * Workspaces, Routines and Workrooms are lists across every project; inside a project its own menu says where the person is.
  */
 export const MAIN_GROUPS: MainLink[][] = [
   [
@@ -32,6 +32,8 @@ export const MAIN_GROUPS: MainLink[][] = [
     { to: '/projects', label: 'Projects', icon: PLACE_ICONS.projects, active: (p) => p === '/projects' },
     { to: '/boards', label: 'Boards', icon: PLACE_ICONS.boards, active: (p) => p === '/boards' },
     { to: '/tasks', label: 'Your tasks', icon: PLACE_ICONS.tasks, active: (p) => within(p, '/tasks') },
+    // Your artefacts (artefacts spec section 6): beside Your tasks.
+    { to: '/artefacts', label: 'Your artefacts', icon: Diamond, active: (p) => within(p, '/artefacts') },
     { to: '/workspaces', label: 'Workspaces', icon: PLACE_ICONS.workspaces, active: (p) => p === '/workspaces' },
     { to: '/routines', label: 'Routines', icon: PLACE_ICONS.routines, active: (p) => p === '/routines' },
     { to: WORKROOMS_HREF, label: 'Workrooms', icon: PLACE_ICONS.workrooms, active: (p) => within(p, '/workrooms') },

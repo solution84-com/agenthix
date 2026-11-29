@@ -157,11 +157,7 @@ async function seedTaskExtras(c: SeedContext, o: SeedOrganisation) {
       })),
     })
   }
-  for (const a of o.attachments) {
-    await db.taskAttachment.create({
-      data: { taskId: idFor(ids.tasks, a.task, 'task'), uuid: a.uuid, fileName: a.fileName, fileSizeBytes: a.sizeBytes, createdAt: c.at(a.at) },
-    })
-  }
+  // The sample's task attachments are not seeded: a task's files are its folder on the site (adr-0204).
   for (const r of o.routines) {
     const common = { onBehalfOfUserId: idFor(ids.people, r.person, 'person'), agentId: idFor(ids.agents, r.agent, 'agent') }
     await db.routine.create({

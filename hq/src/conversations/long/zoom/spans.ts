@@ -11,6 +11,8 @@ export interface SegmentRecord {
   lastAt: string
   brief: string
   summary: string
+  /** The part whose messages it folds: a channel, or null (absent) for the main conversation. */
+  channelId?: string | null
 }
 
 export const spanOf = (s: Pick<SegmentRecord, 'firstSeq' | 'lastSeq' | 'firstAt' | 'lastAt'>) => ({

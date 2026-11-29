@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { taskStateWords, type TaskStateInput } from '../taskStateWords'
+import { taskStateWords, WAITING_FOR_ANSWER_REASON, type TaskStateInput } from '../taskStateWords'
 
 const now = new Date('2026-11-06T10:00:00Z')
 const base: TaskStateInput = { runState: 'RUN_NONE', done: false }
@@ -25,6 +25,12 @@ describe("a task's state, in T1's one set of words", () => {
       kind: 'waiting', text: 'Waiting · needs Sam Okafor’s okay', tone: 'muted', nextStep: null,
     })
     expect(say({ waitsOn: { what: 'answer', who: { name: 'Sam Okafor' } } }).text).toBe('Waiting · needs Sam Okafor’s answer')
+  })
+
+  it('says Waiting, never Failed, while its run waits for another agent’s answer, with no next step: the answer wakes it', () => {
+    expect(say({ runState: 'RUN_BLOCKED', runStateReason: WAITING_FOR_ANSWER_REASON })).toMatchObject({
+      kind: 'waiting', text: 'Waiting · for another agent’s answer', tone: 'muted', fullReason: null, nextStep: null, nextStepLabel: null,
+    })
   })
 
   it('says Failed with a short reason, the full one beside it, and Run again', () => {

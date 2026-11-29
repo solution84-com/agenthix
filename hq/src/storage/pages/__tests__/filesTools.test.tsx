@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-/** The Files tools on screen (every screen reviewed spec §3): Files, Artefacts and Workspaces. */
+/** The Files tools on screen (every screen reviewed spec §3): Files and Workspaces. */
 import React from 'react'
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach, onTestFinished } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import {
   address, setAddress, data, ok, failed, siteDown, NOW_ISO, opened, readyAnswer, relayServing,
@@ -36,6 +36,8 @@ vi.mock('react-router', async () => {
 })
 vi.mock('../filesToolData', async () => (await import('./filesToolsTestKit')).data)
 vi.mock('wasp/client/operations', async () => (await import('./filesToolsTestKit')).opened)
+// Who may work is the projects' read.
+vi.mock('../../../shared/hooks/useMayWork', () => ({ useMayWork: () => true }))
 vi.mock('../BackupLine', () => ({ BackupLine: () => <div data-testid="backup" />, repoName: (u: string) => u.replace('https://github.com/', '') }))
 vi.mock('../GitLine', () => ({ GitLine: ({ target }: { target: { ownerId: string; workspaceId?: string } }) => <div data-testid="git">git line {target.ownerId}{target.workspaceId ?? ''}</div> }))
 vi.mock('../WorkspaceView', () => ({ WorkspaceView: ({ workspaceId, connecting }: { workspaceId: string; connecting: boolean }) => <div>workspace {workspaceId}{connecting ? ' connecting' : ''}</div> }))
@@ -43,7 +45,7 @@ vi.mock('../NewWorkspaceForm', () => ({ NewWorkspaceForm: () => <div>new workspa
 vi.mock('../../../shared/components/NoExecutionSiteNotice', () => ({ NoExecutionSiteNotice: () => null, useNoExecutionSite: () => false }))
 
 import { FilesTool } from '../FilesTool'
-import { ArtefactsTool } from '../ArtefactsTool'
+import { readViewerTarget } from '../viewer/viewerAddress'
 import { WorkspacesTool } from '../WorkspacesTool'
 
 const owner = { ownerType: 'project' as const, ownerId: 'p1' }
@@ -54,7 +56,6 @@ beforeEach(() => {
   vi.clearAllMocks()
   setAddress('tool=files')
   data.useFolder.mockReturnValue(ok([]))
-  data.useArtefacts.mockReturnValue(ok([]))
   opened.openFile.mockResolvedValue(readyAnswer('ROADMAP.md', 'markdown', ROADMAP.length))
   relayServing(ROADMAP)
   data.useWorkspaces.mockReturnValue({ workspaces: [], unanswered: [], isLoading: false, read: READ })
@@ -95,10 +96,10 @@ describe('the Files tool @SC-1929', () => {
     expect(screen.getByText('No files match “zzz”.')).toBeTruthy()
   })
 
-  it('offers no upload and no “Start session here”', () => {
+  it('offers Upload into the folder shown, and no “Start session here”', () => {
     data.useFolder.mockReturnValue(ok(files))
     render(<FilesTool owner={owner} />)
-    expect(screen.queryByText(/upload/i)).toBeNull()
+    expect(screen.getByRole('button', { name: 'Upload' })).toBeTruthy()
     expect(screen.queryByText(/start session here/i)).toBeNull()
   })
 
@@ -151,6 +152,22 @@ describe('the Files tool @SC-1929', () => {
     expect(address.params.get('file')).toBeNull()
   })
 
+  it('shows Comments · n on the open file, which opens it full screen in Comments mode (comments spec section 6)', async () => {
+    data.useFolder.mockReturnValue(ok(files))
+    const before = opened.useQuery.getMockImplementation()!
+    onTestFinished(() => { opened.useQuery.mockImplementation(before) })
+    opened.useQuery.mockImplementation(((op: string) => (op === 'getFileComments'
+      ? { data: { open: [{ id: 'c1' }, { id: 'c2' }], resolved: [] }, isLoading: false, error: null }
+      : { data: { files: [], truncated: false }, isLoading: false, error: null })) as never)
+    render(<FilesTool owner={owner} />)
+    fireEvent.click(screen.getByText('ROADMAP.md'))
+    await screen.findByRole('heading', { name: 'Roadmap' })
+    fireEvent.click(screen.getByTestId('file-frame-comments'))
+    expect(screen.getByTestId('file-frame-comments').textContent).toBe('Comments · 2')
+    const target = readViewerTarget(JSON.parse(atob(address.params.get('open')!.replace(/-/g, '+').replace(/_/g, '/'))))
+    expect(target).toMatchObject({ kind: 'file', ref: { space: 'place', loc, path: 'ROADMAP.md' }, panel: 'comments' })
+  })
+
 })
 
 describe('the Files tool, wide', () => {
@@ -182,55 +199,6 @@ describe('the Files tool, wide', () => {
     data.useFolder.mockReturnValue(ok([{ name: 'ROADMAP.md', modifiedAt: NOW_ISO(0) }]))
     render(<FilesTool owner={owner} />)
     expect(screen.getByText('Select a file to read it.')).toBeTruthy()
-  })
-})
-
-describe('the Artefacts tool', () => {
-  const artefacts = [
-    { name: 'Old story.md', size: 11 * 1024, modifiedAt: NOW_ISO(20) },
-    { name: 'Hero options.png', size: 1_258_291, modifiedAt: NOW_ISO(0, 9) },
-    { name: 'Pricing options.pdf', size: 220 * 1024, modifiedAt: NOW_ISO(2) },
-  ]
-
-  it('says what artefacts are and how to keep one', () => {
-    render(<ArtefactsTool owner={owner} />)
-    expect(screen.getByText(/Keep one by asking an agent to move it into Files/)).toBeTruthy()
-  })
-
-  it('groups newest first under Today, This week and Older with kind and size', () => {
-    data.useArtefacts.mockReturnValue(ok(artefacts))
-    render(<ArtefactsTool owner={owner} />)
-    const groups = screen.getAllByRole('region').map(g => [g.getAttribute('aria-label'), g.textContent])
-    expect(groups.map(g => g[0])).toEqual(['Today', 'This week', 'Older'])
-    expect(groups[0][1]).toContain('Hero options.png')
-    expect(groups[0][1]).toContain('Image · 1.2 MB')
-    expect(groups[1][1]).toContain('PDF · 220 KB')
-    expect(groups[2][1]).toContain('Old story.md')
-  })
-
-  it('opens one in the same frame, through the open action, and a link’s address opens it directly', async () => {
-    data.useArtefacts.mockReturnValue(ok(artefacts))
-    opened.openFile.mockResolvedValue(readyAnswer('Pricing options.pdf', 'pdf', 220 * 1024, 'application/pdf'))
-    const { unmount } = render(<ArtefactsTool owner={owner} />)
-    fireEvent.click(screen.getByText('Pricing options.pdf'))
-    expect(address.params.get('artefact')).toBe('Pricing options.pdf')
-    expect(opened.openFile).toHaveBeenCalledWith({ file: { space: 'artefact', owner, name: 'Pricing options.pdf' } })
-    expect(await screen.findByTitle('Pricing options.pdf')).toBeTruthy()
-    unmount()
-    setAddress('tool=artefacts&artefact=Hero%20options.png')
-    render(<ArtefactsTool owner={owner} />)
-    expect(screen.getByRole('button', { name: /Artefacts/ })).toBeTruthy()
-  })
-
-  it('says nothing is known when the list cannot be read yet, never "No artefacts yet"', () => {
-    const read = failed(new Error('Network Error'))
-    data.useArtefacts.mockReturnValue(read)
-    render(<ArtefactsTool owner={owner} />)
-    expect(screen.queryByRole('dialog')).toBeNull()
-    expect(screen.getByRole('status').textContent).toContain('The artefacts could not be read')
-    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
-    expect(read.refetch).toHaveBeenCalled()
-    expect(screen.queryByText(/No artefacts yet/)).toBeNull()
   })
 })
 

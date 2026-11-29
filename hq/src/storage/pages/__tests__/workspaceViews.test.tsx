@@ -22,7 +22,7 @@ vi.mock('wasp/client/operations', () => ({
   useAction: (name: string) => (actions[name] ??= vi.fn()),
   getWorkspace: 'getWorkspace', getRepoState: 'getRepoState', deleteWorkspace: 'deleteWorkspace', disconnectRepo: 'disconnectRepo',
   createWorkspace: 'createWorkspace', connectRepo: 'connectRepo', setWorkspaceAllowedTools: 'setWorkspaceAllowedTools',
-  getWorkspaceRemoval: 'getWorkspaceRemoval',
+  getWorkspaceRemoval: 'getWorkspaceRemoval', getProjects: 'getProjects',
 }))
 vi.mock('react-router', () => ({ useSearchParams: () => [new URLSearchParams(), vi.fn()] }))
 vi.mock('../../../github/connect/ConnectRepoFlow', () => ({ ConnectRepoFlow: ({ target, defaultName, onCancel }: { target: { workspaceId: string }; defaultName: string; onCancel: () => void }) => <div>connect flow {target.workspaceId} {defaultName}<button type="button" onClick={onCancel}>Cancel</button></div> }))
@@ -128,6 +128,28 @@ describe('a workspace opened @SC-1929', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(screen.getByText('The workspace could not be read')).toBeTruthy()
     expect(screen.queryByText('Loading…')).toBeNull()
+  })
+})
+
+describe('Upload in a workspace\'s files', () => {
+  const standing = (myRole: string) => {
+    useQuery.mockImplementation((op: string) => (
+      op === 'getProjects' ? { data: [{ id: 'p1', key: 'AGX', isMember: true, myRole }], error: null } : { data: ws, error: null }))
+  }
+
+  it('is offered to a Member, into the top of the workspace', () => {
+    standing('MEMBER')
+    render(<WorkspaceView workspaceId="w1" siteLabel={null} connecting={false} onBack={vi.fn()} />)
+    expect(screen.getByRole('button', { name: 'Upload' })).toBeTruthy()
+    expect(screen.getByTestId('upload-drop').contains(screen.getByText('folder tree'))).toBe(true)
+  })
+
+  it('is absent for a Viewer, whose drop says why nothing was uploaded', () => {
+    standing('VIEWER')
+    render(<WorkspaceView workspaceId="w1" siteLabel={null} connecting={false} onBack={vi.fn()} />)
+    expect(screen.queryByRole('button', { name: 'Upload' })).toBeNull()
+    fireEvent.drop(screen.getByTestId('upload-drop'), { dataTransfer: { types: ['Files'], files: [new File(['x'], 'a.txt')] } })
+    expect(screen.getByTestId('attention-text').textContent).toMatch(/You can only read this folder/)
   })
 })
 

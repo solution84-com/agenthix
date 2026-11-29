@@ -26,6 +26,11 @@ describe("start_work's description @SC-960 @SC-968", () => {
     expect(text).not.toMatch(/say in one short line/)
   })
 
+  it("names where work runs when the person names no place, the conversation's home for them, only when given", () => {
+    expect(describeStartWork({ admitted: [personal, shop], defaultKey: 'SHOP' })).toContain('When the person names no place, the work is in SHOP.')
+    expect(describeStartWork({ admitted: [personal, shop] })).not.toMatch(/names no place/)
+  })
+
   it('makes the work its own, never a job that comes back', () => {
     const text = describeStartWork({ admitted: [personal] })
     expect(text).toMatch(/Do work yourself in the background/)
@@ -45,6 +50,13 @@ describe("start_work's description @SC-960 @SC-968", () => {
     expect(text).toMatch(/still call start_work there/)
     expect(text).toMatch(/you tell the person in this reply/)
     expect(text).not.toMatch(/Say so when the person asks/)
+  })
+
+  it('has a page, a document, a diagram or a table of options briefed as an artefact, and code work and a named file left as they are', () => {
+    const text = describeStartWork({ admitted: [personal] })
+    expect(text).toMatch(/A page, a document, a diagram or a table of options for the person to look at is made as an artefact/)
+    expect(text).toMatch(/say "as an artefact" in the brief, never "save it in Files"/)
+    expect(text).toMatch(/Code work and a file asked for by name stay as they are\./)
   })
 
   it('says nothing of unassigned projects when there are none', () => {

@@ -13,7 +13,9 @@ vi.mock('wasp/server', () => {
   return { HttpError, prisma: { conversation: { findUnique: vi.fn(async () => null) }, conversationMessage: { findFirst: vi.fn(async () => null) } } }
 })
 vi.mock('../../readingRule', () => ({ requireConversationSpeaker: vi.fn() }))
-vi.mock('../holder', () => ({ releaseVoice: vi.fn(async () => null), takeVoice: vi.fn(), clearVoiceHolders: vi.fn(async () => []) }))
+// The home's speech access is its own test (voiceInHome.test.ts): here every speaker may use it.
+vi.mock('../homeVoice', () => ({ NOT_VOICED_HERE: 'not here', mayUseHomeVoice: async () => true }))
+vi.mock('../holder', () => ({ severalPeopleIn: vi.fn(async () => false), releaseVoice: vi.fn(async () => null), takeVoice: vi.fn(), clearVoiceHolders: vi.fn(async () => []) }))
 vi.mock('../speech', () => ({ toRoom: vi.fn(), toSockets: vi.fn(), sessionDeps: vi.fn(), agentVoice: vi.fn() }))
 vi.mock('../../coordinator/scheduler', () => ({ scheduleConversation: vi.fn(), stopRunningTurn: vi.fn() }))
 vi.mock('../../coordinator/liveTurns', () => ({ liveTurn: vi.fn(() => ({ turnId: 't1' })), stopLive: vi.fn() }))
@@ -28,7 +30,7 @@ vi.mock('../../conversationQueries', () => ({ accessState: vi.fn() }))
 vi.mock('../../../voice/speechScope', () => ({ scopeOfConversation: vi.fn() }))
 vi.mock('../phrases', () => ({ phraseClips: vi.fn() }))
 vi.mock('../listening', () => ({ listeningStarted: vi.fn(), listeningEnded: vi.fn(), listening: { listen: vi.fn(), played: vi.fn() } }))
-vi.mock('../availability', () => ({ loadVoiceFacts: vi.fn(), inUse: vi.fn(), voiceRefusal: vi.fn(), voiceStartedAt: vi.fn() }))
+vi.mock('../availability', () => ({ VOICE_CALL: 'voice call', loadVoiceFacts: vi.fn(), inUse: vi.fn(), voiceRefusal: vi.fn(), voiceStartedAt: vi.fn() }))
 vi.mock('../../../sessions/transcriptAuthors', () => ({ personName: vi.fn() }))
 
 import { HttpError } from 'wasp/server'
@@ -73,7 +75,7 @@ beforeEach(() => {
   resetVoiceSessions()
 })
 
-describe('every voice action that writes or steers checks the speaking rule again', () => {
+describe('every voice action that writes or steers checks the speaking rule again @SC-2287', () => {
   it('a holder made a Viewer cannot stop a reply by speaking over it: voice ends and they are told why', async () => {
     hold('c1', 'u1')
     rule({ 'c1/u1': 'refused' })

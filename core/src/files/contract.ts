@@ -10,6 +10,11 @@ export interface FileFacts {
   size: number
   /** `fileVersion` of the file when it was opened. */
   version: string
+  /**
+   * `sha256:` and the SHA-256 of the file's content when it was opened, where its holder gives one (a site from 1.3,
+   * an artefact's or attachment's record): what a comment's part is pinned to.
+   */
+  fingerprint?: string
   contentType: string
   kind: FileKind
   /** For `code` only. */

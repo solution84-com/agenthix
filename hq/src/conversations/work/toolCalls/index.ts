@@ -5,5 +5,8 @@
 import type { ConversationTool } from '../../contract'
 import { answerApprovalTool, cancelOperationTool } from './leadTools'
 
-export const toolCallTools: ConversationTool[] = [answerApprovalTool, cancelOperationTool]
+/** Built when asked, not when this module loads: see work/workers/index.ts. */
+export function toolCallTools(): ConversationTool[] {
+  return [answerApprovalTool, cancelOperationTool]
+}
 export { toolCallOwner } from './owner'

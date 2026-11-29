@@ -13,7 +13,7 @@ function m(seq: number, role: 'PERSON' | 'AGENT' | 'PLATFORM', kind: string, bod
   } as ConversationMessageView
 }
 
-describe('systemParts @SC-980', () => {
+describe('systemParts @SC-980 @SC-2285', () => {
   it('puts the base instructions first and one breakpoint after the last part', () => {
     const parts = systemParts({ agentName: 'Kernel', agentRole: null, placeLabel: 'their own space', agentInstructions: 'Be brief.', orgInstructions: null })
     expect(parts[0]!.text).toMatch(/^You are Kernel/)
@@ -37,26 +37,29 @@ describe('a message that picked a skill', () => {
 describe('a message with photos and files @SC-947', () => {
   const shot = { name: 'shot.png', kind: 'image', mime: 'image/png', size: 9 }
   const notes = { name: 'notes.md', kind: 'file', mime: 'text/markdown', size: 9 }
+  const A = '20261124T101200456Z-00000001'
+  const B = '20261124T101200456Z-00000002'
+  const files = (...pairs: [string, typeof shot][]) => ({ attachments: pairs.map(([id]) => ({ id })), shared: pairs.map(([, f]) => f) })
 
-  it('names each file where it is kept, so the agent can open it, and keeps the entries a turn reads pictures from', () => {
-    const { messages } = leadMessages([m(1, 'PERSON', 'TEXT', { text: 'see this', shared: [shot, notes] }, { turnId: null })], ['m1'])
+  it('names each attachment by id and name, so the agent can ask for it, and keeps the entries a turn reads pictures from', () => {
+    const { messages } = leadMessages([m(1, 'PERSON', 'TEXT', { text: 'see this', ...files([A, shot], [B, notes]) }, { turnId: null })], ['m1'])
     expect(messages[0]).toEqual({
       role: 'user',
-      content: "see this\n\n[Shared with this message, in the place's files: files/Shared in conversations/shot.png (a picture), files/Shared in conversations/notes.md]",
-      shared: [{ messageId: 'm1', name: 'shot.png', kind: 'image' }, { messageId: 'm1', name: 'notes.md', kind: 'file' }],
+      content: `see this\n\n[Added to this message: attachment ${A}: shot.png, a picture; attachment ${B}: notes.md, a file]`,
+      shared: [{ messageId: 'm1', name: 'shot.png', kind: 'image', attachmentId: A }, { messageId: 'm1', name: 'notes.md', kind: 'file', attachmentId: B }],
     })
   })
 
   it('reads a message of files alone as the note, and keeps every message\'s files when a run of them joins', () => {
     const history = [
-      m(1, 'PERSON', 'TEXT', { text: '', shared: [shot] }, { turnId: null }),
-      m(2, 'PERSON', 'TEXT', { text: 'and this', shared: [notes] }, { turnId: null }),
+      m(1, 'PERSON', 'TEXT', { text: '', ...files([A, shot]) }, { turnId: null }),
+      m(2, 'PERSON', 'TEXT', { text: 'and this', ...files([B, notes]) }, { turnId: null }),
     ]
     const { messages } = leadMessages(history, ['m1', 'm2'])
     expect(messages).toHaveLength(1)
-    expect((messages[0] as { content: string }).content).toMatch(/^\[Shared with this message/)
+    expect((messages[0] as { content: string }).content).toMatch(/^\[Added to this message/)
     expect((messages[0] as { shared: unknown[] }).shared).toEqual([
-      { messageId: 'm1', name: 'shot.png', kind: 'image' }, { messageId: 'm2', name: 'notes.md', kind: 'file' },
+      { messageId: 'm1', name: 'shot.png', kind: 'image', attachmentId: A }, { messageId: 'm2', name: 'notes.md', kind: 'file', attachmentId: B },
     ])
   })
 
@@ -64,16 +67,16 @@ describe('a message with photos and files @SC-947', () => {
     const { messages } = contextFrom({
       instructions: { agentName: 'Kernel', agentRole: null, placeLabel: 'their own space', agentInstructions: null, orgInstructions: null },
       segments: [], awaiting: new Set(), turn: { trigger: 'MESSAGE', inputIds: ['m1'] }, memory: 'MEMORY BLOCK', places: null,
-      history: [m(1, 'PERSON', 'TEXT', { text: 'see this', shared: [shot] }, { turnId: null })],
+      history: [m(1, 'PERSON', 'TEXT', { text: 'see this', ...files([A, shot]) }, { turnId: null })],
       listening: { trailedOff: false, wentOnAfter: null },
     })
     expect(messages).toHaveLength(1)
     expect((messages[0] as { content: string }).content).toMatch(/MEMORY BLOCK$/)
-    expect(messages[0]).toMatchObject({ shared: [{ messageId: 'm1', name: 'shot.png', kind: 'image' }] })
+    expect(messages[0]).toMatchObject({ shared: [{ messageId: 'm1', name: 'shot.png', kind: 'image', attachmentId: A }] })
   })
 
   it('leaves out an entry that is not one', () => {
-    const { messages } = leadMessages([m(1, 'PERSON', 'TEXT', { text: 'hi', shared: [{ ...shot, name: '../x.png' }] }, { turnId: null })], ['m1'])
+    const { messages } = leadMessages([m(1, 'PERSON', 'TEXT', { text: 'hi', attachments: [{ id: '../x' }], shared: [shot] }, { turnId: null })], ['m1'])
     expect(messages[0]).toEqual({ role: 'user', content: 'hi' })
   })
 })
@@ -186,5 +189,19 @@ describe('leadMessages @SC-980', () => {
       role: 'assistant',
       content: "I'm listing your space now.\n\n[Record: started \"List every file\" · your space]\n[Record: set \"WAL-4 Morning check\" to start Sun 18 Oct, 9:00]\n\n[Record: started \"List every file\" · your space]",
     })
+  })
+})
+
+describe('what the window gave the model (adr-0206)', () => {
+  it('names the messages it read, and none it left out, so the reply carries only their places', () => {
+    const history = [
+      m(1, 'PERSON', 'TEXT', { text: 'check refunds' }),
+      m(2, 'PLATFORM', 'RESULT', { title: 'Refunds', summary: 'All fine', state: 'COMPLETED' }),
+      m(3, 'PLATFORM', 'VOICE_STARTED', { byUserId: 'u1' }),
+      m(4, 'PERSON', 'TEXT', { text: 'waiting for another turn' }, { turnId: null }),
+      m(5, 'PERSON', 'TEXT', { text: 'and now?' }, { turnId: null }),
+      m(6, 'PERSON', 'TEXT', { text: 'after the input' }, { turnId: null }),
+    ]
+    expect(leadMessages(history, ['m5']).readIds).toEqual(['m1', 'm2', 'm5'])
   })
 })

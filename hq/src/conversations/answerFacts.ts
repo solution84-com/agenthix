@@ -4,6 +4,7 @@
  */
 import { HttpError, prisma } from 'wasp/server'
 import { requireConversationReader } from './readingRule'
+import { maySeeRecord } from './members/reading'
 import { providerStore } from '../providers/store'
 import { modelLabel } from '../routing/modelKeys'
 
@@ -45,6 +46,9 @@ export const getAnswerFacts = async (args: { conversationId: string; turnId: str
     : null
   // An answer with no record of its turn (sample data, or written before turns were recorded) has nothing to show.
   if (!turn) return null
+  // The one reading rule: the facts of an answer this person may not see are not theirs either.
+  const answers = await prisma.conversationMessage.findMany({ where: { conversationId: ref.id, turnId: turn.id, role: 'AGENT' }, select: { sourcePlaces: true, channelId: true } })
+  for (const answer of answers) if (!(await maySeeRecord(ref.id, answer, context.user.id))) return null
   const provider = turn.providerId && turn.model ? await providerStore().byId(turn.providerId).catch(() => null) : null
   return answerFactsOf(turn, provider && turn.model ? modelLabel(provider.vendor, turn.model) : null)
 }

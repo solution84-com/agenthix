@@ -32,6 +32,17 @@ const STATE_WORDS: Partial<Record<OperationStateValue, string>> = {
 }
 export const stateWord = (state: OperationStateValue): string => STATE_WORDS[state] ?? ''
 
+/**
+ * The card's line for a finished piece of work. A run that stated its result (set_result) leads with it. One that did
+ * not has its whole text as the summary, opening with what it meant to do ("I'll find the tools and make the page.")
+ * and ending with what it made, so the line is from its last paragraph.
+ */
+export function resultCardLine(summary: string, stated: boolean | undefined, outcome: string): string {
+  if (stated !== false || outcome !== 'completed') return cardSummaryLine(summary)
+  const paragraphs = summary.trim().split(/\n[ \t]*\n/).filter((p) => plainText(p) !== '')
+  return cardSummaryLine(paragraphs[paragraphs.length - 1] ?? summary)
+}
+
 /** A result's one line as its card shows it: its first line of prose — past any heading — without its markdown. */
 export function cardSummaryLine(text: string, max = 160): string {
   const lines = text.split('\n')

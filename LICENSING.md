@@ -70,9 +70,10 @@ For anything else — a commercial licence, or a use you are unsure about — as
   tests use bundles copied unchanged from
   [sigstore/sigstore-conformance](https://github.com/sigstore/sigstore-conformance) (Apache License 2.0), whose
   source and commit are recorded beside them (`hq/src/assets/signing/__tests__/fixtures/README.md`).
-- **HQ draws pictures with [sharp](https://github.com/lovell/sharp)** (Apache License 2.0), which carries
-  [libvips](https://github.com/libvips/libvips) (LGPL-3.0-or-later) as a separate, replaceable library. HQ uses them
-  to render avatars and covers, and to re-encode every uploaded picture.
+- **HQ and the Execution Site draw pictures with [sharp](https://github.com/lovell/sharp)** (Apache License 2.0),
+  which carries [libvips](https://github.com/libvips/libvips) (LGPL-3.0-or-later) as a separate, replaceable library.
+  HQ uses them to render avatars and covers, and to re-encode every uploaded picture. The Execution Site uses them to
+  cut the part of an image that a comment is on, for the model that answers it.
 - **HQ's generated avatars use [DiceBear](https://github.com/dicebear/dicebear)**: `@dicebear/core` and fourteen of its
   style packages, whose code is under the MIT licence. Each style's artwork is public domain (CC0 1.0) or MIT, and
   HQ offers no style that needs a credit where a picture is shown. The illustrators are credited here:

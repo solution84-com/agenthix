@@ -13,6 +13,8 @@ import { ADMIN, SERVER_URL } from './auth'
 export const STAND_IN_PORT = Number(process.env.E2E_STAND_IN_PORT)
 export const STAND_IN_URL = `http://127.0.0.1:${STAND_IN_PORT}/v1`
 export const REPLY = 'The stand-in model answers.'
+/** Words a message carries to have the reply streamed a word at a time, with time between (stand-in-model.mjs). */
+export const SLOWLY = 'stand-in: slowly'
 
 export const STAND_IN_MODEL = 'stand-in'
 /** A made-up key: the stand-in accepts any. */

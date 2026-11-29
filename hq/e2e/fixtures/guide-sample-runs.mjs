@@ -174,6 +174,7 @@ export async function seedRuns({ hq, site, ago, people, agents, projects, tasks,
       data: {
         home: inProject ? 'PROJECT' : 'PERSON', projectId: inProject ? projects.WEB.id : null,
         openedById: sam.id, agentId: agent.id, title, lastSeq: 2, lastMessageAt: answeredAt, createdAt: askedAt,
+        members: { create: { personId: sam.id, role: 'ADMIN', addedById: sam.id, joinedAt: askedAt } },
         messages: {
           create: [
             { seq: 1, role: 'PERSON', kind: 'TEXT', authorId: sam.id, turnId, body: sealed(ask), createdAt: askedAt },

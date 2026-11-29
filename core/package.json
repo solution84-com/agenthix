@@ -22,6 +22,10 @@
       "types": "./dist/files/pdfViewer.d.ts",
       "default": "./dist/files/pdfViewer.js"
     },
+    "./diagram-viewer": {
+      "types": "./dist/files/diagramViewer.d.ts",
+      "default": "./dist/files/diagramViewer.js"
+    },
     "./file-tools": {
       "types": "./dist/fileTools/index.d.ts",
       "default": "./dist/fileTools/index.js"
@@ -29,6 +33,10 @@
     "./cloud-crypto": {
       "types": "./dist/cloud/crypto/index.d.ts",
       "default": "./dist/cloud/crypto/index.js"
+    },
+    "./sealed-files": {
+      "types": "./dist/files/sealed/index.d.ts",
+      "default": "./dist/files/sealed/index.js"
     },
     "./testing": {
       "types": "./dist/testing/index.d.ts",

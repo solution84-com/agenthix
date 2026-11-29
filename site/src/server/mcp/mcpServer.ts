@@ -158,6 +158,7 @@ export function createMcpServer(opts: CreateMcpServerOptions): McpServer {
         ? await callHqData(name, sent, opts.capabilityJwt, { waitingForApproval: true })
         : await callHqData(name, sent, opts.capabilityJwt)
       if (turn && name === SYSTEM_MCP_TOOLS.RUN.SET_RESULT) turn.resultStated = true
+      if (turn && name === SYSTEM_MCP_TOOLS.RUN.ASK_AGENT) turn.askedAgent = true
       return tool.textResult ? mcpText(result) : mcpOk(result)
     } catch (e) {
       if (e instanceof HqDataError) return mcpError(e.message)

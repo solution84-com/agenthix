@@ -12,6 +12,7 @@ import type { MemoryPrincipal, MemoryService, RecalledItem } from '../../memory/
 import { memoryService, MemoryRefused } from '../../memory/memoryService'
 import { memoryPrincipalOf, requireMayWrite } from '../../memory/principal'
 import { NO_PERSON_REFUSAL } from '../../memory/scopes'
+import { noteHeldMemory } from '../../conversations/memory/heldMemoryMark'
 import { ControlPlaneError, type CallerContext } from './types'
 
 /** @deprecated since the memory scope change (ADR-0188): read and ignored; hq sets a memory's scope. */
@@ -116,6 +117,8 @@ export async function recallOp(ctx: CallerContext, args: RecallArgs): Promise<{ 
   const principal = await memoryPrincipalOf(ctx, 'recall')
   requirePerson(principal)
   const { items, cut } = await recallFor(service, principal, request)
+  // A worker that recalled something holds it in its session: marked, so a later join can withdraw it.
+  if (ctx.kind === 'run' && ctx.claims.sessionId && items.length > 0) await noteHeldMemory(ctx.claims.sessionId)
   await service.recordOutcomes(items.map(item => ({
     itemId: item.itemId,
     kind: 'RECALLED' as const,

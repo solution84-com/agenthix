@@ -12,6 +12,8 @@ import type { ResolvedAccess, TurnUsage } from '../../contract'
 import { appendMessageIn } from '../../store/messages'
 import { leadAgentId } from '../../taskThread/lead'
 import type { ConversationEvents } from '../../coordinator/events'
+import { everyPlaceOf } from '../../coordinator/contextPlaces'
+import { othersReadPart, partFilterOf } from '../../members/parts'
 
 export interface LightTurn {
   conversationId: string
@@ -25,6 +27,8 @@ export interface LightTurn {
 }
 
 export async function recordLightTurn(turn: LightTurn, events: Pick<ConversationEvents, 'message' | 'turn'>, now: Date = new Date()): Promise<string> {
+  // The light model was given the main part as its readers may all read it (reads.ts); its reply carries those places.
+  const part = await partFilterOf(turn.conversationId)
   const written = await prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM "Conversation" WHERE id = ${turn.conversationId} FOR UPDATE`
     const row = await tx.conversation.findUniqueOrThrow({
@@ -51,8 +55,11 @@ export async function recordLightTurn(turn: LightTurn, events: Pick<Conversation
       conversationId: turn.conversationId, role: 'PERSON', kind: 'TEXT', body: { text: turn.message }, authorId: turn.holderId,
       clientMessageId: randomUUID(), turnId, spoken: row.voiceHolderId === turn.holderId,
     })
+    // What the light model read is the voice recap, drawn from the whole conversation: its reply carries every place
+    // the conversation's records came from (adr-0206).
     const agent = await appendMessageIn(tx, {
       conversationId: turn.conversationId, role: 'AGENT', kind: 'TEXT', body: { text: turn.agentText }, agentId, turnId,
+      alsoFrom: await everyPlaceOf(tx, turn.conversationId, othersReadPart(part) ? part : undefined),
     })
     return { turnId, messages: [person.message, agent.message] as ConversationMessageView[] }
   })

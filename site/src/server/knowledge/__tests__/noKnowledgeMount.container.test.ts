@@ -1,7 +1,8 @@
 /**
  * No run mounts knowledge (agent knowledge spec, part 6, V7; part 4, B1): a run's container, started with the site's
- * own mounts and `docker run` arguments for a project and for a person, has no bind reaching the knowledge store
- * (`{storage}/knowledge/…`), and nothing inside it reads a page's text. A run reaches knowledge only through the
+ * own mounts and `docker run` arguments for a project and for a person, has no bind reaching any owner's knowledge
+ * (a place's `knowledge/` beside its `container/`, and the organisation's `{storage}/knowledge/org/…`), and nothing
+ * inside it reads a page's text. A run reaches knowledge only through the
  * knowledge tools, which ask hq.
  *
  * Run with `npm run test:container` from site/. Needs Docker and the agent image (AGENT_TEST_IMAGE,
@@ -22,7 +23,7 @@ import { buildContainerRunCommand } from '../../../agents/runtime/containerRunAr
 import { resolveAccessibleLocations, resolveBoundaryMount } from '../../../agents/runtime/locationResolver'
 import { prepareOpenCodeConfigMounts } from '../../../agents/runtime/openCodeConfigMounts'
 import type { AgentMounts, StorageBoundaryKey } from '../../../agents/runtime/containerTypes'
-import { knowledgePagesDir } from '../../storage/paths'
+import { getKnowledgeDir, knowledgePagesDir } from '../../storage/paths'
 import { writePage } from '../gate'
 import { page } from './knowledgeFixtures'
 
@@ -121,15 +122,17 @@ describe.skipIf(!available)('no run mounts knowledge (V7, B1) @SC-1384', () => {
     ["a person's run in their own storage", { scope: 'storage', ownerType: 'user', ownerId: PERSON.ownerId, mode: 'rw', runner: { kind: 'person', userId: PERSON.ownerId } }],
   ]
 
-  it.each(runners)('%s has no bind reaching the knowledge store, and reads no page from inside', async (_who, key) => {
+  it.each(runners)('%s has no bind reaching the knowledge store, and reads no page from inside @SC-2271', async (_who, key) => {
     const mounts = await startRunContainer(key)
     try {
-      const store = path.join(root, 'knowledge')
+      const stores = [PROJECT, PERSON, ORG].map(o => getKnowledgeDir(o.ownerType, o.ownerId))
       const binds = mountsOf()
       expect(binds.length).toBeGreaterThan(0)
       for (const { source } of binds) {
-        expect(within(store, source), `${source} holds the knowledge store`).toBe(false)
-        expect(within(source, store), `${source} is inside the knowledge store`).toBe(false)
+        for (const store of stores) {
+          expect(within(store, source), `${source} holds ${store}`).toBe(false)
+          expect(within(source, store), `${source} is inside ${store}`).toBe(false)
+        }
       }
 
       // The owner's folder is bound, so its files are read from inside: the search below can find a marker.

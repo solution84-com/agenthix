@@ -57,7 +57,7 @@
  * release is runCleanup.ts. What remains here is queueing, dedup, cancellation and
  * the order those pieces run in.
  */
-import { runOnBehalfOf, type RunCancelReason, type RunLimitKind, type RunLimits, type RunWaitingEvent } from '@agenthix/core'
+import { runOnBehalfOf, type RunCancelReason, type RunLimitKind, type RunLimits, type RunSteerParams, type RunSteerResult, type RunWaitingEvent } from '@agenthix/core'
 import { siteStream } from './SiteStreamEmitter'
 import { Logger } from '../../server/utils/logger'
 import type { RunEvent, RunOptions, RunOutcome } from './types'
@@ -81,6 +81,8 @@ import { ConversationClosedError } from './sessionExistenceCheck'
 import { siteCeilings } from './containerLimits'
 import { hostFigures } from '../../server/host/hostFigures'
 import { reportSkippedRunTitle } from './sessionTitleFrame'
+import { steerRun } from './runSteer'
+import { claudeProcessFor } from './claude/claudeProcesses'
 
 /**
  * The site-wide cap on runs executing at once. It protects the machine, not an
@@ -264,6 +266,11 @@ export class AgentEngine {
     }
     logger.info(`Run ${runId} withdrawn before it started.`)
     return true
+  }
+
+  /** A person's message into a task's run going here now (runSteer.ts). */
+  steerRun(params: RunSteerParams): Promise<RunSteerResult> {
+    return steerRun(params, { goingHere: runId => this.abortControllers.has(runId), processFor: claudeProcessFor })
   }
 
   /** The one way a running turn is stopped, whoever stops it: a person, a new message, or a run limit. */

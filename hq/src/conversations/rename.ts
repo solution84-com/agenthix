@@ -5,6 +5,7 @@
 import { HttpError, prisma } from 'wasp/server'
 import type { RenameConversationArgs } from '../shared/conversations/protocol'
 import { requireConversationSpeaker } from './readingRule'
+import { requireConversationAdmin } from './members/reading'
 
 export const TITLE_MAX_CHARS = 120
 
@@ -14,5 +15,6 @@ export const renameConversation = async (args: RenameConversationArgs, context: 
   if (!title) throw new HttpError(400, 'Give the conversation a name. Nothing was changed.')
   if (title.length > TITLE_MAX_CHARS) throw new HttpError(400, `A name is at most ${TITLE_MAX_CHARS} characters. Nothing was changed.`)
   const ref = await requireConversationSpeaker(args.conversationId, context.user.id)
+  await requireConversationAdmin(ref, context.user.id)
   await prisma.conversation.update({ where: { id: ref.id }, data: { title } })
 }

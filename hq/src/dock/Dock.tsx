@@ -4,6 +4,7 @@ import { useLocation } from 'react-router'
 import { useQuery, getConversation } from 'wasp/client/operations'
 import { CHAT_PATH } from '../chat/chatComposer'
 import { ConversationThread } from '../conversations/components/ConversationThread'
+import { TitleInTopBar } from '../conversations/components/ConversationHeader'
 import { CardPlaceContext } from '../agents/profile/cardPlace'
 import { VoiceBar } from '../shared/layouts/VoiceBar'
 import { dockShown, useDock, type DockDraft, type DockValue, type OpenConversation } from './DockContext'
@@ -19,7 +20,6 @@ import { useConversationInbox } from './useConversationInbox'
 import { useDockPlace } from './useDockPlace'
 import { useDockSize } from './dockSize'
 import { useMarkSeen, useMarkShownRead } from './useMarkShownRead'
-import { fileOpenAt } from './useOpenConversation'
 import { usePanelToggle } from './panelPlacement'
 
 /**
@@ -32,14 +32,13 @@ import { usePanelToggle } from './panelPlacement'
 export function Dock({ framed }: { framed: boolean }) {
   const dock = useDock()
   const size = useDockSize()
-  const { pathname, search } = useLocation()
-  const besideFile = fileOpenAt(search)
+  const { pathname } = useLocation()
   const [overlay, setOverlay] = useState<DockOverlay | null>(null)
   const [draftFromMenu, setDraftFromMenu] = useState(false)
   const shown = dockShown(dock)
   const toggle = usePanelToggle(shown ? dock : null)
   useToggleShortcut(shown, toggle)
-  useClickOutsideToPutAway(shown && slidesOver(dock.width, dock.position, besideFile) ? dock : null)
+  useClickOutsideToPutAway(shown && slidesOver(dock.width, dock.position) ? dock : null)
   // An overlay never outlives the page it was opened over, nor the draft its menu started.
   useEffect(() => { setOverlay(null) }, [pathname])
   useEffect(() => { if (!dock?.draft) setDraftFromMenu(false) }, [dock?.draft])
@@ -48,9 +47,10 @@ export function Dock({ framed }: { framed: boolean }) {
   const collapsed = dock.position === 'collapsed'
   const draggable = framed && resizable(dock.width, dock.position)
   const conversation = dock.open ?? dock.draft?.behind ?? null
-  // A new conversation started over an open one floats over it; with nothing open it fills the panel.
-  const draftInPanel = dock.draft && !dock.draft.behind ? dock.draft : null
-  const draftOver = dock.draft?.behind ? dock.draft : null
+  // A new conversation fills the panel, with Cancel (mock-up 06), the one open there kept mounted and hidden under it.
+  // On a phone, over an open conversation, it is a sheet of its own, with Back to the chat's menu.
+  const draftInPanel = dock.draft && (!dock.draft.behind || !narrow) ? dock.draft : null
+  const draftOver = dock.draft?.behind && narrow ? dock.draft : null
   return (
     <>
       <aside
@@ -59,7 +59,7 @@ export function Dock({ framed }: { framed: boolean }) {
         data-position={dock.position}
         data-width={dock.width}
         style={draggable ? { width: size.width } : undefined}
-        className={framed ? dockClasses(dock.width, dock.position, besideFile) : 'hidden'}
+        className={framed ? dockClasses(dock.width, dock.position) : 'hidden'}
       >
         {draggable && <DockResizeHandle size={size} />}
         <div className={collapsed ? 'hidden' : 'flex min-h-0 min-w-0 flex-1 flex-col bg-surface-1'}>
@@ -207,12 +207,17 @@ function DockedConversation({ dock, open, hidden, inSight, onMenu }: {
   )
 
   // The conversation's own header, inside the thread, shows its agent, places and title; the panel's has only the
-  // phone's fold and menu. Over the page, it is read in a centred column. Deleted or archived, it leaves the panel and the canvas stays.
+  // phone's fold, the title (which the thread's header leaves to it there) and menu. Over the page, it is read in a centred column. Deleted or archived, it leaves the panel and the canvas stays.
   return (
     <div className={hidden ? 'hidden' : 'flex min-h-0 flex-1 flex-col'}>
       <div className={`flex min-h-0 w-full flex-1 flex-col ${dock.position === 'expanded' ? 'mx-auto max-w-3xl' : ''}`}>
-        {narrow && <Header before={fold} actions={<PhoneMenuButton onMenu={onMenu} />}>{null}</Header>}
+        {narrow && (
+          <Header before={fold} actions={<PhoneMenuButton onMenu={onMenu} />}>
+            <h1 className="truncate text-center text-body font-medium text-text-primary" title={view?.title || undefined}>{view?.title || 'New conversation'}</h1>
+          </Header>
+        )}
         <div className="min-h-0 flex-1">
+          <TitleInTopBar.Provider value={narrow}>
           <CardPlaceContext.Provider value={place?.card ?? null}>
             <ConversationThread
               key={conversationId}
@@ -223,6 +228,7 @@ function DockedConversation({ dock, open, hidden, inSight, onMenu }: {
               onArchived={dock.close}
             />
           </CardPlaceContext.Provider>
+          </TitleInTopBar.Provider>
         </div>
       </div>
     </div>

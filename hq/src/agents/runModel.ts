@@ -64,6 +64,8 @@ export async function chooseKeptSessionRun(input: {
   boundary: { type: 'user' | 'project'; id: string } | null
   userId: string | null
   session: { runtime: string; model: string }
+  /** The conversation the work serves: once another person is in it, a person's own plan serves it no more (adr-0218). */
+  conversationId?: string | null
 }): Promise<RunChoice> {
   const place = await placeOfBoundary(input.boundary)
   const providers = await routeProviders(place.kind === 'own' ? place.userId : null)
@@ -72,7 +74,7 @@ export async function chooseKeptSessionRun(input: {
     const model = input.session.runtime === CLAUDE_SDK_RUNTIME ? input.session.model
       : input.session.model.startsWith(prefix) ? input.session.model.slice(prefix.length) : null
     if (!model || runtimeFor(p.vendor, p.credentialKind, model) !== input.session.runtime) continue
-    const choice = await chooseRunModel({ agentId: input.agentId, place, userId: input.userId, pick: { providerId: p.id, model } })
+    const choice = await chooseRunModel({ agentId: input.agentId, place, userId: input.userId, pick: { providerId: p.id, model }, conversationId: input.conversationId })
     if (choice.resolution) return choice
   }
   // Another model would not run in this session: it carries on with its own, and the site fails it with the reason.

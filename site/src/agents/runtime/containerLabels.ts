@@ -120,9 +120,10 @@ export function containerNameFor(key: ContainerKey): string {
   const prefix = resolveContainerPrefix()
   assertRunnerFitsKey(key)
   const owner = `${key.ownerType}-${nameSegment(key.ownerId)}`
-  if (key.ownerType === 'user') return `${prefix}-${owner}-${key.mode}`
+  const mode = key.offline ? `${key.mode}-offline` : key.mode
+  if (key.ownerType === 'user') return `${prefix}-${owner}-${mode}`
   const runner = key.runner.kind === 'person' ? `user-${nameSegment(key.runner.userId)}` : 'project'
-  return `${prefix}-${owner}-${runner}-${key.mode}`
+  return `${prefix}-${owner}-${runner}-${mode}`
 }
 
 /** The `<namespace>.runner` label's value: `user:<person id>` or `project:<project id>`. */

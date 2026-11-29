@@ -42,9 +42,10 @@ flowchart TD
 - **A conversation belongs to a home**: a project, using its agents and storage, the person's own space, shown as Your space
   ([places](projects/places.md)), or a task, as the team's thread about it. It is held in hq, where the agent answers at
   once, and longer work is started in the background and reported back
-  ([conversations](conversations/conversations.md)). The place's tools sit beside it.
-- **A conversation reaches only its own place and the places its person added.** Only the person adds one; the agent
-  can only ask. The organisation's knowledge and the platform guide are always in reach
+  ([conversations](conversations/conversations.md)). The place's tools sit beside it. Anyone in the organisation can be added to it, and what each member reads depends on the places the content came from ([conversations](conversations/conversations.md#parts-channels-and-who-reads-what)).
+- **A conversation reaches the places its askers can access.** It keeps no list of places: a person asks for work in a place,
+  and it is checked against that person, and shown only to people who can access the place. The organisation's knowledge and
+  the platform guide are always in reach
   ([places](projects/places.md#the-places-a-conversation-reaches), [knowledge](knowledge/knowledge.md)).
 - **Agents have no schedule of their own.** Work starts only because someone started it: a person, or an agent with
   its tool. A routine is a repeatable run on a schedule. Every task is done on behalf of a person.
@@ -60,7 +61,7 @@ The ones every concept document leans on:
 
 | Term | Meaning |
 |---|---|
-| **Storage** | The files a project or a person owns: `files/`, `workspaces/`, `artefacts/`, and for a project `tasks/` and `members/`. Also called a **storage boundary** ([storage and workspaces](workspace/workspace.md)) |
+| **Storage** | The files a project or a person owns: in its `container/`, `files/`, `workspaces/` and `tasks/`, and for a project `members/`; beside it, protected, its knowledge and each repository's `main`. Also called a **storage boundary** ([storage and workspaces](workspace/workspace.md)) |
 | **Run** | One stretch of an agent's work (the industry's term, as in OpenAI's thread → run → run steps; Claude Code's *query*): from the message, task start or routine that hands the agent work, through everything it does without a person in between, until it hands back. Waiting for approval does not end it ([sessions](agents/sessions.md#a-run)) |
 | **Harness** | The vendor's program that actually drives the model: Claude Code or OpenCode |
 | **Runner** | Whom a run's container is for: a person, or the project itself for a task in a project. A task in a person's personal project runs as that person |
@@ -72,7 +73,7 @@ The ones every concept document leans on:
 | **Routine** | A cron schedule, an agent and instructions; each firing is one run ([routines](tasks/routines.md)) |
 | **Workroom** | A project's agents at work, as scorecards; Workrooms shows every project's ([runs and the Workroom](tasks/runs-and-workroom.md)) |
 | **On behalf of** | The person a task's work is done for. Each run is on behalf of whoever started it, or the task's person when nobody did, and that person answers its approvals |
-| **Place** | A project, Your space included. A conversation belongs to one and reaches the places its person added to it ([places](projects/places.md)) |
+| **Place** | A project, Your space included. A conversation has one as its home and reaches the places its askers can access ([places](projects/places.md)) |
 | **Lead**, **worker** | In a conversation, the lead is the agent as it talks, answering by direct model calls from hq; a worker is the same agent working in one boundary, as a harness session on that boundary's site ([conversations](conversations/conversations.md#the-lead-workers-and-helpers)) |
 | **Operation** | One piece of work a conversation commissioned: a brief to a worker, a task, or a call that outlived its turn. The work bar lists the live ones |
 | **Memory item** | A short record of what an agent learned, one person's, saved by an agent and held in hq, a Fact or a Rule, recalled by meaning ([memory](memory/memory.md)) |
@@ -126,7 +127,7 @@ storage, a link to the GitHub App, and diagnostics. The machines themselves are 
 
 **Who sees a file.** A file in a project's storage is visible to every member of the project, Viewers
 included (anyone in the organisation may join an open project, but until they do they read none of its files),
-and to every agent run in that project, which mounts the whole of it. A file in a person's own storage is visible to that person and to their own runs there, and to nobody
+and to every agent run in that project, which mounts the whole of its `container/`. A file in a person's own storage is visible to that person and to their own runs there, and to nobody
 else, administrators included. Nothing narrower exists inside a storage: to keep something from agents or
 from other people, keep it in your own storage or in a project they are not part of
 ([storage and workspaces](workspace/workspace.md#who-can-see-what)).
@@ -176,7 +177,7 @@ from other people, keep it in your own storage or in a project they are not part
 | [`conversations/`](conversations/README.md) | Conversations held in hq: the lead and its workers, turns, operations and approvals, long conversations, voice |
 | [`billing/`](billing/billing.md) | Billing profiles, the ledger of every call's cost and the usage report |
 | [`budget/`](budget/README.md) | Token counting and cost display; a budget design that is not built |
-| [`file-sharing/`](file-sharing/file-sharing.md) | How files and artefacts are served back to people: [what is kept and who may read it](file-sharing/file-sharing.md), [opening a file](file-sharing/opening-files.md) through tickets and relays, and [references, chips and embeds](file-sharing/references-and-chips.md) |
+| [`file-sharing/`](file-sharing/file-sharing.md) | How files are served back to people: [what is kept and who may read it](file-sharing/file-sharing.md), [opening a file](file-sharing/opening-files.md) through tickets and relays, and [references, chips and embeds](file-sharing/references-and-chips.md) |
 | [`fleet/`](fleet/fleet.md) | The fleet: HQ, its sites and relay and the machines they run on, the host service, the Fleet Console, and the organisation, fleet and machine admins |
 | [`git/`](git/git-access.md) | Repository attachments, the GitHub App and its accounts, which places can connect, pushing and pulling through workflows |
 | [`library/`](library/library.md) | The asset layer: skills and agent, task and team templates, each one a package with an identity, a pinned version, a history and a maintainer; [installing](library/installing.md) from anywhere; [library skills](library/skills.md) |

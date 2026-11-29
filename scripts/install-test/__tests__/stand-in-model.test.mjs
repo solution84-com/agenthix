@@ -1,7 +1,7 @@
 // node --test scripts/install-test/__tests__/stand-in-model.test.mjs
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
-import { REPLY, standInModel } from '../stand-in-model.mjs'
+import { REPLY, SLOWLY, SLOW_WORD_MS, standInModel } from '../stand-in-model.mjs'
 
 const seen = []
 const server = standInModel((line) => seen.push(line))
@@ -23,6 +23,15 @@ test('a streamed chat is answered word by word, then stopped, then done @SC-1149
   assert.equal(chunks.map((c) => c.choices[0]?.delta.content ?? '').join(''), REPLY)
   assert.ok(chunks.some((c) => c.choices[0]?.finish_reason === 'stop'))
   assert.ok(chunks.at(-1).usage)
+})
+
+test('a chat that asks for it slowly is streamed a word at a time, with time between the words @SC-1149', async () => {
+  const started = Date.now()
+  const text = await (await post('/chat/completions', { model: 'stand-in', stream: true, messages: [{ role: 'user', content: `Hello. ${SLOWLY}` }] })).text()
+  const chunks = text.split('\n\n').filter(Boolean).map((e) => e.replace(/^data: /, '')).filter((e) => e !== '[DONE]').map((e) => JSON.parse(e))
+  assert.equal(chunks.map((c) => c.choices[0]?.delta.content ?? '').join(''), REPLY)
+  const words = REPLY.split(' ').length
+  assert.ok(Date.now() - started >= words * SLOW_WORD_MS - 50)
 })
 
 test('a chat that is not streamed is answered whole @SC-1149', async () => {

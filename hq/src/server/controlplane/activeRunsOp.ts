@@ -19,6 +19,7 @@ import { SiteUnreachableError } from '../../storage/workspaceStore'
 import { isSpaceProject } from '../../projects/personalProject'
 import { requireProjectEntitlement } from './authorize'
 import { actingPerson, confinedProjectId, reachesOwnSpace } from './runPerson'
+import { notePersonRead } from '../../conversations/placesRead'
 
 export async function listActiveRunsOp(ctx: CallerContext, _args: unknown): Promise<{ runs: ActiveRunView[] }> {
   if (ctx.kind === 'connection' && ctx.connection.projectIds !== null) {
@@ -49,6 +50,8 @@ export async function listActiveRunsOp(ctx: CallerContext, _args: unknown): Prom
     // A task run in Your space names it but works in its person's own storage (spec §4) — that storage is its
     // boundary. Any other personal project has storage of its own.
     const actsForProject = projectId !== null && !(await isSpaceProject(projectId))
+    // A turn's call that lists a person's own runs reads their own space: its reply carries that place (conversations/placesRead.ts).
+    if (!actsForProject) notePersonRead(userId)
     const runs = actsForProject
       ? await resolveActiveRuns('project', projectId)
       : await resolveActiveRuns('user', userId)

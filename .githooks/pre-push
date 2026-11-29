@@ -7,6 +7,8 @@
 #     .githooks/public-text-patterns or, when a maintainer has it, of the maintainers' private pattern list at
 #     .git/info/private-patterns (never committed). Only what the push adds is read, never the history already pushed.
 #     The pattern list and the writing-in-public skill, which quote what they forbid, are not checked.
+#   - A branch whose own push remote (`git config branch.<name>.pushRemote`) is another remote: it was set to be kept
+#     off this one, for example an unfinished unit's branch kept on the private mirror.
 #
 # A push to the remote named "private" (the private mirror) is never checked.
 # Override deliberately with: git push --no-verify
@@ -75,6 +77,15 @@ scan_added_text() {
 while read -r local_ref local_sha remote_ref remote_sha; do
   # A deleted ref publishes nothing.
   case "$local_sha" in *[!0]*) ;; *) continue ;; esac
+
+  # A branch set to push elsewhere stays off this remote.
+  branch=${local_ref#refs/heads/}
+  kept_on=$(git config --get "branch.$branch.pushRemote" 2>/dev/null)
+  if [ "$branch" != "$local_ref" ] && [ -n "$kept_on" ] && [ "$kept_on" != "$remote_name" ]; then
+    echo "pre-push: $branch is set to push to \"$kept_on\", not \"$remote_name\"." >&2
+    echo "          Push it there (git push $kept_on $branch), or unset branch.$branch.pushRemote when it is ready." >&2
+    status=1
+  fi
 
   # The commits this push makes public: everything not already on the remote.
   # A remote tip this clone never fetched (a force push over someone's commit) is no base for a range.

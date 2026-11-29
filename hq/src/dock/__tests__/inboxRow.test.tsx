@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, render, screen } from '@testing-library/react'
 import type { InboxConversation } from '../../shared/conversations/inbox'
 import { InboxRow } from '../InboxRow'
+import { ViewerContext } from '../../shared/viewer'
 
 vi.mock('../../shared/components/AuthedAgentAvatar', () => ({ AuthedAgentAvatar: () => <span /> }))
 
@@ -71,5 +72,16 @@ describe('InboxRow', () => {
   it('leaves the tile out where the list is one place’s', () => {
     render(<ul><InboxRow conversation={row()} open={false} showPlace={false} onChoose={() => {}} /></ul>)
     expect(screen.queryByTestId('place-tile')).toBeNull()
+  })
+
+  it('says You: only for the viewer\'s own last line, and names another person\'s, though only they have written', () => {
+    const mia = { kind: 'person' as const, id: 'u2', name: 'Mia Novak' }
+    render(<ViewerContext.Provider value="u1"><ul><InboxRow conversation={row({ lastLine: { by: 'you', text: 'Launch timing?', who: mia } })} open={false} onChoose={() => {}} /></ul></ViewerContext.Provider>)
+    expect(screen.getByTestId('inbox-row').textContent).toContain('Mia Novak: Launch timing?')
+    expect(screen.getByTestId('inbox-row').textContent).not.toContain('You:')
+    cleanup()
+    const me = { kind: 'person' as const, id: 'u1', name: 'Avery' }
+    render(<ViewerContext.Provider value="u1"><ul><InboxRow conversation={row({ lastLine: { by: 'you', text: 'Launch timing?', who: me } })} open={false} onChoose={() => {}} /></ul></ViewerContext.Provider>)
+    expect(screen.getByTestId('inbox-row').textContent).toContain('You: Launch timing?')
   })
 })

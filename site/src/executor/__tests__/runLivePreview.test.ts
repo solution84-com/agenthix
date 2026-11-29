@@ -61,8 +61,8 @@ beforeEach(async () => {
   db.runs.clear()
   siteRoot = await tempDir('executor-lp-')
   process.env.SITE_ROOT = siteRoot
-  ws = path.join(siteRoot, 'projects/proj-1/workspaces/ws-1')
-  copy = path.join(siteRoot, 'projects/proj-1/clones/copy-1')
+  ws = path.join(siteRoot, 'projects/proj-1/container/workspaces/ws-1')
+  copy = path.join(siteRoot, 'projects/proj-1/container/clones/copy-1')
   await writeTree(ws, { 'README.md': 'workspace' })
   await writeTree(copy, { 'README.md': 'copy' })
   db.workspace = { id: 'ws-1', ownerType: 'project', ownerId: 'proj-1' }
@@ -76,7 +76,7 @@ beforeEach(async () => {
     scanRunChanges: async () => ({ leaks: [] }),
     runStep: step(async () => {}),
     resolveLivePreview: async (ins: WorkflowRunInstruction) => (ins.livePreview?.livePreviewId === 'lp-1'
-      ? { livePreviewId: 'lp-1', hostDir: copy, root: { base: path.join(siteRoot, 'projects/proj-1'), rel: 'clones/copy-1' }, containerDir: '/projects/proj-1/clones/copy-1' }
+      ? { livePreviewId: 'lp-1', hostDir: copy, root: { base: path.join(siteRoot, 'projects/proj-1/container'), rel: 'clones/copy-1' }, containerDir: '/projects/proj-1/clones/copy-1' }
       : null),
     handOver: async (ins: WorkflowRunInstruction) => { handed.push(ins); return null },
   })

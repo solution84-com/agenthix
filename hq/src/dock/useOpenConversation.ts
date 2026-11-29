@@ -5,7 +5,7 @@ import { useQuery, getLastWrittenConversation } from 'wasp/client/operations'
 import { useDockWidth } from './useDockWidth'
 import type { DockDraft, DockPosition, DockValue, OpenConversation, TaskTarget } from './DockContext'
 import { SPACE_REF, type PlaceRef } from './startPlace'
-import { viewerTargetOf, withViewer } from '../storage/pages/viewer/viewerAddress'
+import { withViewer } from '../storage/pages/viewer/viewerAddress'
 import {
   conversationParamOf, conversationsSectionOf, threadAddressOf, withConversation, type AddressParts,
 } from './dockAddress'
@@ -94,21 +94,15 @@ export function useOpenConversation(): DockValue {
     ? null
     : withConversation({ pathname: location.pathname, search: withViewer(location.search, null), hash: location.hash }, null)
   const lastCanvasKey = useRef(canvasKey)
-  // The dock's position when a file was opened in the viewer, put back when it closes (R2).
-  const beforeFile = useRef<DockPosition | null>(null)
   useEffect(() => {
     const before = lastCanvasKey.current
     if (canvasKey === null || before === canvasKey) return
     lastCanvasKey.current = canvasKey
     if (before === null) return
-    // Going somewhere from the viewer: the page gone to decides, not what was there before the file opened.
-    beforeFile.current = null
     if (widthRef.current === 'wide') setPosition((p) => (p === 'expanded' ? 'docked' : p))
     else if (openRef.current || draftRef.current) setPosition('collapsed')
   }, [canvasKey])
 
-  const fileOpen = useMemo(() => fileOpenAt(location.search), [location.search])
-  useFileBeside(fileOpen, positionRef, beforeFile, setPosition)
 
   const openConversation = useCallback<DockValue['openConversation']>((conversationId, basePath, how) => {
     set({ conversationId, basePath })
@@ -119,15 +113,11 @@ export function useOpenConversation(): DockValue {
 
   const startNew = useCallback((place: PlaceRef, agentId?: string | null, task?: TaskTarget | null) => {
     const at = locationRef.current
-    // What the draft is drawn over: the conversation open now, or (asking again) the one an earlier draft covers.
-    const over = openRef.current ?? (draftRef.current ? behindRef.current?.open ?? null : null)
     if (!draftRef.current) setBehind({ open: openRef.current, position: positionRef.current })
     set(null)
     setDraft((was) => ({ place, agentId: agentId ?? null, task: task ?? null, asked: (was?.asked ?? 0) + 1 }))
-    // Over an open conversation the new one is its own dialog: a minimised panel stays minimised behind it, and
-    // opens only when the new conversation starts. With nothing open, the draft fills the panel, which opens for it.
-    // A phone's panel is the whole screen either way.
-    if (!over || widthRef.current === 'narrow') setPosition((p) => (p === 'collapsed' ? 'docked' : p))
+    // The draft fills the panel (mock-up 06), which opens for it; Cancel puts back the position it had.
+    setPosition((p) => (p === 'collapsed' ? 'docked' : p))
     if (conversationParamOf(at.search)) navigate(withConversation(at, null), { state: at.state })
   }, [navigate, set])
 
@@ -161,40 +151,9 @@ export function useOpenConversation(): DockValue {
   )
 
   return useMemo(
-    () => ({ open, draft: dockDraft, width, openConversation, startNew, close, position, besideFile: fileOpen, setPosition }),
-    [open, dockDraft, width, openConversation, startNew, close, position, fileOpen],
+    () => ({ open, draft: dockDraft, width, openConversation, startNew, close, position, setPosition }),
+    [open, dockDraft, width, openConversation, startNew, close, position],
   )
-}
-
-/** Whether the address has a file open in the viewer over the canvas. */
-export function fileOpenAt(search: string): boolean {
-  return viewerTargetOf(search) !== null
-}
-
-/**
- * The chat beside an open file (the file viewer's rule 2; R2): opening a file drops a chat over the page to its docked
- * place beside it, and closing the file puts back the position the chat had before the file opened. Moving between
- * files changes nothing, so minimising the chat while reading holds from file to file.
- */
-function useFileBeside(
-  fileOpen: boolean,
-  positionRef: { current: DockPosition },
-  beforeFile: { current: DockPosition | null },
-  setPosition: (position: DockPosition) => void,
-) {
-  const lastFileOpen = useRef(fileOpen)
-  useEffect(() => {
-    if (lastFileOpen.current === fileOpen) return
-    lastFileOpen.current = fileOpen
-    if (fileOpen) {
-      beforeFile.current = positionRef.current
-      if (positionRef.current === 'expanded') setPosition('docked')
-      return
-    }
-    const before = beforeFile.current
-    beforeFile.current = null
-    if (before) setPosition(before)
-  }, [fileOpen, positionRef, beforeFile, setPosition])
 }
 
 /** A new conversation being written: where, and with which agent if one was asked for. */

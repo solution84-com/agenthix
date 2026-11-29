@@ -11,11 +11,11 @@ let root: string
 beforeEach(() => { root = fs.mkdtempSync(path.join(os.tmpdir(), 'code-ws-')) })
 afterEach(() => { fs.rmSync(root, { recursive: true, force: true }) })
 
-const boundary = () => ({ hostDir: path.join(root, 'projects', 'p1'), containerDir: '/projects/p1' })
+const boundary = () => ({ hostDir: path.join(root, 'projects', 'p1', 'container'), containerDir: '/projects/p1' })
 
 describe('a code workspace\'s own folder is read-only to every run in its boundary @SC-1723', () => {
   beforeEach(() => { process.env.SITE_ROOT = root })
-  const code = (owner: string, id: string) => path.join(root, 'code', 'projects', owner, id)
+  const code = (owner: string, id: string) => path.join(root, 'projects', owner, 'code', id)
   const owner = { ownerType: 'project' as const, ownerId: 'p1' }
 
   it("each workspace whose main is in the code space is mounted read-only from there; the others are not (adr-0173)", async () => {
@@ -29,7 +29,7 @@ describe('a code workspace\'s own folder is read-only to every run in its bounda
   })
 
   it('no mount source runs through the boundary, whatever a run replaced there with a link', async () => {
-    const other = path.join(root, 'projects', 'p2', 'workspaces', 'secret')
+    const other = path.join(root, 'projects', 'p2', 'container', 'workspaces', 'secret')
     fs.mkdirSync(path.join(other, '.git'), { recursive: true })
     fs.mkdirSync(path.join(boundary().hostDir, 'workspaces'), { recursive: true })
     fs.symlinkSync(other, path.join(boundary().hostDir, 'workspaces', 'w1'))
@@ -39,7 +39,7 @@ describe('a code workspace\'s own folder is read-only to every run in its bounda
     fs.symlinkSync(path.dirname(other), path.join(boundary().hostDir, 'workspaces'))
     const mounts = await codeWorkspaceMounts(boundary(), owner, [{ id: 'secret' }, { id: 'w2' }])
     expect(mounts.map(m => m.hostDir)).toEqual([code('p1', 'w2')])
-    for (const m of mounts) expect(m.hostDir.startsWith(boundary().hostDir)).toBe(false)
+    for (const m of mounts) expect(m.hostDir.startsWith(boundary().hostDir + path.sep)).toBe(false)
   })
 
   it('the container binds them read-only over the boundary, and turning Git on changes its signature', () => {

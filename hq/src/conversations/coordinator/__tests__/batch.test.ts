@@ -24,4 +24,14 @@ describe('nextBatch @SC-946', () => {
   it('orders by seq whatever order they were read in', () => {
     expect(nextBatch([msg(5, 'a'), msg(3, 'a'), msg(4, 'b')]).map(m => m.seq)).toEqual([3])
   })
+
+  it('ends at a message written in another part: a turn is built for one part', () => {
+    const main = msg(5, 'sam')
+    const inPayments = { ...msg(1, 'sam'), createdAt: at(6), channelId: 'ch-pay' }
+    const mainAgain = { ...msg(6, 'sam'), createdAt: at(7) }
+    expect(nextBatch([inPayments, mainAgain, main]).map(m => m.id)).toEqual(['m5'])
+    // Parts are numbered apart, so the oldest is the one written first, whatever its number.
+    expect(nextBatch([{ ...inPayments, createdAt: at(2) }, main]).map(m => m.id)).toEqual(['m1'])
+    expect(nextBatch([{ ...msg(1, 'sam'), channelId: 'ch-pay' }, { ...msg(2, 'sam'), channelId: 'ch-pay' }, msg(3, 'sam')]).map(m => m.id)).toEqual(['m1', 'm2'])
+  })
 })

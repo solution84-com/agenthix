@@ -8,6 +8,7 @@
 import type { RunStartedBy } from './runtimeData.js'
 import type { JsonValue } from '../client/json.js'
 import { readPackageScopes } from '../livePreview/installScripts.js'
+import type { CapabilityAnswering } from './answeringRun.js'
 
 export const IDENTITY_TOKEN_TTL_SECONDS = 60 * 60      // 1 hour  (ADR-0040)
 export const CAPABILITY_TTL_SECONDS = 15 * 60          // 15 min  (ADR-0040)
@@ -188,6 +189,11 @@ export function runnerBoundaryMismatch(args: {
 }): string | null {
   const { runner, storage, sessionType, invokerUserId } = args
   if (!storage) return 'a run needs a storage boundary'
+  // An answering run runs as its place, a shared project, and never in a person's harness home (answeringRun.ts).
+  if (sessionType === 'answer') {
+    if (storage.ownerType !== 'project' || storage.personalOwnerId !== undefined) return 'an answering run works only in a shared project'
+    return runner.kind === 'project' && runner.projectId === storage.ownerId ? null : 'an answering run runs as its project'
+  }
   if (sessionType === 'chat' && (runner.kind !== 'person' || runner.userId !== invokerUserId)) {
     return 'a chat must run for the person who invoked it'
   }
@@ -308,4 +314,9 @@ export interface CapabilityClaims {
    * at every mint and renewal. Absent: none.
    */
   trustedPackageScopes?: string[]
+  /**
+   * Set only for an answering run in an agent conversation (answeringRun.ts): it changes nothing and reaches nothing
+   * outside the platform. Derived by hq from the session row at every mint and renewal. Added in site protocol 1.4.
+   */
+  answering?: CapabilityAnswering
 }

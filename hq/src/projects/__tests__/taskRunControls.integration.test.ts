@@ -28,6 +28,7 @@ vi.mock('../../sessions/siteRuntimeStore', () => import('../../test/fakes/siteRu
 
 import { runTask, stopTask, dismissTaskRun } from '../actions'
 import { LOST_ACCESS_REASON } from '../taskOnBehalfOf'
+import { WAITING_FOR_ANSWER_REASON, WAITING_FOR_ANSWER_RUN_REFUSAL } from '../../agents/taskExecutionReasons'
 import * as taskRunnerFake from '../../test/fakes/TaskRunner'
 import * as siteStore from '../../test/fakes/siteRuntimeStore'
 
@@ -44,7 +45,7 @@ async function cast(runState = 'RUN_NONE', extra: Record<string, unknown> = {}) 
 }
 const fresh = (id: string) => prisma.task.findUniqueOrThrow({ where: { id } })
 
-describe('Run @SC-034', () => {
+describe('Run @SC-034 @SC-2289', () => {
   it.each(['RUN_NONE', 'RUN_FAILED', 'RUN_BLOCKED'])('from %s, queues a run asked for by the person, tells the boards, and starts it', async (runState) => {
     const { operator, agent, project, task } = await cast(runState, { runStateReason: runState === 'RUN_NONE' ? null : 'why' })
 
@@ -65,6 +66,13 @@ describe('Run @SC-034', () => {
     const { operator, task } = await cast('RUN_BLOCKED', { runStateReason: LOST_ACCESS_REASON })
     await expect(runTask({ taskId: task.id }, ctx(operator))).rejects.toMatchObject({ statusCode: 409 })
     expect((await fresh(task.id)).runState).toBe('RUN_BLOCKED')
+    expect(taskRunnerFake.startedTasks).toEqual([])
+  })
+
+  it('refuses a task waiting for another agent’s answer with 409 and its words: the answer is left for the run it wakes', async () => {
+    const { operator, task } = await cast('RUN_BLOCKED', { runStateReason: WAITING_FOR_ANSWER_REASON })
+    await expect(runTask({ taskId: task.id }, ctx(operator))).rejects.toMatchObject({ statusCode: 409, message: WAITING_FOR_ANSWER_RUN_REFUSAL })
+    expect(await fresh(task.id)).toMatchObject({ runState: 'RUN_BLOCKED', runStateReason: WAITING_FOR_ANSWER_REASON })
     expect(taskRunnerFake.startedTasks).toEqual([])
   })
 
@@ -151,6 +159,13 @@ describe('Dismiss', () => {
     await expect(dismissTaskRun({ taskId: task.id }, ctx(operator))).rejects.toMatchObject({ statusCode: 409 })
     expect((await fresh(task.id)).runState).toBe(runState)
     expect(socket.emitTaskUpdated).not.toHaveBeenCalled()
+  })
+
+  it('on a task waiting for another agent’s answer with no ask open, stops it waiting (stopWaiting.integration.test.ts has the asks)', async () => {
+    const { operator, task } = await cast('RUN_BLOCKED', { runStateReason: WAITING_FOR_ANSWER_REASON })
+    await dismissTaskRun({ taskId: task.id }, ctx(operator))
+    expect(await fresh(task.id)).toMatchObject({ runState: 'RUN_NONE', runStateReason: null })
+    expect(taskRunnerFake.startedTasks).toEqual([])
   })
 
   it("needs Run's permission and membership of the task's project, changing nothing otherwise", async () => {

@@ -3,8 +3,9 @@ import { type GetSpeechToken } from 'wasp/server/operations'
 import { reportCall } from '../routing/resolver'
 import { sealSttTicket } from '../billing/sources/voice'
 import { requireConversationSpeaker } from '../conversations/readingRule'
+import { mayUseHomeVoice } from '../conversations/voice/homeVoice'
 import type { SpeechScope } from './speechAccess'
-import { scopeOfConversation } from './speechScope'
+import { ownSpeechScope, scopeOfConversation } from './speechScope'
 import type { TicketedSpeechToken } from './ticketedToken'
 import { hearingWays, hearsOf } from './hearingAccess'
 import { mintSpeechToken } from './speechMint'
@@ -20,9 +21,14 @@ export const getSpeechToken: GetSpeechToken<{ agentId?: string; conversationId?:
   // A token lets the client stream speech to the organisation's speech-to-text account. Everyone may talk to
   // agents in their own Chat (adr-0102), so everyone signed in may have one.
 
-  let scope: SpeechScope = { userId: context.user.id }
+  let scope: SpeechScope = ownSpeechScope(context.user.id)
   if (args?.conversationId) {
-    scope = await scopeOfConversation(await requireConversationSpeaker(args.conversationId, context.user.id), context.user.id)
+    const ref = await requireConversationSpeaker(args.conversationId, context.user.id)
+    // Costed to the home's speech access only for a member with the home's own authority (conversations/voice/homeVoice.ts).
+    // Any other member dictates on their own, as with no conversation named: dictation works in every conversation
+    // and costs the home nothing (the unit's collaboration safeguards, section 8). Live voice keeps its own refusal
+    // (conversations/voice/service.ts `startVoice`).
+    if (await mayUseHomeVoice(ref, context.user.id)) scope = await scopeOfConversation(ref, context.user.id)
   }
   const answer = await hearingWays(args?.agentId, scope, hearsOf(args?.hears))
   if (!answer.ok) throw new HttpError(503, answer.reason)

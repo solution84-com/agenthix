@@ -122,15 +122,14 @@ describe('a file opened from a chip, in the file viewer @SC-1540 @SC-1869', () =
 
   it('opens over the main area from the conversation, with ‹ Conversation back (C5)', () => {
     const ref: SiteFileRef = { space: 'place', loc, path: 'reports/q3.pdf' }
-    expect(conversationFileTarget(ref, '/chat')).toEqual({ kind: 'file', ref, placePath: '/chat', from: { kind: 'conversation' } })
-    expect(conversationTaskFileTarget({ taskId: 't1', taskKey: 'QR-1', loc: null, file: { kind: 'attachment', id: 'a1' } }))
-      .toEqual({ kind: 'attachment', taskId: 't1', taskKey: 'QR-1', id: 'a1', from: { kind: 'conversation' } })
+    expect(conversationFileTarget(ref, '/chat', 'c1')).toEqual({ kind: 'file', ref, placePath: '/chat', from: { kind: 'conversation', conversationId: 'c1' } })
+    expect(conversationTaskFileTarget({ taskId: 't1', taskKey: 'QR-1', loc: null, file: { kind: 'working', path: 'a.md' } }, 'c1')).toBeNull()
   })
 
   it('shows the file in the frame, and Copy link gives the place\'s stable link, not the conversation\'s', async () => {
     window.history.replaceState({}, '', '/chat/t/c1')
     const onBack = vi.fn()
-    const target = conversationFileTarget({ space: 'place', loc, path: 'reports/q3.pdf' }, '/chat')!
+    const target = conversationFileTarget({ space: 'place', loc, path: 'reports/q3.pdf' }, '/chat', 'c1')!
     render(<MemoryRouter><ViewerFile target={target} back={{ label: 'Conversation', onBack }} onOpen={vi.fn()} /></MemoryRouter>)
     await waitFor(() => expect(ops.openFile).toHaveBeenCalledWith({ file: { space: 'place', loc, path: 'reports/q3.pdf' } }))
     await screen.findByRole('link', { name: 'Download' })

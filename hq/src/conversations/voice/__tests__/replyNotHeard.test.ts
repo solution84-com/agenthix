@@ -11,7 +11,7 @@ vi.mock('wasp/server', () => ({
   prisma: { conversation: { findUnique: vi.fn(async () => null) }, conversationMessage: { findFirst: vi.fn(async () => row) } },
 }))
 vi.mock('../../readingRule', () => ({ requireConversationSpeaker: vi.fn() }))
-vi.mock('../holder', () => ({ releaseVoice: vi.fn(async () => null), takeVoice: vi.fn(), clearVoiceHolders: vi.fn(async () => []) }))
+vi.mock('../holder', () => ({ severalPeopleIn: vi.fn(async () => false), releaseVoice: vi.fn(async () => null), takeVoice: vi.fn(), clearVoiceHolders: vi.fn(async () => []) }))
 vi.mock('../speech', () => ({ toRoom: vi.fn(), toSockets: vi.fn(), sessionDeps: vi.fn(), agentVoice: vi.fn() }))
 vi.mock('../../coordinator/scheduler', () => ({ scheduleConversation: vi.fn(), stopRunningTurn: vi.fn() }))
 vi.mock('../../coordinator/liveTurns', () => ({ liveTurn: vi.fn(() => null), stopLive: vi.fn() }))
@@ -25,7 +25,7 @@ vi.mock('../../conversationQueries', () => ({ accessState: vi.fn() }))
 vi.mock('../../../voice/speechScope', () => ({ scopeOfConversation: vi.fn() }))
 vi.mock('../phrases', () => ({ phraseClips: vi.fn() }))
 vi.mock('../listening', () => ({ listeningStarted: vi.fn(), listeningEnded: vi.fn() }))
-vi.mock('../availability', () => ({ loadVoiceFacts: vi.fn(), inUse: vi.fn(), voiceRefusal: vi.fn(), voiceStartedAt: vi.fn() }))
+vi.mock('../availability', () => ({ VOICE_CALL: 'voice call', loadVoiceFacts: vi.fn(), inUse: vi.fn(), voiceRefusal: vi.fn(), voiceStartedAt: vi.fn() }))
 vi.mock('../../../sessions/transcriptAuthors', () => ({ personName: vi.fn() }))
 
 import { keepHeardText } from '../../store/messages'

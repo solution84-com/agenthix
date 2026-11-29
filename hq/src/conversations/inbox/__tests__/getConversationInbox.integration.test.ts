@@ -1,7 +1,7 @@
 /**
  * The chat's bar and its Conversations list, against the real test database: every conversation the person can
- * open, newest first, each with what needs them, what they have not read and its last line; scoped as the
- * reading rule scopes one conversation.
+ * open (every one they are a member of), newest first by the newest record they may read, each with what needs
+ * them, what they have not read and its last line; scoped as the reading rule scopes one conversation.
  */
 import { describe, it, expect, vi } from 'vitest'
 import { prisma } from '../../../test/db'
@@ -23,7 +23,9 @@ const ctx = (user: { id: string }) => ({ user })
 
 async function say(conversationId: string, authorId: string | null, text: string, at: string) {
   const role = authorId ? 'PERSON' : 'AGENT'
-  await appendMessage({ conversationId, role, authorId, kind: 'TEXT', body: { text } })
+  const { message } = await appendMessage({ conversationId, role, authorId, kind: 'TEXT', body: { text } })
+  // A row moves by the newest record its person may read, so the message is written at that time.
+  await prisma.conversationMessage.update({ where: { id: message.id }, data: { createdAt: new Date(at) } })
   await prisma.conversation.update({ where: { id: conversationId }, data: { lastMessageAt: new Date(at) } })
 }
 
@@ -57,13 +59,13 @@ describe('the conversations a person can open', () => {
     await prisma.projectMember.deleteMany({ where: { projectId: left.id, userId: person.id } })
 
     const inbox = await getConversationInbox(undefined, ctx(person))
-    expect(inbox.conversations.map((c) => c.id)).toEqual([inProject.id, space.id, closedWhenLeft.id])
+    // Still a member of the one in the project they left (it has nothing they may read, so it sits by when it was made).
+    expect(inbox.conversations.map((c) => c.id)).toEqual([leftBehind.id, inProject.id, space.id, closedWhenLeft.id])
     for (const c of inbox.conversations) await expect(requireConversationReader(c.id, person.id)).resolves.toBeTruthy()
-    await expect(requireConversationReader(leftBehind.id, person.id)).rejects.toThrow()
     expect(inbox.conversations.map((c) => c.id)).not.toContain(archived.id)
     expect(inbox.conversations.map((c) => c.id)).not.toContain(someoneElses.id)
-    expect(inbox.conversations[0].place).toEqual({ kind: 'project', id: project.id, key: project.key, name: 'Website relaunch' })
-    expect(inbox.conversations[1].place).toEqual({ kind: 'space' })
+    expect(inbox.conversations[1].place).toEqual({ kind: 'project', id: project.id, key: project.key, name: 'Website relaunch' })
+    expect(inbox.conversations[2].place).toEqual({ kind: 'space' })
   })
 
   it('carries what needs them, what is unread since they last read, work under way, the last line and the totals', async () => {
@@ -82,7 +84,7 @@ describe('the conversations a person can open', () => {
     let inbox = await getConversationInbox(undefined, ctx(person))
     const byId = (id: string) => inbox.conversations.find((c) => c.id === id)!
     expect(byId(asks.id)).toMatchObject({ needsYou: 1, unread: 0, working: false, lastLine: { by: 'you', text: 'Why are two pages slow?' } })
-    expect(byId(replied.id)).toMatchObject({ needsYou: 0, unread: 2, lastSeq: 3, lastLine: { by: 'agent', text: 'Anything else?' } })
+    expect(byId(replied.id)).toMatchObject({ needsYou: 0, unread: 2, lastSeq: Date.parse('2026-11-05T07:02:00Z'), lastLine: { by: 'agent', text: 'Anything else?' } })
     expect(byId(quiet.id)).toMatchObject({ needsYou: 0, unread: 0, working: true })
     expect(inbox).toMatchObject({ waiting: 2, needsYou: 1, unread: 1 })
 
@@ -106,8 +108,8 @@ describe('the conversations a person can open', () => {
     await prisma.projectMember.deleteMany({ where: { projectId: left.id, userId: person.id } })
 
     const archived = await getConversationInbox({ archived: true }, ctx(person))
-    expect(archived.conversations.map((c) => c.id).sort()).toEqual([archivedInSpace.id, archivedInProject.id].sort())
-    expect(archived.conversations.map((c) => c.id)).not.toContain(archivedLeft.id)
+    // A member still, of the one in the project they left.
+    expect(archived.conversations.map((c) => c.id).sort()).toEqual([archivedInSpace.id, archivedInProject.id, archivedLeft.id].sort())
     expect(archived.conversations.map((c) => c.id)).not.toContain(someoneElses.id)
     expect((await getConversationInbox({ archived: false }, ctx(person))).conversations.map((c) => c.id)).toEqual([open.id])
   })

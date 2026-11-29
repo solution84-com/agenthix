@@ -135,3 +135,11 @@ describe('each tool marks the item its line names @SC-1010', () => {
     expect(showInTool({ kind: 'automation', id: 'rt1', label: 'x' }, place)?.href).toBe('/projects/WEB?tool=routines&routine=rt1')
   })
 })
+
+describe("a line's source places (adr-0206)", () => {
+  it("carries the call's places and its task's project, on the line and its task card", async () => {
+    const { writer, stored } = harness([{ ...TASK, projectId: 'p-web' }])
+    await writer.write(capability, 'create_task', { title: 'Fix the footer' }, { taskId: 't1' }, null, ['person:u1'])
+    expect(stored.map(m => m.alsoFrom)).toEqual([['person:u1', 'project:p-web'], ['person:u1', 'project:p-web']])
+  })
+})

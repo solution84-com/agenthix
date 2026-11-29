@@ -23,6 +23,8 @@ vi.mock('../../coordinator/scheduler', async (importOriginal) => ({
 
 import { getConversation } from '../../conversationQueries'
 import { switchConversationAccess } from '../../switchAccess'
+import { personPickValue } from '../../answering/personPick'
+import { choiceValue } from '../talkingModel'
 
 const SONNET = 'claude-sonnet-4-5'
 const ctx = (user: { id: string }) => ({ user })
@@ -33,14 +35,16 @@ async function talkingOnAnthropic() {
   const anthropic = await createProvider({ vendor: 'anthropic', name: 'Anthropic' })
   const openrouter = await createProvider({ vendor: 'openrouter', name: 'OpenRouter' })
   await setOrgDefaults({ conversation: { providerId: anthropic.id, model: SONNET } })
-  const conversation = await createConversation({ openedById: person.id, agentId: agent.id, talkingModel: SONNET, talkingProviderId: anthropic.id })
+  const conversation = await createConversation({ openedById: person.id, agentId: agent.id })
+  // The model it talks on is its person's own pick, on their member row (collaboration, *Which model answers*).
+  await prisma.conversationMember.updateMany({ where: { conversationId: conversation.id, personId: person.id }, data: { modelPick: SONNET, modelPickProviderId: anthropic.id } })
   return { person, conversation, anthropic, openrouter }
 }
 
 /** A turn that failed on the person's message, as the coordinator leaves it. */
 async function failedTurn(conversationId: string, authorId: string) {
   const turn = await prisma.inferenceTurn.create({
-    data: { conversationId, trigger: 'MESSAGE', state: 'FAILED', error: 'refused', errorKind: 'auth', startedAt: new Date(), endedAt: new Date() },
+    data: { conversationId, trigger: 'MESSAGE', state: 'FAILED', error: 'refused', errorKind: 'auth', startedAt: new Date(), endedAt: new Date(), actingUserId: authorId },
   })
   const message = await prisma.conversationMessage.create({
     data: { conversationId, seq: 1, role: 'PERSON', kind: 'TEXT', body: 'sealed', authorId, turnId: turn.id },
@@ -67,18 +71,18 @@ describe('a conversation on a provider that is not working @SC-952 @SC-1196', ()
     const { person, conversation, anthropic, openrouter } = await talkingOnAnthropic()
     const { message } = await failedTurn(conversation.id, person.id)
     await prisma.aiProvider.update({ where: { id: anthropic.id }, data: { state: 'key_refused' } })
-    expect(await prisma.conversation.findUniqueOrThrow({ where: { id: conversation.id } })).toMatchObject({ talkingProviderId: anthropic.id })
+    expect(await personPickValue(conversation.id, person.id)).toBe(choiceValue({ providerId: anthropic.id, model: SONNET }))
 
     await switchConversationAccess({ conversationId: conversation.id }, ctx(person))
 
-    expect(await prisma.conversation.findUniqueOrThrow({ where: { id: conversation.id } })).toMatchObject({ talkingProviderId: openrouter.id, talkingModel: 'anthropic/claude-sonnet-4.5' })
+    expect(await personPickValue(conversation.id, person.id)).toBe(choiceValue({ providerId: openrouter.id, model: 'anthropic/claude-sonnet-4.5' }))
     const notice = await prisma.conversationMessage.findFirst({ where: { conversationId: conversation.id, kind: 'NOTICE' } })
     expect(notice).not.toBeNull()
     expect(await prisma.conversationMessage.findUniqueOrThrow({ where: { id: message.id } })).toMatchObject({ turnId: null })
 
     // Its provider coming back switches nobody back.
     await prisma.aiProvider.update({ where: { id: anthropic.id }, data: { state: 'works' } })
-    expect(await prisma.conversation.findUniqueOrThrow({ where: { id: conversation.id } })).toMatchObject({ talkingProviderId: openrouter.id })
+    expect(await personPickValue(conversation.id, person.id)).toBe(choiceValue({ providerId: openrouter.id, model: 'anthropic/claude-sonnet-4.5' }))
   })
 
   it('refuses to switch while the model it talks on works', async () => {

@@ -19,6 +19,7 @@ import { outstandingOperations } from '../../conversations/work/settle'
 import { sealJson, sealText } from '../../conversations/sealing'
 import type { StoredReview } from './types'
 import { WORKFLOW_APPROVAL_TOOL, type WorkflowCardArgs } from './cardTool'
+import { createOperation } from '../../conversations/store/operations'
 
 
 const LEVEL_WORD = { LOW: 'low', LOOK_CLOSELY: 'look_closely', HIGH: 'high' } as const
@@ -86,7 +87,7 @@ export async function writeWorkflowCard(t: CardTarget): Promise<boolean> {
   const args: WorkflowCardArgs = { workflowId: v.workflowId, versionId: v.id, hash: v.hash }
   let operationId: string
   try {
-    const row = await prisma.operation.create({
+    const row = await createOperation(prisma, {
       data: {
         conversationId,
         kind: 'TOOL',

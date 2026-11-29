@@ -3,7 +3,7 @@
  * of the project's or person's `files/`, put into every run's prompt.
  *
  * Every agent in the place can write that folder, through the run's mount of
- * the owner's whole storage — including replacing `files/` itself with a link.
+ * the place's `container/` — including replacing `files/` itself with a link.
  * So the file is read only when `files/` is a real directory where the layout
  * puts it and `AGENTS.md` is a regular file in it, not a link, opened once and
  * confirmed on the descriptor (`readFileNoFollow`). A file that fails any of
@@ -11,7 +11,7 @@
  */
 import path from 'node:path'
 import type { LocationRef } from '@agenthix/core'
-import { getFilesDir, ownerDir } from '../server/storage/paths'
+import { getFilesDir, placeContainerDir } from '../server/storage/paths'
 import { readFileNoFollow, realpathOrNull } from '../packages/boundaryOverrides'
 import { Logger } from '../server/utils/logger'
 
@@ -25,7 +25,7 @@ export const PLACE_INSTRUCTIONS_MAX_BYTES = 128 * 1024
 export async function readPlaceInstructions(loc: Pick<LocationRef, 'ownerType' | 'ownerId'>): Promise<string | null> {
   const filesHome = getFilesDir(loc.ownerType, loc.ownerId)
   const [realOwner, realHome] = await Promise.all([
-    realpathOrNull(ownerDir(loc.ownerType, loc.ownerId)),
+    realpathOrNull(placeContainerDir(loc.ownerType, loc.ownerId)),
     realpathOrNull(filesHome),
   ])
   if (!realOwner || !realHome || realHome !== path.join(realOwner, path.basename(filesHome))) return null

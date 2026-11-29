@@ -6,7 +6,7 @@
  */
 import path from 'node:path'
 import { PLACE_SKILLS_ROOT, WORKSPACE_SKILL_ROOTS, agentSkillsRoot, type LocationRef } from '@agenthix/core'
-import { getCodeDir, getFilesDir, getWorkspaceDir, ownerDir } from '../server/storage/paths'
+import { getCodeDir, getFilesDir, getWorkspaceDir, placeContainerDir } from '../server/storage/paths'
 import { isCodeWorkspace } from '../server/storage/codeSpace'
 import { realFilesHome, realpathOrNull } from './boundaryOverrides'
 
@@ -29,7 +29,7 @@ export async function workspaceHome(place: SkillPlace, workspaceId: string): Pro
     const repo = { ownerType: place.ownerType, ownerId: place.ownerId, workspaceId }
     if (await isCodeWorkspace(repo)) return await realpathOrNull(getCodeDir(repo))
     const dir = getWorkspaceDir({ ...place, id: workspaceId })
-    const [real, realOwner] = await Promise.all([realpathOrNull(dir), realpathOrNull(ownerDir(place.ownerType, place.ownerId))])
+    const [real, realOwner] = await Promise.all([realpathOrNull(dir), realpathOrNull(placeContainerDir(place.ownerType, place.ownerId))])
     return real && realOwner && real === path.join(realOwner, 'workspaces', workspaceId) ? real : null
   } catch {
     return null

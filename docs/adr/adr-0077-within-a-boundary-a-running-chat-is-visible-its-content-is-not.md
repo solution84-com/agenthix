@@ -25,6 +25,10 @@ hides chats leaves out most of what could collide.
 
 ## Decision
 
+> ⚠️ **Superseded by adr-0206 — this section only.** A conversation's content, a worker's run detail included, is
+> read by the members who can read the part of the conversation it is in, not by its owner alone (membership is
+> adr-0209). **Still standing:** others in the boundary see only that it is running, with the five facts below.
+
 **Within a boundary, its members — people, and agents through `list_active_runs` — may see that a chat
 is running, which agent it is with, who started it, where it is working, and since when.** A chat in a
 person's own storage is visible only to that person. An ended chat is not listed.

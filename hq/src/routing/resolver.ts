@@ -24,10 +24,12 @@ export async function resolve(req: ResolveRequest): Promise<ResolveAnswer> {
  */
 export async function conversationOffer(req: ResolveRequest & { conversationId: string }): Promise<ModelViaProvider | null> {
   const snap = await readSnapshot(req)
-  if (!snap.conversationModel || !whyUnusable(snap.conversationModel, req, snap)) return null
-  const same = sameModelElsewhere(snap.conversationModel, req, snap)
+  // In a shared conversation, the asker's own pick is what it talks on for them.
+  const current = snap.conversationModel ?? snap.personPick ?? null
+  if (!current || !whyUnusable(current, req, snap)) return null
+  const same = sameModelElsewhere(current, req, snap)
   if (same) return same
-  const fresh = decide(req, { ...snap, conversationModel: null })
+  const fresh = decide(req, { ...snap, conversationModel: null, personPick: null })
   return fresh.ok ? fresh.resolution.model : null
 }
 

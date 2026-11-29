@@ -13,6 +13,8 @@ import { seconds, type ThinkingView } from './ThinkingPill'
 import { cutLimit, useHeardCut } from '../voiceClient/heardCut'
 import { useStillRevealing } from '../../shared/components/reveal/useReveal'
 import type { WorkContext } from './WorkContext'
+import { withAnswerModel } from './AnswerModel'
+import { withRunLink } from './agentConversations/RunLink'
 
 /** The agent that wrote a reply: in a task's thread it may not be the one the task has now. */
 export function writerOf(message: ConversationMessageView | undefined, agent: ConversationAgentView | null, work?: WorkContext): ConversationAgentView | null {
@@ -132,7 +134,7 @@ export function TurnBlockView({ block, agent, work, reply, live, heldSince, onTr
   const showActions = !live && !revealing && (said.length > 0 || (stopped && !!onTryAgain && !!turnId))
   return (
     <AgentFrame
-      agent={writerOf(first, agent, work)} meta={formatTime(at ?? new Date())} thinking={thinking} placePath={work?.placePath}
+      agent={writerOf(first, agent, work)} meta={withRunLink(withAnswerModel(formatTime(at ?? new Date()), heard), heard)} thinking={thinking} placePath={work?.placePath}
       open={stepsOpen} onToggle={() => setStepsOpen((o) => !o)}
     >
       {/* Still being shown, or waiting for its voice: the thread keeps the reply's room under it. */}

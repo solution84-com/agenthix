@@ -123,3 +123,49 @@ describe('Modal', () => {
     expect(screen.getByRole('dialog').parentElement!.className).not.toContain('max-sm:p-0')
   })
 })
+
+describe('Modal drawn over the whole page', () => {
+  it('is drawn into the page body, so an ancestor with a transform cannot confine it', () => {
+    const { container } = render(
+      <div style={{ transform: 'translateX(0)' }} data-testid="panel">
+        <Modal open onClose={() => {}} title="T"><button type="button">Inside</button></Modal>
+      </div>,
+    )
+    const dialog = screen.getByRole('dialog')
+    expect(container.contains(dialog)).toBe(false)
+    expect(dialog.closest('.fixed')?.parentElement).toBe(document.body)
+  })
+
+  it('keeps Escape for the innermost of two open dialogs, both drawn into the body', () => {
+    const outer = vi.fn()
+    const inner = vi.fn()
+    function Host() {
+      const [more, setMore] = useState(false)
+      return (
+        <Modal open onClose={outer} title="Outer">
+          <button type="button" onClick={() => setMore(true)}>Open inner</button>
+          <Modal open={more} onClose={inner} title="Inner"><button type="button">Deep</button></Modal>
+        </Modal>
+      )
+    }
+    render(<Host />)
+    fireEvent.click(screen.getByRole('button', { name: 'Open inner' }))
+    expect(screen.getAllByRole('dialog')).toHaveLength(2)
+    for (const d of screen.getAllByRole('dialog')) expect(d.closest('.fixed')?.parentElement).toBe(document.body)
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(inner).toHaveBeenCalledTimes(1)
+    expect(outer).not.toHaveBeenCalled()
+  })
+
+  it('bounded: never taller than the window, its body scrolls, and the footer stays outside the scroll', () => {
+    render(<Modal open onClose={() => {}} title="T" bounded footer={<button type="button">Confirm</button>}><p>Long preview</p></Modal>)
+    const dialog = screen.getByRole('dialog')
+    expect(dialog.className).toContain('max-h-full')
+    expect(dialog.className).toContain('flex-col')
+    const body = screen.getByText('Long preview').parentElement!
+    expect(body.className).toContain('overflow-y-auto')
+    const footer = screen.getByTestId('modal-footer')
+    expect(body.contains(footer)).toBe(false)
+    expect(footer.contains(screen.getByRole('button', { name: 'Confirm' }))).toBe(true)
+  })
+})

@@ -15,7 +15,6 @@ import { makeTask } from './projectsHarness'
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import { getTaskAttachmentsDir } from '../../server/hqStoragePaths'
 
 const files = vi.hoisted(() => ({ removeLocationOnSite: vi.fn() }))
 vi.mock('../../storage/locationFileStore', async (importOriginal) => ({
@@ -181,21 +180,6 @@ describe('deleteProject leaves nothing of the project behind (#98, F-hq-6-05)', 
     expect(released).toEqual(['d-draft', 'd-proposal', 'd-version'])
   })
 
-  it("removes its tasks' attachment files from hq's disk", async () => {
-    const { project, orgAdmin } = await projectWithAdmin()
-    const task = await makeTask(project.id)
-    const kept = await makeTask((await createProject()).id)
-    const dir = (id: string) => getTaskAttachmentsDir(id)
-    for (const id of [task.id, kept.id]) {
-      await fs.mkdir(path.join(dir(id), 'u1'), { recursive: true })
-      await fs.writeFile(path.join(dir(id), 'u1', 'a.txt'), 'x')
-    }
-
-    await deleteProject({ projectId: project.id }, as(orgAdmin))
-
-    await expect(fs.stat(dir(task.id))).rejects.toMatchObject({ code: 'ENOENT' })
-    await expect(fs.stat(dir(kept.id))).resolves.toBeTruthy()
-  })
 })
 
 // A params type is compile-time only; Wasp hands the action whatever JSON was posted.

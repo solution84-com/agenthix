@@ -1,7 +1,8 @@
 /**
  * The open operation's live dependencies. Access is checked exactly as each space's content read checks it today: a
- * place's file and an artefact by the one location access rule (`assertLocationAccess`, read), a knowledge page by the
- * Knowledge tool's (`openKnowledge`). Every refusal reads as `not-found`, so the answer never says whether a file
+ * place's file by the one location access rule (`assertLocationAccess`, read), a knowledge page by the Knowledge
+ * tool's (`openKnowledge`). The deprecated artefact space names no folder of the 0.2 layout, so it is refused and no
+ * ticket is signed for it. Every refusal reads as `not-found`, so the answer never says whether a file
  * exists in a place the person can't reach (V9).
  */
 import { HttpError, prisma } from 'wasp/server'
@@ -51,8 +52,7 @@ export async function checkAccess(ref: SiteFileRef, userId: string): Promise<Sit
         await assertLocationAccess(ref.loc, userId, 'read')
         return { ...ref, loc: wireLocation(ref.loc) }
       case 'artefact':
-        await assertLocationAccess({ ownerType: ref.owner.ownerType, ownerId: ref.owner.ownerId }, userId, 'read')
-        return ref
+        throw new OpenRefused('not-found')
       case 'knowledge': {
         const access = await openKnowledge(ref.owner, userId)
         return { ...ref, owner: access.ref }

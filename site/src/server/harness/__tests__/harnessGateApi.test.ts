@@ -174,7 +174,7 @@ describe('OpenCode file tools and the harness home', () => {
     ['apply_patch', { patchText: '*** Begin Patch\n*** Add File: ../../../home/appuser/.opencode/x.js\n+x\n*** End Patch' }],
   ])('refuses %s %j', async (tool, args) => {
     startTurn({ bypassed: true })
-    expect(await ask(tool, args)).toEqual({ decision: 'refuse', message: expect.stringContaining('the harness\'s own files and /proc are not available') })
+    expect(await ask(tool, args)).toEqual({ decision: 'refuse', message: expect.stringContaining('that path is not available to agent tools') })
   })
 
   it('refuses a planted link into the home, judged on its real path', async () => {

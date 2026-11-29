@@ -71,7 +71,7 @@ To switch project, select the project's name **▾**, at the top of its menu or 
 | Section | What it holds |
 |---|---|
 | **Overview** | The project's facts, and each section as a row with its count. Select a row to open that section |
-| **Conversations** | The conversations you have had about the project. Select one to open it beside the page: see [The conversation beside your work](../getting-started/first-conversation.md#the-conversation-beside-your-work) |
+| **Conversations** | The conversations that worked in the project, **My conversations** and **My agent conversations** (see [Agents asking agents](runs-and-approvals.md#agents-asking-agents)). Select one to open it beside the page: see [The conversation beside your work](../getting-started/first-conversation.md#the-conversation-beside-your-work) |
 | **Tasks** | See [Tasks](tasks.md) |
 | **Boards** | See [Boards](boards.md) |
 | **Sprints**, **Timeline** | See [Sprints and the timeline](sprints-and-timeline.md) |

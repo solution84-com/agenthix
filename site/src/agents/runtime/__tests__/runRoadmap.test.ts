@@ -43,7 +43,7 @@ describe('resolveRunRoadmapPath', () => {
   it('without container isolation, names ROADMAP.md in the project files on this site\'s disk', () => {
     delete process.env.AGENT_CONTAINER_ISOLATION
     const roadmap = resolveRunRoadmapPath({ ownerType: 'project', ownerId: 'proj-uuid' })
-    expect(roadmap).toBe(path.join('/srv/site', 'projects', 'proj-uuid', 'files', 'ROADMAP.md'))
+    expect(roadmap).toBe(path.join('/srv/site', 'projects', 'proj-uuid', 'container', 'files', 'ROADMAP.md'))
     expect(path.dirname(roadmap)).toBe(filesMount().hostDir)
   })
   it("names a person's own files for a task in their personal project, never a project's", () => {
@@ -51,6 +51,6 @@ describe('resolveRunRoadmapPath', () => {
     expect(resolveRunRoadmapPath({ ownerType: 'user', ownerId: 'person-uuid' })).toBe('/users/person-uuid/files/ROADMAP.md')
     delete process.env.AGENT_CONTAINER_ISOLATION
     expect(resolveRunRoadmapPath({ ownerType: 'user', ownerId: 'person-uuid' }))
-      .toBe(path.join('/srv/site', 'users', 'person-uuid', 'files', 'ROADMAP.md'))
+      .toBe(path.join('/srv/site', 'users', 'person-uuid', 'container', 'files', 'ROADMAP.md'))
   })
 })

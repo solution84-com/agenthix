@@ -7,7 +7,7 @@
  * the model (access/talkingModel.ts `choiceValue`).
  */
 import { HttpError, prisma } from 'wasp/server'
-import type { ModelViaProvider, ResolveRequest } from '@agenthix/core'
+import { AUTOMATIC_MODEL, type ModelViaProvider, type ResolveRequest } from '@agenthix/core'
 import type { GetModelChoicesArgs, ModelChoice, ModelChoices, SetConversationModelArgs } from '../shared/conversations/protocol'
 import type { ConversationHomeRef } from './contract'
 import { readConversationAs, requireConversationSpeaker } from './readingRule'
@@ -17,6 +17,7 @@ import { conversationEvents } from './coordinator/events'
 import { choiceLabel, choiceValue, parseChoiceValue, talkingRequest } from './access/talkingModel'
 import { choicesFor, resolve } from '../routing/resolver'
 import { offeredFor, toChoice } from '../models-settings/offered'
+import { personPickValue, picksArePersonal, setPersonPick } from './answering/personPick'
 
 type Ctx = { user?: { id: string } | null }
 
@@ -80,12 +81,17 @@ export const getModelChoices = async (args: GetModelChoicesArgs, context: Ctx): 
   }
   const read = await readConversationAs(args.conversationId, userId)
   const row = await prisma.conversation.findUniqueOrThrow({ where: { id: read.ref.id }, select: { talkingModel: true, talkingProviderId: true } })
-  const current = row.talkingModel && row.talkingProviderId ? choiceValue({ providerId: row.talkingProviderId, model: row.talkingModel }) : null
+  // In a shared conversation each person's own pick, or *Automatic*.
+  const personal = await picksArePersonal(read.ref)
+  const current = personal ? await personPickValue(read.ref.id, userId)
+    : row.talkingModel && row.talkingProviderId ? choiceValue({ providerId: row.talkingProviderId, model: row.talkingModel }) : null
   // Someone who may not speak in it may not change its model either: nothing to pick from. Nor may anyone in a
   // task's thread, which talks on its agent's default.
   if (read.speakingRefusal || read.ref.home === 'TASK') return { current, recent: [], models: [] }
   // A conversation's pick is checked as a pick, not against the model it talks on now.
-  const req = await talkingRequest({ ...read.ref, id: '' }, userId)
+  // A person's own pick is offered by what they may use, not by one agent's lists: an agent whose lists rule it out
+  // answers on its own model instead (collaboration, *Which model answers*).
+  const req = await talkingRequest({ ...read.ref, id: '', ...(personal && { agentId: null }) }, userId)
   return choicesOf(req, userId, current)
 }
 
@@ -109,20 +115,7 @@ export const setConversationModel = async (args: SetConversationModelArgs, conte
   const userId = context.user.id
   const ref = await requireConversationSpeaker(args?.conversationId, userId)
   if (ref.home === 'TASK') throw new HttpError(409, TASK_THREAD_MODEL)
-  const row = await prisma.conversation.findUniqueOrThrow({ where: { id: ref.id }, select: { talkingModel: true, talkingProviderId: true } })
-  if (row.talkingModel && row.talkingProviderId && choiceValue({ providerId: row.talkingProviderId, model: row.talkingModel }) === args.model) return
-
-  const chosen = await requireOfferedModel(ref, args.model, userId)
-  // Conditional on the model it was read with, so two changes at once record one. A turn already running keeps
-  // the model it started on; the next turn reads this one.
-  const { count } = await prisma.conversation.updateMany({
-    where: { id: ref.id, talkingModel: row.talkingModel, talkingProviderId: row.talkingProviderId },
-    data: { talkingModel: chosen.choice.model, talkingProviderId: chosen.choice.providerId },
-  })
-  if (count !== 1) throw new HttpError(409, "This conversation's model was changed meanwhile")
-
-  const { message } = await appendMessage({
-    conversationId: ref.id, role: 'PLATFORM', kind: 'NOTICE', authorId: userId, body: { text: `Switched to ${await choiceLabel(chosen.choice)}` },
-  })
-  conversationEvents.message(ref.id, message)
+  // Each person picks their own model (collaboration, *Which model answers*); a task's conversation has its agent's.
+  const pick = args.model === AUTOMATIC_MODEL ? null : (await requireOfferedModel({ ...ref, agentId: null }, args.model, userId)).choice
+  return setPersonPick(ref, userId, pick)
 }

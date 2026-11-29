@@ -12,6 +12,7 @@
  * Neither a site nor a relay can make any of them: only hq holds the private key. All are verified in one place,
  * `verifyRelayToken` (verifyToken.ts).
  */
+import type { ConversationFileRef } from '../files/conversationFiles.js'
 import type { SiteFileRef, UploadFileRef } from '../files/refs.js'
 import type {
   APP_TICKET_TOKEN_TYPE, AppTicketClaims, BUNDLE_TICKET_TOKEN_TYPE, BundleTicketClaims,
@@ -67,8 +68,9 @@ export interface FileTicketBase extends HqTokenRegisteredClaims {
 }
 
 /**
- * A ticket for a file on a site (a place's file, an artefact, a knowledge page). `aud` and `site` are both the
- * serving site's id, and must agree. The site confines the file to its owner's storage; the ticket only names it.
+ * A ticket for a file on a site (a place's file or a knowledge page; the deprecated artefact space finds nothing).
+ * `aud` and `site` are both the serving site's id, and must agree. The site confines the file to its owner's storage;
+ * the ticket only names it.
  */
 export type SiteFileTicketClaims = FileTicketBase & SiteFileRef & {
   /** The site that serves the file. */
@@ -81,8 +83,17 @@ export type SiteFileTicketClaims = FileTicketBase & SiteFileRef & {
  */
 export type UploadFileTicketClaims = Omit<FileTicketBase, 'person'> & UploadFileRef & { person: string | null }
 
-/** A file ticket's claims: what it opens is named in one of four spaces (`FileRef`). */
-export type FileTicketClaims = SiteFileTicketClaims | UploadFileTicketClaims
+/**
+ * A ticket for a conversation's file or one item's folder (adr-0200), kept in hq's conversation store and served by
+ * hq's relay alone: `aud` and `relay` are both that relay's id, and it names no site. `key` is the key for what it
+ * names, sealed so that only hq's relay opens it (`@agenthix/core/sealed-files`): the file's key for one file, the
+ * item's for a folder. A folder ticket's `version` is its item key's fingerprint; a file's, `fileVersion` of the
+ * file's unsealed size and the time it was written.
+ */
+export type ConversationFileTicketClaims = FileTicketBase & ConversationFileRef & { key: string }
+
+/** A file ticket's claims: what it opens is named in one of four spaces (`FileRef`), or in a conversation's. */
+export type FileTicketClaims = SiteFileTicketClaims | UploadFileTicketClaims | ConversationFileTicketClaims
 
 /** What hq fills in to sign a ticket: its claims without the registered ones, space by space. */
 export type FileTicketInput = FileTicketClaims extends infer C
@@ -109,8 +120,8 @@ export type RelayTokenClaims<T extends RelayTokenType> =
  * - `expired`: at or past its expiry, or claiming a longer life than its kind may have;
  * - `wrong-issuer`, `wrong-type`, `wrong-audience`: not hq's, not this kind of token, not for this party;
  * - `wrong-purpose`: a ticket for a purpose not accepted (yet, or here);
- * - `wrong-space`: a ticket for a file in a space this party does not serve (an upload at a site, a site's file at
- *   hq's relay);
+ * - `wrong-space`: a ticket for a file in a space this party does not serve (an upload or a conversation's file at a
+ *   site, a site's file at hq's relay);
  * - `wrong-relay`: a ticket that arrived on a line to a relay it does not name;
  * - `wrong-site`: a pass presented by a site it was not given to.
  * - `entry-closed`: an app ticket presented to enter at or after its `enterBy`.

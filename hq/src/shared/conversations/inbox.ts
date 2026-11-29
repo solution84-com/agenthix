@@ -3,7 +3,7 @@
  * open, newest first, each with what is going on in it. Client-safe, and `type` aliases only (Wasp's payload check needs them): the server builds it, the bar and its
  * overlays filter and count it.
  */
-import type { ConversationAgentView } from '@agenthix/core'
+import type { ConversationAgentView, ConversationHeaderMember } from '@agenthix/core'
 
 /** Where a conversation lives: the person's own space, or a project by its key. */
 export type InboxPlace = { kind: 'space' } | { kind: 'project'; id: string; key: string; name: string }
@@ -16,8 +16,22 @@ export type InboxConversation = {
   lastMessageAt: string
   /** The conversation's newest message number, for marking it read. */
   lastSeq: number
-  /** The latest thing said in it, made plain, and who said it: the person, or the agent. */
-  lastLine: { by: 'you' | 'agent'; text: string } | null
+  /**
+   * The latest thing said in it that the person may read, made plain, and who said it: a person ('you' for any person,
+   * as before), or the agent. `who` names exactly who: a person as everywhere else ("Former member" once erased), or
+   * the agent that spoke.
+   */
+  lastLine: { by: 'you' | 'agent'; text: string; who?: { kind: 'person' | 'agent'; id: string; name: string } | null } | null
+  /**
+   * Who is in it besides the person, in the order they joined, as the header's second line names them: the first
+   * `ROW_MEMBERS_SHOWN`, and how many more. Absent for a conversation with no member rows of its own.
+   */
+  members?: { others: ConversationHeaderMember[]; more: number }
+  /**
+   * The projects it worked in, by id, as this person sees it: those of the records they may read now (never a place
+   * of a part they cannot read). With its home, what a pinned project's tile counts (`inOrWorkedIn`).
+   */
+  workedIn?: string[]
   /** Requests in it waiting for the person's okay. */
   needsYou: number
   /** What someone else said or what came back since the person last read it. */
@@ -81,6 +95,14 @@ export function inPlace(c: Pick<InboxConversation, 'place'>, placeId: string | n
   return placeId === null ? c.place.kind === 'space' : c.place.kind === 'project' && c.place.id === placeId
 }
 
+/** How many members a row names; the rest are counted. */
+export const ROW_MEMBERS_SHOWN = 3
+
+/** Homed in the project, or worked in it for this person (collaboration, *Screens*: the chat's right nav). */
+export function inOrWorkedIn(c: Pick<InboxConversation, 'place' | 'workedIn'>, placeId: string | null): boolean {
+  return inPlace(c, placeId) || (placeId !== null && (c.workedIn ?? []).includes(placeId))
+}
+
 /** What a pinned place's tile in the bar carries: whether anything in it needs the person, how many are unread, and work under way. */
 export type PlaceSignals = {
   needsYou: number
@@ -89,9 +111,9 @@ export type PlaceSignals = {
   conversations: number
 }
 
-/** `placeId` null is the person's own space. */
+/** `placeId` null is the person's own space. A project's tile counts every conversation homed or worked in it. */
 export function placeSignals(conversations: InboxConversation[], placeId: string | null): PlaceSignals {
-  const here = conversations.filter((c) => inPlace(c, placeId))
+  const here = conversations.filter((c) => inOrWorkedIn(c, placeId))
   return {
     needsYou: here.filter((c) => c.needsYou > 0).length,
     unread: here.filter((c) => c.unread > 0).length,

@@ -20,7 +20,7 @@ import {
   type KnowledgeOwnerRef,
   type KnowledgeVersion,
 } from '@agenthix/core'
-import { getKnowledgeKindDir, knowledgePagesDir, knowledgeVersionsDir } from '../storage/paths'
+import { getKnowledgeDir, getOrgKnowledgeKindDir, getOwnerKindDir, knowledgePagesDir, knowledgeVersionsDir } from '../storage/paths'
 import { entriesOf, inside, readText, removeText, rootExists, pruneEmptyFolders, writeText } from './fileAccess'
 
 export const VERSION_ID = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})(\d{3})Z-[0-9a-f]{8}$/
@@ -186,14 +186,29 @@ export async function versionStats(owner: KnowledgeOwnerRef): Promise<{ totalByt
   return { totalBytes }
 }
 
-/** Every owner with knowledge on this site, for a job that walks them all. */
+/**
+ * Every owner with knowledge on this site, for a job that walks them all: each place whose folder holds a
+ * `knowledge/` (adr-0199), and the organisation. The places' folders are in no container, so nothing a run wrote is
+ * on the way.
+ */
 export async function listKnowledgeOwners(): Promise<KnowledgeOwnerRef[]> {
   const owners: KnowledgeOwnerRef[] = []
   for (const ownerType of KNOWLEDGE_OWNER_TYPES) {
-    for (const d of entriesOf(getKnowledgeKindDir(ownerType))) {
+    if (ownerType === 'org') {
+      for (const d of entriesOf(getOrgKnowledgeKindDir())) {
+        if (d.isDirectory() && d.name === KNOWLEDGE_ORG_OWNER_ID) owners.push({ ownerType, ownerId: d.name })
+      }
+      continue
+    }
+    for (const d of entriesOf(getOwnerKindDir(ownerType))) {
       if (!d.isDirectory()) continue
-      if (ownerType === 'org' && d.name !== KNOWLEDGE_ORG_OWNER_ID) continue
-      owners.push({ ownerType, ownerId: d.name })
+      let root: string
+      try {
+        root = getKnowledgeDir(ownerType, d.name)
+      } catch {
+        continue
+      }
+      if (rootExists(root)) owners.push({ ownerType, ownerId: d.name })
     }
   }
   return owners

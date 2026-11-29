@@ -36,8 +36,16 @@ describe("a run's tools and instructions by flag @SC-1769", () => {
   })
 
   it("withholds the live preview's app tools and the lead's offer of one while its flag is off", async () => {
-    expect([...(await runFeatures()).withheldTools].sort()).toEqual(
+    expect([...(await runFeatures()).withheldTools].filter(t => !t.startsWith('artefact_') && !t.startsWith('comments_')).sort()).toEqual(
       ['list_apps', 'offer_live_preview', 'reload_view', 'set_auto_reload', 'start_app', 'stop_app'],
     )
+  })
+
+  it('never withholds the artefact tools, which no flag holds back', async () => {
+    expect([...(await runFeatures()).withheldTools].filter(t => t.startsWith('artefact_'))).toEqual([])
+  })
+
+  it('never withholds the comment tools, which no flag holds back', async () => {
+    expect([...(await runFeatures()).withheldTools].filter(t => t.startsWith('comments_'))).toEqual([])
   })
 })

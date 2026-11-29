@@ -74,7 +74,11 @@ const RUN_STAGING_DIRNAME = 'run-staging'
 /** Where a runner's run staging is mounted, read-only, in every container. */
 export const RUN_STAGING_CONTAINER_DIR = '/run/staging'
 
-function runStagingRoot(): string {
+/** Where a runner's scratch folders are mounted, read-write, in each of its read-write containers (artefacts/runScratch.ts). */
+export const RUN_SCRATCH_CONTAINER_DIR = '/run/scratch'
+
+/** `run-staging/`: every runner's run staging on this machine. */
+export function runStagingRoot(): string {
   return path.join(getSiteRoot(), RUN_STAGING_DIRNAME)
 }
 

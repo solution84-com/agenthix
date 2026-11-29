@@ -67,6 +67,13 @@ describe('the sheet @SC-972', () => {
     expect(toActivityView(row({ state: 'COMPLETED' }), true).canStop).toBe(false)
   })
 
+  it('says the viewer may stop it only when Stop’s own rule lets them, they may speak, and it is still going; and whom it is for', () => {
+    expect(toActivityView(row({ state: 'RUNNING', mayStop: true, forPersonId: 'mia' }), true)).toMatchObject({ mayStop: true, forPersonId: 'mia' })
+    expect(toActivityView(row({ state: 'RUNNING', mayStop: false }), true).mayStop).toBe(false)
+    expect(toActivityView(row({ state: 'RUNNING', mayStop: true }), false).mayStop).toBe(false)
+    expect(toActivityView(row({ state: 'COMPLETED', mayStop: true }), true).mayStop).toBe(false)
+  })
+
   it('shows no live lines on an ended row', () => {
     expect(toActivityView(row({ state: 'COMPLETED', lines: ['Shop · x'] }), true).lines).toEqual([])
   })

@@ -3,7 +3,7 @@ import path from 'node:path'
 import { demoDataDir, loadDemoSeed } from '@agenthix/core'
 import { prisma } from '#db'
 import { Logger } from '../../server/utils/logger'
-import { getArtefactsDir, getFilesDir, getTaskDir, getWorkspaceDir, knowledgePagesDir } from '../../server/storage/paths'
+import { getFilesDir, getTaskDir, getWorkspaceDir, knowledgePagesDir } from '../../server/storage/paths'
 import { seedFiles, seedSiteRows } from './index'
 import type { SiteSeedDeps } from './types'
 
@@ -30,7 +30,6 @@ export async function seedDemoSite(siteId: string): Promise<void> {
       workspaceDir: (projectId, workspaceId) => getWorkspaceDir({ ownerType: 'project', ownerId: projectId, id: workspaceId }),
       taskDir: (projectId, taskId) => getTaskDir('project', projectId, taskId),
       knowledgePagesDir,
-      artefactsDir: projectId => getArtefactsDir('project', projectId),
     },
     async writeFile(file, content) {
       await mkdir(path.dirname(file), { recursive: true })

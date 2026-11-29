@@ -7,9 +7,9 @@
 import React from 'react'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react'
-import type { ModelChoice, ModelChoices, SharedFile } from '@agenthix/core'
+import type { AttachmentView, ModelChoice, ModelChoices } from '@agenthix/core'
 
-vi.mock('wasp/client/operations', () => ({ getSpeechToken: vi.fn() }))
+vi.mock('wasp/client/operations', () => ({ getSpeechToken: vi.fn(), openConversationAttachment: vi.fn() }))
 
 import { MessageBox, type MessageBoxVoice } from '../MessageBox'
 import { SharedTray } from '../SharedTray'
@@ -61,28 +61,39 @@ describe('the tray', () => {
     const { result } = renderHook(() => useSharedFiles('c1', vi.fn()))
     act(() => result.current.add([png(), new File(['x'], 'a.zip', { type: 'application/zip' })]))
     expect(result.current.items).toHaveLength(1)
-    expect(result.current.notice).toMatch(/^a\.zip can't be added: photos \(PNG, JPEG, GIF or WebP\), PDFs and text files, up to 10 MB each\.$/)
+    expect(result.current.notice).toBe("a.zip can't be added: it isn't a photo, a PDF or a text file.")
+    act(() => result.current.add([Object.defineProperty(png('launch.png'), 'size', { value: 48 * 1024 * 1024 }), png('blank.png', 0)]))
+    expect(result.current.items).toHaveLength(1)
+    expect(result.current.notice).toBe('launch.png is 48 MB; files can be up to 10 MB. blank.png is empty.')
     act(() => result.current.add(Array.from({ length: 6 }, (_, i) => png(`s${i}.png`))))
     expect(result.current.items).toHaveLength(6)
     expect(result.current.notice).toBe(TOO_MANY)
   })
 
-  it('keeps each file once when Send is pressed, and says why when one could not be kept', async () => {
-    const kept: SharedFile = { name: 'shot.png', kind: 'image', mime: 'image/png', size: 10 }
+  it('uploads each file once when Send is pressed, and says why when one could not be kept', async () => {
+    const kept: AttachmentView = {
+      id: '20261124T101200456Z-3f2e1d0c', conversationId: 'c1', name: 'shot.png', kind: 'image', type: 'image/png', size: 10,
+      addedBy: 'u1', addedAt: '2026-11-24T10:12:00.456Z', messageId: null, removed: false,
+    }
     const share = vi.fn()
       .mockResolvedValueOnce(kept)
       .mockRejectedValueOnce(new Error("The place's Execution Site couldn't keep it."))
       .mockResolvedValueOnce({ ...kept, name: 'two.png' })
     const { result } = renderHook(() => useSharedFiles('c1', share))
     act(() => result.current.add([png(), png('two.png')]))
-    let files: SharedFile[] | null = []
+    let files: AttachmentView[] | null = []
     await act(async () => { files = await result.current.keepAll() })
     expect(files).toBeNull()
     expect(result.current.items.map(i => i.state)).toEqual(['kept', 'failed'])
+    expect(result.current.items[1]!.error).toBe("two.png wasn't added: The place's Execution Site couldn't keep it.")
+    render(<SharedTray shared={result.current} textOnly={null} />)
+    expect(screen.getByRole('status', { name: "two.png wasn't added" }).textContent).toBe('Not added')
+    cleanup()
     await act(async () => { files = await result.current.keepAll() })
     expect(files).toEqual([kept, { ...kept, name: 'two.png' }])
     expect(share).toHaveBeenCalledTimes(3)
-    expect(share.mock.calls[0][0]).toMatchObject({ conversationId: 'c1', name: 'shot.png', dataUrl: expect.stringMatching(/^data:image\/png;base64,/) })
+    expect(share.mock.calls[0][0]).toBe('c1')
+    expect((share.mock.calls[0][1] as File).name).toBe('shot.png')
   })
 
   it('shows a thumbnail with ✕, greyed with a reason and a switch when the model reads text only', () => {
@@ -129,7 +140,9 @@ describe("a person's message with photos and files", () => {
   }) as never
 
   it('names its files, draws no empty bubble, and says under it when the model could not see the picture', () => {
-    render(<PersonBubble agentName="Writer" message={message({ shared: [{ name: 'shot.png', kind: 'image', mime: 'image/png', size: 9 }], unseenBy: 'DeepSeek Pro' })} />)
+    render(<PersonBubble agentName="Writer" message={message({
+      attachments: [{ id: '20261124T101200456Z-3f2e1d0c' }], shared: [{ name: 'shot.png', kind: 'image', mime: 'image/png', size: 9 }], unseenBy: 'DeepSeek Pro',
+    })} />)
     expect(screen.getByTestId('shared-in-message').textContent).toContain('shot.png')
     expect(screen.getByTestId('unseen-note').textContent).toBe("DeepSeek Pro couldn't see the image. Writer got the file, not what is in it.")
     expect(document.querySelector('.rounded-2xl')).toBeNull()

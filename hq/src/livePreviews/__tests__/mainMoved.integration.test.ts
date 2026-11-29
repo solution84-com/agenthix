@@ -26,13 +26,17 @@ vi.mock('../../sites/channel', () => ({
   ChannelRequestFailed: class extends Error { constructor(m: string, readonly code: string) { super(m) } },
 }))
 const address = vi.hoisted(() => ({ has: true }))
-vi.mock('../../relays', () => ({
+// The real module's other exports are kept, so a new one read at load does not break this file.
+vi.mock('../../relays', async importOriginal => ({
+  ...(await importOriginal<typeof import('../../relays')>()),
   livePreviewsHaveAnAddress: () => address.has,
   NO_PREVIEW_ADDRESS_MESSAGE: 'Live previews need a domain. Nothing was changed.',
   appAddress: (id: string) => `https://${id}.preview.example`,
   appTickets: { revoke: vi.fn() },
   onAppsCutOff: vi.fn(), onBundleReport: vi.fn(), bundleRelayFor: vi.fn(async () => null), carryBundle: vi.fn(),
   liveAppEntryDeps: vi.fn(), openLiveApp: vi.fn(),
+  // Read when the upload link's dependencies load (server/files/uploadLinkDeps.ts), reached through conversations.
+  issueFileTicket: vi.fn(),
 }))
 vi.mock('../../branches/workspaceEvents', async () => {
   const actual = await vi.importActual<object>('../../branches/workspaceEvents')

@@ -9,7 +9,6 @@ import { resolveEmbedTarget, type MarkdownEmbedContext } from './embedTarget'
 import { BrokenImage, EmbeddedImage, FileCard, IMAGE_WHY, WebImage } from './EmbedParts'
 import { FileChip, LinkChip } from './FileChip'
 import { TaskChip } from './TaskChip'
-import { AttachmentCard, AttachmentImage } from './attachmentEmbed'
 import { readStableLink, refOfReference } from '../../../storage/pages/fileReferences'
 import { taskReferenceOf } from '../../taskReferences'
 
@@ -42,12 +41,6 @@ function stableLinkChip(href: string | undefined, context: MarkdownEmbedContext)
   return <LinkChip href={href} reference={link.reference} />
 }
 
-/** A click on a task's own embedded attachment opens it beside the task, where the screen can. */
-function openAttachment(context: MarkdownEmbedContext, target: { taskId: string; taskKey: string }) {
-  const open = context.onOpenTaskFile
-  return open ? (id: string) => open({ taskId: target.taskId, taskKey: target.taskKey, loc: null, file: { kind: 'attachment', id } }) : undefined
-}
-
 export function embedComponents(
   context: MarkdownEmbedContext,
   link: (href: string | undefined, children: ReactNode) => ReactNode,
@@ -64,8 +57,6 @@ export function embedComponents(
           return <FileChip fileRef={target.ref} context={context} folder>{alt || target.name}</FileChip>
         case 'task':
           return <TaskChip taskRef={target.ref} reference={target.reference} context={context} />
-        case 'attachment':
-          return <AttachmentImage taskId={target.taskId} fileName={target.name} alt={alt} onOpen={openAttachment(context, target)} {...size} />
         case 'web':
           return <WebImage url={target.url} host={target.host} alt={alt} {...size} />
         case 'outside':
@@ -80,14 +71,13 @@ export function embedComponents(
       const target = resolveEmbedTarget(href, context)
       if (target.kind === 'file') return <FileChip fileRef={target.ref} context={context}>{children}</FileChip>
       if (target.kind === 'folder') return <FileChip fileRef={target.ref} context={context} folder>{children}</FileChip>
-      if (target.kind === 'task' || target.kind === 'attachment') return <TaskChip taskRef={target.ref} reference={target.reference} context={context} />
+      if (target.kind === 'task') return <TaskChip taskRef={target.ref} reference={target.reference} context={context} />
       return link(href, children)
     },
     p: ({ node, children }) => {
       const href = soleLinkHref(node as HastParagraph | undefined)
       const target = href === null ? null : resolveEmbedTarget(href, context)
       if (target?.kind === 'file') return <FileCard fileRef={target.ref} name={target.name} context={context} />
-      if (target?.kind === 'attachment') return <AttachmentCard taskId={target.taskId} fileName={target.name} onOpen={openAttachment(context, target)} />
       return paragraph(children)
     },
   }

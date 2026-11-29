@@ -10,6 +10,9 @@
  * on, its result going to the task alone. Then the conversation goes, with its messages and operations.
  */
 import { HttpError, prisma } from 'wasp/server'
+import { requireConversationAdmin, viewerFilter, type ViewerFilter } from '../members/reading'
+import { attachmentRowsOf, mayReadPlaceValue } from '../attachments/records'
+import { visibleAttachments } from '../attachments/visibility'
 import { OUTSTANDING_OPERATION_STATES, type ConversationDeletePreview, type DeleteConversationArgs } from '../../shared/conversations/protocol'
 import * as dispatchService from '../../agents/dispatchService'
 import * as siteRuntimeStore from '../../sessions/siteRuntimeStore'
@@ -20,6 +23,13 @@ import { boundaryName } from '../coordinator/continuationChecks'
 import { stopRunningTurn } from '../coordinator/scheduler'
 import { operationOwner } from './registry'
 import { projectRole } from '../../projects/membership'
+import { removeConversationFiles } from '../../storage/conversationStore'
+import { parsePlace } from '../sourcePlaces'
+import { leaveRoomsNoLongerAllowed } from '../../server/roomAccess'
+
+/** How many of these are outside anyone's own space: a Private part is never counted for someone else. */
+const outsideOwnSpaces = (rows: readonly { sourcePlace: string | null }[]): number =>
+  rows.filter(r => r.sourcePlace === null || parsePlace(r.sourcePlace)?.kind !== 'person').length
 
 type Ctx = { user?: { id: string } | null }
 
@@ -42,24 +52,26 @@ async function deletable(args: DeleteConversationArgs, context: Ctx) {
   if (ref.home === 'TASK' && !(ref.projectId && (await administers(ref.projectId, context.user.id)))) {
     throw new HttpError(403, TASK_THREAD_ADMINS)
   }
+  // A conversation with members of its own is deleted or archived only by one of its admins (adr-0209).
+  await requireConversationAdmin(ref, context.user.id)
   return { ref, userId: context.user.id }
 }
 
 async function outstanding(conversationId: string) {
   return prisma.operation.findMany({
     where: { conversationId, state: { in: [...OUTSTANDING_OPERATION_STATES] } },
-    select: { id: true, kind: true, title: true, boundaryType: true, boundaryId: true },
+    select: { id: true, kind: true, title: true, boundaryType: true, boundaryId: true, sourcePlaces: true, channelId: true },
     orderBy: { createdAt: 'asc' },
   })
 }
 
 /** The tasks the conversation asked for or created: they are the project's and stay. */
-async function tasksOf(conversationId: string): Promise<string[]> {
-  const rows = await prisma.operation.findMany({
+async function tasksOf(conversationId: string, shown: ViewerFilter): Promise<string[]> {
+  const rows = (await prisma.operation.findMany({
     where: { conversationId, OR: [{ kind: 'TASK' }, { kind: 'TOOL', toolName: 'create_task', state: 'COMPLETED' }] },
-    select: { kind: true, taskId: true, resultSummary: true },
+    select: { kind: true, taskId: true, resultSummary: true, sourcePlaces: true, channelId: true },
     orderBy: { createdAt: 'asc' },
-  })
+  })).filter(row => shown.sees(row))
   const ids = new Set<string>()
   for (const row of rows) {
     if (row.taskId) ids.add(row.taskId)
@@ -78,19 +90,27 @@ async function tasksOf(conversationId: string): Promise<string[]> {
 }
 
 export const getConversationDeletePreview = async (args: DeleteConversationArgs, context: Ctx): Promise<ConversationDeletePreview> => {
-  const { ref } = await deletable(args, context)
+  const { ref, userId } = await deletable(args, context)
+  // Deleting never names the unseen: what is named and counted is what this person may see (the one rule).
+  const shown = await viewerFilter(ref.id, userId)
   const stops: string[] = []
   for (const op of await outstanding(ref.id)) {
-    if (op.kind === 'TASK') continue
+    if (op.kind === 'TASK' || !shown.sees(op)) continue
     const title = openText(op.title)
     stops.push(op.boundaryType && op.boundaryId ? `${title} · ${await boundaryName(op.boundaryType, op.boundaryId)}` : title)
   }
   const { status } = await prisma.conversation.findUniqueOrThrow({ where: { id: ref.id }, select: { status: true } })
   const [messages, runs] = await Promise.all([
-    prisma.conversationMessage.count({ where: { conversationId: ref.id } }),
-    prisma.operation.count({ where: { conversationId: ref.id, kind: 'WORKER', runId: { not: null } } }),
+    prisma.conversationMessage.count({ where: { conversationId: ref.id, ...shown.where() } }),
+    prisma.operation.count({ where: { conversationId: ref.id, kind: 'WORKER', runId: { not: null }, ...shown.where() } }),
   ])
-  return { stops, leaves: await tasksOf(ref.id), canArchive: status === 'ACTIVE', messages, runs }
+  const added = (await attachmentRowsOf(ref.id)).filter(r => r.messageId !== null)
+  const seen = await visibleAttachments(added, userId, { mayReadPlace: mayReadPlaceValue })
+  return {
+    stops, leaves: await tasksOf(ref.id, shown), canArchive: status === 'ACTIVE', messages, runs,
+    // The count of what they cannot see leaves other people's Private parts out (collaboration safeguards, section 5).
+    attachments: seen.map(r => r.name), otherAttachments: outsideOwnSpaces(added) - outsideOwnSpaces(seen),
+  }
 }
 
 /** A standing worker's session, ended on its site as a deleted chat's is: its runs stopped, then the session, then hq's copy. */
@@ -109,6 +129,15 @@ async function endWorkerSession(session: Parameters<typeof dispatchService.resol
 
 export const deleteConversation = async (args: DeleteConversationArgs, context: Ctx): Promise<void> => {
   const { ref, userId } = await deletable(args, context)
+  await deleteConversationNow(ref.id, userId)
+}
+
+/**
+ * The delete itself, once who may has been decided: by `deleteConversation` for an admin, and by the last person
+ * leaving (members/lastLeave.ts). `userId` is who the stopped work is recorded under.
+ */
+export async function deleteConversationNow(conversationId: string, userId: string): Promise<void> {
+  const ref = { id: conversationId }
   // The reply being written stops first, so nothing new is started while the rest goes.
   await stopRunningTurn(ref.id, 'stop')
   try {
@@ -118,10 +147,16 @@ export const deleteConversation = async (args: DeleteConversationArgs, context: 
   } catch (err) {
     rethrowSiteUnreachableAsHttp(err)
   }
+  const people = (await prisma.conversationMember.findMany({ where: { conversationId: ref.id, personId: { not: null } }, select: { personId: true } }))
+    .map(m => m.personId!)
   await prisma.$transaction([
     prisma.notification.deleteMany({ where: { conversationId: ref.id } }),
     prisma.conversation.delete({ where: { id: ref.id } }),
   ])
+  // Its people's sockets leave its room at once, and each is told to read it again (and find it gone).
+  void leaveRoomsNoLongerAllowed(people, { stopWork: false })
+  // Rows first, so nothing of it is served; then its files in hq's store, retried until gone, never failing the delete.
+  await removeConversationFiles(ref.id)
 }
 
 /**

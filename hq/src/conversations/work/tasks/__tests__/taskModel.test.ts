@@ -7,6 +7,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const h = vi.hoisted(() => ({
   conversation: null as null | { talkingProviderId: string | null; talkingModel: string | null },
   checked: vi.fn(async (raw: unknown) => raw as string),
+  shared: false,
+  pick: 'automatic',
 }))
 vi.mock('wasp/server', () => {
   class HttpError extends Error { constructor(public statusCode: number, message: string) { super(message) } }
@@ -18,6 +20,7 @@ vi.mock('../../../access/talkingModel', () => ({
   parseChoiceValue: () => null,
 }))
 vi.mock('../../../sealing', () => ({ openJson: (s: string) => JSON.parse(s) }))
+vi.mock('../../../answering/personPick', () => ({ picksArePersonal: async () => h.shared, personPickValue: async () => h.pick }))
 
 import { HttpError } from 'wasp/server'
 import { modelForCreatedTask } from '../taskModel'
@@ -28,6 +31,8 @@ beforeEach(() => {
   vi.clearAllMocks()
   h.conversation = { talkingProviderId: 'p-ant', talkingModel: 'claude-sonnet-5' }
   h.checked.mockImplementation(async (raw: unknown) => raw as string)
+  h.shared = false
+  h.pick = 'automatic'
 })
 
 describe('a task the lead creates @SC-955', () => {
@@ -49,6 +54,14 @@ describe('a task the lead creates @SC-955', () => {
     h.checked.mockRejectedValueOnce(new HttpError(400, 'not allowed'))
     expect(await modelForCreatedTask({ ...base, named: undefined })).toBeNull()
     h.conversation = { talkingProviderId: null, talkingModel: null }
+    expect(await modelForCreatedTask({ ...base, named: undefined })).toBeNull()
+  })
+
+  it("3. in a shared conversation takes the asker's own pick, and follows the defaults on Automatic", async () => {
+    h.shared = true
+    h.pick = 'p-or/deepseek/deepseek-v3.2'
+    expect(await modelForCreatedTask({ ...base, named: undefined })).toBe('p-or/deepseek/deepseek-v3.2')
+    h.pick = 'automatic'
     expect(await modelForCreatedTask({ ...base, named: undefined })).toBeNull()
   })
 })

@@ -24,6 +24,16 @@ export const RESULT_WHILE_ASKING_TEXT =
 export const FINISHED_RUN_ASKS_TEXT = (what: string) =>
   `${what} was not run, and is not asked for: this run has stated its result, so its work is finished. End your turn.`
 
+/** What a run that asked another agent is told when it tries to change its own task's state, column or type. */
+export const TASK_MOVE_WHILE_AGENT_ASKED_TEXT =
+  'This run has asked another agent and is waiting for the answer, so its task stays where it is: its state, column ' +
+  'and type cannot change now. Nothing was changed. End your turn: this run is woken with the answer.'
+
+/** What a run that asked another agent is told when it tries to state its result. */
+export const RESULT_WHILE_AGENT_ASKED_TEXT =
+  'This run has asked another agent and is waiting for the answer, so its work is not finished and its result cannot ' +
+  'be stated yet. Nothing was recorded. End your turn: this run is woken with the answer.'
+
 /** Whether the run has asked for something that waits for a person's approval. */
 export function runIsAsking(context: Pick<RunContext, 'deferredManifest'>): boolean {
   const asked = context.deferredManifest
@@ -46,12 +56,17 @@ function changesOwnTaskPlace(context: Pick<RunContext, 'ownTask'>, toolName: str
 
 /** Why a run that has asked may not make this call, or null when it may (or has asked for nothing). */
 export function refusalWhileAsking(
-  context: Pick<RunContext, 'deferredManifest' | 'ownTask'>,
+  context: Pick<RunContext, 'deferredManifest' | 'ownTask' | 'askedAgent'>,
   toolName: string,
   input: unknown,
 ): { reason: string; blockReason: string } | null {
-  if (!runIsAsking(context)) return null
   const args = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>
+  // A run that asked another agent (agent conversations): its answer is still to come.
+  if (context.askedAgent) {
+    if (changesOwnTaskPlace(context, toolName, args)) return { reason: TASK_MOVE_WHILE_AGENT_ASKED_TEXT, blockReason: 'task-move-while-agent-asked' }
+    if (toolName === SYSTEM_MCP_TOOLS.RUN.SET_RESULT) return { reason: RESULT_WHILE_AGENT_ASKED_TEXT, blockReason: 'result-while-agent-asked' }
+  }
+  if (!runIsAsking(context)) return null
   if (changesOwnTaskPlace(context, toolName, args)) return { reason: TASK_MOVE_WHILE_ASKING_TEXT, blockReason: 'task-move-while-asking' }
   if (toolName === SYSTEM_MCP_TOOLS.RUN.SET_RESULT) return { reason: RESULT_WHILE_ASKING_TEXT, blockReason: 'result-while-asking' }
   return null

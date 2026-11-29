@@ -5,7 +5,7 @@
  */
 import { describe, expect, it, vi } from 'vitest'
 import { prisma } from '../../test/db'
-import { createAgent, createProject, createUserWithRole } from '../../test/factories'
+import { createAgent, createProject, createUserWithRole, withOpener } from '../../test/factories'
 import { createProvider, createSubscription, setAgentChoices, setList, setOrgDefaults } from './routingFixtures'
 
 process.env.SECRETS_MASTER_KEY = Buffer.alloc(32, 7).toString('base64')
@@ -58,10 +58,10 @@ describe('the resolver, reading what is stored', () => {
     const r = await resolve({ purpose: 'conversation', place: { kind: 'own', userId: person.id } })
     expect(r).toMatchObject({ ok: true, resolution: { model: { providerId: openrouter.id, model: 'anthropic/claude-sonnet-4.5' } } })
 
-    const conversation = await prisma.conversation.create({
-      data: { home: 'PERSON', openedById: person.id, talkingModel: SONNET, talkingProviderId: anthropic.id },
-    })
-    const req = { purpose: 'conversation' as const, place: { kind: 'own' as const, userId: person.id }, conversationId: conversation.id }
+    // The person's own pick fixes the model they are answered on (collaboration, *Which model answers*).
+    const conversation = await prisma.conversation.create({ data: withOpener({ home: 'PERSON', openedById: person.id }) })
+    await prisma.conversationMember.updateMany({ where: { conversationId: conversation.id, personId: person.id }, data: { modelPick: SONNET, modelPickProviderId: anthropic.id } })
+    const req = { purpose: 'conversation' as const, place: { kind: 'own' as const, userId: person.id }, conversationId: conversation.id, userId: person.id }
     expect(await resolve(req)).toMatchObject({ ok: false, problem: { code: 'provider_not_working', providerId: anthropic.id } })
     expect(await conversationOffer(req)).toEqual({ providerId: openrouter.id, model: 'anthropic/claude-sonnet-4.5' })
   })

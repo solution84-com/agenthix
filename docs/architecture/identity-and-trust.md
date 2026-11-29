@@ -179,6 +179,12 @@ relay before it keeps a site's line.
   Permissions are what the run may attempt, not authority: what a platform tool may do is decided by the
   person the run is for (below);
 - **`runner`**, below.
+- **`answering`**, set only for an answering run in an agent conversation, where one agent answers another's question
+  ([conversation layer](conversation-layer.md#agent-conversations)). hq derives it from the session row at every mint and
+  renewal, so it cannot lapse while the run goes on. The site enforces it from the verified claim, never from the dispatch:
+  the place's `container/` is bound read-only, the container is on a network with no way out, no person's harness home is
+  mounted, and the gate refuses every tool the claim does not name; hq refuses every operation not named on its data path too
+  (`core/src/protocol/answeringRun.ts`). It runs as its project, in a shared project only.
 
 **A run may do in hq only what both its boundary and the person it is for may do**
 ([ADR-0060](../adr/adr-0060-authority-comes-from-the-boundary.md), [ADR-0101](../adr/adr-0101-a-run-is-bounded-by-the-person-it-is-for.md)): an

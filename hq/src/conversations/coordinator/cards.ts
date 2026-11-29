@@ -11,6 +11,7 @@ import {
   type OperationResult,
   type ResultBody,
 } from '../../shared/conversations/protocol'
+import { ARTEFACT_KIND_WORDS, type ResultArtefact } from '@agenthix/core'
 import { cutShort, plainText } from '../plainText'
 
 /** The longest line a notification carries. */
@@ -32,6 +33,7 @@ export interface EndedOperation {
   error: string | null
   boundaryName?: string
   task?: { id: string; key: string } | null
+  artefacts?: ResultArtefact[]
 }
 
 const OUTCOME: Record<EndedState, OperationOutcome> = {
@@ -60,6 +62,7 @@ export function resultBodyOf(op: EndedOperation): ResultBody {
     ...(op.result?.stated !== undefined ? { stated: op.result.stated } : {}),
     ...(op.result?.taskState ? { taskState: op.result.taskState } : {}),
     ...(op.task ? { taskId: op.task.id, taskKey: op.task.key } : {}),
+    ...(op.artefacts && op.artefacts.length > 0 ? { artefacts: op.artefacts } : {}),
   }
 }
 
@@ -108,7 +111,19 @@ export function resultForLead(body: ResultBody): string {
   if (body.stated === false) lines.push('(You stated no result there; this is the last thing you said.)')
   lines.push(body.summary)
   if (body.taskKey && body.taskState) lines.push(`${body.taskKey} is now in ${body.taskState}.`)
+  if (body.artefacts && body.artefacts.length > 0) lines.push(artefactsForLead(body.artefacts))
   return lines.join('\n')
+}
+
+/**
+ * What the work published, as the lead is told it: by title, with where the person finds it. An artefact is not in
+ * Files, and the paths its work wrote inside it are not Files paths, so the lead names it and writes no files/ path.
+ */
+export function artefactsForLead(artefacts: readonly ResultArtefact[]): string {
+  const named = artefacts.map(a => `"${a.title}" (${ARTEFACT_KIND_WORDS[a.kind].toLowerCase()}, ${a.first ? 'new' : 'updated'})`).join(', ')
+  return `[That work published ${artefacts.length === 1 ? 'an artefact' : 'artefacts'}: ${named}. Each shows as its own card in this ` +
+    'conversation, where the person opens it, comments on it and copies it where they like. An artefact is not in Files: ' +
+    'call it by its title, and never write a files/ path or "in your Files" for it or for a file inside it (such as index.html).]'
 }
 
 /**

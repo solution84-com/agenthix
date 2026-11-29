@@ -22,7 +22,7 @@ flowchart LR
     WORK <-->|"control channel: run.dispatch, run.status"| SITE["Execution Site: standing worker, a harness session in a container"]
     TOOLS --> KN["Knowledge tools: search, read, write, edit, delete"]
     KN --> SITEK["location.*Knowledge: a place's pages, asked of its site, and the guide in hq's image"]
-    CO --> PLC["The conversation's places: its own, and those its person added"]
+    CO --> PLC["Each turn's reach: the places its asker can access, cut to the part it answers in"]
     PLC -.->|"limit"| KN
     PLC -.->|"limit"| WORK
 ```
@@ -40,10 +40,18 @@ hq's database holds the conversation (`hq/schema.prisma`):
 
 | Table | A row is |
 |---|---|
-| `Conversation` | One thread: its home (`PERSON`, `PROJECT` or `TASK`), who opened it, its agent (read from the task for a task's thread), status (`ACTIVE`, `ARCHIVED`, `CLOSED`) and closed reason, the talking model and the access it opened on, who holds voice, the one-turn lock and its lease, and the ledger |
-| `ConversationMessage` | One thing said, numbered 1, 2, 3 with no gaps (`seq`): a role (person, agent or platform) and a kind (`TEXT`, `OPERATION_STARTED`, `ACTION`, `TASK`, `RESULT`, `APPROVAL_REQUEST`, `APPROVAL_ANSWER`, `SUMMARISED`, `VOICE_STARTED`, `VOICE_ENDED`, `FAILED`, `NOTICE`). A person's message carries the id its browser gave it, so sending twice stores it once; it is `WAITING` while a reply runs and `TAKEN` when a turn answers it |
+| `Conversation` | One thread: its home (`PERSON`, `PROJECT` or `TASK`), who opened it, its agent (read from the task for a task's thread), status (`ACTIVE`, `ARCHIVED`, `CLOSED`) and closed reason, the talking model and the access it opened on, whether its agents answer only when mentioned, who holds voice, the one-turn lock and its lease, and the ledger |
+| `ConversationMessage` | One thing said, numbered 1, 2, 3 with no gaps (`seq`): a role (person, agent or platform) and a kind (`TEXT`, `OPERATION_STARTED`, `ACTION`, `TASK`, `RESULT`, `APPROVAL_REQUEST`, `APPROVAL_ANSWER`, `SUMMARISED`, `VOICE_STARTED`, `VOICE_ENDED`, `FAILED`, `NOTICE`). A person's message carries the id its browser gave it, so sending twice stores it once; it is `WAITING` while a reply runs and `TAKEN` when a turn answers it. Every message and operation carries its **source places** (the places its content came from) and the part it shows in, the main conversation or one channel, each numbered on its own |
 | `InferenceTurn` | One direct-inference turn: state, what started it (a message, a report, a continuation), the person it acts as, model, usage and timings |
 | `Operation` | One piece of work commissioned: kind (`WORKER`, `TASK`, `TOOL`), mode, brief, target boundary, state, result, the site and run or the task that carries it, an idempotency key and what it may continue with |
+| `ConversationMember` | One person or agent in a conversation that has members of its own (none for a task's conversation, whose readers are its project's members): a role (`ADMIN` or `MEMBER`; an agent is always a member), who added them and when, and a person's own pick of model |
+| `ConversationChannel` | One part of a conversation beside the main one, for one place that not every member can access, opened by hq the first time a record must go there; it holds its own message numbers |
+| `ConversationFloor` | One agent still to answer messages that several agents answer, waiting its turn |
+| `ConversationArtefact` | What an agent made to show people: its kind, entry file, the part it shows in, its source places and its published files' content id; the files are in hq's conversation store |
+| `ConversationAttachment` | A photo or file a person added to a message, kept by id with its file in the same store |
+| `Comment`, `CommentReply`, `CommentSend` | A comment on one part of an artefact, an attachment or a place's file, the replies in its thread, and where it was sent |
+| `AgentConversation`, `AgentAsk` | An agent conversation (below): the one a task's runs ask other agents in, and each ask in it |
+| `ConversationPlace` | Deprecated: the places a person once added. It is only read, as places a conversation already used, and is never authority |
 | `ConversationSegment` | One compaction, written once |
 | `RunResult` | What one run said it achieved, from `set_result` |
 | `AgentSession` (also on the site) | A standing worker, with `conversationId` and a boundary |
@@ -64,7 +72,9 @@ claim wins (`coordinator/scheduler.ts`).
   across hq processes. A process that dies loses it when the lease runs out, and recovery fails the turn it held.
 - **Admission** (`coordinator/admission.ts`) checks the sender may speak, stores the message under the conversation's row
   lock and, when a turn is running, stores it as waiting. By the sender's `busyConversationMode` it then waits for that
-  turn (`WAIT`) or stops it (`INTERRUPT`). Messages are taken in order, and a batch is the oldest and every consecutive
+  turn (`WAIT`) or stops it (`INTERRUPT`); Interrupt and *Send now* stop only a turn that acts for the sender, or one
+  that acts for no one while the sender is alone in the conversation (`coordinator/interruptOwn.ts`), so in a
+  conversation of several people nobody stops another person's reply. Messages are taken in order, and a batch is the oldest and every consecutive
   one by the same author (`coordinator/batch.ts`).
 - **The turn** (`coordinator/turn.ts`) resolves the model and provider (the resolver), mints its capability, assembles its context, then
   loops: a model call streams text to the room, the step's tool calls run together through the tool adapter, and the
@@ -111,7 +121,7 @@ Each call of a step runs under the **wait limit** of 4 seconds; past it the same
 created before the call started and an idempotency key (the tool and its arguments), so an identical call while the first
 is pending is the same operation. A result over 16,000 characters is cut with a line telling the lead to brief a worker.
 The conversation's own tools are `start_work`, `create_task`, `run_task`, `cancel_operation`, `answer_approval`, `ledger`,
-`expand`, `messages`, `offer_new_conversation` and `suggest_place`, beside `recall`, `remember`, `forget`, the five
+`expand`, `messages` and `offer_new_conversation`, beside `recall`, `remember`, `forget`, the five
 knowledge tools (`search_knowledge`, `read_knowledge`, `write_knowledge`, `edit_knowledge`, `delete_knowledge`;
 `hq/src/conversations/memory/leadKnowledgeTools.ts`) and hq's task, board and project tools. `recall` searches memory
 only. The change tools are offered only in a turn that answers a person.
@@ -146,28 +156,113 @@ the task leaves a card there.
 
 ## A conversation's places
 
-A conversation reaches its own place and the places its person added, and no other. `ConversationPlace` rows hold each added
-place, who added it and when (`hq/schema.prisma`); the conversation's own place is not a row but is read from the
-conversation (`hq/src/conversations/places.ts`).
+A conversation keeps no list of places. The act that brings a place in is a person asking for work there, and each
+request is checked against the person it is for ([ADR-0207](../adr/adr-0207-a-conversation-reaches-the-places-its-askers-can-access-contained-by-a-conversations-channel.md)).
+A task's conversation is the exception and keeps reaching its task's project alone.
 
-- **One re-checked list serves everything.** On every turn the list is rebuilt from the rows, keeping only places the
-  person can still open; a place they lost drops out and is no longer named. The knowledge tools' reach
-  (`hq/src/knowledge/reach.ts`), `start_work`'s admission and the lead's own account of its places all read this list.
-  Removing a place takes effect from the next turn; work already started there carries on.
-- **Knowledge.** The turn's tools search and read every place in the list, the organisation and the platform guide, each hit
-  marked with its place. A task's thread has its task's project only and cannot add places.
-- **`start_work`.** Its admission (`admitToBoundary`, `work/boundaries.ts`) refuses a place the conversation does not hold,
-  in words that say how to add it, after it has checked the person, the agent and the tool for that place as before.
-  A worker's capability is still its boundary's alone.
-- **Telling the lead.** The turn block, appended after the cached part of the context, names the places by the names the
-  person sees ("Your space" for the person's default personal project; any other personal project by its own name),
-  says the organisation's knowledge and the platform guide are always in reach, and says that anything else is out of
-  reach until the person adds it, never to be answered as if empty (`lead/placesBlock.ts`). A search that finds nothing
-  names the places it covered.
-- **Only the person adds.** `addConversationPlace` and `removeConversationPlace` (`placesOperations.ts`) are the person's
-  own operations; the person must be the conversation's. The lead's `suggest_place` (`placesSuggest.ts`) only writes a
-  card into the thread, looked up among the places the person can open and answered in fixed words when there is none;
-  the person's click on it calls `addConversationPlace`.
+- **Work is admitted per operation.** `start_work` is admitted for the person whose message it answers, in a place that
+  person and the agent share, by three checks made at that moment: the person is a member there, the agent is assigned
+  there, and the tool is allowed there (`admitToBoundary`, `work/boundaries.ts`). They are made again before any
+  continuation, and a person who has left the conversation is refused. Nothing is added up across places, and a worker's
+  authority is still its boundary's alone. A request that names no place runs in the conversation's home, for an asker
+  who can access it, and otherwise in the asker's own space (`members/home.ts`).
+- **What a turn may read.** A turn answers in one part of the conversation (below) and its tools reach only the places
+  every reader of that part can access now (`tools/partReach.ts`, `memory/leadKnowledgeTools.ts`). A turn in the main
+  conversation may start work for its asker in a place not every member can access, but never searches or reads that
+  place itself: the result goes to that place's channel. The organisation's knowledge and the platform guide belong to no
+  place and are always in reach, each hit marked with its place.
+- **Telling the lead.** The turn block, appended after the cached part of the context, names the place work runs in when
+  none is named, and the places the conversation has already used that the person can open now, by the names the person
+  sees ("Your space" for their default personal project); it says that work can be started in any place `start_work`
+  lists and that finding nothing in a place the turn cannot search does not mean it is empty (`lead/placesBlock.ts`). It
+  is given to a turn whose part one person reads. A task's conversation is told its task's project and that any other
+  place is out of reach.
+- **Places already used.** What a conversation once held is history, never authority: the places its records came from,
+  its channels' places, and the rows the deprecated `ConversationPlace` table still holds (`placesUsed.ts`). Each use asks
+  again which of them the person can open now.
+- **Adding and removing are retired.** `addConversationPlace` and `removeConversationPlace` answer 409,
+  `getConversationPlaces` names nothing addable, and the lead's `suggest_place` is offered to no turn and refused if
+  called; all are marked deprecated since 0.2 so an older client is refused in words, not by a missing operation
+  (`placesOperations.ts`, `placesSuggest.ts`).
+
+## People, parts and who reads what
+
+A conversation homed in a project or a person's own space has **members**: the people and agents with a
+`ConversationMember` row, and nobody else, whatever their role in the organisation or a project (`readingRule.ts`,
+`members/`). Any member adds a person or an agent; only an admin removes someone else. An agent is a member that answers
+and is never an admin, and a conversation is never left without an admin: the longest-standing person still in the
+organisation takes the role when the last admin goes (`members/roles.ts`, `membership.ts`, run under the conversation's row
+lock). The last person leaving deletes the conversation, after a confirmation. A task's conversation has no member rows;
+its readers are its project's members.
+
+**Every record carries the places its content came from.** One rule decides who reads it (`members/rule.ts`,
+`members/reading.ts`), and every read goes through it again, so a change of access takes effect at once:
+
+- a viewer sees a record only if they can access every one of its source places;
+- a record shows in the **main conversation** only if every person in the conversation can access all of its source
+  places (a record with none always does). Otherwise hq writes it in the **channel** of a place someone cannot access,
+  opening the channel the first time it is needed (`store/routing.ts`). A channel's readers are the members who can access
+  its place now. A person's own space is their **Private channel**: only that person and the agents answering them read it;
+- routing only ever moves a record out of the main conversation, and the channel says where a record is drawn, never who
+  may read it.
+
+Each channel numbers its messages on its own, and a client is given one timeline in which every message carries the time
+it was written, so no gap counts what its viewer cannot see (`getConversationParts`). A person added to a conversation whose
+earlier records they cannot read gets one line in their own Private channel saying so, with no count and no name they may
+not know (`members/newcomer.ts`).
+
+**Every turn, tool and summary is built for one part** and reads through that part's filter, so an agent is given only what
+that part's readers may read (`members/parts.ts`). The conversation's home decides three things only: where work runs
+when no place is named, whose billing profile pays for the lead's and the agents' reply turns (each attributed to the person
+asked), and where its artefacts are listed; an admin may change it, and nothing already written moves
+(`members/home.ts`, `homeChange.ts`). It never decides who may join.
+
+**Share is the one way from a channel into the main conversation**, and it is a person's act. The preview names who will see
+it, including members who cannot access where it came from; the share is the sharer's own message of the main conversation,
+under their name, built from an allow-list (a message's words, or a result card's title and summary) and carrying a label of
+where it came from, never a link back, a file or a comment (`sharing/`). Sharing an artefact copies every file into a snapshot
+that does not follow later publishes. A share is not a request: an agent never acts on it, and agents have no Share. Where an
+agent copy tool writes, it writes only into the item's source place.
+
+**Who answers.** A mention goes straight to the agent named, and a mention in the main conversation adds that agent as a
+member where it may work in the home. Where one person reads the part, every message goes to the conversation's agent. In any other case, the lead decides on the light model which of the conversation's agents answer, or none; in the main
+conversation several answer one after another (`ConversationFloor`), and in a channel only the first does. If the lead cannot
+decide, the conversation's own agent answers. With *Agents answer only when
+mentioned* on, an admin's setting, nothing else is answered. A conversation of people only never runs the lead
+(`answering/`, `members/leadTurns.ts`). Each person may pick their own model, kept on their member row and used for the
+answers to their messages; *Automatic* leaves it to the resolver ([model-resolution.md](model-resolution.md),
+`modelChoice.ts`, `answering/personPick.ts`).
+
+**Someone else's run.** Any member who may start runs may stop, steer, approve or deny a teammate's task run, and each act is
+recorded under their name as a notice in the task's conversation. `steerTaskRun` joins a person's message to a run that is
+going; it stays its starter's, and the site delivers it with `run.steer` only to a run on the Claude harness
+(`projects/steerTaskOperations.ts`).
+
+## Agent conversations
+
+A task's run can ask another agent of the same project with `ask_agent`. The questions and answers are written in one
+**agent conversation** per task, an ordinary conversation homed in the project whose one member is the run's person, who
+reads it as *My agent conversations* in the project's Conversations (`agentConversations/`). The ask is refused unless it
+comes from a task's run in a shared project that is not itself an answering run, its person can still access the project,
+the asked agent works in that same project (any other project is refused in the same words as an agent that is not there),
+a working model serves the asked agent, the project's site speaks site protocol 1.4 or later, and the conversation is under
+its cap of exchanges (20 by default, kept on the task so starting another conversation cannot reset it).
+
+The asked agent answers in a standing worker of its own session type, `answer`: a read-only run that runs as the project, with
+no person's sign-ins or memory and no network (`answeringWorker.ts`, `answeringCapability.ts`, `core/src/protocol/answeringRun.ts`).
+The asking run ends its turn; its task waits, and a new run starts with what became of each ask once none is open
+(`wake.ts`). *Stop waiting* cancels the open asks first (`stopWaiting.ts`).
+
+## Artefacts, attachments and comments
+
+An **artefact** is what an agent makes to show people; an **attachment** is a photo or file a person adds to a message; a
+**comment** is a thread on one part of either, or of a file in a place. hq holds their rows, written only by hq, and their
+files in its conversation store beside the messages ([storage-and-placement.md](storage-and-placement.md)); a folder there with
+no row is never listed, opened or ticketed. Each carries its source places and its part, so the reading rule above covers
+them as it does a message. A file is opened through a ticket served by hq's own relay ([files-and-relays.md](files-and-relays.md)).
+Agents reach them only through their conversation's own tools ([MCP tools](mcp/tools.md#what-the-conversation-tools-do));
+`attachment_copy` and `artefact_copy` write only into the item's source place, and a comment reaches an agent only when a
+person sends it to that conversation.
 
 ## Knowledge
 
@@ -194,6 +289,13 @@ word timings, and its audio goes only to the holder's sockets (`conversationVoic
 `CONVERSATION_VOICE_SOCKET`). The holder (`voiceHolderId`) is taken and released under the conversation's row lock; the
 silence rule and the speech in progress are held in the process that has the holder's socket
 (`conversations/voice/registry.ts`) and a restart ends voice with a line saying so.
+Live voice is for one person: with more than one person in the conversation it would be a voice call, which Agenthix
+does not support. Taking it is refused, under the same row lock a member's addition takes, while more than one person
+is in it (any number of agents), and adding a second person ends it (`voice/holder.ts`, `voice/peopleJoined.ts`).
+Dictation and Read aloud are each person's own and work in every conversation: a person without the home's own
+authority dictates and is read aloud to on their own speech access, never the home's (`voice/speechTokenAction.ts`,
+`conversations/voice/listen.ts`). In a conversation of one person that still has channels, a channel's reply is never
+spoken and a spoken message goes to the main conversation.
 A step's last sentence is spoken when the step ends, not after its tools and the next step's first word, and a step's
 calls that only read run side by side while one that writes, asks for approval or starts work runs alone, in the order
 asked (`voice/session.ts`, `coordinator/stepTools.ts`). Two development-only pages exist: the voice lab
@@ -274,7 +376,9 @@ The events say what hq and the client tell each other; they do not say when to s
 - **A turn never waits on a call longer than the wait limit, and a detached call is never run twice.**
 - **An operation is authorised for its own boundary**, at admission and again before any continuation. Nothing is unioned
   across a conversation's places, and a worker holds its boundary's authority and none of the conversation's.
-- **A conversation reaches only its own place and the places its person added**, and only the person adds one.
+- **A record is read only by people who can access every place it came from**, checked at every read; it crosses from a
+  channel into the main conversation only by a person's Share. An agent is given only what its part's readers may read.
+- **A turn reads only the places every reader of its part can access**; it may start work elsewhere for its asker, never read there.
 - **Nothing in the first three parts of the context changes within a turn**; an expansion is appended, never substituted.
 - **The record is hq's.** A site holds the work and a worker's own history; the words of a conversation are not copied there.
 
@@ -293,7 +397,11 @@ The events say what hq and the client tell each other; they do not say when to s
 | Voice, on hq and in the browser | `hq/src/conversations/voice/`, `voiceClient/` |
 | What crosses to the browser | `hq/src/shared/conversations/`; a run's events, rebuilt from the site's frames, in `runEvents.ts` and `hq/src/sites/channel/clientRunEvents.ts` |
 | The knowledge tools and their reach | `hq/src/knowledge/`, `hq/src/conversations/memory/leadKnowledgeTools.ts` |
-| A conversation's places | `hq/src/conversations/places.ts`, `placesOperations.ts`, `placesSuggest.ts`, `lead/placesBlock.ts` |
+| Work admitted per place, and what the lead is told of places | `hq/src/conversations/work/boundaries.ts`, `places.ts`, `placesUsed.ts`, `lead/placesBlock.ts` |
+| Members, parts and the reading rule | `hq/src/conversations/members/` (`rule.ts`, `reading.ts`, `parts.ts`), `store/routing.ts`, `readingRule.ts` |
+| Share, and who answers | `hq/src/conversations/sharing/`, `answering/` |
+| Agent conversations | `hq/src/conversations/agentConversations/` |
+| Artefacts, attachments and comments | `hq/src/artefacts/`, `hq/src/conversations/attachments/`, `hq/src/comments/` |
 | Knowledge on a site | `core/src/protocol/locationFiles.ts` (`location.searchKnowledge` and the other `location.*Knowledge` methods) |
 
 ## Decisions behind this
@@ -304,4 +412,6 @@ The events say what hq and the client tell each other; they do not say when to s
 [ADR-0096](../adr/adr-0096-a-conversation-belongs-to-a-place.md) ·
 [ADR-0101](../adr/adr-0101-a-run-is-bounded-by-the-person-it-is-for.md) ·
 [ADR-0150](../adr/adr-0150-agents-reach-knowledge-only-through-tools-shaped-like-the-native-ones.md) ·
-[ADR-0152](../adr/adr-0152-a-conversation-reaches-only-its-own-place-and-the-places-its-person-added.md)
+[ADR-0206](../adr/adr-0206-every-record-of-a-conversation-carries-its-source-place.md) ·
+[ADR-0207](../adr/adr-0207-a-conversation-reaches-the-places-its-askers-can-access-contained-by-a-conversations-channel.md) ·
+[ADR-0208](../adr/adr-0208-every-conversation-has-a-home-which-never-decides-who-may-join.md)

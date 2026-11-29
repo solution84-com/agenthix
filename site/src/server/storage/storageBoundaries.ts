@@ -4,8 +4,8 @@
  * ADR-0057 made a container belong to a storage location, so the boot sweep asks
  * "is this location still here?" rather than "is this agent still here?".
  * Ownership is encoded in the path and derived, never stored (ADR-0039), so the
- * disk itself is the register: a directory under `projects/` or `users/` is an
- * owner whose storage lives on this site.
+ * disk itself is the register: a place's folder under `projects/` or `users/`
+ * is an owner whose storage lives on this site.
  *
  * Deliberately a SUPERSET of live owners: a deleted project's directory can linger, so its
  * container stays adopted and reaped by the idle sweep rather than going
@@ -13,23 +13,18 @@
  * boundary is about to use.
  */
 import fs from 'node:fs/promises'
-import path from 'node:path'
-import { getStorageRoot } from './paths'
+import { getOwnerKindDir } from './paths'
 
-const OWNER_DIRS: { ownerType: 'project' | 'user'; plural: string }[] = [
-  { ownerType: 'project', plural: 'projects' },
-  { ownerType: 'user', plural: 'users' },
-]
+const OWNER_TYPES = ['project', 'user'] as const
 
 /** `<ownerType>:<ownerId>` per boundary — the same rendering `_start` stamps as
  *  the `agenthix.owner` label, so the sweep compares like with like. */
 export async function listStorageBoundaries(): Promise<Set<string>> {
-  const root = getStorageRoot()
   const boundaries = new Set<string>()
-  for (const { ownerType, plural } of OWNER_DIRS) {
+  for (const ownerType of OWNER_TYPES) {
     let entries
     try {
-      entries = await fs.readdir(path.join(root, plural), { withFileTypes: true })
+      entries = await fs.readdir(getOwnerKindDir(ownerType), { withFileTypes: true })
     } catch {
       continue  // this site holds no storage of that kind yet
     }

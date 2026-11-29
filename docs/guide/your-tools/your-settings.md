@@ -26,7 +26,8 @@ Choose **Light**, which is the default, or **Dark**. It is remembered in this br
 Under **Conversations**, choose what happens when you send a message while an agent is still answering:
 
 - **Wait:** your message waits for the answer to finish, then the agent replies to it.
-- **Interrupt:** the agent stops the answer it was giving and starts on your new message instead.
+- **Interrupt:** the agent stops the answer it was giving and starts on your new message instead. In a conversation
+  with other people, only an answer for you is stopped; while an agent answers someone else, your message waits.
 
 ## Voice
 

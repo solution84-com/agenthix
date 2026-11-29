@@ -1,6 +1,6 @@
-/** What a task's files read (spec part 3, *A task's files*): its own folder on the site, and its attachments opened through hq. */
-import { useQuery, listLocationFiles, openTaskAttachment } from 'wasp/client/operations'
-import type { FileOpenAnswer, LocationRef } from '@agenthix/core'
+/** What a task's files read (spec part 3, *A task's files*): its own folder on the site, the one place for them (adr-0204). */
+import { useQuery, listLocationFiles } from 'wasp/client/operations'
+import type { LocationRef } from '@agenthix/core'
 import type { ListedEntry } from '@agenthix/ui/projects'
 
 type TaskProject = { id: string; personalSpace?: boolean | null }
@@ -23,6 +23,3 @@ export function useTaskFolder(loc: LocationRef | null, subPath: string) {
   )
   return { entries: data?.entries as ListedEntry[] | undefined, isLoading, error: error as Error | null, refetch, dataUpdatedAt }
 }
-
-export const openAttachmentThroughHq = async (attachmentId: string): Promise<FileOpenAnswer> =>
-  (await openTaskAttachment({ attachmentId })) as FileOpenAnswer

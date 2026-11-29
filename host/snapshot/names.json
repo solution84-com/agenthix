@@ -9,6 +9,7 @@
     "container: <namespace>-front-door",
     "container: <namespace>-hq-db",
     "container: <namespace>-hq-server",
+    "container: <namespace>-hq-storage-folders",
     "container: <namespace>-hq-web",
     "container: <namespace>-landlock-check",
     "container: <namespace>-relay",

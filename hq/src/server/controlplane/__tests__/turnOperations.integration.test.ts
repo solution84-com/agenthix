@@ -5,7 +5,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { prisma } from '../../../test/db'
-import { createUserWithRole, createProject, createTestTask } from '../../../test/factories'
+import { createUserWithRole, createProject, createTestTask, conversationOf } from '../../../test/factories'
 
 vi.mock('wasp/server', async () => {
   const { prisma } = await import('../../../test/db')
@@ -40,6 +40,8 @@ beforeEach(async () => {
     await prisma.projectMember.create({ data: { projectId: p.id, userId: viewer.id, role: 'VIEWER' } })
   }
   await prisma.agent.create({ data: { id: 'agent-1', name: 'Agent', handle: 'agent-1' } })
+  // The conversation the turns are in, with both people in it (a turn acts only for someone in its conversation).
+  await conversationOf([member.id, viewer.id], { home: 'PROJECT', projectId: project.id })
   task = await createTestTask({ data: { title: 'T', projectId: project.id, number: 1, onBehalfOfUserId: member.id } })
 })
 

@@ -338,10 +338,21 @@ export const promptPreview: Spy<typeof Real.promptPreview> = vi.fn(async (siteId
   return { prompt: '' }
 })
 
+/** Every steer a site was sent since the last reset. */
+export const steers: Array<{ siteId: string; runId: string; steerId: string; text: string; byUserId: string }> = []
+
+/** Delivered into a run the site holds as going; otherwise answered as a site answers (`ended`). */
+export const steerRun: Spy<typeof Real.steerRun> = vi.fn(async (siteId, params) => {
+  const run = (await reach(siteId)).runs.find((r) => r.id === params.runId)
+  steers.push({ siteId, ...params })
+  if (!run || (run.status !== 'PENDING' && run.status !== 'RUNNING')) return { delivered: false as const, reason: 'ended' as const }
+  return { delivered: true as const }
+})
+
 const spies = [
   createSession, getSession, renameSession, archiveSession, deleteSession, deleteSessionsBy, clearSessionRuns, getRun, listRuns,
   listRunsPage, countRuns, listTranscript, listToolCalls, runStats, listActiveRuns, runUsage, dispatchRun, cancelRun, approveRun,
-  rejectRun, replaceRequest, stopAgent, removeAgentDirectory, promptPreview,
+  rejectRun, replaceRequest, stopAgent, removeAgentDirectory, promptPreview, steerRun,
 ]
 
 export function reset(): void {
@@ -349,6 +360,7 @@ export function reset(): void {
   unreachable.clear()
   dispatchedRuns.length = 0
   cancelledRuns.length = 0
+  steers.length = 0
   replacedRequests.length = 0
   stoppedAgents.length = 0
   counter = 0

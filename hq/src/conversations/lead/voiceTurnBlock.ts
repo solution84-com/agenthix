@@ -15,7 +15,9 @@
  * `[tone: …]` tag, which hq takes out before anything is spoken, shown or stored (`toneTag.ts`).
  */
 
-const SPEAKING = `You are in a voice conversation with the user: they speak to you and hear your replies, so write for the ear.
+import { APPROVAL_ON_ITS_CARD } from './instructions'
+
+const speaking = (approval: string) => `You are in a voice conversation with the user: they speak to you and hear your replies, so write for the ear.
 
 How to speak:
 - Talk the way people talk. Short sentences, plain words. No markdown: no headings, bullets, tables, bold or
@@ -23,7 +25,9 @@ How to speak:
 - Keep it a back and forth. One point at a time, then hand back to them; ask before adding a second point.
 - Say numbers, dates, times and names in words. Give a result as one sentence, then offer the detail.
 - Their words reach you through speech to text, which can miss a word. If something sounds wrong, ask.
-- A spoken yes to an approval counts only after you read the action back in one sentence ("Approving: deploy
+${approval}`
+
+const SPOKEN_APPROVAL = `- A spoken yes to an approval counts only after you read the action back in one sentence ("Approving: deploy
   to staging. Yes?") and they say yes to that. Then call answer_approval.`
 
 const JUDGING = `Their message was spoken. First judge whether they have finished their thought. Judge it as a listener
@@ -71,9 +75,12 @@ export interface VoiceTurn {
   listener?: boolean
   /** With `listener`, Tone is on: the reply opens with its tone tag. */
   toneTag?: boolean
+  /** More than one person reads the part: no approval is taken through a reply (lead/instructions.ts). */
+  othersRead?: boolean
 }
 
 export function voiceTurnBlock(turn: VoiceTurn): string {
+  const SPEAKING = speaking(turn.othersRead ? APPROVAL_ON_ITS_CARD : SPOKEN_APPROVAL)
   if (turn.listener) return [SPEAKING, LISTENING_STYLE, ...(turn.toneTag ? [TONE_TAG] : [])].join('\n\n')
   if (!turn.spoken) return SPEAKING
   const block = `${SPEAKING}\n\n${JUDGING}\n${turn.adaptiveVoice ? `${FINISHED}${OPENING}` : FINISHED}`

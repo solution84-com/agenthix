@@ -10,11 +10,15 @@ import { FolderBrowser } from './FolderBrowser'
 import { useFolder, type Owner } from './filesToolData'
 import { useToolParams, useWide } from './useToolParams'
 import { FOCUS_RING_INSET, ROW_ITEM } from '@agenthix/ui/primitives'
+import { UploadIntoFolder } from '../components/UploadIntoFolder'
+import { useMayWork } from '../../shared/hooks/useMayWork'
+import { useCommentsButton } from '../../comments/hooks/useCommentsButton'
 
 /**
  * The Files tool (every screen reviewed spec §3): the place's documents, with their git status (when `files/` is a
  * repository) and the GitHub backup each on one line above them. It is the file's home for browsing: opening a file
  * folds the folders away, so it reads as the file viewer does, with "‹ <folder>" back and ▤ to show the folder beside it.
+ * Upload and drop write into the folder shown (narrow) or the top of Files (wide), for someone who may work there.
  */
 export function FilesTool({ owner }: { owner: Owner }) {
   const root = useRef<HTMLDivElement>(null)
@@ -23,9 +27,15 @@ export function FilesTool({ owner }: { owner: Owner }) {
   const file = url.get('file')
   const dir = url.get('dir') ?? ''
   const folder = useFolder(owner, dir, !file && wide === false)
+  // Wide, Upload writes into the top of Files; reading the top again refreshes the tree, which shares that read.
+  const top = useFolder(owner, '', false)
+  const mayWork = useMayWork(owner.ownerType === 'project' ? owner.ownerId : null)
   const openFile = (path: string) => url.set({ file: path })
   // Back to the folder the file is in: the narrow list opens on it, the tree has it open.
   const closeFile = () => url.set({ file: null, dir: file ? parentOf(file) || null : null })
+  const opened = file ? { space: 'place' as const, loc: { ...owner, workspaceId: null, taskId: null }, path: file } : null
+  // *Comments · n* in the open file's header opens it full screen in Comments mode (comments spec section 6).
+  const commentsButton = useCommentsButton(opened)
 
   // Not laid out yet: the open file's frame mounts once, in the layout it will stay in.
   if (wide === null) return <div ref={root} className="flex min-h-0 flex-1 flex-col" />
@@ -35,11 +45,14 @@ export function FilesTool({ owner }: { owner: Owner }) {
     <div ref={root} className="flex min-h-0 flex-1 flex-col bg-surface-1">
       {!(file && !wide) && <GitLine target={owner} />}
       {!(file && !wide) && <BackupLine owner={owner} />}
+      <UploadIntoFolder at={{ ...owner, folder: wide && !file ? '' : dir }} mayWork={mayWork} offered={!file}
+        onUploaded={() => { void (wide ? top.refetch() : folder.refetch()) }}
+        className="flex min-h-0 flex-1 flex-col" barClassName="px-4 pt-2">
       <FolderBrowser
         target={target} top="Files" wide={wide} file={file} onOpenFile={openFile} onClose={closeFile}
         opened={({ back, folderToggle }) => file && (
           <OpenedFile
-            file={{ space: 'place', loc: { ...owner, workspaceId: null, taskId: null }, path: file }}
+            file={opened!} commentsButton={commentsButton}
             kind="files" path={file} breadcrumb={['Files', ...parentOf(file).split('/').filter(Boolean)]}
             back={back} folderToggle={folderToggle}
             link={{ tool: url.get('tool'), file }}
@@ -53,6 +66,7 @@ export function FilesTool({ owner }: { owner: Owner }) {
           </div>
         )}
       />
+      </UploadIntoFolder>
     </div>
   )
 }

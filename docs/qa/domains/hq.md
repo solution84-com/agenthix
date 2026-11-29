@@ -1,12 +1,12 @@
 ---
 name: Domain map — hq
 description: Feature-domain carving of the hq module for a QA audit's accuracy code pass. Stable domain order keeps US-numbering stable across runs. Regenerated 2026-09-26 from main.wasp (221 operations); domains 21 and 22 and the operation changes of the agents-own-schedule unit added 2026-10-05 (254 operations); domains 23 to 25 and the operation changes of the unit *every screen reviewed* added 2026-10-12 (350 operations) and the src/ tree, after the hq/site split; domain 27 and the operation changes of the agent knowledge unit added 2026-10-26 (470 operations); domains 28 and 29 added 2026-11-02 and 2026-11-03; domains 30 to 42 and a full placement check of every source file under `src/` added 2026-11-03 (workflows, secrets, providers and model lists, billing, the fleet link, the Cloud connection, the library's assets). Update only when the operation set changes.
-updated: 2026-11-12
+updated: 2026-11-29
 ---
 
 # Domain map — `hq/`
 
-42 domains (17 from the 2026-06-19 map, one added beside 16, three added at the end so existing numbers stay stable, two more on 2026-10-05, three more on 2026-10-12, one on 2026-10-17, one on 2026-10-26, one on 2026-11-02, one earlier on 2026-11-03 for the feature switches, and thirteen more on 2026-11-03, 30 to 42, for the folders that had no domain; the table below had stopped at 25 and now lists 26 to 29 too). On 2026-11-03 every non-test file under `src/` was checked against the Files lines below, folder-level entries counting: the files that fitted an existing domain's root were added to it, the rest became domains 30 to 42, and what no person acts on is listed under *Excluded*. Each subagent reads only its files; the one-line scope is what every other subagent receives for overlap awareness. Operation names are the Wasp declarations in `main.wasp.ts`; `main.wasp` declared 221 (117 actions, 88 queries, 16 api). Since 2026-10-12 each feature folder declares its own operations in `src/<folder>/<folder>.wasp.ts`, `main.wasp.ts` gathers them, and the total was 350 (180 actions, 150 queries, 20 api); on 2026-10-26 it is 470 (234 actions, 207 queries, 29 api).
+46 domains (17 from the 2026-06-19 map, one added beside 16, three added at the end so existing numbers stay stable, two more on 2026-10-05, three more on 2026-10-12, one on 2026-10-17, one on 2026-10-26, one on 2026-11-02, one earlier on 2026-11-03 for the feature switches, and thirteen more on 2026-11-03, 30 to 42, for the folders that had no domain; the table below had stopped at 25 and now lists 26 to 29 too). On 2026-11-03 every non-test file under `src/` was checked against the Files lines below, folder-level entries counting: the files that fitted an existing domain's root were added to it, the rest became domains 30 to 42, and what no person acts on is listed under *Excluded*. Each subagent reads only its files; the one-line scope is what every other subagent receives for overlap awareness. Operation names are the Wasp declarations in `main.wasp.ts`; `main.wasp` declared 221 (117 actions, 88 queries, 16 api). Since 2026-10-12 each feature folder declares its own operations in `src/<folder>/<folder>.wasp.ts`, `main.wasp.ts` gathers them, and the total was 350 (180 actions, 150 queries, 20 api); on 2026-10-26 it is 470 (234 actions, 207 queries, 29 api).
 
 A folder's `<folder>.wasp.ts` belongs to the domain or domains that own the operations it declares; the Files lines name it only where a folder is split across domains.
 
@@ -21,7 +21,7 @@ This map was named `site.md` until 2026-09-26. After the split, hq holds the con
 | 3 | Dashboard & Navigation Shell | (read-only views) | Today's numbers on the Organisation page, the shell, recent activity |
 | 4 | Projects & membership | Project, ProjectMember, ProjectAgent | project CRUD, open/private access, join and leave, project members and roles, agent assignment, the Projects screen |
 | 5 | Boards, sprints & task types | Board (a saved view), TaskType, TypeColumn, CustomField, Sprint | saved board views, their kinds and filters and dropping a card, task types and their columns, custom fields and options, the project's sprints, milestones and the timeline |
-| 6 | Tasks | Task (+ TaskComment, TaskAttachment) | task backlog CRUD, run task, dismiss a run, reassign who a task is done for, board return/remove, comments, attachments, task views |
+| 6 | Tasks | Task (+ TaskComment) | task backlog CRUD, run task, dismiss a run, reassign who a task is done for, board return/remove, comments, a task's files (its folder), task views |
 | 7 | Agents — config & lifecycle | Agent, agent package content | agent create/edit/delete, image, export/import, editing settings and content in place, overrides, prompt preview, stats |
 | 8 | Agent runs, approvals & logs | AgentRun (read through the site), ToolCallLog | trigger/cancel/stop runs, manifest approve/reject, run + tool-call reads, the Runs screen |
 | 9 | Skills | Skill | platform/org library skills CRUD, install/uninstall (org/agent), agent-level skills |
@@ -42,7 +42,7 @@ This map was named `site.md` until 2026-09-26. After the split, hq holds the con
 | 23 | Diagnostics & logs | RecordedError | health of HQ and its sites, recent errors, logs, the support bundle — admins only |
 | 24 | People & identities | User, UserSettings (person) | the organisation's people: their cards, names and pictures, role, removing, reactivating and erasing |
 | 25 | Home, pins & layout | Pin, UserSettings (layout) | Home's signals and recent conversations, pinned items, the person's choice of screen layout |
-| 26 | Conversations | Conversation | a conversation with the lead agent: start, send, stop, approvals, places, archive, model policy |
+| 26 | Conversations | Conversation | a conversation with the lead agent: start, send, stop, approvals, archive, model policy, a person's photos and files (deprecated place operations remain for older clients) |
 | 27 | Knowledge | KnowledgeChange (the pages are kept on a site) | pages in sections: browse, search, edit, history, Recently deleted |
 | 28 | Code workspaces, branches & live previews | WorkspaceBranch, BranchCopy, LivePreview | branches and their copies, merging, versions, the workspace view, live previews |
 | 29 | Features | the organisation's switches | the organisation's feature switches with stages, the Features screen |
@@ -60,6 +60,9 @@ This map was named `site.md` until 2026-09-26. After the split, hq holds the con
 | 41 | Skills on places & agents | PlaceSkill, AssetGrant | the skills a place or an agent has, defaults and switches, updates from the library, what a run is given |
 | 42 | Asset proposals & review | Operation (an asset request), Draft | an agent's proposed skill or change, the queues, accepting, rejecting, aiming a proposal |
 | 43 | Public demo | User (a visitor), RateLimit (the demo's counters) | Enter the demo, the sample's seed, the guard and storage budgets, the scripted lead and its suggestions, the demo voice, visitors hidden from each other, the countdown; all of it inert unless `DEMO_MODE` is set |
+| 44 | Artefacts | ConversationArtefact | what an agent makes to show: publish, open, refresh, Recently deleted, Copy to…, the lists |
+| 45 | Comments | Comment (+ CommentReply and CommentSend) | pointing at a part of any file or artefact, replies, resolving, sending to a conversation, the agent's replies and moves |
+| 46 | Shared conversations | ConversationMember, ConversationAttachment, the parts of a conversation | members, admins, home, channels, Share, memory and Only you, someone else's run, the model picker, agent conversations |
 
 **Co-mutating ops (no clear single root) — settled at collation:** `stopAgent` (Agent vs AgentRun → owned by Agents as the root; run-cancel is a cascade AC) · `clearTaskSession` (Task vs AgentSession → owned by Tasks as the invoking root; session-clear is a cascade AC). `updateAgentVoice` mutates Agent but is grouped under Settings/Voice by feature — a deliberate exception to the root rule, flagged for review. `deleteUser` (User vs sessions, credentials, notifications on every site → owned by Settings/Users; the cascade is an AC).
 
@@ -284,6 +287,19 @@ This map was named `site.md` until 2026-09-26. After the split, hq holds the con
 - **Files:** `src/demo/` (the setting, `getDemoInfo`, the countdown, visitors, uploads, the entry panel and its hooks); `src/demo/enter/` (Enter the demo, the sample's share, a visitor's own tasks); `src/demo/guard/` (the refused list, routes, storage budgets); `src/demo/lead/` (the scripted lead, its tools, the visitor's space, suggestions); `src/demo/seed/` (hq's part of the sample); `src/demo/voice/` (the demo voice session and its clips); `src/conversations/components/DemoVoicePanel.tsx`
 - **Ops:** getDemoInfo; the routes `POST /api/demo/enter` and `GET /api/demo/voice/:clip`; the guard refuses operations of other domains by name (`src/demo/guard/refused.ts`) and owns none of them.
 - **Note:** added 2026-11-12. The demo's visitor hiding is in the queries of domains 4 and 24 (`hideOtherVisitors`); the scripted runtime and the site's seed are the site's (`docs/qa/scenarios/site.md`), the install and reset the host's.
+
+### 44. Artefacts
+- **Files:** `src/artefacts/` (the record and its lists, publishing, the tickets, Recently deleted and its daily clearing, Copy to…, Your artefacts, the card and the view); `src/storage/conversationStore/` (the sealed store for a conversation's files); `core/src/artefacts/`; the site's `src/server/artefacts/`.
+- **Ops:** getConversationArtefacts, getArtefact, getYourArtefacts, getProjectArtefacts, openArtefact, deleteArtefact, restoreArtefact, copyArtefactTo; the agent's tools `artefact_new`, `artefact_show`, `artefact_list`, `artefact_open`, `artefact_copy` and `artefact_delete`.
+- **Note:** a conversation's artefacts are shared with domain 46 only through Share (`getArtefactSharePreview`, `shareConversationArtefact`).
+
+### 45. Comments
+- **Files:** `src/comments/` (the record, access, sends and their fitting, the agent's side and moving a comment, clearing, the panel, tiles and pins); `core/src/comments/`; the renderers' Comments mode in `ui/src/files/` and the PDF viewer in `relay/viewer/pdf/`.
+- **Ops:** getFileComments, getComment, getMessageComments, getCommentSendWhere, addFileComment, editFileComment, deleteFileComment, resolveFileComment, replyToFileComment, editFileCommentReply, deleteFileCommentReply; the agent's tools `comments_list` and `comments_reply`.
+
+### 46. Shared conversations
+- **Files:** `src/conversations/members/` (members, admins, home, header, leaving), `src/conversations/store/` (the one rule that routes a record, the timeline), `src/conversations/parts.ts` and `components/parts/`, `src/conversations/sharing/`, `src/conversations/memory/` (the one memory rule, the Private note), `src/conversations/agentConversations/`, `src/conversations/answering/` (who answers, the model picker), `src/conversations/attachments/` (a conversation's photos and files), `src/routing/` (a person's own plan); `src/projects/` (steering a teammate's task run).
+- **Ops:** getConversationMembers, getAddPersonFacts, addConversationMember, setConversationMemberRole, removeConversationMember, leaveConversation, getConversationHeader, getHomeChoices, changeConversationHome, getConversationParts, getSharePreview, shareConversationMessage, answerMemoryNote, setAgentsAnswerOnlyWhenMentioned, setConversationModel, getModelChoices, getConversationAttachments, getAttachmentLink, openConversationAttachment, copyAttachmentTo; the task page's Steer; the agent's tools `attachment_copy` and the ask tool of an agent conversation.
 
 ## Excluded from all domains (no human actor / pure internal runtime)
 

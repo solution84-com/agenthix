@@ -14,6 +14,7 @@ import { randomUUID } from 'node:crypto'
 import { openJson, sealJson, sealText, openText } from '../../sealing'
 import { outstandingOperations } from '../settle'
 import { conversationEvents } from '../../coordinator/events'
+import { createOperation } from '../../store/operations'
 
 export interface NewTaskOperation {
   capability: TurnCapability & { actingUserId: string }
@@ -48,7 +49,7 @@ export async function createTaskOperation(input: NewTaskOperation): Promise<{ op
   const { capability, toolName, idempotencyKey, title, taskId, projectId, state, continuation, brief, skill, model } = input
   const args = { ...(brief && skill ? { skill } : {}), ...(model ? { model } : {}) }
   try {
-    const row = await prisma.operation.create({
+    const row = await createOperation(prisma, {
       data: {
         conversationId: capability.conversationId,
         turnId: capability.turnId,
@@ -91,7 +92,7 @@ export async function createSetTaskOperation(
   const { capability, toolName, idempotencyKey, title, taskId, projectId, startsAt } = input
   const id = randomUUID()
   const result: SetTaskResult = { taskId, startsAt }
-  await prisma.operation.create({
+  await createOperation(prisma, {
     data: {
       id,
       conversationId: capability.conversationId,

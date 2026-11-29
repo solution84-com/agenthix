@@ -166,7 +166,7 @@ describe("a task's run goes through the scripted runtime to the script's end @SC
   it("wrote the script's file in the visitor's own storage, in the task's folder @SC-1986", async () => {
     // Your space works in the person's own storage. hq opens no working files for a task there (the task page shows
     // none), so the file is read on the site's disk.
-    const written = join(SITE_ROOT_DIR, 'users', visitorId, 'tasks', ownTaskId, scriptedFile.path)
+    const written = join(SITE_ROOT_DIR, 'users', visitorId, 'container', 'tasks', ownTaskId, scriptedFile.path)
     expect(readFileSync(written, 'utf8')).toBe(scriptedFile.content)
   })
 })

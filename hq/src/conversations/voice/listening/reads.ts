@@ -12,7 +12,8 @@ import { hqCallAccess } from '../../../routing/reaching'
 import { placeOfConversation } from '../../../routing/place'
 import { costingOf } from '../../../billing/costing'
 import { personName } from '../../../sessions/transcriptAuthors'
-import { readMessages } from '../../store/messages'
+import { readMessages, readPartMessages } from '../../store/messages'
+import { othersReadPart, partFilter, type PartFilter } from '../../members/parts'
 import { leadAgentId } from '../../taskThread/lead'
 import type { ListeningContext, ListeningSession } from './listen'
 
@@ -55,18 +56,35 @@ export async function listenerAccess(session: ListeningSession): Promise<Resolve
 /** How far back the last exchanges are looked for: other messages (cards, notices) sit between them. */
 const LOOK_BACK = 40
 
+/** The newest messages of the main part an agent may be given, newest first. */
+async function lastMessages(conversationId: string, part: PartFilter) {
+  if (part.all) return readMessages(conversationId, { limit: LOOK_BACK })
+  return (await readPartMessages(conversationId, part)).main.slice(-LOOK_BACK).reverse()
+}
+
+/**
+ * Whether the voice recap may be read or written here. The recap is one unlabelled text drawn from everything the
+ * light model was given, so where more than one person reads the main part it is neither written nor read: what it
+ * was drawn from may not be every reader's. A conversation one person reads keeps its recap, as before.
+ */
+export function recapReadable(part: PartFilter): boolean {
+  return !othersReadPart(part)
+}
+
 export async function listeningContext(session: ListeningSession, recentExchanges: number): Promise<ListeningContext> {
   const ref = await conversationRef(session.conversationId)
   const agentId = ref ? await leadAgentId(ref) : null
+  // The light model reads the main part only, cut as any agent's read is (members/parts.ts).
+  const part = ref ? await partFilter(ref) : null
   const [agent, person, messages] = await Promise.all([
     agentId ? prisma.agent.findUnique({ where: { id: agentId }, select: { name: true } }) : null,
     personName(session.holderId),
-    recentExchanges > 0 ? readMessages(session.conversationId, { limit: LOOK_BACK }) : Promise.resolve([]),
+    recentExchanges > 0 && part ? lastMessages(session.conversationId, part) : Promise.resolve([]),
   ])
   const exchanges = messages
     .filter(m => m.kind === 'TEXT' && (m.role === 'PERSON' || m.role === 'AGENT') && !m.withdrawn && m.body.text.trim())
     .slice(0, recentExchanges)
     .reverse()
     .map(m => ({ who: m.role === 'PERSON' ? 'person' as const : 'agent' as const, text: m.kind === 'TEXT' ? m.body.text : '' }))
-  return { agent: agent?.name ?? 'the agent', person: person ?? 'the person', recap: ref?.voiceRecap ?? null, exchanges }
+  return { agent: agent?.name ?? 'the agent', person: person ?? 'the person', recap: part && recapReadable(part) ? ref?.voiceRecap ?? null : null, exchanges }
 }

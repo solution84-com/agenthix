@@ -121,7 +121,8 @@ export async function startStack({ dir, env = process.env, onStart = () => {} })
   stack.siteRoot = join(stack.runtime, 'site')
   stack.hqStorage = join(stack.runtime, 'hq-storage')
   mkdirSync(stack.siteRoot, { recursive: true })
-  mkdirSync(stack.hqStorage, { recursive: true })
+  // The relay looks for the conversation store once, at start: it is made before then.
+  mkdirSync(join(stack.hqStorage, 'conversations'), { recursive: true })
   onStart(stack)
 
   provision(HQ, urls.hq, names.hq)
@@ -134,6 +135,7 @@ export async function startStack({ dir, env = process.env, onStart = () => {} })
   startApp(stack, 'relay', RELAY, ['node', '--enable-source-maps', 'dist/relay.js'], {
     ...base, RELAY_HQ_ADDRESS: stack.serverUrl, HQ_RELAY_SECRET: relaySecret, HQ_URL: stack.clientUrl, FILES_ORIGIN: '',
     RELAY_PORT: String(relay), RELAY_LISTEN_HOST: '127.0.0.1', HQ_UPLOADS_ROOT: stack.hqStorage,
+    HQ_CONVERSATIONS_ROOT: join(stack.hqStorage, 'conversations'),
   })
   startApp(stack, 'hq', HQ, ['node', 'scripts/test/with-test-db.mjs', 'node', join(ROOT, 'scripts/regression/hq-built.mjs')], {
     ...base, DATABASE_URL: urls.hq, TEST_DB_NAME: names.hq, HQ_STORAGE_ROOT: stack.hqStorage, SITE_ROOT: stack.siteRoot,

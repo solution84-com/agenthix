@@ -68,13 +68,11 @@ import type { ContentHandler } from './contentMethods'
 import { readFileParams } from '../../storage/locationFileMethods'
 import { readKnowledgeParams } from '../../storage/ownerFolderMethods'
 import {
-  describeOwnerFolder,
   locationFileCodeFor,
   locationFileError,
   locationFileErrorFor,
   parseParams,
   openInLocation,
-  openInOwnerFolder,
   refuse,
 } from '../../storage/locationContainment'
 import type { FileHandle } from '../../../agents/runtime/containedFile'
@@ -95,13 +93,12 @@ export const handleLocationRead: ContentHandler = async (stream, params) => {
 }
 
 /**
- * One file out of an owner's `artefacts/`, or one knowledge page or kept
- * version, streamed to hq.
+ * One knowledge page or kept version, streamed to hq.
  *
- * The same stream and the same rules, a different address: neither is a
- * location (core's `LOCATION_FILE_METHODS.listArtefacts` says why), and their
- * containment refuses every link (`openInOwnerFolder`; for knowledge,
- * `openKnowledgeForRead` on the knowledge root outside the owner's folder).
+ * The same stream and the same rules, a different address: knowledge is not a
+ * location (core's `LOCATION_FILE_METHODS.listKnowledge` says why), and its
+ * containment refuses every link (`openKnowledgeForRead`, on the owner's
+ * knowledge root beside its `container/`).
  * `maxBytes` is checked against the descriptor's own size before a byte is
  * sent, so hq can decline a file too large to show without the site streaming it.
  */

@@ -12,6 +12,12 @@ import {
 import type { RequireConversationReader } from '../contract'
 import { conversationRoom } from './events'
 import { liveTurn } from './liveTurns'
+import { mayReplayTurn, provideAudience } from './entitledEmit'
+import { audienceDeps } from './entitledAudience'
+import { shownAs } from '../store/timelineEvents'
+
+// The emitter decides who is sent an event from these (entitledEmit.ts), which it cannot import itself.
+provideAudience({ audienceDeps })
 
 export interface ConversationSocket {
   id: string
@@ -37,6 +43,7 @@ export async function joinConversationRoom(
   conversationId: unknown,
   requireReader: RequireConversationReader,
   log: Log,
+  mayReplay: (conversationId: string, turnId: string, userId: string) => Promise<boolean> = mayReplayTurn,
 ): Promise<boolean> {
   const userId = socket.data?.user?.id
   if (!userId || typeof conversationId !== 'string' || conversationId === '' || conversationId.length > 200) return false
@@ -48,7 +55,12 @@ export async function joinConversationRoom(
   }
   socket.join(conversationRoom(conversationId))
   const replay = replayFor(conversationId)
-  if (replay) socket.emit(CONVERSATION_SOCKET.replay, replay)
+  // Only someone the running turn was streaming to when it began is sent what it has written.
+  if (replay && (await mayReplay(conversationId, replay.turnId, userId))) {
+    // The replay says which part the turn answers in, as its deltas do.
+    const shown = await shownAs(conversationId, CONVERSATION_SOCKET.replay, replay)
+    socket.emit(CONVERSATION_SOCKET.replay, shown ? await shown(userId) : replay)
+  }
   return true
 }
 

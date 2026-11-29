@@ -30,6 +30,11 @@ export type RelayConfig = {
    */
   uploadsRoot: string | null
   /**
+   * hq's conversation store as mounted into the relay, read-only, named apart from `uploadsRoot`: the only folder
+   * conversations' files are read from. Null: none is named, and the relay serves no conversation's file.
+   */
+  conversationsRoot: string | null
+  /**
    * The pattern live apps' addresses are made from (`p-{id}.<preview domain>`), as hq builds them. Null: live apps are
    * off, and the relay answers no preview address.
    */
@@ -61,6 +66,7 @@ export function originOf(raw: string | undefined): string | null {
  * - `FILES_ORIGIN`: the files address; unset, `files.localhost` when hq is on localhost, as hq-web decides.
  * - `RELAY_PORT`, `RELAY_LISTEN_HOST`.
  * - `HQ_UPLOADS_ROOT`: hq's storage folder, mounted read-only, on hq's relay only.
+ * - `HQ_CONVERSATIONS_ROOT`: hq's conversation store, mounted read-only, on hq's relay only.
  * - `PREVIEW_PATTERN`: live apps' address pattern; unset or empty, `p-<id>.preview.localhost` when hq is on localhost,
  *   and otherwise live apps are off (`apps/previewHost.ts`).
  */
@@ -96,6 +102,7 @@ export function loadConfig(env: NodeJS.ProcessEnv): RelayConfig {
     appOrigin,
     filesHost: filesHostOf(env.FILES_ORIGIN, hqUrl),
     uploadsRoot: env.HQ_UPLOADS_ROOT?.trim() || null,
+    conversationsRoot: env.HQ_CONVERSATIONS_ROOT?.trim() || null,
     previewPattern,
   }
 }

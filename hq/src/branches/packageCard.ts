@@ -29,6 +29,7 @@ import { lockWork, workOfBranch, type WorkOf } from './branchRows'
 import { cardConversation } from './mergeCard'
 import { runsOnBranches } from './working'
 import { PACKAGE_CARD_TOOL, packageCardKeyPrefix, type PackageCardArgs } from './packageCardArgs'
+import { createOperation } from '../conversations/store/operations'
 
 const logger = new Logger('PackageCard')
 
@@ -96,7 +97,7 @@ export async function askAboutPackage(ask: PackageAsk): Promise<boolean> {
       select: { id: true },
     })
     if (waiting) return null
-    return tx.operation.create({
+    return createOperation(tx, {
       data: {
         conversationId, kind: 'TOOL', mode: 'BACKGROUND', toolName: PACKAGE_CARD_TOOL,
         idempotencyKey: `${prefix}${randomUUID()}`,

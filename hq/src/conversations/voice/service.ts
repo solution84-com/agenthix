@@ -1,8 +1,8 @@
 /**
  * Voice in a conversation (conversational experience spec, Voice): taking it, ending it, being spoken over,
- * inviting an agent's raised hand, and the person's speech keeping it alive. Anyone who may speak in the conversation may take voice when its agent
- * has a voice, the organisation has speech to text and text to speech, and a model access serves a reply — one
- * person at a time. Every end writes its quiet line and tells the room; the holder's sockets are told why.
+ * inviting an agent's raised hand, and the person's speech keeping it alive. A person who may speak in the conversation
+ * and is the only person in it (the unit's collaboration safeguards, section 8) may take voice when its agent has a
+ * voice, the organisation has speech to text and text to speech, and a model access serves a reply. Every end writes its quiet line and tells the room; the holder's sockets are told why.
  */
 import { HttpError, prisma } from 'wasp/server'
 import {
@@ -12,6 +12,7 @@ import {
   type VoiceStateEvent,
 } from '../../shared/conversations/voice'
 import { requireConversationSpeaker } from '../readingRule'
+import { NOT_VOICED_HERE, mayUseHomeVoice } from './homeVoice'
 import { scopeOfConversation } from '../../voice/speechScope'
 import { accessState } from '../conversationQueries'
 import { conversationEvents } from '../coordinator/events'
@@ -19,7 +20,8 @@ import { liveTurn, stopLive } from '../coordinator/liveTurns'
 import { scheduleConversation } from '../coordinator/scheduler'
 import { requestStop } from '../coordinator/turnRecord'
 import { keepHeardText, toMessageView } from '../store/messages'
-import { loadVoiceFacts, inUse, voiceRefusal, voiceStartedAt } from './availability'
+import { VOICE_CALL, loadVoiceFacts, inUse, voiceRefusal, voiceStartedAt } from './availability'
+import { severalPeopleIn } from './holder'
 import { clearVoiceHolders, releaseVoice, takeVoice } from './holder'
 import { allVoiceSessions, closeVoiceSession, openVoiceSession, sessionsOfSocket, voiceSession, whenSilent } from './registry'
 import type { VoiceSession } from './session'
@@ -40,6 +42,8 @@ export const ENDED = {
   noLongerAllowed: 'Voice ended because you can no longer speak in this conversation.',
   /** The same, as the record says it to everyone who reads the conversation. */
   noLongerAllowedRecord: 'Voice ended because the person holding it can no longer speak in this conversation.',
+  /** Someone was added: live voice is for one person (peopleJoined.ts); the holder and the record read the same. */
+  peopleJoined: `Voice ended because someone was added to the conversation. ${VOICE_CALL}`,
 } as const
 
 const NO_LONGER_HERE = 'You can no longer speak in this conversation.'
@@ -60,21 +64,39 @@ export async function startVoice(socketId: string, userId: string, conversationI
   } catch (err) {
     throw new VoiceRefused(err instanceof HttpError && err.statusCode === 409 ? err.message : 'Conversation not found')
   }
+  // Voice is spoken and heard on the home's speech access: only for a member with the home's own authority, as
+  // read-aloud is (homeVoice.ts, listen.ts). Anyone else in a shared conversation talks by text, answered in their
+  // own space.
+  if (!(await mayUseHomeVoice(ref, userId))) throw new VoiceRefused(NOT_VOICED_HERE)
   const row = await prisma.conversation.findUniqueOrThrow({
     where: { id: ref.id }, select: { id: true, voiceHolderId: true },
   })
   const { accessProblem } = await accessState(ref, userId)
-  const facts = await loadVoiceFacts({ agentId: ref.agentId, holderId: row.voiceHolderId, speakingRefusal: null, accessProblem })
+  const severalPeople = await severalPeopleIn(prisma, ref.id)
+  const facts = await loadVoiceFacts({ agentId: ref.agentId, holderId: row.voiceHolderId, speakingRefusal: null, accessProblem, severalPeople })
   const refusal = voiceRefusal(facts, userId)
   if (refusal) throw new VoiceRefused(refusal)
   const spoken = await agentVoice(ref.agentId!, await scopeOfConversation(ref, userId))
   if (!('voice' in spoken)) throw new VoiceRefused(spoken.reason)
   const voice = spoken.voice
 
+  // Under the row lock a member's addition takes: refused when a second person is in it (holder.ts).
   const taken = await takeVoice(ref.id, userId)
-  if (!taken.taken) throw new VoiceRefused(inUse((await personName(taken.holderId)) ?? 'Someone else'))
+  if (!taken.taken) throw new VoiceRefused('severalPeople' in taken ? VOICE_CALL : inUse((await personName(taken.holderId)) ?? 'Someone else'))
   const id = ref.id
   const session = openVoiceSession(id, userId, socketId, { ...sessionDeps(id, voice), handExpired: () => scheduleConversation(id) })
+  // A person added after the take and before the session was open found no session to end (peopleJoined.ts): read
+  // again now that it is open. Anyone added after this read finds it, and ends it.
+  if (await severalPeopleIn(prisma, id)) {
+    if (taken.started) conversationEvents.message(id, taken.started)
+    await endVoice(id, userId, ENDED.peopleJoined, ENDED.peopleJoined)
+    return
+  }
+  // Ended while that was read (the page closed, an addition): nothing more is said of it.
+  if (voiceSession(id) !== session) {
+    if (taken.started) conversationEvents.message(id, taken.started)
+    return
+  }
   // Another tab of theirs joining sees a hand already raised.
   session.hand.tell()
   listeningStarted(session, voice, () => voiceSession(id) === session)
@@ -115,11 +137,17 @@ export function heldBy(socketId: string, userId: string, conversationId: string)
   return session && session.holderId === userId && session.socketIds.has(socketId) ? session : null
 }
 
-/** Why this person may not speak in the conversation now, null when they may. A failure that is not a refusal is thrown. */
-async function speakingRefusal(conversationId: string, userId: string): Promise<string | null> {
+/**
+ * Why this person may not hold voice in the conversation now, null when they may: they may not speak in it, may no
+ * longer use the home's speech access (homeVoice.ts), or another person is in it (`VOICE_CALL`). Every holder action
+ * and the room sweep ask this, so voice an addition did not reach is ended there. A failure that is not a refusal is
+ * thrown.
+ */
+export async function speakingRefusal(conversationId: string, userId: string): Promise<string | null> {
   try {
-    await requireConversationSpeaker(conversationId, userId)
-    return null
+    const ref = await requireConversationSpeaker(conversationId, userId)
+    if (!(await mayUseHomeVoice(ref, userId))) return NOT_VOICED_HERE
+    return (await severalPeopleIn(prisma, ref.id)) ? VOICE_CALL : null
   } catch (err) {
     if (!(err instanceof HttpError) || err.statusCode < 400 || err.statusCode >= 500) throw err
     return err.statusCode === 409 ? err.message : NO_LONGER_HERE
@@ -139,6 +167,10 @@ export async function heldBySpeaker(socketId: string, userId: string, conversati
 /** A holder who may no longer speak here loses voice, and is told why. */
 async function stillSpeaker(conversationId: string, userId: string): Promise<void> {
   const refusal = await speakingRefusal(conversationId, userId)
+  if (refusal === VOICE_CALL) {
+    await endVoice(conversationId, userId, ENDED.peopleJoined, ENDED.peopleJoined)
+    throw new VoiceRefused(`${ENDED.peopleJoined} Nothing was changed.`)
+  }
   if (refusal !== null) {
     await endVoice(conversationId, userId, ENDED.noLongerAllowed, ENDED.noLongerAllowedRecord)
     throw new VoiceRefused(`${refusal} Voice ended. Nothing was changed.`)
@@ -155,9 +187,9 @@ export async function endVoiceNoLongerAllowed(userIds?: Iterable<string>): Promi
   for (const { conversationId, holderId } of allVoiceSessions()) {
     if (only && !only.has(holderId)) continue
     try {
-      if ((await speakingRefusal(conversationId, holderId)) !== null) {
-        await endVoice(conversationId, holderId, ENDED.noLongerAllowed, ENDED.noLongerAllowedRecord)
-      }
+      const refusal = await speakingRefusal(conversationId, holderId)
+      if (refusal === VOICE_CALL) await endVoice(conversationId, holderId, ENDED.peopleJoined, ENDED.peopleJoined)
+      else if (refusal !== null) await endVoice(conversationId, holderId, ENDED.noLongerAllowed, ENDED.noLongerAllowedRecord)
     } catch {
       // The database did not answer: the next change or sweep checks again.
     }

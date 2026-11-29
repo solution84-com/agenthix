@@ -18,6 +18,7 @@ import { resolveRunner } from './capabilityRunner'
 import { runSiteAndClaim } from '../../livePreviews/runs'
 import { orgTrustedPackageScopes } from '../../livePreviews/packageScopes'
 import { runFeatures } from '../../features/runFeatures'
+import { answeringClaims } from '../../conversations/agentConversations/answeringCapability'
 
 export interface CapabilityAgentFields {
   id: string
@@ -41,7 +42,7 @@ export function resolveExecutionSiteId(loc: LocationRef): Promise<string> {
 
 export async function resolveCapabilityClaims(args: {
   agent: CapabilityAgentFields
-  session: SessionLocationFields & { id: string }
+  session: SessionLocationFields & { id: string; conversationId?: string | null }
   /** Where the run works. The caller resolves it, because it is also what the run's cwd and mounts are built from. */
   primaryLoc: LocationRef
   taskId: string | null
@@ -161,7 +162,8 @@ export async function resolveCapabilityClaims(args: {
     siteId,
     ...(livePreview ? { livePreview } : {}),
     ...(trustedPackageScopes.length ? { trustedPackageScopes } : {}),
-    permissions: capabilityPermissions(effective, toolPermissions, features.withheldTools),
+    // An answering worker's run (agent conversations): read-only, from the session row, so a renewal keeps it.
+    ...answeringClaims(session, capabilityPermissions(effective, toolPermissions, features.withheldTools)),
   }
 }
 

@@ -2,10 +2,10 @@
  * Who may read a conversation, and who may speak in it (conversational experience spec, Where a conversation's
  * record lives; adr-0096). Decided in hq from the conversation's home, before anything is read:
  *
- * - A PERSON or PROJECT home is the person who opened it, alone, whatever their role — anyone else is told it
- *   does not exist, as a chat is today (adr-0041). A PROJECT home also needs them still on its project: someone
- *   who left is told the same — unless it was closed because they left or the project was deleted, which its
- *   opener still reads — and a project's Viewer may read it but not speak in it (adr-0102).
+ * - A PERSON or PROJECT home is read by its members (adr-0209): the people with a `ConversationMember` row, and
+ *   nobody else, whatever their role in the organisation or its project — anyone else is told it does not exist, as
+ *   a chat is (adr-0041). A project's Viewer may read it but not speak in it (adr-0102). What a member sees of its
+ *   records is then the one rule's (`members/reading.ts`), at each read.
  * - A TASK home is the team's (the overview's task-thread rules, 6): anyone who can see the task — any member of
  *   its project — reads it, and anyone who may work there speaks in it; a Viewer reads only. Its lead is the
  *   task's agent now, filled into the ref; an unassigned task's thread is read and not spoken in. Once its task
@@ -16,6 +16,7 @@ import { HttpError, prisma } from 'wasp/server'
 import { projectStanding, VIEWER_REFUSAL } from '../projects/membership'
 import type { ConversationHomeRef, RequireConversationReader, RequireConversationSpeaker } from './contract'
 import { ASSIGN_AN_AGENT } from './taskThread/lead'
+import { isPersonIn } from './members/reading'
 
 export const CONVERSATION_NOT_FOUND = 'Conversation not found'
 
@@ -52,30 +53,23 @@ async function readableTaskThread(row: Row, userId: string) {
 }
 
 /**
- * Closed because its opener left the project, or the project was deleted: still its opener's to read, as their
- * old chats are, though they are no longer on the project. CLOSED, so never spoken in.
+ * Closed because its people left the project, or the project was deleted: still its members' to read, as their old
+ * chats are, though they are no longer on the project. CLOSED, so never spoken in.
  */
 export const CLOSED_WITH_ITS_PROJECT = ['LEFT_PROJECT', 'PROJECT_DELETED'] as const
 
-function closedWithItsProject(row: { status: string; closedReason: string | null }): boolean {
-  return row.status === 'CLOSED' && (CLOSED_WITH_ITS_PROJECT as readonly string[]).includes(row.closedReason ?? '')
-}
-
-async function readable(conversationId: string, userId: string) {
-  if (typeof conversationId !== 'string' || conversationId === '') throw new HttpError(404, CONVERSATION_NOT_FOUND)
-  const row = await prisma.conversation.findUnique({
-    where: { id: conversationId },
-    select: { id: true, home: true, projectId: true, taskId: true, openedById: true, agentId: true, status: true, closedReason: true },
-  })
-  if (!row) throw new HttpError(404, CONVERSATION_NOT_FOUND)
-  if (row.home === 'TASK') return readableTaskThread(row, userId)
-  if (row.openedById !== userId) throw new HttpError(404, CONVERSATION_NOT_FOUND)
-
+/**
+ * A conversation with members of its own: read by a member, whoever opened it and whatever its home,
+ * and spoken in by every member but a Viewer of its project. A member who cannot act in the home is answered in their
+ * own space (tools/turnPlace.ts, `members/home.ts` `workPlaceFor`), so their turn never has the home's authority.
+ */
+async function readableAsMember(row: Row, userId: string) {
+  if (!(await isPersonIn(row.id, userId))) throw new HttpError(404, CONVERSATION_NOT_FOUND)
   let standing: Standing = 'works'
   if (row.home === 'PROJECT') {
+    // A project's Viewer reads and does not speak (adr-0102); anyone else not in it speaks, and acts in their own space.
     const now = row.projectId ? await projectStanding(row.projectId, userId) : 'none'
-    if (now === 'none' && !closedWithItsProject(row)) throw new HttpError(404, CONVERSATION_NOT_FOUND)
-    standing = now === 'none' ? 'reads' : now
+    if (now === 'reads') standing = 'reads'
   }
   const ref: ConversationHomeRef = {
     id: row.id, home: row.home, projectId: row.projectId, taskId: row.taskId, openedById: row.openedById, agentId: row.agentId,
@@ -83,11 +77,23 @@ async function readable(conversationId: string, userId: string) {
   return { ref, standing, status: row.status, closedReason: row.closedReason }
 }
 
+async function readable(conversationId: string, userId: string): Promise<{ ref: ConversationHomeRef; standing: Standing; status: string; closedReason: string | null; refusal?: string }> {
+  if (typeof conversationId !== 'string' || conversationId === '') throw new HttpError(404, CONVERSATION_NOT_FOUND)
+  const row = await prisma.conversation.findUnique({
+    where: { id: conversationId },
+    select: { id: true, home: true, projectId: true, taskId: true, openedById: true, agentId: true, status: true, closedReason: true },
+  })
+  if (!row) throw new HttpError(404, CONVERSATION_NOT_FOUND)
+  if (row.home === 'TASK') return readableTaskThread(row, userId)
+  return readableAsMember(row, userId)
+}
+
 /** The conversation as its reader sees it, and why they may not speak in it now — null when they may. */
 export async function readConversationAs(conversationId: string, userId: string): Promise<{ ref: ConversationHomeRef; speakingRefusal: string | null }> {
   const found = await readable(conversationId, userId)
   let speakingRefusal: string | null = null
   if (found.status === 'CLOSED') speakingRefusal = closedConversationMessage(found.closedReason)
+  else if (found.refusal) speakingRefusal = found.refusal
   else if (found.standing === 'reads') speakingRefusal = `Talking to this project's agents needs the Member or Admin role in it. ${VIEWER_REFUSAL}`
   else if (found.ref.home === 'TASK' && !found.ref.agentId) speakingRefusal = ASSIGN_AN_AGENT
   return { ref: found.ref, speakingRefusal }

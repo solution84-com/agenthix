@@ -27,6 +27,7 @@ import { keepAgentSlice, pickAgentSlice } from '../compose/agentSlice'
 import { installationOf, readInstallation, recordPorts, type Installation } from '../state/installation'
 import { chooseConsolePort, chooseHqPort, type PortChoice } from '../install/ports'
 import { checkPorts, restoredPortAsks } from '../install/portCheck'
+import { refuseOldEngine } from '../install/dockerEngine'
 
 /** The note the site reads from its data folder (core's `SiteRestoreReport`). */
 export const RESTORED_NOTE = 'restored.json'
@@ -57,6 +58,8 @@ export function restoreHere(ctx: Context, ref: SourceRef, key: string | undefine
     const checked = await step(progress, 'Checking the key', () => openChecked(ctx, ref, key), 'passes')
     try {
       fitsHere(ctx, checked)
+      // Before the backup of what is here: an HQ this machine's Docker Engine cannot start is never restored.
+      if (checked.manifest.hq) await refuseOldEngine(ctx, checked.manifest.hq.version, 'restore')
     } catch (err) {
       await checked.records.return(undefined)
       throw err
@@ -126,6 +129,7 @@ async function apply(
     if (!manifest.hq) {
       throw new Refusal('conflict', `This is a backup of the site ${manifest.site.name}. It comes back as the same site only with a code from Restore from a backup… in the Fleet Console: ${cmd('restore --from <folder or file> <hq address> <code>')}`)
     }
+    await refuseOldEngine(ctx, manifest.hq.version, 'restore')
     // In place, the ports stay as recorded; on a new machine they are chosen here before anything is fetched.
     const recorded = readInstallation(ctx.state)?.ports ?? { hq: null, console: null }
     const chosen = inPlace ? recorded : {

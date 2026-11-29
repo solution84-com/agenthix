@@ -28,8 +28,8 @@
 		reverse_proxy relay:4401
 	}
 
-	# The files host (adr-0114) answers a ticket for a file (adr-0153) and the PDF viewer
-	# page, nothing else: no app, no API. FILES_HOST comes from FILES_ORIGIN, or files.localhost when HQ is on
+	# The files host (adr-0114) answers a ticket for a file (adr-0153) and the PDF and diagram
+	# viewer pages, nothing else: no app, no API. FILES_HOST comes from FILES_ORIGIN, or files.localhost when HQ is on
 	# localhost (web-entrypoint.sh); unset, its placeholder matches nothing.
 	@files host {$FILES_HOST:files-off.invalid}
 	handle @files {
@@ -40,9 +40,9 @@
 		handle @ticket {
 			reverse_proxy relay:4401
 		}
-		# The PDF viewer page and its files: the relay serves them on the files host with
-		# their own policy (scripts from that origin only, framed only by HQ).
-		@viewer path /viewer/pdf /viewer/pdf/*
+		# The PDF and diagram viewer pages and their files: the relay serves them on the files
+		# host with their own policies (scripts from that origin only, framed only by HQ).
+		@viewer path /viewer/pdf /viewer/pdf/* /viewer/diagram /viewer/diagram/*
 		handle @viewer {
 			reverse_proxy relay:4401
 		}

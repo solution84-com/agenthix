@@ -12,6 +12,7 @@ import {
 } from '@agenthix/core'
 import { PendingRequests, ChannelRequestFailed, DEFAULT_REQUEST_TIMEOUT_MS } from './pendingRequests'
 import type { SiteStatusStore } from './siteStatusStore'
+import { METHOD_TOO_NEW_CODE, methodRefusal } from './methodSince'
 
 export interface SiteConnection {
   siteId: string
@@ -137,6 +138,11 @@ export class SiteChannelRegistry {
     return this.connections.get(siteId) ?? null
   }
 
+  /** The site protocol a connected site's connection speaks, or null when it is not connected. */
+  spokenBy(siteId: string): ProtocolVersion | null {
+    return this.connections.get(siteId)?.protocol ?? null
+  }
+
   get onlineSiteIds(): string[] {
     return [...this.connections.keys()]
   }
@@ -152,6 +158,9 @@ export class SiteChannelRegistry {
     if (!conn) {
       throw new ChannelRequestFailed(`Execution Site ${siteId} is not connected`, 'offline')
     }
+    // A method newer than the version this connection speaks is never sent (methodSince.ts).
+    const tooNew = methodRefusal(method, conn.protocol)
+    if (tooNew) throw new ChannelRequestFailed(tooNew, METHOD_TOO_NEW_CODE)
     // Sent at once when the switches are fresh; otherwise read first, and the connection looked up again after.
     let features = this.switches.fresh()
     if (!features) {

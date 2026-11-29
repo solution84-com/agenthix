@@ -15,6 +15,8 @@ import { HARNESS_GATE_UNAVAILABLE } from '@agenthix/core'
 import type { HarnessGateRequest, HarnessGateResponse } from '@agenthix/core'
 import { decideToolCall, recordToolCall } from '../toolGate'
 import { containerHarnessPathPolicy, hostHarnessPathPolicy } from '../harnessPathRule'
+import { withRunScratch } from '../../../server/artefacts/runScratch'
+import { withRunStagingRule } from '../runStagingPathRule'
 import type { HarnessPathPolicy, RealPathResolver } from '../harnessPathRule'
 import { HARNESS_HOME_CONTAINER_DIR } from '../harnessHomes'
 import type { RunContext } from '../types'
@@ -51,19 +53,23 @@ export interface OpenCodeGateOptions {
 
 /**
  * Where OpenCode's file tools may not go: the image user's home and `/proc`
- * in a container, the runner's harness home and `/proc` on this machine.
- * Readable inside them: OpenCode's saved tool output, and the skills staged
- * for this conversation.
+ * in a container, the runner's harness home and `/proc` on this machine, and
+ * the run staging and the runner's scratch folders in both. Readable inside
+ * them: OpenCode's saved tool output, the skills staged for this conversation
+ * and the session's own pinned memory file. Open to every
+ * tool: the run's own scratch folder.
  */
 export function openCodeHarnessPathPolicy(context: RunContext, options: OpenCodeGateOptions = {}): HarnessPathPolicy {
   const skills = stagedSkills.get(context.sessionId)
   if (context.containerName) {
     const readable = [path.posix.join(HARNESS_HOME_CONTAINER_DIR, OPENCODE_TOOL_OUTPUT_DIR), ...(skills ? [skills] : [])]
-    return containerHarnessPathPolicy(context.containerName, context.cwd, readable, options.resolveRealPath)
+    const policy = containerHarnessPathPolicy(context.containerName, context.cwd, readable, options.resolveRealPath)
+    return withRunScratch(withRunStagingRule(policy, context, true), context.runId, context.sessionId, true)
   }
   const home = path.posix.dirname(context.claudeHome.visibleDir)
   const readable = [path.posix.join(home, OPENCODE_TOOL_OUTPUT_DIR), ...(skills ? [skills] : [])]
-  return hostHarnessPathPolicy(context.cwd, [home], readable, options.resolveRealPath)
+  const policy = hostHarnessPathPolicy(context.cwd, [home], readable, options.resolveRealPath)
+  return withRunScratch(withRunStagingRule(policy, context, false), context.runId, context.sessionId, false)
 }
 
 /** The gate's answer to one call from Agenthix's plugin, for the running turn `context`. Never rejects. */

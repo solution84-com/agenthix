@@ -21,9 +21,9 @@ describe('screenOf @SC-514 @SC-515', () => {
 
 describe('a task\'s file in the address @SC-1561', () => {
   const file = (q: string) => taskFileOf(new URLSearchParams(q))
-  it('names a working file by its path in the task\'s folder, or an attachment by its id', () => {
+  it('names a working file by its path in the task\'s folder, and no attachment (adr-0204)', () => {
     expect(file('tool=tasks&task=WEB-42&file=charts/q3.png')).toEqual({ kind: 'working', path: 'charts/q3.png' })
-    expect(file('tool=tasks&task=WEB-42&attachment=att1')).toEqual({ kind: 'attachment', id: 'att1' })
+    expect(file('tool=tasks&task=WEB-42&attachment=att1')).toBeNull()
     expect(file('tool=tasks&task=WEB-42')).toBeNull()
   })
   it('is nothing without a task: the Files tool keeps `file` for its own', () => {

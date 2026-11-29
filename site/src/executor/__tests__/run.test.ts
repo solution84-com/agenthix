@@ -53,7 +53,7 @@ beforeEach(async () => {
   db.runs.clear()
   siteRoot = await tempDir('executor-run-')
   process.env.SITE_ROOT = siteRoot
-  ws = path.join(siteRoot, 'projects/proj-1/workspaces/ws-1')
+  ws = path.join(siteRoot, 'projects/proj-1/container/workspaces/ws-1')
   await writeTree(ws, { 'README.md': 'hello' })
   db.workspace = { id: 'ws-1', ownerType: 'project', ownerId: 'proj-1' }
   results = []

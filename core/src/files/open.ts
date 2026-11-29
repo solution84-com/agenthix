@@ -33,7 +33,7 @@ export type FileOpenAnswer =
   | { state: 'linked' }
 
 /** Kinds drawn by a viewer page on the files address (adr-0155), so not on a bare address. */
-export const KINDS_NEEDING_FILES_ADDRESS: readonly FileKind[] = ['pdf']
+export const KINDS_NEEDING_FILES_ADDRESS: readonly FileKind[] = ['pdf', 'page', 'diagram']
 
 export const needsFilesAddress = (kind: FileKind): boolean => KINDS_NEEDING_FILES_ADDRESS.includes(kind)
 

@@ -5,10 +5,11 @@
  *
  * - **May run:** a provider that works, of the call's type, reaching the model, which every list that applies lets
  *   run. A person's own Claude subscription serves only work in their own place (it never pays for hq's own calls,
- *   which use an API).
+ *   which use an API), and nothing in a conversation another person is in (adr-0218).
  * - **A choice fixed to the call** — the person's pick, or the model a conversation talks on for its own replies,
  *   titles and summaries — is used as it is or not at all: it is never switched silently, and its problem says why
- *   (part 1, *When a provider fails*).
+ *   (part 1, *When a provider fails*). In a shared conversation a person's own pick is fixed only against a provider
+ *   that stops working: one an agent's lists do not allow, or no provider reaches, gives way to the agent's own model.
  * - **Defaults** fall through: for work a conversation hands off, the model the conversation talks on first, so the
  *   lead and its workers run on one model; then the agent's own default model, then the organisation's. Each falls to
  *   the same model via another provider first, then the next layer, then the last resort: for a model call, the first
@@ -65,6 +66,17 @@ export type Snapshot = {
   /** The model the conversation talks on, once its first turn fixed it: its own calls', and its work's first choice. */
   conversationModel: ModelViaProvider | null
   billingProfileId: string
+  /**
+   * Another person is in the conversation the call serves (adr-0218): a person's own plan then serves nothing in it,
+   * since the call carries what others wrote. Absent: no conversation, or one person's.
+   */
+  othersIn?: boolean
+  /**
+   * The asking person's own pick for this conversation (collaboration, *Which model
+   * answers*); null or absent for *Automatic*. `conversationModel` is then null: nothing fixes a shared conversation's
+   * model, so *Automatic* follows each agent's current setting.
+   */
+  personPick?: ModelViaProvider | null
 }
 
 const WORK: readonly UsagePurpose[] = ['worker', 'helper']
@@ -98,7 +110,7 @@ export function whyUnusable(choice: ModelViaProvider, req: ResolveRequest, snap:
   if (!provider || !typesOfProvider(provider).includes(typeOf(req.purpose))) return { code: 'model_not_reached' }
   if (provider.ownerUserId !== null) {
     const own = req.place.kind === 'own' && req.place.userId === provider.ownerUserId
-    if (!own || !WORK.includes(req.purpose)) return { code: 'subscription_outside_own_place', provider }
+    if (!own || !WORK.includes(req.purpose) || snap.othersIn) return { code: 'subscription_outside_own_place', provider }
   }
   if (!providerStateWorks(provider.state)) return { code: 'provider_not_working', provider }
   if (typeOf(req.purpose) !== 'llm') return null
@@ -178,7 +190,11 @@ function anyVoice(req: ResolveRequest, snap: Snapshot): (ModelViaProvider & { vo
   return p ? { providerId: p.id, model: voiceModelOf(type, p.vendor) } : null
 }
 
-type Layer = { choice: (ModelViaProvider & { voice?: string }) | null; from: ResolvedFrom }
+/** `soft`: a person's own pick in a shared conversation, which a list or a provider not reaching it passes over. */
+type Layer = { choice: (ModelViaProvider & { voice?: string }) | null; from: ResolvedFrom; soft?: boolean }
+
+/** Why a person's own pick is passed over for the agent's own model, silently: the answer's label shows the model used. */
+const PASSED_OVER: readonly ResolveProblemCode[] = ['model_not_allowed', 'model_not_reached']
 
 function layersFor(req: ResolveRequest, snap: Snapshot): { fixed: Layer | null; defaults: Layer[] } {
   if (req.pick) return { fixed: { choice: req.pick, from: 'pick' }, defaults: [] }
@@ -186,12 +202,14 @@ function layersFor(req: ResolveRequest, snap: Snapshot): { fixed: Layer | null; 
   const talking = req.purpose === 'conversation' || req.purpose === 'title' || req.purpose === 'summary'
   if (talking && snap.conversationModel) return { fixed: { choice: snap.conversationModel, from: 'conversation' }, defaults: [] }
   const agent = req.purpose === 'voice_sample' ? null : snap.agent
-  // Work a conversation hands off runs on the model its lead talks on, unless that one may not be used for it.
-  const lead: Layer[] = WORK.includes(req.purpose) && snap.conversationModel ? [{ choice: snap.conversationModel, from: 'conversation' }] : []
-  return {
-    fixed: null,
-    defaults: [...lead, { choice: agent?.[slot] ?? null, from: 'agent' }, { choice: snap.org[slot], from: 'organisation' }],
-  }
+  const own: Layer[] = [{ choice: agent?.[slot] ?? null, from: 'agent' }, { choice: snap.org[slot], from: 'organisation' }]
+  const personPick = snap.personPick ?? null
+  if (talking && personPick) return { fixed: { choice: personPick, from: 'pick', soft: true }, defaults: own }
+  // Work a conversation hands off runs on the model its lead talks on (in a shared conversation, the asker's own
+  // pick), unless that one may not be used for it.
+  const first = snap.conversationModel ?? personPick
+  const lead: Layer[] = WORK.includes(req.purpose) && first ? [{ choice: first, from: snap.conversationModel ? 'conversation' : 'pick' }] : []
+  return { fixed: null, defaults: [...lead, ...own] }
 }
 
 function fail(code: ResolveProblemCode, req: ResolveRequest, snap: Snapshot, provider?: RouteProvider): ResolveAnswer {
@@ -206,8 +224,9 @@ export function decide(req: ResolveRequest, snap: Snapshot): ResolveAnswer {
 
   if (fixed?.choice) {
     const why = whyUnusable(fixed.choice, req, snap)
-    if (why) return fail(why.code, req, snap, why.provider)
-    return { ok: true, resolution: resolution(req, snap, fixed.choice, fixed.from, undefined) }
+    if (!why) return { ok: true, resolution: resolution(req, snap, fixed.choice, fixed.from, undefined) }
+    // A person's pick an agent's lists rule out: that agent answers on its own model instead, never refused for it.
+    if (!fixed.soft || !PASSED_OVER.includes(why.code)) return fail(why.code, req, snap, why.provider)
   }
 
   // The light model has its own branch: a fast model from its short list, never the agent's or the conversation's.

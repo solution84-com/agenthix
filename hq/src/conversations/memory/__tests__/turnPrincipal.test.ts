@@ -10,6 +10,7 @@ const db = vi.hoisted(() => ({
   left: new Set<string>(),
   personalOwner: null as string | null,
   task: null as { projectId: string; ownerType: 'user' | 'project'; ownerId: string } | null,
+  othersRead: false,
 }))
 
 vi.mock('wasp/server', () => ({
@@ -23,6 +24,11 @@ vi.mock('../../../projects/personalProject', () => ({
   taskRunOwner: async () => db.task,
 }))
 
+// Everyone here stands in the conversation's home, so every turn acts in it (tools/turnPlace.ts); one who does not is
+// turnPrincipalPlace.test.ts.
+vi.mock('../../members/reading', async importOriginal => ({ ...(await importOriginal<object>()), actsInHome: async () => true }))
+vi.mock('../memoryRule', () => ({ mayUseMemory: async (personId: string | null) => !!personId && !db.othersRead }))
+
 import { turnPrincipal } from '../turnPrincipal'
 
 const personal = { id: 'c1', home: 'PERSON' as const, projectId: null, taskId: null, openedById: 'opener', agentId: 'a1' }
@@ -34,9 +40,10 @@ beforeEach(() => {
   db.left = new Set()
   db.personalOwner = null
   db.task = null
+  db.othersRead = false
 })
 
-describe('turnPrincipal @SC-2102', () => {
+describe('turnPrincipal @SC-2102 @SC-2286', () => {
   it('is for the person a message turn or a continuation answers', async () => {
     expect(await turnPrincipal({ conversation: project, agentId: 'a1', trigger: 'MESSAGE', actingUserId: 'carol', operationIds: [] }))
       .toEqual({ personId: 'carol', agentId: 'a1', place: { type: 'project', id: 'p1' } })
@@ -78,5 +85,13 @@ describe('turnPrincipal @SC-2102', () => {
     db.task = { projectId: 'p3', ownerType: 'user', ownerId: 'carol' }
     expect((await turnPrincipal({ conversation: task, agentId: 'a1', trigger: 'MESSAGE', actingUserId: 'carol', operationIds: [] })).personId)
       .toBe('carol')
+  })
+
+  it('is for no person in a conversation more than one person reads, whoever asks and wherever it is', async () => {
+    db.othersRead = true
+    expect(await turnPrincipal({ conversation: project, agentId: 'a1', trigger: 'MESSAGE', actingUserId: 'carol', operationIds: [] }))
+      .toEqual({ personId: null, agentId: 'a1', place: { type: 'project', id: 'p1' } })
+    expect((await turnPrincipal({ conversation: personal, agentId: 'a1', trigger: 'MESSAGE', actingUserId: 'opener', operationIds: [] })).personId).toBeNull()
+    expect((await turnPrincipal({ conversation: project, agentId: 'a1', trigger: 'REPORT', actingUserId: null, operationIds: ['op1'] })).personId).toBeNull()
   })
 })

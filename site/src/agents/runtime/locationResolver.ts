@@ -11,23 +11,19 @@
  * `description` (`resolveAccessibleLocations`).
  *
  * ACCESS TO A BOUNDARY IS ACCESS TO ALL OF IT (ADR-0079): the container binds
- * the owner's folder once (`resolveBoundaryMount`), a function of the owner
- * alone, so no run can widen or narrow it and a workspace created while the
- * container runs appears in it without a rebuild. The CWD still varies per run
+ * the place's `container/` once (`resolveBoundaryMount`), a function of the
+ * owner alone, so no run can widen or narrow it and a workspace created while
+ * the container runs appears in it without a rebuild. The place's folder itself,
+ * with `knowledge/` and `code/` beside `container/`, is never mounted (adr-0199). The CWD still varies per run
  * (`resolvePrimaryContainerDir`) and is always a path INSIDE that bind — a task
  * run's cwd is under `tasks/`, a workspace run's under `workspaces/`, and the
  * agenda of the person a run is working with (`resolveAgendaContainerPath`) is
  * under `members/`.
  */
 import type { WorkspaceOwnerType } from '@prisma/client'
-import type { LocationRef } from '../../server/storage/paths'
+import { placeContainerDirIn, placeMountPath, type LocationRef } from '../../server/storage/paths'
 import { AGENDA_FILE_NAME, getAgendaFilePath, hasAgendaIn } from '../agendaService'
 import type { LocationMount } from './containerTypes'
-
-export const PLURAL_OWNER: Record<WorkspaceOwnerType, string> = {
-  project: 'projects',
-  user: 'users',
-}
 
 /**
  * The storage location a run is bound to. `name` is the owner's current name
@@ -50,15 +46,10 @@ export function ownerDisplayName(loc: { ownerType: WorkspaceOwnerType; ownerId: 
   return loc.ownerType === 'project' ? ownerSlugs[loc.ownerId] : undefined
 }
 
-/** The container-side root of one owner's storage: its site path, site root removed. */
+/** The container-side root of one owner's storage, where its `container/` is mounted (`paths.ts`). */
 function containerOwnerBase(ownerType: WorkspaceOwnerType, ownerId: string): string {
-  return `/${PLURAL_OWNER[ownerType]}/${ownerId}`
+  return placeMountPath(ownerType, ownerId)
 }
-
-const ARTEFACTS_DESCRIPTION =
-  'throwaway things you make for people in a conversation (a draft, a table, a comparison): save each as one file ' +
-  'directly in this folder, no subfolder, and link to it in your reply as `[title](artefacts/<file name>)` — for ' +
-  'example `[Pricing options](artefacts/pricing-options.md)`. Anything meant to be kept belongs in files instead'
 
 /** Whether an owner's storage is shared between people, so each of them has an
  *  own area in it (close-out spec §6.1). A person's own storage is shared with
@@ -70,24 +61,26 @@ function ownerHasMemberAreas(ownerType: WorkspaceOwnerType): boolean {
 }
 
 /**
- * The one bind a boundary's container has of its storage: the owner's whole
- * folder, at its site path with the site root removed (ADR-0079).
+ * The one bind a boundary's container has of its storage: the place's
+ * `container/`, at the place's site path with the site root removed and no
+ * `container/` in it (ADR-0079, ADR-0074, adr-0199). Never the place's folder.
  */
 export function resolveBoundaryMount(owner: { ownerType: WorkspaceOwnerType; ownerId: string }, siteHostPath: string): LocationMount {
-  const plural = PLURAL_OWNER[owner.ownerType]
-  return { hostDir: `${siteHostPath}/${plural}/${owner.ownerId}`, containerDir: containerOwnerBase(owner.ownerType, owner.ownerId) }
+  return {
+    hostDir: placeContainerDirIn(siteHostPath, owner.ownerType, owner.ownerId),
+    containerDir: containerOwnerBase(owner.ownerType, owner.ownerId),
+  }
 }
 
 /**
  * The folders inside a boundary, described for the prompt — never binds of
  * their own; they arrive with the boundary's one bind (`resolveBoundaryMount`).
  *
- * A project has its `files/`, its `artefacts/`, every one of its workspaces,
- * its `tasks/` root and its `members/` root; a person has their `files/`,
- * their `artefacts/`, every one of their workspaces and the `tasks/` root of
- * their personal project. Knowledge is not among them: it lives outside the
- * owner's folder (`getKnowledgeDir`) and a run reaches it only through the
- * knowledge tools. Every path belongs to that one owner. The workspaces are the ones
+ * A project has its `files/`, every one of its workspaces, its `tasks/` root
+ * and its `members/` root; a person has their `files/`, every one of their
+ * workspaces and the `tasks/` root of their personal project. Knowledge is not
+ * among them: it sits beside `container/`, never mounted (`getKnowledgeDir`),
+ * and a run reaches it only through the knowledge tools. Every path belongs to that one owner. The workspaces are the ones
  * listed when the run launched; one created later is still inside the bind,
  * just not named in this run's prompt.
  *
@@ -114,10 +107,6 @@ export function resolveAccessibleLocations(
   }
 
   add('files', filesDescription(owner))
-  // Every owner kind has an artefacts root — anything an agent produces was
-  // produced for somebody, and this is where hq reads it back from: it lists
-  // the files directly in it, and opens the link the reply makes to one.
-  add('artefacts', ARTEFACTS_DESCRIPTION)
 
   for (const { id, name } of workspaces) {
     add(`workspaces/${id}`, `workspace ${quoteName(name)}`)

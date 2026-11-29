@@ -71,6 +71,7 @@ describe('buildContainerRunCommand', () => {
       '--label', 'agenthix.agent=coder',
       '-v', `${HOME}:/home/appuser`,
       '-v', `${SITE_ROOT}/run-staging/projects/proj-alpha:/run/staging:ro`,
+      '-v', `${SITE_ROOT}/run-scratch/projects/proj-alpha:/run/scratch:rw`,
       '-v', `${CONFIG}:/home/appuser/.config/opencode:ro`,
       '-v', `${CONFIG}:/home/appuser/.opencode:ro`,
       '-v', `${SITE_ROOT}/projects/proj-alpha:/projects/proj-alpha:rw`,

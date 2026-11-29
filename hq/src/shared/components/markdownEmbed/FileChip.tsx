@@ -13,7 +13,7 @@ import { useChipFacts } from './useChipFacts'
 
 const KIND_ICON: Record<FileKind, LucideIcon> = {
   markdown: FileText, text: FileText, pdf: FileText, code: FileCode, json: FileJson, csv: FileSpreadsheet,
-  image: FileImage, none: File,
+  image: FileImage, none: File, page: FileCode, diagram: FileText,
 }
 
 export const CHANGED_SINCE_WORDS = 'Changed since this message'

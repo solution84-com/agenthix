@@ -42,6 +42,14 @@ describe("a task's activity in words, one line each", () => {
     expect(text(row('RUN_STOPPED', { by: 'hq', name: null, runId: 'r6', detail: { number: 6 } }))).toBe('Run 6 stopped')
   })
 
+  it('says who steered which agent, each steer a line of its own, opening Runs at its run', () => {
+    const one = row('RUN_STEERED', { name: 'You', detail: { runId: 'r7', messageId: 'm1', agentId: 'w' } })
+    const two = row('RUN_STEERED', { name: 'Mia Kovac', detail: { runId: 'r7', messageId: 'm2', agentId: 'gone' } })
+    const lines = activityLines([one, two], names)
+    expect(lines.map(l => l.text)).toEqual(['You steered Writer', 'Mia Kovac steered an agent'])
+    expect(lines[0]).toMatchObject({ icon: 'steered', opens: { tab: 'runs', runId: 'r7' } })
+  })
+
   it("says an approval and a denial, naming the run from its start's number", () => {
     const start = row('RUN_STARTED', { runId: 'r2', detail: { number: 2 } })
     const ok = row('APPROVED', { name: 'You', runId: 'r2' })

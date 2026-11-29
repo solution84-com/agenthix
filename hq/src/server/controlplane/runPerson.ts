@@ -14,6 +14,7 @@ import type { CapabilityClaims } from '@agenthix/core'
 import type { OrgRole } from '../identity/rolePolicy'
 import { ControlPlaneError, type CallerContext, type RunCaller, type TurnCaller } from './types'
 import { personOfRun } from './runOnBehalfOf'
+import { stillInConversation } from '../../conversations/members/standing'
 
 export interface ActingPerson {
   userId: string
@@ -34,6 +35,10 @@ export async function actingPerson(ctx: CallerContext, what: string): Promise<Ac
   })
   if (!row || row.deactivatedAt !== null) {
     throw new ControlPlaneError('forbidden', `${what}: the person this run is for is no longer in the organisation`)
+  }
+  // A turn answering someone who has since left the conversation does nothing more for them (collaboration rule 22).
+  if (ctx.kind === 'turn' && ctx.turn.actingUserId === userId && !(await stillInConversation(ctx.turn.conversationId, userId))) {
+    throw new ControlPlaneError('forbidden', `${what}: the person this turn is for is no longer in the conversation`)
   }
   return { userId, role: row.settings?.role ?? null }
 }

@@ -51,6 +51,11 @@ describe('a task page by state', () => {
     expect(p.words.text).toBe('Failed · model overloaded')
   })
 
+  it('waiting for another agent’s answer: no header button, no failure in Now (its asks say it), never Run again', () => {
+    const p = page(task({ runState: 'RUN_BLOCKED', runStateReason: 'Waiting for an answer from another agent' }), { runs: [run()] })
+    expect(p).toMatchObject({ button: null, now: 'waiting', words: { kind: 'waiting', text: 'Waiting · for another agent’s answer', nextStep: null } })
+  })
+
   it('finished: Run again, Now shows the latest result', () => {
     expect(page(task(), { runs: [run()] })).toMatchObject({ button: 'runAgain', now: 'result', words: { text: 'Finished' } })
   })

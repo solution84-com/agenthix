@@ -5,6 +5,8 @@ import { sizeLabel } from '../../../projects/fileListing'
 import { CONTROL_HEIGHT, SCROLL_MORE_FADE } from '../../../primitives/controlStyles'
 import { useMoreToRight } from '../useMoreToRight'
 import { parseCsv } from './parseCsv'
+import { CommentLayer } from '../../comments/CommentLayer'
+import { CELL_ATTR, COLUMN_HEAD_ATTR, ROW_HEAD_ATTR, cellPlacing } from '../../comments/cellPlacing'
 
 /** The most read (spec part 6), and the most rows drawn. */
 export const CSV_BYTE_LIMIT = 5 * 1024 * 1024
@@ -22,8 +24,8 @@ const WRAP_AT = 40
 const LONG_TEXT = `${CELL} w-[40ch] min-w-[40ch] max-w-[40ch] whitespace-normal break-words`
 const SHORT = `${CELL} whitespace-nowrap`
 
-function TableView({ facts, bytes, report, fact }: RendererProps) {
-  const [data, setData] = useState<{ rows: string[][]; total: number } | null>(null)
+function TableView({ facts, bytes, report, fact, comments }: RendererProps) {
+  const [data, setData] = useState<{ rows: string[][]; total: number; text: string } | null>(null)
   const [sort, setSort] = useState<Sort>(null)
   const [whole, setWhole] = useState(true)
 
@@ -41,7 +43,7 @@ function TableView({ facts, bytes, report, fact }: RendererProps) {
       // A cut file ends in the middle of a row, so the last row is not drawn.
       if (!whole) text = text.slice(0, Math.max(text.lastIndexOf('\n'), 0))
       const parsed = parseCsv(text, CSV_ROW_LIMIT + 1)
-      setData(parsed)
+      setData({ ...parsed, text })
       setWhole(whole)
       const total = Math.max(parsed.total - 1, 0)
       const rows = (n: number) => `${n.toLocaleString('en-GB')} ${n === 1 ? 'row' : 'rows'}`
@@ -63,6 +65,7 @@ function TableView({ facts, bytes, report, fact }: RendererProps) {
   }, [bytes, facts.size, report, fact])
 
   const scroller = useMoreToRight<HTMLDivElement>()
+  const placing = useMemo(() => cellPlacing(data?.text ?? ''), [data?.text])
   const header = data?.rows[0] ?? []
   const body = useMemo(() => {
     if (!data) return []
@@ -85,6 +88,7 @@ function TableView({ facts, bytes, report, fact }: RendererProps) {
         ref={scroller.ref} onScroll={scroller.onScroll}
         className={`min-h-0 flex-1 overflow-auto rounded-md border border-border-subtle ${scroller.more ? SCROLL_MORE_FADE : ''}`}
       >
+        <CommentLayer comments={comments} placing={placing}>
         <table className="w-max min-w-full border-collapse text-small text-text-primary">
           <thead>
             <tr>
@@ -92,7 +96,7 @@ function TableView({ facts, bytes, report, fact }: RendererProps) {
               {Array.from({ length: columns }, (_, c) => {
                 const active = sort?.column === c ? sort.direction : null
                 return (
-                  <th key={c} scope="col" aria-sort={active ?? 'none'} className={`${SHORT} sticky top-0 z-10 bg-surface-2 font-medium`}>
+                  <th key={c} scope="col" {...{ [COLUMN_HEAD_ATTR]: c }} aria-sort={active ?? 'none'} className={`${SHORT} sticky top-0 z-10 bg-surface-2 font-medium`}>
                     {sortable ? (
                       <button type="button" onClick={() => cycle(c)} className={`flex items-center gap-1.5 whitespace-nowrap hover:text-text-primary ${CONTROL_HEIGHT}`}>
                         {header[c] ?? ''}
@@ -107,14 +111,15 @@ function TableView({ facts, bytes, report, fact }: RendererProps) {
           <tbody>
             {body.map(({ cells, number }) => (
               <tr key={number} className="hover:bg-selected">
-                <td className={`${SHORT} text-right tabular-nums text-text-muted`}>{number}</td>
+                <td {...{ [ROW_HEAD_ATTR]: number }} className={`${SHORT} text-right tabular-nums text-text-muted`}>{number}</td>
                 {Array.from({ length: columns }, (_, c) => (
-                  <td key={c} className={longText[c] ? LONG_TEXT : SHORT}>{cells[c] ?? ''}</td>
+                  <td key={c} {...{ [CELL_ATTR]: `${number},${c}` }} className={longText[c] ? LONG_TEXT : SHORT}>{cells[c] ?? ''}</td>
                 ))}
               </tr>
             ))}
           </tbody>
         </table>
+        </CommentLayer>
       </div>
     </div>
   )
@@ -127,5 +132,6 @@ export const tableRenderer: Renderer = {
   previewLimit: CSV_BYTE_LIMIT,
   embeds: false,
   fills: true,
+  comments: { parts: ['cell'] },
   render: props => <TableView {...props} />,
 }

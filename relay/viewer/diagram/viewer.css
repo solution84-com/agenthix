@@ -1,0 +1,12 @@
+/* The diagram viewer's own style. The build puts ui's design tokens ahead of it, so every colour is a token. */
+html, body {
+  margin: 0;
+  height: 100%;
+  background: var(--color-surface-0);
+}
+iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}

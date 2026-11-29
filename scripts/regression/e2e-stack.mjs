@@ -96,6 +96,10 @@ async function main(argv) {
     const suiteEnv = {
       ...env, ...vars, E2E_CLIENT_URL: stack.clientUrl, E2E_SERVER_URL: stack.serverUrl, E2E_REQUIRE_SEEDED: '1',
       DATABASE_URL: stack.urls.hq, SITE_DATABASE_URL: stack.urls.site, SITE_ROOT: stack.siteRoot,
+      // The stack's hq storage, where a spec that makes a record present writes its files (conversationRecords.ts).
+      HQ_STORAGE_ROOT: stack.hqStorage,
+      // A spec of a path that every-flag-on retires reads this to stand aside (the seed reads it too).
+      ...(flags === 'all' ? { TEST_ALL_FEATURES: '1' } : {}),
       EXPERIMENTAL_FAILURES_DIR: join(out, 'experimental-failures'),
     }
     const json = join(out, 'report.json')

@@ -51,9 +51,26 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  # A folder of a volume can be mounted only once it is there: this one-shot makes each folder the relay below is given,
+  # from hq-server's image and as its user, so hq-server can write in them. host/src/compose/relayStorage.ts is the same.
+  hq-storage-folders:
+    image: agenthix-hq-server
+    # Built by hq-server above; never fetched from a registry under that name.
+    pull_policy: never
+    entrypoint: ["mkdir", "-p", "/hq-storage/tasks", "/hq-storage/agents", "/hq-storage/people", "/hq-storage/teams", "/hq-storage/org/images", "/hq-storage/conversations"]
+    volumes:
+      - hq_storage:/hq-storage
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+
   # hq's relay (adr-0153) carries the bytes of every file a browser opens: a site's, over the line the site dials, and
-  # hq's own uploads, read from hq's storage folder, mounted read-only. It dials hq-server on the private network, is
-  # reached by hq-web alone and publishes nothing.
+  # hq's own uploads and conversations' files, read from hq's storage. It is given only the folders it serves, each
+  # read-only, never the volume whole (which also holds hq's logs, models, caches and skill sources); the conversation
+  # store apart from the uploads. It dials hq-server on the private network, is reached by hq-web alone and publishes
+  # nothing.
   relay:
     build:
       context: ..
@@ -67,10 +84,20 @@ services:
       FILES_ORIGIN: ${FILES_ORIGIN:-}
       PREVIEW_PATTERN: ${PREVIEW_PATTERN:-}
       HQ_UPLOADS_ROOT: /hq-storage
+      HQ_CONVERSATIONS_ROOT: /hq-conversations
     volumes:
-      - hq_storage:/hq-storage:ro
+      - { type: volume, source: hq_storage, target: /hq-storage/tasks, read_only: true, volume: { subpath: tasks } }
+      - { type: volume, source: hq_storage, target: /hq-storage/agents, read_only: true, volume: { subpath: agents } }
+      - { type: volume, source: hq_storage, target: /hq-storage/people, read_only: true, volume: { subpath: people } }
+      - { type: volume, source: hq_storage, target: /hq-storage/teams, read_only: true, volume: { subpath: teams } }
+      - { type: volume, source: hq_storage, target: /hq-storage/org/images, read_only: true, volume: { subpath: org/images } }
+      - { type: volume, source: hq_storage, target: /hq-conversations, read_only: true, volume: { subpath: conversations } }
     networks: [internal]
-    depends_on: [hq-server]
+    depends_on:
+      hq-server:
+        condition: service_started
+      hq-storage-folders:
+        condition: service_completed_successfully
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4401/health').then(r => process.exit(r.status === 200 ? 0 : 1), () => process.exit(1))"]
       interval: 10s

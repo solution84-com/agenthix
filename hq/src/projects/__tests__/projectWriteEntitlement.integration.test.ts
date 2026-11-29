@@ -30,6 +30,8 @@ import { finishProjectSprint, updateProjectSprint } from '../sprintOperations'
 import { saveBoardView } from '../boardViewOperations'
 import { updateTaskPlan, createMilestone, updateMilestone, deleteMilestone } from '../planOperations'
 import * as taskRunnerFake from '../../test/fakes/TaskRunner'
+import { steerTaskRun } from '../steerTaskOperations'
+import * as siteStoreFake from '../../test/fakes/siteRuntimeStore'
 
 type Cast = Awaited<ReturnType<typeof privateProjectCast>>
 // A Wasp operation answers its output or a promise of it, so a call is typed `unknown` and awaited through Promise.resolve.
@@ -58,6 +60,13 @@ const cases: Case[] = [
     prepare: (c) => prisma.task.update({ where: { id: c.task.id }, data: { archived: true } }),
   },
   { name: 'addTaskComment', call: (c, x) => addTaskComment({ taskId: c.task.id, content: 'hi' }, x) },
+  {
+    name: 'steerTaskRun', call: (c, x) => steerTaskRun({ taskId: c.task.id, text: 'x', clientMessageId: 'c-1' }, x),
+    prepare: async (c) => {
+      siteStoreFake.addRun('site-1', { id: 'run-1', taskId: c.task.id, status: 'RUNNING' })
+      return prisma.task.update({ where: { id: c.task.id }, data: { runState: 'RUN_ACTIVE', runId: 'run-1' } })
+    },
+  },
   { name: 'runTask', call: (c, x) => runTask({ taskId: c.task.id }, x) },
   { name: 'saveBoardView', call: (c, x) => saveBoardView({ projectId: c.project.id, name: 'b', kind: 'STATE' }, x) },
   {

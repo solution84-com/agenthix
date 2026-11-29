@@ -5,7 +5,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { prisma } from '../../../test/db'
-import { createUserWithRole, createProject, createTestTask } from '../../../test/factories'
+import { createUserWithRole, createProject, createTestTask, conversationOf } from '../../../test/factories'
 
 vi.mock('wasp/server', async () => {
   const { prisma } = await import('../../../test/db')
@@ -32,6 +32,8 @@ beforeEach(async () => {
       allowedTools: [{ name: 'list_tasks', state: 'always' }, { name: 'delete_task', state: 'always' }],
     },
   })
+  // The conversation the turns are in; the outsider is not in it (a turn acts only for someone in its conversation).
+  await conversationOf([member.id])
 })
 
 const home = (over: Partial<ConversationHomeRef>): ConversationHomeRef => ({
@@ -93,11 +95,11 @@ describe("a turn's capability @SC-950", () => {
 })
 
 describe('no capability is minted @SC-950', () => {
-  it("for someone else in a person's own space", async () => {
+  it("for someone not in the conversation, in a person's own space", async () => {
     await refused(mint(home({}), outsider.id))
   })
 
-  it("for someone who is not a member of the conversation's project, whatever their organisation role", async () => {
+  it("for someone not in the conversation, nor a member of its project, whatever their organisation role", async () => {
     await refused(mint(home({ home: 'PROJECT', projectId: project.id }), outsider.id))
   })
 

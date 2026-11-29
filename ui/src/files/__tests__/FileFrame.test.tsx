@@ -247,6 +247,20 @@ describe('FileFrame: embedded @SC-1581', () => {
   })
 })
 
+describe('FileFrame: Comments · n', () => {
+  it('shows the open comments in the header when given, and opens them; none without', () => {
+    const onOpen = vi.fn()
+    frame(ready(), { commentsButton: { count: 3, onOpen } })
+    fireEvent.click(screen.getByRole('button', { name: 'Comments · 3' }))
+    expect(onOpen).toHaveBeenCalledOnce()
+  })
+
+  it('has no Comments button when the caller gives none', () => {
+    frame(ready())
+    expect(screen.queryByTestId('file-frame-comments')).toBeNull()
+  })
+})
+
 describe('FileFrame: close', () => {
   it('draws ✕ when the caller can close it, and none otherwise', () => {
     const onClose = vi.fn()

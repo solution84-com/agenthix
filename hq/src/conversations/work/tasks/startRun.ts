@@ -9,11 +9,11 @@ import { prisma } from 'wasp/server'
 import type { Agent } from '@prisma/client'
 import { taskRunner } from '../../../agents/TaskRunner'
 import { replaceTaskRequests } from '../../../agents/manifestRequests'
-import { LOST_ACCESS_RUN_REFUSAL } from '../../../agents/taskExecutionReasons'
+import { LOST_ACCESS_RUN_REFUSAL, WAITING_FOR_ANSWER_REASON, WAITING_FOR_ANSWER_RUN_REFUSAL } from '../../../agents/taskExecutionReasons'
 import { notifyBoardsOfTasks } from '../../../projects/boardNotify'
 import { requireProjectEntitlement } from '../../../server/controlplane/authorize'
 import { LOST_ACCESS_REASON, personQueuer } from '../../../projects/taskOnBehalfOf'
-import { askedToStart } from '../../../projects/taskQueueing'
+import { askedToStart, RUNNABLE_AGAIN } from '../../../projects/taskQueueing'
 import type { ContinuationObligation } from '../../../shared/conversations/protocol'
 import type { ToolCallOutcome, TurnCapability } from '../../contract'
 import { settleOperation } from '../../coordinator/mailbox'
@@ -44,12 +44,13 @@ export async function queueAsPerson(capability: TurnCapability & { actingUserId:
   if (task.type?.kind === 'EPIC') return { refusal: EPIC_NOT_RUN }
   if (!task.assignedAgent) return { refusal: `${key} has no agent assigned to do it` }
   if (task.runState === 'RUN_BLOCKED' && task.runStateReason === LOST_ACCESS_REASON) return { refusal: LOST_ACCESS_RUN_REFUSAL }
+  if (task.runState === 'RUN_BLOCKED' && task.runStateReason === WAITING_FOR_ANSWER_REASON) return { refusal: WAITING_FOR_ANSWER_RUN_REFUSAL }
   // A run started elsewhere is not this conversation's to follow: its result goes to the task.
   if (task.runState === 'RUN_ACTIVE') return { refusal: `${key} is already running; its result will be on the task` }
 
   if (task.runState !== 'RUN_QUEUED') {
     const { count } = await prisma.task.updateMany({
-      where: { id: taskId, runState: { in: ['RUN_NONE', 'RUN_FAILED', 'RUN_BLOCKED'] } },
+      where: { id: taskId, ...RUNNABLE_AGAIN },
       data: askedToStart('person', personQueuer(personId), QUEUED_IN_CONVERSATION),
     })
     if (count === 0) return { refusal: `A run of ${key} was queued or started by something else first` }

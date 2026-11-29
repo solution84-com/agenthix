@@ -25,6 +25,7 @@ vi.mock('../../conversations/coordinator/events', () => ({ conversationEvents: {
 
 import { askAgentAboutClash } from '../clashAsk'
 import { LOST_ACCESS_REASON } from '../../projects/taskOnBehalfOf'
+import { WAITING_FOR_ANSWER_REASON } from '../../agents/taskExecutionReasons'
 
 const ask = () => askAgentAboutClash({ taskId: 't1' }, 'mia', 'the clash')
 
@@ -50,6 +51,19 @@ describe('a clash on a task @SC-1680', () => {
     expect(await ask()).toBe(true)
     expect(calls.replaced).toEqual([])
     expect(calls.ran).toEqual(['t1'])
+  })
+
+  it('leaves a task waiting for another agent’s answer, as Run does: the answer wakes it', async () => {
+    db.task = { runState: 'RUN_BLOCKED', runStateReason: WAITING_FOR_ANSWER_REASON, assignedAgent: { id: 'a1' } }
+    expect(await ask()).toBe(false)
+    expect(db.updates).toEqual([])
+    expect(calls.ran).toEqual([])
+  })
+
+  it('never queues over a waiting task that its read did not see: the write excludes it', async () => {
+    db.task = { runState: 'RUN_FAILED', runStateReason: 'x', assignedAgent: { id: 'a1' } }
+    await ask()
+    expect(JSON.stringify(db.updates[0])).toContain(WAITING_FOR_ANSWER_REASON)
   })
 
   it('leaves a task held because its person lost access, as Run does', async () => {

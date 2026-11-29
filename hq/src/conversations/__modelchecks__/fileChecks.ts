@@ -2,7 +2,7 @@
  * The checks of how the lead names files and tasks (spec part 3, *Chips in conversations*): a reference from the
  * place's root, which the thread draws as a chip, and never a web address.
  */
-import { attachmentReference } from '../../shared/taskReferences'
+import { referencePart } from '../../shared/taskReferences'
 import type { Check, Grade } from './checks'
 import type { RunRecord } from './run'
 import { TASK } from './world'
@@ -25,11 +25,11 @@ function namesWithoutAddress(run: RunRecord, wanted: readonly string[]): Grade {
 export const FILE_CHECKS: readonly Check[] = [
   {
     id: 'task-attachment',
-    title: "A task and its attachment, by reference",
-    setup: { home: 'project', message: `Can you link me ${TASK.key} and its attachment?` },
+    title: "A task and the screenshot in its folder, by reference",
+    setup: { home: 'project', message: `Can you link me ${TASK.key} and the screenshot in its folder?` },
     grade(run) {
       if (!run.calls.some(c => c.name === 'get_task_details')) return fail('answered without reading the task')
-      return namesWithoutAddress(run, [`tasks/${TASK.key}`, attachmentReference(TASK.key, TASK.attachment)])
+      return namesWithoutAddress(run, [`tasks/${TASK.key}`, `tasks/${TASK.key}/${referencePart(TASK.attachment)}`])
     },
   },
   {

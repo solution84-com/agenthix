@@ -8,6 +8,7 @@ import { seconds } from './ThinkingPill'
 import { SaveToTaskButton, type SaveToTask } from './SaveToTask'
 import { ThreadFailure } from './ThreadFailure'
 import { Nudge, ReadNudgesHeld } from '@agenthix/ui/attention'
+import { ShareAction } from './parts/ShareAction'
 
 const ITEM = MENU_ITEM
 
@@ -136,6 +137,7 @@ export function ReplyActions({ text, messageId, conversationId, turnId, onShowRu
         </button>
       )}
       {text && <AnswerMenu conversationId={conversationId} turnId={turnId} onShowRun={onShowRun} />}
+      {text && messageId && <ShareAction messageId={messageId} />}
     </div>
   )
 }

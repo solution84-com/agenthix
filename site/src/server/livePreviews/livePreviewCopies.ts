@@ -10,7 +10,7 @@
  *
  * In the app's container the copy is where an agent's container has it (`/<owners>/<id>/clones/<copyId>`), so paths a
  * tool wrote into it while the agent worked still hold; `main`'s copy is at `/main/<copyId>`. A copy in the owner's
- * storage is reached through the boundary's whole folder, mounted there, and acted on by the site only through open
+ * storage is reached through the place's `container/`, mounted there, and acted on by the site only through open
  * folders from it, never by its own path, which runs through folders a container writes (adr-0173).
  */
 import fs from 'node:fs/promises'
@@ -20,8 +20,7 @@ import {
 } from '@agenthix/core'
 import { prisma } from '#db'
 import { getSiteRoot } from '../../agents/agentDiskPaths'
-import { PLURAL_OWNER } from '../../agents/runtime/locationResolver'
-import { ownerDir } from '../storage/paths'
+import { placeContainerDir, placeMountPath } from '../storage/paths'
 import { copyDirOf, copyState, inTurn, placeWorkspace, withClones, type Placed } from '../branches/branchCalls'
 import { boundaryCopyOf } from '../storage/paths'
 import { inDir } from '../../agents/runtime/safeTree'
@@ -42,8 +41,8 @@ export const mainCopiesRoot = (): string => path.join(getSiteRoot(), 'live-previ
 export function copyPlaceOf(lp: Of): CopyPlace {
   if (lp.copyKind === 'main') return { hostDir: path.join(mainCopiesRoot(), lp.copyId), containerDir: `/main/${lp.copyId}` }
   return {
-    hostDir: path.join(ownerDir(lp.ownerType, lp.ownerId), 'clones', lp.copyId),
-    containerDir: `/${PLURAL_OWNER[lp.ownerType]}/${lp.ownerId}/clones/${lp.copyId}`,
+    hostDir: path.join(placeContainerDir(lp.ownerType, lp.ownerId), 'clones', lp.copyId),
+    containerDir: `${placeMountPath(lp.ownerType, lp.ownerId)}/clones/${lp.copyId}`,
   }
 }
 

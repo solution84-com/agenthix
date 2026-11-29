@@ -16,6 +16,9 @@ export const NOT_READY = 'ProcessTransport is not ready for writing'
 export class FakeClaudeQuery implements AsyncIterator<FakeMessage> {
   ended = false
   turns: string[] = []
+  /** Set: a steer (`priority: 'next'`) is read into the turn going, as at a tool boundary, and is no turn of its own. */
+  readsSteersInTurn = false
+  steersRead: string[] = []
   model: string | undefined
   private out: FakeMessage[] = []
   private wake: (() => void) | null = null
@@ -110,9 +113,10 @@ export class FakeClaudeQuery implements AsyncIterator<FakeMessage> {
       this.end()
       return
     }
-    for await (const message of prompt as AsyncIterable<{ message: { content: unknown } }>) {
+    for await (const message of prompt as AsyncIterable<{ message: { content: unknown }; priority?: string }>) {
       if (this.ended) return
       const content = message.message.content
+      if (message.priority === 'next' && this.readsSteersInTurn) { this.steersRead.push(String(content)); continue }
       await this.answer(typeof content === 'string' ? content : JSON.stringify(content))
     }
     this.end()

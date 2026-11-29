@@ -16,7 +16,7 @@ import type { WorkspaceOwnerType } from '@prisma/client'
 import { ensureFoldersUnder } from '../../agents/runtime/homeFolder'
 import { isCodeWorkspace } from './codeSpace'
 import { locationDir, type LocationRef } from './paths'
-import { getCodeDir, ownerDir } from './paths'
+import { getCodeDir, placeContainerDir } from './paths'
 
 export interface SessionLocationFields {
   primaryOwnerType: WorkspaceOwnerType | null
@@ -60,7 +60,7 @@ export async function getLocationCwd(loc: LocationRef): Promise<string> {
     if (await isCodeWorkspace(ws)) return getCodeDir(ws)
   }
   const dir = locationDir(loc)
-  const boundary = ownerDir(loc.ownerType, loc.ownerId)
+  const boundary = placeContainerDir(loc.ownerType, loc.ownerId)
   await ensureFoldersUnder(boundary, [path.relative(boundary, dir)])
   return dir
 }

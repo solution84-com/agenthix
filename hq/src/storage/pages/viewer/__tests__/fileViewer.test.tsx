@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 /**
- * The file viewer (the file viewer's *One file viewer, one rule*): the open file is in the address, so Back closes the
- * viewer and the address, copied, opens it again; full screen has its own way out (C1).
+ * The file viewer's address and its frame (the file viewer's *One file viewer, one rule*): the open file is in the
+ * address, read back as written; full screen has its own way out (C1); a file that isn't there names its place.
  */
 import React from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { MemoryRouter, useLocation, useNavigate } from 'react-router'
+import { MemoryRouter } from 'react-router'
 
 const uiLucideReactPath = vi.hoisted(() => {
   const uiEntry = require.resolve('@agenthix/ui/projects')
@@ -24,9 +24,8 @@ const ops = vi.hoisted(() => ({
 }))
 vi.mock('wasp/client/operations', () => ops)
 
-import { FileViewerHost } from '../FileViewerHost'
-import { useFileViewer } from '../useFileViewer'
-import { viewerTargetOf, withViewer, writeViewerTarget, type ViewerTarget } from '../viewerAddress'
+import { ViewerFile } from '../ViewerFile'
+import { viewerTargetOf, withViewer, type ViewerTarget } from '../viewerAddress'
 import { FullScreenFile } from '../../openedFileParts'
 import { breadcrumbOf } from '../viewerFileParts'
 
@@ -35,42 +34,13 @@ const report: ViewerTarget = {
   kind: 'file', ref: { space: 'place', loc, path: 'reports/q3.md' }, placePath: '/projects/QR', from: { kind: 'task', taskKey: 'QR-1' },
 }
 
-let here = ''
-function Where() {
-  const at = useLocation()
-  here = `${at.pathname}${at.search}`
-  return null
-}
-
-function Opener({ target }: { target: ViewerTarget }) {
-  const { open } = useFileViewer()
-  const navigate = useNavigate()
-  return (
-    <>
-      <button type="button" onClick={() => open(target)}>open it</button>
-      <button type="button" onClick={() => navigate(-1)}>browser back</button>
-    </>
-  )
-}
-
-function app(entries: string[] = ['/projects/QR?tool=tasks&task=QR-1']) {
-  return render(
-    <MemoryRouter initialEntries={entries}>
-      <p>the task page</p>
-      <Opener target={report} />
-      <FileViewerHost pageTitle="Tasks" />
-      <Where />
-    </MemoryRouter>,
-  )
-}
-
 beforeEach(() => {
   ops.openFile.mockReturnValue(new Promise(() => {}))
   ops.projects = undefined
 })
 afterEach(cleanup)
 
-describe('the viewer\'s address @SC-1870', () => {
+describe('the viewer\'s address @SC-1870 @SC-2296', () => {
   it('reads back what it writes, keeping the page\'s own parameters', () => {
     const search = withViewer('?tool=tasks&task=QR-1', report)
     const params = new URLSearchParams(search)
@@ -88,50 +58,6 @@ describe('the viewer\'s address @SC-1870', () => {
     // A place's address that is not one stays unknown, and ‹ back names only what it can.
     expect(bad({ ...report, placePath: 'https://elsewhere.example', from: { kind: 'task', taskKey: '<b>' } }))
       .toEqual({ ...report, placePath: null, from: { kind: 'page' } })
-  })
-})
-
-describe('opening, Back and a link @SC-1540 @SC-1869 @SC-1870', () => {
-  it('opens over the page, which stays, with ‹ back named for where the person came from', () => {
-    app()
-    expect(screen.queryByTestId('file-viewer')).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'open it' }))
-    expect(screen.getByTestId('file-viewer')).toBeTruthy()
-    expect(screen.getByText('the task page')).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'QR-1' })).toBeTruthy()
-    expect(viewerTargetOf(new URL(here, 'http://x').search)).toEqual(report)
-  })
-
-  it('the browser\'s Back closes it, back on the page as it was', () => {
-    app()
-    fireEvent.click(screen.getByRole('button', { name: 'open it' }))
-    fireEvent.click(screen.getByRole('button', { name: 'browser back' }))
-    expect(screen.queryByTestId('file-viewer')).toBeNull()
-    expect(here).toBe('/projects/QR?tool=tasks&task=QR-1')
-  })
-
-  it('‹ back closes it by going back, so Back afterwards does not reopen it', () => {
-    app(['/projects', '/projects/QR?tool=tasks&task=QR-1'])
-    fireEvent.click(screen.getByRole('button', { name: 'open it' }))
-    fireEvent.click(screen.getByRole('button', { name: 'QR-1' }))
-    expect(screen.queryByTestId('file-viewer')).toBeNull()
-    expect(here).toBe('/projects/QR?tool=tasks&task=QR-1')
-    fireEvent.click(screen.getByRole('button', { name: 'browser back' }))
-    expect(here).toBe('/projects')
-  })
-
-  it('a copied address opens the same file in the viewer, and ‹ back leaves the page under it', () => {
-    app([`/projects/QR?tool=tasks&task=QR-1&open=${writeViewerTarget(report)}`])
-    expect(screen.getByTestId('file-viewer')).toBeTruthy()
-    expect(ops.openFile).toHaveBeenCalledWith({ file: report.kind === 'file' ? report.ref : null })
-    fireEvent.click(screen.getByRole('button', { name: 'QR-1' }))
-    expect(screen.queryByTestId('file-viewer')).toBeNull()
-    expect(here).toBe('/projects/QR?tool=tasks&task=QR-1')
-  })
-
-  it('names ‹ back by the page under it when the person came from no conversation or task @SC-1871', () => {
-    app([`/projects/QR?open=${writeViewerTarget({ ...report, from: { kind: 'page' } })}`])
-    expect(screen.getByRole('button', { name: 'Tasks' })).toBeTruthy()
   })
 })
 
@@ -183,8 +109,8 @@ describe('a file that isn\'t there names the place it was looked in (L11) @SC-18
   const missing = (target: ViewerTarget) => {
     ops.openFile.mockResolvedValue({ state: 'not-found' })
     return render(
-      <MemoryRouter initialEntries={[`/chat?open=${writeViewerTarget(target)}`]}>
-        <FileViewerHost pageTitle="Chat" />
+      <MemoryRouter initialEntries={['/chat']}>
+        <ViewerFile target={target} back={{ label: 'Conversation', onBack: () => {} }} onOpen={() => {}} />
       </MemoryRouter>,
     )
   }

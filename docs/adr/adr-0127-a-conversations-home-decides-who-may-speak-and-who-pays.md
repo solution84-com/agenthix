@@ -25,6 +25,11 @@ person's own sign-in to the vendor's tools on a site, not an access for hq's dir
 
 ## Decision
 
+> ⚠️ **Superseded by adr-0208 — this section only.** A person's or project conversation is no longer one person's:
+> its members read and speak (adr-0209), anyone in the organisation can be added, and the home pays for talk while
+> work is paid for by the place it runs in. **Still standing:** a task's thread is the team's and its project pays; a turn acts as the author of the
+> message it answers; whoever answers an approval passes the asker's checks.
+
 > ⚠️ **Superseded by adr-0141 — who pays only.** The key order of project, person and organisation is gone: the
 > resolver gives each call a provider (adr-0139) and the ledger costs it to a billing profile, a project's or the
 > organisation's default. Who may read and speak in a conversation, and whose authority a turn acts with, still stand.

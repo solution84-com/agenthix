@@ -1,7 +1,8 @@
 import type { FileFacts } from '@agenthix/core'
 
 const KIND_LABELS = {
-  markdown: 'Markdown', text: 'Text', code: 'Code', json: 'JSON', csv: 'CSV', image: 'Image', pdf: 'PDF',
+  markdown: 'Markdown', text: 'Text', code: 'Code', json: 'JSON', csv: 'CSV', image: 'Image', pdf: 'PDF', page: 'Page',
+  diagram: 'Diagram',
 } as const
 
 const LANGUAGE_LABELS: Record<string, string> = {

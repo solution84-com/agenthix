@@ -38,6 +38,15 @@ beforeEach(() => {
 })
 
 describe('the folder tree @SC-1877', () => {
+  it('carries no slow browser title on a long name (its tooltip is tested apart), so two cut the same way can be told apart', () => {
+    const long = 'Storefront 2.0 launch announcement'
+    folders.byPath[''] = [{ name: long, isDir: true }, { name: `${long} (2)`, isDir: true }]
+    render(<FolderTree target={target} selected={null} onOpenFile={vi.fn()} />)
+    // Tooltip placement and the cut-name rule are in folderTreeTooltip.test.tsx; here a row has no slow browser title.
+    expect(screen.getByRole('button', { name: `${long} (2)` }).getAttribute('title')).toBeNull()
+    expect(screen.getByRole('button', { name: long }).getAttribute('title')).toBeNull()
+  })
+
   it('lists folders first, then files, each by name (M3)', () => {
     expect(treeOrder(folders.byPath['']).map(e => e.name)).toEqual(['data', 'report', 'A.md', 'b.md'])
   })

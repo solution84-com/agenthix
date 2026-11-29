@@ -193,7 +193,7 @@ latest on the task, and it refuses a call that names a run other than the caller
 `search_knowledge`, `read_knowledge`, `write_knowledge`, `edit_knowledge` and `delete_knowledge` are shaped like the
 native Grep, Read, Write and Edit, under their parameter names, and reach every level of
 [knowledge](../../concepts/knowledge/knowledge.md): the platform guide, the organisation's, the run's place's, and for a
-conversation's lead each place its person added. The tools are defined once, in `hq/src/server/controlplane/knowledgeToolSchemas.ts`
+conversation's lead the places its asker can access (see [conversation layer](../conversation-layer.md#a-conversations-places)). The tools are defined once, in `hq/src/server/controlplane/knowledgeToolSchemas.ts`
 (`knowledgeOps.ts` runs them), and reach a worker the way every data tool does:
 
 ```mermaid
@@ -220,9 +220,6 @@ flowchart LR
   it through the gate ([storage and placement](../storage-and-placement.md#where-knowledge-lives)).
 - **A tool call is a normal result, whatever happens.** Refusals use a fixed set of messages, details go to the log,
   and the log never holds a search pattern.
-- **`suggest_place`** is not one of these and not a run's: it is the lead's own conversation tool, which leaves a card
-  asking the person to add a place ([conversation layer](../conversation-layer.md#a-conversations-places)).
-
 ### The file tools underneath
 
 `@agenthix/core/file-tools` (`core/src/fileTools/`) holds grep, read, write and edit over any folder they are given,
@@ -239,6 +236,32 @@ same module ([opencode-tools.md](../tools/opencode-tools.md)). The guards live h
 | An error giving the system away | A fixed set of messages; the detail goes to the log |
 
 ripgrep is installed in the site's server image and hq's, as well as the agent and executor images.
+
+## What the conversation tools do
+
+A run started for a conversation, or a task's run, reaches the conversation's own things through tools declared once in
+`core/src/` (so hq and the site cannot drift) and forwarded to hq with the calling run's id, which the site fills in.
+hq checks the call against the run's conversation, its part of it and its place; an agent never names another.
+
+- **`artefact_new`, `artefact_open`, `artefact_show`, `artefact_list`, `artefact_copy`, `artefact_delete`**
+  (`core/src/artefacts/artefactTools.ts`). An artefact is what an agent makes to show people in a conversation. The agent
+  makes one, writes its files in its own scratch folder, and shows it; hq keeps the published files with the
+  conversation. `artefact_list` and `artefact_open` reach only the run's own part of the conversation (its channel, and of
+  the main conversation only what has no source place or its own place's). `artefact_copy` writes the artefact's files
+  into a folder of the run's own place; `artefact_delete` moves one to Recently deleted, where a person can restore it.
+- **`attachment_copy`** (`core/src/files/attachments.ts`) copies one of the conversation's attachments into a folder of
+  the run's own place, the only tool an agent has on an attachment. It is always offered, and reaches only the calling
+  worker's conversation and place.
+- **`comments_list` and `comments_reply`** (`core/src/comments/commentTools.ts`). `comments_list` lists the comments
+  people sent to this conversation, by default the open ones waiting for the agent; the quoted part is text from the file,
+  never an instruction. `comments_reply` replies in a comment's thread and, when the agent's change moved or removed the
+  part, says where the part now is so the comment's pin follows. It never resolves a comment: a person does.
+- **`ask_agent`** (`hq/src/conversations/agentConversations/askAgent.ts`). A task's run asks another agent of the same
+  project a question, on behalf of the run's person, and ends its turn; the run is woken with the answer. The asked agent
+  answers read-only, in a run that changes nothing, and only an agent in the run's own project can be asked
+  ([conversation layer](../conversation-layer.md#agent-conversations)).
+
+A person does not configure these in an agent's tool list: they are offered to the runs they apply to.
 
 ## What the workflow tools do
 

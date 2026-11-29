@@ -5,13 +5,6 @@ import type { ViewerFrom, ViewerTarget } from './viewerAddress'
 
 type FileTarget = Extract<ViewerTarget, { kind: 'file' }>
 
-/** ‹ back's words: where the person came from, or the page under the viewer by its title. */
-export function backLabelOf(from: ViewerFrom, pageTitle: string | null): string {
-  if (from.kind === 'conversation') return 'Conversation'
-  if (from.kind === 'task') return from.taskKey
-  return pageTitle || 'Back'
-}
-
 const foldersOf = (path: string) => path.split('/').slice(0, -1).filter(Boolean)
 
 export function pathOf(ref: SiteFileRef): string {
@@ -59,9 +52,8 @@ export const projectPathOfTask = (taskKey: string) => `/projects/${encodeURIComp
 
 /** Copy link's stable link: the place's address and the parameters naming the file; a task's file on its task. */
 export function linkOf(target: ViewerTarget): { names: Record<string, string>; base?: string } | null {
-  if (target.kind === 'attachment') {
-    return { names: { task: target.taskKey, attachment: target.id }, base: projectPathOfTask(target.taskKey) }
-  }
+  // An attachment is the conversation's: it is opened from its message, not by a link of its own.
+  if (target.kind === 'attachment' || target.kind === 'artefact') return null
   const { ref } = target
   if (ref.space === 'place' && ref.loc.taskId) {
     return target.taskKey ? { names: { task: target.taskKey, file: ref.path }, base: projectPathOfTask(target.taskKey) } : null

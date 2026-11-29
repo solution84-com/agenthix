@@ -3,12 +3,19 @@
  * header, the Runs tab and the Runs badge's tooltip. Each state that needs the reader has exactly one next step.
  *
  * Needs your okay · Asked you something · Failed · <short reason> · Running · N min · Waiting · Not started ·
- * Finished · Done. A task that waits on someone else reads Waiting, with whom: "Waiting · needs Sam Okafor's okay".
+ * Finished · Done. A task that waits on someone else reads Waiting, with whom: "Waiting · needs Sam Okafor's okay";
+ * one whose run waits for another agent's answer, "Waiting · for another agent's answer".
  */
 import { durationText, plainReason, type StateTone } from './taskGroups'
 
 /** Stored on a task blocked for a tool request (hq's taskExecutionReasons): it waits for an okay. */
 const APPROVAL_REASON = 'Awaiting tool approval'
+
+/**
+ * Stored on a task whose last run waits for another agent's answer (hq's `WAITING_FOR_ANSWER_REASON`; a test in hq
+ * holds the two equal). Nothing failed: the answer starts its next run, so it has no next step.
+ */
+export const WAITING_FOR_ANSWER_REASON = 'Waiting for an answer from another agent'
 
 export type TaskStateKind = 'okay' | 'question' | 'failed' | 'running' | 'waiting' | 'notStarted' | 'finished' | 'done'
 
@@ -86,6 +93,9 @@ export function taskStateWords(t: TaskStateInput, now: Date = new Date()): TaskS
     return waitsOn.what === 'okay'
       ? words('okay', 'needs', { nextStep: 'review' })
       : words('question', 'needs', { nextStep: 'answer' })
+  }
+  if (t.runState === 'RUN_BLOCKED' && t.runStateReason === WAITING_FOR_ANSWER_REASON) {
+    return words('waiting', 'muted', { text: `${TASK_STATE_WORDS.waiting} · for another agent’s answer` })
   }
   if (t.runState === 'RUN_FAILED' || t.runState === 'RUN_BLOCKED') {
     const reason = t.runStateReason?.trim() || null

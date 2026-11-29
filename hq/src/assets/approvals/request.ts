@@ -25,6 +25,7 @@ import {
   actionOf, ASSET_REQUEST_KEY_PREFIX, ASSET_REQUEST_TOOL, parseAssetRequest, policyTarget,
   type AssetRequestArgs, type AssetRequester,
 } from './types'
+import { createOperation } from '../../conversations/store/operations'
 
 const NOTHING = 'Nothing was changed.'
 /** Requests waiting in one conversation at once; more is an agent asking in a loop. */
@@ -72,7 +73,7 @@ export async function requestAssetChange(requester: AssetRequester, raw: unknown
     : subject.target.level === 'person' ? { boundaryType: 'user', boundaryId: subject.target.userId } : null
   let operationId: string
   try {
-    const row = await prisma.operation.create({
+    const row = await createOperation(prisma, {
       data: {
         conversationId, kind: 'TOOL', mode: 'BACKGROUND', toolName: ASSET_REQUEST_TOOL, idempotencyKey: key,
         state: 'WAITING_FOR_APPROVAL', title: sealText(subject.title),

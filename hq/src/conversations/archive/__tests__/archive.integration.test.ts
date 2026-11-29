@@ -6,7 +6,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { SITE_PROTOCOL_VERSION } from '@agenthix/core'
 import { prisma } from '../../../test/db'
-import { createAgent, createProject, createTestTask, createUserWithRole, joinProjectAs, ensureExecutionSite } from '../../../test/factories'
+import { createAgent, createProject, createTestTask, createUserWithRole, joinProjectAs, ensureExecutionSite, withOpener } from '../../../test/factories'
 
 vi.mock('wasp/server', async () => {
   const actual = await vi.importActual<object>('wasp/server')
@@ -31,7 +31,7 @@ let projectId: string
 
 async function conversation(over: Record<string, unknown> = {}) {
   return prisma.conversation.create({
-    data: { home: 'PROJECT', projectId, openedById: personId, agentId, lastMessageAt: ago(100), ...over } as never,
+    data: withOpener({ home: 'PROJECT', projectId, openedById: personId, agentId, lastMessageAt: ago(100), ...over }) as never,
   })
 }
 const stale = (id: string, days = 100) => prisma.$executeRaw`UPDATE "Conversation" SET "updatedAt" = ${ago(days)}, "lastMessageAt" = ${ago(days)} WHERE id = ${id}`
@@ -75,7 +75,7 @@ describe('the idle sweep @SC-974', () => {
   })
 })
 
-describe('keep, reopen and the archived list @SC-974', () => {
+describe('keep, reopen and the archived list @SC-974 @SC-2266', () => {
   it('keeps one out of archiving, and only its opener may say so', async () => {
     const c = await conversation()
     await setConversationKeep({ conversationId: c.id, keep: true }, ctx(personId))

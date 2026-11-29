@@ -18,6 +18,7 @@ import { notifyCard, type CardNotice } from '../../coordinator/notify'
 import { boundaryName } from '../../coordinator/continuationChecks'
 import { idempotencyKey, toolCallTitle } from '../../tools/turnTools'
 import { outstandingOperations } from '../settle'
+import { createOperation } from '../../store/operations'
 
 export const REASON_MAX_CHARS = 500
 const WHAT_MAX_CHARS = 300
@@ -85,7 +86,7 @@ export async function askFirst({ capability, toolName, args, reason }: AskInput)
   const boundary = boundaryOf(capability, person)
   let operationId: string
   try {
-    const row = await prisma.operation.create({
+    const row = await createOperation(prisma, {
       data: {
         conversationId,
         turnId: capability.turnId,

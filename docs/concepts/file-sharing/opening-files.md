@@ -58,7 +58,6 @@ ticket is made only when the link is opened. Where a file's link is:
 | The file is in | Its link has |
 |---|---|
 | A project's or a person's Files | `tool=files&file=<path>` |
-| An artefact | `tool=artefacts&artefact=<name>` |
 | A workspace | `tool=workspaces&workspace=<id>&wfile=<path>` |
 | A task's own folder or one of its attachments | `task=<key>&file=<path>`, or `task=<key>&attachment=<id>` |
 
@@ -67,7 +66,11 @@ ticket is made only when the link is opened. Where a file's link is:
 A renderer is given the file's facts and a way to read its bytes, and reports back one of three things: it is ready, it
 showed only part of the file, or it failed (unreadable, too large, changed, unavailable). It never draws its own error:
 the frame turns the report into words and offers Download. Text-like kinds are drawn in the page, as text and never as
-markup. A PDF is drawn by a viewer page on the files address, where there is no hq session.
+markup. A PDF is drawn by a viewer page on the files address, where there is no hq session. So are an artefact's two active
+kinds: a **page** (an HTML file with its own files, which may run scripts) in a frame that has no access to hq and sends nothing
+without a click, and a **diagram** (a Mermaid file) drawn in a second frame of its own. These kinds apply to an artefact's
+entry file only; the same file in a place's Files is drawn as code or text ([files in the browser](../../architecture/files-in-the-browser.md)).
+A person can comment on a part of any of them, and the part is picked and shown in hq's own outline and pins over the frame.
 
 | Kind | Read at most |
 |---|---|
@@ -83,7 +86,7 @@ be previewed, because nothing may be drawn inline on hq's own address; it can st
 
 ## The file viewer
 
-A file opened where it is mentioned (a chip in a conversation, a task's attachment, working file or description, a link in
+A file opened where it is mentioned (a chip in a conversation, an artefact or attachment of a conversation, a task's attachment, working file or description, a link in
 a page) opens in one **file viewer**, not in a place of its own for each: over the whole area between the menu and the
 chat, with the page underneath unchanged. The conversation stays beside it, at a medium width too, where it otherwise
 slides over the page; minimising it gives the file the full width, and the choice holds from file to file. Below a
@@ -108,7 +111,7 @@ puts a request to save the file again as an ordinary copy in the conversation's 
 
 ## Who may open what
 
-- **A file in a place** (Files, a workspace, a task's folder, an artefact): anyone who may read the place. A person's own
+- **A file in a place** (Files, a workspace, a task's folder): anyone who may read the place. A person's own
   space is theirs alone; a project's files are for its members and viewers. hq checks this before it asks the site.
 - **A task's attachment**: a member of the task's project.
 - **A picture** of an agent, person or team: anyone signed in. The organisation's picture and cover are also shown, without

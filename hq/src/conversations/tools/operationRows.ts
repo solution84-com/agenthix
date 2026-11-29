@@ -10,6 +10,7 @@ import { Prisma } from '@prisma/client'
 import { prisma } from 'wasp/server'
 import { sealJson, sealText } from '../sealing'
 import type { TurnCapability } from '../contract'
+import { addPlacesRead, createOperation } from '../store/operations'
 
 export interface AdmitToolCall {
   capability: TurnCapability
@@ -29,6 +30,8 @@ export interface ToolOperationRows {
   admit(input: AdmitToolCall): Promise<{ operationId: string; alreadyRunning: boolean }>
   promote(operationId: string): Promise<void>
   settle(operationId: string, settlement: ToolCallSettlement): Promise<void>
+  /** Adds the places the call read to its operation's (adr-0206), before its card is written; its places after. */
+  addRead(operationId: string, read: readonly string[]): Promise<readonly string[]>
 }
 
 /** The person a call is commissioned by: the turn's, or for a turn that answers no one, the reader it reads as. */
@@ -57,7 +60,7 @@ export const operationRows: ToolOperationRows = {
     const person = commissioner(capability)
     if (!person) throw new Error('A tool call needs a person to commission it')
     try {
-      const row = await prisma.operation.create({
+      const row = await createOperation(prisma, {
         data: {
           conversationId,
           turnId: capability.turnId,
@@ -89,8 +92,10 @@ export const operationRows: ToolOperationRows = {
   },
 
   async settle(operationId, settlement) {
-    const row = await prisma.operation.findUniqueOrThrow({ where: { id: operationId }, select: { idempotencyKey: true } })
-    await prisma.operation.update({
+    // A row gone meanwhile went with its place (conversations/placeErasure.ts): there is nothing left to settle.
+    const row = await prisma.operation.findUnique({ where: { id: operationId }, select: { idempotencyKey: true } })
+    if (!row) return
+    await prisma.operation.updateMany({
       where: { id: operationId },
       data: {
         state: settlement.state,
@@ -100,5 +105,9 @@ export const operationRows: ToolOperationRows = {
           : { error: settlement.error }),
       },
     })
+  },
+
+  async addRead(operationId, read) {
+    return (await addPlacesRead(prisma, operationId, read)) ?? []
   },
 }

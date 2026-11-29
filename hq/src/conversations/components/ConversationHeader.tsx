@@ -1,14 +1,22 @@
-import type { ReactNode } from 'react'
+import { createContext, useContext, type ReactNode } from 'react'
 
 /**
- * The conversation's header: one bar. The agent's avatar on the left, beside two short lines, its name and under it
- * the conversation's title (cut with … when long, the whole title as its tooltip); the places as stacked tiles and
- * the ⋯ menu on the right, centred on the bar. A hairline the panel's full width under it marks where the thread starts
- * (owner, 6 Nov: no line cut short inside the bar, but a clear edge). On a phone the title
- * is in the top bar, so the bar shows the name alone.
+ * Whether a top bar above the conversation shows its title below `lg` (a page's own header on a phone), so the header
+ * leaves it out there. The dock says false beside or over a page, where nothing above names the conversation.
  */
-export function ConversationHeader({ title, avatar, name, places, tools }: { title: string; avatar: ReactNode; name: ReactNode; places: ReactNode; tools: ReactNode }) {
+export const TitleInTopBar = createContext(true)
+
+/**
+ * The header every conversation shares (the unit's collaboration members spec, *The header*): one bar. The
+ * conversation's picture on the left, beside two short lines, the conversation's own title (cut with … when long, the
+ * whole title as its tooltip) and under it where and with whom ("Storefront · Mia, Kernel and Scout"); the ⋯ menu on
+ * the right, centred on the bar. A hairline the panel's full width under it marks where the thread starts (owner,
+ * 6 Nov: no line cut short inside the bar, but a clear edge). On a phone the title is in the top bar, so the bar shows
+ * the second line alone; where no top bar shows it (`TitleInTopBar`), the title stays at every width.
+ */
+export function ConversationHeader({ title, avatar, line, tools }: { title: string; avatar: ReactNode; line: ReactNode; tools: ReactNode }) {
   const shown = title || 'New conversation'
+  const above = useContext(TitleInTopBar)
   return (
     <div className="w-full shrink-0 border-b border-border-subtle">
     <div
@@ -17,10 +25,9 @@ export function ConversationHeader({ title, avatar, name, places, tools }: { tit
     >
       <div className="shrink-0" data-testid="conversation-header-avatar">{avatar}</div>
       <div className="min-w-0 flex-1">
-        <div className="truncate text-small font-medium text-text-primary" data-testid="conversation-header-name">{name}</div>
-        <h1 className="truncate text-small text-text-secondary max-lg:hidden" title={shown} data-testid="conversation-header-title">{shown}</h1>
+        <h1 className={`truncate text-small font-medium text-text-primary ${above ? 'max-lg:hidden' : ''}`} title={shown} data-testid="conversation-header-title">{shown}</h1>
+        <div className="truncate text-micro text-text-muted max-lg:text-small max-lg:text-text-secondary" data-testid="conversation-header-line">{line}</div>
       </div>
-      <div className="flex shrink-0 items-center">{places}</div>
       <div className="flex shrink-0 items-center justify-end">{tools}</div>
     </div>
     </div>

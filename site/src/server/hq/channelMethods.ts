@@ -4,6 +4,8 @@ import {
   BRANCH_WORK_METHODS,
   CLAUDE_LOGIN_METHODS,
   FILE_ABOUT_METHOD,
+  FILE_CUT_PICTURE_METHOD,
+  FILE_QUOTE_PART_METHOD,
   GIT_STATUS_METHOD,
   LOCATION_FILE_METHODS,
   MAIN_WORK_METHODS,
@@ -12,6 +14,7 @@ import {
   RELAY_ASSIGN_METHOD,
   REPO_WORK_METHODS,
   RUNTIME_METHODS,
+  RUN_STEER_METHOD,
   SITE_DATA_METHODS,
   SITE_PROTOCOL_VERSION,
   SITE_DIAGNOSTICS_METHODS,
@@ -47,6 +50,8 @@ import * as executor from '../../executor/run'
 import { readWorkflowFiles } from '../../executor/readFiles'
 import { relayLines } from '../relay/relayLines'
 import { fileAbout } from '../files/fileAbout'
+import { fileQuotePart } from '../files/quotePart'
+import { fileCutPicture } from '../files/cutPicture'
 import { gitStatus } from '../storage/gitStatusMethod'
 import * as branchWork from '../branches/branchWorkMethods'
 import * as branchReads from '../branches/branchReadMethods'
@@ -143,6 +148,8 @@ export const channelMethods: ChannelHandlers = {
   [RUNTIME_METHODS.runCancel]: (params) => dispatchHandler.handleRunCancel(params),
   [RUNTIME_METHODS.runApprove]: (params) => dispatchHandler.handleRunApprove(params),
   [RUNTIME_METHODS.runReject]: (params) => dispatchHandler.handleRunReject(params),
+  // A person's message into a task's run going here (site protocol 1.4, core's runSteer.ts).
+  [RUN_STEER_METHOD]: (params) => dispatchHandler.handleRunSteer(params),
   [RUNTIME_METHODS.agentStop]: (params) => dispatchHandler.handleAgentStop(params),
   [RUNTIME_METHODS.agentRemoveDirectory]: (params) => dispatchHandler.handleAgentRemoveDirectory(params),
   [RUNTIME_METHODS.agentPromptPreview]: (params) => dispatchHandler.handleAgentPromptPreview(params),
@@ -171,8 +178,9 @@ export const channelMethods: ChannelHandlers = {
   [LOCATION_FILE_METHODS.seedFiles]: (params) => locationFiles.seedFiles(params),
   [LOCATION_FILE_METHODS.ensureDir]: (params) => locationFiles.ensureDir(params),
   [LOCATION_FILE_METHODS.removeLocation]: (params) => removeLocation(params),
-  // An owner's artefacts and knowledge, addressed by the owner; their reads
-  // stream on the content transport too.
+  // An owner's knowledge, addressed by the owner; its reads stream on the
+  // content transport too. `listArtefacts` is deprecated and answers empty: the
+  // 0.2 layout has no artefacts folder.
   [LOCATION_FILE_METHODS.listArtefacts]: (params) => listArtefacts(params),
   [LOCATION_FILE_METHODS.listKnowledge]: (params) => listKnowledge(params),
   [LOCATION_FILE_METHODS.searchKnowledge]: (params) => searchKnowledge(params),
@@ -184,6 +192,10 @@ export const channelMethods: ChannelHandlers = {
   [LOCATION_FILE_METHODS.knowledgeVersions]: (params) => knowledgeVersions(params),
   // What hq asks before it opens a file in any of this site's spaces: facts only, never bytes (site protocol 1.8).
   [FILE_ABOUT_METHOD]: (params) => fileAbout(params),
+  // A part's text for an agent's move of a comment, read from a place's file (site protocol 1.3), behind its flag.
+  [FILE_QUOTE_PART_METHOD]: (params: unknown) => fileQuotePart(params),
+  // A picture of an image's commented area for a turn (site protocol 1.4): bounded, never stored or logged.
+  [FILE_CUT_PICTURE_METHOD]: (params: unknown) => fileCutPicture(params),
 
   // Repository work on a location. hq owns the GitHub side and the token; this
   // site owns the disk and therefore the git. Neither method carries file

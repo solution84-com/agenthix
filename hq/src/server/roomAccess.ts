@@ -15,6 +15,7 @@
  * organisation is disconnected outright (`disconnectPerson`).
  */
 import { prisma } from 'wasp/server'
+import { forgetVoiceRecapsOf } from '../conversations/voice/recapAccess'
 import { canReachSessionContent, type SessionContentFields } from '../sessions/sessionEntitlement'
 import { projectOfTaskOrNull, projectOfBoardOrNull } from '../projects/resourceEntitlement'
 import { isProjectMember } from '../projects/membership'
@@ -151,10 +152,42 @@ export async function revalidateSockets(sockets: RoomSocket[], rules: RoomChecks
  * Takes the sockets of these people — or, with none named, everyone's — out of every room they may no longer
  * read. Called after a change that may end someone's access has committed; never throws, as that change stands.
  */
-export async function leaveRoomsNoLongerAllowed(userIds?: Iterable<string>): Promise<void> {
-  const source = io()
-  if (!source) return
+export async function leaveRoomsNoLongerAllowed(userIds?: Iterable<string>, options: { stopWork?: boolean } = {}): Promise<void> {
   const people = userIds ? [...userIds] : undefined
+  await recheckStreams(people)
+  if (people) await forgetVoiceRecaps(people)
+  const roomsLeft = await leaveRooms(people)
+  await tellPartsChanged(people, roomsLeft)
+  if (options.stopWork ?? true) await stopWorkNoLongerAllowed(people)
+}
+
+/**
+ * Each person named, and each whose socket just left a conversation's room, is told at once which conversations to
+ * read again (partsChanged.ts), before the work stops, which may wait on sites. With nobody named and no room left
+ * (the sweep, as a rule), nobody is told anything.
+ */
+async function tellPartsChanged(people: string[] | undefined, roomsLeft: Map<string, Set<string>>): Promise<void> {
+  if ((!people || people.length === 0) && roomsLeft.size === 0) return
+  try {
+    await (await import('./partsChanged')).tellPartsChanged(people ?? [], roomsLeft)
+  } catch (err) {
+    logger.warn(`parts changed not sent: ${err instanceof Error ? err.message : String(err)}`)
+  }
+}
+
+/** The voice recap of their conversations may summarise a place they lost (conversations/voice/recapAccess.ts). */
+async function forgetVoiceRecaps(people: string[]): Promise<void> {
+  try {
+    await forgetVoiceRecapsOf(people)
+  } catch (err) {
+    logger.warn(`voice recaps not cleared: ${err instanceof Error ? err.message : String(err)}`)
+  }
+}
+
+/** The conversation rooms each person's sockets left. */
+async function leaveRooms(people: string[] | undefined): Promise<Map<string, Set<string>>> {
+  const source = io()
+  if (!source) return new Map()
   try {
     // Voice is the one socket that acts: it ends for a holder who may no longer speak where they hold it.
     const voice = await import('../conversations/voice/service')
@@ -163,10 +196,38 @@ export async function leaveRoomsNoLongerAllowed(userIds?: Iterable<string>): Pro
     logger.warn(`voice not checked again: ${err instanceof Error ? err.message : String(err)}`)
   }
   try {
-    const left = await revalidateSockets(await source.fetchSockets(), await roomChecks(), people)
+    const sockets = await source.fetchSockets()
+    const left = await revalidateSockets(sockets, await roomChecks(), people)
     for (const entry of left) logger.info(`left room on loss of access: ${entry}`)
+    const userOfSocket = new Map(sockets.flatMap(s => (s.data?.user?.id ? [[s.id, s.data.user.id] as const] : [])))
+    return (await import('./partsChanged')).conversationRoomsLeft(left, userOfSocket)
   } catch (err) {
     logger.warn(`rooms not checked again: ${err instanceof Error ? err.message : String(err)}`)
+    return new Map()
+  }
+}
+
+/**
+ * A change that may end access also ends what that access allowed beyond a room
+ * (collaboration safeguards, sections 5 and 6). First, at once: a running turn stops streaming to whoever the
+ * conversation now hides something from. Last, after the rooms, since it may wait on sites: a person's conversation
+ * work stops where they are no longer a member or can no longer access its place. The sweep, with nobody named, is
+ * also the retry of a stop a site has not yet confirmed. A caller that stops the work itself, to record it under who
+ * made the change, says `stopWork: false`. Neither throws.
+ */
+async function recheckStreams(people: string[] | undefined): Promise<void> {
+  try {
+    await (await import('../conversations/coordinator/entitledEmit')).recheckTurnAudiences(people)
+  } catch (err) {
+    logger.warn(`running turns' streams not checked again: ${err instanceof Error ? err.message : String(err)}`)
+  }
+}
+
+async function stopWorkNoLongerAllowed(people: string[] | undefined): Promise<void> {
+  try {
+    await (await import('../conversations/work/stopping')).stopWorkNoLongerEntitled(people ? { personIds: people } : {})
+  } catch (err) {
+    logger.warn(`conversation work not checked again: ${err instanceof Error ? err.message : String(err)}`)
   }
 }
 

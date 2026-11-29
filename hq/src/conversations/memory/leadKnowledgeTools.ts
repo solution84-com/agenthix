@@ -16,6 +16,8 @@ import { actingPerson } from '../../server/controlplane/runPerson'
 import { ControlPlaneError } from '../../server/controlplane/types'
 import { Logger } from '../../server/utils/logger'
 import type { ConversationTool, ToolCallOutcome, TurnCapability } from '../contract'
+import { boundaryPlace, unionPlaces } from '../sourcePlaces'
+import { partFilterOf, type PartFilter } from '../members/parts'
 
 const logger = new Logger('ConversationKnowledge')
 
@@ -31,6 +33,25 @@ export interface LeadKnowledgeDeps {
   reachOf(capability: TurnCapability, tool: string): Promise<KnowledgeReach>
   /** Each level's name as a person reads it in the work step, by the level's name in the reach. */
   levelNames(reach: KnowledgeReach): Promise<Map<string, string>>
+  /** The part the turn answers in (members/parts.ts): its reach is cut to it. Without it, nothing is cut. */
+  partOf?(capability: TurnCapability): Promise<PartFilter>
+}
+
+const placeOf = (p: KnowledgeReach['places'][number]) => boundaryPlace(p.owner.ownerType, p.owner.ownerId)
+
+/**
+ * A turn's reach, cut to the part it answers in (the unit's collaboration spec, section 6; security rule 4): only the
+ * places every reader of the part can access now. A main-conversation turn so searches, reads and changes no
+ * knowledge of a place some member cannot access, and what it finds is every reader's to read. The organisation's
+ * knowledge and the platform guide belong to no place and stay.
+ */
+export async function reachInPart(reach: KnowledgeReach, part: PartFilter): Promise<KnowledgeReach> {
+  if (part.all) return reach
+  const kept = await Promise.all(reach.places.map(async p => {
+    const place = placeOf(p)
+    return place !== null && (await part.seesPlaces([place]))
+  }))
+  return { ...reach, places: reach.places.filter((_, i) => kept[i]) }
 }
 
 const CHANGES: ReadonlySet<string> = new Set(['write_knowledge', 'edit_knowledge', 'delete_knowledge'])
@@ -71,10 +92,13 @@ export function createLeadKnowledgeTools(deps: LeadKnowledgeDeps): ConversationT
       }
       try {
         let step: KnowledgeStepView | undefined
-        const reach: KnowledgeReach = { ...(await deps.reachOf(capability, name)), onStep: s => (step = s) }
+        const whole = await deps.reachOf(capability, name)
+        const reach: KnowledgeReach = { ...(deps.partOf ? await reachInPart(whole, await deps.partOf(capability)) : whole), onStep: s => (step = s) }
         const text = await calls[name](reach, raw ?? {})
         const knowledge = step ? await named(deps, reach, step) : undefined
-        return { status: 'done', operationId: capability.turnId, result: text, ...(knowledge ? { knowledge } : {}) }
+        // What it gave may come from any place the reach holds (adr-0206): the reply that reads it carries them all.
+        const sourcePlaces = unionPlaces(reach.places.flatMap(p => placeOf(p) ?? []))
+        return { status: 'done', operationId: capability.turnId, result: text, sourcePlaces, ...(knowledge ? { knowledge } : {}) }
       } catch (err) {
         return refused(name, err)
       }
@@ -116,4 +140,5 @@ export const knowledgeTools: ConversationTool[] = createLeadKnowledgeTools({
     return turnReach(capability, userId)
   },
   levelNames,
+  partOf: capability => partFilterOf(capability.conversationId, capability.channelId ?? null),
 })

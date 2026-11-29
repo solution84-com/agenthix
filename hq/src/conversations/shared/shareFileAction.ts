@@ -1,29 +1,15 @@
+/**
+ * `shareConversationFile`, kept for clients before 1.4 (the mobile app's contract): the file is kept as an attachment
+ * of the conversation in hq's conversation store (attachments/addingDeps.ts), no longer in the place's files.
+ * @deprecated since 1.4; stops working in 3.0. The message box streams to `ATTACHMENT_UPLOAD_PATH` instead.
+ */
 import { HttpError } from 'wasp/server'
-import type { LocationRef, SharedFile, ShareConversationFileArgs } from '@agenthix/core'
-import { requireConversationSpeaker } from '../readingRule'
-import { ownPlace, placesConversation } from '../places'
-import { assertLocationAccess } from '../../storage/locationAccess'
-import { shareConversationFileWith, type ShareFileDeps } from './shareFile'
-import { shareFileOnSite } from './onSite'
+import type { ShareConversationFileArgs, ShareConversationFileResult } from '@agenthix/core'
+import { shareAsAttachment } from '../attachments/addingDeps'
 
 type Ctx = { user?: { id: string } | null }
 
-/** The conversation's own place's files, as the agent sees them: no workspace, no task. */
-async function placeFor(conversationId: unknown, userId: string): Promise<LocationRef> {
-  const ref = await requireConversationSpeaker(conversationId as string, userId)
-  const conversation = await placesConversation(ref.id)
-  const place = conversation && await ownPlace(conversation)
-  if (!place) throw new HttpError(404, "This conversation's place is gone, so nothing can be added to it. Nothing was changed.")
-  return { ownerType: place.type === 'user' ? 'user' : 'project', ownerId: place.id, workspaceId: null, taskId: null }
-}
-
-const deps: ShareFileDeps = {
-  placeFor,
-  mayWork: (loc, userId) => assertLocationAccess(loc, userId, 'work'),
-  write: shareFileOnSite,
-}
-
-export const shareConversationFile = async (args: ShareConversationFileArgs, context: Ctx): Promise<SharedFile> => {
+export const shareConversationFile = async (args: ShareConversationFileArgs, context: Ctx): Promise<ShareConversationFileResult> => {
   if (!context.user) throw new HttpError(401)
-  return shareConversationFileWith(args, context.user.id, deps)
+  return shareAsAttachment(args, context.user.id)
 }

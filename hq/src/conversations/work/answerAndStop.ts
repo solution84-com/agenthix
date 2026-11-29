@@ -1,13 +1,17 @@
 /**
  * A person's answer to an approval card, and Stop on an operation's row or card (conversation layer spec,
- * Approval; Conversation activity, Stopping). Anyone who may speak in the conversation may do either; answering
- * also passes the asker's checks, re-run as the person who answers (toolCalls/).
+ * Approval; Conversation activity, Stopping). Anyone who may speak in the conversation may do either on their own
+ * work or a task's run, and stop a worker in a channel they read (runActs.ts); answering also passes the asker's
+ * checks, re-run as the person who answers (toolCalls/).
  */
 import { HttpError } from 'wasp/server'
 import type { AnswerApprovalArgs, CancelOperationArgs, SendConversationMessageResult } from '../../shared/conversations/protocol'
 import { requireConversationSpeaker } from '../readingRule'
+import { requireOwnWork } from '../members/reading'
+import { inTimeline } from '../store/timeline'
 import { answerRequest } from './toolCalls/answer'
 import { stopOperation } from './toolCalls/stop'
+import { recordWorkerStop, requireMayStop } from './runActs'
 
 type Ctx = { user?: { id: string } | null }
 
@@ -29,16 +33,22 @@ export const answerConversationApproval = async (args: AnswerApprovalArgs, conte
   if (!context.user) throw new HttpError(401)
   const ref = await requireConversationSpeaker(args?.conversationId, context.user.id)
   const { operationId, clientMessageId } = requireArgs(args)
+  await requireOwnWork(ref, operationId, context.user.id)
   const { message, duplicate, queued } = await answerRequest({
     conversationId: ref.id, operationId, answer: args.answer, note: args.note ?? null,
     answererId: context.user.id, via: { kind: 'card', clientMessageId },
   })
-  return { messageId: message.id, seq: message.seq, queued, duplicate }
+  // A client is given a message's time, never its part's number (store/timeline.ts).
+  const seq = inTimeline(message).seq
+  return { messageId: message.id, seq, queued, duplicate }
 }
 
 export const cancelConversationOperation = async (args: CancelOperationArgs, context: Ctx): Promise<void> => {
   if (!context.user) throw new HttpError(401)
   const ref = await requireConversationSpeaker(args?.conversationId, context.user.id)
   if (typeof args.operationId !== 'string' || args.operationId === '') throw new HttpError(400, 'Name the work to stop')
-  await stopOperation(ref.id, args.operationId, context.user.id)
+  // Their own work, a task's run, or a worker in a channel they read (runActs.ts); answering stays their own.
+  const { othersWorker } = await requireMayStop(ref, args.operationId, context.user.id)
+  const { stopped } = await stopOperation(ref.id, args.operationId, context.user.id)
+  if (othersWorker && stopped) await recordWorkerStop(ref.id, args.operationId, context.user.id)
 }

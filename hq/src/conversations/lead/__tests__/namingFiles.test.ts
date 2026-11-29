@@ -6,9 +6,11 @@ const text = leadBaseInstructions({ agentName: 'Kernel', agentRole: null, placeL
 
 describe("the lead's instructions on naming files and tasks @SC-1547", () => {
   it('names every reference form, from the place\'s root', () => {
-    for (const form of ['files/<path>', 'files/<folder>', 'artefacts/<name>', 'workspaces/<id>/<path>', 'tasks/<task key>', 'tasks/<task key>/<path>', 'attachments/<task key>/<file name>']) {
+    for (const form of ['files/<path>', 'files/<folder>', 'workspaces/<id>/<path>', 'tasks/<task key>', 'tasks/<task key>/<path>']) {
       expect(text).toContain(form)
     }
+    // The 0.2 layout has no artefacts folder (storage spec section 7): no reference names one.
+    expect(text).not.toContain('artefacts/')
   })
 
   it('says a relative path is not clickable, and how to put the root in front of a listing', () => {

@@ -6,7 +6,26 @@ import { CodeSurface } from '../code/CodeSurface'
 import { TextLines } from '../text/TextLines'
 import { TEXT_LIMIT } from '../text/useTextFile'
 import { ViewTabs } from '../ViewControls'
-import { JsonTree, describeJson } from './JsonTree'
+import { JSON_PATH_ATTR, JsonTree, describeJson } from './JsonTree'
+import { quotePart } from '@agenthix/core'
+import { CommentLayer, type CommentPlacing } from '../../comments/CommentLayer'
+import { locatePart } from '../../comments/locate'
+
+/** A key or value in the tree, picked by a press; a folded one is found but not drawn, so it has no pin until unfolded. */
+function jsonPlacing(content: string): CommentPlacing {
+  return {
+    place(part, fileState, root) {
+      if (part.kind !== 'path' || !locatePart(part, content, fileState)) return null
+      return [...root.querySelectorAll(`[${JSON_PATH_ATTR}]`)].filter(e => e.getAttribute(JSON_PATH_ATTR) === part.path).slice(0, 1)
+    },
+    pick(from) {
+      const path = from.closest(`[${JSON_PATH_ATTR}]`)?.getAttribute(JSON_PATH_ATTR)
+      if (!path) return null
+      const quoted = quotePart({ kind: 'path', path }, content)
+      return quoted.ok ? quoted.part : null
+    },
+  }
+}
 import { parseJson } from './jsonProblem'
 import { wholeRecords } from './jsonPartial'
 
@@ -17,7 +36,7 @@ type Read = { text: string; whole: boolean; records: { value: unknown; count: nu
 
 const count = (n: number, one: string, many: string) => `${n.toLocaleString('en-GB')} ${n === 1 ? one : many}`
 
-function JsonView({ facts, bytes, report, fact }: RendererProps) {
+function JsonView({ facts, bytes, report, fact, comments }: RendererProps) {
   const [read, setRead] = useState<Read | null>(null)
   const [view, setView] = useState<'tree' | 'text'>('tree')
 
@@ -65,6 +84,7 @@ function JsonView({ facts, bytes, report, fact }: RendererProps) {
     if (parsed?.ok) fact(describeJson(parsed.value))
   }, [parsed, fact])
 
+  const placing = useMemo(() => jsonPlacing(read?.text ?? ''), [read])
   if (read === null) return null
   if (read.whole && parsed && !parsed.ok) {
     const drawn = read.text.replace(/\n$/, '').split('\n').length
@@ -87,7 +107,9 @@ function JsonView({ facts, bytes, report, fact }: RendererProps) {
       <div className="mb-3">
         <ViewTabs label="View" value={view} onChange={setView} tabs={[{ value: 'tree', label: 'Tree' }, { value: 'text', label: 'Text' }]} />
       </div>
-      {view === 'tree' ? <JsonTree value={value} /> : <TextLines text={read.text} />}
+      {view === 'tree'
+        ? <CommentLayer comments={read.whole ? comments : undefined} placing={placing}><JsonTree value={value} /></CommentLayer>
+        : <TextLines text={read.text} />}
     </div>
   )
 }
@@ -98,5 +120,6 @@ export const jsonRenderer: Renderer = {
   runs: 'page',
   previewLimit: JSON_LIMIT,
   embeds: false,
+  comments: { parts: ['path'] },
   render: props => <JsonView {...props} />,
 }

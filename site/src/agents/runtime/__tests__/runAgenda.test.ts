@@ -18,7 +18,7 @@ vi.mock('#db', () => ({ prisma: {} }))
 import path from 'node:path'
 import { resolveRunAgenda, resolveAgendaContainerPath, type StorageOwner } from '../locationResolver'
 import { getAgendaFilePath } from '../../agendaService'
-import { ownerDir, type LocationRef } from '../../../server/storage/paths'
+import { placeContainerDir, type LocationRef } from '../../../server/storage/paths'
 
 const PROJECT_LOC: LocationRef = { ownerType: 'project', ownerId: 'proj-uuid' }
 const OWN_LOC: LocationRef = { ownerType: 'user', ownerId: 'user-uuid-1' }
@@ -38,7 +38,7 @@ afterEach(() => {
 /** What the two builders each put between the owner's own root and the file. */
 function hostTail(loc: LocationRef, userId: string): string[] {
   return path
-    .relative(ownerDir(loc.ownerType, loc.ownerId), getAgendaFilePath(loc, userId))
+    .relative(placeContainerDir(loc.ownerType, loc.ownerId), getAgendaFilePath(loc, userId))
     .split(path.sep)
 }
 function containerTail(owner: StorageOwner, userId: string): string[] {
@@ -71,7 +71,7 @@ describe('resolveRunAgenda', () => {
   it('pairs the host path with the container path when the run is isolated', () => {
     process.env.AGENT_CONTAINER_ISOLATION = 'true'
     expect(resolveRunAgenda(PROJECT_LOC, 'user-uuid-1')).toEqual({
-      hostPath: '/site/projects/proj-uuid/members/user-uuid-1/agenda.md',
+      hostPath: '/site/projects/proj-uuid/container/members/user-uuid-1/agenda.md',
       visiblePath: '/projects/proj-uuid/members/user-uuid-1/agenda.md',
     })
   })
@@ -79,7 +79,7 @@ describe('resolveRunAgenda', () => {
   it('pairs a person\'s own space the same way', () => {
     process.env.AGENT_CONTAINER_ISOLATION = 'true'
     expect(resolveRunAgenda(OWN_LOC, 'user-uuid-1')).toEqual({
-      hostPath: '/site/users/user-uuid-1/files/agenda.md',
+      hostPath: '/site/users/user-uuid-1/container/files/agenda.md',
       visiblePath: '/users/user-uuid-1/files/agenda.md',
     })
   })
@@ -88,7 +88,7 @@ describe('resolveRunAgenda', () => {
     delete process.env.AGENT_CONTAINER_ISOLATION
     const agenda = resolveRunAgenda(PROJECT_LOC, 'user-uuid-1')!
     expect(agenda.visiblePath).toBe(agenda.hostPath)
-    expect(agenda.hostPath).toBe('/site/projects/proj-uuid/members/user-uuid-1/agenda.md')
+    expect(agenda.hostPath).toBe('/site/projects/proj-uuid/container/members/user-uuid-1/agenda.md')
   })
 
   it('returns nothing for a person with no area in that storage', () => {

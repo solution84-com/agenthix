@@ -19,6 +19,17 @@ describe('the task tools on starting work @SC-968 @SC-969', () => {
   })
 })
 
+describe("run_task's description in a task's thread", () => {
+  it("asks for a page as an artefact, as start_work's does, since a task's thread is offered run_task instead", () => {
+    for (const text of [describeRunTask({ home: 'TASK' }), describeRunTask({ home: 'TASK' }, true)]) {
+      expect(text).toMatch(/A page, a document, a diagram or a table of options/)
+      expect(text).toMatch(/say "as an artefact" in the brief, never "save it in Files"/)
+      expect(text).toMatch(/Code work and a file asked for by name stay as they are/)
+    }
+    expect(describeRunTask({ home: 'PERSON' })).not.toMatch(/artefact/)
+  })
+})
+
 describe("create_task's fields in a conversation", () => {
   const properties = () => Object.keys((z.toJSONSchema(createTaskTool.input, { io: 'input' }) as { properties: object }).properties).sort()
 

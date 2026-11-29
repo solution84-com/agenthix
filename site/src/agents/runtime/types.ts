@@ -97,6 +97,10 @@ export type RunContext = {
    * site was told it; absent for a run of no task. What a run that has asked may not change (askingRun.ts).
    */
   ownTask?: { id: string; key: string | null }
+  /** Set only for an answering run in an agent conversation, from the verified capability (answeringRun.ts). */
+  answering?: import('@agenthix/core').CapabilityAnswering
+  /** Mutable: set once hq has taken one of the run's `ask_agent` calls; the run then waits for the answer (askingRun.ts). */
+  askedAgent?: boolean
   /** Mutable: set once the run's `set_result` has been recorded by hq. A run that has stated its result asks for nothing more. */
   resultStated?: boolean
   containerName?: string               // Set when AGENT_CONTAINER_ISOLATION is active; read by ClaudeSDKRuntime

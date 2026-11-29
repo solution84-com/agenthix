@@ -21,6 +21,7 @@ import type { RunLaunchSink } from './runLaunch'
 import { leaveSubscriptionLogin } from './subscriptionLogins'
 import { releasePinnedMemory } from './pinnedMemoryFiles'
 import { endCodeWork } from '../../server/branches/codeWorkRun'
+import { releaseRunScratch } from '../../server/artefacts/runScratch'
 
 const logger = new Logger('AgentEngine')
 
@@ -66,6 +67,9 @@ export async function releaseRunResources(sink: RunLaunchSink, renewal: { stop()
   }
   // A person's pinned items do not stay on the disk after the run that was given them.
   if (sink.pinnedMemory) await releasePinnedMemory(sink.pinnedMemory.staging, sink.pinnedMemory.sessionId)
+  // Its artefacts' working copies go with it (storage spec section 8); what it published is in hq. Only the scratch
+  // this launch registered: a launch that skipped a run already going must not take that run's. Never throws.
+  if (sink.scratchRunId) await releaseRunScratch(sink.scratchRunId)
   const home = sink.claudeHome
   const lastInHome = home ? leaveCredentialHome(home) : false
   // A run on a branch's copy: what it left is committed and its branch brought back (codeWorkRun.ts). Never throws.

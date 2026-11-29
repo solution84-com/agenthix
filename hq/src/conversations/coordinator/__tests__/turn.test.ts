@@ -282,6 +282,21 @@ describe('a turn that is stopped @SC-948', () => {
     expect(asked).toEqual(['Let us plan it.'])
   })
 
+  it('withheld (built with a person\'s memory when someone joined) ends cancelled and writes nothing, streamed words included', async () => {
+    const controller = new AbortController()
+    const model = scriptedModel([async function* (request) {
+      yield { type: 'text', text: 'Since you ship on Tuesdays' }
+      controller.abort('withheld')
+      if (request.signal.aborted) throw new ModelCallError('cancelled', 'The reply was stopped.')
+    }])
+    const h = harness(model)
+    const outcome = await runTurn(h.deps, h.run(claimed(), controller).running)
+    expect(outcome.state).toBe('CANCELLED')
+    expect(h.stored).toHaveLength(0)
+    expect(h.ended[0]).toMatchObject({ state: 'CANCELLED' })
+    expect(h.turnStates).toEqual(['RUNNING', 'CANCELLED'])
+  })
+
   it('writes nothing once it has lost the lock: the turn is no longer its own', async () => {
     const controller = new AbortController()
     const model = scriptedModel([async function* () {

@@ -181,7 +181,10 @@ The browser decides only when; the light model decides what.
 
 The message so far, what just happened, the recap (`Conversation.voiceRecap`), the last 6 messages word for word, its
 own last 5 spoken lines across turns, and what it did this turn (`listening/reads.ts`, `listener/messages.ts`). Nothing
-of the agent's instructions, tools, tasks or knowledge.
+of the agent's instructions, tools, tasks or knowledge. It reads the main conversation only, never a channel. Live voice
+is held only while one person is in the conversation ([conversation-layer.md](conversation-layer.md#voice)), so every
+person's message it reads is the holder's or that of someone who has left; no recap is read where others read, and the
+recap is cleared when a person is added or a person loses access to a place.
 
 ### What it answers
 

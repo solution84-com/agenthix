@@ -39,8 +39,9 @@ export default defineConfig({
       // The bare address (adr-0153): a ticket opened on HQ's own address, where there is no files address.
       '^/relay/': { target: RELAY, changeOrigin: false },
       '/relay-line': { target: RELAY, changeOrigin: false, ws: true },
-      // The PDF viewer page, which the relay serves on the files host only (files.localhost in development).
+      // The PDF and diagram viewer pages, which the relay serves on the files host only (files.localhost in development).
       '^/viewer/pdf(/|$)': { target: RELAY, changeOrigin: false },
+      '^/viewer/diagram(/|$)': { target: RELAY, changeOrigin: false },
     },
   },
 });

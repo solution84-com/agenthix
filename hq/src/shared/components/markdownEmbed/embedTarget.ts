@@ -5,9 +5,8 @@
  * the place: `..` past the top is "outside", and the ref is checked by core's `readFileRef` as every other file name is.
  * The site still confines the real path.
  *
- * A place's folders are siblings: in a knowledge page or a task's text, a relative path whose first part is `files`,
- * `artefacts` or `workspaces/<id>` names that file of the owner's storage, and in a task's text
- * `attachments/<task key>/<file>` names that task's own attachment. `..` is applied inside that root only: it never
+ * A place's folders are siblings: in a knowledge page or a task's text, a relative path whose first part is `files`
+ * or `workspaces/<id>` names that file of the owner's storage. `..` is applied inside that root only: it never
  * steps from one root (or one workspace) into another.
  */
 import {
@@ -18,18 +17,17 @@ import { refOfReference } from '../../../storage/pages/fileReferences'
 import { taskReferenceOf, writeTaskReference, type TaskReference } from '../../taskReferences'
 import type { OpenedTaskFile } from './taskChipTypes'
 
-/** The task whose text this is: `attachments/<key>/<file>` names one of its attachments. */
+/** The task whose text this is. */
 export type EmbedTask = { id: string; key: string }
 
 /**
  * The place relative paths resolve in. `siblings` is the storage of the owner a knowledge page or a task belongs to,
- * whose `files/…`, `artefacts/…` and `workspaces/<id>/…` the text reaches; the organisation's knowledge has none.
+ * whose `files/…` and `workspaces/<id>/…` the text reaches; the organisation's knowledge has none.
  */
 export type EmbedPlace =
   | { space: 'place'; loc: LocationRef; siblings?: StorageOwnerRef; task?: EmbedTask }
   | { space: 'knowledge'; owner: KnowledgeOwnerRef; siblings?: StorageOwnerRef }
-  | { space: 'artefact'; owner: StorageOwnerRef }
-  /** An owner's whole folder, as a conversation's agent sees it: `files/…`, `workspaces/<id>/…`, `artefacts/<name>`. */
+  /** An owner's whole folder, as a conversation's agent sees it: `files/…`, `workspaces/<id>/…`. */
   | { space: 'owner'; owner: StorageOwnerRef }
 
 export interface MarkdownEmbedContext {
@@ -53,7 +51,6 @@ export type EmbedTarget =
   /** A task or one of its files (`tasks/MOP-1`, `attachments/MOP-1/a.png`), in a conversation: found across the organisation. */
   | { kind: 'task'; ref: TaskReference; reference: string }
   /** An attachment of the task the text belongs to, named by its file name; hq finds and checks it when opened. */
-  | { kind: 'attachment'; taskId: string; taskKey: string; ref: Extract<TaskReference, { kind: 'attachment' }>; reference: string; name: string }
   | { kind: 'outside'; name: string }
   | { kind: 'web'; url: string; host: string }
   | { kind: 'none' }
@@ -91,14 +88,13 @@ function refIn(place: EmbedPlace, parts: string[]): SiteFileRef | null {
   if (place.space === 'owner') return refOfReference(place.owner, parts)
   const path = parts.join('/')
   const candidate = place.space === 'place' ? { space: 'place', loc: place.loc, path }
-    : place.space === 'knowledge' ? { space: 'knowledge', owner: place.owner, path }
-      : parts.length === 1 ? { space: 'artefact', owner: place.owner, name: path } : null
+    : { space: 'knowledge', owner: place.owner, path }
   const ref = candidate && readFileRef(candidate)
   return ref && ref.space !== 'upload' ? ref : null
 }
 
-/** How many leading parts make each sibling root: `files`, `artefacts`, `workspaces/<id>`, `attachments/<task key>`. */
-const SIBLING_ROOTS: Record<string, number> = { files: 1, artefacts: 1, workspaces: 2, attachments: 2 }
+/** How many leading parts make each sibling root: `files`, `workspaces/<id>`. */
+const SIBLING_ROOTS: Record<string, number> = { files: 1, workspaces: 2 }
 
 /** The sibling a written path names, `outside` for one that leaves its root, or null when it names none. */
 function siblingTarget(place: EmbedPlace, written: string[], name: string): EmbedTarget | null {
@@ -108,20 +104,13 @@ function siblingTarget(place: EmbedPlace, written: string[], name: string): Embe
   const words = written.slice(start)
   const size = SIBLING_ROOTS[words[0]]
   if (!size) return null
-  const task = place.space === 'place' ? place.task : undefined
-  if (words[0] === 'attachments' ? !task : !place.siblings) return null
+  if (!place.siblings) return null
   const outside: EmbedTarget = { kind: 'outside', name }
   const root = words.slice(0, size)
   if (root.length < size || root.some(p => p === '' || p === '.' || p === '..')) return outside
   const rest = settle(words.slice(size))
   if (!rest || rest.length === 0) return outside
-  if (task && words[0] === 'attachments') {
-    // Only the text's own task: another task's attachment is a chip in a conversation, never reached from here.
-    const named = taskReferenceOf([...root, ...rest])
-    if (named?.kind !== 'attachment' || (named.task !== task.key && named.task !== task.id)) return outside
-    return { kind: 'attachment', taskId: task.id, taskKey: task.key, ref: named, reference: writeTaskReference(named), name: named.name }
-  }
-  const ref = place.siblings ? refOfReference(place.siblings, [...root, ...rest]) : null
+  const ref = refOfReference(place.siblings, [...root, ...rest])
   return ref ? { kind: 'file', ref, name: rest[rest.length - 1] } : outside
 }
 

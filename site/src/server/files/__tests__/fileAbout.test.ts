@@ -1,15 +1,15 @@
 /**
  * `file.about` (spec part 1, step 3; part 6, T6 and V2): facts about a file in each of the site's spaces, from the open
- * descriptor, through the same confinement as a read; coded refusals for `..`, symbolic and hard links out of a place,
- * an owner folder or the knowledge pages, and a knowledge version that is not there. No answer names a path on this
- * disk.
+ * descriptor, through the same confinement as a read; coded refusals for `..`, symbolic and hard links out of a place
+ * or the knowledge pages, and a knowledge version that is not there; the deprecated artefact space finds nothing. No
+ * answer names a path on this disk.
  */
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { LocationFileError, TEXT_SNIFF_BYTES, fileVersion, type LocationRef } from '@agenthix/core'
-import { getArtefactsDir, knowledgePagesDir, knowledgeVersionsDir, locationDir } from '../../storage/paths'
+import { knowledgePagesDir, knowledgeVersionsDir, locationDir, placeContainerDir } from '../../storage/paths'
 import { fileAbout } from '../fileAbout'
 
 const loc: LocationRef = { ownerType: 'project', ownerId: 'proj-0001' }
@@ -29,7 +29,8 @@ beforeEach(async () => {
   outside = await fs.mkdtemp(path.join(os.tmpdir(), 'site-outside-'))
   process.env.SITE_ROOT = root
   place = locationDir(loc)
-  artefacts = getArtefactsDir(owner.ownerType, owner.ownerId)
+  // Where the old layout kept artefacts, inside what a run mounts: a file an agent leaves there is never served.
+  artefacts = path.join(placeContainerDir(owner.ownerType, owner.ownerId), 'artefacts')
   pages = knowledgePagesDir(owner)
   await fs.mkdir(path.join(place, 'docs'), { recursive: true })
   await fs.mkdir(artefacts, { recursive: true })
@@ -72,6 +73,8 @@ describe('file.about: the facts @SC-1490', () => {
       version: fileVersion(s.size, s.mtimeMs),
       contentType: 'text/markdown',
       looksLikeText: true,
+      // The SHA-256 of 'abcdef' (site protocol 1.3).
+      fingerprint: 'sha256:bef57ec7f53a6d40beb640a780a639c83bc29ac8a9816f1fc6c5c6dcd93c4721',
     })
   })
 
@@ -89,11 +92,8 @@ describe('file.about: the facts @SC-1490', () => {
     expect(await about(placeFile('empty.txt'))).toMatchObject({ ok: true, size: 0, looksLikeText: true })
   })
 
-  it('answers an artefact by its name', async () => {
-    const s = await fs.stat(path.join(artefacts, 'report.csv'))
-    expect(await about(artefact('report.csv'))).toMatchObject({
-      ok: true, name: 'report.csv', size: s.size, version: fileVersion(s.size, s.mtimeMs), contentType: 'text/csv',
-    })
+  it('answers the deprecated artefact space as not found, whatever an agent left where the old layout kept it', async () => {
+    expect(await about(artefact('report.csv'))).toEqual({ ok: false, refusal: 'not-found' })
   })
 
   it('answers a knowledge page, and one of its kept versions, by the page name', async () => {
@@ -111,9 +111,6 @@ describe('file.about: refusals @SC-1491 @SC-1567 @SC-1894', () => {
   it('answers a missing file and a directory apart, in every space', async () => {
     expect(await about(placeFile('docs/none.md'))).toEqual({ ok: false, refusal: 'not-found' })
     expect(await about(placeFile('docs'))).toEqual({ ok: false, refusal: 'not-a-file' })
-    expect(await about(artefact('none.md'))).toEqual({ ok: false, refusal: 'not-found' })
-    await fs.mkdir(path.join(artefacts, 'a-set'))
-    expect(await about(artefact('a-set'))).toEqual({ ok: false, refusal: 'not-a-file' })
     expect(await about(page('decisions/none.md'))).toEqual({ ok: false, refusal: 'not-found' })
   })
 
@@ -131,7 +128,6 @@ describe('file.about: refusals @SC-1491 @SC-1567 @SC-1894', () => {
 
   it.each([
     ['a place', () => path.join(place, 'link.md'), () => placeFile('link.md')],
-    ['the artefacts folder', () => path.join(artefacts, 'link.md'), () => artefact('link.md')],
     ['the knowledge pages', () => path.join(pages, 'link.md'), () => page('link.md')],
   ])('answers a symbolic link out of %s as not found', async (_name, at, params) => {
     await fs.symlink(path.join(outside, 'secret.md'), at())
@@ -140,7 +136,6 @@ describe('file.about: refusals @SC-1491 @SC-1567 @SC-1894', () => {
 
   it.each([
     ['a place', () => path.join(place, 'hard.md'), () => placeFile('hard.md')],
-    ['the artefacts folder', () => path.join(artefacts, 'hard.md'), () => artefact('hard.md')],
     ['the knowledge pages', () => path.join(pages, 'hard.md'), () => page('hard.md')],
   ])('answers a hard link out of %s as linked, its own reason', async (_name, at, params) => {
     // Inside the site root, so the link can be made on the same file system.

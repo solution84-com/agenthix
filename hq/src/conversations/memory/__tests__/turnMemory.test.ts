@@ -85,4 +85,20 @@ describe('memoryForTurn @SC-989', () => {
     expect(await memoryForTurn(input(), d)).toBeNull()
     expect(d.recordOutcomes).not.toHaveBeenCalled()
   })
+
+  it('gives a turn for no person nothing, probes nothing for it and records nothing, and offers the note privately', async () => {
+    const privately = vi.fn(async () => null)
+    const d = deps({ principal: vi.fn(async () => ({ personId: null, agentId: 'a1', place: null })), privately })
+    expect(await memoryForTurn(input(), d)).toBeNull()
+    expect(d.probe).not.toHaveBeenCalled()
+    expect(d.recordOutcomes).not.toHaveBeenCalled()
+    expect(d.markRecalled).not.toHaveBeenCalled()
+    expect(privately).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not keep a reply waiting on the private note, nor fail it', async () => {
+    const none = vi.fn(async () => ({ personId: null, agentId: 'a1', place: null }))
+    expect(await memoryForTurn(input(), deps({ principal: none, privately: () => new Promise(() => {}), timeLimitMs: 10 }))).toBeNull()
+    expect(await memoryForTurn(input(), deps({ principal: none, privately: async () => { throw new Error('down') } }))).toBeNull()
+  })
 })
