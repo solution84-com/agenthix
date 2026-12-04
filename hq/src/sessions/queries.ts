@@ -59,7 +59,7 @@ export const getSession: GetSession<GetSessionArgs, any> = async (args, context)
   }
 
   // Working-context badge for the chat screen (ADR-0039 §8): where this session's cwd is.
-  const primaryLocation = await resolveSessionLocationDisplay(session)
+  const primaryLocation = await resolveSessionLocationDisplay(session, context.user.id)
 
   return { ...withoutHqInternals(session), entries: record.entries, conversation: record.conversation, primaryLocation }
 }

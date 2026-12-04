@@ -100,7 +100,7 @@ export const updateTeam = async (
   const actorId = context.user!.id
   const team = await prisma.team.findUnique({
     where: { id: args.id },
-    select: { name: true, people: { select: { userId: true } }, agents: { select: { agentId: true } }, projects: { select: { projectId: true } } },
+    select: { name: true, people: { select: { userId: true } }, agents: { select: { agentId: true } }, projects: { select: { projectId: true, project: { select: { closedAt: true } } } } },
   })
   if (!team) throw new HttpError(404, 'Team not found')
   const data = {
@@ -114,7 +114,9 @@ export const updateTeam = async (
 
   const before = { userIds: team.people.map(p => p.userId), agentIds: team.agents.map(a => a.agentId) }
   const peopleChange = userIds !== null && !sameSet(before.userIds, userIds)
-  const projectIds = team.projects.map(p => p.projectId)
+  // A closed project's people and agents change only as Close allows (spaces spec S18): the change follows the team
+  // into its open projects and leaves a closed one as it is until Reopen writes the team through (closeProject.ts).
+  const projectIds = team.projects.filter(p => p.project.closedAt === null).map(p => p.projectId)
   if (peopleChange) {
     for (const projectId of projectIds) await requireMayManageProjectPeople(projectId, actorId, "Changing the people of a team in this project")
   }

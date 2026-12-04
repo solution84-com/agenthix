@@ -8,7 +8,7 @@ import { requireVisibleItem } from './pinnedItems'
 import { isPinKind, type PinArgs } from './pinTypes'
 
 function requirePinArgs(args: PinArgs): void {
-  if (!isPinKind(args?.kind)) throw new HttpError(400, 'A pin is a project, a board or an agent')
+  if (!isPinKind(args?.kind)) throw new HttpError(400, 'A pin is a project, a board, an agent or a space')
   if (typeof args.itemId !== 'string' || args.itemId === '') throw new HttpError(400, 'An item id is required')
 }
 

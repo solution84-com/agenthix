@@ -12,6 +12,11 @@ import { TaskPage as ProjectTaskPage } from "./pages/TaskPage" with { type: "ref
 import { TaskSessionPage } from "./pages/TaskSessionPage" with { type: "ref" };
 import { getProjects, getProject, getProjectByKey, getTaskByKey, getBoards, getBoard, getTasks, getTask, getTaskComments, getAllBoards, getAllTasks, getActiveTaskCount } from "./queries" with { type: "ref" };
 import { getProjectCards } from "./projectCardQueries" with { type: "ref" };
+import { getOrgAdminProjectFacts, getProjectFacts } from "./orgAdminFacts" with { type: "ref" };
+import { takeOverProject } from "./takeOver" with { type: "ref" };
+import { moveProject } from "./moveProject" with { type: "ref" };
+import { getProjectMovePreview } from "./moveProjectPreview" with { type: "ref" };
+import { closeProject, reopenProject, getProjectClosing } from "./closeProject" with { type: "ref" };
 import { getProjectBoards } from "./boardOperations" with { type: "ref" };
 import { updateTaskPlan, getMilestones, createMilestone, updateMilestone, deleteMilestone } from "./planOperations" with { type: "ref" };
 import { getTimeline } from "./timeline" with { type: "ref" };
@@ -65,6 +70,14 @@ export const projectsSpec: Spec = [
     route("ProjectTaskSessionRoute", "/tasks/:taskKey/session", page(TaskSessionPage, { authRequired: true })),
     query(getProjects, { entities: ["Project", "Board", "Task", "Product", "Program", "ProjectMember"] }),
     query(getProjectCards, { entities: ["Project", "Task", "ProjectMember"] }),
+    query(getOrgAdminProjectFacts, { entities: ["Project", "ProjectMember", "Task", "Space"] }),
+    query(getProjectFacts, { entities: ["Project", "ProjectMember", "Task", "Space"] }),
+    action(takeOverProject, { entities: ["Project", "ProjectMember", "ProjectChange", "Notification"] }),
+    query(getProjectMovePreview, { entities: ["Project", "ProjectMember", "Space", "SpaceMember"] }),
+    action(moveProject, { entities: ["Project", "ProjectMember", "ProjectChange", "Notification", "Space"] }),
+    action(closeProject, { entities: ["Project", "ProjectMember", "ProjectChange", "Task", "Routine", "AgentSession"] }),
+    action(reopenProject, { entities: ["Project", "ProjectMember", "ProjectChange"] }),
+    query(getProjectClosing, { entities: ["Project", "ProjectMember", "Task", "Routine", "RoutineRun", "User"] }),
     query(getMyPersonalProject, { entities: ["Project"] }),
     query(getProject, { entities: ["Project", "Board", "Task", "Agent", "Product", "Program"] }),
     query(getProjectByKey, { entities: ["Project", "Board", "Task", "Agent", "Product", "Program"] }),

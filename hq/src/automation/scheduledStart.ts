@@ -33,7 +33,8 @@ export const NEEDS_PERSON_REASON = 'its last run needs a person'
 /** Starts every scheduled task due by `now`, each claimed once by compare-and-set on its due time. */
 export async function startSchedulesDue(now: Date): Promise<number> {
   const due = await prisma.task.findMany({
-    where: { scheduleNextDueAt: { lte: dueBy(now) }, archived: false },
+    // Nothing starts in a closed project (spaces spec S18): its start times wait, unclaimed.
+    where: { scheduleNextDueAt: { lte: dueBy(now) }, archived: false, project: { closedAt: null } },
     include: { assignedAgent: true },
     orderBy: { scheduleNextDueAt: 'asc' },
     take: 200,

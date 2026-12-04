@@ -29,7 +29,7 @@ test.describe('the rail @SC-011', () => {
     const n = nav(page)
     await expect(n.getByRole('button', { name: /^Notifications/ })).toBeVisible()
     await expect(n.getByRole('button', { name: /^Runs/ })).toBeVisible()
-    for (const place of ['Home', 'Chat', 'Your space', 'Projects', 'Boards', 'Your tasks', 'Workspaces', 'Routines', 'Workrooms', 'Agents', 'Library']) {
+    for (const place of ['Home', 'Chat', 'Spaces', 'Projects', 'Boards', 'Your tasks', 'Workspaces', 'Routines', 'Workrooms', 'Agents', 'Library']) {
       await expect(n.getByRole('link', { name: new RegExp(`^${place}`) })).toBeVisible()
     }
     // Pinned projects lead the Projects list, not the rail; the rail does not collapse.
@@ -169,7 +169,8 @@ test.describe('hq is light by default @SC-489', () => {
 
 test.describe('a place’s sections are its menu beside the rail', () => {
   test('your space opens on Overview from its entry; a section opens from the panel; Talk starts a conversation in the dock @SC-1021 @SC-1024 @SC-1023', async ({ page }) => {
-    await nav(page).getByRole('link', { name: 'Your space' }).click()
+    // Before any space is opened, the rail's Spaces opens Your space.
+    await nav(page).getByRole('link', { name: 'Spaces', exact: true }).click()
     await expect(page).toHaveURL(at('/space'))
     const sections = page.getByRole('navigation', { name: 'Your space menu' }).getByRole('list', { name: 'Your space sections' })
     await expect(sections.getByRole('link', { name: 'Overview' })).toHaveAttribute('aria-current', 'page')

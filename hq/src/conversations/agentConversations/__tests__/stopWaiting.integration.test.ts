@@ -25,7 +25,7 @@ vi.mock('../../../server/controlplane/capabilityRun', () => ({ runOfCapability: 
 
 import { ensureHqSigningKey } from '../../../server/identity/signingKeyService'
 import { site } from '../../../server/identity/__tests__/capabilityFixtures'
-import { createTestTask } from '../../../test/factories'
+import { createProject, createTestTask } from '../../../test/factories'
 import { writePackage } from '../../../packages/packageStore'
 import { writeAgentContent } from '../../../packages/agentPackageService'
 import { createProvider, setOrgDefaults } from '../../../routing/__tests__/routingFixtures'
@@ -41,8 +41,8 @@ async function seed() {
   const s = await site('site-1', true)
   await prisma.executionSite.update({ where: { id: s.id }, data: { protocolVersion: '1.4' } })
   for (const id of ['mia', 'sam']) await prisma.user.create({ data: { id, displayName: id } })
-  await prisma.project.create({ data: { id: 'shop', name: 'Storefront', key: 'QR', executionSiteId: s.id } })
-  await prisma.project.create({ data: { id: 'pay', name: 'Payments', key: 'PAY', executionSiteId: s.id } })
+  await createProject({ id: 'shop', name: 'Storefront', key: 'QR', executionSiteId: s.id })
+  await createProject({ id: 'pay', name: 'Payments', key: 'PAY', executionSiteId: s.id })
   await prisma.projectMember.createMany({ data: [{ projectId: 'shop', userId: 'mia' }, { projectId: 'pay', userId: 'mia' }, { projectId: 'shop', userId: 'sam' }] })
   for (const [id, name] of [['kernel', 'Kernel'], ['architect', 'Architect']]) await prisma.agent.create({ data: { id, name, handle: id, approval: 'bypassed' } })
   await prisma.projectAgent.createMany({ data: [{ projectId: 'shop', agentId: 'kernel' }, { projectId: 'shop', agentId: 'architect' }] })

@@ -4,7 +4,7 @@
  * conventions.
  */
 import { HttpError, prisma } from 'wasp/server'
-import { CLAUDE_SDK_RUNTIME } from '@agenthix/core'
+import { CLAUDE_SDK_RUNTIME, type ProjectAccessLevel } from '@agenthix/core'
 import { DEFAULT_MODEL } from '../../agents/models'
 import { ControlPlaneError, callerUserId, type CallerContext } from './types'
 import { requireRoleFloor } from './authorize'
@@ -15,6 +15,8 @@ import { listAgents, createAgent } from '../../agents/agentService'
 import { INVALID_AGENT_HANDLE_MESSAGE, isValidAgentHandle } from '../../agents/agentHandle'
 import { createProject } from '../../projects/projectService'
 import { requireDefaultExecutionSiteId } from '../../sites/localSite'
+import { requireMayCreateProjectIn } from '../../spaces/projectCreateGate'
+import { ensureGeneralSpace } from '../../spaces/defaultSpaces'
 
 // ── list_agents ───────────────────────────────────────────────────────────────
 
@@ -113,22 +115,51 @@ interface CreateProjectArgs {
   name: string
   description?: string
   defaultAgentId?: string
+  /** The team space it goes in, by id; General when left out (spaces spec S26a). */
+  spaceId?: string
+  /** Who may find it; Private when left out (owner's walk, 4 Dec), so a project an agent makes is not everyone's to see. */
+  access?: ProjectAccessLevel
 }
 
+/** The space gate's refusals are HttpErrors, which dataApi.ts would answer as an opaque 500; the caller should learn why. */
+async function mayCreateIn(spaceId: string, userId: string) {
+  try {
+    return await requireMayCreateProjectIn(spaceId, userId)
+  } catch (err) {
+    if (err instanceof HttpError && err.statusCode === 403) throw new ControlPlaneError('forbidden', err.message)
+    if (err instanceof HttpError && err.statusCode === 400) throw new ControlPlaneError('invalid', err.message)
+    throw err
+  }
+}
+
+/**
+ * As the New project action does it (spaces spec S7, S9): only the space's admins create there, an org admin too only
+ * once appointed one, and the person behind the call becomes its first admin. The role floor has already refused a
+ * call with no person behind it.
+ */
 export async function createProjectOp(ctx: CallerContext, args: CreateProjectArgs) {
   await requireRoleFloor(ctx, 'create_project')
+  // The one person both checked and made its first admin; a turn that answers no one is refused here.
+  const userId = callerUserId(ctx)
+  if (args.access !== undefined && !(['PRIVATE', 'SPACE', 'OPEN'] as unknown[]).includes(args.access)) {
+    throw new ControlPlaneError('invalid', 'create_project: access is PRIVATE, SPACE or OPEN. Nothing was changed.')
+  }
+  const named = typeof args.spaceId === 'string' ? args.spaceId.trim() : ''
+  const space = await mayCreateIn(named || await ensureGeneralSpace(), userId)
   // A project's workspace is real bytes on one machine's disk, so it must
-  // name a site. An agent has no picker to offer, so it gets the default one —
-  // the same fallback the workforce-template callers use — and with no site
-  // connected the call fails before anything is written.
-  // Taking the site from the run's capability, which already carries it, is
-  // one option — which site a run should land on when it has no project site
-  // or agent home site to go by is not yet decided.
-  const executionSiteId = await requireDefaultExecutionSiteId()
+  // name a site. An agent has no picker to offer, so it gets the space's
+  // default site while that one is available, else hq's default one — and
+  // with no site connected the call fails before anything is written.
+  const spaceSite = space.defaultSiteId
+    ? await prisma.executionSite.findUnique({ where: { id: space.defaultSiteId }, select: { id: true, status: true } })
+    : null
+  const executionSiteId = spaceSite && spaceSite.status !== 'REVOKED' ? spaceSite.id : await requireDefaultExecutionSiteId()
   const project = await createProject({
     name: args.name, description: args.description, defaultAgentId: args.defaultAgentId,
     executionSiteId,
-    createdByUserId: callerUserId(ctx),
+    createdByUserId: userId,
+    space: { id: space.id },
+    accessLevel: args.access ?? 'PRIVATE',
   })
   return { success: true, projectId: project.id, message: `Project '${args.name}' created`, source: 'local' }
 }

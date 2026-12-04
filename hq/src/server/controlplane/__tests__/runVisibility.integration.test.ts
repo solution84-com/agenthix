@@ -12,7 +12,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import type { CapabilityClaims } from '@agenthix/core'
 import { prisma } from '../../../test/db'
-import { ensureExecutionSite, createTestTask } from '../../../test/factories'
+import { ensureExecutionSite, createProject, createTestTask } from '../../../test/factories'
 
 vi.mock('wasp/server', async () => {
   const { prisma } = await import('../../../test/db')
@@ -52,7 +52,7 @@ beforeEach(async () => {
     [THEIRS, 'OPEN', OUTSIDER, [OUTSIDER, AGENT_USER]],
   ]
   for (const [id, accessLevel, personalOwnerId, members] of projects) {
-    await prisma.project.create({ data: { id, name: id, key: id.toUpperCase(), accessLevel, personalOwnerId, personalSpace: personalOwnerId !== null, executionSiteId: site.id } })
+    await createProject({ id, name: id, key: id.toUpperCase(), accessLevel, personalOwnerId, personalSpace: personalOwnerId !== null, executionSiteId: site.id })
     for (const userId of members) await prisma.projectMember.create({ data: { projectId: id, userId } })
     // A queued task the agent would pick up: out of Backlog.
     await createTestTask({

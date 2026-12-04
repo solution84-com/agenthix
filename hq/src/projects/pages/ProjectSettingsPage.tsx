@@ -13,6 +13,10 @@ import { AgentsSection } from './settings/AgentsSection'
 import { DeleteSection } from './settings/DeleteSection'
 import { ModelsLine, ModelsSection } from './settings/ModelsSection'
 import { FilingSection } from './settings/FilingSection'
+import { DatesSection } from './settings/DatesSection'
+import { SpaceSection } from './settings/SpaceSection'
+import { CloseSection } from '../screen/ClosingProject'
+import { useProjectSpace } from '../screen/useProjectSpace'
 import { Section } from './settings/Part'
 import { SettingsTabs, useSettingsTab } from './settings/SettingsTabs'
 import { TaskTypesActions, TaskTypesTab } from './settings/types/TaskTypesTab'
@@ -46,6 +50,7 @@ export function ProjectSettingsPage({ projectKey }: { projectKey?: string } = {}
   }, { what: 'The settings' })
   const [tab, setTab] = useSettingsTab()
   const [newField, setNewField] = useState(false)
+  const { space: projectSpace, failed: spaceFailed, retry: retrySpace } = useProjectSpace(proj?.id)
 
   if (!proj || !members) return read.failedWithoutData ? read.nudge : <p className="px-6 py-6 text-small text-text-muted">Loading…</p>
 
@@ -57,7 +62,9 @@ export function ProjectSettingsPage({ projectKey }: { projectKey?: string } = {}
     space,
     isProjectAdmin: people.some(m => m.userId === authUser?.id && m.role === 'ADMIN'),
     isOrgAdmin: (mySettings as { role?: string } | undefined)?.role === 'ADMIN',
+    closed: !!proj.closedAt,
   })
+  const isMember = people.some(m => m.userId === authUser?.id)
 
   return (
     <div className="flex-1 overflow-y-auto">
@@ -96,12 +103,19 @@ export function ProjectSettingsPage({ projectKey }: { projectKey?: string } = {}
 
             <Section title="About">
               <AboutSection project={proj} canEdit={rights.editOwn} personal={personal} space={space} />
+              {!space && <DatesSection project={proj} canEdit={rights.editOwn} />}
               {!personal && <FilingSection project={proj} canEdit={rights.editFiling} />}
             </Section>
 
+            {!space && (
+              <Section title="Space">
+                <SpaceSection project={proj} space={projectSpace} failed={spaceFailed} onRetry={retrySpace} mayMove={rights.move} />
+              </Section>
+            )}
+
             {!personal && (
               <Section title="Access">
-                <AccessSection project={proj} canEdit={rights.editOwn} />
+                <AccessSection project={proj} canEdit={rights.editOwn} spaceName={projectSpace?.name} />
                 <FilesSharedLine projectName={proj.name} />
               </Section>
             )}
@@ -121,6 +135,12 @@ export function ProjectSettingsPage({ projectKey }: { projectKey?: string } = {}
             {!personal && (billingChoices?.length ?? 0) >= 2 && (
               <Section title="Billing">
                 <ProjectBillingSection projectId={proj.id} />
+              </Section>
+            )}
+
+            {rights.closeOrReopen && (
+              <Section title={proj.closedAt ? 'Closed' : 'Close'}>
+                <CloseSection project={proj} isMember={isMember} />
               </Section>
             )}
 

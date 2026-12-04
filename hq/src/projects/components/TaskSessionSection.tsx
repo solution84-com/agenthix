@@ -2,7 +2,7 @@ import { useShellPanels } from '../../shared/context/useShellPanels'
 import { TaskSessionSection as LiftedTaskSessionSection } from '@agenthix/ui/sessions'
 import { runWaitText, type RunWaitNote } from '@agenthix/ui/tasks'
 import { heldTaskNotice, lostAccessRunNotice } from '../pages/taskHeldNotice'
-import { useMayWork, VIEWER_CANNOT_WORK } from '../../shared/hooks/useMayWork'
+import { useWhyNotWork } from '../../shared/hooks/useMayWork'
 
 interface TaskSessionSectionProps {
   task: {
@@ -25,7 +25,7 @@ export function TaskSessionSection(props: TaskSessionSectionProps) {
   const { openRunsSession } = useShellPanels()
   const heldNotice = heldTaskNotice(props.task)
   const waitText = heldNotice ? null : runWaitText(props.task.runWait)
-  const mayWork = useMayWork(props.task.projectId)
+  const whyNot = useWhyNotWork(props.task.projectId)
   return (
     <div>
       {heldNotice && (
@@ -42,7 +42,7 @@ export function TaskSessionSection(props: TaskSessionSectionProps) {
       <LiftedTaskSessionSection
         {...props}
         runUnavailableReason={lostAccessRunNotice(props.task) ?? undefined}
-        readOnlyReason={mayWork ? undefined : VIEWER_CANNOT_WORK}
+        readOnlyReason={whyNot}
         onViewTranscript={openRunsSession}
       />
     </div>

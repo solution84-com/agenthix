@@ -1,6 +1,7 @@
 /**
  * `GET /api/v1/usage/export?month=YYYY-MM[&profile=<id>]`: the month's call costs as CSV, streamed a page at a time,
- * for organisation admins. The month is cut in the organisation's time zone.
+ * for organisation admins. The month is cut in the organisation's time zone. A call in another person's personal
+ * project is given under *Personal projects*, never that project's name (spaces spec S2).
  */
 import { prisma } from 'wasp/server'
 import type { UsageExportApi } from 'wasp/server/api'
@@ -9,7 +10,7 @@ import { isOrgAdmin } from '../projects/membership'
 import { Logger } from '../server/utils/logger'
 import { CSV_COLUMNS, csvLine, microsToDecimal } from './csv'
 import { monthRange, parseMonth } from './months'
-import { namesFor } from './report'
+import { PERSONAL_PROJECTS_NAME, namesFor, othersPersonalProjects } from './report'
 
 const logger = new Logger('UsageExport')
 const PAGE = 1000
@@ -34,12 +35,15 @@ async function page(from: Date, to: Date, profileId: string | null, after: { at:
     LIMIT ${PAGE}`
 }
 
-async function linesOf(rows: CostRow[]): Promise<string> {
-  const [projects, agents, people] = await Promise.all([
-    namesFor('project', rows.flatMap(r => (r.projectId ? [r.projectId] : [])), rows.map(r => r.billingProfileId)),
+async function linesOf(rows: CostRow[], readerId: string): Promise<string> {
+  const projectIds = rows.flatMap(r => (r.projectId ? [r.projectId] : []))
+  const [projects, agents, people, folded] = await Promise.all([
+    namesFor('project', projectIds, rows.map(r => r.billingProfileId)),
     namesFor('agent', rows.flatMap(r => (r.agentId ? [r.agentId] : [])), []),
     namesFor('person', rows.flatMap(r => (r.userId ? [r.userId] : [])), []),
+    othersPersonalProjects(projectIds, readerId),
   ])
+  for (const id of folded) projects.key.set(id, PERSONAL_PROJECTS_NAME)
   const name = (m: Map<string, string>, id: string | null, gone: string) => (id === null ? null : m.get(id) ?? gone)
   return rows.map(r => csvLine([
     r.at.toISOString(), r.callId, r.purpose, projects.profile.get(r.billingProfileId) ?? r.billingProfileId,
@@ -66,7 +70,7 @@ export const usageExportHandler: UsageExportApi = async (req, res, context) => {
     for (;;) {
       const rows = await page(from, to, profileId, after)
       if (rows.length === 0) break
-      res.write(await linesOf(rows))
+      res.write(await linesOf(rows, context.user.id))
       const last = rows[rows.length - 1]
       after = { at: last.at, id: last.callRowId }
       if (rows.length < PAGE) break

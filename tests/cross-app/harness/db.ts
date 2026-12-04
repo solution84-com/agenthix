@@ -112,3 +112,8 @@ export async function seedBase(): Promise<void> {
     await hqDb.org.create({ data: { name: 'Cross-App Test Org' } })
   }
 }
+
+/** General's id: the team space every organisation project a suite makes goes in (spaces spec S26a). The seed makes it. */
+export async function generalSpaceId(): Promise<string> {
+  return (await hqDb.space.findUniqueOrThrow({ where: { key: 'general' }, select: { id: true } })).id
+}

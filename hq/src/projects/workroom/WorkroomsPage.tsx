@@ -4,7 +4,7 @@ import { useAction, useQuery, getWorkrooms, reorderWorkroomAgents, runTask, stop
 import { ChevronRight, Square } from 'lucide-react'
 import { Button, EmptyState, PlaceAvatar, Scorecards, UnansweredSitesNotice, FOCUS_RING } from '@agenthix/ui/primitives'
 import { AppLayout } from '../../shared/layouts/AppLayout'
-import { useMayWorkWhere, VIEWER_CANNOT_WORK } from '../../shared/hooks/useMayWork'
+import { useWhyNotWorkWhere } from '../../shared/hooks/useMayWork'
 import { useIsMobile } from '../../shared/hooks/useIsMobile'
 import { unansweredSitesCopy } from '../../shared/siteSilence'
 import { AgentCards, type CardEntry } from './AgentCards'
@@ -36,7 +36,7 @@ export function WorkroomsPage() {
   const read = useBackgroundRead(query, { what: 'The Workrooms', pollMs: TICK_MS })
   const view = data as WorkroomsView | undefined
   const { act, busy, dialog: attention } = useWorkroomActs(refetch, now)
-  const mayWorkIn = useMayWorkWhere()
+  const whyNotIn = useWhyNotWorkWhere()
   const [stopping, setStopping] = useState(false)
   const [onlyNeeds, setOnlyNeeds] = useState(false)
   const stopMine = useAction(stopMyRuns)
@@ -55,7 +55,7 @@ export function WorkroomsPage() {
   )
 
   const controlsOf = (p: WorkroomProject, a: WorkroomAgent): CardControls => {
-    const viewer = p.personal || mayWorkIn(p.projectId) ? undefined : VIEWER_CANNOT_WORK
+    const viewer = p.personal ? undefined : whyNotIn(p.projectId)
     return {
       startWhy: p.personal ? 'Start from your space' : 'Start from the project’s Workroom',
       startTitle: 'Start from the project’s Workroom',
@@ -110,7 +110,7 @@ export function WorkroomsPage() {
               </div>
               <AgentCards
                 entries={entriesOf(p).map(e => ({ ...e, place: undefined }))} now={now}
-                onReorder={!p.personal && !onlyNeeds && mayWorkIn(p.projectId)
+                onReorder={!p.personal && !onlyNeeds && !whyNotIn(p.projectId)
                   ? keys => act('The order was not changed', () => reorder({ projectId: p.projectId, agentIds: keys.map(k => k.slice(p.projectId.length + 1)) }))
                   : undefined}
               />

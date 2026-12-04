@@ -84,7 +84,7 @@ if (!defaultSite) {
 // ── Empty what the organisation owns ─────────────────────────────────────────────────────────
 // TRUNCATE ... CASCADE follows foreign keys *to* these tables, which covers Wasp's own auth tables (they
 // reference User), boards, tasks and comments (Project), and notifications and pins (User).
-await hq.$executeRawUnsafe(`TRUNCATE TABLE "User", "Project", "Product", "Program", "Team", "Invite", "PasswordReset",
+await hq.$executeRawUnsafe(`TRUNCATE TABLE "User", "Project", "Space", "Product", "Program", "Team", "Invite", "PasswordReset",
   "RateLimit", "RecordedError", "LivePreview", "LiveApp", "HeldSiteInstruction",
   "WorkspacePlacement", "UserStoragePlacement", "UsageEntry", "BillingProfile", "GitHubApp", "GitHubInstallation", "MobileAuthToken"
   CASCADE`)
@@ -130,8 +130,17 @@ for (const [key, p] of Object.entries(sample.people)) {
     data: { userId: user.id, role: p.role, config: {}, timezone: sample.clock.timezone, timezoneChosen: true },
   })
   await hq.userStoragePlacement.create({ data: { userId: user.id, siteId: defaultSite.id } })
+  // Their own space, made with the account (spaces spec S26a).
+  await hq.space.create({ data: { name: 'Your space', key: `person-${user.id}`, kind: 'PERSON', personOwnerId: user.id } })
   people[key] = user
 }
+// General, as setup and the upgrade make it: the organisation's admins as its admins, everyone else its members.
+const general = await hq.space.create({
+  data: {
+    name: 'General', key: 'general', kind: 'TEAM',
+    members: { create: Object.entries(sample.people).map(([key, p]) => ({ userId: people[key].id, role: p.role === 'ADMIN' ? 'ADMIN' : 'MEMBER' })) },
+  },
+})
 const { sam, priya, alex, jordan, kai } = people
 
 const teams = {
@@ -176,6 +185,10 @@ async function createProject(key, name, description, lead, defaultAgent, members
       executionSiteId: defaultSite.id, leadUserId: lead.id, defaultAgentId: defaultAgent.id,
       members: { create: members },
       createdAt: ago(60 * DAY), ...extra,
+      // A personal project in its person's own space; any other in General.
+      spaceId: extra.personalOwnerId
+        ? (await hq.space.findUniqueOrThrow({ where: { personOwnerId: extra.personalOwnerId } })).id
+        : general.id,
     },
   })
 }

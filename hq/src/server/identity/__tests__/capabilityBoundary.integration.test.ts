@@ -10,6 +10,7 @@ process.env.SECRETS_MASTER_KEY = Buffer.alloc(32, 7).toString('base64')
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import type { LocationRef } from '@agenthix/core'
 import { prisma } from '../../../test/db'
+import { createProject } from '../../../test/factories'
 
 vi.mock('wasp/server', async () => {
   const { prisma } = await import('../../../test/db')
@@ -100,7 +101,7 @@ describe('mint-time role resolution @SC-298', () => {
   })
 
   it("a task run carries its task's current project as the scope", async () => {
-    await prisma.project.create({ data: { id: 'p-moved', name: 'Moved', key: 'MOVED', executionSiteId: site1.id } })
+    await createProject({ id: 'p-moved', name: 'Moved', key: 'MOVED', executionSiteId: site1.id })
     await prisma.task.update({ where: { id: 't1' }, data: { projectId: 'p-moved' } })
     const claims = await mint({ taskId: 't1', primaryOwnerType: 'project', primaryOwnerId: 'p-moved', primaryWorkspaceId: null }, { ownerType: 'project', ownerId: 'p-moved', taskId: 't1' }, 't1')
     expect(claims.projectId).toBe('p-moved')

@@ -24,6 +24,10 @@ model User {
   commentReplies   CommentReply[]
   commentSends     CommentSend[]
   projectMemberships ProjectMember[]
+  personSpace      Space?               @relation("PersonSpace")
+  spaceMemberships SpaceMember[]
+  projectChanges   ProjectChange[]      @relation("ProjectChangeBy")
+  projectsClosed   Project[]            @relation("ProjectClosedBy")
   notifications    Notification[]
   mobileAuthTokens MobileAuthToken[]
   deviceSessions   DeviceSession[]
@@ -258,6 +262,79 @@ enum ProjectRole {
 enum ProjectAccessLevel {
   OPEN
   PRIVATE
+  /// Open to the project's space: its space's members may see what it is and join it (adr-0229, adr-0099).
+  SPACE
+}
+
+enum SpaceKind {
+  TEAM
+  PERSON
+}
+
+enum SpaceRole {
+  ADMIN
+  MEMBER
+}
+
+enum ProjectChangeKind {
+  MOVED
+  TAKEN_OVER
+  CLOSED
+  REOPENED
+}
+
+/// A space groups projects: a department's, a product line's, or a person's. It owns nothing a project owns; the
+/// project stays the trust boundary, and a space role counts in no project (adr-0229).
+model Space {
+  id            String       @id @default(uuid())
+  name          String
+  /// Unique, used in addresses (`/spaces/finance`). A person space's is made from its person's id and never shown.
+  key           String       @unique
+  description   String?
+  kind          SpaceKind
+  /// Set only on a person space: its one person. Removing the person removes it, after their projects.
+  personOwnerId String?      @unique
+  personOwner   User?        @relation("PersonSpace", fields: [personOwnerId], references: [id], onDelete: Cascade)
+  /// The site a new project in it starts on; null means the organisation's default.
+  defaultSiteId String?
+  defaultSite   ExecutionSite? @relation(fields: [defaultSiteId], references: [id], onDelete: SetNull)
+  members       SpaceMember[]
+  projects      Project[]
+  movesFrom     ProjectChange[] @relation("ProjectChangeFrom")
+  movesTo       ProjectChange[] @relation("ProjectChangeTo")
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+}
+
+/// A person in a team space. Team spaces only; a person space has exactly its person.
+model SpaceMember {
+  spaceId   String
+  userId    String
+  space     Space     @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role      SpaceRole @default(MEMBER)
+  createdAt DateTime  @default(now())
+
+  @@id([spaceId, userId])
+  @@index([userId])
+}
+
+/// A change to a project recorded with who and when: a move between spaces, an org admin's take-over, Close and
+/// Reopen (spaces spec S9c, S18, S22).
+model ProjectChange {
+  id          String            @id @default(uuid())
+  projectId   String
+  project     Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  kind        ProjectChangeKind
+  byId        String?
+  by          User?             @relation("ProjectChangeBy", fields: [byId], references: [id], onDelete: SetNull)
+  fromSpaceId String?
+  fromSpace   Space?            @relation("ProjectChangeFrom", fields: [fromSpaceId], references: [id], onDelete: SetNull)
+  toSpaceId   String?
+  toSpace     Space?            @relation("ProjectChangeTo", fields: [toSpaceId], references: [id], onDelete: SetNull)
+  at          DateTime          @default(now())
+
+  @@index([projectId, at])
 }
 
 /// What an invitation is: an ordinary one, or the one-time first-admin link HQ
@@ -1419,6 +1496,7 @@ model ExecutionSite {
   updatedAt DateTime @updatedAt
 
   projects              Project[]
+  spacesDefaultingHere  Space[]
   userStoragePlacements UserStoragePlacement[]
   branchCopies          BranchCopy[]
   orgKnowledgePlacements OrgKnowledgePlacement[]
@@ -1695,6 +1773,18 @@ model Project {
   /// carries no rights of its own; project roles decide what anyone may do.
   leadUserId      String?
   lead            User?          @relation("ProjectLead", fields: [leadUserId], references: [id], onDelete: SetNull)
+  /// The space the project is in (adr-0229). Added beside the personal columns, never replacing them: a personal
+  /// project is always in its owner's person space. Restrict: a space with projects is never deleted.
+  spaceId         String
+  space           Space          @relation(fields: [spaceId], references: [id], onDelete: Restrict)
+  /// Optional dates; none means ongoing. They don't stop or start anything.
+  startsOn        DateTime?      @db.Date
+  finishesOn      DateTime?      @db.Date
+  /// Set by Close, cleared by Reopen: every standing in the project is capped at read-only meanwhile.
+  closedAt        DateTime?
+  closedById      String?
+  closedBy        User?          @relation("ProjectClosedBy", fields: [closedById], references: [id], onDelete: SetNull)
+  changes         ProjectChange[]
   boards         Board[]
   tasks          Task[]
   /// Its task types, Task and Epic first (adr-0174); its custom fields and its one sprint series (adr-0176).
@@ -1718,6 +1808,7 @@ model Project {
   updatedAt      DateTime        @updatedAt
 
   @@index([personalOwnerId])
+  @@index([spaceId])
 }
 
 /// A board is a saved view of the project's tasks in columns (adr-0176): one type's columns (`typeId`), one custom
@@ -2954,6 +3045,8 @@ enum PinKind {
   PROJECT
   BOARD
   AGENT
+  /// A team space, in the space switcher's Pinned.
+  SPACE
 }
 
 /// An item a person keeps in their navigation, in the order they chose. Stored

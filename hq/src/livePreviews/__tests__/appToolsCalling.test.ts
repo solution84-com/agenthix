@@ -17,6 +17,8 @@ const mocks = vi.hoisted(() => ({ getRun: vi.fn(), branchOfSession: vi.fn(), emi
 vi.mock('../../sessions/siteRuntimeStore', () => ({ getRun: mocks.getRun }))
 vi.mock('../../branches/branchRows', () => ({ branchOfSession: mocks.branchOfSession }))
 vi.mock('../../server/controlplane/runOnBehalfOf', () => ({ personOfRun: vi.fn(async () => 'person-1') }))
+// The person's standing is checked against the real database in appTools.integration.test.ts.
+vi.mock('../../server/controlplane/runStanding', () => ({ requireRunPersonWorks: vi.fn(async () => {}) }))
 vi.mock('../socket', () => ({ emitLivePreviewReload: mocks.emitReload, emitLivePreviewAuto: vi.fn(), emitLivePreviewChange: vi.fn() }))
 vi.mock('../../relays', () => ({ appAddress: (id: string) => `https://p-${id}.preview.test` }))
 const site = vi.hoisted(() => ({ askSite: vi.fn(), open: vi.fn() }))

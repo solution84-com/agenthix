@@ -22,7 +22,7 @@
 import { createDecipheriv, randomUUID } from 'node:crypto'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { HQ_URL, SITE_SECRETS_KEY_IN_USE } from './harness/env'
-import { hqDb, siteDb } from './harness/db'
+import { generalSpaceId, hqDb, siteDb } from './harness/db'
 import { login, op, until } from './harness/hqApi'
 import { hqSigningKey, signToken } from './harness/hqSigner'
 import { ensureDefaultSite } from './harness/knowledgeSetup'
@@ -113,8 +113,8 @@ beforeAll(async () => {
     expect(made.status, JSON.stringify(made.json)).toBe(200)
     return made.json.id as string
   }
-  shopId = await make('create-project', { name: `Cross-App Storefront ${stamp}` })
-  payId = await make('create-project', { name: `Cross-App Payments ${stamp}` })
+  shopId = await make('create-project', { name: `Cross-App Storefront ${stamp}`, spaceId: await generalSpaceId() })
+  payId = await make('create-project', { name: `Cross-App Payments ${stamp}`, spaceId: await generalSpaceId() })
   kernelId = await make('create-agent', { name: 'Cross-App Kernel', handle: `crossapp-kernel-${stamp}` })
   architectId = await make('create-agent', { name: 'Cross-App Architect', handle: `crossapp-architect-${stamp}` })
   ledgerId = await make('create-agent', { name: 'Cross-App Ledger', handle: `crossapp-ledger-${stamp}` })

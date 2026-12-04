@@ -23,7 +23,8 @@ export type OrgEscapingTool = (typeof ORG_ESCAPING_TOOLS)[number]
 
 // An org admin shapes structure (spec §6.4): products and programmes, which one
 // a project is filed under, sites, people and their org roles. Creating a project
-// is every member's, as it is in the browser, the run's person becoming its first admin.
+// needs only membership here, as in the browser; the space's gate then decides
+// (projectCreateGate), the run's person becoming its first admin.
 const FLOORS: Record<OrgEscapingTool, OrgRole> = {
   update_org: 'ADMIN', create_team: 'ADMIN',
   create_product: 'ADMIN', update_product: 'ADMIN', delete_product: 'ADMIN',

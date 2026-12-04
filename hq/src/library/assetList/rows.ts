@@ -13,6 +13,7 @@ import { madeFromText, signedByText, titleOfName, whoHasText } from './words'
 import { templateDescription } from '../taskTemplates/templateContent'
 import type { LibraryAssetRow, LibraryKindId, LibraryStatus } from './types'
 import { NOT_SYSTEM_TEMPLATE } from '../systemTemplates'
+import { visibleProjectsFilter } from '../../projects/membership'
 
 const AGENT_SELECT = { select: { id: true, name: true, avatarUrl: true } } as const
 // A template's users are the agents in what was made from it; a bounded look, not every thing ever made.
@@ -38,6 +39,8 @@ function agentsUsing(agents: AgentUse[]): Pick<LibraryAssetRow, 'agentsUsing' | 
 }
 
 export async function libraryRows(db: Db, viewer: PersonActor): Promise<LibraryAssetRow[]> {
+  // A task template counts only the projects the viewer can see among those that took it (spaces spec S13).
+  const seenProject = { project: visibleProjectsFilter(viewer.userId) }
   const [assets, proposals, org] = await Promise.all([
     db.asset.findMany({
       // hq's own Workforce Assembly template is not listed: no person adds it to a project.
@@ -45,8 +48,8 @@ export async function libraryRows(db: Db, viewer: PersonActor): Promise<LibraryA
       include: {
         currentVersion: { include: { trustedPublisher: true, _count: { select: { agentsMade: true, teamsMade: true } },
           teamsMade: { take: MADE_LOOKED_AT, select: { agents: { select: { agent: AGENT_SELECT } } } },
-          taskTypesMade: { take: MADE_LOOKED_AT, select: { projectId: true } },
-          customFieldsMade: { take: MADE_LOOKED_AT, select: { projectId: true } },
+          taskTypesMade: { where: seenProject, take: MADE_LOOKED_AT, select: { projectId: true } },
+          customFieldsMade: { where: seenProject, take: MADE_LOOKED_AT, select: { projectId: true } },
         } },
         versions: { select: { version: true, withdrawn: true } },
         grants: { select: { agent: AGENT_SELECT } },

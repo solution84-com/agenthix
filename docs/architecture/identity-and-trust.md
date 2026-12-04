@@ -107,15 +107,34 @@ unread ([below](#machines-and-the-fleet); [host-management.md](host-management.m
   announced to every fleet admin and organisation admin (`hq/src/fleet/fleetAdminRole.ts`).
 - **Organisation roles** are `ADMIN` and `MEMBER` (`UserSettings.role`, `hq/schema.prisma`). Whether someone
   may work is decided per project: a project's `VIEWER` reads it and starts or changes nothing in it
-  (`requireMayWorkInProject`, `hq/src/projects/membership.ts`; ADR-0102); the platform tools that change the organisation itself, such as creating a project or an agent, need
-  `ADMIN` (`ORG_ESCAPING_TOOLS`, `hq/src/server/identity/rolePolicy.ts`).
+  (`requireMayWorkInProject`, `hq/src/projects/membership.ts`; ADR-0102); the platform tools that change the organisation itself have role floors (`ORG_ESCAPING_TOOLS`,
+  `hq/src/server/identity/rolePolicy.ts`): creating an agent needs `ADMIN`; creating a project needs `MEMBER`, and then
+  the same check as New project, that the person is an admin of the team space it goes in
+  (`hq/src/spaces/projectCreateGate.ts`).
 - **Project membership** is separate, and it is the only gate to a project: only its members act in it or
-  read its work. An open project is listed to everyone in the organisation, who may join it; a private one is
-  shown only to its members. A project admin administers the project, not more run authority
+  read its work. A project open to the organisation is listed to everyone in it, and one open to its space to that
+  space's members, who may join it; a private one is shown only to its members. Whether a project is open to a person
+  is one check, `isOpenTo` and its filter form (`hq/src/projects/openTo.ts`). A key names a project or a task only
+  for someone who may know it exists: in every tool call, a project key resolves only within the projects visible to
+  the acting person (`visibleProjectsFilter`; `withProjectId`, `hq/src/server/controlplane/projectKey.ts`), a task key
+  only within the projects they are a member of (`entitledProjectsFilter`; `taskIdFor`, `taskKey.ts`), and with no
+  acting person no key resolves. A key that resolves for nobody answers as one that names nothing, and an id is still
+  held to the operation's own check. A project admin administers the
+  project, not more run authority
   ([ADR-0062](../adr/adr-0062-people-are-members-agents-are-assigned.md),
   [ADR-0099](../adr/adr-0099-an-open-project-is-open-to-join.md); `ProjectMember`).
+- **Space roles** (`SpaceMember`, team spaces only) grant nothing in a project: a space's admins manage the space
+  and create its projects, and no check of reading a project's work, acting in it or administering it reads a space role (being a space
+  member only lets a person see and join that space's projects that are open to the space). A space owns no storage
+  or credentials, and no run acts as one
+  ([ADR-0229](../adr/adr-0229-a-space-groups-projects-and-owns-nothing.md); [spaces](../concepts/projects/spaces.md)).
+- **An organisation admin reaches inside a project they cannot see only by taking it over.** They see that every project but a
+  person's own exists, as facts that carry nothing of its work (`hq/src/projects/orgAdminFacts.ts`); taking one over
+  makes them its admin, is recorded as a project change and is told to every member (`hq/src/projects/takeOver.ts`).
+  No agent tool or run reaches it. A person's own projects and space are never shown to them.
 - **Leaving** deactivates and deletes nothing: sign-in is refused, every session, pairing token and
-  connection ends, and the person leaves every project; erasing their own data is a separate act
+  connection ends, and the person leaves every project and team space; it is never refused because of the projects
+  they run, since the admin removing them takes over each one they were last admin of; erasing their own data is a separate act
   ([ADR-0100](../adr/adr-0100-leaving-deactivates-erasing-is-separate.md);
   [invite-auth.md](../concepts/auth/invite-auth.md)).
 - **Conversation privacy**: a conversation held in hq is read by the rule of its home, decided in hq before anything is
@@ -512,6 +531,8 @@ A database copied without its environment cannot be decrypted.
 - **A machine has one controller**, a Fleet Console's or Agenthix Cloud's, and Cloud's link never passes through hq.
 - **hq's Cloud connection key never leaves hq**, and a sign-in with an Agenthix account only ever signs in a person
   already linked, who always keeps a password.
+- **A space role grants nothing in a project, and an organisation admin gets into one they cannot see only by a recorded take-over.**
+- **A project or task key resolves only for someone who may know the project exists.**
 - **Nothing acts for nobody.** An agent's run is held to its boundary and its person
   ([ADR-0101](../adr/adr-0101-a-run-is-bounded-by-the-person-it-is-for.md)); an outside tool reaches hq only through a person's own connection.
 
@@ -542,4 +563,5 @@ A database copied without its environment cannot be decrypted.
 [ADR-0132](../adr/adr-0132-cloud-may-turn-remote-access-on-for-a-machine-it-runs.md) ·
 [ADR-0133](../adr/adr-0133-cloud-may-ask-for-admin-links-on-a-machine-it-runs.md) ·
 [ADR-0134](../adr/adr-0134-an-hq-connects-to-cloud-by-device-approval-and-signed-tokens.md) ·
-[ADR-0147](../adr/adr-0147-a-secret-is-used-only-by-a-workflow-a-person-approved-run-by-the-platform.md)
+[ADR-0147](../adr/adr-0147-a-secret-is-used-only-by-a-workflow-a-person-approved-run-by-the-platform.md) ·
+[ADR-0229](../adr/adr-0229-a-space-groups-projects-and-owns-nothing.md)

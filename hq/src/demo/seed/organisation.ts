@@ -1,6 +1,7 @@
 import { builtInTaskTypes, idFor, rankBetween } from '@agenthix/core'
 import type { SeedOrganisation } from '@agenthix/core'
 import { seedPlanning } from './planning'
+import { GENERAL_SPACE_KEY, GENERAL_SPACE_NAME, ensurePersonSpace } from '../../spaces/defaultSpaces'
 import type { SeedContext } from './types'
 
 type Column = { id: string; state: string }
@@ -45,6 +46,7 @@ async function seedPeople(c: SeedContext, o: SeedOrganisation) {
     })
     await db.userSettings.create({ data: { userId: p.id, role: p.role, config: {}, timezone: o.org.timeZone, timezoneChosen: true } })
     await db.userStoragePlacement.create({ data: { userId: p.id, siteId: c.siteId } })
+    await ensurePersonSpace(p.id, db)
   }
 }
 
@@ -69,7 +71,17 @@ async function seedProjects(c: SeedContext, o: SeedOrganisation) {
   const { db, ids } = c
   const agent = (key: string) => (key === 'kernel' ? c.kernelId : idFor(ids.agents, key, 'agent'))
   const admin = o.people.find(p => p.role === 'ADMIN')!.id
+  // General, with the sample's admins as its admins and its other people as members, as the upgrade makes it; a
+  // personal project goes in its person's own space (spaces spec S26a).
+  const general = (await db.space.create({
+    data: {
+      name: GENERAL_SPACE_NAME, key: GENERAL_SPACE_KEY, kind: 'TEAM',
+      members: { create: o.people.map(p => ({ userId: p.id, role: p.role === 'ADMIN' ? 'ADMIN' as const : 'MEMBER' as const })) },
+    },
+    select: { id: true },
+  })).id
   for (const p of o.projects) {
+    const personalOwnerId = p.personalOwner ? idFor(ids.people, p.personalOwner, 'person') : null
     await db.project.create({
       data: {
         id: p.id, key: p.key, name: p.name, slug: p.slug, description: p.description,
@@ -77,7 +89,8 @@ async function seedProjects(c: SeedContext, o: SeedOrganisation) {
         members: { create: p.members.map(m => ({ userId: idFor(ids.people, m.person, 'person'), role: m.role, ...(m.direct === undefined ? {} : { direct: m.direct }) })) },
         createdAt: c.at(p.createdAt),
         ...(p.private ? { accessLevel: 'PRIVATE' as const } : {}),
-        ...(p.personalOwner ? { personalOwnerId: idFor(ids.people, p.personalOwner, 'person') } : {}),
+        spaceId: personalOwnerId ? await ensurePersonSpace(personalOwnerId, db) : general,
+        ...(personalOwnerId ? { personalOwnerId } : {}),
         ...(p.agentSchedules ? { agentSchedules: true } : {}),
       },
     })

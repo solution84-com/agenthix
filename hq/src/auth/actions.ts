@@ -2,6 +2,7 @@ import { HttpError } from 'wasp/server'
 import type { CreateInvite, RevokeInvite } from 'wasp/server/operations'
 import { generateInviteToken, hashInviteToken } from './inviteToken'
 import { addressWorksOnlyHere, invitationLink } from './hqLinks'
+import { openToFilter } from '../projects/openTo'
 
 /**
  * `note` is who the invitation is for, shown in the list of invitations;
@@ -31,11 +32,15 @@ async function projectsTheAdminCanSee(projects: ProjectDelegate, adminId: string
   const ids = [...new Set(projectIds)]
   if (ids.length === 0) return []
   const seen = await projects.findMany({
-    where: { id: { in: ids }, personalOwnerId: null, OR: [{ accessLevel: 'OPEN' }, { members: { some: { userId: adminId } } }] },
+    where: { id: { in: ids }, personalOwnerId: null, OR: [openToFilter(adminId), { members: { some: { userId: adminId } } }] },
     select: { id: true },
   })
   // A project the admin cannot see answers as one that does not exist.
   if (seen.length !== ids.length) throw new HttpError(400, 'An invitation can only name projects you can see')
+  // A closed project takes no new members (spaces spec S18); one closed after the invitation is left out at accepting.
+  if ((await projects.count({ where: { id: { in: ids }, closedAt: { not: null } } })) > 0) {
+    throw new HttpError(400, 'An invitation can\'t name a closed project: it takes no new members until it is reopened')
+  }
   return ids
 }
 

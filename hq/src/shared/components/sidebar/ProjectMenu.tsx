@@ -3,12 +3,16 @@ import { ChevronDown } from 'lucide-react'
 import { PinButton } from '../../../pins/components/PinButton'
 import type { PlaceNav } from '../../layouts/placeNavTypes'
 import { FindProjectButton } from './FindProject'
+import { SpaceSwitcherButton } from './SpaceSwitcher'
 import { switchesProject } from './projectChoices'
 import { MenuToggle } from './MenuToggle'
 import { PlaceNavAvatar, PlaceSections } from './PlacePanel'
 import { FOCUS_RING } from '@agenthix/ui/primitives'
 
-/** The menu's header: the place's name ▾ (Find a project), its pin, and the hide icon. */
+/**
+ * The menu's header: the place's name ▾ (Find a project; for a space, the space switcher), its pin (none for a space,
+ * N4), and the hide icon.
+ */
 function ProjectMenuHeader({ nav, onHide }: { nav: PlaceNav; onHide: () => void }) {
   const pinKind = nav.kind === 'project' ? 'PROJECT' : nav.kind === 'agent' ? 'AGENT' : null
   const name = (
@@ -21,7 +25,12 @@ function ProjectMenuHeader({ nav, onHide }: { nav: PlaceNav; onHide: () => void 
   return (
     <div data-testid="place-menu-header" className="shrink-0 flex items-center gap-1 pb-2 mb-1 border-b border-border-subtle">
       <div className="min-w-0 flex-1">
-        {switchesProject(nav) ? (
+        {nav.kind === 'spaceGroup' ? (
+          <SpaceSwitcherButton currentId={nav.id} label={`${nav.name}, switch space`} className={`${nameClass} max-w-full`}>
+            {name}
+            <ChevronDown size={14} aria-hidden className="shrink-0 text-text-muted" />
+          </SpaceSwitcherButton>
+        ) : switchesProject(nav) ? (
           <FindProjectButton nav={nav} label={`${nav.name}, find a project`} className={`${nameClass} max-w-full`}>
             {name}
             <ChevronDown size={14} aria-hidden className="shrink-0 text-text-muted" />
@@ -36,13 +45,23 @@ function ProjectMenuHeader({ nav, onHide }: { nav: PlaceNav; onHide: () => void 
   )
 }
 
-/** At icon width (a medium window): the place's avatar, opening its Overview, over the hide icon. */
+/**
+ * At icon width (a medium window): the place's avatar, opening its Overview (a space's, its switcher, which has no
+ * other way in at this width), over the hide icon.
+ */
 function IconMenuHeader({ nav, onHide }: { nav: PlaceNav; onHide: () => void }) {
+  const avatarClass = `rounded-lg p-1 hover:bg-surface-hover active:bg-surface-pressed ${FOCUS_RING}`
   return (
     <div data-testid="place-menu-header" className="shrink-0 flex flex-col items-center gap-1.5 pb-2 mb-1 border-b border-border-subtle">
-      <Link to={nav.homePath} aria-label={nav.name} title={nav.name} className={`rounded-lg p-1 hover:bg-surface-hover active:bg-surface-pressed ${FOCUS_RING}`}>
-        <PlaceNavAvatar nav={nav} size="sm" />
-      </Link>
+      {nav.kind === 'spaceGroup' ? (
+        <SpaceSwitcherButton currentId={nav.id} label={`${nav.name}, switch space`} className={avatarClass}>
+          <PlaceNavAvatar nav={nav} size="sm" />
+        </SpaceSwitcherButton>
+      ) : (
+        <Link to={nav.homePath} aria-label={nav.name} title={nav.name} className={avatarClass}>
+          <PlaceNavAvatar nav={nav} size="sm" />
+        </Link>
+      )}
       <MenuToggle nav={nav} hidden={false} onToggle={onHide} />
     </div>
   )

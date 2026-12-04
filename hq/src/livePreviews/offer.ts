@@ -14,7 +14,7 @@ import { appendMessage } from '../conversations/store/messages'
 import { conversationEvents } from '../conversations/coordinator/events'
 import { placeWorkspaces, type PlaceWorkspace } from '../branches/leadWorkspaces'
 import { livePreviewsHaveAnAddress } from '../relays'
-import { taskIdFor } from '../server/controlplane/taskKey'
+import { taskIdInProject } from '../server/controlplane/taskKey'
 import { livePreviewFeatureOn } from './flag'
 import { OFFER_LIVE_PREVIEW_TOOL } from '../conversations/tools/toolNames'
 import { projectPlace } from '../conversations/sourcePlaces'
@@ -93,10 +93,9 @@ export function createOfferLivePreviewTool(deps: OfferDeps): ConversationTool {
 export const offerLivePreviewTool = createOfferLivePreviewTool({
   codeWorkspaces: projectId => placeWorkspaces('project', projectId),
   async branchOfTask(projectId, workspaceId, key) {
-    const found = await taskIdFor(key)
-    const task = 'taskId' in found ? await prisma.task.findFirst({ where: { id: found.taskId, projectId }, select: { id: true } }) : null
-    if (!task) return null
-    return prisma.workspaceBranch.findFirst({ where: { taskId: task.id, workspaceId, state: 'OPEN' }, select: { id: true, name: true } })
+    const taskId = await taskIdInProject(key, projectId)
+    if (!taskId) return null
+    return prisma.workspaceBranch.findFirst({ where: { taskId, workspaceId, state: 'OPEN' }, select: { id: true, name: true } })
   },
   liveAppsHaveAddress: () => livePreviewsHaveAnAddress(),
   featureOn: livePreviewFeatureOn,

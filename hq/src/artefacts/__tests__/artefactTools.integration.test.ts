@@ -36,7 +36,7 @@ async function worker(opts: { writes?: boolean } = {}) {
   const ctx = {
     kind: 'run',
     claims: {
-      siteId: SITE, sessionId: session.id, taskId: null, agentId: session.agentId, userId: person.id, startedBy: 'person',
+      siteId: SITE, sessionId: session.id, taskId: null, projectId: null, agentId: session.agentId, userId: person.id, startedBy: 'person',
       permissions: { bypassed: false, neverTools: [], allowedBashPatterns: [], allowedTools: opts.writes === false ? [] : [{ name: 'write_file', state: 'always' }] },
     },
   } as never

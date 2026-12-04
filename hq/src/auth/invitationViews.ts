@@ -10,6 +10,7 @@
  */
 import { prisma } from 'wasp/server'
 import { peopleByIds } from '../server/identity/people'
+import { openToFilter } from '../projects/openTo'
 import type { PersonSummary } from '../server/identity/personSummary'
 
 export type InvitationState = 'waiting' | 'used' | 'expired' | 'revoked'
@@ -49,7 +50,7 @@ export async function invitationViews(viewerId: string): Promise<{ waiting: Invi
       where: {
         id: { in: projectIds },
         personalOwnerId: null,
-        OR: [{ accessLevel: 'OPEN' }, { members: { some: { userId: viewerId } } }],
+        OR: [openToFilter(viewerId), { members: { some: { userId: viewerId } } }],
       },
       select: { id: true, key: true, name: true },
     }),

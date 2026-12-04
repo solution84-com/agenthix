@@ -20,6 +20,7 @@ vi.mock('wasp/client/webSocket', () => ({ useSocketListener: vi.fn() }))
 vi.mock('../../../shared/hooks/useAgentImageUrl', () => ({ useAgentImageUrl: () => null }))
 vi.mock('../../../shared/hooks/useMayWork', () => ({
   useMayWork: () => mayWork.value, useMayWorkWhere: () => () => mayWork.value, VIEWER_CANNOT_WORK: 'You are a Viewer here',
+  useWhyNotWork: () => (mayWork.value ? undefined : 'You are a Viewer here'),
 }))
 vi.mock('../../../shared/hooks/useIsMobile', () => ({ useIsMobile: () => false }))
 

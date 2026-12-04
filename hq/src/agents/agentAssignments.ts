@@ -9,8 +9,8 @@
  * projects the admin can see, though `addAgentToProject` itself still lets an
  * organisation admin assign to any project but a person's own.
  *
- * A person's own space is never listed by name either: it is theirs, and an
- * organisation admin cannot assign into it. Only how many there are is said.
+ * A person's own projects are theirs alone (spaces spec S2, SR4): another
+ * person's is never named or counted, and only the reader's own are counted.
  */
 import type { GetAgentAssignments } from 'wasp/server/operations'
 import { HttpError, prisma } from 'wasp/server'
@@ -19,7 +19,7 @@ import { entitledProjectsFilter } from '../projects/membership'
 import { overrideFromRow, type AgentOverrideValues } from './overrides/agentOverrideService'
 import { AGENT_FACTS_SELECT, type AgentFacts } from './agentFacts'
 
-type ProjectRef = { id: string; name: string; key: string; accessLevel: 'OPEN' | 'PRIVATE' }
+type ProjectRef = { id: string; name: string; key: string; accessLevel: 'OPEN' | 'PRIVATE' | 'SPACE' }
 
 export type AgentAssignmentsView = {
   agent: AgentFacts
@@ -31,6 +31,7 @@ export type AgentAssignmentsView = {
   }>
   /** Private projects it is in that the admin is not on: shown as "A private project" each, never named. */
   privateProjects: number
+  /** The reader's own personal projects it is in; another person's are never counted. */
   personalSpaces: number
   /** Projects the admin can see that it is not assigned to yet, for Assign. */
   assignable: ProjectRef[]
@@ -73,7 +74,7 @@ export const getAgentAssignments: GetAgentAssignments<{ agentId: string }, Agent
       narrowing: narrowingBy.get(project.id) ?? null,
     })),
     privateProjects: shared.length - seen.length,
-    personalSpaces: rows.length - shared.length,
+    personalSpaces: rows.filter(r => r.project.personalOwnerId === userId).length,
     assignable,
   }
 }

@@ -37,7 +37,7 @@ import { resolvePrimaryLocation } from '../../../storage/primaryLocationService'
 import { askAgentOp, AGENT_EXCHANGE_CAP } from '../askAgent'
 import { addPerson } from '../../members/membership'
 import { site } from '../../../server/identity/__tests__/capabilityFixtures'
-import { createTestTask } from '../../../test/factories'
+import { createProject, createTestTask } from '../../../test/factories'
 import { writePackage } from '../../../packages/packageStore'
 import { writeAgentContent } from '../../../packages/agentPackageService'
 import { createProvider, setOrgDefaults } from '../../../routing/__tests__/routingFixtures'
@@ -48,8 +48,8 @@ async function seed() {
   const s = await site('site-1', true)
   await prisma.executionSite.update({ where: { id: s.id }, data: { protocolVersion: '1.4' } })
   for (const id of ['mia', 'sam']) await prisma.user.create({ data: { id, displayName: id } })
-  await prisma.project.create({ data: { id: 'shop', name: 'Storefront', key: 'QR', executionSiteId: s.id } })
-  await prisma.project.create({ data: { id: 'pay', name: 'Payments', key: 'PAY', executionSiteId: s.id } })
+  await createProject({ id: 'shop', name: 'Storefront', key: 'QR', executionSiteId: s.id })
+  await createProject({ id: 'pay', name: 'Payments', key: 'PAY', executionSiteId: s.id })
   await prisma.projectMember.createMany({ data: [{ projectId: 'shop', userId: 'mia' }, { projectId: 'pay', userId: 'mia' }, { projectId: 'shop', userId: 'sam' }] })
   await prisma.agent.create({ data: { id: 'kernel', name: 'Kernel', handle: 'kernel', approval: 'bypassed' } })
   await prisma.agent.create({ data: { id: 'architect', name: 'Architect', handle: 'architect', approval: 'bypassed' } })
@@ -180,5 +180,30 @@ describe('an ask that cannot be answered says why', () => {
     expect(JSON.stringify(forMia)).not.toContain('401')
     const [forSam] = await getAgentAskCards({ taskId: 't1' }, { user: { id: 'sam' } })
     expect(forSam.failure).toBeNull()
+  })
+})
+
+describe("an ask needs the run's person to work in the project", () => {
+  const nothingAsked = async () => {
+    expect(await prisma.agentAsk.count()).toBe(0)
+    expect(await prisma.agentConversation.count()).toBe(0)
+    expect(await prisma.agentAskCounter.findUnique({ where: { taskId: 't1' } })).toBeNull()
+    expect(await prisma.agentSession.count({ where: { sessionType: 'answer' } })).toBe(0)
+  }
+
+  it.each([
+    ['its Viewer', () => prisma.projectMember.update({ where: { projectId_userId: { projectId: 'shop', userId: 'mia' } }, data: { role: 'VIEWER' } })],
+    ['taken out of it', () => prisma.projectMember.delete({ where: { projectId_userId: { projectId: 'shop', userId: 'mia' } } })],
+  ])('is refused when the person is %s: nothing made, spent or sent', async (_who, change) => {
+    await change()
+    await expect(askAgentOp(runCtx(), { agent: 'architect', question: 'q', runId: 'run-1' })).rejects.toMatchObject({ code: 'forbidden' })
+    await nothingAsked()
+  })
+
+  it('is refused at the next ask once the person is made a Viewer mid-run', async () => {
+    await askAgentOp(runCtx(), { agent: 'architect', question: 'q1', runId: 'run-1' })
+    await prisma.projectMember.update({ where: { projectId_userId: { projectId: 'shop', userId: 'mia' } }, data: { role: 'VIEWER' } })
+    await expect(askAgentOp(runCtx(), { agent: 'architect', question: 'q2', runId: 'run-1' })).rejects.toMatchObject({ code: 'forbidden' })
+    expect(await prisma.agentAsk.count()).toBe(1)
   })
 })

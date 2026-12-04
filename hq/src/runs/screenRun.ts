@@ -15,6 +15,7 @@ import { startedByLine, taskFacts } from './taskFacts'
 import { outcomeText, riskyCallCount, runGroup } from './runsView'
 import type { RunDetail, RunRequestDetail } from './screenTypes'
 import { displaySiteName } from '../shared/siteName'
+import { projectsAsSeenBy } from '../projects/namesSeen'
 
 /** A worker's run leads to the conversation it works for; any other session's, to its place's list. */
 function conversationHref(placePath: string, conversationId: string | null): string {
@@ -83,8 +84,9 @@ export async function readRunWithDetail(me: string, args: { runId: string; sessi
 
   const [site, placeProject] = await Promise.all([
     prisma.executionSite.findUnique({ where: { siteId }, select: { label: true, isDefault: true } }),
+    // A chat in a project the person has since left says so, naming neither the project nor its key (spaces spec S13).
     !task && session.primaryOwnerType === 'project' && session.primaryOwnerId
-      ? prisma.project.findUnique({ where: { id: session.primaryOwnerId }, select: { key: true, name: true } })
+      ? projectsAsSeenBy(me, [session.primaryOwnerId]).then(seen => seen.get(session.primaryOwnerId!) ?? null)
       : Promise.resolve(null),
     Promise.resolve(),
   ])
@@ -110,7 +112,7 @@ export async function readRunWithDetail(me: string, args: { runId: string; sessi
     kind: task ? 'task' : 'conversation',
     title: facts?.title ?? (session.title || 'Conversation'),
     ref: facts?.ref ?? null,
-    href: facts?.href ?? conversationHref(placeProject ? `/projects/${placeProject.key}` : '/chat', session.conversationId),
+    href: facts?.href ?? conversationHref(placeProject?.key ? `/projects/${placeProject.key}` : '/chat', session.conversationId),
     place: facts?.place ?? (placeProject ? { name: placeProject.name, projectKey: placeProject.key } : { name: 'Chat', projectKey: null }),
     agent: session.agent,
     startedByLine: facts ? startedByLine(facts.startedBy, facts.onBehalfOf, me) : 'by you',

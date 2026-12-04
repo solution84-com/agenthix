@@ -88,11 +88,11 @@ export async function updateTaskOp(ctx: CallerContext, args: UpdateTaskArgs) {
   const task = await loadTaskScoped(ctx, args.taskId, 'update_task', 'work')
   refuseOwnTaskMoveWhileAsking(ctx, [task.id], [args.typeId, args.columnId, args.state].some(v => v !== undefined))
   const actor = callerActor(ctx)
-  const epicId = await optionalTaskIdOf(args.epicId)
+  const epicId = await optionalTaskIdOf(args.epicId, ctx)
   const place = {
     typeId: args.typeId, columnId: args.columnId, state: args.state,
-    afterTaskId: (await optionalTaskIdOf(args.afterTaskId)) ?? undefined,
-    beforeTaskId: (await optionalTaskIdOf(args.beforeTaskId)) ?? undefined,
+    afterTaskId: (await optionalTaskIdOf(args.afterTaskId, ctx)) ?? undefined,
+    beforeTaskId: (await optionalTaskIdOf(args.beforeTaskId, ctx)) ?? undefined,
   }
   const plan = planOf({ ...args, epicId })
   const content = Object.fromEntries(Object.entries({
@@ -140,7 +140,7 @@ export async function createTaskOp(ctx: CallerContext, args: CreateTaskArgs) {
   await requireProjectEntitlement(ctx, args.projectId, 'create_task', 'work')
   await checkedAgent(args.projectId, args.assignedAgentId)
   const workspaceId = await asControlPlane(() => checkedTaskWorkspace(args.projectId, args.workspaceId))
-  const epicId = await optionalTaskIdOf(args.epicId)
+  const epicId = await optionalTaskIdOf(args.epicId, ctx)
   const origin = await originOfRun(ctx, args.projectId, 'create_task')
   const actor = callerActor(ctx)
   // Who may start it, and at what depth: refused, the task is still created, but not started, and the result says so.

@@ -47,6 +47,8 @@ vi.mock('../standingWorker', async () => {
 const dispatched = vi.hoisted(() => vi.fn(async () => ({ runId: 'r1' })))
 vi.mock('../../../../agents/dispatchService', () => ({ resolveSiteIdForSession: async () => 'site', dispatchChatRun: dispatched }))
 vi.mock('../../../../sessions/siteRuntimeStore', () => ({ getSession: async () => null, getRun: async () => null, cancelRun: async () => {} }))
+// The sender's standing is checked against the real database in workerQueueStanding.integration.test.ts.
+vi.mock('../../../../projects/taskOnBehalfOf', () => ({ personMayWorkInProject: async () => true }))
 const settled = vi.hoisted(() => vi.fn(async () => {}))
 vi.mock('../../../coordinator/mailbox', () => ({ settleOperation: settled }))
 vi.mock('../frames', () => ({ applyWorkerFrame: vi.fn() }))

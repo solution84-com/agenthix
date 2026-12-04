@@ -12,6 +12,13 @@ import { MissingSkillsNotice } from './MissingSkillsNotice'
 import { FIELD as FIELD_LOOK, Button } from '@agenthix/ui/primitives'
 import { ShowAttention, useBackgroundRead } from '@agenthix/ui/attention'
 import { pressFailureWords } from '../../shared/failureWords'
+import { useTemplateSpace } from './TemplateSpaceField'
+import { isSpaceRefusal } from './templateSpaces'
+import { useIsAdmin } from '../../shared/hooks/useIsAdmin'
+
+/** Applying adds agents and skills for the whole organisation, so hq refuses anyone but an organisation admin. */
+export const ONLY_ADMIN_APPLIES_TEMPLATES =
+  'Only organisation admins apply workforce templates, as they add agents for the whole organisation. Ask an organisation admin.'
 
 /** A proposal task keeps the template it proposes and a saved draft in its application data. */
 function applicationDataOf(value: unknown): { templateId?: string; draftSelections?: unknown } {
@@ -87,7 +94,11 @@ export function WorkforceReviewPage() {
   const problems = useMemo(() => (selections ? handleProblems(selections, new Set(existingHandles)) : {}), [selections, existingHandles])
   const hasProblem = Object.keys(problems).length > 0
 
-  const canApply = !!selections && !applying && !hasProblem
+  // A template that makes a project asks which space it goes in, as New project does (spaces screens N14).
+  // Only an organisation admin applies, so anyone else is told before pressing and is not asked for a space.
+  const isAdmin = useIsAdmin()
+  const space = useTemplateSpace(isAdmin && !!selections?.projects.some(p => p.include))
+  const canApply = isAdmin && !!selections && !applying && !hasProblem && !space.waiting
 
   // ── Selection toggles ─────────────────────────────────────────────────────
 
@@ -113,15 +124,19 @@ export function WorkforceReviewPage() {
     if (!selections || !resolvedTemplateId) return
     setApplying(true)
     setError(null)
+    space.pin()
+    const into = space.spaceId ? { spaceId: space.spaceId } : {}
     try {
       const result = taskId
-        ? await confirmAction({ taskId, selections })
-        : await applyAction({ templateId: resolvedTemplateId, selections })
+        ? await confirmAction({ taskId, selections, ...into })
+        : await applyAction({ templateId: resolvedTemplateId, selections, ...into })
       // A template that could not bring a skill says so before the person moves on.
       if (result.missingSkills.length > 0) setMissingSkills(result.missingSkills)
       else navigate('/org')
     } catch (err) {
-      setError(pressFailureWords(err, 'Something went wrong'))
+      // The space refused (no longer its admin): said under the field, with no Try again; another space can work.
+      if (isSpaceRefusal(err)) space.refused(pressFailureWords(err))
+      else setError(pressFailureWords(err, 'Something went wrong'))
     } finally {
       setApplying(false)
     }
@@ -306,6 +321,7 @@ export function WorkforceReviewPage() {
               </div>
             )
           })}
+          {space.field}
         </section>
 
         {/* Errors */}
@@ -332,11 +348,12 @@ export function WorkforceReviewPage() {
           </div>
           <div className="flex items-center gap-3">
             <span className="text-small text-text-muted">
-              {hasProblem ? 'Some handles cannot be used — change them before applying.' : 'All handles are available.'}
+              {!isAdmin ? ONLY_ADMIN_APPLIES_TEMPLATES : hasProblem ? 'Some handles cannot be used — change them before applying.' : 'All handles are available.'}
             </span>
             <Button
               onClick={handleApply}
-              disabled={!canApply}
+              disabled={!space.refusal && !canApply}
+              refusal={space.refusal ?? undefined}
             >
               {applying && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
               {taskId ? 'Confirm & Apply' : 'Apply Template'}

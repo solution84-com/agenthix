@@ -72,7 +72,7 @@ import { AppSidebar } from '../AppSidebar'
 
 // --- Helpers ---
 
-const PLACES = ['Home', 'Chat', 'Your space', 'Projects', 'Boards', 'Your tasks', 'Your artefacts', 'Workspaces', 'Routines', 'Workrooms', 'Agents', 'Library']
+const PLACES = ['Home', 'Chat', 'Spaces', 'Projects', 'Boards', 'Your tasks', 'Your artefacts', 'Workspaces', 'Routines', 'Workrooms', 'Agents', 'Library']
 
 function renderSidebar(props: Partial<React.ComponentProps<typeof AppSidebar>> = {}, path = '/') {
   return render(
@@ -149,10 +149,10 @@ describe('the rail @SC-011 @SC-150', () => {
     renderSidebar()
     expect(placeLabels().filter((l) => l !== 'Voice lab' && l !== 'Voice playground')).toEqual(PLACES)
     const order = [...nav().querySelectorAll('a, [data-testid="places-divider"]')].map((e) => e.getAttribute('aria-label') ?? 'divider')
-    expect(order.slice(0, order.indexOf('Library') + 1)).toEqual(['Home', 'Chat', 'Your space', 'divider', 'Projects', 'Boards', 'Your tasks', 'Your artefacts', 'Workspaces', 'Routines', 'Workrooms', 'divider', 'Agents', 'Library'])
+    expect(order.slice(0, order.indexOf('Library') + 1)).toEqual(['Home', 'Chat', 'Spaces', 'divider', 'Projects', 'Boards', 'Your tasks', 'Your artefacts', 'Workspaces', 'Routines', 'Workrooms', 'divider', 'Agents', 'Library'])
     expect(screen.getByRole('link', { name: 'Your tasks' }).getAttribute('href')).toBe('/tasks')
     expect(screen.queryByText('You')).toBeNull()
-    expect(screen.getByRole('link', { name: 'Your space' }).textContent).toBe('')
+    expect(screen.getByRole('link', { name: 'Spaces' }).textContent).toBe('')
     expect(screen.getByRole('link', { name: 'Chat' }).getAttribute('href')).toBe('/chat')
     expect(screen.getByRole('link', { name: 'Library' }).getAttribute('href')).toBe('/library')
     expect(['Boards', 'Workspaces', 'Routines'].map((n) => screen.getByRole('link', { name: n }).getAttribute('href'))).toEqual(['/boards', '/workspaces', '/routines'])
@@ -199,7 +199,7 @@ describe('the rail @SC-011 @SC-150', () => {
     expect(foot.contains(screen.getByRole('link', { name: 'Library' }))).toBe(false)
   })
 
-  it('marks the place you are on: Library on the old Skills address, Projects only on its list, Your space at its own', () => {
+  it('marks the place you are on: Library on the old Skills address, Projects only on its list, Spaces on Your space and on a space', () => {
     const { unmount } = renderSidebar({}, '/skills')
     expect(screen.getByRole('link', { name: 'Library' }).getAttribute('aria-current')).toBe('page')
     unmount()
@@ -213,8 +213,11 @@ describe('the rail @SC-011 @SC-150', () => {
     const fourth = renderSidebar({}, '/routines')
     expect(screen.getByRole('link', { name: 'Routines' }).getAttribute('aria-current')).toBe('page')
     fourth.unmount()
+    const fifth = renderSidebar({}, '/spaces/finance/projects')
+    expect(screen.getByRole('link', { name: 'Spaces' }).getAttribute('aria-current')).toBe('page')
+    fifth.unmount()
     renderSidebar({}, '/space')
-    expect(screen.getByRole('link', { name: 'Your space' }).getAttribute('aria-current')).toBe('page')
+    expect(screen.getByRole('link', { name: 'Spaces' }).getAttribute('aria-current')).toBe('page')
     expect(screen.getByRole('link', { name: 'Chat' }).getAttribute('aria-current')).toBeNull()
   })
 

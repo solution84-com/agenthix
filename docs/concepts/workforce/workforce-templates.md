@@ -101,8 +101,10 @@ Applying the same template twice to the same org will always produce a collision
 1. A person opens Organisation › Library › Teams
 2. Selects a template → navigates to the review page
 3. Review page renders the full checklist (agents, teams, projects)
-4. User deselects items they don't want, clicks **Apply**
+4. User deselects items they don't want and, when a project is included, chooses the team space the projects go in, then clicks **Apply**
 5. Entities are created immediately; user is redirected to `/org`
+
+**Where the projects go.** A template's projects go in a team space the person chose on the review page, as New project offers it: the team spaces they administer, General first, never a person space; with one it is shown as text. Only a space's admins create its projects, so `applyWorkforceTemplate` and `confirmWorkforceTemplate` take the chosen `spaceId` (General when left out) and check it through that space's gate when applied, before anything is installed or made: a space the person does not administer is refused and nothing is made. A person who administers no team space is told so on the review page, with whom to ask, before they apply. A person who is not an organisation admin cannot apply (a template adds agents and skills for the whole organisation): the review page says so before anything is pressed, shows no Space field and keeps Apply off. A template that makes no project asks nothing. The projects start Private, with the person who applied as their admin, on the space's default site while it is connected, else hq's default, as New project puts them. The Workforce Assembly project is hq's own and stays in General.
 
 No task is created. The apply action is synchronous: the `applyWorkforceTemplate` action creates the agents, teams and projects, with each project's types and fields, itself, writing each agent's settings to its record and its instructions and skills to its package.
 
@@ -112,7 +114,7 @@ No task is created. The apply action is synchronous: the `applyWorkforceTemplate
 2. Server creates a task in the **Workforce Assembly** project, of its **Team proposal** type, in that type's *In review* column. The project is made the first time, with that type from hq's own task template `agenthix/workforce-assembly`, which the Library neither lists nor adds to another project
 3. A notification reaches the admins, and Needs attention on `/org` lists it: *"Kernel proposed Dev Team template · Review"*
 4. User clicks through to the review page (rendered from the task)
-5. User adjusts selections, clicks **Confirm & Apply** (an org admin)
+5. User adjusts selections, chooses the space for its projects as in Path 1, clicks **Confirm & Apply** (an org admin)
 6. The template is applied exactly as applying it from the library does, the confirmed selections are stored on the task, and the task moves to `done`. No run is queued: the task records the decision, it is not work for an agent. If applying fails, the task stays in review and the page shows the error; a proposal cannot be confirmed twice
 
 ---

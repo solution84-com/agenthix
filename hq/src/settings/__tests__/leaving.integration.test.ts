@@ -3,7 +3,7 @@
  * deactivates and deletes nothing, ends every sign-in and connection, ends
  * their projects, and sends their open tasks where the admin chose for each
  * project, or leaves them waiting; Reactivate restores the same account; the
- * last-admin rule holds. Erase is erasePerson.integration.test.ts.
+ * org admin takes over a project it would orphan. Erase is erasePerson.integration.test.ts.
  */
 import { describe, it, expect, vi } from 'vitest'
 import crypto from 'node:crypto'
@@ -152,16 +152,18 @@ describe('removePerson — their Library maintainer role (#111)', () => {
 })
 
 describe('removePerson — a project always has an admin @SC-607', () => {
-  it('refuses, names every project it would orphan, and changes nothing', async () => {
+  it('never refuses for a project it would orphan: the org admin removing them takes it over (spaces S9d)', async () => {
     const admin = await createUserWithRole('ADMIN')
     const target = await createUserWithRole('MEMBER')
     const web = await createProject({ name: 'Website', key: 'WEB' })
     await prisma.projectMember.create({ data: { projectId: web.id, userId: target.id, role: 'ADMIN' } })
 
-    await expect(removePerson({ userId: target.id }, ctx(admin.id))).rejects.toThrow(/Website \(WEB\)/)
-    expect((await prisma.user.findUniqueOrThrow({ where: { id: target.id } })).deactivatedAt).toBeNull()
-    expect(await isProjectMember(web.id, target.id)).toBe(true)
-    expect(await prisma.heldSiteInstruction.count()).toBe(0)
+    await removePerson({ userId: target.id }, ctx(admin.id))
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: target.id } })).deactivatedAt).not.toBeNull()
+    expect(await isProjectMember(web.id, target.id)).toBe(false)
+    expect(await prisma.projectMember.findMany({ where: { projectId: web.id }, select: { userId: true, role: true } }))
+      .toEqual([{ userId: admin.id, role: 'ADMIN' }])
+    expect(await prisma.projectChange.count({ where: { projectId: web.id, kind: 'TAKEN_OVER', byId: admin.id } })).toBe(1)
   })
 })
 

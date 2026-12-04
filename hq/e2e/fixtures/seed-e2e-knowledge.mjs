@@ -57,7 +57,9 @@ const operatorId = await userOf('e2e-operator')
 
 async function ensureProject(key, name, operatorRole) {
   let project = await prisma.project.findUnique({ where: { key } })
-  if (!project) project = await operation('create-project', { name, key })
+  // Made in General, whose admin e2e-admin is (seed-e2e-users.mjs): only a space's admins create its projects.
+  const general = await prisma.space.findUnique({ where: { key: 'general' }, select: { id: true } })
+  if (!project) project = await operation('create-project', { name, key, spaceId: general?.id })
   await operation('add-project-member', { projectId: project.id, userId: adminId, role: 'ADMIN' })
   if (operatorRole) await operation('add-project-member', { projectId: project.id, userId: operatorId, role: operatorRole })
   return prisma.project.findUniqueOrThrow({ where: { key } })

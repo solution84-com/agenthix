@@ -29,7 +29,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { Socket } from 'socket.io-client'
 import { HQ_URL } from './harness/env'
-import { hqDb, siteDb } from './harness/db'
+import { generalSpaceId, hqDb, siteDb } from './harness/db'
 import { login, op, until, connectSocket, closeAllSockets } from './harness/hqApi'
 import { stopSite, startSite, waitForSite, stopHq, startHq, waitForHq } from './harness/apps'
 
@@ -158,7 +158,8 @@ describe("a task's session seeds on both apps when its run is dispatched @SC-345
       const createProjectRes = await op(
         HQ_URL,
         'create-project',
-        { name: `Cross-App Dispatch ${Date.now()}` },
+        // Every organisation project is made in a team space (spaces spec S26a): General, which the seed makes.
+        { name: `Cross-App Dispatch ${Date.now()}`, spaceId: await generalSpaceId() },
         adminToken,
       )
       expect(createProjectRes.status).toBe(200)

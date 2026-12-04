@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/** Inside a place, the breadcrumb is plain, from Home; only the project's name ▾ opens Find a project. */
+/** Inside a place, the breadcrumb is plain, from the project's space; only the project's name ▾ opens Find a project. */
 import React from 'react'
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent, within } from '@testing-library/react'
@@ -8,6 +8,7 @@ import { MemoryRouter, useLocation } from 'react-router'
 vi.mock('wasp/client/operations', () => ({
   getProjects: 'getProjects',
   getPins: 'getPins',
+  getProjectSpaces: 'getProjectSpaces',
   useQuery: (q: string) => ({
     data: q === 'getProjects'
       ? [
@@ -17,6 +18,7 @@ vi.mock('wasp/client/operations', () => ({
           { id: 'p4', key: 'OUT', name: 'Not mine', isMember: false, personalOwnerId: null },
           { id: 'p5', key: 'ME', name: 'Personal', isMember: true, personalOwnerId: 'u1', personalSpace: true },
         ]
+      : q === 'getProjectSpaces' ? undefined
       : [{ id: 'x2', kind: 'PROJECT', itemId: 'p2' }, { id: 'x1', kind: 'BOARD', itemId: 'b1' }],
   }),
 }))
@@ -54,10 +56,10 @@ const bar = () => within(screen.getByRole('navigation', { name: 'Breadcrumb' }))
 const finder = () => screen.queryByRole('dialog', { name: 'Find a project' })
 
 describe('the breadcrumb inside a place @SC-1044', () => {
-  it('reads Home / Projects / the project ▾ / the section, with links to Home and Projects and the section as the page', () => {
+  it('reads its space (Projects until the space is read) / the project ▾ / the section, with no Home before it (N18)', () => {
     renderBar()
-    expect(screen.getByRole('navigation', { name: 'Breadcrumb' }).textContent).toBe('Home/Projects/Agenthix/Boards')
-    expect(bar().getByRole('link', { name: 'Home' }).getAttribute('href')).toBe('/')
+    expect(screen.getByRole('navigation', { name: 'Breadcrumb' }).textContent).toBe('Projects/Agenthix/Boards')
+    expect(bar().queryByRole('link', { name: 'Home' })).toBeNull()
     expect(bar().getByRole('link', { name: 'Projects' }).getAttribute('href')).toBe('/projects')
     expect(bar().getByText('Boards').getAttribute('aria-current')).toBe('page')
     expect(bar().getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Agenthix, find a project'])
@@ -84,6 +86,25 @@ describe('the breadcrumb inside a place @SC-1044', () => {
     fireEvent.keyDown(document, { key: 'Escape' })
     expect(finder()).toBeNull()
     expect(document.activeElement).toBe(bar().getByRole('button', { name: 'Agenthix, find a project' }))
+  })
+
+  it('cuts the project’s name before the space and the section, and keeps its ▾ inside its own box', () => {
+    renderBar()
+    const project = screen.getByTestId('crumb-project')
+    // Its weight leaves the space and the section no share of the cut: at 100 to their 1 the space still lost a
+    // fraction of a pixel, which is enough for "…" (design review 2, S2). Once it is at its least, they shrink too.
+    expect(project.className).toMatch(/\bshrink-\[1000000\]/)
+    expect(project.className).toContain('min-w-[calc(3ch+14px)]')
+    for (const part of [bar().getByRole('link', { name: 'Projects' }), bar().getByText('Boards')]) {
+      expect(part.className).toMatch(/\btruncate\b/)
+      expect(part.className).not.toMatch(/\bshrink-/)
+    }
+    // Every box from the crumb down to the button shrinks with it, so the ▾ is never left outside, over the "/".
+    const button = bar().getByRole('button', { name: 'Agenthix, find a project' })
+    for (let el: HTMLElement | null = button; el && el !== project; el = el.parentElement) {
+      expect(el.className).toMatch(/\bflex\b/)
+      expect(el.className).toMatch(/\bmin-w-0\b/)
+    }
   })
 
   it('an agent’s name is a link, not Find a project', () => {

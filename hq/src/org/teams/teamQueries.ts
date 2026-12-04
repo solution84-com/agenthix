@@ -1,8 +1,8 @@
 /**
  * Reading teams (every screen reviewed spec §3, Organisation): every signed-in
  * person sees the organisation's teams and who is in them. Where a team works
- * names only the projects the reader can see; a private one they are not in is
- * counted, never named (adr-0062).
+ * names and counts only the projects the reader can see; a private one they are
+ * not in is neither named nor counted (spaces spec S13).
  *
  * A project's teams, and which of its people and agents are there through
  * them, are read by its members, as its member list is (`memberQueries.ts`).
@@ -32,7 +32,7 @@ export type TeamSummary = {
   agents: TeamAgentRef[]
   userIds: string[]
   agentIds: string[]
-  /** Every project it is in, private ones included: a count names nothing. */
+  /** The projects it is in that the reader can see. */
   projectCount: number
 }
 
@@ -40,17 +40,16 @@ export type TeamDetail = TeamSummary & {
   /** The recipes its pictures were drawn from, for the picker; null for an upload. */
   avatarRecipe: PictureRecipeView | null
   coverRecipe: PictureRecipeView | null
+  /** The projects it is in that the reader can see; one they can't is neither named nor counted (spaces spec S13). */
   projects: Array<{ id: string; name: string; key: string; role: ProjectRole }>
-  /** Projects it is in that the reader cannot see. */
-  privateProjects: number
 }
 
-const TEAM_SELECT = {
+const teamSelect = (readerId: string) => ({
   id: true, name: true, purpose: true, avatarUrl: true, coverUrl: true, avatarRecipe: true, coverRecipe: true,
   people: { select: { userId: true }, orderBy: { createdAt: 'asc' as const } },
   agents: { select: { agent: { select: { id: true, name: true, handle: true, avatarUrl: true } } }, orderBy: { createdAt: 'asc' as const } },
-  _count: { select: { projects: true } },
-} as const
+  _count: { select: { projects: { where: { project: visibleProjectsFilter(readerId) } } } },
+})
 
 type TeamRow = {
   id: string; name: string; purpose: string; avatarUrl: string | null; coverUrl: string | null
@@ -74,14 +73,14 @@ function summarise(team: TeamRow, people: Map<string, PersonSummary>): TeamSumma
 
 export const getTeams = async (_args: unknown, context: Ctx): Promise<TeamSummary[]> => {
   if (!context.user) throw new HttpError(401)
-  const teams = await prisma.team.findMany({ select: TEAM_SELECT, orderBy: { createdAt: 'asc' } })
+  const teams = await prisma.team.findMany({ select: teamSelect(context.user.id), orderBy: { createdAt: 'asc' } })
   const people = await peopleByIds(teams.flatMap(t => t.people.map(p => p.userId)))
   return teams.map(t => summarise(t, people))
 }
 
 export const getTeam = async ({ id }: { id: string }, context: Ctx): Promise<TeamDetail> => {
   if (!context.user) throw new HttpError(401)
-  const team = await prisma.team.findUnique({ where: { id }, select: TEAM_SELECT })
+  const team = await prisma.team.findUnique({ where: { id }, select: teamSelect(context.user.id) })
   if (!team) throw new HttpError(404, 'Team not found')
   const [people, visible] = await Promise.all([
     peopleByIds(team.people.map(p => p.userId)),
@@ -96,7 +95,6 @@ export const getTeam = async ({ id }: { id: string }, context: Ctx): Promise<Tea
     avatarRecipe: recipeView(team.avatarRecipe),
     coverRecipe: recipeView(team.coverRecipe),
     projects: visible.map(v => ({ ...v.project, role: v.role })),
-    privateProjects: team._count.projects - visible.length,
   }
 }
 

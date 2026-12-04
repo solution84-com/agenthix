@@ -14,6 +14,7 @@ import { ensurePersonalProjectAfterSignup } from '../projects/personalProject'
 import { applyDefaultPictures } from '../pictures/service'
 import { normaliseDisplayName } from '../server/identity/personSummary'
 import { lockFirstAdmin } from './firstAdmin'
+import { ensureGeneralSpace, ensurePersonSpace, joinGeneral } from '../spaces/defaultSpaces'
 import { UNKNOWN_CODE, findInvite, inviteRefusal, type InviteRefusal, type Role } from './inviteService'
 
 /** Where the first admin goes once their account exists: setup's next step. */
@@ -68,6 +69,14 @@ async function acceptFirstAdmin(invite: Invite, account: { username: string; has
     if (!fresh || fresh.revokedAt || fresh.consumedAt) return 'closed' as const
     if (await usernameTaken(tx, account.username)) return 'taken' as const
     const user = await createUserWithRole(tx, account, 'ADMIN', true)
+    // Setup makes General, with the first admin as its admin, before any project (spaces spec S26a), and their own space.
+    await ensurePersonSpace(user.id, tx)
+    const general = await ensureGeneralSpace(tx)
+    await tx.spaceMember.upsert({
+      where: { spaceId_userId: { spaceId: general, userId: user.id } },
+      create: { spaceId: general, userId: user.id, role: 'ADMIN' },
+      update: { role: 'ADMIN' },
+    })
     await tx.invite.update({ where: { id: invite.id }, data: { consumedAt: new Date(), consumedBy: user.id } })
     return user
   })
@@ -99,11 +108,15 @@ async function acceptInvitation(invite: Invite, account: { username: string; has
     if (spent.count !== 1) return 'gone' as const
     const user = await createUserWithRole(tx, account, fresh.role as Role)
     await tx.invite.update({ where: { id: fresh.id }, data: { consumedBy: user.id } })
+    // Their own space, and General's membership while General exists (spaces spec S26): a member, whatever the
+    // invitation's role, since an org admin is no space's admin by being one (S9).
+    await ensurePersonSpace(user.id, tx)
+    await joinGeneral(user.id, tx)
 
     // The projects it names, as a Member — those that still exist and are not someone's own —
     // each pinned for them, in the order the admin named them.
     const rows = await tx.project.findMany({
-      where: { id: { in: fresh.projectIds }, personalOwnerId: null },
+      where: { id: { in: fresh.projectIds }, personalOwnerId: null, closedAt: null },
       select: { id: true, key: true },
     })
     const byId = new Map(rows.map(r => [r.id, r]))

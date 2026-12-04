@@ -9,6 +9,7 @@
 import { ControlPlaneError, type CallerContext } from './types'
 import { runOfCapability } from './capabilityRun'
 import { recordStatedResult } from './runResults'
+import { requireRunPersonWorks } from './runStanding'
 
 export async function setResultOp(ctx: CallerContext, args: { result: string; runId?: string }) {
   if (ctx.kind !== 'run') throw new ControlPlaneError('forbidden', 'set_result is for a run, which states its own result')
@@ -25,6 +26,7 @@ export async function setResultOp(ctx: CallerContext, args: { result: string; ru
   if (run.status !== 'RUNNING' && run.status !== 'PENDING') {
     throw new ControlPlaneError('invalid', 'This run has already ended, so its result can no longer be stated')
   }
+  await requireRunPersonWorks(ctx, 'set_result')
 
   await recordStatedResult({ runId: run.id, siteId: claims.siteId, sessionId: claims.sessionId, taskId: claims.taskId, result })
   return { success: true, runId: run.id, ...(claims.taskId ? { taskId: claims.taskId } : {}) }

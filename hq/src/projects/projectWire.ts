@@ -9,14 +9,17 @@ import type {
 } from '@agenthix/core'
 import { parseBoardFilter } from '@agenthix/core'
 import { agentRef, taskFields, type TaskWithKind } from './taskWire'
+import { accessLevelForCaller } from '../server/clientScope'
 
 export function projectFields(p: Project): ProjectFields {
   return {
     id: p.id, name: p.name, slug: p.slug, key: p.key, description: p.description,
     executionSiteId: p.executionSiteId, productId: p.productId, programId: p.programId,
-    defaultAgentId: p.defaultAgentId, accessLevel: p.accessLevel, runTimeLimitMinutes: p.runTimeLimitMinutes,
+    defaultAgentId: p.defaultAgentId, accessLevel: accessLevelForCaller(p.accessLevel), runTimeLimitMinutes: p.runTimeLimitMinutes,
     runTurnLimit: p.runTurnLimit, archiveFinishedAfterDays: p.archiveFinishedAfterDays,
     personalOwnerId: p.personalOwnerId, personalSpace: p.personalSpace, leadUserId: p.leadUserId, createdAt: p.createdAt, updatedAt: p.updatedAt,
+    // Declared since client protocol 1.10, optional, so a client before it reads past them.
+    startsOn: p.startsOn, finishesOn: p.finishesOn, closedAt: p.closedAt,
   }
 }
 

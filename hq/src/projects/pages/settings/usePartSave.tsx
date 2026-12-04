@@ -14,7 +14,11 @@ export function usePartSave() {
   const [problem, setProblem] = useState('')
   const [failure, setFailure] = useState<Failure | null>(null)
   const alive = useRef(true)
-  useEffect(() => () => { alive.current = false }, [])
+  // Set again on every mount: React's StrictMode mounts a component twice, and a guard left false hides every failure.
+  useEffect(() => {
+    alive.current = true
+    return () => { alive.current = false }
+  }, [])
 
   async function save(work: () => Promise<unknown>, failureText = 'Could not save'): Promise<boolean> {
     setProblem('')

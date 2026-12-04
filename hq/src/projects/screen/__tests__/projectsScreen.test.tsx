@@ -23,6 +23,7 @@ vi.mock('wasp/client/operations', () => ({
   useAction: (a: string) => (a === 'reorderPins' ? reorder : a === 'joinProject' ? join : vi.fn()),
   createProject: 'createProject', createPersonalProject: 'createPersonalProject', getUserSettings: 'getUserSettings', getProjects: 'getProjects', getProducts: 'getProducts', getPrograms: 'getPrograms',
   getExecutionSites: 'getExecutionSites', getProjectCards: 'getProjectCards', getBillingProfileChoices: 'getBillingProfileChoices',
+  getProjectSpaces: 'getProjectSpaces', getSpaces: 'getSpaces', getSpace: 'getSpace', getOrgAdminProjectFacts: 'getOrgAdminProjectFacts',
   getPins: 'getPins', pinItem: 'pinItem', unpinItem: 'unpinItem', reorderPins: 'reorderPins', joinProject: 'joinProject',
 }))
 vi.mock('../../../shared/layouts/AppLayout', () => ({
@@ -78,6 +79,17 @@ describe('a project card @SC-656', () => {
     expect(screen.queryByText(/Quiet|board/)).toBeNull()
   })
 
+  it('says its dates, who can find it and whether you are in it, as a space’s Projects does (N13)', () => {
+    data.value.getProjects = [
+      project('p1', 'WEB', 'Website Redesign', { accessLevel: 'SPACE', startsOn: '2027-02-01T00:00:00.000Z', finishesOn: '2027-05-31T00:00:00.000Z' }),
+      project('p2', 'MKT', 'Marketing Website', { accessLevel: 'OPEN', isMember: false, myRole: null }),
+    ]
+    open()
+    const facts = screen.getAllByTestId('project-facts').map(f => f.textContent)
+    expect(facts).toContain("1 Feb 2027 – 31 May 2027 · Open to the space · You're a member")
+    expect(facts).toContain('Ongoing · Open to the organisation')
+  })
+
   it('says No description when there is none', () => {
     open()
     expect(screen.getAllByText('No description').length).toBeGreaterThan(0)
@@ -96,7 +108,7 @@ describe('the order of the list', () => {
     expect(hrefs(screen.getByRole('region', { name: 'Projects' }))).toEqual(['/projects/MKT', '/projects/HR', '/projects/WEB'])
   })
 
-  it('puts the projects you are not in last, under Other projects you can join, each with Join', async () => {
+  it('puts the projects you are not in last, under Other projects you can join, each with Join @SC-590', async () => {
     data.value.getProjects = [project('p9', 'QTR', 'Quarterly report', { isMember: false, myRole: null }), project('p1', 'WEB', 'Website Redesign')]
     data.value.getProjectCards = { cards: [line('p9', { isMember: false, needsYouCount: 3, openCount: 3 }), line('p1')] }
     open()
@@ -163,16 +175,75 @@ describe('the no-match line @SC-158', () => {
 })
 
 describe('Your personal projects @SC-1061', () => {
-  it('groups them apart, marked Only you, and leaves Your space to its own entry', () => {
+  it('groups them apart, marked Only you, Personal among them as Your space › Projects lists it', () => {
     data.value.getProjects = [
       project('p1', 'WEB', 'Website Redesign'),
       project('p5', 'TAX', 'Tax return 2026', { personalOwnerId: 'u1', personalSpace: false }),
-      project('p6', 'MY', 'My tasks', { personalOwnerId: 'u1', personalSpace: true }),
+      project('p6', 'MY', 'Personal', { personalOwnerId: 'u1', personalSpace: true }),
     ]
     open()
     const group = within(screen.getByRole('region', { name: 'Your personal projects' }))
     expect(group.getAllByText('Tax return 2026').length).toBeGreaterThan(0)
-    expect(group.getByText('Only you')).toBeTruthy()
-    expect(screen.queryByText('My tasks')).toBeNull()
+    expect(group.getAllByText('Personal').length).toBeGreaterThan(0)
+    expect(group.getAllByText('Only you')).toHaveLength(2)
+    // Personal is never pinned from here: it is Your space, on the rail.
+    expect(group.getAllByRole('button', { name: /^Pin/ })).toHaveLength(1)
+  })
+
+  it('shows Personal alone rather than No projects yet', () => {
+    data.value.getProjects = [project('p6', 'MY', 'Personal', { personalOwnerId: 'u1', personalSpace: true })]
+    open()
+    expect(screen.queryByText('No projects yet')).toBeNull()
+    expect(screen.getAllByText('Personal').length).toBeGreaterThan(0)
+  })
+})
+
+describe('the Projects page by space (spaces screens N22) @SC-2302', () => {
+  beforeEach(() => {
+    data.value.getProjects = [
+      project('p1', 'WEB', 'Website Redesign'),
+      project('p2', 'OPS', 'Finance operations', { isMember: false, myRole: null }),
+      project('p3', 'TALK', 'Conference talk', { personalOwnerId: 'me' }),
+      project('p4', 'AUD', '2025 audit', { closedAt: '2026-11-30T10:00:00.000Z' }),
+    ]
+    data.value.getProjectSpaces = [
+      { id: 'fin', key: 'finance', name: 'Finance', kind: 'TEAM', projectIds: ['p2'] },
+      { id: 'shop', key: 'shop', name: 'Shop', kind: 'TEAM', projectIds: ['p1', 'p4'] },
+      { id: 'me', key: 'person-me', name: 'Dana', kind: 'PERSON', projectIds: ['p3'] },
+    ]
+  })
+
+  it('groups the cards: Your space first, then the spaces they work in, then where they may only join; closed folded', () => {
+    open()
+    const headings = screen.getAllByRole('heading', { level: 2 }).map(h => h.textContent)
+    expect(headings).toEqual(['Your space', 'Shop', 'Finance'])
+    expect(screen.getByRole('link', { name: 'Your space' }).getAttribute('href')).toBe('/space')
+    expect(screen.getByRole('link', { name: 'Finance' }).getAttribute('href')).toBe('/spaces/finance')
+    const finance = screen.getByRole('region', { name: 'Finance' })
+    expect(within(finance).getByText('You can join · 1')).toBeTruthy()
+    const shop = screen.getByRole('region', { name: 'Shop' })
+    const fold = within(shop).getByText('Closed · 1').closest('details')!
+    expect(fold.open).toBe(false)
+    expect(within(fold).getAllByText('2025 audit').length).toBeGreaterThan(0)
+  })
+
+  it('lists Personal in the Your space group, where getProjectSpaces puts it', () => {
+    data.value.getProjects = [...(data.value.getProjects as object[]), project('p9', 'ME', 'Personal', { personalOwnerId: 'me', personalSpace: true })]
+    data.value.getProjectSpaces = [
+      ...(data.value.getProjectSpaces as Array<{ kind: string; projectIds: string[] }>).map(s => (s.kind === 'PERSON' ? { ...s, projectIds: [...s.projectIds, 'p9'] } : s)),
+    ]
+    open()
+    const yours = within(screen.getByRole('region', { name: 'Your space' }))
+    expect(yours.getAllByText('Personal').length).toBeGreaterThan(0)
+    expect(yours.getAllByText('Conference talk').length).toBeGreaterThan(0)
+  })
+
+  it('draws the cards ungrouped while the spaces are not read, never hiding them', () => {
+    delete data.value.getProjectSpaces
+    open()
+    expect(screen.getAllByText('Website Redesign').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Finance operations').length).toBeGreaterThan(0)
+    expect(screen.queryByRole('heading', { name: 'Shop' })).toBeNull()
+    expect(screen.getByText('Closed · 1')).toBeTruthy()
   })
 })

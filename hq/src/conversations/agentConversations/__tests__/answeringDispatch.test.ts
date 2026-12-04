@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const h = vi.hoisted(() => ({ refusal: null as string | null, dispatched: [] as unknown[], problem: null as string | null, hold: null as { message: string } | null }))
 vi.mock('wasp/server', () => ({ prisma: {} }))
+vi.mock('../../../projects/closedProject', () => ({ refuseRunInClosedProject: async () => undefined }))
 vi.mock('../answeringSite', () => ({ siteRefusesAnswering: async () => h.refusal }))
 vi.mock('../../../sessions/closedSession', () => ({ requireOpenSession: () => {} }))
 vi.mock('../../../storage/primaryLocationService', () => ({ resolvePrimaryLocation: () => ({ ownerType: 'project', ownerId: 'pay' }) }))

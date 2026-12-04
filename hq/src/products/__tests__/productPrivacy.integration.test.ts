@@ -125,3 +125,30 @@ describe('get_product sees projects as its caller does', () => {
     expect(limited.product.projects.map((p: any) => p.name)).toEqual(['Open Project'])
   })
 })
+
+describe("a product's projects and tasks come in a fixed order", () => {
+  it('lists its projects as the product page does, last changed first, and a tie by id; each one\'s tasks newest first', async () => {
+    const viewer = await createUser()
+    const product = await createProduct()
+    const made: Array<{ id: string; name: string }> = []
+    for (const name of ['First made', 'Second made', 'Third made', 'Fourth made']) {
+      made.push(await createProject({ name, accessLevel: 'OPEN', productId: product.id }))
+    }
+    const at = (minutes: number) => new Date(Date.UTC(2026, 0, 1, 0, minutes))
+    const [first, second, third, fourth] = made
+    await prisma.project.update({ where: { id: first!.id }, data: { updatedAt: at(30) } })
+    await prisma.project.update({ where: { id: second!.id }, data: { updatedAt: at(10) } })
+    await prisma.project.update({ where: { id: third!.id }, data: { updatedAt: at(20) } })
+    await prisma.project.update({ where: { id: fourth!.id }, data: { updatedAt: at(20) } })
+    const tasks: Array<[string, number]> = [['BACKLOG', 5], ['TODO', 15], ['IN_PROGRESS', 10]]
+    for (const [i, [state, minutes]] of tasks.entries()) {
+      await createTestTask({ data: { title: `Task ${i}`, projectId: first!.id, number: i + 1, state, createdAt: at(minutes), onBehalfOfUserId: viewer.id } as any })
+    }
+    const tied = [third!, fourth!].sort((a, b) => (a.id < b.id ? -1 : 1)).map(p => p.name)
+
+    const page = await getProduct({ productId: product.id }, ctxFor(viewer.id))
+
+    expect(page.projects.map((p: any) => p.name)).toEqual(['First made', ...tied, 'Second made'])
+    expect(page.projects[0].tasks.map((t: any) => t.state)).toEqual(['TODO', 'IN_PROGRESS', 'BACKLOG'])
+  })
+})

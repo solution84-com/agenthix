@@ -41,7 +41,7 @@ export async function listTasksOp(ctx: CallerContext, args: ListTasksArgs) {
   if (args.executionState) where.executionState = args.executionState
   if (args.assignedAgentId) where.assignedAgentId = args.assignedAgentId
   if (args.optionId) where.fieldValues = { some: { optionId: args.optionId } }
-  if (args.epicId) where.epicId = (await optionalTaskIdOf(args.epicId)) ?? undefined
+  if (args.epicId) where.epicId = (await optionalTaskIdOf(args.epicId, ctx)) ?? undefined
   if (args.sprintId === 'current') {
     const current = await currentSprintId(args.projectId)
     if (!current) return { tasks: [], total: 0, note: 'This project has no current sprint.' }

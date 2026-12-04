@@ -20,7 +20,7 @@ import {
 } from 'wasp/server/operations'
 import { HttpError, prisma } from 'wasp/server'
 import { MEMBERSHIP_METHODS } from '@agenthix/core'
-import type { AddTaskCommentArgs, CreateTaskArgs, MoveTaskToColumnArgs, TaskCommentView, TaskFields } from '@agenthix/core'
+import type { AddTaskCommentArgs, CreateTaskArgs, MoveTaskToColumnArgs, ProjectAccessLevel, TaskCommentView, TaskFields } from '@agenthix/core'
 import { taskCommentView, taskFields } from './taskWire'
 import { checkedTaskModel } from '../models-settings/taskModelChoice'
 import { createTaskArgs, requireCommentContent, updateTaskArgs } from './taskArgs'
@@ -28,6 +28,7 @@ import { taskRunner } from '../agents/TaskRunner'
 import { replaceTaskRequests } from '../agents/manifestRequests'
 import { requireRole } from '../server/identity/requireRole'
 import { requireDefaultSiteRef } from '../sites/localSite'
+import { requireMayCreateProjectIn } from '../spaces/projectCreateGate'
 import { isOrgAdmin, requireProjectAdmin, requireMayWorkInProject, requireMayAssignAgents } from './membership'
 import { requireTaskAccess, requireAgentOnProject } from './resourceEntitlement'
 import { originByPerson, personQueuer } from './taskOnBehalfOf'
@@ -48,6 +49,7 @@ import { personActor } from './taskActivity'
 import { refuseRunOfEpic } from './epicRules'
 import { moveTask as moveTaskInPlan } from './taskColumnService'
 import { refuseWhileRunning } from './taskArchiveActions'
+import { checkedNewProjectDates, checkedProjectDates } from './projectDates'
 import {
   createProject as createProjectRecord,
   updateProject as updateProjectRecord,
@@ -61,12 +63,24 @@ import {
 } from './projectService'
 
 export const createProject: CreateProject<
-  { name: string; description?: string; productId?: string; programId?: string; key?: string; siteId?: string; billingProfileId?: string },
+  {
+    name: string; description?: string; productId?: string; programId?: string; key?: string; siteId?: string; billingProfileId?: string; spaceId: string
+    accessLevel?: ProjectAccessLevel; startsOn?: string | null; finishesOn?: string | null
+  },
   any
 > = async (args, context) => {
-  // Every member of the organisation may make one, and becomes its first admin. Who pays for it, and which
-  // product or programme it is filed under, stay an organisation admin's, as they are once it exists.
+  // Only a team space's admins create its projects (spaces spec S7), an org admin too only once appointed one (S9);
+  // the creator becomes its first admin. Who pays for it, and which product or programme it is filed under, stay an
+  // organisation admin's, as they are once it exists.
   await requireRole(context, 'MEMBER', 'Creating a project')
+  if (typeof args.spaceId !== 'string' || !args.spaceId.trim()) {
+    throw new HttpError(400, 'Choose a space for the project. Nothing was changed.')
+  }
+  const space = await requireMayCreateProjectIn(args.spaceId.trim(), context.user!.id)
+  if (args.accessLevel !== undefined && !(['OPEN', 'SPACE', 'PRIVATE'] as unknown[]).includes(args.accessLevel)) {
+    throw new HttpError(400, 'Who can find a project is OPEN, SPACE or PRIVATE. Nothing was changed.')
+  }
+  const dates = checkedNewProjectDates(args)
   if ((args.billingProfileId || args.productId || args.programId) && !(await isOrgAdmin(context.user!.id))) {
     throw new HttpError(
       403,
@@ -79,15 +93,21 @@ export const createProject: CreateProject<
   const defaultSite = await requireDefaultSiteRef()
 
   // A project's workspace is real bytes on one machine's disk, so the machine is
-  // part of what a project is. With none picked, it goes on hq's own default site.
-  const site = await prisma.executionSite.findUnique({ where: { siteId: args.siteId ?? defaultSite.siteId } })
+  // part of what a project is. With none picked, it goes on the space's default
+  // site while that one is available, else on hq's own default site.
+  const spaceSite = !args.siteId && space.defaultSiteId
+    ? await prisma.executionSite.findUnique({ where: { id: space.defaultSiteId } })
+    : null
+  const site = spaceSite && spaceSite.status !== 'REVOKED'
+    ? spaceSite
+    : await prisma.executionSite.findUnique({ where: { siteId: args.siteId ?? defaultSite.siteId } })
   if (!site || site.status === 'REVOKED') {
     throw new HttpError(400, 'That Execution Site is not available')
   }
 
-  const { siteId: _siteId, ...rest } = args
+  const { siteId: _siteId, spaceId: _spaceId, startsOn: _startsOn, finishesOn: _finishesOn, ...rest } = args
   try {
-    return await createProjectRecord({ ...rest, executionSiteId: site.id, createdByUserId: context.user!.id })
+    return await createProjectRecord({ ...rest, dates, executionSiteId: site.id, createdByUserId: context.user!.id, space: { id: space.id } })
   } catch (err) {
     // The project's starter documents are seeded by the site that holds them,
     // so a site that is down or refuses the seed is reported as what it is
@@ -105,6 +125,8 @@ export const updateProject: UpdateProject<
     productId?: string | null
     programId?: string | null
     defaultAgentId?: string | null
+    startsOn?: string | null
+    finishesOn?: string | null
   },
   any
 > = async (args, context) => {
@@ -121,7 +143,9 @@ export const updateProject: UpdateProject<
     args.name !== undefined ||
     args.description !== undefined ||
     args.key !== undefined ||
-    args.defaultAgentId !== undefined
+    args.defaultAgentId !== undefined ||
+    args.startsOn !== undefined ||
+    args.finishesOn !== undefined
 
   if (filing) {
     await requireRole(context, 'ADMIN', 'Filing a project under a product or programme')
@@ -138,7 +162,10 @@ export const updateProject: UpdateProject<
     })
     if (!assigned) throw new HttpError(400, "The default agent must be one of this project's agents")
   }
-  return updateProjectRecord(args)
+  // Its dates are its admins' (spaces spec S17), checked before anything is written.
+  const dates = await checkedProjectDates(args.projectId, args)
+  const { startsOn: _s, finishesOn: _f, ...fields } = args
+  return updateProjectRecord({ ...fields, dates })
 }
 
 export const deleteProject: DeleteProject<{ projectId: string }, any> = async ({ projectId }, context) => {

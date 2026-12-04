@@ -5,8 +5,8 @@
  */
 import { prisma } from 'wasp/server'
 import { CARD_SELECT, type BoardCard, type CardRow } from '../../projects/boardCardService'
-import { ControlPlaneError } from './types'
-import { taskIdFor } from './taskKey'
+import { ControlPlaneError, type CallerContext } from './types'
+import { keyReaderOf, taskIdFor } from './taskKey'
 
 export type ToolTask = {
   taskId: string
@@ -48,15 +48,15 @@ export async function readToolTask(taskId: string): Promise<ToolTask> {
   return toolTask(row)
 }
 
-/** The id of a task named by its key or id, or the refusal saying it names none. */
-export async function taskIdOf(words: string): Promise<string> {
-  const found = await taskIdFor(words)
+/** The id of a task named by its key or id, read for the call's acting person, or the refusal saying it names none. */
+export async function taskIdOf(words: string, ctx: CallerContext): Promise<string> {
+  const found = await taskIdFor(words, await keyReaderOf(ctx))
   if ('refusal' in found) throw new ControlPlaneError('not_found', found.refusal)
   return found.taskId
 }
 
 /** As taskIdOf, passing undefined and null through: left out, or cleared. */
-export async function optionalTaskIdOf(words: string | null | undefined): Promise<string | null | undefined> {
+export async function optionalTaskIdOf(words: string | null | undefined, ctx: CallerContext): Promise<string | null | undefined> {
   if (words === undefined || words === null) return words
-  return taskIdOf(words)
+  return taskIdOf(words, ctx)
 }

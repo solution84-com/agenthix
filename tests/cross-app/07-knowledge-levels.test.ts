@@ -13,7 +13,7 @@
 // own default site first.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { HQ_URL } from './harness/env'
-import { hqDb } from './harness/db'
+import { generalSpaceId, hqDb } from './harness/db'
 import { login, op, until } from './harness/hqApi'
 import { FAKE_KEY, FAKE_MODEL, FakeVendor, type ChatRequest, type ScriptedAnswer } from './harness/fakeVendor'
 import { buildPlatformGuide, ensureDefaultSite } from './harness/knowledgeSetup'
@@ -95,7 +95,7 @@ async function search(args: Record<string, unknown>): Promise<string> {
 }
 
 async function project(name: string): Promise<{ id: string; slug: string }> {
-  const made = await op(HQ_URL, 'create-project', { name }, adminToken)
+  const made = await op(HQ_URL, 'create-project', { name, spaceId: await generalSpaceId() }, adminToken)
   expect(made.status, JSON.stringify(made.json)).toBe(200)
   const row = await hqDb.project.findUniqueOrThrow({ where: { id: made.json.id }, select: { id: true, slug: true } })
   return { id: row.id, slug: row.slug }

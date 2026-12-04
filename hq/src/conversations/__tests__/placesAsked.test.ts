@@ -36,6 +36,7 @@ vi.mock('../members/standing', () => ({ stillInConversation: async () => true, N
 vi.mock('../../projects/membership', async importOriginal => ({
   ...(await importOriginal<typeof import('../../projects/membership')>()),
   projectStanding: vi.fn(async (projectId: string, userId: string) => standing.of.get(`${projectId}:${userId}`) ?? 'none'),
+  isProjectVisibleTo: vi.fn(async () => true),
 }))
 vi.mock('../readingRule', () => ({
   requireConversationSpeaker: vi.fn(async () => ({ id: 'conv-1', home: 'PROJECT', projectId: 'storefront', taskId: null, openedById: 'sam', agentId: 'kernel' })),

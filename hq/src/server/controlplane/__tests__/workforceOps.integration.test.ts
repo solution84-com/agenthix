@@ -106,11 +106,11 @@ describe('propose_workforce_template happy path @SC-085', () => {
     expect(await prisma.task.count()).toBe(0)
   })
 
-  it('creates the Workforce Assembly project with its Team proposal type when none exists yet, and reuses them next time', async () => {
+  it('creates the Workforce Assembly project with its Team proposal type when none exists yet, and reuses them next time, Private @SC-2322', async () => {
     await ensureExecutionSite()
     await propose(admin())
     await propose(admin())
-    expect(await prisma.project.findMany({ select: { name: true } })).toEqual([{ name: 'Workforce Assembly' }])
+    expect(await prisma.project.findMany({ select: { name: true, accessLevel: true } })).toEqual([{ name: 'Workforce Assembly', accessLevel: 'PRIVATE' }])
     const types = await prisma.taskType.findMany({ where: MADE_FROM_WORKFORCE_ASSEMBLY, include: { columns: { orderBy: { order: 'asc' } } } })
     expect(types.map(t => [t.name, t.columns.map(c => c.name)])).toEqual([['Team proposal', ['Planned', 'To do', 'In review', 'Done']]])
     expect(await prisma.task.findMany({ select: { columnId: true } })).toEqual([{ columnId: types[0]!.columns[2]!.id }, { columnId: types[0]!.columns[2]!.id }])

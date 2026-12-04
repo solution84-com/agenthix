@@ -12,6 +12,7 @@
 import { prisma } from 'wasp/server'
 import type { Agent, AgentSession } from '@prisma/client'
 import { ANSWERING_SESSION_TYPE, type RunDispatchPayload } from '@agenthix/core'
+import { refuseRunInClosedProject } from '../../projects/closedProject'
 import { siteRefusesAnswering } from './answeringSite'
 import { requireOpenSession } from '../../sessions/closedSession'
 import { resolvePrimaryLocation } from '../../storage/primaryLocationService'
@@ -73,6 +74,7 @@ export async function dispatchAnsweringRun(session: AgentSession, agent: Agent, 
   if (hold) throw new AnswerNotStarted('site_paused', hold.message)
   const primaryLoc = resolvePrimaryLocation(session)
   const boundary = await runBoundary(session)
+  await refuseRunInClosedProject(boundary)
   const choice = await chooseBoundaryRun(boundary, agent.id, null)
   const claims = await resolveCapabilityClaims({ agent, session, primaryLoc, taskId: null, startedBy: 'agent', onBehalfOfUserId: personId })
   if (!claims.answering) throw new Error('an answering worker was not given the answering claim')

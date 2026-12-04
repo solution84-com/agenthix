@@ -119,7 +119,7 @@ export const addAssetCredit = async (a: unknown, c: Ctx) => {
 }
 
 // Which agents have it (2.11)
-export const getAssetHolders = async (a: unknown, c: Ctx) => { await reader(c); return lifecycle(() => holdersOf(prisma, args(a).assetId)) }
+export const getAssetHolders = async (a: unknown, c: Ctx) => { const viewer = await reader(c); return lifecycle(() => holdersOf(prisma, args(a).assetId, viewer.userId)) }
 export const setAssetEveryAgent = async (a: unknown, c: Ctx) => {
   const actor = await person(c)
   return lifecycle(() => setEveryAgent(prisma, actor, { assetId: args(a).assetId, everyAgent: args(a).everyAgent }))

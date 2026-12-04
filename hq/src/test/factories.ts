@@ -118,14 +118,66 @@ function projectKey(): string {
  */
 export async function createProject(data: Record<string, unknown> = {}) {
   const site = 'executionSiteId' in data ? null : await ensureExecutionSite()
+  const space = 'spaceId' in data || 'space' in data ? null : await defaultSpaceOf(data.personalOwnerId)
   return prisma.project.create({
     data: {
       name: 'Test Project',
       key: projectKey(),
       ...(site ? { executionSiteId: site.id } : {}),
+      ...(space ? { spaceId: space } : {}),
       ...data,
     } as any,
   })
+}
+
+/**
+ * The space a fixture project goes in when the test names none, as hq puts it (spaces spec S26a): a personal project
+ * in its owner's own space, any other in General. General is made bare, with no members: a test that needs people in
+ * a space adds them, so a caller made with `createUser` stays in no space.
+ */
+async function defaultSpaceOf(personalOwnerId: unknown): Promise<string> {
+  if (typeof personalOwnerId === 'string') {
+    return foundOrMade(
+      () => prisma.space.findUnique({ where: { personOwnerId: personalOwnerId }, select: { id: true } }),
+      () => prisma.space.create({ data: { name: 'Your space', key: `person-${personalOwnerId}`, kind: 'PERSON', personOwnerId: personalOwnerId }, select: { id: true } }),
+    )
+  }
+  return createGeneralSpace()
+}
+
+/**
+ * A space found, else made; safe when fixtures make several projects at once (`Promise.all`): an upsert is not, since
+ * two that both find nothing both insert, and the second meets the unique key. That one reads back the first's.
+ */
+async function foundOrMade(find: () => Promise<{ id: string } | null>, make: () => Promise<{ id: string }>): Promise<string> {
+  const found = await find()
+  if (found) return found.id
+  try {
+    return (await make()).id
+  } catch (err) {
+    if ((err as { code?: string } | null)?.code !== 'P2002') throw err
+    const raced = await find()
+    if (!raced) throw err
+    return raced.id
+  }
+}
+
+/** General, found or made bare (no members): the space a fixture project goes in by default. */
+export async function createGeneralSpace(): Promise<string> {
+  return foundOrMade(
+    () => prisma.space.findUnique({ where: { key: 'general' }, select: { id: true } }),
+    () => prisma.space.create({ data: { name: 'General', key: 'general', kind: 'TEAM' }, select: { id: true } }),
+  )
+}
+
+/** A team space for a test, with no members unless given. */
+export function createTeamSpace(data: Record<string, unknown> = {}) {
+  return prisma.space.create({ data: { name: 'Test Space', key: uniq('space').toLowerCase(), kind: 'TEAM', ...data } as any })
+}
+
+/** Puts a person in a space with a space role. A space role gives nothing inside any project (spaces spec S6). */
+export function joinSpaceAs(spaceId: string, userId: string, role: 'ADMIN' | 'MEMBER' = 'MEMBER') {
+  return prisma.spaceMember.create({ data: { spaceId, userId, role } })
 }
 
 export function createProduct(data: Record<string, unknown> = {}) {

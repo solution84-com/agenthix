@@ -8,14 +8,20 @@ import { PersonProfileTrigger } from '../../people/PersonProfileCard'
 import { AgentProfileTrigger } from '../../agents/profile/AgentProfileCard'
 import { avatarOf } from '../agents/avatarOf'
 import { reasonOf } from './people/peopleErrors'
+import { useProjectSpace } from '../screen/useProjectSpace'
+import { spaceHref, spaceName } from '../../shared/components/sidebar/spaceNav'
+import { ClosedBanner } from '../screen/ClosingProject'
 
-/** An open project the person has not joined: the project's page with counts in place of its work, and Join project. */
+/** An open project the person has not joined: the project's page with counts in place of its work, and Join project (refused while it is closed). */
 export function ProjectPreviewPage({ preview }: { preview: ProjectPreviewData }) {
   const navigate = useNavigate()
   const join = useAction(joinProject)
   const [joining, setJoining] = useState(false)
   const [error, setError] = useState('')
   const { project } = preview
+  // N18: its space, from the one read that names the spaces of projects the viewer may see; Projects until then.
+  const { space } = useProjectSpace(project.id)
+  const head = space ? { label: spaceName(space), href: spaceHref(space) } : { label: 'Projects', href: '/projects' }
 
   const onJoin = async () => {
     setJoining(true)
@@ -31,7 +37,9 @@ export function ProjectPreviewPage({ preview }: { preview: ProjectPreviewData })
   }
 
   return (
-    <AppLayout breadcrumbs={[{ label: 'Projects', href: '/projects' }, { label: project.name }]}>
+    <AppLayout breadcrumbs={[head, { label: project.name }]}>
+      {/* SC-2316: every screen of a closed project says so; to someone not in it, when but not who. */}
+      <ClosedBanner project={project} closedAt={project.closedAt} isMember={false} />
       <div className="min-h-0 flex-1 overflow-y-auto">
         <ProjectOverviewView
           preview={preview}

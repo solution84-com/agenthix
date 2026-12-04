@@ -122,7 +122,7 @@ beforeEach(async () => {
 })
 
 function ctx(livePreview?: unknown, startedBy = 'person') {
-  return { kind: 'run' as const, claims: { sessionId, taskId, siteId, agentId: 'agent-x', startedBy, ...(livePreview ? { livePreview } : {}) } } as never
+  return { kind: 'run' as const, claims: { sessionId, taskId, projectId, siteId, agentId: 'agent-x', startedBy, ...(livePreview ? { livePreview } : {}) } } as never
 }
 
 withFeature('livePreview', () => {
@@ -172,7 +172,7 @@ describe('start_app on a branch with no live preview open @SC-1702', () => {
     const viewer = await createUserWithRole('MEMBER')
     await joinProjectAs(projectId, viewer.id, 'VIEWER')
     await prisma.task.update({ where: { id: taskId }, data: { onBehalfOfUserId: viewer.id } })
-    await expect(startAppOp(ctx(), START)).rejects.toThrow(/can only view this project.*Nothing was started\./)
+    await expect(startAppOp(ctx(), START)).rejects.toThrow(/can only view this project.*Nothing was changed\./)
     expect(asked).toEqual([])
     expect(await prisma.livePreview.count()).toBe(0)
     expect(await prisma.liveApp.count()).toBe(0)
@@ -201,3 +201,30 @@ describe('start_app on a branch with no live preview open @SC-1702', () => {
 })
 })
 
+
+withFeature('livePreview', () => {
+describe("an app tool checks that the run's person may work in its project, at each call", () => {
+  const makeViewer = () => prisma.projectMember.update({ where: { projectId_userId: { projectId, userId: personId } }, data: { role: 'VIEWER' } })
+  const removePerson = () => prisma.projectMember.delete({ where: { projectId_userId: { projectId, userId: personId } } })
+
+  it.each([
+    ['its Viewer', makeViewer],
+    ['taken out of it', removePerson],
+  ])('the run of a person %s is refused, and nothing is reloaded or asked of the site', async (_who, change) => {
+    await prisma.livePreview.create({ data: row as never })
+    await change()
+    await expect(reloadViewOp(ctx(), { runId: 'run-1' })).rejects.toMatchObject({ code: 'forbidden' })
+    await expect(startAppOp(ctx(), { name: 'web', folder: '', command: 'npm start', port: '3000', runId: 'run-1' })).rejects.toMatchObject({ code: 'forbidden' })
+    expect(reloads).toEqual([])
+    expect(asked).toEqual([])
+  })
+
+  it('a person made a Viewer between two calls stops the next one', async () => {
+    const lp = await prisma.livePreview.create({ data: row as never })
+    await reloadViewOp(ctx(), { runId: 'run-1' })
+    await makeViewer()
+    await expect(reloadViewOp(ctx(), { runId: 'run-1' })).rejects.toMatchObject({ code: 'forbidden' })
+    expect(reloads).toEqual([lp.id])
+  })
+})
+})

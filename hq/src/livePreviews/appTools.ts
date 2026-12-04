@@ -15,6 +15,7 @@ import {
 } from '@agenthix/core'
 import { ControlPlaneError, type CallerContext } from '../server/controlplane/types'
 import { personOfRun } from '../server/controlplane/runOnBehalfOf'
+import { requireRunPersonWorks } from '../server/controlplane/runStanding'
 import * as siteRuntimeStore from '../sessions/siteRuntimeStore'
 import { livePreviewOfRun } from './runs'
 import { openLivePreviewForRun } from './runOpening'
@@ -46,6 +47,7 @@ async function calling(ctx: CallerContext, runId: unknown, tool: string, opensOn
     throw new ControlPlaneError('forbidden', `${tool} names a run that is not this one. Nothing was changed.`)
   }
   if (run.status !== 'RUNNING' && run.status !== 'PENDING') throw new ControlPlaneError('invalid', 'This run has already ended. Nothing was changed.')
+  await requireRunPersonWorks(ctx, tool)
   let found = await livePreviewOfRun(claims.sessionId, claims.siteId)
   if (!found && opensOne) {
     await openLivePreviewForRun(claims)

@@ -6,6 +6,7 @@
 import type { GetProjectMemberList } from 'wasp/server/operations'
 import { HttpError, prisma } from 'wasp/server'
 import { mayManageProjectPeople, projectRole, isOrgAdmin } from './membership'
+import { accessLevelForCaller } from '../server/clientScope'
 import { requireProjectVisible } from './resourceEntitlement'
 import { readPeopleWork } from './personWork'
 import { ACTIVE_PERSON, peopleByIds } from '../server/identity/people'
@@ -21,7 +22,7 @@ import {
 type Ctx = { user?: { id: string } | null }
 
 export type ProjectMemberList = MemberListPage & {
-  project: { id: string; key: string; name: string; accessLevel: 'OPEN' | 'PRIVATE'; personal: boolean }
+  project: { id: string; key: string; name: string; accessLevel: 'OPEN' | 'PRIVATE' | 'SPACE'; personal: boolean }
   /** The whole project, whatever is searched: the header's "N people · N agents · N teams". */
   totals: MemberCounts
   /** May add, change and remove people and teams here. */
@@ -123,7 +124,7 @@ export const getProjectMemberList: GetProjectMemberList<{ projectId: string } & 
   await requireProjectVisible(args.projectId, userId)
   const project = await prisma.project.findUniqueOrThrow({
     where: { id: args.projectId },
-    select: { id: true, key: true, name: true, accessLevel: true, personalOwnerId: true, leadUserId: true, defaultAgentId: true },
+    select: { id: true, key: true, name: true, accessLevel: true, personalOwnerId: true, leadUserId: true, defaultAgentId: true, closedAt: true },
   })
   const personal = project.personalOwnerId !== null
   const [rows, managesPeople, role, orgAdmin] = await Promise.all([
@@ -134,7 +135,7 @@ export const getProjectMemberList: GetProjectMemberList<{ projectId: string } & 
   ])
   const page = memberListPage(rows, options)
   return {
-    project: { id: project.id, key: project.key, name: project.name, accessLevel: project.accessLevel, personal },
+    project: { id: project.id, key: project.key, name: project.name, accessLevel: accessLevelForCaller(project.accessLevel), personal },
     totals: {
       everyone: rows.length,
       people: rows.filter(r => r.kind === 'person').length,
@@ -142,8 +143,8 @@ export const getProjectMemberList: GetProjectMemberList<{ projectId: string } & 
       teams: rows.filter(r => r.kind === 'team').length,
     },
     canManagePeople: managesPeople && !personal,
-    // As `requireMayAssignAgents` decides.
-    canAssignAgents: role === 'ADMIN' || (orgAdmin && !personal),
+    // As `requireMayAssignAgents` decides, which refuses a closed project (spaces spec S18).
+    canAssignAgents: (role === 'ADMIN' || (orgAdmin && !personal)) && project.closedAt === null,
     ...page,
   }
 }

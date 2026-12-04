@@ -11,7 +11,7 @@ import { ControlPlaneError, type CallerContext } from './types'
 import { requireProjectEntitlement } from './authorize'
 import { callerActor } from './runOnBehalfOf'
 import { asControlPlane } from './asControlPlane'
-import { taskIdFor } from './taskKey'
+import { keyReaderOf, taskIdFor } from './taskKey'
 import { optionalTaskIdOf } from './taskToolShapes'
 import { applyArchived, applyPlace, applySprint, refusalAfter } from './taskToolWrites'
 import { updateTask } from '../../projects/projectService'
@@ -40,8 +40,9 @@ export async function changeTasksOp(ctx: CallerContext, args: ChangeTasksArgs) {
 
   const notChanged: NotChanged[] = []
   const ids: string[] = []
+  const reader = await keyReaderOf(ctx)
   for (const words of args.taskIds) {
-    const found = await taskIdFor(words)
+    const found = await taskIdFor(words, reader)
     if ('refusal' in found) notChanged.push({ task: words, reason: found.refusal })
     else if (!ids.includes(found.taskId)) ids.push(found.taskId)
   }
@@ -56,7 +57,7 @@ export async function changeTasksOp(ctx: CallerContext, args: ChangeTasksArgs) {
   await requireProjectEntitlement(ctx, projectId, 'change_tasks', 'work')
   refuseOwnTaskMoveWhileAsking(ctx, tasks.map(t => t.id), args.state !== undefined)
   if (args.assignedAgentId) await asControlPlane(() => requireAgentOnProject(projectId, args.assignedAgentId!))
-  const epicId = await optionalTaskIdOf(args.epicId)
+  const epicId = await optionalTaskIdOf(args.epicId, ctx)
   const actor = callerActor(ctx)
 
   // All of them into the sprint, or none: planning refuses the whole set when one task cannot go (an epic, say).

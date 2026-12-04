@@ -15,8 +15,8 @@ profiles** and **Usage** under **Models and billing**.
 ![Billing profiles, with the default profile and one for client work, each with its projects and this month's cost](https://github.com/solution84-com/agenthix/releases/download/v0.1.0-alpha.5/billing-profiles.png)
 
 There is always exactly one **Default** profile, made at setup from the organisation's name. A project bills to it
-unless it names another; so do everyone's own places and HQ's own calls. Each line lists the profile's projects and
-**This month**, its cost so far.
+unless it names another; so do everyone's own places and HQ's own calls. Each line lists the profile's projects (the
+organisation's, and your own personal projects, never another person's) and **This month**, its cost so far.
 
 - **New billing profile**: give it a **Name**, shown on cost reports, and optionally tick projects to bill to it now.
 - **Make default** on another line changes which profile takes everything that names none.
@@ -36,6 +36,10 @@ can see a project can read which profile it bills to.
 **Usage** shows a month of cost. Choose the month with **‹** and **›**; **Group by** sets the rows to billing profile,
 project, agent or person, and when the organisation has two or more profiles, a second menu narrows to one. **Export
 CSV** saves the month, for the profile chosen, as a file.
+
+Grouped by project, other people's personal projects are one row, **Personal projects**, with their cost added
+together; no one of them is named. Your own personal projects are named. The export does the same: a call in another
+person's personal project names **Personal projects** as its project.
 
 A month is cut in the organisation's time zone, which is shown beside the report and can be changed there. Setup asks for
 it.

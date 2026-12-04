@@ -14,6 +14,7 @@ import {
 } from '@agenthix/core'
 import { ControlPlaneError, type CallerContext } from '../server/controlplane/types'
 import { callingWorker, type CallingWorker } from '../artefacts/caller'
+import { requireRunPersonWorks } from '../server/controlplane/runStanding'
 import { unionPlaces } from '../conversations/sourcePlaces'
 import { cachedDeps, readsAgentWords } from './access'
 import { commentAccessDeps } from './accessDeps'
@@ -119,6 +120,8 @@ async function readPlacesOf(worker: CallingWorker, thread: CommentThread): Promi
 
 export async function commentsReplyOp(ctx: CallerContext, args: Args): Promise<CommentToolResult['comments_reply']> {
   const worker = await callingWorker(ctx, args?.runId, 'comments_reply')
+  // A reply is posted for the run's person, who must still work in the run's project.
+  if (ctx.kind === 'run') await requireRunPersonWorks(ctx, 'comments_reply')
   const words = typeof args.words === 'string' ? args.words.trim() : ''
   if (!words) throw new ControlPlaneError('invalid', 'comments_reply needs your words. Nothing was posted.')
   const thread = await reachable(worker, args.id)

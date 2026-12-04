@@ -234,7 +234,7 @@ flowchart TD
     S -->|"person"| U2["UserStoragePlacement"]
 ```
 
-- **A personal project** (a person's own "My tasks") has no storage of its own: its tasks resolve to
+- **Personal**, a person's default personal project, has no storage of its own: its tasks resolve to
   `tasks/<task id>` inside the person's own storage, so their runs go to the site holding that storage and
   run as the person ([identity-and-trust.md](identity-and-trust.md#the-runner-claim)).
 - **The primary location** comes from `resolvePrimaryLocation` (`hq/src/storage/primaryLocationService.ts`;

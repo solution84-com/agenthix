@@ -43,8 +43,12 @@ async function main(mode, marks) {
   const db = new PrismaClient()
   try {
     if (mode === 'seed') {
-      for (const [model, data] of rowsOf(marks[0])) await db[model].create({ data })
-      console.log(`Seeded the rows of ${marks[0]}.`)
+      const mark = marks[0]
+      // From the version with spaces on, a project is always in one: the mark gets a team space of its own. A check
+      // compares the rows every version has, so a mark seeded before spaces is checked the same way.
+      const space = db.space && await db.space.create({ data: { id: `upgrade-test-${mark}-space`, name: `Upgrade test space ${mark}`, key: `upgrade-test-${mark}`, kind: 'TEAM' } })
+      for (const [model, data] of rowsOf(mark)) await db[model].create({ data: model === 'project' && space ? { ...data, spaceId: space.id } : data })
+      console.log(`Seeded the rows of ${mark}.`)
     } else if (mode === 'check') {
       const problems = []
       for (const mark of marks) {

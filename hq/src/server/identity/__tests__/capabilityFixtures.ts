@@ -7,7 +7,7 @@
  */
 import type { LocationRef } from '@agenthix/core'
 import { prisma } from '../../../test/db'
-import { createTestTask } from '../../../test/factories'
+import { createProject, createTestTask } from '../../../test/factories'
 
 export const agent = { id: 'a1', allowedTools: [{ name: 'read_file', state: 'always' }], allowedBashPatterns: null, approval: 'deferred' }
 export const chatSession = {
@@ -26,7 +26,7 @@ export async function seedOrganisation() {
   const site1 = await site('site-1', true)
   await prisma.user.create({ data: { id: 'u1' } })
   await prisma.userStoragePlacement.create({ data: { userId: 'u1', siteId: site1.id } })
-  await prisma.project.create({ data: { id: 'p1', name: 'P1', key: 'P1', executionSiteId: site1.id } })
+  await createProject({ id: 'p1', name: 'P1', key: 'P1', executionSiteId: site1.id })
   await createTestTask({ data: { id: 't1', title: 't', projectId: 'p1', number: 1, onBehalfOfUserId: 'u1' } })
   await prisma.workspacePlacement.create({ data: { workspaceId: 'w1', siteId: site1.id } })
   await prisma.agent.create({ data: { id: 'a1', name: 'Agent', handle: 'a1', allowedTools: agent.allowedTools, approval: 'deferred' } })
@@ -40,16 +40,14 @@ export async function seedOrganisation() {
 export async function seedPersonalProject(userId: string, siteRowId: string) {
   await prisma.user.upsert({ where: { id: userId }, create: { id: userId }, update: {} })
   await prisma.userStoragePlacement.upsert({ where: { userId }, create: { userId, siteId: siteRowId }, update: { siteId: siteRowId } })
-  await prisma.project.create({ data: { id: 'p-mine', name: 'Mine', key: 'MINE', personalOwnerId: userId, personalSpace: true, accessLevel: 'PRIVATE' } })
+  await createProject({ id: 'p-mine', name: 'Mine', key: 'MINE', personalOwnerId: userId, personalSpace: true, accessLevel: 'PRIVATE', executionSiteId: null })
   await createTestTask({ data: { id: 't-mine', title: 't', projectId: 'p-mine', number: 1, onBehalfOfUserId: userId } })
 }
 
 /** Another of a person's personal projects, with storage of its own on `siteId`, and one task. */
 export async function seedSidePersonalProject(userId: string, siteRowId: string) {
   await prisma.user.upsert({ where: { id: userId }, create: { id: userId }, update: {} })
-  await prisma.project.create({
-    data: { id: 'p-side', name: 'Side', key: 'SIDE', personalOwnerId: userId, accessLevel: 'PRIVATE', executionSiteId: siteRowId },
-  })
+  await createProject({ id: 'p-side', name: 'Side', key: 'SIDE', personalOwnerId: userId, accessLevel: 'PRIVATE', executionSiteId: siteRowId })
   await createTestTask({ data: { id: 't-side', title: 't', projectId: 'p-side', number: 1, onBehalfOfUserId: userId } })
 }
 

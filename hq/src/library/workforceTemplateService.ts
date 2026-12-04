@@ -127,8 +127,12 @@ export type ApplyResult = {
   missingSkills: string[]
 }
 
-/** Applies a team template named by its asset id, identity or name. */
-export async function applyTeamTemplate(ref: unknown, selections: ApplicationSelections, createdById: string | null): Promise<ApplyResult> {
+/**
+ * Applies a team template named by its asset id, identity or name. Its projects go in `spaceId`, a team space the
+ * caller has already let this person create projects in, else General (spaces spec S26a), and on `executionSiteId`,
+ * the space's default site, else hq's default.
+ */
+export async function applyTeamTemplate(ref: unknown, selections: ApplicationSelections, createdById: string | null, opts: { spaceId?: string; executionSiteId?: string } = {}): Promise<ApplyResult> {
   const read = await findTeamTemplate(ref)
   if (!read) throw new HttpError(404, `Team template '${String(ref).slice(0, 100)}' not found`)
   // Checked before anything is installed: a handle the agents can't take refuses the whole template.
@@ -142,7 +146,7 @@ export async function applyTeamTemplate(ref: unknown, selections: ApplicationSel
     throw new HttpError(409, `These handles cannot be used: ${named.join(', ')}. Choose others. Nothing was changed.`)
   }
   await installCarriedSkills(prisma, read.template, read.files, createdById)
-  return applyTemplate(read, selections, createdById)
+  return applyTemplate(read, selections, createdById, opts)
 }
 
 /**
@@ -153,7 +157,7 @@ export async function applyTeamTemplate(ref: unknown, selections: ApplicationSel
  * order through the delete helpers, which clean up both the row and its storage. Cleanup is best-effort: a failure
  * mid-rollback is swallowed so the original error still surfaces.
  */
-async function applyTemplate({ template, files, file }: Read, selections: ApplicationSelections, createdById: string | null): Promise<ApplyResult> {
+async function applyTemplate({ template, files, file }: Read, selections: ApplicationSelections, createdById: string | null, { spaceId, executionSiteId: siteId }: { spaceId?: string; executionSiteId?: string }): Promise<ApplyResult> {
   const versionId = template.currentVersion.id
   const fromImage = template.currentVersion.source === 'BUILT_IN'
   const agentIdByResolvedHandle: Record<string, string> = {}
@@ -171,7 +175,7 @@ async function applyTemplate({ template, files, file }: Read, selections: Applic
   }
 
   // Resolved before anything is written: with no site connected, a template that includes projects is refused whole.
-  const executionSiteId = selections.projects.some(p => p.include) ? await requireDefaultExecutionSiteId() : undefined
+  const executionSiteId = selections.projects.some(p => p.include) ? siteId ?? await requireDefaultExecutionSiteId() : undefined
 
   try {
     for (const teamSel of selections.teams) {
@@ -213,7 +217,7 @@ async function applyTemplate({ template, files, file }: Read, selections: Applic
       const spec = file.projects.find(p => p.name === projectSel.name)
       if (!projectSel.include || !spec) continue
       const defaultAgentId = projectSel.defaultAgentHandle ? agentIdByResolvedHandle[projectSel.defaultAgentHandle] : undefined
-      const project = await createProject({ name: spec.name, description: spec.description || undefined, defaultAgentId, executionSiteId, createdByUserId: createdById ?? undefined })
+      const project = await createProject({ name: spec.name, description: spec.description || undefined, defaultAgentId, executionSiteId, createdByUserId: createdById ?? undefined, space: spaceId ? { id: spaceId } : 'general', accessLevel: 'PRIVATE' })
       created.projects.push(project.id)
       // Its types and fields go with the project, so they need no undo entry of their own.
       if (spec.types.length + spec.fields.length > 0) {

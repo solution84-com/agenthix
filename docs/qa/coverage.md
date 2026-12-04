@@ -1,7 +1,7 @@
 ---
 name: User-journey coverage map
 description: For each kind of person who uses Agenthix, the journeys that matter to them, what "works" means, which scenarios cover each, and whether a test backs them. Written from users' expectations, not from the code.
-updated: 2026-11-29
+updated: 2026-12-04
 ---
 
 # User-journey coverage map
@@ -358,6 +358,19 @@ Whoever can use Docker on a machine Agenthix runs on, typing `agenthix` commands
 | **MCH-17** Have hq's relay start with hq | Important | hq's compose set runs the relay beside hq with a secret the install makes, publishing nothing of its own, from the image whose signature was checked. (Added 2026-10-27.) | SC-1524, SC-1594, SC-1595 | 3 of 3 | Covered by a scenario and a test |
 
 Some of these scenarios are also asserted by container tests (`npm run test:container` in `host/`), which need Docker and the built image; each scenario has at least one unit test too.
+
+### Journeys added at the close of *spaces*
+
+These are not yet counted in the summary below, and no test carries an `@SC` tag for them yet; the full audit before the next release counts them.
+
+| Journey | Weight | What "works" means | Scenarios | Tests cite | Status |
+|---|---|---|---|---|---|
+| **OPR-76** Find my way by space | Important | I reach Your space, every team space and its projects from the rail, the switcher, the path and Find a project, and see only what my standing in each allows. | SC-2297, SC-2298, SC-2299, SC-2301, SC-2302, SC-2321 | 0 of 6 | Scenario only (no automated test) |
+| **OPR-77** Rely on a space naming nothing I may not see | Critical | A private project I am not in is never named or counted to me, a space role gives nothing inside a project, and no one reads another person's space. | SC-2297, SC-2299, SC-2300, SC-2312 | 0 of 4 | Scenario only (no automated test) |
+| **OPR-78** Choose who can find a project | Important | I make a project private, open to its space or open to the organisation, and only the people that level names can see it and join it. | SC-2311, SC-2312, SC-2313 | 0 of 3 | Scenario only (no automated test) |
+| **OPR-79** Close a finished project and reopen it | Critical | A closed project is read-only for everyone, kept whole and shown folded, and Reopen brings it back. | SC-2314, SC-2315, SC-2316 | 0 of 3 | Scenario only (no automated test) |
+| **ADM-36** Make and run a team space | Important | I make a space, appoint its admins, and its admins add people and make its projects; a space always keeps an admin. | SC-2303, SC-2304, SC-2305, SC-2306, SC-2307, SC-2308, SC-2309, SC-2310, SC-2322, SC-2323, SC-2324 | 0 of 11 | Scenario only (no automated test) |
+| **ADM-37** Move a project, take one over, and remove a person who ran one | Critical | I move a project between spaces, see that every project exists, take one over in the open, and remove a person whatever they ran, with each take-over recorded and its members told. | SC-2317, SC-2318, SC-2319, SC-2320 | 0 of 4 | Scenario only (no automated test) |
 
 ## Summary
 

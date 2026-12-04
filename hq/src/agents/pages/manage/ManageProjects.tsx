@@ -89,7 +89,7 @@ export function ManageProjects({ agentId, usage }: { agentId: string; usage: Age
         </div>
       )}
       {data && data.personalSpaces > 0 && (
-        <p className="mt-2 text-small text-text-muted">And in {data.personalSpaces} {data.personalSpaces === 1 ? 'person\'s' : 'people\'s'} own spaces.</p>
+        <p className="mt-2 text-small text-text-muted">And in your own space.</p>
       )}
     </section>
   )

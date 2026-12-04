@@ -3,7 +3,7 @@
  */
 import { HttpError, prisma } from 'wasp/server'
 import {
-  LocationFileError, type AttachmentCopyResult, type LocationRef, type LocationUploadFileResult,
+  ATTACHMENT_COPY_TOOL, LocationFileError, type AttachmentCopyResult, type LocationRef, type LocationUploadFileResult,
 } from '@agenthix/core'
 import { assertLocationAccess } from '../../storage/locationAccess'
 import { SiteUnreachableError } from '../../storage/workspaceStore'
@@ -11,6 +11,7 @@ import { readConversationFile } from '../../storage/conversationStore'
 import { uploadFileOnSite } from '../../storage/placeUpload'
 import { runOfCapability } from '../../server/controlplane/capabilityRun'
 import type { CallerContext } from '../../server/controlplane/types'
+import { requireRunPersonWorks } from '../../server/controlplane/runStanding'
 import { requireConversationReader } from '../readingRule'
 import { parsePlace } from '../sourcePlaces'
 import { attachmentCopyWith, type AgentCopyDeps } from './agentCopy'
@@ -91,6 +92,7 @@ export const agentCopyDeps: AgentCopyDeps = {
   reads: (conversationId, userId) => requireConversationReader(conversationId, userId).then(() => true, () => false),
 }
 
-export function attachmentCopyOp(ctx: CallerContext, args: { id?: unknown; to?: unknown; runId?: string }): Promise<AttachmentCopyResult> {
+export async function attachmentCopyOp(ctx: CallerContext, args: { id?: unknown; to?: unknown; runId?: string }): Promise<AttachmentCopyResult> {
+  if (ctx.kind === 'run') await requireRunPersonWorks(ctx, ATTACHMENT_COPY_TOOL)
   return attachmentCopyWith(ctx, args, agentCopyDeps)
 }

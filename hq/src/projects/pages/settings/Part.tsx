@@ -13,14 +13,17 @@ export function Section({ title, children }: { title: string; children: ReactNod
   )
 }
 
-/** A labelled part with the save mark beside its label and a hint under it. */
-export function Part({ label, htmlFor, save, hint, children }: {
-  label: string; htmlFor?: string; save?: PartSave; hint?: ReactNode; children: ReactNode
+/**
+ * A labelled part with the save mark beside its label and a hint under it. `labelHidden` where the section's heading
+ * already says it, so a label is not said twice: it is then read out only.
+ */
+export function Part({ label, htmlFor, save, hint, labelHidden = false, children }: {
+  label: string; htmlFor?: string; save?: PartSave; hint?: ReactNode; labelHidden?: boolean; children: ReactNode
 }) {
   return (
     <div className="space-y-1.5">
-      <div className="flex items-baseline justify-between gap-3">
-        <label htmlFor={htmlFor} className="text-small text-text-secondary">{label}</label>
+      <div className={`flex items-baseline gap-3 ${labelHidden ? 'justify-end' : 'justify-between'}`}>
+        <label htmlFor={htmlFor} className={labelHidden ? 'sr-only' : 'text-small text-text-secondary'}>{label}</label>
         {save && <SaveMark save={save} />}
       </div>
       {children}

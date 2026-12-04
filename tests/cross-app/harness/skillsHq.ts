@@ -4,7 +4,7 @@
 // session a conversation turn is sent into (a session row, as 10-propose-skill makes one).
 import { randomUUID } from 'node:crypto'
 import { HQ_URL } from './env'
-import { hqDb, siteDb } from './db'
+import { generalSpaceId, hqDb, siteDb } from './db'
 import { op, until } from './hqApi'
 
 const TERMINAL = new Set(['COMPLETED', 'FAILED', 'CANCELLED'])
@@ -105,7 +105,7 @@ export async function taskRun(token: string, input: { agentId: string; projectId
 
 /** A project hq holds on its own default site, with `userIds` as members besides its maker. */
 export async function project(token: string, name: string, userIds: string[] = []): Promise<string> {
-  const made = await call('create-project', { name }, token)
+  const made = await call('create-project', { name, spaceId: await generalSpaceId() }, token)
   for (const userId of userIds) await hqDb.projectMember.create({ data: { projectId: made.id, userId, role: 'MEMBER' } })
   return made.id
 }

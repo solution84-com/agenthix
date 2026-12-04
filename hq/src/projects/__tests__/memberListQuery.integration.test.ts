@@ -47,6 +47,15 @@ const list = (projectId: string, user: { id: string }, args: Record<string, unkn
   getProjectMemberList({ projectId, ...args } as any, as(user))
 
 describe('getProjectMemberList', () => {
+  it('offers no one, its admins included, people or agents to change while the project is closed (spaces spec S18) @SC-2315', async () => {
+    const p = await project()
+    await prisma.project.update({ where: { id: p.project.id }, data: { closedAt: new Date(), closedById: p.projectAdmin.id } })
+    const view = await list(p.project.id, p.projectAdmin)
+    expect(view.canManagePeople).toBe(false)
+    expect(view.canAssignAgents).toBe(false)
+    expect(view.totals.everyone).toBe(7)
+  })
+
   it('merges people, agents and teams into one list, each saying where it comes from', async () => {
     const p = await project()
     const view = await list(p.project.id, p.projectAdmin)

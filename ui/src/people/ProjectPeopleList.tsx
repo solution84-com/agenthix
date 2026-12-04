@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { NowLabel } from '../agents/ProjectAgentParts'
 import { TASK_BUTTON } from '../tasks/TasksToolParts'
-import { personStatusLine, projectRoleLabel } from './personLines'
+import { personStatusLine, projectRoleLabel, PROJECT_ACCESS_LABEL } from './personLines'
 import type { ProjectPersonRowData, RenderPersonAvatar } from './types'
 
 /** One button whose ::after covers the whole row, so the row is the tap target; a picture's profile trigger sits above it. */
@@ -14,7 +14,7 @@ export const ROW_BUTTON = [
 export interface ProjectPeopleListProps {
   people: ProjectPersonRowData[]
   meId: string
-  accessLevel: 'OPEN' | 'PRIVATE'
+  accessLevel: 'OPEN' | 'PRIVATE' | 'SPACE'
   now: Date
   renderAvatar: RenderPersonAvatar
   /** Wraps a picture so a click opens the person's profile card. */
@@ -39,7 +39,7 @@ export function ProjectPeopleList({ people, meId, accessLevel, now, renderAvatar
       {!hideHeader && (
         <div className="flex items-center justify-between gap-2 px-4 pt-4">
           <p className="text-small text-text-muted">
-            {accessLevel === 'OPEN' ? 'Open project' : 'Private project'} · {people.length} {people.length === 1 ? 'person' : 'people'}
+            {PROJECT_ACCESS_LABEL[accessLevel]} · {people.length} {people.length === 1 ? 'person' : 'people'}
           </p>
           {onAdd && <button type="button" className={TASK_BUTTON} onClick={onAdd}>＋ Add</button>}
         </div>

@@ -88,6 +88,16 @@ describe('getProjectPreview @SC-590', () => {
     expect(wire).not.toContain(task.id)
   })
 
+  it('tells a non-member a closed project is closed, and offers no Join @SC-2316', async () => {
+    const { project } = await openWithPeople(1)
+    const closedAt = new Date('2026-12-01T10:00:00.000Z')
+    await prisma.project.update({ where: { id: project.id }, data: { closedAt } })
+
+    const preview = await getProjectPreview({ projectId: project.id }, as(await createUser()))
+
+    expect(preview).toMatchObject({ isMember: false, canJoin: false, project: { closedAt } })
+  })
+
   it('is found by key as well as id', async () => {
     const { project } = await openWithPeople(1)
     const preview = await getProjectPreview({ key: project.key }, as(await createUser()))

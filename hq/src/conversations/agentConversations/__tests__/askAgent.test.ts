@@ -65,7 +65,7 @@ const h = vi.hoisted(() => {
 vi.mock('wasp/server', () => ({ prisma: h.prisma }))
 vi.mock('../../../server/controlplane/runOnBehalfOf', () => ({ personOfRun: async () => 'mia' }))
 vi.mock('../../../server/controlplane/capabilityRun', () => ({ runOfCapability: async (_c: unknown, runId: string) => (runId === 'run-1' ? { id: 'run-1' } : null) }))
-vi.mock('../../members/placeAccess', () => ({ canAccessPlace: async (place: string) => h.state.access.has(place) }))
+vi.mock('../../../projects/taskOnBehalfOf', () => ({ personMayWorkInProject: async (projectId: string) => h.state.access.has(`project:${projectId}`) }))
 vi.mock('../../store/messages', () => ({ appendMessage: async (input: unknown) => { h.state.written.push(input); return { message: { id: 'q1' } } } }))
 vi.mock('../../../projects/taskStateService', () => ({ createTaskComment: async (c: unknown) => { h.state.comments.push(c) } }))
 vi.mock('../answeringSite', () => ({

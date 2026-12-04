@@ -13,15 +13,19 @@
  *  - **Reactivate** restores the same account. Projects are not restored.
  *  - **Erase**, only after Remove, is `erasePerson.ts`.
  *
- * The last-admin rule applies to Remove as it did to deleting an account.
+ * Remove is never refused for a project it would leave without an admin: the org admin removing them becomes each
+ * one's next admin by a take-over, in the same act (`removalHandover.ts`; spaces spec S9d). They leave every space too.
  */
 import { HttpError, prisma } from 'wasp/server'
 import { MEMBERSHIP_METHODS } from '@agenthix/core'
 import { requireRole } from '../server/identity/requireRole'
-import { projectsLeftWithoutAnAdmin } from '../projects/membership'
+import { checkNextAdmins, handOnIn, requireEveryProjectHasAnAdmin, type NextAdminChoice } from './removalHandover'
+import { notificationsChanged } from '../server/personEvents'
+import { partsMayHaveChanged } from '../server/partsChanged'
 import { heldInstructionRows, deliverHeldInstructionsTo } from '../sites/heldInstructions'
 import { sitesForPerson } from '../sites/membershipEnding'
 import { blockTasksForLostAccess } from '../projects/lossOfAccess'
+import { openToFilter } from '../projects/openTo'
 import { parseDestinationsByProject, type OpenTasksDestination, type ProjectDestination } from '../projects/openTasksDestination'
 import { checkOpenTasksDestination, handOverOpenTasks, openTaskCountsOf } from '../projects/openTaskHandover'
 import { OWN_CONVERSATION_HOMES } from './erasePerson'
@@ -42,6 +46,11 @@ export type RemovePersonArgs = {
    * done on their behalf. Every such project needs a choice; none is assumed.
    */
   openTasks?: ProjectDestination[]
+  /**
+   * Optional confirmations that the acting org admin becomes the next admin of a project they are the last admin of,
+   * which happens for every such project whether confirmed or not. Naming anyone else is refused.
+   */
+  nextAdmins?: NextAdminChoice[]
 }
 
 export type RemovePersonResult = { ok: true; moved: number; waiting: number }
@@ -65,15 +74,6 @@ async function plannedDestinations(
   actorId: string,
   openTasks: ProjectDestination[] | undefined,
 ): Promise<Map<string, OpenTasksDestination>> {
-  const orphaned = await projectsLeftWithoutAnAdmin(userId)
-  if (orphaned.length > 0) {
-    const named = orphaned.map(p => `${p.name} (${p.key})`).join(', ')
-    throw new HttpError(
-      400,
-      `Removing this person would leave ${orphaned.length === 1 ? 'a project' : 'these projects'} ` +
-        `without an admin: ${named}. Appoint another admin first.`,
-    )
-  }
   let chosen: Map<string, OpenTasksDestination>
   try {
     chosen = parseDestinationsByProject(openTasks)
@@ -83,7 +83,7 @@ async function plannedDestinations(
   const memberOf = await prisma.projectMember.findMany({
     where: {
       userId,
-      project: { personalOwnerId: null, OR: [{ accessLevel: 'OPEN' }, { members: { some: { userId: actorId } } }] },
+      project: { personalOwnerId: null, OR: [openToFilter(actorId), { members: { some: { userId: actorId } } }] },
     },
     select: { project: { select: { id: true, name: true } } },
   })
@@ -104,10 +104,12 @@ export const removePerson = async (args: RemovePersonArgs, context: Ctx): Promis
   const person = await requireOtherPerson(context, args.userId, 'Removing a person')
   if (person.deactivatedAt) throw new HttpError(400, 'This person has already left')
   const { userId } = args
+  await checkNextAdmins(userId, context.user!.id, args.nextAdmins)
   const destinations = await plannedDestinations(userId, context.user!.id, args.openTasks)
 
   const instructSites = await sitesForPerson()
   const now = new Date()
+  let handedOn: { projectIds: string[]; told: string[] } = { projectIds: [], told: [] }
   const left = await prisma.$transaction(async (tx) => {
     // They leave every conversation other people are in, its admin and space home passing on in this same step
     // (adr-0209); only the conversations nobody else is in close.
@@ -116,8 +118,13 @@ export const removePerson = async (args: RemovePersonArgs, context: Ctx): Promis
     await tx.session.deleteMany({ where: { auth: { userId } } })
     await tx.mobileAuthToken.deleteMany({ where: { userId } })
     await tx.personConnection.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: now } })
+    // The org admin takes over each project they were the last admin of, before their memberships end.
+    handedOn = await handOnIn(tx, userId, context.user!.id)
     // Their own project stays theirs, for Reactivate; every other membership ends.
     await tx.projectMember.deleteMany({ where: { userId, project: { personalOwnerId: null } } })
+    await requireEveryProjectHasAnAdmin(tx, handedOn.projectIds)
+    // They leave every space as they leave every project; their own space stays, as their own project does.
+    await tx.spaceMember.deleteMany({ where: { userId } })
     // Out of their teams too, or the next change to a team would write them back into its projects (adr-0103).
     await tx.teamPerson.deleteMany({ where: { userId } })
     // Their Library maintainer role ends with them; the history still names them by id (skills spec part 2).
@@ -135,6 +142,9 @@ export const removePerson = async (args: RemovePersonArgs, context: Ctx): Promis
     return changes
   }, { timeout: LEAVING_TIMEOUT_MS })
   void deliverHeldInstructionsTo(instructSites)
+  if (handedOn.told.length > 0) notificationsChanged(handedOn.told)
+  // The org admin may now read more of their conversations' parts.
+  if (handedOn.projectIds.length > 0) partsMayHaveChanged([context.user!.id])
   // Their sign-ins are gone; so are the screens they still have open, and every room those were in.
   void disconnectPerson(userId)
   // Their work in the conversations they left stops, recorded under the admin who removed them; the room sweep asks

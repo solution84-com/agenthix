@@ -32,7 +32,8 @@ const LOST_RUN_REASON = 'No word of its end came from its site; it is taken as e
 /** Claims every routine that is due and fires it. Returns how many fired (a skipped firing counts). */
 export async function fireRoutinesDue(now: Date): Promise<number> {
   const due = await prisma.routine.findMany({
-    where: { enabled: true, nextDueAt: { lte: dueBy(now) } },
+    // Nothing fires in a closed project (spaces spec S18); Close switched its routines off, and this holds even if not.
+    where: { enabled: true, nextDueAt: { lte: dueBy(now) }, project: { closedAt: null } },
     orderBy: { nextDueAt: 'asc' },
     select: { id: true, nextDueAt: true, cron: true, timezone: true },
     take: 200,

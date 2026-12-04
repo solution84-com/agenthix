@@ -5,6 +5,7 @@ import { ProjectDrawer } from '../../shared/components/sidebar/ProjectDrawer'
 import type { PlaceNav } from '../../shared/layouts/placeNavTypes'
 import type { PhoneAction } from '../../shared/layouts/phoneActions'
 import type { PlaceDrill } from '../placeCrumb'
+import { spaceSectionLabel } from '../../shared/components/sidebar/spaceNav'
 
 /**
  * Below `lg`, inside a place: on a project's or your space's section ☰ (the app's menu), and ‹ Back on a view opened
@@ -25,7 +26,9 @@ export function PlaceDrillMobileHeader({ nav, backHref, title, add }: {
   const { pathname, search } = useLocation()
   useEffect(() => { setOpen(false) }, [pathname, search])
 
-  const section = nav.sections.find((s) => s.id === nav.current)?.label ?? 'Overview'
+  // A space's menu still being read has no rows yet: its section is named from the address.
+  const section = nav.sections.find((s) => s.id === nav.current)?.label
+    ?? (nav.kind === 'spaceGroup' ? spaceSectionLabel(nav.current) : undefined) ?? 'Overview'
   const leading = nav.kind !== 'agent' && !title ? <MenuButton /> : <BackButton to={backHref} />
   const actions = useMemo<PhoneAction[]>(() => (add ? [{ label: add.label, onSelect: add.onClick }] : []), [add])
 

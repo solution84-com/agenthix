@@ -76,7 +76,7 @@ describe("an agent's assignments, for organisation admins @SC-582", () => {
     expect(view.privateProjects).toBe(0)
   })
 
-  it("counts a private project the admin is not on without naming it or its narrowing, and never a person's own space", async () => {
+  it("counts a private project the admin is not on without naming it or its narrowing, and never another person's own project (SR4)", async () => {
     const orgAdmin = await createUserWithRole('ADMIN')
     const agent = await createAgent()
     const secret = await createProject({ name: 'Private one', key: 'HIDDENKEY', accessLevel: 'PRIVATE' })
@@ -89,7 +89,11 @@ describe("an agent's assignments, for organisation admins @SC-582", () => {
 
     expect(view.assignments).toEqual([])
     expect(view.privateProjects).toBe(1)
-    expect(view.personalSpaces).toBe(1)
+    expect(view.personalSpaces).toBe(0)
+    // The admin's own personal project is theirs to count.
+    const own = await createProject({ personalOwnerId: orgAdmin.id, accessLevel: 'PRIVATE' })
+    await prisma.projectAgent.create({ data: { projectId: own.id, agentId: agent.id } })
+    expect((await getAgentAssignments({ agentId: agent.id }, as(orgAdmin))).personalSpaces).toBe(1)
     const text = JSON.stringify(view)
     expect(text).not.toContain(secret.id)
     expect(text).not.toContain('Private one')

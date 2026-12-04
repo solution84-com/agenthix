@@ -33,9 +33,6 @@ export function TeamWorksIn({ team }: { team: TeamDetail }) {
           )
         })}
       </div>
-      {team.privateProjects > 0 && (
-        <p className="mt-2 text-small text-text-muted">And {team.privateProjects} private {team.privateProjects === 1 ? 'project' : 'projects'} you are not in.</p>
-      )}
     </>
   )
 }

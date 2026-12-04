@@ -164,10 +164,16 @@ export const CONTROL_PLANE_TOOLS: ControlPlaneTool[] = [
   {
     name: 'create_project',
     area: 'organisation',
+    description:
+      'Create a project in a team space, General unless another is named, for the person you act for. Only that ' +
+      "space's admins create its projects; refused otherwise, naming who to ask. They become its first admin. " +
+      'It starts Private, found only by those added to it, unless you pass access: SPACE for open to the space or OPEN for open to the organisation.',
     schema: {
       name: z.string().describe('Its name'),
       description: z.string().optional().describe('What it is'),
       defaultAgentId: z.string().optional().describe('The agent its tasks get by default, by id'),
+      spaceId: z.string().optional().describe('The team space it goes in, by id; General when left out'),
+      access: z.enum(['PRIVATE', 'SPACE', 'OPEN']).optional().describe('Who may find it: PRIVATE (default), SPACE (open to its space) or OPEN (open to the organisation)'),
       createdBy: z.string().optional(),
     },
   },

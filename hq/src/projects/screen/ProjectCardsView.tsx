@@ -1,18 +1,18 @@
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { FolderKanban, X } from 'lucide-react'
-import { FilterSelect } from '@agenthix/ui/primitives'
-import { ProjectCard } from '@agenthix/ui/projects'
-import { useQuery, useAction, getPins, joinProject } from 'wasp/client/operations'
-import { PinButton } from '../../pins/components/PinButton'
+import type { ProjectAccessLevel } from '@agenthix/core'
+import { FilterSelect, FOCUS_RING } from '@agenthix/ui/primitives'
+import { useQuery, getPins } from 'wasp/client/operations'
 import { pinnedProjectIds, splitPinned, type PinRef } from '../../shared/components/sidebar/projectChoices'
 import { EmptyState } from '../../shared/components/ui/EmptyState'
-import { useAttention } from '../../shared/components/AttentionDialog'
 import type { ProjectCardLine } from '../projectCardQueries'
 import { CARD_GRID, PinnedProjects } from './PinnedProjects'
 import { ListControls } from './ListControls'
-import { byLatestActivity, cardCounts, noMatchLine, PIN_SAYS } from './projectList'
-import { pressFailureWords } from '../../shared/failureWords'
+import { byLatestActivity, noMatchLine } from './projectList'
+import { groupBySpace, groupHref, groupTitle, type GroupSpace } from './projectGroups'
+import { ClosedFold } from './ClosedFold'
+import { useProjectCard } from './useProjectCard'
 
 type Named = { id: string; name: string }
 
@@ -27,19 +27,26 @@ export interface ProjectRow {
   executionSiteId: string | null
   /** Set on a personal project: the person's own, in the list under *Your personal projects*. */
   personalOwnerId: string | null
-  /** Your space, which is Chat and has its own entry in the navigation. */
+  /** The person's Personal project, behind Your space: listed in the Your space group as Your space › Projects lists it. */
   personalSpace?: boolean
+  accessLevel?: ProjectAccessLevel
+  startsOn?: string | Date | null
+  finishesOn?: string | Date | null
   isMember: boolean
   myRole: 'ADMIN' | 'MEMBER' | 'VIEWER' | null
   updatedAt?: string | Date
+  /** Set while it is closed: folded under Closed (spaces screens N22). */
+  closedAt?: string | Date | null
 }
 
 /**
  * The Projects page: a card for each project the person can see, filtered by product and programme. Their pinned
- * projects lead, then theirs by latest activity, then the open projects they are not in, under *Other projects you
- * can join*, each with *Join*.
+ * projects lead; then, grouped by space (spaces screens N22), Your space, the spaces they work in and the spaces
+ * where they may only join, each with theirs by latest activity, then those they may join, each with *Join*, and its
+ * closed projects folded away. Until the spaces are read the cards are not grouped: theirs, then *Other projects
+ * you can join*.
  */
-export function ProjectCardsView({ projects, products, programs, lineOf, isLoading, failure }: {
+export function ProjectCardsView({ projects, products, programs, lineOf, isLoading, failure, spaceOf }: {
   projects: ProjectRow[]
   products: Named[]
   programs: Named[]
@@ -47,61 +54,32 @@ export function ProjectCardsView({ projects, products, programs, lineOf, isLoadi
   isLoading: boolean
   /** The list could not be read and nothing is held: said in place of the cards, never "No projects yet". */
   failure?: ReactNode
+  /** Each project's space, once read; without it the cards are drawn ungrouped. */
+  spaceOf?: ReadonlyMap<string, GroupSpace>
 }) {
   const [productId, setProductId] = useState('')
   const [programId, setProgramId] = useState('')
   const [search, setSearch] = useState('')
-  const [joiningId, setJoiningId] = useState<string | null>(null)
   const { data: pinData } = useQuery(getPins)
-  const join = useAction(joinProject)
-  const attention = useAttention()
+  const projectCard = useProjectCard(lineOf)
   const pins = (pinData ?? []) as PinRef[]
 
   const shown = projects.filter(p => {
-    if (p.personalSpace) return false
     if (productId && p.productId !== productId) return false
     if (programId && p.programId !== programId) return false
     if (search.trim() && !`${p.name} ${p.description ?? ''}`.toLowerCase().includes(search.trim().toLowerCase())) return false
     return true
   })
   const ordered = byLatestActivity(shown, lineOf)
-  const { pinned, rest } = splitPinned(ordered.filter(p => p.isMember), pinnedProjectIds(pins))
+  const { pinned, rest } = splitPinned(ordered.filter(p => p.isMember && !p.closedAt), pinnedProjectIds(pins))
+  const pinnedIds = new Set(pinned.map(p => p.id))
   const personal = rest.filter(p => p.personalOwnerId)
   const organisation = rest.filter(p => !p.personalOwnerId)
-  const joinable = ordered.filter(p => !p.isMember)
+  const joinable = ordered.filter(p => !p.isMember && !p.closedAt)
+  const closed = ordered.filter(p => p.closedAt)
+  const groups = spaceOf ? groupBySpace(ordered.filter(p => !pinnedIds.has(p.id)), spaceOf) : null
 
-  const joinIt = async (project: ProjectRow) => {
-    setJoiningId(project.id)
-    try {
-      await join({ projectId: project.id })
-    } catch (err) {
-      attention.show({ title: `You did not join ${project.name}`, text: pressFailureWords(err, 'HQ did not add you.'), retry: () => void joinIt(project) })
-    } finally {
-      setJoiningId(null)
-    }
-  }
-
-  const card = (project: ProjectRow) => (
-    <div key={project.id} className="relative h-full">
-      {project.personalOwnerId && (
-        <span className="pointer-events-none absolute right-12 top-3 z-10 rounded-full bg-chip px-2 py-0.5 text-micro text-text-secondary">Only you</span>
-      )}
-      {project.isMember && <PinButton kind="PROJECT" itemId={project.id} says={PIN_SAYS} className="absolute right-2 top-2 z-10" />}
-      <ProjectCard
-        as={Link}
-        to={`/projects/${project.key}`}
-        project={{
-          id: project.id,
-          name: project.name,
-          description: project.description,
-          counts: cardCounts(lineOf.get(project.id), project.isMember),
-          notJoined: !project.isMember,
-          onJoin: () => void joinIt(project),
-          joining: joiningId === project.id,
-        }}
-      />
-    </div>
-  )
+  const card = (project: ProjectRow) => projectCard.card(project)
   const product = products.find(p => p.id === productId)
   const program = programs.find(p => p.id === programId)
 
@@ -138,35 +116,60 @@ export function ProjectCardsView({ projects, products, programs, lineOf, isLoadi
         failure
       ) : isLoading ? (
         <div className="text-body text-text-muted">Loading…</div>
-      ) : !projects.some(p => !p.personalSpace) ? (
+      ) : projects.length === 0 ? (
         <EmptyState icon={FolderKanban} title="No projects yet" hint="New project makes the first one." />
       ) : !shown.length ? (
         <div className="text-body text-text-muted">{noMatchLine(search, [product?.name, program?.name])}</div>
       ) : (
         <div className="space-y-6">
           {pinned.length > 0 && <PinnedProjects projects={pinned} pins={pins} card={card} />}
-          {personal.length > 0 && (
-            <section aria-labelledby="personal-projects-heading">
-              <h2 id="personal-projects-heading" className="text-body font-medium text-text-primary">Your personal projects</h2>
-              <p className="mb-2 text-small text-text-muted">Only you see these.</p>
-              <div className={CARD_GRID}>{personal.map(card)}</div>
-            </section>
-          )}
-          {organisation.length > 0 && (
-            <section aria-label="Projects">
-              {(personal.length > 0 || pinned.length > 0) && <h2 className="mb-2 text-body font-medium text-text-primary">Your projects</h2>}
-              <div className={CARD_GRID}>{organisation.map(card)}</div>
-            </section>
-          )}
-          {joinable.length > 0 && (
-            <section aria-labelledby="joinable-projects-heading">
-              <h2 id="joinable-projects-heading" className="mb-2 text-body font-medium text-text-primary">Other projects you can join · {joinable.length}</h2>
-              <div className={CARD_GRID}>{joinable.map(card)}</div>
-            </section>
+          {groups ? groups.map(g => {
+            const href = groupHref(g.space)
+            const title = groupTitle(g.space)
+            const headingId = `space-group-${g.space?.id ?? 'none'}`
+            return (
+              <section key={g.space?.id ?? 'none'} aria-labelledby={headingId} className="space-y-2">
+                <h2 id={headingId} className="text-body font-medium text-text-primary">
+                  {href ? <Link to={href} className={`rounded hover:underline ${FOCUS_RING}`}>{title}</Link> : title}
+                </h2>
+                {g.space?.kind === 'PERSON' && <p className="-mt-1 text-small text-text-muted">Only you see these.</p>}
+                {g.mine.length > 0 && <div className={CARD_GRID}>{g.mine.map(card)}</div>}
+                {g.joinable.length > 0 && (
+                  <>
+                    <h3 className="text-small text-text-secondary">You can join · {g.joinable.length}</h3>
+                    <div className={CARD_GRID}>{g.joinable.map(card)}</div>
+                  </>
+                )}
+                {g.closed.length > 0 && <ClosedFold count={g.closed.length}><div className={CARD_GRID}>{g.closed.map(card)}</div></ClosedFold>}
+              </section>
+            )
+          }) : (
+            <>
+              {personal.length > 0 && (
+                <section aria-labelledby="personal-projects-heading">
+                  <h2 id="personal-projects-heading" className="text-body font-medium text-text-primary">Your personal projects</h2>
+                  <p className="mb-2 text-small text-text-muted">Only you see these.</p>
+                  <div className={CARD_GRID}>{personal.map(card)}</div>
+                </section>
+              )}
+              {organisation.length > 0 && (
+                <section aria-label="Projects">
+                  {(personal.length > 0 || pinned.length > 0) && <h2 className="mb-2 text-body font-medium text-text-primary">Your projects</h2>}
+                  <div className={CARD_GRID}>{organisation.map(card)}</div>
+                </section>
+              )}
+              {joinable.length > 0 && (
+                <section aria-labelledby="joinable-projects-heading">
+                  <h2 id="joinable-projects-heading" className="mb-2 text-body font-medium text-text-primary">Other projects you can join · {joinable.length}</h2>
+                  <div className={CARD_GRID}>{joinable.map(card)}</div>
+                </section>
+              )}
+              {closed.length > 0 && <ClosedFold count={closed.length}><div className={CARD_GRID}>{closed.map(card)}</div></ClosedFold>}
+            </>
           )}
         </div>
       )}
-      {attention.dialog}
+      {projectCard.dialog}
     </>
   )
 }

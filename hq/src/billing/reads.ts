@@ -11,7 +11,7 @@ import { usageReport } from './report'
 export type ProfileMonthTotal = { currency: string | null; basis: CostBasis; amountMicros: number | null }
 
 export type BillingProfileListItem = BillingProfileView & {
-  /** The shared projects it bills, by name. */
+  /** The shared projects it bills, and the reader's own, by name: never another person's own (spaces spec S2). */
   projects: { id: string; name: string }[]
   /** This month in the organisation's time zone, a total per currency and basis. */
   thisMonth: ProfileMonthTotal[]
@@ -19,16 +19,18 @@ export type BillingProfileListItem = BillingProfileView & {
 
 export type BillingProfiles = { month: string; timeZone: string; profiles: BillingProfileListItem[] }
 
-export async function readBillingProfiles(now: Date = new Date()): Promise<BillingProfiles> {
+export async function readBillingProfiles(readerId: string, now: Date = new Date()): Promise<BillingProfiles> {
   const org = await prisma.org.findFirst({ select: { timeZone: true } })
   const timeZone = org?.timeZone ?? 'UTC'
   const month = monthOf(now, timeZone)
   const [rows, report] = await Promise.all([
     prisma.billingProfile.findMany({
       orderBy: [{ archivedAt: { sort: 'desc', nulls: 'first' } }, { isDefault: 'desc' }, { name: 'asc' }],
-      select: { id: true, name: true, isDefault: true, createdAt: true, archivedAt: true, projects: { select: { id: true, name: true }, orderBy: { name: 'asc' } } },
+      select: { id: true, name: true, isDefault: true, createdAt: true, archivedAt: true, projects: {
+        where: { OR: [{ personalOwnerId: null }, { personalOwnerId: readerId }] }, select: { id: true, name: true }, orderBy: { name: 'asc' },
+      } },
     }),
-    usageReport(month, 'profile', null),
+    usageReport(month, 'profile', null, readerId),
   ])
   const totals = new Map(report.rows.map(r => [r.billingProfileId, r.totals]))
   return {

@@ -5,7 +5,7 @@
  * people are in its preview (projectPreview.ts).
  */
 import { HttpError, prisma } from 'wasp/server'
-import { requireMayManageProjectPeople, type ProjectRole } from './membership'
+import { requireMayManageProjectPeople, visibleProjectsFilter, type ProjectRole } from './membership'
 import { requireProjectVisible } from './resourceEntitlement'
 import { refuseOnPersonalProject } from './personalProject'
 import { ACTIVE_PERSON, peopleByIds } from '../server/identity/people'
@@ -47,7 +47,7 @@ export type PersonToAdd = {
   username: string
   person: PersonSummary
   orgRole: OrgRole | null
-  /** How many projects they are in, their own space not counted. */
+  /** How many projects they are in that the reader can see, their own space not counted (spaces spec S13). */
   projectCount: number
   /** Already in this project (shown with a ✓ rather than Add). */
   isMember: boolean
@@ -64,14 +64,18 @@ export const listPeopleForProject = async ({ projectId }: { projectId: string },
   await requireMayManageProjectPeople(projectId, context.user.id, 'Listing people to add')
   await refuseOnPersonalProject(projectId, 'Adding a person')
 
-  const users = await prisma.user.findMany({
-    where: { ...ACTIVE_PERSON, ...hideOtherVisitors(context.user.id) },
-    select: {
-      id: true,
-      settings: { select: { role: true } },
-      projectMemberships: { where: { project: { personalOwnerId: null } }, select: { projectId: true } },
-    },
-  })
+  const [users, here] = await Promise.all([
+    prisma.user.findMany({
+      where: { ...ACTIVE_PERSON, ...hideOtherVisitors(context.user.id) },
+      select: {
+        id: true,
+        settings: { select: { role: true } },
+        projectMemberships: { where: { project: { AND: [{ personalOwnerId: null }, visibleProjectsFilter(context.user.id)] } }, select: { projectId: true } },
+      },
+    }),
+    prisma.projectMember.findMany({ where: { projectId }, select: { userId: true } }),
+  ])
+  const members = new Set(here.map(m => m.userId))
   const people = await peopleByIds(users.map(u => u.id))
   return users
     .map((u): PersonToAdd => {
@@ -82,7 +86,7 @@ export const listPeopleForProject = async ({ projectId }: { projectId: string },
         person,
         orgRole: u.settings?.role ?? null,
         projectCount: u.projectMemberships.length,
-        isMember: u.projectMemberships.some(m => m.projectId === projectId),
+        isMember: members.has(u.id),
       }
     })
     .sort((a, b) => a.person.name.localeCompare(b.person.name))

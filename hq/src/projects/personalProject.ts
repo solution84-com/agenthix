@@ -21,12 +21,14 @@ import { requireRole } from '../server/identity/requireRole'
 import { Logger } from '../server/utils/logger'
 import { KERNEL_HANDLE } from '../agents/kernelGuards'
 import { requireId } from './requireId'
+import { ensurePersonSpace } from '../spaces/defaultSpaces'
 
 const logger = new Logger('PersonalProject')
 
 export type StorageOwner = { ownerType: 'project' | 'user'; ownerId: string }
 
-export const PERSONAL_PROJECT_NAME = 'My tasks'
+/** The person's own default project, in their space (spaces spec S25); called "My tasks" before spaces. */
+export const PERSONAL_PROJECT_NAME = 'Personal'
 
 /** The person a project is personal to, or null for any other project (or none). */
 export async function personalOwnerOf(projectId: string): Promise<string | null> {
@@ -194,6 +196,8 @@ export async function ensurePersonalProject(userId: string): Promise<PersonalPro
   const where = { personalOwnerId: userId, personalSpace: true }
   const existing = await prisma.project.findFirst({ where, select })
   if (existing) return existing
+  // In the person's own space, made in the same step when it is missing (spaces spec S26a).
+  const spaceId = await ensurePersonSpace(userId)
   const roster = await startingRoster()
 
   for (let attempt = 0; attempt < 40; attempt++) {
@@ -205,6 +209,7 @@ export async function ensurePersonalProject(userId: string): Promise<PersonalPro
           accessLevel: 'PRIVATE',
           personalOwnerId: userId,
           personalSpace: true,
+          spaceId,
           members: { create: { userId, role: 'ADMIN' } },
           // Its Task and Epic types, as every project has (adr-0174).
           taskTypes: { create: builtInTaskTypesCreate() },
@@ -222,16 +227,20 @@ export async function ensurePersonalProject(userId: string): Promise<PersonalPro
 }
 
 /**
- * Every account's space, at boot. Only the accounts that have none
+ * Every account's person space and Personal project, at boot. Only the accounts missing either
  * are touched, so it is a no-op once each has one; an erased person's went
  * with their data and is never made again (adr-0100). One account's failure is
  * logged and does not stop the rest; `ensurePersonalProject` runs again the
  * next time that person opens it.
  */
 export async function ensurePersonalProjectsForEveryone(): Promise<void> {
-  const users = await prisma.user.findMany({ where: { personalProjects: { none: { personalSpace: true } }, erasedAt: null }, select: { id: true } })
+  const users = await prisma.user.findMany({
+    where: { erasedAt: null, OR: [{ personalProjects: { none: { personalSpace: true } } }, { personSpace: { is: null } }] },
+    select: { id: true },
+  })
   for (const { id } of users) {
     try {
+      await ensurePersonSpace(id)
       await ensurePersonalProject(id)
     } catch (err) {
       logger.error(`could not create the personal project of ${id}:`, err)

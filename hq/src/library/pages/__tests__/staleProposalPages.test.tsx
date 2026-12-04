@@ -9,7 +9,7 @@ const h = vi.hoisted(() => ({ reads: {} as Record<string, unknown> }))
 vi.mock('wasp/client/operations', () => ({
   getTaskTemplateProposal: 'getTaskTemplateProposal', acceptTaskTemplateProposal: 'x', rejectTaskTemplateProposal: 'x',
   getWorkforceTemplate: 'getWorkforceTemplate', getExistingAgentHandles: 'getExistingAgentHandles', getWorkforceReviewTask: 'getWorkforceReviewTask',
-  applyWorkforceTemplate: 'x', confirmWorkforceTemplate: 'x', saveWorkforceDraft: 'x',
+  applyWorkforceTemplate: 'x', confirmWorkforceTemplate: 'x', saveWorkforceDraft: 'x', getSpaces: 'getSpaces', getUserSettings: 'getUserSettings',
   useQuery: (name: string) => h.reads[name] ?? { data: undefined, refetch: vi.fn() },
   useAction: () => vi.fn(),
 }))

@@ -28,6 +28,7 @@ vi.mock('wasp/client/operations', () => ({
   getUserSettings: 'getUserSettings',
   getProjects: 'getProjects',
   getPins: 'getPins',
+  getProjectSpaces: 'getProjectSpaces',
 }))
 vi.mock('@agenthix/ui/primitives', async (importOriginal) => ({ ...(await importOriginal<typeof import('@agenthix/ui/primitives')>()),
   Tooltip: ({ children }: { children: React.ReactNode }) => children,

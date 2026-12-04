@@ -19,6 +19,8 @@ import { requireConversationReader } from '../../conversations/readingRule'
 import { ProposalRefused } from './checks'
 import { agentName, personName } from './names'
 import { placeOfProposal, reviewersOf } from './target'
+import { visibleProjectsFilter } from '../../projects/membership'
+import { LEFT_PROJECT_NAME } from '../../projects/namesSeen'
 
 const NOTHING_HERE = 'That isn\'t there, or isn\'t yours to see.'
 
@@ -80,7 +82,7 @@ export async function viewProposal(db: PrismaClient, viewerId: string, proposalI
   const open = p.state === 'OPEN'
   return {
     id: p.id, name: p.name, description: p.description, why: p.why, aim: p.aim,
-    placeName: ctx ? await placeName(db, ctx) : null, edits, makesCopy, state: p.state, digest: p.digest,
+    placeName: ctx ? await placeName(db, ctx, viewerId) : null, edits, makesCopy, state: p.state, digest: p.digest,
     proposedBy: await agentName(db, p.agentId), proposedFor: await personName(db, p.forUserId),
     reviewers: await reviewersOf(db, p), reviewedBy: await personName(db, p.reviewedById), reviewNote: p.reviewNote,
     reviewedAt: p.reviewedAt?.toISOString() ?? null, createdAt: p.createdAt.toISOString(),
@@ -93,9 +95,12 @@ export async function viewProposal(db: PrismaClient, viewerId: string, proposalI
   }
 }
 
-async function placeName(db: Db, ctx: PlaceContext): Promise<string> {
+/** The proposal's place, a project named only while the viewer can see it (spaces spec S13). */
+async function placeName(db: Db, ctx: PlaceContext, viewerId: string): Promise<string> {
   if (ctx.target.level === 'person') return 'Your space'
-  return (await db.project.findUnique({ where: { id: ctx.projectId }, select: { name: true } }))?.name ?? 'the project'
+  const project = await db.project.findFirst({ where: { AND: [{ id: ctx.projectId }, visibleProjectsFilter(viewerId)] }, select: { name: true } })
+  if (project) return project.name
+  return (await db.project.count({ where: { id: ctx.projectId } })) > 0 ? LEFT_PROJECT_NAME : 'the project'
 }
 
 async function editedOf(db: Db, p: Proposal) {

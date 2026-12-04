@@ -23,6 +23,7 @@ import { boundaryName } from '../coordinator/continuationChecks'
 import { stopRunningTurn } from '../coordinator/scheduler'
 import { operationOwner } from './registry'
 import { projectRole } from '../../projects/membership'
+import { refuseWhenClosed } from '../../projects/closedProject'
 import { removeConversationFiles } from '../../storage/conversationStore'
 import { parsePlace } from '../sourcePlaces'
 import { leaveRoomsNoLongerAllowed } from '../../server/roomAccess'
@@ -49,6 +50,8 @@ async function administers(projectId: string, userId: string): Promise<boolean> 
 async function deletable(args: DeleteConversationArgs, context: Ctx) {
   if (!context.user) throw new HttpError(401)
   const ref = await requireConversationReader(args?.conversationId, context.user.id)
+  // A closed project's conversations are kept with it (spaces spec S18).
+  if (ref.projectId) await refuseWhenClosed(ref.projectId, 'Deleting or archiving a conversation in this project')
   if (ref.home === 'TASK' && !(ref.projectId && (await administers(ref.projectId, context.user.id)))) {
     throw new HttpError(403, TASK_THREAD_ADMINS)
   }

@@ -193,8 +193,8 @@ and this guide. If an agent is not in the project you ask about, a card offers t
 
 ## Your space
 
-**Your space** is in the side bar, under **Chat**. It is your own private place, the first of your
-[personal projects](../projects/projects.md#personal-projects), and is drawn like a project, with the same menu less
+**Your space** is your own private place, the first of the spaces under **Spaces** in the side bar: see [Spaces and Your space](../projects/spaces.md). It holds **Personal**, the first of your
+[personal projects](../projects/projects.md#personal-projects), and its Overview and Settings are drawn like a project, with the same menu less
 what concerns a team:
 
 - **Overview** and **Conversations**

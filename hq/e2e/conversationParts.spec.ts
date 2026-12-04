@@ -3,6 +3,7 @@ import { signIn, ADMIN, MEMBER, SERVER_URL, sessionToken, callOperation } from '
 import { closeRecords, database, seedConversation } from './fixtures/conversationRecords'
 import { seedMemoryNote, seedSharedWork } from './fixtures/partRecords'
 import { skipUnlessSeeded } from './fixtures/seeded'
+import { generalSpaceId } from './fixtures/generalSpace'
 
 // A conversation more than one person is in (the unit's collaboration spec, section 5, *One timeline*, and section 8):
 // the message box says exactly who can read what is typed; work in a project the operator cannot access is a marked
@@ -258,7 +259,7 @@ test.describe('losing access to a place @SC-2279', () => {
     await signIn(page, ADMIN)
     const operator = await operatorOf(page)
     const key = Array.from({ length: 6 }, () => String.fromCharCode(65 + Math.floor(Math.random() * 26))).join('')
-    const made = await callOperation(page, 'create-project', await sessionToken(page), { name: `E2E lost ${key}`, key })
+    const made = await callOperation(page, 'create-project', await sessionToken(page), { name: `E2E lost ${key}`, key, spaceId: await generalSpaceId() })
     expect(made.ok(), await made.text()).toBe(true)
     const project = await (database() as unknown as { project: { findUniqueOrThrow(a: object): Promise<{ id: string }> } }).project.findUniqueOrThrow({ where: { key } })
     await asAdmin('add-project-member', { projectId: project.id, userId: operator.id, role: 'MEMBER' })

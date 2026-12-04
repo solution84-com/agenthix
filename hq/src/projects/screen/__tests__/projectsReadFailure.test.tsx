@@ -19,7 +19,7 @@ vi.mock('wasp/client/operations', () => ({
   useQuery: (q: string) => (q === 'getProjects' ? read.projects : { data: q === 'getProjectCards' ? { cards: [] } : [], isLoading: false }),
   useAction: () => vi.fn(),
   createProject: 'createProject', createPersonalProject: 'createPersonalProject', getUserSettings: 'getUserSettings', getProjects: 'getProjects', getProducts: 'getProducts', getPrograms: 'getPrograms',
-  getExecutionSites: 'getExecutionSites', getProjectCards: 'getProjectCards', getBillingProfileChoices: 'getBillingProfileChoices',
+  getExecutionSites: 'getExecutionSites', getProjectCards: 'getProjectCards', getProjectSpaces: 'getProjectSpaces', getSpaces: 'getSpaces', getSpace: 'getSpace', getBillingProfileChoices: 'getBillingProfileChoices',
   getPins: 'getPins', pinItem: 'pinItem', unpinItem: 'unpinItem', reorderPins: 'reorderPins', joinProject: 'joinProject',
 }))
 vi.mock('../../../shared/layouts/AppLayout', () => ({

@@ -120,7 +120,7 @@ interface CreateBoardArgs {
 // The browser's rule (boardViewOperations.ts): someone who works in the project may save a board (spec Q9).
 export async function createBoardOp(ctx: CallerContext, args: CreateBoardArgs) {
   await requireProjectEntitlement(ctx, args.projectId, 'create_board', 'work')
-  const epicId = await optionalTaskIdOf(args.epicId)
+  const epicId = await optionalTaskIdOf(args.epicId, ctx)
   const filter = {
     ...(args.sprintId ? { sprint: args.sprintId === 'current' ? { current: true as const } : { sprintId: args.sprintId } } : {}),
     ...(epicId ? { epicId } : {}),

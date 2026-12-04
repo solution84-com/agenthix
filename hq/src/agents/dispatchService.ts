@@ -34,6 +34,7 @@ import { noteHeldMemory } from '../conversations/memory/heldMemoryMark'
 import type { Agent } from '@prisma/client'
 import type { ModelViaProvider, PickedSkill, RunDispatchPayload, RunStartedBy } from '@agenthix/core'
 import { Logger } from '../server/utils/logger'
+import { NOTHING_STARTS_WHEN_CLOSED, refuseRunInClosedProject } from '../projects/closedProject'
 import { resolvePrimaryLocation } from '../storage/primaryLocationService'
 import type { LocationRef } from '@agenthix/core'
 import { ownerSlug } from './locationResolver'
@@ -107,6 +108,8 @@ export async function dispatchChatRun(
   // session, so the capability's tool ceiling and this payload's model always
   // agree on which boundary applies.
   const boundary = await runBoundary(session)
+  // Nothing starts in a closed project (spaces spec S18): a chat, a routine's run or a conversation's worker alike.
+  await refuseRunInClosedProject(boundary)
   const routine = opts?.routine
   const startedBy: RunStartedBy = routine?.startedBy ?? 'person'
   // A worker's brief comes with the model it was chosen to run on (workers/workModel.ts); any other run resolves its own.
@@ -214,7 +217,7 @@ export async function dispatchTaskRun(
       modelChoice: true,
       number: true,
       type: { select: { name: true, columns: { select: { name: true, state: true }, orderBy: { order: 'asc' } } } },
-      project: { select: { name: true, slug: true, key: true, personalOwnerId: true, personalSpace: true } },
+      project: { select: { name: true, slug: true, key: true, personalOwnerId: true, personalSpace: true, closedAt: true } },
     },
   })
   if (!task) {
@@ -236,6 +239,9 @@ export async function dispatchTaskRun(
     logger.warn(`DispatchService: task ${taskId} has no project — cannot dispatch`)
     return null
   }
+
+  // Nothing starts in a closed project (spaces spec S18); said as that, never as the person's lost access.
+  if (task.project.closedAt) throw new HttpError(409, NOTHING_STARTS_WHEN_CLOSED)
 
   // Every start of a task passes here — a person's Run or Start, an approval, a
   // start time or an agent's tool — so this is where a task whose person has lost access is held

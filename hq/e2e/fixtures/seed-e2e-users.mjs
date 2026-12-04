@@ -44,4 +44,26 @@ for (const { username, password, role } of USERS) {
   await prisma.userSettings.create({ data: { userId: user.id, role, config: {} } })
   console.log(`${username}: created (${role}) id=${user.id}`)
 }
+
+// As hq's setup and invitations make them (spaces spec S26a): each account's own space, and General with the admin as
+// its admin and the other account as a member, so a project can be made in it.
+const general = await prisma.space.upsert({
+  where: { key: 'general' }, create: { name: 'General', key: 'general', kind: 'TEAM' }, update: {}, select: { id: true },
+})
+for (const { username, role } of USERS) {
+  const identity = await prisma.authIdentity.findUnique({
+    where: { providerName_providerUserId: { providerName: 'username', providerUserId: username } }, select: { auth: { select: { userId: true } } },
+  })
+  const userId = identity?.auth.userId
+  if (!userId) continue
+  await prisma.space.upsert({
+    where: { personOwnerId: userId }, create: { name: 'Your space', key: `person-${userId}`, kind: 'PERSON', personOwnerId: userId }, update: {},
+  })
+  // The role is set on update too: an account an invitation already put in General as a member is made its admin here.
+  const spaceRole = role === 'ADMIN' ? 'ADMIN' : 'MEMBER'
+  await prisma.spaceMember.upsert({
+    where: { spaceId_userId: { spaceId: general.id, userId } },
+    create: { spaceId: general.id, userId, role: spaceRole }, update: { role: spaceRole },
+  })
+}
 await prisma.$disconnect()

@@ -13,6 +13,7 @@
 import { prisma } from 'wasp/server'
 import type { WorkspaceOwnerType } from '@prisma/client'
 import { getWorkspace, SiteUnreachableError } from '../storage/workspaceStore'
+import { projectsAsSeenBy } from '../projects/namesSeen'
 
 export interface SessionLocationDisplay {
   ownerType: WorkspaceOwnerType
@@ -31,7 +32,8 @@ interface SessionLocationInput {
   taskId?: string | null
 }
 
-export async function resolveSessionLocationDisplay(s: SessionLocationInput): Promise<SessionLocationDisplay> {
+/** `viewerId` is who reads it: a project they can no longer see is not named to them (`projectsAsSeenBy`). */
+export async function resolveSessionLocationDisplay(s: SessionLocationInput, viewerId: string): Promise<SessionLocationDisplay> {
   if (!s.primaryOwnerType || !s.primaryOwnerId) {
     // No bound owner → a general chat works in the user's personal files (§8 fallback).
     return { ownerType: 'user', ownerName: 'Personal', label: 'Personal files', kind: 'files', href: null }
@@ -42,9 +44,9 @@ export async function resolveSessionLocationDisplay(s: SessionLocationInput): Pr
   let ownerHref: string | null = null
 
   if (ownerType === 'project') {
-    const p = await prisma.project.findUnique({ where: { id: s.primaryOwnerId }, select: { name: true, key: true } })
+    const p = (await projectsAsSeenBy(viewerId, [s.primaryOwnerId])).get(s.primaryOwnerId)
     ownerName = p?.name ?? 'Project'
-    ownerHref = p ? `/projects/${p.key}` : null
+    ownerHref = p?.key ? `/projects/${p.key}` : null
 
     // Task-scoped session (§10): cwd is tasks/{taskId}; label it with the task key.
     if (s.taskId) {

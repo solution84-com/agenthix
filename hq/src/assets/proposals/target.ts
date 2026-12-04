@@ -68,7 +68,7 @@ export async function aimOf(
     }
   }
   const ctx = await placeOfProject(db, projectId)
-  if (input.aim === 'project' && !(await db.projectMember.findFirst({ where: { projectId: ctx.projectId, userId: input.personId, role: { in: ['ADMIN', 'MEMBER'] } } }))) {
+  if (input.aim === 'project' && !(await db.projectMember.findFirst({ where: { projectId: ctx.projectId, userId: input.personId, role: { in: ['ADMIN', 'MEMBER'] }, project: { closedAt: null } } }))) {
     throw new ProposalRefused(`The person this run is for only reads this project, so a skill can't be proposed for it. ${NOTHING}`, 403)
   }
   const aim = input.aim === 'person' ? 'PERSON' : 'PROJECT'

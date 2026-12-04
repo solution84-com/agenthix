@@ -7,6 +7,7 @@
 import type { GetProjectPeople, GetProjectPerson } from 'wasp/server/operations'
 import { HttpError, prisma } from 'wasp/server'
 import { isOrgAdmin, mayManageProjectPeople, type ProjectRole } from './membership'
+import { accessLevelForCaller } from '../server/clientScope'
 import { requireProjectVisible } from './resourceEntitlement'
 import { readPeopleWork, type PersonWork } from './personWork'
 import { ACTIVE_PERSON, peopleByIds } from '../server/identity/people'
@@ -23,7 +24,7 @@ export type ProjectPersonRow = {
 } & PersonWork
 
 export type ProjectPeopleView = {
-  project: { id: string; key: string; name: string; accessLevel: 'OPEN' | 'PRIVATE'; personal: boolean }
+  project: { id: string; key: string; name: string; accessLevel: 'OPEN' | 'PRIVATE' | 'SPACE'; personal: boolean }
   /** The person may add, promote, demote and remove people here. */
   canManage: boolean
   people: ProjectPersonRow[]
@@ -49,7 +50,7 @@ async function projectHere(projectId: string, userId: string) {
     select: { id: true, key: true, name: true, accessLevel: true, personalOwnerId: true },
   })
   return {
-    view: { id: project.id, key: project.key, name: project.name, accessLevel: project.accessLevel, personal: project.personalOwnerId !== null },
+    view: { id: project.id, key: project.key, name: project.name, accessLevel: accessLevelForCaller(project.accessLevel), personal: project.personalOwnerId !== null },
     canManage: await mayManageProjectPeople(projectId, userId),
   }
 }

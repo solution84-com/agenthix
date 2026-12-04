@@ -11,7 +11,7 @@ import { sectionHref } from '../../places/placeSections'
 import { useProjectPlace } from '../place/useProjectPlace'
 import { placeHeadCrumbs } from '../place/placeHeadCrumbs'
 import { useProjectAgents } from '../hooks/useProjectAgents'
-import { useMayWork, VIEWER_CANNOT_WORK } from '../../shared/hooks/useMayWork'
+import { useMayWork, useWhyNotWork } from '../../shared/hooks/useMayWork'
 import { TaskModelField } from '../../models-settings/components/TaskModelField'
 import { TaskWorkspaceField, defaultTaskWorkspace } from '../components/TaskWorkspaceField'
 import { NewTaskForm, NEW_TASK_FORM_ID } from '../newTask/NewTaskForm'
@@ -46,6 +46,7 @@ export function NewTaskPage() {
   const { data: fieldRows } = useQuery(getCustomFields, projectId ? { projectId } : undefined, live)
   const agents = useProjectAgents(projectId)
   const canWork = useMayWork(projectId)
+  const whyNot = useWhyNotWork(projectId) ?? null
   const personName = useUsername()
   const actions = useNewTaskActions()
   // A try that failed after the task was made carries on from there; a success starts a new one.
@@ -76,7 +77,7 @@ export function NewTaskPage() {
       ) : (
         <NewTaskForm
           defaults={defaults} types={types} agents={agents} epics={epics} sprints={sprints} fields={fields} personName={personName}
-          blockedReason={canWork ? null : VIEWER_CANNOT_WORK} topBarOnPhone={!inToolPanel}
+          blockedReason={canWork ? null : whyNot} topBarOnPhone={!inToolPanel}
           renderModel={({ agentId, value, onChange }) => <TaskModelField projectId={project.id} agentId={agentId} value={value} onChange={onChange} />}
           renderWorkspace={({ value, onChange }) => <TaskWorkspaceField projectId={project.id} value={value === null ? '' : value} onChange={id => onChange(id ?? null)} />}
           onCreate={async values => {
@@ -93,7 +94,7 @@ export function NewTaskPage() {
   )
   if (inToolPanel) return content
   return (
-    <NewTaskFrame place={place} projectName={project?.name} back={back} blockedReason={project && !canWork ? VIEWER_CANNOT_WORK : undefined}>
+    <NewTaskFrame place={place} projectName={project?.name} back={back} blockedReason={project && !canWork ? whyNot ?? undefined : undefined}>
       {content}
     </NewTaskFrame>
   )

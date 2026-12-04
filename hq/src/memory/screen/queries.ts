@@ -36,7 +36,7 @@ export const getMemory: GetMemory<GetMemoryArgs, MemoryItemView[]> = async (args
     select: VIEW_SELECT,
     orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
   })
-  return viewsOf(args?.words ? rows.filter(r => matchesWords(r, args.words!)) : rows)
+  return viewsOf(userId, args?.words ? rows.filter(r => matchesWords(r, args.words!)) : rows)
 }
 
 /** The recall measurements and the embedding model: the organisation's admins'. */
@@ -52,7 +52,7 @@ export const getMemoryChoices: GetMemoryChoices<void, MemoryChoices> = async (_a
   const rows = await prisma.memoryItem.findMany({ where: { userId }, select: { agentId: true, placeType: true, placeId: true, tags: true } })
   const places = new Map<string, { type: string; id: string }>()
   for (const r of rows) if (r.placeType && r.placeId) places.set(`${r.placeType}:${r.placeId}`, { type: r.placeType, id: r.placeId })
-  const { agent, place } = await namesOf(
+  const { agent, place } = await namesOf(userId,
     idsOf(rows.map(r => r.agentId)),
     [...places.values()].filter(p => p.type === 'project').map(p => p.id),
   )

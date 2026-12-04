@@ -12,7 +12,7 @@ const TEAM = {
   people: [person('u1', 'Sam'), person('u2', 'Dana')], agents: [{ id: 'cw', name: 'Content writer', handle: 'content-writer', avatarUrl: null }],
   userIds: ['u1', 'u2'], agentIds: ['cw'], projectCount: 2,
 }
-const DETAIL = { ...TEAM, projects: [{ id: 'p1', name: 'Website Redesign', key: 'WEB', role: 'MEMBER' }], privateProjects: 1 }
+const DETAIL = { ...TEAM, projects: [{ id: 'p1', name: 'Website Redesign', key: 'WEB', role: 'MEMBER' }] }
 vi.mock('wasp/client/operations', () => ({
   useQuery: (query: string) => ({
     data: query === 'getTeams' ? [TEAM, { ...TEAM, id: 't2', name: 'Support', projectCount: 0, people: [], agents: [], userIds: [], agentIds: [] }]
@@ -83,7 +83,7 @@ describe('a team’s page @SC-669', () => {
     expect(screen.getByText(/@content-writer · Running/)).toBeTruthy()
     expect(screen.getByText('Works in · 2 projects')).toBeTruthy()
     expect(screen.getByRole('link', { name: /Website Redesign/ }).getAttribute('href')).toBe('/projects/WEB')
-    expect(screen.getByText('And 1 private project you are not in.')).toBeTruthy()
+    expect(screen.queryByText(/you are not in/)).toBeNull()
   })
 
   it('gives an admin Add to a project, ⋯ and Change cover, and a member none of them', () => {

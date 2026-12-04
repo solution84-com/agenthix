@@ -207,6 +207,16 @@ describe('applyTeamTemplate: the projects it makes', () => {
     expect(await prisma.projectMember.findUnique({ where: { projectId_userId: { projectId: project.id, userId: applier.id } } })).toMatchObject({ role: 'ADMIN' })
   })
 
+  it('makes each project Private, so only the person who applied it can find it @SC-2322', async () => {
+    await ensureExecutionSite()
+    const applier = await createUserWithRole('ADMIN')
+    await seedTeam({ agents: TWO.map(a => ({ ...a, skills: [] })), project: {} })
+
+    await applyTeamTemplate('crew', await allOf(), applier.id)
+
+    expect(await prisma.project.findFirstOrThrow({ select: { accessLevel: true } })).toEqual({ accessLevel: 'PRIVATE' })
+  })
+
   it("adds each project's task types and fields beside Task and Epic, noting the team template's version (spec D16)", async () => {
     await ensureExecutionSite()
     const applier = await createUserWithRole('ADMIN')

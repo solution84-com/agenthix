@@ -6,7 +6,7 @@ import {
 } from 'wasp/client/operations'
 import { ChevronRight, Play, Square } from 'lucide-react'
 import { Button, EmptyState, Scorecards, UnansweredSitesNotice, FOCUS_RING } from '@agenthix/ui/primitives'
-import { useMayWork, VIEWER_CANNOT_WORK } from '../../shared/hooks/useMayWork'
+import { useMayWork, useWhyNotWork } from '../../shared/hooks/useMayWork'
 import { usePhoneActions, type PhoneAction } from '../../shared/layouts/phoneActions'
 import { unansweredSitesCopy } from '../../shared/siteSilence'
 import { AgentCards, type CardEntry } from './AgentCards'
@@ -43,6 +43,7 @@ export function WorkroomTool({ projectId, projectKey, projectName, isProjectAdmi
   const room = data as WorkroomProject | undefined
   const { act, busy, dialog: attention } = useWorkroomActs(refetch, now)
   const mayWork = useMayWork(projectId)
+  const whyNot = useWhyNotWork(projectId)
   const [dialog, setDialog] = useState<Dialog>(null)
   const [onlyNeeds, setOnlyNeeds] = useState(false)
   const start = useAction(startAgentInProject)
@@ -55,7 +56,7 @@ export function WorkroomTool({ projectId, projectKey, projectName, isProjectAdmi
   const reorder = useAction(reorderWorkroomAgents)
 
   const base = `/projects/${encodeURIComponent(projectKey)}`
-  const viewer = mayWork ? undefined : VIEWER_CANNOT_WORK
+  const viewer = mayWork ? undefined : whyNot
   const counts = room?.counts
   const anything = !!counts && counts.running + counts.waiting > 0
   const stopAllWhy = !isProjectAdmin ? ADMINS_ONLY : !anything ? 'Nothing is running' : undefined

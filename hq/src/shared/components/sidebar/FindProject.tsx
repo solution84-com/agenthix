@@ -5,10 +5,11 @@ import { FIELD, FOCUS_RING_INSET, PlaceAvatar, ROW_CHOSEN, ROW_ITEM, FOCUS_RING 
 import { useQuery, getPins, getProjects } from 'wasp/client/operations'
 import type { PlaceNav } from '../../layouts/placeNavTypes'
 import { ReadFailedLine } from '../../siteRead'
+import { ProjectSpaceRow } from './ProjectSpace'
 import { findProjectGroups, projectAt, type PinRef, type ProjectChoice } from './projectChoices'
 
 /**
- * Find a project: a search, the person's pinned projects first, then the others, and a way to all projects. Choosing
+ * Find a project: inside a project its space first (N19), then a search, the person's pinned projects first, then the others, and a way to all projects. Choosing
  * one lands on the same section of it. The project shown is marked *here*.
  */
 export function FindProjectList({ nav, onChoose }: { nav: PlaceNav; onChoose: () => void }) {
@@ -40,6 +41,7 @@ export function FindProjectList({ nav, onChoose }: { nav: PlaceNav; onChoose: ()
 
   return (
     <div className="flex min-h-0 flex-col">
+      {nav.kind === 'project' && nav.id && <ProjectSpaceRow projectId={nav.id} onChoose={onChoose} />}
       <label className="relative mx-3 my-2 block shrink-0">
         <span className="sr-only">Find a project</span>
         <Search size={13} aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-text-muted" />
@@ -86,7 +88,8 @@ export function FindProjectButton({ nav, label, className, children }: {
   }, [open])
 
   return (
-    <span className="relative min-w-0">
+    // A flex box, so the button inside shrinks with it and its ▾ never runs past it (into a breadcrumb's "/").
+    <span className="relative flex min-w-0">
       <button ref={opener} type="button" aria-label={label} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen((v) => !v)} className={className}>
         {children}
       </button>

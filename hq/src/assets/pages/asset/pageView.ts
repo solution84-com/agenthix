@@ -136,7 +136,7 @@ export async function assetPageView(db: Db, viewer: PersonActor, assetId: unknow
     agents: can.grant ? allAgents.map(({ id, name }) => ({ id, name })) : [],
     agentAvatars: Object.fromEntries(allAgents.map(a => [a.id, a.avatarUrl ?? null])),
     carries: kind === 'skill' || template ? null : await carriedBy(db, asset, v.digest),
-    madeFrom: kind === 'skill' ? null : template ? (await holdersOf(db, asset.id)).made : await madeFromOf(db, kind, asset.id),
+    madeFrom: kind === 'skill' ? null : template ? (await holdersOf(db, asset.id, viewer.userId)).made : await madeFromOf(db, kind, asset.id),
     holds: template?.content ?? null,
     lastUsed: kind === 'skill' ? await lastUsedOf(db, viewer, asset, sees) : null,
   }

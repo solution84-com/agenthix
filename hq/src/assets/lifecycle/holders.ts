@@ -11,6 +11,7 @@ import type { Actor } from '../policy'
 import { LifecycleError } from './errors'
 import { moveHolders } from './ownCopy'
 import { assertLibrary, byOf, identityOf, libraryAsset, librarySkill } from './records'
+import { visibleProjectsFilter } from '../../projects/membership'
 
 const NOTHING = 'Nothing was changed.'
 const MAX_AGENTS_AT_ONCE = 200
@@ -23,18 +24,19 @@ export type Holders = { everyAgent: boolean; agents: { id: string; name: string 
 
 type MadeRow = { name: string; madeFromVersion: { version: string } | null }
 
-async function madeFrom(db: Db, kind: string, assetId: string): Promise<MadeThing[]> {
+async function madeFrom(db: Db, kind: string, assetId: string, viewerId: string): Promise<MadeThing[]> {
   const query = { where: { madeFromVersion: { assetId } }, select: { name: true, madeFromVersion: { select: { version: true } } }, orderBy: { name: 'asc' as const } }
   const rows: MadeRow[] = kind === 'AGENT' ? await db.agent.findMany(query)
     : kind === 'TEAM' ? await db.team.findMany(query)
     : []
-  if (kind === 'TASK_TEMPLATE') return projectsMadeFrom(db, assetId)
+  if (kind === 'TASK_TEMPLATE') return projectsMadeFrom(db, assetId, viewerId)
   return rows.map(r => ({ name: r.name, version: r.madeFromVersion?.version ?? '' }))
 }
 
-// A task template's types and fields are copied into projects: each project once, at the newest version it took.
-async function projectsMadeFrom(db: Db, assetId: string): Promise<MadeThing[]> {
-  const query = { where: { madeFromVersion: { assetId } }, select: { project: { select: { name: true } }, madeFromVersion: { select: { version: true } } } }
+// A task template's types and fields are copied into projects: each project once, at the newest version it took. Only
+// the projects the viewer can see are named (spaces spec S13).
+async function projectsMadeFrom(db: Db, assetId: string, viewerId: string): Promise<MadeThing[]> {
+  const query = { where: { madeFromVersion: { assetId }, project: visibleProjectsFilter(viewerId) }, select: { project: { select: { name: true } }, madeFromVersion: { select: { version: true } } } }
   const rows = [...await db.taskType.findMany(query), ...await db.customField.findMany(query)]
   const byProject = new Map<string, string>()
   for (const r of rows) {
@@ -46,9 +48,10 @@ async function projectsMadeFrom(db: Db, assetId: string): Promise<MadeThing[]> {
   return [...byProject].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([name, version]) => ({ name, version }))
 }
 
-export async function holdersOf(db: Db, assetId: unknown): Promise<Holders> {
+/** Who has the asset, and what was made from it that the viewer can see. */
+export async function holdersOf(db: Db, assetId: unknown, viewerId: string): Promise<Holders> {
   const asset = await libraryAsset(db, assetId)
-  if (asset.kind !== 'SKILL') return { everyAgent: false, agents: [], made: await madeFrom(db, asset.kind, asset.id) }
+  if (asset.kind !== 'SKILL') return { everyAgent: false, agents: [], made: await madeFrom(db, asset.kind, asset.id, viewerId) }
   if (asset.givenToAll) {
     return { everyAgent: true, agents: await db.agent.findMany({ select: { id: true, name: true }, orderBy: { name: 'asc' } }), made: [] }
   }
@@ -59,11 +62,11 @@ export async function holdersOf(db: Db, assetId: unknown): Promise<Holders> {
 /** Every agent (L2), or only the agents chosen (L3), who keep any grants they had. */
 export async function setEveryAgent(db: PrismaClient, actor: Actor, input: { assetId: unknown; everyAgent: unknown }): Promise<Holders> {
   await assertLibrary(actor, 'grant', db)
-  byOf(actor)
+  const by = byOf(actor)
   const asset = await librarySkill(db, input.assetId)
   if (!asset.currentVersion) throw new LifecycleError(`Publish ${identityOf(asset)} before giving it to agents. ${NOTHING}`, 409)
   await db.asset.update({ where: { id: asset.id }, data: { givenToAll: input.everyAgent === true } })
-  return holdersOf(db, asset.id)
+  return holdersOf(db, asset.id, by.byId)
 }
 
 /** *Add to agents…* */
@@ -78,13 +81,13 @@ export async function addToAgents(db: PrismaClient, actor: Actor, input: { asset
   const found = await db.agent.findMany({ where: { id: { in: ids } }, select: { id: true } })
   if (found.length !== ids.length) throw new LifecycleError(`One of those agents isn't here. ${NOTHING}`, 404)
   await db.assetGrant.createMany({ data: ids.map(agentId => ({ assetId: asset.id, agentId, grantedById: by.byId })), skipDuplicates: true })
-  return holdersOf(db, asset.id)
+  return holdersOf(db, asset.id, by.byId)
 }
 
 /** *Remove from Ada.* Not from an every-agent skill: there are no per-agent exceptions (R7). */
 export async function removeFromAgent(db: PrismaClient, actor: Actor, input: { assetId: unknown; agentId: unknown }): Promise<Holders> {
   await assertLibrary(actor, 'grant', db)
-  byOf(actor)
+  const by = byOf(actor)
   const asset = await librarySkill(db, input.assetId)
   if (asset.givenToAll) {
     throw new LifecycleError(`Every agent has ${identityOf(asset)}, with no exceptions. To take it from one agent, choose the agents that have it instead. ${NOTHING}`, 409)
@@ -92,7 +95,7 @@ export async function removeFromAgent(db: PrismaClient, actor: Actor, input: { a
   if (typeof input.agentId !== 'string') throw new LifecycleError(`Choose the agent. ${NOTHING}`)
   const { count } = await db.assetGrant.deleteMany({ where: { assetId: asset.id, agentId: input.agentId } })
   if (count === 0) throw new LifecycleError(`That agent doesn't have ${identityOf(asset)}. ${NOTHING}`, 404)
-  return holdersOf(db, asset.id)
+  return holdersOf(db, asset.id, by.byId)
 }
 
 export type RemoveResult = { removed: true } | { removed: false; confirm: string; holders: Holders }
@@ -107,7 +110,7 @@ export async function removeAsset(db: PrismaClient, actor: Actor, input: { asset
   const by = byOf(actor)
   const asset = await libraryAsset(db, input.assetId)
   if (asset.builtIn) throw new LifecycleError(`Built-in skills are switched off, not removed. ${NOTHING}`, 409)
-  const holders = await holdersOf(db, asset.id)
+  const holders = await holdersOf(db, asset.id, by.byId)
   // A copy in use stands in for an original set aside for it: removing the copy gives its agents the original back.
   const original = await db.asset.findFirst({ where: { setAsideById: asset.id, removedAt: null } })
   if (input.confirmed !== true && holders.agents.length > 0) {

@@ -95,6 +95,8 @@ test.describe('a task has no box of its own @SC-976', () => {
     await page.getByTestId('chat-list-header').getByRole('button', { name: 'New conversation' }).click()
     await expect(dock.getByTestId('dock-draft')).toBeVisible()
     await expect(dock).toHaveAttribute('data-position', 'docked')
+    // Esc reaches the draft from its box, which takes the caret once its agents are read: slow under a full run's load.
+    await expect(dock.getByTestId('dock-draft').getByRole('textbox', { name: 'Ask any agent…' })).toBeFocused()
     await page.keyboard.press('Escape')
     await expect(dock.getByTestId('dock-draft')).toHaveCount(0)
     await expect(dock).toHaveAttribute('data-position', 'collapsed')
