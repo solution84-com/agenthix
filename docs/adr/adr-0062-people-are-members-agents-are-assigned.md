@@ -47,6 +47,9 @@ Private means the member list decides.
 > everyone who can act.
 > A project is still open or private, open is still the default, and the rest of this record stands.
 
+> *(Annotated 2026-12-04.)* **Amended by adr-0229 — the levels.** A project is private, open to its space, or open to
+> the organisation (adr-0099 as annotated). Open to the space reaches only the members of the project's own space.
+
 > *(Annotated 2026-10-09.)* **Roles replaced by adr-0102:** the organisation's roles are Admin and Member; a project's
 > are Admin, Member and Viewer, and a project Viewer only reads.
 
@@ -55,8 +58,34 @@ people and their org roles, and published package versions. A **project admin** 
 members, its access level, its overrides, its agents and its repository attachments — and has exactly
 a member's run authority.
 
+> *(Annotated 2026-12-04.)* **Amended by adr-0229 — space roles.** A space has roles of its own, space admin and space
+> member. Neither counts inside any project: no read, act or admin right in a project comes from a space role. A
+> team space's admins create its projects; inside an existing project only that project's admins act.
+
 **No project is left without a project admin**, and an org admin does not implicitly reach a private
 project: they may add themselves, and the member list shows it.
+
+> *(Annotated 2026-12-04.)* **Amended by adr-0229 — how an org admin gets in.** An org admin no longer adds themselves
+> to a project they cannot see; **taking it over** is their way in. Org admins see that every project exists, except
+> a person's own: its name, key, space, admins, member count, when it was last active and whether it is closed, and
+> nothing of its work. In one confirmed act an org admin makes themselves its admin: the act is recorded, every
+> member is told, and they show in the member list like any admin. Until then every read and act inside it is
+> refused to them. Only a person takes a project over; no agent's run can. No project is left without an admin,
+> as before.
+>
+> What an org admin is shown of projects they are not in, place by place. To anyone else, a private project they are
+> not in is never named or counted, anywhere.
+> - **Projects, and a space's Projects:** every project but a person's own, as the facts above.
+> - **Organisation › People:** each person's number of projects counts every project they are in but their personal ones; their
+>   page names the projects the admin can see and counts the rest together, never named.
+> - **Organisation › Agents, an agent's projects:** those the admin is a member of are named; every other project it is
+>   in that is not personal is counted together as private projects, never named, and its usage is summed in one
+>   line. Of personal projects, the admin's own are counted and another person's never; the agent's usage still sums
+>   people's own spaces together, unnamed.
+> - **Teams, the Library's "used by", an agent's skills, and the number of projects beside each person in Add people:**
+>   only the projects the admin can see are named or counted, as for anyone.
+> - **Billing profiles and Usage**, which only org admins read: every project that is not personal is named with its
+>   cost; other people's personal projects are one row, *Personal projects*, never named.
 
 > *(Annotated 2026-10-08.)* An org admin may also assign an agent to any project except a person's own, from
 > Organisation › Agents; a project admin still assigns to theirs. That reaches no private project: a private
@@ -89,6 +118,9 @@ Undoing it returns the system to org-wide reach for every signed-in person.
 
 - A new role, a new invitation surface, and a check on removing someone from the org so that no
   project is orphaned.
+  *(Annotated 2026-12-04.)* That check no longer refuses: removing a person is never refused because of the
+  projects they run, and the org admin takes over each project the person was last admin of (adr-0100 as
+  annotated, adr-0229).
 
 ### Risks
 
