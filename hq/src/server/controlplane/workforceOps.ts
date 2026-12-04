@@ -44,6 +44,8 @@ async function ensureWorkforceAssembly(): Promise<Assembly> {
     name: 'Workforce Assembly',
     description: 'Agent-proposed workforce changes pending review.',
     executionSiteId,
+    space: 'general',
+    accessLevel: 'PRIVATE',
   })
   await ensureBuiltInTaskTypes(project.id)
   await prisma.$transaction(async tx => {

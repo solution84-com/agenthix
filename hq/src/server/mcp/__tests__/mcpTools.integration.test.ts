@@ -12,7 +12,8 @@ import type { CapabilityClaims } from '@agenthix/core'
 import { ORG_ESCAPING_TOOLS } from '../../identity/rolePolicy'
 import { NO_EXECUTION_SITE_MESSAGE } from '../../../shared/noExecutionSite'
 import { prisma } from '../../../test/db'
-import { createProject } from '../../../test/factories'
+import { createProject, joinSpaceAs } from '../../../test/factories'
+import { ensureGeneralSpace } from '../../../spaces/defaultSpaces'
 
 vi.mock('wasp/server', async () => {
   const { prisma } = await import('../../../test/db')
@@ -189,6 +190,12 @@ describe('org-escaping MCP tools enforce role floors @SC-299', () => {
 
   describe('create_project role floor @SC-304', () => {
     const projectCount = () => prisma.project.count({ where: { name: 'P' } })
+    // A project goes in General unless the call names a space, and only General's admins create there (spaces S7).
+    let generalId: string
+    beforeEach(async () => {
+      generalId = await ensureGeneralSpace()
+      await joinSpaceAs(generalId, w.member.id, 'ADMIN')
+    })
 
     it('lets create_project proceed for ADMIN', async () => {
       expect((await callTool(run({ role: 'ADMIN', userId: w.member.id }), 'create_project', { name: 'P' })).isError).toBeFalsy()
@@ -203,9 +210,14 @@ describe('org-escaping MCP tools enforce role floors @SC-299', () => {
       expect(await projectCount()).toBe(0)
     })
 
-    // As in the browser, every member of the organisation may make a project.
-    it('lets create_project proceed for a MEMBER', async () => {
+    // As in the browser, a member of the organisation makes a project only in a space they are an admin of.
+    it("lets create_project proceed for a MEMBER who is General's admin, and refuses one who is not", async () => {
       await setRole(w.outsider.id, 'MEMBER')
+      const refused = await callTool(run({ role: 'MEMBER', userId: w.outsider.id }), 'create_project', { name: 'P' })
+      expect(refused.isError).toBe(true)
+      expect(refused.content[0].text).toMatch(/^Only General's admins create its projects/)
+      expect(await projectCount()).toBe(0)
+      await joinSpaceAs(generalId, w.outsider.id, 'ADMIN')
       const r = await callTool(run({ role: 'MEMBER', userId: w.outsider.id }), 'create_project', { name: 'P' })
       expect(r.isError).toBeFalsy()
       expect(await projectCount()).toBe(1)

@@ -70,9 +70,10 @@ async function assertCanMutateManifest(
     if (session.userId !== userId) {
       throw new HttpError(403, `Only the session owner can ${verb} tools for this conversation`)
     }
-    // Approving starts the conversation's next run, which is starting work;
-    // rejecting starts nothing. That run acts in the project the chat is bound
-    // to, so the owner must still belong to it (R-197).
+    // Approving starts the conversation's next run, which acts in the project
+    // the chat is bound to, so the owner must work in it (R-197). Declining is
+    // open to the owner: it ends the run, and starts the next one only for
+    // someone who may work there (`nextRunAfterDecline`).
     if (verb === 'approve') await requireStillEntitledToSessionProject(session, userId)
     return
   }
@@ -126,6 +127,21 @@ async function resolveManifestRunContext(runId: string, sessionId?: string): Pro
   if (!agent) throw new HttpError(404, 'Agent not found')
 
   return { siteId, run, session, agent }
+}
+
+/**
+ * Whether declining a conversation run's request starts its next run: only for a person who may work in the project
+ * that run acts in (adr-0102; spaces spec S18), its sender's for a run sent into a task's session. Anyone else's
+ * decline ends the run and starts nothing.
+ */
+async function nextRunAfterDecline(session: AgentSession, run: RunRow, userId: string): Promise<boolean> {
+  if (session.taskId) {
+    const person = runOnBehalfOf(run.metadata) ?? userId
+    const task = await prisma.task.findUnique({ where: { id: session.taskId }, select: { projectId: true } })
+    return task !== null && personMayWorkInProject(task.projectId, person)
+  }
+  if (session.primaryOwnerType !== 'project' || !session.primaryOwnerId) return true
+  return personMayWorkInProject(session.primaryOwnerId, userId)
 }
 
 async function requireRunPersonOnTask(taskId: string, run: RunRow): Promise<string | null> {
@@ -253,6 +269,7 @@ export async function rejectRequest(args: RejectManifestArgs, userId: string): P
 
   await assertCanMutateManifest(session, userId, 'reject')
   await requireCurrentRequest(siteId, run)
+  const continues = run.taskId ? false : await nextRunAfterDecline(session, run, userId)
 
   // The run-row write (status CANCELLED, manifestStatus REJECTED, who and
   // when) happens on site's side of this call (dispatchHandler.ts's
@@ -293,12 +310,14 @@ export async function rejectRequest(args: RejectManifestArgs, userId: string): P
     // A conversation's run: the denial is the request's own answered state on
     // the site, never a message of the person's. Like an approval, the answer
     // starts the conversation's next run, told what was denied, so the agent
-    // answers without it.
+    // answers without it: for someone who may work in its project, and
+    // otherwise it only ends the run.
     io?.to(`session:${run.sessionId}`).emit('manifestRejected', {
       runId: run.id,
       sessionId: run.sessionId,
       reason: args.reason,
     })
+    if (!continues) return { ok: true }
     const runPersonId = session.taskId ? runOnBehalfOf(run.metadata) : null
     try {
       await dispatchService.dispatchChatRun(session.id, continueAfterDenial(run.pendingManifest, args.reason?.trim() || null), agent, session.model, {

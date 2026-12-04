@@ -44,6 +44,15 @@ describe('Organisation › People wording and rules @SC-603', () => {
     expect(removalDestinations([{ id: 'b', openTaskCount: 0 }], {})).toEqual([])
   })
 
+  it("a closed project's open tasks only wait, asked of nobody, whatever was chosen (spaces spec S18)", () => {
+    const projects = [{ id: 'a', openTaskCount: 2, closed: true }, { id: 'c', openTaskCount: 1 }]
+    expect(removalDestinations(projects, { c: { kind: 'wait' } })).toEqual([
+      { projectId: 'a', destination: { kind: 'wait' } },
+      { projectId: 'c', destination: { kind: 'wait' } },
+    ])
+    expect(removalDestinations(projects, { a: { kind: 'person', userId: 'u' }, c: { kind: 'wait' } })?.[0]).toEqual({ projectId: 'a', destination: { kind: 'wait' } })
+  })
+
   it('accepts the name or the handle to confirm an erase, ignoring case', () => {
     const p = { name: 'Dana Whitfield', handle: 'dana' }
     expect(eraseConfirmationMatches(p, 'dana whitfield')).toBe(true)

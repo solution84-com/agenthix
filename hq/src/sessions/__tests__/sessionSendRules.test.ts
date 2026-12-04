@@ -26,7 +26,7 @@ vi.mock('wasp/server', async () => {
       project: {
         findUnique: async ({ where }: { where: { id: string } }) => {
           const p = db.projects.get(where.id)
-          return p ? { ...p, personalOwner: p.personalOwnerId ? { deactivatedAt: null } : null } : null
+          return p ? { closedAt: null, ...p, personalOwner: p.personalOwnerId ? { deactivatedAt: null } : null } : null
         },
       },
       projectMember: {

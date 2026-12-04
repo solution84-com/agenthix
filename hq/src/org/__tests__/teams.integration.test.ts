@@ -118,7 +118,7 @@ describe('getTeams and getTeam @SC-098 @SC-669', () => {
     expect(teams[0]).toMatchObject({ userIds: [dana.id], people: [expect.objectContaining({ name: 'Dana Kim' })], projectCount: 0 })
   })
 
-  it('names only the projects the reader can see, and counts the rest', async () => {
+  it('names and counts only the projects the reader can see (spaces S13)', async () => {
     const viewer = await createUserWithRole('MEMBER')
     const seen = await createProject({ accessLevel: 'OPEN', name: 'Website' })
     const hidden = await createProject({ accessLevel: 'PRIVATE', name: 'Secret' })
@@ -129,7 +129,9 @@ describe('getTeams and getTeam @SC-098 @SC-669', () => {
     const detail = await getTeam({ id: team.id }, ctx(viewer))
 
     expect(detail.projects).toEqual([{ id: seen.id, name: 'Website', key: seen.key, role: 'MEMBER' }])
-    expect(detail.privateProjects).toBe(1)
+    expect(detail).not.toHaveProperty('privateProjects')
+    expect(detail.projectCount).toBe(1)
+    expect((await getTeams(undefined, ctx(viewer)))[0]).toMatchObject({ projectCount: 1 })
     expect(JSON.stringify(detail)).not.toContain('Secret')
   })
 

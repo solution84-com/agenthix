@@ -1,6 +1,7 @@
 import type { Breadcrumb } from '../shared/layouts/ScreenBar'
 import type { PlaceNav, PlaceNavKind, PlaceNavSection } from '../shared/layouts/placeNavTypes'
 import type { Place } from './placeTypes'
+import { switchesProject } from '../shared/components/sidebar/projectChoices'
 import { CONVERSATIONS_SECTION, OVERVIEW_SECTION, placeSections, sectionHref } from './placeSections'
 
 export function placeKind(place: Pick<Place, 'homePath'>): PlaceNavKind {
@@ -10,7 +11,7 @@ export function placeKind(place: Pick<Place, 'homePath'>): PlaceNavKind {
 }
 
 // Sections that belong to no labelled group of the place (Members, a project's Settings) sit under this one.
-const TRAILING_GROUP: Record<PlaceNavKind, string | null> = { project: 'Project', space: null, agent: null }
+const TRAILING_GROUP: Record<PlaceNavKind, string | null> = { project: 'Project', space: null, agent: null, spaceGroup: null }
 
 /**
  * A place's sections as the drilled-in panel lists them: the place's order,
@@ -51,7 +52,8 @@ export function placeNavOf(place: Place, current: string): PlaceNav {
 
 /**
  * The breadcrumb inside a place: the place's parents (*Projects*), the place, then the section shown. The place's name
- * opens Find a project, except an agent's, which is not a project. The screen bar puts *Home* first.
+ * opens Find a project, except an agent's, which is not a project. The screen bar puts *Home* first, except where the
+ * breadcrumb starts at a space (a project's *Projects* becomes its space: spaces screens N18).
  */
 export function drillCrumbs(page: Breadcrumb[], nav: PlaceNav, deeper?: { label: string; sectionHref: string } | null): Breadcrumb[] {
   const parents = page.slice(0, -1)
@@ -59,7 +61,7 @@ export function drillCrumbs(page: Breadcrumb[], nav: PlaceNav, deeper?: { label:
   const section = nav.sections.find((s) => s.id === nav.current)
   return [
     ...parents,
-    { label: name, href: nav.homePath, ...(nav.kind === 'agent' ? {} : { list: 'projects' as const }) },
+    { label: name, href: nav.homePath, ...(switchesProject(nav) ? { list: 'projects' as const } : {}) },
     { label: section?.label ?? 'Overview', ...(deeper ? { href: deeper.sectionHref } : {}) },
     ...(deeper ? [{ label: deeper.label }] : []),
   ]

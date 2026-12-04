@@ -11,8 +11,9 @@ import { ensureUserStoragePlacement } from '../storage/storageSite'
 import { deriveProjectKey } from '../shared/identifiers'
 import { rethrowLocationFileErrorAsHttp } from '../storage/httpErrors'
 import { checkedProjectName } from './projectFields'
+import { checkedNewProjectDates } from './projectDates'
 
-export const createPersonalProject: CreatePersonalProject<{ name: string; description?: string; key?: string }, Project> = async (args, context) => {
+export const createPersonalProject: CreatePersonalProject<{ name: string; description?: string; key?: string; startsOn?: string | null; finishesOn?: string | null }, Project> = async (args, context) => {
   if (!context.user) throw new HttpError(401, 'Not authenticated')
   const userId = context.user.id
   const person = await prisma.user.findUnique({ where: { id: userId }, select: { deactivatedAt: true, erasedAt: true } })
@@ -20,6 +21,7 @@ export const createPersonalProject: CreatePersonalProject<{ name: string; descri
 
   const name = checkedProjectName(args?.name)
   const description = typeof args.description === 'string' && args.description.trim() ? args.description.trim() : undefined
+  const dates = checkedNewProjectDates(args)
 
   // On the site that holds the person's own storage, so no site is asked for.
   const logicalSiteId = await ensureUserStoragePlacement(userId)
@@ -32,7 +34,7 @@ export const createPersonalProject: CreatePersonalProject<{ name: string; descri
     : deriveProjectKey(name, (await prisma.project.findMany({ select: { key: true } })).map(p => p.key))
 
   try {
-    return await createProjectRecord({ name, description, key, executionSiteId: site.id, personalOwnerId: userId })
+    return await createProjectRecord({ name, description, key, dates, executionSiteId: site.id, personalOwnerId: userId, space: 'personal' })
   } catch (err) {
     rethrowLocationFileErrorAsHttp(err)
   }

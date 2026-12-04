@@ -36,7 +36,7 @@ import { chatCtx, connCtx } from '../../server/controlplane/__tests__/controlPla
 async function madeProject() {
   const admin = await createUserWithRole('ADMIN')
   const s = await ensureExecutionSite()
-  const project = await createProjectRecord({ name: `Proj ${Math.random()}`, executionSiteId: s.id, createdByUserId: admin.id })
+  const project = await createProjectRecord({ name: `Proj ${Math.random()}`, executionSiteId: s.id, createdByUserId: admin.id, space: 'general' })
   return { admin, project }
 }
 

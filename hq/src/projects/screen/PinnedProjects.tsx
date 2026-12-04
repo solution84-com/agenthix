@@ -6,7 +6,12 @@ import { movedProjectPin, type PinRef } from '../../shared/components/sidebar/pr
 import type { ProjectRow } from './ProjectCardsView'
 
 const MOVE = `rounded-lg border border-border-subtle bg-surface-1 p-1 text-text-secondary not-disabled:hover:text-text-primary not-disabled:hover:bg-surface-hover ${DISABLED} ${FOCUS_RING}`
-export const CARD_GRID = 'grid grid-cols-1 gap-1 md:grid-cols-2 md:gap-4 lg:grid-cols-3'
+/**
+ * The cards' grid: a column of rows on a phone; from `md`, as many columns of at least 15rem as the column it sits in
+ * holds (spaces screens N13), so a place page beside its menu and the docked chat gets two, never three cut ones.
+ */
+export const CARD_COLUMNS = 'md:grid-cols-[repeat(auto-fill,minmax(15rem,1fr))]'
+export const CARD_GRID = `grid grid-cols-1 gap-1 md:gap-4 ${CARD_COLUMNS}`
 
 /** The person's pinned projects at the top of the Projects list, in their order; Edit moves them earlier or later. */
 export function PinnedProjects({ projects, pins, card }: { projects: ProjectRow[]; pins: PinRef[]; card: (p: ProjectRow) => ReactNode }) {

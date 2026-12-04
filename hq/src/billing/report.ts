@@ -2,12 +2,19 @@
  * The usage report (part 5, R1–R3): each call's cost from the one view, `UsageCallCost`; a month cut in the
  * organisation's time zone; totals by billing profile, then by project, agent or person, each currency and each basis
  * a separate total, never added together. Names stand in for ids; an erased person reads *Former member*.
+ *
+ * Another person's personal project is never named to the reader (spaces spec S2): grouped by project, its calls are
+ * folded into one row, *Personal projects*, their figures summed; the reader's own are named.
  */
 import { prisma } from 'wasp/server'
 import { Prisma } from '@prisma/client'
 import type { CostBasis } from '@agenthix/core'
 import { peopleByIds } from '../server/identity/people'
 import { monthRange } from './months'
+
+/** The key of the one row other people's personal projects are folded into: never a project's id. */
+export const PERSONAL_PROJECTS_KEY = 'personal-projects'
+export const PERSONAL_PROJECTS_NAME = 'Personal projects'
 
 export const REPORT_GROUPS = ['profile', 'project', 'agent', 'person'] as const
 export type ReportGroup = (typeof REPORT_GROUPS)[number]
@@ -77,6 +84,39 @@ async function rawTotals(from: Date, to: Date, group: ReportGroup, billingProfil
     ORDER BY 1, 2, 3, 4`
 }
 
+/** Which of these projects are someone else's personal project: never named to this reader. */
+export async function othersPersonalProjects(projectIds: string[], readerId: string): Promise<Set<string>> {
+  const ids = [...new Set(projectIds)]
+  if (ids.length === 0) return new Set()
+  const personal = await prisma.project.findMany({ where: { id: { in: ids }, personalOwnerId: { not: null } }, select: { id: true, personalOwnerId: true } })
+  return new Set(personal.filter(p => p.personalOwnerId !== readerId).map(p => p.id))
+}
+
+const plus = (a: bigint, b: bigint) => BigInt(String(a)) + BigInt(String(b))
+
+/** Totals of the same profile, key, currency and basis added together, exactly. */
+function addRaw(a: RawTotal, b: RawTotal): RawTotal {
+  return {
+    ...a,
+    amount: a.amount === null ? b.amount : b.amount === null ? a.amount : (BigInt(a.amount) + BigInt(b.amount)).toString(),
+    calls: plus(a.calls, b.calls), inputTokens: plus(a.inputTokens, b.inputTokens), outputTokens: plus(a.outputTokens, b.outputTokens),
+    cacheReadTokens: plus(a.cacheReadTokens, b.cacheReadTokens), cacheWriteTokens: plus(a.cacheWriteTokens, b.cacheWriteTokens),
+    audioMs: plus(a.audioMs, b.audioMs), characters: plus(a.characters, b.characters),
+  }
+}
+
+/** Each of these projects' totals moved under `PERSONAL_PROJECTS_KEY`, one total per profile, currency and basis. */
+export function foldProjects(raw: RawTotal[], folded: Set<string>): RawTotal[] {
+  const out = new Map<string, RawTotal>()
+  for (const r of raw) {
+    const row = r.key !== null && folded.has(r.key) ? { ...r, key: PERSONAL_PROJECTS_KEY } : r
+    const id = [row.billingProfileId, row.key ?? '', row.currency ?? '', row.basis].join('\u0000')
+    const held = out.get(id)
+    out.set(id, held ? addRaw(held, row) : row)
+  }
+  return [...out.values()]
+}
+
 /** The names of the projects, agents, people and profiles a report names. */
 export async function namesFor(group: ReportGroup, keys: string[], profileIds: string[]) {
   const ids = [...new Set(keys)]
@@ -116,11 +156,13 @@ export function groupRows(raw: RawTotal[], group: ReportGroup, names: Awaited<Re
 
 export type UsageReport = { month: string; timeZone: string; from: string; to: string; groupBy: ReportGroup; rows: ReportRow[] }
 
-export async function usageReport(month: string, group: ReportGroup, billingProfileId: string | null): Promise<UsageReport> {
+export async function usageReport(month: string, group: ReportGroup, billingProfileId: string | null, readerId: string): Promise<UsageReport> {
   const org = await prisma.org.findFirst({ select: { timeZone: true } })
   const timeZone = org?.timeZone ?? 'UTC'
   const { from, to } = monthRange(month, timeZone)
-  const raw = await rawTotals(from, to, group, billingProfileId)
-  const names = await namesFor(group, raw.flatMap(r => (r.key ? [r.key] : [])), raw.map(r => r.billingProfileId))
+  let raw = await rawTotals(from, to, group, billingProfileId)
+  if (group === 'project') raw = foldProjects(raw, await othersPersonalProjects(raw.flatMap(r => (r.key ? [r.key] : [])), readerId))
+  const names = await namesFor(group, raw.flatMap(r => (r.key && r.key !== PERSONAL_PROJECTS_KEY ? [r.key] : [])), raw.map(r => r.billingProfileId))
+  if (group === 'project') names.key.set(PERSONAL_PROJECTS_KEY, PERSONAL_PROJECTS_NAME)
   return { month, timeZone, from: from.toISOString(), to: to.toISOString(), groupBy: group, rows: groupRows(raw, group, names) }
 }

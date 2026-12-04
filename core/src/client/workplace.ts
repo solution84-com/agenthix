@@ -83,7 +83,8 @@ export type NotificationItem = {
 
 // ── Pins ──
 
-export const PIN_KINDS = ['PROJECT', 'BOARD', 'AGENT'] as const
+/** `SPACE` since 1.10: a team space, pinned to the space switcher. hq sends no `SPACE` pin to a client on an earlier version. */
+export const PIN_KINDS = ['PROJECT', 'BOARD', 'AGENT', 'SPACE'] as const
 export type PinKindName = (typeof PIN_KINDS)[number]
 
 /** A pin as the navigation shows it: the item resolved to its name, its link and, for an agent, its avatar. */

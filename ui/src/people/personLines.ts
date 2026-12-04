@@ -20,6 +20,9 @@ export function projectRoleLabel(role: ProjectRoleData): string {
 }
 
 /** A first name for a line that reads "Needs Dana"; the whole name when it has one word. */
+/** A project's access level as its people and overview name it; one label per level, so none is read as another. */
+export const PROJECT_ACCESS_LABEL = { OPEN: 'Open project', SPACE: 'Open to its space', PRIVATE: 'Private project' } as const
+
 export function firstName(name: string): string {
   return name.trim().split(/\s+/)[0] ?? name
 }

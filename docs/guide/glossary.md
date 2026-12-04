@@ -152,6 +152,11 @@ Also said: full-screen view, preview, open file.
 The separate screen where fleet admins add sites, plan upgrades and watch backups. It opens only on the machine HQ runs on. Where: on that machine's own address, not in HQ.
 Also said: console, fleet admin portal, host management.
 
+## General
+
+The team space HQ made when spaces came, holding every project that was not personal. Its admins are the organisation's admins and everyone in the organisation is a member, until an organisation admin makes other spaces and moves projects into them. Where: **Spaces** (`/spaces/general`). See [Spaces and Your space](projects/spaces.md).
+Also said: the default space, the main space.
+
 ## Home
 
 The first screen after you sign in, with what needs you and ways to begin with the built-in agent. Where: **Home** (`/`).
@@ -227,6 +232,11 @@ Also said: LLM, AI model, which model, Claude, GPT.
 The bell at the foot of the side bar, listing what waits on you under **Needs you** and what has passed under **Earlier**. Where: the foot of the side bar (on a phone, the bar at the top), on every page.
 Also said: alerts, inbox, bell, what needs me.
 
+## Open to the space
+
+A choice of who can find a project: the members of its space may see what it is and join it in one step, and nobody else sees it. The others are **Private** and **Open to the organisation**. Where: **Who can find it** in a project's **Settings** and in **New project**. See [Who can find a project](projects/projects.md#who-can-find-a-project).
+Also said: space-only, open to my team, visible to the space.
+
 ## Organisation
 
 Everyone who can sign in to your HQ, and what they share: projects, agents, products and settings. Where: your organisation's **Overview** (`/org`).
@@ -242,9 +252,14 @@ Also said: article, note, doc.
 What an agent may do on its own and what needs a person's approval, set for the organisation, per project and per person. Where: **Permissions** on an agent's page, and in **Manage › Settings › Tool risk rules** (`/admin/settings/risk-rules`).
 Also said: allowed actions, access, guardrails, what the agent can do, risk rules.
 
+## Personal
+
+The default project in **Your space**, made with your account, for your own tasks, files and conversations. It was called **My tasks**, and can't be closed or deleted. **Your tasks**, the list of tasks assigned to you across projects, is a different thing. Where: **Your space** (`/space`).
+Also said: My tasks, my default project.
+
 ## Personal project
 
-A project only you see, for work of your own. It is a place of its own, like any project: its own files, tasks and knowledge, separate from Your space and from your other personal projects. Where: **Projects**, made with **New project**, choosing **Just you** (see [Personal projects](projects/projects.md#personal-projects)).
+A project only you see, for work of your own. It is a place of its own, like any project: its own files, tasks and knowledge, separate from Your space and from your other personal projects. Where: **Your space**, made with **New project**, choosing **Your space** as its space (see [Personal projects](projects/projects.md#personal-projects)).
 Also said: my project, private project, side project.
 
 ## Picture
@@ -275,7 +290,7 @@ Also said: program, initiative, campaign.
 ## Project
 
 A shared place for one piece of work, with its boards, tasks, files and members. Where: **Projects** (`/projects`) and each project's page (`/projects/<key>`).
-Also said: job, team space, piece of work.
+Also said: job, piece of work.
 
 ## Proposal
 
@@ -346,6 +361,11 @@ Also said: verified, trusted publisher, signature.
 
 A written routine an agent follows for one kind of job, in a folder with a `SKILL.md` file. An agent uses a skill when it has it, or when you pick it with `/` in a message. Where: **Library** (`/library?type=skill`), a project's or Your space's **Skills** (`/projects/<key>?tool=skills`, `/space?tool=skills`) and an agent's **Skills**. See [Give agents skills](skills/index.md).
 Also said: playbook, instructions, how-to, recipe, slash command.
+
+## Space
+
+A group of projects: a department's, a product line's or one person's. A space owns nothing a project owns, and being in one gives nothing inside a project. A team space is made by an organisation admin and has admins and members; **Your space** has only you. Where: **Spaces** in the side bar (`/spaces`; a space at `/spaces/<key>`, with **Overview**, **Projects**, **People** and **Settings**). See [Spaces and Your space](projects/spaces.md).
+Also said: team space, department, group of projects.
 
 ## Sprint
 
@@ -449,5 +469,5 @@ Also said: repo, checkout, code, working folder, sandbox.
 
 ## Your space
 
-Your own place, your default personal project, drawn like a project with an Overview, Settings and the Vault: Chat, your own tasks, Files and Knowledge. Only you see it. Any other personal project of yours is a place of its own, with its own files and knowledge. Where: **Your space**, under **Chat** in the side bar (`/space`; its conversations at `/chat`).
+Your own space, the one that has only you in it. It holds **Personal**, your default personal project, drawn like a project with an Overview, Settings and the Vault: Chat, your own tasks, Files and Knowledge, and your other personal projects. Only you see it, organisation admins included. Reached from **Spaces**. Any other personal project of yours is a place of its own, with its own files and knowledge. Where: **Spaces** in the side bar, then **Your space** (`/space`, its Projects at `/space/projects`; its conversations at `/chat`). See [Spaces and Your space](projects/spaces.md#your-space).
 Also said: my space, personal space, my stuff, private space, my files, my area.

@@ -3,14 +3,15 @@
  * grouped by why it has it in the order a clash is settled in (built in, every agent, this agent, each place it works
  * in), anything set aside and why, and the skills that run in its places. It composes the records a run's skills are
  * resolved from; it delivers nothing. Places are limited to those the viewer is in (D27): an administrator outside a
- * project neither sees nor opens its skills, so such a place is only counted.
+ * project neither sees nor opens its skills, so such a place is only counted, and only when the viewer can see the
+ * project at all (open to them); a private project they are not in is not counted (spaces spec S13).
  */
 import type { PrismaClient } from '@prisma/client'
 import { HttpError, prisma } from 'wasp/server'
 import { copyLinks } from '../../../library/assetList/copies'
 import { libraryRows } from '../../../library/assetList/rows'
 import type { LibraryAssetRow } from '../../../library/assetList/types'
-import { isProjectMember } from '../../../projects/membership'
+import { isProjectMember, visibleProjectsFilter } from '../../../projects/membership'
 import { listBuiltIns } from '../../builtins/switch'
 import { may } from '../../policy'
 import { organisationTarget, personActor } from '../../policyActors'
@@ -88,7 +89,7 @@ const appliesTo = (agentId: string) => (r: { group: 'PLACE' | 'AGENT' | 'WORKSPA
 
 async function placesOf(db: PrismaClient, viewerId: string, agentId: string, orgDefault: 'ON' | 'OFF' | 'NEVER') {
   const assigned = await db.projectAgent.findMany({
-    where: { agentId, project: { personalOwnerId: null } },
+    where: { agentId, project: { AND: [{ personalOwnerId: null }, visibleProjectsFilter(viewerId)] } },
     select: { project: { select: { id: true, key: true, name: true, fileSkillsDefault: true } } },
   })
   const seen: typeof assigned = []

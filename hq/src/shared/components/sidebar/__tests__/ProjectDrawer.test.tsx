@@ -14,6 +14,7 @@ vi.mock('wasp/client/operations', () => ({
   }),
   getProjects: 'getProjects',
   getPins: 'getPins',
+  getProjectSpaces: 'getProjectSpaces',
 }))
 vi.mock('@agenthix/ui/primitives', async (importOriginal) => ({ ...(await importOriginal<typeof import('@agenthix/ui/primitives')>()), PlaceAvatar: () => null }))
 vi.mock('../../AuthedAgentAvatar', () => ({ AuthedAgentAvatar: () => null }))
@@ -142,5 +143,39 @@ describe('the project drawer, from the right', () => {
     dismiss()
     expect(drawer()).toBeNull()
     expect(screen.getByTestId('where').textContent).toBe('/projects/AGX?tool=boards')
+  })
+})
+
+describe("a space's sections while they are read (§6)", () => {
+  const pendingAt = (current: string, pending = true): PlaceNav => ({ kind: 'spaceGroup', id: null, name: 'Finance', homePath: '/spaces/finance', avatarUrl: null, current, sections: [], ...(pending ? { pending } : {}) })
+
+  it('on a phone, names the section from the address while the rows are read, and the drawer opens with the switcher and no rows', () => {
+    show(pendingAt('projects'))
+    expect(header().getByText('Projects')).toBeTruthy()
+    expect(header().getByText('Finance')).toBeTruthy()
+    fireEvent.click(more())
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Finance menu ›' }))
+    expect(within(drawer()!).getByRole('button', { name: 'Finance, switch space' })).toBeTruthy()
+    expect(within(drawer()!).getByTestId('place-sections-pending')).toBeTruthy()
+  })
+
+  it('beside the rail, the menu draws its header and skeleton rows, and with a failed read its header alone', async () => {
+    const { ProjectMenu } = await import('../ProjectMenu')
+    const { unmount } = render(<MemoryRouter><ProjectMenu nav={pendingAt('overview')} icons={false} onHide={() => {}} /></MemoryRouter>)
+    expect(screen.getByRole('button', { name: 'Finance, switch space' })).toBeTruthy()
+    expect(screen.getByTestId('place-sections-pending')).toBeTruthy()
+    unmount()
+    render(<MemoryRouter><ProjectMenu nav={pendingAt('overview', false)} icons={false} onHide={() => {}} /></MemoryRouter>)
+    expect(screen.getByRole('button', { name: 'Finance, switch space' })).toBeTruthy()
+    expect(screen.queryByTestId('place-sections-pending')).toBeNull()
+    expect(screen.queryByRole('link', { name: /Overview/ })).toBeNull()
+  })
+
+  it('draws skeleton rows in place of the sections, and no link', async () => {
+    const { PlaceSections } = await import('../PlacePanel')
+    const pending: PlaceNav = { kind: 'spaceGroup', id: null, name: 'Finance', homePath: '/spaces/finance', avatarUrl: null, current: 'overview', sections: [], pending: true }
+    render(<MemoryRouter><PlaceSections nav={pending} collapsed={false} /></MemoryRouter>)
+    expect(screen.getByTestId('place-sections-pending').getAttribute('aria-busy')).toBe('true')
+    expect(screen.queryByRole('link')).toBeNull()
   })
 })

@@ -1,15 +1,20 @@
-import { Fragment } from 'react'
-import { Link, useLocation } from 'react-router'
+import { Fragment, type MouseEvent } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router'
 import { AudioLines, Building2, Diamond, FlaskConical, Settings, ShieldCheck } from 'lucide-react'
 import { FOCUS_RING, ROW_CHOSEN, ROW_ITEM, Tooltip } from '@agenthix/ui/primitives'
 import type { NavIcon } from './NavItem'
 import { PLACE_ICONS } from './placeIcons'
+import { pressSpaces, spacesRailHref } from './spacesRailLink'
 
 export interface MainLink {
   to: string
   label: string
   icon: NavIcon
   active: (pathname: string) => boolean
+  /** The link's address when it depends on where the person has been (Spaces: the space last opened). */
+  href?: () => string
+  /** What a press does in place of following the link straight away (Spaces: checks that space with the server). */
+  onPress?: (e: MouseEvent, go: (href: string) => void) => void
 }
 
 const within = (pathname: string, prefix: string) => pathname === prefix || pathname.startsWith(`${prefix}/`)
@@ -26,7 +31,11 @@ export const MAIN_GROUPS: MainLink[][] = [
   [
     { to: '/', label: 'Home', icon: PLACE_ICONS.home, active: (p) => p === '/' },
     { to: '/chat', label: 'Chat', icon: PLACE_ICONS.chat, active: (p) => within(p, '/chat') || within(p, '/sessions') },
-    { to: '/space', label: 'Your space', icon: PLACE_ICONS.space, active: (p) => within(p, '/space') },
+    // Spaces replaces Your space (N1): Your space is the first of your spaces.
+    {
+      to: '/space', label: 'Spaces', icon: PLACE_ICONS.spaces, href: spacesRailHref, onPress: pressSpaces,
+      active: (p) => within(p, '/space') || within(p, '/spaces'),
+    },
   ],
   [
     { to: '/projects', label: 'Projects', icon: PLACE_ICONS.projects, active: (p) => p === '/projects' },
@@ -81,11 +90,17 @@ export const drawerRowState = (active: boolean) => (active ? ROW_CHOSEN : ROW_IT
 /** One place: in the rail its icon, named by a tooltip; in the drawer a row with its label. */
 export function MainNavLink({ link, rail, onNavigate }: { link: MainLink; rail: boolean; onNavigate?: () => void }) {
   const { pathname } = useLocation()
+  const navigate = useNavigate()
   const active = link.active(pathname)
   const Icon = link.icon
+  const to = link.href?.() ?? link.to
+  const onClick = (e: MouseEvent) => {
+    onNavigate?.()
+    link.onPress?.(e, (href) => navigate(href))
+  }
   if (!rail) {
     return (
-      <Link to={link.to} onClick={onNavigate} aria-current={active ? 'page' : undefined} className={`${DRAWER_ROW} ${drawerRowState(active)}`}>
+      <Link to={to} onClick={onClick} aria-current={active ? 'page' : undefined} className={`${DRAWER_ROW} ${drawerRowState(active)}`}>
         <Icon size={18} className="shrink-0" />
         <span className="min-w-0 flex-1 truncate">{link.label}</span>
       </Link>
@@ -94,8 +109,8 @@ export function MainNavLink({ link, rail, onNavigate }: { link: MainLink; rail: 
   return (
     <Tooltip label={link.label}>
       <Link
-        to={link.to}
-        onClick={onNavigate}
+        to={to}
+        onClick={onClick}
         aria-label={link.label}
         aria-current={active ? 'page' : undefined}
         className={`relative flex h-9 w-9 items-center justify-center rounded-lg ${FOCUS_RING} ${active ? ROW_CHOSEN : ROW_ITEM}`}

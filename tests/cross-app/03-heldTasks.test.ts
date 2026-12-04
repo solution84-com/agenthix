@@ -13,7 +13,7 @@
 // a non-empty reason, never a specific failure reason.
 import { beforeAll, describe, expect, it } from 'vitest'
 import { HQ_URL } from './harness/env'
-import { hqDb, siteDb } from './harness/db'
+import { generalSpaceId, hqDb, siteDb } from './harness/db'
 import { login, op, until } from './harness/hqApi'
 import { stopSite, startSite, waitForSite } from './harness/apps'
 
@@ -83,7 +83,7 @@ describe('a task dispatched while the site is down is held and drained on reconn
     const createProjectRes = await op(
       HQ_URL,
       'create-project',
-      { name: `Cross-App Held Task ${Date.now()}`, siteId: siteLogicalId },
+      { name: `Cross-App Held Task ${Date.now()}`, siteId: siteLogicalId, spaceId: await generalSpaceId() },
       adminToken,
     )
     expect(createProjectRes.status).toBe(200)

@@ -1,5 +1,5 @@
 export { ProjectCard, ProjectCountsLine, projectCountParts } from './ProjectCard'
-export type { ProjectCardCounts, ProjectCardData, ProjectCardProps } from './ProjectCard'
+export type { ProjectCardAction, ProjectCardCounts, ProjectCardData, ProjectCardProps } from './ProjectCard'
 export { PlaceCard, PlaceCardNow, PLACE_CARD_STATE_LABEL } from './PlaceCard'
 export type { PlaceCardProps, PlaceCardState } from './PlaceCard'
 

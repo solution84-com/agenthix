@@ -29,8 +29,10 @@ function projectsVisibleTo(viewer: ProjectViewer): Prisma.ProjectWhereInput {
   return { AND: [visibleProjectsFilter(viewer.userId), { id: { in: [...viewer.onlyProjectIds] } }] }
 }
 
+// In the order the product page lists them (getProjects): last changed first. The id breaks a tie, so the order is fixed.
 const projectsOfProduct = (viewer: ProjectViewer) => ({
   where: projectsVisibleTo(viewer),
+  orderBy: [{ updatedAt: 'desc' as const }, { id: 'asc' as const }],
   select: {
     id: true,
     name: true,
@@ -39,6 +41,7 @@ const projectsOfProduct = (viewer: ProjectViewer) => ({
     _count: { select: { tasks: true } },
     tasks: {
       select: { runState: true, state: true },
+      orderBy: [{ createdAt: 'desc' as const }, { id: 'asc' as const }],
     },
   },
 })

@@ -159,6 +159,8 @@ export const erasePerson = async (
     prisma.task.deleteMany({ where: { project: ownProject } }),
     prisma.board.deleteMany({ where: { project: ownProject } }),
     prisma.project.deleteMany({ where: ownProject }),
+    // Their own space goes after their projects, which were all in it (spaces spec S5).
+    prisma.space.deleteMany({ where: { personOwnerId: userId, kind: 'PERSON' } }),
     prisma.project.updateMany({ where: { leadUserId: userId }, data: { leadUserId: null } }),
     prisma.memoryItem.deleteMany({ where: { OR: [{ userId }, { placeType: 'user', placeId: userId }, { placeType: 'project', placeId: { in: ownProjectIds } }] } }),
     prisma.agentOverride.deleteMany({ where: { boundaryType: 'user', boundaryId: userId } }),

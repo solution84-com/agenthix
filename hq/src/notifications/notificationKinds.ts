@@ -109,6 +109,24 @@ export const CONVERSATION_NOTIFICATION_TYPES = {
  */
 export const AGENT_JOIN_REQUEST_TYPE = 'conversation_agent_request'
 
+/**
+ * An organisation admin took over administration of a project (spaces spec S9c, `projects/takeOver.ts`): to each of its
+ * members, in fixed words naming the project. Who took it over is the actor's id, named when it is read.
+ */
+export const PROJECT_TAKEN_OVER_TYPE = 'project_taken_over'
+
+/**
+ * Someone left the organisation and a project they were the last admin of was handed to this person, its next admin
+ * (spaces spec S9d, `settings/removalHandover.ts`).
+ */
+export const PROJECT_HANDED_ON_TYPE = 'project_handed_on'
+
+/**
+ * An organisation admin moved a project to another team space (spaces spec S22, `projects/moveProject.ts`): to its
+ * admins only, in fixed words naming the project and the two spaces. Who moved it is the actor's id.
+ */
+export const PROJECT_MOVED_TYPE = 'project_moved'
+
 /** The kinds that ask the person to act: approve, open a waiting task, renew access, and the persistent ones. */
 export const NEEDS_ACTION_TYPES: readonly string[] = [
   ...TASK_NOTIFICATION_TYPES, CONVERSATION_NOTIFICATION_TYPES.approval, AGENT_JOIN_REQUEST_TYPE, 'credential_health', ...PERSISTENT_TYPES,

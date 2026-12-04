@@ -43,9 +43,16 @@ const AGENT_ICONS: Record<string, Icon> = {
   instructions: ScrollText,
 }
 
+// A space's sections: its projects and its people.
+const SPACE_ICONS: Record<string, Icon> = {
+  projects: PLACE_ICONS.projects,
+  people: Users,
+}
+
 /** The section's icon in the collapsed panel (the spec's list, from lucide). */
 export function sectionIcon(kind: PlaceNavKind, id: string): Icon {
-  return (kind === 'agent' ? AGENT_ICONS[id] : undefined) ?? SECTION_ICONS[id] ?? Circle
+  const own = kind === 'agent' ? AGENT_ICONS[id] : kind === 'spaceGroup' ? SPACE_ICONS[id] : undefined
+  return own ?? SECTION_ICONS[id] ?? Circle
 }
 
 /** A count short enough for a badge: its leading number ("1 needs you · 12" is 1), or none. */

@@ -44,7 +44,7 @@ import { useAttention } from '../../shared/components/AttentionDialog'
 import { useTaskFileViewer } from '../components/useTaskFileViewer'
 import { TaskResultMarkdown } from '../components/TaskResultMarkdown'
 import { heldTaskNotice, lostAccessRunNotice } from './taskHeldNotice'
-import { useMayWork, VIEWER_CANNOT_WORK } from '../../shared/hooks/useMayWork'
+import { useMayWork, useWhyNotWork } from '../../shared/hooks/useMayWork'
 import { isEpicTask } from '../components/taskKind'
 import { retryUnlessDenied } from '../place/retryUnlessDenied'
 import { pressFailureWords } from '../../shared/failureWords'
@@ -115,6 +115,7 @@ export function TaskInToolView({ taskKey, focusWaiting, backLabel, onBack, onGon
   const clearRunAtFn = useAction(clearTaskSchedule)
   const [runAtOpen, setRunAtOpen] = useState(false)
   const canChange = useMayWork(byKey?.projectId)
+  const whyNot = useWhyNotWork(byKey?.projectId)
   const attention = useAttention()
   const help = useTaskHelp(byKey?.id ?? '', taskKey, attention.show)
   const talk = useTalkAboutTask(byKey?.id ?? '', taskKey)
@@ -230,7 +231,7 @@ export function TaskInToolView({ taskKey, focusWaiting, backLabel, onBack, onGon
   ]
 
   // A Viewer sees the button greyed, with why; a task with no agent says to assign one first.
-  const viewer = !canChange ? VIEWER_CANNOT_WORK : undefined
+  const viewer = !canChange ? whyNot : undefined
   const actions: TaskPageActionsInput = {
     isEpic: isEpicTask(task),
     // A run that lost its access is not run again from here: Now says why.

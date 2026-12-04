@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import { signIn, sessionToken, callOperation, MEMBER, ADMIN, SERVER_URL } from './fixtures/auth'
+import { generalSpaceId } from './fixtures/generalSpace'
 
 /**
  * Execution Site registry — the list, the removed registration routes, and project placement (spec §3; AC-155a–f).
@@ -49,14 +50,14 @@ test.describe('no route admits a site by a registration token or a device code',
 })
 
 test.describe('a project with no Execution Site named is placed on the default site @SC-287', () => {
-  // Any member may create a project (area 4a, P2); naming a billing profile, product or programme stays an
-  // administrator's, and is refused to a Member with 403.
-  test('a Member may create a project, but not name who pays for it', async ({ page }) => {
+  // Only a team space's admins create its projects (spaces spec S7): a Member of General, who is not its admin, is
+  // refused with 403 and told whom to ask.
+  test("a Member who is not the space's admin may not create a project in it", async ({ page }) => {
     await signIn(page, MEMBER)
     const res = await callOperation(page, 'create-project', await sessionToken(page), {
-      name: `E2E project ${Date.now()}`, billingProfileId: 'any',
+      name: `E2E project ${Date.now()}`, spaceId: await generalSpaceId(),
     })
-    expect(res.status(), 'a Member may not name a billing profile').toBe(403)
+    expect(res.status(), "only General's admins create its projects").toBe(403)
   })
 
   // Needs hq's default Execution Site to exist (it is created at boot, paired
@@ -64,7 +65,7 @@ test.describe('a project with no Execution Site named is placed on the default s
   test('an ADMIN creating a project without a siteId puts it on hq\'s default site', async ({ page }) => {
     await signIn(page, ADMIN)
     const token = await sessionToken(page)
-    const res = await callOperation(page, 'create-project', token, { name: `E2E project ${Date.now()}`, key: projectKey() })
+    const res = await callOperation(page, 'create-project', token, { name: `E2E project ${Date.now()}`, key: projectKey(), spaceId: await generalSpaceId() })
     expect(res.status(), await res.text()).toBe(200)
     const { json: created } = await res.json()
 

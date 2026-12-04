@@ -43,6 +43,13 @@ person's deliberate act.
   and files, memory, connections, model logins, name and picture. Shared work stays with its projects, and the
   person is shown as a former member.
 
+> *(Annotated 2026-12-04.)* **Amended by adr-0229 — Remove is never refused because of the projects a person runs.**
+> When the person is the last admin of a project, the organisation admin removing them becomes its admin in the
+> same act: a take-over, recorded, with the project's members told (adr-0062 as annotated). Remove names those
+> projects and never their members; once inside, the admin may make one of the members its admin, as any admin can.
+> So no project is left without an admin, and the person's access always ends. Remove also takes them out of every
+> team space, and Reactivate restores neither their projects nor their spaces.
+
 ## What this binds
 
 - No removal or erasure deletes a project's tasks, comments or task runs. Erase finds the person's own data by what

@@ -9,9 +9,10 @@
  * person it talks to ("you're not a member of Finance").
  */
 import { prisma } from 'wasp/server'
+import type { Prisma } from '@prisma/client'
 import type { CapabilityEffectivePermissions } from '@agenthix/core'
 import { runPermissions, type OverrideBoundary } from '../../agents/overrides/agentOverrideService'
-import { projectStanding } from '../../projects/membership'
+import { isProjectVisibleTo, projectStanding, visibleProjectsFilter } from '../../projects/membership'
 import { turnToolState } from '../../server/controlplane/turnCaller'
 import type { AdmitToBoundary, SharedBoundary } from '../contract'
 import { holdsPlace, placesOf, samePlace } from '../places'
@@ -26,9 +27,9 @@ export function personalBoundary(personId: string): SharedBoundary {
   return { key: PERSONAL_BOUNDARY_KEY, type: 'user', id: personId, name: PERSONAL_BOUNDARY_NAME }
 }
 
-/** The projects a person works in (a Member or Admin; never someone's personal project). */
+/** The projects a person works in (a Member or Admin; never someone's personal project, nor a closed one). */
 function worksIn(personId: string) {
-  return { personalOwnerId: null, members: { some: { userId: personId, role: { in: ['ADMIN' as const, 'MEMBER' as const] } } } }
+  return { personalOwnerId: null, closedAt: null, members: { some: { userId: personId, role: { in: ['ADMIN' as const, 'MEMBER' as const] } } } }
 }
 
 const asProject = (p: { id: string; key: string; name: string }): SharedBoundary => ({ key: p.key, type: 'project', id: p.id, name: p.name })
@@ -67,18 +68,20 @@ export function projectWords(words: string): string {
 /**
  * The places the words name for this person: their own space; else the project with that key (matched without
  * case); else the projects with that name — narrowed, when several share it, to those the person works in. Found
- * whether or not the person and the agent share it, so admission can say why it is refused. Empty when nothing
- * matches; more than one when the name is ambiguous.
+ * whether or not the person and the agent share it, so admission can say why it is refused, but only among the
+ * projects the person can see: one they cannot is found by no key and no name, as if it did not exist (spaces spec
+ * S13). Empty when nothing matches; more than one when the name is ambiguous.
  */
 export async function placesNamed(personId: string, words: string): Promise<SharedBoundary[]> {
   const wanted = words.trim()
   if (wanted.toLowerCase() === PERSONAL_BOUNDARY_KEY) return [personalBoundary(personId)]
   const select = { id: true, key: true, name: true } as const
-  const byKey = await prisma.project.findFirst({ where: { key: { equals: wanted, mode: 'insensitive' }, personalOwnerId: null }, select })
+  const seen = (where: Prisma.ProjectWhereInput): Prisma.ProjectWhereInput => ({ AND: [where, { personalOwnerId: null }, visibleProjectsFilter(personId)] })
+  const byKey = await prisma.project.findFirst({ where: seen({ key: { equals: wanted, mode: 'insensitive' } }), select })
   if (byKey) return [asProject(byKey)]
   const name = projectWords(wanted)
   if (!name) return []
-  const named = await prisma.project.findMany({ where: { name: { equals: name, mode: 'insensitive' }, personalOwnerId: null }, select, orderBy: { key: 'asc' } })
+  const named = await prisma.project.findMany({ where: seen({ name: { equals: name, mode: 'insensitive' } }), select, orderBy: { key: 'asc' } })
   if (named.length < 2) return named.map(asProject)
   const theirs = await prisma.project.findMany({ where: { id: { in: named.map(p => p.id) }, ...worksIn(personId) }, select, orderBy: { key: 'asc' } })
   return (theirs.length > 0 ? theirs : named).map(asProject)
@@ -104,7 +107,8 @@ async function memberRefusal(personId: string, boundary: SharedBoundary): Promis
   if (!person || person.deactivatedAt !== null) return "you're no longer in the organisation"
   if (boundary.type === 'user') return boundary.id === personId ? null : "that space is someone else's"
   const standing = await projectStanding(boundary.id, personId)
-  if (standing === 'none') return `you're not a member of ${boundary.name}`
+  // A project the person cannot see is not named to them (spaces spec S13).
+  if (standing === 'none') return (await isProjectVisibleTo(boundary.id, personId)) ? `you're not a member of ${boundary.name}` : "you're not a member of that project"
   if (standing === 'reads') return `you can only read ${boundary.name}, not start work there`
   return null
 }

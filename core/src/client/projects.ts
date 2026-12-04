@@ -5,7 +5,12 @@
 import type { BoardFields } from './boards.js'
 import type { AgentRef, TaskFields } from './tasks.js'
 
-export type ProjectAccessLevel = 'OPEN' | 'PRIVATE'
+/**
+ * Who may see a project and join it: everyone in the organisation (`OPEN`), its space's members (`SPACE`, since client
+ * protocol 1.10), or only its members (`PRIVATE`). A client that meets a value it does not know reads it as private
+ * (`readProjectAccessLevel`, spaces.ts).
+ */
+export type ProjectAccessLevel = 'OPEN' | 'PRIVATE' | 'SPACE'
 export type ProjectRole = 'ADMIN' | 'MEMBER' | 'VIEWER'
 
 /** A project's own fields, as hq stores them. */
@@ -30,6 +35,13 @@ export type ProjectFields = {
   /** Whether this is the person's space (Your space), as against one of their other personal projects. */
   personalSpace: boolean
   leadUserId: string | null
+  /** The space it is in (since 1.10). Every project is in one; a personal project in its person's own. */
+  spaceId?: string
+  /** Its optional dates (since 1.10): none is ongoing, and a finish needs no start. */
+  startsOn?: Date | null
+  finishesOn?: Date | null
+  /** When it was closed (since 1.10): read-only for everyone until it is reopened; null while it is open. */
+  closedAt?: Date | null
   createdAt: Date
   updatedAt: Date
 }

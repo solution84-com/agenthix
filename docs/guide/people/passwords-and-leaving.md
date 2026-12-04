@@ -32,13 +32,14 @@ From the menu behind your name at the foot of the side bar, select **Your settin
 
 ## Someone leaves
 
-Removing a person stops them signing in and takes them out of every project and every team. Nothing is deleted.
+Removing a person stops them signing in and takes them out of every project, every team and every space. Nothing is deleted.
 
 1. Open the person from **Manage › People and invitations**, select **More**, then **Remove from the organisation**.
-2. If the page lists projects under **Open tasks**, choose for each one who the tasks done on their behalf are now done on behalf of, or **Leave them waiting**. Tasks left waiting don't run until someone takes them on. Nothing is chosen for you. Tasks in private projects you aren't in are left waiting.
-3. Select the **Remove** button, which carries their name.
+2. If the page lists projects under **Next admin**, the person is the last admin of each. You become the admin of each one, and its members are told, so no project is left without an admin. The page never names those projects' members. Once inside, you can make one of them its admin. This is the same take-over as in [Take over a project](../projects/close-move-and-take-over.md#take-over-a-project), recorded in the same way. Removing someone is never refused for this.
+3. If the page lists projects under **Open tasks**, choose for each one who the tasks done on their behalf are now done on behalf of, or **Leave them waiting**. Tasks left waiting don't run until someone takes them on. Nothing is chosen for you. Tasks in private projects you aren't in are left waiting. A closed project shows **Closed: they wait until it is reopened**, since nobody may work in it.
+4. Select the **Remove** button, which carries their name.
 
-Their name stays on tasks, comments, messages and runs, shown as left. Their private conversations and personal files stay private: no one, administrators included, can open them. You can't remove yourself, and Agenthix refuses if it would leave a project without an administrator: appoint another one there first.
+Their name stays on tasks, comments, messages and runs, shown as left. Their private conversations and personal files stay private: no one, administrators included, can open them. You can't remove yourself. A person who is the last admin of a team space is removed too: the space then shows **No admin** to organisation admins, who appoint one in its **Settings**.
 
 Anyone removed shows under **Left** at the foot of the **People** screen, and isn't offered when you add people to a project.
 

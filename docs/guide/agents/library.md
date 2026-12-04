@@ -106,11 +106,15 @@ one), **Who can edit** and **About**. **Export** and **Remove…** are in the pa
 ### Use a ready-made team
 
 An organisation administrator can make a team, its agents and its projects from a ready-made team. In the Library, select
-the team's **⋯** menu and choose **Use this team**, or open its page and select **Use this team**.
+the team's **⋯** menu and choose **Use this team**, or open its page and select **Use this team**. A member who is not an organisation administrator can read the review page,
+but it says that only organisation admins apply a template, and **Apply Template** stays off.
 
 1. The review page lists the template's teams and agents, and its projects and boards. Clear the box beside anything you
    don't want. Each agent has a **handle**; if the handle is already taken, the page says so, and you can change it.
-2. Select **Apply Template**. HQ makes what you left ticked, installs the skills the agents bring, and opens your organisation's page.
+2. If it makes projects, choose the **Space** they go in: a team space you administer. If you administer only one, the page
+   names it. If you administer none, the page says so and whom to ask, and nothing is made. The projects start
+   private, with you as their admin.
+3. Select **Apply Template**. HQ makes what you left ticked, installs the skills the agents bring, and opens your organisation's page.
 
 If something can't be made, HQ undoes what it had made and says what went wrong. People are added to the new team after.
 

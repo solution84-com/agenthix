@@ -77,4 +77,6 @@ export interface Place {
   overview?: ReactNode
   /** The tools' ids in the order their sections follow Overview and Conversations (spec §7). */
   sectionOrder: string[]
+  /** A line over every section: a closed project's (spaces screens N21). */
+  notice?: ReactNode
 }

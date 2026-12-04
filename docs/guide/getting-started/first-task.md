@@ -13,8 +13,10 @@ task in a project.
 1. Select **Projects** in the side bar, then **New project**.
 2. Give it a **Name**. Agenthix suggests a **Key** from it, two to six capital letters that start every task's
    number, such as `WEB-1`. Add a **Description** if you like.
-3. Under **Who is in it**, choose **The organisation**; **Just you** makes a
-   [personal project](../projects/projects.md#personal-projects) instead. An organisation administrator, when the
+3. Under **Space**, keep the space it offers or choose another you are an admin of; choosing **Your space** makes a
+   [personal project](../projects/projects.md#personal-projects) instead. Under **Who can find it**, choose who may
+   see it: only its members, everyone in the space, or the whole organisation. Only a space's admins make projects
+   in it: if **New project** is not offered, ask one of them (see [Spaces](../projects/spaces.md)). An organisation administrator, when the
    organisation has more than one billing profile, also chooses **AI cost billed to**: see
    [Billing profiles and usage](../your-tools/billing-and-usage.md).
 4. Select **Create project**. Your project opens.

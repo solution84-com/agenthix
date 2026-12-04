@@ -27,10 +27,10 @@ test.describe('the Library in the navigation', () => {
     // The rail shows a short label under each icon; each link is named in full.
     const labels = await nav(page).getByRole('link').evaluateAll(links => links.map(a => a.getAttribute('aria-label') ?? a.textContent ?? ''))
     const at = (name: string) => labels.findIndex(t => t.startsWith(name))
-    for (const place of ['Home', 'Chat', 'Your space', 'Projects', 'Boards', 'Your tasks', 'Workspaces', 'Routines', 'Workrooms', 'Agents', 'Library']) expect(at(place), place).toBeGreaterThanOrEqual(0)
+    for (const place of ['Home', 'Chat', 'Spaces', 'Projects', 'Boards', 'Your tasks', 'Workspaces', 'Routines', 'Workrooms', 'Agents', 'Library']) expect(at(place), place).toBeGreaterThanOrEqual(0)
     expect(at('Home')).toBeLessThan(at('Chat'))
-    expect(at('Chat')).toBeLessThan(at('Your space'))
-    expect(at('Your space')).toBeLessThan(at('Projects'))
+    expect(at('Chat')).toBeLessThan(at('Spaces'))
+    expect(at('Spaces')).toBeLessThan(at('Projects'))
     expect(at('Projects')).toBeLessThan(at('Your tasks'))
     expect(at('Your tasks')).toBeLessThan(at('Agents'))
     expect(at('Agents')).toBeLessThan(at('Library'))

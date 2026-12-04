@@ -6,7 +6,7 @@ export type SettingsProject = {
   description: string | null
   productId: string | null
   programId: string | null
-  accessLevel: 'OPEN' | 'PRIVATE'
+  accessLevel: 'OPEN' | 'PRIVATE' | 'SPACE'
   personalOwnerId: string | null
   /** Your space: its name and key are fixed, and it is never deleted. */
   personalSpace?: boolean
@@ -17,4 +17,8 @@ export type SettingsProject = {
   program: { id: string; name: string } | null
   agents: { agentId: string; agent: { id: string; name: string } }[]
   tasks: unknown[]
+  startsOn?: Date | string | null
+  finishesOn?: Date | string | null
+  /** Set while it is closed (spaces spec S18): read-only for everyone until reopened. */
+  closedAt?: Date | string | null
 }

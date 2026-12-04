@@ -10,6 +10,7 @@ import {
   type ModelListEntry, type ModelListMode, type ModelListOwner,
 } from '@agenthix/core'
 import { isOrgAdmin, projectRole } from '../projects/membership'
+import { CLOSED_REFUSAL } from '../projects/closedProject'
 import type { AppliedList } from '../routing/listMatch'
 import { routeProviders } from '../routing/snapshot'
 import { cleanPattern, countAllowed, dedupeEntries, reachableModels, viewEntries } from './coverage'
@@ -35,10 +36,11 @@ export async function requireMayEditList(ref: ListRef, userId: string): Promise<
     return
   }
   if (ref.owner === 'project') {
-    const project = await prisma.project.findUnique({ where: { id: ref.ownerId }, select: { personalOwnerId: true } })
+    const project = await prisma.project.findUnique({ where: { id: ref.ownerId }, select: { personalOwnerId: true, closedAt: true } })
     if (!project) throw new HttpError(404, 'That project is gone')
     if (project.personalOwnerId) throw new HttpError(409, "A personal project has no list of its own: its owner's applies.")
     if ((await projectRole(ref.ownerId, userId)) !== 'ADMIN') throw new HttpError(403, 'Only a project admin changes the models a project may use.')
+    if (project.closedAt) throw new HttpError(403, `Changing the models it may use is refused. ${CLOSED_REFUSAL}`)
     return
   }
   if (!(await isOrgAdmin(userId))) throw new HttpError(403, ONLY_ADMINS)

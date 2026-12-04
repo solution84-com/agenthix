@@ -6,7 +6,7 @@ import {
 } from 'wasp/client/operations'
 import { Button, EmptyState, FOCUS_RING, DISABLED } from '@agenthix/ui/primitives'
 import { useAttention } from '../../shared/components/AttentionDialog'
-import { useMayWork, VIEWER_CANNOT_WORK } from '../../shared/hooks/useMayWork'
+import { useMayWork, useWhyNotWork } from '../../shared/hooks/useMayWork'
 import { usePhoneActions, type PhoneAction } from '../../shared/layouts/phoneActions'
 import { refusalText } from '../../shared/refusal'
 import type { ProjectSprints, SprintSummary } from '../projectSprintView'
@@ -34,6 +34,7 @@ export function SprintsTool({ projectKey, workroomHref }: { projectKey?: string;
   const { data: project } = useQuery(getProjectByKey, key ? { key } : undefined, { enabled: !!key })
   const projectId: string | undefined = project?.id
   const mayChange = useMayWork(projectId)
+  const whyNot = useWhyNotWork(projectId)
   const query = useQuery(getProjectSprints, projectId ? { projectId } : undefined, { enabled: !!projectId })
   const { data, refetch } = query
   const read = useBackgroundRead(query, { what: 'The sprints' })
@@ -52,7 +53,7 @@ export function SprintsTool({ projectKey, workroomHref }: { projectKey?: string;
     setDialog(null)
     work().then(result => { void refetch(); void refetchTasks(); then?.(result) }, err => attention.show({ title, text: refusalText(err), retry: () => run(title, work, then) }))
   }
-  const why = mayChange ? undefined : VIEWER_CANNOT_WORK
+  const why = mayChange ? undefined : whyNot
   const next: SprintSummary | undefined = series?.upcoming[0]
   const nextNumber = next?.number ?? (current ? current.number + 1 : 1)
   const planNextSprintNow = () => {

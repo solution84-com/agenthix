@@ -29,6 +29,9 @@ import { useSkillsTool } from '../../assets/pages/place/useSkillsTool'
 import { ProjectRunControls } from './ProjectRunControls'
 import { PERSONAL_SECTION_ORDER, projectPlaceKind, type ProjectPlaceKind } from './placeKind'
 import { projectFacts } from './projectPlaceFacts'
+import { ClosedBanner } from '../screen/ClosingProject'
+import { useProjectSpace, type ProjectSpaceRef } from '../screen/useProjectSpace'
+import { whenLine } from '../screen/projectDays'
 
 /** What the place reads from `getProjectByKey`, cast at the boundary. */
 export interface ProjectPlaceData {
@@ -41,7 +44,7 @@ export interface ProjectPlaceData {
   /** Your space: drawn at `/space`, its storage the person's own. */
   personalSpace?: boolean
   defaultAgentId: string | null
-  accessLevel: 'OPEN' | 'PRIVATE'
+  accessLevel: 'OPEN' | 'PRIVATE' | 'SPACE'
   lead: { userId: string; username: string } | null
   /** `warning`: its machine is nearly out of disk or memory, in a sentence (spec §10). */
   executionSite: { id: string; label: string; warning?: string | null } | null
@@ -50,6 +53,10 @@ export interface ProjectPlaceData {
   /** Its board rows: a saved board has `view`; one without is a deprecated board that owned its tasks. */
   boards: { id: string; view?: unknown }[]
   agents: (ProjectAgent & { agent: ProjectAgent['agent'] & { avatarUrl: string | null } })[]
+  startsOn?: Date | string | null
+  finishesOn?: Date | string | null
+  /** Set while it is closed (spaces spec S18): every screen of it is read-only and says so. */
+  closedAt?: Date | string | null
 }
 
 type Member = { userId: string; role: 'ADMIN' | 'MEMBER' }
@@ -143,6 +150,12 @@ export function projectTools(project: ProjectPlaceData, extra: {
   ]
 }
 
+/** Its space and its dates, or when it was closed, as the Overview's facts line begins (spaces screens N20). */
+function overviewFacts(space: ProjectSpaceRef | null | undefined, project: ProjectPlaceData): string[] {
+  const name = space ? (space.kind === 'PERSON' ? 'Your space' : space.name) : null
+  return [...(name ? [name] : []), whenLine(project)]
+}
+
 /**
  * A project as a place (spec §6, §7): its facts, its tools with their counts, the order of its sections, and the agents
  * its conversations may talk to — the project's own. A personal project and Your space (the personal project behind
@@ -175,13 +188,17 @@ export function useProjectPlace(key: string | undefined) {
     agents: (personal ? (allAgents ?? []).map((a) => ({ id: a.id, name: a.name })) : project.agents.map((a) => ({ id: a.agent.id, name: a.agent.name }))),
   } : undefined)
   const github = useGitHubTool(kind === 'shared' ? project : undefined)
+  const { space: projectSpace } = useProjectSpace(projectId)
 
   if (!project || !kind) return { project, place: undefined, isLoading, error }
 
   // A personal project's one member is its person, as its admin, for good.
-  const isProjectAdmin = personal
+  const administers = personal
     ? project.personalOwnerId === authUser?.id
     : !!(members as Member[] | undefined)?.some((m) => m.userId === authUser?.id && m.role === 'ADMIN')
+  // A closed project is read-only for its admins too (S18): Reopen, in its banner and Settings, is theirs.
+  const isProjectAdmin = administers && !project.closedAt
+  const isMember = personal ? administers : !!(members as Member[] | undefined)?.some((m) => m.userId === authUser?.id)
   const agents: PlaceAgent[] = personal
     ? (allAgents ?? []).map((a) => ({ id: a.id, name: a.name, avatarUrl: a.avatarUrl }))
     : project.agents.map((a) => ({ id: a.agent.id, name: a.agent.name, avatarUrl: a.agent.avatarUrl }))
@@ -205,7 +222,8 @@ export function useProjectPlace(key: string | undefined) {
     defaultAgentId: project.defaultAgentId,
     composerPlaceholder: 'Talk about this project…',
     noAgentsNotice: 'Add an agent to this project to talk to it',
-    facts: projectFacts(project, defaultAgent),
+    facts: projectFacts(project, defaultAgent, projectSpace?.kind === 'PERSON' ? 'Your space' : projectSpace?.name),
+    notice: project.closedAt ? <ClosedBanner project={project} closedAt={project.closedAt} isMember={isMember} /> : undefined,
     teamRows: personal ? undefined : teamRows(project.id, panelRows as PanelRows | undefined),
     linkedTools: personal ? chatLinkedTools(project.id) : memberAliases(project.id),
     toolGroups: projectTools(project, {
@@ -218,7 +236,7 @@ export function useProjectPlace(key: string | undefined) {
       secrets,
       github,
     }),
-    overview: <ProjectOverview project={project} kind={kind} isProjectAdmin={isProjectAdmin} />,
+    overview: <ProjectOverview project={project} kind={kind} isProjectAdmin={isProjectAdmin} leadingFacts={kind === 'space' ? undefined : overviewFacts(projectSpace, project)} />,
     sectionOrder: sectionOrderOf(kind),
     ...(kind === 'space' ? spacePlaceFields(agents, site) : {}),
   }

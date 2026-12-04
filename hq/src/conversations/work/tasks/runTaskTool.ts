@@ -66,7 +66,7 @@ export async function runTaskCall(capability: TurnCapability, raw: unknown): Pro
   if (!parsed.success) return { status: 'refused', reason: `The arguments do not fit ${RUN_TASK}: ${parsed.error.issues.map(i => i.message).join('; ')}` }
   const named = parsed.data.taskId ?? (capability.home === 'TASK' ? capability.taskId : null)
   if (!named) return { status: 'refused', reason: 'Name the task to run' }
-  const found = await taskIdFor(named)
+  const found = await taskIdFor(named, person)
   if ('refusal' in found) return { status: 'refused', reason: found.refusal }
   const { taskId } = found
   const { then } = parsed.data

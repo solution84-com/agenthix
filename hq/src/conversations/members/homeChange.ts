@@ -38,10 +38,10 @@ function userOf(context: Ctx): string {
   return context.user.id
 }
 
-/** The projects this person may move a conversation to: those they work in, never a personal project. */
+/** The projects this person may move a conversation to: those they work in, never a personal or a closed project. */
 async function projectsWorkedIn(userId: string) {
   return prisma.project.findMany({
-    where: { personalOwnerId: null, members: { some: { userId, role: { in: ['ADMIN', 'MEMBER'] } } } },
+    where: { personalOwnerId: null, closedAt: null, members: { some: { userId, role: { in: ['ADMIN', 'MEMBER'] } } } },
     select: { id: true, name: true, key: true },
     orderBy: { name: 'asc' },
   })

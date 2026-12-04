@@ -10,6 +10,7 @@ import {
   type ConnectionGroup, type ConnectionsOverview, type ConnectionView,
 } from '../shared/connections'
 import { isProjectMember } from '../projects/membership'
+import { projectsAsSeenBy } from '../projects/namesSeen'
 import { getSitePublicUrl } from '../server/siteConfig'
 import { generateConnectionToken } from './connectionToken'
 import { groupsOf } from './connectionAuth'
@@ -34,12 +35,10 @@ function expiryFrom(now: Date, days: unknown): Date {
   return new Date(now.getTime() + (chosen as number) * DAY_MS)
 }
 
-async function toViews(rows: ConnectionRow[]): Promise<ConnectionView[]> {
-  const ids = [...new Set(rows.flatMap(r => (r.allProjects ? [] : r.projectIds)))]
-  const projects = ids.length
-    ? await prisma.project.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } })
-    : []
-  const nameOf = new Map(projects.map(p => [p.id, p.name]))
+async function toViews(userId: string, rows: ConnectionRow[]): Promise<ConnectionView[]> {
+  // A project the person can no longer see keeps its place, unnamed (`projectsAsSeenBy`).
+  const seen = await projectsAsSeenBy(userId, rows.flatMap(r => (r.allProjects ? [] : r.projectIds)))
+  const nameOf = new Map([...seen].map(([id, p]) => [id, p.name]))
   return rows.map(r => ({
     id: r.id,
     name: r.name,
@@ -57,7 +56,7 @@ async function toViews(rows: ConnectionRow[]): Promise<ConnectionView[]> {
 export const getMyConnections: GetMyConnections<void, ConnectionsOverview> = async (_args, context) => {
   const userId = requireUser(context)
   const rows = await prisma.personConnection.findMany({ where: { userId }, orderBy: { createdAt: 'desc' } })
-  return { connections: await toViews(rows), mcpUrl: `${getSitePublicUrl()}/mcp` }
+  return { connections: await toViews(userId, rows), mcpUrl: `${getSitePublicUrl()}/mcp` }
 }
 
 type CreateConnectionArgs = {
@@ -97,7 +96,7 @@ export const createConnection: CreateConnection<CreateConnectionArgs, { token: s
       projectIds: projectIds ?? [],
     },
   })
-  const [connection] = await toViews([row])
+  const [connection] = await toViews(userId, [row])
   return { token, connection }
 }
 
@@ -139,7 +138,7 @@ export const renewConnection: RenewConnection<{ id: string; expiresInDays?: numb
     where: { id: row.id },
     data: { expiresAt: expiryFrom(now, args.expiresInDays) },
   })
-  const [view] = await toViews([updated])
+  const [view] = await toViews(userId, [updated])
   return view
 }
 
@@ -149,6 +148,6 @@ export const revokeConnection: RevokeConnection<{ id: string }, ConnectionView> 
   const updated = row.revokedAt
     ? row
     : await prisma.personConnection.update({ where: { id: row.id }, data: { revokedAt: new Date() } })
-  const [view] = await toViews([updated])
+  const [view] = await toViews(userId, [updated])
   return view
 }

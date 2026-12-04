@@ -15,11 +15,11 @@ export type DismissFilesNoticeArgs = { conversationId: string }
 /** What a project conversation's tray says once, naming the conversation's agent and its project. */
 export function filesNoticeText(agentName: string, projectName: string): string {
   return `Your messages and files stay in this conversation. If ${agentName} copies a file into ${projectName} to work on it, ` +
-    `${projectName}'s agents can read that copy. For something only for you, use your own space.`
+    `${projectName}'s agents can read that copy. For something only for you, use Your space.`
 }
 
 /** The same, on the project's settings page under who can see what. */
 export function filesNoticeSettingsLine(projectName: string): string {
   return `Messages and files in a conversation stay in that conversation. A copy an agent makes into ${projectName} to work on ` +
-    `can be read by ${projectName}'s agents. For something only for you, use your own space.`
+    `can be read by ${projectName}'s agents. For something only for you, use Your space.`
 }

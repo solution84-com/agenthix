@@ -1,6 +1,9 @@
 import type { PlaceFact } from '../../places/placeTypes'
 import { ChatAgentsFact } from '../../chat/ChatAgentsFact'
 import { SiteScheduleFact } from '../../sites/scheduled/SiteScheduleFact'
+import { accessWords } from '../screen/accessWords'
+import { whenLine } from '../screen/projectDays'
+
 
 type FactsSite = { id: string; label: string; warning?: string | null } | null
 
@@ -19,20 +22,35 @@ function SiteFact({ site, projectKey }: { site: FactsSite; projectKey: string })
 export function projectFacts(project: {
   key: string
   personalOwnerId: string | null
-  accessLevel: 'OPEN' | 'PRIVATE'
+  accessLevel: 'OPEN' | 'PRIVATE' | 'SPACE'
   lead: { username: string } | null
   executionSite: FactsSite
   product: { name: string } | null
-}, defaultAgent: string | undefined): PlaceFact[] {
+  personalSpace?: boolean
+  startsOn?: Date | string | null
+  finishesOn?: Date | string | null
+  closedAt?: Date | string | null
+}, defaultAgent: string | undefined, spaceName?: string | null): PlaceFact[] {
   const site = { label: 'Site', value: <SiteFact site={project.executionSite} projectKey={project.key} /> }
+  // Its space and dates (spaces screens N20); Your space is itself the space, and has no dates.
+  const space = spaceName ? [{ label: 'Space', value: spaceName }] : []
+  // A closed project says so where its dates go, never "Ongoing".
+  const dates = { label: 'Dates', value: whenLine(project) }
   if (project.personalOwnerId) {
-    return [{ label: 'Who sees it', value: 'Only you' }, { label: 'Agents', value: <ChatAgentsFact /> }, site]
+    return [
+      { label: 'Who sees it', value: 'Only you' },
+      ...(project.personalSpace ? [] : [...space, dates]),
+      { label: 'Agents', value: <ChatAgentsFact /> },
+      site,
+    ]
   }
   return [
+    ...space,
+    dates,
     { label: 'Lead', value: project.lead?.username ?? 'None' },
     site,
     { label: 'Default agent', value: defaultAgent ?? 'None' },
     { label: 'Product', value: project.product?.name ?? 'None' },
-    { label: 'Access', value: project.accessLevel === 'PRIVATE' ? 'Private' : 'Open' },
+    { label: 'Who can find it', value: accessWords(project.accessLevel, spaceName).name },
   ]
 }

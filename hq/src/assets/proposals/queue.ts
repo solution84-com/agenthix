@@ -31,7 +31,7 @@ export async function aimProposal(db: PrismaClient, userId: string, input: { pro
   } else if (aimArg === 'project') {
     const conversation = p.conversationId ? await db.conversation.findUnique({ where: { id: p.conversationId }, select: { projectId: true } }) : null
     const member = conversation?.projectId
-      ? await db.projectMember.findFirst({ where: { projectId: conversation.projectId, userId, role: { in: ['ADMIN', 'MEMBER'] } } })
+      ? await db.projectMember.findFirst({ where: { projectId: conversation.projectId, userId, role: { in: ['ADMIN', 'MEMBER'] }, project: { closedAt: null } } })
       : null
     if (!conversation?.projectId || !member) throw new ProposalRefused(`This conversation's project is the only one it can be aimed at, and you work in none here. ${NOTHING}`, 409)
     placeId = conversation.projectId

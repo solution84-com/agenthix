@@ -66,6 +66,7 @@ export function PlaceScreen({ place, breadcrumbs, mobileHeader, conversations, s
         placeNav={placeNav}
       >
         <main data-testid="place-canvas" data-section={current} className="flex min-h-0 flex-1 flex-col bg-surface-1">
+          {place.notice}
           {placeNav
             ? <PlaceDrillContext.Provider value={slot}><Canvas place={place} section={current} conversations={conversations} /></PlaceDrillContext.Provider>
             : <Canvas place={place} section={current} conversations={conversations} />}

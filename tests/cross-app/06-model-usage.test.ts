@@ -14,7 +14,7 @@ import { access, readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { HQ_URL } from './harness/env'
-import { hqDb, siteDb } from './harness/db'
+import { generalSpaceId, hqDb, siteDb } from './harness/db'
 import { login, op, until } from './harness/hqApi'
 import { startSite, stopSite, waitForSite } from './harness/apps'
 import { FAKE_KEY, FAKE_MODEL, FAKE_USAGE, FakeVendor } from './harness/fakeVendor'
@@ -68,7 +68,7 @@ describe('a run’s call through the relay is written to the ledger @SC-1220', (
     const agent = await op(HQ_URL, 'create-agent', { name: 'Cross-App Usage Agent', handle: 'crossapp-usage' }, adminToken)
     expect(agent.status, JSON.stringify(agent.json)).toBe(200)
     agentId = agent.json.id
-    const project = await op(HQ_URL, 'create-project', { name: `Cross-App Usage ${Date.now()}` }, adminToken)
+    const project = await op(HQ_URL, 'create-project', { name: `Cross-App Usage ${Date.now()}`, spaceId: await generalSpaceId() }, adminToken)
     expect(project.status, JSON.stringify(project.json)).toBe(200)
     projectId = project.json.id
     await hqDb.projectAgent.create({ data: { projectId, agentId } })

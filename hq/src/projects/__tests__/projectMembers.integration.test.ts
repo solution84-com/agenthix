@@ -2,8 +2,8 @@
  * Who belongs to a project (spec §6.4, adr-0099) and what ending that does
  * (person-scoped execution spec §4, adr-0089), against the real test DB. A
  * project's people are changed by its admins, and by org admins in any project
- * they can see — never in a private one they are not in (adr-0062, annotated
- * 2026-10-08); the access level is the project admin's alone; no change may
+ * they can see — never in a private one they are not in, themselves included,
+ * where taking it over is their way in (adr-0062, annotated 2026-10-08; spaces S9c); the access level is the project admin's alone; no change may
  * leave a project without an admin; a personal project keeps exactly its
  * owner. Removing someone takes where their open tasks go, with no default.
  * Ending someone's access, in an open project as in a private one, holds an
@@ -91,8 +91,15 @@ describe('addProjectMember @SC-593', () => {
     expect([await roleOf(open.project.id, newcomer.id), await roleOf(hidden.project.id, newcomer.id)]).toEqual(['MEMBER', null])
   })
 
-  it('an org admin may add themselves to a private project, as its admin', async () => {
+  it('an org admin may not add themselves to a private project they are not in: taking it over is their way in (spaces S9c) @SC-593', async () => {
     const { orgAdmin, project } = await team()
+    await expect(addProjectMember({ projectId: project.id, userId: orgAdmin.id, role: 'ADMIN' }, as(orgAdmin)))
+      .rejects.toMatchObject({ statusCode: 403 })
+    expect(await roleOf(project.id, orgAdmin.id)).toBeNull()
+  })
+
+  it('an org admin may still add themselves to an open project', async () => {
+    const { orgAdmin, project } = await team('OPEN')
     await addProjectMember({ projectId: project.id, userId: orgAdmin.id, role: 'ADMIN' }, as(orgAdmin))
     expect(await roleOf(project.id, orgAdmin.id)).toBe('ADMIN')
   })

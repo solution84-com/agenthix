@@ -58,7 +58,7 @@ describe('getOrgPerson @SC-602', () => {
 
     const view = await getOrgPerson({ userId: dana.id }, as(admin))
 
-    expect(view.projects).toEqual([{ id: open.id, key: open.key, name: 'Website', accessLevel: 'OPEN', role: 'ADMIN', openTaskCount: 1 }])
+    expect(view.projects).toEqual([{ id: open.id, key: open.key, name: 'Website', accessLevel: 'OPEN', role: 'ADMIN', openTaskCount: 1, closed: false }])
     expect(view.privateProjectCount).toBe(1)
     expect(JSON.stringify(view)).not.toContain('Secret')
   })

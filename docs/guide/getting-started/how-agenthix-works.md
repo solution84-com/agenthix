@@ -48,8 +48,9 @@ need it; if you have just been made a fleet admin, start at
 - **Organisation, people and teams.** Everyone who can sign in to your HQ, as an **Admin** or a **Member** of the
   organisation. In each project they also have a role there: admin, member or viewer. Teams group people so they can
   join a project together.
-- **Projects and your space.** A project is a shared place for one piece of work, with its boards, tasks and files.
-  **Your space** is your own private place, outside any project, with the same sections; **Chat** lists its
+- **Spaces, projects and your space.** A project is a shared place for one piece of work, with its boards, tasks and files.
+  A **space** groups an organisation's projects, such as a department's. **Your space** is your own private place, with
+  the same sections; **Chat** lists its
   conversations. A place's sections are listed in the side bar.
 - **Agents.** Each agent is defined once for the organisation. You give it instructions and work, and choose which
   projects it belongs to. Every new HQ comes with a built-in agent, **Kernel**, which helps you use Agenthix.

@@ -28,7 +28,10 @@ vi.mock('wasp/client/operations', () => ({
   getProjectByKey: 'getProjectByKey', getProjectSprints: 'getProjectSprints', getProjectSprintTasks: 'getProjectSprintTasks',
   startSprints: ops.start, planNextSprint: vi.fn(), setSprintLength: vi.fn(), updateProjectSprint: vi.fn(), finishProjectSprint: ops.finish,
 }))
-vi.mock('../../../shared/hooks/useMayWork', () => ({ useMayWork: () => ops.mayWork, VIEWER_CANNOT_WORK: "You're a Viewer here." }))
+vi.mock('../../../shared/hooks/useMayWork', () => ({
+  useMayWork: () => ops.mayWork, VIEWER_CANNOT_WORK: "You're a Viewer here.",
+  useWhyNotWork: () => (ops.mayWork ? undefined : "You're a Viewer here."),
+}))
 vi.mock('../../../shared/components/AuthedAgentAvatar', () => ({ AuthedAgentAvatar: ({ name }: { name: string }) => <span>{name[0]}</span> }))
 // The ring is the shared library's, tested there; here it is its words.
 vi.mock('@agenthix/ui/tasks', () => ({ RunAvatar: ({ name, state, children }: { name: string; state: string; children: React.ReactNode }) => <span title={`${name} · ${state}`}>{children}</span> }))

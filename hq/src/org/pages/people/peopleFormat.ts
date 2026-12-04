@@ -50,7 +50,7 @@ export function invitedProjectsText(projects: { name: string }[], hiddenProjectC
 }
 
 export type OpenTasksChoice = { kind: 'person'; userId: string } | { kind: 'wait' }
-export type ProjectWithTasks = { id: string; openTaskCount: number }
+export type ProjectWithTasks = { id: string; openTaskCount: number; closed?: boolean }
 
 /** One entry per project where tasks are done on the person's behalf; null until every one has been chosen. */
 export function removalDestinations(
@@ -60,7 +60,8 @@ export function removalDestinations(
   const out: { projectId: string; destination: OpenTasksChoice }[] = []
   for (const p of projects) {
     if (p.openTaskCount === 0) continue
-    const destination = chosen[p.id]
+    // A closed project's tasks can only wait (spaces spec S18): nobody may take them on until it is reopened.
+    const destination = p.closed ? { kind: 'wait' as const } : chosen[p.id]
     if (!destination) return null
     out.push({ projectId: p.id, destination })
   }

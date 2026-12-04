@@ -115,6 +115,19 @@ and the same role floors — and a run in a project is refused the tools that ac
 
 **`run_task` is the task-delegation tool** — `adr-0020` chose delegation through a tool over sub-agent spawning, and this is the surface that decision rests on.
 
+## Creating a project
+
+`create_project` creates a project in a team space, named by id (`spaceId`), or in General when none is named
+(`createProjectOp`, `hq/src/server/controlplane/agentOps.ts`). After its role floor it goes through the same gate as
+New project: only that space's admins create its projects, so anyone else is refused with the space's admins named,
+and nothing is made (`requireMayCreateProjectIn`, `hq/src/spaces/projectCreateGate.ts`). The person the call is for
+becomes the project's first admin, and it starts on the space's default site while that site is connected, else
+hq's default. It starts Private, found only by those added to it, unless the call passes `access`: `SPACE` for open to its
+space or `OPEN` for open to the organisation; anything else is refused. A space is named by id only, never by key, and a person's own space is refused as a missing one is
+([spaces](../../concepts/projects/spaces.md)). Applying a workforce template in the Library, a person's act, checks the gate of the
+team space the person chose for its projects (General when none is named) the same way before anything is made, and the
+projects it makes start Private. No tool applies a template: an agent only proposes one.
+
 ## What the live preview tools do
 
 The app tools act on the live preview of the branch the run works on, on the run's own site; hq reads it from its rows at

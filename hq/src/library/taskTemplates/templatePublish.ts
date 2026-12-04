@@ -13,6 +13,7 @@ import { organisationPublisher } from '../../assets/organisationPublisher'
 import { may } from '../../assets/policy'
 import { organisationTarget, personActor } from '../../assets/policyActors'
 import { requireMayWorkInProject } from '../../projects/membership'
+import { OPEN_TO_SELECT, isOpenToOrganisation } from '../../projects/openTo'
 import { FIRST_VERSION, TaskTemplateRefused, taskTemplateFiles, templateDescriptionOf, templateNameOf } from './templateContent'
 import type { PackageFile } from '../packages/packageZip'
 
@@ -49,10 +50,12 @@ export async function contentFromProject(db: Db, projectId: string, typeIds: unk
 }
 
 async function packageFor(db: Db, input: PublishInput) {
-  const project = await db.project.findUnique({ where: { id: input.projectId }, select: { name: true } })
+  const project = await db.project.findUnique({ where: { id: input.projectId }, select: { name: true, ...OPEN_TO_SELECT } })
   if (!project) throw new TaskTemplateRefused('Project not found', 404)
   const name = templateNameOf(input.name)
-  const description = templateDescriptionOf(input.description, `Task types and fields from ${project.name}.`)
+  // Reviewers and the Library read the description, so it names the project only when everyone may see it (spaces spec S13).
+  const from = isOpenToOrganisation(project) ? project.name : 'a project'
+  const description = templateDescriptionOf(input.description, `Task types and fields from ${from}.`)
   const content = await contentFromProject(db, input.projectId, input.typeIds, input.fieldIds)
   const publisher = await organisationPublisher(db)
   return { name, description, publisher, files: taskTemplateFiles({ publisher, name, version: FIRST_VERSION, description, content }) }

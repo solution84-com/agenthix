@@ -12,6 +12,7 @@ import * as dispatchService from '../../../agents/dispatchService'
 import * as siteRuntimeStore from '../../../sessions/siteRuntimeStore'
 import { SiteUnreachableError } from '../../../storage/workspaceStore'
 import { SessionClosedError } from '../../../sessions/closedSession'
+import { personMayWorkInProject } from '../../../projects/taskOnBehalfOf'
 import { Logger } from '../../../server/utils/logger'
 import type { OperationStateValue } from '../../../shared/conversations/protocol'
 import { openJson, openText } from '../../sealing'
@@ -94,6 +95,11 @@ export async function dispatchAccepted(operationId: string, input: RunInput = {}
     // A new brief runs only on a worker of its own part (freshStart.ts moves it there first); a run carrying a brief
     // on is that brief's own session already.
     if (!carriesOn && op.channelId !== session.workerChannelId) throw new Error(`operation ${op.id} is of another part than worker ${session.id}`)
+    // The run acts for its sender in the brief's project, so they must still work there when it starts.
+    const senderId = input.senderId ?? op.authorisedById
+    if (op.boundaryType === 'project' && op.boundaryId && !(await personMayWorkInProject(op.boundaryId, senderId))) {
+      throw new HttpError(403, `The person this work is for can't work in ${boundaryName} now, so it was not started.`)
+    }
     const agent = await prisma.agent.findUniqueOrThrow({ where: { id: session.agentId } })
     const choice = await briefChoice(op, session, agent, carriesOn)
     const { model } = choice
@@ -106,7 +112,7 @@ export async function dispatchAccepted(operationId: string, input: RunInput = {}
     const skill = input.text === undefined ? pickedSkillOfArgs(op.args) : null
     const { runId } = await dispatchService.dispatchChatRun(session.id, text, agent, model, {
       hideUserMessage: input.hidden ?? false,
-      senderId: input.senderId ?? op.authorisedById,
+      senderId,
       choice,
       ...(skill ? { skill } : {}),
     })

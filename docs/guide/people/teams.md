@@ -36,7 +36,7 @@ To change the name or purpose, or to delete the team, use the **⋯** menu: **Ed
 2. Choose the **Project** and the **Role**: **Admin**, **Member** or **Viewer**.
 3. Select **Add team**.
 
-Every person in the team joins the project with that role, and every agent in it is assigned to the project. **Works in** at the foot of the team's page lists the projects it is in.
+Every person in the team joins the project with that role, and every agent in it is assigned to the project. **Works in** at the foot of the team's page lists the projects it is in that you can see, and its card counts them. A project you cannot see is neither listed nor counted, for organisation admins too.
 
 How a team stays in step with a project:
 

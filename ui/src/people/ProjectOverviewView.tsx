@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { Button } from '../primitives/Button'
 import { sinceText } from '../agents/agentNowLines'
 import type { RenderAgentAvatar } from '../agents/ProjectAgentParts'
-import { dayText } from './personLines'
+import { dayText, PROJECT_ACCESS_LABEL } from './personLines'
 import type { ProjectPreviewData, RenderPersonAvatar } from './types'
 import { useAttentionWhen } from '../attention/useAttentionWhen'
 
@@ -35,7 +35,12 @@ export interface ProjectOverviewViewProps {
   personal?: boolean
   /** Your space's personal projects, each a link to it: drawn as a card of its own when given. */
   personalProjects?: ReactNode
+  /** Facts the host knows and the preview does not, said first in the facts line: its space and its dates. */
+  leadingFacts?: string[]
 }
+
+/** A closed project is joined by no one, whoever may see it (spaces spec S18). */
+const CLOSED_TO_JOINING = 'It is closed: no one joins it until one of its admins reopens it.'
 
 const LINK = 'text-small text-link hover:underline'
 const CARD_TITLE = 'text-micro font-medium uppercase tracking-wide text-text-muted'
@@ -70,13 +75,15 @@ function namesText(names: string[]): string {
   return `${shown.join(', ')} and ${more} more`
 }
 
-function facts(p: ProjectPreviewData, personal: boolean): string {
+function facts(p: ProjectPreviewData, personal: boolean, leading: string[] = []): string {
   const { project } = p
   const site = project.site ? `on ${project.site.label}` : null
-  if (personal) return ['Only you', site].filter(Boolean).join(' · ')
+  if (personal) return [...leading, 'Only you', site].filter(Boolean).join(' · ')
   return [
-    project.accessLevel === 'OPEN' ? 'Open project' : 'Private project',
-    `started ${dayText(project.startedAt)}`,
+    ...leading,
+    PROJECT_ACCESS_LABEL[project.accessLevel],
+    // The day it was made: its start is a date of its own, among the leading facts, set or not.
+    `made ${dayText(project.startedAt)}`,
     site,
   ].filter(Boolean).join(' · ')
 }
@@ -230,11 +237,11 @@ export function ProjectOverviewView(p: ProjectOverviewViewProps) {
               <button type="button" className={`mt-0.5 ${LINK}`} onClick={p.actions.addDescription}>＋ Add a description</button>
             )
           )}
-          <p className="mt-1 text-small text-text-muted">{facts(p.preview, !!p.personal)}</p>
+          <p className="mt-1 text-small text-text-muted">{facts(p.preview, !!p.personal, p.leadingFacts)}</p>
         </div>
         {(p.preview.canJoin || !member) && (
           <Button size="sm" disabled={p.preview.canJoin && p.joining} onClick={p.onJoin}
-            refusal={p.preview.canJoin ? undefined : { reason: 'Ask someone in it, or an admin, to add you.', title: 'You cannot join this project' }}>
+            refusal={p.preview.canJoin ? undefined : { reason: project.closedAt ? CLOSED_TO_JOINING : 'Ask someone in it, or an admin, to add you.', title: 'You cannot join this project' }}>
             {p.joining ? 'Joining…' : 'Join project'}
           </Button>
         )}

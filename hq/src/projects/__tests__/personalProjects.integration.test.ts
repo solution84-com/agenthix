@@ -123,7 +123,7 @@ describe('who sees a personal project @SC-1208', () => {
 
     const mine = await getProjects(undefined, as(owner))
     expect(mine.filter(p => p.personalOwnerId).map(p => [p.name, p.personalSpace])).toEqual(
-      expect.arrayContaining([['Tax return 2026', false], ['My tasks', true]]),
+      expect.arrayContaining([['Tax return 2026', false], ['Personal', true]]),
     )
     expect((await getProjects(undefined, as(admin))).map(p => p.id)).not.toContain(made.id)
     expect((await getProjects(undefined, as(owner))).find(p => p.id === made.id)).toMatchObject({ isMember: true })
@@ -146,14 +146,14 @@ describe('deleting a personal project @SC-1209', () => {
     expect(files.removeLocationOnSite).toHaveBeenCalledWith({ ownerType: 'project', ownerId: made.id }, { wholeOwner: true, logicalSiteId: 's1' })
   })
 
-  it('never deletes the space, not even for its owner who is an organisation admin', async () => {
+  it('never deletes the space, not even for its owner who is an organisation admin @SC-477', async () => {
     const owner = await createUserWithRole('ADMIN')
     const space = await ensurePersonalProject(owner.id)
     await expect(deleteProject({ projectId: space.id }, as(owner))).rejects.toMatchObject({ statusCode: 400 })
     expect(await prisma.project.findUnique({ where: { id: space.id } })).not.toBeNull()
   })
 
-  it('never deletes the space for a member who is not an organisation admin either', async () => {
+  it('never deletes the space for a member who is not an organisation admin either @SC-477', async () => {
     const owner = await createUserWithRole('MEMBER')
     const space = await ensurePersonalProject(owner.id)
     await expect(deleteProject({ projectId: space.id }, as(owner))).rejects.toMatchObject({ statusCode: 400 })

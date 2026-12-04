@@ -51,7 +51,7 @@ export async function libraryEditorView(db: PrismaClient, actor: PersonActor, as
   }
   const versions = await db.assetVersion.findMany({ where: { assetId: asset.id }, select: { version: true } })
   const held = versions.map((v: { version: string }) => v.version)
-  const holders = await holdersOf(db, asset.id)
+  const holders = await holdersOf(db, asset.id, actor.userId)
   const revisions = await revisionsOf(db, draft.revisions)
   return {
     target: { kind: 'library', assetId: asset.id },

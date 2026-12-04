@@ -1,0 +1,118 @@
+// @vitest-environment jsdom
+/** A project's space, dates and who can find it, in its Settings (spaces screens N20; spec S14, S17, S20). */
+import React from 'react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
+
+const ops = vi.hoisted(() => ({ updateProject: vi.fn(), setProjectAccessLevel: vi.fn() }))
+vi.mock('wasp/client/operations', () => ({
+  useAction: (a: unknown) => a,
+  useQuery: () => ({ data: undefined, refetch: vi.fn(), dataUpdatedAt: 0 }),
+  updateProject: ops.updateProject, setProjectAccessLevel: ops.setProjectAccessLevel,
+  getSpaces: 'getSpaces', getProjectMovePreview: 'getProjectMovePreview', moveProject: 'moveProject',
+}))
+
+import { AccessSection } from '../AccessSection'
+import { DatesSection } from '../DatesSection'
+import { SpaceSection } from '../SpaceSection'
+import type { SettingsProject } from '../types'
+
+afterEach(() => { cleanup(); vi.clearAllMocks() })
+
+const project = (over: Partial<SettingsProject> = {}): SettingsProject => ({
+  id: 'p1', name: 'Launch costing', key: 'LC', description: null, productId: null, programId: null, accessLevel: 'PRIVATE',
+  personalOwnerId: null, defaultAgentId: null, lead: null, executionSite: null, product: null, program: null, agents: [], tasks: [], ...over,
+})
+const wrap = (ui: React.ReactElement) => render(<MemoryRouter>{ui}</MemoryRouter>)
+const FINANCE = { id: 'fin', key: 'finance', name: 'Finance', kind: 'TEAM' as const }
+
+describe('who can find it: three choices (S14) @SC-2311', () => {
+  it('offers its admins private, open to its space by name, and open to the organisation, and sends SPACE', async () => {
+    ops.setProjectAccessLevel.mockResolvedValue({})
+    wrap(<AccessSection project={project()} canEdit spaceName="Finance" />)
+    // The cards New project offers, each with its name first and what it means after.
+    const choices = screen.getAllByRole('radio').map(r => r.closest('label')!.querySelector('span > span')!.textContent)
+    expect(choices).toEqual(['Private', 'Open to Finance', 'Open to the organisation'])
+    // "Who can find it" is said once, by the part's label; the cards' own legend is read out only.
+    expect(screen.getAllByText('Who can find it').filter(el => !el.className.includes('sr-only'))).toHaveLength(1)
+    fireEvent.click(screen.getByRole('radio', { name: /^Open to Finance/ }))
+    await waitFor(() => expect(ops.setProjectAccessLevel).toHaveBeenCalledWith({ projectId: 'p1', accessLevel: 'SPACE' }))
+  })
+
+  it('says it as text to everyone else', () => {
+    wrap(<AccessSection project={project({ accessLevel: 'SPACE' })} canEdit={false} spaceName="Finance" />)
+    expect(screen.getByText("Open to Finance: Finance's members")).toBeTruthy()
+    expect(screen.queryByRole('radio')).toBeNull()
+  })
+})
+
+describe('its dates (S17) @SC-2308', () => {
+  it('reads as one phrase, or Ongoing, to anyone who may not change them', () => {
+    wrap(<DatesSection project={project({ startsOn: '2027-02-01T00:00:00.000Z', finishesOn: '2027-05-31T00:00:00.000Z' })} canEdit={false} />)
+    expect(screen.getByText('1 Feb 2027 – 31 May 2027')).toBeTruthy()
+    cleanup()
+    wrap(<DatesSection project={project()} canEdit={false} />)
+    expect(screen.getByText('Ongoing')).toBeTruthy()
+  })
+
+  it('saves a changed day as YYYY-MM-DD, clears one as null, and refuses a finish before the start without sending', async () => {
+    ops.updateProject.mockResolvedValue({})
+    wrap(<DatesSection project={project({ startsOn: '2027-02-01T00:00:00.000Z' })} canEdit />)
+    fireEvent.change(screen.getByLabelText('Finishes'), { target: { value: '2027-05-31' } })
+    await waitFor(() => expect(ops.updateProject).toHaveBeenCalledWith({ projectId: 'p1', finishesOn: '2027-05-31' }))
+    fireEvent.change(screen.getByLabelText('Finishes'), { target: { value: '2027-01-15' } })
+    expect(screen.getByText(/The finish is before the start/)).toBeTruthy()
+    expect(ops.updateProject).toHaveBeenCalledTimes(1)
+    fireEvent.change(screen.getByLabelText('Finishes'), { target: { value: '' } })
+    await waitFor(() => expect(ops.updateProject).toHaveBeenLastCalledWith({ projectId: 'p1', finishesOn: null }))
+  })
+})
+
+describe('a save that fails, under StrictMode as the development server and end-to-end runs draw it (usability round 1) @SC-2321', () => {
+  it('opens the dialog for a failed access save, and the part is not left busy', async () => {
+    ops.setProjectAccessLevel.mockRejectedValue(new Error('network'))
+    render(<React.StrictMode><MemoryRouter><AccessSection project={project()} canEdit spaceName="Finance" /></MemoryRouter></React.StrictMode>)
+    fireEvent.click(screen.getByRole('radio', { name: /^Open to Finance/ }))
+    expect(await screen.findByText("Who can find it wasn't changed")).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+    // The cards are disabled as one, by their fieldset, while a save is under way.
+    await waitFor(() => expect(screen.getByRole('radio', { name: /^Private/ }).closest('fieldset')!.disabled).toBe(false))
+  })
+
+  it('puts the date back as stored after a failed save', async () => {
+    ops.updateProject.mockRejectedValue(new Error('network'))
+    render(<React.StrictMode><MemoryRouter><DatesSection project={project()} canEdit /></MemoryRouter></React.StrictMode>)
+    fireEvent.change(screen.getByLabelText('Starts'), { target: { value: '2027-01-05' } })
+    expect(await screen.findByText("Dates wasn't changed")).toBeTruthy()
+    await waitFor(() => expect((screen.getByLabelText('Starts') as HTMLInputElement).value).toBe(''))
+  })
+})
+
+describe('its space, and moving it (N20, S20, S24) @SC-2317', () => {
+  it('names its space, opening it; an org admin sees Move to another space…', () => {
+    wrap(<SpaceSection project={project()} space={FINANCE} failed={false} onRetry={vi.fn()} mayMove />)
+    expect(screen.getByRole('link', { name: 'Finance' }).getAttribute('href')).toBe('/spaces/finance')
+    // The section's heading already says Space: its part's label is read out only.
+    expect(screen.getByText('Space', { selector: 'label' }).className).toMatch(/\bsr-only\b/)
+    fireEvent.click(screen.getByRole('button', { name: 'Move to another space…' }))
+    expect(screen.getByRole('dialog', { name: 'Move Launch costing to another space' })).toBeTruthy()
+  })
+
+  it('offers no move to anyone else, nor for a personal project', () => {
+    wrap(<SpaceSection project={project()} space={FINANCE} failed={false} onRetry={vi.fn()} mayMove={false} />)
+    expect(screen.queryByRole('button', { name: 'Move to another space…' })).toBeNull()
+    cleanup()
+    wrap(<SpaceSection project={project({ personalOwnerId: 'u1' })} space={{ id: 'me', key: 'person-u1', name: 'Dana', kind: 'PERSON' }} failed={false} onRetry={vi.fn()} mayMove />)
+    expect(screen.getByRole('link', { name: 'Your space' }).getAttribute('href')).toBe('/space')
+    expect(screen.queryByRole('button', { name: 'Move to another space…' })).toBeNull()
+  })
+
+  it('says when its space could not be read, with Try again', () => {
+    const retry = vi.fn()
+    wrap(<SpaceSection project={project()} space={undefined} failed onRetry={retry} mayMove />)
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(retry).toHaveBeenCalled()
+    expect(screen.queryByRole('button', { name: 'Move to another space…' })).toBeNull()
+  })
+})

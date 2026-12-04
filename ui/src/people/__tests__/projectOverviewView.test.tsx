@@ -39,7 +39,17 @@ describe('a project you are in', () => {
     const agents = screen.getByRole('region', { name: 'Agents' })
     expect(agents.textContent).toContain('Default agent · drafts copy')
     expect(agents.textContent).toContain('Reviewer')
-    expect(screen.getByText(/Open project · started .* · on main-site/)).toBeTruthy()
+    expect(screen.getByText(/Open project · made .* · on main-site/)).toBeTruthy()
+  })
+})
+
+describe('its access level', () => {
+  it('names each of the three levels', () => {
+    for (const [level, words] of [['OPEN', 'Open project'], ['SPACE', 'Open to its space'], ['PRIVATE', 'Private project']] as const) {
+      const { unmount } = view(preview({}, { accessLevel: level }))
+      expect(screen.getByText(new RegExp(`^${words} · made`))).toBeTruthy()
+      unmount()
+    }
   })
 })
 
@@ -52,6 +62,14 @@ describe('a project you are not in', () => {
     expect(screen.getByText('Join to see its tasks and boards')).toBeTruthy()
     fireEvent.click(screen.getByText('Join project'))
     expect(onJoin).toHaveBeenCalled()
+  })
+
+  it('tells a person a closed project is closed rather than whom to ask @SC-2316', () => {
+    view(preview({ canJoin: false }, { closedAt: '2026-12-01T10:00:00.000Z' }))
+    const join = screen.getByRole('button', { name: 'Join project' })
+    expect(join.getAttribute('aria-disabled')).toBe('true')
+    fireEvent.click(join)
+    expect(screen.getByRole('alert').textContent).toMatch(/It is closed: no one joins it until one of its admins reopens it/)
   })
 
   it('tells a person who cannot join what to do instead', () => {

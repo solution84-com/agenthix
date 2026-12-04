@@ -37,6 +37,7 @@ import { demoOn } from '../demo/demoMode'
 import { demoUploadBody } from '../demo/uploads'
 import { slidePhoneSessionGuard } from '../mobile/slideSession'
 import { clientProtocolGuard, clientStatedOf, describeClient } from './clientProtocol'
+import { clientScope } from './clientScope'
 
 const logger = new Logger('HTTP')
 
@@ -139,6 +140,10 @@ export const middlewareConfig: MiddlewareConfigFn = (middlewareConfig) => {
 
   // ── 6. A phone's session slides forward with use (mobile/deviceSessions.ts) ──
   middlewareConfig.set('slidePhoneSession', slidePhoneSessionGuard)
+
+  // ── 7. The version a client stated, for the operations' answers (clientScope.ts) ──
+  // Last, after the body is read, so the operation runs inside it.
+  middlewareConfig.set('clientScope', clientScope)
 
   return middlewareConfig
 }

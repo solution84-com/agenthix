@@ -34,10 +34,12 @@ export function TalkButton({ place }: { place: TalkPlace }) {
         const talk = talkPlaceOf(place)
         dock.startNew(talk.ref, talk.agentId)
       }}
-      className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-small font-medium ${BUTTON_SECONDARY}`}
+      // Its words are cut when the bar is short of room (ScreenBar gives way here first); the whole is its tooltip.
+      title={place.talkLabel}
+      className={`flex min-w-0 max-w-full items-center gap-1.5 rounded-lg px-2.5 py-1 text-small font-medium ${BUTTON_SECONDARY}`}
     >
-      <MessageSquare size={14} aria-hidden />
-      {place.talkLabel}
+      <MessageSquare size={14} aria-hidden className="shrink-0" />
+      <span className="min-w-0 truncate">{place.talkLabel}</span>
     </button>
   )
 }

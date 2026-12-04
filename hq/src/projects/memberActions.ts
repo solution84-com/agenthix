@@ -15,8 +15,10 @@
  * stops being a member in their own right stays, with the team's role.
  */
 import { HttpError, prisma } from 'wasp/server'
-import { MEMBERSHIP_METHODS } from '@agenthix/core'
-import { isOrgAdmin, requireMayManageProjectPeople, requireProjectAdmin, type ProjectRole } from './membership'
+import { MEMBERSHIP_METHODS, type ProjectAccessLevel } from '@agenthix/core'
+import { isOpenTo, OPEN_TO_SELECT } from './openTo'
+import { accessLevelForCaller } from '../server/clientScope'
+import { isOrgAdmin, mayManageProjectPeople, requireMayManageProjectPeople, requireProjectAdmin, type ProjectRole } from './membership'
 import { heldInstructionRows, deliverHeldInstructionsTo } from '../sites/heldInstructions'
 import { sitesForMemberInProject } from '../sites/membershipEnding'
 import { refuseOnPersonalProject } from './personalProject'
@@ -30,9 +32,10 @@ import { appTickets } from '../relays'
 import { leaveRoomsNoLongerAllowed } from '../server/roomAccess'
 import { partsMayHaveChanged } from '../server/partsChanged'
 import { requireId } from './requireId'
+import { refuseWhenClosed } from './closedProject'
 
 const PROJECT_ROLES: readonly string[] = ['ADMIN', 'MEMBER', 'VIEWER'] satisfies ProjectRole[]
-const ACCESS_LEVELS: readonly string[] = ['OPEN', 'PRIVATE']
+const ACCESS_LEVELS: readonly string[] = ['OPEN', 'SPACE', 'PRIVATE'] satisfies readonly ProjectAccessLevel[]
 
 function requireProjectRole(role: unknown): void {
   if (typeof role !== 'string' || !PROJECT_ROLES.includes(role)) throw new HttpError(400, 'A role is ADMIN, MEMBER or VIEWER')
@@ -81,12 +84,18 @@ function refuseOnlyThroughTeams(row: { direct: boolean } | null, teamNames: stri
 }
 
 /**
- * An org admin may add themselves to a private project they are not in
- * (adr-0062: "they may add themselves, and the member list shows it"); every
- * other change of a project's people needs `mayManageProjectPeople`.
+ * Adding needs `mayManageProjectPeople`, for an org admin adding themselves too: their way into a private project
+ * they are not in is to take it over, which is recorded and told to its members (`takeOver.ts`; spaces spec S9c),
+ * never a quiet add.
  */
 async function requireMayAdd(projectId: string, actorId: string, userId: string): Promise<void> {
-  if (actorId === userId && (await isOrgAdmin(actorId))) return
+  await refuseWhenClosed(projectId, 'Adding a person to this project')
+  if (actorId === userId && (await isOrgAdmin(actorId)) && !(await mayManageProjectPeople(projectId, actorId))) {
+    // A person's own project is refused next, in its own words, as before.
+    const project = await prisma.project.findUnique({ where: { id: projectId }, select: { personalOwnerId: true } })
+    if (project?.personalOwnerId) return
+    throw new HttpError(403, 'An organisation admin joins a private project by taking it over, which its members are told of. Nothing was changed.')
+  }
   await requireMayManageProjectPeople(projectId, actorId, 'Adding a person to this project')
 }
 
@@ -212,14 +221,15 @@ export const removeProjectMember = async (
   return removed
 }
 
-/** Anyone in the organisation joins an open project in one step, as a Member (adr-0099). */
+/** Anyone a project is open to (`openTo.ts`) joins it in one step, as a Member (adr-0099). */
 export const joinProject = async ({ projectId }: { projectId: string }, context: Ctx): Promise<{ ok: true }> => {
   if (!context.user) throw new HttpError(401, 'Not authenticated')
   requireId(projectId, 'project')
-  const project = await prisma.project.findUnique({ where: { id: projectId }, select: { accessLevel: true, personalOwnerId: true } })
-  // A private project answers as a missing one: not seeing it is what being private means.
-  if (!project || project.personalOwnerId || project.accessLevel !== 'OPEN') throw new HttpError(404, 'Project not found')
+  const project = await prisma.project.findUnique({ where: { id: projectId }, select: OPEN_TO_SELECT })
+  // A project not open to them answers as a missing one: not seeing it is what being private means.
+  if (!project || !(await isOpenTo(project, context.user.id))) throw new HttpError(404, 'Project not found')
   if (!(await isActivePerson(context.user.id))) throw new HttpError(403, 'Joining a project requires being in the organisation')
+  await refuseWhenClosed(projectId, 'Joining this project')
   const userId = context.user.id
   await prisma.$transaction(async (tx) => {
     const row = await tx.projectMember.findUnique({ where: { projectId_userId: { projectId, userId } }, select: { direct: true } })
@@ -253,15 +263,17 @@ export const leaveProject = async ({ projectId }: { projectId: string }, context
 /**
  * Who may act is the member list whether the project is open or private
  * (adr-0099), so changing the access level changes only who may see and join
- * it, and ends nobody's access.
+ * it, and ends nobody's access. Open to the space (`SPACE`) reaches its space's
+ * members only (`openTo.ts`); a personal project has no choice.
  */
 export const setProjectAccessLevel = async (
-  { projectId, accessLevel }: { projectId: string; accessLevel: 'OPEN' | 'PRIVATE' },
+  { projectId, accessLevel }: { projectId: string; accessLevel: ProjectAccessLevel },
   context: Ctx,
 ) => {
   if (!context.user) throw new HttpError(401, 'Not authenticated')
-  if (typeof accessLevel !== 'string' || !ACCESS_LEVELS.includes(accessLevel)) throw new HttpError(400, 'An access level is OPEN or PRIVATE')
+  if (typeof accessLevel !== 'string' || !ACCESS_LEVELS.includes(accessLevel)) throw new HttpError(400, 'An access level is OPEN, SPACE or PRIVATE')
   await requireProjectAdmin(projectId, context.user.id, "Changing this project's access level")
   await refuseOnPersonalProject(projectId, 'Changing the access level')
-  return prisma.project.update({ where: { id: projectId }, data: { accessLevel } })
+  const updated = await prisma.project.update({ where: { id: projectId }, data: { accessLevel } })
+  return { ...updated, accessLevel: accessLevelForCaller(updated.accessLevel) }
 }

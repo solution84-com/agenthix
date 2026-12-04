@@ -3,7 +3,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { expect } from 'vitest'
-import { hqDb } from './db'
+import { generalSpaceId, hqDb } from './db'
 import { HQ_CLIENT_URL, HQ_URL, SITE_ROOT_DIR } from './env'
 import { browserGet, waitForRelayLine } from './fileRelay'
 import { login, op, until } from './hqApi'
@@ -50,7 +50,7 @@ export async function stageFileRelay(projectName: string): Promise<FileRelayStag
   await until(async () => (await browserGet(`${HQ_CLIENT_URL}/`)).status === 200, "hq's web page", 180_000)
   const admin = await login('e2e-admin', 'E2eAdmin!2026')
   const operator = await login('e2e-operator', 'E2eOperator!2026')
-  const made = await op(HQ_URL, 'create-project', { name: `${projectName} ${Date.now().toString(36)}` }, admin)
+  const made = await op(HQ_URL, 'create-project', { name: `${projectName} ${Date.now().toString(36)}`, spaceId: await generalSpaceId() }, admin)
   expect(made.status, JSON.stringify(made.json)).toBe(200)
   return { admin, operator, siteId: site.siteId, relayId: relay.id, project: { id: made.json.id } }
 }

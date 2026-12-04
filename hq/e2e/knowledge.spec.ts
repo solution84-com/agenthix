@@ -185,6 +185,9 @@ test.describe('the Knowledge tool', () => {
     await other.getByRole('button', { name: 'Edit', exact: true }).click()
     await other.locator('#knowledge-text').fill('## The first week\n\nTheir change, saved first.')
     await other.getByRole('button', { name: 'Save', exact: true }).click()
+    // Saved once the page reads again: the text box holds the typed text as its own text too, so a text alone would be
+    // found before the save is sent, and closing the tab then would drop it.
+    await expect(other.locator('#knowledge-text')).toHaveCount(0)
     await expect(other.getByText('Their change, saved first.')).toBeVisible()
     await other.close()
 

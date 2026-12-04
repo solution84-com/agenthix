@@ -25,10 +25,12 @@ const REFRESH_MS = 15_000
  * space and a personal project have no lead and no people, only their person; Your space lists the person's personal
  * projects too.
  */
-export function ProjectOverview({ project, kind = 'shared', isProjectAdmin }: {
+export function ProjectOverview({ project, kind = 'shared', isProjectAdmin, leadingFacts }: {
   project: { id: string; key: string; name: string }
   kind?: ProjectPlaceKind
   isProjectAdmin: boolean
+  /** Its space and dates, first in the facts line (spaces screens N20). */
+  leadingFacts?: string[]
 }) {
   const navigate = useNavigate()
   const now = useNow()
@@ -52,6 +54,7 @@ export function ProjectOverview({ project, kind = 'shared', isProjectAdmin }: {
     <ProjectOverviewView
       preview={kind === 'space' ? { ...preview, project: { ...preview.project, name: 'Your space' } } : preview}
       personal={personal}
+      leadingFacts={leadingFacts}
       personalProjects={kind === 'space' ? <PersonalProjectsFact /> : undefined}
       now={now}
       renderPersonAvatar={personAvatarOf}

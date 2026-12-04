@@ -1,5 +1,6 @@
 import { prisma } from 'wasp/server'
 import type { MemoryItemKindValue, MemoryItemView, MemoryPlaceView } from '../../shared/memory/protocol'
+import { projectsAsSeenBy } from '../../projects/namesSeen'
 
 type Row = {
   id: string; key: string; agentId: string | null; placeType: string | null; placeId: string | null
@@ -17,15 +18,18 @@ export const VIEW_SELECT = {
 
 export const idsOf = (values: (string | null)[]): string[] => [...new Set(values.filter((v): v is string => !!v))]
 
-/** The current names of the agents and projects named, one lookup of each: a rename changes nothing stored. */
-export async function namesOf(agentIds: string[], projectIds: string[]) {
+/**
+ * The current names of the agents and projects named, one lookup of each: a rename changes nothing stored. A project
+ * the person can no longer see is not named (`projectsAsSeenBy`).
+ */
+export async function namesOf(viewerId: string, agentIds: string[], projectIds: string[]) {
   const none: { id: string; name: string }[] = []
   const [agents, projects] = await Promise.all([
     agentIds.length ? prisma.agent.findMany({ where: { id: { in: agentIds } }, select: { id: true, name: true } }) : none,
-    projectIds.length ? prisma.project.findMany({ where: { id: { in: projectIds } }, select: { id: true, name: true } }) : none,
+    projectsAsSeenBy(viewerId, projectIds),
   ])
   const agent = new Map<string, string>(agents.map(a => [a.id, a.name]))
-  const project = new Map<string, string>(projects.map(p => [p.id, p.name]))
+  const project = new Map<string, string>([...projects].map(([id, p]) => [id, p.name]))
   return {
     agent: (id: string | null) => (id ? { id, name: agent.get(id) ?? 'An agent' } : null),
     // A person's own space reads "Your space": the memory screen is only ever the person's own.
@@ -37,9 +41,9 @@ export async function namesOf(agentIds: string[], projectIds: string[]) {
   }
 }
 
-export async function viewsOf(rows: Row[]): Promise<MemoryItemView[]> {
+export async function viewsOf(viewerId: string, rows: Row[]): Promise<MemoryItemView[]> {
   if (rows.length === 0) return []
-  const { agent, place } = await namesOf(
+  const { agent, place } = await namesOf(viewerId,
     idsOf(rows.flatMap(r => [r.agentId, r.writtenByAgentId])),
     idsOf(rows.flatMap(r => [
       r.placeType === 'project' ? r.placeId : null, r.savedInPlaceType === 'project' ? r.savedInPlaceId : null,

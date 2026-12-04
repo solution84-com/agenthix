@@ -8,7 +8,7 @@
 import { prisma } from 'wasp/server'
 import type { Prisma } from '@prisma/client'
 import { HttpError } from 'wasp/server'
-import { SITE_PROTOCOL_VERSION, checkProtocolCompatibility } from '@agenthix/core'
+import { SITE_PROTOCOL_VERSION, checkProtocolCompatibility, type ProjectAccessLevel } from '@agenthix/core'
 import { provisionProjectFiles } from '../storage/filesService'
 import { deriveProjectKey, deriveSlug } from '../shared/identifiers'
 import { checkedLinkId, checkedProjectDescription, checkedProjectName } from './projectFields'
@@ -29,6 +29,8 @@ import { deletePlaceRecordsOf } from '../secrets/placeDeletion'
 import { conversationRecordErasure } from '../conversations/placeErasure'
 import { projectSkillErasure } from './projectSkillErase'
 import { partsMayHaveChanged } from '../server/partsChanged'
+import { ensureGeneralSpace, ensurePersonSpace } from '../spaces/defaultSpaces'
+import type { ProjectDates } from './projectDates'
 
 const logger = new Logger('Projects')
 
@@ -78,6 +80,23 @@ async function appointFirstProjectAdmin(projectId: string, createdByUserId?: str
   })
 }
 
+/**
+ * The space a new project goes in. A personal project always goes in its owner's person space, made if missing (S5);
+ * any other in a team space. A space that does not exist and a person space are refused alike, so a project is never
+ * put in someone's own space and nobody learns which ids are person spaces.
+ */
+async function spaceForNewProject(space: { id: string } | 'general' | 'personal', personalOwnerId: string | undefined): Promise<string> {
+  if (personalOwnerId || space === 'personal') {
+    if (!personalOwnerId || space !== 'personal') throw new Error('A personal project goes in its owner\'s space, and only a personal project does')
+    return ensurePersonSpace(personalOwnerId)
+  }
+  if (space === 'general') return ensureGeneralSpace()
+  const id = typeof space.id === 'string' ? space.id.trim() : ''
+  const found = id ? await prisma.space.findUnique({ where: { id }, select: { kind: true } }) : null
+  if (!found || found.kind !== 'TEAM') throw new HttpError(400, 'That space does not exist. Choose a space for the project. Nothing was changed.')
+  return id
+}
+
 export async function createProject(params: {
   name: string
   description?: string
@@ -94,6 +113,16 @@ export async function createProject(params: {
   personalOwnerId?: string
   /** A shared project's billing profile, as its creator picked it; the default when absent (billing/profiles.ts). */
   billingProfileId?: string
+  /**
+   * The space it goes in (spaces spec S26a): a team space by id, as the New project dialog chose it; `general` for the
+   * paths nobody chooses on (an agent's action, a workforce template); `personal` for a personal project, which always
+   * goes in its owner's own space.
+   */
+  space: { id: string } | 'general' | 'personal'
+  /** Who may find it (spaces spec S14), as the New project dialog chose; the column's default when absent. Never a personal project's. */
+  accessLevel?: ProjectAccessLevel
+  /** Its optional start and finish, checked already (`projectDates.ts`). */
+  dates?: ProjectDates
 }) {
   const checkedName = checkedProjectName(params.name)
   const checkedDescription = checkedProjectDescription(params.description) ?? undefined
@@ -123,6 +152,7 @@ export async function createProject(params: {
 
   // A personal project names no slug: a slug taken would tell another person the name was in use.
   const personalOwnerId = params.personalOwnerId
+  const spaceId = await spaceForNewProject(params.space, personalOwnerId)
   // The name's slug is numbered to a free one, so a second project named alike (or named in no Latin letters, which all give
   // the same slug) is made, not refused.
   const reserved = personalOwnerId ? null : reservedSlugRefusal(deriveSlug(checkedName))
@@ -155,7 +185,9 @@ export async function createProject(params: {
   const description = checkedDescription
   const project = await prisma.project.create({
     data: {
-      name, description, productId, programId, defaultAgentId, executionSiteId, slug, key, billingProfileId,
+      name, description, productId, programId, defaultAgentId, executionSiteId, slug, key, billingProfileId, spaceId,
+      ...params.dates,
+      ...(params.accessLevel && !personalOwnerId ? { accessLevel: params.accessLevel } : {}),
       ...(personalOwnerId ? { accessLevel: 'PRIVATE' as const, personalOwnerId, ...(await startingRoster()) } : {}),
       // Task and Epic, each with the four state columns (adr-0174).
       taskTypes: { create: builtInTaskTypesCreate() },
@@ -212,6 +244,8 @@ export async function updateProject(params: {
   programId?: string | null
   defaultAgentId?: string | null
   key?: string
+  /** Checked already (`projectDates.ts`). */
+  dates?: ProjectDates
 }) {
   // Named fields only, like createProject above: the params type is compile-time
   // and the client posts whatever it likes. Spreading would let `accessLevel`
@@ -257,7 +291,7 @@ export async function updateProject(params: {
     data.key = newKey
   }
 
-  const updated = await prisma.project.update({ where: { id: projectId }, data })
+  const updated = await prisma.project.update({ where: { id: projectId }, data: { ...data, ...params.dates } })
 
   triggerSnapshotPush()
 

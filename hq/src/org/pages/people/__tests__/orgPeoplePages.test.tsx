@@ -16,6 +16,8 @@ vi.mock(uiLucideReactPath, async (importOriginal) => {
 })
 
 const data: Record<string, unknown> = {}
+// A read that failed through its retries, by query name.
+const errors: Record<string, unknown> = {}
 const actions: Record<string, ReturnType<typeof vi.fn>> = {}
 const action = (name: string) => (actions[name] ??= vi.fn().mockResolvedValue({ ok: true }))
 
@@ -23,13 +25,13 @@ vi.mock('wasp/client/operations', () => {
   const op = (name: string) => ({ name })
   return {
     getDemoInfo: 'getDemoInfo',
-    getUserSettings: op('getUserSettings'), getOrgPeople: op('getOrgPeople'), getOrgPerson: op('getOrgPerson'),
+    getUserSettings: op('getUserSettings'), getOrgPeople: op('getOrgPeople'), getOrgPerson: op('getOrgPerson'), getRemovalHandovers: op('getRemovalHandovers'),
     getProjectMembers: op('getProjectMembers'), getProjects: op('getProjects'),
     updateUserRole: op('updateUserRole'), revokeInvite: op('revokeInvite'), removePerson: op('removePerson'),
     erasePerson: op('erasePerson'), getErasedProjectCount: op('getErasedProjectCount'), reactivatePerson: op('reactivatePerson'), createInvite: op('createInvite'), createPasswordResetLink: op('createPasswordResetLink'),
     addProjectMember: op('addProjectMember'), setProjectMemberRole: op('setProjectMemberRole'),
     setPersonName: op('setPersonName'), uploadPersonPicture: op('uploadPersonPicture'), removePersonPicture: op('removePersonPicture'), savePictures: op('savePictures'),
-    useQuery: (o: { name: string }) => ({ data: data[o.name], isLoading: data[o.name] === undefined, error: undefined }),
+    useQuery: (o: { name: string }) => ({ data: data[o.name], isLoading: data[o.name] === undefined && !errors[o.name], error: errors[o.name], dataUpdatedAt: 0, refetch: () => {} }),
     useAction: (o: { name: string }) => action(o.name),
   }
 })
@@ -37,6 +39,7 @@ vi.mock('../../../../shared/layouts/AppLayout', () => ({
   AppLayout: (p: { children: React.ReactNode; title?: string; action?: React.ReactNode }) => <div><h1>{p.title}</h1>{p.action}{p.children}</div>,
 }))
 vi.mock('../../../../shared/hooks/useAgentImageUrl', () => ({ useAgentImageUrl: () => null }))
+vi.mock('wasp/client/auth', () => ({ useAuth: () => ({ data: { id: 'me' } }) }))
 
 import { OrgPeoplePage } from '../OrgPeoplePage'
 import { RemovePersonPage } from '../RemovePersonPage'
@@ -51,6 +54,7 @@ const row = (p: ReturnType<typeof person>, extra = {}) =>
 
 beforeEach(() => {
   for (const k of Object.keys(data)) delete data[k]
+  for (const k of Object.keys(errors)) delete errors[k]
   for (const k of Object.keys(actions)) delete actions[k]
   data.getUserSettings = { role: 'ADMIN' }
 })
@@ -270,6 +274,7 @@ describe('Remove from the organisation @SC-610', () => {
       { userId: 'u1', role: 'MEMBER', username: 'Dana Whitfield', person: dana, joinedAt: new Date() },
       { userId: 'u3', role: 'ADMIN', username: 'Kim Ito', person: person('u3', 'Kim Ito', 'kim'), joinedAt: new Date() },
     ]
+    data.getRemovalHandovers = { lastAdminOf: [] }
   })
 
   it('says what happens, and waits for a choice in every project with open tasks', async () => {
@@ -290,6 +295,51 @@ describe('Remove from the organisation @SC-610', () => {
     fireEvent.click(ready)
     await waitFor(() => expect(actions.removePerson).toHaveBeenCalledWith({
       userId: 'u1', openTasks: [{ projectId: 'p1', destination: { kind: 'person', userId: 'u3' } }],
+    }))
+  })
+
+  it('lists the projects they are the last admin of by name, says the org admin becomes each one\'s admin, and offers no choice (spaces S9d, N21b) @SR14', async () => {
+    data.getOrgPerson = { ...(data.getOrgPerson as object), projects: [] }
+    data.getRemovalHandovers = { lastAdminOf: [
+      { id: 'p3', key: 'AUD', name: '2027 audit' },
+      { id: 'p4', key: 'OPS', name: 'Finance operations' },
+    ] }
+    at('/admin/people/u1/remove', <RemovePersonPage />, '/admin/people/:userId/remove')
+    expect(screen.getByText(/last admin of 2 projects/)).toBeTruthy()
+    expect(screen.getByText('2027 audit')).toBeTruthy()
+    expect(screen.getByText('Finance operations')).toBeTruthy()
+    expect(screen.getByText(/You become the admin of each one, and its members are told/)).toBeTruthy()
+    expect(screen.queryByLabelText(/Next admin of/)).toBeNull()
+
+    const ready = screen.getByRole('button', { name: 'Remove Dana Whitfield' })
+    expect(ready.getAttribute('aria-disabled')).toBeNull()
+    fireEvent.click(ready)
+    await waitFor(() => expect(actions.removePerson).toHaveBeenCalledWith({ userId: 'u1', openTasks: [] }))
+  })
+
+  it('when the projects they run could not be read, says so under a heading that states no count (usability round 1)', () => {
+    delete data.getRemovalHandovers
+    errors.getRemovalHandovers = new Error('network')
+    at('/admin/people/u1/remove', <RemovePersonPage />, '/admin/people/:userId/remove')
+    expect(screen.getByText('The projects they run could not be read')).toBeTruthy()
+    const heading = screen.getByRole('region', { name: 'Next admins' }).querySelector('h2, h3')
+    expect(heading?.textContent).toBe('Next admin')
+    expect(screen.queryByText(/last admin of 0 projects/)).toBeNull()
+  })
+
+  it("offers a closed project's open tasks only waiting, asking nothing (spaces spec S18)", async () => {
+    data.getOrgPerson = {
+      ...(data.getOrgPerson as object),
+      projects: [{ id: 'p5', key: 'OLD', name: '2025 audit', accessLevel: 'OPEN', role: 'MEMBER', openTaskCount: 3, closed: true }],
+    }
+    at('/admin/people/u1/remove', <RemovePersonPage />, '/admin/people/:userId/remove')
+    expect(screen.queryByLabelText('Open tasks in 2025 audit')).toBeNull()
+    expect(screen.getByText('Closed: they wait until it is reopened')).toBeTruthy()
+    const ready = screen.getByRole('button', { name: 'Remove Dana Whitfield' })
+    expect(ready.getAttribute('aria-disabled')).toBeNull()
+    fireEvent.click(ready)
+    await waitFor(() => expect(actions.removePerson).toHaveBeenCalledWith({
+      userId: 'u1', openTasks: [{ projectId: 'p5', destination: { kind: 'wait' } }],
     }))
   })
 })

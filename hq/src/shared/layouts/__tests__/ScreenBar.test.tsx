@@ -35,13 +35,34 @@ describe('ScreenBar @SC-152', () => {
     render(<MemoryRouter><ScreenBar right={<button>Layout</button>} /></MemoryRouter>)
     expect(screen.getByTestId('screen-bar-right').textContent).toBe('Layout')
   })
+
+  it('gives way on its right before the breadcrumb, down to 9rem, and the breadcrumb takes the room it has (N18)', () => {
+    render(<MemoryRouter><ScreenBar breadcrumbs={[{ label: 'Chat', href: '/chat' }]} right={<button>Talk about it</button>} /></MemoryRouter>)
+    const right = screen.getByTestId('screen-bar-right')
+    expect(right.className).toMatch(/\bshrink-\[1000000\]/)
+    expect(right.className).toMatch(/\bmin-w-0\b/)
+    expect(right.className).toMatch(/\bhas-\[button\]:min-w-36\b/)
+    expect(screen.getByRole('navigation', { name: 'Breadcrumb' }).className).toMatch(/\bflex-auto\b/)
+  })
 })
 
-describe('every screen’s breadcrumb starts at Home', () => {
+describe('every other screen’s breadcrumb starts at Home', () => {
   it('puts Home first, as a link, unless it is already there; Home’s own is just Home', () => {
     expect(fromHome([{ label: 'Projects' }])).toEqual([{ label: 'Home', href: '/' }, { label: 'Projects' }])
     expect(fromHome([{ label: 'Home', href: '/' }, { label: 'Tasks' }])).toEqual([{ label: 'Home', href: '/' }, { label: 'Tasks' }])
     expect(fromHome([])).toEqual([{ label: 'Home', href: undefined }])
+  })
+
+  it('leaves Home off a breadcrumb that starts at a space, which a place’s does (N18, D2.7)', () => {
+    const project: PlaceNav = { kind: 'project', id: 'p1', name: 'Agenthix', homePath: '/projects/AGX', avatarUrl: null, current: 'overview', sections: [] }
+    expect(fromHome([{ label: 'Finance', href: '/spaces/finance' }, { label: 'Projects' }])[0].label).toBe('Finance')
+    expect(fromHome([{ label: 'Your space', href: '/space' }, { label: 'Projects' }])[0].label).toBe('Your space')
+    expect(fromHome([{ label: 'Projects', href: '/projects' }, { label: 'Agenthix', list: 'projects' }], project)[0].label).toBe('Projects')
+    // Outside a place it is the Projects list's own crumb, from Home; All spaces is a list, not a space.
+    expect(fromHome([{ label: 'Projects', href: '/projects' }, { label: 'Agenthix' }])[0].label).toBe('Home')
+    expect(fromHome([{ label: 'Spaces', href: '/spaces' }])[0].label).toBe('Home')
+    // Your space's Personal place keeps Home: its own breadcrumb is redrawn with Your space's menus.
+    expect(fromHome([{ label: 'Your space', href: '/space', list: 'projects' }, { label: 'Overview' }])[0].label).toBe('Home')
   })
 
   it('draws Home on the Projects list', () => {

@@ -27,14 +27,14 @@ describe('a session with a location of its own', () => {
     const project = await createProject({ name: 'Web App', key: 'WEB' })
     const d = await resolveSessionLocationDisplay({
       primaryOwnerType: 'project', primaryOwnerId: project.id, primaryWorkspaceId: null, taskId: null,
-    })
+    }, 'reader-1')
     expect(d).toMatchObject({ label: 'Web App · Files', kind: 'files', href: '/projects/WEB' })
   })
 
   it("a general chat works in the person's own files, and says so", async () => {
     const d = await resolveSessionLocationDisplay({
       primaryOwnerType: null, primaryOwnerId: null, primaryWorkspaceId: null, taskId: null,
-    })
+    }, 'reader-1')
     expect(d).toMatchObject({ label: 'Personal files', kind: 'files' })
   })
 })
@@ -44,11 +44,11 @@ describe('a session in a workspace', () => {
     const project = await createProject({ name: 'Web App', key: 'WEB' })
     const inProject = await resolveSessionLocationDisplay({
       primaryOwnerType: 'project', primaryOwnerId: project.id, primaryWorkspaceId: 'w1', taskId: null,
-    })
+    }, 'reader-1')
     expect(inProject).toMatchObject({ label: 'Web App · website', kind: 'workspace', href: '/projects/WEB?tool=workspaces&workspace=w1' })
     const inChat = await resolveSessionLocationDisplay({
       primaryOwnerType: 'user', primaryOwnerId: 'u1', primaryWorkspaceId: 'w2', taskId: null,
-    })
+    }, 'reader-1')
     expect(inChat).toMatchObject({ kind: 'workspace', href: '/chat?tool=workspaces&workspace=w2' })
   })
 })
@@ -60,7 +60,7 @@ describe('a task session', () => {
 
     const d = await resolveSessionLocationDisplay({
       primaryOwnerType: 'project', primaryOwnerId: project.id, primaryWorkspaceId: null, taskId: task.id,
-    })
+    }, 'reader-1')
 
     expect(d).toMatchObject({ label: 'Web App · Task WEB-42', kind: 'task', href: '/projects/WEB' })
   })

@@ -7,7 +7,7 @@ import type { SharedBoundary } from '../../contract'
 import { boundaryName } from '../../coordinator/continuationChecks'
 import { permissionsOf } from '../../tools/mintTurnCapability'
 import { turnToolState } from '../../../server/controlplane/turnCaller'
-import { mayWorkInProject } from '../../../projects/membership'
+import { isProjectVisibleTo, mayWorkInProject } from '../../../projects/membership'
 import { markOperationNotificationsHandled } from '../../../notifications/handled'
 import { admitToBoundary } from '../boundaries'
 
@@ -35,7 +35,9 @@ export async function answererRefusal(op: AskedOperation, answererId: string, ag
   if (boundary.type === 'user') {
     if (boundary.id !== answererId) return "that request is in someone else's space"
   } else if (!(await mayWorkInProject(boundary.id, answererId))) {
-    return `you can't work in ${boundary.name}, so you can't answer for it`
+    // A project the answerer cannot see is not named to them (spaces spec S13).
+    const named = (await isProjectVisibleTo(boundary.id, answererId)) ? boundary.name : 'that project'
+    return `you can't work in ${named}, so you can't answer for it`
   }
   if (agentId && turnToolState(await permissionsOf(agentId, { type: boundary.type, id: boundary.id }), op.toolName) === 'never') {
     return `${op.toolName} isn't allowed in ${boundary.name}`

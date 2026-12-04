@@ -82,6 +82,9 @@ describe('erasePerson — what goes @SC-609', () => {
     expect(row.erasedAt).not.toBeNull()
     expect(await prisma.agentSession.findUnique({ where: { id: chat.id } })).toBeNull()
     expect(await prisma.project.findUnique({ where: { id: personal.id } })).toBeNull()
+    // Their own space goes after the projects in it (spaces spec S5).
+    expect(personal.spaceId).toBeTruthy()
+    expect(await prisma.space.count({ where: { personOwnerId: user.id } })).toBe(0)
     expect(await prisma.memoryItem.count({ where: { OR: [{ userId: user.id }, { placeId: user.id }] } })).toBe(0)
     expect(await prisma.personConnection.count({ where: { userId: user.id } })).toBe(0)
     expect(await prisma.aiProvider.count({ where: { ownerUserId: user.id } })).toBe(0)

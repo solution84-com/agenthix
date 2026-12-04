@@ -61,6 +61,33 @@ describe('hq\'s part of the seed @SC-1977', () => {
     expect(created(a.calls, 'task').map(t => t.id)).toEqual(seed.organisation.tasks.map(t => t.id))
   })
 
+  it('puts every project in a space: a personal one in its person\'s own, every other in General (spaces spec S26a)', async () => {
+    const { db, calls } = fakeDb()
+    const spaces: Array<{ id: string; key: string; kind: string; personOwnerId?: string; members?: Array<{ userId: string; role: string }> }> = []
+    const recording = new Proxy(db, {
+      get: (target, model: string) => {
+        const real = (target as unknown as Record<string, Record<string, (args: unknown) => Promise<unknown>>>)[model]!
+        if (model !== 'space') return real
+        return new Proxy({}, { get: (_m, method: string) => async (args: unknown) => {
+          const row = await real[method]!(args)
+          if (method === 'create') spaces.push(row as (typeof spaces)[number])
+          return row
+        } })
+      },
+    })
+    await seedHqDemo(recording, seed, place, deps())
+    const people = seed.organisation.people
+    const general = spaces.find(s => s.key === 'general')!
+    expect(general.kind).toBe('TEAM')
+    expect(general.members!.map(m => [m.userId, m.role])).toEqual(people.map(p => [p.id, p.role === 'ADMIN' ? 'ADMIN' : 'MEMBER']))
+    const own = new Map(spaces.filter(s => s.kind === 'PERSON').map(s => [s.personOwnerId!, s.id]))
+    expect([...own.keys()].sort()).toEqual(people.map(p => p.id).sort())
+    const projects = created(calls, 'project')
+    expect(projects.length).toBe(seed.organisation.projects.length)
+    for (const p of projects) expect(p.spaceId).toBe(p.personalOwnerId ? own.get(p.personalOwnerId) : general.id)
+    expect(projects.some(p => p.personalOwnerId)).toBe(true)
+  })
+
   it('never dates a row\'s creation after the moment the seed runs, even for things scheduled ahead', async () => {
     const { db, calls } = fakeDb()
     await seedHqDemo(db, seed, place, deps())

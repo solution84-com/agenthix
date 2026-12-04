@@ -66,12 +66,14 @@ export type ProjectPreviewData = {
     key: string
     name: string
     description: string | null
-    accessLevel: 'OPEN' | 'PRIVATE'
+    accessLevel: 'OPEN' | 'PRIVATE' | 'SPACE'
     startedAt: When
     product: { id: string; name: string; slug: string } | null
     site: { id: string; label: string } | null
     lead: PersonData | null
     defaultAgentId: string | null
+    /** When it was closed: no one joins it until its admins reopen it. */
+    closedAt?: When | null
   }
   isMember: boolean
   canJoin: boolean

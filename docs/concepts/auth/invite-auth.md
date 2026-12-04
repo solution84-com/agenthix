@@ -214,9 +214,12 @@ stateDiagram-v2
   on their behalf, the admin chooses where those open tasks go — another member, or left waiting — with no
   default; everywhere else they wait. A run in progress finishes first. From then on sign-in is refused
   (`onBeforeLogin`, `hq/src/auth/refuseLogin.ts`), and every access check, picker and count leaves them out.
-  It is refused while they are the only admin of a project, naming the projects, and for the admin's own account.
+  It is never refused because of the projects they run: where they are the last admin of a project, the admin
+  removing them takes it over in the same act, recorded and told to its members, and Remove names those projects
+  but never their members ([spaces](../projects/spaces.md#org-admins-are-the-fail-safe)). They also leave every
+  team space. In a closed project their open tasks wait. It is refused only for the admin's own account.
 - **Reactivate** (`reactivatePerson`) clears `deactivatedAt`: the same account, with its history. Projects
-  are added again by hand; connections are made again.
+  and spaces are added again by hand; connections are made again.
 - **Erase** (`erasePerson`, `hq/src/settings/erasePerson.ts`), only after Remove and confirmed by typing
   their name or handle, deletes their own data: their conversations and those conversations' runs on each
   site, their own project and files, what agents remember of them, their connections, their Claude subscription, name,

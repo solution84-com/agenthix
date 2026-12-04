@@ -13,10 +13,12 @@ export async function personActor(userId: string, db: Db, projectId?: string): P
     db.user.findUnique({ where: { id: userId }, select: { deactivatedAt: true } }),
     db.userSettings.findUnique({ where: { userId }, select: { role: true } }),
     db.libraryMaintainer.findUnique({ where: { userId }, select: { userId: true } }),
-    projectId ? db.projectMember.findFirst({ where: { projectId, userId }, select: { role: true } }) : null,
+    projectId ? db.projectMember.findFirst({ where: { projectId, userId }, select: { role: true, project: { select: { closedAt: true } } } }) : null,
   ])
+  // A closed project is read-only for everyone (spaces spec S18): its members hold what a Viewer holds.
+  const projectRole = member ? (member.project.closedAt ? 'VIEWER' as const : member.role) : null
   if (!user || user.deactivatedAt) return { kind: 'person', userId, role: null, libraryMaintainer: false, projectRole: null }
-  return { kind: 'person', userId, role: settings?.role ?? null, libraryMaintainer: maintainer !== null, projectRole: member?.role ?? null }
+  return { kind: 'person', userId, role: settings?.role ?? null, libraryMaintainer: maintainer !== null, projectRole }
 }
 
 export async function organisationTarget(db: Db): Promise<Extract<PolicyTarget, { level: 'organisation' }>> {

@@ -12,6 +12,7 @@ import {
 } from '@agenthix/core'
 import { ControlPlaneError, type CallerContext } from '../server/controlplane/types'
 import { callingWorker, type CallingWorker } from './caller'
+import { requireRunPersonWorks } from '../server/controlplane/runStanding'
 import { agentMayCopy, workerReaches, workerWrites } from './scope'
 import { conversationContentStore, filesOf, readPublished } from './content'
 import { collectOnSite, isUnknownMethod, placeOnSite } from './siteArtefacts'
@@ -34,6 +35,13 @@ async function reached(worker: CallingWorker, id: unknown, tool: string, write: 
   return row
 }
 
+/** The calling worker of a tool that writes: its person must still work in the run's project, at each call. */
+async function writingWorker(ctx: CallerContext, runId: unknown, tool: string): Promise<CallingWorker> {
+  const worker = await callingWorker(ctx, runId, tool)
+  if (ctx.kind === 'run') await requireRunPersonWorks(ctx, tool)
+  return worker
+}
+
 async function siteAsk<T>(tool: string, work: () => Promise<T>): Promise<T> {
   try {
     return await work()
@@ -46,7 +54,7 @@ async function siteAsk<T>(tool: string, work: () => Promise<T>): Promise<T> {
 
 export async function artefactNewOp(ctx: CallerContext, args: Args): Promise<ArtefactToolResult['artefact_new']> {
   const tool = 'artefact_new'
-  const worker = await callingWorker(ctx, args?.runId, tool)
+  const worker = await writingWorker(ctx, args?.runId, tool)
   const title = typeof args.title === 'string' ? args.title.trim() : ''
   if (!title || title.length > ARTEFACT_TITLE_MAX) throw new ControlPlaneError('invalid', `${tool} needs a title of at most ${ARTEFACT_TITLE_MAX} characters. Nothing was made.`)
   const entry = typeof args.entry === 'string' ? args.entry.trim() : ''
@@ -89,7 +97,7 @@ export async function artefactOpenOp(ctx: CallerContext, args: Args): Promise<Ar
 
 export async function artefactShowOp(ctx: CallerContext, args: Args): Promise<ArtefactToolResult['artefact_show']> {
   const tool = 'artefact_show'
-  const worker = await callingWorker(ctx, args?.runId, tool)
+  const worker = await writingWorker(ctx, args?.runId, tool)
   const row = await reached(worker, args.id, tool, true)
   const at = new Date()
   try {
@@ -145,7 +153,7 @@ export async function artefactListOp(ctx: CallerContext, args: Args): Promise<Ar
 
 export async function artefactCopyOp(ctx: CallerContext, args: Args): Promise<ArtefactToolResult['artefact_copy']> {
   const tool = 'artefact_copy'
-  const worker = await callingWorker(ctx, args?.runId, tool)
+  const worker = await writingWorker(ctx, args?.runId, tool)
   const to = typeof args.to === 'string' ? args.to.trim().replace(/\/+$/, '') : ''
   if (!to || copyInPathProblem(to)) {
     throw new ControlPlaneError('invalid', `${tool} needs \`to\`, a folder inside this place such as files/designs, with no .. and not absolute. Nothing was copied.`)
@@ -167,7 +175,7 @@ export async function artefactCopyOp(ctx: CallerContext, args: Args): Promise<Ar
 
 export async function artefactDeleteOp(ctx: CallerContext, args: Args): Promise<ArtefactToolResult['artefact_delete']> {
   const tool = 'artefact_delete'
-  const worker = await callingWorker(ctx, args?.runId, tool)
+  const worker = await writingWorker(ctx, args?.runId, tool)
   const row = await reached(worker, args.id, tool, true)
   const at = new Date()
   await prisma.conversationArtefact.updateMany({ where: { id: row.id, deletedAt: null }, data: { deletedAt: at, deletedById: null } })

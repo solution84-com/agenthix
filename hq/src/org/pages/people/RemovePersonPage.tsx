@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { ADMIN_CRUMB } from '../../../admin/adminCrumbs'
 import { Link, useNavigate, useParams } from 'react-router'
-import { useQuery, useAction, getOrgPerson, removePerson } from 'wasp/client/operations'
+import { useQuery, useAction, getOrgPerson, getRemovalHandovers, removePerson } from 'wasp/client/operations'
 import { Button, BUTTON_SECONDARY, FOCUS_RING } from '@agenthix/ui/primitives'
 import { firstName } from '@agenthix/ui/people'
 import { AppLayout } from '../../../shared/layouts/AppLayout'
@@ -26,6 +26,8 @@ function RemovePerson({ userId }: { userId: string }) {
   const read = useBackgroundRead(query, { what: 'This person' })
   const remove = useAction(removePerson)
   const [chosen, setChosen] = useState<Record<string, OpenTasksChoice | undefined>>({})
+  const handoverQuery = useQuery(getRemovalHandovers, { userId })
+  const handoverRead = useBackgroundRead(handoverQuery, { what: 'The projects they run' })
   const [error, setError] = useState<string | null>(null)
   const errorDialog = useAttentionWhen(error, { kind: 'alert' })
   const [busy, setBusy] = useState(false)
@@ -37,6 +39,12 @@ function RemovePerson({ userId }: { userId: string }) {
   const { person } = view
   const withTasks = view.projects.filter(p => p.openTaskCount > 0)
   const destinations = removalDestinations(view.projects, chosen)
+  const lastAdminOf = handoverQuery.data?.lastAdminOf ?? []
+  const refusal = !handoverQuery.data
+    ? { reason: 'The projects they run were not read.', detail: `HQ has not said which projects ${person.name} is the last admin of yet. Nothing was changed.` }
+    : !destinations
+      ? { reason: 'Choose for every project first.', detail: `Choose where ${person.name}'s open work goes in every project first. Nothing was changed.` }
+      : undefined
 
   if (person.state !== 'active' || view.isMe) {
     return (
@@ -79,6 +87,22 @@ function RemovePerson({ userId }: { userId: string }) {
               `${first} leaves ${view.projects.length + view.privateProjectCount} ${view.projects.length + view.privateProjectCount === 1 ? 'project' : 'projects'}; ${first}'s own model logins stop being used`,
             ]} />
           </section>
+          {(handoverRead.failedWithoutData || lastAdminOf.length > 0) && (
+            <section aria-label="Next admins">
+              {/* Unread, it states no count: "could not ask" is never drawn as "none". */}
+              <Heading>{handoverRead.failedWithoutData ? 'Next admin' : `Next admin · ${first} is the last admin of ${lastAdminOf.length === 1 ? 'a project' : `${lastAdminOf.length} projects`}`}</Heading>
+              {handoverRead.failedWithoutData ? handoverRead.nudge : (
+                <>
+                  <p className="py-1 text-body text-text-secondary">You become the admin of {lastAdminOf.length === 1 ? 'it' : 'each one'}, and its members are told. Once inside, you can make one of them its admin.</p>
+                  <ul className="divide-y divide-border-subtle">
+                    {lastAdminOf.map(p => (
+                      <li key={p.id} className="truncate py-3 text-body font-medium text-text-primary">{p.name}</li>
+                    ))}
+                  </ul>
+                </>
+              )}
+            </section>
+          )}
           <section aria-label="Their open tasks">
             <Heading>Open tasks{doneOnBehalf > 0 && ` · ${doneOnBehalf} done on ${first}'s behalf`}</Heading>
             {withTasks.length === 0 ? (
@@ -106,8 +130,7 @@ function RemovePerson({ userId }: { userId: string }) {
           </section>
           {errorDialog}
           <div className="flex items-center gap-3">
-            <Button variant="danger" disabled={!!destinations && busy} onClick={() => void submit()}
-              refusal={destinations ? undefined : { reason: 'Choose for every project first.', detail: `Choose where ${person.name}'s open work goes in every project first. Nothing was changed.` }}>
+            <Button variant="danger" disabled={!refusal && busy} onClick={() => void submit()} refusal={refusal}>
               {busy ? 'Removing…' : `Remove ${person.name}`}
             </Button>
             <Link to={`/admin/people/${userId}`} className={`rounded-lg px-3 py-1.5 text-body ${BUTTON_SECONDARY}`}>Cancel</Link>

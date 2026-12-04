@@ -24,7 +24,7 @@ import { commissioner, operationRows, type ToolCallSettlement, type ToolOperatio
 import { conversationTool, conversationTools } from '../work/registry'
 import { askFirst, withReason, type AskInput } from '../work/toolCalls/ask'
 import { settleOperation } from '../coordinator/mailbox'
-import { withTaskId } from '../../server/controlplane/taskKey'
+import { withCallersTaskId } from '../../server/controlplane/taskKey'
 import { actionWriter, type ActionWriter, type TaskFacts } from './actionLines'
 import { leanTool } from './leanTaskTools'
 import { leadToolOffer, offerCache, ownToolAsks } from './leadOffer'
@@ -46,7 +46,7 @@ export interface ToolAdapterDeps {
   /** Writes the action line and task card of a call that changed something; absent, a call writes none. */
   actions?: ActionWriter
   /** Replaces a task given by its key, in a call's arguments, with its id; a key that names no task throws a refusal. */
-  resolveTask?: <T>(args: T) => Promise<T>
+  resolveTask?: <T>(args: T, capability: TurnCapability) => Promise<T>
   /** How find_tools searches; hq's built-in model when absent. */
   search?: SearchOptions
   /** Where a failure no person should read is reported. */
@@ -194,7 +194,7 @@ export function createToolAdapter(deps: ToolAdapterDeps): ToolAdapter {
       if (!typed.success) return argumentRefusal(call.name, typed.error)
       let parsed: typeof typed
       try {
-        parsed = { ...typed, data: deps.resolveTask ? await deps.resolveTask(typed.data) : typed.data }
+        parsed = { ...typed, data: deps.resolveTask ? await deps.resolveTask(typed.data, capability) : typed.data }
       } catch (err) {
         if (err instanceof ControlPlaneError) return { status: 'refused', reason: err.message }
         throw err
@@ -263,6 +263,6 @@ export const toolAdapter: ToolAdapter = createToolAdapter({
   // Through a function: the mailbox reaches the coordinator, which reaches this adapter.
   settle: (operationId, end) => settleOperation(operationId, end),
   actions: actionWriter,
-  resolveTask: withTaskId,
+  resolveTask: (args, capability) => withCallersTaskId(args, { kind: 'turn', turn: capability }),
   logError: (message, err) => logger.error(message, err),
 })

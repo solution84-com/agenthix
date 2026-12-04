@@ -18,7 +18,7 @@ conversation, its socket subscription and a streaming reply alive across navigat
     ├── <AppSidebar />                      the rail, full height, left; a place's menu beside it
     ├── screen column (data-testid="shell-screen", position: relative)
     │   ├── <MobileHeader />                below lg only: ☰, the screen's title, the chat and the screen's ⋯
-    │   ├── <ScreenBar />                   lg and up: breadcrumb (from Home) left, the page's slot right
+    │   ├── <ScreenBar />                   lg and up: breadcrumb (from Home or the space) left, the page's slot right
     │   ├── <VoiceBar />
     │   ├── frame line row                  only while HQ is not answering or read-only (words from ShellNotices)
     │   ├── …the page (its AppShell draws only its content)
@@ -57,8 +57,8 @@ restore goes in the URL.
 
 The main navigation never goes away. On `lg` and up it is a slim **rail** (56 px, icons only): the organisation's picture
 (`OrgSwitcher`), then the eleven places (`MAIN_GROUPS` in `sidebar/mainNav.tsx`) in three groups with a divider between,
-each an icon named by a tooltip on hover and keyboard focus (and by its accessible name) — Home `/`, Chat `/chat`, Your
-space `/space` | Projects `/projects`, Boards `/boards`, Your tasks `/tasks`, Workspaces `/workspaces`, Routines
+each an icon named by a tooltip on hover and keyboard focus (and by its accessible name) — Home `/`, Chat `/chat`,
+Spaces (the space last opened, else Your space `/space`) | Projects `/projects`, Boards `/boards`, Your tasks `/tasks`, Workspaces `/workspaces`, Routines
 `/routines`, Workrooms | Agents `/agents`, Library `/library` — then the foot (`sidebar/SidebarFooter.tsx`,
 `data-testid="sidebar-foot"`, its top edge the divider): Manage `/admin` for organisation admins, Notifications and Runs
 (`ShellPanelButtons`), and you. Your tasks carries no count: what needs the person lives in Runs only, whose badge counts
@@ -67,7 +67,9 @@ places' icons are drawn once (`sidebar/placeIcons.ts`), and a place's menu uses 
 There are no pinned projects in the rail: they lead the Projects list and Find a project. The rail does not collapse.
 
 - **Highlighting.** `aria-current="page"` marks the active place. Projects is active only on `/projects` itself.
-  Chat is active on `/chat` and on `/sessions/:id`; Your space on `/space`. Runs is not a place: on the Runs page its
+  Chat is active on `/chat` and on `/sessions/:id`; Spaces on `/space` and `/spaces/…`. Spaces' link
+  (`sidebar/spacesRailLink.ts`) opens the space kept in `localStorage` (`lastSpace`, by id) after checking on the press
+  that `getSpaces` still lists it; otherwise Your space. There is no standing read of spaces on every screen. Runs is not a place: on the Runs page its
   foot icon is the one highlighted.
 - **You** (`sidebar/YouMenu.tsx`): your initials open a menu (`role="menu"`, label *Account*) with who you are, Your
   settings, Organisation, Help and the guide, and Sign out; Esc and a click outside close it and focus returns.
@@ -84,13 +86,23 @@ There are no pinned projects in the rail: they lead the Projects list and Find a
   rail, never instead of it. Its header is the place: its name ▾ (Find a project; an agent's name only opens its
   page), its pin, and the hide icon (`MenuToggle`). Then the sections under their group labels. On a medium window
   (`navIcons`) it is one icon per section (`sidebar/sectionIcons.ts`), the count as a badge.
+- **A space's menu** (`kind: 'spaceGroup'`): on a space's address (`/spaces/<key>/<section>`, `/space/projects`) the
+  root shell reads `getSpace` (`AddressSpaceNav`) and draws the menu from the view's `sections` (`spaceNav.ts`), unless
+  the page hands it a place. Its header is the space's name ▾, the switcher (`SpaceSwitcher.tsx`, order in
+  `spaceChoices.ts`), with no pin; on a phone the place drawer's second layer is the switcher. While the view is being
+  read, or could not be, the menu keeps its frame (`pendingSpaceNav`: the name from `getSpaces` when held, skeleton
+  rows while pending, none after a failure), so the page does not jump; a space not there for the viewer has no menu.
+- **The project's space** (`ProjectSpace.tsx`, from `getProjectSpaces`) replaces *Projects* at the start of a project's
+  breadcrumb and is Find a project's first row; while it is unknown the breadcrumb keeps *Projects*.
 - **Hidden** (`useProjectMenuHidden`, `localStorage` `placeMenuHidden`): the menu is not drawn and the show icon leads
   the breadcrumb.
 - **Find a project** (`sidebar/FindProject.tsx`, logic in `sidebar/projectChoices.ts`): a search, your pinned projects
   in their order, the other projects A–Z, *All projects →*. Choosing one lands on the same section (`?tool=`). It opens
   from the menu's header, from the breadcrumb's project part, and on a phone inside the project drawer.
 - **Breadcrumb.** `drillCrumbs` gives the place's parents, the place (`list: 'projects'`, opening Find a project),
-  then the section; `ScreenBar` puts *Home* first on every screen (`fromHome`).
+  then the section; `ScreenBar` puts *Home* first (`fromHome`), except on a breadcrumb that starts at a space
+  (`startsAtSpace`): inside a project, whose *Projects* part becomes its space, and on a space's pages. The project's
+  name is the part cut first when the bar is narrow.
 - **Phone top bar** (`shared/layouts/TopBar.tsx`, shared by `MobileHeader`, `PlaceMobileHeader` and
   `PlaceDrillMobileHeader`): what leads (☰, with a dot while something needs the person, or ‹ Back), the title (with
   the place's name small underneath inside a place), then the chat and one ⋯ — two icons at the right, never more.
@@ -126,7 +138,8 @@ person exactly where they were. On a small screen the panel fills the screen ins
 
 ## The screen bar (`src/shared/layouts/ScreenBar.tsx`)
 
-A slim bar across the top of each screen's content, `lg` and up. The breadcrumb starts at Home; its links are router
+A slim bar across the top of each screen's content, `lg` and up. The breadcrumb starts at Home, or at the space
+inside a project or a space (spaces screens N18); its links are router
 `<Link>`s: they navigate inside the app and never reload the page. The last crumb is marked as the current
 page. The right-hand slot is the screen's; the shell puts nothing there.
 
@@ -151,7 +164,7 @@ use. A project's is built by `useProjectPlace` (`src/projects/place/`), the pers
   (`/projects/:key/t/:id`, `/chat/t/:id`) still exist; the shell reads them (below). Chat (`/chat`, `ChatPage`)
   is only the list of your space's conversations, with the main navigation (`isPlace={false}`). `/sessions/:id` opens
   a task's session, and sends any other session to Chat.
-- **Navigation.** *Your space* is its own entry in the main navigation, under Chat, active on `/space`.
+- **Navigation.** *Spaces* is the main navigation's entry under Chat; it opens Your space until another space is opened.
 - **Small screens.** The header (`PlaceDrillMobileHeader`: ‹ Back, the section's name over the place's) opens the
   place's sections in the project drawer from the ⋯'s last item; a section's add (`usePlaceTopBarAdd`) is the ⋯'s first.
 - **Talk about <place>.** `TalkButton` in the screen bar calls `dock.startNew(place)` (a project, or your

@@ -72,12 +72,12 @@ beforeEach(() => {
 })
 
 describe('a place, through the root shell', () => {
-  it('wide: the rail keeps the places, the place’s menu beside it with names and counts, the breadcrumb from Home @SC-1021 @SC-1044', () => {
+  it('wide: the rail keeps the places, the place’s menu beside it with names and counts, the breadcrumb from its space (Projects until read), no Home @SC-1021 @SC-1044', () => {
     renderApp()
     expect(within(mainNav()).getByRole('link', { name: 'Home' })).toBeTruthy()
     expect(within(sections()).getByRole('link', { current: 'page' }).textContent).toBe('Boards3')
     const crumbs = screen.getByRole('navigation', { name: 'Breadcrumb' })
-    expect(crumbs.textContent).toBe('Home/Projects/Agenthix/Boards')
+    expect(crumbs.textContent).toBe('Projects/Agenthix/Boards')
     expect(within(crumbs).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Agenthix, find a project'])
   })
 

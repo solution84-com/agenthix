@@ -17,7 +17,7 @@ use it.
 
 - **Getting started:** from nothing to an agent finishing its first task.
 - **Bring your people in:** invitations, roles and teams, and the organisation's admin area.
-- **Get work done in a project:** tasks and boards, sprints, starting work, the Workroom, and opening the files agents make.
+- **Get work done in a project:** spaces and projects, closing and moving a project, tasks and boards, sprints, starting work, the Workroom, and opening the files agents make.
 - **Shape your agents:** their instructions, memory and permissions, and the Library.
 - **Give agents skills:** find, add, give, write and review the skills agents follow, and see when one was used.
 - **Let agents work on their own:** routines on a schedule, and the limits on what agents may start.

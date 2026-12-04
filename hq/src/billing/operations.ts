@@ -26,8 +26,8 @@ async function requireOrgAdmin(user: { id: string } | undefined | null, what: st
 }
 
 export const getBillingProfiles: GetBillingProfiles<void, BillingProfiles> = async (_args, context) => {
-  await requireOrgAdmin(context.user, 'sees billing profiles')
-  return readBillingProfiles()
+  const readerId = await requireOrgAdmin(context.user, 'sees billing profiles')
+  return readBillingProfiles(readerId)
 }
 
 export const getBillingProfileChoices: GetBillingProfileChoices<void, BillingProfileChoice[]> = async (_args, context) => {
@@ -73,13 +73,13 @@ export const setOrganisationTimeZone: SetOrganisationTimeZone<{ timeZone: string
 }
 
 export const getUsageReport: GetUsageReport<{ month: string; groupBy?: ReportGroup; billingProfileId?: string }, UsageReport> = async (args, context) => {
-  await requireOrgAdmin(context.user, 'sees usage')
+  const readerId = await requireOrgAdmin(context.user, 'sees usage')
   const month = parseMonth(args?.month)
   if (!month) throw new HttpError(400, 'Name a month as YYYY-MM.')
   const group = args?.groupBy ?? 'profile'
   if (!(REPORT_GROUPS as readonly string[]).includes(group)) throw new HttpError(400, 'Group by profile, project, agent or person.')
   const profile = typeof args?.billingProfileId === 'string' && args.billingProfileId ? args.billingProfileId : null
-  return usageReport(month, group, profile)
+  return usageReport(month, group, profile, readerId)
 }
 
 /** A listening session ended: the client hands back the ticket its token came with, and the audio it streamed. */

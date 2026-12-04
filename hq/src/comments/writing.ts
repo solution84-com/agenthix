@@ -82,8 +82,10 @@ export const addComment = async (args: AddCommentArgs, context: Ctx): Promise<Co
 }
 
 async function requireOwnUnsent(commentId: string, userId: string) {
-  const { row } = await commentFor(commentId, userId)
+  const { row, mayPost } = await commentFor(commentId, userId)
   if (row.byId !== userId) throw new HttpError(403, `Only its author can change a comment. ${NOTHING}`)
+  // As for posting: a Viewer, or anyone in a closed project, changes nothing there.
+  requirePosting(mayPost)
   return row
 }
 
@@ -190,7 +192,8 @@ async function requireReplyVisible(replyId: unknown, userId: string): Promise<{ 
 
 export const editCommentReply = async (args: { replyId: string; says: string }, context: Ctx): Promise<CommentView> => {
   const userId = requireUser(context)
-  const { commentId } = await requireReplyVisible(args?.replyId, userId)
+  const { commentId, mayPost } = await requireReplyVisible(args?.replyId, userId)
+  requirePosting(mayPost)
   const says = requireWords(args.says, 'A reply')
   await prisma.$transaction(async tx => {
     await ownLatestReply(tx, args.replyId, userId)
@@ -202,7 +205,8 @@ export const editCommentReply = async (args: { replyId: string; says: string }, 
 
 export const deleteCommentReply = async (args: { replyId: string }, context: Ctx): Promise<CommentView> => {
   const userId = requireUser(context)
-  const { commentId } = await requireReplyVisible(args?.replyId, userId)
+  const { commentId, mayPost } = await requireReplyVisible(args?.replyId, userId)
+  requirePosting(mayPost)
   await prisma.$transaction(async tx => {
     await ownLatestReply(tx, args.replyId, userId)
     await tx.commentReply.delete({ where: { id: args.replyId } })

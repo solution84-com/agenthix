@@ -4,8 +4,10 @@ const prisma = vi.hoisted(() => ({
   task: { findUnique: vi.fn(), findFirst: vi.fn() },
 }))
 vi.mock('wasp/server', () => ({ prisma }))
+vi.mock('../runPerson', () => ({ actingPerson: vi.fn() }))
 
 import { taskIdFor, withTaskId } from '../taskKey'
+import { entitledProjectsFilter } from '../../../projects/membership'
 
 beforeEach(() => {
   prisma.task.findUnique.mockReset().mockResolvedValue(null)
@@ -15,35 +17,42 @@ beforeEach(() => {
 describe('taskIdFor', () => {
   it('takes an id as it is', async () => {
     prisma.task.findUnique.mockResolvedValue({ id: 't1' })
-    expect(await taskIdFor(' t1 ')).toEqual({ taskId: 't1' })
+    expect(await taskIdFor(' t1 ', 'u1')).toEqual({ taskId: 't1' })
     expect(prisma.task.findFirst).not.toHaveBeenCalled()
   })
 
-  it('finds a task by its key in any case', async () => {
+  it('finds a task by its key in any case, only in a project whose work the person may read', async () => {
     prisma.task.findFirst.mockResolvedValue({ id: 't2' })
-    expect(await taskIdFor('wal-2')).toEqual({ taskId: 't2' })
-    expect(prisma.task.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: { number: 2, project: { key: 'WAL' } } }))
+    expect(await taskIdFor('wal-2', 'u1')).toEqual({ taskId: 't2' })
+    expect(prisma.task.findFirst).toHaveBeenCalledWith(expect.objectContaining({
+      where: { number: 2, project: { AND: [{ key: 'WAL' }, entitledProjectsFilter('u1')] } },
+    }))
+  })
+
+  it('reads no key for no one', async () => {
+    expect(await taskIdFor('WAL-2', null)).toEqual({ refusal: expect.stringMatching(/no task with the key or id "WAL-2"/) })
+    expect(prisma.task.findFirst).not.toHaveBeenCalled()
   })
 
   it('refuses words that name no task, saying so', async () => {
-    expect(await taskIdFor('WAL-2')).toEqual({ refusal: expect.stringMatching(/no task with the key or id "WAL-2"/) })
-    expect(await taskIdFor('nonsense')).toEqual({ refusal: expect.stringMatching(/no task/) })
+    expect(await taskIdFor('WAL-2', 'u1')).toEqual({ refusal: expect.stringMatching(/no task with the key or id "WAL-2"/) })
+    expect(await taskIdFor('nonsense', 'u1')).toEqual({ refusal: expect.stringMatching(/no task/) })
   })
 })
 
 describe('withTaskId', () => {
   it('replaces a key with the id and keeps the other arguments', async () => {
     prisma.task.findFirst.mockResolvedValue({ id: 't2' })
-    expect(await withTaskId({ taskId: 'WAL-2', title: 'x' })).toEqual({ taskId: 't2', title: 'x' })
+    expect(await withTaskId({ taskId: 'WAL-2', title: 'x' }, 'u1')).toEqual({ taskId: 't2', title: 'x' })
   })
 
   it('passes arguments with no taskId as they came', async () => {
     const args = { projectId: 'p' }
-    expect(await withTaskId(args)).toBe(args)
-    expect(await withTaskId(undefined)).toBeUndefined()
+    expect(await withTaskId(args, 'u1')).toBe(args)
+    expect(await withTaskId(undefined, 'u1')).toBeUndefined()
   })
 
   it('throws not_found for a key that names no task', async () => {
-    await expect(withTaskId({ taskId: 'WAL-9' })).rejects.toMatchObject({ code: 'not_found' })
+    await expect(withTaskId({ taskId: 'WAL-9' }, 'u1')).rejects.toMatchObject({ code: 'not_found' })
   })
 })

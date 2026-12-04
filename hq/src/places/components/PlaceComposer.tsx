@@ -1,5 +1,5 @@
 import { NewConversationBox } from '../../conversations/components/NewConversationBox'
-import { useMayWork, VIEWER_CANNOT_WORK } from '../../shared/hooks/useMayWork'
+import { useWhyNotWork } from '../../shared/hooks/useMayWork'
 import type { Place } from '../placeTypes'
 
 /** The agent a new conversation starts with: the place's default when it may be talked to here, else the first. */
@@ -19,8 +19,8 @@ export type ComposerPlace = Pick<Place, 'basePath' | 'sessionLocation' | 'agents
  */
 export function PlaceComposer({ place, autoFocus = false }: { place: ComposerPlace; autoFocus?: boolean }) {
   const projectId = place.sessionLocation?.primaryOwnerId
-  const mayWork = useMayWork(projectId)
-  if (!mayWork) return <p className="shrink-0 px-4 pb-4 pt-2 text-small text-text-muted">{VIEWER_CANNOT_WORK}</p>
+  const whyNot = useWhyNotWork(projectId)
+  if (whyNot) return <p className="shrink-0 px-4 pb-4 pt-2 text-small text-text-muted">{whyNot}</p>
   return (
     <NewConversationBox
       home={projectId ? 'PROJECT' : 'PERSON'}

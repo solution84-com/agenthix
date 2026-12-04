@@ -14,6 +14,7 @@ import { BRANCH_WORK_METHODS, COMMIT_RELOAD_NOTE, LIVE_PREVIEW_METHODS, isCommit
 import { prisma } from 'wasp/server'
 import { ControlPlaneError, type CallerContext } from '../server/controlplane/types'
 import { personOfRun } from '../server/controlplane/runOnBehalfOf'
+import { requireRunPersonWorks } from '../server/controlplane/runStanding'
 import * as siteRuntimeStore from '../sessions/siteRuntimeStore'
 import { branchOfSession, liveCopyOf, refOfBranch, type BranchWithCopies } from './branchRows'
 import { gitPersonForAgent, gitPersonForUser } from './gitPeople'
@@ -52,6 +53,7 @@ async function callingBranch(ctx: CallerContext, runId: unknown, tool: string): 
     throw new ControlPlaneError('forbidden', `${tool} names a run that is not this one. Nothing was changed.`)
   }
   if (run.status !== 'RUNNING' && run.status !== 'PENDING') throw new ControlPlaneError('invalid', 'This run has already ended. Nothing was changed.')
+  await requireRunPersonWorks(ctx, tool)
   const onNone = new ControlPlaneError('invalid', `${tool} works only in a run on a code workspace's branch, and this run is on none. Nothing was changed.`)
   const branch = await branchOfSession(claims.sessionId)
   if (!branch) throw onNone

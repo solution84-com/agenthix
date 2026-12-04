@@ -37,6 +37,9 @@ access check keeps reading those rows as it always has; no check knows about tea
   leaves those they were in only through the team. Nobody is asked about their work then, so it goes as when a
   person leaves a project themselves: their open tasks wait, an agent's open tasks have no agent, and a leaving
   default agent leaves the project with none.
+- **A closed project is passed by.** A team's change leaves a closed project's people and agents as they were;
+  Reopen writes the team's people and agents through then
+  ([Close and Reopen](project.md#dates-close-and-reopen)).
 - **No project is left without an admin.** A change that would leave one without an admin is refused whole.
 - **Someone who has left the organisation** is taken out of every team, as erasing someone does, and is never
   written in through a team; Reactivate brings back neither their projects nor their teams.

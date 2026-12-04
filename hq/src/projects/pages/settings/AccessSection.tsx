@@ -1,29 +1,29 @@
 import { useAction, setProjectAccessLevel } from 'wasp/client/operations'
-import { SegmentedControl } from '@agenthix/ui/primitives'
 import { Part, ReadOnlyValue } from './Part'
 import { usePartSave } from './usePartSave'
+import { accessWords } from '../../screen/accessWords'
+import { AccessChoices } from '../../screen/AccessChoices'
 import type { SettingsProject } from './types'
 
-const WORDS = {
-  OPEN: { name: 'Open', short: 'anyone in the organisation', says: 'Anyone in the organisation may join this project.' },
-  PRIVATE: { name: 'Private', short: 'only its members', says: 'Only the people on its member list can see it, start a run in it, or write anything it owns.' },
-}
-
-export function AccessSection({ project, canEdit }: { project: SettingsProject; canEdit: boolean }) {
+/**
+ * Who can find it: private, open to its space, open to the organisation (spaces spec S14), its admins' to change, as
+ * the same cards New project offers; each card says what its choice means.
+ */
+export function AccessSection({ project, canEdit, spaceName }: { project: SettingsProject; canEdit: boolean; spaceName?: string | null }) {
   const setLevel = useAction(setProjectAccessLevel)
   const save = usePartSave()
   const level = project.accessLevel
+  const words = accessWords(level, spaceName)
 
   return (
-    <Part label="Who can join" htmlFor="set-access" save={save} hint={WORDS[level].says}>
+    <Part label="Who can find it" htmlFor="set-access" save={save} hint={canEdit ? undefined : words.says}>
       {canEdit ? (
-        <SegmentedControl
-          label="Who can join" value={level} disabled={save.state === 'saving'}
-          onChange={choice => { if (choice !== level) void save.save(() => setLevel({ projectId: project.id, accessLevel: choice }), 'Who can join could not be changed') }}
-          options={(['OPEN', 'PRIVATE'] as const).map(choice => ({ value: choice, label: WORDS[choice].name }))}
+        <AccessChoices
+          name="set-access" legendHidden value={level} spaceName={spaceName} disabled={save.state === 'saving'}
+          onChange={choice => { if (choice !== level) void save.save(() => setLevel({ projectId: project.id, accessLevel: choice }), 'Who can find it could not be changed') }}
         />
       ) : (
-        <ReadOnlyValue id="set-access">{WORDS[level].name}: {WORDS[level].short}</ReadOnlyValue>
+        <ReadOnlyValue id="set-access">{words.name}: {words.short}</ReadOnlyValue>
       )}
     </Part>
   )

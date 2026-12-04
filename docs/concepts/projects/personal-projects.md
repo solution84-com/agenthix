@@ -2,7 +2,7 @@
 
 ```mermaid
 flowchart LR
-    U["A person"] -->|"made with the account, one"| SP["Your space: My tasks"]
+    U["A person"] -->|"made with the account, one"| SP["Personal, in Your space"]
     U -->|"made by them, as many as they like"| PP["Personal projects"]
     SP -->|"a task run is as the person"| OWN["The person's own storage"]
     PP -->|"a task run is as the person"| ST["The project's own storage, on the site that holds the person's"]
@@ -10,7 +10,7 @@ flowchart LR
 ```
 
 Scheduled and repeating work needs somewhere to live for a person, not only for a project, and every task belongs to
-a project. A person's own place is **Your space**, their default personal project, and every other **personal project** they make. All of them are ordinary
+a project. Each person has a **person space**, shown to them as **Your space** ([spaces](spaces.md)): it holds **Personal**, their default personal project (called *My tasks* before spaces), and every other **personal project** they make. Only its person ever sees it. All of them are ordinary
 projects with one extra column, `Project.personalOwnerId`, and the rules that column brings. They reuse the project's
 task types, boards, tasks and [routines](../tasks/routines.md), and start work the same way ([how work starts](../tasks/automation.md)), shown through the same screens as a project
 ([places](places.md)).
@@ -21,7 +21,7 @@ task types, boards, tasks and [routines](../tasks/routines.md), and start work t
 |---|---|---|
 | How many | One per person, marked `Project.personalSpace`; a partial unique index on `(personalOwnerId) WHERE personalSpace` keeps it one | As many as the person likes |
 | Made by | The account: `ensurePersonalProject` runs when it is created and at boot for any account without one | The person, with *New project* › *Just for you* (`createPersonalProject`) |
-| Name, key | **My tasks**, shown as **Your space**; key `MY` and letters | Their own name; a key made from it, as for any project |
+| Name, key | **Personal**, opened as **Your space**; key `MY` and letters | Their own name; a key made from it, as for any project |
 | Storage | None of its own: the person's own storage, on the site that holds it | Its own (`files/`, `workspaces/`, `tasks/`), on the site that holds the person's |
 | Knowledge | The person's own, at the `personal:` level | Its own pages, at the level named after the project: a place of its own, never `personal:` |
 | In a conversation | Reached as the conversation's home when the conversation is in it; otherwise when the person asks for work there | A place like any project: reached when it is the conversation's home or the person asks for work there |
@@ -41,7 +41,8 @@ the space and the project's own for any other personal project. A personal proje
 |---|---|
 | **Who sees them** | Only the owner, while they are in the organisation. Membership checks answer for the owner alone, whatever the access level or member rows say, so an organisation admin sees neither a personal project's contents nor its name; once the owner has left, not even they |
 | **Members** | Exactly one. No one can be added, removed or have their role changed, and the owner cannot leave |
-| **Access level, lead, filing** | Cannot be changed, named or filed under a product or programme; a personal project never becomes an organisation project |
+| **Access level, lead, filing, space** | Cannot be changed, named or filed under a product or programme; never moved out of the person's space, and never taken over; a personal project never becomes an organisation project |
+| **Closing** | Personal is never closed. The owner may close and reopen their other personal projects ([Close](project.md#dates-close-and-reopen)) |
 | **Deleting** | The owner deletes a personal project that is not their space; the space is never deleted. Organisation admins delete only organisation projects. Deleting stops its runs, removes its storage and closes its conversations |
 | **Leaving and erasing** | Leaving keeps them all, for Reactivate. Erasing deletes them all, storage included, and the erase dialog says how many there are besides the space ([ADR-0100](../../adr/adr-0100-leaving-deactivates-erasing-is-separate.md)) |
 | **Keys, lists and overrides** | They take no provider key, no model list, no billing profile and no agent overrides of their own; the person's apply, and the organisation's providers pay |

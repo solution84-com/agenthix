@@ -34,7 +34,18 @@ in it: talk to its agents, start, stop or change its work, and approve its agent
 person in the organisation sees what the project is (its description, lead, people and agents, and how busy it is),
 but not its work.
 
+> *(Annotated 2026-12-04.)* **Amended by adr-0229 — a third level, open to the space.** A project may also be open to
+> its space: it works exactly as an open project does, for the members of the project's own space only, so someone
+> who is only in another of the space's projects is not reached. The open project this record describes is now
+> called open to the organisation. A person's own project is never open, whatever level is stored. Whether a project
+> is open to a person is decided by one shared check, with one form for a single project and one for a list, and
+> privacy is tested as "is private", never as "is not open". An organisation admin outside the space sees a project
+> open to the space as they see any project they are not in: its facts only, with no preview and no Join.
+
 **A private project is unchanged:** its admins decide who is a member, and it is not shown to anyone else.
+
+> *(Annotated 2026-12-04.)* Organisation admins now see that a private project exists, never its work, and get in only
+> by taking it over (adr-0229; adr-0062 as annotated).
 
 **The member list is everyone who can act**, in an open project and in a private one alike.
 

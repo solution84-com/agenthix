@@ -16,6 +16,7 @@ import { readTimeIn } from '../../../automation/zonedInput'
 import { isValidTimezone } from '../../../automation/scheduleRule'
 import { ScheduleError, setTaskSchedule, toStartTime } from '../../../automation/taskSchedule'
 import { requireProjectEntitlement } from '../../../server/controlplane/authorize'
+import { visibleProjectsFilter } from '../../../projects/membership'
 import { Logger } from '../../../server/utils/logger'
 import type { ConversationTool, ToolCallOutcome, TurnCapability } from '../../contract'
 import { idempotencyKey } from '../../tools/turnTools'
@@ -83,7 +84,7 @@ export function agentFor(when: TaskWhen, named: string | undefined, talkingWith:
 
 /** The project's id, from its id, key or name as the lead passed it, or why the words name no one project. */
 export async function projectIdFor(personId: string, words: string): Promise<{ projectId: string } | { refusal: string }> {
-  const byId = await prisma.project.findUnique({ where: { id: words.trim() }, select: { id: true } })
+  const byId = await prisma.project.findFirst({ where: { AND: [{ id: words.trim() }, visibleProjectsFilter(personId)] }, select: { id: true } })
   if (byId) return { projectId: byId.id }
   const found = (await placesNamed(personId, words)).filter(p => p.type === 'project')
   if (found.length === 1) return { projectId: found[0]!.id }

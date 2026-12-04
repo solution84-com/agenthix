@@ -1,11 +1,11 @@
 ---
 title: Projects, and who can join
-description: Create a project, choose whether anyone may join it, give people and teams their roles, and set it up.
+description: Create a project in a space, choose who can find it and join it, give people and teams their roles, and set it up.
 sidebar:
   order: 1
 ---
 
-A **project** is a shared place where people and agents work together on tasks. Its files are kept, and its agents run, on one **Execution Site**: a machine that runs agents. Everything in it is reached from one screen.
+A **project** is a shared place where people and agents work together on tasks. Each is in one **space**, which groups a department's, a product line's or a person's projects: see [Spaces and Your space](spaces.md). Its files are kept, and its agents run, on one **Execution Site**: a machine that runs agents. Everything in it is reached from one screen.
 
 ## The Projects screen
 
@@ -23,9 +23,7 @@ Select the pin on a project's card, or beside its name at the top of its menu, t
 **Pinned**, then **Your projects**; **Edit** beside **Pinned** moves them earlier or later. Pinned projects also come
 first when you switch project.
 
-Open projects you aren't in come last, under **Other projects you can join**. Select **Join** on one to join it as a
-member, or select the card to read what it is first and
-select **Join project** there. A private project doesn't appear to people who aren't in it.
+Once spaces are read, the cards are grouped by space, Your space first, with **Personal** in it: see [All projects by space](spaces.md#all-projects-by-space). Under its name each card has one line of facts: its dates, or **Ongoing**, or **Closed** and the day once it is closed; who can find it; and **You're a member** where you are. Projects you aren't in, but may join, come under **You can join** in their space: because they are open to the organisation, or open to the space and you are a member of it. Select **Join** on one to join it as a member, or select the card to read what it is first and select **Join project** there. A private project doesn't appear to people who aren't in it. Organisation admins see, under **Other projects in the organisation**, that each other project exists, and may take one over: see [Take over a project](close-move-and-take-over.md#take-over-a-project). Closed projects are folded under **Closed**.
 
 ## Boards, workspaces, routines and Workrooms across your projects
 
@@ -44,19 +42,18 @@ Selecting a row opens it inside its project, or in Chat. Inside a project, its o
 
 ## Create a project
 
-Select **New project**. Every member of the organisation can make a project, for the organisation or for themselves.
+Only a team space's admins create projects in it: see [Make and run a team space](manage-a-space.md#create-a-project-in-a-space). Anyone may make a [personal project](#personal-projects) in their own space. Select **New project**, from a space's **Overview** or **Projects**, or from **Projects**.
 
-1. Give it a **Name**. A **Key** follows the name, two to six capital letters that start every task's number, such as
-   `WEB-1`; type your own and it stays. Add a **Description** if you like.
-2. Under **Who is in it**, choose **The organisation**, which people you add can see and work in, or **Just you**: see
-   [Personal projects](#personal-projects).
-3. For a project of the organisation, **Where it runs** asks which Execution Site keeps its files and runs its agents,
-   when your organisation has more than one; that choice is fixed once it is made. An organisation administrator is
-   also asked **AI cost billed to** when the organisation has more than one billing profile; anyone else's project
-   bills to the default, and an organisation administrator can change it in its **Settings**.
-4. Select **Create project**. The project opens on its **Overview**.
+1. Under **Space**, choose where it belongs: a team space you administer, or **Your space** for a personal project. It starts on the space you opened it from. When there is only one space to make it in, the space is shown as text, not as a choice: Jo, who joined today and runs no team space, reads **Your space**, with a line saying that a team space's projects are made by its admins and whom to ask.
+2. Give it a **Name**, for what it does ("Finance operations", not "Finance"). A **Key** follows the name, two to six capital letters that start every task's number, such as `WEB-1`; type your own and it stays. Add a **Description** if you like.
+3. Optionally set **Starts** and **Finishes**. With no dates it is ongoing: see [Dates](close-move-and-take-over.md#dates).
+4. Choose **who can find it**: **Private**, **Open to** the space, or **Open to the organisation**. It starts on **Private**: see [Who can find a project](#who-can-find-a-project). A personal project has no choice, since only you see it.
+5. For a project in a team space, **Where it runs** shows the Execution Site that will keep its files and run its agents. When your organisation has one site, it names that site; with more than one, it is a choice that starts on the space's default site. That choice is fixed once it is made. A personal project shows none. An organisation administrator is also asked **AI cost billed to** when the organisation has more than one billing profile; anyone else's project bills to the default, and an organisation administrator can change it in its **Settings**.
+6. Select **Create project**. The project opens on its **Overview**.
 
-The person who creates it is its first administrator.
+The person who creates it is its first administrator and only member.
+
+If you stop being an admin of the space while the dialog is open, it stays open with what you typed. The **Space** field names the space and says why, such as "Only Finance's admins create its projects. Ask Sam or Priya.", and **Create project** makes nothing: it says "No project was made in Finance" with the reason. Choose another space you administer, or Your space, or ask one of its admins.
 
 ![The New project dialog, with a name, a key and a description](https://github.com/solution84-com/agenthix/releases/download/v0.1.0/new-project.png)
 
@@ -86,19 +83,19 @@ At the foot of the side bar are **Manage**, for administrators, the notification
 
 On a medium window the project's menu shows an icon for each section, with its name when you point at it. On a phone, the bar at the top has **‹** to go back to the Projects screen, and names the section you are on with the project's name under it. The button at its right opens the project's menu from the right; select the project's name at its top to switch project. **☰**, on the screens outside a project, opens the app's menu. The section is part of the address, so a link, a reload or Back returns you to it.
 
-Your own space is drawn as a project's place too, with the same menu, without **Sprints**, **Timeline**, **Workroom**, **Members** and **GitHub**, and with **Agents** where a project has **Members**: see [Your space](../getting-started/first-conversation.md#your-space).
+Your space's Overview and Settings are drawn as a project's place too, with the same menu, without **Sprints**, **Timeline**, **Workroom**, **Members** and **GitHub**, and with **Agents** where a project has **Members**: see [Your space](../getting-started/first-conversation.md#your-space).
 
 ## Personal projects
 
 A personal project is a project only you see, for work of your own: a tax return, a side study, anything the
 organisation has no part in.
 
-1. Select **New project**, and under **Who is in it** choose **Just you**.
+1. Select **New project**, and under **Space** choose **Your space**.
 2. Give it a **Name** and, if you like, a **Description**. Select **Create project**.
 
 ![The New project dialog with Just you chosen, a name and a description](https://github.com/solution84-com/agenthix/releases/download/v0.1.0/personal-project.png)
 
-You can make as many as you like. **Your space** is the first, made with your account and kept for as long as you are in
+You can make as many as you like. They are in **Your space**. **Personal** is the first, made with your account (it was called **My tasks**) and kept for as long as you are in
 the organisation; the others are yours to delete from their **Settings**. Nobody can be added to a personal project, and
 its **Settings** have no access, members or billing parts, and its **Overview** has no lead or people. Any agent can work in it, as you: with your own
 agent settings, your Claude subscription if you have one, and your own list of which models may run. It keeps its own
@@ -118,14 +115,17 @@ What someone may do in a project is their role there. The organisation role does
 | **Member** | Works in it: talks to its agents, starts, stops and changes work, comments and answers approvals |
 | **Viewer** | Reads everything a member reads, and changes nothing |
 
-A viewer sees a note where a member would see a button. Nothing is ever done in a project on a viewer's behalf. A project always has at least one administrator.
+A viewer sees a note where a member would see a button. Nothing is ever done in a project on a viewer's behalf. A project always has at least one administrator. A role in a space gives no role in a project: a space's admins and members are in a project only if its admins add them.
 
-## Who can join
+## Who can find a project
 
-Under **Settings**, **Who can join** is either:
+Under **Settings**, **Who can find it** has three choices. Each says who may see what the project is, and join it in one step:
 
-- **Open**: anyone in the organisation may join. A new project is open.
-- **Private**: only the people on its member list can see it, start a run in it, or write anything it owns.
+- **Private**: only the people on its member list can see it, start a run in it, or write anything it owns. It is never named or counted to anyone else.
+- **Open to** its space: the members of its space may see what it is and join it. Nobody else sees it. In Finance, this reaches Finance's members, not Dana in Shop.
+- **Open to the organisation**: anyone in the organisation may.
+
+Membership still decides who may read and act in a project, and only members do. A new project starts private. Switching a project to private first says who will lose sight of it. A personal project has no choice: it is private and never joinable.
 
 For a project where newcomers should only read, make it private and add them as viewers.
 
@@ -133,7 +133,7 @@ For a project where newcomers should only read, make it private and add them as 
 
 ![A project's Members, with its teams, people and agents](https://github.com/solution84-com/agenthix/releases/download/v0.1.0/project-members.png)
 
-Open **Members**. It shows whether the project is open or private, then its teams, its people and its agents. Project administrators, and organisation administrators, select **＋ Add** and choose:
+Open **Members**. It shows who can find the project, then its teams, its people and its agents. Project administrators, and organisation administrators, select **＋ Add** and choose:
 
 - **A person**: choose their role at the top (**Member**, **Viewer** or **Admin**), search, and select **Add** beside them. **Invite them in Organisation ›** is there for someone new.
 - **An agent**: select **Assign** beside it. The first agent you assign becomes the project's default agent.
@@ -155,7 +155,10 @@ Open **Settings**. Each part saves on its own, and people who can't change a par
 |---|---|
 | **Name**, **Key**, **Description**, **Lead** | The key starts every task's number (`WEB-1`), and is fixed once the first task exists. The lead is shown in the project's facts and has no extra rights |
 | **Product**, **Programme** | Where the project is filed: see above. Organisation administrators set these |
-| **Who can join** | **Open** or **Private** |
+| **Space** | The space it is in, as a link. Organisation admins see **Move to another space…**: see [Move a project](close-move-and-take-over.md#move-a-project-to-another-space) |
+| **Dates** | **Starts** and **Finishes**, each optional |
+| **Who can find it** | **Private**, **Open to** its space, or **Open to the organisation** |
+| **Close project…** | Makes it read-only and keeps it; **Reopen** undoes it. Project admins only: see [Close a project](close-move-and-take-over.md#close-a-project) |
 | **Default agent** | The agent a new conversation here starts with |
 | **Execution Site** | Where it runs. Chosen when the project was made |
 | **Models** | Which models may run in this project: a list that narrows the organisation's, for everyone working here, agents included. See [Which models may run](../your-tools/models.md#which-models-may-run). Shown only to project administrators |

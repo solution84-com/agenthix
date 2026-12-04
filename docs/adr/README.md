@@ -10,7 +10,7 @@ author: leang
 
 Decisions that bind **this codebase** — hq, the Execution Site and what they share: agent runtime, workspace, tasks, connectors, and the rest of the product's own mechanism. Decisions that bind more than this codebase are recorded outside this repository.
 
-**Next number: `adr-0229`.** A number is claimed once and never reused, including by one later retired.
+**Next number: `adr-0230`.** A number is claimed once and never reused, including by one later retired.
 
 **Flat, and records never move.** A superseded record stays in the sequence — its state lives in the file, not in where it sits.
 
@@ -373,3 +373,4 @@ risk that later resolved. What changes a decision is another record.
 | ADR-0226 | Reserved — not yet published | — |
 | ADR-0227 | Reserved — not yet published | — |
 | ADR-0228 | Reserved — not yet published | — |
+| [ADR-0229](adr-0229-a-space-groups-projects-and-owns-nothing.md) | ADR-0229: A Space Groups Projects and Owns Nothing; the Project Stays the Trust Boundary | Accepted |

@@ -4,15 +4,18 @@ import type { OpenTasksChoice } from './peopleFormat'
 
 const WAIT = 'wait'
 
-/** One project where tasks are done on the person's behalf: nothing is chosen until the admin picks. */
+/**
+ * One project where tasks are done on the person's behalf: nothing is chosen until the admin picks. In a closed
+ * project nobody may work until it is reopened (spaces spec S18), so its tasks can only wait, and nothing is asked.
+ */
 export function RemoveDestinationRow({ project, personId, personName, choice, onChoose }: {
-  project: { id: string; key: string; name: string; openTaskCount: number }
+  project: { id: string; key: string; name: string; openTaskCount: number; closed?: boolean }
   personId: string
   personName: string
   choice: OpenTasksChoice | undefined
   onChoose: (c: OpenTasksChoice | undefined) => void
 }) {
-  const { data: members } = useQuery(getProjectMembers, { projectId: project.id })
+  const { data: members } = useQuery(getProjectMembers, { projectId: project.id }, { enabled: !project.closed })
   const others = (members ?? []).filter(m => m.userId !== personId && m.person.state === 'active')
   const value = !choice ? '' : choice.kind === 'wait' ? WAIT : choice.userId
 
@@ -26,11 +29,15 @@ export function RemoveDestinationRow({ project, personId, personName, choice, on
         <div className="truncate text-body font-medium text-text-primary">{project.name}</div>
         <div className="text-small text-text-muted">{project.openTaskCount} open {project.openTaskCount === 1 ? 'task' : 'tasks'} done on behalf of {personName}</div>
       </div>
-      <NativeSelect size="sm" className="w-auto" aria-label={`Open tasks in ${project.name}`} value={value} onChange={e => change(e.target.value)}>
-        <option value="">Choose…</option>
-        {others.map(m => <option key={m.userId} value={m.userId}>Done on behalf of {m.person.name}</option>)}
-        <option value={WAIT}>Leave them waiting</option>
-      </NativeSelect>
+      {project.closed ? (
+        <span className="text-small text-text-secondary">Closed: they wait until it is reopened</span>
+      ) : (
+        <NativeSelect size="sm" className="w-auto" aria-label={`Open tasks in ${project.name}`} value={value} onChange={e => change(e.target.value)}>
+          <option value="">Choose…</option>
+          {others.map(m => <option key={m.userId} value={m.userId}>Done on behalf of {m.person.name}</option>)}
+          <option value={WAIT}>Leave them waiting</option>
+        </NativeSelect>
+      )}
     </li>
   )
 }

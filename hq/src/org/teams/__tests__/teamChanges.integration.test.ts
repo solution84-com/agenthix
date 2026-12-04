@@ -183,3 +183,38 @@ describe("a project's teams, read by its members @SC-676", () => {
     await expect(getProjectTeams({ projectId: project.id }, as(outsider))).rejects.toMatchObject({ statusCode: 404 })
   })
 })
+
+describe("a team's change skips the team's closed projects (spaces spec S18)", () => {
+  async function teamInOpenAndClosed() {
+    const { projectAdmin, orgAdmin, project } = await setting()
+    const closed = await createProject({ accessLevel: 'OPEN' })
+    await prisma.projectMember.create({ data: { projectId: closed.id, userId: projectAdmin.id, role: 'ADMIN' } })
+    const dana = await createUser()
+    const kernel = await createAgent()
+    const team = await makeTeam(orgAdmin, [dana], [kernel])
+    await addTeamToProject({ projectId: project.id, teamId: team.id }, as(projectAdmin))
+    await addTeamToProject({ projectId: closed.id, teamId: team.id }, as(projectAdmin))
+    await prisma.project.update({ where: { id: closed.id }, data: { closedAt: new Date() } })
+    return { orgAdmin, project, closed, team, dana, kernel }
+  }
+
+  it("changes its people in its open projects, and leaves a closed one's people as they were", async () => {
+    const { orgAdmin, project, closed, team, dana } = await teamInOpenAndClosed()
+    const sam = await createUser()
+    await expect(updateTeam({ id: team.id, userIds: [sam.id] }, as(orgAdmin))).resolves.toEqual({ id: team.id })
+    expect(await rowOf(project.id, sam.id)).toEqual({ role: 'MEMBER', direct: false, ownRole: null })
+    expect(await rowOf(project.id, dana.id)).toBeNull()
+    expect(await rowOf(closed.id, sam.id)).toBeNull()
+    expect(await rowOf(closed.id, dana.id)).toEqual({ role: 'MEMBER', direct: false, ownRole: null })
+  })
+
+  it("changes its agents in its open projects, and leaves a closed one's agents as they were", async () => {
+    const { orgAdmin, project, closed, team, kernel } = await teamInOpenAndClosed()
+    const scout = await createAgent()
+    await expect(updateTeam({ id: team.id, agentIds: [scout.id] }, as(orgAdmin))).resolves.toEqual({ id: team.id })
+    expect(await agentRowOf(project.id, scout.id)).not.toBeNull()
+    expect(await agentRowOf(project.id, kernel.id)).toBeNull()
+    expect(await agentRowOf(closed.id, scout.id)).toBeNull()
+    expect(await agentRowOf(closed.id, kernel.id)).toEqual({ direct: false })
+  })
+})

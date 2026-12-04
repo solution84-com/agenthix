@@ -12,6 +12,8 @@ import { peopleByIds } from '../server/identity/people'
 import { hideOtherVisitors } from '../demo/visitors'
 import type { PersonSummary } from '../server/identity/personSummary'
 import { openTaskCountsOf } from '../projects/openTaskHandover'
+import { openToFilter } from '../projects/openTo'
+import { accessLevelForCaller } from '../server/clientScope'
 import { invitationViews, type InvitationView } from '../auth/invitationViews'
 import type { OrgRole } from '../server/identity/rolePolicy'
 import type { ProjectRole } from '../projects/membership'
@@ -43,10 +45,12 @@ export type OrgPersonProject = {
   id: string
   key: string
   name: string
-  accessLevel: 'OPEN' | 'PRIVATE'
+  accessLevel: 'OPEN' | 'PRIVATE' | 'SPACE'
   role: ProjectRole
   /** Open tasks done on their behalf there: what Remove asks about. */
   openTaskCount: number
+  /** Closed (spaces spec S18): its open tasks can only wait, since nobody may work in it until it is reopened. */
+  closed: boolean
 }
 
 export type OrgPersonView = OrgPersonRow & {
@@ -105,8 +109,7 @@ export const getOrgPerson: GetOrgPerson<{ userId: string }, OrgPersonView> = asy
           role: true,
           project: {
             select: {
-              id: true, key: true, name: true, accessLevel: true,
-              members: { where: { userId: viewer }, select: { userId: true } },
+              id: true, key: true, name: true, accessLevel: true, closedAt: true,
             },
           },
         },
@@ -117,7 +120,12 @@ export const getOrgPerson: GetOrgPerson<{ userId: string }, OrgPersonView> = asy
   const invite = await prisma.invite.findFirst({ where: { consumedBy: userId }, select: { createdBy: true, kind: true } })
   const named = await peopleByIds([userId, user.deactivatedById, invite?.createdBy].filter((id): id is string => !!id))
   const person = named.get(userId)!
-  const reachable = user.projectMemberships.filter(m => m.project.accessLevel === 'OPEN' || m.project.members.length > 0)
+  // The projects the viewer can see: open to them, or one they are in. The rest are only counted.
+  const seen = new Set((await prisma.project.findMany({
+    where: { id: { in: user.projectMemberships.map(m => m.project.id) }, OR: [openToFilter(viewer), { members: { some: { userId: viewer } } }] },
+    select: { id: true },
+  })).map(p => p.id))
+  const reachable = user.projectMemberships.filter(m => seen.has(m.project.id))
   const counts = await openTaskCountsOf(userId, reachable.map(m => m.project.id))
   return {
     person,
@@ -131,7 +139,8 @@ export const getOrgPerson: GetOrgPerson<{ userId: string }, OrgPersonView> = asy
     timezone: user.settings?.timezone ?? null,
     projects: reachable
       .map(({ role, project: p }) => ({
-        id: p.id, key: p.key, name: p.name, accessLevel: p.accessLevel, role, openTaskCount: counts.get(p.id) ?? 0,
+        id: p.id, key: p.key, name: p.name, accessLevel: accessLevelForCaller(p.accessLevel), role, openTaskCount: counts.get(p.id) ?? 0,
+        closed: p.closedAt !== null,
       }))
       .sort((a, b) => a.name.localeCompare(b.name)),
     privateProjectCount: user.projectMemberships.length - reachable.length,

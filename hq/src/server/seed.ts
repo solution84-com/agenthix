@@ -3,6 +3,7 @@ import { hashPassword } from 'wasp/auth/password'
 import { builtInTaskTypesCreate } from '../projects/taskTypes'
 import { spanFrom } from '../projects/sprintSeries'
 import { rankBetween } from '@agenthix/core'
+import { ensureGeneralSpace, ensurePersonSpace } from '../spaces/defaultSpaces'
 
 const prisma = new PrismaClient()
 
@@ -34,6 +35,9 @@ async function seedDevUser() {
       data: { fleetAdmin: true, auth: { create: { identities: { create: { providerName: 'username', providerUserId: username, providerData } } } } },
     })
     await prisma.userSettings.create({ data: { userId: newUser.id, role: 'ADMIN', config: {} } })
+    // As setup does: their own space, and General with them as its admin (spaces spec S26a).
+    await ensurePersonSpace(newUser.id, prisma)
+    await ensureGeneralSpace(prisma)
     console.log(`Seeded DEV login user '${username}' (ADMIN, fleet admin). DEV_LOGIN_ENABLED=true.`)
   } catch (e: unknown) {
     // Wasp may invoke the seed twice; swallow the duplicate-user race so the seed stays exit-0.
@@ -95,6 +99,7 @@ export async function seed() {
   }
 
   console.log('Seeding projects and tasks...')
+  const spaceId = await ensureGeneralSpace(prisma)
 
   // Two demo projects, each made with its Task and Epic types (adr-0174).
   const project1 = await prisma.project.create({
@@ -102,6 +107,7 @@ export async function seed() {
       name: 'Website Redesign',
       executionSiteId: site.id,
       key: 'WEB',
+      spaceId,
       slug: 'website-redesign',
       description: 'Redesign the company website with new branding',
       // Its admin, so someone can administer it (assign agents, settings) — an org admin is not one by default.
@@ -115,6 +121,7 @@ export async function seed() {
       name: 'API Integration',
       executionSiteId: site.id,
       key: 'API',
+      spaceId,
       slug: 'api-integration',
       description: 'Build REST API integrations for external partners',
       // Its admin, so someone can administer it (assign agents, settings) — an org admin is not one by default.

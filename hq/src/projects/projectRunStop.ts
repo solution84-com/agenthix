@@ -17,7 +17,7 @@
  * flight.
  *
  * `stopRunsOfSessions` is the same wait for any set of sessions; a place's Stop
- * all (placeRunStop.ts) uses it with its own refusal.
+ * all (placeRunStop.ts) and Close (closeProject.ts) use it with their own refusals.
  */
 import { HttpError, prisma } from 'wasp/server'
 import type { Prisma } from '@prisma/client'
@@ -159,6 +159,13 @@ export async function stopRunsOfSessions(
   }
 }
 
+/** Every session of the project, everyone's: what deleting it and closing it stop. */
+export function projectSessionsWhere(projectId: string): Prisma.AgentSessionWhereInput {
+  // A task session carries the project as its primary owner (dispatchService
+  // sets it), but the task link is matched too so no task session is missed.
+  return { OR: [{ primaryOwnerType: 'project', primaryOwnerId: projectId }, { task: { projectId } }] }
+}
+
 /**
  * Cancels every active run of the project's sessions and waits, bounded, until
  * no site reports one. Throws an HttpError — and the caller must then delete
@@ -169,11 +176,8 @@ export async function stopProjectRuns(
   projectSiteId: string | null,
   options: StopProjectRunsOptions = {},
 ): Promise<void> {
-  // A task session carries the project as its primary owner (dispatchService
-  // sets it), but the task link is matched too so no task session is missed.
-  const where = { OR: [{ primaryOwnerType: 'project' as const, primaryOwnerId: projectId }, { task: { projectId } }] }
   try {
-    await stopRunsOfSessions(where, projectSiteId, options)
+    await stopRunsOfSessions(projectSessionsWhere(projectId), projectSiteId, options)
   } catch (err) {
     if (err instanceof RunsNotConfirmedStopped) throw notConfirmed(err.detail, err.status)
     throw err

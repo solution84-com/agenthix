@@ -12,6 +12,8 @@ vi.mock('../../sessions/siteRuntimeStore', () => ({
   getRun: vi.fn(async () => ({ sessionId: 's1', taskId: 't1', status: 'RUNNING' })),
 }))
 vi.mock('../../server/controlplane/runOnBehalfOf', () => ({ personOfRun: vi.fn(async () => 'u1') }))
+// The person's standing is checked against the real database in agentToolsStanding.integration.test.ts.
+vi.mock('../../server/controlplane/runStanding', () => ({ requireRunPersonWorks: vi.fn(async () => {}) }))
 vi.mock('../branchRows', async () => {
   const actual = await vi.importActual<typeof import('../branchRows')>('../branchRows')
   return { ...actual, branchOfSession: vi.fn(async () => state.branch) }

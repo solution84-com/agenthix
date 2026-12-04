@@ -3,7 +3,8 @@
  * spec, security rules 2 and 3). Agents never move content between places: an agent asks only agents in its run's
  * own project, whatever else the run's person can access. The ask is refused unless:
  *
- * - it is a task's run, in a shared project, that is no answering run itself, and its person can still access it;
+ * - it is a task's run, in a shared project, that is no answering run itself, and its person may work in it (not its
+ *   Viewer, still a member, the project not closed);
  * - the asked agent works in that same project: another project named is refused without being looked up, in the
  *   same words as an agent not there, so the refusal says nothing of what exists elsewhere;
  * - the project's site holds an answering run read-only (site protocol 1.4);
@@ -21,7 +22,7 @@ import { agentAskFailureText } from '@agenthix/core'
 import { ControlPlaneError, type CallerContext } from '../../server/controlplane/types'
 import { personOfRun } from '../../server/controlplane/runOnBehalfOf'
 import { runOfCapability } from '../../server/controlplane/capabilityRun'
-import { canAccessPlace } from '../members/placeAccess'
+import { personMayWorkInProject } from '../../projects/taskOnBehalfOf'
 import { appendMessage } from '../store/messages'
 import { createTaskComment } from '../../projects/taskStateService'
 import { isAnsweringRun } from './answeringCapability'
@@ -121,8 +122,10 @@ export async function askAgentOp(ctx: CallerContext, args: AskAgentArgs) {
   const personId = await personOfRun(claims)
   if (!personId) throw new ControlPlaneError('forbidden', 'This run is on behalf of no one, so it asks no one')
   const askingPlace = `project:${claims.projectId}`
-  // The person still stands in the asking run's own place.
-  if (!(await canAccessPlace(askingPlace, personId))) throw new ControlPlaneError('forbidden', 'The person this run is for can no longer access its project')
+  // The person may work in the asking run's own project: asking starts an answering run on their behalf.
+  if (!(await personMayWorkInProject(claims.projectId, personId))) {
+    throw new ControlPlaneError('forbidden', 'The person this run is for cannot work in its project, so nobody was asked. Carry on without asking.')
+  }
   const project = await askingProject(claims.projectId)
   if (!project) throw new ControlPlaneError('forbidden', "Only a task's run in a shared project asks another agent")
   const askingAgent = await prisma.agent.findUniqueOrThrow({ where: { id: claims.agentId }, select: { id: true, name: true } })

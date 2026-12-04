@@ -3,14 +3,14 @@ name: User Stories — hq
 description: Business-level requirements for Agenthix's hq web app and the Execution Site machine owner (projects, tasks, boards, agents, sessions, skills, products, org, people and roles, model access, integrations, machines). Written for business readers.
 updated: 2026-11-29
 verified: 2026-06-19
-next-us: US-512
+next-us: US-521
 ---
 
 # User Stories — `hq/`
 
 > Business-level requirements for hq's users, and for the person who owns an Execution Site machine (stories US-182 to US-185).
 > Audience: business readers — no implementation detail.
-> This file was named `site.md` until 2026-09-26. The baseline is the 2026-06-19 story review; the stories from US-162 upward and the criteria added on 2026-09-26 come from the user-journey catch-up mapped in [`../coverage.md`](../coverage.md). `verified` is the date the accuracy pass last ran against the whole code; the 2026-09-26 catch-up checked only what it touched. The stories from US-199 upward, and the criteria changed on 2026-10-07, were written from the finished code at the close of the unit that made hq conversation-first; the stories from US-220 upward, and the criteria changed on 2026-10-12, at the close of the unit *Agenthix is usable — every screen reviewed*; the stories from US-329 upward, and the criteria changed on 2026-10-18, at the close of the unit *the desktop shell*; the stories from US-355 upward (US-356 is in [`host.md`](host.md)), and the criteria changed on 2026-10-23, at the close of the unit *models from one place*; the stories from US-383 upward, and the criteria changed on 2026-10-26, at the close of the unit *agent knowledge*; the stories from US-390 upward (US-396 is in [`console.md`](console.md), US-397 in [`cross-cutting.md`](cross-cutting.md)), on 2026-10-27, at the close of the unit *seeing the agents' work*. The stories from US-398 upward, on 2026-10-28, at the close of the unit *skills and the asset layer*. The stories from US-410 upward (US-422 is in [`console.md`](console.md), US-423 in [`host.md`](host.md)), on 2026-11-02, at the close of the unit *live preview*. The stories from US-430 upward, and the criteria changed on 2026-11-08, at the close of the unit *tasks, runs, boards and routines*. The stories from US-456 upward (US-456 and US-457 are in [`cross-cutting.md`](cross-cutting.md)), and the criteria changed on 2026-11-11, at the close of the unit *a softer, more polished design system*. The stories from US-468 upward (US-477 is in [`host.md`](host.md), US-478 in [`cross-cutting.md`](cross-cutting.md)), on 2026-11-12, at the close of the unit *a live demo of hq*. The stories from US-479 upward, and US-055 as rewritten, on 2026-11-12, at the close of the unit *generated avatars and covers*. The stories from US-486 upward (US-490 is in [`cross-cutting.md`](cross-cutting.md)), and the criteria changed on 2026-11-14, at the close of the unit *0.1.0-alpha.4*. The stories from US-491 upward (US-494 is in [`cross-cutting.md`](cross-cutting.md)), and the criteria changed on 2026-11-14, at the close of the unit *what agents can do*.
+> This file was named `site.md` until 2026-09-26. The baseline is the 2026-06-19 story review; the stories from US-162 upward and the criteria added on 2026-09-26 come from the user-journey catch-up mapped in [`../coverage.md`](../coverage.md). `verified` is the date the accuracy pass last ran against the whole code; the 2026-09-26 catch-up checked only what it touched. The stories from US-199 upward, and the criteria changed on 2026-10-07, were written from the finished code at the close of the unit that made hq conversation-first; the stories from US-220 upward, and the criteria changed on 2026-10-12, at the close of the unit *Agenthix is usable — every screen reviewed*; the stories from US-329 upward, and the criteria changed on 2026-10-18, at the close of the unit *the desktop shell*; the stories from US-355 upward (US-356 is in [`host.md`](host.md)), and the criteria changed on 2026-10-23, at the close of the unit *models from one place*; the stories from US-383 upward, and the criteria changed on 2026-10-26, at the close of the unit *agent knowledge*; the stories from US-390 upward (US-396 is in [`console.md`](console.md), US-397 in [`cross-cutting.md`](cross-cutting.md)), on 2026-10-27, at the close of the unit *seeing the agents' work*. The stories from US-398 upward, on 2026-10-28, at the close of the unit *skills and the asset layer*. The stories from US-410 upward (US-422 is in [`console.md`](console.md), US-423 in [`host.md`](host.md)), on 2026-11-02, at the close of the unit *live preview*. The stories from US-430 upward, and the criteria changed on 2026-11-08, at the close of the unit *tasks, runs, boards and routines*. The stories from US-456 upward (US-456 and US-457 are in [`cross-cutting.md`](cross-cutting.md)), and the criteria changed on 2026-11-11, at the close of the unit *a softer, more polished design system*. The stories from US-468 upward (US-477 is in [`host.md`](host.md), US-478 in [`cross-cutting.md`](cross-cutting.md)), on 2026-11-12, at the close of the unit *a live demo of hq*. The stories from US-479 upward, and US-055 as rewritten, on 2026-11-12, at the close of the unit *generated avatars and covers*. The stories from US-486 upward (US-490 is in [`cross-cutting.md`](cross-cutting.md)), and the criteria changed on 2026-11-14, at the close of the unit *0.1.0-alpha.4*. The stories from US-491 upward (US-494 is in [`cross-cutting.md`](cross-cutting.md)), and the criteria changed on 2026-11-14, at the close of the unit *what agents can do*. The stories from US-512 upward, and the criteria changed on 2026-12-04, at the close of the unit *spaces*.
 > A retired story or criterion keeps its number; nothing is renumbered. Which scenarios fulfil each criterion is recorded on the scenarios ([`../scenarios/hq.md`](../scenarios/hq.md), [`../scenarios/site.md`](../scenarios/site.md)), never here.
 
 ---
@@ -1943,10 +1943,10 @@ As a person, I want a private project to be invisible to everyone not on its lis
 As a project admin, I want to decide who is in my project and whether it is open or private, so that the right people work in it.
 
 **Acceptance criteria:**
-- AC-172a: I decide members, their roles, the access setting, the agents and the repository; an org admin can add people, appoint an admin, file the project and delete it in any project they can see, and reads a private project only by visibly joining it.
+- AC-172a: I decide members, their roles, the access setting, the agents and the repository; an org admin can add people, appoint an admin, file the project and delete it in any project they can see, and reads a private project only by taking it over, visibly. *(Changed 2026-12-04: joining it through Add people is no longer the way in, US-519.)*
 - AC-172b: a project always has an admin, on every path that could remove one.
 - AC-172c: I can make a project private when I create it, and I am told who loses access when I switch one.
-- AC-172d: a new project starts open to join, with me as its admin and first listed member.
+- AC-172d: the New project dialog starts on private (a project started open before spaces), with me as its admin and first listed member.
 
 ---
 
@@ -2210,7 +2210,7 @@ As a person, I want to be the one asked when work done for me needs a decision, 
 As a person, I want a private project for my own tasks, so that scheduled and repeating work for me has somewhere to live.
 
 **Acceptance criteria:**
-- AC-194a: I have one from the day my account exists, named "My tasks", with a board ready to use.
+- AC-194a: I have one from the day my account exists, named "Personal" (it was called "My tasks"), with a board ready to use.
 - AC-194b: it is private to me, I cannot add others, leave it or delete it, and its tasks stay on its own board.
 - AC-194c: its runs are mine — my storage, my credentials, my agent settings — and nobody else can see them.
 
@@ -2542,7 +2542,7 @@ As an organisation admin, I want Organisation › Agents, so that I see every ag
 **Acceptance criteria:**
 - AC-228a: only an organisation admin sees it; anyone else is told so and sees nothing of it, and nothing is shown while the role is not yet known.
 - AC-228b: an agent's page holds its instructions, skills and settings, each with Edit, its permissions summary, the projects it is in with Assign, and usage by project.
-- AC-228c: the projects listed are those I am a member of; a private project I am not in is counted without being named, and a person's own space is only counted.
+- AC-228c: the projects listed are those I am a member of; every other project it is in that is not personal is counted without being named, and of personal projects only my own are counted, never another person's. *(Changed 2026-12-04.)*
 - AC-228d: Assign offers only the projects I am a member of, never a person's own space.
 - AC-228e: ⋯ offers Stop its runs and Delete; the built-in agent cannot be deleted.
 - AC-228f: usage is counted for a run's person, its project and the organisation, within the period, priced by model; a project I am not on gives me no usage, and private projects I am not on are summed into one line without being named.
@@ -2559,12 +2559,12 @@ As a member, I want only those listed in a project to act in it or read its work
 
 **Acceptance criteria:**
 - AC-229a: in an open or a private project only a listed member reads its work or acts in it; an organisation role gives no access to it.
-- AC-229b: an organisation admin does not reach a private project they are not in, except to add themselves as its admin.
+- AC-229b: an organisation admin does not reach a private project they are not in, except to take it over, visibly (US-519). *(Changed 2026-12-04: adding themselves through Add people is no longer possible.)*
 - AC-229c: a person's own project is theirs alone while they are here.
 - AC-229d: reading something I may not see answers as if it did not exist, in the same words.
 - AC-229e: an open project shows me a preview — what it is, who is in it and how busy it is — with Join; I join as a Member, once however often I ask, and joining never changes a role I already hold.
 - AC-229f: I can leave a project, my open tasks there waiting; never as its last admin.
-- AC-229g: Projects lists every open project and the private ones I am in, marking which I am in.
+- AC-229g: Projects lists the projects open to me (open to the organisation, or open to a space I am a member of) and the private ones I am in, marking which I am in. *(Changed 2026-12-04: it listed every open project before spaces.)*
 
 ---
 
@@ -2575,7 +2575,7 @@ As a project admin, I want to add people, change their roles and remove them, so
 **Acceptance criteria:**
 - AC-230a: People in a project lists its members, admins first, each with their role, what waits on them and what they are doing; a project always has an admin.
 - AC-230b: I add people from everyone still in the organisation, searching by name or @handle, as Member, Viewer or Admin; an invitation is offered only to those who may invite.
-- AC-230c: an organisation admin manages the people of any project they can see; in a private project they are not in they can do nothing, but add themselves.
+- AC-230c: an organisation admin manages the people of any project they can see; in a private project they are not in they can do nothing, but take it over (US-519).
 - AC-230d: removing someone makes me choose where their open tasks go — a member I pick or waiting — and removes nobody without the choice; the last admin cannot be removed, demoted or made a Viewer.
 - AC-230e: someone who is here only through a team cannot be changed or removed from the project, and the page says where to change it.
 - AC-230f: ending someone's access tells each site holding their home, leaves their tasks waiting, and never blocks on a slow site.
@@ -2604,7 +2604,7 @@ As an organisation admin, I want to remove a person, bring them back, or erase t
 
 **Acceptance criteria:**
 - AC-232a: Remove deactivates: it ends their sign-ins, phone pairings and connections, takes them out of every project and team, tells each site, and keeps their account, conversations and the tasks and runs they leave behind.
-- AC-232b: I cannot remove myself or someone who has already left; a project they alone administer blocks it, naming each.
+- AC-232b: I cannot remove myself or someone who has already left; a project they alone administer no longer blocks it: I become its admin in the same act (US-520). *(Changed 2026-12-04.)*
 - AC-232c: for every project with open tasks on their behalf I choose a member to take them or let them wait, and nothing changes until I do; in a private project I am not in they wait.
 - AC-232d: Reactivate restores the same account without its projects; signing in is refused while they have left.
 - AC-232e: Erase is for someone who has left; I confirm by typing their name or handle; it deletes their conversations, own project, memory, connections, logins, name, picture and sign-in, and keeps the project tasks, comments and runs, now naming a former member.
@@ -2870,7 +2870,7 @@ As an organisation admin, I want today's numbers on the Organisation page, so th
 As an organisation admin, I want a team to be a group of people and agents with a purpose, so that I can bring them into a project together.
 
 **Acceptance criteria:**
-- AC-258a: Teams lists a card for each team with its purpose, its mix of people and agents and where it works; a team's page shows its hero, its people and agents with what each is doing, and the projects it works in.
+- AC-258a: Teams lists a card for each team with its purpose, its mix of people and agents and where it works; a team's page shows its hero, its people and agents with what each is doing, and the projects it works in that I can see, a project I cannot see neither named nor counted. *(Changed 2026-12-04: organisation admins included.)*
 - AC-258b: an admin creates, changes and deletes teams, gives each a picture, cover and handle, and chooses its people and agents; a member can only read.
 - AC-258c: a team that is still in a project cannot be deleted; deleting one otherwise leaves its people and agents where they are.
 
@@ -3698,7 +3698,7 @@ As an organisation admin, I want every call costed to a billing profile and a re
 - AC-363e: listening and speech are costed by the time and the characters used.
 - AC-363f: I make, rename, archive and choose the default billing profile; the default and one projects use cannot be archived until they move.
 - AC-363g: a new project gets the default profile and, when there are two or more, its creator may pick one; only I change it later.
-- AC-363h: Usage shows a month by profile, project, agent or person, keeps each currency and basis apart and exports to a file.
+- AC-363h: Usage shows a month by profile, project, agent or person, keeps each currency and basis apart and exports to a file; other people's personal projects are one row, Personal projects, never named. *(Changed 2026-12-04.)*
 - AC-363i: a month is cut in the organisation's time zone and a person who is erased stays in the report as a former member.
 
 ---
@@ -5005,3 +5005,101 @@ As a member, I want my agents to ask the project's other agents while they work,
 - AC-511b: asks are limited and an ask is refused up front when no working model serves the agent asked.
 - AC-511c: the agent that answers changes nothing and reaches nothing outside the platform.
 - AC-511d: I step into an agent conversation and talk in it, and I stop a task's waiting for an answer, after which a late answer does nothing.
+
+## Spaces (added 2026-12-04)
+
+A space groups an organisation's projects and owns nothing a project owns; the project stays the trust boundary, and a role in a space gives no standing inside a project.
+
+### US-512 — Reach my spaces and find a project by its space
+
+As a member, I want to reach my own space, every team space and the projects in each, so that I find work by where it belongs.
+
+**Acceptance criteria:**
+- AC-512a: every person has Your space from the day their account exists (an erased person's goes with them), holding Personal and their personal projects; nobody else, an organisation admin included, lists, opens or searches it, or is told it has anything.
+- AC-512b: All spaces lists every team space to everyone, as a card with its name, description, admins and what I have there; only an organisation admin sees New space.
+- AC-512c: the switcher lists Pinned (Your space, then the spaces I pinned, in the order I pinned them, the same on every device), then Recent (the last three spaces I opened that are not pinned), then All spaces at its foot; a search from eight spaces finds any space I can see; I pin or unpin a team space with a pin icon on its row or on its page header; and it is the same on a phone as a second layer of the place's drawer.
+- AC-512d: a project's path, and a space's pages', start with the space, with no Home before it; Find a project's first row is its space; Projects groups the projects I can see by space, Personal in Your space's group, closed ones folded and reading Closed with their day.
+- AC-512e: the old address for Your space still opens it, and an address naming a space that does not exist, or another person's space, answers "Not found".
+
+### US-513 — See a space as my standing allows
+
+As a person in an organisation, I want a space to show me only what my standing in it allows, so that a space's name is a label and nothing secret leaks through it.
+
+**Acceptance criteria:**
+- AC-513a: a member sees its Overview, Projects (open to the space or the organisation, and private ones I am in), People and Settings.
+- AC-513b: someone in one of its projects without being a member sees Overview and Projects with only their own projects and those open to the organisation, and a line saying how they are in; never its People or projects open only to the space.
+- AC-513c: someone in nothing there sees a landing page of its name, description, admins and organisation-open projects, with no count.
+- AC-513d: an organisation admin who is not a member sees Overview, Projects as facts and Settings.
+- AC-513e: a private project I am not in is never named or counted to me in any list, card, count or search; an organisation admin sees only that it exists.
+
+### US-514 — Make a team space and look after its people
+
+As an organisation admin, I want to make a team space and appoint its admins, and as a space admin to add its people, so that a department's projects have an owner who is not a project's member.
+
+**Acceptance criteria:**
+- AC-514a: an organisation admin makes a space with a name, a key, a description and at least one admin; it opens empty, and a member's attempt is refused.
+- AC-514b: its admins add anyone in the organisation, make or unmake admins and remove people; the page says being in the space gives nothing inside a project, and lists no private project's members.
+- AC-514c: removing or demoting its last admin is refused with the reason and nothing changes; if the last admin leaves the organisation, its card, Overview and Settings tell organisation admins alone that it has no admin, and they appoint one; there, everyone else is told to ask an organisation admin.
+- AC-514d: an organisation admin is not an admin or member of a space by being one, and changes its key; its admins change its name, description and default site.
+
+### US-515 — Create a project in a space, with its dates
+
+As a space admin, I want to create a project in my space, with its dates and who can find it, so that its work has a boundary and an end.
+
+**Acceptance criteria:**
+- AC-515a: only a team space's admins create a project in it, and they are its first admin and only member; a member who administers nothing is offered only Your space, shown as text; the site it will run on is shown, a choice only with more than one; if I stop administering the space while the dialog is open, it keeps what I typed, says why, and makes nothing there.
+- AC-515b: anyone makes a personal project in their own space, and no project is made in, or moves into, another person's space.
+- AC-515c: a project may have a start, a finish, both or neither; a finish before the start is refused with the reason and nothing is made.
+- AC-515d: every way a project is made, including a system project, a workforce's and a fresh installation's, lands in a space.
+- AC-515e: after the upgrade every project that was not personal is in General and every personal one in its owner's space, with no member added and nothing anyone could see or do changed.
+
+### US-516 — Choose who can find a project
+
+As a project admin, I want to choose whether my project is private, open to its space or open to the organisation, so that the right people can find it and join it without opening its work.
+
+**Acceptance criteria:**
+- AC-516a: a project is private, open to its space or open to the organisation, and the New project dialog starts on private; a personal project has no choice.
+- AC-516b: open to the space reaches only that space's members, who see what it is and join as a member in one step; a member of another space, and an organisation admin outside it, can neither see it as joinable nor join it.
+- AC-516c: switching a project to private keeps every member in it; only people who are not members stop finding it.
+- AC-516d: a client on a protocol older than 1.10, which does not know the third level, is told the project is private.
+
+### US-517 — Close a finished project and reopen it
+
+As a project admin, I want to close a project that is done and reopen it if needed, so that it is kept and cannot change.
+
+**Acceptance criteria:**
+- AC-517a: Close lists what happens before it is done: read-only for everyone, runs stopped, tasks waiting to start put back, routines off, nothing deleted.
+- AC-517b: a closed project allows only reading, Reopen, an organisation admin's move and take-over, and Remove's handover; every write is refused, admins included, and its controls say why.
+- AC-517c: a closed project leaves the active lists and shows folded as Closed, with a line saying who closed it and when.
+- AC-517d: Reopen restores it; routines stay off until someone turns them on; Personal cannot be closed.
+
+### US-518 — Move a project to another space
+
+As an organisation admin, I want to move a project between team spaces, so that the grouping can follow the organisation.
+
+**Acceptance criteria:**
+- AC-518a: only an organisation admin moves a project, from its Settings or its card on a space's Projects, to another team space; a personal project never moves.
+- AC-518b: a preview says who gains and who loses sight of it, and that its members, work, agents and who can find it are unchanged.
+- AC-518c: the move changes nothing inside the project, tells its admins, and records who, when, from and to; it needs no take-over.
+- AC-518d: moving a private project names it to no one who could not already see it.
+
+### US-519 — Take over a project I do not run
+
+As an organisation admin, I want to see that every project exists and to take one over in the open, so that no project is out of reach and no one reads a project unseen.
+
+**Acceptance criteria:**
+- AC-519a: I see each project's name, key, space, admins, number of members and last activity, never its work, its other members or a personal project.
+- AC-519b: Take over administration asks first, then makes me an admin, records who and when, tells every member, and shows me in its member list.
+- AC-519c: before it I read and change nothing in it, and cannot add myself through Add people.
+- AC-519d: a personal project offers no take-over.
+
+### US-520 — Remove a person who was a project's last admin
+
+As an organisation admin, I want removing a person to always work, so that no project is left without an admin and their access always ends.
+
+**Acceptance criteria:**
+- AC-520a: Remove lists each project the person is the last admin of, by name, and says I become its next admin and its members are told.
+- AC-520b: it names no project's members, whether the project has others or none.
+- AC-520c: the removal and each take-over happen together and are recorded, and the person's sign-ins, connections and runs end.
+- AC-520d: a closed project they ran waits, and its tasks wait with it.
+

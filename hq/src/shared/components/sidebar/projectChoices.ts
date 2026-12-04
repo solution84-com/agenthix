@@ -61,5 +61,8 @@ export function movedProjectPin(pins: PinRef[], projectId: string, step: -1 | 1)
   return movedOrder(ids, moved, target)
 }
 
-/** A project or your space switches project from its name; an agent's page is not a project, so its name only opens it. */
-export const switchesProject = (nav: Pick<PlaceNav, 'kind'>) => nav.kind !== 'agent'
+/**
+ * A project or your space switches project from its name; an agent's page is not a project, so its name only opens it,
+ * and a space's name switches space instead.
+ */
+export const switchesProject = (nav: Pick<PlaceNav, 'kind'>) => nav.kind === 'project' || nav.kind === 'space'

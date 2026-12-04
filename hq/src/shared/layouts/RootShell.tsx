@@ -1,4 +1,5 @@
-import { type ReactNode, useCallback, useMemo, useState } from 'react'
+import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react'
+import { useLocation } from 'react-router'
 import {
   ShellPublisherContext, ShellSlotsContext, sameParts, type ShellParts, type ShellPublisher,
 } from '../context/ShellContext'
@@ -15,6 +16,11 @@ import { DockGuard } from '../../dock/DockGuard'
 import { useOpenConversation } from '../../dock/useOpenConversation'
 import { useAuth } from 'wasp/client/auth'
 import { ViewerContext } from '../viewer'
+import type { PlaceNav } from './placeNavTypes'
+import { AddressSpaceNav } from './AddressSpaceNav'
+import { PlaceDrillMobileHeader } from '../../places/components/PlaceDrillMobileHeader'
+import { ALL_SPACES_HREF, YOUR_SPACE_HREF, spaceAddressOf } from '../components/sidebar/spaceNav'
+import { rememberLastSpace } from '../components/sidebar/spaceChoices'
 
 interface Published extends ShellParts {
   id: string
@@ -61,6 +67,15 @@ export function RootShell({ children, dataRouter = false }: {
     [active?.id, barSlot, headerSlot],
   )
   const breadcrumbs = active?.breadcrumbs ?? []
+
+  // A space's menu comes from its address and the server's view of it, unless the page hands the shell a place itself.
+  const { pathname } = useLocation()
+  const spaceAddress = useMemo(() => spaceAddressOf(pathname), [pathname])
+  const [addressNav, setAddressNav] = useState<PlaceNav | null>(null)
+  const spaceNav = spaceAddress && active && !active.placeNav ? addressNav : null
+  const placeNav = active?.placeNav ?? spaceNav
+  const inYourSpace = pathname === YOUR_SPACE_HREF || pathname.startsWith(`${YOUR_SPACE_HREF}/`)
+  useEffect(() => { if (inYourSpace) rememberLastSpace('yours') }, [inYourSpace])
   const mobileTitle = breadcrumbs.length ? breadcrumbs[breadcrumbs.length - 1].label : BRANDING.displayName
 
   return (
@@ -69,6 +84,7 @@ export function RootShell({ children, dataRouter = false }: {
         <DockContext.Provider value={dock}>
         <ViewerContext.Provider value={me?.id ?? null}>
           {dataRouter && <DockGuard />}
+          {spaceAddress && active && <AddressSpaceNav address={spaceAddress} onNav={setAddressNav} />}
           <ShellNotices onChange={setFrame} />
           {/* While the frame line says HQ is not answering, each screen's own "could not be read" is held back. */}
           <ReadNudgesHeld.Provider value={frame.holdReadNudges}>
@@ -80,12 +96,14 @@ export function RootShell({ children, dataRouter = false }: {
             screenHidden={dockShown(dock) && screenCovered(dock.width, dock.position)}
             navIcons={dock.width === 'medium'}
             breadcrumbs={breadcrumbs}
-            placeNav={active?.placeNav ?? null}
+            placeNav={placeNav}
             ownBar={active?.ownBar ?? false}
             screenBarRight={<div ref={setBarSlot} className="contents" />}
             mobileHeader={
               <>
-                {!active?.ownMobileHeader && <MobileHeader title={mobileTitle} />}
+                {!active?.ownMobileHeader && (spaceNav
+                  ? <PlaceDrillMobileHeader nav={spaceNav} backHref={ALL_SPACES_HREF} />
+                  : <MobileHeader title={mobileTitle} />)}
                 <div ref={setHeaderSlot} className="contents" />
               </>
             }
