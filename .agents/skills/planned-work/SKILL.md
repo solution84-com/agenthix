@@ -69,9 +69,13 @@ installation, instead of walking all of it themselves.
   1. Close the unit on its branch: the close-out, the regroup, the full regression.
   2. If `main` has moved, rebase the branch onto it (`git fetch`, then `git rebase origin/main`) and rerun the tests
      for what the new commits touch.
-  3. Push the branch and open a pull request into `main`. Its title and description are public: follow
-     `writing-in-public`. A pull request's checks run on the branch merged into the current `main`, so they prove
-     the merge itself; the ruleset refuses the merge while the branch is behind `main`.
+  3. Push the branch and open a **draft** pull request into `main` (`gh pr create --draft`). Its title and
+     description are public: follow `writing-in-public`. **A draft runs no checks**: a push is already checked
+     locally, so the full CI is not spent on work still moving. Mark it **Ready for review** (`gh pr ready <n>`) when
+     the branch is final; that starts the checks, and so does every push after it. A pull request's checks run on the
+     branch merged into the current `main`, so they prove the merge itself; the ruleset refuses the merge while the
+     branch is behind `main`. GitHub shows a draft's skipped required check as passed: merge only once the run that
+     marking it ready started has passed.
   4. A check that fails is fixed on the branch, folded into the commit it fixes: `git commit --fixup=<commit>`, then
      `GIT_SEQUENCE_EDITOR=: git rebase -i --autosquash origin/main`, and force-push the branch. `main` never gets a
      commit whose only purpose is to make CI pass.

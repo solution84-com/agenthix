@@ -16,6 +16,12 @@ const GUIDE_MODULES = ['hq', 'console']
 // workflow, and the check itself.
 const DEPENDENCY_FILES = /(^|\/)(package\.json|package-lock\.json|\.npmrc|tsconfig[^/]*\.json|Dockerfile[^/]*|[^/]+\.Dockerfile|\.nvmrc)$|^\.github\/workflows\/|^scripts\/deps\//
 const DOCUMENTATION = /^([^/]+\.md|[^/]+\/[^/]+\.md|\.github\/[^/]+\.md|docs\/.*)$/
+// Agents' instructions: the skills' Markdown, under .agents/ (and .claude/, which links to it). No build or test reads it.
+const AGENT_NOTES = /^\.(agents|claude)\/.*\.md$/
+// A workflow other than the Checks workflow itself (releases, the workflow lint, image publishing): none of the suites
+// runs it, so it reaches only the dependency rules, which read every workflow, and the workflow lint, which is its own
+// workflow. A change to checks.yml can change any job, so it still selects everything.
+const OTHER_WORKFLOW = /^\.github\/workflows\/(?!checks\.yml$)[^/]+$/
 
 /** { module: [modules it depends on] }, from each top-level package.json's `file:../<module>` dependencies. */
 export function moduleDeps(root) {
@@ -73,8 +79,10 @@ export function select({ deps, paths, all = false, allReason = 'a full run was a
     if (DEPENDENCY_FILES.test(p)) reasons.dependencies.push(`${p}: the dependency rules read it`)
     if (p.startsWith('docs/guide/')) {
       for (const m of GUIDE_MODULES.filter(m => modules.includes(m))) reachModule(m, `${p}: the guide is checked by ${m}`)
-    } else if (DOCUMENTATION.test(p)) {
+    } else if (DOCUMENTATION.test(p) || AGENT_NOTES.test(p)) {
       // documentation alone selects nothing
+    } else if (OTHER_WORKFLOW.test(p)) {
+      // the dependency rules, selected above, are all the Checks workflow runs for it
     } else if (modules.includes(top) && p.includes('/')) {
       reachModule(top, `${p}: under ${top}`)
     } else {

@@ -72,7 +72,7 @@ test('a guide page and the glossary select hq, the module that builds the platfo
 })
 
 test('any other path selects everything: the root files, .github, scripts, tests, an unknown path @SC-1260', () => {
-  for (const p of ['package.json', '.github/workflows/checks.yml', 'scripts/affected.mjs', 'tests/cross-app/a.test.ts', 'brand-new/file.ts', '.nvmrc']) {
+  for (const p of ['package.json', '.github/workflows/checks.yml', 'scripts/affected.mjs', 'tests/cross-app/a.test.ts', 'brand-new/file.ts', '.nvmrc', '.agents/skills/x/run.sh']) {
     const r = run(p)
     assert.ok(r.everything, p)
     assert.ok(r.jobs.dependencies.selected, p)
@@ -106,4 +106,21 @@ test('a file the dependency rules read selects that job, and a source file or no
   for (const p of ['hq/src/a.ts', 'docs/architecture/x.md', 'ui/README.md']) assert.ok(!run(p).jobs.dependencies.selected, p)
   assert.match(run('hq/package.json').jobs.dependencies.reasons[0], /hq\/package\.json: the dependency rules read it/)
   assert.ok(run('.nvmrc').jobs.dependencies.selected)
+})
+
+test("the skills' Markdown under .agents or .claude is documentation: it selects nothing @SC-1260", () => {
+  for (const p of ['.agents/skills/planned-work/SKILL.md', '.claude/skills/writing-in-public/SKILL.md', '.agents/skills/a/b/notes.md']) {
+    const r = run(p)
+    assert.ok(!r.everything, p)
+    assert.deepEqual(r.selected, ['secure-page'], p)
+  }
+})
+
+test('a workflow other than checks.yml selects the dependency rules only; checks.yml selects everything @SC-1260', () => {
+  for (const p of ['.github/workflows/release.yml', '.github/workflows/lint-workflows.yml', '.github/workflows/install-test.yml']) {
+    const r = run(p)
+    assert.ok(!r.everything, p)
+    assert.deepEqual(r.selected, ['secure-page', 'dependencies'], p)
+  }
+  assert.ok(run('.github/workflows/checks.yml').everything)
 })
