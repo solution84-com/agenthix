@@ -120,8 +120,9 @@ enforced.
 - One purpose per pull request, with a description of what changed and why, and how you checked it.
 - If a user or operator would notice the change, add a line to the changelog (see above).
 - Run the checks in *Making a change* for every module you touched before you open it. The same checks run on every
-  pull request: typecheck and tests for each module, and the guide's screenshots when screens or the guide change. A
-  pull request merges once they pass and a maintainer has reviewed it.
+  pull request that is not a draft: typecheck and tests for each module, and the guide's screenshots when screens or
+  the guide change. A draft pull request runs none; marking it **Ready for review** starts them. A pull request merges
+  once they pass and a maintainer has reviewed it.
 - Say in the pull request if any of it is someone else's work, and under which licence.
 
 ## Credit

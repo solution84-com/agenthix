@@ -1,9 +1,11 @@
 name: Lint workflows
 
 # actionlint, with shellcheck on every `run:` block, over the workflows. It runs on a pull request or a push to main that
-# touches them. The runner image carries shellcheck.
+# touches them, but not on a draft pull request: marking it Ready for review runs it. The runner image carries
+# shellcheck.
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - '.github/workflows/**'
   push:
@@ -21,6 +23,7 @@ permissions: {}
 jobs:
   actionlint:
     name: "Workflows: actionlint and shellcheck"
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
