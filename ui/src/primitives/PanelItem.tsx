@@ -1,6 +1,7 @@
 import type { ReactNode, Ref } from 'react'
 import { DISABLED, FOCUS_RING, ROW_CHOSEN } from './controlStyles'
 import { BUTTON_PRIMARY, BUTTON_SECONDARY } from './buttonStyles'
+import { GroupHeading } from './GroupHeading'
 
 export interface PanelItemProps {
   /** At the left: the agent's avatar, or a sign for a message from the system. */
@@ -117,9 +118,9 @@ export function PanelItemAction({ look = 'plain', children, onClick, disabled, t
 export function PanelGroupHeading({ label, count, tone }: { label: string; count?: number; tone?: 'warning' | 'success' }) {
   const toneClass = tone === 'warning' ? 'text-warning' : tone === 'success' ? 'text-success' : 'text-text-muted'
   return (
-    <h3 className="flex items-center justify-between px-3 pb-1 pt-3 text-micro font-medium uppercase tracking-wide text-text-muted">
+    <GroupHeading className="flex items-center justify-between px-3 pb-1 pt-3">
       <span>{label}</span>
       {count !== undefined && count > 0 && <span className={toneClass}>{count}</span>}
-    </h3>
+    </GroupHeading>
   )
 }

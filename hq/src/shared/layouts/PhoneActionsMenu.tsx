@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Ellipsis } from 'lucide-react'
+import { Ellipsis, Pin, PinOff } from 'lucide-react'
 import type { PhoneAction } from './phoneActions'
 import { FOCUS_RING_INSET, ROW_CHOSEN, ROW_ITEM } from '@agenthix/ui/primitives'
 import { TOP_BAR_BUTTON } from './topBarStyles'
@@ -88,7 +88,12 @@ export function PhoneActionsMenu({ actions, placeMenu, label = 'Actions for this
                 onClick={disabled ? undefined : () => choose(a.onSelect)}
                 className={`${ROW} ${tone}`}
               >
-                <span className="truncate">{a.label}</span>
+                {a.icon ? (
+                  <span className="flex min-w-0 items-center gap-2">
+                    {a.icon === 'pin' ? <Pin size={16} aria-hidden data-icon="pin" className="shrink-0" /> : <PinOff size={16} aria-hidden data-icon="unpin" className="shrink-0" />}
+                    <span className="truncate">{a.label}</span>
+                  </span>
+                ) : <span className="truncate">{a.label}</span>}
                 {(a.disabledWhy ?? a.hint) && <span className="text-micro font-normal text-text-muted">{a.disabledWhy ?? a.hint}</span>}
               </button>
             )

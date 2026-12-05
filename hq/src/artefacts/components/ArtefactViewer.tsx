@@ -22,6 +22,8 @@ import { chatLeftOpen, rememberChat } from './viewBarParts'
 import { commentTargetOf } from '../../comments/commentWords'
 import { CommentTrayContext } from '../../comments/commentTray'
 import { useCommentsView } from '../../comments/hooks/useCommentsView'
+import { PinButton } from '../../pins/components/PinButton'
+import { useRecordOpen } from '../../navigation/useRecordOpen'
 
 type ArtefactTarget = Extract<ViewerTarget, { kind: 'artefact' }>
 type Shown = ArtefactView & { mayChange: boolean }
@@ -117,6 +119,8 @@ export function ArtefactViewer({ target, phone, onClose, onShow, onOpenConversat
   }, [onClose, conversationId])
 
   const updated = useUpdated(view?.updatedAt ?? null)
+  // Opened when its viewer has read it (navigation L13); HQ keeps it only while it is one of the viewer's artefacts.
+  useRecordOpen('ARTEFACT', view?.id)
 
   if (!view) {
     const failure = read.error && !read.data
@@ -171,6 +175,8 @@ export function ArtefactViewer({ target, phone, onClose, onShow, onOpenConversat
         }}
         onClose={() => onClose(view.conversationId)}
         phone={phone}
+        // Only a shown artefact is one of Your artefacts, so only it can be pinned (L12).
+        pin={live ? <PinButton kind="ARTEFACT" itemId={view.id} says={{ pin: `Pin ${view.title}`, unpin: `Unpin ${view.title}` }} /> : undefined}
       />
       <div className="flex min-h-0 flex-1">
         <div className={`relative flex min-w-0 flex-1 flex-col overflow-hidden ${phone ? 'px-1 py-1' : 'px-2 py-2'}`}>

@@ -36,12 +36,21 @@ test.describe('mobile 375px — the phone shell @SC-221 @SC-223', () => {
     await page.goto('/')
   })
 
-  test('☰ opens the full navigation as a drawer, and choosing a place closes it', async ({ page }) => {
+  test('☰ opens the one drawer: a place with a panel opens it as the second layer with ‹ back, and choosing in it closes the drawer (L14, L17) @SC-1022', async ({ page }) => {
     const nav = page.getByRole('navigation', { name: 'Main' })
     await expect(page.getByTestId('screen-bar')).toBeHidden()
     await page.getByRole('button', { name: 'Open menu' }).click()
     await expect(nav).toBeVisible()
-    await nav.getByRole('link', { name: 'Projects' }).click()
+    const projects = nav.getByRole('button', { name: 'Projects' })
+    expect((await projects.boundingBox())?.height).toBeGreaterThanOrEqual(44)
+    await projects.click()
+    const layer = nav.getByRole('navigation', { name: 'Projects menu' })
+    await expect(layer).toHaveAttribute('data-mode', 'drawer')
+    await expect(layer.getByTestId('keep-open')).toHaveCount(0)
+    await layer.getByRole('button', { name: 'Back to the menu' }).click()
+    await expect(nav.getByRole('button', { name: 'Projects' })).toBeVisible()
+    await nav.getByRole('button', { name: 'Projects' }).click()
+    await layer.getByRole('link', { name: /^All projects/ }).click()
     await expect(page).toHaveURL(at('/projects'))
     await expect(page.getByTestId('nav-drawer-backdrop')).toHaveCount(0)
   })
@@ -63,7 +72,7 @@ test.describe('mobile 375px — the phone shell @SC-221 @SC-223', () => {
     }
   })
 
-  test('a project opens on Overview with ☰; its drawer comes from the right, and choosing a section closes it @SC-1022', async ({ page }) => {
+  test('a project opens on Overview with ☰; its menu is the Projects row’s second layer, and choosing a section closes the drawer (L16) @SC-1022', async ({ page }) => {
     await page.goto('/projects')
     await page.waitForLoadState('networkidle')
     const first = page.locator('a[href^="/projects/"]').first()
@@ -77,20 +86,30 @@ test.describe('mobile 375px — the phone shell @SC-221 @SC-223', () => {
     await expect(header).toContainText('Overview')
     const fits = await page.evaluate(() => document.scrollingElement!.scrollWidth <= window.innerWidth + 1)
     expect(fits).toBe(true)
+    // The ⋯'s last item opens the one drawer, from the left, straight on the project's menu; there is no right-hand drawer.
     await header.getByRole('button', { name: 'Actions for this screen' }).click()
     await page.getByRole('menuitem', { name: / menu ›$/ }).click()
-    const drawer = page.getByRole('dialog', { name: / menu$/ })
-    const box = await drawer.boundingBox()
-    expect((box?.x ?? 0) + (box?.width ?? 0)).toBeGreaterThanOrEqual(374)
+    const nav = page.getByRole('navigation', { name: 'Main' })
+    const drawer = nav.getByRole('navigation', { name: / menu$/ })
+    // The drawer slides in from the left: its place is read once the slide has finished.
+    await expect.poll(async () => (await nav.boundingBox())?.x ?? -1).toBe(0)
+    expect((await nav.boundingBox())?.width ?? 0).toBeLessThanOrEqual(300)
+    await expect(page.getByRole('dialog')).toHaveCount(0)
     const sections = drawer.getByRole('list', { name: /sections$/ })
     await expect(sections.getByRole('link', { name: 'Overview' })).toHaveAttribute('aria-current', 'page')
     await sections.getByRole('link', { name: 'Settings' }).click()
     await expect(page).toHaveURL(/tool=settings/)
-    await expect(drawer).toHaveCount(0)
+    await expect(page.getByTestId('nav-drawer-backdrop')).toHaveCount(0)
     await expect(header).toContainText('Settings')
-    // ☰ leaves the project through the main drawer, back to the list it sits in.
+    // ☰, then the Projects row: the project's menu again, its name ▾ Find a project in place of the layer, never a third.
     await header.getByRole('button', { name: /^Open menu/ }).click()
-    await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Projects' }).click()
+    await nav.getByRole('button', { name: 'Projects' }).click()
+    await drawer.getByRole('button', { name: /, find a project$/ }).click()
+    await expect(nav.getByRole('group', { name: 'Find a project' })).toBeVisible()
+    // A phone's rows have no pin: a project is pinned from its own page there.
+    await expect(nav.getByRole('group', { name: 'Find a project' }).getByRole('button', { name: /^(Pin|Unpin) / })).toHaveCount(0)
+    await expect(drawer).toHaveCount(0)
+    await nav.getByRole('group', { name: 'Find a project' }).getByRole('link', { name: /^All projects/ }).click()
     await expect(page).toHaveURL(at('/projects'))
   })
 })
@@ -104,10 +123,10 @@ test.describe('desktop 1280px — the shell layout @SC-224 @SC-225', () => {
     const nav = page.getByRole('navigation', { name: 'Main' })
     await expect(nav).toBeVisible()
     await expect(nav).toHaveCSS('position', 'static')
-    const library = await nav.getByRole('link', { name: 'Library' }).boundingBox()
+    const agents = await nav.getByRole('link', { name: 'Agents' }).boundingBox()
     for (const name of [/^Notifications/, /^Runs/]) {
       const b = await nav.getByTestId('sidebar-foot').getByRole('button', { name }).boundingBox()
-      expect(b?.y ?? 0).toBeGreaterThan(library?.y ?? 0)
+      expect(b?.y ?? 0).toBeGreaterThan(agents?.y ?? 0)
     }
     await expect(page.getByTestId('screen-bar')).toBeVisible()
     await expect(page.getByTestId('mobile-header')).toBeHidden()
@@ -147,8 +166,8 @@ test.describe('phone 375px — the conversation full screen, opened from the top
     const chatIcon = page.getByTestId('mobile-header').getByTestId('dock-phone-button')
     await expect(chatIcon).toBeVisible()
     await page.getByRole('button', { name: 'Open menu' }).click()
-    await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: /^Your tasks/ }).click()
-    await expect(page).toHaveURL(new RegExp(`/tasks\\?c=${id}$`))
+    await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Home' }).click()
+    await expect(page).toHaveURL(new RegExp(`/\\?c=${id}$`))
     await expect(chatIcon).toBeVisible()
     const fits = await page.evaluate(() => document.scrollingElement!.scrollWidth <= window.innerWidth + 1)
     expect(fits).toBe(true)

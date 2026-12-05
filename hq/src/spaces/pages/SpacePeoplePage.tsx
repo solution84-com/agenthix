@@ -12,7 +12,7 @@ import type { SpacePeople, SpacePerson } from '../spacePeople'
 import type { SpaceViewOf } from '../spaceView'
 import { SpaceFrame } from '../components/SpaceFrame'
 import { PersonChooser } from '../components/PersonChooser'
-import { lastAdminReason, lastAdminRefusal, peoplePageNote } from '../components/spaceWords'
+import { lastAdminReason, lastAdminRefusal, namesAnd, peoplePageNote } from '../components/spaceWords'
 
 type Act = { title: string; run: () => Promise<unknown> }
 
@@ -63,6 +63,9 @@ export function SpacePeopleBody({ view }: { view: SpaceViewOf }) {
   const { data: me } = useAuth()
   const attention = useAttention()
   const [adding, setAdding] = useState(false)
+  // Who Add someone has added since it opened, and who it is adding now: neither is offered again meanwhile.
+  const [added, setAdded] = useState<Array<{ userId: string; name: string }>>([])
+  const [pending, setPending] = useState<ReadonlySet<string>>(new Set())
   const [removing, setRemoving] = useState<SpacePerson | null>(null)
   const data = query.data as SpacePeople | undefined
   const people = data?.people ?? []
@@ -70,21 +73,30 @@ export function SpacePeopleBody({ view }: { view: SpaceViewOf }) {
   const admins = people.filter(p => p.role === 'ADMIN').length
   const leaving = !!removing && removing.userId === me?.id
 
-  const act = async ({ title, run }: Act) => {
+  const act = async ({ title, run }: Act): Promise<boolean> => {
     try {
       await run()
     } catch (err) {
       attention.show({ title, text: pressFailureWords(err), retry: () => void act({ title, run }) })
-      return
+      return false
     }
     void query.refetch()
+    return true
   }
+
+  const addPerson = async (p: { userId: string; name: string }) => {
+    setPending(s => new Set(s).add(p.userId))
+    const ok = await act({ title: `${p.name} was not added`, run: () => add({ spaceId: view.id, userId: p.userId }) })
+    setPending(s => { const next = new Set(s); next.delete(p.userId); return next })
+    if (ok) setAdded(a => [...a, { userId: p.userId, name: p.name }])
+  }
+  const openAdding = () => { setAdded([]); setAdding(true) }
 
   return (
     <>
       <p className="text-small text-text-muted">{peoplePageNote(view.name)}</p>
       {manage && (
-        <div><Button leadingIcon={<UserPlus size={14} aria-hidden />} onClick={() => setAdding(true)}>Add someone</Button></div>
+        <div><Button leadingIcon={<UserPlus size={14} aria-hidden />} onClick={openAdding}>Add someone</Button></div>
       )}
       {read.failedWithoutData
         ? read.nudge
@@ -101,11 +113,20 @@ export function SpacePeopleBody({ view }: { view: SpaceViewOf }) {
               ))}
             </ul>
           )}
-      <Modal open={adding} onClose={() => setAdding(false)} title={`Add someone to ${view.name}`}>
+      {/* It stays open for the next person; Done closes it. Who was added is said here, as the list is behind it. */}
+      <Modal
+        open={adding} onClose={() => setAdding(false)} title={`Add someone to ${view.name}`} bounded
+        footer={<div className="flex justify-end"><Button onClick={() => setAdding(false)}>Done</Button></div>}
+      >
         <p className="mb-3 text-small text-text-muted">They join as a member. {peoplePageNote(view.name)}</p>
+        {added.length > 0 && (
+          <p role="status" className="mb-3 text-small text-text-primary">
+            {namesAnd(added.map(a => a.name))} {added.length === 1 ? 'is' : 'are'} now in {view.name}.
+          </p>
+        )}
         <PersonChooser
-          leftOut={new Set(people.map(p => p.userId))}
-          onPick={p => { setAdding(false); void act({ title: `${p.name} was not added`, run: () => add({ spaceId: view.id, userId: p.userId }) }) }}
+          leftOut={new Set([...people.map(p => p.userId), ...added.map(a => a.userId), ...pending])}
+          onPick={p => void addPerson(p)}
         />
       </Modal>
       <ConfirmDialog

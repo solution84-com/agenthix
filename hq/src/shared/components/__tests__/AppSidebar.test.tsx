@@ -13,7 +13,8 @@ vi.mock('wasp/client/auth', () => ({
 }))
 
 const me = vi.hoisted(() => ({ role: 'MEMBER' }))
-vi.mock('wasp/client/operations', () => ({
+vi.mock('wasp/client/operations', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   getFeatures: 'getFeatures',
   getDemoInfo: 'getDemoInfo',
   useQuery: (q: string) => ({ data: q === 'getUserSettings' ? { role: me.role } : undefined }),
@@ -60,7 +61,7 @@ vi.mock('../../hooks/useIsMobile', () => ({ useIsMobile: () => mobile.value }))
 
 // Controllable NavDrawer mock — state is mutated per test via mockNavDrawer
 const mockCloseDrawer = vi.fn()
-const mockNavDrawer = { open: false, openDrawer: vi.fn(), closeDrawer: mockCloseDrawer, toggleDrawer: vi.fn() }
+const mockNavDrawer = { open: false, openDrawer: vi.fn(), closeDrawer: mockCloseDrawer, toggleDrawer: vi.fn(), layer: null as string | null, setLayer: vi.fn() }
 
 vi.mock('../../context/NavDrawerContext', () => ({
   useNavDrawer: () => mockNavDrawer,
@@ -72,7 +73,7 @@ import { AppSidebar } from '../AppSidebar'
 
 // --- Helpers ---
 
-const PLACES = ['Home', 'Chat', 'Spaces', 'Projects', 'Boards', 'Your tasks', 'Your artefacts', 'Workspaces', 'Routines', 'Workrooms', 'Agents', 'Library']
+const PLACES = ['Home', 'Chat', 'Spaces', 'Projects', 'Boards', 'Your tasks', 'Your artefacts', 'Workspaces', 'Routines', 'Workrooms', 'Agents']
 
 function renderSidebar(props: Partial<React.ComponentProps<typeof AppSidebar>> = {}, path = '/') {
   return render(
@@ -115,11 +116,22 @@ describe('the phone: the main drawer @SC-220', () => {
     expect(mockCloseDrawer).toHaveBeenCalled()
   })
 
-  it('lists the twelve places as rows in three groups, the organisation with ✕ first, and Notifications, Runs and you in the foot', () => {
+  it('opens a place’s panel as the second layer from its row, without closing', () => {
     mobile.value = true
     mockNavDrawer.open = true
     renderSidebar()
-    expect(placeLabels().filter((l) => l !== 'Voice lab' && l !== 'Voice playground')).toEqual(PLACES)
+    fireEvent.click(within(nav()).getByRole('button', { name: 'Projects' }))
+    expect(mockNavDrawer.setLayer).toHaveBeenCalledWith('projects')
+    expect(mockCloseDrawer).not.toHaveBeenCalled()
+  })
+
+  it('lists the places as rows in three groups, the organisation with ✕ first, and Notifications, Runs and you in the foot', () => {
+    mobile.value = true
+    mockNavDrawer.open = true
+    renderSidebar()
+    // A place with a panel is a row that opens its panel as the drawer's second layer (L14); the others are links.
+    const rows = [...nav().querySelectorAll('a, button')].map((e) => e.textContent ?? '').filter((t) => PLACES.includes(t))
+    expect(rows).toEqual(PLACES)
     expect(screen.getAllByTestId('places-divider').length).toBeGreaterThanOrEqual(2)
     expect(screen.getByTestId('org').textContent).toBe('row')
     const foot = screen.getByTestId('sidebar-foot')
@@ -136,7 +148,7 @@ describe('the phone: the main drawer @SC-220', () => {
     expect(nav().className.split(' ')).toContain('w-[300px]')
   })
 
-  it('is never a place’s menu, even inside one', () => {
+  it('opens on the places, even inside a place (L14)', () => {
     mobile.value = true
     renderSidebar({ placeNav: { kind: 'project', id: 'p1', name: 'Agenthix', homePath: '/projects/AGX', avatarUrl: null, current: 'overview', sections: [] } })
     expect(within(nav()).getByText('Home')).toBeTruthy()
@@ -149,22 +161,24 @@ describe('the rail @SC-011 @SC-150', () => {
     renderSidebar()
     expect(placeLabels().filter((l) => l !== 'Voice lab' && l !== 'Voice playground')).toEqual(PLACES)
     const order = [...nav().querySelectorAll('a, [data-testid="places-divider"]')].map((e) => e.getAttribute('aria-label') ?? 'divider')
-    expect(order.slice(0, order.indexOf('Library') + 1)).toEqual(['Home', 'Chat', 'Spaces', 'divider', 'Projects', 'Boards', 'Your tasks', 'Your artefacts', 'Workspaces', 'Routines', 'Workrooms', 'divider', 'Agents', 'Library'])
+    expect(order.slice(0, order.indexOf('Agents') + 1)).toEqual(['Home', 'Chat', 'Spaces', 'divider', 'Projects', 'Boards', 'Your tasks', 'Your artefacts', 'Workspaces', 'Routines', 'Workrooms', 'divider', 'Agents'])
     expect(screen.getByRole('link', { name: 'Your tasks' }).getAttribute('href')).toBe('/tasks')
     expect(screen.queryByText('You')).toBeNull()
     expect(screen.getByRole('link', { name: 'Spaces' }).textContent).toBe('')
     expect(screen.getByRole('link', { name: 'Chat' }).getAttribute('href')).toBe('/chat')
-    expect(screen.getByRole('link', { name: 'Library' }).getAttribute('href')).toBe('/library')
+    expect(screen.getByRole('link', { name: 'Your artefacts' }).getAttribute('href')).toBe('/artefacts')
+    // Library left the rail for a card on the organisation page (L1).
+    expect(screen.queryByRole('link', { name: 'Library' })).toBeNull()
     expect(['Boards', 'Workspaces', 'Routines'].map((n) => screen.getByRole('link', { name: n }).getAttribute('href'))).toEqual(['/boards', '/workspaces', '/routines'])
     expect(screen.getByTestId('org').textContent).toBe('picture')
   })
 
   it('shows a place’s name as a tooltip on hover and on keyboard focus, and keeps it as the link’s name', () => {
     renderSidebar()
-    const link = screen.getByRole('link', { name: 'Projects' })
+    const link = screen.getByRole('link', { name: 'Chat' })
     expect(link.getAttribute('title')).toBeNull()
     fireEvent.mouseEnter(link)
-    expect(screen.getByTestId('tooltip').textContent).toBe('Projects')
+    expect(screen.getByTestId('tooltip').textContent).toBe('Chat')
     fireEvent.mouseLeave(link)
     expect(screen.queryByTestId('tooltip')).toBeNull()
     fireEvent.focus(screen.getByRole('link', { name: 'Agents' }))
@@ -173,7 +187,7 @@ describe('the rail @SC-011 @SC-150', () => {
 
   it('is 56 px wide, and the phone’s drawer keeps the labels', () => {
     renderSidebar()
-    expect(nav().className).toContain('lg:w-14')
+    expect(nav().className.split(' ')).toContain('w-14')
     expect(nav().className).not.toContain('72px')
   })
 
@@ -195,16 +209,19 @@ describe('the rail @SC-011 @SC-150', () => {
     const order = [...foot.querySelectorAll('a, [data-testid="panel-buttons"], button')].map((e) => e.getAttribute('aria-label') ?? e.getAttribute('data-testid'))
     expect(order).toEqual(['Manage', 'panel-buttons', 'testuser, account menu'])
     expect(within(foot).getByRole('link', { name: 'Manage' }).getAttribute('href')).toBe('/admin')
-    // The divider is the foot's top edge, so Library sits above it and Manage below.
-    expect(foot.contains(screen.getByRole('link', { name: 'Library' }))).toBe(false)
+    // The divider is the foot's top edge, so the places sit above it and Manage below.
+    expect(foot.contains(screen.getByRole('link', { name: 'Agents' }))).toBe(false)
   })
 
-  it('marks the place you are on: Library on the old Skills address, Projects only on its list, Spaces on Your space and on a space', () => {
+  it('marks the place you are on: no icon on the Library or Organisation pages, Projects in a project (its panel’s place, L4), Spaces on Your space and on a space', () => {
     const { unmount } = renderSidebar({}, '/skills')
-    expect(screen.getByRole('link', { name: 'Library' }).getAttribute('aria-current')).toBe('page')
+    expect(screen.queryByRole('link', { current: 'page' })).toBeNull()
     unmount()
+    const org = renderSidebar({}, '/org')
+    expect(screen.queryByRole('link', { current: 'page' })).toBeNull()
+    org.unmount()
     const second = renderSidebar({}, '/projects/AGX')
-    expect(screen.getByRole('link', { name: 'Projects' }).getAttribute('aria-current')).toBeNull()
+    expect(screen.getByRole('link', { name: 'Projects' }).getAttribute('aria-current')).toBe('page')
     second.unmount()
     // A project's own boards are its tool, not the rail's Boards.
     const third = renderSidebar({}, '/projects/AGX/boards/b1')
@@ -239,8 +256,26 @@ describe('the rail @SC-011 @SC-150', () => {
     expect(within(nav()).queryAllByRole('link').filter((a) => a.getAttribute('aria-current') === 'page')).toEqual([])
   })
 
-  it('opens no place menu outside a place', () => {
-    renderSidebar()
+  it('a browser that has chosen no place shows no panel outside a place, docked or not (the rail at rest)', () => {
+    const { unmount } = renderSidebar({}, '/runs')
     expect(screen.queryByTestId('place-menu')).toBeNull()
+    expect(screen.getByRole('link', { name: 'Projects' }).getAttribute('aria-current')).toBeNull()
+    unmount()
+    renderSidebar({}, '/')
+    expect(screen.queryByTestId('place-menu')).toBeNull()
+  })
+
+  it('once a place is chosen, its panel follows the person onto a page without one (R2), but never onto Home or Chat (P1)', () => {
+    renderSidebar({}, '/')
+    fireEvent.click(screen.getByRole('link', { name: 'Projects' }))
+    expect(screen.getByTestId('place-menu').getAttribute('aria-label')).toBe('Projects menu')
+    fireEvent.click(screen.getByRole('link', { name: 'Agents' }))
+    expect(screen.getByTestId('place-menu').getAttribute('aria-label')).toBe('Projects menu')
+    fireEvent.click(screen.getByRole('link', { name: 'Home' }))
+    expect(screen.queryByTestId('place-menu')).toBeNull()
+    expect(screen.getByRole('link', { name: 'Home' }).getAttribute('aria-current')).toBe('page')
+    fireEvent.click(screen.getByRole('link', { name: 'Agents' }))
+    expect(screen.getByTestId('place-menu').getAttribute('aria-label')).toBe('Projects menu')
+    localStorage.clear()
   })
 })

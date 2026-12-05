@@ -9,7 +9,7 @@ Nobody joins an organisation's **HQ** without an invitation. HQ is your organisa
 
 ## Make an invitation
 
-1. From the menu behind your name at the foot of the side bar, select **Manage**, then **People and invitations**. The screen lists everyone in the organisation.
+1. From the menu behind your name at the foot of the rail, select **Manage**, then **People and invitations**. The screen lists everyone in the organisation.
 2. Select **Invite**.
 3. In **Who it's for**, type a name, so you can tell invitations apart. It is optional.
 4. Choose their **Organisation role**:

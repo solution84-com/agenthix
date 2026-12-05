@@ -12,6 +12,7 @@ These pages take you from nothing to an agent finishing a task, in order:
 3. [Set up your HQ](setup-hq.md): your account, your organisation, and the AI your agents use, now or later.
 4. [Your first conversation](first-conversation.md) with an agent.
 5. [Your first task](first-task.md): a project, a task, and an agent doing it.
+6. [Find your way around HQ](find-your-way.md): the rail, the panel beside it, the keyboard, the organisation's page and the phone's menu.
 
 If someone else installed Agenthix and invited you, start with [Joining by invitation](joining-by-invitation.md).
 

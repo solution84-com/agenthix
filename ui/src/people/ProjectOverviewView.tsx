@@ -20,6 +20,8 @@ export interface ProjectOverviewActions {
 
 export interface ProjectOverviewViewProps {
   preview: ProjectPreviewData
+  /** The project's pin, right of its title: where the project shown is pinned from. */
+  titlePin?: ReactNode
   now: Date
   renderPersonAvatar: RenderPersonAvatar
   renderAgentAvatar: RenderAgentAvatar
@@ -229,7 +231,10 @@ export function ProjectOverviewView(p: ProjectOverviewViewProps) {
     <div className="w-full px-4 py-5 lg:px-6" data-testid="project-overview">
       <div className="flex flex-wrap items-start gap-3">
         <div className="min-w-0 flex-1">
-          <h1 className="text-h2 font-medium text-text-primary">{project.name}</h1>
+          <div className="flex min-w-0 items-center gap-1">
+            <h1 className="min-w-0 break-words text-h2 font-medium text-text-primary">{project.name}</h1>
+            {p.titlePin}
+          </div>
           {project.description ? (
             <p className="mt-0.5 text-body text-text-secondary">{project.description}</p>
           ) : (

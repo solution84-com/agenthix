@@ -13,6 +13,8 @@ import { useSiteRead } from '../../shared/siteRead'
 import { useViewSize } from '../hooks/useViewSize'
 import { byRecent, noteOpened, recentWorkspaces } from '../viewAddress'
 import { pressFailureWords } from '../../shared/failureWords'
+import { PinButton } from '../../pins/components/PinButton'
+import { useRecordOpen } from '../../navigation/useRecordOpen'
 
 /**
  * A workspace opened in the app's frame (live preview spec, part 1): HQ's rail on the left, without the project's
@@ -49,7 +51,9 @@ function WorkspaceViewScreen({ workspaceId }: { workspaceId: string }) {
   const owner = ws ? { ownerType: ws.ownerType as 'project' | 'user', ownerId: ws.ownerId } : { ownerType: 'user' as const, ownerId: '' }
   const { workspaces } = useWorkspaces(owner)
 
+  // The view's own switcher orders by this browser's opens; Recent in the panel and the pin are HQ's (navigation L12, L13).
   useEffect(() => { if (userId) noteOpened(window.localStorage, userId, workspaceId) }, [userId, workspaceId])
+  useRecordOpen('WORKSPACE', ws?.id)
   const place = useMemo(() => (ws ? chatPlaceOf(ws) : null), [ws])
   const switcher = useMemo(
     () => (userId ? byRecent(workspaces ?? [], recentWorkspaces(window.localStorage, userId)) : workspaces ?? []).map(w => ({ id: w.id, name: w.name })),
@@ -77,6 +81,7 @@ function WorkspaceViewScreen({ workspaceId }: { workspaceId: string }) {
         workspace={{ id: ws.id, name: ws.name, ownerType: owner.ownerType, ownerId: ws.ownerId }}
         view={view} userId={userId} back={placeOf(ws)} place={place} workspaces={switcher}
         refetchBranches={() => { void branches.refetch() }}
+        pin={<PinButton kind="WORKSPACE" itemId={ws.id} says={{ pin: `Pin ${ws.name}`, unpin: `Unpin ${ws.name}` }} />}
       />
       </WorkspaceEventContext.Provider>
     </WorkspaceChangesContext.Provider>

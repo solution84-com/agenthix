@@ -9,7 +9,11 @@ export interface PhoneAction {
   danger?: boolean
   /** Known in advance not to work: the row is greyed, and this says why. */
   disabledWhy?: string
+  /** An icon before the label, by name (kept through publishing): the pin, or the crossed-out pin. */
+  icon?: PhoneActionIcon
 }
+
+export type PhoneActionIcon = 'pin' | 'unpin'
 
 interface PhoneActionsSlot {
   set: (id: string, actions: PhoneAction[] | null) => void
@@ -68,11 +72,11 @@ export function usePhoneActions(actions: PhoneAction[] | null | undefined): bool
   const latest = useRef(actions)
   latest.current = actions
   // Republished only when what the rows say changes; a choice always calls the screen's latest handler.
-  const key = JSON.stringify((actions ?? []).map(({ label, hint, danger, disabledWhy }) => [label, hint, danger, disabledWhy]))
+  const key = JSON.stringify((actions ?? []).map(({ label, hint, danger, disabledWhy, icon }) => [label, hint, danger, disabledWhy, icon]))
   useLayoutEffect(() => {
     if (!slot) return
-    const rows: PhoneAction[] = (JSON.parse(key) as [string, string | null, boolean | null, string | null][]).map(([label, hint, danger, disabledWhy], i) => ({
-      label, hint: hint ?? undefined, danger: danger ?? undefined, disabledWhy: disabledWhy ?? undefined,
+    const rows: PhoneAction[] = (JSON.parse(key) as [string, string | null, boolean | null, string | null, PhoneActionIcon | null][]).map(([label, hint, danger, disabledWhy, icon], i) => ({
+      label, hint: hint ?? undefined, danger: danger ?? undefined, disabledWhy: disabledWhy ?? undefined, icon: icon ?? undefined,
       onSelect: () => latest.current?.[i]?.onSelect(),
     }))
     slot.set(id, rows)

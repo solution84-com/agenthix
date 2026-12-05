@@ -3,9 +3,10 @@
  * the runs on your behalf — and **the organisation's** — every run — shown to
  * every member on the agent's place; **a project's** — every run in it — to its
  * members; and the organisation's **by project** to organisation admins, on
- * Organisation › Agents. One run counts in each. A private project the admin is
- * not on is never named there: all of them are summed into one line,
- * `privateProjects`, as people's own spaces are into `ownSpaces`.
+ * Organisation › Agents. One run counts in each. A project the admin cannot see
+ * (private, or open only to a space they are not in) is never named there: all
+ * of them are summed into one line, `privateProjects`, as people's own spaces
+ * are into `ownSpaces`. One open to them that they have not joined is named.
  *
  * Every site is asked once for the period's sums by session (`run.usage`), and
  * each session is resolved to its person and project from hq's own records
@@ -16,7 +17,7 @@ import type { GetAgentUsage } from 'wasp/server/operations'
 import { HttpError, prisma } from 'wasp/server'
 import type { SiteSilence } from '@agenthix/core'
 import { requireProjectVisible } from '../projects/resourceEntitlement'
-import { entitledProjectsFilter } from '../projects/membership'
+import { visibleProjectsFilter } from '../projects/membership'
 import { readRunUsage } from '../sessions/runUsageRead'
 import { usageTotals, addTotals, emptyTotals, type UsageSession, type UsageTotals, type UsageBreakdown } from './usageTotals'
 
@@ -25,7 +26,7 @@ type ProjectRow = { id: string; key: string; name: string }
 /** The admin's view by project: those they can see named, the rest summed into one line. */
 async function byProjectFor(userId: string, byProject: UsageBreakdown['byProject'], projects: ProjectRow[]) {
   const visible = new Set((await prisma.project.findMany({
-    where: { id: { in: [...byProject.keys()] }, ...entitledProjectsFilter(userId) },
+    where: { id: { in: [...byProject.keys()] }, ...visibleProjectsFilter(userId) },
     select: { id: true },
   })).map(p => p.id))
   const projectById = new Map(projects.map(p => [p.id, p]))
@@ -55,7 +56,7 @@ export type AgentUsageView = {
   project: UsageTotals | null
   /** Organisation admins only, and only the projects they can see; null for anyone else. */
   byProject: Array<{ project: { id: string; key: string; name: string }; usage: UsageTotals }> | null
-  /** Runs in private projects the organisation admin is not on, together and unnamed; null for anyone else. */
+  /** Runs in projects the organisation admin cannot see, together and unnamed; null for anyone else. */
   privateProjects: UsageTotals | null
   /** Runs in people's own spaces together, for organisation admins; null for anyone else. */
   ownSpaces: UsageTotals | null

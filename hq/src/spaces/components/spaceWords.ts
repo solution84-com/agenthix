@@ -63,9 +63,13 @@ export function lastAdminRefusal(spaceName: string): string {
   return `${lastAdminReason(spaceName)} Nothing was changed.`
 }
 
-/** N15: what an empty Projects says, to its admins and to everyone else. */
-export function noProjectsWords(o: { isAdmin: boolean; admins: readonly Named[] }): string {
-  return o.isAdmin ? 'No projects here yet.' : `Nothing here you can see yet. ${askAdmins(o.admins)}`
+/**
+ * N15: what an empty Projects says, to its admins and to everyone else. `askedAbove` when the page already says whom to
+ * ask (N12's landing line), so it is said once.
+ */
+export function noProjectsWords(o: { isAdmin: boolean; admins: readonly Named[]; askedAbove?: boolean }): string {
+  if (o.isAdmin) return 'No projects here yet.'
+  return o.askedAbove ? 'Nothing here you can see yet.' : `Nothing here you can see yet. ${askAdmins(o.admins)}`
 }
 
 const DAY: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }

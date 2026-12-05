@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { File, FileImage, Folder } from 'lucide-react'
 import { BUTTON_PRIMARY, BUTTON_SECONDARY } from '../primitives/buttonStyles'
 import { CARD_CLICKABLE, CONTROL_HEIGHT, FOCUS_RING_INSET, ROW_CHOSEN, ROW_ITEM } from '../primitives/controlStyles'
+import { GroupHeading } from '../primitives/GroupHeading'
 import { PanelHeaderContent, ViewHeaderRow } from '../primitives/ViewHeaderSlot'
 import { kindLabel } from './fileListing'
 
@@ -33,10 +34,10 @@ export function FilesQuietLine({ children, role }: { children: ReactNode; role?:
 
 export function FilesGroupHeading({ children, count }: { children: ReactNode; count?: number }) {
   return (
-    <h4 className="flex items-center gap-2 px-4 pb-1 pt-4 text-micro font-medium uppercase tracking-wide text-text-muted">
+    <GroupHeading as="h4" className="flex items-center gap-2 px-4 pb-1 pt-4">
       {children}
       {count !== undefined && <span className="rounded-full bg-surface-2 px-1.5 text-text-secondary">{count}</span>}
-    </h4>
+    </GroupHeading>
   )
 }
 

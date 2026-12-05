@@ -15,8 +15,8 @@ vi.mock('../useConversationInbox', async () => (await import('./dockFakes')).inb
 vi.mock('../useMarkShownRead', async () => (await import('./dockFakes')).markModule)
 vi.mock('../pinnedPlaces', async (orig) => (await import('./dockFakes')).pinnedModule(await orig()))
 vi.mock('../../shared/components/AppSidebar', () => ({
-  AppSidebar: ({ menuIcons }: { menuIcons: boolean }) => (
-    <nav data-testid="sidebar" data-collapsed={String(menuIcons)} />
+  AppSidebar: ({ wide }: { wide: boolean }) => (
+    <nav data-testid="sidebar" data-wide={String(wide)} />
   ),
 }))
 vi.mock('../../shared/layouts/MobileHeader', () => ({ MobileHeader: () => null }))
@@ -98,18 +98,18 @@ afterEach(() => {
 })
 
 describe('which form shows at each width', () => {
-  it('wide: docked beside the canvas, a place’s menu at full width @SC-1038', () => {
+  it('wide: docked beside the canvas, and a panel may be kept open beside the rail @SC-1038', () => {
     resizeTo(WIDE)
     renderDataRouter('/projects?c=c1')
     expect(dock().getAttribute('data-width')).toBe('wide')
     expect(dock().className).not.toContain('fixed')
-    expect(sidebar().getAttribute('data-collapsed')).toBe('false')
+    expect(sidebar().getAttribute('data-wide')).toBe('true')
   })
 
-  it('medium: a place’s menu as icons, the panel sliding over the canvas, minimised to its bar and back @SC-1038', async () => {
+  it('medium: panels only float, the dock sliding over the canvas, minimised to its bar and back @SC-1038', async () => {
     resizeTo(MEDIUM)
     const { here } = renderDataRouter('/projects?c=c1')
-    expect(sidebar().getAttribute('data-collapsed')).toBe('true')
+    expect(sidebar().getAttribute('data-wide')).toBe('false')
     expect(dock().getAttribute('data-width')).toBe('medium')
     expect(dock().className).toContain('fixed')
     fireEvent.click(screen.getByRole('button', { name: 'Conversation menu' }))

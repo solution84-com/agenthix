@@ -1,17 +1,22 @@
-import { useEffect, useMemo, useState } from 'react'
-import { useLocation } from 'react-router'
+import { useMemo } from 'react'
 import { BackButton, MenuButton, TopBar, TopBarTitle } from '../../shared/layouts/TopBar'
-import { ProjectDrawer } from '../../shared/components/sidebar/ProjectDrawer'
-import type { PlaceNav } from '../../shared/layouts/placeNavTypes'
+import { useNavDrawer } from '../../shared/context/NavDrawerContext'
+import { AGENTS_LAYER } from '../../shared/components/slot/phoneLayers'
+import type { PlaceNav, PlaceNavKind } from '../../shared/layouts/placeNavTypes'
 import type { PhoneAction } from '../../shared/layouts/phoneActions'
 import type { PlaceDrill } from '../placeCrumb'
 import { spaceSectionLabel } from '../../shared/components/sidebar/spaceNav'
+
+/** The drawer's second layer a place's menu is in: a project's in Projects, a space's in Spaces, an agent's in Agents. */
+export function drawerLayerOf(kind: PlaceNavKind): string {
+  return kind === 'project' ? 'projects' : kind === 'agent' ? AGENTS_LAYER : 'spaces'
+}
 
 /**
  * Below `lg`, inside a place: on a project's or your space's section ☰ (the app's menu), and ‹ Back on a view opened
  * inside a section (a task, a run, a routine) or on an agent's page; the section's name with the place's under it, then
  * the chat and the ⋯. Under the title, the place's name (on a view inside a section, then the section's). The section's add (New task) is the ⋯'s first item, and its last opens
- * the place's menu as a drawer from the right.
+ * the one drawer straight on the place's menu, its second layer (L16), which is the only way to it where ‹ Back leads.
  */
 export function PlaceDrillMobileHeader({ nav, backHref, title, add }: {
   nav: PlaceNav
@@ -22,9 +27,7 @@ export function PlaceDrillMobileHeader({ nav, backHref, title, add }: {
   /** The section's add (New task), the first of the ⋯'s actions rather than a button in the content. */
   add?: PlaceDrill['add']
 }) {
-  const [open, setOpen] = useState(false)
-  const { pathname, search } = useLocation()
-  useEffect(() => { setOpen(false) }, [pathname, search])
+  const { openDrawer } = useNavDrawer()
 
   // A space's menu still being read has no rows yet: its section is named from the address.
   const section = nav.sections.find((s) => s.id === nav.current)?.label
@@ -33,11 +36,8 @@ export function PlaceDrillMobileHeader({ nav, backHref, title, add }: {
   const actions = useMemo<PhoneAction[]>(() => (add ? [{ label: add.label, onSelect: add.onClick }] : []), [add])
 
   return (
-    <>
-      <TopBar leading={leading} actions={actions} placeMenu={{ name: nav.name, onOpen: () => setOpen(true) }}>
-        <TopBarTitle title={title ?? section} under={title ? `${nav.name} · ${section}` : nav.name} />
-      </TopBar>
-      {open && <ProjectDrawer nav={nav} onClose={() => setOpen(false)} />}
-    </>
+    <TopBar leading={leading} actions={actions} placeMenu={{ name: nav.name, onOpen: () => openDrawer(drawerLayerOf(nav.kind)) }}>
+      <TopBarTitle title={title ?? section} under={title ? `${nav.name} · ${section}` : nav.name} />
+    </TopBar>
   )
 }

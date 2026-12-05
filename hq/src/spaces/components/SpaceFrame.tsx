@@ -5,6 +5,7 @@ import { Nudge, isFinal, useBackgroundRead } from '@agenthix/ui/attention'
 import { AppLayout } from '../../shared/layouts/AppLayout'
 import type { Breadcrumb } from '../../shared/layouts/ScreenBar'
 import { PinButton } from '../../pins/components/PinButton'
+import { useRecordOpen } from '../../navigation/useRecordOpen'
 import { ALL_SPACES_HREF, YOUR_SPACE_HREF, spaceHref } from '../../shared/components/sidebar/spaceNav'
 import type { SpaceSection, SpaceViewOf } from '../spaceView'
 
@@ -76,23 +77,26 @@ export function SpaceFrame({ spaceKey, section, action, children }: {
   const { view, read, notFound } = useSpaceView(spaceKey)
   const navigate = useNavigate()
   const [held, setHeld] = useState(false)
+  // A team space's open goes to HQ, the switchers' Recent (navigation L13); Your space is never recent.
+  useRecordOpen('SPACE', view?.kind === 'TEAM' ? view.id : undefined)
   if (view && view.kind === 'PERSON' && spaceKey !== null) return <Navigate to={spaceHref(view, section)} replace />
   if (view && !view.sections.includes(section) && !held) return <Navigate to={spaceHref(view, 'overview')} replace />
 
   const title = view ? (view.kind === 'PERSON' ? 'Your space' : view.name) : undefined
-  // A team space's pin, whatever the viewer's standing, so one found through All spaces can be pinned (N6). Your space
-  // is always pinned and has none.
+  // A team space's pin, right of its title, whatever the viewer's standing, so one found through All spaces can be pinned
+  // (N6a); on a phone the only place it is pinned from. Your space is always pinned and has none.
   const pin = view?.kind === 'TEAM'
     ? <PinButton kind="SPACE" itemId={view.id} says={{ pin: `Pin ${view.name}`, unpin: `Unpin ${view.name}` }} />
-    : null
+    : undefined
   const pageAction = view && action ? action(view) : null
   return (
     <HoldPage.Provider value={setHeld}>
       <AppLayout
         breadcrumbs={crumbsOf(spaceKey, view, section, read.failedWithoutData)}
         title={title}
+        titlePin={pin}
         subtitle={view && section !== 'overview' ? SECTION_LABEL[section] : undefined}
-        action={pin || pageAction ? <>{pin}{pageAction}</> : undefined}
+        action={pageAction ?? undefined}
       >
         {view
           ? <div className="space-y-6 px-4 py-6 lg:px-8">{read.nudge}{children(view)}</div>

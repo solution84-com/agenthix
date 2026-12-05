@@ -30,6 +30,7 @@ import { ProjectRunControls } from './ProjectRunControls'
 import { PERSONAL_SECTION_ORDER, projectPlaceKind, type ProjectPlaceKind } from './placeKind'
 import { projectFacts } from './projectPlaceFacts'
 import { ClosedBanner } from '../screen/ClosingProject'
+import { RecordWorkroomOpen, useRecordProjectOpen } from './recordPlaceOpen'
 import { useProjectSpace, type ProjectSpaceRef } from '../screen/useProjectSpace'
 import { whenLine } from '../screen/projectDays'
 
@@ -108,7 +109,7 @@ export function projectTools(project: ProjectPlaceData, extra: {
         id: 'workroom', label: 'Workroom', count: runs, tone: runs ? 'live' as const : undefined,
         render: () => <WorkroomTool projectId={project.id} projectKey={project.key} projectName={project.name} isProjectAdmin={extra.isProjectAdmin} />,
       }]),
-      { id: 'runs', label: 'Runs', count: personal ? runs : undefined, tone: personal && runs ? 'live' : undefined, render: () => <ProjectRunsTool projectKey={project.key} personal={personal} /> },
+      { id: 'runs', label: 'Runs', count: personal ? runs : undefined, tone: personal && runs ? 'live' : undefined, render: () => <>{space && <RecordWorkroomOpen projectId={project.id} />}<ProjectRunsTool projectKey={project.key} personal={personal} /></> },
       {
         id: 'routines', label: 'Routines',
         render: () => (space
@@ -189,6 +190,7 @@ export function useProjectPlace(key: string | undefined) {
   } : undefined)
   const github = useGitHubTool(kind === 'shared' ? project : undefined)
   const { space: projectSpace } = useProjectSpace(projectId)
+  useRecordProjectOpen(project)
 
   if (!project || !kind) return { project, place: undefined, isLoading, error }
 

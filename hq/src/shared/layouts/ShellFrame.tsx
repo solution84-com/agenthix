@@ -1,8 +1,8 @@
-import { type ReactNode, useEffect } from 'react'
+import { type ReactNode, useEffect, useRef } from 'react'
 import { useLocation } from 'react-router'
 import { AppSidebar } from '../components/AppSidebar'
 import { useNavDrawer } from '../context/NavDrawerContext'
-import { useProjectMenuHidden } from './useProjectMenuHidden'
+import { useDockWidth } from '../../dock/useDockWidth'
 import { ScreenBar, documentTitle, type Breadcrumb } from './ScreenBar'
 import { MobileHeader } from './MobileHeader'
 import { ShellPanelHost } from './ShellPanelHost'
@@ -28,9 +28,7 @@ interface ShellFrameProps {
   dock?: ReactNode
   /** The conversation is expanded over the screen: the screen stays mounted, out of sight, beside the navigation. */
   screenHidden?: boolean
-  /** A medium window (spec §12): a place's menu shows as icons. */
-  navIcons?: boolean
-  /** The place the screen is in: its menu opens beside the rail. */
+  /** The place the screen is in: the panel slot shows its panel (navigation spec R2). */
   placeNav?: PlaceNav | null
   /** The screen draws its own top bar in place of the screen bar (the workspace view); everything else of the frame stays. */
   ownBar?: boolean
@@ -41,17 +39,18 @@ interface ShellFrameProps {
 }
 
 /**
- * The frame every screen shares: the rail on the left (with a place's menu beside it), then the
+ * The frame every screen shares: the rail on the left (with the panel slot beside it), then the
  * screen — its bar, then its content — and on the right the docked conversation.
- * The Notifications and Runs panels open against the rail, over the project menu and the screen. On a narrow window the frame
+ * The Notifications and Runs panels open against the rail, over the panel slot and the screen. On a narrow window the frame
  * stacks, so the conversation's pill sits below the screen.
  *
  * Unframed, the two wrappers stay (as `display: contents`) and the frame's parts are
  * left out, so the children keep their place and are never remounted when a page
  * starts or stops showing the shell.
  */
-export function ShellFrame({ children, framed, breadcrumbs, screenBarRight, mobileHeader, dock, screenHidden = false, navIcons = false, placeNav = null, ownBar = false, frameLine = null, frameLineLink = null }: ShellFrameProps) {
-  const [menuHidden, toggleMenu] = useProjectMenuHidden()
+export function ShellFrame({ children, framed, breadcrumbs, screenBarRight, mobileHeader, dock, screenHidden = false, placeNav = null, ownBar = false, frameLine = null, frameLineLink = null }: ShellFrameProps) {
+  const wide = useDockWidth() === 'wide'
+  const screenColumn = useRef<HTMLDivElement>(null)
   const { open, closeDrawer } = useNavDrawer()
   const { pathname } = useLocation()
   // The admin area is a second frame: its own menu for the navigation, the page behind a role check, and no docked
@@ -73,7 +72,8 @@ export function ShellFrame({ children, framed, breadcrumbs, screenBarRight, mobi
   const mobileTitle = breadcrumbs.length ? breadcrumbs[breadcrumbs.length - 1].label : BRANDING.displayName
 
   const mainNav = (
-    <AppSidebar placeNav={inAdmin ? null : placeNav} menuHidden={menuHidden} onToggleMenu={toggleMenu} menuIcons={navIcons} />
+    // The admin area has its own frame, and the full-screen workspace view (`ownBar`) keeps the page's whole width: no slot.
+    <AppSidebar placeNav={inAdmin ? null : placeNav} wide={wide} screenColumn={screenColumn} noSlot={inAdmin || ownBar} />
   )
 
   return (
@@ -90,11 +90,12 @@ export function ShellFrame({ children, framed, breadcrumbs, screenBarRight, mobi
         {drawn && (inAdmin ? <AdminSidebar fallback={mainNav} /> : mainNav)}
 
         <div
+          ref={screenColumn}
           data-testid="shell-screen"
           className={drawn ? `relative flex-col flex-1 min-w-0 min-h-0 overflow-hidden bg-surface-1 ${screenHidden && !inAdmin ? 'hidden' : 'flex'}` : 'contents'}
         >
           {drawn && (mobileHeader ?? <MobileHeader title={mobileTitle} />)}
-          {drawn && !(ownBar && !inAdmin) && <ScreenBar breadcrumbs={breadcrumbs} right={screenBarRight} placeNav={inAdmin ? null : placeNav} menuHidden={menuHidden} onShowMenu={toggleMenu} />}
+          {drawn && !(ownBar && !inAdmin) && <ScreenBar breadcrumbs={breadcrumbs} right={screenBarRight} placeNav={inAdmin ? null : placeNav} />}
           {drawn && <VoiceBar />}
           {/* The frame line, under the bar and the call bar: its own row while it shows (none otherwise), so it never covers a control. */}
           {drawn && frameLine && <div data-testid="frame-line-row" className="shrink-0"><FrameLine link={frameLineLink}>{frameLine}</FrameLine></div>}
@@ -110,7 +111,7 @@ export function ShellFrame({ children, framed, breadcrumbs, screenBarRight, mobi
           </div>
           {inAdmin && <ShellPanelHost />}
         </div>
-        {/* Against the rail, over the project menu (the Runs panel design), so outside the screen. */}
+        {/* Against the rail, over the panel slot (the Runs panel design), so outside the screen. */}
         {framed && !inAdmin && !screenHidden && <ShellPanelHost againstRail />}
         <div className={inAdmin ? 'hidden' : 'contents'}>{dock}</div>
       </div>

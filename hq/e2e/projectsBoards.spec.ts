@@ -90,7 +90,9 @@ test.describe('Boards and Workspaces are rail places of their own @SC-166', () =
     await nav(page).getByRole('link', { name: 'Routines' }).click()
     await expect(page.getByRole('heading', { level: 1, name: 'Routines' })).toBeVisible()
     // Routines across projects: searched and narrowed by project once there is one; empty, it says how to make one.
-    await expect(page.getByRole('searchbox', { name: 'Search routines' }).or(page.getByText(/^No routines yet/))).toBeVisible()
+    // The page's own words, not the Routines panel's beside it, which says the same when empty.
+    const screen = page.getByTestId('shell-screen')
+    await expect(screen.getByRole('searchbox', { name: 'Search routines' }).or(screen.getByText(/^No routines yet/))).toBeVisible()
   })
 })
 
@@ -100,12 +102,14 @@ test.describe('the Boards page\'s filter and search @SC-166', () => {
   test('lists each project\'s built-in boards and narrows by name', async ({ page }) => {
     await signIn(page, ADMIN)
     await page.goto('/boards')
+    // The page's list, not the Boards panel beside it, which lists the same boards by space.
+    const list = page.getByTestId('shell-screen')
     await expect(page.getByRole('button', { name: /^Archived/ })).toHaveCount(0)
-    await expect(page.getByRole('link', { name: /Task state/ }).first()).toBeVisible()
+    await expect(list.getByRole('link', { name: /Task state/ }).first()).toBeVisible()
     const search = page.getByRole('searchbox', { name: 'Search boards' })
     await search.fill('execution')
-    await expect(page.getByRole('link', { name: /Task state/ })).toHaveCount(0)
-    await expect(page.getByRole('link', { name: /Execution/ }).first()).toBeVisible()
+    await expect(list.getByRole('link', { name: /Task state/ })).toHaveCount(0)
+    await expect(list.getByRole('link', { name: /Execution/ }).first()).toBeVisible()
   })
 })
 

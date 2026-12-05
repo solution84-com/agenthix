@@ -132,3 +132,16 @@ describe('a place only its person is in: Your space or a personal project @SC-21
     expect(screen.queryByRole('region', { name: 'Personal projects' })).toBeNull()
   })
 })
+
+describe('the pin right of the title (owner’s decision, 5 Dec)', () => {
+  it('sits in the title’s row, just after the name', () => {
+    view(preview({ isMember: true, canJoin: false }), { titlePin: <button type="button" aria-label="Pin Alpha" /> })
+    const title = screen.getByRole('heading', { level: 1, name: 'Alpha' })
+    expect(title.nextElementSibling).toBe(screen.getByRole('button', { name: 'Pin Alpha' }))
+  })
+
+  it('is not there when none is given', () => {
+    view(preview({ isMember: true, canJoin: false }))
+    expect(screen.getByRole('heading', { level: 1, name: 'Alpha' }).nextElementSibling).toBeNull()
+  })
+})

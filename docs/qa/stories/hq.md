@@ -3,14 +3,14 @@ name: User Stories — hq
 description: Business-level requirements for Agenthix's hq web app and the Execution Site machine owner (projects, tasks, boards, agents, sessions, skills, products, org, people and roles, model access, integrations, machines). Written for business readers.
 updated: 2026-11-29
 verified: 2026-06-19
-next-us: US-521
+next-us: US-530
 ---
 
 # User Stories — `hq/`
 
 > Business-level requirements for hq's users, and for the person who owns an Execution Site machine (stories US-182 to US-185).
 > Audience: business readers — no implementation detail.
-> This file was named `site.md` until 2026-09-26. The baseline is the 2026-06-19 story review; the stories from US-162 upward and the criteria added on 2026-09-26 come from the user-journey catch-up mapped in [`../coverage.md`](../coverage.md). `verified` is the date the accuracy pass last ran against the whole code; the 2026-09-26 catch-up checked only what it touched. The stories from US-199 upward, and the criteria changed on 2026-10-07, were written from the finished code at the close of the unit that made hq conversation-first; the stories from US-220 upward, and the criteria changed on 2026-10-12, at the close of the unit *Agenthix is usable — every screen reviewed*; the stories from US-329 upward, and the criteria changed on 2026-10-18, at the close of the unit *the desktop shell*; the stories from US-355 upward (US-356 is in [`host.md`](host.md)), and the criteria changed on 2026-10-23, at the close of the unit *models from one place*; the stories from US-383 upward, and the criteria changed on 2026-10-26, at the close of the unit *agent knowledge*; the stories from US-390 upward (US-396 is in [`console.md`](console.md), US-397 in [`cross-cutting.md`](cross-cutting.md)), on 2026-10-27, at the close of the unit *seeing the agents' work*. The stories from US-398 upward, on 2026-10-28, at the close of the unit *skills and the asset layer*. The stories from US-410 upward (US-422 is in [`console.md`](console.md), US-423 in [`host.md`](host.md)), on 2026-11-02, at the close of the unit *live preview*. The stories from US-430 upward, and the criteria changed on 2026-11-08, at the close of the unit *tasks, runs, boards and routines*. The stories from US-456 upward (US-456 and US-457 are in [`cross-cutting.md`](cross-cutting.md)), and the criteria changed on 2026-11-11, at the close of the unit *a softer, more polished design system*. The stories from US-468 upward (US-477 is in [`host.md`](host.md), US-478 in [`cross-cutting.md`](cross-cutting.md)), on 2026-11-12, at the close of the unit *a live demo of hq*. The stories from US-479 upward, and US-055 as rewritten, on 2026-11-12, at the close of the unit *generated avatars and covers*. The stories from US-486 upward (US-490 is in [`cross-cutting.md`](cross-cutting.md)), and the criteria changed on 2026-11-14, at the close of the unit *0.1.0-alpha.4*. The stories from US-491 upward (US-494 is in [`cross-cutting.md`](cross-cutting.md)), and the criteria changed on 2026-11-14, at the close of the unit *what agents can do*. The stories from US-512 upward, and the criteria changed on 2026-12-04, at the close of the unit *spaces*.
+> This file was named `site.md` until 2026-09-26. The baseline is the 2026-06-19 story review; the stories from US-162 upward and the criteria added on 2026-09-26 come from the user-journey catch-up mapped in [`../coverage.md`](../coverage.md). `verified` is the date the accuracy pass last ran against the whole code; the 2026-09-26 catch-up checked only what it touched. The stories from US-199 upward, and the criteria changed on 2026-10-07, were written from the finished code at the close of the unit that made hq conversation-first; the stories from US-220 upward, and the criteria changed on 2026-10-12, at the close of the unit *Agenthix is usable — every screen reviewed*; the stories from US-329 upward, and the criteria changed on 2026-10-18, at the close of the unit *the desktop shell*; the stories from US-355 upward (US-356 is in [`host.md`](host.md)), and the criteria changed on 2026-10-23, at the close of the unit *models from one place*; the stories from US-383 upward, and the criteria changed on 2026-10-26, at the close of the unit *agent knowledge*; the stories from US-390 upward (US-396 is in [`console.md`](console.md), US-397 in [`cross-cutting.md`](cross-cutting.md)), on 2026-10-27, at the close of the unit *seeing the agents' work*. The stories from US-398 upward, on 2026-10-28, at the close of the unit *skills and the asset layer*. The stories from US-410 upward (US-422 is in [`console.md`](console.md), US-423 in [`host.md`](host.md)), on 2026-11-02, at the close of the unit *live preview*. The stories from US-430 upward, and the criteria changed on 2026-11-08, at the close of the unit *tasks, runs, boards and routines*. The stories from US-456 upward (US-456 and US-457 are in [`cross-cutting.md`](cross-cutting.md)), and the criteria changed on 2026-11-11, at the close of the unit *a softer, more polished design system*. The stories from US-468 upward (US-477 is in [`host.md`](host.md), US-478 in [`cross-cutting.md`](cross-cutting.md)), on 2026-11-12, at the close of the unit *a live demo of hq*. The stories from US-479 upward, and US-055 as rewritten, on 2026-11-12, at the close of the unit *generated avatars and covers*. The stories from US-486 upward (US-490 is in [`cross-cutting.md`](cross-cutting.md)), and the criteria changed on 2026-11-14, at the close of the unit *0.1.0-alpha.4*. The stories from US-491 upward (US-494 is in [`cross-cutting.md`](cross-cutting.md)), and the criteria changed on 2026-11-14, at the close of the unit *what agents can do*. The stories from US-512 upward, and the criteria changed on 2026-12-04, at the close of the unit *spaces*. The stories from US-521 upward, and the criteria changed on 2026-12-05, at the close of the unit *navigation*.
 > A retired story or criterion keeps its number; nothing is renumbered. Which scenarios fulfil each criterion is recorded on the scenarios ([`../scenarios/hq.md`](../scenarios/hq.md), [`../scenarios/site.md`](../scenarios/site.md)), never here.
 
 ---
@@ -198,10 +198,10 @@ As an admin, I want the dashboard to refresh itself, so that I see current activ
 As a member, I want one navigation on every screen, so that I can move between the places I work.
 
 **Acceptance criteria:**
-- AC-016a: the navigation lists the places I work — Home, Chat, Your space, Projects, Agents and Tasks, with how many of my tasks need me — and at the foot my pins and me, my name opening Organisation, Settings and Sign out. *(Changed 2026-10-18: Your space has its own entry, and the pins are one row in the foot)*
-- AC-016b: the place matching the current page is highlighted; inside a project, its pin is highlighted rather than Projects.
-- AC-016c: I can collapse the navigation to a strip of icons, which keeps Notifications, Runs, my pins, Organisation and Settings, and expand it again; it stays as I left it.
-- AC-016d: Organisation leads to the Organisation page (US-255), which groups People, Agents, Teams, Products, Programs and the Library; for an admin it also shows Needs attention, Today, Where it runs and Settings.
+- AC-016a: the navigation lists the places I work — Home, Chat, Spaces, Projects, Boards, Your tasks, Your artefacts, Workspaces, Routines, Workrooms and Agents — and at the foot Manage (organisation admins), Notifications, Runs and me, my initials opening Organisation, Your settings and Sign out (US-521). *(Changed 2026-12-05: the rail replaced the navigation; Library is a card on the Organisation page, and there is no Pinned row)*
+- AC-016b: the place whose panel is open, or whose page I am on, is lit. *(Changed 2026-12-05: a pin no longer marks the place; US-521)*
+- ~~AC-016c: I can collapse the navigation to a strip of icons, which keeps Notifications, Runs, my pins, Organisation and Settings, and expand it again; it stays as I left it.~~ *(Retired 2026-12-05 — the icon-width navigation and its collapse are gone: the rail is always icons and a panel floats or is kept open (US-522))*
+- AC-016d: Organisation leads to the Organisation page (US-255), which groups People, All spaces, Agents, Teams, Knowledge, Products, Programs and the Library; for an admin it also shows Today. *(Changed 2026-12-05: Library moved from the rail to a card; US-528)*
 
 ---
 
@@ -1657,7 +1657,7 @@ As an operator away from my desk, I want HQ to work in my phone's browser, so th
 
 **Acceptance criteria:**
 - AC-146a: on a phone-width screen the authenticated HQ app is single-column with no horizontal overflow.
-- AC-146b: the left navigation collapses to a hamburger-triggered drawer; selecting a destination navigates and closes it.
+- AC-146b: below 1024 px the rail gives way to one menu behind a hamburger, with each place's panel as its second layer; choosing a destination navigates and closes it (US-527). *(Changed 2026-12-05: one drawer)*
 - AC-146c: Notifications and Runs are reachable at the top right of the phone's header and open full screen, closed from the panel's own header.
 - AC-146d: table-style list views are readable on a phone (rows stack into cards); the desktop table layout is unchanged on large screens. *(No scenario since 2026-11-11: SC-222 retired with its component.)*
 - AC-146e: the core remote loop — open chat, message an agent, view a board, open a task — is fully usable on a phone.
@@ -3422,13 +3422,13 @@ As a member, I want the left panel to become the place I am in — a project, my
 
 **Acceptance criteria:**
 - AC-329a: a project, my space and an agent's page list their sections in the left panel, each with its count, in a fixed order under small group labels, opening on Overview; the section I choose fills the page, and the address names it, so a link opens it and Back returns.
-- AC-329b: on a medium window or a collapsed navigation the panel is one icon per section, with its name on hover and its count as a badge; on a phone the drawer is the same panel and the header names the section and lists the sections.
+- AC-329b: a project's, an agent's and my space's sections are in the panel beside the rail, which floats on hover and can be kept open (US-522); there is no icon-width panel; on a phone the sections are the second layer of the one menu (US-527). *(Changed 2026-12-05: the icon width is retired)*
 - AC-329c: Overview shows the place's facts, a project's description and its sections with their counts, each opening that section; the place's avatar, name and pin head the panel, with a button in the bar to talk about the place.
 - AC-329d: my own space has its own entry and address, with the same kind of sections as a project; Chat lists my space's conversations, with the main navigation in the panel.
 - AC-329e: the navigation, the bar and the panels are drawn once, so moving between pages never resets them.
-- AC-329f: ‹ in the panel shows the main navigation over it, to go anywhere; choosing where I am, ✕, Esc or a click outside closes it and nothing moves.
+- ~~AC-329f: ‹ in the panel shows the main navigation over it, to go anywhere; choosing where I am, ✕, Esc or a click outside closes it and nothing moves.~~ *(Retired 2026-12-05 — ‹ and its Go to overlay are gone: the rail goes anywhere, and a panel is chosen from it)*
 - AC-329g: each part of the breadcrumb opens a list — the main places, the projects, my projects (keeping the section) and the place's sections.
-- AC-329h: the foot is always two rows — Pinned, showing the pin I used last, with its list opening upward, and my name, opening Overview, Manage for an organisation admin, Your settings and Sign out — with Collapse on that row. *(Changed 2026-10-23)*
+- AC-329h: the foot of the rail is Manage (organisation admins), Notifications, Runs and my initials, opening Your settings, Organisation, Help and Sign out; pins are in the switchers (US-524). *(Changed 2026-12-05: the Pinned row and Collapse are gone)*
 
 ---
 
@@ -3464,7 +3464,7 @@ As a member, I want to start a new conversation from any page, in the place I am
 As a member, I want the conversation to fit the window I have, from a wide screen to a phone, so that I can keep talking whatever I use.
 
 **Acceptance criteria:**
-- AC-332a: on a wide window it sits beside the work; on a medium one it slides over the page and the navigation shrinks to icons; on a phone it fills the screen and puts away to a pill at the bottom of every screen.
+- AC-332a: on a wide window it sits beside the work; on a medium one it slides over the page, above a floating panel; on a phone it fills the screen and puts away to a pill at the bottom of every screen. *(Changed 2026-12-05: the navigation no longer shrinks to icons; the rail is always icons)*
 - AC-332b: changing the window's width never loses the conversation, its scroll, what I typed or a reply being written.
 
 ---
@@ -5103,3 +5103,99 @@ As an organisation admin, I want removing a person to always work, so that no pr
 - AC-520c: the removal and each take-over happen together and are recorded, and the person's sign-ins, connections and runs end.
 - AC-520d: a closed project they ran waits, and its tasks wait with it.
 
+## Navigation: the rail and its panels (added 2026-12-05)
+
+Finding your way. The rail holds the places a person works in; one panel slot beside it shows the panel of the place chosen, floating on hover or kept open; the Organisation page holds what the organisation is and has. A panel names only what the viewer can see now. The unit *navigation* built it; spaces (US-512 to US-520) are what its Spaces panel shows.
+
+### US-521 — Know the places on the rail
+
+As a member, I want a rail of the places I work in, named and lit, so that I know where I am and can go anywhere in one move.
+
+**Acceptance criteria:**
+- AC-521a: the rail lists Home, Chat, Spaces, Projects, Boards, Your tasks, Your artefacts, Workspaces, Routines, Workrooms and Agents, and at its foot Manage (organisation admins only), Notifications, Runs and me; every icon is named by its tooltip, and Spaces and Projects have clearly different icons.
+- AC-521b: the place whose panel is open, or whose page I am on, is the one lit; Your tasks carries how many of my tasks need me, and Manage and Notifications their counts as before; no other place carries a badge.
+- AC-521c: Notifications keeps its own popover and does not use the panel slot.
+- AC-521d: a place's tooltip shows until its panel opens and is hidden while it is open; Home and Chat, which have no panel, show theirs at once.
+
+### US-522 — See a place's panel and keep it open if I want
+
+As a member, I want the panel of a place to float when I point at it and stay beside the rail when I choose, so that I pick what to work on without losing room for the page.
+
+**Acceptance criteria:**
+- AC-522a: resting the pointer on a place for about 150 ms floats its panel over the page without dimming it; it closes 300 ms after the pointer leaves the icon and the panel; crossing the rail opens nothing.
+- AC-522b: selecting a place opens its landing page and its panel; a panel opened that way stays until I choose, press Esc or select outside it.
+- AC-522c: keep-open is a panel icon, never a pin, labelled "Keep the panel open" or "Let the panel float"; a project's, an agent's and a space's pin keep their own icon and words.
+- AC-522d: kept open or floating is one choice for every place, kept in my browser and restored on reload; a fresh browser starts kept open, and one that had hidden the old menu starts floating.
+- AC-522e: selecting another place while one is kept open replaces it, still kept open; pointing at another floats that one over it, and choosing in it makes it the kept-open one; Esc and a click outside close only a floating panel.
+- AC-522f: keeping open is offered from 1280 px; narrower, panels float and the icon says it needs a wider window; a kept-open panel floats while the page would be under 600 px and returns when there is room; below 1280 px the dock slides over the page, above a floating panel.
+- AC-522g: the icon-width menu, the show/hide toggle in the path and tabs as navigation are gone.
+
+### US-523 — Use the rail and panels from the keyboard
+
+As a member who does not use a pointer, I want to reach every panel and come back, so that I can move around without a mouse.
+
+**Acceptance criteria:**
+- AC-523a: the rail is a navigation landmark named Main, each place with a panel says whether it is open, and Enter, Right arrow or Space, the arrow keys, Esc, Left arrow and Tab each do what the panel-slot table says.
+- AC-523b: focus goes from the rail into a panel and back to the rail item with nothing trapping it.
+
+### US-524 — Choose a space or a project in its panel
+
+As a member, I want the Spaces and Projects panels to show one space or one project at a time, so that I switch without leaving what I am doing.
+
+**Acceptance criteria:**
+- AC-524a: the Spaces panel shows one space at a time: its name with a switcher, a team space's pin, keep-open, then the space's pages as its standing allows, and All spaces at its foot.
+- AC-524b: the switcher opens to the right of the panel, never over it; the panel stays open while it is; it lists Pinned, then Recent, with a search once the list is long.
+- AC-524c: a space's Projects fills the page with project cards; choosing one opens the project and the panel becomes that project's, as it was, kept open or floating.
+- AC-524d: the Projects panel shows the project I am in or last opened, with its sections and counts; its switcher's first row is the project's space, then Find a project, my projects, other projects, and Add to or Remove from your projects.
+- AC-524e: before I have opened a project the panel lists the projects I can see, each with its space, and All projects; a project I may not see is never named; the path truncates from the middle, keeping the space and the current page.
+
+### US-525 — Find my boards, tasks, artefacts, workspaces, routines and workrooms
+
+As a member, I want each of these places to list what I pinned and what I opened, newest first, with a search over everything I can see there, so that I get back to an item without hunting for it. *(Changed 2026-12-05: a list of what I pinned and opened, no longer grouped by space)*
+
+**Acceptance criteria:**
+- AC-525a: each panel has the place's name and keep-open, Find, the place's own section (Your tasks' filters only), Pinned, then what I opened by date, then the place's action and its All link. *(Changed 2026-12-05: in place of my shortcuts, By space and items in no project)*
+- ~~AC-525b: counts are what needs me, or my open tasks, in one style.~~ *(Retired 2026-12-05 — the panels are no longer grouped by space and carry no counts; Your tasks' filters keep theirs)*
+- AC-525c: each place keeps the landing page it has today.
+- AC-525d: a panel names only what I can see now; something I lose access to drops out, and comes back if access returns; Your tasks and Your artefacts list only my own. *(Changed 2026-12-05: in place of which spaces appear and which unfolds first)*
+- AC-525e: Find searches everything of that kind I can see, and its results replace the list while I type.
+- AC-525f: what I pinned is listed in the order I pinned it, and I pin or unpin a row from the list without opening it.
+- AC-525g: what I opened is listed newest first, under Today, Yesterday, Previous 7 days and Earlier, the same on every device, and more loads as I scroll.
+- AC-525h: opening a row never moves the row under my pointer or keyboard, and when I come back to a panel I keep open it shows what I just opened.
+
+### US-526 — Be sure a panel names only what I can see now
+
+As a member, I want a panel built from my access at the moment I open it, so that nothing I lost sight of is named to me.
+
+**Acceptance criteria:**
+- AC-526a: the panel follows the place I chose, not the page's address: a board opened from the Boards panel keeps the Boards panel, and the path still names space, project, section and board.
+- AC-526b: a link into a place shows that place's panel; a place I can no longer see answers "Not found", its panel is never shown, and with no place to show the slot shows the Projects panel before any project.
+- AC-526c: a panel is read from hq on every open and every reload, never from what the browser kept; while a refresh is under way it keeps the last answer from this page session, and an answer of "Not found" removes the place at once.
+
+### US-527 — Know what a panel is doing
+
+As a member, I want every panel to say when it is loading, empty or failed, so that I am never left guessing.
+
+**Acceptance criteria:**
+- AC-527a: each panel shows hq's "Loading…" while read, and its own empty words and foot action when it has nothing.
+- AC-527b: a failed panel says so in hq's read-failure words with a secondary Try again, and stays open until Esc or a click outside, even floating, with only its name and keep-open in its header.
+
+### US-528 — Use one menu on a phone
+
+As a member on a phone, I want one menu that works as the computer's rail does, so that I reach any place or section in a tap or two.
+
+**Acceptance criteria:**
+- AC-528a: below 1024 px one drawer lists the places as rows, a place with a panel showing a chevron; tapping one opens its panel as the second layer with a back arrow; the drawer's header is the organisation switcher.
+- AC-528b: a space's or project's switcher replaces the second layer, never a third; a phone has no keep-open.
+- AC-528c: a project's sections are the Projects row's second layer, and there is no separate drawer for them.
+- AC-528d: choosing a section closes the drawer and shows the page; the foot keeps Manage, Notifications, Runs and me; the second layer opens on the place last opened here.
+- AC-528e: the back arrow, the system back gesture and Esc go back one layer; the close button or a tap on the page closes the drawer; the second layer shows the loading, empty and failed states.
+
+### US-529 — Look up what the organisation is and has
+
+As a member, I want the Organisation page to hold what is the same for everyone, so that the rail holds only where I work.
+
+**Acceptance criteria:**
+- AC-529a: Library is a card on the Organisation page, with its Needs you count shown only to someone who can act on it; an agent's page still links to a missing skill in the Library.
+- AC-529b: the page opens from my menu as Organisation; no rail icon is lit; the path reads Organisation, then the card's page.
+- AC-529c: the cards are People, All spaces, Agents, Teams, Knowledge, Products, Programmes, Library and, for admins, Today.

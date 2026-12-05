@@ -71,7 +71,7 @@ carries a ring while a run matters: a thin dotted ring for **Waiting**, a turnin
 a dot for **Needs you**, and a full ring with a ! for **Failed**. There is no ring for **Not started** and **Finished**.
 Words appear when you hover over the ring.
 
-**Your tasks** in the side bar is the same list for the tasks planned for you, across all your projects, by due date:
+**Your tasks** in the rail is the same list for the tasks planned for you, across all your projects, by due date:
 the tasks that are done on your behalf. What needs you from a run is in [Runs and the Workroom](workroom.md), not here.
 
 ### Select several tasks

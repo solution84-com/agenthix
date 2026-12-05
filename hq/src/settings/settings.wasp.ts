@@ -23,7 +23,7 @@ export const settingsSpec: Spec = [
     action(syncBrowserTimezone, { entities: ["UserSettings"] }),
     action(setMyTimezone, { entities: ["UserSettings"] }),
     action(removePerson, { entities: ["User", "UserSettings", "ProjectMember", "Project", "Task", "PersonConnection", "ProjectChange", "Notification", "SpaceMember"] }),
-    query(getRemovalHandovers, { entities: ["User", "ProjectMember", "Project"] }),
+    query(getRemovalHandovers, { entities: ["User", "ProjectMember", "Project", "Space", "SpaceMember"] }),
     action(reactivatePerson, { entities: ["User", "UserSettings"] }),
     query(getErasedProjectCount, { entities: ["Project"] }),
     action(erasePerson, { entities: ["User", "UserSettings", "ProjectMember", "Project", "Task", "PersonConnection", "Invite"] }),

@@ -8,7 +8,7 @@ import { requireVisibleItem } from './pinnedItems'
 import { isPinKind, type PinArgs } from './pinTypes'
 
 function requirePinArgs(args: PinArgs): void {
-  if (!isPinKind(args?.kind)) throw new HttpError(400, 'A pin is a project, a board, an agent or a space')
+  if (!isPinKind(args?.kind)) throw new HttpError(400, 'A pin is a project, a board, an agent, a space, a task, an artefact, a workspace, a routine or a workroom')
   if (typeof args.itemId !== 'string' || args.itemId === '') throw new HttpError(400, 'An item id is required')
 }
 
@@ -22,6 +22,11 @@ export const pinItem: PinItem<PinArgs, void> = async (args, context) => {
   requirePinArgs(args)
   const userId = context.user.id
   await requireVisibleItem(args.kind, args.itemId, userId)
+  // Your space is always there and never pinned, so its Workroom (Your space's own project) is not either.
+  if (args.kind === 'WORKROOM') {
+    const project = await prisma.project.findUnique({ where: { id: args.itemId }, select: { personalSpace: true } })
+    if (project?.personalSpace) throw new HttpError(404, 'Not found')
+  }
 
   const existing = await prisma.pin.findUnique({
     where: { userId_kind_itemId: { userId, kind: args.kind, itemId: args.itemId } },

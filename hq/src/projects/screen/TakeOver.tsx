@@ -108,24 +108,25 @@ export function ProjectFactLines({ fact, labelled = false }: { fact: ProjectFact
 
 /**
  * A project's card for an org admin outside it (N21a): its facts and the take-over; its name opens the same facts.
- * Its buttons are one size, in a row of their own at its foot, each the full width of the card; `move`, an org
- * admin's Move (S20), is one of them.
+ * Its buttons are one size, side by side in a row of their own at its foot, wrapping when the card is narrow; `move`,
+ * an org admin's Move (S20), is one of them. Below `md` it is a compact row with no card frame, as `ProjectCard` is.
  */
 export function ProjectFactCard({ fact, onTakeOver, move }: { fact: ProjectFact; onTakeOver: () => void; move?: ProjectCardAction }) {
   return (
-    <article aria-label={fact.name} className="flex h-full flex-col gap-3 rounded-xl border border-border-subtle bg-surface-1 p-4">
+    <article
+      aria-label={fact.name}
+      className="flex h-full flex-col gap-2 rounded-lg px-1 py-2 md:gap-3 md:rounded-xl md:border md:border-border-subtle md:bg-surface-1 md:p-4"
+    >
       <div className="min-w-0 flex-1">
         <h3 className="truncate text-body font-medium text-text-primary">
           <Link to={`/projects/${fact.key}`} className={`rounded hover:underline ${FOCUS_RING}`}>{fact.name}</Link>
         </h3>
         <ProjectFactLines fact={fact} />
       </div>
-      <div data-testid="fact-card-actions" className="flex flex-col gap-2 border-t border-border-subtle pt-3">
-        <Button variant="secondary" className={FACT_BUTTON} onClick={onTakeOver}>{TAKE_OVER_LABEL}</Button>
-        {move && <Button variant="secondary" className={FACT_BUTTON} aria-label={move.name} onClick={move.onPress}>{move.label}</Button>}
+      <div data-testid="fact-card-actions" className="flex flex-wrap gap-2 md:border-t md:border-border-subtle md:pt-3">
+        <Button variant="secondary" onClick={onTakeOver}>{TAKE_OVER_LABEL}</Button>
+        {move && <Button variant="secondary" aria-label={move.name} onClick={move.onPress}>{move.label}</Button>}
       </div>
     </article>
   )
 }
-
-const FACT_BUTTON = 'w-full justify-center text-center'

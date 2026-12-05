@@ -13,6 +13,8 @@ import { useWorkroomClock } from '../workroom/useWorkroomLive'
 import { GoingLine, RunNowButton } from './RoutineCard'
 import { AgentField, ModelField, RoutineDetails, WhereFact } from './RoutineDetails'
 import { RoutineName, RoutineWho } from './RoutineHeader'
+import { PinButton } from '../../pins/components/PinButton'
+import { useRecordOpen } from '../../navigation/useRecordOpen'
 import { RoutineInstructions } from './RoutineInstructions'
 import { RoutineMarks } from './RoutineMarks'
 import { DeleteRoutineDialog, RoutineMenu } from './RoutineMenu'
@@ -51,6 +53,7 @@ export function RoutineScreen({ routineId, place, placeName }: { routineId: stri
   const [deleting, setDeleting] = useState(false)
   const [draft, setDraft] = useState<ScheduleDraft | null>(null)
   usePlaceCrumb(routine?.title ?? null)
+  useRecordOpen('ROUTINE', routine?.id)
   const why = routine && !routine.canChange ? VIEWER_CANNOT_WORK : undefined
   const runWhy = routine ? runNowWhy(routine, VIEWER_CANNOT_WORK) : 'Loading'
   usePhoneActions(routine ? [
@@ -72,6 +75,7 @@ export function RoutineScreen({ routineId, place, placeName }: { routineId: stri
     if (await change({ cron: draft.cron.trim(), timezone: draft.timezone })) setDraft(null)
   }
   const switchControl = <RoutineSwitch title={routine.title} on={routine.enabled} why={why} busy={acts.busyId === routine.id} onChange={on => void change({ enabled: on })} />
+  const pin = <PinButton kind="ROUTINE" itemId={routine.id} says={{ pin: `Pin ${routine.title}`, unpin: `Unpin ${routine.title}` }} />
   const removeIt = async () => { setDeleting(false); if (await acts.remove(routine)) navigate(routinesHref(place)) }
 
   return (
@@ -81,9 +85,10 @@ export function RoutineScreen({ routineId, place, placeName }: { routineId: stri
           <div className="flex min-w-0 flex-1 flex-col gap-1">
             <div className={renaming ? '' : 'max-lg:hidden'}>
               <RoutineName title={routine.title} editing={renaming} onEdit={() => setRenaming(true)} onDone={() => setRenaming(false)}
-                onSave={title => change({ title })} readOnlyWhy={why} />
+                onSave={title => change({ title })} readOnlyWhy={why} pin={pin} />
             </div>
-            <RoutineWho routine={routine} me={me}><span className="lg:hidden">{switchControl}</span></RoutineWho>
+            {/* Below lg the name is the top bar's, so the pin sits on the row under it: a phone pins it here (P20). */}
+            <RoutineWho routine={routine} me={me}><span className="flex items-center gap-1 lg:hidden">{renaming ? null : pin}{switchControl}</span></RoutineWho>
           </div>
           <div className="flex shrink-0 items-center gap-2 max-lg:hidden">
             {switchControl}

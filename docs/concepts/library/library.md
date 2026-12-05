@@ -83,7 +83,7 @@ Everyone in the organisation reads the Library. One policy decides every action,
 
 ## On screen
 
-**Library** is in everyone's sidebar. Its rows list what is installed, with search and filters by kind and by state, and each row's actions in its menu. Its header leads to the proposals waiting for review, **Settings** (administrators), **New skill** and **Add skill**.
+**Library** is a card on the organisation's page, open to everyone, and not a place in the rail. Its rows list what is installed, with search and filters by kind and by state, and each row's actions in its menu. Its header leads to the proposals waiting for review, **Settings** (administrators), **New skill** and **Add skill**.
 
 - **An asset's page** shows its versions and history, who has it, its signer or *Unsigned*, what it is based on, an *Update available* offer, and the actions its person may take.
 - **Add** takes an upload or a link, or one of the shelf's skills, and shows the check's result before anything is installed ([installing](./installing.md)).

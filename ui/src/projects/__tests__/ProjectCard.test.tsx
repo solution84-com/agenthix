@@ -19,14 +19,20 @@ describe('the project card', () => {
     }
   })
 
-  it('says No description only when it knows there is none', () => {
+  it('shows nothing for a missing description, keeping the card its height', () => {
     render(<ProjectCard project={{ id: 'p', name: 'A', description: null }} />)
-    expect(screen.getByText('No description')).toBeTruthy()
-    render(<ProjectCard project={{ id: 'q', name: 'B' }} />)
-    expect(screen.getAllByText('No description')).toHaveLength(1)
+    expect(screen.queryByText('No description')).toBeNull()
+    expect(card().querySelector('p')!.textContent).toBe('')
+    expect(card().querySelector('p')!.className).toMatch(/min-h-\[2lh\]/)
   })
 
-  it('draws its action on a row of its own under the state line, keeps Open → for a member, and a press does not open the card', () => {
+  it('says No open tasks when nothing is counted, so its words are not taken for who can open it (one sense of open each)', () => {
+    render(<ProjectCard project={{ id: 'p', name: 'A', counts: { needsYou: 0, running: 0, open: 0 } }} />)
+    expect(within(card()).getByTestId('project-state').textContent).toBe('No open tasks')
+    expect(screen.queryByText('Nothing open')).toBeNull()
+  })
+
+  it('draws its action on a row of its own under the state line, keeps the card’s chevron for a member, and a press does not open the card', () => {
     const opened = vi.fn()
     const onPress = vi.fn()
     render(
@@ -35,7 +41,9 @@ describe('the project card', () => {
         project={{ id: 'p', name: 'Launch costing', action: { label: 'Move…', name: 'Move Launch costing to another space…', onPress } }}
       />,
     )
-    expect(within(card()).getByText('Open →')).toBeTruthy()
+    // The whole card opens the project: a chevron, with no word beside the access words' "Open to …".
+    expect(within(card()).getByTestId('project-card-opens')).toBeTruthy()
+    expect(within(card()).queryByText(/Open/)).toBeNull()
     const actions = within(card()).getByTestId('project-card-actions')
     expect(actions.contains(within(card()).getByTestId('project-state'))).toBe(false)
     const [onCard, onRow] = screen.getAllByRole('button', { name: 'Move Launch costing to another space…' })
@@ -54,7 +62,7 @@ describe('the project card', () => {
     expect(join.textContent).toBe('Join')
     expect(move.className).toBe(join.className)
     expect(actions.contains(within(card()).getByTestId('project-state'))).toBe(false)
-    expect(within(card()).queryByText('Open →')).toBeNull()
+    expect(within(card()).queryByTestId('project-card-opens')).toBeNull()
   })
 
   it('keeps Join beside the state line when it is the only button', () => {

@@ -44,6 +44,7 @@ model User {
   ownAiProviders   AiProvider[]         @relation("AiProviderOwner")
   connections      PersonConnection[]
   pins             Pin[]
+  recentOpens      RecentOpen[]
   leadOf           Project[]            @relation("ProjectLead")
   teams            TeamPerson[]
   // The name and picture shown wherever the person is (every screen reviewed
@@ -3047,6 +3048,12 @@ enum PinKind {
   AGENT
   /// A team space, in the space switcher's Pinned.
   SPACE
+  /// The kinds the places' list panels keep (navigation, places.md L12). A Workroom is its project's: its id.
+  TASK
+  ARTEFACT
+  WORKSPACE
+  ROUTINE
+  WORKROOM
 }
 
 /// An item a person keeps in their navigation, in the order they chose. Stored
@@ -3063,6 +3070,35 @@ model Pin {
 
   @@unique([userId, kind, itemId])
   @@index([userId, position])
+}
+
+/// The kinds of item a place's list panel keeps a Recent of (navigation, places.md §4), and a team space, for the
+/// space switcher (Your space is never recorded). A Workroom is its project's.
+enum RecentKind {
+  SPACE
+  PROJECT
+  BOARD
+  TASK
+  ARTEFACT
+  WORKSPACE
+  ROUTINE
+  WORKROOM
+}
+
+/// When a person last opened an item, for their places' Recent (navigation, places.md L13): one row per person, kind
+/// and item, its time moved on each open, not a log. Kept in hq so Recent is the same on every device; the newest 500
+/// of each kind are kept. `itemId` is a plain id (a workspace lives on a site): who may see it is decided at each read,
+/// so a row whose item they lose access to is kept and not listed, and comes back with their access.
+model RecentOpen {
+  id       String     @id @default(uuid())
+  userId   String
+  user     User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind     RecentKind
+  itemId   String
+  openedAt DateTime   @default(now())
+
+  @@unique([userId, kind, itemId])
+  @@index([userId, kind, openedAt(sort: Desc), itemId(sort: Desc)])
 }
 
 /// Whose content a package is (ADR-0072).

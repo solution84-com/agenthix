@@ -9,6 +9,7 @@ import { AUDIT, COSTING, FACT, OLD, OPS, guestView, memberView, neitherView, org
 
 type Read = { data?: unknown; error?: unknown; isLoading?: boolean }
 const h = vi.hoisted(() => ({ space: {} as Read, args: [] as unknown[], role: 'MEMBER', noAdmin: {} as Read, noAdminAsked: false, listed: undefined as unknown }))
+const recordOpen = vi.hoisted(() => vi.fn(() => Promise.resolve()))
 
 vi.mock('wasp/client/operations', () => ({
   useQuery: (q: string, args: unknown, opts?: { enabled?: boolean }) => {
@@ -22,13 +23,13 @@ vi.mock('wasp/client/operations', () => ({
   useAction: () => vi.fn(),
   getSpace: 'getSpace', getProjects: 'getProjects', getUserSettings: 'getUserSettings', getSpacesWithNoAdmin: 'getSpacesWithNoAdmin',
   getExecutionSites: 'getExecutionSites', getBillingProfileChoices: 'getBillingProfileChoices', getProjectCards: 'getProjectCards',
-  joinProject: 'joinProject', getPins: 'getPins', pinItem: 'pinItem', unpinItem: 'unpinItem',
+  joinProject: 'joinProject', getPins: 'getPins', pinItem: 'pinItem', unpinItem: 'unpinItem', recordOpen,
 }))
 vi.mock('../../../shared/layouts/AppLayout', () => ({
-  AppLayout: ({ children, title, subtitle, action, breadcrumbs }: { children: React.ReactNode; title?: string; subtitle?: string; action?: React.ReactNode; breadcrumbs?: { label: string }[] }) => (
+  AppLayout: ({ children, title, titlePin, subtitle, action, breadcrumbs }: { children: React.ReactNode; title?: string; titlePin?: React.ReactNode; subtitle?: string; action?: React.ReactNode; breadcrumbs?: { label: string }[] }) => (
     <div>
       <nav aria-label="crumbs">{breadcrumbs?.map(c => c.label).join(' / ')}</nav>
-      {title && <h1>{title}</h1>}{subtitle && <p>{subtitle}</p>}<div data-testid="page-action">{action}</div>{children}
+      {title && <div><h1>{title}</h1>{titlePin}</div>}{subtitle && <p>{subtitle}</p>}<div data-testid="page-action">{action}</div>{children}
     </div>
   ),
 }))
@@ -63,7 +64,7 @@ function show(path: string, view?: SpaceViewOf) {
 const projectNames = () => screen.queryAllByTestId('space-project').map(p => p.getAttribute('data-name'))
 const text = () => document.body.textContent ?? ''
 
-beforeEach(() => { h.space = {}; h.args = []; h.role = 'MEMBER'; h.noAdmin = {}; h.noAdminAsked = false; h.listed = undefined })
+beforeEach(() => { h.space = {}; h.args = []; h.role = 'MEMBER'; h.noAdmin = {}; h.noAdminAsked = false; h.listed = undefined; recordOpen.mockClear() })
 afterEach(cleanup)
 
 describe('Overview, for a member (N10) @SC-2299', () => {
@@ -114,9 +115,11 @@ describe('The landing page, for someone in neither (N12, SR12) @SC-2299', () => 
     expect(screen.queryByRole('button', { name: 'New project' })).toBeNull()
   })
 
-  it('says whom to ask when nothing there is open to them (N15)', () => {
+  it('says whom to ask once when nothing there is open to them: the landing line asks, the empty list does not (N12, N15)', () => {
     show('/spaces/finance', neitherView([]))
-    expect(screen.getByText('Nothing here you can see yet. Ask Sam or Priya.')).toBeTruthy()
+    expect(screen.getByText('Ask Sam or Priya to join.')).toBeTruthy()
+    expect(screen.getByText('Nothing here you can see yet.')).toBeTruthy()
+    expect(text().match(/Ask /g)).toHaveLength(1)
   })
 })
 
@@ -201,7 +204,9 @@ describe('"No admin" is told to org admins only (S8)', () => {
     noWordOfIt()
     cleanup()
     show('/spaces/finance', { ...neitherView([]), admins: [] })
-    expect(screen.getByText('Nothing here you can see yet. Ask an organisation admin.')).toBeTruthy()
+    expect(screen.getByText('Ask an organisation admin.')).toBeTruthy()
+    expect(screen.getByText('Nothing here you can see yet.')).toBeTruthy()
+    expect(text().match(/Ask /g)).toHaveLength(1)
     noWordOfIt()
     expect(h.noAdminAsked).toBe(false)
   })
@@ -234,7 +239,7 @@ describe('Projects (N13, N15) @SC-2316', () => {
     const ops = screen.getAllByTestId('space-project').find(c => c.getAttribute('data-name') === OPS.name)!
     expect(within(ops).getByTestId('project-card')).toBeTruthy()
     expect(within(ops).getAllByText('Books and payroll').length).toBeGreaterThan(0)
-    // A project that read does not hold is drawn without a description, never as "No description".
+    // A project that read does not hold is drawn without a description.
     const audit = screen.getAllByTestId('space-project').find(c => c.getAttribute('data-name') === AUDIT.name)!
     expect(within(audit).queryByText('No description')).toBeNull()
     expect(within(audit).getAllByTestId('project-facts')[0].textContent).toMatch(/· You're a member$/)
@@ -312,17 +317,43 @@ describe('Every state (§6) @SC-2321', () => {
   })
 })
 
-describe('a team space’s pin, in its page header (N6) @SC-2301', () => {
-  it('is there for every standing, so a space found through All spaces can be pinned', () => {
+describe('a team space’s pin, right of its page title (N6a; owner’s decision, 5 Dec) @SC-2301', () => {
+  it('is there for every standing, just after the title, so a space found through All spaces can be pinned', () => {
     for (const view of [memberView('ADMIN'), memberView(), guestView(), neitherView(), orgAdminView()]) {
       show('/spaces/finance', view)
-      expect(within(screen.getByTestId('page-action')).getByRole('button', { name: `Pin ${view.name}` })).toBeTruthy()
+      const title = screen.getByRole('heading', { level: 1, name: view.name })
+      expect(title.nextElementSibling).toBe(screen.getByRole('button', { name: `Pin ${view.name}` }))
       cleanup()
     }
   })
 
   it('is not on Your space, which is always pinned', () => {
     show('/space/projects', personView())
-    expect(within(screen.getByTestId('page-action')).queryByRole('button', { name: /Pin/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^(Pin|Unpin) / })).toBeNull()
+  })
+})
+
+describe('a team space’s open, recorded in HQ for the switchers’ Recent (navigation L13)', () => {
+  it('is recorded once its page has read it, for every standing that sees the page', () => {
+    for (const view of [memberView('ADMIN'), memberView(), guestView(), neitherView(), orgAdminView()]) {
+      show('/spaces/finance', view)
+      expect(recordOpen).toHaveBeenCalledTimes(1)
+      expect(recordOpen).toHaveBeenCalledWith({ kind: 'SPACE', itemId: view.id })
+      cleanup()
+      recordOpen.mockClear()
+    }
+  })
+
+  it('is not recorded while the space is read, nor when it could not be', () => {
+    h.space = { isLoading: true }
+    show('/spaces/finance')
+    h.space = { error: Object.assign(new Error('Not found'), { statusCode: 404 }) }
+    show('/spaces/nowhere')
+    expect(recordOpen).not.toHaveBeenCalled()
+  })
+
+  it('is never recorded for Your space', () => {
+    show('/space/projects', personView())
+    expect(recordOpen).not.toHaveBeenCalled()
   })
 })

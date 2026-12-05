@@ -17,9 +17,11 @@ vi.mock(uiLucideReactPath, async (importOriginal) => {
 const data = vi.hoisted(() => ({ value: {} as Record<string, unknown> }))
 const actions = vi.hoisted(() => ({} as Record<string, ReturnType<typeof vi.fn>>))
 const mayWork = vi.hoisted(() => ({ value: true }))
+const recordOpen = vi.hoisted(() => vi.fn(() => Promise.resolve()))
 vi.mock('wasp/client/operations', () => {
-  const names = ['getProjectRoutines', 'getRoutineRunFacts', 'getRoutine', 'updateRoutine', 'runRoutineNow', 'deleteRoutine', 'reorderRoutines', 'getModelPickerChoices', 'getAgents', 'getProject']
+  const names = ['getProjectRoutines', 'getRoutineRunFacts', 'getRoutine', 'updateRoutine', 'runRoutineNow', 'deleteRoutine', 'reorderRoutines', 'getModelPickerChoices', 'getAgents', 'getProject', 'getPins', 'pinItem', 'unpinItem']
   return {
+    recordOpen,
     useQuery: (q: string) => ({ data: data.value[q], refetch: vi.fn() }),
     useAction: (op: string) => (actions[op] ??= vi.fn(() => Promise.resolve({ state: 'STARTING', reason: null }))),
     ...Object.fromEntries(names.map(n => [n, n])),
@@ -46,6 +48,7 @@ function show(path = '/projects/WEB?tool=routines') {
 
 beforeEach(() => {
   mayWork.value = true
+  recordOpen.mockClear()
   for (const k of Object.keys(actions)) delete actions[k]
   data.value = {
     getProjectRoutines: [
@@ -155,6 +158,35 @@ describe("a routine's page is its edit screen @SC-RT1", () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save change' }))
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(actions.updateRoutine).toHaveBeenCalledWith({ routineId: 'r1', cron: '0 9 * * *', timezone: 'UTC' }))
+  })
+
+  it('carries its pin right of its name, and pins it by its id (navigation L12)', async () => {
+    data.value.getRoutine = detail
+    data.value.getPins = []
+    show('/projects/WEB?tool=routines&routine=r1')
+    const pins = screen.getAllByRole('button', { name: 'Pin Weekly link check' })
+    expect(pins.length).toBeGreaterThan(0)
+    fireEvent.click(pins[0]!)
+    await waitFor(() => expect(actions.pinItem).toHaveBeenCalledWith({ kind: 'ROUTINE', itemId: 'r1' }))
+  })
+
+  it('shows the pin filled for a pinned routine, for a Viewer too', () => {
+    mayWork.value = false
+    data.value.getRoutine = { ...detail, canChange: false }
+    data.value.getPins = [{ kind: 'ROUTINE', itemId: 'r1' }]
+    show('/projects/WEB?tool=routines&routine=r1')
+    expect(screen.getAllByRole('button', { name: 'Unpin Weekly link check' })[0]!.getAttribute('aria-pressed')).toBe('true')
+  })
+
+  it('records the open once its page has read the routine, never from the list', () => {
+    data.value.getRoutine = undefined
+    show()
+    expect(recordOpen).not.toHaveBeenCalled()
+    cleanup()
+    data.value.getRoutine = detail
+    show('/projects/WEB?tool=routines&routine=r1')
+    expect(recordOpen).toHaveBeenCalledTimes(1)
+    expect(recordOpen).toHaveBeenCalledWith({ kind: 'ROUTINE', itemId: 'r1' })
   })
 })
 

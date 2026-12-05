@@ -52,7 +52,7 @@ test.describe('the workspace view', () => {
   test.beforeEach(async ({ page }) => { await signIn(page, ADMIN) })
 
   // Live preview in the panel and the strip, and hidden while its flag is off: workspaceLivePreview.spec.ts.
-  test('sits in the app frame with its rail, the project menu hidden, the back link and the switcher @SC-1683', async ({ page }) => {
+  test('sits in the app frame with its rail, no panel, the back link and the switcher @SC-1683', async ({ page }) => {
     await answerBranchOperations(page)
     await page.goto(`/workspaces/${WORKSPACE}/view`)
     await expect(page.getByTestId('workspace-view')).toBeVisible()

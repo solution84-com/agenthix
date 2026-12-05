@@ -27,6 +27,8 @@ export interface FrameParts {
   /** The branch's agent is working on it now, by name; null when none is. */
   working: string | null
   top: ViewTopParts
+  /** The workspace's pin, right of its name (navigation, places.md L12). */
+  pin?: ReactNode
 }
 
 /**
@@ -43,7 +45,7 @@ export function WorkspaceFrame(p: FrameParts) {
   return (
     <div className="flex h-full min-w-0 flex-1 flex-col overflow-hidden bg-surface-0 text-text-primary" data-testid="workspace-view" data-size={size}>
       <TopBar backHref={p.back.href} backLabel={p.back.label} workspaceName={p.workspaceName} workspaces={p.workspaces}
-        crumbs={p.top.crumbs} next={p.top.next} onAbout={p.top.onAbout} />
+        crumbs={p.top.crumbs} next={p.top.next} onAbout={p.top.onAbout} pin={p.pin} />
       {p.top.note}
       <div className="relative flex min-h-0 flex-1">
         {previewShown ? (

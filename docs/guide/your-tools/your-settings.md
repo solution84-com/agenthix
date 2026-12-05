@@ -5,7 +5,7 @@ sidebar:
   order: 7
 ---
 
-**Your settings**, in the menu behind your name at the foot of the side bar, is only yours. What belongs to the whole
+**Your settings**, in the menu behind your name at the foot of the rail, is only yours. What belongs to the whole
 organisation is under **Manage**, in the same menu, for organisation admins. [The organisation's page and the admin
 area](../people/your-organisation.md) describes both.
 

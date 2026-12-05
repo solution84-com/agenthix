@@ -16,6 +16,7 @@ import { ProjectWork } from './ProjectWork'
 import { PersonalProjectsFact } from './PersonalProjectsFact'
 import type { ProjectPlaceKind } from './placeKind'
 import { SPACE_PATH } from '../../chat/chatPlacePaths'
+import { PinButton } from '../../pins/components/PinButton'
 
 const REFRESH_MS = 15_000
 
@@ -53,6 +54,8 @@ export function ProjectOverview({ project, kind = 'shared', isProjectAdmin, lead
   return (
     <ProjectOverviewView
       preview={kind === 'space' ? { ...preview, project: { ...preview.project, name: 'Your space' } } : preview}
+      // The project's pin, right of its title, for anyone who sees it; Your space is always there and has none.
+      titlePin={kind === 'space' ? undefined : <PinButton kind="PROJECT" itemId={project.id} says={{ pin: `Pin ${project.name}`, unpin: `Unpin ${project.name}` }} />}
       personal={personal}
       leadingFacts={leadingFacts}
       personalProjects={kind === 'space' ? <PersonalProjectsFact /> : undefined}

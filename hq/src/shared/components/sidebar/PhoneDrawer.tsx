@@ -1,0 +1,138 @@
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type MouseEvent, type ReactNode } from 'react'
+import { ChevronLeft } from 'lucide-react'
+import { useNavDrawer } from '../../context/NavDrawerContext'
+import { TOP_BAR_BUTTON } from '../../layouts/topBarStyles'
+import type { PlaceNav } from '../../layouts/placeNavTypes'
+import { AgentsLayer } from '../slot/AgentsLayer'
+import { useRememberedPlaces } from '../slot/PanelSlot'
+import { CloseDrawerButton, PHONE_LAYER_HEAD } from '../slot/PhoneLayer'
+import { PhoneLayerContext, SlotPanelContext, type PhoneLayerApi, type PhoneSwitcher, type SlotPanelApi } from '../slot/SlotContext'
+import { SLOT_PANELS } from '../slot/slotPanels'
+import { AGENTS_LAYER, phoneLayerOfPlace } from '../slot/phoneLayers'
+import type { SlotPlace } from '../slot/slotState'
+import { MainNavList } from './mainNav'
+import { OrgSwitcher } from './OrgSwitcher'
+import { SidebarFooter } from './SidebarFooter'
+import { useDrawerFocus } from './useDrawerFocus'
+
+/** The drawer slides for this long (`duration-300`); its second layer stays drawn until it is out of sight. */
+const SLIDE_MS = 300
+
+const NOOP = () => {}
+
+function layerPanel(layer: string): ComponentType | undefined {
+  return layer === AGENTS_LAYER ? AgentsLayer : SLOT_PANELS[layer]
+}
+
+/** Something else has Esc first: a dialog, a menu or a pop-up opened from the drawer (New project, your menu). */
+const escTakenElsewhere = () => !!document.querySelector('[aria-modal="true"], [role="alertdialog"], [role="menu"]')
+
+const opensHere = (e: MouseEvent) => e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey
+
+/**
+ * The phone's one drawer (places.md §5): 300 px from the left over the dimmed page. Its first layer is the organisation
+ * switcher with ✕, the places as 44 px rows (a chevron where the place has a panel), and the foot (Manage, Notifications,
+ * Runs and you). A row with a chevron opens that place's panel, the same one the slot draws on a computer, as the
+ * second layer with ‹ back; a space's or project's switcher replaces that layer, never adding a third (L15). Choosing
+ * a section or an item closes the drawer (L17); ‹ back and Esc go back one layer, ✕ and the dimmed page close it (L17b).
+ * The second layer is drawn only while the drawer is open, so it is read from the server for the viewer on every open (R3).
+ */
+export function PhoneDrawer({ placeNav, pageOwner, pathname }: {
+  placeNav: PlaceNav | null
+  pageOwner: SlotPlace | null
+  pathname: string
+}) {
+  const { open, closeDrawer, layer, setLayer } = useNavDrawer()
+  const { remembered, forgetFor } = useRememberedPlaces(pageOwner, placeNav)
+  const [switcher, setSwitcher] = useState<PhoneSwitcher | null>(null)
+  const [dialog, setDialog] = useState<ReactNode>(null)
+  const [drawn, setDrawn] = useState(open)
+
+  useEffect(() => { setSwitcher(null) }, [layer, open])
+  useEffect(() => {
+    if (open) { setDrawn(true); return }
+    const t = setTimeout(() => setDrawn(false), SLIDE_MS)
+    return () => clearTimeout(t)
+  }, [open])
+
+  const back = useCallback(() => {
+    if (switcher) setSwitcher(null)
+    else if (layer) setLayer(null)
+    else closeDrawer()
+  }, [switcher, layer, setLayer, closeDrawer])
+
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || escTakenElsewhere()) return
+      e.preventDefault()
+      back()
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [open, back])
+
+  const phoneApi = useMemo<PhoneLayerApi>(() => ({ back, close: closeDrawer, showSwitcher: setSwitcher }), [back, closeDrawer])
+
+  const shown = drawn && layer ? layer : null
+  const navRef = useRef<HTMLElement>(null)
+  useDrawerFocus(navRef, open, `${shown ?? ''}:${switcher ? 'switcher' : ''}`)
+  const Panel = shown ? layerPanel(shown) : undefined
+  const owns = !!shown && phoneLayerOfPlace(pageOwner) === shown
+  const api: SlotPanelApi | null = shown ? {
+    place: shown,
+    mode: 'drawer',
+    pageNav: owns ? placeNav : null,
+    pathname: owns ? pathname : '',
+    remembered: remembered[shown] ?? null,
+    forget: forgetFor(shown),
+    keepOpen: { pressed: false, available: false, toggle: NOOP },
+    hold: NOOP,
+    showDialog: setDialog,
+  } : null
+
+  const closeOnChoice = (e: MouseEvent<HTMLElement>) => {
+    if ((e.target as Element).closest('a[href]') && opensHere(e)) closeDrawer()
+  }
+
+  return (
+    <>
+      <nav
+        ref={navRef}
+        tabIndex={-1}
+        aria-label="Main"
+        data-layer={shown ? (switcher ? 'switcher' : 'panel') : 'places'}
+        className={`fixed inset-y-0 left-0 z-40 flex h-full w-[300px] max-w-[85vw] shrink-0 flex-col overflow-hidden border-r border-border-subtle bg-surface-0 outline-none transition-transform duration-300 ${open ? 'translate-x-0 shadow-pop' : '-translate-x-full'}`}
+      >
+        {shown && api && Panel ? (
+          <PhoneLayerContext.Provider value={phoneApi}>
+            {switcher ? (
+              <div role="group" aria-label={switcher.title} onClickCapture={closeOnChoice} className="flex min-h-0 flex-1 flex-col">
+                <div className={PHONE_LAYER_HEAD}>
+                  <button type="button" onClick={back} aria-label="Back" className={TOP_BAR_BUTTON}><ChevronLeft size={18} aria-hidden /></button>
+                  <span className="min-w-0 flex-1 truncate px-1 text-h3 font-medium text-text-primary">{switcher.title}</span>
+                  <CloseDrawerButton onClose={closeDrawer} />
+                </div>
+                {switcher.list}
+              </div>
+            ) : (
+              <SlotPanelContext.Provider key={shown} value={api}><Panel /></SlotPanelContext.Provider>
+            )}
+          </PhoneLayerContext.Provider>
+        ) : (
+          <>
+            <div className="flex h-14 shrink-0 items-center gap-1 pr-1">
+              <div className="min-w-0 flex-1"><OrgSwitcher collapsed={false} onNavigate={closeDrawer} /></div>
+              <CloseDrawerButton onClose={closeDrawer} />
+            </div>
+            <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden px-2">
+              <MainNavList rail={false} onNavigate={closeDrawer} onOpenLayer={setLayer} />
+            </div>
+            <SidebarFooter rail={false} onNavigate={closeDrawer} />
+          </>
+        )}
+      </nav>
+      {dialog}
+    </>
+  )
+}

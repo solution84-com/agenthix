@@ -6,11 +6,13 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { MemoryRouter, useLocation } from 'react-router'
 
 const reads = vi.hoisted(() => ({ spaces: undefined as unknown }))
-vi.mock('wasp/client/operations', () => ({
-  getProjects: 'getProjects', getPins: 'getPins', getProjectSpaces: 'getProjectSpaces',
+vi.mock('wasp/client/operations', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  getProjects: 'getProjects', getPins: 'getPins', getPanelList: 'getPanelList', getProjectSpaces: 'getProjectSpaces', useAction: () => vi.fn(),
   useQuery: (q: string) => ({
     data: q === 'getProjectSpaces' ? reads.spaces
       : q === 'getProjects' ? [{ id: 'p1', key: 'FINOPS', name: 'Finance operations', isMember: true }, { id: 'p2', key: 'TALK', name: 'Conference talk', isMember: true }]
+      : q === 'getPanelList' ? { pinned: [], recent: [], nextCursor: null, unanswered: [] }
       : [],
     error: null, refetch: vi.fn(),
   }),
@@ -88,11 +90,11 @@ describe('Find a project’s first row is the project’s space (N19) @SC-2302',
     return onChoose
   }
 
-  it('Finance first, then the search and the projects; choosing it opens the space and closes', () => {
+  it('Finance first, then the projects (no search below eight); choosing it opens the space and closes', () => {
     const onChoose = showFind(finops)
     const first = screen.getAllByRole('link')[0]
-    expect(first.textContent).toBe('Finance')
-    expect(first.compareDocumentPosition(screen.getByRole('searchbox')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(first.textContent).toBe('FinanceOpen the space')
+    expect(screen.queryByRole('searchbox')).toBeNull()
     fireEvent.click(first)
     expect(onChoose).toHaveBeenCalled()
     expect(screen.getByTestId('where').textContent).toBe('/spaces/finance')

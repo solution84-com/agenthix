@@ -7,7 +7,7 @@ sidebar:
 
 Every word the screens show, in alphabetical order. Each entry says what the word is, where it is (the screen, and
 its address in HQ, written after your HQ's own web address), and the other words people use for it. A place's
-sections open from its side bar and are part of the address, for example `?tool=files`.
+sections open from its panel and are part of the address, for example `?tool=files`.
 
 
 ## Admin
@@ -74,7 +74,7 @@ Also said: working branch, worktree.
 
 ## Chat
 
-The list of your conversations in **Your space**, newest first. Where: **Chat** in the side bar (`/chat`).
+The list of your conversations in **Your space**, newest first. Where: **Chat** in the rail (`/chat`).
 Also said: messages, talk to the agent, my conversations.
 
 ## Chip
@@ -173,6 +173,11 @@ Also said: headquarters, the platform, the app, the web app, the control plane.
 A script a package runs when it installs. Agenthix turns them off in every agent command, and runs those of packages that pass a fixed rule, or that a person allows. Where: a card in a branch's thread, **Allow**. (A live preview's strip will ask the same question; live previews are not available yet.)
 Also said: postinstall script, lifecycle script.
 
+## Keep open
+
+The panel icon at the top of a panel. It keeps the panel beside the rail while you work, and its label then reads **Let the panel float**. It is not a pin. Where: the header of every panel, from a window 1280 px wide. See [Find your way around HQ](getting-started/find-your-way.md).
+Also said: dock the panel, pin the menu, keep the menu open.
+
 ## Kernel
 
 The agent every new HQ comes with, which helps you use Agenthix. Where: **Agents** (`/agents`); it answers in **Home**'s starting suggestions and in a new conversation.
@@ -185,7 +190,7 @@ Also said: wiki, notes, docs, know-how, how we do things.
 
 ## Library
 
-The list of what your organisation has installed for its agents: skills, and ready-made agents, task templates and teams. Each item is checked when it comes in and stays at its version until someone updates it. Where: **Library** in the side bar (`/library`; `/skills` opens it filtered to skills). See [The Library](agents/library.md).
+The list of what your organisation has installed for its agents: skills, and ready-made agents, task templates and teams. Each item is checked when it comes in and stays at its version until someone updates it. Where: the **Library** card on the **Organisation** page (`/library`; `/skills` opens it filtered to skills). See [The Library](agents/library.md).
 Also said: templates, starter kit, marketplace, gallery, skill library, shelf.
 
 ## Library maintainer
@@ -204,7 +209,7 @@ Also said: preview, test site, running app.
 
 ## Manage
 
-The admin area, where organisation admins look after the organisation. Where: **Manage**, in the menu behind your name at the foot of the side bar (`/admin`).
+The admin area, where organisation admins look after the organisation. Where: **Manage**, in the menu behind your name at the foot of the rail (`/admin`).
 Also said: admin, admin area, organisation settings, administration.
 
 ## Members
@@ -229,7 +234,7 @@ Also said: LLM, AI model, which model, Claude, GPT.
 
 ## Notifications
 
-The bell at the foot of the side bar, listing what waits on you under **Needs you** and what has passed under **Earlier**. Where: the foot of the side bar (on a phone, the bar at the top), on every page.
+The bell at the foot of the rail, listing what waits on you under **Needs you** and what has passed under **Earlier**. Where: the foot of the rail (on a phone, the bar at the top), on every page.
 Also said: alerts, inbox, bell, what needs me.
 
 ## Open to the space
@@ -246,6 +251,11 @@ Also said: org, company, everyone.
 
 One entry in Knowledge: a title, a one-sentence description, tags and text, and any properties of the team's own. Where: a place's **Knowledge**, in a section (`/projects/<key>?tool=knowledge&page=<name>`).
 Also said: article, note, doc.
+
+## Panel
+
+The list beside the rail for the place you chose: the sections of a project, the pages of a space, or the boards, tasks, artefacts, workspaces, routines or workrooms you pinned and opened, newest first, with a search over all of them. It floats when you rest the pointer on a place, unless a panel is kept open, and stays open when you select **Keep the panel open**. Where: beside the rail. See [Find your way around HQ](getting-started/find-your-way.md).
+Also said: side menu, place menu, side bar.
 
 ## Permissions
 
@@ -269,7 +279,7 @@ Also said: avatar, profile picture, photo, icon.
 
 ## Pinned
 
-Projects and agents you have pinned for quick return. Pinned projects come first on the Projects screen and when you switch project, and show on Home and in the chat bar. Where: **Pinned** on the Projects screen, and **Pin** at the top of a project's or an agent's menu.
+Projects, agents and team spaces you have pinned, to keep them in your list. A pin keeps something in your list; it never keeps a panel open (see **Keep open**). Pinned projects come first on the Projects screen and in a project's switcher, pinned spaces come first in the space switcher, and pinned projects show on Home and in the chat bar. Where: the pin right of a space's, a project's or an agent's title on its page, the pin on a project's card, the pin that appears on a row in a switcher when you point at it, and **Pinned** on the Projects screen.
 Also said: favourites, bookmarks, shortcuts.
 
 ## Place
@@ -302,6 +312,11 @@ Also said: suggested skill, request to add a skill, submission.
 A company or service that supplies models or voices to the organisation, such as Anthropic or OpenAI, with its key. Where: setup's AI step, and **Manage › Models and billing › AI**, under **Your providers** (`/admin/ai#providers`). See [Get an API key](your-tools/get-an-api-key.md).
 Also said: API key, vendor, LLM provider, model account, STT, TTS, AI step.
 
+## Rail
+
+The narrow strip of icons down the left edge, holding the places you work in: Home, Chat, Spaces, Projects, Boards, Your tasks, Your artefacts, Workspaces, Routines, Workrooms and Agents, and at its foot Manage, Notifications, Runs and you. On a phone it is one menu behind **☰**. Where: the left edge. See [Find your way around HQ](getting-started/find-your-way.md).
+Also said: side bar, navigation, menu.
+
 ## Rank
 
 A task's place in the project's one order. Every board sorts by it, and dragging a card on any board changes it. It is the order an agent follows when started. It is never shown as a number. Where: the order of **Tasks** sorted by **Rank**, and **Move to top** on a task. See [Tasks](projects/tasks.md#one-order-for-the-whole-project).
@@ -319,7 +334,7 @@ Also said: file server, files host, file relay.
 
 ## Routine
 
-A schedule, an agent and instructions: each time the schedule comes round, the agent does one run, such as a weekly summary. It is not tied to a task, and it runs on behalf of the last person who changed it. Where: **Routines** in a project (`/projects/<key>?tool=routines`), and in the side bar (`/routines`). See [Routines](automation/routines.md).
+A schedule, an agent and instructions: each time the schedule comes round, the agent does one run, such as a weekly summary. It is not tied to a task, and it runs on behalf of the last person who changed it. Where: **Routines** in a project (`/projects/<key>?tool=routines`), and in the rail (`/routines`). See [Routines](automation/routines.md).
 Also said: recurring job, schedule, cron, repeating job.
 
 ## Run
@@ -334,7 +349,7 @@ Also said: API key, password, credential, token, environment variable (for a var
 
 ## Section
 
-A folder of pages in Knowledge, which can hold other sections, such as `processes` or `decisions`. It is not one of a project's sections in the side bar, such as **Tasks** or **Files**. Where: the tree beside the pages in **Knowledge**.
+A folder of pages in Knowledge, which can hold other sections, such as `processes` or `decisions`. It is not one of a project's sections in the rail, such as **Tasks** or **Files**. Where: the tree beside the pages in **Knowledge**.
 Also said: folder, category, topic, chapter.
 
 ## Set aside
@@ -364,7 +379,7 @@ Also said: playbook, instructions, how-to, recipe, slash command.
 
 ## Space
 
-A group of projects: a department's, a product line's or one person's. A space owns nothing a project owns, and being in one gives nothing inside a project. A team space is made by an organisation admin and has admins and members; **Your space** has only you. Where: **Spaces** in the side bar (`/spaces`; a space at `/spaces/<key>`, with **Overview**, **Projects**, **People** and **Settings**). See [Spaces and Your space](projects/spaces.md).
+A group of projects: a department's, a product line's or one person's. A space owns nothing a project owns, and being in one gives nothing inside a project. A team space is made by an organisation admin and has admins and members; **Your space** has only you. Where: **Spaces** in the rail (`/spaces`; a space at `/spaces/<key>`, with **Overview**, **Projects**, **People** and **Settings**). See [Spaces and Your space](projects/spaces.md).
 Also said: team space, department, group of projects.
 
 ## Sprint
@@ -459,7 +474,7 @@ Also said: task folder, outputs, run files, files the agent wrote.
 
 ## Workroom
 
-A project's agents at work, as one card each: what it is doing, what it has in line, what it finished and what needs you, with **Start** and **Stop** on each. Where: **Workroom** in a project (`/projects/<key>?tool=workroom`). **Workrooms** in the side bar (`/workrooms`) shows every project's on one page. See [The Workroom and Runs](projects/workroom.md).
+A project's agents at work, as one card each: what it is doing, what it has in line, what it finished and what needs you, with **Start** and **Stop** on each. Where: **Workroom** in a project (`/projects/<key>?tool=workroom`). **Workrooms** in the rail (`/workrooms`) shows every project's on one page. See [The Workroom and Runs](projects/workroom.md).
 Also said: command centre, dashboard, live view.
 
 ## Workspace
@@ -469,5 +484,5 @@ Also said: repo, checkout, code, working folder, sandbox.
 
 ## Your space
 
-Your own space, the one that has only you in it. It holds **Personal**, your default personal project, drawn like a project with an Overview, Settings and the Vault: Chat, your own tasks, Files and Knowledge, and your other personal projects. Only you see it, organisation admins included. Reached from **Spaces**. Any other personal project of yours is a place of its own, with its own files and knowledge. Where: **Spaces** in the side bar, then **Your space** (`/space`, its Projects at `/space/projects`; its conversations at `/chat`). See [Spaces and Your space](projects/spaces.md#your-space).
+Your own space, the one that has only you in it. It holds **Personal**, your default personal project, drawn like a project with an Overview, Settings and the Vault: Chat, your own tasks, Files and Knowledge, and your other personal projects. Only you see it, organisation admins included. Reached from **Spaces**. Any other personal project of yours is a place of its own, with its own files and knowledge. Where: **Spaces** in the rail, then **Your space** (`/space`, its Projects at `/space/projects`; its conversations at `/chat`). See [Spaces and Your space](projects/spaces.md#your-space).
 Also said: my space, personal space, my stuff, private space, my files, my area.

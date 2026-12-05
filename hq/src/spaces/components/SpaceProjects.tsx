@@ -22,7 +22,7 @@ const ownFields = (row: Listed | undefined) =>
 
 /**
  * The cards, drawn as the Projects screen draws them: the description and the state line come from the same reads
- * as that screen's; a project they do not hold is drawn without them, never as *No description*.
+ * as that screen's; a project they do not hold is drawn without them.
  */
 function Cards({ projects, action }: { projects: SpaceProjectCard[]; action?: ProjectAction }) {
   const { data: listed } = useQuery(getProjects)

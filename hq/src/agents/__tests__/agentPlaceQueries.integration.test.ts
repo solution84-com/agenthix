@@ -6,7 +6,7 @@
  */
 import { describe, it, expect, vi } from 'vitest'
 import { prisma } from '../../test/db'
-import { createAgent, createProject, createTestTask, createUser, createUserWithRole, ensureExecutionSite } from '../../test/factories'
+import { createAgent, createProject, createTeamSpace, createTestTask, createUser, createUserWithRole, ensureExecutionSite, joinSpaceAs } from '../../test/factories'
 import * as siteStore from '../../test/fakes/siteRuntimeStore'
 
 vi.mock('wasp/server', async () => {
@@ -146,6 +146,33 @@ describe('usage for an agent and a period @SC-579', () => {
     expect(text).not.toContain(secret.id)
     expect(text).not.toContain('Hidden name')
     expect(text).not.toContain('HIDDENKEY')
+  })
+
+  it('names a project open to the organisation admin that they have not joined, summing only what they cannot see', async () => {
+    const site = await ensureExecutionSite()
+    const agent = await createAgent()
+    const admin = await createUserWithRole('ADMIN')
+    const insider = await createUser()
+    const theirSpace = await createTeamSpace()
+    const otherSpace = await createTeamSpace()
+    await joinSpaceAs(theirSpace.id, admin.id)
+    const open = await createProject({ name: 'Open to all', accessLevel: 'OPEN' })
+    const toTheirSpace = await createProject({ name: 'Open to their space', accessLevel: 'SPACE', spaceId: theirSpace.id })
+    const toOtherSpace = await createProject({ name: 'Other space only', key: 'OTHERKEY', accessLevel: 'SPACE', spaceId: otherSpace.id })
+    const secret = await createProject({ name: 'Hidden name', key: 'HIDDENKEY', accessLevel: 'PRIVATE' })
+    for (const [i, [p, tokens]] of ([[open, 1], [toTheirSpace, 2], [toOtherSpace, 4], [secret, 8]] as const).entries()) {
+      const task = await createTestTask({ data: { projectId: p.id, number: ++number, title: 't', assignedAgentId: agent.id, onBehalfOfUserId: insider.id } })
+      const session = await prisma.agentSession.create({ data: { agentId: agent.id, userId: insider.id, sessionType: 'task', taskId: task.id, primaryOwnerType: 'project', primaryOwnerId: p.id } })
+      siteStore.addRun(site.siteId, { id: `rv${i}`, agentId: agent.id, sessionId: session.id, taskId: task.id, usage: usage(tokens), createdAt: '2026-10-05T00:00:00.000Z' })
+    }
+
+    const view = await getAgentUsage({ agentId: agent.id }, as(admin))
+
+    expect(view.byProject?.map(b => [b.project.name, b.usage.totalTokens]).sort()).toEqual([['Open to all', 1], ['Open to their space', 2]])
+    expect(view.privateProjects?.totalTokens).toBe(12)
+    const text = JSON.stringify(view)
+    for (const hidden of [toOtherSpace, secret]) expect(text).not.toContain(hidden.id)
+    for (const words of ['Other space only', 'OTHERKEY', 'Hidden name', 'HIDDENKEY']) expect(text).not.toContain(words)
   })
 
   it("refuses a project's usage to someone not on it", async () => {

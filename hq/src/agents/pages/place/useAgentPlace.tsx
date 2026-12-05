@@ -17,6 +17,7 @@ import { AgentMemoryTool } from '../../../memory/screen/pages/AgentMemoryTool'
 import { AgentSettingsTool } from './AgentSettingsTool'
 import { nowCount, usageCount } from './agentPlaceCounts'
 import { monthStart } from './usageView'
+import { PinButton } from '../../../pins/components/PinButton'
 import { useAgentModelLine } from '../../useAgentModelLine'
 
 /** An agent's sections after Overview and Conversations (spec §7). */
@@ -79,6 +80,7 @@ export function useAgentPlace(handle: string | undefined) {
       name: agent.name,
       talkLabel: `Talk to ${agent.name}`,
       factsHeading: 'About this agent',
+      titlePin: <PinButton kind="AGENT" itemId={agent.id} says={{ pin: `Pin ${agent.name}`, unpin: `Unpin ${agent.name}` }} />,
       backHref: '/agents',
       projectId: null,
       sessionLocation: null,

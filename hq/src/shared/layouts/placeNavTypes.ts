@@ -5,7 +5,7 @@
  */
 export type PlaceNavKind = 'project' | 'space' | 'agent' | 'spaceGroup'
 
-/** One section of a place, as its menu, the breadcrumb and the phone's project drawer list it. */
+/** One section of a place, as its menu, the breadcrumb and the phone's drawer list it. */
 export interface PlaceNavSection {
   id: string
   label: string
@@ -18,7 +18,7 @@ export interface PlaceNavSection {
 
 /**
  * A place as the shell draws it: plain data, published by the place's screen and drawn by its menu beside the rail,
- * the breadcrumb and the phone's top bar and project drawer.
+ * the breadcrumb and the phone's top bar and drawer.
  */
 export interface PlaceNav {
   kind: PlaceNavKind

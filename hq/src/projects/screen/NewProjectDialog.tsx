@@ -14,7 +14,10 @@ import { AccessChoices } from './AccessChoices'
 import type { AccessLevel } from './accessWords'
 import { NO_TEAM_SPACE, nameHint, newProjectSpaces, refusedFrom, startingSpace, type SpaceRow } from './newProjectSpaces'
 
-/** A site a project may be put on: not revoked. `id` is the site's row, which a space's default names. */
+/**
+ * A site a project may be put on: not revoked. `id` is the site's row, which a space's default names. `label` is as
+ * `getExecutionSites` sends it, HQ's own site already tagged "· HQ's site".
+ */
 export interface NewProjectSite { siteId: string; label: string; isDefault: boolean; id?: string }
 export interface NewProjectBillingProfile { id: string; name: string; isDefault: boolean }
 
@@ -34,8 +37,6 @@ export function newProjectFields(o: { personal: boolean; siteCount: number; prof
     billing: !o.personal && o.isOrgAdmin && o.profileCount >= 2,
   }
 }
-
-const siteName = (s: NewProjectSite) => (s.isDefault ? `${s.label} · HQ's site` : s.label)
 
 /**
  * *New project* (spaces screens N14): the space (the one it was opened from, changeable to another the person
@@ -107,7 +108,7 @@ function NewProjectForm({ onClose, from, yourSpace }: { onClose: () => void; fro
   const shownSite = pickedSite || (sites.find(s => s.id && s.id === spaceDefault) ?? sites.find(s => s.isDefault) ?? sites[0])?.siteId || ''
   const chosenProfile = profileId || (billingProfiles.find(b => b.isDefault) ?? billingProfiles[0])?.id || ''
   const ready = !!space && !!name.trim() && keyIsValid && !dateProblem
-  const siteWords = (s: NewProjectSite) => `${siteName(s)}${s.id && s.id === spaceDefault ? ` · ${space?.name}'s default` : ''}`
+  const siteWords = (s: NewProjectSite) => `${s.label}${s.id && s.id === spaceDefault ? ` · ${space?.name}'s default` : ''}`
 
   const submit = async () => {
     if (!space) return
@@ -137,7 +138,12 @@ function NewProjectForm({ onClose, from, yourSpace }: { onClose: () => void; fro
       setBusy(false)
       const final = isFinal(err)
       // A refusal (no longer its admin) is final: no Try again, and the spaces are read again so the form says why.
-      if (final) void spacesQuery.refetch()
+      // The space is held as chosen, so once it drops out of the choices it is refused there by name (N14a), never
+      // swapped for another; one still offered stays chosen as it was.
+      if (final) {
+        setChosenId(space.id)
+        void spacesQuery.refetch()
+      }
       attention.show({
         title: 'The project was not made',
         text: pressFailureWords(err, 'HQ did not make the project. Nothing was changed.'),
@@ -154,7 +160,10 @@ function NewProjectForm({ onClose, from, yourSpace }: { onClose: () => void; fro
         <Button type="button" variant="secondary" onClick={onClose}>Cancel</Button>
         {refused
           ? <Button type="submit" form={formId} refusal={{ title: `No project was made in ${refused.name}`, reason: refused.reason, detail: `${refused.reason} Nothing was changed.` }}>Create project</Button>
-          : <Button type="submit" form={formId} disabled={busy || !ready}>{busy ? 'Creating…' : 'Create project'}</Button>}
+          : dateProblem && !busy
+            // Said at the press as well as under Finishes, which may be scrolled out of view in the bounded dialog.
+            ? <Button type="submit" form={formId} refusal={{ title: 'No project was made', reason: dateProblem }}>Create project</Button>
+            : <Button type="submit" form={formId} disabled={busy || !ready}>{busy ? 'Creating…' : 'Create project'}</Button>}
       </div>
     )}>
       <form id={formId} className="space-y-4" onSubmit={e => { e.preventDefault(); if (ready && !busy) void submit() }}>

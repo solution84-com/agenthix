@@ -10,7 +10,7 @@ A **run** is one stretch of an agent working: a message in a conversation, a tas
 ## Where to look
 
 - The [Workroom](workroom.md) shows a project's agents at work and what needs you; **Workrooms** shows every project's.
-- The **Notifications** bell and the **Runs** button sit together at the foot of the side bar (on a phone, in the menu).
+- The **Notifications** bell and the **Runs** button sit together at the foot of the rail (on a phone, in the menu).
   **Notifications** lists what waits on you under **Needs you**, and what has passed under **Earlier**. An item stays under
   **Needs you** until it is handled, which happens by itself when its run moves on or anyone answers it. **You're all caught
   up** means there is nothing.

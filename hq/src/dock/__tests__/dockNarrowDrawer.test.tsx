@@ -82,10 +82,10 @@ describe('the folded chat and the navigation drawer @SC-1039', () => {
     expect(moves).toEqual([])
     expect(screen.getByTestId('nav-drawer-backdrop')).toBeTruthy()
 
-    fireEvent.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: /^Your tasks/ }))
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: 'Home' }))
     await waitFor(() => expect(router.state.location.search).toBe('?c=c1'))
     await new Promise((r) => setTimeout(r, 50))
-    expect(moves).toEqual(['PUSH /tasks', 'REPLACE /tasks?c=c1'])
+    expect(moves).toEqual(['PUSH /', 'REPLACE /?c=c1'])
     expect(screen.getByTestId('dock').className).toBe('hidden')
     // The real frame draws the chat's icon in the phone's top bar, beside the harness's stand-in.
     expect(within(screen.getByTestId('mobile-header')).getByTestId('dock-phone-button')).toBeTruthy()

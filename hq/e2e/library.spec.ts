@@ -22,24 +22,13 @@ test.beforeEach(async ({ page }) => {
   await expect(nav(page)).toBeVisible()
 })
 
-test.describe('the Library in the navigation', () => {
-  test('comes after Agents, and Your tasks comes before Agents @SC-1630', async ({ page }) => {
-    // The rail shows a short label under each icon; each link is named in full.
-    const labels = await nav(page).getByRole('link').evaluateAll(links => links.map(a => a.getAttribute('aria-label') ?? a.textContent ?? ''))
-    const at = (name: string) => labels.findIndex(t => t.startsWith(name))
-    for (const place of ['Home', 'Chat', 'Spaces', 'Projects', 'Boards', 'Your tasks', 'Workspaces', 'Routines', 'Workrooms', 'Agents', 'Library']) expect(at(place), place).toBeGreaterThanOrEqual(0)
-    expect(at('Home')).toBeLessThan(at('Chat'))
-    expect(at('Chat')).toBeLessThan(at('Spaces'))
-    expect(at('Spaces')).toBeLessThan(at('Projects'))
-    expect(at('Projects')).toBeLessThan(at('Your tasks'))
-    expect(at('Your tasks')).toBeLessThan(at('Agents'))
-    expect(at('Agents')).toBeLessThan(at('Library'))
-  })
-
-  test('opens the Library, marked where you are @SC-1630', async ({ page }) => {
-    await nav(page).getByRole('link', { name: 'Library' }).click()
+test.describe('the Library on the organisation page', () => {
+  test('is a card on the organisation page, not a place on the rail @SC-1630', async ({ page }) => {
+    await expect(nav(page).getByRole('link', { name: /^Library/ })).toHaveCount(0)
+    await page.goto('/org')
+    await page.getByRole('link', { name: /^Library/ }).click()
     await expect(page).toHaveURL(at('/library'))
-    await expect(nav(page).getByRole('link', { name: 'Library' })).toHaveAttribute('aria-current', 'page')
+    await expect(nav(page).locator('a[aria-current="page"]')).toHaveCount(0)
     await expect(page.getByRole('heading', { level: 1, name: 'Library' })).toBeVisible()
   })
 
@@ -175,6 +164,9 @@ test.describe('the Library view', () => {
 // A proposal aimed at a project is reachable by the people who review it (walkthrough finding 31). The seeded
 // organisation holds no proposal, so this skips unless one waits for the signed-in administrator.
 test.describe('proposals aimed at a project', () => {
+  // A docked panel needs room beside an open dock: at 1280 px with the dock open it floats (panel-slot.md P14, T9),
+  // so the panel's menu is read at 1440 px.
+  test.use({ viewport: { width: 1440, height: 900 } })
   test("the project's Skills page says how many wait, and Review opens the queue with the project's level @SC-1663", async ({ page }) => {
     await page.goto(`/projects/${await memberProjectKey(page)}`)
     await expect(page.getByTestId('place-menu-header')).toBeVisible()

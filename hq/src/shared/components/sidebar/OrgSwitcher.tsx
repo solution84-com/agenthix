@@ -57,7 +57,16 @@ export function OrgSwitcher({ collapsed, onNavigate }: { collapsed: boolean; onN
     }
   }, [open, collapsed])
 
-  if (!org || !org.id) return null
+  // While it is read, its place is kept at its size, so what sits under it does not move as it comes (a rest of the
+  // pointer on a rail place would land on the one above).
+  if (org === undefined) {
+    return (
+      <div data-testid="org-switcher-placeholder" aria-hidden className={collapsed ? 'flex justify-center px-2 pb-1' : 'px-2'}>
+        <div className={collapsed ? 'h-9 w-9' : 'h-9 w-full'} />
+      </div>
+    )
+  }
+  if (!org.id) return null
   const settings = (words: string): ReactNode => (
     <Link to="/settings" className={`${itemClass} text-link`} onClick={() => { setOpen(false); onNavigate?.() }}>
       <span aria-hidden>›</span>{words}

@@ -30,7 +30,8 @@ const SPACES = [
   { id: 'lead', key: 'leadership', name: 'Leadership', kind: 'TEAM', myRole: null },
   { id: 'gen', key: 'general', name: 'General', kind: 'TEAM', myRole: 'ADMIN' },
 ]
-const ONE_SITE = [{ id: 'r1', siteId: 's1', label: 'fernhill-hq', status: 'ONLINE', isDefault: true }]
+// As getExecutionSites sends them: HQ's own site already tagged (displaySiteName).
+const ONE_SITE = [{ id: 'r1', siteId: 's1', label: "fernhill-hq · HQ's site", status: 'ONLINE', isDefault: true }]
 const TWO_SITES = [{ id: 'r2', siteId: 's2', label: 'build-box', status: 'ONLINE', isDefault: false }, ...ONE_SITE]
 
 function setup(o: { spaces?: unknown; spacesError?: unknown; sites?: unknown; profiles?: unknown; role?: string; spaceDefault?: string | null } = {}) {
@@ -105,13 +106,21 @@ describe('New project, in a space (N14) @SC-2307', () => {
     await waitFor(() => expect(h.shared).toHaveBeenCalledWith(expect.objectContaining({ accessLevel: level })))
   })
 
-  it('sends the dates as days, and refuses a finish before the start under the field without sending', async () => {
+  it('sends the dates as days, and refuses a finish before the start under the field and at Create, without sending', async () => {
     show('fin')
     name('2027 audit')
     fireEvent.change(screen.getByLabelText('Starts (optional)'), { target: { value: '2027-05-01' } })
     fireEvent.change(screen.getByLabelText('Finishes (optional)'), { target: { value: '2027-02-01' } })
-    expect(screen.getByText(/The finish is before the start/)).toBeTruthy()
-    expect((screen.getByRole('button', { name: 'Create project' }) as HTMLButtonElement).disabled).toBe(true)
+    const reason = 'The finish is before the start: a project finishes on or after 1 May 2027.'
+    expect(screen.getByText(reason, { selector: 'p' })).toBeTruthy()
+    // Create says why it cannot be pressed, even with the field scrolled out of view: a refused control (handler 11).
+    const press = screen.getByRole('button', { name: 'Create project' })
+    expect(press.getAttribute('aria-disabled')).toBe('true')
+    fireEvent.click(press)
+    expect(await screen.findByText('No project was made')).toBeTruthy()
+    expect(screen.getByTestId('attention-text').textContent).toContain(reason)
+    expect(h.shared).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
     fireEvent.change(screen.getByLabelText('Finishes (optional)'), { target: { value: '2027-05-31' } })
     create()
     await waitFor(() => expect(h.shared).toHaveBeenCalledWith(expect.objectContaining({ startsOn: '2027-05-01', finishesOn: '2027-05-31' })))
@@ -180,7 +189,7 @@ describe('New project, in a space (N14) @SC-2307', () => {
     expect(screen.getByText("Only Operations's admins create its projects. Ask an organisation admin.", { selector: 'p' })).toBeTruthy()
   })
 
-  it('with one site, says where it runs rather than offering a choice, and sends no site (N14)', async () => {
+  it("with one site, says where it runs rather than offering a choice, tagged HQ's site once, and sends no site (N14)", async () => {
     show('fin')
     const site = screen.getByLabelText('Where it runs')
     expect(site.tagName).toBe('OUTPUT')
@@ -239,6 +248,25 @@ describe('New project, in a space (N14) @SC-2307', () => {
     expect((await screen.findByTestId('attention-text')).textContent).toContain('Ask Sam or Priya')
     expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('Finance operations')
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
+  })
+
+  it('opened from nowhere, a space hq refuses at Create stays chosen with its reason, never swapped for another (N14a) @SC-2321', async () => {
+    h.shared.mockImplementationOnce(async () => {
+      // The person stopped administering Finance while the dialog was open: the spaces read again says so.
+      h.q.getSpaces = { data: SPACES.map(r => (r.id === 'fin' ? { ...r, myRole: 'MEMBER', admins: [{ name: 'Sam' }] } : r)) }
+      throw Object.assign(new Error("Only Finance's admins create its projects. Ask Sam. Nothing was changed."), { statusCode: 403 })
+    })
+    show()
+    expect(space().value).toBe('fin')
+    name('Finance operations')
+    create()
+    await screen.findByTestId('attention-text')
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+    expect(space().value).toBe('')
+    expect(space().selectedOptions[0].text).toBe('Finance')
+    expect(screen.getByText("Only Finance's admins create its projects. Ask Sam.", { selector: 'p' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Create project' }).getAttribute('aria-disabled')).toBe('true')
+    expect(h.shared).toHaveBeenCalledTimes(1)
   })
 
   it('says a failure that may pass with Try again, which makes it @SC-2321', async () => {

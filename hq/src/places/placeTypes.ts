@@ -52,6 +52,8 @@ export interface Place {
   talkLabel: string
   /** The heading over the facts: "About this project". */
   factsHeading: string
+  /** Its pin, right of a title on its Overview: an agent's, the one way to pin it (a project's Overview draws its own). */
+  titlePin?: ReactNode
   /** What the place is for, under that heading: a project's description. */
   description?: string | null
   /** Where ‹ goes from the place on a small screen; null opens the navigation drawer instead. */

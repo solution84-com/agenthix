@@ -17,6 +17,9 @@ import { TICK_MS, useWorkroomActs, useWorkroomClock } from './useWorkroomLive'
 import type { WorkroomAgent, WorkroomNeed, WorkroomNow, WorkroomProject } from './workroomTypes'
 import { countCards, quietLine, startTitle, stopTitle, type CountCard } from './workroomWords'
 import { useBackgroundRead } from '@agenthix/ui/attention'
+import { PinButton } from '../../pins/components/PinButton'
+import { usePinPhoneAction } from '../../pins/components/usePinPhoneAction'
+import { useRecordOpen } from '../../navigation/useRecordOpen'
 
 const LINK = `inline-flex items-center rounded text-small text-link hover:underline ${FOCUS_RING}`
 const ADMINS_ONLY = "Only this project's admins can stop every run in it"
@@ -62,11 +65,15 @@ export function WorkroomTool({ projectId, projectKey, projectName, isProjectAdmi
   const stopAllWhy = !isProjectAdmin ? ADMINS_ONLY : !anything ? 'Nothing is running' : undefined
   const startAllWhy = viewer ?? (counts && counts.ready === 0 ? 'No task is ready for any agent' : undefined)
 
+  // On a phone the title is the top bar's, so the Workroom is pinned from the ⋯ (P20); none while it has no agent.
+  const phonePin = usePinPhoneAction('WORKROOM', room && room.agents.length > 0 ? projectId : null, `${projectName}’s Workroom`)
   const actions: PhoneAction[] | null = room ? [
     { label: 'Start all agents…', onSelect: () => setDialog({ kind: 'startAll' }), disabledWhy: startAllWhy },
     { label: 'Stop every run…', onSelect: () => setDialog({ kind: 'stopAll' }), disabledWhy: stopAllWhy },
+    ...(phonePin.action ? [phonePin.action] : []),
   ] : null
   const onPhone = usePhoneActions(actions)
+  useRecordOpen('WORKROOM', room ? projectId : undefined)
 
   if (read.failedWithoutData) return read.nudge
   if (!room || !counts) return <p className="px-6 py-6 text-small text-text-muted max-lg:px-3">Reading the Workroom…</p>
@@ -104,7 +111,13 @@ export function WorkroomTool({ projectId, projectKey, projectName, isProjectAdmi
       <div className="px-6 pb-6 pt-4 max-lg:px-3 max-lg:pb-3 max-lg:pt-0">
         <div className="flex items-start gap-3">
           <div className="min-w-0 flex-1 max-lg:hidden">
-            <h2 className="text-h2 font-medium text-text-primary">Workroom</h2>
+            <div className="flex min-w-0 items-center gap-1">
+              <h2 className="text-h2 font-medium text-text-primary">Workroom</h2>
+              {/* HQ keeps a Workroom only for a project with an agent (navigation L12): none to pin before one. */}
+              {room.agents.length > 0 && (
+                <PinButton kind="WORKROOM" itemId={projectId} says={{ pin: `Pin ${projectName}’s Workroom`, unpin: `Unpin ${projectName}’s Workroom` }} />
+              )}
+            </div>
             <p className="min-h-[1lh] text-small text-text-muted">{subtitle}</p>
           </div>
           <div className={`flex shrink-0 items-center gap-2 ${onPhone ? 'max-lg:hidden' : ''}`}>
@@ -169,6 +182,7 @@ export function WorkroomTool({ projectId, projectKey, projectName, isProjectAdmi
         />
       )}
       {attention}
+      {phonePin.dialog}
     </div>
   )
 }

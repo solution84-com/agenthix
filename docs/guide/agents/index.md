@@ -21,7 +21,7 @@ can talk to them, give them tasks, and set their own memory and permissions for 
 
 ## An agent's own page
 
-Select **Agents** in the side bar, then an agent, to open its page. Like a project, its sections are in the side bar:
+Select **Agents** in the rail, then an agent, to open its page. Like a project, its sections are in the rail:
 
 - **Overview**, **Now** and **Projects**
 - **Conversations** (yours with this agent) and **Runs**

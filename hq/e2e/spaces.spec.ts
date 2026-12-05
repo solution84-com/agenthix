@@ -14,6 +14,9 @@ import {
  */
 
 test.describe.configure({ mode: 'serial' })
+// A space's menu is its docked panel, which needs room beside an open dock: at 1280 px with the dock open it floats
+// (panel-slot.md P14, T9), so these run at 1440 px; a test that needs another window sets its own.
+test.use({ viewport: { width: 1440, height: 900 } })
 
 type Who = keyof typeof PEOPLE
 const as = (page: Page, who: Who) => signIn(page, { username: PEOPLE[who].username, password: SAMPLE_PASSWORD })
@@ -44,14 +47,24 @@ test.beforeAll(async () => {
 test.afterAll(async () => { await db?.$disconnect() })
 
 test.describe('finding a space @SC-2298 @SC-2301', () => {
-  test("the switcher lists Dana's pinned and recent spaces, pins one, and its foot opens All spaces with what Dana has in each", async ({ page }) => {
+  test("the switcher lists Dana's pinned and recent spaces, pins one, and the panel's foot opens All spaces with what Dana has in each", async ({ page }) => {
     // Pins are kept in hq: none of Dana's spaces is pinned when the test starts, nor when it ends.
     await (await opAs('dana'))('unpin-item', { kind: 'SPACE', itemId: ids.spaces.finance })
     await as(page, 'dana')
+    // Recent is HQ's record of the spaces opened. Finance's page records its open once its view is read, after the
+    // page has loaded (the only open a space's page records), so it is left only once HQ has answered that record.
+    const financeRecorded = page.waitForResponse('**/operations/record-open')
     await page.goto('/spaces/finance')
-    // Recent is written once the space's own view is read, which can land after its menu is drawn.
-    await expect.poll(() => page.evaluate(() => localStorage.getItem('recentSpaces') ?? '')).toContain(ids.spaces.finance)
+    expect((await financeRecorded).status()).toBe(200)
     await page.goto('/spaces/shop')
+    await expect(async () => {
+      await page.reload()
+      await menu(page, 'Shop').getByRole('button', { name: 'Shop, switch space' }).click()
+      await expect(page.getByRole('dialog', { name: 'Switch space' }).getByRole('region', { name: 'Recent' }).getByRole('link', { name: 'Finance' })).toBeVisible({ timeout: 2000 })
+    }).toPass({ timeout: 20_000 })
+    await page.keyboard.press('Escape')
+    // The panel's header holds no pin (checked before the switcher, which opens inside the header, adds its rows' pins).
+    await expect(menu(page, 'Shop').getByTestId('place-menu-header').getByRole('button', { name: /^(Pin|Unpin) / })).toHaveCount(0)
     await menu(page, 'Shop').getByRole('button', { name: 'Shop, switch space' }).click()
     const switcher = page.getByRole('dialog', { name: 'Switch space' })
     const rows = (group: string) => switcher.getByRole('region', { name: group }).getByRole('link')
@@ -60,11 +73,15 @@ test.describe('finding a space @SC-2298 @SC-2301', () => {
       await expect(rows(group)).toHaveCount(names.length)
       for (const [i, name] of names.entries()) await expect(rows(group).nth(i)).toHaveAccessibleName(name)
     }
-    // Pinned is Your space alone; Recent the spaces opened in this browser, most recent first, the one shown "here".
+    // Pinned is Your space alone; Recent the spaces HQ lists as opened, most recent first, the one shown "here".
     await expectRows('Pinned', ['Your space'])
     await expectRows('Recent', [/^Shop/, 'Finance'])
     await expect(switcher.getByRole('link', { name: /^Shop/ })).toHaveAttribute('aria-current', 'page')
-    // The pin, shown on hover, moves Finance to Pinned and out of Recent; Unpin puts it back.
+    // The space shown is pinned from its page's title, not from the switcher's foot.
+    await expect(switcher.getByTestId('pin-current')).toHaveCount(0)
+    await expect(page.getByRole('heading', { level: 1, name: 'Shop' }).locator('xpath=following-sibling::button[1]')).toHaveAccessibleName(/^(Pin|Unpin) Shop$/)
+    // Nothing at rest; the pin, shown on hover, moves Finance to Pinned and out of Recent; Unpin puts it back.
+    await expect(switcher.getByRole('button', { name: 'Pin Finance' })).toHaveCSS('opacity', '0')
     await switcher.getByRole('link', { name: 'Finance', exact: true }).hover()
     await switcher.getByRole('button', { name: 'Pin Finance' }).click()
     await expectRows('Pinned', ['Your space', 'Finance'])
@@ -73,8 +90,8 @@ test.describe('finding a space @SC-2298 @SC-2301', () => {
     await expectRows('Recent', [/^Shop/, 'Finance'])
     await switcher.getByRole('link', { name: 'Finance', exact: true }).click()
     await expect(page).toHaveURL(at('/spaces/finance'))
-    await menu(page, 'Finance').getByRole('button', { name: 'Finance, switch space' }).click()
-    await page.getByRole('dialog', { name: 'Switch space' }).getByRole('link', { name: /All spaces/ }).click()
+    // All spaces sits once, at the Spaces panel's foot (L6).
+    await menu(page, 'Finance').getByTestId('panel-foot').getByRole('link', { name: /All spaces/ }).click()
     await expect(page).toHaveURL(at('/spaces'))
     await expect(page.getByRole('link', { name: 'Shop', exact: true })).toContainText('A member')
     await expect(page.getByRole('link', { name: 'Finance', exact: true })).toContainText('In 1 project')

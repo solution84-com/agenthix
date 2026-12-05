@@ -15,7 +15,7 @@ vi.mock('../../../../../ui/node_modules/react/jsx-dev-runtime.js', async () => a
 vi.mock('../../../../../ui/node_modules/lucide-react/dist/esm/lucide-react.mjs', async () => await import('lucide-react'))
 vi.mock('../../../../../ui/node_modules/lucide-react/dist/cjs/lucide-react.js', async () => await import('lucide-react'))
 
-const h = vi.hoisted(() => ({ spaces: undefined as unknown, error: null as unknown, asked: [] as string[] }))
+const h = vi.hoisted(() => ({ spaces: undefined as unknown, error: null as unknown, asked: [] as string[], recorded: [] as unknown[] }))
 vi.mock('wasp/client/operations', () => ({
   useQuery: (op: string) => {
     h.asked.push(op)
@@ -24,6 +24,7 @@ vi.mock('wasp/client/operations', () => ({
       : { data: undefined, error: null, isLoading: false, refetch: vi.fn() }
   },
   useAction: () => vi.fn(),
+  recordOpen: (args: unknown) => h.recorded.push(args),
   getProjectSpaces: 'getProjectSpaces', joinProject: 'joinProject', takeOverProject: 'takeOverProject',
 }))
 vi.mock('../../../shared/layouts/AppLayout', () => ({
@@ -50,7 +51,7 @@ const crumbs = () => screen.getByRole('navigation', { name: 'crumbs' }).textCont
 const preview = (id: string) => ({ project: { id, key: 'COST', name: 'Launch costing' } }) as unknown as Parameters<typeof ProjectPreviewPage>[0]['preview']
 const FINANCE = { id: 's-fin', key: 'finance', name: 'Finance', kind: 'TEAM' as const }
 
-afterEach(() => { cleanup(); h.spaces = undefined; h.error = null; h.asked = [] })
+afterEach(() => { cleanup(); h.spaces = undefined; h.error = null; h.asked = []; h.recorded = [] })
 
 describe("a non-member's preview of a project (N18) @SC-2302", () => {
   it("starts with the project's space, which opens the space", () => {
@@ -66,6 +67,14 @@ describe("a non-member's preview of a project (N18) @SC-2302", () => {
     h.error = new Error('network')
     render(<MemoryRouter><ProjectPreviewPage preview={preview('p-cost')} /></MemoryRouter>)
     expect(crumbs()).toBe('Projects </projects> / Launch costing')
+  })
+})
+
+describe("a non-member's preview records the open (L13)", () => {
+  it('once per showing, silently: the PROJECT open, so an open project looked at shows in Recent', () => {
+    const { rerender } = render(<MemoryRouter><ProjectPreviewPage preview={preview('p-cost')} /></MemoryRouter>)
+    rerender(<MemoryRouter><ProjectPreviewPage preview={preview('p-cost')} /></MemoryRouter>)
+    expect(h.recorded).toEqual([{ kind: 'PROJECT', itemId: 'p-cost' }])
   })
 })
 

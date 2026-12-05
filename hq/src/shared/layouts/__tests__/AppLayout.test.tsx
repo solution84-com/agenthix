@@ -5,7 +5,7 @@ import { render, screen } from '@testing-library/react'
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router'
 
 vi.mock('../../components/AppSidebar', () => ({
-  AppSidebar: ({ menuHidden }: { menuHidden: boolean }) => <nav data-testid="sidebar" data-menu-hidden={String(menuHidden)} />,
+  AppSidebar: ({ noSlot }: { noSlot?: boolean }) => <nav data-testid="sidebar" data-slot={String(!noSlot)} />,
 }))
 vi.mock('../MobileHeader', async () => {
   const { usePublishedPhoneActions } = await import('../phoneActions')
@@ -35,6 +35,14 @@ describe('AppLayout responsive container @SC-219 @SC-224', () => {
   it('does not render nav-drawer-backdrop when drawer is closed', () => {
     render(<MemoryRouter><AppLayout><span>content</span></AppLayout></MemoryRouter>)
     expect(screen.queryByTestId('nav-drawer-backdrop')).toBeNull()
+  })
+})
+
+describe('AppLayout title pin (N6a; owner’s decision, 5 Dec)', () => {
+  it('draws the pin just right of the title, on a phone too (outside the actions a phone moves to ⋯)', () => {
+    render(<MemoryRouter><AppLayout title="Finance" titlePin={<button type="button" aria-label="Pin Finance" />} action={<button type="button">New project</button>}><span>content</span></AppLayout></MemoryRouter>)
+    const title = screen.getByRole('heading', { level: 1, name: 'Finance' })
+    expect(title.nextElementSibling).toBe(screen.getByRole('button', { name: 'Pin Finance' }))
   })
 })
 
@@ -87,10 +95,11 @@ describe('AppLayout screen bar @SC-011 @SC-151 @SC-152', () => {
     expect(onAdd).toHaveBeenCalledTimes(1)
   })
 
-  it('opens with a place’s menu hidden when the person hid it before', () => {
+  it('draws the navigation with its panel slot, and no show/hide toggle in the screen bar (P19)', () => {
     localStorage.setItem('placeMenuHidden', '1')
     render(<MemoryRouter><AppLayout><span>content</span></AppLayout></MemoryRouter>)
-    expect(screen.getByTestId('sidebar').getAttribute('data-menu-hidden')).toBe('true')
+    expect(screen.getByTestId('sidebar').getAttribute('data-slot')).toBe('true')
+    expect(screen.queryByRole('button', { name: /menu$/ })).toBeNull()
   })
 })
 

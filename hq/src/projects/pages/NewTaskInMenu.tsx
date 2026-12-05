@@ -3,16 +3,41 @@ import { MENU_ITEM, MenuHeading, PlaceAvatar, PopSheet } from '@agenthix/ui/prim
 
 type Listed = { id: string; key: string; name: string; isMember: boolean; myRole: string | null; personalOwnerId: string | null }
 
-/** The places a person may make a task in: the projects they work in, then their own space. */
-export function useNewTaskPlaces(): { key: string; name: string; id: string }[] {
-  const { data: projects } = useQuery(getProjects)
-  const { data: space } = useQuery(getMyPersonalProject)
-  const listed = (Array.isArray(projects) ? projects : []) as Listed[]
+type NewTaskPlace = { key: string; name: string; id: string }
+
+/**
+ * The places a person may make a task in, as read: the projects they work in, then their own space; and, for a read
+ * that failed with nothing held, what could not be read and its Try again, so a failure is never drawn as a shorter
+ * list or Loading… for ever (handler 7).
+ */
+export function useNewTaskPlacesRead(): {
+  places: NewTaskPlace[]
+  failed: { what: string; error: unknown; retry: () => void } | null
+} {
+  const projects = useQuery(getProjects)
+  const space = useQuery(getMyPersonalProject)
+  const listed = (Array.isArray(projects.data) ? projects.data : []) as Listed[]
   const working = listed
     .filter(p => !p.personalOwnerId && p.isMember && p.myRole !== 'VIEWER')
     .sort((a, b) => a.name.localeCompare(b.name))
     .map(p => ({ id: p.id, key: p.key, name: p.name }))
-  return space ? [...working, { id: space.id, key: space.key, name: 'Your space' }] : working
+  const projectsFailed = !!projects.error && projects.data === undefined
+  // Until the projects have answered (through their quiet retries), Your space alone would read as the whole list.
+  const projectsRead = projects.data !== undefined
+  const places = !projectsRead ? [] : space.data ? [...working, { id: space.data.id, key: space.data.key, name: 'Your space' }] : working
+  const spaceFailed = !!space.error && space.data === undefined
+  if (!projectsFailed && !spaceFailed) return { places, failed: null }
+  const what = projectsFailed && spaceFailed ? 'The places for a new task' : projectsFailed ? 'Your projects' : 'Your space'
+  const retry = () => {
+    if (projectsFailed) void projects.refetch()
+    if (spaceFailed) void space.refetch()
+  }
+  return { places, failed: { what, error: projectsFailed ? projects.error : space.error, retry } }
+}
+
+/** The places a person may make a task in: the projects they work in, then their own space. */
+export function useNewTaskPlaces(): NewTaskPlace[] {
+  return useNewTaskPlacesRead().places
 }
 
 /**

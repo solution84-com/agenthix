@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { CheckGlyph, ChevronDownGlyph, ChevronLeftGlyph } from './Glyphs'
 import { CONTROL_HEIGHT, FOCUS_RING_INSET, PLAIN_CONTROL, ROW_CHOSEN, ROW_ITEM } from './controlStyles'
+import { GROUP_HEADING_WORDS } from './GroupHeading'
 
 const MENU_ROW = `flex w-full items-start gap-2 rounded-lg px-3 py-2 text-left text-small ${FOCUS_RING_INSET} max-sm:min-h-11 max-sm:items-center`
 
@@ -59,7 +60,7 @@ export function PopSheet({ label, onClose, children, align = 'right', width = 's
 
 /** The top of a menu: what it lists, and on a list one level down the way back to the first. */
 export function MenuHeading({ label, onBack, backLabel }: { label: string; onBack?: () => void; backLabel?: string }) {
-  const words = <span className="text-micro font-medium uppercase tracking-wide text-text-muted">{label}</span>
+  const words = <span className={GROUP_HEADING_WORDS}>{label}</span>
   return (
     <div className="mb-1 border-b border-border-subtle pb-1">
       {onBack ? (

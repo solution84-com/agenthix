@@ -11,6 +11,7 @@ import { reasonOf } from './people/peopleErrors'
 import { useProjectSpace } from '../screen/useProjectSpace'
 import { spaceHref, spaceName } from '../../shared/components/sidebar/spaceNav'
 import { ClosedBanner } from '../screen/ClosingProject'
+import { useRecordProjectOpen } from './recordPlaceOpen'
 
 /** An open project the person has not joined: the project's page with counts in place of its work, and Join project (refused while it is closed). */
 export function ProjectPreviewPage({ preview }: { preview: ProjectPreviewData }) {
@@ -19,6 +20,8 @@ export function ProjectPreviewPage({ preview }: { preview: ProjectPreviewData })
   const [joining, setJoining] = useState(false)
   const [error, setError] = useState('')
   const { project } = preview
+  // An open project looked at is opened, as one joined is: it shows in Recent.
+  useRecordProjectOpen(project)
   // N18: its space, from the one read that names the spaces of projects the viewer may see; Projects until then.
   const { space } = useProjectSpace(project.id)
   const head = space ? { label: spaceName(space), href: spaceHref(space) } : { label: 'Projects', href: '/projects' }

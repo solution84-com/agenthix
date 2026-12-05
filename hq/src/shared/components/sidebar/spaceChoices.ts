@@ -12,32 +12,28 @@ export type SpaceChoice = {
   myProjectCount?: number
 }
 
-/** From this many spaces the switcher has a search field. */
-export const SWITCHER_SEARCH_FROM = 8
-
 /** How many spaces Recent shows. */
 export const RECENT_SHOWN = 3
-/** How many spaces opened the browser keeps, most recent first: enough that pinning a few still leaves Recent full. */
-const RECENT_KEPT = 20
 
 /**
  * The switcher's two groups (N6). Pinned: Your space, always first and never a pin, then the team spaces the person
- * pinned, in their pins' order. Recent: of the team spaces most recently opened, most recent first, the first three
- * that are not pinned. Each holds only what the server lists to the person, so a pin or a space opened that they can
+ * pinned, in their pins' order. Recent: of the team spaces HQ lists as opened (`getPanelList`), most recent first, the
+ * first three that are not pinned. `recentIds` is null until HQ's record is read; Your spaces then waits. When both hold no team space, Your spaces: the team spaces the person is in. Each holds only what the server lists to the person, so a pin or a space opened that they can
  * no longer see stays kept and unshown.
  */
 export function switcherGroups(
   spaces: SpaceChoice[],
   pinnedIds: readonly string[],
-  recentIds: readonly string[],
-): { pinned: SpaceChoice[]; recent: SpaceChoice[] } {
+  recentIds: readonly string[] | null,
+): { pinned: SpaceChoice[]; recent: SpaceChoice[]; yours: SpaceChoice[] } {
   const teams = new Map(spaces.filter((s) => s.kind === 'TEAM').map((s) => [s.id, s]))
   const pinnedTeams = pinnedIds.flatMap((id) => teams.get(id) ?? [])
   const pinned = new Set(pinnedTeams.map((s) => s.id))
-  return {
-    pinned: [...spaces.filter((s) => s.kind === 'PERSON'), ...pinnedTeams],
-    recent: recentIds.flatMap((id) => (pinned.has(id) ? [] : teams.get(id) ?? [])).slice(0, RECENT_SHOWN),
-  }
+  const recent = (recentIds ?? []).flatMap((id) => (pinned.has(id) ? [] : teams.get(id) ?? [])).slice(0, RECENT_SHOWN)
+  // Before anything is pinned or opened, the team spaces the person is in or has a project in, A–Z, so a new person can reach theirs (S9).
+  const yours = recentIds === null || pinnedTeams.length || recent.length ? []
+    : [...teams.values()].filter((s) => s.myRole !== null || (s.myProjectCount ?? 0) > 0).sort((a, b) => a.name.localeCompare(b.name))
+  return { pinned: [...spaces.filter((s) => s.kind === 'PERSON'), ...pinnedTeams], recent, yours }
 }
 
 /** The switcher's search: every space the person can see whose name holds the words, in one list A–Z. */
@@ -46,26 +42,6 @@ export function findSpaces(spaces: SpaceChoice[], search: string): SpaceChoice[]
   return spaces
     .filter((s) => spaceName(s).toLowerCase().includes(words))
     .sort((a, b) => spaceName(a).localeCompare(spaceName(b)))
-}
-
-const RECENT_SPACES_KEY = 'recentSpaces'
-
-/** The ids of the team spaces opened in this browser, most recent first. */
-export function readRecentSpaces(): string[] {
-  try {
-    const raw = localStorage.getItem(RECENT_SPACES_KEY)
-    const parsed: unknown = raw ? JSON.parse(raw) : []
-    return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === 'string') : []
-  } catch {
-    return []
-  }
-}
-
-function rememberRecentSpace(id: string): void {
-  const recent = [id, ...readRecentSpaces().filter((r) => r !== id)].slice(0, RECENT_KEPT)
-  try {
-    localStorage.setItem(RECENT_SPACES_KEY, JSON.stringify(recent))
-  } catch { /* storage unavailable: Recent stays as it was */ }
 }
 
 const LAST_SPACE_KEY = 'lastSpace'
@@ -84,13 +60,12 @@ export function readLastSpace(): LastSpace | null {
 }
 
 /**
- * Kept when the person opens a space; Your space is kept by its address alone, which never changes. A team space is
- * also put first in Recent.
+ * Kept when the person opens a space; Your space is kept by its address alone, which never changes. (Recent is HQ's
+ * record, kept by `recordOpen`, not here.)
  */
 export function rememberLastSpace(space: { id: string; kind: 'TEAM' | 'PERSON'; key: string } | 'yours'): void {
   const team = space !== 'yours' && space.kind === 'TEAM'
   const last: LastSpace = team ? { id: space.id, href: spaceHref(space) } : { id: '', href: YOUR_SPACE_HREF }
-  if (team) rememberRecentSpace(space.id)
   try {
     localStorage.setItem(LAST_SPACE_KEY, JSON.stringify(last))
   } catch { /* storage unavailable: the rail opens Your space */ }

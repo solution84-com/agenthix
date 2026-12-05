@@ -1,18 +1,23 @@
 // @vitest-environment jsdom
 /**
- * Inside a place: the rail stays, and the place's menu opens beside it with its name ▾ (Find a project), its pin and
- * the icon that hides it.
+ * Inside a place: the rail stays, and the place's menu is the panel in the slot beside it, with its name ▾ (Find a
+ * project) and keep-open; no pin, which is the page's.
  */
 import React from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, within } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router'
 
+/** The project ids HQ lists as opened, newest first (`getPanelList`). */
+const opened = vi.hoisted(() => [] as string[])
+
 vi.mock('wasp/client/auth', () => ({
   useAuth: () => ({ data: { id: 'u1', identities: { username: { id: 'testuser' } } } }),
   logout: vi.fn(),
 }))
-vi.mock('wasp/client/operations', () => ({
+vi.mock('wasp/client/operations', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useAction: () => vi.fn(),
   getFeatures: 'getFeatures',
   getDemoInfo: 'getDemoInfo',
   useQuery: (q: string) => ({
@@ -22,12 +27,14 @@ vi.mock('wasp/client/operations', () => ({
           { id: 'p2', key: 'WEB', name: 'Website relaunch', isMember: true },
           { id: 'p3', key: 'CUS', name: 'Customer research', isMember: true },
         ]
-      : q === 'getPins' ? [{ id: 'pin1', kind: 'PROJECT', itemId: 'p2' }] : undefined,
+      : q === 'getPins' ? [{ id: 'pin1', kind: 'PROJECT', itemId: 'p2' }]
+      : q === 'getPanelList' ? { pinned: [], recent: opened.map((id) => ({ id })), nextCursor: null, unanswered: [] } : undefined,
   }),
   getOrgIdentity: 'getOrgIdentity',
   getUserSettings: 'getUserSettings',
   getProjects: 'getProjects',
   getPins: 'getPins',
+  getPanelList: 'getPanelList',
   getProjectSpaces: 'getProjectSpaces',
 }))
 vi.mock('@agenthix/ui/primitives', async (importOriginal) => ({ ...(await importOriginal<typeof import('@agenthix/ui/primitives')>()),
@@ -81,12 +88,10 @@ function Where() {
   return <output data-testid="where">{pathname + search}</output>
 }
 
-function renderPanel({ icons = false, hidden = false, at = '/projects/AGX?tool=boards', nav = project, onToggleMenu = vi.fn() }: {
-  icons?: boolean; hidden?: boolean; at?: string; nav?: PlaceNav; onToggleMenu?: () => void
-} = {}) {
+function renderPanel({ at = '/projects/AGX?tool=boards', nav = project }: { at?: string; nav?: PlaceNav } = {}) {
   return render(
     <MemoryRouter initialEntries={[at]}>
-      <AppSidebar placeNav={nav} menuIcons={icons} menuHidden={hidden} onToggleMenu={onToggleMenu} />
+      <AppSidebar placeNav={nav} />
       <Where />
     </MemoryRouter>,
   )
@@ -98,6 +103,8 @@ const sections = () => screen.getByRole('list', { name: 'Agenthix sections' })
 const finder = () => screen.queryByRole('dialog', { name: 'Find a project' })
 
 beforeEach(() => {
+  opened.length = 0
+  localStorage.clear()
   mobile.value = false
   drawer.open = false
 })
@@ -111,14 +118,14 @@ describe('a place’s menu beside the rail @SC-1024 @SC-1021', () => {
     expect(rail.nextElementSibling).toBe(menu())
   })
 
-  it('has the place for its header: its avatar, its name ▾, its pin and the hide icon, with no ‹', () => {
+  it('has the place for its header: its avatar, its name ▾ and keep-open, with no pin, no ‹ and no hide icon', () => {
     renderPanel()
     const header = within(screen.getByTestId('place-menu-header'))
     expect(header.getByTestId('place-avatar').getAttribute('data-id')).toBe('p1')
     expect(header.getByRole('button', { name: 'Agenthix, find a project' }).getAttribute('aria-haspopup')).toBe('dialog')
-    expect(header.getByRole('button', { name: 'Pin' }).getAttribute('data-kind')).toBe('PROJECT')
-    expect(header.getByRole('button', { name: "Hide Agenthix's menu" })).toBeTruthy()
-    expect(screen.queryByRole('button', { name: 'Show the main navigation' })).toBeNull()
+    expect(header.queryByRole('button', { name: 'Pin' })).toBeNull()
+    expect(header.getByRole('button', { name: 'Let the panel float' }).getAttribute('aria-pressed')).toBe('true')
+    expect(header.queryByRole('button', { name: /menu$/ })).toBeNull()
   })
 
   it('lists every section with its count under group labels, the one shown marked', () => {
@@ -131,37 +138,28 @@ describe('a place’s menu beside the rail @SC-1024 @SC-1021', () => {
     for (const label of ['Work', 'Agents at work', 'Project']) expect(within(sections()).getByText(label)).toBeTruthy()
   })
 
-  it('hides from its icon, and is not drawn while hidden', () => {
-    const onToggleMenu = vi.fn()
-    const { unmount } = renderPanel({ onToggleMenu })
-    fireEvent.click(screen.getByRole('button', { name: "Hide Agenthix's menu" }))
-    expect(onToggleMenu).toHaveBeenCalledTimes(1)
-    unmount()
-    renderPanel({ hidden: true })
-    expect(screen.queryByTestId('place-menu')).toBeNull()
-    expect(screen.getByRole('navigation', { name: 'Main' })).toBeTruthy()
-  })
-
-  it('pins an agent by its own kind, whose name opens its page rather than Find a project; your space has no pin', () => {
+  it('an agent’s name opens its page rather than Find a project, with no pin; nor has your space one', () => {
     const { unmount } = renderPanel({ nav: { ...project, kind: 'agent', id: 'a1', name: 'Kernel', homePath: '/agents/kernel' } })
-    expect(screen.getByRole('button', { name: 'Pin' }).getAttribute('data-kind')).toBe('AGENT')
+    expect(screen.queryByRole('button', { name: 'Pin' })).toBeNull()
     expect(screen.getByRole('link', { name: /Kernel/ }).getAttribute('href')).toBe('/agents/kernel')
     expect(screen.queryByRole('button', { name: /find a project/ })).toBeNull()
     unmount()
-    renderPanel({ nav: { ...project, kind: 'space', id: null, name: 'Your space', homePath: '/space' } })
+    // Your space's own page is the Spaces panel: its name switches space, with no pin.
+    renderPanel({ at: '/space', nav: { ...project, kind: 'space', id: null, name: 'Your space', homePath: '/space' } })
     expect(screen.queryByRole('button', { name: 'Pin' })).toBeNull()
-    expect(screen.getByRole('button', { name: 'Your space, find a project' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Your space, switch space' })).toBeTruthy()
   })
 })
 
 describe('Find a project from the menu’s header @SC-1044', () => {
-  it('lists pinned projects first, then the others A–Z, the one you are in marked, and all projects', () => {
+  it('lists the pinned projects, then the ones opened last, the one you are in marked, and all projects', () => {
+    opened.push('p1', 'p3')
     renderPanel()
     fireEvent.click(screen.getByRole('button', { name: 'Agenthix, find a project' }))
     const dialog = within(finder()!)
     expect(within(dialog.getByRole('region', { name: 'Pinned' })).getAllByRole('link').map((a) => a.textContent)).toEqual(['WWebsite relaunch'])
-    const others = within(dialog.getByRole('region', { name: 'Other projects' })).getAllByRole('link')
-    expect(others.map((a) => a.textContent)).toEqual(['AAgenthixhere', 'CCustomer research'])
+    const others = within(dialog.getByRole('region', { name: 'Recent' })).getAllByRole('link')
+    expect(others.map((a) => a.textContent)).toEqual(['AAgenthix', 'CCustomer research'])
     expect(others[0].getAttribute('aria-current')).toBe('page')
     expect(dialog.getByRole('link', { name: 'All projects →' }).getAttribute('href')).toBe('/projects')
   })
@@ -174,11 +172,10 @@ describe('Find a project from the menu’s header @SC-1044', () => {
     expect(finder()).toBeNull()
   })
 
-  it('narrows to the names that hold the search', () => {
+  it('has no search below eight projects (it narrows from eight, as the space switcher)', () => {
     renderPanel()
     fireEvent.click(screen.getByRole('button', { name: 'Agenthix, find a project' }))
-    fireEvent.change(within(finder()!).getByRole('searchbox'), { target: { value: 'cust' } })
-    expect(within(finder()!).getAllByRole('link').map((a) => a.textContent)).toEqual(['CCustomer research', 'All projects →'])
+    expect(within(finder()!).queryByRole('searchbox')).toBeNull()
   })
 
   it.each([
@@ -190,17 +187,6 @@ describe('Find a project from the menu’s header @SC-1044', () => {
     dismiss()
     expect(finder()).toBeNull()
     expect(where()).toBe('/projects/AGX?tool=boards')
-  })
-})
-
-describe('the menu at icon width, as on a medium window @SC-1022', () => {
-  it('shows the avatar, the hide icon, and one icon per section with its name on hover and its count as a badge', () => {
-    renderPanel({ icons: true })
-    expect(within(screen.getByTestId('place-menu-header')).getByRole('link', { name: 'Agenthix' }).getAttribute('href')).toBe('/projects/AGX')
-    expect(screen.getByRole('button', { name: "Hide Agenthix's menu" })).toBeTruthy()
-    const tasks = screen.getByRole('link', { name: 'Tasks · 1 needs you · 12' })
-    expect(within(tasks).getByTestId('section-badge').textContent).toBe('1')
-    expect(screen.queryByText('Work')).toBeNull()
   })
 })
 

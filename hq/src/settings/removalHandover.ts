@@ -5,13 +5,17 @@
  *
  * Remove names those projects by name only and never their members (S9b): once inside, the org admin may make one of
  * them admin as any admin can. Naming anyone else as a next admin is refused.
+ *
+ * A team space they are the only admin of is not taken over: it is left with "No admin", and an org admin appoints one
+ * in its Settings (S8). Remove names those spaces beforehand so that comes as no surprise.
  */
-import { HttpError } from 'wasp/server'
+import { HttpError, prisma } from 'wasp/server'
 import type { Prisma } from '@prisma/client'
 import type { GetRemovalHandovers } from 'wasp/server/operations'
 import { requireRole } from '../server/identity/requireRole'
 import { projectsLeftWithoutAnAdmin, NOTHING_CHANGED } from '../projects/membership'
 import { takeOverIn } from '../projects/takeOver'
+import { ACTIVE_PERSON } from '../server/identity/people'
 
 type Tx = Prisma.TransactionClient
 type Ctx = { user?: { id: string } | null }
@@ -21,7 +25,13 @@ export type NextAdminChoice = { projectId: string; userId: string }
 
 export type LastAdminProject = { id: string; key: string; name: string }
 
-export type RemovalHandovers = { lastAdminOf: LastAdminProject[] }
+export type LastAdminSpace = { id: string; key: string; name: string }
+
+export type RemovalHandovers = {
+  lastAdminOf: LastAdminProject[]
+  /** The team spaces they are the only admin still in the organisation of; each is left with no admin. */
+  lastAdminOfSpaces: LastAdminSpace[]
+}
 
 /** The projects the person is the last admin of, by name. */
 export async function lastAdminProjects(userId: string): Promise<LastAdminProject[]> {
@@ -30,10 +40,26 @@ export async function lastAdminProjects(userId: string): Promise<LastAdminProjec
     .sort((a, b) => a.name.localeCompare(b.name))
 }
 
+/** The team spaces the person is an admin of with no other admin still in the organisation, by name. */
+export async function lastAdminSpaces(userId: string): Promise<LastAdminSpace[]> {
+  return prisma.space.findMany({
+    where: {
+      kind: 'TEAM',
+      AND: [
+        { members: { some: { userId, role: 'ADMIN' } } },
+        { members: { none: { role: 'ADMIN', userId: { not: userId }, user: ACTIVE_PERSON } } },
+      ],
+    },
+    select: { id: true, key: true, name: true },
+    orderBy: { name: 'asc' },
+  })
+}
+
 export const getRemovalHandovers: GetRemovalHandovers<{ userId: string }, RemovalHandovers> = async (args, context: Ctx) => {
   await requireRole(context, 'ADMIN', 'Removing a person')
   if (typeof args?.userId !== 'string' || !args.userId) throw new HttpError(400, 'A person is named by their id')
-  return { lastAdminOf: await lastAdminProjects(args.userId) }
+  const [lastAdminOf, lastAdminOfSpaces] = await Promise.all([lastAdminProjects(args.userId), lastAdminSpaces(args.userId)])
+  return { lastAdminOf, lastAdminOfSpaces }
 }
 
 /**

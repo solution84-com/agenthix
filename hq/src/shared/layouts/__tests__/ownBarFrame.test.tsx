@@ -5,7 +5,7 @@ import { describe, it, expect, afterEach, vi } from 'vitest'
 import { render, screen, cleanup } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 
-vi.mock('../../components/AppSidebar', () => ({ AppSidebar: () => <nav data-testid="main-nav" /> }))
+vi.mock('../../components/AppSidebar', () => ({ AppSidebar: ({ noSlot }: { noSlot?: boolean }) => <nav data-testid="main-nav" data-slot={String(!noSlot)} /> }))
 vi.mock('../MobileHeader', () => ({ MobileHeader: () => <header data-testid="mobile-header" /> }))
 vi.mock('../ScreenBar', async (importOriginal) => ({ ...(await importOriginal<object>()), ScreenBar: () => <div data-testid="screen-bar" /> }))
 vi.mock('../ShellPanelHost', () => ({ ShellPanelHost: () => <div data-testid="panel-host" /> }))
@@ -35,9 +35,14 @@ describe('a screen with its own top bar', () => {
     expect(document.title).toContain('website-code')
   })
 
+  it('shows no panel slot, so the view keeps the page’s whole width', () => {
+    show(true)
+    expect(screen.getByTestId('main-nav').getAttribute('data-slot')).toBe('false')
+  })
+
   it('an ordinary screen has the screen bar too', () => {
     show(false)
-    expect(screen.getByTestId('main-nav')).toBeTruthy()
+    expect(screen.getByTestId('main-nav').getAttribute('data-slot')).toBe('true')
     expect(screen.getByTestId('screen-bar')).toBeTruthy()
   })
 })

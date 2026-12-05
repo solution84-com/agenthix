@@ -55,7 +55,7 @@ export function AllSpacesPage() {
 
   return (
     <AppLayout
-      breadcrumbs={[{ label: 'Spaces' }]}
+      breadcrumbs={[{ label: 'Organisation', href: '/org' }, { label: 'All spaces' }]}
       title="Spaces"
       subtitle="Every space in the organisation. A space groups projects; each project decides who is in it."
       action={isOrgAdmin ? <Button leadingIcon={<Plus size={14} aria-hidden />} onClick={() => setCreating(true)}>New space</Button> : undefined}

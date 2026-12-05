@@ -11,7 +11,7 @@ run, a reply in a conversation, or a routine's run. Runs are seen in three place
 | Place | The question it answers |
 |---|---|
 | **Workroom** (in a project) | What are this project's agents doing now, and what needs me? |
-| **Workrooms** (in the side bar) | The same, for every project at once |
+| **Workrooms** (in the rail) | The same, for every project at once |
 | **Runs** | What ran, who started it, what did it cost, what happened? |
 
 ## The Workroom
@@ -42,7 +42,7 @@ do or you are a **Viewer**.
 
 ## Workrooms
 
-**Workrooms** in the side bar shows every project's Workroom on one page, with the same counts across all projects. A card
+**Workrooms** in the rail shows every project's Workroom on one page, with the same counts across all projects. A card
 opens the project's own Workroom. Your personal projects are included, and for them the page shows your own runs.
 
 ## What needs you
@@ -54,7 +54,7 @@ planning only.
 
 ## The Runs panel and Runs
 
-The **Notifications** bell and the **Runs** button sit together at the foot of the side bar (on a phone, they are rows in
+The **Notifications** bell and the **Runs** button sit together at the foot of the rail (on a phone, they are rows in
 the menu). **Runs** shows a count of what needs you and opens a panel with your runs in four groups: **Needs you**,
 **Running**, **Waiting** and **Finished today**. **All runs ›** opens **Runs**, and **Open Workrooms ›** opens Workrooms.
 

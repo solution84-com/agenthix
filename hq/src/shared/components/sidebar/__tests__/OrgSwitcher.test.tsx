@@ -4,11 +4,11 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, cleanup } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 
-const ops = vi.hoisted(() => ({ cloud: { connected: false, linked: false, asked: false, cloudOrigin: 'https://cloud.test' } as any }))
+const ops = vi.hoisted(() => ({ orgLoading: false, cloud: { connected: false, linked: false, asked: false, cloudOrigin: 'https://cloud.test' } as any }))
 vi.mock('wasp/client/operations', async () => {
   const { featuresAnswer } = await import('../../../../test/featuresAnswer')
   return {
-    useQuery: (q: string) => ({ data: q === 'getFeatures' ? featuresAnswer() : q === 'getOrgIdentity' ? { id: 'o1', name: 'Acme Robotics', avatarUrl: null } : ops.cloud }),
+    useQuery: (q: string) => ({ data: q === 'getFeatures' ? featuresAnswer() : q === 'getOrgIdentity' ? (ops.orgLoading ? undefined : { id: 'o1', name: 'Acme Robotics', avatarUrl: null }) : ops.cloud }),
     getOrgIdentity: 'getOrgIdentity',
     getMyCloudSignIn: 'getMyCloudSignIn',
     getFeatures: 'getFeatures',
@@ -19,7 +19,7 @@ vi.mock('../../AuthedImg', () => ({ AuthedImg: () => null }))
 import { OrgSwitcher } from '../OrgSwitcher'
 import { withFeature } from '@agenthix/core/testing'
 
-beforeEach(() => { ops.cloud = { connected: false, linked: false, asked: false, cloudOrigin: 'https://cloud.test' } })
+beforeEach(() => { ops.orgLoading = false; ops.cloud = { connected: false, linked: false, asked: false, cloudOrigin: 'https://cloud.test' } })
 afterEach(cleanup)
 
 function open(path = '/projects') {
@@ -72,5 +72,15 @@ withFeature('cloud', () => {
       open()
       expect(screen.queryByRole('menuitem', { name: /Start your own organisation/ })).toBeNull()
     })
+  })
+})
+
+describe('the switcher while its organisation is read', () => {
+  it('keeps its place in the rail, so the rail places under it do not move when it comes', () => {
+    ops.orgLoading = true
+    render(<MemoryRouter><OrgSwitcher collapsed /></MemoryRouter>)
+    const kept = screen.getByTestId('org-switcher-placeholder')
+    expect(kept.getAttribute('aria-hidden')).toBe('true')
+    expect(kept.innerHTML).toContain('h-9 w-9')
   })
 })

@@ -45,7 +45,7 @@ export function PhoneFrame(p: FrameParts) {
           <ChevronLeft size={18} aria-hidden />
         </Link>
         <div className="min-w-0 flex-1">
-          <p className="truncate text-body font-medium">{p.workspaceName}</p>
+          <div className="flex min-w-0 items-center gap-1"><p className="truncate text-body font-medium">{p.workspaceName}</p>{p.pin}</div>
           {line.opens ? (
             <button type="button" onClick={() => setSheet(line.opens)} aria-label={line.opens === 'branches' ? `Branch: ${line.text}` : `Version: ${line.text}`}
               className={`flex max-w-full items-center gap-1 text-micro ${line.readOnly ? 'text-warning' : 'text-text-secondary'}`}>

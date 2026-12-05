@@ -41,10 +41,12 @@ export function ProjectSpaceRow({ projectId, onChoose }: { projectId: string; on
       to={spaceHref(space)}
       onClick={onChoose}
       data-testid="project-space-row"
+      data-slot-place="spaces"
       className={`flex shrink-0 items-center gap-2 border-b border-border-subtle px-3 py-2 text-body ${FOCUS_RING_INSET} ${ROW_ITEM}`}
     >
       <PlaceAvatar kind="project" id={spaceMarkId(space)} name={spaceName(space)} size="sm" />
       <span className="min-w-0 flex-1 truncate">{spaceName(space)}</span>
+      <span className="shrink-0 text-small text-text-muted">Open the space</span>
     </Link>
   )
 }

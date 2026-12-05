@@ -10,7 +10,8 @@ const state = vi.hoisted(() => ({
   demo: { on: false } as unknown,
 }))
 vi.mock('wasp/client/webSocket', () => ({ useSocket: () => ({ socket: null, isConnected: state.connected }) }))
-vi.mock('wasp/client/operations', () => ({
+vi.mock('wasp/client/operations', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   useQuery: (q: string) => (q === 'getDemoInfo' ? { data: state.demo } : state.probe),
   getHqReadOnly: 'getHqReadOnly',
   getDemoInfo: 'getDemoInfo',

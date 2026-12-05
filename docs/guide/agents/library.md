@@ -9,7 +9,7 @@ The **Library** is the one list of what your organisation has installed for its 
 agents, task templates and teams to start from. Each item is checked when it comes in and stays at its version until someone
 updates it. Everything in it is an **asset**: one package with a name, a version and a history.
 
-Select **Library** in the side bar. Anyone in the organisation can look around and read. Adding, updating and removing
+Open your menu, select **Organisation**, then the **Library** card. Anyone in the organisation can look around and read. Adding, updating and removing
 are for administrators and for **Library maintainers**, people an administrator names to look after the Library: see
 [Library and skills settings](../skills/library-settings.md#library-maintainers). Others see a line saying who adds organisation
 skills, and a link to **Your space**, where they can make their own.

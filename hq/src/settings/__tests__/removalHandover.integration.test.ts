@@ -7,7 +7,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import crypto from 'node:crypto'
 import { prisma } from '../../test/db'
-import { createUserWithRole, createProject, createTeamSpace, createTestTask } from '../../test/factories'
+import { createUserWithRole, createProject, createTeamSpace, createTestTask, joinSpaceAs } from '../../test/factories'
 
 vi.mock('wasp/server', async () => {
   const actual = await vi.importActual<any>('wasp/server')
@@ -21,6 +21,7 @@ vi.mock('../../server/socket', () => ({ emitTaskUpdated: vi.fn() }))
 import { removePerson } from '../leaving'
 import { getRemovalHandovers } from '../removalHandover'
 import { isProjectMember, projectRole } from '../../projects/membership'
+import { spacesWithNoAdmin } from '../../spaces/spacesWithNoAdmin'
 
 const ctx = (userId: string) => ({ user: { id: userId } }) as any
 
@@ -65,7 +66,7 @@ describe('removing the last admin of a private project with other members, and o
       title: 'Reconcile', projectId: audit.id, number: ++taskNumber, onBehalfOfUserId: person.id, runOnBehalfOfUserId: person.id,
     } as any })
 
-    await expect(getRemovalHandovers({ userId: person.id }, ctx(robin.id))).resolves.toEqual({
+    await expect(getRemovalHandovers({ userId: person.id }, ctx(robin.id))).resolves.toMatchObject({
       lastAdminOf: [{ id: audit.id, key: audit.key, name: '2027 audit' }, { id: ops.id, key: ops.key, name: 'Finance operations' }],
     })
 
@@ -148,7 +149,38 @@ describe('removePerson — the org admin is the only next admin (S9d) @SC-2319',
     const person = await dana()
     const other = await createUserWithRole('MEMBER')
     await privateProjectOf(other.id, 'Theirs', [{ id: person.id, role: 'ADMIN' }])
-    await expect(getRemovalHandovers({ userId: person.id }, ctx(robin.id))).resolves.toEqual({ lastAdminOf: [] })
+    await expect(getRemovalHandovers({ userId: person.id }, ctx(robin.id))).resolves.toMatchObject({ lastAdminOf: [] })
     await expect(getRemovalHandovers({ userId: person.id }, ctx(other.id))).rejects.toMatchObject({ statusCode: 403 })
+  })
+})
+
+describe('Remove says which spaces will have no admin (spaces spec S8)', () => {
+  it('names each team space they are the only active admin of, and none another admin still runs', async () => {
+    const robin = await createUserWithRole('ADMIN')
+    const person = await createUserWithRole('MEMBER')
+    const [priya, gone] = await Promise.all([createUserWithRole('MEMBER'), createUserWithRole('MEMBER', { deactivatedAt: new Date() })])
+    const finance = await createTeamSpace({ name: 'Finance' })
+    const legal = await createTeamSpace({ name: 'Legal' })
+    const shared = await createTeamSpace({ name: 'Shared' })
+    const asMember = await createTeamSpace({ name: 'Only a member' })
+    await joinSpaceAs(finance.id, person.id, 'ADMIN')
+    await joinSpaceAs(finance.id, priya.id, 'MEMBER')
+    await joinSpaceAs(legal.id, person.id, 'ADMIN')
+    await joinSpaceAs(legal.id, gone.id, 'ADMIN')
+    await joinSpaceAs(shared.id, person.id, 'ADMIN')
+    await joinSpaceAs(shared.id, priya.id, 'ADMIN')
+    await joinSpaceAs(asMember.id, person.id, 'MEMBER')
+
+    const handovers = await getRemovalHandovers({ userId: person.id }, ctx(robin.id))
+
+    expect(handovers.lastAdminOfSpaces).toEqual([
+      { id: finance.id, key: finance.key, name: 'Finance' },
+      { id: legal.id, key: legal.key, name: 'Legal' },
+    ])
+    // What it says is what Remove does: those spaces are left with no admin, for an org admin to appoint one.
+    await removePerson({ userId: person.id }, ctx(robin.id))
+    const noAdmin = (await spacesWithNoAdmin()).map(s => s.id)
+    expect(noAdmin).toEqual(expect.arrayContaining([finance.id, legal.id]))
+    expect(noAdmin).not.toContain(shared.id)
   })
 })

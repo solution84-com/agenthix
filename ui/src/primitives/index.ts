@@ -67,6 +67,7 @@ export {
 export { SegmentedControl } from './SegmentedControl'
 export type { SegmentOption } from './SegmentedControl'
 export { Switch } from './Switch'
+export { GroupHeading, GROUP_HEADING_WORDS } from './GroupHeading'
 export { PopSheet, MenuHeading, SortMenu, MENU_ITEM, MENU_ITEM_CHOSEN, OPENS_MENU, PLAIN_TRIGGER } from './Menus'
 export type { SortChoice } from './Menus'
 export { AddFilterMenu, FILTER_PILL } from './AddFilterMenu'
