@@ -2,7 +2,7 @@
 /** A space's People and Settings (spaces-screens.md N16, N17, §6; spaces.md S8, S9a, S12). */
 import React from 'react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, cleanup, fireEvent, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { PRIYA, SAM, memberView, orgAdminView } from './spaceFixtures'
 
@@ -12,6 +12,7 @@ const h = vi.hoisted(() => ({
   role: 'MEMBER' as string,
   calls: [] as Array<[string, unknown]>,
   fail: null as Error | null,
+  toasts: [] as string[],
 }))
 
 vi.mock('wasp/client/operations', () => {
@@ -40,6 +41,9 @@ vi.mock('@agenthix/ui/primitives', async (importOriginal) => ({
     <input aria-label={label} value={value} onChange={e => onChange(e.target.value)} />
   ),
 }))
+vi.mock('@agenthix/ui/attention', async (importOriginal) => ({
+  ...(await importOriginal<object>()), toast: (words: string) => { h.toasts.push(words) },
+}))
 vi.mock('../../../people/AuthedPersonAvatar', () => ({ AuthedPersonAvatar: () => <span /> }))
 
 import { SpacePeopleBody } from '../SpacePeoplePage'
@@ -52,7 +56,7 @@ const rows = () => screen.getAllByTestId('space-person').map(r => r.textContent)
 
 beforeEach(() => {
   h.reads = { getOrgPeopleToChoose: { data: { people: [{ id: 'u-jo', name: 'Jo', avatarUrl: null }], more: false } } }
-  h.role = 'MEMBER'; h.calls = []; h.fail = null
+  h.role = 'MEMBER'; h.calls = []; h.fail = null; h.toasts = []
 })
 afterEach(cleanup)
 
@@ -92,6 +96,37 @@ describe('People (N16) @SC-2304', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add someone' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Jo' }))
     await waitFor(() => expect(h.calls).toEqual([['addSpaceMember', { spaceId: 's-fin', userId: 'u-jo' }]]))
+  })
+
+  it('keeps Add someone open after a pick: the search clears, it says who was added, and Done closes it', async () => {
+    h.reads.getOrgPeopleToChoose = { data: { people: [{ id: 'u-jo', name: 'Jo', avatarUrl: null }, { id: 'u-lee', name: 'Lee', avatarUrl: null }], more: false } }
+    h.reads.getSpacePeople = people(true)
+    wrap(<SpacePeopleBody view={memberView('ADMIN')} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Add someone' }))
+    fireEvent.change(screen.getByLabelText('Find someone'), { target: { value: 'Jo' } })
+    fireEvent.click(await screen.findByRole('button', { name: 'Jo' }))
+    await screen.findByText('Jo is now in Finance.')
+    expect((screen.getByLabelText('Find someone') as HTMLInputElement).value).toBe('')
+    expect(screen.queryByText('Nobody by that name.')).toBeNull()
+    // Jo is not offered twice while the list behind is read again; Lee still is.
+    expect(screen.queryByRole('button', { name: 'Jo' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Lee' }))
+    await screen.findByText('Jo and Lee are now in Finance.')
+    expect(h.calls).toEqual([['addSpaceMember', { spaceId: 's-fin', userId: 'u-jo' }], ['addSpaceMember', { spaceId: 's-fin', userId: 'u-lee' }]])
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+    expect(screen.queryByLabelText('Find someone')).toBeNull()
+  })
+
+  it('offers someone again when adding them failed, and says the failure with Try again', async () => {
+    h.reads.getSpacePeople = people(true)
+    h.fail = new Error('down')
+    wrap(<SpacePeopleBody view={memberView('ADMIN')} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Add someone' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Jo' }))
+    expect(await screen.findByText('Jo was not added')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy()
+    expect(screen.queryByText(/now in Finance/)).toBeNull()
+    expect(screen.getByRole('button', { name: 'Jo' })).toBeTruthy()
   })
 
   it('confirms before removing, then removes', async () => {
@@ -188,6 +223,14 @@ describe('Settings (N17) @SC-2306', () => {
     await waitFor(() => expect(h.calls).toEqual([['appointSpaceAdmin', { spaceId: 's-fin', userId: 'u-jo' }]]))
   })
 
+  it('names the key once: its field, with no heading of the same word above it', () => {
+    h.role = 'ADMIN'
+    wrap(<SpaceSettingsBody view={orgAdminView()} />)
+    expect(screen.getByLabelText('Key')).toBeTruthy()
+    expect(screen.queryByRole('heading', { name: 'Key' })).toBeNull()
+    expect(within(screen.getByRole('form', { name: 'Space key' })).getAllByText('Key')).toHaveLength(1)
+  })
+
   it('refuses a taken key under the key field, with no Try again; editing the key clears it @SC-2321 @SC-2306', async () => {
     h.role = 'ADMIN'
     h.fail = Object.assign(new Error('taken'), { statusCode: 409 })
@@ -220,6 +263,26 @@ describe('Settings (N17) @SC-2306', () => {
       expect(document.body.textContent).not.toMatch(/no admin/i)
       cleanup()
     }
+  })
+
+  it('puts No admin first, and says who was appointed, since Settings does not list its admins', async () => {
+    h.role = 'ADMIN'
+    wrap(<SpaceSettingsBody view={orgAdminView([])} />)
+    const appoint = screen.getByRole('region', { name: 'Appoint an admin' })
+    const key = screen.getByRole('form', { name: 'Space key' })
+    expect(appoint.compareDocumentPosition(key) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: /Jo/ }))
+    await waitFor(() => expect(h.toasts).toEqual(["Jo is now Finance's admin"]))
+  })
+
+  it('says a failed appointment with Try again, and no toast', async () => {
+    h.role = 'ADMIN'
+    h.fail = new Error('down')
+    wrap(<SpaceSettingsBody view={orgAdminView([])} />)
+    fireEvent.click(screen.getByRole('button', { name: /Jo/ }))
+    expect(await screen.findByText('Jo was not appointed')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy()
+    expect(h.toasts).toEqual([])
   })
 
   it('offers an org admin no appointing while the space has an admin', () => {

@@ -70,7 +70,7 @@ describe('pinItem @SC-491 @SC-493', () => {
 
   it('refuses an unknown kind, a missing item, and a caller who is not signed in', async () => {
     const { me } = await cast()
-    await expect(pinItem({ kind: 'TASK' as any, itemId: 'x' }, ctx(me))).rejects.toMatchObject({ statusCode: 400 })
+    await expect(pinItem({ kind: 'NOTHING' as any, itemId: 'x' }, ctx(me))).rejects.toMatchObject({ statusCode: 400 })
     await expect(pinItem({ kind: 'AGENT', itemId: 'no-such-agent' }, ctx(me))).rejects.toMatchObject({ statusCode: 404 })
     await expect(pinItem({ kind: 'AGENT', itemId: 'x' }, ctx())).rejects.toMatchObject({ statusCode: 401 })
   })

@@ -20,6 +20,10 @@ import { columnsLabel, countsLine, overridesFor, type ViewOverrides, type ViewSp
 import { useBoardScreen } from './useBoardScreen'
 import { useBoardStartAll } from './useBoardStartAll'
 import type { BoardKey } from './useBoardsToolUrl'
+import { boardItemId } from './boardPin'
+import { PinButton } from '../../pins/components/PinButton'
+import { usePinPhoneAction } from '../../pins/components/usePinPhoneAction'
+import { useRecordOpen } from '../../navigation/useRecordOpen'
 
 const PHONE_WIDTH = 640
 const NOT_DRAGGED = 'Cards here move by themselves, as their runs do.'
@@ -53,6 +57,8 @@ export function BoardScreen({ project, board, overrides, onBack, onBoard, onView
   const [held, setHeld] = useState<ViewCardData | null>(null)
   const title = board === 'new' ? 'New board · not saved' : s.base?.saved?.name ?? (board === 'execution' ? 'Execution' : 'Task state')
   usePlaceCrumb(hidden ? null : title)
+  const itemId = boardItemId(project.id, board, s.base)
+  useRecordOpen('BOARD', itemId)
 
   const view = s.view
   const setView = (next: ViewSpec) => s.base && onView(overridesFor(s.base.spec, next))
@@ -70,7 +76,9 @@ export function BoardScreen({ project, board, overrides, onBack, onBoard, onView
   const backgroundRead = useBackgroundRead(s.background, { what: 'The board', pollMs: 15_000 })
   const talk = dock ? () => dock.startNew({ kind: 'project', key: project.key }, null) : null
   const startAll = useBoardStartAll({ projectId: project.id, projectName: project.name, mayWork, onStarted: () => void s.refetch() })
-  const phoneRows = boardPhoneActions({ board, s, actions, mayWork, talk, startAll: startAll.open, reset: () => onView({}) })
+  // On a phone the board's name is the top bar's, so it is pinned from the ⋯ (P20).
+  const phonePin = usePinPhoneAction('BOARD', itemId, title)
+  const phoneRows = boardPhoneActions({ board, s, actions, mayWork, talk, startAll: startAll.open, reset: () => onView({}), pin: phonePin.action })
   const onPhone = usePhoneActions(hidden ? null : phoneRows)
   usePlaceOwnTalk(!hidden && !!talk)
 
@@ -105,6 +113,7 @@ export function BoardScreen({ project, board, overrides, onBack, onBoard, onView
   }
   const chips = board === 'new' ? null : (
     <>
+      {itemId && <PinButton kind="BOARD" itemId={itemId} says={{ pin: `Pin ${title}`, unpin: `Unpin ${title}` }} />}
       <BoardChip>{s.base?.saved ? 'Saved board' : 'Built in'}</BoardChip>
       {readOnly && <BoardChip outlined>Read-only</BoardChip>}
     </>
@@ -161,6 +170,7 @@ export function BoardScreen({ project, board, overrides, onBack, onBoard, onView
       )}
       {actions.dialogs}
       {startAll.dialog}
+      {phonePin.dialog}
     </div>
   )
 }

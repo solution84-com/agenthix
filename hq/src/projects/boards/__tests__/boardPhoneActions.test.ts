@@ -19,4 +19,11 @@ describe('a board’s ⋯ on a phone', () => {
     const rows = boardPhoneActions({ board: 'state', s: screen, actions, mayWork: false, talk: null, startAll: null, reset: () => {} })
     expect(rows.map(r => r.label)).toEqual(['New task'])
   })
+
+  it('ends with the board’s Pin row, given one, after its other actions (P20: a phone pins from the page’s ⋯)', () => {
+    const pin = { label: 'Pin Task state', icon: 'pin' as const, onSelect: () => {} }
+    const rows = boardPhoneActions({ board: 'state', s: screen, actions, mayWork: true, talk: () => {}, startAll: () => {}, reset: () => {}, pin })
+    expect(rows.map(r => r.label)).toEqual(['New task', 'Start all agents…', 'Talk about this board', 'Pin Task state'])
+    expect(rows[rows.length - 1]).toBe(pin)
+  })
 })

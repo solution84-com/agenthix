@@ -5,9 +5,9 @@ sidebar:
   order: 3
 ---
 
-Open the menu behind your name at the foot of the side bar. Under your organisation's name it has **Overview**, which
-opens your organisation's page in **HQ**, its home in Agenthix, and, for organisation admins, **Manage**, which opens
-the admin area. Under your own name it has **Your settings** and **Sign out**.
+Open the menu behind your initials at the foot of the rail. **Organisation** opens your organisation's page in **HQ**,
+its home in Agenthix. Organisation admins also have **Manage** in the rail, which opens the admin area. The menu
+also has **Your settings** and **Sign out**. The page is not a panel beside the rail: its path reads **Organisation**, then the card you opened. See [Find your way around HQ](../getting-started/find-your-way.md).
 
 ## What the page shows
 
@@ -18,11 +18,13 @@ At the top is the organisation's identity: its name, its @handle, its vision and
 Everyone sees **The workplace**, a card each for:
 
 - **People**, which only administrators can open
+- **All spaces**, which opens the list of every space
 - **Agents** and **Teams**
 - **Knowledge**
 - **Products** and **Programmes**
+- **Library**, which opens the list of what is installed for agents. Its card says how many items need you, to administrators and Library maintainers only
 
-The **Library** is in the side bar. **Knowledge** is the organisation's own pages: every member reads them and admins change them (see [Organisation knowledge](../projects/knowledge.md#organisation-knowledge)). **Products** and **Programmes** group projects: see [Filing projects under products and programmes](../projects/projects.md#filing-projects-under-products-and-programmes).
+The rail holds the places you work in each day, and this page holds what the organisation is and has, so the **Library** is a card here and not in the rail. **Knowledge** is the organisation's own pages: every member reads them and admins change them (see [Organisation knowledge](../projects/knowledge.md#organisation-knowledge)). **Products** and **Programmes** group projects: see [Filing projects under products and programmes](../projects/projects.md#filing-projects-under-products-and-programmes).
 
 ## The admin area
 

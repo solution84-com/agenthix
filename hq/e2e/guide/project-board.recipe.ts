@@ -7,7 +7,9 @@ test('project-board', async ({ page }) => {
     path: '/projects/WEB?tool=boards',
     before: async (p) => {
       await p.getByRole('button', { name: 'Open Launch plan' }).click()
-      await p.getByRole('button', { name: /^Hide .*'s menu$/ }).click()
+      // The page takes the width: the panel floats, and Esc puts it away.
+      await p.getByRole('button', { name: 'Let the panel float' }).click()
+      await p.keyboard.press('Escape')
     },
     ready: (p) => expect(p.getByText('Write the home page copy').last()).toBeVisible(),
   })

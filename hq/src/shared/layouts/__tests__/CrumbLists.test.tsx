@@ -1,13 +1,18 @@
 // @vitest-environment jsdom
 /** Inside a place, the breadcrumb is plain, from the project's space; only the project's name ▾ opens Find a project. */
 import React from 'react'
-import { describe, it, expect, vi } from 'vitest'
+import { beforeEach, describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent, within } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router'
 
+/** The project ids HQ lists as opened, newest first (`getPanelList`). */
+const opened = vi.hoisted(() => [] as string[])
+
 vi.mock('wasp/client/operations', () => ({
+  useAction: () => vi.fn(), pinItem: 'pinItem', unpinItem: 'unpinItem',
   getProjects: 'getProjects',
   getPins: 'getPins',
+  getPanelList: 'getPanelList',
   getProjectSpaces: 'getProjectSpaces',
   useQuery: (q: string) => ({
     data: q === 'getProjects'
@@ -19,6 +24,7 @@ vi.mock('wasp/client/operations', () => ({
           { id: 'p5', key: 'ME', name: 'Personal', isMember: true, personalOwnerId: 'u1', personalSpace: true },
         ]
       : q === 'getProjectSpaces' ? undefined
+      : q === 'getPanelList' ? { pinned: [], recent: opened.map((id) => ({ id })), nextCursor: null, unanswered: [] }
       : [{ id: 'x2', kind: 'PROJECT', itemId: 'p2' }, { id: 'x1', kind: 'BOARD', itemId: 'b1' }],
   }),
 }))
@@ -55,6 +61,8 @@ function renderBar(given: PlaceNav = nav) {
 const bar = () => within(screen.getByRole('navigation', { name: 'Breadcrumb' }))
 const finder = () => screen.queryByRole('dialog', { name: 'Find a project' })
 
+beforeEach(() => { opened.length = 0 })
+
 describe('the breadcrumb inside a place @SC-1044', () => {
   it('reads its space (Projects until the space is read) / the project ▾ / the section, with no Home before it (N18)', () => {
     renderBar()
@@ -65,13 +73,14 @@ describe('the breadcrumb inside a place @SC-1044', () => {
     expect(bar().getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Agenthix, find a project'])
   })
 
-  it('the project’s name opens Find a project: pinned first, then the others, and switching keeps the section', () => {
+  it('the project’s name opens Find a project: Pinned, then Recent, and switching keeps the section', () => {
+    opened.push('p1', 'p3')
     renderBar()
     fireEvent.click(bar().getByRole('button', { name: 'Agenthix, find a project' }))
     const links = within(finder()!).getAllByRole('link')
     expect(links.map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
       ['Website relaunch', '/projects/WEB?tool=boards'],
-      ['Agenthixhere', '/projects/AGX?tool=boards'],
+      ['Agenthix', '/projects/AGX?tool=boards'],
       ['Customer research', '/projects/CUS?tool=boards'],
       ['All projects →', '/projects'],
     ])

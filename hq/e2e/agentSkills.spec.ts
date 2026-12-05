@@ -32,6 +32,9 @@ test.describe('an agent\'s Skills, for an administrator', () => {
 })
 
 test.describe('an agent\'s Skills, for a member', () => {
+  // A docked panel needs room beside an open dock: at 1280 px with the dock open it floats (panel-slot.md P14, T9),
+  // so the panel's menu is read at 1440 px.
+  test.use({ viewport: { width: 1440, height: 900 } })
   test('reads what the agent can do, and changes nothing @SC-1654', async ({ page }) => {
     await signIn(page, MEMBER)
     await page.goto('/agents')

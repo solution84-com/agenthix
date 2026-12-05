@@ -3,6 +3,7 @@
  * notifications, pins and the project cards.
  */
 import type { SiteSilence } from '../protocol/combinedRead.js'
+import { parseProtocolVersion } from '../protocol/connection.js'
 import type { HqVersions } from './protocol.js'
 import type { PictureRecipeView } from './pictures.js'
 
@@ -83,9 +84,28 @@ export type NotificationItem = {
 
 // ── Pins ──
 
-/** `SPACE` since 1.10: a team space, pinned to the space switcher. hq sends no `SPACE` pin to a client on an earlier version. */
-export const PIN_KINDS = ['PROJECT', 'BOARD', 'AGENT', 'SPACE'] as const
+/**
+ * `SPACE` since 1.10: a team space, pinned to the space switcher. `TASK`, `ARTEFACT`, `WORKSPACE`, `ROUTINE` and
+ * `WORKROOM` (a project's Workroom, by the project's id) since 1.11, for the places' list panels. hq sends no pin of a
+ * kind to a client on a version before the one that carries it (`clientKnowsPinKind`).
+ */
+export const PIN_KINDS = ['PROJECT', 'BOARD', 'AGENT', 'SPACE', 'TASK', 'ARTEFACT', 'WORKSPACE', 'ROUTINE', 'WORKROOM'] as const
 export type PinKindName = (typeof PIN_KINDS)[number]
+
+/** The client protocol version that first carries each pin kind added after 1.0. */
+export const PIN_KINDS_SINCE: { readonly [K in PinKindName]?: string } = {
+  SPACE: '1.10', TASK: '1.11', ARTEFACT: '1.11', WORKSPACE: '1.11', ROUTINE: '1.11', WORKROOM: '1.11',
+}
+
+/** Whether a client that stated `clientVersion` knows `kind`. One that states none is hq's own, and does. */
+export function clientKnowsPinKind(kind: PinKindName, clientVersion: string | null | undefined): boolean {
+  const since = PIN_KINDS_SINCE[kind]
+  if (!since || clientVersion == null || clientVersion.trim() === '') return true
+  const stated = parseProtocolVersion(clientVersion.trim())
+  const first = parseProtocolVersion(since)!
+  if (!stated) return false
+  return stated.major > first.major || (stated.major === first.major && stated.minor >= first.minor)
+}
 
 /** A pin as the navigation shows it: the item resolved to its name, its link and, for an agent, its avatar. */
 export type PinnedItem = {
@@ -99,6 +119,59 @@ export type PinnedItem = {
 
 /** `pinItem` and `unpinItem`. */
 export type PinArgs = { kind: PinKindName; itemId: string }
+
+// ── The places' list panels (hq's own pages; navigation, places.md §4) ──
+
+/** The kinds a place's list panel lists: Find, Pinned and Recent. A Workroom is its project's, by the project's id. */
+export const LIST_PLACE_KINDS = ['PROJECT', 'BOARD', 'TASK', 'ARTEFACT', 'WORKSPACE', 'ROUTINE', 'WORKROOM'] as const
+export type ListPlaceKind = (typeof LIST_PLACE_KINDS)[number]
+
+/**
+ * The kinds HQ keeps a record of opening, for Recent: each list panel's, and `SPACE`, a team space, for the space
+ * switcher (Your space is never recorded). The space and project switchers show the first three of `getPanelList`.
+ */
+export const RECENT_KINDS = [...LIST_PLACE_KINDS, 'SPACE'] as const
+export type RecentKindName = (typeof RECENT_KINDS)[number]
+
+/** `recordOpen`: the item's own page was shown. An item the person cannot see is refused quietly, as if recorded. */
+export type RecordOpenArgs = { kind: RecentKindName; itemId: string }
+
+/**
+ * A row of a list panel: the item's name, and its project's key and name (for its address and for the row's second
+ * line, which tells two of one name apart); null where it is in no project (Chat's workspaces, an artefact of a chat
+ * of one's own). `livesIn` is where an item in no project lives instead, for that line: "Chat" for a workspace, the
+ * conversation it came from for an artefact; absent where `projectName` says it. `openedAt` is when the person last
+ * opened it (ISO 8601), null where they never have. `taskKey` (`ABC-12`) is a task's, and `spaceKey` a space's.
+ * `href` is the item's own page, built by hq.
+ */
+export type ListPlaceItem = {
+  id: string
+  name: string
+  href: string
+  projectKey: string | null
+  projectName: string | null
+  livesIn?: string
+  openedAt: string | null
+  taskKey?: string
+  spaceKey?: string
+}
+
+/** `getPanelList`. `cursor` is the last page's `nextCursor`; `limit` is at most `LIST_PLACE_PAGE_MAX`. */
+export type PanelListArgs = { kind: RecentKindName; cursor?: string | null; limit?: number }
+
+/**
+ * A page of a list panel: `pinned` on the first page only, in pin order; then `recent`, newest first, never a pinned
+ * one. `nextCursor` is null at the end. Workspaces are held by the sites: one that did not answer is named in
+ * `unanswered`, and its workspaces are not listed.
+ */
+export type PanelList = { pinned: ListPlaceItem[]; recent: ListPlaceItem[]; nextCursor: string | null; unanswered: SiteSilence[] }
+
+/** `findInPlace`: the items whose name holds `text`, over what the place lists, A to Z. */
+export type FindInPlaceArgs = { kind: RecentKindName; text: string; cursor?: string | null; limit?: number }
+export type FindInPlaceResult = { items: ListPlaceItem[]; nextCursor: string | null; unanswered: SiteSilence[] }
+
+export const LIST_PLACE_PAGE_DEFAULT = 30
+export const LIST_PLACE_PAGE_MAX = 100
 
 // ── Projects ──
 

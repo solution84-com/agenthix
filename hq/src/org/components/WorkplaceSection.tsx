@@ -1,6 +1,9 @@
-import { useQuery, getWorkplacePeople, getOrgAgents, getTeams, getProducts, getPrograms, listKnowledgePages } from 'wasp/client/operations'
+import { useQuery, getWorkplacePeople, getOrgAgents, getTeams, getProducts, getPrograms, listKnowledgePages, getLibraryAssets, getSpaces } from 'wasp/client/operations'
 import { AuthedPersonAvatar } from '../../people/AuthedPersonAvatar'
 import { AuthedAgentAvatar } from '../../shared/components/AuthedAgentAvatar'
+import { addWays } from '../../library/components/LibraryAddMenu'
+import { needsYou } from '../../library/assetList/words'
+import { ALL_SPACES_HREF } from '../../shared/components/sidebar/spaceNav'
 import { BigNumber, CardGrid, CardLine, FaceStack, OrgCard, OrgGroupHeading } from './orgCardParts'
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
@@ -42,6 +45,29 @@ function AgentsCard() {
       <FaceStack more={Math.max(0, agents.length - 5)}>
         {agents.slice(0, 5).map(a => <AuthedAgentAvatar key={a.agent.id} name={a.agent.name} avatarUrl={a.agent.avatarUrl} size="sm" />)}
       </FaceStack>
+    </OrgCard>
+  )
+}
+
+function AllSpacesCard() {
+  const { data } = useQuery(getSpaces)
+  const teams = data?.filter(s => s.kind === 'TEAM').length
+  return (
+    <OrgCard title="All spaces" to={ALL_SPACES_HREF}>
+      <BigNumber value={teams ?? '–'} label={teams === 1 ? 'space' : 'spaces'} />
+      <CardLine left="Where the organisation's projects are grouped" />
+    </OrgCard>
+  )
+}
+
+/** The Library's Needs you count is for someone who can add or make there, as on the Library page itself. */
+function LibraryCard() {
+  const { data } = useQuery(getLibraryAssets)
+  const needs = data && addWays(data).length > 0 ? data.rows.filter(needsYou).length : 0
+  return (
+    <OrgCard title="Library" to="/library">
+      <BigNumber value={data?.rows.length ?? '–'} label={data?.rows.length === 1 ? 'item' : 'items'} />
+      <CardLine tone={needs > 0 ? 'attention' : undefined} left={needs > 0 ? `${needs} need${needs === 1 ? 's' : ''} you` : 'Skills and templates installed for agents'} />
     </OrgCard>
   )
 }
@@ -102,11 +128,13 @@ export function WorkplaceSection({ isAdmin }: { isAdmin: boolean }) {
       <OrgGroupHeading title="The workplace" />
       <CardGrid>
         <PeopleCard isAdmin={isAdmin} />
+        <AllSpacesCard />
         <AgentsCard />
         <TeamsCard />
         <KnowledgeCard />
         <ProductsCard />
         <ProgramsCard />
+        <LibraryCard />
       </CardGrid>
     </section>
   )

@@ -106,7 +106,7 @@ A reply keeps arriving, and a voice call keeps going, while you move between pag
 conversation's title says its **home**, where it lives: **Your space** or a project (see [Conversations with other
 people](../projects/shared-conversations.md#the-home)).
 
-To give the conversation the page's width, read in a centred column with the side bar still there, open the **⋯** menu
+To give the conversation the page's width, read in a centred column with the rail still there, open the **⋯** menu
 at the top of the conversation and choose **Over the page**; there the same entry reads **Back beside the page**.
 Moving to another page puts it back beside the page, so it never hides where you went. On a phone the conversation is
 already the whole screen, so the entry is not shown.
@@ -143,8 +143,8 @@ width on that browser. It is never narrower than the usual width, and never wide
 ### On a smaller window
 
 - **Wide windows** (1280 px and more) show the conversation beside the page.
-- **Medium windows** (768 to 1279 px) slide the conversation over the page, and from 1024 px a place's menu shows
-  its sections as icons, with their names when you point at them; below that the side bar is behind the **☰** button.
+- **Medium windows** (768 to 1279 px) slide the conversation over the page, and from 1024 px the rail stays and a panel
+  floats beside it when you point at a place; below that the menu is behind the **☰** button.
   When you go to another page, the conversation is minimised to its bar, so you see where you went; select the chat
   button at the top of the bar to bring it back. A file opens full screen, and **Chat** in its bar brings the conversation beside it.
 - **Narrow windows** (under 768 px, a phone) show the chat as one icon in the bar at the top, beside notifications,
@@ -193,7 +193,7 @@ and this guide. If an agent is not in the project you ask about, a card offers t
 
 ## Your space
 
-**Your space** is your own private place, the first of the spaces under **Spaces** in the side bar: see [Spaces and Your space](../projects/spaces.md). It holds **Personal**, the first of your
+**Your space** is your own private place, the first of the spaces under **Spaces** in the rail: see [Spaces and Your space](../projects/spaces.md). It holds **Personal**, the first of your
 [personal projects](../projects/projects.md#personal-projects), and its Overview and Settings are drawn like a project, with the same menu less
 what concerns a team:
 

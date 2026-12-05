@@ -15,7 +15,7 @@ A routine lives in a project, or in your own space. A routine is **on** or **off
 ## Where to find them
 
 - **Routines** in a project, under **Agents at work**, lists that project's routines.
-- **Routines** in the side bar lists the routines of all your projects and your own, with **New routine** asking where it goes.
+- **Routines** in the rail lists the routines of all your projects and your own, with **New routine** asking where it goes.
 
 The list starts with counts, some of which also filter it, and **Up next**: the next three times a routine will run. Below
 is a card for each routine: its agent's picture (with a ring when a run is going, needs you or failed), what it does, when

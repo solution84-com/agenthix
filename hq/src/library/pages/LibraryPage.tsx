@@ -74,7 +74,7 @@ export function LibraryPage() {
   const ways = data ? addWays(data) : []
   return (
     <AppLayout
-      breadcrumbs={[{ label: 'Library' }]}
+      breadcrumbs={[{ label: 'Organisation', href: '/org' }, { label: 'Library' }]}
       title="Library"
       subtitle="What your organisation has installed for its agents."
       action={data ? (

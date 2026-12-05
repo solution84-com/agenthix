@@ -1,10 +1,7 @@
-import { useState } from 'react'
 import { Pin, PinOff } from 'lucide-react'
-import { getPins, pinItem, unpinItem, useAction, useQuery } from 'wasp/client/operations'
 import { Tooltip, FOCUS_RING, DISABLED } from '@agenthix/ui/primitives'
-import { useAttention } from '../../shared/components/AttentionDialog'
-import type { PinKindName, PinnedItem } from '../pinTypes'
-import { pressFailureWords } from '../../shared/failureWords'
+import type { PinKindName } from '../pinTypes'
+import { usePinToggle } from './usePinToggle'
 
 type PinButtonProps = {
   kind: PinKindName
@@ -18,25 +15,8 @@ type PinButtonProps = {
 
 /** Pins or unpins one project, board, agent or space in the person's navigation. A pinned one shows the pin filled. */
 export function PinButton({ kind, itemId, className = '', says, unpinIcon = false }: PinButtonProps) {
-  const { data: pins } = useQuery(getPins)
-  const pin = useAction(pinItem)
-  const unpin = useAction(unpinItem)
-  const [busy, setBusy] = useState(false)
-  const { show, dialog } = useAttention()
-
-  const pinned = ((pins ?? []) as PinnedItem[]).some((p) => p.kind === kind && p.itemId === itemId)
+  const { ready, pinned, busy, toggle, dialog } = usePinToggle(kind, itemId)
   const label = pinned ? (says?.unpin ?? 'Unpin') : (says?.pin ?? 'Pin')
-
-  const toggle = async () => {
-    setBusy(true)
-    try {
-      await (pinned ? unpin({ kind, itemId }) : pin({ kind, itemId }))
-    } catch (err) {
-      show({ title: pinned ? 'It was not unpinned' : 'It was not pinned', text: pressFailureWords(err, 'Nothing was changed.'), retry: () => void toggle() })
-    } finally {
-      setBusy(false)
-    }
-  }
 
   return (
     <>
@@ -44,8 +24,12 @@ export function PinButton({ kind, itemId, className = '', says, unpinIcon = fals
     <Tooltip label={label} side="bottom">
       <button
         type="button"
-        onClick={() => void toggle()}
-        disabled={busy || pins === undefined}
+        // Busy is said with aria-disabled, never disabled: a focused button that turns disabled drops focus to the
+        // page, and the failure dialog would then return focus there instead of to the pin.
+        onClick={() => { if (!busy) void toggle() }}
+        disabled={!ready}
+        aria-disabled={busy || undefined}
+        aria-busy={busy || undefined}
         aria-pressed={pinned}
         aria-label={label}
         className={`p-1.5 rounded-lg transition-colors ${FOCUS_RING} ${DISABLED} not-disabled:hover:bg-surface-hover not-disabled:active:bg-surface-pressed ${

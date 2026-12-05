@@ -8,8 +8,10 @@ import { AppLayout } from '../../../shared/layouts/AppLayout'
 import { OrgPeopleGate } from './OrgPeopleGate'
 import { RemoveDestinationRow } from './RemoveDestinationRow'
 import { removalDestinations, type OpenTasksChoice } from './peopleFormat'
-import { useAttentionWhen, useBackgroundRead } from '@agenthix/ui/attention'
+import { isFinal, useBackgroundRead } from '@agenthix/ui/attention'
+import { useAttention } from '../../../shared/components/AttentionDialog'
 import { pressFailureWords } from '../../../shared/failureWords'
+import { namesAnd } from '../../../spaces/components/spaceWords'
 
 function Heading({ children }: { children: ReactNode }) {
   return <h2 className="mb-1 text-micro font-medium uppercase tracking-wide text-text-muted">{children}</h2>
@@ -27,9 +29,8 @@ function RemovePerson({ userId }: { userId: string }) {
   const remove = useAction(removePerson)
   const [chosen, setChosen] = useState<Record<string, OpenTasksChoice | undefined>>({})
   const handoverQuery = useQuery(getRemovalHandovers, { userId })
-  const handoverRead = useBackgroundRead(handoverQuery, { what: 'The projects they run' })
-  const [error, setError] = useState<string | null>(null)
-  const errorDialog = useAttentionWhen(error, { kind: 'alert' })
+  const handoverRead = useBackgroundRead(handoverQuery, { what: 'The projects and spaces they run' })
+  const attention = useAttention()
   const [busy, setBusy] = useState(false)
   const crumbs = (last: string) => [ADMIN_CRUMB, { label: 'People', href: '/admin/people' }, { label: last }]
 
@@ -40,8 +41,9 @@ function RemovePerson({ userId }: { userId: string }) {
   const withTasks = view.projects.filter(p => p.openTaskCount > 0)
   const destinations = removalDestinations(view.projects, chosen)
   const lastAdminOf = handoverQuery.data?.lastAdminOf ?? []
+  const lastAdminOfSpaces = handoverQuery.data?.lastAdminOfSpaces ?? []
   const refusal = !handoverQuery.data
-    ? { reason: 'The projects they run were not read.', detail: `HQ has not said which projects ${person.name} is the last admin of yet. Nothing was changed.` }
+    ? { reason: 'The projects and spaces they run were not read.', detail: `HQ has not said which projects and spaces ${person.name} is the last admin of yet. Nothing was changed.` }
     : !destinations
       ? { reason: 'Choose for every project first.', detail: `Choose where ${person.name}'s open work goes in every project first. Nothing was changed.` }
       : undefined
@@ -60,13 +62,17 @@ function RemovePerson({ userId }: { userId: string }) {
   async function submit() {
     if (!destinations) return
     setBusy(true)
-    setError(null)
     try {
       await remove({ userId, openTasks: destinations })
       navigate(`/admin/people/${userId}`)
     } catch (e) {
-      setError(pressFailureWords(e))
       setBusy(false)
+      // A refusal (already left, not allowed) is final: asking again cannot change it.
+      attention.show({
+        title: `${person.name} was not removed`,
+        text: pressFailureWords(e),
+        ...(isFinal(e) ? {} : { retry: () => void submit() }),
+      })
     }
   }
 
@@ -103,6 +109,15 @@ function RemovePerson({ userId }: { userId: string }) {
               )}
             </section>
           )}
+          {lastAdminOfSpaces.length > 0 && (
+            // A space is not taken over: it shows "No admin" to org admins until one is appointed (spaces spec S8).
+            <section aria-label="Spaces left with no admin">
+              <Heading>Spaces</Heading>
+              <p className="py-1 text-body text-text-secondary">
+                {first} is the only admin of {namesAnd(lastAdminOfSpaces.map(s => s.name))}; {lastAdminOfSpaces.length === 1 ? 'it' : 'each'} will have no admin, so appoint one in its Settings.
+              </p>
+            </section>
+          )}
           <section aria-label="Their open tasks">
             <Heading>Open tasks{doneOnBehalf > 0 && ` · ${doneOnBehalf} done on ${first}'s behalf`}</Heading>
             {withTasks.length === 0 ? (
@@ -128,7 +143,7 @@ function RemovePerson({ userId }: { userId: string }) {
               `${first}'s private conversations and personal files stay private: no one, admins included, can open them`,
             ]} />
           </section>
-          {errorDialog}
+          {attention.dialog}
           <div className="flex items-center gap-3">
             <Button variant="danger" disabled={!refusal && busy} onClick={() => void submit()} refusal={refusal}>
               {busy ? 'Removing…' : `Remove ${person.name}`}

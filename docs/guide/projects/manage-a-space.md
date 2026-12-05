@@ -23,7 +23,7 @@ Making a space does not make an organisation admin an admin or member of it, and
 
 Open **People**. Only the space's admins change it.
 
-- **Add someone** adds anyone in the organisation as a member.
+- **Add someone** adds anyone in the organisation as a member. The dialog stays open, saying who was added, until you press **Done**.
 - **Make admin** and **Make member** change a person's role.
 - **Remove** takes a person out of the space, after a confirm. On your own row it reads **Leave**: you stay in every project you are in, and stop seeing the space's projects that are open only to the space, and its People and Settings.
 

@@ -10,7 +10,7 @@ may carry its own. These are not installed in the [Library](../agents/library.md
 **Skills** page and runs one only once it is switched on. A **place** is a project, or **Your space**, your own default
 project.
 
-Open a project and select **Skills** in its side bar, or open **Your space** and select **Skills**. The count beside it
+Open a project and select **Skills** in its panel, or open **Your space** and select **Skills**. The count beside it
 shows how many skills there are, or, for people who can switch them, how many **need you**.
 
 ## Who can do what

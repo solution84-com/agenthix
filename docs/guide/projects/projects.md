@@ -9,16 +9,16 @@ A **project** is a shared place where people and agents work together on tasks. 
 
 ## The Projects screen
 
-Select **Projects** in the side bar. Each project you can see is a card with its name, its description, and one line
+Select **Projects** in the rail. Each project you can see is a card with its name, its description, and one line
 that says what is going on in it: how many of its tasks need you, how many are running and how many are open
-(**2 need you · 1 running · 6 open**), or **Nothing open**. The search box narrows the list, and so do the **Product**
+(**2 need you · 1 running · 6 open**), or **No open tasks**. The search box narrows the list, and so do the **Product**
 and **Programme** filters when your organisation has them. Your projects come with the one with the latest activity
 first.
 
-**Boards**, **Workspaces** and **Routines** in the side bar list those things across all your projects, and your own
+**Boards**, **Workspaces** and **Routines** in the rail list those things across all your projects, and your own
 Chat, at once: see [Boards, workspaces, routines and Workrooms across your projects](#boards-workspaces-routines-and-workrooms-across-your-projects).
 
-Select the pin on a project's card, or beside its name at the top of its menu, to pin it: a pinned project shows on
+Select the pin on a project's card, the pin right of the project's title on its **Overview**, or the pin that appears when you point at a project in its switcher, to pin it. A pin keeps something in your list; it never keeps a panel open. Pinned projects come first in the switcher too: a pinned project shows on
 **Home** and in the chat bar, and its pin is filled. Your pinned projects come first on the Projects screen, under
 **Pinned**, then **Your projects**; **Edit** beside **Pinned** moves them earlier or later. Pinned projects also come
 first when you switch project.
@@ -27,7 +27,7 @@ Once spaces are read, the cards are grouped by space, Your space first, with **P
 
 ## Boards, workspaces, routines and Workrooms across your projects
 
-Each of these is its own place in the side bar, with its own **New** button:
+Each of these is its own place in the rail, with its own **New** button:
 
 - **Boards** lists every saved board you can see, grouped by project, with a **Project** filter. **New board** asks which
   project it goes in.
@@ -59,11 +59,11 @@ If you stop being an admin of the space while the dialog is open, it stays open 
 
 ## Inside a project
 
-Selecting a card opens the project on its **Overview**: its facts (lead, site, default agent, product and access), then its sections. The side bar stays, and the project's menu opens beside it: the project's name at the top, and every section with a count where it has one, the one you are on marked. The chosen section fills the screen. The icon beside the project's name hides the menu, so the page takes the width; the same icon, at the start of the path above the page, brings it back.
+Selecting a card opens the project on its **Overview**: its facts (lead, site, default agent, product and access), then its sections. The rail stays, and the project's panel opens beside it: the project's name at the top, and every section with a count where it has one, the one you are on marked. The chosen section fills the screen. The panel floats when you rest the pointer on **Projects** while panels float, and stays beside the rail when you select its panel icon, **Keep the panel open**: see [Find your way around HQ](../getting-started/find-your-way.md).
 
-To switch project, select the project's name **▾**, at the top of its menu or in the path above the page. **Find a project** lists your pinned projects first, then the others, with a search; choosing one opens it on the same section. Select anywhere outside, or press **Esc**, to close it with nothing changed.
+To switch project, select the project's name **▾**, at the top of its panel or in the path above the page. The list opens to the right of the panel. Its first row is the project's space, which opens that space; then come **Find a project**, a search across every project you can see, **Pinned** (the projects you pinned) and **Recent** (the last three you opened, kept by HQ, so the same on every device), or **Your projects** before you have either. The project you are on is the highlighted row. Choosing a project opens it on the same section. Select anywhere outside, or press **Esc**, to close it with nothing changed.
 
-![A project's sections down the side bar, opened on Overview](https://github.com/solution84-com/agenthix/releases/download/v0.1.0/project-sections.png)
+![A project's sections in its panel beside the rail, opened on Overview](https://github.com/solution84-com/agenthix/releases/download/v0.1.0/project-sections.png)
 
 | Section | What it holds |
 |---|---|
@@ -79,9 +79,9 @@ To switch project, select the project's name **▾**, at the top of its menu or 
 | **Members**, **Settings** | See below |
 | **Vault** | The secrets and variables the project's workflows use: see [Vault](../workflows/secrets-and-variables.md) |
 
-At the foot of the side bar are **Manage**, for administrators, the notifications bell, and your initials, which open a menu with **Your settings**, your **Organisation**, **Help and the guide** and **Sign out**.
+At the foot of the rail are **Manage**, for administrators, **Notifications**, **Runs** and your initials, which open a menu with **Your settings**, your **Organisation**, **Help and the guide** and **Sign out**.
 
-On a medium window the project's menu shows an icon for each section, with its name when you point at it. On a phone, the bar at the top has **‹** to go back to the Projects screen, and names the section you are on with the project's name under it. The button at its right opens the project's menu from the right; select the project's name at its top to switch project. **☰**, on the screens outside a project, opens the app's menu. The section is part of the address, so a link, a reload or Back returns you to it.
+Below 1024 px there is no rail: **☰** opens one menu, where **Projects** has a second layer holding the project's sections, with **‹** to go back. Switching project there replaces that layer. See [On a phone](../getting-started/find-your-way.md#on-a-phone). The section is part of the address, so a link, a reload or Back returns you to it.
 
 Your space's Overview and Settings are drawn as a project's place too, with the same menu, without **Sprints**, **Timeline**, **Workroom**, **Members** and **GitHub**, and with **Agents** where a project has **Members**: see [Your space](../getting-started/first-conversation.md#your-space).
 

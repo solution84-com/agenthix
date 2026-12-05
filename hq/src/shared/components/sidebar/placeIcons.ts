@@ -1,5 +1,5 @@
 import {
-  Bot, Briefcase, Folders, House, Kanban, LaptopMinimal, Layers, Library, MessageSquare, Repeat, SquareCheckBig, UserRound,
+  Bot, Briefcase, Diamond, Folders, House, Kanban, LaptopMinimal, Layers, MessageSquare, Repeat, SquareCheckBig, UserRound,
 } from 'lucide-react'
 
 /**
@@ -15,9 +15,9 @@ export const PLACE_ICONS = {
   projects: Briefcase,
   boards: Kanban,
   tasks: SquareCheckBig,
+  artefacts: Diamond,
   workspaces: Folders,
   routines: Repeat,
   workrooms: LaptopMinimal,
   agents: Bot,
-  library: Library,
 } as const

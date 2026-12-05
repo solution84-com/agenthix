@@ -12,7 +12,7 @@ can open its boards; **Member** and **Admin** can move cards, and a **Viewer** r
 ## The Boards list
 
 Open **Boards** in a project. It lists the two built-in boards, then every board the project has saved. Each shows how its
-tasks spread across its columns, and how many need you. **New board** makes a saved board. **Boards** in the side bar
+tasks spread across its columns, and how many need you. **New board** makes a saved board. **Boards** in the rail
 lists the boards of all your projects.
 
 The built-in boards are:

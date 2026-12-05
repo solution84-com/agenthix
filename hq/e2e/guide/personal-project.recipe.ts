@@ -6,7 +6,7 @@ test('personal-project', async ({ page }) => {
   await capture(page, {
     path: '/projects',
     before: async (p) => {
-      await p.getByRole('button', { name: 'New project', exact: true }).click()
+      await p.getByTestId('shell-screen').getByRole('button', { name: 'New project', exact: true }).click()
       await p.getByLabel('Space', { exact: true }).selectOption({ label: 'Your space' })
       await p.getByLabel('Name', { exact: true }).fill('Tax return 2026')
       await p.getByLabel('Description (optional)').fill('Receipts, forms and figures for this year’s tax return.')

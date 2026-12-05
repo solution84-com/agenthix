@@ -1,55 +1,49 @@
-import { X } from 'lucide-react'
-import { useNavDrawer } from '../context/NavDrawerContext'
-import { TOP_BAR_BUTTON } from '../layouts/TopBar'
+import type { RefObject } from 'react'
 import { useIsMobile } from '../hooks/useIsMobile'
 import type { PlaceNav } from '../layouts/placeNavTypes'
 import { MainNavList } from './sidebar/mainNav'
 import { SidebarFooter } from './sidebar/SidebarFooter'
 import { OrgSwitcher } from './sidebar/OrgSwitcher'
-import { ProjectMenu } from './sidebar/ProjectMenu'
+import { PhoneDrawer } from './sidebar/PhoneDrawer'
+import { PanelSlotContext } from './slot/SlotContext'
+import { PanelSlotPanels, useRailSlot } from './slot/PanelSlot'
 
 interface AppSidebarProps {
-  /** The place the screen is in (a project, your space or an agent's page): its menu opens beside the rail. */
+  /** The place the page hands the shell (a project, your space or an agent's page), or the space of its address. */
   placeNav?: PlaceNav | null
-  /** The place's menu is hidden: the breadcrumb's show icon brings it back. */
-  menuHidden?: boolean
-  onToggleMenu?: () => void
-  /** A medium window: the place's menu shows as icons. */
-  menuIcons?: boolean
+  /** A wide window (1280 px and wider): a panel may be kept open beside the rail (P13). */
+  wide?: boolean
+  /** The screen column, measured for the room a docked panel leaves the main view (P14). */
+  screenColumn?: RefObject<HTMLElement | null>
+  /** No panel slot (the admin area's own frame). */
+  noSlot?: boolean
 }
 
 /**
- * The app's main navigation, which never goes away. On a wide screen a slim rail: the organisation, the eleven places in
- * three groups (icons, each named by a tooltip), then the foot: Manage, Notifications, Runs and you; a place's menu opens
- * beside it. Below `lg` it is the menu (☰) drawer, 300 px from the left over a scrim: the organisation with ✕, the same
- * places as rows in the same groups, and the foot with Notifications and Runs as rows; never a place's menu.
+ * The app's main navigation, which never goes away. On a wide screen a slim rail: the organisation, the places in
+ * three groups (icons, each named by a tooltip), then the foot: Manage, Notifications, Runs and you; beside it the one
+ * panel slot (`slot/`), which the shell owns and fills with the panel of the place chosen. Below `lg` it is the phone's
+ * one drawer (`PhoneDrawer`): the places as rows, and a place's panel as its second layer.
  */
-export function AppSidebar({ placeNav = null, menuHidden = false, onToggleMenu = () => {}, menuIcons = false }: AppSidebarProps) {
-  const { open, closeDrawer } = useNavDrawer()
+export function AppSidebar({ placeNav = null, wide = true, screenColumn, noSlot = false }: AppSidebarProps) {
   const rail = !useIsMobile()
+  const { slot, pageOwner, pathname } = useRailSlot({ wide, column: screenColumn, pageNav: placeNav })
+  const slotShown = rail && !noSlot
+
+  if (!rail) return <PhoneDrawer placeNav={placeNav} pageOwner={pageOwner} pathname={pathname} />
 
   return (
-    <>
-      <nav
-        aria-label="Main"
-        className={`fixed inset-y-0 left-0 z-40 w-[300px] max-w-[85vw] transition-transform duration-300 ${open ? 'translate-x-0 shadow-pop' : '-translate-x-full'} lg:static lg:z-auto lg:translate-x-0 lg:w-14 lg:shadow-none h-full bg-surface-0 border-r border-border-subtle flex flex-col shrink-0 overflow-hidden`}
-      >
-        {rail ? (
-          <div className="shrink-0 pt-3 pb-1">
-            <OrgSwitcher collapsed onNavigate={closeDrawer} />
-          </div>
-        ) : (
-          <div className="flex h-14 shrink-0 items-center gap-1 pr-1">
-            <div className="min-w-0 flex-1"><OrgSwitcher collapsed={false} onNavigate={closeDrawer} /></div>
-            <button type="button" onClick={closeDrawer} aria-label="Close the menu" className={TOP_BAR_BUTTON}><X size={18} /></button>
-          </div>
-        )}
-        <div className={`flex-1 min-h-0 overflow-y-auto overflow-x-hidden ${rail ? 'flex flex-col items-center gap-2 p-2' : 'flex flex-col px-2'}`}>
-          <MainNavList rail={rail} onNavigate={closeDrawer} />
+    <PanelSlotContext.Provider value={slotShown ? slot : null}>
+      <nav aria-label="Main" className="static h-full w-14 shrink-0 flex flex-col overflow-hidden border-r border-border-subtle bg-surface-0">
+        <div className="shrink-0 pt-3 pb-1">
+          <OrgSwitcher collapsed />
         </div>
-        <SidebarFooter rail={rail} onNavigate={closeDrawer} />
+        <div className="flex min-h-0 flex-1 flex-col items-center gap-2 overflow-y-auto overflow-x-hidden p-2">
+          <MainNavList rail />
+        </div>
+        <SidebarFooter rail />
       </nav>
-      {rail && placeNav && !menuHidden && <ProjectMenu nav={placeNav} icons={menuIcons} onHide={onToggleMenu} />}
-    </>
+      {slotShown && <PanelSlotPanels slot={slot} pageNav={placeNav} pathname={pathname} pageOwner={pageOwner} />}
+    </PanelSlotContext.Provider>
   )
 }

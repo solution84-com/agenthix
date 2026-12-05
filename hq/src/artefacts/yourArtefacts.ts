@@ -19,20 +19,29 @@ type Ctx = { user?: { id: string } | null }
 
 export const getYourArtefacts = async (_args: unknown, context: Ctx): Promise<{ artefacts: YourArtefact[] }> => {
   if (!context.user) throw new HttpError(401, 'Not authenticated')
-  const userId = context.user.id
+  return { artefacts: (await readYourArtefacts(context.user.id)).map(r => r.artefact) }
+}
+
+/**
+ * Every artefact the person may see, newest first, each with the project it is listed under: its conversation's
+ * project while the person is in it, else null (a chat of their own, or a project they have left). The By space
+ * panel of Your artefacts groups by it (navigation, places.md §4). `onlyIds` narrows it to those artefacts, under the
+ * same rule, for a list panel's Recent and a pin.
+ */
+export async function readYourArtefacts(userId: string, onlyIds?: string[]): Promise<Array<{ artefact: YourArtefact; projectId: string | null }>> {
   const projects = await prisma.project.findMany({ where: entitledProjectsFilter(userId), select: { id: true, name: true, key: true, personalOwnerId: true } })
   const projectIds = projects.map(p => p.id)
   // A conversation is its members'; `seesPart` then applies the reading rule to each.
   const rows = await prisma.conversationArtefact.findMany({
     where: {
-      deletedAt: null, contentId: { not: null },
+      deletedAt: null, contentId: { not: null }, ...(onlyIds ? { id: { in: onlyIds } } : {}),
       conversation: { OR: [{ members: { some: { personId: userId } } }, { home: 'TASK', projectId: { in: projectIds } }] },
     },
     select: { ...ARTEFACT_SELECT, conversation: { select: { title: true, taskId: true, home: true, projectId: true } } },
   })
   const byId = new Map(projects.map(p => [p.id, p]))
   const seen = new Map<string, boolean>()
-  const out: YourArtefact[] = []
+  const out: Array<{ artefact: YourArtefact; projectId: string | null }> = []
   for (const { conversation, ...row } of rows) {
     const key = `${row.conversationId}/${row.channelId ?? ''}`
     if (!seen.has(key)) seen.set(key, (await seesPart(row, userId)) !== null)
@@ -41,7 +50,7 @@ export const getYourArtefacts = async (_args: unknown, context: Ctx): Promise<{ 
     // A project the person has left keeps its conversations readable to their opener, under no name of its own.
     const place: ArtefactPlace = conversation.home === 'PERSON' || project?.personalOwnerId === userId ? { kind: 'space' }
       : project ? { kind: 'project', name: project.name, key: project.key } : { kind: 'project', name: 'A project you left', key: '' }
-    out.push({ ...viewOf(row), conversationTitle: conversation.title, taskId: conversation.taskId, place })
+    out.push({ artefact: { ...viewOf(row), conversationTitle: conversation.title, taskId: conversation.taskId, place }, projectId: project?.id ?? null })
   }
-  return { artefacts: out.sort(byLastUpdated) }
+  return out.sort((a, b) => byLastUpdated(a.artefact, b.artefact))
 }

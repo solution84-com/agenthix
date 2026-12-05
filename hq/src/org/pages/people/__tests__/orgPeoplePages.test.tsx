@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, within, cleanup } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 
 // Where ui has its own copy of lucide-react, the icons ui renders here are stubbed by that path, so no second React
@@ -317,14 +317,48 @@ describe('Remove from the organisation @SC-610', () => {
     await waitFor(() => expect(actions.removePerson).toHaveBeenCalledWith({ userId: 'u1', openTasks: [] }))
   })
 
+  it('names the spaces they are the only admin of, and says each is left with no admin for an org admin to appoint one (spaces S8)', () => {
+    data.getRemovalHandovers = { lastAdminOf: [], lastAdminOfSpaces: [{ id: 's1', key: 'finance', name: 'Finance' }] }
+    at('/admin/people/u1/remove', <RemovePersonPage />, '/admin/people/:userId/remove')
+    const spaces = screen.getByRole('region', { name: 'Spaces left with no admin' })
+    expect(within(spaces).getByText('Dana is the only admin of Finance; it will have no admin, so appoint one in its Settings.')).toBeTruthy()
+    cleanup()
+    data.getRemovalHandovers = { lastAdminOf: [], lastAdminOfSpaces: [{ id: 's1', key: 'finance', name: 'Finance' }, { id: 's2', key: 'legal', name: 'Legal' }] }
+    at('/admin/people/u1/remove', <RemovePersonPage />, '/admin/people/:userId/remove')
+    expect(screen.getByText('Dana is the only admin of Finance and Legal; each will have no admin, so appoint one in its Settings.')).toBeTruthy()
+  })
+
+  it('says nothing of spaces when they are no space\'s only admin', () => {
+    at('/admin/people/u1/remove', <RemovePersonPage />, '/admin/people/:userId/remove')
+    expect(screen.queryByRole('region', { name: 'Spaces left with no admin' })).toBeNull()
+  })
+
   it('when the projects they run could not be read, says so under a heading that states no count (usability round 1)', () => {
     delete data.getRemovalHandovers
     errors.getRemovalHandovers = new Error('network')
     at('/admin/people/u1/remove', <RemovePersonPage />, '/admin/people/:userId/remove')
-    expect(screen.getByText('The projects they run could not be read')).toBeTruthy()
+    expect(screen.getByText('The projects and spaces they run could not be read')).toBeTruthy()
     const heading = screen.getByRole('region', { name: 'Next admins' }).querySelector('h2, h3')
     expect(heading?.textContent).toBe('Next admin')
     expect(screen.queryByText(/last admin of 0 projects/)).toBeNull()
+  })
+
+  it('when Remove fails, says so with Try again, which presses it again', async () => {
+    data.getOrgPerson = { ...(data.getOrgPerson as object), projects: [] }
+    actions.removePerson = vi.fn().mockRejectedValueOnce(new Error('network')).mockResolvedValue({ ok: true })
+    at('/admin/people/u1/remove', <RemovePersonPage />, '/admin/people/:userId/remove')
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Dana Whitfield' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Try again' }))
+    await waitFor(() => expect(actions.removePerson).toHaveBeenCalledTimes(2))
+  })
+
+  it('a final refusal of Remove offers no Try again', async () => {
+    data.getOrgPerson = { ...(data.getOrgPerson as object), projects: [] }
+    actions.removePerson = vi.fn().mockRejectedValue(Object.assign(new Error('Dana has already left.'), { statusCode: 409 }))
+    at('/admin/people/u1/remove', <RemovePersonPage />, '/admin/people/:userId/remove')
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Dana Whitfield' }))
+    expect(await screen.findByRole('alert')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
   })
 
   it("offers a closed project's open tasks only waiting, asking nothing (spaces spec S18)", async () => {

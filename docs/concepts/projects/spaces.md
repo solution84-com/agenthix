@@ -162,7 +162,7 @@ grants nothing, and any team space they can see may be pinned, whatever their st
 | Facts, take-over, Remove's hand-over | `hq/src/projects/orgAdminFacts.ts`, `takeOver.ts`; `hq/src/settings/removalHandover.ts` |
 | Moving | `hq/src/projects/moveProject.ts`, `moveProjectPreview.ts` |
 | The space pages | `hq/src/spaces/pages/`, `hq/src/spaces/components/` |
-| The rail's Spaces, a space's menu and switcher | `hq/src/shared/components/sidebar/spaceNav.ts`, `spaceChoices.ts`, `SpaceSwitcher.tsx` |
+| The rail's Spaces, the Spaces panel in the slot, a space's menu and switcher | `hq/src/shared/components/sidebar/spaceNav.ts`, `spaceChoices.ts`, `SpaceSwitcher.tsx` |
 | Pinning a space | `hq/src/pins/pinnedItems.ts` |
 | Core's shapes | `core/src/client/spaces.ts` |
 

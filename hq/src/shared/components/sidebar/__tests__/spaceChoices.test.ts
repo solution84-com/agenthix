@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** The switcher's groups and search (N6, N7), the spaces opened for Recent, and where the rail's Spaces opens (N3). */
 import { describe, it, expect, beforeEach } from 'vitest'
-import { findSpaces, lastSpaceHref, readLastSpace, readRecentSpaces, rememberLastSpace, switcherGroups, type SpaceChoice } from '../spaceChoices'
+import { findSpaces, lastSpaceHref, readLastSpace, rememberLastSpace, switcherGroups, type SpaceChoice } from '../spaceChoices'
 
 const space = (over: Partial<SpaceChoice> & { name: string }): SpaceChoice => ({
   id: over.name.toLowerCase(), key: over.name.toLowerCase(), kind: 'TEAM', myRole: null, ...over,
@@ -38,8 +38,13 @@ describe('the switcher’s groups (N6) @SC-2301', () => {
     expect(names(switcherGroups(all, [], ['art', 'shop', 'finance', 'leadership', 'general']).recent)).toEqual(['Art', 'Shop', 'Finance'])
   })
 
-  it('a person who has opened nothing has Your space alone and no Recent', () => {
-    expect(switcherGroups(all, [], [])).toEqual({ pinned: [own], recent: [] })
+  it('a person who has pinned and opened nothing has Your space, then Your spaces: the ones they are in, A–Z (S9)', () => {
+    expect(switcherGroups(all, [], [])).toEqual({ pinned: [own], recent: [], yours: [finance, general, shop] })
+  })
+
+  it('Your spaces is left out once a space is pinned or opened', () => {
+    expect(switcherGroups(all, ['shop'], []).yours).toEqual([])
+    expect(switcherGroups(all, [], ['art']).yours).toEqual([])
   })
 
   it('leaves out a pin or a space opened that the server no longer lists, and never Your space in Recent', () => {
@@ -61,23 +66,20 @@ describe('the switcher’s search (N6) @SC-2301', () => {
   })
 })
 
-describe('the spaces opened, for Recent @SC-2301', () => {
+describe('Recent is HQ’s record, not the browser’s @SC-2301', () => {
   beforeEach(() => localStorage.clear())
 
-  it('keeps each team space opened first, once, and never Your space', () => {
+  it('opening a space keeps only the space last opened; nothing about Recent is written to the browser', () => {
     rememberLastSpace({ id: 'shop', key: 'shop', kind: 'TEAM' })
-    rememberLastSpace({ id: 'finance', key: 'finance', kind: 'TEAM' })
     rememberLastSpace('yours')
-    rememberLastSpace({ id: 'own', key: 'person-u1', kind: 'PERSON' })
-    rememberLastSpace({ id: 'shop', key: 'shop', kind: 'TEAM' })
-    expect(readRecentSpaces()).toEqual(['shop', 'finance'])
+    expect(localStorage.getItem('recentSpaces')).toBeNull()
+    expect(readLastSpace()).toEqual({ id: '', href: '/space' })
   })
 
-  it('reads nothing from what it did not write', () => {
-    localStorage.setItem('recentSpaces', '{"not":"a list"}')
-    expect(readRecentSpaces()).toEqual([])
-    localStorage.setItem('recentSpaces', '["shop", 3, null]')
-    expect(readRecentSpaces()).toEqual(['shop'])
+  it('waits with Your spaces until HQ’s record is read (null), then falls back as for a person who opened nothing', () => {
+    const mine = [own, space({ name: 'General', myRole: 'MEMBER' })]
+    expect(switcherGroups(mine, [], null).yours).toEqual([])
+    expect(names(switcherGroups(mine, [], []).yours)).toEqual(['General'])
   })
 })
 

@@ -159,7 +159,7 @@ export function boardHeaderButtons({ width, startAll, talk, moreItems }: {
  * The board's actions behind the phone top bar's ⋯ (phone D): New task first (Save as board on a new view), then Talk
  * about this board, the saving actions once the view is changed, and the board's own.
  */
-export function boardPhoneActions({ board, s, actions, mayWork, talk, startAll, reset }: {
+export function boardPhoneActions({ board, s, actions, mayWork, talk, startAll, reset, pin }: {
   board: BoardKey
   s: Screen
   actions: ReturnType<typeof useBoardActions>
@@ -168,6 +168,8 @@ export function boardPhoneActions({ board, s, actions, mayWork, talk, startAll, 
   /** Start all agents…, for someone who may work in the project. */
   startAll: (() => void) | null
   reset: () => void
+  /** Pin / Unpin the board: on a phone its name is the top bar's, so its pin is here (navigation P20). */
+  pin?: PhoneAction | null
 }): PhoneAction[] {
   const why = mayWork ? undefined : VIEWER_CANNOT_CHANGE
   const first: PhoneAction = board === 'new'
@@ -184,5 +186,6 @@ export function boardPhoneActions({ board, s, actions, mayWork, talk, startAll, 
       { label: 'Save as new board…', onSelect: actions.openSave, disabledWhy: why },
       { label: 'Reset', onSelect: reset },
     ] : actions.moreItems.map(i => ({ label: i.label, danger: i.danger, disabledWhy: i.disabledReason, onSelect: () => void i.onSelect() }))),
+    ...(pin ? [pin] : []),
   ]
 }

@@ -13,7 +13,7 @@ still talk to every agent from the **Agents** screen.
 
 ## 1. Create it
 
-1. Select **Agents** in the side bar, then **Manage agents ›**. You can also open the menu behind your name, select
+1. Select **Agents** in the rail, then **Manage agents ›**. You can also open the menu behind your name, select
    **Manage**, then **Agents**.
 2. Select **New agent**.
 3. Fill in the **New Agent** dialog:
@@ -44,7 +44,7 @@ models may run there: see [Models](../your-tools/models.md#which-models-may-run)
 
 ## 3. Talk to it
 
-Select **Agents** in the side bar. Each agent is a card, with what it is doing now. Select
+Select **Agents** in the rail. Each agent is a card, with what it is doing now. Select
 **New conversation →** on its card to open **Chat** with the agent picked in the message box, then write your first
 message. Selecting the card opens the agent's own page, whose message box starts a conversation with it in **Chat**. In
 a project, select the agent under **Members**, then **Start a conversation**, which starts one in the conversation

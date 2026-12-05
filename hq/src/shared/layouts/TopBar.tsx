@@ -19,7 +19,7 @@ export function MenuButton() {
   const needs = somethingNeedsYou(counts)
   const waiting = counts.unreadNotifications + counts.runsNeedingYou
   return (
-    <button type="button" onClick={openDrawer} aria-label={needs ? `Open menu, ${waiting} need you` : 'Open menu'} className={`relative ${TOP_BAR_BUTTON}`}>
+    <button type="button" onClick={() => openDrawer()} aria-label={needs ? `Open menu, ${waiting} need you` : 'Open menu'} className={`relative ${TOP_BAR_BUTTON}`}>
       <Menu size={18} aria-hidden />
       {needs && <span aria-hidden data-testid="menu-dot" className="absolute right-[9px] top-[9px] h-[9px] w-[9px] rounded-full bg-warning ring-2 ring-surface-1" />}
     </button>

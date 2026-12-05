@@ -12,7 +12,8 @@ const HEADING = 'text-micro font-medium uppercase tracking-wide text-text-muted'
 
 /**
  * Projects (spec §3): every one the agent is assigned to, with its narrowing there and what it cost, and Assign
- * to any project. A private project the admin is not in is named but never opened (lane AA, report item 4).
+ * to any project. One open to the admin that they have not joined is named without its narrowing; the ones they cannot
+ * see are counted, never named.
  */
 export function ManageProjects({ agentId, usage }: { agentId: string; usage: AgentUsageView | undefined }) {
   const query = useQuery(getAgentAssignments, { agentId })
@@ -63,14 +64,15 @@ export function ManageProjects({ agentId, usage }: { agentId: string; usage: Age
       )}
 
       {data && data.assignments.length === 0 && !picking && <p className="mt-2 text-small text-text-muted">Not assigned to any project yet.</p>}
-      {data?.assignments.map(({ project, narrowing }) => {
+      {data?.assignments.map(({ project, member, narrowing }) => {
         const spent = costOf(project.id)
         const narrowed = [narrowing?.model, narrowing?.approval && `approval ${approvalLabel(narrowing.approval)}`, narrowing?.allowedTools ? 'tools' : null, narrowing?.allowedBashPatterns ? 'commands' : null].filter(Boolean)
         return (
           <div key={project.id} className="border-t border-border-subtle py-2.5 first:border-t-0">
             <Link to={`/projects/${project.key}?tool=agents&agent=${agentId}`} className={`rounded text-body font-medium text-text-primary hover:underline ${FOCUS_RING}`}>{project.name}</Link>
             <div className="text-small text-text-muted">
-              {narrowed.length > 0 ? `Narrowed there: ${narrowed.join(', ')}` : 'Its own settings'}
+              {/* Its narrowing is read inside the project, by its members: one open to the admin but not joined says so. */}
+              {!member ? 'You are not a member' : narrowed.length > 0 ? `Narrowed there: ${narrowed.join(', ')}` : 'Its own settings'}
               {spent && spent.runCount > 0 ? ` · ${costLabel(spent)} this month` : ''}
             </div>
           </div>

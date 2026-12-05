@@ -10,7 +10,7 @@ task in a project.
 
 ## 1. Create a project
 
-1. Select **Projects** in the side bar, then **New project**.
+1. Select **Projects** in the rail, then **New project**.
 2. Give it a **Name**. Agenthix suggests a **Key** from it, two to six capital letters that start every task's
    number, such as `WEB-1`. Add a **Description** if you like.
 3. Under **Space**, keep the space it offers or choose another you are an admin of; choosing **Your space** makes a
@@ -55,7 +55,7 @@ shows the run. Its **Runs** tab, below the description, shows each run's steps.
 
 When the agent wants to do something its permissions leave to a person, it asks — by default when it has done
 everything else, or at once if its approval is set to **Immediate**. The task shows **Wants approval**. You'll see it in three places: on the task, in the project's **Workroom** under **Needs you**, and in
-**Notifications**, the bell at the foot of the side bar.
+**Notifications**, the bell at the foot of the rail.
 
 ![The Notifications panel, with a request waiting under Needs you](https://github.com/solution84-com/agenthix/releases/download/v0.1.0/notifications-approval.png)
 

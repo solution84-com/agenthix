@@ -10,11 +10,10 @@ import { MemoryRouter, Routes, Route, Outlet, Link } from 'react-router'
 
 const mounts = vi.hoisted(() => ({ sidebar: 0 }))
 vi.mock('../../components/AppSidebar', () => ({
-  AppSidebar: ({ menuHidden, onToggleMenu }: { menuHidden: boolean; onToggleMenu: () => void }) => {
+  AppSidebar: ({ wide }: { wide: boolean }) => {
     const [instance] = React.useState(() => ++mounts.sidebar)
     return (
-      <nav data-testid="sidebar" data-instance={instance} data-menu-hidden={String(menuHidden)}>
-        <button onClick={onToggleMenu}>hide menu</button>
+      <nav data-testid="sidebar" data-instance={instance} data-wide={String(wide)}>
       </nav>
     )
   },
@@ -42,7 +41,7 @@ function BarButton() {
 
 function DrawerOpener() {
   const { openDrawer } = useNavDrawer()
-  return <button onClick={openDrawer}>open drawer</button>
+  return <button onClick={() => openDrawer()}>open drawer</button>
 }
 
 function Nav() {
@@ -158,12 +157,12 @@ describe('the shell drawn once in the root @SC-1020', () => {
     expect(mounts.sidebar).toBe(1)
   })
 
-  it('keeps a place’s menu hidden across pages', () => {
+  it('keeps the one panel slot across pages, told whether the window is wide enough to keep a panel open (P13)', () => {
     renderApp('/a')
-    fireEvent.click(screen.getByText('hide menu'))
     go('to b')
-    expect(screen.getByTestId('sidebar').getAttribute('data-menu-hidden')).toBe('true')
-    expect(localStorage.getItem('placeMenuHidden')).toBe('1')
+    expect(screen.getAllByTestId('sidebar')).toHaveLength(1)
+    expect(mounts.sidebar).toBe(1)
+    expect(['true', 'false']).toContain(screen.getByTestId('sidebar').getAttribute('data-wide'))
   })
 
   it('closes the navigation drawer on navigating', () => {

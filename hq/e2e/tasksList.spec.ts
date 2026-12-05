@@ -74,7 +74,8 @@ test.describe('Your tasks', () => {
     const cards = page.getByRole('group', { name: 'Tasks by state' })
     await expect(cards.getByRole('button')).toHaveText([/^All/, /^Backlog/, /^To do/, /^In progress/, /^Done/, /^Late/])
     await expect(page.getByRole('button', { name: /Sort: Due date/ })).toBeVisible()
-    await page.getByRole('button', { name: 'New task' }).click()
+    // The page's own New task; the Your tasks panel's foot has one too (panel-slot.md P16).
+    await page.getByRole('main').getByRole('button', { name: 'New task' }).click()
     await expect(page.getByRole('menu', { name: 'New task in' }).getByRole('menuitem', { name: 'Your space' })).toBeVisible()
   })
 })

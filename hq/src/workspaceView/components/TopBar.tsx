@@ -12,7 +12,7 @@ export interface SwitcherItem { id: string; name: string }
  * place's workspaces, the most recently opened first), then `crumbs` (the branch ▾, and 💬 Chat or main's version).
  * On the right the one next step, then About.
  */
-export function TopBar({ backHref, backLabel, workspaceName, workspaces, crumbs, next, onAbout }: {
+export function TopBar({ backHref, backLabel, workspaceName, workspaces, crumbs, next, onAbout, pin }: {
   backHref: string
   backLabel: string
   workspaceName: string
@@ -20,6 +20,8 @@ export function TopBar({ backHref, backLabel, workspaceName, workspaces, crumbs,
   crumbs: readonly ReactNode[]
   next: ReactNode
   onAbout: () => void
+  /** The workspace's pin, right of its name (navigation, places.md L12). */
+  pin?: ReactNode
 }) {
   return (
     <header className="flex h-11 shrink-0 items-center gap-1.5 border-b border-border-subtle bg-surface-1 px-3" data-testid="workspace-top">
@@ -29,6 +31,7 @@ export function TopBar({ backHref, backLabel, workspaceName, workspaces, crumbs,
         </Link>
         <span className="text-text-muted" aria-hidden>/</span>
         <Switcher name={workspaceName} workspaces={workspaces} />
+        {pin}
         {crumbs.map((c, i) => <Fragment key={i}><span className="text-text-muted" aria-hidden>/</span>{c}</Fragment>)}
       </nav>
       <span className="flex shrink-0 items-center gap-1.5">

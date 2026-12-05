@@ -16,7 +16,7 @@ export type CardProject = {
   id: string
   key: string
   name: string
-  /** Undefined while it is not known: the card then says nothing of it rather than *No description*. */
+  /** Undefined while it is not known: the card then says nothing of it. */
   description?: string | null
   isMember: boolean
   /** False when hq says they may not join it; absent, a project they are not in offers Join. */

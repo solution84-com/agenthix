@@ -16,8 +16,8 @@ vi.mock('wasp/client/operations', () => ({
   useAction: () => (...args: unknown[]) => (state.remove as (...a: unknown[]) => Promise<unknown>)(...args),
 }))
 vi.mock('../../../shared/layouts/AppLayout', () => ({
-  AppLayout: ({ action, children, subtitle }: { action?: React.ReactNode; children: React.ReactNode; subtitle?: string }) => (
-    <div><p>{subtitle}</p><div data-testid="header-actions">{action}</div>{children}</div>
+  AppLayout: ({ action, children, subtitle, breadcrumbs }: { action?: React.ReactNode; children: React.ReactNode; subtitle?: string; breadcrumbs?: Array<{ label: string; href?: string }> }) => (
+    <div><p>{subtitle}</p><nav data-testid="crumbs">{breadcrumbs?.map(c => c.label + (c.href ? `@${c.href}` : '')).join(' / ')}</nav><div data-testid="header-actions">{action}</div>{children}</div>
   ),
 }))
 vi.mock('../../../assets/pages/review/ProposalsWaiting', () => ({ LibraryReviewLink: () => null }))
@@ -43,6 +43,11 @@ const open = (data: LibraryAssets, at = '/library') => {
 }
 
 describe('the Library page @SC-1609 @SC-1630', () => {
+  it('reads Organisation, then Library, in the breadcrumb (L2)', () => {
+    open(admin)
+    expect(screen.getByTestId('crumbs').textContent).toBe('Organisation@/org / Library')
+  })
+
   it('gives an administrator one ＋ Add menu holding New skill and the three ways in, and no other Add or New skill button', () => {
     open(admin)
     const header = screen.getByTestId('header-actions')

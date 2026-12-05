@@ -35,7 +35,7 @@ function Where() {
 
 function DrawerOpener() {
   const { openDrawer } = useNavDrawer()
-  return <button onClick={openDrawer}>open drawer</button>
+  return <button onClick={() => openDrawer()}>open drawer</button>
 }
 
 function renderApp(at = '/projects/AGX?tool=boards') {
@@ -52,7 +52,7 @@ function renderApp(at = '/projects/AGX?tool=boards') {
                 conversations={<div>the conversations</div>}
               />
             } />
-            <Route path="/tasks" element={<PlaceScreen place={testPlace()} breadcrumbs={[]} mobileHeader={null} conversations={null} isPlace={false} />} />
+            <Route path="/chat" element={<PlaceScreen place={testPlace()} breadcrumbs={[]} mobileHeader={null} conversations={null} isPlace={false} />} />
           </Route>
         </Routes>
       </NavDrawerProvider>
@@ -91,26 +91,28 @@ describe('a place, through the root shell', () => {
     expect(mainNav()).toBe(rail)
   })
 
-  it('hiding the menu gives the page the width and puts the show icon at the breadcrumb’s start; it stays hidden across a reload', () => {
+  it('letting the panel float gives the page the width; it stays floating across a reload, and comes back from the rail (P6, P7)', () => {
     const { unmount } = renderApp()
-    fireEvent.click(within(placeMenu()!).getByRole('button', { name: "Hide Agenthix's menu" }))
+    fireEvent.click(within(placeMenu()!).getByRole('button', { name: 'Let the panel float' }))
+    expect(placeMenu()!.getAttribute('data-mode')).toBe('floating')
+    fireEvent.pointerDown(document.body)
     expect(placeMenu()).toBeNull()
-    const show = screen.getByRole('button', { name: "Show Agenthix's menu" })
-    expect(show.nextElementSibling).toBe(screen.getByRole('navigation', { name: 'Breadcrumb' }))
+    expect(screen.queryByRole('button', { name: /Show .*menu/ })).toBeNull()
     expect(where()).toBe('/projects/AGX?tool=boards')
     unmount()
     renderApp()
     expect(placeMenu()).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: "Show Agenthix's menu" }))
-    expect(placeMenu()).not.toBeNull()
-    expect(screen.queryByRole('button', { name: "Show Agenthix's menu" })).toBeNull()
+    fireEvent.keyDown(within(mainNav()).getByRole('link', { name: 'Projects' }), { key: 'ArrowRight' })
+    expect(placeMenu()!.getAttribute('data-mode')).toBe('floating')
   })
 
-  it('medium (1024–1279): the menu is icons, names on hover @SC-1022', () => {
+  it('medium (1024–1279): no icon-width menu; the panel floats only, its sections named in full (P13, P18) @SC-1022', () => {
     size.dock = 'medium'
     renderApp()
-    expect(within(sections()).getByRole('link', { name: 'Boards · 3' }).textContent).toBe('3')
-    expect(within(placeMenu()!).queryByText('Boards')).toBeNull()
+    expect(placeMenu()).toBeNull()
+    fireEvent.keyDown(within(mainNav()).getByRole('link', { name: 'Projects' }), { key: 'ArrowRight' })
+    expect(placeMenu()!.getAttribute('data-mode')).toBe('floating')
+    expect(within(sections()).getByRole('link', { name: /^Boards/ }).textContent).toBe('Boards3')
   })
 
   it('narrow: the drawer is the main navigation, and the header is the place’s with ☰ @SC-1022', () => {
@@ -128,12 +130,14 @@ describe('a place, through the root shell', () => {
     expect(screen.queryByText('own header')).toBeNull()
   })
 
-  it('leaving the place from the rail closes its menu; the rail does not move @SC-1021', () => {
+  it('leaving the place from the rail for Chat empties the slot and lights Chat; the rail does not move (P1, L4) @SC-1021', () => {
     renderApp()
     const rail = mainNav()
-    fireEvent.click(within(rail).getByRole('link', { name: 'Your tasks' }))
-    expect(where()).toBe('/tasks')
+    fireEvent.click(within(rail).getByRole('link', { name: 'Chat' }))
+    expect(where()).toBe('/chat')
     expect(mainNav()).toBe(rail)
-    expect(placeMenu()).toBeNull()
+    expect(screen.queryByTestId('place-menu')).toBeNull()
+    expect(within(rail).getByRole('link', { name: 'Chat' }).getAttribute('aria-current')).toBe('page')
+    expect(within(rail).getByRole('link', { name: 'Projects' }).getAttribute('aria-current')).toBeNull()
   })
 })

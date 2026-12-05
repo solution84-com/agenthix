@@ -13,7 +13,7 @@ export interface ProjectCardCounts {
 export interface ProjectCardData {
   id: string
   name: string
-  /** At most two lines on the card, cut with …; *No description* when there is none. */
+  /** At most two lines on the card, cut with …; nothing when there is none, the card keeping its height. */
   description?: string | null
   /** The state line; absent while it is being read. */
   counts?: ProjectCardCounts | null
@@ -51,13 +51,16 @@ export function projectCountParts(counts: ProjectCardCounts): Array<{ text: stri
   return parts
 }
 
-/** *2 need you · 1 running · 6 open*, or *Nothing open*. */
+/**
+ * *2 need you · 1 running · 6 open*, or *No open tasks*: never a bare "Nothing open", which reads as being about who can
+ * open the project, beside the access words' "Open to the organisation".
+ */
 export function ProjectCountsLine({ counts }: { counts: ProjectCardCounts | null | undefined }) {
   if (!counts) return <span data-testid="project-state" className="text-text-muted">…</span>
   const parts = projectCountParts(counts)
   return (
     <span data-testid="project-state" className="text-text-secondary">
-      {parts.length === 0 ? <span className="text-text-muted">Nothing open</span> : parts.map((p, i) => (
+      {parts.length === 0 ? <span className="text-text-muted">No open tasks</span> : parts.map((p, i) => (
         <span key={p.text}>
           {i > 0 && ' · '}
           <span className={p.needsYou ? 'font-medium text-warning' : undefined}>{p.text}</span>
@@ -100,9 +103,10 @@ function FactsLine({ facts }: { facts?: readonly string[] }) {
 
 /**
  * A project wherever a list of projects shows it as a card: the Projects screen, a space's Projects, a product's. Every
- * card is the same height: the name on one line, the description held to two (or *No description*; nothing while it
- * is not known), its facts (wrapped, never cut), and the state line and the buttons at the foot; with a further press
- * (`action`) the buttons have a row of their own under the state line. Below `md` it is a compact row.
+ * card is the same height: the name on one line, the description held to two (nothing when there is none), its facts
+ * (wrapped, never cut), and the state line and the buttons at the foot; with a further press (`action`) the buttons
+ * have a row of their own under the state line. A member's card ends in a chevron, no word: the whole card opens the
+ * project. Below `md` it is a compact row.
  */
 export function ProjectCard({ project, as: Wrapper = 'div', ...rest }: ProjectCardProps) {
   const buttons = <CardButtons project={project} tall={false} />
@@ -116,16 +120,14 @@ export function ProjectCard({ project, as: Wrapper = 'div', ...rest }: ProjectCa
       >
         <PlaceAvatar kind="project" id={project.id} name={project.name} size="lg" />
         <div className="mt-2 truncate text-h3 font-medium text-text-primary">{project.name}</div>
-        <p className={`mt-0.5 line-clamp-2 min-h-[2lh] text-small ${description ? 'text-text-muted' : 'italic text-text-muted'}`}>
-          {description || (project.description === undefined ? '' : 'No description')}
-        </p>
+        <p className="mt-0.5 line-clamp-2 min-h-[2lh] text-small text-text-muted">{description}</p>
         {project.facts?.length ? <div className="mt-1"><FactsLine facts={project.facts} /></div> : null}
         <div className="mt-auto space-y-2 border-t border-border-subtle pt-2.5 text-small">
           <div className="flex items-center justify-between gap-3">
             <span className="min-w-0 truncate"><ProjectCountsLine counts={project.counts} /></span>
             {project.notJoined
               ? (project.action ? null : buttons)
-              : <span className="shrink-0 text-body font-medium text-text-secondary">Open →</span>}
+              : <span data-testid="project-card-opens" aria-hidden className="shrink-0 text-body text-text-muted">›</span>}
           </div>
           {/* A further press (an org admin's Move) puts the buttons on a row of their own, so the state line keeps its room. */}
           {project.action && <div data-testid="project-card-actions">{buttons}</div>}

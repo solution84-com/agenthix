@@ -1,7 +1,9 @@
 import { Fragment, type MouseEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
-import { AudioLines, Building2, Diamond, FlaskConical, Settings, ShieldCheck } from 'lucide-react'
-import { FOCUS_RING, ROW_CHOSEN, ROW_ITEM, Tooltip } from '@agenthix/ui/primitives'
+import { AudioLines, Building2, ChevronRight, FlaskConical, Settings, ShieldCheck } from 'lucide-react'
+import { FOCUS_RING, ROW_CHOSEN, ROW_ITEM } from '@agenthix/ui/primitives'
+import { RailLink } from '../slot/RailLink'
+import { phoneLayerOf } from '../slot/phoneLayers'
 import type { NavIcon } from './NavItem'
 import { PLACE_ICONS } from './placeIcons'
 import { pressSpaces, spacesRailHref } from './spacesRailLink'
@@ -23,7 +25,7 @@ const within = (pathname: string, prefix: string) => pathname === prefix || path
 export const WORKROOMS_HREF = '/workrooms'
 
 /**
- * The app's twelve places in three groups (D20), the rail on a wide screen and the main drawer on a phone: where a person
+ * The app's eleven places in three groups (D20), the rail on a wide screen and the main drawer on a phone: where a person
  * starts and talks; the organisation's work; who does the work and what they can use. Boards, Your tasks, Your artefacts,
  * Workspaces, Routines and Workrooms are lists across every project; inside a project its own menu says where the person is.
  */
@@ -42,14 +44,13 @@ export const MAIN_GROUPS: MainLink[][] = [
     { to: '/boards', label: 'Boards', icon: PLACE_ICONS.boards, active: (p) => p === '/boards' },
     { to: '/tasks', label: 'Your tasks', icon: PLACE_ICONS.tasks, active: (p) => within(p, '/tasks') },
     // Your artefacts (artefacts spec section 6): beside Your tasks.
-    { to: '/artefacts', label: 'Your artefacts', icon: Diamond, active: (p) => within(p, '/artefacts') },
+    { to: '/artefacts', label: 'Your artefacts', icon: PLACE_ICONS.artefacts, active: (p) => within(p, '/artefacts') },
     { to: '/workspaces', label: 'Workspaces', icon: PLACE_ICONS.workspaces, active: (p) => p === '/workspaces' },
     { to: '/routines', label: 'Routines', icon: PLACE_ICONS.routines, active: (p) => p === '/routines' },
     { to: WORKROOMS_HREF, label: 'Workrooms', icon: PLACE_ICONS.workrooms, active: (p) => within(p, '/workrooms') },
   ],
   [
     { to: '/agents', label: 'Agents', icon: PLACE_ICONS.agents, active: (p) => within(p, '/agents') },
-    { to: '/library', label: 'Library', icon: PLACE_ICONS.library, active: (p) => within(p, '/library') || within(p, '/skills') },
   ],
 ]
 
@@ -84,11 +85,20 @@ export const PERSON_MENU_LINKS: MainLink[] = [
 export const GUIDE_URL = 'https://agenthix.com/docs/'
 
 /** A row of the phone's drawer: 44 px to tap, the open one with the selected fill and its icon in the accent. */
-export const DRAWER_ROW = `flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-body ${FOCUS_RING}`
+export const DRAWER_ROW = `flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-reading ${FOCUS_RING}`
 export const drawerRowState = (active: boolean) => (active ? ROW_CHOSEN : ROW_ITEM)
 
-/** One place: in the rail its icon, named by a tooltip; in the drawer a row with its label. */
-export function MainNavLink({ link, rail, onNavigate }: { link: MainLink; rail: boolean; onNavigate?: () => void }) {
+/**
+ * One place: in the rail its icon, named by a tooltip, opening its panel in the slot (`RailLink`); in the drawer a row
+ * with its label, which for a place with a panel shows a chevron and opens that panel as the drawer's second layer (L14).
+ */
+export function MainNavLink({ link, rail, onNavigate, onOpenLayer }: {
+  link: MainLink
+  rail: boolean
+  onNavigate?: () => void
+  /** In the phone's drawer: opens a place's panel as its second layer. */
+  onOpenLayer?: (layer: string) => void
+}) {
   const { pathname } = useLocation()
   const navigate = useNavigate()
   const active = link.active(pathname)
@@ -97,6 +107,16 @@ export function MainNavLink({ link, rail, onNavigate }: { link: MainLink; rail: 
   const onClick = (e: MouseEvent) => {
     onNavigate?.()
     link.onPress?.(e, (href) => navigate(href))
+  }
+  const layer = !rail && onOpenLayer ? phoneLayerOf(link.to) : null
+  if (layer) {
+    return (
+      <button type="button" onClick={() => onOpenLayer?.(layer)} aria-current={active ? 'page' : undefined} className={`${DRAWER_ROW} ${drawerRowState(active)}`}>
+        <Icon size={18} className="shrink-0" />
+        <span className="min-w-0 flex-1 truncate">{link.label}</span>
+        <ChevronRight size={16} aria-hidden data-testid="drawer-chevron" className="shrink-0 text-text-muted" />
+      </button>
+    )
   }
   if (!rail) {
     return (
@@ -107,29 +127,21 @@ export function MainNavLink({ link, rail, onNavigate }: { link: MainLink; rail: 
     )
   }
   return (
-    <Tooltip label={link.label}>
-      <Link
-        to={to}
-        onClick={onClick}
-        aria-label={link.label}
-        aria-current={active ? 'page' : undefined}
-        className={`relative flex h-9 w-9 items-center justify-center rounded-lg ${FOCUS_RING} ${active ? ROW_CHOSEN : ROW_ITEM}`}
-      >
-        <Icon size={18} className="shrink-0" />
-      </Link>
-    </Tooltip>
+    <RailLink railTo={link.to} to={to} label={link.label} active={active} onClick={onClick}>
+      <Icon size={18} className="shrink-0" />
+    </RailLink>
   )
 }
 
 /** The places, each marked when it is where the person is, in their three groups with a divider between. */
-export function MainNavList({ rail, onNavigate }: { rail: boolean; onNavigate?: () => void }) {
+export function MainNavList({ rail, onNavigate, onOpenLayer }: { rail: boolean; onNavigate?: () => void; onOpenLayer?: (layer: string) => void }) {
   const groups = DEV_LINKS.length ? [...MAIN_GROUPS, DEV_LINKS] : MAIN_GROUPS
   return (
     <>
       {groups.map((group, i) => (
         <Fragment key={group[0].to}>
           {i > 0 && <div aria-hidden data-testid="places-divider" className={rail ? 'w-6 shrink-0 border-t border-border-subtle my-1' : 'mx-3 my-1.5 shrink-0 border-t border-border-subtle'} />}
-          {group.map((l) => <MainNavLink key={l.to} link={l} rail={rail} onNavigate={onNavigate} />)}
+          {group.map((l) => <MainNavLink key={l.to} link={l} rail={rail} onNavigate={onNavigate} onOpenLayer={onOpenLayer} />)}
         </Fragment>
       ))}
     </>

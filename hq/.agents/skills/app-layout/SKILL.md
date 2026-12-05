@@ -1,6 +1,6 @@
 ---
 name: app-layout
-description: Use when adding, modifying, or debugging any part of hq's app shell — the frame drawn once in the root (RootShell, ShellFrame), AppShell and what pages publish to it, the navigation (AppSidebar), the screen bar, the mobile header and drawer, the docked conversation (the dock, ?c=, the draft), a place's drilled-in panel, the Notifications and Runs panels, or the AppLayout / ProjectLayout wrappers pages render. Also use when wiring a new panel beside the navigation, or touching the URL parameters that open those panels or the conversation.
+description: Use when adding, modifying, or debugging any part of hq's app shell — the frame drawn once in the root (RootShell, ShellFrame), AppShell and what pages publish to it, the navigation (AppSidebar), the panel slot beside the rail and the places' panels in it, the screen bar, the mobile header and drawer, the docked conversation (the dock, ?c=, the draft), the Notifications and Runs panels, or the AppLayout / ProjectLayout wrappers pages render. Also use when adding a place's panel to the slot, wiring a new panel beside the navigation, or touching the URL parameters that open those panels or the conversation.
 ---
 
 # App layout — the shell every screen shares
@@ -15,7 +15,7 @@ conversation, its socket subscription and a streaming reply alive across navigat
 ├── <ShellNotices />                        draws nothing: reads HQ's state once and hands RootShell the frame line's words
 ├── <ToastHost />                           the one toast, bottom centre, lifted above the message box (ui/attention)
 └── <ShellFrame>                            src/shared/layouts/ShellFrame.tsx — the frame
-    ├── <AppSidebar />                      the rail, full height, left; a place's menu beside it
+    ├── <AppSidebar />                      the rail, full height, left; the panel slot beside it (`components/slot/`)
     ├── screen column (data-testid="shell-screen", position: relative)
     │   ├── <MobileHeader />                below lg only: ☰, the screen's title, the chat and the screen's ⋯
     │   ├── <ScreenBar />                   lg and up: breadcrumb (from Home or the space) left, the page's slot right
@@ -57,7 +57,8 @@ restore goes in the URL.
 
 The main navigation never goes away. On `lg` and up it is a slim **rail** (56 px, icons only): the organisation's picture
 (`OrgSwitcher`), then the eleven places (`MAIN_GROUPS` in `sidebar/mainNav.tsx`) in three groups with a divider between,
-each an icon named by a tooltip on hover and keyboard focus (and by its accessible name) — Home `/`, Chat `/chat`,
+each an icon named by its accessible name and, on hover and keyboard focus, by a tooltip (for a place with a panel only
+while the slot is docked, below) — Home `/`, Chat `/chat`,
 Spaces (the space last opened, else Your space `/space`) | Projects `/projects`, Boards `/boards`, Your tasks `/tasks`, Workspaces `/workspaces`, Routines
 `/routines`, Workrooms | Agents `/agents`, Library `/library` — then the foot (`sidebar/SidebarFooter.tsx`,
 `data-testid="sidebar-foot"`, its top edge the divider): Manage `/admin` for organisation admins, Notifications and Runs
@@ -66,58 +67,131 @@ it (its tooltip says what is running). Workrooms has no screen yet and opens the
 places' icons are drawn once (`sidebar/placeIcons.ts`), and a place's menu uses the same ones (`sectionIcons.ts`).
 There are no pinned projects in the rail: they lead the Projects list and Find a project. The rail does not collapse.
 
-- **Highlighting.** `aria-current="page"` marks the active place. Projects is active only on `/projects` itself.
-  Chat is active on `/chat` and on `/sessions/:id`; Spaces on `/space` and `/spaces/…`. Spaces' link
+- **Highlighting.** `aria-current="page"` marks one place, as the slot says (`litRail`, below): the page's own place
+  (Projects inside a project, Agents on an agent's page), else the place the address is (Home on `/`, Chat on `/chat`
+  and on `/sessions/:id`; Spaces on `/space` and `/spaces/…`), else the place chosen and kept in the slot. Spaces' link
   (`sidebar/spacesRailLink.ts`) opens the space kept in `localStorage` (`lastSpace`, by id) after checking on the press
   that `getSpaces` still lists it; otherwise Your space. There is no standing read of spaces on every screen. Runs is not a place: on the Runs page its
   foot icon is the one highlighted.
 - **You** (`sidebar/YouMenu.tsx`): your initials open a menu (`role="menu"`, label *Account*) with who you are, Your
   settings, Organisation, Help and the guide, and Sign out; Esc and a click outside close it and focus returns.
-- **Phone** (below `lg`, `useIsMobile`): the same `<nav aria-label="Main">` is the **menu (☰) drawer**
-  (`NavDrawerContext`), 300 px from the left over a scrim, the same everywhere and never a place's menu: the
-  organisation with ✕, the places as 44 px rows in the same three groups, and the foot: Manage, Notifications and Runs
-  as rows with their counts in words (`ShellPanelRows`: "3 need you", "2 need you · 3 running"), and you. Following a
-  link closes it.
+- **Phone** (below `lg`, `useIsMobile`): `<nav aria-label="Main">` is the **one drawer** (`sidebar/PhoneDrawer.tsx`,
+  state in `NavDrawerContext`: open, and its second layer), 300 px from the left over a scrim. Its first layer: the
+  organisation switcher with ✕, the places as 44 px rows in the same three groups (a place with a panel, and Agents,
+  is a button with a chevron), and the foot: Manage, Notifications and Runs as rows with their counts in words
+  (`ShellPanelRows`: "3 need you", "2 need you · 3 running"), and you. A chevron row opens that place's panel, the
+  same component the slot draws, as the **second layer** (`mode: 'drawer'`: `PanelChrome`, `PanelHeader` and their
+  parts draw it with ‹ back and ✕, no keep-open and no pin, `slot/PhoneLayer.tsx`); Agents' layer
+  (`slot/AgentsLayer.tsx`) is the agent's menu on an agent's page, else the agents. A space's or project's name ▾
+  replaces that layer with its switcher (`usePhoneLayer().showSwitcher`), never a third. Choosing any link in the
+  drawer closes it; ‹ back and Esc go back one layer; ✕ and the scrim close it. The second layer is drawn only while
+  the drawer is open, so it is read afresh on every open; ☰ opens on the places, a place's ⋯ › *<name> menu* straight
+  on its layer (`openDrawer(layer)`). There is no right-hand project drawer.
 
 **Inside a place** a place's screen gives `AppShell` a `PlaceNav` (`shared/layouts/placeNavTypes.ts`, built by
-`placeNavOf` in `src/places/placeNav.ts`), and `ShellFrame` passes it to `AppSidebar` and `ScreenBar`.
+`placeNavOf` in `src/places/placeNav.ts`), and `ShellFrame` passes it to `AppSidebar` and `ScreenBar`. On a space's
+address (`/spaces/<key>/<section>`, `/space/projects`) the root shell reads `getSpace` (`AddressSpaceNav`) and hands
+the space as the place (`kind: 'spaceGroup'`, sections from `spaceNav.ts`), for the breadcrumb and the phone's header,
+unless the page hands it a place; while it is read the phone keeps its frame (`pendingSpaceNav`).
 
-- **The place's menu** (`sidebar/ProjectMenu.tsx`, `data-testid="place-menu"`, labelled *<name> menu*) opens beside the
-  rail, never instead of it. Its header is the place: its name ▾ (Find a project; an agent's name only opens its
-  page), its pin, and the hide icon (`MenuToggle`). Then the sections under their group labels. On a medium window
-  (`navIcons`) it is one icon per section (`sidebar/sectionIcons.ts`), the count as a badge.
-- **A space's menu** (`kind: 'spaceGroup'`): on a space's address (`/spaces/<key>/<section>`, `/space/projects`) the
-  root shell reads `getSpace` (`AddressSpaceNav`) and draws the menu from the view's `sections` (`spaceNav.ts`), unless
-  the page hands it a place. Its header is the space's name ▾, the switcher (`SpaceSwitcher.tsx`, order in
-  `spaceChoices.ts`), with no pin; on a phone the place drawer's second layer is the switcher. While the view is being
-  read, or could not be, the menu keeps its frame (`pendingSpaceNav`: the name from `getSpaces` when held, skeleton
-  rows while pending, none after a failure), so the page does not jump; a space not there for the viewer has no menu.
 - **The project's space** (`ProjectSpace.tsx`, from `getProjectSpaces`) replaces *Projects* at the start of a project's
   breadcrumb and is Find a project's first row; while it is unknown the breadcrumb keeps *Projects*.
-- **Hidden** (`useProjectMenuHidden`, `localStorage` `placeMenuHidden`): the menu is not drawn and the show icon leads
-  the breadcrumb.
-- **Find a project** (`sidebar/FindProject.tsx`, logic in `sidebar/projectChoices.ts`): a search, your pinned projects
-  in their order, the other projects A–Z, *All projects →*. Choosing one lands on the same section (`?tool=`). It opens
-  from the menu's header, from the breadcrumb's project part, and on a phone inside the project drawer.
+- **Find a project** (`sidebar/FindProject.tsx`, logic in `sidebar/projectChoices.ts`): a search, your projects (the
+  pinned ones) in their order, the other projects A–Z, *Add to / Remove from your projects*, *All projects →*.
+  Choosing one lands on the same section (`?tool=`). It opens from the Projects panel's header (to the right of the
+  panel), from the breadcrumb's project part (under it), and on a phone in place of the drawer's second layer.
 - **Breadcrumb.** `drillCrumbs` gives the place's parents, the place (`list: 'projects'`, opening Find a project),
   then the section; `ScreenBar` puts *Home* first (`fromHome`), except on a breadcrumb that starts at a space
-  (`startsAtSpace`): inside a project, whose *Projects* part becomes its space, and on a space's pages. The project's
-  name is the part cut first when the bar is narrow.
+  (`startsAtSpace`): inside a project, whose *Projects* part becomes its space, and on a space's pages. It truncates
+  from the middle: the project's name first, then the other middle parts (`data-crumb="middle"`), keeping the first
+  part (the space) and the page you are on.
 - **Phone top bar** (`shared/layouts/TopBar.tsx`, shared by `MobileHeader`, `PlaceMobileHeader` and
   `PlaceDrillMobileHeader`): what leads (☰, with a dot while something needs the person, or ‹ Back), the title (with
   the place's name small underneath inside a place), then the chat and one ⋯ — two icons at the right, never more.
   The ⋯ (`PhoneActionsMenu`) holds the screen's actions, the main one first with the selected fill: a screen puts them
   there with `usePhoneActions` (or `AppLayout`'s `phoneActions`, which then hides its `action` below `lg`); there is no
-  row of actions under the top bar. Inside a project the ⋯'s last item, after a divider, is *<project> menu ›*, which
-  opens the **project drawer** (`sidebar/ProjectDrawer.tsx`) from the right: the name ▾ on top, then every section; the
-  name brings up Find a project in the same drawer, so there are never more than two layers. Inside a project or an
+  row of actions under the top bar. Inside a place the ⋯'s last item, after a divider, is *<place> menu ›*, which
+  opens the one drawer straight on the place's menu, its second layer (the only way to it where ‹ Back leads). Inside a project or an
   agent's page the top left is ‹ Back (to the list the place sits in); in your space it stays ☰.
 - **A form on a phone** (`FormTopBar`) is a focused page: ✕ (Cancel), the title and one filled button (`formId`
   submits the page's own form).
-- Chat (`/chat`) is a list of conversations, not a place's sections: it has no place menu.
+- Chat (`/chat`) is a list of conversations, not a place's sections: it has no panel (the dock is its list).
 
 Counts come from `useShellCounts` (`src/shared/layouts/`): unread notifications, runs in progress, and what needs the
 person (`runsNeedingYou`); their words and the ☰ dot are pure functions in `shellCountWords.ts`.
+
+## The panel slot (`src/shared/components/slot/`)
+
+One slot beside the rail, owned by the shell (navigation spec, ADR-0230): it holds **one place's panel at a time**.
+Pages never draw a panel; they hand the shell only a place (`placeNav`), as above.
+
+- **Which panel.** The registry (`slotPlaces.ts`, `SLOT_PLACES`) lists each place with a panel: its id, the rail item
+  it belongs to (`railTo`), whether that item opens it (`fromRail`), and which pages are its (`owns`); `slotPanels.ts`
+  names the component that draws each (kept apart, so the rail reads the places without loading the panels). Today: Spaces
+  (`SpacesPanel`), Projects (`ProjectsPanel`), an agent's menu (`AgentPanel`, shown only on the agent's page; Agents
+  has no panel), and the six list places, Boards, Your tasks, Your artefacts, Workspaces, Routines and Workrooms
+  (`ListPanels.tsx`, one shape in `ListPanel.tsx`: Find, the place's own section (Your tasks' filters), Pinned on a
+  raised block, Recent by date read from HQ's record of what the person opens (`useListPanel.ts`), the foot; the
+  Projects panel before any project is the same list). A list place owns only its landing page, so a board or task
+  opened under a project keeps whichever panel was chosen. The slot holds the place the person **chose** (`usePanelSlot`, `slotState.ts`): a press on a rail
+  item, or a choice in a panel, sets it, and a navigation made from inside a panel keeps it (a Boards panel stays while
+  a board opens under its project). Any other navigation (a deep link, a link in the main view) follows the page's own
+  place, when it has one; any other page without one (Agents' list, Library) keeps the place chosen. **Home and Chat
+  show no panel** (`noPanel`, worked out in `useRailSlot` from their rail links when the page hands no place): the slot
+  is empty there, docked or not, the page takes its width and the rail lights Home or Chat; the place chosen is kept,
+  so going back to a place brings its panel back as the slot was. A browser that has chosen no place shows no panel on
+  a page without one (the rail at rest). A place whose panel cannot show (an agent's menu away from its
+  page) shows the Projects panel instead, and a panel whose place is lost shows its own fallback (the Projects panel
+  before any project, Your space).
+- **Floating and docked.** While the slot floats (the kept choice is floating, or there is no room to dock), a rest of
+  150 ms on a rail item floats its panel over the page (`left-14`, the pop-up shadow, `z-[15]`, under a medium window's
+  dock); it closes 300 ms after the pointer leaves the item and the panel; a place with a panel shows no tooltip, since
+  its panel names it (`RailLink`). A press opens the landing page and the panel, which then stays until a choice, Esc or
+  a click outside. **Keep-open**
+  (`KeepOpenButton`, a lucide `PanelLeft`, *Keep the panel open* / *Let the panel float*, `aria-pressed`) docks it in
+  the layout, flat, `w-56`. Docked or not is one choice for every place, kept in `localStorage` as `panelSlotDocked`
+  (`useDockedChoice`; default docked; a browser that had the old `placeMenuHidden` starts floating, read once and
+  removed). **Docked is one state for the slot**: while the kept choice is docked and there is room
+  (`keepOpen && canDock`), a rest on any rail place floats nothing, on Home and Chat too, and shows its name tooltip
+  only; a press, Enter, → or Space swaps the docked panel for that place's (→ and Space without leaving the page; on
+  Home and Chat they go to the place, as Enter does). The reducer's `hover` and `openAlone` take that choice, not
+  whether a panel is in sight, and `press` docks by it, so a press from Home leaves nothing floating behind. Keep-open
+  pressed in a panel floated over Home or Chat goes to that place's landing page (it clicks the rail item), so a docked
+  panel is never out of sight.
+  A press on a place with no panel (Home, Chat, Agents) is a choice too: `RailLink` calls `dismiss`, so a floating
+  panel closes; and arriving on Home or Chat, however reached (Back, a link), dismisses one (`usePanelSlot`).
+- **Widths.** Keeping open needs a wide window (`useDockWidth() === 'wide'`, 1280 px); below it keep-open shows as
+  unavailable, its reason in the tooltip. A docked panel floats while the main view would be narrower than 600 px with
+  it docked (`useRoomForPanel` measures the screen column; `leavesRoom` is the rule), and returns with the room.
+  The admin area and the full-screen workspace view (`ownBar`) draw no slot.
+  There is no icon-width menu and no show/hide toggle.
+- **Keyboard.** Each rail item with a panel has `aria-expanded`; → or Space opens the panel alone and focuses its first
+  control; Enter is a click. In the panel ↓/↑ move between its controls, Esc or ← close a floating one (focus back on
+  the rail item), Esc in a docked one only returns focus, and Tab out of a floating one closes it (`PanelChrome`).
+- **A panel's parts** (`PanelChrome.tsx`, `panelParts.tsx`): `PanelChrome` (the frame, with `data-testid="place-menu"`,
+  labelled *<name> menu*, `data-mode` docked or floating, `data-slot-place`), `PanelHeader` (the name, the thing's own
+  pin where it has one, keep-open), `PanelBody`, `PanelFoot`, `LoadingPanel`, and `FailedPanel`, whose read-failure
+  words and Try again hold the panel open (`useHoldWhileFailed`) until Esc or a click outside. An open switcher holds
+  it too (`useHoldWhileSwitching`). A panel reads what it shows from the server for the viewer on every open; the slot
+  only keeps, for this page session, the last place of each kind a page showed (`remembered`), which a panel may show
+  while it asks again, and drops (`forget`) when the server says it is gone.
+- **The Spaces panel** shows one space: the space of the address, else the one last opened (`lastSpace`), else Your
+  space, read with `getSpace` (a space not there for the viewer is never named: Your space instead). Its header: the
+  name ▾, the space switcher (`SpaceSwitcher.tsx`, order in `spaceChoices.ts`), opening to the right of the panel
+  (`side="right"`); a team space's pin; keep-open. All spaces sits once, at the panel's foot. Your space's own page
+  (`/space`) hands its menu, which wins.
+- **The Projects panel** is the project of the page, else the last one opened in this page session (asked again with
+  `getProjectByKey`), else, before any (`ProjectsBeforeAny`), Find a project and the projects `getProjects` lists, each
+  with its space, then New project (its dialog drawn by the slot, `showDialog`) and All projects. The name ▾ is Find a
+  project, to the right of the panel: the project's space first (choosing it opens the Spaces panel,
+  `data-slot-place="spaces"`), your projects (the pinned ones), the others, and *Add to / Remove from your projects*
+  (`YourProjectsToggle`).
+- **A pin keeps a thing in your list** (a project, an agent, a space: *Pin <name>* / *Unpin <name>*); keep-open docks
+  the panel. They never share an icon.
+- **Lit on the rail** (`litRail`): the page's own place, else the rail item the address is, else the place the person
+  chose and keeps in the slot.
+- **Adding a place's panel:** add the place to `SLOT_PLACES` and its component to `SLOT_PANELS`, drawn from
+  `PanelChrome` and its parts; the slot and the rail are not edited.
 
 ## Notifications and Runs panels
 
@@ -166,7 +240,7 @@ use. A project's is built by `useProjectPlace` (`src/projects/place/`), the pers
   a task's session, and sends any other session to Chat.
 - **Navigation.** *Spaces* is the main navigation's entry under Chat; it opens Your space until another space is opened.
 - **Small screens.** The header (`PlaceDrillMobileHeader`: ‹ Back, the section's name over the place's) opens the
-  place's sections in the project drawer from the ⋯'s last item; a section's add (`usePlaceTopBarAdd`) is the ⋯'s first.
+  place's sections in the drawer's second layer from the ⋯'s last item; a section's add (`usePlaceTopBarAdd`) is the ⋯'s first.
 - **Talk about <place>.** `TalkButton` in the screen bar calls `dock.startNew(place)` (a project, or your
   space); on an agent's page, *Talk to <agent>* calls `dock.startNew(yourSpace, agentId)`. With no dock it opens
   the place's Conversations section instead.
@@ -192,9 +266,10 @@ A list of conversations marks the open one's row with `aria-current="page"`, rea
   panel (medium and narrow). While the file viewer is open (`?open=`, `fileOpenAt`), `useFileBeside` drops `expanded`
   to `docked` and puts back the position from before the file opened when it closes (not after a move of the canvas);
   moving between files changes nothing; *Over the page* is greyed with why in its tooltip.
-- **Width** (`useDockWidth`): `wide` ≥ 1280 px (beside the canvas), `medium` 768–1279 px (slides over it, but beside
-  an open file: `dockClasses(…, besideFile)`, and a click in the file does not put it away, `slidesOver`; a
-  place's menu shows as icons, `navIcons`, and below `lg` the navigation stays the ☰ drawer), `narrow` < 768 px (no bar: folded
+- **Width** (`useDockWidth`): `wide` ≥ 1280 px (beside the canvas; a panel may be kept open beside the rail),
+  `medium` 768–1279 px (slides over it, above a floating panel, but beside an open file: `dockClasses(…, besideFile)`,
+  and a click in the file does not put it away, `slidesOver`; panels only float, and below `lg` the navigation stays
+  the ☰ drawer), `narrow` < 768 px (no bar: folded
   away, `DockPhoneButton` in the phone's top bar opens it full screen; ⋮ in its header opens the menu sheet).
 - **The bar** (`DockBar`): the state control, ＋, **Conversations** with one badge for everything waiting
   (`WaitingBadge`, amber when anything needs the person), then the pinned places (`pinnedPlaces.ts`: Your space,
@@ -248,7 +323,8 @@ During a voice call on a conversation, the voice controls take the message box's
 
 ## Adding a panel beside the navigation
 
-Only for something ambient that every screen needs, as Notifications and Runs are; anything about one
+A place's panel goes in the panel slot (above, *Adding a place's panel*). This section is for the other kind:
+only for something ambient that every screen needs, as Notifications and Runs are; anything about one
 place belongs in that place's sections.
 
 1. Add its name to `ShellPanel` in `useShellPanels.ts`, with open and toggle functions.

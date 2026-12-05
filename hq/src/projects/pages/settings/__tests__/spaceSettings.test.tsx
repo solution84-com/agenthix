@@ -69,6 +69,34 @@ describe('its dates (S17) @SC-2308', () => {
   })
 })
 
+describe('a finish before the start (S17; handling-errors handler 12) @SC-2308', () => {
+  const reason = 'The finish is before the start: a project finishes on or after 1 Feb 2027.'
+
+  it('is said under the Finishes field, as New project says it, and not beside the part; the field keeps the day until it is fixed', () => {
+    wrap(<DatesSection project={project({ startsOn: '2027-02-01T00:00:00.000Z' })} canEdit />)
+    const finishes = screen.getByLabelText('Finishes') as HTMLInputElement
+    fireEvent.change(finishes, { target: { value: '2027-01-15' } })
+    const said = screen.getByText(reason)
+    // Under its field: inside the Finishes field's own box, after the field.
+    const field = screen.getByText('Finishes', { selector: 'label' }).parentElement!
+    expect(field.contains(finishes)).toBe(true)
+    expect(field.contains(said)).toBe(true)
+    expect(finishes.compareDocumentPosition(said) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.queryByRole('status')).toBeNull()
+    expect(finishes.value).toBe('2027-01-15')
+    expect(ops.updateProject).not.toHaveBeenCalled()
+  })
+
+  it('once the start is moved back, saves both days, so the finish that was refused is not left unsaved', async () => {
+    ops.updateProject.mockResolvedValue({})
+    wrap(<DatesSection project={project({ startsOn: '2027-02-01T00:00:00.000Z' })} canEdit />)
+    fireEvent.change(screen.getByLabelText('Finishes'), { target: { value: '2027-01-15' } })
+    fireEvent.change(screen.getByLabelText('Starts'), { target: { value: '2027-01-01' } })
+    await waitFor(() => expect(ops.updateProject).toHaveBeenCalledWith({ projectId: 'p1', startsOn: '2027-01-01', finishesOn: '2027-01-15' }))
+    expect(screen.queryByText(/The finish is before the start/)).toBeNull()
+  })
+})
+
 describe('a save that fails, under StrictMode as the development server and end-to-end runs draw it (usability round 1) @SC-2321', () => {
   it('opens the dialog for a failed access save, and the part is not left busy', async () => {
     ops.setProjectAccessLevel.mockRejectedValue(new Error('network'))
@@ -86,6 +114,24 @@ describe('a save that fails, under StrictMode as the development server and end-
     fireEvent.change(screen.getByLabelText('Starts'), { target: { value: '2027-01-05' } })
     expect(await screen.findByText("Dates wasn't changed")).toBeTruthy()
     await waitFor(() => expect((screen.getByLabelText('Starts') as HTMLInputElement).value).toBe(''))
+  })
+})
+
+describe('the days a failed save puts back @SC-2308', () => {
+  it('puts both days back as stored when the save that carried a refused finish fails', async () => {
+    ops.updateProject.mockRejectedValue(new Error('network'))
+    wrap(<DatesSection project={project({ startsOn: '2027-02-01T00:00:00.000Z' })} canEdit />)
+    fireEvent.change(screen.getByLabelText('Finishes'), { target: { value: '2027-01-15' } })
+    fireEvent.change(screen.getByLabelText('Starts'), { target: { value: '2027-01-01' } })
+    expect(await screen.findByText("Dates wasn't changed")).toBeTruthy()
+    expect(ops.updateProject).toHaveBeenCalledWith({ projectId: 'p1', startsOn: '2027-01-01', finishesOn: '2027-01-15' })
+    await waitFor(() => expect((screen.getByLabelText('Starts') as HTMLInputElement).value).toBe('2027-02-01'))
+    expect((screen.getByLabelText('Finishes') as HTMLInputElement).value).toBe('')
+  })
+
+  it('names each day by its own label alone, not with the part\'s "Dates", which labels the first field too', () => {
+    wrap(<DatesSection project={project()} canEdit />)
+    for (const day of ['Starts', 'Finishes']) expect(screen.getByLabelText(day).getAttribute('aria-label')).toBe(day)
   })
 })
 

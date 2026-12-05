@@ -22,13 +22,19 @@ function ToolRow({ tool, onOpen }: { tool: PlaceTool; onOpen: (id: string) => vo
 }
 
 /**
- * A place's Overview section: the facts; after a line, Members as a row with no heading; then the tools in sections,
+ * A place's Overview section: its title and pin where it has one (an agent's); the facts; after a line, Members as a row with no heading; then the tools in sections,
  * each under a heading and a line, each row opening its section; Settings alone at the foot. No cards, and no lines
  * between rows.
  */
 export function PlaceOverview({ place, onOpenTool }: { place: Place; onOpenTool: (id: string) => void }) {
   return (
     <div data-testid="place-overview">
+      {place.titlePin && (
+        <div className="mb-4 flex min-w-0 items-center gap-1">
+          <h1 className="min-w-0 break-words text-h2 font-medium text-text-primary">{place.name}</h1>
+          {place.titlePin}
+        </div>
+      )}
       <section aria-label={place.factsHeading} className="border-b border-border-subtle pb-4">
         <h3 className={HEADING}>{place.factsHeading}</h3>
         {place.description && <p className="mt-2 text-body text-text-secondary">{place.description}</p>}

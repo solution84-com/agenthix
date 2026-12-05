@@ -71,24 +71,42 @@ describe('every other screen’s breadcrumb starts at Home', () => {
   })
 })
 
-describe('the show icon while a place’s menu is hidden', () => {
+describe('the breadcrumb, under pressure (P19, P22)', () => {
   const nav: PlaceNav = { kind: 'project', id: 'p1', name: 'Agenthix', homePath: '/projects/AGX', avatarUrl: null, current: 'overview', sections: [] }
 
-  it('leads the breadcrumb only while the menu is hidden, and shows it again', () => {
-    const onShowMenu = vi.fn()
-    const { unmount } = render(<MemoryRouter><ScreenBar placeNav={nav} menuHidden={false} onShowMenu={onShowMenu} /></MemoryRouter>)
-    expect(screen.queryByRole('button', { name: "Show Agenthix's menu" })).toBeNull()
-    unmount()
-    render(<MemoryRouter><ScreenBar placeNav={nav} menuHidden onShowMenu={onShowMenu} /></MemoryRouter>)
-    const show = screen.getByRole('button', { name: "Show Agenthix's menu" })
-    expect(show.nextElementSibling).toBe(screen.getByRole('navigation', { name: 'Breadcrumb' }))
-    fireEvent.click(show)
-    expect(onShowMenu).toHaveBeenCalledTimes(1)
+  it('has no show/hide toggle for a place’s menu', () => {
+    render(<MemoryRouter><ScreenBar placeNav={nav} breadcrumbs={[{ label: 'Agenthix' }]} /></MemoryRouter>)
+    expect(screen.queryByRole('button', { name: /menu/ })).toBeNull()
   })
 
-  it('is not drawn outside a place', () => {
-    render(<MemoryRouter><ScreenBar menuHidden onShowMenu={() => {}} /></MemoryRouter>)
-    expect(screen.queryByRole('button', { name: /menu/ })).toBeNull()
+  it('truncates from the middle: the first part (the space) and the page you are on keep their room, the middle gives way', () => {
+    render(<MemoryRouter><ScreenBar breadcrumbs={[
+      { label: 'Finance', href: '/spaces/finance' }, { label: 'Requests', href: '/spaces/finance/requests' }, { label: 'Vendor review' }, { label: 'Activity' },
+    ]} /></MemoryRouter>)
+    const parts = [...screen.getByRole('navigation', { name: 'Breadcrumb' }).querySelectorAll('[data-crumb]')]
+    expect(parts.map((p) => [p.textContent, p.getAttribute('data-crumb')])).toEqual([
+      ['Finance', 'end'], ['Requests', 'middle'], ['Vendor review', 'middle'], ['Activity', 'end'],
+    ])
+    expect(parts.filter((p) => p.getAttribute('data-crumb') === 'middle').every((p) => p.className.includes('shrink-[1000]'))).toBe(true)
+    expect(parts.filter((p) => p.getAttribute('data-crumb') === 'end').some((p) => p.className.includes('shrink-['))).toBe(false)
+  })
+
+  it('a middle part never shrinks to nothing: it keeps room for "…", and every part names itself in full (S5)', () => {
+    render(<MemoryRouter><ScreenBar breadcrumbs={[
+      { label: 'Finance', href: '/spaces/finance' }, { label: 'Boards', href: '/boards' }, { label: 'Every supplier invoice' },
+    ]} /></MemoryRouter>)
+    const middle = screen.getByRole('navigation', { name: 'Breadcrumb' }).querySelector('[data-crumb="middle"]')!
+    expect(middle.className).toContain('min-w-[2ch]')
+    expect(screen.getByRole('link', { name: 'Boards' }).getAttribute('title')).toBe('Boards')
+    expect(screen.getByText('Every supplier invoice').getAttribute('title')).toBe('Every supplier invoice')
+  })
+})
+
+describe('the organisation’s breadcrumb (L2, M10)', () => {
+  it('starts at Organisation, never Home', () => {
+    expect(fromHome([{ label: 'Organisation' }])).toEqual([{ label: 'Organisation' }])
+    expect(fromHome([{ label: 'Organisation', href: '/org' }, { label: 'Products' }])[0].label).toBe('Organisation')
+    expect(fromHome([{ label: 'Organisation', href: '/org' }, { label: 'Library' }])).toHaveLength(2)
   })
 })
 

@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { useQuery, useAction, getExecutionSites, updateSpace, changeSpaceKey, appointSpaceAdmin } from 'wasp/client/operations'
 import { Button, FormField, Input, NativeSelect, Textarea } from '@agenthix/ui/primitives'
-import { useBackgroundRead } from '@agenthix/ui/attention'
+import { toast, useBackgroundRead } from '@agenthix/ui/attention'
 import { useAttention } from '../../shared/components/AttentionDialog'
 import { pressFailureWords } from '../../shared/failureWords'
 import type { SpaceViewOf } from '../spaceView'
@@ -116,7 +116,6 @@ function SpaceKey({ view, attention }: { view: SpaceViewOf; attention: Attention
   }
   return (
     <form aria-label="Space key" onSubmit={e => { e.preventDefault(); void submit() }} className="max-w-xl space-y-2">
-      <h2 className={H2}>Key</h2>
       <FormField label="Key" htmlFor="space-settings-key" hint={problem ? undefined : `Its address: /spaces/${key}. Old links stop working when it changes.`} error={problem ?? undefined}>
         <Input id="space-settings-key" value={key} onChange={e => setKey(e.target.value.toLowerCase())} />
       </FormField>
@@ -133,7 +132,10 @@ function AppointAdmin({ view, attention }: { view: SpaceViewOf; attention: Atten
       await appoint({ spaceId: view.id, userId })
     } catch (err) {
       attention.show({ title: `${name} was not appointed`, text: pressFailureWords(err), retry: () => void submit(userId, name) })
+      return
     }
+    // The section goes once hq reads an admin, and Settings names no admins: the toast says who it is.
+    toast(`${name} is now ${view.name}'s admin`)
   }
   return (
     <section aria-label="Appoint an admin" className="max-w-xl space-y-2">
@@ -144,15 +146,18 @@ function AppointAdmin({ view, attention }: { view: SpaceViewOf; attention: Atten
   )
 }
 
-/** A team space's Settings (N17): its admins edit; members read; an org admin also has the key and, with no admin, appoints one. */
+/**
+ * A team space's Settings (N17): its admins edit; members read; an org admin also has the key and, with no admin,
+ * appoints one, first, as what most needs doing.
+ */
 export function SpaceSettingsBody({ view }: { view: SpaceViewOf }) {
   const { isOrgAdmin, hasNoAdmin } = useNoAdmin()
   const attention = useAttention()
   return (
     <>
+      {hasNoAdmin(view) && <AppointAdmin view={view} attention={attention} />}
       {view.myRole === 'ADMIN' ? <SpaceFields key={view.id} view={view} attention={attention} /> : <SpaceFacts view={view} />}
       {isOrgAdmin && <SpaceKey key={view.key} view={view} attention={attention} />}
-      {hasNoAdmin(view) && <AppointAdmin view={view} attention={attention} />}
       {attention.dialog}
     </>
   )

@@ -22,10 +22,11 @@ vi.mock('react-router', () => ({
 }))
 
 import { OtherProjects } from '../OtherProjects'
+import { ProjectFactCard } from '../TakeOver'
 
 const fact = (id: string, name: string) => ({
   id, key: id.toUpperCase(), name, space: { id: 's1', key: 'finance', name: 'Finance' },
-  admins: [{ userId: 'u1', name: 'Sam Ray', handle: 'sam', avatarUrl: null, state: 'active' }],
+  admins: [{ userId: 'u1', name: 'Sam Ray', handle: 'sam', avatarUrl: null, state: 'active' as const }],
   memberCount: 3, lastActivityAt: new Date().toISOString(),
 })
 
@@ -59,5 +60,29 @@ describe('an org admin\'s other projects (spaces S9b, N21a) @SR13 @SC-2318', () 
     h.q = { data: [], isLoading: false }
     const { container } = render(<OtherProjects shownIds={new Set()} />)
     expect(container.textContent).toBe('')
+  })
+})
+
+describe('a fact card\'s buttons (N21a, S20)', () => {
+  it('sit side by side, wrapping when the card is narrow, never one full-width button above another', () => {
+    render(<ProjectFactCard fact={fact('aud', '2027 audit')} onTakeOver={vi.fn()} move={{ label: 'Move…', name: 'Move 2027 audit to another space…', onPress: vi.fn() }} />)
+    const actions = screen.getByTestId('fact-card-actions')
+    expect(actions.className).toMatch(/\bflex-wrap\b/)
+    expect(actions.className).not.toMatch(/\bflex-col\b/)
+    const [takeOver, move] = Array.from(actions.querySelectorAll('button'))
+    expect(takeOver.textContent).toBe('Take over administration…')
+    expect(move.getAttribute('aria-label')).toBe('Move 2027 audit to another space…')
+    for (const b of [takeOver, move]) expect(b.className).not.toMatch(/\bw-full\b/)
+    expect(move.className).toBe(takeOver.className)
+  })
+
+  it('is a compact row below md, as a project card is, and a bordered card from md', () => {
+    render(<ProjectFactCard fact={fact('aud', '2027 audit')} onTakeOver={vi.fn()} />)
+    const card = screen.getByRole('article', { name: '2027 audit' }).className.split(/\s+/)
+    // No card frame on a phone: the frame's classes come only with md.
+    for (const frame of ['border', 'p-4', 'bg-surface-1']) {
+      expect(card).not.toContain(frame)
+      expect(card).toContain(`md:${frame}`)
+    }
   })
 })

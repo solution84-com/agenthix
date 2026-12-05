@@ -3,14 +3,18 @@ import React from 'react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, within, cleanup } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
+import { PhoneActionsProvider, usePublishedPhoneActions } from '../../../shared/layouts/phoneActions'
 
 const useQuery = vi.hoisted(() => vi.fn())
 const actions = vi.hoisted(() => ({} as Record<string, ReturnType<typeof vi.fn>>))
 const mayWork = vi.hoisted(() => ({ value: true }))
+const pins = vi.hoisted(() => ({ value: [] as unknown[] }))
+const recordOpen = vi.hoisted(() => vi.fn(() => Promise.resolve()))
 vi.mock('wasp/client/operations', () => {
   const names = ['getWorkroom', 'getAgentStartPlan', 'reorderWorkroomAgents', 'runTask', 'startAgentInProject', 'startAllAgents',
-    'stopAgentInProject', 'stopPlaceRuns', 'stopTask', 'stopTaskSession']
+    'stopAgentInProject', 'stopPlaceRuns', 'stopTask', 'stopTaskSession', 'getPins', 'pinItem', 'unpinItem']
   return {
+    recordOpen,
     useQuery,
     useAction: (op: string) => (actions[op] ??= vi.fn(() => Promise.resolve())),
     ...Object.fromEntries(names.map(n => [n, n])),
@@ -52,6 +56,7 @@ function room(agents: WorkroomAgent[], over: Partial<WorkroomProject> = {}): Wor
 function show(r: WorkroomProject, admin = true) {
   useQuery.mockImplementation((op: string) => (op === 'getWorkroom'
     ? { data: r, refetch: vi.fn() }
+    : op === 'getPins' ? { data: pins.value }
     : { data: { agents: [{ agentId: 'w', name: 'Writer', handle: 'writer', avatarUrl: null, running: [], ready: [
       { id: 'r1', key: 'WEB-82', title: 'Choose a host', typeName: 'Task', columnName: 'To do' },
       { id: 'r2', key: 'WEB-84', title: 'List accessibility issues', typeName: 'Bug', columnName: 'Triaged' },
@@ -59,7 +64,7 @@ function show(r: WorkroomProject, admin = true) {
   render(<MemoryRouter><WorkroomTool projectId="p" projectKey="WEB" projectName="Website relaunch" isProjectAdmin={admin} /></MemoryRouter>)
 }
 
-beforeEach(() => { mayWork.value = true; for (const k of Object.keys(actions)) delete actions[k] })
+beforeEach(() => { mayWork.value = true; pins.value = []; recordOpen.mockClear(); for (const k of Object.keys(actions)) delete actions[k] })
 afterEach(cleanup)
 
 describe('the Workroom', () => {
@@ -177,5 +182,53 @@ describe('the Workroom', () => {
     expect(start.disabled).toBe(true)
     expect(start.title).toBe('You are a Viewer here')
     expect((screen.getByRole('button', { name: 'Start all agents…' }) as HTMLButtonElement).disabled).toBe(true)
+  })
+})
+
+describe("the Workroom's pin and its open (navigation L12, L13)", () => {
+  it('carries the pin right of its title, pinning the project’s Workroom by the project’s id', () => {
+    show(room([writer]))
+    fireEvent.click(screen.getByRole('button', { name: 'Pin Website relaunch’s Workroom' }))
+    expect(actions.pinItem).toHaveBeenCalledWith({ kind: 'WORKROOM', itemId: 'p' })
+  })
+
+  it('shows it filled when pinned, for a Viewer too', () => {
+    mayWork.value = false
+    pins.value = [{ kind: 'WORKROOM', itemId: 'p' }]
+    show(room([writer]))
+    expect(screen.getByRole('button', { name: 'Unpin Website relaunch’s Workroom' }).getAttribute('aria-pressed')).toBe('true')
+  })
+
+  it('has no pin while the project has no agent, since HQ would refuse it', () => {
+    show(room([]))
+    expect(screen.queryByRole('button', { name: /Pin Website relaunch/ })).toBeNull()
+  })
+
+  it('records the open once, by the project’s id', () => {
+    show(room([writer]))
+    expect(recordOpen).toHaveBeenCalledTimes(1)
+    expect(recordOpen).toHaveBeenCalledWith({ kind: 'WORKROOM', itemId: 'p' })
+  })
+
+  it('puts Pin in the phone’s ⋯, with the pin, after the Workroom’s own actions (P20: a phone pins from the page’s ⋯)', () => {
+    const seen: { labels: string[]; icons: (string | undefined)[] } = { labels: [], icons: [] }
+    function Probe() {
+      const rows = usePublishedPhoneActions()
+      seen.labels = rows.map(r => r.label)
+      seen.icons = rows.map(r => r.icon)
+      return null
+    }
+    useQuery.mockImplementation((op: string) => (op === 'getWorkroom' ? { data: room([writer]), refetch: vi.fn() } : { data: pins.value }))
+    render(<PhoneActionsProvider><MemoryRouter><WorkroomTool projectId="p" projectKey="WEB" projectName="Website relaunch" isProjectAdmin /></MemoryRouter><Probe /></PhoneActionsProvider>)
+    expect(seen.labels).toEqual(['Start all agents…', 'Stop every run…', 'Pin Website relaunch’s Workroom'])
+    expect(seen.icons[2]).toBe('pin')
+  })
+
+  it('has no Pin row in the ⋯ while the project has no agent', () => {
+    let labels: string[] = []
+    function Probe() { labels = usePublishedPhoneActions().map(r => r.label); return null }
+    useQuery.mockImplementation((op: string) => (op === 'getWorkroom' ? { data: room([]), refetch: vi.fn() } : { data: pins.value }))
+    render(<PhoneActionsProvider><MemoryRouter><WorkroomTool projectId="p" projectKey="WEB" projectName="Website relaunch" isProjectAdmin /></MemoryRouter><Probe /></PhoneActionsProvider>)
+    expect(labels).toEqual(['Start all agents…', 'Stop every run…'])
   })
 })

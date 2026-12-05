@@ -29,7 +29,7 @@ import { ReadFailed } from '../../shared/siteRead'
  * `WorkspaceFrame` lays them out for the window's width; the chat is the app's panel beside it. The view always opens on a file, except on a phone, where the tree comes first. While the
  * live preview's flag is off there is no *Live preview*: an address naming it opens Files.
  */
-export function WorkspaceViewBody({ workspace, view, userId, back, place, workspaces, refetchBranches }: {
+export function WorkspaceViewBody({ workspace, view, userId, back, place, workspaces, refetchBranches, pin }: {
   workspace: ViewWorkspace
   view: WorkspaceBranchesView
   userId: string | null
@@ -38,6 +38,8 @@ export function WorkspaceViewBody({ workspace, view, userId, back, place, worksp
   place: PlaceRef
   workspaces: readonly SwitcherItem[]
   refetchBranches: () => void
+  /** The workspace's pin, right of its name (navigation, places.md L12). */
+  pin?: ReactNode
 }) {
   const m = useWorkspaceViewModel(workspace.id, userId, view)
   const { canAct } = view
@@ -130,6 +132,7 @@ export function WorkspaceViewBody({ workspace, view, userId, back, place, worksp
       previewState={preview.view?.state ?? 'stopped'}
       working={m.line?.working ? agentOf(m.line) ?? m.line.working.agentName : null}
       top={top}
+      pin={pin}
     />
   )
 }

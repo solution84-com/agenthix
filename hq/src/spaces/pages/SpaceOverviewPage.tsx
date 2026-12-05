@@ -61,7 +61,7 @@ export function SpaceOverview({ view }: { view: SpaceViewOf }) {
         <SpaceProjects
           projects={view.projects}
           layout="list"
-          empty={<EmptyState variant="inline" title={noProjectsWords({ isAdmin: mayCreateProjectIn(view), admins: view.admins })} />}
+          empty={<EmptyState variant="inline" title={noProjectsWords({ isAdmin: mayCreateProjectIn(view), admins: view.admins, askedAbove: landing })} />}
         />
       </section>
     </>

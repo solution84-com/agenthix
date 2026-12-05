@@ -7,7 +7,7 @@
  */
 import { describe, it, expect, vi } from 'vitest'
 import { prisma } from '../../test/db'
-import { createAgent, createProject, createUser, createUserWithRole } from '../../test/factories'
+import { createAgent, createProject, createTeamSpace, createUser, createUserWithRole, joinSpaceAs } from '../../test/factories'
 
 vi.mock('wasp/server', async () => {
   const actual = await vi.importActual<any>('wasp/server')
@@ -71,7 +71,7 @@ describe("an agent's assignments, for organisation admins @SC-582", () => {
     const view = await getAgentAssignments({ agentId: agent.id }, as(orgAdmin))
 
     expect(view.assignments.map(a => a.project.name).sort()).toEqual(['Open one', 'Private, mine'])
-    expect(view.assignments.find(a => a.project.id === mine.id)).toMatchObject({ narrowing: { approval: 'immediate', model: null, allowedTools: null, allowedBashPatterns: null } })
+    expect(view.assignments.find(a => a.project.id === mine.id)).toMatchObject({ member: true, narrowing: { approval: 'immediate', model: null, allowedTools: null, allowedBashPatterns: null } })
     expect(view.assignments.find(a => a.project.id === open.id)).toMatchObject({ narrowing: null })
     expect(view.privateProjects).toBe(0)
   })
@@ -98,6 +98,31 @@ describe("an agent's assignments, for organisation admins @SC-582", () => {
     expect(text).not.toContain(secret.id)
     expect(text).not.toContain('Private one')
     expect(text).not.toContain('HIDDENKEY')
+  })
+
+  it('names a project open to the admin that they have not joined, without its narrowing, and counts only what they cannot see', async () => {
+    const orgAdmin = await createUserWithRole('ADMIN')
+    const agent = await createAgent()
+    const theirSpace = await createTeamSpace({ name: 'Their space' })
+    const otherSpace = await createTeamSpace({ name: 'Other space' })
+    await joinSpaceAs(theirSpace.id, orgAdmin.id)
+    const open = await createProject({ name: 'Open to all', accessLevel: 'OPEN' })
+    const toTheirSpace = await createProject({ name: 'Open to their space', accessLevel: 'SPACE', spaceId: theirSpace.id })
+    const toOtherSpace = await createProject({ name: 'Other space only', key: 'OTHERKEY', accessLevel: 'SPACE', spaceId: otherSpace.id })
+    const secret = await createProject({ name: 'Private one', key: 'HIDDENKEY', accessLevel: 'PRIVATE' })
+    const all = [open, toTheirSpace, toOtherSpace, secret]
+    await prisma.projectAgent.createMany({ data: all.map(p => ({ projectId: p.id, agentId: agent.id })) })
+    await prisma.agentOverride.createMany({ data: all.map(p => ({ boundaryType: 'project', boundaryId: p.id, agentId: agent.id, approval: 'immediate' })) })
+
+    const view = await getAgentAssignments({ agentId: agent.id }, as(orgAdmin))
+
+    expect(view.assignments.map(a => a.project.name).sort()).toEqual(['Open to all', 'Open to their space'])
+    // Narrowing is read inside a project, by its members (the project's own Agents): named here, it is still not shown.
+    for (const a of view.assignments) expect(a).toMatchObject({ member: false, narrowing: null })
+    expect(view.privateProjects).toBe(2)
+    const text = JSON.stringify(view)
+    for (const hidden of [toOtherSpace, secret]) expect(text).not.toContain(hidden.id)
+    for (const words of ['Other space only', 'OTHERKEY', 'Private one', 'HIDDENKEY']) expect(text).not.toContain(words)
   })
 
   it('offers for Assign only the projects the admin is a member of, never a person\'s own space', async () => {

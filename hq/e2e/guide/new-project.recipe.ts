@@ -7,7 +7,7 @@ test('new-project', async ({ page }) => {
   await capture(page, {
     path: '/projects',
     before: async (p) => {
-      await p.getByRole('button', { name: 'New project', exact: true }).click()
+      await p.getByTestId('shell-screen').getByRole('button', { name: 'New project', exact: true }).click()
       await p.getByLabel('Name', { exact: true }).fill('Client onboarding')
       await p.getByLabel('Description (optional)').fill('Everything a new client needs in their first month.')
       await p.getByRole('radio', { name: /^Open to the organisation/ }).check()

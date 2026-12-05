@@ -29,6 +29,8 @@ describe('spaceWords', () => {
   it('says N15 and N16 as the spec writes them', () => {
     expect(noProjectsWords({ isAdmin: true, admins: [sam] })).toBe('No projects here yet.')
     expect(noProjectsWords({ isAdmin: false, admins: [sam, priya] })).toBe('Nothing here you can see yet. Ask Sam or Priya.')
+    expect(noProjectsWords({ isAdmin: false, admins: [sam, priya], askedAbove: true })).toBe('Nothing here you can see yet.')
+    expect(noProjectsWords({ isAdmin: false, admins: [], askedAbove: true })).toBe('Nothing here you can see yet.')
     expect(lastAdminRefusal('Finance')).toBe('Finance needs at least one admin. Make someone else an admin first. Nothing was changed.')
   })
 

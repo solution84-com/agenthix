@@ -5,7 +5,7 @@
  */
 import { describe, it, expect, vi } from 'vitest'
 import { prisma } from '../../test/db'
-import { createProject, createTeamSpace, createUser, createUserWithRole, joinSpaceAs } from '../../test/factories'
+import { createAgent, createProject, createTeamSpace, createUser, createUserWithRole, joinSpaceAs } from '../../test/factories'
 
 vi.mock('wasp/server', async () => {
   const actual = await vi.importActual<any>('wasp/server')
@@ -90,5 +90,19 @@ describe('pinning a space @SC-2301', () => {
     expect(older.map((p) => p.kind)).toEqual(['PROJECT'])
     const current = await withStatedClientVersion('1.10', () => getPins(undefined as any, ctx(me)))
     expect(current.map((p) => p.kind)).toEqual(['SPACE', 'PROJECT'])
+  })
+})
+
+describe("pinning Your space's Workroom @SC-2301", () => {
+  it("is refused as not found: Your space is always there, so its Workroom is never a pin; a team project's Workroom is pinned", async () => {
+    const me = await createUser()
+    const agent = await createAgent()
+    const mine = await createProject({ personalOwnerId: me.id, personalSpace: true, accessLevel: 'PRIVATE', agents: { create: { agentId: agent.id } } })
+    const team = await createProject({ agents: { create: { agentId: agent.id } } })
+    await prisma.projectMember.create({ data: { projectId: team.id, userId: me.id } })
+    await expect(pinItem({ kind: 'WORKROOM', itemId: mine.id }, ctx(me))).rejects.toMatchObject({ statusCode: 404 })
+    expect(await prisma.pin.count({ where: { userId: me.id } })).toBe(0)
+    await pinItem({ kind: 'WORKROOM', itemId: team.id }, ctx(me))
+    expect(await prisma.pin.count({ where: { userId: me.id, kind: 'WORKROOM', itemId: team.id } })).toBe(1)
   })
 })

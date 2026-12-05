@@ -20,6 +20,8 @@ vi.mock('../../shared/layouts/AppShell', () => ({
   ),
 }))
 vi.mock('../../shared/layouts/useShellCounts', () => ({ useShellCounts: () => ({ unreadNotifications: 0, runsInProgress: 0, runsNeedingYou: 0 }) }))
+const openDrawer = vi.hoisted(() => vi.fn())
+vi.mock('../../shared/context/NavDrawerContext', () => ({ useNavDrawer: () => ({ openDrawer, open: false, closeDrawer: () => {}, layer: null, setLayer: () => {} }) }))
 vi.mock('wasp/client/auth', () => ({ useAuth: () => ({ data: { id: 'u1' } }) }))
 vi.mock('wasp/client/operations', async (importOriginal) => ({ ...(await importOriginal<object>()), useQuery: () => ({ data: undefined }) }))
 
@@ -85,7 +87,7 @@ describe('a place’s screen', () => {
     expect(screen.getByTestId('crumbs').textContent).toBe('Projects / Agenthix ▾ / Boards')
   })
 
-  it('on a phone: ☰ for the app’s menu, the section titled with the project under it, and the project’s drawer from the ⋯ @SC-1022', () => {
+  it('on a phone: ☰ for the app’s menu, the section titled with the project under it, and the ⋯ opening the one drawer on the project’s menu (L16) @SC-1022', () => {
     renderAt('/projects/AGX?tool=boards')
     const header = within(screen.getByTestId('mobile-slot'))
     expect(header.queryByText('the page’s own header')).toBeNull()
@@ -95,11 +97,8 @@ describe('a place’s screen', () => {
     expect(header.getByText('Agenthix')).toBeTruthy()
     fireEvent.click(header.getByRole('button', { name: 'Actions for this screen' }))
     fireEvent.click(screen.getByRole('menuitem', { name: 'Agenthix menu ›' }))
-    const drawer = screen.getByRole('dialog', { name: 'Agenthix menu' })
-    expect(within(drawer).getByRole('link', { current: 'page' }).textContent).toContain('Boards')
-    fireEvent.click(within(drawer).getByRole('link', { name: /Tasks/ }))
-    expect(where()).toBe('/projects/AGX?tool=tasks')
-    expect(screen.getByText('the tasks view')).toBeTruthy()
+    expect(openDrawer).toHaveBeenCalledWith('projects')
+    // No right-hand drawer of its own.
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 

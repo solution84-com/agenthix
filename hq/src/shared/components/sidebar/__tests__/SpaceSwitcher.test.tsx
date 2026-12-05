@@ -12,25 +12,31 @@ import { MemoryRouter, useLocation } from 'react-router'
 const reads = vi.hoisted(() => ({
   spaces: {} as { data?: unknown; error?: Error | null },
   pins: {} as { data?: unknown; error?: Error | null },
+  recent: {} as { data?: unknown; error?: Error | null },
+  asked: [] as unknown[],
   refetch: vi.fn(),
   pressed: [] as [string, unknown][],
 }))
 vi.mock('wasp/client/auth', () => ({ useAuth: () => ({ data: { id: 'u1' } }) }))
 vi.mock('wasp/client/operations', () => ({
-  getSpaces: 'getSpaces', getProjects: 'getProjects', getPins: 'getPins', getProjectSpaces: 'getProjectSpaces',
+  getSpaces: 'getSpaces', getProjects: 'getProjects', getPins: 'getPins', getPanelList: 'getPanelList', getProjectSpaces: 'getProjectSpaces',
   pinItem: 'pinItem', unpinItem: 'unpinItem',
-  useQuery: (q: string) => q === 'getSpaces'
+  useQuery: (q: string, args?: unknown) => q === 'getSpaces'
     ? { data: reads.spaces.data, error: reads.spaces.error ?? null, refetch: reads.refetch }
     : q === 'getPins'
       ? { data: reads.pins.data, error: reads.pins.error ?? null, dataUpdatedAt: 0, refetch: vi.fn() }
-      : { data: undefined, error: null, refetch: vi.fn() },
+      : q === 'getPanelList'
+        ? (reads.asked.push(args), { data: reads.recent.data, error: reads.recent.error ?? null, refetch: vi.fn() })
+        : { data: undefined, error: null, refetch: vi.fn() },
   useAction: (a: string) => async (args: unknown) => { reads.pressed.push([a, args]) },
 }))
 vi.mock('@agenthix/ui/primitives', async (importOriginal) => ({ ...(await importOriginal<typeof import('@agenthix/ui/primitives')>()), PlaceAvatar: () => null }))
 vi.mock('../../AuthedAgentAvatar', () => ({ AuthedAgentAvatar: () => null }))
 
-import { ProjectMenu } from '../ProjectMenu'
-import { ProjectDrawer } from '../ProjectDrawer'
+import { SpaceSwitcherButton } from '../SpaceSwitcher'
+import { PlaceSections } from '../PlacePanel'
+import type { PlaceNav } from '../../../layouts/placeNavTypes'
+import { PhoneLayerContext, type PhoneSwitcher } from '../../slot/SlotContext'
 import { spaceNavOf } from '../spaceNav'
 
 const spaces = [
@@ -46,18 +52,30 @@ function Where() {
   return <output data-testid="where">{pathname}</output>
 }
 
+/** A space's menu as the Spaces panel draws it (its name ▾ and its sections); the panel's own frame is the slot's tests'. */
+function SpaceMenu({ nav }: { nav: PlaceNav }) {
+  return (
+    <nav aria-label={`${nav.name} menu`}>
+      <SpaceSwitcherButton currentId={nav.id} label={`${nav.name}, switch space`} className="">{nav.name}</SpaceSwitcherButton>
+      <PlaceSections nav={nav} />
+    </nav>
+  )
+}
 const showMenu = (nav = member) => render(
-  <MemoryRouter initialEntries={['/spaces/shop/projects']}><ProjectMenu nav={nav} icons={false} onHide={vi.fn()} /><Where /></MemoryRouter>,
+  <MemoryRouter initialEntries={['/spaces/shop/projects']}><SpaceMenu nav={nav} /><Where /></MemoryRouter>,
 )
 const openSwitcher = () => fireEvent.click(screen.getByRole('button', { name: 'Shop, switch space' }))
 const switcher = () => within(screen.getByRole('dialog', { name: 'Switch space' }))
 const rowsOf = (heading: string) => within(switcher().getByRole('region', { name: heading })).getAllByRole('link').map((l) => l.textContent)
 const spacePin = (space: string) => ({ id: `pin-${space}`, kind: 'SPACE', itemId: space, name: space, href: `/spaces/${space}`, avatarUrl: null })
-const opened = (...ids: string[]) => localStorage.setItem('recentSpaces', JSON.stringify(ids))
+/** What HQ answers for the space switcher's Recent: the spaces opened, newest first. */
+const opened = (...ids: string[]) => { reads.recent = { data: { pinned: [], recent: ids.map((id) => ({ id })), nextCursor: null, unanswered: [] } } }
 
 beforeEach(() => {
   reads.spaces = { data: spaces }
   reads.pins = { data: [] }
+  reads.recent = { data: { pinned: [], recent: [], nextCursor: null, unanswered: [] } }
+  reads.asked = []
   reads.pressed = []
   reads.refetch.mockReset()
   localStorage.clear()
@@ -65,22 +83,15 @@ beforeEach(() => {
 afterEach(cleanup)
 
 describe('a space’s menu (N4, N5) @SC-2299', () => {
-  it('heads with the space’s name ▾ and no pin, then the sections the view sends, the one shown marked', () => {
+  it('heads with the space’s name ▾, then the sections the view sends, the one shown marked', () => {
     showMenu()
     const menu = screen.getByRole('navigation', { name: 'Shop menu' })
-    expect(within(menu).queryByRole('button', { name: 'Pin' })).toBeNull()
     expect(within(menu).getByRole('button', { name: 'Shop, switch space' }).getAttribute('aria-expanded')).toBe('false')
     const links = within(within(menu).getByRole('list', { name: 'Shop sections' })).getAllByRole('link')
     expect(links.map((l) => [l.textContent, l.getAttribute('href')])).toEqual([
       ['Overview', '/spaces/shop'], ['Projects', '/spaces/shop/projects'], ['People', '/spaces/shop/people'], ['Settings', '/spaces/shop/settings'],
     ])
     expect(links[1].getAttribute('aria-current')).toBe('page')
-  })
-
-  it('at icon width the space’s picture opens the switcher', () => {
-    render(<MemoryRouter><ProjectMenu nav={member} icons onHide={vi.fn()} /></MemoryRouter>)
-    openSwitcher()
-    expect(rowsOf('Pinned')).toEqual(['Your space'])
   })
 
   it('a landing page’s menu is its Overview alone', () => {
@@ -96,7 +107,7 @@ describe('the switcher (N6, N7, §6) @SC-2301', () => {
     showMenu()
     openSwitcher()
     expect(rowsOf('Pinned')).toEqual(['Your space', 'Finance'])
-    expect(rowsOf('Recent')).toEqual(['Shophere', 'Leadership'])
+    expect(rowsOf('Recent')).toEqual(['Shop', 'Leadership'])
     expect(switcher().getByRole('link', { name: /Shop/ }).getAttribute('aria-current')).toBe('page')
     expect(switcher().getAllByRole('link', { name: 'All spaces →' })).toHaveLength(1)
     expect(switcher().queryByRole('region', { name: 'Your spaces' })).toBeNull()
@@ -110,8 +121,13 @@ describe('the switcher (N6, N7, §6) @SC-2301', () => {
     openSwitcher()
     expect(switcher().getAllByRole('button', { name: /^(Pin|Unpin) / }).map((b) => b.getAttribute('aria-label'))).toEqual(['Unpin Finance', 'Pin Leadership'])
     expect(switcher().queryByRole('button', { name: /Your space/ })).toBeNull()
-    // Shown on hover or focus beside the rail.
-    expect(switcher().getByRole('button', { name: 'Pin Leadership' }).className).toContain('opacity-0')
+    // Nothing at rest, pinned or not: shown on hover or focus, in the state pressing it changes.
+    for (const name of ['Unpin Finance', 'Pin Leadership']) {
+      const pin = switcher().getByRole('button', { name })
+      expect(pin.className).toContain('opacity-0')
+      expect(pin.className).toContain('group-hover:opacity-100')
+      expect(pin.className).toContain('group-focus-within:opacity-100')
+    }
   })
 
   it('pressing the pin pins the space, without opening it or closing the switcher', async () => {
@@ -138,6 +154,29 @@ describe('the switcher (N6, N7, §6) @SC-2301', () => {
     expect(rowsOf('Pinned')).toEqual(['Your space'])
     expect(switcher().queryByRole('region', { name: 'Recent' })).toBeNull()
     expect(switcher().queryByRole('link', { name: 'Leadership' })).toBeNull()
+  })
+
+  it('reads Recent from HQ’s record of the spaces opened, the first three, and never from the browser', () => {
+    localStorage.setItem('recentSpaces', JSON.stringify(['lead']))
+    opened('fin')
+    showMenu()
+    openSwitcher()
+    expect(reads.asked).toContainEqual({ kind: 'SPACE', limit: 3 })
+    expect(rowsOf('Recent')).toEqual(['Finance'])
+  })
+
+  it('while HQ’s record is unread there is no Recent and no Your spaces yet; if it could not be read, the list falls back to Your spaces', () => {
+    reads.recent = {}
+    showMenu()
+    openSwitcher()
+    expect(switcher().queryByRole('region', { name: 'Recent' })).toBeNull()
+    expect(switcher().queryByRole('region', { name: 'Your spaces' })).toBeNull()
+    cleanup()
+    reads.recent = { error: new Error('down') }
+    showMenu()
+    openSwitcher()
+    expect(switcher().queryByRole('region', { name: 'Recent' })).toBeNull()
+    expect(rowsOf('Your spaces')).toEqual(['Finance', 'Shop'])
   })
 
   it('while the pins are unread, Pinned is Your space alone and nothing is said', () => {
@@ -218,40 +257,45 @@ describe('the switcher (N6, N7, §6) @SC-2301', () => {
   })
 })
 
-describe('on a phone, the space’s drawer (N24) @SC-2301', () => {
-  const showDrawer = (onClose = vi.fn()) => {
-    render(<MemoryRouter initialEntries={['/spaces/shop/projects']}><ProjectDrawer nav={member} onClose={onClose} /><Where /></MemoryRouter>)
-    return onClose
+describe('no Pin / Unpin row at the switcher’s foot (owner’s decision, 5 Dec) @SC-2301', () => {
+  it('a team space’s switcher has no row pinning the space shown: its page carries that pin', () => {
+    showMenu()
+    openSwitcher()
+    expect(switcher().queryByTestId('pin-current')).toBeNull()
+  })
+})
+
+describe('on a phone, the switcher replaces the drawer’s second layer (L15, N24) @SC-2301', () => {
+  const showInDrawer = () => {
+    const shown: { current: PhoneSwitcher | null } = { current: null }
+    const close = vi.fn()
+    const api = { back: vi.fn(), close, showSwitcher: (sw: PhoneSwitcher) => { shown.current = sw } }
+    render(
+      <MemoryRouter initialEntries={['/spaces/shop/projects']}>
+        <PhoneLayerContext.Provider value={api}><SpaceMenu nav={member} /></PhoneLayerContext.Provider>
+        <Where />
+      </MemoryRouter>,
+    )
+    return { shown, close }
   }
+  const showList = (sw: PhoneSwitcher) => render(<MemoryRouter initialEntries={['/spaces/shop/projects']}>{sw.list}<Where /></MemoryRouter>)
 
-  it('the name ▾ on top, then its sections; choosing a section closes it', () => {
-    const onClose = showDrawer()
-    const drawer = within(screen.getByRole('dialog', { name: 'Shop menu' }))
-    expect(drawer.getAllByRole('link').map((l) => l.textContent)).toEqual(['Overview', 'Projects', 'People', 'Settings'])
-    fireEvent.click(drawer.getByRole('link', { name: 'People' }))
-    expect(onClose).toHaveBeenCalled()
-    expect(screen.getByTestId('where').textContent).toBe('/spaces/shop/people')
+  it('the name ▾ opens no pop-up: it hands the drawer the switcher, titled Switch space', () => {
+    const { shown } = showInDrawer()
+    fireEvent.click(screen.getByRole('button', { name: 'Shop, switch space' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(shown.current?.title).toBe('Switch space')
   })
 
-  it('the name brings up the switcher as the second and last layer, with ‹ back; choosing a space closes it', () => {
+  it('a phone shows no pin on any row, the row’s room being the name’s; choosing a space closes the drawer', () => {
     opened('lead')
-    const onClose = showDrawer()
+    const { shown, close } = showInDrawer()
     fireEvent.click(screen.getByRole('button', { name: 'Shop, switch space' }))
-    const layer = within(screen.getByRole('dialog', { name: 'Switch space' }))
-    expect(layer.queryByRole('button', { name: /switch space/ })).toBeNull()
-    fireEvent.click(layer.getByRole('button', { name: "Back to Shop's menu" }))
-    expect(screen.getByRole('dialog', { name: 'Shop menu' })).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Shop, switch space' }))
-    fireEvent.click(within(screen.getByRole('dialog', { name: 'Switch space' })).getByRole('link', { name: 'Leadership' }))
-    expect(onClose).toHaveBeenCalled()
+    cleanup()
+    showList(shown.current!)
+    expect(screen.queryByRole('button', { name: /^(Pin|Unpin) / })).toBeNull()
+    fireEvent.click(screen.getByRole('link', { name: 'Leadership' }))
+    expect(close).toHaveBeenCalled()
     expect(screen.getByTestId('where').textContent).toBe('/spaces/leadership')
-  })
-
-  it('the pin icon is always shown on a phone, not only on hover', () => {
-    opened('lead')
-    showDrawer()
-    fireEvent.click(screen.getByRole('button', { name: 'Shop, switch space' }))
-    const pin = within(screen.getByRole('dialog', { name: 'Switch space' })).getByRole('button', { name: 'Pin Leadership' })
-    expect(pin.className).not.toContain('opacity-0')
   })
 })

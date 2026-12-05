@@ -25,11 +25,15 @@ const h = vi.hoisted(() => ({
   emitted: [] as unknown[][],
   viewer: { target: null as unknown, open: vi.fn(), close: vi.fn(), openedHere: true },
   dock: { openConversation: vi.fn() },
+  recordOpen: vi.fn(),
+  pinItem: vi.fn(),
 }))
 vi.mock('wasp/client/operations', () => ({
   getFileComments: 'getFileComments', getArtefact: 'getArtefact', getConversation: 'getConversation', getConversationArtefacts: 'getConversationArtefacts',
   getProjects: 'getProjects', getCopyPlaces: 'getCopyPlaces',
   openArtefact: h.openArtefact, deleteArtefact: h.deleteArtefact, restoreArtefact: h.restoreArtefact, copyArtefactTo: vi.fn(),
+  getPins: 'getPins', pinItem: 'pinItem', unpinItem: 'unpinItem', recordOpen: (args: unknown) => h.recordOpen(args),
+  useAction: (op: string) => (op === 'pinItem' ? h.pinItem : vi.fn()),
   useQuery: (op: string, _args: unknown, opts?: { enabled?: boolean }) => {
     if (opts?.enabled === false) return { data: undefined, error: null, refetch: h.refetch, dataUpdatedAt: 0 }
     return { data: h.data[op], error: h.errors[op] ?? null, refetch: h.refetch, dataUpdatedAt: Date.now() }
@@ -81,7 +85,7 @@ beforeEach(() => {
       ],
       recentlyDeleted: [],
     },
-    getProjects: [], getCopyPlaces: { places: [{ ownerType: 'project', ownerId: 'p1', name: 'Storefront' }] },
+    getPins: [], getProjects: [], getCopyPlaces: { places: [{ ownerType: 'project', ownerId: 'p1', name: 'Storefront' }] },
   }
   h.errors = {}
   h.handlers.clear()
@@ -224,5 +228,47 @@ describe("an artefact's own view @SC-2243 @SC-2251", () => {
     h.viewer.target = null
     rerender(<FileViewerHost />)
     expect(h.dock.openConversation).toHaveBeenCalledWith('c1', null)
+  })
+})
+
+describe("an artefact's pin and its open (navigation L12, L13)", () => {
+  it('carries its pin right of its title, pinning it by its id', async () => {
+    await show()
+    const bar = screen.getByTestId('artefact-bar')
+    const title = within(bar).getByRole('heading', { name: 'Checkout' })
+    const pin = within(bar).getByRole('button', { name: 'Pin Checkout' })
+    expect(title.nextElementSibling).toBe(pin)
+    h.pinItem.mockResolvedValue(undefined)
+    await act(async () => { fireEvent.click(pin) })
+    expect(h.pinItem).toHaveBeenCalledWith({ kind: 'ARTEFACT', itemId: PAGE.id })
+  })
+
+  it('shows it filled when pinned', async () => {
+    h.data.getPins = [{ kind: 'ARTEFACT', itemId: PAGE.id }]
+    await show()
+    expect(within(screen.getByTestId('artefact-bar')).getByRole('button', { name: 'Unpin Checkout' }).getAttribute('aria-pressed')).toBe('true')
+  })
+
+  it('has no pin on a deleted artefact, nor on one of its files', async () => {
+    h.data.getArtefact = { ...PAGE, state: 'deleted', mayChange: true }
+    await show()
+    expect(screen.queryByRole('button', { name: /^(Pin|Unpin) Checkout/ })).toBeNull()
+    cleanup()
+    h.data.getArtefact = { ...PAGE, mayChange: true }
+    await show({ file: 'style.css' })
+    expect(screen.queryByRole('button', { name: /^(Pin|Unpin) / })).toBeNull()
+  })
+
+  it('records the open once the viewer has read it, by its id', async () => {
+    await show()
+    expect(h.recordOpen).toHaveBeenCalledTimes(1)
+    expect(h.recordOpen).toHaveBeenCalledWith({ kind: 'ARTEFACT', itemId: PAGE.id })
+  })
+
+  it('records nothing for an artefact that could not be read', async () => {
+    h.data.getArtefact = undefined
+    h.errors.getArtefact = Object.assign(new Error('Not found'), { statusCode: 404 })
+    await show()
+    expect(h.recordOpen).not.toHaveBeenCalled()
   })
 })

@@ -70,12 +70,12 @@ describe('the Projects page lists projects only @SC-654', () => {
 })
 
 describe('a project card @SC-656', () => {
-  it('says what needs you, what runs and what is open, in that order, or Nothing open', () => {
+  it('says what needs you, what runs and what is open, in that order, or No open tasks', () => {
     data.value.getProjectCards = { cards: [line('p1', { needsYouCount: 2, runningCount: 1, openCount: 6 }), line('p2')] }
     open()
     const states = screen.getAllByTestId('project-state').map(s => s.textContent)
     expect(states).toContain('2 need you · 1 running · 6 open')
-    expect(states).toContain('Nothing open')
+    expect(states).toContain('No open tasks')
     expect(screen.queryByText(/Quiet|board/)).toBeNull()
   })
 
@@ -90,9 +90,9 @@ describe('a project card @SC-656', () => {
     expect(facts).toContain('Ongoing · Open to the organisation')
   })
 
-  it('says No description when there is none', () => {
+  it('shows nothing for a missing description', () => {
     open()
-    expect(screen.getAllByText('No description').length).toBeGreaterThan(0)
+    expect(screen.queryByText('No description')).toBeNull()
   })
 })
 

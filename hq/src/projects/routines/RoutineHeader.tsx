@@ -8,13 +8,15 @@ import { FIELD, ICON_BUTTON } from './routineStyles'
 import { routineRing, whoWords, type Me } from './routineWords'
 
 /** The routine's name, renamed in place (✎); Save is a change, so it may ask first (N6). */
-export function RoutineName({ title, editing, onEdit, onDone, onSave, readOnlyWhy }: {
+export function RoutineName({ title, editing, onEdit, onDone, onSave, readOnlyWhy, pin }: {
   title: string
   editing: boolean
   onEdit: () => void
   onDone: () => void
   onSave: (title: string) => Promise<boolean>
   readOnlyWhy?: string
+  /** The routine's pin, right of its name (navigation, places.md L12). */
+  pin?: ReactNode
 }) {
   const [draft, setDraft] = useState(title)
   const [saving, setSaving] = useState(false)
@@ -43,6 +45,7 @@ export function RoutineName({ title, editing, onEdit, onDone, onSave, readOnlyWh
       <Tooltip label={readOnlyWhy ?? 'Rename'}>
         <button type="button" aria-label="Rename" disabled={!!readOnlyWhy} onClick={onEdit} className={ICON_BUTTON}><Pencil size={14} aria-hidden /></button>
       </Tooltip>
+      {pin}
     </div>
   )
 }

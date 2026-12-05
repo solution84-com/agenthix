@@ -14,7 +14,7 @@ administrators unless an administrator lets maintainers do it too: see
 
 ## Choose where it comes from
 
-1. Select **Library** in the side bar, then **＋ Add**.
+1. Open your menu, select **Organisation**, then the **Library** card, then **＋ Add**.
 2. Choose one of:
    - **From Agenthix**: the skills that ship with this HQ. The list says what each is for and what it is **Suited to**
      (a hint for finding things, never a limit). **View** reads it first; **Add** adds it. A skill you already have

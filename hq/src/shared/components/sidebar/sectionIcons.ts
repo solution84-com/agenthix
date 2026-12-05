@@ -31,8 +31,9 @@ const SECTION_ICONS: Record<string, Icon> = {
   members: Users,
   settings: Settings,
   memory: Brain,
-  // Your space's own section.
+  // Your space's own sections.
   agents: PLACE_ICONS.agents,
+  projects: PLACE_ICONS.projects,
 }
 
 // An agent's page has sections of its own, and a Projects section where a project has none.
@@ -49,14 +50,8 @@ const SPACE_ICONS: Record<string, Icon> = {
   people: Users,
 }
 
-/** The section's icon in the collapsed panel (the spec's list, from lucide). */
+/** The section's icon in a place's menu (the spec's list, from lucide). */
 export function sectionIcon(kind: PlaceNavKind, id: string): Icon {
   const own = kind === 'agent' ? AGENT_ICONS[id] : kind === 'spaceGroup' ? SPACE_ICONS[id] : undefined
   return own ?? SECTION_ICONS[id] ?? Circle
-}
-
-/** A count short enough for a badge: its leading number ("1 needs you · 12" is 1), or none. */
-export function badgeOf(count: string | undefined): string | null {
-  const n = count?.match(/^\d+/)?.[0]
-  return n && n !== '0' ? n : null
 }

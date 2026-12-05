@@ -99,6 +99,8 @@ export type BarProps = {
   menu: BarMenu
   onClose: () => void
   phone: boolean
+  /** The artefact's pin, right of its title (navigation, places.md L12); none on one of its files. */
+  pin?: ReactNode
 }
 
 /** "made in Launch plan · Updated just now": a link to the conversation that made it, never colour alone. */
@@ -119,6 +121,7 @@ function Where({ title, onOpen, updated, file, artefact }: { title: string | nul
 export function ArtefactBar(p: BarProps) {
   const title = p.file ? p.file.split('/').pop() ?? p.file : p.view.title
   const chatLabel = chatLabelOf(p.chat.count)
+  const pin = p.file ? undefined : p.pin
   const back = p.file && p.onBackToArtefact
     ? { label: 'Back to the artefact', on: p.onBackToArtefact }
     : { label: p.phone ? 'Back' : 'Close', on: p.onClose }
@@ -137,7 +140,8 @@ export function ArtefactBar(p: BarProps) {
           <MoreMenu title={p.view.title} menu={{ ...p.menu, copy: p.copy, share: p.share }} phone />
         </div>
         <div className="flex items-center gap-2 px-2">
-          <h1 className="min-w-0 flex-1 truncate text-h3 font-medium text-text-primary">{title}</h1>
+          <h1 className={`min-w-0 truncate text-h3 font-medium text-text-primary ${pin ? '' : 'flex-1'}`}>{title}</h1>
+          {pin && <>{pin}<span className="flex-1" /></>}
           {p.pager && !p.file && <Pager {...p.pager} phone />}
         </div>
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-2 pt-1">
@@ -154,6 +158,7 @@ export function ArtefactBar(p: BarProps) {
         <span>{back.label}</span>
       </button>
       <h1 className={BAR_TITLE}>{title}</h1>
+      {pin}
       <Badge view={p.view} file={p.file} />
       <Where title={p.conversationTitle} onOpen={p.onOpenConversation} updated={p.updated} file={p.file} artefact={p.view.title} />
       <span className="flex-1" />

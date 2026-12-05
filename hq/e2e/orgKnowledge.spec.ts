@@ -68,6 +68,8 @@ test.describe('organisation knowledge', () => {
   })
 
   test("a project's search covers this project, the organisation or both, and each result says where it is from @SC-1426", async ({ page }) => {
+    // Three sign-ins and three opens are nine full page loads: under a full run's load they outgrow the default 30 s.
+    test.setTimeout(60_000)
     await signIn(page, ADMIN)
     await openKnowledge(page, projectKnowledge(KEY!))
     await page.getByRole('button', { name: 'New page' }).first().click()

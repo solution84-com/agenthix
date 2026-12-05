@@ -2,7 +2,7 @@
 
 A **place** is where a conversation belongs, and where a person works with agents: a **project**, or the
 person's **own space**, **Your space**, whose conversations are listed in **Chat**. A person works in a place's
-sections, listed in the left panel, and talks to an agent in the conversation docked beside them.
+sections, listed in the panel beside the rail, and talks to an agent in the conversation docked beside them.
 
 ```mermaid
 flowchart LR
@@ -59,7 +59,7 @@ nowhere else. Your space is the person's default personal project; any other per
 like any project, and a conversation reaches it when it is the conversation's home or the person asks for work there.
 
 **Your space** is the person's default personal project, which every person has, together with their own storage,
-shown through the same screens as a project. It has its own entry, fixed at the top of the navigation under Chat, and the same
+shown through the same screens as a project. It is the first space in the Spaces panel (the rail's Spaces opens it first), and the same
 sections as a project; Chat is the list of its conversations alone. Its conversations are those in no project, in the
 person's own storage or in their space. Its facts say that only the person sees it, that any agent can be talked to,
 which personal projects they have, which site holds their storage (once it is placed on one), and where their files
@@ -73,13 +73,15 @@ space and a Settings, and its own storage, so its Files, Knowledge and Workspace
 person's. Its knowledge is at its own level, named after the project, and only Your space is `personal:`. Its conversations are listed in it, and only with the person's own choices (the person's list, not the
 project's).
 
-## A place's sections are the left panel
+## A place's sections are its panel in the slot
 
-Inside a place the left panel drills in: its header (‹, the place's picture and name, its pin), then one entry per
-section with its count, the one shown marked, under small group labels, and the chosen section fills the canvas at full
-width. There is no row of tabs and no header in the canvas. ‹ shows the main navigation over the panel; choosing the
-current place, ✕, Esc or a click outside closes it and nothing moves. The breadcrumb's parts open lists too: Home,
-Projects, the place's name and the section. The same model serves a project, your space and an agent's page:
+The shell owns one panel slot beside the rail and shows in it the panel of the place the person chose, not the page's
+address. A place's panel has its header (the place's picture and name with a switcher, its pin, and keep-open, a panel icon
+that is not a pin), then one entry per section with its count, the one shown marked, under small group labels, and the
+chosen section fills the canvas at full width. The panel floats over the page when the pointer rests on its rail place
+and stays beside the rail once kept open (from 1280 px, while the page keeps 600 px); kept open or floating is one choice
+for the browser, with no schema. There is no row of tabs and no header in the canvas. The rail is always icons; there is
+no icon-width menu and no show/hide toggle. The breadcrumb's parts open lists too, and it truncates from the middle. The same model serves a project, your space and an agent's page:
 
 | Place | Sections, in this order |
 |---|---|
@@ -87,9 +89,7 @@ Projects, the place's name and the section. The same model serves a project, you
 | Your space, and a personal project | Overview, Conversations, Tasks, Boards, Runs, Routines, Automation, Workflows, Skills, Files, Knowledge, Workspaces, Agents, Vault, Settings |
 | An agent's page | Overview, Conversations, Now, Projects, Runs, Usage, Your instructions, Memory, Your settings |
 
-The section is the address's `?tool=` (none opens Overview), so a link, a reload and Back return to it. On a medium
-window the panel is icons, with names on hover; below 1024 px it is a drawer, and the header names the section and
-lists the sections. There is no reordering. A project's former page addresses (`/projects/KEY/tasks`,
+The section is the address's `?tool=` (none opens Overview), so a link, a reload and Back return to it. Below 1024 px the rail gives way to one drawer, where a place's panel is its second layer. There is no reordering. A project's former page addresses (`/projects/KEY/tasks`,
 `/files`, `/routines`) open the project on the matching section.
 
 **Overview** holds the place's **facts** — for a project: Lead, Site, Default agent, Product and Access — then **Members**
@@ -154,7 +154,7 @@ Some facts about what a place holds, in a project:
 | The shell drawn once, and the pages' `AppShell` that publishes to it | `hq/src/shared/layouts/` (`RootShell`, `ShellFrame`, `AppShell`) |
 | The docked conversation, `?c=`, the draft and its list of places (personal projects marked *Only you*) | `hq/src/dock/` (`placeList.ts`) |
 | A place's sections, and the place handed to the shell | `hq/src/places/` (`placeSections.ts`, `placeNav.ts`, `components/PlaceScreen.tsx`) |
-| The drilled-in panel, the main navigation over it, the breadcrumb's lists | `hq/src/shared/components/sidebar/`, `hq/src/shared/layouts/` (`CrumbLists.tsx`) |
+| The rail, the panel slot and each place's panel, the breadcrumb's lists | `hq/src/shared/components/slot/`, `hq/src/shared/components/sidebar/`, `hq/src/shared/layouts/` (`CrumbLists.tsx`) |
 
 ## Decisions behind this
 

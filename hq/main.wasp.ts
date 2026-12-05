@@ -57,6 +57,7 @@ import { sessionsSpec } from "./src/sessions/sessions.wasp";
 import { settingsSpec } from "./src/settings/settings.wasp";
 import { sitesSpec } from "./src/sites/sites.wasp";
 import { spacesSpec } from "./src/spaces/spaces.wasp";
+import { navigationSpec } from "./src/navigation/navigation.wasp";
 import { storageSpec } from "./src/storage/storage.wasp";
 import { branchesSpec } from "./src/branches/branches.wasp";
 import { livePreviewsSpec } from "./src/livePreviews/livePreviews.wasp";
@@ -139,6 +140,7 @@ export default app({
     settingsSpec,
     sitesSpec,
     spacesSpec,
+    navigationSpec,
     storageSpec,
     voiceSpec,
     workflowsSpec,

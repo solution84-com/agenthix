@@ -24,7 +24,8 @@ import { TaskAgentAsks } from '../components/agentAsks/TaskAgentAsks'
 import { NowOrAsks } from '../components/agentAsks/NowOrAsks'
 import { waitsForAnswer } from '../components/agentAsks/agentAskWords'
 import { useTaskSteer } from '../components/TaskSteer'
-import { TaskTitleField, TaskDescriptionField } from '../components/TaskTextFields'
+import { TaskDescriptionField } from '../components/TaskTextFields'
+import { TaskTitleRow } from '../components/TaskTitleRow'
 import { TaskDeleteDialog, TaskGone } from '../components/TaskDeleteDialog'
 import { EpicPage, useEpicPage } from '../components/TaskEpicPage'
 import { useTaskHelp } from '../components/TaskHelp'
@@ -276,7 +277,7 @@ export function TaskInToolView({ taskKey, focusWaiting, backLabel, onBack, onGon
             menu={<OverflowMenu items={menu} />}
           />
         }
-        title={<TaskTitleField value={task.title} readOnly={!canChange} onSave={detail.handleSaveTitle} />}
+        title={<TaskTitleRow taskId={task.id} title={task.title} readOnly={!canChange} onSave={detail.handleSaveTitle} />}
         description={
           <div className="space-y-6">
             <TaskDescriptionField value={task.description ?? ''} readOnly={!canChange} embed={embed} onSave={detail.handleSaveDescription} help={help} />

@@ -51,7 +51,7 @@ need it; if you have just been made a fleet admin, start at
 - **Spaces, projects and your space.** A project is a shared place for one piece of work, with its boards, tasks and files.
   A **space** groups an organisation's projects, such as a department's. **Your space** is your own private place, with
   the same sections; **Chat** lists its
-  conversations. A place's sections are listed in the side bar.
+  conversations. A place's sections are listed in the panel beside the rail: see [Find your way around HQ](find-your-way.md).
 - **Agents.** Each agent is defined once for the organisation. You give it instructions and work, and choose which
   projects it belongs to. Every new HQ comes with a built-in agent, **Kernel**, which helps you use Agenthix.
 - **Conversations.** You talk to an agent in a conversation, in your space, a project, or on a task. The conversation

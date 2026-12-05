@@ -7,8 +7,10 @@ export interface ProjectChoice {
   key: string
   name: string
   isMember: boolean
-  /** Your space: it has its own place in the navigation, so it is never offered here. */
+  /** Your space's own project: never pinned or recent. */
   personalSpace?: boolean
+  /** A closed one is marked, and comes last in Your projects (M9). */
+  closedAt?: string | Date | null
 }
 
 export interface PinRef {
@@ -31,15 +33,36 @@ export function splitPinned<T extends { id: string }>(rows: T[], pinnedIds: stri
   return { pinned, rest: rows.filter((r) => !held.has(r.id)) }
 }
 
+/** How many projects Recent shows, as the space switcher's Recent. */
+export const RECENT_PROJECTS_SHOWN = 3
+
+const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name)
+const closedLast = (a: ProjectChoice, b: ProjectChoice) => Number(!!a.closedAt) - Number(!!b.closedAt)
+
 /**
- * What Find a project lists: the projects the person works in (not your space), pinned first in their order, then the
- * others A–Z, each narrowed to the names that hold the search.
+ * What a project switcher lists (Find a project, and the Projects panel before any project), as the space switcher
+ * does. Pinned: the projects pinned, in their pins' order. Recent: of the projects HQ lists as opened (`getPanelList`; null until read), most
+ * recent first, the first three not pinned. When both are empty, Your projects: the ones the person is in, A–Z, a closed
+ * one last, so a new person can reach theirs. Each holds only what the server lists to the person (R3), so a pin or a
+ * project opened that they can no longer see stays unshown. Your space's own project is never pinned or recent.
  */
-export function findProjectGroups(projects: ProjectChoice[], pins: PinRef[], search: string): { pinned: ProjectChoice[]; others: ProjectChoice[] } {
+export function projectGroups<P extends ProjectChoice>(
+  projects: P[],
+  pins: PinRef[],
+  recentIds: readonly string[] | null,
+): { pinned: P[]; recent: P[]; yours: P[] } {
+  const listed = new Map(projects.filter((p) => !p.personalSpace).map((p) => [p.id, p]))
+  const pinned = pinnedProjectIds(pins).flatMap((id) => listed.get(id) ?? [])
+  const held = new Set(pinned.map((p) => p.id))
+  const recent = (recentIds ?? []).flatMap((id) => (held.has(id) ? [] : listed.get(id) ?? [])).slice(0, RECENT_PROJECTS_SHOWN)
+  const yours = recentIds === null || pinned.length || recent.length ? [] : projects.filter((p) => p.isMember).sort(byName).sort(closedLast)
+  return { pinned, recent, yours }
+}
+
+/** The search: every project given whose name holds the words, in one list A–Z. */
+export function findProjects<P extends ProjectChoice>(projects: P[], search: string): P[] {
   const words = search.trim().toLowerCase()
-  const mine = projects.filter((p) => p.isMember && !p.personalSpace && (!words || p.name.toLowerCase().includes(words)))
-  const { pinned, rest } = splitPinned(mine, pinnedProjectIds(pins))
-  return { pinned, others: [...rest].sort((a, b) => a.name.localeCompare(b.name)) }
+  return projects.filter((p) => p.name.toLowerCase().includes(words)).sort(byName)
 }
 
 /** A project's address on the same section as the one shown, so switching keeps the person's place. */

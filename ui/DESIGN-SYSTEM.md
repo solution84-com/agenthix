@@ -368,6 +368,10 @@ Current contents of `@agenthix/ui` (canonical; hq consumes them):
   `ROW_CHOSEN`; `CARD_CLICKABLE`, `CARD_CLICKABLE_IN_GROUP` (a card inside the link that opens it, which takes
   `FOCUS_RING`) and `CARD_CHOSEN`; `SEGMENT_STRIP`, `SEGMENT_PIECE`, `SEGMENT_CHOSEN` and `SEGMENT_PLAIN`; and
   `SCROLL_EDGE_FADE`, the fade at the right edge of a row that scrolls sideways on a phone
+- `GroupHeading` and `GROUP_HEADING_WORDS` (`GroupHeading.tsx`): the one heading of a group in a list or a menu,
+  small capitals, medium, muted. A menu's heading (`MenuHeading`), a Files tool's groups (`FilesGroupHeading`), a
+  panel's groups (`PanelGroupHeading`) and a list panel's Pinned and dates draw it; the caller gives only its spacing
+  and layout. Never copy its classes into a component of your own
 - `PopSheet`, `MenuHeading`, `SortMenu`, `MENU_ITEM`, `MENU_ITEM_CHOSEN`, `OPENS_MENU`, `PLAIN_TRIGGER` (`Menus.tsx`): the one menu
   (on `popover`, under its button, opening toward the side that keeps it in its panel; a sheet with a handle on a
   phone), its heading with the way back, the one Sort control ("Sort: <order>", the chosen order a chosen row with a

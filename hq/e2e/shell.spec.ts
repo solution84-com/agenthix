@@ -29,9 +29,11 @@ test.describe('the rail @SC-011', () => {
     const n = nav(page)
     await expect(n.getByRole('button', { name: /^Notifications/ })).toBeVisible()
     await expect(n.getByRole('button', { name: /^Runs/ })).toBeVisible()
-    for (const place of ['Home', 'Chat', 'Spaces', 'Projects', 'Boards', 'Your tasks', 'Workspaces', 'Routines', 'Workrooms', 'Agents', 'Library']) {
+    for (const place of ['Home', 'Chat', 'Spaces', 'Projects', 'Boards', 'Your tasks', 'Your artefacts', 'Workspaces', 'Routines', 'Workrooms', 'Agents']) {
       await expect(n.getByRole('link', { name: new RegExp(`^${place}`) })).toBeVisible()
     }
+    // Library is a card on the organisation page, not a place (L1).
+    await expect(n.getByRole('link', { name: /^Library/ })).toHaveCount(0)
     // Pinned projects lead the Projects list, not the rail; the rail does not collapse.
     await expect(n.getByRole('region', { name: 'Pinned' })).toHaveCount(0)
     await expect(n.getByRole('button', { name: /navigation$/ })).toHaveCount(0)
@@ -91,7 +93,7 @@ test.describe('a page header shows its title and subtitle @SC-153', () => {
     await page.goto('/projects')
     await expect(page.getByRole('heading', { level: 1, name: 'Projects' })).toBeVisible()
     await expect(page.getByText('The projects you are in, and the open ones you can join')).toBeVisible()
-    await expect(page.getByRole('button', { name: 'New project', exact: true })).toBeVisible()
+    await expect(page.getByTestId('shell-screen').getByRole('button', { name: 'New project', exact: true })).toBeVisible()
   })
 })
 
@@ -168,6 +170,9 @@ test.describe('hq is light by default @SC-489', () => {
 })
 
 test.describe('a place’s sections are its menu beside the rail', () => {
+  // A docked panel needs room beside an open dock: at 1280 px with the dock open it floats (panel-slot.md P14, T9),
+  // so the panel's menu is read at 1440 px.
+  test.use({ viewport: { width: 1440, height: 900 } })
   test('your space opens on Overview from its entry; a section opens from the panel; Talk starts a conversation in the dock @SC-1021 @SC-1024 @SC-1023', async ({ page }) => {
     // Before any space is opened, the rail's Spaces opens Your space.
     await nav(page).getByRole('link', { name: 'Spaces', exact: true }).click()
@@ -207,6 +212,7 @@ test.describe('a place’s sections are its menu beside the rail', () => {
   test('the Chat page is the list of every conversation, and a former tool address opens that section of your space @SC-507', async ({ page }) => {
     await page.goto('/chat')
     await expect(page.getByTestId('chat-list-header').getByRole('heading', { name: 'Chat' })).toBeVisible()
+    // Chat has no panel: its page shows none, whatever place was chosen (P1).
     await expect(page.getByTestId('place-menu')).toHaveCount(0)
     await expect(nav(page).getByRole('link', { name: 'Home' })).toBeVisible()
     await page.goto('/chat?tool=automation')

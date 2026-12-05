@@ -83,6 +83,8 @@ export const WASP_QUERIES: readonly string[] = [
   'getGitStatus',
   'getProjectArtefacts',
   'getYourArtefacts',
+  'getPanelList',
+  'findInPlace',
   'getWorkroom',
   'getWorkrooms',
   'getWorkspaceBranches',
