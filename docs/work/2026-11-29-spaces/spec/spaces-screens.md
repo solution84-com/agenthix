@@ -43,17 +43,18 @@ A space opens like a project: its page in the main view and its menu beside the 
 - **N6. The switcher** (the name ▾) lists **Pinned**, then **Recent**, and nothing else (the owner's walk, 4 Dec).
   **Pinned** is Your space, always first and never unpinned, then the team spaces you pinned, in the order you pinned
   them, as many as you like. Pins are kept in HQ, as a project's are, so they follow you to every device; a pinned
-  space you can no longer see stays pinned and unshown. **Recent** is, of the team spaces last opened in this browser,
+  space you can no longer see stays pinned and unshown. **Recent** is, of the team spaces you last opened (kept in HQ, the same on every device; navigation places.md L13),
   most recent first, the first three that are not pinned: pinning one takes it out of Recent, and unpinning puts it
   back if it is among them. Recent is hidden when empty, so a new person sees only Your space. From eight spaces a
   search field searches **every** space you can see, in one list A to Z, in place of both groups. **All spaces** sits
   once, at the switcher's foot. What waits for you is told by notifications and the "N need you" count on project
   cards, never by the switcher's order.
-- **N6a. The pin** is an icon, never words: the pin on a Recent row and the crossed-out pin on a pinned row, shown on
-  hover or keyboard focus beside the rail and always on a phone, named "Pin Finance" or "Unpin Finance" for screen
-  readers and in its tooltip. Your space has none. The same pin is in each team space's page header, whatever your
-  standing there, so a space found through All spaces can be pinned. Pressing it neither opens the space nor closes
-  the switcher; a pin that fails says so, with Try again, as a project's pin does.
+- **N6a. The pin** is an icon, never words. On a switcher row it shows only on hover or keyboard focus (never on a
+  phone, where a space is pinned from its page), in its state: the pin on a row not pinned, the crossed-out pin on a pinned one, named "Pin Finance" or
+  "Unpin Finance" for screen readers and in its tooltip; at rest a row shows nothing, pinned or not. Your space has
+  none. A team space's own page shows its pin to the right of its title, filled when pinned, whatever your standing
+  there, so a space found through All spaces can be pinned. Pressing a row's pin neither opens the space nor closes the
+  switcher; a pin that fails says so, with Try again, as a project's pin does (navigation unit, owner, 5 Dec).
 - **N7.** Nothing is folded away: a space the switcher does not list is one search, or All spaces, away.
 
 ## 3. The pages
