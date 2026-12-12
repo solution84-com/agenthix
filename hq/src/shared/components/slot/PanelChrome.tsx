@@ -187,8 +187,10 @@ function SlotPanelChrome({ label, children }: { label: string; children: ReactNo
     if (!floating || !to || e.currentTarget.contains(to) || to.closest('[role="dialog"]')) return
     if (!to.closest('nav[aria-label="Main"]')) slot.dismiss()
   }
-  // A choice made in the panel: the slot keeps this panel's place, or the one the link names (a project's space).
-  const onClickCapture = (e: MouseEvent<HTMLElement>) => {
+  // A choice made in the panel: the slot keeps this panel's place, or the one the link names (a project's space). After
+  // the link has heard the click, never on capture: a floating panel closes here, and React may redraw between the two
+  // phases, which would leave the link to the browser and load the whole page.
+  const onClick = (e: MouseEvent<HTMLElement>) => {
     const link = (e.target as Element).closest('a[href]')
     if (!link || !opensHere(e)) return
     const href = link.getAttribute('href') ?? ''
@@ -209,7 +211,7 @@ function SlotPanelChrome({ label, children }: { label: string; children: ReactNo
       onMouseLeave={slot.leavePanel}
       onKeyDown={onKeyDown}
       onBlur={onBlur}
-      onClickCapture={onClickCapture}
+      onClick={onClick}
       className={`flex w-56 flex-col px-3 pt-3 ${floating
         // Floating in the rail's own fill, as docked, raised by the pop shadow (M1): over a docked panel it never flips.
         ? 'absolute inset-y-0 left-14 z-[15] border-r border-border bg-surface-0 shadow-pop'
