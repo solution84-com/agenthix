@@ -16,7 +16,7 @@ function Heading({ children, count }: { children: string; count?: number }) {
 function Row({ row, base }: { row: OverviewRow; base: string }) {
   return (
     <Link to={`${base}?tool=tasks&task=${row.key}`} className={`mt-1 flex items-start gap-3 rounded-lg px-2 py-1.5 -mx-2 hover:bg-surface-hover active:bg-surface-pressed ${FOCUS_RING_INSET}`}>
-      <span className="w-16 shrink-0 text-small text-text-muted">{row.key}</span>
+      <span className="min-w-20 shrink-0 whitespace-nowrap text-small text-text-muted">{row.key}</span>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-body text-text-primary">{row.title}</span>
         <span className={`block truncate text-small ${TONE[row.tone]}`}>
