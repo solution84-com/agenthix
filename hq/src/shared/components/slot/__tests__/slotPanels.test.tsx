@@ -84,12 +84,12 @@ describe('the Projects panel (L8–L10)', () => {
     expect(h.getByTestId('keep-open').className).toContain('p-1 ')
   })
 
-  it('a name keeps one line when it fits and wraps onto a second, clamped there, only when it must; keep-open stays (design-2 S1)', () => {
+  it('a name stays on one line, cut short where it must be, the whole name on hover; keep-open stays', () => {
     renderAt('/projects/AGX', () => ({ ...project, name: 'Finance operations' }))
     const h = within(header())
     const name = h.getByText('Finance operations')
-    expect(name.className).toContain('line-clamp-2')
-    expect(name.className).not.toContain('truncate')
+    expect(name.className).toContain('truncate')
+    expect(name.getAttribute('title')).toBe(name.textContent)
     expect(h.queryByTestId('pin')).toBeNull()
     expect(h.getByTestId('keep-open')).toBeTruthy()
   })
