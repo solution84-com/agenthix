@@ -235,6 +235,15 @@ describe('round 2 of the design check', () => {
   })
 })
 
+describe('a custom field column', () => {
+  it('cuts a long value at its own column, the whole value on hover', () => {
+    list([row({ fields: { f1: { optionId: 'o1', name: 'A value far longer than its column' } } })], { columns: ['field:f1', 'agent'], fields: [{ id: 'f1', name: 'Goes to', options: [] }] })
+    const cell = screen.getByTitle('A value far longer than its column')
+    expect(cell.className).toContain('block')
+    expect(cell.className).toContain('truncate')
+  })
+})
+
 describe('round 3 of the design check', () => {
   it('says the All card counts what matches while a search or filter is on, and shows no number after a failed read', () => {
     const cards = scorecardsOf(NO_COUNTS, 'project')
