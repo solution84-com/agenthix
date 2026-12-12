@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { useLocation } from 'react-router'
 import type { PlaceNav } from '../../layouts/placeNavTypes'
 import { MAIN_LINKS } from '../sidebar/mainNav'
@@ -7,13 +7,15 @@ import { FALLBACK_PLACE, type SlotPlace } from './slotState'
 import { placeOfPage, slotPlace } from './slotPlaces'
 import { SLOT_PANELS } from './slotPanels'
 import { usePanelSlot, type PanelSlot } from './usePanelSlot'
+import { useLastPages } from './useLastPages'
 import { useRoomForPanel } from './useRoomForPanel'
+import { ViewerContext } from '../../viewer'
 
 /** The rail places with no panel, Home and Chat (P1). */
 const NO_PANEL_LINKS = MAIN_LINKS.filter((l) => l.to === '/' || l.to === '/chat')
 
-/** The slot as the rail reads it: the slot's state, and the rail place lit (L4). */
-export type RailSlot = PanelSlot & { litRail: string | null }
+/** The slot as the rail reads it: its state, the rail place lit (L4), and the last page opened in each (P10). */
+export type RailSlot = PanelSlot & { litRail: string | null; lastPages: Record<string, string> }
 
 /** The panel shown for a place: its own, or the fallback where it shows only on its own pages (an agent's menu). */
 function shownPlace(place: SlotPlace, pageOwner: SlotPlace | null): SlotPlace {
@@ -48,7 +50,8 @@ export function useRailSlot({ wide, column, pageNav }: {
     ?? slotPlace(pageOwner)?.railTo
     ?? MAIN_LINKS.find((l) => l.active(pathname))?.to
     ?? null
-  const slot = useMemo(() => ({ ...state, docked: shownDocked, litRail }), [state, shownDocked, litRail])
+  const lastPages = useLastPages(litRail, useContext(ViewerContext))
+  const slot = useMemo(() => ({ ...state, docked: shownDocked, litRail, lastPages }), [state, shownDocked, litRail, lastPages])
   return { slot, pageOwner, pathname }
 }
 

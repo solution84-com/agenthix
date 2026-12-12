@@ -42,7 +42,7 @@ export function RailLink({ railTo, to, label, active, onClick, children }: {
     onClick(e)
     if (!slot || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
     // A place with no panel of its own (Home, Chat, Agents) is a choice too: a floating panel closes (P1, P10).
-    if (panel) slot.press(panel.id)
+    if (panel) slot.press(panel.id, new URL(to, 'http://x').pathname)
     else slot.dismiss()
   }
   const onKeyDown = (e: KeyboardEvent) => {
