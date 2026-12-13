@@ -150,6 +150,18 @@ describe('the message box that starts a conversation @SC-1007 @SC-1929', () => {
     field.remove()
   })
 
+  it('leaves the keyboard where the person moved it while its agents were being read', () => {
+    const known = h.choices
+    h.choices = { ...known, data: undefined } as never
+    const { rerender } = render(<MemoryRouter><NewConversationBox home="PERSON" basePath="/chat" placeholder="Ask your agent…" noAgentsNotice="Add an agent first" autoFocus /></MemoryRouter>)
+    const link = document.body.appendChild(document.createElement('button'))
+    link.focus()
+    h.choices = known
+    rerender(<MemoryRouter><NewConversationBox home="PERSON" basePath="/chat" placeholder="Ask your agent…" noAgentsNotice="Add an agent first" autoFocus /></MemoryRouter>)
+    expect(document.activeElement).toBe(link)
+    link.remove()
+  })
+
   it('takes the caret in an overlay opened when its agents are already known, its effects run twice as in development', () => {
     // A second open of the dock's New conversation: the agents are cached, so the box can focus at once, and the
     // overlay's own effect (which puts the caret back on closing) runs, is undone and runs again around it.
