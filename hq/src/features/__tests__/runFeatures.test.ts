@@ -15,19 +15,19 @@ describe("a run's tools and instructions by flag @SC-1769", () => {
   })
 
   it('gives them while it is on', () => {
-    const on = runFeaturesFrom({ env: { NODE_ENV: 'development' }, switches: {} }, flagged)
+    const on = runFeaturesFrom({ env: { NODE_ENV: 'development' }, switches: { marketplace: true } }, flagged)
     expect(on.isOn('marketplace')).toBe(true)
     expect(on.withheldTools).toEqual([])
   })
 
-  it('cannot be turned on in production by a switch for a flag at preview', () => {
+  it('cannot be turned on in production by a switch for a flag in development', () => {
     expect(runFeaturesFrom({ env: production, switches: { marketplace: true } }, flagged).withheldTools).toHaveLength(2)
   })
 
   it("writes a feature's instructions only while it is on", () => {
     const parts = [{ text: 'Always.' }, { flag: 'marketplace' as const, text: 'About the Marketplace.' }]
     expect(instructionsFor(runFeaturesFrom({ env: production, switches: {} }), parts)).toEqual(['Always.'])
-    expect(instructionsFor(runFeaturesFrom({ env: { NODE_ENV: 'development' }, switches: {} }), parts))
+    expect(instructionsFor(runFeaturesFrom({ env: { NODE_ENV: 'development' }, switches: { marketplace: true } }), parts))
       .toEqual(['Always.', 'About the Marketplace.'])
   })
 

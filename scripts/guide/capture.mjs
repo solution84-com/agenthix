@@ -62,6 +62,8 @@ function captureEnv({ logs, runtime, ports }) {
     // A Unix socket's path may not be longer than 103 bytes, so the sockets go in a short folder of their own.
     HQ_CONTROL_SOCKET: join(runtime, 'hq.sock'), SITE_CONTROL_SOCKET: join(runtime, 'site.sock'),
     HQ_MACHINE_NAME: 'fernhill-hq', WASP_TELEMETRY_DISABLE: '1', CI: 'true',
+    // Blank, over anything a developer's hq/.env.server says: the guide shows the product as shipped (adr-0236).
+    DEV_FEATURES: '',
     NODE_OPTIONS: `${HEAP} ${env.NODE_OPTIONS ?? ''}`.trim(),
   }
 }

@@ -1,8 +1,8 @@
 /**
- * `withFeature(flag, () => { … })` for vitest unit tests (adr-0172): a feature's own tests, switched on in memory for
+ * `withFeature(flag, () => { … })` for vitest unit tests (adr-0236): a feature's own tests, switched on in memory for
  * their group and off after each test. Everything outside the group runs as shipped.
  *
- * A failing test in the group of a flag at `experimental` is recorded (experimentalFailures.ts) and reported as
+ * A failing test in the group of a flag at `development` is recorded (developmentFailures.ts) and reported as
  * skipped, with a note, so it does not fail the run; from `preview` on it fails as any other.
  *
  * It uses the test runner's globals (`describe`, `beforeEach`, `afterEach`: vitest's `globals: true`) rather than
@@ -11,7 +11,7 @@
  */
 import { FEATURE_FLAGS, type FeatureFlag, type FeatureStage } from '../shared/featureFlags.js'
 import { switchOffForTest, switchOnForTest } from '../shared/featureTestSwitches.js'
-import { recordExperimentalFailure } from './experimentalFailures.js'
+import { recordDevelopmentFailure } from './developmentFailures.js'
 
 type TaskName = { name: string; suite?: TaskName; file?: TaskName }
 
@@ -49,12 +49,12 @@ export function withFeatureAt(flag: string, stage: FeatureStage, body: () => voi
   describe(`with the ${flag} feature on`, () => {
     beforeEach(context => {
       switchOnForTest(flag)
-      if (stage !== 'experimental') return
+      if (stage !== 'development') return
       context.onTestFinished(finished => {
         if (finished.task.result?.state !== 'fail') return
         const error = finished.task.result.errors?.[0]?.message ?? 'failed'
-        recordExperimentalFailure({ flag, test: fullName(finished.task), error })
-        finished.skip(`Experimental failure (${flag}): ${error.split('\n')[0]}`)
+        recordDevelopmentFailure({ flag, test: fullName(finished.task), error })
+        finished.skip(`Failure in development (${flag}): ${error.split('\n')[0]}`)
       })
     })
     afterEach(() => switchOffForTest(flag))

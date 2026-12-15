@@ -9,7 +9,7 @@ import {
 } from '../switches'
 
 beforeEach(() => { forgetFeatureSwitches(); db.findFirst.mockReset() })
-afterEach(() => { vi.useRealTimers() })
+afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs() })
 
 describe("the organisation's stored switches @SC-1768", () => {
   it('keeps a listed flag with a boolean, and who changed it and when', () => {
@@ -28,6 +28,29 @@ describe("the organisation's stored switches @SC-1768", () => {
   it('reads as the rule takes them', () => {
     const at = '2026-11-03T10:00:00.000Z'
     expect(switchesOf({ marketplace: { on: false, byUserId: null, at } })).toEqual({ marketplace: false })
+  })
+})
+
+describe("a developer's DEV_FEATURES over the organisation's switches @SC-1768", () => {
+  const at = '2026-12-16T10:00:00.000Z'
+
+  it('switches its flags on in a development build, over a stored switch off, and leaves the rest as stored', () => {
+    expect(switchesOf({ cloud: { on: false, byUserId: 'u1', at }, marketplace: { on: false, byUserId: null, at } },
+      { NODE_ENV: 'development', DEV_FEATURES: 'cloud' })).toEqual({ cloud: true, marketplace: false })
+  })
+
+  it('is ignored in a test run and in production', () => {
+    for (const NODE_ENV of ['test', 'production']) {
+      expect(switchesOf({ cloud: { on: false, byUserId: null, at } }, { NODE_ENV, DEV_FEATURES: 'cloud' })).toEqual({ cloud: false })
+    }
+  })
+
+  it('is in the switches hq checks and sends to its sites with each instruction', async () => {
+    vi.stubEnv('NODE_ENV', 'development')
+    vi.stubEnv('DEV_FEATURES', 'usageBilling, nope')
+    db.findFirst.mockResolvedValueOnce({ featureSwitches: { usageBilling: { on: false } } })
+    expect(await orgFeatureSwitches()).toEqual({ usageBilling: true })
+    expect(await isOrgFeatureOn('usageBilling')).toBe(true)
   })
 })
 
@@ -73,7 +96,7 @@ describe('reading the switches @SC-1768', () => {
     expect(await orgFeatureSwitches()).toEqual({})
   })
 
-  it('decides a flag by the rule with them: a preview flag stays off in a test run unless switched on', async () => {
+  it('decides a flag by the rule with them: a flag stays off in a test run unless switched on', async () => {
     db.findFirst.mockResolvedValueOnce(null)
     expect(await isOrgFeatureOn('marketplace')).toBe(false)
     forgetFeatureSwitches()

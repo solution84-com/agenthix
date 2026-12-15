@@ -34,7 +34,7 @@ const plain = (id, group, cwd, cmd, extra = {}) => ({ id, group, cwd, cmd, kind:
 const HQ_HEAP = { NODE_OPTIONS: '--max-old-space-size=6144' }
 
 /**
- * The selection: { full, modules: Set, integration: Set, crossApp, e2e, allFlags, imageParts: string[] | null,
+ * The selection: { full, modules: Set, integration: Set, crossApp, e2e, previewPass, imageParts: string[] | null,
  * installTest, containers, dependencies, migrationCheck, upgradeTest }. `imageParts` null runs no image start test;
  * [] runs every part. `upgradeTest` is why the upgrade test runs, or null; `changes` is what changes.mjs judged.
  */
@@ -47,7 +47,7 @@ export function selectionFromAffected(result, { staleImageParts = [], changes = 
     integration: new Set(['hq', 'site'].filter((m) => jobs.has(`${m}-integration`))),
     crossApp: ['hq', 'site', 'core'].some((m) => modules.has(m)),
     e2e: modules.has('hq') || modules.has('ui'),
-    allFlags: false,
+    previewPass: false,
     imageParts: staleImageParts.length ? staleImageParts : null,
     installTest: staleImageParts.length > 0,
     containers: false,
@@ -57,11 +57,14 @@ export function selectionFromAffected(result, { staleImageParts = [], changes = 
   }
 }
 
-/** Everything, the migration check included; the upgrade test only when what it proves changed (`changes`). */
-export function fullSelection({ changes = {} } = {}) {
+/**
+ * Everything, the migration check included; the upgrade test only when what it proves changed (`changes`); the Preview
+ * pass only when a flag is at preview (`previewPass`, from scripts/preview-flags.mjs).
+ */
+export function fullSelection({ changes = {}, previewPass = false } = {}) {
   return {
     full: true, modules: new Set(MODULES), integration: new Set(['hq', 'site']), crossApp: true, e2e: true,
-    allFlags: true, imageParts: [], installTest: true, containers: true, dependencies: true, migrationCheck: true,
+    previewPass, imageParts: [], installTest: true, containers: true, dependencies: true, migrationCheck: true,
     upgradeTest: changes.upgrade ?? null,
   }
 }
@@ -146,9 +149,10 @@ export function planSteps(sel, { logs }) {
   const crossApp = (id, env) => ({ id, group: 'stacks', cwd: 'tests/cross-app', cmd: ['npx', 'vitest', 'run'], kind: 'chain', slots: 2, env: { CROSSAPP_PREBUILT: '1', CROSSAPP_DB_CONNECTION_LIMIT: String(DB_CONNECTION_LIMIT), ...env } })
   const e2e = (id, flags) => ({ id, group: 'stacks', cwd: '.', cmd: ['node', 'scripts/regression/e2e-stack.mjs', '--flags', flags, '--out', `${logs}/${id}`], kind: 'stack', out: `${logs}/${id}`, workers: [2, 3], stackSlots: 1 })
   add(sel.crossApp, crossApp('cross-app', {}))
-  add(sel.crossApp && sel.allFlags, crossApp('cross-app-all-flags', { TEST_ALL_FEATURES: '1' }))
+  // The Preview pass: the same suites with every flag at preview switched on, as an admin who tried them all has it.
+  add(sel.crossApp && sel.previewPass, crossApp('cross-app-preview', { TEST_PREVIEW_FEATURES: '1' }))
   add(sel.e2e, e2e('e2e', 'shipped'))
-  add(sel.e2e && sel.allFlags, e2e('e2e-all-flags', 'all'))
+  add(sel.e2e && sel.previewPass, e2e('e2e-preview', 'preview'))
   // The user guide's screenshots, as the release rehearsal and GitHub take them (scripts/guide/capture.mjs): its own
   // hq and site, and one browser. A stack, so it counts toward the stacks run at once.
   add(sel.e2e, plain('guide-capture', 'stacks', '.', ['node', 'scripts/guide/capture.mjs', '--no-build', '--logs', `${logs}/guide-capture`], { slots: 2, stack: true, lane: 'guide' }))
@@ -159,8 +163,8 @@ export function planSteps(sel, { logs }) {
 }
 
 /** Variables no step inherits from the caller's shell: each step that needs one is given its own. */
-export const NEVER_INHERITED = [/^SECRETS_MASTER_KEY$/, /^TEST_DB_SERVER_URL$/, /^TEST_ALL_FEATURES$/, /^TEST_DB_NAME$/, /^TEST_DB_WORKERS$/,
-  /^VITEST_MAX_WORKERS$/, /^CROSSAPP_/, /^E2E_/, /^EXPERIMENTAL_FAILURES_DIR$/, /^PLAYWRIGHT_JSON_OUTPUT_NAME$/]
+export const NEVER_INHERITED = [/^SECRETS_MASTER_KEY$/, /^TEST_DB_SERVER_URL$/, /^TEST_PREVIEW_FEATURES$/, /^DEV_FEATURES$/, /^TEST_DB_NAME$/, /^TEST_DB_WORKERS$/,
+  /^VITEST_MAX_WORKERS$/, /^CROSSAPP_/, /^E2E_/, /^DEVELOPMENT_FAILURES_DIR$/, /^PLAYWRIGHT_JSON_OUTPUT_NAME$/]
 
 /** The caller's environment without what no step inherits, and with Wasp's telemetry off, as CI runs it. */
 export function baseEnv(env) {

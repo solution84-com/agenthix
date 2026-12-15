@@ -1,7 +1,8 @@
 /**
- * The site's gate for flagged features (adr-0172): core's one rule, `isFeatureOn`, with this site's own `NODE_ENV`
- * and the organisation's switches as hq sent them. In production hq's switches can only turn a beta on or a released
- * feature off; anything earlier stays off whatever hq says, because the rule is applied here, not taken from hq.
+ * The site's gate for flagged features (adr-0236): core's one rule, `isFeatureOn`, with this site's own `NODE_ENV`
+ * and the organisation's switches as hq sent them, a developer's `DEV_FEATURES` already merged in by a development hq.
+ * In production hq's switches can only turn a preview flag on; a flag in development stays off whatever hq says,
+ * because the rule is applied here, not taken from hq.
  *
  * hq sends the switches with every request on the control channel (`ChannelRequestPayload.features`). While a request
  * is answered, its own switches are the current ones (`withRequestSwitches`, around each handler), and work that

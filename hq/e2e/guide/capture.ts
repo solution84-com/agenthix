@@ -99,9 +99,9 @@ export async function capture(page: Page, options: CaptureOptions): Promise<stri
 }
 
 /**
- * Agenthix Cloud is behind its flag at preview (adr-0189): off in every released build, on in the development hq a
- * capture runs against. A fresh HQ has no seeded switches, so the guide's screens are drawn as shipped here: the
- * features query answers Cloud off, and the sign-in pages' Cloud door answers as it does while off.
+ * Agenthix Cloud is behind its flag (adr-0189): off in every released build, and in the development hq a capture runs
+ * against only while a developer has switched it on there. So the guide's screens are drawn as shipped whatever that
+ * hq's switch says: the features query answers Cloud off, and the sign-in pages' Cloud door answers as it does while off.
  */
 async function shipCloudOff(page: Page): Promise<void> {
   await page.route('**/operations/get-features', async (route) => {

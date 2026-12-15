@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // One run of hq's browser tests on a stack of its own (stack.mjs): boots it, seeds it for its flag setting, runs the
-// suite, reruns each failed test alone once, then stops the stack and drops its databases, so nothing is left with
-// every flag on and two runs can overlap.
+// suite, reruns each failed test alone once, then stops the stack and drops its databases, so nothing is left with a
+// flag switched on and two runs can overlap. `--flags preview` is the Preview pass: every flag at preview switched on.
 //
-//   node scripts/regression/e2e-stack.mjs --flags shipped|all --out <folder> [--workers N] [--shard I/N] [--spec <file>[:line]]…
+//   node scripts/regression/e2e-stack.mjs --flags shipped|preview --out <folder> [--workers N] [--shard I/N] [--spec <file>[:line]]…
 //
 // --shard runs the I-th of N parts of the suite (Playwright's own split), as CI runs it over N machines, each with its
 // own stack; the reruns of failures are the shard's own. --spec (repeatable) runs only those files of hq/e2e, so work
@@ -46,7 +46,7 @@ function run(command, args, { cwd, env, log }) {
 async function seed(stack, flags, env, out) {
   const seedEnv = {
     ...env, DATABASE_URL: stack.urls.hq, SITE_DATABASE_URL: stack.urls.site, SITE_ROOT: stack.siteRoot,
-    E2E_SERVER_URL: stack.serverUrl, ...(flags === 'all' ? { TEST_ALL_FEATURES: '1' } : {}),
+    E2E_SERVER_URL: stack.serverUrl, ...(flags === 'preview' ? { TEST_PREVIEW_FEATURES: '1' } : {}),
   }
   const vars = {}
   for (const file of SEEDS) {
@@ -89,7 +89,7 @@ export function specTargets(argv) {
 async function main(argv) {
   const opt = (name, fallback) => { const i = argv.indexOf(name); return i >= 0 ? argv[i + 1] : fallback }
   const flags = opt('--flags', 'shipped')
-  if (!['shipped', 'all'].includes(flags)) throw new Error('--flags is shipped or all')
+  if (!['shipped', 'preview'].includes(flags)) throw new Error('--flags is shipped or preview')
   const out = resolve(opt('--out', join(ROOT, 'e2e-run')))
   const workers = opt('--workers', process.env.E2E_WORKERS)
   const shard = opt('--shard')
@@ -98,7 +98,7 @@ async function main(argv) {
   mkdirSync(out, { recursive: true })
 
   const env = { ...process.env }
-  for (const key of Object.keys(env)) if (key.startsWith('E2E_') || key === 'TEST_ALL_FEATURES') delete env[key]
+  for (const key of Object.keys(env)) if (key.startsWith('E2E_') || key === 'TEST_PREVIEW_FEATURES' || key === 'DEV_FEATURES') delete env[key]
   const result = { flags, counts: null, failures: [], reruns: [], seeded: [] }
   let stack = null
   let ok = false
@@ -118,9 +118,9 @@ async function main(argv) {
       DATABASE_URL: stack.urls.hq, SITE_DATABASE_URL: stack.urls.site, SITE_ROOT: stack.siteRoot,
       // The stack's hq storage, where a spec that makes a record present writes its files (conversationRecords.ts).
       HQ_STORAGE_ROOT: stack.hqStorage,
-      // A spec of a path that every-flag-on retires reads this to stand aside (the seed reads it too).
-      ...(flags === 'all' ? { TEST_ALL_FEATURES: '1' } : {}),
-      EXPERIMENTAL_FAILURES_DIR: join(out, 'experimental-failures'),
+      // The seed reads it; a spec of a path that a flag at preview retires may read it to stand aside.
+      ...(flags === 'preview' ? { TEST_PREVIEW_FEATURES: '1' } : {}),
+      DEVELOPMENT_FAILURES_DIR: join(out, 'development-failures'),
     }
     const json = join(out, 'report.json')
     const main = playwrightArgs([...specs, '--project', 'chromium', '--project', 'not-secure'], { json, output: join(out, 'test-results'), workers, shard })

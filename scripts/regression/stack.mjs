@@ -130,7 +130,9 @@ export async function startStack({ dir, env = process.env, onStart = () => {} })
 
   const pairing = randomBytes(32).toString('hex')
   const relaySecret = randomBytes(32).toString('hex')
-  const base = { ...env }
+  // DEV_FEATURES blank, over a developer's hq/.env.server: a stack's hq is a development build, and its flags are the
+  // seed's alone (adr-0236).
+  const base = { ...env, DEV_FEATURES: '' }
   for (const key of ['DATABASE_URL', 'TEST_DB_NAME', 'PORT']) delete base[key]
   startApp(stack, 'relay', RELAY, ['node', '--enable-source-maps', 'dist/relay.js'], {
     ...base, RELAY_HQ_ADDRESS: stack.serverUrl, HQ_RELAY_SECRET: relaySecret, HQ_URL: stack.clientUrl, FILES_ORIGIN: '',

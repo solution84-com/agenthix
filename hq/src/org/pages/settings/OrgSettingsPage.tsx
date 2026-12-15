@@ -41,7 +41,7 @@ export function OrgSettingsPage() {
         <OrgEntryRow to="/admin/settings/risk-rules" title="Tool risk rules" line="Patterns that label a command's risk" />
       </OrgEntryGroup>
       <OrgEntryGroup title="Features">
-        <OrgEntryRow to="/admin/settings/features" title="Features" line="Try a feature in beta, or switch off one new in this release" />
+        <OrgEntryRow to="/admin/settings/features" title="Features" line="Try a feature in preview, before it is finished" />
       </OrgEntryGroup>
       <p className="mt-6 text-small text-text-muted">
         HQ itself, its sites and storage are under{' '}

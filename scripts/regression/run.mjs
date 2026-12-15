@@ -4,7 +4,7 @@
 //
 //   node scripts/regression/run.mjs                        what the change from main reaches (scripts/affected.mjs)
 //   node scripts/regression/run.mjs --affected <base>      what the change from <base> reaches
-//   node scripts/regression/run.mjs --full                 everything, the e2e and cross-app suites with every flag on too
+//   node scripts/regression/run.mjs --full                 everything, and the Preview pass when a flag is at preview
 //
 // Either one runs the migration check when a migration changed (the full one always), and the upgrade test only when
 // what it proves changed since the base (main unless --affected names another): a migration, the host service's
@@ -60,6 +60,7 @@ import { exactPattern, fromVitest, rerunVerdict, summaryLine } from './results.m
 import { HEAVY_LOCK, defaultLogs, freeMemoryPercent, heldByParent, lightSlotsInUse, markNeverIndexed, releaseLock, swapUsedMb, takeLock, waitForMemory, writeLightAllowed } from './machine.mjs'
 import { MemoryWatch, otherHeavyRun, readProcesses } from './guard.mjs'
 import { GROUPS, baseEnv, fullSelection, planSteps, selectionFromAffected } from './steps.mjs'
+import { previewFlagsIn } from '../preview-flags.mjs'
 import { LIGHT_MAX, estimates, lightAllowance, longestFirst, readCores, readDurations, schedule, slotRange, weights, writeCores, writeDurations } from './schedule.mjs'
 import { CpuMeter } from './cpu.mjs'
 import { startTestDatabase } from './testdb.mjs'
@@ -121,7 +122,7 @@ function staleImageParts() {
 
 function selection(o) {
   const changes = readChanges({ root: ROOT, base: o.base, asked: o.upgradeTest })
-  if (o.full) return fullSelection({ changes })
+  if (o.full) return fullSelection({ changes, previewPass: previewFlagsIn().length > 0 })
   const result = JSON.parse(execFileSync('node', ['scripts/affected.mjs', o.base, '--json'], { cwd: ROOT, encoding: 'utf8' }))
   return selectionFromAffected(result, { staleImageParts: staleImageParts(), changes })
 }
@@ -221,7 +222,7 @@ async function runStep(step, ctx, sized = null) {
     if (step.dbWorkers) env.TEST_DB_WORKERS = workers
   }
   // A record of its own: two suites of one app at once would clear each other's (e2e-stack.mjs keeps its own).
-  if (step.kind !== 'stack') env.EXPERIMENTAL_FAILURES_DIR = join(ctx.logs, `${step.id}.experimental-failures`)
+  if (step.kind !== 'stack') env.DEVELOPMENT_FAILURES_DIR = join(ctx.logs, `${step.id}.development-failures`)
   const json = join(ctx.logs, `${step.id}.json`)
   const cmd = step.kind === 'vitest' || step.kind === 'chain' ? [...step.cmd, ...vitestReport(json)] : step.cmd
   const cwd = join(ROOT, step.cwd)

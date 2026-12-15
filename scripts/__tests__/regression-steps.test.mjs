@@ -11,15 +11,21 @@ import { dropStatement, stackDatabaseNames, withDatabase } from '../regression/s
 const ids = (steps, group) => steps.filter((s) => (group ? s.group === group : true)).map((s) => s.id)
 const affected = (selected) => ({ selected })
 
-test('the full regression runs every suite, the end-to-end and cross-app suites twice, once with every flag on', () => {
-  const steps = planSteps(fullSelection(), { logs: '/logs' })
+test('the full regression runs every suite, and the end-to-end and cross-app suites once more as the Preview pass when a flag is at preview', () => {
+  const steps = planSteps(fullSelection({ previewPass: true }), { logs: '/logs' })
   for (const id of ['core-test', 'hq-typecheck', 'hq-test', 'ui-typecheck', 'site-integration', 'hq-integration', 'images',
-    'install-test', 'site-container', 'host-container', 'cross-app', 'cross-app-all-flags', 'e2e', 'e2e-all-flags', 'guide-capture']) {
+    'install-test', 'site-container', 'host-container', 'cross-app', 'cross-app-preview', 'e2e', 'e2e-preview', 'guide-capture']) {
     assert.ok(ids(steps).includes(id), id)
   }
-  assert.equal(steps.find((s) => s.id === 'cross-app-all-flags').env.TEST_ALL_FEATURES, '1')
-  assert.deepEqual(steps.find((s) => s.id === 'e2e-all-flags').cmd.slice(2, 4), ['--flags', 'all'])
+  assert.equal(steps.find((s) => s.id === 'cross-app-preview').env.TEST_PREVIEW_FEATURES, '1')
+  assert.deepEqual(steps.find((s) => s.id === 'e2e-preview').cmd.slice(2, 4), ['--flags', 'preview'])
   assert.ok(steps.every((s) => GROUPS.includes(s.group)))
+})
+
+test('with no flag at preview, the full regression runs the end-to-end and cross-app suites once', () => {
+  const steps = planSteps(fullSelection(), { logs: '/logs' })
+  assert.ok(ids(steps).includes('e2e') && ids(steps).includes('cross-app'))
+  assert.ok(!ids(steps).some((id) => id.endsWith('-preview')))
 })
 
 test('the full regression runs what CI proves besides the suites: the rules, the builds, the packages, the lockfiles, the workflows', () => {
@@ -105,7 +111,7 @@ test('a change to site alone runs site and its dependents, its integration and t
   assert.deepEqual(ids(steps, 'integration'), ['site-integration'])
   assert.ok(ids(steps).includes('cross-app'))
   assert.ok(!ids(steps).includes('e2e'))
-  assert.ok(!ids(steps).includes('cross-app-all-flags'))
+  assert.ok(!ids(steps).includes('cross-app-preview'))
   assert.ok(!ids(steps).includes('hq-test'))
   assert.deepEqual(ids(steps, 'docker'), [])
 })
@@ -124,7 +130,7 @@ test('changed image parts are start-tested, then the install test runs', () => {
 })
 
 test("no step inherits the caller's secrets key, flag switch or run state", () => {
-  const env = baseEnv({ PATH: '/bin', SECRETS_MASTER_KEY: 'k', TEST_ALL_FEATURES: '1', CROSSAPP_PORTS: '1,2', E2E_TASK_KEY: 'x', VITEST_MAX_WORKERS: '1', DATABASE_URL: 'u' })
+  const env = baseEnv({ PATH: '/bin', SECRETS_MASTER_KEY: 'k', TEST_PREVIEW_FEATURES: '1', DEV_FEATURES: 'cloud', CROSSAPP_PORTS: '1,2', E2E_TASK_KEY: 'x', VITEST_MAX_WORKERS: '1', DATABASE_URL: 'u' })
   assert.deepEqual(env, { PATH: '/bin', DATABASE_URL: 'u', WASP_TELEMETRY_DISABLE: '1' })
 })
 
@@ -272,9 +278,9 @@ test("an e2e run takes one shard of the suite to Playwright, and refuses a shard
 })
 
 test('an e2e run takes the spec files it is given, under hq/e2e, and refuses anything else', () => {
-  assert.deepEqual(specTargets(['--flags', 'all', '--spec', 'panelSlot.spec.ts', '--spec', 'e2e/listPanels.spec.ts:158']),
+  assert.deepEqual(specTargets(['--flags', 'preview', '--spec', 'panelSlot.spec.ts', '--spec', 'e2e/listPanels.spec.ts:158']),
     ['e2e/panelSlot.spec.ts', 'e2e/listPanels.spec.ts:158'])
-  assert.deepEqual(specTargets(['--flags', 'all']), [])
+  assert.deepEqual(specTargets(['--flags', 'preview']), [])
   for (const bad of ['../x.spec.ts', 'a.ts', '/abs.spec.ts', 'x.spec.ts;rm', '--grep']) {
     assert.throws(() => specTargets(['--spec', bad]), /--spec/, bad)
   }

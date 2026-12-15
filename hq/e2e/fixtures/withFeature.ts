@@ -1,5 +1,5 @@
 /**
- * `withFeature(flag, test => { … })` for hq's end-to-end specs (adr-0172; live preview spec section 7, *Tests*): before
+ * `withFeature(flag, test => { … })` for hq's end-to-end specs (adr-0236; live preview spec section 7, *Tests*): before
  * each test in the group the flag is switched on on the test organisation's record, through the *Features* screen's
  * own operation as the e2e administrator, and after it the switch is put back as it was. Everything outside the group
  * runs as the seed left it: as shipped (seed-e2e-users.mjs).
@@ -7,7 +7,7 @@
  * The group runs its tests one at a time, since the switch is the organisation's, and holds the flag while each runs, so
  * another file's group of the same flag waits for it (`holdFlag`). Groups nest: a test inside two holds both flags.
  *
- * For a flag at experimental, a failing test is recorded with core's experimental-failure record and marked skipped
+ * For a flag in development, a failing test is recorded with core's failures-in-development record and marked skipped
  * with a note, so the run passes; `playwright.config.ts` prints the summary when the run ends. From preview on, it
  * fails as any other. Write the group's tests with the `test` the body is given, so that applies to them.
  */
@@ -17,7 +17,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { test as base, type TestInfo } from '@playwright/test'
 import { stageOf, type FeatureFlag } from '@agenthix/core'
-import { recordExperimentalFailure } from '@agenthix/core/testing'
+import { recordDevelopmentFailure } from '@agenthix/core/testing'
 import { adminOperations } from './standInModel'
 import { SERVER_URL } from './urls'
 
@@ -81,8 +81,8 @@ function letGoOfFlag(flag: FeatureFlag): void {
   rmSync(path.join(LOCKS, flag), { recursive: true, force: true })
 }
 
-/** A test whose failure is recorded and turned into a skip: the group's tests of an experimental flag. */
-function experimentalTest(flag: FeatureFlag): Base {
+/** A test whose failure is recorded and turned into a skip: the group's tests of a flag in development. */
+function inDevelopmentTest(flag: FeatureFlag): Base {
   const guarded = (title: string, body: (args: never, info: TestInfo) => Promise<void> | void) =>
     // Playwright reads which fixtures a test needs from its first parameter's pattern, so it is spelt out here.
     base(title, async ({ page, context, request }, info) => {
@@ -90,10 +90,10 @@ function experimentalTest(flag: FeatureFlag): Base {
         await body({ page, context, request } as never, info)
       } catch (err) {
         // A skipped test keeps no trace: the page as it failed is kept in the test's output folder instead.
-        await page.screenshot({ path: info.outputPath('experimental-failure.png'), fullPage: true }).catch(() => undefined)
+        await page.screenshot({ path: info.outputPath('development-failure.png'), fullPage: true }).catch(() => undefined)
         const error = err instanceof Error ? err.message : String(err)
-        recordExperimentalFailure({ flag, test: [...info.titlePath].join(' > '), error })
-        info.skip(true, `Experimental failure (${flag}): ${error.split('\n')[0]}`)
+        recordDevelopmentFailure({ flag, test: [...info.titlePath].join(' > '), error })
+        info.skip(true, `Failure in development (${flag}): ${error.split('\n')[0]}`)
       }
     })
   // The other members (beforeEach, describe, expect…) are Playwright's own; only a test's body is guarded.
@@ -114,14 +114,14 @@ export function withFeature(flag: FeatureFlag, body: (test: Base) => void): void
       if (!held) return
       try { await switchFeature(request, flag, before) } finally { held = false; letGoOfFlag(flag) }
     })
-    body(stageOf(flag) === 'experimental' ? experimentalTest(flag) : base)
+    body(stageOf(flag) === 'development' ? inDevelopmentTest(flag) : base)
   })
 }
 
 /**
  * `withFeatureOff(flag, test => { … })`: the group's tests run with the flag switched off, whatever the run's default,
  * and the switch is put back after each. For the tests that check a feature hidden and refused while off: they protect
- * the release, so they always block, and they still hold in the full regression's run with every flag on.
+ * the release, so they always block, and they still hold in the Preview pass.
  */
 export function withFeatureOff(flag: FeatureFlag, body: (test: Base) => void): void {
   base.describe(`with the ${flag} feature off`, () => {

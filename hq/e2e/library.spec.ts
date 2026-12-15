@@ -100,7 +100,7 @@ test.describe('the Library view', () => {
       for (const way of ['New skill', 'From Agenthix', 'Upload a package', 'From a link']) await expect(page.getByRole('menuitem', { name: new RegExp(`^${way}`) })).toBeVisible()
       await page.keyboard.press('Escape')
       await expect(page.getByRole('link', { name: 'Settings' })).toBeVisible()
-      // The Marketplace's flag is at preview, off as shipped (adr-0172): no button, and its address refuses.
+      // The Marketplace's flag is in development, off as shipped (adr-0236): no button, and its address refuses.
       await expect(page.getByRole('link', { name: 'Marketplace' })).toHaveCount(0)
       await page.goto('/library/marketplace')
       await expect(page.getByTestId('marketplace-page')).toContainText('The Marketplace is not available. Nothing was changed.')

@@ -1,22 +1,21 @@
 /**
- * The feature flags (adr-0172): every feature not ready ships behind one, named once here with its stage and read by
- * every program through one rule, `isFeatureOn`. Moving a flag to another stage is a release decision made in this
- * list, never a setting on a machine. The only switch is the organisation's, stored on its record in hq and sent by hq
- * to its sites with each instruction.
+ * The feature flags (adr-0236, which supersedes adr-0172): every feature not ready ships behind one, named once here
+ * with its stage and read by every program through one rule, `isFeatureOn`. Moving a flag to another stage is a release
+ * decision made in this list, never a setting on a machine. The switch is the organisation's, stored on its record in
+ * hq and sent by hq to its sites with each instruction; in a development build only, a developer's `DEV_FEATURES`
+ * switches the flags it names on over it (`withDevFeatures`, which hq and the host service apply).
  *
  * | Stage        | Development build                       | Production                                              |
  * |--------------|-----------------------------------------|---------------------------------------------------------|
- * | experimental | off, unless a developer switches it on  | off, and cannot be switched on                          |
- * | preview      | on, unless a developer switches it off  | off                                                     |
- * | beta         | on, unless a developer switches it off  | off, unless the organisation's admin switches it on     |
- * | released     | on, unless a developer switches it off  | on, unless the organisation's admin switches it off     |
+ * | development  | off, unless a developer switches it on  | off, and cannot be switched on                          |
+ * | preview      | on, unless a developer switches it off  | off, unless the organisation's admin switches it on     |
  *
- * So in production a switch can do exactly two things: turn a beta on, or turn a released flag off. A released flag
- * lives for one minor release (`releasedIn`; `flagsOverdue` in featureFlagReleases.ts).
+ * So in production a switch can do exactly one thing: turn a preview flag on (and off again). When a feature goes
+ * live its flag is removed from this list, with the feature left on; there is no switch to turn it off.
  *
  * A development build is one whose `NODE_ENV` says `development` or `test`; anything else is production, so a
  * deployment that forgets to say fails closed. A test run is a development build in what it lets be switched, but runs
- * as shipped: with no switch, each flag is at its production value, and a feature's own tests switch it on
+ * as shipped: with no switch, each flag is at its production value (off), and a feature's own tests switch it on
  * (`withFeature`, in the `./testing` entry).
  *
  * Callers pass the environment they read (`process.env` on a server), so this module stays free of Node and of any
@@ -24,21 +23,16 @@
  */
 import { isSwitchedOnForTest } from './featureTestSwitches.js'
 
-export const FEATURE_STAGES = ['experimental', 'preview', 'beta', 'released'] as const
+export const FEATURE_STAGES = ['development', 'preview'] as const
 export type FeatureStage = (typeof FEATURE_STAGES)[number]
 
-type FlagDescription = {
+export type FeatureFlagEntry = {
   /** What the flag holds back, in words. */
   feature: string
   /** The condition for removing the flag, with the feature turned on. */
   removeWhen: string
+  stage: FeatureStage
 }
-
-export type FeatureFlagEntry = FlagDescription & (
-  | { stage: Exclude<FeatureStage, 'released'>; releasedIn?: never }
-  /** `releasedIn`: the minor release the feature went live in, as `major.minor` (`'0.2'`). */
-  | { stage: 'released'; releasedIn: string }
-)
 
 export const FEATURE_FLAGS = {
   cloud: {
@@ -47,21 +41,21 @@ export const FEATURE_FLAGS = {
       'and voice, signing in with an Agenthix account, its offers to fleet admins, the sites and HQs it runs, remote ' +
       "access to the Fleet Console, the host service's enrolment and the `agenthix cloud` commands.",
     removeWhen: "Agenthix Cloud's service is open.",
-    stage: 'preview',
+    stage: 'development',
   },
   usageBilling: {
     feature:
       'Reporting usage to Agenthix Cloud: the call id and billing profile on each call through it, billing profiles ' +
       'sent to it, and the actual cost it reports read back into the ledger.',
     removeWhen: "Agenthix Cloud's metering and billing are live.",
-    stage: 'preview',
+    stage: 'development',
   },
   marketplace: {
     feature:
       "The Library's Marketplace: its button and its own page, for finding and installing assets from a hosted " +
       'registry. Installing from an upload or a link is not behind it.',
     removeWhen: 'The hosted registry and the Marketplace page are built.',
-    stage: 'preview',
+    stage: 'development',
   },
   livePreview: {
     feature:
@@ -69,7 +63,7 @@ export const FEATURE_FLAGS = {
       "about them, the relay's app addresses, and the Fleet Console's live preview settings. Code work on branches is " +
       'not behind it.',
     removeWhen: 'The live preview is reshaped into a development environment of its own and released.',
-    stage: 'experimental',
+    stage: 'development',
   },
   voiceBridge: {
     feature:
@@ -77,7 +71,7 @@ export const FEATURE_FLAGS = {
       'can keep listening when the person has not finished. Off, the stored wait phrases and the end-of-turn rule ' +
       'of today apply.',
     removeWhen: 'The bridge has been lived with in long conversations and is released.',
-    stage: 'experimental',
+    stage: 'development',
   },
   voiceListener: {
     feature:
@@ -86,7 +80,7 @@ export const FEATURE_FLAGS = {
       'hold line — and a short recap written after each reply keeps it up to date. On, it replaces the bridge and ' +
       'the timed listening sounds; off, voice is as before.',
     removeWhen: "The owner's live trial of adaptive voice listening is done and it is released.",
-    stage: 'experimental',
+    stage: 'development',
   },
 } as const satisfies Record<string, FeatureFlagEntry>
 
@@ -98,8 +92,14 @@ export function stageOf(flag: FeatureFlag): FeatureStage {
   return FEATURE_FLAGS[flag].stage
 }
 
-/** The one setting read: `NODE_ENV`, as `wasp start`'s server, the test runner and the images set it. */
-export type FlagEnvironment = { readonly NODE_ENV?: string | undefined }
+/**
+ * The settings read: `NODE_ENV`, as `wasp start`'s server, the test runner and the images set it, and, in a
+ * development build only, `DEV_FEATURES`.
+ */
+export type FlagEnvironment = { readonly NODE_ENV?: string | undefined; readonly DEV_FEATURES?: string | undefined }
+
+/** A development build's own list of flags to switch on, comma-separated (`DEV_FEATURES=cloud,marketplace`). */
+export const DEV_FEATURES_SETTING = 'DEV_FEATURES'
 
 /** An organisation's switches: a flag switched on (true) or off (false); a flag not named keeps its stage's default. */
 export type FeatureSwitches = { readonly [F in FeatureFlag]?: boolean }
@@ -121,9 +121,32 @@ function isTestRun(env: FlagEnvironment): boolean {
   return env.NODE_ENV === 'test'
 }
 
+/**
+ * The flags a developer switched on with `DEV_FEATURES`: listed flags only, each once. Read only when `NODE_ENV` is
+ * exactly `development`: a test run runs as shipped whatever a developer's settings say, and production never reads
+ * it. It only switches on; there is no way to name a flag off.
+ */
+export function devFeatures(env: FlagEnvironment): FeatureFlag[] {
+  if (env.NODE_ENV !== 'development') return []
+  const listed = new Set<string>(FEATURE_FLAG_NAMES)
+  const named = new Set((env.DEV_FEATURES ?? '').split(',').map(name => name.trim()))
+  return [...named].filter((name): name is FeatureFlag => listed.has(name))
+}
+
+/** `DEV_FEATURES` as switches: each flag it names, on. */
+export function devFeatureSwitches(env: FlagEnvironment): FeatureSwitches {
+  return Object.fromEntries(devFeatures(env).map(flag => [flag, true])) as FeatureSwitches
+}
+
+/** The organisation's switches with `DEV_FEATURES` over them, as hq uses them and sends them to its sites. */
+export function withDevFeatures(switches: FeatureSwitches, env: FlagEnvironment): FeatureSwitches {
+  const dev = devFeatureSwitches(env)
+  return Object.keys(dev).length ? { ...switches, ...dev } : switches
+}
+
 /** Whether a flag at this stage is on with no switch: a development build's default, or production's (a test run's). */
 export function isOnByDefault(stage: FeatureStage, env: FlagEnvironment): boolean {
-  return env.NODE_ENV === 'development' ? stage !== 'experimental' : stage === 'released'
+  return env.NODE_ENV === 'development' && stage === 'preview'
 }
 
 /**
@@ -142,11 +165,7 @@ function choiceFor(switches: unknown, flag: string): boolean | undefined {
 export function isFeatureOnAt(flag: string, stage: FeatureStage, facts: FlagFacts): boolean {
   if (isTestRun(facts.env) && isSwitchedOnForTest(flag)) return true
   const choice = choiceFor(facts.switches, flag)
-  if (!isDevelopmentBuild(facts.env)) {
-    if (stage === 'beta') return choice === true
-    if (stage === 'released') return choice !== false
-    return false
-  }
+  if (!isDevelopmentBuild(facts.env)) return stage === 'preview' && choice === true
   return choice ?? isOnByDefault(stage, facts.env)
 }
 
@@ -155,11 +174,11 @@ export function isFeatureOn(flag: FeatureFlag, facts: FlagFacts): boolean {
 }
 
 /**
- * Whether a switch for a flag at this stage is offered and accepted in this build: in production, a beta's (to turn
- * it on) and a released flag's (to turn it off); in a development build, any flag's.
+ * Whether a switch for a flag at this stage is offered and accepted in this build: in production, a preview flag's
+ * only; in a development build, any flag's.
  */
 export function isSwitchableAt(stage: FeatureStage, env: FlagEnvironment): boolean {
-  return isDevelopmentBuild(env) || stage === 'beta' || stage === 'released'
+  return isDevelopmentBuild(env) || stage === 'preview'
 }
 
 export function isSwitchable(flag: FeatureFlag, env: FlagEnvironment): boolean {
@@ -175,12 +194,15 @@ export type FeatureState = {
   onByDefault: boolean
   /** Whether this build offers and accepts a switch for it. */
   switchable: boolean
-  /** Whether the production *Features* screen lists it: a beta or a released flag. */
+  /** Whether the production *Features* screen lists it: a preview flag. */
   shownInProduction: boolean
+  /** Whether `DEV_FEATURES` switched it on in this development build, over the organisation's switch. */
+  setByDevFeatures: boolean
 }
 
 /** Every flag's state at once, as hq's `getFeatures` answers it. */
 export function featureStates(facts: FlagFacts): Record<FeatureFlag, FeatureState> {
+  const dev = devFeatures(facts.env)
   return Object.fromEntries(FEATURE_FLAG_NAMES.map(flag => {
     const stage = stageOf(flag)
     const state: FeatureState = {
@@ -188,7 +210,8 @@ export function featureStates(facts: FlagFacts): Record<FeatureFlag, FeatureStat
       on: isFeatureOn(flag, facts),
       onByDefault: isOnByDefault(stage, facts.env),
       switchable: isSwitchableAt(stage, facts.env),
-      shownInProduction: stage === 'beta' || stage === 'released',
+      shownInProduction: stage === 'preview',
+      setByDevFeatures: dev.includes(flag),
     }
     return [flag, state]
   })) as Record<FeatureFlag, FeatureState>
