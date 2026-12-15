@@ -99,6 +99,11 @@
   --color-sunrise-via: #5b21b6;
   --color-sunrise-to: #9d174d;
   --color-on-sunrise: #ffffff;
+  /* A built-in task type's pill, its words and its fill: Epic purple, Initiative blue; every other type is a neutral chip */
+  --color-type-epic: #d8b4fe;
+  --color-type-epic-subtle: #3b1d5c;
+  --color-type-initiative: #7dd3fc;
+  --color-type-initiative-subtle: #0c3a54;
   /* A terminal: commands and their output, shown as a machine prints them */
   --color-terminal: #1e293b;
   --color-terminal-text: #f1f5f9;
@@ -234,6 +239,10 @@
   --color-button-danger-press: #991b1b;
   --color-cloud: #1d4ed8;
   --color-cloud-subtle: #dbeafe;
+  --color-type-epic: #7e22ce;
+  --color-type-epic-subtle: #f3e8ff;
+  --color-type-initiative: #0369a1;
+  --color-type-initiative-subtle: #e0f2fe;
   --color-sunrise-from: #2f6fed;
   --color-sunrise-via: #8b5cf6;
   --color-sunrise-to: #f472b6;

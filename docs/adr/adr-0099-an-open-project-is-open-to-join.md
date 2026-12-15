@@ -5,7 +5,7 @@ description: An open project is one anyone in the organisation may join in one s
 
 # ADR-0099: An Open Project Is Open to Join
 
-**Status:** Accepted
+**Status:** Superseded by adr-0232
 
 ## Context
 

@@ -263,12 +263,12 @@ export function TaskInToolView({ taskKey, focusWaiting, backLabel, onBack, onGon
             keyInTopBar={!onBack}
             actionsInTopBar={actionsInTopBar}
             type={place.type ? {
-              name: place.type.name, icon: place.type.icon, choices: place.typeChoices,
+              name: place.type.name, choices: place.typeChoices,
               onChoose: canChange ? id => change('The type', () => place.setType(id)) : undefined,
             } : null}
             column={place.column ? {
               name: place.column.name, choices: place.columnChoices,
-              onChoose: canChange ? id => change('The column', () => place.setColumn(id)) : undefined,
+              onChoose: canChange ? id => change('The status', () => place.setColumn(id)) : undefined,
             } : null}
             agent={!isEpicTask(task) && task.assignedAgent ? { name: task.assignedAgent.name, state: task.executionState, words: runWords } : null}
             note={isEpicTask(task) ? 'never run' : undefined}

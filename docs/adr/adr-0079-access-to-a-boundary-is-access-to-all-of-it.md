@@ -47,6 +47,9 @@ with everything in it. That includes files, knowledge, artefacts, every workspac
 folders. A workspace created while the container runs appears in it straight away. What a container
 mounts is fixed by its key and never changes.
 
+> *(Annotated 2026-12-13.)* Access to a boundary is a Member's and an Admin's. A Viewer and a Planner of a project have none of it:
+> they see its tasks (adr-0231).
+
 **The workspace access policy is removed.** There is no way left to keep agents out of one workspace of
 a project while they work in the rest. Keeping something from agents is a matter of where it lives:
 

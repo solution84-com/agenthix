@@ -7,7 +7,7 @@ import { fieldColumn, toggleColumn } from './taskListColumns'
 import type { TaskListColumn, TaskListFieldOption } from './taskListTypes'
 
 const SHOWN: { column: TaskListColumn; label: string }[] = [
-  { column: 'column', label: 'Column' },
+  { column: 'column', label: 'Status' },
   { column: 'agent', label: 'Agent' },
   { column: 'due', label: 'Due' },
   { column: 'sprint', label: 'Sprint' },

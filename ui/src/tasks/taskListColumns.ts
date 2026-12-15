@@ -1,15 +1,15 @@
 /**
- * A task list's columns (spec T2, D4): Column, Agent and Due by default; Sprint, Priority and each single-select
+ * A task list's columns (spec T2, D4): Status, Agent and Due by default; Sprint, Priority and each single-select
  * custom field can be added from Fields ▾. Pure: the order they stand in and the grid they make.
  */
 import type { TaskListColumn, TaskListFieldOption } from './taskListTypes'
 
 export const DEFAULT_COLUMNS: readonly TaskListColumn[] = ['column', 'agent', 'due']
 
-/** The fixed columns, in the order a line shows them; custom fields stand after Column. */
+/** The fixed columns, in the order a line shows them; custom fields stand after Status. */
 const FIXED: readonly TaskListColumn[] = ['column', 'sprint', 'priority', 'agent', 'due']
 
-const LABEL: Record<string, string> = { column: 'Column', agent: 'Agent', due: 'Due', sprint: 'Sprint', priority: 'Priority' }
+const LABEL: Record<string, string> = { column: 'Status', agent: 'Agent', due: 'Due', sprint: 'Sprint', priority: 'Priority' }
 
 const WIDTH: Record<string, string> = { column: '8.5rem', agent: '9.5rem', due: '6.5rem', sprint: '7.5rem', priority: '6.5rem' }
 const FIELD_WIDTH = '7.5rem'
@@ -23,7 +23,7 @@ export function columnLabel(c: TaskListColumn, fields: TaskListFieldOption[]): s
 }
 
 /**
- * The columns chosen, in the order a line shows them: Column, then the custom fields in the project's order, then
+ * The columns chosen, in the order a line shows them: Status, then the custom fields in the project's order, then
  * Sprint, Priority, Agent and Due. A field the project no longer has is left out.
  */
 export function orderedColumns(chosen: readonly TaskListColumn[], fields: TaskListFieldOption[]): TaskListColumn[] {

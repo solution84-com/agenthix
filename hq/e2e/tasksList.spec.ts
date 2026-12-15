@@ -22,7 +22,7 @@ test.describe("a project's Tasks", () => {
     await expect(cards.getByText(/Needs you|Running|Waiting|Not started/)).toHaveCount(0)
     await expect(page.getByRole('button', { name: /Sort: Rank/ })).toBeVisible()
     await page.getByRole('button', { name: /Fields/ }).click()
-    await expect(page.getByRole('menuitemcheckbox', { name: /Column/ })).toHaveAttribute('aria-checked', 'true')
+    await expect(page.getByRole('menuitemcheckbox', { name: /Status/ })).toHaveAttribute('aria-checked', 'true')
     await page.keyboard.press('Escape')
     expect(errors).toEqual([])
   })

@@ -10,7 +10,7 @@ author: leang
 
 Decisions that bind **this codebase** — hq, the Execution Site and what they share: agent runtime, workspace, tasks, connectors, and the rest of the product's own mechanism. Decisions that bind more than this codebase are recorded outside this repository.
 
-**Next number: `adr-0231`.** A number is claimed once and never reused, including by one later retired.
+**Next number: `adr-0235`.** A number is claimed once and never reused, including by one later retired.
 
 **Flat, and records never move.** A superseded record stays in the sequence — its state lives in the file, not in where it sits.
 
@@ -236,7 +236,7 @@ risk that later resolved. What changes a decision is another record.
 | [ADR-0096-s-1](adr-0096-a-conversation-belongs-to-a-place.md#decision) | ↳ Every conversation belongs to one place; its content is its person's (its Decision) | Superseded by adr-0208 |
 | [ADR-0097](adr-0097-a-board-is-a-lasting-workflow.md) | A Board Is a Lasting Workflow | Superseded by adr-0176 |
 | [ADR-0098](adr-0098-a-task-has-a-plan-apart-from-its-schedule.md) | A Task Has a Plan Apart From Its Schedule | Accepted |
-| [ADR-0099](adr-0099-an-open-project-is-open-to-join.md) | An Open Project Is Open to Join | Accepted |
+| [ADR-0099](adr-0099-an-open-project-is-open-to-join.md) | An Open Project Is Open to Join | Superseded by adr-0232 |
 | [ADR-0100](adr-0100-leaving-deactivates-erasing-is-separate.md) | Leaving Deactivates; Erasing Is Separate | Accepted |
 | [ADR-0101](adr-0101-a-run-is-bounded-by-the-person-it-is-for.md) | A Run Is Bounded by the Person It Is For | Accepted |
 | [ADR-0102](adr-0102-viewer-is-a-project-role.md) | Viewer Is a Project Role | Accepted |
@@ -375,3 +375,7 @@ risk that later resolved. What changes a decision is another record.
 | ADR-0228 | Reserved — not yet published | — |
 | [ADR-0229](adr-0229-a-space-groups-projects-and-owns-nothing.md) | ADR-0229: A Space Groups Projects and Owns Nothing; the Project Stays the Trust Boundary | Accepted |
 | [ADR-0230](adr-0230-one-panel-slot-the-panel-follows-the-place-you-chose.md) | ADR-0230: One Panel Slot; the Panel Follows the Place You Chose | Accepted |
+| [ADR-0231](adr-0231-a-project-role-opens-its-tasks-or-its-work.md) | A Project Role Opens Its Tasks or Its Work | Accepted |
+| [ADR-0232](adr-0232-an-open-project-shows-its-tasks-and-nobody-joins-by-themselves.md) | An Open Project Shows Its Tasks, and Nobody Joins by Themselves | Accepted |
+| [ADR-0233](adr-0233-a-task-has-one-parent-in-any-project-and-nothing-opens-through-it.md) | A Task Has One Parent, in Any Project, and Nothing Opens Through It | Accepted |
+| [ADR-0234](adr-0234-a-run-never-comments-a-person-shares-its-result.md) | A Run Never Comments; a Person Shares Its Result | Accepted |

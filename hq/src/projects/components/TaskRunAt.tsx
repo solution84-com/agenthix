@@ -22,9 +22,11 @@ export function startsText(at: string | Date | null | undefined, now: Date = new
  * The header's one filled button on a task that may be run (D6): Run ▾, opening Run now and Run at… a date and time.
  * Greyed, with why, where it cannot run (no agent, a Viewer).
  */
-export function TaskRunButton({ disabledWhy, busy, onRunNow, onRunAt }: {
+export function TaskRunButton({ disabledWhy, busy, wide = false, onRunNow, onRunAt }: {
   disabledWhy?: string
   busy?: boolean
+  /** As wide as what holds it. */
+  wide?: boolean
   onRunNow: () => void
   onRunAt: () => void
 }) {
@@ -32,7 +34,7 @@ export function TaskRunButton({ disabledWhy, busy, onRunNow, onRunAt }: {
   return (
     <div className="relative">
       <Button
-        aria-haspopup="menu" aria-expanded={open} disabled={!!disabledWhy || busy} title={disabledWhy}
+        aria-haspopup="menu" aria-expanded={open} disabled={!!disabledWhy || busy} title={disabledWhy} className={wide ? 'w-full justify-center' : ''}
         leadingIcon={<Play size={14} aria-hidden />} onClick={() => setOpen(o => !o)}
       >
         Run<ChevronDown size={14} aria-hidden />

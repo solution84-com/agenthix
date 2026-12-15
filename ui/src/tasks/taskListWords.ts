@@ -70,7 +70,7 @@ export const DEFAULT_SORT: Record<TaskListKind, TaskListSort> = { project: 'rank
 export type FilterKind = 'type' | 'column' | 'state' | 'epic' | 'sprint' | 'agent' | 'priority' | 'project' | 'archived' | `field:${string}`
 
 const FIXED_LABEL: Record<Exclude<FilterKind, `field:${string}`>, string> = {
-  type: 'Type', column: 'Column', state: 'Task state', epic: 'Epic', sprint: 'Sprint', agent: 'Agent', priority: 'Priority',
+  type: 'Type', column: 'Status', state: 'Task state', epic: 'Epic', sprint: 'Sprint', agent: 'Agent', priority: 'Priority',
   project: 'Project', archived: 'Archived',
 }
 
@@ -176,13 +176,14 @@ export function epicStateText(p: NonNullable<TaskListRow['progress']>): string |
 }
 
 /**
- * The quiet line under the title (T2): key · type · when it last changed; an epic's tasks after its type. While
- * planning epics (`byState`), an epic's tasks by state in place of when it changed. Your tasks leaves out when.
+ * The quiet line under the title (T2): key · when it last changed (its type is the pill before it); after its key, how
+ * many tasks are beneath one that shows its progress. While planning epics (`byState`), an epic's tasks by state in
+ * place of when it changed. Your tasks leaves out when.
  */
 export function rowLine(r: TaskListRow, now: Date, opts: { kind?: TaskListKind; byState?: boolean } = {}): string {
-  const parts: (string | null | false)[] = [r.key, r.type.name]
+  const parts: (string | null | false)[] = [r.key]
   const isEpic = r.type.kind === 'EPIC'
-  if (isEpic && r.progress) parts.push(tasks(r.progress.total))
+  if (r.progress) parts.push(tasks(r.progress.total))
   if (opts.byState && isEpic && r.progress) parts.push(epicStateText(r.progress))
   else if (opts.kind !== 'mine') parts.push(`updated ${updatedText(r.updatedAt, now)}`)
   return parts.filter(Boolean).join(' · ')

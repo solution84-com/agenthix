@@ -3,6 +3,7 @@
 #
 #   - A unit of work's spec.md, when that unit has no plan.md yet: its design is not approved.
 #   - Planning files: a roadmap, a delivery record, epics or milestones under docs/.
+#   - A throwaway prototype: a folder named __scaffold__, or a line marked as wiring one in.
 #   - Text the push adds — the added lines of its commits' diffs, and their messages — that matches a pattern of
 #     .githooks/public-text-patterns or, when a maintainer has it, of the maintainers' private pattern list at
 #     .git/info/private-patterns (never committed). Only what the push adds is read, never the history already pushed.
@@ -114,6 +115,20 @@ while read -r local_ref local_sha remote_ref remote_sha; do
     echo "pre-push: ${local_ref#refs/heads/} carries planning, which this public repository never holds:" >&2
     # shellcheck disable=SC2086
     printf '          %s\n' $planning >&2
+    status=1
+  fi
+
+  # A throwaway prototype at the pushed tip: a folder named __scaffold__, or a line wiring one in, marked SCAFFOLD-ONLY.
+  # A prototype is built on a unit's branch to try a design, and its commits are dropped before the branch is public.
+  marker="SCAFFOLD""-ONLY"
+  scaffold=$( { git ls-tree -r --name-only "$local_sha" 2>/dev/null | grep -E '(^|/)__scaffold__/'
+    git grep -l -F "$marker" "$local_sha" -- . ':!.githooks/pre-push' ':!scripts/__tests__/pre-push.test.mjs' 2>/dev/null |
+      sed "s/^$local_sha://"; } | sort -u)
+  if [ -n "$scaffold" ]; then
+    echo "pre-push: ${local_ref#refs/heads/} carries a throwaway prototype, which is never published:" >&2
+    # shellcheck disable=SC2086
+    printf '          %s\n' $scaffold >&2
+    echo "          Drop its commits first, or push to the private mirror." >&2
     status=1
   fi
 

@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ChevronDown, ChevronUp } from 'lucide-react'
 import type { TaskTypeView } from '@agenthix/core'
-import { Button, SegmentedControl, CONTROL_HEIGHT, FOCUS_RING, FIELD } from '@agenthix/ui/primitives'
+import { Button, CONTROL_HEIGHT, FOCUS_RING, FIELD } from '@agenthix/ui/primitives'
 import { ShowAttention } from '@agenthix/ui/attention'
-import { TaskTypeMark } from '@agenthix/ui/tasks'
 import { NewTaskDescription } from './NewTaskDescription'
-import { NewTaskDetails, startsInText, type NewTaskDetailsProps } from './NewTaskDetails'
+import { startsIn } from '../components/taskPlace'
+import { NewTaskDetails, type NewTaskDetailsProps } from './NewTaskDetails'
 import {
   canCreate, emptyNewTask, freshAfterCreate, withChange, type NewTaskDefaults, type NewTaskValues,
 } from './newTaskState'
@@ -32,17 +32,17 @@ export interface NewTaskFormProps extends Pick<NewTaskDetailsProps, 'agents' | '
 const PRIORITY_WORD: Record<string, string> = { HIGH: 'High', MEDIUM: 'Medium', LOW: 'Low' }
 const LABEL = 'mb-1 block text-small font-medium text-text-primary'
 
-/** The folded Details' one line on a phone: "Starts in Reported · Medium". */
+/** The folded Details' one line on a phone: "Bug · Reported · Medium". */
 function detailsSummary(v: NewTaskValues, types: TaskTypeView[], agents: NewTaskFormProps['agents']): string {
-  const where = `Starts in ${startsInText(types, v).replace(/ \(.*\)$/, '')}`
-  return [agents.find(a => a.id === v.agentId)?.name, where, PRIORITY_WORD[v.priority] ?? v.priority].filter(Boolean).join(' · ')
+  const type = types.find(t => t.id === v.typeId)
+  return [type?.name, agents.find(a => a.id === v.agentId)?.name, startsIn(type, v.columnId || null)?.name, PRIORITY_WORD[v.priority] ?? v.priority].filter(Boolean).join(' · ')
 }
 
 /**
  * New task (TK1, D11, N2), on a page shaped like the task's own: a header bar with Cancel and Create task, the page's
- * one filled button, at its right (on a phone, the form's top bar: ✕, the title and Create task); then the type,
- * picked first, the title, the description in the one Markdown editor and Create more on the left, and its Details on
- * the right. A failure opens a centred dialog with Try again and keeps what was typed.
+ * one filled button, at its right (on a phone, the form's top bar: ✕, the title and Create task); then the title,
+ * the description in the one Markdown editor and Create more on the left, and its Details on the right, the type among
+ * them, Task until another is chosen. A failure opens a centred dialog with Try again and keeps what was typed.
  */
 export function NewTaskForm({ defaults, types, agents, epics, sprints, fields, renderModel, renderWorkspace, personName, onCreate, onCreated, onCancel, blockedReason, topBarOnPhone = false }: NewTaskFormProps) {
   const [values, setValues] = useState(() => emptyNewTask(defaults, types))
@@ -65,7 +65,6 @@ export function NewTaskForm({ defaults, types, agents, epics, sprints, fields, r
   }, [typesKnown])
 
   const change = (patch: Partial<NewTaskValues>) => setValues(v => withChange(v, patch, types))
-  const open = types.filter(t => !t.archivedAt)
 
   const submit = async () => {
     if (busy || blockedReason || !canCreate(values)) return
@@ -103,15 +102,6 @@ export function NewTaskForm({ defaults, types, agents, epics, sprints, fields, r
         className="grid min-h-0 min-w-0 flex-1 content-start gap-x-6 gap-y-4 overflow-auto px-6 py-4 max-sm:px-3 lg:grid-cols-[minmax(0,1fr)_17rem] lg:grid-rows-[auto_1fr]"
       >
         <div className="flex min-w-0 flex-col gap-4 lg:col-start-1 lg:row-start-1">
-          <div>
-            <span id="nt-type" className={LABEL}>Type</span>
-            {open.length === 0
-              ? <span className={`${CONTROL_HEIGHT} inline-flex items-center text-small text-text-muted`}>…</span>
-              : <SegmentedControl
-                  labelledBy="nt-type" value={values.typeId} onChange={typeId => change({ typeId })}
-                  options={open.map(t => ({ value: t.id, label: t.name, icon: <span aria-hidden className="inline-flex"><TaskTypeMark type={t} /></span> }))}
-                />}
-          </div>
           <div>
             <label htmlFor="nt-title" className={LABEL}>Title</label>
             <input

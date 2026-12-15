@@ -68,7 +68,7 @@ describe('the list: one line per task (T2) @SC-513 @SC-517 @SC-1929', () => {
     list([row({ title: 'Fix the contact form', type: { name: 'Bug', icon: 'bug', kind: 'CUSTOM' }, column: { id: 'c2', name: 'Fixing' } }), row()])
     expect(screen.queryByRole('heading')).toBeNull()
     const [bug] = screen.getAllByRole('listitem')
-    expect(within(bug).getByRole('img', { name: 'Bug' }).getAttribute('data-icon')).toBe('bug')
+    expect(within(bug).getAllByTestId('type-pill')[0].textContent).toBe('Bug')
     // The column shows on the wide line and on the narrow one; CSS shows one. Never its task state beside it.
     expect(within(bug).getAllByText('Fixing').length).toBe(2)
     expect(within(bug).queryByText('To do')).toBeNull()
@@ -109,13 +109,13 @@ describe('the list: one line per task (T2) @SC-513 @SC-517 @SC-1929', () => {
   it('draws an epic as a line with its progress ring and its tasks', () => {
     list([row({ title: 'Launch pages', type: { name: 'Epic', icon: 'epic', kind: 'EPIC' }, agent: null, progress: { done: 3, total: 6, backlog: 0, todo: 1, inProgress: 2 } })], { byState: true })
     expect(screen.getAllByLabelText('3 of 6 done').length).toBe(2)
-    expect(screen.getByText(/Epic · 6 tasks · 2 in progress · 1 to do/)).toBeTruthy()
+    expect(screen.getByText(/6 tasks · 2 in progress · 1 to do/)).toBeTruthy()
   })
 
   it('names the chosen columns in its header, a custom field among them, and its value on each line', () => {
     const fields = [{ id: 'f1', name: 'Launch stage', options: [{ id: 'o1', name: 'Review' }] }]
     list([row({ fields: { f1: { optionId: 'o1', name: 'Review' } } })], { columns: ['column', 'field:f1', 'agent', 'due'], fields })
-    expect(within(screen.getByTestId('list-header')).getAllByText(/./).map(e => e.textContent)).toEqual(['Task', 'Column', 'Launch stage', 'Agent', 'Due'])
+    expect(within(screen.getByTestId('list-header')).getAllByText(/./).map(e => e.textContent)).toEqual(['Task', 'Status', 'Launch stage', 'Agent', 'Due'])
     expect(screen.getByText('Review')).toBeTruthy()
   })
 
@@ -213,7 +213,7 @@ describe('the header: search, filter chips, Fields and sort (T3) @SC-513 @SC-517
     const props = header()
     fireEvent.click(screen.getByRole('button', { name: 'Filter' }))
     expect(screen.getAllByRole('menuitem').map(m => m.textContent)).toEqual([
-      'Type', 'Column', 'Task state', 'Epic', 'Sprint', 'Agent', 'Priority', 'Launch stage', 'Archived',
+      'Type', 'Status', 'Task state', 'Epic', 'Sprint', 'Agent', 'Priority', 'Launch stage', 'Archived',
     ])
     fireEvent.click(screen.getByRole('menuitem', { name: 'Launch stage' }))
     fireEvent.click(screen.getByRole('menuitem', { name: 'Copy' }))
@@ -245,7 +245,7 @@ describe('the header: search, filter chips, Fields and sort (T3) @SC-513 @SC-517
   it('offers Your tasks Project first, and no Rank', () => {
     header({ kind: 'mine', sort: 'due' })
     fireEvent.click(screen.getByRole('button', { name: 'Filter' }))
-    expect(screen.getAllByRole('menuitem').map(m => m.textContent)).toEqual(['Project', 'Type', 'Column', 'Epic', 'Sprint', 'Agent', 'Priority'])
+    expect(screen.getAllByRole('menuitem').map(m => m.textContent)).toEqual(['Project', 'Type', 'Status', 'Epic', 'Sprint', 'Agent', 'Priority'])
     fireEvent.keyDown(document, { key: 'Escape' })
     fireEvent.click(screen.getByRole('button', { name: /Sort: Due date/ }))
     expect(screen.queryByRole('menuitemradio', { name: /Rank/ })).toBeNull()

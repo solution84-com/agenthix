@@ -28,7 +28,7 @@ function Group({ name, children }: { name: string; children: ReactNode }) {
 }
 
 /**
- * A task's Details (TK1), in groups: Who (its agent, the model under it), Plan (type, column, sprint, epic; the
+ * A task's Details (TK1), in groups: Who (its agent, the model under it), Plan (type, status, sprint, epic; the
  * rank is never a field: D14), When (due, and when Run at… starts it), Fields (the project's custom fields, when it
  * has any: D4) and About (priority, for, workspace; the attachments are under the description, the working files in the Files tab). An
  * epic is never run, so its agent manages it and it has no model, start time, epic or workspace; it
@@ -74,10 +74,10 @@ export function TaskFactsPanel({ detail, place, change, canChange, onRunAt }: {
             {place.typeChoices.map(c => <option key={c.id} value={c.id} disabled={!!c.disabledWhy} title={c.disabledWhy}>{c.label}</option>)}
           </NativeSelect>
         </TaskFact>
-        <TaskFact label="Column">
+        <TaskFact label="Status">
           <NativeSelect
-            size="sm" aria-label="Column" title={why} value={place.column?.id ?? ''} disabled={!canChange || !place.column}
-            onChange={e => change('The column', () => place.setColumn(e.target.value))}
+            size="sm" aria-label="Status" title={why} value={place.column?.id ?? ''} disabled={!canChange || !place.column}
+            onChange={e => change('The status', () => place.setColumn(e.target.value))}
           >
             {!place.column && <option value="">…</option>}
             {place.columnChoices.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}

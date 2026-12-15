@@ -1,5 +1,5 @@
 import { Bug, ClipboardList, Diamond, LifeBuoy, Lightbulb, type LucideIcon } from 'lucide-react'
-import { EPIC_TYPE_ICON, TASK_TYPE_ICON } from '@agenthix/core'
+import { EPIC_TYPE_ICON, TASK_TYPE_ICON, type TaskTypeKind } from '@agenthix/core'
 
 // The icons a task type may name (adr-0174): Task and Epic, built in, and the ones the designs give custom types.
 const ICONS: Record<string, LucideIcon> = {
@@ -18,9 +18,25 @@ export function taskTypeIconName(icon: string | null | undefined): string {
   return icon && Object.prototype.hasOwnProperty.call(ICONS, icon) ? icon : TASK_TYPE_ICON
 }
 
+/** A built-in type with a colour of its own, or any other. */
+export type TaskTypePillKind = TaskTypeKind | 'INITIATIVE'
+
+const PILL_COLOUR: Partial<Record<string, string>> = {
+  EPIC: 'bg-type-epic-subtle text-type-epic',
+  INITIATIVE: 'bg-type-initiative-subtle text-type-initiative',
+}
+
 /**
- * A task type's mark: its icon, named by the type. `inline` (the default) is the muted icon before a key or a title
- * on a row or a card; `tile` is the icon on a small grey square, where types are listed (Task types, a template).
+ * A task's type as a word, first on a row's or a card's quiet line: no icon to learn. Epic is purple and Initiative
+ * blue, by the built-in `kind` and never by the name, which anyone may type; every other type is a neutral chip.
+ */
+export function TaskTypePill({ name, kind }: { name: string; kind?: TaskTypePillKind | (string & {}) }) {
+  const colour = (kind && PILL_COLOUR[kind]) ?? 'bg-chip text-text-secondary'
+  return <span data-testid="type-pill" title={name} className={`max-w-[9rem] shrink-0 truncate rounded-full px-2 text-micro font-medium leading-[18px] ${colour}`}>{name}</span>
+}
+
+/**
+ * A task type's mark: its icon, named by the type. `inline` (the default) is the muted icon before a name in a list of types; `tile` is the icon on a small grey square, where types are listed (Task types, a template).
  */
 export function TaskTypeMark({ type, variant = 'inline', size = 14 }: {
   type: { name: string; icon: string }

@@ -2,7 +2,8 @@
  * A task list as hq answers it (spec T1–T5, Y1): one page of rows, the scorecards' counts and what each filter
  * offers. hq's `getTaskList` and `getMyTaskList` answer exactly this shape.
  */
-import type { ExecutionState, TaskState, TaskTypeKind } from '@agenthix/core'
+import type { ExecutionState, TaskState } from '@agenthix/core'
+import type { TaskTypePillKind } from './TaskTypeMark'
 
 /** A scorecard: a task state, Late or No agent; All is no card. Never a run state (D9). */
 export type TaskListCard = 'backlog' | 'todo' | 'inProgress' | 'done' | 'late' | 'noAgent'
@@ -17,7 +18,7 @@ export type TaskListRow = {
   state: TaskState
   /** What its agent is doing with it now (D2): its avatar's ring. */
   executionState: ExecutionState | null
-  type: { name: string; icon: string; kind: TaskTypeKind }
+  type: { name: string; icon: string; kind: TaskTypePillKind }
   /** Its column, by name only (never the task state beside it). */
   column: { id: string | null; name: string }
   project: { id: string; key: string; name: string }
@@ -33,7 +34,7 @@ export type TaskListRow = {
   fields: Record<string, { optionId: string; name: string }>
   updatedAt: string
   createdAt: string
-  /** An epic's tasks: how many, how many done, and how many in each open state. */
+  /** The tasks beneath it, where it has any (an epic's): how many, how many done, and how many in each open state. */
   progress: { done: number; total: number; backlog: number; todo: number; inProgress: number } | null
 }
 

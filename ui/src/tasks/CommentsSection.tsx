@@ -3,29 +3,11 @@ import { CircleHelp, MessageSquare } from 'lucide-react'
 import { Button } from '../primitives/Button'
 import { Tooltip } from '../primitives/Tooltip'
 import { EmptyState } from '../primitives/EmptyState'
-import { AgentAvatar } from '../sessions/SessionComponents'
 import { PersonAvatar } from '../people/PersonAvatar'
 import { MarkdownBox } from '../primitives/MarkdownBox'
 import { replyParentId, threadComments } from './commentThreads'
-import { whenText } from './taskRunLines'
+import { TaskComment, type CommentLike } from './TaskComment'
 import { FIELD, FOCUS_RING } from '../primitives/controlStyles'
-
-export interface CommentLike {
-  id: string
-  content: string
-  createdAt: string | Date
-  authorType: 'AGENT' | 'USER' | string
-  agentName?: string | null
-  agentHandle?: string | null
-  /** Who wrote a person's comment: their name, or "You" for the reader's own. */
-  userName?: string | null
-  /** The person who wrote it, for their avatar's colour. */
-  userId?: string | null
-  /** The top-level comment this one replies to; null or absent on a top-level comment. */
-  parentId?: string | null
-  /** Saved to the task from its conversation (*Save to the task*). */
-  savedFromConversation?: boolean
-}
 
 export interface CommentsSectionProps<C extends CommentLike = CommentLike> {
   /** Caller is responsible for merging persisted + live and deduping. */
@@ -57,56 +39,6 @@ export interface CommentsSectionProps<C extends CommentLike = CommentLike> {
   now?: Date
   /** The small "Comments" heading; off where a tab already names the section. */
   heading?: boolean
-}
-
-// The app's own avatars: an agent's coloured initials, a person's initial on the colour of their id.
-function Avatar({ comment, name, me }: { comment: CommentLike; name: string; me?: CommentsSectionProps['me'] }) {
-  if (comment.authorType === 'AGENT') return <span className="mt-0.5"><AgentAvatar name={name} size="sm" /></span>
-  const own = me && (comment.userId === me.userId || (!comment.userId && name === 'You'))
-  const person = own ? me : { userId: comment.userId ?? name, name }
-  return <span className="mt-0.5"><PersonAvatar person={person} src={null} size="sm" /></span>
-}
-
-function nameOf(comment: CommentLike) {
-  return comment.authorType === 'AGENT'
-    ? (comment.agentName ?? comment.agentHandle ?? 'Agent')
-    : (comment.userName ?? 'You')
-}
-
-function OneComment<C extends CommentLike>({ comment, renderContent, onReply, cannotReply, me, now }: {
-  comment: C
-  renderContent?: (comment: C) => ReactNode
-  onReply?: () => void
-  /** Why Reply is greyed; left out with no `onReply`, there is no Reply. */
-  cannotReply?: string
-  me?: CommentsSectionProps['me']
-  now: Date
-}) {
-  const name = nameOf(comment)
-  return (
-    <div id={`comment-${comment.id}`} className="flex gap-2.5" data-testid="task-comment">
-      <Avatar comment={comment} name={name} me={me} />
-      <div className="min-w-0 flex-1 space-y-0.5">
-        <div className="flex flex-wrap items-baseline gap-2">
-          <span className="text-small font-medium text-text-secondary">{name}</span>
-          {comment.authorType === 'AGENT' && <span className="text-micro text-text-muted">Agent</span>}
-          <time dateTime={new Date(comment.createdAt).toISOString()} className="text-micro text-text-muted">{whenText(comment.createdAt, now)}</time>
-        </div>
-        {comment.savedFromConversation && <p className="text-micro font-medium text-text-muted">Saved from the conversation</p>}
-        {renderContent ? renderContent(comment) : <p className="whitespace-pre-wrap text-reading text-text-primary">{comment.content}</p>}
-        {(onReply || cannotReply) && (
-          <span title={onReply ? undefined : cannotReply} className="inline-block">
-            <button
-              type="button" onClick={onReply} disabled={!onReply}
-              className="text-micro font-medium text-text-muted not-disabled:hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-40 max-sm:min-h-11 disabled:shadow-none"
-            >
-              Reply
-            </button>
-          </span>
-        )}
-      </div>
-    </div>
-  )
 }
 
 function ReplyBox({ onSend, onCancel, renderMarkdown }: {
@@ -198,10 +130,10 @@ export function CommentsSection<C extends CommentLike>({
           <EmptyState variant="inline" title="No comments yet." />
         ) : threads.map(({ comment, replies }) => (
           <div key={comment.id} className="space-y-3" data-testid="comment-thread">
-            <OneComment comment={comment} renderContent={renderContent} onReply={onReply ? reply(comment.id) : undefined} cannotReply={cannotReply} me={me} now={now} />
+            <TaskComment comment={comment} renderContent={renderContent} onReply={onReply ? reply(comment.id) : undefined} cannotReply={cannotReply} me={me} now={now} />
             {(replies.length > 0 || replyingTo === comment.id) && (
               <div className="ml-8 space-y-3 border-l border-border-subtle pl-4" data-testid="comment-replies">
-                {replies.map(r => <OneComment key={r.id} comment={r} renderContent={renderContent} onReply={onReply ? reply(r.id) : undefined} cannotReply={cannotReply} me={me} now={now} />)}
+                {replies.map(r => <TaskComment key={r.id} comment={r} renderContent={renderContent} onReply={onReply ? reply(r.id) : undefined} cannotReply={cannotReply} me={me} now={now} />)}
                 {replyingTo === comment.id && onReply && (
                   <ReplyBox onSend={content => onReply(comment.id, content)} onCancel={() => setReplyingTo(null)} renderMarkdown={renderMarkdown} />
                 )}

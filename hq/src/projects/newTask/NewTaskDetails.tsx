@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react'
-import { TASK_STATE_LABELS, type CustomFieldView, type TaskTypeView } from '@agenthix/core'
+import type { CustomFieldView, TaskTypeView } from '@agenthix/core'
 import { NativeSelect, DateField } from '@agenthix/ui/primitives'
 import { AgentPicker, TaskFact } from '@agenthix/ui/tasks'
-import { startsIn } from '../components/taskPlace'
+import { columnChoices, startsIn } from '../components/taskPlace'
 import { showsModel, showsRunFacts, type NewTaskValues } from './newTaskState'
 
 function Group({ title, children }: { title: string; children: ReactNode }) {
@@ -32,21 +32,17 @@ export interface NewTaskDetailsProps {
   renderWorkspace: () => ReactNode
 }
 
-/** "Reported (Backlog)": where the task starts, shown and not chosen (D11, N2). */
-export function startsInText(types: readonly TaskTypeView[], v: NewTaskValues): string {
-  const column = startsIn(types.find(t => t.id === v.typeId), v.columnId || null)
-  if (!column) return '…'
-  return column.name === TASK_STATE_LABELS[column.state] ? column.name : `${column.name} (${TASK_STATE_LABELS[column.state]})`
-}
-
 /**
- * The task page's Details for a task not yet made (TK1): Who, Plan, When, Fields, About. The column is shown, not
- * chosen: it starts in its type's Backlog column, or the column it was added from, at the bottom of the project's
- * order; a sprint chosen moves a Backlog task to To do once it is made (N1). An epic may have an agent, to manage it,
+ * The task page's Details for a task not yet made (TK1): Who, Plan, When, Fields, About. Its type is Task until
+ * another is chosen. Its status is any of its type's, Backlog until another is chosen or the column it was added from;
+ * it goes at the bottom of the project's order. A sprint chosen moves a Backlog task to To do once it is made (N1). An epic may have an agent, to manage it,
  * and has no model, sprint, epic, start time or workspace.
  */
 export function NewTaskDetails({ values: v, onChange, types, agents, epics, sprints, fields, renderModel, personName, renderWorkspace }: NewTaskDetailsProps) {
+  const open = types.filter(t => !t.archivedAt)
   const runs = showsRunFacts(types, v)
+  const type = types.find(t => t.id === v.typeId)
+  const statuses = columnChoices(type, null)
   return (
     <div className="space-y-4">
       <Group title="Who">
@@ -57,7 +53,18 @@ export function NewTaskDetails({ values: v, onChange, types, agents, epics, spri
       </Group>
 
       <Group title="Plan">
-        <TaskFact label="Column"><span data-testid="new-task-column">Starts in {startsInText(types, v)}</span></TaskFact>
+        <TaskFact label="Type">
+          <NativeSelect size="sm" aria-label="Type" value={v.typeId} disabled={open.length === 0} onChange={e => onChange({ typeId: e.target.value })}>
+            {open.length === 0 && <option value="">…</option>}
+            {open.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
+          </NativeSelect>
+        </TaskFact>
+        <TaskFact label="Status">
+          <NativeSelect size="sm" aria-label="Status" value={startsIn(type, v.columnId || null)?.id ?? ''} disabled={statuses.length === 0} onChange={e => onChange({ columnId: e.target.value })}>
+            {statuses.length === 0 && <option value="">…</option>}
+            {statuses.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
+          </NativeSelect>
+        </TaskFact>
         {runs && (
           <TaskFact label="Sprint">
             <NativeSelect size="sm" aria-label="Sprint" value={v.sprintId} onChange={e => onChange({ sprintId: e.target.value })}>

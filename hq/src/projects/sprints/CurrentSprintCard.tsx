@@ -21,7 +21,7 @@ function SprintTable({ tasks }: { tasks: SprintCard[] }) {
     <div role="table" aria-label="The sprint's tasks" className="mt-3 max-md:hidden">
       <div role="row" className={`${GRID} pb-1.5 text-micro font-medium text-text-muted`}>
         <span role="columnheader">Key</span><span role="columnheader">Agent</span><span role="columnheader">Task</span>
-        <span role="columnheader">Type</span><span role="columnheader">Column</span>
+        <span role="columnheader">Type</span><span role="columnheader">Status</span>
       </div>
       {tasks.map(t => (
         <Link key={t.id} role="row" to={taskPath(t.key)} className={`${GRID} min-h-11 border-t border-border-subtle hover:bg-surface-hover active:bg-surface-pressed ${FOCUS_RING_INSET}`}>

@@ -104,9 +104,9 @@ describe('Now, one block by state', () => {
 
 describe('the header', () => {
   const typeChoices = [
-    { id: 'task', label: 'Task', icon: 'task', current: false },
-    { id: 'bug', label: 'Bug', icon: 'bug', current: true },
-    { id: 'epic', label: 'Epic', icon: 'epic', current: false, hint: EPIC_HAS_RUNS, disabledWhy: EPIC_HAS_RUNS },
+    { id: 'task', label: 'Task', current: false },
+    { id: 'bug', label: 'Bug', current: true },
+    { id: 'epic', label: 'Epic', current: false, hint: EPIC_HAS_RUNS, disabledWhy: EPIC_HAS_RUNS },
   ]
   const columnChoices = [
     { id: 'rep', label: 'Reported', current: false }, { id: 'tri', label: 'Triaged', current: true }, { id: 'fix', label: 'Fixing', current: false },
@@ -115,7 +115,7 @@ describe('the header', () => {
   it('shows the key, the type and the column by name, the agent and the run in words, and its buttons', () => {
     render(
       <TaskHeader
-        taskKey="WEB-14" type={{ name: 'Bug', icon: 'bug', choices: typeChoices, onChoose: vi.fn() }}
+        taskKey="WEB-14" type={{ name: 'Bug', choices: typeChoices, onChoose: vi.fn() }}
         column={{ name: 'Triaged', choices: columnChoices, onChoose: vi.fn() }}
         agent={{ name: 'Writer', state: 'NOT_STARTED', words: 'Not started' }}
         talk={<button>Talk about this task</button>} primary={<button>Run</button>} menu={<button>More actions</button>}
@@ -133,8 +133,8 @@ describe('the header', () => {
   it('opens the type’s columns from the column chip, and moves the task to the one chosen', () => {
     const onChoose = vi.fn()
     render(<TaskHeader taskKey="WEB-14" column={{ name: 'Triaged', choices: columnChoices, onChoose }} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Column: Triaged' }))
-    const menu = within(screen.getByRole('menu', { name: 'Column' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Status: Triaged' }))
+    const menu = within(screen.getByRole('menu', { name: 'Status' }))
     expect(menu.getAllByRole('menuitemradio').map(i => [i.textContent, i.getAttribute('aria-checked')])).toEqual([
       ['Reported', 'false'], ['Triaged', 'true'], ['Fixing', 'false'],
     ])
@@ -145,7 +145,7 @@ describe('the header', () => {
 
   it('greys Epic in the type chip on a task that has runs, with why', () => {
     const onChoose = vi.fn()
-    render(<TaskHeader taskKey="WEB-14" type={{ name: 'Bug', icon: 'bug', choices: typeChoices, onChoose }} />)
+    render(<TaskHeader taskKey="WEB-14" type={{ name: 'Bug', choices: typeChoices, onChoose }} />)
     fireEvent.click(screen.getByRole('button', { name: 'Type: Bug' }))
     const epic = screen.getByRole('menuitemradio', { name: /Epic/ }) as HTMLButtonElement
     expect(epic.disabled).toBe(true)
@@ -155,7 +155,7 @@ describe('the header', () => {
   })
 
   it('draws the chips as words where the person may not change them, and an epic as never run', () => {
-    render(<TaskHeader taskKey="WEB-20" type={{ name: 'Epic', icon: 'epic', choices: [] }} column={{ name: 'In progress', choices: [] }} note="never run" />)
+    render(<TaskHeader taskKey="WEB-20" type={{ name: 'Epic', choices: [] }} column={{ name: 'In progress', choices: [] }} note="never run" />)
     expect(screen.queryAllByRole('button')).toHaveLength(0)
     expect(screen.getByTestId('task-column').textContent).toBe('In progress')
     expect(screen.getByText('never run')).toBeTruthy()

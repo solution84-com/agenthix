@@ -3,7 +3,7 @@ import type { TaskTypeView } from '@agenthix/core'
 export interface NewTaskValues {
   /** One of the project's types; '' until they are read, then Task. */
   typeId: string
-  /** The column it was added from (N2); '' starts it in its type's Backlog column. */
+  /** The column it starts in: the one it was added from (N2) or one chosen; '' is its type's Backlog column. */
   columnId: string
   title: string
   description: string

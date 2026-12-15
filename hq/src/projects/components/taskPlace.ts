@@ -1,5 +1,5 @@
 /**
- * A task's place on its page (D10, D12, D14): the choices its header's Type and Column chips offer, and the tasks
+ * A task's place on its page (D10, D12, D14): the choices its header's Type and Status chips offer, and the tasks
  * Move to top and Move to bottom place it beside. Pure, so the rules are tested without a server.
  */
 import { TASK_STATE_LABELS, defaultColumnFor, type TaskState, type TaskTypeView, type TypeColumnFields } from '@agenthix/core'
@@ -8,8 +8,6 @@ import { TASK_STATE_LABELS, defaultColumnFor, type TaskState, type TaskTypeView,
 export interface PlaceChoice {
   id: string
   label: string
-  /** A type's icon, drawn before its name. */
-  icon?: string
   /** A line under the label: where the task lands, or what becomes of its agent. */
   hint?: string
   /** Known in advance not to work: the row is greyed, and this says why. */
@@ -52,7 +50,7 @@ export function typeChoices(types: readonly TaskTypeView[], task: TypeChoiceTask
       const hint = disabledWhy ?? (!current && epic
         ? (task.agentName ? `${task.agentName} stays, to manage it; an epic never runs` : 'An epic is never run')
         : lands)
-      return { id: t.id, label: t.name, icon: t.icon, hint, disabledWhy, current }
+      return { id: t.id, label: t.name, hint, disabledWhy, current }
     })
 }
 

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/** New task (TK1, D11, D12, N2): pick a type, start in Backlog or the column it was added from, a focused form. */
+/** New task (TK1, D11, D12, N2): pick a type, start in Backlog, the column it was added from or any other of the type's, a focused form. */
 import React from 'react'
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, cleanup, within } from '@testing-library/react'
@@ -42,13 +42,15 @@ function setup(over: Partial<NewTaskFormProps> = {}) {
 
 const type_ = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } })
 const details = () => within(screen.getByRole('complementary', { name: 'Details' }))
+const status = () => details().getByLabelText('Status') as HTMLSelectElement
+const statusNow = () => status().selectedOptions[0].textContent
 
 describe('the new task page', () => {
-  it('has Column, Sprint (None) and Epic under Plan, and a Fields group with the project’s fields, each —', () => {
+  it('has Type, Status, Sprint (None) and Epic under Plan, and a Fields group with the project’s fields, each —', () => {
     const props = setup()
     const plan = within(screen.getByRole('region', { name: 'Plan' }))
     expect((plan.getByLabelText('Sprint') as HTMLSelectElement).value).toBe('')
-    expect(plan.getAllByRole('option').map(o => o.textContent).slice(0, 3)).toEqual(['None', 'Sprint 1 (current)', 'Sprint 2'])
+    expect([...(plan.getByLabelText('Sprint') as HTMLSelectElement).options].map(o => o.textContent)).toEqual(['None', 'Sprint 1 (current)', 'Sprint 2'])
     const fields = within(screen.getByRole('region', { name: 'Fields' }))
     expect((fields.getByLabelText('Severity') as HTMLSelectElement).value).toBe('')
     expect(fields.getByRole('option', { name: '—' })).toBeTruthy()
@@ -62,26 +64,38 @@ describe('the new task page', () => {
   it('leaves the sprint off an epic', () => {
     setup()
     type_('Sprint', 's1')
-    fireEvent.click(screen.getByRole('radio', { name: 'Epic' }))
+    type_('Type', 'epic')
     expect(details().queryByLabelText('Sprint')).toBeNull()
   })
 
-  it('picks Task first, and shows the column it starts in, not chosen: its type’s Backlog column', () => {
+  it('picks Task first, and starts in its type’s Backlog column', () => {
     setup()
-    const picker = within(screen.getByRole('radiogroup', { name: 'Type' }))
-    expect(picker.getAllByRole('radio').map(r => [r.textContent, r.getAttribute('aria-checked')])).toEqual([
-      ['Task', 'true'], ['Bug', 'false'], ['Epic', 'false'],
-    ])
-    expect(details().getByTestId('new-task-column').textContent).toBe('Starts in Backlog')
-    fireEvent.click(picker.getByRole('radio', { name: 'Bug' }))
-    expect(details().getByTestId('new-task-column').textContent).toBe('Starts in Reported (Backlog)')
-    expect(details().queryByLabelText('Column')).toBeNull()
+    const picker = details().getByLabelText('Type') as HTMLSelectElement
+    expect([...picker.options].map(o => o.textContent)).toEqual(['Task', 'Bug', 'Epic'])
+    expect(picker.value).toBe('task')
+    expect(statusNow()).toBe('Backlog')
+    type_('Type', 'bug')
+    expect(statusNow()).toBe('Reported')
+  })
+
+  it('starts in any status of its type, and back in Backlog when the type changes', async () => {
+    const p = setup()
+    type_('Type', 'bug')
+    expect([...status().options].map(o => o.textContent)).toEqual(['Reported', 'Triaged', 'Fixing', 'Verified'])
+    type_('Status', 'bug-2')
+    expect(statusNow()).toBe('Fixing')
+    expect(screen.getByRole('button', { name: /^Details/ }).textContent).toContain('Bug · Fixing · Medium')
+    type_('Title', 'Ship it')
+    fireEvent.click(screen.getByRole('button', { name: 'Create task' }))
+    await waitFor(() => expect(p.onCreate).toHaveBeenCalledWith(expect.objectContaining({ typeId: 'bug', columnId: 'bug-2' })))
+    type_('Type', 'task')
+    expect(statusNow()).toBe('Backlog')
   })
 
   it('starts in the column it was added from (N2)', () => {
     setup({ defaults: { columnId: 'bug-2' } })
-    expect(screen.getByRole('radio', { name: 'Bug' }).getAttribute('aria-checked')).toBe('true')
-    expect(details().getByTestId('new-task-column').textContent).toBe('Starts in Fixing (In progress)')
+    expect((details().getByLabelText('Type') as HTMLSelectElement).value).toBe('bug')
+    expect(statusNow()).toBe('Fixing')
   })
 
   it('keeps the agent on an epic, to manage it, and leaves out what an epic never has (D12)', () => {
@@ -90,7 +104,7 @@ describe('the new task page', () => {
     fireEvent.click(screen.getByRole('menuitemradio', { name: /Dana/ }))
     expect(screen.getByText('model picker')).toBeTruthy()
     expect(details().getByLabelText('Starts')).toBeTruthy()
-    fireEvent.click(screen.getByRole('radio', { name: 'Epic' }))
+    type_('Type', 'epic')
     expect(screen.queryByText('model picker')).toBeNull()
     expect(details().queryByLabelText('Starts')).toBeNull()
     expect(details().queryByLabelText('Epic')).toBeNull()
@@ -106,7 +120,7 @@ describe('the new task page', () => {
 
   it('makes the task of the type picked, and opens it when Create more is off', async () => {
     const p = setup()
-    fireEvent.click(screen.getByRole('radio', { name: 'Bug' }))
+    type_('Type', 'bug')
     type_('Title', 'Ship it')
     fireEvent.click(screen.getByRole('button', { name: 'Create task' }))
     await waitFor(() => expect(p.onCreated).toHaveBeenCalledWith({ number: 9 }))

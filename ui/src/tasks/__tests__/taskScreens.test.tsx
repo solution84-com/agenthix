@@ -33,6 +33,14 @@ const list = (rows: TaskListRow[], extra: Partial<Parameters<typeof TasksList>[0
   <TasksList rows={rows} kind="project" now={new Date(2026, 10, 6)} onOpen={() => {}} emptyText="No tasks yet." {...extra} />,
 )
 
+describe('a line of a type with a colour', () => {
+  it('shows it in its pill, and its progress whatever its type', () => {
+    list([row({ type: { name: 'Initiative', icon: 'task', kind: 'INITIATIVE' }, progress: { done: 2, total: 6, backlog: 0, todo: 4, inProgress: 0 } })])
+    expect(screen.getAllByTestId('type-pill').every(p => p.className.includes('text-type-initiative'))).toBe(true)
+    expect(screen.getAllByRole('img', { name: '2 of 6 done' }).length).toBeGreaterThan(0)
+  })
+})
+
 describe('the controls', () => {
   it('draws the search box in a block label, so the spacing given to it applies, at the toolbar height', () => {
     render(<SearchField label="Search tasks" value="" onChange={() => {}} className="mt-3" />)

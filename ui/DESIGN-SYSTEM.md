@@ -51,7 +51,9 @@ Single source of truth: [`ui/src/theme/tokens.css`](src/theme/tokens.css). It de
   Console's give its slate gradient primary and quiet outline secondary and danger. The rings are inset, so they take
   no room
 - Shared by every portal — the state colours; Cloud's badge (`--color-cloud`, `--color-cloud-subtle`) and sunrise
-  (`--color-sunrise-from` / `-via` / `-to`, `--color-on-sunrise`); a terminal (`--color-terminal`,
+  (`--color-sunrise-from` / `-via` / `-to`, `--color-on-sunrise`); a built-in task type's pill, its words and its fill at
+  4.5:1 or more (`--color-type-epic` purple, `--color-type-initiative` blue, each with `-subtle`; every other type is a
+  neutral `chip`); a terminal (`--color-terminal`,
   `--color-terminal-text`)
 
 ### Surfaces: what sits on which
@@ -435,7 +437,10 @@ Current contents of `@agenthix/ui` (canonical; hq consumes them):
 - `TaskTypeMark` (`taskTypeIconName`, `TASK_TYPE_ICON_NAMES`): a task type's icon, named by the type — Task a clipboard
   with a list, Epic a diamond, and the custom icons `bug`, `feature`, `support`; a name it does not know is drawn as
   Task. `inline` before a key or title, `tile` (a 24 px grey square) where types are listed
-- `AgentPicker`, `CommentsSection` (its boxes are `MarkdownBox`), `TaskMetaSidebar`
+- `TaskTypePill`: a task's type as a word, first on a row's or a card's quiet line. Its colour follows the built-in type
+  (`kind`), never the name, which anyone may type: Epic purple, Initiative blue, every other type neutral
+- `AgentPicker`, `CommentsSection` (its boxes are `MarkdownBox`) and the `TaskComment` it draws each comment with,
+  `TaskMetaSidebar`
 - `TaskFilterBar` (with `EMPTY_TASK_FILTER`, `isFilterActive`, `applyTaskFilters`)
 - The task lists (a project's Tasks and Your tasks): `TasksListHeading` (a list page's title, a line under it and its
   actions, as Members draws it), `TasksScorecards` (by task state, Backlog first, then Late and No agent; never a run
@@ -467,7 +472,7 @@ Current contents of `@agenthix/ui` (canonical; hq consumes them):
   - `BoardColumnsView` — the columns in one of three layouts by width: `KanbanColumns` (dnd-kit, side by side), `StackedColumns` (groups, Done folded), `ChipColumns` (a phone, one column at a time); `ColumnHeader`, `BoardCardView`, `ShowAlsoChoices`; `ColumnMenu` (every column's ⋯: starts work, the Backlog's Show also… and Hide, Done's Show or Hide) with `useBacklogFold` (the Backlog folded away, remembered per board in the browser)
   - `RoundLineBar` — one line above the columns of a board whose project throttles: the round in progress, or the next
   - Pure rules in `cardState.ts` and `columnsModel.ts`
-- **The Timeline's presenters** (`ui/src/timeline/`, adr-0098): `Timeline` with `TimelineToolbar`, `TimelineRows`, `TaskBar` (a task's plan as its bar, ▶ its start, its runs as slices; dragging changes only the plan) and `TimelineAgenda` (the narrow and phone view); pure rules in `layout.ts` (the chart's range, its width and scroll position), `rows.ts` and `agenda.ts`
+- **The Timeline's presenters** (`ui/src/timeline/`, adr-0098): `Timeline` with `TimelineToolbar`, `TimelineRows`, `TaskBar` (a task's plan as its bar, ▶ its start, its runs as slices; dragging changes only the plan) and `TimelineAgenda` (the narrow and phone view); optional `markers` (dated lines down the chart, labelled above it), `dashedToday`, `openOn` (days to open on instead of today), `shows`, `lanesLabel` and per-bar `bars` options (words, which bars drag, a finish-by day whose slip is hatched, words after the bar) let another screen reuse it without changing the project's; pure rules in `layout.ts` (the chart's range, its width and scroll position), `rows.ts` and `agenda.ts`
 
 **`ui/src/files/`** (`@agenthix/ui/files`, adr-0155) — the renderer boundary:
 - `FileFrame` — the frame around every file shown: the one header, the facts line, and every state in words (`frameStates.ts`); opened or embedded (a card for a kind whose renderer does not embed). Takes hq's open answer and callbacks

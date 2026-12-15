@@ -79,6 +79,28 @@ test('planning files at the pushed tip are refused', (t) => {
   }
 })
 
+test('a throwaway prototype at the pushed tip is refused, by its folder or its wiring line', (t) => {
+  const marker = ['SCAFFOLD', 'ONLY'].join('-')
+  for (const files of [
+    { 'hq/src/planning/__scaffold__/Page.tsx': 'export {}\n' },
+    { 'hq/main.wasp.ts': `import { x } from "./x"; // ${marker}\n` },
+  ]) {
+    const work = repo(t)
+    commit(work, files)
+    const r = push(work)
+    assert.notEqual(r.code, 0, Object.keys(files)[0])
+    assert.match(r.out, /carries a throwaway prototype/)
+    assert.equal(push(work, 'private', 'HEAD').code, 0)
+  }
+})
+
+test('a prototype removed before the push passes', (t) => {
+  const work = repo(t)
+  commit(work, { 'hq/src/planning/__scaffold__/Page.tsx': 'export {}\n' })
+  commit(work, { 'hq/src/planning/__scaffold__/Page.tsx': null })
+  assert.equal(push(work).code, 0)
+})
+
 test('a push to the remote named private is never checked', (t) => {
   const work = repo(t)
   commit(work, { 'docs/roadmap.md': 'see planning#12\n' })

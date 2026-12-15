@@ -20,7 +20,7 @@ export const freshProgress = (): NewTaskProgress => ({ taskId: null, number: 0, 
 
 /**
  * The arguments of the task's making: what the server's create takes, the rest is applied to the made task. Its type,
- * and the column it was added from; with no column it starts in its type's Backlog column, at the bottom of the
+ * and the column it was added from or chosen; with no column it starts in its type's Backlog column, at the bottom of the
  * project's order (D11, D14, N2).
  */
 export function createArgs(projectId: string, v: NewTaskValues, workspaceId: string | null): Record<string, unknown> {

@@ -30,7 +30,7 @@ describe('a board card, layout C', () => {
   it('shows its type before the key on a board that mixes types, and its assignee with the run as the ring', () => {
     render(<ViewCard card={card({ agent: { id: 'w', name: 'Writer' }, executionState: 'RUNNING' })} showType onOpen={() => {}} menu={[]} />)
     const c = screen.getByTestId('board-card')
-    expect(within(c).getByRole('img', { name: 'Bug' })).toBeTruthy()
+    expect(within(c).getByText('Bug')).toBeTruthy()
     expect(within(c).getByRole('img', { name: 'Writer · Running' })).toBeTruthy()
     expect(c.querySelector('[data-testid="run-ring"]')).not.toBeNull()
   })
@@ -45,6 +45,7 @@ describe('a board card, layout C', () => {
   it('shows an epic\'s progress', () => {
     render(<ViewCard card={card({ type: { id: 'e', name: 'Epic', icon: 'epic', kind: 'EPIC' }, epicProgress: { done: 3, total: 6 } })} showType onOpen={() => {}} menu={[]} />)
     expect(screen.getByTestId('board-card').textContent).toContain('3 / 6')
+    expect(screen.getByTestId('type-pill').className).toContain('text-type-epic')
   })
 })
 

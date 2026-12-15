@@ -85,15 +85,18 @@ const row = (patch: Partial<TaskListRow>): TaskListRow => ({
 })
 
 describe('a line (T2)', () => {
-  it('a task: key · type · when it changed; Your tasks leaves out when', () => {
-    expect(rowLine(row({ type: { name: 'Bug', icon: 'bug', kind: 'CUSTOM' } }), now)).toBe('WEB-2 · Bug · updated 12 min ago')
-    expect(rowLine(row({}), now, { kind: 'mine' })).toBe('WEB-2 · Task')
+  it('a task: key · when it changed; Your tasks leaves out when', () => {
+    expect(rowLine(row({ type: { name: 'Bug', icon: 'bug', kind: 'CUSTOM' } }), now)).toBe('WEB-2 · updated 12 min ago')
+    expect(rowLine(row({}), now, { kind: 'mine' })).toBe('WEB-2')
+  })
+  it('a task of any type that shows progress: how many tasks are beneath it', () => {
+    expect(rowLine(row({ progress: { done: 1, total: 6, backlog: 0, todo: 3, inProgress: 2 } }), now)).toBe('WEB-2 · 6 tasks · updated 12 min ago')
   })
 
   it('an epic: its tasks, and while planning them by state', () => {
     const epic = row({ key: 'WEB-20', type: { name: 'Epic', icon: 'epic', kind: 'EPIC' }, progress: { done: 3, total: 6, backlog: 0, todo: 1, inProgress: 2 } })
-    expect(rowLine(epic, now)).toBe('WEB-20 · Epic · 6 tasks · updated 12 min ago')
-    expect(rowLine(epic, now, { byState: true })).toBe('WEB-20 · Epic · 6 tasks · 2 in progress · 1 to do')
+    expect(rowLine(epic, now)).toBe('WEB-20 · 6 tasks · updated 12 min ago')
+    expect(rowLine(epic, now, { byState: true })).toBe('WEB-20 · 6 tasks · 2 in progress · 1 to do')
     expect(epicStateText({ done: 0, total: 3, backlog: 3, todo: 0, inProgress: 0 })).toBe('all in Backlog')
   })
 

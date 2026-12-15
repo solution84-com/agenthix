@@ -13,14 +13,14 @@ export interface TaskHeaderPlace {
 }
 
 /**
- * A task page's header (TK1), kept in view: its key, its type and its column (by name only, each a chip that sets
+ * A task page's header (TK1), kept in view: its key, its type and its status (by name only, each a chip that sets
  * it), its agent with the run's ring and the run in words (D18); then Talk about this task, the one filled button for
  * the state, and ⋯. An epic says it is never run where a task has its agent. On a phone the key is the top bar's
  * title and the actions are behind its ⋯ (`actionsInTopBar`), so the row holds the two chips.
  */
 export function TaskHeader({ taskKey, type, column, agent, note, talk, primary, menu, keyInTopBar = false, actionsInTopBar = false, loading = false }: {
   taskKey: string
-  type?: (TaskHeaderPlace & { icon: string }) | null
+  type?: TaskHeaderPlace | null
   column?: TaskHeaderPlace | null
   /** The assigned agent, its run as the ring, and the words beside it: "Not started", "Running · 1 min". */
   agent?: { name: string; state?: ExecutionState | null; words: string } | null
@@ -43,8 +43,8 @@ export function TaskHeader({ taskKey, type, column, agent, note, talk, primary, 
       className={`sticky top-0 z-10 flex min-h-[52px] flex-wrap items-center gap-2 border-b border-border-subtle bg-surface-1 px-6 py-2 max-sm:flex-nowrap max-sm:px-3 ${keyInTopBar && loading ? 'max-lg:hidden' : ''}`}
     >
       <span className={`shrink-0 text-small font-medium text-text-muted ${keyInTopBar ? 'max-lg:hidden' : ''}`}>{taskKey}</span>
-      {type && <TaskHeaderChip label="Type" name={type.name} icon={type.icon} choices={type.choices} onChoose={type.onChoose} testId="task-type" />}
-      {column && <TaskHeaderChip label="Column" name={column.name} choices={column.choices} onChoose={column.onChoose} testId="task-column" />}
+      {type && <TaskHeaderChip label="Type" name={type.name} choices={type.choices} onChoose={type.onChoose} testId="task-type" />}
+      {column && <TaskHeaderChip label="Status" name={column.name} choices={column.choices} onChoose={column.onChoose} testId="task-column" />}
       {agent && (
         <span className="flex min-w-0 items-center gap-1.5 text-small text-text-secondary max-lg:hidden">
           <RunAvatar name={agent.name} state={agent.state}><AgentAvatar name={agent.name} size="sm" /></RunAvatar>

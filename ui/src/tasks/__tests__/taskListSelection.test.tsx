@@ -87,7 +87,7 @@ describe('Fields ▾', () => {
     fireEvent.click(screen.getByRole('button', { name: /Fields/ }))
     const items = screen.getAllByRole('menuitemcheckbox')
     expect(items.map(i => [i.textContent, i.getAttribute('aria-checked')])).toEqual([
-      ['Column', 'true'], ['Agent', 'true'], ['Due', 'true'], ['Sprint', 'false'], ['Priority', 'false'], ['Audiencesingle select', 'false'],
+      ['Status', 'true'], ['Agent', 'true'], ['Due', 'true'], ['Sprint', 'false'], ['Priority', 'false'], ['Audiencesingle select', 'false'],
     ])
     fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Agent' }))
     expect(onColumns).toHaveBeenCalledWith(['column', 'due'])

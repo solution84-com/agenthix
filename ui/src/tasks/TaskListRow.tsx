@@ -2,7 +2,7 @@ import { useRef, type CSSProperties, type ReactNode } from 'react'
 import { Check, Folder, GripVertical } from 'lucide-react'
 import { FOCUS_RING } from '../primitives/controlStyles'
 import { ProgressRing } from './TaskMarks'
-import { TaskTypeMark } from './TaskTypeMark'
+import { TaskTypePill } from './TaskTypeMark'
 import { AgentMark, ColumnChip, DueMark, EpicFact, PriorityMark, TaskSprintTag } from './TaskListCells'
 import { rowLine } from './taskListWords'
 import { fieldIdOf } from './taskListColumns'
@@ -70,9 +70,9 @@ function TickBox({ selection, label }: { selection: RowSelection; label: string 
 }
 
 /**
- * One task on a list (T2): its type's mark and title, then under it the priority, epic and sprint and the quiet line
- * (key · type · when it changed). On a wide list each chosen column stands beside it (Column by name, the agent with
- * the run as its ring, Due); narrower, the column, the agent's avatar and the date go on line 2. No run words and no
+ * One task on a list (T2): its title, then under it its type as a word, the priority, epic and sprint and the quiet
+ * line (key · when it changed). On a wide list each chosen column stands beside it (Status by name, the agent with
+ * the run as its ring, Due); narrower, the status, the agent's avatar and the date go on line 2. No run words and no
  * run buttons: what an agent is doing is the ring (D18), and running is on a board or a task (D6). The title is the
  * button that opens the task, stretched over the line; while lines are ticked, it ticks this one instead.
  */
@@ -93,7 +93,7 @@ export function TaskListRow(props: TaskListRowProps) {
   const isEpic = row.type.kind === 'EPIC'
   const marks: ReactNode = (
     <>
-      {isEpic && row.progress && <ProgressRing done={row.progress.done} total={row.progress.total} />}
+      {row.progress && <ProgressRing done={row.progress.done} total={row.progress.total} />}
       {!isEpic && kind !== 'mine' && <PriorityMark priority={row.priority} />}
       {row.epic && !isEpic && !props.underEpic && <EpicFact title={row.epic.title} />}
       {row.sprint && <TaskSprintTag name={row.sprint.name} />}
@@ -128,24 +128,23 @@ export function TaskListRow(props: TaskListRowProps) {
       >
         {showBox && selection && <TickBox selection={selection} label={row.title} />}
         <div className="min-w-0">
-          <div className="flex min-w-0 items-center gap-2">
-            <TaskTypeMark type={row.type} />
-            <button
-              type="button" onClick={open} aria-pressed={selection?.selecting ? selection.selected : undefined}
-              className="min-w-0 truncate text-left text-body font-medium text-text-primary focus-visible:outline-none after:absolute after:inset-0 after:rounded-md focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-accent"
-            >
-              {row.title}
-            </button>
-          </div>
-          {/* Wide: the marks and the quiet line. Narrow: the column, the agent and the date. */}
-          <div className="mt-0.5 hidden min-w-0 items-center gap-1.5 pl-[22px] text-micro text-text-muted @2xl:flex">
+          <button
+            type="button" onClick={open} aria-pressed={selection?.selecting ? selection.selected : undefined}
+            className="block max-w-full truncate text-left text-body font-medium text-text-primary focus-visible:outline-none after:absolute after:inset-0 after:rounded-md focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-accent"
+          >
+            {row.title}
+          </button>
+          {/* Its type first. Wide: then the marks and the quiet line. Narrow: the status, the agent and the date. */}
+          <div className="mt-0.5 hidden min-w-0 items-center gap-1.5 text-micro text-text-muted @2xl:flex">
+            <TaskTypePill name={row.type.name} kind={row.type.kind} />
             {kind === 'mine' && <span data-testid="row-project" className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap font-medium text-text-secondary"><Folder size={12} aria-hidden />{row.project.name}</span>}
             {marks}
             <span className="min-w-0 truncate">{rowLine(row, now, { kind, byState: props.byState })}</span>
           </div>
-          <div data-testid="line-narrow" className="mt-1 flex min-w-0 items-center gap-2 pl-[22px] @2xl:hidden">
+          <div data-testid="line-narrow" className="mt-1 flex min-w-0 items-center gap-2 @2xl:hidden">
+            <TaskTypePill name={row.type.name} kind={row.type.kind} />
             {kind === 'mine' && <span data-testid="row-project-narrow" className="inline-flex min-w-0 shrink-0 items-center gap-1 text-micro font-medium text-text-secondary"><Folder size={12} aria-hidden className="shrink-0" /><span className="truncate">{row.project.name}</span></span>}
-            {isEpic && row.progress && <ProgressRing done={row.progress.done} total={row.progress.total} />}
+            {row.progress && <ProgressRing done={row.progress.done} total={row.progress.total} />}
             <ColumnChip name={row.column.name} />
             {row.agent && <AgentMark row={row} withName={false} onOpenRun={props.onOpenRun} />}
             <DueMark row={row} now={now} dash={false} />

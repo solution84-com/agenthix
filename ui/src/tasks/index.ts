@@ -2,12 +2,15 @@ export { AgentPicker } from './AgentPicker'
 export type { AgentPickerOption, AgentPickerProps } from './AgentPicker'
 
 export { CommentsSection } from './CommentsSection'
-export type { CommentLike, CommentsSectionProps } from './CommentsSection'
+export type { CommentsSectionProps } from './CommentsSection'
+export { TaskComment } from './TaskComment'
+export type { CommentLike, CommentReader } from './TaskComment'
 
 export { RunStateBadge } from './RunStateBadge'
 export { RunAvatar, runAvatarWords } from './RunAvatar'
 export type { RunAvatarSize } from './RunAvatar'
-export { TaskTypeMark, taskTypeIconName, TASK_TYPE_ICON_NAMES } from './TaskTypeMark'
+export { TaskTypeMark, TaskTypePill, taskTypeIconName, TASK_TYPE_ICON_NAMES } from './TaskTypeMark'
+export type { TaskTypePillKind } from './TaskTypeMark'
 export type { RunStateBadgeProps } from './RunStateBadge'
 export {
   RUN_STATES, SHOWN_RUN_STATES, runStateLabel, runStateClasses, isRunPending, runNeedsPerson, runWaitText,
