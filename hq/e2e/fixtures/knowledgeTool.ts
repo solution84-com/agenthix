@@ -48,6 +48,15 @@ export async function fillAndSave(page: Page, fields: Partial<PageFields>, save 
   if (save) await page.getByRole('button', { name: 'Save', exact: true }).click()
 }
 
+/**
+ * Waits until the conversation dock has filled itself, with the person's last conversation or a new one. It fills
+ * after reading which, and opening it narrows the tool: a press made before it can land beside its button.
+ */
+export async function dockSettled(page: Page): Promise<void> {
+  const dock = page.getByRole('complementary', { name: 'Conversation' })
+  await expect(dock.getByTestId('dock-draft').or(dock.getByTestId('conversation-header')).first()).toBeVisible({ timeout: 15_000 })
+}
+
 /** New page from the section shown (or the top), filled and saved; ends on the page read. */
 export async function newPage(page: Page, fields: PageFields): Promise<void> {
   await page.getByRole('button', { name: 'New page' }).first().click()
