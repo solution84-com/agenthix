@@ -38,7 +38,7 @@ until its reply starts. Either way, the agent notices when you have finished and
 **(i)** beside it explains the same. A change applies from the next time you start voice.
 
 Two switches sit under Adaptive voice, for trying each part on its own. They appear when your organisation has the
-experimental adaptive voice listening turned on, and are greyed out while Adaptive voice is off (they keep their
+adaptive voice listening, a feature still in development, turned on, and are greyed out while Adaptive voice is off (they keep their
 setting):
 
 - **Hums**, on to begin with, are the listening sounds ("mm-hm") while you talk. Turn it off and there are none; the

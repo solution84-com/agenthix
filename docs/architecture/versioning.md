@@ -133,7 +133,7 @@ scan compares with the previous release's. An entry added is no break; an entry 
 | Snapshot | What it holds | Its test |
 |---|---|---|
 | `core/snapshot/exports.json` | Every name each of `@agenthix/core`'s entry points exports | `core/src/__tests__/exportsSnapshot.test.ts` |
-| `host/snapshot/cli.json` | The `agenthix` commands, the words they take and their options, from the help rows (Agenthix Cloud's, behind its preview flag, are not listed) | `host/src/__tests__/surfaceSnapshot.test.ts` |
+| `host/snapshot/cli.json` | The `agenthix` commands, the words they take and their options, from the help rows (Agenthix Cloud's, behind its flag, are not listed) | `host/src/__tests__/surfaceSnapshot.test.ts` |
 | `host/snapshot/settings.json` | The start-up settings the host service reads from its own environment: `host.env` and its `docker run` | the same |
 | `host/snapshot/names.json` | The names an installation creates from its namespace: projects, containers, volumes, networks, labels and databases | the same |
 

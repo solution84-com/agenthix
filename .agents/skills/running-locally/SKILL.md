@@ -44,6 +44,11 @@ AI providers after a wipe: copy `.env.dev.example` to `.env.dev` at the reposito
 `start.sh` (so `fresh.sh` too) adds each one hq does not have yet once hq is up, through its control socket, and logs
 a line per provider added or refused. Leave a key blank to add that provider by hand, in setup for example.
 
+Features in development after a wipe: set `DEV_FEATURES` in `hq/.env.server` to the flags to switch on, comma-separated
+(`DEV_FEATURES=cloud,marketplace`; the names are in `core/src/shared/featureFlags.ts`), and restart hq. hq passes them
+to its sites, so the site needs no line of its own. A development host service reads its own: `-e NODE_ENV=development
+-e DEV_FEATURES=cloud` on its `docker run`. Tests ignore it ([feature flags](../../../docs/architecture/feature-flags.md#dev_features-a-developers-flags)).
+
 ## hq and its own site come as a pair
 
 Workspace and repository-attachment rows live in the site's database, and hq reads them over the control

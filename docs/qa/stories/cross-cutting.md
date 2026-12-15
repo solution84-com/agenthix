@@ -153,7 +153,7 @@ As an organisation that runs hq, I want every file an agent made to open through
 
 ## Features that are not on (added 2026-11-03)
 
-Written at the close of the unit *live preview*, from the finished code. A feature that is not ready is behind a flag with a stage; one rule decides whether it is on, every program asks that rule, and an organisation's admin may switch a beta on or a feature new in this release off (stories US-424 and US-425 are the admin's and the developer's side, in [`hq.md`](hq.md)). The live preview is the first flag, at experimental, so a release that has it off keeps everything else.
+Written at the close of the unit *live preview*, from the finished code. A feature that is not ready is behind a flag with a stage; one rule decides whether it is on, every program asks that rule, and an organisation's admin may switch a feature in preview on, and off again (stories US-424 and US-425 are the admin's and the developer's side, in [`hq.md`](hq.md)). The live preview is the first flag, in development, so a release that has it off keeps everything else.
 
 ### US-426 — Know that a feature that is off is closed everywhere
 
@@ -163,26 +163,28 @@ As an organisation that runs hq, I want a feature that is off to be out of sight
 - AC-426a: one rule in core decides from the feature's stage, the kind of build and the organisation's switches; every program asks it; a deployment that forgets to say what it is counts as production.
 - AC-426b: hq's screens hide what is off, and hq's server refuses its operations, routes and socket handlers as not available, doing nothing and saying nothing was changed.
 - AC-426c: an agent is given no tool of a feature that is off, and what it is told says nothing of the feature.
-- AC-426d: a site refuses the feature's methods and a relay its addresses, taking hq's word for two things only: a beta switched on and a new feature switched off; an agent cannot reach the switches.
+- AC-426d: a site refuses the feature's methods and a relay its addresses, taking hq's word for one thing only: a feature in preview switched on or off; an agent cannot reach the switches.
 - AC-426e: with live previews off, the workspace view, the lead's offer, the Fleet Console, the agents' app tools, the site's methods and the relay's app addresses show and do nothing of them, while branches, Git, merging, versions and *Restore* work as without them.
 
 ### US-427 — Test what ships, and see experiments apart
+
+*(Amended 2026-12-16: ADR-0236 replaced ADR-0172's four stages with two, development (shown as *In development*) and preview, and going live removes a flag.)*
 
 As a maintainer, I want every test to run as the product ships and a feature's own tests to switch it on, so that unfinished work cannot break what ships and nobody is stuck by an experiment they do not know.
 
 **Acceptance criteria:**
 - AC-427a: each test runs with every flag at its production value; a feature's own tests switch its flag on for their group with one helper and nothing switches a flag on globally.
-- AC-427b: the tests that a feature is hidden and refuses while off always block a merge, and hold in the run with every flag on.
-- AC-427c: a failing test of a feature at experimental is reported, not blocking, and the run's summary lists it by the flag's name; from preview on a feature's tests block like any other.
-- AC-427d: the full regression adds one run of the end-to-end and cross-app suites with every flag on, to catch features that clash.
+- AC-427b: the tests that a feature is hidden and refuses while off always block a merge, and hold in the Preview pass.
+- AC-427c: a failing test of a feature in development is reported, never blocking, and the run's summary lists it by the flag's name; at preview a feature's tests block like any other, so a flag reaches preview only with all its own tests passing.
+- AC-427d: while some flag is at preview, each pull request's checks and the full regression run the end-to-end and cross-app suites once more as the Preview pass, with every flag at preview switched on, to catch features that clash; with none at preview they run once.
 
-### US-428 — Remove a flag in time
+### US-428 — ~~Remove a flag in time~~ *(Retired 2026-12-16)*
 
 As a maintainer, I want a release refused while a feature released in an earlier minor release still has its flag, so that flags do not pile up and the off path of a finished feature is not kept for ever.
 
 **Acceptance criteria:**
-- AC-428a: the release rehearsal and the tag's publishing refuse a version while a flag released in an earlier minor or major release is still listed, naming each flag and what to do.
-- AC-428b: a patch or pre-release of the flag's own minor release does not count; a pre-release of a later minor does.
+- ~~AC-428a: the release rehearsal and the tag's publishing refuse a version while a flag released in an earlier minor or major release is still listed, naming each flag and what to do.~~ **Retired 2026-12-16** — ADR-0236 removes a flag when its feature goes live, so no released flag is left to refuse a release for.
+- ~~AC-428b: a patch or pre-release of the flag's own minor release does not count; a pre-release of a later minor does.~~ **Retired 2026-12-16** — with AC-428a.
 
 ---
 
@@ -266,7 +268,7 @@ Written at the close of the unit *0.1.0-alpha.4*, from the finished code (ADR-01
 As the person who installs Agenthix for an organisation, I want a release to offer, name and call nothing of Agenthix Cloud while its flag is off, so that no one in my organisation is shown a part the release has not turned on.
 
 **Acceptance criteria:**
-- AC-490a: one flag, `cloud`, holds Agenthix Cloud back in every part; at preview it is off in a released build whatever an organisation's switch says, and on in development.
+- AC-490a: one flag, `cloud`, holds Agenthix Cloud back in every part; in development, it is off in a released build whatever an organisation's switch says, and off in development unless a developer switches it on. *(Amended 2026-12-16: ADR-0236 replaced ADR-0172's four stages with two, development (shown as *In development*) and preview, and going live removes a flag.)*
 - AC-490b: with it off hq offers no connecting to Cloud, no Cloud as a provider, no signing in with an Agenthix account, no Cloud offers and no *where HQ runs*, refuses what asks for any of them, and asks Cloud nothing of its own accord; the sign-in pages show no trace of it, not even for a moment.
 - AC-490c: with it off a site relays no model call to Cloud.
 - AC-490d: with it off the host service ignores Cloud's settings and takes no enrolment, offers no `agenthix cloud` commands, and the Fleet Console offers no Cloud, no remote access to switch on and no code to set up; remote access that is already on can still be turned off.

@@ -205,7 +205,7 @@ This map was named `site.md` until 2026-09-26. After the split, hq holds the con
 
 ### 28. Code workspaces, branches & live previews
 
-> The live-preview scenarios and stories in this area are behind the `livePreview` flag, at experimental, so not in the release; the notes in the scenarios and stories files list which.
+> The live-preview scenarios and stories in this area are behind the `livePreview` flag, in development, so not in the release; the notes in the scenarios and stories files list which.
 
 - **Files:** `src/branches/` (a branch and its copy, the agent's Git tools, merging, the merge and package cards, `main`'s versions, GitHub); `src/workspaceView/` (the workspace view at `/workspaces/:workspaceId/view`); `src/livePreviews/` (opening, stopping, the app tools, site picking, the idle stop, bundles, the Fleet Console's settings, trusted package scopes); `src/relays/` (app and bundle tickets, the relay link)
 - **Ops:** getWorkspaceBranches, getBranchChanges, getBranchCommits, getMainVersions, getGitTree, getGitFile, getWorkspaceRemoval, getTaskWorkspaces, turnGitOn, mergeBranch, restoreVersion, renameBranch, deleteBranch, getLivePreviewPlaces, getLivePreview, startLivePreview, stopLivePreview, resumeLivePreview, reloadLivePreview, setLivePreviewAuto, markLivePreviewInUse, answerLivePreviewQuestion, openLiveApp, startLiveApp, runLivePreviewWorkflow, getTrustedPackageScopes, setTrustedPackageScopes

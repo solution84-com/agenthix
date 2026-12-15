@@ -1,6 +1,6 @@
 # Adaptive voice listening
 
-How voice works with the flag `voiceListener` on ([feature flags](feature-flags.md); stage *experimental*) and the
+How voice works with the flag `voiceListener` on ([feature flags](feature-flags.md); stage: in development) and the
 person's Adaptive voice on, which it is unless they turned it off. [conversation-layer.md](conversation-layer.md#voice)
 has the rest of voice: the holder, the speech services, what a voice client must do. This page is the living reference
 for what adaptive voice does today, written from the code; the decisions are

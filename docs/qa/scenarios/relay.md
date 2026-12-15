@@ -37,7 +37,7 @@ A relay is a fleet member that carries bytes between browsers and the sites assi
 
 ## Live apps and bundles (added 2026-11-02)
 
-> **Behind the `livePreview` flag, at experimental, so not in the release:** SC-1749 to SC-1753. The product does not keep these promises while the flag is off. The QA model has no mark for a promise outside the release, so this note stands in for one.
+> **Behind the `livePreview` flag, in development, so not in the release:** SC-1749 to SC-1753. The product does not keep these promises while the flag is off. The QA model has no mark for a promise outside the release, so this note stands in for one.
 
 Written at the close of the unit *live preview*, from the finished code. The relay carries a live app's requests and WebSockets, and a branch's bundle between two sites; HQ signs every ticket and the site checks each stream again ([`hq.md`](hq.md), [`site.md`](site.md), under "Live preview").
 

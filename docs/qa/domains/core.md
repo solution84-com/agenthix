@@ -74,7 +74,7 @@ updated: 2026-11-03
 ### 9. Live preview & dev-server previews
 - **Files (18):** `src/host/` (livePreviews.ts, previews.ts); `src/livePreview/` (appTools.ts, apps.ts, canonical.ts, capacity.ts, guard.ts, index.ts, installScripts.ts, livePreview.ts, livePreviewRequest.ts, serviceValues.ts, services.ts, servicesFile.ts); `src/protocol/` (livePreviewApps.ts, livePreviewParse.ts, livePreviews.ts, preview.ts)
 - **Ops:** `PreviewMethod` and its params, `LivePreviewRefusalCode`, `LivePreviewAppStartParams`, the `parseLivePreview*Params` parsers, the app and services file formats, install script rules, capacity rules, the app tools
-- **Note:** The parsers validate what a caller sends to a site: security-sensitive. Behind an experimental feature flag. Consumed by `hq`, `site`, `host`, `console`.
+- **Note:** The parsers validate what a caller sends to a site: security-sensitive. Behind a feature flag in development. Consumed by `hq`, `site`, `host`, `console`.
 
 ### 10. Host service: signed envelopes & crypto
 - **Files (17):** `src/host/crypto/` (envelope.ts, index.ts, join.ts, keys.ts, moveCheck.ts, moveCheckClient.ts, replay.ts, transfer.ts, webCrypto.ts); `src/host/` (envelope.ts, index.ts, join.ts, moveCheck.ts, operationParse.ts, operations.ts, relay.ts, transfer.ts)
@@ -107,8 +107,8 @@ updated: 2026-11-03
 - **Note:** Validators here are the shared first check of user input. Consumed by every module.
 
 ### 16. Feature flags, ports, naming, logging & test support
-- **Files (16):** `src/logging/` (index.ts, logLine.ts, logQuery.ts, redact.ts, rollingLog.ts); `src/naming/` (branding.ts, index.ts); `src/ports/` (index.ts, livePreviewPart.ts, ports.ts); `src/shared/` (featureFlagReleases.ts, featureFlags.ts, featureTestSwitches.ts); `src/testing/` (experimentalFailures.ts, index.ts, withFeature.ts)
-- **Ops:** `FeatureFlag`, `FeatureStage`, `flagsOverdue`, `isSwitchedOnForTest`, the port plan (`ports.ts`), branding names, `redact`, `logLine`, `logQuery`, `rollingLog`, `withFeature`
+- **Files (15):** `src/logging/` (index.ts, logLine.ts, logQuery.ts, redact.ts, rollingLog.ts); `src/naming/` (branding.ts, index.ts); `src/ports/` (index.ts, livePreviewPart.ts, ports.ts); `src/shared/` (featureFlags.ts, featureTestSwitches.ts); `src/testing/` (developmentFailures.ts, index.ts, withFeature.ts)
+- **Ops:** `FeatureFlag`, `FeatureStage`, `isSwitchedOnForTest`, the port plan (`ports.ts`), branding names, `redact`, `logLine`, `logQuery`, `rollingLog`, `withFeature`
 - **Note:** **Security-sensitive:** `logging/redact.ts` decides what is kept out of logs. Every port comes from `ports.ts`. `src/testing` is exported as `@agenthix/core/testing`.
 
 ## Excluded from all domains

@@ -31,7 +31,7 @@ updated: 2026-11-03
 ### 3. Live apps
 - **Files:** `src/apps/appAnswers.ts`; `src/apps/appDeps.ts`; `src/apps/appDoor.ts`; `src/apps/appEntry.ts`; `src/apps/appHttp.ts`; `src/apps/appJar.ts`; `src/apps/appRefusals.ts`; `src/apps/appRules.ts`; `src/apps/appSocket.ts`; `src/apps/previewHost.ts`; `src/http/previewCheck.ts`
 - **Ops:** every request to a name under `PREVIEW_PATTERN`, answered before the files door drops cookies; the entry `POST` from hq's page (app ticket verified, taken once, `__Host-` cookie set); each request and WebSocket as its own `app.serve` stream; `relay.ask` to hq before every new stream; `relay.revoke` ending what it covers; refusal counts reported to hq; `p-check` for the Fleet Console's check
-- **Note:** security-sensitive and behind the `livePreview` flag at its experimental stage. The cookie handle is random and kept in memory only; a no from hq, or no answer, forgets the cookie; no fetch metadata fails closed.
+- **Note:** security-sensitive and behind the `livePreview` flag, in development. The cookie handle is random and kept in memory only; a no from hq, or no answer, forgets the cookie; no fetch metadata fails closed.
 
 ---
 

@@ -68,7 +68,7 @@ The screens talk only to the Fleet Console's own API. Every action that changes 
 
 ## Agenthix Cloud
 
-*(Changed 2026-11-14: Agenthix Cloud is behind the `cloud` flag, at preview and off in a release (ADR-0189, **SC-2128**); everything here holds only while the flag is on, and with it off the part says nothing of Cloud and refuses what asks for it: see **SC-2134**.)*
+*(Changed 2026-11-14: Agenthix Cloud is behind the `cloud` flag, in development (at preview until 2026-12-16) and off in a release (ADR-0189, **SC-2128**); everything here holds only while the flag is on, and with it off the part says nothing of Cloud and refuses what asks for it: see **SC-2134**.)*
 
 - **SC-1076** — HQ's page shows the organisation's connection to Agenthix Cloud: the code to check while a connection waits and Connected as the organisation once it is made; a refusal on Cloud or a code that expired is said. *(Changed 2026-10-23: the page only reads the connection and says it is made in HQ under Manage › Providers; it offers neither Connect nor Disconnect, and while a connection waits on approval in HQ it reads it again and shows Connected as the organisation.)* · fulfils AC-337a, AC-337b, AC-337c · tests `console-web/src/__tests__/cloudConnect.test.tsx`
 - **SC-1077** — While the organisation is not connected the Cloud parts say so plainly and say where to connect: the Dashboard and HQ's page say it is done in HQ, remote access cannot be turned on, turning it on asks how long and warns about Cloud's domain, the code can be set up only on the machine and says plainly it is not connected, a Cloud site says why nothing is shown, and Fleet admins says Cloud's are listed once connected; through remote access HQ's page is read-only and remote access offers Turn off and never Turn on or Extend; Remote access is among the jobs while the `cloud` flag is on (**SC-2134**). · fulfils AC-336a, AC-337c · tests `console-web/src/__tests__/cloud.test.tsx` (the describe *not connected to Cloud*), `console-web/src/__tests__/shell.test.tsx`
@@ -87,7 +87,7 @@ HQ's page carries a card for hq's relay, and a relay that is not answering is on
 
 ## Live previews on a site (added 2026-11-02)
 
-> **Behind the `livePreview` flag, at experimental, so not in the release:** SC-1755. The product does not keep these promises while the flag is off. The QA model has no mark for a promise outside the release, so this note stands in for one.
+> **Behind the `livePreview` flag, in development, so not in the release:** SC-1755. The product does not keep these promises while the flag is off. The QA model has no mark for a promise outside the release, so this note stands in for one.
 
 - **SC-1755** — A site's page shows *Live previews on this site*, its capacity against the machine and the live previews open, with whose, which branch and when last used; it marks the site busy past 80% of its memory and shows why live previews cannot start; it changes the limit and the idle stop, rejecting what is out of range without asking; turning live previews off lists the ones it stops and asks first, turning them on is one press, and one live preview is stopped after a confirmation; it says so when HQ cannot be read; the disk branch copies use is shown against the machine's disk, and left out while the site has not said. · fulfils AC-422a, AC-422b, AC-422c, AC-422d
 

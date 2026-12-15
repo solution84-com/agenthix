@@ -59,13 +59,13 @@ The screens are `console-web/` and have their own map ([`console-web.md`](consol
 ### 7. Cloud & live previews
 - **Files:** `src/http/routes/cloud.ts` (the `/cloud` routes; the remote-access and authenticator routes are domain 1's); `src/http/routes/cloudPlatform.ts`; `src/http/routes/livePreviews.ts`
 - **Ops:** GET `/api/cloud`, POST/DELETE `/api/cloud/account/sign-in`, DELETE `/api/cloud/account`, GET `/api/cloud/sites`, GET `/api/cloud/fleet-admins`, GET `/api/cloud/asks`, GET `/api/cloud/offers`, POST `/api/cloud/offers/:offer/dismiss`; GET/PUT `/api/sites/:fingerprint/live-previews`, DELETE `/api/sites/:fingerprint/live-previews/:livePreviewId`
-- **Note:** the Cloud connection itself is hq's; these routes only read and relay it. The live preview routes are behind the `livePreview` flag at its experimental stage.
+- **Note:** the Cloud connection itself is hq's; these routes only read and relay it. The live preview routes are behind the `livePreview` flag, in development.
 
 ---
 
 ## Excluded from all domains
 
-- Tests and test support: everything under `src/__tests__/`, `*.test.ts`, and `src/test/` (`experimental-failures-setup.ts`, `noProviderCalls.ts`, `provider-guard-setup.ts`).
+- Tests and test support: everything under `src/__tests__/`, `*.test.ts`, and `src/test/` (`development-failures-setup.ts`, `noProviderCalls.ts`, `provider-guard-setup.ts`).
 - `node_modules/`, `dist/`, and `.agents/` (module skills).
 - `AGENTS.md` and `CLAUDE.md`, the module's rules, not source.
 - Generated and untracked files: none were found beyond the lock file, which sits with domain 2's build files.

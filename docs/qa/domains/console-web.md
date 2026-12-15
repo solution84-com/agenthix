@@ -55,7 +55,7 @@ updated: 2026-11-03
 ### 7. Cloud & live previews
 - **Files:** `src/cloud/CloudConnectionSection.tsx`; `src/cloud/CloudFleetAdmins.tsx`; `src/cloud/CloudGroup.tsx`; `src/cloud/CloudHqHero.tsx`; `src/cloud/CloudMark.tsx`; `src/cloud/CloudOfferLine.tsx`; `src/cloud/CloudSectionStates.tsx`; `src/cloud/CloudSiteCard.tsx`; `src/cloud/CloudSitePage.tsx`; `src/cloud/accountParts.tsx`; `src/cloud/api.ts`; `src/cloud/linkOut.ts`; `src/cloud/platform.ts`; `src/cloud/useCloudFleet.ts`; `src/cloud/words.ts`; `src/pages/site/LivePreviewsSection.tsx`; `src/pages/site/livePreviewsWords.ts`; `src/pages/site/useSiteLivePreviews.ts`
 - **Ops:** screens `/fleet/cloud/...`; API calls GET `/api/cloud` and its sign-in, account, sites, fleet-admins, asks and offers routes; GET/PUT/DELETE `/api/sites/:fingerprint/live-previews`
-- **Note:** the live preview section is behind the `livePreview` flag at its experimental stage.
+- **Note:** the live preview section is behind the `livePreview` flag, in development.
 
 ### 8. Maintenance & changes
 - **Files:** `src/pages/maintenance/ChangeModals.tsx`; `src/pages/maintenance/KindForm.tsx`; `src/pages/maintenance/MaintenancePage.tsx`; `src/pages/maintenance/PlanMaintenancePanel.tsx`; `src/pages/maintenance/UpgradeRun.tsx`; `src/pages/maintenance/panelAddress.ts`; `src/pages/maintenance/routes.tsx`; `src/pages/maintenance/things.ts`; `src/pages/maintenance/useScheduleActions.ts`; `src/pages/maintenance/words.ts`; `src/shell/MaintenancePanelHost.tsx`; `src/forms/CapacityChange.tsx`; `src/forms/HqUpgradeNotice.tsx`; `src/forms/MaintenanceEnding.tsx`; `src/forms/SuspendChange.tsx`; `src/forms/UpgradeChange.tsx`; `src/forms/capacityForm.ts`; `src/forms/drafts.tsx`; `src/forms/hqSuspend.ts`; `src/forms/hqUpgrade.ts`; `src/forms/useChangeCommand.ts`; `src/components/ScheduleWhen.tsx`; `src/components/scheduleChoice.ts`; `src/components/NotifyChoice.tsx`
@@ -71,6 +71,6 @@ updated: 2026-11-03
 
 ## Excluded from all domains
 
-- Tests and test support: `*.test.ts`, `*.test.tsx`, `src/__tests__/`, `vitest.config.ts`, `vitest.setup.ts`, `vitest.experimental-failures-setup.ts`.
+- Tests and test support: `*.test.ts`, `*.test.tsx`, `src/__tests__/`, `vitest.config.ts`, `vitest.setup.ts`, `vitest.development-failures-setup.ts`.
 - `node_modules/`, `dist/`, `.agents/`.
 - `AGENTS.md` and `CLAUDE.md`.

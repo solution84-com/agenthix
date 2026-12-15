@@ -38,7 +38,7 @@ it is for admins.
 | **People** | **People and invitations**, and **Teams**: see [Invite your people](invite-people.md) and [Teams](teams.md) |
 | **Agents** | Every agent, and each one's page: see [Create an agent](../agents/create-an-agent.md) |
 | **Models and billing** | **AI**, **Billing profiles** and **Usage**: see [the AI page](../your-tools/providers.md), [Models](../your-tools/models.md) and [Billing profiles and usage](../your-tools/billing-and-usage.md) |
-| **Settings** | **General** (the sign-in page, below, uploaded files, and **Features**: see [Try a feature in beta](features.md)), **GitHub**, **Automation**, **Runs**, **Memory**, **Library and skills** and **Tool risk rules** |
+| **Settings** | **General** (the sign-in page, below, uploaded files, and **Features**: see [Try a feature in preview](features.md)), **GitHub**, **Automation**, **Runs**, **Memory**, **Library and skills** and **Tool risk rules** |
 | **Where work runs** | **Sites**, the Execution Sites and how each is doing; **Sites for projects**, which sites new projects can be placed on; and **Infrastructure**: HQ itself, its sites and storage |
 
 An **Execution Site** is a machine that runs agents: see [Add, move or remove a site](../running-agenthix/add-a-site.md).
