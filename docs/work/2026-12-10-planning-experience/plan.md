@@ -233,3 +233,22 @@ changed by which rule
 | 6 | The milestone in Flow is a finish line with its name at the top, not a box: the box grew as tall as everything leading to it. Groups start at the left, where they are seen: beside the milestone, a long chain put them off the screen. Decided by the owner, 15 December |
 | 6 | What a person may not change is said once, at the top, with the role to ask for and who gives it, and shown as plain text: each greyed field had only a tooltip saying why, which the owner didn't find. Decided by the owner, 15 December |
 | 6 | Nothing is greyed for a role anywhere, not only on a task's page; and everyone may see who the organisation's admins are. Decided by the owner, 15 December |
+
+## Closing note (2026-12-15)
+
+**Accepted** by the owner on the built pages, 15 December 2026, after twelve rounds of review on a running copy.
+
+**Open items:** the close's triage found 81; 45 were closed in the unit or no longer true, and 36 deferred, each as its
+own issue, none critical. Those for planned work are in the maintainers' planning; the bugs, debt and chores about this
+repository's code are raised here once the unit is on `main`. One of them is the site's container tests on a Mac's Docker
+Desktop (12 of 166 fail there, the same with the site as on `main`; servers run Linux). Nothing this unit left blocks a release.
+
+**QA:** no audit ran at the close; by the owner's rule it runs once, before the release. The stories and scenarios
+written in the unit (to SC-2490) await it.
+
+**Proved at the close**, on the regrouped branch: the full regression with every flag on and the upgrade test, 48 of 49
+steps passing and about 30,000 tests, the one failure above; the browser and cross-app suites both ways; the install test;
+the model checks of the agent's words on the baseline model, eight runs each. The screenshot walk was left out by the
+owner: they walked every changed screen themselves.
+
+**Decision records:** adr-0231 to adr-0235 annotated as acted on, adr-0235 with 0.2.0 as its one fresh-install exception (owner, 15 Dec); adr-0099 was superseded by adr-0232 in phase 1.

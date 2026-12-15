@@ -72,3 +72,6 @@ everyone else, and they can open a page with that and the tasks they see. Its pr
 - adr-0098 — an epic and a milestone as first recorded; its plan apart from a schedule stands
 - adr-0174 — a type and its columns set a task's state, unchanged
 - adr-0231 — the roles
+
+> **Acted on.** *(annotated 2026-12-15)* By the unit of work
+> [`2026-12-10-planning-experience`](../work/2026-12-10-planning-experience/plan.md): one `parentId` in any project, with a lock against circles, eight levels at most, and nothing opened through a parent, milestone or blocker.

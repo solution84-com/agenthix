@@ -52,3 +52,6 @@ written by the agent for them.
 
 - adr-0020 — an agent delegates by making a task; where its result is read is set here
 - adr-0231 — who sees the tasks, and who sees the work
+
+> **Acted on.** *(annotated 2026-12-15)* By the unit of work
+> [`2026-12-10-planning-experience`](../work/2026-12-10-planning-experience/plan.md): `add_comment` refused in a run, a run's stated result read with its task, and *Share as a comment* for a person.

@@ -60,3 +60,9 @@ It ends when a later record declares the platform stable, at `1.0.0` at the late
 
 - adr-0136, whose deprecation and one-major overlap this sets aside until then.
 - [`versioning.md`](../architecture/versioning.md): the rule as it stands.
+
+> **Acted on, and one exception.** *(annotated 2026-12-15)* By the unit of work
+> [`2026-12-10-planning-experience`](../work/2026-12-10-planning-experience/plan.md): the client protocol at 2.0, with
+> nothing kept for 1.x. **0.2.0 is installed fresh, the one exception to carrying an installation's data forward**
+> (the owner's decision): nothing moves a site's files from 0.1's layout, so 0.1 is not upgraded to 0.2. From 0.2.0 on,
+> every release carries an installation's data forward again, by its migrations, as this record says.

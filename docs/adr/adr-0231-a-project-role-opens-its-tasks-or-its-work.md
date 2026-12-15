@@ -72,3 +72,6 @@ them without a member.
 - adr-0079 — access to a boundary is access to all of it, which is now a Member's and an Admin's
 - adr-0232 — who sees a project's tasks without being added
 - adr-0089 — every task is done for a person; this narrows which are blocked when they lose access
+
+> **Acted on.** *(annotated 2026-12-15)* By the unit of work
+> [`2026-12-10-planning-experience`](../work/2026-12-10-planning-experience/plan.md): the Viewer and Planner roles, `taskStanding` beside the work's own check, and a start held after a Planner's rewording.

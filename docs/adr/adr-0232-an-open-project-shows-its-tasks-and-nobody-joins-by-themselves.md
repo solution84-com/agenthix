@@ -57,3 +57,6 @@ last two make each of those people a Viewer of it, without adding them. It never
 - adr-0099 — replaced by this record
 - adr-0229 — the three levels, whose names stay and whose meaning this sets
 - adr-0231 — what a Viewer sees
+
+> **Acted on.** *(annotated 2026-12-15)* By the unit of work
+> [`2026-12-10-planning-experience`](../work/2026-12-10-planning-experience/plan.md): an open project shows its tasks through `taskStanding`, Join is gone, and Settings say who can see a project's tasks.
