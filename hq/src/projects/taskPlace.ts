@@ -112,7 +112,7 @@ export async function resolveNewTaskPlace(projectId: string, given: {
   if (given.columnId) {
     const column = await columnWithType(prisma, given.columnId)
     if (!column || column.type.projectId !== projectId || (given.typeId && column.typeId !== given.typeId)) {
-      throw new HttpError(400, "That column is not one of this task type's columns. Nothing was changed.")
+      throw new HttpError(400, "That status is not one of this task type's. Nothing was changed.")
     }
     if (column.type.archivedAt) throw new HttpError(400, 'That task type is archived: bring it back first. Nothing was changed.')
     return { column, kind: column.type.kind }

@@ -33,7 +33,7 @@ const as = (user: { id: string }) => ({ user }) as never
 const roleOf = async (w: ProjectWorld, userId: string) => (await prisma.projectMember.findFirst({ where: { projectId: w.project.id, userId } }))?.role ?? null
 const REFUSED = { statusCode: 403, message: RAISING_ONESELF }
 
-describe('nobody raises their own role in a project @A5', () => {
+describe('nobody raises their own role in a project @A5 @SC-2393', () => {
   const WAYS: Array<[string, (w: ProjectWorld) => Promise<{ me: { id: string }; raise: () => Promise<unknown> }>]> = [
     ['adding themselves where it is only open to them', async w => {
       await prisma.project.update({ where: { id: w.project.id }, data: { accessLevel: 'OPEN' } })
@@ -77,7 +77,7 @@ describe('nobody raises their own role in a project @A5', () => {
   })
 })
 
-describe("a project's people change one at a time @A6", () => {
+describe("a project's people change one at a time @A6 @SC-2393", () => {
   it("a demotion stands, whatever a team's change was doing at the same moment", async () => {
     const w = await freshWorld()
     const manager = await createUserWithRole('ADMIN')

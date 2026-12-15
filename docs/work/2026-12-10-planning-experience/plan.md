@@ -139,28 +139,28 @@ without it, so there is nothing to take out before the pull request.
 **Execution plan:** none — lanes. Each starts by listing what its screen has today, and its report says where each went: kept, or
 changed by which rule
 
-- [ ] 4.1 The task page: no header bar, actions on the right, details, progress, subtasks (T1 to T7)
-- [ ] 4.2 Quick add, More details, Add existing (T8 to T10)
-- [ ] 4.3 Comments by topic, @, resolve, Share as a comment (T12 to T18)
-- [ ] 4.4 New task: type, project, parent, milestone (T11)
-- [ ] 4.5 The roadmap: the rail, its panel, cards, drag, Add milestone; a project's Roadmap (RD1 to RD7, RD9)
-- [ ] 4.6 Flow (RD8)
-- [ ] 4.7 A milestone's page (RD10, RD11)
-- [ ] 4.8 The Overview (RD13 to RD18)
-- [ ] 4.9 Members: the four roles, their words, where one is chosen, and the row for everyone else; teams and invitations
-- [ ] 4.9a Who can see its tasks: Settings, New project, its two confirms, moving space; the line in place of Join, and the project cards' *You can join* (A6a)
-- [ ] 4.10 What a Viewer and a Planner see everywhere else: the menu, the rail, Home, search
-- [ ] 4.11 Status filter, Parent column and filter; the icon choice out of a type's settings (T22, T23)
+- [x] 4.1 The task page: no header bar, actions on the right, details, progress, subtasks (T1 to T7)
+- [x] 4.2 Quick add, More details, Add existing (T8 to T10)
+- [x] 4.3 Comments by topic, @, resolve, Share as a comment (T12 to T18)
+- [x] 4.4 New task: type, project, parent, milestone (T11)
+- [x] 4.5 The roadmap: the rail, its panel, cards, drag, Add milestone; a project's Roadmap (RD1 to RD7, RD9)
+- [x] 4.6 Flow (RD8)
+- [x] 4.7 A milestone's page (RD10, RD11)
+- [x] 4.8 The Overview (RD13 to RD18)
+- [x] 4.9 Members: the four roles, their words, where one is chosen, and the row for everyone else; teams and invitations
+- [x] 4.9a Who can see its tasks: Settings, New project, its two confirms, moving space; the line in place of Join, and the project cards' *You can join* (A6a)
+- [x] 4.10 What a Viewer and a Planner see everywhere else: the menu, the rail, Home, search
+- [x] 4.11 Status filter, Parent column and filter; the icon choice out of a type's settings (T22, T23)
 
 ### Phase 5 — The documents
 **Delivers:** the documents describe what was built.
 **Starts when:** phase 4 is merged.
 **Execution plan:** none — by hand
 
-- [ ] 5.1 Concepts: tasks, subtasks (today: "there is no sub-task entity"), milestones, roles; the architecture of access
-- [ ] 5.2 User guide: planning across projects, the roadmap, subtasks, comments, the four roles and which to give
-- [ ] 5.3 What an administrator must know first: a Viewer no longer reads the work, what to do; an open project's tasks are seen by those it is open to, and nobody joins by themselves; releases may break until the platform is declared stable, in the README too
-- [ ] 5.4 QA stories and scenarios, and their tags on the tests
+- [x] 5.1 Concepts: tasks, subtasks (today: "there is no sub-task entity"), milestones, roles; the architecture of access
+- [x] 5.2 User guide: planning across projects, the roadmap, subtasks, comments, the four roles and which to give
+- [x] 5.3 What an administrator must know first: a Viewer no longer reads the work, what to do; an open project's tasks are seen by those it is open to, and nobody joins by themselves; releases may break until the platform is declared stable, in the README too
+- [x] 5.4 QA stories and scenarios, and their tags on the tests
 
 ## Deviations
 
@@ -170,6 +170,12 @@ changed by which rule
 | 2 | An address of a file already handed out works for up to five minutes after the role is lost, as it does today after someone is removed: it is signed, and no relay asks hq. Opening a file is refused at once (AS4) |
 | 2 | An agent plans for a Viewer or a Planner only in a conversation nobody else is in. In a shared one, adr-0206 marks the reply with the asker's own space, so nobody else could read it; sharing it needs that rule changed |
 | 2 | A task a Planner adds counts as words no member has read, until one takes it up |
+| 4 | On the timeline a task stands in its own type's lane, its subtasks under it once it is opened, and the sprints over every lane |
+| 4 | In Flow, what waits on nothing and nothing waits on stands as cards beneath the flow |
+| 5 | 0.2 is installed fresh, as was decided before this unit for how files are stored, so an upgrade from 0.1 carries nothing; this unit's own migrations keep every row |
+| 4 | Nobody raises their own role, an organisation admin included: they take the project over, which is recorded and tells its people (found by the security review) |
+| 4 | An invitation still adds people to projects as Members, and says so: a choice of role there needs a record of its own |
+| 4 | A closed project takes nothing new from other projects, on its milestones or under its tasks (found by the security review) |
 | 3 | A milestone has an Activity of its own (`MilestoneActivity`, RM3a): reading it from its tasks' left out its name, date, description and earlier releases |
 | 3 | The upgrade clears the start time of a task that was made an epic and takes one out of an agent's line: hq kept both and never ran them, and now it would |
 | 3 | Either side takes a subtask off even where the other project is closed |

@@ -36,12 +36,13 @@ export async function readPlanOf(taskIds: readonly string[]): Promise<Plan> {
     SELECT ${COLUMNS} FROM "Task" t WHERE t.id IN (SELECT id FROM down UNION SELECT id FROM up) ORDER BY t."createdAt", t.id`)
 }
 
-/** How far what is beneath each of these is, for a list or a board; none for a task with nothing beneath it. */
-export async function progressOfEach(taskIds: readonly string[]): Promise<Map<string, Progress>> {
+/** How far what is beneath each of these is, for a list or a board, as `readerId` is told it; none for a task with nothing beneath it. */
+export async function progressOfEach(taskIds: readonly string[], readerId: string): Promise<Map<string, Progress>> {
   if (taskIds.length === 0) return new Map()
-  const plan = await readPlanOf(taskIds)
+  const [plan, projects] = await Promise.all([readPlanOf(taskIds), projectsSeenBy(readerId)])
+  const sees = seesOf(projects)
   return new Map(taskIds.flatMap((id) => {
-    const progress = progressByState(plan, id)
+    const progress = progressByState(plan, id, sees)
     return progress.total > 0 ? [[id, progress]] : []
   }))
 }

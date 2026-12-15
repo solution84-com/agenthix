@@ -11,7 +11,7 @@ import { ControlPlaneError } from './types'
 import { requireProjectEntitlement } from './authorize'
 import { CARD_SELECT, RANK_ORDER } from '../../projects/boardCardService'
 import { currentSprintId } from '../../projects/boardViewService'
-import { parentIdOf, toolTasks } from './taskToolShapes'
+import { filterParentOf, toolTasks } from './taskToolShapes'
 
 interface ListTasksArgs {
   projectId: string
@@ -45,7 +45,7 @@ export async function listTasksOp(ctx: CallerContext, args: ListTasksArgs) {
   if (args.executionState) where.executionState = args.executionState
   if (args.assignedAgentId) where.assignedAgentId = args.assignedAgentId
   if (args.optionId) where.fieldValues = { some: { optionId: args.optionId } }
-  if (args.parent) where.parentId = (await parentIdOf(args.parent, ctx)) ?? undefined
+  if (args.parent) where.parentId = await filterParentOf(args.parent, ctx)
   if (args.sprintId === 'current') {
     const current = await currentSprintId(args.projectId)
     if (!current) return { tasks: [], total: 0, note: 'This project has no current sprint.' }

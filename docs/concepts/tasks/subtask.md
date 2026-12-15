@@ -1,4 +1,4 @@
-# Sub-task and delegation
+# Subtasks and delegation
 
 ```mermaid
 sequenceDiagram
@@ -14,23 +14,27 @@ sequenceDiagram
     HQ->>S: dispatch run for the new task
     S->>B: run in B's own task session
     S-->>HQ: run.status frames
-    B->>HQ: add_comment, or update_task to Done
+    B->>HQ: set_result, and update_task to Done if it was asked to
+    A->>HQ: get_task_details, which gives B's result
 ```
 
-**There is no sub-task entity.** A task has no parent, no child list and no table of sub-tasks.
-What an agent does when it needs help is create another ordinary task and assign it to another
-agent. That is the multi-agent mechanism ([ADR-0020](../../adr/adr-0020-task-delegation-over-spawn-agent.md)).
+An agent that needs help creates an ordinary task and assigns it to another agent. That is **delegation**, and it is the
+multi-agent mechanism ([ADR-0020](../../adr/adr-0020-task-delegation-over-spawn-agent.md)).
+
+**A subtask is a task that has a parent**, and nothing more: there is no record of its own for one
+([planning.md](./planning.md#parent-and-subtasks)). The two are separate. A delegated task is a subtask only where the agent
+names a `parent` for it, and a subtask need not be anyone's delegation.
 
 ## How delegation works
 
 - The agent calls `create_task` with a `projectId`, an `assignedAgentId` and optionally a type
-  (Task when none), column or state (Backlog when none), description, plan, epic and `queue: true` (`createTaskOp` in
+  (Task when none), status or state (Backlog when none), description, plan, `parent` and `queue: true` (`createTaskOp` in
   `hq/src/server/controlplane/taskWriteOps.ts`). The caller must be allowed to act in that project, and
   the assignee must be assigned to it ([ADR-0062](../../adr/adr-0062-people-are-members-agents-are-assigned.md)).
-- The new task is a full task ([task.md](./task.md)): its own number, type, column, state, execution state,
-  session, run and comments, visible on the board. It is done **on behalf of the person** the
+- The new task is a full task ([task.md](./task.md)): its own number, type, status, state, execution
+  state, session, run and comments, visible on the board. It is done **on behalf of the person** the
   delegator's run was for, so its approvals go to them.
-- **Creating a task never starts it.** A new task waits in Backlog (or the column named) until someone starts it. With
+- **Creating a task never starts it.** A new task waits in Backlog (or the status named) until someone starts it. With
   `queue: true` (asked to start) the task is started as `run_task` would, so it joins its assignee's line and runs when the
   assignee is free ([automation.md](./automation.md#an-agent-starts-a-task)). Each delegated task runs in its assignee's own
   session and container, not inside the delegator's.
@@ -40,17 +44,18 @@ agent. That is the multi-agent mechanism ([ADR-0020](../../adr/adr-0020-task-del
   connection without *Start work*.
 - `run_task` lets an agent start a task directly, under the same gate. It claims the task through the same `TaskRunner` as
   everything else, so the one-running-task-per-agent-and-project rule applies
-  ([task-execution-concurrency.md](../agents/task-execution-concurrency.md)). It refuses an epic, an archived task, one with
+  ([task-execution-concurrency.md](../agents/task-execution-concurrency.md)). It refuses an archived task, one with
   no agent, one already running, failed or needing a person, and one with a Run at… time to come.
-- Results travel as the task's comments (`add_comment`) and files (`attach_file`). The task records which
-  agent, and which of its sessions, started it, so a person can see where delegated work came from; there is
-  still no parent link, and an agent that wants to follow up has to name the new task's id itself.
+- **The result travels as the run's result.** The assignee's run states it with `set_result`, and the delegator reads it with
+  `get_task_details`. A run writes no comment
+  ([ADR-0234](../../adr/adr-0234-a-run-never-comments-a-person-shares-its-result.md)). What the assignee must act on next is
+  written in the task's description. Files travel in the task's folder.
+- The task records which agent, and which of its sessions, started it, so a person can see where delegated work came from.
 
-## The checklist field, which is not a sub-task
+## A checklist on a task
 
-The `update_task` tool takes no `subtasks` list, and the `Task` model has no column for one (`hq/schema.prisma`).
-The older `tick_subtask` tool is deprecated and always returns an error (`tickSubtaskOp`). Treat checklists as not
-built.
+There is none: a step worth tracking is a subtask. The older `tick_subtask` tool is deprecated and always returns an error
+(`tickSubtaskOp`).
 
 ## Not built
 
@@ -58,16 +63,14 @@ built.
   removed ([ADR-0020](../../adr/adr-0020-task-delegation-over-spawn-agent.md)) and deferred. An
   agent's own harness may spawn helpers inside its container, but hq does not model, track or
   show them.
-- **Parent and child tasks.** There is no parent link, roll-up of a parent from its children, or
-  waiting for a child to finish. An earlier design stored sub-tasks as a collection under the
-  parent with their own `running`, `done`, `failed` states; it was never built on this schema.
-- **Checklists on a task**, see above.
+- **A parent that follows its subtasks.** A parent counts how many of them are done, and that is all: its status doesn't
+  change when they finish, and its run doesn't wait for theirs.
 
 ## Where in the code
 
 | What | Where |
 |---|---|
-| Delegation tools | `hq/src/server/controlplane/taskWriteOps.ts`: `create_task` (`createTaskOp`); `hq/src/server/controlplane/taskOps.ts`: `run_task`, `add_comment` |
+| Delegation tools | `hq/src/server/controlplane/taskWriteOps.ts`: `create_task` (`createTaskOp`); `hq/src/server/controlplane/taskOps.ts`: `run_task`, `get_task_details`; `resultOps.ts`: `set_result` |
 | Tool definitions | `hq/src/server/controlplane/toolSchemas.ts` |
 | Claim and serialisation | `hq/src/agents/TaskRunner.ts` |
 | Deprecated checklist tool | `tickSubtaskOp` in `taskOps.ts` |

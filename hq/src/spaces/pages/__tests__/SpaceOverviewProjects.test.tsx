@@ -74,12 +74,12 @@ describe('Overview, for a member (N10) @SC-2299', () => {
     expect(screen.getByRole('heading', { name: 'Finance' })).toBeTruthy()
     expect(screen.getByText('Money in and out')).toBeTruthy()
     expect(screen.getByText('Admins: Sam, Priya. 6 people')).toBeTruthy()
-    expect(screen.getByText(/Being here never opens a project by itself/)).toBeTruthy()
+    expect(screen.getByText(/Being here never gives you the work of one/)).toBeTruthy()
     const closed = screen.getByText('Closed · 1').closest('details')!
     expect(closed.open).toBe(false)
     expect(within(closed).getByText('Old budget')).toBeTruthy()
-    expect(screen.getByText(/1 Feb 2027 – 31 May 2027 · Private · You're a member/)).toBeTruthy()
-    expect(screen.getByText(/Ongoing · Open to the space · You're a member/)).toBeTruthy()
+    expect(screen.getByText(/1 Feb 2027 – 31 May 2027 · Only its people see it · You're a member/)).toBeTruthy()
+    expect(screen.getByText(/Ongoing · Everyone in the space sees its tasks · You're a member/)).toBeTruthy()
     // On a phone every row puts its facts under its name, the same way whatever their length.
     for (const row of screen.getAllByTestId('space-project')) expect(row.className).toMatch(/\bflex-col\b.*\bsm:flex-row\b/)
   })
@@ -108,7 +108,7 @@ describe('The landing page, for someone in neither (N12, SR12) @SC-2299', () => 
   it('shows name, description, whom to ask and organisation-open projects; never people, a count or New project', () => {
     show('/spaces/finance', neitherView())
     expect(screen.getByText('Ask Sam or Priya to join.')).toBeTruthy()
-    expect(screen.getByRole('heading', { name: 'Projects open to the organisation' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Projects whose tasks everyone in the organisation sees' })).toBeTruthy()
     expect(projectNames()).toEqual(['Launch costing'])
     expect(text()).not.toMatch(/\d+ (people|person|projects?)\b/)
     expect(screen.queryByText(/All projects/)).toBeNull()

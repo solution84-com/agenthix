@@ -119,6 +119,15 @@ export function FileChip({ fileRef, children, context, known, folder }: {
   )
 }
 
+/** In place of a file's kind, to someone who sees the text and not the files of its project (access.md A7). */
+export const MEMBERS_ONLY_WORDS = "For this project's members"
+
+/** A file or a folder by its name alone: nothing is asked about it, and nothing opens. */
+export function MembersOnlyChip({ name, label, folder = false }: { name: string; label?: ReactNode; folder?: boolean }) {
+  const Icon = folder ? Folder : chipFacts(name, undefined).Icon
+  return <span data-embed="members-only" className={CHIP_QUIET}><ChipInner Icon={Icon} label={label ?? name} kind={MEMBERS_ONLY_WORDS} /></span>
+}
+
 /** A stable link to a file of another place: the same chip, going to that place's address. */
 export function LinkChip({ href, reference }: { href: string; reference: string }) {
   const name = reference.split('/').pop() || reference

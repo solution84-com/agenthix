@@ -5,6 +5,8 @@ export interface TaskEmbedFacts {
   key?: string
   personalSpace?: boolean | null
   personalOwnerId?: string | null
+  /** Whether its reader sees the project's work, and so its files; without it a file is named and no more (access.md A7). */
+  seesWork?: boolean
   /** What a click on an embedded file does; without it an embed is shown and a click opens nothing. */
   openers?: Pick<MarkdownEmbedContext, 'onOpen' | 'onOpenTaskFile'>
 }
@@ -25,6 +27,7 @@ export function taskEmbed(projectId: string | undefined, taskId: string | undefi
       ...(facts.key ? { task: { id: taskId, key: facts.key } } : {}),
     },
     folder: '',
+    ...(facts.seesWork === false ? { membersOnly: true } : {}),
     ...facts.openers,
   }
 }

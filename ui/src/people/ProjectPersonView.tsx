@@ -2,11 +2,10 @@ import type { ReactNode } from 'react'
 import { TasksViewHeader } from '../tasks/TasksToolParts'
 import { tasksLine } from '../agents/agentNowLines'
 import { LinkButton, Section, Facts, NowLabel } from '../agents/ProjectAgentParts'
-import { PROJECT_ROLE_CHOICES, dayText, localTime, orgRoleLabel, personStatusLine, projectRoleLabel, sinceMonth } from './personLines'
+import { dayText, localTime, orgRoleLabel, personStatusLine, projectRoleLabel, sinceMonth } from './personLines'
 import type { ProjectPersonDetailData, ProjectRoleData, RenderPersonAvatar } from './types'
-import { NativeSelect } from '../primitives/NativeSelect'
+import { ProjectRoleMenu, refuseRaisingOwn } from './ProjectRoles'
 import { FOCUS_RING } from '../primitives/controlStyles'
-import { useAttentionWhen } from '../attention/useAttentionWhen'
 
 export interface ProjectPersonViewProps {
   detail: ProjectPersonDetailData
@@ -26,7 +25,8 @@ export interface ProjectPersonViewProps {
   onManageInOrganisation: () => void
   onRemove: () => void
   onLeave: () => void
-  roleError?: string
+  /** Said under the roles on the person's own page: how they would get a higher one. */
+  ownRoleNote?: ReactNode
   /**
    * Set when teams bring the person here (adr-0103): their names, whether the person is also here in their own right,
    * and the role they hold in their own right. Someone here only through teams is changed through the team.
@@ -36,7 +36,6 @@ export interface ProjectPersonViewProps {
 
 /** One person opened inside the People tool: who they are here, what waits on them, their tasks, their role. */
 export function ProjectPersonView(p: ProjectPersonViewProps) {
-  const errorDialog = useAttentionWhen(p.roleError, { kind: 'alert' })
   const { detail } = p
   const { person } = detail
   const profile = p.profileOf ?? ((_id: string, children: ReactNode) => children)
@@ -89,15 +88,10 @@ export function ProjectPersonView(p: ProjectPersonViewProps) {
       <Section title="Role">
         <Facts rows={[
           ['Here', mayChangeRole ? (
-            <NativeSelect
-              size="sm"
-              className="w-auto"
-              aria-label={`${person.name}'s role in this project`}
-              value={ownRole}
-              onChange={e => p.onSetRole(e.target.value as ProjectRoleData)}
-            >
-              {PROJECT_ROLE_CHOICES.map(r => <option key={r} value={r}>{projectRoleLabel(r)}</option>)}
-            </NativeSelect>
+            <ProjectRoleMenu
+              label={`${person.name}'s role in this project`} value={ownRole} onChange={p.onSetRole}
+              refused={detail.isMe ? refuseRaisingOwn(ownRole) : undefined} note={detail.isMe ? p.ownRoleNote : undefined}
+            />
           ) : (
             <span title={p.lastAdmin ? 'A project always has an admin. Appoint another before changing this one.' : undefined}>{projectRoleLabel(detail.role)}</span>
           )],
@@ -107,7 +101,6 @@ export function ProjectPersonView(p: ProjectPersonViewProps) {
           ['Organisation', `${orgRoleLabel(detail.orgRole)}${detail.orgJoinedAt ? ` · ${sinceMonth(detail.orgJoinedAt)}` : ''}`],
           ['In this project', `since ${dayText(detail.joinedAt)}`],
         ]} />
-        {errorDialog}
       </Section>
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 pt-6 text-small">

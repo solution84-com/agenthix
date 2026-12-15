@@ -43,9 +43,8 @@ export interface ProjectRow {
 /**
  * The Projects page: a card for each project the person can see, filtered by product and programme. Their pinned
  * projects lead; then, grouped by space (spaces screens N22), Your space, the spaces they work in and the spaces
- * where they may only join, each with theirs by latest activity, then those they may join, each with *Join*, and its
- * closed projects folded away. Until the spaces are read the cards are not grouped: theirs, then *Other projects
- * you can join*.
+ * whose projects they only see, each with theirs by latest activity, then the others they can see, and its closed projects
+ * folded away. Until the spaces are read the cards are not grouped: theirs, then *Other projects you can see*.
  */
 export function ProjectCardsView({ projects, products, programs, lineOf, isLoading, failure, spaceOf }: {
   projects: ProjectRow[]

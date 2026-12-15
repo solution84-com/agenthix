@@ -5,9 +5,9 @@ import { useBackgroundRead } from '@agenthix/ui/attention'
 import { EmptyState, FilterSelect, PlaceAvatar, FOCUS_RING_INSET } from '@agenthix/ui/primitives'
 import { BoardChip, NeedsYouPill, SpreadBar, movedWords } from '@agenthix/ui/board'
 import type { ProjectBoards } from '../boardViewsAcrossProjects'
-import type { BoardListEntry } from '../boardListService'
+import type { ListedBoard } from '../boardListService'
 import { boardAddress } from '../placeAddresses'
-import { boardWhat } from '../boards/boardViewModel'
+import { boardWhat, type FilterNames } from '../boards/boardViewModel'
 import { projectPlace, visibleBoards } from './acrossLists'
 import { ListControls } from './ListControls'
 import { useAcrossListUrl } from './acrossListUrl'
@@ -19,10 +19,15 @@ const GRID = 'md:grid md:grid-cols-[minmax(0,1.3fr)_minmax(0,1.8fr)_minmax(0,0.8
 
 const capital = (words: string) => words.charAt(0).toUpperCase() + words.slice(1)
 
+/** What this board's filter is put in words from. */
+const namesOf = (names: ProjectBoards['names'], board: ListedBoard): FilterNames => ({
+  ...names, parents: board.filterParent ? [board.filterParent] : [], sprints: { current: null, upcoming: [], past: names.sprints },
+})
+
 /** A board's row: its name and facts, what it groups by, its spread, and when a card last moved. It opens in its project. */
-function BoardRow({ board, place, now }: { board: BoardListEntry; place: ReturnType<typeof projectPlace>; now: Date }) {
+function BoardRow({ board, names, place, now }: { board: ListedBoard; names: FilterNames; place: ReturnType<typeof projectPlace>; now: Date }) {
   const what = board.kind === 'EXECUTION' ? 'Read-only, by what each run is doing'
-    : capital(boardWhat({ kind: board.kind, typeId: board.typeId, fieldId: board.fieldId, filter: board.filter }, board))
+    : capital(boardWhat({ kind: board.kind, typeId: board.typeId, fieldId: board.fieldId, filter: board.filter }, board, names))
   const moved = board.kind === 'EXECUTION' ? null : movedWords(board.lastMovedAt, now)
   return (
     <li>
@@ -51,8 +56,8 @@ function ProjectGroup({ group, now, first }: { group: ProjectBoards; now: Date; 
         <PlaceAvatar kind="project" id={group.project.id} name={place.name} size="xs" />
         {place.name} <span className="font-normal text-text-muted">· {saved === 0 ? 'built in only' : group.boards.length}</span>
       </h3>
-      <ul>{group.boards.map(b => <BoardRow key={b.key} board={b} place={place} now={now} />)}</ul>
-      {saved === 0 && <p className="py-2 text-small text-text-muted">Only the built-in Task state and Execution boards; no board saved yet.</p>}
+      <ul>{group.boards.map(b => <BoardRow key={b.key} board={b} names={namesOf(group.names, b)} place={place} now={now} />)}</ul>
+      {saved === 0 && <p className="py-2 text-small text-text-muted">{group.boards.some(b => b.kind === 'EXECUTION') ? 'Only the built-in Task state and Execution boards' : 'Only the built-in Task state board'}; no board saved yet.</p>}
     </section>
   )
 }

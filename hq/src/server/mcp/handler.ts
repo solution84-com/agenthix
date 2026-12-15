@@ -21,6 +21,7 @@
 import type { McpApi } from 'wasp/server/api'
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js'
 import { authenticateConnection } from '../../connections/connectionAuth'
+import { argumentsSent } from '../controlplane/retiredArguments'
 import { createMcpServer } from './mcpServer'
 
 export const mcpHandler: McpApi = async (req, res) => {
@@ -37,7 +38,7 @@ export const mcpHandler: McpApi = async (req, res) => {
 
   // Stateless: a fresh transport and server for every request.
   const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined })
-  const mcpServer = createMcpServer({ caller: { kind: 'connection', connection: grant } })
+  const mcpServer = createMcpServer({ caller: { kind: 'connection', connection: grant }, sent: argumentsSent(req.body) })
   await mcpServer.connect(transport)
   await transport.handleRequest(req, res, req.body)
 }

@@ -1,6 +1,6 @@
 import { AgentAvatar } from '../sessions/SessionComponents'
 import { RunAvatar } from '../tasks/RunAvatar'
-import { TaskTypePill } from '../tasks/TaskTypeMark'
+import { TaskTypePill } from '../tasks/TaskTypePill'
 import { PriorityDot } from '../tasks/TasksToolParts'
 import { ProgressRing } from '../tasks/TaskMarks'
 import { BoardMenu, type BoardMenuItem } from './CardMenu'

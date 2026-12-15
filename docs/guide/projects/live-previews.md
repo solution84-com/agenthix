@@ -45,9 +45,9 @@ for the branch; select it to start the live preview and open it. Kernel only off
 
 ### Who may do what
 
-| | Viewer | Member | Admin |
+| | Viewer, Planner | Member | Admin |
 |---|---|---|---|
-| See a live preview and open its apps | Yes | Yes | Yes |
+| See a live preview and open its apps | | Yes | Yes |
 | Start, resume, reload, switch **Auto** | | Yes | Yes |
 | Answer a question (a service, a package) | | Yes | Yes |
 | Stop one | | The one they started | Any in the project |

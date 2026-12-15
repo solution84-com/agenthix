@@ -38,6 +38,8 @@ export interface TaskRunsTimelineProps {
   /** Stops the live run; left out for someone who may not. */
   onStop?: () => void
   stopping?: boolean
+  /** *Share as a comment* on a run that stated a result: puts it where the person may read, change and post it. */
+  onShareResult?: (result: string) => void
   now?: Date
   loading?: boolean
 }
@@ -127,6 +129,9 @@ export function TaskRunsTimeline(p: TaskRunsTimelineProps) {
                   className="py-1"
                   emptyState={<p className="text-small text-text-muted">{words.live ? 'Starting…' : 'No steps were kept for this run.'}</p>}
                 />
+                {run.result && p.onShareResult && (
+                  <Button variant="secondary" size="sm" className="mb-1 mt-2 max-sm:min-h-11" onClick={() => p.onShareResult!(run.result!)}>Share as a comment</Button>
+                )}
                 {words.live && (
                   <p className="pt-2 text-micro text-text-muted">Works on its own until it finishes. To change course, stop it or talk to {p.agentName}.</p>
                 )}

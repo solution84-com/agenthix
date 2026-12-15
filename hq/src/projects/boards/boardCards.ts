@@ -45,14 +45,14 @@ export function defaultColumnFor(choices: BoardChoices | undefined, typeId: stri
 
 /**
  * The slot's words: "Drops here · Triaged, 2nd"; on the task state board, a card going to another state says which of
- * its type's columns it lands in: "Lands in Accepted, Feature request's To do column".
+ * its type's statuses it lands in: "Lands in Accepted, Feature request's To do status".
  */
 export function slotWords(spec: ViewSpec, choices: BoardChoices | undefined, columns: ViewColumnData[], card: ViewCardData, place: DropPlace): string {
   const target = columns.find(c => c.key === place.column)
   if (!target) return 'Drops here'
   if (spec.kind === 'STATE' && card.state !== target.key) {
     const lands = defaultColumnFor(choices, card.type?.id, target.key)
-    if (lands && card.type) return `Lands in ${lands.name}, ${card.type.name}'s ${target.name} column`
+    if (lands && card.type) return `Lands in ${lands.name}, ${card.type.name}'s ${target.name} status`
   }
   return `Drops here · ${target.name}, ${ordinal(place.index + 1)}`
 }

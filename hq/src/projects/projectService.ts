@@ -119,7 +119,7 @@ export async function createProject(params: {
    * goes in its owner's own space.
    */
   space: { id: string } | 'general' | 'personal'
-  /** Who may find it (spaces spec S14), as the New project dialog chose; the column's default when absent. Never a personal project's. */
+  /** Who can see its tasks (adr-0232), as the New project dialog chose; the column's default when absent. Never a personal project's. */
   accessLevel?: ProjectAccessLevel
   /** Its optional start and finish, checked already (`projectDates.ts`). */
   dates?: ProjectDates

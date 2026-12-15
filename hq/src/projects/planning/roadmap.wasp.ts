@@ -1,12 +1,16 @@
-import { action, query, type Spec } from "@wasp.sh/spec";
+import { action, page, query, route, type Spec } from "@wasp.sh/spec";
 import { createMilestone, deleteMilestone, releaseMilestone, reopenMilestone, takeOffMilestone, updateMilestone } from "./milestoneOperations" with { type: "ref" };
 import { getMilestoneActivity } from "./milestoneActivityRead" with { type: "ref" };
 import { getMilestoneByKey, getMilestoneChoices, getMilestoneOutOfSight, getMilestones } from "./milestoneReads" with { type: "ref" };
 import { getProjectOverview } from "./overviewRead" with { type: "ref" };
+import { MilestoneRoutePage } from "./pages/MilestoneRoutePage" with { type: "ref" };
+import { RoadmapPage } from "./pages/RoadmapPage" with { type: "ref" };
 import { getReleasedMilestones, getRoadmap } from "./roadmapRead" with { type: "ref" };
 import { getSubtasks, getSubtasksOutOfSight } from "./subtasks" with { type: "ref" };
 
 export const roadmapSpec: Spec = [
+    route("RoadmapRoute", "/roadmap", page(RoadmapPage, { authRequired: true })),
+    route("MilestoneRoute", "/milestones/:milestoneKey", page(MilestoneRoutePage, { authRequired: true })),
     query(getSubtasks, { entities: ["Task", "Milestone", "Project"] }),
     query(getSubtasksOutOfSight, { entities: ["Task", "TaskActivity", "Project", "User"] }),
     query(getRoadmap, { entities: ["Milestone", "Task", "TaskBlock", "Project"] }),

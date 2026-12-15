@@ -13,7 +13,7 @@ import { ControlPlaneError, type CallerContext } from './types'
 import { requireProjectEntitlement, requireSeen, type ProjectUse } from './authorize'
 import { callerActor } from './runOnBehalfOf'
 import { asControlPlane } from './asControlPlane'
-import { parentIdOf, toolFilter, toolTaskOfCard } from './taskToolShapes'
+import { filterParentOf, opensTasks, toolFilter, toolTaskOfCard } from './taskToolShapes'
 import { listBoards } from '../../projects/boardListService'
 import { BOARD_NOT_FOUND, currentSprintId, readBoard, type BoardRef } from '../../projects/boardViewService'
 import { refuseExecutionBoard, saveBoard } from '../../projects/boardSaveService'
@@ -95,7 +95,7 @@ export async function readBoardForTool(ctx: CallerContext, args: BoardToolArgs, 
       ...(read.board.typeName ? { type: read.board.typeName } : {}), ...(read.board.fieldName ? { field: read.board.fieldName } : {}),
       ...(Object.keys(filter).length > 0 ? { filter: await toolFilter(filter, key, reader, ctx) } : {}),
       // What dropping a card here would change, so the agent knows which update_task argument moves it.
-      moves: read.board.readOnly ? 'nothing: it shows what agents are doing' : read.board.spec.kind === 'FIELD' ? 'the field value' : read.board.spec.kind === 'TYPE' ? 'the column' : 'the task state',
+      moves: read.board.readOnly ? 'nothing: it shows what agents are doing' : read.board.spec.kind === 'FIELD' ? 'the field value' : read.board.spec.kind === 'TYPE' ? 'the status' : 'the task state',
     },
     columns: read.columns.map(c => ({
       key: c.key, name: c.name, ...(c.state ? { state: c.state } : {}), count: c.count,
@@ -127,7 +127,7 @@ interface CreateBoardArgs {
 export async function createBoardOp(ctx: CallerContext, args: CreateBoardArgs) {
   const { seesWork } = await requireProjectEntitlement(ctx, args.projectId, 'create_board', 'plan')
   await asControlPlane(async () => refuseExecutionBoard(args.kind, seesWork))
-  const parentId = await parentIdOf(args.parent, ctx)
+  const parentId = await filterParentOf(args.parent, ctx)
   const filter = {
     ...(args.sprintId ? { sprint: args.sprintId === 'current' ? { current: true as const } : { sprintId: args.sprintId } } : {}),
     ...(parentId ? { parentId } : {}),
@@ -135,7 +135,7 @@ export async function createBoardOp(ctx: CallerContext, args: CreateBoardArgs) {
   }
   const board = await asControlPlane(() => saveBoard({
     projectId: args.projectId, name: args.name, kind: args.kind, typeId: args.typeId ?? null, fieldId: args.fieldId ?? null, filter,
-  }))
+  }, opensTasks(ctx)))
   return { success: true, boardId: board.id, name: board.name, kind: board.kind, message: `Board '${board.name}' saved` }
 }
 

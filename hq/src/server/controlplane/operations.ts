@@ -22,6 +22,7 @@ import { attachmentCopyOp } from '../../conversations/attachments/copyOperations
 import { ARTEFACT_TOOL_OPERATIONS } from '../../artefacts/toolOps'
 import { COMMENT_TOOL_OPERATIONS } from '../../comments/toolOps'
 import { ControlPlaneError, type CallerContext } from './types'
+import { refuseRetiredArguments } from './retiredArguments'
 import { requireConnectionGroup } from './connectionGroups'
 import { actingPerson } from './runPerson'
 import { requireTurnTool } from './turnCaller'
@@ -133,6 +134,7 @@ export async function callOperation(name: string, ctx: CallerContext, args: unkn
   if (!Object.prototype.hasOwnProperty.call(operations, name)) {
     throw new ControlPlaneError('not_found', `Unknown operation: ${name}`)
   }
+  refuseRetiredArguments(args)
   // A person's connection reaches only the tools its permission groups cover (adr-0090).
   if (ctx.kind === 'connection') requireConnectionGroup(ctx.connection, name)
   else {

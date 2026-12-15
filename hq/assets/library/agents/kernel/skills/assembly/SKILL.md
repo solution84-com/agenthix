@@ -41,7 +41,7 @@ After creating the entity:
 - State in your result what was created, its ID, and a brief note for the user to review.
 - Move the task to `in_review`.
 
-**Do not move to `approved` or `done`** — those columns are for the user to action. If working in a chat session, tell the user what was created and ask if it looks right. They can approve it in the chat or on the board.
+**Do not move to `approved` or `done`** — those statuses are for the user to action. If working in a chat session, tell the user what was created and ask if it looks right. They can approve it in the chat or on the board.
 
 ## Everything starts inactive
 

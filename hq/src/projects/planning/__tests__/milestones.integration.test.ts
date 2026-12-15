@@ -43,7 +43,7 @@ async function world() {
   return { ...w, day, delivery, bread, oven, brick, key, on }
 }
 
-describe('a milestone on a task', () => {
+describe('a milestone on a task @SC-2426', () => {
   it('is any the person can open, in any project, for a task of any type they plan; it stays when the type changes', async () => {
     const w = await world()
     await w.on(w.oven.id, w.day.id)
@@ -90,7 +90,7 @@ describe('a milestone on a task', () => {
   })
 })
 
-describe('a milestone', () => {
+describe('a milestone @SC-2427', () => {
   it('has a name, and a date and a description if it has them, each cleared by null', async () => {
     const w = await world()
     const made = await createMilestone({ projectId: w.bakery.id, name: '  Second shop  ' }, ctx(w.baker))
@@ -136,7 +136,7 @@ describe('a milestone', () => {
   })
 })
 
-describe('released', () => {
+describe('released @SC-2428', () => {
   it('it does not change, takes no more tasks and compares nothing; what is in it stays; reopened, all of it is back', async () => {
     const w = await world()
     await w.on(w.bread.id, w.day.id)
@@ -168,12 +168,12 @@ describe('released', () => {
   })
 })
 
-describe('taking tasks off a milestone', () => {
+describe('taking tasks off a milestone @SC-2428', () => {
   it("its planner takes off one they see, and by person those they can't; both sides' Activity says who", async () => {
     const w = await world()
     await w.on(w.oven.id, w.day.id)
     await w.on(w.bread.id, w.day.id)
-    expect(await getMilestoneOutOfSight({ milestoneId: w.day.id }, ctx(w.baker))).toEqual({ mayRemove: true, addedBy: [{ userId: w.owner.id, name: 'Olive', count: 2, removable: true }] })
+    expect(await getMilestoneOutOfSight({ milestoneId: w.day.id }, ctx(w.baker))).toEqual({ mayRemove: true, addedBy: [{ addedBy: w.owner.id, userId: w.owner.id, name: 'Olive', count: 2, removable: true }] })
     expect((await refusal(takeOffMilestone({ milestoneId: w.day.id, taskId: w.oven.id }, ctx(w.baker))))).toEqual([404, 'Task not found. Nothing was changed.'])
     expect(await takeOffMilestone({ milestoneId: w.day.id, addedBy: w.owner.id }, ctx(w.baker))).toEqual({ taken: 1 })
     expect([(await row(w.oven.id)).milestoneId, (await row(w.bread.id)).milestoneId]).toEqual([null, w.day.id])
@@ -199,7 +199,7 @@ describe('taking tasks off a milestone', () => {
   })
 })
 
-describe("the agent's tools", () => {
+describe("the agent's tools @SC-2401", () => {
   it("a run in a project is told nothing of a milestone elsewhere, others its name, and its key where they reach it; a run puts a task on its own project's alone @A12", async () => {
     const w = await world()
     await w.on(w.oven.id, w.day.id)

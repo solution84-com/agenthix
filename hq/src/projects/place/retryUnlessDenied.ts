@@ -2,7 +2,7 @@ import { backgroundRetry } from '@agenthix/ui/attention'
 
 /**
  * A query's retry rule for a project the person may not see: the one policy for reads (`backgroundRetry`), which
- * never retries a final answer, so a project the person has not joined (404) hands over to the preview at once.
+ * never retries a final answer, so one they can't see (404) says so at once.
  */
 export const retryUnlessDenied = backgroundRetry
 

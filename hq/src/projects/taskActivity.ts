@@ -17,7 +17,8 @@ export type TaskActor = { kind: 'person'; userId: string } | { kind: 'agent'; ag
 
 /** What changed, by kind. Ids, never names: a name is read when the activity is shown. */
 export type TaskActivityDetail =
-  | { fields: string[] }
+  /** `aboutTaskIds`: the subtasks a parent's line is about. Read to decide who is named, and never sent (`taskActivityQueries.ts`). */
+  | { fields: string[]; aboutTaskIds?: string[] }
   | { fromColumnId: string | null; toColumnId: string | null }
   | { fromAgentId: string | null; toAgentId: string | null }
   | { number: number | null; startedBy?: string; reason?: string | null }

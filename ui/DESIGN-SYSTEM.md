@@ -149,7 +149,7 @@ component, composed by every screen that shows it.
 
 3. **What depends on the app goes in through prop slots.** `ui` has no Wasp or router imports, so routing, data fetching and app-specific rendering are passed in. Examples already in the codebase:
    - `InlineEdit` accepts optional `renderText` / `renderEditor` props; hq's wrapper (`hq/src/shared/components/ui/InlineEdit.tsx`) plugs in markdown rendering.
-   - `CommentsSection` accepts `renderContent` and `filterComment`; hq's `TaskPanel` uses them for manifest-approval comments.
+   - `TaskComment` accepts `renderContent` and `aside`; hq's task page draws its Markdown and a comment's ⋯ with them.
    - `ProjectTabBar` accepts a `TabWrapper` prop so the app supplies its link component.
 
    Pattern: keep the visual shell shared, let the app inject the differing bits.
@@ -434,12 +434,10 @@ Current contents of `@agenthix/ui` (canonical; hq consumes them):
   (`runAvatarWords`: "Writer · Running · 1 min") are its tooltip and accessible name. It keeps the ring's gap as its
   margin, so nothing moves when a ring comes or goes. Used on board cards, task rows and the task header; no screen
   draws its own ring
-- `TaskTypeMark` (`taskTypeIconName`, `TASK_TYPE_ICON_NAMES`): a task type's icon, named by the type — Task a clipboard
-  with a list, Epic a diamond, and the custom icons `bug`, `feature`, `support`; a name it does not know is drawn as
-  Task. `inline` before a key or title, `tile` (a 24 px grey square) where types are listed
-- `TaskTypePill`: a task's type as a word, first on a row's or a card's quiet line. Its colour follows the built-in type
+- `TaskTypePill`: a task's type as a word, the one way a type is shown, never an icon: first on a row's or a card's quiet
+  line, and where types are listed. Its colour follows the built-in type
   (`kind`), never the name, which anyone may type: Epic purple, Initiative blue, every other type neutral
-- `AgentPicker`, `CommentsSection` (its boxes are `MarkdownBox`) and the `TaskComment` it draws each comment with,
+- `AgentPicker`, `TaskComment` (one comment, with what can be done with it in its `aside`; the topics it is drawn in are hq's),
   `TaskMetaSidebar`
 - `TaskFilterBar` (with `EMPTY_TASK_FILTER`, `isFilterActive`, `applyTaskFilters`)
 - The task lists (a project's Tasks and Your tasks): `TasksListHeading` (a list page's title, a line under it and its

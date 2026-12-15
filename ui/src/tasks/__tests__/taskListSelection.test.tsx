@@ -83,13 +83,13 @@ describe('the pick dialog', () => {
 describe('Fields ▾', () => {
   it('ticks the columns shown, the fixed ones then the custom fields', () => {
     const onColumns = vi.fn()
-    render(<TasksFieldsMenu columns={['column', 'agent', 'due']} fields={[{ id: 'f1', name: 'Audience', options: [] }]} onColumns={onColumns} />)
+    render(<TasksFieldsMenu columns={['column', 'parent', 'agent', 'due']} fields={[{ id: 'f1', name: 'Audience', options: [] }]} onColumns={onColumns} />)
     fireEvent.click(screen.getByRole('button', { name: /Fields/ }))
     const items = screen.getAllByRole('menuitemcheckbox')
     expect(items.map(i => [i.textContent, i.getAttribute('aria-checked')])).toEqual([
-      ['Status', 'true'], ['Agent', 'true'], ['Due', 'true'], ['Sprint', 'false'], ['Priority', 'false'], ['Audiencesingle select', 'false'],
+      ['Status', 'true'], ['Parent', 'true'], ['Agent', 'true'], ['Due', 'true'], ['Sprint', 'false'], ['Priority', 'false'], ['Audiencesingle select', 'false'],
     ])
     fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Agent' }))
-    expect(onColumns).toHaveBeenCalledWith(['column', 'due'])
+    expect(onColumns).toHaveBeenCalledWith(['column', 'parent', 'due'])
   })
 })

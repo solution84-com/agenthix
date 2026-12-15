@@ -2,8 +2,8 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { ChevronRight } from 'lucide-react'
 import { Button, FOCUS_RING, FOCUS_RING_INSET } from '@agenthix/ui/primitives'
+import { TaskTypePill } from '@agenthix/ui/tasks'
 import { MoreMenu } from '../../org/components/menus'
-import { VIEWER_CANNOT_WORK } from '../../shared/hooks/useMayWork'
 import type { SprintSummary } from '../projectSprintView'
 import { SprintStateBar } from './SprintStateBar'
 import { SprintAgentMark, SprintTaskFacts, type SprintCard } from './SprintTaskBits'
@@ -30,7 +30,7 @@ function SprintTable({ tasks }: { tasks: SprintCard[] }) {
             {t.agent ? <><SprintAgentMark task={t} /><span className="truncate">{t.agent.name}</span></> : <span className="text-text-muted">None</span>}
           </span>
           <span role="cell" className="truncate text-small font-medium text-text-primary">{t.title}</span>
-          <span role="cell" className="truncate text-micro text-text-secondary">{t.type?.name ?? ''}</span>
+          <span role="cell" className="flex min-w-0">{t.type && <TaskTypePill name={t.type.name} kind={t.type.kind} />}</span>
           <span role="cell" className="min-w-0">{t.column && <ColumnChip name={t.column.name} />}</span>
         </Link>
       ))}
@@ -61,18 +61,19 @@ function SprintRows({ tasks }: { tasks: SprintCard[] }) {
  * See it on a board, Finish sprint…, Rename in ⋯; how it is going by task state; what is at work now, as a line that
  * opens the Workroom; and its tasks in rank order, each agent ringed with its run (D18).
  */
-export function CurrentSprintCard({ sprint, tasks, projectKey, mayChange, workroomHref, onFinish, onRename }: {
+export function CurrentSprintCard({ sprint, tasks, projectKey, why, workroomHref, onFinish, onRename }: {
   sprint: SprintSummary
   tasks: SprintCard[] | undefined
   projectKey: string
-  mayChange: boolean
+  /** Why the person may not change it; undefined for who plans. */
+  why?: string
   workroomHref: string
   onFinish: () => void
   onRename: () => void
 }) {
   const [all, setAll] = useState(false)
   const navigate = useNavigate()
-  const why = mayChange ? undefined : VIEWER_CANNOT_WORK
+  const mayChange = !why
   const time = sprintTimeText(sprint)
   const shown = tasks ? (all ? tasks : tasks.slice(0, SHOWN)) : []
   const more = tasks ? tasks.length - shown.length : 0
@@ -105,8 +106,8 @@ export function CurrentSprintCard({ sprint, tasks, projectKey, mayChange, workro
       )}
       {!tasks ? <p className="mt-3 text-small text-text-muted">Loading the sprint's tasks…</p> : tasks.length === 0 ? (
         <p className="mt-3 border-t border-border-subtle pt-3 text-small text-text-muted">
-          Nothing is planned in it yet.{' '}
-          <Link to={planSprintPath(projectKey, sprint.id)} className={LINK}>Plan {sprint.title}<ChevronRight size={14} aria-hidden /></Link>
+          Nothing is planned in it yet.
+          {mayChange && <>{' '}<Link to={planSprintPath(projectKey, sprint.id)} className={LINK}>Plan {sprint.title}<ChevronRight size={14} aria-hidden /></Link></>}
         </p>
       ) : (
         <>

@@ -139,7 +139,7 @@ export function WorkroomTool({ projectId, projectKey, projectName, isProjectAdmi
           <div className="pt-4">
             <EmptyState
               variant="inline"
-              title="Nothing has run in this project yet. Put tasks in a To do column with an agent, then ▶ Start that agent here, or run one task from its page (Run). Replies in conversations show here too."
+              title="Nothing has run in this project yet. Put tasks in To do with an agent, then ▶ Start that agent here, or run one task from its page (Run). Replies in conversations show here too."
             />
           </div>
         )}

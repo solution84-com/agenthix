@@ -17,7 +17,7 @@ Finished** ([task.md](./task.md)). Three screens show runs, each for a different
 
 | Place | Job | Where |
 |---|---|---|
-| **Workroom** | A project's agents at work, now: who is running, what waits, what needs a person | A project's menu, in *Agents at work* |
+| **Workroom** | A project's agents at work, now: who is running, what waits, what needs a person | A project's menu, in *Agents at work*, for its Members and Admins |
 | **Workrooms** | Every project's Workroom on one page, for your runs only | The rail |
 | **Runs** | The history, at both levels: a project's, and the person's own across projects | A project's menu, and `/runs` |
 
@@ -36,7 +36,8 @@ ring replaces any run marker, and its words show on hover.
 
 **Needs the person** is one rule, shared by hq, the site and every screen: a task asking for an okay or an answer, a failed
 run of an open task, or a routine run asking or failed. A run stopped at its time or turn limit, or whose person lost access,
-asks too. An epic is never counted, a failed run of a Done task or one taken back into line waits for nobody, and a reply in
+asks too, and so does a start held until a member reads the task's changed words
+([automation.md](./automation.md#words-a-member-has-read)). A failed run of a Done task or one taken back into line waits for nobody, and a reply in
 a conversation asks in that conversation, so it is not counted here.
 
 ## The Workroom

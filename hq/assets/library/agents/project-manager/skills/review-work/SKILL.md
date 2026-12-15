@@ -31,10 +31,10 @@ Use `get_task_details`. Read:
 ### Step 3: Act
 
 **On accept:**
-- Leave the task in its done column, and say in your summary what was verified
+- Leave the task's status as it is, done, and say in your summary what was verified
 
 **On reject:**
-- `update_task` to move it back to where the work continues (`state: "IN_PROGRESS"`, or one of its type's columns by `columnId`)
+- `update_task` to move it back to where the work continues (`state: "IN_PROGRESS"`, or one of its type's statuses by `columnId`)
 - In the same call, add to its description: "Sent back: [what was missing or wrong]. To pass: [what needs to be fixed]." The agent reads it on its next run
 
 ### Step 4: Drift Detection

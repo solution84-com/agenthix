@@ -25,7 +25,7 @@ const refusal = (p: Promise<unknown>) => p.then(() => null, (e: { statusCode: nu
 
 afterEach(() => setDemoModeForTests(null))
 
-describe('a role opens its tasks or its work', () => {
+describe('a role opens its tasks or its work @SC-2383 @SC-2384', () => {
   it.each([
     ['ADMIN', 'manages', 'works'], ['MEMBER', 'manages', 'works'], ['PLANNER', 'plans', 'none'], ['VIEWER', 'views', 'none'], [null, 'none', 'none'],
   ] as const)('%s: its tasks %s, its work %s', async (role, tasks, work) => {
@@ -48,7 +48,7 @@ describe('a role opens its tasks or its work', () => {
   })
 })
 
-describe('who can see its tasks @AS15', () => {
+describe('who can see its tasks @AS15 @SC-2404', () => {
   it('open to its space: its people see them and do none of the work; made narrower, they lose them at once', async () => {
     const space = await createTeamSpace()
     const [inside, outside] = [await withRole('', null), await withRole('', null)]
@@ -68,7 +68,7 @@ describe('who can see its tasks @AS15', () => {
     expect(await projectStanding(project.id, anyone.id)).toBe('none')
   })
 
-  it("never opens a person's own project, whatever its stored level or its rows", async () => {
+  it("never opens a person's own project, whatever its stored level or its rows @SC-2405", async () => {
     const owner = await createUserWithRole('MEMBER')
     const project = await createProject({ accessLevel: 'OPEN', personalOwnerId: owner.id })
     const other = await withRole(project.id, 'ADMIN')
@@ -78,7 +78,7 @@ describe('who can see its tasks @AS15', () => {
   })
 })
 
-describe('what a refusal says @AS8', () => {
+describe('what a refusal says @AS8 @SC-2387', () => {
   it("a task they can't see and one that doesn't exist answer the same", async () => {
     const project = await createProject({ accessLevel: 'PRIVATE' })
     const stranger = await withRole(project.id, null)
@@ -97,7 +97,7 @@ describe('what a refusal says @AS8', () => {
   })
 })
 
-describe('through a team @AS11', () => {
+describe('through a team @AS11 @SC-2384', () => {
   it('a team that gives Planner gives the higher of the two, and takes it back when it leaves', async () => {
     const project = await createProject({ accessLevel: 'PRIVATE' })
     const team = await prisma.team.create({ data: { name: 'Leads', purpose: 'Plan' } })
@@ -115,7 +115,7 @@ describe('through a team @AS11', () => {
   })
 })
 
-describe('the live demo @AS14', () => {
+describe('the live demo @AS14 @SC-2402', () => {
   it('its visitors, the sample projects\' Viewers, read the work; a Planner there and anyone elsewhere do not', async () => {
     const project = await createProject({ accessLevel: 'PRIVATE' })
     const [viewer, planner] = [await withRole(project.id, 'VIEWER'), await withRole(project.id, 'PLANNER')]

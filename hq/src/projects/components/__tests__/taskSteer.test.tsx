@@ -30,9 +30,9 @@ const show = vi.fn()
 function Page({ going = true }: { going?: boolean }) {
   const steer = useTaskSteer({ taskId: 't1', going, agentName: 'Kernel', startedBy: 'Mia', show })
   const a: TaskPageActionsInput = {
-    isEpic: false, button: 'stop', busy: false, requestShown: false, talk: null, menu: [],
+    button: 'stop', busy: false, requestShown: false, talk: null, menu: [],
     steer: steer.open ? { button: steer.button, open: steer.open, boxOpen: steer.boxOpen } : null,
-    on: { runNow: vi.fn(), runAt: vi.fn(), stop: vi.fn(), review: vi.fn(), addTask: vi.fn() },
+    on: { runNow: vi.fn(), runAt: vi.fn(), stop: vi.fn(), review: vi.fn() },
   }
   return <>{taskPrimary(a)}{steer.box}<p data-testid="phone">{taskPhoneActions(a).map(x => x.label).join(',')}</p></>
 }

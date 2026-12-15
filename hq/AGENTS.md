@@ -27,7 +27,8 @@ ui package for class names.
 **Running Wasp:** run `npx wasp <command>` from `hq/` (on a fresh clone, `scripts/install.sh` once first: it
 installs what the lockfile pins, runs `npx wasp install` and compiles, keeping the lockfile as committed; then
 `npx wasp start`, `npx wasp build`, `npx wasp db migrate-dev`). It runs the version pinned in `package.json`; a
-global `wasp` of another version is not used. Set `WASP_TELEMETRY_DISABLE=1` to stop the CLI sending usage telemetry;
+global `wasp` of another version is not used. hq's build needs more memory than Node.js gives itself: start it with
+`NODE_OPTIONS=--max-old-space-size=6144 npx wasp start`, or by `scripts/dev/start.sh`, which gives it more already. Set `WASP_TELEMETRY_DISABLE=1` to stop the CLI sending usage telemetry;
 hq's images set it.
 
 **Typecheck:** `npm run typecheck`. `tsconfig.json` only references `tsconfig.src.json` (the app, tests

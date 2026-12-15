@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { Fragment, useState, type ReactNode } from 'react'
 import { CheckGlyph, ChevronRightGlyph, PlusGlyph } from './Glyphs'
 import { CONTROL_HEIGHT } from './controlStyles'
 import { MENU_ITEM, MENU_ITEM_CHOSEN, MenuHeading, PLAIN_TRIGGER, PopSheet } from './Menus'
@@ -9,12 +9,17 @@ import { MENU_ITEM, MENU_ITEM_CHOSEN, MenuHeading, PLAIN_TRIGGER, PopSheet } fro
  */
 export const FILTER_PILL = `${CONTROL_HEIGHT} inline-flex shrink-0 items-center gap-1 rounded-full bg-chip text-small text-text-primary`
 
-/** One filter ＋ Filter offers: its choices in a second step, or `direct`, the one value it sets at once. */
+/**
+ * One filter ＋ Filter offers: its choices in a second step, or `direct`, the one value it sets at once. A choice with a
+ * `group` stands under that heading, with the others of it. `panel` draws the second step itself, where the values are
+ * searched for and not listed; it sets the filter and calls `close`.
+ */
 export interface AddFilterKind {
   key: string
   label: string
-  choices?: { value: string; label: string }[]
+  choices?: { value: string; label: string; group?: string }[]
   direct?: string
+  panel?: (close: () => void) => ReactNode
 }
 
 /**
@@ -42,7 +47,7 @@ export function AddFilterMenu({ kinds, chosen, onChoose }: {
         Filter
       </button>
       {open && (
-        <PopSheet label={picking ? picking.label : 'Filter by'} onClose={close} align="right">
+        <PopSheet label={picking ? picking.label : 'Filter by'} onClose={close} align="right" role={picking?.panel ? 'dialog' : 'menu'}>
           {picking === null ? (
             <>
               <MenuHeading label="Filter by" />
@@ -56,15 +61,23 @@ export function AddFilterMenu({ kinds, chosen, onChoose }: {
                 </button>
               ))}
             </>
+          ) : picking.panel ? (
+            <>
+              <MenuHeading label={picking.label} onBack={() => setPicking(null)} backLabel="Back to Filter by" />
+              {picking.panel(close)}
+            </>
           ) : (
             <>
               <MenuHeading label={picking.label} onBack={() => setPicking(null)} backLabel="Back to Filter by" />
               {(picking.choices ?? []).length === 0 && <p className="px-3 py-2 text-small text-text-muted">None in this list.</p>}
-              {(picking.choices ?? []).map(c => (
-                <button key={c.value} type="button" role="menuitem" className={chosen(picking.key) === c.value ? MENU_ITEM_CHOSEN : MENU_ITEM} onClick={() => choose(picking.key, c.value)}>
-                  <span className="flex w-4 shrink-0 justify-center self-center text-text-primary">{chosen(picking.key) === c.value && <CheckGlyph size={14} />}</span>
-                  <span className="flex-1">{c.label}</span>
-                </button>
+              {(picking.choices ?? []).map((c, i, all) => (
+                <Fragment key={c.value}>
+                  {c.group && c.group !== all[i - 1]?.group && <p className="px-3 pb-0.5 pt-2 text-micro font-medium text-text-muted">{c.group}</p>}
+                  <button type="button" role="menuitem" className={chosen(picking.key) === c.value ? MENU_ITEM_CHOSEN : MENU_ITEM} onClick={() => choose(picking.key, c.value)}>
+                    <span className="flex w-4 shrink-0 justify-center self-center text-text-primary">{chosen(picking.key) === c.value && <CheckGlyph size={14} />}</span>
+                    <span className="flex-1">{c.label}</span>
+                  </button>
+                </Fragment>
               ))}
             </>
           )}

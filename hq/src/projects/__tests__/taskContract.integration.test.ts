@@ -98,10 +98,11 @@ describe('comments thread one level deep (T0)', () => {
 })
 
 describe('a comment saved from the conversation before 2.0 of the client protocol (T0)', () => {
-  it('is read back as saved; a comment posted now is written in the comments and open, whatever it is sent with', async () => {
+  it('is read back as saved; a comment posted now is written in the comments and open, and one sent as saved is refused', async () => {
     const c = await cast()
     const saved = await prisma.taskComment.create({ data: { taskId: c.task.id, authorType: 'USER', userId: c.person.id, content: 'Keep the tone', savedFromConversation: true } })
-    const written = await addTaskComment({ taskId: c.task.id, content: 'Typed here', savedFromConversation: true } as { taskId: string; content: string }, ctx(c.person))
+    await expect(addTaskComment({ taskId: c.task.id, content: 'Saved by itself', savedFromConversation: true } as { taskId: string; content: string }, ctx(c.person))).rejects.toMatchObject({ statusCode: 409 })
+    const written = await addTaskComment({ taskId: c.task.id, content: 'Typed here' }, ctx(c.person))
     expect(written.savedFromConversation).toBe(false)
     const read = await getTaskComments({ taskId: c.task.id }, ctx(c.person))
     expect(read.map(r => [r.id, r.savedFromConversation])).toEqual([[saved.id, true], [written.id, false]])

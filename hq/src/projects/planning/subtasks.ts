@@ -52,13 +52,11 @@ export const getSubtasks = async ({ taskId }: { taskId: string }, context: Ctx):
   const holder = due && due.holder.id !== taskId ? due.holder : null
   const holderProject = holder && reader.projects.get(holder.projectId)
   return {
-    progress: progressByState(plan, taskId), unseen: unseenOf(beneath(plan, taskId), reader.sees), atRisk: riskOf(plan, taskId, reader.sees),
+    progress: progressByState(plan, taskId, reader.sees), unseen: unseenOf(beneath(plan, taskId), reader.sees), atRisk: riskOf(plan, taskId, reader.sees),
     milestone: due ? pointers.get(due.milestone.id) ?? null : null,
     milestoneFrom: holder ? { key: holderProject ? `${holderProject.key}-${holder.number}` : null } : null,
-    subtasks: direct.flatMap((t) => {
-      const card = cards.get(t.id)
-      return card ? [{ ...card, mayTakeOff: card.mayPlan || reader.plans.has(projectId) }] : []
-    }),
+    // In the order they were made, so a new one comes last and none moves as it changes.
+    subtasks: [...cards.values()].map(card => ({ ...card, mayTakeOff: card.mayPlan || reader.plans.has(projectId) })),
   }
 }
 
@@ -72,7 +70,7 @@ export async function subtasksOutOfSight(taskId: string, readerId: string): Prom
 export type OutOfSightAnswer = { addedBy: (AddedBy & { removable: boolean })[]; mayRemove: boolean }
 
 export function outOfSightAnswer(added: readonly AddedByTasks[], mayRemove: boolean): OutOfSightAnswer {
-  return { addedBy: added.map(({ userId, name, count, taskIds }) => ({ userId, name, count, removable: taskIds.length > 0 })), mayRemove }
+  return { addedBy: added.map(({ taskIds, ...by }) => ({ ...by, removable: taskIds.length > 0 })), mayRemove }
 }
 
 export const getSubtasksOutOfSight = async ({ taskId }: { taskId: string }, context: Ctx): Promise<OutOfSightAnswer> => {

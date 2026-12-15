@@ -6,7 +6,7 @@ import {
 } from 'wasp/client/operations'
 import { Button, EmptyState, FOCUS_RING, DISABLED } from '@agenthix/ui/primitives'
 import { useAttention } from '../../shared/components/AttentionDialog'
-import { useMayWork, useWhyNotWork } from '../../shared/hooks/useMayWork'
+import { useTaskRights } from '../../shared/hooks/useTaskRights'
 import { usePhoneActions, type PhoneAction } from '../../shared/layouts/phoneActions'
 import { refusalText } from '../../shared/refusal'
 import type { ProjectSprints, SprintSummary } from '../projectSprintView'
@@ -20,7 +20,7 @@ import { useBackgroundRead } from '@agenthix/ui/attention'
 
 type Dialog = 'start' | 'length' | 'rename' | 'finish' | 'past' | null
 
-const QUIET_LINK = `rounded text-link hover:underline ${FOCUS_RING}`
+const QUIET_LINK = `rounded text-link not-disabled:hover:underline ${FOCUS_RING} ${DISABLED}`
 
 /**
  * A project's Sprints (spec D8, D13, N7, the Sprints design): the series' one length, the current sprint and how it is
@@ -33,8 +33,8 @@ export function SprintsTool({ projectKey, workroomHref }: { projectKey?: string;
   const navigate = useNavigate()
   const { data: project } = useQuery(getProjectByKey, key ? { key } : undefined, { enabled: !!key })
   const projectId: string | undefined = project?.id
-  const mayChange = useMayWork(projectId)
-  const whyNot = useWhyNotWork(projectId)
+  const why = useTaskRights(projectId).whyNotPlan
+  const mayChange = !why
   const query = useQuery(getProjectSprints, projectId ? { projectId } : undefined, { enabled: !!projectId })
   const { data, refetch } = query
   const read = useBackgroundRead(query, { what: 'The sprints' })
@@ -53,7 +53,6 @@ export function SprintsTool({ projectKey, workroomHref }: { projectKey?: string;
     setDialog(null)
     work().then(result => { void refetch(); void refetchTasks(); then?.(result) }, err => attention.show({ title, text: refusalText(err), retry: () => run(title, work, then) }))
   }
-  const why = mayChange ? undefined : whyNot
   const next: SprintSummary | undefined = series?.upcoming[0]
   const nextNumber = next?.number ?? (current ? current.number + 1 : 1)
   const planNextSprintNow = () => {
@@ -114,11 +113,11 @@ export function SprintsTool({ projectKey, workroomHref }: { projectKey?: string;
         ) : (
           <div className="mt-4 space-y-4 max-lg:mt-3">
             <CurrentSprintCard
-              sprint={current} tasks={currentTasks as SprintCard[] | undefined} projectKey={key} mayChange={mayChange}
+              sprint={current} tasks={currentTasks as SprintCard[] | undefined} projectKey={key} why={why}
               workroomHref={workroomHref} onFinish={onFinish} onRename={() => setDialog('rename')}
             />
             <UpcomingSprints
-              sprints={series.upcoming} projectKey={key}
+              sprints={series.upcoming} projectKey={key} mayPlan={mayChange}
               addAhead={series.mayPlanAhead && mayChange && series.upcoming.length > 0 && upcomingLast
                 ? { label: `Plan Sprint ${upcomingLast.number + 1} ahead`, onAdd: () => run('The next sprint was not planned', () => planNext({ projectId })) }
                 : undefined}

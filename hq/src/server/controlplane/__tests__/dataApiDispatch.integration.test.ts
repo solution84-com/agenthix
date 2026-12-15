@@ -92,6 +92,13 @@ describe('data endpoint authentication @SC-307', () => {
 })
 
 describe('what may be called', () => {
+  it('400s an argument the tools no longer take, by its name, and does nothing with the rest', async () => {
+    for (const [operation, args] of [['list_tasks', { projectId: project.id, epicId: task.id }], ['update_task', { taskId: task.id, title: 'Renamed', epicId: null }]] as const) {
+      expect(await call(await headers(), { operation, args })).toMatchObject({ code: 400, body: { error: 'Name the parent as `parent`. Nothing was changed.' } })
+    }
+    expect(await prisma.task.findUnique({ where: { id: task.id } })).toMatchObject({ title: 'A task' })
+  })
+
   it.each([
     ['missing', {}],
     ['not a string', { operation: 42 }],

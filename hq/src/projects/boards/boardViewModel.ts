@@ -4,7 +4,7 @@
  * screens and their tests read one set of rules.
  */
 import { TASK_STATE_LABELS, TASK_STATES, type BoardFilter, type BoardKind, type TaskTypeView } from '@agenthix/core'
-import type { BoardChoices } from '../boardChoices'
+import type { BoardChoice, BoardChoices } from '../boardChoices'
 
 export type ViewSpec = { kind: BoardKind; typeId: string | null; fieldId: string | null; filter: BoardFilter }
 
@@ -108,8 +108,14 @@ export function columnsLabel(spec: ViewSpec, choices: BoardChoices | undefined):
   return choices?.fields.find(f => f.id === spec.fieldId)?.name ?? 'A field'
 }
 
+/** What a filter is put in words from: a project's choices, or only what its boards' filters name. */
+export type FilterNames = {
+  parents: BoardChoice[]; agents: BoardChoice[]; types: BoardChoice[]
+  sprints: { current: BoardChoice | null; upcoming: BoardChoice[]; past: BoardChoice[] }
+}
+
 /** A sprint's name as its filter says it: "Current sprint", "Sprint 5", "Not in a sprint". */
-export function sprintText(sprint: BoardFilter['sprint'], choices: BoardChoices | undefined): string | null {
+export function sprintText(sprint: BoardFilter['sprint'], choices: FilterNames | undefined): string | null {
   if (!sprint) return null
   if ('current' in sprint) return 'Current sprint'
   if ('none' in sprint) return 'Not in a sprint'
@@ -119,7 +125,7 @@ export function sprintText(sprint: BoardFilter['sprint'], choices: BoardChoices 
 
 export type FilterTexts = { sprint: string | null; parent: string | null; agent: string | null; type: string | null }
 
-export function filterTexts(filter: BoardFilter, choices: BoardChoices | undefined): FilterTexts {
+export function filterTexts(filter: BoardFilter, choices: FilterNames | undefined): FilterTexts {
   const name = (list: { id: string; name: string }[] | undefined, id: string | undefined, gone: string) =>
     id ? list?.find(x => x.id === id)?.name ?? gone : null
   return {
@@ -130,8 +136,14 @@ export function filterTexts(filter: BoardFilter, choices: BoardChoices | undefin
   }
 }
 
+/** The choices with the parent a board is filtered by among them: any task may be searched for, so it need not be one of theirs. */
+export function withParentChoice(choices: BoardChoices | undefined, parent: { id: string; key: string; name: string } | null | undefined): BoardChoices | undefined {
+  if (!parent || !choices || choices.parents.some(p => p.id === parent.id)) return choices
+  return { ...choices, parents: [...choices.parents, parent] }
+}
+
 /** "Sprint: current · Parent: Launch pages": the filter in the order the toolbar draws it. */
-export function filterWords(filter: BoardFilter, choices: BoardChoices | undefined): string[] {
+export function filterWords(filter: BoardFilter, choices: FilterNames | undefined): string[] {
   const t = filterTexts(filter, choices)
   const sprint = filter.sprint && 'current' in filter.sprint ? 'current' : filter.sprint && 'none' in filter.sprint ? 'none' : t.sprint
   return [
@@ -140,7 +152,7 @@ export function filterWords(filter: BoardFilter, choices: BoardChoices | undefin
 }
 
 /** What a board shows, in its row on a list of boards: "Bug's columns · Sprint: current", "every type, by task state". */
-export function boardWhat(spec: ViewSpec, names: { typeName: string | null; fieldName: string | null }, choices?: BoardChoices): string {
+export function boardWhat(spec: ViewSpec, names: { typeName: string | null; fieldName: string | null }, choices?: FilterNames): string {
   const what = spec.kind === 'STATE' ? 'every type, by task state'
     : spec.kind === 'EXECUTION' ? 'by what each run is doing'
       : spec.kind === 'TYPE' ? `${names.typeName ?? 'A type'}'s columns`

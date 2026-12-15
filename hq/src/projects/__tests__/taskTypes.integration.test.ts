@@ -35,7 +35,7 @@ const FOUR = [
   ['Backlog', 'BACKLOG', true], ['To do', 'TODO', true], ['In progress', 'IN_PROGRESS', true], ['Done', 'DONE', true],
 ]
 
-describe('every project has Task, Epic and Initiative', () => {
+describe('every project has Task, Epic and Initiative @SC-1781 @SC-2424', () => {
   it('a project a person makes is made with them, each with the four state columns', async () => {
     const admin = await createUserWithRole('ADMIN')
     const s = await ensureExecutionSite()

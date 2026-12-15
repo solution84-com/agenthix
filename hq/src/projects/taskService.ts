@@ -22,10 +22,11 @@ import { actorOf, changedFields, recordTaskActivity, type TaskActor } from './ta
 import { withExecutionState } from './executionState'
 import { nextPlaceNumber } from './placeNumber'
 import { placeData, rankAtEnd, resolveNewTaskPlace } from './taskPlace'
-import { notifyBoardsOfTasks } from './boardNotify'
+import { notifyBoardsOfTasks, notifyMilestones } from './boardNotify'
 import { TASK_KIND_INCLUDE } from './taskWire'
 import { recordMilestoneMove } from './planning/milestoneActivity'
-import type { CheckedMilestoneId } from './planning/milestones'
+import { holdToJoin, type CheckedMilestoneId } from './planning/milestones'
+import { atOnce } from './planning/atOnce'
 
 export { archiveTask, unarchiveTask } from './taskArchive'
 
@@ -87,6 +88,7 @@ export async function createTask(params: {
     // second waits, and neither a number nor a rank is taken twice.
     const number = await nextPlaceNumber(tx, params.projectId)
     const rank = await rankAtEnd(tx, params.projectId)
+    if (params.milestoneId) await holdToJoin(tx, params.milestoneId)
     const made = await tx.task.create({
       data: {
         ...rest,
@@ -106,6 +108,7 @@ export async function createTask(params: {
   })
   await recordTaskActivity({ taskId: task.id, kind: 'CREATED', actor: actorOf(origin.queuer) })
   await notifyBoardsOfTasks([task.id])
+  await notifyMilestones(task.milestoneId)
 
   // No column starts work (adr-0175): a new task waits until someone starts it.
   triggerSnapshotPush()
@@ -179,11 +182,11 @@ export async function deleteTask(taskId: string) {
     await deleteTaskSessionsOnSites({ taskId }, fallbackSiteId)
   }
   // Its runs' results are kept as long as the task, and go with it.
-  const [, , result] = await prisma.$transaction([
+  const [, , result] = await atOnce(() => prisma.$transaction([
     prisma.agentSession.deleteMany({ where: { taskId } }),
     prisma.runResult.deleteMany({ where: { taskId } }),
     prisma.task.delete({ where: { id: taskId } }),
-  ])
+  ]), 'Task not found')
   await taskDeleted(taskId)
   triggerSnapshotPush()
   void leaveRoomsNoLongerAllowed()

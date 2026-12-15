@@ -35,7 +35,10 @@ export type Plan = {
 /** The projects whose tasks the reader sees (`taskProjectsFilter`). */
 export type Sees = ReadonlySet<string>
 export type Count = { done: number; total: number }
-/** A count with how many stand in each open state. */
+/**
+ * A count of everything, with how many stand in each open state of those the reader sees. What is left of the total is
+ * open and out of their sight, and no state is said of it.
+ */
 export type Progress = Count & { backlog: number; todo: number; inProgress: number }
 
 export function planOf(tasks: readonly PlanTask[], milestones: readonly PlanMilestone[]): Plan {
@@ -84,11 +87,12 @@ export function countOf(tasks: readonly PlanTask[]): Count {
 /** How far what is beneath a task is: the same for everyone, and never the task itself. */
 export const progressOf = (plan: Plan, id: string): Count => countOf(beneath(plan, id))
 
-/** `progressOf`, with where the rest stand. */
-export function progressByState(plan: Plan, id: string): Progress {
-  const planned = beneath(plan, id).filter(isPlanned)
-  const at = (state: TaskState) => planned.filter(t => t.state === state).length
-  return { done: at('DONE'), total: planned.length, backlog: at('BACKLOG'), todo: at('TODO'), inProgress: at('IN_PROGRESS') }
+/** `progressOf`, with where the open ones the reader sees stand. */
+export function progressByState(plan: Plan, id: string, sees: Sees): Progress {
+  const under = beneath(plan, id)
+  const seen = under.filter(t => isPlanned(t) && sees.has(t.projectId))
+  const at = (state: TaskState) => seen.filter(t => t.state === state).length
+  return { ...countOf(under), backlog: at('BACKLOG'), todo: at('TODO'), inProgress: at('IN_PROGRESS') }
 }
 
 /** How many of these the reader can't see. */

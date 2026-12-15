@@ -33,7 +33,7 @@ export const addSubtasks = async ({ taskId, subtaskIds }: AddSubtasksArgs, conte
   return { added: await setParent(ids, parentId!, personActor(me)) }
 }
 
-/** One subtask they see, or everything one person put here that they can't. */
+/** One subtask they see, or everything one person, or agents, put here that they can't (`AddedBy.addedBy`). */
 export type TakeOffSubtaskArgs = { taskId: string; subtaskId?: string; addedBy?: string }
 
 /** Takes a subtask off this task: for who plans either side. It stays as it is in its project, under nothing. */
@@ -48,7 +48,7 @@ export const takeOffSubtask = async ({ taskId, subtaskId, addedBy }: TakeOffSubt
   } else {
     await requireMayPlan(projectId, me, 'Taking a subtask off this task', 'Task not found')
   }
-  const taken = await takeOffParent(taskId, subtaskId !== undefined ? [subtaskId] : (await subtasksOutOfSight(taskId, me)).find(a => a.userId === addedBy)?.taskIds ?? [], personActor(me))
+  const taken = await takeOffParent(taskId, subtaskId !== undefined ? [subtaskId] : (await subtasksOutOfSight(taskId, me)).find(a => a.addedBy === addedBy)?.taskIds ?? [], personActor(me))
   if (taken === 0) throw new HttpError(409, NOT_A_SUBTASK)
   return { taken }
 }

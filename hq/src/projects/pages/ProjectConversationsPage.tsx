@@ -11,8 +11,8 @@ import { taskLinkInTool } from './useTasksToolUrl'
 export function ProjectConversationsPage() {
   const { key } = useParams<{ key: string }>()
   const { search } = useLocation()
-  const { project, place, isLoading } = useProjectPlace(key)
-  if (!project || !place) return <ProjectPlaceMissing loading={isLoading} />
+  const { project, place, read } = useProjectPlace(key)
+  if (!project || !place) return <ProjectPlaceMissing read={read} />
   // A task's link opens the task in the Tasks tool; only once the person can see the project, so one who can't gets
   // the project's usual "not found" and never the file's name.
   const inTool = taskLinkInTool(search)

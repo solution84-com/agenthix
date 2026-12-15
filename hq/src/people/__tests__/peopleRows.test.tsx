@@ -64,13 +64,13 @@ describe('the preview\'s names', () => {
   const many = Array.from({ length: 14 }, (_, i) => person(`u${i}`, `Person Number${i}`))
   const preview = (over: Partial<ProjectPreviewData> = {}): ProjectPreviewData => ({
     project: {
-      id: 'p1', key: 'WEB', name: 'Website', description: null, accessLevel: 'OPEN', startedAt: '2026-09-02T08:00:00Z',
-      product: null, site: null, lead: null, defaultAgentId: null,
+      id: 'p1', key: 'WEB', name: 'Website', description: null,
+      lead: null, defaultAgentId: null,
     },
-    isMember: false, canJoin: true, people: many, agents: [], taskCount: 0, openTaskCount: 0, runningCount: 0, doneCount: 0, boardCount: 0, lastRunAt: null, ...over,
+    people: many, agents: [], ...over,
   })
   const view = (p: ProjectPreviewData) => render(
-    <ProjectOverviewView preview={p} now={NOW} renderPersonAvatar={avatar} renderAgentAvatar={avatar} joining={false} onJoin={noop} />,
+    <ProjectOverviewView preview={p} renderPersonAvatar={avatar} renderAgentAvatar={avatar} body={null} />,
   )
 
   it('shows each picture with its own name, and counts the rest of a long list', () => {

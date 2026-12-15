@@ -10,7 +10,7 @@ export const PRIYA = { userId: 'u-priya', name: 'Priya', handle: 'priya', avatar
 export function card(over: Partial<SpaceProjectCard> & Pick<SpaceProjectCard, 'name'>): SpaceProjectCard {
   return {
     id: `p-${over.name}`, key: over.name.slice(0, 3).toUpperCase(), accessLevel: 'PRIVATE',
-    startsOn: null, finishesOn: null, closedAt: null, isMember: false, joinable: false, ...over,
+    startsOn: null, finishesOn: null, closedAt: null, isMember: false, myRole: null, joinable: false, ...over,
   }
 }
 

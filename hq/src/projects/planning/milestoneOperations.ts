@@ -48,7 +48,7 @@ export const reopenMilestone = async ({ milestoneId }: { milestoneId: string }, 
   return reopen(milestoneId, personActor(await plannerOf(milestoneId, context, 'Reopening this milestone')))
 }
 
-/** One task they see, or everything one person put on it that they can't. */
+/** One task they see, or everything one person, or agents, put on it that they can't (`AddedBy.addedBy`). */
 export type TakeOffMilestoneArgs = { milestoneId: string; taskId?: string; addedBy?: string }
 
 export const takeOffMilestone = async ({ milestoneId, taskId, addedBy }: TakeOffMilestoneArgs, context: Ctx): Promise<{ taken: number }> => {
@@ -58,7 +58,7 @@ export const takeOffMilestone = async ({ milestoneId, taskId, addedBy }: TakeOff
     const projectId = await projectOfTaskOrNull(taskId)
     if (projectId === null || !(await seesTasks(projectId, me))) throw new HttpError(404, `Task not found. ${NOTHING_CHANGED}`)
   }
-  const ids = taskId !== undefined ? [taskId] : (await milestoneOutOfSight(milestoneId, me)).find(a => a.userId === addedBy)?.taskIds ?? []
+  const ids = taskId !== undefined ? [taskId] : (await milestoneOutOfSight(milestoneId, me)).find(a => a.addedBy === addedBy)?.taskIds ?? []
   const taken = await takeOff(milestoneId, ids, personActor(me))
   if (taken === 0) throw new HttpError(409, `It is not on this milestone itself: it may take it from what it is under, or have been taken off already. ${NOTHING_CHANGED}`)
   return { taken }

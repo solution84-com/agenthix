@@ -101,7 +101,7 @@ const STARTS: Array<[string, (id: string) => Promise<unknown>]> = [
   }],
 ]
 
-describe('a task someone who can\'t see the work reworded waits for a member to read it @AS5', () => {
+describe('a task someone who can\'t see the work reworded waits for a member to read it @AS5 @SC-2397', () => {
   it.each(STARTS)('%s holds it', async (_name, start) => {
     const t = await task()
     await rewrite(t.id)
@@ -166,7 +166,7 @@ describe('a task someone who can\'t see the work reworded waits for a member to 
   })
 })
 
-describe('what lets it go on @AS5', () => {
+describe('what lets it go on @AS5 @SC-2398', () => {
   async function held() {
     const t = await task({ runState: 'RUN_QUEUED', runStartedBy: 'schedule' })
     await rewrite(t.id)
@@ -262,7 +262,7 @@ describe('what lets it go on @AS5', () => {
   })
 })
 
-describe("a Planner's task becomes the member's who takes it up @AS12", () => {
+describe("a Planner's task becomes the member's who takes it up @AS12 @SC-2399", () => {
   const MADE: Array<[string, () => Promise<string>]> = [
     ['the page', async () => ((await createTask({ projectId: project.id, title: 'From a plan', description: 'Do it' }, as(planner))) as { id: string }).id],
     ['their connection', async () => ((await callOperation('create_task', connectionCaller({ userId: planner.id, role: 'MEMBER' }), { projectId: 'FERN', title: 'From a plan', description: 'Do it' })) as { taskId: string }).taskId],

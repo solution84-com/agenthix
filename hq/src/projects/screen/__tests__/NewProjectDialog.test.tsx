@@ -87,9 +87,9 @@ describe('New project, in a space (N14) @SC-2307', () => {
     const onClose = show('fin')
     expect(space().value).toBe('fin')
     expect(screen.getByText('Name it for what it does: Finance operations, not Finance.')).toBeTruthy()
-    expect((screen.getByLabelText(/^Private/) as HTMLInputElement).checked).toBe(true)
-    expect(screen.getByLabelText(/^Open to Finance/)).toBeTruthy()
-    expect(screen.getByLabelText(/^Open to the organisation/)).toBeTruthy()
+    expect((screen.getByLabelText(/^Only its people/) as HTMLInputElement).checked).toBe(true)
+    expect(screen.getByLabelText(/^Everyone in Finance/)).toBeTruthy()
+    expect(screen.getByLabelText(/^Everyone in the organisation/)).toBeTruthy()
     expect(screen.getByText('You become its first admin and only member.')).toBeTruthy()
     name(' Finance operations ')
     create()
@@ -98,7 +98,7 @@ describe('New project, in a space (N14) @SC-2307', () => {
     expect(onClose).toHaveBeenCalled()
   })
 
-  it.each([['Open to Finance', 'SPACE'], ['Open to the organisation', 'OPEN']])('sends %s as %s', async (label, level) => {
+  it.each([['Everyone in Finance', 'SPACE'], ['Everyone in the organisation', 'OPEN']])('sends %s as %s', async (label, level) => {
     show('fin')
     fireEvent.click(screen.getByLabelText(new RegExp(`^${label}`)))
     name('Launch costing')
@@ -130,7 +130,7 @@ describe('New project, in a space (N14) @SC-2307', () => {
     setup({ sites: TWO_SITES, role: 'ADMIN', profiles: [{ id: 'b1', name: 'A', isDefault: true }, { id: 'b2', name: 'B', isDefault: false }] })
     show('fin')
     fireEvent.change(space(), { target: { value: 'me' } })
-    expect(screen.queryByText('Who can find it')).toBeNull()
+    expect(screen.queryByText('Who can see its tasks')).toBeNull()
     expect(screen.queryByLabelText('Where it runs')).toBeNull()
     expect(screen.queryByLabelText('AI cost billed to')).toBeNull()
     expect(screen.getByText('Only you see it. Any agent can work in it for you.')).toBeTruthy()
@@ -291,7 +291,7 @@ describe('New project, in a space (N14) @SC-2307', () => {
   it('opened from Your space (by the flag or by its id), starts on a personal project: no access choice, never joinable', async () => {
     render(<NewProjectDialog open onClose={vi.fn()} yourSpace />)
     expect(space().value).toBe('me')
-    expect(screen.queryByText('Who can find it')).toBeNull()
+    expect(screen.queryByText('Who can see its tasks')).toBeNull()
     name('Conference talk')
     create()
     await waitFor(() => expect(h.personal).toHaveBeenCalledWith({ name: 'Conference talk', description: undefined }))

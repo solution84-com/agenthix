@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useAction, useQuery, moveTask, updateTask, updateTaskPlan, archiveTask, addTasksToSprint, getProjectSprints } from 'wasp/client/operations'
-import { TasksPickDialog, type TaskListOption, type TaskListRowData } from '@agenthix/ui/tasks'
+import { TasksPickDialog, type TaskListRowData } from '@agenthix/ui/tasks'
 import { useProjectAgents } from '../hooks/useProjectAgents'
 import { bulkOutcome, NO_SPRINT_YET, sprintPickChoices } from './taskSelectionWords'
 import type { ProjectSprints } from '../projectSprintView'
 import { pressFailureWords } from '../../shared/failureWords'
+import type { ParentChoice } from '../planning/components/pickers/ParentSearch'
+import { SetParentDialog } from './SetParentDialog'
 
 export type SelectionAction = { label: string; onSelect: () => void; danger?: boolean; disabledWhy?: string }
 
@@ -16,15 +18,19 @@ type Picking = 'sprint' | 'parent' | 'agent' | null
  * action, once per task; nothing starts work (D6). A failure on some tasks is said in the attention dialog, naming
  * them; the ticks stay on what did not change.
  */
-export function useTaskSelection({ projectId, rows, parents, enabled, onFailure }: {
-  projectId: string
+export function useTaskSelection({ project, rows, parents, enabled, whyNotAgent, onFailure }: {
+  project: { id: string; key: string; name: string }
   /** The lines shown, for Select all and for naming a failure. */
   rows: TaskListRowData[]
-  parents: TaskListOption[]
+  /** The parents the list has, offered before one is searched for. */
+  parents: readonly ParentChoice[]
   /** False for someone who may not change tasks here: nothing can be ticked. */
   enabled: boolean
+  /** Why they may not choose an agent: someone who only plans. */
+  whyNotAgent?: string
   onFailure: (text: string) => void
 }) {
+  const projectId = project.id
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
   const [picking, setPicking] = useState<Picking>(null)
   const agents = useProjectAgents(projectId)
@@ -69,7 +75,7 @@ export function useTaskSelection({ projectId, rows, parents, enabled, onFailure 
     { label: 'Move to To do', onSelect: () => void each('moved to To do', id => move({ taskId: id, state: 'TODO' })) },
     { label: 'Add to sprint…', onSelect: () => setPicking('sprint'), disabledWhy: series && sprints.length === 0 ? NO_SPRINT_YET : undefined },
     { label: 'Set parent…', onSelect: () => setPicking('parent') },
-    { label: 'Assign agent…', onSelect: () => setPicking('agent') },
+    { label: 'Assign agent…', onSelect: () => setPicking('agent'), disabledWhy: whyNotAgent },
     { label: `Select all ${rows.length}`, onSelect: () => setSelected(new Set(rows.map(r => r.id))) },
     { label: `Archive ${count} task${count === 1 ? '' : 's'}`, danger: true, onSelect: () => void each('archived', id => archive({ taskId: id })) },
   ]
@@ -81,9 +87,8 @@ export function useTaskSelection({ projectId, rows, parents, enabled, onFailure 
       onPick={sprintId => { setPicking(null); if (sprintId) void each('added to the sprint', id => addToSprint({ sprintId, taskIds: [id] })) }}
     />
   ) : picking === 'parent' ? (
-    <TasksPickDialog
-      title={`Set the parent of ${count} task${count === 1 ? '' : 's'}`} label="Parent" none="No parent" submit="Set parent"
-      choices={parents} onClose={() => setPicking(null)}
+    <SetParentDialog
+      tasks={rows.filter(r => selected.has(r.id))} near={parents} project={project} onClose={() => setPicking(null)}
       onPick={parentId => { setPicking(null); void each(parentId ? 'put under the parent' : 'taken off their parent', id => plan({ taskId: id, parentId })) }}
     />
   ) : picking === 'agent' ? (

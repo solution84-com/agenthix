@@ -11,8 +11,8 @@ flowchart LR
     SCH["A routine's schedule"] -->|"each firing"| RR["A routine's run: no task"]
 ```
 
-**Work starts because someone started it.** A person, or an agent with its tool. Nothing starts on its own: no column,
-no assignment, no switch, no pulse, no throttle and no queue limit starts a task
+**Work starts because someone started it.** A person, or an agent with its tool. Nothing starts on its own: no status,
+no assignment, no comment, no switch, no pulse, no throttle and no queue limit starts a task
 ([ADR-0175](../../adr/adr-0175-work-starts-only-by-an-explicit-act.md)). Agents have no schedule of their own. This page
 is about tasks; a routine is its own kind of run ([routines.md](./routines.md)).
 
@@ -21,7 +21,7 @@ started.
 
 | Term | Meaning |
 |---|---|
-| **Ready** | A task in a To do column that has never been run (Not started), has no run pending, is not archived, is not an epic, and has no Run at… time still to come |
+| **Ready** | A task of any type in To do that has never been run (Not started), has no run pending, is not archived, and has no Run at… time still to come |
 | **Agent's line** | The tasks started for one agent in a project, taken one at a time in the project's rank order |
 | **Depth** | How many agent runs led to a task being started |
 | **Scheduler** | The one loop in hq that fires routines and starts every Run at… time that is due |
@@ -30,13 +30,13 @@ started.
 
 | Act | Who | What it does |
 |---|---|---|
-| **Run** (and **Run again**), on a task's page or a card's ⋯ | Anyone who works in the project | Starts that one task, whatever its column. Run again is for a Failed or Finished task, or a Needs you one that can run again |
+| **Run** (and **Run again**), on a task's page or a card's ⋯ | Anyone who works in the project | Starts that one task, whatever its type and status. Run again is for a Failed or Finished task, or a Needs you one that can run again |
 | **Run at…** | The task's person or a project admin | Starts that one task, once, at the time. See [below](#run-at) |
 | An agent's **Start**, in the project's Workroom | Anyone who works in the project | Starts that agent's ready tasks, in rank order, after a confirm that lists them with ticks |
 | **Start all agents** | Anyone who works in the project | Does Start for every agent at once, grouped by agent |
 | An agent's tool: `run_task`, or `create_task` asked to start | An agent, in a run a person started | Starts one task. See [below](#an-agent-starts-a-task) |
 
-Start and Start all agents skip what **cannot run** and list it beside, with why: an epic (never run), a task with a Run
+Start and Start all agents skip what **cannot run** and list it beside, with why: a task with a Run
 at… time still to come, and, for Start all agents, a task with no agent. A task whose run finished and which nobody moved
 on is not ready again, so Start never re-runs finished work; its page's **Run again** still does. Boards only arrange the
 work: a single task is run from its page or a card's ⋯.
@@ -76,11 +76,12 @@ order. Only something real delays it, and the task says which:
 Other cases:
 
 - **No agent.** Nothing can run it. The task says that its time was reached and no agent is assigned.
-- **An epic or an archived task** is never started.
+- **An archived task** is never started.
+- **Words no member has read** hold it ([below](#words-a-member-has-read)).
 - **A failed or Needs you last run** is not cleared by time passing; it waits for a person.
 - **A time passed while hq was down** starts when hq is back.
 
-Setting a Run at… time is a **Run the person asked for later**, so the task starts in whichever column it is in. A Run at…
+Setting a Run at… time is a **Run the person asked for later**, so the task starts whatever its status. A Run at…
 time is cleared by Stop and Stop every run.
 
 ### Who can set one
@@ -107,9 +108,29 @@ An agent's `run_task`, and `create_task` asked to start (`queue: true`), go thro
   it was not started.
 - **The run it starts is the agent's, not the person's.** It carries the turn limit and cannot start another task, so one
   press of Run can never become an unbounded chain. The task is done on behalf of the task's person.
-- **Refused for** the task the run is working on, an epic, an archived task, a task with no agent, one already running,
+- **Refused for** the task the run is working on, an archived task, a task with no agent, one already running,
   failed or needing a person, and one with a Run at… time still to come.
-- **Bounded by depth**, below.
+- **Held** where nobody who works in the project has read what the task says now, below.
+- **Bounded by depth**, further below.
+
+## Words a member has read
+
+A task's title and description are its agent's instructions, and a Planner, who can't see the project's work, may write
+them. So **a task runs on words a member has seen** ([ADR-0231](../../adr/adr-0231-a-project-role-opens-its-tasks-or-its-work.md)).
+When someone who can't see the work adds a task, or changes its title or description, the next start that isn't a member
+pressing Run is **held**: a Run at… time that arrives, a task whose turn comes in its agent's line, an agent's Start, or a
+start by another agent. The agent's line goes on past it.
+
+For example: a task is set to run at 18:00, a Planner rewrites it at 16:00, and at 18:00 it waits. It is shown under Needs you as
+"Waiting for you: Priya changed what it says", and its person is notified. It goes on once a Member or an Admin
+
+- presses **Review** on its page, having read it;
+- runs it or sets its start time;
+- or edits the title or description from a page that showed the change.
+
+Moving its card or changing its priority doesn't count, since nobody need have read it, and neither does what an agent does
+for a member. The hold is where every start passes: the claim (`hq/src/agents/taskSlotClaim.ts`), and the dispatch for words
+changed after it. The rule is in `hq/src/projects/taskWords.ts`.
 
 ## Depth bounds chains
 

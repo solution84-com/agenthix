@@ -265,7 +265,7 @@ export async function dispatchTaskRun(
   // given the task's type and that type's columns, each with the task state it sits in.
   const boardColumns = task.type && task.type.columns.length > 0
     ? task.type.columns.map(c => `- ${c.name} (${c.state})`).join('\n')
-    : 'No columns defined'
+    : 'No statuses defined'
 
   // A personal project's task runs as its person — their credentials, choices and agent settings — and works in
   // the person's own storage for Your space, in the project's own for any other personal project. Any other

@@ -1,16 +1,14 @@
 export { AgentPicker } from './AgentPicker'
 export type { AgentPickerOption, AgentPickerProps } from './AgentPicker'
 
-export { CommentsSection } from './CommentsSection'
-export type { CommentsSectionProps } from './CommentsSection'
 export { TaskComment } from './TaskComment'
 export type { CommentLike, CommentReader } from './TaskComment'
 
 export { RunStateBadge } from './RunStateBadge'
 export { RunAvatar, runAvatarWords } from './RunAvatar'
 export type { RunAvatarSize } from './RunAvatar'
-export { TaskTypeMark, TaskTypePill, taskTypeIconName, TASK_TYPE_ICON_NAMES } from './TaskTypeMark'
-export type { TaskTypePillKind } from './TaskTypeMark'
+export { TaskTypePill } from './TaskTypePill'
+export type { TaskTypePillKind } from './TaskTypePill'
 export type { RunStateBadgeProps } from './RunStateBadge'
 export {
   RUN_STATES, SHOWN_RUN_STATES, runStateLabel, runStateClasses, isRunPending, runNeedsPerson, runWaitText,
@@ -30,7 +28,7 @@ export { TaskActivityList } from './TaskActivityList'
 export type { TaskActivityListProps } from './TaskActivityList'
 export { activityLines } from './taskActivityWords'
 export type { ActivityLine, ActivityNames, ActivityIcon, TaskActivityRowLike } from './taskActivityWords'
-export { threadComments, replyParentId } from './commentThreads'
+export { threadComments } from './commentThreads'
 export { DoneList } from './TaskViews'
 export type { CommentThread, ThreadableComment } from './commentThreads'
 
@@ -56,14 +54,14 @@ export { ColumnChip, TaskSprintTag, ParentFact, AgentMark, DueMark } from './Tas
 export { ProgressRing, EpicBadge, PriorityFlag } from './TaskMarks'
 export { TasksScorecards } from './TasksScorecards'
 export { TasksToolHeader, TasksSearch } from './TasksToolHeader'
-export type { TasksToolHeaderProps } from './TasksToolHeader'
+export type { ParentSearch, TasksToolHeaderProps } from './TasksToolHeader'
 export { TasksFieldsMenu } from './TasksFieldsMenu'
 export { TasksSelectionBar, TasksPickDialog } from './TasksSelection'
 export type { SelectionAction } from './TasksSelection'
 export { TasksListHeading } from './TasksListHeading'
 export {
-  scorecardsOf, narrowedLine, shownCount, NO_COUNTS, filterChips, filterChoices, filterKindsOf, filterLabel, withFilter, rowLine,
-  updatedText, dueText, dueGroupOf, groupByDue, epicStateText, todayText, SORTS, DEFAULT_SORT, DUE_GROUPS,
+  scorecardsOf, narrowedLine, shownCount, NO_COUNTS, filterChips, filterChoices, filterKindsOf, filterLabel, withFilter,
+  updatedText, dueText, dueGroupOf, groupByDue, todayText, SORTS, DEFAULT_SORT, DUE_GROUPS,
 } from './taskListWords'
 export type { Scorecard, FilterKind, FilterChip, DueGroup, TaskSortChoice } from './taskListWords'
 export { DEFAULT_COLUMNS, orderedColumns, toggleColumn, parseColumns, columnLabel, fieldColumn } from './taskListColumns'

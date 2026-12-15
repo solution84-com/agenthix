@@ -30,10 +30,10 @@ export type Reader = { projects: ReadonlyMap<string, SeenProject>; sees: Sees; p
 
 export const dayOf = (d: Date | null): string | null => d?.toISOString().slice(0, 10) ?? null
 
-/** The cards of these tasks, by id. One the reader doesn't see has none. */
+/** The cards of these tasks, by id, in the order they were made. One the reader doesn't see has none. */
 export async function planCards(plan: Plan, ids: readonly string[], reader: Reader): Promise<Map<string, PlanCard>> {
   const rows = await prisma.task.findMany({
-    where: { id: { in: [...ids] }, projectId: { in: [...reader.sees] } },
+    where: { id: { in: [...ids] }, projectId: { in: [...reader.sees] } }, orderBy: [{ createdAt: 'asc' }, { projectId: 'asc' }, { number: 'asc' }],
     select: {
       id: true, number: true, title: true, state: true, planFinish: true, projectId: true,
       type: { select: { name: true, kind: true } }, typeColumn: { select: { name: true } },

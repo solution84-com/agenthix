@@ -124,15 +124,15 @@ function useEmbedComponents(embed: MarkdownEmbedContext | undefined) {
   onOpen.current = embed?.onOpen
   const onOpenTaskFile = useRef(embed?.onOpenTaskFile)
   onOpenTaskFile.current = embed?.onOpenTaskFile
-  const key = embed ? JSON.stringify([embed.place, embed.folder, !!embed.onOpen, !!embed.onOpenTaskFile, embed.placePath, embed.writtenAt]) : null
+  const key = embed ? JSON.stringify([embed.place, embed.folder, !!embed.onOpen, !!embed.onOpenTaskFile, embed.placePath, embed.writtenAt, embed.membersOnly]) : null
   return useMemo(() => {
     if (!embed) return null
     const open = embed.onOpen ? (ref: Parameters<NonNullable<MarkdownEmbedContext['onOpen']>>[0]) => onOpen.current?.(ref) : undefined
     const openTaskFile = embed.onOpenTaskFile
       ? (file: Parameters<NonNullable<MarkdownEmbedContext['onOpenTaskFile']>>[0]) => onOpenTaskFile.current?.(file)
       : undefined
-    const { place, folder, placePath, writtenAt } = embed
-    return embedComponents({ place, folder, onOpen: open, onOpenTaskFile: openTaskFile, placePath, writtenAt }, link, paragraph)
+    const { place, folder, placePath, writtenAt, membersOnly } = embed
+    return embedComponents({ place, folder, onOpen: open, onOpenTaskFile: openTaskFile, placePath, writtenAt, membersOnly }, link, paragraph)
     // Keyed by what the context says, not by its identity.
   }, [key])
 }

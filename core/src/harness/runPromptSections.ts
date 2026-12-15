@@ -91,9 +91,9 @@ There is no agenda to read or update in this run. An agenda belongs to a person 
  */
 export const AGENDA_PREVIEW_PATH = "<this person's own area in this location>/agenda.md"
 
-/** The task's board and its columns. Backlog is not one: a task in no column is in the board's Backlog, which starts nothing. */
+/** The task's board and its type's statuses, which are its columns. */
 export function buildBoardSection(boardName: string, columns: string): string {
-  return `## Board\n\nBoard: ${boardName}\nColumns (a task in none is in the board's Backlog):\n${columns}`
+  return `## Board\n\nBoard: ${boardName}\nThe task's statuses, each with the task state it sits in:\n${columns}`
 }
 
 export function buildTaskSection(taskId: string, title: string, description: string): string {
@@ -125,14 +125,14 @@ This is a single execution run — complete the task and stop. Do not ask questi
 
 Before executing:
 1. Read the organisation and project context — understand the broader goals
-2. Read the task's type and its columns (get_task_details) — understand where to move the task when done
+2. Read the task's type and its statuses (get_task_details) — understand where to move the task when done
 3. Read the project roadmap at ${roadmapPath} if you need broader context on current priorities
 4. Execute to completion using your workspace tools
 
 Rules:
 - Stay within task scope — do not take on unassigned work
 - Call set_result once at the end with what this run achieved, or why you could not proceed. Do not comment on the task: a person shares the result if others should see it
-- Move the task to the right column via update_task (columnId, or state "DONE") when done — a finished run does not move it
+- Move the task to the right status via update_task (columnId, or state "DONE") when done — a finished run does not move it
 - After completing, update the project roadmap at ${roadmapPath}`
 }
 

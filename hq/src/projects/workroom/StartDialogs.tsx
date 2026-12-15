@@ -127,7 +127,7 @@ export function StartAgentDialog({ projectId, agent, onCancel, onStart, busy }: 
         <>
           <p className="text-body text-text-secondary">
             {ready.length === 0
-              ? `No task is ready for ${agent.name}: none in a To do column, not yet run, with ${agent.name}.`
+              ? `No task is ready for ${agent.name}: none in To do, not yet run, with ${agent.name}.`
               : `${agent.name} takes them one at a time, in the project’s rank order. Untick one to leave it out.`}
           </p>
           <div className="mt-3">

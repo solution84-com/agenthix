@@ -67,7 +67,7 @@ export function InviteDialog({ open, onClose, onCreated }: { open: boolean; onCl
         </div>
         {(projects.length > 0 || isMade) && (
           <div>
-            <span className={LABEL}>Projects they join on accepting <span className="text-text-muted">· optional</span></span>
+            <span className={LABEL}>Projects they join as a Member on accepting <span className="text-text-muted">· optional</span></span>
             {isMade
               ? <p className="text-small text-text-secondary">{projectIds.length === 0 ? 'None' : projectIds.map(id => projects.find(p => p.id === id)?.name).filter(Boolean).join(', ')}</p>
               : <InviteProjects projects={projects} chosen={projectIds} onChange={setProjectIds} />}

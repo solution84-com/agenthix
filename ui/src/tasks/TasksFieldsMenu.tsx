@@ -8,6 +8,7 @@ import type { TaskListColumn, TaskListFieldOption } from './taskListTypes'
 
 const SHOWN: { column: TaskListColumn; label: string }[] = [
   { column: 'column', label: 'Status' },
+  { column: 'parent', label: 'Parent' },
   { column: 'agent', label: 'Agent' },
   { column: 'due', label: 'Due' },
   { column: 'sprint', label: 'Sprint' },
@@ -27,7 +28,7 @@ function Item({ label, hint, on, onToggle }: { label: string; hint?: string; on:
 }
 
 /**
- * Fields ▾ (T2, D4): which columns a list's lines show. Column, Agent and Due by default; Sprint, Priority and each
+ * Fields ▾ (T2, D4): which columns a list's lines show. Status, Parent, Agent and Due by default; Sprint, Priority and each
  * single-select custom field can be added. The menu stays open while columns are ticked.
  */
 export function TasksFieldsMenu({ columns, fields, onColumns }: {

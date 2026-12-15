@@ -9,23 +9,25 @@ import { ControlPlaneError, type CallerContext } from './types'
 import { requireProjectEntitlement } from './authorize'
 import { asControlPlane } from './asControlPlane'
 import { limitOf } from './planBoundary'
+import { seesTasks } from '../../projects/taskAccess'
 import { actingPerson } from './runPerson'
 import { callerActor } from './runOnBehalfOf'
 import { listMilestones } from '../../projects/planning/milestoneReads'
 import {
   createMilestone, deleteMilestone, milestoneNamed, MILESTONE_NOT_FOUND, releaseMilestone, reopenMilestone, updateMilestone, type MilestoneFields,
 } from '../../projects/planning/milestones'
-import { seesTasks } from '../../projects/taskAccess'
 
 const day = (d: Date | null) => d?.toISOString().slice(0, 10) ?? null
 
 /**
- * The milestone's id, from its id or its key, once its caller may change it. One whose project's tasks the person can't
- * see is as one that is not there (access.md A3); one they see and may not change is refused after, as that.
+ * The milestone's id, from its id or its key, once its caller may change it. One the caller doesn't reach, for its person
+ * or for the projects the call is limited to, is as one that is not there (access.md A3); one it reaches and may not
+ * change is refused after, as that.
  */
 async function plannedMilestone(ctx: CallerContext, words: string, what: string): Promise<string> {
-  const { userId } = await actingPerson(ctx, what)
-  const milestone = await asControlPlane(() => milestoneNamed(words, projectId => seesTasks(projectId, userId)))
+  const { userId } = await actingPerson(ctx, what), limit = limitOf(ctx)
+  const reaches = async (projectId: string) => (limit === null || limit.includes(projectId)) && seesTasks(projectId, userId)
+  const milestone = await asControlPlane(() => milestoneNamed(words, reaches))
   if (!milestone) throw new ControlPlaneError('not_found', MILESTONE_NOT_FOUND)
   await requireProjectEntitlement(ctx, milestone.projectId, what, 'plan')
   return milestone.id

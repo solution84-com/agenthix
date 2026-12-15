@@ -57,6 +57,8 @@ they can't see, they are told how many; of a parent or a milestone, its name and
 ### Risks
 - A count says that work exists in a project a person can't see. Accepted: a total that left it out would be wrong, and it names
   nothing.
+- Someone who plans a milestone's project can work out when a subtask they can't see is due, by moving the milestone's date and
+  reading what is at risk. Accepted: at risk would be wrong without it, and each move is in the milestone's Activity.
 
 ## References
 

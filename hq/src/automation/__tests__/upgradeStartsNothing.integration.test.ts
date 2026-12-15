@@ -28,7 +28,7 @@ async function upgrade() {
   for (const sql of statements) await prisma.$executeRawUnsafe(sql)
 }
 
-describe('the upgrade after which an epic may run', () => {
+describe('the upgrade after which an epic may run @SC-2425', () => {
   it('starts none: not at a start time it kept, nor from the line it was left in; another task goes on as it was', async () => {
     const where = await agentInProject()
     const at = new Date('2026-10-03T09:00:00Z')

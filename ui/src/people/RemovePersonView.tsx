@@ -93,7 +93,7 @@ export function RemovePersonView(p: RemovePersonViewProps) {
         <button type="button" className={TASK_BUTTON} onClick={p.onCancel}>Cancel</button>
       </div>
       <p className="px-4 pt-3 text-micro text-text-muted">
-        {leaving ? 'Your' : 'Their'} conversations here stay private. A run in progress finishes first. In an open project, anyone in the organisation can join again.
+        {leaving ? 'Your' : 'Their'} conversations here stay private. A run in progress finishes first. {leaving ? 'You' : 'They'} still see its tasks where those are open to {leaving ? 'you' : 'them'}.
       </p>
     </div>
   )

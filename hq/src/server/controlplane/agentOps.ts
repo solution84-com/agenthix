@@ -119,7 +119,7 @@ interface CreateProjectArgs {
   defaultAgentId?: string
   /** The team space it goes in, by id; General when left out (spaces spec S26a). */
   spaceId?: string
-  /** Who may find it; Private when left out (owner's walk, 4 Dec), so a project an agent makes is not everyone's to see. */
+  /** Who can see its tasks; only its people when left out (owner's walk, 4 Dec), so a project an agent makes is not everyone's to see. */
   access?: ProjectAccessLevel
 }
 

@@ -1,4 +1,17 @@
-import type { TaskTypeView } from '@agenthix/core'
+import type { TaskState, TaskTypeKind, TaskTypeView } from '@agenthix/core'
+
+/** A task and a milestone chosen for one being made, in the words its form shows them with. */
+export interface ChosenTask { id: string; key: string; title: string; projectId: string }
+export interface ChosenMilestone { id: string; name: string; projectId: string }
+
+/** A type by what it is, since each project has its own: a built-in one by its kind, any other by its name. */
+export interface TypeWanted { kind: TaskTypeKind; name: string }
+
+export const typeLike = (types: readonly TaskTypeView[], wanted: TypeWanted | undefined): TaskTypeView | undefined =>
+  wanted && types.find(t => !t.archivedAt && (wanted.kind === 'CUSTOM' ? t.kind === 'CUSTOM' && t.name.toLowerCase() === wanted.name.toLowerCase() : t.kind === wanted.kind))
+
+/** What a subtask starts as: an initiative's, an Epic; any other's, a Task (D10). */
+export const subtaskType = (parent: { kind: string } | null | undefined): TypeWanted => (parent?.kind === 'INITIATIVE' ? { kind: 'EPIC', name: 'Epic' } : { kind: 'TASK', name: 'Task' })
 
 export interface NewTaskValues {
   /** One of the project's types; '' until they are read, then Task. */
@@ -17,18 +30,29 @@ export interface NewTaskValues {
   /** A `datetime-local` value, or '': when Run at… starts it. */
   startsAt: string
   priority: string
-  /** The task it will be a subtask of, or ''. */
-  parentId: string
+  /** The task it will be a subtask of. */
+  parent: ChosenTask | null
+  /** A milestone of its own; null takes its parent's, if that has one. */
+  milestone: ChosenMilestone | null
   /** The current or an upcoming sprint to plan it into, or '' for none. */
   sprintId: string
   /** The project's custom fields: each field's chosen option; a field left out has none. */
   fields: Record<string, string>
   /** Images pasted or dropped on the description, attached once the task is made. */
   files: File[]
+  /** The type and status it had in the project it was for before, taken up in the new one once its types are read. */
+  before?: { type: TypeWanted; status: { name: string; state: TaskState } | null }
 }
 
-/** What the address fills in: the parent (from a task's Add a task), the type and the column (from a board's column). */
-export interface NewTaskDefaults { parentId?: string; typeId?: string; columnId?: string }
+/** What it starts from: the address's parent, type and column (a board's), or what was typed and chosen where its form was opened. */
+export interface NewTaskDefaults {
+  parent?: ChosenTask
+  typeId?: string
+  columnId?: string
+  type?: TypeWanted
+  title?: string
+  description?: string
+}
 
 /** The type a new task is when nothing else is asked for: Task. */
 export function defaultTypeId(types: readonly TaskTypeView[], asked?: string): string {
@@ -39,13 +63,13 @@ export function defaultTypeId(types: readonly TaskTypeView[], asked?: string): s
 export function emptyNewTask(defaults: NewTaskDefaults = {}, types: readonly TaskTypeView[] = []): NewTaskValues {
   // A column from a board names its type.
   const owner = types.find(t => t.columns.some(c => c.id === defaults.columnId))
-  const typeId = defaultTypeId(types, defaults.typeId ?? owner?.id)
+  const typeId = defaultTypeId(types, defaults.typeId ?? owner?.id ?? typeLike(types, defaults.type)?.id)
   const type = types.find(t => t.id === typeId)
   return {
     typeId,
     columnId: defaults.columnId && type?.columns.some(c => c.id === defaults.columnId) ? defaults.columnId : '',
-    title: '', description: '', agentId: '', modelChoice: '', workspaceId: undefined,
-    due: '', startsAt: '', priority: 'MEDIUM', parentId: defaults.parentId ?? '', sprintId: '', fields: {}, files: [],
+    title: defaults.title ?? '', description: defaults.description ?? '', agentId: '', modelChoice: '', workspaceId: undefined,
+    due: '', startsAt: '', priority: 'MEDIUM', parent: defaults.parent ?? null, milestone: null, sprintId: '', fields: {}, files: [],
   }
 }
 
@@ -66,9 +90,38 @@ export function withChange(v: NewTaskValues, patch: Partial<NewTaskValues>, type
   return next
 }
 
+/**
+ * The same task for another project: what is written and planned stays; what is the first project's own (its agent and
+ * what its runs work with, its sprints and its fields) goes. Its type and status are matched once the new project's are read.
+ */
+export function forAnotherProject(v: NewTaskValues, types: readonly TaskTypeView[]): NewTaskValues {
+  const type = types.find(t => t.id === v.typeId)
+  const column = type?.columns.find(c => c.id === v.columnId)
+  return {
+    ...v, typeId: '', columnId: '', agentId: '', modelChoice: '', workspaceId: undefined, startsAt: '', sprintId: '', fields: {},
+    before: type ? { type: { kind: type.kind, name: type.name }, status: column ? { name: column.name, state: column.state } : null } : v.before,
+  }
+}
+
+/** The type and status a form takes when a project's types are read: those it had in the project before, else what it starts from. */
+export function onceTypesAreRead(v: NewTaskValues, defaults: NewTaskDefaults, types: readonly TaskTypeView[]): NewTaskValues {
+  if (types.length === 0 || types.some(t => t.id === v.typeId)) return v
+  if (!v.before) {
+    const asked = emptyNewTask(defaults, types)
+    return { ...v, typeId: asked.typeId, columnId: asked.columnId }
+  }
+  const { before, ...rest } = v
+  const type = typeLike(types, before.type) ?? types.find(t => t.id === defaultTypeId(types))
+  const column = before.status && (type?.columns.find(c => c.name === before.status!.name) ?? type?.columns.find(c => c.state === before.status!.state && c.defaultForState))
+  return { ...rest, typeId: type?.id ?? '', columnId: column?.id ?? '' }
+}
+
 export const canCreate = (v: NewTaskValues): boolean => v.title.trim() !== '' && v.typeId !== ''
 
-/** What the next task starts from after *Create more*: a fresh form of the same type, in the same column and under the same parent. */
+/** What the next task starts from after *Create more*: a fresh form of the same type, in the same column, under the same parent and for the same milestone. */
 export function freshAfterCreate(v: NewTaskValues, defaults: NewTaskDefaults, types: readonly TaskTypeView[]): NewTaskValues {
-  return emptyNewTask({ ...defaults, typeId: v.typeId, columnId: v.columnId || undefined, parentId: v.parentId || undefined }, types)
+  return {
+    ...emptyNewTask({ ...defaults, title: undefined, description: undefined, typeId: v.typeId, columnId: v.columnId || undefined, parent: v.parent ?? undefined }, types),
+    milestone: v.milestone,
+  }
 }

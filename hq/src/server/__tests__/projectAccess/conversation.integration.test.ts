@@ -41,7 +41,7 @@ async function worldWithAllThreeIn(): Promise<ProjectWorld> {
   return w
 }
 
-it.each(['query', 'action'] as const)('every %s, with a Viewer, a Planner and an outsider in the conversation @A1a', async (kind) => {
+it.each(['query', 'action'] as const)('every %s, with a Viewer, a Planner and an outsider in the conversation @A1a @SC-2394', async (kind) => {
   const problems: string[] = []
   let inIt = 0
   let world = await worldWithAllThreeIn()

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useAction, addTeamToProject } from 'wasp/client/operations'
-import { Button, CARD_CHOSEN, CARD_CLICKABLE } from '@agenthix/ui/primitives'
+import { Button } from '@agenthix/ui/primitives'
+import { ProjectRoleField } from '@agenthix/ui/people'
 import type { ProjectRole } from '../../memberList'
 import type { TeamSummary } from '../../../org/teams/teamQueries'
 import { personAvatarOf } from '../../../people/AuthedPersonAvatar'
@@ -8,7 +9,7 @@ import { avatarOf } from '../../agents/avatarOf'
 import type { Attention } from '../../../shared/components/AttentionDialog'
 import { reasonOf } from '../people/peopleErrors'
 import { useProjectPeopleView } from '../people/useProjectPeopleView'
-import { ROLE_ALLOWS, ROLE_ORDER, ROLE_WORD, joinsAs } from './memberWords'
+import { ROLE_WORD, joinsAs } from './memberWords'
 
 /**
  * Adding one team: the role its people get, each choice saying what it allows; everyone who joins, person by person,
@@ -43,18 +44,7 @@ export function AddTeamStep({ projectId, team, onBack, onDone, onProblem }: {
 
   return (
     <div className="space-y-4" data-testid="add-team-step">
-      <fieldset className="space-y-1.5">
-        <legend className="pb-1 text-small font-medium text-text-primary">The people in {team.name} join as</legend>
-        {ROLE_ORDER.map(r => (
-          <label key={r} className={`flex cursor-pointer items-start gap-2.5 rounded-lg border bg-card px-3 py-2 ${CARD_CLICKABLE} ${role === r ? CARD_CHOSEN : ''}`}>
-            <input type="radio" name="team-role" className="mt-1 accent-accent" checked={role === r} onChange={() => setRole(r)} />
-            <span>
-              <b className="block text-body font-medium text-text-primary">{ROLE_WORD[r]}</b>
-              <span className="block text-small text-text-muted">{ROLE_ALLOWS[r]}</span>
-            </span>
-          </label>
-        ))}
-      </fieldset>
+      <ProjectRoleField label={`The people in ${team.name} join as`} value={role} onChange={setRole} />
 
       <div>
         <p className="pb-1 text-small font-medium text-text-primary">Who joins · {count}</p>

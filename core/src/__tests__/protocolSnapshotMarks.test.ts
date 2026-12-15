@@ -147,7 +147,7 @@ describe('something leaves only after it was deprecated @SC-1134', () => {
   })
 })
 
-describe('until the platform is declared stable, a release may break (adr-0235)', () => {
+describe('until the platform is declared stable, a release may break (adr-0235) @SC-2465', () => {
   const MARK = 'since 1.1; stops working in 3.0. Nothing replaces it.'
   const gone = (version: string) => snapshotOf({ 'index.ts': 'export type Run = { id: string }' }, version)
 

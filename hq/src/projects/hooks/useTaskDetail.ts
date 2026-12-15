@@ -8,7 +8,6 @@ import {
 import { useSocket, useSocketListener } from 'wasp/client/webSocket'
 import { useProjectAgents } from './useProjectAgents'
 import { stopTaskWithNotice, type StopNotice } from '../pages/taskStopNotice'
-import { isEpicTask } from '../components/taskKind'
 import { retryUnlessDenied } from '../place/retryUnlessDenied'
 
 // ── Types ──────────────────────────────────────────────────────────────────
@@ -40,9 +39,8 @@ export function useTaskDetail(taskId: string | undefined, seesWork = true, shown
     useQuery(getTaskSession, task && seesWork ? { taskId: task.id } : undefined, { enabled: !!task && seesWork })
   const { data: taskComments, refetch: refetchComments } =
     useQuery(getTaskComments, task ? { taskId: task.id } : undefined, { enabled: !!task })
-  // An epic is never run, so it has no runs to read from its site.
   const { data: taskRuns, refetch: refetchRuns } =
-    useQuery(getTaskRuns, task && seesWork && !isEpicTask(task) ? { taskId: task.id } : undefined, { enabled: !!task && seesWork && !isEpicTask(task) })
+    useQuery(getTaskRuns, task && seesWork ? { taskId: task.id } : undefined, { enabled: !!task && seesWork })
 
   const updateTaskFn = useAction(updateTask)
   const deleteTaskFn = useAction(deleteTask)
@@ -109,9 +107,9 @@ export function useTaskDetail(taskId: string | undefined, seesWork = true, shown
     if (['RUNNING', 'COMPLETED', 'FAILED', 'CANCELLED'].includes(data.status)) {
       void refetchTask()
       void refetchSession()
-      if (task && !isEpicTask(task)) void refetchRuns()
+      if (task && seesWork) void refetchRuns()
     }
-  }, [refetchTask, refetchSession, refetchRuns, task]))
+  }, [refetchTask, refetchSession, refetchRuns, task, seesWork]))
 
   // ── Handlers ────────────────────────────────────────────────────────────
 

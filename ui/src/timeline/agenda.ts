@@ -1,4 +1,4 @@
-/** The agenda a narrow timeline becomes: This week · Next week · Later, each line a task with its date (spec §3). Pure. */
+/** The agenda a narrow timeline becomes: This week · Next week · Later, each line a task with its date (spec §3), one with subtasks by its own. Pure. */
 import { DAY_MS, dayOf, formatDay, formatLocalDay, formatTime, mondayOf } from './layout'
 import type { TimelineData, TimelineTaskData } from './types'
 
@@ -32,7 +32,7 @@ export function agendaGroups(data: TimelineData, today: number): AgendaGroup[] {
   const groups: AgendaGroup[] = [
     { label: 'This week', lines: [] }, { label: 'Next week', lines: [] }, { label: 'Later', lines: [] },
   ]
-  const items = data.tasks.map(dated).filter((d): d is Dated => !!d && d.to >= thisWeek)
+  const items = [...data.tasks, ...data.parents].map(dated).filter((d): d is Dated => !!d && d.to >= thisWeek)
   items.sort((a, b) => a.from - b.from)
   for (const item of items) {
     const line = { task: item.task, date: item.date }

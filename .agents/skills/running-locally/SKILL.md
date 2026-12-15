@@ -9,12 +9,16 @@ description: Use when starting, stopping or reaching the development servers of 
 
 ```bash
 docker compose up -d                # dev databases: hq on 4109, site on 4209
-cd hq   && npx wasp start           # client 4100, server 4101
+cd hq   && NODE_OPTIONS=--max-old-space-size=6144 npx wasp start   # client 4100, server 4101
 cd site && npm install && npm run db:deploy && npm run dev   # server 4201
 ```
 
 In VS Code, **Run Task → `[dev] Start All`** does all of it. `hq/scripts/dev/start.sh` starts hq with extra
 checks (the agent container image) and the network modes below, and starts hq's relay beside it.
+
+**hq's build needs more memory than Node.js gives itself**: a plain `npx wasp start` needs
+`NODE_OPTIONS=--max-old-space-size=6144`, or the build ends with *JavaScript heap out of memory*.
+`hq/scripts/dev/start.sh`, and so `[dev] Start All`, gives it more already.
 
 hq needs Node.js 24.22.3 or later. Its Wasp CLI is pinned as a dev dependency (`@wasp.sh/wasp-cli`), so Wasp
 runs as `npx wasp` from `hq/`; a global `wasp` of another version is never used. On a fresh clone, install `core`

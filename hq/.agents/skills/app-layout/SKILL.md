@@ -56,10 +56,10 @@ restore goes in the URL.
 ## Navigation (`src/shared/components/AppSidebar.tsx`)
 
 The main navigation never goes away. On `lg` and up it is a slim **rail** (56 px, icons only): the organisation's picture
-(`OrgSwitcher`), then the eleven places (`MAIN_GROUPS` in `sidebar/mainNav.tsx`) in three groups with a divider between,
+(`OrgSwitcher`), then the twelve places (`MAIN_GROUPS` in `sidebar/mainNav.tsx`) in three groups with a divider between,
 each an icon named by its accessible name and, on hover and keyboard focus, by a tooltip (for a place with a panel only
 while the slot is docked, below) — Home `/`, Chat `/chat`,
-Spaces (the space last opened, else Your space `/space`) | Projects `/projects`, Boards `/boards`, Your tasks `/tasks`, Workspaces `/workspaces`, Routines
+Spaces (the space last opened, else Your space `/space`), Roadmap `/roadmap` | Projects `/projects`, Boards `/boards`, Your tasks `/tasks`, Workspaces `/workspaces`, Routines
 `/routines`, Workrooms | Agents `/agents`, Library `/library` — then the foot (`sidebar/SidebarFooter.tsx`,
 `data-testid="sidebar-foot"`, its top edge the divider): Manage `/admin` for organisation admins, Notifications and Runs
 (`ShellPanelButtons`), and you. Your tasks carries no count: what needs the person lives in Runs only, whose badge counts
@@ -128,7 +128,8 @@ Pages never draw a panel; they hand the shell only a place (`placeNav`), as abov
 - **Which panel.** The registry (`slotPlaces.ts`, `SLOT_PLACES`) lists each place with a panel: its id, the rail item
   it belongs to (`railTo`), whether that item opens it (`fromRail`), and which pages are its (`owns`); `slotPanels.ts`
   names the component that draws each (kept apart, so the rail reads the places without loading the panels). Today: Spaces
-  (`SpacesPanel`), Projects (`ProjectsPanel`), an agent's menu (`AgentPanel`, shown only on the agent's page; Agents
+  (`SpacesPanel`), Projects (`ProjectsPanel`), Roadmap (`RoadmapPanel`: every project's roadmap, then each project's, the
+  choice in the address, `?project=`), an agent's menu (`AgentPanel`, shown only on the agent's page; Agents
   has no panel), and the six list places, Boards, Your tasks, Your artefacts, Workspaces, Routines and Workrooms
   (`ListPanels.tsx`, one shape in `ListPanel.tsx`: Find, the place's own section (Your tasks' filters), Pinned on a
   raised block, Recent by date read from HQ's record of what the person opens (`useListPanel.ts`), the foot; the

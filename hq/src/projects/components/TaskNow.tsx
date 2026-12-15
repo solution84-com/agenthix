@@ -41,7 +41,7 @@ function SeeRun({ run, onSeeRun }: { run: PageRun | null; onSeeRun: () => void }
 
 /**
  * Now (T0): one block for the state the task is in, pointing down to the tab that holds the detail. A failure offers
- * only Dismiss: Run again is the header's button, its one place.
+ * only Dismiss: Run again is at the top of the Details, its one place.
  */
 export function TaskNow(p: TaskNowProps) {
   const { latest } = p
@@ -52,7 +52,7 @@ export function TaskNow(p: TaskNowProps) {
       return (
         <section aria-label="Now" className={`${BLOCK} border-warning/30 bg-warning/5`}>
           <p className="text-body text-text-primary">{p.agentName ?? 'The agent'} asked you something.</p>
-          <p className="text-small text-text-muted">Answer in the conversation: Talk about this task, above.</p>
+          <p className="text-small text-text-muted">Answer in its conversation: Talk about this task.</p>
         </section>
       )
     case 'live':

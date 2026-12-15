@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { useQuery, getTaskComments } from 'wasp/client/operations'
 import { TaskRunsTimeline, TaskTabs, type TaskTab } from '@agenthix/ui/tasks'
@@ -6,34 +6,32 @@ import type { MarkdownEmbedContext } from '../../shared/components/MarkdownMessa
 import { useTaskRuns } from '../pages/useTaskRuns'
 import { TaskResultMarkdown } from './TaskResultMarkdown'
 import { TaskWorkingFiles, useWorkingFileCount, type TaskFilesFacts } from './TaskWorkingFiles'
-import { TaskCommentsTab, shownComments } from './TaskCommentsTab'
+import { TaskCommentsTab } from './TaskCommentsTab'
+import { shownComments } from './comments/said'
+import { offerComment } from '../commentDraft'
+import type { ParentTask } from '../planning/components/task/CreateSubtask'
 import { TaskActivityTab } from './TaskActivityTab'
-import { isEpicTask } from './taskKind'
+import type { TaskRights } from '../../shared/hooks/useTaskRights'
 
-const TABS: TaskTab[] = ['tasks', 'comments', 'runs', 'activity', 'files']
+const TABS: TaskTab[] = ['comments', 'activity', 'runs', 'files']
 
-export interface TaskRecordTask {
-  id: string
-  key: string
-  projectId?: string
+export interface TaskRecordTask extends ParentTask {
   runState: string
-  type?: { kind: string } | null
   assignedAgent?: { name: string; avatarUrl?: string | null } | null
 }
 
 /**
- * The task page's tabs filled (T0): Comments, Runs, Activity and Files, the open one kept in the address
- * (`?tab=runs&run=<id>` opens a run, as *See it in Runs* does; `?tab=comments&comment=<id>` a comment). An epic's page
- * passes its Tasks tab, and has no Runs or Files. A path a run writes that names one of the task's files opens it.
+ * The task page's tabs filled (tasks.md T2): Comments, Activity, Runs and Files, the open one kept in the address
+ * (`?tab=runs&run=<id>` opens a run, as *See it in Runs* does; `?tab=comments&comment=<id>` a comment). Someone who
+ * doesn't see the work has no Runs or Files. A path a run writes that names one of the task's files opens it.
  */
-export function TaskRecordTabs({ task, canChange, seesWork = true, embed, tasks, files }: {
+export function TaskRecordTabs({ task, rights, seesWork = true, embed, files }: {
   task: TaskRecordTask
-  /** Whether the person may comment and stop a run (not a project Viewer). */
-  canChange: boolean
+  /** What the person may do here: comment, stop a run, add a file. */
+  rights: TaskRights
   /** Whether they read its project's work: without it there are no Runs. */
   seesWork?: boolean
   embed?: MarkdownEmbedContext
-  tasks?: { count?: number; content: ReactNode }
   /** The task's own folder; a task of Your space has none, and no Files tab. */
   files?: TaskFilesFacts
 }) {
@@ -50,10 +48,13 @@ export function TaskRecordTabs({ task, canChange, seesWork = true, embed, tasks,
   }, { replace: true })
 
   const { data: comments } = useQuery(getTaskComments, { taskId: task.id })
-  const noRuns = isEpicTask(task) || !seesWork
-  const runs = useTaskRuns(noRuns ? null : task, canChange)
-  const commentCount = shownComments((comments ?? []) as never).length
-  const loc = !isEpicTask(task) && files?.loc ? files.loc : null
+  const works = !rights.whyNotWork
+  const [offered, setOffered] = useState(0)
+  // A run never comments: its result is put in the box for the person to read, change and post as theirs (T18, T19).
+  const share = (result: string) => { offerComment(task.id, result); setOffered(n => n + 1); go('comments') }
+  const runs = useTaskRuns(seesWork ? task : null, works)
+  const commentCount = shownComments(comments ?? []).length
+  const loc = files?.loc ?? null
   const fileCount = useWorkingFileCount(loc)
   const renderMarkdown = (p: { content: string; className?: string }) => (
     <TaskResultMarkdown content={p.content} className={p.className} embed={embed} loc={loc} />
@@ -65,28 +66,26 @@ export function TaskRecordTabs({ task, canChange, seesWork = true, embed, tasks,
         session={null}
         tab={tab}
         onTabChange={t => go(t)}
-        tasks={isEpicTask(task) ? tasks : undefined}
-        noRuns={noRuns}
+        noRuns={!seesWork}
         commentCount={commentCount}
         runCount={runs.runCount}
         fileCount={fileCount}
-        files={loc && files ? <TaskWorkingFiles loc={loc} selected={files.selected} onOpen={files.onOpen} mayWork={canChange} /> : undefined}
+        files={loc && files ? <TaskWorkingFiles loc={loc} selected={files.selected} onOpen={files.onOpen} mayWork={works} /> : undefined}
         comments={
           <TaskCommentsTab
-            taskId={task.id} taskKey={task.key} agentName={task.assignedAgent?.name} canComment={canChange} embed={embed}
-            focusCommentId={params.get('comment')}
+            task={task} rights={rights} seesWork={seesWork} embed={embed} focusCommentId={params.get('comment')} offered={offered}
           />
         }
-        runs={noRuns ? undefined : (
-          // On the task's page an opened run answers nothing: a request is answered in Now and Run again is the header's,
+        runs={!seesWork ? undefined : (
+          // On the task's page an opened run answers nothing: a request is answered in Now and Run again is at the top of the Details,
           // so each action has one place and the page one filled button.
-          <TaskRunsTimeline {...runs.timeline} openRunId={params.get('run')} renderMarkdown={renderMarkdown} recordActions={undefined}
-            approvalWaitingFor={canChange ? 'Answer it in Now, above' : runs.timeline.approvalWaitingFor}
+          <TaskRunsTimeline {...runs.timeline} openRunId={params.get('run')} renderMarkdown={renderMarkdown} recordActions={undefined} onShareResult={rights.whyNotComment ? undefined : share}
+            approvalWaitingFor={works ? 'Answer it in Now, above' : runs.timeline.approvalWaitingFor}
           />
         )}
         activity={
           <TaskActivityTab
-            taskId={task.id} projectId={task.projectId}
+            taskId={task.id} projectId={task.project.id}
             onOpen={o => (o.tab === 'runs' ? go('runs', { run: o.runId }) : go('comments', { comment: o.commentId }))}
           />
         }

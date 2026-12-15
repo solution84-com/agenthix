@@ -1,9 +1,9 @@
 import { describe, it, expect } from 'vitest'
 import {
-  dueGroupOf, dueText, epicStateText, filterChips, filterChoices, filterKindsOf, groupByDue, narrowedLine, rowLine, scorecardsOf, todayText,
+  dueGroupOf, dueText, filterChips, filterChoices, filterKindsOf, groupByDue, narrowedLine, scorecardsOf, todayText,
   updatedText, withFilter, SORTS,
 } from '../taskListWords'
-import { columnsTemplate, orderedColumns, parseColumns, toggleColumn } from '../taskListColumns'
+import { DEFAULT_COLUMNS, columnsTemplate, columnsTemplates, orderedColumns, parseColumns, toggleColumn } from '../taskListColumns'
 import type { TaskListCounts, TaskListPageData, TaskListRow } from '../taskListTypes'
 
 const counts: TaskListCounts = { all: 33, backlog: 9, todo: 7, inProgress: 6, done: 11, late: 1, noAgent: 8 }
@@ -65,7 +65,9 @@ describe('the filter chips (T3)', () => {
   })
 
   it('names each type\'s statuses under the state they are in', () => {
-    expect(filterChoices('status', options).map(c => c.label)).toEqual(['Backlog', 'Backlog · Reported', 'Done'])
+    expect(filterChoices('status', options).map(c => [c.group, c.label])).toEqual([['Backlog', 'Backlog'], ['Backlog', 'Reported'], ['Done', 'Done']])
+    expect(filterChips({ status: 'BACKLOG:Reported' }, 'project', options)[0].label).toBe('Status: Backlog · Reported')
+    expect(filterChips({ status: 'DONE:Done' }, 'project', options)[0].label).toBe('Status: Done')
   })
 
   it('Your tasks offers Project first, and no custom field', () => {
@@ -75,6 +77,9 @@ describe('the filter chips (T3)', () => {
 
   it('still names a value the list no longer holds, and an option whose field is gone', () => {
     expect(filterChips({ parentId: 'gone' }, 'project', options)[0].label).toBe('Parent: one no longer listed')
+    // Any task may be searched for, so the one chosen is named by itself.
+    expect(filterChips({ parentId: 'far', parentName: 'Pay in three' }, 'project', options)[0].label).toBe('Parent: Pay in three')
+    expect(withFilter({ parentId: 'far', parentName: 'Pay in three' }, 'parent', null)).toEqual({})
     const orphan = filterChips({ optionId: 'gone' }, 'project', options)
     expect(orphan.map(c => c.label)).toEqual(['Field: one no longer listed'])
     expect(withFilter({ optionId: 'gone' }, orphan[0].kind, null)).toEqual({})
@@ -91,21 +96,6 @@ const row = (patch: Partial<TaskListRow>): TaskListRow => ({
 })
 
 describe('a line (T2)', () => {
-  it('a task: key · when it changed; Your tasks leaves out when', () => {
-    expect(rowLine(row({ type: { name: 'Bug', icon: 'bug', kind: 'CUSTOM' } }), now)).toBe('WEB-2 · updated 12 min ago')
-    expect(rowLine(row({}), now, { kind: 'mine' })).toBe('WEB-2')
-  })
-  it('a task of any type that shows progress: how many tasks are beneath it', () => {
-    expect(rowLine(row({ progress: { done: 1, total: 6, backlog: 0, todo: 3, inProgress: 2 } }), now)).toBe('WEB-2 · 6 tasks · updated 12 min ago')
-  })
-
-  it('an epic: its tasks, and while planning them by state', () => {
-    const epic = row({ key: 'WEB-20', type: { name: 'Epic', icon: 'epic', kind: 'EPIC' }, progress: { done: 3, total: 6, backlog: 0, todo: 1, inProgress: 2 } })
-    expect(rowLine(epic, now)).toBe('WEB-20 · 6 tasks · updated 12 min ago')
-    expect(rowLine(epic, now, { byState: true })).toBe('WEB-20 · 6 tasks · 2 in progress · 1 to do')
-    expect(epicStateText({ done: 0, total: 3, backlog: 3, todo: 0, inProgress: 0 })).toBe('all in Backlog')
-  })
-
   it('says when it changed', () => {
     expect(updatedText('2026-11-06T11:59:40', now)).toBe('just now')
     expect(updatedText('2026-11-06T09:00:00', now)).toBe('3 h ago')
@@ -138,14 +128,16 @@ describe('Your tasks by when (Y1)', () => {
 
 describe('the columns (Fields ▾)', () => {
   const fields = [{ id: 'f2', name: 'Audience', options: [] }, { id: 'f1', name: 'Launch stage', options: [] }]
-  it('stand Column first, then the custom fields in the project’s order, then Sprint, Priority, Agent and Due', () => {
-    expect(orderedColumns(['due', 'agent', 'field:f1', 'priority', 'column', 'field:f2'], fields)).toEqual(['column', 'field:f2', 'field:f1', 'priority', 'agent', 'due'])
+  it('stand Status first, then the custom fields in the project’s order, then Parent, Sprint, Priority, Agent and Due', () => {
+    expect(orderedColumns(['due', 'agent', 'field:f1', 'priority', 'parent', 'column', 'field:f2'], fields)).toEqual(['column', 'field:f2', 'field:f1', 'parent', 'priority', 'agent', 'due'])
     expect(orderedColumns(['column', 'field:gone'], fields)).toEqual(['column'])
   })
 
   it('make the wide line’s grid, with the tick first when lines can be ticked', () => {
     expect(columnsTemplate(['column', 'agent', 'due'], false)).toBe('minmax(0,1fr) 8.5rem 9.5rem 6.5rem')
     expect(columnsTemplate(['column'], true)).toBe('24px minmax(0,1fr) 8.5rem')
+    // Beside the docked chat the default columns stand closer, so a title keeps its room.
+    expect(columnsTemplates(DEFAULT_COLUMNS, false)).toEqual({ wide: 'minmax(0,1fr) 6.5rem 7.5rem 7rem 6.25rem', widest: 'minmax(0,1fr) 8.5rem 11rem 9.5rem 6.5rem' })
   })
 
   it('toggle, and read back only what they know', () => {

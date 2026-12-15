@@ -18,7 +18,7 @@ const card = (n: number, title: string) => ({
   agent: { id: 'a', name: 'Writer', handle: 'writer', avatarUrl: null }, needsYou: false,
 })
 
-const ops = vi.hoisted(() => ({ series: null as unknown, mayWork: true, finish: vi.fn(() => Promise.resolve({})), start: vi.fn(() => Promise.resolve({})) }))
+const ops = vi.hoisted(() => ({ series: null as unknown, mayPlan: true, finish: vi.fn(() => Promise.resolve({})), start: vi.fn(() => Promise.resolve({})) }))
 vi.mock('wasp/client/operations', () => ({
   useAction: (a: unknown) => a,
   useQuery: (q: string) => ({
@@ -28,17 +28,14 @@ vi.mock('wasp/client/operations', () => ({
   getProjectByKey: 'getProjectByKey', getProjectSprints: 'getProjectSprints', getProjectSprintTasks: 'getProjectSprintTasks',
   startSprints: ops.start, planNextSprint: vi.fn(), setSprintLength: vi.fn(), updateProjectSprint: vi.fn(), finishProjectSprint: ops.finish,
 }))
-vi.mock('../../../shared/hooks/useMayWork', () => ({
-  useMayWork: () => ops.mayWork, VIEWER_CANNOT_WORK: "You're a Viewer here.",
-  useWhyNotWork: () => (ops.mayWork ? undefined : "You're a Viewer here."),
-}))
+vi.mock('../../../shared/hooks/useTaskRights', () => ({ useTaskRights: () => ({ whyNotPlan: ops.mayPlan ? undefined : "You're a Viewer here." }) }))
 vi.mock('../../../shared/components/AuthedAgentAvatar', () => ({ AuthedAgentAvatar: ({ name }: { name: string }) => <span>{name[0]}</span> }))
 // The ring is the shared library's, tested there; here it is its words.
-vi.mock('@agenthix/ui/tasks', () => ({ RunAvatar: ({ name, state, children }: { name: string; state: string; children: React.ReactNode }) => <span title={`${name} · ${state}`}>{children}</span> }))
+vi.mock('@agenthix/ui/tasks', () => ({ RunAvatar: ({ name, state, children }: { name: string; state: string; children: React.ReactNode }) => <span title={`${name} · ${state}`}>{children}</span>, TaskTypePill: ({ name }: { name: string }) => <span>{name}</span> }))
 
 import { SprintsTool } from '../SprintsTool'
 
-afterEach(() => { cleanup(); vi.clearAllMocks(); ops.mayWork = true })
+afterEach(() => { cleanup(); vi.clearAllMocks(); ops.mayPlan = true })
 
 const show = () => render(<MemoryRouter><SprintsTool projectKey="WEB" workroomHref="/projects/WEB?tool=runs" /></MemoryRouter>)
 
@@ -116,7 +113,7 @@ describe('Sprints', () => {
   })
 
   it('greys the changes for a Viewer, saying why', () => {
-    ops.mayWork = false
+    ops.mayPlan = false
     ops.series = { lengthDays: 14, current: summary('s4', 4, 'current', '2026-11-02', '2026-11-13'), upcoming: [], past: [], mayPlanAhead: true }
     show()
     const plan = screen.getByRole('button', { name: 'Plan Sprint 5' }) as HTMLButtonElement

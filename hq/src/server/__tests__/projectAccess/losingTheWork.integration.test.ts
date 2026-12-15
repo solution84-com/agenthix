@@ -150,7 +150,7 @@ const FALLS: Fall[] = [
   } },
 ]
 
-describe('someone who no longer works in a project loses its work at once @AS4 @AS11', () => {
+describe('someone who no longer works in a project loses its work at once @AS4 @AS11 @SC-2391', () => {
   it.each(FALLS.map(f => [f.name, f] as const))('%s', async (_name, { after, run }) => {
     const { w, person, fall } = await run()
     const { conversation, screen, ask } = await atWork(w, person.id)
@@ -192,7 +192,7 @@ describe('someone who no longer works in a project loses its work at once @AS4 @
   })
 })
 
-describe('whom its tasks are no longer open to @AS15', () => {
+describe('whom its tasks are no longer open to @AS15 @SC-2404', () => {
   const narrowings: Array<[string, (w: ProjectWorld) => Promise<unknown>]> = [
     ['made narrower', w => setProjectAccessLevel({ projectId: w.project.id, accessLevel: 'PRIVATE' }, as(w.people.admin))],
     ['moved to another space', async w => {
@@ -216,7 +216,7 @@ describe('whom its tasks are no longer open to @AS15', () => {
   }, 60_000)
 })
 
-describe("a comment's live event @A8", () => {
+describe("a comment's live event @A8 @SC-2390", () => {
   async function roomsOf(w: ProjectWorld, comment: Partial<Parameters<typeof createTaskComment>[0]>) {
     const sent: Array<{ room: string; data: { runId: string | null; content: string } }> = []
     ;(globalThis as { __wasp_io__?: unknown }).__wasp_io__ = { to: (room: string) => ({ emit: (_e: string, data: never) => sent.push({ room, data }) }) }
@@ -234,7 +234,7 @@ describe("a comment's live event @A8", () => {
   })
 })
 
-describe("a notification's text goes with the role @A9", () => {
+describe("a notification's text goes with the role @A9 @SC-2392", () => {
   it("of a conversation is its people's, who need not be in the project it is homed in", async () => {
     const w = await freshWorld()
     const guest = w.people.outsider

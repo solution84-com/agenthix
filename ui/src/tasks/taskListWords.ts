@@ -2,7 +2,7 @@
  * What a task list says (spec T1–T3, Y1): its scorecards, its sorts, the chips of its filters in use, and each line's
  * quiet words and due date. Pure, so each is tested as words.
  */
-import { TASK_STATE_LABELS, type TaskState } from '@agenthix/core'
+import { TASK_STATE_LABELS } from '@agenthix/core'
 import { dayLabel } from '../primitives/DateField'
 import type {
   TaskListCard, TaskListCounts, TaskListFilters, TaskListKind, TaskListPageData, TaskListRow, TaskListSort,
@@ -100,11 +100,11 @@ export function filterFieldOf(k: Exclude<FilterKind, 'archived'>): FilterField {
 
 const PRIORITY_WORD: Record<string, string> = { HIGH: 'High', MEDIUM: 'Medium', LOW: 'Low' }
 
-/** "To do", or "To do · Accepted" where a type calls it something else. */
-const statusLabel = (s: { name: string; state: TaskState }) =>
-  (s.name === TASK_STATE_LABELS[s.state] ? s.name : `${TASK_STATE_LABELS[s.state]} · ${s.name}`)
+/** `group`: the heading it stands under, such as a status's task state. */
+export type FilterChoice = { value: string; label: string; group?: string }
 
-export type FilterChoice = { value: string; label: string }
+/** A choice by itself, on its chip: "To do · Accepted" where a type calls its To do something else. */
+const aloneLabel = (c: FilterChoice) => (c.group && c.group !== c.label ? `${c.group} · ${c.label}` : c.label)
 
 /** What one filter can be set to: the values the list holds, or the fixed ones. */
 export function filterChoices(k: FilterKind, options: TaskListPageData['options']): FilterChoice[] {
@@ -114,7 +114,7 @@ export function filterChoices(k: FilterKind, options: TaskListPageData['options'
     case 'priority': return ['HIGH', 'MEDIUM', 'LOW'].map(p => ({ value: p, label: PRIORITY_WORD[p] }))
     case 'archived': return [{ value: 'yes', label: 'Archived tasks' }]
     case 'type': return named(options.types)
-    case 'status': return options.statuses.map(s => ({ value: s.id, label: statusLabel(s) }))
+    case 'status': return options.statuses.map(s => ({ value: s.id, label: s.name, group: TASK_STATE_LABELS[s.state] }))
     case 'parent': return named(options.parents)
     case 'sprint': return named(options.sprints)
     case 'agent': return named(options.agents)
@@ -129,6 +129,7 @@ export function withFilter(f: TaskListFilters, k: FilterKind, value: string | nu
     else delete next.archived
     return next
   }
+  if (k === 'parent') delete next.parentName
   const field = filterFieldOf(k)
   if (value) (next as Record<string, unknown>)[field] = value
   else delete next[field]
@@ -146,7 +147,8 @@ export function filterChips(f: TaskListFilters, kind: TaskListKind, options: Tas
     if (typeof value !== 'string') return []
     const choice = filterChoices(k, options).find(c => c.value === value)
     if (isField(k) && !choice) return []
-    return [{ kind: k, label: `${filterLabel(k, options)}: ${choice?.label ?? 'one no longer listed'}` }]
+    const named = choice ? aloneLabel(choice) : k === 'parent' ? f.parentName : undefined
+    return [{ kind: k, label: `${filterLabel(k, options)}: ${named ?? 'one no longer listed'}` }]
   })
   // An option whose field is gone still shows, so it can be cleared.
   if (kind === 'project' && f.optionId && !chips.some(c => isField(c.kind))) {
@@ -165,31 +167,6 @@ export function updatedText(iso: string, now: Date): string {
   if (at.getTime() >= startOfToday) return `${Math.floor(minutes / 60)} h ago`
   if (at.getTime() >= startOfToday - 24 * 60 * 60 * 1000) return 'yesterday'
   return dayLabel(at, now)
-}
-
-const tasks = (n: number) => `${n} task${n === 1 ? '' : 's'}`
-
-/** An epic's tasks by state, for planning: "2 in progress · 1 to do", "all in Backlog", "all done". */
-export function epicStateText(p: NonNullable<TaskListRow['progress']>): string | null {
-  if (p.total === 0) return null
-  if (p.done === p.total) return 'all done'
-  if (p.backlog === p.total) return 'all in Backlog'
-  return [p.inProgress && `${p.inProgress} in progress`, p.todo && `${p.todo} to do`, p.backlog && `${p.backlog} in Backlog`]
-    .filter(Boolean).join(' · ') || null
-}
-
-/**
- * The quiet line under the title (T2): key · when it last changed (its type is the pill before it); after its key, how
- * many tasks are beneath one that shows its progress. While planning epics (`byState`), an epic's tasks by state in
- * place of when it changed. Your tasks leaves out when.
- */
-export function rowLine(r: TaskListRow, now: Date, opts: { kind?: TaskListKind; byState?: boolean } = {}): string {
-  const parts: (string | null | false)[] = [r.key]
-  const isEpic = r.type.kind === 'EPIC'
-  if (r.progress) parts.push(tasks(r.progress.total))
-  if (opts.byState && isEpic && r.progress) parts.push(epicStateText(r.progress))
-  else if (opts.kind !== 'mine') parts.push(`updated ${updatedText(r.updatedAt, now)}`)
-  return parts.filter(Boolean).join(' · ')
 }
 
 const dayOf = (iso: string) => new Date(`${iso}T00:00`)

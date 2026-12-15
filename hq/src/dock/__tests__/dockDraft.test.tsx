@@ -81,12 +81,14 @@ vi.mock('wasp/client/operations', () => {
   const getConversationAgentChoices = async () => []
   const getStartDefaults = async () => null
   const getOrgPeopleToChoose = async () => ({ people: [], more: false })
-  const projects: Record<string, { id: string; key: string; name: string; personalOwnerId: string | null }> = {
+  const projects: Record<string, { id: string; key: string; name: string; personalOwnerId: string | null; myRole?: string; seesWork?: boolean }> = {
     AGX: { id: 'p1', key: 'AGX', name: 'Agenthix', personalOwnerId: null },
     WEB: { id: 'p2', key: 'WEB', name: 'Website relaunch', personalOwnerId: null },
     QRT: { id: 'p4', key: 'QRT', name: 'Quarterly report', personalOwnerId: null },
     CUS: { id: 'p5', key: 'CUS', name: 'Customer research', personalOwnerId: null },
     NOP: { id: 'p6', key: 'NOP', name: 'Quiet corner', personalOwnerId: null },
+    // Its tasks alone are theirs (adr-0231): never a place to start a conversation in.
+    PLN: { id: 'p7', key: 'PLN', name: 'Planned elsewhere', personalOwnerId: null, myRole: 'PLANNER', seesWork: false },
   }
   return {
   getFeatures: 'getFeatures',
@@ -251,6 +253,13 @@ describe('With, Where and the list of places @SC-1036', () => {
     expect(box().dataset).toMatchObject({ home: 'PROJECT', project: 'p1', base: '/projects/AGX' })
     expect(withAgent()).toContain('Kernel')
     expect(screen.getByTestId('draft-from').textContent).toBe('From Agenthix: work goes there unless you say otherwise.')
+  })
+
+  it('in a project whose tasks alone are theirs, it starts in their own space: nothing of its work is drawn there (adr-0231)', () => {
+    renderDataRouter('/projects/PLN?c=c1')
+    press('New conversation')
+    expect(box().dataset).toMatchObject({ home: 'PERSON', base: '/chat' })
+    expect(listed()).not.toContain('Planned elsewhere')
   })
 
   it('in a project with no agent to talk to, Where still shows, so another place can be chosen', () => {

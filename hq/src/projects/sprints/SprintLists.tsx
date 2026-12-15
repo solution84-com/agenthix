@@ -9,12 +9,14 @@ const LINK = `inline-flex items-center gap-0.5 whitespace-nowrap rounded text-sm
 const ROW = 'grid min-h-11 grid-cols-[120px_180px_minmax(0,1fr)_auto] items-center gap-4 border-t border-border-subtle px-4 max-lg:flex max-lg:min-h-13 max-lg:gap-2 max-lg:px-3'
 
 /**
- * The upcoming sprints (the design's key 4): each with its dates and how many tasks are planned in it, and Plan it.
+ * The upcoming sprints (the design's key 4): each with its dates and how many tasks are planned in it, and Plan it, or See it for someone who only looks.
  * While fewer than the most are planned ahead, one more can be added.
  */
-export function UpcomingSprints({ sprints, projectKey, addAhead }: {
+export function UpcomingSprints({ sprints, projectKey, mayPlan, addAhead }: {
   sprints: SprintSummary[]
   projectKey: string
+  /** Plans it there; someone who only looks sees what is in it. */
+  mayPlan: boolean
   /** Adds the next sprint ahead; absent when no more can be, or the person may not. */
   addAhead?: { label: string; onAdd: () => void }
 }) {
@@ -33,7 +35,7 @@ export function UpcomingSprints({ sprints, projectKey, addAhead }: {
               <b className="block truncate text-small font-medium text-text-primary">{s.title}</b>
               <span className="block text-micro text-text-muted">{when} · {plannedText(s.counts.total).toLowerCase()}</span>
             </span>
-            <Link to={planSprintPath(projectKey, s.id)} className={LINK} aria-label={`Plan ${s.title}`}>Plan it<ChevronRight size={14} aria-hidden /></Link>
+            <Link to={planSprintPath(projectKey, s.id)} className={LINK} aria-label={`${mayPlan ? 'Plan' : 'See'} ${s.title}`}>{mayPlan ? 'Plan it' : 'See it'}<ChevronRight size={14} aria-hidden /></Link>
           </div>
         )
       })}

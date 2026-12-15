@@ -87,7 +87,7 @@ const OTHER_TOOL_CALLS: Record<string, Array<(w: ProjectWorld) => Record<string,
   get_board: [() => ({ boardId: undefined, kind: 'EXECUTION' }), () => ({ boardId: undefined, kind: 'STATE' })],
 }
 
-describe('what a tool open to them answers says nothing of the work, or of a project they can\'t open @AS3 @AS7', () => {
+describe('what a tool open to them answers says nothing of the work, or of a project they can\'t open @AS3 @AS7 @SC-2388', () => {
   it.each(['viewer', 'planner', 'outsider'] as const)('to a %s, by their connection and in their own space', async (who) => {
     const problems: string[] = []
     let answered = 0
@@ -112,14 +112,14 @@ describe('what a tool open to them answers says nothing of the work, or of a pro
   }, 300_000)
 })
 
-it('and the same tools do say it to its admin, so its absence above means something @AS3', async () => {
+it('and the same tools do say it to its admin, so its absence above means something @AS3 @SC-2388', async () => {
   const w = await openWorld()
   const ask = async (name: string, args: object) => answerOf(async () => callOperation(name, await callerOf('connection', w.people.admin.id, w), args), w, 'admin')
   const said = JSON.stringify([await ask('get_task_details', { taskId: 'WORLD-1' }), await ask('list_tasks', { projectId: 'WORLD', executionState: 'FAILED' })])
   for (const value of [SECRET, 'FAILED', 'WORLD-1']) expect(said).toContain(value)
 })
 
-describe('what is open says nothing of the work, or of a project they can\'t open @AS3 @AS7', () => {
+describe('what is open says nothing of the work, or of a project they can\'t open @AS3 @AS7 @SC-2388', () => {
   it.each(['viewer', 'planner', 'outsider'] as const)('to a %s', async (who) => {
     const problems: string[] = []
     let w = await openWorld()

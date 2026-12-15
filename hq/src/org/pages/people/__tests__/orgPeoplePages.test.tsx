@@ -158,7 +158,7 @@ describe('Organisation › People @SC-603 @SC-1935', () => {
 })
 
 describe('One person @SC-603', () => {
-  it('shows the organisation role as two choices, the profile, and the projects with their roles, Viewer among them', () => {
+  it('shows the organisation role as two choices, the profile, and the projects with their roles, changed from the four', () => {
     data.getProjects = []
     data.getOrgPerson = {
       ...row(dana), timezone: null, privateProjectCount: 1, leftBy: null,
@@ -171,11 +171,24 @@ describe('One person @SC-603', () => {
     fireEvent.click(within(roles).getByRole('radio', { name: /^Admin/ }))
     expect(actions.updateUserRole).toHaveBeenCalledWith({ userId: 'u1', role: 'ADMIN' })
     expect(screen.getByRole('region', { name: 'Profile' })).toBeTruthy()
-    const projectRole = screen.getByLabelText('Role of Dana Whitfield in Website') as HTMLSelectElement
-    expect(projectRole.value).toBe('MEMBER')
-    expect(Array.from(projectRole.options).map(o => o.text)).toEqual(['Member', 'Viewer', 'Admin'])
+    fireEvent.click(screen.getByRole('button', { name: 'Role of Dana Whitfield in Website: Member' }))
+    expect(screen.getAllByRole('menuitemradio')).toHaveLength(4)
+    fireEvent.click(screen.getByRole('menuitemradio', { name: /^Admin/ }))
+    expect(actions.setProjectMemberRole).toHaveBeenCalledWith({ projectId: 'p1', userId: 'u1', role: 'ADMIN' })
     expect(screen.getByText("On Dana's behalf: 3 open")).toBeTruthy()
     expect(screen.getByText(/and 1 private project you are not in/)).toBeTruthy()
+  })
+
+  it('never offers yourself a project to be added to, or a role above your own (adr-0232)', () => {
+    data.getProjects = [{ id: 'p2', key: 'OPEN', name: 'Open one', personalOwnerId: null }]
+    data.getOrgPerson = {
+      ...row(person('me', 'Avery Chen', 'avery'), { orgRole: 'ADMIN', isMe: true }), timezone: null, privateProjectCount: 0, leftBy: null,
+      projects: [{ id: 'p1', key: 'WEB', name: 'Website', accessLevel: 'OPEN', role: 'VIEWER', openTaskCount: 0 }],
+    }
+    at('/admin/people/me', <OrgPersonPage />, '/admin/people/:userId')
+    expect(screen.queryByRole('button', { name: 'Add to a project' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Role of Avery Chen in Website: Viewer' }))
+    expect(screen.getAllByRole('menuitemradio').map(r => (r as HTMLButtonElement).disabled)).toEqual([false, true, true, true])
   })
 })
 

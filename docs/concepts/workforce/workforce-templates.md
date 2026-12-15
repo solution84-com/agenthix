@@ -143,7 +143,7 @@ Five ship in hq's image. Each skill is a shelf skill ([library skills](../librar
 | **Content Studio** `agenthix/content-studio` | Content: `strategist`, `writer`, `editor`, `seo` | Content Pipeline | `editorial-planning`, `content-writing`, `content-review`, `seo-research` |
 | **Research Lab** `agenthix/research-lab` | Research: `research-lead`, `analyst`, `docs` | Active Research: Idea. Published Work | `research-methodology`, `data-analysis`, `research-reporting` |
 
-A project named alone starts with Task and Epic only. Every agent also has the built-in skills. A template names no git skill: `working-with-git` is built in.
+A project named alone starts with Task, Epic and Initiative only. Every agent also has the built-in skills. A template names no git skill: `working-with-git` is built in.
 
 ---
 

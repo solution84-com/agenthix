@@ -29,7 +29,7 @@ const call = async (w: ProjectWorld, name: string, who: Who, more = {}) => {
   return 'answered' in answer ? answer.answered : answer.refused
 }
 
-it("someone who was a Viewer reads no file, run, result or conversation of it, and still its tasks; a Member and an Admin read what they did @AS10", async () => {
+it("someone who was a Viewer reads no file, run, result or conversation of it, and still its tasks; a Member and an Admin read what they did @AS10 @SC-2403", async () => {
   const w = await freshWorld()
   const member = { ...w, people: { ...w.people, admin: w.member } } as ProjectWorld
   const work: Array<[string, object]> = [
@@ -50,7 +50,7 @@ it("someone who was a Viewer reads no file, run, result or conversation of it, a
   expect((await comments(w.member.id)).join()).toContain(SECRET)
 })
 
-it('in a conversation they were added to by name, what people wrote shows, and nothing drawn from the project @AS10', async () => {
+it('in a conversation they were added to by name, what people wrote shows, and nothing drawn from the project @AS10 @SC-2403', async () => {
   const w = await freshWorld()
   await prisma.conversationMember.create({ data: { conversationId: w.conversation.id, personId: w.people.viewer.id, role: 'MEMBER', addedById: w.people.admin.id } })
   const [viewer, admin] = [await viewerFilter(w.conversation.id, w.people.viewer.id), await viewerFilter(w.conversation.id, w.people.admin.id)]

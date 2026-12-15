@@ -35,7 +35,7 @@ async function two(inGrow: Role | null, inShop: Role | null, [growKey, shopKey] 
   return { owner, person, grow, shop, task }
 }
 
-describe('putting a task under another', () => {
+describe('putting a task under another @SC-2408', () => {
   it('any type, in any project, to any depth, for who plans the task and sees the parent', async () => {
     const w = await two('VIEWER', 'PLANNER')
     const [initiative, epic, task] = [await w.task(w.grow, 'Pay in three'), await w.task(w.shop, 'Instalments', { epic: true }), await w.task(w.shop, 'Show the dates')]
@@ -70,7 +70,7 @@ describe('putting a task under another', () => {
   })
 })
 
-describe('no circle @AS9', () => {
+describe('no circle @AS9 @SC-2409', () => {
   it('under itself, or under one beneath it however far, with nothing named', async () => {
     const w = await two('ADMIN', null)
     // Top, then one in a project the person can't see, then one they can.
@@ -108,7 +108,7 @@ describe('no circle @AS9', () => {
   })
 })
 
-describe('adding several', () => {
+describe('adding several @SC-2410', () => {
   it('moves each here from where it was, and leaves alone one already here', async () => {
     const w = await two('PLANNER', 'PLANNER')
     const [from, to] = [await w.task(w.grow, 'From'), await w.task(w.grow, 'To')]
@@ -128,7 +128,7 @@ describe('adding several', () => {
   })
 })
 
-describe('taking one off, from either side', () => {
+describe('taking one off, from either side @SC-2411', () => {
   it.each([['PLANNER', 'VIEWER'], ['VIEWER', 'PLANNER']] as const)('%s of the parent’s project and %s of the subtask’s', async (inGrow, inShop) => {
     const w = await two(inGrow, inShop)
     const parent = await w.task(w.grow, 'Pay in three')
@@ -188,7 +188,7 @@ describe('taking one off, from either side', () => {
   })
 })
 
-describe('what a parent doesn’t do', () => {
+describe('what a parent doesn’t do @SC-2412', () => {
   it('deleting it leaves its subtasks in their projects, under nothing; archiving it changes none of them', async () => {
     const w = await two('ADMIN', 'ADMIN')
     const parent = await w.task(w.grow, 'Pay in three')

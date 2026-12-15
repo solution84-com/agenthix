@@ -1,21 +1,25 @@
 import type { ReactNode } from 'react'
-import { NativeSelect } from '@agenthix/ui/primitives'
-import { ROW_BUTTON, lastHereText, personStatusLine } from '@agenthix/ui/people'
+import { ProjectRoleMenu, ROW_BUTTON, lastHereText, personStatusLine, refuseRaisingOwn } from '@agenthix/ui/people'
 import { nowLine } from '@agenthix/ui/agents'
 import type { AgentMember, MemberRow, PersonMember, ProjectRole, TeamMember } from '../../memberList'
+import { TAKE_OVER_LABEL } from '../../screen/TakeOver'
 import { MoreMenu, type MenuItem } from '../../../org/components/menus'
 import { teamMix } from '../../../org/components/teams/teamWords'
 import { personAvatarOf } from '../../../people/AuthedPersonAvatar'
 import { AuthedImg } from '../../../shared/components/AuthedImg'
 import { avatarOf } from '../../agents/avatarOf'
-import { ROLE_ORDER, ROLE_WORD, agentSource, agentThroughTeamHint, higherRoles, personSource, throughTeamHints } from './memberWords'
+import { ONE_ADMIN, ROLE_WORD, agentSource, agentThroughTeamHint, higherRoles, personSource, throughTeamHints } from './memberWords'
 
 /** Member · Role here · Lately · ⋯, the same for every row; Lately goes on a narrow screen. */
-export const MEMBER_GRID = 'grid grid-cols-[minmax(0,1.6fr)_minmax(6rem,0.9fr)_2.25rem] items-center gap-3 sm:grid-cols-[minmax(0,1.6fr)_minmax(6rem,0.9fr)_minmax(0,1.2fr)_2.25rem]'
+export const MEMBER_GRID = 'grid grid-cols-[minmax(0,1fr)_7rem_2.75rem] items-center gap-3 sm:grid-cols-[minmax(0,1.6fr)_minmax(7rem,0.9fr)_minmax(0,1.2fr)_2.25rem]'
 
 export type MemberRowActions = {
   canManagePeople: boolean
   canAssignAgents: boolean
+  /** The project's one admin, who keeps their role and their place; null with more than one. */
+  onlyAdminId: string | null
+  /** Set for an organisation admin: how they get the work of a project they don't administer. */
+  onTakeOver?: () => void
   /** The team the list is narrowed to, if any. */
   narrowedTo: string | null
   onOpenPerson: (userId: string) => void
@@ -25,7 +29,8 @@ export type MemberRowActions = {
   onRemovePerson: (userId: string) => void
   onRemoveAgent: (agentId: string) => void
   onRemoveTeam: (teamId: string) => void
-  onTeamRole: (teamId: string, role: ProjectRole) => void
+  onPersonRole: (row: PersonMember, role: ProjectRole) => void
+  onTeamRole: (row: TeamMember, role: ProjectRole) => void
 }
 
 const TONE = { needs: 'text-warning', live: 'text-text-primary', muted: 'text-text-muted' } as const
@@ -43,10 +48,11 @@ function Lately({ tone, label, detail }: { tone: keyof typeof TONE; label: strin
   )
 }
 
-function Role({ word, source }: { word: string; source: string }) {
+/** A role and where it comes from; `menu` in the word's place where it is changed here, above the row's own button. */
+function Role({ word, source, menu }: { word: string; source: string; menu?: ReactNode }) {
   return (
-    <div className="min-w-0">
-      <p className="truncate text-small text-text-primary">{word}</p>
+    <div className={`min-w-0 ${menu ? 'relative z-10 has-[[aria-expanded=true]]:z-20' : ''}`}>
+      {menu ?? <p className="truncate text-small text-text-primary">{word}</p>}
       <p className="truncate text-micro text-text-muted" title={source}>{source}</p>
     </div>
   )
@@ -69,11 +75,16 @@ function NameCell({ avatar, name, after, line, onOpen, label }: { avatar: ReactN
   )
 }
 
+/** Their role is changed in the row where it is their own; where a team gives a higher one, on their page, which says both. */
+const roleChangesHere = (row: PersonMember) => row.ownRole !== null && row.ownRole === row.role
+
 function personMenu(row: PersonMember, a: MemberRowActions): MenuItem[] {
+  const onlyAdmin = a.onlyAdminId === row.id
   if (row.ownRole !== null) {
     return [
-      { label: 'Change role', hint: 'Opens their page here', onSelect: () => a.onOpenPerson(row.id) },
-      { label: 'Remove from this project', danger: true, onSelect: () => a.onRemovePerson(row.id) },
+      ...(row.isMe && row.role !== 'ADMIN' && a.onTakeOver ? [{ label: TAKE_OVER_LABEL, hint: 'Makes you its admin; its members are told', onSelect: a.onTakeOver }] : []),
+      ...(roleChangesHere(row) ? [] : [{ label: 'Change role', hint: 'Opens their page here', onSelect: () => a.onOpenPerson(row.id) }]),
+      { label: 'Remove from this project', danger: true, disabled: onlyAdmin, title: onlyAdmin ? ONE_ADMIN : undefined, onSelect: () => a.onRemovePerson(row.id) },
     ]
   }
   const hints = throughTeamHints(row.name, row.teams)
@@ -101,7 +112,15 @@ function PersonRow({ row, a, at }: { row: PersonMember; a: MemberRowActions; at:
         name={row.name} label={`Open ${row.name}`} onOpen={() => a.onOpenPerson(row.id)} line={subline || null}
         after={<>{row.isMe && <span className="ml-1.5 shrink-0 text-small text-text-muted">you</span>}<TeamChips teams={row.teams} /></>}
       />
-      <Role word={ROLE_WORD[row.role]} source={personSource(row)} />
+      <Role
+        word={ROLE_WORD[row.role]} source={personSource(row)}
+        menu={a.canManagePeople && roleChangesHere(row) ? (
+          <ProjectRoleMenu
+            label={`${row.name}'s role here`} value={row.role} onChange={role => a.onPersonRole(row, role)} why={a.onlyAdminId === row.id ? ONE_ADMIN : undefined}
+            refused={row.isMe ? refuseRaisingOwn(row.role) : undefined}
+          />
+        ) : undefined}
+      />
       <Lately tone={line.tone} label={line.label} detail={line.detail} />
       <div className="relative z-10">{a.canManagePeople && <MoreMenu label={`More about ${row.name}`} items={personMenu(row, a)} />}</div>
     </>
@@ -155,11 +174,9 @@ function TeamRow({ row, a }: { row: TeamMember; a: MemberRowActions }) {
         after={<span className="ml-1.5 shrink-0 text-small text-text-muted">Team</span>}
         line={`${teamMix(row.peopleCount, row.agentCount)}${row.addedBy ? ` · added by ${row.addedBy}` : ''}`}
       />
-      <div className="relative z-10 min-w-0">
+      <div className="relative z-10 min-w-0 has-[[aria-expanded=true]]:z-20">
         {a.canManagePeople ? (
-          <NativeSelect size="sm" className="w-28" value={row.role} aria-label={`${row.name}'s role here`} onChange={e => a.onTeamRole(row.id, e.target.value as ProjectRole)}>
-            {ROLE_ORDER.map(r => <option key={r} value={r}>{ROLE_WORD[r]}</option>)}
-          </NativeSelect>
+          <ProjectRoleMenu label={`${row.name}'s role here`} value={row.role} onChange={role => a.onTeamRole(row, role)} />
         ) : <p className="text-small text-text-primary">{ROLE_WORD[row.role]}</p>}
         <p className="text-micro text-text-muted">for its people</p>
       </div>
@@ -180,7 +197,8 @@ function TeamRow({ row, a }: { row: TeamMember; a: MemberRowActions }) {
 export function MemberListRow({ row, actions, now }: { row: MemberRow; actions: MemberRowActions; now: Date }) {
   return (
     // The row's words sit on the page's gutter with the header; only its hover fill reaches past it.
-    <li className={`relative isolate py-2 before:absolute before:inset-y-0 before:-inset-x-2 before:-z-10 before:rounded-lg hover:before:bg-surface-hover ${MEMBER_GRID}`} data-testid={`member-${row.kind}`}>
+    // While a menu of the row is open, the row sits above those after it: else they cover the menu and take its presses.
+    <li className={`relative isolate py-2 has-[[aria-expanded=true]]:z-20 before:absolute before:inset-y-0 before:-inset-x-2 before:-z-10 before:rounded-lg hover:before:bg-surface-hover ${MEMBER_GRID}`} data-testid={`member-${row.kind}`}>
       {row.kind === 'person' && <PersonRow row={row} a={actions} at={now} />}
       {row.kind === 'agent' && <AgentRow row={row} a={actions} at={now} />}
       {row.kind === 'team' && <TeamRow row={row} a={actions} />}

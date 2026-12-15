@@ -6,7 +6,7 @@
 import { HttpError, prisma } from 'wasp/server'
 import type { BoardFilter, TaskMilestonePointer, TaskPointer } from '@agenthix/core'
 import { boardCard, CARD_SELECT, type BoardCard, type CardRow } from '../../projects/boardCardService'
-import { checkedParent, type CheckedParentId } from '../../projects/planning/parent'
+import { checkedParent, seenParent, type CheckedParentId } from '../../projects/planning/parent'
 import { changeBlockers, checkedBlocker, readBlockers, type Blocker, type CheckedBlockerId } from '../../projects/planning/blockers'
 import { parentsOf, taskPointers } from '../../projects/planning/pointers'
 import type { TasksReader } from '../../projects/taskAccess'
@@ -99,9 +99,14 @@ export async function taskIdOf(words: string, ctx: CallerContext): Promise<strin
  * The parent a tool names, checked to be one the caller reaches: a run in a project, or a connection limited to some,
  * puts nothing under a task elsewhere. One they can't open is refused as a key that names no task.
  */
-export async function parentIdOf(words: string | null | undefined, ctx: CallerContext): Promise<CheckedParentId | null | undefined> {
+export async function parentIdOf(words: string | null | undefined, ctx: CallerContext, taskId?: string): Promise<CheckedParentId | null | undefined> {
   if (words === undefined || words === null) return words
-  return (await reached(words, ctx, checkedParent))!
+  return (await reached(words, ctx, (id, opens) => checkedParent(id, opens, taskId)))!
+}
+
+/** A parent a tool looks under, checked to be one the caller reaches: nothing is put there. */
+export async function filterParentOf(words: string | null | undefined, ctx: CallerContext): Promise<string | undefined> {
+  return words === undefined || words === null ? undefined : (await reached(words, ctx, seenParent)).id
 }
 
 /** The tasks a tool says one waits on, each checked as a parent is. */
@@ -118,7 +123,8 @@ async function reached<Id>(words: string, ctx: CallerContext, check: (id: string
     return await check(id, opensTasks(ctx))
   } catch (err) {
     if (err instanceof HttpError && err.statusCode === 404) throw new ControlPlaneError('not_found', noTask(words.trim()).refusal)
-    throw err
+    // Any other refusal, such as a closed project's, in its own words.
+    return asControlPlane(() => Promise.reject(err))
   }
 }
 
@@ -146,12 +152,16 @@ export async function applyBlockers(taskId: string, ids: readonly CheckedBlocker
   await asControlPlane(() => changeBlockers(taskId, { add: ids, remove: near.map(b => b.id).filter(id => !wanted.has(id)) }, callerActor(ctx)))
 }
 
-/** A board's filter as a tool answers it: the parent it names as any parent is named, never by its id alone. */
+/**
+ * A board's filter as a tool answers it: the parent it names as any parent is named, never by its id alone. One the
+ * reader can't open is named because a task here is under it (access.md A14); where none is, as one that isn't there.
+ */
 export async function toolFilter(filter: BoardFilter, projectKey: string, reader: TasksReader, ctx: CallerContext): Promise<Omit<BoardFilter, 'parentId'> & { parent?: ToolParent | null }> {
   const { parentId, ...rest } = filter
   if (parentId === undefined) return rest
   const pointer = (await taskPointers([parentId], reader.userId)).get(parentId) ?? null
-  return { ...rest, parent: toolParent(pointer, `${projectKey}-0`, ctx) }
+  const named = pointer?.id !== undefined || (await prisma.task.count({ where: { parentId, project: { key: projectKey } } })) > 0
+  return { ...rest, parent: named ? toolParent(pointer, `${projectKey}-0`, ctx) : null }
 }
 
 /** Whether the caller reaches a project's tasks, to point to one of them: within its confinement, as its person. */

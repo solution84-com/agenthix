@@ -52,7 +52,7 @@ const EACH = {
   reopen: (commentId: string, who: Person) => reopenTaskTopic({ commentId }, as(who)),
 }
 
-describe('one they may not read is as one that is not there', () => {
+describe('one they may not read is as one that is not there @SC-2454 @SC-2387', () => {
   it.each(Object.keys(EACH) as (keyof typeof EACH)[])('%s: in the same words, to a Viewer, a Planner and someone outside', async (what) => {
     const missing = await refused(() => EACH[what]('no-such-comment', w.people.viewer))
     expect(missing).toEqual([404, 'Comment not found. Nothing was changed.'])
@@ -80,7 +80,7 @@ describe('one they may not read is as one that is not there', () => {
   })
 })
 
-describe('changing one (T16)', () => {
+describe('changing one (T16) @SC-2452', () => {
   it('is for who wrote it, and says it was changed; nobody else, the admin neither', async () => {
     const mine = await say(w.people.viewer, 'When is it due?')
     for (const who of [w.people.admin, w.member, w.people.planner]) expect((await refused(() => EACH.edit(mine.id, who)))[0]).toBe(403)
@@ -110,7 +110,7 @@ describe('changing one (T16)', () => {
   })
 })
 
-describe('removing one (T16)', () => {
+describe('removing one (T16) @SC-2452', () => {
   it("is for who wrote it and the project's admins", async () => {
     const mine = await say(w.people.viewer, 'Never mind')
     for (const who of [w.member, w.people.planner]) expect((await refused(() => EACH.remove(mine.id, who)))[0]).toBe(403)
@@ -144,7 +144,7 @@ describe('removing one (T16)', () => {
   })
 })
 
-describe('resolving a topic (T15)', () => {
+describe('resolving a topic (T15) @SC-2450', () => {
   it('is for anyone who may comment, keeps who did it first, and a reply opens it again', async () => {
     await resolveTaskTopic({ commentId: w.openComment.id }, as(w.people.viewer))
     await resolveTaskTopic({ commentId: w.openComment.id }, as(w.member))
@@ -173,7 +173,7 @@ describe('resolving a topic (T15)', () => {
   })
 })
 
-describe('naming someone (T14)', () => {
+describe('naming someone (T14) @SC-2451', () => {
   const offered = async (who: Person) => (await getTaskMentionPeople({ taskId: w.task.id }, as(who))).map(p => p.userId)
 
   it('@ offers the people added, and who wrote and still sees the task; never who wrote only what the reader may not read', async () => {

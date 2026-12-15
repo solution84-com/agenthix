@@ -35,9 +35,9 @@ describe('a task template\'s content', () => {
   })
 
   it('refuses a type missing a state, or with two defaults in one', () => {
-    expect(message({ types: [{ name: 'Bug', columns: [{ name: 'New', state: 'BACKLOG' }] }] })).toMatch(/To do needs at least one column/)
+    expect(message({ types: [{ name: 'Bug', columns: [{ name: 'New', state: 'BACKLOG' }] }] })).toMatch(/To do needs at least one status/)
     const twoDefaults = { ...contentPiece, columns: contentPiece.columns.map(c => ({ ...c, default: true })) }
-    expect(message({ types: [twoDefaults] })).toMatch(/In progress needs exactly one default column/)
+    expect(message({ types: [twoDefaults] })).toMatch(/In progress needs exactly one default status/)
   })
 
   it('refuses Task and Epic, which every project has', () => {

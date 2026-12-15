@@ -49,7 +49,7 @@ export function ColumnLanes({ type, held, projectKey, mayChange, onChanged }: {
     setDialog(null)
     work().then(onChanged, err => attention.show({ title, text: refusalText(err), retry: () => run(title, work) }))
   }
-  const order = (ids: string[] | null) => { if (ids) run('The columns were not reordered', () => reorder({ typeId: type.id, columnIds: ids })) }
+  const order = (ids: string[] | null) => { if (ids) run('The statuses were not reordered', () => reorder({ typeId: type.id, columnIds: ids })) }
   const drop = (state: TaskState, target: string | null) => (e: DragEvent) => {
     e.preventDefault()
     const dragged = e.dataTransfer.getData(DRAG_TYPE) || dragging
@@ -120,14 +120,14 @@ export function ColumnLanes({ type, held, projectKey, mayChange, onChanged }: {
               )
             })}
             <Button variant="secondary" className="self-start" leadingIcon={<Plus size={14} aria-hidden />} disabled={!mayChange} title={mayChange ? undefined : VIEWER_CANNOT_CHANGE_TYPES} onClick={() => setDialog({ kind: 'add', state })}>
-              Add column
+              Add status
             </Button>
           </section>
         ))}
       </div>
       {dialog?.kind === 'add' && (
-        <ColumnNameDialog title={`A new column in ${TASK_STATE_LABELS[dialog.state]}`} initial="" confirm="Add column" onCancel={() => setDialog(null)}
-          onConfirm={name => run('The column was not added', () => add({ typeId: type.id, name, state: dialog.state }))} />
+        <ColumnNameDialog title={`A new status in ${TASK_STATE_LABELS[dialog.state]}`} initial="" confirm="Add status" onCancel={() => setDialog(null)}
+          onConfirm={name => run('The status was not added', () => add({ typeId: type.id, name, state: dialog.state }))} />
       )}
       {dialog?.kind === 'rename' && (
         <ColumnNameDialog title={`Rename ${dialog.column.name}`} initial={dialog.column.name} confirm="Rename" onCancel={() => setDialog(null)}

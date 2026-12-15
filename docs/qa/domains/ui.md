@@ -53,8 +53,8 @@ updated: 2026-11-03
 - **Note:** Consumed by `hq`.
 
 ### 6. Tasks: lists, panel & forms
-- **Files (25):** `src/tasks/` (AgentPicker.tsx, CommentsSection.tsx, CreateTaskModal.tsx, KeyBadge.tsx, NewTaskRow.tsx, OverflowMenu.tsx, PriorityBadge.tsx, RunStateBadge.tsx, StatusBadge.tsx, TaskDetailState.ts, TaskFilterBar.tsx, TaskInTool.tsx, TaskMetaSidebar.tsx, TaskPanel.tsx, TaskScheduleEditor.tsx, TaskSessionView.tsx, TaskViews.tsx, TasksList.tsx, TasksToolHeader.tsx, TasksToolParts.tsx, index.ts, priorityColors.ts, runState.ts, sessionRuns.ts, taskGroups.ts)
-- **Ops:** `AgentPicker`, `CommentsSection`, `CreateTaskModal`, `KeyBadge`, `NewTaskRow`, `OverflowMenu`, `PriorityBadge`, `RunStateBadge`, `StatusBadge`, `TaskFilterBar`, `TaskInTool`, `TaskMetaSidebar`, `TaskPanel`, `TaskScheduleEditor`, `TaskSessionView`, `TaskViews`, `TasksList`, `TasksToolHeader`
+- **Files (24):** `src/tasks/` (AgentPicker.tsx, CreateTaskModal.tsx, KeyBadge.tsx, NewTaskRow.tsx, OverflowMenu.tsx, PriorityBadge.tsx, RunStateBadge.tsx, StatusBadge.tsx, TaskDetailState.ts, TaskFilterBar.tsx, TaskInTool.tsx, TaskMetaSidebar.tsx, TaskPanel.tsx, TaskScheduleEditor.tsx, TaskSessionView.tsx, TaskViews.tsx, TasksList.tsx, TasksToolHeader.tsx, TasksToolParts.tsx, index.ts, priorityColors.ts, runState.ts, sessionRuns.ts, taskGroups.ts)
+- **Ops:** `AgentPicker`, `CreateTaskModal`, `KeyBadge`, `NewTaskRow`, `OverflowMenu`, `PriorityBadge`, `RunStateBadge`, `StatusBadge`, `TaskFilterBar`, `TaskInTool`, `TaskMetaSidebar`, `TaskPanel`, `TaskScheduleEditor`, `TaskSessionView`, `TaskViews`, `TasksList`, `TasksToolHeader`
 - **Note:** Consumed by `hq`.
 
 ### 7. Automation & routines

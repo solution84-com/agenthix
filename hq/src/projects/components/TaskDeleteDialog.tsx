@@ -5,11 +5,13 @@ import { deleteTakes } from './taskPageState'
  * Delete… (T9): asks once, in the centre of the screen, naming the task and what goes with it, and offers archiving
  * instead. A task is smaller than a project, so nothing is typed.
  */
-export function TaskDeleteDialog({ open, taskKey, title, comments, runs, conversation, busy, onCancel, onArchive, onDelete }: {
+export function TaskDeleteDialog({ open, taskKey, title, comments, files = true, runs, conversation, busy, onCancel, onArchive, onDelete }: {
   open: boolean
   taskKey: string
   title: string
   comments: number
+  /** Whether they see its files: someone who only plans is told of its comments alone. */
+  files?: boolean
   runs: number
   conversation: boolean
   busy?: boolean
@@ -17,12 +19,15 @@ export function TaskDeleteDialog({ open, taskKey, title, comments, runs, convers
   onArchive: () => void
   onDelete: () => void
 }) {
+  const takes = deleteTakes({ comments, files, runs, conversation })
   return (
     <Modal open={open} onClose={onCancel} title={`Delete ${taskKey}?`} maxWidth="max-w-md">
-      <p className="text-body text-text-primary">“{title}” goes, with:</p>
-      <ul className="mt-2 list-disc space-y-1 pl-5 text-body text-text-secondary">
-        {deleteTakes({ comments, runs, conversation }).map(line => <li key={line}>{line}</li>)}
-      </ul>
+      <p className="text-body text-text-primary">“{title}” goes{takes.length > 0 ? ', with:' : '.'}</p>
+      {takes.length > 0 && (
+        <ul className="mt-2 list-disc space-y-1 pl-5 text-body text-text-secondary">
+          {takes.map(line => <li key={line}>{line}</li>)}
+        </ul>
+      )}
       <p className="mt-3 text-body text-text-secondary">
         This can’t be undone. To keep it out of the way instead,{' '}
         <button type="button" onClick={onArchive} className={`rounded text-link hover:underline ${FOCUS_RING}`}>archive it</button>.
@@ -35,7 +40,7 @@ export function TaskDeleteDialog({ open, taskKey, title, comments, runs, convers
   )
 }
 
-/** A deleted or missing task's address (T9). */
+/** A deleted or missing task's address (T9). One that is a milestone's key is sent on (`MilestoneOrGone.tsx`). */
 export function TaskGone({ onBack }: { onBack: () => void }) {
   return (
     <div className="mx-auto max-w-md px-4 py-16 text-center">

@@ -50,7 +50,7 @@ export async function moveTask(taskId: string, move: TaskMove, actor: TaskActor 
     let column = type.columns.find(c => c.id === task.columnId)
     if (move.columnId) {
       const named = await columnWithType(tx, move.columnId)
-      if (!named || named.typeId !== type.id) throw new HttpError(400, "That column is not one of this task type's columns. Nothing was changed.")
+      if (!named || named.typeId !== type.id) throw new HttpError(400, "That status is not one of this task type's. Nothing was changed.")
       column = named
     } else if (move.state || !column) {
       column = landingColumn(type.columns, move.state ?? task.state)

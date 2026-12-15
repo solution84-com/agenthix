@@ -8,7 +8,8 @@ export interface TimelineTaskData {
   id: string
   key: string
   title: string
-  /** The lane it is drawn in: its task type's; with subtasks, the first lane holding one of them. */
+  type?: { name: string; kind: string } | null
+  /** Its own type's lane. Under its parent it is drawn in its parent's. */
   laneId: string | null
   state: string
   runState: string | null
@@ -37,13 +38,12 @@ export interface TimelineSprintData {
   finishedAt: Instant | null
 }
 
-/** A lane: one of the project's task types, a task with subtasks drawn with those it holds. */
+/** A lane: one of the project's task types. */
 export interface TimelineLaneData {
   id: string
   name: string
   kind: string
   backlogCount: number
-  sprints: TimelineSprintData[]
 }
 
 export interface TimelineMilestoneData { id: string; name: string; date: Instant; taskIds: string[] }
@@ -56,6 +56,8 @@ export interface TimelineData {
   to?: Instant
   capped?: boolean
   lanes: TimelineLaneData[]
+  /** The project's series, over every lane. */
+  sprints: TimelineSprintData[]
   tasks: TimelineTaskData[]
   parents: TimelineParentData[]
   milestones: TimelineMilestoneData[]
@@ -63,7 +65,7 @@ export interface TimelineData {
 }
 
 export type TimelineScale = 'week' | 'month' | 'quarter'
-/** What is drawn: tasks under their parent, parents alone, or milestones with their parents under them. */
+/** What is drawn: tasks under their parent, parents alone until one is opened, or milestones with their parents under them. */
 export type TimelineShow = 'tasks' | 'parents' | 'milestones'
 
 export const SCALE_LABEL: Record<TimelineScale, string> = { week: 'Week', month: 'Month', quarter: 'Quarter' }

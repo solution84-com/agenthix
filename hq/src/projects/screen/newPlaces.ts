@@ -16,12 +16,16 @@ export interface PlaceProject {
 
 export interface PlaceSite { id: string; label: string; status: string; isDefault: boolean }
 
-/** Where a board or routine may be added: the projects the person works in, their own Chat among them (a Viewer adds nothing). */
-export function boardPlaces(projects: PlaceProject[]): NewPlace[] {
-  return projects.filter(p => worksInProject(p)).map(p => p.personalSpace
+const places = (projects: PlaceProject[]): NewPlace[] =>
+  projects.map(p => p.personalSpace
     ? { id: p.id, value: CHAT_PLACE, name: 'Chat', key: null, siteLabel: null }
     : { id: p.id, value: p.key, name: p.name, key: p.key, siteLabel: null })
-}
+
+/** Where a routine may be added: the projects the person works in, their own Chat among them. */
+export const routinePlaces = (projects: PlaceProject[]): NewPlace[] => places(projects.filter(p => worksInProject(p)))
+
+/** Where a board may be added: a board is the plan's, so those they only plan in too (a Viewer adds nothing). */
+export const boardPlaces = (projects: PlaceProject[]): NewPlace[] => places(projects.filter(p => worksInProject(p) || p.myRole === 'PLANNER'))
 
 /** Where a workspace may be added, each with the site it would be on. */
 export function workspacePlaces(across: WorkspacesAcrossPlaces | undefined, projects: PlaceProject[], sites: PlaceSite[]): NewPlace[] {

@@ -60,33 +60,18 @@ export type OpenTasksChoice = { kind: 'person'; userId: string } | { kind: 'wait
 
 export type AgentFaceData = { id: string; name: string; handle: string; role: string | null; avatarUrl: string | null }
 
+/** What a project is and who is in it: beside how it is going, on its Overview. */
 export type ProjectPreviewData = {
   project: {
     id: string
     key: string
     name: string
     description: string | null
-    accessLevel: 'OPEN' | 'PRIVATE' | 'SPACE'
-    startedAt: When
-    product: { id: string; name: string; slug: string } | null
-    site: { id: string; label: string } | null
     lead: PersonData | null
     defaultAgentId: string | null
-    /** When it was closed: no one joins it until its admins reopen it. */
-    closedAt?: When | null
   }
-  isMember: boolean
-  canJoin: boolean
   people: PersonData[]
   agents: AgentFaceData[]
-  /** Counts only: what anyone who may see the project is shown of its work. */
-  taskCount: number
-  openTaskCount: number
-  /** Null where the reader may not see its work: the count and the last run are then left out. */
-  runningCount: number | null
-  doneCount: number
-  boardCount: number
-  lastRunAt: When | null
 }
 
 export type PersonCardData = {

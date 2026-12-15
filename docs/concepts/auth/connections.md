@@ -36,7 +36,7 @@ Each connection has four permission groups, each on or off. They only narrow wha
 | Group | Default | What it allows |
 |---|---|---|
 | **Read** | On | Look at the organisation, agents, teams, projects, boards, tasks and comments, the queue and active runs, products, the git configuration, and workforce templates |
-| **Change tasks** | Off | Create, edit, archive and delete tasks; add comments and attach files. Creating a task never starts it, even asked to start: starting is *Start work*, whichever tool asks |
+| **Change tasks** | Off | Create, edit, archive and delete tasks; add comments and attach files; plan with parents and milestones. Creating a task never starts it, even asked to start: starting is *Start work*, whichever tool asks |
 | **Start work** | Off | Run a task now (`run_task`, or `create_task` asked to start), set a task's start time, create and change routines |
 | **Manage** | Off | Create boards, projects, teams, agents, products and workforce proposals, and change the organisation, each only where the person's role already allows it |
 
@@ -47,7 +47,8 @@ as started by a person, which is why *Start work* is off until the person turns 
 ## Projects
 
 A connection reaches all of its person's projects, or only a list the person chooses. The list can name only
-projects the person is a member of. A project deleted later stays in the list, so the connection never
+projects whose tasks the person sees. In one where they are a Viewer or a Planner, the connection has that role too: it
+reads or plans the tasks, and nothing of the work. A project deleted later stays in the list, so the connection never
 widens.
 
 ## Expiry and revoking

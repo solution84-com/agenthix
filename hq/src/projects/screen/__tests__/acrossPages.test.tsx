@@ -54,7 +54,7 @@ const entry = (key: string, name: string, extra: Record<string, unknown> = {}) =
   spread, needsYouCount: 0, lastMovedAt: null, ...extra,
 })
 const builtIn = (extra: Record<string, unknown> = {}) => entry('state', 'Task state', { id: null, builtIn: true, kind: 'STATE', typeId: null, typeName: null, ...extra })
-const group = (key: string, name: string, boards: unknown[]) => ({ project: { id: `p-${key}`, name, key, isPersonal: false }, boards })
+const group = (key: string, name: string, boards: unknown[], names = { agents: [], types: [], sprints: [] } as Record<string, unknown[]>) => ({ project: { id: `p-${key}`, name, key, isPersonal: false }, boards, names })
 const routine = (id: string, title: string, project: { id: string; key: string | null; name: string }, extra: Record<string, unknown> = {}) => ({
   id, title, project, projectId: project.id, cron: '0 9 * * 1-5', timezone: 'UTC', scheduleWords: 'At 09:00, Monday to Friday, UTC',
   enabled: true, pausedReason: null, nextDueAt: '2026-10-12T09:00:00.000Z', onBehalfOf: { userId: 'u1', username: 'Avery' },
@@ -63,7 +63,7 @@ const routine = (id: string, title: string, project: { id: string; key: string |
 
 beforeEach(() => {
   data.value = {
-    getProjects: [project('p1', 'WEB', 'Website Redesign'), project('p2', 'MKT', 'Marketing Website', { myRole: 'VIEWER' })],
+    getProjects: [project('p1', 'WEB', 'Website Redesign'), project('p2', 'MKT', 'Marketing Website', { myRole: 'VIEWER' }), project('p3', 'OPS', 'Operations', { myRole: 'PLANNER' })],
     getExecutionSites: [],
     getBoardViewsAcrossProjects: [
       group('MKT', 'Marketing Website', [builtIn(), entry('b2', 'Launch')]),
@@ -93,8 +93,8 @@ describe('Boards @SC-655 @SC-1929', () => {
     expect(screen.getByText("Every board in your projects: each a way of looking at its project's tasks")).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'New board' }))
     expect(where()).toBe('/boards?new=board')
-    // Only the projects where the person may add a board.
-    expect(screen.getByText('new board: Website Redesign')).toBeTruthy()
+    // Only the projects where the person may add a board: those they work in or plan.
+    expect(screen.getByText('new board: Website Redesign, Operations')).toBeTruthy()
   })
 
   it('groups the boards by project, the built-in ones first, each opening in its project', () => {
@@ -110,6 +110,17 @@ describe('Boards @SC-655 @SC-1929', () => {
     expect(rows[3].textContent).toContain('Launch plan')
     expect(rows[3].textContent).toContain("Bug's columns")
     expect(rows[3].textContent).toContain('Backlog 1 · To do 2')
+  })
+
+  it('names what a board is filtered by, and says so only of what the project has no more', () => {
+    data.value.getBoardViewsAcrossProjects = [group('WEB', 'Website Redesign', [
+      entry('b4', 'Mine', { filter: { sprint: { sprintId: 's1' }, parentId: 'x', agentId: 'a' }, filterParent: { id: 'x', key: 'OPS-12', name: 'Pay in three' } }),
+      entry('b5', 'Old', { filter: { agentId: 'gone' }, filterParent: null }),
+    ], { agents: [{ id: 'a', name: 'Writer' }], types: [], sprints: [{ id: 's1', name: 'Sprint 1' }] })]
+    open('/boards')
+    const rows = screen.getAllByRole('link').map(r => r.textContent)
+    expect(rows[0]).toContain("Bug's columns · Sprint: Sprint 1 · Parent: Pay in three · Agent: Writer")
+    expect(rows[1]).toContain('Agent: An agent no longer here')
   })
 
   it('shows one project’s boards when filtered', () => {

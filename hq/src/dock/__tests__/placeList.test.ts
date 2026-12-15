@@ -10,6 +10,9 @@ describe('the places a conversation can start in', () => {
       row({ id: 'b', key: 'BBB', name: 'Tax return', personalOwnerId: 'u1' }),
       row({ id: 'c', key: 'MY', name: 'My tasks', personalOwnerId: 'u1', personalSpace: true }),
       row({ id: 'd', key: 'DDD', name: 'Not mine', isMember: false }),
+      // Their tasks alone are theirs (adr-0231): a conversation there would be refused.
+      row({ id: 'e', key: 'EEE', name: 'Planned', myRole: 'PLANNER' }),
+      row({ id: 'f', key: 'FFF', name: 'Viewed', myRole: 'VIEWER' }),
     ])
     expect(rows).toEqual([
       { ref: { kind: 'project', key: 'AAA' }, id: 'a', name: 'Website' },

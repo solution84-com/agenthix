@@ -24,7 +24,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const HQ = join(ROOT, 'hq')
 const SITE = join(ROOT, 'site')
 const WITH_GUIDE_DB = join(HQ, 'scripts/guide/with-guide-db.mjs')
-const HEAP = '--max-old-space-size=4096'
+const HEAP = '--max-old-space-size=6144'
 
 function options(argv) {
   const o = { logs: null, build: true }

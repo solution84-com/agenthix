@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { cleanup, render, screen } from '@testing-library/react'
-import { TaskTypePill } from '../TaskTypeMark'
+import { TaskTypePill } from '../TaskTypePill'
 
 afterEach(cleanup)
 
@@ -18,7 +18,7 @@ function contrast(a: string, b: string) {
   return (high + 0.05) / (low + 0.05)
 }
 
-describe('a type’s pill', () => {
+describe('a type’s pill @SC-2461', () => {
   it('is purple for an Epic, blue for an Initiative and neutral for any other', () => {
     const look = (kind?: string) => { cleanup(); render(<TaskTypePill name="Anything" kind={kind} />); return screen.getByTestId('type-pill').className }
     expect(look('EPIC')).toContain('bg-type-epic-subtle text-type-epic')

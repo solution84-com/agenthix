@@ -17,14 +17,13 @@ vi.mock(uiLucideReactPath, async (importOriginal) => {
 
 const data = vi.hoisted(() => ({ value: {} as Record<string, unknown> }))
 const reorder = vi.hoisted(() => vi.fn(async () => undefined))
-const join = vi.hoisted(() => vi.fn(async () => ({ ok: true })))
 vi.mock('wasp/client/operations', () => ({
   useQuery: (q: string) => ({ data: data.value[q], isLoading: false }),
-  useAction: (a: string) => (a === 'reorderPins' ? reorder : a === 'joinProject' ? join : vi.fn()),
+  useAction: (a: string) => (a === 'reorderPins' ? reorder : vi.fn()),
   createProject: 'createProject', createPersonalProject: 'createPersonalProject', getUserSettings: 'getUserSettings', getProjects: 'getProjects', getProducts: 'getProducts', getPrograms: 'getPrograms',
   getExecutionSites: 'getExecutionSites', getProjectCards: 'getProjectCards', getBillingProfileChoices: 'getBillingProfileChoices',
   getProjectSpaces: 'getProjectSpaces', getSpaces: 'getSpaces', getSpace: 'getSpace', getOrgAdminProjectFacts: 'getOrgAdminProjectFacts',
-  getPins: 'getPins', pinItem: 'pinItem', unpinItem: 'unpinItem', reorderPins: 'reorderPins', joinProject: 'joinProject',
+  getPins: 'getPins', pinItem: 'pinItem', unpinItem: 'unpinItem', reorderPins: 'reorderPins',
 }))
 vi.mock('../../../shared/layouts/AppLayout', () => ({
   AppLayout: ({ children, action }: { children: React.ReactNode; action: React.ReactNode }) => <div>{action}{children}</div>,
@@ -45,7 +44,6 @@ const line = (projectId: string, extra: Record<string, unknown> = {}) => ({
 const hrefs = (region: HTMLElement) => within(region).getAllByRole('link').map(a => a.getAttribute('href'))
 
 beforeEach(() => {
-  join.mockClear()
   data.value = {
     getProjects: [project('p1', 'WEB', 'Website Redesign'), project('p2', 'MKT', 'Marketing Website', { myRole: 'VIEWER' })],
     getProducts: [], getPrograms: [], getExecutionSites: [], getProjectCards: { cards: [] },
@@ -79,15 +77,21 @@ describe('a project card @SC-656', () => {
     expect(screen.queryByText(/Quiet|board/)).toBeNull()
   })
 
-  it('says its dates, who can find it and whether you are in it, as a space’s Projects does (N13)', () => {
+  it('says its dates, who sees its tasks and whether you are in it, as a space’s Projects does (N13)', () => {
     data.value.getProjects = [
       project('p1', 'WEB', 'Website Redesign', { accessLevel: 'SPACE', startsOn: '2027-02-01T00:00:00.000Z', finishesOn: '2027-05-31T00:00:00.000Z' }),
       project('p2', 'MKT', 'Marketing Website', { accessLevel: 'OPEN', isMember: false, myRole: null }),
     ]
     open()
     const facts = screen.getAllByTestId('project-facts').map(f => f.textContent)
-    expect(facts).toContain("1 Feb 2027 – 31 May 2027 · Open to the space · You're a member")
-    expect(facts).toContain('Ongoing · Open to the organisation')
+    expect(facts).toContain("1 Feb 2027 – 31 May 2027 · Everyone in the space sees its tasks · You're a member")
+    expect(facts).toContain('Ongoing · Everyone in the organisation sees its tasks')
+  })
+
+  it.each([['ADMIN', "You're an admin"], ['MEMBER', "You're a member"], ['PLANNER', "You're a Planner"], ['VIEWER', "You're a Viewer"]])('says what you are in it: %s', (myRole, says) => {
+    data.value.getProjects = [project('p1', 'WEB', 'Website Redesign', { accessLevel: 'PRIVATE', myRole })]
+    open()
+    expect(screen.getAllByTestId('project-facts')[0].textContent).toBe(`Ongoing · Only its people see it · ${says}`)
   })
 
   it('shows nothing for a missing description', () => {

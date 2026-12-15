@@ -4,7 +4,7 @@ A **team** is a group of people and agents with a purpose — Marketing, Support
 organisation, a person and an agent do: a name, a purpose, a picture and a cover. The organisation's admins make
 and change teams; everyone in the organisation sees them.
 
-A team can be **one member of a project**: added in one step with one project role (Admin, Member or Viewer),
+A team can be **one member of a project**: added in one step with one project role (Admin, Member, Planner or Viewer),
 removed in one step, and kept in step when the team changes
 ([ADR-0103](../../adr/adr-0103-a-team-joins-a-project-as-one-member.md)).
 
@@ -24,7 +24,7 @@ project's members and each of its agents into the project's agents, marked as be
 access check keeps reading those rows as it always has; no check knows about teams.
 
 - **Someone there both ways.** A person can be a member in their own right and through a team, or through two
-  teams. The higher role applies. Their own role is kept apart, so taking the team away gives it back exactly.
+  teams. The higher role applies, in the order Viewer, Planner, Member, Admin. Their own role is kept apart, so taking the team away gives it back exactly.
 - **Changed through the team.** Someone there only through a team is changed in the team: their role there is
   the team's, and removing them, or their leaving, is refused with the team's name. Someone also there in their
   own right keeps that membership, its role and its ⋯; removing them in their own right leaves them there
@@ -40,6 +40,10 @@ access check keeps reading those rows as it always has; no check knows about tea
 - **A closed project is passed by.** A team's change leaves a closed project's people and agents as they were;
   Reopen writes the team's people and agents through then
   ([Close and Reopen](project.md#dates-close-and-reopen)).
+- **Nobody raises their own role through a team.** An organisation admin who adds a team they are in, raises its role or joins
+  it, where that would give them more in a project than they have, is refused; they take the project over instead.
+- **Made a Planner or a Viewer.** Where a change of the team's role takes the project's work from its people, it ends as it does
+  for someone made one by themselves ([the four roles](project.md#the-four-roles)).
 - **No project is left without an admin.** A change that would leave one without an admin is refused whole.
 - **Someone who has left the organisation** is taken out of every team, as erasing someone does, and is never
   written in through a team; Reactivate brings back neither their projects nor their teams.

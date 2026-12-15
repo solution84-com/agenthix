@@ -69,7 +69,7 @@ const FIELDS = (): Array<[string, object, RegExp]> => [
   ['two of them', { assignedAgentId: w.agent.id, modelChoice: 'p/m' }, /Changing its agent and its model/],
 ]
 
-describe('a field of the work in a call that plans changes nothing, and is named @AS6', () => {
+describe('a field of the work in a call that plans changes nothing, and is named @AS6 @SC-2395', () => {
   it('on the page, by a tool, for several tasks and in a new one', async () => {
     for (const [, field, says] of FIELDS()) {
       await changesNothing(() => updateTask({ taskId: w.idle.id, title: 'New words', ...field }, as(planner)), says)
@@ -97,13 +97,13 @@ describe('a field of the work in a call that plans changes nothing, and is named
     expect(rows).toMatchObject([{ state: 'BACKLOG', ...theirs }, { state: 'TODO', ...theirs }])
   })
 
-  it('a Viewer is refused all of it, and told which role it takes', async () => {
+  it('a Viewer is refused all of it, and told which role it takes @SC-2396', async () => {
     await changesNothing(() => updateTask({ taskId: w.idle.id, title: 'x' }, as(w.people.viewer)), /needs the Planner, Member or Admin role/)
     await changesNothing(() => tool('update_task', { taskId: 'WORLD-4', title: 'x' }, w.people.viewer), /may only see/)
   })
 })
 
-describe("a run that waits isn't a plan's to change (A10)", () => {
+describe("a run that waits isn't a plan's to change (A10) @SC-2396", () => {
   const columnOf = async (state: 'BACKLOG' | 'IN_PROGRESS' | 'DONE') => (await prisma.typeColumn.findFirstOrThrow({ where: { typeId: w.typeId, state } })).id
   const wait = (data: object = { runState: 'RUN_QUEUED', runStartedBy: 'person', assignedAgentId: w.agent.id }) => prisma.task.update({ where: { id: w.idle.id }, data })
 
@@ -154,7 +154,7 @@ it('a comment is held to the same checks by a tool as on the page', async () => 
   await changesNothingWith('invalid', () => tool('add_comment', { taskId: 'WORLD-4', content }, w.people.viewer))
 })
 
-it("what someone can't see answers a tool as what doesn't exist, by its id as by its key @A3", async () => {
+it("what someone can't see answers a tool as what doesn't exist, by its id as by its key @A3 @SC-2387", async () => {
   const none = '00000000-0000-4000-8000-000000000000'
   const asked = (name: string, args: object) => refused(() => tool(name, args, w.people.outsider)).then(([code, words]) => [code, words.replaceAll(/WORLD-4|NONE-4|[0-9a-f]{8}-[0-9a-f-]{27}/g, '<named>')])
   for (const [name, field, theirs, key] of [
@@ -170,7 +170,7 @@ it("what someone can't see answers a tool as what doesn't exist, by its id as by
   expect((await refused(() => tool('update_milestone', { milestoneId: w.milestone.id, name: 'x' }, w.people.viewer)))[0]).toBe('forbidden')
 })
 
-describe('a Planner deletes only what has never run and nobody talked about @AS13', () => {
+describe('a Planner deletes only what has never run and nobody talked about @AS13 @SC-2396', () => {
   it('such a task, by the page or a tool', async () => {
     await deleteTask({ taskId: w.idle.id }, as(planner))
     const made = await createTask({ projectId: w.project.id, title: 'x' }, as(planner)) as { id: string }
@@ -203,7 +203,7 @@ describe('a Planner deletes only what has never run and nobody talked about @AS1
   })
 })
 
-describe('who comments (T17)', () => {
+describe('who comments (T17) @SC-2453', () => {
   const say = (who: { id: string }, more: object = {}) => addTaskComment({ taskId: w.task.id, content: 'When is it due?', ...more }, as(who))
 
   it('whoever sees the task, openly, on the page and by their connection; and no run starts', async () => {

@@ -20,7 +20,10 @@ export function runsCount(runs: unknown[] | undefined): string | undefined {
   return runs && runs.length > 0 ? `${runs.length} running` : undefined
 }
 
-/** A place's boards: the two built-in ones, and each saved one (a row with `view`). */
-export function boardsCount(boards: { view?: unknown }[]): number {
-  return 2 + boards.filter(b => !!b.view).length
+/**
+ * A place's boards: the two built-in ones, and each saved one (a row with `view`). Of the two, the Execution board is the
+ * work's: who has the tasks alone is shown one (access.md A7).
+ */
+export function boardsCount(boards: { view?: unknown }[], seesWork = true): number {
+  return (seesWork ? 2 : 1) + boards.filter(b => !!b.view).length
 }

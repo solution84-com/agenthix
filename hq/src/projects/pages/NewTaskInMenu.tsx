@@ -1,13 +1,14 @@
-import { worksInProject, type ProjectRole } from '@agenthix/core'
+import type { ProjectRole } from '@agenthix/core'
 import { useQuery, getProjects, getMyPersonalProject } from 'wasp/client/operations'
+import { taskRights } from '../../shared/hooks/useTaskRights'
 import { MENU_ITEM, MenuHeading, PlaceAvatar, PopSheet } from '@agenthix/ui/primitives'
 
-type Listed = { id: string; key: string; name: string; isMember: boolean; myRole: ProjectRole | null; personalOwnerId: string | null }
+type Listed = { id: string; key: string; name: string; isMember: boolean; myRole: ProjectRole | null; personalOwnerId: string | null; closedAt?: string | Date | null }
 
-type NewTaskPlace = { key: string; name: string; id: string }
+export type NewTaskPlace = { key: string; name: string; id: string }
 
 /**
- * The places a person may make a task in, as read: the projects they work in, then their own space; and, for a read
+ * The places a person may make a task in, as read: the open projects they plan in, then their own space; and, for a read
  * that failed with nothing held, what could not be read and its Try again, so a failure is never drawn as a shorter
  * list or Loading… for ever (handler 7).
  */
@@ -19,7 +20,7 @@ export function useNewTaskPlacesRead(): {
   const space = useQuery(getMyPersonalProject)
   const listed = (Array.isArray(projects.data) ? projects.data : []) as Listed[]
   const working = listed
-    .filter(p => !p.personalOwnerId && worksInProject(p))
+    .filter(p => !p.personalOwnerId && !taskRights(p).whyNotPlan)
     .sort((a, b) => a.name.localeCompare(b.name))
     .map(p => ({ id: p.id, key: p.key, name: p.name }))
   const projectsFailed = !!projects.error && projects.data === undefined
@@ -36,14 +37,14 @@ export function useNewTaskPlacesRead(): {
   return { places, failed: { what, error: projectsFailed ? projects.error : space.error, retry } }
 }
 
-/** The places a person may make a task in: the projects they work in, then their own space. */
+/** The places a person may make a task in: the open projects they plan in, then their own space. */
 export function useNewTaskPlaces(): NewTaskPlace[] {
   return useNewTaskPlacesRead().places
 }
 
 /**
  * New task on Your tasks asks where first (Y1): a task belongs to one project, so the menu lists the projects the
- * person works in and their own space; choosing one opens New task there.
+ * person plans in and their own space; choosing one opens New task there.
  */
 export function NewTaskInMenu({ onChoose, onClose }: { onChoose: (projectKey: string) => void; onClose: () => void }) {
   const places = useNewTaskPlaces()

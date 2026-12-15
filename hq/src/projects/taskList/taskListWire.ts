@@ -25,14 +25,14 @@ export type TaskListRowWire = {
   /** The task it is a subtask of, as the reader is shown it. */
   parent: TaskPointer | null
   sprint: { id: string; name: string } | null
-  /** `YYYY-MM-DD`: an epic's milestone date or its plan's finish, a task's plan finish. */
+  /** `YYYY-MM-DD`: its own due date, never its milestone's. */
   due: string | null
   late: boolean
   /** Its value in each custom field, by the field's id. */
   fields: Record<string, { optionId: string; name: string }>
   updatedAt: string
   createdAt: string
-  /** Everything beneath it, at every level, in any project (`planning/progress.ts`); null when there is nothing: how many, how many done, and how many stand in each open state. */
+  /** Everything beneath it, at every level, in any project (`planning/progress.ts`); null when there is nothing: how many, how many done, and how many of those the reader sees stand in each open state. */
   progress: { done: number; total: number; backlog: number; todo: number; inProgress: number } | null
 }
 
@@ -51,8 +51,8 @@ export type TaskListPageWire = {
     types: TaskListOption[]
     /** The statuses its tasks have, Backlog's first: each one's id is what the filter takes. */
     statuses: Array<TaskListOption & { state: TaskState }>
-    /** The parents the rows have, and the rows that may have subtasks, of those the reader can open. */
-    parents: TaskListOption[]
+    /** The parents the rows have, and the rows that may have subtasks, of those the reader can open, with their keys. */
+    parents: Array<TaskListOption & { key: string }>
     sprints: TaskListOption[]
     agents: TaskListOption[]
     projects: TaskListOption[]

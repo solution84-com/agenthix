@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router'
 import { useBackgroundRead } from '@agenthix/ui/attention'
 import { useAction, useQuery, archiveTaskType, deleteTaskType, getTaskTemplateSource, getTaskTypeUse, getTaskTypes } from 'wasp/client/operations'
 import { Button, Modal } from '@agenthix/ui/primitives'
-import { TaskTypeMark } from '@agenthix/ui/tasks'
+import { TaskTypePill } from '@agenthix/ui/tasks'
 import type { TaskTypeView } from '@agenthix/core'
 import { Plus } from 'lucide-react'
 import { MoreMenu, type MenuItem } from '../../../../org/components/menus'
@@ -66,7 +66,7 @@ function menuOf(items: TypeMenuItem[], pick: (item: TypeMenuItem) => void): Menu
 
 /**
  * Settings › Task types (spec D10, D12, D16): every type, each row read across the four task states, which of the
- * type's columns sits in each, then its tasks and its ⋯. A Viewer reads it with every change greyed, saying why.
+ * type's statuses sits in each, then its tasks and its ⋯. A Viewer reads it with every change greyed, saying why.
  */
 export function TaskTypesTab({ project }: { project: SettingsProject }) {
   const navigate = useNavigate()
@@ -92,7 +92,7 @@ export function TaskTypesTab({ project }: { project: SettingsProject }) {
     <div className="space-y-2">
       {!mayChange && <p className="text-small text-text-muted">{VIEWER_CANNOT_CHANGE_TYPES}</p>}
       <p className="text-small text-text-muted">
-        {shown.length} {shown.length === 1 ? 'type' : 'types'} · each row reads across the four task states: which of the type's columns sits in each.
+        {shown.length} {shown.length === 1 ? 'type' : 'types'} · each row reads across the four task states: which of the type's statuses sits in each.
       </p>
       <div className="max-md:hidden" role="table" aria-label="Task types">
         <div role="row" className={`${ROW} pb-2 pt-3 text-micro font-medium text-text-muted`}>
@@ -103,12 +103,9 @@ export function TaskTypesTab({ project }: { project: SettingsProject }) {
         </div>
         {shown.map(t => (
           <div key={t.id} role="row" className={`${ROW} py-2.5 ${t.archivedAt ? 'opacity-40' : ''}`}>
-            <div className="flex min-w-0 items-center gap-2.5">
-              <TaskTypeMark type={t} variant="tile" />
-              <div className="min-w-0">
-                <div className="truncate text-body font-medium text-text-primary">{t.name}</div>
-                <div className="truncate text-micro text-text-muted">{typeSubline(t, useOf(t.id))}</div>
-              </div>
+            <div className="min-w-0">
+              <div className="flex"><TaskTypePill name={t.name} kind={t.kind} /></div>
+              <div className="mt-1 truncate text-micro text-text-muted">{typeSubline(t, useOf(t.id))}</div>
             </div>
             <StateColumnCells columns={t.columns} />
             <span className="text-right text-small text-text-secondary">{useOf(t.id)?.tasks ?? ''}</span>
@@ -120,10 +117,9 @@ export function TaskTypesTab({ project }: { project: SettingsProject }) {
         {shown.map(t => (
           <li key={t.id} className={`space-y-3 rounded-xl border border-border bg-card p-3 ${t.archivedAt ? 'opacity-40' : ''}`}>
             <div className="flex items-start gap-2.5">
-              <TaskTypeMark type={t} variant="tile" />
               <div className="min-w-0 flex-1">
-                <div className="truncate text-body font-medium text-text-primary">{t.name}</div>
-                <div className="text-micro text-text-muted">{typeSubline(t, useOf(t.id), true)}</div>
+                <div className="flex"><TaskTypePill name={t.name} kind={t.kind} /></div>
+                <div className="mt-1 text-micro text-text-muted">{typeSubline(t, useOf(t.id), true)}</div>
               </div>
               <MoreMenu items={menuOf(typeMenu(t, useOf(t.id), mayChange), pick(t))} label={`${t.name}: more`} />
             </div>
@@ -133,7 +129,7 @@ export function TaskTypesTab({ project }: { project: SettingsProject }) {
       </ul>
       <Modal open={!!deleting} onClose={() => setDeleting(null)} title={deleting ? `Delete the type ${deleting.name}?` : undefined}>
         <p className="text-body text-text-secondary">
-          No task has ever used it, so nothing else changes. Its columns go with it.
+          No task has ever used it, so nothing else changes. Its statuses go with it.
         </p>
         <div className="mt-5 flex justify-end gap-2">
           <Button variant="secondary" onClick={() => setDeleting(null)}>Cancel</Button>

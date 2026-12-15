@@ -1,9 +1,9 @@
 import { CARD_CHOSEN, CARD_CLICKABLE } from '@agenthix/ui/primitives'
-import { ACCESS_ORDER, accessWords, type AccessLevel } from './accessWords'
+import { ACCESS_ORDER, THE_WORK_IS_ITS_MEMBERS, WHO_SEES_ITS_TASKS, accessWords, type AccessLevel } from './accessWords'
 
 /**
- * *Who can find it*: the three choices as cards, each saying what it means (spaces spec S14), in New project and in a
- * project's Settings alike. `legendHidden` where a label above already says *Who can find it*.
+ * *Who can see its tasks*: the three choices as cards, each saying what it means, and under them what none of them opens
+ * (adr-0232), in New project and in a project's Settings alike. `legendHidden` where a label above already says it.
  */
 export function AccessChoices({ name, value, spaceName, onChange, disabled = false, legendHidden = false }: {
   name: string
@@ -15,7 +15,7 @@ export function AccessChoices({ name, value, spaceName, onChange, disabled = fal
 }) {
   return (
     <fieldset disabled={disabled}>
-      <legend className={legendHidden ? 'sr-only' : 'mb-1.5 text-small font-medium text-text-secondary'}>Who can find it</legend>
+      <legend className={legendHidden ? 'sr-only' : 'mb-1.5 text-small font-medium text-text-secondary'}>{WHO_SEES_ITS_TASKS}</legend>
       <div className="space-y-2">
         {ACCESS_ORDER.map(level => {
           const words = accessWords(level, spaceName)
@@ -30,6 +30,7 @@ export function AccessChoices({ name, value, spaceName, onChange, disabled = fal
           )
         })}
       </div>
+      <p className="mt-2 text-small text-text-muted">{THE_WORK_IS_ITS_MEMBERS}</p>
     </fieldset>
   )
 }

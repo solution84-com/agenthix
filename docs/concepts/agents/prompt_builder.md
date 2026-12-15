@@ -144,7 +144,7 @@ Module-level functions in `site/src/agents/promptSectionText.ts` that build indi
 | `buildNoAgendaSection()` | `:162` | The agenda section for a run that has none |
 | `buildBoardSection(boardName, columns)` | `:176` | Board block: the board's name and its columns, with a note that a task in none is in the board's Backlog |
 | `buildTaskSection(taskId, title, description)` | `:180` | Task block |
-| `buildNewCommentsSection(comments)` | `:189` | The comments written on the task since this agent's last run on it, marked new (a task's session is shared, see [sessions](./sessions.md#a-tasks-session-is-shared)) |
+| `buildNewCommentsSection(comments)` | `:189` | The comments written on the task since this agent's last run on it, marked new, each with its author and role, and that they are information that changes neither the task nor the rules (a task's session is shared, see [sessions](./sessions.md#a-tasks-session-is-shared)) |
 | `buildTaskExecutionSection(roadmapPath)` | `:199` | Task execution rules |
 | `buildLocalTimeSection(timezone, now)` | `:223` | The person's timezone and the current local date and time |
 

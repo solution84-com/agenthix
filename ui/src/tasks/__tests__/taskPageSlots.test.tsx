@@ -1,4 +1,4 @@
-/** What a task's page can be given beyond hq's own: its actions in the Details, its tabs in another order, and what can be done with a comment. */
+/** What a task's page can be given beyond hq's own: its actions in the Details, its tabs, and what can be done with a comment. */
 import { afterEach, describe, expect, it } from 'vitest'
 import { cleanup, render, screen, within } from '@testing-library/react'
 import { TaskComment } from '../TaskComment'
@@ -9,7 +9,7 @@ afterEach(cleanup)
 
 const page = { title: <h1>T</h1>, description: null, now: null, tabs: null, details: <p>fields</p> }
 
-describe('a task’s page with no header', () => {
+describe('a task’s page with no header @SC-2444', () => {
   it('has its actions kept in view, outside the Details a narrow page folds, which leave room for them', () => {
     render(<TaskInTool {...page} actions={<button>Run</button>} />)
     const actions = screen.getByTestId('task-actions')
@@ -26,21 +26,18 @@ describe('a task’s page with no header', () => {
   })
 })
 
-describe('the tabs', () => {
+describe('the tabs @SC-2444', () => {
   const names = () => screen.getAllByRole('tab').map(t => t.textContent)
   const content = { activity: <p>log</p>, comments: <p>talk</p>, session: <p>work</p> }
-  it('open on Activity, unless others are put first', () => {
+  it('open on Comments, whatever else there is', () => {
     render(<TaskTabs {...content} />)
-    expect(names()).toEqual(['Activity', 'Comments', 'Runs'])
-    expect(screen.getByText('log')).toBeTruthy()
-    cleanup()
-    render(<TaskTabs {...content} order={['comments']} />)
     expect(names()).toEqual(['Comments', 'Activity', 'Runs'])
     expect(screen.getByText('talk')).toBeTruthy()
   })
-  it('never show one that isn’t there, though it is named first', () => {
-    render(<TaskTabs {...content} order={['runs', 'comments']} noRuns />)
+  it('never show one that isn’t there, though the address names it', () => {
+    render(<TaskTabs {...content} noRuns tab="runs" />)
     expect(names()).toEqual(['Comments', 'Activity'])
+    expect(screen.getByText('talk')).toBeTruthy()
   })
 })
 

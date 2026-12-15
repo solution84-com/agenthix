@@ -30,14 +30,14 @@ describe('a type\'s columns', () => {
 
   it('fail when a state has no column, or not exactly one default', () => {
     expect(typeColumnProblems([col('A', 'BACKLOG', true), col('B', 'TODO', true), col('C', 'IN_PROGRESS', true)]))
-      .toEqual(['Done needs at least one column.'])
+      .toEqual(['Done needs at least one status.'])
     expect(typeColumnProblems([...stateColumns(), col('Testing', 'IN_PROGRESS', true)]))
-      .toEqual(['In progress needs exactly one default column.'])
+      .toEqual(['In progress needs exactly one default status.'])
   })
 
   it('fail on two columns of one name, whatever their case, and on an empty name', () => {
-    expect(typeColumnProblems([...stateColumns(), col('done', 'DONE')])).toContain('Two columns are named "done".')
-    expect(typeColumnProblems([...stateColumns(), col('  ', 'TODO')])).toContain('A column\'s name is 1 to 40 characters.')
+    expect(typeColumnProblems([...stateColumns(), col('done', 'DONE')])).toContain('Two statuses are named "done".')
+    expect(typeColumnProblems([...stateColumns(), col('  ', 'TODO')])).toContain('A status\'s name is 1 to 40 characters.')
   })
 
   it('land a task on its state\'s default column', () => {

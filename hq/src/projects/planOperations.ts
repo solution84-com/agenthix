@@ -26,7 +26,7 @@ export const updateTaskPlan = async (args: { taskId: string; parentId?: string |
   const { seesWork } = await requireMayPlanTask(args.taskId, user.id, 'Changing this task')
   refuseWorkFields(args, seesWork)
   const { taskId, planStart, planFinish } = args
-  const parentId = await checkedParent(args.parentId, projectId => seesTasks(projectId, user.id))
+  const parentId = await checkedParent(args.parentId, projectId => seesTasks(projectId, user.id), taskId)
   const milestoneId = await checkedMilestone(args.milestoneId, projectId => seesTasks(projectId, user.id), taskId)
   await setTaskPlan(taskId, { planStart, planFinish, parentId, milestoneId }, personActor(user.id))
   return taskNow(taskId, user.id)

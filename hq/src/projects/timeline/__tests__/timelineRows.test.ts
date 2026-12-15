@@ -10,24 +10,63 @@ describe('what each Show puts on the timeline @SC-566', () => {
   const e1 = epic({ id: 'e1', title: 'Pricing page', milestoneId: 'm1', span: { start: '2026-10-05', finish: '2026-10-20', fromTasks: true } })
   const inEpic = task({ id: 'a', title: 'Table', parent: { id: 'e1' }, planStart: '2026-10-06', planFinish: '2026-10-07' })
   const loose = task({ id: 'b', title: 'Loose', planStart: '2026-10-01', planFinish: '2026-10-02' })
+  const SPRINTS = [{ id: 's1', number: 12, label: 'Sprint 12', startDate: '2026-10-05', finishDate: '2026-10-18', finishedAt: null }]
+  const lane = (id: string, name: string) => ({ id, name, kind: 'CUSTOM', backlogCount: 0 })
   const d = data({
-    lanes: [
-      { id: 'b1', name: 'Task', kind: 'TASK', backlogCount: 3, sprints: [] },
-      { id: 'b2', name: 'Bug', kind: 'CUSTOM', backlogCount: 0, sprints: [{ id: 's1', number: 12, label: 'Sprint 12', startDate: '2026-10-05', finishDate: '2026-10-18', finishedAt: null }] },
-    ],
-    tasks: [inEpic, loose], parents: [e1],
+    lanes: [lane('b1', 'Task'), lane('b2', 'Bug')], sprints: SPRINTS, tasks: [inEpic, loose], parents: [e1],
     milestones: [{ id: 'm1', name: 'Self-serve live', date: '2026-11-30', taskIds: ['e1'] }],
   })
 
-  it('Tasks: a lane per task type, tasks under their parent, the rest after, a lane with sprints led by them', () => {
-    const rows = buildRows(d, opts('tasks'))
-    expect(kinds(rows)).toEqual(['lane', 'parent', 'task', 'task', 'lane', 'sprints', 'empty'])
-    expect(rows.filter(r => r.kind === 'task').map(r => r.kind === 'task' && r.task.id)).toEqual(['a', 'b'])
-    expect(rows[2]).toMatchObject({ kind: 'task', indent: true })
+  // An initiative over an epic over a task and a contract, each type with a lane; and a task under nothing.
+  const at = (day: string) => ({ planStart: `2026-10-${day}`, planFinish: `2026-10-${day}` })
+  const top = epic({ id: 'top', title: 'Top', laneId: 'ini', ...at('05') })
+  const mid = epic({ id: 'mid', title: 'Mid', laneId: 'epic', parent: { id: 'top' }, ...at('06') })
+  const nested = data({
+    lanes: [lane('task', 'Task'), lane('epic', 'Epic'), lane('ini', 'Initiative'), lane('con', 'Contract')], parents: [mid, top],
+    tasks: [
+      task({ id: 'low', laneId: 'task', parent: { id: 'mid' }, ...at('07') }), task({ id: 'deal', laneId: 'con', parent: { id: 'mid' }, ...at('08') }),
+      task({ id: 'alone', laneId: 'task', ...at('09') }), task({ id: 'far', laneId: 'task', parent: {}, ...at('10') }),
+    ],
+  })
+  /** Each lane with what stands in it, as "name>depth", a closed parent with ▸ and an open one with ▾. */
+  const drawn = (rows: ReturnType<typeof buildRows>) => rows.map(r =>
+    r.kind === 'lane' ? `${r.lane.name}:` : r.kind === 'empty' ? `(${r.label})`
+      : r.kind === 'parent' ? `${r.parent.id}${r.open === null ? '' : r.open ? '▾' : '▸'}${r.depth || ''}` : r.kind === 'task' ? `${r.task.id}${r.depth || ''}` : r.kind)
+
+  it('the project’s sprints stand once, over every lane', () => {
+    expect(kinds(buildRows(d, opts('tasks')))).toEqual(['sprints', 'lane', 'parent', 'task', 'task', 'lane', 'empty'])
+    expect(kinds(buildRows(d, opts('parents', { hiddenLaneIds: new Set(['b1']) })))).toEqual(['sprints', 'lane', 'empty'])
   })
 
-  it('Parents: those alone', () => {
-    expect(kinds(buildRows(d, opts('parents')))).toEqual(['lane', 'parent', 'lane', 'sprints', 'empty'])
+  it('Tasks: each in its own type’s lane, but under its parent wherever that stands, and once', () => {
+    expect(drawn(buildRows(nested, opts('tasks')))).toEqual([
+      'Task:', 'alone', 'far', 'Epic:', '(All under their parents.)', 'Initiative:', 'top▾', 'mid▾1', 'low2', 'deal2', 'Contract:', '(All under their parents.)',
+    ])
+    // Closed, a parent's subtasks go, and one with subtasks of its own is back in its lane.
+    expect(drawn(buildRows(nested, opts('tasks', { toggledParentIds: new Set(['top']) })))).toEqual([
+      'Task:', 'alone', 'far', 'Epic:', 'mid▾', 'low1', 'deal1', 'Initiative:', 'top▸', 'Contract:', '(All under their parents.)',
+    ])
+  })
+
+  it('Parents: each lane has its own type’s, closed; opened, its subtasks stand under it there, whatever their types', () => {
+    expect(drawn(buildRows(nested, opts('parents')))).toEqual(['Task:', '(None here has subtasks.)', 'Epic:', 'mid▸', 'Initiative:', 'top▸', 'Contract:', '(None here has subtasks.)'])
+    expect(drawn(buildRows(nested, opts('parents', { toggledParentIds: new Set(['top', 'mid']) })))).toEqual([
+      'Task:', '(None here has subtasks.)', 'Epic:', '(All under their parents.)', 'Initiative:', 'top▾', 'mid▾1', 'low2', 'deal2', 'Contract:', '(None here has subtasks.)',
+    ])
+  })
+
+  it('a row says its type only where the lane is another’s', () => {
+    const typed = buildRows(nested, opts('tasks')).flatMap(r => (r.kind === 'parent' ? [[r.parent.id, r.typed]] : r.kind === 'task' ? [[r.task.id, r.typed]] : []))
+    expect(Object.fromEntries(typed)).toEqual({ alone: false, far: false, top: false, mid: true, low: true, deal: true })
+  })
+
+  it('a type the person hides is drawn nowhere, and what was under it stands in its own lane', () => {
+    expect(drawn(buildRows(nested, opts('tasks', { hiddenLaneIds: new Set(['epic', 'con']) })))).toEqual(['Task:', 'low', 'alone', 'far', 'Initiative:', 'top'])
+  })
+
+  it('a lane in the range of nothing keeps its line', () => {
+    expect(drawn(buildRows(data({ lanes: [lane('b1', 'Task')] }), opts('tasks')))).toEqual(['Task:', '(Nothing here in this range.)'])
+    expect(drawn(buildRows(data({ lanes: [] }), opts('tasks')))).toEqual(['(Nothing is planned yet.)'])
   })
 
   it('Milestones: each milestone with what is due for it, with subtasks or none, and no lanes', () => {
@@ -42,8 +81,8 @@ describe('what each Show puts on the timeline @SC-566', () => {
   })
 
   it('leaves out a lane the person chose to hide, and the rows of a folded one', () => {
-    expect(kinds(buildRows(d, opts('tasks', { hiddenLaneIds: new Set(['b2']) })))).toEqual(['lane', 'parent', 'task', 'task'])
-    expect(kinds(buildRows(d, opts('tasks', { foldedLaneIds: new Set(['b1']) })))).toEqual(['lane', 'lane', 'sprints', 'empty'])
+    expect(kinds(buildRows(d, opts('tasks', { hiddenLaneIds: new Set(['b2']) })))).toEqual(['sprints', 'lane', 'parent', 'task', 'task'])
+    expect(kinds(buildRows(d, opts('tasks', { foldedLaneIds: new Set(['b1']) })))).toEqual(['sprints', 'lane', 'lane', 'empty'])
   })
 
   it('has no lane header when asked for none', () => {
@@ -79,5 +118,11 @@ describe('the agenda @SC-569', () => {
       ],
     }), today)
     expect(groups.flatMap(g => g.lines.map(l => l.task.title))).toEqual(['Running'])
+  })
+
+  it('has what has subtasks, by its own dates and never by theirs', () => {
+    const own = epic({ id: 'e1', title: 'Pricing page', planStart: '2026-10-06', planFinish: '2026-10-07' })
+    const spans = epic({ id: 'e2', title: 'Only its subtasks are dated', span: { start: '2026-10-05', finish: '2026-10-20', fromTasks: true } })
+    expect(agendaGroups(data({ parents: [own, spans] }), today).flatMap(g => g.lines.map(l => l.task.title))).toEqual(['Pricing page'])
   })
 })

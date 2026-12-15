@@ -58,14 +58,14 @@ const opt = (a: Omit<TaskToolArg, 'optional'>): TaskToolArg => ({ ...a, optional
 const clearable = (a: Omit<TaskToolArg, 'optional' | 'nullable'>): TaskToolArg => ({ ...a, optional: true, nullable: true })
 
 // The words of the arguments the task tools share, exported so a conversation's own task tools pick them, never
-// copy them. Ids of types, columns, sprints and custom fields come from list_boards, which each tool says once.
+// copy them. Ids of types, statuses, sprints and custom fields come from list_boards, which each tool says once.
 export const PROJECT_ARG: TaskToolArg = { type: 'string', description: 'The project\'s key (such as WEB) or id' }
 export const TASK_ARG: TaskToolArg = { type: 'string', description: 'The task\'s key (such as WEB-14) or id' }
 export const STATE_ARG: TaskToolArg = {
   type: 'string', values: TASK_STATES,
-  description: 'Its task state; BACKLOG is wanted, not committed to. It lands on its type\'s default column for it',
+  description: 'Its task state; BACKLOG is wanted, not committed to. It lands on its type\'s default status for it',
 }
-export const COLUMN_ARG: TaskToolArg = { type: 'string', description: 'A column of its type, by id. Sets its state too' }
+export const COLUMN_ARG: TaskToolArg = { type: 'string', description: 'Its status: one of its type\'s, by id. Sets its state too' }
 const SPRINT: TaskToolArg = { type: 'string', description: 'A sprint of the project, by id, or null for none' }
 const PARENT: TaskToolArg = { type: 'string', description: 'The task it is a subtask of, by key or id: any task, of any type. null for none' }
 export const AGENT_ARG: TaskToolArg = { type: 'string', description: 'The agent that does it, by id, or null for none. It must be in the project' }
@@ -79,7 +79,7 @@ const TIMEZONE = {
 } as const
 const ROUTINE_TITLE_MAX_LENGTH = 120
 const ROUTINE_INSTRUCTIONS_MAX_LENGTH = 20_000
-const LIST_BOARDS_IDS = 'Ids of types, columns, sprints and custom fields come from list_boards.'
+const LIST_BOARDS_IDS = 'Ids of types, statuses, sprints and custom fields come from list_boards.'
 
 /** The fields create_task and update_task share. */
 export const TASK_FIELDS: Record<string, TaskToolArg> = {
@@ -112,7 +112,7 @@ export const TASK_TOOL_DECLARATIONS: TaskToolDeclaration[] = [
     name: 'list_tasks',
     area: 'tasks',
     description:
-      'List a project\'s tasks in its order, each with its key, type, column, task state, execution state, agent, ' +
+      'List a project\'s tasks in its order, each with its key, type, status (`column`), task state, execution state, agent, ' +
       'sprint and parent, filtered by any of those or a custom field option. Archived tasks only if you ask.',
     args: {
       projectId: PROJECT_ARG,
@@ -131,7 +131,7 @@ export const TASK_TOOL_DECLARATIONS: TaskToolDeclaration[] = [
     name: 'create_task',
     area: 'tasks',
     description:
-      'Create a task in a project, last in its order. It lands in Backlog unless you name a column or a state, and ' +
+      'Create a task in a project, last in its order. It lands in Backlog unless you name a status or a state, and ' +
       `is of the type Task unless you name another. ${LIST_BOARDS_IDS} It starts only if you pass queue: true.`,
     args: {
       projectId: PROJECT_ARG, ...TASK_FIELDS, title: { type: 'string', maxLength: TASK_TITLE_MAX_LENGTH, description: 'Its title' },
@@ -147,9 +147,9 @@ export const TASK_TOOL_DECLARATIONS: TaskToolDeclaration[] = [
     name: 'update_task',
     area: 'tasks',
     description:
-      'Change one task: its fields, type, column or task state, sprint, parent, what it waits on, agent, custom fields, or place in the ' +
+      'Change one task: its fields, type, status or task state, sprint, parent, what it waits on, agent, custom fields, or place in the ' +
       `project's order. ${LIST_BOARDS_IDS} Move it to Done when its work is done. Refused for a task outside your ` +
-      'project, or a column not of its type.',
+      'project, or a status not of its type.',
     args: {
       taskId: TASK_ARG,
       ...TASK_FIELDS,
@@ -192,7 +192,7 @@ export const TASK_TOOL_DECLARATIONS: TaskToolDeclaration[] = [
     area: 'planning',
     description:
       'List a project\'s boards (STATE and EXECUTION, built in, and its saved ones) with the tasks in each column, ' +
-      'and the ids of its task types and their columns, its custom fields and their options, and its sprints.',
+      'and the ids of its task types and their statuses (`columns`), its custom fields and their options, and its sprints.',
     args: { projectId: PROJECT_ARG },
   },
   {
@@ -213,7 +213,7 @@ export const TASK_TOOL_DECLARATIONS: TaskToolDeclaration[] = [
     name: 'create_board',
     area: 'planning',
     description:
-      'Save a board for the project: its tasks by one type\'s columns (TYPE), by task state (STATE), by what agents ' +
+      'Save a board for the project: its tasks by one type\'s statuses (TYPE), by task state (STATE), by what agents ' +
       'are doing (EXECUTION) or by a custom field\'s options (FIELD), with an optional filter. It moves no task. ' +
       'Names are unique in a project.',
     args: {

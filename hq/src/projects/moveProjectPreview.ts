@@ -1,8 +1,8 @@
 /**
  * What moving a project to another team space changes, shown before the move (spaces spec S20, S21). Moving is an org
  * admin's act, so only an org admin asks; anyone else is refused before the project is read, and the refusal names
- * nothing. The only thing that changes is who reaches a project open to the space: the new space's members can now
- * see and join it, the old space's no longer can. Its members and anyone in both spaces keep what they had. Everything
+ * nothing. The only thing that changes is who reaches a project open to the space: the new space's members will
+ * see its tasks, the old space's will no longer. Its members and anyone in both spaces keep what they had. Everything
  * else is unchanged, and the preview says so.
  *
  * Who gains and loses is always counted; the people are named only to someone who reads that space's People list, its
@@ -37,11 +37,11 @@ export type ProjectMovePreview = {
   project: Named
   from: Named
   to: Named
-  /** Whether the project is open to its space, so the move changes who may see and join it. */
+  /** Whether the project is open to its space, so the move changes who sees its tasks. */
   openToTheSpace: boolean
-  /** The new space's members who can now see and join it. */
+  /** The new space's members who will start to see its tasks. */
   gain: MoveAudience
-  /** The old space's members who no longer can. */
+  /** The old space's members who will stop. */
   lose: MoveAudience
   unchanged: string[]
 }

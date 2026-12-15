@@ -284,7 +284,7 @@ jobs:
         # output is not cached: its inputs are all of hq, core and ui, so a key safe to reuse changes with almost every
         # push, and the halves of one run start together, so neither could use what the other saves.
         env:
-          NODE_OPTIONS: --max-old-space-size=4096
+          NODE_OPTIONS: --max-old-space-size=6144
         # hq's lockfile also pins the packages of the code Wasp generates; the script keeps them as committed.
         run: hq/scripts/install.sh
       - name: The lockfiles are as committed
@@ -293,7 +293,7 @@ jobs:
         if: matrix.shard == 1
         # hq's own type check grew past Node's default heap on the runner too.
         env:
-          NODE_OPTIONS: --max-old-space-size=4096
+          NODE_OPTIONS: --max-old-space-size=6144
         run: |
           cd hq && npm run typecheck
       # The guide's recipes and sample data, which otherwise are type-checked only when the screenshots are taken. The
@@ -573,7 +573,7 @@ jobs:
         # output is not cached: its inputs are all of hq, core and ui, so a key safe to reuse changes with almost every
         # push, and the shards of one run start together, so none could use what another saves.
         env:
-          NODE_OPTIONS: --max-old-space-size=4096
+          NODE_OPTIONS: --max-old-space-size=6144
         # hq's lockfile also pins the packages of the code Wasp generates; the script keeps them as committed.
         run: hq/scripts/install.sh
       - name: The lockfiles are as committed

@@ -46,9 +46,10 @@ need it; if you have just been made a fleet admin, start at
 ## The words you'll meet
 
 - **Organisation, people and teams.** Everyone who can sign in to your HQ, as an **Admin** or a **Member** of the
-  organisation. In each project they also have a role there: admin, member or viewer. Teams group people so they can
-  join a project together.
-- **Spaces, projects and your space.** A project is a shared place for one piece of work, with its boards, tasks and files.
+  organisation. In each project they also have a role there. A Viewer sees the tasks and comments on them, a Planner also plans
+  them, and a Member or an Admin has the work too: the conversations, files and runs. Teams group people so they can be added to a
+  project together.
+- **Spaces, projects and your space.** A project is a shared place for one piece of work, with its tasks, boards and files.
   A **space** groups an organisation's projects, such as a department's. **Your space** is your own private place, with
   the same sections; **Chat** lists its
   conversations. A place's sections are listed in the panel beside the rail: see [Find your way around HQ](find-your-way.md).
@@ -57,8 +58,10 @@ need it; if you have just been made a fleet admin, start at
 - **Conversations.** You talk to an agent in a conversation, in your space, a project, or on a task. The conversation
   opens beside the page and stays there as you move around HQ. The agent answers as it goes and starts longer work in
   the background, which shows in a bar above the message box.
-- **Tasks and boards.** A task is a piece of planned work with a type, a column and a place in the project's order. A
+- **Tasks and boards.** A task is a piece of planned work with a type, a status and a place in the project's order. A
   board is a saved way of looking at the tasks; it never owns them.
+- **Subtasks, milestones and the roadmap.** A task can have subtasks in any project, and be due for a milestone. The **Roadmap**
+  shows everything that has one: see [Plan across projects](../projects/plan-across-projects.md).
 - **Runs and approvals.** An agent works on a task in a **run**, and a person starts it: nothing starts by itself. When it
   wants to do something its permissions don't allow on their own, the run waits for a person to **approve** it. The
   **Workroom** shows a project's agents at work.

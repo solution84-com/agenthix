@@ -33,7 +33,7 @@ To change the name or purpose, or to delete the team, use the **⋯** menu: **Ed
 ## Add a team to a project
 
 1. On the team's page, select **Add to a project**.
-2. Choose the **Project** and the **Role**: **Admin**, **Member** or **Viewer**.
+2. Choose the **Project** and the **Role**: **Viewer**, **Planner**, **Member** or **Admin**. Each says what it allows.
 3. Select **Add team**.
 
 Every person in the team joins the project with that role, and every agent in it is assigned to the project. **Works in** at the foot of the team's page lists the projects it is in that you can see, and its card counts them. A project you cannot see is neither listed nor counted, for organisation admins too.
@@ -42,7 +42,9 @@ How a team stays in step with a project:
 
 - **Changes follow.** Someone you add to the team joins every project the team is in. Someone you take out leaves those they were only in through the team.
 - **The higher role wins.** Someone in a project both in their own right and through a team has whichever role is higher.
+- **Nobody raises their own role.** An organisation admin can't give themselves more in a project through a team they are in; they
+  [take the project over](../projects/close-move-and-take-over.md#take-over-a-project) instead.
 - **Through the team only.** Someone who is in a project only through a team can't be removed from it alone: take them out of the team, or remove the team from the project.
 - **Every project keeps an admin.** A change that would leave a project without one is refused.
 
-To remove a team from a project, open the project's **Members**, select **⋯** on the team's card and choose **Remove team**. It asks where the open tasks of anyone leaving should go. See [Projects, and who can join](../projects/projects.md#add-people-agents-and-teams).
+To remove a team from a project, open the project's **Members**, select **⋯** on the team's card and choose **Remove team**. It asks where the open tasks of anyone leaving should go. See [Projects, and who sees what](../projects/projects.md#add-people-agents-and-teams).

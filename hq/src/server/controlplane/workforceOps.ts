@@ -53,7 +53,7 @@ async function ensureWorkforceAssembly(): Promise<Assembly> {
     await addTypesAndFields(tx, project.id, content, template.currentVersion.id)
   })
   const made = await findAssembly()
-  if (!made) throw new ControlPlaneError('unavailable', `propose_workforce_template: the Workforce Assembly template has no ${PROPOSAL_IN_REVIEW} column`)
+  if (!made) throw new ControlPlaneError('unavailable', `propose_workforce_template: the Workforce Assembly template has no ${PROPOSAL_IN_REVIEW} status`)
   return made
 }
 

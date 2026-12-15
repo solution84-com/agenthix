@@ -12,9 +12,15 @@ vi.mock('../../../../../ui/node_modules/lucide-react/dist/esm/lucide-react.mjs',
 vi.mock('../../../../../ui/node_modules/lucide-react/dist/cjs/lucide-react.js', async () => await import('lucide-react'))
 vi.mock('../../../shared/components/MarkdownMessage', () => ({ MarkdownMessage: ({ content }: { content: string }) => <div>{content}</div> }))
 
+const h = vi.hoisted(() => ({ data: {} as Record<string, unknown> }))
+vi.mock('wasp/client/operations', () => ({
+  useQuery: (op: string, _a: unknown, o?: { enabled?: boolean }) => ({ data: o?.enabled === false ? undefined : h.data[op], error: null, dataUpdatedAt: 0, refetch: vi.fn() }),
+  findTasks: 'findTasks', getMilestoneChoices: 'getMilestoneChoices', getTask: 'getTask',
+}))
+
 import { NewTaskForm, type NewTaskFormProps } from '../NewTaskForm'
 
-afterEach(cleanup)
+afterEach(() => { cleanup(); h.data = {} })
 
 const STATES: TaskState[] = ['BACKLOG', 'TODO', 'IN_PROGRESS', 'DONE']
 const type = (id: string, name: string, kind: TaskTypeView['kind'], names: string[]): TaskTypeView => ({
@@ -27,9 +33,13 @@ const types = [
   type('epic', 'Epic', 'EPIC', ['Backlog', 'To do', 'In progress', 'Done']),
 ]
 
+const WEB = { id: 'p', key: 'WEB', name: 'Website' }, OPS = { id: 'p2', key: 'OPS', name: 'Operations' }
+const parent = { id: 'e1', key: 'WEB-3', title: 'Checkout', projectId: 'p' }
+const field = (label: RegExp) => details().getByRole('button', { name: label })
+
 function setup(over: Partial<NewTaskFormProps> = {}) {
   const props: NewTaskFormProps = {
-    defaults: {}, types, agents: [{ id: 'a1', name: 'Dana' }], parents: [{ id: 'e1', number: 3, title: 'Checkout' }],
+    defaults: {}, types, agents: [{ id: 'a1', name: 'Dana' }], project: WEB, projects: [WEB, OPS], onProject: vi.fn(),
     sprints: [{ id: 's1', name: 'Sprint 1 (current)' }, { id: 's2', name: 'Sprint 2' }],
     fields: [{ id: 'f1', projectId: 'p', name: 'Severity', order: 0, archivedAt: null, options: [{ id: 'o1', fieldId: 'f1', name: 'Major', order: 0 }] }] as unknown as NewTaskFormProps['fields'],
     renderModel: () => <div>model picker</div>, renderWorkspace: () => <div>workspace field</div>, personName: 'sam',
@@ -46,11 +56,12 @@ const status = () => details().getByLabelText('Status') as HTMLSelectElement
 const statusNow = () => status().selectedOptions[0].textContent
 
 describe('the new task page', () => {
-  it('has Type, Status, Sprint (None) and Parent under Plan, and a Fields group with the project’s fields, each —', () => {
+  it('has Project, Type, Status, Sprint, Parent and Milestone (each None) under Plan, and a Fields group with the project’s fields, each —', () => {
     const props = setup()
     const plan = within(screen.getByRole('region', { name: 'Plan' }))
     expect((plan.getByLabelText('Sprint') as HTMLSelectElement).value).toBe('')
     expect([...(plan.getByLabelText('Sprint') as HTMLSelectElement).options].map(o => o.textContent)).toEqual(['None', 'Sprint 1 (current)', 'Sprint 2'])
+    for (const name of [/^Parent: None/, /^Milestone: None/]) expect(plan.getByRole('button', { name })).toBeTruthy()
     const fields = within(screen.getByRole('region', { name: 'Fields' }))
     expect((fields.getByLabelText('Severity') as HTMLSelectElement).value).toBe('')
     expect(fields.getByRole('option', { name: '—' })).toBeTruthy()
@@ -97,14 +108,62 @@ describe('the new task page', () => {
     fireEvent.click(screen.getByRole('menuitemradio', { name: /Dana/ }))
     type_('Type', 'epic')
     expect(screen.getByText('model picker')).toBeTruthy()
-    for (const label of ['Sprint', 'Starts', 'Parent']) expect(details().getByLabelText(label)).toBeTruthy()
+    for (const label of ['Sprint', 'Starts']) expect(details().getByLabelText(label)).toBeTruthy()
     expect(details().getByText('workspace field')).toBeTruthy()
   })
 
-  it('fills the parent from the address, and says who it is for', () => {
-    setup({ defaults: { parentId: 'e1' } })
-    expect((details().getByLabelText('Parent') as HTMLSelectElement).value).toBe('e1')
+  it('fills the parent from the address, says which milestone it brings, and who it is for', () => {
+    h.data.getTask = { milestone: { name: 'Launch' } }
+    setup({ defaults: { parent } })
+    expect(field(/^Parent: WEB-3 Checkout/)).toBeTruthy()
+    expect(field(/^Milestone: Launch, from WEB-3/)).toBeTruthy()
     expect(details().getByText('sam (you)')).toBeTruthy()
+  })
+
+  it('takes a parent and a milestone from the search, and says who will see one of another project', async () => {
+    h.data = {
+      findTasks: [{ id: 'b', key: 'OPS-12', title: 'Pay later', type: null, state: 'TODO', project: OPS, parent: null }],
+      getMilestoneChoices: [{ id: 'm1', key: 'WEB-9', name: 'Launch', date: null, project: WEB }],
+    }
+    const p = setup()
+    fireEvent.click(field(/^Parent/))
+    fireEvent.click(screen.getByRole('option', { name: /Pay later/ }))
+    expect(details().getByText('People in Website will see its name and date.')).toBeTruthy()
+    fireEvent.click(field(/^Milestone/))
+    fireEvent.click(screen.getByRole('option', { name: /Launch/ }))
+    type_('Title', 'Ship it')
+    fireEvent.click(screen.getByRole('button', { name: 'Create task' }))
+    await waitFor(() => expect(p.onCreate).toHaveBeenCalledWith(expect.objectContaining({ parent: expect.objectContaining({ id: 'b' }), milestone: expect.objectContaining({ id: 'm1' }) })))
+  })
+
+  it('asks for neither where its parent is settled', () => {
+    setup({ defaults: { parent }, parentSettled: true })
+    expect(details().queryByRole('button', { name: /^(Parent|Milestone)/ })).toBeNull()
+  })
+
+  it('offers someone who only plans its plan alone (T11)', () => {
+    setup({ seesWork: false })
+    expect(details().getAllByRole('heading').map(x => x.textContent)).toEqual(['Plan', 'When', 'Fields', 'About'])
+    expect(details().queryByLabelText('Starts')).toBeNull()
+    expect(details().queryByText('workspace field')).toBeNull()
+    expect(screen.queryByPlaceholderText(/paste or drop an image/)).toBeNull()
+  })
+
+  it('moves to another project with what was written', () => {
+    const p = setup()
+    type_('Title', 'Ship it')
+    type_('Project', 'p2')
+    expect(p.onProject).toHaveBeenCalledWith('p2')
+    expect((screen.getByLabelText('Title') as HTMLInputElement).value).toBe('Ship it')
+  })
+
+  it('in a dialog has no header, and tells the dialog why it can’t be created and whether something would be lost', () => {
+    const onState = vi.fn()
+    setup({ onState })
+    expect(screen.queryByRole('banner')).toBeNull()
+    expect(onState).toHaveBeenLastCalledWith({ busy: false, why: 'Give the task a title first', written: false })
+    type_('Title', 'Ship it')
+    expect(onState).toHaveBeenLastCalledWith({ busy: false, why: undefined, written: true })
   })
 
   it('makes the task of the type picked, and opens it when Create more is off', async () => {

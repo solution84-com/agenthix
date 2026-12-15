@@ -21,8 +21,10 @@ export interface ProfileCardProps {
   /** The cover's picture, once it can be shown; the card draws a plain band without it. */
   coverSrc: string | null
   avatar: ReactNode
-  now: AgentNowData
-  projectCount: number
+  /** What it is doing; null where the reader is not told. */
+  now: AgentNowData | null
+  /** How many projects it is in; null where the reader is not told. */
+  projectCount: number | null
   modelLabel: string
   at: Date
   /** What was tapped: the card opens beside it, and focus returns to it when the card closes. */
@@ -90,7 +92,7 @@ export function ProfileCard(p: ProfileCardProps) {
     }
   }, [p.onClose, p.anchor])
 
-  const line = nowLine(p.now, p.at)
+  const line = p.now && nowLine(p.now, p.at)
   const body = (
     <>
       <div className="h-20 bg-surface-3 bg-cover bg-center" style={p.coverSrc ? { backgroundImage: `url(${p.coverSrc})` } : undefined} />
@@ -100,12 +102,14 @@ export function ProfileCard(p: ProfileCardProps) {
           <p className="text-h3 font-medium text-text-primary">{p.agent.name}</p>
           <p className="text-small text-text-muted">{p.agent.role ? `${p.agent.role} · ` : ''}@{p.agent.handle}</p>
         </div>
-        <p className="text-small text-text-secondary">
-          <span className={`font-medium ${TONE[line.tone]}`}>{line.label}</span>
-          {line.detail && <> · {line.detail}</>}
-        </p>
+        {line && (
+          <p className="text-small text-text-secondary">
+            <span className={`font-medium ${TONE[line.tone]}`}>{line.label}</span>
+            {line.detail && <> · {line.detail}</>}
+          </p>
+        )}
         <p className="text-small text-text-muted">
-          {p.projectCount === 0 ? 'In no project yet' : `In ${p.projectCount} ${p.projectCount === 1 ? 'project' : 'projects'}`} · {p.modelLabel}
+          {p.projectCount !== null && `${p.projectCount === 0 ? 'In no project yet' : `In ${p.projectCount} ${p.projectCount === 1 ? 'project' : 'projects'}`} · `}{p.modelLabel}
         </p>
         <div className="flex gap-2 pt-1">
           <button ref={primary} type="button" onClick={p.onNewConversation} className={`rounded-lg px-3 py-1.5 text-small font-medium ${BUTTON_PRIMARY}`}>New conversation</button>

@@ -27,7 +27,7 @@ async function world() {
 }
 const shape = (r: Pick<Roadmap, 'sections'>) => r.sections.map(s => [s.milestone.name, s.progress.done, s.progress.total, s.unseen, s.whole, s.cards.map(c => c.title)])
 
-describe('the roadmap @AS7', () => {
+describe('the roadmap @AS7 @SC-2430 @SC-2431', () => {
   it('has every milestone of the projects a person sees, next first and undated last, each with one card for each thing', async () => {
     const w = await world()
     expect(shape(await getRoadmap(undefined, as(w.owner)))).toEqual([
@@ -94,7 +94,7 @@ describe('the roadmap @AS7', () => {
   })
 })
 
-describe('the flow @AS7', () => {
+describe('the flow @AS7 @SC-2432', () => {
   it("says what each card waits on: another card, a task elsewhere, or how many they can't see", async () => {
     const w = await world()
     const spare = await w.task(w.bakery.id, 'Order flour')

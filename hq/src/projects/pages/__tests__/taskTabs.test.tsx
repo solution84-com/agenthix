@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/** The task page's tabs (T0): Comments threaded one level, Runs as a timeline by stored number, Activity. */
+/** The task page's tabs (tasks.md T2): Comments, Runs as a timeline by stored number, Activity. */
 import React from 'react'
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, fireEvent, cleanup, within, waitFor } from '@testing-library/react'
@@ -11,34 +11,31 @@ vi.mock('../../../../../ui/node_modules/lucide-react/dist/esm/lucide-react.mjs',
 vi.mock('../../../../../ui/node_modules/lucide-react/dist/cjs/lucide-react.js', async () => await import('lucide-react'))
 vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
 
-import { CommentsSection, TaskTabs, TaskRunsTimeline, TaskActivityList, activityLines } from '@agenthix/ui/tasks'
+import { TaskTabs, TaskRunsTimeline, TaskActivityList, activityLines } from '@agenthix/ui/tasks'
 
 afterEach(cleanup)
 
 const at = (m: number) => new Date(2026, 10, 6, 9, m).toISOString()
-const comment = (id: string, m: number, content: string, parentId: string | null = null) =>
-  ({ id, content, createdAt: at(m), authorType: 'USER', userName: 'Sam Okafor', parentId })
 
 describe('the tabs @SC-515', () => {
-  it('are Activity, Comments and Runs with their counts, Activity open first', () => {
+  it('are Comments, Activity and Runs with their counts, Comments open first', () => {
     render(<TaskTabs session={null} comments={<p>the comments</p>} runs={<p>the runs</p>} activity={<p>the log</p>} commentCount={3} runCount={2} />)
-    expect(screen.getAllByRole('tab').map(t => t.textContent)).toEqual(['Activity', 'Comments3', 'Runs2'])
-    expect(screen.getByText('the log')).toBeTruthy()
+    expect(screen.getAllByRole('tab').map(t => t.textContent)).toEqual(['Comments3', 'Activity', 'Runs2'])
+    expect(screen.getByText('the comments')).toBeTruthy()
     fireEvent.click(screen.getByRole('tab', { name: /Runs/ }))
     expect(screen.getByText('the runs')).toBeTruthy()
   })
 
   it('have Files last, with its count, when the task has a folder @SC-2119', () => {
     render(<TaskTabs session={null} comments={<p>c</p>} runs={<p>r</p>} activity={<p>a</p>} files={<p>the files</p>} fileCount={1} />)
-    expect(screen.getAllByRole('tab').map(t => t.textContent)).toEqual(['Activity', 'Comments', 'Runs', 'Files1'])
+    expect(screen.getAllByRole('tab').map(t => t.textContent)).toEqual(['Comments', 'Activity', 'Runs', 'Files1'])
     fireEvent.click(screen.getByRole('tab', { name: /Files/ }))
     expect(screen.getByText('the files')).toBeTruthy()
   })
 
-  it("are Tasks, Comments and Activity on an epic's page, with no Runs", () => {
-    render(<TaskTabs session={null} comments={<p>c</p>} activity={<p>a</p>} tasks={{ count: 5, content: <p>the tasks</p> }} />)
-    expect(screen.getAllByRole('tab').map(t => t.textContent)).toEqual(['Tasks5', 'Comments', 'Activity'])
-    expect(screen.getByText('the tasks')).toBeTruthy()
+  it("have no Runs for someone who doesn't see the work", () => {
+    render(<TaskTabs session={null} comments={<p>c</p>} activity={<p>a</p>} noRuns />)
+    expect(screen.getAllByRole('tab').map(t => t.textContent)).toEqual(['Comments', 'Activity'])
   })
 
   it('open the tab the caller keeps, and tell it of a change', () => {
@@ -47,50 +44,6 @@ describe('the tabs @SC-515', () => {
     expect(screen.getByText('the runs')).toBeTruthy()
     fireEvent.click(screen.getByRole('tab', { name: 'Activity' }))
     expect(onTabChange).toHaveBeenCalledWith('activity')
-  })
-})
-
-describe('the comments, threaded one level @SC-515', () => {
-  function draw(onReply = vi.fn().mockResolvedValue(undefined)) {
-    const comments = [comment('a', 1, 'Keep it short.'), comment('a1', 2, 'Agreed.', 'a'), comment('a1x', 3, 'Yes.', 'a1'), comment('b', 4, 'Saved bit.')]
-    render(
-      <CommentsSection
-        heading={false} comments={comments} commentDraft="" setCommentDraft={vi.fn()} commentBusy={false}
-        onAddComment={vi.fn()} onReply={onReply} renderMarkdown={t => <p>{t}</p>} hint="For the task's record"
-      />,
-    )
-    return onReply
-  }
-
-  it('puts a reply to a reply under the top comment of its thread', () => {
-    draw()
-    const threads = screen.getAllByTestId('comment-thread')
-    expect(threads).toHaveLength(2)
-    const replies = within(threads[0]).getByTestId('comment-replies')
-    expect(within(replies).getByText('Agreed.')).toBeTruthy()
-    expect(within(replies).getByText('Yes.')).toBeTruthy()
-  })
-
-  it("writes a reply to a reply under the thread's top comment", async () => {
-    const onReply = draw()
-    const yes = screen.getByText('Yes.').closest('[data-testid="task-comment"]') as HTMLElement
-    fireEvent.click(within(yes).getByRole('button', { name: 'Reply' }))
-    fireEvent.change(screen.getByRole('textbox', { name: 'Reply' }), { target: { value: 'Done.' } })
-    fireEvent.click(within(screen.getAllByTestId('comment-replies')[0]).getAllByRole('button', { name: 'Reply' }).at(-1)!)
-    await waitFor(() => expect(onReply).toHaveBeenCalledWith('a', 'Done.'))
-  })
-
-  it('writes in Markdown with Write and Preview, and says what a comment is for behind the ? beside Markdown', () => {
-    draw()
-    expect(screen.getByRole('tab', { name: 'Write' })).toBeTruthy()
-    expect(screen.getByRole('toolbar', { name: 'Formatting' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: "For the task's record" })).toBeTruthy()
-    expect(screen.queryByText("For the task's record")).toBeNull()
-  })
-
-  it('marks a comment saved from the conversation', () => {
-    render(<CommentsSection comments={[{ ...comment('s', 1, 'No prices.'), savedFromConversation: true }]} commentDraft="" setCommentDraft={vi.fn()} commentBusy={false} />)
-    expect(screen.getByText('Saved from the conversation')).toBeTruthy()
   })
 })
 
@@ -132,6 +85,22 @@ describe('the runs, one timeline @SC-516', () => {
   it('opens the run the address names', () => {
     draw({ openRunId: 'r1' })
     expect(within(screen.getAllByTestId('run-line')[2]).getByRole('button', { expanded: true })).toBeTruthy()
+  })
+})
+
+describe('Share as a comment (T18)', () => {
+  it('is on an opened run that stated a result, for who may comment, and hands over its words', () => {
+    const onShareResult = vi.fn()
+    const runs = [{ id: 'r1', number: 4, status: 'COMPLETED', createdAt: at(1), endedAt: at(2), result: 'Two footer links are broken.' }, { id: 'r2', number: 5, status: 'FAILED', createdAt: at(3), endedAt: at(4), error: 'overloaded' }]
+    const props = { agentName: 'Writer', sessionId: 's1', socket: null, entries: [], runs, refetch: vi.fn().mockResolvedValue({ entries: [] }) }
+    render(<TaskRunsTimeline {...props} onShareResult={onShareResult} />)
+    expect(screen.queryByRole('button', { name: 'Share as a comment' })).toBeNull()
+    for (const line of screen.getAllByTestId('run-line')) fireEvent.click(within(line).getByRole('button', { expanded: false }))
+    fireEvent.click(screen.getByRole('button', { name: 'Share as a comment' }))
+    expect(onShareResult).toHaveBeenCalledWith('Two footer links are broken.')
+    cleanup()
+    render(<TaskRunsTimeline {...props} openRunId="r1" />)
+    expect(screen.queryByRole('button', { name: 'Share as a comment' })).toBeNull()
   })
 })
 

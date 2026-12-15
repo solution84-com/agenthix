@@ -5,7 +5,7 @@ sidebar:
   order: 2
 ---
 
-A **space** groups projects: a department's, a product line's, or one person's. A space owns nothing that a project owns. Each project is the **trust boundary**, which means its files, its agents, its credentials and the list of who may work in it belong to the project alone. Being in a space never lets you read or change anything inside a project.
+A **space** groups projects: a department's, a product line's, or one person's. A space owns nothing that a project owns. Each project is the **trust boundary**, which means its files, its agents, its credentials and the list of who may work in it belong to the project alone. Being in a space never gives you a project's work. It does let you see the tasks of the projects whose admins opened them to the space.
 
 Every project is in exactly one space. There are two kinds:
 
@@ -28,7 +28,7 @@ The path above a project's page starts with its space, as in **Finance / Finance
 
 **All spaces** (`/spaces`) lists every team space in the organisation as a card: its name, its description, its admins, and what you have there: **A member**, **An admin**, or the number of projects you are in. Your space is shown too, as **Yours**. Organisation admins also see **New space**, and **No admin.** on the card of a space whose last admin has left: see [Make and run a team space](manage-a-space.md).
 
-Every team space is listed to everyone. A space's name is a label, like a department's, so put anything secret in a private project, whose name stays hidden.
+Every team space is listed to everyone. A space's name is a label, like a department's, so put anything secret in a project that only its people see, whose name stays hidden.
 
 ## What you see in a space
 
@@ -36,18 +36,18 @@ What a space shows you depends on how you are in it. The same rule builds every 
 
 | You are | Menu | You see |
 |---|---|---|
-| **A member** of the space (Sam, Priya or anyone Finance's admins added) | **Overview**, **Projects**, **People**, **Settings** | Its description and admins; its projects that are open to the space or to the organisation, and private ones you are in; its people |
+| **A member** of the space (Sam, Priya or anyone Finance's admins added) | **Overview**, **Projects**, **People**, **Settings** | Its description and admins; its projects whose tasks are open to the space or to the organisation, and others you are in; its people |
 | **In one of its projects, but not a member** (Dana, added to one Finance project) | **Overview**, **Projects** | Its description and admins; only your own projects there and projects open to the organisation. A line says how you are in: "You're in Finance through Launch costing." Never its people, nor projects open only to the space |
 | **Neither** (Jo, who joined today) | **Overview** only, as a landing page | Its name, its description, its admins ("Ask Sam or Priya to join") and its projects that are open to the organisation. Never its people, its other projects, or a count of them |
 | **An organisation admin** who is not a member (Robin) | **Overview**, **Projects**, **Settings** | The same as a member sees of its description and admins, and every project in it as facts only: see [Take over a project](close-move-and-take-over.md#take-over-a-project) |
 
-A private project is never named or counted to someone who is not in it, in any list, card or search. The one exception is an organisation admin, who sees that it exists, with its name, key, space, admins, number of members and last activity, but none of its work.
+A project that only its people see is never named or counted to anyone else, in any list, card or search. The one exception is an organisation admin, who sees that it exists, with its name, key, space, admins, number of members and last activity, but none of its work.
 
 ## The pages of a space
 
-- **Overview** (`/spaces/<key>`): for a member, the description, the admins, a short list of its projects with their dates and who can find them, its people in one line ("Admins: Sam, Priya. 6 people"), and a reminder of what being in the space gives. Space admins see **New project** here.
-- **Projects** (`/spaces/<key>/projects`): the projects you can see in this space as cards, each with its name, its description, and one line of facts: its dates (or **Ongoing**, or **Closed** and the day once it is closed), who can find it, and **You're a member** where you are. Closed projects are folded under **Closed**. Select a card to open the project. Organisation admins also see **Move…** on each card, and the projects they are not in, as facts, under **Projects you are not in**, closed ones folded there too. A space with none says **No projects here yet.** to its admins, and "Nothing here you can see yet. Ask Sam or Priya." to everyone else.
-- **People** (`/spaces/<key>/people`): the space's members, admins first. It says at the top that being in the space gives nothing inside a project. It never lists the members of a private project. See [Make and run a team space](manage-a-space.md#add-and-remove-people).
+- **Overview** (`/spaces/<key>`): for a member, the description, the admins, a short list of its projects with their dates and who sees their tasks, its people in one line ("Admins: Sam, Priya. 6 people"), and a reminder of what being in the space gives. Space admins see **New project** here.
+- **Projects** (`/spaces/<key>/projects`): the projects you can see in this space as cards, each with its name, its description, and one line of facts: its dates (or **Ongoing**, or **Closed** and the day once it is closed), who sees its tasks, and your role where you have one. Closed projects are folded under **Closed**. Select a card to open the project. Organisation admins also see **Move…** on each card, and the projects they are not in, as facts, under **Projects you are not in**, closed ones folded there too. A space with none says **No projects here yet.** to its admins, and "Nothing here you can see yet. Ask Sam or Priya." to everyone else.
+- **People** (`/spaces/<key>/people`): the space's members, admins first. It says at the top what being in the space gives. It never lists the people of a project. See [Make and run a team space](manage-a-space.md#add-and-remove-people).
 - **Settings** (`/spaces/<key>/settings`): see [Make and run a team space](manage-a-space.md#change-a-spaces-settings). Members read it; admins change it.
 
 When a space's last admin has left the organisation, its card, Overview and Settings tell only organisation admins: they read **No admin.** where its admins would be named, with **Appoint one in Settings**. On those pages, and on an empty Projects, everyone else sees no admins named, and where the page would say whom to ask, it says "Ask an organisation admin."
@@ -60,10 +60,10 @@ Your space opens at `/space`. Its menu has **Overview**, **Projects** and **Sett
 
 **Your tasks**, the list of tasks assigned to you across projects, is unchanged. The project that used to be called **My tasks** is now **Personal**.
 
-## Join a project open to a space
+## Projects open to a space
 
-A project can be made open to its space: any member of that space sees what it is and joins it in one step, as **Join** on its card or **Join project** on its preview. Joining makes you a member of the project; being in the space does not. See [Who can find a project](projects.md#who-can-find-a-project).
+A project's admins can let everyone in its space see its tasks. Each member of the space is then a Viewer of it: they see its tasks and can comment. Its conversations, files and runs stay with its Members and Admins, and nobody joins by themselves: ask one of its admins to add you. See [Who can see a project's tasks](projects.md#who-can-see-a-projects-tasks).
 
 ## All projects by space
 
-**Projects** in the rail (`/projects`) groups the projects you can see by space: Your space first, then the spaces you work in, then spaces where you can only join a project, each in alphabetical order. A heading links to its space. Your space's group holds **Personal** and your other personal projects, marked **Only you**; Personal has no pin of its own. In each group your own projects come first, then **You can join**, then **Closed**, folded. Pinned projects stay at the top. Someone whose only project is Personal sees it here.
+**Projects** in the rail (`/projects`) groups the projects you can see by space: Your space first, then the spaces you work in, then spaces where you weren't added to any project, each in alphabetical order. A heading links to its space. Your space's group holds **Personal** and your other personal projects, marked **Only you**; Personal has no pin of its own. In each group your own projects come first, then **Others you can see**, then **Closed**, folded. Pinned projects stay at the top. Someone whose only project is Personal sees it here.

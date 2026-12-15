@@ -105,7 +105,7 @@ Tasks carry a unique ID. Once a task reaches a terminal state (COMPLETED, FAILED
 
 ### Queue poisoning
 
-Starting a run (`triggerAgentRun`, `runTask`) requires a signed-in person who works in the project — a Member or Admin of it, not its Viewer (`requireMayWorkInProject`, `hq/src/projects/membership.ts`), and the agent's own platform tools act under the run's capability. hq's Wasp action layer enforces this.
+Starting a run (`triggerAgentRun`, `runTask`) requires a signed-in person who works in the project — a Member or Admin of it, not its Viewer or Planner (`requireMayWorkInProject`, `hq/src/projects/membership.ts`), and the agent's own platform tools act under the run's capability. hq's Wasp action layer enforces this.
 
 ---
 

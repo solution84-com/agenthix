@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Check, ChevronRight, MoreHorizontal } from 'lucide-react'
 import { FOCUS_RING } from '../primitives/controlStyles'
 import { MENU_ITEM, MenuHeading, OPENS_MENU, PopSheet } from '../primitives/Menus'
@@ -22,6 +22,8 @@ export interface BoardMenuItem {
   /** A rule above it, setting it apart from the items before. */
   separatorBefore?: boolean
   choices?: SubChoice[]
+  /** In place of choices, draws what it opens one level down, such as a search; it calls `close` when one is taken. */
+  panel?: (close: () => void) => ReactNode
   /** In a list of choices (a filter's menu): whether it is the one chosen, with a check. */
   checked?: boolean
   /** Muted words at the right: what a list one level down has chosen ("Current sprint"). */
@@ -40,6 +42,14 @@ export interface BoardMenuItem {
  */
 export function BoardMenuItems({ heading, items, onClose }: { heading: string; items: BoardMenuItem[]; onClose: () => void }) {
   const [open, setOpen] = useState<BoardMenuItem | null>(null)
+  if (open?.panel) {
+    return (
+      <>
+        <MenuHeading label={open.label} onBack={() => setOpen(null)} backLabel={`Back to ${heading}`} />
+        {open.panel(() => setOpen(null))}
+      </>
+    )
+  }
   if (open?.choices) {
     return (
       <>
@@ -68,7 +78,7 @@ export function BoardMenuItems({ heading, items, onClose }: { heading: string; i
             type="button"
             disabled={!!item.disabledReason} aria-disabled={item.disabledReason ? true : undefined} title={item.disabledReason}
             onClick={() => {
-              if (item.choices) { setOpen(item); return }
+              if (item.choices || item.panel) { setOpen(item); return }
               onClose()
               item.onSelect?.()
             }}
@@ -84,7 +94,7 @@ export function BoardMenuItems({ heading, items, onClose }: { heading: string; i
               {item.hint && <span className="block text-micro text-text-muted">{item.hint}</span>}
             </span>
             {item.value && <span className="shrink-0 self-center text-text-muted">{item.value}</span>}
-            {item.choices && <ChevronRight size={14} aria-hidden className="shrink-0 self-center text-text-muted" />}
+            {(item.choices || item.panel) && <ChevronRight size={14} aria-hidden className="shrink-0 self-center text-text-muted" />}
           </button>
         </div>
       ))}

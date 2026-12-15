@@ -35,7 +35,7 @@ async function world() {
 }
 const said = (r: Awaited<ReturnType<typeof getRoadmapOp>>) => r.milestones.map(m => [m.name, m.done, m.total, m.countIs, m.tasks.map(t => t.title)])
 
-describe('get_roadmap @AS7', () => {
+describe('get_roadmap @AS7 @SC-2434', () => {
   it("in a project is that project's, whether it is named or not, and what is elsewhere a number", async () => {
     const w = await world()
     const run = runCtx(w.bakery.id, { taskId: w.open.id })
@@ -64,7 +64,7 @@ describe('get_roadmap @AS7', () => {
   })
 })
 
-describe('the milestone tools', () => {
+describe('the milestone tools @SC-2434', () => {
   it('make one with no date, change it by its key, release it and reopen it', async () => {
     const w = await world()
     const me = connection(w.baker.id)
@@ -78,6 +78,18 @@ describe('the milestone tools', () => {
     await expect(updateMilestoneOp(me, { milestoneId: key })).rejects.toThrow('Name at least one thing')
     await deleteMilestoneOp(me, { milestoneId: key })
     expect((await listMilestonesOp(me, { projectId: w.bakery.id })).milestones.map(m => m.name)).toEqual(['Opening day'])
+  })
+
+  it('answer a call limited to other projects, or a run kept to its own, as if it named nothing @AS8', async () => {
+    const w = await world()
+    for (const caller of [connection(w.owner.id, [w.ovens.id]), runCtx(w.ovens.id, { taskId: w.oven.id })]) {
+      for (const milestoneId of [w.key, w.day.id, 'BAKE-999', 'no-such-milestone']) {
+        for (const call of [() => updateMilestoneOp(caller, { milestoneId, name: 'X' }), () => deleteMilestoneOp(caller, { milestoneId })]) {
+          await expect(call()).rejects.toMatchObject({ code: 'not_found', message: 'Milestone not found' })
+        }
+      }
+    }
+    expect(await prisma.milestone.findUnique({ where: { id: w.day.id } })).toMatchObject({ name: 'Opening day' })
   })
 
   it("answer a key they can't open as one that names nothing @AS8", async () => {

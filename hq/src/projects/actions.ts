@@ -88,7 +88,7 @@ export const createProject: CreateProject<
   }
   const space = await requireMayCreateProjectIn(args.spaceId.trim(), context.user!.id)
   if (args.accessLevel !== undefined && !(['OPEN', 'SPACE', 'PRIVATE'] as unknown[]).includes(args.accessLevel)) {
-    throw new HttpError(400, 'Who can find a project is OPEN, SPACE or PRIVATE. Nothing was changed.')
+    throw new HttpError(400, "Who can see a project's tasks is OPEN, SPACE or PRIVATE. Nothing was changed.")
   }
   const dates = checkedNewProjectDates(args)
   if ((args.billingProfileId || args.productId || args.programId) && !(await isOrgAdmin(context.user!.id))) {
@@ -315,7 +315,7 @@ export const deleteTask: DeleteTask<{ taskId: string }, { id: string }> = async 
 
 export const moveTaskToColumn: MoveTaskToColumn<MoveTaskToColumnArgs, TaskFields> = async (args, context) => {
   if (!context.user) throw new HttpError(401, 'Not authenticated')
-  if (typeof args.columnId !== 'string' || !args.columnId) throw new HttpError(400, 'columnId must be a column id')
+  if (typeof args.columnId !== 'string' || !args.columnId) throw new HttpError(400, 'columnId must be the id of a status')
   const { seesWork } = await requireMayPlanTask(args.taskId, context.user.id, 'Changing this task')
   await refuseChangingRuns([args.taskId], { columnId: args.columnId }, seesWork)
   await moveTaskInPlan(args.taskId, { columnId: args.columnId }, personActor(context.user.id))
@@ -354,10 +354,14 @@ export const removeAgentFromProject: RemoveAgentFromProject<
 }
 
 export const addTaskComment: AddTaskComment<AddTaskCommentArgs & { mentions?: string[] | null }, TaskCommentView> = async (
-  { taskId, content, parentId, mentions },
+  args,
   context,
 ) => {
   if (!context.user) throw new HttpError(401, 'Not authenticated')
+  const { taskId, content, parentId, mentions } = args
+  // A page from before the upgrade saves a conversation's message here by itself. It may hold the work, and everyone who
+  // sees the task reads a comment, so a person posts one themselves (adr-0234).
+  if ((args as { savedFromConversation?: unknown }).savedFromConversation) throw new HttpError(409, `Load this page again. ${NOTHING_CHANGED}`)
   requireCommentContent(content)
   if (parentId !== undefined && parentId !== null && typeof parentId !== 'string') throw new HttpError(400, 'A reply names the comment it replies to by its id')
   const { seesWork } = await requireMayComment(taskId, context.user.id)

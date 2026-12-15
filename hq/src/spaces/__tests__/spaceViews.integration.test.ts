@@ -154,7 +154,7 @@ describe('the one view of a space (S16) @SR2 @SR1 @SC-2299 @SC-2300', () => {
     expect(card(f.projects.ops.id)).toMatchObject({ accessLevel: 'PRIVATE', isMember: true, joinable: false })
     expect(card(f.projects.closed.id).closedAt).toEqual(new Date('2026-11-30T10:00:00Z'))
     expect(Object.keys(card(f.projects.ops.id)).sort()).toEqual(
-      ['accessLevel', 'closedAt', 'finishesOn', 'id', 'isMember', 'joinable', 'key', 'name', 'startsOn'])
+      ['accessLevel', 'closedAt', 'finishesOn', 'id', 'isMember', 'joinable', 'key', 'myRole', 'name', 'startsOn'])
   })
 
   it('a member counts the space\'s people, never a project\'s members (S12); no one else gets a count', async () => {

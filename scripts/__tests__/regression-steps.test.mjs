@@ -37,8 +37,8 @@ test('the full regression runs what CI proves besides the suites: the rules, the
   assert.equal(by('migration-check').group, 'docker')
   assert.equal(by('migration-check').lane, undefined)
   assert.ok(!by('upgrade-test'), 'the upgrade test runs only when what it proves changed')
-  assert.equal(by('hq-typecheck').env.NODE_OPTIONS, '--max-old-space-size=4096')
-  assert.equal(by('hq-build').env.NODE_OPTIONS, '--max-old-space-size=4096')
+  assert.equal(by('hq-typecheck').env.NODE_OPTIONS, '--max-old-space-size=6144')
+  assert.equal(by('hq-build').env.NODE_OPTIONS, '--max-old-space-size=6144')
 })
 
 test("console-web's build, the guide's capture and its comparison run one after another, the token from the GitHub login when none is given", () => {

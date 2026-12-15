@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { X } from 'lucide-react'
 import { FOCUS_RING } from '../primitives/controlStyles'
 import { AddFilterMenu, FILTER_PILL, type AddFilterKind } from '../primitives/AddFilterMenu'
@@ -9,6 +10,8 @@ import {
 } from './taskListWords'
 import { TasksFieldsMenu } from './TasksFieldsMenu'
 
+export type ParentSearch = (to: { pick: (parent: { id: string; name: string }) => void; close: () => void }) => ReactNode
+
 export interface TasksToolHeaderProps {
   kind: TaskListKind
   search: string
@@ -16,6 +19,8 @@ export interface TasksToolHeaderProps {
   filters: TaskListFilters
   onFilters: (next: TaskListFilters) => void
   options: TaskListPageData['options']
+  /** Draws the search Parent is chosen from, over tasks of any project; without it the list's own parents are offered. */
+  parentSearch?: ParentSearch
   sort: TaskListSort
   onSort: (sort: TaskListSort) => void
   /** The lines' columns (Fields ▾); without them the list has no Fields menu. */
@@ -27,9 +32,13 @@ export function TasksSearch({ label, value, onChange }: { label: string; value: 
   return <SearchField label={label} value={value} onChange={onChange} className="flex-1" />
 }
 
-function AddFilter({ kind, filters, options, onFilters }: Pick<TasksToolHeaderProps, 'kind' | 'filters' | 'options' | 'onFilters'>) {
+function AddFilter({ kind, filters, options, onFilters, parentSearch }: Pick<TasksToolHeaderProps, 'kind' | 'filters' | 'options' | 'onFilters' | 'parentSearch'>) {
   const kinds: AddFilterKind[] = filterKindsOf(kind, options).map(k => (k === 'archived'
     ? { key: k, label: filterLabel(k, options), direct: 'yes' }
+    : k === 'parent' && parentSearch ? {
+      key: k, label: filterLabel(k, options),
+      panel: close => parentSearch({ close, pick: p => { onFilters({ ...withFilter(filters, k, p.id), parentName: p.name }); close() } }),
+    }
     : { key: k, label: filterLabel(k, options), choices: filterChoices(k, options) }))
   const chosen = (k: string): string | null => {
     if (k === 'archived') return null
@@ -66,7 +75,7 @@ export function TasksToolHeader(p: TasksToolHeaderProps) {
       <div role="toolbar" aria-label="Search, filter and sort" className="flex flex-wrap items-center gap-2 px-6 pt-4 max-lg:px-3 max-sm:flex-nowrap">
         <SearchField label="Search tasks" value={p.search} onChange={p.onSearch} className="min-w-[12rem] flex-1 max-sm:min-w-0" />
         {chips.map(chip => <span key={chip.kind} className="contents max-sm:hidden"><Chip chip={chip} onClear={() => clear(chip)} /></span>)}
-        <AddFilter kind={p.kind} filters={p.filters} options={p.options} onFilters={p.onFilters} />
+        <AddFilter kind={p.kind} filters={p.filters} options={p.options} onFilters={p.onFilters} parentSearch={p.parentSearch} />
         <div className="ml-auto flex shrink-0 items-center gap-2">
           {p.columns && p.onColumns && (
             <div className="max-sm:hidden"><TasksFieldsMenu columns={p.columns} fields={p.options.fields} onColumns={p.onColumns} /></div>

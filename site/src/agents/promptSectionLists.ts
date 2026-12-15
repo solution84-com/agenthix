@@ -101,7 +101,7 @@ export function taskPreviewSections(agent: AgentLike, content: PromptContent): P
     {
       key:      PROMPT_SECTION_KEY.BOARD,
       label:    'Board',
-      content:  '## Board\n\n_Board name and column list are injected at execution time._',
+      content:  '## Board\n\n_Board name and status list are injected at execution time._',
       editable: false,
     },
     {

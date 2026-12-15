@@ -86,8 +86,8 @@ function groups(from: number, to: number, by: 'month' | 'year'): TimelineGroup[]
 export const PX_PER_DAY: Record<TimelineScale, number> = { week: 44, month: 10, quarter: 3 }
 /** What ‹ and › move by: a week, a month, a quarter. */
 export const STEP_DAYS: Record<TimelineScale, number> = { week: 7, month: 30, quarter: 91 }
-/** The sticky label column's width, in pixels (`w-44`). */
-export const LABEL_PX = 176
+/** The sticky label column's width, in pixels (`w-56`). */
+export const LABEL_PX = 224
 
 /**
  * The columns and headings for a scale across `from`..`to` (spec §3). Week: a column a day. Month: a column a

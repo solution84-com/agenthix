@@ -14,8 +14,8 @@ import { ColumnLanes } from './ColumnLanes'
 import { VIEWER_CANNOT_CHANGE_TYPES, typeSubline, tasksWords } from './typeRules'
 
 /**
- * A task type's columns, at `/projects/:key/settings/types/:typeId` (spec D10): its name and mark, saved with Save, and
- * its columns inside the four task states, each change made as it happens. The built-in types can be renamed too; they stay
+ * A task type's statuses, at `/projects/:key/settings/types/:typeId` (spec D10): its name, saved with Save, and
+ * its statuses inside the four task states, each change made as it happens. The built-in types can be renamed too; they stay
  * what they are underneath.
  */
 export function TypeColumnsPage() {
@@ -33,15 +33,14 @@ export function TypeColumnsPage() {
   const type = types?.find(t => t.id === typeId)
   const use = (uses as TaskTypeUse[] | undefined)?.find(u => u.typeId === typeId)
   const [name, setName] = useState('')
-  const [icon, setIcon] = useState('task')
-  useEffect(() => { if (type) { setName(type.name); setIcon(type.icon) } }, [type?.id, type?.name, type?.icon])
+  useEffect(() => { if (type) setName(type.name) }, [type?.id, type?.name])
 
   const back = () => navigate(settingsTabHref(key, 'types'))
-  const changed = !!type && (name.trim() !== type.name || icon !== type.icon)
+  const changed = !!type && name.trim() !== type.name
   const why = !mayChange ? VIEWER_CANNOT_CHANGE_TYPES : name.trim() === '' ? 'Give the type a name' : !changed ? 'Nothing has changed' : undefined
   const onSave = () => {
     if (!type || why) return
-    save({ typeId: type.id, name: name.trim(), icon }).then(back, err => attention.show({ title: `${type.name} was not saved`, text: refusalText(err), retry: onSave }))
+    save({ typeId: type.id, name: name.trim() }).then(back, err => attention.show({ title: `${type.name} was not saved`, text: refusalText(err), retry: onSave }))
   }
   const under = type ? [typeSubline(type, use), tasksWords(use?.tasks ?? 0)].join(' · ') : undefined
 
@@ -54,9 +53,9 @@ export function TypeColumnsPage() {
         <Nudge place="content" title="This project has no such task type.">It may have been deleted.</Nudge>
       ) : (
         <div className="space-y-4">
-          <TypeNameField name={name} icon={icon} onName={setName} onIcon={setIcon} disabled={!mayChange} />
+          <TypeNameField name={name} onName={setName} disabled={!mayChange} />
           <div className="border-t border-border-subtle pt-4">
-            <p className="mb-3 text-small text-text-secondary"><span className="max-lg:hidden">Columns, left to right as on its board</span><span className="lg:hidden">Columns, in board order</span></p>
+            <p className="mb-3 text-small text-text-secondary"><span className="max-lg:hidden">Statuses, in the order of its board’s columns</span><span className="lg:hidden">Statuses, in board order</span></p>
             <ColumnLanes type={type} held={use?.columns ?? {}} projectKey={key} mayChange={mayChange} onChanged={() => { void refetch(); void refetchUse() }} />
           </div>
         </div>

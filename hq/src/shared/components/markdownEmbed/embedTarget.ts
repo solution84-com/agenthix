@@ -32,6 +32,8 @@ export type EmbedPlace =
 
 export interface MarkdownEmbedContext {
   place: EmbedPlace
+  /** The reader sees the text and not the place's files: each is shown by its name, with whom it is for. */
+  membersOnly?: boolean
   /** The page's folder inside the place: '' at its top. */
   folder: string
   /** Opens a file of the place on its own. Without it an embed is shown but a click opens nothing. */

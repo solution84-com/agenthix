@@ -38,7 +38,7 @@ export function PhoneBoardToolbar({ columnsLabel, columns, filters, search, onSe
     ...columns.map((c, i) => ({ ...c, groupBefore: i === 0 ? 'Columns' : undefined, separatorBefore: false, hint: undefined })),
     ...filters.map((f, i) => ({
       key: `filter:${f.id}`, label: f.label, value: f.value ?? 'any', separatorBefore: i === 0, groupBefore: i === 0 ? 'Filter' : undefined,
-      choices: flat(f.choices),
+      ...(f.panel ? { panel: f.panel } : { choices: flat(f.choices) }),
     })),
   ]
   return (

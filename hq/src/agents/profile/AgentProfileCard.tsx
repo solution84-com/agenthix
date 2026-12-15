@@ -26,7 +26,10 @@ export function AgentProfileCard({ agentId, anchor, onClose }: { agentId: string
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const mobile = useIsMobile()
-  const place = useCardPlace()
+  const at = useCardPlace()
+  // Where its tasks alone are theirs, the card says who the agent is, and not what it is doing or where else it is.
+  const tasksOnly = at?.kind === 'tasks'
+  const place = at?.kind === 'tasks' ? null : at
   const { data } = useQuery(getAgentProfile, { agentId })
   const modelLine = useAgentModelLine()
   const { data: here } = useQuery(getAgentCardHere, { agentId, projectId: place?.kind === 'project' ? place.projectId : null }, { enabled: !!place })
@@ -58,8 +61,8 @@ export function AgentProfileCard({ agentId, anchor, onClose }: { agentId: string
         agent={agent}
         coverSrc={cover}
         avatar={<AuthedAgentAvatar name={agent.name} avatarUrl={agent.avatarUrl} size="lg" />}
-        now={profile.now}
-        projectCount={profile.projectCount}
+        now={tasksOnly ? null : profile.now}
+        projectCount={tasksOnly ? null : profile.projectCount}
         modelLabel={modelLine(agent.id)}
         at={new Date()}
         anchor={anchor}

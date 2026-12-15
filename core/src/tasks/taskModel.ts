@@ -105,23 +105,23 @@ export type TypeColumnDefinition = { name: string; colour: BoardColour; state: T
  */
 export function typeColumnProblems(columns: readonly TypeColumnDefinition[]): string[] {
   const problems: string[] = []
-  if (columns.length > TYPE_COLUMNS_MAX) problems.push(`A type has at most ${TYPE_COLUMNS_MAX} columns.`)
+  if (columns.length > TYPE_COLUMNS_MAX) problems.push(`A type has at most ${TYPE_COLUMNS_MAX} statuses.`)
   const seen = new Set<string>()
   for (const c of columns) {
     const name = c.name.trim()
     if (name === '' || name.length > COLUMN_NAME_MAX_LENGTH) {
-      problems.push(`A column's name is 1 to ${COLUMN_NAME_MAX_LENGTH} characters.`)
+      problems.push(`A status's name is 1 to ${COLUMN_NAME_MAX_LENGTH} characters.`)
       continue
     }
     const key = name.toLowerCase()
-    if (seen.has(key)) problems.push(`Two columns are named "${name}".`)
+    if (seen.has(key)) problems.push(`Two statuses are named "${name}".`)
     seen.add(key)
   }
   for (const state of TASK_STATES) {
     const inState = columns.filter(c => c.state === state)
     const label = TASK_STATE_LABELS[state]
-    if (inState.length === 0) problems.push(`${label} needs at least one column.`)
-    else if (inState.filter(c => c.defaultForState).length !== 1) problems.push(`${label} needs exactly one default column.`)
+    if (inState.length === 0) problems.push(`${label} needs at least one status.`)
+    else if (inState.filter(c => c.defaultForState).length !== 1) problems.push(`${label} needs exactly one default status.`)
   }
   return problems
 }

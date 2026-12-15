@@ -42,7 +42,7 @@ const turnFor = async (personId: string): Promise<CallerContext> => {
 
 beforeEach(async () => { w = await freshWorld() })
 
-describe("a run's result (T19)", () => {
+describe("a run's result (T19) @SC-2455", () => {
   it('is in get_task_details for who sees the work, in whatever they ask by, and for nobody else', async () => {
     for (const way of WAYS) expect((await details(await callerOf(way, w.member.id, w))).result, way).toBe(SECRET)
     for (const who of [w.people.viewer, w.people.planner]) {
@@ -60,7 +60,7 @@ describe("a run's result (T19)", () => {
   })
 })
 
-describe('add_comment in a run (T19)', () => {
+describe('add_comment in a run (T19) @SC-2455', () => {
   it.each(['own space', 'in the project'] as const)('%s: refused for whoever sees the task, with what to do instead, and not found for anyone else; nothing is written', async (way) => {
     const before = await prisma.taskComment.count()
     // By its id and by its key, as an agent names it.
@@ -79,7 +79,7 @@ describe('add_comment in a run (T19)', () => {
   })
 })
 
-describe('an agent told to comment, in a conversation (T20)', () => {
+describe('an agent told to comment, in a conversation (T20) @SC-2456', () => {
   it("writes for the person it answers: open, both of theirs, and read by a Viewer", async () => {
     const { commentId } = await comment(await turnFor(w.member.id))
     expect(await prisma.taskComment.findUniqueOrThrow({ where: { id: commentId } })).toMatchObject({

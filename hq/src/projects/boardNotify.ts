@@ -8,6 +8,7 @@
 import { prisma } from 'wasp/server'
 import type { Prisma } from '@prisma/client'
 import { Logger } from '../server/utils/logger'
+import { readPlanIn } from './planning/planRead'
 
 const logger = new Logger('BoardNotify')
 
@@ -45,6 +46,28 @@ export async function projectsOfTasksWhere(where: Prisma.TaskWhereInput): Promis
     logger.warn(`could not read the boards to notify: ${err instanceof Error ? err.message : String(err)}`)
     return []
   }
+}
+
+/**
+ * The projects that show a milestone: its own, and those of every task due for it, by itself or by what it is under. Read
+ * before one is deleted, since nothing says it after.
+ */
+export async function projectsShowingMilestones(milestoneIds: readonly string[]): Promise<string[]> {
+  try {
+    if (milestoneIds.length === 0) return []
+    const [own, plan] = await Promise.all([
+      prisma.milestone.findMany({ where: { id: { in: [...milestoneIds] } }, select: { projectId: true } }), readPlanIn(milestoneIds),
+    ])
+    return [...new Set([...own.map(m => m.projectId), ...[...plan.tasks.values()].map(t => t.projectId)])]
+  } catch (err) {
+    logger.warn(`could not read who shows a milestone: ${err instanceof Error ? err.message : String(err)}`)
+    return []
+  }
+}
+
+/** A change of these milestones, told as a task's is: each project's room hears that something of it changed, and nothing of what or where. */
+export async function notifyMilestones(...milestoneIds: (string | null | undefined)[]): Promise<void> {
+  await notifyProjectBoards(await projectsShowingMilestones(milestoneIds.filter((id): id is string => !!id)))
 }
 
 /** Every board of these projects. */

@@ -37,7 +37,8 @@ before it is sent.
 - **RD10. Its page** is shaped as a task's (tasks.md T1): name, description and date in place; Progress; what is in it; Activity.
   Its key opens it, as a task's does. Its ⋯ has Copy link and Delete (records.md RM13).
 - **RD11. Release**, for who plans its project, asks first: "29 of 76 tasks are done. They stay as they are." Released, it is
-  read-only, takes no more tasks, and compares nothing. **Reopen** undoes it.
+  read-only, takes no more tasks, and compares nothing. **Reopen** undoes it. A task put under one that is on it still takes
+  its milestone from there, as anything beneath one does, and counts in it.
 - **RD12. At risk** (a task not done and due after the milestone's date) always says why, in words: "Instalments at checkout is due
   19 days after Spring sale 2027". No due date or no milestone date: nothing to compare, nothing shown.
 

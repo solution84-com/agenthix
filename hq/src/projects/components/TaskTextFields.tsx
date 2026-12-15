@@ -37,13 +37,14 @@ function useTextSave(value: string, onSave: (v: string) => Promise<void>, what: 
 }
 
 /** The title, edited in place (T0): a save that works shows nothing; one that fails opens the centred dialog. */
-export function TaskTitleField({ value, onSave, readOnly }: { value: string; onSave: (v: string) => Promise<void>; readOnly?: boolean }) {
-  const t = useTextSave(value, onSave, 'The title')
+export function TaskTitleField({ value, onSave, readOnly, what = 'title' }: { value: string; onSave: (v: string) => Promise<void>; readOnly?: boolean; /** What it is called: a milestone has a name. */ what?: 'title' | 'name' }) {
+  const t = useTextSave(value, onSave, `The ${what}`)
+  const label = what === 'name' ? 'Name' : 'Title'
   if (readOnly) return <h1 className="text-h2 font-medium text-text-primary">{value}</h1>
   if (!t.editing) {
     return (
       <h1 className="text-h2 font-medium text-text-primary">
-        <button type="button" onClick={t.start} className={`w-full text-left rounded-lg ${BUTTON_GHOST} text-text-primary`} aria-label={`Title: ${value}. Edit`}>
+        <button type="button" onClick={t.start} className={`w-full text-left rounded-lg ${BUTTON_GHOST} text-text-primary`} aria-label={`${label}: ${value}. Edit`}>
           {value}
         </button>
         {t.dialog}
@@ -53,7 +54,7 @@ export function TaskTitleField({ value, onSave, readOnly }: { value: string; onS
   return (
     <form className="space-y-2" onSubmit={e => { e.preventDefault(); void t.save(t.draft) }}>
       <input
-        autoFocus aria-label="Title" value={t.draft} onChange={e => t.setDraft(e.target.value)}
+        autoFocus aria-label={label} value={t.draft} onChange={e => t.setDraft(e.target.value)}
         onKeyDown={e => { if (e.key === 'Escape') t.cancel() }}
         className={`w-full rounded-lg px-3 py-2 text-h2 font-medium ${FIELD}`}
       />

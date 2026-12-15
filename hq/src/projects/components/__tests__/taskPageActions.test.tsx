@@ -19,10 +19,10 @@ import { TaskRunAtDialog, startsText, localDateTime } from '../TaskRunAt'
 afterEach(() => cleanup())
 
 const input = (over: Partial<TaskPageActionsInput> = {}): TaskPageActionsInput => ({
-  isEpic: false, button: 'run', busy: false, requestShown: false,
+  button: 'run', busy: false, requestShown: false,
   talk: { label: 'Talk about this task', open: vi.fn() },
   menu: [{ label: 'Move to top', onSelect: vi.fn() }, { label: 'Copy link', onSelect: vi.fn() }, { label: 'Delete…', danger: true, onSelect: vi.fn() }],
-  on: { runNow: vi.fn(), runAt: vi.fn(), stop: vi.fn(), review: vi.fn(), addTask: vi.fn() },
+  on: { runNow: vi.fn(), runAt: vi.fn(), stop: vi.fn(), review: vi.fn() },
   ...over,
 })
 
@@ -44,14 +44,6 @@ describe('the one filled button', () => {
     expect(run.title).toBe(ASSIGN_AN_AGENT_FIRST)
   })
 
-  it('is Add a task on an epic, never Run', () => {
-    const a = input({ isEpic: true, button: null })
-    render(<>{taskPrimary(a)}</>)
-    expect(screen.queryByRole('button', { name: 'Run' })).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Add a task' }))
-    expect(a.on.addTask).toHaveBeenCalled()
-  })
-
   it('is Review while an okay waits, outlined while the request’s own Approve is on the page', () => {
     const a = input({ button: 'review' })
     render(<>{taskPrimary(a)}</>)
@@ -67,8 +59,8 @@ describe('the one filled button', () => {
 describe('the phone top bar’s ⋯', () => {
   it('leads with the main action, then Talk, then ⋯’s own items', () => {
     expect(taskPhoneActions(input()).map(a => a.label)).toEqual(['Run now', 'Run at…', 'Talk about this task', 'Move to top', 'Copy link', 'Delete…'])
-    expect(taskPhoneActions(input({ isEpic: true, button: null, talk: { label: 'Talk about this epic', open: vi.fn() } })).map(a => a.label).slice(0, 2))
-      .toEqual(['Add a task', 'Talk about this epic'])
+    // Someone who doesn't see the work has ⋯'s own items alone.
+    expect(taskPhoneActions(input({ button: null, talk: null })).map(a => a.label)).toEqual(['Move to top', 'Copy link', 'Delete…'])
     expect(taskPhoneActions(input({ button: 'stop' }))[0].label).toBe('Stop')
   })
 
@@ -81,9 +73,9 @@ describe('the phone top bar’s ⋯', () => {
 
 describe('Details folded on a phone', () => {
   const NOW = new Date(2026, 10, 7)
-  it('reads agent, sprint, priority and due; an epic’s says due', () => {
-    expect(taskDetailsSummary({ priority: 'HIGH', planFinish: '2026-11-12', assignedAgent: { name: 'Writer' } }, 'Sprint 4', NOW)).toBe('Writer · Sprint 4 · High · 12 Nov')
-    expect(taskDetailsSummary({ type: { kind: 'EPIC' }, priority: 'HIGH', planFinish: '2026-11-20', assignedAgent: { name: 'Writer' } }, null, NOW)).toBe('High · due 20 Nov')
+  it('reads status, agent, sprint, priority and due, leaving out what there is none of', () => {
+    expect(taskDetailsSummary({ priority: 'HIGH', planFinish: '2026-11-12', assignedAgent: { name: 'Writer' } }, 'In progress', 'Sprint 4', NOW)).toBe('In progress · Writer · Sprint 4 · High · 12 Nov')
+    expect(taskDetailsSummary({ priority: 'LOW', planFinish: null, assignedAgent: null }, 'Backlog', null, NOW)).toBe('Backlog · Low')
   })
 })
 

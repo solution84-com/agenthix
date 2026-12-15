@@ -19,6 +19,7 @@ const MAY_READ: Record<string, string> = {
   'projects/takeOver.ts': 'an organisation admin taking a project over',
   'projects/moveProject.ts': "telling a moved project's admins",
   'projects/moveProjectPreview.ts': "a space's members who aren't the project's",
+  'projects/accessPreview.ts': "how many people who aren't in it start or stop seeing its tasks",
   'projects/closeProject.ts': "its teams' people, when it reopens",
   'projects/projectService.ts': 'everyone who loses a deleted project',
   'org/teams/membershipChange.ts': "a team's change to its projects",
@@ -56,7 +57,7 @@ function sources(dir: string): string[] {
   })
 }
 
-it('only these files read who is in a project, and none to decide what they may do @AS2', () => {
+it('only these files read who is in a project, and none to decide what they may do @AS2 @SC-2386', () => {
   const found = sources(SRC).filter(f => READS.test(fs.readFileSync(f, 'utf8'))).map(f => path.relative(SRC, f).split(path.sep).join('/'))
   expect(found.filter(f => !(f in MAY_READ)), 'ask projects/membership.ts or projects/taskAccess.ts instead').toEqual([])
   expect(Object.keys(MAY_READ).filter(f => !found.includes(f)), 'no longer reads the table: take it off the list').toEqual([])

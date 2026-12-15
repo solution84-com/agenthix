@@ -1,8 +1,13 @@
 import type { ReactNode } from 'react'
 import type { CustomFieldView, TaskTypeView } from '@agenthix/core'
+import { useQuery, getTask } from 'wasp/client/operations'
 import { NativeSelect, DateField } from '@agenthix/ui/primitives'
 import { AgentPicker, TaskFact } from '@agenthix/ui/tasks'
 import { columnChoices, startsIn } from '../components/taskPlace'
+import { MilestonePicker } from '../planning/components/pickers/MilestonePicker'
+import { TaskPicker } from '../planning/components/pickers/TaskPicker'
+import { willSee } from '../planning/components/pickers/usePicking'
+import { retryUnlessDenied } from '../place/retryUnlessDenied'
 import { showsModel, type NewTaskValues } from './newTaskState'
 
 function Group({ title, children }: { title: string; children: ReactNode }) {
@@ -14,13 +19,36 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
   )
 }
 
+/** Its own milestone, or, with none, the one it takes from the parent chosen, with whose it is. */
+function MilestoneOfNewTask({ parent, milestone, project, onChange }: Pick<NewTaskValues, 'parent' | 'milestone'> & { project: NewTaskProject; onChange: (patch: Partial<NewTaskValues>) => void }) {
+  const { data } = useQuery(getTask, parent ? { taskId: parent.id } : undefined, { enabled: !!parent, retry: retryUnlessDenied })
+  const above = parent && data?.milestone ? `${data.milestone.name}, from ${parent.key}` : null
+  return (
+    <TaskFact label="Milestone">
+      <MilestonePicker
+        none={above ?? 'None'} project={project} value={milestone?.name ?? null}
+        onPick={m => onChange({ milestone: { id: m.id, name: m.name, projectId: m.project.id } })} clear={milestone ? { words: above ?? 'None', onClear: () => onChange({ milestone: null }) } : undefined}
+      />
+      {milestone && milestone.projectId !== project.id && <p className="mt-1 text-micro text-text-muted">{willSee(project.name)}</p>}
+    </TaskFact>
+  )
+}
+
+export interface NewTaskProject { id: string; key: string; name: string }
+
 export interface NewTaskDetailsProps {
   values: NewTaskValues
   onChange: (patch: Partial<NewTaskValues>) => void
   types: TaskTypeView[]
   agents: { id: string; name: string }[]
-  /** The project's tasks it may be put under from this menu. */
-  parents: { id: string; number: number; title: string }[]
+  /** The project it is for, the others it may be for, and choosing one; left out where there is none to choose. */
+  project: NewTaskProject
+  projects: NewTaskProject[]
+  onProject: (id: string) => void
+  /** Its parent was settled where the form was opened: neither it nor a milestone is asked. */
+  parentSettled?: boolean
+  /** Whether the person sees the project's work: its agent, model, start time and workspace are offered only then. */
+  seesWork?: boolean
   /** The sprints a task can be planned into: the current one and those planned ahead. */
   sprints: { id: string; name: string }[]
   /** The project's custom fields: the Fields group, as the task page's Details draws it. */
@@ -36,22 +64,31 @@ export interface NewTaskDetailsProps {
 /**
  * The task page's Details for a task not yet made (TK1): Who, Plan, When, Fields, About. Its type is Task until
  * another is chosen. Its status is any of its type's, Backlog until another is chosen or the column it was added from;
- * it goes at the bottom of the project's order. A sprint chosen moves a Backlog task to To do once it is made (N1).
+ * it goes at the bottom of the project's order. A sprint chosen moves a Backlog task to To do once it is made (N1). Someone who doesn't see the project's work is
+ * offered its plan alone (tasks.md T11).
  */
-export function NewTaskDetails({ values: v, onChange, types, agents, parents, sprints, fields, renderModel, personName, renderWorkspace }: NewTaskDetailsProps) {
+export function NewTaskDetails({ values: v, onChange, types, agents, project, projects, onProject, parentSettled = false, seesWork = true, sprints, fields, renderModel, personName, renderWorkspace }: NewTaskDetailsProps) {
   const open = types.filter(t => !t.archivedAt)
   const type = types.find(t => t.id === v.typeId)
   const statuses = columnChoices(type, null)
   return (
     <div className="space-y-4">
-      <Group title="Who">
-        <TaskFact label="Agent">
-          <AgentPicker currentAgentId={v.agentId || null} agents={agents} onAssign={id => onChange({ agentId: id ?? '' })} />
-        </TaskFact>
-        {showsModel(v) && renderModel({ agentId: v.agentId, value: v.modelChoice, onChange: modelChoice => onChange({ modelChoice }) })}
-      </Group>
+      {seesWork && (
+        <Group title="Who">
+          <TaskFact label="Agent">
+            <AgentPicker currentAgentId={v.agentId || null} agents={agents} onAssign={id => onChange({ agentId: id ?? '' })} />
+          </TaskFact>
+          {showsModel(v) && renderModel({ agentId: v.agentId, value: v.modelChoice, onChange: modelChoice => onChange({ modelChoice }) })}
+        </Group>
+      )}
 
       <Group title="Plan">
+        <TaskFact label="Project">
+          <NativeSelect size="sm" aria-label="Project" value={project.id} onChange={e => onProject(e.target.value)}>
+            {!projects.some(p => p.id === project.id) && <option value={project.id}>{project.name}</option>}
+            {projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+          </NativeSelect>
+        </TaskFact>
         <TaskFact label="Type">
           <NativeSelect size="sm" aria-label="Type" value={v.typeId} disabled={open.length === 0} onChange={e => onChange({ typeId: e.target.value })}>
             {open.length === 0 && <option value="">…</option>}
@@ -70,21 +107,29 @@ export function NewTaskDetails({ values: v, onChange, types, agents, parents, sp
             {sprints.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
           </NativeSelect>
         </TaskFact>
-        <TaskFact label="Parent">
-          <NativeSelect size="sm" aria-label="Parent" value={v.parentId} onChange={e => onChange({ parentId: e.target.value })}>
-            <option value="">None</option>
-            {parents.map(e => <option key={e.id} value={e.id}>{e.title}</option>)}
-          </NativeSelect>
-        </TaskFact>
+        {!parentSettled && (
+          <>
+            <TaskFact label="Parent">
+              <TaskPicker
+                label="Parent" as="parent" none="None" project={project} value={v.parent ? `${v.parent.key} ${v.parent.title}` : null} without={v.parent ? [v.parent.id] : []}
+                onPick={t => onChange({ parent: { id: t.id, key: t.key, title: t.title, projectId: t.project.id } })} clear={v.parent ? { words: 'None', onClear: () => onChange({ parent: null }) } : undefined}
+              />
+              {v.parent && v.parent.projectId !== project.id && <p className="mt-1 text-micro text-text-muted">{willSee(project.name)}</p>}
+            </TaskFact>
+            <MilestoneOfNewTask parent={v.parent} milestone={v.milestone} project={project} onChange={onChange} />
+          </>
+        )}
       </Group>
 
       <Group title="When">
         <TaskFact label="Due">
           <DateField aria-label="Due" emptyText="None" value={v.due} onChange={e => onChange({ due: e.target.value })} />
         </TaskFact>
-        <TaskFact label="Starts">
-          <DateField aria-label="Starts" withTime emptyText="Not scheduled" value={v.startsAt} onChange={e => onChange({ startsAt: e.target.value })} />
-        </TaskFact>
+        {seesWork && (
+          <TaskFact label="Starts">
+            <DateField aria-label="Starts" withTime emptyText="Not scheduled" value={v.startsAt} onChange={e => onChange({ startsAt: e.target.value })} />
+          </TaskFact>
+        )}
       </Group>
 
       {fields.length > 0 && (
@@ -110,7 +155,7 @@ export function NewTaskDetails({ values: v, onChange, types, agents, parents, sp
           </NativeSelect>
         </TaskFact>
         {personName && <TaskFact label="For">{personName} (you)</TaskFact>}
-        {renderWorkspace()}
+        {seesWork && renderWorkspace()}
       </Group>
     </div>
   )

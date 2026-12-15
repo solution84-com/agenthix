@@ -12,7 +12,7 @@ import type { RunContext } from './types'
 /** What a run waiting for an approval is told when it tries to change its own task's state, column or type. */
 export const TASK_MOVE_WHILE_ASKING_TEXT =
   "This run is waiting for a person's approval, so its task stays where it is until what was asked for has run: " +
-  'its state, column and type cannot change now. Nothing was changed.'
+  'its state, status and type cannot change now. Nothing was changed.'
 
 /** What a run waiting for an approval is told when it tries to state its result. */
 export const RESULT_WHILE_ASKING_TEXT =
@@ -26,7 +26,7 @@ export const FINISHED_RUN_ASKS_TEXT = (what: string) =>
 
 /** What a run that asked another agent is told when it tries to change its own task's state, column or type. */
 export const TASK_MOVE_WHILE_AGENT_ASKED_TEXT =
-  'This run has asked another agent and is waiting for the answer, so its task stays where it is: its state, column ' +
+  'This run has asked another agent and is waiting for the answer, so its task stays where it is: its state, status ' +
   'and type cannot change now. Nothing was changed. End your turn: this run is woken with the answer.'
 
 /** What a run that asked another agent is told when it tries to state its result. */

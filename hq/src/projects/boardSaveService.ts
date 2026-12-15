@@ -11,6 +11,7 @@ import { parseBoardFilter, type BoardDefinition } from '@agenthix/core'
 import { triggerSnapshotPush } from '../server/dashboard/debouncedPush'
 import { NOTHING_CHANGED } from './membership'
 import { BOARD_NOT_FOUND, checkedSpec } from './boardViewService'
+import { seenParent } from './planning/parent'
 
 export const BOARD_NAME_MAX_LENGTH = 60
 export const PROJECT_SAVED_BOARDS_MAX = 50
@@ -62,18 +63,31 @@ async function savedBoard(boardId: string): Promise<SavedRow> {
   return row
 }
 
+type Opens = (projectId: string) => Promise<boolean>
+
+/**
+ * A board's filter as it is stored. The parent it names is one who saves it can open (access.md A3, A14), or the one
+ * the board has already, which someone who could open it chose.
+ */
+async function checkedFilter(raw: unknown, opens: Opens, already?: string): Promise<Prisma.InputJsonValue> {
+  const filter = parseBoardFilter(raw)
+  if (filter.parentId !== undefined && filter.parentId !== already) await seenParent(filter.parentId, opens)
+  return filter as Prisma.InputJsonValue
+}
+
 /** Saves a view as a new board. A built-in board's kind, with a filter or none, is saved this way too. */
 export async function saveBoard(params: {
   projectId: string; name: unknown; kind: unknown; typeId?: unknown; fieldId?: unknown; filter?: unknown
-}): Promise<BoardDefinition> {
+}, opens: Opens): Promise<BoardDefinition> {
   const name = checkedName(params.name)
   const spec = await checkedSpec(params.projectId, params)
+  const filter = await checkedFilter(spec.filter, opens)
   await refuseTakenName(params.projectId, name)
   await refuseOverLimit(params.projectId)
   const created = await prisma.board.create({
     data: {
       projectId: params.projectId, name, view: spec.kind, typeId: spec.typeId, fieldId: spec.fieldId,
-      filter: spec.filter as Prisma.InputJsonValue,
+      filter,
     },
     select: SAVED_SELECT,
   })
@@ -82,7 +96,7 @@ export async function saveBoard(params: {
 }
 
 /** Renames a saved board, or saves a changed filter over its own ("Save changes"). */
-export async function updateSavedBoard(boardId: string, params: { name?: unknown; filter?: unknown }): Promise<BoardDefinition> {
+export async function updateSavedBoard(boardId: string, params: { name?: unknown; filter?: unknown }, opens: Opens): Promise<BoardDefinition> {
   const board = await savedBoard(boardId)
   const data: Prisma.BoardUpdateInput = {}
   if (params.name !== undefined) {
@@ -90,7 +104,7 @@ export async function updateSavedBoard(boardId: string, params: { name?: unknown
     await refuseTakenName(board.projectId, name, board.id)
     data.name = name
   }
-  if (params.filter !== undefined) data.filter = parseBoardFilter(params.filter) as Prisma.InputJsonValue
+  if (params.filter !== undefined) data.filter = await checkedFilter(params.filter, opens, parseBoardFilter(board.filter).parentId)
   const updated = await prisma.board.update({ where: { id: board.id }, data, select: SAVED_SELECT })
   return boardDefinition(updated)
 }

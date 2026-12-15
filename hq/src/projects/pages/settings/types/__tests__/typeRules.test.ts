@@ -19,7 +19,7 @@ describe('a type in the list', () => {
 
   it('never offers to archive Task or Epic, and greys their Delete with why', () => {
     expect(typeMenu({ kind: 'TASK', archivedAt: null }, use(), true)).toEqual([
-      { action: 'edit', label: 'Edit columns', disabledWhy: undefined },
+      { action: 'edit', label: 'Edit statuses', disabledWhy: undefined },
       { action: 'delete', label: 'Delete', disabledWhy: BUILT_IN_KEPT },
     ])
   })
@@ -48,8 +48,8 @@ describe("a type's columns", () => {
   ]
 
   it('keeps the last column of a state, and one that holds tasks', () => {
-    expect(columnRemoveWhy(columns[4]!, columns, 0)).toBe('Each state needs a column: a task set to Done lands on it.')
-    expect(columnRemoveWhy(columns[3]!, columns, 2)).toBe('It holds 2 tasks: move them to another column first.')
+    expect(columnRemoveWhy(columns[4]!, columns, 0)).toBe('Each state needs a status: a task set to Done lands on it.')
+    expect(columnRemoveWhy(columns[3]!, columns, 2)).toBe('It holds 2 tasks: move them to another status first.')
     expect(columnRemoveWhy(columns[3]!, columns, 0)).toBeNull()
   })
 

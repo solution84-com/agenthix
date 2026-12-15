@@ -6,7 +6,7 @@ import { ClosedFold } from './ClosedFold'
 
 /**
  * For an org admin, the projects they are not in and cannot otherwise see, each as its facts with Take over
- * administration (spaces spec S9b, screens N21a). Projects already on the page, the open ones they may join, are
+ * administration (spaces spec S9b, screens N21a). Projects already on the page, those open to them, are
  * left out; closed ones are folded under Closed. Nothing is drawn while there are none.
  */
 export function OtherProjects({ shownIds }: { shownIds: ReadonlySet<string> }) {

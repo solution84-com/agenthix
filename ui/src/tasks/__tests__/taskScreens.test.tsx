@@ -10,7 +10,7 @@ import { TasksList } from '../TasksList'
 import { TaskInTool } from '../TaskInTool'
 import { TaskActivityList } from '../TaskActivityList'
 import { ProgressRing } from '../TaskMarks'
-import { CommentsSection } from '../CommentsSection'
+import { TaskComment } from '../TaskComment'
 import type { TaskListRow } from '../taskListTypes'
 import { Button } from '../../primitives/Button'
 import { SortMenu } from '../../primitives/Menus'
@@ -35,7 +35,7 @@ const list = (rows: TaskListRow[], extra: Partial<Parameters<typeof TasksList>[0
 
 describe('a line of a type with a colour', () => {
   it('shows it in its pill, and its progress whatever its type', () => {
-    list([row({ type: { name: 'Initiative', icon: 'task', kind: 'INITIATIVE' }, progress: { done: 2, total: 6, backlog: 0, todo: 4, inProgress: 0 } })])
+    list([row({ type: { name: 'Initiative', icon: 'task', kind: 'INITIATIVE' }, progress: { done: 2, total: 6 } })])
     expect(screen.getAllByTestId('type-pill').every(p => p.className.includes('text-type-initiative'))).toBe(true)
     expect(screen.getAllByRole('img', { name: '2 of 6 done' }).length).toBeGreaterThan(0)
   })
@@ -134,7 +134,7 @@ describe('a task row', () => {
     expect(within(first).getByRole('button', { name: 'Write the home page copy' }).className).toMatch(/truncate/)
     expect(within(first).getAllByText('In progress')[0].className).toMatch(/ring-inset/)
     expect(within(first).getAllByTestId('priority-flag')[0].textContent).toBe('High')
-    expect(within(first).getByTestId('parent-fact').textContent).toBe('Launch the new website')
+    expect(within(first).getAllByTestId('parent-fact').map(p => p.textContent)).toEqual(['Subtask of Launch the new website'])
     expect(within(first).getAllByTestId('sprint-tag')[0].className).toMatch(/border-border/)
     expect(within(second).getAllByTestId('no-agent').length).toBeGreaterThan(0)
   })
@@ -177,13 +177,14 @@ describe("a task's page", () => {
 
   it('writes a comment’s time as the page does and draws the agent’s own avatar, its kind in muted words', () => {
     render(
-      <CommentsSection
-        comments={[{ id: 'c', content: 'Done.', createdAt: new Date(2026, 3, 11, 19, 30).toISOString(), authorType: 'AGENT', agentName: 'Writer' }]}
-        commentDraft="" setCommentDraft={() => {}} commentBusy={false} now={new Date(2026, 10, 6)}
+      <TaskComment
+        comment={{ id: 'c', content: 'Done.', createdAt: new Date(2026, 3, 11, 19, 30).toISOString(), editedAt: new Date(2026, 3, 12, 8, 5), authorType: 'AGENT', agentName: 'Writer' }}
+        now={new Date(2026, 10, 6)}
       />,
     )
     const c = screen.getByTestId('task-comment')
     expect(c.querySelector('time')!.textContent).toBe('11 Apr, 19:30')
+    expect(within(c).getByText('edited').title).toBe('Edited 12 Apr, 08:05')
     expect(within(c).getByText('W')).toBeTruthy()
     expect(within(c).getByText('Agent').className).toMatch(/text-text-muted/)
   })
@@ -220,9 +221,8 @@ describe('round 2 of the design check', () => {
     expect(screen.getByTestId('list-header').className).toMatch(/@2xl:grid/)
   })
 
-  it('leaves the parent off a row listed under it, and draws the project in words, not as a chip', () => {
-    render(<TasksList rows={[row()]} kind="mine" now={new Date(2026, 10, 6)} onOpen={() => {}} emptyText="" underParent />)
-    expect(screen.queryByTestId('parent-fact')).toBeNull()
+  it('draws the project in words, not as a chip', () => {
+    render(<TasksList rows={[row()]} kind="mine" now={new Date(2026, 10, 6)} onOpen={() => {}} emptyText="" />)
     expect(screen.getAllByTestId('row-project')[0].className).not.toMatch(/ring/)
   })
 

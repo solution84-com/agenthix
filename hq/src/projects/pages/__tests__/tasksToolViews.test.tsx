@@ -100,16 +100,18 @@ describe('the list: one line per task (T2) @SC-513 @SC-517 @SC-1929', () => {
   })
 
   it('writes the due date, a late one with Late, and a dash for none', () => {
-    list([row({ due: '2026-10-12' }), row({ due: '2026-10-06', late: true }), row()])
+    list([row({ due: '2026-10-12' }), row({ due: '2026-10-06', late: true }), row()], { columns: ['column', 'agent', 'due'] })
     expect(screen.getAllByText('12 Oct').length).toBe(2)
     expect(screen.getAllByText('Late · 6 Oct')[0].className).toMatch(/text-danger/)
     expect(screen.getAllByText('—').length).toBe(1)
   })
 
-  it('draws an epic as a line with its progress ring and its tasks', () => {
-    list([row({ title: 'Launch pages', type: { name: 'Epic', icon: 'epic', kind: 'EPIC' }, agent: null, progress: { done: 3, total: 6, backlog: 0, todo: 1, inProgress: 2 } })], { byState: true })
+  it('draws one with subtasks as a line with its progress ring alone for how many it has, and its priority as any task', () => {
+    list([row({ title: 'Launch pages', type: { name: 'Epic', icon: 'epic', kind: 'EPIC' }, agent: null, progress: { done: 3, total: 6 } })])
     expect(screen.getAllByLabelText('3 of 6 done').length).toBe(2)
-    expect(screen.getByText(/6 tasks · 2 in progress · 1 to do/)).toBeTruthy()
+    expect(screen.queryByText(/subtasks/)).toBeNull()
+    expect(screen.getByText(/^updated /)).toBeTruthy()
+    expect(screen.getByTestId('priority-flag').textContent).toBe('Medium')
   })
 
   it('names the chosen columns in its header, a custom field among them, and its value on each line', () => {
@@ -117,6 +119,23 @@ describe('the list: one line per task (T2) @SC-513 @SC-517 @SC-1929', () => {
     list([row({ fields: { f1: { optionId: 'o1', name: 'Review' } } })], { columns: ['column', 'field:f1', 'agent', 'due'], fields })
     expect(within(screen.getByTestId('list-header')).getAllByText(/./).map(e => e.textContent)).toEqual(['Task', 'Status', 'Launch stage', 'Agent', 'Due'])
     expect(screen.getByText('Review')).toBeTruthy()
+  })
+
+  it('has a Parent column by default, which opens the parent only where the reader can; with the column off, its name is under the title', () => {
+    const onOpenParent = vi.fn()
+    list([
+      row({ title: 'Seen', parent: { id: 'p', key: 'OPS-12', name: 'Pay in three' } }),
+      row({ title: 'Elsewhere', parent: { name: 'A quiet plan' } }),
+      row({ title: 'Alone' }),
+    ], { onOpenParent })
+    expect(within(screen.getByTestId('list-header')).getAllByText(/./).map(e => e.textContent)).toEqual(['Task', 'Status', 'Parent', 'Agent', 'Due'])
+    fireEvent.click(screen.getByRole('button', { name: 'Open the parent, Pay in three' }))
+    expect(onOpenParent).toHaveBeenCalledWith('OPS-12')
+    expect(screen.queryByRole('button', { name: /A quiet plan/ })).toBeNull()
+    expect(within(screen.getAllByRole('listitem')[1]).getAllByText('A quiet plan').length).toBe(2)
+    expect(screen.getAllByTestId('parent-fact').length).toBe(2)
+    list([row({ parent: { name: 'A quiet plan' } })], { columns: ['column'] })
+    expect(screen.getAllByTestId('parent-fact').length).toBe(4)
   })
 
   it('asks for more with Show more', () => {
@@ -218,6 +237,27 @@ describe('the header: search, filter chips, Fields and sort (T3) @SC-513 @SC-517
     fireEvent.click(screen.getByRole('menuitem', { name: 'Launch stage' }))
     fireEvent.click(screen.getByRole('menuitem', { name: 'Copy' }))
     expect(props.onFilters).toHaveBeenCalledWith({ optionId: 'o1' })
+  })
+
+  it('offers one Status filter, each status under its task state', () => {
+    const props = header({ options: { ...options, statuses: [
+      { id: 'BACKLOG:Backlog', name: 'Backlog', state: 'BACKLOG' }, { id: 'BACKLOG:Reported', name: 'Reported', state: 'BACKLOG' }, { id: 'DONE:Fixed', name: 'Fixed', state: 'DONE' },
+    ] } })
+    fireEvent.click(screen.getByRole('button', { name: 'Filter' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Status' }))
+    expect(within(screen.getByRole('menu')).getAllByText(/^(Backlog|Reported|Done|Fixed)$/).map(e => e.textContent)).toEqual(['Backlog', 'Backlog', 'Reported', 'Done', 'Fixed'])
+    expect(screen.getAllByRole('menuitem').map(m => m.textContent)).toEqual(['Backlog', 'Reported', 'Fixed'])
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Reported' }))
+    expect(props.onFilters).toHaveBeenCalledWith({ status: 'BACKLOG:Reported' })
+  })
+
+  it('chooses a parent from the search it is given, and keeps its name for the chip', () => {
+    const props = header({ parentSearch: ({ pick }) => <button type="button" onClick={() => pick({ id: 'far', name: 'Pay in three' })}>found</button> })
+    fireEvent.click(screen.getByRole('button', { name: 'Filter' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Parent' }))
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Parent' })).getByRole('button', { name: 'found' }))
+    expect(props.onFilters).toHaveBeenCalledWith({ parentId: 'far', parentName: 'Pay in three' })
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 
   it('shows a filter in use as a chip with ✕', () => {

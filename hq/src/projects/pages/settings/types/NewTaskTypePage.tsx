@@ -14,9 +14,9 @@ import { TypeNameField } from './TypeNameField'
 import { taskTypePath } from './typePaths'
 import { VIEWER_CANNOT_CHANGE_TYPES, alreadyHereWords } from './typeRules'
 
-type Choice = { id: string; title: string; from: string | null; name: string; icon: string; columns: TypeColumnDefinition[]; assetId: string | null }
+type Choice = { id: string; title: string; from: string | null; name: string; columns: TypeColumnDefinition[]; assetId: string | null }
 
-const BLANK: Choice = { id: 'blank', title: 'Blank', from: null, name: '', icon: 'task', columns: stateColumns(), assetId: null }
+const BLANK: Choice = { id: 'blank', title: 'Blank', from: null, name: '', columns: stateColumns(), assetId: null }
 
 function ChoiceCard({ choice, on, onPick }: { choice: Choice; on: boolean; onPick: () => void }) {
   return (
@@ -28,7 +28,7 @@ function ChoiceCard({ choice, on, onPick }: { choice: Choice; on: boolean; onPic
         {on && <span className="h-2 w-2 rounded-full bg-accent" />}
       </span>
       <span className="min-w-0 flex-1 space-y-1.5">
-        <span className="block text-text-secondary"><b className="font-medium text-text-primary">{choice.title}</b> · {choice.from ?? 'One column per state'}</span>
+        <span className="block text-text-secondary"><b className="font-medium text-text-primary">{choice.title}</b> · {choice.from ?? 'One status per state'}</span>
         <StateColumnsInline columns={choice.columns} />
       </span>
     </button>
@@ -37,7 +37,7 @@ function ChoiceCard({ choice, on, onPick }: { choice: Choice; on: boolean; onPic
 
 /**
  * New task type, at `/projects/:key/settings/types/new` (spec D16): start from one of a Library template's types, or
- * Blank (one column per state); name it and pick its mark; Create type. It is a copy for this project: later changes
+ * Blank (one status per state); name it; Create type. It is a copy for this project: later changes
  * to the template don't reach it. A type the project already has is not offered twice.
  */
 export function NewTaskTypePage() {
@@ -53,15 +53,14 @@ export function NewTaskTypePage() {
 
   const choices = useMemo<Choice[]>(() => [
     ...(templates ?? []).flatMap(t => t.types.map(ty => ({
-      id: `${t.assetId}:${ty.name}`, title: ty.name, from: 'From the Library', name: ty.name, icon: ty.icon, columns: ty.columns, assetId: t.assetId,
+      id: `${t.assetId}:${ty.name}`, title: ty.name, from: 'From the Library', name: ty.name, columns: ty.columns, assetId: t.assetId,
     }))),
     BLANK,
   ], [templates])
   const [picked, setPicked] = useState<string | null>(null)
-  const [typed, setTyped] = useState<{ name?: string; icon?: string }>({})
+  const [typed, setTyped] = useState<{ name?: string }>({})
   const choice = choices.find(c => c.id === picked) ?? choices[0] ?? BLANK
   const name = typed.name ?? choice.name
-  const icon = typed.icon ?? choice.icon
   const here = alreadyHereWords((templates ?? []).flatMap(t => t.alreadyHere))
 
   const back = () => navigate(settingsTabHref(key, 'types'))
@@ -69,8 +68,8 @@ export function NewTaskTypePage() {
   const create = () => {
     if (!projectId || why) return
     const made = choice.assetId
-      ? fromTemplate({ projectId, assetId: choice.assetId, typeName: choice.name, name: name.trim(), icon })
-      : fromBlank({ projectId, name: name.trim(), icon })
+      ? fromTemplate({ projectId, assetId: choice.assetId, typeName: choice.name, name: name.trim() })
+      : fromBlank({ projectId, name: name.trim() })
     made.then(t => navigate(taskTypePath(key, t.id)), err => attention.show({ title: 'The type was not made', text: refusalText(err), retry: create }))
   }
 
@@ -91,9 +90,8 @@ export function NewTaskTypePage() {
         </div>
         <div className="border-t border-border-subtle pt-4">
           <TypeNameField
-            name={name} icon={icon} disabled={!mayChange}
-            onName={n => setTyped(t => ({ ...t, name: n }))} onIcon={i => setTyped(t => ({ ...t, icon: i }))}
-            hint="A copy for this project: change its columns after. Later changes to the Library template don't change it."
+            name={name} disabled={!mayChange} onName={n => setTyped({ name: n })}
+            hint="A copy for this project: change its statuses after. Later changes to the Library template don't change it."
           />
         </div>
       </div>

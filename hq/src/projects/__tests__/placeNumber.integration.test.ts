@@ -30,7 +30,7 @@ async function world() {
   return { person, project, task, milestone }
 }
 
-describe('one number sequence', () => {
+describe('one number sequence @SC-2420', () => {
   it('never gives a task a milestone\'s number, nor a milestone a task\'s', async () => {
     const { task, milestone } = await world()
     expect([(await task()).number, (await milestone()).number, (await milestone()).number, (await task()).number]).toEqual([1, 2, 3, 4])
@@ -54,7 +54,7 @@ describe('one number sequence', () => {
   })
 })
 
-describe('opening a milestone by its key', () => {
+describe('opening a milestone by its key @SC-2420', () => {
   it('answers the milestone, its key and its project', async () => {
     const { person, project, milestone } = await world()
     const made = await milestone('Spring sale')

@@ -33,7 +33,7 @@ const as = (user: { id: string }) => ({ user, entities: { Project: prisma.projec
 const refusal = (p: Promise<unknown> | unknown) => Promise.resolve(p).then(() => null, (e: { statusCode: number; message: string }) => [e.statusCode, e.message])
 const both = (w: ProjectWorld) => [w.people.viewer, w.people.planner]
 
-describe('a Viewer and a Planner read the plan @AS3', () => {
+describe('a Viewer and a Planner read the plan @AS3 @SC-2388 @SC-2389', () => {
   it('a task: its words, plan, agent and who it is for', async () => {
     const w = await freshWorld()
     for (const who of both(w)) {
@@ -45,11 +45,23 @@ describe('a Viewer and a Planner read the plan @AS3', () => {
     expect(await getTaskByKey({ taskKey: 'WORLD-1' }, as(w.people.admin))).toMatchObject({ runState: 'RUN_FAILED', project: { seesWork: true } })
   })
 
-  it("an app on the client protocol is sent nothing it doesn't declare; hq's own pages are told whether to ask for the work", async () => {
+  it("an app on the client protocol is sent nothing it doesn't declare; hq's own pages are told whether to ask for the work @SC-2463", async () => {
     const w = await freshWorld()
     const read = () => getProjectByKey({ key: 'WORLD' }, as(w.people.viewer))
     expect(await read()).toHaveProperty('seesWork', false)
     expect(await withStatedClientVersion('2.0', read)).not.toHaveProperty('seesWork')
+  })
+
+  it("who made a task, a person or an agent, on hq's own page of it alone", async () => {
+    const w = await freshWorld()
+    const read = () => getTaskByKey({ taskKey: 'WORLD-1' }, as(w.people.viewer))
+    await prisma.taskActivity.deleteMany({ where: { taskId: w.task.id, kind: 'CREATED' } })
+    expect(await read()).toMatchObject({ createdBy: null })
+    const made = await prisma.taskActivity.create({ data: { taskId: w.task.id, kind: 'CREATED', userId: w.member.id } })
+    expect(await read()).toMatchObject({ createdBy: { userId: w.member.id, name: expect.any(String) } })
+    await prisma.taskActivity.update({ where: { id: made.id }, data: { userId: null, agentId: w.agent.id } })
+    expect(await read()).toMatchObject({ createdBy: { userId: null, name: 'Kernel' } })
+    expect(await withStatedClientVersion('2.0', read)).not.toHaveProperty('createdBy')
   })
 
   it('the open comments, a reply only under an open topic; a member reads every one', async () => {
@@ -118,7 +130,7 @@ describe('a Viewer and a Planner read the plan @AS3', () => {
   })
 })
 
-describe('someone its tasks are open to @AS15', () => {
+describe('someone its tasks are open to @AS15 @SC-2404', () => {
   it('reads them without being in it, is listed none of it among their own, and loses them when it is made narrower', async () => {
     const w = await freshWorld()
     const { outsider } = w.people

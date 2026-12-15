@@ -48,8 +48,8 @@ async function notOffered(as: FindAs, taskId: string): Promise<Prisma.TaskWhereI
 }
 
 /**
- * Over every project whose tasks the person can open, or, for a subtask, those they plan in, since putting a task under
- * another changes it. The one whose key is typed comes first, then the latest changed.
+ * Over every project whose tasks the person can open, but closed ones for a parent, which take nothing new; or, for a
+ * subtask, those they plan in, since putting a task under another changes it. The one whose key is typed comes first, then the latest changed.
  */
 export const findTasks = async ({ as, taskId, text }: FindTasksArgs, context: Ctx): Promise<FoundTask[]> => {
   if (!context.user) throw new HttpError(401, 'Not authenticated')
@@ -61,7 +61,7 @@ export const findTasks = async ({ as, taskId, text }: FindTasksArgs, context: Ct
   const words = (text ?? '').trim().slice(0, TEXT_MAX)
   const where: Prisma.TaskWhereInput = {
     AND: [
-      { archived: false, project: as === 'subtask' ? planProjectsFilter(me) : taskProjectsFilter(me) },
+      { archived: false, project: as === 'subtask' ? planProjectsFilter(me) : as === 'parent' ? { AND: [{ closedAt: null }, taskProjectsFilter(me)] } : taskProjectsFilter(me) },
       words ? matches(words) : {}, taskId ? await notOffered(as, taskId) : {},
     ],
   }

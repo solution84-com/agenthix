@@ -1,6 +1,6 @@
 # Task Templates
 
-A task template is a Library item that holds a project's **task types** with their columns, its **custom fields** with their options, or both. Installing one into a project **adds** them: the person gets, say, a Bug type with Reported, Triaged, Fixing and Verified columns and a Severity field, without building them by hand. It replaces the board template of the model before types and views: a board is now a saved view of a project's tasks, so it is not shared; what is worth sharing is how a kind of work is arranged ([board.md](../tasks/board.md), [task.md](../tasks/task.md#type-column-and-state)).
+A task template is a Library item that holds a project's **task types** with their statuses (its file calls them `columns`), its **custom fields** with their options, or both. Installing one into a project **adds** them: the person gets, say, a Bug type with Reported, Triaged, Fixing and Verified columns and a Severity field, without building them by hand. It replaces the board template of the model before types and views: a board is now a saved view of a project's tasks, so it is not shared; what is worth sharing is how a kind of work is arranged ([board.md](../tasks/board.md), [task.md](../tasks/task.md#type-status-and-state)).
 
 ```mermaid
 flowchart LR
@@ -19,7 +19,7 @@ A task template is an asset of kind `task-template` ([the Library](./library.md)
 task-template.json
   ├── types[]
   │     ├── name
-  │     ├── icon          - a name from the icon set; unknown ones draw as the task icon
+  │     ├── icon          - a name from the icon set; kept, and no longer shown: a type is drawn as a word
   │     └── columns[]
   │           ├── name
   │           ├── state   - BACKLOG | TODO | IN_PROGRESS | DONE
@@ -80,7 +80,7 @@ Two ship in hq's image and are installed as `agenthix/<name>` when hq starts. Th
 
 ## Agent integration
 
-When an agent reads a task or a board, the response names the task's type and its type's columns, each with its name and the state it sits in; `list_boards` lists every type with its columns and every field with its options. The agent uses them to choose the right column for `update_task` (a `columnId`, or a `state` for the type's default column). The same columns are put into the prompt of a task run.
+When an agent reads a task or a board, the response names the task's type and its type's statuses (`columns`), each with its name and the state it sits in; `list_boards` lists every type with its statuses and every field with its options. The agent uses them to choose the right column for `update_task` (a `columnId`, or a `state` for the type's default column). The same columns are put into the prompt of a task run.
 
 ---
 
@@ -88,4 +88,4 @@ When an agent reads a task or a board, the response names the task's type and it
 
 - [library.md](./library.md): assets, versions and the pin
 - [workforce-templates.md](./workforce-templates.md): team templates
-- [board.md](../tasks/board.md): boards as saved views, columns, sprints, custom fields
+- [board.md](../tasks/board.md): boards as saved views, statuses, sprints, custom fields

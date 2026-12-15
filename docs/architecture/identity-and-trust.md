@@ -106,31 +106,32 @@ unread ([below](#machines-and-the-fleet); [host-management.md](host-management.m
   machine (`agenthix hq fleet-admin <user>`) grants or removes it — never an organisation admin — and every change is
   announced to every fleet admin and organisation admin (`hq/src/fleet/fleetAdminRole.ts`).
 - **Organisation roles** are `ADMIN` and `MEMBER` (`UserSettings.role`, `hq/schema.prisma`). Whether someone
-  may work is decided per project: a project's `VIEWER` reads it and starts or changes nothing in it
-  (`requireMayWorkInProject`, `hq/src/projects/membership.ts`; ADR-0102); the platform tools that change the organisation itself have role floors (`ORG_ESCAPING_TOOLS`,
+  may work is decided per project: a project's `VIEWER` sees its tasks and its `PLANNER` changes them, and neither has its work
+  (`hq/src/projects/membership.ts`, `taskAccess.ts`; ADR-0102, ADR-0231); the platform tools that change the organisation itself have role floors (`ORG_ESCAPING_TOOLS`,
   `hq/src/server/identity/rolePolicy.ts`): creating an agent needs `ADMIN`; creating a project needs `MEMBER`, and then
   the same check as New project, that the person is an admin of the team space it goes in
   (`hq/src/spaces/projectCreateGate.ts`).
-- **Project membership** is separate, and it is the only gate to a project: only its members act in it or
-  read its work. A project open to the organisation is listed to everyone in it, and one open to its space to that
-  space's members, who may join it; a private one is shown only to its members. Whether a project is open to a person
-  is one check, `isOpenTo` and its filter form (`hq/src/projects/openTo.ts`). A key names a project or a task only
-  for someone who may know it exists: in every tool call, a project key resolves only within the projects visible to
-  the acting person (`visibleProjectsFilter`; `withProjectId`, `hq/src/server/controlplane/projectKey.ts`), a task key
-  only within the projects they are a member of (`entitledProjectsFilter`; `taskIdFor`, `taskKey.ts`), and with no
-  acting person no key resolves. A key that resolves for nobody answers as one that names nothing, and an id is still
-  held to the operation's own check. A project admin administers the
-  project, not more run authority
+- **A project's two questions** are separate from the organisation's roles: who sees and changes its **tasks**, and who has its
+  **work**. Its work is only its Members' and Admins', whom someone added; nobody joins by themselves. Its tasks are also seen by its
+  Viewers and Planners, and by everyone in its space or in the organisation where its admins chose so; to anyone else the
+  project does not exist. Both checks, the two shapes of a task and what ends with a role are in
+  [project-access.md](project-access.md). A key names a project or a task only for someone who may know it exists: in every tool
+  call, a project key and a task key resolve only within the projects whose tasks the acting person sees
+  (`withProjectId`, `hq/src/server/controlplane/projectKey.ts`; `taskIdFor`, `taskKey.ts`), and with no acting person no key
+  resolves. A key that resolves for nobody answers as one that names nothing, and an id is still held to the operation's own
+  check. A project admin administers the project, not more run authority
   ([ADR-0062](../adr/adr-0062-people-are-members-agents-are-assigned.md),
-  [ADR-0099](../adr/adr-0099-an-open-project-is-open-to-join.md); `ProjectMember`).
+  [ADR-0231](../adr/adr-0231-a-project-role-opens-its-tasks-or-its-work.md),
+  [ADR-0232](../adr/adr-0232-an-open-project-shows-its-tasks-and-nobody-joins-by-themselves.md); `ProjectMember`).
 - **Space roles** (`SpaceMember`, team spaces only) grant nothing in a project: a space's admins manage the space
   and create its projects, and no check of reading a project's work, acting in it or administering it reads a space role (being a space
-  member only lets a person see and join that space's projects that are open to the space). A space owns no storage
+  member only lets a person see the tasks of that space's projects that are open to the space). A space owns no storage
   or credentials, and no run acts as one
   ([ADR-0229](../adr/adr-0229-a-space-groups-projects-and-owns-nothing.md); [spaces](../concepts/projects/spaces.md)).
 - **An organisation admin reaches inside a project they cannot see only by taking it over.** They see that every project but a
   person's own exists, as facts that carry nothing of its work (`hq/src/projects/orgAdminFacts.ts`); taking one over
-  makes them its admin, is recorded as a project change and is told to every member (`hq/src/projects/takeOver.ts`).
+  makes them its admin, is recorded as a project change and is told to everyone in it (`hq/src/projects/takeOver.ts`). It is
+  also their way into the work of a project they do see: nobody raises their own role (`hq/src/projects/ownRole.ts`).
   No agent tool or run reaches it. A person's own projects and space are never shown to them.
 - **Leaving** deactivates and deletes nothing: sign-in is refused, every session, pairing token and
   connection ends, and the person leaves every project and team space; it is never refused because of the projects
@@ -139,7 +140,7 @@ unread ([below](#machines-and-the-fleet); [host-management.md](host-management.m
   [invite-auth.md](../concepts/auth/invite-auth.md)).
 - **Conversation privacy**: a conversation held in hq is read by the rule of its home, decided in hq before anything is
   read: a personal or project conversation only by the person who opened it, admins included; a task's thread by
-  anyone who can see the task. Its messages are encrypted at rest with hq's data key
+  anyone who has the work of its project. Its messages are encrypted at rest with hq's data key
   ([the conversation layer](conversation-layer.md#the-record)).
 - **Chat privacy**: a chat's content is readable only by the person who started it, admins included.
   Within a boundary, members can see that a chat is running, with which agent, by whom and since when, but
@@ -220,10 +221,9 @@ intersection, never a union.
   their organisation role as it is at that call, their membership of the project the entity is in, and the
   same role floors (`actingPerson`, `runPerson.ts`; `requireProjectEntitlement`, `requireRoleFloor`,
   `authorize.ts`). A changed role, a person removed from the project, or a person who has left applies from
-  the run's next call. Where the browser asks that a person works in the project — a Member or Admin of it, not
-  a Viewer — for an act that starts or changes work (archiving, deleting or running a task, finishing a sprint,
-  a task or a board that will start work, a schedule or a routine), the run's person needs it too, and nothing
-  stricter.
+  the run's next call. Where the browser asks that a person has the project's work — a Member or Admin of it — for an
+  act that starts or changes it (running a task, choosing its agent, a schedule or a routine), or that they plan in it for a
+  change to its tasks, the call's person needs it too, and nothing stricter.
 - **The tools that act on the whole organisation** (`ORG_ESCAPING_TOOLS`) reach beyond any project, so only
   a chat in a person's own storage may use them, with that person's role; a run in a project is refused them
   whatever its person may do.

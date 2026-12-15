@@ -38,7 +38,7 @@ export const LEAN_TOOLS: readonly LeanTool[] = [
     name: UPDATE_TASK,
     runs: UPDATE_TASK,
     area: 'tasks',
-    description: 'Change one task: its title, description, state or column, or agent, or archive it. Moving or assigning starts nothing.',
+    description: 'Change one task: its title, description, state or status, or agent, or archive it. Moving or assigning starts nothing.',
     schema: picked(UPDATE_TASK, LEAN_UPDATE_FIELDS),
   },
   {

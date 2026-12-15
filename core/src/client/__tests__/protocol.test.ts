@@ -4,7 +4,7 @@ import {
   decideClientProtocol,
 } from '../index.js'
 
-describe('the client protocol @SC-1130', () => {
+describe('the client protocol @SC-1130 @SC-2463', () => {
   it('is 2.0, with its own header and handshake field @SC-2021 @SC-2223 @SC-2313', () => {
     expect(CLIENT_PROTOCOL_VERSION).toBe('2.0')
     expect(CLIENT_PROTOCOL_VERSION_HEADER).toBe('X-Client-Protocol-Version')

@@ -9,13 +9,16 @@ import type { BoardChoices } from '../boardChoices'
 
 export const ASSIGN_AN_AGENT_FIRST = 'Assign an agent first'
 export const THE_SYSTEM_MOVES_THESE = 'The system moves cards here'
-const VIEWER_CANNOT = 'Viewers can look, not change: ask a project admin to make you a member.'
 
 export interface CardMenuContext {
   columns: ViewColumnData[]
   readOnly: boolean
-  /** The person may work in the project; a Viewer gets every change greyed with why. */
-  mayWork: boolean
+  /** Why the person may not move a card or plan it into a sprint, which greys both: a Viewer, or a closed project. */
+  whyNotPlan?: string
+  /** Whether they see the work: to anyone else a card offers no run. */
+  seesWork: boolean
+  /** Why someone who sees the work may not start or stop it now: the project is closed. */
+  whyNotWork?: string
   choices: BoardChoices | undefined
   /** The sprint the card is in, for the check in Sprint ›. */
   sprintOf: (card: ViewCardData) => string | null
@@ -31,7 +34,8 @@ export interface CardMenuContext {
 }
 
 function runItem(card: ViewCardData, ctx: CardMenuContext): BoardMenuItem | null {
-  const why = !ctx.mayWork ? VIEWER_CANNOT : undefined
+  if (!ctx.seesWork) return null
+  const why = ctx.whyNotWork
   switch (card.executionState) {
     case 'RUNNING':
     case 'WAITING':
@@ -52,7 +56,7 @@ function columnOf(card: ViewCardData, columns: ViewColumnData[]): ViewColumnData
 function moveItems(card: ViewCardData, ctx: CardMenuContext): BoardMenuItem[] {
   const here = columnOf(card, ctx.columns)
   const others = ctx.columns.filter(c => c.key !== here?.key)
-  const why = ctx.readOnly ? THE_SYSTEM_MOVES_THESE : !ctx.mayWork ? VIEWER_CANNOT : undefined
+  const why = ctx.readOnly ? THE_SYSTEM_MOVES_THESE : ctx.whyNotPlan
   const moveTo: BoardMenuItem = {
     label: 'Move to', separatorBefore: true, disabledReason: why,
     hint: ctx.phone ? others.map(c => c.name).join(' · ') : undefined,
@@ -76,7 +80,7 @@ function sprintItem(card: ViewCardData, ctx: CardMenuContext): BoardMenuItem | n
   const series = [...(current ? [current] : []), ...upcoming]
   const name = series.find(s => s.id === now)?.name ?? (now ? 'A past sprint' : 'None')
   return {
-    label: 'Sprint', value: ctx.phone ? name : undefined, disabledReason: !ctx.mayWork ? VIEWER_CANNOT : series.length === 0 ? 'This project has no sprints yet' : undefined,
+    label: 'Sprint', value: ctx.phone ? name : undefined, disabledReason: ctx.whyNotPlan ?? (series.length === 0 ? 'This project has no sprints yet' : undefined),
     choices: [
       ...series.map(s => ({ label: s.name, checked: s.id === now, onSelect: () => ctx.on.setSprint(card, s.id) })),
       { label: 'No sprint', checked: now === null, onSelect: () => ctx.on.setSprint(card, null) },

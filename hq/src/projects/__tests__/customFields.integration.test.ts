@@ -72,7 +72,7 @@ describe('fields', () => {
     const f = await createCustomField({ projectId: p.id, name: 'Stage', options: [{ name: 'Copy' }] })
     const t = await make('A')
     await setTaskFieldValue(t.id, f.id, f.options[0].id)
-    await saveBoard({ projectId: p.id, name: 'Stages', kind: 'FIELD', fieldId: f.id })
+    await saveBoard({ projectId: p.id, name: 'Stages', kind: 'FIELD', fieldId: f.id }, async () => true)
     expect(await customFieldUse(f.id)).toEqual({ taskCount: 1, boardCount: 1 })
     await deleteCustomField(f.id)
     expect(await prisma.board.count({ where: { fieldId: f.id } })).toBe(0)

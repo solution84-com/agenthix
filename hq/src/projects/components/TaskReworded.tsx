@@ -5,7 +5,7 @@ import type { TaskReworded as Reworded } from '../taskWords'
 
 /**
  * Someone who can't see the project's work changed what this task says, and no member has read it since (access.md
- * A10): no run of it starts by itself until one does. Review says it was read; Run, in the header, does the same.
+ * A10): no run of it starts by itself until one does. Review says it was read; Run, at the top of the Details, does the same.
  */
 export function TaskReworded({ taskId, reworded, held, readOnly, change }: {
   taskId: string

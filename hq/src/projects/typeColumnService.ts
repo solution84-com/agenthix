@@ -25,13 +25,13 @@ const stateIndex = (s: TaskState) => TASK_STATES.indexOf(s)
 function checkedColumnName(raw: unknown): string {
   const name = typeof raw === 'string' ? raw.trim() : ''
   if (name === '' || name.length > COLUMN_NAME_MAX_LENGTH) {
-    throw new HttpError(400, `A column's name is 1 to ${COLUMN_NAME_MAX_LENGTH} characters. Nothing was changed.`)
+    throw new HttpError(400, `A status's name is 1 to ${COLUMN_NAME_MAX_LENGTH} characters. Nothing was changed.`)
   }
   return name
 }
 
 function checkedColour(raw: unknown): BoardColour {
-  if (!isBoardColour(raw)) throw new HttpError(400, 'That colour is not one a column can have. Nothing was changed.')
+  if (!isBoardColour(raw)) throw new HttpError(400, 'That colour is not one a status can have. Nothing was changed.')
   return raw
 }
 
@@ -40,7 +40,7 @@ async function columnOf(db: Tx | typeof prisma, columnId: string) {
     where: { id: columnId },
     select: { id: true, typeId: true, name: true, state: true, defaultForState: true, order: true, type: { select: { projectId: true } } },
   })
-  if (!column) throw new HttpError(404, 'Column not found')
+  if (!column) throw new HttpError(404, 'Status not found')
   return column
 }
 
@@ -56,7 +56,7 @@ async function writeOrder(tx: Tx, columns: Array<{ id: string; state: TaskState 
 
 async function refuseTakenName(db: Tx | typeof prisma, typeId: string, name: string, exceptId?: string): Promise<void> {
   const taken = await db.typeColumn.findFirst({ where: { typeId, name: { equals: name, mode: 'insensitive' }, ...(exceptId ? { id: { not: exceptId } } : {}) }, select: { id: true } })
-  if (taken) throw new HttpError(409, `This type already has a column named "${name}". Choose another name. Nothing was changed.`)
+  if (taken) throw new HttpError(409, `This type already has a status named "${name}". Choose another name. Nothing was changed.`)
 }
 
 async function typeView(typeId: string): Promise<TaskTypeView> {
@@ -72,7 +72,7 @@ export async function addTypeColumn(params: { typeId: string; name: unknown; col
   await prisma.$transaction(async (tx) => {
     const columns = await columnsOfType(tx, params.typeId)
     if (columns.length === 0) throw new HttpError(404, 'Task type not found')
-    if (columns.length >= TYPE_COLUMNS_MAX) throw new HttpError(400, `A type has at most ${TYPE_COLUMNS_MAX} columns. Nothing was changed.`)
+    if (columns.length >= TYPE_COLUMNS_MAX) throw new HttpError(400, `A type has at most ${TYPE_COLUMNS_MAX} statuses. Nothing was changed.`)
     await refuseTakenName(tx, params.typeId, name)
     const created = await tx.typeColumn.create({ data: { typeId: params.typeId, name, colour, state: params.state, order: columns.length, defaultForState: false } })
     await writeOrder(tx, [...columns, created])
@@ -88,7 +88,7 @@ export async function updateTypeColumn(params: { columnId: string; name?: unknow
   await prisma.typeColumn.update({ where: { id: column.id }, data: { ...(name !== undefined ? { name } : {}), ...(colour !== undefined ? { colour } : {}) } })
     .catch((err: unknown) => {
       if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
-        throw new HttpError(409, `This type already has a column named "${name}". Choose another name. Nothing was changed.`)
+        throw new HttpError(409, `This type already has a status named "${name}". Choose another name. Nothing was changed.`)
       }
       throw err
     })
@@ -101,11 +101,11 @@ export async function reorderTypeColumns(typeId: string, columnIds: string[]): P
     const columns = await columnsOfType(tx, typeId)
     const byId = new Map(columns.map(c => [c.id, c]))
     if (columnIds.length !== byId.size || new Set(columnIds).size !== columnIds.length || columnIds.some(id => !byId.has(id))) {
-      throw new HttpError(400, "Name every one of the type's columns, each once, in their new order. Nothing was changed.")
+      throw new HttpError(400, "Name every one of the type's statuses, each once, in their new order. Nothing was changed.")
     }
     const ordered = columnIds.map(id => byId.get(id)!)
     if (ordered.some((c, i) => i > 0 && stateIndex(c.state) < stateIndex(ordered[i - 1]!.state))) {
-      throw new HttpError(400, "A type's columns stay in the states' order: Backlog, To do, In progress, Done. To move a column to another state, use Move to state. Nothing was changed.")
+      throw new HttpError(400, "A type's statuses stay in the states' order: Backlog, To do, In progress, Done. To move a status to another state, use Move to state. Nothing was changed.")
     }
     await writeOrder(tx, ordered)
   })
@@ -134,7 +134,7 @@ export async function tasksInColumn(columnId: string) {
 
 function stateKeepsAColumn(columns: Array<{ id: string; state: TaskState }>, leaving: { id: string; state: TaskState }): void {
   if (!columns.some(c => c.id !== leaving.id && c.state === leaving.state)) {
-    throw new HttpError(400, `${TASK_STATE_LABELS[leaving.state]} needs at least one column of this type: add another first. Nothing was changed.`)
+    throw new HttpError(400, `${TASK_STATE_LABELS[leaving.state]} needs at least one status of this type: add another first. Nothing was changed.`)
   }
 }
 
@@ -182,7 +182,7 @@ export async function removeTypeColumn(columnId: string): Promise<TaskTypeView> 
     await lockProjectOrder(tx, found.type.projectId)
     const column = await columnOf(tx, columnId)
     const held = await tx.task.count({ where: { columnId } })
-    if (held > 0) throw new HttpError(409, `"${column.name}" holds ${held} ${held === 1 ? 'task' : 'tasks'}: move ${held === 1 ? 'it' : 'them'} to another column first. Nothing was changed.`)
+    if (held > 0) throw new HttpError(409, `"${column.name}" holds ${held} ${held === 1 ? 'task' : 'tasks'}: move ${held === 1 ? 'it' : 'them'} to another status first. Nothing was changed.`)
     const columns = await columnsOfType(tx, column.typeId)
     stateKeepsAColumn(columns, column)
     await passOnDefault(tx, columns, column)

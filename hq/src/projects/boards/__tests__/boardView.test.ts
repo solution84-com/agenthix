@@ -2,9 +2,10 @@ import { describe, expect, it } from 'vitest'
 import type { ViewCardData, ViewColumnData } from '@agenthix/ui/board'
 import type { BoardChoices } from '../../boardChoices'
 import {
-  applyOverrides, BUILT_IN_SPECS, columnsAreTheStates, countsLine, filterWords, isChanged, overridesFor, type ViewSpec,
+  applyOverrides, boardWhat, BUILT_IN_SPECS, columnsAreTheStates, countsLine, filterWords, isChanged, overridesFor, withParentChoice, type ViewSpec,
 } from '../boardViewModel'
 import { cardMenu, ASSIGN_AN_AGENT_FIRST, THE_SYSTEM_MOVES_THESE, type CardMenuContext } from '../boardCardMenu'
+import { columnsMenu, filterControls, type ParentPanel } from '../boardControls'
 import { finishingColumn, movedColumns, slotWords } from '../boardCards'
 import { screenOf } from '../useBoardsToolUrl'
 
@@ -76,7 +77,7 @@ const columns: ViewColumnData[] = [
 
 describe('a drop and its slot', () => {
   it('on the task state board says which of the type\'s columns a card lands in', () => {
-    expect(slotWords(BUILT_IN_SPECS.state, choices, columns, card(), { column: 'TODO', index: 0 })).toBe("Lands in Accepted, Feature request's To do column")
+    expect(slotWords(BUILT_IN_SPECS.state, choices, columns, card(), { column: 'TODO', index: 0 })).toBe("Lands in Accepted, Feature request's To do status")
     expect(slotWords(BUILT_IN_SPECS.state, choices, columns, card(), { column: 'BACKLOG', index: 0 })).toBe('Drops here · Backlog, 1st')
   })
   it('draws the moved card at once in its new place', () => {
@@ -93,7 +94,7 @@ describe('a drop and its slot', () => {
 
 describe("a card's ⋯", () => {
   const ctx = (over: Partial<CardMenuContext> = {}): CardMenuContext => ({
-    columns, readOnly: false, mayWork: true, choices, sprintOf: () => null, phone: false,
+    columns, readOnly: false, seesWork: true, choices, sprintOf: () => null, phone: false,
     on: { open: () => {}, run: () => {}, stop: () => {}, openInRuns: () => {}, moveTo: () => {}, setSprint: () => {} }, ...over,
   })
   const labels = (items: ReturnType<typeof cardMenu>) => items.map(i => i.label)
@@ -111,7 +112,49 @@ describe("a card's ⋯", () => {
     expect(cardMenu(card(), ctx({ readOnly: true })).find(i => i.label === 'Move to')?.disabledReason).toBe(THE_SYSTEM_MOVES_THESE)
   })
 
+  it('offers a Planner no run, whatever its agent is doing, and every change of the plan', () => {
+    const planner = cardMenu(card({ executionState: null }), ctx({ seesWork: false, whyNotWork: 'Members change it' }))
+    expect(labels(planner)).toEqual(['Open', 'Move to', 'Sprint'])
+    expect(planner.find(i => i.label === 'Move to')?.disabledReason).toBeUndefined()
+  })
+
+  it('greys the plan for a Viewer, saying who changes it', () => {
+    const viewer = cardMenu(card({ executionState: null }), ctx({ seesWork: false, whyNotPlan: 'Planners and members change it' }))
+    expect(viewer.filter(i => i.label !== 'Open').map(i => i.disabledReason)).toEqual(['Planners and members change it', 'Planners and members change it'])
+  })
+
+  it('in a closed project greys a Member’s run and plan alike', () => {
+    const closed = cardMenu(card(), ctx({ whyNotPlan: 'Closed', whyNotWork: 'Closed' }))
+    expect(closed.filter(i => i.label !== 'Open').map(i => i.disabledReason)).toEqual(['Closed', 'Closed', 'Closed'])
+  })
+
   it('on a phone, puts Run first and adds Move up and Move down', () => {
     expect(labels(cardMenu(card(), ctx({ phone: true })))).toEqual(['Run', 'Open', 'Move to', 'Move up', 'Move down', 'Sprint'])
+  })
+})
+
+describe('the Columns menu and the Parent filter', () => {
+  const none = () => {}
+  it('offers the execution state only to who sees the work', () => {
+    expect(columnsMenu(BUILT_IN_SPECS.state, choices, none, true).map(i => i.key)).toContain('execution')
+    expect(columnsMenu(BUILT_IN_SPECS.state, choices, none, false).map(i => i.key)).not.toContain('execution')
+  })
+
+  it('searches for a parent, sets and clears it', () => {
+    const chosen: unknown[] = []
+    let set: Parameters<ParentPanel>[0]['set'] = none
+    const parent = filterControls(BUILT_IN_SPECS.state, choices, v => chosen.push(v.filter), to => { set = to.set; return null }).find(f => f.id === 'parent')!
+    expect(parent.value).toBeNull()
+    parent.panel!(none)
+    set({ id: 'far', name: 'Pay in three' })
+    set(null)
+    expect(chosen).toEqual([{ parentId: 'far' }, {}])
+  })
+
+  it('names a parent of another project where the reader can open it', () => {
+    const spec = { ...BUILT_IN_SPECS.state, filter: { parentId: 'far' } }, far = { id: 'far', key: 'OPS-12', name: 'Pay in three' }
+    const what = (c: BoardChoices | undefined) => boardWhat(spec, { typeName: null, fieldName: null }, c)
+    expect(what(withParentChoice(choices, far))).toBe('every type, by task state · Parent: Pay in three')
+    expect(what(withParentChoice(choices, null))).toBe('every type, by task state · Parent: A task you can’t open')
   })
 })

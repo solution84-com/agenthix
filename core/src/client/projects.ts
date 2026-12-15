@@ -6,8 +6,8 @@ import type { BoardFields } from './boards.js'
 import type { AgentRef, TaskFields } from './tasks.js'
 
 /**
- * Who may see a project and join it: everyone in the organisation (`OPEN`), its space's members (`SPACE`, since client
- * protocol 1.10), or only its members (`PRIVATE`). A client that meets a value it does not know reads it as private
+ * Who sees a project's tasks without being added to it: everyone in the organisation (`OPEN`), its space's members
+ * (`SPACE`, since client protocol 1.10), or nobody (`PRIVATE`). None of them gives its work. A client that meets a value it does not know reads it as private
  * (`readProjectAccessLevel`, spaces.ts).
  */
 export type ProjectAccessLevel = 'OPEN' | 'PRIVATE' | 'SPACE'

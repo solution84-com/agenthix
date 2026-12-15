@@ -2,9 +2,9 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { SearchField } from '../primitives/FilterControls'
 import { TasksViewHeader, TASK_BUTTON_PRIMARY } from '../tasks/TasksToolParts'
 import { LinkButton } from '../agents/ProjectAgentParts'
-import { PROJECT_ROLE_CHOICES, orgRoleLabel, pickerSubline, projectRoleLabel } from './personLines'
+import { orgRoleLabel, pickerSubline } from './personLines'
+import { ProjectRoleField } from './ProjectRoles'
 import type { PickablePersonData, ProjectRoleData, RenderPersonAvatar } from './types'
-import { SegmentedControl } from '../primitives/SegmentedControl'
 import { useAttentionWhen } from '../attention/useAttentionWhen'
 
 /** The Add button's ::after covers its whole row, so the row adds the person; the picture's profile trigger sits above it. */
@@ -45,13 +45,7 @@ export function AddPeopleView(p: AddPeopleViewProps) {
   return (
     <div className="pb-6">
       <TasksViewHeader back={p.backLabel ?? 'People'} onBack={p.onBack} title="Add people" />
-      <div className="flex items-center gap-2 px-4 pt-4 text-small">
-        <span className="text-text-muted">Add as</span>
-        <SegmentedControl
-          label="Add as" value={p.role} onChange={p.onRoleChange}
-          options={PROJECT_ROLE_CHOICES.map(r => ({ value: r, label: projectRoleLabel(r) }))}
-        />
-      </div>
+      <div className="px-4 pt-4"><ProjectRoleField label="Add as" value={p.role} onChange={p.onRoleChange} /></div>
       <div className="px-4 pt-3">
         <SearchField label="Search by name or @handle" value={query} onChange={setQuery} className="w-full" />
       </div>

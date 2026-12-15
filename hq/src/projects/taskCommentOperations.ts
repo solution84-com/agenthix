@@ -76,11 +76,17 @@ export const removeTaskComment = async (args: CommentArgs, context: Ctx): Promis
     // A reply being written holds its topic's row, so one is never lost with the topic: it is counted here, or refused there.
     const [row] = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM "TaskComment" WHERE id = ${comment.id} FOR UPDATE`
     if (!row) throw notThere()
-    // Every reply counts, one the person can't read too: removing the topic would remove it.
-    if ((await tx.taskComment.count({ where: { parentId: comment.id } })) > 0) {
-      throw new HttpError(409, `This comment has replies, so it can't be removed. ${NOTHING_CHANGED}`)
+    const [replies, shown] = await Promise.all([
+      tx.taskComment.count({ where: { parentId: comment.id } }), tx.taskComment.count({ where: { parentId: comment.id, ...(reader.seesWork ? {} : { open: true }) } }),
+    ])
+    if (shown > 0) throw new HttpError(409, `This comment has replies, so it can't be removed. ${NOTHING_CHANGED}`)
+    if (replies === 0) await tx.taskComment.delete({ where: { id: comment.id } })
+    else {
+      // Its replies are all ones this person can't read, so they aren't told of them: their words go, and what is left of
+      // the topic is the members', as its replies are.
+      await tx.taskComment.update({ where: { id: comment.id }, data: { content: '', open: false } })
+      await tx.commentMention.deleteMany({ where: { commentId: comment.id } })
     }
-    await tx.taskComment.delete({ where: { id: comment.id } })
     await tx.notification.deleteMany({ where: { type: TASK_MENTION_TYPE, subjectKey: mentionSubject(comment.id) } })
   })
   taskCommentChanged(comment)

@@ -14,10 +14,11 @@ flowchart TD
     ORG --> PRJ["Projects"]
     SPC["Spaces: team spaces and each person's own; every project is in one, and they own nothing"] -.->|"group"| PRJ
     PROD["Products and programmes: group projects, own nothing"] -.->|"group"| PRJ
-    PPL -->|"admin, member or viewer of"| PRJ
+    PPL -->|"viewer, planner, member or admin of"| PRJ
     AG -->|"assigned to"| PRJ
     TEAM["Teams: people and agents"] -->|"one member of, written through"| PRJ
-    PRJ --> BRD["Boards and tasks"]
+    PRJ --> BRD["Tasks, milestones and boards"]
+    BRD -.->|"a task's parent or milestone, in any project"| BRD
     PRJ --> PST["Project storage: files, workspaces"]
     PRJ --> KNW["Knowledge: pages in sections"]
     PPL --> OST["Each person's own storage"]
@@ -32,10 +33,15 @@ flowchart TD
 
 - **Only projects and people own things.** Storage and repositories belong to a project or to
   a person; the keys to AI belong to the organisation, held by HQ. An agent owns nothing and carries no authority; a space, a product or a programme only groups projects.
-- **Every project is in one space**, a department's, a product line's or a person's own. A space role gives nothing
-  inside a project; organisation admins see that every project exists and get in only by taking it over, visibly
+- **Every project is in one space**, a department's, a product line's or a person's own. A space role gives no
+  project's work; organisation admins see that every project exists and get in only by taking it over, visibly
   ([spaces](projects/spaces.md)).
-- **People are members; agents are assigned.** Membership of a project decides who may start work there.
+- **A project holds tasks and work, and a role opens one or both.** Its tasks are the plan; its work is its conversations,
+  files, agents and runs. A Viewer sees the tasks and a Planner changes them; a Member has the work too
+  ([the four roles](projects/project.md#the-four-roles)).
+- **A plan crosses projects, and access doesn't follow it.** A task may sit under any task and be due for any milestone, in
+  any project. Neither lets anyone into anything ([planning](tasks/planning.md)).
+- **People are members; agents are assigned.** A person's role in a project decides whether they may start work there.
   Assigning an agent to a project only makes it available there. A team of people and agents joins a project as
   one member, written through to each of them ([teams](projects/teams.md)).
 - **An identity has a hero.** An organisation has a name and @handle, a picture and a cover, a vision and a
@@ -70,7 +76,13 @@ The ones every concept document leans on:
 | **Harness** | The vendor's program that actually drives the model: Claude Code or OpenCode |
 | **Runner** | Whom a run's container is for: a person, or the project itself for a task in a project. A task in a person's personal project runs as that person |
 | **Kernel agent** | `@kernel`, the built-in agent every organisation has; it is waiting on Home when setup finishes |
-| **Task type**, **column**, **task state** | A task has a type (Task, Bug, Epic…) and sits in one of that type's columns; each column sits in one of four task states: Backlog, To do, In progress, Done ([task](tasks/task.md)) |
+| **Tasks** and **work**, of a project | The two things a role may open. The **tasks** are the plan: tasks, comments, milestones, boards, sprints, the timeline and the roadmap. The **work** is everything else: conversations, files, knowledge, agents, runs and their results ([the four roles](projects/project.md#the-four-roles)) |
+| **Task type**, **status**, **task state** | A task has a type (Task, Bug, Epic…), which is a label, and one of that type's statuses; each status sits in one of four task states: Backlog, To do, In progress, Done. The code calls a status a *column* ([task](tasks/task.md#type-status-and-state)) |
+| **Parent**, **subtask** | A task may have one parent, any task in any project; it is then that task's subtask ([planning](tasks/planning.md#parent-and-subtasks)) |
+| **Milestone** | What a project aims for, with a date if it has one. Tasks of any project may be due for it ([planning](tasks/planning.md#milestones)) |
+| **Roadmap** | A view of whatever has a milestone, across projects or in one ([planning](tasks/planning.md#the-roadmap)) |
+| **Progress**, **at risk** | Worked out, never set: the tasks done of all beneath one; and a task not done that is due after its milestone's date ([planning](tasks/planning.md#progress-and-at-risk)) |
+| **Topic** | A comment on a task with its replies, resolved when it is settled ([comments](tasks/task.md#comments)) |
 | **Board** | A saved view of a project's tasks in columns; it holds no task ([board](tasks/board.md)) |
 | **Execution state** | What an agent is doing with a task now: Not started, Waiting, Running, Needs you, Failed or Finished. Set by the system from its runs; separate from the task state ([task](tasks/task.md)) |
 | **Start** | Work starts only by an explicit act: a person's Run or Run at…, an agent's Start in the Workroom, or an agent's tool ([how work starts](tasks/automation.md)) |
@@ -82,7 +94,7 @@ The ones every concept document leans on:
 | **Operation** | One piece of work a conversation commissioned: a brief to a worker, a task, or a call that outlived its turn. The work bar lists the live ones |
 | **Memory item** | A short record of what an agent learned, one person's, saved by an agent and held in hq, a Fact or a Rule, recalled by meaning ([memory](memory/memory.md)) |
 | **Knowledge**, **page**, **section** | What a place shares for everyone and every agent working there: pages (Markdown files with front matter) in sections (folders), searched by words and changed through one gate. Four **levels**: the platform guide (`platform:`), the organisation (`org:`), a project, and Your space (`personal:`) ([knowledge](knowledge/knowledge.md)) |
-| **Space** | A group of projects: a **team space** (Finance, General) or a person's own **person space**. Owns nothing, and a space role gives nothing inside a project ([spaces](projects/spaces.md)) |
+| **Space** | A group of projects: a **team space** (Finance, General) or a person's own **person space**. Owns nothing, and a space role gives no project's work ([spaces](projects/spaces.md)) |
 | **Your space** | A person's own space, opening on **Personal**, their default personal project. Any other personal project is a place of its own, like any project ([places](projects/places.md)) |
 | **Programme** | A group of projects; `Program` in the code |
 | **Asset** | A Library item: a skill, or an agent, board or team template. A signed or unsigned package with an identity (`publisher/name`), pinned to one version for the whole organisation ([the Library](library/library.md)) |
@@ -100,27 +112,30 @@ The ones every concept document leans on:
 
 ## Who may do what
 
-Whether someone may work is decided per project ([ADR-0102](../adr/adr-0102-viewer-is-a-project-role.md)): no
-organisation role grants or withholds work in a project.
+What someone may do is decided per project ([ADR-0102](../adr/adr-0102-viewer-is-a-project-role.md),
+[ADR-0231](../adr/adr-0231-a-project-role-opens-its-tasks-or-its-work.md)): no organisation role grants or withholds work in a
+project.
 
 | Role | Where it is set | What it allows |
 |---|---|---|
 | Organisation `ADMIN` | `UserSettings.role` | What is organisation-wide: people, agents, providers, model choices and billing profiles, Execution Sites, team spaces, products and programmes, moving projects between spaces, the facts of every project and taking one over, settings, the GitHub App and which places may use each GitHub account, and the platform tools that change the organisation |
 | Organisation `MEMBER` (the default) | `UserSettings.role` | Nothing organisation-wide; what they may do in a project is their role there |
-| Space `ADMIN` | `SpaceMember.role` | Manage that team space: its name, description, default site and people; create its projects. Nothing inside any project |
-| Space `MEMBER` | `SpaceMember.role` | See the space, its people and its projects open to the space, and join those. Nothing inside any project |
+| Space `ADMIN` | `SpaceMember.role` | Manage that team space: its name, description, default site and people; create its projects; see the tasks of those open to the space. No project's work |
+| Space `MEMBER` | `SpaceMember.role` | See the space, its people, and the tasks of its projects that are open to the space. No project's work |
 | Project `ADMIN` | `ProjectMember.role` | Everything a Member does, and administer that project: its people, agents, permissions, repositories, secrets and variables, and approving its workflows |
-| Project `MEMBER` | `ProjectMember.role` | Work in the project: talk to its agents, start, stop and change work, run its approved workflows, comment and approve |
-| Project `VIEWER` | `ProjectMember.role` | Read the project — everything a Member reads — and change nothing in it |
+| Project `MEMBER` | `ProjectMember.role` | Everything a Planner does, and the project's work: talk to its agents, read its files and runs, start, stop and change work, run its approved workflows, and approve |
+| Project `PLANNER` | `ProjectMember.role` | Everything a Viewer does, and add and change its tasks and milestones. None of its work |
+| Project `VIEWER` | `ProjectMember.role` | See its tasks and comment on them. None of its work |
 | Fleet admin | `User.fleetAdmin` | Sign in to the Fleet Console and look after the machines and sites: adding a site, maintenance, backups, moves. In HQ, see a site's figures, versions and logs. Apart from the organisation roles, and given only by a fleet admin or on HQ's machine ([the fleet](fleet/fleet.md)) |
 
 A team added to a project gives each of its people the team's project role there, unless they have a higher one
 of their own or through another team ([teams](projects/teams.md)).
 
-Joining a project open to you makes you its Member ([ADR-0099](../adr/adr-0099-an-open-project-is-open-to-join.md)); a
-project that wants newcomers read-only is private, with people added as Viewers. A run is bounded by the person it
-is for ([ADR-0101](../adr/adr-0101-a-run-is-bounded-by-the-person-it-is-for.md)), so nothing changes a project on a
-Viewer's behalf. A person's own Chat is theirs to do everything in.
+A project whose tasks are open to its space or to the organisation makes each of those people a Viewer of it, without adding
+them. Nobody joins a project by themselves: its admins add people
+([ADR-0232](../adr/adr-0232-an-open-project-shows-its-tasks-and-nobody-joins-by-themselves.md)). A run is bounded by the person it
+is for ([ADR-0101](../adr/adr-0101-a-run-is-bounded-by-the-person-it-is-for.md)), so no work is done on
+a Viewer's or a Planner's behalf. A person's own Chat is theirs to do everything in.
 
 **Where settings live.** Each setting has one owner. **Settings** is only the signed-in person's own — profile,
 appearance, conversations (waiting or interrupting, the primary agent), their own Claude subscription and which models
@@ -132,9 +147,8 @@ risk rules, what the sign-in page shows, and Infrastructure: what everything run
 storage, a link to the GitHub App, and diagnostics. The machines themselves are looked after in the
 **Fleet Console**, by fleet admins ([the fleet](fleet/fleet.md)).
 
-**Who sees a file.** A file in a project's storage is visible to every member of the project, Viewers
-included (anyone in the organisation may join an open project, but until they do they read none of its files),
-and to every agent run in that project, which mounts the whole of its `container/`. A file in a person's own storage is visible to that person and to their own runs there, and to nobody
+**Who sees a file.** A file in a project's storage is visible to the project's Members and Admins, never to its Viewers or Planners or to
+those its tasks are open to, and to every agent run in that project, which mounts the whole of its `container/`. A file in a person's own storage is visible to that person and to their own runs there, and to nobody
 else, administrators included. Nothing narrower exists inside a storage: to keep something from agents or
 from other people, keep it in your own storage or in a project they are not part of
 ([storage and workspaces](workspace/workspace.md#who-can-see-what)).
@@ -158,7 +172,9 @@ from other people, keep it in your own storage or in a project they are not part
 | How a file, folder, task or attachment is named in a message, and drawn there | [References, chips and embeds](file-sharing/references-and-chips.md) |
 | Repositories, GitHub accounts and which places can connect | [Git access](git/git-access.md) |
 | Using secrets: workflows, approval, the executor | [Workflows](workflows/workflows.md), [secrets and variables](workflows/secrets-and-variables.md) |
-| Tasks and boards | [Task](tasks/task.md), [board](tasks/board.md), [sub-tasks and delegation](tasks/subtask.md) |
+| Tasks and boards | [Task](tasks/task.md), [board](tasks/board.md), [subtasks and delegation](tasks/subtask.md) |
+| Planning one outcome across several projects: parents, milestones, the roadmap | [Planning across projects](tasks/planning.md) |
+| Who sees a project's tasks, and who has its work | [The four roles](projects/project.md#the-four-roles), and how hq holds it: [project access](../architecture/project-access.md) |
 | How work starts, and repeats on a schedule | [How work starts](tasks/automation.md), [routines](tasks/routines.md), [one task per agent per project](agents/task-execution-concurrency.md) |
 | Watching runs: the Workroom and the Runs history | [Runs and the Workroom](tasks/runs-and-workroom.md) |
 | A person's own tasks | [Personal projects](projects/personal-projects.md) |
@@ -198,7 +214,7 @@ from other people, keep it in your own storage or in a project they are not part
 | [`onboarding/`](onboarding/onboarding-flow.md) | Onboarding: every invited person joins the organisation |
 | [`setup/`](setup/setup-flow.md) | Setup: the first admin sets up a fresh HQ, once: the organisation, then models and voice, now or later |
 | [`skills/`](skills/skills.md) | Skills: where they live and which wins, [skills in files](skills/skills-in-files.md), [drafts, publishing and proposals](skills/drafts-and-proposals.md), how a turn receives them ([staging](skills/skills-merge.md)), [writing one](skills/authoring-skills.md) |
-| [`tasks/`](tasks/task.md) | Tasks, boards, delegation, [how work starts](tasks/automation.md), [routines](tasks/routines.md) and [runs and the Workroom](tasks/runs-and-workroom.md) |
+| [`tasks/`](tasks/task.md) | Tasks, [planning across projects](tasks/planning.md), boards, delegation, [how work starts](tasks/automation.md), [routines](tasks/routines.md) and [runs and the Workroom](tasks/runs-and-workroom.md) |
 | [`workforce/`](workforce/workforce-templates.md) | Workforce templates as a person meets them: why they exist, applying one, the bundled teams. The package is [library/workforce-templates.md](library/workforce-templates.md) |
 | [`workflows/`](workflows/workflows.md) | Workflows, their versions and approval, the executor; [secrets and variables](workflows/secrets-and-variables.md) |
 | [`workspace/`](workspace/workspace.md) | Storage and workspaces, commit authorship (not built) |

@@ -10,18 +10,18 @@ type SpaceRow = { id: string; name: string; kind: 'TEAM' | 'PERSON' }
 
 const people = (n: number) => `${n} ${n === 1 ? 'person' : 'people'}`
 
-/** Who gains or loses sight of it: named where the server names them, else counted (spaces spec S21). */
+/** How many start or stop seeing its tasks, and who, where the server names them (spaces spec S21, access.md A6a). */
 export function audienceLine(audience: MoveAudience, space: string, gains: boolean): string {
-  const who = audience.people && audience.people.length > 0 ? audience.people.map(p => p.name).join(', ') : people(audience.count)
-  if (audience.count === 0) return gains ? `Nobody in ${space} gains sight of it.` : `Nobody in ${space} loses sight of it.`
-  return gains ? `${who} in ${space} can now see it and join it.` : `${who} in ${space} no longer can.`
+  const names = audience.people?.length ? `: ${audience.people.map(p => p.name).join(', ')}` : ''
+  if (audience.count === 0) return gains ? `Nobody new in ${space} will see its tasks.` : `Nobody in ${space} stops seeing them.`
+  return gains ? `${people(audience.count)} in ${space} will see its tasks and can comment${names}.` : `${people(audience.count)} in ${space} will stop seeing it${names}.`
 }
 
 /** The preview's lines, in the order S21 lists them. */
 export function previewLines(p: ProjectMovePreview): string[] {
   const sight = p.openToTheSpace
     ? [audienceLine(p.gain, p.to.name, true), audienceLine(p.lose, p.from.name, false)]
-    : ['Nobody gains or loses sight of it: who sees it does not depend on its space.']
+    : ['Nobody starts or stops seeing it: who sees its tasks does not depend on its space.']
   return [
     ...sight,
     `Unchanged: its ${p.unchanged.join(', ')}.`,

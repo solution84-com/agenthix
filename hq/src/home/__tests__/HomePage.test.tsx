@@ -16,6 +16,7 @@ const data = vi.hoisted(() => ({
   runs: [] as unknown[],
   pins: [] as unknown[],
   cards: { cards: [] as unknown[], unanswered: [] },
+  projects: [{ id: 'p1', isMember: true, myRole: 'MEMBER' }] as unknown[] | undefined,
 }))
 
 vi.mock('wasp/client/operations', () => ({
@@ -44,6 +45,7 @@ vi.mock('wasp/client/operations', () => ({
     if (query === 'getMyRuns') return { data: data.runs }
     if (query === 'getPins') return { data: data.pins }
     if (query === 'getProjectCards') return { data: data.cards }
+    if (query === 'getProjects') return { data: data.projects }
     return { data: undefined }
   },
 }))
@@ -61,6 +63,7 @@ vi.mock('../../shared/layouts/AppShell', () => ({
 }))
 vi.mock('../../shared/components/AuthedAgentAvatar', () => ({ AuthedAgentAvatar: () => null }))
 
+import { projectLine } from '../components/HomePinned'
 import { HomePage } from '../pages/HomePage'
 
 function Where() {
@@ -166,6 +169,12 @@ describe('Home @SC-509', () => {
     const pinned = within(screen.getByRole('region', { name: 'Pinned projects' }))
     expect(pinned.getByText('1 needs you · 2 running')).toBeTruthy()
     expect(pinned.queryByText('Writer')).toBeNull()
+  })
+
+  it('says of a pinned project whose tasks alone are theirs how many are open, and no word of what an agent does (adr-0231)', () => {
+    expect(projectLine({ needsYouCount: 0, runningCount: 0, openCount: 6 }, false)).toBe('6 open')
+    expect(projectLine({ needsYouCount: 0, runningCount: 0, openCount: 0 }, false)).toBe('No open tasks')
+    expect(projectLine({ needsYouCount: 0, runningCount: 0, openCount: 6 })).toBe('All quiet')
   })
 
   it("asks for the signals up to the end of the person's day", () => {

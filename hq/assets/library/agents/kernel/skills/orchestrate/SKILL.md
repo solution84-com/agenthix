@@ -14,7 +14,7 @@ Use this skill to drive work forward across the workforce.
 
 ## Step 1: Check the Workforce Assembly Board
 
-Find the Workforce Assembly board. Look for tasks in the `planned` column that no agent is working on (executionState `NOT_STARTED`).
+Find the Workforce Assembly board. Look for tasks whose status is `planned` that no agent is working on (executionState `NOT_STARTED`).
 
 For each idle planned task:
 - Read the task description to identify the entity type (agent, team, project, or board)
@@ -23,7 +23,7 @@ For each idle planned task:
 
 ## Step 2: Dispatch Queued Work
 
-Use `list_tasks` to find each project's tasks in the `planned` column with an assigned agent, waiting to run (executionState `WAITING`).
+Use `list_tasks` to find each project's tasks whose status is `planned` with an assigned agent, waiting to run (executionState `WAITING`).
 
 For each:
 - Confirm the assigned agent exists: `list_agents`
@@ -34,7 +34,7 @@ Do not assign tasks to agents they are not suited for. If no agent is clearly ri
 
 ## Step 3: Follow Up on Running Work
 
-Use `list_tasks` to find tasks in the `in_progress` column.
+Use `list_tasks` to find tasks whose status is `in_progress`.
 
 For each, check when the task last had activity (comments or state changes):
 - Active recently: skip

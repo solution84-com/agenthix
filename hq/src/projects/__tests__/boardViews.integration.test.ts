@@ -47,7 +47,7 @@ describe('the deprecated board reads answer from saved views @SC-546', () => {
     await task('TODO')
     await task('BACKLOG')
     await task('TODO', { executionState: 'NEEDS_YOU' }, bug.id)
-    const bugs = await saveBoard({ projectId: project.id, name: 'Bugs', kind: 'TYPE', typeId: bug.id })
+    const bugs = await saveBoard({ projectId: project.id, name: 'Bugs', kind: 'TYPE', typeId: bug.id }, async () => true)
 
     const boards = await getProjectBoards({ projectId: project.id }, ctx(person))
     expect(boards.map(b => b.id)).toEqual([project.id, bugs.id])
@@ -86,20 +86,18 @@ describe('the timeline @SC-564', () => {
     await prisma.task.update({ where: { id: epic.id }, data: { milestoneId: milestone.id } })
 
     const timeline = await readTimeline(project.id, RANGE, readerOf(person.id), NOW)
-    const taskType = await prisma.taskType.findFirstOrThrow({ where: { projectId: project.id, kind: 'TASK' } })
-    expect(timeline.lanes.map(l => [l.name, l.backlogCount])).toEqual([['Task', 0], ['Epic', 0], ['Initiative', 0], ['Bug', 1]])
-    expect(timeline.lanes.map(l => l.id)).toEqual([taskType.id, epicType.id, expect.any(String), bug.id])
+    expect(timeline.lanes.map(l => [l.name, l.backlogCount])).toEqual([['Epic', 0], ['Bug', 1]])
+    expect(timeline.lanes.map(l => l.id)).toEqual([epicType.id, bug.id])
     expect(timeline.tasks.map(t => t.id).sort()).toEqual([planned.id, scheduled.id].sort())
     expect(timeline.tasks.find(t => t.id === planned.id)).toMatchObject({ laneId: bug.id, parent: { id: epic.id }, key: expect.stringMatching(/-\d+$/) })
-    // One with subtasks is drawn in the first lane holding one of them.
     expect(timeline.parents).toEqual([expect.objectContaining({
-      id: epic.id, laneId: bug.id, milestoneId: milestone.id, taskIds: [planned.id],
+      id: epic.id, laneId: epicType.id, milestoneId: milestone.id, taskIds: [planned.id],
       span: { start: new Date('2026-10-05T00:00:00Z'), finish: new Date('2026-10-07T00:00:00Z'), fromTasks: true },
     })])
     expect(timeline.milestones).toEqual([{ id: milestone.id, name: 'Live', date: new Date('2026-10-30T00:00:00Z'), taskIds: [epic.id] }])
   })
 
-  it('draws a task with subtasks by what is under it, whatever its type, and one with none in its own lane', async () => {
+  it('draws a task with subtasks by what is under it, whatever its type, each in its own type’s lane', async () => {
     const { person, project, bug, task } = await world()
     const dates = { planStart: new Date('2026-10-05'), planFinish: new Date('2026-10-07') }
     const epicType = await prisma.taskType.findFirstOrThrow({ where: { projectId: project.id, kind: 'EPIC' } })
@@ -112,11 +110,25 @@ describe('the timeline @SC-564', () => {
     expect(timeline.tasks.map(t => [t.id, t.laneId]).sort()).toEqual([[low.id, bug.id], [alone.id, epicType.id]].sort())
   })
 
-  it('puts the project\'s sprints in the first lane only', async () => {
+  it('has a lane for a type that ever had a task here, one elsewhere in time or archived among them, and for an archived type only what is drawn of it', async () => {
+    const { project, bug, task } = await world()
+    const of = (kind: 'TASK' | 'EPIC') => prisma.taskType.findFirstOrThrow({ where: { projectId: project.id, kind } })
+    const dates = { planStart: new Date('2026-10-05'), planFinish: new Date('2026-10-07') }
+    await task('TODO', { planStart: new Date('2028-01-05'), planFinish: new Date('2028-01-07') }, (await of('EPIC')).id)
+    await task('DONE', { archived: true }, (await of('TASK')).id)
+    const bugTask = await task('DONE', dates, bug.id)
+    await prisma.taskType.update({ where: { id: bug.id }, data: { archivedAt: new Date() } })
+    const lanes = async () => (await readTimeline(project.id, RANGE, readerOf(), NOW)).lanes.map(l => l.name)
+    expect(await lanes()).toEqual(['Task', 'Epic', 'Bug'])
+    await prisma.task.update({ where: { id: bugTask.id }, data: { planStart: null, planFinish: null } })
+    expect(await lanes()).toEqual(['Task', 'Epic'])
+  })
+
+  it('has the project\'s sprints once, over every lane', async () => {
     const { project } = await world()
     await prisma.sprint.create({ data: { projectId: project.id, number: 1, startDate: new Date('2026-10-05'), finishDate: new Date('2026-10-18') } })
     const timeline = await readTimeline(project.id, RANGE, readerOf(), NOW)
-    expect(timeline.lanes.map(l => l.sprints.length)).toEqual([1, 0, 0, 0])
+    expect(timeline.sprints.map(s => s.number)).toEqual([1])
   })
 
   it("reads the runs' slices from the site in one read, and says when the site could not be asked @SC-565", async () => {

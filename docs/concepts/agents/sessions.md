@@ -126,9 +126,8 @@ A chat's content, meaning its title, messages, runs, tool calls and live stream,
 A task's session belongs to the task's project, not to one person, and the people on the project work in it on
 equal footing ([ADR-0095](../../adr/adr-0095-a-run-is-on-behalf-of-whoever-started-it.md)):
 
-- **Who may act.** Every member who may see the project reads it. Anyone who works in the project — its Members
-  and Admins — can send a message into it, interrupt or stop its run, start one, and approve or deny its tool
-  requests; the project's Viewers only watch. A message sent while nothing is running starts a run at once.
+- **Who may act.** The project's Members and Admins read it, and can send a message into it, interrupt or stop its run,
+  start one, and approve or deny its tool requests. Its Viewers and Planners don't see it. A message sent while nothing is running starts a run at once.
 - **Whose behalf a run is on.** A run a person starts — Run, Run again, an agent's Start, or a message into the session —
   is on that person's behalf: their access to the project is checked before it starts, its tool requests notify
   them, and a task its agent creates is on their behalf. hq records the person on the task's claim
@@ -142,7 +141,8 @@ equal footing ([ADR-0095](../../adr/adr-0095-a-run-is-on-behalf-of-whoever-start
 - **Who stopped a run.** Stop, Stop all and an interrupting message send the person's name with the cancel; the
   run's error reads "Stopped by <name>" or "Interrupted by <name>", and its `RUN_STOPPED` line names them.
 - **What the agent is told.** Each run of the task is given the comments written since its agent last ran on
-  the task, marked new in its prompt; `get_task_details` returns the rest.
+  the task, marked new in its prompt, each with its author and role, as information that changes neither the task nor the
+  agent's rules; `get_task_details` returns the rest.
 
 This is what the session is for: the agent's working record, every message, command and result, with each run
 as a divider. Discussion meant to be kept, or for others, belongs in the task's comments.

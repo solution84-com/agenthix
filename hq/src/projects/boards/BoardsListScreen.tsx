@@ -7,21 +7,20 @@ import { TasksListHeading } from '@agenthix/ui/tasks'
 import { SavedBoardsList, type BoardMenuItem, type BoardRowData } from '@agenthix/ui/board'
 import { useAttention } from '../../shared/components/AttentionDialog'
 import { refusalText } from '../../shared/refusal'
-import { useMayWork } from '../../shared/hooks/useMayWork'
+import { useTaskRights } from '../../shared/hooks/useTaskRights'
 import { usePhoneActions } from '../../shared/layouts/phoneActions'
-import type { BoardListEntry } from '../boardListService'
+import type { ListedBoard } from '../boardListService'
 import type { BoardChoices } from '../boardChoices'
 import { DeleteBoardDialog, RenameBoardDialog } from './BoardDialogs'
-import { boardWhat, colsOf } from './boardViewModel'
-import { VIEWER_CANNOT_CHANGE } from './useBoardActions'
+import { boardWhat, colsOf, withParentChoice } from './boardViewModel'
 import type { BoardKey } from './useBoardsToolUrl'
 import type { ViewOverrides } from './boardViewModel'
 
 /** A board of the list as its row draws it: what it groups by and its filter in words. */
-export function boardRow(b: BoardListEntry, choices: BoardChoices | undefined): BoardRowData {
+export function boardRow(b: ListedBoard, choices: BoardChoices | undefined): BoardRowData {
   return {
     key: b.key, name: b.name, builtIn: b.builtIn, kind: b.kind, spread: b.spread, needsYouCount: b.needsYouCount, lastMovedAt: b.lastMovedAt,
-    what: boardWhat({ kind: b.kind, typeId: b.typeId, fieldId: b.fieldId, filter: b.filter }, { typeName: b.typeName, fieldName: b.fieldName }, choices),
+    what: boardWhat({ kind: b.kind, typeId: b.typeId, fieldId: b.fieldId, filter: b.filter }, { typeName: b.typeName, fieldName: b.fieldName }, withParentChoice(choices, b.filterParent)),
   }
 }
 
@@ -37,16 +36,15 @@ export function BoardsListScreen({ projectId, onOpen }: {
   const { data, refetch } = query
   const read = useBackgroundRead(query, { what: 'The boards' })
   const { data: choices } = useQuery(getBoardChoices, { projectId })
-  const mayWork = useMayWork(projectId)
+  const why = useTaskRights(projectId).whyNotPlan
   const attention = useAttention()
   const duplicateFn = useAction(duplicateBoardView)
   const deleteFn = useAction(deleteBoardView)
   const renameFn = useAction(updateBoardView)
-  const [renaming, setRenaming] = useState<BoardListEntry | null>(null)
-  const [deleting, setDeleting] = useState<BoardListEntry | null>(null)
+  const [renaming, setRenaming] = useState<ListedBoard | null>(null)
+  const [deleting, setDeleting] = useState<ListedBoard | null>(null)
   const [now] = useState(() => new Date())
-  const boards: BoardListEntry[] = data ?? []
-  const why = mayWork ? undefined : VIEWER_CANNOT_CHANGE
+  const boards: ListedBoard[] = data ?? []
   const onPhone = usePhoneActions([{ label: 'New board', onSelect: () => onOpen('new'), disabledWhy: why }])
 
   const attempt = (title: string, work: () => Promise<unknown>) => {
@@ -74,7 +72,7 @@ export function BoardsListScreen({ projectId, onOpen }: {
       <div className="[&>div]:px-6 max-sm:[&>div]:px-3">
         <TasksListHeading
           title="Boards" compact={onPhone} counts="Every board is a way of looking at the project's tasks"
-          action={<Button leadingIcon={<Plus size={16} aria-hidden />} disabled={!mayWork} title={why} onClick={() => onOpen('new')}>New board</Button>}
+          action={<Button leadingIcon={<Plus size={16} aria-hidden />} disabled={!!why} title={why} onClick={() => onOpen('new')}>New board</Button>}
         />
       </div>
       {read.nudge && !read.failedWithoutData && <div className="px-6">{read.nudge}</div>}

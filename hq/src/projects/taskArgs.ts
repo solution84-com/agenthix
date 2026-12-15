@@ -6,6 +6,7 @@
  */
 import { HttpError } from 'wasp/server'
 import { isTaskState, type CreateTaskArgs } from '@agenthix/core'
+import { isRunMarker } from './taskCommentLive'
 
 const PRIORITIES: readonly string[] = ['LOW', 'MEDIUM', 'HIGH']
 
@@ -47,7 +48,7 @@ export const APPROVAL_COMMENT_PREFIX = '__MANIFEST_APPROVAL__:'
 
 export function requireCommentContent(content: unknown): string {
   if (!isText(content)) refuse('A comment must be text')
-  if (content.trimStart().startsWith(APPROVAL_COMMENT_PREFIX)) refuse('A comment cannot begin with that marker: it is how hq records a tool request')
+  if (isRunMarker(content.trimStart())) refuse('A comment cannot begin with that marker: it is how hq records a tool request and its denial')
   return content
 }
 

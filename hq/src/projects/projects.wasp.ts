@@ -16,6 +16,7 @@ import { getOrgAdminProjectFacts, getProjectFacts } from "./orgAdminFacts" with 
 import { takeOverProject } from "./takeOver" with { type: "ref" };
 import { moveProject } from "./moveProject" with { type: "ref" };
 import { getProjectMovePreview } from "./moveProjectPreview" with { type: "ref" };
+import { getProjectAccessPreview } from "./accessPreview" with { type: "ref" };
 import { closeProject, reopenProject, getProjectClosing } from "./closeProject" with { type: "ref" };
 import { getProjectBoards } from "./boardOperations" with { type: "ref" };
 import { updateTaskPlan } from "./planOperations" with { type: "ref" };
@@ -75,6 +76,7 @@ export const projectsSpec: Spec = [
     query(getOrgAdminProjectFacts, { entities: ["Project", "ProjectMember", "Task", "Space"] }),
     query(getProjectFacts, { entities: ["Project", "ProjectMember", "Task", "Space"] }),
     action(takeOverProject, { entities: ["Project", "ProjectMember", "ProjectChange", "Notification"] }),
+    query(getProjectAccessPreview, { entities: ["Project", "ProjectMember", "SpaceMember", "Task", "User"] }),
     query(getProjectMovePreview, { entities: ["Project", "ProjectMember", "Space", "SpaceMember"] }),
     action(moveProject, { entities: ["Project", "ProjectMember", "ProjectChange", "Notification", "Space"] }),
     action(closeProject, { entities: ["Project", "ProjectMember", "ProjectChange", "Task", "Routine", "AgentSession"] }),

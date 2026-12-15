@@ -69,7 +69,7 @@ function menu(kind: ProjectPlaceKind) {
 }
 
 const PERSONAL_MENU = [
-  'Overview', 'Conversations', 'Tasks', 'Boards', 'Runs', 'Routines', 'Automation', 'Workflows', 'Skills',
+  'Overview', 'Conversations', 'Roadmap', 'Tasks', 'Boards', 'Runs', 'Routines', 'Automation', 'Workflows', 'Skills',
   'Files', 'Knowledge', 'Workspaces', 'Agents', 'Vault', 'Settings',
 ]
 
@@ -96,7 +96,7 @@ describe('the side menu of a project place @SC-2114 @SC-2118', () => {
     const groups = projectTools({ ...project('shared'), seesWork: false }, {
       isProjectAdmin: false, runs: undefined, filesCounts: {}, workflows: tool('workflows', 'Workflows'), skills: undefined, secrets: undefined, github: undefined,
     })
-    expect(groups.flatMap(g => g.tools.map(t => t.label))).toEqual(['Tasks', 'Boards', 'Sprints', 'Timeline'])
+    expect(groups.flatMap(g => g.tools.map(t => t.label))).toEqual(['Roadmap', 'Tasks', 'Boards', 'Sprints', 'Timeline'])
   })
 
   it('keeps the run controls under Agents at work in Your space only', () => {

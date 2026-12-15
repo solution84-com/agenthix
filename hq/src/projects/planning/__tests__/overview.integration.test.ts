@@ -25,7 +25,7 @@ async function world() {
 }
 const said = (o: Awaited<ReturnType<typeof getProjectOverview>>) => o.attention.map(r => [r.kind, r.task.title])
 
-describe('are we on track', () => {
+describe('are we on track @SC-2439', () => {
   it("shows up to three milestones, next first: the project's own whole, another's with its part; each with how many are at risk", async () => {
     const w = await world()
     const day = await w.milestone(w.bakery.id, 'Opening day'), delivery = await w.milestone(w.vans.id, 'First delivery', { date: new Date('2027-04-20') })
@@ -43,7 +43,7 @@ describe('are we on track', () => {
   })
 })
 
-describe('what needs someone', () => {
+describe('what needs someone @SC-2439', () => {
   it('says what waits for a person, why a run failed, what has no agent and what is held, in that order, before what is late or at risk', async () => {
     const w = await world()
     const day = await w.milestone(w.bakery.id, 'Opening day')
@@ -83,7 +83,7 @@ describe('what needs someone', () => {
   })
 })
 
-describe('what is happening now', () => {
+describe('what is happening now @SC-2439', () => {
   it('counts the tasks by state, and says what runs, by whom and since when; one its site holds is not running yet', async () => {
     const w = await world()
     const running = await w.work('Bake', 'RUN_ACTIVE', null, { runId: 'run-1', state: 'IN_PROGRESS' })
@@ -97,7 +97,7 @@ describe('what is happening now', () => {
   })
 })
 
-it("a Viewer, a Planner and someone its tasks are open to get what is late or at risk, and nothing of the work @AS3", async () => {
+it("a Viewer, a Planner and someone its tasks are open to get what is late or at risk, and nothing of the work @AS3 @SC-2440", async () => {
   const w = await world()
   await w.work('It failed', 'RUN_FAILED', 'Private reason')
   await w.work('Asks, and is late', 'RUN_BLOCKED', MANIFEST_BLOCKED_REASON, { planFinish: new Date('2027-04-01') })

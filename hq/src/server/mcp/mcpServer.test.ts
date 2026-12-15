@@ -74,3 +74,11 @@ describe("people's own clients are shown every tool @SC-2178", () => {
     }
   })
 })
+
+describe('an argument the tools no longer take', () => {
+  it("is refused by name, though the tool is handed only what its schema knows", async () => {
+    const server = createMcpServer({ caller: connectionCaller(), sent: [{ projectId: 'WEB', epicId: 'WEB-1' }] })
+    const tools = (server as unknown as { _registeredTools: Record<string, { handler: (args: unknown) => Promise<unknown> }> })._registeredTools
+    expect(await tools['list_tasks']!.handler({ projectId: 'WEB' })).toEqual({ isError: true, content: [{ type: 'text', text: 'Name the parent as `parent`. Nothing was changed.' }] })
+  })
+})

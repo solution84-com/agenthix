@@ -51,6 +51,14 @@ function open(place: CardPlace | null = null, start = '/start') {
 }
 
 describe('the profile card @SC-584', () => {
+  it("in a project whose tasks alone are the reader's, says who it is and not what it does, and starts in their own space (adr-0231)", () => {
+    const card = open({ kind: 'tasks' })
+    expect(card.textContent).toContain('Builds the site · @frontend-dev')
+    expect(card.textContent).not.toMatch(/Running|Idle|Generate the sitemap|project/)
+    fireEvent.click(screen.getByRole('button', { name: 'New conversation' }))
+    expect(screen.getByText("opened Chat's message box")).toBeTruthy()
+  })
+
   it('opens from the agent’s name and shows who it is, what it is doing, its projects and its model', () => {
     const card = open()
     expect(card.textContent).toContain('Builds the site · @frontend-dev')

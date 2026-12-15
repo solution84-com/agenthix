@@ -6,12 +6,12 @@ import { render, screen, cleanup } from '@testing-library/react'
 
 const q = vi.hoisted(() => ({ person: {} as Record<string, unknown> }))
 vi.mock('wasp/client/operations', () => ({
-  getProjectPerson: 'getProjectPerson', getProjectTeams: 'getProjectTeams', setProjectMemberRole: 'setProjectMemberRole',
+  getProjectPerson: 'getProjectPerson', getProjectTeams: 'getProjectTeams', setProjectMemberRole: 'setProjectMemberRole', takeOverProject: 'takeOverProject',
   useQuery: (op: string) => (op === 'getProjectPerson' ? q.person : { data: undefined }),
   useAction: () => vi.fn(),
 }))
-vi.mock('react-router', () => ({ useNavigate: () => vi.fn() }))
-vi.mock('@agenthix/ui/people', () => ({ ProjectPersonView: () => <div>the person's page</div>, isLastAdmin: () => false }))
+vi.mock('react-router', () => ({ useNavigate: () => vi.fn(), Link: () => null }))
+vi.mock('@agenthix/ui/people', () => ({ ProjectPersonView: () => <div>the person's page</div>, isLastAdmin: () => false, PROJECT_ROLE_CHOICES: [] }))
 vi.mock('../../../../people/AuthedPersonAvatar', () => ({ personAvatarOf: () => null }))
 vi.mock('../../../../people/PersonProfileCard', () => ({ PersonProfileTrigger: () => null }))
 vi.mock('../../../../people/orgPeoplePaths', () => ({ orgPeoplePath: () => '/' }))

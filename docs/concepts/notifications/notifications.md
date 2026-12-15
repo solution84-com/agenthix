@@ -23,18 +23,24 @@ stateDiagram-v2
 | Kind (`type`) | Raised when | Who gets it |
 |---|---|---|
 | `tool_approval` | A run asks for a tool or command it was not allowed | The person the run is on behalf of: whoever started it, or the task's person for a run nobody started ([ADR-0095](../../adr/adr-0095-a-run-is-on-behalf-of-whoever-started-it.md)) |
-| `task_waiting` | A run stopped at its time or turn limit, and its task now needs a person | The person the task is done on behalf of, once while an unread one for the task stands |
+| `task_waiting` | A run stopped at its time or turn limit, or a start is held until a member reads what the task says now ([how work starts](../tasks/automation.md#words-a-member-has-read)), and the task now needs a person | The person the task is done on behalf of, once while an unread one for the task stands |
 | `credential_health` | A site reports that a model credential has expired or is missing | Every admin, once per site, agent and state per day |
 | `provider_not_working` | A provider's state is not *works* (key refused, out of credit, not answering, disconnected) | Every organisation admin, one per provider, persistent and not dismissible; it clears itself when the provider works again or is replaced or removed ([providers](../providers/providers.md#a-providers-state)) |
 | `provider_changed` | A provider is added, its key replaced, renamed, removed or revoked | Every organisation admin, so a change one makes is seen by the others |
 | `scheduled_change` | A change to hq's machine or to a site is booked, moved, about to start, started, cancelled, failed or missed (maintenance: [host management](../../architecture/host-management.md#maintenance-changes-now-or-at-a-set-time)) | Every active member for a change to hq; for a change to a site, the active members of the projects on it. One per change and per new time or outcome, with the projects the person has there and the time in their own time zone; dismissible, and a person who put the last one away still hears of the next. It clears when the change completes or is replaced |
 | `conversation_approval` | Work in a [conversation](../conversations/conversations.md) asks for the person's okay | The conversation's reader (in a task's thread, everyone who has spoken in it and the person the task is for), linked to the conversation, with the request's own line. It clears once the request is answered or stopped |
 | `conversation_result` | Work a conversation started has ended | The same people, with the first line of the agent's reply that presents it (or the result's own line when no reply can run). It is history from the start |
+| `task_mention` | Someone names the person with `@` in a [comment on a task](../tasks/task.md#comments) | Whoever is named, once for each comment, linked to the comment. It asks for nothing, so it is history from the start, and the bell doesn't count it |
 | Anything else | — | Never needs the person; it is history from the start |
 
 `tool_approval`, `task_waiting`, `credential_health` and `conversation_approval` ask the person to act — approve, open the task, renew access. Nobody is notified
 when the person has been removed, or when a task is blocked because its person lost access. Failing to notify
 never fails what raised it: the request or the blocked task stands either way.
+
+**A notification is read through what it names.** Each time a person's list is read or counted, hq asks whether they may still
+see what it is about, as it stands now: the task's work, the conversation, the comment. Someone who loses a role in a
+project loses the notification's text with it, and has it back if they are given the role again; nothing is deleted
+(`hq/src/notifications/readable.ts`).
 
 ## Persistent notifications
 

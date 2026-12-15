@@ -56,7 +56,7 @@ export function TaskBar({ task, view, now, slices, trackRef, onChangePlan, onCha
   const planTitle = [
     task.title,
     plan.planStart ? `Plan ${formatDay(plan.planStart)}${plan.planFinish ? ` to ${formatDay(plan.planFinish)}` : ''}` : null,
-    derived ? 'Spans its tasks' : null,
+    derived ? 'Spans its subtasks' : null,
   ].filter(Boolean).join(' · ')
 
   return (

@@ -36,7 +36,6 @@ export function GroupProjects({ kind, groupId }: { kind: GroupKind; groupId: str
             name: project.name,
             description: project.description,
             counts: cardCounts(lineOf.get(project.id), project.isMember),
-            notJoined: project.isMember === false,
           }}
         />
       ))}

@@ -1,5 +1,5 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { buildRows } from './rows'
+import { buildRows, rowKey } from './rows'
 import {
   chartView, dayAtScroll, DAY_MS, formatDay, LABEL_PX, ms, percentAt, PX_PER_DAY, scrollToDay, STEP_DAYS, todayUtc, trackPx,
   type TimelineView,
@@ -16,8 +16,8 @@ import { Nudge } from '../attention/Nudge'
 /** Below this width the timeline is an agenda. */
 export const AGENDA_BELOW_PX = 640
 
-// One shared set, so a timeline with no lane choice does not rebuild its rows on every render.
-const NO_HIDDEN_LANES: ReadonlySet<string> = new Set<string>()
+// One shared set, so a timeline with nothing chosen does not rebuild its rows on every render.
+const NONE: ReadonlySet<string> = new Set<string>()
 
 export interface TimelineProps {
   scale: TimelineScale
@@ -60,7 +60,7 @@ function Header({ view }: { view: TimelineView }) {
   return (
     <div className="border-b border-border bg-surface-1">
       <div className="flex">
-        <div className="sticky left-0 z-10 w-44 shrink-0 bg-surface-1" />
+        <div className="sticky left-0 z-10 w-56 shrink-0 bg-surface-1" />
         <div className="relative h-5 flex-1">
           {view.groups.map(g => (
             <span
@@ -73,7 +73,7 @@ function Header({ view }: { view: TimelineView }) {
         </div>
       </div>
       <div className="flex">
-        <div className="sticky left-0 z-10 w-44 shrink-0 bg-surface-1" />
+        <div className="sticky left-0 z-10 w-56 shrink-0 bg-surface-1" />
         <div className="relative h-6 flex-1">
           {view.columns.map(c => (
             <span
@@ -98,6 +98,7 @@ export function Timeline(props: TimelineProps) {
   const [wrapRef, width] = useWidth()
   const noticeDialog = useAttentionWhen(props.notice, { kind: 'alert', title: 'The plan was not changed' })
   const [folded, setFolded] = useState<ReadonlySet<string>>(new Set())
+  const [toggled, setToggled] = useState<{ show: TimelineShow; ids: ReadonlySet<string> }>({ show, ids: new Set() })
   const [leftDay, setLeftDay] = useState<number | null>(null)
   const trackRef = useRef<HTMLDivElement>(null)
   const scrollerRef = useRef<HTMLDivElement>(null)
@@ -110,10 +111,12 @@ export function Timeline(props: TimelineProps) {
     () => chartView(scale, knownFrom !== null && knownTo !== null ? { from: knownFrom, to: knownTo } : null, today, width ?? 960),
     [scale, knownFrom, knownTo, today, width],
   )
-  const hidden = hiddenLaneIds ?? NO_HIDDEN_LANES
+  const hidden = hiddenLaneIds ?? NONE
+  // What was opened or closed is this Show's: another starts as it opens.
+  const toggledHere = toggled.show === show ? toggled.ids : NONE
   const rows = useMemo(
-    () => (data ? buildRows(data, { show, hiddenLaneIds: hidden, foldedLaneIds: folded, laneHeaders: !!props.chooseLanes }) : []),
-    [data, show, hidden, folded, props.chooseLanes],
+    () => (data ? buildRows(data, { show, hiddenLaneIds: hidden, foldedLaneIds: folded, toggledParentIds: toggledHere, laneHeaders: !!props.chooseLanes }) : []),
+    [data, show, hidden, folded, toggledHere, props.chooseLanes],
   )
   const agenda = layout === 'agenda' || (layout === 'auto' && width !== null && width > 0 && width < AGENDA_BELOW_PX)
   const toggleLane = useCallback((id: string) => setFolded(prev => {
@@ -121,6 +124,11 @@ export function Timeline(props: TimelineProps) {
     if (!next.delete(id)) next.add(id)
     return next
   }), [])
+  const toggleParent = useCallback((id: string) => setToggled((prev) => {
+    const ids = new Set(prev.show === show ? prev.ids : [])
+    if (!ids.delete(id)) ids.add(id)
+    return { show, ids }
+  }), [show])
   const todayPercent = percentAt(view, today + 12 * 60 * 60 * 1000)
   const hasData = !!data
 
@@ -180,7 +188,7 @@ export function Timeline(props: TimelineProps) {
       ) : (
         <div ref={scrollerRef} className="overflow-x-auto" onScroll={onScroll} data-testid="timeline-scroller">
           <div className="relative border-y border-border" style={{ width: LABEL_PX + trackPx(view) }}>
-            <div className="pointer-events-none absolute inset-y-0 left-44 right-0 z-0" ref={trackRef} data-testid="timeline-track" aria-hidden>
+            <div className="pointer-events-none absolute inset-y-0 left-56 right-0 z-0" ref={trackRef} data-testid="timeline-track" aria-hidden>
               {view.columns.map(c => (
                 <span key={c.start} className={`absolute inset-y-0 border-l border-border-subtle ${c.weekend ? 'bg-surface-2/60' : ''}`}
                   style={{ left: `${percentAt(view, c.start)}%`, width: `${percentAt(view, c.end) - percentAt(view, c.start)}%` }} />
@@ -191,11 +199,11 @@ export function Timeline(props: TimelineProps) {
             </div>
             <Header view={view} />
             <div className="relative z-[1]">
-              {rows.map((row, i) => (
+              {rows.map(row => (
                 <TimelineRowView
-                  key={`${row.kind}-${i}`} row={row} data={data} view={view} now={now.getTime()} trackRef={trackRef}
+                  key={rowKey(row)} row={row} data={data} view={view} now={now.getTime()} trackRef={trackRef}
                   onChangePlan={props.onChangePlan} onChangeStartTime={props.onChangeStartTime} onOpen={props.onOpenTask}
-                  onToggleLane={toggleLane}
+                  onToggleLane={toggleLane} onToggleParent={toggleParent}
                 />
               ))}
             </div>

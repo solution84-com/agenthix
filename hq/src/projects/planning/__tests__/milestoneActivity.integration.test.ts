@@ -31,7 +31,7 @@ async function world() {
   return { ...w, day, read, put }
 }
 
-describe("a milestone's Activity", () => {
+describe("a milestone's Activity @SC-2429", () => {
   it('has each change of it, by whom, with what its name and date were and became; a change to the same is none', async () => {
     const w = await world()
     await updateMilestone({ milestoneId: w.day.id, name: 'Grand opening', date: '2027-05-08', description: 'The whole street' }, ctx(w.owner))

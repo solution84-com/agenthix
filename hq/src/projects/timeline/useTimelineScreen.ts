@@ -6,7 +6,7 @@ import {
 } from '@agenthix/ui/timeline'
 import { useBackgroundRead } from '@agenthix/ui/attention'
 import { useNow } from '../pages/useNow'
-import { useMayWork } from '../../shared/hooks/useMayWork'
+import { useTaskRights } from '../../shared/hooks/useTaskRights'
 import { pressFailureWords } from '../../shared/failureWords'
 
 /** How often the timeline is read again, so a run's slice grows while the person watches. */
@@ -18,7 +18,7 @@ const failure = (e: unknown) => pressFailureWords(e, 'That did not work')
  * The timeline's state and reads for one project: the scale,
  * what is shown, the timeline read across everything known, and
  * the two changes a drag can make — the plan, and the start time. Nothing else
- * moves from here (adr-0098).
+ * moves from here (adr-0098). Who plans drags a plan; a start time is the work's.
  */
 export function useTimelineScreen({ projectId, initialScale }: {
   projectId: string
@@ -28,7 +28,7 @@ export function useTimelineScreen({ projectId, initialScale }: {
   const [scale, setScaleState] = useState<TimelineScale>(initialScale)
   const [showChoice, setShowChoice] = useState<TimelineShow | null>(null)
   const [notice, setNotice] = useState('')
-  const canStart = useMayWork(projectId)
+  const { whyNotPlan, whyNotWork } = useTaskRights(projectId)
   const planFn = useAction(updateTaskPlan)
   const startFn = useAction(setTaskSchedule)
 
@@ -49,11 +49,13 @@ export function useTimelineScreen({ projectId, initialScale }: {
     notice,
     onScale: (next: TimelineScale) => { setScaleState(next); setShowChoice(null) },
     onShow: setShowChoice,
-    onChangePlan: async (task: TimelineTaskData, change: PlanChange) => {
-      setNotice('')
-      try { await planFn({ taskId: task.id, ...change }) } catch (e) { setNotice(failure(e)) }
-    },
-    onChangeStartTime: canStart
+    onChangePlan: !whyNotPlan
+      ? async (task: TimelineTaskData, change: PlanChange) => {
+        setNotice('')
+        try { await planFn({ taskId: task.id, ...change }) } catch (e) { setNotice(failure(e)) }
+      }
+      : undefined,
+    onChangeStartTime: !whyNotWork
       ? async (task: TimelineTaskData, at: Date) => {
         setNotice('')
         try { await startFn({ taskId: task.id, at: at.toISOString() }) } catch (e) { setNotice(failure(e)) }

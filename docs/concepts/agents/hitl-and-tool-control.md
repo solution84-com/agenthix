@@ -49,7 +49,7 @@ organisation saved applies, and its run's capability names no tool Never but the
 list leaves out. **Permissions are what an agent may attempt, not authority.** Every platform tool is bounded
 by the person the run is for ([ADR-0101](../../adr/adr-0101-a-run-is-bounded-by-the-person-it-is-for.md)): hq checks each call against that person's
 current organisation role for what is organisation-wide and their role in the project for the rest, as the
-browser does when they act themselves, so a chat by a project's Viewer cannot delete a task through its agent,
+browser does when they act themselves, so a chat by a project's Viewer cannot change a task through its agent,
 bypassed or not ([ADR-0102](../../adr/adr-0102-viewer-is-a-project-role.md)). A run in
 a project is refused every tool that acts on the whole organisation, and a run on behalf of no one is refused
 everything that needs a person (`hq/src/server/controlplane/authorize.ts`).
@@ -160,7 +160,7 @@ A run that asked for approval and also reached its time or turn limit keeps both
 **Who is asked.** Every task run is done on behalf of a person ([ADR-0089](../../adr/adr-0089-every-task-runs-on-behalf-of-a-person.md)),
 and that person gets the notification, so a request raised by a run no one is watching still reaches someone
 answerable for it. Anyone who could decide a request before still can: a Member or Admin of the task's
-project; its Viewers cannot. If that person loses access to the project, the task is blocked until a project admin
+project; its Viewers and Planners cannot, and don't see the request. If that person loses access to the project, the task is blocked until a project admin
 assigns someone else; it is never routed to another person on its own.
 
 The rest of the run states are in [task-execution-concurrency.md](./task-execution-concurrency.md).

@@ -50,7 +50,7 @@ describe('ProjectPeopleList @SC-597', () => {
     expect(dana.textContent).toBe('Dana Weber· Member')
     expect(screen.getByText('Needs Dana')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Open Avery Chen' }).textContent).toContain('· Admin · you')
-    expect(screen.getByText('Open project · 2 people')).toBeTruthy()
+    expect(screen.getByText('Everyone in the organisation sees its tasks · 2 people')).toBeTruthy()
   })
 
   it('shows a project Viewer as "Dana · Viewer" (adr-0102)', () => {
@@ -104,14 +104,14 @@ describe('ProjectPersonView @SC-598', () => {
 
   it('changes no role and removes no one who is here only through a team, and says where to change it @SC-674', () => {
     view(detail(), { teams: { names: ['Marketing'], direct: false, ownRole: null } })
-    expect(screen.queryByLabelText("Dana Weber's role in this project")).toBeNull()
+    expect(screen.queryByRole('button', { name: /role in this project/ })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Remove from this project' })).toBeNull()
     expect(screen.getByText('Marketing — change it in the team')).toBeTruthy()
   })
 
   it('keeps the role select and Remove for someone also added in person, showing the role they hold themselves', () => {
     view(detail(), { teams: { names: ['Marketing'], direct: true, ownRole: 'VIEWER' } })
-    expect((screen.getByLabelText("Dana Weber's role in this project") as HTMLSelectElement).value).toBe('VIEWER')
+    expect(screen.getByRole('button', { name: "Dana Weber's role in this project: Viewer" })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Remove from this project' })).toBeTruthy()
     expect(screen.getByText('Marketing — the higher role applies')).toBeTruthy()
   })
@@ -127,7 +127,7 @@ describe('ProjectPersonView @SC-598', () => {
     expect(screen.getByRole('button', { name: 'WEB-27' })).toBeTruthy()
     expect(screen.getByText("Tasks on Dana Weber's behalf")).toBeTruthy()
     expect(screen.getByText('To do 2 · In progress 1 · Done 9')).toBeTruthy()
-    expect((screen.getByLabelText("Dana Weber's role in this project") as HTMLSelectElement).value).toBe('MEMBER')
+    expect(screen.getByRole('button', { name: "Dana Weber's role in this project: Member" })).toBeTruthy()
     expect(screen.getByText(/Member · since/)).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Manage in Organisation ›' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Remove from this project' })).toBeTruthy()
@@ -142,27 +142,39 @@ describe('ProjectPersonView @SC-598', () => {
 
   it('shows no controls to someone who may not manage, and no Manage link to those who are not org admins', () => {
     view(detail({ canManage: false, viewerIsOrgAdmin: false }))
-    expect(screen.queryByRole('combobox')).toBeNull()
+    expect(screen.queryByRole('button', { name: /role in this project/ })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Remove from this project' })).toBeNull()
     expect(screen.queryByRole('button', { name: /Manage in Organisation/ })).toBeNull()
   })
 
   it('withholds role, remove and leave from the only admin, and says why', () => {
     view(detail({ role: 'ADMIN', canManage: true }), { lastAdmin: true })
-    expect(screen.queryByRole('combobox')).toBeNull()
+    expect(screen.queryByRole('button', { name: /role in this project/ })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Remove from this project' })).toBeNull()
     expect(screen.getByText(/only admin/)).toBeTruthy()
   })
 
-  it('offers Member, Viewer and Admin, and changes the role from the select (adr-0102)', () => {
+  it('offers the four roles, each saying what it allows, and changes to the one chosen (adr-0231)', () => {
     const setRole = vi.fn()
     view(detail(), { onSetRole: setRole })
-    const select = screen.getByLabelText("Dana Weber's role in this project") as HTMLSelectElement
-    expect(Array.from(select.options).map(o => o.text)).toEqual(['Member', 'Viewer', 'Admin'])
-    fireEvent.change(select, { target: { value: 'VIEWER' } })
-    expect(setRole).toHaveBeenCalledWith('VIEWER')
-    fireEvent.change(screen.getByLabelText("Dana Weber's role in this project"), { target: { value: 'ADMIN' } })
-    expect(setRole).toHaveBeenCalledWith('ADMIN')
+    const button = screen.getByRole('button', { name: "Dana Weber's role in this project: Member" })
+    fireEvent.click(button)
+    expect(screen.getAllByRole('menuitemradio').map(r => r.textContent)).toEqual([
+      'ViewerSees tasks and comments on them', "PlannerAdds and changes tasks, but can't see the work", 'MemberPlans and does the work, with agents', 'AdminEverything, and manages people and settings',
+    ])
+    fireEvent.click(screen.getByRole('menuitemradio', { name: /^Planner/ }))
+    expect(setRole).toHaveBeenCalledWith('PLANNER')
+    expect(screen.queryByRole('menu')).toBeNull()
+  })
+
+  it('greys every role above their own for yourself, and says how you would get one (adr-0232)', () => {
+    const setRole = vi.fn()
+    view(detail({ isMe: true, role: 'PLANNER' }), { onSetRole: setRole, ownRoleNote: 'Another of its admins gives you a higher role.' })
+    fireEvent.click(screen.getByRole('button', { name: /role in this project: Planner/ }))
+    expect(screen.getAllByRole('menuitemradio').map(r => (r as HTMLButtonElement).disabled)).toEqual([false, false, true, true])
+    expect(screen.getByText('Another of its admins gives you a higher role.')).toBeTruthy()
+    fireEvent.click(screen.getByRole('menuitemradio', { name: /^Admin/ }))
+    expect(setRole).not.toHaveBeenCalled()
   })
 })
 
@@ -195,12 +207,12 @@ describe('AddPeopleView @SC-599', () => {
     expect(screen.queryByText('Mira Costa')).toBeNull()
   })
 
-  it('adds as the chosen role, offered as Member · Viewer · Admin', () => {
+  it('adds as the chosen role, of the four with what each allows', () => {
     const add = vi.fn()
     const role = vi.fn()
     view({ onAdd: add, onRoleChange: role })
-    expect(screen.getAllByRole('radio').map(r => r.textContent)).toEqual(['Member', 'Viewer', 'Admin'])
-    fireEvent.click(screen.getByRole('radio', { name: 'Admin' }))
+    expect(screen.getAllByRole('radio')).toHaveLength(4)
+    fireEvent.click(screen.getByRole('radio', { name: /^Admin/ }))
     expect(role).toHaveBeenCalledWith('ADMIN')
     fireEvent.click(screen.getByRole('button', { name: 'Add Mira Costa' }))
     expect(add).toHaveBeenCalledWith('u2')
@@ -257,37 +269,23 @@ describe('RemovePersonView @SC-598', () => {
 describe('ProjectOverviewView @SC-592', () => {
   const preview = (over: Partial<ProjectPreviewData> = {}): ProjectPreviewData => ({
     project: {
-      id: 'p1', key: 'WEB', name: 'Website Redesign', description: 'The new marketing site', accessLevel: 'OPEN',
-      startedAt: '2026-09-02T08:00:00Z', product: { id: 'x', name: 'Marketing', slug: 'marketing' }, site: { id: 's', label: 'Studio site' }, lead: AVERY, defaultAgentId: null,
+      id: 'p1', key: 'WEB', name: 'Website Redesign', description: 'The new marketing site',
+      lead: AVERY, defaultAgentId: null,
     },
-    isMember: false, canJoin: true, people: [AVERY, DANA],
+    people: [AVERY, DANA],
     agents: [{ id: 'a1', name: 'Frontend dev', handle: 'fe', role: null, avatarUrl: null }],
-    taskCount: 20, openTaskCount: 12, runningCount: 2, doneCount: 8, boardCount: 1, lastRunAt: '2026-10-08T11:50:00Z', ...over,
+    ...over,
   })
-  const view = (p: ProjectPreviewData, join = noop) => render(
-    <ProjectOverviewView preview={p} now={NOW} renderPersonAvatar={avatar} renderAgentAvatar={avatar} joining={false} onJoin={join} />,
+  const view = (p: ProjectPreviewData) => render(
+    <ProjectOverviewView preview={p} renderPersonAvatar={avatar} renderAgentAvatar={avatar} body={null} />,
   )
 
-  it('shows what the project is and how busy it is, without its work', () => {
+  it('shows what the project is, who is in it and its agents', () => {
     view(preview())
     expect(screen.getByRole('heading', { name: 'Website Redesign' })).toBeTruthy()
     expect(screen.getByText('Avery Chen and Dana Weber')).toBeTruthy()
     expect(screen.getByText('Frontend dev')).toBeTruthy()
-    expect(screen.getByTestId('work-counts').textContent).toContain('12open tasks')
-    expect(screen.getByText('Last run 10 min ago')).toBeTruthy()
-    expect(screen.queryByRole('textbox')).toBeNull()
-  })
-
-  it('joins from the button', () => {
-    const join = vi.fn()
-    view(preview(), join)
-    fireEvent.click(screen.getByRole('button', { name: 'Join project' }))
-    expect(join).toHaveBeenCalledOnce()
-  })
-
-  it('offers no Join where the project cannot be joined', () => {
-    view(preview({ canJoin: false }))
-    expect(screen.getByRole('button', { name: 'Join project' }).getAttribute('aria-disabled')).toBe('true')
+    expect(screen.queryByRole('button', { name: /join/i })).toBeNull()
   })
 })
 

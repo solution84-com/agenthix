@@ -8,7 +8,8 @@ import {
   BoardChip, BoardHeader, BoardMenuItems, BoardToolbar, ManualOrderNote, PhoneBoardToolbar, PhoneColumns, ViewChangedControls,
   ViewColumns, useElementWidth, type ViewCardData, type ViewColumnData,
 } from '@agenthix/ui/board'
-import { useMayWork } from '../../shared/hooks/useMayWork'
+import { useTaskRights } from '../../shared/hooks/useTaskRights'
+import { ParentSearch, parentChoices } from '../planning/components/pickers/ParentSearch'
 import { usePhoneActions } from '../../shared/layouts/phoneActions'
 import { usePlaceCrumb, usePlaceOwnTalk } from '../../places/placeCrumb'
 import { useDock } from '../../dock/DockContext'
@@ -16,7 +17,7 @@ import { columnsMenu, filterControls } from './boardControls'
 import { cardMenu } from './boardCardMenu'
 import { emptyWords, finishingColumn, slotWords, viewColumns } from './boardCards'
 import { boardHeaderButtons, boardPhoneActions, useBoardActions } from './useBoardActions'
-import { columnsLabel, countsLine, overridesFor, type ViewOverrides, type ViewSpec } from './boardViewModel'
+import { columnsLabel, countsLine, overridesFor, withParentChoice, type ViewOverrides, type ViewSpec } from './boardViewModel'
 import { useBoardScreen } from './useBoardScreen'
 import { useBoardStartAll } from './useBoardStartAll'
 import type { BoardKey } from './useBoardsToolUrl'
@@ -28,7 +29,8 @@ import { useRecordOpen } from '../../navigation/useRecordOpen'
 const PHONE_WIDTH = 640
 const NOT_DRAGGED = 'Cards here move by themselves, as their runs do.'
 
-export interface BoardScreenProject { id: string; key: string; name: string }
+/** `seesWork`: false for someone who has its tasks and nothing of its work. */
+export interface BoardScreenProject { id: string; key: string; name: string; seesWork?: boolean }
 
 /**
  * One board (B1–B6, D3, D14, D18, N2): its header, Columns and filters, and its columns of cards in rank order, or on a
@@ -47,13 +49,16 @@ export function BoardScreen({ project, board, overrides, onBack, onBoard, onView
 }) {
   const navigate = useNavigate()
   const dock = useDock()
-  const mayWork = useMayWork(project.id)
+  const { whyNotPlan, whyNotWork } = useTaskRights(project.id)
+  const seesWork = project.seesWork !== false
   const s = useBoardScreen({ projectId: project.id, board, overrides })
   const { ref: widthRef, width } = useElementWidth<HTMLDivElement>(1200)
   const phone = width < PHONE_WIDTH
   const [search, setSearch] = useState('')
   const [unfolded, setUnfolded] = useState<Set<string>>(new Set())
   const [phoneColumn, setPhoneColumn] = useState<string | null>(null)
+  // The parent just searched for, named until the board is read with it.
+  const [picked, setPicked] = useState<{ id: string; key: string; name: string } | null>(null)
   const [held, setHeld] = useState<ViewCardData | null>(null)
   const title = board === 'new' ? 'New board · not saved' : s.base?.saved?.name ?? (board === 'execution' ? 'Execution' : 'Task state')
   usePlaceCrumb(hidden ? null : title)
@@ -74,11 +79,11 @@ export function BoardScreen({ project, board, overrides, onBack, onBoard, onView
   }, [actions.local, s.read, search])
 
   const backgroundRead = useBackgroundRead(s.background, { what: 'The board', pollMs: 15_000 })
-  const talk = dock ? () => dock.startNew({ kind: 'project', key: project.key }, null) : null
-  const startAll = useBoardStartAll({ projectId: project.id, projectName: project.name, mayWork, onStarted: () => void s.refetch() })
+  const talk = dock && seesWork ? () => dock.startNew({ kind: 'project', key: project.key }, null) : null
+  const startAll = useBoardStartAll({ projectId: project.id, projectName: project.name, mayWork: seesWork && !whyNotWork, onStarted: () => void s.refetch() })
   // On a phone the board's name is the top bar's, so it is pinned from the ⋯ (P20).
   const phonePin = usePinPhoneAction('BOARD', itemId, title)
-  const phoneRows = boardPhoneActions({ board, s, actions, mayWork, talk, startAll: startAll.open, reset: () => onView({}), pin: phonePin.action })
+  const phoneRows = boardPhoneActions({ board, s, actions, talk, startAll: startAll.open, reset: () => onView({}), pin: phonePin.action })
   const onPhone = usePhoneActions(hidden ? null : phoneRows)
   usePlaceOwnTalk(!hidden && !!talk)
 
@@ -97,12 +102,13 @@ export function BoardScreen({ project, board, overrides, onBack, onBoard, onView
 
   const read = s.read
   const readOnly = view.kind === 'EXECUTION'
-  const choices = s.choices
+  const parentNamed = read.filterParent ?? (picked?.id === view.filter.parentId ? picked : null)
+  const choices = withParentChoice(s.choices, parentNamed)
   const saved = board !== 'new'
   const counts = countsLine(view, choices, { total: read.totalCount, shown: read.shownCount }, saved)
   const folded = new Set(columns.filter(c => finishingColumn(view, c) && !unfolded.has(c.key)).map(c => c.key))
   const menuCtx = {
-    columns, readOnly, mayWork, choices, phone, sprintOf: actions.sprintOf,
+    columns, readOnly, whyNotPlan, seesWork, whyNotWork, choices, phone, sprintOf: actions.sprintOf,
     on: {
       open: (c: ViewCardData) => onOpenTask(c.key),
       run: actions.run, stop: actions.stop, setSprint: actions.setSprint,
@@ -125,17 +131,22 @@ export function BoardScreen({ project, board, overrides, onBack, onBoard, onView
       {shown.talk && <Button variant="secondary" leadingIcon={<MessageSquare size={14} aria-hidden />} onClick={shown.talk}>Talk about this board</Button>}
       <OverflowMenu items={shown.moreItems} label="More on this board" />
       {board === 'new'
-        ? <Button disabled={!mayWork} title={mayWork ? undefined : actions.viewerWhy} onClick={actions.openSave}>Save as board</Button>
-        : <Button leadingIcon={<Plus size={16} aria-hidden />} disabled={!mayWork} title={mayWork ? undefined : actions.viewerWhy} onClick={() => actions.newTask(null)}>New task</Button>}
+        ? <Button disabled={!!whyNotPlan} title={whyNotPlan} onClick={actions.openSave}>Save as board</Button>
+        : <Button leadingIcon={<Plus size={16} aria-hidden />} disabled={!!whyNotPlan} title={whyNotPlan} onClick={() => actions.newTask(null)}>New task</Button>}
     </>
   )
   const columnMenuOf = (c: ViewColumnData) =>
     actions.columnMenu(view, c, finishingColumn(view, c), () => setUnfolded(u => { const n = new Set(u); n.delete(c.key); return n }))
-  const columnsItems = columnsMenu(view, choices, setView)
-  const filters = filterControls(view, choices, setView)
+  const columnsItems = columnsMenu(view, choices, setView, seesWork)
+  const filters = filterControls(view, choices, setView, ({ set, close }) => (
+    <ParentSearch
+      near={parentChoices(s.choices?.parents ?? [])} onClose={close} onPick={p => { setPicked(p); set(p) }}
+      clear={view.filter.parentId ? { words: 'Any parent', onClear: () => set(null) } : undefined}
+    />
+  ))
   const end = board !== 'new' && s.changed
     ? <ViewChangedControls builtIn={!s.base?.saved} saveChangesWhy={actions.saveChangesWhy} onReset={() => onView({})} onSaveAsNew={actions.openSave} onSaveChanges={actions.saveChanges} />
-    : board === 'new' ? null : <ManualOrderNote />
+    : board === 'new' ? null : <ManualOrderNote mayDrag={!whyNotPlan && !readOnly} />
 
   return (
     <div ref={widthRef} className={hidden ? 'hidden' : 'flex h-full min-h-0 flex-col'}>
@@ -156,7 +167,7 @@ export function BoardScreen({ project, board, overrides, onBack, onBoard, onView
         />
       ) : (
         <ViewColumns
-          columns={columns} showType={read.mixesTypes} readOnlyWhy={readOnly ? NOT_DRAGGED : null}
+          columns={columns} showType={read.mixesTypes} readOnlyWhy={readOnly ? NOT_DRAGGED : whyNotPlan ?? null}
           onOpen={c => onOpenTask(c.key)} menuFor={c => cardMenu(c, menuCtx)} columnMenu={columnMenuOf}
           onDrop={d => actions.drop(columns, d)} slotWords={(c, place) => slotWords(view, choices, columns, c, place)}
           folded={folded} onUnfold={key => setUnfolded(u => new Set(u).add(key))}

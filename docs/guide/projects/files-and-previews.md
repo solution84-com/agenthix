@@ -5,7 +5,7 @@ sidebar:
   order: 4
 ---
 
-A project keeps its files on its **Execution Site**, the machine that runs its agents. Four tools under **Files** in a project show them: **Files**, **Artefacts**, **Knowledge** and **Workspaces**. Everyone in the project can read **Files**, **Knowledge** and **Workspaces**, viewers included (**Artefacts** lists what you may read of its conversations), and every agent that runs in the project works with the whole of it. To keep something from other people or from agents, keep it in your own space in **Chat**, or in a project they aren't part of.
+A project keeps its files on its **Execution Site**, the machine that runs its agents. Four tools under **Files** in a project show them: **Files**, **Artefacts**, **Knowledge** and **Workspaces**. The project's Members and Admins can read **Files**, **Knowledge** and **Workspaces** (**Artefacts** lists what you may read of its conversations), and every agent that runs in the project works with the whole of it. To keep something from other people or from agents, keep it in your own space in **Chat**, or in a project they aren't part of.
 
 ## Files
 

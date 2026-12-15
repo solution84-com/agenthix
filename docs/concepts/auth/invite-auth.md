@@ -103,7 +103,7 @@ stores only a hash of the token, so it cannot show the link again. A lost link m
 invitee picks it when accepting.
 
 **Who it is for.** The note is the admin's description of who the invitation is for, and the list of
-invitations shows it. **Projects.** An invitation may name projects the person joins as a Member on
+invitations shows it. **Projects.** An invitation may name projects the person is added to, as a Member, on
 accepting — any the inviting admin can see: an open one, or a private one they are in. Another admin
 reading the list sees a project they cannot see counted, never named (`invitationViews`,
 `hq/src/auth/invitationViews.ts`).

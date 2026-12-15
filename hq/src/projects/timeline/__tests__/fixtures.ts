@@ -19,7 +19,7 @@ export function epic(over: Partial<TimelineParentData> = {}): TimelineParentData
 
 export function data(over: Partial<TimelineData> = {}): TimelineData {
   return {
-    lanes: [{ id: 'b1', name: 'Task', kind: 'TASK', backlogCount: 3, sprints: [] }],
+    lanes: [{ id: 'b1', name: 'Task', kind: 'TASK', backlogCount: 3 }], sprints: [],
     tasks: [], parents: [], milestones: [],
     runs: { slices: [], unavailable: null, truncated: false },
     ...over,

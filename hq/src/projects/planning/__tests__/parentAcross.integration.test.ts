@@ -20,7 +20,7 @@ import { getBoardOp, listBoardsOp } from '../../../server/controlplane/boardOps'
 import { createTaskOp, getTaskDetailsOp, listTasksOp, updateTaskOp } from '../../../server/controlplane/taskOps'
 import { toolParent } from '../../../server/controlplane/taskToolShapes'
 import { createTask, updateTask } from '../../actions'
-import { getBoardChoices, getBoardView } from '../../boardViewOperations'
+import { getBoardChoices, getBoardView, getBoardViews, getBoardViewsAcrossProjects } from '../../boardViewOperations'
 import { getMyTasks } from '../../myTasksQueries'
 import { updateTaskPlan } from '../../planOperations'
 import { getAllTasks, getBoard, getProject, getProjectByKey, getTask, getTaskByKey, getTasks } from '../../queries'
@@ -83,7 +83,7 @@ const READS: Record<string, (c: never) => unknown> = {
 /** These answer across projects, so they name one the person can see besides. */
 const giveAway = () => [w.parent.id, w.hidden.id, w.grow.id, 'GROW', 'Grow online sales', 'Secret']
 
-describe('a parent in a project the reader can’t open @AS7', () => {
+describe('a parent in a project the reader can’t open @AS7 @SC-2414', () => {
   // Their own tasks are those whose For is them, in projects they see.
   it.each(Object.keys(READS))('%s: its name, and no key, id or project', async (name) => {
     const said = JSON.stringify(await READS[name]!(as(w.person)))
@@ -103,7 +103,7 @@ describe('a parent in a project the reader can’t open @AS7', () => {
   })
 })
 
-describe('a subtask in a project the reader can’t open @AS7', () => {
+describe('a subtask in a project the reader can’t open @AS7 @SC-2415', () => {
   it('is a number in a list and on a board, and nothing on the timeline', async () => {
     const list = await getTaskList({ projectId: w.shop.id }, as(w.person))
     expect(JSON.stringify(list)).not.toMatch(/Secret/)
@@ -113,7 +113,7 @@ describe('a subtask in a project the reader can’t open @AS7', () => {
   })
 })
 
-describe('a tool, for a caller that reaches less than its person', () => {
+describe('a tool, for a caller that reaches less than its person @SC-2401', () => {
   const parent = { name: 'Pay in three', date: DAY, id: 'p', key: 'GROW-12' }
   const run = (projectId: string | null) => ({ kind: 'run', claims: { projectId, taskId: null } }) as unknown as CallerContext
   const turn = { kind: 'turn', turn: { home: 'PERSON', projectId: null, taskId: null } } as unknown as CallerContext
@@ -153,7 +153,7 @@ describe('a task made under another', () => {
   })
 })
 
-describe('blocked by, in the tools', () => {
+describe('blocked by, in the tools @SC-2419', () => {
   it('names those it reaches and counts the rest; naming them all again leaves what it was not told of', async () => {
     await prisma.taskBlock.createMany({ data: [{ taskId: w.open.id, blockedById: w.parent.id }, { taskId: w.open.id, blockedById: w.loose.id }] })
     const mine = connection(w.person.id)
@@ -184,12 +184,26 @@ describe('blocked by, in the tools', () => {
   })
 })
 
-describe('a board filtered by a parent, in the tools @AS7', () => {
+describe('a board filtered by a parent, in the tools @AS7 @SC-2414', () => {
   it('names the parent as the caller is shown it, and never by its id', async () => {
     const board = await prisma.board.create({ data: { projectId: w.shop.id, name: 'Pay in three', view: 'STATE', filter: { parentId: w.parent.id } } })
     for (const said of [await listBoardsOp(connection(w.person.id), { projectId: w.shop.id }), await getBoardOp(connection(w.person.id), { projectId: w.shop.id, boardId: board.id })]) {
       expect(JSON.stringify(said)).toContain('"filter":{"parent":{"title":"Pay in three","due":"2027-03-19"}}')
       for (const secret of giveAway()) expect(JSON.stringify(said), secret).not.toContain(secret)
     }
+  })
+})
+
+describe('a board filtered by a parent, on the pages @AS7', () => {
+  it('names the parent to who can open it, though it is in another project, and not at all to anyone else', async () => {
+    const board = await prisma.board.create({ data: { projectId: w.shop.id, name: 'Instalments', view: 'STATE', filter: { parentId: w.parent.id } } })
+    const reads = async (who: { id: string }) => [
+      (await getBoardView({ boardId: board.id }, as(who))).filterParent,
+      (await getBoardViews({ projectId: w.shop.id }, as(who))).find(b => b.id === board.id)!.filterParent,
+      (await getBoardViewsAcrossProjects(undefined, as(who))).find(p => p.project.id === w.shop.id)!.boards.find(b => b.id === board.id)!.filterParent,
+    ]
+    const named = { id: w.parent.id, key: 'GROW-12', name: 'Pay in three' }
+    expect(await reads(w.owner)).toEqual([named, named, named])
+    expect(await reads(w.person)).toEqual([null, null, null])
   })
 })

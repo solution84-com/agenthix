@@ -22,8 +22,8 @@ vi.mock('wasp/client/operations', () => ({
   archiveTaskType: ops.archive, deleteTaskType: ops.remove,
 }))
 vi.mock('../../../../../shared/hooks/useMayWork', () => ({ useMayWork: () => ops.mayWork }))
-// The type's mark is the shared library's, tested there; here it is its name.
-vi.mock('@agenthix/ui/tasks', () => ({ TaskTypeMark: ({ type }: { type: { name: string } }) => <span>{type.name} mark</span> }))
+// The type's pill is the shared library's, tested there; here it is its name.
+vi.mock('@agenthix/ui/tasks', () => ({ TaskTypePill: ({ name }: { name: string }) => <span>{name}</span> }))
 
 import { TaskTypesActions, TaskTypesTab } from '../TaskTypesTab'
 import type { SettingsProject } from '../../types'

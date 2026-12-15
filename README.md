@@ -2,6 +2,10 @@
 
 The source-available Agenthix platform — AI agent management, task execution, and collaboration.
 
+Agenthix is at an early stage. **Until 1.0, a new release may change or remove things**, and sometimes asks you to do something first: the
+[changelog](CHANGELOG.md) opens with what, for each release. An upgrade carries your installation's data forward. Where a release can't, the changelog
+says so before you install it, with what to do.
+
 <p align="center">
   <a href="https://github.com/solution84-com/agenthix/releases/download/v0.1.0/home.png"><img src="https://github.com/solution84-com/agenthix/releases/download/v0.1.0/home.png" alt="Agenthix home: the greeting, what needs you, what is running and what to say first" width="720"></a>
 </p>
@@ -92,7 +96,7 @@ You need Node.js 24.22.3 or later (`.nvmrc` names that exact version, so CI and 
 docker compose up -d          # dev databases: hq on 4109, site on 4209
 
 hq/scripts/install.sh         # first time only, after core's build and ui's install (CONTRIBUTING.md)
-cd hq   && npx wasp start     # client 4100, server 4101
+cd hq   && NODE_OPTIONS=--max-old-space-size=6144 npx wasp start   # client 4100, server 4101
 cd site && npm run dev        # server 4201
 ```
 

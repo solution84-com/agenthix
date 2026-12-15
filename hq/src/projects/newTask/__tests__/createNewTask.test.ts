@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { createNewTask, createArgs, freshProgress, type NewTaskActions } from '../createNewTask'
 import { emptyNewTask } from '../newTaskState'
 
+const parent = { id: 'e1', key: 'WEB-3', title: 'Checkout', projectId: 'p1' }
 const actions = (over: Partial<NewTaskActions> = {}): NewTaskActions => ({
   createTask: vi.fn().mockResolvedValue({ id: 't1', number: 7 }),
   updateTaskPlan: vi.fn().mockResolvedValue({}),
@@ -21,12 +22,19 @@ describe('making a new task', () => {
     expect(createArgs('p1', v, null)).not.toHaveProperty('boardId')
   })
 
-  it('applies the epic through the plan after making the task', async () => {
+  it('is made under its parent and on its milestone, so one refused leaves no task behind', async () => {
     const a = actions()
-    const made = await createNewTask('p1', { ...emptyNewTask({ parentId: 'e1' }), title: 'x' }, null, a, freshProgress())
+    const made = await createNewTask('p1', { ...emptyNewTask({ parent }), title: 'x', milestone: { id: 'm1', name: 'Launch', projectId: 'p2' } }, null, a, freshProgress())
     expect(made).toEqual({ id: 't1', number: 7 })
-    expect(a.updateTaskPlan).toHaveBeenCalledWith({ taskId: 't1', parentId: 'e1' })
+    expect(a.createTask).toHaveBeenCalledWith(expect.objectContaining({ parentId: 'e1', milestoneId: 'm1' }))
+    expect(a.updateTaskPlan).not.toHaveBeenCalled()
     expect(a.setTaskSchedule).not.toHaveBeenCalled()
+  })
+
+  it('adds no file for someone who only plans in the project', async () => {
+    const a = actions()
+    await createNewTask('p1', { ...emptyNewTask(), title: 'x', files: [new File(['a'], 'a.png')] }, null, a, freshProgress(), false)
+    expect(a.uploadFile).not.toHaveBeenCalled()
   })
 
   it('plans it into the chosen sprint (the server moves a Backlog task to To do, N1) and sets its custom fields', async () => {
@@ -54,7 +62,7 @@ describe('making a new task', () => {
   it('carries on after a failure without making the task twice', async () => {
     const upload = vi.fn().mockRejectedValueOnce(new Error('Too big. Nothing was changed.')).mockResolvedValue({})
     const a = actions({ uploadFile: upload })
-    const v = { ...emptyNewTask({ parentId: 'e1' }), title: 'x', files: [new File(['a'], 'a.png')] }
+    const v = { ...emptyNewTask({ parent }), title: 'x', due: '2030-01-05', files: [new File(['a'], 'a.png')] }
     const progress = freshProgress()
     await expect(createNewTask('p1', v, null, a, progress)).rejects.toThrow('Too big')
     await createNewTask('p1', v, null, a, progress)

@@ -17,6 +17,7 @@ export type SettingsProject = {
   program: { id: string; name: string } | null
   agents: { agentId: string; agent: { id: string; name: string } }[]
   tasks: unknown[]
+  createdAt?: Date | string
   startsOn?: Date | string | null
   finishesOn?: Date | string | null
   /** Set while it is closed (spaces spec S18): read-only for everyone until reopened. */

@@ -98,7 +98,7 @@ describe("every path that makes a task without naming its place puts it in its T
 describe('deleting a saved board @SC-544', () => {
   it('changes no task: its place and its run stay as they were', async () => {
     const { admin, project } = await madeProject()
-    const board = await saveBoard({ projectId: project.id, name: 'Everything', kind: 'STATE' })
+    const board = await saveBoard({ projectId: project.id, name: 'Everything', kind: 'STATE' }, async () => true)
     const queued = await createTask({ title: 'Q', projectId: project.id, state: 'TODO', origin: originByPerson(admin.id) })
     await prisma.task.update({ where: { id: queued.id }, data: { runState: 'RUN_QUEUED' } })
     const before = await prisma.task.findUniqueOrThrow({ where: { id: queued.id }, select: { columnId: true, state: true, runState: true, rank: true } })

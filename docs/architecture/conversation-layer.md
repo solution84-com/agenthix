@@ -41,10 +41,10 @@ hq's database holds the conversation (`hq/schema.prisma`):
 | Table | A row is |
 |---|---|
 | `Conversation` | One thread: its home (`PERSON`, `PROJECT` or `TASK`), who opened it, its agent (read from the task for a task's thread), status (`ACTIVE`, `ARCHIVED`, `CLOSED`) and closed reason, the talking model and the access it opened on, whether its agents answer only when mentioned, who holds voice, the one-turn lock and its lease, and the ledger |
-| `ConversationMessage` | One thing said, numbered 1, 2, 3 with no gaps (`seq`): a role (person, agent or platform) and a kind (`TEXT`, `OPERATION_STARTED`, `ACTION`, `TASK`, `RESULT`, `APPROVAL_REQUEST`, `APPROVAL_ANSWER`, `SUMMARISED`, `VOICE_STARTED`, `VOICE_ENDED`, `FAILED`, `NOTICE`). A person's message carries the id its browser gave it, so sending twice stores it once; it is `WAITING` while a reply runs and `TAKEN` when a turn answers it. Every message and operation carries its **source places** (the places its content came from) and the part it shows in, the main conversation or one channel, each numbered on its own |
+| `ConversationMessage` | One thing said, numbered 1, 2, 3 with no gaps (`seq`): a role (person, agent or platform) and a kind (`TEXT`, `OPERATION_STARTED`, `ACTION`, `TASK`, `RESULT`, `APPROVAL_REQUEST`, `APPROVAL_ANSWER`, `SUMMARISED`, `VOICE_STARTED`, `VOICE_ENDED`, `FAILED`, `NOTICE`). A person's message carries the id its browser gave it, so sending twice stores it once; it is `WAITING` while a reply runs and `TAKEN` when a turn answers it. Every message and operation carries its **source places** (the places its content came from; what came from a project's tasks alone, and nothing of its work, is marked apart, as `tasks:<project>`) and the part it shows in, the main conversation or one channel, each numbered on its own |
 | `InferenceTurn` | One direct-inference turn: state, what started it (a message, a report, a continuation), the person it acts as, model, usage and timings |
 | `Operation` | One piece of work commissioned: kind (`WORKER`, `TASK`, `TOOL`), mode, brief, target boundary, state, result, the site and run or the task that carries it, an idempotency key and what it may continue with |
-| `ConversationMember` | One person or agent in a conversation that has members of its own (none for a task's conversation, whose readers are its project's members): a role (`ADMIN` or `MEMBER`; an agent is always a member), who added them and when, and a person's own pick of model |
+| `ConversationMember` | One person or agent in a conversation that has members of its own (none for a task's conversation, whose readers are its project's Members and Admins): a role (`ADMIN` or `MEMBER`; an agent is always a member), who added them and when, and a person's own pick of model |
 | `ConversationChannel` | One part of a conversation beside the main one, for one place that not every member can access, opened by hq the first time a record must go there; it holds its own message numbers |
 | `ConversationFloor` | One agent still to answer messages that several agents answer, waiting its turn |
 | `ConversationArtefact` | What an agent made to show people: its kind, entry file, the part it shows in, its source places and its published files' content id; the files are in hq's conversation store |
@@ -193,12 +193,14 @@ A conversation homed in a project or a person's own space has **members**: the p
 and is never an admin, and a conversation is never left without an admin: the longest-standing person still in the
 organisation takes the role when the last admin goes (`members/roles.ts`, `membership.ts`, run under the conversation's row
 lock). The last person leaving deletes the conversation, after a confirmation. A task's conversation has no member rows;
-its readers are its project's members.
+its readers are its project's Members and Admins.
 
 **Every record carries the places its content came from.** One rule decides who reads it (`members/rule.ts`,
 `members/reading.ts`), and every read goes through it again, so a change of access takes effect at once:
 
-- a viewer sees a record only if they can access every one of its source places;
+- a viewer sees a record only if they can access every one of its source places: their own space, a project whose work they
+  have, or, for what came from a project's tasks alone, a project whose tasks they see ([project-access.md](project-access.md#an-agent-that-plans-for-a-viewer-or-a-planner)). A
+  mark that hq can't read hides its record from everyone;
 - a record shows in the **main conversation** only if every person in the conversation can access all of its source
   places (a record with none always does). Otherwise hq writes it in the **channel** of a place someone cannot access,
   opening the channel the first time it is needed (`store/routing.ts`). A channel's readers are the members who can access

@@ -4,6 +4,7 @@ import {
   BoardsPanelView, RoutinesPanelView, WorkroomsPanelView, WorkspacesPanelView, YourArtefactsPanelView, YourTasksPanelView,
 } from './ListPanels'
 import { ProjectsPanel } from './ProjectsPanel'
+import { RoadmapPanel } from './RoadmapPanel'
 import { SpacesPanel } from './SpacesPanel'
 import type { SlotPlace } from './slotState'
 
@@ -12,6 +13,7 @@ export const SLOT_PANELS: Record<SlotPlace, ComponentType> = {
   agent: AgentPanel,
   spaces: SpacesPanel,
   projects: ProjectsPanel,
+  roadmap: RoadmapPanel,
   boards: BoardsPanelView,
   tasks: YourTasksPanelView,
   artefacts: YourArtefactsPanelView,

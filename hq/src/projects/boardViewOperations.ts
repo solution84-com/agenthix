@@ -7,11 +7,11 @@
  */
 import { HttpError, prisma } from 'wasp/server'
 import type { BoardDefinition, BoardKind } from '@agenthix/core'
-import { requireMayPlan, requireSeesTasks, requireTasksReader } from './taskAccess'
+import { requireMayPlan, requireSeesTasks, requireTasksReader, seesTasks } from './taskAccess'
 import { personActor } from './taskActivity'
 import { showsOnlyWork, type BoardCard } from './boardCardService'
 import { dropOnBoard as dropOnBoardRecord } from './boardDropService'
-import { listBoards, type BoardListEntry } from './boardListService'
+import { listBoards, withFilterParents, type ListedBoard } from './boardListService'
 import { deleteSavedBoard, duplicateSavedBoard, refuseExecutionBoard, saveBoard as saveBoardRecord, updateSavedBoard } from './boardSaveService'
 import { BOARD_NOT_FOUND, readBoard, type BoardRead, type BoardRef } from './boardViewService'
 import { readBoardChoices, type BoardChoices } from './boardChoices'
@@ -68,11 +68,11 @@ async function requireMayPlanBoard(boardId: string, userId: string): Promise<voi
 
 // ── Reads ──
 
-export const getBoardViews = async (args: { projectId: string }, context: Ctx): Promise<BoardListEntry[]> => {
+export const getBoardViews = async (args: { projectId: string }, context: Ctx): Promise<ListedBoard[]> => {
   const user = userOf(context)
   const projectId = text(args.projectId, 'A project id')
   const { seesWork } = await requireTasksReader(projectId, user.id)
-  return listBoards(projectId, seesWork)
+  return withFilterParents(await listBoards(projectId, seesWork), user.id)
 }
 
 /** Every board of every project the person was added to, for Boards in the rail. */
@@ -121,13 +121,13 @@ export const saveBoardView = async (
   const projectId = text(args.projectId, 'A project id')
   const { seesWork } = await requireMayPlan(projectId, user.id, CHANGING_BOARDS)
   refuseExecutionBoard(args.kind, seesWork)
-  return saveBoardRecord({ projectId, name: args.name, kind: args.kind, typeId: args.typeId, fieldId: args.fieldId, filter: args.filter })
+  return saveBoardRecord({ projectId, name: args.name, kind: args.kind, typeId: args.typeId, fieldId: args.fieldId, filter: args.filter }, opened => seesTasks(opened, user.id))
 }
 
 export const updateBoardView = async (args: { boardId: string; name?: string; filter?: unknown }, context: Ctx): Promise<BoardDefinition> => {
   const user = userOf(context)
   await requireMayPlanBoard(args.boardId, user.id)
-  return updateSavedBoard(args.boardId, { name: args.name, filter: args.filter })
+  return updateSavedBoard(args.boardId, { name: args.name, filter: args.filter }, projectId => seesTasks(projectId, user.id))
 }
 
 export const duplicateBoardView = async (args: { boardId: string }, context: Ctx): Promise<BoardDefinition> => {

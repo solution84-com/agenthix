@@ -21,7 +21,7 @@ async function plan(data: Record<string, unknown> = {}) {
   return { project, task, milestone }
 }
 
-describe('what a task points to, as each reader is shown it @AS7', () => {
+describe('what a task points to, as each reader is shown it @AS7 @SC-2414', () => {
   it.each(['VIEWER', 'PLANNER', 'MEMBER', 'ADMIN'] as const)('its %s can open it: its id and key too', async (role) => {
     const { project, task, milestone } = await plan()
     const reader = await createUserWithRole('MEMBER')

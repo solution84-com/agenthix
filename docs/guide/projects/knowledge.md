@@ -36,7 +36,7 @@ can reach.
 |---|---|---|---|
 | **The Agenthix guide** | How Agenthix works: this guide | Every agent, and anyone | The people who make Agenthix. You cannot change it |
 | **The organisation** | How the whole organisation works: processes, policies, brand, clients | Every member, and every agent in every place | Organisation admins, and agents when asked by one |
-| **A project** | The project's own workflows, decisions and reference | Its members, and agents working in it | Anyone who may change the project's files, and agents they ask |
+| **A project** | The project's own workflows, decisions and reference | Its Members and Admins, and agents working in it | Anyone who may change the project's files, and agents they ask |
 | **Your space** | Your own: [Your space](../getting-started/first-conversation.md#your-space) is your default personal project | You, and agents in your space | You, and agents you ask |
 
 Any other [personal project](projects.md#personal-projects) is a project like any other, with its own knowledge, separate

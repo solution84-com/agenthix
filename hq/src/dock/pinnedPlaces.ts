@@ -1,4 +1,5 @@
-import { useQuery, getPins } from 'wasp/client/operations'
+import { worksInProject, type ProjectRole } from '@agenthix/core'
+import { useQuery, getPins, getProjects } from 'wasp/client/operations'
 import { CHAT_PATH } from '../chat/chatComposer'
 import { SPACE_PATH } from '../chat/chatPlacePaths'
 import type { InboxPlace } from '../shared/conversations/inbox'
@@ -35,9 +36,16 @@ export function pinnedPlacesOf(pins: Pin[]): PinnedPlace[] {
   return [SPACE_PLACE, ...projects]
 }
 
+/** Of the pinned places, those to talk in: a project whose tasks alone the person has holds no conversation of theirs (adr-0231). */
+export function placesToTalkIn(places: PinnedPlace[], projects: { id: string; isMember: boolean; myRole?: ProjectRole | null }[] | undefined): PinnedPlace[] {
+  const tasksOnly = new Set((projects ?? []).filter((p) => !worksInProject(p)).map((p) => p.id))
+  return places.filter((p) => p.placeId === null || !tasksOnly.has(p.placeId))
+}
+
 export function usePinnedPlaces(): PinnedPlace[] {
   const { data } = useQuery(getPins)
-  return pinnedPlacesOf((data ?? []) as Pin[])
+  const { data: projects } = useQuery(getProjects)
+  return placesToTalkIn(pinnedPlacesOf((data ?? []) as Pin[]), projects)
 }
 
 /** Where a conversation's row opens it from: its place's list. */

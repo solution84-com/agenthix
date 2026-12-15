@@ -1,111 +1,113 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { useQuery, getTaskComments, addTaskComment } from 'wasp/client/operations'
+import { useCallback, useEffect, useState } from 'react'
+import { CircleHelp } from 'lucide-react'
+import { useQuery, getTaskComments, getTaskMentionPeople } from 'wasp/client/operations'
 import { useSocket, useSocketListener } from 'wasp/client/webSocket'
 import { useAuth } from 'wasp/client/auth'
-import { CommentsSection, type CommentLike } from '@agenthix/ui/tasks'
+import { threadComments } from '@agenthix/ui/tasks'
+import { EmptyState, FOCUS_RING, Tooltip } from '@agenthix/ui/primitives'
+import { toast, useBackgroundRead } from '@agenthix/ui/attention'
 import { MarkdownMessage, type MarkdownEmbedContext } from '../../shared/components/MarkdownMessage'
-import { useBackgroundRead } from '@agenthix/ui/attention'
-import { useAttention } from '../../shared/components/AttentionDialog'
-import { refusalText } from '../../shared/refusal'
-import { useCommentDraft } from '../commentDraft'
-import { isManifestApprovalComment } from './ManifestApprovalComment'
 import { useSignedInPerson } from '../../shared/components/sidebar/useSignedInPerson'
-import { VIEWER_CANNOT_WORK } from '../../shared/hooks/useMayWork'
+import type { TaskRights } from '../../shared/hooks/useTaskRights'
+import { useCommentDraft } from '../commentDraft'
+import { firstLine } from './comments/firstLine'
+import { CreateSubtask, type ParentTask } from '../planning/components/task/CreateSubtask'
+import { subtaskType } from '../newTask/newTaskState'
+import { useNewTaskPlaces } from '../pages/NewTaskInMenu'
+import { remarkMentions } from './comments/mentions'
+import { shownComments } from './comments/said'
+import { TalkBox } from './comments/TalkBox'
+import { Topic } from './comments/Topic'
+import { useCommentActs } from './comments/useCommentActs'
 
-type ListedComment = CommentLike & { agent?: { name: string; handle: string } | null }
-
-/** A task's comments as the tab shows them: the run's approval markers left out, which the task's *Now* shows. */
-export function shownComments(comments: ListedComment[]): CommentLike[] {
-  return comments
-    .filter(c => !isManifestApprovalComment(c.content))
-    .map(c => ({ ...c, agentName: c.agentName ?? c.agent?.name ?? null, agentHandle: c.agentHandle ?? c.agent?.handle ?? null }))
-}
+const WHAT_FOR = 'For the task’s record: people and every run read it. To get something answered or done now, use Talk.'
 
 /**
- * The task page's Comments tab (T0): the task's record, threaded one level, written in Markdown, read by every run.
- * Under the box, what a comment is for and *Talk about this task* for getting something done now. A comment that
- * cannot be kept opens the attention dialog with Try again; one that is kept just appears.
+ * A task's comments, by topic (tasks.md T12 to T17): the open ones first, the newest on top, then those resolved, each a
+ * line; at the end, where a new one is started. Whoever sees the task writes here. Read again as others write.
  */
-export function TaskCommentsTab({ taskId, taskKey, agentName, canComment, embed, focusCommentId }: {
-  taskId: string
-  taskKey: string
-  agentName?: string | null
-  canComment: boolean
+export function TaskCommentsTab({ task, rights, seesWork = true, embed, focusCommentId = null, offered }: {
+  task: ParentTask
+  rights: TaskRights
+  seesWork?: boolean
   embed?: MarkdownEmbedContext
-  /** A comment to bring into view, from the address (an Activity line's *See in Comments*). */
+  /** A comment to bring into view, from the address: a mention's link, Copy link, an Activity line. */
   focusCommentId?: string | null
+  /** Changes when words are put in the new topic's box (a run's result, shared). */
+  offered?: number
 }) {
-  const query = useQuery(getTaskComments, { taskId })
+  const query = useQuery(getTaskComments, { taskId: task.id })
   const { data, refetch } = query
   const read = useBackgroundRead(query, { what: 'The comments' })
-  const add = useCallback((args: { taskId: string; content: string; parentId?: string | null }) => addTaskComment(args), [])
+  const people = useQuery(getTaskMentionPeople, { taskId: task.id }, { enabled: !rights.whyNotComment }).data ?? []
+  const places = useNewTaskPlaces()
   const { socket, isConnected } = useSocket()
-  const attention = useAttention()
   const { data: user } = useAuth()
   const { username } = useSignedInPerson()
-  const [draft, setDraft] = useCommentDraft(taskId)
-  const [busy, setBusy] = useState(false)
-  const box = useRef<HTMLTextAreaElement>(null)
+  const [draft, setDraft] = useCommentDraft(task.id)
+  const [making, setMaking] = useState<string | null>(null)
+  const acts = useCommentActs(task.id, task.key)
 
   useEffect(() => {
-    if (isConnected && socket) socket.emit('subscribeToTask', taskId as never)
-  }, [isConnected, socket, taskId])
-  const readAgain = useCallback((c: { taskId?: string }) => { if (c.taskId === taskId) void refetch() }, [taskId, refetch])
+    if (isConnected && socket) socket.emit('subscribeToTask', task.id as never)
+  }, [isConnected, socket, task.id])
+  const readAgain = useCallback((c: { taskId?: string }) => { if (c.taskId === task.id) void refetch() }, [task.id, refetch])
   useSocketListener('taskCommentAdded', readAgain)
   useSocketListener('taskCommentChanged', readAgain)
 
-  const comments = shownComments((data ?? []) as ListedComment[])
+  const comments = shownComments(data ?? [])
+  const known = !!data
   useEffect(() => {
-    if (focusCommentId) document.getElementById(`comment-${focusCommentId}`)?.scrollIntoView?.({ block: 'center' })
-  }, [focusCommentId, comments.length])
+    if (!focusCommentId || !known) return
+    // Once its topic has unfolded.
+    const frame = requestAnimationFrame(() => document.getElementById(`comment-${focusCommentId}`)?.scrollIntoView?.({ block: 'center' }))
+    return () => cancelAnimationFrame(frame)
+  }, [focusCommentId, known])
 
-  const post = async () => {
-    const content = draft.trim()
-    if (!content || busy) return
-    setBusy(true)
-    try {
-      await add({ taskId, content })
-      setDraft('')
-      await refetch()
-    } catch (err) {
-      attention.show({ title: 'Could not add the comment', text: refusalText(err), retry: () => void post() })
-    } finally {
-      setBusy(false)
-    }
-  }
-  const reply = async (parentId: string, content: string) => {
-    try {
-      await add({ taskId, content, parentId })
-      await refetch()
-    } catch (err) {
-      attention.show({ title: 'Could not add the reply', text: refusalText(err), retry: () => void reply(parentId, content) })
-      throw err
-    }
-  }
-  const markdown = (text: string) => <MarkdownMessage content={text} embed={embed} />
+  if (read.failedWithoutData) return <>{read.nudge}</>
+  if (!known) return <p className="text-small text-text-muted">Loading…</p>
 
-  if (!data && read.failedWithoutData) return <>{read.nudge}</>
-
+  const me = user ? { userId: user.id, name: username ?? '' } : null
+  const render = (text: string, named: readonly string[] = people.map(p => p.name)) => (
+    <MarkdownMessage content={text} className="text-reading" embed={embed} moreRemarkPlugins={named.length ? [remarkMentions(named)] : undefined} />
+  )
+  const topics = threadComments(comments).reverse().sort((a, b) => Number(!!a.comment.resolvedAt) - Number(!!b.comment.resolvedAt))
+  const linkedIn = (t: (typeof topics)[number]) => (focusCommentId && [t.comment, ...t.replies].some(c => c.id === focusCommentId) ? focusCommentId : null)
   return (
-    <>
+    <div>
       {read.nudge}
-      <CommentsSection
-        heading={false}
-        comments={comments}
-        renderContent={c => <MarkdownMessage content={c.content} className="text-reading" embed={embed} />}
-        renderMarkdown={markdown}
-        commentDraft={draft}
-        setCommentDraft={setDraft}
-        commentBusy={busy}
-        commentTextareaRef={box}
-        onAddComment={canComment ? () => void post() : undefined}
-        onReply={canComment ? reply : undefined}
-        cannotCommentReason={canComment ? undefined : VIEWER_CANNOT_WORK}
-        placeholder={`Add a comment for the task’s record…${agentName ? ` ${agentName} reads it on its next run.` : ''}`}
-        hint="For the task’s record: people and every run read it. To get something answered or done now, use Talk about this task."
-        me={user ? { userId: user.id, name: username } : null}
-      />
-      {attention.dialog}
-    </>
+      {topics.length > 0 ? (
+        <div className="divide-y divide-border-subtle border-b border-border-subtle">
+          {topics.map(t => (
+            <Topic
+              key={t.comment.id} topic={t} me={me} people={people} linked={linkedIn(t)} acts={acts} render={render} whyNot={rights.whyNotComment} admin={rights.admin}
+              onMakeSubtask={rights.known && !rights.whyNotPlan ? setMaking : undefined}
+            />
+          ))}
+        </div>
+      ) : <EmptyState variant="inline" title="No comments yet." />}
+      <div className="pt-4">
+        <TalkBox
+          me={me} people={people} label="Start a new topic" action="Comment" value={draft} onChange={setDraft} why={rights.whyNotComment} render={render} offered={offered}
+          onSend={(text, mentions) => acts.add(text, mentions)}
+          hint={seesWork && (
+            <Tooltip label={WHAT_FOR} side="top" wrap>
+              <button type="button" aria-label={WHAT_FOR} className={`flex size-6 items-center justify-center rounded-full text-text-muted hover:bg-surface-hover hover:text-text-primary max-sm:size-11 ${FOCUS_RING}`}>
+                <CircleHelp size={13} aria-hidden />
+              </button>
+            </Tooltip>
+          )}
+        />
+      </div>
+      {acts.dialogs}
+      {making !== null && (
+        <CreateSubtask
+          parent={task} project={places.find(p => p.id === task.project.id) ?? task.project} onClose={() => setMaking(null)}
+          start={{ title: firstLine(making) ?? '', description: making, type: subtaskType(task.type) }}
+          // The list it joins may be out of view.
+          onMade={made => toast(`${made.key} created`)}
+        />
+      )}
+    </div>
   )
 }

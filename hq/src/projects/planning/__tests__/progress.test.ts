@@ -30,7 +30,8 @@ const ids = (tasks: readonly PlanTask[]) => tasks.map(t => t.id)
 const ALL = new Set(['bakery', 'ovens', 'vans'])
 const BAKER = new Set(['bakery'])
 
-describe('progress', () => {
+
+describe('progress @SC-2417', () => {
   it('counts everything beneath, at every level, once each, and not the task itself', () => {
     expect(progressOf(plan(), 'open')).toEqual({ done: 3, total: 8 })
     expect(progressOf(plan(), 'oven')).toEqual({ done: 1, total: 2 })
@@ -39,7 +40,10 @@ describe('progress', () => {
   })
   it('says where the rest stand, by task state', () => {
     const p = plan({ till: { state: 'IN_PROGRESS' }, brick: { state: 'BACKLOG' } })
-    expect(progressByState(p, 'kitchen')).toEqual({ done: 1, total: 4, backlog: 1, todo: 1, inProgress: 1 })
+    expect(progressByState(p, 'kitchen', ALL)).toEqual({ done: 1, total: 4, backlog: 1, todo: 1, inProgress: 1 })
+    // Of one they can't see, that it is there and whether it is done: never its state.
+    expect(progressByState(p, 'kitchen', BAKER)).toEqual({ done: 1, total: 4, backlog: 1, todo: 0, inProgress: 1 })
+    expect(progressByState(plan({ till: { state: 'IN_PROGRESS' }, brick: { state: 'BACKLOG' }, oven: { state: 'IN_PROGRESS' } }), 'kitchen', BAKER)).toEqual(progressByState(p, 'kitchen', BAKER))
   })
   it('a task put away unfinished is not counted, and one put away once done is; what is beneath either still is', () => {
     const p = plan({ oven: { archived: true }, gas: { archived: true } })
@@ -57,7 +61,7 @@ describe('progress', () => {
   })
 })
 
-describe('milestones', () => {
+describe('milestones @SC-2426', () => {
   it("are a task's own, else its nearest ancestor's", () => {
     expect(milestoneOf(plan(), 'open')).toMatchObject({ milestone: OPENING, holder: { id: 'open' } })
     expect(milestoneOf(plan(), 'gas')).toMatchObject({ milestone: OPENING, holder: { id: 'open' } })
@@ -70,7 +74,7 @@ describe('milestones', () => {
   })
 })
 
-describe('at risk', () => {
+describe('at risk @SC-2418', () => {
   it('is a task due after its milestone, and whatever it is under, in words', () => {
     const p = plan({ till: { due: day('2027-05-20') } })
     expect(riskOf(p, 'till', ALL)).toBe('Due 19 days after Opening day')
@@ -110,7 +114,7 @@ describe('at risk', () => {
   })
 })
 
-describe('what is out of sight', () => {
+describe('what is out of sight @SC-2416', () => {
   it('is gathered by the task that was put there, and adds up', () => {
     const found = outOfSightBeneath(plan(), 'open', BAKER)
     expect(found).toEqual([{ taskId: 'oven', direct: false, count: 2 }, { taskId: 'van', direct: true, count: 3 }])

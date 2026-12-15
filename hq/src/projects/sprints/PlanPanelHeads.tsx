@@ -2,7 +2,6 @@ import { useEffect, useId, useState } from 'react'
 import { Pencil } from 'lucide-react'
 import { CONTROL_HEIGHT, FIELD, FilterSelect, FOCUS_RING, SearchField, DISABLED } from '@agenthix/ui/primitives'
 import { AutomationSwitch } from '@agenthix/ui/projects'
-import { VIEWER_CANNOT_WORK } from '../../shared/hooks/useMayWork'
 import type { SprintSummary } from '../projectSprintView'
 import { parentKeyOf, type PlanFilter } from './planRules'
 import { sprintSpanText, tasksText } from './sprintWords'
@@ -50,7 +49,7 @@ export function BacklogHead({ count, filter, onFilter, types, parents, grouped, 
   )
 }
 
-function GoalLine({ goal, mayChange, onSave }: { goal: string | null; mayChange: boolean; onSave: (goal: string | null) => void }) {
+function GoalLine({ goal, mayChange, why, onSave }: { goal: string | null; mayChange: boolean; why?: string; onSave: (goal: string | null) => void }) {
   const id = useId()
   const [editing, setEditing] = useState(false)
   const [text, setText] = useState(goal ?? '')
@@ -73,7 +72,7 @@ function GoalLine({ goal, mayChange, onSave }: { goal: string | null; mayChange:
         <span id={id} className={`min-w-0 flex-1 truncate text-small ${goal ? 'font-medium text-text-primary' : 'text-text-muted'}`}>{goal ?? 'No goal yet'}</span>
       )}
       {!editing && (
-        <button type="button" aria-label="Edit the goal" title={mayChange ? 'Edit the goal' : VIEWER_CANNOT_WORK} disabled={!mayChange} onClick={() => setEditing(true)} className={ICON_BUTTON}>
+        <button type="button" aria-label="Edit the goal" title={mayChange ? 'Edit the goal' : why ?? 'It is finished'} disabled={!mayChange} onClick={() => setEditing(true)} className={ICON_BUTTON}>
           <Pencil size={14} aria-hidden />
         </button>
       )}
@@ -83,13 +82,15 @@ function GoalLine({ goal, mayChange, onSave }: { goal: string | null; mayChange:
 
 /**
  * The sprint's header (the design's keys 2, 3, 8 and 9): its dates and count, the goal edited in place, the load per
- * agent as a count of tasks (no estimates), the epics it moves forward, and the one line N1 needs said.
+ * agent as a count of tasks (no estimates), the parents it moves forward, and the one line N1 needs said.
  */
-export function SprintHead({ sprint, count, isNext, mayChange, onGoal }: {
+export function SprintHead({ sprint, count, isNext, mayChange, why, onGoal }: {
   sprint: SprintSummary
   count: number
   isNext: boolean
   mayChange: boolean
+  /** Why the person may not change it, where it isn't the sprint that is finished. */
+  why?: string
   onGoal: (goal: string | null) => void
 }) {
   const most = Math.max(1, ...sprint.load.map(l => l.count))
@@ -100,7 +101,7 @@ export function SprintHead({ sprint, count, isNext, mayChange, onGoal }: {
         <b className="font-medium text-text-primary max-lg:hidden">{sprint.title}</b>
         <span className="text-small text-text-muted">{when.filter(Boolean).join(' · ')}</span>
       </div>
-      <GoalLine goal={sprint.goal} mayChange={mayChange} onSave={onGoal} />
+      <GoalLine goal={sprint.goal} mayChange={mayChange} why={why} onSave={onGoal} />
       {sprint.load.length > 0 && (
         <div className="flex min-w-0 items-center gap-3 overflow-x-auto whitespace-nowrap">
           <span className={LABEL}>Load (tasks)</span>
@@ -124,7 +125,7 @@ export function SprintHead({ sprint, count, isNext, mayChange, onGoal }: {
           ))}
         </div>
       )}
-      <p className="text-small text-text-muted">A Backlog task dropped here moves to <b className="font-medium text-text-secondary">To do</b>.</p>
+      {mayChange && <p className="text-small text-text-muted">A Backlog task dropped here moves to <b className="font-medium text-text-secondary">To do</b>.</p>}
     </div>
   )
 }

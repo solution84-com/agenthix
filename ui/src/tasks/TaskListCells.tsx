@@ -10,7 +10,7 @@ import type { TaskListRow as Row } from './taskListTypes'
 
 const PRIORITY_WORD: Record<string, string> = { HIGH: 'High', MEDIUM: 'Medium', LOW: 'Low' }
 
-/** The column, by name only: the one outlined chip on a line (spec, *Decided on the screens*). */
+/** The status, by name only: the one outlined chip on a line (spec, *Decided on the screens*). */
 export function ColumnChip({ name }: { name: string }) {
   return (
     <span data-testid="column-chip" className="inline-block max-w-full shrink-0 truncate whitespace-nowrap rounded-full bg-surface-1 px-2 text-micro leading-[18px] text-text-primary ring-1 ring-inset ring-border">
@@ -28,12 +28,24 @@ export function TaskSprintTag({ name }: { name: string }) {
   )
 }
 
-/** The task this one is a subtask of, by its name. */
-export function ParentFact({ name }: { name: string }) {
+/** The task this one is a subtask of, by its name, on a line's quiet row. `className` says at which widths. */
+export function ParentFact({ name, className = '' }: { name: string; className?: string }) {
   return (
-    <span data-testid="parent-fact" title={`Subtask of ${name}`} className="inline-flex min-w-0 max-w-[40%] shrink items-center gap-1 whitespace-nowrap text-micro leading-[18px] text-text-secondary">
-      <span className="truncate">{name}</span>
+    <span data-testid="parent-fact" title={`Subtask of ${name}`} className={`inline-flex min-w-0 shrink items-center whitespace-nowrap text-micro leading-[18px] text-text-secondary ${className}`}>
+      <span className="sr-only">Subtask of </span><span className="truncate">{name}</span>
     </span>
+  )
+}
+
+/** The Parent column: its name, which opens it where the reader can (its key is there). */
+export function ParentCell({ parent, onOpen }: { parent: Row['parent']; onOpen?: (key: string) => void }) {
+  if (!parent) return <span className="text-small text-text-muted">—</span>
+  const { key, name } = parent
+  if (!key || !onOpen) return <span title={name} className="block truncate text-small text-text-secondary">{name}</span>
+  return (
+    <button type="button" title={name} aria-label={`Open the parent, ${name}`} onClick={() => onOpen(key)} className={`relative z-10 block max-w-full truncate rounded text-left text-small text-text-secondary hover:text-text-primary hover:underline ${FOCUS_RING}`}>
+      {name}
+    </button>
   )
 }
 

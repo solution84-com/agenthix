@@ -8,6 +8,7 @@ import { BLOCKED_BY_MAX, type TaskState } from '@agenthix/core'
 import { triggerSnapshotPush } from '../../server/dashboard/debouncedPush'
 import { notifyBoardsOfTasks } from '../boardNotify'
 import { NOTHING_CHANGED } from '../membership'
+import { atOnce } from './atOnce'
 import { taskProjectsFilter } from '../taskAccess'
 import { recordTaskActivity, type TaskActor } from '../taskActivity'
 
@@ -36,7 +37,7 @@ export type BlockerChange = { add?: readonly CheckedBlockerId[]; remove?: readon
  * two tasks each waiting on the other. Answers whether anything changed.
  */
 export async function changeBlockers(taskId: string, { add = [], remove = [] }: BlockerChange, actor: TaskActor): Promise<boolean> {
-  const changed = await prisma.$transaction(async (tx) => {
+  const changed = await atOnce(() => prisma.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('task-block'), 0)`
     const gone = await tx.taskBlock.deleteMany({ where: { taskId, blockedById: { in: [...remove] } } })
     if (add.length === 0) return gone.count > 0
@@ -51,7 +52,7 @@ export async function changeBlockers(taskId: string, { add = [], remove = [] }: 
     const made = await tx.taskBlock.createMany({ data: add.map(blockedById => ({ taskId, blockedById })), skipDuplicates: true })
     if (made.count > 0 && (await tx.taskBlock.count({ where: { taskId } })) > BLOCKED_BY_MAX) throw new HttpError(400, TOO_MANY_BLOCKERS)
     return gone.count + made.count > 0
-  })
+  }), BLOCKER_NOT_FOUND)
   if (!changed) return false
   await recordTaskActivity({ taskId, kind: 'EDITED', actor, detail: { fields: ['blockedBy'] } })
   await notifyBoardsOfTasks([taskId])

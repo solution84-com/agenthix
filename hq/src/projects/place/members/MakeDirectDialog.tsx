@@ -1,12 +1,11 @@
 import { useState } from 'react'
 import { useAction, addProjectMember } from 'wasp/client/operations'
-import { Button, Modal, CARD_CHOSEN, CARD_CLICKABLE } from '@agenthix/ui/primitives'
+import { Button, Modal } from '@agenthix/ui/primitives'
+import { ProjectRoleField } from '@agenthix/ui/people'
 import type { PersonMember, ProjectRole } from '../../memberList'
 import type { Attention } from '../../../shared/components/AttentionDialog'
 import { reasonOf } from '../people/peopleErrors'
-import { ROLE_WORD, higherRoles, ownRoleNote, teamRoleOf } from './memberWords'
-
-const BY_RANK: readonly ProjectRole[] = ['ADMIN', 'MEMBER', 'VIEWER']
+import { ROLE_WORD, higherRoles, ownRoleRefused, teamRoleOf } from './memberWords'
 
 /**
  * Raising someone here only through a team: they become a member in their own right, with a role of their own, and
@@ -46,21 +45,7 @@ export function MakeDirectDialog({ projectId, person, onClose, onDone, onProblem
           {person.name} is here as {teamRole ? ROLE_WORD[teamRole] : 'a member'} through {teams}. As a direct member they also have a role
           of their own; the higher of the two applies.
         </p>
-        <fieldset className="space-y-1.5">
-          <legend className="pb-1 text-small font-medium text-text-primary">Their own role</legend>
-          {BY_RANK.map(r => {
-            const allowed = offered.includes(r)
-            return (
-              <label key={r} className={`flex items-start gap-2.5 rounded-lg border bg-card px-3 py-2 ${allowed ? `cursor-pointer ${CARD_CLICKABLE}` : 'cursor-not-allowed border-border opacity-40'} ${role === r ? CARD_CHOSEN : ''}`}>
-                <input type="radio" name="own-role" className="mt-1 accent-accent" disabled={!allowed} checked={role === r} onChange={() => setRole(r)} />
-                <span>
-                  <b className="block text-body font-medium text-text-primary">{ROLE_WORD[r]}</b>
-                  <span className="block text-small text-text-muted">{ownRoleNote(r, person.teams)}</span>
-                </span>
-              </label>
-            )
-          })}
-        </fieldset>
+        <ProjectRoleField label="Their own role" value={role} onChange={setRole} refused={r => ownRoleRefused(r, person.teams)} />
         <p className="text-small text-text-secondary">They stay a direct member if {teams} leaves this project or they leave the team.</p>
         <div className="flex justify-end gap-2">
           <Button variant="secondary" onClick={onClose} disabled={busy}>Cancel</Button>

@@ -82,7 +82,7 @@ export async function createTaskType(params: { projectId: string; name: unknown;
   const columns = (params.columns ?? stateColumns()).map(c => ({ ...c, name: c.name.trim() }))
   const problems = typeColumnProblems(columns)
   if (problems.length > 0) throw new HttpError(400, `${problems.join(' ')} Nothing was changed.`)
-  if (columns.some(c => !isBoardColour(c.colour))) throw new HttpError(400, 'A column has a colour this HQ does not know. Nothing was changed.')
+  if (columns.some(c => !isBoardColour(c.colour))) throw new HttpError(400, 'A status has a colour this HQ does not know. Nothing was changed.')
   await ensureBuiltInTaskTypes(params.projectId)
   await refuseTakenName(params.projectId, name)
   const count = await prisma.taskType.count({ where: { projectId: params.projectId } })

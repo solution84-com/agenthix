@@ -7,8 +7,8 @@ sidebar:
 
 A **sprint** is a numbered stretch of time that belongs to the project, not to a board. A project has one series of
 sprints, each the same length, one after another, and every task type shares it. A task is in at most one sprint, and
-putting it in or taking it out never changes its column or state, with one exception: adding a **Backlog** task to a
-sprint moves it to **To do**.
+putting it in or taking it out never changes its status, with one exception: adding a **Backlog** task to a
+sprint moves it to **To do**. Planners, Members and Admins plan sprints; a Viewer reads them.
 
 ## Sprints
 
@@ -34,7 +34,7 @@ Select **Plan sprint** on a sprint. The page shows **Backlog and To do** beside 
 
 - Drag a task from the left to the sprint to plan it in, within the sprint to order it, or back to take it out. Every
   task's **⋯** does the same. A Backlog task dropped into the sprint moves to **To do**.
-- Search, filter by **Type** or **Epic**, or turn on **Group by epic** to find what you need.
+- Search, filter by **Type** or **Parent**, or turn on **Group by parent** to find what you need.
 - Each move is saved as you make it, so there is nothing to save. **Done planning** goes back to **Sprints**.
 
 On a phone, one list shows at a time. You can also add tasks to a sprint from a task's page, from a card's **Sprint**
@@ -47,8 +47,8 @@ overdue.
 
 1. Select **Finish sprint…**.
 2. The dialog says how many tasks are done, which stay recorded in the sprint, and asks where the tasks not done go:
-   **the next sprint**, or **No sprint**, to plan them again. Nothing is chosen for you. Their task state and column stay
-   as they are.
+   **the next sprint**, or **No sprint**, to plan them again. Nothing is chosen for you. Their status stays
+   as it is.
 3. Select **Finish sprint**. The next sprint becomes the current one.
 
 ## The timeline
@@ -57,12 +57,15 @@ Open **Timeline** to see tasks against dates.
 
 - **Week**, **Month** and **Quarter** set the scale.
 - **‹**, **Today** and **›** move through time.
-- **Show** chooses **Tasks**, **Epics** or **Milestones**.
+- **Show** chooses **Tasks**, **Parents** (tasks with subtasks) or **Milestones**.
 - Each task type has its own lane. **Types** chooses which appear.
 - A task's bar runs from its plan **Start** to its **Finish**. Drag the bar to move it, or an end to change it. That changes
   only the plan: it never starts or stops a run.
 - **▶** marks a task's own start time, the time **Run at…** set.
-- An **Epic** groups tasks and spans theirs. A milestone (⚑) is a dated goal that epics belong to. An agent makes one when
-  you ask in a conversation, and an epic's **Milestone** field then offers it.
+- A task with subtasks in the project spans theirs, unless it has dates of its own. A milestone shows as ⚑ on its date: see
+  [Plan across projects](plan-across-projects.md#set-what-it-is-all-for).
+
+A Planner can move plans; the start times and the work agents did show only to Members and Admins, who also move start times. A Viewer
+looks.
 
 Select a bar to open its task. **‹ Timeline** returns you to where you were.

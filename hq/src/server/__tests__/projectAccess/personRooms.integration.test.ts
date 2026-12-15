@@ -70,7 +70,7 @@ describe("what may send to a person's own room", () => {
   })
 })
 
-describe('joining a room @AS4', () => {
+describe('joining a room @AS4 @SC-2390', () => {
   const socket = () => { const rooms = new Set<string>(); return { rooms, join: (r: string) => rooms.add(r), leave: (r: string) => rooms.delete(r) } }
   it('asks again once in it, so access that ended meanwhile leaves nobody behind', async () => {
     const answers = [true, false]

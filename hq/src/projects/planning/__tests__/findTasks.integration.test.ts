@@ -26,7 +26,7 @@ async function world() {
   return { person, planned, seen, hidden, task, find }
 }
 
-describe('finding a task to plan with', () => {
+describe('finding a task to plan with @SC-2413', () => {
   it('a parent: whatever they can open, but itself and what is beneath it; nothing archived', async () => {
     const w = await world()
     const top = await w.task(w.planned, 'Top')

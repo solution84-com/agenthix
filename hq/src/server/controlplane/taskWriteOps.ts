@@ -104,7 +104,7 @@ export async function updateTaskOp(ctx: CallerContext, args: UpdateTaskArgs) {
   await asControlPlane(async () => refuseWorkFields(args, task.seesWork))
   refuseOwnTaskMoveWhileAsking(ctx, [task.id], [args.typeId, args.columnId, args.state].some(v => v !== undefined))
   const actor = callerActor(ctx)
-  const parentId = await parentIdOf(args.parent, ctx)
+  const parentId = await parentIdOf(args.parent, ctx, task.id)
   const blockedBy = await blockerIdsOf(args.blockedBy, ctx)
   const place = {
     typeId: args.typeId, columnId: args.columnId, state: args.state,

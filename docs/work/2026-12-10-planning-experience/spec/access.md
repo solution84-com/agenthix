@@ -103,16 +103,18 @@ Steering each other's work that way is expected inside one organisation. Startin
 | What it is | What shows |
 |---|---|
 | The parent, the milestone | Name and date only: no key, no link, no project |
-| Subtasks, what is in a milestone | Their number: "7 in projects you can't see" |
+| Subtasks, what is in a milestone | Their number: "7 in projects you can't see", and whether each is done, in the total; no other status |
 | A blocker | "1 in a project you can't see" |
 | At risk because of one | "A subtask you can't see is due after Spring sale 2027" |
-| Activity about one | The plain words ("changed its parent"), or no line |
+| Activity about one | The plain words ("changed its parent"), or no line. An agent that did it is "An agent" |
 
 - **A15. Your own side.** A person who plans a task's project may put it under any task, on any milestone, and behind any
-  blocker they can open. It changes their task. They need no role beyond Viewer on the other side.
+  blocker they can open. It changes their task. They need no role beyond Viewer on the other side. A closed project takes
+  nothing new from outside, on its milestones or under its tasks; what is there stays, and may be taken off.
 - **A16. Either side takes it off:** who plans the task's project, or who plans the parent's or the milestone's. Nothing is
   deleted, and both sides' Activity says who did it. What they can't see they can still take off: the number out of sight opens
-  who added how many, with **Remove** for who plans there. It names the person and the count, never a task or its project.
+  who added how many, with **Remove** for who plans there. It names the person and the count, never a task, its project
+  or who it is for. What agents added is one group, "An agent".
 - **A17. Moving into view.** The Parent and Milestone fields say what the choice tells others, where the projects differ:
   "People in Fernhill Shop will see its name and date."
 

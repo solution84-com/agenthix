@@ -1,11 +1,12 @@
 import { useState, type ReactNode } from 'react'
-import { CornerDownRight, Send } from 'lucide-react'
+import { Send } from 'lucide-react'
 import { useQuery, useAction, getTaskSteer, steerTaskRun } from 'wasp/client/operations'
 import { Button, Textarea } from '@agenthix/ui/primitives'
 import { isFinal, toast } from '@agenthix/ui/attention'
 import type { Attention } from '../../shared/components/AttentionDialog'
 import { pressFailureWords } from '../../shared/failureWords'
 import { clockText } from './taskPageState'
+import { ACTION } from './TaskPageActions'
 import { randomId } from '../../shared/randomId'
 
 /**
@@ -54,7 +55,7 @@ export function useTaskSteer(input: {
   }
 
   const button = (
-    <Button variant="secondary" className="aria-expanded:bg-selected" leadingIcon={<CornerDownRight size={14} aria-hidden />} aria-expanded={open} onClick={() => setOpen(o => !o)}>
+    <Button variant="secondary" className={`${ACTION} aria-expanded:bg-selected`} aria-expanded={open} onClick={() => setOpen(o => !o)}>
       Steer
     </Button>
   )

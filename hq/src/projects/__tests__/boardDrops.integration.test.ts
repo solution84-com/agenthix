@@ -94,7 +94,7 @@ describe('a drop on a field\'s board', () => {
   it('sets that value only, never the state, and clears it on "No value"', async () => {
     const { project: p, make } = await project()
     const field = await createCustomField({ projectId: p.id, name: 'Stage', options: [{ name: 'Design' }] })
-    const saved = await saveBoard({ projectId: p.id, name: 'Stages', kind: 'FIELD', fieldId: field.id })
+    const saved = await saveBoard({ projectId: p.id, name: 'Stages', kind: 'FIELD', fieldId: field.id }, async () => true)
     const t = await make('A')
     await dropOnBoard({ boardId: saved.id }, { taskId: t.id, column: field.options[0].id }, null, readerOf())
     expect(await prisma.taskFieldValue.findMany({ where: { taskId: t.id } })).toMatchObject([{ optionId: field.options[0].id }])

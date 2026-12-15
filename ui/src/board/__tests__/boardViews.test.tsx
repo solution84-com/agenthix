@@ -4,6 +4,7 @@ import { ViewCard } from '../ViewCard'
 import { SavedBoardsList } from '../SavedBoardsList'
 import { BoardToolbar, ViewChangedControls } from '../BoardToolbar'
 import { PhoneColumns } from '../PhoneColumns'
+import { ViewColumns } from '../ViewColumns'
 import { spreadTone, spreadWords } from '../SpreadBar'
 import { movedWords, needsYouWords } from '../boardWords'
 import { dropNeighbours, dropPlaceOf, ordinal } from '../dropPlace'
@@ -156,5 +157,41 @@ describe('a board on a phone', () => {
     expect(screen.getByRole('tabpanel', { name: 'Triaged' }).textContent).toContain('WEB-14')
     fireEvent.click(screen.getByRole('tab', { name: 'Reported 0' }))
     expect(onColumn).toHaveBeenCalledWith('r')
+  })
+})
+
+describe('a board nobody may drag on', () => {
+  it('leaves what is on a card in use: only the drag is off', () => {
+    render(
+      <ViewColumns
+        columns={[{ key: 't', name: 'To do', state: 'TODO', count: 1, cards: [card()] }]} showType readOnlyWhy="Planners and members change it" onOpen={() => {}}
+        menuFor={() => [{ label: 'Open', onSelect: () => {} }]} columnMenu={() => []} onDrop={() => {}} slotWords={() => ''} folded={new Set()} onUnfold={() => {}} emptyWords=""
+      />,
+    )
+    expect(screen.getByRole('button', { name: /^Open WEB-14/ }).closest('[aria-disabled="true"]')).toBeNull()
+  })
+})
+
+describe('what has subtasks, on a phone', () => {
+  it('shows how many are done on its row, assigned or not', () => {
+    const columns: ViewColumnData[] = [{ key: 't', name: 'To do', state: 'TODO', count: 1, cards: [card({ progress: { done: 1, total: 6 } })] }]
+    render(<PhoneColumns columns={columns} current="t" onColumn={() => {}} showType held={null} onOpen={() => {}} onHold={() => {}} emptyWords="" />)
+    expect(screen.getByRole('img', { name: '1 of 6 done' })).toBeTruthy()
+  })
+})
+
+describe('a filter that is searched for', () => {
+  it('opens its search in place of a menu, and closes when one is taken', () => {
+    render(
+      <BoardToolbar
+        columnsLabel="Task state" columns={[]} search="" onSearch={() => {}} end={null}
+        filters={[{ id: 'parent', label: 'Parent', value: null, choices: [], onClear: () => {}, panel: close => <button type="button" onClick={close}>Pay in three</button> }]}
+      />,
+    )
+    const parent = screen.getByRole('button', { name: 'Parent' })
+    fireEvent.click(parent)
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Parent' })).getByRole('button', { name: 'Pay in three' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(document.activeElement).toBe(parent)
   })
 })

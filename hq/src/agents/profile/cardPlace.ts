@@ -10,6 +10,8 @@ import { CHAT_PATH } from '../../chat/chatComposer'
 export type CardPlace =
   | { kind: 'project'; projectId: string; basePath: string; sessionLocation: Place['sessionLocation']; path?: string }
   | { kind: 'chat'; basePath: string; path?: string }
+  /** A project whose tasks alone the person has (adr-0231): its agents are named there, and nothing of what they do. */
+  | { kind: 'tasks' }
 
 export const CardPlaceContext = createContext<CardPlace | null>(null)
 
@@ -18,7 +20,8 @@ export function useCardPlace(): CardPlace | null {
 }
 
 /** The place a place screen is: a project (its id set), Chat, or neither (an agent's own page). */
-export function cardPlaceOf(place: Pick<Place, 'projectId' | 'basePath' | 'sessionLocation'>): CardPlace | null {
+export function cardPlaceOf(place: Pick<Place, 'projectId' | 'basePath' | 'sessionLocation' | 'noConversations'>): CardPlace | null {
+  if (place.projectId && place.noConversations) return { kind: 'tasks' }
   if (place.projectId) return { kind: 'project', projectId: place.projectId, basePath: place.basePath, sessionLocation: place.sessionLocation }
   if (place.basePath === CHAT_PATH) return { kind: 'chat', basePath: CHAT_PATH }
   return null

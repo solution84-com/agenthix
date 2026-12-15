@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useQuery, useAction, listPeopleForProject, addProjectMember, getAgents, getTeams, getProjectTeams, addAgentToProject } from 'wasp/client/operations'
-import { Modal, SearchField, SegmentedControl, FOCUS_RING } from '@agenthix/ui/primitives'
-import { matchesPerson, orgRoleLabel, pickerSubline, type PickablePersonData } from '@agenthix/ui/people'
+import { Modal, SearchField, FOCUS_RING } from '@agenthix/ui/primitives'
+import { ProjectRoleField, matchesPerson, orgRoleLabel, pickerSubline, type PickablePersonData } from '@agenthix/ui/people'
 import { useAuth } from 'wasp/client/auth'
 import { useNavigate } from 'react-router'
 import type { ProjectRole } from '../../memberList'
@@ -12,9 +12,9 @@ import { useIsAdmin } from '../../../shared/hooks/useIsAdmin'
 import { avatarOf } from '../../agents/avatarOf'
 import type { Attention } from '../../../shared/components/AttentionDialog'
 import { reasonOf } from '../people/peopleErrors'
-import { AddMembersFrame, PICK_LIST, PickRow, noneToPick, type AddTab } from './AddMembersParts'
+import { AddMembersFrame, PickRow, noneToPick, type AddTab } from './AddMembersParts'
 import { AddTeamStep } from './AddTeamStep'
-import { ROLE_ORDER, ROLE_WORD } from './memberWords'
+import { ROLE_WORD } from './memberWords'
 
 type Props = {
   projectId: string
@@ -46,13 +46,10 @@ function PeopleTab({ projectId, onChanged, onProblem }: Pick<Props, 'projectId' 
   }
   return (
     <div className="space-y-3">
-      <div className="flex items-center gap-2 text-small">
-        <span className="text-text-muted">Add as</span>
-        <SegmentedControl label="Add as" value={role} onChange={setRole} options={ROLE_ORDER.map(r => ({ value: r, label: ROLE_WORD[r] }))} />
-      </div>
+      <ProjectRoleField label="Add as" value={role} onChange={setRole} />
       <SearchField label="Search by name or @handle" value={query} onChange={setQuery} className="w-full" />
       {!data ? noneToPick('Loading…') : people.length === 0 ? noneToPick('No one matches.') : (
-        <ul className={PICK_LIST}>
+        <ul className="divide-y divide-border-subtle">
           {people.map(({ person, orgRole, projectCount, isMember }) => (
             <PickRow
               key={person.userId} avatar={personAvatarOf(person, 'md')} name={person.name} here={isMember} busy={busy} onAdd={() => void pick(person.userId)}
@@ -89,7 +86,7 @@ function AgentsTab({ projectId, onChanged, onProblem }: Pick<Props, 'projectId' 
     <div className="space-y-3">
       <SearchField label="Search the organisation's agents" value={query} onChange={setQuery} className="w-full" />
       {!all ? noneToPick('Loading…') : agents.length === 0 ? noneToPick('No agent matches.') : (
-        <ul className={PICK_LIST}>
+        <ul className="divide-y divide-border-subtle">
           {agents.map(a => (
             <PickRow key={a.id} avatar={avatarOf(a, 'md')} name={a.name} line={a.role ?? `@${a.handle}`} here={assigned.has(a.id)} busy={busy} onAdd={() => void pick(a.id)} />
           ))}
@@ -109,7 +106,7 @@ function TeamsTab({ projectId, onChoose }: { projectId: string; onChoose: (teamI
     <div className="space-y-3">
       <SearchField label="Search the organisation's teams" value={query} onChange={setQuery} className="w-full" />
       {!teams ? noneToPick('Loading…') : teams.length === 0 ? noneToPick('The organisation has no teams yet. Admins make them under Manage organisation › Teams.') : shown.length === 0 ? noneToPick('No team matches.') : (
-        <ul className={PICK_LIST}>
+        <ul className="divide-y divide-border-subtle">
           {shown.map(t => {
             const role = roleHere.get(t.id)
             return (
@@ -137,7 +134,7 @@ export function AddMembersDialog(p: Props) {
   const team = teamId ? teams?.find(t => t.id === teamId) : undefined
   if (team) {
     return (
-      <Modal open onClose={p.onClose} title={`Add ${team.name} to ${p.projectName}`} maxWidth="max-w-xl">
+      <Modal open onClose={p.onClose} title={`Add ${team.name} to ${p.projectName}`} maxWidth="max-w-xl" bounded fullScreenBelow="sm">
         <AddTeamStep projectId={p.projectId} team={team} onBack={() => setTeamId(null)} onDone={() => { setTeamId(null); p.onChanged() }} onProblem={p.onProblem} />
       </Modal>
     )

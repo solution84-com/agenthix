@@ -112,8 +112,8 @@ puts a request to save the file again as an ordinary copy in the conversation's 
 ## Who may open what
 
 - **A file in a place** (Files, a workspace, a task's folder): anyone who may read the place. A person's own
-  space is theirs alone; a project's files are for its members and viewers. hq checks this before it asks the site.
-- **A task's attachment**: a member of the task's project.
+  space is theirs alone; a project's files are for its Members and Admins. hq checks this before it asks the site.
+- **A task's attachment**: a Member or Admin of the task's project.
 - **A picture** of an agent, person or team: anyone signed in. The organisation's picture and cover are also shown, without
   signing in, while an admin has chosen to show the whole cover on the sign-in page.
 

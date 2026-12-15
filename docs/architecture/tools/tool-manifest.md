@@ -114,7 +114,7 @@ If that person has lost access to the project, the task is blocked until a proje
 
 **Who may decide**: for a chat, only the person whose conversation it is, and to approve they must still
 be able to start runs in its project. For a task, anyone who works in the task's project — a Member or
-Admin of it, not a Viewer. For a task run whose task was deleted, the project's admins.
+Admin of it, not a Viewer or a Planner. For a task run whose task was deleted, the project's admins.
 
 **A worker in a conversation** asks the same way and the site handles it identically: the run ends asking. What differs is
 who is told and where. hq writes an approval request into the conversation, with the worker's last words before the

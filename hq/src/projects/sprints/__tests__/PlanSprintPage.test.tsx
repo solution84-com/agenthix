@@ -18,7 +18,7 @@ const S5 = {
   load: [{ agentId: 'a1', name: 'Writer', count: 1 }, { agentId: 'a2', name: 'Designer', count: 0 }], parents: [{ parent: { id: 'e1', key: 'WEB-50', name: 'Launch pages', date: null }, count: 1 }],
 }
 
-const ops = vi.hoisted(() => ({ add: vi.fn(), remove: vi.fn(), move: vi.fn() }))
+const ops = vi.hoisted(() => ({ add: vi.fn(), remove: vi.fn(), move: vi.fn(), why: undefined as string | undefined, seesWork: true }))
 vi.mock('wasp/client/operations', () => ({
   useAction: (a: unknown) => a,
   useQuery: (q: string) => ({
@@ -30,12 +30,12 @@ vi.mock('wasp/client/operations', () => ({
   getProjectSprints: 'getProjectSprints', getProjectSprintTasks: 'getProjectSprintTasks', getSprintPlanning: 'getSprintPlanning',
   updateProjectSprint: vi.fn(), addTasksToSprint: ops.add, removeTasksFromSprint: ops.remove, moveTask: ops.move,
 }))
-vi.mock('../../place/useProjectPlace', () => ({ useProjectPlace: () => ({ project: { id: 'p1', key: 'WEB', name: 'Website relaunch', agents: [], defaultAgentId: null }, place: undefined }) }))
+vi.mock('../../place/useProjectPlace', () => ({ useProjectPlace: () => ({ project: { id: 'p1', key: 'WEB', name: 'Website relaunch', agents: [{ agentId: 'a1', agent: { id: 'a1', name: 'Writer' } }], defaultAgentId: 'a1', seesWork: ops.seesWork }, place: undefined }) }))
 vi.mock('../../../shared/layouts/AppShell', () => ({ AppShell: ({ children }: { children: React.ReactNode }) => <>{children}</> }))
-vi.mock('../../../shared/hooks/useMayWork', () => ({ useMayWork: () => true, VIEWER_CANNOT_WORK: "You're a Viewer here." }))
+vi.mock('../../../shared/hooks/useTaskRights', () => ({ useTaskRights: () => ({ whyNotPlan: ops.why }) }))
 vi.mock('../../../places/components/PlaceDrillMobileHeader', () => ({ PlaceDrillMobileHeader: () => null }))
-vi.mock('../../../dock/DockContext', () => ({ useDock: () => null }))
-vi.mock('@agenthix/ui/tasks', () => ({ RunAvatar: ({ children }: { children: React.ReactNode }) => <>{children}</>, TaskTypeMark: () => null }))
+vi.mock('../../../dock/DockContext', () => ({ useDock: () => ({ startNew: vi.fn() }) }))
+vi.mock('@agenthix/ui/tasks', () => ({ RunAvatar: ({ children }: { children: React.ReactNode }) => <>{children}</>, TaskTypePill: ({ name }: { name: string }) => <span>{name}</span> }))
 // In a worktree ui's lucide icons load a second React; the search box and filters are the library's, tested there.
 vi.mock('@agenthix/ui/primitives', async (actual) => ({
   ...(await actual<Record<string, unknown>>()),
@@ -46,7 +46,7 @@ vi.mock('@agenthix/ui/projects', () => ({ AutomationSwitch: ({ label }: { label:
 
 import { PlanSprintPage } from '../PlanSprintPage'
 
-afterEach(() => { cleanup(); vi.clearAllMocks() })
+afterEach(() => { cleanup(); vi.clearAllMocks(); ops.why = undefined; ops.seesWork = true })
 
 const show = () => render(
   <MemoryRouter initialEntries={['/projects/WEB/sprints/s5/plan']}>
@@ -89,5 +89,27 @@ describe('Plan Sprint', () => {
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByText(/is back in Sprint 5, where it was/)).toBeTruthy()
     expect(within(dialog).getByRole('button', { name: 'Try again' })).toBeTruthy()
+  })
+})
+
+describe('Plan Sprint, by role', () => {
+  it('a Planner plans it, and is not offered asking the agent', () => {
+    show()
+    expect(screen.getByRole('button', { name: /Ask Writer to plan this sprint/ })).toBeTruthy()
+    cleanup()
+    ops.seesWork = false
+    show()
+    expect(screen.queryByRole('button', { name: /Ask Writer/ })).toBeNull()
+    expect(screen.getByRole('button', { name: 'WEB-1: more' })).toBeTruthy()
+  })
+
+  it('a Viewer sees what is planned and is offered no move', () => {
+    ops.why = 'Planners and members change it'; ops.seesWork = false
+    show()
+    expect(screen.getByRole('heading', { name: 'Sprint 5' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /: more$/ })).toBeNull()
+    expect(screen.queryByText(/dropped here|Drag tasks|drag more/)).toBeNull()
+    expect((screen.getByRole('button', { name: 'Edit the goal' }) as HTMLButtonElement).title).toBe('Planners and members change it')
+    expect(screen.getByRole('button', { name: 'Back to Sprints' })).toBeTruthy()
   })
 })

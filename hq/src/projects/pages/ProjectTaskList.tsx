@@ -7,12 +7,14 @@ import {
   scorecardsOf, shownCount, NO_COUNTS, type TaskListCard, type TaskListPageData, type TaskListRowData, type RankPlace,
 } from '@agenthix/ui/tasks'
 import { useNow } from './useNow'
-import { useTaskList } from './useTaskList'
+import { useListOptions, useTaskList } from './useTaskList'
 import { useTaskSelection } from './useTaskSelection'
 import { useAttention } from '../../shared/components/AttentionDialog'
-import { useMayWork, VIEWER_CANNOT_WORK } from '../../shared/hooks/useMayWork'
+import { useTaskRights } from '../../shared/hooks/useTaskRights'
 import { usePlaceOwnTalk, usePlaceTopBarAdd } from '../../places/placeCrumb'
 import { usePhoneActions, usePhoneSelection } from '../../shared/layouts/phoneActions'
+import { taskHref } from '../planning/components/links'
+import { ParentSearch, parentChoices } from '../planning/components/pickers/ParentSearch'
 import { useDock } from '../../dock/DockContext'
 import { useBackgroundRead } from '@agenthix/ui/attention'
 import { pressFailureWords } from '../../shared/failureWords'
@@ -20,17 +22,16 @@ import { pressFailureWords } from '../../shared/failureWords'
 /** How often the list reads its tasks again, so a ring shows a run's progress while the person keeps talking. */
 const TASKS_REFRESH_MS = 15_000
 
-export const NO_OPTIONS: TaskListPageData['options'] = { types: [], statuses: [], parents: [], sprints: [], agents: [], projects: [], fields: [] }
-
 /**
  * A project's Tasks (T1–T5): the heading with Talk about tasks and New task, the scorecards by task state (Backlog
  * first, then Late and No agent; never a run state), search, filters, Fields and Sort, then one line per task in the
  * project's rank. Sorted by Rank, a line's handle drags it to a new place in the order (D14). The Backlog card is the
  * planning view: its lines can be ticked and acted on together (on a phone, a held touch starts ticking, and the top
- * bar becomes the selection's). A Viewer sees New task greyed, with why, and can neither tick nor drag.
+ * bar becomes the selection's). Who plans does all of it but choose an agent or talk about tasks, which are the work's; a
+ * Viewer sees New task greyed, with why, and can neither tick nor drag.
  */
 export function ProjectTaskList({ project, initialCard, onOpen, onOpenRun }: {
-  project: { id: string; key: string; name: string }
+  project: { id: string; key: string; name: string; seesWork?: boolean }
   initialCard: TaskListCard | null
   onOpen: (taskKey: string) => void
   /** A ringed avatar: the task's run. */
@@ -43,20 +44,22 @@ export function ProjectTaskList({ project, initialCard, onOpen, onOpenRun }: {
   const { data, isLoading, error, refetch } = query
   const read = useBackgroundRead(query, { what: 'The tasks', pollMs: TASKS_REFRESH_MS })
   const page: TaskListPageData | undefined = data
-  const mayWork = useMayWork(project.id)
+  const { whyNotPlan, whyNotAgent } = useTaskRights(project.id)
+  const mayPlan = !whyNotPlan
   const attention = useAttention()
   const readFailed = !!error
   const now = useNow()
   const move = useAction(moveTask)
   const rows = page?.rows ?? NO_ROWS
-  const options = page?.options ?? NO_OPTIONS
+  const options = useListOptions(page)
+  const parents = parentChoices(options.parents)
   const selection = useTaskSelection({
-    projectId: project.id, rows, parents: options.parents, enabled: mayWork, onFailure: text => attention.show({ text }),
+    project, rows, parents, enabled: mayPlan, whyNotAgent, onFailure: text => attention.show({ text }),
   })
 
   const newTask = () => navigate(`/projects/${project.key}/tasks/new`)
-  const talk = dock ? () => dock.startNew({ kind: 'project', key: project.key }, null) : null
-  const inTopBar = usePlaceTopBarAdd(mayWork ? { label: 'New task', onClick: newTask } : null)
+  const talk = dock && project.seesWork !== false ? () => dock.startNew({ kind: 'project', key: project.key }, null) : null
+  const inTopBar = usePlaceTopBarAdd(mayPlan ? { label: 'New task', onClick: newTask } : null)
   usePlaceOwnTalk(!!talk)
   usePhoneActions(talk ? [{ label: 'Talk about tasks', onSelect: talk }] : null)
   usePhoneSelection(selection.count > 0 ? {
@@ -65,9 +68,8 @@ export function ProjectTaskList({ project, initialCard, onOpen, onOpenRun }: {
 
   const columns = orderedColumns(list.columns, options.fields)
   const planning = list.card === 'backlog'
-  const epicsByState = list.filters.type === 'Epic'
   // A drop on a narrowed list goes beside the line it was dropped on, which is in view.
-  const rankable = mayWork && list.sort === 'rank'
+  const rankable = mayPlan && list.sort === 'rank'
   const reorder = (row: TaskListRowData, place: RankPlace) => {
     move({ taskId: row.id, ...place }).catch(e => {
       void refetch()
@@ -78,7 +80,7 @@ export function ProjectTaskList({ project, initialCard, onOpen, onOpenRun }: {
     <Button variant="secondary" leadingIcon={<MessageSquare size={14} aria-hidden />} onClick={talk}>Talk about tasks</Button>
   )
   const newTaskButton = (
-    <Button leadingIcon={<Plus size={14} aria-hidden />} onClick={newTask} disabled={!mayWork} title={mayWork ? undefined : VIEWER_CANNOT_WORK}>
+    <Button leadingIcon={<Plus size={14} aria-hidden />} onClick={newTask} disabled={!mayPlan} title={whyNotPlan}>
       New task
     </Button>
   )
@@ -99,6 +101,7 @@ export function ProjectTaskList({ project, initialCard, onOpen, onOpenRun }: {
       <TasksToolHeader
         kind="project" search={list.search} onSearch={list.setSearch} filters={list.filters} onFilters={list.setFilters}
         options={options} sort={list.sort} onSort={list.setSort} columns={list.columns} onColumns={list.setColumns}
+        parentSearch={({ pick, close }) => <ParentSearch near={parents} onPick={pick} onClose={close} />}
       />
       {read.failedWithoutData ? (
         read.nudge
@@ -108,19 +111,19 @@ export function ProjectTaskList({ project, initialCard, onOpen, onOpenRun }: {
         <div className="px-6 pt-4 max-lg:px-3">
           <EmptyState
             variant="inline" title="No tasks yet"
-            hint={mayWork ? 'Make one with New task, or ask an agent to plan the work with you.' : 'Nobody has made a task in this project yet.'}
-            action={mayWork && talkButton ? talkButton : undefined}
+            hint={mayPlan ? (talkButton ? 'Make one with New task, or ask an agent to plan the work with you.' : 'Make one with New task.') : 'Nobody has made a task in this project yet.'}
+            action={talkButton ?? undefined}
           />
         </div>
       ) : (
         <div className="pt-4">
           <TasksList
-            rows={rows} kind="project" now={now} columns={columns} fields={options.fields} byState={epicsByState}
+            rows={rows} kind="project" now={now} columns={columns} fields={options.fields}
             emptyText={matching ? `No task matches ${matching}` : 'No task matches.'}
             emptyAction={list.narrowed ? <Button variant="secondary" onClick={list.clear}>Clear filters</Button> : undefined}
             hasMore={page.hasMore} onShowMore={list.showMore}
-            onOpen={row => onOpen(row.key)} onOpenRun={row => onOpenRun(row.key)}
-            selection={mayWork ? { selected: selection.selected, boxes: planning, onToggle: selection.toggle, onLongPress: selection.longPress } : undefined}
+            onOpen={row => onOpen(row.key)} onOpenRun={row => onOpenRun(row.key)} onOpenParent={key => navigate(taskHref(key))}
+            selection={mayPlan ? { selected: selection.selected, boxes: planning, onToggle: selection.toggle, onLongPress: selection.longPress } : undefined}
             onMove={rankable ? reorder : undefined}
           />
         </div>

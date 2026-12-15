@@ -121,12 +121,12 @@ const PREVIEW = {
 describe('Move to another space (S20–S23) @SC-2317', () => {
   it('names who gains and loses where the server names them, else counts them, and lists what is unchanged', () => {
     expect(previewLines(PREVIEW as never)).toEqual([
-      '3 people in Shop can now see it and join it.',
-      'Priya, Ari in Finance no longer can.',
+      '3 people in Shop will see its tasks and can comment.',
+      '2 people in Finance will stop seeing it: Priya, Ari.',
       'Unchanged: its members, work, agents, key, address, access level, anything published.',
       'Its admins are told it moved.',
     ])
-    expect(previewLines({ ...PREVIEW, openToTheSpace: false } as never)[0]).toBe('Nobody gains or loses sight of it: who sees it does not depend on its space.')
+    expect(previewLines({ ...PREVIEW, openToTheSpace: false } as never)[0]).toBe('Nobody starts or stops seeing it: who sees its tasks does not depend on its space.')
   })
 
   it('offers the other team spaces only, previews the chosen one, and moves it', async () => {
@@ -140,11 +140,11 @@ describe('Move to another space (S20–S23) @SC-2317', () => {
     expect(Array.from(to.options).map(o => o.text)).toEqual(['Choose a space…', 'Shop'])
     expect((screen.getByRole('button', { name: 'Move' }) as HTMLButtonElement).disabled).toBe(true)
     fireEvent.change(to, { target: { value: 'shop' } })
-    expect(screen.getByText('3 people in Shop can now see it and join it.')).toBeTruthy()
+    expect(screen.getByText('3 people in Shop will see its tasks and can comment.')).toBeTruthy()
     // Bounded: the preview scrolls on a short window and Move stays in the footer under it.
     const footer = screen.getByTestId('modal-footer')
     expect(footer.contains(screen.getByRole('button', { name: 'Move to Shop' }))).toBe(true)
-    expect(footer.contains(screen.getByText('3 people in Shop can now see it and join it.'))).toBe(false)
+    expect(footer.contains(screen.getByText('3 people in Shop will see its tasks and can comment.'))).toBe(false)
     fireEvent.click(screen.getByRole('button', { name: 'Move to Shop' }))
     await waitFor(() => expect(h.move).toHaveBeenCalledWith({ projectId: 'p1', toSpaceId: 'shop' }))
     expect(onClose).toHaveBeenCalled()

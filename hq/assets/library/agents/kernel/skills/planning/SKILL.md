@@ -34,7 +34,7 @@ Wait for the user to approve before proceeding.
 
 ## Step 4 — Find the Workforce Assembly project
 
-Find the project named **"Workforce Assembly"** (`list_projects`), or create it if there is none. Read its task types with `list_boards`: when it has the **Team proposal** type, use that type and its **Planned** column; otherwise use the Task type in Backlog.
+Find the project named **"Workforce Assembly"** (`list_projects`), or create it if there is none. Read its task types with `list_boards`: when it has the **Team proposal** type, use that type and its **Planned** status; otherwise use the Task type in Backlog.
 
 Before creating the tasks, explain to the user:
 
@@ -51,7 +51,7 @@ For each task:
 - **description**: structured spec the assembler will execute (see format below)
 - **assignedAgentId**: your own agent ID
 - **projectId**: the Workforce Assembly project
-- **typeId** and **columnId**: the Team proposal type and its Planned column, when the project has them
+- **typeId** and **columnId**: the Team proposal type and its Planned status, when the project has them
 - **queue**: leave it out — user reviews before anything runs
 
 ### Task description format

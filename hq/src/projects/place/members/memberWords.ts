@@ -1,22 +1,13 @@
 /**
  * The words of a project's one member list: where a role comes from (in their own right, through a team, or both;
- * adr-0103), what each role allows, what a team's people will have when it joins, and why a change made by a team is
+ * adr-0103), what a team's people will have when it joins, and why a change made by a team is
  * greyed on its people. Pure, so the wording is tested on its own.
  */
+import { PROJECT_ROLE_CHOICES } from '@agenthix/ui/people'
 import type { AgentMember, PersonMember, ProjectRole, TeamRef } from '../../memberList'
 
 const RANK: Record<ProjectRole, number> = { VIEWER: 0, PLANNER: 1, MEMBER: 2, ADMIN: 3 }
 export const ROLE_WORD: Record<ProjectRole, string> = { ADMIN: 'Admin', MEMBER: 'Member', PLANNER: 'Planner', VIEWER: 'Viewer' }
-
-/** Offered in this order wherever a role is chosen. */
-export const ROLE_ORDER: readonly ProjectRole[] = ['MEMBER', 'VIEWER', 'ADMIN']
-
-export const ROLE_ALLOWS: Record<ProjectRole, string> = {
-  MEMBER: 'Talk to its agents, start and change work, answer approvals',
-  PLANNER: 'See its tasks, add and change them',
-  VIEWER: 'See everything, change nothing',
-  ADMIN: "Also change the project's settings and who is in it",
-}
 
 const names = (teams: TeamRef[]) => teams.map(t => t.name).join(', ')
 const firstName = (name: string) => name.trim().split(/\s+/)[0] || name
@@ -42,16 +33,25 @@ export function agentSource(row: Pick<AgentMember, 'direct' | 'teams'>): string 
 /** The roles a person here only through teams may be given in their own right: only higher ones change anything. */
 export function higherRoles(teams: TeamRef[]): ProjectRole[] {
   const floor = teamRoleOf(teams)
-  return ROLE_ORDER.filter(r => floor === null || RANK[r] > RANK[floor])
+  return PROJECT_ROLE_CHOICES.filter(r => floor === null || RANK[r] > RANK[floor])
 }
 
-/** Why a choice of their own role is offered, the same as, or lower than what their teams give. */
-export function ownRoleNote(role: ProjectRole, teams: TeamRef[]): string {
+/** Why a role of their own would change nothing: the same as, or lower than what their teams give; undefined for a higher one. */
+export function ownRoleRefused(role: ProjectRole, teams: TeamRef[]): string | undefined {
   const floor = teamRoleOf(teams)
   const by = names(teams)
-  if (floor === null || RANK[role] > RANK[floor]) return ROLE_ALLOWS[role]
+  if (floor === null || RANK[role] > RANK[floor]) return undefined
   if (role === floor) return `The same as ${by} gives`
   return `Lower than ${by} gives: it would change nothing`
+}
+
+/** Why the project's one admin keeps their role and their place. */
+export const ONE_ADMIN = 'A project keeps one admin. Make someone else an admin first.'
+
+/** The role that applies once their own is `own`: the higher of it and their teams'. */
+export function roleWithOwn(own: ProjectRole, teams: TeamRef[]): ProjectRole {
+  const floor = teamRoleOf(teams)
+  return floor !== null && RANK[floor] > RANK[own] ? floor : own
 }
 
 /** The greyed actions on someone here only through a team, each saying what to do instead. */

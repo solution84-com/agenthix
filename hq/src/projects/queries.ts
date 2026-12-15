@@ -30,6 +30,7 @@ import type {
 } from '@agenthix/core'
 import { readAllBoards, readBoardFields, readBoardView } from './boardReads'
 import { WARNED_SITE_SELECT, projectSiteAsShown } from '../sites/resources/projectSiteWarning'
+import { creatorOf, type TaskCreator } from './taskCreator'
 import { projectDetail, projectFields, projectListItem, readsItsWork, type ReadsItsWork } from './projectWire'
 import { isTaskState as isNewTaskState } from '@agenthix/core'
 import {
@@ -176,7 +177,7 @@ export const getTask: GetTask<TaskIdArgs, (TaskListItem & { project: TaskProject
 
 const TASK_NOT_FOUND = 'Task not found'
 
-export const getTaskByKey: GetTaskByKey<GetTaskByKeyArgs, TaskByKey & { project: ReadsItsWork; reworded?: TaskReworded | null }> = async ({ taskKey }, context) => {
+export const getTaskByKey: GetTaskByKey<GetTaskByKeyArgs, TaskByKey & { project: ReadsItsWork } & TaskForPages> = async ({ taskKey }, context) => {
   if (!context.user) throw new HttpError(401, 'Not authenticated')
 
   const match = taskKey.match(/^([A-Z]{2,6})-(\d+)$/)
@@ -201,12 +202,16 @@ export const getTaskByKey: GetTaskByKey<GetTaskByKeyArgs, TaskByKey & { project:
 
   const [shown] = await withRunFacts([task], () => seesWork)
   const named = projectTaskListItem(shown, seesWork, await shownPointers([task], context.user.id))
-  return { ...named, taskKey, project: { ...projectFields(project, seesWork), ...readsItsWork(seesWork) }, ...(await rewordedForPages(task, seesWork)) }
+  return { ...named, taskKey, project: { ...projectFields(project, seesWork), ...readsItsWork(seesWork) }, ...(await taskForPages(task, seesWork)) }
 }
 
-/** Who changed what it says since a member read it, for hq's own page of it, and only for who sees the work. */
-async function rewordedForPages(task: Parameters<typeof rewordedOf>[0], seesWork: boolean): Promise<{ reworded?: TaskReworded | null }> {
-  return seesWork && statedClientVersion() === null ? { reworded: await rewordedOf(task) } : {}
+/** `reworded`: who changed what it says since a member read it, only for who sees the work. */
+type TaskForPages = { createdBy?: TaskCreator | null; reworded?: TaskReworded | null }
+
+/** What hq's own page of a task has besides what the client protocol declares. */
+async function taskForPages(task: Parameters<typeof rewordedOf>[0] & { id: string }, seesWork: boolean): Promise<TaskForPages> {
+  if (statedClientVersion() !== null) return {}
+  return { createdBy: await creatorOf(task.id), ...(seesWork ? { reworded: await rewordedOf(task) } : {}) }
 }
 
 export const getTaskComments: GetTaskComments<TaskIdArgs, TaskCommentListItem[]> = async ({ taskId }, context) => {

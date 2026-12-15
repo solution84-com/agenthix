@@ -3,16 +3,22 @@ import { useQuery, useAction, getTaskOnBehalfOf, setTaskOnBehalfOf } from 'wasp/
 import { TaskFact } from '@agenthix/ui/tasks'
 import { PersonProfileTrigger } from '../../people/PersonProfileCard'
 import { NativeSelect } from '../../shared/components/ui/NativeSelect'
+import { CANNOT_CHOOSE_PERSON } from '../../shared/hooks/useTaskRights'
 import { retryUnlessDenied } from '../place/retryUnlessDenied'
 import { ShowAttention } from '@agenthix/ui/attention'
 import { pressFailureWords } from '../../shared/failureWords'
 
 /**
- * Who the task is done on behalf of, and who queued it (adr-0089). A project
- * admin may choose someone else, which is also how a task blocked because its
+ * Who the task is done on behalf of, and who queued it (adr-0089): greyed, with why, for anyone but a project
+ * admin, who may choose someone else, which is also how a task blocked because its
  * person lost access is released.
  */
-export function TaskOnBehalfOfSection({ taskId, onChanged }: { taskId: string; onChanged?: () => void }) {
+export function TaskOnBehalfOfSection({ taskId, whyNot, onChanged }: {
+  taskId: string
+  /** Why the person may not choose someone else; hq's answer says it again. */
+  whyNot?: string
+  onChanged?: () => void
+}) {
   const { data, refetch } = useQuery(getTaskOnBehalfOf, { taskId }, { retry: retryUnlessDenied })
   const setOnBehalfOf = useAction(setTaskOnBehalfOf)
   const [error, setError] = useState('')
@@ -60,7 +66,7 @@ export function TaskOnBehalfOfSection({ taskId, onChanged }: { taskId: string; o
             ))}
           </NativeSelect>
         ) : (
-          <p>{onBehalfOf.username ? <PersonProfileTrigger userId={onBehalfOf.userId}>{name}</PersonProfileTrigger> : name}</p>
+          <NativeSelect size="sm" value="" disabled title={whyNot ?? CANNOT_CHOOSE_PERSON} aria-label="On behalf of" onChange={() => undefined}><option value="">{name}</option></NativeSelect>
         )}
         {queuedBy && (
           <p className="text-micro text-text-muted">

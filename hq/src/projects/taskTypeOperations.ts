@@ -51,7 +51,7 @@ async function projectOfType(typeId: string): Promise<string> {
 
 async function projectOfColumn(columnId: string): Promise<string> {
   const column = await prisma.typeColumn.findUnique({ where: { id: columnId }, select: { type: { select: { projectId: true } } } })
-  if (!column) throw new HttpError(404, 'Column not found')
+  if (!column) throw new HttpError(404, 'Status not found')
   return column.type.projectId
 }
 
@@ -134,7 +134,7 @@ export const addTypeColumn = async (args: { typeId: string; name: string; colour
 
 export const updateTypeColumn = async (args: { columnId: string; name?: string; colour?: string }, context: Ctx): Promise<TaskTypeView> => {
   const user = userOf(context)
-  await requireMayWorkInProject(await projectOfColumn(text(args.columnId, 'A column id')), user.id, CHANGING_TYPES)
+  await requireMayWorkInProject(await projectOfColumn(text(args.columnId, 'A status id')), user.id, CHANGING_TYPES)
   return updateColumn({ columnId: args.columnId, name: args.name, colour: args.colour })
 }
 
@@ -146,25 +146,25 @@ export const reorderTypeColumns = async (args: { typeId: string; columnIds: stri
 
 export const setDefaultTypeColumn = async (args: { columnId: string }, context: Ctx): Promise<TaskTypeView> => {
   const user = userOf(context)
-  await requireMayWorkInProject(await projectOfColumn(text(args.columnId, 'A column id')), user.id, CHANGING_TYPES)
+  await requireMayWorkInProject(await projectOfColumn(text(args.columnId, 'A status id')), user.id, CHANGING_TYPES)
   return setDefault(args.columnId)
 }
 
 /** What moving a column to another state changes: the tasks it holds, for the dialog that names them. */
 export const getTypeColumnTasks = async (args: { columnId: string }, context: Ctx) => {
   const user = userOf(context)
-  await requireProjectVisible(await projectOfColumn(text(args.columnId, 'A column id')), user.id, 'Column not found')
+  await requireProjectVisible(await projectOfColumn(text(args.columnId, 'A status id')), user.id, 'Status not found')
   return tasksInColumn(args.columnId)
 }
 
 export const moveTypeColumnToState = async (args: { columnId: string; state: TaskState }, context: Ctx) => {
   const user = userOf(context)
-  await requireMayWorkInProject(await projectOfColumn(text(args.columnId, 'A column id')), user.id, CHANGING_TYPES)
+  await requireMayWorkInProject(await projectOfColumn(text(args.columnId, 'A status id')), user.id, CHANGING_TYPES)
   return moveColumn(args.columnId, state(args.state))
 }
 
 export const removeTypeColumn = async (args: { columnId: string }, context: Ctx): Promise<TaskTypeView> => {
   const user = userOf(context)
-  await requireMayWorkInProject(await projectOfColumn(text(args.columnId, 'A column id')), user.id, CHANGING_TYPES)
+  await requireMayWorkInProject(await projectOfColumn(text(args.columnId, 'A status id')), user.id, CHANGING_TYPES)
   return removeColumn(args.columnId)
 }

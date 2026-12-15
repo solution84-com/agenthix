@@ -296,7 +296,7 @@ as these reads are ([files-and-relays.md](files-and-relays.md)).
 
 - **hq checks the person; the site checks the path.** Before any of these, hq checks that the person may
   reach that boundary (`assertLocationAccess`, `hq/src/storage/locationAccess.ts`): a person's own storage
-  is theirs alone, and a project's is open to its members. The site checks only that the path stays inside
+  is theirs alone, and a project's is open to its Members and Admins. The site checks only that the path stays inside
   the location, with links resolved on both sides (`site/src/server/storage/locationContainment.ts`). In
   knowledge, which hq addresses by the owner rather than by a location, it refuses every link (below). It has no
   notion of who is asking: it has no users.

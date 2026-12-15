@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { FOCUS_RING } from '@agenthix/ui/primitives'
 import { useNavigate } from 'react-router'
 import { isFinal, useBackgroundRead } from '@agenthix/ui/attention'
@@ -8,7 +7,9 @@ import { personAvatarOf } from '../../../people/AuthedPersonAvatar'
 import { PersonProfileTrigger } from '../../../people/PersonProfileCard'
 import { orgPeoplePath } from '../../../people/orgPeoplePaths'
 import { PEOPLE_REFRESH_MS, useProjectPeopleView } from './useProjectPeopleView'
-import { reasonOf } from './peopleErrors'
+import { TAKE_OVER_LABEL, useTakeOver } from '../../screen/TakeOver'
+import { useRoleChange } from '../members/useRoleChange'
+import { roleWithOwn } from '../members/memberWords'
 import { usePeopleToolUrl } from './usePeopleToolUrl'
 
 export function PersonScreen({ projectId, userId, onBack, onRemove, onLeave, backLabel = 'People' }: {
@@ -22,7 +23,8 @@ export function PersonScreen({ projectId, userId, onBack, onRemove, onLeave, bac
   const navigate = useNavigate()
   const { openTool } = usePeopleToolUrl()
   const setRole = useAction(setProjectMemberRole)
-  const [roleError, setRoleError] = useState('')
+  const roles = useRoleChange()
+  const takeOver = useTakeOver()
   const query = useQuery(getProjectPerson, { projectId, userId }, { refetchInterval: PEOPLE_REFRESH_MS })
   const { data, isLoading, error, refetch } = query
   const read = useBackgroundRead(query, { what: 'The person', pollMs: PEOPLE_REFRESH_MS })
@@ -43,15 +45,15 @@ export function PersonScreen({ projectId, userId, onBack, onRemove, onLeave, bac
   const everyone = view?.people ?? []
   const standing = teamsData?.people.find(p => p.userId === userId)
   const teamNames = (standing?.teamIds ?? []).map(id => teamsData?.teams.find(t => t.id === id)?.name).filter((n): n is string => !!n)
-  const change = async (role: ProjectRoleData) => {
-    setRoleError('')
-    try {
-      await setRole({ projectId, userId, role })
-      await refetch()
-    } catch (err) {
-      setRoleError(reasonOf(err, 'Could not change the role'))
-    }
-  }
+  const theirTeams = (teamsData?.teams ?? []).filter(t => standing?.teamIds.includes(t.id)).map(t => ({ id: t.id, name: t.name, role: t.role }))
+  const change = (role: ProjectRoleData) => roles.change({
+    who: detail.person.name, kind: detail.isMe ? 'you' : 'person', from: detail.role, to: roleWithOwn(role, theirTeams),
+    save: () => setRole({ projectId, userId, role }).then(() => void refetch()),
+  })
+  const name = view?.project.name
+  const takeOverLink = detail.viewerIsOrgAdmin && detail.role !== 'ADMIN' && name && (
+    <button type="button" className={`rounded text-link hover:underline ${FOCUS_RING}`} onClick={() => takeOver.ask({ id: projectId, name })}>{TAKE_OVER_LABEL}</button>
+  )
 
   return (
     <>
@@ -68,12 +70,14 @@ export function PersonScreen({ projectId, userId, onBack, onRemove, onLeave, bac
       teams={standing && teamNames.length > 0 ? { names: teamNames, direct: standing.direct, ownRole: standing.ownRole } : undefined}
       onOpenTasks={() => openTool('tasks')}
       onOpenWaiting={taskKey => openTool('tasks', { task: taskKey, at: 'waiting' })}
-      onSetRole={role => void change(role)}
+      onSetRole={change}
+      ownRoleNote={<>Another of its admins gives you a higher role. {takeOverLink}</>}
       onManageInOrganisation={() => navigate(orgPeoplePath(userId))}
       onRemove={onRemove}
       onLeave={onLeave}
-      roleError={roleError}
     />
+    {roles.dialogs}
+    {takeOver.dialogs}
     </>
   )
 }

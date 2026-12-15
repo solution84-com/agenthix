@@ -33,7 +33,7 @@ task types, boards, tasks and [routines](../tasks/routines.md), and start work t
 settings), and no project's authority is used. Only the storage differs, and `taskRunOwner` says which: `storage` is the person's own for
 the space and the project's own for any other personal project. A personal project has no model list or billing profile of its own: the person's [list](../models/lists.md) applies, and its cost goes to the organisation's default [billing profile](../billing/billing.md#billing-profiles). A person's own Claude subscription serves work here and in their space, and nowhere else ([providers](../providers/providers.md#a-persons-own-claude-subscription)).
 
-**Each is created private**, with its owner as its one admin and the types **Task** and **Epic**, as every project has (columns Backlog, To do, In progress and Done), and the built-in task state and execution boards.
+**Each is created private**, with its owner as its one admin and the types **Task**, **Epic** and **Initiative**, as every project has (statuses Backlog, To do, In progress and Done), and the built-in task state and execution boards.
 
 ## What they hide or refuse
 
@@ -41,7 +41,7 @@ the space and the project's own for any other personal project. A personal proje
 |---|---|
 | **Who sees them** | Only the owner, while they are in the organisation. Membership checks answer for the owner alone, whatever the access level or member rows say, so an organisation admin sees neither a personal project's contents nor its name; once the owner has left, not even they |
 | **Members** | Exactly one. No one can be added, removed or have their role changed, and the owner cannot leave |
-| **Access level, lead, filing, space** | Cannot be changed, named or filed under a product or programme; never moved out of the person's space, and never taken over; a personal project never becomes an organisation project |
+| **Who can see its tasks, lead, filing, space** | Cannot be changed, named or filed under a product or programme; never moved out of the person's space, and never taken over; a personal project never becomes an organisation project |
 | **Closing** | Personal is never closed. The owner may close and reopen their other personal projects ([Close](project.md#dates-close-and-reopen)) |
 | **Deleting** | The owner deletes a personal project that is not their space; the space is never deleted. Organisation admins delete only organisation projects. Deleting stops its runs, removes its storage and closes its conversations |
 | **Leaving and erasing** | Leaving keeps them all, for Reactivate. Erasing deletes them all, storage included, and the erase dialog says how many there are besides the space ([ADR-0100](../../adr/adr-0100-leaving-deactivates-erasing-is-separate.md)) |

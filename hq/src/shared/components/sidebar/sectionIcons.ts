@@ -12,6 +12,7 @@ const SECTION_ICONS: Record<string, Icon> = {
   overview: LayoutDashboard,
   conversations: MessagesSquare,
   // The same icons as the rail's places of the same kind.
+  roadmap: PLACE_ICONS.roadmap,
   tasks: PLACE_ICONS.tasks,
   boards: PLACE_ICONS.boards,
   sprints: Timer,

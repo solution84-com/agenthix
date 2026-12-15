@@ -11,7 +11,8 @@ const ICON_BUTTON = `inline-flex h-9 w-9 shrink-0 items-center justify-center ro
 
 /**
  * One task on Plan Sprint (the design's keys 6 and 10): ⠿ to drag it, its agent ringed with its run, its title over its
- * key, type and column, and ⋯ with the moves for the keyboard and the phone (a sheet from the foot on a phone).
+ * type, key and status, and ⋯ with the moves for the keyboard and the phone (a sheet from the foot on a phone),
+ * for who may move it.
  * Dragged, its place is left as a faint outline.
  */
 export function PlanRow({ task, actions, draggable, dragging, onDragStart, onDragEnd, onDragOver }: {
@@ -43,9 +44,9 @@ export function PlanRow({ task, actions, draggable, dragging, onDragStart, onDra
         <SprintTaskFacts task={task} />
       </span>
       <span className="relative">
-        <button type="button" aria-label={`${task.key}: more`} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(o => !o)} className={ICON_BUTTON}>
+        {actions.length > 0 && <button type="button" aria-label={`${task.key}: more`} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(o => !o)} className={ICON_BUTTON}>
           <MoreHorizontal size={16} aria-hidden />
-        </button>
+        </button>}
         {open && (
           <PopSheet label={`${task.key}: moves`} onClose={() => setOpen(false)} width="sm:w-56">
             <div className="sm:hidden"><MenuHeading label={`${task.key} · ${task.title}`} /></div>

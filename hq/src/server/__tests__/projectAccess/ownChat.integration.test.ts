@@ -65,7 +65,7 @@ async function reads(record: { id: string; conversationId: string; sourcePlaces:
   return answers[0]!
 }
 
-describe('in a chat of their own @A13', () => {
+describe('in a chat of their own @A13 @SC-2394', () => {
   it("a Planner plans, and reads the reply, which is marked as drawn from the project's tasks and nothing of its work", async () => {
     const turn = await turnOf([id('planner')], id('planner'), w)
     const listed = await ask(turn, 'list_tasks', { projectId: w.project.id })

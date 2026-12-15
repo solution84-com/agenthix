@@ -9,6 +9,7 @@ import { triggerSnapshotPush } from '../server/dashboard/debouncedPush'
 import { leaveRoomsNoLongerAllowed } from '../server/roomAccess'
 import { NOTHING_CHANGED } from './membership'
 import { OPEN_COMMENTS } from './taskWire'
+import { atOnce } from './planning/atOnce'
 
 const HAS_WORK = `This task has run or been talked about, so deleting it needs the Member or Admin role in this project. You can archive it. ${NOTHING_CHANGED}`
 
@@ -26,11 +27,11 @@ async function hasWork(tx: Prisma.TransactionClient, taskId: string): Promise<bo
 }
 
 export async function deletePlannedTask(taskId: string): Promise<{ id: string }> {
-  const gone = await prisma.$transaction(async (tx) => {
+  const gone = await atOnce(() => prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM "Task" WHERE id = ${taskId} FOR UPDATE`
     if (await hasWork(tx, taskId)) throw new HttpError(403, HAS_WORK)
     return tx.task.delete({ where: { id: taskId }, select: { id: true } })
-  })
+  }), 'Task not found')
   triggerSnapshotPush()
   void leaveRoomsNoLongerAllowed()
   return gone

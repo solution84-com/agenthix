@@ -7,7 +7,7 @@ import type { ReactNode } from 'react'
 import type { Components } from 'react-markdown'
 import { resolveEmbedTarget, type MarkdownEmbedContext } from './embedTarget'
 import { BrokenImage, EmbeddedImage, FileCard, IMAGE_WHY, WebImage } from './EmbedParts'
-import { FileChip, LinkChip } from './FileChip'
+import { FileChip, LinkChip, MembersOnlyChip } from './FileChip'
 import { TaskChip } from './TaskChip'
 import { readStableLink, refOfReference } from '../../../storage/pages/fileReferences'
 import { taskReferenceOf } from '../../taskReferences'
@@ -50,6 +50,7 @@ export function embedComponents(
     img: ({ src, alt, width, height }) => {
       const target = resolveEmbedTarget(typeof src === 'string' ? src : '', context)
       const size = { width, height }
+      if (context.membersOnly && (target.kind === 'file' || target.kind === 'folder')) return <MembersOnlyChip name={target.name} label={alt || undefined} folder={target.kind === 'folder'} />
       switch (target.kind) {
         case 'file':
           return <EmbeddedImage fileRef={target.ref} name={target.name} alt={alt} context={context} {...size} />
@@ -69,6 +70,7 @@ export function embedComponents(
       const pasted = stableLinkChip(href, context)
       if (pasted) return pasted
       const target = resolveEmbedTarget(href, context)
+      if (context.membersOnly && (target.kind === 'file' || target.kind === 'folder')) return <MembersOnlyChip name={target.name} label={children} folder={target.kind === 'folder'} />
       if (target.kind === 'file') return <FileChip fileRef={target.ref} context={context}>{children}</FileChip>
       if (target.kind === 'folder') return <FileChip fileRef={target.ref} context={context} folder>{children}</FileChip>
       if (target.kind === 'task') return <TaskChip taskRef={target.ref} reference={target.reference} context={context} />
@@ -77,7 +79,7 @@ export function embedComponents(
     p: ({ node, children }) => {
       const href = soleLinkHref(node as HastParagraph | undefined)
       const target = href === null ? null : resolveEmbedTarget(href, context)
-      if (target?.kind === 'file') return <FileCard fileRef={target.ref} name={target.name} context={context} />
+      if (target?.kind === 'file' && !context.membersOnly) return <FileCard fileRef={target.ref} name={target.name} context={context} />
       return paragraph(children)
     },
   }

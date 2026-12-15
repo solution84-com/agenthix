@@ -21,7 +21,8 @@ const SAYS: Partial<Record<TaskActivityKind, (detail: Record<string, unknown>, o
   CREATED: () => ({}),
   EDITED: (d) => {
     const fields = Array.isArray(d.fields) ? d.fields.filter(isPlanField) : []
-    return fields.length > 0 ? { fields } : null
+    // What a line about subtasks is about goes with it, for who is named (taskActivityQueries.ts), which takes it out.
+    return fields.length > 0 ? { fields, ...(Array.isArray(d.aboutTaskIds) ? { aboutTaskIds: d.aboutTaskIds as string[] } : {}) } : null
   },
   MOVED: d => ({ fromColumnId: id(d.fromColumnId), toColumnId: id(d.toColumnId) }),
   ASSIGNED: d => ({ fromAgentId: id(d.fromAgentId), toAgentId: id(d.toAgentId) }),

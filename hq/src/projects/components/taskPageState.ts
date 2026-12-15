@@ -1,11 +1,9 @@
 /**
  * What a task's page shows for the state it is in (T0, T10): its state words, the header's one button, which block
- * Now holds, the words of a run's line, an epic's progress, the one date style, and what a delete takes with it.
+ * Now holds, the words of a run's line, the one date style, and what a delete takes with it.
  */
-import type { TaskState } from '@agenthix/core'
 import { taskStateWords, isRunPending, whenText as listWhenText, type TaskStateWords } from '@agenthix/ui/tasks'
 import { MANIFEST_BLOCKED_REASON } from '../../agents/taskExecutionReasons'
-import { isEpicTask } from './taskKind'
 
 export type PageRunStatus = 'PENDING' | 'RUNNING' | 'COMPLETED' | 'FAILED' | 'CANCELLED'
 
@@ -24,7 +22,6 @@ export type PageTask = {
   runState: string
   runStateReason: string | null
   state?: string
-  type?: { kind: string } | null
 }
 
 export type HeaderButton = 'run' | 'stop' | 'runAgain' | 'review' | 'answer' | null
@@ -98,10 +95,9 @@ export function taskPageWords(task: PageTask, o: { hasPendingApproval: boolean; 
 /**
  * The header's one filled button (D18): Review while it waits for an okay and Answer for a question (each taking the
  * person to Now, which holds the step), Run on one waiting for a member to read it, Stop while a run is pending, Run, and Run again after a run. None on a done
- * task (Run again is in ⋯ then) and on an epic, which is never run.
+ * task (Run again is in ⋯ then).
  */
 export function headerButton(words: TaskStateWords, task: PageTask): HeaderButton {
-  if (isEpicTask(task)) return null
   if (words.kind === 'okay') return 'review'
   if (words.kind === 'question') return 'answer'
   if (words.kind === 'done') return null
@@ -135,33 +131,6 @@ export function runLine(run: PageRun, now: Date): string {
   return [run.agent?.name, runName(run), `${ENDED[run.status]} ${whenText(at, now)}`].filter(Boolean).join(' · ')
 }
 
-/** One of an epic's tasks, by its task state, never by its run (D2). */
-export type EpicChild = { id: string; state: TaskState }
-
-/** How far everything beneath it is, as the server counts it (planning/progress.ts). */
-export type EpicProgress = { done: number; total: number; inProgress: number; todo: number; backlog: number }
-
-/** "2 in progress · 1 to do · 1 in Backlog", each part only when it counts something. */
-export function epicStateText(p: EpicProgress): string {
-  return [
-    p.inProgress ? `${p.inProgress} in progress` : null,
-    p.todo ? `${p.todo} to do` : null,
-    p.backlog ? `${p.backlog} in Backlog` : null,
-  ].filter(Boolean).join(' · ')
-}
-
-/** "due 20 Nov, 13 days", "due today", "due 3 Nov, 3 days past": an epic's due date beside its progress. */
-export function epicDueText(date: string | Date, now: Date): string {
-  const d = new Date(date)
-  const day = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate())
-  const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())
-  const left = Math.round((day - today) / DAY_MS)
-  if (left === 0) return 'due today'
-  const label = `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}${d.getUTCFullYear() === now.getFullYear() ? '' : ` ${d.getUTCFullYear()}`}`
-  const days = `${Math.abs(left)} day${Math.abs(left) === 1 ? '' : 's'}`
-  return left > 0 ? `due ${label}, ${days}` : `due ${label}, ${days} past`
-}
-
 /** "14 days left", "1 day left", "Due today", "3 days past". */
 export function daysLeftText(date: string | Date, now: Date): string {
   const d = new Date(date)
@@ -173,10 +142,15 @@ export function daysLeftText(date: string | Date, now: Date): string {
   return `${-left} day${left === -1 ? '' : 's'} past`
 }
 
-/** What goes with a deleted task, one line each: its comments and files, its runs, its conversation. */
-export function deleteTakes(o: { comments: number; runs: number; conversation: boolean }): string[] {
+/**
+ * What goes with a deleted task, one line each: its comments and files, its runs, its conversation. `files`: whether
+ * they see the work, and so its files.
+ */
+export function deleteTakes(o: { comments: number; files: boolean; runs: number; conversation: boolean }): string[] {
+  const comments = o.comments ? `its ${o.comments} comment${o.comments === 1 ? '' : 's'}` : null
+  const withFiles = [comments, o.files ? 'its files' : null].filter(Boolean).join(' and ')
   return [
-    o.comments ? `its ${o.comments} comment${o.comments === 1 ? '' : 's'} and its files` : 'its files',
+    ...(withFiles ? [withFiles] : []),
     ...(o.runs ? [`its ${o.runs} run${o.runs === 1 ? '' : 's'} and what ${o.runs === 1 ? 'the run' : 'they'} recorded`] : []),
     ...(o.conversation ? ['its conversation'] : []),
   ]

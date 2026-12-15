@@ -1,8 +1,8 @@
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { ChevronDown, GripVertical, X } from 'lucide-react'
 import { CONTROL_HEIGHT, FOCUS_RING } from '../primitives/controlStyles'
 import { SearchField } from '../primitives/FilterControls'
-import { PLAIN_TRIGGER, PopSheet } from '../primitives/Menus'
+import { MenuHeading, PLAIN_TRIGGER, PopSheet } from '../primitives/Menus'
 import { FILTER_PILL } from '../primitives/AddFilterMenu'
 import { Button } from '../primitives/Button'
 import { BoardMenuItems, type BoardMenuItem } from './CardMenu'
@@ -15,6 +15,8 @@ export interface BoardFilterControl {
   /** "Current sprint"; null while it is not set. */
   value: string | null
   choices: BoardMenuItem[]
+  /** Draws what it is chosen from, in place of `choices`: a search. */
+  panel?: (close: () => void) => ReactNode
   onClear: () => void
 }
 
@@ -22,59 +24,61 @@ export interface BoardFilterControl {
 const CONTROL = `${CONTROL_HEIGHT} shrink-0 ${PLAIN_TRIGGER}`
 
 /** A control that opens a menu under it. */
-function MenuButton({ menuLabel, heading, items, className, children, width, align = 'left' }: {
+function MenuButton({ menuLabel, heading, items, panel, className, children, width, align = 'left' }: {
   menuLabel: string
   heading: string
   items: BoardMenuItem[]
+  panel?: BoardFilterControl['panel']
   className: string
   children: ReactNode
   width?: string
   align?: 'left' | 'right'
 }) {
   const [open, setOpen] = useState(false)
+  const button = useRef<HTMLButtonElement>(null)
+  const close = () => setOpen(false)
   return (
     <div className="relative">
-      <button type="button" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)} className={className}>
+      <button ref={button} type="button" aria-haspopup={panel ? 'dialog' : 'menu'} aria-expanded={open} onClick={() => setOpen(!open)} className={className}>
         {children}
       </button>
       {open && (
-        <PopSheet label={menuLabel} onClose={() => setOpen(false)} align={align} width={width}>
-          <BoardMenuItems heading={heading} items={items} onClose={() => setOpen(false)} />
+        <PopSheet label={menuLabel} onClose={close} align={align} width={width} role={panel ? 'dialog' : 'menu'}>
+          {panel
+            // A search takes the focus as it opens, so the button has it back from here.
+            ? <><MenuHeading label={heading} />{panel(() => { close(); button.current?.focus() })}</>
+            : <BoardMenuItems heading={heading} items={items} onClose={close} />}
         </PopSheet>
       )}
     </div>
   )
 }
 
-/** A filter: a button while it is not set; set, a chip with ✕ (B5). */
+/** A filter: a button while it is not set; set, a chip with ✕ (B5). One button throughout, so it keeps the focus as it is set. */
 function FilterPill({ f }: { f: BoardFilterControl }) {
-  if (!f.value) {
-    return (
-      <MenuButton menuLabel={f.label} heading={f.label} items={f.choices} className={CONTROL}>
-        {f.label}
-        <ChevronDown size={14} aria-hidden className="text-text-muted" />
-      </MenuButton>
-    )
-  }
   return (
-    <span className={`${FILTER_PILL} whitespace-nowrap pr-1`}>
-      <MenuButton menuLabel={f.label} heading={f.label} items={f.choices} className={`flex h-full items-center rounded-full pl-3 ${FOCUS_RING}`}>
-        <span className="text-text-muted">{f.label}:</span>&nbsp;{f.value}
+    <span className={f.value ? `${FILTER_PILL} whitespace-nowrap pr-1` : 'contents'}>
+      <MenuButton menuLabel={f.label} heading={f.label} items={f.choices} panel={f.panel} className={f.value ? `flex h-full items-center rounded-full pl-3 ${FOCUS_RING}` : CONTROL}>
+        {f.value
+          ? <><span className="text-text-muted">{f.label}:</span>&nbsp;<span className="max-w-64 truncate">{f.value}</span></>
+          : <>{f.label}<ChevronDown size={14} aria-hidden className="text-text-muted" /></>}
       </MenuButton>
-      <button
-        type="button" aria-label={`Clear ${f.label}`} title={`Clear ${f.label}`} onClick={f.onClear}
-        className={`flex h-7 w-7 items-center justify-center rounded-full text-text-muted transition-colors hover:bg-surface-pressed hover:text-text-primary ${FOCUS_RING}`}
-      >
-        <X size={13} aria-hidden />
-      </button>
+      {f.value && (
+        <button
+          type="button" aria-label={`Clear ${f.label}`} title={`Clear ${f.label}`} onClick={f.onClear}
+          className={`flex h-7 w-7 items-center justify-center rounded-full text-text-muted transition-colors hover:bg-surface-pressed hover:text-text-primary ${FOCUS_RING}`}
+        >
+          <X size={13} aria-hidden />
+        </button>
+      )}
     </span>
   )
 }
 
-/** The order of the cards, said where Sort would be: the project's one rank (D14), changed by dragging. */
-export function ManualOrderNote() {
+/** The order of the cards, said where Sort would be: the project's one rank (D14), changed by dragging, for who may. */
+export function ManualOrderNote({ mayDrag = true }: { mayDrag?: boolean }) {
   return (
-    <span title="Cards are in the project's one order. Drag a card to change it." className="inline-flex items-center gap-1.5 whitespace-nowrap text-small text-text-muted">
+    <span title={`Cards are in the project's one order.${mayDrag ? ' Drag a card to change it.' : ''}`} className="inline-flex items-center gap-1.5 whitespace-nowrap text-small text-text-muted">
       <GripVertical size={14} aria-hidden />
       Manual order
     </span>

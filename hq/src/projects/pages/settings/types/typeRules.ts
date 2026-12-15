@@ -28,10 +28,10 @@ export function typeSubline(type: Pick<TaskTypeView, 'kind' | 'archivedAt'>, use
 
 export const tasksWords = (n: number) => `${n} ${n === 1 ? 'task' : 'tasks'}`
 
-/** A type's ⋯: Edit columns, then Archive (or Bring back) and Delete, each greyed with why when it can't be done. */
+/** A type's ⋯: Edit statuses, then Archive (or Bring back) and Delete, each greyed with why when it can't be done. */
 export function typeMenu(type: Pick<TaskTypeView, 'kind' | 'archivedAt'>, use: TaskTypeUse | undefined, mayChange: boolean): TypeMenuItem[] {
   const viewer = mayChange ? undefined : VIEWER_CANNOT_CHANGE_TYPES
-  const items: TypeMenuItem[] = [{ action: 'edit', label: 'Edit columns', disabledWhy: viewer }]
+  const items: TypeMenuItem[] = [{ action: 'edit', label: 'Edit statuses', disabledWhy: viewer }]
   if (type.kind !== 'CUSTOM') {
     items.push({ action: 'delete', label: 'Delete', disabledWhy: BUILT_IN_KEPT })
     return items
@@ -49,9 +49,9 @@ export function typeMenu(type: Pick<TaskTypeView, 'kind' | 'archivedAt'>, use: T
 /** Why a column's ✕ is greyed, or null when it can be removed. */
 export function columnRemoveWhy(column: Pick<TypeColumnFields, 'id' | 'state'>, columns: readonly Pick<TypeColumnFields, 'id' | 'state'>[], held: number): string | null {
   if (!columns.some(c => c.id !== column.id && c.state === column.state)) {
-    return `Each state needs a column: a task set to ${TASK_STATE_LABELS[column.state]} lands on it.`
+    return `Each state needs a status: a task set to ${TASK_STATE_LABELS[column.state]} lands on it.`
   }
-  if (held > 0) return `It holds ${tasksWords(held)}: move ${held === 1 ? 'it' : 'them'} to another column first.`
+  if (held > 0) return `It holds ${tasksWords(held)}: move ${held === 1 ? 'it' : 'them'} to another status first.`
   return null
 }
 

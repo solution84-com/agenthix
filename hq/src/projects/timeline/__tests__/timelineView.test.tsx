@@ -139,10 +139,21 @@ describe('dragging @SC-567', () => {
 })
 
 describe('parents, milestones and the toolbar @SC-566', () => {
-  it('marks the row of one with subtasks with Parent', () => {
-    const e = epic({ id: 'e', title: 'Pricing page', planStart: '2026-10-05', planFinish: '2026-10-09' })
-    setup({ show: 'parents', data: data({ parents: [e] }) })
-    expect(screen.getByText('Parent')).toBeTruthy()
+  it('opens a parent in its own type’s lane, with its subtasks under it, each saying its type where that is another', () => {
+    const e = epic({ id: 'e', title: 'Pricing page', laneId: 'ep', type: { name: 'Epic', kind: 'EPIC' }, planStart: '2026-10-05', planFinish: '2026-10-09' })
+    const t = task({ id: 'a', title: 'Draw it', laneId: 'b1', type: { name: 'Task', kind: 'TASK' }, parent: { id: 'e' }, planStart: '2026-10-06', planFinish: '2026-10-07' })
+    const lanes = [{ id: 'b1', name: 'Task', kind: 'TASK', backlogCount: 0 }, { id: 'ep', name: 'Epic', kind: 'EPIC', backlogCount: 0 }]
+    setup({ show: 'parents', chooseLanes: true, data: data({ lanes, parents: [e], tasks: [t] }) })
+    const pills = () => screen.getAllByTestId('type-pill').map(p => p.textContent)
+    expect(pills()).toEqual(['Task', 'Epic'])
+    expect(screen.queryByTestId('bar-a')).toBeNull()
+    const opener = screen.getByRole('button', { name: 'Subtasks of Pricing page' })
+    expect(opener.getAttribute('aria-expanded')).toBe('false')
+    fireEvent.click(opener)
+    expect(screen.getByTestId('bar-a')).toBeTruthy()
+    expect(pills()).toEqual(['Task', 'Epic', 'Task'])
+    fireEvent.click(screen.getByRole('button', { name: 'Subtasks of Pricing page' }))
+    expect(screen.queryByTestId('bar-a')).toBeNull()
   })
 
   it('shows a milestone as a flag on its date with its parent under it', () => {
@@ -188,8 +199,8 @@ describe('parents, milestones and the toolbar @SC-566', () => {
   it('folds a lane away and chooses which task types show', () => {
     const d = data({
       lanes: [
-        { id: 'b1', name: 'Task', kind: 'TASK', backlogCount: 0, sprints: [] },
-        { id: 'b2', name: 'Bugs', kind: 'CUSTOM', backlogCount: 0, sprints: [] },
+        { id: 'b1', name: 'Task', kind: 'TASK', backlogCount: 0 },
+        { id: 'b2', name: 'Bugs', kind: 'CUSTOM', backlogCount: 0 },
       ],
       tasks: [task({ id: 'a', title: 'Fix it', laneId: 'b2', planStart: '2026-10-06', planFinish: '2026-10-06' })],
     })

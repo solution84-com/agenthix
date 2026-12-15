@@ -15,7 +15,7 @@
  */
 import { prisma } from 'wasp/server'
 import type { Prisma } from '@prisma/client'
-import type { ProjectAccessLevel, SpaceRole, SpaceView } from '@agenthix/core'
+import type { ProjectAccessLevel, ProjectRole, SpaceRole, SpaceView } from '@agenthix/core'
 import { visibleProjectsFilter, isOrgAdmin } from '../projects/membership'
 import { orgAdminProjectFacts, type OrgAdminProjectFact } from '../projects/orgAdminFacts'
 import { ACTIVE_PERSON, peopleByIds } from '../server/identity/people'
@@ -34,6 +34,8 @@ export type SpaceProjectCard = {
   /** Set while it is closed; a screen folds it under Closed. */
   closedAt: Date | null
   isMember: boolean
+  /** Their role, where they were added. */
+  myRole: ProjectRole | null
   /** Open to the viewer and they are not in it: they may join in one step (adr-0099). */
   joinable: boolean
 }
@@ -128,7 +130,7 @@ export async function spaceViews(
         id: p.id, key: p.key, name: p.name,
         accessLevel: p.personalOwnerId ? 'PRIVATE' : p.accessLevel,
         startsOn: p.startsOn, finishesOn: p.finishesOn, closedAt: p.closedAt,
-        isMember,
+        isMember, myRole: p.members[0]?.role ?? null,
         // Nobody joins a project by themselves (adr-0232). Kept for a page loaded before the upgrade.
         joinable: false,
       }

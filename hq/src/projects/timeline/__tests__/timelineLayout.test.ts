@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  DAY_MS, PX_PER_DAY, chartView, dayAtScroll, daysMoved, dragPlan, moveStartTime, percentAt, planBox, scrollToDay, sliceBox, todayUtc, trackPx, viewOver,
+  DAY_MS, LABEL_PX, PX_PER_DAY, chartView, dayAtScroll, daysMoved, dragPlan, moveStartTime, percentAt, planBox, scrollToDay, sliceBox, todayUtc, trackPx, viewOver,
 } from '@agenthix/ui/timeline'
 import { NOW } from './fixtures'
 
@@ -48,7 +48,7 @@ describe('the range the chart scrolls across @SC-566', () => {
 
   it('always leaves room to scroll either side of today, even with nothing known', () => {
     const v = chartView('week', null, today, 1200)
-    const viewportDays = (1200 - 176) / PX_PER_DAY.week
+    const viewportDays = (1200 - LABEL_PX) / PX_PER_DAY.week
     expect(v.to - today).toBeGreaterThanOrEqual(viewportDays * DAY_MS)
     expect(today - v.from).toBeGreaterThan(0)
   })
@@ -61,7 +61,7 @@ describe('the range the chart scrolls across @SC-566', () => {
   it('opens with today a quarter of the way along, and reads the day at the left edge back from a scroll', () => {
     const v = chartView('week', known, today, 1200)
     const left = scrollToDay(v, today, 1200)
-    expect(dayAtScroll(v, left)).toBe(today - Math.round((0.25 * (1200 - 176)) / PX_PER_DAY.week) * DAY_MS)
+    expect(dayAtScroll(v, left)).toBe(today - Math.round((0.25 * (1200 - LABEL_PX)) / PX_PER_DAY.week) * DAY_MS)
     expect(scrollToDay(v, v.from, 1200)).toBe(0)
   })
 })

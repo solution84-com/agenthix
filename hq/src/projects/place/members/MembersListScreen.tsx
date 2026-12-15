@@ -1,18 +1,21 @@
 import { useDeferredValue, useState } from 'react'
-import { useQuery, useAction, getProjectMemberList, setProjectTeamRole } from 'wasp/client/operations'
+import { useQuery, useAction, getProjectMemberList, getUserSettings, setProjectMemberRole, setProjectTeamRole } from 'wasp/client/operations'
 import { Plus, X } from 'lucide-react'
 import { Button, CONTROL_HEIGHT, EmptyState, FilterTabs, FOCUS_RING, SearchField, SortMenu } from '@agenthix/ui/primitives'
-import { MEMBER_PAGE, type MemberFilter, type MemberSort, type PersonMember, type ProjectRole } from '../../memberList'
+import { MEMBER_PAGE, type MemberFilter, type MemberSort, type PersonMember, type ProjectRole, type TeamMember } from '../../memberList'
 import type { ProjectMemberList } from '../../memberListQuery'
 import { useAttention } from '../../../shared/components/AttentionDialog'
 import { usePlaceTopBarAdd } from '../../../places/placeCrumb'
 import { PEOPLE_REFRESH_MS } from '../people/useProjectPeopleView'
-import { reasonOf } from '../people/peopleErrors'
+import { useProjectSpace } from '../../screen/useProjectSpace'
+import { useTakeOver } from '../../screen/TakeOver'
 import { AddMembersDialog } from './AddMembersDialog'
 import type { AddTab } from './AddMembersParts'
 import { MakeDirectDialog } from './MakeDirectDialog'
 import { MEMBER_GRID, MemberListRow, type MemberRowActions } from './MemberRows'
-import { membersLine } from './memberWords'
+import { EveryoneElseRow } from './EveryoneElseRow'
+import { membersLine, roleWithOwn } from './memberWords'
+import { useRoleChange } from './useRoleChange'
 import type { useMembersUrl } from './useMembersUrl'
 import { useBackgroundRead } from '@agenthix/ui/attention'
 
@@ -51,6 +54,12 @@ export function MembersListScreen({ projectId, url }: { projectId: string; url: 
   const typed = useDeferredValue(search)
   const attention = useAttention()
   const setTeamRole = useAction(setProjectTeamRole)
+  const setPersonRole = useAction(setProjectMemberRole)
+  const roles = useRoleChange()
+  const takeOver = useTakeOver()
+  const { space } = useProjectSpace(projectId)
+  const { data: mySettings } = useQuery(getUserSettings)
+  const isOrgAdmin = (mySettings as { role?: string } | undefined)?.role === 'ADMIN'
   const q = useQuery(
     getProjectMemberList,
     { projectId, filter, search: typed, sort, teamId: team?.id, limit },
@@ -70,11 +79,13 @@ export function MembersListScreen({ projectId, url }: { projectId: string; url: 
     ...(list.canManagePeople ? ['teams' as const] : []),
   ]
   const refetch = () => void q.refetch()
-  const changeTeamRole = async (teamId: string, role: ProjectRole) => {
-    try { await setTeamRole({ projectId, teamId, role }); refetch() } catch (err) {
-      attention.show({ text: reasonOf(err, "The team's role was not changed. Nothing was changed."), retry: () => void changeTeamRole(teamId, role) })
-    }
-  }
+  const changePersonRole = (row: PersonMember, role: ProjectRole) => roles.change({
+    who: row.name, kind: row.isMe ? 'you' : 'person', from: row.role, to: roleWithOwn(role, row.teams),
+    save: () => setPersonRole({ projectId, userId: row.id, role }).then(refetch),
+  })
+  const changeTeamRole = (row: TeamMember, role: ProjectRole) => roles.change({
+    who: `${row.name}'s people`, kind: 'team', from: row.role, to: role, save: () => setTeamRole({ projectId, teamId: row.id, role }).then(refetch),
+  })
   const narrow = (teamId: string) => {
     const row = list.rows.find(r => r.id === teamId)
     const name = row?.kind === 'team' ? row.name : [...list.rows].flatMap(r => (r.kind === 'team' ? [] : r.teams)).find(t => t.id === teamId)?.name
@@ -83,12 +94,15 @@ export function MembersListScreen({ projectId, url }: { projectId: string; url: 
   }
   const actions: MemberRowActions = {
     canManagePeople: list.canManagePeople, canAssignAgents: list.canAssignAgents, narrowedTo: team?.id ?? null,
+    onlyAdminId: list.onlyAdminId, onTakeOver: isOrgAdmin ? () => takeOver.ask({ id: projectId, name: list.project.name }) : undefined,
     onOpenPerson: url.toPerson, onOpenAgent: url.toAgent, onNarrow: narrow, onMakeDirect: setRaising,
     onRemovePerson: url.toRemovePerson, onRemoveAgent: url.toRemoveAgent, onRemoveTeam: url.toRemoveTeam,
-    onTeamRole: (teamId, role) => void changeTeamRole(teamId, role),
+    onPersonRole: changePersonRole, onTeamRole: changeTeamRole,
   }
   const countOf: Record<MemberFilter, number> = list.counts
   const showNoAgent = list.totals.agents === 0 && !list.project.personal && !typed && !team && (filter === 'everyone' || filter === 'agents')
+  // Everyone else who sees its tasks, after its people: never counted among them, nor found by a search of names.
+  const showEveryoneElse = !list.project.personal && !typed && !team && (filter === 'everyone' || filter === 'people')
   const now = new Date()
 
   return (
@@ -125,6 +139,9 @@ export function MembersListScreen({ projectId, url }: { projectId: string; url: 
       <ul className="divide-y divide-border-subtle" aria-label="Members">
         {list.rows.map(row => <MemberListRow key={`${row.kind}-${row.id}`} row={row} actions={actions} now={now} />)}
         {showNoAgent && <NoAgentRow onAssign={list.canAssignAgents ? () => url.toAdd('agents') : undefined} />}
+        {showEveryoneElse && (
+          <EveryoneElseRow level={list.project.accessLevel} spaceName={space?.name} settingsHref={list.canChangeSettings ? `/projects/${list.project.key}?tool=settings` : undefined} />
+        )}
       </ul>
       {list.rows.length === 0 && !showNoAgent && <div className="pt-3"><EmptyState variant="inline" title={typed || team ? 'No one matches.' : EMPTY[filter]} /></div>}
       {list.total > list.rows.length && (
@@ -144,6 +161,8 @@ export function MembersListScreen({ projectId, url }: { projectId: string; url: 
         <MakeDirectDialog projectId={projectId} person={raising} onClose={() => setRaising(null)} onDone={() => { setRaising(null); refetch() }} onProblem={attention.show} />
       )}
       {attention.dialog}
+      {roles.dialogs}
+      {takeOver.dialogs}
     </div>
   )
 }

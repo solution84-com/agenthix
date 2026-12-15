@@ -90,7 +90,7 @@ export function quietLine(a: WorkroomAgent, opts: { nothingYet: boolean; mine: b
   if (opts.nothingYet && !opts.mine) {
     return a.ready > 0
       ? `${plural(a.ready, 'task')} ready. Start runs them one at a time, in rank order.`
-      : `No task is ready: none in a To do column with ${a.name}.`
+      : `No task is ready: none in To do with ${a.name}.`
   }
   if (a.needs.length === 0 && a.finishedToday === 0) return opts.mine ? 'Nothing today' : 'Nothing needs you, nothing running, nothing in line.'
   if (opts.mine) return a.finishedToday > 0 ? `Nothing at work or in line · ${a.finishedToday} finished today` : 'Nothing of yours at work or in line.'

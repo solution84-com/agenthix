@@ -8,7 +8,7 @@ import { placeNavOf } from '../../places/placeNav'
 import { sectionHref } from '../../places/placeSections'
 import { PlaceDrillMobileHeader } from '../../places/components/PlaceDrillMobileHeader'
 import { useAttention } from '../../shared/components/AttentionDialog'
-import { useMayWork } from '../../shared/hooks/useMayWork'
+import { useTaskRights } from '../../shared/hooks/useTaskRights'
 import { usePhoneActions } from '../../shared/layouts/phoneActions'
 import { refusalText } from '../../shared/refusal'
 import { useDock } from '../../dock/DockContext'
@@ -37,7 +37,7 @@ export function PlanSprintPage() {
   const dock = useDock()
   const { project, place } = useProjectPlace(key)
   const projectId: string | undefined = project?.id
-  const mayChange = useMayWork(projectId)
+  const why = useTaskRights(projectId).whyNotPlan
   const seriesQuery = useQuery(getProjectSprints, projectId ? { projectId } : undefined, { enabled: !!projectId })
   const sprintQuery = useQuery(getProjectSprintTasks, { sprintId })
   const planningQuery = useQuery(getSprintPlanning, projectId ? { projectId } : undefined, { enabled: !!projectId })
@@ -66,12 +66,16 @@ export function PlanSprintPage() {
   const moves = usePlanMoves({ sprintId, projectId: projectId ?? '', lists, reload })
 
   const back = place ? sectionHref(place, SPRINTS_SECTION) : sprintsPath(key)
+  const finished = sprint?.status === 'past'
+  const mayChange = !why && !finished
+  // Someone who only looks sees what is planned; nothing here is theirs to plan.
+  const title = why ? sprint?.title ?? 'Sprint' : sprint ? `Plan ${sprint.title}` : 'Plan sprint'
+  const leave = why ? 'Back to Sprints' : 'Done planning'
   const nav = place ? placeNavOf(place, SPRINTS_SECTION) : null
-  const title = sprint ? `Plan ${sprint.title}` : 'Plan sprint'
   const agent = project?.agents.find((a: { agentId: string }) => a.agentId === project.defaultAgentId)?.agent as { id: string; name: string } | undefined
-  const ask = agent && dock && project ? { label: `Ask ${agent.name} to plan this sprint`, onSelect: () => dock.startNew({ kind: 'project', key: project.key }, agent.id) } : null
+  const ask = agent && dock && project && project.seesWork !== false ? { label: `Ask ${agent.name} to plan this sprint`, onSelect: () => dock.startNew({ kind: 'project', key: project.key }, agent.id) } : null
   const done = () => navigate(back)
-  usePhoneActions([{ label: 'Done planning', onSelect: done }, ...(ask ? [ask] : [])])
+  usePhoneActions([{ label: leave, onSelect: done }, ...(ask ? [ask] : [])])
 
   const left = filterRows(moves.lists.left, filter)
   const leftGroups: ListGroup[] = grouped && planning
@@ -110,7 +114,6 @@ export function PlanSprintPage() {
     setGoal({ sprintId, goal }).then(() => void refetchSeries(), err => attention.show({ title: 'The goal was not saved', text: refusalText(err), retry: () => saveGoal(goal) }))
   }
 
-  const finished = sprint?.status === 'past'
   const breadcrumbs = [
     { label: 'Projects', href: '/projects' },
     ...(project ? [{ label: project.name, href: place?.homePath, list: 'projects' as const }] : []),
@@ -120,7 +123,7 @@ export function PlanSprintPage() {
 
   const leftPanel = (
     <PlanList
-      side="left" label="Backlog and To do" mayChange={mayChange && !finished} dragged={dragged} onDrag={setDragged}
+      side="left" label="Backlog and To do" mayChange={mayChange} dragged={dragged} onDrag={setDragged}
       header={<BacklogHead count={moves.lists.left.length} filter={filter} onFilter={setFilter} types={types} parents={parentsIn(lists.left)} grouped={grouped} onGrouped={setGrouped} />}
       groups={leftGroups}
       empty={<p className="px-1 text-small text-text-muted">{moves.lists.left.length === 0 ? 'Nothing in Backlog or To do is left to plan: every task there is in a sprint.' : 'No task here matches the search and filters.'}</p>}
@@ -134,11 +137,11 @@ export function PlanSprintPage() {
   )
   const sprintPanel = sprint && (
     <PlanList
-      side="sprint" label={sprintName} mayChange={mayChange && !finished} dragged={dragged} onDrag={setDragged}
-      header={<SprintHead sprint={sprint} count={sprintList.length} isNext={series?.upcoming[0]?.id === sprint.id} mayChange={mayChange && !finished} onGoal={saveGoal} />}
+      side="sprint" label={sprintName} mayChange={mayChange} dragged={dragged} onDrag={setDragged}
+      header={<SprintHead sprint={sprint} count={sprintList.length} isNext={series?.upcoming[0]?.id === sprint.id} mayChange={mayChange} why={why} onGoal={saveGoal} />}
       groups={[{ heading: null, rows: sprintList }]}
-      empty={<p className="px-1 text-small text-text-muted">Nothing planned yet: drag tasks in from the left, or use a task's ⋯.</p>}
-      foot={sprintList.length > 0 && <p className="border-t border-border-subtle py-3 text-small text-text-muted max-lg:px-1">{tasksText(sprintList.length)} · drag more in from the left, or drag one back to take it out</p>}
+      empty={<p className="px-1 text-small text-text-muted">{mayChange ? "Nothing planned yet: drag tasks in from the left, or use a task's ⋯." : 'Nothing is planned in it yet.'}</p>}
+      foot={sprintList.length > 0 && <p className="border-t border-border-subtle py-3 text-small text-text-muted max-lg:px-1">{tasksText(sprintList.length)}{mayChange && ' · drag more in from the left, or drag one back to take it out'}</p>}
       slotText={sprintSlot} onDrop={dropInto('sprint', sprintList)}
       actionsOf={t => [
         { label: 'Back to Backlog and To do', onSelect: () => moves.moveTo(t.id, 'left', 0) },
@@ -154,14 +157,14 @@ export function PlanSprintPage() {
         <div className="flex items-start gap-3 max-lg:hidden">
           <div className="min-w-0 flex-1">
             <h1 className="truncate text-h2 font-medium text-text-primary">{title}</h1>
-            <p className="text-small text-text-muted">Drag tasks between the two lists, or within {sprintName} to order them. Each move is saved as you make it.</p>
+            <p className="text-small text-text-muted">{why ? `What is planned in it, and what is left in Backlog and To do. ${why.replace(/\.?$/, '.')}` : `Drag tasks between the two lists, or within ${sprintName} to order them. Each move is saved as you make it.`}</p>
           </div>
           <div className="flex shrink-0 items-center gap-2">
             {ask && <button type="button" onClick={ask.onSelect} className={QUIET_LINK}>{ask.label} ›</button>}
-            <Button variant="secondary" onClick={done}>Done planning</Button>
+            <Button variant="secondary" onClick={done}>{leave}</Button>
           </div>
         </div>
-        <p className="text-small text-text-muted lg:hidden">Each move is saved as you make it.</p>
+        {!why && <p className="text-small text-text-muted lg:hidden">Each move is saved as you make it.</p>}
         {!plan.failedWithoutData && plan.nudge}
 
         {sprint === null ? (

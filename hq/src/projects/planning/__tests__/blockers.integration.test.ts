@@ -29,7 +29,7 @@ async function world() {
   return { owner, planner, viewer, grow, shop, hide, task }
 }
 
-describe('what a task waits on', () => {
+describe('what a task waits on @SC-2419', () => {
   it('who plans it sets one they can open, in any project; each reader is named what they can open and told how many more @AS7', async () => {
     const w = await world()
     const [task, seen, secret] = [await w.task(w.grow, 'Launch'), await w.task(w.shop, 'Instalments'), await w.task(w.hide, 'Secret supplier')]

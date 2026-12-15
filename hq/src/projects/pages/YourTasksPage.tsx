@@ -8,10 +8,11 @@ import {
 } from '@agenthix/ui/tasks'
 import { Button, EmptyState } from '@agenthix/ui/primitives'
 import { AppLayout } from '../../shared/layouts/AppLayout'
-import { NO_OPTIONS } from './ProjectTaskList'
 import { NewTaskInMenu } from './NewTaskInMenu'
 import { useNow } from './useNow'
-import { useTaskList } from './useTaskList'
+import { useListOptions, useTaskList } from './useTaskList'
+import { taskHref } from '../planning/components/links'
+import { ParentSearch, parentChoices } from '../planning/components/pickers/ParentSearch'
 import { useAttention } from '../../shared/components/AttentionDialog'
 import { useBackgroundRead } from '@agenthix/ui/attention'
 
@@ -45,7 +46,7 @@ export function YourTasksPage() {
   const readFailed = !!error
   const now = useNow()
   const [choosing, setChoosing] = useState(false)
-  const options = page?.options ?? NO_OPTIONS
+  const options = useListOptions(page)
   const matching = filterChips(list.filters, 'mine', options).map(c => c.label).join(' · ')
   const newTaskIn = (projectKey: string) => { setChoosing(false); navigate(`/projects/${projectKey}/tasks/new`) }
 
@@ -81,6 +82,7 @@ export function YourTasksPage() {
         <TasksToolHeader
           kind="mine" search={list.search} onSearch={list.setSearch} filters={list.filters} onFilters={list.setFilters}
           options={options} sort={list.sort} onSort={list.setSort} columns={list.columns} onColumns={list.setColumns}
+          parentSearch={({ pick, close }) => <ParentSearch near={parentChoices(options.parents)} onPick={pick} onClose={close} />}
         />
         {read.failedWithoutData ? (
           read.nudge
@@ -98,6 +100,7 @@ export function YourTasksPage() {
               emptyText={matching ? `No task matches ${matching}` : 'No task matches.'}
               emptyAction={list.narrowed ? <Button variant="secondary" onClick={list.clear}>Clear filters</Button> : undefined}
               onOpen={row => navigate(`/tasks/${row.key}`)}
+              onOpenParent={key => navigate(taskHref(key))}
               onOpenRun={row => navigate(`/tasks/${row.key}/session`)}
             />
           </div>

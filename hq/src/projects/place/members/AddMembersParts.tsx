@@ -6,18 +6,17 @@ export type AddTab = 'people' | 'agents' | 'teams'
 const TAB_WORD: Record<AddTab, string> = { people: 'People', agents: 'Agents', teams: 'Teams' }
 
 /**
- * The dialog itself: what is added to, a tab each, the chosen tab's content, and Done. `bounded` keeps a tall one inside
- * the window, its title and Done in view while what is between them scrolls; on a phone it fills the screen.
+ * The dialog itself: what is added to, a tab each, the chosen tab's content, and Done. It stays inside the
+ * window, its title and Done in view while what is between them scrolls; on a phone it fills the screen.
  */
-export function AddMembersFrame({ projectName, tab, tabs, onTab, onClose, bounded = false, children }: {
-  projectName: string; tab: AddTab; tabs: AddTab[]; onTab: (tab: AddTab) => void; onClose: () => void; bounded?: boolean; children: ReactNode
+export function AddMembersFrame({ projectName, tab, tabs, onTab, onClose, children }: {
+  projectName: string; tab: AddTab; tabs: AddTab[]; onTab: (tab: AddTab) => void; onClose: () => void; children: ReactNode
 }) {
   const done = <div className="flex justify-end"><Button variant="secondary" onClick={onClose}>Done</Button></div>
   return (
-    <Modal open onClose={onClose} title={`Add to ${projectName}`} maxWidth="max-w-xl" bounded={bounded} fullScreenBelow={bounded ? 'sm' : undefined} footer={done}>
+    <Modal open onClose={onClose} title={`Add to ${projectName}`} maxWidth="max-w-xl" bounded fullScreenBelow="sm" footer={done}>
       <SegmentedControl kind="tabs" label="Add" className="mb-4" value={tab} onChange={onTab} options={tabs.map(t => ({ value: t, label: TAB_WORD[t] }))} />
       {children}
-      {!bounded && <div className="mt-5">{done}</div>}
     </Modal>
   )
 }
@@ -35,11 +34,10 @@ export function PickRow({ avatar, name, line, here, hereText = 'Already here', a
       </span>
       {here
         ? <span className="shrink-0 text-small text-text-muted">{hereText}</span>
-        : <Button variant="secondary" size="sm" disabled={busy} aria-label={`Add ${name}`} onClick={onAdd}>{addLabel ?? 'Add'}</Button>}
+        : <Button variant="secondary" size="sm" className="max-sm:min-h-11" disabled={busy} aria-label={`Add ${name}`} onClick={onAdd}>{addLabel ?? 'Add'}</Button>}
     </li>
   )
 }
 
-export const PICK_LIST = 'max-h-[50vh] divide-y divide-border-subtle overflow-y-auto'
 /** In place of the list: nothing read yet, or nothing that matches. */
 export const noneToPick = (text: string) => <p className="py-4 text-small text-text-muted">{text}</p>

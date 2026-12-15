@@ -17,10 +17,11 @@ Comments are on any file the view draws: a file in a project or in **Your space*
 n** and **Chat** are side by side in the bar, and each shows its panel on the right; selecting the one that is open closes it.
 The number counts the open comments.
 
-Who sees a comment follows what it is on. A comment on a file in a project is seen by everyone who can open that project, and
+Who sees a comment follows what it is on. A comment on a file in a project is seen by that project's Members and Admins, and
 on a file in **Your space** by you alone. A comment on an artefact or on a photo or file is seen by whoever can read that part of
-the conversation. The panel says who: **Seen by everyone in Storefront**. Members of a project can add, reply and resolve;
-viewers read.
+the conversation. The panel says who: **Seen by everyone in Storefront**. Members and Admins of a project can add, reply and resolve.
+
+Comments on a task are apart from these, and everyone who sees the task can write them: see [Tasks](tasks.md#comments).
 
 ## Add a comment
 

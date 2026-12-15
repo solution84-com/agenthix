@@ -68,7 +68,7 @@ async function measured<T>(read: () => Promise<T>): Promise<{ queries: number; m
   return { queries: sql.count, ms, answer }
 }
 
-it('takes the same number of queries for 2,000 tasks over 20 projects as for 40 over 2', async () => {
+it('takes the same number of queries for 2,000 tasks over 20 projects as for 40 over 2 @SC-2433', async () => {
   const reads = (w: Awaited<ReturnType<typeof plan>>) => ({
     cards: () => getRoadmap(undefined, as(w.person)), flow: () => getRoadmap({ flow: true }, as(w.person)), released: () => getReleasedMilestones({}, as(w.person)),
     milestone: () => getMilestoneByKey({ milestoneKey: w.milestoneKey }, as(w.person)), subtasks: () => getSubtasks({ taskId: w.task }, as(w.person)), overview: () => getProjectOverview({ projectId: w.project }, as(w.person)),

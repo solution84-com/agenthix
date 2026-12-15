@@ -9,8 +9,8 @@ export const WHEN_DESCRIPTION =
   'one. If the person did not say when, ask them before calling this.'
 
 /** What the reply to a task made "later" says: where it is, and that it has no agent when none was named. */
-export function laterLine(column: string | undefined, agentAssigned: boolean): string {
-  const where = column ? `the ${column} column` : 'the backlog'
+export function laterLine(status: string | undefined, agentAssigned: boolean): string {
+  const where = status ?? 'the backlog'
   return `It's in ${where} until someone starts it.${agentAssigned ? '' : ' No agent is assigned to it yet, so it cannot run until someone names one.'}`
 }
 

@@ -9,39 +9,52 @@ vi.mock('../../../../../ui/node_modules/react/jsx-dev-runtime.js', async () => a
 vi.mock('../../../../../ui/node_modules/lucide-react/dist/esm/lucide-react.mjs', async () => await import('lucide-react'))
 vi.mock('../../../../../ui/node_modules/lucide-react/dist/cjs/lucide-react.js', async () => await import('lucide-react'))
 
-const h = vi.hoisted(() => ({ q: {} as Record<string, unknown>, facts: {} as Record<string, unknown>, role: 'MEMBER', refetch: vi.fn(), takeOver: vi.fn(), navigate: vi.fn() }))
+const h = vi.hoisted(() => ({ q: {} as Record<string, unknown>, facts: {} as Record<string, unknown>, asked: [] as string[], role: 'MEMBER', refetch: vi.fn(), takeOver: vi.fn(), navigate: vi.fn() }))
 vi.mock('wasp/client/operations', () => ({
-  useQuery: (op: string, _args: unknown, opts?: { enabled?: boolean }) => op === 'getUserSettings'
+  useQuery: (op: string, _args: unknown, opts?: { enabled?: boolean }) => (h.asked.push(op), op === 'getUserSettings')
     ? { data: { role: h.role } }
     : opts?.enabled === false ? { data: undefined, isLoading: false, refetch: h.refetch, dataUpdatedAt: 0 }
     : { refetch: h.refetch, dataUpdatedAt: 0, ...(op === 'getProjectFacts' ? h.facts : h.q) },
   useAction: () => h.takeOver,
-  getProjectPreview: 'getProjectPreview',
   getProjectFacts: 'getProjectFacts',
   getUserSettings: 'getUserSettings',
   takeOverProject: 'takeOverProject',
 }))
 vi.mock('react-router', () => ({ useParams: () => ({ key: 'WEB' }), useNavigate: () => h.navigate }))
 vi.mock('../../../shared/layouts/AppLayout', () => ({ AppLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div> }))
-vi.mock('../ProjectPreviewPage', () => ({ ProjectPreviewPage: () => <p>preview</p> }))
 
-import { ProjectPlaceMissing } from '../ProjectPlaceMissing'
+import { ProjectPlaceMissing, type ProjectRead } from '../ProjectPlaceMissing'
+
+/** The page's own read, as `useProjectPlace` hands it. */
+const read = () => ({ data: undefined, error: null, isLoading: false, dataUpdatedAt: 0, refetch: h.refetch, ...h.q }) as ProjectRead
 
 afterEach(() => { cleanup(); h.refetch.mockReset(); h.takeOver.mockReset(); h.navigate.mockReset(); h.role = 'MEMBER'; h.facts = {} })
 
 describe('a project screen with no project @SC-1937', () => {
   it('says the project could not be read, with Try again, when the read failed without an answer', () => {
     h.q = { data: undefined, error: new Error('network'), isLoading: false }
-    render(<ProjectPlaceMissing loading={false} />)
+    render(<ProjectPlaceMissing read={read()} />)
     expect(screen.getByText('The project could not be read')).toBeTruthy()
     expect(screen.queryByText('Project not found')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
     expect(h.refetch).toHaveBeenCalled()
   })
 
+  it('reads the project nowhere itself: two readers of a failed query start each other again, and the page waits for ever', () => {
+    h.asked = []
+    h.q = { data: undefined, error: Object.assign(new Error('Project not found'), { statusCode: 404 }), isLoading: false }
+    render(<ProjectPlaceMissing read={read()} />)
+    expect([...new Set(h.asked)].sort()).toEqual(['getProjectFacts', 'getUserSettings'])
+  })
+
+  it('only waits when handed no read', () => {
+    render(<ProjectPlaceMissing />)
+    expect(screen.getByText('Loading…')).toBeTruthy()
+  })
+
   it('says not found for a final answer, without Try again', () => {
     h.q = { data: undefined, error: Object.assign(new Error('Project not found'), { statusCode: 404 }), isLoading: false }
-    render(<ProjectPlaceMissing loading={false} />)
+    render(<ProjectPlaceMissing read={read()} />)
     expect(screen.getByText('Project not found')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
   })
@@ -55,7 +68,7 @@ describe('a project screen with no project @SC-1937', () => {
       memberCount: 4, lastActivityAt: new Date().toISOString(),
     }, isLoading: false }
     h.takeOver.mockResolvedValue({ ok: true, key: 'AUD', alreadyAdmin: false })
-    render(<ProjectPlaceMissing loading={false} />)
+    render(<ProjectPlaceMissing read={read()} />)
     // Each fact labelled where it can be seen, lined up with the title.
     const facts = within(screen.getByTestId('fact-lines'))
     const pairs = facts.getAllByRole('term').map(t => `${t.textContent}: ${t.nextElementSibling?.textContent}`)
@@ -78,7 +91,7 @@ describe('a project screen with no project @SC-1937', () => {
     h.q = { data: undefined, error: Object.assign(new Error('Project not found'), { statusCode: 404 }), isLoading: false }
     h.facts = { data: { id: 'p1', key: 'AUD', name: '2027 audit', space: { id: 's1', key: 'f', name: 'Finance' }, admins: [], memberCount: 1, lastActivityAt: new Date().toISOString() }, isLoading: false }
     h.takeOver.mockRejectedValue(Object.assign(new Error('Only an organisation admin takes over a project. Nothing was changed.'), { statusCode: 403 }))
-    render(<ProjectPlaceMissing loading={false} />)
+    render(<ProjectPlaceMissing read={read()} />)
     fireEvent.click(screen.getByRole('button', { name: 'Take over administration…' }))
     fireEvent.click(screen.getByRole('button', { name: 'Take over' }))
     expect(await screen.findByText('You did not take over 2027 audit')).toBeTruthy()
@@ -91,17 +104,17 @@ describe('a project screen with no project @SC-1937', () => {
     h.q = { data: undefined, error: Object.assign(new Error('Project not found'), { statusCode: 404 }), isLoading: false }
     h.facts = { data: { id: 'p1', key: 'AUD', name: '2027 audit', space: { id: 's1', key: 'f', name: 'Finance' }, admins: [], memberCount: 1, lastActivityAt: new Date().toISOString() }, isLoading: false }
     h.takeOver.mockRejectedValue(new Error('network'))
-    const { rerender } = render(<ProjectPlaceMissing loading={false} />)
+    const { rerender } = render(<ProjectPlaceMissing read={read()} />)
     fireEvent.click(screen.getByRole('button', { name: 'Take over administration…' }))
     fireEvent.click(screen.getByRole('button', { name: 'Take over' }))
     expect(await screen.findByText('You did not take over 2027 audit')).toBeTruthy()
     // The re-read after the press: the project's read starts again with no answer, as React Query does with no data.
     h.q = { data: undefined, error: null, isLoading: true }
-    rerender(<ProjectPlaceMissing loading />)
+    rerender(<ProjectPlaceMissing read={read()} />)
     expect(screen.getByText('You did not take over 2027 audit')).toBeTruthy()
     expect(screen.queryByText('Loading…')).toBeNull()
     h.q = { data: undefined, error: Object.assign(new Error('Project not found'), { statusCode: 404 }), isLoading: false }
-    rerender(<ProjectPlaceMissing loading={false} />)
+    rerender(<ProjectPlaceMissing read={read()} />)
     expect(screen.getByText('You did not take over 2027 audit')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy()
   })
@@ -109,7 +122,7 @@ describe('a project screen with no project @SC-1937', () => {
   it('to someone who is not an org admin, a project they cannot see is not found, and its facts are never asked for', () => {
     h.q = { data: undefined, error: Object.assign(new Error('Project not found'), { statusCode: 404 }), isLoading: false }
     h.facts = { data: { id: 'p1', key: 'AUD', name: '2027 audit' } }
-    render(<ProjectPlaceMissing loading={false} />)
+    render(<ProjectPlaceMissing read={read()} />)
     expect(screen.getByText('Project not found')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Take over administration…' })).toBeNull()
   })

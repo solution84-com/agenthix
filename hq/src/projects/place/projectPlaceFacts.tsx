@@ -51,6 +51,6 @@ export function projectFacts(project: {
     site,
     { label: 'Default agent', value: defaultAgent ?? 'None' },
     { label: 'Product', value: project.product?.name ?? 'None' },
-    { label: 'Who can find it', value: accessWords(project.accessLevel, spaceName).name },
+    { label: 'Who can see its tasks', value: accessWords(project.accessLevel, spaceName).name },
   ]
 }

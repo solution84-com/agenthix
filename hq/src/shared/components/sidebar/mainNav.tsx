@@ -9,6 +9,7 @@ import { phoneLayerOf } from '../slot/phoneLayers'
 import type { NavIcon } from './NavItem'
 import { PLACE_ICONS } from './placeIcons'
 import { pressSpaces, spacesRailHref } from './spacesRailLink'
+import { MILESTONES_PATH, ROADMAP_HREF } from '../../../projects/planning/paths'
 
 export interface MainLink {
   to: string
@@ -27,8 +28,8 @@ const within = (pathname: string, prefix: string) => pathname === prefix || path
 export const WORKROOMS_HREF = '/workrooms'
 
 /**
- * The app's eleven places in three groups (D20), the rail on a wide screen and the main drawer on a phone: where a person
- * starts and talks; the organisation's work; who does the work and what they can use. Boards, Your tasks, Your artefacts,
+ * The app's twelve places in three groups (D20), the rail on a wide screen and the main drawer on a phone: where a person
+ * starts and talks, and where the work is heading; the organisation's work; who does the work and what they can use. Boards, Your tasks, Your artefacts,
  * Workspaces, Routines and Workrooms are lists across every project; inside a project its own menu says where the person is.
  */
 export const MAIN_GROUPS: MainLink[][] = [
@@ -40,6 +41,7 @@ export const MAIN_GROUPS: MainLink[][] = [
       to: '/space', label: 'Spaces', icon: PLACE_ICONS.spaces, href: spacesRailHref, onPress: pressSpaces,
       active: (p) => within(p, '/space') || within(p, '/spaces'),
     },
+    { to: ROADMAP_HREF, label: 'Roadmap', icon: PLACE_ICONS.roadmap, active: (p) => within(p, ROADMAP_HREF) || within(p, MILESTONES_PATH) },
   ],
   [
     { to: '/projects', label: 'Projects', icon: PLACE_ICONS.projects, active: (p) => p === '/projects' },

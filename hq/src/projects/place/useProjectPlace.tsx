@@ -33,6 +33,8 @@ import { ClosedBanner } from '../screen/ClosingProject'
 import { RecordWorkroomOpen, useRecordProjectOpen } from './recordPlaceOpen'
 import { useProjectSpace, type ProjectSpaceRef } from '../screen/useProjectSpace'
 import { whenLine } from '../screen/projectDays'
+import { RoadmapTool } from '../planning/components/roadmap/RoadmapTool'
+import { ROADMAP_SECTION } from '../planning/paths'
 
 /** What the place reads from `getProjectByKey`, cast at the boundary. */
 export interface ProjectPlaceData {
@@ -66,7 +68,7 @@ type Member = { userId: string; role: 'ADMIN' | 'MEMBER' }
 
 /** A project's sections after Overview and Conversations (spec §7). */
 const PROJECT_SECTION_ORDER = [
-  'tasks', 'boards', 'sprints', 'timeline', 'workroom', 'runs', 'routines', 'automation', 'workflows', 'skills', 'files', 'artefacts', 'knowledge', 'workspaces', 'members', 'github', 'secrets', 'settings',
+  'roadmap', 'tasks', 'boards', 'sprints', 'timeline', 'workroom', 'runs', 'routines', 'automation', 'workflows', 'skills', 'files', 'artefacts', 'knowledge', 'workspaces', 'members', 'github', 'secrets', 'settings',
 ]
 
 /** The sections of each kind of project place, in order (Your space and a personal project share one menu). */
@@ -97,8 +99,9 @@ export function projectTools(project: ProjectPlaceData, extra: {
   const work: PlaceToolGroup = {
     label: 'Work',
     tools: [
+      { id: ROADMAP_SECTION, label: 'Roadmap', render: () => <RoadmapTool projectId={project.id} /> },
       { id: 'tasks', label: 'Tasks', count: tasks, render: () => <ProjectTasksPage projectKey={keyed} /> },
-      { id: 'boards', label: 'Boards', count: String(boardsCount(project.boards)), render: () => <ProjectBoardsPage projectKey={keyed} /> },
+      { id: 'boards', label: 'Boards', count: String(boardsCount(project.boards, project.seesWork !== false)), render: () => <ProjectBoardsPage projectKey={keyed} /> },
       ...(personal ? [] : [{ id: 'sprints', label: 'Sprints', render: () => <SprintsTool projectKey={project.key} workroomHref={`/projects/${encodeURIComponent(project.key)}?tool=workroom`} /> }]),
       ...(personal ? [] : [{ id: 'timeline', label: 'Timeline', render: () => <ProjectTimelineTool projectId={project.id} /> }]),
     ],
@@ -154,7 +157,7 @@ export function projectTools(project: ProjectPlaceData, extra: {
   ]
 }
 
-/** Its space and its dates, or when it was closed, as the Overview's facts line begins (spaces screens N20). */
+/** Its space and its dates, or when it was closed, the Overview's line of facts (spaces screens N20). */
 function overviewFacts(space: ProjectSpaceRef | null | undefined, project: ProjectPlaceData): string[] {
   const name = space ? (space.kind === 'PERSON' ? 'Your space' : space.name) : null
   return [...(name ? [name] : []), whenLine(project)]
@@ -166,8 +169,8 @@ function overviewFacts(space: ProjectSpaceRef | null | undefined, project: Proje
  * Chat) are drawn the same way, less what concerns other people; Your space works in the person's own storage.
  */
 export function useProjectPlace(key: string | undefined) {
-  const { data, isLoading, error } = useQuery(getProjectByKey, key ? { key } : undefined, { enabled: !!key, retry: retryUnlessDenied })
-  const project: ProjectPlaceData | undefined = data
+  const read = useQuery(getProjectByKey, key ? { key } : undefined, { enabled: !!key, retry: retryUnlessDenied })
+  const project: ProjectPlaceData | undefined = read.data
   const projectId = project?.id
   const kind = project ? projectPlaceKind(project) : undefined
   const personal = kind === 'personal' || kind === 'space'
@@ -197,7 +200,7 @@ export function useProjectPlace(key: string | undefined) {
   const { space: projectSpace } = useProjectSpace(projectId)
   useRecordProjectOpen(project)
 
-  if (!project || !kind) return { project, place: undefined, isLoading, error }
+  if (!project || !kind) return { project, place: undefined, read }
 
   // A personal project's one member is its person, as its admin, for good.
   const administers = personal
@@ -244,9 +247,9 @@ export function useProjectPlace(key: string | undefined) {
       secrets,
       github,
     }),
-    overview: <ProjectOverview project={project} kind={kind} isProjectAdmin={isProjectAdmin} leadingFacts={kind === 'space' ? undefined : overviewFacts(projectSpace, project)} />,
+    overview: <ProjectOverview project={project} kind={kind} isProjectAdmin={isProjectAdmin} facts={kind === 'space' ? undefined : overviewFacts(projectSpace, project)} />,
     sectionOrder: sectionOrderOf(kind),
     ...(kind === 'space' ? spacePlaceFields(agents, site) : {}),
   }
-  return { project, place, isLoading, error }
+  return { project, place, read }
 }

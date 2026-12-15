@@ -7,9 +7,9 @@ import type { ProjectAccessLevel } from '@agenthix/core'
 type Named = { name: string }
 
 export const ACCESS_WORDS: Record<ProjectAccessLevel, string> = {
-  PRIVATE: 'Private',
-  SPACE: 'Open to the space',
-  OPEN: 'Open to the organisation',
+  PRIVATE: 'Only its people see it',
+  SPACE: 'Everyone in the space sees its tasks',
+  OPEN: 'Everyone in the organisation sees its tasks',
 }
 
 /** "Sam", "Sam or Priya", "Sam, Priya or Lee". */
@@ -47,7 +47,7 @@ export function adminsLine(admins: readonly Named[], peopleCount?: number, noAdm
 
 /** What being in a space gives (N10, N16): nothing inside a project. */
 export const BEING_HERE_GIVES =
-  'You see its projects that are open to the space or the organisation. Being here never opens a project by itself.'
+  'You see the tasks of its projects that are open to the space or the organisation. Being here never gives you the work of one.'
 
 export function peoplePageNote(spaceName: string): string {
   return `Being in ${spaceName} gives nothing inside a project: each project decides who is in it.`

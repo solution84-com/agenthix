@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { ProjectCard, type ProjectCardAction } from '@agenthix/ui/projects'
-import type { ProjectAccessLevel } from '@agenthix/core'
+import type { ProjectAccessLevel, ProjectRole } from '@agenthix/core'
 import { PinButton } from '../../pins/components/PinButton'
 import { ACCESS_WORDS } from '../../spaces/components/spaceWords'
 import { whenLine } from './projectDays'
@@ -16,6 +16,8 @@ export type CardProject = {
   /** Undefined while it is not known: the card then says nothing of it. */
   description?: string | null
   isMember: boolean
+  /** The reader's role; none where they were not added, or it is their own. */
+  myRole?: ProjectRole | null
   personalOwnerId?: string | null
   personalSpace?: boolean
   accessLevel?: ProjectAccessLevel
@@ -24,15 +26,17 @@ export type CardProject = {
   closedAt?: Date | string | null
 }
 
+const YOU_ARE: Record<ProjectRole, string> = { ADMIN: "You're an admin", MEMBER: "You're a member", PLANNER: "You're a Planner", VIEWER: "You're a Viewer" }
+
 /**
- * A card's facts line (spaces screens N13): its dates (or *Ongoing*; *Closed <day>* once closed), who can find it,
- * and whether you're in it.
+ * A card's facts line (spaces screens N13): its dates (or *Ongoing*; *Closed <day>* once closed), who sees its tasks,
+ * and what you are in it.
  */
 export function projectCardFacts(p: CardProject): string[] {
   return [
     whenLine(p),
-    ...(p.accessLevel ? [ACCESS_WORDS[p.personalOwnerId ? 'PRIVATE' : p.accessLevel]] : []),
-    ...(p.isMember ? ["You're a member"] : []),
+    ...(p.personalOwnerId ? ['Only you see it'] : p.accessLevel ? [ACCESS_WORDS[p.accessLevel]] : []),
+    ...(p.isMember && !p.personalOwnerId ? [YOU_ARE[p.myRole ?? 'MEMBER']] : []),
   ]
 }
 
@@ -60,7 +64,6 @@ export function useProjectCard(lineOf: ReadonlyMap<string, ProjectCardLine>): {
           description: project.description,
           counts: cardCounts(lineOf.get(project.id), project.isMember),
           facts: projectCardFacts(project),
-          notJoined: !project.isMember,
           action: more.action,
         }}
       />

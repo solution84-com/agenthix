@@ -193,6 +193,7 @@ export const WASP_QUERIES: readonly string[] = [
   'getProjectPanelRows',
   'getProjectPeople',
   'getProjectPerson',
+  'getProjectAccessPreview',
   'getProjectPreview',
   'getProjectRoutines',
   'getProjectRunLimits',
