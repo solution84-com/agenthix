@@ -198,9 +198,21 @@ async function makeProject(db, p, spaceIds, ids, as) {
   return project.id
 }
 
-/** Loads the sample: what is missing is made, what exists is kept. Returns each person's id and each project's. */
+/**
+ * Loads the sample: what is missing is made, what exists is kept. Returns each person's id and each project's. Every
+ * worker of every spec that uses it loads it, so a load holds a lock in hq's database until it is done: two at once
+ * would each find a person or a project missing and both make it.
+ */
 export async function seedSpacesSample() {
   const db = await sampleDatabase()
+  // The lock is the transaction's, so it is released however the load ends; the load itself writes outside it.
+  return db.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('agenthix-e2e-spaces-sample'))`
+    return loadSample(db)
+  }, { timeout: 300_000 })
+}
+
+async function loadSample(db) {
   const ids = {}
   for (const [who, person] of Object.entries(PEOPLE)) ids[who] = await makePerson(person)
   const spaceIds = {}
