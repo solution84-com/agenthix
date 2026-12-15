@@ -4,28 +4,26 @@ name: Checks
 # apps' integration suites against a Postgres service, and, in the workflows this one calls, hq's browser tests split
 # over runners and the cross-app suite, each on a stack of its own (checks-stacks.yml), and the images built and
 # started with the install and upgrade tests from them and the migration check (checks-images.yml). A pull request runs
-# what its change reaches (scripts/affected.mjs): the images only when how they are built changed. A push to main runs
-# everything, the browser tests and the cross-app suite a second time with every flag on; a run on main is never
-# cancelled, and the pushes that land while it runs share the next one. A push to a release branch runs what its push
-# reaches, and saves its progress; the release's own build builds and proves the images for both architectures
+# what its change reaches (scripts/affected.mjs): the images only when how they are built changed, and the browser
+# tests and the cross-app suite with the flags as shipped, and again, side by side, as the Preview pass (every flag at
+# preview switched on) while some flag is at preview (scripts/preview-flags.mjs). A push to main
+# or a release branch whose tree already passed runs nothing again; on main it only rebuilds the images when the push
+# reached them, which saves their cache for the pull requests after it. Any other push runs what it reaches. A run on
+# main is never cancelled, and the pushes that land while it runs share the next one. A release branch saves its
+# progress; the release's own build builds and proves the images for both architectures
 # (release-build.yml). There is no linter in the repository, so none runs here. A tag is published only once "All
 # checks passed" has passed for the tagged commit (publish-images.yml). A draft pull request runs nothing: marking it
-# Ready for review starts the checks, and so does every push after that. A run by hand runs everything, with every
-# flag on when asked.
+# Ready for review starts the checks, and so does every push after that. A run by hand runs everything, the Preview
+# pass included while some flag is at preview.
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [main, 'release/**']
   workflow_dispatch:
-    inputs:
-      every-flag:
-        description: 'Also run the browser tests and the cross-app suite with every flag on, as a push to main does'
-        type: boolean
-        default: false
 
 # On main a run in progress is never cancelled: a push that lands meanwhile waits, and a newer push replaces the one
-# waiting, so the pushes that land during a run share the next run, which runs everything.
+# waiting, so the pushes that land during a run share the next run.
 concurrency:
   group: checks-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -35,10 +33,11 @@ permissions: {}
 jobs:
   changes:
     # Which jobs this change reaches (scripts/affected.mjs, which derives the dependency map from each package.json),
-    # and, on a push to a release branch, whether this very tree already passed: the same commit in another branch's
+    # and, on a push, whether this very tree already passed: the same commit in another branch's
     # run, or a parent whose tree is identical. Documentation alone reaches no job; the guide is not documentation
     # here, because the Fleet Console builds its Help from docs/guide/ and hq checks its screenshot names. A manual run
-    # and a push to main select all: a pull request's run proves only what its change reaches, with the shipped flags.
+    # selects all. The browser tests and the cross-app suite run as shipped, and as the Preview pass too while some flag
+    # is at preview, read from core's list without an install (scripts/preview-flags.mjs).
     name: "What changed"
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
@@ -50,7 +49,7 @@ jobs:
       jobs: ${{ steps.select.outputs.jobs }}
       suites: ${{ steps.select.outputs.suites }}
       parts: ${{ steps.select.outputs.parts }}
-      all-flags: ${{ steps.select.outputs.all-flags }}
+      preview-pass: ${{ steps.select.outputs.preview-pass }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -60,10 +59,10 @@ jobs:
           node-version-file: .nvmrc
       - name: The selector's own tests
         # Plain Node, no install: the secure-page check needs TypeScript, and its own job installs and tests it.
-        run: node --test scripts/__tests__/affected.test.mjs scripts/__tests__/checks-verdict.test.mjs scripts/__tests__/image-keys.test.mjs scripts/__tests__/free-disk.test.mjs scripts/__tests__/image-parts.test.mjs scripts/__tests__/tools-stage.test.mjs scripts/__tests__/migration-narrowing.test.mjs scripts/__tests__/pre-push.test.mjs scripts/__tests__/regression-steps.test.mjs scripts/robots/__tests__/robots.test.mjs scripts/cla/__tests__/agreement.test.mjs scripts/cla/__tests__/check.test.mjs
+        run: node --test scripts/__tests__/affected.test.mjs scripts/__tests__/checks-verdict.test.mjs scripts/__tests__/image-keys.test.mjs scripts/__tests__/free-disk.test.mjs scripts/__tests__/image-parts.test.mjs scripts/__tests__/tools-stage.test.mjs scripts/__tests__/migration-narrowing.test.mjs scripts/__tests__/pre-push.test.mjs scripts/__tests__/regression-steps.test.mjs scripts/__tests__/preview-flags.test.mjs scripts/__tests__/heap.test.mjs scripts/robots/__tests__/robots.test.mjs scripts/cla/__tests__/agreement.test.mjs scripts/cla/__tests__/check.test.mjs
       - name: Has this tree already passed?
         id: proof
-        if: github.event_name == 'push' && github.ref != 'refs/heads/main'
+        if: github.event_name == 'push'
         env:
           GH_TOKEN: ${{ github.token }}
           HEAD: ${{ github.sha }}
@@ -88,7 +87,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           EVENT: ${{ github.event_name }}
           REF: ${{ github.ref }}
-          EVERY_FLAG: ${{ inputs.every-flag }}
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
           HEAD: ${{ github.sha }}
           PROOF: ${{ steps.proof.outputs.proof }}
@@ -98,18 +96,29 @@ jobs:
             echo "### What this run checks"
             echo
           } >> "$GITHUB_STEP_SUMMARY"
-          all_flags=false
-          if { [ "$EVENT" = push ] && [ "$REF" = refs/heads/main ]; } || [ "$EVERY_FLAG" = true ]; then all_flags=true; fi
+          # The Preview pass runs only while some flag is at preview: with none, it would prove the shipped run again.
+          # Read on its own line first, so a list the script cannot read fails the job rather than reading as none.
+          preview_flags="$(node scripts/preview-flags.mjs)"
+          preview_flags="$(printf '%s' "$preview_flags" | paste -sd, -)"
+          if [ -n "$preview_flags" ]; then preview_pass=true; else preview_pass=false; fi
           if [ -n "$PROOF" ]; then
             selected='[]'
             suites='[]'
             echo "Nothing: tree \`$TREE\` already passed *All checks passed* on commit \`$PROOF\`, so no job runs again." >> "$GITHUB_STEP_SUMMARY"
             echo "Tree already proved by $PROOF"
+            # On main, images the push reached are built and started again only to save their cache, which a pull
+            # request reads and never writes (checks-images.yml).
+            if [ "$REF" = refs/heads/main ] && ! [[ "$BASE" =~ ^0+$ ]] \
+              && node scripts/affected.mjs "$BASE" "$HEAD" --json | node -e 'process.exit(JSON.parse(require("fs").readFileSync(0, "utf8")).suites.includes("start-test") ? 0 : 1)'; then
+              selected='["images"]'
+              suites='["start-test"]'
+              echo "The images are built and started again, to save their cache for the pull requests after this push." >> "$GITHUB_STEP_SUMMARY"
+            fi
           else
-            if [ "$EVENT" = workflow_dispatch ] || { [ "$EVENT" = push ] && [ "$REF" = refs/heads/main ]; }; then set -- --all; else set -- "$BASE" "$HEAD"; fi
+            if [ "$EVENT" = workflow_dispatch ]; then set -- --all; else set -- "$BASE" "$HEAD"; fi
             # A push is diffed against the push before it. If that one did not pass, what it left unchecked is not
             # proved by this diff, so a documentation-only push after a failing push must not pass: run everything.
-            if [ "$EVENT" = push ] && [ "$REF" != refs/heads/main ] && ! [[ "$BASE" =~ ^0+$ ]]; then
+            if [ "$EVENT" = push ] && ! [[ "$BASE" =~ ^0+$ ]]; then
               passes="$(gh api "repos/$GITHUB_REPOSITORY/commits/$BASE/check-runs?check_name=All%20checks%20passed" \
                 --jq '[.check_runs[] | select(.conclusion == "success")] | length' 2>/dev/null || echo 0)"
               if [ "${passes:-0}" -eq 0 ]; then
@@ -124,7 +133,12 @@ jobs:
               echo '```'
               node scripts/affected.mjs "$@"
               echo '```'
-              if [ "$all_flags" = true ]; then echo; echo "The browser tests and the cross-app suite run a second time with every flag on."; fi
+              echo
+              if [ "$preview_pass" = true ]; then
+                echo "The browser tests and the cross-app suite run twice: with the flags as shipped, and as the Preview pass with these flags at preview switched on: $preview_flags."
+              else
+                echo "The browser tests and the cross-app suite run once, with the flags as shipped: no flag is at preview, so there is no Preview pass."
+              fi
             } | tee -a "$GITHUB_STEP_SUMMARY"
           fi
           # Every image part, for the images workflow's matrix (scripts/images/parts.json).
@@ -133,7 +147,7 @@ jobs:
             echo "jobs=$selected"
             echo "suites=$suites"
             echo "parts=$parts"
-            echo "all-flags=$all_flags"
+            echo "preview-pass=$preview_pass"
           } >> "$GITHUB_OUTPUT"
       - name: The guide's screenshot links
         # Every screenshot a guide page or the README links has a recipe, every recipe is linked, and each link names a
@@ -627,7 +641,7 @@ jobs:
     with:
       e2e: ${{ contains(fromJSON(needs.changes.outputs.suites), 'e2e') }}
       cross-app: ${{ contains(fromJSON(needs.changes.outputs.suites), 'cross-app') }}
-      all-flags: ${{ needs.changes.outputs.all-flags == 'true' }}
+      preview-pass: ${{ needs.changes.outputs.preview-pass == 'true' }}
 
   images:
     name: "Images"
