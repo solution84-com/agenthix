@@ -11,7 +11,7 @@
   "scripts": {
     "agenthix:start": "./scripts/start.sh",
     "test": "vitest run",
-    "typecheck": "tsc -p tsconfig.src.json --noEmit && tsc -p tsconfig.wasp.json",
+    "typecheck": "node ../scripts/dev/heap.mjs 6144 sh -c 'tsc -p tsconfig.src.json --noEmit && tsc -p tsconfig.wasp.json'",
     "check:bundle": "node scripts/check/bundle.mjs",
     "test:models": "vitest run -c vitest.models.config.ts --reporter verbose",
     "test:integration": "node scripts/test/with-test-db.mjs --clean-env --workers=4 npx vitest run -c vitest.integration.config.ts",

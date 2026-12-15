@@ -15,12 +15,14 @@ import { spawn, spawnSync } from 'node:child_process'
 import { cpSync, existsSync, readFileSync, readdirSync, rmSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { raisedHeap } from '../dev/heap.mjs'
 
 const HQ = resolve(dirname(fileURLToPath(import.meta.url)), '../../hq')
 const SERVER = join(HQ, '.wasp/out/server')
 
 function run(command, args, cwd) {
-  const r = spawnSync(command, args, { cwd, stdio: 'inherit', env: process.env })
+  // Building hq type-checks it, which needs more heap than a light command under the machine's heavy lock is given.
+  const r = spawnSync(command, args, { cwd, stdio: 'inherit', env: { ...process.env, NODE_OPTIONS: raisedHeap(process.env.NODE_OPTIONS, 6144) } })
   if (r.status !== 0) {
     console.error(`[hq-built] ${command} ${args.join(' ')} failed in ${cwd} (exit ${r.status})`)
     process.exit(r.status ?? 1)
