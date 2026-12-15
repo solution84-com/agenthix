@@ -13,14 +13,12 @@ import { requireMayManageProjectPeople } from '../../projects/membership'
 import { refuseOnPersonalProject } from '../../projects/personalProject'
 import { parseOpenTasksDestination, type OpenTasksDestination } from '../../projects/openTasksDestination'
 import { changeMemberships, type LeavingChoice } from './membershipChange'
-import type { ProjectRole } from './teamRoles'
+import { PROJECT_ROLES, type ProjectRole } from './teamRoles'
 
 type Ctx = { user?: { id: string } | null }
 
-const ROLES: readonly ProjectRole[] = ['ADMIN', 'MEMBER', 'VIEWER']
-
 function parseRole(role: unknown): ProjectRole {
-  if (!ROLES.includes(role as ProjectRole)) throw new HttpError(400, "A team's role in a project is Admin, Member or Viewer")
+  if (!PROJECT_ROLES.includes(role as ProjectRole)) throw new HttpError(400, "A team's role in a project is Admin, Member, Planner or Viewer")
   return role as ProjectRole
 }
 

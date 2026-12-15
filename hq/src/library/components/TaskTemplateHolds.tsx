@@ -1,5 +1,5 @@
 import type { TaskTemplateContent, TaskTemplateField, TaskTemplateType } from '@agenthix/core'
-import { TaskTypeMark } from '@agenthix/ui/tasks'
+import { TaskTypePill } from '@agenthix/ui/tasks'
 import { StateColumnsInline } from '../../projects/components/TypeStateColumns'
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
@@ -13,15 +13,14 @@ export function OptionChips({ options }: { options: readonly { name: string }[] 
   )
 }
 
-/** One of a template's types: its mark and name, then its columns under the task state each sits in. */
+/** One of a template's types: its pill, then its statuses under the task state each sits in. */
 export function TemplateTypeLine({ type, note }: { type: TaskTemplateType; note?: string }) {
   return (
-    <div className="flex items-start gap-2.5">
-      <TaskTypeMark type={type} variant="tile" />
-      <div className="min-w-0 flex-1 space-y-1">
-        <p className="text-body text-text-primary"><span className="font-medium">{type.name}</span> <span className="text-small text-text-muted">{note ?? `${plural(type.columns.length, 'column', 'columns')}, each in a task state`}</span></p>
-        <StateColumnsInline columns={type.columns} />
-      </div>
+    <div className="min-w-0 flex-1 space-y-1">
+      <p className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+        <TaskTypePill name={type.name} /><span className="text-small text-text-muted">{note ?? `${plural(type.columns.length, 'status', 'statuses')}, each in a task state`}</span>
+      </p>
+      <StateColumnsInline columns={type.columns} />
     </div>
   )
 }
@@ -39,7 +38,7 @@ export function TemplateFieldLine({ field, note }: { field: TaskTemplateField; n
 export const holdsCountWords = (holds: TaskTemplateContent) =>
   [holds.types.length ? plural(holds.types.length, 'type', 'types') : '', holds.fields.length ? plural(holds.fields.length, 'field', 'fields') : ''].filter(Boolean).join(' · ')
 
-/** What a task template holds (spec D16): its types with their columns, then its fields with their options. */
+/** What a task template holds (spec D16): its types with their statuses, then its fields with their options. */
 export function TaskTemplateHolds({ holds }: { holds: TaskTemplateContent }) {
   return (
     <section className="rounded-xl border border-border-subtle bg-surface-1 p-4" aria-label="What it holds" data-testid="task-template-holds">

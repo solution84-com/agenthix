@@ -18,7 +18,7 @@ shows how many skills there are, or, for people who can switch them, how many **
 - **Anyone who can write the project's files** can edit its skills and add one to the project.
 - **The project's administrators** publish, roll back, switch and remove them, and set the default. An organisation
   administrator who is not an administrator of the project has no say here.
-- **Viewers** read.
+- **Viewers** and **Planners** don't see them.
 - **In Your space**, you do everything and nobody else does.
 
 ## What the page shows

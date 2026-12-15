@@ -69,7 +69,7 @@ describe('Products @SC-677', () => {
 })
 
 describe('Programs @SC-677', () => {
-  it('shows a programme’s goal and the projects filed under it', () => {
+  it('shows a program’s goal and the projects filed under it', () => {
     show('program', 'launch-in-japan')
     expect(screen.getByText('Goal: Open the shop in Japan by year end')).toBeTruthy()
     expect(screen.getAllByTestId('project-card').map(c => c.textContent)).toEqual(['Checkout v2'])

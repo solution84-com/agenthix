@@ -34,6 +34,9 @@ between a project Admin and an organisation Viewer stays.
 - **Joining an open project makes you a Member** (adr-0099). A project that wants newcomers read-only is private,
   with people added as Viewers.
 
+> *(Annotated 2026-12-13.)* **Amended by adr-0231.** A Viewer sees a project's tasks and comments on them, and no longer reads its
+> work. A fourth role, Planner, also adds and changes tasks. That each project decides who may work in it stands.
+
 ## What this binds
 
 - Every check of "may this person work here" reads their role in that project, in the browser and for every run on

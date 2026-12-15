@@ -17,6 +17,7 @@ vi.mock('wasp/server', async () => {
 })
 
 import { getProjects, getTasks } from '../queries'
+import { requireProjectVisible } from '../resourceEntitlement'
 import { getProjectPreview, getProjectPanelRows, PANEL_AVATARS } from '../projectPreview'
 
 const as = (user: { id: string }) => ({ user, entities: { Project: prisma.project, Task: prisma.task } }) as any
@@ -50,7 +51,7 @@ describe('getProjects @SC-590', () => {
 })
 
 describe('getProjectPreview @SC-590', () => {
-  it('shows a non-member what an open project is, who is in it and how busy it is, and offers Join', async () => {
+  it('shows a non-member what an open project is, who is in it and how busy it is, and offers no Join', async () => {
     const visitor = await createUser()
     const { project, people } = await openWithPeople(2)
     const agent = await createAgent({ name: 'Scout' })
@@ -62,11 +63,12 @@ describe('getProjectPreview @SC-590', () => {
     const preview = await getProjectPreview({ projectId: project.id }, as(visitor))
 
     expect(preview).toMatchObject({
-      project: { id: project.id, description: 'The public website', accessLevel: 'OPEN', lead: { userId: people[0].id } },
+      project: { id: project.id, description: 'The public website', accessLevel: 'OPEN', site: null, defaultAgentId: null, lead: { userId: people[0].id } },
       isMember: false,
-      canJoin: true,
+      canJoin: false,
       openTaskCount: 1,
-      runningCount: 1,
+      // Nothing of its work: what is running, when it last ran, where.
+      runningCount: null, lastRunAt: null,
     })
     expect(preview.people.map(p => p.userId)).toEqual(people.map(p => p.id))
     expect(preview.agents.map(a => a.id)).toEqual([agent.id])
@@ -81,7 +83,7 @@ describe('getProjectPreview @SC-590', () => {
 
     const preview = await getProjectPreview({ projectId: project.id }, as(visitor))
 
-    expect(preview).toMatchObject({ taskCount: 2, openTaskCount: 1, doneCount: 1, runningCount: 0 })
+    expect(preview).toMatchObject({ taskCount: 2, openTaskCount: 1, doneCount: 1, runningCount: null })
     expect(typeof preview.boardCount).toBe('number')
     const wire = JSON.stringify(preview)
     expect(wire).not.toContain('Quarterly layoffs plan')
@@ -114,9 +116,13 @@ describe('getProjectPreview @SC-590', () => {
     expect(await getProjectPreview({ projectId: hidden.id }, as(member))).toMatchObject({ isMember: true, canJoin: false })
   })
 
-  it("does not open the project's work to a non-member", async () => {
+  it("shows a non-member its tasks, and opens none of its work; a private project shows them neither", async () => {
     const { project } = await openWithPeople(1)
-    await expect(getTasks({ projectId: project.id }, as(await createUser()))).rejects.toMatchObject({ statusCode: 404 })
+    const visitor = await createUser()
+    await expect(getTasks({ projectId: project.id }, as(visitor))).resolves.toEqual([])
+    await expect(requireProjectVisible(project.id, visitor.id)).rejects.toMatchObject({ statusCode: 404 })
+    await prisma.project.update({ where: { id: project.id }, data: { accessLevel: 'PRIVATE' } })
+    await expect(getTasks({ projectId: project.id }, as(visitor))).rejects.toMatchObject({ statusCode: 404 })
   })
 
   it('leaves out someone who has left the organisation', async () => {

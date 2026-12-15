@@ -27,7 +27,7 @@ describe('a project name and description are checked before they reach the datab
     expect(() => checkedProjectDescription('x'.repeat(MAX_PROJECT_DESCRIPTION_LENGTH + 1))).toThrow(refused)
   })
 
-  it('takes an id or null for a product, programme or agent, and refuses text that is not one', () => {
+  it('takes an id or null for a product, program or agent, and refuses text that is not one', () => {
     expect(checkedLinkId(undefined, 'product')).toBeUndefined()
     expect(checkedLinkId(null, 'product')).toBeNull()
     expect(checkedLinkId('p1', 'product')).toBe('p1')

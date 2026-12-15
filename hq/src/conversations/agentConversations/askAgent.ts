@@ -15,6 +15,9 @@
  * The question is written in the agent conversation as the asking agent's, and the asked agent's standing worker in
  * the project is given it to answer, read-only. The asking run is told to end its turn: it is woken with the answer
  * (wake.ts).
+ *
+ * A refusal is told to the run alone, which keeps it with the call: whoever sees the work reads there why nobody was
+ * asked. Nothing of it is written on the task (adr-0234).
  */
 import { prisma } from 'wasp/server'
 import type { Agent } from '@prisma/client'
@@ -24,7 +27,6 @@ import { personOfRun } from '../../server/controlplane/runOnBehalfOf'
 import { runOfCapability } from '../../server/controlplane/capabilityRun'
 import { personMayWorkInProject } from '../../projects/taskOnBehalfOf'
 import { appendMessage } from '../store/messages'
-import { createTaskComment } from '../../projects/taskStateService'
 import { isAnsweringRun } from './answeringCapability'
 import { answeringWorker, dispatchAnsweringRun } from './answeringWorker'
 import { answeringSiteRefusal } from './answeringSite'
@@ -54,11 +56,6 @@ async function askingProject(projectId: string): Promise<{ id: string; key: stri
 export function otherPlaceRefusal(projectName: string, agentNotHere?: string): string {
   const notHere = agentNotHere ? `, and "${agentNotHere}" is not one of them` : ''
   return `You can ask only agents in ${projectName}${notHere}. To use another project's knowledge, ask the person to ask in a conversation.`
-}
-
-/** The same refusal on the task, which everyone in the project reads: the asking agent and the project, nothing the run wrote. */
-export function otherPlaceTaskLine(askingAgent: string, projectName: string): string {
-  return `${askingAgent} can only ask agents in ${projectName}, so nobody was asked.`
 }
 
 /** A project named by the run is its own project only by its id, key or name; nothing else is looked up. */
@@ -134,7 +131,6 @@ export async function askAgentOp(ctx: CallerContext, args: AskAgentArgs) {
   const agentRef = (args.agent ?? '').trim().slice(0, 200)
   const asked = inOwnProject && agentRef ? await askedAgent(project.id, agentRef) : null
   if (!asked) {
-    await createTaskComment({ taskId: claims.taskId, authorType: 'AGENT', agentId: askingAgent.id, content: otherPlaceTaskLine(askingAgent.name, project.name) })
     throw new ControlPlaneError('forbidden', otherPlaceRefusal(project.name, inOwnProject ? agentRef || undefined : undefined))
   }
   if (asked.id === askingAgent.id) throw new ControlPlaneError('invalid', 'An agent does not ask itself')
@@ -150,17 +146,14 @@ export async function askAgentOp(ctx: CallerContext, args: AskAgentArgs) {
   // A site older than 1.4 would run the worker read-write with the network: refused before anything is sent or spent.
   const tooOld = await answeringSiteRefusal(project.id)
   if (tooOld) {
-    await createTaskComment({ taskId: claims.taskId, authorType: 'AGENT', agentId: askingAgent.id, content: `Could not ask ${asked.name}: ${tooOld}` })
     throw new ControlPlaneError('unavailable', tooOld)
   }
   // An answer no model can give is refused up front: no exchange, no question, no ask.
   if (!(await answeringModelServes(project.id, asked.id))) {
-    await createTaskComment({ taskId: claims.taskId, authorType: 'AGENT', agentId: askingAgent.id, content: `Could not ask ${asked.name}: ${noModelRefusal(asked.name, project.name)}` })
     throw new ControlPlaneError('unavailable', noModelRefusal(asked.name, project.name))
   }
 
   if (!(await takeExchange(claims.taskId))) {
-    await createTaskComment({ taskId: claims.taskId, authorType: 'AGENT', agentId: askingAgent.id, content: `Stopped asking other agents: this task's agent conversation reached its limit of ${AGENT_EXCHANGE_CAP} exchanges.` })
     throw new ControlPlaneError('conflict', `This task's agent conversation has reached its limit of ${AGENT_EXCHANGE_CAP} exchanges, so nobody was asked. Carry on without asking.`)
   }
 

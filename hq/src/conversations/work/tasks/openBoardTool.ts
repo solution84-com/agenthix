@@ -10,6 +10,8 @@ import { callOperation } from '../../../server/controlplane/operations'
 import { taskToolSchema } from '../../../server/controlplane/taskToolSchemas'
 import { Logger } from '../../../server/utils/logger'
 import { appendMessage } from '../../store/messages'
+import { readingPlaces } from '../../placesRead'
+import { parsePlace, personPlace } from '../../sourcePlaces'
 import { conversationEvents } from '../../coordinator/events'
 import type { ActionBody } from '../../../shared/conversations/protocol'
 import type { ConversationTool, ToolCallOutcome, TurnCapability } from '../../contract'
@@ -28,7 +30,8 @@ type BoardRead = { board: { boardId: string | null; name: string; kind: string; 
 
 export type OpenBoardDeps = {
   read(capability: TurnCapability, args: unknown): Promise<BoardRead>
-  card(capability: TurnCapability, body: ActionBody): Promise<void>
+  /** `from`: what the board was read from, where that is a project's tasks and not its work; the card then carries it. */
+  card(capability: TurnCapability, body: ActionBody, from: readonly string[] | null): Promise<void>
 }
 
 function refusal(capability: TurnCapability): string | null {
@@ -53,12 +56,13 @@ export function createOpenBoardTool(deps: OpenBoardDeps): ConversationTool {
         return { status: 'refused', reason: `The arguments do not fit ${OPEN_BOARD}: ${parsed.error.issues.map(i => `${i.path.join('.') || 'input'}: ${i.message}`).join('; ')}` }
       }
       try {
-        const read = await deps.read(capability, parsed.data)
+        const { result: read, read: places } = await readingPlaces(() => deps.read(capability, parsed.data))
+        const from = places.some(p => parsePlace(p)?.kind === 'tasks') ? places : null
         const { board } = read
         const id = board.boardId ?? board.kind.toLowerCase()
-        await deps.card(capability, { text: `The ${board.name} board`, toolName: OPEN_BOARD, target: { kind: 'board', id, label: board.name } })
+        await deps.card(capability, { text: `The ${board.name} board`, toolName: OPEN_BOARD, target: { kind: 'board', id, label: board.name } }, from)
         return {
-          status: 'done', operationId: capability.turnId,
+          status: 'done', operationId: capability.turnId, sourcePlaces: places,
           result: {
             shown: true, board: board.name,
             columns: read.columns.map(c => ({ name: c.name, count: c.count })),
@@ -74,9 +78,10 @@ export function createOpenBoardTool(deps: OpenBoardDeps): ConversationTool {
 
 export const openBoardTool = createOpenBoardTool({
   read: async (capability, args) => (await callOperation(READS_AS, { kind: 'turn', turn: capability }, args)) as BoardRead,
-  async card(capability, body) {
+  async card(capability, body, from) {
     const { message } = await appendMessage({
       conversationId: capability.conversationId, role: 'PLATFORM', kind: 'ACTION', body, agentId: capability.agentId, turnId: capability.turnId,
+      ...(from ? { alsoFrom: [...from, personPlace(capability.actingUserId!)], onlyFrom: true } : {}),
     })
     conversationEvents.message(capability.conversationId, message)
   },

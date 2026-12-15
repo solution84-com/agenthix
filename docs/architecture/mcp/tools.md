@@ -94,7 +94,7 @@ and the same role floors — and a run in a project is refused the tools that ac
 | | `create_project` | administrative |
 | **Board** | `list_boards` · `get_board` · `rename_sprint` | default |
 | | `create_board` · `finish_sprint` | administrative |
-| **Milestone** | `list_milestones` · `create_milestone` · `update_milestone` | default |
+| **Milestone** | `list_milestones` · `get_roadmap` · `create_milestone` · `update_milestone` | default |
 | | `delete_milestone` | administrative |
 | **Run** | `list_active_runs` | default |
 | | `set_result` | always |
@@ -122,8 +122,8 @@ and the same role floors — and a run in a project is refused the tools that ac
 New project: only that space's admins create its projects, so anyone else is refused with the space's admins named,
 and nothing is made (`requireMayCreateProjectIn`, `hq/src/spaces/projectCreateGate.ts`). The person the call is for
 becomes the project's first admin, and it starts on the space's default site while that site is connected, else
-hq's default. It starts Private, found only by those added to it, unless the call passes `access`: `SPACE` for open to its
-space or `OPEN` for open to the organisation; anything else is refused. A space is named by id only, never by key, and a person's own space is refused as a missing one is
+hq's default. Only its people see its tasks unless the call passes `access`: `SPACE` for everyone in its
+space or `OPEN` for everyone in the organisation; anything else is refused. A space is named by id only, never by key, and a person's own space is refused as a missing one is
 ([spaces](../../concepts/projects/spaces.md)). Applying a workforce template in the Library, a person's act, checks the gate of the
 team space the person chose for its projects (General when none is named) the same way before anything is made, and the
 projects it makes start Private. No tool applies a template: an agent only proposes one.
@@ -146,23 +146,26 @@ reply; the person's press starts the live preview. See [site_live_preview.md](..
 
 A board is a saved view of a project's tasks and holds none ([adr-0176](../../adr/adr-0176-a-board-is-a-saved-view.md)).
 `list_boards` lists a project's boards (the built-in *Task state* and *Execution*, and its saved ones, each with
-its counts per column) and the ids an agent arranges tasks by: the project's task types with their columns, its
+its counts per column) and the ids an agent arranges tasks by: the project's task types with their statuses (a tool calls one a *column*, `columnId`), its
 custom fields with their options, and its current and upcoming sprints. `get_board` reads one board's columns and
 their tasks in the project's order; a card is moved by changing the task with `update_task`. `create_board` saves
 a view for the whole project. `open_board` is the lead's own: it shows the person a board as a card in the
 conversation, which opens it, and changes nothing. `finish_sprint` finishes the project's current sprint; while any
 of its tasks is not done it must say where those go (`next` or `none`), and their task state stays.
 `rename_sprint` names a sprint (its number stays). `list_milestones`, `create_milestone` and `update_milestone`
-read and change a project's dated milestones, which its epics belong to; `delete_milestone` removes one and leaves
-its epics. See [board.md](../../concepts/tasks/board.md) and
-[task.md](../../concepts/tasks/task.md#plan-epics-and-milestones).
+read and change a project's milestones, which tasks of any type and any project may be due for; `update_milestone` also
+releases one and reopens it, and `delete_milestone` removes one and leaves its tasks. `get_roadmap` reads the milestones
+to come, of one project or of every project the person sees: how far each is, the same whoever asks, its epics and initiatives, how many
+tasks are in neither, and the epics and initiatives with no milestone. What is in a project
+the call doesn't reach is a number, and a milestone there a name and a date. See [board.md](../../concepts/tasks/board.md) and
+[planning across projects](../../concepts/tasks/planning.md).
 
 ## What the task tools do and refuse
 
-A task has a type and sits in one of its type's columns, so in a task state
+A task has a type and one of its type's statuses, so a task state
 ([adr-0174](../../adr/adr-0174-a-tasks-type-and-column-set-its-state.md)). An agent moves it with `update_task`, by
-its `columnId` or its `state` (which lands on its type's default column for that state), changes its type, sprint,
-epic, agent and custom field values, and puts it in the project's order with `afterTaskId` or `beforeTaskId`.
+its `columnId` or its `state` (which lands on its type's default status for that state), changes its type, sprint,
+parent, what it waits on, agent and custom field values, and puts it in the project's order with `afterTaskId` or `beforeTaskId`.
 `change_tasks` makes one change to up to 100 tasks of one project and says which it did not reach and why. The
 tools never set what an agent is doing with a task: that is its **execution state**, which only the system changes.
 The task, board and sprint tools are declared once in core (`core/src/tasks/agentTools.ts`), and hq and the site
@@ -171,13 +174,13 @@ build their schemas from those declarations. The rules the task tools enforce in
 
 - **Creating, moving or assigning a task starts nothing**
   ([adr-0175](../../adr/adr-0175-work-starts-only-by-an-explicit-act.md)). `create_task` puts a task in Backlog, last
-  in the project's order, unless it names a column or a state. Each change goes through the service the screens
+  in the project's order, unless it names a status or a state. Each change goes through the service the screens
   use, on behalf of the person the run is for, and refuses what the screens refuse: an agent not in the project,
-  a column of another type, a sprint of another project, an epic planned into a sprint. A refusal met after part
+  a status of another type, a sprint of another project, a parent that would make a circle. A refusal met after part
   of an `update_task` was made says which parts were.
 - **`run_task` starts one task, only from a run a person started.** The task joins its agent's line and runs when the
   agent is free (`hq/src/server/controlplane/startGate.ts`). It is refused in a run a schedule or another agent started,
-  through a connection without *Start work*, and for an epic, an archived task, a task with no agent, one already running,
+  through a connection without *Start work*, and for an archived task, a task with no agent, one already running,
   failed or needing a person, and one with a Run at… time still to come. `create_task` asked to start goes through the same
   gate and, when refused, still makes the task. The run it starts is `startedBy: 'agent'`: it carries the turn limit and
   cannot call `run_task` itself. A start deeper in a chain than the organisation's maximum depth is not made.
@@ -197,9 +200,26 @@ build their schemas from those declarations. The rules the task tools enforce in
 may touch is decided in hq from the person the run is for, never from an argument (`hq/src/memory/principal.ts`). `recall`
 searches memory only; knowledge has its own tools, below. `set_result` is how a run states what it achieved; hq keeps it with the run (`RunResult`) and a task's
 latest on the task, and it refuses a call that names a run other than the caller's own, or one that has ended
-(`hq/src/server/controlplane/resultOps.ts`). The lead of a conversation has these and hq's other quick tools, plus its own
+(`hq/src/server/controlplane/resultOps.ts`). `get_task_details` gives the latest run's as `result`, to whoever sees the project's
+work: so an agent reads what a task it gave another came to. The lead of a conversation has these and hq's other quick tools, plus its own
 (`start_work`, `answer_approval`, `ledger` and others) that only a conversation defines
 ([conversation-layer.md](../conversation-layer.md#the-lead-in-hq)).
+
+## What a tool needs in a project
+
+Each operation says what it does there: `see tasks`, `plan`, `read` (its work) or `work`. One that says nothing needs `work`. So for
+a person who is a Viewer or a Planner of a project, a tool reads or changes its tasks and nothing else, and only where the answer
+is theirs alone: through their own connection, in a run in their own space, or in a conversation nobody else is in
+([project-access.md](../project-access.md#an-agent-that-plans-for-a-viewer-or-a-planner)). `epicId`, which the
+tools took before a task had a parent, is refused by name, saying to use `parent`, and nothing is changed.
+
+## Who comments on a task
+
+A run never does: hq refuses `add_comment` in one, naming `set_result`
+([adr-0234](../../adr/adr-0234-a-run-never-comments-a-person-shares-its-result.md)). In a conversation an agent comments when a
+person tells it to, with that person's rights, and the comment is kept as the agent's for them. Through a person's own
+connection it is the person's. Both are open to everyone who sees the task (`hq/src/server/controlplane/taskOps.ts`,
+`addCommentOp`).
 
 ## What the knowledge tools do
 

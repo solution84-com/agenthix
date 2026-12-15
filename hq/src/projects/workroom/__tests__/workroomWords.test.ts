@@ -53,7 +53,7 @@ describe('the Workroom words', () => {
   it('draws a quiet agent as one band and a line saying so', () => {
     expect(quietLine(agent(), { nothingYet: false, mine: false })).toBe('Nothing needs you, nothing running, nothing in line.')
     expect(quietLine(agent({ ready: 2 }), { nothingYet: true, mine: false })).toBe('2 tasks ready. Start runs them one at a time, in rank order.')
-    expect(quietLine(agent(), { nothingYet: true, mine: false })).toBe('No task is ready: none in a To do column with Writer.')
+    expect(quietLine(agent(), { nothingYet: true, mine: false })).toBe('No task is ready: none in To do with Writer.')
     expect(quietLine(agent({ finishedToday: 3 }), { nothingYet: false, mine: true })).toBe('Nothing at work or in line · 3 finished today')
   })
 

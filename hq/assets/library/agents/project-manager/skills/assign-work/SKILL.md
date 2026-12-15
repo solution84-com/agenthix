@@ -36,7 +36,7 @@ For each task in the plan, use `create_task` with a description that includes:
 [How to know the task is done correctly]
 
 ## Output
-[What to produce: a file, a commit, a comment with results]
+[What to produce: a file, a commit, a result that says what was found]
 ```
 
 Set:
@@ -45,9 +45,9 @@ Set:
 
 Creating a task never starts it: a person starts the work.
 
-## Step 4: Comment on Each Task
+## Step 4: Say Where It Came From
 
-After creating: `add_comment` with "Assigned from sprint [date]. Plan: [plan file path]."
+End each description with: "Assigned from sprint [date]. Plan: [plan file path]."
 
 ## Rules
 

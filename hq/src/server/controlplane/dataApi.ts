@@ -48,6 +48,7 @@ import { callOperation } from './operations'
 import { ControlPlaneError, type ControlPlaneErrorCode } from './types'
 import { ALL_CONTROL_PLANE_TOOLS } from './toolSchemas'
 import { FIND_TOOLS_SCHEMA } from './findToolsOp'
+import { refuseRetiredArguments } from './retiredArguments'
 import { Logger } from '../utils/logger'
 
 const logger = new Logger('DataApi')
@@ -105,6 +106,13 @@ export const dataHandler: DataApi = async (req, res) => {
   // Missing args, non-object args, and a caller-supplied key no schema
   // declares are all the same 400 here — safeParse rejects the first two
   // outright and, on success, `.data` never carries the third (review I4).
+  try {
+    // Asked of what was sent, since the schema leaves out what it doesn't know.
+    refuseRetiredArguments(args)
+  } catch (e) {
+    if (!(e instanceof ControlPlaneError)) throw e
+    res.status(STATUS[e.code]).json({ error: e.message }); return
+  }
   const parsed = schema.safeParse(args ?? {})
   if (!parsed.success) {
     res.status(400).json({ error: `Invalid args for ${operation}: ${parsed.error.issues.map(i => i.message).join('; ')}` })

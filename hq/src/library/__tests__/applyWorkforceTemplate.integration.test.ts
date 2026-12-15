@@ -217,7 +217,7 @@ describe('applyTeamTemplate: the projects it makes', () => {
     expect(await prisma.project.findFirstOrThrow({ select: { accessLevel: true } })).toEqual({ accessLevel: 'PRIVATE' })
   })
 
-  it("adds each project's task types and fields beside Task and Epic, noting the team template's version (spec D16)", async () => {
+  it("adds each project's task types and fields beside the built-in ones, noting the team template's version (spec D16)", async () => {
     await ensureExecutionSite()
     const applier = await createUserWithRole('ADMIN')
     const { versionId } = await seedTeam({ agents: TWO.map(a => ({ ...a, skills: [] })), project: { types: [STORY], fields: [SEVERITY] } })
@@ -228,8 +228,8 @@ describe('applyTeamTemplate: the projects it makes', () => {
       taskTypes: { orderBy: { order: 'asc' }, include: { columns: { orderBy: { order: 'asc' } } } },
       customFields: { include: { options: { orderBy: { order: 'asc' } } } },
     } })
-    expect(project.taskTypes.map(t => [t.kind, t.name, t.madeFromVersionId])).toEqual([['TASK', 'Task', null], ['EPIC', 'Epic', null], ['CUSTOM', 'Story', versionId]])
-    expect(project.taskTypes[2]!.columns.map(c => [c.name, c.state])).toEqual([['Planned', 'BACKLOG'], ['To do', 'TODO'], ['In review', 'IN_PROGRESS'], ['Done', 'DONE']])
+    expect(project.taskTypes.map(t => [t.kind, t.name, t.madeFromVersionId])).toEqual([['TASK', 'Task', null], ['EPIC', 'Epic', null], ['INITIATIVE', 'Initiative', null], ['CUSTOM', 'Story', versionId]])
+    expect(project.taskTypes[3]!.columns.map(c => [c.name, c.state])).toEqual([['Planned', 'BACKLOG'], ['To do', 'TODO'], ['In review', 'IN_PROGRESS'], ['Done', 'DONE']])
     expect(project.customFields.map(f => [f.name, f.madeFromVersionId, f.options.map(o => o.name)])).toEqual([['Severity', versionId, ['Low', 'High']]])
   })
 })

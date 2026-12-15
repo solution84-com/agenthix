@@ -24,6 +24,7 @@ import { closeProject, reopenProject, getProjectClosing } from '../closeProject'
 import { createTask, updateTask, runTask, updateProject } from '../actions'
 import { addProjectMember, setProjectMemberRole, setProjectAccessLevel, joinProject } from '../memberActions'
 import { projectStanding, requireMayWorkInProject } from '../membership'
+import { taskStanding } from '../taskAccess'
 import * as siteStore from '../../test/fakes/siteRuntimeStore'
 
 let SITE: string
@@ -80,11 +81,12 @@ describe('Close caps every standing at reading (S18) @SR6 @SC-2315', () => {
     for (const person of [c.admin, c.member]) await everyWriteRefused(c, person.id)
     await expect(requireMayWorkInProject(c.project.id, c.admin.id, 'Writing a task')).rejects.toThrow(/closed/)
     await expect(setProjectAccessLevel({ projectId: c.project.id, accessLevel: 'PRIVATE' }, as(c.admin))).rejects.toThrow(/closed/)
-    // An open project takes no one in while closed either.
+    // Nobody joins by themselves, closed or not.
     await expect(joinProject({ projectId: c.project.id }, as(c.outsider))).rejects.toMatchObject({ statusCode: 403 })
 
-    // Everyone still reads it.
-    for (const person of [c.admin, c.member, c.viewer]) expect(await projectStanding(c.project.id, person.id)).toBe('reads')
+    // Who did its work still reads it; its Viewer still sees its tasks, and has none of the work.
+    for (const person of [c.admin, c.member]) expect(await projectStanding(c.project.id, person.id)).toBe('reads')
+    expect([await taskStanding(c.project.id, c.viewer.id), await projectStanding(c.project.id, c.viewer.id)]).toEqual(['views', 'none'])
     expect(await prisma.task.count({ where: { projectId: c.project.id } })).toBe(3)
     expect(await prisma.projectMember.count({ where: { projectId: c.project.id } })).toBe(3)
     expect((await prisma.project.findUniqueOrThrow({ where: { id: c.project.id } })).name).toBe('2027 audit')
@@ -113,7 +115,7 @@ describe('Close caps every standing at reading (S18) @SR6 @SC-2315', () => {
     const changes = await prisma.projectChange.findMany({ where: { projectId: c.project.id }, orderBy: { at: 'asc' } })
     expect(changes.map(ch => [ch.kind, ch.byId])).toEqual([['CLOSED', c.admin.id], ['REOPENED', c.admin.id]])
     expect(await projectStanding(c.project.id, c.admin.id)).toBe('works')
-    expect(await projectStanding(c.project.id, c.viewer.id)).toBe('reads')
+    expect(await projectStanding(c.project.id, c.member.id)).toBe('works')
     await updateProject({ projectId: c.project.id, name: 'Audit 2027' }, as(c.admin))
     await createTask({ projectId: c.project.id, title: 'After reopening' } as any, as(c.member))
     expect((await prisma.routine.findUniqueOrThrow({ where: { id: c.routine.id } })).enabled).toBe(false)
@@ -197,7 +199,7 @@ describe('who closes and reopens', () => {
 })
 
 describe("Close's confirm (S19) @SC-2314", () => {
-  it('names the runs that stop and the routines that switch off, to its admins only; anyone in it reads who closed it', async () => {
+  it('names the runs that stop and the routines that switch off, to its admins only; its members read who closed it, its Viewer nothing', async () => {
     const c = await busyProject()
     await prisma.routineRun.create({ data: { routineId: c.routine.id, number: 1, state: 'RUNNING', onBehalfOfUserId: c.member.id } })
 
@@ -214,7 +216,8 @@ describe("Close's confirm (S19) @SC-2314", () => {
     await expect(getProjectClosing({ projectId: c.project.id }, as(c.outsider))).rejects.toMatchObject({ statusCode: 403 })
 
     await closeProject({ projectId: c.project.id }, as(c.admin))
-    const closed = await getProjectClosing({ projectId: c.project.id }, as(c.viewer))
+    await expect(getProjectClosing({ projectId: c.project.id }, as(c.viewer))).rejects.toMatchObject({ statusCode: 403 })
+    const closed = await getProjectClosing({ projectId: c.project.id }, as(c.member))
     expect(closed.closed?.by?.userId).toBe(c.admin.id)
     expect(closed).toMatchObject({ mayClose: false, mayReopen: false })
     expect((await getProjectClosing({ projectId: c.project.id }, as(c.admin))).mayReopen).toBe(true)

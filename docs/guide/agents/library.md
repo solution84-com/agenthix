@@ -126,9 +126,9 @@ in, and **New skill** writes one here. See [Add a skill](../skills/add-a-skill.m
 
 ## Task templates
 
-A **task template** holds the task types a project can use, each with its columns, and its custom fields with their options.
+A **task template** holds the task types a project can use, each with its statuses, and its custom fields with their options.
 It is the way to share how a team works: a content team's **Content piece** type with its **Idea**, **Drafting** and
-**Published** columns, or a support team's **Bug** type. A task template has no tasks, boards or skills, and it follows the
+**Published** statuses, or a support team's **Bug** type. A task template has no tasks, boards or skills, and it follows the
 same rules as skills: administrators and Library maintainers publish them, and anyone else who may work in the project can
 propose theirs for a maintainer to review. An agent can only draft or propose one, and a person publishes it.
 

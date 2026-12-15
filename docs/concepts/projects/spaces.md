@@ -23,7 +23,7 @@ flowchart TB
 ```
 
 **Key.** 1: the organisation. 2: a team space; its admins (Sam and Priya) manage its people and create its projects.
-3: projects, each the trust boundary; who reads or acts in one is decided only by its own members. 4: a person
+3: projects, each the trust boundary; who reads its work or acts in it is decided by the people added to it. 4: a person
 space, which only its person ever sees.
 
 ## Two kinds
@@ -60,33 +60,35 @@ workforce assembly makes, goes in General. Its key, `general`, never changes.
 | Appoint an admin to a space that has none left | An org admin |
 | Create a project in it | Its space admins only; the creator becomes the project's first admin |
 | Create a personal project | Its person, in their own space |
-| Anything inside an existing project: its dates, Close and Reopen, its access level, its people | That project's admins |
+| Anything inside an existing project: its dates, Close and Reopen, who can see its tasks, its people | That project's admins |
 | Move a project to another team space | An org admin |
 
-**A space role counts in no project.** Being a space admin or member gives no read, act or admin right in any
-project. Sam, Finance's admin, reads *2027 audit* only if its admins add him. A project's members need not be the
+**A space role gives no project's work.** Being a space admin or member gives no read, act or admin right in any
+project, beyond seeing the tasks of those open to the space. Sam, Finance's admin, reads *2027 audit* only if its admins add him. A project's members need not be the
 space's members either: Dana from Shop, added to *Launch costing*, works fully inside it.
 
 **Org admins arrange spaces but are not in them by their role.** An org admin who should manage Finance is appointed
 its admin like anyone else; until then they cannot create its projects or change its name.
 
-## The three access levels
+## Who can see a project's tasks
 
-A project is **private**, **open to its space**, or **open to the organisation** (`Project.accessLevel`: `PRIVATE`,
-`SPACE`, `OPEN`). The level decides only who may see what the project is and join it in one step; only its members
-act in it or read its work ([ADR-0099](../../adr/adr-0099-an-open-project-is-open-to-join.md)).
+A project's level (`Project.accessLevel`: `PRIVATE`, `SPACE`, `OPEN`) decides who sees its **tasks** without being added to it.
+Two of the three make those people its Viewers: they see its tasks, milestones, boards and roadmap, and may comment. Its
+**work**, meaning its conversations, files, agents and runs, is only for the Members and Admins someone added; no level gives it
+and nobody joins by themselves
+([ADR-0232](../../adr/adr-0232-an-open-project-shows-its-tasks-and-nobody-joins-by-themselves.md),
+[the four roles](./project.md#the-four-roles)).
 
-| Level | Who sees what it is and may join |
-|---|---|
-| Private | Nobody but its members |
-| Open to the space | The members of the project's own space. Someone only in another of the space's projects is not reached |
-| Open to the organisation | Everyone in the organisation |
+| Level | On the screens | Who sees its tasks without being added |
+|---|---|---|
+| Private | **Only its people** | Nobody |
+| Open to the space | **Everyone in** *the space* | The members of the project's own space. Someone only in another of the space's projects is not reached |
+| Open to the organisation | **Everyone in the organisation** | Everyone in the organisation |
 
 A personal project is never open, whatever level is stored. **One check decides "open"**: `isOpenTo` for one project
-and `openToFilter` for a list (`hq/src/projects/openTo.ts`), which every list, the preview, Join, invitations,
+and `openToFilter` for a list (`hq/src/projects/openTo.ts`), which every list, every read of a project's tasks, invitations,
 leaving and the org admin's people management use. A repository test fails if anything else compares an access level
-with `OPEN`, and a check that needs privacy asks "is private", never "is not open". A mobile app on a client protocol
-older than 1.10 receives `SPACE` as `PRIVATE` ([versioning](../../architecture/versioning.md)).
+with `OPEN`, and a check that needs privacy asks "is private", never "is not open".
 
 ## What each viewer sees of a space
 
@@ -115,7 +117,7 @@ the words in `spaceWords.ts`). A refused create in that space says the same (`pr
 
 ## Org admins are the fail-safe
 
-A space role gives nothing in a project, so somebody must be able to reach a project whose admins are gone.
+A space role gives no project's work, so somebody must be able to reach a project whose admins are gone.
 
 - **Facts.** Org admins see that every project exists, except a person's own: its name, key, space, admins, member
   count, when it was last active and whether it is closed. Never its work, description, agents or other members
@@ -124,7 +126,7 @@ A space role gives nothing in a project, so somebody must be able to reach a pro
 - **Take over administration.** From a project's facts, in one confirmed act, an org admin becomes its admin
   (`takeOverProject`, `hq/src/projects/takeOver.ts`). It is recorded as a project change, every member is told, and
   they show in the member list like any admin. It is the only way an org admin reaches inside a project they are
-  not in: Add people refuses an org admin adding themselves there. It works on a closed project. Only a person takes
+  not in: Adding themselves to any project, or raising their own role in one, is refused. It works on a closed project. Only a person takes
   a project over; no agent tool or run can.
 - **Remove is never refused because of the projects a person runs.** When Robin removes someone who is the last
   admin of a project, Robin takes it over in the same act, recorded and its members told. Remove lists those
@@ -137,8 +139,8 @@ An org admin moves a project to another team space from its **Settings › Space
 space's Projects (`MoveProjectDialog`; `hq/src/spaces/components/SpaceProjectMove.tsx`). Moving
 needs no take-over and gives none: the org admin still reads nothing inside a project they are not in. A preview
 says what changes first (`getProjectMovePreview`, `hq/src/projects/moveProjectPreview.ts`): for a project open to the
-space, how many people gain and lose sight of it, named only to an org admin who is a member of that space, and for any other project that nobody gains or loses
-sight of it; and that its members, work, agents, key, address, access level and anything published stay as they are. The move is recorded
+space, how many people start and stop seeing its tasks, named only to an org admin who is a member of that space, and for any other project that nobody starts or stops
+seeing it; and that its members, work, agents, key, address, level and anything published stay as they are. The move is recorded
 with who, when, from and to, and the project's admins are told (`moveProject`, `hq/src/projects/moveProject.ts`). A
 closed project moves and stays closed. A personal project never moves, and nothing moves into a person space.
 
@@ -170,5 +172,5 @@ grants nothing, and any team space they can see may be pinned, whatever their st
 
 [ADR-0229](../../adr/adr-0229-a-space-groups-projects-and-owns-nothing.md) (a space groups projects and owns nothing),
 [ADR-0062](../../adr/adr-0062-people-are-members-agents-are-assigned.md) (people are members; the take-over),
-[ADR-0099](../../adr/adr-0099-an-open-project-is-open-to-join.md) (open to join; the third level),
+[ADR-0232](../../adr/adr-0232-an-open-project-shows-its-tasks-and-nobody-joins-by-themselves.md) (an open project shows its tasks; nobody joins),
 [ADR-0100](../../adr/adr-0100-leaving-deactivates-erasing-is-separate.md) (leaving; Remove is never refused).

@@ -27,13 +27,14 @@ export const BOARD_DROP_SETS: Readonly<Record<BoardKind, 'column' | 'state' | 'f
 }
 
 /**
- * A board's filter: the current sprint, one sprint or no sprint, an epic, an agent, and (on a board that spans types)
+ * A board's filter: the current sprint, one sprint or no sprint, a parent, an agent, and (on a board that spans types)
  * a type. Every part is optional.
  */
 export type BoardFilter = {
   /** `none`: the tasks in no sprint. */
   sprint?: { current: true } | { sprintId: string } | { none: true }
-  epicId?: string
+  /** Only the subtasks of this task, one level down. */
+  parentId?: string
   agentId?: string
   /** One type's tasks, on a board of the task state, the execution state or a field. */
   typeId?: string
@@ -73,7 +74,7 @@ export function parseBoardFilter(raw: unknown): BoardFilter {
     else if (s.none === true) out.sprint = { none: true }
     else if (id(s.sprintId)) out.sprint = { sprintId: s.sprintId as string }
   }
-  if (id(r.epicId)) out.epicId = r.epicId as string
+  if (id(r.parentId)) out.parentId = r.parentId as string
   if (id(r.agentId)) out.agentId = r.agentId as string
   if (id(r.typeId)) out.typeId = r.typeId as string
   return out

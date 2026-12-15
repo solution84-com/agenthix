@@ -19,7 +19,6 @@ import { NO_AGENT_REASON } from '../agents/taskExecutionReasons'
 import { dueBy } from './dueTime'
 import { personQueuer } from '../projects/taskOnBehalfOf'
 import { askedToStart } from '../projects/taskQueueing'
-import { NOT_AN_EPIC } from '../projects/epicRules'
 
 const logger = new Logger('ScheduledStart')
 
@@ -79,7 +78,7 @@ async function startScheduledTask(task: Task & { assignedAgent: Agent | null }):
   // run pending or one already queued — never over a run that started meanwhile.
   const queuer = personQueuer(task.scheduleSetByUserId ?? task.onBehalfOfUserId)
   const { count } = await prisma.task.updateMany({
-    where: { id: task.id, ...NOT_AN_EPIC, archived: false, runState: { in: ['RUN_NONE', 'RUN_QUEUED'] } },
+    where: { id: task.id, archived: false, runState: { in: ['RUN_NONE', 'RUN_QUEUED'] } },
     data: askedToStart('schedule', queuer, SCHEDULED_START_REASON),
   })
   if (count === 0) return

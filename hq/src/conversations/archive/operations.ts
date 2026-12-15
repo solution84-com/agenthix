@@ -1,7 +1,7 @@
 /**
  * Archive and finding a conversation's runs (on-screen spec, Archive; A conversation's runs are found from it).
  * Only the person who opened a conversation keeps, reopens or searches it; the reading rule decides who that is.
- * Keeping and reopening change it, so they need the standing to talk in it: a Viewer of a project reads a task's thread and does neither.
+ * Keeping and reopening change it, so they need the standing to talk in it: who only reads a task's thread, its project closed, does neither.
  */
 import { HttpError, prisma } from 'wasp/server'
 import { displaySiteName } from '../../shared/siteName'

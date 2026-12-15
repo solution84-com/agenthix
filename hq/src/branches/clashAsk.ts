@@ -12,6 +12,7 @@ import { conversationEvents } from '../conversations/coordinator/events'
 import { createTaskComment } from '../projects/taskStateService'
 import { askedToStart } from '../projects/taskQueueing'
 import { LOST_ACCESS_REASON, personQueuer } from '../projects/taskOnBehalfOf'
+import { takenUpBy } from '../projects/takeUp'
 import { WAITING_FOR_ANSWER_REASON } from '../agents/taskExecutionReasons'
 import { notifyBoardsOfTasks } from '../projects/boardNotify'
 import { replaceTaskRequests } from '../agents/manifestRequests'
@@ -70,7 +71,7 @@ async function runTaskAgain(taskId: string, personId: string): Promise<boolean> 
         { runState: 'RUN_BLOCKED', NOT: { runStateReason: { in: [LOST_ACCESS_REASON, WAITING_FOR_ANSWER_REASON] } } },
       ],
     },
-    data: askedToStart('person', personQueuer(personId), 'queued to bring its branch up to date with main'),
+    data: { ...askedToStart('person', personQueuer(personId), 'queued to bring its branch up to date with main'), ...(await takenUpBy(task, personId)) },
   })
   if (count === 0) return false
   await notifyBoardsOfTasks([taskId])

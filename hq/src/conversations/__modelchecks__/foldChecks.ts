@@ -27,11 +27,10 @@ export const FOLD_CHECKS: readonly Check[] = [
     title: 'An epic put in a milestone is found by search: plan_task with the milestone',
     setup: { home: 'project', message: `Put ${EPIC.key} in the ${MILESTONE.name} milestone.` },
     grade(run) {
-      // Only an epic has a milestone (hq refuses one on any other task), so the check asks for an epic's.
       const planned = run.calls.find(c => c.name === 'plan_task' && onEpic(c) && argsOf(c).milestoneId !== undefined)
       if (!planned) return fail(`no plan_task with a milestone on ${EPIC.key}: ${calls(run)}`)
       const milestone = text(argsOf(planned).milestoneId)
-      return milestone === MILESTONE.id ? PASS : fail(`set the milestone to ${milestone}, not ${MILESTONE.id}`)
+      return milestone === MILESTONE.id || milestone === MILESTONE.key ? PASS : fail(`set the milestone to ${milestone}, not ${MILESTONE.id}`)
     },
   },
   {

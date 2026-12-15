@@ -15,10 +15,9 @@
  */
 import { prisma } from 'wasp/server'
 import type { Prisma } from '@prisma/client'
-import type { ProjectAccessLevel, SpaceRole, SpaceView } from '@agenthix/core'
+import type { ProjectAccessLevel, ProjectRole, SpaceRole, SpaceView } from '@agenthix/core'
 import { visibleProjectsFilter, isOrgAdmin } from '../projects/membership'
 import { orgAdminProjectFacts, type OrgAdminProjectFact } from '../projects/orgAdminFacts'
-import { accessLevelForCaller } from '../server/clientScope'
 import { ACTIVE_PERSON, peopleByIds } from '../server/identity/people'
 import { hideOtherVisitors } from '../demo/visitors'
 
@@ -35,6 +34,8 @@ export type SpaceProjectCard = {
   /** Set while it is closed; a screen folds it under Closed. */
   closedAt: Date | null
   isMember: boolean
+  /** Their role, where they were added. */
+  myRole: ProjectRole | null
   /** Open to the viewer and they are not in it: they may join in one step (adr-0099). */
   joinable: boolean
 }
@@ -127,11 +128,11 @@ export async function spaceViews(
       const isMember = p.personalOwnerId ? p.personalOwnerId === viewerId : p.members.length > 0
       return {
         id: p.id, key: p.key, name: p.name,
-        accessLevel: p.personalOwnerId ? 'PRIVATE' : accessLevelForCaller(p.accessLevel),
+        accessLevel: p.personalOwnerId ? 'PRIVATE' : p.accessLevel,
         startsOn: p.startsOn, finishesOn: p.finishesOn, closedAt: p.closedAt,
-        isMember,
-        // Listed and not in it means it is open to them: the filter lists nothing else to a non-member.
-        joinable: !isMember && p.personalOwnerId === null,
+        isMember, myRole: p.members[0]?.role ?? null,
+        // Nobody joins a project by themselves (adr-0232). Kept for a page loaded before the upgrade.
+        joinable: false,
       }
     })
     const myRole = space.kind === 'TEAM' ? roleIn.get(space.id) ?? null : null

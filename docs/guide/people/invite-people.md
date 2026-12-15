@@ -19,7 +19,7 @@ Nobody joins an organisation's **HQ** without an invitation. HQ is your organisa
    | **Admin** | Runs the organisation: its people, agents, projects and settings |
    | **Member** | Works in their projects, as their role in each allows |
 
-5. Under **Projects they join on accepting**, add the projects they should start in. It is optional, and they join each one as a member.
+5. Under **Projects they join as a Member on accepting**, add the projects they should start in. It is optional. To give them another role, change it in the project's **Members** once they have joined, or leave the project out and add them there.
 6. Select **Create link**.
 
 ![The Invite someone dialog, with the role choices and a project chosen](https://github.com/solution84-com/agenthix/releases/download/v0.1.0/invite-dialog.png)
@@ -44,6 +44,6 @@ An invitation that has waited a week gets a notice under **Needs attention** on 
 
 On the **People** screen, change someone's **Organisation role** from the list beside their name. Select their name for their own page, where each role is spelled out. You can't change your own role, so another administrator has to do it.
 
-An organisation role says what someone may do across the organisation. What they may do in one project is their role in that project: **Admin**, **Member** or **Viewer**. See [Projects, and who can join](../projects/projects.md#roles-in-a-project).
+An organisation role says what someone may do across the organisation. What they may do in one project is their role in that project: **Viewer**, **Planner**, **Member** or **Admin**. See [Projects, and who sees what](../projects/projects.md#roles-in-a-project).
 
 To put someone in a project, open their page and select **Add to a project**, choose the project and the role, then **Add**. Or do it from the project's **Members**.

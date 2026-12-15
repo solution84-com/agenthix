@@ -50,10 +50,10 @@ Work is code work when its workspace is a code workspace. Nobody is asked, and t
   conversation's place holds ("in shop-app, add a login page") and it starts the work in that workspace. A workspace of
   another place is not one it can change from here. The conversation gets one branch in each workspace its work changes,
   and most conversations have none.
-- **A task** with a **workspace** set to a code workspace. Choose the workspace on the task's form, or ask the agent to make
-  the task; it names the workspace.
+- **A task** with a **Code workspace** chosen. It starts at **None**: choose the workspace on the task's form, or ask the agent to make
+  the task; it names the workspace. A task always has its own folder as well.
 
-Only someone who may work in the workspace's project gets a branch: a Viewer's ask is refused, and nothing is made. A branch
+Only someone who may work in the workspace's project gets a branch: anyone else's ask is refused, and nothing is made. A branch
 has one chat: its task's conversation, or the conversation it came from. To change another conversation's or task's branch,
 ask in that branch's own chat; the agent tells you whose branch it is.
 
@@ -96,7 +96,7 @@ The top bar is a breadcrumb that says where you are, with the next step and **Ab
 - **The branch menu** sets the branch for everything else in the view. It lists `main` first, marked *Protected · version 14*,
   then one entry for each branch: its name, *from* the conversation or task it came from, then whose it is (*You*, or the person's name), what is working on it (*Kernel working*), how many files it changes, and *3 behind main* when it is behind. Selecting
   the *from* name opens that chat. There is no *New branch*: a conversation or task whose work changes the workspace makes
-  its own. A Viewer sees a line saying merging and bringing a branch up to date need a Member or Admin of the project.
+  its own.
 - **💬 Chat** is there on a branch and opens the branch's own chat in HQ's chat panel: the conversation it came from, or its
   task's conversation, which is started in the panel if the task has none yet. `main` has no chat of its own; to change the
   workspace, ask in any conversation.
@@ -116,8 +116,7 @@ One button at the top right, beside **About**, offers what comes next for where 
 | An older version of `main` | **Back to latest** and **Return main to v12…** |
 | `main` at its latest version | None |
 
-A Viewer gets no next step, except **Back to latest** when reading an older version. **Bring up to date** asks the branch's
-own agent: see [Merge into main](#merge-into-main).
+**Bring up to date** asks the branch's own agent: see [Merge into main](#merge-into-main).
 
 ### main's versions
 
@@ -256,13 +255,13 @@ it says no deploy workflow is set up and how to add one: ask an agent in a conve
 the secrets for its servers, or GitHub Actions when the workspace is connected to GitHub. See
 [Workflows](../workflows/workflows.md) and [Connect GitHub](../workflows/connect-github.md).
 
-## What a Viewer sees
+## Who sees a workspace
 
-A Viewer sees everything in the view: files, changes, versions, the branch menu and **About**. A Viewer gets no next step
-(except **Back to latest** on an older version), cannot return `main` to a version, and can only read the **Deploy…** list, whose
-**Run** buttons are switched off with the reason on hover: *You can read everything here. Merging, restoring and talking to the
-agent need a Member or Admin of the project.* Members and Admins can do all of it. A person's own workspaces follow the same
-rules for their owner.
+A project's workspaces are part of its work, so only its Members and Admins open them, and they can do all of the above. A Viewer and a
+Planner don't see them: see [Roles in a project](projects.md#roles-in-a-project). In a closed project, Members and Admins still read
+everything in the view: files, changes, versions, the branch menu and **About**. They can change nothing, and the **Run** buttons of the
+**Deploy…** list are switched off. A person's own
+workspaces follow the same rules for their owner.
 
 ## Where next
 

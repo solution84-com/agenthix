@@ -14,13 +14,14 @@ import { HttpError, prisma } from 'wasp/server'
 import type { Prisma } from '@prisma/client'
 import { withExecutionState } from './executionState'
 import { notifyBoardsOfTasks } from './boardNotify'
+import { WAITING_START } from './taskQueueing'
 import { stopRunsOfSessions, RunsNotConfirmedStopped } from './projectRunStop'
 import { recordTaskActivity } from './taskActivity'
 
 /** A person waits on this, as on Stop every run. */
 const STOP_TIMEOUT_MS = 10_000
 
-const PENDING: Prisma.TaskWhereInput = { runState: { in: ['RUN_QUEUED', 'RUN_ACTIVE'] } }
+const PENDING: Prisma.TaskWhereInput = { OR: [WAITING_START, { runState: 'RUN_ACTIVE' }] }
 
 export type PendingTask = { id: string; runState: string; runStateReason: string | null; runId: string | null }
 
@@ -35,10 +36,10 @@ export const CLEARED_START_TIME = {
  * there. Returns the tasks it settled, as they were.
  */
 export async function takeOutOfLine(where: Prisma.TaskWhereInput, now: Date = new Date()): Promise<{ tasks: PendingTask[]; startTimes: number }> {
-  const tasks = await prisma.task.findMany({ where: { ...where, ...PENDING }, select: { id: true, runState: true, runStateReason: true, runId: true } })
+  const tasks = await prisma.task.findMany({ where: { AND: [where, PENDING] }, select: { id: true, runState: true, runStateReason: true, runId: true } })
   if (tasks.length > 0) {
     await prisma.task.updateMany({
-      where: { id: { in: tasks.map(t => t.id) }, ...PENDING },
+      where: { AND: [{ id: { in: tasks.map(t => t.id) } }, PENDING] },
       data: { ...withExecutionState({ runState: 'RUN_NONE', runStateReason: null }), runStartedBy: null },
     })
   }

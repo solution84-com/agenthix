@@ -17,7 +17,7 @@ export const NOT_CONNECTED_GRACE_MS = 90_000
 /** Which side must upgrade for a refused site to work with HQ: the one behind, by the compatibility rule. */
 export type UpgradeSide = 'site' | 'hq'
 
-/** A site whose recorded version is ahead of HQ's by two majors or more needs a newer HQ; any other refused site, an upgrade of its own. */
+/** A site whose recorded version is a major ahead of HQ's needs a newer HQ; any other refused site, an upgrade of its own. */
 export function upgradeSide(protocolVersion: string | null): UpgradeSide {
   const c = checkProtocolCompatibility(SITE_PROTOCOL_VERSION, protocolVersion)
   return !c.ok && c.reason === 'too_far_apart' && c.upgrade === 'own' ? 'hq' : 'site'

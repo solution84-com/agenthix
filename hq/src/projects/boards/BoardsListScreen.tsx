@@ -7,21 +7,21 @@ import { TasksListHeading } from '@agenthix/ui/tasks'
 import { SavedBoardsList, type BoardMenuItem, type BoardRowData } from '@agenthix/ui/board'
 import { useAttention } from '../../shared/components/AttentionDialog'
 import { refusalText } from '../../shared/refusal'
-import { useMayWork } from '../../shared/hooks/useMayWork'
+import { useTaskRights } from '../../shared/hooks/useTaskRights'
 import { usePhoneActions } from '../../shared/layouts/phoneActions'
-import type { BoardListEntry } from '../boardListService'
+import type { ListedBoard } from '../boardListService'
 import type { BoardChoices } from '../boardChoices'
 import { DeleteBoardDialog, RenameBoardDialog } from './BoardDialogs'
-import { boardWhat, colsOf } from './boardViewModel'
-import { VIEWER_CANNOT_CHANGE } from './useBoardActions'
+import { boardWhat, colsOf, withParentChoice } from './boardViewModel'
 import type { BoardKey } from './useBoardsToolUrl'
 import type { ViewOverrides } from './boardViewModel'
+import { PageRoleLine } from '../components/RoleLine'
 
 /** A board of the list as its row draws it: what it groups by and its filter in words. */
-export function boardRow(b: BoardListEntry, choices: BoardChoices | undefined): BoardRowData {
+export function boardRow(b: ListedBoard, choices: BoardChoices | undefined): BoardRowData {
   return {
     key: b.key, name: b.name, builtIn: b.builtIn, kind: b.kind, spread: b.spread, needsYouCount: b.needsYouCount, lastMovedAt: b.lastMovedAt,
-    what: boardWhat({ kind: b.kind, typeId: b.typeId, fieldId: b.fieldId, filter: b.filter }, { typeName: b.typeName, fieldName: b.fieldName }, choices),
+    what: boardWhat({ kind: b.kind, typeId: b.typeId, fieldId: b.fieldId, filter: b.filter }, { typeName: b.typeName, fieldName: b.fieldName }, withParentChoice(choices, b.filterParent)),
   }
 }
 
@@ -37,17 +37,16 @@ export function BoardsListScreen({ projectId, onOpen }: {
   const { data, refetch } = query
   const read = useBackgroundRead(query, { what: 'The boards' })
   const { data: choices } = useQuery(getBoardChoices, { projectId })
-  const mayWork = useMayWork(projectId)
+  const why = useTaskRights(projectId).whyNotPlan
   const attention = useAttention()
   const duplicateFn = useAction(duplicateBoardView)
   const deleteFn = useAction(deleteBoardView)
   const renameFn = useAction(updateBoardView)
-  const [renaming, setRenaming] = useState<BoardListEntry | null>(null)
-  const [deleting, setDeleting] = useState<BoardListEntry | null>(null)
+  const [renaming, setRenaming] = useState<ListedBoard | null>(null)
+  const [deleting, setDeleting] = useState<ListedBoard | null>(null)
   const [now] = useState(() => new Date())
-  const boards: BoardListEntry[] = data ?? []
-  const why = mayWork ? undefined : VIEWER_CANNOT_CHANGE
-  const onPhone = usePhoneActions([{ label: 'New board', onSelect: () => onOpen('new'), disabledWhy: why }])
+  const boards: ListedBoard[] = data ?? []
+  const onPhone = usePhoneActions(why ? [] : [{ label: 'New board', onSelect: () => onOpen('new') }])
 
   const attempt = (title: string, work: () => Promise<unknown>) => {
     work().then(() => refetch(), err => attention.show({ title, text: refusalText(err), retry: () => attempt(title, work) }))
@@ -58,14 +57,17 @@ export function BoardsListScreen({ projectId, onOpen }: {
     if (b.builtIn) {
       return [
         { label: 'Open', onSelect: () => onOpen(b.key) },
-        { label: 'New board from this', hint: 'an unsaved view to change and save', onSelect: () => onOpen('new', { cols: colsOf(b) }), disabledReason: why },
+        ...(why ? [] : [{ label: 'New board from this', hint: 'an unsaved view to change and save', onSelect: () => onOpen('new', { cols: colsOf(b) }) }]),
       ]
     }
+    // What they may not do isn't offered: the page says why once (tasks.md T5b).
     return [
       { label: 'Open', onSelect: () => onOpen(b.key) },
-      { label: 'Rename…', onSelect: () => setRenaming(b), disabledReason: why },
-      { label: 'Duplicate', onSelect: () => attempt(`${b.name} was not copied`, () => duplicateFn({ boardId: b.id! })), disabledReason: why },
-      { label: 'Delete…', danger: true, separatorBefore: true, onSelect: () => setDeleting(b), disabledReason: why },
+      ...(why ? [] : [
+        { label: 'Rename…', onSelect: () => setRenaming(b) },
+        { label: 'Duplicate', onSelect: () => attempt(`${b.name} was not copied`, () => duplicateFn({ boardId: b.id! })) },
+        { label: 'Delete…', danger: true, separatorBefore: true, onSelect: () => setDeleting(b) },
+      ]),
     ]
   }
 
@@ -74,9 +76,10 @@ export function BoardsListScreen({ projectId, onOpen }: {
       <div className="[&>div]:px-6 max-sm:[&>div]:px-3">
         <TasksListHeading
           title="Boards" compact={onPhone} counts="Every board is a way of looking at the project's tasks"
-          action={<Button leadingIcon={<Plus size={16} aria-hidden />} disabled={!mayWork} title={why} onClick={() => onOpen('new')}>New board</Button>}
+          action={why ? undefined : <Button leadingIcon={<Plus size={16} aria-hidden />} onClick={() => onOpen('new')}>New board</Button>}
         />
       </div>
+      <PageRoleLine projectId={projectId} when={!!why} className="px-6 pb-2 max-sm:px-3" />
       {read.nudge && !read.failedWithoutData && <div className="px-6">{read.nudge}</div>}
       {read.failedWithoutData ? read.nudge : data === undefined
         ? <p className="px-6 py-4 text-small text-text-muted">Loading…</p>

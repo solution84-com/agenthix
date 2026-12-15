@@ -2,8 +2,8 @@
  * Who sees a comment, and who may post on it (the unit's comments spec, section 8; security rules 1, 2, 9 and 10).
  * Decided in hq from what the comment is on, at every read, never once and trusted afterwards:
  *
- * - **On a file in a place:** whoever may read that place's location (the file-open rule: the place's members,
- *   Viewers included, or the person alone for their own space). Posting needs them to work there (not a Viewer).
+ * - **On a file in a place:** whoever may read that place's location (the file-open rule: who may read its
+ *   project's work, or the person alone for their own space). Posting needs them to work there (not once it is closed).
  * - **On an artefact or an attachment:** whoever can read the part of the conversation the record is in, and sees the
  *   record itself. Posting needs them to be able to post in that conversation.
  * - **An agent's reply's words** are read only by someone who can read the part of the conversation it was written in

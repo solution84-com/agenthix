@@ -26,13 +26,14 @@ const person = (id: string, name: string, extra: object = {}) => ({
   kind: 'person', id, name, handle: name.toLowerCase().split(' ')[0], avatarUrl: null, role: 'MEMBER', ownRole: 'MEMBER', teams: [],
   isLead: false, isMe: false, addedAt: at, lastActiveAt: null, now: idle, ...extra,
 })
-const state = vi.hoisted(() => ({ manage: true, agents: 2, lastArgs: {} as Record<string, unknown>, actions: {} as Record<string, ReturnType<typeof vi.fn>> }))
+const state = vi.hoisted(() => ({ manage: true, level: 'PRIVATE', onlyAdminId: null as string | null, orgRole: 'MEMBER', more: [] as object[], agents: 2, lastArgs: {} as Record<string, unknown>, actions: {} as Record<string, ReturnType<typeof vi.fn>> }))
 
 function memberList() {
   const rows = [
     person('u1', 'Dana Fox', { ownRole: null, teams: [studio] }),
     person('u2', 'Priya Nair', { role: 'ADMIN', ownRole: 'ADMIN', teams: [studio], isLead: true }),
     person('u3', 'Sam Okafor', { role: 'ADMIN', ownRole: 'ADMIN', isMe: true }),
+    ...state.more,
     ...(state.agents ? [
       { kind: 'agent', id: 'a1', name: 'Writer', handle: 'writer', description: 'Drafts and edits copy', avatarUrl: null, isDefault: true, direct: false, teams: [studio], addedAt: at, lastActiveAt: null, now: idle },
       { kind: 'agent', id: 'a2', name: 'Reviewer', handle: 'reviewer', description: null, avatarUrl: null, isDefault: false, direct: true, teams: [], addedAt: at, lastActiveAt: null, now: idle },
@@ -40,10 +41,10 @@ function memberList() {
     { kind: 'team', id: 't1', name: 'Studio', avatarUrl: null, role: 'MEMBER', peopleCount: 2, agentCount: 1, addedBy: 'Sam Okafor', addedAt: at, lastActiveAt: null },
   ]
   return {
-    project: { id: 'p1', key: 'WEB', name: 'Website relaunch', accessLevel: 'OPEN', personal: false },
+    project: { id: 'p1', key: 'WEB', name: 'Website relaunch', accessLevel: state.level, personal: false },
     totals: { everyone: rows.length, people: 3, agents: state.agents, teams: 1 },
     counts: { everyone: rows.length, people: 3, agents: state.agents, teams: 1 },
-    canManagePeople: state.manage, canAssignAgents: state.manage, total: 60, rows,
+    canManagePeople: state.manage, canAssignAgents: state.manage, canChangeSettings: state.manage, onlyAdminId: state.onlyAdminId, total: 60, rows,
   }
 }
 
@@ -57,6 +58,8 @@ const results: Record<string, () => unknown> = {
     { person: { userId: 'u1', name: 'Dana Fox', handle: 'dana', avatarUrl: null, state: 'active' }, orgRole: 'MEMBER', projectCount: 1, isMember: true },
   ],
   getAgents: () => [],
+  getUserSettings: () => ({ role: state.orgRole }),
+  getProjectSpaces: () => [{ id: 's1', key: 'commerce', name: 'Commerce', kind: 'TEAM', projectIds: ['p1'] }],
 }
 
 vi.mock('wasp/client/operations', () => ({
@@ -68,6 +71,7 @@ vi.mock('wasp/client/operations', () => ({
   getProjectMemberList: 'getProjectMemberList', setProjectTeamRole: 'setProjectTeamRole', getTeams: 'getTeams',
   getProjectTeams: 'getProjectTeams', getProjectPeople: 'getProjectPeople', listPeopleForProject: 'listPeopleForProject',
   getAgents: 'getAgents', getUserSettings: 'getUserSettings', addProjectMember: 'addProjectMember', addAgentToProject: 'addAgentToProject', addTeamToProject: 'addTeamToProject',
+  setProjectMemberRole: 'setProjectMemberRole', getProjectSpaces: 'getProjectSpaces', takeOverProject: 'takeOverProject',
 }))
 vi.mock('wasp/client/auth', () => ({ useAuth: () => ({ data: { id: 'u3' } }) }))
 vi.mock('../../../../people/AuthedPersonAvatar', () => ({ personAvatarOf: (p: { name: string }) => <span>{p.name.slice(0, 1)}</span> }))
@@ -84,7 +88,7 @@ const urlOf = (screenNow: MembersScreen = { kind: 'list', adding: null }) => ({
 const show = (url = urlOf()) => { render(<MemoryRouter><MembersListScreen projectId="p1" url={url} /></MemoryRouter>); return url }
 const rowOf = (name: string) => screen.getByRole('button', { name: `Open ${name}` }).closest('li') as HTMLElement
 
-beforeEach(() => { state.manage = true; state.agents = 2; state.actions = {}; vi.clearAllMocks() })
+beforeEach(() => { state.manage = true; state.agents = 2; state.level = 'PRIVATE'; state.onlyAdminId = null; state.orgRole = 'MEMBER'; state.more = []; state.actions = {}; vi.clearAllMocks() })
 afterEach(cleanup)
 
 describe('Members, one list', () => {
@@ -161,7 +165,7 @@ describe('Add members', () => {
     show(urlOf({ kind: 'list', adding: 'people' }))
     const dialog = screen.getByRole('dialog', { name: 'Add to Website relaunch' })
     expect(within(dialog).getByText('Already here')).toBeTruthy()
-    fireEvent.click(within(dialog).getByRole('radio', { name: 'Viewer' }))
+    fireEvent.click(within(dialog).getByRole('radio', { name: /^Viewer/ }))
     fireEvent.click(within(dialog).getByRole('button', { name: 'Add Kai Tanaka' }))
     await waitFor(() => expect(state.actions.addProjectMember).toHaveBeenCalledWith({ projectId: 'p1', userId: 'u7', role: 'VIEWER' }))
   })
@@ -182,13 +186,133 @@ describe('Add members', () => {
   })
 })
 
+const choose = (who: string, role: RegExp) => {
+  fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${who}'s role here`) }))
+  fireEvent.click(screen.getByRole('menuitemradio', { name: role }))
+}
+
+describe('changing a role in its row', () => {
+  beforeEach(() => { state.more = [person('u4', 'Grower Lane')] })
+
+  it('raises someone at once', async () => {
+    show()
+    choose('Grower Lane', /^Admin/)
+    await waitFor(() => expect(state.actions.setProjectMemberRole).toHaveBeenCalledWith({ projectId: 'p1', userId: 'u4', role: 'ADMIN' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('asks before taking the work away, saying what goes with it', async () => {
+    show()
+    choose('Grower Lane', /^Planner/)
+    expect(state.actions.setProjectMemberRole).not.toHaveBeenCalled()
+    const dialog = screen.getByRole('dialog', { name: 'Make Grower Lane a Planner?' })
+    expect(dialog.textContent).toContain('They still plan its tasks, and lose its conversations, files and runs at once.')
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Make a Planner' }))
+    await waitFor(() => expect(state.actions.setProjectMemberRole).toHaveBeenCalledWith({ projectId: 'p1', userId: 'u4', role: 'PLANNER' }))
+  })
+
+  it("asks the same of a team's people", async () => {
+    show()
+    choose('Studio', /^Viewer/)
+    fireEvent.click(within(screen.getByRole('dialog', { name: "Make Studio's people Viewers?" })).getByRole('button', { name: 'Make them Viewers' }))
+    await waitFor(() => expect(state.actions.setProjectTeamRole).toHaveBeenCalledWith({ projectId: 'p1', teamId: 't1', role: 'VIEWER' }))
+  })
+
+  it('says why a change was refused', async () => {
+    show()
+    state.actions.setProjectMemberRole.mockRejectedValueOnce(Object.assign(new Error('Nobody does that. Nothing was changed.'), { statusCode: 403 }))
+    choose('Grower Lane', /^Admin/)
+    expect((await screen.findByRole('dialog', { name: 'The role was not changed' })).textContent).toContain('Nobody does that.')
+  })
+
+  it("keeps the one admin's role and place, and says why", () => {
+    state.onlyAdminId = 'u3'
+    show()
+    const role = screen.getByRole('button', { name: "Sam Okafor's role here: Admin" })
+    expect(role).toHaveProperty('disabled', true)
+    expect(role.getAttribute('title')).toMatch(/^A project keeps one admin/)
+    fireEvent.click(screen.getByRole('button', { name: 'More about Sam Okafor' }))
+    expect(screen.getByRole('menuitem', { name: 'Remove from this project' })).toHaveProperty('disabled', true)
+  })
+
+  it('never raises yourself: an organisation admin is offered taking the project over (adr-0232)', () => {
+    state.more = [person('u5', 'Ola Berg', { isMe: true })]
+    state.orgRole = 'ADMIN'
+    show()
+    fireEvent.click(screen.getByRole('button', { name: "Ola Berg's role here: Member" }))
+    expect(screen.getAllByRole('menuitemradio').map(r => (r as HTMLButtonElement).disabled)).toEqual([false, false, false, true])
+    fireEvent.keyDown(document, { key: 'Escape' })
+    fireEvent.click(screen.getByRole('button', { name: 'More about Ola Berg' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: /Take over administration/ }))
+    expect(screen.getByRole('dialog', { name: 'Take over Website relaunch?' })).toBeTruthy()
+  })
+})
+
+describe('the four roles @SC-2443', () => {
+  const SAYS = [
+    ['Viewer', 'Sees tasks and comments on them'],
+    ['Planner', "Adds and changes tasks, but can't see the work"],
+    ['Member', 'Plans and does the work, with agents'],
+    ['Admin', 'Everything, and manages people and settings'],
+  ]
+  it('are the menu of a person\'s role and of a team\'s, each with what it allows', () => {
+    state.more = [person('u4', 'Grower Lane')]
+    show()
+    for (const who of ['Grower Lane', 'Studio']) {
+      fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${who}'s role here`) }))
+      const items = screen.getAllByRole('menuitemradio').map(i => i.textContent ?? '')
+      expect(items).toHaveLength(4)
+      SAYS.forEach(([role, says], i) => { expect(items[i]).toContain(role); expect(items[i]).toContain(says) })
+      fireEvent.keyDown(document, { key: 'Escape' })
+    }
+  })
+
+  it('start with Member chosen when people are added', () => {
+    show(urlOf({ kind: 'list', adding: 'people' }))
+    const dialog = screen.getByRole('dialog', { name: 'Add to Website relaunch' })
+    const radios = within(dialog).getAllByRole('radio') as HTMLInputElement[]
+    expect(radios.map(r => r.checked)).toEqual([false, false, true, false])
+  })
+})
+
+describe('everyone else who sees its tasks @SC-2443', () => {
+  const last = () => screen.queryByTestId('member-everyone-else')
+  it('is one row at the end, a Viewer, set in Settings, and in no count', () => {
+    state.level = 'OPEN'
+    show()
+    expect(last()!.textContent).toBe('Everyone in the organisationSet in SettingsViewer')
+    expect(last()!.nextElementSibling).toBeNull()
+    expect(within(last()!).getByRole('link').getAttribute('href')).toBe('/projects/WEB?tool=settings')
+    expect(screen.getByText('3 people · 2 agents · 1 team')).toBeTruthy()
+  })
+  it('names the space it is open to, and links nowhere for who may not change it', () => {
+    state.level = 'SPACE'
+    state.manage = false
+    show()
+    expect(last()!.textContent).toContain('Everyone in Commerce')
+    expect(within(last()!).queryByRole('link')).toBeNull()
+  })
+  it('is not there when only its people see it, nor among agents or what a search finds', () => {
+    show()
+    expect(last()).toBeNull()
+    cleanup()
+    state.level = 'OPEN'
+    show()
+    fireEvent.click(screen.getByRole('button', { name: 'Agents 2' }))
+    expect(last()).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Everyone 6' }))
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search members' }), { target: { value: 'dana' } })
+    expect(last()).toBeNull()
+  })
+})
+
 describe('someone who may not manage', () => {
   it('sees no Add members and no ⋯', () => {
     state.manage = false
     show()
     expect(screen.queryByRole('button', { name: 'Add members' })).toBeNull()
     expect(screen.queryByRole('button', { name: /^More about/ })).toBeNull()
-    expect(screen.queryByLabelText("Studio's role here")).toBeNull()
+    expect(screen.queryByRole('button', { name: /role here/ })).toBeNull()
   })
 })
 

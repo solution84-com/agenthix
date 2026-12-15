@@ -1,0 +1,28 @@
+// @vitest-environment jsdom
+/** The Add members dialog's frame: kept inside the window, with Done in view. */
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { AddMembersFrame } from '../AddMembersParts'
+
+afterEach(cleanup)
+
+describe('the Add members dialog', () => {
+  const frame = () => {
+    const on = { onTab: vi.fn(), onClose: vi.fn() }
+    render(<AddMembersFrame projectName="Shop" tab="people" tabs={['people', 'agents']} {...on}><p>list</p></AddMembersFrame>)
+    return on
+  }
+  it('has its tabs, its content and one Done', () => {
+    const on = frame()
+    expect(screen.getByRole('dialog', { name: 'Add to Shop' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('tab', { name: 'Agents' }))
+    expect(on.onTab).toHaveBeenCalledWith('agents')
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+    expect(on.onClose).toHaveBeenCalled()
+  })
+  it('keeps Done in view under a tall list', () => {
+    frame()
+    expect(screen.getAllByRole('button', { name: 'Done' })).toHaveLength(1)
+    expect(within(screen.getByTestId('modal-footer')).getByRole('button', { name: 'Done' })).toBeTruthy()
+  })
+})

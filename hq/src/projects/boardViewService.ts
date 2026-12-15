@@ -5,9 +5,12 @@
  */
 import { HttpError, prisma } from 'wasp/server'
 import {
-  boardDefinitionProblems, isBoardKind, parseBoardFilter, type BoardKind,
+  boardDefinitionProblems, isBoardKind, parseBoardFilter, type BoardFilter, type BoardKind,
 } from '@agenthix/core'
-import { boardCard, boardRowOf, epicProgressOf, readCards, type BoardCard, type CardRow } from './boardCardService'
+import { boardCard, showsOnlyWork, boardRowOf, readCards, type BoardCard, type CardRow } from './boardCardService'
+import { progressOfEach } from './planning/planRead'
+import { parentsOf, taskPointers } from './planning/pointers'
+import type { TasksReader } from './taskAccess'
 import {
   boardColumns, BUILT_IN_BOARDS, groupIntoColumns, isOnBoard, matchesFilter, type BoardColumnDef, type BoardSpec,
 } from './boardViewRules'
@@ -29,12 +32,22 @@ export type ResolvedBoard = {
 export type BoardRead = {
   board: ResolvedBoard & { readOnly: boolean; typeName: string | null; fieldName: string | null }
   columns: Array<BoardColumnDef & { count: number; cards: BoardCard[] }>
+  /** The parent its filter names, where the reader can open it. */
+  filterParent: FilterParent | null
   /** The board's tasks before its filter, and how many the filter shows ("4 of 16 tasks shown"). */
   totalCount: number
   shownCount: number
   /** True when its cards are of more than one type, so each card shows its type's mark. */
   mixesTypes: boolean
   currentSprintId: string | null
+}
+
+export type FilterParent = { id: string; key: string; name: string }
+
+/** The parents these filters name, by id, of those the reader can open. */
+export async function filterParents(filters: readonly BoardFilter[], readerId: string): Promise<Map<string, FilterParent>> {
+  const shown = await taskPointers(filters.map(f => f.parentId ?? null), readerId)
+  return new Map([...shown].flatMap(([id, p]) => (p.id && p.key ? [[id, { id: p.id, key: p.key, name: p.name }] as const] : [])))
 }
 
 export const BOARD_NOT_FOUND = 'Board not found'
@@ -133,29 +146,36 @@ export async function boardTasks(projectId: string, spec: BoardSpec): Promise<Ar
     .filter(({ row }) => isOnBoard(spec, row))
 }
 
-export async function readBoard(ref: BoardRef): Promise<BoardRead> {
+/** To a reader who doesn't see the project's work, the execution board is not there. */
+export async function readBoard(ref: BoardRef, reader: TasksReader): Promise<BoardRead> {
   const board = await resolveBoard(ref)
+  if (!reader.seesWork && showsOnlyWork(board.spec)) throw new HttpError(404, BOARD_NOT_FOUND)
   const { spec } = board
   const [{ columns, typeName, fieldName }, tasks, sprintId] = await Promise.all([
     columnsOf(spec), boardTasks(board.projectId, spec), currentSprintId(board.projectId),
   ])
   const shown = tasks.filter(t => matchesFilter(spec.filter, t.row, sprintId))
   const grouped = groupIntoColumns(spec.kind, columns, shown.map(t => ({ ...t.row, card: t.card })))
-  const progress = await epicProgressOf(shown.filter(t => t.row.typeKind === 'EPIC').map(t => t.card.id))
+  const [progress, parents, named] = await Promise.all([
+    progressOfEach(shown.map(t => t.card.id), reader.userId),
+    parentsOf(shown.map(t => t.card), reader.userId),
+    filterParents([spec.filter], reader.userId),
+  ])
   const drawn = columns.map(c => {
     const inColumn = grouped.get(c.key) ?? []
     return {
       ...c, count: inColumn.length,
       cards: inColumn.map(t => {
-        const card = boardCard(t.card)
-        const epic = progress.get(card.id)
-        return epic ? { ...card, epicProgress: epic } : card
+        const card = boardCard(t.card, reader.seesWork, parents)
+        const done = progress.get(card.id)
+        return done ? { ...card, progress: { done: done.done, total: done.total } } : card
       }),
     }
   })
   return {
     board: { ...board, readOnly: spec.kind === 'EXECUTION', typeName, fieldName },
     columns: drawn,
+    filterParent: named.get(spec.filter.parentId ?? '') ?? null,
     totalCount: tasks.length,
     shownCount: drawn.reduce((n, c) => n + c.count, 0),
     mixesTypes: new Set(shown.map(t => t.row.typeId)).size > 1,

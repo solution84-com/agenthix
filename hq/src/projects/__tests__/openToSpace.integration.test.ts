@@ -1,6 +1,6 @@
 /**
- * Open to the space (spaces spec S14, S15; SR3), against the real test DB. A project open to Finance is visible and
- * joinable to Finance's members, its admins included, and to nobody else: a Shop member outside Finance, a guest in
+ * Open to the space (spaces spec S14, S15; SR3), against the real test DB. A project open to Finance is visible
+ * to Finance's members, its admins included, and to nobody else; nobody joins it by themselves (adr-0232): a Shop member outside Finance, a guest in
  * another Finance project, someone in nothing, and an org admin outside Finance, who sees only its facts. A personal
  * project is never open, whatever level it holds. `isOpenTo` and its filter form agree for every one of them.
  */
@@ -30,7 +30,6 @@ import { getOrgAdminProjectFacts } from '../orgAdminFacts'
 import { createInvite } from '../../auth/actions'
 import { getProjectMemberList } from '../memberListQuery'
 import { getProjectPeople } from '../projectPeopleQueries'
-import { withStatedClientVersion } from '../../server/clientScope'
 import { getOrgPerson } from '../../settings/orgPeopleQueries'
 
 const as = (user: { id: string }) => ({ user, entities: { Project: prisma.project, Invite: prisma.invite, UserSettings: prisma.userSettings } }) as any
@@ -73,15 +72,15 @@ async function openByFilter(projectId: string, userId: string): Promise<boolean>
 }
 
 describe('open to the space reaches only the space\'s members (S14, S15) @SR3 @SC-590 @SC-2312', () => {
-  it('is visible and joinable to a Finance member and a Finance space admin', async () => {
+  it('is visible to a Finance member and a Finance space admin, who do not join it by themselves', async () => {
     const { project, member, spaceAdmin } = await finance()
     for (const who of [member, spaceAdmin]) {
       expect(await listedTo(who.id)).toContain(project.id)
       expect(JSON.stringify(await getProjectCards(undefined, as(who)))).toContain(project.id)
       const preview = await getProjectPreview({ key: project.key }, as(who))
-      expect(preview).toMatchObject({ isMember: false, canJoin: true, project: { accessLevel: 'SPACE' } })
-      await expect(joinProject({ projectId: project.id }, as(who))).resolves.toEqual({ ok: true })
-      expect(await projectRole(project.id, who.id)).toBe('MEMBER')
+      expect(preview).toMatchObject({ isMember: false, canJoin: false, project: { accessLevel: 'SPACE' } })
+      await expect(joinProject({ projectId: project.id }, as(who))).rejects.toMatchObject({ statusCode: 403 })
+      expect(await projectRole(project.id, who.id)).toBeNull()
     }
   })
 
@@ -112,7 +111,7 @@ describe('open to the space reaches only the space\'s members (S14, S15) @SR3 @S
     expect(await listedTo(orgAdminInFinance.id)).toContain(project.id)
     expect(await mayManageProjectPeople(project.id, orgAdminInFinance.id)).toBe(true)
     await expect(createInvite({ role: 'MEMBER', projectIds: [project.id] }, as(orgAdminInFinance))).resolves.toMatchObject({ projectIds: [project.id] })
-    await expect(joinProject({ projectId: project.id }, as(orgAdminInFinance))).resolves.toEqual({ ok: true })
+    await expect(joinProject({ projectId: project.id }, as(orgAdminInFinance))).rejects.toMatchObject({ statusCode: 403 })
   })
 
   it('an org admin outside Finance reads a person\'s place in it only as a count', async () => {
@@ -187,15 +186,5 @@ describe('open to the space reaches only the space\'s members (S14, S15) @SR3 @S
     await prisma.projectMember.create({ data: { projectId: personal.id, userId: lead.id, role: 'ADMIN' } })
     await expect(setProjectAccessLevel({ projectId: personal.id, accessLevel: 'SPACE' }, as(lead))).rejects.toMatchObject({ statusCode: 400 })
     expect((await prisma.project.findUniqueOrThrow({ where: { id: personal.id } })).accessLevel).toBe('PRIVATE')
-  })
-
-  it('the people queries give the level as the calling client reads it (S28) @SR11', async () => {
-    const { project, lead } = await finance()
-    const ask = async () => [
-      (await getProjectMemberList({ projectId: project.id }, as(lead))).project.accessLevel,
-      (await getProjectPeople({ projectId: project.id }, as(lead))).project.accessLevel,
-    ]
-    expect(await ask()).toEqual(['SPACE', 'SPACE'])
-    expect(await withStatedClientVersion('1.9', ask)).toEqual(['PRIVATE', 'PRIVATE'])
   })
 })

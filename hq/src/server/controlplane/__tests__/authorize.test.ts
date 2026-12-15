@@ -13,7 +13,7 @@ import { ControlPlaneError, type CallerContext } from '../types'
 import { connectionCaller } from '../../../shared/testing/connectionCaller'
 
 const person = vi.hoisted(() => ({ value: { userId: 'u1', role: 'MEMBER' as OrgRole | null } as { userId: string; role: OrgRole | null } | null }))
-// `project:user` → their standing there: a Member or Admin works, a Viewer reads; absent is no member.
+// `project:user` → their standing in its work: a Member or Admin works, and reads once it is closed; absent has none of it.
 const members = vi.hoisted(() => ({ of: new Map<string, 'works' | 'reads'>() }))
 
 vi.mock('../runPerson', async (importOriginal) => {
@@ -28,6 +28,11 @@ vi.mock('../runPerson', async (importOriginal) => {
     }),
   }
 })
+// `project:user` → their standing in its tasks, for a role that has those alone.
+const planners = vi.hoisted(() => ({ of: new Map<string, 'plans' | 'views'>() }))
+vi.mock('../../../projects/taskAccess', () => ({
+  taskStanding: vi.fn(async (projectId: string, userId: string) => planners.of.get(`${projectId}:${userId}`) ?? 'none'),
+}))
 vi.mock('../../../projects/membership', () => ({
   projectStanding: vi.fn(async (projectId: string, userId: string) => members.of.get(`${projectId}:${userId}`) ?? 'none'),
 }))
@@ -76,6 +81,7 @@ function syncRefusal(fn: () => void): ControlPlaneError {
 beforeEach(() => {
   person.value = { userId: 'u1', role: 'MEMBER' }
   members.of = new Map([['p1:u1', 'works']])
+  planners.of = new Map()
 })
 
 // Making a project is every member's (its floor is MEMBER); every other org-escaping tool is an organisation admin's.
@@ -112,12 +118,24 @@ describe('control-plane authorization @SC-306 @SC-308 @SC-309', () => {
       syncRefusal(() => requireProjectScope(limited, null, 'thing'))
     })
 
-    it("is held to its person's role in the project: a Viewer's connection reads and changes nothing", async () => {
+    it("is held to its person's standing in the project: one who may only read it changes nothing", async () => {
       members.of.set('p1:user-conn', 'reads')
-      await expect(requireProjectEntitlement(connectionCaller({ role: 'ADMIN' }), 'p1', 'get_task_details', 'read')).resolves.toBeUndefined()
+      await expect(requireProjectEntitlement(connectionCaller({ role: 'ADMIN' }), 'p1', 'get_task_details', 'read')).resolves.toEqual({ userId: 'user-conn', seesWork: true })
       await refusal(requireProjectEntitlement(connectionCaller({ role: 'ADMIN' }), 'p1', 'delete_task', 'work'))
       members.of.set('p1:user-conn', 'works')
-      await expect(requireProjectEntitlement(connectionCaller({ role: 'MEMBER' }), 'p1', 'delete_task', 'work')).resolves.toBeUndefined()
+      await expect(requireProjectEntitlement(connectionCaller({ role: 'MEMBER' }), 'p1', 'delete_task', 'work')).resolves.toEqual({ userId: 'user-conn', seesWork: true })
+    })
+
+    it.each([
+      ['views', ['see tasks']], ['plans', ['see tasks', 'plan']],
+    ] as const)("where its person only %s its tasks, it may %s and nothing of the work (adr-0231)", async (standing, may) => {
+      planners.of.set('p1:user-conn', standing)
+      for (const use of ['see tasks', 'plan', 'read', 'work', undefined] as const) {
+        const asked = requireProjectEntitlement(connectionCaller({ role: 'ADMIN' }), 'p1', 'a_tool', use)
+        if ((may as readonly unknown[]).includes(use)) await expect(asked).resolves.toEqual({ userId: 'user-conn', seesWork: false })
+        else await refusal(asked)
+      }
+      await expect(requireProjectEntitlement(connectionCaller({ role: 'ADMIN', projectIds: ['p2'] }), 'p1', 'a_tool', 'see tasks')).rejects.toBeInstanceOf(ControlPlaneError)
     })
 
     it('is no agent: actingAgentId takes the agent it names, and refuses when it names none', () => {
@@ -194,13 +212,13 @@ describe('control-plane authorization @SC-306 @SC-308 @SC-309', () => {
       expect(err.message).toMatch(/membership/)
     })
 
-    it("a run in a project is held to its person's role there: on a Viewer's behalf it reads and changes nothing (adr-0102)", async () => {
+    it("a run in a project is held to its person's standing there: for one who may only read it, it reads and changes nothing (adr-0102)", async () => {
       members.of.set('p1:u1', 'reads')
-      await expect(requireProjectEntitlement(projectRun('p1'), 'p1', 'get_task_details', 'read')).resolves.toBeUndefined()
+      await expect(requireProjectEntitlement(projectRun('p1'), 'p1', 'get_task_details', 'read')).resolves.toEqual({ userId: 'u1', seesWork: true })
       const err = await refusal(requireProjectEntitlement(projectRun('p1'), 'p1', 'archive_task', 'work'))
-      expect(err.message).toContain('Viewer')
+      expect(err.message).toContain('may only read it')
       members.of.set('p1:u1', 'works')
-      await expect(requireProjectEntitlement(projectRun('p1'), 'p1', 'archive_task', 'work')).resolves.toBeUndefined()
+      await expect(requireProjectEntitlement(projectRun('p1'), 'p1', 'archive_task', 'work')).resolves.toEqual({ userId: 'u1', seesWork: true })
     })
 
     it("no organisation role grants work in a project: an org admin who is its Viewer is refused", async () => {
@@ -216,8 +234,23 @@ describe('control-plane authorization @SC-306 @SC-308 @SC-309', () => {
 
     it('a chat in its own storage reaches what its person is a member of', async () => {
       members.of.set('p2:u1', 'works')
-      await expect(requireProjectEntitlement(ownChat(), 'p2', 'get_task_details', 'read')).resolves.toBeUndefined()
+      await expect(requireProjectEntitlement(ownChat(), 'p2', 'get_task_details', 'read')).resolves.toEqual({ userId: 'u1', seesWork: true })
       await refusal(requireProjectEntitlement(ownChat(), 'p3', 'get_task_details', 'read'))
+    })
+
+    it("a run or a turn in the project is for who does its work; one in its person's own space plans as they do", async () => {
+      members.of.clear()
+      planners.of.set('p1:u1', 'plans')
+      for (const use of ['see tasks', 'plan'] as const) {
+        await refusal(requireProjectEntitlement(projectRun('p1'), 'p1', 'a_tool', use))
+        await expect(requireProjectEntitlement(ownChat(), 'p1', 'a_tool', use)).resolves.toEqual({ userId: 'u1', seesWork: false })
+      }
+    })
+
+    it('a run in a project plans nothing in another, though its person plans there (A13)', async () => {
+      planners.of.set('p2:u1', 'plans')
+      members.of.set('p2:u1', 'works')
+      for (const use of ['see tasks', 'plan', 'work'] as const) await refusal(requireProjectEntitlement(projectRun('p1'), 'p2', 'a_tool', use))
     })
 
     it('a bypassed agent changes none of it', async () => {

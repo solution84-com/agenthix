@@ -120,7 +120,7 @@ describe("Agenthix's templates from hq's image, at boot @SC-1635", () => {
   it('reports an image package that fails its checks, and installs nothing of it', async () => {
     await writeImage('task-templates/broken', taskTemplatePackage('broken', { types: [{ ...STORY, columns: STORY.columns.slice(0, 2) }] }))
     const [outcome] = await installImageTemplates(prisma)
-    expect(outcome).toMatchObject({ identity: 'agenthix/broken', outcome: 'refused', problem: expect.stringMatching(/In progress needs at least one column/) })
+    expect(outcome).toMatchObject({ identity: 'agenthix/broken', outcome: 'refused', problem: expect.stringMatching(/In progress needs at least one status/) })
     expect(await prisma.asset.count()).toBe(0)
   })
 })

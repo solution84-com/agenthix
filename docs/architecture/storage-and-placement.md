@@ -39,7 +39,7 @@ index of *which* site holds each owner's storage, and asks that site for everyth
 ## The words used here
 
 - A **storage boundary** (often just *boundary*) is one owner's storage: a project's, or one person's own.
-  Products, programmes, teams and agents own no storage
+  Products, programs, teams and agents own no storage
   ([ADR-0061](../adr/adr-0061-a-product-and-a-programme-group-work-and-own-nothing.md),
   [ADR-0072](../adr/adr-0072-an-agent-is-defined-once-in-hq-and-overridden-per-boundary.md)). Its two kinds
   are `WorkspaceOwnerType` `project` and `user` (`core/src/protocol/siteData.ts`).
@@ -296,7 +296,7 @@ as these reads are ([files-and-relays.md](files-and-relays.md)).
 
 - **hq checks the person; the site checks the path.** Before any of these, hq checks that the person may
   reach that boundary (`assertLocationAccess`, `hq/src/storage/locationAccess.ts`): a person's own storage
-  is theirs alone, and a project's is open to its members. The site checks only that the path stays inside
+  is theirs alone, and a project's is open to its Members and Admins. The site checks only that the path stays inside
   the location, with links resolved on both sides (`site/src/server/storage/locationContainment.ts`). In
   knowledge, which hq addresses by the owner rather than by a location, it refuses every link (below). It has no
   notion of who is asking: it has no users.

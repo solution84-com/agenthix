@@ -11,17 +11,26 @@ export function orgRoleLabel(role: OrgRoleData | null): string {
   return role === 'MEMBER' ? 'Member' : 'Former member'
 }
 
-/** A project's roles in the order they are offered: Member · Viewer · Admin. */
-export const PROJECT_ROLE_CHOICES: readonly ProjectRoleData[] = ['MEMBER', 'VIEWER', 'ADMIN']
+/** A project's roles in the order they are offered, each adding to the one before (adr-0231). */
+export const PROJECT_ROLE_CHOICES: readonly ProjectRoleData[] = ['VIEWER', 'PLANNER', 'MEMBER', 'ADMIN']
+
+/** What each role allows: said where one is chosen, and nowhere else. */
+export const PROJECT_ROLE_SAYS: Record<ProjectRoleData, string> = {
+  VIEWER: 'Sees tasks and comments on them',
+  PLANNER: "Adds and changes tasks, but can't see the work",
+  MEMBER: 'Plans and does the work, with agents',
+  ADMIN: 'Everything, and manages people and settings',
+}
 
 export function projectRoleLabel(role: ProjectRoleData): string {
   if (role === 'ADMIN') return 'Admin'
+  if (role === 'PLANNER') return 'Planner'
   return role === 'VIEWER' ? 'Viewer' : 'Member'
 }
 
 /** A first name for a line that reads "Needs Dana"; the whole name when it has one word. */
 /** A project's access level as its people and overview name it; one label per level, so none is read as another. */
-export const PROJECT_ACCESS_LABEL = { OPEN: 'Open project', SPACE: 'Open to its space', PRIVATE: 'Private project' } as const
+export const PROJECT_ACCESS_LABEL = { OPEN: 'Everyone in the organisation sees its tasks', SPACE: 'Everyone in its space sees its tasks', PRIVATE: 'Only its people see it' } as const
 
 export function firstName(name: string): string {
   return name.trim().split(/\s+/)[0] ?? name

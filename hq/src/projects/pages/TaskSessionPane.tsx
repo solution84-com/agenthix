@@ -2,7 +2,7 @@ import { useSearchParams } from 'react-router'
 import { useQuery, getTaskByKey } from 'wasp/client/operations'
 import { TaskSessionView } from '@agenthix/ui/tasks'
 import { MarkdownMessage } from '../../shared/components/MarkdownMessage'
-import { useMayWork } from '../../shared/hooks/useMayWork'
+import { useWhyNotWork } from '../../shared/hooks/useMayWork'
 import { useTaskRuns, type TaskRunsTask } from './useTaskRuns'
 
 export const renderMarkdown = (p: { content: string; className?: string }) => <MarkdownMessage content={p.content} className={p.className} />
@@ -13,9 +13,9 @@ export const renderMarkdown = (p: { content: string; className?: string }) => <M
  */
 export function TaskSessionPane({ taskKey, onBack }: { taskKey: string; onBack?: () => void }) {
   const { data: task } = useQuery(getTaskByKey, { taskKey })
-  const canAct = useMayWork(task?.projectId)
+  const whyNotWork = useWhyNotWork(task?.projectId)
   const [params] = useSearchParams()
-  const { timeline, runCount, dialog } = useTaskRuns(task as TaskRunsTask | null | undefined, canAct)
+  const { timeline, runCount, dialog } = useTaskRuns(task as TaskRunsTask | null | undefined, whyNotWork)
   const agentName = timeline.agentName
   return (
     <>

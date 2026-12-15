@@ -39,6 +39,9 @@ when it has none, the span of its tasks'.
 
 **A milestone is a dated goal** in a project; an epic may belong to one milestone.
 
+> *(Annotated 2026-12-13.)* **Amended by adr-0233.** An epic is a type like any other: any task may be the parent of any task, in any
+> project, and any task may have a milestone. A task's plan apart from its start time and its runs stands.
+
 ## What this binds
 
 - Nothing that changes a task's plan starts, stops or queues a run; only a start time, a routine, a column that

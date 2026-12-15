@@ -86,8 +86,14 @@ function groups(from: number, to: number, by: 'month' | 'year'): TimelineGroup[]
 export const PX_PER_DAY: Record<TimelineScale, number> = { week: 44, month: 10, quarter: 3 }
 /** What ‹ and › move by: a week, a month, a quarter. */
 export const STEP_DAYS: Record<TimelineScale, number> = { week: 7, month: 30, quarter: 91 }
-/** The sticky label column's width, in pixels (`w-44`). */
-export const LABEL_PX = 176
+/** The name column, in pixels: wide enough for an ordinary name to start with, and as a person may drag it. */
+export const NAME_DEFAULT_PX = 360
+export const NAME_MIN_PX = 160
+export const NAME_MAX_PX = 640
+
+/** The name column as it is drawn: what was chosen, with at least half of the timeline left to its dates. */
+export const nameWidth = (chosen: number, viewportPx: number): number =>
+  Math.round(Math.max(NAME_MIN_PX, Math.min(chosen, NAME_MAX_PX, viewportPx / 2)))
 
 /**
  * The columns and headings for a scale across `from`..`to` (spec §3). Week: a column a day. Month: a column a
@@ -112,22 +118,33 @@ export function viewOver(scale: TimelineScale, from: number, to: number): Timeli
 
 /**
  * The range the chart scrolls across: everything the timeline read covers, and at least a screen either side of
- * today, so that there is always somewhere to scroll and today can sit near the left.
+ * today, so that there is always somewhere to scroll and today can sit near the left. However wide the names are, it
+ * is the same range, so dragging their edge redraws no row.
  */
 export function chartView(scale: TimelineScale, known: { from: Instant | number; to: Instant | number } | null, today: number, viewportPx: number): TimelineView {
-  const viewportDays = Math.ceil(Math.max(viewportPx - LABEL_PX, 320) / PX_PER_DAY[scale])
+  const viewportDays = Math.ceil(Math.max(viewportPx - NAME_MIN_PX, 320) / PX_PER_DAY[scale])
   const from = Math.min(known ? (typeof known.from === 'number' ? known.from : ms(known.from)) : today, today - Math.ceil(viewportDays * 0.3) * DAY_MS)
   const to = Math.max(known ? (typeof known.to === 'number' ? known.to : ms(known.to)) : today, today + viewportDays * DAY_MS)
   return viewOver(scale, from, to)
 }
 
-/** The chart's width in pixels, label column excluded. */
+/** The chart's width in pixels, name column excluded. */
 export const trackPx = (view: TimelineView): number => Math.round(((view.to - view.from) / DAY_MS) * PX_PER_DAY[view.scale])
 
+/** How far back and on a chart goes at most, so that one date typed wrong doesn't make it endless. */
+const BACK_DAYS = 366
+const ON_DAYS = 1100
+/** What is known, within that; `cut` where something is further off. */
+export function withinReach(known: { from: number; to: number } | null, today: number): { known: { from: number; to: number } | null; cut: boolean } {
+  if (!known) return { known, cut: false }
+  const from = Math.max(known.from, today - BACK_DAYS * DAY_MS), to = Math.min(known.to, today + ON_DAYS * DAY_MS)
+  return { known: from > to ? null : { from, to }, cut: from !== known.from || to !== known.to }
+}
+
 /** The scroll position that puts `day` a quarter of the way along the visible track. */
-export function scrollToDay(view: TimelineView, day: number, viewportPx: number): number {
+export function scrollToDay(view: TimelineView, day: number, viewportPx: number, namePx: number): number {
   const x = ((day - view.from) / DAY_MS) * PX_PER_DAY[view.scale]
-  return Math.max(0, Math.round(x - 0.25 * Math.max(viewportPx - LABEL_PX, 0)))
+  return Math.max(0, Math.round(x - 0.25 * Math.max(viewportPx - namePx, 0)))
 }
 
 /** The day at the left edge of the visible track for a scroll position. */
@@ -173,15 +190,25 @@ export function spanBox(view: TimelineView, start: Instant, finish: Instant): Ba
   return clip(view, dayOf(start), dayOf(finish) + DAY_MS, 0.4)
 }
 
+/** Where a mark for a whole day stands, in pixels along the chart: the middle of it. */
+export const dayPx = (view: TimelineView, day: number): number => ((dayOf(day) - view.from) / DAY_MS + 0.5) * PX_PER_DAY[view.scale]
+
+/** Words beside a mark go to its right, or to its left where the chart would end before they do. */
+export const wordsBefore = (view: TimelineView, atPx: number, wordsPx: number): boolean => atPx + wordsPx > trackPx(view)
+
 export type DragMode = 'move' | 'start' | 'finish'
 
-/** The plan after dragging by whole days; an end never passes the other (a plan is at least a day). */
+/** The plan after dragging by whole days; an end never passes the other (a plan is at least a day), and a date alone stays one. */
 export function dragPlan(
-  plan: { planStart: Instant | null; planFinish: Instant | null }, mode: DragMode, deltaDays: number,
+  plan: { start: Instant | null; due: Instant | null }, mode: DragMode, deltaDays: number,
 ): PlanChange | null {
-  const start = plan.planStart ?? plan.planFinish
-  const finish = plan.planFinish ?? plan.planStart
+  const start = plan.start ?? plan.due
+  const finish = plan.due ?? plan.start
   if (!start || !finish) return null
+  if (!plan.start || !plan.due) {
+    const moved = ymd(dayOf(start) + deltaDays * DAY_MS)
+    return plan.start ? { planStart: moved } : { planFinish: moved }
+  }
   let s = dayOf(start)
   let f = dayOf(finish)
   if (mode === 'move') { s += deltaDays * DAY_MS; f += deltaDays * DAY_MS }
@@ -205,4 +232,7 @@ export const formatDay = (at: Instant | number): string => dayFormat.format(type
 /** A day of an instant in the viewer's own time zone, the one `formatTime` uses (a plan's days are UTC dates, `formatDay`). */
 const localDayFormat = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })
 export const formatLocalDay = (at: Instant): string => localDayFormat.format(new Date(ms(at)))
+/** The day alone, beside its mark: "20 Jan". */
+const shortDayFormat = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })
+export const shortDay = (at: Instant): string => shortDayFormat.format(ms(at))
 export const formatTime = (at: Instant): string => timeFormat.format(new Date(ms(at)))

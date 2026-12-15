@@ -12,7 +12,8 @@ Use this skill when asked to review completed work, for each task that has moved
 ### Step 1: Read the Task
 Use `get_task_details`. Read:
 - Task description (objective, steps, success criteria, expected output)
-- Comments (especially the agent's final report)
+- Its `result`: what the agent's latest run says it achieved
+- Comments: what people said about it
 - Any attachments
 
 ### Step 2: Evaluate
@@ -30,12 +31,11 @@ Use `get_task_details`. Read:
 ### Step 3: Act
 
 **On accept:**
-- `add_comment`: "Accepted. [One sentence on what was verified.]"
-- Leave the task in its done column
+- Leave the task's status as it is, done, and say in your summary what was verified
 
 **On reject:**
-- `update_task` to move it back to where the work continues (`state: "IN_PROGRESS"`, or one of its type's columns by `columnId`)
-- `add_comment`: "Rejected. [Specific reason — what was missing or wrong.] [What needs to be fixed to pass.]"
+- `update_task` to move it back to where the work continues (`state: "IN_PROGRESS"`, or one of its type's statuses by `columnId`)
+- In the same call, add to its description: "Sent back: [what was missing or wrong]. To pass: [what needs to be fixed]." The agent reads it on its next run
 
 ### Step 4: Drift Detection
 

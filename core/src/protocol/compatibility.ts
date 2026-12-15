@@ -1,7 +1,10 @@
 /**
- * The one rule every versioned connection follows: two sides talk while their majors are at most one apart, and
- * the newer side speaks the older side's major. Every connection — hq and a site, hq and a host service or the
- * Fleet Console — asks this, never compares majors itself, so they cannot disagree.
+ * The one rule every versioned connection follows: two sides talk while they are on the same major. Every connection
+ * — hq and a site, hq and a host service or the Fleet Console — asks this, never compares majors itself, so they
+ * cannot disagree.
+ *
+ * Once the platform is declared stable, two sides one major apart talk again, the newer speaking the older's major
+ * (adr-0136); until then no code is kept for a previous major, so they are refused (adr-0235).
  */
 import { parseProtocolVersion, type ProtocolVersion } from './connection.js'
 
@@ -10,12 +13,11 @@ export type UpgradeSide = 'own' | 'peer'
 
 export type ProtocolCompatibility =
   /**
-   * The connection works. `peer` says where the peer stands against this side; `speak` is what this side may use:
-   * the lower minor of a shared major, the peer's version when the peer is one major behind, and this side's own
-   * when the peer is one major ahead (the peer adapts).
+   * The connection works. `speak` is what this side may use: the lower of the two minors. `peer` is always `same`
+   * while no previous major is spoken.
    */
   | { ok: true; peer: 'same' | 'behind' | 'ahead'; speak: ProtocolVersion }
-  /** Two or more majors apart. */
+  /** On different majors. */
   | { ok: false; reason: 'too_far_apart'; own: ProtocolVersion; peer: ProtocolVersion; upgrade: UpgradeSide }
   /** The peer stated no version. Whether that is accepted is the caller's choice. */
   | { ok: false; reason: 'absent'; own: ProtocolVersion }
@@ -40,11 +42,8 @@ export function checkProtocolCompatibility(own: string, peer: unknown): Protocol
   const p = parseProtocolVersion(peer)
   if (!p) return { ok: false, reason: 'malformed', own: o, presented: peer.length > PRESENTED_MAX ? `${peer.slice(0, PRESENTED_MAX)}…` : peer }
 
-  const gap = p.major - o.major
-  if (gap === 0) return { ok: true, peer: 'same', speak: { major: o.major, minor: Math.min(o.minor, p.minor) } }
-  if (gap === -1) return { ok: true, peer: 'behind', speak: p }
-  if (gap === 1) return { ok: true, peer: 'ahead', speak: o }
-  return { ok: false, reason: 'too_far_apart', own: o, peer: p, upgrade: gap < 0 ? 'peer' : 'own' }
+  if (p.major === o.major) return { ok: true, peer: 'same', speak: { major: o.major, minor: Math.min(o.minor, p.minor) } }
+  return { ok: false, reason: 'too_far_apart', own: o, peer: p, upgrade: p.major < o.major ? 'peer' : 'own' }
 }
 
 /** A refusal in words, naming both sides as the caller does (`{ own: 'this site', peer: 'HQ' }`). */

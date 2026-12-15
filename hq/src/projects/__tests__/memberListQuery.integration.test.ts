@@ -53,7 +53,18 @@ describe('getProjectMemberList', () => {
     const view = await list(p.project.id, p.projectAdmin)
     expect(view.canManagePeople).toBe(false)
     expect(view.canAssignAgents).toBe(false)
+    expect(view.canChangeSettings).toBe(false)
     expect(view.totals.everyone).toBe(7)
+  })
+
+  it('names the one admin there is, and nobody once there are two; its settings are its admins’ to change', async () => {
+    const s = await setting()
+    const other = await createUser()
+    expect(await list(s.project.id, s.projectAdmin, { search: 'nobody of this name' })).toMatchObject({ onlyAdminId: s.projectAdmin.id, canChangeSettings: true, rows: [] })
+    await addProjectMember({ projectId: s.project.id, userId: other.id, role: 'MEMBER' }, as(s.projectAdmin))
+    expect(await list(s.project.id, other)).toMatchObject({ onlyAdminId: s.projectAdmin.id, canChangeSettings: false })
+    await prisma.projectMember.updateMany({ where: { projectId: s.project.id, userId: other.id }, data: { role: 'ADMIN' } })
+    expect((await list(s.project.id, other)).onlyAdminId).toBeNull()
   })
 
   it('merges people, agents and teams into one list, each saying where it comes from', async () => {

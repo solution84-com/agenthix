@@ -130,7 +130,7 @@ export async function historySessions(me: string, f: HistoryFilters): Promise<Hi
   for (const s of taskSessions) {
     const t = s.task!
     const key = `${t.project.key}-${t.number}`
-    const need = needOf({ state: t.state, runState: t.runState, runStateReason: t.runStateReason, typeKind: t.type?.kind ?? null })
+    const need = needOf({ state: t.state, runState: t.runState, runStateReason: t.runStateReason })
     sessions.set(s.id, {
       sessionId: s.id, kind: 'task', title: t.title, taskKey: key, taskId: t.id, href: `/tasks/${key}`, openable: true,
       place: { name: t.project.name, projectKey: t.project.key }, agent: s.agent,

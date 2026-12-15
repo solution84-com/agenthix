@@ -85,7 +85,7 @@ const placeFile = (projectId: string, path = 'docs/plan.md') =>
 describe('opening a place\'s file @SC-1509', () => {
   it('answers both links on hq\'s relay, tickets the site accepts, and records each ticket @SC-1572', async () => {
     const { site, relay } = await fleet()
-    const { project, me } = await member('VIEWER')
+    const { project, me } = await member()
     const result = await openFileAction({ file: placeFile(project.id) }, ctx(me))
     expect(result).toMatchObject({ state: 'ready', facts: { name: 'plan.md', kind: 'markdown', version: '120:1793008800000' } })
     if (result.state !== 'ready') return
@@ -106,11 +106,10 @@ describe('opening a place\'s file @SC-1509', () => {
     ])
   })
 
-  it('answers not-found to someone outside the project, without asking the site or recording anything @SC-1510', async () => {
+  it('answers not-found to its Viewer and to someone outside the project, without asking the site or recording anything @SC-1510', async () => {
     await fleet()
-    const { project } = await member()
-    const outsider = await createUser()
-    expect(await openFileAction({ file: placeFile(project.id) }, ctx(outsider))).toEqual({ state: 'not-found' })
+    const { project, me: viewer } = await member('VIEWER')
+    for (const who of [viewer, await createUser()]) expect(await openFileAction({ file: placeFile(project.id) }, ctx(who))).toEqual({ state: 'not-found' })
     expect(channel.request).not.toHaveBeenCalled()
     expect(await prisma.fileOpened.count()).toBe(0)
   })

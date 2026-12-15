@@ -2,14 +2,16 @@
  * The board's Columns menu and its filters (the board design, keys 2 and 3, Board filters, and the Columns menu open):
  * Task state; a type's own columns (only types whose columns differ from the four states); a custom field; the
  * execution state, read-only. Then Sprint (Any, Current sprint, which follows to the next one, the next sprints, Not
- * in a sprint, Past sprints ›), Epic, Agent, and a Type filter on a board that spans types.
+ * in a sprint, Past sprints ›), Parent, a search over any task, Agent, and a Type filter on a board that spans types.
+ * Someone who doesn't see the work isn't offered the execution state.
  */
+import type { ReactNode } from 'react'
 import type { BoardFilterControl, BoardMenuItem } from '@agenthix/ui/board'
 import type { BoardFilter } from '@agenthix/core'
 import type { BoardChoices } from '../boardChoices'
 import { colsOf, columnsAreTheStates, filterTexts, sprintValue, type ViewSpec } from './boardViewModel'
 
-export function columnsMenu(view: ViewSpec, choices: BoardChoices | undefined, choose: (next: ViewSpec) => void): BoardMenuItem[] {
+export function columnsMenu(view: ViewSpec, choices: BoardChoices | undefined, choose: (next: ViewSpec) => void, seesWork: boolean): BoardMenuItem[] {
   const now = colsOf(view)
   const pick = (shape: Pick<ViewSpec, 'kind' | 'typeId' | 'fieldId'>): ViewSpec => {
     const filter: BoardFilter = { ...view.filter }
@@ -33,11 +35,11 @@ export function columnsMenu(view: ViewSpec, choices: BoardChoices | undefined, c
       groupBefore: i === 0 ? 'A custom field' : undefined, separatorBefore: i === 0,
       onSelect: () => choose(pick({ kind: 'FIELD', typeId: null, fieldId: f.id })),
     })),
-    {
+    ...(seesWork ? [{
       key: 'execution', label: 'Execution state', badge: 'Read-only', hint: 'the system moves the cards', checked: now === 'execution',
       groupBefore: "The system's", separatorBefore: true,
       onSelect: () => choose(pick({ kind: 'EXECUTION', typeId: null, fieldId: null })),
-    },
+    }] : []),
   ]
 }
 
@@ -47,7 +49,10 @@ function withFilter(view: ViewSpec, change: (f: BoardFilter) => void): ViewSpec 
   return { ...view, filter }
 }
 
-export function filterControls(view: ViewSpec, choices: BoardChoices | undefined, choose: (next: ViewSpec) => void): BoardFilterControl[] {
+/** Draws the Parent filter's search; `set` takes the one chosen, or nothing for any. */
+export type ParentPanel = (to: { set: (parent: { id: string; name: string } | null) => void; close: () => void }) => ReactNode
+
+export function filterControls(view: ViewSpec, choices: BoardChoices | undefined, choose: (next: ViewSpec) => void, parentPanel: ParentPanel): BoardFilterControl[] {
   const texts = filterTexts(view.filter, choices)
   const sprints = choices?.sprints
   const sprintNow = sprintValue(view.filter.sprint)
@@ -74,20 +79,21 @@ export function filterControls(view: ViewSpec, choices: BoardChoices | undefined
       }] : []),
     ],
   }
-  const one = (id: 'epic' | 'agent' | 'type', label: string, list: { id: string; name: string; key?: string }[], field: 'epicId' | 'agentId' | 'typeId', none: string): BoardFilterControl => {
+  const setParent = (parentId: string | undefined) => choose(withFilter(view, f => { if (parentId) f.parentId = parentId; else delete f.parentId }))
+  const one = (id: 'agent' | 'type', label: string, list: { id: string; name: string }[], field: 'agentId' | 'typeId', none: string): BoardFilterControl => {
     const set = (value: string | undefined) => choose(withFilter(view, f => { if (value) f[field] = value; else delete f[field] }))
     return {
       id, label, value: texts[id], onClear: () => set(undefined),
       choices: [
         { key: 'any', label: `Any ${label.toLowerCase()}`, checked: !view.filter[field], onSelect: () => set(undefined) },
-        ...list.map(x => ({ key: x.id, label: x.key ? `${x.key} · ${x.name}` : x.name, checked: view.filter[field] === x.id, onSelect: () => set(x.id) })),
+        ...list.map(x => ({ key: x.id, label: x.name, checked: view.filter[field] === x.id, onSelect: () => set(x.id) })),
         ...(list.length === 0 ? [{ key: 'none', label: none, disabledReason: none }] : []),
       ],
     }
   }
   return [
     sprint,
-    one('epic', 'Epic', choices?.epics ?? [], 'epicId', 'This project has no epics'),
+    { id: 'parent', label: 'Parent', value: texts.parent, choices: [], panel: close => parentPanel({ set: p => setParent(p?.id), close }), onClear: () => setParent(undefined) },
     one('agent', 'Agent', choices?.agents ?? [], 'agentId', 'No agent is on this project'),
     ...(view.kind === 'TYPE' ? [] : [one('type', 'Type', choices?.types ?? [], 'typeId', 'This project has one type')]),
   ]

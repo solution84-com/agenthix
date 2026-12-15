@@ -23,6 +23,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
 import { registerWorkforceTools } from './workforceTools'
 import { callOperation } from '../controlplane/operations'
+import { refuseRetiredArguments } from '../controlplane/retiredArguments'
 import { ControlPlaneError, type CallerContext } from '../controlplane/types'
 import { CONTROL_PLANE_TOOLS } from '../controlplane/toolSchemas'
 import { BRANDING, TASK_MODEL_CONCEPTS } from '@agenthix/core'
@@ -40,13 +41,15 @@ export type RunOp = (name: string, args: unknown) => Promise<{ content: Array<{ 
 
 // ── MCP Server ────────────────────────────────────────────────────────────────
 
-export function createMcpServer(opts: { caller: CallerContext }): McpServer {
+/** `sent`: the arguments of the request's tool calls as they came; a tool is handed only those its schema knows. */
+export function createMcpServer(opts: { caller: CallerContext; sent?: readonly unknown[] }): McpServer {
   // Every data-touching tool dispatches through the control-plane operations
   // registry (src/server/controlplane), which owns authorization itself — this
   // wiring stays thin (spec §7.2, plan 5b-2 tasks 3–4).
   const callerCtx = opts.caller
   const runOp: RunOp = async (name, args) => {
     try {
+      opts.sent?.forEach(refuseRetiredArguments)
       const result = await callOperation(name, callerCtx, args)
       return { content: [{ type: 'text' as const, text: JSON.stringify(result) }] }
     } catch (e) {
@@ -65,9 +68,9 @@ export function createMcpServer(opts: { caller: CallerContext }): McpServer {
         ...TASK_MODEL_CONCEPTS,
         '',
         'Working with these tools:',
-        '- Report on a task with add_comment: what was done, the result, or why it could not proceed. The comment is posted as the person who made this connection.',
+        '- Report on a task with add_comment: what was done, the result, or why it could not proceed. The comment is posted as the person who made this connection, and everyone who sees the task reads it, people who can\'t see its project\'s work included.',
         '- Move a task with update_task (its columnId, or its state) to say it is finished, blocked or needs a person, and add a comment saying why.',
-        '- Create a task with create_task for new work: it starts in Backlog unless you name a column or a state, and nothing starts it until someone does.',
+        '- Create a task with create_task for new work: it starts in Backlog unless you name a status or a state, and nothing starts it until someone does.',
         '- Do not call run_task on a task that was just created unless the person asked for it to start.',
         '- Starting work (run_task, create_task with queue: true, set_task_schedule) and routines need this connection\'s Start work permission; what they start is on behalf of the person who made this connection.',
       ].join('\n'),

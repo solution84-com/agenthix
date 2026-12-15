@@ -1,6 +1,6 @@
 import { useCallback } from 'react'
 import { useSearchParams } from 'react-router'
-import type { AddTab } from './AddMembersDialog'
+import type { AddTab } from './AddMembersParts'
 
 export type MembersScreen = { kind: 'list'; adding: AddTab | null } | { kind: 'removeTeam'; teamId: string }
 

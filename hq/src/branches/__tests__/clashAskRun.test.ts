@@ -7,6 +7,8 @@ const db = vi.hoisted(() => ({
 }))
 const calls = vi.hoisted(() => ({ ran: [] as string[], replaced: [] as string[], comments: [] as string[] }))
 
+// Whose the task becomes is its own tests' (agents/__tests__/plannersWords.integration.test.ts).
+vi.mock('../../projects/takeUp', () => ({ takenUpBy: async () => ({}) }))
 vi.mock('wasp/server', () => ({
   prisma: {
     task: {

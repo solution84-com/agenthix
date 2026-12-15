@@ -42,15 +42,3 @@ export function threadComments<C extends ThreadableComment>(comments: C[]): Comm
   }
   return [...threads.values()].sort((a, b) => time(a.comment.createdAt) - time(b.comment.createdAt))
 }
-
-/** The comment a reply is written under: the top comment of the thread the person replied in. */
-export function replyParentId<C extends ThreadableComment>(comments: C[], repliedToId: string): string {
-  const byId = new Map(comments.map(c => [c.id, c]))
-  let at = byId.get(repliedToId)
-  const seen = new Set<string>()
-  while (at?.parentId && byId.has(at.parentId) && !seen.has(at.id)) {
-    seen.add(at.id)
-    at = byId.get(at.parentId)
-  }
-  return at?.id ?? repliedToId
-}

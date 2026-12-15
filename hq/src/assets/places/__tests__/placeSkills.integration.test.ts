@@ -128,22 +128,24 @@ describe("a place's default, only ever stricter than the organisation's (C1b) @S
 })
 
 describe("who acts on a place's skills (D27, D32) @SC-1643", () => {
-  it('lets Viewers read, members not switch, and an organisation administrator outside the project nothing', async () => {
+  it('lets members read and not switch, only read once it is closed, and its Viewer and an organisation administrator outside it nothing', async () => {
     const { project, admin, member, viewer, orgAdmin, loc } = await aPlace()
     put(loc, '.agents/skills/review', { 'SKILL.md': SKILL('review') })
     const [skill] = (await scanned(project.id, admin.id)).skills
-    const page = await getPlaceSkills({ projectId: project.id }, as(viewer))
-    expect(page.skills).toHaveLength(1)
-    expect(page.may).toMatchObject({ editDraft: false, publish: false, settings: false })
     expect((await getPlaceSkills({ projectId: project.id }, as(member))).may).toMatchObject({ editDraft: true, install: true, publish: false, settings: false })
 
     const on = { placeSkillId: skill.id, on: true, fingerprint: skill.fingerprint }
     await expect(switchPlaceSkill(on, as(member))).rejects.toMatchObject({ statusCode: 403 })
     await expect(switchPlaceSkill(on, as(viewer))).rejects.toMatchObject({ statusCode: 403 })
     await expect(switchPlaceSkill(on, as(orgAdmin))).rejects.toMatchObject({ statusCode: 403 })
-    await expect(getPlaceSkills({ projectId: project.id }, as(orgAdmin))).rejects.toMatchObject({ statusCode: 404 })
+    for (const who of [viewer, orgAdmin]) await expect(getPlaceSkills({ projectId: project.id }, as(who))).rejects.toMatchObject({ statusCode: 404 })
     await expect(setPlaceSkillsDefault({ projectId: project.id, value: 'ON' }, as(orgAdmin))).rejects.toMatchObject({ statusCode: 403 })
     expect((await prisma.placeSkill.findUniqueOrThrow({ where: { id: skill.id } })).switch).toBeNull()
+
+    await prisma.project.update({ where: { id: project.id }, data: { closedAt: new Date() } })
+    const closed = await getPlaceSkills({ projectId: project.id }, as(member))
+    expect(closed.skills).toHaveLength(1)
+    expect(closed.may).toMatchObject({ editDraft: false, publish: false, settings: false })
   })
 
   it('in Your space, the person does everything and nobody else sees it', async () => {

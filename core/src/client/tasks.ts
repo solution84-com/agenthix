@@ -15,6 +15,21 @@ export type { TaskRunState } from '../models/task.js'
 export type TaskPriorityLevel = 'LOW' | 'MEDIUM' | 'HIGH'
 export type CommentAuthorType = 'AGENT' | 'USER'
 
+/**
+ * What a task points to that may be in another project: its parent or its milestone. One the reader can't open has its
+ * name and date and nothing else: no id, no key, no project.
+ */
+export type TaskPointer = {
+  name: string
+  /** A parent's finish, or a milestone's date; null while it has none. */
+  date: Date | null
+  id?: string
+  key?: string
+}
+
+/** A task's milestone, and whether it is released: never the day it was, which is its own project's to know. */
+export type TaskMilestonePointer = TaskPointer & { released: boolean }
+
 /** An agent where a task names it. */
 export type AgentRef = { id: string; name: string; handle: string }
 
@@ -44,10 +59,13 @@ export type TaskFields = {
   labels: string[]
   archived: boolean
   doneAt: Date | null
-  /** Where its latest run stands, in more detail than `executionState`: queued, running, or what it waits for. */
-  runState: TaskRunState
-  /** What an agent is doing with it now, set by the system from its latest run. */
-  executionState: ExecutionState
+  /**
+   * Where its latest run stands, in more detail than `executionState`: queued, running, or what it waits for. Null to a
+   * reader who doesn't see the project's work, whether or not it ever ran.
+   */
+  runState: TaskRunState | null
+  /** What an agent is doing with it now, set by the system from its latest run; null as `runState` is. */
+  executionState: ExecutionState | null
   runStateReason: string | null
   runId: string | null
   /** Its latest run's result, as that run stated it: null when that run stated none, or it has had no run. */
@@ -66,7 +84,10 @@ export type TaskFields = {
   scheduleSetByAgentId: string | null
   planStart: Date | null
   planFinish: Date | null
-  epicId: string | null
+  /** The task it is part of, of any type, in any project; null: none. */
+  parent: TaskPointer | null
+  /** What it is due for, its own or its nearest ancestor's; null: nothing. */
+  milestone?: TaskMilestonePointer | null
   milestoneId: string | null
   createdAt: Date
   updatedAt: Date
@@ -101,8 +122,17 @@ export type TaskCommentFields = {
   content: string
   /** The top-level comment this one replies to; null or absent on a top-level comment. Replies go one level deep. */
   parentId?: string | null
-  /** Whether it was saved from the task's conversation; absent or false: written in the comments. */
+  /** Whether it was saved from the task's conversation, as comments could be before 2.0; absent or false: written in the comments. */
   savedFromConversation?: boolean
+  /** Whether everyone who sees the task may read it; false: only those who see the project's work. */
+  open?: boolean
+  /** When its writer last changed it. */
+  editedAt?: Date | null
+  /** On a top-level comment, when its topic was settled, and by whom; null while it is open. */
+  resolvedAt?: Date | null
+  resolvedById?: string | null
+  /** The people it names, each by the name they go by now. */
+  mentions?: Array<{ userId: string; name: string }>
   createdAt: Date
 }
 
@@ -122,11 +152,8 @@ export type GetTasksArgs = {
 }
 export type TaskIdArgs = { taskId: string }
 export type GetTaskByKeyArgs = { taskKey: string }
-/**
- * `parentId` makes it a reply to that top-level comment of the same task; `savedFromConversation` marks a comment
- * saved from the task's conversation.
- */
-export type AddTaskCommentArgs = { taskId: string; content: string; parentId?: string | null; savedFromConversation?: boolean }
+/** `parentId` makes it a reply to that top-level comment of the same task. */
+export type AddTaskCommentArgs = { taskId: string; content: string; parentId?: string | null }
 
 /** An optional field sent as null is as one left out. */
 export type CreateTaskArgs = {
@@ -140,6 +167,8 @@ export type CreateTaskArgs = {
   /** A task state, landing on the type's default column for it. */
   state?: TaskState | null
   assignedAgentId?: string | null
+  /** The task it is made under: any the person can open, in any project. */
+  parentId?: string | null
   /** Any case: "high" and "HIGH" are one. */
   priority?: string
   labels?: string[]

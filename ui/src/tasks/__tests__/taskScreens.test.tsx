@@ -10,7 +10,7 @@ import { TasksList } from '../TasksList'
 import { TaskInTool } from '../TaskInTool'
 import { TaskActivityList } from '../TaskActivityList'
 import { ProgressRing } from '../TaskMarks'
-import { CommentsSection } from '../CommentsSection'
+import { TaskComment } from '../TaskComment'
 import type { TaskListRow } from '../taskListTypes'
 import { Button } from '../../primitives/Button'
 import { SortMenu } from '../../primitives/Menus'
@@ -19,19 +19,27 @@ import { NO_COUNTS, narrowedLine, scorecardsOf } from '../taskListWords'
 
 afterEach(cleanup)
 
-const NO_OPTIONS = { types: [], columns: [], epics: [{ id: 'e1', name: 'Launch' }], sprints: [], agents: [], projects: [], fields: [] }
+const NO_OPTIONS = { types: [], statuses: [], parents: [{ id: 'e1', name: 'Launch' }], sprints: [], agents: [], projects: [], fields: [] }
 
 const row = (over: Partial<TaskListRow> = {}): TaskListRow => ({
   id: 't1', key: 'WEB-2', number: 2, title: 'Write the home page copy', priority: 'HIGH', state: 'IN_PROGRESS', executionState: 'FAILED',
   type: { name: 'Task', icon: 'task', kind: 'TASK' }, column: { id: 'c1', name: 'In progress' },
   project: { id: 'p1', key: 'WEB', name: 'Website relaunch' }, agent: { id: 'a1', name: 'Writer', handle: 'writer' }, runDetail: null,
-  epic: { id: 'e1', title: 'Launch the new website' }, sprint: { id: 's4', name: 'Sprint 4' }, due: null, late: false, fields: {},
+  parent: { id: 'e1', key: 'WEB-20', name: 'Launch the new website' }, sprint: { id: 's4', name: 'Sprint 4' }, due: null, late: false, fields: {},
   updatedAt: '2026-11-05T10:00:00Z', createdAt: '2026-11-01T10:00:00Z', progress: null, ...over,
 })
 
 const list = (rows: TaskListRow[], extra: Partial<Parameters<typeof TasksList>[0]> = {}) => render(
   <TasksList rows={rows} kind="project" now={new Date(2026, 10, 6)} onOpen={() => {}} emptyText="No tasks yet." {...extra} />,
 )
+
+describe('a line of a type with a colour', () => {
+  it('shows it in its pill, and its progress whatever its type', () => {
+    list([row({ type: { name: 'Initiative', icon: 'task', kind: 'INITIATIVE' }, progress: { done: 2, total: 6 } })])
+    expect(screen.getAllByTestId('type-pill').every(p => p.className.includes('text-type-initiative'))).toBe(true)
+    expect(screen.getAllByRole('img', { name: '2 of 6 done' }).length).toBeGreaterThan(0)
+  })
+})
 
 describe('the controls', () => {
   it('draws the search box in a block label, so the spacing given to it applies, at the toolbar height', () => {
@@ -74,7 +82,7 @@ describe("a list's toolbar", () => {
   it('is one row: search, the chips, ＋ Filter, then Sort', () => {
     render(
       <TasksToolHeader
-        kind="project" search="" onSearch={() => {}} filters={{ epicId: 'e1' }} onFilters={() => {}}
+        kind="project" search="" onSearch={() => {}} filters={{ parentId: 'e1' }} onFilters={() => {}}
         options={NO_OPTIONS} sort="rank" onSort={() => {}}
       />,
     )
@@ -83,7 +91,7 @@ describe("a list's toolbar", () => {
     expect(bar.className).not.toMatch(/space-y/)
     const children = Array.from(bar.children)
     expect(children[0].tagName).toBe('LABEL')
-    expect(children[1].textContent).toContain('Epic: Launch')
+    expect(children[1].textContent).toContain('Parent: Launch')
     // The pickers are plain text, the height of the row: no box, no dashed edge.
     for (const picker of [within(bar).getByRole('button', { name: 'Filter' }), within(bar).getByRole('button', { name: /Sort: Rank/ })]) {
       expect(picker.className).toMatch(/\bh-9\b/)
@@ -98,8 +106,8 @@ describe("a list's toolbar", () => {
       />,
     )
     fireEvent.click(screen.getByRole('button', { name: 'Filter' }))
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Epic' }))
-    const menu = screen.getByRole('menu', { name: 'Epic' })
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Parent' }))
+    const menu = screen.getByRole('menu', { name: 'Parent' })
     expect(within(menu).getAllByRole('menuitem').map(i => i.textContent)).toEqual(['Launch'])
     fireEvent.click(within(menu).getByRole('button', { name: 'Back to Filter by' }))
     expect(screen.getByRole('menu', { name: 'Filter by' })).toBeTruthy()
@@ -120,15 +128,39 @@ describe('the scorecards @SC-799', () => {
 })
 
 describe('a task row', () => {
-  it('tells the column, priority, epic and sprint apart, keeps the title to one line, and keeps the avatar slot', () => {
-    list([row(), row({ id: 't2', key: 'WEB-6', title: 'Set up redirects', agent: null, epic: null, sprint: null, priority: 'LOW' })])
+  it('tells the column, priority and sprint apart, keeps the title to one line, and keeps the avatar slot', () => {
+    list([row(), row({ id: 't2', key: 'WEB-6', title: 'Set up redirects', agent: null, parent: null, sprint: null, priority: 'LOW' })])
     const [first, second] = screen.getAllByRole('listitem')
     expect(within(first).getByRole('button', { name: 'Write the home page copy' }).className).toMatch(/truncate/)
     expect(within(first).getAllByText('In progress')[0].className).toMatch(/ring-inset/)
     expect(within(first).getAllByTestId('priority-flag')[0].textContent).toBe('High')
-    expect(within(first).getByTestId('epic-fact').textContent).toBe('Launch the new website')
     expect(within(first).getAllByTestId('sprint-tag')[0].className).toMatch(/border-border/)
     expect(within(second).getAllByTestId('no-agent').length).toBeGreaterThan(0)
+  })
+
+  it('says under its name, in one order in both lists: type, key, subtasks done, project, High priority, sprint @SC-2459', () => {
+    const full = row({ progress: { done: 2, total: 6 } })
+    const said = () => screen.getAllByTestId('row-facts').map(line => Array.from(line.children).map(fact => fact.getAttribute('aria-label') ?? fact.textContent))
+    list([full])
+    // Once for the wide line and once for the narrow one, which are the same.
+    expect(said()).toEqual(Array(2).fill(['Task', 'WEB-2', '2 of 6 done', 'High', 'Sprint 4']))
+    cleanup()
+    list([full], { kind: 'mine' })
+    expect(said()).toEqual(Array(2).fill(['Task', 'WEB-2', '2 of 6 done', 'Website relaunch', 'High', 'Sprint 4']))
+    cleanup()
+    list([row({ priority: 'MEDIUM', sprint: null }), row({ id: 't2', priority: 'LOW', sprint: null })])
+    expect(said()).toEqual(Array(4).fill(['Task', 'WEB-2']))
+  })
+
+  it('names its parent nowhere until Parent is a column, and never says when it last changed @SC-2459', () => {
+    list([row()])
+    expect(screen.queryByText(/Launch the new website/)).toBeNull()
+    expect(screen.queryByText(/updated/)).toBeNull()
+    cleanup()
+    list([row()], { columns: ['column', 'parent'] })
+    // In its column on a wide list; on a phone, which has no columns, beside the status.
+    expect(screen.getAllByText('Launch the new website')).toHaveLength(2)
+    expect(within(screen.getByTestId('line-narrow')).getByTestId('parent-fact').textContent).toBe('Subtask of Launch the new website')
   })
 
   it('draws the run only as the agent’s ring, with no next-step button beside it', () => {
@@ -169,13 +201,14 @@ describe("a task's page", () => {
 
   it('writes a comment’s time as the page does and draws the agent’s own avatar, its kind in muted words', () => {
     render(
-      <CommentsSection
-        comments={[{ id: 'c', content: 'Done.', createdAt: new Date(2026, 3, 11, 19, 30).toISOString(), authorType: 'AGENT', agentName: 'Writer' }]}
-        commentDraft="" setCommentDraft={() => {}} commentBusy={false} now={new Date(2026, 10, 6)}
+      <TaskComment
+        comment={{ id: 'c', content: 'Done.', createdAt: new Date(2026, 3, 11, 19, 30).toISOString(), editedAt: new Date(2026, 3, 12, 8, 5), authorType: 'AGENT', agentName: 'Writer' }}
+        now={new Date(2026, 10, 6)}
       />,
     )
     const c = screen.getByTestId('task-comment')
     expect(c.querySelector('time')!.textContent).toBe('11 Apr, 19:30')
+    expect(within(c).getByText('edited').title).toBe('Edited 12 Apr, 08:05')
     expect(within(c).getByText('W')).toBeTruthy()
     expect(within(c).getByText('Agent').className).toMatch(/text-text-muted/)
   })
@@ -212,9 +245,8 @@ describe('round 2 of the design check', () => {
     expect(screen.getByTestId('list-header').className).toMatch(/@2xl:grid/)
   })
 
-  it('leaves the epic off a row listed under it, and draws the project in words, not as a chip', () => {
-    render(<TasksList rows={[row()]} kind="mine" now={new Date(2026, 10, 6)} onOpen={() => {}} emptyText="" underEpic />)
-    expect(screen.queryByTestId('epic-fact')).toBeNull()
+  it('draws the project in words, not as a chip', () => {
+    render(<TasksList rows={[row()]} kind="mine" now={new Date(2026, 10, 6)} onOpen={() => {}} emptyText="" />)
     expect(screen.getAllByTestId('row-project')[0].className).not.toMatch(/ring/)
   })
 

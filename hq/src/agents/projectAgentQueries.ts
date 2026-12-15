@@ -20,6 +20,7 @@ import { AGENT_FACTS_SELECT, type AgentFacts } from './agentFacts'
 import { readAgentWork, workOf } from './agentWork'
 import { summariseNow, nowItems, comingUp, type AgentNow, type NowItem, type ComingUpItem, type TaskStateCounts } from './agentNow'
 import { recentAgentRuns, inProject, type RecentRuns } from './agentRecentRuns'
+import { projectRole } from '../projects/membership'
 
 export type ProjectAgentRow = {
   agent: AgentFacts
@@ -52,16 +53,14 @@ async function projectHere(projectId: string, userId: string) {
     where: { id: projectId },
     select: { id: true, key: true, name: true, personalOwnerId: true, defaultAgentId: true },
   })
-  const role = await prisma.projectMember.findUnique({
-    where: { projectId_userId: { projectId, userId } }, select: { role: true },
-  })
+  const role = await projectRole(projectId, userId)
   const boundary: OverrideBoundary = project.personalOwnerId
     ? { type: 'user', id: project.personalOwnerId }
     : { type: 'project', id: projectId }
   return {
     view: { id: project.id, key: project.key, name: project.name, personal: project.personalOwnerId !== null },
     defaultAgentId: project.defaultAgentId,
-    canManage: role?.role === 'ADMIN',
+    canManage: role === 'ADMIN',
     boundary,
   }
 }

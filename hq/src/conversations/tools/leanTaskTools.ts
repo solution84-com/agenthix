@@ -24,7 +24,7 @@ const UPDATE_TASK = 'update_task'
 export const LEAN_UPDATE_FIELDS = ['taskId', 'title', 'description', 'state', 'columnId', 'assignedAgentId', 'archived'] as const
 export const PLAN_FIELDS = [
   'taskId', 'typeId', 'priority', 'labels', 'planStart', 'planFinish', 'milestoneId', 'fieldValues',
-  'epicId', 'sprintId', 'afterTaskId', 'beforeTaskId', 'workspaceId', 'modelChoice',
+  'parent', 'blockedBy', 'sprintId', 'afterTaskId', 'beforeTaskId', 'workspaceId', 'modelChoice',
 ] as const
 
 /** The fields named, as the control-plane tool declares them; a field it does not declare is left out. */
@@ -38,7 +38,7 @@ export const LEAN_TOOLS: readonly LeanTool[] = [
     name: UPDATE_TASK,
     runs: UPDATE_TASK,
     area: 'tasks',
-    description: 'Change one task: its title, description, state or column, or agent, or archive it. Moving or assigning starts nothing.',
+    description: 'Change one task: its title, description, state or status, or agent, or archive it. Moving or assigning starts nothing.',
     schema: picked(UPDATE_TASK, LEAN_UPDATE_FIELDS),
   },
   {
@@ -46,7 +46,7 @@ export const LEAN_TOOLS: readonly LeanTool[] = [
     runs: UPDATE_TASK,
     area: 'planning',
     description:
-      'Plan one task: its type, priority, labels, plan dates, milestone, custom fields, epic, sprint or place in the ' +
+      'Plan one task: its type, priority, labels, plan dates, milestone, custom fields, parent, what it waits on, sprint or place in the ' +
       "project's order; or the workspace it works in, or the model its runs use. Starts nothing.",
     schema: picked(UPDATE_TASK, PLAN_FIELDS),
   },

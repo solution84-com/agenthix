@@ -119,7 +119,7 @@ export async function createProject(params: {
    * goes in its owner's own space.
    */
   space: { id: string } | 'general' | 'personal'
-  /** Who may find it (spaces spec S14), as the New project dialog chose; the column's default when absent. Never a personal project's. */
+  /** Who can see its tasks (adr-0232), as the New project dialog chose; the column's default when absent. Never a personal project's. */
   accessLevel?: ProjectAccessLevel
   /** Its optional start and finish, checked already (`projectDates.ts`). */
   dates?: ProjectDates
@@ -189,7 +189,7 @@ export async function createProject(params: {
       ...params.dates,
       ...(params.accessLevel && !personalOwnerId ? { accessLevel: params.accessLevel } : {}),
       ...(personalOwnerId ? { accessLevel: 'PRIVATE' as const, personalOwnerId, ...(await startingRoster()) } : {}),
-      // Task and Epic, each with the four state columns (adr-0174).
+      // Task, Epic and Initiative, each with the four state columns (adr-0174).
       taskTypes: { create: builtInTaskTypesCreate() },
     },
   }).catch((err: unknown) => {
@@ -266,7 +266,7 @@ export async function updateProject(params: {
   if (description !== undefined) data.description = description
   const checkedProduct = checkedLinkId(productId, 'product')
   if (checkedProduct !== undefined) data.productId = checkedProduct
-  const checkedProgram = checkedLinkId(programId, 'programme')
+  const checkedProgram = checkedLinkId(programId, 'program')
   if (checkedProgram !== undefined) data.programId = checkedProgram
   const checkedAgent = checkedLinkId(defaultAgentId, 'agent')
   if (checkedAgent !== undefined) data.defaultAgentId = checkedAgent

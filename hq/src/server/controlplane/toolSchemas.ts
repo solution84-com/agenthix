@@ -77,7 +77,7 @@ export const CONTROL_PLANE_TOOLS: ControlPlaneTool[] = [
     area: 'tasks',
     description:
       'A task with its comments and attachments. Each attachment has a reference (attachments/WAL-2/notes.md) that ' +
-      'shows the file when written in a reply as it is.',
+      'shows the file when written in a reply as it is. `result` is what its latest run says it achieved.',
     schema: { taskId: z.string().describe(TASK_KEY) },
   },
   {
@@ -104,7 +104,7 @@ export const CONTROL_PLANE_TOOLS: ControlPlaneTool[] = [
     area: 'tasks',
     description:
       'Set or clear the one time a task starts: then it starts as if a person pressed Run, joining its agent\'s ' +
-      'line; nothing starts now. A project can let agents set schedules without being asked. Refused for an epic. ' +
+      'line; nothing starts now. A project can let agents set schedules without being asked. ' +
       'For work that repeats, use a routine.',
     schema: {
       taskId: z.string().describe(TASK_KEY),
@@ -167,13 +167,13 @@ export const CONTROL_PLANE_TOOLS: ControlPlaneTool[] = [
     description:
       'Create a project in a team space, General unless another is named, for the person you act for. Only that ' +
       "space's admins create its projects; refused otherwise, naming who to ask. They become its first admin. " +
-      'It starts Private, found only by those added to it, unless you pass access: SPACE for open to the space or OPEN for open to the organisation.',
+      'Only the people added to it see it, unless you pass access: SPACE lets everyone in its space see its tasks and comment, OPEN everyone in the organisation. Neither gives them its work.',
     schema: {
       name: z.string().describe('Its name'),
       description: z.string().optional().describe('What it is'),
       defaultAgentId: z.string().optional().describe('The agent its tasks get by default, by id'),
       spaceId: z.string().optional().describe('The team space it goes in, by id; General when left out'),
-      access: z.enum(['PRIVATE', 'SPACE', 'OPEN']).optional().describe('Who may find it: PRIVATE (default), SPACE (open to its space) or OPEN (open to the organisation)'),
+      access: z.enum(['PRIVATE', 'SPACE', 'OPEN']).optional().describe('Who can see its tasks: PRIVATE (only its people, the default), SPACE (everyone in its space) or OPEN (everyone in the organisation)'),
       createdBy: z.string().optional(),
     },
   },
@@ -183,10 +183,12 @@ export const CONTROL_PLANE_TOOLS: ControlPlaneTool[] = [
   {
     name: 'add_comment',
     area: 'tasks',
-    description: 'Comment on a task, for the people and agents working on it.',
+    description:
+      'Comment on a task for the person you are talking with, only when they tell you to. It shows as theirs, written by ' +
+      "you, and everyone who sees the task reads it, people who can't see the project's work included. A run never " +
+      'comments: it states what it achieved with set_result.',
     schema: {
       taskId: z.string().describe(TASK_KEY),
-      runId: z.string().optional().describe('The run it belongs to'),
       content: z.string().describe('The comment'),
     },
   },

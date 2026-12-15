@@ -5,7 +5,7 @@ import type { OverflowItem } from '@agenthix/ui/tasks'
 import type { BoardMenuItem, CardDrop, ViewCardData, ViewColumnData } from '@agenthix/ui/board'
 import { useAttention } from '../../shared/components/AttentionDialog'
 import { refusalText } from '../../shared/refusal'
-import { useMayWork } from '../../shared/hooks/useMayWork'
+import { useTaskRights } from '../../shared/hooks/useTaskRights'
 import type { PhoneAction } from '../../shared/layouts/phoneActions'
 import { defaultColumnFor, movedColumns } from './boardCards'
 import { boardWhat, filterWords, sameColumns, type ViewSpec } from './boardViewModel'
@@ -15,7 +15,6 @@ import type { BoardKey } from './useBoardsToolUrl'
 
 type Screen = ReturnType<typeof useBoardScreen>
 
-export const VIEWER_CANNOT_CHANGE = 'Viewers can look, not change: ask a project admin to make you a member.'
 export const BUILT_IN_STAYS = (name: string) => `${name} is built in and stays as it is. Save as a new board to keep this view.`
 export const SAVED_KEEPS_COLUMNS = 'A saved board keeps what it groups by. Save as a new board to keep these columns.'
 
@@ -24,14 +23,14 @@ export const SAVED_KEEPS_COLUMNS = 'A saved board keeps what it groups by. Save 
  * renaming, copying and deleting the board. A refusal is said in the one centred dialog, never in the board's layout.
  */
 export function useBoardActions({ project, s, board, onBoard, onBack }: {
-  project: { id: string; key: string; name: string }
+  project: { id: string; key: string; name: string; seesWork?: boolean }
   s: Screen
   board: BoardKey
   onBoard: (board: BoardKey) => void
   onBack: () => void
 }) {
   const navigate = useNavigate()
-  const mayWork = useMayWork(project.id)
+  const { whyNotPlan } = useTaskRights(project.id)
   const attention = useAttention()
   const duplicateFn = useAction(duplicateBoardView)
   const deleteFn = useAction(deleteBoardView)
@@ -56,19 +55,20 @@ export function useBoardActions({ project, s, board, onBoard, onBack }: {
   const what = view ? boardWhat(view, { typeName: s.read?.board.typeName ?? null, fieldName: s.read?.board.fieldName ?? null }, s.choices) : ''
   const saveChangesWhy = !saved ? BUILT_IN_STAYS(s.read?.board.name ?? 'This board')
     : view && s.base && !sameColumns(s.base.spec, view) ? SAVED_KEEPS_COLUMNS
-      : !mayWork ? VIEWER_CANNOT_CHANGE : null
+      : whyNotPlan ?? null
 
   const newTask = (columnId: string | null) => {
     const query = columnId ? `?column=${encodeURIComponent(columnId)}` : view?.kind === 'TYPE' && view.typeId ? `?type=${encodeURIComponent(view.typeId)}` : ''
     navigate(`/projects/${encodeURIComponent(project.key)}/tasks/new${query}`)
   }
 
-  const moreItems: OverflowItem[] = [
-    { label: 'Save as new board…', onSelect: () => setDialog('save'), disabledReason: mayWork ? undefined : VIEWER_CANNOT_CHANGE },
+  // What they may not do isn't offered: the page says why once (tasks.md T5b).
+  const moreItems: OverflowItem[] = whyNotPlan ? [] : [
+    { label: 'Save as new board…', onSelect: () => setDialog('save') },
     ...(saved ? [
-      { label: 'Rename…', onSelect: () => setDialog('rename'), disabledReason: mayWork ? undefined : VIEWER_CANNOT_CHANGE },
-      { label: 'Duplicate', onSelect: () => attempt(`${saved.name} was not copied`, async () => onBoard((await duplicateFn({ boardId: saved.id! })).id)), disabledReason: mayWork ? undefined : VIEWER_CANNOT_CHANGE },
-      { label: 'Delete…', danger: true, separatorBefore: true, onSelect: () => setDialog('delete'), disabledReason: mayWork ? undefined : VIEWER_CANNOT_CHANGE },
+      { label: 'Rename…', onSelect: () => setDialog('rename') },
+      { label: 'Duplicate', onSelect: () => attempt(`${saved.name} was not copied`, async () => onBoard((await duplicateFn({ boardId: saved.id! })).id)) },
+      { label: 'Delete…', danger: true, separatorBefore: true, onSelect: () => setDialog('delete') },
     ] : []),
   ]
 
@@ -77,10 +77,11 @@ export function useBoardActions({ project, s, board, onBoard, onBack }: {
       : spec.kind === 'STATE' ? defaultColumnFor(s.choices, s.choices?.types.find(t => t.kind === 'TASK')?.id, column.key)?.id ?? null
         : null
     return [
-      ...(into ? [{ label: `New task in ${column.name}`, onSelect: () => newTask(into), disabledReason: mayWork ? undefined : VIEWER_CANNOT_CHANGE }] : []),
+      ...(into && !whyNotPlan ? [{ label: `New task in ${column.name}`, onSelect: () => newTask(into) }] : []),
       ...(finishing ? [{ label: 'Fold to a strip', onSelect: fold }] : []),
-      ...(spec.kind === 'TYPE' && spec.typeId
-        ? [{ label: 'Edit columns in Settings', separatorBefore: true, onSelect: () => navigate(`/projects/${encodeURIComponent(project.key)}/settings/types/${encodeURIComponent(spec.typeId!)}`) }]
+      // A type's settings are the project's, which only who sees its work has.
+      ...(spec.kind === 'TYPE' && spec.typeId && project.seesWork !== false
+        ? [{ label: 'Edit statuses in Settings', separatorBefore: true, onSelect: () => navigate(`/projects/${encodeURIComponent(project.key)}/settings/types/${encodeURIComponent(spec.typeId!)}`) }]
         : []),
     ]
   }
@@ -106,11 +107,12 @@ export function useBoardActions({ project, s, board, onBoard, onBack }: {
 
   return {
     local,
-    viewerWhy: VIEWER_CANNOT_CHANGE,
     saveChangesWhy,
     moreItems,
     columnMenu,
     newTask,
+    /** Why no task or board may be added or changed here; undefined for who plans. */
+    whyNotPlan,
     dialogs: createElement(Fragment, null, dialogs, attention.dialog),
     openSave: () => setDialog('save'),
     saveChanges: () => attempt('The changes were not saved', () => s.saveChanges().then(() => onBoard(board))),
@@ -159,11 +161,10 @@ export function boardHeaderButtons({ width, startAll, talk, moreItems }: {
  * The board's actions behind the phone top bar's ⋯ (phone D): New task first (Save as board on a new view), then Talk
  * about this board, the saving actions once the view is changed, and the board's own.
  */
-export function boardPhoneActions({ board, s, actions, mayWork, talk, startAll, reset, pin }: {
+export function boardPhoneActions({ board, s, actions, talk, startAll, reset, pin }: {
   board: BoardKey
   s: Screen
   actions: ReturnType<typeof useBoardActions>
-  mayWork: boolean
   talk: (() => void) | null
   /** Start all agents…, for someone who may work in the project. */
   startAll: (() => void) | null
@@ -171,19 +172,19 @@ export function boardPhoneActions({ board, s, actions, mayWork, talk, startAll, 
   /** Pin / Unpin the board: on a phone its name is the top bar's, so its pin is here (navigation P20). */
   pin?: PhoneAction | null
 }): PhoneAction[] {
-  const why = mayWork ? undefined : VIEWER_CANNOT_CHANGE
-  const first: PhoneAction = board === 'new'
-    ? { label: 'Save as board', onSelect: actions.openSave, disabledWhy: why }
-    : { label: 'New task', onSelect: () => actions.newTask(null), disabledWhy: why }
+  const why = actions.whyNotPlan
+  const first: PhoneAction | null = why ? null : board === 'new'
+    ? { label: 'Save as board', onSelect: actions.openSave }
+    : { label: 'New task', onSelect: () => actions.newTask(null) }
   const changed = s.changed && board !== 'new'
   const notSaved = s.view ? filterWords(s.view.filter, s.choices).join(' · ') : ''
   return [
-    first,
+    ...(first ? [first] : []),
     ...(startAll ? [{ label: 'Start all agents…', onSelect: startAll }] : []),
     ...(talk ? [{ label: 'Talk about this board', onSelect: talk }] : []),
     ...(changed ? [
       { label: 'Save changes', hint: notSaved && s.base?.saved ? `${notSaved} is not saved on ${s.base.saved.name} yet` : undefined, onSelect: actions.saveChanges, disabledWhy: actions.saveChangesWhy ?? undefined },
-      { label: 'Save as new board…', onSelect: actions.openSave, disabledWhy: why },
+      ...(why ? [] : [{ label: 'Save as new board…', onSelect: actions.openSave }]),
       { label: 'Reset', onSelect: reset },
     ] : actions.moreItems.map(i => ({ label: i.label, danger: i.danger, disabledWhy: i.disabledReason, onSelect: () => void i.onSelect() }))),
     ...(pin ? [pin] : []),

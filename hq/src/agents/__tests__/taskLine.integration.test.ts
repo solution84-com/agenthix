@@ -102,11 +102,11 @@ describe('claimNext', () => {
     expect((await row(task.id)).runOnBehalfOfUserId).toBeNull()
   })
 
-  it('skips an archived task or an epic in line', async () => {
+  it('skips an archived task in line, and takes an epic in its turn', async () => {
     const where = await agentInProject()
     await addTask(where, { runStartedBy: 'person', archived: true, rank: 'a' })
-    await addTask(where, { runStartedBy: 'person', epic: true, rank: 'b' })
-    const task = await addTask(where, { runStartedBy: 'person', rank: 'c' })
+    const task = await addTask(where, { runStartedBy: 'person', epic: true, rank: 'b' })
+    await addTask(where, { runStartedBy: 'person', rank: 'c' })
     expect((await claimNext(where.agent.id, where.project.id))?.id).toBe(task.id)
   })
 })

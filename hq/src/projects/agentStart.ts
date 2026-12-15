@@ -9,11 +9,15 @@
  * and the agent's slot is claimed under the (agent, project) lock (taskSlotClaim.ts), so two Starts never start two
  * runs. A Stop that lands between the claim and the dispatch's acknowledgement cancels the run it started
  * (TaskRunner `stoppedDuringDispatch`).
+ *
+ * Starting several at once reads none of them: one that someone who can't see the work reworded is held when its turn
+ * comes, and the line goes on past it (taskWords.ts).
  */
 import { HttpError, prisma } from 'wasp/server'
 import { taskRunner } from '../agents/TaskRunner'
 import { askedToStart } from './taskQueueing'
 import { personQueuer } from './taskOnBehalfOf'
+import { TAKE_UP_SELECT, writeTakenUp } from './takeUp'
 import { notifyBoardsOfTasks } from './boardNotify'
 import { readyWhere, START_PLAN_LIMIT } from './agentStartPlan'
 
@@ -34,12 +38,9 @@ export async function startAgent(projectId: string, agentId: string, taskIds: st
   const agent = await prisma.agent.findUnique({ where: { id: agentId } })
   if (!agent) throw new HttpError(404, 'That agent does not exist. Nothing was changed.')
   const now = new Date()
-  const ready = await prisma.task.findMany({ where: { id: { in: taskIds }, ...readyWhere(projectId, now, agentId) }, select: { id: true } })
+  const ready = await prisma.task.findMany({ where: { id: { in: taskIds }, ...readyWhere(projectId, now, agentId) }, select: { id: true, ...TAKE_UP_SELECT } })
   if (ready.length === 0) return { started: 0, agents: 0 }
-  const { count } = await prisma.task.updateMany({
-    where: { id: { in: ready.map(t => t.id) }, ...readyWhere(projectId, now, agentId) },
-    data: askedToStart('person', personQueuer(userId), STARTED_FROM_WORKROOM),
-  })
+  const count = await writeTakenUp(ready, userId, readyWhere(projectId, now, agentId), askedToStart('person', personQueuer(userId), STARTED_FROM_WORKROOM))
   if (count === 0) return { started: 0, agents: 0 }
   await notifyBoardsOfTasks(ready.map(t => t.id))
   await taskRunner.triggerNext(agent, projectId)
@@ -49,12 +50,9 @@ export async function startAgent(projectId: string, agentId: string, taskIds: st
 /** Start all agents: each ticked task still ready for its own agent goes in that agent's line; each free agent starts. */
 export async function startAllAgents(projectId: string, taskIds: string[], userId: string): Promise<StartResult> {
   const now = new Date()
-  const ready = await prisma.task.findMany({ where: { id: { in: taskIds }, ...readyWhere(projectId, now) }, select: { id: true, assignedAgentId: true } })
+  const ready = await prisma.task.findMany({ where: { id: { in: taskIds }, ...readyWhere(projectId, now) }, select: { id: true, assignedAgentId: true, ...TAKE_UP_SELECT } })
   if (ready.length === 0) return { started: 0, agents: 0 }
-  const { count } = await prisma.task.updateMany({
-    where: { id: { in: ready.map(t => t.id) }, ...readyWhere(projectId, now) },
-    data: askedToStart('person', personQueuer(userId), STARTED_FROM_WORKROOM),
-  })
+  const count = await writeTakenUp(ready, userId, readyWhere(projectId, now), askedToStart('person', personQueuer(userId), STARTED_FROM_WORKROOM))
   if (count === 0) return { started: 0, agents: 0 }
   await notifyBoardsOfTasks(ready.map(t => t.id))
   const agentIds = [...new Set(ready.map(t => t.assignedAgentId).filter((id): id is string => !!id))]

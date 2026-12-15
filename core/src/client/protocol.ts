@@ -5,13 +5,13 @@
  * The app states its version on every request in `X-Client-Protocol-Version`, and in the socket.io handshake as
  * `auth.clientProtocolVersion`. hq states its own, and its release, before sign-in, in `GET /api/org/public-identity`
  * (`HqVersions`), so an app ahead of hq applies the same rule from its side. Under the rule every connection follows
- * (../protocol/compatibility.ts), majors at most one apart are served; two or more apart, or a version hq cannot
- * read, are refused with `ClientProtocolRefusal`: a 426 over HTTP, `ClientSocketRefusal` on the socket. A client
+ * (../protocol/compatibility.ts), a client on hq's major is served; one on another, or whose version hq cannot read,
+ * is refused with `ClientProtocolRefusal`: a 426 over HTTP, `ClientSocketRefusal` on the socket. A client
  * that states no version at all is served: a browser, or an app from before the client protocol.
  */
 import { checkProtocolCompatibility, protocolRefusalMessage } from '../protocol/compatibility.js'
 
-export const CLIENT_PROTOCOL_VERSION = '1.11'
+export const CLIENT_PROTOCOL_VERSION = '2.0'
 
 export const CLIENT_PROTOCOL_VERSION_HEADER = 'X-Client-Protocol-Version'
 
@@ -47,7 +47,7 @@ export type ClientUpgradeSide = 'hq' | 'client'
 export type ClientProtocolRefusal = {
   /** The refusal in words, naming both versions and the side to update. */
   error: string
-  /** Majors two or more apart, or a version that is not `major.minor`. */
+  /** Another major than hq's, or a version that is not `major.minor`. */
   reason: 'too_far_apart' | 'malformed'
   hqVersion: string
   /** The version the app stated, as it stated it when it could not be read. */

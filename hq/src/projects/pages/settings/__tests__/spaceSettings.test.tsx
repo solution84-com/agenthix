@@ -1,19 +1,21 @@
 // @vitest-environment jsdom
-/** A project's space, dates and who can find it, in its Settings (spaces screens N20; spec S14, S17, S20). */
+/** A project's space, dates and who can see its tasks, in its Settings (spaces screens N20; spec S14, S17, S20). */
 import React from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 
-const ops = vi.hoisted(() => ({ updateProject: vi.fn(), setProjectAccessLevel: vi.fn() }))
+const ops = vi.hoisted(() => ({ updateProject: vi.fn(), setProjectAccessLevel: vi.fn(), counts: { data: { gain: 20, lose: 0, tasks: 13 } } as Record<string, unknown> }))
 vi.mock('wasp/client/operations', () => ({
   useAction: (a: unknown) => a,
-  useQuery: () => ({ data: undefined, refetch: vi.fn(), dataUpdatedAt: 0 }),
+  useQuery: (op: string) => ({ data: undefined, refetch: vi.fn(), dataUpdatedAt: 0, ...(op === 'getProjectAccessPreview' ? ops.counts : {}) }),
+  getProjectAccessPreview: 'getProjectAccessPreview',
   updateProject: ops.updateProject, setProjectAccessLevel: ops.setProjectAccessLevel,
   getSpaces: 'getSpaces', getProjectMovePreview: 'getProjectMovePreview', moveProject: 'moveProject',
 }))
 
 import { AccessSection } from '../AccessSection'
+import { accessChangeWords, type AccessLevel } from '../../../screen/accessWords'
 import { DatesSection } from '../DatesSection'
 import { SpaceSection } from '../SpaceSection'
 import type { SettingsProject } from '../types'
@@ -27,22 +29,57 @@ const project = (over: Partial<SettingsProject> = {}): SettingsProject => ({
 const wrap = (ui: React.ReactElement) => render(<MemoryRouter>{ui}</MemoryRouter>)
 const FINANCE = { id: 'fin', key: 'finance', name: 'Finance', kind: 'TEAM' as const }
 
-describe('who can find it: three choices (S14) @SC-2311', () => {
-  it('offers its admins private, open to its space by name, and open to the organisation, and sends SPACE', async () => {
+describe('who can see its tasks: three choices (adr-0232) @SC-2311', () => {
+  it('offers its admins only its people, its space by name, and the organisation, and asks before it sends SPACE', async () => {
     ops.setProjectAccessLevel.mockResolvedValue({})
     wrap(<AccessSection project={project()} canEdit spaceName="Finance" />)
     // The cards New project offers, each with its name first and what it means after.
     const choices = screen.getAllByRole('radio').map(r => r.closest('label')!.querySelector('span > span')!.textContent)
-    expect(choices).toEqual(['Private', 'Open to Finance', 'Open to the organisation'])
-    // "Who can find it" is said once, by the part's label; the cards' own legend is read out only.
-    expect(screen.getAllByText('Who can find it').filter(el => !el.className.includes('sr-only'))).toHaveLength(1)
-    fireEvent.click(screen.getByRole('radio', { name: /^Open to Finance/ }))
+    expect(choices).toEqual(['Only its people', 'Everyone in Finance', 'Everyone in the organisation'])
+    // "Who can see its tasks" is said once, by the part's label; the cards' own legend is read out only.
+    expect(screen.getAllByText('Who can see its tasks').filter(el => !el.className.includes('sr-only'))).toHaveLength(1)
+    fireEvent.click(screen.getByRole('radio', { name: /^Everyone in Finance/ }))
+    expect(ops.setProjectAccessLevel).not.toHaveBeenCalled()
+    const dialog = screen.getByRole('dialog', { name: 'Show its tasks to everyone in Finance?' })
+    expect(dialog.textContent).toContain('20 more people will see its 13 tasks, their comments and its milestones, and can comment.')
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Show its tasks' }))
     await waitFor(() => expect(ops.setProjectAccessLevel).toHaveBeenCalledWith({ projectId: 'p1', accessLevel: 'SPACE' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+
+  it('leaves the choice as it was on Cancel', () => {
+    wrap(<AccessSection project={project({ accessLevel: 'OPEN' })} canEdit spaceName="Finance" />)
+    fireEvent.click(screen.getByRole('radio', { name: /^Only its people/ }))
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Keep its tasks to its people?' })).getByRole('button', { name: 'Cancel' }))
+    expect(ops.setProjectAccessLevel).not.toHaveBeenCalled()
+    expect((screen.getByRole('radio', { name: /^Everyone in the organisation/ }) as HTMLInputElement).checked).toBe(true)
+  })
+
+  it('waits until who it changes is counted, and says when it could not be', () => {
+    ops.counts = { data: undefined }
+    wrap(<AccessSection project={project()} canEdit spaceName="Finance" />)
+    fireEvent.click(screen.getByRole('radio', { name: /^Everyone in Finance/ }))
+    expect(screen.getByText('Counting who this changes…')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Show its tasks' })).toHaveProperty('disabled', true)
+    cleanup()
+    ops.counts = { data: undefined, error: new Error('network') }
+    wrap(<AccessSection project={project()} canEdit spaceName="Finance" />)
+    fireEvent.click(screen.getByRole('radio', { name: /^Everyone in Finance/ }))
+    expect(screen.getByText(/How many people this changes could not be read/)).toBeTruthy()
+    ops.counts = { data: { gain: 20, lose: 0, tasks: 13 } }
+  })
+
+  it('says what a wider and a narrower choice does, and when it changes nobody today', () => {
+    const says = (from: AccessLevel, to: AccessLevel, gain: number, lose: number) => accessChangeWords(from, to, 'Finance', { gain, lose, tasks: 1 }).says.join(' ')
+    expect(says('SPACE', 'OPEN', 1, 0)).toContain('1 more person will see its one task')
+    expect(says('PRIVATE', 'SPACE', 0, 0)).toContain('Nobody new sees them today. Whoever comes to Finance will.')
+    expect(says('OPEN', 'SPACE', 0, 20)).toBe('20 people will stop seeing it. Their comments stay. To keep someone, add them in Members first.')
+    expect(accessChangeWords('OPEN', 'SPACE', 'Finance', undefined)).toEqual({ title: 'Keep its tasks to Finance?', confirm: 'Only Finance', says: [] })
   })
 
   it('says it as text to everyone else', () => {
     wrap(<AccessSection project={project({ accessLevel: 'SPACE' })} canEdit={false} spaceName="Finance" />)
-    expect(screen.getByText("Open to Finance: Finance's members")).toBeTruthy()
+    expect(screen.getByText('Everyone in Finance')).toBeTruthy()
     expect(screen.queryByRole('radio')).toBeNull()
   })
 })
@@ -101,11 +138,12 @@ describe('a save that fails, under StrictMode as the development server and end-
   it('opens the dialog for a failed access save, and the part is not left busy', async () => {
     ops.setProjectAccessLevel.mockRejectedValue(new Error('network'))
     render(<React.StrictMode><MemoryRouter><AccessSection project={project()} canEdit spaceName="Finance" /></MemoryRouter></React.StrictMode>)
-    fireEvent.click(screen.getByRole('radio', { name: /^Open to Finance/ }))
-    expect(await screen.findByText("Who can find it wasn't changed")).toBeTruthy()
+    fireEvent.click(screen.getByRole('radio', { name: /^Everyone in Finance/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Show its tasks' }))
+    expect(await screen.findByText("Who can see its tasks wasn't changed")).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Close' }))
     // The cards are disabled as one, by their fieldset, while a save is under way.
-    await waitFor(() => expect(screen.getByRole('radio', { name: /^Private/ }).closest('fieldset')!.disabled).toBe(false))
+    await waitFor(() => expect(screen.getByRole('radio', { name: /^Only its people/ }).closest('fieldset')!.disabled).toBe(false))
   })
 
   it('puts the date back as stored after a failed save', async () => {

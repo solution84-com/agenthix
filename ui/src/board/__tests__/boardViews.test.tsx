@@ -4,18 +4,19 @@ import { ViewCard } from '../ViewCard'
 import { SavedBoardsList } from '../SavedBoardsList'
 import { BoardToolbar, ViewChangedControls } from '../BoardToolbar'
 import { PhoneColumns } from '../PhoneColumns'
+import { ViewColumns } from '../ViewColumns'
 import { spreadTone, spreadWords } from '../SpreadBar'
 import { movedWords, needsYouWords } from '../boardWords'
 import { dropNeighbours, dropPlaceOf, ordinal } from '../dropPlace'
 import type { BoardRowData, ViewCardData, ViewColumnData } from '../types'
 
 const card = (over: Partial<ViewCardData> = {}): ViewCardData => ({
-  id: 't14', key: 'WEB-14', title: 'Fix the contact form', priority: 'HIGH',
+  id: 't14', key: 'WEB-14', title: 'Fix the contact form',
   type: { id: 'bug', name: 'Bug', icon: 'bug', kind: 'CUSTOM' }, state: 'IN_PROGRESS', executionState: 'NOT_STARTED',
   agent: null, ...over,
 })
 
-describe('a board card, layout C', () => {
+describe('a board card, layout C @SC-2460', () => {
   it('is the key line and the title, with no bottom row when no one is assigned', () => {
     render(<ViewCard card={card()} showType={false} onOpen={() => {}} menu={[{ label: 'Open', onSelect: () => {} }]} />)
     const c = screen.getByTestId('board-card')
@@ -23,6 +24,8 @@ describe('a board card, layout C', () => {
     expect(c.textContent).toContain('Fix the contact form')
     expect(within(c).queryByRole('img', { name: /Writer/ })).toBeNull()
     expect(within(c).queryByRole('img', { name: 'Bug' })).toBeNull()
+    // Its order on the board says what comes first, so its priority has no mark.
+    expect(within(c).queryByRole('img')).toBeNull()
     // No buttons on a card but its open and its ⋯.
     expect(within(c).getAllByRole('button').map(b => b.getAttribute('aria-label'))).toEqual(['Open WEB-14: Fix the contact form', 'Actions for WEB-14'])
   })
@@ -30,7 +33,8 @@ describe('a board card, layout C', () => {
   it('shows its type before the key on a board that mixes types, and its assignee with the run as the ring', () => {
     render(<ViewCard card={card({ agent: { id: 'w', name: 'Writer' }, executionState: 'RUNNING' })} showType onOpen={() => {}} menu={[]} />)
     const c = screen.getByTestId('board-card')
-    expect(within(c).getByRole('img', { name: 'Bug' })).toBeTruthy()
+    expect(within(c).getByTestId('type-pill').parentElement!.parentElement!.textContent).toBe('BugWEB-14')
+    expect(within(c).queryByLabelText(/priority/)).toBeNull()
     expect(within(c).getByRole('img', { name: 'Writer · Running' })).toBeTruthy()
     expect(c.querySelector('[data-testid="run-ring"]')).not.toBeNull()
   })
@@ -43,8 +47,9 @@ describe('a board card, layout C', () => {
   })
 
   it('shows an epic\'s progress', () => {
-    render(<ViewCard card={card({ type: { id: 'e', name: 'Epic', icon: 'epic', kind: 'EPIC' }, epicProgress: { done: 3, total: 6 } })} showType onOpen={() => {}} menu={[]} />)
+    render(<ViewCard card={card({ type: { id: 'e', name: 'Epic', icon: 'epic', kind: 'EPIC' }, progress: { done: 3, total: 6 } })} showType onOpen={() => {}} menu={[]} />)
     expect(screen.getByTestId('board-card').textContent).toContain('3 / 6')
+    expect(screen.getByTestId('type-pill').className).toContain('text-type-epic')
   })
 })
 
@@ -155,5 +160,41 @@ describe('a board on a phone', () => {
     expect(screen.getByRole('tabpanel', { name: 'Triaged' }).textContent).toContain('WEB-14')
     fireEvent.click(screen.getByRole('tab', { name: 'Reported 0' }))
     expect(onColumn).toHaveBeenCalledWith('r')
+  })
+})
+
+describe('a board nobody may drag on', () => {
+  it('leaves what is on a card in use: only the drag is off', () => {
+    render(
+      <ViewColumns
+        columns={[{ key: 't', name: 'To do', state: 'TODO', count: 1, cards: [card()] }]} showType readOnlyWhy="Planners and members change it" onOpen={() => {}}
+        menuFor={() => [{ label: 'Open', onSelect: () => {} }]} columnMenu={() => []} onDrop={() => {}} slotWords={() => ''} folded={new Set()} onUnfold={() => {}} emptyWords=""
+      />,
+    )
+    expect(screen.getByRole('button', { name: /^Open WEB-14/ }).closest('[aria-disabled="true"]')).toBeNull()
+  })
+})
+
+describe('what has subtasks, on a phone', () => {
+  it('shows how many are done on its row, assigned or not', () => {
+    const columns: ViewColumnData[] = [{ key: 't', name: 'To do', state: 'TODO', count: 1, cards: [card({ progress: { done: 1, total: 6 } })] }]
+    render(<PhoneColumns columns={columns} current="t" onColumn={() => {}} showType held={null} onOpen={() => {}} onHold={() => {}} emptyWords="" />)
+    expect(screen.getByRole('img', { name: '1 of 6 done' })).toBeTruthy()
+  })
+})
+
+describe('a filter that is searched for', () => {
+  it('opens its search in place of a menu, and closes when one is taken', () => {
+    render(
+      <BoardToolbar
+        columnsLabel="Task state" columns={[]} search="" onSearch={() => {}} end={null}
+        filters={[{ id: 'parent', label: 'Parent', value: null, choices: [], onClear: () => {}, panel: close => <button type="button" onClick={close}>Pay in three</button> }]}
+      />,
+    )
+    const parent = screen.getByRole('button', { name: 'Parent' })
+    fireEvent.click(parent)
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Parent' })).getByRole('button', { name: 'Pay in three' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(document.activeElement).toBe(parent)
   })
 })

@@ -1,5 +1,5 @@
 import {
-  Bot, Briefcase, Diamond, Folders, House, Kanban, LaptopMinimal, Layers, MessageSquare, Repeat, SquareCheckBig, UserRound,
+  Bot, Briefcase, Diamond, Folders, House, Kanban, LaptopMinimal, Layers, Map as MapIcon, MessageSquare, Repeat, SquareCheckBig, UserRound,
 } from 'lucide-react'
 
 /**
@@ -12,6 +12,7 @@ export const PLACE_ICONS = {
   space: UserRound,
   // Spaces: layers, unlike Projects' briefcase (N1).
   spaces: Layers,
+  roadmap: MapIcon,
   projects: Briefcase,
   boards: Kanban,
   tasks: SquareCheckBig,

@@ -17,7 +17,8 @@ import type { SettingsProject } from '../types'
 import { publishTemplatePath } from '../types/typePaths'
 import { DeleteFieldDialog, NameDialog, NewFieldDialog } from './FieldDialogs'
 import { FieldOptions, OptionSwatch } from './FieldOptions'
-import { CUSTOM_FIELD_NAME_MAX_LENGTH, VIEWER_CANNOT_CHANGE_FIELDS, movedOne, newFieldWhy } from './fieldRules'
+import { CUSTOM_FIELD_NAME_MAX_LENGTH, movedOne, newFieldWhy } from './fieldRules'
+import { PageRoleLine } from '../../../components/RoleLine'
 
 const PUBLISH_HINT = "This project's types and fields, to the Library"
 const PROPOSE_HINT = "This project's types and fields, for a maintainer to publish"
@@ -40,14 +41,15 @@ export function CustomFieldsActions({ project, onNew }: { project: SettingsProje
   const { fields } = useFields(project.id)
   const { data: source } = useQuery(getTaskTemplateSource, { projectId: project.id }, { enabled: mayChange })
   const publishes = source?.mayPublish ?? false
-  const viewer = mayChange ? undefined : VIEWER_CANNOT_CHANGE_FIELDS
-  const why = newFieldWhy(fields?.length ?? 0, mayChange) ?? undefined
+  const why = newFieldWhy(fields?.length ?? 0, true) ?? undefined
   const share = { label: publishes ? 'Publish as task template…' : 'Propose as task template…', hint: publishes ? PUBLISH_HINT : PROPOSE_HINT }
-  const onPhone = usePhoneActions([
+  // What they may not do isn't offered: the tab says why once (tasks.md T5b).
+  const onPhone = usePhoneActions(mayChange ? [
     { label: 'New field', onSelect: onNew, disabledWhy: why },
-    { ...share, onSelect: () => navigate(publishTemplatePath(project.key)), disabledWhy: viewer },
-  ])
-  const more: MenuItem[] = [{ ...share, disabled: !mayChange, title: viewer, onSelect: () => navigate(publishTemplatePath(project.key)) }]
+    { ...share, onSelect: () => navigate(publishTemplatePath(project.key)) },
+  ] : null)
+  const more: MenuItem[] = [{ ...share, onSelect: () => navigate(publishTemplatePath(project.key)) }]
+  if (!mayChange) return null
   return (
     <div className={`flex shrink-0 items-center gap-2 ${onPhone ? 'max-lg:hidden' : ''}`}>
       <Button leadingIcon={<Plus size={16} aria-hidden />} disabled={!!why} title={why} onClick={onNew}>New field</Button>
@@ -80,22 +82,21 @@ export function CustomFieldsTab({ project, newOpen, onNewClose }: { project: Set
   if (!fields) return read.failedWithoutData ? read.nudge : <p className="text-small text-text-muted">Loading…</p>
 
   const ids = fields.map(f => f.id)
-  const why = mayChange ? undefined : VIEWER_CANNOT_CHANGE_FIELDS
   const order = (next: string[] | null) => { if (next) run('The fields were not reordered', () => reorder({ projectId: project.id, fieldIds: next })) }
   const menuOf = (f: CustomFieldView): MenuItem[] => [
-    { label: 'Rename…', disabled: !mayChange, title: why, onSelect: () => setDialog({ kind: 'rename', field: f }) },
-    { label: 'Move up', disabled: !mayChange || !movedOne(ids, f.id, -1), title: why, onSelect: () => order(movedOne(ids, f.id, -1)) },
-    { label: 'Move down', disabled: !mayChange || !movedOne(ids, f.id, 1), title: why, onSelect: () => order(movedOne(ids, f.id, 1)) },
+    { label: 'Rename…', onSelect: () => setDialog({ kind: 'rename', field: f }) },
+    { label: 'Move up', disabled: !movedOne(ids, f.id, -1), onSelect: () => order(movedOne(ids, f.id, -1)) },
+    { label: 'Move down', disabled: !movedOne(ids, f.id, 1), onSelect: () => order(movedOne(ids, f.id, 1)) },
     f.archivedAt
-      ? { label: 'Bring back', hint: 'Its values and boards show again', separatorBefore: true, disabled: !mayChange, title: why, onSelect: () => run(`${f.name} was not brought back`, () => archive({ fieldId: f.id, archived: false })) }
-      : { label: 'Archive', hint: 'Hidden, with every value kept', separatorBefore: true, disabled: !mayChange, title: why, onSelect: () => run(`${f.name} was not archived`, () => archive({ fieldId: f.id })) },
-    { label: 'Delete…', danger: true, disabled: !mayChange, title: why, onSelect: () => setDialog({ kind: 'delete', field: f }) },
+      ? { label: 'Bring back', hint: 'Its values and boards show again', separatorBefore: true, onSelect: () => run(`${f.name} was not brought back`, () => archive({ fieldId: f.id, archived: false })) }
+      : { label: 'Archive', hint: 'Hidden, with every value kept', separatorBefore: true, onSelect: () => run(`${f.name} was not archived`, () => archive({ fieldId: f.id })) },
+    { label: 'Delete…', danger: true, onSelect: () => setDialog({ kind: 'delete', field: f }) },
   ]
   const others = (f?: CustomFieldView) => fields.filter(x => x.id !== f?.id).map(x => x.name)
 
   return (
     <div className="max-w-3xl space-y-3">
-      {!mayChange && <p className="text-small text-text-muted">{VIEWER_CANNOT_CHANGE_FIELDS}</p>}
+      <PageRoleLine projectId={project.id} when={!mayChange} />
       {fields.length === 0 ? (
         <EmptyState variant="inline" title="No custom fields yet" hint="A field is a single choice from a list, such as Launch stage. A board can show its options as columns; it never changes a task's state." />
       ) : (
@@ -122,7 +123,7 @@ export function CustomFieldsTab({ project, newOpen, onNewClose }: { project: Set
                         </span>
                       </span>
                     </button>
-                    <MoreMenu items={menuOf(f)} label={`${f.name}: more`} />
+                    {mayChange && <MoreMenu items={menuOf(f)} label={`${f.name}: more`} />}
                   </div>
                   {expanded && (
                     <div id={`field-${f.id}`} className="border-t border-border-subtle p-3">

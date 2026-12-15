@@ -10,6 +10,7 @@ const actions = vi.hoisted(() => ({} as Record<string, ReturnType<typeof vi.fn>>
 const mayWork = vi.hoisted(() => ({ value: true }))
 const pins = vi.hoisted(() => ({ value: [] as unknown[] }))
 const recordOpen = vi.hoisted(() => vi.fn(() => Promise.resolve()))
+vi.mock('../../components/RoleLine', () => ({ PageRoleLine: ({ when }: { when: boolean }) => (when ? <p role="note">The line says why</p> : null), RoleLine: () => <p role="note">The line says why</p> }))
 vi.mock('wasp/client/operations', () => {
   const names = ['getWorkroom', 'getAgentStartPlan', 'reorderWorkroomAgents', 'runTask', 'startAgentInProject', 'startAllAgents',
     'stopAgentInProject', 'stopPlaceRuns', 'stopTask', 'stopTaskSession', 'getPins', 'pinItem', 'unpinItem']
@@ -60,7 +61,7 @@ function show(r: WorkroomProject, admin = true) {
     : { data: { agents: [{ agentId: 'w', name: 'Writer', handle: 'writer', avatarUrl: null, running: [], ready: [
       { id: 'r1', key: 'WEB-82', title: 'Choose a host', typeName: 'Task', columnName: 'To do' },
       { id: 'r2', key: 'WEB-84', title: 'List accessibility issues', typeName: 'Bug', columnName: 'Triaged' },
-    ] }], cantRun: [{ id: 'e', key: 'WEB-8', title: 'Launch the new website', typeName: 'Epic', columnName: null, agentId: 'w', reason: 'epic' }] } }))
+    ] }], cantRun: [{ id: 'e', key: 'WEB-8', title: 'Launch the new website', typeName: 'Epic', columnName: null, agentId: 'w', reason: 'noAgent' }] } }))
   render(<MemoryRouter><WorkroomTool projectId="p" projectKey="WEB" projectName="Website relaunch" isProjectAdmin={admin} /></MemoryRouter>)
 }
 
@@ -103,7 +104,7 @@ describe('the Workroom', () => {
     fireEvent.click(within(screen.getByRole('article', { name: 'Writer' })).getByRole('button', { name: 'Start' }))
     const dialog = screen.getByRole('dialog')
     expect(within(dialog).getByText('Can’t run')).toBeTruthy()
-    expect(within(dialog).getByText('an epic: never run')).toBeTruthy()
+    expect(within(dialog).getByText('no agent')).toBeTruthy()
     fireEvent.click(within(dialog).getByRole('checkbox', { name: /WEB-84/ }))
     fireEvent.click(within(dialog).getByRole('button', { name: 'Start 1 task' }))
     expect(actions.startAgentInProject).toHaveBeenCalledWith({ projectId: 'p', agentId: 'w', taskIds: ['r1'] })
@@ -115,7 +116,7 @@ describe('the Workroom', () => {
     const dialog = screen.getByRole('dialog', { name: 'Start Writer on 2 tasks?' })
     const titleRow = within(dialog).getByRole('heading', { name: 'Start Writer on 2 tasks?' }).parentElement!
     expect(within(titleRow).getAllByRole('img')[0].getAttribute('aria-label')).toMatch(/^Writer/)
-    expect(within(dialog).getByText('an epic: never run').parentElement!.textContent).toBe('WEB-8Launch the new website · an epic: never run')
+    expect(within(dialog).getByText('no agent').parentElement!.textContent).toBe('WEB-8Launch the new website · no agent')
   })
 
   it('greys Start with every tick cleared', () => {
@@ -128,9 +129,9 @@ describe('the Workroom', () => {
     expect(go.title).toBe('Nothing ticked')
   })
 
-  it("keeps Stop every run for the project's admins, and greys it with nothing running", () => {
+  it("keeps Stop every run for the project's admins alone, and greys it with nothing running @T5b @SC-2492", () => {
     show(room([writer]), false)
-    expect((screen.getByRole('button', { name: 'Stop every run…' }) as HTMLButtonElement).title).toMatch(/admins/)
+    expect(screen.queryByRole('button', { name: 'Stop every run…' })).toBeNull()
     cleanup()
     show(room([tester]))
     expect((screen.getByRole('button', { name: 'Stop every run…' }) as HTMLButtonElement).title).toBe('Nothing is running')
@@ -175,13 +176,13 @@ describe('the Workroom', () => {
     expect(screen.getByText(/Nothing has run in this project yet/)).toBeTruthy()
   })
 
-  it('lets a Viewer read it, with every control greyed and why', () => {
+  it('lets someone who may not work read it, with no control, and says why once @T5b @SC-2492', () => {
     mayWork.value = false
     show(room([writer]), false)
-    const start = within(screen.getByRole('article', { name: 'Writer' })).getByRole('button', { name: 'Start' }) as HTMLButtonElement
-    expect(start.disabled).toBe(true)
-    expect(start.title).toBe('You are a Viewer here')
-    expect((screen.getByRole('button', { name: 'Start all agents…' }) as HTMLButtonElement).disabled).toBe(true)
+    const card = within(screen.getByRole('article', { name: 'Writer' }))
+    for (const name of ['Start', 'Stop']) expect(card.queryByRole('button', { name })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Start all agents…' })).toBeNull()
+    expect(screen.getByRole('note')).toBeTruthy()
   })
 })
 

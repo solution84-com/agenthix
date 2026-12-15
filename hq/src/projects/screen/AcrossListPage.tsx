@@ -6,7 +6,7 @@ import { AppLayout } from '../../shared/layouts/AppLayout'
 import { NoExecutionSiteNotice, useNoExecutionSite } from '../../shared/components/NoExecutionSiteNotice'
 import type { WorkspacesAcrossPlaces } from '../../storage/workspacesAcrossPlaces'
 import { NewIntoPlace } from './NewIntoPlace'
-import { boardPlaces, workspacePlaces, type PlaceProject, type PlaceSite } from './newPlaces'
+import { boardPlaces, routinePlaces, workspacePlaces, type PlaceProject, type PlaceSite } from './newPlaces'
 import { useAcrossListUrl, type Creating } from './acrossListUrl'
 
 /** The places a new board, workspace or routine may go in; loaded only while one is being made. */
@@ -18,7 +18,7 @@ function NewHere({ what }: { what: Creating }) {
   if (!projects.data || (what === 'workspace' && (!across.data || !sites.data))) return <p className="text-body text-text-muted">Loading…</p>
   const places = what === 'workspace'
     ? workspacePlaces(across.data as WorkspacesAcrossPlaces, rows, (sites.data ?? []) as PlaceSite[])
-    : boardPlaces(rows)
+    : what === 'routine' ? routinePlaces(rows) : boardPlaces(rows)
   return <NewIntoPlace what={what} places={places} />
 }
 

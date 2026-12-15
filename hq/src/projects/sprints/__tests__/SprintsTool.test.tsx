@@ -10,15 +10,16 @@ const counts = (todo: number, prog: number, done: number) => ({ BACKLOG: 0, TODO
 const summary = (id: string, number: number, status: string, start: string, finish: string, over: Record<string, unknown> = {}) => ({
   id, projectId: 'p1', number, name: null, goal: null, startDate: day(start), finishDate: day(finish), finishedAt: null,
   unfinishedCount: null, unfinishedMovedOn: false, title: `Sprint ${number}`, status, daysLeft: 7, daysOverdue: 0,
-  counts: counts(0, 0, 0), atWork: { running: 0, needsYou: 0, waiting: 0 }, load: [], epics: [], ...over,
+  counts: counts(0, 0, 0), atWork: { running: 0, needsYou: 0, waiting: 0 }, load: [], parents: [], ...over,
 })
 const card = (n: number, title: string) => ({
-  id: `t${n}`, number: n, key: `WEB-${n}`, title, priority: 'MEDIUM', state: 'TODO', executionState: 'RUNNING', sprintId: 's4', epicId: null,
+  id: `t${n}`, number: n, key: `WEB-${n}`, title, priority: 'MEDIUM', state: 'TODO', executionState: 'RUNNING', sprintId: 's4', parent: null,
   type: { id: 'bug', name: 'Bug', icon: 'bug', kind: 'CUSTOM' }, column: { id: 'c', name: 'Fixing', colour: 'neutral', state: 'IN_PROGRESS' },
   agent: { id: 'a', name: 'Writer', handle: 'writer', avatarUrl: null }, needsYou: false,
 })
 
-const ops = vi.hoisted(() => ({ series: null as unknown, mayWork: true, finish: vi.fn(() => Promise.resolve({})), start: vi.fn(() => Promise.resolve({})) }))
+const ops = vi.hoisted(() => ({ series: null as unknown, mayPlan: true, finish: vi.fn(() => Promise.resolve({})), start: vi.fn(() => Promise.resolve({})) }))
+vi.mock('../../components/RoleLine', () => ({ PageRoleLine: ({ when }: { when: boolean }) => (when ? <p role="note">The line says why</p> : null) }))
 vi.mock('wasp/client/operations', () => ({
   useAction: (a: unknown) => a,
   useQuery: (q: string) => ({
@@ -28,17 +29,14 @@ vi.mock('wasp/client/operations', () => ({
   getProjectByKey: 'getProjectByKey', getProjectSprints: 'getProjectSprints', getProjectSprintTasks: 'getProjectSprintTasks',
   startSprints: ops.start, planNextSprint: vi.fn(), setSprintLength: vi.fn(), updateProjectSprint: vi.fn(), finishProjectSprint: ops.finish,
 }))
-vi.mock('../../../shared/hooks/useMayWork', () => ({
-  useMayWork: () => ops.mayWork, VIEWER_CANNOT_WORK: "You're a Viewer here.",
-  useWhyNotWork: () => (ops.mayWork ? undefined : "You're a Viewer here."),
-}))
+vi.mock('../../../shared/hooks/useTaskRights', () => ({ useTaskRights: () => ({ whyNotPlan: ops.mayPlan ? undefined : "You're a Viewer here." }) }))
 vi.mock('../../../shared/components/AuthedAgentAvatar', () => ({ AuthedAgentAvatar: ({ name }: { name: string }) => <span>{name[0]}</span> }))
 // The ring is the shared library's, tested there; here it is its words.
-vi.mock('@agenthix/ui/tasks', () => ({ RunAvatar: ({ name, state, children }: { name: string; state: string; children: React.ReactNode }) => <span title={`${name} · ${state}`}>{children}</span> }))
+vi.mock('@agenthix/ui/tasks', () => ({ RunAvatar: ({ name, state, children }: { name: string; state: string; children: React.ReactNode }) => <span title={`${name} · ${state}`}>{children}</span>, TaskTypePill: ({ name }: { name: string }) => <span>{name}</span> }))
 
 import { SprintsTool } from '../SprintsTool'
 
-afterEach(() => { cleanup(); vi.clearAllMocks(); ops.mayWork = true })
+afterEach(() => { cleanup(); vi.clearAllMocks(); ops.mayPlan = true })
 
 const show = () => render(<MemoryRouter><SprintsTool projectKey="WEB" workroomHref="/projects/WEB?tool=runs" /></MemoryRouter>)
 
@@ -51,6 +49,14 @@ describe('Sprints', () => {
     const dialog = screen.getByRole('dialog')
     expect(within(dialog).getByLabelText('Each sprint lasts')).toBeTruthy()
     expect(within(dialog).getByLabelText('The first begins')).toBeTruthy()
+  })
+
+  it("says nothing of what is at work to someone who doesn't see the work @SC-2460", () => {
+    ops.series = { lengthDays: 14, current: summary('s4', 4, 'current', '2026-11-02', '2026-11-13', { atWork: null }), upcoming: [], past: [], mayPlanAhead: false }
+    show()
+    expect(screen.getByRole('heading', { name: 'Sprint 4' })).toBeTruthy()
+    expect(screen.queryByText(/at work now/i)).toBeNull()
+    expect(screen.queryByRole('link', { name: /Workroom/ })).toBeNull()
   })
 
   it('shows the current sprint by task state, what is at work, its first tasks, the upcoming ones and the past link', () => {
@@ -107,12 +113,11 @@ describe('Sprints', () => {
     expect(ops.finish).toHaveBeenCalledWith({ sprintId: 's4' })
   })
 
-  it('greys the changes for a Viewer, saying why', () => {
-    ops.mayWork = false
+  it('offers a Viewer no change, and says why once @T5b @SC-2492', () => {
+    ops.mayPlan = false
     ops.series = { lengthDays: 14, current: summary('s4', 4, 'current', '2026-11-02', '2026-11-13'), upcoming: [], past: [], mayPlanAhead: true }
     show()
-    const plan = screen.getByRole('button', { name: 'Plan Sprint 5' }) as HTMLButtonElement
-    expect(plan.disabled).toBe(true)
-    expect(plan.title).toBe("You're a Viewer here.")
+    for (const name of ['Plan Sprint 5', 'Sprint length…', 'Finish sprint…']) expect(screen.queryByRole('button', { name })).toBeNull()
+    expect(screen.getByRole('note')).toBeTruthy()
   })
 })

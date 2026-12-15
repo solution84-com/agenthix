@@ -13,12 +13,12 @@ import { LOST_ACCESS_RUN_REFUSAL, WAITING_FOR_ANSWER_REASON, WAITING_FOR_ANSWER_
 import { notifyBoardsOfTasks } from '../../../projects/boardNotify'
 import { requireProjectEntitlement } from '../../../server/controlplane/authorize'
 import { LOST_ACCESS_REASON, personQueuer } from '../../../projects/taskOnBehalfOf'
+import { takenUpBy } from '../../../projects/takeUp'
 import { askedToStart, RUNNABLE_AGAIN } from '../../../projects/taskQueueing'
 import type { ContinuationObligation } from '../../../shared/conversations/protocol'
 import type { ToolCallOutcome, TurnCapability } from '../../contract'
 import { settleOperation } from '../../coordinator/mailbox'
 import { createTaskOperation } from './taskOperations'
-import { EPIC_NOT_RUN } from '../../../projects/epicRules'
 
 export const QUEUED_IN_CONVERSATION = 'queued in a conversation'
 
@@ -34,14 +34,13 @@ export async function queueAsPerson(capability: TurnCapability & { actingUserId:
   const task = await prisma.task.findUnique({
     where: { id: taskId },
     select: {
-      id: true, projectId: true, title: true, number: true, runState: true, runStateReason: true,
-      type: { select: { kind: true } }, assignedAgent: true, project: { select: { key: true } },
+      id: true, projectId: true, title: true, number: true, runState: true, runStateReason: true, onBehalfOfUserId: true,
+      assignedAgent: true, project: { select: { key: true } },
     },
   })
   if (!task) return { refusal: 'There is no such task' }
   await requireProjectEntitlement({ kind: 'turn', turn: capability }, task.projectId, tool, 'work')
   const key = `${task.project.key}-${task.number}`
-  if (task.type?.kind === 'EPIC') return { refusal: EPIC_NOT_RUN }
   if (!task.assignedAgent) return { refusal: `${key} has no agent assigned to do it` }
   if (task.runState === 'RUN_BLOCKED' && task.runStateReason === LOST_ACCESS_REASON) return { refusal: LOST_ACCESS_RUN_REFUSAL }
   if (task.runState === 'RUN_BLOCKED' && task.runStateReason === WAITING_FOR_ANSWER_REASON) return { refusal: WAITING_FOR_ANSWER_RUN_REFUSAL }
@@ -51,7 +50,9 @@ export async function queueAsPerson(capability: TurnCapability & { actingUserId:
   if (task.runState !== 'RUN_QUEUED') {
     const { count } = await prisma.task.updateMany({
       where: { id: taskId, ...RUNNABLE_AGAIN },
-      data: askedToStart('person', personQueuer(personId), QUEUED_IN_CONVERSATION),
+      // The person takes it up (access.md A10); the agent asking for them has not read it for them, so one reworded by
+      // someone who can't see the work is held, and the reply is told why.
+      data: { ...askedToStart('person', personQueuer(personId), QUEUED_IN_CONVERSATION), ...(await takenUpBy(task, personId)) },
     })
     if (count === 0) return { refusal: `A run of ${key} was queued or started by something else first` }
     await notifyBoardsOfTasks([taskId])

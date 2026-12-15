@@ -15,7 +15,6 @@ vi.mock('wasp/server', async () => {
 
 import { getPins } from '../queries'
 import { pinItem, unpinItem } from '../actions'
-import { withStatedClientVersion } from '../../server/clientScope'
 
 const ctx = (user?: { id: string }) => ({ user }) as any
 
@@ -77,19 +76,6 @@ describe('pinning a space @SC-2301', () => {
     expect(await prisma.pin.count({ where: { userId: me.id } })).toBe(1)
     await unpinItem({ kind: 'SPACE', itemId: space.id }, ctx(me))
     expect(await prisma.pin.count({ where: { userId: me.id } })).toBe(0)
-  })
-
-  it('a client before 1.10 is sent no space pin, and its other pins as they were', async () => {
-    const me = await createUser()
-    const space = await createTeamSpace()
-    const project = await createProject({ name: 'Agenthix' })
-    await prisma.projectMember.create({ data: { projectId: project.id, userId: me.id } })
-    await pinItem({ kind: 'SPACE', itemId: space.id }, ctx(me))
-    await pinItem({ kind: 'PROJECT', itemId: project.id }, ctx(me))
-    const older = await withStatedClientVersion('1.9', () => getPins(undefined as any, ctx(me)))
-    expect(older.map((p) => p.kind)).toEqual(['PROJECT'])
-    const current = await withStatedClientVersion('1.10', () => getPins(undefined as any, ctx(me)))
-    expect(current.map((p) => p.kind)).toEqual(['SPACE', 'PROJECT'])
   })
 })
 

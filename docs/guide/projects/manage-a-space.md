@@ -25,11 +25,11 @@ Open **People**. Only the space's admins change it.
 
 - **Add someone** adds anyone in the organisation as a member. The dialog stays open, saying who was added, until you press **Done**.
 - **Make admin** and **Make member** change a person's role.
-- **Remove** takes a person out of the space, after a confirm. On your own row it reads **Leave**: you stay in every project you are in, and stop seeing the space's projects that are open only to the space, and its People and Settings.
+- **Remove** takes a person out of the space, after a confirm. On your own row it reads **Leave**: you stay in every project you are in, and stop seeing the space's projects whose tasks are open only to the space, and its People and Settings.
 
 A space always keeps at least one admin. Removing or demoting the last one is refused, and the page says "Finance needs at least one admin. Make someone else an admin first. Nothing was changed." If the last admin leaves the organisation, organisation admins see **No admin.** on the space's card, its Overview and its Settings, and appoint one in **Settings**. Those pages name no admins to anyone else, and where they would give an admin's name, they say "Ask an organisation admin."
 
-Being a member or an admin of a space gives nothing inside any project. A person added to one Finance project need not be a Finance member, and a Finance admin is not in a Finance project unless its admins add them.
+Being a member or an admin of a space gives no project's work. A person added to one Finance project need not be a Finance member, and a Finance admin is not in a Finance project unless its admins add them.
 
 ## Change a space's settings
 
@@ -43,7 +43,7 @@ Open **Settings**.
 
 Only a space's admins create projects in it. Members of an organisation can no longer make a project outside a space they administer. They can still make a [personal project](projects.md#personal-projects).
 
-From a space's **Overview** or **Projects**, select **New project**: see [Create a project](projects.md#create-a-project). The creator becomes the project's first admin and only member.
+From a space's **Overview** or **Projects**, select **New project**: see [Create a project](projects.md#create-a-project). The creator becomes the project's first admin and the only person in it.
 
 **New project** shows on a space's pages only to its admins. From **Projects**, someone who administers no team space is offered only **Your space**, with a line saying that a team space's projects are made by its admins. If you stop being a space's admin while the dialog is open, it keeps what you typed and says why the project can't be made there: see [Create a project](projects.md#create-a-project).
 

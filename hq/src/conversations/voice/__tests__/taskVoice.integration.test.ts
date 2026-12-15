@@ -70,10 +70,12 @@ describe('live voice in a task\'s conversation', () => {
     expect(await holder(conversation.id)).toBe(sam.id)
   })
 
-  it('is refused while two may, a Viewer counted, with the same words on the button', async () => {
+  it("is refused while two may, with the same words on the button; a Viewer, who can't read it, isn't counted", async () => {
     const { sam, project, conversation } = await taskThread()
     const mia = await createUserWithRole('MEMBER')
-    await joinProjectAs(project.id, mia.id, 'VIEWER')
+    await joinProjectAs(project.id, (await createUserWithRole('MEMBER')).id, 'VIEWER')
+    expect((await conversationViewFor(conversation.id, sam.id)).voice.available).toBe(true)
+    await joinProjectAs(project.id, mia.id, 'MEMBER')
     expect((await conversationViewFor(conversation.id, sam.id)).voice).toMatchObject({ available: false, unavailableReason: VOICE_CALL })
     await expect(startVoice('s1', sam.id, conversation.id)).rejects.toThrow(new VoiceRefused(VOICE_CALL))
     expect(await holder(conversation.id)).toBeNull()

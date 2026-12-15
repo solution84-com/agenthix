@@ -73,7 +73,7 @@ describe('making a personal project @SC-1207', () => {
     })
     expect(row.members).toEqual([expect.objectContaining({ userId: person.id, role: 'ADMIN' })])
     expect(row.boards).toEqual([])
-    expect(row.taskTypes.map(t => t.kind).sort()).toEqual(['EPIC', 'TASK'])
+    expect(row.taskTypes.map(t => t.kind).sort()).toEqual(['EPIC', 'INITIATIVE', 'TASK'])
   })
 
   it('puts it on the site that holds the person’s own storage and provisions its files there', async () => {

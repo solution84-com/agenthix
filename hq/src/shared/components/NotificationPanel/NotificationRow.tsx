@@ -1,8 +1,8 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router'
 import { KeyRound, Settings2 } from 'lucide-react'
 import { PanelItem, PanelItemAction } from '@agenthix/ui/primitives'
-import { AGENT_JOIN_REQUEST_TYPE, PERSISTENT_TYPES, type NotificationItem } from '../../../notifications/notificationKinds'
+import { AGENT_JOIN_REQUEST_TYPE, PERSISTENT_TYPES, TASK_MENTION_TYPE, type NotificationItem } from '../../../notifications/notificationKinds'
 import { AgentJoinRequestActions } from './AgentJoinRequestActions'
 import { joinRequestDetail } from './joinRequestWords'
 import { AgentAvatar } from '../SessionComponents'
@@ -38,6 +38,8 @@ export function NotificationRow({ n, needsYou, onOpenRequest, onDismiss }: {
   const { approve, approving, failure, clearFailure } = useApproveNow()
   const approveFailed = useAttentionWhen(failure, { kind: 'alert', title: 'The request was not approved', onClose: clearFailure })
   const navigate = useNavigate()
+  // Being in view marks it seen within a second: it keeps looking new until the panel closes, so the person finds what the bell counted.
+  const [newMention] = useState(n.type === TASK_MENTION_TYPE && n.status === 'unread')
   const avatarUrl = useAgentImageUrl(n.task?.agent?.avatarUrl)
   const go = n.actionUrl ? () => navigate(n.actionUrl!) : undefined
 
@@ -75,8 +77,8 @@ export function NotificationRow({ n, needsYou, onOpenRequest, onDismiss }: {
       detail={detail}
       time={whenText(n.createdAt)}
       action={action}
-      unread={n.status === 'unread'}
-      quiet={!needsYou}
+      unread={newMention || n.status === 'unread'}
+      quiet={!needsYou && !newMention}
       onOpen={needsYou && n.type === 'tool_approval' && n.task ? () => onOpenRequest(n.task!.key) : go}
       onDismiss={canDismiss ? () => onDismiss(n.id) : undefined}
     />

@@ -1,6 +1,6 @@
 /** The member list's words: where a role comes from, the roles that raise someone, and what a team's people get. */
 import { describe, it, expect } from 'vitest'
-import { agentSource, higherRoles, joinsAs, membersLine, ownRoleNote, personSource, teamRoleOf, throughTeamHints } from '../memberWords'
+import { agentSource, higherRoles, joinsAs, membersLine, ownRoleRefused, personSource, teamRoleOf, roleWithOwn, throughTeamHints } from '../memberWords'
 
 const studio = { id: 't1', name: 'Studio', role: 'MEMBER' as const }
 const ops = { id: 't2', name: 'Operations', role: 'VIEWER' as const }
@@ -24,14 +24,20 @@ describe('making someone a direct member', () => {
   it('offers only roles higher than their teams give', () => {
     expect(teamRoleOf([studio, ops])).toBe('MEMBER')
     expect(higherRoles([studio])).toEqual(['ADMIN'])
-    expect(higherRoles([ops])).toEqual(['MEMBER', 'ADMIN'])
+    expect(higherRoles([ops])).toEqual(['PLANNER', 'MEMBER', 'ADMIN'])
     expect(higherRoles([{ ...studio, role: 'ADMIN' }])).toEqual([])
   })
 
   it('says why the others change nothing', () => {
-    expect(ownRoleNote('MEMBER', [studio])).toBe('The same as Studio gives')
-    expect(ownRoleNote('VIEWER', [studio])).toBe('Lower than Studio gives: it would change nothing')
-    expect(ownRoleNote('ADMIN', [studio])).toMatch(/settings and who is in it/)
+    expect(ownRoleRefused('MEMBER', [studio])).toBe('The same as Studio gives')
+    expect(ownRoleRefused('VIEWER', [studio])).toBe('Lower than Studio gives: it would change nothing')
+    expect(ownRoleRefused('ADMIN', [studio])).toBeUndefined()
+  })
+
+  it('applies the higher of their own role and their teams\u2019', () => {
+    expect(roleWithOwn('VIEWER', [studio, ops])).toBe('MEMBER')
+    expect(roleWithOwn('ADMIN', [studio])).toBe('ADMIN')
+    expect(roleWithOwn('VIEWER', [])).toBe('VIEWER')
   })
 
   it('says what to do instead of changing or removing someone a team brings', () => {

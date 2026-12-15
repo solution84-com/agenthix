@@ -10,6 +10,8 @@ import { describe, expect, it } from 'vitest'
 const ROOT = path.resolve(__dirname, '../../../..')
 const MODULES = ['hq/src', 'ui/src', 'core/src', 'site/src', 'console/src', 'console-web/src']
 const THE_CHECK = 'hq/src/projects/openTo.ts'
+/** The sample data and the tests' fixtures, which make open projects and ask about none. */
+const SEEDS = ['hq/src/server/seed.ts', 'hq/src/demo/seed/organisation.ts', 'hq/src/test/factories.ts']
 
 /** What may be compared with `OPEN`: a state, never an access level. */
 const STATES = new Set(['state', 'readyState'])
@@ -75,7 +77,7 @@ describe('one check decides open (S15) @SR3 @SC-2311', () => {
     expect(files.length).toBeGreaterThan(1000)
     const left = files
       .map(f => ({ rel: path.relative(ROOT, f).split(path.sep).join('/'), hits: openAccessTests(readFileSync(f, 'utf8')) }))
-      .filter(f => f.hits.length > 0 && f.rel !== THE_CHECK)
+      .filter(f => f.hits.length > 0 && f.rel !== THE_CHECK && !SEEDS.includes(f.rel))
     expect(left).toEqual([])
   })
 })

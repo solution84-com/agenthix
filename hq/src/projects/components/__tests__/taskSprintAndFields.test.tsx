@@ -17,7 +17,7 @@ vi.mock('wasp/client/operations', () => ({
 }))
 vi.mock('@agenthix/ui/tasks', () => ({ TaskFact: ({ label, children }: { label: string; children: React.ReactNode }) => <div><span>{label}</span>{children}</div> }))
 
-import { EPIC_HAS_NO_SPRINT, FINISHED_SPRINT_KEEPS, TaskSprintFact } from '../TaskSprintFact'
+import { FINISHED_SPRINT_KEEPS, TaskSprintFact } from '../TaskSprintFact'
 import { TaskFieldFacts } from '../TaskFieldFacts'
 
 afterEach(() => { cleanup(); vi.clearAllMocks() })
@@ -26,7 +26,7 @@ const change = (_what: string, work: () => Promise<unknown>) => { void work() }
 
 describe("a task's Sprint", () => {
   it('offers None, the current sprint and those planned ahead, and plans the task into the one chosen', () => {
-    render(<TaskSprintFact task={{ id: 't1', projectId: 'p1', sprintId: null }} canChange change={change} onChanged={vi.fn()} />)
+    render(<TaskSprintFact task={{ id: 't1', projectId: 'p1', sprintId: null }} change={change} onChanged={vi.fn()} />)
     const select = screen.getByRole('combobox', { name: 'Sprint' }) as HTMLSelectElement
     expect([...select.options].map(o => o.text)).toEqual(['None', 'Sprint 4 (current)', 'Sprint 5'])
     fireEvent.change(select, { target: { value: 's5' } })
@@ -34,32 +34,48 @@ describe("a task's Sprint", () => {
   })
 
   it('takes the task out with None', () => {
-    render(<TaskSprintFact task={{ id: 't1', projectId: 'p1', sprintId: 's4' }} canChange change={change} onChanged={vi.fn()} />)
+    render(<TaskSprintFact task={{ id: 't1', projectId: 'p1', sprintId: 's4' }} change={change} onChanged={vi.fn()} />)
     fireEvent.change(screen.getByRole('combobox', { name: 'Sprint' }), { target: { value: '' } })
     expect(ops.takeOut).toHaveBeenCalledWith({ projectId: 'p1', taskIds: ['t1'] })
   })
 
-  it('keeps a task in a finished sprint, and never plans an epic, saying why', () => {
-    render(<TaskSprintFact task={{ id: 't1', projectId: 'p1', sprintId: 's3' }} canChange change={change} onChanged={vi.fn()} />)
+  it('keeps a task in a finished sprint, saying why, and plans an epic as any task', () => {
+    render(<TaskSprintFact task={{ id: 't1', projectId: 'p1', sprintId: 's3' }} change={change} onChanged={vi.fn()} />)
     const select = screen.getByRole('combobox', { name: 'Sprint' }) as HTMLSelectElement
     expect(select.disabled).toBe(true)
     expect(select.value).toBe('s3')
     expect(select.parentElement?.parentElement?.getAttribute('title')).toBe(FINISHED_SPRINT_KEEPS)
     cleanup()
-    render(<TaskSprintFact task={{ id: 'e1', projectId: 'p1', sprintId: null, type: { kind: 'EPIC' } }} canChange change={change} onChanged={vi.fn()} />)
+    render(<TaskSprintFact task={{ id: 'e1', projectId: 'p1', sprintId: null, type: { kind: 'EPIC' } }} change={change} onChanged={vi.fn()} />)
     const epic = screen.getByRole('combobox', { name: 'Sprint' }) as HTMLSelectElement
-    expect(epic.disabled).toBe(true)
-    expect(epic.parentElement?.parentElement?.getAttribute('title')).toBe(EPIC_HAS_NO_SPRINT)
+    expect(epic.disabled).toBe(false)
+  })
+
+  it('is its name as text for someone who may not plan, and left out when it is in none @T5a @SC-2491', () => {
+    const { unmount } = render(<TaskSprintFact task={{ id: 't1', projectId: 'p1', sprintId: null }} whyNot="Planners and members change it" change={change} onChanged={vi.fn()} />)
+    expect(screen.queryByText('Sprint')).toBeNull()
+    unmount()
+    render(<TaskSprintFact task={{ id: 't1', projectId: 'p1', sprintId: 's4' }} whyNot="Planners and members change it" change={change} onChanged={vi.fn()} />)
+    expect(screen.queryByRole('combobox')).toBeNull()
+    expect(screen.getByText('Sprint 4')).toBeTruthy()
   })
 })
 
 describe("a task's custom fields", () => {
   it('shows one row per field with its value, — for none, and sets a value only in that field', () => {
-    render(<TaskFieldFacts task={{ id: 't1' }} fields={FIELDS as never} values={[{ fieldId: 'f1', optionId: 'o2' }]} canChange change={change} onChanged={vi.fn()} />)
+    render(<TaskFieldFacts task={{ id: 't1' }} fields={FIELDS as never} values={[{ fieldId: 'f1', optionId: 'o2' }]} change={change} onChanged={vi.fn()} />)
     const select = screen.getByRole('combobox', { name: 'Launch stage' }) as HTMLSelectElement
     expect(select.value).toBe('o2')
     expect([...select.options].map(o => o.text)).toEqual(['—', 'Design', 'Review'])
     fireEvent.change(select, { target: { value: '' } })
     expect(ops.setValue).toHaveBeenCalledWith({ taskId: 't1', fieldId: 'f1', optionId: null })
+  })
+
+  it('reads each value as text for someone who may not plan, and leaves out a field with none @T5a @SC-2491', () => {
+    const two = [...FIELDS, { id: 'f2', name: 'Team', options: [{ id: 'o3', name: 'Web' }] }]
+    render(<TaskFieldFacts task={{ id: 't1' }} fields={two as never} values={[{ fieldId: 'f1', optionId: 'o2' }]} whyNot="Planners and members change it" change={change} onChanged={vi.fn()} />)
+    expect(screen.queryByRole('combobox')).toBeNull()
+    expect(screen.getByText('Review')).toBeTruthy()
+    expect(screen.queryByText('Team')).toBeNull()
   })
 })

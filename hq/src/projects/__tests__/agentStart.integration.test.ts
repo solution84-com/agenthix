@@ -37,7 +37,7 @@ const row = (id: string) => prisma.task.findUniqueOrThrow({ where: { id } })
 const runStates = async (ids: string[]) => Promise.all(ids.map(async id => (await row(id)).runState))
 
 describe('the ready tasks a Start lists', () => {
-  it("are the agent's To do tasks never run, in rank order; an epic and a Run at… time cannot run; others are not listed", async () => {
+  it("are the agent's To do tasks never run, in rank order, an epic among them; one with a Run at… time cannot run; others are not listed", async () => {
     const w = await agentInProject()
     const second = await addTask(w, ready('m', { title: 'Second' }))
     const first = await addTask(w, ready('c', { title: 'First' }))
@@ -52,8 +52,8 @@ describe('the ready tasks a Start lists', () => {
 
     const plan = await startPlan(w.project.id, w.agent.id)
     expect(plan.agents).toHaveLength(1)
-    expect(plan.agents[0].ready.map(t => t.id)).toEqual([first.id, second.id])
-    expect(plan.cantRun.map(t => [t.id, t.reason])).toEqual([[epic.id, 'epic'], [timed.id, 'startTime']])
+    expect(plan.agents[0].ready.map(t => t.id)).toEqual([first.id, epic.id, second.id])
+    expect(plan.cantRun.map(t => [t.id, t.reason])).toEqual([[timed.id, 'startTime']])
   })
 
   it('for Start all agents, are grouped by agent, with a task that has no agent among what cannot run', async () => {
@@ -97,18 +97,17 @@ describe("an agent's Start", () => {
     expect(await runStates([a.id, b.id])).toEqual(['RUN_FAILED', 'RUN_ACTIVE'])
   })
 
-  it('never puts in line a task that is not ready for this agent: another agent\'s, another project\'s, an epic, a Run at…, one not in To do', async () => {
+  it('never puts in line a task that is not ready for this agent: another agent\'s, another project\'s, a Run at…, one not in To do', async () => {
     const w = await agentInProject()
     const elsewhere = await agentInProject()
     const others = await addTask({ ...w, agent: await createAgent() }, ready('a'))
     const foreign = await addTask({ ...elsewhere, agent: w.agent }, ready('a'))
-    const epic = await addTask(w, ready('a', { epic: true }))
     const timed = await addTask(w, ready('a', { scheduleNextDueAt: later() }))
     const backlog = await addTask(w, ready('a', { state: 'BACKLOG' }))
-    const ids = [others.id, foreign.id, epic.id, timed.id, backlog.id]
+    const ids = [others.id, foreign.id, timed.id, backlog.id]
 
     expect(await startAgent(w.project.id, w.agent.id, ids, w.person.id)).toEqual({ started: 0, agents: 0 })
-    expect(await runStates(ids)).toEqual(Array(5).fill('RUN_NONE'))
+    expect(await runStates(ids)).toEqual(Array(4).fill('RUN_NONE'))
     expect(dispatchFake.dispatchedTaskRuns).toHaveLength(0)
   })
 

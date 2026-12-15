@@ -50,7 +50,8 @@ function DraggableCard({ card, p, ghost }: { card: ViewCardData; p: ViewColumnsP
     <div
       ref={node => { drag.setNodeRef(node); drop.setNodeRef(node) }}
       {...drag.attributes} {...drag.listeners} {...press}
-      role={undefined} tabIndex={undefined}
+      // It is not itself a control: where nothing is dragged, what is on the card still works.
+      role={undefined} tabIndex={undefined} aria-disabled={undefined}
       className={`relative ${ghost ? 'opacity-50' : ''}`}
     >
       <ViewCard card={card} showType={p.showType} onOpen={() => p.onOpen(card)} menu={p.menuFor(card)} />

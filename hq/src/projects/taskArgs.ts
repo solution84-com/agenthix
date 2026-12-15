@@ -6,6 +6,7 @@
  */
 import { HttpError } from 'wasp/server'
 import { isTaskState, type CreateTaskArgs } from '@agenthix/core'
+import { isRunMarker } from './taskCommentLive'
 
 const PRIORITIES: readonly string[] = ['LOW', 'MEDIUM', 'HIGH']
 
@@ -23,11 +24,11 @@ type CheckedCreateTaskArgs = {
 
 /** Only the declared fields, each checked: anything else the request carried is left behind. */
 export function createTaskArgs(args: CreateTaskArgs): CheckedCreateTaskArgs {
-  const { projectId, title, description, typeId, columnId, state, assignedAgentId, priority, labels } = args
+  const { projectId, title, description, typeId, columnId, state, assignedAgentId, parentId, priority, labels } = args
   if (!isText(projectId) || !projectId) refuse('A project id is required')
   if (!isText(title) || !title.trim()) refuse('A task needs a title')
-  if (!optionalText(description) || !optionalText(assignedAgentId) || !optionalText(typeId) || !optionalText(columnId)) {
-    refuse('description, typeId, columnId and assignedAgentId must be text')
+  if (!optionalText(description) || !optionalText(assignedAgentId) || !optionalText(typeId) || !optionalText(columnId) || !optionalText(parentId)) {
+    refuse('description, typeId, columnId, assignedAgentId and parentId must be text')
   }
   if (state !== undefined && state !== null && !isTaskState(state)) refuse('state must be BACKLOG, TODO, IN_PROGRESS or DONE')
   if (priority !== undefined && (!isText(priority) || !PRIORITIES.includes(priority.toUpperCase()))) {
@@ -38,7 +39,7 @@ export function createTaskArgs(args: CreateTaskArgs): CheckedCreateTaskArgs {
     projectId, title, description: given(description),
     typeId: given(typeId), columnId: given(columnId),
     state: isTaskState(state) ? state : undefined,
-    assignedAgentId: given(assignedAgentId), priority, labels,
+    assignedAgentId: given(assignedAgentId), parentId: given(parentId), priority, labels,
   }
 }
 
@@ -47,7 +48,7 @@ export const APPROVAL_COMMENT_PREFIX = '__MANIFEST_APPROVAL__:'
 
 export function requireCommentContent(content: unknown): string {
   if (!isText(content)) refuse('A comment must be text')
-  if (content.trimStart().startsWith(APPROVAL_COMMENT_PREFIX)) refuse('A comment cannot begin with that marker: it is how hq records a tool request')
+  if (isRunMarker(content.trimStart())) refuse('A comment cannot begin with that marker: it is how hq records a tool request and its denial')
   return content
 }
 

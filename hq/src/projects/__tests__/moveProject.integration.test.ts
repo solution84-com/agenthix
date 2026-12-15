@@ -258,7 +258,7 @@ describe('what can and can\'t move (S18, S24) @SC-2317', () => {
 })
 
 describe('a project open to the space follows its space @SC-2317', () => {
-  it('the old space\'s member loses it from lists and join; the new one\'s gains it; who joined before stays', async () => {
+  it('the old space\'s member loses it from every list; the new one\'s gains it; nobody joins by themselves, and who was in it stays', async () => {
     const { launch, finance, shop, orgAdmin, financeMember, shopMember, mo } = await world()
     expect(await listedTo(financeMember.id)).toContain(launch.id)
     expect(await listedTo(shopMember.id)).not.toContain(launch.id)
@@ -272,12 +272,13 @@ describe('a project open to the space follows its space @SC-2317', () => {
     await expect(getProjectPreview({ projectId: launch.id }, as(financeMember))).rejects.toMatchObject({ statusCode: 404 })
     await expect(joinProject({ projectId: launch.id }, as(financeMember))).rejects.toMatchObject({ statusCode: 404 })
 
-    // Shop's member: listed in each, previewed and joined in one step.
+    // Shop's member: listed in each and previewed, never joined by themselves.
     expect(await listedTo(shopMember.id)).toContain(launch.id)
     expect(await cardsOf(shopMember.id)).toContain(launch.id)
     expect(await spaceProjects(shop.key, shopMember.id)).toContain(launch.id)
-    await expect(getProjectPreview({ projectId: launch.id }, as(shopMember))).resolves.toMatchObject({ canJoin: true })
-    await expect(joinProject({ projectId: launch.id }, as(shopMember))).resolves.toEqual({ ok: true })
+    await expect(getProjectPreview({ projectId: launch.id }, as(shopMember))).resolves.toMatchObject({ isMember: false, canJoin: false })
+    await expect(joinProject({ projectId: launch.id }, as(shopMember))).rejects.toMatchObject({ statusCode: 403 })
+    expect(await projectRole(launch.id, shopMember.id)).toBeNull()
 
     // Mo joined before the move: still a member, still reaches it.
     expect(await projectRole(launch.id, mo.id)).toBe('MEMBER')

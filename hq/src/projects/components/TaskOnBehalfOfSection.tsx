@@ -1,66 +1,45 @@
-import { useState } from 'react'
-import { useQuery, useAction, getTaskOnBehalfOf, setTaskOnBehalfOf } from 'wasp/client/operations'
 import { TaskFact } from '@agenthix/ui/tasks'
 import { PersonProfileTrigger } from '../../people/PersonProfileCard'
 import { NativeSelect } from '../../shared/components/ui/NativeSelect'
-import { retryUnlessDenied } from '../place/retryUnlessDenied'
-import { ShowAttention } from '@agenthix/ui/attention'
-import { pressFailureWords } from '../../shared/failureWords'
+import { heldForPersonWords, useTaskPerson } from './useTaskPerson'
 
 /**
- * Who the task is done on behalf of, and who queued it (adr-0089). A project
- * admin may choose someone else, which is also how a task blocked because its
- * person lost access is released.
+ * Who the task is done on behalf of, and who queued it (adr-0089): plain text for anyone but a project admin, with no
+ * line about it (tasks.md T3), and for a project admin, who may choose someone else, which is also how a task held because its person lost access is released. While it
+ * is held nobody is shown as chosen, so choosing the same person again is a choice too.
  */
-export function TaskOnBehalfOfSection({ taskId, onChanged }: { taskId: string; onChanged?: () => void }) {
-  const { data, refetch } = useQuery(getTaskOnBehalfOf, { taskId }, { retry: retryUnlessDenied })
-  const setOnBehalfOf = useAction(setTaskOnBehalfOf)
-  const [error, setError] = useState('')
-  const [busy, setBusy] = useState(false)
-
+export function TaskOnBehalfOfSection({ taskId, onChanged }: {
+  taskId: string
+  onChanged?: () => void
+}) {
+  const { data, name, choose, busy, dialog } = useTaskPerson(taskId, onChanged)
   if (!data) return null
   const { onBehalfOf, queuedBy, blockedForLostAccess, canReassign, candidates } = data
-  const name = onBehalfOf.username ?? 'a removed person'
-
-  async function choose(userId: string) {
-    if (!userId || (userId === onBehalfOf.userId && !blockedForLostAccess)) return
-    setError('')
-    setBusy(true)
-    try {
-      await setOnBehalfOf({ taskId, userId })
-      await refetch()
-      onChanged?.()
-    } catch (err) {
-      setError(pressFailureWords(err, 'Could not change who this task is for'))
-    } finally {
-      setBusy(false)
-    }
-  }
+  const chosen = !blockedForLostAccess && candidates.some(c => c.userId === onBehalfOf.userId)
 
   return (
     <TaskFact label="For">
       <div className="space-y-1.5">
-        {blockedForLostAccess && (
-          <div className="rounded-lg border border-warning/20 bg-warning/10 px-3 py-2.5 text-small leading-relaxed text-warning">
-            {name} no longer has access to this project, so this task is blocked until a project admin chooses
-            someone else.
-          </div>
-        )}
         {canReassign ? (
           <NativeSelect
             size="sm"
-            value={candidates.some(c => c.userId === onBehalfOf.userId) ? onBehalfOf.userId : ''}
+            value={chosen ? onBehalfOf.userId : ''}
             disabled={busy}
-            onChange={e => void choose(e.target.value)}
+            onChange={e => { if (e.target.value && !(chosen && e.target.value === onBehalfOf.userId)) void choose(e.target.value) }}
             aria-label="On behalf of"
           >
-            {!candidates.some(c => c.userId === onBehalfOf.userId) && <option value="">{name} — choose someone</option>}
+            {!chosen && <option value="">{name} — choose someone</option>}
             {candidates.map(c => (
               <option key={c.userId} value={c.userId}>{c.username ?? c.userId}</option>
             ))}
           </NativeSelect>
         ) : (
-          <p>{onBehalfOf.username ? <PersonProfileTrigger userId={onBehalfOf.userId}>{name}</PersonProfileTrigger> : name}</p>
+          <p>{name}</p>
+        )}
+        {blockedForLostAccess && (
+          <p className="text-micro text-text-muted">
+            {heldForPersonWords(name, onBehalfOf.mayWork)}. It waits until {canReassign ? 'you choose who it is for' : 'one of the project’s admins chooses who it is for'}.
+          </p>
         )}
         {queuedBy && (
           <p className="text-micro text-text-muted">
@@ -72,7 +51,7 @@ export function TaskOnBehalfOfSection({ taskId, onChanged }: { taskId: string; o
               : `${queuedBy.agentHandle ? `@${queuedBy.agentHandle}` : 'an agent'} during a run`}
           </p>
         )}
-        <ShowAttention kind="alert" text={error} title="The task was not reassigned" onClose={() => setError('')} />
+        {dialog}
       </div>
     </TaskFact>
   )

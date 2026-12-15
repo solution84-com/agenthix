@@ -2,8 +2,8 @@
  * The places whose items hq holds (navigation, places.md §4, L13; R3): spaces, projects, boards (`boardSource.ts`),
  * Your tasks, routines and Workrooms. Each rule is a `where` the item's own query carries, so nothing the viewer can't see is read, and
  * each is the rule that kind's page reads today:
- * - a project, board, task, routine or Workroom may be opened while the viewer is in its project
- *   (`entitledProjectsFilter`, as a pin and the task page check);
+ * - a project, board or task may be opened while the viewer sees its project's tasks (`taskProjectsFilter`, as a pin
+ *   and the task page check), a routine or Workroom while they read its work (`entitledProjectsFilter`);
  * - Projects lists every project the viewer may see listed (`visibleProjectsFilter`, the Projects page's) in a space
  *   they may view, Your space's own project aside; Boards, Routines and Workrooms list those of the projects whose work a list panel may name
  *   (`panelProjectFilter`); Your tasks lists the viewer's own, as the Your tasks page does;
@@ -12,6 +12,7 @@
 import { prisma } from 'wasp/server'
 import type { Prisma } from '@prisma/client'
 import { entitledProjectsFilter, visibleProjectsFilter } from '../../projects/membership'
+import { taskProjectsFilter } from '../../projects/taskAccess'
 import { DONE_WINDOW_MS } from '../../projects/doneWindow'
 import { viewableSpaces } from '../../spaces/spaceView'
 import { panelProjectFilter } from '../panelScope'
@@ -72,15 +73,15 @@ const projects = heldSource<Prisma.ProjectWhereInput>({
     .map(p => ({ id: p.id, name: p.name, href: `/projects/${encodeURIComponent(p.key)}`, ...inProject(p) })),
   // Your space's own project is never one of Projects' items, as in the project switcher: it is Your space, reached
   // from Spaces. It is neither recorded, pinned in this panel, listed nor found.
-  see: viewerId => ({ AND: [entitledProjectsFilter(viewerId), { personalSpace: false }] }),
+  see: viewerId => ({ AND: [taskProjectsFilter(viewerId), { personalSpace: false }] }),
   listed: viewerId => ({ AND: [visibleProjectsFilter(viewerId), { space: viewableSpaces(viewerId) }, { personalSpace: false }] }),
 })
 
-/** Your tasks: the viewer's own, epics aside, not archived, open or done in the last 30 days (`readYourTasksPanel`). */
+/** Your tasks: the viewer's own, not archived, open or done in the last 30 days (`readYourTasksPanel`). */
 export function yourTasksWhere(viewerId: string, now = Date.now()): Prisma.TaskWhereInput {
   return {
-    onBehalfOfUserId: viewerId, archived: false, NOT: { type: { is: { kind: 'EPIC' } } },
-    project: entitledProjectsFilter(viewerId),
+    onBehalfOfUserId: viewerId, archived: false,
+    project: taskProjectsFilter(viewerId),
     OR: [{ state: { not: 'DONE' } }, { doneAt: { gte: new Date(now - DONE_WINDOW_MS) } }],
   }
 }
@@ -92,7 +93,7 @@ const tasks = heldSource<Prisma.TaskWhereInput>({
       const taskKey = `${t.project.key}-${t.number}`
       return { id: t.id, name: t.title, href: `/tasks/${encodeURIComponent(taskKey)}`, taskKey, ...inProject(t.project) }
     }),
-  see: viewerId => ({ project: entitledProjectsFilter(viewerId) }),
+  see: viewerId => ({ project: taskProjectsFilter(viewerId) }),
   listed: viewerId => yourTasksWhere(viewerId),
 })
 

@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { useQuery, useAction, getProjects, addTeamToProject } from 'wasp/client/operations'
 import { Button, FormField, Modal, NativeSelect } from '@agenthix/ui/primitives'
+import { ProjectRoleField } from '@agenthix/ui/people'
 import type { TeamDetail } from '../../teams/teamQueries'
-import { ROLE_LABEL, type TeamRole } from './teamWords'
+import type { TeamRole } from './teamWords'
 import { useAttentionWhen } from '@agenthix/ui/attention'
 import { pressFailureWords } from '../../../shared/failureWords'
 
@@ -37,11 +38,7 @@ export function AddToProjectDialog({ open, team, onClose, onAdded }: { open: boo
             {choices.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
           </NativeSelect>
         </FormField>
-        <FormField label="Role" htmlFor="add-team-role">
-          <NativeSelect id="add-team-role" value={role} onChange={e => setRole(e.target.value as TeamRole)}>
-            {(Object.keys(ROLE_LABEL) as TeamRole[]).map(r => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
-          </NativeSelect>
-        </FormField>
+        <ProjectRoleField label="Role" value={role} onChange={setRole} />
         {errorDialog}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onClose}>Cancel</Button>

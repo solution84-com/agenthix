@@ -33,14 +33,14 @@ export function placeSections(place: Place): PlaceSection[] {
   ]
   return [
     { id: OVERVIEW_SECTION, label: 'Overview' },
-    { id: CONVERSATIONS_SECTION, label: 'Conversations' },
+    ...(place.noConversations ? [] : [{ id: CONVERSATIONS_SECTION, label: 'Conversations' }]),
     ...ordered.map(({ id, label, count, tone }) => ({ id, label, count, tone })),
   ]
 }
 
 /** The section an address's `?tool=` opens: Overview for none, or for a tool the place does not have. */
 export function chosenSection(place: Place, tool: string | null): string {
-  if (tool === CONVERSATIONS_SECTION) return CONVERSATIONS_SECTION
+  if (tool === CONVERSATIONS_SECTION) return place.noConversations ? OVERVIEW_SECTION : CONVERSATIONS_SECTION
   const found = findTool(place, tool)
   if (!found) return OVERVIEW_SECTION
   return found.aliasOf ?? found.id

@@ -74,11 +74,11 @@ RUN mkdir -p ui/node_modules/@types \
 # imports), and `wasp build` refuses to run without it; the script also
 # compiles, so the generated code's packages are installed as the lockfile pins
 # them, and fails if the lockfile moved.
-RUN NODE_OPTIONS=--max-old-space-size=4096 hq/scripts/install.sh
+RUN NODE_OPTIONS=--max-old-space-size=6144 hq/scripts/install.sh
 # The robots, where the picker's client code reads them from (spec, The robots).
 COPY --from=robots /robots hq/assets/robots
 # Building Wasp's SDK type-checks every operation, and has grown past Node's default heap (as in CI's checks).
-RUN cd hq && NODE_OPTIONS=--max-old-space-size=4096 npx wasp build
+RUN cd hq && NODE_OPTIONS=--max-old-space-size=6144 npx wasp build
 
 FROM wasp AS web-build
 # Wasp fixes the browser app's server address when it is built. It is built
@@ -86,7 +86,7 @@ FROM wasp AS web-build
 # answers at; hq-web puts HQ's real address in its place when it starts
 # (adr-0111, web-address.sh). The build fails if the placeholder does not
 # reach the built files, as it would if Wasp changed how it embeds it.
-RUN cd hq && NODE_OPTIONS=--max-old-space-size=4096 REACT_APP_API_URL=https://hq-address.invalid npx vite build \
+RUN cd hq && NODE_OPTIONS=--max-old-space-size=6144 REACT_APP_API_URL=https://hq-address.invalid npx vite build \
  && grep -rqF https://hq-address.invalid .wasp/out/web-app/build
 
 # The platform guide agents read (agent knowledge spec, part 1): the user guide's pages, its glossary and the tools
@@ -179,7 +179,7 @@ RUN mkdir -p /ui/node_modules/@types \
  && test -e /ui/node_modules/@types/react/index.d.ts \
  && test -e /ui/node_modules/@types/react-dom/index.d.ts
 RUN cd .wasp/out/server && npx prisma generate --schema='../db/schema.prisma'
-RUN cd .wasp/out/server && NODE_OPTIONS=--max-old-space-size=4096 npm run bundle
+RUN cd .wasp/out/server && NODE_OPTIONS=--max-old-space-size=6144 npm run bundle
 
 FROM node:24.22.3-alpine3.23@sha256:3946fb783fdce8a2812136ea694bc95c698c4f4096f3fd18568dc27a8ac389dc AS server
 # fontconfig and a sans font: sharp draws the Initials avatar's letters as SVG text, and Alpine brings no font.

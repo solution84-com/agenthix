@@ -18,14 +18,14 @@ export const TAKE_OVER_LABEL = 'Take over administration…'
  * Take over administration (spaces spec S9c, screens N21a): the confirm, saying what it does and that its members are
  * told; then the project opens. A press that fails says why in the attention dialog, with Try again.
  */
-export function useTakeOver(): { ask: (fact: ProjectFact) => void; dialogs: ReactNode } {
+export function useTakeOver(): { ask: (project: { id: string; name: string }) => void; dialogs: ReactNode } {
   const navigate = useNavigate()
   const takeOver = useAction(takeOverProject)
   const attention = useAttention()
-  const [asking, setAsking] = useState<ProjectFact | null>(null)
+  const [asking, setAsking] = useState<{ id: string; name: string } | null>(null)
   const [busy, setBusy] = useState(false)
 
-  const confirm = async (fact: ProjectFact) => {
+  const confirm = async (fact: { id: string; name: string }) => {
     setBusy(true)
     try {
       const { key } = await takeOver({ projectId: fact.id })

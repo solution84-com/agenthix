@@ -22,7 +22,6 @@ import { askEverySite, COMBINED_READ_TIMEOUT_MS, type EligibleSite } from '../co
 // into sites on a foreign major.
 const MAJOR = parseProtocolVersion(SITE_PROTOCOL_VERSION)!.major
 const BASE = `${MAJOR}.0`
-const NEWER_MAJOR = `${MAJOR + 1}.0`
 
 const site = (over: Partial<EligibleSite> = {}): EligibleSite => ({
   id: 'es-a',
@@ -111,21 +110,11 @@ describe('which sites a combined read asks', () => {
     ])
   })
 
-  it('asks a site one major apart, as the handshake accepts one', async () => {
-    mockEligibleSites.mockResolvedValue([site({ status: 'ONLINE', protocolVersion: NEWER_MAJOR })])
-    const call = vi.fn(async () => 1)
-
-    const result = await askEverySite(call)
-
-    expect(call).toHaveBeenCalledTimes(1)
-    expect(result.answers).toHaveLength(1)
-  })
-
-  it('does not ask a site two majors apart, whatever its status says, and names the side to upgrade', async () => {
+  it('does not ask a site on another major, one apart too (adr-0235), whatever its status says, and names the side to upgrade', async () => {
     // The handshake should have suspended it; this is the only thing between hq and a read sent to a protocol the
     // rule says the two cannot share.
     mockEligibleSites.mockResolvedValue([
-      site({ status: 'ONLINE', protocolVersion: `${MAJOR + 2}.0` }),
+      site({ status: 'ONLINE', protocolVersion: `${MAJOR + 1}.0` }),
       site({ id: 'es-b', siteId: 'site-b', label: 'Site B', status: 'ONLINE', protocolVersion: `${MAJOR + 3}.1` }),
     ])
     const call = vi.fn(async () => 1)
@@ -134,7 +123,7 @@ describe('which sites a combined read asks', () => {
 
     expect(call).not.toHaveBeenCalled()
     expect(result.unanswered.map(u => u.reason)).toEqual(['version', 'version'])
-    expect(result.unanswered[0].detail).toContain(`${MAJOR + 2}.0`)
+    expect(result.unanswered[0].detail).toContain(`${MAJOR + 1}.0`)
     expect(result.unanswered[0].detail).toContain('Upgrade HQ')
   })
 

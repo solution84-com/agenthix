@@ -5,8 +5,8 @@ sidebar:
   order: 5
 ---
 
-Work starts because someone started it. Moving a task to a column, giving it an agent or putting it in a sprint never
-runs it. There is no switch that turns on running by itself, and no timer that picks up tasks. A task runs only through
+Work starts because someone started it. Moving a task to another status, giving it an agent, putting it in a sprint or commenting on it
+never runs it. There is no switch that turns on running by itself, and no timer that picks up tasks. A task runs only through
 one of these:
 
 | To start | Where | What it does |
@@ -19,8 +19,8 @@ one of these:
 
 A routine is a separate way work begins: it fires on a schedule. See [Routines](../automation/routines.md).
 
-A task needs an agent to run. **Run** is greyed, with the reason, on a task with none (**Assign an agent first**). An
-epic is never run.
+A task needs an agent to run. **Run** is greyed, with the reason, on a task with none (**Assign an agent first**). A
+task of any type can be run, with subtasks or without. Only the project's Members and Admins start work.
 
 ## Run now and Run at…
 
@@ -28,16 +28,28 @@ Open a task and select **Run**. **Run now** starts it at once. **Run at…** ask
 once then. The task's **Starts** detail shows the time, or **Not scheduled**. Clear it to cancel. Changing a task's plan
 dates never starts or stops a run.
 
-The run is done on behalf of the task's **On behalf of** person, and their access bounds it.
+The run is done on behalf of the task's **For** person, and their access bounds it.
+
+## When a planned start waits for you
+
+A task's title and description are what its agent works from. A **Planner** may change them, and can't see what the agent then does with the
+project's files. So a Member or an Admin has to have read the words before an agent starts on them by itself. If a Planner adds a task or changes what it says, a start that was set for
+later waits: a **Run at…** time, its turn after an agent's **Start**, or a start by another agent.
+
+For example, Sam sets a task to run at 18:00, and Priya, a Planner, rewrites it at 16:00. At 18:00 it doesn't start. It reads "Waiting for
+you: Priya changed what it says", on the task, under **Needs you** and on the project's Overview, and the person the task is for is told.
+
+Open it, read the title and the description, and select **Review**. The start then goes on. **Run** does the same, and so does
+editing the words yourself. Any Member or Admin of the project can do it. Moving the task or changing its priority isn't reading it.
 
 ## Start, and Start all agents
 
 Each agent in the project has its own card in the Workroom. Its **Start** runs its **ready** tasks. A task is ready when
-it is in a **To do** column, has not been run, is not archived and is not an epic, has the agent, and has no **Run at…**
+it is in **To do**, has not been run, is not archived, has the agent, and has no **Run at…**
 time still to come.
 
 1. Select **Start** on the agent's card. A dialog lists the tasks it would run, in the project's rank order, each with a
-   tick, and the tasks that can't run and why (an epic, a start time still to come).
+   tick, and the tasks that can't run and why (a start time still to come).
 2. Untick any you want to leave out and select **Start N tasks**.
 
 The agent takes them **one at a time**, in rank order: the first now if the agent is free, and each next one when the run

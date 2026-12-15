@@ -79,7 +79,7 @@ When a run reaches a tool set to **Ask**, it asks a person: at the end under **D
 **Immediate**. You are told in the conversation, on the task and in **Notifications**, and you choose **Approve** or
 **Deny**. **Decline** in a conversation, and **Reject** on the task, take a reason the agent reads; **Deny** in
 Notifications and on the **Runs** screen send a fixed one. In a personal or project conversation only its owner can
-answer; on a task, and in a task's conversation, anyone in the project who isn't a viewer. See
+answer; on a task, and in a task's conversation, any Member or Admin of the project. See
 [Your first task](../getting-started/first-task.md#4-run-it), and
-[Follow what agents are doing](../projects/runs-and-approvals.md) for every run across your projects. A project
-**Viewer** can't answer one.
+[Follow what agents are doing](../projects/runs-and-approvals.md) for every run across your projects. A
+**Viewer** and a **Planner** of a project can't answer one.

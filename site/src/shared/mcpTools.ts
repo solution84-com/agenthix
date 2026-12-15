@@ -62,9 +62,10 @@ export const SYSTEM_MCP_TOOLS = {
     FINISH_SPRINT: 'finish_sprint',
   },
 
-  /** A project's milestones: dated goals its epics belong to (adr-0098). */
+  /** Milestones, which tasks of any project may be due for, and the roadmap over them. */
   MILESTONE: {
     LIST_MILESTONES:  'list_milestones',
+    GET_ROADMAP:      'get_roadmap',
     CREATE_MILESTONE: 'create_milestone',
     UPDATE_MILESTONE: 'update_milestone',
     DELETE_MILESTONE: 'delete_milestone',
@@ -222,6 +223,7 @@ export const DEFAULT_ON_MCP_TOOLS: string[] = [
   SYSTEM_MCP_TOOLS.BOARD.GET_BOARD,
   SYSTEM_MCP_TOOLS.BOARD.RENAME_SPRINT,
   SYSTEM_MCP_TOOLS.MILESTONE.LIST_MILESTONES,
+  SYSTEM_MCP_TOOLS.MILESTONE.GET_ROADMAP,
   SYSTEM_MCP_TOOLS.MILESTONE.CREATE_MILESTONE,
   SYSTEM_MCP_TOOLS.MILESTONE.UPDATE_MILESTONE,
   SYSTEM_MCP_TOOLS.TASK.LIST_TASKS,

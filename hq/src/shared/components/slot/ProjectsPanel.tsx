@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { useQuery, getProjectByKey } from 'wasp/client/operations'
 import { isFinal } from '@agenthix/ui/attention'
+import { TASKS_SECTIONS } from '../../../projects/place/placeKind'
 import { retryUnlessDenied } from '../../../projects/place/retryUnlessDenied'
 import type { PlaceNav } from '../../layouts/placeNavTypes'
 import { FindProjectButton } from '../sidebar/FindProject'
@@ -51,13 +52,15 @@ function ProjectFromServer({ projectKey, held, onGone }: { projectKey: string; h
   if (query.error && !query.data && !held) {
     return <FailedPanel title={TITLE} what="This project" error={query.error} retry={() => { void query.refetch() }} />
   }
-  const project = query.data as { id?: string; name?: string } | undefined
+  const project = query.data as { id?: string; name?: string; seesWork?: boolean } | undefined
   if (!held) {
     if (!project?.id || !project.name) return <LoadingPanel title={TITLE} />
     // A page of the project that hands the shell no menu (a board at its own address): the project, and its Overview.
     return <ProjectMenuPanel nav={bareProjectNav(projectKey, project.id, project.name)} />
   }
-  return <ProjectMenuPanel nav={{ ...held, name: project?.name ?? held.name }} />
+  // Made a Viewer or a Planner meanwhile, they have the tasks' side of the menu that was kept, and nothing of the work's.
+  const sections = project?.seesWork === false ? held.sections.filter(s => TASKS_SECTIONS.has(s.id)) : held.sections
+  return <ProjectMenuPanel nav={{ ...held, name: project?.name ?? held.name, sections }} />
 }
 
 const NOOP = () => {}

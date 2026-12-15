@@ -11,7 +11,7 @@ const actions = (over: Partial<ProgramActions> = {}): ProgramActions => ({
   assignProject: vi.fn(), ...over,
 })
 
-describe("a programme's page @SC-1936 @SC-1911", () => {
+describe("a program's page @SC-1936 @SC-1911", () => {
   it('refuses Create before the press when there is no site to create the project on', () => {
     const a = actions()
     render(<ProgramDetailContent program={program} allProjects={[]} actions={a} onProgramDeleted={vi.fn()} sites={[]} />)

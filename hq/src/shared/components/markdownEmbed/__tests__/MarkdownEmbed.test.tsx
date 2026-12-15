@@ -144,6 +144,17 @@ describe('the sized image tag (D23) @SC-1552 @SC-1568', () => {
   })
 })
 
+describe('text read by someone who does not see the files (access.md A7)', () => {
+  it('names each file, folder and image with whom it is for, opens nothing and asks nothing', async () => {
+    const { container, calls, factsCalls } = setup('![The flow](flow.png)\n\n[figures.csv](figures.csv)\n\nSee [the notes](notes.md) in [drafts/](drafts/).', { membersOnly: true, onOpen: vi.fn() })
+    const chips = [...container.querySelectorAll('[data-embed="members-only"]')]
+    expect(chips.map(c => c.textContent)).toEqual(['The flow', 'figures.csv', 'the notes', 'drafts/'].map(name => `${name} For this project's members`))
+    expect(container.querySelector('button, a, img')).toBeNull()
+    await new Promise(r => setTimeout(r, 20))
+    expect([calls, factsCalls]).toEqual([[], []])
+  })
+})
+
 describe('images on another website (T13) @SC-1553 @SC-1574', () => {
   it('waits for Load before asking that website for anything', async () => {
     const { container, calls } = setup('![](https://example.org/track.png)')

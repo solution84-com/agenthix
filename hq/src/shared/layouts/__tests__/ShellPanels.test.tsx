@@ -141,7 +141,7 @@ describe('Notifications and Runs panels @SC-014 @SC-154 @SC-155 @SC-221 @SC-526 
     renderShell()
     expect(screen.getByTestId('notifications-count').textContent).toBe('3')
     expect(screen.getByTestId('runs-count').textContent).toBe('99+')
-    expect(screen.getByRole('button', { name: 'Notifications, 3 need you' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Notifications, 3 to look at' })).toBeTruthy()
     const runs = screen.getByRole('button', { name: 'Runs, 99+ need you, 3 running' })
     fireEvent.mouseEnter(runs)
     expect(screen.getByTestId('tooltip').textContent).toBe('Runs · 3 running')
@@ -177,12 +177,12 @@ describe('Notifications and Runs in the phone drawer’s foot', () => {
     )
   }
 
-  it('says their counts in words: “3 need you”, “2 need you · 3 running”', () => {
+  it('says their counts in words: “3 to look at”, “2 need you · 3 running”', () => {
     counts.unreadNotifications = 3
     counts.runsNeedingYou = 2
     counts.runsInProgress = 3
     renderRows()
-    expect(screen.getByRole('button', { name: /^Notifications/ }).textContent).toBe('Notifications3 need you')
+    expect(screen.getByRole('button', { name: /^Notifications/ }).textContent).toBe('Notifications3 to look at')
     expect(screen.getByRole('button', { name: /^Runs/ }).textContent).toBe('Runs2 need you · 3 running')
   })
 

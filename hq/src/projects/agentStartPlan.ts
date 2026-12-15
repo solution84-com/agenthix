@@ -3,14 +3,12 @@
  * tasks in the project's rank order, and what cannot run and why. Read-only; the start itself is agentStart.ts.
  *
  * A task is **ready** for its agent when it sits in a To do column, has never been run (Not started), has no run
- * pending, is not archived, is not an epic, and has no start time still to come. Cannot run: an epic (never run), a
- * task whose Run at… time is still to come, and — for Start all agents — a task with no agent.
+ * pending, is not archived, and has no start time still to come. Cannot run: a task whose Run at… time is still to come, and — for Start all agents — a task with no agent.
  */
 import { prisma } from 'wasp/server'
 import type { Prisma } from '@prisma/client'
 import { LINE_ORDER } from '../agents/agentLineOrder'
 import { notBeforeItsTime } from './notBeforeItsTime'
-import { NOT_AN_EPIC } from './epicRules'
 
 /** The most tasks one dialog lists; a line longer than this is started in parts. */
 export const START_PLAN_LIMIT = 500
@@ -25,7 +23,6 @@ function toDoNotStarted(projectId: string): Prisma.TaskWhereInput {
 export function readyWhere(projectId: string, now: Date, agentId?: string): Prisma.TaskWhereInput {
   return {
     ...toDoNotStarted(projectId),
-    ...NOT_AN_EPIC,
     assignedAgentId: agentId ?? { not: null },
     ...notBeforeItsTime(now),
   }
@@ -39,7 +36,7 @@ export type StartPlanTask = {
   columnName: string | null
 }
 
-export type CantRunReason = 'epic' | 'startTime' | 'noAgent'
+export type CantRunReason = 'startTime' | 'noAgent'
 
 export type CantRunTask = StartPlanTask & { agentId: string | null; reason: CantRunReason; startsAt?: string }
 
@@ -57,7 +54,7 @@ export type StartPlan = { agents: StartPlanAgent[]; cantRun: CantRunTask[] }
 
 const TASK_SELECT = {
   id: true, number: true, title: true, assignedAgentId: true, scheduleNextDueAt: true,
-  type: { select: { name: true, kind: true } },
+  type: { select: { name: true } },
   typeColumn: { select: { name: true } },
 } as const
 
@@ -87,8 +84,7 @@ export async function startPlan(projectId: string, agentId: string | null, now: 
   const cantRun: CantRunTask[] = []
   for (const t of tasks) {
     const base = { ...shown(t), agentId: t.assignedAgentId }
-    if (t.type?.kind === 'EPIC') cantRun.push({ ...base, reason: 'epic' })
-    else if (t.scheduleNextDueAt && t.scheduleNextDueAt.getTime() > now.getTime()) {
+    if (t.scheduleNextDueAt && t.scheduleNextDueAt.getTime() > now.getTime()) {
       cantRun.push({ ...base, reason: 'startTime', startsAt: t.scheduleNextDueAt.toISOString() })
     } else if (!t.assignedAgentId) cantRun.push({ ...base, reason: 'noAgent' })
     else ready.set(t.assignedAgentId, [...(ready.get(t.assignedAgentId) ?? []), shown(t)])

@@ -9,7 +9,7 @@
  */
 import { prisma } from 'wasp/server'
 import type { Prisma, ScheduledChange } from '@prisma/client'
-import { SCHEDULED_CHANGE_PAUSE_LEAD_MS, parseScheduledChangeNotice, type ScheduledChangeKind, type ScheduledChangeNotice } from '@agenthix/core'
+import { SCHEDULED_CHANGE_PAUSE_LEAD_MS, WORKING_ROLES, parseScheduledChangeNotice, type ScheduledChangeKind, type ScheduledChangeNotice } from '@agenthix/core'
 import { clearPersistentNotification, raisePersistentNotification } from '../../notifications/persistent'
 import { Logger } from '../../server/utils/logger'
 import { noticeText, type ChangeFacts } from './noticeWords'
@@ -79,7 +79,8 @@ export async function affectedMembers(siteId: string | null): Promise<Map<string
     return out
   }
   const rows = await prisma.projectMember.findMany({
-    where: { project: projectsOnSite(siteId), user: ACTIVE },
+    // Those whose work pauses: a Viewer or a Planner has none of it there.
+    where: { project: projectsOnSite(siteId), user: ACTIVE, role: { in: [...WORKING_ROLES] } },
     select: { userId: true, project: { select: { name: true, personalOwnerId: true } } },
     orderBy: { project: { name: 'asc' } },
   })

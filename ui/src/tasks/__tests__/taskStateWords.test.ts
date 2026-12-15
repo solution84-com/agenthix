@@ -33,6 +33,12 @@ describe("a task's state, in T1's one set of words", () => {
     })
   })
 
+  it('says who changed what it says, never Failed, while a start waits for someone to read it', () => {
+    expect(say({ runState: 'RUN_BLOCKED', runStateReason: 'Waiting for you: Mia changed what it says' })).toMatchObject({
+      kind: 'unread', text: 'Waiting for you: Mia changed what it says', tone: 'needs', fullReason: null, nextStep: 'review', nextStepLabel: 'Review',
+    })
+  })
+
   it('says Failed with a short reason, the full one beside it, and Run again', () => {
     expect(say({ runState: 'RUN_FAILED', runStateReason: 'Model overloaded — the provider asked to retry later' })).toMatchObject({
       kind: 'failed', text: 'Failed · model overloaded', fullReason: 'Model overloaded — the provider asked to retry later',

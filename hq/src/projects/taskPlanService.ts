@@ -1,125 +1,70 @@
 /**
- * A task's plan, its epic and an epic's milestone, and a project's milestones
- * (adr-0098). A plan is when the work is meant to happen, kept apart from the
- * start time and the runs: **nothing here starts or queues a run**, and no write
- * below touches a start time; a task made an epic leaves its agent's line, as an
- * epic is never run, and moves to the Epic type in the same state.
+ * A task's plan, its parent and its milestone (adr-0098). A plan is when the work is meant to
+ * happen, kept apart from the start time and the runs: **nothing here starts, stops or queues
+ * a run**, and no write below touches a start time.
  */
-import { notifyProjectBoards } from './boardNotify'
+import { notifyMilestones, notifyProjectBoards } from './boardNotify'
 import { prisma, HttpError } from 'wasp/server'
 import type { Prisma } from '@prisma/client'
 import { triggerSnapshotPush } from '../server/dashboard/debouncedPush'
-import { planDates, refuseEpicRules, refuseInvertedPlan } from './planSpan'
+import { planDates, refuseInvertedPlan } from './planSpan'
+import { recordMilestoneMove } from './planning/milestoneActivity'
+import { holdToJoin, holdToLeave, type CheckedMilestoneId } from './planning/milestones'
+import { atOnce } from './planning/atOnce'
+import { placeUnder, sayPlaced, type CheckedParentId, type Placed } from './planning/parent'
 import { recordTaskActivity, type TaskActor } from './taskActivity'
-import { placeForBuiltInType, RUNNING_TASK_NOT_EPIC } from './taskPlace'
-import { withdrawPendingRun } from './taskRunMoves'
 
 export type PlanChange = {
   /** `YYYY-MM-DD`; null clears it. */
   planStart?: string | null
   planFinish?: string | null
-  isEpic?: boolean
-  /** The epic it belongs to; null takes it out of one. */
-  epicId?: string | null
-  /** An epic's milestone; null clears it. */
-  milestoneId?: string | null
+  /** The task it is put under (planning/parent.ts); null takes it off its parent. */
+  parentId?: CheckedParentId | null
+  /** The milestone it is put on (planning/milestones.ts); null takes it off its own. */
+  milestoneId?: CheckedMilestoneId | null
 }
 
 export function hasPlanChange(change: PlanChange): boolean {
-  return ['planStart', 'planFinish', 'isEpic', 'epicId', 'milestoneId'].some(k => change[k as keyof PlanChange] !== undefined)
+  return ['planStart', 'planFinish', 'parentId', 'milestoneId'].some(k => change[k as keyof PlanChange] !== undefined)
 }
 
-/** `actor` omitted: a write of HQ's own (a task created with its plan), which is not in its activity. */
-export async function setTaskPlan(taskId: string, change: PlanChange, actor?: TaskActor) {
+/** `actor` omitted: a write of HQ's own (a task created with its plan), which is not in its activity. `staysHere`: see `holdToLeave`. */
+export async function setTaskPlan(taskId: string, change: PlanChange, actor?: TaskActor, staysHere = false) {
   const task = await prisma.task.findUnique({
     where: { id: taskId },
-    select: { id: true, projectId: true, state: true, runState: true, type: { select: { kind: true } }, epicId: true, milestoneId: true, planStart: true, planFinish: true, assignedAgentId: true, _count: { select: { epicTasks: true } } },
+    select: { id: true, projectId: true, planStart: true, planFinish: true },
   })
   if (!task) throw new HttpError(404, 'Task not found')
-  const taskIsEpic = task.type?.kind === 'EPIC'
   const dates = planDates(change)
   refuseInvertedPlan({ planStart: dates.planStart !== undefined ? dates.planStart : task.planStart, planFinish: dates.planFinish !== undefined ? dates.planFinish : task.planFinish })
 
-  // undefined leaves it as it is, null clears it, an id must name one.
-  let epic: { id: string; projectId: string; isEpic: boolean } | null | undefined = change.epicId === undefined ? undefined : null
-  if (change.epicId) {
-    const found = await prisma.task.findUnique({ where: { id: change.epicId }, select: { id: true, projectId: true, type: { select: { kind: true } } } })
-    if (!found) throw new HttpError(404, 'Epic not found')
-    epic = { id: found.id, projectId: found.projectId, isEpic: found.type?.kind === 'EPIC' }
-  }
-  let milestone: { projectId: string } | null | undefined = change.milestoneId === undefined ? undefined : null
-  if (change.milestoneId) {
-    milestone = await prisma.milestone.findUnique({ where: { id: change.milestoneId }, select: { projectId: true } })
-    if (!milestone) throw new HttpError(404, 'Milestone not found')
-  }
-  refuseEpicRules(
-    { id: task.id, projectId: task.projectId, isEpic: taskIsEpic, epicId: task.epicId, hasTasks: task._count.epicTasks > 0, assignedAgentId: task.assignedAgentId },
-    { isEpic: change.isEpic, epic, milestone },
-  )
-
-  const becomesEpic = change.isEpic === true && !taskIsEpic
-  if (becomesEpic && task.runState === 'RUN_ACTIVE') throw new HttpError(409, RUNNING_TASK_NOT_EPIC)
-
   const data: Prisma.TaskUncheckedUpdateInput = { ...dates }
-  // The argument is deprecated: an epic is a task of the type Epic (spec D12), so it moves the type, keeping its state.
-  if (change.isEpic !== undefined && change.isEpic !== taskIsEpic) {
-    Object.assign(data, await placeForBuiltInType(task.projectId, change.isEpic ? 'EPIC' : 'TASK', task.state))
-  }
-  if (change.epicId !== undefined) data.epicId = change.epicId
   if (change.milestoneId !== undefined) data.milestoneId = change.milestoneId
-  // A task that stops being an epic keeps no milestone: only an epic has one.
-  if (change.isEpic === false) data.milestoneId = null
-  const result = await prisma.task.update({ where: { id: taskId }, data })
-  // An epic is never run: a run waiting in its agent's line is taken out of it.
-  if (becomesEpic) await withdrawPendingRun(taskId)
-  const fields = (['planStart', 'planFinish', 'isEpic', 'epicId', 'milestoneId'] as const).filter(k => change[k] !== undefined)
+  // The parent and what the milestone records with the rest, so a refused one leaves the plan as it was.
+  let placed: Placed[] = []
+  let left: string | null = null
+  const result = await atOnce(() => prisma.$transaction(async (tx) => {
+    if (change.parentId !== undefined) placed = await placeUnder(tx, [taskId], change.parentId)
+    if (change.milestoneId !== undefined) {
+      // Held, so the milestone recorded as left is the one it was on when this was written.
+      const [now] = await tx.$queryRaw<{ milestoneId: string | null }[]>`SELECT "milestoneId" FROM "Task" WHERE id = ${taskId} FOR NO KEY UPDATE`
+      if (!now) throw new HttpError(404, 'Task not found')
+      left = now.milestoneId
+      if (change.milestoneId !== now.milestoneId) {
+        if (change.milestoneId !== null) await holdToJoin(tx, change.milestoneId, [task.projectId])
+        // One it has only from what it was under, it leaves with that.
+        if (now.milestoneId !== null || change.parentId === undefined) await holdToLeave(tx, [taskId], staysHere)
+      }
+      await recordMilestoneMove(tx, taskId, now.milestoneId, change.milestoneId, actor ?? null)
+    }
+    return tx.task.update({ where: { id: taskId }, data })
+  }), 'Task not found')
+  const fields = (['planStart', 'planFinish', 'milestoneId'] as const).filter(k => change[k] !== undefined) as string[]
+  if (placed.length > 0) fields.push('parentId')
   if (actor !== undefined && fields.length > 0) await recordTaskActivity({ taskId, kind: 'EDITED', actor, detail: { fields: [...fields] } })
+  await sayPlaced(placed, actor, { said: true })
   await notifyProjectBoards(result.projectId)
+  if (change.milestoneId !== undefined && change.milestoneId !== left) await notifyMilestones(left, change.milestoneId)
   triggerSnapshotPush()
   return result
-}
-
-// ── Milestones ────────────────────────────────────────────────────────────────
-
-function milestoneName(name: string): string {
-  const trimmed = name.trim()
-  if (!trimmed) throw new HttpError(400, 'A milestone needs a name')
-  if (trimmed.length > 200) throw new HttpError(400, "A milestone's name is at most 200 characters")
-  return trimmed
-}
-
-function milestoneDate(date: string): Date {
-  const { planStart } = planDates({ planStart: date })
-  return planStart!
-}
-
-export async function listMilestones(projectId: string) {
-  const milestones = await prisma.milestone.findMany({
-    where: { projectId },
-    orderBy: [{ date: 'asc' }, { createdAt: 'asc' }],
-    include: { epics: { select: { id: true, number: true, title: true } } },
-  })
-  return milestones
-}
-
-export async function createMilestone(params: { projectId: string; name: string; date: string }) {
-  return prisma.milestone.create({ data: { projectId: params.projectId, name: milestoneName(params.name), date: milestoneDate(params.date) } })
-}
-
-export async function updateMilestone(params: { milestoneId: string; name?: string; date?: string }) {
-  const data: Prisma.MilestoneUpdateInput = {}
-  if (params.name !== undefined) data.name = milestoneName(params.name)
-  if (params.date !== undefined) data.date = milestoneDate(params.date)
-  return prisma.milestone.update({ where: { id: params.milestoneId }, data })
-}
-
-/** Its epics stay; they just belong to no milestone. */
-export async function deleteMilestone(milestoneId: string) {
-  return prisma.milestone.delete({ where: { id: milestoneId } })
-}
-
-export async function projectOfMilestone(milestoneId: string): Promise<string> {
-  const m = await prisma.milestone.findUnique({ where: { id: milestoneId }, select: { projectId: true } })
-  if (!m) throw new HttpError(404, 'Milestone not found')
-  return m.projectId
 }

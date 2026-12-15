@@ -1,18 +1,18 @@
 ---
-title: Projects, and who can join
-description: Create a project in a space, choose who can find it and join it, give people and teams their roles, and set it up.
+title: Projects, and who sees what
+description: Create a project in a space, choose who can see its tasks, give people and teams their roles, and set it up.
 sidebar:
   order: 1
 ---
 
-A **project** is a shared place where people and agents work together on tasks. Each is in one **space**, which groups a department's, a product line's or a person's projects: see [Spaces and Your space](spaces.md). Its files are kept, and its agents run, on one **Execution Site**: a machine that runs agents. Everything in it is reached from one screen.
+A **project** is a shared place where people and agents work together on tasks. Each is in one **space**, which groups a department's, a product line's or a person's projects: see [Spaces and Your space](spaces.md). Its files are kept, and its agents run, on one **Execution Site**: a machine that runs agents. **HQ** is your organisation's home in Agenthix, the part you open in a browser. Everything in a project is reached from one screen.
 
 ## The Projects screen
 
 Select **Projects** in the rail. Each project you can see is a card with its name, its description, and one line
 that says what is going on in it: how many of its tasks need you, how many are running and how many are open
 (**2 need you · 1 running · 6 open**), or **No open tasks**. The search box narrows the list, and so do the **Product**
-and **Programme** filters when your organisation has them. Your projects come with the one with the latest activity
+and **Program** filters when your organisation has them. Your projects come with the one with the latest activity
 first.
 
 **Boards**, **Workspaces** and **Routines** in the rail list those things across all your projects, and your own
@@ -23,13 +23,13 @@ Select the pin on a project's card, the pin right of the project's title on its 
 **Pinned**, then **Your projects**; **Edit** beside **Pinned** moves them earlier or later. Pinned projects also come
 first when you switch project.
 
-Once spaces are read, the cards are grouped by space, Your space first, with **Personal** in it: see [All projects by space](spaces.md#all-projects-by-space). Under its name each card has one line of facts: its dates, or **Ongoing**, or **Closed** and the day once it is closed; who can find it; and **You're a member** where you are. Projects you aren't in, but may join, come under **You can join** in their space: because they are open to the organisation, or open to the space and you are a member of it. Select **Join** on one to join it as a member, or select the card to read what it is first and select **Join project** there. A private project doesn't appear to people who aren't in it. Organisation admins see, under **Other projects in the organisation**, that each other project exists, and may take one over: see [Take over a project](close-move-and-take-over.md#take-over-a-project). Closed projects are folded under **Closed**.
+Once spaces are read, the cards are grouped by space, Your space first, with **Personal** in it: see [All projects by space](spaces.md#all-projects-by-space). Under its name each card has one line of facts: its dates, or **Ongoing**, or **Closed** and the day once it is closed; who sees its tasks; and your role, such as **You're a member** or **You're a Planner**. Projects you weren't added to, but whose tasks you can see, come under **Others you can see** in their space. A project only its people see doesn't appear to anyone else. Organisation admins see, under **Other projects in the organisation**, that each other project exists, and may take one over: see [Take over a project](close-move-and-take-over.md#take-over-a-project). Closed projects are folded under **Closed**.
 
 ## Boards, workspaces, routines and Workrooms across your projects
 
 Each of these is its own place in the rail, with its own **New** button:
 
-- **Boards** lists every saved board you can see, grouped by project, with a **Project** filter. **New board** asks which
+- **Boards** lists the saved boards of the projects you are in, grouped by project, with a **Project** filter. **New board** asks which
   project it goes in.
 - **Workspaces** lists the workspaces of your projects and of your own Chat, with the **Project or Chat** filter.
   **New workspace** asks where it goes.
@@ -47,7 +47,7 @@ Only a team space's admins create projects in it: see [Make and run a team space
 1. Under **Space**, choose where it belongs: a team space you administer, or **Your space** for a personal project. It starts on the space you opened it from. When there is only one space to make it in, the space is shown as text, not as a choice: Jo, who joined today and runs no team space, reads **Your space**, with a line saying that a team space's projects are made by its admins and whom to ask.
 2. Give it a **Name**, for what it does ("Finance operations", not "Finance"). A **Key** follows the name, two to six capital letters that start every task's number, such as `WEB-1`; type your own and it stays. Add a **Description** if you like.
 3. Optionally set **Starts** and **Finishes**. With no dates it is ongoing: see [Dates](close-move-and-take-over.md#dates).
-4. Choose **who can find it**: **Private**, **Open to** the space, or **Open to the organisation**. It starts on **Private**: see [Who can find a project](#who-can-find-a-project). A personal project has no choice, since only you see it.
+4. Choose **Who can see its tasks**: **Only its people**, **Everyone in** the space, or **Everyone in the organisation**. It starts on **Only its people**: see [Who can see a project's tasks](#who-can-see-a-projects-tasks). A personal project has no choice, since only you see it.
 5. For a project in a team space, **Where it runs** shows the Execution Site that will keep its files and run its agents. When your organisation has one site, it names that site; with more than one, it is a choice that starts on the space's default site. That choice is fixed once it is made. A personal project shows none. An organisation administrator is also asked **AI cost billed to** when the organisation has more than one billing profile; anyone else's project bills to the default, and an organisation administrator can change it in its **Settings**.
 6. Select **Create project**. The project opens on its **Overview**.
 
@@ -59,7 +59,7 @@ If you stop being an admin of the space while the dialog is open, it stays open 
 
 ## Inside a project
 
-Selecting a card opens the project on its **Overview**: its facts (lead, site, default agent, product and access), then its sections. The rail stays, and the project's panel opens beside it: the project's name at the top, and every section with a count where it has one, the one you are on marked. The chosen section fills the screen. The panel floats when you rest the pointer on **Projects** while panels float, and stays beside the rail when you select its panel icon, **Keep the panel open**: see [Find your way around HQ](../getting-started/find-your-way.md).
+Selecting a card opens the project on its **Overview**: see [The Overview](#the-overview). The rail stays, and the project's panel opens beside it: the project's name at the top, and every section with a count where it has one, the one you are on marked. The chosen section fills the screen. The panel floats when you rest the pointer on **Projects** while panels float, and stays beside the rail when you select its panel icon, **Keep the panel open**: see [Find your way around HQ](../getting-started/find-your-way.md).
 
 To switch project, select the project's name **▾**, at the top of its panel or in the path above the page. The list opens to the right of the panel. Its first row is the project's space, which opens that space; then come **Find a project**, a search across every project you can see, **Pinned** (the projects you pinned) and **Recent** (the last three you opened, kept by HQ, so the same on every device), or **Your projects** before you have either. The project you are on is the highlighted row. Choosing a project opens it on the same section. Select anywhere outside, or press **Esc**, to close it with nothing changed.
 
@@ -67,11 +67,12 @@ To switch project, select the project's name **▾**, at the top of its panel or
 
 | Section | What it holds |
 |---|---|
-| **Overview** | The project's facts, and each section as a row with its count. Select a row to open that section |
+| **Overview** | How the project is going: see [The Overview](#the-overview) |
 | **Conversations** | The conversations that worked in the project, **My conversations** and **My agent conversations** (see [Agents asking agents](runs-and-approvals.md#agents-asking-agents)). Select one to open it beside the page: see [The conversation beside your work](../getting-started/first-conversation.md#the-conversation-beside-your-work) |
+| **Roadmap** | Its milestones and what is in them: see [Plan across projects](plan-across-projects.md#the-roadmap) |
 | **Tasks** | See [Tasks](tasks.md) |
 | **Boards** | See [Boards](boards.md) |
-| **Sprints**, **Timeline** | See [Sprints and the timeline](sprints-and-timeline.md) |
+| **Sprints** | See [Sprints and the timeline](sprints-and-timeline.md) |
 | **Workroom**, **Runs** | See [Starting work](starting-work.md), [The Workroom and Runs](workroom.md) and [Follow what agents are doing](runs-and-approvals.md) |
 | **Routines** | See [Routines](../automation/routines.md) |
 | **Files**, **Artefacts**, **Workspaces** | See [Files, workspaces and previews](files-and-previews.md) |
@@ -79,11 +80,28 @@ To switch project, select the project's name **▾**, at the top of its panel or
 | **Members**, **Settings** | See below |
 | **Vault** | The secrets and variables the project's workflows use: see [Vault](../workflows/secrets-and-variables.md) |
 
+A Viewer and a Planner have the first part only: **Overview**, **Roadmap**, **Tasks**, **Boards** and **Sprints**.
+
 At the foot of the rail are **Manage**, for administrators, **Notifications**, **Runs** and your initials, which open a menu with **Your settings**, your **Organisation**, **Help and the guide** and **Sign out**.
 
 Below 1024 px there is no rail: **☰** opens one menu, where **Projects** has a second layer holding the project's sections, with **‹** to go back. Switching project there replaces that layer. See [On a phone](../getting-started/find-your-way.md#on-a-phone). The section is part of the address, so a link, a reload or Back returns you to it.
 
-Your space's Overview and Settings are drawn as a project's place too, with the same menu, without **Sprints**, **Timeline**, **Workroom**, **Members** and **GitHub**, and with **Agents** where a project has **Members**: see [Your space](../getting-started/first-conversation.md#your-space).
+Your space's Overview and Settings are drawn as a project's place too, with the same menu, without **Sprints**, **Workroom**, **Members** and **GitHub**, and with **Agents** where a project has **Members**: see [Your space](../getting-started/first-conversation.md#your-space).
+
+### The Overview
+
+A project's **Overview** answers three questions:
+
+- **On track?** **This project's milestones**, then **Other milestones we're part of**, up to three each, the next one first. Each shows its date, how
+  much of it is done, how much of that is this project's and how much other projects', and how many tasks are at risk. Select one to open it;
+  **Roadmap →** opens the rest.
+- **Needs attention.** What waits for a person comes first: an agent that asks something (**Answer**), a run that failed (**Run again**), a task
+  with no agent (**Assign an agent**), and a task whose words changed (**Review** or **Run**). Then come tasks that are **Late** or **At risk**.
+  When there is nothing, it says **Nothing needs you**.
+- **Now.** How the tasks spread across the task states, and what is running, by which agent and for how long.
+
+On the right are the project's lead, its people and its agents. A Viewer and a Planner see what is late or at risk, and nothing about
+runs.
 
 ## Personal projects
 
@@ -107,45 +125,75 @@ talk to any agent in the organisation there, whether it is on the list or not.
 
 ## Roles in a project
 
-What someone may do in a project is their role there. The organisation role doesn't change it.
+A project holds two things. Its **tasks** are the plan: tasks and their comments, milestones, boards, sprints, the timeline and the
+roadmap. Its **work** is everything else: conversations, files, knowledge, agents, runs and what they produced. A person's role in
+the project opens one or both. Their organisation role doesn't change it.
 
-| Role | What it allows |
-|---|---|
-| **Admin** | Everything a member does, and runs the project: its people, agents, permissions, repositories and settings |
-| **Member** | Works in it: talks to its agents, starts, stops and changes work, comments and answers approvals |
-| **Viewer** | Reads everything a member reads, and changes nothing |
+| | Viewer | Planner | Member | Admin |
+|---|---|---|---|---|
+| Sees the tasks and comments on them | Yes | Yes | Yes | Yes |
+| Adds and changes tasks and milestones | | Yes | Yes | Yes |
+| Sees and does the work: conversations, files, agents, runs and approvals | | | Yes | Yes |
+| Manages its people and settings | | | | Yes |
 
-A viewer sees a note where a member would see a button. Nothing is ever done in a project on a viewer's behalf. A project always has at least one administrator. A role in a space gives no role in a project: a space's admins and members are in a project only if its admins add them.
+**Which to give**
 
-## Who can find a project
+- **Member** for anyone who works on the project. It is what **Add members** starts on.
+- **Planner** for someone who plans with you and doesn't need to see the work, such as a lead from another department.
+- **Viewer** for someone who follows along and has a say in the comments.
+- **Admin** for whoever decides who is in it and how it is set up. A project always has at least one.
 
-Under **Settings**, **Who can find it** has three choices. Each says who may see what the project is, and join it in one step:
+If someone needs to read a file or a run's result, make them a Member. There is no role that reads the work and changes nothing. To
+share one result with everyone who sees the task, use [Share as a comment](tasks.md#comments).
 
-- **Private**: only the people on its member list can see it, start a run in it, or write anything it owns. It is never named or counted to anyone else.
-- **Open to** its space: the members of its space may see what it is and join it. Nobody else sees it. In Finance, this reaches Finance's members, not Dana in Shop.
-- **Open to the organisation**: anyone in the organisation may.
+A few things follow:
 
-Membership still decides who may read and act in a project, and only members do. A new project starts private. Switching a project to private first says who will lose sight of it. A personal project has no choice: it is private and never joinable.
+- **The menu is shorter for a Viewer and a Planner.** They have **Overview**, **Roadmap**, **Tasks**, **Boards** and **Sprints**.
+- **Work is never done for a Viewer or a Planner.** A task a Planner adds becomes the Member's who first gives it an agent, runs it or
+  schedules it, and that Member answers its approvals.
+- **A task runs on words a Member has read.** When a Planner changes what a task says, a start that was set for later waits until a Member
+  or an Admin has looked: see [When a planned start waits for you](starting-work.md#when-a-planned-start-waits-for-you).
+- **Taking the work away is immediate.** Someone made a Viewer or a Planner loses the conversations, files and runs at once, and those of their open
+  tasks that have an agent or a run wait for someone else. HQ says so and asks first. An admin says who each is for on the task or on the
+  project's **Overview**, and if the person works here again, **Keep it for** them is one press.
+- **Nobody raises their own role.** An organisation admin who needs the work of a project
+  [takes it over](close-move-and-take-over.md#take-over-a-project), which its people are told about.
+- **A role in a space gives no project's work.** A space's admins and members have it only where a project's admins add them.
 
-For a project where newcomers should only read, make it private and add them as viewers.
+## Who can see a project's tasks
+
+Under **Settings**, **Who can see its tasks** has three choices:
+
+- **Only its people**: nobody else sees the project. It is never named or counted to anyone else, except that organisation admins see that it
+  exists.
+- **Everyone in** its space: the members of its space see its tasks and can comment, without being added. In Finance, this reaches
+  Finance's members, not Dana in Shop.
+- **Everyone in the organisation**: the same, for everyone.
+
+The last two make each of those people a Viewer. Its conversations, files and runs are only for its Members and Admins, whichever you
+choose. **Nobody joins a project by themselves**: its admins add people. Someone who sees the tasks without having been added reads
+"You can see its tasks. To do the work, ask one of its admins to add you" on its **Overview**, and can open the admins' names there.
+
+A new project starts with only its people. Changing the choice first says how many people will start or stop seeing the tasks, so you
+can add anyone you want to keep. A personal project has no choice: only you see it.
 
 ## Add people, agents and teams
 
 ![A project's Members, with its teams, people and agents](https://github.com/solution84-com/agenthix/releases/download/v0.1.0/project-members.png)
 
-Open **Members**. It shows who can find the project, then its teams, its people and its agents. Project administrators, and organisation administrators, select **＋ Add** and choose:
+Open **Members**. It shows the project's teams, its people with their roles, and its agents. When others can see its tasks without being added, the last row says who, such as **Everyone in the organisation · Viewer**. Project administrators, and organisation administrators, select **Add members** and choose a tab:
 
-- **A person**: choose their role at the top (**Member**, **Viewer** or **Admin**), search, and select **Add** beside them. **Invite them in Organisation ›** is there for someone new.
-- **An agent**: select **Assign** beside it. The first agent you assign becomes the project's default agent.
-- **A team**: choose the team's role, then **Add** beside it. Everyone in the team joins at once. See [Teams](../people/teams.md).
+- **People**: choose their role at the top (**Viewer**, **Planner**, **Member** or **Admin**; it starts on **Member**), search, and select **Add** beside them. **Invite them in Organisation ›** is there for someone new.
+- **Agents**: select **Add** beside one. The first agent you assign becomes the project's default agent.
+- **Teams**: select **Add…** beside one, then choose the team's role. It shows who joins and as what before you add it. See [Teams](../people/teams.md).
 
-Select a person to change their role, to open the tasks done on their behalf, or to remove them. Removing someone asks, first, who their open tasks are now done on behalf of, or whether to leave them waiting. Anyone can select **Leave this project** for themselves, unless they are its only administrator. Someone who is in only through a team is changed through the team.
+Change someone's role from the menu in their row, which says what each role allows. Select a person to open the tasks done on their behalf, or to remove them. Removing someone asks, first, who their open tasks are now done on behalf of, or whether to leave them waiting. Anyone can select **Leave this project** for themselves, unless they are its only administrator. Someone who is in only through a team is changed through the team.
 
-## Filing projects under products and programmes
+## Filing projects under products and programs
 
-A **product** is something your organisation makes or runs, and a **programme** is a goal several projects work towards. Both only group projects: filing a project under one gives nobody access to anything. Neither is required.
+A **product** is something your organisation makes or runs, and a **program** is a goal several projects work towards. Both only group projects: filing a project under one gives nobody access to anything. Neither is required.
 
-Organisation administrators make them from **Organisation**, on the **Products** or **Programmes** card. Select **New**, name it, and use **File a project** on its page to add projects. Or open a project's **Settings** and choose its **Product** or **Programme**.
+Organisation administrators make them from **Organisation**, on the **Products** or **Programs** card. Select **New**, name it, and use **File a project** on its page to add projects. Or open a project's **Settings** and choose its **Product** or **Program**.
 
 ## Project settings
 
@@ -153,11 +201,12 @@ Open **Settings**. Each part saves on its own, and people who can't change a par
 
 | Part | What it holds |
 |---|---|
-| **Name**, **Key**, **Description**, **Lead** | The key starts every task's number (`WEB-1`), and is fixed once the first task exists. The lead is shown in the project's facts and has no extra rights |
-| **Product**, **Programme** | Where the project is filed: see above. Organisation administrators set these |
+| **Name**, **Key**, **Description**, **Lead** | The key starts every task's number (`WEB-1`), and is fixed once the first task exists. The lead is shown on the Overview and has no extra rights |
+| **Product**, **Program** | Where the project is filed: see above. Organisation administrators set these |
 | **Space** | The space it is in, as a link. Organisation admins see **Move to another space…**: see [Move a project](close-move-and-take-over.md#move-a-project-to-another-space) |
 | **Dates** | **Starts** and **Finishes**, each optional |
-| **Who can find it** | **Private**, **Open to** its space, or **Open to the organisation** |
+| **Who can see its tasks** | **Only its people**, **Everyone in** its space, or **Everyone in the organisation** |
+| **Made** | The day the project was made |
 | **Close project…** | Makes it read-only and keeps it; **Reopen** undoes it. Project admins only: see [Close a project](close-move-and-take-over.md#close-a-project) |
 | **Default agent** | The agent a new conversation here starts with |
 | **Execution Site** | Where it runs. Chosen when the project was made |

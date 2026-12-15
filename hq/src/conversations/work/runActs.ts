@@ -139,7 +139,7 @@ export function stopRefusal(home: string, work: ActedOnWork | null, seen: boolea
 
 /**
  * Stop's rule, as one decision: why this person may not stop this work, or null when they may. A worker for someone
- * else is stopped only by a member who may work in the project it works in: a Viewer reads it and does not stop it
+ * else is stopped only by a member who may work in the project it works in: one who only reads it, the project closed, does not
  * (adr-0102). The act (`requireMayStop`) and the work bar's `mayStop` both ask this, so the bar never guesses.
  */
 export async function mayStopRefusal(

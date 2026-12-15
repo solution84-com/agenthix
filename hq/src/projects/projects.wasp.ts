@@ -16,22 +16,25 @@ import { getOrgAdminProjectFacts, getProjectFacts } from "./orgAdminFacts" with 
 import { takeOverProject } from "./takeOver" with { type: "ref" };
 import { moveProject } from "./moveProject" with { type: "ref" };
 import { getProjectMovePreview } from "./moveProjectPreview" with { type: "ref" };
+import { getProjectAccessPreview } from "./accessPreview" with { type: "ref" };
 import { closeProject, reopenProject, getProjectClosing } from "./closeProject" with { type: "ref" };
 import { getProjectBoards } from "./boardOperations" with { type: "ref" };
-import { updateTaskPlan, getMilestones, createMilestone, updateMilestone, deleteMilestone } from "./planOperations" with { type: "ref" };
-import { getTimeline } from "./timeline" with { type: "ref" };
+import { updateTaskPlan } from "./planOperations" with { type: "ref" };
 import { getMyTasks } from "./myTasksQueries" with { type: "ref" };
 import { getTaskList, getMyTaskList } from "./taskList/taskListQuery" with { type: "ref" };
 import { getMyPersonalProject } from "./personalProjectQueries" with { type: "ref" };
 import { createPersonalProject } from "./personalProjectActions" with { type: "ref" };
 import { getOrgArchiveSetting, updateOrgArchiveSetting, getProjectArchiveSetting, setProjectArchiveSetting } from "./finishedArchive/archiveActions" with { type: "ref" };
+import { editTaskComment, getTaskMentionPeople, removeTaskComment, reopenTaskTopic, resolveTaskTopic } from "./taskCommentOperations" with { type: "ref" };
 import { addAgentToProject, removeAgentFromProject, createProject, updateProject, deleteProject, createTask, updateTask, runTask, stopTask, dismissTaskRun, deleteTask, archiveTask, moveTaskToColumn, unarchiveTask, addTaskComment } from "./actions" with { type: "ref" };
 import { getProjectMembers, listPeopleForProject } from "./memberQueries" with { type: "ref" };
+import { getRoleToAsk } from "./roleToAsk" with { type: "ref" };
 import { addProjectMember, setProjectMemberRole, removeProjectMember, setProjectAccessLevel, joinProject, leaveProject } from "./memberActions" with { type: "ref" };
 import { getProjectPreview, getProjectPanelRows } from "./projectPreview" with { type: "ref" };
 import { getProjectPeople, getProjectPerson } from "./projectPeopleQueries" with { type: "ref" };
 import { getProjectMemberList } from "./memberListQuery" with { type: "ref" };
 import { getTaskOnBehalfOf, setTaskOnBehalfOf } from "./onBehalfOfOperations" with { type: "ref" };
+import { reviewTaskWords } from "./taskWords" with { type: "ref" };
 import { steerTaskRun, getTaskSteer } from "./steerTaskOperations" with { type: "ref" };
 import { setProjectLead } from "./projectLead" with { type: "ref" };
 import { stopPlaceRuns } from "./placeRunStop" with { type: "ref" };
@@ -73,6 +76,7 @@ export const projectsSpec: Spec = [
     query(getOrgAdminProjectFacts, { entities: ["Project", "ProjectMember", "Task", "Space"] }),
     query(getProjectFacts, { entities: ["Project", "ProjectMember", "Task", "Space"] }),
     action(takeOverProject, { entities: ["Project", "ProjectMember", "ProjectChange", "Notification"] }),
+    query(getProjectAccessPreview, { entities: ["Project", "ProjectMember", "SpaceMember", "Task", "User"] }),
     query(getProjectMovePreview, { entities: ["Project", "ProjectMember", "Space", "SpaceMember"] }),
     action(moveProject, { entities: ["Project", "ProjectMember", "ProjectChange", "Notification", "Space"] }),
     action(closeProject, { entities: ["Project", "ProjectMember", "ProjectChange", "Task", "Routine", "AgentSession"] }),
@@ -85,8 +89,6 @@ export const projectsSpec: Spec = [
     query(getBoards, { entities: ["Board", "Project", "Task", "TaskType", "TypeColumn", "CustomField", "FieldOption", "TaskFieldValue", "TaskActivity", "Sprint"] }),
     query(getBoard, { entities: ["Board", "Project", "Task", "Agent", "TaskType", "TypeColumn", "CustomField", "FieldOption", "TaskFieldValue", "Sprint"] }),
     query(getProjectBoards, { entities: ["Board", "Task", "TaskType", "TypeColumn", "CustomField", "FieldOption", "TaskFieldValue", "TaskActivity", "Sprint"] }),
-    query(getMilestones, { entities: ["Milestone", "Task"] }),
-    query(getTimeline, { entities: ["Project", "TaskType", "Sprint", "Task", "Milestone"] }),
     query(getTasks, { entities: ["Task", "Agent"] }),
     query(getTask, { entities: ["Task", "Agent"] }),
     query(getTaskComments, { entities: ["TaskComment", "Agent"] }),
@@ -102,6 +104,7 @@ export const projectsSpec: Spec = [
     query(getProjectArchiveSetting, { entities: ["Org", "Project", "ProjectMember"] }),
     action(setProjectArchiveSetting, { entities: ["Org", "Project", "ProjectMember"] }),
     query(getProjectMembers, { entities: ["ProjectMember", "Project", "User"] }),
+    query(getRoleToAsk, { entities: ["ProjectMember", "Project", "User"] }),
     query(getProjectPreview, { entities: ["Project", "ProjectMember", "ProjectAgent", "Task", "User"] }),
     query(getProjectPanelRows, { entities: ["Project", "ProjectMember", "ProjectAgent", "User"] }),
     query(getProjectPeople, { entities: ["Project", "ProjectMember", "Task", "User", "UserSettings"] }),
@@ -122,9 +125,6 @@ export const projectsSpec: Spec = [
     action(updateProject, { entities: ["Project", "Product", "Program", "ProjectMember", "UserSettings"] }),
     action(deleteProject, { entities: ["Project", "Board", "Task"] }),
     action(updateTaskPlan, { entities: ["Task", "Milestone"] }),
-    action(createMilestone, { entities: ["Milestone"] }),
-    action(updateMilestone, { entities: ["Milestone"] }),
-    action(deleteMilestone, { entities: ["Milestone"] }),
     action(createTask, { entities: ["Task"] }),
     action(updateTask, { entities: ["Task", "Agent"] }),
     action(runTask, { entities: ["Task", "Agent"] }),
@@ -139,11 +139,17 @@ export const projectsSpec: Spec = [
     action(dismissTaskRun, { entities: ["Task"] }),
     query(getTaskOnBehalfOf, { entities: ["Task", "ProjectMember", "User"] }),
     action(setTaskOnBehalfOf, { entities: ["Task", "TaskComment"] }),
+    action(reviewTaskWords, { entities: ["Task"] }),
     action(deleteTask, { entities: ["Task"] }),
     action(archiveTask, { entities: ["Task"] }),
     action(moveTaskToColumn, { entities: ["Task"] }),
     action(unarchiveTask, { entities: ["Task"] }),
     action(addTaskComment, { entities: ["TaskComment", "Agent"] }),
+    query(getTaskMentionPeople, { entities: ["ProjectMember", "TaskComment", "User"] }),
+    action(editTaskComment, { entities: ["TaskComment"] }),
+    action(removeTaskComment, { entities: ["TaskComment"] }),
+    action(resolveTaskTopic, { entities: ["TaskComment"] }),
+    action(reopenTaskTopic, { entities: ["TaskComment"] }),
     // A task's place in the plan, and the project's task types and their columns (adr-0174).
     action(moveTask, { entities: ["Task", "TaskType", "TypeColumn"] }),
     query(getTaskTypes, { entities: ["TaskType", "TypeColumn"] }),

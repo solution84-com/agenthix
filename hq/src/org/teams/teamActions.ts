@@ -18,6 +18,7 @@ import { HttpError, prisma } from 'wasp/server'
 import { requireRole } from '../../server/identity/requireRole'
 import { requireMayManageProjectPeople } from '../../projects/membership'
 import { changeMemberships } from './membershipChange'
+import { refuseRaisingOneselfLater } from '../../projects/ownRole'
 import type { Tx } from './writeThrough'
 import { applyDefaultPictures, redrawIfFollowsName } from '../../pictures/service'
 
@@ -119,6 +120,12 @@ export const updateTeam = async (
   const projectIds = team.projects.filter(p => p.project.closedAt === null).map(p => p.projectId)
   if (peopleChange) {
     for (const projectId of projectIds) await requireMayManageProjectPeople(projectId, actorId, "Changing the people of a team in this project")
+  }
+  // A closed project's people change when it is reopened, by someone else's act: joining a team that is in one is held to
+  // the same rule now (projects/ownRole.ts).
+  if (userIds?.includes(actorId) && !before.userIds.includes(actorId)) {
+    const closed = team.projects.filter(p => p.project.closedAt !== null).map(p => p.projectId)
+    await refuseRaisingOneselfLater(args.id, closed, actorId)
   }
 
   await changeMemberships({

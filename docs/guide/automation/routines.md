@@ -25,7 +25,7 @@ you work in.
 
 ## Make a routine
 
-You need to be able to work in the project, so a project **Viewer** can't make one.
+You need to be able to work in the project, so a project's **Viewers** and **Planners** can't make one.
 
 1. Select **New routine**. It opens as a page of its own.
 2. Give it a **Name**, choose its **Agent** and, if you like, a **Model**, and write its **Instructions**. They are Markdown.

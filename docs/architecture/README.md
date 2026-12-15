@@ -222,6 +222,7 @@ sequenceDiagram
 | [storage-and-placement.md](storage-and-placement.md) | Whose storage exists, where it is on disk, which site holds it, how a run is sent there |
 | [container-runtime.md](container-runtime.md) | How a run gets a container and a harness, what it receives, what keeps it contained |
 | [identity-and-trust.md](identity-and-trust.md) | Every credential: who issues it, who holds it, what it allows, how it is checked |
+| [project-access.md](project-access.md) | Who sees a project's tasks and who has its work: the two checks and where each is asked, the two shapes of a task, held starts, what ends with a role |
 | [host-management.md](host-management.md) | The host service and the Fleet Console: adding a site, maintenance, backups and restoring, moves, a machine that stops answering, and Agenthix Cloud's controller on a machine Cloud runs |
 | [conversation-layer.md](conversation-layer.md) | How a conversation is answered from hq: the record, the one-turn lock, the lead's context and tools, operations and workers, recovery, memory, voice |
 | [voice-listening.md](voice-listening.md) | Adaptive voice, with the flag `voiceListener` on, as three services (Reasoning, Responsive, Backchannel), an optional Tone layer and the foundation under them: the light model and its listening call, the backchannel, hum service and hum library, pacing learned from the person's breaths, the listening style, the voice profile and Tone, the end of a turn, the fallback, the recap, what is stored, plain voice |
@@ -272,6 +273,8 @@ sequenceDiagram
 | hq's routes, actions, queries and HTTP endpoints | each feature's `hq/src/<feature>/<feature>.wasp.ts`; the app settings and server-wide APIs in `hq/main.wasp.ts` |
 | A site's HTTP endpoints (for its agents, plus a health check) | `site/src/server/app.ts` |
 | Sending work to a site | `hq/src/agents/dispatchService.ts` |
+| Who sees a project's tasks, and who has its work | `hq/src/projects/taskAccess.ts`, `membership.ts` (see [project-access.md](project-access.md)) |
+| Parents, milestones, progress and the roadmap | `hq/src/projects/planning/` (see [planning](../concepts/tasks/planning.md)) |
 | A conversation: its record, turns, workers, memory, voice | `hq/src/conversations/`, `hq/src/memory/` (see [conversation-layer.md](conversation-layer.md)) |
 | The control channel, hq side | `hq/src/sites/channel/` |
 | The control channel, site side | `site/src/server/hq/` |

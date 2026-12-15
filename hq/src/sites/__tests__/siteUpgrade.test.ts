@@ -166,10 +166,10 @@ describe('checkSiteUpgrade', () => {
     })
   }
 
-  // At 1.0 no site can be two majors behind; those rows join the table from 2.0 on.
+  // One major apart is refused too, until the platform is declared stable (adr-0235).
   it.each([
-    ...(major >= 2 ? [['two majors behind', `${major - 2}.9`]] : []),
-    ...(major >= 3 ? [['three majors behind', `${major - 3}.0`]] : []),
+    ['one major behind', `${major - 1}.4`],
+    ['one major ahead', `${major + 1}.0`],
     ['two majors ahead', `${major + 2}.0`],
     ['three majors ahead', `${major + 3}.1`],
   ])('refuses an authenticated site %s with 426, stating hq\'s own version @SC-291', async (_label, version) => {
@@ -177,18 +177,6 @@ describe('checkSiteUpgrade', () => {
     expect(res.status).toBe(426)
     expect(res.required).toBe(SITE_PROTOCOL_VERSION)
     expect(deps.markVersionMismatch).toHaveBeenCalledWith('s1', version, expect.any(Date))
-  })
-
-  it('accepts a site one major behind, at the version it speaks @SC-291', async () => {
-    await accept(`${major - 1}.4`)
-    expect(deps.accepted).toEqual([{ siteId: 's1', speak: { major: major - 1, minor: 4 } }])
-    expect(deps.markVersionMismatch).not.toHaveBeenCalled()
-  })
-
-  it('accepts a site one major ahead, at hq\'s own version: the site adapts @SC-291', async () => {
-    await accept(`${major + 1}.0`)
-    expect(deps.accepted).toEqual([{ siteId: 's1', speak: { major, minor } }])
-    expect(deps.markVersionMismatch).not.toHaveBeenCalled()
   })
 
   it('refuses a site that states no version, as one that cannot be read @SC-291', async () => {

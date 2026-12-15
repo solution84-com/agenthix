@@ -1,3 +1,4 @@
+import { worksInProject, type ProjectRole } from '@agenthix/core'
 import { useCallback, useMemo, useState, type ReactNode } from 'react'
 import { useAuth } from 'wasp/client/auth'
 import {
@@ -35,7 +36,7 @@ export function notReadyWords(state: Exclude<ArtefactOpenAnswer['state'], 'ready
   }
 }
 
-type Project = { id: string; name: string; isMember: boolean; myRole: 'ADMIN' | 'MEMBER' | 'VIEWER' | null }
+type Project = { id: string; name: string; isMember: boolean; myRole: ProjectRole | null }
 
 /**
  * What a person can do with an artefact from its menus (artefacts spec sections 7 to 9): Copy to…, Share…, Download,
@@ -57,7 +58,7 @@ export function useArtefactActions(conversationId: string | null) {
       me: me?.id ?? null,
       project: (id) => {
         const p = projects.find(x => x.id === id)
-        return p ? { name: p.name, mayWork: p.isMember && p.myRole !== 'VIEWER' } : null
+        return p ? { name: p.name, mayWork: worksInProject(p) } : null
       },
       // Only the projects the server offers this person (conversations/copyPlaces.ts); their own space is added below.
       conversationPlaces: (placesRead?.places ?? []).flatMap(p => p.ownerType === 'project' ? [{ kind: 'project', projectId: p.ownerId, name: p.name }] : []),

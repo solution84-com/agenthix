@@ -11,10 +11,10 @@ const row = () => screen.getByTestId('project-card-row')
 
 describe('the project card', () => {
   it('shows its facts in one line of text, on the card and on the phone’s row, wrapped rather than cut (N13)', () => {
-    render(<ProjectCard project={{ id: 'p', name: 'Launch costing', description: 'Costs', facts: ['Ongoing', 'Open to the space', "You're a member"] }} />)
+    render(<ProjectCard project={{ id: 'p', name: 'Launch costing', description: 'Costs', facts: ['Ongoing', 'Everyone in the space sees its tasks', "You're a member"] }} />)
     for (const where of [card(), row()]) {
       const facts = within(where).getByTestId('project-facts')
-      expect(facts.textContent).toBe("Ongoing · Open to the space · You're a member")
+      expect(facts.textContent).toBe("Ongoing · Everyone in the space sees its tasks · You're a member")
       expect(facts.className).not.toMatch(/\b(truncate|line-clamp-\d)\b/)
     }
   })
@@ -55,19 +55,10 @@ describe('the project card', () => {
     expect(onRow.className).toMatch(/\bmin-h-11\b/)
   })
 
-  it('draws Join and the action at one size, together on their own row, so the state line is not crushed beside them', () => {
-    render(<ProjectCard project={{ id: 'p', name: 'A', notJoined: true, onJoin: vi.fn(), counts: { needsYou: 0, running: 0, open: 0 }, action: { label: 'Move…', onPress: vi.fn() } }} />)
-    const actions = within(card()).getByTestId('project-card-actions')
-    const [join, move] = within(actions).getAllByRole('button')
-    expect(join.textContent).toBe('Join')
-    expect(move.className).toBe(join.className)
-    expect(actions.contains(within(card()).getByTestId('project-state'))).toBe(false)
-    expect(within(card()).queryByTestId('project-card-opens')).toBeNull()
-  })
-
-  it('keeps Join beside the state line when it is the only button', () => {
-    render(<ProjectCard project={{ id: 'p', name: 'A', notJoined: true, onJoin: vi.fn() }} />)
+  it('opens the project alike for who is in it and who only sees its tasks: no Join (adr-0232)', () => {
+    render(<ProjectCard project={{ id: 'p', name: 'A', counts: { needsYou: 0, running: 0, open: 0 } }} />)
+    expect(within(card()).getByTestId('project-card-opens')).toBeTruthy()
     expect(within(card()).queryByTestId('project-card-actions')).toBeNull()
-    expect(within(card()).getByRole('button', { name: 'Join' })).toBeTruthy()
+    expect(screen.queryByRole('button')).toBeNull()
   })
 })

@@ -7,7 +7,6 @@ import type { Place, PlaceAgent, PlaceToolGroup } from '../../places/placeTypes'
 import { ProjectTasksPage } from '../pages/ProjectTasksPage'
 import { ProjectBoardsPage } from '../pages/ProjectBoardsPage'
 import { SprintsTool } from '../sprints/SprintsTool'
-import { ProjectTimelineTool } from '../timeline/ProjectTimelineTool'
 import { ProjectSettingsPage } from '../pages/ProjectSettingsPage'
 import { filesToolGroup, useFilesToolCounts } from '../../storage/pages/filesToolGroup'
 import type { FilesToolCounts } from '../../storage/pages/filesToolCounts'
@@ -33,6 +32,8 @@ import { ClosedBanner } from '../screen/ClosingProject'
 import { RecordWorkroomOpen, useRecordProjectOpen } from './recordPlaceOpen'
 import { useProjectSpace, type ProjectSpaceRef } from '../screen/useProjectSpace'
 import { whenLine } from '../screen/projectDays'
+import { RoadmapTool } from '../planning/components/roadmap/RoadmapTool'
+import { ROADMAP_SECTION } from '../planning/paths'
 
 /** What the place reads from `getProjectByKey`, cast at the boundary. */
 export interface ProjectPlaceData {
@@ -58,16 +59,23 @@ export interface ProjectPlaceData {
   finishesOn?: Date | string | null
   /** Set while it is closed (spaces spec S18): every screen of it is read-only and says so. */
   closedAt?: Date | string | null
+  /** False for a Viewer, a Planner or someone it is only open to: they have its tasks, and nothing of its work. */
+  seesWork?: boolean
 }
 
 type Member = { userId: string; role: 'ADMIN' | 'MEMBER' }
 
 /** A project's sections after Overview and Conversations (spec §7). */
 const PROJECT_SECTION_ORDER = [
-  'tasks', 'boards', 'sprints', 'timeline', 'workroom', 'runs', 'routines', 'automation', 'workflows', 'skills', 'files', 'artefacts', 'knowledge', 'workspaces', 'members', 'github', 'secrets', 'settings',
+  'roadmap', 'tasks', 'boards', 'sprints', 'workroom', 'runs', 'routines', 'automation', 'workflows', 'skills', 'files', 'artefacts', 'knowledge', 'workspaces', 'members', 'github', 'secrets', 'settings',
 ]
 
 /** The sections of each kind of project place, in order (Your space and a personal project share one menu). */
+/** Talk about it, in its screen bar; nothing in a closed project, where nothing new is started (tasks.md T5b). */
+export function projectTalkLabel(project: { name: string; closedAt?: Date | string | null }): string {
+  return project.closedAt ? '' : `Talk about ${project.name}`
+}
+
 export function sectionOrderOf(kind: ProjectPlaceKind): string[] {
   return kind === 'shared' ? PROJECT_SECTION_ORDER : PERSONAL_SECTION_ORDER
 }
@@ -95,10 +103,10 @@ export function projectTools(project: ProjectPlaceData, extra: {
   const work: PlaceToolGroup = {
     label: 'Work',
     tools: [
+      { id: ROADMAP_SECTION, label: 'Roadmap', render: () => <RoadmapTool projectId={project.id} /> },
       { id: 'tasks', label: 'Tasks', count: tasks, render: () => <ProjectTasksPage projectKey={keyed} /> },
-      { id: 'boards', label: 'Boards', count: String(boardsCount(project.boards)), render: () => <ProjectBoardsPage projectKey={keyed} /> },
+      { id: 'boards', label: 'Boards', count: String(boardsCount(project.boards, project.seesWork !== false)), render: () => <ProjectBoardsPage projectKey={keyed} /> },
       ...(personal ? [] : [{ id: 'sprints', label: 'Sprints', render: () => <SprintsTool projectKey={project.key} workroomHref={`/projects/${encodeURIComponent(project.key)}?tool=workroom`} /> }]),
-      ...(personal ? [] : [{ id: 'timeline', label: 'Timeline', render: () => <ProjectTimelineTool projectId={project.id} /> }]),
     ],
   }
   const agentsAtWork: PlaceToolGroup = {
@@ -136,6 +144,7 @@ export function projectTools(project: ProjectPlaceData, extra: {
   }
   // A personal project has storage of its own, on the site that holds the person's, and one member for good; Your
   // space works in the person's own storage.
+  if (project.seesWork === false) return [work]
   return [
     work,
     agentsAtWork,
@@ -151,7 +160,7 @@ export function projectTools(project: ProjectPlaceData, extra: {
   ]
 }
 
-/** Its space and its dates, or when it was closed, as the Overview's facts line begins (spaces screens N20). */
+/** Its space and its dates, or when it was closed, the Overview's line of facts (spaces screens N20). */
 function overviewFacts(space: ProjectSpaceRef | null | undefined, project: ProjectPlaceData): string[] {
   const name = space ? (space.kind === 'PERSON' ? 'Your space' : space.name) : null
   return [...(name ? [name] : []), whenLine(project)]
@@ -163,36 +172,38 @@ function overviewFacts(space: ProjectSpaceRef | null | undefined, project: Proje
  * Chat) are drawn the same way, less what concerns other people; Your space works in the person's own storage.
  */
 export function useProjectPlace(key: string | undefined) {
-  const { data, isLoading, error } = useQuery(getProjectByKey, key ? { key } : undefined, { enabled: !!key, retry: retryUnlessDenied })
-  const project: ProjectPlaceData | undefined = data
+  const read = useQuery(getProjectByKey, key ? { key } : undefined, { enabled: !!key, retry: retryUnlessDenied })
+  const project: ProjectPlaceData | undefined = read.data
   const projectId = project?.id
   const kind = project ? projectPlaceKind(project) : undefined
   const personal = kind === 'personal' || kind === 'space'
   const ownerId = kind === 'space' ? project?.personalOwnerId ?? undefined : undefined
   const { data: authUser } = useAuth()
+  // What is asked of its work is asked only for who reads it (access.md A7): to anyone else it is refused.
+  const withWork = project?.seesWork === false ? undefined : project
 
   const { data: members } = useQuery(getProjectMembers, projectId ? { projectId } : undefined, { enabled: !!projectId && !personal })
   const { data: panelRows } = useQuery(getProjectPanelRows, projectId ? { projectId } : undefined, { enabled: !!projectId && !personal })
-  const { data: runs } = useQuery(getProjectActiveRuns, projectId ? { projectId } : undefined, { enabled: !!projectId })
+  const { data: runs } = useQuery(getProjectActiveRuns, withWork ? { projectId: withWork.id } : undefined, { enabled: !!withWork })
   // A personal project's conversations are the person's own, with any agent (spec §7).
   const { data: allAgents } = useQuery(getAgents, undefined, { enabled: personal })
   const { data: storageSite } = useQuery(getMyStorageSite, undefined, { enabled: kind === 'space' })
   usePlaceFileLinks()
-  const filesCounts = useFilesToolCounts(ownerId ? { ownerType: 'user', ownerId } : project ? { ownerType: 'project', ownerId: project.id } : undefined)
-  const storagePlace = ownerId ? { type: 'user' as const, id: ownerId } : project ? { type: 'project' as const, id: project.id } : undefined
+  const filesCounts = useFilesToolCounts(ownerId ? { ownerType: 'user', ownerId } : withWork ? { ownerType: 'project', ownerId: withWork.id } : undefined)
+  const storagePlace = ownerId ? { type: 'user' as const, id: ownerId } : withWork ? { type: 'project' as const, id: withWork.id } : undefined
   const workflows = useWorkflowsTool(storagePlace)
   const secrets = useSecretsTool(storagePlace)
-  const skills = useSkillsTool(project ? {
-    projectId: project.id,
-    name: kind === 'space' ? 'Your space' : project.name,
+  const skills = useSkillsTool(withWork ? {
+    projectId: withWork.id,
+    name: kind === 'space' ? 'Your space' : withWork.name,
     isSpace: kind === 'space',
-    agents: (personal ? (allAgents ?? []).map((a) => ({ id: a.id, name: a.name })) : project.agents.map((a) => ({ id: a.agent.id, name: a.agent.name }))),
+    agents: (personal ? (allAgents ?? []).map((a) => ({ id: a.id, name: a.name })) : withWork.agents.map((a) => ({ id: a.agent.id, name: a.agent.name }))),
   } : undefined)
-  const github = useGitHubTool(kind === 'shared' ? project : undefined)
+  const github = useGitHubTool(kind === 'shared' ? withWork : undefined)
   const { space: projectSpace } = useProjectSpace(projectId)
   useRecordProjectOpen(project)
 
-  if (!project || !kind) return { project, place: undefined, isLoading, error }
+  if (!project || !kind) return { project, place: undefined, read }
 
   // A personal project's one member is its person, as its admin, for good.
   const administers = personal
@@ -214,7 +225,7 @@ export function useProjectPlace(key: string | undefined) {
     homePath: basePath,
     breadcrumbs: [{ label: 'Projects', href: '/projects' }, { label: project.name, href: basePath }],
     name: project.name,
-    talkLabel: `Talk about ${project.name}`,
+    talkLabel: projectTalkLabel(project),
     factsHeading: 'About this project',
     description: project.description,
     backHref: '/projects',
@@ -226,8 +237,9 @@ export function useProjectPlace(key: string | undefined) {
     noAgentsNotice: 'Add an agent to this project to talk to it',
     facts: projectFacts(project, defaultAgent, projectSpace?.kind === 'PERSON' ? 'Your space' : projectSpace?.name),
     notice: project.closedAt ? <ClosedBanner project={project} closedAt={project.closedAt} isMember={isMember} /> : undefined,
-    teamRows: personal ? undefined : teamRows(project.id, panelRows as PanelRows | undefined),
-    linkedTools: personal ? chatLinkedTools(project.id) : memberAliases(project.id),
+    noConversations: !withWork,
+    teamRows: personal || !withWork ? undefined : teamRows(project.id, panelRows as PanelRows | undefined),
+    linkedTools: personal ? chatLinkedTools(project.id) : withWork ? memberAliases(project.id) : undefined,
     toolGroups: projectTools(project, {
       isProjectAdmin,
       space,
@@ -238,9 +250,9 @@ export function useProjectPlace(key: string | undefined) {
       secrets,
       github,
     }),
-    overview: <ProjectOverview project={project} kind={kind} isProjectAdmin={isProjectAdmin} leadingFacts={kind === 'space' ? undefined : overviewFacts(projectSpace, project)} />,
+    overview: <ProjectOverview project={project} kind={kind} isProjectAdmin={isProjectAdmin} facts={kind === 'space' ? undefined : overviewFacts(projectSpace, project)} />,
     sectionOrder: sectionOrderOf(kind),
     ...(kind === 'space' ? spacePlaceFields(agents, site) : {}),
   }
-  return { project, place, isLoading, error }
+  return { project, place, read }
 }

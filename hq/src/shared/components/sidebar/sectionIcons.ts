@@ -1,6 +1,6 @@
 import type { ComponentType } from 'react'
 import {
-  LayoutDashboard, MessagesSquare, GanttChart, Play, Folder, Diamond, BookOpen, Users, Settings, Brain, Activity, Gauge,
+  LayoutDashboard, MessagesSquare, Play, Folder, Diamond, BookOpen, Users, Settings, Brain, Activity, Gauge,
   ScrollText, Circle, Timer, Workflow, Sparkles, GitBranch, KeyRound,
 } from 'lucide-react'
 import type { PlaceNavKind } from '../../layouts/placeNavTypes'
@@ -12,10 +12,10 @@ const SECTION_ICONS: Record<string, Icon> = {
   overview: LayoutDashboard,
   conversations: MessagesSquare,
   // The same icons as the rail's places of the same kind.
+  roadmap: PLACE_ICONS.roadmap,
   tasks: PLACE_ICONS.tasks,
   boards: PLACE_ICONS.boards,
   sprints: Timer,
-  timeline: GanttChart,
   runs: Play,
   automation: PLACE_ICONS.routines,
   routines: PLACE_ICONS.routines,

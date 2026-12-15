@@ -1,17 +1,29 @@
+import type { ReactNode } from 'react'
 import { getTaskWorkspaces, useQuery } from 'wasp/client/operations'
 import { NativeSelect } from '@agenthix/ui/primitives'
+import { TaskFact } from '@agenthix/ui/tasks'
 import { retryUnlessDenied } from '../place/retryUnlessDenied'
 
 type Choices = { current: string | null; workspaces: { id: string; name: string; git: boolean }[] }
 
 /**
- * Where a task's work is done (live preview spec, part 2): the project's files, or one of its workspaces. A code
- * workspace (one with Git) makes its runs work on a branch of their own, which a person merges into main.
+ * Whether the Code workspace is offered at all (tasks.md T3a): where the project has a workspace that uses Git, or the
+ * task has a workspace already, whatever it is.
  */
+export function offersCodeWorkspace(choices: Choices | undefined): boolean {
+  return !!choices && (choices.current !== null || choices.workspaces.some(w => w.git))
+}
+
+/** What is offered: None, the project's workspaces that use Git, and the task's own workspace if it has none of that kind. */
+function offered(choices: Choices | undefined) {
+  return (choices?.workspaces ?? []).filter(w => w.git || w.id === choices?.current)
+}
+
+/** The choice for a task's Code workspace: None, or a workspace of the project that uses Git. */
 export function TaskWorkspaceSelect({ projectId, taskId, value, onChange, disabled, title }: {
   projectId: string
   taskId?: string
-  /** The workspace's id, or '' for the project's files; undefined shows the task's own. */
+  /** The workspace's id, or '' for None; undefined shows the task's own. */
   value?: string
   onChange: (workspaceId: string | null) => void
   disabled?: boolean
@@ -21,63 +33,65 @@ export function TaskWorkspaceSelect({ projectId, taskId, value, onChange, disabl
   const { data } = useQuery(getTaskWorkspaces, { projectId, taskId: taskId ?? null }, { retry: retryUnlessDenied })
   const shown = value ?? data?.current ?? ''
   return (
-    <NativeSelect size="sm" aria-label="Workspace" value={shown} title={title} disabled={disabled || !data} onChange={e => onChange(e.target.value || null)}>
-      <option value="">The project's files</option>
-      {(data?.workspaces ?? []).map(w => <option key={w.id} value={w.id}>{w.git ? `${w.name} · Git` : w.name}</option>)}
+    <NativeSelect size="sm" aria-label="Code workspace" value={shown} title={title} disabled={disabled || !data} onChange={e => onChange(e.target.value || null)}>
+      <option value="">None</option>
+      {offered(data).map(w => <option key={w.id} value={w.id}>{w.name}</option>)}
     </NativeSelect>
   )
 }
 
-/** A new task's workspace before the person chooses: the project's only code workspace, or the project's files. */
-export function defaultTaskWorkspace(choices: Choices | undefined): string {
-  const code = (choices?.workspaces ?? []).filter(w => w.git)
-  return code.length === 1 ? code[0].id : ''
-}
-
-/** What the choice means, said under it, so code work is not left in the project's files by accident. */
+/** What the choice means, said under it, so code work is not left without a branch by accident. */
 export function taskWorkspaceHint(choices: Choices | undefined, chosen: string): string | null {
   const all = choices?.workspaces ?? []
   const code = all.filter(w => w.git)
-  const picked = all.find(w => w.id === chosen)
-  if (picked?.git) return `Its runs work on a branch of their own in ${picked.name}, which you merge into main.`
-  if (code.length === 0) return null
-  const where = code.length === 1 ? `choose ${code[0].name}` : 'choose the workspace with Git it is for'
-  return `${picked ? `${picked.name} has no Git, so this` : 'This'} task's runs don't work on a branch. If it changes code, ${where}.`
+  if (all.find(w => w.id === chosen)?.git) return 'Its runs work on a branch of their own, which you merge into main.'
+  if (chosen !== '' || code.length === 0) return null
+  return `If this task changes code, ${code.length === 1 ? `choose ${code[0].name}` : 'choose the workspace with Git it is for'}.`
 }
 
-/** The same words under a task's own Workspace fact, for the workspace the task has now. */
-export function TaskWorkspaceHint({ projectId, taskId }: { projectId: string; taskId: string }) {
-  const { data } = useQuery(getTaskWorkspaces, { projectId, taskId }, { retry: retryUnlessDenied })
-  const hint = taskWorkspaceHint(data, data?.current ?? '')
-  return hint ? <p className="mt-1 text-micro text-text-muted" data-testid="task-workspace-hint">{hint}</p> : null
-}
-
-/**
- * The create form's field: labelled as the model field beside it is. Until the person chooses, it shows the project's
- * only code workspace when there is exactly one (`defaultTaskWorkspace`), and the form makes the task with it.
- */
-export function TaskWorkspaceField({ projectId, value, onChange, disabled }: {
+/** A task's own Code workspace, in its details: nothing where the project has none and the task has none. */
+export function TaskCodeWorkspaceFact({ projectId, taskId, disabled, onChange }: {
   projectId: string
-  /** The person's choice: a workspace's id, '' for the project's files, or undefined before they choose. */
-  value: string | undefined
-  onChange: (workspaceId: string | null) => void
+  taskId: string
+  /** They may not change it: its name as text. */
   disabled?: boolean
-}) {
-  const { data } = useQuery(getTaskWorkspaces, { projectId, taskId: null })
-  const shown = value ?? defaultTaskWorkspace(data)
-  const hint = taskWorkspaceHint(data, shown)
+  onChange: (workspaceId: string | null) => void
+}): ReactNode {
+  const { data } = useQuery(getTaskWorkspaces, { projectId, taskId }, { retry: retryUnlessDenied })
+  if (!offersCodeWorkspace(data)) return null
+  // Who may not change it reads its name, and nothing where it has none (tasks.md T5a).
+  if (disabled) {
+    const current = data?.workspaces.find(w => w.id === data.current)
+    return current ? <TaskFact label="Code workspace">{current.name}</TaskFact> : null
+  }
+  const hint = taskWorkspaceHint(data, data?.current ?? '')
   return (
-    <div>
-      <span className="block text-micro font-medium uppercase tracking-wide text-text-muted mb-1.5">Workspace</span>
-      <TaskWorkspaceSelect projectId={projectId} value={shown} onChange={onChange} disabled={disabled} />
+    <TaskFact label="Code workspace">
+      <TaskWorkspaceSelect projectId={projectId} taskId={taskId} onChange={onChange} />
       {hint && <p className="mt-1 text-micro text-text-muted" data-testid="task-workspace-hint">{hint}</p>}
-    </div>
+    </TaskFact>
   )
 }
 
-/** The workspace a new task is made with: the person's choice, or the field's default when they made none. */
-export function useNewTaskWorkspace(projectId: string, chosen: string | null | undefined): string | null {
-  const { data } = useQuery(getTaskWorkspaces, { projectId, taskId: null })
-  if (chosen !== undefined) return chosen
-  return defaultTaskWorkspace(data) || null
+/**
+ * The create form's field, labelled as the model field beside it is. It starts at None, always, and is there only where
+ * the project has a workspace that uses Git.
+ */
+export function TaskWorkspaceField({ projectId, value, onChange, disabled }: {
+  projectId: string
+  /** The person's choice: a workspace's id, or '' for None. */
+  value: string
+  onChange: (workspaceId: string | null) => void
+  disabled?: boolean
+}) {
+  const { data } = useQuery(getTaskWorkspaces, { projectId, taskId: null }, { retry: retryUnlessDenied })
+  if (!offersCodeWorkspace(data)) return null
+  const hint = taskWorkspaceHint(data, value)
+  return (
+    <div>
+      <span className="block text-micro font-medium uppercase tracking-wide text-text-muted mb-1.5">Code workspace</span>
+      <TaskWorkspaceSelect projectId={projectId} value={value} onChange={onChange} disabled={disabled} />
+      {hint && <p className="mt-1 text-micro text-text-muted" data-testid="task-workspace-hint">{hint}</p>}
+    </div>
+  )
 }

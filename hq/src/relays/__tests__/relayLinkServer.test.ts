@@ -67,8 +67,8 @@ describe("a relay's link to hq @SC-1526", () => {
     expect(seen).toEqual([])
   })
 
-  it('refuses an authenticated relay two majors apart, or stating no version, with 426 and its own version', async () => {
-    for (const version of ['3.0', '']) {
+  it('refuses an authenticated relay on another major, or stating no version, with 426 and its own version', async () => {
+    for (const version of ['2.0', '3.0', '']) {
       const r = await refusal(dial({ Authorization: `Bearer ${SECRET}`, [RELAY_PROTOCOL_VERSION_HEADER]: version }))
       expect(r.status).toBe(426)
       expect(r.headers[RELAY_PROTOCOL_VERSION_HEADER.toLowerCase()]).toBe(RELAY_PROTOCOL_VERSION)

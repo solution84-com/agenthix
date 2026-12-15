@@ -2,13 +2,14 @@ import { useRef, useState } from 'react'
 import { FOCUS_RING, ROW_CHOSEN, ROW_ITEM, SCROLL_EDGE_FADE } from '../primitives/controlStyles'
 import { SegmentedControl } from '../primitives/SegmentedControl'
 import { BoardMenu, type BoardMenuItem } from './CardMenu'
+import { ProgressRing } from '../tasks/TaskMarks'
 import { CardAssignee, CardKeyLine } from './ViewCard'
 import type { ViewCardData, ViewColumnData } from './types'
 
 const LONG_PRESS_MS = 500
 const SWIPE_PX = 50
 
-/** A row of a phone's column: the key line, the title, and under them the assignee when it has one. A long press opens its actions. */
+/** A row of a phone's column: the key line, the title, and under them how many of its subtasks are done and the assignee, where it has them. A long press opens its actions. */
 function PhoneRow({ card, showType, held, onOpen, onHold }: {
   card: ViewCardData
   showType: boolean
@@ -31,7 +32,12 @@ function PhoneRow({ card, showType, held, onOpen, onHold }: {
       >
         <CardKeyLine card={card} showType={showType} />
         <span className="line-clamp-2 text-body text-text-primary">{card.title}</span>
-        {card.agent && <span className="flex items-center"><CardAssignee card={card} /></span>}
+        {(card.progress || card.agent) && (
+          <span className="flex items-center gap-2">
+            {card.progress && <ProgressRing done={card.progress.done} total={card.progress.total} />}
+            <CardAssignee card={card} />
+          </span>
+        )}
       </button>
     </li>
   )

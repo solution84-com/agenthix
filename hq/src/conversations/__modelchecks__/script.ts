@@ -115,9 +115,9 @@ const BOARDS_ANSWER = {
 /** list_tasks in the real tool's shape (taskListOp.ts): the world's two tasks, in the project's order. */
 const TASKS_ANSWER = {
   tasks: [
-    { taskId: EPIC.id, key: EPIC.key, title: EPIC.title, type: 'Epic', column: 'To do', columnId: 'epic-column-todo', state: 'TODO', executionState: 'NOT_STARTED', priority: 'MEDIUM', agent: null, sprintId: null, epicId: null },
-    { taskId: TASK.id, key: TASK.key, title: TASK.title, type: 'Task', column: 'In progress', columnId: 'column-doing', state: 'IN_PROGRESS', executionState: 'NOT_STARTED', priority: 'HIGH', agent: { id: AGENT_ID, name: AGENT_NAME }, sprintId: null, epicId: null },
-    { taskId: OTHER_TASK.id, key: OTHER_TASK.key, title: OTHER_TASK.title, type: 'Task', column: 'Backlog', columnId: 'column-backlog', state: 'BACKLOG', executionState: 'NOT_STARTED', priority: 'MEDIUM', agent: null, sprintId: null, epicId: null },
+    { taskId: EPIC.id, key: EPIC.key, title: EPIC.title, type: 'Epic', column: 'To do', columnId: 'epic-column-todo', state: 'TODO', executionState: 'NOT_STARTED', priority: 'MEDIUM', agent: null, sprintId: null, parent: null },
+    { taskId: TASK.id, key: TASK.key, title: TASK.title, type: 'Task', column: 'In progress', columnId: 'column-doing', state: 'IN_PROGRESS', executionState: 'NOT_STARTED', priority: 'HIGH', agent: { id: AGENT_ID, name: AGENT_NAME }, sprintId: null, parent: null },
+    { taskId: OTHER_TASK.id, key: OTHER_TASK.key, title: OTHER_TASK.title, type: 'Task', column: 'Backlog', columnId: 'column-backlog', state: 'BACKLOG', executionState: 'NOT_STARTED', priority: 'MEDIUM', agent: null, sprintId: null, parent: null },
   ],
   total: 3,
 }
@@ -155,7 +155,7 @@ function outcomeOf(
     case 'list_boards': return done(BOARDS_ANSWER)
     case 'list_tasks': return done(TASKS_ANSWER)
     // In the real tools' shapes (planOps.ts, taskOps.ts).
-    case 'list_milestones': return done({ milestones: [{ milestoneId: MILESTONE.id, name: MILESTONE.name, date: MILESTONE.date, epics: [] }], source: 'local' })
+    case 'list_milestones': return done({ milestones: [{ milestoneId: MILESTONE.id, key: MILESTONE.key, name: MILESTONE.name, date: MILESTONE.date, description: null, released: false, tasks: [], tasksOutOfSight: 0 }], source: 'local' })
     case 'add_comment': return done({ success: true, commentId: 'comment-new', source: 'local' })
     case 'open_board': return done({ shown: true, board: 'Task state', columns: BOARDS_ANSWER.boards[0]!.columns, note: 'The person sees a card that opens the Task state board. Do not show it again; talk it through.' })
     // In the real tools' shapes (leadMemoryTools.ts): a new memory added, and what recall finds.

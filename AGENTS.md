@@ -72,8 +72,8 @@ into code or a document as a new literal.
   that a single switch can hold back, never for a change of architecture (a migration carries that), and not at all for
   work that lands only when complete. How a flag works: [`docs/architecture/feature-flags.md`](docs/architecture/feature-flags.md).
 - **A change to anything another part receives** — a channel message, an HTTP route or its answer, a socket event,
-  a stored format — follows [`docs/architecture/versioning.md`](docs/architecture/versioning.md): its version moves,
-  and nothing is removed without a deprecation mark first.
+  a stored format — follows [`docs/architecture/versioning.md`](docs/architecture/versioning.md): its version moves.
+  Once the platform is declared stable, nothing is removed without a deprecation mark first (ADR-0235).
 - **A dependency is added or changed by the rules** in [`docs/architecture/dependencies.md`](docs/architecture/dependencies.md),
   never by switching a check off: no `--force`, no `legacy-peer-deps`.
 - **Verify by running things**: a typecheck, the tests, or reading the file; never a script that prints a conclusion

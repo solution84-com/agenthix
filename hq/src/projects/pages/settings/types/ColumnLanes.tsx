@@ -10,7 +10,7 @@ import { useAttention } from '../../../../shared/components/AttentionDialog'
 import { refusalText } from '../../../../shared/refusal'
 import { COLUMN_COLOUR_WORDS, COLUMN_SWATCH } from '../../../components/TypeStateColumns'
 import { ColumnNameDialog, MoveColumnDialog, RemoveColumnDialog } from './ColumnDialogs'
-import { VIEWER_CANNOT_CHANGE_TYPES, columnRemoveWhy, droppedBefore, movedWithinState } from './typeRules'
+import { columnRemoveWhy, droppedBefore, movedWithinState } from './typeRules'
 
 type Dialog =
   | { kind: 'add'; state: TaskState }
@@ -49,7 +49,7 @@ export function ColumnLanes({ type, held, projectKey, mayChange, onChanged }: {
     setDialog(null)
     work().then(onChanged, err => attention.show({ title, text: refusalText(err), retry: () => run(title, work) }))
   }
-  const order = (ids: string[] | null) => { if (ids) run('The columns were not reordered', () => reorder({ typeId: type.id, columnIds: ids })) }
+  const order = (ids: string[] | null) => { if (ids) run('The statuses were not reordered', () => reorder({ typeId: type.id, columnIds: ids })) }
   const drop = (state: TaskState, target: string | null) => (e: DragEvent) => {
     e.preventDefault()
     const dragged = e.dataTransfer.getData(DRAG_TYPE) || dragging
@@ -58,17 +58,16 @@ export function ColumnLanes({ type, held, projectKey, mayChange, onChanged }: {
   }
 
   const menuOf = (c: TypeColumnFields): MenuItem[] => {
-    const why = mayChange ? undefined : VIEWER_CANNOT_CHANGE_TYPES
     const up = movedWithinState(columns, c.id, -1)
     const down = movedWithinState(columns, c.id, 1)
     return [
-      { label: 'Rename', disabled: !mayChange, title: why, onSelect: () => setDialog({ kind: 'rename', column: c }) },
-      ...(c.defaultForState ? [] : [{ label: `Make default for ${TASK_STATE_LABELS[c.state]}`, disabled: !mayChange, title: why, onSelect: () => run(`${c.name} is not the default`, () => makeDefault({ columnId: c.id })) }]),
-      { label: 'Move up', disabled: !mayChange || !up, title: why, onSelect: () => order(up) },
-      { label: 'Move down', disabled: !mayChange || !down, title: why, onSelect: () => order(down) },
-      { label: 'Move to another state…', disabled: !mayChange, title: why, onSelect: () => setDialog({ kind: 'move', column: c }) },
+      { label: 'Rename', onSelect: () => setDialog({ kind: 'rename', column: c }) },
+      ...(c.defaultForState ? [] : [{ label: `Make default for ${TASK_STATE_LABELS[c.state]}`, onSelect: () => run(`${c.name} is not the default`, () => makeDefault({ columnId: c.id })) }]),
+      { label: 'Move up', disabled: !up, onSelect: () => order(up) },
+      { label: 'Move down', disabled: !down, onSelect: () => order(down) },
+      { label: 'Move to another state…', onSelect: () => setDialog({ kind: 'move', column: c }) },
       ...BOARD_COLOURS.filter(colour => colour !== c.colour).map((colour: BoardColour, i) => ({
-        label: `Colour: ${COLUMN_COLOUR_WORDS[colour]}`, disabled: !mayChange, title: why, separatorBefore: i === 0,
+        label: `Colour: ${COLUMN_COLOUR_WORDS[colour]}`, separatorBefore: i === 0,
         onSelect: () => run(`${c.name}'s colour was not changed`, () => update({ columnId: c.id, colour })),
       })),
     ]
@@ -90,7 +89,7 @@ export function ColumnLanes({ type, held, projectKey, mayChange, onChanged }: {
               </span>
             </div>
             {columns.filter(c => c.state === state).map(c => {
-              const removeWhy = mayChange ? columnRemoveWhy(c, columns, held[c.id] ?? 0) : VIEWER_CANNOT_CHANGE_TYPES
+              const removeWhy = columnRemoveWhy(c, columns, held[c.id] ?? 0)
               return (
                 <div
                   key={c.id} data-testid={`column-${c.name}`}
@@ -105,7 +104,8 @@ export function ColumnLanes({ type, held, projectKey, mayChange, onChanged }: {
                     <span className="block truncate text-small font-medium text-text-primary">{c.name}</span>
                     {c.defaultForState && <span className="block text-micro text-text-muted">Default</span>}
                   </span>
-                  <span className="flex shrink-0 items-center">
+                  {/* Who may not change them reads them: no ⋯ and no ✕, and the page says why once (tasks.md T5b). */}
+                  {mayChange && <span className="flex shrink-0 items-center">
                     <MoreMenu items={menuOf(c)} label={`${c.name}: more`} />
                     {/* The greyed ✕ still says why on hover: the tooltip is on its wrapper, which a disabled button can't be. */}
                     <Tooltip label={removeWhy ?? `Remove ${c.name}`} side="top">
@@ -115,19 +115,21 @@ export function ColumnLanes({ type, held, projectKey, mayChange, onChanged }: {
                         </button>
                       </span>
                     </Tooltip>
-                  </span>
+                  </span>}
                 </div>
               )
             })}
-            <Button variant="secondary" className="self-start" leadingIcon={<Plus size={14} aria-hidden />} disabled={!mayChange} title={mayChange ? undefined : VIEWER_CANNOT_CHANGE_TYPES} onClick={() => setDialog({ kind: 'add', state })}>
-              Add column
-            </Button>
+            {mayChange && (
+              <Button variant="secondary" className="self-start" leadingIcon={<Plus size={14} aria-hidden />} onClick={() => setDialog({ kind: 'add', state })}>
+                Add status
+              </Button>
+            )}
           </section>
         ))}
       </div>
       {dialog?.kind === 'add' && (
-        <ColumnNameDialog title={`A new column in ${TASK_STATE_LABELS[dialog.state]}`} initial="" confirm="Add column" onCancel={() => setDialog(null)}
-          onConfirm={name => run('The column was not added', () => add({ typeId: type.id, name, state: dialog.state }))} />
+        <ColumnNameDialog title={`A new status in ${TASK_STATE_LABELS[dialog.state]}`} initial="" confirm="Add status" onCancel={() => setDialog(null)}
+          onConfirm={name => run('The status was not added', () => add({ typeId: type.id, name, state: dialog.state }))} />
       )}
       {dialog?.kind === 'rename' && (
         <ColumnNameDialog title={`Rename ${dialog.column.name}`} initial={dialog.column.name} confirm="Rename" onCancel={() => setDialog(null)}

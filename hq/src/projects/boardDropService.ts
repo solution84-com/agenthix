@@ -8,10 +8,13 @@
  */
 import { HttpError, prisma } from 'wasp/server'
 import { triggerSnapshotPush } from '../server/dashboard/debouncedPush'
-import { boardCard, boardRowOf, CARD_SELECT, type BoardCard } from './boardCardService'
+import { boardCard, boardRowOf, CARD_SELECT, showsOnlyWork, type BoardCard } from './boardCardService'
 import { notifyBoardsOfTasks } from './boardNotify'
 import { columnKeyOf, dropChange, isOnBoard, matchesFilter, type BoardSpec, type BoardTaskRow } from './boardViewRules'
-import { columnsOf, currentSprintId, fieldValuesOf, resolveBoard, type BoardRef } from './boardViewService'
+import { parentsOf } from './planning/pointers'
+import type { TasksReader } from './taskAccess'
+import { refuseChangingRuns } from './workFields'
+import { BOARD_NOT_FOUND, columnsOf, currentSprintId, fieldValuesOf, resolveBoard, type BoardRef } from './boardViewService'
 import { writeFieldValue } from './fieldService'
 import { recordTaskActivity, type TaskActor } from './taskActivity'
 import { moveTask } from './taskColumnService'
@@ -36,10 +39,13 @@ async function rowOn(spec: BoardSpec, taskId: string): Promise<{ row: BoardTaskR
   return { row: boardRowOf(card, optionId), projectId: card.projectId }
 }
 
-export async function dropOnBoard(ref: BoardRef, drop: BoardDrop, actor: TaskActor = null): Promise<BoardCard> {
+/** `by`: who drops it; someone who doesn't see the project's work plans, and changes no run. */
+export async function dropOnBoard(ref: BoardRef, drop: BoardDrop, actor: TaskActor, by: TasksReader): Promise<BoardCard> {
+  const { seesWork } = by
   if (drop.afterTaskId && drop.beforeTaskId) throw new HttpError(400, 'Name the card it goes after, or the one it goes before, not both. Nothing was changed.')
   const board = await resolveBoard(ref)
   const { spec } = board
+  if (!seesWork && showsOnlyWork(spec)) throw new HttpError(404, BOARD_NOT_FOUND)
   const task = await rowOn(spec, drop.taskId)
   if (!task || task.projectId !== board.projectId) throw new HttpError(404, 'Task not found')
   const { columns } = await columnsOf(spec)
@@ -56,6 +62,10 @@ export async function dropOnBoard(ref: BoardRef, drop: BoardDrop, actor: TaskAct
   }
   const place = drop.afterTaskId ? { afterTaskId: drop.afterTaskId } : drop.beforeTaskId ? { beforeTaskId: drop.beforeTaskId } : {}
 
+  // Before anything is written: a drop that would take a waiting run away is the work's to make (access.md A10).
+  if (change.sets === 'column') await refuseChangingRuns([drop.taskId], { columnId: change.columnId }, seesWork)
+  if (change.sets === 'state') await refuseChangingRuns([drop.taskId], { state: change.state }, seesWork)
+
   if (change.sets === 'field') {
     await dropOnField(board.projectId, drop.taskId, spec.fieldId!, change.optionId, place, actor)
   } else if (change.sets === 'column') {
@@ -65,7 +75,8 @@ export async function dropOnBoard(ref: BoardRef, drop: BoardDrop, actor: TaskAct
   } else if (neighbourId) {
     await moveTask(drop.taskId, place, actor)
   }
-  return boardCard(await prisma.task.findUniqueOrThrow({ where: { id: drop.taskId }, select: CARD_SELECT }))
+  const card = await prisma.task.findUniqueOrThrow({ where: { id: drop.taskId }, select: CARD_SELECT })
+  return boardCard(card, seesWork, await parentsOf([card], by.userId))
 }
 
 /** The value and the rank in one transaction, under the project's order lock, so a drop lands whole or not at all. */

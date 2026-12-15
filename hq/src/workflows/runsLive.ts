@@ -9,6 +9,7 @@ import { personRoom } from '../server/personEvents'
 import * as siteRuntimeStore from '../sessions/siteRuntimeStore'
 import { WORKFLOW_RUN_SOCKET_EVENT, type WorkflowRunSocketEvent } from './runsSocketEvent'
 import type { WorkflowPlace } from './placeAccess'
+import { projectReaders } from '../projects/membership'
 
 const SESSIONS_MAX = 5_000
 const sessions = new Map<string, string>()
@@ -27,14 +28,9 @@ async function sessionOf(run: { id: string; siteId: string; agentRunId: string |
   return agentRun?.sessionId ?? null
 }
 
-/** Who can read the place: the person for their own storage, a project's members. */
+/** Who can read the place: the person for their own storage, whoever may read a project's work. */
 async function placeReaders(place: WorkflowPlace): Promise<string[]> {
-  if (place.type === 'user') return [place.id]
-  const [project, members] = await Promise.all([
-    prisma.project.findUnique({ where: { id: place.id }, select: { personalOwnerId: true } }),
-    prisma.projectMember.findMany({ where: { projectId: place.id }, select: { userId: true } }),
-  ])
-  return [...new Set([...(project?.personalOwnerId ? [project.personalOwnerId] : []), ...members.map((m) => m.userId)])]
+  return place.type === 'user' ? [place.id] : projectReaders(place.id)
 }
 
 type Emitter = { to(room: string): { emit(event: string, data: unknown): void } }

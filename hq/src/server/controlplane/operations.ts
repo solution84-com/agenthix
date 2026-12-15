@@ -3,6 +3,7 @@ import * as scheduleOps from './scheduleOps'
 import * as routineOps from './routineOps'
 import * as boardOps from './boardOps'
 import * as planOps from './planOps'
+import { getRoadmapOp } from './roadmapOp'
 import * as taskWriteOps from './taskWriteOps'
 import * as orgOps from './orgOps'
 import * as agentOps from './agentOps'
@@ -21,6 +22,7 @@ import { attachmentCopyOp } from '../../conversations/attachments/copyOperations
 import { ARTEFACT_TOOL_OPERATIONS } from '../../artefacts/toolOps'
 import { COMMENT_TOOL_OPERATIONS } from '../../comments/toolOps'
 import { ControlPlaneError, type CallerContext } from './types'
+import { refuseRetiredArguments } from './retiredArguments'
 import { requireConnectionGroup } from './connectionGroups'
 import { actingPerson } from './runPerson'
 import { requireTurnTool } from './turnCaller'
@@ -61,8 +63,9 @@ export const operations: Record<string, (ctx: CallerContext, args: any) => Promi
   create_board: boardOps.createBoardOp,
   finish_sprint: boardOps.finishSprintOp,
   rename_sprint: boardOps.renameSprintOp,
-  // milestones (adr-0098)
+  // milestones, and the roadmap over them
   list_milestones: planOps.listMilestonesOp,
+  get_roadmap: getRoadmapOp,
   create_milestone: planOps.createMilestoneOp,
   update_milestone: planOps.updateMilestoneOp,
   delete_milestone: planOps.deleteMilestoneOp,
@@ -131,6 +134,7 @@ export async function callOperation(name: string, ctx: CallerContext, args: unkn
   if (!Object.prototype.hasOwnProperty.call(operations, name)) {
     throw new ControlPlaneError('not_found', `Unknown operation: ${name}`)
   }
+  refuseRetiredArguments(args)
   // A person's connection reaches only the tools its permission groups cover (adr-0090).
   if (ctx.kind === 'connection') requireConnectionGroup(ctx.connection, name)
   else {

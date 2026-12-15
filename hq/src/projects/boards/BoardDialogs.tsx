@@ -79,7 +79,7 @@ export function SaveBoardDialog({ projectName, shows, initial = '', onCancel, on
         <div>
           <p className="mb-1.5 text-small font-medium text-text-secondary">What it shows</p>
           <p className="text-body text-text-primary">{shows}</p>
-          <p className="mt-1 text-small text-text-muted">Change these on the board before saving; the columns themselves are edited in Settings › Task types.</p>
+          <p className="mt-1 text-small text-text-muted">Change these on the board before saving; a type’s statuses are edited in Settings › Task types.</p>
         </div>
         <p className="text-small text-text-muted">Everyone in {projectName} sees saved boards, in Boards.</p>
       </form>

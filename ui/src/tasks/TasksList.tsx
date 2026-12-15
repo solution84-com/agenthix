@@ -6,7 +6,7 @@ import { Button } from '../primitives/Button'
 import { EmptyState } from '../primitives/EmptyState'
 import type { TaskListColumn, TaskListFieldOption, TaskListKind, TaskListRow as Row } from './taskListTypes'
 import { TaskListRow, type RowSelection } from './TaskListRow'
-import { columnLabel, columnsTemplate } from './taskListColumns'
+import { DEFAULT_COLUMNS, columnLabel, columnsTemplates } from './taskListColumns'
 import { groupByDue } from './taskListWords'
 import { TaskGroupHeading } from './TasksToolParts'
 
@@ -23,14 +23,12 @@ export interface TasksListProps {
   emptyText: string
   /** Beside the empty list's words: what to do about it, such as clearing the search and filters. */
   emptyAction?: ReactNode
-  /** The wide line's columns, in order; Column, Agent and Due when not given. */
+  /** Opens a line's parent, from the Parent column. */
+  onOpenParent?: (key: string) => void
+  /** The wide line's columns, in order; the default ones when not given. */
   columns?: readonly TaskListColumn[]
   /** The project's custom fields, for their columns' names. */
   fields?: TaskListFieldOption[]
-  /** The rows are an epic's own tasks: the epic is not repeated on each. */
-  underEpic?: boolean
-  /** Planning epics: an epic's line counts its tasks by state. */
-  byState?: boolean
   /** Your tasks sorted by due date: breaks by when (Late, This week, Next week, Later, No date). */
   dueGroups?: boolean
   /** Lines can be ticked (T4's actions on a selection). */
@@ -78,7 +76,7 @@ function Ranked({ onDragEnd, children }: { onDragEnd: (e: DragEndEvent) => void;
  * 16 px gutter; only a line's hover fill reaches past it.
  */
 export function TasksList(props: TasksListProps) {
-  const columns = props.columns ?? ['column', 'agent', 'due']
+  const columns = props.columns ?? DEFAULT_COLUMNS
   const fields = props.fields ?? []
   const [order, setOrder] = useState(props.rows)
   // A drop shows at once; the next answer from hq is the order.
@@ -95,7 +93,7 @@ export function TasksList(props: TasksListProps) {
   const sel = props.selection
   const selecting = !!sel && sel.selected.size > 0
   const boxes = !!sel && (sel.boxes || selecting)
-  const template = columnsTemplate(columns, boxes)
+  const grids = columnsTemplates(columns, boxes)
 
   const selectionOf = (row: Row): RowSelection | undefined => sel && {
     selecting, selected: sel.selected.has(row.id), showBox: boxes,
@@ -105,7 +103,7 @@ export function TasksList(props: TasksListProps) {
   const line = (row: Row, drag?: Parameters<typeof TaskListRow>[0]['drag']) => (
     <TaskListRow
       key={row.id} row={row} kind={props.kind} now={props.now} columns={columns} onOpen={props.onOpen}
-      onOpenRun={props.onOpenRun} underEpic={props.underEpic} byState={props.byState} selection={selectionOf(row)} drag={drag}
+      onOpenRun={props.onOpenRun} onOpenParent={props.onOpenParent} selection={selectionOf(row)} drag={drag}
     />
   )
 
@@ -138,10 +136,10 @@ export function TasksList(props: TasksListProps) {
   )
 
   return (
-    <div className="@container px-6 max-lg:px-3" style={{ '--task-wide': template } as CSSProperties}>
+    <div className="@container px-6 max-lg:px-3" style={{ '--task-wide': grids.wide, '--task-widest': grids.widest } as CSSProperties}>
       <div
         data-testid="list-header"
-        className="hidden gap-x-3 border-b border-border-subtle py-2 text-micro font-medium uppercase tracking-wide text-text-muted @2xl:grid @2xl:[grid-template-columns:var(--task-wide)]"
+        className="hidden gap-x-3 border-b border-border-subtle py-2 text-micro font-medium uppercase tracking-wide text-text-muted @2xl:grid @2xl:[grid-template-columns:var(--task-wide)] @4xl:[grid-template-columns:var(--task-widest)]"
       >
         {boxes && <span />}
         <span>Task</span>

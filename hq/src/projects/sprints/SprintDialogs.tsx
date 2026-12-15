@@ -134,7 +134,7 @@ export function FinishSprintDialog({ title, done, open, next, onCancel, onFinish
             <b className="font-medium text-text-primary">No sprint</b> · plan them again
           </Choice>
         </div>
-        <p className="text-small text-text-muted">Their task state and column stay as they are.</p>
+        <p className="text-small text-text-muted">Their status stays as it is.</p>
         <Foot onCancel={onCancel} confirm="Finish sprint" onConfirm={() => onFinish(to)} />
       </div>
     </Modal>

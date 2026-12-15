@@ -25,7 +25,7 @@ export function ShellPanelButtons() {
     <div className="flex shrink-0 flex-col items-center gap-2">
       <PanelButton
         label="Notifications"
-        name={counts.unreadNotifications > 0 ? `Notifications, ${counts.unreadNotifications} need you` : 'Notifications'}
+        name={counts.unreadNotifications > 0 ? `Notifications, ${counts.unreadNotifications} to look at` : 'Notifications'}
         tooltip="Notifications"
         badge={counts.unreadNotifications}
         badgeClass="bg-danger"
@@ -84,13 +84,13 @@ function PanelButton({ label, name, tooltip, badge, badgeClass, active, onClick,
 
 /**
  * Notifications and Runs as rows in the phone drawer's foot (they are not in the top bar), their counts in words:
- * "3 need you"; "2 need you · 3 running". Choosing one closes the drawer and opens its panel.
+ * "3 to look at"; "2 need you · 3 running". Choosing one closes the drawer and opens its panel.
  */
 export function ShellPanelRows({ onOpen }: { onOpen: () => void }) {
   const { activePanel, toggleNotifications, toggleRuns } = useShellPanels()
   const counts = useShellCounts()
   const runs = runsWords(counts)
-  const notes = counts.unreadNotifications > 0 ? `${formatCount(counts.unreadNotifications)} need you` : null
+  const notes = counts.unreadNotifications > 0 ? `${formatCount(counts.unreadNotifications)} to look at` : null
   return (
     <>
       <button type="button" aria-pressed={activePanel === 'notifications'} onClick={() => { onOpen(); toggleNotifications() }} className={`${DRAWER_ROW} ${drawerRowState(false)}`}>

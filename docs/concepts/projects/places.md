@@ -9,9 +9,9 @@ flowchart LR
     P["A person"] -->|"talks in"| PRJ["A project"]
     P -->|"talks in"| CHAT["Your space: their own"]
     PRJ --> PC["Conversations with the project's agents, in its storage"]
-    PRJ --> PT["Its sections: overview, conversations, tasks, boards, sprints, timeline, workroom, runs, routines, automation, files, knowledge, workspaces, members, settings"]
+    PRJ --> PT["Its sections: overview, conversations, roadmap, tasks, boards, sprints, workroom, runs, routines, automation, files, knowledge, workspaces, members, settings"]
     CHAT --> CC["Conversations with any agent, in the person's own storage"]
-    CHAT --> CT["Its sections: overview, conversations, tasks, boards, runs, routines, automation, files, knowledge, workspaces, agents"]
+    CHAT --> CT["Its sections: overview, conversations, roadmap, tasks, boards, runs, routines, automation, files, knowledge, workspaces, agents"]
 ```
 
 ## A conversation belongs to one place
@@ -37,7 +37,7 @@ working record and is shared too ([sessions](../agents/sessions.md#a-tasks-sessi
 ## The places a conversation reaches
 
 A place is a project, Your space included. A conversation has no list of places to add to: the act that brings a place in is
-a person **asking for work there**. That work starts in the place for that person, if they are a member of it, the agent is
+a person **asking for work there**. That work starts in the place for that person, if they are a Member or an Admin of it, the agent is
 assigned there and the tool is allowed there, and it is shown only to people who can access the place. A request that names
 no place runs in the conversation's home when the person can access it, and otherwise in their own space.
 
@@ -63,7 +63,7 @@ shown through the same screens as a project. It is the first space in the Spaces
 sections as a project; Chat is the list of its conversations alone. Its conversations are those in no project, in the
 person's own storage or in their space. Its facts say that only the person sees it, that any agent can be talked to,
 which personal projects they have, which site holds their storage (once it is placed on one), and where their files
-are. It has no Members, Timeline or Settings; its **Agents** section (any agent in the organisation) is open from its
+are. It has no Members or Settings; its **Agents** section (any agent in the organisation) is open from its
 row and from the link in its facts. A link to the space, or to a conversation in the person's own storage, leads to
 Your space or Chat.
 
@@ -85,17 +85,20 @@ no icon-width menu and no show/hide toggle. The breadcrumb's parts open lists to
 
 | Place | Sections, in this order |
 |---|---|
-| A project | Overview, Conversations, Tasks, Boards, Sprints, Timeline, Workroom, Runs, Routines, Automation, Workflows, Skills, Files, Knowledge, Workspaces, Members, GitHub, Vault, Settings |
-| Your space, and a personal project | Overview, Conversations, Tasks, Boards, Runs, Routines, Automation, Workflows, Skills, Files, Knowledge, Workspaces, Agents, Vault, Settings |
+| A project | Overview, Conversations, Roadmap, Tasks, Boards, Sprints, Workroom, Runs, Routines, Automation, Workflows, Skills, Files, Knowledge, Workspaces, Members, GitHub, Vault, Settings |
+| Your space, and a personal project | Overview, Conversations, Roadmap, Tasks, Boards, Runs, Routines, Automation, Workflows, Skills, Files, Knowledge, Workspaces, Agents, Vault, Settings |
 | An agent's page | Overview, Conversations, Now, Projects, Runs, Usage, Your instructions, Memory, Your settings |
 
 The section is the address's `?tool=` (none opens Overview), so a link, a reload and Back return to it. Below 1024 px the rail gives way to one drawer, where a place's panel is its second layer. There is no reordering. A project's former page addresses (`/projects/KEY/tasks`,
 `/files`, `/routines`) open the project on the matching section.
 
-**Overview** holds the place's **facts** — for a project: Lead, Site, Default agent, Product and Access — then **Members**
-as a row without a heading, then each section as a row with a short count or state, in groups: Tasks, Boards and (in a
-project) Sprints and Timeline; Workroom, Runs, Routines and Automation; Files, Knowledge and Workspaces; and a
-project's Settings. A row opens its section. **Conversations** is the list of the place's conversations; choosing one opens
+A Viewer, a Planner and anyone a project is only open to have its **tasks' side** alone: Overview, Roadmap, Tasks, Boards
+and Sprints ([the four roles](project.md#the-four-roles)). Any other section's address opens Overview for them.
+
+**Overview** says how a project is going, in three questions (On track?, Needs attention, Now;
+[planning](../tasks/planning.md#a-projects-overview)), with its Lead, People and Agents at the right. Your space and a personal
+project have no Lead or People; Your space lists the person's personal projects. Where a project runs and who can see its tasks
+are in its Settings. **Conversations** is the list of the place's conversations; choosing one opens
 it in the dock.
 
 ## The docked conversation
@@ -120,18 +123,18 @@ Some facts about what a place holds, in a project:
   starts with it. Removing the default agent asks which agent here becomes the default, or none.
 - **Agents.** Each agent the place uses, with what it is doing there (needs you, running or idle, with the
   task), its tasks there by state, its model and whether the project narrows it; opened, its Now and Coming up,
-  **In this project** (shown to every member, changed by the project's admins) and its instructions there —
+  **In this project** (shown to every Member, changed by the project's admins) and its instructions there —
   the organisation's, then the place's `AGENTS.md` and its own file under `.agents/agents/`, read from the
   place's Files. A project's instructions are the project's; a person's are read only from their own Files,
   never into a project.
-- **Members.** A row on Overview after the facts, and a section, with a count and up to four pictures of its people and
+- **Members.** A section, with a count and up to four pictures of its people and
   agents (`getProjectPanelRows`); People and Agents are one view. It shows the project's **teams** as
   cards (their role there, ⋯ Remove team), then its **people**, then its **agents**, with All · People · Agents,
   a search, and ＋ Add for a person, an agent or a team. Each person has a name, picture and role there; what
   waits on them — a task waits on the person its run is for — or what they are doing, or when they were last
   there, from their conversations and comments there; and their tasks there by state (`getProjectPeople`,
   `hq/src/projects/projectPeopleQueries.ts`). Each agent shows as the Agents section above describes it.
-  Someone there through a team carries the team's name and is changed through the team
+  The last row stands for everyone who sees the project's tasks without having been added, where there are any. Someone there through a team carries the team's name and is changed through the team
   ([teams](teams.md)); a person or an agent opens inside the view. `?tool=people` and `?tool=agents` still open
   the Members section. The view is `hq/src/projects/place/members/`.
 - **Stop all** withdraws the place's queued tasks and stops its running task runs and the caller's own

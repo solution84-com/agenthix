@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   DEFAULT_COLUMNS, DEFAULT_SORT, SORTS, parseColumns, todayText,
-  type TaskListCard, type TaskListColumn, type TaskListFilters, type TaskListKind, type TaskListSort,
+  type TaskListCard, type TaskListColumn, type TaskListFilters, type TaskListKind, type TaskListPageData, type TaskListSort,
 } from '@agenthix/ui/tasks'
 
 const PAGE = 50
@@ -24,6 +24,15 @@ function write(key: string, value: string) {
 
 function jsonColumns(raw: string): TaskListColumn[] | null {
   try { return parseColumns(JSON.parse(raw)) } catch { return null }
+}
+
+const NO_OPTIONS: TaskListPageData['options'] = { types: [], statuses: [], parents: [], sprints: [], agents: [], projects: [], fields: [] }
+
+/** What the filters offer, kept while the next page is read, so a filter's chip doesn't lose its name meanwhile. */
+export function useListOptions(page: TaskListPageData | undefined): TaskListPageData['options'] {
+  const held = useRef(NO_OPTIONS)
+  if (page) held.current = page.options
+  return held.current
 }
 
 /**
@@ -63,6 +72,9 @@ export function useTaskList(
     write(columnsKey(list), JSON.stringify(next))
   }, [list])
 
+  // The parent's name is this browser's, for the filter's chip: HQ is asked by its id.
+  const { parentName: _name, ...asked } = filters
+
   return {
     card,
     chooseCard: (next: TaskListCard | null) => { setCard(next); setLimit(PAGE) },
@@ -78,6 +90,6 @@ export function useTaskList(
     narrowed: card !== null || Object.keys(filters).length > 0 || !!searched,
     clear: () => { setSearch(''); setFilters({}); setCard(null); setLimit(PAGE) },
     showMore: () => setLimit(l => l + PAGE),
-    args: { ...filters, card: card ?? undefined, sort, limit, search: searched || undefined, today: todayText(new Date()) },
+    args: { ...asked, card: card ?? undefined, sort, limit, search: searched || undefined, today: todayText(new Date()) },
   }
 }

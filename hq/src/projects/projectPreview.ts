@@ -12,8 +12,6 @@
 import { HttpError, prisma } from 'wasp/server'
 import type { GetProjectPreview, GetProjectPanelRows } from 'wasp/server/operations'
 import { isProjectMember, isProjectVisibleTo } from './membership'
-import { isOpenTo } from './openTo'
-import { accessLevelForCaller } from '../server/clientScope'
 import { projectLeadOf } from './projectLead'
 import { OPEN_TASK } from './openTaskHandover'
 import { ACTIVE_PERSON, peopleByIds } from '../server/identity/people'
@@ -46,14 +44,15 @@ export type ProjectPreview = {
     closedAt: Date | null
   }
   isMember: boolean
-  /** An open project the person is not in yet, and not closed. */
+  /** Always false: nobody joins a project by themselves (adr-0232). Kept for a page loaded before the upgrade. */
   canJoin: boolean
   people: PersonSummary[]
   agents: AgentFace[]
   /** Counts only, never a task's id, key or title: this answer also goes to people who are not in the project. */
   taskCount: number
   openTaskCount: number
-  runningCount: number
+  /** Null for someone who may not read its work, as `lastRunAt` and the project's site and default agent are. */
+  runningCount: number | null
   doneCount: number
   boardCount: number
   /** The latest run in the project, conversations and tasks alike; null when nothing has run. */
@@ -113,14 +112,13 @@ export const getProjectPreview: GetProjectPreview<ProjectRef, ProjectPreview> = 
     where: { id: projectId },
     select: {
       id: true, key: true, name: true, description: true, accessLevel: true, createdAt: true,
-      personalOwnerId: true, spaceId: true, leadUserId: true, defaultAgentId: true, closedAt: true,
+      personalOwnerId: true, leadUserId: true, defaultAgentId: true, closedAt: true,
       product: { select: { id: true, name: true, slug: true } },
       executionSite: { select: { id: true, label: true, isDefault: true } },
     },
   })
-  const [isMember, openToMe, people, agents, taskCount, openTaskCount, runningCount, doneCount, boardCount, lastTask, lastSession, lead] = await Promise.all([
+  const [seesWork, people, agents, taskCount, openTaskCount, runningCount, doneCount, boardCount, lastTask, lastSession, lead] = await Promise.all([
     isProjectMember(projectId, me),
-    isOpenTo(project, me),
     membersOf(projectId, me),
     agentsOf(projectId),
     prisma.task.count({ where: { projectId, archived: false } }),
@@ -139,19 +137,19 @@ export const getProjectPreview: GetProjectPreview<ProjectRef, ProjectPreview> = 
   return {
     project: {
       id: project.id, key: project.key, name: project.name, description: project.description,
-      accessLevel: accessLevelForCaller(project.accessLevel), startedAt: project.createdAt, product: project.product,
-      site: siteAsShown(project.executionSite), lead: lead?.person ?? null,
-      defaultAgentId: project.defaultAgentId, closedAt: project.closedAt,
+      accessLevel: project.accessLevel, startedAt: project.createdAt, product: project.product,
+      site: seesWork ? siteAsShown(project.executionSite) : null, lead: lead?.person ?? null,
+      defaultAgentId: seesWork ? project.defaultAgentId : null, closedAt: project.closedAt,
     },
-    isMember,
-    canJoin: !isMember && openToMe && !project.closedAt,
+    isMember: seesWork,
+    canJoin: false,
     people,
     agents,
     taskCount,
     openTaskCount,
-    runningCount,
+    runningCount: seesWork ? runningCount : null,
     doneCount,
     boardCount,
-    lastRunAt: lastRuns.length > 0 ? new Date(Math.max(...lastRuns.map(d => d.getTime()))) : null,
+    lastRunAt: seesWork && lastRuns.length > 0 ? new Date(Math.max(...lastRuns.map(d => d.getTime()))) : null,
   }
 }

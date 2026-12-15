@@ -37,8 +37,9 @@ for the project. A card shows:
   its limit, needs someone to stand in, or failed. The bar's button is **Review**, **Answer** or **Run again**, and opens
   the task where you answer it.
 
-The header has **Start all agents…** and **Stop every run…**. Both are greyed, with the reason, when they have nothing to
-do or you are a **Viewer**.
+The header has **Start all agents…**, and, for the project's admins, **Stop every run…**. Both are greyed, with the reason,
+when they have nothing to do. In a closed project neither is offered, nor an agent's **Start** and **Stop**, and the page
+says why once. A Viewer and a Planner have no Workroom.
 
 ## Workrooms
 
@@ -48,7 +49,7 @@ opens the project's own Workroom. Your personal projects are included, and for t
 ## What needs you
 
 A run needs a person when it asks for their okay, asks them a question, reaches its time limit, belongs to someone who has
-lost access to the project, or fails. The **Needs you** count is the one place that adds these up, and it is the same
+lost access to the project, waits for a Member to read what the task says now, or fails. The **Needs you** count is the one place that adds these up, and it is the same
 number in the Workroom, in the **Runs** button and on the run itself. Tasks do not count runs: the Tasks list counts
 planning only.
 

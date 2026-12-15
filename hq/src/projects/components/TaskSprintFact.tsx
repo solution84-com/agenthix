@@ -1,14 +1,11 @@
 import { useAction, useQuery, addTasksToSprint, getProjectSprints, removeTasksFromSprint } from 'wasp/client/operations'
 import { NativeSelect } from '@agenthix/ui/primitives'
 import { TaskFact } from '@agenthix/ui/tasks'
-import { VIEWER_CANNOT_WORK } from '../../shared/hooks/useMayWork'
 import type { ProjectSprints, SprintSummary } from '../projectSprintView'
 import type { TaskChange } from './TaskFactsPanel'
-import { isEpicTask } from './taskKind'
 
 type SprintedTask = { id: string; projectId: string; sprintId?: string | null; type?: { kind: string } | null }
 
-export const EPIC_HAS_NO_SPRINT = 'An epic is not planned into a sprint: plan its tasks instead.'
 export const FINISHED_SPRINT_KEEPS = 'Its sprint is finished, and keeps its record as it was.'
 export const NO_SPRINTS_YET = 'This project has no sprints yet: start them on Sprints.'
 
@@ -23,9 +20,8 @@ function useSprints(projectId: string | undefined) {
 }
 
 /** Why the task's sprint cannot be changed here, if it cannot; null when it can. */
-export function sprintFixedWhy(task: SprintedTask, series: ProjectSprints | undefined, canChange: boolean): string | null {
-  if (!canChange) return VIEWER_CANNOT_WORK
-  if (isEpicTask(task)) return EPIC_HAS_NO_SPRINT
+export function sprintFixedWhy(task: SprintedTask, series: ProjectSprints | undefined, whyNot?: string): string | null {
+  if (whyNot) return whyNot
   if (task.sprintId && series?.past.some(s => s.id === task.sprintId)) return FINISHED_SPRINT_KEEPS
   if (series && !series.current) return NO_SPRINTS_YET
   return null
@@ -36,9 +32,10 @@ export function sprintFixedWhy(task: SprintedTask, series: ProjectSprints | unde
  * Sprints. Choosing one plans the task into it (a Backlog task moves to To do, N1); None takes it out, its state as
  * it is. A finished sprint keeps its record, so a task in one stays.
  */
-export function TaskSprintFact({ task, canChange, change, onChanged }: {
+export function TaskSprintFact({ task, whyNot, change, onChanged }: {
   task: SprintedTask
-  canChange: boolean
+  /** Why the person may not change the plan, if they may not. */
+  whyNot?: string
   change: TaskChange
   onChanged: () => void
 }) {
@@ -47,7 +44,9 @@ export function TaskSprintFact({ task, canChange, change, onChanged }: {
   const takeOut = useAction(removeTasksFromSprint)
   const choices = sprintChoices(series)
   const current = task.sprintId ? [series?.current, ...(series?.upcoming ?? []), ...(series?.past ?? [])].find(s => s?.id === task.sprintId) : null
-  const why = sprintFixedWhy(task, series, canChange)
+  const why = sprintFixedWhy(task, series, whyNot)
+  // Who may not plan reads its sprint by name, and nothing where it is in none (tasks.md T5a).
+  if (whyNot) return current ? <TaskFact label="Sprint">{current.title}</TaskFact> : null
   const choose = (sprintId: string) => change('The sprint', async () => {
     if (sprintId) await plan({ sprintId, taskIds: [task.id] })
     else await takeOut({ projectId: task.projectId, taskIds: [task.id] })

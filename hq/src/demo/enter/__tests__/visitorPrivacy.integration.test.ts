@@ -77,6 +77,8 @@ describe('another visitor, to a visitor looking at a sample project', () => {
     const me = await visitor('203.0.113.32')
     const other = await visitor('203.0.113.33')
     setDemoModeForTests(false)
+    // Outside the demo a project's people are read by who does its work.
+    await prisma.projectMember.updateMany({ where: { projectId: web.id, userId: me }, data: { role: 'MEMBER' } })
     const members = (await getProjectMembers({ projectId: web.id }, { user: { id: me } } as never)).map(m => m.userId)
     expect(members).toContain(other)
     expect((await getPersonCard({ userId: other }, { user: { id: me } } as never)).isMe).toBe(false)

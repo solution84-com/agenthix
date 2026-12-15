@@ -30,14 +30,14 @@ describe('a type\'s columns', () => {
 
   it('fail when a state has no column, or not exactly one default', () => {
     expect(typeColumnProblems([col('A', 'BACKLOG', true), col('B', 'TODO', true), col('C', 'IN_PROGRESS', true)]))
-      .toEqual(['Done needs at least one column.'])
+      .toEqual(['Done needs at least one status.'])
     expect(typeColumnProblems([...stateColumns(), col('Testing', 'IN_PROGRESS', true)]))
-      .toEqual(['In progress needs exactly one default column.'])
+      .toEqual(['In progress needs exactly one default status.'])
   })
 
   it('fail on two columns of one name, whatever their case, and on an empty name', () => {
-    expect(typeColumnProblems([...stateColumns(), col('done', 'DONE')])).toContain('Two columns are named "done".')
-    expect(typeColumnProblems([...stateColumns(), col('  ', 'TODO')])).toContain('A column\'s name is 1 to 40 characters.')
+    expect(typeColumnProblems([...stateColumns(), col('done', 'DONE')])).toContain('Two statuses are named "done".')
+    expect(typeColumnProblems([...stateColumns(), col('  ', 'TODO')])).toContain('A status\'s name is 1 to 40 characters.')
   })
 
   it('land a task on its state\'s default column', () => {
@@ -52,9 +52,9 @@ describe('a type\'s columns', () => {
 })
 
 describe('every project\'s own types and boards', () => {
-  it('are Task and Epic, each with the four states as its columns', () => {
+  it('are Task, Epic and Initiative, each with the four states as its columns', () => {
     const types = builtInTaskTypes()
-    expect(types.map(t => [t.name, t.kind])).toEqual([['Task', 'TASK'], ['Epic', 'EPIC']])
+    expect(types.map(t => [t.name, t.kind])).toEqual([['Task', 'TASK'], ['Epic', 'EPIC'], ['Initiative', 'INITIATIVE']])
     for (const t of types) {
       expect(t.columns.map(c => [c.name, c.state])).toEqual([['Backlog', 'BACKLOG'], ['To do', 'TODO'], ['In progress', 'IN_PROGRESS'], ['Done', 'DONE']])
       expect(typeColumnProblems(t.columns)).toEqual([])
@@ -86,12 +86,14 @@ describe('a board', () => {
   })
 
   it('reads its filter, dropping what is not a filter part', () => {
-    expect(parseBoardFilter({ sprint: { current: true }, epicId: 'e1', agentId: 'a1', colour: 'x' }))
-      .toEqual({ sprint: { current: true }, epicId: 'e1', agentId: 'a1' })
+    expect(parseBoardFilter({ sprint: { current: true }, parentId: 'p1', agentId: 'a1', colour: 'x' }))
+      .toEqual({ sprint: { current: true }, parentId: 'p1', agentId: 'a1' })
     expect(parseBoardFilter({ sprint: { sprintId: 's1' } })).toEqual({ sprint: { sprintId: 's1' } })
     expect(parseBoardFilter({ sprint: { none: true }, typeId: 't1' })).toEqual({ sprint: { none: true }, typeId: 't1' })
     expect(parseBoardFilter({ sprint: { none: 'yes' }, typeId: '' })).toEqual({})
-    expect(parseBoardFilter({ sprint: 'current', epicId: 3, agentId: '' })).toEqual({})
+    expect(parseBoardFilter({ sprint: 'current', parentId: 3, agentId: '' })).toEqual({})
     for (const raw of [null, 'x', [], 1]) expect(parseBoardFilter(raw)).toEqual({})
+    // The name before 2.0: a stored one is renamed by the migration, so nothing reads it.
+    expect(parseBoardFilter({ epicId: 'p1' })).toEqual({})
   })
 })

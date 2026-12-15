@@ -29,7 +29,7 @@ test.describe('the rail @SC-011', () => {
     const n = nav(page)
     await expect(n.getByRole('button', { name: /^Notifications/ })).toBeVisible()
     await expect(n.getByRole('button', { name: /^Runs/ })).toBeVisible()
-    for (const place of ['Home', 'Chat', 'Spaces', 'Projects', 'Boards', 'Your tasks', 'Your artefacts', 'Workspaces', 'Routines', 'Workrooms', 'Agents']) {
+    for (const place of ['Home', 'Chat', 'Spaces', 'Roadmap', 'Projects', 'Boards', 'Your tasks', 'Your artefacts', 'Workspaces', 'Routines', 'Workrooms', 'Agents']) {
       await expect(n.getByRole('link', { name: new RegExp(`^${place}`) })).toBeVisible()
     }
     // Library is a card on the organisation page, not a place (L1).
@@ -92,7 +92,7 @@ test.describe('a page header shows its title and subtitle @SC-153', () => {
   test('Projects has a title, a subtitle and its action', async ({ page }) => {
     await page.goto('/projects')
     await expect(page.getByRole('heading', { level: 1, name: 'Projects' })).toBeVisible()
-    await expect(page.getByText('The projects you are in, and the open ones you can join')).toBeVisible()
+    await expect(page.getByText('The projects you are in, and others whose tasks you can see')).toBeVisible()
     await expect(page.getByTestId('shell-screen').getByRole('button', { name: 'New project', exact: true })).toBeVisible()
   })
 })
@@ -145,7 +145,7 @@ test.describe('the panel buttons count what needs the person @SC-154', () => {
         expect(label).toMatch(new RegExp(`^${name}, .*\\d`))
       } else {
         // Runs names what is running even with nothing waiting; neither says anything needs the person.
-        expect((await button.getAttribute('aria-label')) ?? '').not.toMatch(/need you/)
+        expect((await button.getAttribute('aria-label')) ?? '').not.toMatch(/need you|to look at/)
       }
     }
   })

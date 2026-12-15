@@ -72,7 +72,7 @@ export function SavedBoardsList({ boards, now, onOpen, menuFor }: {
       <Group heading="Built in"><ul>{builtIn.map(row)}</ul></Group>
       <Group heading="Saved">
         {saved.length === 0
-          ? <EmptyState variant="inline" title="No saved boards yet. Group a board by a type's columns or a field, filter it to a sprint, an epic or an agent, and save it to find it here." />
+          ? <EmptyState variant="inline" title="No saved boards yet. Group a board by a type's columns or a field, filter it to a sprint, a parent or an agent, and save it to find it here." />
           : <ul>{saved.map(row)}</ul>}
       </Group>
     </div>

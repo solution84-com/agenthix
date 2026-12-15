@@ -138,7 +138,7 @@ export async function listMyRuns(me: string): Promise<MyRun[]> {
   for (const { session, latest, siteSilence } of withLatest) {
     const task = session.task!
     // A failure that waits for the person (core's one rule, as the Workroom and the badge count it) needs them.
-    const failedNeed = needOf({ ...task, typeKind: task.type?.kind ?? null }) === 'failed'
+    const failedNeed = needOf(task) === 'failed'
     const group = failedNeed && !isRunning(latest) ? 'waiting' : groupOf(latest, task.runState)
     // A task waiting to run again shows once, as queued — unless it is going now.
     if (group === 'queued' && queuedIds.has(task.id)) continue

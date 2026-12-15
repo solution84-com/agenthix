@@ -1,15 +1,15 @@
 // @vitest-environment jsdom
-/** *Save to the task* (T0): in a task's conversation, a message — the person's or the agent's — becomes a comment on the task. */
+/** *Save to the task* (tasks.md T18): in a task's conversation, a message goes in the task's comment box, and nothing is posted. */
 import React from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import type { ConversationMessageView } from '../../../shared/conversations/protocol'
 
-const h = vi.hoisted(() => ({ addTaskComment: vi.fn() }))
+const h = vi.hoisted(() => ({ addTaskComment: vi.fn(), getTask: vi.fn() }))
 vi.mock('wasp/client/operations', () => ({
   useQuery: () => ({ data: undefined, error: null, isLoading: false }),
-  getAnswerFacts: 'getAnswerFacts', getTask: 'getTask', getOperationResult: 'getOperationResult', speakAnswer: vi.fn(),
+  getAnswerFacts: 'getAnswerFacts', getTask: h.getTask, getOperationResult: 'getOperationResult', speakAnswer: vi.fn(),
   addTaskComment: h.addTaskComment,
 }))
 vi.mock('../../../shared/components/AuthedAgentAvatar', () => ({ AuthedAgentAvatar: () => null }))
@@ -18,8 +18,9 @@ vi.mock('../../../shared/components/MarkdownMessage', () => ({ MarkdownMessage: 
 import { TurnBlockView } from '../TurnBlock'
 import { PersonBubble } from '../MessageItem'
 import { saveToTask } from '../SaveToTask'
+import { useCommentDraft } from '../../../projects/commentDraft'
 
-afterEach(() => { cleanup(); h.addTaskComment.mockReset() })
+afterEach(() => { cleanup(); h.addTaskComment.mockReset(); h.getTask.mockReset() })
 
 const agent = { id: 'a1', name: 'Writer', handle: 'writer', avatarUrl: null }
 function msg(kind: string, role: string, body: unknown): ConversationMessageView {
@@ -29,14 +30,13 @@ function msg(kind: string, role: string, body: unknown): ConversationMessageView
   } as ConversationMessageView
 }
 
-describe('Save to the task @SC-1935', () => {
+describe('Save to the task @SC-1935 @SC-2457', () => {
   it("is under the agent's answer in a task's conversation, and saves its words", async () => {
     const save = vi.fn().mockResolvedValue(undefined)
     const answer = msg('TEXT', 'AGENT', { text: 'Use the tone of the About page.' })
     render(<MemoryRouter><TurnBlockView block={{ cards: [], words: [answer], set: [] } as never} agent={agent} work={{ conversationId: 'c1', myId: 'u1', saveToTask: save }} /></MemoryRouter>)
     fireEvent.click(screen.getByRole('button', { name: 'Save to the task' }))
     await waitFor(() => expect(save).toHaveBeenCalledWith('Use the tone of the About page.'))
-    expect(await screen.findByRole('button', { name: 'Saved to the task' })).toBeTruthy()
   })
 
   it('is not offered outside a task\'s conversation', () => {
@@ -52,17 +52,32 @@ describe('Save to the task @SC-1935', () => {
     await waitFor(() => expect(save).toHaveBeenCalledWith('No prices on the home page.'))
   })
 
-  it("writes the words as the person's comment on the task, and says why in the thread when HQ refuses", async () => {
+  it('puts the words in the comment box, after what is there, and opens it: nothing is posted', async () => {
+    const draftOf = () => {
+      let draft = ''
+      const Box = () => { [draft] = useCommentDraft('task-1'); return null }
+      render(<Box />)
+      return draft
+    }
     const push = vi.fn()
     const clear = vi.fn()
-    h.addTaskComment.mockResolvedValueOnce({ id: 'c1' })
-    await saveToTask('task-1', push, clear)(' Keep it short. ')
-    expect(h.addTaskComment).toHaveBeenCalledWith({ taskId: 'task-1', content: 'Keep it short.', savedFromConversation: true })
+    const open = vi.fn()
+    h.getTask.mockResolvedValue({ number: 4, project: { key: 'SHOP' } })
+    await saveToTask('task-1', push, clear, open)(' Keep it short. ')
+    expect(open).toHaveBeenCalledWith('/tasks/SHOP-4?tab=comments')
     expect(clear).toHaveBeenCalledWith('save-to-task')
-    h.addTaskComment.mockRejectedValueOnce(new Error('Viewers cannot comment. Nothing was changed.'))
-    await expect(saveToTask('task-1', push, clear)('Again')).rejects.toThrow()
+    await saveToTask('task-1', push, clear, open)('No prices.')
+    expect(draftOf()).toBe('Keep it short.\n\nNo prices.')
+
+    h.getTask.mockRejectedValueOnce(new Error('HQ did not answer.'))
+    await expect(saveToTask('task-1', push, clear, open)('Again')).rejects.toThrow()
     expect(push).toHaveBeenCalledWith(expect.objectContaining({
-      key: 'save-to-task', text: 'Could not save it to the task: Viewers cannot comment. Nothing was changed.', retry: expect.any(Function),
+      key: 'save-to-task', text: expect.stringMatching(/^It is in the task's comment box, and the task could not be opened/), retry: expect.any(Function),
     }))
+    // Trying again opens it, and puts nothing in twice.
+    push.mock.calls[0]![0].retry()
+    await waitFor(() => expect(open).toHaveBeenCalledTimes(3))
+    expect(draftOf()).toBe('Keep it short.\n\nNo prices.\n\nAgain')
+    expect(h.addTaskComment).not.toHaveBeenCalled()
   })
 })

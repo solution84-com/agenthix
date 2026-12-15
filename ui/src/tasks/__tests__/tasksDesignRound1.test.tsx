@@ -12,12 +12,12 @@ import type { ViewCardData, ViewColumnData } from '../../board/types'
 afterEach(cleanup)
 
 const EDGE = /\bpx-6\b.*\bmax-lg:px-3\b/
-const NO_OPTIONS = { types: [], columns: [], epics: [], sprints: [], agents: [], projects: [], fields: [] }
+const NO_OPTIONS = { types: [], statuses: [], parents: [], sprints: [], agents: [], projects: [], fields: [] }
 const row = (over: Partial<TaskListRow> = {}): TaskListRow => ({
   id: 't1', key: 'WEB-2', number: 2, title: 'Write the home page copy', priority: 'HIGH', state: 'TODO', executionState: 'NOT_STARTED',
   type: { name: 'Task', icon: 'task', kind: 'TASK' }, column: { id: 'c1', name: 'To do' },
   project: { id: 'p1', key: 'WEB', name: 'Website relaunch' }, agent: null, runDetail: null,
-  epic: null, sprint: null, due: null, late: false, fields: {},
+  parent: null, sprint: null, due: null, late: false, fields: {},
   updatedAt: '2026-11-05T10:00:00Z', createdAt: '2026-11-01T10:00:00Z', progress: null, ...over,
 })
 
@@ -56,15 +56,15 @@ describe('the heading row on a phone', () => {
 describe('Your tasks rows', () => {
   it('put a folder mark before the project’s name, wide and narrow', () => {
     render(<TasksList rows={[row()]} kind="mine" now={new Date(2026, 10, 6)} onOpen={() => {}} emptyText="" />)
-    expect(screen.getByTestId('row-project').querySelector('svg.lucide-folder')).toBeTruthy()
-    expect(screen.getByTestId('row-project-narrow').querySelector('svg.lucide-folder')).toBeTruthy()
-    expect(screen.getByTestId('row-project').textContent).toBe('Website relaunch')
+    const named = screen.getAllByTestId('row-project')
+    expect(named).toHaveLength(2)
+    expect(named.every(p => p.querySelector('svg.lucide-folder') && p.textContent === 'Website relaunch')).toBe(true)
   })
 })
 
 describe('a board on a phone', () => {
   const card: ViewCardData = {
-    id: 't14', key: 'WEB-14', title: 'Fix the contact form', priority: 'HIGH',
+    id: 't14', key: 'WEB-14', title: 'Fix the contact form',
     type: { id: 'bug', name: 'Bug', icon: 'bug', kind: 'CUSTOM' }, state: 'TODO', executionState: 'NOT_STARTED', agent: null,
   }
   const columns: ViewColumnData[] = [{ key: 't', name: 'Triaged', state: 'TODO', count: 3, cards: [card] }]

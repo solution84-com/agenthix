@@ -21,7 +21,7 @@ function FilingPick({ label, id, current, options, onPick }: {
 }
 
 /**
- * Filing a project under a product or programme is the organisation admins'
+ * Filing a project under a product or program is the organisation admins'
  * (ADR-0061), saved on its own so a project admin's edits never carry it.
  */
 export function FilingSection({ project, canEdit }: { project: SettingsProject; canEdit: boolean }) {
@@ -33,7 +33,7 @@ export function FilingSection({ project, canEdit }: { project: SettingsProject; 
     return (
       <>
         <Part label="Product" htmlFor="set-product"><ReadOnlyValue id="set-product">{project.product?.name ?? 'None'}</ReadOnlyValue></Part>
-        <Part label="Programme" htmlFor="set-program"><ReadOnlyValue id="set-program">{project.program?.name ?? 'None'}</ReadOnlyValue></Part>
+        <Part label="Program" htmlFor="set-program"><ReadOnlyValue id="set-program">{project.program?.name ?? 'None'}</ReadOnlyValue></Part>
       </>
     )
   }
@@ -49,7 +49,7 @@ export function FilingSection({ project, canEdit }: { project: SettingsProject; 
       )}
       {programOptions.length > 0 && (
         <FilingPick
-          label="Programme" id="set-program" current={project.programId ?? ''} options={programOptions}
+          label="Program" id="set-program" current={project.programId ?? ''} options={programOptions}
           onPick={programId => update({ projectId: project.id, programId })}
         />
       )}

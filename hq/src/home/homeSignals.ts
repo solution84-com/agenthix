@@ -10,6 +10,7 @@ import { entitledProjectsFilter } from '../projects/membership'
 import type { HomeSignals } from '../shared/homeTypes'
 import type { HomeSignalsArgs } from '@agenthix/core'
 import { NEEDS_ACTION_TYPES, OPEN_STATUSES, latestPerTask } from '../notifications/notificationKinds'
+import { readableNotifications, READABLE_SELECT } from '../notifications/readable'
 import { countMyRunsGoing } from '../runs/myRuns'
 
 /** "Today" never reaches further than this, whatever the browser says its day's end is. */
@@ -47,7 +48,7 @@ async function countNeedingYou(me: string): Promise<number> {
   const open = await prisma.notification.findMany({
     where: { userId: me, type: { in: [...NEEDS_ACTION_TYPES] }, status: { in: [...OPEN_STATUSES] } },
     orderBy: { createdAt: 'desc' },
-    select: { type: true, actionUrl: true },
+    select: READABLE_SELECT,
   })
-  return latestPerTask(open).kept.length
+  return latestPerTask(await readableNotifications(open, me)).kept.length
 }

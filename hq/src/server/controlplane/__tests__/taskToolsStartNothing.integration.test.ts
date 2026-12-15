@@ -54,6 +54,7 @@ describe("create_task starts nothing unless asked to @SC-111", () => {
   })
 
   it('a connection whose person no longer reaches the project creates nothing', async () => {
+    await prisma.project.update({ where: { id: w.projectId }, data: { accessLevel: 'PRIVATE' } })
     const err = await expectForbidden(createTaskOp(connectionCaller({ userId: 'gone' }), { title: 'x', projectId: w.projectId }))
     expect(err.message).toMatch(/requires membership of this project/)
     expect(await prisma.task.count()).toBe(2)

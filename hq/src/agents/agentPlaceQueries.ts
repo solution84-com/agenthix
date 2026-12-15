@@ -12,7 +12,7 @@
 import type { GetOrgAgents, GetAgentPlace, GetAgentProfile } from 'wasp/server/operations'
 import { HttpError, prisma } from 'wasp/server'
 import type { SiteSilence } from '@agenthix/core'
-import { entitledProjectsFilter } from '../projects/membership'
+import { entitledProjectsFilter, sharedWorkProjectsFilter } from '../projects/membership'
 import { withDisplayReasons } from '../projects/taskReasonDisplay'
 import { readRunUsage, lastRunBy } from '../sessions/runUsageRead'
 import { getAgentOverride, narrowsAnything, overrideFromRow, type AgentOverrideValues } from './overrides/agentOverrideService'
@@ -63,13 +63,10 @@ async function visibleProjects(userId: string): Promise<VisibleProject[]> {
   })
 }
 
-/** The shared projects the person is listed on as a member or admin. */
+/** The shared projects the person is a Member or Admin of. */
 async function listedProjectIds(userId: string): Promise<Set<string>> {
-  const rows = await prisma.projectMember.findMany({
-    where: { userId, project: { personalOwnerId: null } },
-    select: { projectId: true },
-  })
-  return new Set(rows.map(r => r.projectId))
+  const rows = await prisma.project.findMany({ where: sharedWorkProjectsFilter(userId), select: { id: true } })
+  return new Set(rows.map(r => r.id))
 }
 
 async function isOrgAdmin(userId: string): Promise<boolean> {

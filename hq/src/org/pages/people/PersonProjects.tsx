@@ -1,28 +1,28 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
+import { useAuth } from 'wasp/client/auth'
 import { useQuery, useAction, getProjects, addProjectMember, setProjectMemberRole } from 'wasp/client/operations'
 import { Button, NativeSelect, FOCUS_RING } from '@agenthix/ui/primitives'
-import { PROJECT_ROLE_CHOICES, firstName, projectRoleLabel, type ProjectRoleData } from '@agenthix/ui/people'
+import { ProjectRoleMenu, firstName, refuseRaisingOwn, type ProjectRoleData } from '@agenthix/ui/people'
 import type { OrgPersonView } from '../../../settings/orgPeopleQueries'
 import { useAttentionWhen } from '@agenthix/ui/attention'
+import { useRoleChange } from '../../../projects/place/members/useRoleChange'
 import { pressFailureWords } from '../../../shared/failureWords'
 
 type ProjectChoice = { id: string; key: string; name: string; personalOwnerId: string | null }
 type Role = ProjectRoleData
 
-function ProjectRoleSelect({ projectId, userId, role, label }: { projectId: string; userId: string; role: Role; label: string }) {
+function PersonsRole({ projectId, person, role, isMe, label }: { projectId: string; person: OrgPersonView['person']; role: Role; isMe: boolean; label: string }) {
   const setRole = useAction(setProjectMemberRole)
-  const [error, setError] = useState<string | null>(null)
-  const [next, setNext] = useState<Role>(role)
-  const errorDialog = useAttentionWhen(error, { kind: 'alert', title: 'The role was not changed', retry: () => change(next) })
-  const change = (r: Role) => { setError(null); setNext(r); void setRole({ projectId, userId, role: r }).catch(err => setError(pressFailureWords(err))) }
+  const roles = useRoleChange()
   return (
     <>
-    <NativeSelect size="sm" aria-label={label} className="w-auto" value={role}
-      onChange={e => change(e.target.value as Role)}>
-      {PROJECT_ROLE_CHOICES.map(r => <option key={r} value={r}>{projectRoleLabel(r)}</option>)}
-    </NativeSelect>
-    {errorDialog}
+      <ProjectRoleMenu
+        label={label} value={role} align="right" refused={isMe ? refuseRaisingOwn(role) : undefined}
+        note={isMe ? 'Another of its admins gives you a higher role, or you take the project over.' : undefined}
+        onChange={to => roles.change({ who: person.name, kind: isMe ? 'you' : 'person', from: role, to, save: () => setRole({ projectId, userId: person.userId, role: to }) })}
+      />
+      {roles.dialogs}
     </>
   )
 }
@@ -46,9 +46,7 @@ function AddToProject({ person, options, onDone }: { person: OrgPersonView['pers
           <option value="">Add to a project…</option>
           {options.map(p => <option key={p.id} value={p.id}>{p.name} ({p.key})</option>)}
         </NativeSelect>
-        <NativeSelect size="sm" aria-label="Add as" className="w-auto" value={role} onChange={e => setRole(e.target.value as Role)}>
-          {PROJECT_ROLE_CHOICES.map(r => <option key={r} value={r}>as {projectRoleLabel(r)}</option>)}
-        </NativeSelect>
+        <ProjectRoleMenu label="Add as" value={role} onChange={setRole} />
         <Button size="sm" disabled={!projectId} onClick={() => void submit()}>Add</Button>
       </div>
       {errorDialog}
@@ -59,6 +57,8 @@ function AddToProject({ person, options, onDone }: { person: OrgPersonView['pers
 export function PersonProjects({ view }: { view: OrgPersonView }) {
   const { person, projects, privateProjectCount } = view
   const { data } = useQuery(getProjects)
+  const { data: me } = useAuth()
+  const isMe = me?.id === person.userId
   const [adding, setAdding] = useState(false)
   const active = person.state === 'active'
   const inIds = projects.map(p => p.id)
@@ -68,7 +68,8 @@ export function PersonProjects({ view }: { view: OrgPersonView }) {
     <section aria-label="Projects">
       <h2 className="flex items-baseline justify-between text-micro font-medium uppercase tracking-wide text-text-muted">
         <span>Projects</span>
-        {active && options.length > 0 && (
+        {/* Nobody adds themselves (adr-0232): an organisation admin takes a project over, from the project. */}
+        {active && !isMe && options.length > 0 && (
           <button type="button" onClick={() => setAdding(a => !a)} aria-expanded={adding} className={`rounded text-small font-normal normal-case tracking-normal text-link hover:underline ${FOCUS_RING}`}>
             Add to a project
           </button>
@@ -85,7 +86,7 @@ export function PersonProjects({ view }: { view: OrgPersonView }) {
                 {p.openTaskCount === 0 ? 'No open tasks' : `On ${first}'s behalf: ${p.openTaskCount} open`}
               </div>
             </div>
-            {active && <ProjectRoleSelect projectId={p.id} userId={person.userId} role={p.role} label={`Role of ${person.name} in ${p.name}`} />}
+            {active && <PersonsRole projectId={p.id} person={person} role={p.role} isMe={isMe} label={`Role of ${person.name} in ${p.name}`} />}
           </li>
         ))}
       </ul>

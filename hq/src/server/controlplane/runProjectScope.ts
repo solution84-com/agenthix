@@ -1,9 +1,11 @@
 import type { Prisma } from '@prisma/client'
-import { entitledProjectsFilter } from '../../projects/membership'
+import { entitledProjectsFilter, projectsWithWork } from '../../projects/membership'
+import { addedToProjectsFilter } from '../../projects/taskAccess'
 import type { CallerContext } from './types'
 import { actingPerson, confinedProjectId, reachesOwnSpace } from './runPerson'
 import { prisma } from 'wasp/server'
-import { collectingPlaces, narrowedToCut, noteProjectRead } from '../../conversations/placesRead'
+import { collectingPlaces, narrowedToCut, noteProjectRead, noteTasksRead } from '../../conversations/placesRead'
+import { aloneInConversation } from '../../conversations/members/standing'
 
 /**
  * The projects a caller may see: those its person is entitled to (ADR-0062),
@@ -21,6 +23,26 @@ export async function projectsVisibleToRun(ctx: CallerContext, what: string): Pr
     for (const { id } of await prisma.project.findMany({ where: visible, select: { id: true } })) noteProjectRead(id)
   }
   return visible
+}
+
+/**
+ * The same for a list that names projects and says nothing of their work (list_projects): for a person's connection or a
+ * run in their own space, and a turn there while nobody else is in the conversation, those they were added to in any
+ * role. `seesWork` tells the rows apart, and which place of each a turn's reply is drawn from.
+ */
+export async function projectsListedToRun(ctx: CallerContext, what: string): Promise<{ where: Prisma.ProjectWhereInput; seesWork: (projectIds: string[]) => Promise<Set<string>> }> {
+  const { userId } = await actingPerson(ctx, what)
+  const seesWork = (ids: string[]) => projectsWithWork(ids, userId)
+  if (ctx.kind === 'turn' && reachesOwnSpace(ctx) && (await aloneInConversation(ctx.turn.conversationId, userId))) {
+    const where = addedToProjectsFilter(userId)
+    const ids = (await prisma.project.findMany({ where, select: { id: true } })).map(p => p.id)
+    const worked = await seesWork(ids)
+    for (const id of ids) (worked.has(id) ? noteProjectRead : noteTasksRead)(id)
+    return { where: { id: { in: ids } }, seesWork: async asked => new Set(asked.filter(id => worked.has(id))) }
+  }
+  if (ctx.kind !== 'connection' && !(ctx.kind === 'run' && reachesOwnSpace(ctx))) return { where: await projectsVisibleToRun(ctx, what), seesWork }
+  const limited = ctx.kind === 'connection' ? ctx.connection.projectIds : null
+  return { where: { AND: [addedToProjectsFilter(userId), ...(limited === null ? [] : [{ id: { in: [...limited] } }])] }, seesWork }
 }
 
 async function visibleProjects(ctx: CallerContext, what: string): Promise<Prisma.ProjectWhereInput> {

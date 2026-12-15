@@ -24,7 +24,7 @@ export interface NewProjectBillingProfile { id: string; name: string; isDefault:
 type SiteRow = { id: string; siteId: string; label: string; status: string; isDefault: boolean }
 
 /**
- * Which of the form's choices are drawn. *Who can find it* and *Where it runs* only in a team space (a personal
+ * Which of the form's choices are drawn. *Who can see its tasks* and *Where it runs* only in a team space (a personal
  * project is private and runs where the person's own space is kept). *Where it runs* is shown with any site (N14),
  * and is a choice only with more than one (`pickSite`); with one it reads as that site. *AI cost billed to* only in a
  * team space, with two or more billing profiles, and only to an organisation admin.
@@ -41,7 +41,7 @@ export function newProjectFields(o: { personal: boolean; siteCount: number; prof
 /**
  * *New project* (spaces screens N14): the space (the one it was opened from, changeable to another the person
  * administers, or their own space), Name with the hint to name it for what it does, Key, Description, optional start
- * and finish, who can find it (private, open to the space, open to the organisation), and where it runs (the space's
+ * and finish, who can see its tasks (only its people, its space, the organisation), and where it runs (the space's
  * default). The creator becomes its first admin and only member; *Create project* opens it. The dialog reads what it
  * offers itself, so a caller gives it only the space it was opened from.
  */

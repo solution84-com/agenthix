@@ -2,9 +2,10 @@ import { describe, expect, it } from 'vitest'
 import type { ViewCardData, ViewColumnData } from '@agenthix/ui/board'
 import type { BoardChoices } from '../../boardChoices'
 import {
-  applyOverrides, BUILT_IN_SPECS, columnsAreTheStates, countsLine, filterWords, isChanged, overridesFor, type ViewSpec,
+  applyOverrides, boardWhat, BUILT_IN_SPECS, columnsAreTheStates, countsLine, filterWords, isChanged, overridesFor, withParentChoice, type ViewSpec,
 } from '../boardViewModel'
 import { cardMenu, ASSIGN_AN_AGENT_FIRST, THE_SYSTEM_MOVES_THESE, type CardMenuContext } from '../boardCardMenu'
+import { columnsMenu, filterControls, type ParentPanel } from '../boardControls'
 import { finishingColumn, movedColumns, slotWords } from '../boardCards'
 import { screenOf } from '../useBoardsToolUrl'
 
@@ -19,7 +20,7 @@ const choices: BoardChoices = {
       columns: [col('f1', 'Submitted', 'BACKLOG'), col('f2', 'Accepted', 'TODO'), col('f3', 'Building', 'IN_PROGRESS'), col('f4', 'Shipped', 'DONE')] },
   ],
   fields: [],
-  epics: [{ id: 'e1', key: 'WEB-20', name: 'Launch pages' }],
+  parents: [{ id: 'e1', key: 'WEB-20', name: 'Launch pages' }],
   agents: [{ id: 'w', name: 'Writer' }],
   sprints: { current: { id: 's4', name: 'Sprint 4' }, upcoming: [{ id: 's5', name: 'Sprint 5' }], past: [] },
 }
@@ -28,11 +29,11 @@ const bugs: ViewSpec = { kind: 'TYPE', typeId: 'feat', fieldId: null, filter: {}
 
 describe('the view a board shows', () => {
   it('is what was saved, with what the address changes; a cleared part is "any"', () => {
-    const saved: ViewSpec = { ...bugs, filter: { sprint: { current: true }, epicId: 'e1' } }
-    const view = applyOverrides(saved, { epic: 'any', agent: 'w' })
+    const saved: ViewSpec = { ...bugs, filter: { sprint: { current: true }, parentId: 'e1' } }
+    const view = applyOverrides(saved, { parent: 'any', agent: 'w' })
     expect(view.filter).toEqual({ sprint: { current: true }, agentId: 'w' })
     expect(isChanged(saved, view)).toBe(true)
-    expect(overridesFor(saved, view)).toEqual({ epic: 'any', agent: 'w' })
+    expect(overridesFor(saved, view)).toEqual({ parent: 'any', agent: 'w' })
     expect(isChanged(saved, applyOverrides(saved, {}))).toBe(false)
   })
 
@@ -42,8 +43,8 @@ describe('the view a board shows', () => {
   })
 
   it('is said in words, with how many of its tasks are shown', () => {
-    expect(filterWords({ sprint: { current: true }, epicId: 'e1' }, choices)).toEqual(['Sprint: current', 'Epic: Launch pages'])
-    expect(countsLine(bugs, choices, { total: 16, shown: 16 }, true)).toBe("Feature request's columns · every sprint, epic and agent · 16 tasks")
+    expect(filterWords({ sprint: { current: true }, parentId: 'e1' }, choices)).toEqual(['Sprint: current', 'Parent: Launch pages'])
+    expect(countsLine(bugs, choices, { total: 16, shown: 16 }, true)).toBe("Feature request's columns · every sprint, parent and agent · 16 tasks")
     expect(countsLine({ ...bugs, filter: { sprint: { current: true } } }, choices, { total: 16, shown: 4 }, true))
       .toBe("Feature request's columns · Sprint: current · 4 of 16 tasks shown")
     expect(countsLine({ ...bugs, filter: { sprint: { current: true } } }, choices, { total: 0, shown: 0 }, false))
@@ -65,7 +66,7 @@ describe('the address of a board', () => {
 })
 
 const card = (over: Partial<ViewCardData> = {}): ViewCardData => ({
-  id: 'c1', key: 'WEB-105', title: 'Newsletter sign-up', priority: 'MEDIUM',
+  id: 'c1', key: 'WEB-105', title: 'Newsletter sign-up',
   type: { id: 'feat', name: 'Feature request', icon: 'feature', kind: 'CUSTOM' }, state: 'BACKLOG', executionState: 'NOT_STARTED',
   agent: { id: 'w', name: 'Writer' }, ...over,
 })
@@ -76,7 +77,7 @@ const columns: ViewColumnData[] = [
 
 describe('a drop and its slot', () => {
   it('on the task state board says which of the type\'s columns a card lands in', () => {
-    expect(slotWords(BUILT_IN_SPECS.state, choices, columns, card(), { column: 'TODO', index: 0 })).toBe("Lands in Accepted, Feature request's To do column")
+    expect(slotWords(BUILT_IN_SPECS.state, choices, columns, card(), { column: 'TODO', index: 0 })).toBe("Lands in Accepted, Feature request's To do status")
     expect(slotWords(BUILT_IN_SPECS.state, choices, columns, card(), { column: 'BACKLOG', index: 0 })).toBe('Drops here · Backlog, 1st')
   })
   it('draws the moved card at once in its new place', () => {
@@ -93,17 +94,17 @@ describe('a drop and its slot', () => {
 
 describe("a card's ⋯", () => {
   const ctx = (over: Partial<CardMenuContext> = {}): CardMenuContext => ({
-    columns, readOnly: false, mayWork: true, choices, sprintOf: () => null, phone: false,
+    columns, readOnly: false, seesWork: true, choices, sprintOf: () => null, phone: false,
     on: { open: () => {}, run: () => {}, stop: () => {}, openInRuns: () => {}, moveTo: () => {}, setSprint: () => {} }, ...over,
   })
   const labels = (items: ReturnType<typeof cardMenu>) => items.map(i => i.label)
 
-  it('runs a card not started, stops a running one, and runs a failed one again; never an epic', () => {
+  it('runs a card not started, stops a running one, and runs a failed one again, an epic as any other', () => {
     expect(labels(cardMenu(card(), ctx()))).toEqual(['Open', 'Run', 'Move to', 'Sprint'])
     expect(labels(cardMenu(card({ executionState: 'RUNNING' }), ctx()))).toEqual(['Open', 'Stop', 'Open in Runs', 'Move to', 'Sprint'])
     expect(labels(cardMenu(card({ executionState: 'FAILED' }), ctx()))).toContain('Run again')
     expect(labels(cardMenu(card({ executionState: 'NEEDS_YOU' }), ctx()))).not.toContain('Run')
-    expect(labels(cardMenu(card({ type: { id: 'e', name: 'Epic', icon: 'epic', kind: 'EPIC' } }), ctx()))).toEqual(['Open', 'Move to'])
+    expect(labels(cardMenu(card({ type: { id: 'e', name: 'Epic', icon: 'epic', kind: 'EPIC' } }), ctx()))).toEqual(['Open', 'Run', 'Move to', 'Sprint'])
   })
 
   it('greys Run with why on a card with no agent, and Move to on the execution board', () => {
@@ -111,7 +112,48 @@ describe("a card's ⋯", () => {
     expect(cardMenu(card(), ctx({ readOnly: true })).find(i => i.label === 'Move to')?.disabledReason).toBe(THE_SYSTEM_MOVES_THESE)
   })
 
+  it('offers a Planner no run, whatever its agent is doing, and every change of the plan', () => {
+    const planner = cardMenu(card({ executionState: null }), ctx({ seesWork: false, whyNotWork: 'Members change it' }))
+    expect(labels(planner)).toEqual(['Open', 'Move to', 'Sprint'])
+    expect(planner.find(i => i.label === 'Move to')?.disabledReason).toBeUndefined()
+  })
+
+  it('offers a Viewer only Open: the page says why once @T5b @SC-2492', () => {
+    const viewer = cardMenu(card({ executionState: null }), ctx({ seesWork: false, whyNotPlan: 'Planners and members change it' }))
+    expect(labels(viewer)).toEqual(['Open'])
+  })
+
+  it('in a closed project offers a Member only Open, run and plan alike @T5b @SC-2492', () => {
+    expect(labels(cardMenu(card(), ctx({ whyNotPlan: 'Closed', whyNotWork: 'Closed' })))).toEqual(['Open'])
+  })
+
   it('on a phone, puts Run first and adds Move up and Move down', () => {
     expect(labels(cardMenu(card(), ctx({ phone: true })))).toEqual(['Run', 'Open', 'Move to', 'Move up', 'Move down', 'Sprint'])
+  })
+})
+
+describe('the Columns menu and the Parent filter @SC-2460', () => {
+  const none = () => {}
+  it('offers the execution state only to who sees the work', () => {
+    expect(columnsMenu(BUILT_IN_SPECS.state, choices, none, true).map(i => i.key)).toContain('execution')
+    expect(columnsMenu(BUILT_IN_SPECS.state, choices, none, false).map(i => i.key)).not.toContain('execution')
+  })
+
+  it('searches for a parent, sets and clears it', () => {
+    const chosen: unknown[] = []
+    let set: Parameters<ParentPanel>[0]['set'] = none
+    const parent = filterControls(BUILT_IN_SPECS.state, choices, v => chosen.push(v.filter), to => { set = to.set; return null }).find(f => f.id === 'parent')!
+    expect(parent.value).toBeNull()
+    parent.panel!(none)
+    set({ id: 'far', name: 'Pay in three' })
+    set(null)
+    expect(chosen).toEqual([{ parentId: 'far' }, {}])
+  })
+
+  it('names a parent of another project where the reader can open it', () => {
+    const spec = { ...BUILT_IN_SPECS.state, filter: { parentId: 'far' } }, far = { id: 'far', key: 'OPS-12', name: 'Pay in three' }
+    const what = (c: BoardChoices | undefined) => boardWhat(spec, { typeName: null, fieldName: null }, c)
+    expect(what(withParentChoice(choices, far))).toBe('every type, by task state · Parent: Pay in three')
+    expect(what(withParentChoice(choices, null))).toBe('every type, by task state · Parent: A task you can’t open')
   })
 })

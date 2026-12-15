@@ -2,7 +2,7 @@
 /** The Tasks tool's views: the list, its scorecards and header (T1–T4), a new task, the backlog, done, a task and its session. */
 import React from 'react'
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen, fireEvent, within, waitFor } from '@testing-library/react'
+import { cleanup, render, screen, fireEvent, within, waitFor } from '@testing-library/react'
 
 // ui resolves its own copy of lucide-react (see ProductOverviewTabSitePicker.test.tsx); its icons are mocked by that path.
 const uiLucideReactPath = vi.hoisted(() => {
@@ -52,7 +52,7 @@ const row = (over: Partial<TaskListRowData> = {}): TaskListRowData => {
     id: `t${n}`, key: `WEB-${n}`, number: n, title: `Task ${n}`, priority: 'MEDIUM', state: 'TODO', executionState: 'NOT_STARTED',
     type: { name: 'Task', icon: 'task', kind: 'TASK' }, column: { id: 'c1', name: 'To do' },
     project: { id: 'p1', key: 'WEB', name: 'Web' }, agent: { id: 'a1', name: 'Frontend dev', handle: 'fd' }, runDetail: null,
-    epic: null, sprint: null, due: null, late: false, fields: {},
+    parent: null, sprint: null, due: null, late: false, fields: {},
     updatedAt: '2026-10-07T11:00:00Z', createdAt: '2026-10-05T09:00:00Z', progress: null, ...over,
   }
 }
@@ -68,7 +68,7 @@ describe('the list: one line per task (T2) @SC-513 @SC-517 @SC-1929', () => {
     list([row({ title: 'Fix the contact form', type: { name: 'Bug', icon: 'bug', kind: 'CUSTOM' }, column: { id: 'c2', name: 'Fixing' } }), row()])
     expect(screen.queryByRole('heading')).toBeNull()
     const [bug] = screen.getAllByRole('listitem')
-    expect(within(bug).getByRole('img', { name: 'Bug' }).getAttribute('data-icon')).toBe('bug')
+    expect(within(bug).getAllByTestId('type-pill')[0].textContent).toBe('Bug')
     // The column shows on the wide line and on the narrow one; CSS shows one. Never its task state beside it.
     expect(within(bug).getAllByText('Fixing').length).toBe(2)
     expect(within(bug).queryByText('To do')).toBeNull()
@@ -100,23 +100,45 @@ describe('the list: one line per task (T2) @SC-513 @SC-517 @SC-1929', () => {
   })
 
   it('writes the due date, a late one with Late, and a dash for none', () => {
-    list([row({ due: '2026-10-12' }), row({ due: '2026-10-06', late: true }), row()])
+    list([row({ due: '2026-10-12' }), row({ due: '2026-10-06', late: true }), row()], { columns: ['column', 'agent', 'due'] })
     expect(screen.getAllByText('12 Oct').length).toBe(2)
     expect(screen.getAllByText('Late · 6 Oct')[0].className).toMatch(/text-danger/)
     expect(screen.getAllByText('—').length).toBe(1)
   })
 
-  it('draws an epic as a line with its progress ring and its tasks', () => {
-    list([row({ title: 'Launch pages', type: { name: 'Epic', icon: 'epic', kind: 'EPIC' }, agent: null, progress: { done: 3, total: 6, backlog: 0, todo: 1, inProgress: 2 } })], { byState: true })
+  it('draws one with subtasks as a line with its progress ring alone for how many it has, and its priority only where it is High', () => {
+    list([row({ title: 'Launch pages', type: { name: 'Epic', icon: 'epic', kind: 'EPIC' }, agent: null, progress: { done: 3, total: 6 } })])
     expect(screen.getAllByLabelText('3 of 6 done').length).toBe(2)
-    expect(screen.getByText(/Epic · 6 tasks · 2 in progress · 1 to do/)).toBeTruthy()
+    expect(screen.queryByText(/subtasks/)).toBeNull()
+    expect(screen.queryByTestId('priority-flag')).toBeNull()
+    cleanup()
+    list([row({ priority: 'HIGH' })])
+    expect(screen.getAllByTestId('priority-flag').map(p => p.textContent)).toEqual(['High', 'High'])
   })
 
   it('names the chosen columns in its header, a custom field among them, and its value on each line', () => {
     const fields = [{ id: 'f1', name: 'Launch stage', options: [{ id: 'o1', name: 'Review' }] }]
     list([row({ fields: { f1: { optionId: 'o1', name: 'Review' } } })], { columns: ['column', 'field:f1', 'agent', 'due'], fields })
-    expect(within(screen.getByTestId('list-header')).getAllByText(/./).map(e => e.textContent)).toEqual(['Task', 'Column', 'Launch stage', 'Agent', 'Due'])
+    expect(within(screen.getByTestId('list-header')).getAllByText(/./).map(e => e.textContent)).toEqual(['Task', 'Status', 'Launch stage', 'Agent', 'Due'])
     expect(screen.getByText('Review')).toBeTruthy()
+  })
+
+  it('starts without its Parent column; with it, it opens the parent only where the reader can', () => {
+    const onOpenParent = vi.fn()
+    list([
+      row({ title: 'Seen', parent: { id: 'p', key: 'OPS-12', name: 'Pay in three' } }),
+      row({ title: 'Elsewhere', parent: { name: 'A quiet plan' } }),
+      row({ title: 'Alone' }),
+    ], { onOpenParent, columns: ['column', 'parent', 'agent', 'due'] })
+    expect(within(screen.getByTestId('list-header')).getAllByText(/./).map(e => e.textContent)).toEqual(['Task', 'Status', 'Parent', 'Agent', 'Due'])
+    fireEvent.click(screen.getByRole('button', { name: 'Open the parent, Pay in three' }))
+    expect(onOpenParent).toHaveBeenCalledWith('OPS-12')
+    expect(screen.queryByRole('button', { name: /A quiet plan/ })).toBeNull()
+    expect(within(screen.getAllByRole('listitem')[1]).getAllByText('A quiet plan').length).toBe(2)
+    cleanup()
+    list([row({ parent: { name: 'A quiet plan' } })])
+    expect(within(screen.getByTestId('list-header')).getAllByText(/./).map(e => e.textContent)).toEqual(['Task', 'Status', 'Agent', 'Due'])
+    expect(screen.queryByText('A quiet plan')).toBeNull()
   })
 
   it('asks for more with Show more', () => {
@@ -191,7 +213,7 @@ describe('the scorecards (T1) @SC-513', () => {
 
 describe('the header: search, filter chips, Fields and sort (T3) @SC-513 @SC-517', () => {
   const options = {
-    types: [{ id: 'Bug', name: 'Bug' }, { id: 'Task', name: 'Task' }], columns: [], epics: [], sprints: [],
+    types: [{ id: 'Bug', name: 'Bug' }, { id: 'Task', name: 'Task' }], statuses: [], parents: [], sprints: [],
     agents: [{ id: 'a1', name: 'Frontend dev' }], projects: [], fields: [{ id: 'f1', name: 'Launch stage', options: [{ id: 'o1', name: 'Copy' }] }],
   }
   function header(over: Partial<React.ComponentProps<typeof TasksToolHeader>> = {}) {
@@ -213,11 +235,32 @@ describe('the header: search, filter chips, Fields and sort (T3) @SC-513 @SC-517
     const props = header()
     fireEvent.click(screen.getByRole('button', { name: 'Filter' }))
     expect(screen.getAllByRole('menuitem').map(m => m.textContent)).toEqual([
-      'Type', 'Column', 'Task state', 'Epic', 'Sprint', 'Agent', 'Priority', 'Launch stage', 'Archived',
+      'Type', 'Status', 'Parent', 'Sprint', 'Agent', 'Priority', 'Launch stage', 'Archived',
     ])
     fireEvent.click(screen.getByRole('menuitem', { name: 'Launch stage' }))
     fireEvent.click(screen.getByRole('menuitem', { name: 'Copy' }))
     expect(props.onFilters).toHaveBeenCalledWith({ optionId: 'o1' })
+  })
+
+  it('offers one Status filter, each status under its task state', () => {
+    const props = header({ options: { ...options, statuses: [
+      { id: 'BACKLOG:Backlog', name: 'Backlog', state: 'BACKLOG' }, { id: 'BACKLOG:Reported', name: 'Reported', state: 'BACKLOG' }, { id: 'DONE:Fixed', name: 'Fixed', state: 'DONE' },
+    ] } })
+    fireEvent.click(screen.getByRole('button', { name: 'Filter' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Status' }))
+    expect(within(screen.getByRole('menu')).getAllByText(/^(Backlog|Reported|Done|Fixed)$/).map(e => e.textContent)).toEqual(['Backlog', 'Backlog', 'Reported', 'Done', 'Fixed'])
+    expect(screen.getAllByRole('menuitem').map(m => m.textContent)).toEqual(['Backlog', 'Reported', 'Fixed'])
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Reported' }))
+    expect(props.onFilters).toHaveBeenCalledWith({ status: 'BACKLOG:Reported' })
+  })
+
+  it('chooses a parent from the search it is given, and keeps its name for the chip', () => {
+    const props = header({ parentSearch: ({ pick }) => <button type="button" onClick={() => pick({ id: 'far', name: 'Pay in three' })}>found</button> })
+    fireEvent.click(screen.getByRole('button', { name: 'Filter' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Parent' }))
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Parent' })).getByRole('button', { name: 'found' }))
+    expect(props.onFilters).toHaveBeenCalledWith({ parentId: 'far', parentName: 'Pay in three' })
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 
   it('shows a filter in use as a chip with ✕', () => {
@@ -245,7 +288,7 @@ describe('the header: search, filter chips, Fields and sort (T3) @SC-513 @SC-517
   it('offers Your tasks Project first, and no Rank', () => {
     header({ kind: 'mine', sort: 'due' })
     fireEvent.click(screen.getByRole('button', { name: 'Filter' }))
-    expect(screen.getAllByRole('menuitem').map(m => m.textContent)).toEqual(['Project', 'Type', 'Column', 'Epic', 'Sprint', 'Agent', 'Priority'])
+    expect(screen.getAllByRole('menuitem').map(m => m.textContent)).toEqual(['Project', 'Type', 'Status', 'Parent', 'Sprint', 'Agent', 'Priority'])
     fireEvent.keyDown(document, { key: 'Escape' })
     fireEvent.click(screen.getByRole('button', { name: /Sort: Due date/ }))
     expect(screen.queryByRole('menuitemradio', { name: /Rank/ })).toBeNull()

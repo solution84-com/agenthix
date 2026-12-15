@@ -3,7 +3,6 @@
  * notifications, pins and the project cards.
  */
 import type { SiteSilence } from '../protocol/combinedRead.js'
-import { parseProtocolVersion } from '../protocol/connection.js'
 import type { HqVersions } from './protocol.js'
 import type { PictureRecipeView } from './pictures.js'
 
@@ -85,27 +84,11 @@ export type NotificationItem = {
 // ── Pins ──
 
 /**
- * `SPACE` since 1.10: a team space, pinned to the space switcher. `TASK`, `ARTEFACT`, `WORKSPACE`, `ROUTINE` and
- * `WORKROOM` (a project's Workroom, by the project's id) since 1.11, for the places' list panels. hq sends no pin of a
- * kind to a client on a version before the one that carries it (`clientKnowsPinKind`).
+ * `SPACE` is a team space, pinned to the space switcher; `WORKROOM` a project's Workroom, by the project's id. `TASK`,
+ * `ARTEFACT`, `WORKSPACE`, `ROUTINE` and `WORKROOM` are for the places' list panels.
  */
 export const PIN_KINDS = ['PROJECT', 'BOARD', 'AGENT', 'SPACE', 'TASK', 'ARTEFACT', 'WORKSPACE', 'ROUTINE', 'WORKROOM'] as const
 export type PinKindName = (typeof PIN_KINDS)[number]
-
-/** The client protocol version that first carries each pin kind added after 1.0. */
-export const PIN_KINDS_SINCE: { readonly [K in PinKindName]?: string } = {
-  SPACE: '1.10', TASK: '1.11', ARTEFACT: '1.11', WORKSPACE: '1.11', ROUTINE: '1.11', WORKROOM: '1.11',
-}
-
-/** Whether a client that stated `clientVersion` knows `kind`. One that states none is hq's own, and does. */
-export function clientKnowsPinKind(kind: PinKindName, clientVersion: string | null | undefined): boolean {
-  const since = PIN_KINDS_SINCE[kind]
-  if (!since || clientVersion == null || clientVersion.trim() === '') return true
-  const stated = parseProtocolVersion(clientVersion.trim())
-  const first = parseProtocolVersion(since)!
-  if (!stated) return false
-  return stated.major > first.major || (stated.major === first.major && stated.minor >= first.minor)
-}
 
 /** A pin as the navigation shows it: the item resolved to its name, its link and, for an agent, its avatar. */
 export type PinnedItem = {

@@ -231,22 +231,14 @@ test.describe('the Knowledge tool', () => {
     await expect(again).toHaveCount(0)
   })
 
-  test('a Viewer reads the pages and has no controls to change them @SC-1417 @SC-1429', async ({ page }) => {
+  test("a project's Viewer has none of its Knowledge: its menu names none, and the address opens the Overview @SC-1417", async ({ page }) => {
     await signIn(page, MEMBER)
-    await openKnowledge(page, projectKnowledge(KEY!))
+    await page.goto(projectKnowledge(KEY!))
+    // The project's own name has the word Knowledge in it, so its sections are read, not the whole menu.
+    const menu = page.getByRole('list', { name: / sections$/ })
+    await expect(menu.getByRole('link', { name: /^Tasks/ })).toBeVisible({ timeout: 20_000 })
+    await expect(menu.getByRole('link', { name: /^Knowledge/ })).toHaveCount(0)
+    await expect(page.getByText(RELEASE.title)).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'New page' })).toHaveCount(0)
-    await expect(page.getByRole('button', { name: 'More actions' })).toHaveCount(0)
-    await openPage(page, SECTION, RELEASE.title)
-    for (const name of ['Mention', 'History']) await expect(page.getByRole('button', { name })).toBeVisible()
-    // In the page, not the docked conversation beside it, which has a Delete of its own.
-    for (const name of ['Edit', 'Move…', 'Delete']) await expect(page.getByRole('main').getByRole('button', { name })).toHaveCount(0)
-    // The menu holds Download alone: no Move, no Delete.
-    await page.getByRole('button', { name: 'More actions' }).click()
-    await expect(page.getByRole('menuitem', { name: 'Download' })).toBeVisible()
-    await expect(page.getByRole('menuitem', { name: /Move|Delete/ })).toHaveCount(0)
-    // History is for reading: with no right to change, no Restore.
-    await page.keyboard.press('Escape')
-    await page.getByRole('button', { name: 'History' }).click()
-    await expect(page.getByRole('button', { name: 'Restore this version' })).toHaveCount(0)
   })
 })

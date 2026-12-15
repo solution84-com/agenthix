@@ -41,7 +41,7 @@ type Detail = {
 const FIELD: Record<string, string> = {
   title: 'the title', description: 'the description', priority: 'the priority', labels: 'the labels',
   modelChoice: 'the model', workspaceId: 'the workspace', planStart: 'the plan', planFinish: 'the plan',
-  sprintId: 'its sprint', epicId: 'its epic', milestoneId: 'its milestone',
+  sprintId: 'its sprint', parentId: 'its parent', subtasks: 'its subtasks', blockedBy: 'what it waits on', milestoneId: 'its milestone',
 }
 
 /** What an edited field is called in a line: a known column of the task, or a custom field by name, else plainly "a field". */

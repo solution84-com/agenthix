@@ -98,7 +98,7 @@ describe("a task run is on behalf of whoever started it @SC-520", () => {
 })
 
 describe('a task run is given the comments @SC-522', () => {
-  it("carries the newest comments, oldest first, leaving out its own agent's and the approval markers", async () => {
+  it("carries the newest comments, oldest first, leaving out what its own agent wrote by itself and the approval markers", async () => {
     const { owner, agent, task } = await sharedTask()
     const other = await agentWithContent({ handle: `reviewer-${seq}` })
     const at = (minute: number) => new Date(Date.UTC(2026, 9, 7, 9, minute))
@@ -108,14 +108,17 @@ describe('a task run is given the comments @SC-522', () => {
         { taskId: task.id, authorType: 'AGENT', agentId: agent.id, content: 'I did step 1.', createdAt: at(2) },
         { taskId: task.id, authorType: 'AGENT', agentId: other.id, content: 'Step 2 has a bug.', createdAt: at(3) },
         { taskId: task.id, authorType: 'AGENT', agentId: agent.id, content: '__MANIFEST_APPROVAL__:{}', createdAt: at(4) },
+        // Its own agent's words for a person are that person's.
+        { taskId: task.id, authorType: 'AGENT', agentId: agent.id, userId: owner.id, content: 'Leave the footer.', open: true, createdAt: at(5) },
       ],
     })
 
     await dispatchTaskRun(task.id, agent, 'pulse')
 
     expect(dispatched().payload.context.task?.comments).toEqual([
-      { author: owner.id.slice(0, 8), at: at(1).toISOString(), text: 'Use the staging bucket.' },
+      { author: `${owner.id.slice(0, 8)} (Member)`, at: at(1).toISOString(), text: 'Use the staging bucket.' },
       { author: `@${other.handle}`, at: at(3).toISOString(), text: 'Step 2 has a bug.' },
+      { author: `@${agent.handle}, for ${owner.id.slice(0, 8)} (Member)`, at: at(5).toISOString(), text: 'Leave the footer.' },
     ])
   })
 

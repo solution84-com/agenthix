@@ -52,10 +52,11 @@ describe('what needs an admin @SC-632 @SC-631', () => {
       .toEqual([{ kind: 'upgrade', protocolVersion: '3.0', side: 'hq' }])
   })
 
-  it('names the side behind by the compatibility rule: HQ for a site two majors ahead, else the site', () => {
+  it('names the side behind by the compatibility rule: HQ for a site a major ahead, else the site', () => {
     expect(upgradeSide('3.0')).toBe('hq')
     expect(upgradeSide('9.4')).toBe('hq')
-    expect(upgradeSide('2.1')).toBe('site')
+    expect(upgradeSide('2.1')).toBe('hq')
+    expect(upgradeSide('0.9')).toBe('site')
     expect(upgradeSide('six')).toBe('site')
     expect(upgradeSide(null)).toBe('site')
   })

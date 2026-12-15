@@ -102,11 +102,13 @@ export const getAddPersonFacts = async (args: GetAddPersonFactsArgs, context: Ct
   const wontSee: AddPersonFacts['wontSee'] = []
   for (const place of places) {
     const parsed = parsePlace(place)!
+    // Told once for a project: what came from its tasks alone is listed only where nothing of its work is.
+    if (parsed.kind === 'tasks' && places.includes(projectPlace(parsed.id))) continue
     const messages = await prisma.conversationMessage.findMany({
       where: { conversationId: ref.id, sourcePlaces: { has: place } }, select: { sourcePlaces: true, channelId: true },
     })
-    const project = parsed.kind === 'project' ? await prisma.project.findUnique({ where: { id: parsed.id }, select: { name: true } }) : null
-    wontSee.push({ place, kind: parsed.kind, name: project?.name ?? null, earlierMessages: messages.filter(m => adderSees.sees(m)).length })
+    const project = parsed.kind !== 'person' ? await prisma.project.findUnique({ where: { id: parsed.id }, select: { name: true } }) : null
+    wontSee.push({ place, kind: parsed.kind === 'person' ? 'person' : 'project', name: project?.name ?? null, earlierMessages: messages.filter(m => adderSees.sees(m)).length })
   }
   const people = peopleOf(rows as MemberFact[])
   const adderRow = memberOf(rows, userId)

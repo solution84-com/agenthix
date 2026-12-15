@@ -12,6 +12,7 @@ import { CLOSED_CANNOT_WORK, VIEWER_CANNOT_WORK, useMayWork, useMayWorkWhere, us
 
 const projects = [
   { id: 'viewer', key: 'VIEW', isMember: true, myRole: 'VIEWER' },
+  { id: 'planner', key: 'PLAN', isMember: true, myRole: 'PLANNER' },
   { id: 'member', key: 'MEMB', isMember: true, myRole: 'MEMBER' },
   { id: 'admin', key: 'ADMN', isMember: true, myRole: 'ADMIN' },
   { id: 'mine', key: 'MINE', isMember: true, myRole: null },
@@ -22,6 +23,7 @@ const projects = [
 describe('useMayWork: whether the signed-in person works in a project (adr-0102) @SC-627', () => {
   it.each([
     ['viewer', false],
+    ['planner', false],
     ['member', true],
     ['admin', true],
     ['mine', true],

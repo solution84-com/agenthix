@@ -54,7 +54,7 @@ describe('PlaceComposer @SC-496', () => {
     role.value = 'VIEWER'
     render(<PlaceComposer place={twoAgents} />)
     expect(screen.queryByTestId('box')).toBeNull()
-    expect(screen.getByText(/You're a Viewer here: you can read this project but not change it\. Ask one of its admins/)).toBeTruthy()
+    expect(screen.getByText(/You can see this project's tasks but not change them\. Ask one of its admins/)).toBeTruthy()
   })
 })
 

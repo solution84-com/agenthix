@@ -1,5 +1,6 @@
 import { useNavigate } from 'react-router'
 import { useAction, updateProject } from 'wasp/client/operations'
+import { dayText } from '@agenthix/ui/people'
 import { ProjectLeadField } from '../ProjectLeadField'
 import { Part, ReadOnlyValue, TextPart } from './Part'
 import { keyProblem, keyState } from './settingsRights'
@@ -59,6 +60,9 @@ export function AboutSection({ project, canEdit, personal, space = false }: { pr
       )}
       {description}
       {!personal && <ProjectLeadField projectId={project.id} lead={project.lead} canEdit={canEdit} />}
+      {project.createdAt && (
+        <Part label="Made" htmlFor="set-made"><ReadOnlyValue id="set-made">{dayText(project.createdAt)}</ReadOnlyValue></Part>
+      )}
     </div>
   )
 }

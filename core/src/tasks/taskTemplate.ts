@@ -2,7 +2,7 @@
  * A task template (spec D16, adr-0174): a Library asset of the kind `task-template` holding task types with their
  * columns, custom fields with their options, or both. Installing one into a project adds them, and leaves alone a
  * type or field of the same name the project already has; what it adds is the project's own. It brings no tasks,
- * boards or skills. Task and Epic are in every project, so a template's types are always the project's own kind.
+ * boards or skills. The built-in types are in every project, so a template's types are always the project's own kind.
  *
  * Its content is one file, `task-template.json`, beside the manifest. It is read from untrusted packages, so every
  * field is checked and bounded and only the fields below come out. Pure: the caller parses the file's JSON.

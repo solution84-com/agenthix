@@ -95,7 +95,7 @@ export function whenText(iso: string | null, now = Date.now()): string {
   return new Date(at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
 }
 
-export const VIEWER_REASON = 'You can read everything here. Merging, restoring and talking to the agent need a Member or Admin of the project.'
+export const VIEWER_REASON = 'You can read everything here. Merging, restoring and talking to the agent are for the people who work in this project, while it is open.'
 export const DEPLOY_NONE =
   'No deploy workflow is set up for this workspace yet. To add one, ask an agent in a conversation to write a workflow that deploys main; once a person approves it, Deploy… runs it from here.'
 export const DEPLOY_PREVIEW_ONLY =
@@ -163,5 +163,5 @@ export const returnWords = (number: number | null) =>
 
 export const gitOnNote = (gitignoreAdded: boolean) => (gitignoreAdded ? 'Git is on. A .gitignore was added.' : 'Git is on.')
 
-export const VIEWER_UPDATE = 'Merging and bringing a branch up to date need a Member or Admin of the project.'
+export const VIEWER_UPDATE = 'Merging and bringing a branch up to date are for the people who work in this project, while it is open.'
 export const UPDATE_FAILED = 'The branch’s agent could not be asked to bring it up to date. Ask it in the branch’s chat. Nothing was changed.'

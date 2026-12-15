@@ -10,6 +10,9 @@ vi.mock('wasp/server', () => ({ prisma: {}, HttpError: class extends Error {} })
 vi.mock('../../../sessions/activeRuns', () => ({ resolveActiveRuns: async () => [{ title: 'Refunds audit' }] }))
 vi.mock('../../../storage/workspaceStore', () => ({ SiteUnreachableError: class extends Error {} }))
 vi.mock('../../../projects/personalProject', () => ({ isSpaceProject: h.isSpaceProject }))
+vi.mock('../../../projects/membership', async importOriginal => ({
+  ...(await importOriginal<typeof import('../../../projects/membership')>()), projectsWithWork: async (ids: string[]) => new Set(ids.filter(id => id !== 'orchard')),
+}))
 vi.mock('../../../products/productService', () => ({ getProduct: h.getProduct }))
 vi.mock('../authorize', () => ({ requireProjectEntitlement: h.entitled, requireRoleFloor: async () => {} }))
 vi.mock('../runPerson', async importOriginal => ({
@@ -45,10 +48,10 @@ describe('list_active_runs', () => {
 })
 
 describe('get_product', () => {
-  it('notes every project it shows under the product', async () => {
-    h.getProduct.mockResolvedValue({ id: 'prod-1', name: 'Shop', projects: [{ id: 'storefront', name: 'Storefront' }, { id: 'payments', name: 'Payments' }] })
+  it('notes every project it shows under the product, as its work or, for who sees only its tasks, as those', async () => {
+    h.getProduct.mockResolvedValue({ id: 'prod-1', name: 'Shop', projects: [{ id: 'storefront', name: 'Storefront' }, { id: 'payments', name: 'Payments' }, { id: 'orchard', name: 'Orchard' }] })
     const { read } = await readingPlaces(() => getProductOp(turnCaller(), { productId: 'prod-1' }))
-    expect(read).toEqual(['project:payments', 'project:storefront'])
+    expect(read).toEqual(['project:payments', 'project:storefront', 'tasks:orchard'])
   })
 
   it('notes nothing for a product that shows the caller no project', async () => {

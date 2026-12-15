@@ -20,10 +20,10 @@ export function ProjectThreadPage() {
   const { key, conversationId } = useParams<{ key: string; conversationId: string }>()
   const { search } = useLocation()
   const docked = useDocked()
-  const { project, place, isLoading } = useProjectPlace(key)
+  const { project, place, read } = useProjectPlace(key)
   const { data: view } = useQuery(getConversation, { conversationId: conversationId! }, { enabled: !!conversationId && !docked })
-  if (docked) return <ProjectPlaceMissing loading />
-  if (!project || !place || !conversationId) return <ProjectPlaceMissing loading={isLoading} />
+  if (docked) return <ProjectPlaceMissing />
+  if (!project || !place || !conversationId) return <ProjectPlaceMissing read={read} />
   // Your space is shown as Chat.
   if (project.personalSpace) return <Navigate to={threadPath('/chat', conversationId) + search} replace />
   const redirect = conversationsPageRedirect(search, place.homePath)

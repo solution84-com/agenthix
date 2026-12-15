@@ -9,7 +9,7 @@ import { ControlPlaneError, type CallerContext } from './types'
 
 export const OWN_TASK_HELD_WHILE_ASKING =
   "This run is waiting for a person's approval, so its own task stays where it is until what was asked for has run: " +
-  'its state, column and type cannot change now. Ask again once the approval has been given. Nothing was changed.'
+  'its state, status and type cannot change now. Ask again once the approval has been given. Nothing was changed.'
 
 /** Refuses the call when it would change the waiting run's own task's place; `taskIds` are the ids hq resolved. */
 export function refuseOwnTaskMoveWhileAsking(ctx: CallerContext, taskIds: readonly string[], changesPlace: boolean): void {

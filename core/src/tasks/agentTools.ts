@@ -45,6 +45,8 @@ export type TaskToolDeclaration = {
 
 /** The most tasks one change_tasks call changes. */
 export const CHANGE_TASKS_MAX = 100
+/** The most tasks one task may wait on. */
+export const BLOCKED_BY_MAX = 50
 /** The most tasks list_tasks answers in one call. */
 export const LIST_TASKS_MAX = 200
 export const TASK_TITLE_MAX_LENGTH = 200
@@ -56,16 +58,16 @@ const opt = (a: Omit<TaskToolArg, 'optional'>): TaskToolArg => ({ ...a, optional
 const clearable = (a: Omit<TaskToolArg, 'optional' | 'nullable'>): TaskToolArg => ({ ...a, optional: true, nullable: true })
 
 // The words of the arguments the task tools share, exported so a conversation's own task tools pick them, never
-// copy them. Ids of types, columns, sprints and custom fields come from list_boards, which each tool says once.
+// copy them. Ids of types, statuses, sprints and custom fields come from list_boards, which each tool says once.
 export const PROJECT_ARG: TaskToolArg = { type: 'string', description: 'The project\'s key (such as WEB) or id' }
 export const TASK_ARG: TaskToolArg = { type: 'string', description: 'The task\'s key (such as WEB-14) or id' }
 export const STATE_ARG: TaskToolArg = {
   type: 'string', values: TASK_STATES,
-  description: 'Its task state; BACKLOG is wanted, not committed to. It lands on its type\'s default column for it',
+  description: 'Its task state; BACKLOG is wanted, not committed to. It lands on its type\'s default status for it',
 }
-export const COLUMN_ARG: TaskToolArg = { type: 'string', description: 'A column of its type, by id. Sets its state too' }
+export const COLUMN_ARG: TaskToolArg = { type: 'string', description: 'Its status: one of its type\'s, by id. Sets its state too' }
 const SPRINT: TaskToolArg = { type: 'string', description: 'A sprint of the project, by id, or null for none' }
-const EPIC: TaskToolArg = { type: 'string', description: 'Its epic, by key or id, or null for none' }
+const PARENT: TaskToolArg = { type: 'string', description: 'The task it is a subtask of, by key or id: any task, of any type. null for none' }
 export const AGENT_ARG: TaskToolArg = { type: 'string', description: 'The agent that does it, by id, or null for none. It must be in the project' }
 const CRON = {
   type: 'string', maxLength: 120,
@@ -77,7 +79,7 @@ const TIMEZONE = {
 } as const
 const ROUTINE_TITLE_MAX_LENGTH = 120
 const ROUTINE_INSTRUCTIONS_MAX_LENGTH = 20_000
-const LIST_BOARDS_IDS = 'Ids of types, columns, sprints and custom fields come from list_boards.'
+const LIST_BOARDS_IDS = 'Ids of types, statuses, sprints and custom fields come from list_boards.'
 
 /** The fields create_task and update_task share. */
 export const TASK_FIELDS: Record<string, TaskToolArg> = {
@@ -87,13 +89,14 @@ export const TASK_FIELDS: Record<string, TaskToolArg> = {
   columnId: opt(COLUMN_ARG),
   state: opt(STATE_ARG),
   sprintId: clearable(SPRINT),
-  epicId: clearable(EPIC),
+  parent: clearable(PARENT),
+  blockedBy: opt({ type: 'stringList', maxItems: BLOCKED_BY_MAX, description: 'All the tasks it waits on, by key or id; [] for none. It says so and stops nothing: the task can still be started' }),
   assignedAgentId: clearable(AGENT_ARG),
   priority: opt({ type: 'string', values: ['low', 'medium', 'high'], description: 'Its priority' }),
   labels: opt({ type: 'stringList', description: 'All its labels' }),
   planStart: clearable({ type: 'string', description: 'The day its work is planned to start, YYYY-MM-DD, or null' }),
   planFinish: clearable({ type: 'string', description: 'The day its work is planned to finish, YYYY-MM-DD, or null' }),
-  milestoneId: clearable({ type: 'string', description: 'An epic\'s milestone, by id (list_milestones lists them), or null. Only an epic has one' }),
+  milestoneId: clearable({ type: 'string', description: 'The milestone it is due for, by key or id (list_milestones lists them), or null for none of its own' }),
   workspaceId: clearable({ type: 'string', description: 'A workspace of the project to work in, or null for the project\'s files' }),
   fieldValues: opt({ type: 'stringMap', description: 'Custom field ids mapped to an option\'s id, or to "" to clear' }),
 }
@@ -109,15 +112,15 @@ export const TASK_TOOL_DECLARATIONS: TaskToolDeclaration[] = [
     name: 'list_tasks',
     area: 'tasks',
     description:
-      'List a project\'s tasks in its order, each with its key, type, column, task state, execution state, agent, ' +
-      'sprint and epic, filtered by any of those or a custom field option. Archived tasks only if you ask.',
+      'List a project\'s tasks in its order, each with its key, type, status (`column`), task state, execution state, agent, ' +
+      'sprint and parent, filtered by any of those or a custom field option. Archived tasks only if you ask.',
     args: {
       projectId: PROJECT_ARG,
       typeId: opt({ type: 'string', description: 'Only this type\'s tasks, by id' }),
       state: opt({ ...STATE_ARG, description: 'Only tasks in this task state' }),
       executionState: opt({ type: 'string', values: EXECUTION_STATES, description: 'Only tasks whose run is in this state' }),
       sprintId: opt({ type: 'string', description: 'Only this sprint\'s tasks, by id, or "current"' }),
-      epicId: opt({ type: 'string', description: 'Only this epic\'s tasks, by key or id' }),
+      parent: opt({ type: 'string', description: 'Only this task\'s subtasks, one level down, by its key or id' }),
       assignedAgentId: opt({ type: 'string', description: 'Only this agent\'s tasks, by id' }),
       optionId: opt({ type: 'string', description: 'Only tasks with this custom field option, by id' }),
       includeArchived: opt({ type: 'boolean', description: 'true includes archived tasks' }),
@@ -128,7 +131,7 @@ export const TASK_TOOL_DECLARATIONS: TaskToolDeclaration[] = [
     name: 'create_task',
     area: 'tasks',
     description:
-      'Create a task in a project, last in its order. It lands in Backlog unless you name a column or a state, and ' +
+      'Create a task in a project, last in its order. It lands in Backlog unless you name a status or a state, and ' +
       `is of the type Task unless you name another. ${LIST_BOARDS_IDS} It starts only if you pass queue: true.`,
     args: {
       projectId: PROJECT_ARG, ...TASK_FIELDS, title: { type: 'string', maxLength: TASK_TITLE_MAX_LENGTH, description: 'Its title' },
@@ -144,9 +147,9 @@ export const TASK_TOOL_DECLARATIONS: TaskToolDeclaration[] = [
     name: 'update_task',
     area: 'tasks',
     description:
-      'Change one task: its fields, type, column or task state, sprint, epic, agent, custom fields, or place in the ' +
+      'Change one task: its fields, type, status or task state, sprint, parent, what it waits on, agent, custom fields, or place in the ' +
       `project's order. ${LIST_BOARDS_IDS} Move it to Done when its work is done. Refused for a task outside your ` +
-      'project, or a column not of its type.',
+      'project, or a status not of its type.',
     args: {
       taskId: TASK_ARG,
       ...TASK_FIELDS,
@@ -154,19 +157,20 @@ export const TASK_TOOL_DECLARATIONS: TaskToolDeclaration[] = [
       beforeTaskId: opt({ type: 'string', description: 'Put it right before this task in the order, by key or id. Not with afterTaskId' }),
       archived: opt({ type: 'boolean', description: 'true archives it, false brings it back' }),
       modelChoice: clearable({ type: 'string', description: 'The model its runs use, as provider/model, or null for its agent\'s. Only when the person names one' }),
+      rewordedAt: opt({ type: 'string', description: 'With a title or description: the rewordedAt of get_task_details\' unreadWords, once the person has read them' }),
     },
   },
   {
     name: 'change_tasks',
     area: 'tasks',
     description:
-      `Change up to ${CHANGE_TASKS_MAX} tasks of one project the same way: their task state, sprint, epic or agent, ` +
+      `Change up to ${CHANGE_TASKS_MAX} tasks of one project the same way: their task state, sprint, parent or agent, ` +
       'or archive them. Each is changed on its own: the answer says which were changed, and why any were not.',
     args: {
       taskIds: { type: 'stringList', maxItems: CHANGE_TASKS_MAX, description: 'The tasks, by key or id, all in one project' },
       state: opt(STATE_ARG),
       sprintId: clearable({ ...SPRINT, description: 'A sprint of the project, by id (list_boards lists them), or null for none' }),
-      epicId: clearable({ ...EPIC, description: 'Their epic, by key or id, or null for none' }),
+      parent: clearable({ ...PARENT, description: 'The task they are subtasks of, by key or id, or null for none' }),
       assignedAgentId: clearable({ ...AGENT_ARG, description: 'The agent that does them, by id, or null for none' }),
       archived: opt({ type: 'boolean', description: 'true archives them, false brings them back' }),
     },
@@ -177,7 +181,7 @@ export const TASK_TOOL_DECLARATIONS: TaskToolDeclaration[] = [
     description:
       'Start a task now. It joins its agent\'s line (an agent does one task at a time in a project, in its order), ' +
       'so it runs now or when that agent\'s running task ends. Answers at once; the task\'s execution state shows how ' +
-      'it goes. Refused for the task this run is working on, an epic, an archived task, a task with no agent, one ' +
+      'it goes. Refused for the task this run is working on, an archived task, a task with no agent, one ' +
       'already running, failed or needing a person, one with a start time still to come, and a start deeper in a ' +
       'chain of work agents started for each other than the organisation allows. To start it later, use ' +
       'set_task_schedule.',
@@ -188,7 +192,7 @@ export const TASK_TOOL_DECLARATIONS: TaskToolDeclaration[] = [
     area: 'planning',
     description:
       'List a project\'s boards (STATE and EXECUTION, built in, and its saved ones) with the tasks in each column, ' +
-      'and the ids of its task types and their columns, its custom fields and their options, and its sprints.',
+      'and the ids of its task types and their statuses (`columns`), its custom fields and their options, and its sprints.',
     args: { projectId: PROJECT_ARG },
   },
   {
@@ -209,7 +213,7 @@ export const TASK_TOOL_DECLARATIONS: TaskToolDeclaration[] = [
     name: 'create_board',
     area: 'planning',
     description:
-      'Save a board for the project: its tasks by one type\'s columns (TYPE), by task state (STATE), by what agents ' +
+      'Save a board for the project: its tasks by one type\'s statuses (TYPE), by task state (STATE), by what agents ' +
       'are doing (EXECUTION) or by a custom field\'s options (FIELD), with an optional filter. It moves no task. ' +
       'Names are unique in a project.',
     args: {
@@ -219,7 +223,7 @@ export const TASK_TOOL_DECLARATIONS: TaskToolDeclaration[] = [
       typeId: opt({ type: 'string', description: 'For TYPE: the type, by id' }),
       fieldId: opt({ type: 'string', description: 'For FIELD: the custom field, by id' }),
       sprintId: opt({ type: 'string', description: 'Filter: only this sprint\'s tasks, by id, or "current"' }),
-      epicId: opt({ type: 'string', description: 'Filter: only this epic\'s tasks, by key or id' }),
+      parent: opt({ type: 'string', description: 'Filter: only this task\'s subtasks, by its key or id' }),
       agentId: opt({ type: 'string', description: 'Filter: only this agent\'s tasks, by id' }),
     },
   },

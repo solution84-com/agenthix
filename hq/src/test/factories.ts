@@ -70,8 +70,8 @@ export async function createUserWithRole(role: 'ADMIN' | 'MEMBER', data: Record<
   return user
 }
 
-/** Puts a person on a project's member list with a role there (adr-0102): a Viewer reads it and changes nothing. */
-export function joinProjectAs(projectId: string, userId: string, role: 'ADMIN' | 'MEMBER' | 'VIEWER' = 'MEMBER') {
+/** Puts a person on a project's member list with a role there (adr-0102): a Viewer sees its tasks, a Planner plans them too. */
+export function joinProjectAs(projectId: string, userId: string, role: 'ADMIN' | 'MEMBER' | 'PLANNER' | 'VIEWER' = 'MEMBER') {
   return prisma.projectMember.create({ data: { projectId, userId, role } })
 }
 
@@ -123,6 +123,8 @@ export async function createProject(data: Record<string, unknown> = {}) {
     data: {
       name: 'Test Project',
       key: projectKey(),
+      // Open, so a test of someone outside it says what they can't do in a project they can find; private when it asks.
+      accessLevel: 'OPEN',
       ...(site ? { executionSiteId: site.id } : {}),
       ...(space ? { spaceId: space } : {}),
       ...data,
@@ -204,6 +206,9 @@ export async function createTestTask(args: { data: Record<string, unknown> }) {
   return prisma.task.create({ data: { ...data, ...(typeId ? { typeId } : {}) } as any })
 }
 
+/** Someone who reads a project's work, for a service that is handed its reader: new to the organisation, or `userId`. */
+export const readerOf = (userId = 'a-reader') => ({ userId, seesWork: true })
+
 /** The project's Task type, made with Epic if the fixture project has neither. */
 export async function taskTypeOf(projectId: string): Promise<string> {
   await epicTypeOf(projectId)
@@ -217,7 +222,7 @@ export async function taskTypeOf(projectId: string): Promise<string> {
 export async function epicTypeOf(projectId: string): Promise<string> {
   const found = await prisma.taskType.findFirst({ where: { projectId, kind: 'EPIC' }, select: { id: true } })
   if (found) return found.id
-  let epicId = ''
+  let epicType = ''
   for (const [order, t] of builtInTaskTypes().entries()) {
     if (await prisma.taskType.findFirst({ where: { projectId, kind: t.kind }, select: { id: true } })) continue
     const made = await prisma.taskType.create({
@@ -227,9 +232,9 @@ export async function epicTypeOf(projectId: string): Promise<string> {
       },
       select: { id: true },
     })
-    if (t.kind === 'EPIC') epicId = made.id
+    if (t.kind === 'EPIC') epicType = made.id
   }
-  return epicId
+  return epicType
 }
 
 /**

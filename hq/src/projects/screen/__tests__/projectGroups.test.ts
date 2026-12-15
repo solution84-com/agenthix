@@ -25,7 +25,7 @@ describe('the Projects page by space (N22) @SC-2302', () => {
   it("keeps the person's own before those they may join, in the order given, and folds closed ones apart", () => {
     const [shop] = groupBySpace([p('shop2', false), p('shopOld', true, '2026-11-30'), p('shop1', true)], spaceOf)
     expect(shop!.mine.map(x => x.id)).toEqual(['shop1'])
-    expect(shop!.joinable.map(x => x.id)).toEqual(['shop2'])
+    expect(shop!.others.map(x => x.id)).toEqual(['shop2'])
     expect(shop!.closed.map(x => x.id)).toEqual(['shopOld'])
   })
 

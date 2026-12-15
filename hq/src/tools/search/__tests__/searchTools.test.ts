@@ -122,7 +122,7 @@ describe('the vectors @SC-2172', () => {
 
     const changed = ENTRIES.map(e => (e.name === 'add_comment' ? { ...e, description: 'Write a note on a task.' } : e))
     await searchTools('comment on a task', changed, { embedder })
-    expect(embedder.calls.at(-1)).toEqual(['add comment. Write a note on a task.. task id, run id, content'])
+    expect(embedder.calls.at(-1)).toEqual(['add comment. Write a note on a task.. task id, content'])
   })
 })
 

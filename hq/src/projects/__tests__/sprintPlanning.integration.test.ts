@@ -5,7 +5,7 @@
  */
 import { describe, it, expect, vi } from 'vitest'
 import { prisma } from '../../test/db'
-import { createAgent, createUser, createProject } from '../../test/factories'
+import { createAgent, createUser, createProject, joinProjectAs, readerOf } from '../../test/factories'
 
 vi.mock('wasp/server', async () => {
   const actual = await vi.importActual<any>('wasp/server')
@@ -32,15 +32,17 @@ async function setUp() {
   const p = await createProject()
   const builtIn = await ensureBuiltInTaskTypes(p.id)
   const make = (title: string, extra: Record<string, unknown> = {}) => createTask({ title, projectId: p.id, origin: originByPerson(person.id), ...extra })
-  return { project: p, builtIn, make }
+  return { person, project: p, builtIn, make }
 }
 
 describe('what can be planned', () => {
-  it('lists Backlog and To do in no sprint, in rank order, leaving out epics, done work, other sprints and archived tasks', async () => {
+  it('lists Backlog and To do in no sprint, in rank order, leaving out done work, other sprints and archived tasks', async () => {
     const { project: p, builtIn, make } = await setUp()
     const sprint = await startSprints(p.id, { startDate: day('2026-11-02'), days: 14 })
     const idea = await make('Idea')
+    const epic = await make('Launch pages', { typeId: builtIn.EPIC })
     const todo = await make('Committed')
+    await prisma.task.update({ where: { id: todo.id }, data: { parentId: epic.id } })
     await moveTask(todo.id, { state: 'TODO' })
     const done = await make('Shipped')
     await moveTask(done.id, { state: 'DONE' })
@@ -48,33 +50,33 @@ describe('what can be planned', () => {
     await planIntoSprint(sprint.id, [planned.id])
     const archived = await make('Old')
     await prisma.task.update({ where: { id: archived.id }, data: { archived: true } })
-    const epic = await make('Launch pages', { typeId: builtIn.EPIC })
 
-    const read = await readSprintPlanning(p.id)
-    expect(read.tasks.map(t => t.title)).toEqual(['Idea', 'Committed'])
+    const read = await readSprintPlanning(p.id, readerOf())
+    expect(read.tasks.map(t => t.title)).toEqual(['Idea', 'Launch pages', 'Committed'])
     expect(read.tasks[0]).toMatchObject({ id: idea.id, state: 'BACKLOG' })
-    expect(read.epics).toEqual([{ id: epic.id, key: `${p.key}-${epic.number}`, title: 'Launch pages' }])
+    expect(read.tasks.map(t => t.parent?.name ?? null)).toEqual([null, null, 'Launch pages'])
   })
 })
 
 describe('a sprint summary', () => {
-  it("names every agent of the project in its load, 0 included, and its epics by title", async () => {
-    const { project: p, builtIn, make } = await setUp()
+  it("names every agent of the project in its load, 0 included, and its tasks' parents by name", async () => {
+    const { person, project: p, builtIn, make } = await setUp()
+    await joinProjectAs(p.id, person.id)
     const writer = await createAgent({ name: 'Writer' })
     const designer = await createAgent({ name: 'Designer' })
     await prisma.projectAgent.create({ data: { projectId: p.id, agentId: writer.id, createdAt: day('2026-11-01') } })
     await prisma.projectAgent.create({ data: { projectId: p.id, agentId: designer.id, createdAt: day('2026-11-02') } })
     const sprint = await startSprints(p.id, { startDate: day('2026-11-02'), days: 14 })
     const epic = await make('Launch pages', { typeId: builtIn.EPIC })
-    const a = await make('Pricing copy', { epicId: epic.id })
+    const a = await make('Pricing copy', { parentId: epic.id })
     await prisma.task.update({ where: { id: a.id }, data: { assignedAgentId: writer.id } })
     await planIntoSprint(sprint.id, [a.id])
 
-    const read = await readProjectSprints(p.id, day('2026-11-05'))
+    const read = await readProjectSprints(p.id, readerOf(person.id), day('2026-11-05'))
     expect(read.current?.load).toEqual([
       { agentId: writer.id, name: 'Writer', count: 1 },
       { agentId: designer.id, name: 'Designer', count: 0 },
     ])
-    expect(read.current?.epics).toEqual([{ epicId: epic.id, key: `${p.key}-${epic.number}`, title: 'Launch pages', count: 1 }])
+    expect(read.current?.parents).toEqual([{ parent: { id: epic.id, key: `${p.key}-${epic.number}`, name: 'Launch pages', date: null }, count: 1 }])
   })
 })

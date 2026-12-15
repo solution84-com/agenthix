@@ -35,14 +35,16 @@ import type { Agent } from '@prisma/client'
 import { Logger } from '../server/utils/logger'
 import { SiteUnreachableError } from '../storage/workspaceStore'
 import * as dispatchService from './dispatchService'
-import { DISPATCH_DECLINED_REASON, HELD_FOR_RECONNECT_REASON, RunPersonLostAccessError } from './taskExecutionReasons'
+import {
+  DISPATCH_DECLINED_REASON, HELD_FOR_RECONNECT_REASON, REWORDED_REASON, REWORDED_START_NOTE, RunPersonLostAccessError, TaskRewordedError,
+} from './taskExecutionReasons'
 import { OnBehalfOfLostAccessError, LOST_ACCESS_REASON } from '../projects/taskOnBehalfOf'
 import { registerTaskStatusListener } from './taskStatusListener'
 import { registerTaskSessionApprovalListener } from './taskSessionApproval'
 import { failTasksForRevokedSite } from './revokedSiteSweep'
 import { tasksRunOnSite } from '../projects/personalProject'
 import { registerActiveRunTracker } from '../sites/activeRunTracker'
-import { claimNext, claimTask } from './taskSlotClaim'
+import { claimNext, claimTask, tellHeldUnread } from './taskSlotClaim'
 import { explicitStarterOf, type ExplicitStarter } from './agentLineOrder'
 import * as siteRuntimeStore from '../sessions/siteRuntimeStore'
 import { markTaskNotificationsHandled } from '../notifications/handled'
@@ -114,6 +116,10 @@ export class TaskRunner {
       logger.info(`TaskRunner: task ${taskId} has no run pending — skipping (already started, or withdrawn)`)
       return { outcome: 'skipped' }
     }
+    if (claim === 'held') {
+      logger.info(`TaskRunner: task ${taskId} was reworded by someone who can't see the work — held until a member reads it`)
+      return { outcome: 'failed', reason: REWORDED_START_NOTE }
+    }
     if (claim === 'waiting') {
       logger.info(`TaskRunner: agent ${agent.handle} already running a task in project ${task.projectId} — task ${taskId} goes next`)
       return { outcome: 'waiting' }
@@ -170,6 +176,13 @@ export class TaskRunner {
         await this.settleClaim(taskId, 'RUN_BLOCKED', LOST_ACCESS_REASON)
         await this.triggerNext(agent, await this.getProjectId(taskId))
         return { outcome: 'failed', reason: LOST_ACCESS_REASON }
+      }
+      if (err instanceof TaskRewordedError) {
+        logger.info(`TaskRunner: task ${taskId} was reworded as it started — held until a member reads it`)
+        await this.settleClaim(taskId, 'RUN_BLOCKED', REWORDED_REASON)
+        await tellHeldUnread(taskId)
+        await this.triggerNext(agent, await this.getProjectId(taskId))
+        return { outcome: 'failed', reason: REWORDED_START_NOTE }
       }
       if (err instanceof RunPersonLostAccessError) {
         logger.warn(`TaskRunner: the person who started task ${taskId} has lost access to its project — not run`)

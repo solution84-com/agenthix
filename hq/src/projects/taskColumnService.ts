@@ -13,16 +13,12 @@ import { recordActivity } from '../server/dashboard/activity'
 import { triggerSnapshotPush } from '../server/dashboard/debouncedPush'
 import { notifyBoardsOfTasks } from './boardNotify'
 import { withdrawPendingRun } from './taskRunMoves'
-import { isEpicTask, TASK_KIND_INCLUDE } from './taskWire'
+import { TASK_KIND_INCLUDE } from './taskWire'
 import { recordTaskActivity, type TaskActor } from './taskActivity'
 import { ensureBuiltInTaskTypes } from './taskTypes'
 import {
-  columnWithType, landingColumn, lockProjectOrder, placeData, rankForMove, RUNNING_TASK_NOT_EPIC, typeWithColumns, type OrderPlace,
+  columnWithType, landingColumn, lockProjectOrder, placeData, rankForMove, typeWithColumns, type OrderPlace,
 } from './taskPlace'
-
-export const EPIC_IN_EPIC = 'An epic cannot belong to an epic: take it out of its epic first. Nothing was changed.'
-export const EPIC_WITH_TASKS =
-  'This epic has tasks: move them out of it before it becomes another type. Nothing was changed.'
 
 export type TaskMove = OrderPlace & {
   /** One of the task's type's columns, or of `typeId`'s when that is given too. */
@@ -41,24 +37,20 @@ export async function moveTask(taskId: string, move: TaskMove, actor: TaskActor 
   const outcome = await prisma.$transaction(async (tx) => {
     const task = await tx.task.findUnique({
       where: { id: taskId },
-      select: { id: true, projectId: true, number: true, typeId: true, columnId: true, state: true, doneAt: true, epicId: true, type: { select: { kind: true } }, runState: true, _count: { select: { epicTasks: true } } },
+      select: { id: true, projectId: true, number: true, typeId: true, columnId: true, state: true, doneAt: true },
     })
     if (!task) throw new HttpError(404, 'Task not found')
     await lockProjectOrder(tx, task.projectId)
 
-    const wasEpic = task.type?.kind === 'EPIC'
     const typeId = move.typeId ?? task.typeId ?? builtIn!.TASK
     const type = await typeWithColumns(tx, typeId)
     if (!type || type.projectId !== task.projectId) throw new HttpError(400, "That task type is not one of this project's. Nothing was changed.")
     if (type.archivedAt && type.id !== task.typeId) throw new HttpError(400, 'That task type is archived: bring it back first. Nothing was changed.')
-    if (type.kind === 'EPIC' && task.epicId) throw new HttpError(400, EPIC_IN_EPIC)
-    if (type.kind !== 'EPIC' && wasEpic && task._count.epicTasks > 0) throw new HttpError(400, EPIC_WITH_TASKS)
-    if (type.kind === 'EPIC' && !wasEpic && task.runState === 'RUN_ACTIVE') throw new HttpError(409, RUNNING_TASK_NOT_EPIC)
 
     let column = type.columns.find(c => c.id === task.columnId)
     if (move.columnId) {
       const named = await columnWithType(tx, move.columnId)
-      if (!named || named.typeId !== type.id) throw new HttpError(400, "That column is not one of this task type's columns. Nothing was changed.")
+      if (!named || named.typeId !== type.id) throw new HttpError(400, "That status is not one of this task type's. Nothing was changed.")
       column = named
     } else if (move.state || !column) {
       column = landingColumn(type.columns, move.state ?? task.state)
@@ -68,7 +60,7 @@ export async function moveTask(taskId: string, move: TaskMove, actor: TaskActor 
     const rank = reorders ? await rankForMove(tx, task.projectId, task.id, move) : undefined
     const updated = await tx.task.update({
       where: { id: task.id },
-      data: { ...placeData(column, type.kind, task), ...(rank ? { rank } : {}) },
+      data: { ...placeData(column, task), ...(rank ? { rank } : {}) },
       include: TASK_KIND_INCLUDE,
     })
     return { before: task, updated }
@@ -79,8 +71,7 @@ export async function moveTask(taskId: string, move: TaskMove, actor: TaskActor 
   if (moved) {
     await recordTaskActivity({ taskId, kind: 'MOVED', actor, detail: { fromColumnId: before.columnId, toColumnId: updated.columnId } })
   }
-  // An epic is never run, Done work is decided, and Backlog is not committed to: each leaves its agent's line.
-  if (isEpicTask(updated) && !isEpicTask(before)) await withdrawPendingRun(taskId)
+  // Done work is decided, and Backlog is not committed to: each leaves its agent's line.
   if (updated.state === 'BACKLOG' && before.state !== 'BACKLOG') await withdrawPendingRun(taskId)
   if (updated.state === 'DONE' && before.state !== 'DONE') {
     await withdrawPendingRun(taskId)

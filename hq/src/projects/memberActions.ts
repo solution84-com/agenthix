@@ -1,9 +1,9 @@
 /**
  * A project's members are people (ADR-0062), and the member list is everyone
- * who reads it (adr-0099); its Viewers read and change nothing (adr-0102). Its admins change its people, and so do the
+ * who reads it (adr-0099); its Viewers see its tasks and have none of its work (adr-0231). Its admins change its people, and so do the
  * organisation's admins in any project they can see (`mayManageProjectPeople`).
- * Anyone in the organisation may join an open project in one step, and anyone
- * may leave one, unless they are its last admin.
+ * Nobody joins a project by themselves (adr-0232). Anyone may leave one, unless
+ * they are its last admin.
  *
  * Setting the access level is the project admin's alone: it decides who can see
  * the project, and an org admin opening a private one quietly is exactly what
@@ -15,30 +15,27 @@
  * stops being a member in their own right stays, with the team's role.
  */
 import { HttpError, prisma } from 'wasp/server'
-import { MEMBERSHIP_METHODS, type ProjectAccessLevel } from '@agenthix/core'
-import { isOpenTo, OPEN_TO_SELECT } from './openTo'
-import { accessLevelForCaller } from '../server/clientScope'
-import { isOrgAdmin, mayManageProjectPeople, requireMayManageProjectPeople, requireProjectAdmin, type ProjectRole } from './membership'
-import { heldInstructionRows, deliverHeldInstructionsTo } from '../sites/heldInstructions'
+import type { ProjectAccessLevel } from '@agenthix/core'
+import { isOrgAdmin, isProjectVisibleTo, mayManageProjectPeople, requireMayManageProjectPeople, requireProjectAdmin, type ProjectRole } from './membership'
 import { sitesForMemberInProject } from '../sites/membershipEnding'
 import { refuseOnPersonalProject } from './personalProject'
 import { isActivePerson } from '../server/identity/people'
 import { parseOpenTasksDestination, type OpenTasksDestination } from './openTasksDestination'
 import { checkOpenTasksDestination, handOverOpenTasks } from './openTaskHandover'
-import { writePerson } from '../org/teams/writeThrough'
-import { personRow } from '../org/teams/teamRoles'
-import { closeProjectConversations, declineWaitingInProject } from '../conversations/closing'
-import { appTickets } from '../relays'
+import type { Prisma } from '@prisma/client'
+import { lockPeopleOf, writePerson } from '../org/teams/writeThrough'
+import { refuseRaisingOneself } from './ownRole'
+import { personRow, PROJECT_ROLES } from '../org/teams/teamRoles'
+import { afterWorkEnded, endWorkIn, losesTheWork, type WorkEnding } from './lossOfWork'
 import { leaveRoomsNoLongerAllowed } from '../server/roomAccess'
 import { partsMayHaveChanged } from '../server/partsChanged'
 import { requireId } from './requireId'
 import { refuseWhenClosed } from './closedProject'
 
-const PROJECT_ROLES: readonly string[] = ['ADMIN', 'MEMBER', 'VIEWER'] satisfies ProjectRole[]
 const ACCESS_LEVELS: readonly string[] = ['OPEN', 'SPACE', 'PRIVATE'] satisfies readonly ProjectAccessLevel[]
 
 function requireProjectRole(role: unknown): void {
-  if (typeof role !== 'string' || !PROJECT_ROLES.includes(role)) throw new HttpError(400, 'A role is ADMIN, MEMBER or VIEWER')
+  if (typeof role !== 'string' || !(PROJECT_ROLES as readonly string[]).includes(role)) throw new HttpError(400, 'A role is ADMIN, MEMBER, PLANNER or VIEWER')
 }
 
 type Ctx = { user?: { id: string } | null }
@@ -49,6 +46,7 @@ type Ctx = { user?: { id: string } | null }
  * leaving and demotion, and in settings/leaving.ts for removal from the org.
  */
 async function assertNotTheLastAdmin(projectId: string, userId: string, act: string, roleAfter: ProjectRole | null = null): Promise<void> {
+  // Said early, before anything else is asked; what holds is `keepAnAdmin`, inside the change.
   const row = await prisma.projectMember.findUnique({
     where: { projectId_userId: { projectId, userId } },
     select: { role: true },
@@ -58,9 +56,15 @@ async function assertNotTheLastAdmin(projectId: string, userId: string, act: str
   if (!row) throw new HttpError(404, 'That person is not a member of this project')
   if (row.role !== 'ADMIN' || roleAfter === 'ADMIN') return
   const admins = await prisma.projectMember.count({ where: { projectId, role: 'ADMIN' } })
-  if (admins <= 1) {
-    throw new HttpError(400, `${act} would leave this project without an admin. Appoint another admin first.`)
-  }
+  if (admins <= 1) throw new HttpError(400, noAdminLeft(act))
+}
+
+const noAdminLeft = (act: string) => `${act} would leave this project without an admin. Appoint another admin first.`
+
+/** The same inside the change, with the project's people held: of two admins leaving at once, the second is refused. */
+async function keepAnAdmin(tx: Prisma.TransactionClient, projectId: string, before: ProjectRole | null, act: string): Promise<void> {
+  if (before !== 'ADMIN') return
+  if ((await tx.projectMember.count({ where: { projectId, role: 'ADMIN' } })) === 0) throw new HttpError(400, noAdminLeft(act))
 }
 
 /** Their membership row as it stands, and the roles their teams here give them. */
@@ -116,9 +120,11 @@ export const addProjectMember = async (
   // existing admin past the last-admin check that setProjectMemberRole applies
   // to that very write. Changing a role is its job. Someone here only through a
   // team becomes a member in their own right too, keeping the higher role.
+  const actorId = context.user.id
   await prisma.$transaction(async (tx) => {
+    await lockPeopleOf(tx, [projectId])
     const row = await tx.projectMember.findUnique({ where: { projectId_userId: { projectId, userId } }, select: { direct: true } })
-    if (!row?.direct) await writePerson(tx, projectId, userId, role)
+    if (!row?.direct) refuseRaisingOneself(await writePerson(tx, projectId, userId, role), actorId)
   })
   partsMayHaveChanged([userId])
   return prisma.projectMember.findUniqueOrThrow({ where: { projectId_userId: { projectId, userId } } })
@@ -140,53 +146,55 @@ export const setProjectMemberRole = async (
   const after = personRow(role, teamRoles)!.role
   // Promoting can never orphan a project; only demoting can.
   await assertNotTheLastAdmin(projectId, userId, 'Demoting this person', after)
-  const updated = await prisma.$transaction(async (tx) => {
-    await writePerson(tx, projectId, userId, role)
-    return tx.projectMember.findUniqueOrThrow({ where: { projectId_userId: { projectId, userId } } })
+  await changeOwnRole(projectId, userId, role, context.user.id, 'Demoting this person')
+  return prisma.projectMember.findUniqueOrThrow({ where: { projectId_userId: { projectId, userId } } })
+}
+
+/**
+ * Writes someone's role in their own right, or null to leave them here only through their teams. One who no longer
+ * works here, a Viewer or a Planner now, loses what someone removed loses (`lossOfWork.ts`): nothing is done on their
+ * behalf (adr-0102), so their open tasks here wait for someone else, and a run in progress finishes.
+ */
+async function changeOwnRole(projectId: string, userId: string, role: ProjectRole | null, actorId: string, act: string): Promise<void> {
+  const ending: WorkEnding[] = [{ userId, siteIds: await sitesForMemberInProject(projectId, userId) }]
+  const lost = await prisma.$transaction(async tx => {
+    const change = await writePerson(tx, projectId, userId, role)
+    refuseRaisingOneself(change, actorId)
+    const { before, after } = change
+    await keepAnAdmin(tx, projectId, before, act)
+    const loses = losesTheWork(before, after)
+    if (loses) await endWorkIn(tx, projectId, ending)
+    return loses
   })
-  // A Viewer has no work done on their behalf (adr-0102): their open tasks here
-  // wait for someone else, as when they leave, and a run in progress finishes.
-  if (updated.role === 'VIEWER' && row.role !== 'VIEWER') {
-    await handOverOpenTasks({ projectId, fromUserId: userId, destination: { kind: 'wait' }, actorId: context.user.id })
+  if (lost) {
+    void afterWorkEnded(projectId, ending)
+    await handOverOpenTasks({ projectId, fromUserId: userId, destination: { kind: 'wait' }, actorId })
+  } else {
+    void leaveRoomsNoLongerAllowed([userId])
   }
-  // A Viewer reads the project's rooms still, but voice of theirs here ends.
-  void leaveRoomsNoLongerAllowed([userId])
-  return updated
 }
 
 /**
  * Ends someone's membership in their own right while a team keeps them here:
  * they stay with the team's role, so nothing of their work moves, unless that
- * role is Viewer.
+ * role is Viewer or Planner.
  */
-async function stayThroughTeams(projectId: string, userId: string, actorId: string, roleBefore: ProjectRole) {
-  const changed = await prisma.$transaction(tx => writePerson(tx, projectId, userId, null))
-  if (changed.after === 'VIEWER' && roleBefore !== 'VIEWER') {
-    await handOverOpenTasks({ projectId, fromUserId: userId, destination: { kind: 'wait' }, actorId })
-  }
-  void leaveRoomsNoLongerAllowed([userId])
+async function stayThroughTeams(projectId: string, userId: string, actorId: string, act: string) {
+  await changeOwnRole(projectId, userId, null, actorId, act)
   return prisma.projectMember.findUniqueOrThrow({ where: { projectId_userId: { projectId, userId } } })
 }
 
-/** Ends one person's membership: the row, a held instruction for each site holding their home there, and their conversations there. */
-async function endMembership(projectId: string, userId: string) {
-  const siteIds = await sitesForMemberInProject(projectId, userId)
+/** Ends one person's membership: the row, and all that ends with their work there (`lossOfWork.ts`). */
+async function endMembership(projectId: string, userId: string, act: string) {
+  const ending: WorkEnding[] = [{ userId, siteIds: await sitesForMemberInProject(projectId, userId) }]
   const removed = await prisma.$transaction(async tx => {
+    await lockPeopleOf(tx, [projectId])
     const row = await tx.projectMember.delete({ where: { projectId_userId: { projectId, userId } } })
-    await tx.heldSiteInstruction.createMany({
-      data: heldInstructionRows(siteIds, { method: MEMBERSHIP_METHODS.memberLeftProject, params: { userId, projectId } }),
-    })
-    await closeProjectConversations(tx, projectId, 'LEFT_PROJECT', [userId])
+    await keepAnAdmin(tx, projectId, row.role, act)
+    await endWorkIn(tx, projectId, ending)
     return row
   })
-  // Not awaited: the removal has committed, and a site that is slow or down
-  // gets the held instruction when it next connects.
-  void deliverHeldInstructionsTo(siteIds)
-  void declineWaitingInProject(projectId)
-  // Their open live apps end at every relay at once (live preview spec section 6); a new stream is refused anyway.
-  appTickets.revoke({ person: userId })
-  // Their open screens leave the project's rooms: its tasks, boards, sessions and conversations.
-  void leaveRoomsNoLongerAllowed([userId])
+  void afterWorkEnded(projectId, ending)
   return removed
 }
 
@@ -214,29 +222,22 @@ export const removeProjectMember = async (
   refuseOnlyThroughTeams(row, teamNames, 'Removing this person')
   const staysAs = personRow(null, teamRoles)?.role ?? null
   await assertNotTheLastAdmin(projectId, userId, 'Removing this person', staysAs)
-  if (staysAs !== null) return stayThroughTeams(projectId, userId, context.user.id, row!.role)
+  if (staysAs !== null) return stayThroughTeams(projectId, userId, context.user.id, 'Removing this person')
   await checkOpenTasksDestination(projectId, userId, destination)
-  const removed = await endMembership(projectId, userId)
+  const removed = await endMembership(projectId, userId, 'Removing this person')
   await handOverOpenTasks({ projectId, fromUserId: userId, destination, actorId: context.user.id })
   return removed
 }
 
-/** Anyone a project is open to (`openTo.ts`) joins it in one step, as a Member (adr-0099). */
+/**
+ * Nobody joins a project by themselves (adr-0232): its work comes only from being added. Kept, refusing, for a page
+ * loaded before the upgrade. A project they can't see answers as a missing one.
+ */
 export const joinProject = async ({ projectId }: { projectId: string }, context: Ctx): Promise<{ ok: true }> => {
   if (!context.user) throw new HttpError(401, 'Not authenticated')
   requireId(projectId, 'project')
-  const project = await prisma.project.findUnique({ where: { id: projectId }, select: OPEN_TO_SELECT })
-  // A project not open to them answers as a missing one: not seeing it is what being private means.
-  if (!project || !(await isOpenTo(project, context.user.id))) throw new HttpError(404, 'Project not found')
-  if (!(await isActivePerson(context.user.id))) throw new HttpError(403, 'Joining a project requires being in the organisation')
-  await refuseWhenClosed(projectId, 'Joining this project')
-  const userId = context.user.id
-  await prisma.$transaction(async (tx) => {
-    const row = await tx.projectMember.findUnique({ where: { projectId_userId: { projectId, userId } }, select: { direct: true } })
-    if (!row?.direct) await writePerson(tx, projectId, userId, 'MEMBER')
-  })
-  partsMayHaveChanged([userId])
-  return { ok: true }
+  if (!(await isProjectVisibleTo(projectId, context.user.id))) throw new HttpError(404, 'Project not found')
+  throw new HttpError(403, 'Nobody joins a project by themselves; ask one of its admins to add you. Nothing was changed.')
 }
 
 /**
@@ -252,19 +253,20 @@ export const leaveProject = async ({ projectId }: { projectId: string }, context
   const staysAs = personRow(null, teamRoles)?.role ?? null
   await assertNotTheLastAdmin(projectId, userId, 'Leaving', staysAs)
   if (staysAs !== null) {
-    await stayThroughTeams(projectId, userId, userId, row!.role)
+    await stayThroughTeams(projectId, userId, userId, 'Leaving')
     return { ok: true }
   }
-  await endMembership(projectId, userId)
+  await endMembership(projectId, userId, 'Leaving')
   await handOverOpenTasks({ projectId, fromUserId: userId, destination: { kind: 'wait' }, actorId: userId })
   return { ok: true }
 }
 
 /**
  * Who may act is the member list whether the project is open or private
- * (adr-0099), so changing the access level changes only who may see and join
- * it, and ends nobody's access. Open to the space (`SPACE`) reaches its space's
- * members only (`openTo.ts`); a personal project has no choice.
+ * (adr-0099), so changing the access level changes only who else sees its
+ * tasks (adr-0232): made narrower, those it no longer reaches lose them at
+ * once. Open to the space (`SPACE`) reaches its space's members only
+ * (`openTo.ts`); a personal project has no choice.
  */
 export const setProjectAccessLevel = async (
   { projectId, accessLevel }: { projectId: string; accessLevel: ProjectAccessLevel },
@@ -275,5 +277,7 @@ export const setProjectAccessLevel = async (
   await requireProjectAdmin(projectId, context.user.id, "Changing this project's access level")
   await refuseOnPersonalProject(projectId, 'Changing the access level')
   const updated = await prisma.project.update({ where: { id: projectId }, data: { accessLevel } })
-  return { ...updated, accessLevel: accessLevelForCaller(updated.accessLevel) }
+  // Whoever it no longer reaches is nobody on a list here, so every open screen is checked.
+  void leaveRoomsNoLongerAllowed()
+  return updated
 }

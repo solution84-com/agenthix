@@ -1,5 +1,5 @@
 /**
- * A task's place on its page (D10, D12, D14): the choices its header's Type and Column chips offer, and the tasks
+ * A task's place on its page (D10, D12, D14): the choices its header's Type and Status chips offer, and the tasks
  * Move to top and Move to bottom place it beside. Pure, so the rules are tested without a server.
  */
 import { TASK_STATE_LABELS, defaultColumnFor, type TaskState, type TaskTypeView, type TypeColumnFields } from '@agenthix/core'
@@ -8,51 +8,31 @@ import { TASK_STATE_LABELS, defaultColumnFor, type TaskState, type TaskTypeView,
 export interface PlaceChoice {
   id: string
   label: string
-  /** A type's icon, drawn before its name. */
-  icon?: string
-  /** A line under the label: where the task lands, or what becomes of its agent. */
+  /** A line under the label: where the task lands. */
   hint?: string
   /** Known in advance not to work: the row is greyed, and this says why. */
   disabledWhy?: string
   current: boolean
 }
 
-export const EPIC_HAS_RUNS = 'It has runs; an epic is never run'
-export const EPIC_IN_AN_EPIC = 'It is filed under an epic; an epic belongs to none'
-export const EPIC_HAS_TASKS = 'Tasks are filed under it; move them out first'
-
 /** What the Type menu needs of the task. */
 export interface TypeChoiceTask {
   typeId: string | null
   state: TaskState
-  isEpic: boolean
-  hasRuns: boolean
-  inAnEpic: boolean
-  hasEpicTasks: boolean
-  agentName: string | null
 }
 
 /**
  * The project's types, open ones only, the task's own kept where it is archived. Changing the type keeps the state,
- * so a type whose landing column is not named for the state says where the task lands. Epic is greyed on a task that
- * has runs or sits in an epic; an epic with tasks under it cannot become another type.
+ * so a type whose landing column is not named for the state says where the task lands.
  */
 export function typeChoices(types: readonly TaskTypeView[], task: TypeChoiceTask): PlaceChoice[] {
   return types
     .filter(t => !t.archivedAt || t.id === task.typeId)
     .map(t => {
       const current = t.id === task.typeId
-      const epic = t.kind === 'EPIC'
       const landing = defaultColumnFor(t.columns, task.state)
       const lands = !current && landing && landing.name !== TASK_STATE_LABELS[task.state] ? `lands on ${landing.name}` : undefined
-      let disabledWhy: string | undefined
-      if (!current && epic && task.hasRuns) disabledWhy = EPIC_HAS_RUNS
-      else if (!current && epic && task.inAnEpic) disabledWhy = EPIC_IN_AN_EPIC
-      else if (!current && !epic && task.isEpic && task.hasEpicTasks) disabledWhy = EPIC_HAS_TASKS
-      const hint = disabledWhy ?? (!current && epic
-        ? (task.agentName ? `${task.agentName} stays, to manage it; an epic never runs` : 'An epic is never run')
-        : lands)
-      return { id: t.id, label: t.name, icon: t.icon, hint, disabledWhy, current }
+      return { id: t.id, label: t.name, hint: lands, current }
     })
 }
 

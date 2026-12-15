@@ -33,7 +33,7 @@ export const getCommentSendWhere = async (args: GetCommentSendWhereArgs, context
     place = (await prisma.conversationChannel.findFirst({ where: { id: channelId, conversationId: ref.id }, select: { place: true } }))?.place ?? null
   }
   const parsed = place ? parsePlace(place) : null
-  if (!place || !parsed) return channelId === null ? { kind: 'main' } : { kind: 'refused', why: 'That part of the conversation was not found.' }
+  if (!place || !parsed || parsed.kind === 'tasks') return channelId === null ? { kind: 'main' } : { kind: 'refused', why: 'That part of the conversation was not found.' }
   if (parsed.kind === 'person') return { kind: 'private', open: channelId !== null }
   const project = await prisma.project.findUnique({ where: { id: parsed.id }, select: { name: true } })
   return { kind: 'place', place, name: project?.name ?? 'its project', open: channelId !== null }

@@ -84,7 +84,7 @@ export const addComment = async (args: AddCommentArgs, context: Ctx): Promise<Co
 async function requireOwnUnsent(commentId: string, userId: string) {
   const { row, mayPost } = await commentFor(commentId, userId)
   if (row.byId !== userId) throw new HttpError(403, `Only its author can change a comment. ${NOTHING}`)
-  // As for posting: a Viewer, or anyone in a closed project, changes nothing there.
+  // As for posting: anyone in a closed project changes nothing there.
   requirePosting(mayPost)
   return row
 }

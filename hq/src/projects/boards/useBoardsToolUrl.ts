@@ -24,7 +24,7 @@ function overridesOf(params: URLSearchParams): ViewOverrides {
 
 /**
  * Where the Boards tool is, read from the address: `?tool=boards&board=state`, a saved board's id, or `new`; the view
- * changed on screen and not saved (`bcols`, `bsprint`, `bepic`, `bagent`, `btype`); and a task opened from it (`btask`).
+ * changed on screen and not saved (`bcols`, `bsprint`, `bparent`, `bagent`, `btype`); and a task opened from it (`btask`).
  * Leaving an unsaved view asks nothing: it lives only in the address.
  */
 export function screenOf(params: URLSearchParams): BoardsScreen {

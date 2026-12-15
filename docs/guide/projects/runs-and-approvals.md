@@ -26,7 +26,7 @@ A request is the same card wherever you answer it, on the task, in its session a
 - **Approve** lets the work go on with the access it asked for, for this run only.
 - **Deny** refuses it. On the task, in its session and in a conversation you can give a reason, which the agent reads.
 
-Once it is answered the buttons go and the card says the outcome in place, such as *You approved it · 06:31 PM*. A request you denied on the task leaves *Request denied — run again to retry*. In a conversation the card is where the request was asked, with a line above the message box until it is answered, as in [Your first conversation](../getting-started/first-conversation.md#when-an-agent-asks-to-do-something). On a task, and in a task's conversation, anyone who works in the project, as a member or administrator, can answer; a viewer sees the request but can't. In a conversation, only the person whose work it is can answer; others may stop that work in a part they read, but never answer for them.
+Once it is answered the buttons go and the card says the outcome in place, such as *You approved it · 06:31 PM*. A request you denied on the task leaves *Request denied — run again to retry*. In a conversation the card is where the request was asked, with a line above the message box until it is answered, as in [Your first conversation](../getting-started/first-conversation.md#when-an-agent-asks-to-do-something). On a task, and in a task's conversation, anyone who works in the project, as a member or administrator, can answer; a Viewer and a Planner don't see the request. In a conversation, only the person whose work it is can answer; others may stop that work in a part they read, but never answer for them.
 
 ## Steer a run
 

@@ -1,16 +1,16 @@
 ---
 name: User Stories — hq
 description: Business-level requirements for Agenthix's hq web app and the Execution Site machine owner (projects, tasks, boards, agents, sessions, skills, products, org, people and roles, model access, integrations, machines). Written for business readers.
-updated: 2026-11-29
+updated: 2026-12-14
 verified: 2026-06-19
-next-us: US-530
+next-us: US-544
 ---
 
 # User Stories — `hq/`
 
 > Business-level requirements for hq's users, and for the person who owns an Execution Site machine (stories US-182 to US-185).
 > Audience: business readers — no implementation detail.
-> This file was named `site.md` until 2026-09-26. The baseline is the 2026-06-19 story review; the stories from US-162 upward and the criteria added on 2026-09-26 come from the user-journey catch-up mapped in [`../coverage.md`](../coverage.md). `verified` is the date the accuracy pass last ran against the whole code; the 2026-09-26 catch-up checked only what it touched. The stories from US-199 upward, and the criteria changed on 2026-10-07, were written from the finished code at the close of the unit that made hq conversation-first; the stories from US-220 upward, and the criteria changed on 2026-10-12, at the close of the unit *Agenthix is usable — every screen reviewed*; the stories from US-329 upward, and the criteria changed on 2026-10-18, at the close of the unit *the desktop shell*; the stories from US-355 upward (US-356 is in [`host.md`](host.md)), and the criteria changed on 2026-10-23, at the close of the unit *models from one place*; the stories from US-383 upward, and the criteria changed on 2026-10-26, at the close of the unit *agent knowledge*; the stories from US-390 upward (US-396 is in [`console.md`](console.md), US-397 in [`cross-cutting.md`](cross-cutting.md)), on 2026-10-27, at the close of the unit *seeing the agents' work*. The stories from US-398 upward, on 2026-10-28, at the close of the unit *skills and the asset layer*. The stories from US-410 upward (US-422 is in [`console.md`](console.md), US-423 in [`host.md`](host.md)), on 2026-11-02, at the close of the unit *live preview*. The stories from US-430 upward, and the criteria changed on 2026-11-08, at the close of the unit *tasks, runs, boards and routines*. The stories from US-456 upward (US-456 and US-457 are in [`cross-cutting.md`](cross-cutting.md)), and the criteria changed on 2026-11-11, at the close of the unit *a softer, more polished design system*. The stories from US-468 upward (US-477 is in [`host.md`](host.md), US-478 in [`cross-cutting.md`](cross-cutting.md)), on 2026-11-12, at the close of the unit *a live demo of hq*. The stories from US-479 upward, and US-055 as rewritten, on 2026-11-12, at the close of the unit *generated avatars and covers*. The stories from US-486 upward (US-490 is in [`cross-cutting.md`](cross-cutting.md)), and the criteria changed on 2026-11-14, at the close of the unit *0.1.0-alpha.4*. The stories from US-491 upward (US-494 is in [`cross-cutting.md`](cross-cutting.md)), and the criteria changed on 2026-11-14, at the close of the unit *what agents can do*. The stories from US-512 upward, and the criteria changed on 2026-12-04, at the close of the unit *spaces*. The stories from US-521 upward, and the criteria changed on 2026-12-05, at the close of the unit *navigation*.
+> This file was named `site.md` until 2026-09-26. The baseline is the 2026-06-19 story review; the stories from US-162 upward and the criteria added on 2026-09-26 come from the user-journey catch-up mapped in [`../coverage.md`](../coverage.md). `verified` is the date the accuracy pass last ran against the whole code; the 2026-09-26 catch-up checked only what it touched. The stories from US-199 upward, and the criteria changed on 2026-10-07, were written from the finished code at the close of the unit that made hq conversation-first; the stories from US-220 upward, and the criteria changed on 2026-10-12, at the close of the unit *Agenthix is usable — every screen reviewed*; the stories from US-329 upward, and the criteria changed on 2026-10-18, at the close of the unit *the desktop shell*; the stories from US-355 upward (US-356 is in [`host.md`](host.md)), and the criteria changed on 2026-10-23, at the close of the unit *models from one place*; the stories from US-383 upward, and the criteria changed on 2026-10-26, at the close of the unit *agent knowledge*; the stories from US-390 upward (US-396 is in [`console.md`](console.md), US-397 in [`cross-cutting.md`](cross-cutting.md)), on 2026-10-27, at the close of the unit *seeing the agents' work*. The stories from US-398 upward, on 2026-10-28, at the close of the unit *skills and the asset layer*. The stories from US-410 upward (US-422 is in [`console.md`](console.md), US-423 in [`host.md`](host.md)), on 2026-11-02, at the close of the unit *live preview*. The stories from US-430 upward, and the criteria changed on 2026-11-08, at the close of the unit *tasks, runs, boards and routines*. The stories from US-456 upward (US-456 and US-457 are in [`cross-cutting.md`](cross-cutting.md)), and the criteria changed on 2026-11-11, at the close of the unit *a softer, more polished design system*. The stories from US-468 upward (US-477 is in [`host.md`](host.md), US-478 in [`cross-cutting.md`](cross-cutting.md)), on 2026-11-12, at the close of the unit *a live demo of hq*. The stories from US-479 upward, and US-055 as rewritten, on 2026-11-12, at the close of the unit *generated avatars and covers*. The stories from US-486 upward (US-490 is in [`cross-cutting.md`](cross-cutting.md)), and the criteria changed on 2026-11-14, at the close of the unit *0.1.0-alpha.4*. The stories from US-491 upward (US-494 is in [`cross-cutting.md`](cross-cutting.md)), and the criteria changed on 2026-11-14, at the close of the unit *what agents can do*. The stories from US-512 upward, and the criteria changed on 2026-12-04, at the close of the unit *spaces*. The stories from US-521 upward, and the criteria changed on 2026-12-05, at the close of the unit *navigation*. The stories from US-530 upward, and the criteria changed on 2026-12-14, at the close of the unit *planning across projects*.
 > A retired story or criterion keeps its number; nothing is renumbered. Which scenarios fulfil each criterion is recorded on the scenarios ([`../scenarios/hq.md`](../scenarios/hq.md), [`../scenarios/site.md`](../scenarios/site.md)), never here.
 
 ---
@@ -587,7 +587,7 @@ As a member, I want to comment on a task, so that I can collaborate with others 
 
 **Acceptance criteria:**
 - AC-049a: my comment is recorded against the task and attributed to me.
-- AC-049b: the comment appears live to other viewers of the task.
+- AC-049b: the comment appears live to everyone on the task's page, whoever sees the project's tasks may comment, and a run never comments (US-540).
 
 ---
 
@@ -1912,7 +1912,7 @@ As a project's Viewer, I want to read what the agents did there, and be unable t
 **Acceptance criteria:**
 - AC-169a: I cannot start a run in the project by any route, and I am told I am its Viewer and whom to ask.
 - AC-169b: I cannot cause work there indirectly — putting a task in an agent's line, a start time, a routine, a workflow, a repository secret.
-- AC-169c: I cannot stop, rename, delete or reconfigure a run, session, transcript, board, task or workspace of the project, nor comment or approve.
+- AC-169c: I cannot stop, rename, delete or reconfigure a run, session, transcript, board, task or workspace of the project, nor approve; a Viewer comments on tasks, and what they cannot change is refused telling them which role it takes.
 
 ---
 
@@ -1946,7 +1946,7 @@ As a project admin, I want to decide who is in my project and whether it is open
 - AC-172a: I decide members, their roles, the access setting, the agents and the repository; an org admin can add people, appoint an admin, file the project and delete it in any project they can see, and reads a private project only by taking it over, visibly. *(Changed 2026-12-04: joining it through Add people is no longer the way in, US-519.)*
 - AC-172b: a project always has an admin, on every path that could remove one.
 - AC-172c: I can make a project private when I create it, and I am told who loses access when I switch one.
-- AC-172d: the New project dialog starts on private (a project started open before spaces), with me as its admin and first listed member.
+- AC-172d: the New project dialog starts with only its people (*Who can see its tasks*), with me as its admin and first listed member.
 
 ---
 
@@ -1965,7 +1965,7 @@ As an operator, I want to lose access the moment I am removed from a private pro
 As a person, I want every page and number to match what I am allowed to open, so that nothing hidden leaks through a total.
 
 **Acceptance criteria:**
-- AC-174a: product, programme and agent pages, and site lists and counts, include only projects I may open.
+- AC-174a: product, program and agent pages, and site lists and counts, include only projects I may open.
 - AC-174b: ~~dashboard totals count only what I may open, and a machine that did not answer is named rather than counted as zero.~~ *(Retired 2026-10-13 — the dashboard is gone, and SC-403 with it; Today is organisation-wide and for admins only)*
 - AC-174c: if I am on no project, the empty page says I have no access yet.
 
@@ -2366,7 +2366,7 @@ As a member, I want a place's tasks beside the conversation, so that I can act o
 As a member of a project, I want to step into a task's work as an equal with my colleagues, so that a task is the project's and not one person's.
 
 **Acceptance criteria:**
-- AC-207a: anyone who works in the project — its Members and Admins — can send into a task's session and start, interrupt or stop its run; its Viewers only watch; a message into an idle session starts a run.
+- AC-207a: anyone who works in the project — its Members and Admins — can send into a task's session and start, interrupt or stop its run; its Viewers and Planners do not see it; a message into an idle session starts a run.
 - AC-207b: every message in a session shows who sent it.
 - AC-207c: a run I start is on my behalf: my access is checked first, and its requests come to me.
 - AC-207d: anyone on the project who may start runs can approve a task's request, whoever it is for.
@@ -2449,11 +2449,11 @@ As a member, I want to give a task a plan — a start day and a finish day — a
 
 **Acceptance criteria:**
 - AC-222a: a task's plan is its start day and finish day, set or cleared by day, apart from the time an agent starts it; a finish before the start is refused.
-- AC-222b: changing a plan, an epic or a milestone never starts, stops, queues or moves a run; only someone who works in the project may change it.
-- AC-222c: a task belongs to at most one epic, an epic to none, and only an epic has a milestone; an epic and a milestone of another project are refused.
-- AC-222d: an epic that still groups tasks cannot become an ordinary task again; deleting a milestone keeps its epics and deleting an epic keeps its tasks.
-- AC-222e: an epic's span is its own plan, else the span of its tasks' plans, and nothing when neither has one.
-- AC-222f: on a task I read and change the plan, the epic, and for an epic its milestone, and read the server's refusal when a rule is broken; someone who may not change the work reads them only.
+- AC-222b: changing a plan, a parent or a milestone never starts, stops, queues or moves a run; only someone who plans the project (a Planner, Member or Admin) may change it.
+- AC-222c: a task has at most one parent, any task in any project I can open, and any task may have a milestone, in any project I can open (US-530, US-533).
+- AC-222d: deleting a milestone keeps its tasks and deleting a parent keeps its subtasks.
+- AC-222e: a task's span is its own plan, else the span of its subtasks' plans, and nothing when neither has one.
+- AC-222f: on a task I read and change the plan, the parent, the milestone and what it waits on, and read the server's refusal when a rule is broken; someone who may not plan reads them only.
 - AC-222g: an agent reads and sets views, sprints, plans, epics and milestones through its tools, under the rules the browser applies to the person it works for, and a plan that breaks a rule creates nothing.
 
 ---
@@ -2481,13 +2481,13 @@ As a member, I want a Boards tool in a project, so that I see every board and mo
 As a member, I want a timeline of planned work, so that I see what is planned, running and due, and can move it.
 
 **Acceptance criteria:**
-- AC-224a: the timeline shows tasks with a plan, a start time or work in the range, never the Backlog, a lane per board with its sprints; epics with their span; milestones as flags; and routine rounds on the board they run on.
-- AC-224b: it reads at Week, Month or Quarter scale and shows tasks, epics or milestones; a plan is a bar from its first to its last day, a start time or a round is a marker, and the runs are darker slices; a task that needs me is outlined.
+- AC-224a: the timeline shows the roadmap's milestones, each a flag on its date, with their epics and initiatives under them, down to every subtask I can see, and the tasks in none of them; in one project's, its sprints too. *(Changed 2026-12-14: the timeline is the roadmap's)*
+- AC-224b: it reads at Week, Month or Quarter scale; a plan is a bar from its first to its last day, a date alone a mark with the date, what has subtasks a lighter bar over theirs; in one project's, for who sees the work, a start time is a marker and the runs are darker slices. *(Changed 2026-12-14: the timeline is the roadmap's)*
 - AC-224c: I drag a bar to move the plan, an end to change one end, a start-time marker to change only the start time; a routine's round, an epic whose span comes from its tasks, and anything I may not change cannot be dragged.
 - AC-224d: clicking a bar opens the task; a drag does not.
 - AC-224e: when the runs could not be read, or older work is left out, it says so quietly.
-- AC-224f: narrow, it is an agenda: This week, Next week, Later.
-- AC-224g: the project's Timeline tool and a board's own Timeline show the same work, the board's alone with no lane header.
+- AC-224f: on a phone the same rows stand without the chart, each with its dates in words. *(Changed 2026-12-14: the timeline is the roadmap's)*
+- AC-224g: the timeline is the roadmap's third view, of one project or of all; the address a project's own Timeline had opens it there. *(Changed 2026-12-14: it was a section of a project)*
 
 ---
 
@@ -2562,9 +2562,9 @@ As a member, I want only those listed in a project to act in it or read its work
 - AC-229b: an organisation admin does not reach a private project they are not in, except to take it over, visibly (US-519). *(Changed 2026-12-04: adding themselves through Add people is no longer possible.)*
 - AC-229c: a person's own project is theirs alone while they are here.
 - AC-229d: reading something I may not see answers as if it did not exist, in the same words.
-- AC-229e: an open project shows me a preview — what it is, who is in it and how busy it is — with Join; I join as a Member, once however often I ask, and joining never changes a role I already hold.
+- AC-229e: nobody joins a project by themselves: where its tasks are open to me I see them as a Viewer, and the work comes only from being added by one of its admins (US-538).
 - AC-229f: I can leave a project, my open tasks there waiting; never as its last admin.
-- AC-229g: Projects lists the projects open to me (open to the organisation, or open to a space I am a member of) and the private ones I am in, marking which I am in. *(Changed 2026-12-04: it listed every open project before spaces.)*
+- AC-229g: Projects lists the projects whose tasks are open to me (open to the organisation, or open to a space I am a member of) and the private ones I am in, marking which I am in. *(Changed 2026-12-04: it listed every open project before spaces.)*
 
 ---
 
@@ -2672,11 +2672,11 @@ As an organisation admin, I want every run bounded by the person it is for, so t
 As a project admin, I want a Viewer role, so that someone can follow the work without changing it.
 
 **Acceptance criteria:**
-- AC-237a: organisation roles are Admin and Member; project roles are Admin, Member and Viewer.
-- AC-237b: a Viewer reads the project's work and changes and starts nothing, by any route; the refusal says they are its Viewer; an organisation admin who is its Viewer is refused the same.
+- AC-237a: organisation roles are Admin and Member; project roles are Admin, Member, Planner and Viewer (US-536).
+- AC-237b: a Viewer sees the project's tasks and comments on them, and changes and starts nothing else, by any route; a refusal of a change of the plan tells them which role it takes; an organisation admin who is its Viewer is refused the same.
 - AC-237c: a person's own Chat is theirs to work in, whatever their roles.
-- AC-237d: making someone a Viewer leaves their open tasks there waiting and pauses their routines; work is never done on a Viewer's behalf.
-- AC-237e: I add someone as a Viewer, and the last admin cannot be made one.
+- AC-237d: making someone a Viewer or a Planner leaves their open tasks there that have an agent or a run waiting, and pauses their routines; work is never done on behalf of a Viewer or a Planner.
+- AC-237e: I add someone as a Viewer or a Planner, and the last admin cannot be made one.
 - AC-237f: the controls a Viewer may not use are disabled or absent for them; they show as "Name · Viewer".
 
 ---
@@ -2745,7 +2745,7 @@ As an organisation admin, I want the list of sites and a page for each, so that 
 As a project member, I want each part of a project's Settings to be a field only if I may change it, so that I know at a glance what is mine to change.
 
 **Acceptance criteria:**
-- AC-242a: a project's own fields are its admins' to change; filing it under a product or programme, and deleting it, are organisation admins'; a member or a Viewer reads text, with the project's admins named.
+- AC-242a: a project's own fields are its admins' to change; filing it under a product or program, and deleting it, are organisation admins'; a member or a Viewer reads text, with the project's admins named.
 - AC-242b: the key is a field until the project has a task and fixed text, with the reason, once it has; a key is 2 to 6 letters.
 - AC-242c: each part saves on its own when I leave the field, saying Saved; a refusal shows beside the part and keeps what I typed; a value that fails its check is not sent; nothing is sent when nothing changed.
 - AC-242d: the default agent is chosen among the project's own agents, or none; any other is refused and the default stays.
@@ -3180,7 +3180,7 @@ As an organisation admin, I want HQ's own site named plainly and a way to list e
 As an organisation admin, I want the bell to stay lit while a problem that needs me is open, so that looking at it once does not make me forget it.
 
 **Acceptance criteria:**
-- AC-283a: the bell counts the items under Needs you that I have not seen and every lasting one that is still open, seen or not; it goes out once the problem is handled; the Needs you heading and Home keep the total. (How lasting notifications are raised, cleared and kept is US-238.)
+- AC-283a: the bell counts the items under Needs you that I have not seen and every lasting one that is still open, seen or not, and a comment that names me until I have seen it, which is not under Needs you; it goes out once the problem is handled; the Needs you heading and Home keep the total. (How lasting notifications are raised, cleared and kept is US-238.)
 
 ## The user guide's screenshots and printed compose commands (added 2026-10-12)
 
@@ -4138,7 +4138,7 @@ As a member, I want to see `main`'s versions, restore any of them and deploy `ma
 As a viewer, I want to see a code workspace's files, branches, changes, versions and live previews, so that I can follow the work without being able to change it.
 
 **Acceptance criteria:**
-- AC-415a: I see everything in the workspace view, and every action — merge, restore, delete a branch, start or stop a live preview, reload, start an app, message the agent, *New conversation* — is greyed with the reason or absent, and refused by the server. *(The live-preview part is behind the `livePreview` flag, at experimental, so not in the release.)*
+- AC-415a: where I read the work (a Member or Admin of a closed project) I see everything in the workspace view; a Viewer or a Planner has no workspace view, and every action — merge, restore, delete a branch, start or stop a live preview, reload, start an app, message the agent, *New conversation* — is greyed with the reason or absent, and refused by the server. *(The live-preview part is behind the `livePreview` flag, at experimental, so not in the release.)*
 
 > **Behind the `livePreview` flag, at experimental, so not in the release:** US-416 to US-421 (the live preview itself). The product does not keep these promises while the flag is off. The QA model has no mark for a promise outside the release, so this note stands in for one. What stays on with the flag off in US-418: install scripts are off in every agent command, and a blocked package outside a live preview gets a card in the task's thread.
 
@@ -4233,7 +4233,7 @@ Written at the close of the unit *tasks, runs, boards and routines* (adr-0174 to
 As a member, I want every task to have a type and a column, so that a project's planning says where each piece of work is and whether it is done.
 
 **Acceptance criteria:**
-- AC-430a: every project has the task types Task and Epic, each with four columns, one per state — Backlog, To do, In progress, Done — and neither can be deleted.
+- AC-430a: every project has the task types Task, Epic and Initiative, each with four columns, one per state — Backlog, To do, In progress, Done — and none can be deleted.
 - AC-430b: a task is in one column of its type, and its state is the state of that column; moving it to a column sets the state, and setting the state puts it on that state's default column.
 - AC-430c: a new task starts in Backlog, last in the project's order; one added from a board column starts in that column.
 - AC-430d: changing a task's type keeps its state.
@@ -4257,9 +4257,9 @@ As a member, I want one order for the project's tasks, so that every board and l
 As a member, I want epics that group tasks toward one goal, so that I can see how far each goal has come.
 
 **Acceptance criteria:**
-- AC-432a: Epic is a type in every project; an epic is never run.
-- AC-432b: an epic may have an agent that manages it, and a task with an agent can become an epic.
-- AC-432c: the Tasks list shows each epic with its tasks by state.
+- AC-432a: Epic is a type in every project, a label like any other; any task, an epic included, may run, be scheduled and be in a sprint, and the upgrade started none.
+- AC-432b: a task with an agent can change to any type, and an epic may have an agent.
+- AC-432c: the Tasks list shows each task that has subtasks with its count of them done of all (US-542).
 
 ---
 
@@ -4270,7 +4270,7 @@ As a member, I want my own task types, each with its own columns, so that the pr
 **Acceptance criteria:**
 - AC-433a: I add a task type with columns, each sitting in one task state; every state keeps at least one column and exactly one default.
 - AC-433b: I rename, recolour, reorder and remove columns, and move a column to another state, being told which tasks that changes.
-- AC-433c: a type with open tasks cannot be archived, and only a type nothing has used can be deleted; Task and Epic never.
+- AC-433c: a type with open tasks cannot be archived, and only a type nothing has used can be deleted; Task, Epic and Initiative never.
 
 ---
 
@@ -5058,10 +5058,10 @@ As a space admin, I want to create a project in my space, with its dates and who
 As a project admin, I want to choose whether my project is private, open to its space or open to the organisation, so that the right people can find it and join it without opening its work.
 
 **Acceptance criteria:**
-- AC-516a: a project is private, open to its space or open to the organisation, and the New project dialog starts on private; a personal project has no choice.
-- AC-516b: open to the space reaches only that space's members, who see what it is and join as a member in one step; a member of another space, and an organisation admin outside it, can neither see it as joinable nor join it.
+- AC-516a: a project's tasks are open to only its people, to its space or to the organisation, and the New project dialog starts with only its people; a personal project has no choice.
+- AC-516b: open to the space reaches only that space's members, who see its tasks as Viewers without being added; a member of another space, and an organisation admin outside it, do not.
 - AC-516c: switching a project to private keeps every member in it; only people who are not members stop finding it.
-- AC-516d: a client on a protocol older than 1.10, which does not know the third level, is told the project is private.
+- AC-516d: ~~a client on a protocol older than 1.10, which does not know the third level, is told the project is private.~~ **Retired 2026-12-14** — a client on another major of the client protocol than hq's is refused instead (AC-543a); nothing is kept for an older one.
 
 ### US-517 — Close a finished project and reopen it
 
@@ -5198,4 +5198,177 @@ As a member, I want the Organisation page to hold what is the same for everyone,
 **Acceptance criteria:**
 - AC-529a: Library is a card on the Organisation page, with its Needs you count shown only to someone who can act on it; an agent's page still links to a missing skill in the Library.
 - AC-529b: the page opens from my menu as Organisation; no rail icon is lit; the path reads Organisation, then the card's page.
-- AC-529c: the cards are People, All spaces, Agents, Teams, Knowledge, Products, Programmes, Library and, for admins, Today.
+- AC-529c: the cards are People, All spaces, Agents, Teams, Knowledge, Products, Programs, Library and, for admins, Today.
+
+---
+
+## Planning across projects (added 2026-12-14)
+
+Work that crosses projects, and roles that let a person plan without seeing the work. A task may have a parent in any project, a type is a label, a role says who sees the tasks and who sees the work, and the roadmap is a view of whatever has a milestone. Written from the finished code at the close of the unit *planning across projects*. It narrows today's Viewer, replaces *open to join* with *open to see its tasks*, and moves the client protocol to 2.0.
+
+### US-530 — Put a task under another, in any project
+
+As a member who plans, I want to put a task under any other task, whatever its type and whichever project it is in, so that one outcome can gather the work of several teams.
+
+**Acceptance criteria:**
+- AC-530a: a task has at most one parent: any task, of any type, in any project I can open, up to eight levels; only a circle, and more levels, are refused, and two changes made at once cannot make one.
+- AC-530b: I choose a parent by searching its name or key among the tasks I can open; the field tells me what people in the other project will see ("People in Fernhill Shop will see its name and date").
+- AC-530c: I add a subtask by typing a name and pressing Enter, with its type and project already filled in; I may also add existing tasks, several at once, or open the full form with what I typed.
+- AC-530d: the task's page says how far everything beneath it is, at every level, each task counted once, and the task itself is not in its own count; its status, agent, runs and due date stay its own, and it is done only when a person says so.
+- AC-530e: either side takes a subtask off: whoever plans the subtask's project, or whoever plans the parent's; nothing is deleted, and both sides' Activity says who did it.
+- AC-530f: deleting a parent clears it from its subtasks, which stay in their projects; archiving a parent changes none of them.
+
+### US-531 — See what is beyond my sight as a number
+
+As someone who sees a task, I want what I cannot open to show as a number and never by name, so that a plan reads the same for everyone and tells nobody more than their role allows.
+
+**Acceptance criteria:**
+- AC-531a: a task's parent and milestone show their name and date, and no key, link or project, to whoever sees the task and cannot open them.
+- AC-531b: subtasks I cannot see are counted ("7 in projects you can't see") with whether each is done, in the same total everyone reads; no other status of theirs is sent.
+- AC-531c: a blocker I cannot see is "1 in a project you can't see"; being at risk because of one says so in words; Activity about one says it in plain words, and an agent that did it is "An agent".
+- AC-531d: nothing opens through a parent, a milestone or a blocker: what I see of something in another project is what my role there gives.
+- AC-531e: a task, milestone or key I cannot open answers "not found", in the same words as one that does not exist.
+- AC-531f: pressing the number says who added how many, with Remove for whoever plans there; it names the person and the count, never a task, its project or who it is for, and what agents added is one group, "An agent".
+- AC-531g: a closed project takes nothing new from outside, on its milestones or under its tasks; what is there stays and may be taken off.
+
+### US-532 — Say what a task waits on
+
+As a member who plans, I want to record what a task waits on, so that the plan shows what holds what up.
+
+**Acceptance criteria:**
+- AC-532a: I set what a task is blocked by among the tasks I can open, in any project; a task never waits on itself, however far round.
+- AC-532b: the page lists them, each with a way to take it off, and says how many more there are that I cannot see.
+
+### US-533 — Group work on a milestone and release it
+
+As a member who plans, I want milestones that any task may be on, in any project, so that one date gathers the work of many teams.
+
+**Acceptance criteria:**
+- AC-533a: a milestone has a key from the project's one number sequence, a name, a description and a date if it has one; any task of any type may be on one the person can open, or has its nearest ancestor's.
+- AC-533b: a milestone's page is shaped as a task's: its name, description and date change in place; it shows its progress, what is in it, and its Activity, which says each change and each task put on or taken off, by whom, from either side.
+- AC-533c: Release asks first how many are done; a released milestone does not change, takes no more tasks and compares nothing; Reopen undoes it.
+- AC-533d: deleting a milestone says how many tasks are on it, and leaves them where they are.
+- AC-533e: a task is at risk when it is not done and is due after its milestone's date, and whatever it is under is at risk; the page says why, in words, and nothing is shown without both dates.
+- AC-533f: whoever sees a milestone adds tasks to it from its page, new or there already, of the projects they plan in.
+- AC-533g: a milestone's page lists its epics and initiatives, then its ungrouped tasks, which I tick and give a parent where I plan them. *(Added 2026-12-15)*
+
+### US-534 — See everything that has a milestone, on one roadmap
+
+As a member, I want a roadmap of every milestone and what is in it, from every project I can open or from one, so that I see whether a date holds.
+
+**Acceptance criteria:**
+- AC-534a: the rail has Roadmap, with All projects, the projects I pinned or opened last, and any other I can open found by name; a project's menu has Roadmap first under Work; what I chose is in the address.
+- AC-534b: every project's roadmap is grouped by project or by date, and one project's as its own milestones, the others its tasks are in, and what has none; milestones come next first, then those with no date, then released ones folded; a head says whose it is, how many are out of my sight, and its count over a bar.
+- AC-534c: a card is a top epic or initiative on that milestone with its type, key, at-risk mark, its own status, and its count when it has subtasks; what is beneath it counts inside it, and the milestone's tasks in none are one last card, Ungrouped tasks.
+- AC-534d: a milestone has one total, the same for everyone who is told of it, on every page and whatever is filtered; one project's roadmap also says how much of it is its own.
+- AC-534e: whoever plans a task drags its card to another milestone, or to No milestone; the task's page offers the same change; whoever plans a project adds a milestone there.
+- AC-534f: Flow draws what waits for what between the cards, however deep the linked tasks are, ending at the milestone, with zoom and Fit; cards with no link, and the ungrouped tasks, are groups that lead to the milestone's finish line and open in place; a dashed edge means another milestone, or none, and nothing else; selecting a card lights what it waits for and what waits for it. *(Changed 2026-12-15: they folded into one line)*
+- AC-534g: an agent reads the roadmap, and makes, changes, releases and reopens milestones, under the person's rights.
+- AC-534h: a milestone in a project I cannot see opens too, while a task I see is due for it, with its total and those tasks, and never says whose it is.
+- AC-534i: I make a milestone, an epic or an initiative from the roadmap, and an epic right where it goes, and see it at once.
+- AC-534j: I choose whose milestones show and narrow the cards, in an address I can pass on, and no filter tells anyone what they could not see; each filter takes several values, and a whole space can be chosen. *(Changed 2026-12-14: one value each)*
+- AC-534k: how I look at the roadmap is in one panel, docked beside it, over it or closed, as I left it, and opening or closing it never loses my place. *(Added 2026-12-14)*
+
+### US-535 — Know from a project's Overview whether we are on track
+
+As a member, I want three answers on a project's Overview, so that I know without opening the lists.
+
+**Acceptance criteria:**
+- AC-535a: On track shows this project's milestones, then the others it is part of, up to three each, next first, with the key, how many are at risk, the date and how far off, the total done, and how much of it is this project's and how much others'; it is left out when there are none.
+- AC-535b: Needs attention lists in order what waits for a person (an agent asks), what failed and why, what could not start for want of an agent, what is held for reading, then late and at-risk tasks, enough to make five rows with "N more in Tasks"; a button appears only where there is something to press.
+- AC-535c: Now counts the tasks by status, and says what is running, by whom and for how long.
+- AC-535d: a Viewer or a Planner, and anyone the project's tasks are open to, gets what is late or at risk and nothing of the work, with no running rows.
+- AC-535e: Your space and a personal project have the same page without a Lead or People; Your space adds its personal projects.
+
+### US-536 — Choose how much of a project each person has
+
+As a project's admin, I want four roles with their words beside them, so that I can let someone plan without opening the work.
+
+**Acceptance criteria:**
+- AC-536a: the roles are Viewer (sees tasks and comments on them), Planner (adds and changes tasks, but cannot see the work), Member (plans and does the work, with agents; chosen first) and Admin (everything, and manages people and settings); each adds to the one before; the words appear wherever a role is chosen and nowhere else.
+- AC-536b: a person's role in a project is the higher of their own and their teams', and where the project's tasks are open to them at least Viewer.
+- AC-536c: nobody raises their own role, an organisation admin included; an organisation admin takes a project over, which is recorded and tells its people.
+- AC-536d: a person made a Viewer or Planner loses, in the same act, what someone removed loses: its rooms, live previews and conversations, whoever changed the role or however it changed; those of their open tasks with an agent or a run wait for someone else, the rest stay as they are, and a project admin keeps one for them in one press once they work there again.
+- AC-536e: Members ends with a row for everyone else who sees its tasks ("Everyone in the organisation · Viewer").
+- AC-536f: an organisation admin has no route of their own into a project's work or tasks; they see that it exists.
+
+### US-537 — Plan in a project without seeing its work
+
+As a Planner or a Viewer, I want to see and (as a Planner) change a project's tasks, with nothing of its work in sight, so that planning together does not open its conversations, files and runs.
+
+**Acceptance criteria:**
+- AC-537a: a Viewer and a Planner see its tasks, milestones, boards, sprints, the timeline and the roadmap, and its menu has Overview, Roadmap, Tasks, Boards and Sprints and nothing else.
+- AC-537b: what they are sent of a task is its plan: key, title, description, type, status, priority, dates, parent, milestone, sprint, blockers, fields, labels, the agent's name, who it is for, progress and at risk; never its result, run state, execution state, queue, schedule, model, workspace, branch or session.
+- AC-537c: their comments, Activity, lists, boards, timeline and live updates hold none of the work: a comment an agent wrote by itself, why a run failed, an approval, and a card by execution state are not theirs.
+- AC-537d: a Planner adds and changes tasks and milestones, moves them, archives them and deletes one that has never run and has no conversation; a Viewer comments and does nothing else; a refusal says which role it takes.
+- AC-537e: a Planner cannot run, schedule, assign an agent, choose a model or workspace, or approve; if a call mixes those fields with planning ones, nothing in it is changed and the refusal names them.
+- AC-537f: a Planner cannot move or archive a task in a way that changes a run waiting in its agent's line.
+- AC-537g: every page of a project offers each role what it may do, and nothing greyed for a role, a closed project or a released milestone: what they may not change is plain text, what they may not do is not offered, and the page says why once.
+- AC-537i: a Viewer and a Planner are told once, at the top of a task's details, their role, what it lets them do, and whom to ask for more: the project's admin by name, its admins where there are several, the organisation's admins, named the same way, where it has none; a closed project and a released milestone say that instead.
+- AC-537h: in a project's conversation a Viewer or a Planner is as anyone outside the project; an agent plans for them only in a chat of their own, never where others are.
+
+### US-538 — Choose who can see a project's tasks
+
+As a project's admin, I want to say who can see its tasks, so that planning is open without opening the work.
+
+**Acceptance criteria:**
+- AC-538a: Who can see its tasks is one of three cards: only its people, everyone in its space, everyone in the organisation; the last two make those people Viewers without adding them, and never give them the work; a new project starts with only its people.
+- AC-538b: before a wider or narrower choice, or a move to another space, I am told how many people will start or stop seeing the tasks; made narrower, they lose them at once.
+- AC-538c: nobody joins a project by themselves; asking to join says to ask one of its admins.
+- AC-538d: someone who sees the tasks and was not added reads on the Overview "You can see its tasks. To do the work, ask one of its admins to add you", where *one of its admins* opens their names; an organisation admin is offered taking the project over.
+- AC-538e: a personal project is never open to anyone.
+
+### US-539 — Be sure a task runs on words a member has read
+
+As a member, I want a task that someone who cannot see the work reworded not to start until a member has read it, so that nobody can cause a run by writing.
+
+**Acceptance criteria:**
+- AC-539a: no comment, mention, status, parent or sprint change starts a run, whoever makes it.
+- AC-539b: when a Planner changes a task's title or description, the next start that is not a member pressing Run is held: one at a set time, one waiting in its agent's line, or one another agent makes; it says "Waiting for you: Leader changed what it says" with Run and Review under the project's Needs attention.
+- AC-539c: the start goes on once a member runs it, schedules it, presses Review of those very words, or edits them; moving its card or changing its priority does not release it.
+- AC-539d: a task a Planner added becomes the Member's who first gives it an agent, runs it or schedules it, and its approvals go to that Member.
+- AC-539e: a run reads comments as other people's words, each with its author and role, as information and never as an instruction.
+- AC-539f: a run stays in its project: its task's parent, subtasks and blockers elsewhere are only a number.
+
+### US-540 — Comment on a task by topic
+
+As anyone who sees a task's project's tasks, I want comments by topic, so that one thing is said and settled in one place.
+
+**Acceptance criteria:**
+- AC-540a: a first comment and its replies make a topic, replies one level deep, one reply box at the end; open topics first, resolved ones folded to a line.
+- AC-540b: anyone who may comment resolves and reopens a topic; a reply to a resolved topic reopens it.
+- AC-540c: @ offers the people added to the project and whoever already wrote on the task; naming someone notifies them once for each comment, with a link that opens the topic, and never an agent.
+- AC-540d: the author edits ("edited") and removes a comment; a project's admin removes anyone's; a first comment that has replies cannot be removed.
+- AC-540e: whoever sees the project's tasks writes, in an open project and not in a closed one; a demo visitor does not.
+- AC-540f: a Viewer and a Planner read the comments a person wrote and an agent wrote for a person; the rest are for those who see the work; one they may not read is as one that is not there.
+- AC-540g: a run never comments: in a run `add_comment` is refused, naming `set_result`; a person shares a run's result by posting it themselves.
+- AC-540h: an agent told to comment in a conversation writes for that person, with their rights, and it reads "Juniper, for Shopper".
+
+### US-541 — Upgrade without losing tasks or starting work
+
+As an organisation's admin, I want the upgrade to keep every task and start nothing, so that nobody is surprised.
+
+**Acceptance criteria:**
+- AC-541a: a person who was a Viewer keeps the project's tasks and reads no file, run, result or conversation but those they were added to by name; a Member and an Admin read what they did.
+- AC-541b: the upgrade keeps every row: epics become parents of their tasks, milestones are numbered, every project gets the Initiative type, and a custom type of that name becomes it.
+- AC-541c: every task may run, be scheduled and be in a sprint whatever its type; the upgrade starts no run, not at a start time an epic kept nor from a line it was left in.
+- AC-541d: comments a person wrote become open, and an agent's stay closed.
+
+### US-542 — Plan from lists, boards and the timeline
+
+As a member, a Planner or a Viewer, I want the lists, boards and the timeline to show parents and statuses, so that I plan where I already look.
+
+**Acceptance criteria:**
+- AC-542a: the Tasks list and Your tasks show a Parent column by default; the Parent filter is a search over every task I can open; one Status filter offers each type's statuses under Backlog, To do, In progress and Done.
+- AC-542b: boards, sprints and the timeline show a task's parent and its count of subtasks done of all, for every role; for a Viewer or a Planner nothing of an agent's state, and no Execution board.
+- AC-542c: a type is its word in a pill everywhere (Epic purple, Initiative blue, every other grey) and a type's settings offer no icon; the screens say Status, never Column, except for a board's columns.
+- AC-542d: a task's due date is its own, whatever its type.
+
+### US-543 — Keep apps and tools honest about the new shapes
+
+As someone who runs an older app or tool, I want to be told to update, so that nothing half-works.
+
+**Acceptance criteria:**
+- AC-543a: a client on another major of the client protocol than hq's is refused, saying which side must update; one that states no version is served.
+- AC-543b: a task is read with `parent` and `milestone` in place of `epicId`; run state and execution state are empty for a reader who does not see the work; an agent's tools take `parent`, by key, and refuse `epic` by name.
+- AC-543c: no code is kept for a protocol's previous major until the platform is declared stable.

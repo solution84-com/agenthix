@@ -8,7 +8,6 @@ import {
 import { useSocket, useSocketListener } from 'wasp/client/webSocket'
 import { useProjectAgents } from './useProjectAgents'
 import { stopTaskWithNotice, type StopNotice } from '../pages/taskStopNotice'
-import { isEpicTask } from '../components/taskKind'
 import { retryUnlessDenied } from '../place/retryUnlessDenied'
 
 // ── Types ──────────────────────────────────────────────────────────────────
@@ -28,19 +27,20 @@ export type TaskComment = {
 
 // ── Hook ───────────────────────────────────────────────────────────────────
 
-export function useTaskDetail(taskId: string | undefined) {
+/** `seesWork`: whether the reader reads its project's work; for anyone else its session and runs are not asked for. */
+/** `shown`: the task as its page read it, with who changed its words and when, if no member has read that yet. */
+export function useTaskDetail(taskId: string | undefined, seesWork = true, shown?: { title: string; description: string | null; reworded?: { at: string } | null }) {
   const navigate = useNavigate()
 
   const { data: task, isLoading: taskLoading, refetch: refetchTask } =
     useQuery(getTask, taskId ? { taskId } : undefined, { enabled: !!taskId, retry: retryUnlessDenied })
   const agents = useProjectAgents(task?.projectId, task?.assignedAgentId)
   const { data: taskSession, isLoading: sessionLoading, refetch: refetchSession } =
-    useQuery(getTaskSession, task ? { taskId: task.id } : undefined, { enabled: !!task })
+    useQuery(getTaskSession, task && seesWork ? { taskId: task.id } : undefined, { enabled: !!task && seesWork })
   const { data: taskComments, refetch: refetchComments } =
     useQuery(getTaskComments, task ? { taskId: task.id } : undefined, { enabled: !!task })
-  // An epic is never run, so it has no runs to read from its site.
   const { data: taskRuns, refetch: refetchRuns } =
-    useQuery(getTaskRuns, task && !isEpicTask(task) ? { taskId: task.id } : undefined, { enabled: !!task && !isEpicTask(task) })
+    useQuery(getTaskRuns, task && seesWork ? { taskId: task.id } : undefined, { enabled: !!task && seesWork })
 
   const updateTaskFn = useAction(updateTask)
   const deleteTaskFn = useAction(deleteTask)
@@ -95,15 +95,21 @@ export function useTaskDetail(taskId: string | undefined) {
   }, [])
 
   useSocketListener('taskCommentAdded', handleTaskCommentAdded)
+  // Changed, removed or resolved: what arrived live may be out of date, so all of them are read again.
+  useSocketListener('taskCommentChanged', useCallback((data: { taskId: string }) => {
+    if (data.taskId !== task?.id) return
+    setLiveComments([])
+    void refetchComments()
+  }, [task?.id, refetchComments]))
 
   // Refetch task + session when a run completes (state may have changed: RUNNING → DONE, etc.)
   useSocketListener('agentRunStatus', useCallback((data: { status: string }) => {
     if (['RUNNING', 'COMPLETED', 'FAILED', 'CANCELLED'].includes(data.status)) {
       void refetchTask()
       void refetchSession()
-      if (task && !isEpicTask(task)) void refetchRuns()
+      if (task && seesWork) void refetchRuns()
     }
-  }, [refetchTask, refetchSession, refetchRuns, task]))
+  }, [refetchTask, refetchSession, refetchRuns, task, seesWork]))
 
   // ── Handlers ────────────────────────────────────────────────────────────
 
@@ -119,9 +125,12 @@ export function useTaskDetail(taskId: string | undefined) {
   const handleAgentChange = (agentId: string | null) =>
     void patch({ assignedAgentId: agentId || null })
 
-  const handleSaveTitle = async (v: string) => patch({ title: v })
+  // Names the change to its words the page shows, so saving counts as having read it. Where the two reads of the task
+  // differ, the page is between two versions and names none.
+  const rewordedAt = shown?.reworded && shown.title === task?.title && shown.description === task?.description ? shown.reworded.at : undefined
+  const handleSaveTitle = async (v: string) => patch({ title: v, rewordedAt })
 
-  const handleSaveDescription = async (v: string) => patch({ description: v })
+  const handleSaveDescription = async (v: string) => patch({ description: v, rewordedAt })
 
   const handleStartTask = async () => {
     if (!task) return

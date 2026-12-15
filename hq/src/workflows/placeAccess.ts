@@ -12,7 +12,7 @@
  */
 import { HttpError, prisma } from 'wasp/server'
 import type { WorkspaceOwnerType } from '@prisma/client'
-import { projectStanding, projectRole } from '../projects/membership'
+import { projectAdmins, projectRole, projectStanding } from '../projects/membership'
 
 /** Where a workflow, a secret or a variable belongs: a project's id, or a person's id for their own storage. */
 export type WorkflowPlace = { type: WorkspaceOwnerType; id: string }
@@ -72,7 +72,7 @@ export async function requireMayStartRunsInPlace(place: WorkflowPlace, userId: s
   const standing = await placeStanding(place, userId)
   if (standing === 'none') throw new HttpError(403, `${what} needs membership of this place. Nothing was changed.`)
   if (standing === 'reads') {
-    throw new HttpError(403, `${what} needs the Member or Admin role in this project; a Viewer only reads. Nothing was changed.`)
+    throw new HttpError(403, `${what} needs the right to work in this project; you can only read it. Nothing was changed.`)
   }
 }
 
@@ -89,11 +89,7 @@ export async function placeAdministrators(place: WorkflowPlace): Promise<string[
   })
   if (!project) return []
   if (project.personalOwnerId) return project.personalOwner?.deactivatedAt === null ? [project.personalOwnerId] : []
-  const admins = await prisma.projectMember.findMany({
-    where: { projectId: place.id, role: 'ADMIN', user: { deactivatedAt: null } },
-    select: { userId: true },
-  })
-  return admins.map((a) => a.userId)
+  return projectAdmins(place.id)
 }
 
 export function isWorkflowPlace(value: unknown): value is WorkflowPlace {

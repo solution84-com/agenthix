@@ -42,9 +42,12 @@ export function RoutineName({ title, editing, onEdit, onDone, onSave, readOnlyWh
   return (
     <div className="flex min-w-0 items-center gap-1">
       <h2 className="truncate text-h2 font-medium text-text-primary">{title}</h2>
-      <Tooltip label={readOnlyWhy ?? 'Rename'}>
-        <button type="button" aria-label="Rename" disabled={!!readOnlyWhy} onClick={onEdit} className={ICON_BUTTON}><Pencil size={14} aria-hidden /></button>
-      </Tooltip>
+      {/* Not for who may not change it: the page says why once (tasks.md T5b). */}
+      {!readOnlyWhy && (
+        <Tooltip label="Rename">
+          <button type="button" aria-label="Rename" onClick={onEdit} className={ICON_BUTTON}><Pencil size={14} aria-hidden /></button>
+        </Tooltip>
+      )}
       {pin}
     </div>
   )

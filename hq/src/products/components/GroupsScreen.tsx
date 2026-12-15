@@ -74,7 +74,7 @@ export function GroupsScreen({ kind, slug }: { kind: GroupKind; slug?: string })
               </li>
             ))}
           </ul>
-          {kind === 'product' && <p className="mt-3 text-small text-text-muted">Programmes are the same list, with a goal: <Link to="/programs" className={`rounded text-link hover:underline ${FOCUS_RING}`}>Programmes ›</Link></p>}
+          {kind === 'product' && <p className="mt-3 text-small text-text-muted">Programs are the same list, with a goal: <Link to="/programs" className={`rounded text-link hover:underline ${FOCUS_RING}`}>Programs ›</Link></p>}
         </div>
 
         <div className={slug ? '' : 'hidden lg:block'}>

@@ -46,8 +46,8 @@ homed in its task's project. **The home never decides who may join.**
 | Home | Read and spoken in by | Cost of talk belongs to | Listed in |
 |---|---|---|---|
 | **A person's own space** (Chat) | Its members: the person who opened it, and anyone they add | The organisation's default billing profile | Chat |
-| **A project** | Its members, whatever their role in the project (a Viewer of the project who is a member reads but cannot speak) | The project's billing profile | The project's conversations |
-| **A task** | The team: anyone who can see the task reads it; anyone who works in the project speaks | The project's billing profile | The task's page, and a mark on the task's card on the board |
+| **A project** | Its members. One who doesn't have the project's work, such as a Viewer, a Planner or someone outside it, is shown what people write and nothing drawn from the project, and is answered in their own space | The project's billing profile | The project's conversations |
+| **A task** | The team: the project's Members and Admins read it and speak. A Viewer and a Planner don't see it | The project's billing profile | The task's page, and a mark on the task's card on the board |
 
 A personal or project conversation is read only by its **members**, administrators of the organisation or the project
 included; anyone else is told it does not exist ([ADR-0041](../../adr/adr-0041-chat-session-privacy.md),

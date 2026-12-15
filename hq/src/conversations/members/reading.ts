@@ -6,7 +6,8 @@
 import { HttpError, prisma } from 'wasp/server'
 import { Prisma } from '@prisma/client'
 import { entitledProjectsFilter } from '../../projects/membership'
-import { personPlace, projectPlace } from '../sourcePlaces'
+import { taskProjectsFilter } from '../../projects/taskAccess'
+import { personPlace, projectPlace, tasksPlace } from '../sourcePlaces'
 import { accessibleAmong, canAccessPlace } from './placeAccess'
 import { MEMBER_REFUSALS } from './roles'
 import { readersOfPart, routeRecord, seesRecord, type AccessByPerson, type Routing } from './rule'
@@ -86,10 +87,13 @@ export async function viewerFilter(conversationId: string | readonly string[], u
   return filterFrom(places, await accessibleAmong(places, userId), channels)
 }
 
-/** Every place the person can access now: their own space and each project they stand in. For a query in SQL. */
+/** Every place the person can access now: their own space, each project whose work they read, and the tasks of each whose tasks they see. For a query in SQL. */
 export async function accessiblePlacesOf(userId: string): Promise<string[]> {
-  const projects = await prisma.project.findMany({ where: entitledProjectsFilter(userId), select: { id: true } })
-  return [personPlace(userId), ...projects.map(p => projectPlace(p.id))]
+  const [projects, withTasks] = await Promise.all([
+    prisma.project.findMany({ where: entitledProjectsFilter(userId), select: { id: true } }),
+    prisma.project.findMany({ where: taskProjectsFilter(userId), select: { id: true } }),
+  ])
+  return [personPlace(userId), ...projects.map(p => projectPlace(p.id)), ...withTasks.map(p => tasksPlace(p.id))]
 }
 
 /**

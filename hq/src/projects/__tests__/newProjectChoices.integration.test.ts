@@ -54,10 +54,10 @@ describe('New project: who can find it and its dates, in the one write (N14, S14
     expect(await prisma.projectChange.count({ where: { projectId: made.id } })).toBe(0)
   })
 
-  it('keeps the default level when none is chosen, for the paths nobody chooses on', async () => {
+  it('is private when no level is chosen, for the paths nobody chooses on', async () => {
     const { sam, space } = await financeAdmin()
     const made = await createProject({ spaceId: space.id, name: 'Operations', siteId: 's1' }, as(sam))
-    expect((await stored(made.id)).accessLevel).toBe('OPEN')
+    expect((await stored(made.id)).accessLevel).toBe('PRIVATE')
   })
 
   it('stores a start and a finish as calendar days, either alone, or none for an ongoing project', async () => {

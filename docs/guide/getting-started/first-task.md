@@ -14,8 +14,8 @@ task in a project.
 2. Give it a **Name**. Agenthix suggests a **Key** from it, two to six capital letters that start every task's
    number, such as `WEB-1`. Add a **Description** if you like.
 3. Under **Space**, keep the space it offers or choose another you are an admin of; choosing **Your space** makes a
-   [personal project](../projects/projects.md#personal-projects) instead. Under **Who can find it**, choose who may
-   see it: only its members, everyone in the space, or the whole organisation. Only a space's admins make projects
+   [personal project](../projects/projects.md#personal-projects) instead. Under **Who can see its tasks**, choose
+   only its people, everyone in the space, or everyone in the organisation. Only a space's admins make projects
    in it: if **New project** is not offered, ask one of them (see [Spaces](../projects/spaces.md)). An organisation administrator, when the
    organisation has more than one billing profile, also chooses **AI cost billed to**: see
    [Billing profiles and usage](../your-tools/billing-and-usage.md).
@@ -31,15 +31,15 @@ and you see **No Execution Site is connected**, the site isn't running: see
 
 A new project has no agents yet.
 
-1. In your project, open **Members**, then select **＋ Add** and **An agent**.
-2. Select **Assign** beside **Kernel**, or any other agent.
+1. In your project, open **Members**, then select **Add members** and the **Agents** tab.
+2. Select **Add** beside **Kernel**, or any other agent.
 
 ## 3. Add a task and give it to the agent
 
 1. Open **Tasks** and select **New task**.
 2. Type a **Title** and, if you like, a **Description**, and choose the **Agent**. Select **Create task**. A new task starts in
    **Backlog**: wanted, but not yet committed to.
-3. Open the task and move it to **To do** with its **Column**. That is deciding to do it, and it is what an agent's **Start** in the Workroom looks for.
+3. Open the task and move it to **To do** with its **Status**. That is deciding to do it, and it is what an agent's **Start** in the Workroom looks for.
 
 ## 4. Run it
 
@@ -64,11 +64,11 @@ give a reason the agent reads.
 
 ## 5. See the result
 
-When the agent finishes, the task shows **Finished** and the agent leaves a short result. Moving the task to **Done** is yours,
+When the agent finishes, the task shows **Finished** and the agent leaves a short result, kept with the run. To tell people who can't see the project's work, select **Share as a comment** beside it. Moving the task to **Done** is yours,
 or the agent's if it was asked to. Select **Done** in **Tasks** to see what was finished. Open the task to read what the agent said. The whole run, every
 step, is in the task's session.
 
 ## Next
 
-- [Projects, and who can join](../projects/projects.md), and [tasks](../projects/tasks.md), [boards](../projects/boards.md) and [starting work](../projects/starting-work.md).
+- [Projects, and who sees what](../projects/projects.md), and [tasks](../projects/tasks.md), [boards](../projects/boards.md) and [starting work](../projects/starting-work.md).
 - [Follow what agents are doing](../projects/runs-and-approvals.md) across all your projects.

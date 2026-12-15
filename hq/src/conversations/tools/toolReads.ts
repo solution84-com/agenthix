@@ -41,6 +41,8 @@ export const TOOL_READS: Readonly<Record<string, ToolReads>> = {
   list_boards: 'checked',
   get_board: 'checked',
   list_milestones: 'checked',
+  // Named for no project, it marks every project its person reads (roadmapOp.ts).
+  get_roadmap: 'checked',
   list_tasks: 'checked',
   get_task_details: 'checked',
   list_active_runs: 'checked',

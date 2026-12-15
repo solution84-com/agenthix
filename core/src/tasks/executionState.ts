@@ -66,15 +66,14 @@ export function executionStateOf(f: ExecutionFacts): ExecutionState {
 export type NeedsPersonReason = RunAsk | 'failed'
 
 export type NeedsPersonSubject =
-  | ({ kind: 'task'; taskState: TaskState; typeKind?: TaskTypeKind } & ExecutionFacts)
+  | ({ kind: 'task'; taskState: TaskState } & ExecutionFacts)
   | { kind: 'routine'; latestRun: { outcome: RunOutcome } | null; ask: RunAsk | null }
 
 /**
- * Why it needs the person, or null when it does not. An epic is never run, so never counted. A failed run of a task
+ * Why it needs the person, or null when it does not. A failed run of a task
  * already Done, or one taken back into line, waits for nobody.
  */
 export function needsPersonReason(s: NeedsPersonSubject): NeedsPersonReason | null {
-  if (s.kind === 'task' && s.typeKind === 'EPIC') return null
   if (s.ask) return s.ask
   if (s.latestRun?.outcome !== 'failed') return null
   if (s.kind === 'task' && (s.taskState === 'DONE' || s.inLine)) return null

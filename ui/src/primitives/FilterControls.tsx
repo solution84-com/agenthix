@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import type { InputHTMLAttributes, ReactNode } from 'react'
 import { Search } from 'lucide-react'
 import { XGlyph } from './Glyphs'
 import { PlainSelect } from './PlainSelect'
@@ -8,7 +8,7 @@ import { CONTROL_HEIGHT, FIELD, FOCUS_RING } from './controlStyles'
 export { CONTROL_HEIGHT, FOCUS_RING }
 
 /** The one style of a list's search box, wherever a list has one: a field (`FIELD`). Its filters are `FilterSelect`. */
-export function SearchField({ label, value, onChange, placeholder, className = '' }: {
+export function SearchField({ label, value, onChange, placeholder, className = '', inputProps }: {
   label: string
   value: string
   onChange: (value: string) => void
@@ -16,6 +16,8 @@ export function SearchField({ label, value, onChange, placeholder, className = '
   className?: string
   /** Kept for callers; every search box is now drawn alike (a field, 36 px). */
   prominent?: boolean
+  /** On the input itself: a menu's search is a `combobox` that says which row is marked. */
+  inputProps?: Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 'className' | 'type' | 'placeholder'>
 }) {
   // A block, so the spacing and width a caller gives it apply: an inline label is only as tall as its text.
   return (
@@ -23,6 +25,7 @@ export function SearchField({ label, value, onChange, placeholder, className = '
       <span className="sr-only">{label}</span>
       <Search size={13} aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-text-muted" />
       <input
+        {...inputProps}
         type="search"
         value={value}
         onChange={e => onChange(e.target.value)}

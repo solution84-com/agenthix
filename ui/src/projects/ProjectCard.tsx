@@ -17,14 +17,9 @@ export interface ProjectCardData {
   description?: string | null
   /** The state line; absent while it is being read. */
   counts?: ProjectCardCounts | null
-  /** An open project the person has not joined: the card's button is *Join*. */
-  notJoined?: boolean
-  /** Joins it; the card shows *Join* only with this. */
-  onJoin?: () => void
-  joining?: boolean
-  /** What else is known of it, on one line: its dates, who can find it, whether you're in it (spaces screens N13). */
+  /** What else is known of it, on one line: its dates, who sees its tasks, your part in it (spaces screens N13). */
   facts?: readonly string[]
-  /** A further press of the card's, at its foot beside Join (an org admin's Move); `name` is its accessible name. */
+  /** A further press of the card's, at its foot (an org admin's Move); `name` is its accessible name. */
   action?: ProjectCardAction
 }
 
@@ -53,7 +48,7 @@ export function projectCountParts(counts: ProjectCardCounts): Array<{ text: stri
 
 /**
  * *2 need you · 1 running · 6 open*, or *No open tasks*: never a bare "Nothing open", which reads as being about who can
- * open the project, beside the access words' "Open to the organisation".
+ * open the project.
  */
 export function ProjectCountsLine({ counts }: { counts: ProjectCardCounts | null | undefined }) {
   if (!counts) return <span data-testid="project-state" className="text-text-muted">…</span>
@@ -73,29 +68,19 @@ export function ProjectCountsLine({ counts }: { counts: ProjectCardCounts | null
 /** Inside the card's link: a press does its own thing, and does not open the card. */
 const inCard = (run: () => void) => (e: MouseEvent) => { e.preventDefault(); e.stopPropagation(); run() }
 
-/** The card's buttons, one size: small on the card, 44 px tall on a phone's row. */
-function CardButtons({ project, tall }: { project: ProjectCardData; tall: boolean }) {
-  const join = project.notJoined && project.onJoin ? project.onJoin : null
-  const { action } = project
-  if (!join && !action) return null
-  const size = tall ? 'min-h-11' : ''
+/** The card's own press: small on the card, 44 px tall on a phone's row. */
+function CardAction({ action, tall }: { action?: ProjectCardAction; tall: boolean }) {
+  if (!action) return null
   return (
-    <span className="flex shrink-0 items-center gap-2">
-      {join && (
-        <Button type="button" variant="secondary" size="sm" className={size} disabled={project.joining} onClick={inCard(join)}>
-          {project.joining ? 'Joining…' : 'Join'}
-        </Button>
-      )}
-      {action && (
-        <Button type="button" variant="secondary" size="sm" className={size} aria-label={action.name} onClick={inCard(action.onPress)}>
-          {action.label}
-        </Button>
-      )}
+    <span className="flex shrink-0 items-center">
+      <Button type="button" variant="secondary" size="sm" className={tall ? 'min-h-11' : ''} aria-label={action.name} onClick={inCard(action.onPress)}>
+        {action.label}
+      </Button>
     </span>
   )
 }
 
-/** Its facts, wrapped rather than cut, so a narrow card still says its dates and who can find it (N13). */
+/** Its facts, wrapped rather than cut, so a narrow card still says its dates and who sees its tasks (N13). */
 function FactsLine({ facts }: { facts?: readonly string[] }) {
   if (!facts?.length) return null
   return <div data-testid="project-facts" className="break-words text-small text-text-muted">{facts.join(' · ')}</div>
@@ -109,8 +94,6 @@ function FactsLine({ facts }: { facts?: readonly string[] }) {
  * project. Below `md` it is a compact row.
  */
 export function ProjectCard({ project, as: Wrapper = 'div', ...rest }: ProjectCardProps) {
-  const buttons = <CardButtons project={project} tall={false} />
-  const rowButtons = <CardButtons project={project} tall />
   const description = project.description?.trim()
   return (
     <Wrapper {...rest} className={`group block h-full min-w-0 rounded-2xl ${FOCUS_RING}`}>
@@ -125,12 +108,10 @@ export function ProjectCard({ project, as: Wrapper = 'div', ...rest }: ProjectCa
         <div className="mt-auto space-y-2 border-t border-border-subtle pt-2.5 text-small">
           <div className="flex items-center justify-between gap-3">
             <span className="min-w-0 truncate"><ProjectCountsLine counts={project.counts} /></span>
-            {project.notJoined
-              ? (project.action ? null : buttons)
-              : <span data-testid="project-card-opens" aria-hidden className="shrink-0 text-body text-text-muted">›</span>}
+            <span data-testid="project-card-opens" aria-hidden className="shrink-0 text-body text-text-muted">›</span>
           </div>
-          {/* A further press (an org admin's Move) puts the buttons on a row of their own, so the state line keeps its room. */}
-          {project.action && <div data-testid="project-card-actions">{buttons}</div>}
+          {/* A further press (an org admin's Move) has a row of its own, so the state line keeps its room. */}
+          {project.action && <div data-testid="project-card-actions"><CardAction action={project.action} tall={false} /></div>}
         </div>
       </div>
 
@@ -141,7 +122,7 @@ export function ProjectCard({ project, as: Wrapper = 'div', ...rest }: ProjectCa
           <div className="truncate text-small"><ProjectCountsLine counts={project.counts} /></div>
           <FactsLine facts={project.facts} />
         </div>
-        {rowButtons}
+        <CardAction action={project.action} tall />
       </div>
     </Wrapper>
   )

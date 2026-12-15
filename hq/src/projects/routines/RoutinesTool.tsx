@@ -18,6 +18,7 @@ import { newRoutineHref, routineHref } from './routineAddresses'
 import { useRoutineActs } from './useRoutineActs'
 import { ROUTINES_REFRESH_MS, useMe, useRoutineFacts } from './useRoutineFacts'
 import { useBackgroundRead } from '@agenthix/ui/attention'
+import { PageRoleLine } from '../components/RoleLine'
 
 export const ROUTINES_SUBTITLE = 'Runs that repeat: on a schedule, an agent does what its instructions say. Each time is one run, shown in the Workroom and in Runs.'
 export const NO_ROUTINES = 'No routines yet. A routine has an agent do the same thing on a schedule, for example “every weekday at 9:00, check the site\'s links and report what is broken”.'
@@ -71,8 +72,9 @@ function RoutinesList({ projectId, projectKey, place, space }: { projectId: stri
             <h2 className="text-h2 font-medium text-text-primary">Routines</h2>
             <p className="text-small text-text-muted">{ROUTINES_SUBTITLE}</p>
           </div>
-          <Button leadingIcon={<Plus size={14} aria-hidden />} disabled={!!newWhy} title={newWhy} onClick={toNew}>New routine</Button>
+          {!newWhy && <Button leadingIcon={<Plus size={14} aria-hidden />} onClick={toNew}>New routine</Button>}
         </div>
+        <PageRoleLine projectId={projectId} when={!!newWhy} />
 
         {read.nudge}
         {routines.length === 0 ? (

@@ -2,7 +2,8 @@
  * A task list as hq answers it (spec T1–T5, Y1): one page of rows, the scorecards' counts and what each filter
  * offers. hq's `getTaskList` and `getMyTaskList` answer exactly this shape.
  */
-import type { ExecutionState, TaskState, TaskTypeKind } from '@agenthix/core'
+import type { ExecutionState, TaskState } from '@agenthix/core'
+import type { TaskTypePillKind } from './TaskTypePill'
 
 /** A scorecard: a task state, Late or No agent; All is no card. Never a run state (D9). */
 export type TaskListCard = 'backlog' | 'todo' | 'inProgress' | 'done' | 'late' | 'noAgent'
@@ -17,14 +18,15 @@ export type TaskListRow = {
   state: TaskState
   /** What its agent is doing with it now (D2): its avatar's ring. */
   executionState: ExecutionState | null
-  type: { name: string; icon: string; kind: TaskTypeKind }
-  /** Its column, by name only (never the task state beside it). */
+  type: { name: string; icon: string; kind: TaskTypePillKind }
+  /** Its status, by name only (never the task state beside it). */
   column: { id: string | null; name: string }
   project: { id: string; key: string; name: string }
   agent: { id: string; name: string; handle: string } | null
   /** Why its run waits or stops, as stored: the ring's words after its state. */
   runDetail: string | null
-  epic: { id: string; title: string } | null
+  /** The task it is a subtask of: its id and key only where the reader can open it. */
+  parent: { id?: string; key?: string; name: string } | null
   sprint: { id: string; name: string } | null
   /** `YYYY-MM-DD`. */
   due: string | null
@@ -33,8 +35,8 @@ export type TaskListRow = {
   fields: Record<string, { optionId: string; name: string }>
   updatedAt: string
   createdAt: string
-  /** An epic's tasks: how many, how many done, and how many in each open state. */
-  progress: { done: number; total: number; backlog: number; todo: number; inProgress: number } | null
+  /** Everything beneath it, where there is anything: how many are done, of how many. */
+  progress: { done: number; total: number } | null
 }
 
 export type TaskListCounts = { all: number } & Record<TaskListCard, number>
@@ -49,10 +51,12 @@ export type TaskListPageData = {
   total?: number
   counts: TaskListCounts
   options: {
-    /** Types and columns are named, so their id is their name. */
+    /** Types are named, so their id is their name. */
     types: TaskListOption[]
-    columns: TaskListOption[]
-    epics: TaskListOption[]
+    /** Each type's statuses, in the states' order. */
+    statuses: (TaskListOption & { state: TaskState })[]
+    /** The parents the list's tasks have, of those the reader can open. */
+    parents: (TaskListOption & { key?: string })[]
     sprints: TaskListOption[]
     agents: TaskListOption[]
     projects: TaskListOption[]
@@ -63,9 +67,11 @@ export type TaskListPageData = {
 /** The filters a list has in use; an absent one filters nothing. */
 export type TaskListFilters = {
   type?: string
-  column?: string
-  state?: TaskState
-  epicId?: string
+  /** One of `options.statuses`, by its id. */
+  status?: string
+  parentId?: string
+  /** The parent's name, for its chip: any task may be searched for, so the list's own choices need not hold it. */
+  parentName?: string
   sprintId?: string
   agentId?: string
   priority?: 'LOW' | 'MEDIUM' | 'HIGH'
@@ -79,4 +85,4 @@ export type TaskListFilters = {
 export type TaskListKind = 'project' | 'mine'
 
 /** A line's extra column (Fields ▾): a fixed one, or a custom field by `field:<id>`. */
-export type TaskListColumn = 'column' | 'agent' | 'due' | 'sprint' | 'priority' | `field:${string}`
+export type TaskListColumn = 'column' | 'parent' | 'agent' | 'due' | 'sprint' | 'priority' | `field:${string}`

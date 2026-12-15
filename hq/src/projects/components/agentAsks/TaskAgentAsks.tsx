@@ -5,7 +5,7 @@ import { useSocket, useSocketListener } from 'wasp/client/webSocket'
 import type { AgentAskCard } from '@agenthix/core'
 import { isFinal, useBackgroundRead } from '@agenthix/ui/attention'
 import { useAttention } from '../../../shared/components/AttentionDialog'
-import { pressFailureWords } from '../../../shared/failureWords'
+import { pressFailureAnd, pressFailureWords } from '../../../shared/failureWords'
 import { useDock } from '../../../dock/DockContext'
 import { threadPath } from '../../../conversations/threadPaths'
 import { AgentAskCardView } from './AgentAskCardView'
@@ -20,9 +20,8 @@ const NOT_STOPPED = { title: 'The task is still waiting', fallback: 'It did not 
  */
 export function pressRefusal(e: unknown): { title: string; text: string; final: boolean } {
   const { title, fallback } = NOT_STOPPED
-  const words = pressFailureWords(e, fallback).replace(/\.?$/, '.')
-  if (isFinal(e)) return { title, text: words, final: true }
-  return { title, text: `${words} Nothing was changed.`, final: false }
+  if (isFinal(e)) return { title, text: pressFailureWords(e, fallback).replace(/\.?$/, '.'), final: true }
+  return { title, text: pressFailureAnd(e, fallback), final: false }
 }
 
 /**

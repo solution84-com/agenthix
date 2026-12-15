@@ -85,11 +85,10 @@ describe('set_task_schedule — an agent only when a person asked (spec §3)', (
     expect(Object.keys(tool.schema)).toEqual(['taskId', 'at', 'timezone', 'clear'])
   })
 
-  it('refuses a start time on an epic, which is never run, setting nothing', async () => {
+  it('sets a start time on an epic, as on any task', async () => {
     await prisma.task.update({ where: { id: 't1' }, data: { typeId: await epicTypeOf((await prisma.task.findUniqueOrThrow({ where: { id: 't1' } })).projectId) } })
-    const err = await setTaskScheduleOp(danasChat(), { taskId: 't1', at: inAnHour() }).catch((e) => e)
-    expect(err).toMatchObject({ code: 'invalid', message: expect.stringMatching(/An epic is never run/) })
-    expect((await t1()).scheduleNextDueAt).toBeNull()
+    await setTaskScheduleOp(danasChat(), { taskId: 't1', at: inAnHour() })
+    expect((await t1()).scheduleNextDueAt).not.toBeNull()
   })
 
   it('clears a schedule', async () => {
@@ -107,7 +106,8 @@ describe('set_task_schedule — on behalf of the person behind the run (adr-0089
 
   it("is refused on a task done on someone else's behalf when the run's person is not a project admin", async () => {
     const frank = (await prisma.user.create({ data: {} })).id
-    await prisma.task.update({ where: { id: 't1' }, data: { onBehalfOfUserId: frank } })
+    const { projectId } = await prisma.task.update({ where: { id: 't1' }, data: { onBehalfOfUserId: frank } })
+    await prisma.projectMember.create({ data: { projectId, userId: frank } })
     const err = await expectForbidden(setTaskScheduleOp(taskRun(w), { taskId: 't1', at: inAnHour() }))
     expect(err.message).toMatch(/Only the person this task is done on behalf of/)
     expect((await t1()).scheduleAt).toBeNull()

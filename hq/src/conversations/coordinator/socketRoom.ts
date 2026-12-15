@@ -15,6 +15,7 @@ import { liveTurn } from './liveTurns'
 import { mayReplayTurn, provideAudience } from './entitledEmit'
 import { audienceDeps } from './entitledAudience'
 import { shownAs } from '../store/timelineEvents'
+import { joinChecked } from '../../server/roomAccess'
 
 // The emitter decides who is sent an event from these (entitledEmit.ts), which it cannot import itself.
 provideAudience({ audienceDeps })
@@ -47,13 +48,11 @@ export async function joinConversationRoom(
 ): Promise<boolean> {
   const userId = socket.data?.user?.id
   if (!userId || typeof conversationId !== 'string' || conversationId === '' || conversationId.length > 200) return false
-  try {
-    await requireReader(conversationId, userId)
-  } catch {
+  const reads = () => requireReader(conversationId, userId).then(() => true, () => false)
+  if (!(await joinChecked(socket, conversationRoom(conversationId), reads))) {
     log.warn(`${socket.id} denied join to ${conversationRoom(conversationId)}: may not read this conversation`)
     return false
   }
-  socket.join(conversationRoom(conversationId))
   const replay = replayFor(conversationId)
   // Only someone the running turn was streaming to when it began is sent what it has written.
   if (replay && (await mayReplay(conversationId, replay.turnId, userId))) {

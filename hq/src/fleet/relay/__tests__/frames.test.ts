@@ -6,14 +6,14 @@ const { major } = parseProtocolVersion(HOST_PROTOCOL_VERSION)!
 const raw = (version: unknown) => JSON.stringify({ version, type: 'host.ping', payload: {} })
 
 describe('parseFrame @SC-1129', () => {
-  it('reads a frame of this major, or one major apart', () => {
-    for (const version of [HOST_PROTOCOL_VERSION, `${major}.99`, `${major + 1}.0`]) {
+  it('reads a frame of this major', () => {
+    for (const version of [HOST_PROTOCOL_VERSION, `${major}.99`]) {
       expect(parseFrame(raw(version))).toMatchObject({ version, type: 'host.ping' })
     }
   })
 
-  it('drops a frame two or more majors apart, or without a readable version', () => {
-    for (const version of [`${major + 2}.0`, `${major + 3}.4`, 'one', '', undefined, 1]) {
+  it('drops a frame of another major, one apart too (adr-0235), or without a readable version', () => {
+    for (const version of [`${major + 1}.0`, `${major - 1}.0`, `${major + 3}.4`, 'one', '', undefined, 1]) {
       expect(parseFrame(raw(version))).toBeNull()
     }
   })

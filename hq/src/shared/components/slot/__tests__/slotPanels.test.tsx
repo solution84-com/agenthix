@@ -169,6 +169,17 @@ describe('the Projects panel (L8–L10)', () => {
     expect(within(docked()).queryByTestId('panel-loading')).toBeNull()
   })
 
+  it("beside another page, the menu kept is this person's own: made a Planner meanwhile, the work's sections go (adr-0231)", () => {
+    server.data['getProjectByKey:AGX'] = { id: 'p1', key: 'AGX', name: 'Agenthix', seesWork: false }
+    const worked = { ...project, sections: [...project.sections, { id: 'runs', label: 'Runs', href: '/projects/AGX?tool=runs', group: 'Agents at work' }] }
+    renderAt('/projects/AGX', (p) => (p === '/projects/AGX' ? worked : null))
+    expect(within(docked()).getByRole('link', { name: 'Runs' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'go /library' }))
+    expect(docked().getAttribute('aria-label')).toBe('Agenthix menu')
+    expect(within(docked()).queryByRole('link', { name: 'Runs' })).toBeNull()
+    expect(within(docked()).getByRole('link', { name: 'Boards' })).toBeTruthy()
+  })
+
   it('a deep link to a project the viewer cannot see: no panel of it, no name in the slot (P4, T1)', () => {
     server.errors['getProjectByKey:AUDIT'] = notFound
     renderAt('/projects/AUDIT')

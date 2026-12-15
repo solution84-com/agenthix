@@ -106,6 +106,17 @@ describe("the lead in a project's data @SC-502", () => {
     expect((await getProject({ projectId: project.id }, ctx(admin))).lead).toBeNull()
   })
 
+  it.each(['VIEWER', 'PLANNER'] as const)('is shown while the lead is a %s: the lead grants nothing, and their role takes nothing from it', async (role) => {
+    const { admin, member, project } = await privateProject()
+    await setProjectLead({ projectId: project.id, userId: member.id }, ctx(admin))
+    await prisma.projectMember.update({ where: { projectId_userId: { projectId: project.id, userId: member.id } }, data: { role } })
+
+    expect((await getProject({ projectId: project.id }, ctx(admin))).lead).toMatchObject({ userId: member.id })
+    // Settings offers everyone added to the project, so choosing one of them again is taken.
+    await setProjectLead({ projectId: project.id, userId: member.id }, ctx(admin))
+    expect((await prisma.project.findUniqueOrThrow({ where: { id: project.id } })).leadUserId).toBe(member.id)
+  })
+
   it('is cleared when the person is removed from the organisation', async () => {
     const { admin, member, project } = await privateProject()
     await setProjectLead({ projectId: project.id, userId: member.id }, ctx(admin))

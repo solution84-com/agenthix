@@ -29,12 +29,18 @@ export interface TaskActivityListProps {
   onMore?: () => void
   loading?: boolean
   now?: Date
+  /** What an empty list and the line under it say, where it isn't a task's. */
+  emptyText?: string
+  footnote?: string
 }
 
 /** A task's activity (T0, the Activity tab): newest first, one line each; a run's or a comment's line opens its tab. */
-export function TaskActivityList({ lines, onOpen, onMore, loading, now = new Date() }: TaskActivityListProps) {
+export function TaskActivityList({
+  lines, onOpen, onMore, loading, now = new Date(), emptyText = 'Nothing has happened to this task yet.',
+  footnote = "Newest first. Everything that happened to the task; a run's steps are in Runs, a comment's words in Comments.",
+}: TaskActivityListProps) {
   if (loading && lines.length === 0) return <p className="text-small text-text-muted">Loading…</p>
-  if (lines.length === 0) return <EmptyState variant="inline" title="Nothing has happened to this task yet." />
+  if (lines.length === 0) return <EmptyState variant="inline" title={emptyText} />
   return (
     <div className="space-y-2">
       <ol aria-label="Activity" className="space-y-0.5">
@@ -61,7 +67,7 @@ export function TaskActivityList({ lines, onOpen, onMore, loading, now = new Dat
           {loading ? 'Loading…' : 'Show earlier activity'}
         </button>
       )}
-      <p className="text-micro text-text-muted">Newest first. Everything that happened to the task; a run's steps are in Runs, a comment's words in Comments.</p>
+      <p className="text-micro text-text-muted">{footnote}</p>
     </div>
   )
 }

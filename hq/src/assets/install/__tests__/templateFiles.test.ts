@@ -36,7 +36,7 @@ describe("a task template's files", () => {
 
   it('refuses a missing file, a type missing a state, and skills', () => {
     expect(validateTemplate('task-template', [f('board.json', {})]).errors[0]).toMatch(/task-template\.json/)
-    expect(validateTemplate('task-template', tpl({ types: [{ ...bug, columns: bug.columns.slice(0, 3) }] })).errors[0]).toMatch(/Done needs at least one column/)
+    expect(validateTemplate('task-template', tpl({ types: [{ ...bug, columns: bug.columns.slice(0, 3) }] })).errors[0]).toMatch(/Done needs at least one status/)
     expect(validateTemplate('task-template', tpl({ types: [bug] }, [f('skills/x/SKILL.md', 'x')])).errors).toEqual(['A task template carries no skills.'])
   })
 })

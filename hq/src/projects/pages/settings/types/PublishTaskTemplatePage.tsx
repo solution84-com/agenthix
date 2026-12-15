@@ -2,7 +2,7 @@ import { useId, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { useAction, useQuery, getTaskTemplateSource, proposeTaskTemplate, publishTaskTemplate } from 'wasp/client/operations'
 import { CONTROL_HEIGHT, DISABLED, MarkdownBox } from '@agenthix/ui/primitives'
-import { TaskTypeMark } from '@agenthix/ui/tasks'
+import { TaskTypePill } from '@agenthix/ui/tasks'
 import type { TaskTypeView } from '@agenthix/core'
 import { useProjectPlace } from '../../../place/useProjectPlace'
 import { useAttention } from '../../../../shared/components/AttentionDialog'
@@ -16,6 +16,8 @@ import { OptionChips } from '../../../../library/components/TaskTemplateHolds'
 import { INPUT } from '../Part'
 import { settingsTabHref } from '../SettingsTabs'
 import { SettingsFormFrame } from './SettingsFormFrame'
+import { PageRoleLine } from '../../../components/RoleLine'
+import { useTaskRights } from '../../../../shared/hooks/useTaskRights'
 import { holdsWords, identityWords } from './publishWords'
 import { BUILT_IN_KEPT, tasksWords } from './typeRules'
 
@@ -26,9 +28,8 @@ function TypeRow({ type, tasks, on, onToggle }: { type: TaskTypeView; tasks: num
   return (
     <label className={`flex items-start gap-3 border-b border-border-subtle px-2 py-2.5 ${builtIn ? 'opacity-40' : 'cursor-pointer'}`} title={builtIn ? `${BUILT_IN_KEPT}, so they are not shared` : undefined}>
       <input type="checkbox" className={`${BOX} mt-1`} checked={on} disabled={builtIn} onChange={onToggle} aria-label={type.name} />
-      <TaskTypeMark type={type} variant="tile" />
       <span className="min-w-0 flex-1 space-y-1">
-        <span className="block text-body font-medium text-text-primary">{type.name}</span>
+        <span className="flex"><TaskTypePill name={type.name} kind={type.kind} /></span>
         <span className="block text-micro text-text-muted">{builtIn ? 'Built in' : `${tasksWords(tasks)} here`}</span>
         <StateColumnsInline columns={type.columns} />
       </span>
@@ -55,7 +56,7 @@ const toggle = (set: Set<string>, id: string) => { const next = new Set(set); if
  * Publish (or Propose) as task template, at `/projects/:key/settings/types/publish` (spec D16, TM2): a name, a
  * description in the one Markdown editor, and a tick for each type and field to include. Administrators and Library
  * maintainers publish version 1.0.0 to the organisation's Library and land on its page; anyone else sends it for a
- * maintainer to review. Task and Epic are in every project, so they are never shared.
+ * maintainer to review. The built-in types are in every project, so they are never shared.
  */
 export function PublishTaskTemplatePage() {
   const { key = '' } = useParams<{ key: string }>()
@@ -63,7 +64,10 @@ export function PublishTaskTemplatePage() {
   const nameId = useId()
   const { project, place } = useProjectPlace(key)
   const projectId = project?.id
-  const { data: source } = useQuery(getTaskTemplateSource, projectId ? { projectId } : undefined, { enabled: !!projectId })
+  const rights = useTaskRights(projectId)
+  // Opened by its address by someone who may not change the types, as in a closed project: no form, and the line says why.
+  const locked = rights.known && !!rights.whyNotWork
+  const { data: source } = useQuery(getTaskTemplateSource, projectId ? { projectId } : undefined, { enabled: !!projectId && !locked })
   const publish = useAction(publishTaskTemplate)
   const propose = useAction(proposeTaskTemplate)
   const attention = useAttention()
@@ -91,9 +95,9 @@ export function PublishTaskTemplatePage() {
   return (
     <SettingsFormFrame
       projectKey={key} place={place} projectName={project?.name} title={title} under={under}
-      onCancel={back} submit={{ label: publishes ? 'Publish' : 'Send for review', onClick: send, disabled: !!why, why }}
+      onCancel={back} submit={locked ? null : { label: publishes ? 'Publish' : 'Send for review', onClick: send, disabled: !!why, why }}
     >
-      {!source ? <p className="text-small text-text-muted">Loading…</p> : (
+      {locked && projectId ? <PageRoleLine projectId={projectId} when framed={false} /> : !source ? <p className="text-small text-text-muted">Loading…</p> : (
         <div className="max-w-3xl space-y-5">
           <div className="max-w-[420px]">
             <label htmlFor={nameId} className="mb-1.5 block text-small text-text-secondary">Name</label>

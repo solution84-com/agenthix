@@ -13,7 +13,7 @@ export type DeleteOffer = 'delete' | 'only-org-admin' | 'none'
 /**
  * Who may change which part of a project's Settings, as the server enforces it:
  * the project's own fields are its admins' (updateProject, setProjectLead,
- * setProjectAccessLevel); filing under a product or programme and deleting are
+ * setProjectAccessLevel); filing under a product or program and deleting are
  * the organisation admins'. A personal project is its person's alone, with none
  * of the shared parts, and its owner deletes it.
  */

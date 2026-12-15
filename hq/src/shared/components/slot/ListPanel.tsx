@@ -35,7 +35,7 @@ export type ListPanelConfig = {
 /** Your space is always there and never pinned, so its Workroom (which opens at `/space?tool=runs`) is not either. */
 const isYourSpaceRoom = (href: string) => href === '/space' || href.startsWith('/space?')
 
-function FindField({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+export function FindField({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
   return (
     <label className="relative my-1 block shrink-0">
       <span className="sr-only">{label}</span>

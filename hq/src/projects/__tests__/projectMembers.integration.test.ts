@@ -98,10 +98,10 @@ describe('addProjectMember @SC-593', () => {
     expect(await roleOf(project.id, orgAdmin.id)).toBeNull()
   })
 
-  it('an org admin may still add themselves to an open project', async () => {
+  it('nor to an open one: nobody raises their own role in a project (adr-0232)', async () => {
     const { orgAdmin, project } = await team('OPEN')
-    await addProjectMember({ projectId: project.id, userId: orgAdmin.id, role: 'ADMIN' }, as(orgAdmin))
-    expect(await roleOf(project.id, orgAdmin.id)).toBe('ADMIN')
+    await expect(addProjectMember({ projectId: project.id, userId: orgAdmin.id, role: 'ADMIN' }, as(orgAdmin))).rejects.toMatchObject({ statusCode: 403 })
+    expect(await roleOf(project.id, orgAdmin.id)).toBeNull()
   })
 
   it('refuses someone who has left the organisation', async () => {
@@ -135,7 +135,7 @@ describe('setProjectMemberRole @SC-593', () => {
 
   it("makes a member the project's Viewer (adr-0102): their open tasks here wait for someone else, and only they change @SC-626", async () => {
     const { admin, member, project } = await team()
-    const theirs = await makeTask(project.id, { onBehalfOfUserId: member.id })
+    const theirs = await makeTask(project.id, { onBehalfOfUserId: member.id, assignedAgentId: (await createAgent()).id })
     const others = await makeTask(project.id, { onBehalfOfUserId: admin.id })
     await setProjectMemberRole({ projectId: project.id, userId: member.id, role: 'VIEWER' }, as(admin))
     expect(await roleOf(project.id, member.id)).toBe('VIEWER')
@@ -214,7 +214,7 @@ describe('removeProjectMember @SC-593', () => {
   it('hands their open tasks to the member chosen, and only to a member', async () => {
     const { admin, member, project } = await team()
     const outsider = await createUser()
-    const theirs = await makeTask(project.id, { onBehalfOfUserId: member.id })
+    const theirs = await makeTask(project.id, { onBehalfOfUserId: member.id, assignedAgentId: (await createAgent()).id })
     await expect(removeProjectMember({ projectId: project.id, userId: member.id, openTasks: { kind: 'person', userId: outsider.id } }, as(admin)))
       .rejects.toMatchObject({ statusCode: 400 })
     expect(await roleOf(project.id, member.id)).toBe('MEMBER')
@@ -252,7 +252,7 @@ describe('setProjectAccessLevel @SC-594', () => {
 describe("ending someone's access @SC-595", () => {
   it.each(['PRIVATE', 'OPEN'] as const)('removing a member of a %s project holds memberLeftProject for each site holding their home, and leaves their tasks waiting', async (level) => {
     const { admin, member, project } = await team(level)
-    const theirs = await makeTask(project.id, { onBehalfOfUserId: member.id })
+    const theirs = await makeTask(project.id, { onBehalfOfUserId: member.id, assignedAgentId: (await createAgent()).id })
     await createSession({ userId: member.id, agentId: (await createAgent()).id, primaryOwnerType: 'project', primaryOwnerId: project.id })
 
     await removeProjectMember({ projectId: project.id, userId: member.id, openTasks: WAIT }, as(admin))
@@ -276,7 +276,7 @@ describe("ending someone's access @SC-595", () => {
 
   it('a removal that fails holds nothing and blocks nothing', async () => {
     const { admin, member, project } = await team()
-    const theirs = await makeTask(project.id, { onBehalfOfUserId: member.id })
+    const theirs = await makeTask(project.id, { onBehalfOfUserId: member.id, assignedAgentId: (await createAgent()).id })
     const tx = vi.spyOn(prisma, '$transaction').mockRejectedValueOnce(new Error('constraint'))
     await expect(removeProjectMember({ projectId: project.id, userId: member.id, openTasks: WAIT }, as(admin))).rejects.toThrow('constraint')
     tx.mockRestore()
@@ -285,22 +285,21 @@ describe("ending someone's access @SC-595", () => {
   })
 })
 
-// adr-0099: anyone in the organisation joins an open project in one step.
+// adr-0232: nobody joins a project by themselves; its work comes only from being added.
 describe('joinProject and leaveProject @SC-591', () => {
-  it("never promotes a Viewer who asks to join again: joining keeps the role they have", async () => {
+  it("refuses a Viewer of it, who keeps the role they have", async () => {
     const { project } = await team('OPEN')
     const viewer = await createUser()
     await prisma.projectMember.create({ data: { projectId: project.id, userId: viewer.id, role: 'VIEWER' } })
-    await joinProject({ projectId: project.id }, as(viewer))
+    await expect(joinProject({ projectId: project.id }, as(viewer))).rejects.toMatchObject({ statusCode: 403 })
     expect(await roleOf(project.id, viewer.id)).toBe('VIEWER')
   })
 
-  it('joins an open project as a Member, once however often asked', async () => {
+  it('refuses anyone an open project is open to, saying who adds them, and writes nothing', async () => {
     const { project } = await team('OPEN')
     const newcomer = await createUser()
-    await joinProject({ projectId: project.id }, as(newcomer))
-    await joinProject({ projectId: project.id }, as(newcomer))
-    expect(await roleOf(project.id, newcomer.id)).toBe('MEMBER')
+    await expect(joinProject({ projectId: project.id }, as(newcomer))).rejects.toMatchObject({ statusCode: 403, message: expect.stringContaining('ask one of its admins to add you') })
+    expect(await roleOf(project.id, newcomer.id)).toBeNull()
   })
 
   it("answers a private project, or someone's own, as missing", async () => {
@@ -314,7 +313,7 @@ describe('joinProject and leaveProject @SC-591', () => {
 
   it('leaves, with their open tasks waiting; never as the last admin', async () => {
     const { admin, member, project } = await team('OPEN')
-    const theirs = await makeTask(project.id, { onBehalfOfUserId: member.id })
+    const theirs = await makeTask(project.id, { onBehalfOfUserId: member.id, assignedAgentId: (await createAgent()).id })
     await expect(leaveProject({ projectId: project.id }, as(admin))).rejects.toMatchObject({ statusCode: 400 })
     await leaveProject({ projectId: project.id }, as(member))
     expect(await roleOf(project.id, member.id)).toBeNull()

@@ -6,7 +6,7 @@ import {
 } from 'wasp/client/operations'
 import { Button, EmptyState, FOCUS_RING, DISABLED } from '@agenthix/ui/primitives'
 import { useAttention } from '../../shared/components/AttentionDialog'
-import { useMayWork, useWhyNotWork } from '../../shared/hooks/useMayWork'
+import { useTaskRights } from '../../shared/hooks/useTaskRights'
 import { usePhoneActions, type PhoneAction } from '../../shared/layouts/phoneActions'
 import { refusalText } from '../../shared/refusal'
 import type { ProjectSprints, SprintSummary } from '../projectSprintView'
@@ -17,10 +17,11 @@ import { planSprintPath } from './sprintPaths'
 import type { SprintCard } from './SprintTaskBits'
 import { seriesLine } from './sprintWords'
 import { useBackgroundRead } from '@agenthix/ui/attention'
+import { PageRoleLine } from '../components/RoleLine'
 
 type Dialog = 'start' | 'length' | 'rename' | 'finish' | 'past' | null
 
-const QUIET_LINK = `rounded text-link hover:underline ${FOCUS_RING}`
+const QUIET_LINK = `rounded text-link not-disabled:hover:underline ${FOCUS_RING} ${DISABLED}`
 
 /**
  * A project's Sprints (spec D8, D13, N7, the Sprints design): the series' one length, the current sprint and how it is
@@ -33,8 +34,8 @@ export function SprintsTool({ projectKey, workroomHref }: { projectKey?: string;
   const navigate = useNavigate()
   const { data: project } = useQuery(getProjectByKey, key ? { key } : undefined, { enabled: !!key })
   const projectId: string | undefined = project?.id
-  const mayChange = useMayWork(projectId)
-  const whyNot = useWhyNotWork(projectId)
+  const why = useTaskRights(projectId).whyNotPlan
+  const mayChange = !why
   const query = useQuery(getProjectSprints, projectId ? { projectId } : undefined, { enabled: !!projectId })
   const { data, refetch } = query
   const read = useBackgroundRead(query, { what: 'The sprints' })
@@ -53,7 +54,6 @@ export function SprintsTool({ projectKey, workroomHref }: { projectKey?: string;
     setDialog(null)
     work().then(result => { void refetch(); void refetchTasks(); then?.(result) }, err => attention.show({ title, text: refusalText(err), retry: () => run(title, work, then) }))
   }
-  const why = mayChange ? undefined : whyNot
   const next: SprintSummary | undefined = series?.upcoming[0]
   const nextNumber = next?.number ?? (current ? current.number + 1 : 1)
   const planNextSprintNow = () => {
@@ -68,12 +68,13 @@ export function SprintsTool({ projectKey, workroomHref }: { projectKey?: string;
     else setDialog('finish')
   }
 
-  const actions: PhoneAction[] | null = !series ? null : current
+  // What they may not do isn't offered: the page says why once (tasks.md T5b).
+  const actions: PhoneAction[] | null = !series || why ? null : current
     ? [
-        { label: `Plan Sprint ${nextNumber}`, onSelect: planNextSprintNow, disabledWhy: why },
-        { label: 'Sprint length…', onSelect: () => setDialog('length'), disabledWhy: why },
+        { label: `Plan Sprint ${nextNumber}`, onSelect: planNextSprintNow },
+        { label: 'Sprint length…', onSelect: () => setDialog('length') },
       ]
-    : [{ label: 'Start sprints', onSelect: () => setDialog('start'), disabledWhy: why }]
+    : [{ label: 'Start sprints', onSelect: () => setDialog('start') }]
   const onPhone = usePhoneActions(actions)
 
   if (read.failedWithoutData) return read.nudge
@@ -81,9 +82,9 @@ export function SprintsTool({ projectKey, workroomHref }: { projectKey?: string;
 
   const upcomingLast = series.upcoming.at(-1) ?? current
   const lengthDays = series.lengthDays ?? 14
-  const primary = current
-    ? <Button disabled={!mayChange} title={why} onClick={planNextSprintNow}>Plan Sprint {nextNumber}</Button>
-    : <Button disabled={!mayChange} title={why} onClick={() => setDialog('start')}>Start sprints</Button>
+  const primary = !mayChange ? null : current
+    ? <Button onClick={planNextSprintNow}>Plan Sprint {nextNumber}</Button>
+    : <Button onClick={() => setDialog('start')}>Start sprints</Button>
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
@@ -96,10 +97,11 @@ export function SprintsTool({ projectKey, workroomHref }: { projectKey?: string;
                 <span className="max-lg:hidden">{seriesLine(lengthDays, current.startDate)}</span>
                 <span className="lg:hidden">{seriesLine(lengthDays, current.startDate, true)}</span>
                 {' '}
-                <button type="button" onClick={() => setDialog('length')} disabled={!mayChange} title={why} className={`${QUIET_LINK} max-lg:hidden`}>Sprint length…</button>
+                {mayChange && <button type="button" onClick={() => setDialog('length')} className={`${QUIET_LINK} max-lg:hidden`}>Sprint length…</button>}
               </p>
             )}
             {read.nudge}
+            <PageRoleLine projectId={projectId} when={!mayChange} className="pt-2" />
           </div>
           <div className={`flex shrink-0 items-center gap-2 ${onPhone ? 'max-lg:hidden' : ''}`}>{primary}</div>
         </div>
@@ -114,11 +116,11 @@ export function SprintsTool({ projectKey, workroomHref }: { projectKey?: string;
         ) : (
           <div className="mt-4 space-y-4 max-lg:mt-3">
             <CurrentSprintCard
-              sprint={current} tasks={currentTasks as SprintCard[] | undefined} projectKey={key} mayChange={mayChange}
+              sprint={current} tasks={currentTasks as SprintCard[] | undefined} projectKey={key} why={why}
               workroomHref={workroomHref} onFinish={onFinish} onRename={() => setDialog('rename')}
             />
             <UpcomingSprints
-              sprints={series.upcoming} projectKey={key}
+              sprints={series.upcoming} projectKey={key} mayPlan={mayChange}
               addAhead={series.mayPlanAhead && mayChange && series.upcoming.length > 0 && upcomingLast
                 ? { label: `Plan Sprint ${upcomingLast.number + 1} ahead`, onAdd: () => run('The next sprint was not planned', () => planNext({ projectId })) }
                 : undefined}

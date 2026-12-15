@@ -20,9 +20,9 @@ import { useBackgroundRead } from '@agenthix/ui/attention'
 import { PinButton } from '../../pins/components/PinButton'
 import { usePinPhoneAction } from '../../pins/components/usePinPhoneAction'
 import { useRecordOpen } from '../../navigation/useRecordOpen'
+import { PageRoleLine } from '../components/RoleLine'
 
 const LINK = `inline-flex items-center rounded text-small text-link hover:underline ${FOCUS_RING}`
-const ADMINS_ONLY = "Only this project's admins can stop every run in it"
 
 type Dialog = { kind: 'start'; agent: WorkroomAgent } | { kind: 'startAll' } | { kind: 'stopAll' } | null
 
@@ -62,14 +62,15 @@ export function WorkroomTool({ projectId, projectKey, projectName, isProjectAdmi
   const viewer = mayWork ? undefined : whyNot
   const counts = room?.counts
   const anything = !!counts && counts.running + counts.waiting > 0
-  const stopAllWhy = !isProjectAdmin ? ADMINS_ONLY : !anything ? 'Nothing is running' : undefined
+  const stopAllWhy = !anything ? 'Nothing is running' : undefined
   const startAllWhy = viewer ?? (counts && counts.ready === 0 ? 'No task is ready for any agent' : undefined)
 
   // On a phone the title is the top bar's, so the Workroom is pinned from the ⋯ (P20); none while it has no agent.
   const phonePin = usePinPhoneAction('WORKROOM', room && room.agents.length > 0 ? projectId : null, `${projectName}’s Workroom`)
+  // Start all for who may work, Stop every run for its admins (spec §9): to anyone else neither is offered (tasks.md T5b).
   const actions: PhoneAction[] | null = room ? [
-    { label: 'Start all agents…', onSelect: () => setDialog({ kind: 'startAll' }), disabledWhy: startAllWhy },
-    { label: 'Stop every run…', onSelect: () => setDialog({ kind: 'stopAll' }), disabledWhy: stopAllWhy },
+    ...(viewer ? [] : [{ label: 'Start all agents…', onSelect: () => setDialog({ kind: 'startAll' }), disabledWhy: startAllWhy }]),
+    ...(isProjectAdmin && !viewer ? [{ label: 'Stop every run…', onSelect: () => setDialog({ kind: 'stopAll' }), disabledWhy: stopAllWhy }] : []),
     ...(phonePin.action ? [phonePin.action] : []),
   ] : null
   const onPhone = usePhoneActions(actions)
@@ -79,6 +80,7 @@ export function WorkroomTool({ projectId, projectKey, projectName, isProjectAdmi
   if (!room || !counts) return <p className="px-6 py-6 text-small text-text-muted max-lg:px-3">Reading the Workroom…</p>
 
   const controlsOf = (a: WorkroomAgent): CardControls => ({
+    locked: !!viewer,
     onStart: () => setDialog({ kind: 'start', agent: a }),
     startWhy: viewer ?? (a.ready === 0 ? `No task is ready for ${a.name}` : undefined),
     startTitle: startTitle(a),
@@ -121,16 +123,21 @@ export function WorkroomTool({ projectId, projectKey, projectName, isProjectAdmi
             <p className="min-h-[1lh] text-small text-text-muted">{subtitle}</p>
           </div>
           <div className={`flex shrink-0 items-center gap-2 ${onPhone ? 'max-lg:hidden' : ''}`}>
-            <Button variant="secondary" leadingIcon={<Square size={14} aria-hidden className="fill-current" />} disabled={!!stopAllWhy} title={stopAllWhy} onClick={() => setDialog({ kind: 'stopAll' })}>
-              Stop every run…
-            </Button>
-            <Button leadingIcon={<Play size={14} aria-hidden className="fill-current" />} disabled={!!startAllWhy} title={startAllWhy} onClick={() => setDialog({ kind: 'startAll' })}>
-              Start all agents…
-            </Button>
+            {isProjectAdmin && !viewer && (
+              <Button variant="secondary" leadingIcon={<Square size={14} aria-hidden className="fill-current" />} disabled={!!stopAllWhy} title={stopAllWhy} onClick={() => setDialog({ kind: 'stopAll' })}>
+                Stop every run…
+              </Button>
+            )}
+            {!viewer && (
+              <Button leadingIcon={<Play size={14} aria-hidden className="fill-current" />} disabled={!!startAllWhy} title={startAllWhy} onClick={() => setDialog({ kind: 'startAll' })}>
+                Start all agents…
+              </Button>
+            )}
           </div>
         </div>
 
         {read.nudge}
+        <PageRoleLine projectId={projectId} when={!!viewer} className="pt-2" />
         <UnansweredSitesNotice copy={unansweredSitesCopy(room.unanswered, "today's runs")} className="mt-3" />
         <Scorecards label="Runs today" items={cards} className="pt-4 max-lg:pt-3" />
         <div className="mt-4 border-t border-border-subtle" />
@@ -139,7 +146,7 @@ export function WorkroomTool({ projectId, projectKey, projectName, isProjectAdmi
           <div className="pt-4">
             <EmptyState
               variant="inline"
-              title="Nothing has run in this project yet. Put tasks in a To do column with an agent, then ▶ Start that agent here, or run one task from its page (Run). Replies in conversations show here too."
+              title="Nothing has run in this project yet. Put tasks in To do with an agent, then ▶ Start that agent here, or run one task from its page (Run). Replies in conversations show here too."
             />
           </div>
         )}

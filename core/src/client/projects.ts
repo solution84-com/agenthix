@@ -6,12 +6,34 @@ import type { BoardFields } from './boards.js'
 import type { AgentRef, TaskFields } from './tasks.js'
 
 /**
- * Who may see a project and join it: everyone in the organisation (`OPEN`), its space's members (`SPACE`, since client
- * protocol 1.10), or only its members (`PRIVATE`). A client that meets a value it does not know reads it as private
+ * Who sees a project's tasks without being added to it: everyone in the organisation (`OPEN`), its space's members
+ * (`SPACE`, since client protocol 1.10), or nobody (`PRIVATE`). None of them gives its work. A client that meets a value it does not know reads it as private
  * (`readProjectAccessLevel`, spaces.ts).
  */
 export type ProjectAccessLevel = 'OPEN' | 'PRIVATE' | 'SPACE'
-export type ProjectRole = 'ADMIN' | 'MEMBER' | 'VIEWER'
+/**
+ * A person's role in a project, each adding to the one before: a Viewer sees its tasks and comments on them, a Planner
+ * adds and changes them, a Member does the work, an Admin runs it.
+ */
+export type ProjectRole = 'ADMIN' | 'MEMBER' | 'VIEWER' | 'PLANNER'
+
+/**
+ * The roles that do a project's work: read its files, conversations and runs, and start them. Tested for by name, never
+ * as "not a Viewer", so a role added later opens nothing until someone adds it here.
+ */
+export const WORKING_ROLES = ['ADMIN', 'MEMBER'] as const satisfies readonly ProjectRole[]
+
+export function roleWorks(role: ProjectRole | null | undefined): boolean {
+  return role != null && (WORKING_ROLES as readonly ProjectRole[]).includes(role)
+}
+
+/**
+ * Whether the reader of a listed project does its work. Their own personal project has them in it with no role, and
+ * they do. It says nothing of a closed project, which nobody works in.
+ */
+export function worksInProject(project: { isMember: boolean; myRole?: ProjectRole | null }): boolean {
+  return project.isMember && (project.myRole == null || roleWorks(project.myRole))
+}
 
 /** A project's own fields, as hq stores them. */
 export type ProjectFields = {

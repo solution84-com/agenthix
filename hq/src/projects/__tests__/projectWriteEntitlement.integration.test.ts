@@ -28,7 +28,8 @@ import {
 import { startAgentInProject, startAllAgents, stopAgentInProject } from '../agentLineOperations'
 import { finishProjectSprint, updateProjectSprint } from '../sprintOperations'
 import { saveBoardView } from '../boardViewOperations'
-import { updateTaskPlan, createMilestone, updateMilestone, deleteMilestone } from '../planOperations'
+import { updateTaskPlan } from '../planOperations'
+import { createMilestone, updateMilestone, deleteMilestone } from '../planning/milestoneOperations'
 import * as taskRunnerFake from '../../test/fakes/TaskRunner'
 import { steerTaskRun } from '../steerTaskOperations'
 import * as siteStoreFake from '../../test/fakes/siteRuntimeStore'
@@ -48,12 +49,12 @@ const cases: Case[] = [
   {
     name: 'updateMilestone',
     call: async (c, x) => updateMilestone({ milestoneId: (await prisma.milestone.findFirstOrThrow({ where: { projectId: c.project.id } })).id, name: 'n' }, x),
-    prepare: (c) => prisma.milestone.create({ data: { projectId: c.project.id, name: 'm', date: new Date('2026-11-30') } }),
+    prepare: (c) => prisma.milestone.create({ data: { number: 901, projectId: c.project.id, name: 'm', date: new Date('2026-11-30') } }),
   },
   {
     name: 'deleteMilestone',
     call: async (c, x) => deleteMilestone({ milestoneId: (await prisma.milestone.findFirstOrThrow({ where: { projectId: c.project.id } })).id }, x),
-    prepare: (c) => prisma.milestone.create({ data: { projectId: c.project.id, name: 'm', date: new Date('2026-11-30') } }),
+    prepare: (c) => prisma.milestone.create({ data: { number: 902, projectId: c.project.id, name: 'm', date: new Date('2026-11-30') } }),
   },
   {
     name: 'unarchiveTask', call: (c, x) => unarchiveTask({ taskId: c.task.id }, x),
@@ -93,6 +94,9 @@ const cases: Case[] = [
   },
 ]
 
+/** What does the work refuses for want of membership; what plans answers as if the task, sprint or project were not there. */
+const OF_ITS_WORK: ReadonlySet<string> = new Set(['steerTaskRun', 'runTask', 'startAgentInProject', 'startAllAgents', 'stopAgentInProject'])
+
 describe('a write into a project requires membership of it', () => {
   for (const { name, call, prepare } of cases) {
     it(`${name} refuses an org admin who is not a member of this private project, and writes nothing`, async () => {
@@ -100,7 +104,7 @@ describe('a write into a project requires membership of it', () => {
       await prepare?.(cast)
       const before = await projectState()
 
-      await expect(Promise.resolve(call(cast, ctx(cast.outsider)))).rejects.toMatchObject({ statusCode: 403 })
+      await expect(Promise.resolve(call(cast, ctx(cast.outsider)))).rejects.toMatchObject({ statusCode: OF_ITS_WORK.has(name) ? 403 : 404 })
 
       expect(await projectState()).toEqual(before)
       expect(taskRunnerFake.startedTasks).toEqual([])

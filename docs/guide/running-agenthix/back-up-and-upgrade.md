@@ -17,6 +17,13 @@ what it does and who planned it, and what was done in the last 30 days.
 
 ![Maintenance, listing what is planned across HQ and the sites, and what was done in the last 30 days](https://github.com/solution84-com/agenthix/releases/download/v0.1.0-alpha.4/console-maintenance.png)
 
+## Before you upgrade to a new version
+
+Read what the [changelog](https://github.com/solution84-com/agenthix/blob/main/CHANGELOG.md) says of it. Until 1.0, a new version may change or remove
+something you use. Each such change is marked **Breaking**, with what to do before or after. Where it says that every part is upgraded together,
+upgrade HQ, every site and every machine's host service in one go: until they match, the part that is behind is refused, and says
+that it needs upgrading.
+
 ## Plan maintenance
 
 Select **Plan maintenance** on the **Maintenance** page, or **Plan maintenance…** on HQ's page or a site's page. It

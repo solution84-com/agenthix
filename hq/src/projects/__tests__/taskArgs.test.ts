@@ -59,6 +59,9 @@ describe('an edit of a task is checked as a new task is (F-hq-6-03)', () => {
   it('refuses a comment that opens with the marker hq writes a tool request with', () => {
     expect(() => requireCommentContent(`${APPROVAL_COMMENT_PREFIX}{}`)).toThrow(expect.objectContaining({ statusCode: 400 }))
     expect(() => requireCommentContent(`  ${APPROVAL_COMMENT_PREFIX}{}`)).toThrow(expect.objectContaining({ statusCode: 400 }))
+    for (const marker of ['__MANIFEST_REJECTED__: No', '\n __MANIFEST_REJECTED__: No', '__MANIFEST_ANYTHING__']) {
+      expect(() => requireCommentContent(marker)).toThrow(expect.objectContaining({ statusCode: 400 }))
+    }
     expect(requireCommentContent(`see ${APPROVAL_COMMENT_PREFIX}`)).toContain('see')
   })
 })

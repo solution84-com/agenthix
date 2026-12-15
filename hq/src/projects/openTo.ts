@@ -1,6 +1,6 @@
 /**
- * The one check of "open" (spaces spec S14, S15; adr-0099 as amended): whether a person who is not a project's member
- * may see what it is and join it in one step. Open to the organisation reaches everyone in it; open to the space
+ * The one check of "open" (spaces spec S14, S15; adr-0232): whether a person who is not a project's member
+ * sees its tasks, as its Viewer (adr-0232). Open to the organisation reaches everyone in it; open to the space
  * reaches the members of the project's own space (a `SpaceMember` row, so someone in another of the space's projects
  * is not reached); private reaches nobody. A personal project is never open, whatever its stored level, and is
  * checked first. Being open never opens a project's work: that is membership (`membership.ts`).

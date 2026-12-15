@@ -1,5 +1,4 @@
 import { useRef, useState } from 'react'
-import { MessageSquare } from 'lucide-react'
 import { Button } from '@agenthix/ui/primitives'
 import { useQuery, getTaskConversation, startTaskConversation } from 'wasp/client/operations'
 import { actionErrorText, clientIdFor } from '../../conversations/hooks/threadState'
@@ -9,6 +8,10 @@ import { canvasPlaceOf } from '../../dock/startPlace'
 import { retryUnlessDenied } from '../place/retryUnlessDenied'
 import { ShowAttention } from '@agenthix/ui/attention'
 import { DEMO_CONTROL, useDemo } from '../../demo/useDemo'
+import { ACTION } from './TaskPageActions'
+
+/** What the button does; it reads *Talk*, beside Run. */
+export const TALK_ABOUT_TASK = 'Talk about this task'
 
 /**
  * *Talk about this task* (the board's f5): puts the task's conversation in the chat panel, which is where every
@@ -16,12 +19,7 @@ import { DEMO_CONTROL, useDemo } from '../../demo/useDemo'
  * with the task attached, by its first message written in the panel. Where the person may not talk, or the task
  * has no agent, the button is off and its hover says why.
  */
-export function TaskThreadSection({ taskId, taskKey, label = 'Talk about this task' }: {
-  taskId: string
-  taskKey: string
-  /** The button's words: an epic's reads *Talk about this epic*. */
-  label?: string
-}) {
+export function TaskThreadSection({ taskId, taskKey }: { taskId: string; taskKey: string }) {
   const talk = useTalkAboutTask(taskId, taskKey)
   if (!talk) return null
   return (
@@ -31,9 +29,10 @@ export function TaskThreadSection({ taskId, taskKey, label = 'Talk about this ta
       onClick={talk.open}
       disabled={!!talk.refusal}
       title={talk.refusal ?? undefined}
-      leadingIcon={<MessageSquare size={14} aria-hidden />}
+      aria-label={TALK_ABOUT_TASK}
+      className={ACTION}
     >
-      {label}
+      Talk
     </Button>
   )
 }
@@ -44,7 +43,8 @@ export function TaskThreadSection({ taskId, taskKey, label = 'Talk about this ta
  */
 export function useTalkAboutTask(taskId: string, taskKey: string): { open: () => void; refusal: string | null } | null {
   const dock = useDock()
-  const { data, error } = useQuery(getTaskConversation, taskId ? { taskId } : undefined, { retry: retryUnlessDenied })
+  // No task, as for who doesn't see the work: nothing is asked.
+  const { data, error } = useQuery(getTaskConversation, taskId ? { taskId } : undefined, { enabled: !!taskId, retry: retryUnlessDenied })
   if (!dock || error || !data) return null
   const refused = !data.conversation && !data.canStart
   return {

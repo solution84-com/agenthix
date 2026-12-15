@@ -1,13 +1,13 @@
 /**
  * adr-0089: when a person loses access to a project, the unfinished tasks done
- * on their behalf there are blocked, a run already going is stopped on its site
+ * on their behalf there that have an agent or a run are blocked, a run already going is stopped on its site
  * after the block is written, and their routines there pause until a project
  * admin takes them over (spec §3). Against the real test DB, with the site as
  * the shared fake.
  */
 import { describe, it, expect, vi } from 'vitest'
 import { prisma } from '../../test/db'
-import { createProject, createUser } from '../../test/factories'
+import { createAgent, createProject, createUser } from '../../test/factories'
 import { makeBoard, makeTask } from './projectsHarness'
 
 const socket = vi.hoisted(() => ({ emitTaskUpdated: vi.fn() }))
@@ -35,13 +35,14 @@ async function cast() {
 const task = (id: string) => prisma.task.findUniqueOrThrow({ where: { id } })
 
 describe('blockTasksForLostAccess (adr-0089)', () => {
-  it("blocks every unfinished task the filter selects, with the reason that says why, and tells its project's boards", async () => {
+  it("blocks every unfinished task with an agent or a run, with the reason that says why, and tells its project's boards", async () => {
     const { dana, other, project, board } = await cast()
     const queued = await makeTask(project.id, { onBehalfOfUserId: dana.id, runState: 'RUN_QUEUED' })
-    const idle = await makeTask(project.id, { onBehalfOfUserId: dana.id })
-    const done = await makeTask(project.id, { onBehalfOfUserId: dana.id, state: 'DONE' })
-    const archived = await makeTask(project.id, { onBehalfOfUserId: dana.id, archived: true })
-    const someoneElses = await makeTask(project.id, { onBehalfOfUserId: other.id })
+    const agentId = (await createAgent()).id
+    const idle = await makeTask(project.id, { onBehalfOfUserId: dana.id, assignedAgentId: agentId })
+    const done = await makeTask(project.id, { onBehalfOfUserId: dana.id, state: 'DONE', assignedAgentId: agentId })
+    const archived = await makeTask(project.id, { onBehalfOfUserId: dana.id, archived: true, assignedAgentId: agentId })
+    const someoneElses = await makeTask(project.id, { onBehalfOfUserId: other.id, assignedAgentId: agentId })
 
     expect(await blockTasksForLostAccess({ projectId: project.id, onBehalfOfUserId: dana.id })).toBe(2)
 
@@ -50,6 +51,19 @@ describe('blockTasksForLostAccess (adr-0089)', () => {
     expect(socket.emitTaskUpdated).toHaveBeenCalledWith(project.id)
     expect(socket.emitTaskUpdated).toHaveBeenCalledWith(board.id)
     expect(siteStore.cancelledRuns).toEqual([])
+  })
+
+  it('leaves a task with no agent and no run as it is: nothing of it can start by itself, and nothing says it failed', async () => {
+    const { dana, project } = await cast()
+    const plain = await makeTask(project.id, { onBehalfOfUserId: dana.id })
+    const backlog = await makeTask(project.id, { onBehalfOfUserId: dana.id, state: 'BACKLOG' })
+    const timed = await makeTask(project.id, { onBehalfOfUserId: dana.id, scheduleAt: new Date('2040-01-01'), scheduleNextDueAt: new Date('2040-01-01') })
+    const failed = await makeTask(project.id, { onBehalfOfUserId: dana.id, runState: 'RUN_FAILED', runStateReason: 'x' })
+
+    expect(await blockTasksForLostAccess({ projectId: project.id, onBehalfOfUserId: dana.id })).toBe(2)
+
+    for (const t of [plain, backlog]) expect(await task(t.id)).toMatchObject({ runState: 'RUN_NONE', runStateReason: null, executionState: 'NOT_STARTED', onBehalfOfUserId: dana.id })
+    for (const t of [timed, failed]) expect((await task(t.id)).runStateReason).toBe(LOST_ACCESS_REASON)
   })
 
   it("stops a running task's run on its site, after the block is written", async () => {

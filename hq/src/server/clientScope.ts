@@ -4,12 +4,11 @@
  * async-local store, entered by `clientScope` last, after the body has been read, so the operation's handler runs
  * directly inside it and nothing between them has to carry it.
  *
- * No version stated means hq's own pages, the same build as the server, which know every value (core's
- * `clientKnowsSpaceAccess`). Every app on the client protocol states one.
+ * No version stated means hq's own pages, the same build as the server, which may be told what is not part of the client
+ * protocol. Every app on the protocol states one.
  */
 import { AsyncLocalStorage } from 'node:async_hooks'
 import type { RequestHandler } from 'express'
-import { accessLevelForClient, type ProjectAccessLevel } from '@agenthix/core'
 import { clientStatedOf } from './clientProtocol'
 
 const stated = new AsyncLocalStorage<string | null>()
@@ -26,9 +25,4 @@ export function statedClientVersion(): string | null {
 /** Runs `fn` as if a client had stated `version`: for a socket handler, which has its own handshake's version. */
 export function withStatedClientVersion<T>(version: string | null, fn: () => T): T {
   return stated.run(version, fn)
-}
-
-/** An access level as the client being answered can read it: `SPACE` is `PRIVATE` to one before 1.10. */
-export function accessLevelForCaller(level: ProjectAccessLevel): ProjectAccessLevel {
-  return accessLevelForClient(level, statedClientVersion())
 }

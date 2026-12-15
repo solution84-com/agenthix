@@ -23,7 +23,7 @@ export function checkedProjectDescription(description: unknown): string | null |
   return description
 }
 
-/** A product, programme or default agent a project names: an id, or null for none. */
+/** A product, program or default agent a project names: an id, or null for none. */
 export function checkedLinkId(value: unknown, what: string): string | null | undefined {
   if (value === undefined || value === null) return value
   if (typeof value !== 'string' || value === '') throw new HttpError(400, `A ${what} id must be text`)

@@ -13,7 +13,7 @@ Every query, every operation and every ticket hq signs requires a signed-in user
 | Mechanism | How it works | Used for |
 |---|---|---|
 | **User session** | `Authorization: Bearer <sessionId>`, resolved by `resolveSessionUserId`; for a query or an operation, Wasp's own session. | Every request to hq |
-| **Location access rule** | `assertLocationAccess` — your own personal storage, or a project you are a member of or may view (`hq/src/storage/locationAccess.ts`). | Files in a place |
+| **Location access rule** | `assertLocationAccess` — your own personal storage, or a project you are a Member or an Admin of (`hq/src/storage/locationAccess.ts`). | Files in a place |
 | **Project membership** | `requireProjectMember` against the task's project, decided when the ticket is signed (`hq/src/server/files/uploadAccess.ts`). | Task attachments |
 | **Ticket** | A signed permission for one file at one version, one purpose and one person, valid five minutes, checked by the site or by hq's relay (`FILE_TICKET_TTL_SECONDS` in `core/src/relay/tokens.ts`). | Every byte a browser receives |
 

@@ -12,20 +12,21 @@ const imagesOf = (files: FileList | null | undefined): File[] => Array.from(file
 export function NewTaskDescription({ value, onChange, onImages }: {
   value: string
   onChange: (value: string) => void
-  onImages: (files: File[]) => void
+  /** Left out for someone who may add no files to the project. */
+  onImages?: (files: File[]) => void
 }) {
   const onPaste = (e: ClipboardEvent) => {
     const images = imagesOf(e.clipboardData?.files)
-    if (images.length > 0) { e.preventDefault(); onImages(images) }
+    if (onImages && images.length > 0) { e.preventDefault(); onImages(images) }
   }
   const onDrop = (e: DragEvent) => {
     const images = imagesOf(e.dataTransfer?.files)
-    if (images.length > 0) { e.preventDefault(); onImages(images) }
+    if (onImages && images.length > 0) { e.preventDefault(); onImages(images) }
   }
   return (
     <MarkdownBox
       fill value={value} onChange={onChange} label="Description" onPaste={onPaste} onDrop={onDrop}
-      placeholder="Describe the task. Markdown works; paste or drop an image to attach it."
+      placeholder={onImages ? 'Describe the task. Markdown works; paste or drop an image to attach it.' : 'Describe the task. Markdown works.'}
       renderPreview={text => <MarkdownMessage content={text} />}
     />
   )

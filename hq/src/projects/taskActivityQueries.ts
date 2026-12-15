@@ -1,6 +1,8 @@
 import { HttpError, prisma } from 'wasp/server'
-import type { TaskActivityKind } from '@prisma/client'
-import { requireTaskVisible } from './resourceEntitlement'
+import type { TaskActivity, TaskActivityKind } from '@prisma/client'
+import { requireTaskReader, taskProjectsFilter } from './taskAccess'
+import { AN_AGENT } from './planning/addedOutOfSight'
+import { plannedActivity } from './taskActivityPlanned'
 import { usernames } from './onBehalfOfOperations'
 import type { TaskActivityDetail } from './taskActivity'
 
@@ -12,7 +14,7 @@ export type TaskActivityRow = {
   by: 'person' | 'agent' | 'hq'
   userId: string | null
   agentId: string | null
-  /** The person's or agent's name; null for HQ. */
+  /** The person's or agent's name, "An agent" where what it did was to a task the reader can't see; null for HQ. */
   name: string | null
   runId: string | null
   detail: TaskActivityDetail
@@ -22,8 +24,31 @@ export type TaskActivityRow = {
 export const ACTIVITY_PAGE = 100
 
 /**
- * A task's activity, newest first, a page at a time: `before` is the oldest row's time already shown. Whoever may
- * see the task may read it.
+ * The rows whose agent isn't named to this reader: a line about a task's subtasks, where they can't see every one it is
+ * about (access.md A14). A milestone's Activity does the same (planning/milestoneActivityRead.ts).
+ */
+async function agentsUnnamed(rows: readonly TaskActivity[], readerId: string): Promise<(r: TaskActivity) => boolean> {
+  const aboutOf = (r: TaskActivity): string[] | null => {
+    const { fields, aboutTaskIds } = (r.detail ?? {}) as { fields?: string[]; aboutTaskIds?: string[] }
+    return r.agentId && r.kind === 'EDITED' && fields?.includes('subtasks') ? aboutTaskIds ?? [] : null
+  }
+  const ids = [...new Set(rows.flatMap(r => aboutOf(r) ?? []))]
+  const seen = new Set(ids.length === 0 ? [] : (await prisma.task.findMany({ where: { id: { in: ids }, project: taskProjectsFilter(readerId) }, select: { id: true } })).map(t => t.id))
+  return (r) => {
+    const about = aboutOf(r)
+    return about !== null && (about.length === 0 || about.some(id => !seen.has(id)))
+  }
+}
+
+/** What a row says, without what it was read by alone. */
+function detailOf(detail: unknown): TaskActivityDetail {
+  const { aboutTaskIds: _about, ...said } = (detail ?? {}) as { aboutTaskIds?: unknown }
+  return said as TaskActivityDetail
+}
+
+/**
+ * A task's activity, newest first, a page at a time: `before` is the oldest row's time already shown. Whoever sees
+ * the task may read it: all of it where they read its project's work, else what taskActivityPlanned.ts lets through.
  */
 export const getTaskActivity = async (
   args: { taskId: string; before?: string | null },
@@ -33,23 +58,26 @@ export const getTaskActivity = async (
   if (typeof args?.taskId !== 'string' || !args.taskId) throw new HttpError(400, 'Name the task')
   const before = typeof args.before === 'string' ? new Date(args.before) : null
   if (before && Number.isNaN(before.getTime())) throw new HttpError(400, 'before is a time')
-  await requireTaskVisible(args.taskId, context.user.id)
-  const rows = await prisma.taskActivity.findMany({
-    where: { taskId: args.taskId, ...(before ? { createdAt: { lt: before } } : {}) },
-    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-    take: ACTIVITY_PAGE,
-  })
+  const { seesWork } = await requireTaskReader(args.taskId, context.user.id)
+  const rows = seesWork
+    ? await prisma.taskActivity.findMany({
+      where: { taskId: args.taskId, ...(before ? { createdAt: { lt: before } } : {}) },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: ACTIVITY_PAGE,
+    })
+    : await plannedActivity(args.taskId, before, ACTIVITY_PAGE)
   const me = context.user.id
   const people = await usernames(rows.flatMap(r => (r.userId ? [r.userId] : [])))
+  const unnamed = await agentsUnnamed(rows, me)
   const agentIds = [...new Set(rows.flatMap(r => (r.agentId ? [r.agentId] : [])))]
   const agents = new Map((await prisma.agent.findMany({ where: { id: { in: agentIds } }, select: { id: true, name: true } })).map(a => [a.id, a.name]))
   return rows.map(r => ({
     id: r.id, kind: r.kind,
     by: r.userId ? 'person' : r.agentId ? 'agent' : 'hq',
-    userId: r.userId, agentId: r.agentId,
-    name: r.userId ? (r.userId === me ? 'You' : people.get(r.userId) ?? 'A removed person') : r.agentId ? agents.get(r.agentId) ?? 'A removed agent' : null,
+    userId: r.userId, agentId: unnamed(r) ? null : r.agentId,
+    name: r.userId ? (r.userId === me ? 'You' : people.get(r.userId) ?? 'A removed person') : !r.agentId ? null : unnamed(r) ? AN_AGENT : agents.get(r.agentId) ?? 'A removed agent',
     runId: r.runId,
-    detail: r.detail as TaskActivityDetail,
+    detail: detailOf(r.detail),
     createdAt: r.createdAt,
   }))
 }

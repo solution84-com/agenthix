@@ -14,7 +14,7 @@ import type { AppendMessage, TurnCapability } from '../contract'
 import { appendMessage } from '../store/messages'
 import { conversationEvents } from '../coordinator/events'
 import { toolCallTitle } from './turnTools'
-import { projectPlace } from '../sourcePlaces'
+import { projectPlace, tasksPlace } from '../sourcePlaces'
 
 /** `projectId`: the task's project, a place the line's words come from (adr-0206). */
 export interface TaskFacts { id: string; key: string; title: string; projectId?: string }
@@ -131,7 +131,9 @@ export function createActionWriter(deps: ActionLineDeps): ActionWriter {
       const task = taskBefore ?? (taskId ? await deps.taskOf(taskId) : null)
       const draft = actionDraft(toolName, args, result, task)
       if (toolName === 'remember') draft.text = `${(await deps.agentName(capability.agentId)) ?? 'The agent'} ${draft.text}`
-      const alsoFrom = [...places, ...(task?.projectId ? [projectPlace(task.projectId)] : [])]
+      // The call says what it read of the task's project: its work, or its tasks alone. One that says neither is its work's.
+      const said = !task?.projectId || places.includes(projectPlace(task.projectId)) || places.includes(tasksPlace(task.projectId))
+      const alsoFrom = said ? [...places] : [...places, projectPlace(task!.projectId!)]
       const common = { conversationId: capability.conversationId, role: 'AGENT' as const, agentId: capability.agentId, turnId: capability.turnId, alsoFrom }
       const body: ActionBody = { text: draft.text, toolName, ...(draft.target ? { target: draft.target } : {}) }
       const line = await deps.append({ ...common, kind: 'ACTION', body })

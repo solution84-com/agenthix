@@ -13,7 +13,7 @@ The rail is the narrow strip of icons down the left edge. Rest the pointer on an
 
 | Group | Places |
 |---|---|
-| Your own | **Home** and **Chat**, then **Spaces** |
+| Your own, and where the work is heading | **Home** and **Chat**, then **Spaces** and **Roadmap** |
 | Your work | **Projects**, **Boards**, **Your tasks**, **Your artefacts**, **Workspaces**, **Routines** and **Workrooms** |
 | The organisation's | **Agents** |
 
@@ -25,7 +25,7 @@ The place whose panel is open, or whose page you are on, is the one lit: on Home
 
 ## A panel beside the rail
 
-Every other place has a panel: Spaces, Projects, Boards, Your tasks, Your artefacts, Workspaces, Routines and Workrooms. There is one place for it, beside the rail, and it shows the panel of the place you chose.
+Every other place has a panel: Spaces, Roadmap, Projects, Boards, Your tasks, Your artefacts, Workspaces, Routines and Workrooms. There is one place for it, beside the rail, and it shows the panel of the place you chose.
 
 - **Float it.** While panels float, rest the pointer on a place for a moment and its panel floats over the page, its name at the top; no tooltip comes first. The page is never dimmed. It folds away a moment after the pointer leaves both the icon and the panel, and moving the pointer across the rail opens nothing.
 - **Open it with a click.** Select a place to open its page in the main view and its panel with it. A panel opened this way stays until you choose something in it, press **Esc**, or select outside it.
@@ -69,6 +69,8 @@ Nothing traps focus.
 
 **Projects** shows the project you are in, or the last one you opened: its name with **▾**, keep-open, and every section with the count where it has one. Select **▾** to switch project. The list opens to the right and starts with the project's **space**, which opens that space in the Spaces panel, then **Find a project**, a search across every project you can see, then **Pinned** and **Recent**, the last three projects you opened, kept by HQ, so the same on every device. Before you have pinned or opened any, **Your projects** lists the projects you're in instead. The project you are on is the highlighted row. Before you have opened a project the panel itself is a list of projects, in the shape the next section describes: **Find a project**, **Pinned**, then every project you opened, newest first, with **New project** and **All projects** at the foot. A project you can't see is never named.
 
+**Roadmap** has **Find a project**, **All projects**, then **Pinned** and **Recent**, the last three projects you opened. Find any other whose tasks you can see, Your space too, by typing its name. Choose one to see its roadmap alone: see [Plan across projects](../projects/plan-across-projects.md#the-roadmap).
+
 ## Boards, Your tasks, Your artefacts, Workspaces, Routines and Workrooms
 
 These six panels, and the Projects panel before you have opened a project, share one shape, top to bottom:
@@ -92,7 +94,7 @@ With nothing pinned or opened, a panel has one line between Find and its foot: *
 
 The organisation's page is a page, not a panel. Open it from your menu behind your initials, with **Organisation**. The path above it reads **Organisation**, then the card you opened, as in **Organisation / Products**. No rail icon is lit on it.
 
-It holds a card each for **People**, **All spaces**, **Agents**, **Teams**, **Knowledge**, **Products**, **Programmes** and **Library**, and for organisation admins its **Today**. **Library**, which is what the organisation has installed for its agents, is no longer in the rail: open it from its card, which tells people who can act on it how many items need them. An agent's page still links to a skill that is missing from the Library. [Your organisation's page and sign-in](../people/your-organisation.md) has the rest.
+It holds a card each for **People**, **All spaces**, **Agents**, **Teams**, **Knowledge**, **Products**, **Programs** and **Library**, and for organisation admins its **Today**. **Library**, which is what the organisation has installed for its agents, is no longer in the rail: open it from its card, which tells people who can act on it how many items need them. An agent's page still links to a skill that is missing from the Library. [Your organisation's page and sign-in](../people/your-organisation.md) has the rest.
 
 ## On a phone
 
@@ -102,6 +104,6 @@ A project's sections are the second layer of the **Projects** row, reached with 
 
 ## Where to go next
 
-- [Projects, and who can join](../projects/projects.md) for what a project's sections hold.
+- [Projects, and who sees what](../projects/projects.md) for what a project's sections hold.
 - [Spaces and Your space](../projects/spaces.md) for who sees which space.
 - [Your first conversation](first-conversation.md) for the conversation beside the page, which sits at the right edge and is not part of the rail.

@@ -1,6 +1,6 @@
 /**
  * The workspace view's operations for code work on branches (spec parts 1–3). Every query checks read access to the
- * workspace (a project's Viewer included); every action checks the person is a Member or Admin, and a Viewer gets 403.
+ * workspace (a project's Members and Admins); every action checks they may work there, which nobody may once it is closed.
  * A site's refusal reaches the person in words (`refusals.ts`). The work itself is in the modules beside this one.
  */
 import { HttpError } from 'wasp/server'

@@ -97,11 +97,14 @@ describe('admission to a boundary @SC-961', () => {
     expect(await admit(personalBoundary(person.id))).toEqual({ ok: true })
   })
 
-  it('refuses a project the person is not a member of, or only reads, in words the lead can say', async () => {
+  it('refuses a project the person is not a member of, its Viewer included, or only reads since it is closed, in words the lead can say', async () => {
     const finance = await createProject({ name: 'Finance' })
     await prisma.projectAgent.create({ data: { projectId: finance.id, agentId: agent.id } })
     expect(await admit(asBoundary(finance))).toEqual({ ok: false, reason: "you're not a member of Finance" })
     await joinProjectAs(finance.id, person.id, 'VIEWER')
+    expect(await admit(asBoundary(finance))).toEqual({ ok: false, reason: "you're not a member of Finance" })
+    await prisma.projectMember.updateMany({ where: { projectId: finance.id, userId: person.id }, data: { role: 'MEMBER' } })
+    await prisma.project.update({ where: { id: finance.id }, data: { closedAt: new Date() } })
     expect(await admit(asBoundary(finance))).toEqual({ ok: false, reason: 'you can only read Finance, not start work there' })
   })
 

@@ -20,7 +20,7 @@ vi.mock('../../../agents/TaskRunner', () => import('../../../test/fakes/TaskRunn
 
 import { attachFileOp, getTaskDetailsOp } from '../taskOps'
 import { ControlPlaneError } from '../types'
-import { seedWorld, chatCtx, runCtx, connCtx, expectForbidden, type World } from './controlPlaneFixtures'
+import { seedWorld, chatCtx, runCtx, connCtx, expectForbidden, expectNoTask, type World } from './controlPlaneFixtures'
 
 const saved = { hqStorageRoot: process.env.HQ_STORAGE_ROOT, serverUrl: process.env.WASP_SERVER_URL }
 let root: string
@@ -63,7 +63,7 @@ describe('attach_file — project entitlement @SC-2268', () => {
   })
 
   it("refuses a chat caller who is not entitled to the task's project, and writes nothing", async () => {
-    await expectForbidden(attach(chatCtx(w.outsider.id)))
+    await expectNoTask(attach(chatCtx(w.outsider.id)))
     expect(writes).toEqual([])
   })
 

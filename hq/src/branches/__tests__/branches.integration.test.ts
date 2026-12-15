@@ -263,10 +263,12 @@ describe('deleting and renaming a branch @SC-1676', () => {
 })
 
 describe("the workspace's branches, as the branch select reads them @SC-1678", () => {
-  it('lists main and the open branches, with whose they are, for a Viewer too', async () => {
+  it('lists main and the open branches, with whose they are, to a member, who only reads once the project is closed; a Viewer gets none', async () => {
     const { branch } = await openBranch()
     site.answer['branch.list'] = listAnswer([{ name: 'add-login-page', ahead: 3, behind: 1 }])
-    const view = await getWorkspaceBranchesQuery({ workspaceId }, ctx(viewer))
+    await expect(getWorkspaceBranchesQuery({ workspaceId }, ctx(viewer))).rejects.toMatchObject({ statusCode: 403 })
+    await prisma.project.update({ where: { id: projectId }, data: { closedAt: new Date() } })
+    const view = await getWorkspaceBranchesQuery({ workspaceId }, ctx(member))
     expect(view).toMatchObject({ git: true, canAct: false, main: { name: 'main', head: MAIN } })
     if (!view.git) throw new Error('expected git')
     expect(view.branches).toEqual([expect.objectContaining({

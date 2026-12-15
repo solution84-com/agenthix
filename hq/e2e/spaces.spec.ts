@@ -105,7 +105,7 @@ test.describe('Finance, as each person sees it (S16) @SC-2299', () => {
     await as(page, 'sam')
     await page.goto('/spaces/finance')
     await expect(page.getByText(/^Admins: Sam, Priya\. \d+ people$/)).toBeVisible()
-    await expect(page.getByText('Being here never opens a project by itself.', { exact: false })).toBeVisible()
+    await expect(page.getByText('Being here never gives you the work of one.', { exact: false })).toBeVisible()
     expect(await projectNames(page)).toEqual(expect.arrayContaining(['Finance operations', '2027 audit', 'Launch costing']))
     await expect(page.getByText(/^Closed · \d+$/)).toBeVisible()
     await expect(page.getByRole('button', { name: 'New project' })).toBeVisible()
@@ -193,7 +193,7 @@ test.describe('making spaces and projects', () => {
     const dialog = page.getByRole('dialog', { name: 'New project' })
     await expect(dialog.getByLabel('Space', { exact: true }).locator('option:checked')).toHaveText('Finance')
     await dialog.getByLabel('Name', { exact: true }).fill(name)
-    await dialog.getByRole('radio', { name: /^Open to Finance/ }).check()
+    await dialog.getByRole('radio', { name: /^Everyone in Finance/ }).check()
     await dialog.getByRole('button', { name: 'Create project' }).click()
     await expect(page).toHaveURL(/\/projects\/[A-Z]{2,6}/)
     const key = new URL(page.url()).pathname.split('/')[2]
@@ -256,7 +256,7 @@ test.describe('changing a space and its projects', () => {
     expect((await db.project.findUnique({ where: { key: project.key } }))?.closedAt).toBeNull()
   })
 
-  test('To Jo, not in it, a closed project says it is closed without naming who, and refuses Join with why @SC-2316', async ({ page }) => {
+  test('To Jo, not in it, a closed project says it is closed without naming who, and offers no way in (adr-0232) @SC-2316', async ({ page }) => {
     const project = await projectFor('sam', 'finance', `Year end ${run}`, 'OPEN')
     await db.project.update({ where: { key: project.key }, data: { closedAt: new Date() } })
     await as(page, 'jo')
@@ -264,10 +264,15 @@ test.describe('changing a space and its projects', () => {
     const closed = page.getByRole('status', { name: 'Closed' })
     await expect(closed).toContainText(/^Closed on [^.]+\. Everything is kept and read-only\./)
     await expect(closed).not.toContainText('Sam')
-    const join = page.getByRole('button', { name: 'Join project' })
-    await expect(join).toHaveAttribute('aria-disabled', 'true')
-    await join.click({ force: true })
-    await expect(page.getByTestId('attention-text')).toContainText('It is closed: no one joins it until one of its admins reopens it.')
+    // The project as its Viewer has it: its Overview, with nobody to ask while nobody can be added.
+    await expect(page.getByTestId('overview-body')).toBeVisible()
+    await expect(page.getByTestId('not-added')).toHaveCount(0)
+    await expect(page.getByRole('button', { name: /join/i })).toHaveCount(0)
+    await db.project.update({ where: { key: project.key }, data: { closedAt: null } })
+    await page.reload()
+    await expect(page.getByTestId('not-added')).toContainText('You can see its tasks. To do the work, ask one of its admins to add you.')
+    await page.getByRole('button', { name: 'one of its admins' }).click()
+    await expect(page.getByTestId('not-added')).toContainText('Its admin is Sam.')
   })
 
   test("Move from Shop's Projects list: the preview, then the project is in Finance (S20, S21) @SC-2317", async ({ page }) => {
@@ -278,8 +283,8 @@ test.describe('changing a space and its projects', () => {
     const dialog = page.getByRole('dialog', { name: `Move ${project.name} to another space` })
     await dialog.getByLabel('Move to').selectOption({ label: 'Finance' })
     const preview = dialog.getByRole('region', { name: 'What changes' })
-    await expect(preview).toContainText('in Finance can now see it and join it.')
-    await expect(preview).toContainText('in Shop no longer can.')
+    await expect(preview).toContainText('in Finance will see its tasks and can comment')
+    await expect(preview).toContainText('in Shop will stop seeing it')
     await expect(preview).toContainText('Its admins are told it moved.')
     await dialog.getByRole('button', { name: 'Move to Finance' }).click()
     await expect(dialog).toHaveCount(0)

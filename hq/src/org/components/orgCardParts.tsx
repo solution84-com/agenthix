@@ -52,7 +52,7 @@ export function CardGrid({ children, columns = 'lg:grid-cols-3' }: { children: R
   return <div className={`grid grid-cols-1 gap-3 sm:grid-cols-2 ${columns}`}>{children}</div>
 }
 
-/** A thin bar for a share of something: runs of the most at once, a programme's tasks done. */
+/** A thin bar for a share of something: runs of the most at once, a program's tasks done. */
 export function Meter({ label, share, value, warn = false }: { label: string; share: number; value: string; warn?: boolean }) {
   return (
     <div className="grid grid-cols-[3.5rem_1fr_auto] items-center gap-2 text-small text-text-muted">

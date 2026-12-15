@@ -9,7 +9,7 @@ import {
   CONNECTION_EXPIRY_DAYS, CONNECTION_GROUPS, DEFAULT_CONNECTION_EXPIRY_DAYS, isConnectionGroup,
   type ConnectionGroup, type ConnectionsOverview, type ConnectionView,
 } from '../shared/connections'
-import { isProjectMember } from '../projects/membership'
+import { seesTasks } from '../projects/taskAccess'
 import { projectsAsSeenBy } from '../projects/namesSeen'
 import { getSitePublicUrl } from '../server/siteConfig'
 import { generateConnectionToken } from './connectionToken'
@@ -114,7 +114,7 @@ async function ownProjectList(userId: string, projectIds: string[] | null | unde
   const unique = [...new Set(projectIds)]
   if (unique.length === 0) throw new HttpError(400, 'Choose at least one project, or all of them')
   for (const id of unique) {
-    if (!(await isProjectMember(id, userId))) throw new HttpError(400, 'A connection can only be limited to projects you are a member of')
+    if (!(await seesTasks(id, userId))) throw new HttpError(400, 'A connection can only be limited to projects you can see')
   }
   return unique
 }

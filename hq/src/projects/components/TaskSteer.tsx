@@ -1,11 +1,13 @@
-import { useState, type ReactNode } from 'react'
-import { CornerDownRight, Send } from 'lucide-react'
+import { useEffect, useState, type ReactNode } from 'react'
+import { Send } from 'lucide-react'
 import { useQuery, useAction, getTaskSteer, steerTaskRun } from 'wasp/client/operations'
 import { Button, Textarea } from '@agenthix/ui/primitives'
-import { isFinal, toast } from '@agenthix/ui/attention'
+import { isFinal, Nudge, toast } from '@agenthix/ui/attention'
 import type { Attention } from '../../shared/components/AttentionDialog'
 import { pressFailureWords } from '../../shared/failureWords'
 import { clockText } from './taskPageState'
+import { ACTION } from './TaskPageActions'
+import { useKeepWords } from '../../shared/keptWords/KeptWords'
 import { randomId } from '../../shared/randomId'
 
 /**
@@ -32,7 +34,11 @@ export function useTaskSteer(input: {
   // One id per message as written, so Try again after a site that did not answer cannot steer twice.
   const [draftId, setDraftId] = useState(() => randomId())
   const offered = going && data?.offered === true
-  if (!offered) return { button: null, box: null, open: null, boxOpen: false }
+  useKeepWords('steer', `A message to ${agentName}`, open ? text : null)
+  // The run ended, or is no longer theirs to steer, under what they are writing: it stays, to copy.
+  const cutOff = !offered && open && text.trim() !== ''
+  useEffect(() => { if (!offered && !cutOff) setOpen(false) }, [offered, cutOff])
+  if (!offered && !cutOff) return { button: null, box: null, open: null, boxOpen: false }
 
   const send = async () => {
     const words = text.trim()
@@ -54,7 +60,7 @@ export function useTaskSteer(input: {
   }
 
   const button = (
-    <Button variant="secondary" className="aria-expanded:bg-selected" leadingIcon={<CornerDownRight size={14} aria-hidden />} aria-expanded={open} onClick={() => setOpen(o => !o)}>
+    <Button variant="secondary" className={`${ACTION} aria-expanded:bg-selected`} aria-expanded={open} onClick={() => setOpen(o => !o)}>
       Steer
     </Button>
   )
@@ -70,10 +76,12 @@ export function useTaskSteer(input: {
           Send to {agentName}
         </Button>
       </div>
-      <p className="text-small text-text-muted">{steerCaption(agentName, startedBy)}</p>
+      {cutOff
+        ? <Nudge place="meta" action={{ label: 'Cancel', onClick: () => { setText(''); setOpen(false) } }}>The run is over, so this can’t reach {agentName}. What you wrote stays here until you cancel.</Nudge>
+        : <p className="text-small text-text-muted">{steerCaption(agentName, startedBy)}</p>}
     </section>
   ) : data?.yours ? <YourSteer at={data.yours.at} text={data.yours.text} /> : null
-  return { button, box, open: () => setOpen(true), boxOpen: open }
+  return cutOff ? { button: null, box, open: null, boxOpen: true } : { button, box, open: () => setOpen(true), boxOpen: open }
 }
 
 /** "You steered at 10:42: “Skip the payment tests”": the viewer's own last steer of the run going, in their words. */

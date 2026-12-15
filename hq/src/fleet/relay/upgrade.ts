@@ -18,8 +18,8 @@ export function bearerOf(req: IncomingMessage): string {
 }
 
 /**
- * The checks every relay upgrade starts with. A version is optional (frames carry theirs too); one two or more majors
- * apart, or one that cannot be read, is refused with 426 stating hq's own, so the caller can say which side must
+ * The checks every relay upgrade starts with. A version is optional (frames carry theirs too); one on another
+ * major, or one that cannot be read, is refused with 426 stating hq's own, so the caller can say which side must
  * upgrade. Returns false when the upgrade was refused.
  */
 export function precheckUpgrade(req: IncomingMessage, socket: Duplex): boolean {

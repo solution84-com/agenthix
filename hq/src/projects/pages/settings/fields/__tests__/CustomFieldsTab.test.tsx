@@ -11,6 +11,7 @@ const FIELDS = [
   { id: 'f2', projectId: 'p1', name: 'Channel', type: 'SINGLE_SELECT', order: 1, madeFromVersionId: null, archivedAt: new Date(), options: [] },
 ]
 const ops = vi.hoisted(() => ({ mayWork: true, archive: vi.fn(() => Promise.resolve({})), create: vi.fn(() => Promise.resolve({ id: 'f3' })) }))
+vi.mock('../../../../components/RoleLine', () => ({ PageRoleLine: ({ when }: { when: boolean }) => (when ? <p role="note">The line says why</p> : null), RoleLine: () => <p role="note">The line says why</p> }))
 vi.mock('wasp/client/operations', () => ({
   useAction: (a: unknown) => a,
   useQuery: (q: string) => ({ data: q === 'getCustomFields' ? FIELDS : q === 'getCustomFieldUse' ? { taskCount: 3, boardCount: 1 } : { mayPublish: true }, refetch: vi.fn() }),
@@ -61,13 +62,11 @@ describe('Custom fields', () => {
     expect(ops.create).toHaveBeenCalledWith({ projectId: 'p1', name: 'Audience', options: [{ name: 'Clients' }, { name: 'Team' }] })
   })
 
-  it('greys New field and every change for a Viewer, saying why, and offers publishing as a task template', () => {
+  it('offers who may not change them no New field and no change, and says why once @T5b @SC-2492', () => {
     ops.mayWork = false
     wrap(<><CustomFieldsActions project={project} onNew={vi.fn()} /><CustomFieldsTab project={project} newOpen={false} onNewClose={vi.fn()} /></>)
-    const button = screen.getByRole('button', { name: 'New field' }) as HTMLButtonElement
-    expect(button.disabled).toBe(true)
-    expect(button.title).toBe("Viewers can't change the project's custom fields.")
-    fireEvent.click(screen.getByRole('button', { name: 'Launch stage: more' }))
-    expect((screen.getByRole('menuitem', { name: 'Rename…' }) as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.queryByRole('button', { name: 'New field' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Launch stage: more' })).toBeNull()
+    expect(screen.getByRole('note')).toBeTruthy()
   })
 })

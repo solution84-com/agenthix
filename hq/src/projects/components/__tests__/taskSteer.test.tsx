@@ -30,9 +30,9 @@ const show = vi.fn()
 function Page({ going = true }: { going?: boolean }) {
   const steer = useTaskSteer({ taskId: 't1', going, agentName: 'Kernel', startedBy: 'Mia', show })
   const a: TaskPageActionsInput = {
-    isEpic: false, button: 'stop', busy: false, requestShown: false, talk: null, menu: [],
+    button: 'stop', busy: false, requestShown: false, talk: null, menu: [],
     steer: steer.open ? { button: steer.button, open: steer.open, boxOpen: steer.boxOpen } : null,
-    on: { runNow: vi.fn(), runAt: vi.fn(), stop: vi.fn(), review: vi.fn(), addTask: vi.fn() },
+    on: { runNow: vi.fn(), runAt: vi.fn(), stop: vi.fn(), review: vi.fn() },
   }
   return <>{taskPrimary(a)}{steer.box}<p data-testid="phone">{taskPhoneActions(a).map(x => x.label).join(',')}</p></>
 }
@@ -47,6 +47,17 @@ describe('Steer on a task’s page @SC-2289', () => {
     expect(screen.getByRole('button', { name: 'Steer' }).getAttribute('aria-expanded')).toBe('false')
     expect(screen.getByTestId('phone').textContent).toBe('Stop,Steer')
     expect(h.calls).toContainEqual({ taskId: 't1' })
+  })
+
+  it('keeps what is being typed when the run ends under it, says so, and goes once cancelled', () => {
+    const view = render(<Page />)
+    fireEvent.click(screen.getByRole('button', { name: 'Steer' }))
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Skip the payment tests' } })
+    view.rerender(<Page going={false} />)
+    expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe('Skip the payment tests')
+    expect(screen.getByRole('status').textContent).toContain('The run is over')
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(screen.queryByRole('textbox')).toBeNull()
   })
 
   it('is not there while hq does not offer it (a Viewer, OpenCode), nor while it is read, nor with no run going', () => {

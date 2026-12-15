@@ -73,7 +73,7 @@ import { AppSidebar } from '../AppSidebar'
 
 // --- Helpers ---
 
-const PLACES = ['Home', 'Chat', 'Spaces', 'Projects', 'Boards', 'Your tasks', 'Your artefacts', 'Workspaces', 'Routines', 'Workrooms', 'Agents']
+const PLACES = ['Home', 'Chat', 'Spaces', 'Roadmap', 'Projects', 'Boards', 'Your tasks', 'Your artefacts', 'Workspaces', 'Routines', 'Workrooms', 'Agents']
 
 function renderSidebar(props: Partial<React.ComponentProps<typeof AppSidebar>> = {}, path = '/') {
   return render(
@@ -156,12 +156,12 @@ describe('the phone: the main drawer @SC-220', () => {
   })
 })
 
-describe('the rail @SC-011 @SC-150', () => {
+describe('the rail @SC-011 @SC-150 @SC-2435', () => {
   it('lists the twelve places in three groups with a divider between, each an icon alone, named by a tooltip (D20)', () => {
     renderSidebar()
     expect(placeLabels().filter((l) => l !== 'Voice lab' && l !== 'Voice playground')).toEqual(PLACES)
     const order = [...nav().querySelectorAll('a, [data-testid="places-divider"]')].map((e) => e.getAttribute('aria-label') ?? 'divider')
-    expect(order.slice(0, order.indexOf('Agents') + 1)).toEqual(['Home', 'Chat', 'Spaces', 'divider', 'Projects', 'Boards', 'Your tasks', 'Your artefacts', 'Workspaces', 'Routines', 'Workrooms', 'divider', 'Agents'])
+    expect(order.slice(0, order.indexOf('Agents') + 1)).toEqual(['Home', 'Chat', 'Spaces', 'Roadmap', 'divider', 'Projects', 'Boards', 'Your tasks', 'Your artefacts', 'Workspaces', 'Routines', 'Workrooms', 'divider', 'Agents'])
     expect(screen.getByRole('link', { name: 'Your tasks' }).getAttribute('href')).toBe('/tasks')
     expect(screen.queryByText('You')).toBeNull()
     expect(screen.getByRole('link', { name: 'Spaces' }).textContent).toBe('')

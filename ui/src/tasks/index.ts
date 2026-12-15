@@ -1,19 +1,20 @@
 export { AgentPicker } from './AgentPicker'
 export type { AgentPickerOption, AgentPickerProps } from './AgentPicker'
 
-export { CommentsSection } from './CommentsSection'
-export type { CommentLike, CommentsSectionProps } from './CommentsSection'
+export { TaskComment } from './TaskComment'
+export type { CommentLike, CommentReader } from './TaskComment'
 
 export { RunStateBadge } from './RunStateBadge'
 export { RunAvatar, runAvatarWords } from './RunAvatar'
 export type { RunAvatarSize } from './RunAvatar'
-export { TaskTypeMark, taskTypeIconName, TASK_TYPE_ICON_NAMES } from './TaskTypeMark'
+export { TaskTypePill } from './TaskTypePill'
+export type { TaskTypePillKind } from './TaskTypePill'
 export type { RunStateBadgeProps } from './RunStateBadge'
 export {
   RUN_STATES, SHOWN_RUN_STATES, runStateLabel, runStateClasses, isRunPending, runNeedsPerson, runWaitText,
 } from './runState'
 export type { RunState, RunWaitNote } from './runState'
-export { taskStateWords, TASK_STATE_WORDS, WAITING_FOR_ANSWER_REASON } from './taskStateWords'
+export { taskStateWords, TASK_STATE_WORDS, LOST_ACCESS_REASON_START, UNREAD_REASON_START, WAITING_FOR_ANSWER_REASON } from './taskStateWords'
 export type { TaskStateInput, TaskStateWords, TaskStateKind, TaskNextStep, TaskWaitsOn } from './taskStateWords'
 export { PRIORITY_SELECTED_CLASSES } from './priorityColors'
 
@@ -27,7 +28,7 @@ export { TaskActivityList } from './TaskActivityList'
 export type { TaskActivityListProps } from './TaskActivityList'
 export { activityLines } from './taskActivityWords'
 export type { ActivityLine, ActivityNames, ActivityIcon, TaskActivityRowLike } from './taskActivityWords'
-export { threadComments, replyParentId } from './commentThreads'
+export { threadComments } from './commentThreads'
 export { DoneList } from './TaskViews'
 export type { CommentThread, ThreadableComment } from './commentThreads'
 
@@ -49,18 +50,18 @@ export { TasksList } from './TasksList'
 export type { TasksListProps, RankPlace } from './TasksList'
 export { TaskListRow } from './TaskListRow'
 export type { TaskListRowProps, RowSelection } from './TaskListRow'
-export { ColumnChip, TaskSprintTag, EpicFact, AgentMark, DueMark } from './TaskListCells'
+export { ColumnChip, TaskSprintTag, ParentFact, AgentMark, DueMark } from './TaskListCells'
 export { ProgressRing, EpicBadge, PriorityFlag } from './TaskMarks'
 export { TasksScorecards } from './TasksScorecards'
 export { TasksToolHeader, TasksSearch } from './TasksToolHeader'
-export type { TasksToolHeaderProps } from './TasksToolHeader'
+export type { ParentSearch, TasksToolHeaderProps } from './TasksToolHeader'
 export { TasksFieldsMenu } from './TasksFieldsMenu'
 export { TasksSelectionBar, TasksPickDialog } from './TasksSelection'
 export type { SelectionAction } from './TasksSelection'
 export { TasksListHeading } from './TasksListHeading'
 export {
-  scorecardsOf, narrowedLine, shownCount, NO_COUNTS, filterChips, filterChoices, filterKindsOf, filterLabel, withFilter, rowLine,
-  updatedText, dueText, dueGroupOf, groupByDue, epicStateText, todayText, SORTS, DEFAULT_SORT, DUE_GROUPS,
+  scorecardsOf, narrowedLine, shownCount, NO_COUNTS, filterChips, filterChoices, filterKindsOf, filterLabel, withFilter,
+  dueText, dueGroupOf, groupByDue, todayText, SORTS, DEFAULT_SORT, DUE_GROUPS,
 } from './taskListWords'
 export type { Scorecard, FilterKind, FilterChip, DueGroup, TaskSortChoice } from './taskListWords'
 export { DEFAULT_COLUMNS, orderedColumns, toggleColumn, parseColumns, columnLabel, fieldColumn } from './taskListColumns'
@@ -69,7 +70,7 @@ export type {
   TaskListOption, TaskListFieldOption, TaskListColumn,
 } from './taskListTypes'
 export { NewTaskRow } from './NewTaskRow'
-export { PriorityDot, TasksViewHeader, TaskGroupHeading, TASK_BUTTON, TASK_BUTTON_PRIMARY } from './TasksToolParts'
+export { TasksViewHeader, TaskGroupHeading, TASK_BUTTON, TASK_BUTTON_PRIMARY } from './TasksToolParts'
 export { OverflowMenu } from './OverflowMenu'
 export type { OverflowItem } from './OverflowMenu'
 export { TaskInTool, TaskFact } from './TaskInTool'

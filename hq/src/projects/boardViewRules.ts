@@ -6,7 +6,7 @@
  */
 import {
   EXECUTION_STATE_LABELS, EXECUTION_STATES, TASK_STATE_LABELS, TASK_STATES, isBoardColour,
-  type BoardColour, type BoardFilter, type BoardKind, type ExecutionState, type TaskState, type TaskTypeKind,
+  type BoardColour, type BoardFilter, type BoardKind, type ExecutionState, type TaskState,
 } from '@agenthix/core'
 
 /** What a board is a view of; a saved board's row holds the same, a built-in or unsaved one is sent as it is. */
@@ -25,12 +25,11 @@ export const NO_VALUE_KEY = 'none'
 export type BoardTaskRow = {
   id: string
   typeId: string | null
-  typeKind: TaskTypeKind | null
   columnId: string | null
   state: TaskState
   executionState: ExecutionState
   sprintId: string | null
-  epicId: string | null
+  parentId: string | null
   assignedAgentId: string | null
   optionId?: string | null
 }
@@ -62,10 +61,9 @@ export function boardColumns(
   }
 }
 
-/** Whether a task is on the board at all, before its filter: a type's board holds that type's tasks; an epic is never run, so never on the execution board. */
+/** Whether a task is on the board at all, before its filter: a type's board holds that type's tasks, any other every task. */
 export function isOnBoard(spec: Pick<BoardSpec, 'kind' | 'typeId'>, row: BoardTaskRow): boolean {
   if (spec.kind === 'TYPE') return row.typeId !== null && row.typeId === spec.typeId
-  if (spec.kind === 'EXECUTION') return row.typeKind !== 'EPIC'
   return true
 }
 
@@ -93,7 +91,7 @@ export function matchesFilter(filter: BoardFilter, row: BoardTaskRow, currentSpr
       if (sprintId === null || row.sprintId !== sprintId) return false
     }
   }
-  if (filter.epicId && row.epicId !== filter.epicId) return false
+  if (filter.parentId && row.parentId !== filter.parentId) return false
   if (filter.agentId && row.assignedAgentId !== filter.agentId) return false
   if (filter.typeId && row.typeId !== filter.typeId) return false
   return true
@@ -140,7 +138,6 @@ export function groupIntoColumns<R extends BoardTaskRow>(kind: BoardKind, column
 }
 
 /** Whether a task needs the person, from its stored execution state: an ask, or a failed run of open work (N3). */
-export function rowNeedsYou(row: Pick<BoardTaskRow, 'executionState' | 'state' | 'typeKind'>): boolean {
-  if (row.typeKind === 'EPIC') return false
+export function rowNeedsYou(row: Pick<BoardTaskRow, 'executionState' | 'state'>): boolean {
   return row.executionState === 'NEEDS_YOU' || (row.executionState === 'FAILED' && row.state !== 'DONE')
 }

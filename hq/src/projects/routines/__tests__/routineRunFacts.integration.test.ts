@@ -28,7 +28,7 @@ const usage = { inputTokens: 1_000_000, outputTokens: 0 }
 async function world() {
   const project = await createProject({ accessLevel: 'PRIVATE' })
   const [kai, outsider] = await Promise.all([createUser(), createUser()])
-  await joinProjectAs(project.id, kai.id, 'VIEWER')
+  await joinProjectAs(project.id, kai.id, 'MEMBER')
   const routine = await prisma.routine.create({
     data: { projectId: project.id, title: 'Weekly link check', instructions: '# Check\n\n- every **link**', cron: '0 9 * * 1-5', timezone: 'UTC', onBehalfOfUserId: kai.id },
   })
@@ -44,7 +44,7 @@ async function world() {
 beforeEach(() => { feed.rows = []; feed.asked = [] })
 
 describe('getRoutineRunFacts @SC-RT2', () => {
-  it("gives each firing its session's cost, and counts today's runs, a Viewer reading", async () => {
+  it("gives each firing its session's cost, and counts today's runs, a member reading", async () => {
     const w = await world()
     feed.rows = [
       { sessionId: 's-today', usage, model: 'claude-sonnet-4-5' },
@@ -65,10 +65,14 @@ describe('getRoutineRunFacts @SC-RT2', () => {
     expect(facts.today).toEqual({ ran: 1, running: 0, spent: 0 })
   })
 
-  it("refuses someone who is not in the routine's project, and asks no site", async () => {
+  it("refuses someone who is not in the routine's project, and its Viewer, and asks no site", async () => {
     const w = await world()
-    await expect(readRoutineRunFacts({ projectId: w.project.id, todayFrom: TODAY }, w.outsider.id)).rejects.toMatchObject({ statusCode: 403 })
-    await expect(readRoutineRunFacts({ routineId: w.routine.id, todayFrom: TODAY }, w.outsider.id)).rejects.toMatchObject({ statusCode: 403 })
+    const viewer = await createUser()
+    await joinProjectAs(w.project.id, viewer.id, 'VIEWER')
+    for (const who of [viewer, w.outsider]) {
+      await expect(readRoutineRunFacts({ projectId: w.project.id, todayFrom: TODAY }, who.id)).rejects.toMatchObject({ statusCode: 403 })
+      await expect(readRoutineRunFacts({ routineId: w.routine.id, todayFrom: TODAY }, who.id)).rejects.toMatchObject({ statusCode: 403 })
+    }
     expect(feed.asked).toEqual([])
   })
 

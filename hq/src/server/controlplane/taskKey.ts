@@ -1,16 +1,16 @@
 /**
  * A task named by its key (WAL-2, any case) or its id: the one place either becomes the id every check uses. A key is
- * looked for only in the projects whose work the person may read: a task they can't see answers exactly as a key that
- * names no task (spaces spec S13), so a key never tells them a private project's task exists.
+ * looked for only in the projects whose tasks the person sees: one they can't answers exactly as a key that
+ * names no task (spaces spec S13), so neither a key nor an id tells them a private project's task exists.
  */
 import { prisma } from 'wasp/server'
-import { entitledProjectsFilter } from '../../projects/membership'
+import { taskProjectsFilter } from '../../projects/taskAccess'
 import { ControlPlaneError, type CallerContext } from './types'
 import { actingPerson } from './runPerson'
 
 const TASK_KEY = /^([A-Za-z0-9]+)-(\d+)$/
 
-const noTask = (given: string) => ({ refusal: `There is no task with the key or id "${given}"; list_tasks shows each task's key` })
+export const noTask = (given: string) => ({ refusal: `There is no task with the key or id "${given}"; list_tasks shows each task's key` })
 
 /**
  * The task's id, from its id or its key as the caller passed it, or why the words name no task. `personId` is who
@@ -18,12 +18,13 @@ const noTask = (given: string) => ({ refusal: `There is no task with the key or 
  */
 export async function taskIdFor(words: string, personId: string | null): Promise<{ taskId: string } | { refusal: string }> {
   const given = words.trim()
-  const byId = await prisma.task.findUnique({ where: { id: given }, select: { id: true } })
+  // By its id as by its key: one they can't see is no task to them. With nobody to ask for, its use is refused later.
+  const byId = await prisma.task.findFirst({ where: { id: given, ...(personId ? { project: taskProjectsFilter(personId) } : {}) }, select: { id: true } })
   if (byId) return { taskId: byId.id }
   const match = TASK_KEY.exec(given)
   if (match && personId) {
     const task = await prisma.task.findFirst({
-      where: { number: Number(match[2]), project: { AND: [{ key: match[1]!.toUpperCase() }, entitledProjectsFilter(personId)] } },
+      where: { number: Number(match[2]), project: { AND: [{ key: match[1]!.toUpperCase() }, taskProjectsFilter(personId)] } },
       select: { id: true },
     })
     if (task) return { taskId: task.id }

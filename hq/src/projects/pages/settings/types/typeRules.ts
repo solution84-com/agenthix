@@ -1,13 +1,12 @@
 /**
  * What Settings › Task types offers for each type and column, and why something is greyed (spec D10, D12; adr-0174),
- * as the server enforces it: Task and Epic are never archived or deleted; a type with open tasks is not archived; only
+ * as the server enforces it: a built-in type is never archived or deleted; a type with open tasks is not archived; only
  * a type nothing ever used is deleted; every state keeps a column, and a column holding tasks is not removed. Pure.
  */
 import { TASK_STATES, TASK_STATE_LABELS, type TaskState, type TaskTypeView, type TypeColumnFields } from '@agenthix/core'
 import type { TaskTypeUse } from '../../../taskTypeUse'
 
-export const VIEWER_CANNOT_CHANGE_TYPES = "Viewers can't change the project's task types."
-export const BUILT_IN_KEPT = 'Every project has Task and Epic'
+export const BUILT_IN_KEPT = 'Every project has Task, Epic and Initiative'
 export const OPEN_TASKS_KEEP_IT = 'Open tasks still use it: change their type first'
 export const ONLY_NEVER_USED = 'Only a type no task has ever used'
 
@@ -18,7 +17,7 @@ export type TypeMenuItem = { action: TypeAction; label: string; hint?: string; d
 export function typeSubline(type: Pick<TaskTypeView, 'kind' | 'archivedAt'>, use: TaskTypeUse | undefined, withCount = false): string {
   const parts: string[] = []
   if (type.kind === 'TASK') parts.push('Built in', 'New task starts here')
-  else if (type.kind === 'EPIC') parts.push('Built in', 'groups tasks, never run')
+  else if (type.kind === 'EPIC' || type.kind === 'INITIATIVE') parts.push('Built in')
   else if (use?.madeFrom) parts.push(`From the Library: ${use.madeFrom.title} ${use.madeFrom.version}`)
   else parts.push('Made in this project')
   if (type.archivedAt) parts.push('Archived')
@@ -28,30 +27,31 @@ export function typeSubline(type: Pick<TaskTypeView, 'kind' | 'archivedAt'>, use
 
 export const tasksWords = (n: number) => `${n} ${n === 1 ? 'task' : 'tasks'}`
 
-/** A type's ⋯: Edit columns, then Archive (or Bring back) and Delete, each greyed with why when it can't be done. */
+/** A type's ⋯: Edit statuses, then Archive (or Bring back) and Delete, each greyed with why when it can't be done. */
 export function typeMenu(type: Pick<TaskTypeView, 'kind' | 'archivedAt'>, use: TaskTypeUse | undefined, mayChange: boolean): TypeMenuItem[] {
-  const viewer = mayChange ? undefined : VIEWER_CANNOT_CHANGE_TYPES
-  const items: TypeMenuItem[] = [{ action: 'edit', label: 'Edit columns', disabledWhy: viewer }]
+  // Who may not change them is offered nothing: the page says why once (tasks.md T5b).
+  if (!mayChange) return []
+  const items: TypeMenuItem[] = [{ action: 'edit', label: 'Edit statuses' }]
   if (type.kind !== 'CUSTOM') {
     items.push({ action: 'delete', label: 'Delete', disabledWhy: BUILT_IN_KEPT })
     return items
   }
-  if (type.archivedAt) items.push({ action: 'restore', label: 'Bring back', hint: 'New tasks can be made in it again', disabledWhy: viewer })
+  if (type.archivedAt) items.push({ action: 'restore', label: 'Bring back', hint: 'New tasks can be made in it again', })
   else {
     const open = (use?.open ?? 0) > 0
-    items.push({ action: 'archive', label: 'Archive type', disabledWhy: viewer ?? (open ? OPEN_TASKS_KEEP_IT : undefined), hint: open ? OPEN_TASKS_KEEP_IT : undefined })
+    items.push({ action: 'archive', label: 'Archive type', disabledWhy: open ? OPEN_TASKS_KEEP_IT : undefined, hint: open ? OPEN_TASKS_KEEP_IT : undefined })
   }
   const used = use?.used ?? false
-  items.push({ action: 'delete', label: 'Delete', danger: true, disabledWhy: viewer ?? (used ? ONLY_NEVER_USED : undefined), hint: used ? ONLY_NEVER_USED : undefined })
+  items.push({ action: 'delete', label: 'Delete', danger: true, disabledWhy: used ? ONLY_NEVER_USED : undefined, hint: used ? ONLY_NEVER_USED : undefined })
   return items
 }
 
 /** Why a column's ✕ is greyed, or null when it can be removed. */
 export function columnRemoveWhy(column: Pick<TypeColumnFields, 'id' | 'state'>, columns: readonly Pick<TypeColumnFields, 'id' | 'state'>[], held: number): string | null {
   if (!columns.some(c => c.id !== column.id && c.state === column.state)) {
-    return `Each state needs a column: a task set to ${TASK_STATE_LABELS[column.state]} lands on it.`
+    return `Each state needs a status: a task set to ${TASK_STATE_LABELS[column.state]} lands on it.`
   }
-  if (held > 0) return `It holds ${tasksWords(held)}: move ${held === 1 ? 'it' : 'them'} to another column first.`
+  if (held > 0) return `It holds ${tasksWords(held)}: move ${held === 1 ? 'it' : 'them'} to another status first.`
   return null
 }
 

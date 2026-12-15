@@ -21,7 +21,7 @@ const label = (days: number) => CHOICES.find(c => c.value === days)?.label ?? `$
 /** The project's select value for "use the organisation's". */
 const INHERIT = 'org'
 
-const PROJECT_HINT = 'A task that has sat in a done column with no run pending for this long is archived: off the board, still searchable. You can still archive one by hand.'
+const PROJECT_HINT = 'A task that has been Done with no run pending for this long is archived: off the board, still searchable. You can still archive one by hand.'
 
 /** The project's own choice, saved as it is made; read as text by those who may not change it. */
 function ProjectArchive({ projectId, canEdit }: { projectId: string; canEdit: boolean }) {
@@ -90,7 +90,7 @@ function OrgArchive() {
   return (
     <div className={CARD}>
       <CardHeading title="Archive finished tasks">
-        The default every project starts with. A task that has sat in a done column with no run pending for this long is archived: off the board, still searchable. A project can choose differently.
+        The default every project starts with. A task that has been Done with no run pending for this long is archived: off the board, still searchable. A project can choose differently.
       </CardHeading>
       {!data ? (
         read.failedWithoutData ? read.nudge : <p className="text-text-muted text-body">Loading…</p>

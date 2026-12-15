@@ -1,17 +1,17 @@
 /**
- * A task's plan, its epic and an epic's milestone, and a project's milestones,
- * for the Timeline tool (every screen reviewed spec §3, adr-0098). Changing a
- * plan is a change to the task, under the rule `updateTask` applies — someone
- * who works in its project (adr-0102).
+ * A task's plan, its parent and its milestone (every screen reviewed spec §3, adr-0098).
+ * Changing a plan is a change to the task, under the rule `updateTask` applies: whoever
+ * plans its project (taskAccess.ts). Its parent and its milestone may be any they can
+ * open, in any project (access.md A15).
  */
 import { HttpError } from 'wasp/server'
-import type { Milestone, Task } from 'wasp/entities'
-import { requireMayWorkInProject } from './membership'
-import { requireProjectVisible, requireTaskAccess } from './resourceEntitlement'
-import {
-  setTaskPlan, listMilestones, createMilestone as createMilestoneRecord, updateMilestone as updateMilestoneRecord,
-  deleteMilestone as deleteMilestoneRecord, projectOfMilestone, type PlanChange,
-} from './taskPlanService'
+import type { TaskFields } from '@agenthix/core'
+import { requireMayPlanTask, seesTasks } from './taskAccess'
+import { checkedMilestone } from './planning/milestones'
+import { checkedParent } from './planning/parent'
+import { taskNow } from './taskWire'
+import { refuseWorkFields } from './workFields'
+import { setTaskPlan, type PlanChange } from './taskPlanService'
 import { personActor } from './taskActivity'
 
 type Ctx = { user?: { id: string } | null }
@@ -21,40 +21,13 @@ function userOf(context: Ctx): { id: string } {
   return context.user
 }
 
-export const updateTaskPlan = async (args: { taskId: string } & PlanChange, context: Ctx): Promise<Task> => {
+export const updateTaskPlan = async (args: { taskId: string; parentId?: string | null; milestoneId?: string | null } & Omit<PlanChange, 'parentId' | 'milestoneId'>, context: Ctx): Promise<TaskFields> => {
   const user = userOf(context)
-  await requireTaskAccess(args.taskId, user.id, 'Changing this task')
-  const { taskId, planStart, planFinish, isEpic, epicId, milestoneId } = args
-  return setTaskPlan(taskId, { planStart, planFinish, isEpic, epicId, milestoneId }, personActor(user.id))
-}
-
-export type MilestoneView = Milestone & { epics: Array<{ id: string; number: number; title: string }> }
-
-export const getMilestones = async ({ projectId }: { projectId: string }, context: Ctx): Promise<MilestoneView[]> => {
-  const user = userOf(context)
-  await requireProjectVisible(projectId, user.id)
-  return listMilestones(projectId)
-}
-
-export const createMilestone = async (
-  { projectId, name, date }: { projectId: string; name: string; date: string },
-  context: Ctx,
-): Promise<Milestone> => {
-  await requireMayWorkInProject(projectId, userOf(context).id, 'Adding a milestone to this project')
-  return createMilestoneRecord({ projectId, name, date })
-}
-
-export const updateMilestone = async (
-  { milestoneId, name, date }: { milestoneId: string; name?: string; date?: string },
-  context: Ctx,
-): Promise<Milestone> => {
-  const user = userOf(context)
-  await requireMayWorkInProject(await projectOfMilestone(milestoneId), user.id, 'Changing this milestone')
-  return updateMilestoneRecord({ milestoneId, name, date })
-}
-
-export const deleteMilestone = async ({ milestoneId }: { milestoneId: string }, context: Ctx): Promise<Milestone> => {
-  const user = userOf(context)
-  await requireMayWorkInProject(await projectOfMilestone(milestoneId), user.id, 'Deleting this milestone')
-  return deleteMilestoneRecord(milestoneId)
+  const { seesWork } = await requireMayPlanTask(args.taskId, user.id, 'Changing this task')
+  refuseWorkFields(args, seesWork)
+  const { taskId, planStart, planFinish } = args
+  const parentId = await checkedParent(args.parentId, projectId => seesTasks(projectId, user.id), { taskIds: [taskId] })
+  const milestoneId = await checkedMilestone(args.milestoneId, projectId => seesTasks(projectId, user.id), taskId)
+  await setTaskPlan(taskId, { planStart, planFinish, parentId, milestoneId }, personActor(user.id))
+  return taskNow(taskId, user.id)
 }

@@ -7,6 +7,10 @@ Agenthix is where your organisation works with AI agents: you give them work in 
 approve anything that needs a person. This guide is for the people who install and run it, and for the people who
 use it.
 
+Agenthix is at an early stage. **Until 1.0, a new release may change or remove things**, and sometimes asks you to do something first: the
+[changelog](https://github.com/solution84-com/agenthix/blob/main/CHANGELOG.md) opens with what, for each release. An upgrade carries your installation's data forward. Where a release can't, the changelog
+says so before you install it, with what to do.
+
 ## Where to start
 
 - **New to Agenthix?** Read [How Agenthix works](getting-started/how-agenthix-works.md). It takes two minutes.
@@ -17,7 +21,7 @@ use it.
 
 - **Getting started:** from nothing to an agent finishing its first task.
 - **Bring your people in:** invitations, roles and teams, and the organisation's admin area.
-- **Get work done in a project:** spaces and projects, closing and moving a project, tasks and boards, sprints, starting work, the Workroom, and opening the files agents make.
+- **Get work done in a project:** spaces and projects, who sees what, tasks and boards, planning across projects and the roadmap, sprints, starting work, the Workroom, and opening the files agents make.
 - **Shape your agents:** their instructions, memory and permissions, and the Library.
 - **Give agents skills:** find, add, give, write and review the skills agents follow, and see when one was used.
 - **Let agents work on their own:** routines on a schedule, and the limits on what agents may start.

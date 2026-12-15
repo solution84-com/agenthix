@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/** The Projects page: projects only, pinned first then by latest activity, the ones you can join apart, one New project. */
+/** The Projects page: projects only, pinned first then by latest activity, the ones you are not in apart, one New project. */
 import React from 'react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, cleanup, within, waitFor } from '@testing-library/react'
@@ -17,14 +17,13 @@ vi.mock(uiLucideReactPath, async (importOriginal) => {
 
 const data = vi.hoisted(() => ({ value: {} as Record<string, unknown> }))
 const reorder = vi.hoisted(() => vi.fn(async () => undefined))
-const join = vi.hoisted(() => vi.fn(async () => ({ ok: true })))
 vi.mock('wasp/client/operations', () => ({
   useQuery: (q: string) => ({ data: data.value[q], isLoading: false }),
-  useAction: (a: string) => (a === 'reorderPins' ? reorder : a === 'joinProject' ? join : vi.fn()),
+  useAction: (a: string) => (a === 'reorderPins' ? reorder : vi.fn()),
   createProject: 'createProject', createPersonalProject: 'createPersonalProject', getUserSettings: 'getUserSettings', getProjects: 'getProjects', getProducts: 'getProducts', getPrograms: 'getPrograms',
   getExecutionSites: 'getExecutionSites', getProjectCards: 'getProjectCards', getBillingProfileChoices: 'getBillingProfileChoices',
   getProjectSpaces: 'getProjectSpaces', getSpaces: 'getSpaces', getSpace: 'getSpace', getOrgAdminProjectFacts: 'getOrgAdminProjectFacts',
-  getPins: 'getPins', pinItem: 'pinItem', unpinItem: 'unpinItem', reorderPins: 'reorderPins', joinProject: 'joinProject',
+  getPins: 'getPins', pinItem: 'pinItem', unpinItem: 'unpinItem', reorderPins: 'reorderPins',
 }))
 vi.mock('../../../shared/layouts/AppLayout', () => ({
   AppLayout: ({ children, action }: { children: React.ReactNode; action: React.ReactNode }) => <div>{action}{children}</div>,
@@ -45,7 +44,6 @@ const line = (projectId: string, extra: Record<string, unknown> = {}) => ({
 const hrefs = (region: HTMLElement) => within(region).getAllByRole('link').map(a => a.getAttribute('href'))
 
 beforeEach(() => {
-  join.mockClear()
   data.value = {
     getProjects: [project('p1', 'WEB', 'Website Redesign'), project('p2', 'MKT', 'Marketing Website', { myRole: 'VIEWER' })],
     getProducts: [], getPrograms: [], getExecutionSites: [], getProjectCards: { cards: [] },
@@ -79,15 +77,21 @@ describe('a project card @SC-656', () => {
     expect(screen.queryByText(/Quiet|board/)).toBeNull()
   })
 
-  it('says its dates, who can find it and whether you are in it, as a space’s Projects does (N13)', () => {
+  it('says its dates, who sees its tasks and whether you are in it, as a space’s Projects does (N13)', () => {
     data.value.getProjects = [
       project('p1', 'WEB', 'Website Redesign', { accessLevel: 'SPACE', startsOn: '2027-02-01T00:00:00.000Z', finishesOn: '2027-05-31T00:00:00.000Z' }),
       project('p2', 'MKT', 'Marketing Website', { accessLevel: 'OPEN', isMember: false, myRole: null }),
     ]
     open()
     const facts = screen.getAllByTestId('project-facts').map(f => f.textContent)
-    expect(facts).toContain("1 Feb 2027 – 31 May 2027 · Open to the space · You're a member")
-    expect(facts).toContain('Ongoing · Open to the organisation')
+    expect(facts).toContain("1 Feb 2027 – 31 May 2027 · Everyone in the space sees its tasks · You're a member")
+    expect(facts).toContain('Ongoing · Everyone in the organisation sees its tasks')
+  })
+
+  it.each([['ADMIN', "You're an admin"], ['MEMBER', "You're a member"], ['PLANNER', "You're a Planner"], ['VIEWER', "You're a Viewer"]])('says what you are in it: %s', (myRole, says) => {
+    data.value.getProjects = [project('p1', 'WEB', 'Website Redesign', { accessLevel: 'PRIVATE', myRole })]
+    open()
+    expect(screen.getAllByTestId('project-facts')[0].textContent).toBe(`Ongoing · Only its people see it · ${says}`)
   })
 
   it('shows nothing for a missing description', () => {
@@ -108,17 +112,16 @@ describe('the order of the list', () => {
     expect(hrefs(screen.getByRole('region', { name: 'Projects' }))).toEqual(['/projects/MKT', '/projects/HR', '/projects/WEB'])
   })
 
-  it('puts the projects you are not in last, under Other projects you can join, each with Join @SC-590', async () => {
+  it('puts the projects you are not in last, under Other projects you can see, with no way to join one (adr-0232) @SC-590', () => {
     data.value.getProjects = [project('p9', 'QTR', 'Quarterly report', { isMember: false, myRole: null }), project('p1', 'WEB', 'Website Redesign')]
     data.value.getProjectCards = { cards: [line('p9', { isMember: false, needsYouCount: 3, openCount: 3 }), line('p1')] }
     open()
-    const group = screen.getByRole('region', { name: 'Other projects you can join · 1' })
+    const group = screen.getByRole('region', { name: 'Other projects you can see · 1' })
     expect(hrefs(group)).toEqual(['/projects/QTR'])
     // Not in it: what needs a person there is not "you".
     expect(within(group).getAllByTestId('project-state')[0].textContent).toBe('3 open')
     expect(hrefs(screen.getByRole('region', { name: 'Projects' }))).toEqual(['/projects/WEB'])
-    fireEvent.click(within(group).getAllByRole('button', { name: 'Join' })[0])
-    await waitFor(() => expect(join).toHaveBeenCalledWith({ projectId: 'p9' }))
+    expect(within(group).queryByRole('button', { name: 'Join' })).toBeNull()
     expect(screen.queryByText('Look →')).toBeNull()
   })
 })
@@ -213,14 +216,14 @@ describe('the Projects page by space (spaces screens N22) @SC-2302', () => {
     ]
   })
 
-  it('groups the cards: Your space first, then the spaces they work in, then where they may only join; closed folded', () => {
+  it('groups the cards: Your space first, then the spaces they work in, then where they are in none; closed folded', () => {
     open()
     const headings = screen.getAllByRole('heading', { level: 2 }).map(h => h.textContent)
     expect(headings).toEqual(['Your space', 'Shop', 'Finance'])
     expect(screen.getByRole('link', { name: 'Your space' }).getAttribute('href')).toBe('/space')
     expect(screen.getByRole('link', { name: 'Finance' }).getAttribute('href')).toBe('/spaces/finance')
     const finance = screen.getByRole('region', { name: 'Finance' })
-    expect(within(finance).getByText('You can join · 1')).toBeTruthy()
+    expect(within(finance).getByText('Others you can see · 1')).toBeTruthy()
     const shop = screen.getByRole('region', { name: 'Shop' })
     const fold = within(shop).getByText('Closed · 1').closest('details')!
     expect(fold.open).toBe(false)

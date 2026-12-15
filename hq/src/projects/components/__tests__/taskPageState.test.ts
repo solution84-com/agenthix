@@ -1,8 +1,8 @@
-/** A task page's state (T0, T10): the header's one button, Now's block, a run's line, an epic's progress, the date style. */
+/** A task page's state (T0, T10): the one button at the top of its Details, Now's block, a run's line, the date style. */
 import { describe, it, expect } from 'vitest'
 import {
-  taskPageWords, headerButton, nowKind, latestRun, runLine, runCountOf, epicProgress, epicStateText, epicDueText, daysLeftText,
-  deleteTakes, dayText, whenText, planText, tasksListPath, type PageRun, type PageTask, type EpicChild,
+  taskPageWords, headerButton, nowKind, latestRun, runLine, runCountOf, daysLeftText,
+  deleteTakes, dayText, whenText, planText, tasksListPath, type PageRun, type PageTask,
 } from '../taskPageState'
 
 const NOW = new Date(2026, 10, 6, 9, 15)
@@ -26,6 +26,11 @@ describe('a task page by state', () => {
   it('waiting for an okay: Review, and Now holds the approval', () => {
     const p = page(task({ runState: 'RUN_BLOCKED', runStateReason: 'Awaiting tool approval' }), { pending: true })
     expect(p).toMatchObject({ button: 'review', now: 'approval', words: { text: 'Needs your okay' } })
+  })
+
+  it('held until a member reads what someone changed: Run, and the words say who', () => {
+    expect(page(task({ runState: 'RUN_BLOCKED', runStateReason: 'Waiting for you: Mia changed what it says' })))
+      .toMatchObject({ button: 'run', now: 'waiting', words: { kind: 'unread', text: 'Waiting for you: Mia changed what it says' } })
   })
 
   it('to someone who may only read, an okay waits on a member, and Now still shows the request', () => {
@@ -64,8 +69,8 @@ describe('a task page by state', () => {
     expect(page(task({ state: 'DONE' }), { runs: [run()] })).toMatchObject({ button: null, now: 'result', words: { text: 'Done' } })
   })
 
-  it('an epic has no run button whatever its state', () => {
-    expect(page(task({ type: { kind: 'EPIC' } })).button).toBeNull()
+  it('offers an epic Run as any task: a type is only a label (D3)', () => {
+    expect(page({ ...task(), type: { kind: 'EPIC' } } as PageTask).button).toBe('run')
   })
 })
 
@@ -86,26 +91,8 @@ describe('a run', () => {
   })
 })
 
-describe('an epic', () => {
-  const child = (state: EpicChild['state']): EpicChild => ({ id: Math.random().toString(), state })
-  const tasks = [child('DONE'), child('DONE'), child('DONE'), child('IN_PROGRESS'), child('IN_PROGRESS'), child('TODO')]
-
-  it('counts its tasks by task state, never by run (D2)', () => {
-    const p = epicProgress(tasks)
-    expect(p).toEqual({ done: 3, total: 6, inProgress: 2, todo: 1, backlog: 0 })
-    expect(epicStateText(p)).toBe('2 in progress · 1 to do')
-    expect(epicStateText(epicProgress([child('BACKLOG'), child('DONE')]))).toBe('1 in Backlog')
-  })
-
-  it('says when it is due and how far away that is', () => {
-    expect(epicDueText('2026-11-20', NOW)).toBe('due 20 Nov, 14 days')
-    expect(epicDueText('2026-11-07', NOW)).toBe('due 7 Nov, 1 day')
-    expect(epicDueText('2026-11-06', NOW)).toBe('due today')
-    expect(epicDueText('2026-11-03', NOW)).toBe('due 3 Nov, 3 days past')
-    expect(epicDueText('2027-01-04', NOW)).toBe('due 4 Jan 2027, 59 days')
-  })
-
-  it('says how many days are left to its milestone', () => {
+describe('a milestone', () => {
+  it('says how many days are left to it', () => {
     expect(daysLeftText('2026-11-20', NOW)).toBe('14 days left')
     expect(daysLeftText('2026-11-07', NOW)).toBe('1 day left')
     expect(daysLeftText('2026-11-06', NOW)).toBe('Due today')
@@ -124,10 +111,13 @@ describe('the words around it', () => {
   })
 
   it('what a delete takes with it', () => {
-    expect(deleteTakes({ comments: 1, runs: 1, conversation: true })).toEqual([
+    expect(deleteTakes({ comments: 1, files: true, runs: 1, conversation: true })).toEqual([
       'its 1 comment and its files', 'its 1 run and what the run recorded', 'its conversation',
     ])
-    expect(deleteTakes({ comments: 0, runs: 3, conversation: false })).toEqual(['its files', 'its 3 runs and what they recorded'])
+    expect(deleteTakes({ comments: 0, files: true, runs: 3, conversation: false })).toEqual(['its files', 'its 3 runs and what they recorded'])
+    // Someone who only plans is told nothing of the work.
+    expect(deleteTakes({ comments: 2, files: false, runs: 0, conversation: false })).toEqual(['its 2 comments'])
+    expect(deleteTakes({ comments: 0, files: false, runs: 0, conversation: false })).toEqual([])
   })
 
   it('a task key leads back to its project’s Tasks', () => {

@@ -1,6 +1,6 @@
 /**
- * The types every project starts with (adr-0174): Task, whose columns are the four task states, and Epic, with the
- * same four. Both exist in every project and cannot be deleted. hq creates them with the project, and for a project
+ * The types every project starts with (adr-0174): Task, whose columns are the four task states, and Epic and
+ * Initiative, with the same four. They exist in every project and cannot be deleted. hq creates them with the project, and for a project
  * that has none yet when it is first read.
  */
 import type { BoardColour, TaskState, TaskTypeKind, TypeColumnDefinition } from './taskModel.js'
@@ -22,11 +22,12 @@ export function stateColumns(): TypeColumnDefinition[] {
 export const TASK_TYPE_ICON = 'task'
 export const EPIC_TYPE_ICON = 'epic'
 
-/** Task first, then Epic: the order a new project lists them in. */
+/** Task first, then Epic, then Initiative: the order a new project lists them in. */
 export function builtInTaskTypes(): TaskTypeDefinition[] {
   return [
     { name: 'Task', icon: TASK_TYPE_ICON, kind: 'TASK', columns: stateColumns() },
     { name: 'Epic', icon: EPIC_TYPE_ICON, kind: 'EPIC', columns: stateColumns() },
+    { name: 'Initiative', icon: TASK_TYPE_ICON, kind: 'INITIATIVE', columns: stateColumns() },
   ]
 }
 

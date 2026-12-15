@@ -12,14 +12,14 @@ import { TOP_BAR_BUTTON } from './topBarStyles'
 
 export { TOP_BAR_BUTTON }
 
-/** ☰: the main drawer, the same everywhere, with a dot while something needs the person (its rows say what). */
+/** ☰: the main drawer, the same everywhere, with a dot while something is there to look at (its rows say what). */
 export function MenuButton() {
   const { openDrawer } = useNavDrawer()
   const counts = useShellCounts()
   const needs = somethingNeedsYou(counts)
   const waiting = counts.unreadNotifications + counts.runsNeedingYou
   return (
-    <button type="button" onClick={() => openDrawer()} aria-label={needs ? `Open menu, ${waiting} need you` : 'Open menu'} className={`relative ${TOP_BAR_BUTTON}`}>
+    <button type="button" onClick={() => openDrawer()} aria-label={needs ? `Open menu, ${waiting} to look at` : 'Open menu'} className={`relative ${TOP_BAR_BUTTON}`}>
       <Menu size={18} aria-hidden />
       {needs && <span aria-hidden data-testid="menu-dot" className="absolute right-[9px] top-[9px] h-[9px] w-[9px] rounded-full bg-warning ring-2 ring-surface-1" />}
     </button>
@@ -88,21 +88,24 @@ export function FormTopBar({ title, under, onCancel, submit }: {
   title: string
   under?: string
   onCancel: () => void
-  submit: { label: string; formId?: string; onClick?: () => void; disabled?: boolean; why?: string }
+  /** None where the person may not do it: the page says why (tasks.md T5b). */
+  submit?: { label: string; formId?: string; onClick?: () => void; disabled?: boolean; why?: string }
 }) {
   return (
     <header data-testid="mobile-header" className="lg:hidden h-12 shrink-0 flex items-center gap-1 pl-1 pr-1.5 border-b border-border-subtle bg-surface-1">
       <button type="button" onClick={onCancel} aria-label="Cancel" className={TOP_BAR_BUTTON}><X size={18} aria-hidden /></button>
       <div className="flex min-w-0 flex-1 flex-col justify-center"><TopBarTitle title={title} under={under} /></div>
-      <Button
-        type={submit.formId ? 'submit' : 'button'}
-        form={submit.formId}
-        onClick={submit.onClick}
-        disabled={submit.disabled}
-        title={submit.why}
-      >
-        {submit.label}
-      </Button>
+      {submit && (
+        <Button
+          type={submit.formId ? 'submit' : 'button'}
+          form={submit.formId}
+          onClick={submit.onClick}
+          disabled={submit.disabled}
+          title={submit.why}
+        >
+          {submit.label}
+        </Button>
+      )}
     </header>
   )
 }

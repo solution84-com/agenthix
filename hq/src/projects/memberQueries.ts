@@ -1,12 +1,11 @@
 /**
- * A project's people. Listing them needs membership of the project — a private
- * project's member list is part of what being private hides, so a non-member
- * is told the project is not found, as for a missing one. An open project's
- * people are in its preview (projectPreview.ts).
+ * A project's people, for whoever sees its tasks (taskAccess.ts): their names and
+ * roles, and nothing of what they do there. Anyone else is told the project is not
+ * found, as for a missing one.
  */
 import { HttpError, prisma } from 'wasp/server'
 import { requireMayManageProjectPeople, visibleProjectsFilter, type ProjectRole } from './membership'
-import { requireProjectVisible } from './resourceEntitlement'
+import { requireSeesTasks } from './taskAccess'
 import { refuseOnPersonalProject } from './personalProject'
 import { ACTIVE_PERSON, peopleByIds } from '../server/identity/people'
 import { hideOtherVisitors } from '../demo/visitors'
@@ -26,7 +25,7 @@ export type ProjectMemberRow = {
 
 export const getProjectMembers = async ({ projectId }: { projectId: string }, context: Ctx): Promise<ProjectMemberRow[]> => {
   if (!context.user) throw new HttpError(401, 'Not authenticated')
-  await requireProjectVisible(projectId, context.user.id)
+  await requireSeesTasks(projectId, context.user.id)
 
   const rows = await prisma.projectMember.findMany({
     where: { projectId, user: hideOtherVisitors(context.user.id) },

@@ -64,6 +64,9 @@ export function reachesOwnSpace(ctx: RunCaller | TurnCaller): boolean {
   return home === 'PERSON' && projectId === null && taskId === null
 }
 
+/** Whether the call is a run in a project, which is told nothing of another but that it is there (access.md A12). */
+export const staysHere = (ctx: CallerContext): boolean => ctx.kind === 'run' && !reachesOwnSpace(ctx)
+
 /** The one project a confined run or turn reaches. Null — a token or place naming none — reaches nothing. */
 export function confinedProjectId(ctx: RunCaller | TurnCaller): string | null {
   return ctx.kind === 'run' ? ctx.claims.projectId : ctx.turn.projectId

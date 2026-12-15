@@ -5,7 +5,7 @@
  * Rank writes take the project's order lock first, so two tasks created or moved into the same gap at once get two
  * different ranks, one after the other.
  *
- * A task is on no board (adr-0176). An epic is a task of the type Epic: its type's kind says so, and nothing else does.
+ * A task is on no board (adr-0176). Its type is a label (adr-0233): it gives the columns, and no rule.
  */
 import { HttpError, prisma } from 'wasp/server'
 import type { Prisma, TaskState } from '@prisma/client'
@@ -69,14 +69,12 @@ export async function rankForMove(tx: Tx, projectId: string, taskId: string, pla
 }
 
 /** The fields a task's place writes: its type, its column, the column's state, and what follows from them. */
-export function placeData(column: PlaceColumn, typeKind: TaskTypeKind, current?: { state: TaskState; doneAt: Date | null }) {
+export function placeData(column: PlaceColumn, current?: { state: TaskState; doneAt: Date | null }) {
   const done = column.state === 'DONE'
   return {
     typeId: column.typeId,
     columnId: column.id,
     state: column.state,
-    // Only an epic has a milestone.
-    ...(typeKind === 'EPIC' ? {} : { milestoneId: null }),
     // Moving between Done columns keeps the time it first finished.
     doneAt: done ? (current?.state === 'DONE' && current.doneAt ? current.doneAt : new Date()) : null,
     ...(done ? { archived: false } : {}),
@@ -104,38 +102,25 @@ export function landingColumn<C extends PlaceColumn>(columns: readonly C[], stat
 
 /**
  * The column a new task starts in: the one named (of the named type, or of its own type when no type is named), else
- * the type's default column for the state named, else its Backlog. The type defaults to the project's Task, or Epic
- * when the deprecated `isEpic` argument asks for an epic.
+ * the type's default column for the state named, else its Backlog. The type defaults to the project's Task.
  */
 export async function resolveNewTaskPlace(projectId: string, given: {
   typeId?: string | null
   columnId?: string | null
   state?: TaskState | null
-  isEpic?: boolean
 }): Promise<{ column: PlaceColumn; kind: TaskTypeKind }> {
   if (given.columnId) {
     const column = await columnWithType(prisma, given.columnId)
     if (!column || column.type.projectId !== projectId || (given.typeId && column.typeId !== given.typeId)) {
-      throw new HttpError(400, "That column is not one of this task type's columns. Nothing was changed.")
+      throw new HttpError(400, "That status is not one of this task type's. Nothing was changed.")
     }
     if (column.type.archivedAt) throw new HttpError(400, 'That task type is archived: bring it back first. Nothing was changed.')
     return { column, kind: column.type.kind }
   }
   const builtIn = given.typeId ? null : await ensureBuiltInTaskTypes(projectId)
-  const typeId = given.typeId ?? (given.isEpic ? builtIn!.EPIC : builtIn!.TASK)
+  const typeId = given.typeId ?? builtIn!.TASK
   const type = await typeWithColumns(prisma, typeId)
   if (!type || type.projectId !== projectId) throw new HttpError(400, 'That task type is not one of this project\'s. Nothing was changed.')
   if (type.archivedAt) throw new HttpError(400, 'That task type is archived: bring it back first. Nothing was changed.')
   return { column: landingColumn(type.columns, given.state ?? 'BACKLOG'), kind: type.kind }
 }
-
-/** The place on the project's Task or Epic type for `state`: where the deprecated `isEpic` argument puts a task. */
-export async function placeForBuiltInType(projectId: string, kind: 'TASK' | 'EPIC', state: TaskState) {
-  const builtIn = await ensureBuiltInTaskTypes(projectId)
-  const type = await typeWithColumns(prisma, builtIn[kind])
-  if (!type) throw new Error(`project ${projectId} has no ${kind} type`)
-  const column = landingColumn(type.columns, state)
-  return { typeId: type.id, columnId: column.id, state: column.state }
-}
-
-export const RUNNING_TASK_NOT_EPIC = 'This task is running: stop it before it becomes an epic, which is never run. Nothing was changed.'

@@ -31,7 +31,7 @@ const plain = (id, group, cwd, cmd, extra = {}) => ({ id, group, cwd, cmd, kind:
 /**
  * hq's type checks and Wasp's compile grew past Node's default heap; CI gives them this much, and so does the run.
  */
-const HQ_HEAP = { NODE_OPTIONS: '--max-old-space-size=4096' }
+const HQ_HEAP = { NODE_OPTIONS: '--max-old-space-size=6144' }
 
 /**
  * The selection: { full, modules: Set, integration: Set, crossApp, e2e, allFlags, imageParts: string[] | null,

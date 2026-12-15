@@ -59,7 +59,7 @@ function hasSkill(files: PackageFile[], folder: string): boolean {
   return files.some(f => f.path === `skills/${folder}/${SKILL_FILE}`)
 }
 
-// A project's types and fields are read as a task template's are; one that has neither starts with Task and Epic only.
+// A project's types and fields are read as a task template's are; one that has neither starts with the built-in types only.
 function projectTasks(p: Record<string, unknown>, at: string): TaskTemplateContent {
   const none = (v: unknown) => v === undefined || (Array.isArray(v) && v.length === 0)
   if (none(p.types) && none(p.fields)) return { types: [], fields: [] }

@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { prisma } from '../../test/db'
 import { createUser, createProduct, createProgram, createProject, createTestTask } from '../../test/factories'
 
-// SC-402, SC-395, R-198 against the real test DB: a product or programme is org
+// SC-402, SC-395, R-198 against the real test DB: a product or program is org
 // structure, but the projects filed under it are not — a private project's name,
 // key, description, task counts and states are for its members only, in every
 // list, page and count.
@@ -42,7 +42,7 @@ async function seed() {
   return { member, outsider, product, program, open, secret }
 }
 
-describe('a private project does not show through a product or a programme @SC-402', () => {
+describe('a private project does not show through a product or a program @SC-402', () => {
   it('getProducts counts only the projects the caller may open', async () => {
     const { member, outsider, product } = await seed()
     const asOutsider = (await getProducts(undefined as any, ctxFor(outsider.id))).find((p: any) => p.id === product.id)

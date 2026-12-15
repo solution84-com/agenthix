@@ -57,7 +57,7 @@ most 100 characters. Never work directly on the base branch.
 3. Open a pull request: `run_workflow` with `name: open-pull-request` and
    `parameters: { branch: "<branch>", base: "<base>", title: "<one line>", body: "<what changed and why>" }`.
    Any text is safe in the title and body.
-4. Copy the pull request's address from the run's output and give it to the person, or in a comment on the task.
+4. Copy the pull request's address from the run's output and give it to the person, or in a run's result.
    Always open a pull request after pushing: a branch with no pull request is in no one's review queue.
 
 ## When something goes wrong

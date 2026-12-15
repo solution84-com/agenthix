@@ -61,7 +61,7 @@ export function PlaceScreen({ place, breadcrumbs, mobileHeader, conversations, s
     <CardPlaceContext.Provider value={cardPlaceOf(place)}>
       <AppShell
         breadcrumbs={placeNav ? drillCrumbs(breadcrumbs, placeNav, deeper) : breadcrumbs}
-        screenBarRight={drill.ownTalk ? undefined : <TalkButton place={place} />}
+        screenBarRight={drill.ownTalk || place.noConversations ? undefined : <TalkButton place={place} />}
         mobileHeader={placeNav ? <PlaceDrillMobileHeader nav={placeNav} backHref={backHref} title={deeper?.label} add={drill.add} /> : mobileHeader}
         placeNav={placeNav}
       >

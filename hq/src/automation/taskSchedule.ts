@@ -13,6 +13,9 @@ import { prisma } from 'wasp/server'
 import { LOST_ACCESS_REASON } from '../projects/taskOnBehalfOf'
 import { withdrawPendingRun } from '../projects/taskRunMoves'
 import { roundUpToMinute } from './scheduleRule'
+import { projectRole } from '../projects/membership'
+import { takenUpBy, TAKE_UP_SELECT } from '../projects/takeUp'
+import { READ_BY_A_MEMBER } from '../projects/taskWords'
 
 export interface ScheduleInput {
   /** ISO time the task starts at. */
@@ -30,17 +33,15 @@ export class ScheduleError extends Error {}
 /**
  * Setting or clearing a schedule decides who answers for the task, so it is
  * for the person it is already done on behalf of, or a project admin, who alone
- * may reassign it (adr-0089). Anyone else asks one of them.
+ * may reassign it (adr-0089). Anyone else asks one of them. A task for someone
+ * who can't see the work is any member's to take up (access.md A10).
  */
 export async function mayScheduleTask(taskId: string, userId: string): Promise<boolean> {
-  const task = await prisma.task.findUnique({ where: { id: taskId }, select: { projectId: true, onBehalfOfUserId: true } })
+  const task = await prisma.task.findUnique({ where: { id: taskId }, select: TAKE_UP_SELECT })
   if (!task) return false
   if (task.onBehalfOfUserId === userId) return true
-  const member = await prisma.projectMember.findUnique({
-    where: { projectId_userId: { projectId: task.projectId, userId } },
-    select: { role: true },
-  })
-  return member?.role === 'ADMIN'
+  if ((await projectRole(task.projectId, userId)) === 'ADMIN') return true
+  return (await takenUpBy(task, userId)).onBehalfOfUserId === userId
 }
 
 export const NOT_YOURS_TO_SCHEDULE =
@@ -82,6 +83,8 @@ export async function setTaskSchedule(
       scheduleNextDueAt: at,
       onBehalfOfUserId: setter.userId,
       scheduleSetByUserId: setter.userId,
+      // A person who sets its time has read what it says; an agent setting one for them has not.
+      ...(setter.kind === 'person' ? READ_BY_A_MEMBER : {}),
       scheduleSetByAgentId: setter.kind === 'agent' ? setter.agentId : null,
     },
     select: { scheduleAt: true, scheduleNextDueAt: true },

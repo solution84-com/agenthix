@@ -150,8 +150,8 @@ const PLAIN_REASONS: [stored: string, plain: string][] = [
   ["scheduled time reached while", 'Scheduled time reached — automation is off'],
   ['scheduled time reached, but no agent', 'Scheduled time reached — no agent assigned'],
   ['the dispatch found nothing', 'Nothing to run — left queued'],
-  ['the person this task is done on behalf of no longer', 'Its person lost access — an admin must choose someone else'],
-  ['the person who started this run no longer', 'Whoever started it lost access — run it again'],
+  ['the person this task is done on behalf of', 'Waiting — an admin says who it is for'],
+  ['the person who started this run can no longer', 'Whoever started it lost access — run it again'],
 ]
 
 export function plainReason(stored: string): string {

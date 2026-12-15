@@ -9,10 +9,9 @@ import { TASK_LIST_CARDS, TASK_LIST_SORTS, type TaskListCard, type TaskListSort 
 export type TaskListFilters = {
   /** A type by name, so on Your tasks one filter holds every project's type of that name. */
   type?: string
-  /** A column by name, for the same reason. */
-  column?: string
-  state?: TaskState
-  epicId?: string
+  /** One of a type's statuses, as `statusOf` writes it: by name, for the same reason, with the state it is under. */
+  status?: string
+  parentId?: string
   sprintId?: string
   agentId?: string
   priority?: 'LOW' | 'MEDIUM' | 'HIGH'
@@ -37,17 +36,18 @@ export type ProjectTaskListArgs = TaskListArgs & { projectId: string }
 export const TASK_LIST_PAGE = 50
 const MAX_LIMIT = 500
 const MAX_SEARCH = 200
+const STATUS_MAX = COLUMN_NAME_MAX_LENGTH + Math.max(...TASK_STATES.map(s => s.length)) + 1
 const ID = /^[A-Za-z0-9_-]{1,64}$/
 
 const bad = (what: string) => new HttpError(400, `${what}. Nothing was changed.`)
 
-function idOf(value: unknown, name: string): string | undefined {
+export function idOf(value: unknown, name: string): string | undefined {
   if (value === undefined || value === null || value === '') return undefined
   if (typeof value !== 'string' || !ID.test(value)) throw bad(`${name} is not an id`)
   return value
 }
 
-function oneOf<T extends string>(value: unknown, allowed: readonly T[], name: string): T | undefined {
+export function oneOf<T extends string>(value: unknown, allowed: readonly T[], name: string): T | undefined {
   if (value === undefined || value === null || value === '') return undefined
   if (typeof value !== 'string' || !(allowed as readonly string[]).includes(value)) throw bad(`${name} must be one of ${allowed.join(', ')}`)
   return value as T
@@ -57,6 +57,15 @@ function nameOf(value: unknown, max: number, name: string): string | undefined {
   if (value === undefined || value === null || value === '') return undefined
   if (typeof value !== 'string' || value.length > max) throw bad(`${name} must be a name of at most ${max} characters`)
   return value
+}
+
+/** A status as the list's filter names it: two types may use one name under different states. */
+export const statusOf = (state: TaskState, name: string): string => `${state}:${name}`
+
+export function statusArg(value: unknown): string | undefined {
+  const status = nameOf(value, STATUS_MAX, 'status')
+  if (status !== undefined && !TASK_STATES.some(s => status.startsWith(`${s}:`) && status.length > s.length + 1)) throw bad('status must be one the list offers')
+  return status
 }
 
 export function parseTaskListArgs(raw: unknown): TaskListArgs {
@@ -71,10 +80,9 @@ export function parseTaskListArgs(raw: unknown): TaskListArgs {
     card: oneOf(a.card, TASK_LIST_CARDS, 'card'),
     sort: oneOf(a.sort, TASK_LIST_SORTS, 'sort'),
     type: nameOf(a.type, TASK_TYPE_NAME_MAX_LENGTH, 'type'),
-    column: nameOf(a.column, COLUMN_NAME_MAX_LENGTH, 'column'),
-    state: oneOf(a.state, TASK_STATES, 'state'),
+    status: statusArg(a.status),
     priority: oneOf(a.priority, ['LOW', 'MEDIUM', 'HIGH'] as const, 'priority'),
-    epicId: idOf(a.epicId, 'epicId'),
+    parentId: idOf(a.parentId, 'parentId'),
     sprintId: idOf(a.sprintId, 'sprintId'),
     agentId: idOf(a.agentId, 'agentId'),
     optionId: idOf(a.optionId, 'optionId'),

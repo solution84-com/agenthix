@@ -59,12 +59,12 @@ describe('run_task', () => {
     expect(runTask).toHaveBeenCalledWith('t1', expect.objectContaining({ id: 'agent-2' }), 'agent', null)
   })
 
-  it('never starts an epic, or a task whose start time is still to come', async () => {
+  it('never starts a task whose start time is still to come, and starts an epic as any task', async () => {
     await prisma.task.update({ where: { id: 't1' }, data: { runState: 'RUN_NONE', scheduleNextDueAt: new Date(Date.now() + 3_600_000) } })
     await expectCode(runTaskOp(taskRun(w), { taskId: 't1' }), 'invalid', /start time still to come/)
     await prisma.task.update({ where: { id: 't1' }, data: { scheduleNextDueAt: null, typeId: await epicTypeOf((await prisma.task.findUniqueOrThrow({ where: { id: 't1' } })).projectId) } })
-    await expectCode(runTaskOp(taskRun(w), { taskId: 't1' }), 'invalid')
-    expect(runTask).not.toHaveBeenCalled()
+    await runTaskOp(taskRun(w), { taskId: 't1' })
+    expect(runTask).toHaveBeenCalledTimes(1)
   })
 
   it('never starts an archived task, or one with no agent, and says what to do', async () => {

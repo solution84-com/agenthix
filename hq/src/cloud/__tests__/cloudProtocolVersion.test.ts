@@ -39,20 +39,20 @@ describe('the Cloud protocol version @SC-1143', () => {
     }
   })
 
-  it('the stand-in refuses a call stating no version, or one two majors from its own, with 426 and its version', async () => {
+  it('the stand-in refuses a call stating no version, or one on another major, with 426 and its version', async () => {
     const cloud = new CloudStandIn(() => Date.UTC(2026, 0, 1))
     const call = (headers: Record<string, string>) => cloud.fetch('https://cloud.test/connect/device', {
       method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', ...headers }, body: '',
     })
-    const statements: Record<string, string>[] = [{}, { [VERSION]: '3.0' }, { [VERSION]: 'one' }]
+    const statements: Record<string, string>[] = [{}, { [VERSION]: '2.4' }, { [VERSION]: '3.0' }, { [VERSION]: 'one' }]
     for (const stated of statements) {
       const res = await call(stated)
       expect(res.status).toBe(426)
       expect(res.headers.get(VERSION)).toBe('1.0')
       expect(await res.json()).toEqual({ error: 'unsupported_protocol_version' })
     }
-    // One major ahead is served (here refused only for its empty form), and the answer states Cloud's version.
-    const served = await call({ [VERSION]: '2.4' })
+    // A later minor of its major is served (here refused only for its empty form), and the answer states Cloud's version.
+    const served = await call({ [VERSION]: '1.4' })
     expect(served.status).toBe(400)
     expect(served.headers.get(VERSION)).toBe('1.0')
   })

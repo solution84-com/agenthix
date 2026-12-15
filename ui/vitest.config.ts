@@ -11,6 +11,8 @@ export default defineConfig({
     // At most 4 test processes at once (VITEST_MAX_WORKERS overrides), as in console-web/.
     maxWorkers: Number(process.env.VITEST_MAX_WORKERS) || 4,
     exclude: ['**/node_modules/**', 'dist/**'],
+    // The tokens' contrast test reads them; every other stylesheet stays empty in a test.
+    css: { include: [/tokens\.css/] },
     setupFiles: ['./vitest.setup.ts'],
   },
 })

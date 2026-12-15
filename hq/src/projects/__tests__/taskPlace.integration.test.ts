@@ -20,7 +20,7 @@ vi.mock('../../agents/dispatchService', () => import('../../test/fakes/dispatchS
 vi.mock('../../server/socket', () => ({ emitTaskUpdated: vi.fn() }))
 
 import { createTask } from '../taskService'
-import { moveTask, EPIC_IN_EPIC } from '../taskColumnService'
+import { moveTask } from '../taskColumnService'
 import { ensureBuiltInTaskTypes } from '../taskTypes'
 import { createTaskType } from '../taskTypeService'
 import { addTypeColumn } from '../typeColumnService'
@@ -93,15 +93,15 @@ describe('moving a task (D5, D10)', () => {
     await expect(moveTask(t.id, { columnId: bug.columns[0]!.id })).rejects.toMatchObject({ statusCode: 400 })
   })
 
-  it('to Epic: an epic belongs to no epic, and a task made one leaves its agent\'s line', async () => {
+  it('to Epic: it keeps its parent, and its place in its agent\'s line', async () => {
     const { types, make } = await project()
     const epic = await make('E', { typeId: types.EPIC })
     const t = await make('A')
-    await prisma.task.update({ where: { id: t.id }, data: { epicId: epic.id } })
-    await expect(moveTask(t.id, { typeId: types.EPIC })).rejects.toMatchObject({ message: EPIC_IN_EPIC })
+    await prisma.task.update({ where: { id: t.id }, data: { parentId: epic.id } })
+    expect(await moveTask(t.id, { typeId: types.EPIC })).toMatchObject({ typeId: types.EPIC, parentId: epic.id })
     const queued = await make('Q')
     await prisma.task.update({ where: { id: queued.id }, data: { runState: 'RUN_QUEUED', executionState: 'WAITING' } })
-    expect(await moveTask(queued.id, { typeId: types.EPIC })).toMatchObject({ typeId: types.EPIC, runState: 'RUN_NONE', executionState: 'NOT_STARTED' })
+    expect(await moveTask(queued.id, { typeId: types.EPIC })).toMatchObject({ typeId: types.EPIC, runState: 'RUN_QUEUED', executionState: 'WAITING' })
   })
 
   it('to Done takes it out of its agent\'s line', async () => {

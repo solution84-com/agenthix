@@ -22,6 +22,7 @@ export const TOOL_GROUPS: Readonly<Record<string, ConnectionGroup>> = {
   list_boards: 'read',
   get_board: 'read',
   list_milestones: 'read',
+  get_roadmap: 'read',
   fetch_my_queued_tasks: 'read',
   list_tasks: 'read',
   get_task_details: 'read',

@@ -9,8 +9,10 @@ import { AgentPanels } from './AgentPanels'
 import type { WorkroomAgent, WorkroomNeed, WorkroomNow } from './workroomTypes'
 import { costText, needAction, needWords, ringDetail } from './workroomWords'
 
-/** What the band's buttons do, and why each is greyed when it is. */
+/** What the band's buttons do, and why each is greyed when it is: for the moment, never for who someone is (tasks.md T5b). */
 export type CardControls = {
+  /** They may not act here, for their role or a closed project: no Start, Stop or answer is offered; the page says why. */
+  locked?: boolean
   onStart?: () => void
   startWhy?: string
   startTitle: string
@@ -81,7 +83,7 @@ export function AgentCard({ agent, now, controls, quiet, grip, more, place, shor
           <Stat value={String(agent.runsToday)} label="Runs today" zero={zero(agent.runsToday)} />
           <Stat value={costText(agent.spentToday)} label="Today" zero={agent.spentToday <= 0} />
         </div>
-        <div className="flex gap-2 max-sm:w-full max-sm:[&>*]:flex-1 max-sm:[&>*]:justify-center">
+        {!controls.locked && <div className="flex gap-2 max-sm:w-full max-sm:[&>*]:flex-1 max-sm:[&>*]:justify-center">
           <Button
             variant="secondary" className="px-3" leadingIcon={<Play size={14} aria-hidden className="fill-current" />}
             disabled={!controls.onStart || !!controls.startWhy} title={controls.startWhy ?? controls.startTitle} onClick={controls.onStart}
@@ -94,10 +96,10 @@ export function AgentCard({ agent, now, controls, quiet, grip, more, place, shor
           >
             Stop
           </Button>
-        </div>
+        </div>}
       </div>
       {quiet && <p className="-mt-1 pb-3 pl-[104px] pr-4 text-small text-text-muted max-sm:pl-3">{quiet}</p>}
-      <AgentPanels agent={agent} now={now} onStopRun={controls.onStopRun} stopWhy={controls.stopRunWhy} short={short} />
+      <AgentPanels agent={agent} now={now} onStopRun={controls.locked ? undefined : controls.onStopRun} stopWhy={controls.stopRunWhy} short={short} />
       <NeedsYouBars>
         {agent.needs.map(n => (
           <NeedsYouBar
@@ -109,7 +111,7 @@ export function AgentCard({ agent, now, controls, quiet, grip, more, place, shor
             taskKey={n.taskKey}
             title={short ? needWords(n.reason).replace(/^./, c => c.toUpperCase()) : n.title}
             detail={short ? null : needDetail(n)}
-            action={(
+            action={!controls.locked && (
               <Button variant="secondary" className="px-3" disabled={!!controls.answerWhy} title={controls.answerWhy} onClick={() => controls.onAnswer(n)}>
                 {needAction(n.reason)}
               </Button>

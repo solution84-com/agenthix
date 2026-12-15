@@ -3,7 +3,7 @@
  * change record are real; the sites holding pages are the knowledge service's fake, since a call to a site leaves hq.
  *
  *  1. **Access per level**, before any site is asked: a project's members read and those who may change its files
- *     change (a Viewer reads only); a person's own, only them; the organisation's, every member reads and only an
+ *     change (a Viewer reads nothing); a person's own, only them; the organisation's, every member reads and only an
  *     organisation admin changes.
  *  2. **Every change is recorded with the person** (G5), and **who made each page and version** is read back from
  *     that record, joined on page and version: the person by their name, an agent with the person it answered.
@@ -41,6 +41,8 @@ const fake = () => sites.current as FakeSites
 let project: { id: string }
 let member: { id: string }
 let viewer: { id: string }
+/** Another member, reading what `member` changed. */
+let reader: { id: string }
 let outsider: { id: string }
 let admin: { id: string }
 const web = () => ({ ownerType: 'project' as const, ownerId: project.id })
@@ -53,22 +55,29 @@ beforeEach(async () => {
   project = await createProject({ name: 'Website rebuild', slug: 'website-rebuild', accessLevel: 'PRIVATE' })
   member = await createUserWithRole('MEMBER', { displayName: 'Sam' })
   viewer = await createUserWithRole('MEMBER', { displayName: 'Vic' })
+  reader = await createUserWithRole('MEMBER', { displayName: 'Rae' })
   outsider = await createUserWithRole('MEMBER')
   admin = await createUserWithRole('ADMIN', { displayName: 'Ada' })
   await joinProjectAs(project.id, member.id, 'MEMBER')
+  await joinProjectAs(project.id, reader.id, 'MEMBER')
   await joinProjectAs(project.id, viewer.id, 'VIEWER')
   fake().put({ ownerType: 'project', ownerId: project.id }, 'processes/release.md', PAGE)
 })
 
 describe('access per level @SC-1417', () => {
-  it("a project's member reads and may change; a Viewer reads and may not; a non-member is refused before the site", async () => {
+  it("a project's member reads and may change, and only reads once it is closed; its Viewer and a non-member are refused before the site", async () => {
     expect(await listKnowledgePagesQuery({ owner: web() }, as(member))).toMatchObject({ canChange: true })
-    expect(await listKnowledgePagesQuery({ owner: web() }, as(viewer))).toMatchObject({ canChange: false })
-    await expect(saveKnowledgePageAction({ owner: web(), page: 'processes/release.md', content: EDITED, baseVersion: v(PAGE) }, as(viewer)))
-      .rejects.toMatchObject({ statusCode: 403 })
+    await prisma.project.update({ where: { id: project.id }, data: { closedAt: new Date() } })
+    expect(await listKnowledgePagesQuery({ owner: web() }, as(member))).toMatchObject({ canChange: false })
+    const save = { owner: web(), page: 'processes/release.md', content: EDITED, baseVersion: v(PAGE) }
+    await expect(saveKnowledgePageAction(save, as(member))).rejects.toMatchObject({ statusCode: 403 })
+    await prisma.project.update({ where: { id: project.id }, data: { closedAt: null } })
     fake().calls.length = 0
-    await expect(listKnowledgePagesQuery({ owner: web() }, as(outsider))).rejects.toMatchObject({ statusCode: 403 })
-    await expect(getKnowledgePageQuery({ owner: web(), page: 'processes/release.md' }, as(outsider))).rejects.toMatchObject({ statusCode: 403 })
+    for (const who of [viewer, outsider]) {
+      await expect(listKnowledgePagesQuery({ owner: web() }, as(who))).rejects.toMatchObject({ statusCode: 403 })
+      await expect(getKnowledgePageQuery({ owner: web(), page: 'processes/release.md' }, as(who))).rejects.toMatchObject({ statusCode: 403 })
+      await expect(saveKnowledgePageAction(save, as(who))).rejects.toMatchObject({ statusCode: 403 })
+    }
     expect(fake().calls).toEqual([])
   })
 
@@ -101,9 +110,9 @@ describe('the record, and who', () => {
       placeKind: 'PROJECT', projectId: project.id, page: 'processes/release.md', kind: 'EDITED', version: v(EDITED),
       actorUserId: member.id, agentId: null, conversationId: null,
     })])
-    const page = await getKnowledgePageQuery({ owner: web(), page: 'processes/release.md' }, as(viewer))
+    const page = await getKnowledgePageQuery({ owner: web(), page: 'processes/release.md' }, as(reader))
     expect(page.lastChange).toMatchObject({ by: { kind: 'person', name: 'Sam' }, change: 'edited' })
-    const list = await listKnowledgePagesQuery({ owner: web() }, as(viewer))
+    const list = await listKnowledgePagesQuery({ owner: web() }, as(reader))
     expect(list.pages.find(p => p.page === 'processes/release.md')?.lastChange?.by).toEqual({ kind: 'person', name: 'Sam' })
   })
 
@@ -112,7 +121,7 @@ describe('the record, and who', () => {
     const owner = { ownerType: 'project' as const, ownerId: project.id }
     fake().put(owner, 'processes/release.md', EDITED)
     await recordKnowledgeChange({ owner, page: 'processes/release.md', kind: 'edited', version: v(EDITED), reach: { userId: member.id, agent: { agentId: kernel.id, conversationId: 'conv-1' } } })
-    const page = await getKnowledgePageQuery({ owner: web(), page: 'processes/release.md' }, as(viewer))
+    const page = await getKnowledgePageQuery({ owner: web(), page: 'processes/release.md' }, as(reader))
     expect(page.lastChange?.by).toEqual({ kind: 'agent', agentName: 'Kernel', forName: 'Sam', conversationId: 'conv-1' })
   })
 
@@ -134,7 +143,7 @@ describe('the record, and who', () => {
   it('each kept version names who wrote it; Recently deleted names who deleted; restore and permanent deletion are recorded @SC-1419 @SC-1423 @SC-1424 @SC-1425', async () => {
     await saveKnowledgePageAction({ owner: web(), page: 'processes/release.md', content: EDITED, baseVersion: v(PAGE) }, as(member))
     await saveKnowledgePageAction({ owner: web(), page: 'processes/release.md', content: PAGE, baseVersion: v(EDITED) }, as(member))
-    const { versions } = await knowledgePageVersionsQuery({ owner: web(), page: 'processes/release.md' }, as(viewer))
+    const { versions } = await knowledgePageVersionsQuery({ owner: web(), page: 'processes/release.md' }, as(reader))
     expect(versions.find(x => x.version === v(EDITED))?.by).toEqual({ kind: 'person', name: 'Sam' })
 
     const kept = '20261025T100000000Z-0000abcd'
@@ -142,7 +151,7 @@ describe('the record, and who', () => {
     await expect(restoreKnowledgeVersionAction({ owner: web(), page: 'processes/release.md', versionId: kept }, as(member))).resolves.toMatchObject({ outcome: 'done' })
 
     await deleteKnowledgePageAction({ owner: web(), page: 'processes/release.md' }, as(member))
-    const { pages } = await recentlyDeletedKnowledgeQuery({ owner: web() }, as(viewer))
+    const { pages } = await recentlyDeletedKnowledgeQuery({ owner: web() }, as(reader))
     expect(pages).toEqual([expect.objectContaining({ page: 'processes/release.md', by: { kind: 'person', name: 'Sam' } })])
 
     await deleteKnowledgePageAction({ owner: web(), page: 'processes/release.md', permanently: true }, as(member))

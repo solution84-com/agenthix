@@ -47,7 +47,7 @@ export async function artefactShareSourceFor(
   if (!(await seesArtefact(row, userId))) throw new HttpError(404, ARTEFACT_SHARE_NOT_FOUND)
   const channel = await prisma.conversationChannel.findFirst({ where: { id: row.channelId, conversationId }, select: { place: true } })
   const place = channel ? parsePlace(channel.place) : null
-  if (!channel || !place) throw new HttpError(404, ARTEFACT_SHARE_NOT_FOUND)
+  if (!channel || !place || place.kind === 'tasks') throw new HttpError(404, ARTEFACT_SHARE_NOT_FOUND)
   // A Private channel is shared only by its own person (no one else reads it, so this is the same check twice).
   if (place.kind === 'person' && place.id !== userId) throw new HttpError(404, ARTEFACT_SHARE_NOT_FOUND)
   let from: SharedFrom

@@ -10,7 +10,7 @@ export type ListGroup = { heading: string | null; rows: SprintCard[] }
  * One of Plan Sprint's two lists (the design's keys 1, 2 and 11): a card whose header stays put while its rows scroll
  * on their own, so a long Backlog scrolls without moving the sprint. Rows are dragged within it and to the other list;
  * while one is dragged over it, the dashed slot shows where it lands. `groups` holds the rows under their headings
- * (Group by epic); a drop lands by its place among every row shown.
+ * (Group by parent); a drop lands by its place among every row shown.
  */
 export function PlanList({ side, label, header, groups, foot, empty, mayChange, dragged, onDrag, slotText, onDrop, actionsOf }: {
   side: 'left' | 'sprint'
@@ -65,7 +65,7 @@ export function PlanList({ side, label, header, groups, foot, empty, mayChange, 
                     <Fragment key={t.id}>
                       {slot && over === at && <DropSlot text={slot} />}
                       <PlanRow
-                        task={t} actions={actionsOf(t, at)} draggable={mayChange} dragging={dragged?.id === t.id}
+                        task={t} actions={mayChange ? actionsOf(t, at) : []} draggable={mayChange} dragging={dragged?.id === t.id}
                         onDragStart={() => onDrag({ id: t.id, from: side })}
                         onDragEnd={() => { setOver(null); onDrag(null) }}
                         onDragOver={(e, after) => { if (accepts(e)) setOver(after ? at + 1 : at) }}

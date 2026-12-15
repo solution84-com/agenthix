@@ -7,12 +7,22 @@
  * one or more of its teams (each with the team's role there), or both. The
  * role that applies is the highest of them; with none, they are not a member.
  */
-export type ProjectRole = 'ADMIN' | 'MEMBER' | 'VIEWER'
+import type { ProjectRole } from '@agenthix/core'
 
-const RANK: Record<ProjectRole, number> = { VIEWER: 0, MEMBER: 1, ADMIN: 2 }
+export type { ProjectRole }
+
+const RANK: Record<ProjectRole, number> = { VIEWER: 0, PLANNER: 1, MEMBER: 2, ADMIN: 3 }
+
+/** Every role a person or a team can be given in a project, lowest first. */
+export const PROJECT_ROLES = Object.keys(RANK) as readonly ProjectRole[]
 
 export function higherRole(a: ProjectRole, b: ProjectRole): ProjectRole {
   return RANK[a] >= RANK[b] ? a : b
+}
+
+/** Whether a change gives someone a higher role than they had, or their first. */
+export function rises(before: ProjectRole | null, after: ProjectRole | null): boolean {
+  return after !== null && (before === null || RANK[after] > RANK[before])
 }
 
 /** The member row a person should have, or null for none. */

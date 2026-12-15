@@ -172,7 +172,7 @@ describe('start_app on a branch with no live preview open @SC-1702', () => {
     const viewer = await createUserWithRole('MEMBER')
     await joinProjectAs(projectId, viewer.id, 'VIEWER')
     await prisma.task.update({ where: { id: taskId }, data: { onBehalfOfUserId: viewer.id } })
-    await expect(startAppOp(ctx(), START)).rejects.toThrow(/can only view this project.*Nothing was changed\./)
+    await expect(startAppOp(ctx(), START)).rejects.toThrow(/the person this run works for is not a member of this project.*Nothing was changed\./)
     expect(asked).toEqual([])
     expect(await prisma.livePreview.count()).toBe(0)
     expect(await prisma.liveApp.count()).toBe(0)

@@ -63,10 +63,13 @@ export type SeedProject = {
 
 export type SeedColumn = { name: string; state: 'BACKLOG' | 'TODO' | 'IN_PROGRESS' | 'DONE'; colour: string; defaultForState: boolean }
 
-/** A task type a project makes besides its built-in Task and Epic, with the board that shows it. */
+/** A task type a project makes besides its built-in types, with the board that shows it. */
 export type SeedTaskType = { key: string; project: string; name: string; icon: string; columns: SeedColumn[]; board: { id: string; name: string } | null }
 
-export type SeedMilestone = { id: string; project: string; name: string; at: SeedMinutes }
+/** `at`: its date, or null for none yet. `releasedAt` with `releasedBy`, a person's key: it has been released. */
+export type SeedMilestone = {
+  id: string; project: string; name: string; description?: string; at: SeedMinutes | null; releasedAt?: SeedMinutes; releasedBy?: string
+}
 
 export type SeedTask = {
   key: string
@@ -81,10 +84,14 @@ export type SeedTask = {
   agent: string | null
   priority: 'LOW' | 'MEDIUM' | 'HIGH'
   person: string
-  epic?: string
+  /** The task it is under, by key, in any project: listed before it. */
+  parent?: string
   planStart?: SeedMinutes
   planFinish?: SeedMinutes
+  /** Its own milestone, in any project; with none, its parent's or that one's, and so on up. */
   milestone?: string
+  /** The tasks it waits on, in any project. */
+  blockedBy?: string[]
   labels?: string[]
   runState?: 'RUN_BLOCKED' | 'RUN_FAILED' | 'RUN_NONE'
   runStateReason?: string

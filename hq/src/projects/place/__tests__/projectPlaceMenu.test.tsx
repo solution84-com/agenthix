@@ -6,7 +6,6 @@ const { none } = vi.hoisted(() => ({ none: () => null }))
 vi.mock('../../pages/ProjectTasksPage', () => ({ ProjectTasksPage: none }))
 vi.mock('../../pages/ProjectBoardsPage', () => ({ ProjectBoardsPage: none }))
 vi.mock('../../sprints/SprintsTool', () => ({ SprintsTool: none }))
-vi.mock('../../timeline/ProjectTimelineTool', () => ({ ProjectTimelineTool: none }))
 vi.mock('../../pages/ProjectSettingsPage', () => ({ ProjectSettingsPage: none }))
 vi.mock('../../../runs/pages/ProjectRunsTool', () => ({ ProjectRunsTool: none }))
 vi.mock('../../workroom/WorkroomTool', () => ({ WorkroomTool: none }))
@@ -32,7 +31,7 @@ vi.mock('../../../storage/pages/filesToolGroup', () => ({
   }),
 }))
 
-import { projectTools, sectionOrderOf, type ProjectPlaceData } from '../useProjectPlace'
+import { projectTalkLabel, projectTools, sectionOrderOf, type ProjectPlaceData } from '../useProjectPlace'
 import { projectPlaceKind, type ProjectPlaceKind } from '../placeKind'
 import { chatLinkedTools } from '../../../chat/chatPlace'
 import { placeSections } from '../../../places/placeSections'
@@ -69,11 +68,11 @@ function menu(kind: ProjectPlaceKind) {
 }
 
 const PERSONAL_MENU = [
-  'Overview', 'Conversations', 'Tasks', 'Boards', 'Runs', 'Routines', 'Automation', 'Workflows', 'Skills',
+  'Overview', 'Conversations', 'Roadmap', 'Tasks', 'Boards', 'Runs', 'Routines', 'Automation', 'Workflows', 'Skills',
   'Files', 'Knowledge', 'Workspaces', 'Agents', 'Vault', 'Settings',
 ]
 
-describe('the side menu of a project place @SC-2114 @SC-2118', () => {
+describe('the side menu of a project place @SC-2114 @SC-2118 @SC-2435', () => {
   it('names the kind: shared, personal, or Your space', () => {
     expect(projectPlaceKind({ personalOwnerId: null })).toBe('shared')
     expect(projectPlaceKind({ personalOwnerId: 'u1', personalSpace: false })).toBe('personal')
@@ -85,11 +84,18 @@ describe('the side menu of a project place @SC-2114 @SC-2118', () => {
     expect(menu('personal')).toEqual(PERSONAL_MENU)
   })
 
-  it('is a shared project’s, less Sprints, Timeline, Workroom, Members and GitHub, in the same order', () => {
+  it('is a shared project’s, less Sprints, Workroom, Members and GitHub, in the same order', () => {
     const shared = menu('shared')
-    for (const left of ['Sprints', 'Timeline', 'Workroom', 'Members', 'GitHub']) expect(shared).toContain(left)
-    const withoutTeam = shared.filter((l) => !['Sprints', 'Timeline', 'Workroom', 'GitHub', 'Memory'].includes(l))
+    for (const left of ['Sprints', 'Workroom', 'Members', 'GitHub']) expect(shared).toContain(left)
+    const withoutTeam = shared.filter((l) => !['Sprints', 'Workroom', 'GitHub', 'Memory'].includes(l))
     expect(withoutTeam).toEqual(PERSONAL_MENU.map((l) => (l === 'Agents' ? 'Members' : l)))
+  })
+
+  it("has only the plan for someone who doesn't see its work (access.md A7)", () => {
+    const groups = projectTools({ ...project('shared'), seesWork: false }, {
+      isProjectAdmin: false, runs: undefined, filesCounts: {}, workflows: tool('workflows', 'Workflows'), skills: undefined, secrets: undefined, github: undefined,
+    })
+    expect(groups.flatMap(g => g.tools.map(t => t.label))).toEqual(['Roadmap', 'Tasks', 'Boards', 'Sprints'])
   })
 
   it('keeps the run controls under Agents at work in Your space only', () => {
@@ -108,5 +114,12 @@ describe('the side menu of a project place @SC-2114 @SC-2118', () => {
     }).find((g) => g.label === 'Files')?.tools[0] as unknown as { owner: string }).owner
     expect(owner('space')).toBe('user')
     expect(owner('personal')).toBe('project')
+  })
+})
+
+describe("a project's Talk in its screen bar @T5b @SC-2492", () => {
+  it('is there while it is open, and not once it is closed', () => {
+    expect(projectTalkLabel({ name: 'My Project', closedAt: null })).toBe('Talk about My Project')
+    expect(projectTalkLabel({ name: 'My Project', closedAt: new Date() })).toBe('')
   })
 })

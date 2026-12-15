@@ -1,13 +1,13 @@
 import { describe, it, expect } from 'vitest'
 import type { ProjectBoards } from '../../boardViewsAcrossProjects'
-import type { BoardListEntry } from '../../boardListService'
+import type { ListedBoard } from '../../boardListService'
 import { boardAddress, workspaceAddress, placePath } from '../../placeAddresses'
 import { visibleBoards, visibleRoutines, visibleWorkspaces, type WorkspaceRowData } from '../acrossLists'
 import { screenOf } from '../acrossListUrl'
 
-const entry = (key: string, name: string, builtIn = false) => ({ key, id: builtIn ? null : key, name, builtIn }) as unknown as BoardListEntry
-const group = (key: string, name: string, boards: BoardListEntry[], isPersonal = false): ProjectBoards => ({
-  project: { id: `p-${key}`, name, key, isPersonal }, boards,
+const entry = (key: string, name: string, builtIn = false) => ({ key, id: builtIn ? null : key, name, builtIn }) as unknown as ListedBoard
+const group = (key: string, name: string, boards: ListedBoard[], isPersonal = false): ProjectBoards => ({
+  project: { id: `p-${key}`, name, key, isPersonal }, boards, names: { agents: [], types: [], sprints: [] },
 })
 
 const groups = [

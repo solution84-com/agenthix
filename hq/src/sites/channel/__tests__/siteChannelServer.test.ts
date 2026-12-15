@@ -135,17 +135,12 @@ describe('control-channel handshake @SC-290', () => {
 describe('control-channel handshake @SC-291', () => {
   const { major, minor } = parseProtocolVersion(SITE_PROTOCOL_VERSION)!
 
-  it('refuses a site two or more majors apart, behind or ahead', async () => {
+  it('refuses a site on another major, behind or ahead, one apart too (adr-0235)', async () => {
+    for (const version of [`${major - 1}.3`, `${major + 1}.0`]) {
+      expect(await rejected(dial({ ...goodHeaders, 'X-Site-Protocol-Version': version }))).toBe('426')
+    }
     expect(await rejected(dial({ ...goodHeaders, 'X-Site-Protocol-Version': `${major + 3}.0` }))).toBe('426')
     expect(await rejected(dial({ ...goodHeaders, 'X-Site-Protocol-Version': `${major + 2}.0` }))).toBe('426')
-  })
-
-  it('accepts a site one major apart, behind or ahead', async () => {
-    for (const version of [`${major - 1}.3`, `${major + 1}.0`]) {
-      const ws = dial({ ...goodHeaders, 'X-Site-Protocol-Version': version })
-      await opened(ws)
-      ws.close()
-    }
   })
 
   it('refuses a version header that is not a version', async () => {
@@ -171,26 +166,19 @@ describe('control-channel handshake @SC-291', () => {
     ws.close()
   })
 
-  it('keeps the whole version it speaks with a site one major behind, not only its minor', async () => {
-    const ws = dial({ ...goodHeaders, 'X-Site-Protocol-Version': `${major - 1}.3` })
+  it('keeps the whole version it speaks with a site on an earlier minor, its major too', async () => {
+    const ws = dial({ ...goodHeaders, 'X-Site-Protocol-Version': `${major}.0` })
     await opened(ws)
-    expect(registry.get('s1')?.protocol).toEqual({ major: major - 1, minor: 3 })
-    ws.close()
-  })
-
-  it('speaks its own version with a site one major ahead', async () => {
-    const ws = dial({ ...goodHeaders, 'X-Site-Protocol-Version': `${major + 1}.2` })
-    await opened(ws)
-    expect(registry.get('s1')?.protocol).toEqual({ major, minor })
+    expect(registry.get('s1')?.protocol).toEqual({ major, minor: 0 })
     ws.close()
   })
 
   it('stamps what it sends with the version it speaks on that connection', async () => {
-    const ws = dial({ ...goodHeaders, 'X-Site-Protocol-Version': `${major - 1}.3` })
+    const ws = dial({ ...goodHeaders, 'X-Site-Protocol-Version': `${major}.0` })
     await opened(ws)
     const frame = new Promise<HQConnectionMessage>(resolve => ws.once('message', raw => resolve(JSON.parse(raw.toString()))))
     void registry.request('s1', 'site.describe', {}, 250).catch(() => {})
-    expect((await frame).version).toBe(`${major - 1}.3`)
+    expect((await frame).version).toBe(`${major}.0`)
     ws.close()
   })
 })
@@ -267,22 +255,14 @@ describe('frames on a live connection @SC-291', () => {
     })
   }
 
-  it('drops a frame of a major two apart, or one that is not a version', async () => {
-    for (const version of [`${major + 2}.0`, `${major + 3}.0`, 'six']) {
+  it('drops a frame of another major, or one that is not a version', async () => {
+    for (const version of [`${major - 1}.0`, `${major + 1}.0`, `${major + 3}.0`, 'six']) {
       const ws = dial(goodHeaders)
       await opened(ws)
       answerWith(ws, version)
       await expect(registry.request('s1', 'site.describe', {}, 250)).rejects.toMatchObject({ code: 'timeout' })
       ws.close()
     }
-  })
-
-  it('reads a frame of a major one apart', async () => {
-    const ws = dial(goodHeaders)
-    await opened(ws)
-    answerWith(ws, `${major - 1}.0`)
-    await expect(registry.request('s1', 'site.describe', {})).resolves.toMatchObject({ name: 'Box' })
-    ws.close()
   })
 })
 

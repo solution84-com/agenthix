@@ -4,6 +4,7 @@
  * leave the person out.
  */
 import { mayWorkInProject } from './membership'
+import { mayPlanInProject } from './taskAccess'
 import { isActivePerson } from '../server/identity/people'
 import { LOST_ACCESS_REASON } from '../agents/taskExecutionReasons'
 
@@ -60,6 +61,11 @@ export { LOST_ACCESS_REASON }
 export async function personMayWorkInProject(projectId: string, userId: string): Promise<boolean> {
   if (!(await isActivePerson(userId))) return false
   return mayWorkInProject(projectId, userId)
+}
+
+/** Whether a task may be made for the person in the project: they are still in the organisation and plan there. */
+export async function personMayPlanInProject(projectId: string, userId: string): Promise<boolean> {
+  return (await isActivePerson(userId)) && mayPlanInProject(projectId, userId)
 }
 
 /** Thrown at dispatch when a task's person has lost access; the task is blocked rather than failed. */

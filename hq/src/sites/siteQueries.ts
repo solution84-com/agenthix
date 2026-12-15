@@ -15,7 +15,7 @@ import { siteStanding } from './siteStanding'
 import { hqStartedListeningAt } from './siteNotifications'
 import { siteChannelRegistry } from './channel'
 import { listAllWorkspaces } from '../storage/workspaceStore'
-import { visibleProjectsFilter } from '../projects/membership'
+import { entitledProjectsFilter, projectsWithWork, visibleProjectsFilter } from '../projects/membership'
 import { tasksRunOnSite } from '../projects/personalProject'
 import { PERSON_SELECT, missingPerson, personSummary, type PersonSummary } from '../server/identity/personSummary'
 import { Logger } from '../server/utils/logger'
@@ -84,11 +84,14 @@ export const getSiteDetail: GetSiteDetail<{ executionSiteId: string }, SiteDetai
     prisma.workspacePlacement.count({ where: { siteId: site.id } }),
     prisma.userStoragePlacement.count({ where: { siteId: site.id } }),
     prisma.task.findMany({
-      where: { AND: [tasksRunOnSite(site.siteId), { runState: 'RUN_ACTIVE', project: visible }] },
+      where: { AND: [tasksRunOnSite(site.siteId), { runState: 'RUN_ACTIVE', project: entitledProjectsFilter(me) }] },
       select: { title: true, number: true, project: { select: { key: true } }, assignedAgent: { select: { name: true } } },
       orderBy: { updatedAt: 'desc' },
     }),
   ])
+
+  // What runs there and its workspaces are a project's work: named only to who reads it, whatever their role in the organisation.
+  const withWork = await projectsWithWork(projects.map(p => p.id), me)
 
   return {
     ...entry(site, who, new Date(), fleetAdmin, (await scheduledBySite([site])).get(site.siteId) ?? null),
@@ -97,13 +100,13 @@ export const getSiteDetail: GetSiteDetail<{ executionSiteId: string }, SiteDetai
     createdById: site.createdById,
     projects,
     hiddenProjects: site.projectCount - projects.length,
-    workspaces: { count: workspaceCount, named: await namedWorkspaces(site, projects) },
+    workspaces: { count: workspaceCount, named: await namedWorkspaces(site, projects.filter(p => withWork.has(p.id))) },
     peopleWithFiles,
     runningTasks: running.map(t => ({ key: `${t.project.key}-${t.number}`, title: t.title, agentName: t.assignedAgent?.name ?? null })),
   }
 }
 
-/** Asked of the site; a workspace is named only in a project the caller may see here. */
+/** Asked of the site; a workspace is named only in a project whose work the caller reads. */
 async function namedWorkspaces(site: SiteFacts, projects: { id: string; name: string }[]): Promise<SiteDetail['workspaces']['named']> {
   if (site.status !== 'ONLINE' || !siteChannelRegistry.isOnline(site.siteId)) return null
   try {

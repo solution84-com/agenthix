@@ -123,6 +123,7 @@ const SPECS: Record<string, Spec> = {
   rename_sprint: changed('Renamed', 'sprint', 'Rename sprints', () => 'a sprint'),
   finish_sprint: changed('Finished', 'sprint', 'Finish sprints', () => 'the current sprint'),
   list_milestones: looked('Listed', 'milestone', 'List milestones', () => 'milestones', true),
+  get_roadmap: looked('Read', 'roadmap', 'Read the roadmap', () => 'the roadmap'),
   create_milestone: changed('Created the milestone', 'milestone', 'Create milestones', a => str(a.name) || str(a.title)),
   update_milestone: changed('Changed', 'milestone', 'Change milestones', () => 'a milestone'),
   delete_milestone: changed('Deleted', 'milestone', 'Delete milestones', () => 'a milestone'),

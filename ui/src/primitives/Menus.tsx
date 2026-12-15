@@ -26,12 +26,14 @@ export const PLAIN_TRIGGER = `inline-flex items-center gap-1 whitespace-nowrap p
  * Escape or a click away closes it. Every menu in the task screens and Members is this one. It is
  * raised by tone (`popover`) as well as by its shadow.
  */
-export function PopSheet({ label, onClose, children, align = 'right', width = 'sm:w-72' }: {
+export function PopSheet({ label, onClose, children, align = 'right', width = 'sm:w-72', role = 'menu' }: {
   label: string
   onClose: () => void
   children: ReactNode
   align?: 'left' | 'right'
   width?: string
+  /** `dialog` where it holds something other than a menu's items, such as a search. */
+  role?: 'menu' | 'dialog'
 }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
@@ -47,7 +49,7 @@ export function PopSheet({ label, onClose, children, align = 'right', width = 's
     <>
       <div className="fixed inset-0 z-30 max-sm:bg-scrim" onClick={onClose} />
       <div
-        role="menu"
+        role={role}
         aria-label={label}
         className={`z-40 max-h-[70vh] overflow-y-auto border border-border bg-popover p-1.5 shadow-pop max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:rounded-t-xl max-sm:pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:absolute sm:top-full sm:mt-1 sm:rounded-xl ${width} ${align === 'right' ? 'sm:right-0' : 'sm:left-0'}`}
       >

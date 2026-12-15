@@ -117,7 +117,7 @@ describe('the cap', () => {
 })
 
 describe('asks within the run’s own project', () => {
-  it('refuses an ask into another project though the run’s person can access both: nothing made, spent or sent, the task told', async () => {
+  it('refuses an ask into another project though the run’s person can access both: nothing made, spent or sent, and nothing written on the task', async () => {
     const err = await askAgentOp(runCtx(), { agent: 'ledger', project: 'PAY', question: 'q', runId: 'run-1' }).catch(e => e)
     expect(err).toMatchObject({ code: 'forbidden', message: expect.stringContaining('You can ask only agents in Storefront') })
     const unnamed = await askAgentOp(runCtx(), { agent: 'ledger', question: 'q', runId: 'run-1' }).catch(e => e)
@@ -126,9 +126,8 @@ describe('asks within the run’s own project', () => {
     expect(await prisma.agentConversation.count()).toBe(0)
     expect(await prisma.agentAskCounter.findUnique({ where: { taskId: 't1' } })).toBeNull()
     expect(await prisma.agentSession.count({ where: { sessionType: 'answer' } })).toBe(0)
-    const comments = await prisma.taskComment.findMany({ where: { taskId: 't1' } })
-    expect(comments.map(c => c.content)).toEqual(['Kernel can only ask agents in Storefront, so nobody was asked.', 'Kernel can only ask agents in Storefront, so nobody was asked.'])
-    expect(JSON.stringify(comments)).not.toContain('Payments')
+    expect(err.message + unnamed.message).not.toContain('Payments')
+    expect(await prisma.taskComment.count()).toBe(0)
   })
 
   it('answers one in its own project, named by the agent that gave it, and wakes the run with it', async () => {
@@ -155,7 +154,7 @@ describe('asks within the run’s own project', () => {
 })
 
 describe('an ask that cannot be answered says why', () => {
-  it('is refused up front when no working model serves the asked agent: no exchange, no question, no ask, the task told', async () => {
+  it('is refused up front when no working model serves the asked agent: no exchange, no question, no ask, and nothing written on the task', async () => {
     await prisma.org.updateMany({ data: { defaultConversationProviderId: null, defaultConversationModel: null } })
     await prisma.aiProvider.deleteMany()
     const err = await askAgentOp(runCtx(), { agent: 'architect', question: 'q', runId: 'run-1' }).catch(e => e)
@@ -164,8 +163,7 @@ describe('an ask that cannot be answered says why', () => {
     expect(await prisma.agentAsk.count()).toBe(0)
     expect(await prisma.agentAskCounter.findUnique({ where: { taskId: 't1' } })).toBeNull()
     expect(await prisma.agentSession.count({ where: { sessionType: 'answer' } })).toBe(0)
-    const comments = await prisma.taskComment.findMany({ where: { taskId: 't1' } })
-    expect(comments.map(c => c.content)).toEqual([expect.stringContaining('no working model')])
+    expect(await prisma.taskComment.count()).toBe(0)
   })
 
   it('keeps a fixed reason when the answering run fails, and the card gives it to the run’s person alone', async () => {

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
- * N18 on the two project pages with no place menu: a non-member's preview and an org admin's facts start their
- * breadcrumb with the project's space. The facts page takes it from the facts, never from a list of projects the
+ * N18 on the project page with no place menu: an org admin's facts start their breadcrumb with the project's space. The
+ * page takes it from the facts, never from a list of projects the
  * org admin can see (which does not hold a project they are not in).
  */
 import React from 'react'
@@ -15,7 +15,7 @@ vi.mock('../../../../../ui/node_modules/react/jsx-dev-runtime.js', async () => a
 vi.mock('../../../../../ui/node_modules/lucide-react/dist/esm/lucide-react.mjs', async () => await import('lucide-react'))
 vi.mock('../../../../../ui/node_modules/lucide-react/dist/cjs/lucide-react.js', async () => await import('lucide-react'))
 
-const h = vi.hoisted(() => ({ spaces: undefined as unknown, error: null as unknown, asked: [] as string[], recorded: [] as unknown[] }))
+const h = vi.hoisted(() => ({ spaces: undefined as unknown, error: null as unknown, asked: [] as string[] }))
 vi.mock('wasp/client/operations', () => ({
   useQuery: (op: string) => {
     h.asked.push(op)
@@ -24,8 +24,7 @@ vi.mock('wasp/client/operations', () => ({
       : { data: undefined, error: null, isLoading: false, refetch: vi.fn() }
   },
   useAction: () => vi.fn(),
-  recordOpen: (args: unknown) => h.recorded.push(args),
-  getProjectSpaces: 'getProjectSpaces', joinProject: 'joinProject', takeOverProject: 'takeOverProject',
+  getProjectSpaces: 'getProjectSpaces', takeOverProject: 'takeOverProject',
 }))
 vi.mock('../../../shared/layouts/AppLayout', () => ({
   AppLayout: ({ children, breadcrumbs }: { children: React.ReactNode; breadcrumbs: { label: string; href?: string }[] }) => (
@@ -35,48 +34,13 @@ vi.mock('../../../shared/layouts/AppLayout', () => ({
     </div>
   ),
 }))
-vi.mock('@agenthix/ui/people', () => ({ ProjectOverviewView: () => null }))
-// The closed line has tests of its own; this one is about the crumb.
-vi.mock('../../screen/ClosingProject', () => ({ ClosedBanner: () => null }))
-vi.mock('../../../people/AuthedPersonAvatar', () => ({ personAvatarOf: () => null }))
-vi.mock('../../../people/PersonProfileCard', () => ({ PersonProfileTrigger: () => null }))
-vi.mock('../../../agents/profile/AgentProfileCard', () => ({ AgentProfileTrigger: () => null }))
-vi.mock('../../agents/avatarOf', () => ({ avatarOf: () => null }))
 
-import { ProjectPreviewPage } from '../ProjectPreviewPage'
 import { ProjectFactsPage } from '../ProjectFactsPage'
 import type { ProjectFact } from '../../screen/TakeOver'
 
 const crumbs = () => screen.getByRole('navigation', { name: 'crumbs' }).textContent
-const preview = (id: string) => ({ project: { id, key: 'COST', name: 'Launch costing' } }) as unknown as Parameters<typeof ProjectPreviewPage>[0]['preview']
-const FINANCE = { id: 's-fin', key: 'finance', name: 'Finance', kind: 'TEAM' as const }
 
-afterEach(() => { cleanup(); h.spaces = undefined; h.error = null; h.asked = []; h.recorded = [] })
-
-describe("a non-member's preview of a project (N18) @SC-2302", () => {
-  it("starts with the project's space, which opens the space", () => {
-    h.spaces = [{ ...FINANCE, projectIds: ['p-cost'] }]
-    render(<MemoryRouter><ProjectPreviewPage preview={preview('p-cost')} /></MemoryRouter>)
-    expect(crumbs()).toBe('Finance </spaces/finance> / Launch costing')
-  })
-
-  it('keeps Projects while the spaces are read, or when the read failed', () => {
-    render(<MemoryRouter><ProjectPreviewPage preview={preview('p-cost')} /></MemoryRouter>)
-    expect(crumbs()).toBe('Projects </projects> / Launch costing')
-    cleanup()
-    h.error = new Error('network')
-    render(<MemoryRouter><ProjectPreviewPage preview={preview('p-cost')} /></MemoryRouter>)
-    expect(crumbs()).toBe('Projects </projects> / Launch costing')
-  })
-})
-
-describe("a non-member's preview records the open (L13)", () => {
-  it('once per showing, silently: the PROJECT open, so an open project looked at shows in Recent', () => {
-    const { rerender } = render(<MemoryRouter><ProjectPreviewPage preview={preview('p-cost')} /></MemoryRouter>)
-    rerender(<MemoryRouter><ProjectPreviewPage preview={preview('p-cost')} /></MemoryRouter>)
-    expect(h.recorded).toEqual([{ kind: 'PROJECT', itemId: 'p-cost' }])
-  })
-})
+afterEach(() => { cleanup(); h.spaces = undefined; h.error = null; h.asked = []; })
 
 describe("an org admin's facts of a project they are not in (N18, N21a) @SC-2302", () => {
   const fact: ProjectFact = {

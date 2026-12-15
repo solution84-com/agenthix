@@ -59,7 +59,7 @@ describe("a team template's files @SC-1636", () => {
   it('reads a project with no task types or fields, and refuses ones a task template would refuse, naming the project', () => {
     expect(readTeamTemplate(team({ projects: [{ name: 'Plain' }] })).projects).toEqual([{ name: 'Plain', description: '', defaultAgentHandle: null, types: [], fields: [] }])
     const error = (project: Record<string, unknown>) => validateTeamTemplate(team({ projects: [{ name: 'P', ...project }] })).errors[0]
-    expect(error({ types: [{ ...BUG, columns: BUG.columns.slice(0, 3) }] })).toMatch(/^team\.json: project 1: .*Done needs at least one column/)
+    expect(error({ types: [{ ...BUG, columns: BUG.columns.slice(0, 3) }] })).toMatch(/^team\.json: project 1: .*Done needs at least one status/)
     expect(error({ types: [{ ...BUG, name: 'Epic' }] })).toMatch(/every project has/)
     expect(error({ fields: [{ name: 'Empty', options: [] }] })).toMatch(/at least one option/)
     expect(error({ types: 'Bug' })).toMatch(/"types" is a list/)

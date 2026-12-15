@@ -47,6 +47,11 @@ Also said: artifacts, outputs, generated files, things the agent made.
 Anything installed in the Library: a skill, or a ready-made agent, task template or team. Each is one package with a name, a version and a history, checked when it came in. Where: **Library** (`/library`); an asset's own page is at `/library/<id>`. See [The Library](agents/library.md).
 Also said: package, item, template (for an agent, task template or team), library item.
 
+## At risk
+
+A task that isn't done and is due after its milestone's date, and whatever that task is under. HQ works it out and says why; nobody sets it. Where: under **Due** on a task's page, on the roadmap, and under **Needs attention** on a project's **Overview**. See [Plan across projects](projects/plan-across-projects.md#set-what-it-is-all-for).
+Also said: late, slipping, behind.
+
 ## Attachment
 
 A photo or file a person adds to a message, kept with the conversation exactly as sent and deleted with it: PNG, JPEG, GIF, WebP, PDF or text, up to 10 MB each and six to a message. It opens full screen, takes comments, and **Copy to…** makes a lasting copy in a place's **Files**. Where: **Photos and files · n** in a conversation's **⋯** menu. See [Files in conversations](projects/files-in-conversations.md).
@@ -61,6 +66,11 @@ Also said: ideas, someday, parking lot, unplanned.
 
 A name that says who the cost of using models belongs to, such as the organisation or a client. Where: **Manage › Models and billing › Billing profiles** (`/admin/billing-profiles`).
 Also said: cost centre, billing account, who pays.
+
+## Blocked by
+
+The tasks a task waits on, in any project. It is a note for people: it holds no run. Where: a task's details, and **Flow** on the roadmap. See [Plan across projects](projects/plan-across-projects.md#say-what-waits-on-what).
+Also said: depends on, dependency, waits on, blocker.
 
 ## Board
 
@@ -84,13 +94,13 @@ Also said: file link, mention, reference, tag, pill.
 
 ## Column
 
-One of a task type's own named columns, such as **Reported** or **Fixed**. Each sits in one task state, so a task's column sets its state. On a board grouped another way, the columns are the states or a field's options. Where: a task's **Column**, and a board's **Columns** menu. See [Tasks](projects/tasks.md#types-and-columns).
-Also said: lane, stage, step, status.
+A column of a [board](projects/boards.md). On a type's board there is one for each of the type's statuses; on others they are the task states, a field's options or what agents are doing. What a task has is a **Status**. Where: a board's **Columns** menu.
+Also said: lane, swimlane.
 
 ## Comment
 
-A note on one part of a file, an artefact, or a photo or file in a conversation, seen by everyone who sees what it is on, with replies, and **Resolve** to close it. **Mention** puts it in the message box to send to an agent. Where: **Comments · n** in the file's bar. See [Comments](projects/comments.md).
-Also said: review comment, pin, annotation, feedback.
+A note people leave for each other. On a **task** it belongs to a topic with one line of replies, and everyone who sees the task reads it: see [Tasks](projects/tasks.md#comments). On a part of a **file**, an artefact, or a photo or file in a conversation, it is seen by everyone who sees what it is on, and **Mention** puts it in the message box to send to an agent: see [Comments](projects/comments.md). Where: **Comments** on a task's page, and **Comments · n** in a file's bar.
+Also said: review comment, pin, annotation, feedback, discussion, thread.
 
 ## Connection
 
@@ -124,8 +134,8 @@ Also said: work in progress, unpublished change, saved draft.
 
 ## Epic
 
-The task type that groups tasks toward one goal, shown with its progress and a date. An epic is never run, but may have an agent that manages it. Where: a task of the type **Epic**; filter **Tasks** by it. See [Tasks](projects/tasks.md#epics).
-Also said: initiative, theme, goal.
+A task type every project has, for a larger piece of work with tasks under it. It is a label: an epic is a task like any other and can be run. Where: a task's **Type**; filter **Tasks** by it. See [Tasks](projects/tasks.md#types-and-statuses).
+Also said: theme, goal, big task.
 
 ## Execution Site
 
@@ -152,6 +162,11 @@ Also said: full-screen view, preview, open file.
 The separate screen where fleet admins add sites, plan upgrades and watch backups. It opens only on the machine HQ runs on. Where: on that machine's own address, not in HQ.
 Also said: console, fleet admin portal, host management.
 
+## Flow
+
+The roadmap drawn as what waits for what, ending at each milestone; cards with no link fold into one line. Where: **Flow** beside **Cards** on the **Roadmap** (`/roadmap?view=flow`). See [Plan across projects](projects/plan-across-projects.md#the-roadmap).
+Also said: dependency graph, network, PERT chart.
+
 ## General
 
 The team space HQ made when spaces came, holding every project that was not personal. Its admins are the organisation's admins and everyone in the organisation is a member, until an organisation admin makes other spaces and moves projects into them. Where: **Spaces** (`/spaces/general`). See [Spaces and Your space](projects/spaces.md).
@@ -167,6 +182,11 @@ Also said: dashboard, start page, landing page.
 
 Your organisation's home in Agenthix: its people, projects, agents, boards and tasks, and who may do what. It is the only part people open in a browser. Where: your organisation's own web address.
 Also said: headquarters, the platform, the app, the web app, the control plane.
+
+## Initiative
+
+A task type every project has, often used for what several projects do together. It is a label: an initiative is a task like any other. Where: a task's **Type**. See [Tasks](projects/tasks.md#types-and-statuses).
+Also said: program of work, big goal, theme.
 
 ## Install script
 
@@ -214,7 +234,7 @@ Also said: admin, admin area, organisation settings, administration.
 
 ## Members
 
-The people, agents and teams that belong to a project, each with a role there: admin, member or viewer. A conversation has its own members too, each an admin or a member: see [Conversations with other people](projects/shared-conversations.md#who-is-in-a-conversation). Where: **Members** in a project (`/projects/<key>?tool=people`), and **Members** in a conversation's **⋯** menu.
+The people, agents and teams that belong to a project, each with a role there: Viewer, Planner, Member or Admin. A conversation has its own members too, each an admin or a member: see [Conversations with other people](projects/shared-conversations.md#who-is-in-a-conversation). Where: **Members** in a project (`/projects/<key>?tool=people`), and **Members** in a conversation's **⋯** menu.
 Also said: team members, collaborators, who is in this project, access.
 
 ## Memory
@@ -227,6 +247,11 @@ Also said: remember this, what the agent knows about me, preferences, forget.
 Putting a file into the message you are writing. Select **Mention** in an open file's **⋯**, or type `@` in the message box and choose a file. It becomes a chip, and the agent receives the file's path. Where: **⋯** on an open file, and the message box of a conversation. See [Files in conversations](projects/files-in-conversations.md).
 Also said: @, attach, reference a file, tag a file, link a file.
 
+## Milestone
+
+What a project is aiming for, with a date if it has one. Tasks of any project can be due for it, and it can be released. Where: the **Roadmap**, a task's **Milestone**, and its own page (`/milestones/<key>`). See [Plan across projects](projects/plan-across-projects.md#set-what-it-is-all-for).
+Also said: release, deadline, target, goal.
+
 ## Models
 
 The AI models agents think with, and which ones may run. Where: **Manage › Models and billing › AI**, under **Which models may run** (`/admin/ai#which-models-may-run`), and your own list under **Settings**.
@@ -237,15 +262,15 @@ Also said: LLM, AI model, which model, Claude, GPT.
 The bell at the foot of the rail, listing what waits on you under **Needs you** and what has passed under **Earlier**. Where: the foot of the rail (on a phone, the bar at the top), on every page.
 Also said: alerts, inbox, bell, what needs me.
 
-## Open to the space
-
-A choice of who can find a project: the members of its space may see what it is and join it in one step, and nobody else sees it. The others are **Private** and **Open to the organisation**. Where: **Who can find it** in a project's **Settings** and in **New project**. See [Who can find a project](projects/projects.md#who-can-find-a-project).
-Also said: space-only, open to my team, visible to the space.
-
 ## Organisation
 
 Everyone who can sign in to your HQ, and what they share: projects, agents, products and settings. Where: your organisation's **Overview** (`/org`).
 Also said: org, company, everyone.
+
+## Overview
+
+How a project is going: whether it is on track, what needs attention and what is happening now, with its lead, people and agents. Where: the first section of a project (`/projects/<key>`). See [The Overview](projects/projects.md#the-overview).
+Also said: dashboard, project home, summary.
 
 ## Page
 
@@ -256,6 +281,11 @@ Also said: article, note, doc.
 
 The list beside the rail for the place you chose: the sections of a project, the pages of a space, or the boards, tasks, artefacts, workspaces, routines or workrooms you pinned and opened, newest first, with a search over all of them. It floats when you rest the pointer on a place, unless a panel is kept open, and stays open when you select **Keep the panel open**. Where: beside the rail. See [Find your way around HQ](getting-started/find-your-way.md).
 Also said: side menu, place menu, side bar.
+
+## Parent
+
+The one task that a task is part of, in any project. The task is then its **subtask**. Where: **Parent** in a task's details, and a column of **Tasks**. See [Plan across projects](projects/plan-across-projects.md#break-a-task-down).
+Also said: parent task, belongs to, under.
 
 ## Permissions
 
@@ -287,15 +317,25 @@ Also said: favourites, bookmarks, shortcuts.
 A project, **Your space** included. A conversation has a home place, and an agent works there unless someone asks for another place, run for the person who asked with only the access they have there. Where: the second line of a conversation's header, and **Where** when you start one. See [Conversations with other people](projects/shared-conversations.md#the-home).
 Also said: area, project, where we are.
 
+## Planner
+
+A role in a project: adds and changes its tasks and milestones, and can't see its conversations, files or runs. Where: **Members** in a project. See [Roles in a project](projects/projects.md#roles-in-a-project).
+Also said: project manager, coordinator, plan-only access.
+
 ## Product
 
 Something your organisation makes or runs; projects can be filed under it. It groups projects and gives nobody access. Where: the **Products** card on your organisation's **Overview** (`/products`).
 Also said: offering, line of business.
 
-## Programme
+## Program
 
-A goal several projects work towards; projects can be filed under it. Where: the **Programmes** card on your organisation's **Overview** (`/programs`).
-Also said: program, initiative, campaign.
+A goal several projects work towards; projects can be filed under it. Where: the **Programs** card on your organisation's **Overview** (`/programs`).
+Also said: program, campaign.
+
+## Progress
+
+How many tasks are done of all those beneath a task, or in a milestone, at every level. Where: a task's and a milestone's page, and their cards. See [Plan across projects](projects/plan-across-projects.md#how-far-it-is).
+Also said: completion, percent done.
 
 ## Project
 
@@ -331,6 +371,16 @@ Also said: trash, bin, deleted pages, recycle bin.
 
 The part of HQ that carries files to your browser, so that no file passes through HQ's own server. It runs with HQ. If it stops, files can't be opened until it answers, and a file says so by name, for example "hq-box · HQ's relay isn't answering". Where: named in the message on a file that can't be opened, and on the Fleet Console's **HQ** page (fleet admins). See [Open and download files](projects/open-and-download-files.md#when-a-file-cant-be-opened).
 Also said: file server, files host, file relay.
+
+## Release
+
+Saying that a milestone is out. Its tasks stay as they are, and it can't be changed until it is reopened. Where: **Release** and **Reopen** on a milestone's page. See [Plan across projects](projects/plan-across-projects.md#a-milestones-page).
+Also said: ship, close a milestone, launch.
+
+## Roadmap
+
+Every milestone with its epics and initiatives, the next one first, by project or by date, and those with no milestone; as cards, or as a flow of what waits for what. Where: **Roadmap** in the rail (`/roadmap`) and in a project (`/projects/<key>?tool=roadmap`). See [Plan across projects](projects/plan-across-projects.md#the-roadmap).
+Also said: plan, schedule, Gantt, release plan.
 
 ## Routine
 
@@ -379,7 +429,7 @@ Also said: playbook, instructions, how-to, recipe, slash command.
 
 ## Space
 
-A group of projects: a department's, a product line's or one person's. A space owns nothing a project owns, and being in one gives nothing inside a project. A team space is made by an organisation admin and has admins and members; **Your space** has only you. Where: **Spaces** in the rail (`/spaces`; a space at `/spaces/<key>`, with **Overview**, **Projects**, **People** and **Settings**). See [Spaces and Your space](projects/spaces.md).
+A group of projects: a department's, a product line's or one person's. A space owns nothing a project owns, and being in one gives no project's work. A team space is made by an organisation admin and has admins and members; **Your space** has only you. Where: **Spaces** in the rail (`/spaces`; a space at `/spaces/<key>`, with **Overview**, **Projects**, **People** and **Settings**). See [Spaces and Your space](projects/spaces.md).
 Also said: team space, department, group of projects.
 
 ## Sprint
@@ -387,29 +437,39 @@ Also said: team space, department, group of projects.
 A numbered stretch of time in the project's one series of sprints. A task is in at most one. Where: **Sprints** in a project (`/projects/<key>?tool=sprints`). See [Sprints and the timeline](projects/sprints-and-timeline.md).
 Also said: iteration, cycle, time box.
 
+## Status
+
+Where a task stands in its type's own steps, such as **Reported** or **Fixed**. Each status sits in one task state. Where: **Status** in a task's details, and a column and filter of **Tasks**. See [Tasks](projects/tasks.md#types-and-statuses).
+Also said: column, stage, step, state.
+
 ## Steer
 
 A message sent into a run that is going, to change what it does, from a task's page. The run stays its starter's. Where: **Steer** beside **Stop** on a task. See [Steer a run](projects/runs-and-approvals.md#steer-a-run).
 Also said: redirect, nudge, tell the agent mid-run.
 
+## Subtask
+
+A task that is part of another, its **parent**. It can be in another project, and can have subtasks of its own. Where: **Subtasks** on a task's page. See [Plan across projects](projects/plan-across-projects.md#break-a-task-down).
+Also said: sub-task, child task, checklist item.
+
 ## Task
 
-A piece of planned work with a type, a column, a task state and a place in the project's order, given to an agent or a person, with its own conversation and runs. Where: **Tasks** in a project (`/projects/<key>?tool=tasks`), and every task of yours at `/tasks`.
+A piece of planned work with a type, a status and a place in the project's order, given to an agent or a person, with its own comments, conversation and runs. It can have subtasks, in any project. Where: **Tasks** in a project (`/projects/<key>?tool=tasks`), and every task of yours at `/tasks`.
 Also said: ticket, card, to-do, issue, job.
 
 ## Task state
 
-Where a task stands in the plan: **Backlog**, **To do**, **In progress** or **Done**. It is the state of the task's column and is the same in every project. Where: a card on **Tasks**, and the **Task state** board. See [Tasks](projects/tasks.md#what-a-task-has).
-Also said: status, stage.
+Where a task stands in the plan: **Backlog**, **To do**, **In progress** or **Done**. It is the state its status sits in and is the same in every project. Where: a card on **Tasks**, and the **Task state** board. See [Tasks](projects/tasks.md#what-a-task-has).
+Also said: stage, progress.
 
 ## Task template
 
-A Library item holding task types with their columns, custom fields with their options, or both. Adding it to a project copies them in. Where: **Library** (`/library?type=task-template`). See [The Library](agents/library.md#task-templates).
+A Library item holding task types with their statuses, custom fields with their options, or both. Adding it to a project copies them in. Where: **Library** (`/library?type=task-template`). See [The Library](agents/library.md#task-templates).
 Also said: board template, template.
 
 ## Task type
 
-A kind of work in a project, such as **Task**, **Bug** or **Epic**, with its own columns. Every project has **Task** and **Epic**. Where: **Settings › Task types** in a project. See [Tasks](projects/tasks.md#types-and-columns).
+A kind of work in a project, such as **Task**, **Bug** or **Epic**, with its own statuses. It is a label and never limits what a task can do. Every project has **Task**, **Epic** and **Initiative**. Where: **Settings › Task types** in a project. See [Tasks](projects/tasks.md#types-and-statuses).
 Also said: issue type, kind, category.
 
 ## Team
@@ -417,10 +477,19 @@ Also said: issue type, kind, category.
 A group of people who can be added to a project together. Where: **Teams** (`/org/teams`); admins also at `/admin/teams`.
 Also said: group, department.
 
+## Topic
+
+A first comment on a task with its replies, resolved when it is settled. Where: **Comments** on a task's page. See [Tasks](projects/tasks.md#comments).
+Also said: thread, discussion, conversation about a task.
+
 ## Trusted package scopes
 
 The npm scopes, such as `@fernhill`, whose packages may run their install scripts without the usual checks, wherever an agent installs packages. Where: **Organisation** > **Settings** (an Admin).
 Also said: trusted scopes.
+
+## Ungrouped tasks
+
+A milestone's tasks that are in no epic or initiative, as one card on the roadmap, with how many are done. Where: last under each milestone on the **Roadmap**, and the second list on the milestone's page, where you can give them a parent. See [Plan across projects](projects/plan-across-projects.md#the-roadmap).
 
 ## Unsigned
 
@@ -447,6 +516,11 @@ Also said: secrets and variables, keys, credentials.
 One finished piece of work on a code workspace's `main`, numbered from the first (*v1*, *v2*, …). **Merge into main** makes one, and **Restore** makes a new one from an older one. Where: **Git** in the workspace view, with `main` chosen. See [Code workspaces and branches](projects/code-workspaces.md#mains-versions).
 Also said: commit on main, release.
 
+## Viewer
+
+A role in a project: sees its tasks and comments on them, and nothing of its conversations, files or runs. Everyone a project's tasks are open to is a Viewer of it. Where: **Members** in a project. See [Roles in a project](projects/projects.md#roles-in-a-project).
+Also said: read-only, guest, follower.
+
 ## Voice
 
 Speaking with an agent aloud, and agents speaking back. Where: the call button in a conversation; its providers under **Manage › Models and billing › AI** (`/admin/ai`).
@@ -461,6 +535,11 @@ Also said: search, Exa key, internet search.
 
 The list of **Thinking**, **Hearing**, **Speaking** and **Web search**, each with what agents use for it and whether agents can do it. Where: setup's AI step, and **Manage › Models and billing › AI** (`/admin/ai#what-agents-can-do`). See [The AI page](your-tools/providers.md#what-agents-can-do).
 Also said: capabilities, defaults, default models, LLM, STT, TTS, voice and listening.
+
+## Who can see its tasks
+
+A project's choice of who sees its tasks, and can comment on them, without being added: **Only its people**, **Everyone in** its space, or **Everyone in the organisation**. It never gives its conversations, files or runs. Where: a project's **Settings**, and **New project**. See [Who can see a project's tasks](projects/projects.md#who-can-see-a-projects-tasks).
+Also said: access, visibility, private, public, open to the space, open to the organisation, who can find it, space-only.
 
 ## Workflow
 

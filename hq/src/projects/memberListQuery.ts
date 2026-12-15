@@ -6,7 +6,6 @@
 import type { GetProjectMemberList } from 'wasp/server/operations'
 import { HttpError, prisma } from 'wasp/server'
 import { mayManageProjectPeople, projectRole, isOrgAdmin } from './membership'
-import { accessLevelForCaller } from '../server/clientScope'
 import { requireProjectVisible } from './resourceEntitlement'
 import { readPeopleWork } from './personWork'
 import { ACTIVE_PERSON, peopleByIds } from '../server/identity/people'
@@ -29,6 +28,10 @@ export type ProjectMemberList = MemberListPage & {
   canManagePeople: boolean
   /** May assign and remove agents here. */
   canAssignAgents: boolean
+  /** May change its settings, who can see its tasks among them. */
+  canChangeSettings: boolean
+  /** The person who is its one admin, whose role and place are kept; null with more than one. */
+  onlyAdminId: string | null
 }
 
 function latest(dates: (Date | null)[]): Date | null {
@@ -134,8 +137,9 @@ export const getProjectMemberList: GetProjectMemberList<{ projectId: string } & 
     isOrgAdmin(userId),
   ])
   const page = memberListPage(rows, options)
+  const admins = rows.filter(r => r.kind === 'person' && r.role === 'ADMIN')
   return {
-    project: { id: project.id, key: project.key, name: project.name, accessLevel: accessLevelForCaller(project.accessLevel), personal },
+    project: { id: project.id, key: project.key, name: project.name, accessLevel: project.accessLevel, personal },
     totals: {
       everyone: rows.length,
       people: rows.filter(r => r.kind === 'person').length,
@@ -145,6 +149,8 @@ export const getProjectMemberList: GetProjectMemberList<{ projectId: string } & 
     canManagePeople: managesPeople && !personal,
     // As `requireMayAssignAgents` decides, which refuses a closed project (spaces spec S18).
     canAssignAgents: (role === 'ADMIN' || (orgAdmin && !personal)) && project.closedAt === null,
+    canChangeSettings: role === 'ADMIN' && project.closedAt === null,
+    onlyAdminId: admins.length === 1 ? admins[0].id : null,
     ...page,
   }
 }

@@ -54,7 +54,7 @@ export function SpaceOverview({ view }: { view: SpaceViewOf }) {
       <section aria-labelledby="space-projects-heading" className="space-y-2">
         <div className="flex items-baseline justify-between gap-3">
           <h2 id="space-projects-heading" className="text-body font-medium text-text-primary">
-            {landing ? 'Projects open to the organisation' : 'Projects'}
+            {landing ? 'Projects whose tasks everyone in the organisation sees' : 'Projects'}
           </h2>
           {hasProjects && view.projects.length > 0 && <Link to={spaceHref(view, 'projects')} className={`text-small ${LINK}`}>All projects ›</Link>}
         </div>

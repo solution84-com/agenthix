@@ -1,7 +1,8 @@
+import { worksInProject, type ProjectRole } from '@agenthix/core'
 import { useQuery, getProjects } from 'wasp/client/operations'
 
 /** Shown beside a control a project Viewer cannot use, and as the line at the top of what they read (adr-0102). */
-export const VIEWER_CANNOT_WORK = "You're a Viewer here: you can read this project but not change it. Ask one of its admins to make you a Member."
+export const VIEWER_CANNOT_WORK = "You can see this project's tasks but not change them. Ask one of its admins to make you a Member."
 
 /** Shown beside a control in a closed project (spaces spec S18): nobody changes it, its admins included, until it is reopened. */
 export const CLOSED_CANNOT_WORK = 'This project is closed: everything in it is kept and read-only. Its admins can reopen it.'
@@ -10,7 +11,7 @@ type ProjectStanding = {
   id: string
   key: string
   isMember: boolean
-  myRole: 'ADMIN' | 'MEMBER' | 'VIEWER' | null
+  myRole: ProjectRole | null
   closedAt?: string | Date | null
 }
 
@@ -28,7 +29,7 @@ export function useWhyNotWorkWhere(by: 'id' | 'key' = 'id'): (project: string | 
     const project = ref ? projects?.find(p => p[by] === ref) : undefined
     if (!project) return undefined
     if (project.closedAt) return CLOSED_CANNOT_WORK
-    return project.isMember && project.myRole !== 'VIEWER' ? undefined : VIEWER_CANNOT_WORK
+    return worksInProject(project) ? undefined : VIEWER_CANNOT_WORK
   }
 }
 

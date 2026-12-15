@@ -17,7 +17,19 @@ const APPROVAL_REASON = 'Awaiting tool approval'
  */
 export const WAITING_FOR_ANSWER_REASON = 'Waiting for an answer from another agent'
 
-export type TaskStateKind = 'okay' | 'question' | 'failed' | 'running' | 'waiting' | 'notStarted' | 'finished' | 'done'
+/**
+ * How hq's reason starts on a task whose start is held until a member has read what someone changed in it: "Waiting for
+ * you: Mia changed what it says". Nothing failed: the reason is the words, and Review lets it go on.
+ */
+export const UNREAD_REASON_START = 'Waiting for you: '
+
+/**
+ * Stored on a task held because the person it is for could no longer work in its project (hq's `LOST_ACCESS_REASON`; a test
+ * in hq holds the two to it). Nothing failed, and nothing runs until an admin says who it is for.
+ */
+export const LOST_ACCESS_REASON_START = 'the person this task is done on behalf of can no longer work in its project'
+
+export type TaskStateKind = 'okay' | 'question' | 'unread' | 'failed' | 'running' | 'waiting' | 'notStarted' | 'finished' | 'done'
 
 export type TaskNextStep = 'review' | 'answer' | 'runAgain'
 
@@ -25,7 +37,8 @@ export type TaskNextStep = 'review' | 'answer' | 'runAgain'
 export type TaskWaitsOn = { what: 'okay' | 'answer'; who: 'you' | { name: string } }
 
 export type TaskStateInput = {
-  runState: string
+  /** Null to someone who doesn't see the work: nothing is said of a run. */
+  runState: string | null
   runStateReason?: string | null
   /** It is in a done column (its status is DONE). */
   done: boolean
@@ -52,6 +65,7 @@ export type TaskStateWords = {
 export const TASK_STATE_WORDS: Record<TaskStateKind, string> = {
   okay: 'Needs your okay',
   question: 'Asked you something',
+  unread: 'Waiting for you',
   failed: 'Failed',
   running: 'Running',
   waiting: 'Waiting',
@@ -96,6 +110,12 @@ export function taskStateWords(t: TaskStateInput, now: Date = new Date()): TaskS
   }
   if (t.runState === 'RUN_BLOCKED' && t.runStateReason === WAITING_FOR_ANSWER_REASON) {
     return words('waiting', 'muted', { text: `${TASK_STATE_WORDS.waiting} · for another agent’s answer` })
+  }
+  if (t.runState === 'RUN_BLOCKED' && t.runStateReason?.startsWith(UNREAD_REASON_START)) {
+    return words('unread', 'needs', { text: t.runStateReason, nextStep: 'review' })
+  }
+  if (t.runState === 'RUN_BLOCKED' && t.runStateReason?.startsWith(LOST_ACCESS_REASON_START)) {
+    return words('waiting', 'needs', { text: `${TASK_STATE_WORDS.waiting} · an admin says who it is for` })
   }
   if (t.runState === 'RUN_FAILED' || t.runState === 'RUN_BLOCKED') {
     const reason = t.runStateReason?.trim() || null

@@ -12,7 +12,7 @@
  */
 import { HttpError, prisma } from 'wasp/server'
 import { requireTaskAccess, projectOfTaskOrNull } from '../projects/resourceEntitlement'
-import { entitledProjectsFilter, isProjectMember, NOTHING_CHANGED, projectStanding, requireProjectAdmin, VIEWER_REFUSAL } from '../projects/membership'
+import { entitledProjectsFilter, isProjectMember, NOTHING_CHANGED, projectReaders, projectStanding, requireProjectAdmin, VIEWER_REFUSAL } from '../projects/membership'
 
 export const NO_LONGER_IN_PROJECT = 'You no longer have access to this project'
 
@@ -20,16 +20,6 @@ async function projectExists(projectId: string): Promise<boolean> {
   return (await prisma.project.count({ where: { id: projectId } })) > 0
 }
 
-/** Everyone `isProjectMember` lets read the project: its owner for a personal one, otherwise its member rows. */
-async function projectReaders(projectId: string): Promise<string[]> {
-  const project = await prisma.project.findUnique({
-    where: { id: projectId },
-    select: { personalOwnerId: true, members: { select: { userId: true } } },
-  })
-  if (!project) return []
-  if (project.personalOwnerId) return [project.personalOwnerId]
-  return project.members.map((m) => m.userId)
-}
 import { requireRole } from '../server/identity/requireRole'
 
 export type SessionOwnershipFields = { userId: string; taskId: string | null }
@@ -117,8 +107,8 @@ export async function canReachSessionContent(
 
 /**
  * The people `canReachSessionContent` lets read this session, for a push about
- * it: a chat's person, a personal task session's owner, or the members of a
- * task's project. Nobody for a task session whose task is gone.
+ * it: a chat's person, a personal task session's owner, or whoever
+ * reads the work of a task's project. Nobody for a task session whose task is gone.
  */
 export async function sessionReaders(session: SessionContentFields): Promise<string[]> {
   const owner = personalSessionOwner(session)

@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router'
 import { useBackgroundRead } from '@agenthix/ui/attention'
 import { useAction, useQuery, archiveTaskType, deleteTaskType, getTaskTemplateSource, getTaskTypeUse, getTaskTypes } from 'wasp/client/operations'
 import { Button, Modal } from '@agenthix/ui/primitives'
-import { TaskTypeMark } from '@agenthix/ui/tasks'
+import { TaskTypePill } from '@agenthix/ui/tasks'
 import type { TaskTypeView } from '@agenthix/core'
 import { Plus } from 'lucide-react'
 import { MoreMenu, type MenuItem } from '../../../../org/components/menus'
@@ -14,8 +14,9 @@ import { refusalText } from '../../../../shared/refusal'
 import type { TaskTypeUse } from '../../../taskTypeUse'
 import { StateColumnCells, StateColumnLines } from '../../../components/TypeStateColumns'
 import type { SettingsProject } from '../types'
-import { VIEWER_CANNOT_CHANGE_TYPES, typeMenu, typeSubline, type TypeMenuItem } from './typeRules'
+import { typeMenu, typeSubline, type TypeMenuItem } from './typeRules'
 import { newTaskTypePath, publishTemplatePath, taskTypePath } from './typePaths'
+import { PageRoleLine } from '../../../components/RoleLine'
 
 const ROW = 'grid grid-cols-[minmax(0,1.5fr)_repeat(4,minmax(0,1fr))_56px_36px] items-center gap-x-4 border-b border-border-subtle px-2'
 const PUBLISH_HINT = "This project's types and fields, to the Library"
@@ -27,16 +28,17 @@ export function TaskTypesActions({ project }: { project: SettingsProject }) {
   const mayChange = useMayWork(project.id)
   const { data: source } = useQuery(getTaskTemplateSource, { projectId: project.id }, { enabled: mayChange })
   const publishes = source?.mayPublish ?? false
-  const why = mayChange ? undefined : VIEWER_CANNOT_CHANGE_TYPES
   const share = { label: publishes ? 'Publish as task template…' : 'Propose as task template…', hint: publishes ? PUBLISH_HINT : PROPOSE_HINT }
-  const onPhone = usePhoneActions([
-    { label: 'New task type', onSelect: () => navigate(newTaskTypePath(project.key)), disabledWhy: why },
-    { ...share, onSelect: () => navigate(publishTemplatePath(project.key)), disabledWhy: why },
-  ])
-  const more: MenuItem[] = [{ ...share, disabled: !mayChange, title: why, onSelect: () => navigate(publishTemplatePath(project.key)) }]
+  // What they may not do isn't offered: the tab says why once (tasks.md T5b).
+  const onPhone = usePhoneActions(mayChange ? [
+    { label: 'New task type', onSelect: () => navigate(newTaskTypePath(project.key)) },
+    { ...share, onSelect: () => navigate(publishTemplatePath(project.key)) },
+  ] : null)
+  const more: MenuItem[] = [{ ...share, onSelect: () => navigate(publishTemplatePath(project.key)) }]
+  if (!mayChange) return null
   return (
     <div className={`flex shrink-0 items-center gap-2 ${onPhone ? 'max-lg:hidden' : ''}`}>
-      <Button leadingIcon={<Plus size={16} aria-hidden />} disabled={!mayChange} title={why} onClick={() => navigate(newTaskTypePath(project.key))}>New task type</Button>
+      <Button leadingIcon={<Plus size={16} aria-hidden />} onClick={() => navigate(newTaskTypePath(project.key))}>New task type</Button>
       <MoreMenu items={more} label="More on task types" />
     </div>
   )
@@ -66,7 +68,7 @@ function menuOf(items: TypeMenuItem[], pick: (item: TypeMenuItem) => void): Menu
 
 /**
  * Settings › Task types (spec D10, D12, D16): every type, each row read across the four task states, which of the
- * type's columns sits in each, then its tasks and its ⋯. A Viewer reads it with every change greyed, saying why.
+ * type's statuses sits in each, then its tasks and its ⋯. A Viewer reads it with every change greyed, saying why.
  */
 export function TaskTypesTab({ project }: { project: SettingsProject }) {
   const navigate = useNavigate()
@@ -90,9 +92,9 @@ export function TaskTypesTab({ project }: { project: SettingsProject }) {
 
   return (
     <div className="space-y-2">
-      {!mayChange && <p className="text-small text-text-muted">{VIEWER_CANNOT_CHANGE_TYPES}</p>}
+      <PageRoleLine projectId={project.id} when={!mayChange} />
       <p className="text-small text-text-muted">
-        {shown.length} {shown.length === 1 ? 'type' : 'types'} · each row reads across the four task states: which of the type's columns sits in each.
+        {shown.length} {shown.length === 1 ? 'type' : 'types'} · each row reads across the four task states: which of the type's statuses sits in each.
       </p>
       <div className="max-md:hidden" role="table" aria-label="Task types">
         <div role="row" className={`${ROW} pb-2 pt-3 text-micro font-medium text-text-muted`}>
@@ -103,16 +105,13 @@ export function TaskTypesTab({ project }: { project: SettingsProject }) {
         </div>
         {shown.map(t => (
           <div key={t.id} role="row" className={`${ROW} py-2.5 ${t.archivedAt ? 'opacity-40' : ''}`}>
-            <div className="flex min-w-0 items-center gap-2.5">
-              <TaskTypeMark type={t} variant="tile" />
-              <div className="min-w-0">
-                <div className="truncate text-body font-medium text-text-primary">{t.name}</div>
-                <div className="truncate text-micro text-text-muted">{typeSubline(t, useOf(t.id))}</div>
-              </div>
+            <div className="min-w-0">
+              <div className="flex"><TaskTypePill name={t.name} kind={t.kind} /></div>
+              <div className="mt-1 truncate text-micro text-text-muted">{typeSubline(t, useOf(t.id))}</div>
             </div>
             <StateColumnCells columns={t.columns} />
             <span className="text-right text-small text-text-secondary">{useOf(t.id)?.tasks ?? ''}</span>
-            <MoreMenu items={menuOf(typeMenu(t, useOf(t.id), mayChange), pick(t))} label={`${t.name}: more`} />
+            {mayChange ? <MoreMenu items={menuOf(typeMenu(t, useOf(t.id), mayChange), pick(t))} label={`${t.name}: more`} /> : <span />}
           </div>
         ))}
       </div>
@@ -120,12 +119,11 @@ export function TaskTypesTab({ project }: { project: SettingsProject }) {
         {shown.map(t => (
           <li key={t.id} className={`space-y-3 rounded-xl border border-border bg-card p-3 ${t.archivedAt ? 'opacity-40' : ''}`}>
             <div className="flex items-start gap-2.5">
-              <TaskTypeMark type={t} variant="tile" />
               <div className="min-w-0 flex-1">
-                <div className="truncate text-body font-medium text-text-primary">{t.name}</div>
-                <div className="text-micro text-text-muted">{typeSubline(t, useOf(t.id), true)}</div>
+                <div className="flex"><TaskTypePill name={t.name} kind={t.kind} /></div>
+                <div className="mt-1 text-micro text-text-muted">{typeSubline(t, useOf(t.id), true)}</div>
               </div>
-              <MoreMenu items={menuOf(typeMenu(t, useOf(t.id), mayChange), pick(t))} label={`${t.name}: more`} />
+              {mayChange ? <MoreMenu items={menuOf(typeMenu(t, useOf(t.id), mayChange), pick(t))} label={`${t.name}: more`} /> : <span />}
             </div>
             <StateColumnLines columns={t.columns} />
           </li>
@@ -133,7 +131,7 @@ export function TaskTypesTab({ project }: { project: SettingsProject }) {
       </ul>
       <Modal open={!!deleting} onClose={() => setDeleting(null)} title={deleting ? `Delete the type ${deleting.name}?` : undefined}>
         <p className="text-body text-text-secondary">
-          No task has ever used it, so nothing else changes. Its columns go with it.
+          No task has ever used it, so nothing else changes. Its statuses go with it.
         </p>
         <div className="mt-5 flex justify-end gap-2">
           <Button variant="secondary" onClick={() => setDeleting(null)}>Cancel</Button>

@@ -92,10 +92,13 @@ describe('Stop in a conversation, on someone else’s work', () => {
     expect(line.sourcePlaces).toEqual([`project:${storefront.id}`])
   })
 
-  it('a Viewer of the place a worker works in reads it and does not stop it @SC-2290', async () => {
+  it("who may not work in the place a worker works in does not stop it: its Viewer, to whom it isn't there, and a member once it is closed @SC-2290", async () => {
     const { sam, mia, payments, conversation } = await shared()
     await joinProjectAs(payments.id, mia.id, 'VIEWER')
     const op = await operation(conversation.id, 'WORKER', sam.id, { sourcePlaces: [`project:${payments.id}`], boundaryType: 'project', boundaryId: payments.id })
+    await expect(cancelConversationOperation({ conversationId: conversation.id, operationId: op.id }, ctx(mia))).rejects.toMatchObject({ statusCode: 404 })
+    await prisma.projectMember.updateMany({ where: { projectId: payments.id, userId: mia.id }, data: { role: 'MEMBER' } })
+    await prisma.project.update({ where: { id: payments.id }, data: { closedAt: new Date() } })
     await expect(cancelConversationOperation({ conversationId: conversation.id, operationId: op.id }, ctx(mia))).rejects.toMatchObject({ statusCode: 403 })
     expect(stops).toEqual([])
   })

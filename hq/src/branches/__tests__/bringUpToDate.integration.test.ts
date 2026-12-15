@@ -133,7 +133,9 @@ describe("why a workspace can't be opened", () => {
     expect(await getWorkspaceRefusalQuery({ workspaceId }, ctx(outsider))).toEqual({ reason: 'no_access', project: null })
   })
 
-  it('says it can be opened to a person who may read it, a Viewer included', async () => {
-    expect(await getWorkspaceRefusalQuery({ workspaceId }, ctx(viewer))).toEqual({ reason: 'open' })
+  it("says it can be opened to a person who may read it; to its project's Viewer, that they have no access", async () => {
+    expect(await getWorkspaceRefusalQuery({ workspaceId }, ctx(member))).toEqual({ reason: 'open' })
+    await prisma.project.update({ where: { id: projectId }, data: { accessLevel: 'PRIVATE' } })
+    expect(await getWorkspaceRefusalQuery({ workspaceId }, ctx(viewer))).toMatchObject({ reason: 'no_access', project: { name: 'Website relaunch' } })
   })
 })

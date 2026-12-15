@@ -26,7 +26,7 @@ import * as agentOps from '../agentOps'
 import { ensureBuiltInTaskTypes } from '../../../projects/taskTypes'
 import type { CallerContext } from '../types'
 import * as taskRunnerFake from '../../../test/fakes/TaskRunner'
-import { seedWorld, chatCtx, runCtx, connCtx, expectForbidden, setProjectRole, type World } from './controlPlaneFixtures'
+import { seedWorld, chatCtx, runCtx, connCtx, expectForbidden, expectNoTask, setProjectRole, type World } from './controlPlaneFixtures'
 
 let w: World
 beforeEach(async () => {
@@ -36,28 +36,31 @@ beforeEach(async () => {
 const taskRow = () => prisma.task.findUnique({ where: { id: w.task.id } })
 
 type Call = [string, (ctx: CallerContext) => Promise<unknown>]
+/** What names a project or a board, not a task: it refuses in its own words. A task someone can't see is not found. */
+const NAMES_NO_TASK = ['get_board', 'create_board', 'create_task']
+const refusalOf = (name: string) => (NAMES_NO_TASK.includes(name) ? expectForbidden : expectNoTask)
+
 const taskCalls = (): Call[] => [
   ['get_task_details', (ctx) => taskOps.getTaskDetailsOp(ctx, { taskId: w.task.id })],
   ['update_task', (ctx) => taskOps.updateTaskOp(ctx, { taskId: w.task.id, title: 'x' })],
   ['archive_task', (ctx) => taskOps.archiveTaskOp(ctx, { taskId: w.task.id })],
   ['delete_task', (ctx) => taskOps.deleteTaskOp(ctx, { taskId: w.task.id })],
-  ['add_comment', (ctx) => taskOps.addCommentOp(ctx, { taskId: w.task.id, content: 'hi' })],
   ['run_task', (ctx) => taskOps.runTaskOp(ctx, { taskId: w.task.id })],
 ]
 
 describe("a chat caller outside the task's project is refused", () => {
-  it.each([0, 1, 2, 3, 4, 5])('call %i refuses an outsider and serves a member', async (i) => {
+  it.each([0, 1, 2, 3, 4])('call %i refuses an outsider and serves a member', async (i) => {
     const [, call] = taskCalls()[i]
-    await expectForbidden(call(chatCtx(w.outsider.id)))
+    await expectNoTask(call(chatCtx(w.outsider.id)))
     await expect(call(chatCtx(w.member.id))).resolves.toBeDefined()
   })
 
   it('the refusal happens before the operation does any work', async () => {
-    await expectForbidden(taskOps.archiveTaskOp(chatCtx(w.outsider.id), { taskId: w.task.id }))
-    await expectForbidden(taskOps.deleteTaskOp(chatCtx(w.outsider.id), { taskId: w.task.id }))
-    await expectForbidden(taskOps.updateTaskOp(chatCtx(w.outsider.id), { taskId: w.task.id, title: 'stolen' }))
+    await expectNoTask(taskOps.archiveTaskOp(chatCtx(w.outsider.id), { taskId: w.task.id }))
+    await expectNoTask(taskOps.deleteTaskOp(chatCtx(w.outsider.id), { taskId: w.task.id }))
+    await expectNoTask(taskOps.updateTaskOp(chatCtx(w.outsider.id), { taskId: w.task.id, title: 'stolen' }))
     expect(await taskRow()).toMatchObject({ title: 'T', archived: false })
-    await expectForbidden(taskOps.runTaskOp(chatCtx(w.outsider.id), { taskId: w.task.id }))
+    await expectNoTask(taskOps.runTaskOp(chatCtx(w.outsider.id), { taskId: w.task.id }))
     expect(taskRunnerFake.taskRunner.runTask).not.toHaveBeenCalled()
   })
 })
@@ -148,10 +151,11 @@ describe('the other caller kinds are unaffected', () => {
     await expect(taskOps.getTaskDetailsOp(runCtx(w.project.id), { taskId: w.task.id })).resolves.toMatchObject({ taskId: w.task.id })
   })
 
-  it('an open project is reachable by its members only, as it is in the browser (adr-0099)', async () => {
+  it('an open project shows its tasks to anyone, as it does in the browser, and its work to its members only (adr-0232)', async () => {
     await prisma.project.update({ where: { id: w.project.id }, data: { accessLevel: 'OPEN' } })
-    await expectForbidden(taskOps.getTaskDetailsOp(chatCtx(w.outsider.id), { taskId: w.task.id }))
-    await expect(taskOps.getTaskDetailsOp(chatCtx(w.member.id), { taskId: w.task.id })).resolves.toMatchObject({ taskId: w.task.id })
+    await expect(taskOps.getTaskDetailsOp(chatCtx(w.outsider.id), { taskId: w.task.id })).resolves.toMatchObject({ taskId: w.task.id, executionState: null })
+    await expectForbidden(taskOps.updateTaskOp(chatCtx(w.outsider.id), { taskId: w.task.id, title: 'x' }))
+    await expect(taskOps.getTaskDetailsOp(chatCtx(w.member.id), { taskId: w.task.id })).resolves.toMatchObject({ taskId: w.task.id, executionState: expect.any(String) })
   })
 })
 
@@ -169,18 +173,20 @@ describe("a personal project's tasks and boards are its person's alone", () => {
   })
 
   const calls = (): Call[] => [
-    ...taskCalls().filter(([name]) => ['get_task_details', 'update_task', 'add_comment', 'run_task'].includes(name)),
+    ...taskCalls().filter(([name]) => ['get_task_details', 'update_task', 'run_task'].includes(name)),
     ['get_board', (ctx) => boardOps.getBoardOp(ctx, { projectId: w.project.id, kind: 'STATE' })],
     ['create_task', (ctx) => taskOps.createTaskOp(ctx, { title: 't', projectId: w.project.id })],
   ]
 
-  it.each([0, 1, 2, 3, 4, 5])(
+  it.each([0, 1, 2, 3, 4])(
     "call %i refuses anyone else, their connections and other boundaries' runs, and serves its owner, their connection and its own run",
     async (i) => {
       const [name, call] = calls()[i]
       // w.member keeps a member row, which must not matter.
-      await expectForbidden(call(chatCtx(w.member.id, 'ADMIN')))
-      await expectForbidden(call(connCtx(w.member.id, { role: 'ADMIN' })))
+      const refused = refusalOf(name)
+      await refused(call(chatCtx(w.member.id, 'ADMIN')))
+      await refused(call(connCtx(w.member.id, { role: 'ADMIN' })))
+      // Its person sees the task; the run is kept to its own project.
       await expectForbidden(call(runCtx('some-other-project', { userId: w.member.id })))
       await expect(call(connCtx(owner.id))).resolves.toBeDefined()
       await expect(call(chatCtx(owner.id, 'MEMBER', { sessionId: 's-owner' }))).resolves.toBeDefined()
@@ -196,15 +202,18 @@ describe("a personal project's tasks and boards are its person's alone", () => {
 describe("a person's connection reaches what its person does, narrowed by its project list", () => {
   const calls = (): Call[] => [
     ...taskCalls(),
+    // A run never comments (adr-0234); a person's connection does.
+    ['add_comment', (ctx) => taskOps.addCommentOp(ctx, { taskId: w.task.id, content: 'hi' })],
     ['get_board', (ctx) => boardOps.getBoardOp(ctx, { projectId: w.project.id, kind: 'STATE' })],
     ['create_board', (ctx) => boardOps.createBoardOp(ctx, { projectId: w.project.id, name: `B ${Math.random()}`, kind: 'STATE' })],
     ['create_task', (ctx) => taskOps.createTaskOp(ctx, { title: 't', projectId: w.project.id })],
   ]
 
   it.each([0, 1, 2, 3, 4, 5, 6, 7, 8])('call %i: a non-member\'s connection is refused (an admin\'s included), and a member\'s, limited elsewhere, too', async (i) => {
-    const [, call] = calls()[i]
-    await expectForbidden(call(connCtx(w.outsider.id)))
-    await expectForbidden(call(connCtx(w.outsider.id, { role: 'ADMIN' })))
+    const [name, call] = calls()[i]
+    const refused = refusalOf(name)
+    await refused(call(connCtx(w.outsider.id)))
+    await refused(call(connCtx(w.outsider.id, { role: 'ADMIN' })))
     const err = await expectForbidden(call(connCtx(w.member.id, { projectIds: ['some-other-project'] })))
     expect(err.message).toMatch(/not limited to/)
   })
@@ -236,7 +245,7 @@ describe("a person's connection reaches what its person does, narrowed by its pr
   })
 
   it('writes a comment as its person — never as an agent it names', async () => {
-    await taskOps.addCommentOp(connCtx(w.member.id, { connectionId: 'conn-7' }), { taskId: w.task.id, agentId: 'agent-impersonated', content: 'hi' })
+    await taskOps.addCommentOp(connCtx(w.member.id, { connectionId: 'conn-7' }), { taskId: w.task.id, agentId: 'agent-impersonated', content: 'hi' } as never)
     expect(await prisma.taskComment.findFirstOrThrow()).toMatchObject({
       taskId: w.task.id, authorType: 'USER', userId: w.member.id, content: 'hi', agentId: null,
     })

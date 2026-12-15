@@ -12,15 +12,21 @@ import { Prisma, type TaskPriority, type TaskExecutionState, type TaskRunState, 
 import { triggerSnapshotPush } from '../server/dashboard/debouncedPush'
 import { recordActivity } from '../server/dashboard/activity'
 import { type TaskOrigin } from './taskOnBehalfOf'
+import { takenUpBy, TAKE_UP_SELECT } from './takeUp'
+import { readByEditing, rewordedBy, type TaskEditor } from './taskWords'
 import { taskDeleted, taskLeadChanged } from '../conversations/taskThread/lifecycle'
 import { deleteTaskSessionsOnSites } from '../sessions/taskSessionDeletion'
 import { resolveSiteIdForTask } from '../agents/dispatchSiteResolution'
 import { leaveRoomsNoLongerAllowed } from '../server/roomAccess'
 import { actorOf, changedFields, recordTaskActivity, type TaskActor } from './taskActivity'
 import { withExecutionState } from './executionState'
-import { lockProjectOrder, placeData, rankAtEnd, resolveNewTaskPlace } from './taskPlace'
-import { notifyBoardsOfTasks } from './boardNotify'
+import { nextPlaceNumber } from './placeNumber'
+import { placeData, rankAtEnd, resolveNewTaskPlace } from './taskPlace'
+import { notifyBoardsOfTasks, notifyMilestones } from './boardNotify'
 import { TASK_KIND_INCLUDE } from './taskWire'
+import { recordMilestoneMove } from './planning/milestoneActivity'
+import { holdToJoin, type CheckedMilestoneId } from './planning/milestones'
+import { atOnce } from './planning/atOnce'
 
 export { archiveTask, unarchiveTask } from './taskArchive'
 
@@ -31,8 +37,6 @@ export async function getTask(taskId: string) {
     where: { id: taskId },
     include: {
       sprint:  { select: { id: true, number: true, name: true, startDate: true, finishDate: true, finishedAt: true } },
-      epic:    { select: { id: true, number: true, title: true } },
-      milestone: { select: { id: true, name: true, date: true } },
       project: { select: { name: true, key: true } },
     },
   })
@@ -62,45 +66,49 @@ export async function createTask(params: {
   priority?: string
   /** The model its runs name (`<providerId>/<model>`), already checked; null follows the default. */
   modelChoice?: string | null
-  /** The workspace its work is done in, already checked (branches/taskWorkspace.ts); null for the project's files. */
+  /** The workspace its work is done in, already checked (branches/taskWorkspace.ts); null for none: the task's own folder only. */
   workspaceId?: string | null
   /** Who the task is done on behalf of (adr-0089), and who made it. */
   origin: TaskOrigin
+  /** Who made it, where they may be someone who can't see the work: its words then wait for a member to read them. */
+  by?: TaskEditor
   /** One of the project's task types (adr-0174); omitted: Task. */
   typeId?: string | null
   /** One of the type's columns; omitted: the type's default column for `state`, or for Backlog. */
   columnId?: string | null
   state?: TaskState | null
+  /** What it is put on from the start (planning/milestones.ts). */
+  milestoneId?: CheckedMilestoneId | null
 }) {
-  const { priority, labels, origin, typeId, columnId, state, ...rest } = params
+  const { priority, labels, origin, by, typeId, columnId, state, ...rest } = params
   const place = await resolveNewTaskPlace(params.projectId, { typeId, columnId, state })
 
   const task = await prisma.$transaction(async (tx) => {
-    // A new task goes last in the project's order (N2). Of two made at once, the serializable transaction lets one
-    // through and refuses the other, so neither its number nor its rank is taken twice.
-    await lockProjectOrder(tx, params.projectId)
-    const agg = await tx.task.aggregate({
-      where: { projectId: params.projectId },
-      _max: { number: true },
-    })
-    const number = (agg._max.number ?? 0) + 1
+    // A new task goes last in the project's order (N2). The number takes the order lock, so of two made at once the
+    // second waits, and neither a number nor a rank is taken twice.
+    const number = await nextPlaceNumber(tx, params.projectId)
     const rank = await rankAtEnd(tx, params.projectId)
-    return tx.task.create({
+    if (params.milestoneId) await holdToJoin(tx, params.milestoneId, [params.projectId])
+    const made = await tx.task.create({
       data: {
         ...rest,
-        ...placeData(place.column, place.kind),
+        ...placeData(place.column),
         rank,
         priority:       (priority?.toUpperCase() as TaskPriority | undefined) ?? 'MEDIUM',
         labels:         labels ?? [],
         runState: 'RUN_NONE',
         onBehalfOfUserId: origin.onBehalfOfUserId,
+        ...(by && !by.seesWork ? rewordedBy(by) : {}),
         number,
       },
       include: TASK_KIND_INCLUDE,
     })
-  }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable })
+    await recordMilestoneMove(tx, made.id, null, made.milestoneId, actorOf(origin.queuer))
+    return made
+  })
   await recordTaskActivity({ taskId: task.id, kind: 'CREATED', actor: actorOf(origin.queuer) })
   await notifyBoardsOfTasks([task.id])
+  await notifyMilestones(task.milestoneId)
 
   // No column starts work (adr-0175): a new task waits until someone starts it.
   triggerSnapshotPush()
@@ -115,30 +123,38 @@ export async function updateTask(params: {
   priority?: string
   labels?: string[]
   modelChoice?: string | null
-  /** The workspace its work is done in, already checked (branches/taskWorkspace.ts); null for the project's files. */
+  /** The workspace its work is done in, already checked (branches/taskWorkspace.ts); null for none: the task's own folder only. */
   workspaceId?: string | null
   /** System use only (a person's Stop, putting a run state back): agents and the person's edit never set it. */
   runState?: TaskRunState
   runStateReason?: string | null
   /** Who made the edit, for the task's activity; a system write (a run state put back) names no one and records nothing. */
   actor?: TaskActor
+  /** Who the edit is by or for, where a person is behind it: an agent given to the task takes it up for them, and its
+   * words are read, or wait to be (`taskWords.ts`). */
+  by?: TaskEditor
 }) {
-  const { taskId, priority, actor, ...rest } = params
+  const { taskId, priority, actor, by, ...rest } = params
   const edit = { title: params.title, description: params.description, priority: priority?.toUpperCase(), labels: params.labels, modelChoice: params.modelChoice, workspaceId: params.workspaceId }
   const recorded = actor !== undefined
   // The task's thread follows its agent (taskThread/lifecycle.ts): read who it was before the change.
-  const before = params.assignedAgentId !== undefined || recorded
-    ? await prisma.task.findUnique({ where: { id: taskId }, select: { assignedAgentId: true, title: true, description: true, priority: true, labels: true, modelChoice: true, workspaceId: true } })
+  const before = params.assignedAgentId !== undefined || recorded || by
+    ? await prisma.task.findUnique({ where: { id: taskId }, select: { assignedAgentId: true, title: true, description: true, priority: true, labels: true, modelChoice: true, workspaceId: true, ...TAKE_UP_SELECT } })
     : null
+  const changesWords = before !== null && changedFields(before, { title: params.title, description: params.description }).length > 0
+  const takesUp = before && by && params.assignedAgentId && params.assignedAgentId !== before.assignedAgentId
   const result = await prisma.task.update({
     where: { id: taskId },
     data: {
       ...rest,
+      ...(changesWords ? rewordedBy(by) : {}),
+      ...(takesUp ? await takenUpBy(before, by.userId) : {}),
       ...(params.runState !== undefined && withExecutionState({ runState: params.runState, runStateReason: params.runStateReason })),
       ...(priority !== undefined && { priority: priority.toUpperCase() as any }),
     } as any,
   })
   if (params.runState !== undefined) await notifyBoardsOfTasks([taskId])
+  if (changesWords) await readByEditing(taskId, by)
 
   triggerSnapshotPush()
   if (before && recorded) {
@@ -166,11 +182,11 @@ export async function deleteTask(taskId: string) {
     await deleteTaskSessionsOnSites({ taskId }, fallbackSiteId)
   }
   // Its runs' results are kept as long as the task, and go with it.
-  const [, , result] = await prisma.$transaction([
+  const [, , result] = await atOnce(() => prisma.$transaction([
     prisma.agentSession.deleteMany({ where: { taskId } }),
     prisma.runResult.deleteMany({ where: { taskId } }),
     prisma.task.delete({ where: { id: taskId } }),
-  ])
+  ]), 'Task not found')
   await taskDeleted(taskId)
   triggerSnapshotPush()
   void leaveRoomsNoLongerAllowed()

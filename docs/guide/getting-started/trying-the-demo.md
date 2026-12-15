@@ -33,9 +33,10 @@ longer counts.
 Everything you can see is the real product working on sample data: projects, boards, tasks and comments, the Workroom,
 Knowledge, files, the Library and routines.
 
-- **The sample's projects you can read, not change.** As a viewer you open every board, task, file and Knowledge page,
-  but you cannot move, edit or start anything there, as a viewer cannot in any organisation. So the sample looks the
-  same for everyone.
+- **The sample's projects you can read, not change.** You open every board, task, run, file and Knowledge page, but you
+  cannot move, edit, start or comment on anything there. So the sample looks the same for everyone. The demo shows you
+  more than a viewer sees elsewhere, so that you can look around: in an organisation of your own, a viewer sees a
+  project's tasks and comments on them, and does not see its files, conversations or agents' runs.
 - **Your space is yours to change.** Talk to the agents there, ask them for work, and add your own tasks, files and
   Knowledge pages. Nobody else sees your space or your conversations, and the other visitors are not listed among the
   people.
@@ -68,6 +69,7 @@ and the sample's projects say so as they always do. On top of that, a few things
   phone.
 - **What needs a container:** starting a workflow and live previews. The sample has past workflow runs to read.
 - **Making a project**, since every visitor would see it. Work in your space instead.
+- **Commenting on the sample's tasks**, for the same reason. You can comment on the tasks in your own space.
 
 The [Fleet Console](../running-agenthix/index.md) is not part of the demo.
 

@@ -5,7 +5,7 @@
  */
 import type { SetProjectLead } from 'wasp/server/operations'
 import { HttpError, prisma } from 'wasp/server'
-import { isProjectMember, requireProjectAdmin } from './membership'
+import { projectRole, requireProjectAdmin } from './membership'
 import { refuseOnPersonalProject } from './personalProject'
 import { personById } from '../server/identity/people'
 import type { PersonSummary } from '../server/identity/personSummary'
@@ -19,19 +19,19 @@ export const setProjectLead: SetProjectLead<{ projectId: string; userId: string 
   await refuseOnPersonalProject(args.projectId, 'Naming a lead')
 
   const leadUserId = args.userId ?? null
-  if (leadUserId !== null && !(await isProjectMember(args.projectId, leadUserId))) {
-    throw new HttpError(400, "A project's lead must be a member of the project")
+  if (leadUserId !== null && (await projectRole(args.projectId, leadUserId)) === null) {
+    throw new HttpError(400, "A project's lead must be someone added to the project")
   }
   await prisma.project.update({ where: { id: args.projectId }, data: { leadUserId } })
 }
 
 /**
- * The lead as a project's data shows it. Someone who has since left the
+ * The lead as a project's data shows it, whatever their role here. Someone who has since left the
  * project is not shown as leading it; the stored choice stays, so it returns
  * if they join again.
  */
 export async function projectLeadOf(project: { id: string; leadUserId: string | null }): Promise<ProjectLead | null> {
-  if (!project.leadUserId || !(await isProjectMember(project.id, project.leadUserId))) return null
+  if (!project.leadUserId || (await projectRole(project.id, project.leadUserId)) === null) return null
   const person = await personById(project.leadUserId)
   return { userId: person.userId, username: person.name, person }
 }

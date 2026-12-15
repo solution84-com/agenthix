@@ -22,8 +22,9 @@ import {
 } from '../queries'
 import { getProjectBoards } from '../boardOperations'
 import { getProjectSprints } from '../sprintOperations'
-import { getMilestones } from '../planOperations'
-import { getTimeline } from '../timeline'
+import { getMilestones } from '../planning/milestoneReads'
+import { getRoadmap } from '../planning/roadmapRead'
+import { getRoadmapWork } from '../planning/roadmapWork'
 
 async function privateCast() {
   const member = await createUser()
@@ -44,7 +45,8 @@ describe("a private project's contents follow its visibility", () => {
     ['getProjectBoards', (c, id, x) => getProjectBoards({ projectId: id === 'real' ? c.project.id : 'gone' }, x), 'Project not found'],
     ['getProjectSprints', (c, id, x) => getProjectSprints({ projectId: id === 'real' ? c.project.id : 'gone' }, x), 'Project not found'],
     ['getMilestones', (c, id, x) => getMilestones({ projectId: id === 'real' ? c.project.id : 'gone' }, x), 'Project not found'],
-    ['getTimeline', (c, id, x) => getTimeline({ projectId: id === 'real' ? c.project.id : 'gone', from: '2026-10-01', to: '2026-11-01' }, x), 'Project not found'],
+    ['getRoadmap over dates', (c, id, x) => getRoadmap({ projectId: id === 'real' ? c.project.id : 'gone', dates: true }, x), 'Project not found'],
+    ['getRoadmapWork', (c, id, x) => getRoadmapWork({ projectId: id === 'real' ? c.project.id : 'gone' }, x), 'Project not found'],
     ['getTasks', (c, id, x) => getTasks({ projectId: id === 'real' ? c.project.id : 'gone' }, x), 'Project not found'],
     ['getTask', (c, id, x) => getTask({ taskId: id === 'real' ? c.task.id : 'gone' }, x), 'Task not found'],
     ['getTaskComments', (c, id, x) => getTaskComments({ taskId: id === 'real' ? c.task.id : 'gone' }, x), 'Task not found'],

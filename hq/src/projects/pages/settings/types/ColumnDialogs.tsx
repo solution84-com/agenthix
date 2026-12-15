@@ -15,7 +15,7 @@ function Foot({ onCancel, label, onConfirm, disabled, danger }: { onCancel: () =
   )
 }
 
-/** Add column, or Rename: one name, checked again by the server, which says when it is taken. */
+/** Add status, or Rename: one name, checked again by the server, which says when it is taken. */
 export function ColumnNameDialog({ title, initial, confirm, onCancel, onConfirm }: {
   title: string
   initial: string
@@ -67,7 +67,7 @@ export function MoveColumnDialog({ column, projectKey, onCancel, onConfirm }: {
         </div>
         {read.failedWithoutData ? read.nudge : <p className="text-body text-text-secondary">{tasks ? moveColumnWords(column, state, named) : 'Reading the tasks it holds…'}</p>}
       </div>
-      <Foot onCancel={onCancel} label="Move column" disabled={!tasks} onConfirm={() => onConfirm(state)} />
+      <Foot onCancel={onCancel} label="Move status" disabled={!tasks} onConfirm={() => onConfirm(state)} />
     </Modal>
   )
 }
@@ -75,11 +75,11 @@ export function MoveColumnDialog({ column, projectKey, onCancel, onConfirm }: {
 /** Remove the column: only an empty one, and never a state's last; the ✕ is greyed with why otherwise. */
 export function RemoveColumnDialog({ column, onCancel, onConfirm }: { column: TypeColumnFields; onCancel: () => void; onConfirm: () => void }) {
   return (
-    <Modal open onClose={onCancel} title={`Remove the column ${column.name}?`} closeLabel="Close">
+    <Modal open onClose={onCancel} title={`Remove the status ${column.name}?`} closeLabel="Close">
       <p className="text-body text-text-secondary">
-        It holds no tasks. {column.defaultForState ? `Another column in ${TASK_STATE_LABELS[column.state]} becomes its default.` : `${TASK_STATE_LABELS[column.state]} keeps its other columns.`}
+        It holds no tasks. {column.defaultForState ? `Another status in ${TASK_STATE_LABELS[column.state]} becomes its default.` : `${TASK_STATE_LABELS[column.state]} keeps its other statuses.`}
       </p>
-      <Foot onCancel={onCancel} label="Remove column" danger onConfirm={onConfirm} />
+      <Foot onCancel={onCancel} label="Remove status" danger onConfirm={onConfirm} />
     </Modal>
   )
 }

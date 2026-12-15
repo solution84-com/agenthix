@@ -11,7 +11,7 @@ import { OtherProjects } from '../screen/OtherProjects'
 import { spaceOfProjects, type ProjectSpaceRow } from '../screen/projectGroups'
 
 /**
- * The Projects page: the projects the person is in, and the open ones they can join, as cards grouped by space
+ * The Projects page: the projects the person is in, and the others whose tasks they see, as cards grouped by space
  * (spaces screens N22). Boards, Workspaces and Routines across every project are rail places of their own.
  */
 export function ProjectsPage() {
@@ -36,7 +36,7 @@ export function ProjectsPage() {
     <AppLayout
       breadcrumbs={[{ label: 'Projects' }]}
       title="Projects"
-      subtitle="The projects you are in, and the open ones you can join"
+      subtitle="The projects you are in, and others whose tasks you can see"
       action={
         <span title={noSite ? 'No Execution Site is connected, so there is nowhere to keep a project.' : undefined}>
           <Button leadingIcon={<Plus size={14} aria-hidden />} disabled={noSite} onClick={() => setShowNew(true)}>New project</Button>

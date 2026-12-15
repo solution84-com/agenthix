@@ -1,7 +1,7 @@
 /**
  * The places a call reaches, as the person it acts for stands in them at this call (agent knowledge spec, part 4,
  * *Who reaches what*; adr-0102). A run's or a turn's places are built from what hq signed when it began; a person
- * removed from a project since reaches none of its knowledge, and one made its Viewer reads it and changes nothing.
+ * removed from a project since reaches none of its knowledge, and neither does one made its Viewer.
  * Every tool call passes through here, so a change of standing applies from the next call.
  */
 import type { KnowledgeDeps } from './deps'

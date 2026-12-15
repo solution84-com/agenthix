@@ -2,8 +2,8 @@
  * The agent picker's and the refused admission's facts about where agents work (the unit's collaboration spec,
  * section 3):
  *
- * - **The picker names each agent's projects**, only those the viewer can access (a member of it, a Viewer included,
- *   as `canAccessPlace` reads it); an agent with none of theirs gets an empty list, which the screen says as "no
+ * - **The picker names each agent's projects**, only those whose work the viewer may read (as `canAccessPlace`
+ *   reads it); an agent with none of theirs gets an empty list, which the screen says as "no
  *   project of yours". A personal project is never named: it is its person's own space.
  * - ***Bring Ledger in*:** when an agent is refused work in a project it is not assigned to, the agents that are
  *   assigned there and could be brought in instead, given only to an asker who can access that project, so the offer
@@ -11,6 +11,7 @@
  *   an agent's words; the card that shows it is written with the other lines hq writes.
  */
 import { prisma } from 'wasp/server'
+import { sharedWorkProjectsFilter } from '../../projects/membership'
 
 export type AgentProjects = Map<string, { projectId: string; name: string }[]>
 
@@ -19,7 +20,7 @@ export async function agentProjectsFor(agentIds: readonly string[], viewerId: st
   const byAgent: AgentProjects = new Map(agentIds.map(id => [id, []]))
   if (agentIds.length === 0) return byAgent
   const rows = await prisma.projectAgent.findMany({
-    where: { agentId: { in: [...agentIds] }, project: { personalOwnerId: null, members: { some: { userId: viewerId } } } },
+    where: { agentId: { in: [...agentIds] }, project: sharedWorkProjectsFilter(viewerId) },
     select: { agentId: true, project: { select: { id: true, name: true } } },
   })
   for (const row of rows) byAgent.get(row.agentId)?.push({ projectId: row.project.id, name: row.project.name })
@@ -35,7 +36,7 @@ export type BringInCandidate = { agentId: string; name: string; inConversation: 
  */
 export async function bringInCandidates(conversationId: string, projectId: string, refusedAgentId: string, askerId: string): Promise<BringInCandidate[]> {
   const project = await prisma.project.findFirst({
-    where: { id: projectId, personalOwnerId: null, members: { some: { userId: askerId } } }, select: { id: true },
+    where: { id: projectId, ...sharedWorkProjectsFilter(askerId) }, select: { id: true },
   })
   if (!project) return []
   const [assigned, members, conversation] = await Promise.all([

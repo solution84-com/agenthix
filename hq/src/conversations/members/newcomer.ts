@@ -42,7 +42,7 @@ export async function hiddenProjectsAmong(records: readonly EarlierRecord[], can
     const places = new Set([...record.sourcePlaces, ...(record.channelPlace ? [record.channelPlace] : [])])
     for (const place of places) {
       const parsed = parsePlace(place)
-      if (parsed?.kind === 'project' && !(await may(place))) hidden.add(parsed.id)
+      if ((parsed?.kind === 'project' || parsed?.kind === 'tasks') && !(await may(place))) hidden.add(parsed.id)
     }
   }
   return [...hidden].sort()

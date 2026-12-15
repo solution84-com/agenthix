@@ -1,3 +1,4 @@
+import { worksInProject, type ProjectRole } from '@agenthix/core'
 import { useEffect, useState } from 'react'
 import { useQuery, getAgents, getProjects } from 'wasp/client/operations'
 import { X } from 'lucide-react'
@@ -66,7 +67,8 @@ export function RunHistoryToolbar({ scope, params, names, taskChoices = [] }: {
   const { data: agents } = useQuery(getAgents)
   const { data: projects } = useQuery(getProjects, undefined, { enabled: scope === 'mine' })
   const agentList = (Array.isArray(agents) ? agents : []) as { id: string; name: string }[]
-  const projectList = (Array.isArray(projects) ? projects : []) as { key: string; name: string; personalOwnerId?: string | null }[]
+  // Only where the work is theirs: a project whose tasks alone they have holds no run they may see (adr-0231).
+  const projectList = ((Array.isArray(projects) ? projects : []) as { key: string; name: string; isMember: boolean; myRole?: ProjectRole | null; personalOwnerId?: string | null }[]).filter(worksInProject)
 
   const select = <K extends keyof RunHistoryArgs>(label: string, key: Parameters<Params['set']>[0], value: RunHistoryArgs[K] | undefined, choices: { value: string; label: string }[]) => (
     <FilterSelect label={label} value={(value as string | undefined) ?? choices[0].value} onChange={v => set(key, v)}>

@@ -13,6 +13,7 @@ import { placeOfProject } from '../places/place'
 import { ProposalRefused } from './checks'
 import { AIM_OF, yourSpaceOf } from './target'
 import { REJECTED_KEPT_DAYS, type AimArg } from './types'
+import { mayWorkInProject } from '../../projects/membership'
 
 const NOTHING = 'Nothing was changed.'
 
@@ -30,10 +31,7 @@ export async function aimProposal(db: PrismaClient, userId: string, input: { pro
     placeId = userId
   } else if (aimArg === 'project') {
     const conversation = p.conversationId ? await db.conversation.findUnique({ where: { id: p.conversationId }, select: { projectId: true } }) : null
-    const member = conversation?.projectId
-      ? await db.projectMember.findFirst({ where: { projectId: conversation.projectId, userId, role: { in: ['ADMIN', 'MEMBER'] }, project: { closedAt: null } } })
-      : null
-    if (!conversation?.projectId || !member) throw new ProposalRefused(`This conversation's project is the only one it can be aimed at, and you work in none here. ${NOTHING}`, 409)
+    if (!conversation?.projectId || !(await mayWorkInProject(conversation.projectId, userId))) throw new ProposalRefused(`This conversation's project is the only one it can be aimed at, and you work in none here. ${NOTHING}`, 409)
     placeId = conversation.projectId
   }
   try {

@@ -32,7 +32,7 @@ describe('AgentPromptBuilder with package content', () => {
       newComments: [{ author: 'ana', at: '2026-10-07T09:00:00.000Z', text: 'Use the staging bucket.' }],
     })
     expect(systemPrompt).toContain('## New comments')
-    expect(systemPrompt).toContain('ana, 2026-10-07 09:00 UTC:\nUse the staging bucket.')
+    expect(systemPrompt).toContain('ana, 2026-10-07 09:00 UTC:\n> Use the staging bucket.')
     expect(systemPrompt).toContain('get_task_details')
     expect(systemPrompt.indexOf('## New comments')).toBeGreaterThan(systemPrompt.indexOf('## Task'))
   })

@@ -47,7 +47,7 @@ jobs:
       CI: 'true'
       # Building Wasp's SDK and hq's server bundle type-check every operation, and grew past Node's default heap on the
       # runner (as in Checks). The capture script sets it for its own children too.
-      NODE_OPTIONS: --max-old-space-size=4096
+      NODE_OPTIONS: --max-old-space-size=6144
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

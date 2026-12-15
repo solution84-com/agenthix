@@ -10,7 +10,10 @@ export interface TaskInToolProps {
   /** The header's title: a task's page has no "‹ Tasks" to carry its key. */
   headerTitle?: string
   /** Kept in view: the key, state, column and agent; Talk about this task, the one button for the state, ⋯. */
-  header: ReactNode
+  header?: ReactNode
+  /** What can be done with it, at the Details' top and kept in view as the page scrolls, for a page with no header. Below
+      `lg` the top bar's ⋯ holds them. */
+  actions?: ReactNode
   title: ReactNode
   description: ReactNode
   /** One block for the state the task is in; an epic's progress. */
@@ -21,6 +24,11 @@ export interface TaskInToolProps {
   details: ReactNode
   /** The folded Details' one line on a narrow screen: "Writer · High · 6 Apr". */
   detailsSummary?: string
+  /** In that line before the words: what must be seen without opening it. */
+  detailsMark?: ReactNode
+  /** At the Details' top, and on a narrow screen above their folded line, so it is read without opening them: what the
+      person may not change here, and why. */
+  detailsNote?: ReactNode
 }
 
 /**
@@ -36,6 +44,13 @@ export function TaskInTool(p: TaskInToolProps) {
       {p.onBack && <TasksViewHeader back={p.backLabel ?? 'Tasks'} onBack={p.onBack} title={p.headerTitle} />}
       {p.header}
       <div className="grid gap-x-6 gap-y-6 px-6 py-4 max-sm:px-3 @2xl:grid-cols-[minmax(0,1fr)_17rem] @2xl:grid-rows-[auto_1fr]">
+        {/* An item of its own, so it stays in view for the whole page: over the Details' top, whose room for it is below;
+            in one column, over everything, at the right. Its fill hides what scrolls under it. */}
+        {p.actions && (
+          <div data-testid="task-actions" className="sticky top-0 z-10 -mx-6 -mt-4 border-b border-border-subtle bg-surface-1 px-6 py-2 max-lg:hidden @2xl:col-start-2 @2xl:row-span-2 @2xl:row-start-1 @2xl:mr-0 @2xl:ml-[17px] @2xl:self-start @2xl:px-0 @2xl:py-4">
+            <div className="ml-auto max-w-64 @2xl:max-w-none">{p.actions}</div>
+          </div>
+        )}
         <div className="min-w-0 space-y-4 @2xl:col-start-1 @2xl:row-start-1">
           <div className="space-y-1">
             {p.title}
@@ -43,12 +58,14 @@ export function TaskInTool(p: TaskInToolProps) {
           </div>
           {p.now}
         </div>
-        <aside aria-label="Details" className="space-y-4 border-border-subtle @2xl:col-start-2 @2xl:row-span-2 @2xl:row-start-1 @2xl:border-l @2xl:pl-4">
+        <aside aria-label="Details" className={`space-y-4 border-border-subtle @2xl:col-start-2 @2xl:row-span-2 @2xl:row-start-1 @2xl:border-l @2xl:pl-4 ${p.actions ? 'lg:@2xl:pt-[69px]' : ''}`}>
+          {p.detailsNote}
           <button
             type="button" aria-expanded={detailsOpen} onClick={() => setDetailsOpen(v => !v)}
             className={`flex min-h-11 w-full items-center gap-2 rounded-lg border border-border px-3 py-2 text-left text-small text-text-secondary @2xl:hidden ${FOCUS_RING}`}
           >
             <span className="font-medium text-text-primary">Details</span>
+            {p.detailsMark}
             {p.detailsSummary && <span className="min-w-0 truncate">· {p.detailsSummary}</span>}
             {detailsOpen
               ? <ChevronUp size={14} aria-hidden className="ml-auto shrink-0 text-text-muted" />

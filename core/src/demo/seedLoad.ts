@@ -118,7 +118,11 @@ export function parseDemoSeed(texts: Record<(typeof DEMO_SEED_FILES)[number], st
     need(at, profiles, 'The billing profile', p.billingProfile)
   }
   for (const t of organisation.taskTypes) need(`organisation.taskTypes ${t.key}`, projects, 'The project', t.project)
-  for (const m of organisation.milestones) need('organisation.milestones', projects, 'The project', m.project)
+  for (const m of organisation.milestones) {
+    need('organisation.milestones', projects, 'The project', m.project)
+    if (m.releasedBy) need('organisation.milestones', people, 'The person', m.releasedBy)
+    if ((m.releasedAt === undefined) !== (m.releasedBy === undefined)) add('organisation.milestones', `${m.name}: a released milestone says when and by whom.`)
+  }
   const numbers = new Set<string>()
   for (const t of organisation.tasks) {
     const at = `organisation.tasks ${t.key}`
@@ -126,7 +130,8 @@ export function parseDemoSeed(texts: Record<(typeof DEMO_SEED_FILES)[number], st
     need(at, agents, 'The agent', t.agent, kernel)
     need(at, people, 'The person', t.person)
     if (t.type !== 'TASK' && t.type !== 'EPIC') need(at, types, 'The task type', t.type)
-    if (t.epic) need(at, tasks, 'The epic', t.epic)
+    if (t.parent) need(at, tasks, 'The parent', t.parent)
+    for (const b of t.blockedBy ?? []) need(at, tasks, 'The task', b)
     if (t.milestone && !milestones.has(t.milestone)) add(at, `The milestone ${t.milestone} is not in the data.`)
     if (t.key !== `${t.project}-${t.number}`) add(at, 'A task\'s key is its project\'s key, a hyphen and its number.')
     if (numbers.has(t.key)) add(at, 'Used twice.')
@@ -155,7 +160,7 @@ export function parseDemoSeed(texts: Record<(typeof DEMO_SEED_FILES)[number], st
       if (sprinted.has(t)) add(at, `${t} is in two sprints.`)
       sprinted.add(t)
       const task = organisation.tasks.find(x => x.key === t)
-      if (task && (task.type === 'EPIC' || task.column === null || task.column === 'Backlog')) add(at, `${t} is an epic or in the backlog, and a sprint holds neither.`)
+      if (task && (task.column === null || task.column === 'Backlog')) add(at, `${t} is in the backlog, and a sprint holds nothing of it.`)
     }
   }
   for (const i of organisation.invitations) {

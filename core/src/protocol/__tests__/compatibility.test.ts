@@ -7,16 +7,15 @@ describe('checkProtocolCompatibility @SC-291 @SC-1127', () => {
     ['1.0', '1.0', 'same', { major: 1, minor: 0 }],
     ['1.3', '1.1', 'same', { major: 1, minor: 1 }],
     ['1.1', '1.3', 'same', { major: 1, minor: 1 }],
-    ['3.2', '2.5', 'behind', { major: 2, minor: 5 }],
-    ['3.2', '2.0', 'behind', { major: 2, minor: 0 }],
-    ['2.5', '3.2', 'ahead', { major: 2, minor: 5 }],
-    ['2.0', '3.9', 'ahead', { major: 2, minor: 0 }],
+    ['2.5', '2.0', 'same', { major: 2, minor: 0 }],
   ] as const)('own %s, peer %s: works, the peer %s', (own, peer, standing, speak) => {
     expect(checkProtocolCompatibility(own, peer)).toEqual({ ok: true, peer: standing, speak })
   })
 
   it.each([
-    // Two or more majors apart is refused, and the side behind must upgrade, whatever the minors.
+    // Another major is refused, one apart too (adr-0235), and the side behind must upgrade, whatever the minors.
+    ['2.0', '1.12', 'peer'],
+    ['1.12', '2.0', 'own'],
     ['3.0', '1.9', 'peer'],
     ['4.1', '1.0', 'peer'],
     ['1.9', '3.0', 'own'],
@@ -88,13 +87,13 @@ describe('protocolRefusalMessage @SC-1127', () => {
 describe('peerRefusalMessage @SC-1127', () => {
   const names = { own: 'this site', peer: 'HQ' }
 
-  it('says this side must upgrade when the peer is two or more majors ahead', () => {
+  it('says this side must upgrade when the peer is majors ahead', () => {
     expect(peerRefusalMessage('1.0', '3.1', names)).toBe(
       'HQ speaks protocol 3.1 and this site speaks 1.0, too far apart to work together: upgrade this site.',
     )
   })
 
-  it('says the peer must upgrade when it is two or more majors behind', () => {
+  it('says the peer must upgrade when it is majors behind', () => {
     expect(peerRefusalMessage('3.2', '1.0', names)).toBe(
       'HQ speaks protocol 1.0 and this site speaks 3.2, too far apart to work together: upgrade HQ.',
     )

@@ -7,16 +7,55 @@ Agenthix, not for its developers. The rule for when an entry is written is in
 
 ## [Unreleased]
 
+### Added
+
+- **Planning across projects.** A task can go under any other task, in any project, up to eight levels, and its page says how far everything
+  beneath it is. A type is a label: an epic runs, has a start time and goes into a sprint as any task does. Every project
+  also has the type Initiative.
+- **Milestones for any task, and the Roadmap.** A task of any type and any project can be due for a milestone, which has a
+  page of its own and can be released. The Roadmap shows their epics and initiatives, by project or by date, as cards,
+  as what waits for what or over dates, and you can add to it there. Its tasks in no epic are a list of their own on the milestone's page, where you
+  give several a parent at once. Its **View** panel, docked or not, chooses whole spaces or
+  projects found by name, and filters by several values at once.
+  HQ says when a task is at risk, and why.
+- **A Planner role.** Someone adds and changes a project's tasks and milestones without seeing its conversations, files or runs.
+  A Viewer and a Planner are told at the top of a task's details what their role lets them do and whom to ask for more, and
+  see what they can't change as plain text.
+- **Comments on a task by topic.** Each can be resolved, edited or made a subtask, and @ names a person, who is told.
+- **A project's Overview answers three questions:** is it on track, what needs attention, and what is happening now.
+
 ### Changed
 
+- **Nothing is greyed for your role, a closed project or a released milestone.** What you can't do isn't offered, and the
+  page says why once. Where a project has no admin left, the organisation's admins are named as whom to ask: everyone may
+  now see who they are.
+- **Breaking: a project's Viewer sees its tasks, and no longer its conversations, files, runs or results.** A Viewer can now
+  comment on the tasks. What to do: in each project's Members, make a **Member** of every Viewer who needs to read the
+  work, and choose **Planner** for those who only plan. Nobody is changed for you, since a Member may also change the work.
+- **Breaking: a project open to its space or to the organisation shows those people its tasks, and nobody joins a project by
+  themselves.** They see its tasks and comments and can comment; its work is only for the people its admins add. What to do:
+  before you let people in, look at **Who can see its tasks** in each project's Settings and choose **Only its people** where its tasks are not
+  for everyone, and add those who used to join. A new project starts with only its people.
+- **Breaking: an agent's run no longer comments on its task.** It states its result, which is kept with the run for the
+  project's Members and Admins, and a person can share it as a comment. What to do: where instructions you wrote for an agent tell it
+  to comment on its task, tell it to state its result instead. Take the updates the Library offers for the built-in agents, since an
+  older copy still tells them to comment.
 - **Breaking: install 0.2 fresh; an installation from 0.1 is not upgraded.** A place's files are kept in a new shape
   on its site: what agents can write is in one folder, and its knowledge and each repository's main sit beside it,
   where no agent's container can reach them. Nothing moves files from the 0.1 shape. Before you install 0.2, copy out
   any files worth keeping (a project's Files, workspaces and task files, and the knowledge pages), install 0.2 fresh,
   and copy them back in by hand.
+- **Breaking: the mobile app must be updated with this release, and every part of an installation is upgraded together.** An app
+  from before it is told to update and shows nothing else. HQ and a site, a host service or the Fleet Console work together
+  only on the same major version of their protocol: one that is behind is refused, and says which side to upgrade. What to do:
+  upgrade HQ, every site and every machine's host service in one go, and ask people to update the app.
+- What a task has is called its **Status**; a column is a board's.
+- A project's **Timeline** is a view of its **Roadmap** now, and every project's roadmap has one. Its old address opens it there.
 
 ### Removed
 
+- **Join**, on a project's card and page. Ask one of its admins to add you.
+- The choice of an icon for a task type. A type shows as its name.
 - The Artefacts tool in a place's Files, and the `artefacts/` folder agents wrote into. What an agent made there in
   0.1 is not carried over.
 

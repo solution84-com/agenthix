@@ -21,8 +21,8 @@ Written from the finished code at the close of the version baseline unit.
 As an organisation that runs HQ, sites, a Fleet Console and phones that are each upgraded when their owners choose, I want a part one major version apart from another to keep working with it, and a part too far apart to be refused with a plain reason, so that an upgrade never breaks something silently.
 
 **Acceptance criteria:**
-- AC-348a: HQ and a site, the Fleet Console or Agenthix Cloud and a host service, and HQ and Agenthix Cloud keep working together while their protocol versions are at most one major apart; two or more apart, the connection is refused with a message naming both versions and the part that must upgrade, and the screens say which.
-- AC-348b: the mobile app learns HQ's release and protocol version before anyone signs in, keeps working with an HQ one major apart, and is refused by one too far apart with a reason it can show — update the app, or ask an admin to update HQ; a browser, or an app that states no version, is always served.
+- AC-348a: HQ and a site, the Fleet Console or Agenthix Cloud and a host service, and HQ and Agenthix Cloud keep working together while their protocol versions are on the same major; on another major, the connection is refused with a message naming both versions and the part that must upgrade, and the screens say which.
+- AC-348b: the mobile app learns HQ's release and protocol version before anyone signs in, keeps working with an HQ on the same major, and is refused by one on another major with a reason it can show — update the app, or ask an admin to update HQ; a browser, or an app that states no version, is always served.
 - AC-348c: something a part one minor version ahead sends that the other does not know — a field, a reason, an event — is ignored, never refused.
 
 ---

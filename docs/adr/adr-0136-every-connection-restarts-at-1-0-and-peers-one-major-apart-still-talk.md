@@ -96,3 +96,6 @@ Applied a second time on 2026-11-15, before `v0.1.0`: every protocol was restart
 deprecated piece and every older-peer version gate removed, and the snapshots were recorded again with a deliberate
 reset (`PROTOCOL_SNAPSHOT_RESET=1 npm run snapshot:update` in core). The reason was the same: no installation outside
 the team needed the alpha history.
+
+**2026-12-13:** set aside in part by adr-0235, from `0.2.0` until the platform is declared stable: nothing need be deprecated
+before it is removed, and peers on different majors are refused. The versions, the one function and the snapshots stand.

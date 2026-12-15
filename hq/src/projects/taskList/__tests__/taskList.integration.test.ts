@@ -71,23 +71,39 @@ describe('a project’s Tasks @SC-513', () => {
     expect(page.rows.map(r => r.id)).toEqual([a.id, c.id, none.id])
   })
 
-  it('draws an epic as a line with its tasks by state and its milestone’s date, and filters by type name', async () => {
+  it('draws an epic as a line with how far what is beneath it is, and filters by type name', async () => {
     const { me, project } = await projectWithMember()
-    const milestone = await prisma.milestone.create({ data: { projectId: project.id, name: 'Launch', date: new Date('2026-11-20') } })
-    const epic = await makeTask(project.id, { onBehalfOfUserId: me.id, epic: true, milestoneId: milestone.id, title: 'Launch pages' })
-    await makeTask(project.id, { onBehalfOfUserId: me.id, epicId: epic.id, state: 'DONE', doneAt: new Date() })
-    const open = await makeTask(project.id, { onBehalfOfUserId: me.id, epicId: epic.id, state: 'TODO' })
+    const epic = await makeTask(project.id, { onBehalfOfUserId: me.id, epic: true, title: 'Launch pages' })
+    await makeTask(project.id, { onBehalfOfUserId: me.id, parentId: epic.id, state: 'DONE', doneAt: new Date() })
+    const open = await makeTask(project.id, { onBehalfOfUserId: me.id, parentId: epic.id, state: 'TODO' })
 
     const all = await getTaskList({ projectId: project.id }, ctx(me))
     const epicRow = all.rows.find(r => r.id === epic.id)!
-    expect(epicRow).toMatchObject({ type: { name: 'Epic', kind: 'EPIC' }, due: '2026-11-20' })
+    expect(epicRow).toMatchObject({ type: { name: 'Epic', kind: 'EPIC' } })
     expect(epicRow.progress).toEqual({ done: 1, total: 2, backlog: 0, todo: 1, inProgress: 0 })
-    expect(all.rows.find(r => r.id === open.id)!.epic).toEqual({ id: epic.id, title: 'Launch pages' })
-    expect(all.options.epics).toEqual([{ id: epic.id, name: 'Launch pages' }])
+    expect(all.rows.find(r => r.id === open.id)!.parent).toEqual({ id: epic.id, key: `${project.key}-${epic.number}`, name: 'Launch pages', date: null })
+    expect(all.options.parents).toEqual([{ id: epic.id, name: 'Launch pages', key: `${project.key}-${epic.number}` }])
     expect(all.options.types.map(t => t.name)).toEqual(['Epic', 'Task'])
 
     const onlyEpics = await getTaskList({ projectId: project.id, type: 'Epic', sort: 'due' }, ctx(me))
     expect(onlyEpics.rows.map(r => r.id)).toEqual([epic.id])
+  })
+
+  it('gives a task its own due date alone, whatever its type: one due for a milestone has none of its own, and is never late for it @SC-2462', async () => {
+    const { me, project } = await projectWithMember()
+    const past = await prisma.milestone.create({ data: { number: 901, projectId: project.id, name: 'Launch', date: new Date('2026-11-01') } })
+    const on = { onBehalfOfUserId: me.id, milestoneId: past.id }
+    const epic = await makeTask(project.id, { ...on, epic: true })
+    const dated = await makeTask(project.id, { ...on, epic: true, planFinish: new Date('2026-11-20') })
+    const task = await makeTask(project.id, on)
+
+    for (const page of [await getTaskList({ projectId: project.id, today: TODAY }, ctx(me)), await getMyTaskList({ today: TODAY }, ctx(me))]) {
+      const shown = new Map(page.rows.map(r => [r.id, { due: r.due, late: r.late }]))
+      expect(shown.get(epic.id)).toEqual({ due: null, late: false })
+      expect(shown.get(task.id)).toEqual({ due: null, late: false })
+      expect(shown.get(dated.id)).toEqual({ due: '2026-11-20', late: false })
+      expect(page.counts.late).toBe(0)
+    }
   })
 
   it('names a task’s column and its value in each custom field, and filters by an option', async () => {
@@ -107,8 +123,9 @@ describe('a project’s Tasks @SC-513', () => {
     expect(page.options.fields).toEqual([{ id: field.id, name: 'Launch stage', options: [{ id: copy.id, name: 'Copy' }] }])
     const narrowed = await getTaskList({ projectId: project.id, optionId: copy.id }, ctx(me))
     expect(narrowed.rows.map(r => r.id)).toEqual([bug.id])
-    const byColumn = await getTaskList({ projectId: project.id, column: 'Reported' }, ctx(me))
-    expect(byColumn.rows.map(r => r.id)).toEqual([bug.id])
+    expect(page.options.statuses).toEqual([{ id: 'BACKLOG:Backlog', name: 'Backlog', state: 'BACKLOG' }, { id: 'BACKLOG:Reported', name: 'Reported', state: 'BACKLOG' }])
+    const byStatus = await getTaskList({ projectId: project.id, status: 'BACKLOG:Reported' }, ctx(me))
+    expect(byStatus.rows.map(r => r.id)).toEqual([bug.id])
   })
 
   it('shows only archived tasks with Archived', async () => {
@@ -130,21 +147,21 @@ describe('a project’s Tasks @SC-513', () => {
 })
 
 describe('Your tasks @SC-517', () => {
-  it('holds the tasks whose For is the reader, in every project they may see, by due date, epics aside', async () => {
+  it('holds the tasks whose For is the reader, in every project they may see, by due date, an epic like any other', async () => {
     const { me, sam, project } = await projectWithMember()
     const other = await createProject()
     await prisma.projectMember.create({ data: { projectId: other.id, userId: me.id } })
     const later = await makeTask(project.id, { onBehalfOfUserId: me.id, planFinish: new Date('2026-11-20') })
     const sooner = await makeTask(other.id, { onBehalfOfUserId: me.id, planFinish: new Date('2026-11-10') })
     const undated = await makeTask(project.id, { onBehalfOfUserId: me.id })
-    await makeTask(project.id, { onBehalfOfUserId: me.id, epic: true })
+    const epic = await makeTask(project.id, { onBehalfOfUserId: me.id, epic: true })
     await makeTask(project.id, { onBehalfOfUserId: sam.id })
     const privateOne = await createProject({ accessLevel: 'PRIVATE' })
     await makeTask(privateOne.id, { onBehalfOfUserId: me.id })
 
     const page = await getMyTaskList({ today: TODAY }, ctx(me))
-    expect(page.rows.map(r => r.id)).toEqual([sooner.id, later.id, undated.id])
-    expect(page.counts.all).toBe(3)
+    expect(page.rows.map(r => r.id)).toEqual([sooner.id, later.id, undated.id, epic.id])
+    expect(page.counts.all).toBe(4)
     expect(page.options.projects.map(p => p.id).sort()).toEqual([project.id, other.id].sort())
 
     const inOne = await getMyTaskList({ projectId: other.id }, ctx(me))

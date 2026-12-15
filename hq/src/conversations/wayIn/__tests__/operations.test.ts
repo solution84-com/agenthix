@@ -36,6 +36,7 @@ vi.mock('../../store/messages', () => ({ appendMessage: async (input: { body: { 
 vi.mock('../../coordinator/events', () => ({ conversationEvents: { message: () => {}, messageUpdated: () => {} } }))
 vi.mock('../../../projects/membership', () => ({
   requireMayAssignAgents: async (_p: string, u: string) => { if (!s.admins.includes(u)) throw new HttpError(403, 'admins only') },
+  projectAdmins: async () => s.admins,
 }))
 vi.mock('../../../projects/agentAssignment', () => ({ addAgentToProject: async ({ agentId }: { agentId: string }) => { s.assigned.push(agentId) } }))
 vi.mock('../../../server/identity/people', () => ({ personById: async () => ({ name: 'Sam' }) }))

@@ -1,89 +1,58 @@
-import { useEffect, useRef, useState } from 'react'
-import type { ExecutionState, TaskState } from '@agenthix/core'
+import { useEffect, useRef } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
-import {
-  useQuery, useAction, getTaskByKey, getSessionPendingManifest, archiveTask, unarchiveTask, deleteTask,
-  setTaskSchedule, clearTaskSchedule,
-} from 'wasp/client/operations'
-import { TaskInTool, OverflowMenu, TasksViewHeader, runNeedsPerson, runWaitText } from '@agenthix/ui/tasks'
-import { copyText, COPY_FAILED_WORDS } from '@agenthix/ui/primitives'
-import { toast, useBackgroundRead } from '@agenthix/ui/attention'
+import { useQuery, getTaskByKey, getSessionPendingManifest, getSubtasks } from 'wasp/client/operations'
+import { TaskInTool, TasksViewHeader, runNeedsPerson } from '@agenthix/ui/tasks'
+import { useBackgroundRead } from '@agenthix/ui/attention'
 import type { PendingManifestData } from '@agenthix/ui/sessions'
 import { useTaskDetail } from '../hooks/useTaskDetail'
 import { taskEmbed } from '../components/taskEmbed'
 import { TaskRecordTabs } from '../components/TaskRecordTabs'
-import { EpicTasks } from '../components/TaskEpic'
 import { isManifestApprovalComment } from '../components/ManifestApprovalComment'
 import { TaskFactsPanel, type TaskChange } from '../components/TaskFactsPanel'
-import { TaskWaiting } from '../components/TaskWaiting'
+import { TaskNowSection } from '../components/TaskNowSection'
+import { RoleLine } from '../components/RoleLine'
+import type { TaskReworded as Reworded } from '../taskWords'
+import type { TaskCreator } from '../taskCreator'
+import type { TaskSubtasks } from '../planning/subtasks'
+import { Subtasks } from '../planning/components/task/Subtasks'
+import { TaskMarks } from '../planning/components/task/TaskMarks'
+import { useLivePlan } from '../planning/components/useLivePlan'
 import { useRunPeople } from '../components/useRunPeople'
-import { TaskThreadSection, useTalkAboutTask } from '../components/TaskThreadSection'
-import { TaskHeader } from '../components/TaskHeader'
-import { TaskNow } from '../components/TaskNow'
-import { TaskAgentAsks } from '../components/agentAsks/TaskAgentAsks'
-import { NowOrAsks } from '../components/agentAsks/NowOrAsks'
-import { waitsForAnswer } from '../components/agentAsks/agentAskWords'
+import { CommentDraftsKept } from '../components/comments/CommentDraftsKept'
 import { useTaskSteer } from '../components/TaskSteer'
 import { TaskDescriptionField } from '../components/TaskTextFields'
 import { TaskTitleRow } from '../components/TaskTitleRow'
-import { TaskDeleteDialog, TaskGone } from '../components/TaskDeleteDialog'
-import { EpicPage, useEpicPage } from '../components/TaskEpicPage'
+import { TaskGone } from '../components/TaskDeleteDialog'
+import { MilestoneOrGone } from '../components/MilestoneOrGone'
 import { useTaskHelp } from '../components/TaskHelp'
-import { taskPageMenu } from '../components/taskPageMenu'
 import { useTaskPlace } from '../components/TaskPlacement'
+import { useTaskPageActions } from '../components/useTaskPageActions'
 import { usePlaceOwnTalk } from '../../places/placeCrumb'
-import {
-  taskPrimary, taskPhoneActions, taskDetailsSummary, ASSIGN_AN_AGENT_FIRST, type TaskPageActionsInput,
-} from '../components/TaskPageActions'
-import { TaskRunAtDialog } from '../components/TaskRunAt'
+import { taskDetailsSummary } from '../components/TaskPageActions'
 import { useTaskSprintName } from '../components/TaskSprintFact'
 import { usePhoneActions, type PhoneAction } from '../../shared/layouts/phoneActions'
-import {
-  taskPageWords, headerButton, nowKind, latestRun, runCountOf, tasksListPath, type PageRun,
-} from '../components/taskPageState'
+import { taskPageWords, latestRun, tasksListPath, type PageRun } from '../components/taskPageState'
+import type { TaskView } from '../components/taskView'
 import { useAttention } from '../../shared/components/AttentionDialog'
 import { useTaskFileViewer } from '../components/useTaskFileViewer'
-import { TaskResultMarkdown } from '../components/TaskResultMarkdown'
-import { heldTaskNotice, lostAccessRunNotice } from './taskHeldNotice'
-import { useMayWork, useWhyNotWork } from '../../shared/hooks/useMayWork'
-import { isEpicTask } from '../components/taskKind'
+import { useTaskRights } from '../../shared/hooks/useTaskRights'
 import { retryUnlessDenied } from '../place/retryUnlessDenied'
-import { pressFailureWords } from '../../shared/failureWords'
+import { pressFailureAnd, tryAgain } from '../../shared/failureWords'
+import { KeptWords, WordsKept } from '../../shared/keptWords/KeptWords'
 
-interface TaskView {
-  id: string
-  typeId?: string | null
-  columnId?: string | null
-  state?: TaskState
-  epicId?: string | null
-  sprintId?: string | null
-  boardId?: string | null
-  planFinish?: string | Date | null
-  scheduleAt?: string | Date | null
-  title: string
-  description: string | null
-  runState: string
-  runStateReason: string | null
-  executionState?: ExecutionState
-  result: string | null
-  type?: { kind: string } | null
-  archived?: boolean
-  priority: string
-  planStart?: string | Date | null
-  runWait: Parameters<typeof runWaitText>[0]
-  assignedAgentId: string | null
-  assignedAgent: { name: string } | null
-  column: string | null
-  projectId: string
-  onBehalfOfUserId?: string | null
-  runOnBehalfOfUserId?: string | null
-}
+type Shown = { title: string; description: string | null; reworded?: Reworded | null; createdBy?: TaskCreator | null }
+type PageProject = { id: string; key: string; name: string; personalSpace?: boolean; personalOwnerId?: string | null; seesWork?: boolean }
 
 /**
- * A task's page (T0, T9, T10), the same inside the Tasks tool and on its own: the header kept in view, the title and
- * description edited in place, Now, the tabs, and the Details beside them. An epic shows its progress and its tasks.
+ * A task's page, the same for every type (tasks.md T1 to T5), inside the Tasks tool and on its own: the title and
+ * description edited in place, Now, its Progress and subtasks, the tabs, and the Details beside them with what can be
+ * done at their top.
  */
-export function TaskInToolView({ taskKey, focusWaiting, backLabel, onBack, onGone, onOpenSession }: {
+export function TaskInToolView(p: TaskInToolViewProps) {
+  return <WordsKept key={p.taskKey}><ShownTask {...p} /></WordsKept>
+}
+
+interface TaskInToolViewProps {
   taskKey: string
   focusWaiting: boolean
   /** What the way back is called; "Tasks" where it is not given. */
@@ -93,54 +62,52 @@ export function TaskInToolView({ taskKey, focusWaiting, backLabel, onBack, onGon
   /** Where to go when the task is archived or deleted, and from a task that is gone. */
   onGone: () => void
   onOpenSession: () => void
-}) {
+}
+
+function ShownTask({ taskKey, focusWaiting, backLabel, onBack, onGone, onOpenSession }: TaskInToolViewProps) {
   const [, setParams] = useSearchParams()
   const navigate = useNavigate()
-  const { data: byKey, isLoading, error, refetch: refetchTask, dataUpdatedAt } = useQuery(getTaskByKey, { taskKey }, { retry: retryUnlessDenied })
+  const { data: byKey, isLoading, error, refetch: refetchByKey, dataUpdatedAt } = useQuery(getTaskByKey, { taskKey }, { retry: retryUnlessDenied })
   // Not found (or not this person's to see) is the gone page; any other failure is a read that can be tried again.
   const status = (error as { statusCode?: number } | null)?.statusCode
   const readFailed = !!error && status !== 404 && status !== 400 && status !== 403
-  const read = useBackgroundRead({ data: byKey, error: readFailed ? error : null, dataUpdatedAt, refetch: refetchTask }, { what: taskKey })
-  const detail = useTaskDetail(byKey?.id)
+  const read = useBackgroundRead({ data: byKey, error: readFailed ? error : null, dataUpdatedAt, refetch: refetchByKey }, { what: taskKey })
+  const project = (byKey as { project?: PageProject } | undefined)?.project
+  const shown = byKey as Shown | undefined
+  // To a Viewer, a Planner or someone the project is only open to, the page is the plan and its comments (tasks.md T5).
+  const seesWork = project?.seesWork !== false
+  const detail = useTaskDetail(byKey?.id, seesWork, shown)
   const task = detail.task as TaskView | null | undefined
-  const session = detail.taskSession as { id: string; AgentRun?: unknown[] } | null | undefined
+  const session = detail.taskSession as { id: string } | null | undefined
   const blocked = task ? runNeedsPerson(task.runState) : false
   const { data: pendingData, refetch: refetchPending } = useQuery(
     getSessionPendingManifest, session ? { sessionId: session.id } : undefined, { enabled: !!session && blocked },
   )
   const pending = (blocked ? pendingData ?? null : null) as PendingManifestData | null
-  const archiveFn = useAction(archiveTask)
-  const unarchiveFn = useAction(unarchiveTask)
-  const deleteFn = useAction(deleteTask)
-  const runAtFn = useAction(setTaskSchedule)
-  const clearRunAtFn = useAction(clearTaskSchedule)
-  const [runAtOpen, setRunAtOpen] = useState(false)
-  const canChange = useMayWork(byKey?.projectId)
-  const whyNot = useWhyNotWork(byKey?.projectId)
+  const planQuery = useQuery(getSubtasks, byKey ? { taskId: byKey.id } : undefined, { enabled: !!byKey, retry: retryUnlessDenied })
+  const plan = planQuery.data as TaskSubtasks | undefined
+  const planRead = useBackgroundRead(planQuery, { what: 'Its subtasks' })
+  const rights = useTaskRights(byKey?.projectId)
   const attention = useAttention()
-  const help = useTaskHelp(byKey?.id ?? '', taskKey, attention.show)
-  const talk = useTalkAboutTask(byKey?.id ?? '', taskKey)
-  // Its header has Talk about this task, so the place's screen bar leaves its own out.
+  const help = useTaskHelp(seesWork ? byKey?.id ?? '' : '', taskKey, attention.show)
+  // Talk is at the top of its Details, so the place's screen bar leaves its own out.
   usePlaceOwnTalk(!!task)
-  const epic = useEpicPage(task && isEpicTask(task) ? task : null, byKey?.project?.key ?? taskKey.split('-')[0])
   const runs = (detail.taskRuns ?? null) as PageRun[] | null
-  const place = useTaskPlace(task ? { ...task, runCount: runCountOf(runs) } : null)
-  const taskProject = (byKey as { project?: { id: string; personalSpace?: boolean | null } } | undefined)?.project
-  const taskFiles = useTaskFileViewer(task?.id ?? '', taskKey, taskProject)
-  // Whether a shell's phone top bar is there to hold the actions; they are published below, once they are known.
-  const actionsInTopBar = usePhoneActions(null)
+  const place = useTaskPlace(task)
+  const files = useTaskFileViewer(task?.id ?? '', taskKey, project)
   const sprint = useTaskSprintName(task)
   // Someone else's run: whose it stays, and who was told of its request.
   const runPeople = useRunPeople(task)
   const steer = useTaskSteer({
-    taskId: task?.id ?? '', going: !!task && !isEpicTask(task) && task.runState === 'RUN_ACTIVE', agentName: task?.assignedAgent?.name ?? 'the agent',
+    taskId: task?.id ?? '', going: !!task && task.runState === 'RUN_ACTIVE', agentName: task?.assignedAgent?.name ?? 'the agent',
     startedBy: runPeople.startedBy, show: attention.show,
   })
-  const [deleting, setDeleting] = useState<'asked' | 'busy' | null>(null)
-  const [deleted, setDeleted] = useState(false)
   const nowRef = useRef<HTMLDivElement>(null)
   const tabsRef = useRef<HTMLDivElement>(null)
   const now = new Date()
+
+  const readAgain = () => { void refetchByKey(); void detail.refetchTask(); void planQuery.refetch() }
+  useLivePlan([byKey?.projectId, ...(plan?.subtasks ?? []).map(t => t.project.id)], readAgain)
 
   const liveCount = detail.liveComments.length
   const { refetchComments } = detail
@@ -155,185 +122,86 @@ export function TaskInToolView({ taskKey, focusWaiting, backLabel, onBack, onGon
     if (stopNotice?.kind === 'error') attention.show({ title: 'The task wasn’t stopped', text: stopNotice.text, retry: () => void handleStopTask() })
   }, [stopNotice]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const backToList = () => (onBack ? onBack() : navigate(tasksListPath(taskKey)))
-  if (read.failedWithoutData) return <div className="px-4 py-4">{read.nudge}{attention.dialog}</div>
-  if (deleted || (!!error && !readFailed) || (!isLoading && !byKey) || (byKey && task === null && !detail.taskLoading)) {
-    return (
-      <div>
-        {onBack && <TasksViewHeader back={backLabel ?? 'Tasks'} onBack={onBack} />}
-        <TaskGone onBack={backToList} />
-      </div>
-    )
-  }
-  // While it loads, the header keeps its place, so the page does not jump when the task arrives.
-  if (!task) {
-    return (
-      <div aria-busy="true">
-        <TaskHeader taskKey={taskKey} keyInTopBar={!onBack} loading />
-        <p className="px-6 py-4 text-small text-text-muted max-sm:px-3">Loading the task…</p>
-      </div>
-    )
-  }
-
   const change: TaskChange = (what, work) => {
     void work().then(() => detail.refetchTask(), (e: unknown) => attention.show({
       title: `${what} wasn’t changed`,
-      text: `${pressFailureWords(e, 'That did not work.')} Nothing was changed.`,
-      retry: () => change(what, work),
+      text: pressFailureAnd(e, 'That did not work.'),
+      ...tryAgain(e, () => change(what, work)),
     }))
   }
-  const latest = latestRun(runs)
-  const words = taskPageWords(task, { hasPendingApproval: !!pending, readOnly: !canChange, runs, now })
-  const button = headerButton(words, task)
-  const lostAccess = lostAccessRunNotice(task)
-  const project = (byKey as { project?: { id: string; key: string; name: string; personalSpace?: boolean; personalOwnerId?: string | null } }).project
-  const files = taskFiles
-  const embed = taskEmbed(byKey?.projectId, task.id, { key: taskKey, personalSpace: project?.personalSpace, personalOwnerId: project?.personalOwnerId, openers: files.openers })
-  const comments = detail.taskComments.filter(c => !isManifestApprovalComment(c.content))
+  const words = task ? taskPageWords(task, { hasPendingApproval: !!pending, readOnly: !!rights.whyNotWork, runs, now }) : null
+  const actions = useTaskPageActions({
+    task, taskKey, detail, place, rights, seesWork, words, runs, requestShown: !!pending, steer, change, show: attention.show, onGone,
+    comments: detail.taskComments.filter(c => !isManifestApprovalComment(c.content)).length, hasConversation: !!help?.hasConversation,
+    onReview: () => nowRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }),
+  })
+
+  const backRow = onBack && <TasksViewHeader back={backLabel ?? 'Tasks'} onBack={onBack} title={taskKey} />
+  if (read.failedWithoutData) return <div className="px-4 py-4">{read.nudge}{attention.dialog}</div>
+  if (actions?.deleted || (!!error && !readFailed) || (!isLoading && !byKey) || (byKey && task === null && !detail.taskLoading)) {
+    const toTasks = () => (onBack ? onBack() : navigate(tasksListPath(taskKey)))
+    return <div>{backRow}{actions?.deleted ? <TaskGone onBack={toTasks} /> : <><MilestoneOrGone taskKey={taskKey} onBack={toTasks} /><KeptWords /></>}</div>
+  }
+  if (!task || !project || !words || !actions) {
+    return <div aria-busy="true">{backRow}<p className="px-6 py-4 text-small text-text-muted max-sm:px-3">Loading the task…</p></div>
+  }
+
+  const embed = taskEmbed(byKey?.projectId, task.id, { key: taskKey, personalSpace: project.personalSpace, personalOwnerId: project.personalOwnerId, seesWork, openers: files.openers })
+  const here = { id: task.id, key: taskKey, title: task.title, type: task.type ?? null, project: { id: project.id, key: project.key, name: project.name } }
   const seeRuns = () => {
     setParams(p => { const q = new URLSearchParams(p); q.set('tab', 'runs'); q.delete('comment'); return q }, { replace: true })
     tabsRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
   }
-  const refresh = () => { void refetchPending(); void detail.refetchTask(); void detail.refetchRuns() }
-
-  const start = () => change('The task', async () => { await detail.handleStartTask(); void detail.refetchRuns() })
-  const stop = () => void detail.handleStopTask()
-
-  const remove = async () => {
-    setDeleting('busy')
-    try {
-      await deleteFn({ taskId: task.id })
-      setDeleting(null)
-      setDeleted(true)
-      onGone()
-    } catch (e) {
-      setDeleting('asked')
-      attention.show({ title: `${taskKey} wasn’t deleted`, text: `${pressFailureWords(e, 'That did not work.')} Nothing was changed.`, retry: () => void remove() })
-    }
-  }
-  const archive = () => change('The task', async () => { setDeleting(null); await archiveFn({ taskId: task.id }); onGone() })
-  const talkLabel = isEpicTask(task) ? 'Talk about this epic' : 'Talk about this task'
-  const menuItems = taskPageMenu(
-    { canChange, archived: !!task.archived, runAgain: words.kind === 'done' && !isEpicTask(task), first: !place.moveToTop, last: !place.moveToBottom },
-    {
-      moveToTop: () => change('The order', () => place.moveToTop?.() ?? Promise.resolve()),
-      moveToBottom: () => change('The order', () => place.moveToBottom?.() ?? Promise.resolve()),
-      copyLink: () => void copyText(`${window.location.origin}/tasks/${taskKey}`).then(ok => { if (ok) toast('Link copied'); else attention.show({ text: COPY_FAILED_WORDS }) }),
-      archive,
-      unarchive: () => change('The task', () => unarchiveFn({ taskId: task.id })),
-      runAgain: start,
-      askDelete: () => setDeleting('asked'),
-    },
-  )
-  // Below sm, where no top bar holds them, the header has no room for Talk: it is the first of ⋯.
-  const menu = [
-    ...(talk && !actionsInTopBar ? [{ label: talkLabel, onSelect: talk.open, disabledReason: talk.refusal ?? undefined, phoneOnly: true }] : []),
-    ...menuItems,
-  ]
-
-  // A Viewer sees the button greyed, with why; a task with no agent says to assign one first.
-  const viewer = !canChange ? whyNot : undefined
-  const actions: TaskPageActionsInput = {
-    isEpic: isEpicTask(task),
-    // A run that lost its access is not run again from here: Now says why.
-    button: lostAccess && button !== 'stop' ? null : button,
-    refusal: viewer ?? (!isEpicTask(task) && !task.assignedAgentId ? ASSIGN_AN_AGENT_FIRST : undefined),
-    stopRefusal: viewer,
-    busy: detail.actionBusy,
-    requestShown: !!pending,
-    talk: talk ? { label: talkLabel, open: talk.open, refusal: talk.refusal ?? undefined } : null,
-    steer: steer.open ? { button: steer.button, open: steer.open, boxOpen: steer.boxOpen } : null,
-    menu: menuItems,
-    on: {
-      runNow: start, runAt: () => setRunAtOpen(true), stop,
-      review: () => nowRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }),
-      addTask: () => navigate(epic.addHref),
-    },
-  }
-  const runWords = words.text
+  const onSettled = () => { void refetchPending(); void detail.refetchTask(); void detail.refetchRuns() }
   return (
     <>
-      <PublishPhoneActions actions={taskPhoneActions(actions)} />
+      <PublishPhoneActions actions={actions.phone} />
+      <CommentDraftsKept taskId={task.id} />
       {read.nudge && <div className="px-6 max-sm:px-3">{read.nudge}</div>}
       <TaskInTool
-        onBack={onBack} backLabel={backLabel}
-        header={
-          <TaskHeader
-            taskKey={taskKey}
-            keyInTopBar={!onBack}
-            actionsInTopBar={actionsInTopBar}
-            type={place.type ? {
-              name: place.type.name, icon: place.type.icon, choices: place.typeChoices,
-              onChoose: canChange ? id => change('The type', () => place.setType(id)) : undefined,
-            } : null}
-            column={place.column ? {
-              name: place.column.name, choices: place.columnChoices,
-              onChoose: canChange ? id => change('The column', () => place.setColumn(id)) : undefined,
-            } : null}
-            agent={!isEpicTask(task) && task.assignedAgent ? { name: task.assignedAgent.name, state: task.executionState, words: runWords } : null}
-            note={isEpicTask(task) ? 'never run' : undefined}
-            talk={<TaskThreadSection taskId={task.id} taskKey={taskKey} label={isEpicTask(task) ? 'Talk about this epic' : undefined} />}
-            primary={taskPrimary(actions)}
-            menu={<OverflowMenu items={menu} />}
-          />
-        }
-        title={<TaskTitleRow taskId={task.id} title={task.title} readOnly={!canChange} onSave={detail.handleSaveTitle} />}
-        description={
-          <div className="space-y-6">
-            <TaskDescriptionField value={task.description ?? ''} readOnly={!canChange} embed={embed} onSave={detail.handleSaveDescription} help={help} />
-          </div>
-        }
+        onBack={onBack} backLabel={backLabel} headerTitle={taskKey}
+        actions={actions.panel}
+        title={(
+          <>
+            <TaskTitleRow taskId={task.id} title={task.title} readOnly={!!rights.whyNotPlan} onSave={detail.handleSaveTitle} />
+            <TaskMarks type={task.type} taskKey={taskKey} atRisk={plan?.atRisk} />
+          </>
+        )}
+        description={<TaskDescriptionField value={task.description ?? ''} readOnly={!!rights.whyNotPlan} embed={embed} onSave={detail.handleSaveDescription} help={help} />}
         now={
-          <div ref={nowRef} className="scroll-mt-14">
-            {steer.box}
-            {isEpicTask(task) ? <EpicPage.Progress epic={epic} now={now} /> : (
-              <NowOrAsks task={task} now={<TaskNow
-                kind={nowKind(words, task, latest)} words={words} latest={latest} result={task.result}
-                agentName={task.assignedAgent?.name ?? null} now={now} readOnly={!canChange} busy={detail.actionBusy} startedBy={runPeople.startedBy}
-                waitText={heldTaskNotice(task) ?? runWaitText(task.runWait)}
-                noRetryReason={lostAccess}
-                approval={
-                  <TaskWaiting
-                    session={session ? { id: session.id, agentName: task.assignedAgent?.name ?? 'Agent', runCount: runCountOf(runs) } : null}
-                    pending={pending} onOpenSession={onOpenSession} onSettled={refresh} readOnly={!canChange} runPerson={runPeople.notified}
-                  />
-                }
-                onDismiss={() => change('The run', () => detail.handleDismissRun())}
-                onSeeRun={seeRuns}
-                renderMarkdown={text => <TaskResultMarkdown content={text} className="text-reading" embed={embed} loc={files.working.loc} />}
-              />} asks={
-                <TaskAgentAsks taskId={task.id} projectKey={project?.key ?? taskKey.split('-')[0]} version={`${task.runState}|${task.runStateReason ?? ''}`} waiting={waitsForAnswer(task)} onChanged={refresh}
-                  agentName={task.assignedAgent?.name ?? 'The agent'} onStopWaiting={canChange ? () => detail.handleDismissRun() : undefined} />
-              } />
+          <>
+            {/* A message half written outlasts the run, and the right to see it. */}
+            {!seesWork && steer.box}
+            {/* With nothing to say it takes no room. What its runs asked other agents is read apart, so it is asked for always. */}
+            {seesWork && (
+              <div ref={nowRef} className="scroll-mt-14 [&:not(:has(>:not(:empty)))]:hidden">
+                {steer.box}
+                <TaskNowSection
+                  task={task} projectKey={project.key} detail={detail} words={words} latest={latestRun(runs)} runs={runs} pending={pending} reworded={shown?.reworded}
+                  readOnly={!!rights.whyNotWork} people={runPeople} embed={embed} files={files.working} now={now} change={change}
+                  onOpenSession={onOpenSession} onSettled={onSettled} onSeeRun={seeRuns}
+                />
+              </div>
             )}
-          </div>
+            {planRead.nudge}
+            {plan && <Subtasks task={here} read={plan} change={change} mayAdd={rights.known && !rights.whyNotPlan} />}
+          </>
         }
         tabs={
           <div ref={tabsRef} className="scroll-mt-14">
-            <TaskRecordTabs
-              task={{ ...task, key: taskKey, projectId: byKey?.projectId }} canChange={canChange} embed={embed} files={files.working}
-              tasks={isEpicTask(task) ? { count: epic.tasks.length, content: <EpicTasks epicId={task.id} projectId={task.projectId} now={now} /> } : undefined}
-            />
+            <TaskRecordTabs task={{ ...here, runState: task.runState, assignedAgent: task.assignedAgent }} rights={rights} embed={embed} files={seesWork ? files.working : undefined} seesWork={seesWork} />
           </div>
         }
         details={
           <TaskFactsPanel
-            detail={detail} place={place} change={change} canChange={canChange}
-            onRunAt={isEpicTask(task) ? undefined : () => setRunAtOpen(true)}
+            detail={detail} place={place} change={change} rights={rights} seesWork={seesWork} project={project} plan={plan}
+            createdBy={shown?.createdBy} onRunAt={actions.openRunAt}
           />
         }
-        detailsSummary={taskDetailsSummary(task, sprint, now)}
+        detailsSummary={taskDetailsSummary(task, place.column?.name ?? null, sprint, now)}
+        detailsNote={rights.known && <RoleLine project={project} comments={!rights.whyNotComment} />}
       />
-      <TaskRunAtDialog
-        open={runAtOpen} at={task.scheduleAt} onClose={() => setRunAtOpen(false)}
-        onSave={at => change('The start time', () => runAtFn({ taskId: task.id, at }))}
-        onClear={() => change('The start time', () => clearRunAtFn({ taskId: task.id }))}
-      />
-      <TaskDeleteDialog
-        open={deleting !== null} busy={deleting === 'busy'} taskKey={taskKey} title={task.title}
-        comments={comments.length} runs={runCountOf(runs)} conversation={!!help?.hasConversation}
-        onCancel={() => setDeleting(null)} onArchive={archive} onDelete={() => void remove()}
-      />
+      {actions.dialogs}
       {attention.dialog}
     </>
   )

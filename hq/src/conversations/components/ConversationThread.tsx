@@ -173,7 +173,7 @@ export function ConversationThread({ conversationId, listPath, agentsById, onSee
     placePath: listPath,
     people: view.people,
     agentsById: writersById(agentsById, view),
-    saveToTask: view.taskId && view.canSpeak ? saveToTask(view.taskId, push, clear) : undefined,
+    saveToTask: view.taskId && view.canSpeak ? saveToTask(view.taskId, push, clear, navigate) : undefined,
   }
   const tools = (
     <ConversationHeaderTools

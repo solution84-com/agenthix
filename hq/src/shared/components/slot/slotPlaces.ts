@@ -1,5 +1,6 @@
 import type { PlaceNav } from '../../layouts/placeNavTypes'
 import type { SlotPlace } from './slotState'
+import { ROADMAP_HREF } from '../../../projects/planning/paths'
 
 /**
  * A place with a panel, as the slot and the rail find it (P1, P2): what it is, which rail item it belongs to and which
@@ -34,6 +35,8 @@ export const SLOT_PLACES: SlotPlaceDef[] = [
     owns: (p, nav) => nav?.kind === 'space' || nav?.kind === 'spaceGroup' || within(p, '/space') || within(p, '/spaces'),
   },
   { id: 'projects', railTo: '/projects', fromRail: true, owns: (p) => within(p, '/projects') },
+  // A project's own Roadmap and a milestone's page are their project's.
+  { id: 'roadmap', railTo: ROADMAP_HREF, fromRail: true, owns: (p) => p === ROADMAP_HREF },
   // The list places own their landing page only (L12): a board, task or routine opened from a project's own
   // menu is that project's, and keeps the panel the person chose.
   ...LIST_PLACES.map(([id, railTo]): SlotPlaceDef => ({ id, railTo, fromRail: true, owns: (p) => p === railTo })),

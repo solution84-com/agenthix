@@ -18,8 +18,8 @@ export type PersonData = {
 
 /** The organisation's roles (adr-0102). */
 export type OrgRoleData = 'ADMIN' | 'MEMBER'
-/** A project's roles (adr-0102): a Viewer reads it and changes nothing. */
-export type ProjectRoleData = 'ADMIN' | 'MEMBER' | 'VIEWER'
+/** A project's roles (adr-0102, adr-0231), each adding to the one before: Viewer, Planner, Member, Admin. */
+export type ProjectRoleData = 'ADMIN' | 'MEMBER' | 'PLANNER' | 'VIEWER'
 type When = string | Date
 
 export type PersonNowData = {
@@ -60,32 +60,18 @@ export type OpenTasksChoice = { kind: 'person'; userId: string } | { kind: 'wait
 
 export type AgentFaceData = { id: string; name: string; handle: string; role: string | null; avatarUrl: string | null }
 
+/** What a project is and who is in it: beside how it is going, on its Overview. */
 export type ProjectPreviewData = {
   project: {
     id: string
     key: string
     name: string
     description: string | null
-    accessLevel: 'OPEN' | 'PRIVATE' | 'SPACE'
-    startedAt: When
-    product: { id: string; name: string; slug: string } | null
-    site: { id: string; label: string } | null
     lead: PersonData | null
     defaultAgentId: string | null
-    /** When it was closed: no one joins it until its admins reopen it. */
-    closedAt?: When | null
   }
-  isMember: boolean
-  canJoin: boolean
   people: PersonData[]
   agents: AgentFaceData[]
-  /** Counts only: what anyone who may see the project is shown of its work. */
-  taskCount: number
-  openTaskCount: number
-  runningCount: number
-  doneCount: number
-  boardCount: number
-  lastRunAt: When | null
 }
 
 export type PersonCardData = {

@@ -94,14 +94,20 @@ describe('keep, reopen and the archived list @SC-974 @SC-2266', () => {
     await expect(reopenConversation({ conversationId: c.id }, ctx(personId))).rejects.toMatchObject({ statusCode: 409 })
   })
 
-  it("lets a Viewer of the project read a task's thread but neither keep it nor reopen it", async () => {
+  it("keeps or reopens a task's thread for who may speak in it: not its project's Viewer, to whom it isn't there, nor a member once the project is closed", async () => {
     const viewer = await createUserWithRole('MEMBER')
     await joinProjectAs(projectId, viewer.id, 'VIEWER')
     const task = await createTestTask({ data: { title: 'Fix it', projectId, number: 1, onBehalfOfUserId: personId, assignedAgentId: agentId } as never })
     const thread = await conversation({ home: 'TASK', taskId: task.id, status: 'ARCHIVED', archivedAt: ago(1) })
 
-    await expect(setConversationKeep({ conversationId: thread.id, keep: true }, ctx(viewer.id))).rejects.toMatchObject({ statusCode: 409 })
-    await expect(reopenConversation({ conversationId: thread.id }, ctx(viewer.id))).rejects.toMatchObject({ statusCode: 409 })
+    const refusedTo = async (who: string, statusCode: number) => {
+      await expect(setConversationKeep({ conversationId: thread.id, keep: true }, ctx(who))).rejects.toMatchObject({ statusCode })
+      await expect(reopenConversation({ conversationId: thread.id }, ctx(who))).rejects.toMatchObject({ statusCode })
+    }
+    await refusedTo(viewer.id, 404)
+    await prisma.project.update({ where: { id: projectId }, data: { closedAt: new Date() } })
+    await refusedTo(personId, 409)
+    await prisma.project.update({ where: { id: projectId }, data: { closedAt: null } })
     expect(await statusOf(thread.id)).toBe('ARCHIVED')
 
     await reopenConversation({ conversationId: thread.id }, ctx(personId))

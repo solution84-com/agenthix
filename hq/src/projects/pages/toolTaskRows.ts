@@ -11,7 +11,8 @@ export interface TaskRowData {
   /** Its task state (always sent by this hq). */
   state?: string
   priority: string
-  runState: string
+  /** Null to someone who doesn't see the project's work. */
+  runState: string | null
   runStateReason: string | null
   assignedAgentId: string | null
   assignedAgent: { id: string; name: string; handle: string | null } | null
@@ -25,6 +26,9 @@ export interface TaskRowData {
   createdAt: string | Date
   project?: { id: string; key: string; name: string } | null
 }
+
+/** What a list that draws a run reads where the reader isn't told of one: nothing to draw, nothing that needs them. */
+const NO_RUN = 'RUN_NONE'
 
 const iso = (v: When): string | null => (v ? new Date(v).toISOString() : null)
 
@@ -43,7 +47,7 @@ export function toToolTask(row: TaskRowData, project: { id: string; key: string;
     title: row.title,
     priority: (row.priority as ToolTask['priority']),
     state: row.state ?? 'BACKLOG',
-    runState: row.runState,
+    runState: row.runState ?? NO_RUN,
     runStateReason: row.runStateReason,
     agent: row.assignedAgent ? { id: row.assignedAgent.id, name: row.assignedAgent.name, handle: row.assignedAgent.handle ?? '' } : null,
     columnLabel: row.typeColumn?.name ?? null,
@@ -59,5 +63,5 @@ export function toToolTask(row: TaskRowData, project: { id: string; key: string;
 
 /** How many of these rows need the person: the navigation's count, from the same rule as the lists' group. */
 export function needsYouCount(rows: Pick<TaskRowData, 'state' | 'runState' | 'runStateReason' | 'assignedAgentId'>[]): number {
-  return rows.filter(r => needsPerson({ state: r.state, runState: r.runState, waitsForAgent: waitsForAgent(r) })).length
+  return rows.filter(r => needsPerson({ state: r.state, runState: r.runState ?? NO_RUN, waitsForAgent: waitsForAgent(r) })).length
 }

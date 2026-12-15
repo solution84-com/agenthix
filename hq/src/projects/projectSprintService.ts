@@ -33,11 +33,10 @@ export type SprintRow = Prisma.SprintGetPayload<{ select: typeof SPRINT_SELECT }
 export const SPRINT_FINISHED = 'That sprint is finished: its record is kept as it was. Nothing was changed.'
 export const SPRINTS_ALREADY_STARTED = 'This project has sprints already: plan the next one instead. Nothing was changed.'
 export const NO_SPRINTS = 'This project has no sprints yet: start them first. Nothing was changed.'
-export const EPIC_NOT_IN_SPRINT = 'An epic is not planned into a sprint: plan its tasks instead. Nothing was changed.'
 export const ONLY_CURRENT_FINISHES = 'Only the current sprint can be finished; finish the ones before it first. Nothing was changed.'
 export const SAY_WHERE_UNFINISHED = 'Say where the tasks not done go: "next" (the next sprint) or "none" (no sprint). Nothing was changed.'
 
-const NOT_FOUND = 'Sprint not found'
+export const SPRINT_NOT_FOUND = 'Sprint not found'
 
 async function lockSeries(tx: Tx, projectId: string): Promise<void> {
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('sprint-series'), hashtext(${projectId}))`
@@ -49,7 +48,7 @@ export function seriesOf(db: Tx | typeof prisma, projectId: string): Promise<Spr
 
 export async function sprintOf(sprintId: string): Promise<SprintRow & { projectId: string }> {
   const s = await prisma.sprint.findUnique({ where: { id: sprintId }, select: SPRINT_SELECT })
-  if (!s) throw new HttpError(404, NOT_FOUND)
+  if (!s) throw new HttpError(404, SPRINT_NOT_FOUND)
   return s
 }
 
@@ -145,13 +144,12 @@ export async function planIntoSprint(sprintId: string, taskIds: string[], place:
     if (!fresh || fresh.finishedAt) throw new HttpError(409, SPRINT_FINISHED)
     const found = await tx.task.findMany({
       where: { id: { in: ids } },
-      select: { id: true, projectId: true, archived: true, state: true, sprintId: true, type: { select: { kind: true } } },
+      select: { id: true, projectId: true, archived: true, state: true, sprintId: true },
     })
     if (found.length !== ids.length || found.some(t => t.projectId !== sprint.projectId)) {
       throw new HttpError(400, "Every task planned into a sprint is one of the sprint's project's. Nothing was changed.")
     }
     if (found.some(t => t.archived)) throw new HttpError(400, 'An archived task is not planned: bring it back first. Nothing was changed.')
-    if (found.some(t => t.type?.kind === 'EPIC')) throw new HttpError(400, EPIC_NOT_IN_SPRINT)
     const leaving = await tx.sprint.findMany({ where: { id: { in: found.map(t => t.sprintId).filter((s): s is string => !!s) }, finishedAt: { not: null } }, select: { id: true } })
     if (leaving.length > 0) throw new HttpError(409, 'A task in a finished sprint stays in its record. Nothing was changed.')
     await tx.task.updateMany({ where: { id: { in: ids } }, data: { sprintId } })

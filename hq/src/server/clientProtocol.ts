@@ -1,7 +1,7 @@
 /**
  * The client protocol on hq's side (core's `client` entry): every HTTP request Wasp's router serves — its
  * operations, its auth routes and hq's APIs — and every socket.io handshake reads the version the app states, and
- * refuses it under the rule every connection follows. Two or more majors apart, or a version hq cannot read, is a 426
+ * refuses it under the rule every connection follows. Another major, or a version hq cannot read, is a 426
  * with `ClientProtocolRefusal` over HTTP, and `ClientSocketRefusal` on the socket. **No version is served**: a
  * browser, hq's own pages, an app from before the client protocol. Sites, host services and Cloud never state one,
  * so their routes stay on their own protocols.

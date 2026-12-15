@@ -14,13 +14,14 @@ import { withExecutionState } from './executionState'
 import { prisma } from 'wasp/server'
 import { notifyBoardsOfTasks } from './boardNotify'
 import { notBeforeItsTime } from './notBeforeItsTime'
+import { WAITING_START } from './taskQueueing'
 
 export { notBeforeItsTime }
 
-/** Withdraws a run waiting in its agent's line. Returns whether there was one. */
+/** Withdraws a run waiting in its agent's line, or held there for a member to read its task. Returns whether there was one. */
 export async function withdrawPendingRun(taskId: string): Promise<boolean> {
   const { count } = await prisma.task.updateMany({
-    where: { id: taskId, runState: 'RUN_QUEUED' },
+    where: { id: taskId, ...WAITING_START },
     data: { ...withExecutionState({ runState: 'RUN_NONE', runStateReason: null }), runStartedBy: null },
   })
   if (count === 1) await notifyBoardsOfTasks([taskId])

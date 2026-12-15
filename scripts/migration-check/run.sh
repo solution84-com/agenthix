@@ -7,7 +7,8 @@
 #   2. puts rows in it (seed-<app>.sql) and counts every table's rows (counts.sql);
 #   3. applies this working tree's migrations on top, as an upgrade does;
 #   4. counts again: no table may have lost a row or gone, and every seeded row must still be there
-#      (scripts/migration-check/compare.mjs). The one exception is a table that a new migration of the app drops in a
+#      (scripts/migration-check/compare.mjs), and each seeded value a migration renames or moves is where it belongs
+#      (values-<app>.sql, where there is one). The one exception is a table that a new migration of the app drops in a
 #      commit marked breaking, as narrowing.mjs reads the commits: it may be gone, and the run names it.
 # Before any of it, a new migration that drops a table or a column, changes a column's type, or makes one required
 # with no default or backfill fails the check unless the commit that made it is marked breaking
@@ -103,6 +104,11 @@ for app in hq site; do
     || fail "$app's migrations lost rows:
 ${lost:-the comparison did not run}"
   [ ! -s "$WORK/$app-accepted.txt" ] || cat "$WORK/$app-accepted.txt"
+  if [ -f "$HERE/values-$app.sql" ]; then
+    wrong="$(psql "$database" -t -A <"$HERE/values-$app.sql")" || fail "$app's values could not be read (values-$app.sql)."
+    [ -z "$wrong" ] || fail "$app's migrations did not carry a value:
+$wrong"
+  fi
   echo "Every row is still there ($(grep -c . "$WORK/$app-before.txt") counts compared)."
 done
 [ "$CHECKED" -gt 0 ] || say 'The migration check passed: every app was skipped, see above'

@@ -100,7 +100,7 @@ export async function checkSiteUpgrade(
   const presented = headerOf(req, SITE_PROTOCOL_VERSION_HEADER.toLowerCase())
   const compatibility = checkProtocolCompatibility(SITE_PROTOCOL_VERSION, presented)
   if (!compatibility.ok) {
-    // Majors two or more apart, or a version that cannot be read: refused, whichever side is behind. The site keeps
+    // Another major, or a version that cannot be read: refused, whichever side is behind. The site keeps
     // its registration and its credential, and is refused until one side upgrades. The 426 states hq's own version,
     // so the site applies the same rule and says which side that is.
     if (!toldRefused.has(`${siteId} ${presented}`)) {
@@ -112,8 +112,6 @@ export async function checkSiteUpgrade(
     refuseUpgrade(socket, 426, 'Upgrade Required', { [SITE_PROTOCOL_VERSION_HEADER]: SITE_PROTOCOL_VERSION })
     return null
   }
-  // A site one major behind is served through the code kept for its major. At the first major there is none, so it
-  // is accepted as it is; that code, and the test that runs it, start here at the first major change.
 
   void deps.recordProtocolVersion(siteId, presented).catch(err =>
     logger.error(`could not record the protocol version for ${siteId}:`, err))

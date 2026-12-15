@@ -51,9 +51,9 @@ const inProject = (personId: string | null, over = {}): CallerContext =>
 describe("a turn in a project's conversation @SC-950", () => {
   it('reads and changes the project as its Member', async () => {
     await expect(callOperation('get_task_details', inProject(member.id), { taskId: task.id })).resolves.toMatchObject({ taskId: task.id })
-    await expect(callOperation('add_comment', inProject(member.id), { taskId: task.id, content: 'hi', runId: 'run-x' })).resolves.toMatchObject({ success: true })
-    // The comment is the agent's, and names no run: a turn is none.
-    expect(await prisma.taskComment.findFirst({ where: { taskId: task.id } })).toMatchObject({ authorType: 'AGENT', agentId: 'agent-1', runId: null })
+    await expect(callOperation('add_comment', inProject(member.id), { taskId: task.id, content: 'hi', runId: 'run-x', agentId: 'another' })).resolves.toMatchObject({ success: true })
+    // The agent's, for the person it answers, open to whoever sees the task; it names no run: a turn is none.
+    expect(await prisma.taskComment.findFirst({ where: { taskId: task.id } })).toMatchObject({ authorType: 'AGENT', agentId: 'agent-1', userId: member.id, open: true, runId: null })
   })
 
   it("makes a task on its person's behalf, which waits for a person to start it", async () => {
@@ -63,8 +63,8 @@ describe("a turn in a project's conversation @SC-950", () => {
     expect(await prisma.task.findUnique({ where: { id: made.taskId } })).toMatchObject({ onBehalfOfUserId: member.id, runState: 'RUN_NONE', state: 'BACKLOG' })
   })
 
-  it("on its Viewer's behalf reads and changes nothing", async () => {
-    await expect(callOperation('get_task_details', inProject(viewer.id), { taskId: task.id })).resolves.toBeDefined()
+  it("on its Viewer's behalf neither reads nor changes it", async () => {
+    await expectForbidden(callOperation('get_task_details', inProject(viewer.id), { taskId: task.id }))
     await expectForbidden(callOperation('archive_task', inProject(viewer.id), { taskId: task.id }))
     await expectForbidden(callOperation('add_comment', inProject(viewer.id), { taskId: task.id, content: 'hi' }))
     expect(await prisma.taskComment.count()).toBe(0)

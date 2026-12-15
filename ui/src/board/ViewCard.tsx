@@ -1,18 +1,16 @@
 import { AgentAvatar } from '../sessions/SessionComponents'
 import { RunAvatar } from '../tasks/RunAvatar'
-import { TaskTypeMark } from '../tasks/TaskTypeMark'
-import { PriorityDot } from '../tasks/TasksToolParts'
+import { TaskTypePill } from '../tasks/TaskTypePill'
 import { ProgressRing } from '../tasks/TaskMarks'
 import { BoardMenu, type BoardMenuItem } from './CardMenu'
 import type { ViewCardData } from './types'
 import { CARD_CLICKABLE, FOCUS_RING } from '../primitives/controlStyles'
 
-/** The card's one small muted line: the priority dot, the type's icon (on a board that spans types), and the key. */
+/** The card's one small muted line: the type as a word (on a board that spans types) and the key. Its order on the board says what comes first. */
 export function CardKeyLine({ card, showType }: { card: ViewCardData; showType: boolean }) {
   return (
     <span className="flex items-center whitespace-nowrap text-micro leading-4 text-text-muted">
-      <PriorityDot priority={card.priority} className="mr-2" />
-      {showType && card.type && <span className="mr-1.5 inline-flex"><TaskTypeMark type={card.type} size={13} /></span>}
+      {showType && card.type && <span className="mr-2 inline-flex min-w-0"><TaskTypePill name={card.type.name} kind={card.type.kind} /></span>}
       <span className="font-mono">{card.key}</span>
     </span>
   )
@@ -32,7 +30,7 @@ export function CardAssignee({ card }: { card: ViewCardData }) {
  * A task on a board (board cards layout C): the key line, then the title across the full width, two lines at most. The
  * bottom row is there only when the task has an assignee: the avatar at the left and the ⋯ at the right, shown on hover
  * and keyboard focus; with no assignee the ⋯ sits over the card's top right corner. No type-and-column words and no
- * buttons on a card. An epic shows its progress, and never an agent's ring.
+ * buttons on a card. One with subtasks shows how many are done.
  */
 export function ViewCard({ card, showType, onOpen, menu, lifted = false }: {
   card: ViewCardData
@@ -55,9 +53,9 @@ export function ViewCard({ card, showType, onOpen, menu, lifted = false }: {
       >
         <CardKeyLine card={card} showType={showType} />
         <span title={card.title} className="line-clamp-2 text-body leading-[19px] text-text-primary">{card.title}</span>
-        {card.epicProgress && (
+        {card.progress && (
           <span className="flex items-center text-micro leading-4 text-text-secondary">
-            <ProgressRing done={card.epicProgress.done} total={card.epicProgress.total} />
+            <ProgressRing done={card.progress.done} total={card.progress.total} />
           </span>
         )}
       </button>

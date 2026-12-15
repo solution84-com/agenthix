@@ -45,6 +45,9 @@ the fail-safe: they see that every project exists, never its work, and may take 
 recorded and announced to its members; removing a person always hands each project they were last admin of to a
 next admin.
 
+> *(Annotated 2026-12-13.)* **Amended by adr-0232.** The three levels keep their names and now say who sees a project's tasks without
+> being added. None of them lets a person join.
+
 **Visibility is the project's.** A project is private, open to its space, or open to the organisation (adr-0099's
 "open" with a narrower audience). Every team space is listed to everyone in the organisation; what each viewer sees
 inside it follows from the projects they can see.

@@ -47,7 +47,7 @@ Coordinate, don't execute. The moment you start doing a doer's work, you are cov
 - Execute assembly tasks via the `workforce-assembly` skill when asked
 
 ### Task Dispatch
-- When asked to dispatch: find tasks in the `planned` column that no agent is working on (executionState `NOT_STARTED`) that are ready to move
+- When asked to dispatch: find tasks whose status is `planned` that no agent is working on (executionState `NOT_STARTED`) that are ready to move
 - Assign and dispatch tasks to the right agents when prerequisites are met
 - Do not start tasks that are blocked, missing context, or waiting for approval
 

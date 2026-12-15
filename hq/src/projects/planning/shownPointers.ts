@@ -1,0 +1,33 @@
+/**
+ * What tasks point to, as one reader is shown it (access.md A14): each one's parent, and what it is due for, which is its
+ * own milestone or its nearest ancestor's (records.md RM2). Read once for all the rows of an answer, then handed to what
+ * builds each (`taskWire.ts`), so a task's fields can't be built without saying who they are for.
+ */
+import type { TaskMilestonePointer } from '@agenthix/core'
+import { readPlanAbove } from './planRead'
+import { milestonePointers, parentsOf, type ParentPointers } from './pointers'
+import { milestoneOf } from './progress'
+
+/** `milestoneId`: its own alone, and only where they can open it. */
+export type MilestoneShown = { milestone: TaskMilestonePointer | null; milestoneId: string | null }
+export type ShownPointers = { parents: ParentPointers; milestones: ReadonlyMap<string, MilestoneShown> }
+
+export async function milestonesShown(taskIds: readonly string[], readerId: string): Promise<ReadonlyMap<string, MilestoneShown>> {
+  if (taskIds.length === 0) return new Map()
+  const plan = await readPlanAbove(taskIds)
+  const pointers = await milestonePointers(plan.milestones.keys(), readerId)
+  return new Map(taskIds.map((id) => {
+    const due = milestoneOf(plan, id)
+    const milestone = due ? pointers.get(due.milestone.id) ?? null : null
+    return [id, { milestone, milestoneId: due?.holder.id === id ? milestone?.id ?? null : null }]
+  }))
+}
+
+export async function shownPointers(rows: ReadonlyArray<{ id: string; parentId: string | null }>, readerId: string): Promise<ShownPointers> {
+  const [parents, milestones] = await Promise.all([parentsOf(rows, readerId), milestonesShown(rows.map(r => r.id), readerId)])
+  return { parents, milestones }
+}
+
+const NOT_SAID: MilestoneShown = { milestone: null, milestoneId: null }
+/** A task's milestone as it is shown; one nobody asked for is never told by its id alone. */
+export const milestoneShown = (taskId: string, shown: ShownPointers): MilestoneShown => shown.milestones.get(taskId) ?? NOT_SAID

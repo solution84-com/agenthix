@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/** A project Viewer on a task's page: who can okay a waiting run, and the comment box and Reply greyed with why. */
+/** A project Viewer on a task's page: who can okay a waiting run. */
 import React from 'react'
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, cleanup } from '@testing-library/react'
@@ -11,9 +11,9 @@ vi.mock('../../../../../ui/node_modules/lucide-react/dist/esm/lucide-react.mjs',
 vi.mock('../../../../../ui/node_modules/lucide-react/dist/cjs/lucide-react.js', async () => await import('lucide-react'))
 vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
 
-import { CommentsSection, TaskRunsTimeline } from '@agenthix/ui/tasks'
-import { VIEWER_CANNOT_WORK } from '../../../shared/hooks/useMayWork'
-import { VIEWER_WAITING_LINE } from '../useTaskRuns'
+import { TaskRunsTimeline } from '@agenthix/ui/tasks'
+import { CLOSED_WAITING_FOR, CLOSED_WAITING_LINE, VIEWER_WAITING_FOR, VIEWER_WAITING_LINE, waitingWords } from '../useTaskRuns'
+import { CLOSED_CANNOT_WORK, VIEWER_CANNOT_WORK } from '../../../shared/hooks/useMayWork'
 
 afterEach(cleanup)
 
@@ -41,30 +41,13 @@ describe("a Viewer on a task's Runs tab", () => {
   })
 })
 
-describe("a Viewer on a task's Comments tab", () => {
-  const comments = [{ id: 'a', content: 'Keep it short.', createdAt: at(1), authorType: 'USER', userName: 'Sam Okafor' }]
-
-  it('sees the comment box and Reply greyed, with why on each', () => {
-    render(
-      <CommentsSection
-        heading={false} comments={comments} commentDraft="" setCommentDraft={vi.fn()} commentBusy={false}
-        cannotCommentReason={VIEWER_CANNOT_WORK} renderMarkdown={t => <p>{t}</p>}
-      />,
-    )
-    const box = screen.getByRole('textbox', { name: 'Add a comment' }) as HTMLTextAreaElement
-    expect(box.disabled).toBe(true)
-    const comment = screen.getByRole('button', { name: 'Comment' }) as HTMLButtonElement
-    expect(comment.disabled).toBe(true)
-    expect(comment.title).toBe(VIEWER_CANNOT_WORK)
-    expect(box.closest('[title]')?.getAttribute('title')).toBe(VIEWER_CANNOT_WORK)
-    const reply = screen.getByRole('button', { name: 'Reply' }) as HTMLButtonElement
-    expect(reply.disabled).toBe(true)
-    expect(reply.closest('[title]')?.getAttribute('title')).toBe(VIEWER_CANNOT_WORK)
+describe('what a waiting run says, by why the person may not answer it @T5b @SC-2492', () => {
+  it('in a closed project, that it is closed, not who could answer', () => {
+    expect(waitingWords(CLOSED_CANNOT_WORK)).toEqual({ line: CLOSED_WAITING_LINE, waitingFor: CLOSED_WAITING_FOR })
+    expect(CLOSED_WAITING_LINE).not.toMatch(/Member or Admin/)
   })
-
-  it('shows no box at all where no reason is given and no comment may be added', () => {
-    render(<CommentsSection heading={false} comments={comments} commentDraft="" setCommentDraft={vi.fn()} commentBusy={false} />)
-    expect(screen.queryByRole('textbox')).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Reply' })).toBeNull()
+  it('to someone without the role, who can answer; to who may, nothing', () => {
+    expect(waitingWords(VIEWER_CANNOT_WORK)).toEqual({ line: VIEWER_WAITING_LINE, waitingFor: VIEWER_WAITING_FOR })
+    expect(waitingWords(undefined)).toBeNull()
   })
 })

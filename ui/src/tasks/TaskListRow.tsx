@@ -1,10 +1,9 @@
-import { useRef, type CSSProperties, type ReactNode } from 'react'
+import { useRef, type CSSProperties } from 'react'
 import { Check, Folder, GripVertical } from 'lucide-react'
 import { FOCUS_RING } from '../primitives/controlStyles'
 import { ProgressRing } from './TaskMarks'
-import { TaskTypeMark } from './TaskTypeMark'
-import { AgentMark, ColumnChip, DueMark, EpicFact, PriorityMark, TaskSprintTag } from './TaskListCells'
-import { rowLine } from './taskListWords'
+import { TaskTypePill } from './TaskTypePill'
+import { AgentMark, ColumnChip, DueMark, ParentCell, ParentFact, PriorityMark, TaskSprintTag } from './TaskListCells'
 import { fieldIdOf } from './taskListColumns'
 import type { TaskListColumn, TaskListKind, TaskListRow as Row } from './taskListTypes'
 
@@ -31,26 +30,25 @@ export interface TaskListRowProps {
   onOpen: (row: Row) => void
   /** A click on a ringed avatar: the run. */
   onOpenRun?: (row: Row) => void
-  /** Listed under its epic (the epic's page): the epic is not repeated on the line. */
-  underEpic?: boolean
-  /** Planning epics: an epic's line counts its tasks by state. */
-  byState?: boolean
+  /** Opens its parent, from the Parent column. */
+  onOpenParent?: (key: string) => void
   selection?: RowSelection
   /** Dragged to change the rank (sorted by Rank, for someone who may): the handle and the drop target's props. */
   drag?: { handle: Record<string, unknown>; setRowRef: (el: HTMLElement | null) => void; setHandleRef: (el: HTMLElement | null) => void; style?: CSSProperties; over: boolean }
 }
 
-function Cell({ column, row, now, onOpenRun }: { column: TaskListColumn; row: Row; now: Date; onOpenRun?: (row: Row) => void }) {
+function Cell({ column, row, now, onOpenRun, onOpenParent }: { column: TaskListColumn; row: Row; now: Date } & Pick<TaskListRowProps, 'onOpenRun' | 'onOpenParent'>) {
   const fieldId = fieldIdOf(column)
   if (fieldId) {
     const value = row.fields[fieldId]
     return <span title={value?.name} className={`block truncate text-small ${value ? 'text-text-secondary' : 'text-text-muted'}`}>{value?.name ?? '—'}</span>
   }
   switch (column) {
-    case 'column': return <div className="min-w-0"><ColumnChip name={row.column.name} /></div>
+    case 'column': return <div className="flex min-w-0"><ColumnChip name={row.column.name} /></div>
+    case 'parent': return <ParentCell parent={row.parent} onOpen={onOpenParent} />
     case 'agent': return <AgentMark row={row} withName onOpenRun={onOpenRun} />
     case 'due': return <DueMark row={row} now={now} dash />
-    case 'sprint': return row.sprint ? <div className="min-w-0"><TaskSprintTag name={row.sprint.name} /></div> : <span className="text-small text-text-muted">—</span>
+    case 'sprint': return row.sprint ? <div className="flex min-w-0"><TaskSprintTag name={row.sprint.name} /></div> : <span className="text-small text-text-muted">—</span>
     case 'priority': return <div><PriorityMark priority={row.priority} /></div>
     default: return null
   }
@@ -70,9 +68,30 @@ function TickBox({ selection, label }: { selection: RowSelection; label: string 
 }
 
 /**
- * One task on a list (T2): its type's mark and title, then under it the priority, epic and sprint and the quiet line
- * (key · type · when it changed). On a wide list each chosen column stands beside it (Column by name, the agent with
- * the run as its ring, Due); narrower, the column, the agent's avatar and the date go on line 2. No run words and no
+ * What stands under a task's name, in one order in every list, wide and narrow (T22b): type, key, subtasks done, project
+ * (Your tasks), High priority, sprint. What doesn't apply is left out. The project and the sprint give way first.
+ */
+function RowFacts({ row, kind }: { row: Row; kind: TaskListKind }) {
+  return (
+    <div data-testid="row-facts" className="flex min-w-0 items-center gap-1.5 overflow-hidden text-micro text-text-muted">
+      <TaskTypePill name={row.type.name} kind={row.type.kind} />
+      <span className="shrink-0">{row.key}</span>
+      {row.progress && <ProgressRing done={row.progress.done} total={row.progress.total} />}
+      {kind === 'mine' && (
+        <span data-testid="row-project" title={row.project.name} className="inline-flex min-w-0 items-center gap-1 font-medium text-text-secondary">
+          <Folder size={12} aria-hidden className="shrink-0" /><span className="truncate">{row.project.name}</span>
+        </span>
+      )}
+      {row.priority === 'HIGH' && <PriorityMark priority={row.priority} />}
+      {row.sprint && <TaskSprintTag name={row.sprint.name} />}
+    </div>
+  )
+}
+
+/**
+ * One task on a list (T2): its title, then its facts (`RowFacts`). On a wide list each chosen column stands beside it
+ * (Status by name, the agent with the run as its ring, Due). Narrower, its status, its parent where that is a chosen
+ * column, its agent's avatar and its date are a line of their own. No run words and no
  * run buttons: what an agent is doing is the ring (D18), and running is on a board or a task (D6). The title is the
  * button that opens the task, stretched over the line; while lines are ticked, it ticks this one instead.
  */
@@ -89,16 +108,6 @@ export function TaskListRow(props: TaskListRowProps) {
     if (selection?.selecting) selection.onToggle()
     else props.onOpen(row)
   }
-
-  const isEpic = row.type.kind === 'EPIC'
-  const marks: ReactNode = (
-    <>
-      {isEpic && row.progress && <ProgressRing done={row.progress.done} total={row.progress.total} />}
-      {!isEpic && kind !== 'mine' && <PriorityMark priority={row.priority} />}
-      {row.epic && !isEpic && !props.underEpic && <EpicFact title={row.epic.title} />}
-      {row.sprint && <TaskSprintTag name={row.sprint.name} />}
-    </>
-  )
 
   return (
     <li
@@ -123,37 +132,31 @@ export function TaskListRow(props: TaskListRowProps) {
         </button>
       )}
       <div
-        data-testid="task-line"
-        className={`relative -mx-2 grid items-center gap-x-3 gap-y-1 rounded-md px-2 py-2.5 max-sm:min-h-11 ${tinted ? 'bg-selected' : 'hover:bg-surface-hover'} ${showBox ? 'grid-cols-[24px_minmax(0,1fr)]' : 'grid-cols-[minmax(0,1fr)]'} @2xl:[grid-template-columns:var(--task-wide)]`}
+        data-testid="task-line" data-ticked={tinted || undefined}
+        className={`relative -mx-2 grid items-center gap-x-3 gap-y-1 rounded-md px-2 py-2.5 max-sm:min-h-11 ${tinted ? 'bg-selected' : 'hover:bg-surface-hover'} ${showBox ? 'grid-cols-[24px_minmax(0,1fr)]' : 'grid-cols-[minmax(0,1fr)]'} @2xl:[grid-template-columns:var(--task-wide)] @4xl:[grid-template-columns:var(--task-widest)]`}
       >
         {showBox && selection && <TickBox selection={selection} label={row.title} />}
         <div className="min-w-0">
-          <div className="flex min-w-0 items-center gap-2">
-            <TaskTypeMark type={row.type} />
-            <button
-              type="button" onClick={open} aria-pressed={selection?.selecting ? selection.selected : undefined}
-              className="min-w-0 truncate text-left text-body font-medium text-text-primary focus-visible:outline-none after:absolute after:inset-0 after:rounded-md focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-accent"
-            >
-              {row.title}
-            </button>
-          </div>
-          {/* Wide: the marks and the quiet line. Narrow: the column, the agent and the date. */}
-          <div className="mt-0.5 hidden min-w-0 items-center gap-1.5 pl-[22px] text-micro text-text-muted @2xl:flex">
-            {kind === 'mine' && <span data-testid="row-project" className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap font-medium text-text-secondary"><Folder size={12} aria-hidden />{row.project.name}</span>}
-            {marks}
-            <span className="min-w-0 truncate">{rowLine(row, now, { kind, byState: props.byState })}</span>
-          </div>
-          <div data-testid="line-narrow" className="mt-1 flex min-w-0 items-center gap-2 pl-[22px] @2xl:hidden">
-            {kind === 'mine' && <span data-testid="row-project-narrow" className="inline-flex min-w-0 shrink-0 items-center gap-1 text-micro font-medium text-text-secondary"><Folder size={12} aria-hidden className="shrink-0" /><span className="truncate">{row.project.name}</span></span>}
-            {isEpic && row.progress && <ProgressRing done={row.progress.done} total={row.progress.total} />}
-            <ColumnChip name={row.column.name} />
-            {row.agent && <AgentMark row={row} withName={false} onOpenRun={props.onOpenRun} />}
-            <DueMark row={row} now={now} dash={false} />
+          <button
+            type="button" onClick={open} aria-pressed={selection?.selecting ? selection.selected : undefined}
+            className="block max-w-full truncate text-left text-body font-medium text-text-primary focus-visible:outline-none after:absolute after:inset-0 after:rounded-md focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-accent"
+          >
+            {row.title}
+          </button>
+          <div className="mt-0.5 hidden @2xl:block"><RowFacts row={row} kind={kind} /></div>
+          <div data-testid="line-narrow" className="mt-1 space-y-1.5 @2xl:hidden">
+            <RowFacts row={row} kind={kind} />
+            <div className="flex min-w-0 items-center gap-2">
+              <span className="flex min-w-0 shrink-0"><ColumnChip name={row.column.name} /></span>
+              {row.parent && columns.includes('parent') && <ParentFact name={row.parent.name} />}
+              {row.agent && <AgentMark row={row} withName={false} onOpenRun={props.onOpenRun} />}
+              <span className="ml-auto shrink-0"><DueMark row={row} now={now} dash={false} /></span>
+            </div>
           </div>
         </div>
         {columns.map(c => (
           <div key={c} className="hidden min-w-0 @2xl:block">
-            <Cell column={c} row={row} now={now} onOpenRun={props.onOpenRun} />
+            <Cell column={c} row={row} now={now} onOpenRun={props.onOpenRun} onOpenParent={props.onOpenParent} />
           </div>
         ))}
       </div>

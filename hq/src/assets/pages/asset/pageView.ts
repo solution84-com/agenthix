@@ -54,7 +54,7 @@ async function madeFromOf(db: Db, kind: PageKind, assetId: string): Promise<Made
   return rows.map((r: { name: string; madeFromVersion: { version: string } | null }) => ({ name: r.name, version: r.madeFromVersion?.version ?? '' }))
 }
 
-/** Whether the person may see a project: its members, Viewers included, and the owner of their own. */
+/** Whether the person may see a project: who may read its work, and the owner of their own. */
 export type Sees = (projectId: string, userId: string) => Promise<boolean>
 
 type UsedStamp = { lastUsedAt: Date | null; lastUsedAgentId: string | null; lastUsedPlaceType: string | null; lastUsedPlaceId: string | null }

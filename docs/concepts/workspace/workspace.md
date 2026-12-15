@@ -28,7 +28,7 @@ flowchart TD
     Run -.->|"or this one"| UC
 ```
 
-**Storage belongs to a project or to a person, and to nothing else.** Agents, products, programmes and
+**Storage belongs to a project or to a person, and to nothing else.** Agents, products, programs and
 teams own no storage ([ADR-0061](../../adr/adr-0061-a-product-and-a-programme-group-work-and-own-nothing.md)).
 An agent has no folder of its own: it works in whichever project's or person's storage the run is in.
 The word used throughout the architecture documents for one owner's storage is a **storage boundary**.
@@ -68,7 +68,7 @@ A **workspace** is a named folder inside a storage, with a row for it in the sit
 body of work apart from another. A git repository can be attached to it
 ([Git access](../git/git-access.md)).
 
-- **Create**: any person who may work in the storage can create one (a project Viewer reads and changes nothing) (`createWorkspaceAction`,
+- **Create**: any person who may work in the storage can create one (a project's Member or Admin) (`createWorkspaceAction`,
   `hq/src/storage/actions.ts`). A person's own workspace is always owned by them.
 - **Delete**: removes its row and its placement; the folder and files stay on disk
   (`hq/src/storage/workspaceService.ts`).
@@ -94,7 +94,7 @@ through its own tools and screens ([knowledge](../knowledge/knowledge.md)), not 
 | Storage | Who may use it |
 |---|---|
 | A person's own | That person, and nobody else. Not an administrator either. |
-| A project's, open or private | Only the people on its member list. Anyone in the organisation may join an open project, and then uses its storage ([ADR-0099](../../adr/adr-0099-an-open-project-is-open-to-join.md)). A member with the Viewer role reads its files and changes nothing ([ADR-0102](../../adr/adr-0102-viewer-is-a-project-role.md)). |
+| A project's, open or private | Its Members and Admins. A Viewer, a Planner and those its tasks are open to see no file of it ([ADR-0231](../../adr/adr-0231-a-project-role-opens-its-tasks-or-its-work.md)); a file named in a task or a comment shows them its name and "For this project's members". |
 
 A personal project has no storage of its own: its work happens in its person's own storage.
 

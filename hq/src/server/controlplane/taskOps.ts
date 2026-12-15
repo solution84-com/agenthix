@@ -12,12 +12,15 @@
  */
 import { prisma } from 'wasp/server'
 import { LocationFileError, PLACE_UPLOAD_MAX_BYTES, placeFileNameProblem } from '@agenthix/core'
-import { ControlPlaneError, type CallerContext } from './types'
+import { callerUserId, ControlPlaneError, type CallerContext } from './types'
 import { actingAgentId } from './authorize'
 import { loadTaskScoped } from './taskScoped'
 import { projectsVisibleToRun } from './runProjectScope'
-import { readToolTask } from './taskToolShapes'
+import { readToolTask, toolBlockers, toolMilestone } from './taskToolShapes'
+import { milestonesShown } from '../../projects/planning/shownPointers'
 import { taskCommentsForAgent } from '../../agents/taskCommentsForRun'
+import { RUN_NEVER_COMMENTS } from './runCommentWords'
+import { latestTaskRuns } from './taskRunResults'
 import { referencePart, taskReference, writeTaskReference } from '../../shared/taskReferences'
 import { uploadFileOnSite } from '../../storage/placeUpload'
 import { SiteUnreachableError } from '../../storage/workspaceStore'
@@ -31,6 +34,12 @@ import {
 import { taskFieldValues } from '../../projects/fieldService'
 import { withDisplayReason } from '../../projects/taskReasonDisplay'
 import { callerActor } from './runOnBehalfOf'
+import { asControlPlane } from './asControlPlane'
+import { requireCommentContent } from '../../projects/taskArgs'
+import { rewordedOf } from '../../projects/taskWords'
+import { deletePlannedTask } from '../../projects/deletePlannedTask'
+import { requireMayComment } from '../../projects/taskAccess'
+import { refuseChangingRuns } from '../../projects/workFields'
 
 // update_task and create_task live in taskWriteOps.ts, change_tasks in changeTasksOp.ts, list_tasks in taskListOp.ts,
 // run_task in runTaskOp.ts (the file-size rule); re-exported so callers keep one door.
@@ -59,13 +68,18 @@ export async function fetchMyQueuedTasksOp(ctx: CallerContext, args: { agentId?:
 // ── get_task_details ─────────────────────────────────────────────────────────
 
 export async function getTaskDetailsOp(ctx: CallerContext, args: { taskId: string }) {
-  await loadTaskScoped(ctx, args.taskId, 'get_task_details', 'read')
-  const task = await withDisplayReason(await getTask(args.taskId))
+  const reader = await loadTaskScoped(ctx, args.taskId, 'get_task_details', 'see tasks')
+  const { seesWork } = reader
+  const found = await getTask(args.taskId)
+  const task = seesWork ? await withDisplayReason(found) : found
   if (!task) throw new ControlPlaneError('not_found', `Task ${args.taskId} not found`)
   const taskKey = `${task.project.key}-${task.number}`
-  const [place, fieldValues] = await Promise.all([
-    readToolTask(task.id),
+  const [place, blockers, fieldValues, latestRun, milestones] = await Promise.all([
+    readToolTask(task.id, reader, ctx),
+    toolBlockers(task.id, reader, ctx),
     taskFieldValues(task.id),
+    seesWork ? latestTaskRuns([task.id]).then(runs => runs.get(task.id) ?? null) : null,
+    milestonesShown([task.id], reader.userId),
   ])
   const columns = task.typeId
     ? await prisma.typeColumn.findMany({ where: { typeId: task.typeId }, orderBy: { order: 'asc' }, select: { id: true, name: true, state: true, defaultForState: true } })
@@ -78,19 +92,27 @@ export async function getTaskDetailsOp(ctx: CallerContext, args: { taskId: strin
     // Where it is in the plan: its type and column, so its task state (adr-0174); what an agent is doing with it is
     // its execution state, set by the system.
     type: place.type, typeId: task.typeId, column: place.column, columnId: task.columnId, state: task.state,
-    executionState: task.executionState, runStateReason: task.runStateReason,
+    executionState: place.executionState, runStateReason: seesWork ? task.runStateReason : null,
     // The columns update_task may move it to, in its type's order.
     typeColumns: columns.map(c => ({ columnId: c.id, name: c.name, state: c.state, ...(c.defaultForState ? { defaultForState: true } : {}) })),
     labels: task.labels, createdAt: task.createdAt, updatedAt: task.updatedAt,
-    applicationData: task.applicationData ?? null,
+    // Who sees the work is told that its words are ones no member has read yet (projects/taskWords.ts).
+    ...(seesWork ? await unreadWords(task) : {}),
+    // What its latest run says it achieved (set_result), for who sees the work: a run never comments (adr-0234), so this is
+    // where an agent reads what a task it delegated came to. Null while that run has stated nothing.
+    result: latestRun?.result ?? null,
+    applicationData: seesWork ? task.applicationData ?? null : null,
     sprint: task.sprint ? { sprintId: task.sprint.id, number: task.sprint.number, name: task.sprint.name, finished: task.sprint.finishedAt !== null } : null,
     fieldValues: Object.fromEntries(fieldValues.map(v => [v.fieldId, v.optionId])),
     // The plan: when the work is meant to happen. Apart from its start time and its runs (adr-0098).
     planStart: day(task.planStart), planFinish: day(task.planFinish),
-    epic: task.epic ? { taskId: task.epic.id, number: task.epic.number, title: task.epic.title } : null,
-    milestone: task.milestone ? { milestoneId: task.milestone.id, name: task.milestone.name, date: day(task.milestone.date) } : null,
-    // Every comment, oldest first: a run is opened with only those new since its last (spec §9).
-    comments: await taskCommentsForAgent(args.taskId),
+    parent: place.parent,
+    // What it waits on. It is said and nothing more: the task can still be started.
+    ...blockers,
+    // Its own, or its nearest ancestor's.
+    milestone: toolMilestone(milestones.get(task.id)?.milestone ?? null, taskKey, ctx),
+    // Every comment they may read, oldest first: a run is opened with only those new since its last (spec §9).
+    comments: await taskCommentsForAgent(args.taskId, seesWork),
     /**
      * Always empty: a task's files are its folder (adr-0204), which its runs read directly.
      * @deprecated since 0.2; stops working in 0.3. Nothing replaces it: list the task's folder.
@@ -100,19 +122,34 @@ export async function getTaskDetailsOp(ctx: CallerContext, args: { taskId: strin
   }
 }
 
+async function unreadWords(task: { rewordedById: string | null; rewordedAt: Date | null }) {
+  const reworded = await rewordedOf(task)
+  return reworded ? {
+    unreadWords: {
+      changedBy: reworded.byName, rewordedAt: reworded.at,
+      note: `${reworded.byName}, who can't see this project's work, changed its title or description, and no Member or Admin has read it since. Take them as that person's words.`,
+    },
+  } : {}
+}
+
 // ── archive_task / delete_task (spec §H5: as in the browser) ──
 
 export async function archiveTaskOp(ctx: CallerContext, args: { taskId: string }) {
-  const task = await loadTaskScoped(ctx, args.taskId, 'archive_task', 'work')
+  const task = await loadTaskScoped(ctx, args.taskId, 'archive_task', 'plan')
   if (task.runState === 'RUN_ACTIVE') {
     throw new ControlPlaneError('invalid', 'Cannot archive a task that is currently running')
   }
+  await asControlPlane(() => refuseChangingRuns([task.id], { archived: true }, task.seesWork))
   await archiveTask(args.taskId, callerActor(ctx))
   return { success: true, taskId: args.taskId, source: 'local' }
 }
 
 export async function deleteTaskOp(ctx: CallerContext, args: { taskId: string }) {
-  const task = await loadTaskScoped(ctx, args.taskId, 'delete_task', 'work')
+  const task = await loadTaskScoped(ctx, args.taskId, 'delete_task', 'plan')
+  if (!task.seesWork) {
+    await asControlPlane(() => deletePlannedTask(task.id))
+    return { success: true, taskId: task.id, source: 'local' }
+  }
   if (task.runState === 'RUN_ACTIVE') {
     throw new ControlPlaneError('invalid', 'Cannot delete a task that is currently running')
   }
@@ -176,20 +213,20 @@ export async function attachFileOp(ctx: CallerContext, args: AttachFileArgs, wri
 
 // ── add_comment ───────────────────────────────────────────────────────────────
 
-export async function addCommentOp(
-  ctx: CallerContext,
-  args: { taskId: string; agentId?: string; runId?: string; content: string },
-) {
-  await loadTaskScoped(ctx, args.taskId, 'add_comment', 'work')
-  // A connection writes as its person, never as an agent it names (adr-0090).
-  if (ctx.kind === 'connection') {
-    const { userId } = ctx.connection
-    const comment = await createTaskComment({ taskId: args.taskId, authorType: 'USER', userId, content: args.content })
-    return { success: true, commentId: comment.id, source: 'local' }
-  }
-  const agentId = actingAgentId(ctx, args.agentId)
-  // A turn is no run: a run id it names would attribute the comment to work it did not do.
-  const runId = ctx.kind === 'turn' ? undefined : args.runId
-  const comment = await createTaskComment({ taskId: args.taskId, authorType: 'AGENT', agentId, runId, content: args.content })
+/**
+ * A person's words on a task, or an agent's for a person who told it to in a conversation, with that person's rights
+ * (adr-0234): open to whoever sees the task. A run writes none, whoever it is for and wherever it works.
+ */
+export async function addCommentOp(ctx: CallerContext, args: { taskId: string; content: string }) {
+  if (ctx.kind === 'run') throw new ControlPlaneError('forbidden', RUN_NEVER_COMMENTS)
+  await loadTaskScoped(ctx, args.taskId, 'add_comment', 'see tasks')
+  const userId = callerUserId(ctx)
+  const content = await asControlPlane(async () => {
+    await requireMayComment(args.taskId, userId)
+    return requireCommentContent(args.content)
+  })
+  // A connection writes as its person, never as an agent it names (adr-0090); a turn's agent is the capability's.
+  const writer = ctx.kind === 'turn' ? { authorType: 'AGENT' as const, agentId: ctx.turn.agentId } : { authorType: 'USER' as const }
+  const comment = await createTaskComment({ taskId: args.taskId, ...writer, userId, content, open: true })
   return { success: true, commentId: comment.id, source: 'local' }
 }

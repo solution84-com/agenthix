@@ -10,7 +10,7 @@ author: leang
 
 Decisions that bind **this codebase** — hq, the Execution Site and what they share: agent runtime, workspace, tasks, connectors, and the rest of the product's own mechanism. Decisions that bind more than this codebase are recorded outside this repository.
 
-**Next number: `adr-0231`.** A number is claimed once and never reused, including by one later retired.
+**Next number: `adr-0236`.** A number is claimed once and never reused, including by one later retired.
 
 **Flat, and records never move.** A superseded record stays in the sequence — its state lives in the file, not in where it sits.
 
@@ -225,6 +225,7 @@ risk that later resolved. What changes a decision is another record.
 | [ADR-0088](adr-0088-one-scheduler-in-hq-starts-every-automated-start.md) | One Scheduler in hq Starts Every Automated Start | Accepted |
 | [ADR-0089](adr-0089-every-task-runs-on-behalf-of-a-person.md) | Every Task Runs on Behalf of a Person | Accepted |
 | [ADR-0089-s-1](adr-0089-every-task-runs-on-behalf-of-a-person.md#decision) | ↳ The task's person answers every approval (its *Decision*, "That person answers its approvals") | Superseded by adr-0095 |
+| [ADR-0089-s-2](adr-0089-every-task-runs-on-behalf-of-a-person.md#decision) | ↳ Every task of someone who loses access is blocked (its *Decision*, "If that person loses access") | Superseded by adr-0231 |
 | [ADR-0090](adr-0090-a-connection-to-hq-is-a-persons-own.md) | A Connection to hq Is a Person's Own | Accepted |
 | [ADR-0091](adr-0091-work-agents-cause-is-bounded-by-its-depth.md) | Work Agents Cause Is Bounded by Its Depth, Not Its Pace | Accepted |
 | [ADR-0092](adr-0092-a-routine-is-its-own-thing-that-creates-tasks.md) | A Routine Is Its Own Thing That Creates Tasks | Superseded by adr-0177 |
@@ -236,7 +237,7 @@ risk that later resolved. What changes a decision is another record.
 | [ADR-0096-s-1](adr-0096-a-conversation-belongs-to-a-place.md#decision) | ↳ Every conversation belongs to one place; its content is its person's (its Decision) | Superseded by adr-0208 |
 | [ADR-0097](adr-0097-a-board-is-a-lasting-workflow.md) | A Board Is a Lasting Workflow | Superseded by adr-0176 |
 | [ADR-0098](adr-0098-a-task-has-a-plan-apart-from-its-schedule.md) | A Task Has a Plan Apart From Its Schedule | Accepted |
-| [ADR-0099](adr-0099-an-open-project-is-open-to-join.md) | An Open Project Is Open to Join | Accepted |
+| [ADR-0099](adr-0099-an-open-project-is-open-to-join.md) | An Open Project Is Open to Join | Superseded by adr-0232 |
 | [ADR-0100](adr-0100-leaving-deactivates-erasing-is-separate.md) | Leaving Deactivates; Erasing Is Separate | Accepted |
 | [ADR-0101](adr-0101-a-run-is-bounded-by-the-person-it-is-for.md) | A Run Is Bounded by the Person It Is For | Accepted |
 | [ADR-0102](adr-0102-viewer-is-a-project-role.md) | Viewer Is a Project Role | Accepted |
@@ -375,3 +376,8 @@ risk that later resolved. What changes a decision is another record.
 | ADR-0228 | Reserved — not yet published | — |
 | [ADR-0229](adr-0229-a-space-groups-projects-and-owns-nothing.md) | ADR-0229: A Space Groups Projects and Owns Nothing; the Project Stays the Trust Boundary | Accepted |
 | [ADR-0230](adr-0230-one-panel-slot-the-panel-follows-the-place-you-chose.md) | ADR-0230: One Panel Slot; the Panel Follows the Place You Chose | Accepted |
+| [ADR-0231](adr-0231-a-project-role-opens-its-tasks-or-its-work.md) | A Project Role Opens Its Tasks or Its Work | Accepted |
+| [ADR-0232](adr-0232-an-open-project-shows-its-tasks-and-nobody-joins-by-themselves.md) | An Open Project Shows Its Tasks, and Nobody Joins by Themselves | Accepted |
+| [ADR-0233](adr-0233-a-task-has-one-parent-in-any-project-and-nothing-opens-through-it.md) | A Task Has One Parent, in Any Project, and Nothing Opens Through It | Accepted |
+| [ADR-0234](adr-0234-a-run-never-comments-a-person-shares-its-result.md) | A Run Never Comments; a Person Shares Its Result | Accepted |
+| [ADR-0235](adr-0235-until-it-is-declared-stable-a-release-may-break-and-the-previous-major-is-not-kept.md) | Until It Is Declared Stable, a Release May Break, and the Previous Major Is Not Kept | Accepted |

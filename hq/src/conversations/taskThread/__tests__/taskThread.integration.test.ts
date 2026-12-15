@@ -59,6 +59,8 @@ beforeEach(async () => {
   taskId = task.id
 })
 
+const closeItsProject = () => prisma.project.update({ where: { id: projectId }, data: { closedAt: new Date() } })
+
 describe('starting a task’s thread @SC-976', () => {
   it('creates it on the first message, in the task’s home with no fixed agent, and sends later first messages into it', async () => {
     const first = await say(member, taskId)
@@ -78,22 +80,28 @@ describe('starting a task’s thread @SC-976', () => {
     expect(await prisma.conversationMessage.count()).toBe(1)
   })
 
-  it("refuses a Viewer, someone who cannot see the task, and a task with no agent", async () => {
-    await expect(say(viewer, taskId)).rejects.toMatchObject({ statusCode: 403, message: TALKING_HERE_NEEDS_WORK })
-    await expect(say(stranger, taskId)).rejects.toMatchObject({ statusCode: 404 })
+  it("refuses a Viewer and someone who cannot see the task, a task with no agent, and a closed project's member", async () => {
+    for (const who of [viewer, stranger]) await expect(say(who, taskId)).rejects.toMatchObject({ statusCode: 404 })
     await prisma.task.update({ where: { id: taskId }, data: { assignedAgentId: null } })
     await expect(say(member, taskId)).rejects.toMatchObject({ statusCode: 409, message: ASSIGN_AN_AGENT })
+    await prisma.task.update({ where: { id: taskId }, data: { assignedAgentId: developerId } })
+    await closeItsProject()
+    await expect(say(member, taskId)).rejects.toMatchObject({ statusCode: 403, message: TALKING_HERE_NEEDS_WORK })
     expect(await prisma.conversation.count()).toBe(0)
   })
 })
 
 describe('who reads and speaks in it @SC-976', () => {
-  it("is anyone on the task's project; a Viewer reads only; anyone else is told it does not exist", async () => {
+  it("is anyone who does its project's work, who reads only once it is closed; its Viewer and anyone else are told it does not exist", async () => {
     const { conversationId } = await say(member, taskId)
     await expect(requireConversationSpeaker(conversationId, other.id)).resolves.toMatchObject({ home: 'TASK', agentId: developerId, projectId })
-    await expect(requireConversationReader(conversationId, viewer.id)).resolves.toMatchObject({ id: conversationId })
-    await expect(requireConversationSpeaker(conversationId, viewer.id)).rejects.toMatchObject({ statusCode: 409 })
-    await expect(requireConversationReader(conversationId, stranger.id)).rejects.toMatchObject({ statusCode: 404 })
+    for (const who of [viewer, stranger]) {
+      await expect(requireConversationReader(conversationId, who.id)).rejects.toMatchObject({ statusCode: 404 })
+      await expect(requireConversationSpeaker(conversationId, who.id)).rejects.toMatchObject({ statusCode: 404 })
+    }
+    await closeItsProject()
+    await expect(requireConversationReader(conversationId, other.id)).resolves.toMatchObject({ id: conversationId })
+    await expect(requireConversationSpeaker(conversationId, other.id)).rejects.toMatchObject({ statusCode: 409 })
   })
 
   it("reads its lead from the task: reassigned, the next reader sees the new agent", async () => {
@@ -117,19 +125,23 @@ describe("the task's page @SC-976", () => {
     await expect(getTaskConversation({ taskId }, ctx(member))).resolves.toMatchObject({
       conversation: null, canStart: true, refusal: null, lead: { id: developerId, name: 'Developer' },
     })
-    await expect(getTaskConversation({ taskId }, ctx(viewer))).resolves.toMatchObject({ canStart: false, refusal: TALKING_HERE_NEEDS_WORK })
-    await expect(getTaskConversation({ taskId }, ctx(stranger))).rejects.toMatchObject({ statusCode: 404 })
+    for (const who of [viewer, stranger]) await expect(getTaskConversation({ taskId }, ctx(who))).rejects.toMatchObject({ statusCode: 404 })
+    await closeItsProject()
+    await expect(getTaskConversation({ taskId }, ctx(member))).resolves.toMatchObject({ canStart: false, refusal: TALKING_HERE_NEEDS_WORK })
   })
 
   it("shows the thread with its task's agent and everyone who has spoken in it", async () => {
     const { conversationId } = await say(member, taskId)
     await say(other, taskId, 'Me too')
     await appendMessage({ conversationId, role: 'AGENT', kind: 'TEXT', body: { text: 'On it' }, agentId: developerId })
-    const view = await getTaskConversation({ taskId }, ctx(viewer))
+    const reader = await createUserWithRole('MEMBER')
+    await joinProjectAs(projectId, reader.id)
+    await closeItsProject()
+    const view = await getTaskConversation({ taskId }, ctx(reader))
     expect(view.canStart).toBe(false)
     expect(view.conversation).toMatchObject({ id: conversationId, home: 'TASK', canSpeak: false, agent: { id: developerId } })
     expect(view.conversation!.people.map(p => p.id)).toEqual([member.id, other.id])
-    expect(view.refusal).toMatch(/Viewer/)
+    expect(view.refusal).toMatch(/needs the Member or Admin role/)
   })
 })
 

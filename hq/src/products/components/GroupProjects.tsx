@@ -10,7 +10,7 @@ type ProjectRow = {
   productId: string | null; programId: string | null; personalOwnerId: string | null; isMember: boolean
 }
 
-/** The projects filed under one product or programme, as the Projects screen draws them. */
+/** The projects filed under one product or program, as the Projects screen draws them. */
 export function GroupProjects({ kind, groupId }: { kind: GroupKind; groupId: string }) {
   const query = useQuery(getProjects)
   const { data, isLoading } = query
@@ -36,7 +36,6 @@ export function GroupProjects({ kind, groupId }: { kind: GroupKind; groupId: str
             name: project.name,
             description: project.description,
             counts: cardCounts(lineOf.get(project.id), project.isMember),
-            notJoined: project.isMember === false,
           }}
         />
       ))}

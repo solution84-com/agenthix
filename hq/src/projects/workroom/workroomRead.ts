@@ -77,7 +77,7 @@ function agentCard(project: WorkroomProjectRow, agent: WorkroomAgentRow, tasks: 
   }))
 
   const needs: WorkroomNeed[] = tasks.flatMap((t) => {
-    const reason = needOf({ ...t, typeKind: t.type?.kind ?? null })
+    const reason = needOf(t)
     if (!reason) return []
     return [{
       taskId: t.id, taskKey: taskKey(project.key, t), title: t.title, href: `/tasks/${taskKey(project.key, t)}`, reason,

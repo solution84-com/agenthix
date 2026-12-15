@@ -9,19 +9,19 @@
  * have one; the open tasks of agents who leave go where the caller chose, and so
  * does the project's default agent when it leaves. Any refusal rolls the whole
  * change back. After it commits, the people who left are handled as when a
- * person is removed (`openTaskHandover.ts`): their open tasks go where the
- * caller chose, and each site holding their home there is told. Someone who
- * stays but becomes a Viewer has their open tasks left waiting, as a demotion
- * to Viewer does.
+ * person is removed (`openTaskHandover.ts`, `lossOfWork.ts`): their open tasks
+ * go where the caller chose, and what their work there allowed ends. Someone who
+ * stays but becomes a Viewer or a Planner loses the same, their open tasks left
+ * waiting, as a demotion by an admin does.
  */
 import { HttpError, prisma } from 'wasp/server'
-import { MEMBERSHIP_METHODS } from '@agenthix/core'
-import { heldInstructionRows, deliverHeldInstructionsTo } from '../../sites/heldInstructions'
+import { roleWorks } from '@agenthix/core'
 import { sitesForMemberInProject } from '../../sites/membershipEnding'
 import { handOverOpenTasks } from '../../projects/openTaskHandover'
 import type { OpenTasksDestination } from '../../projects/openTasksDestination'
-import { writeAgent, writePerson, type AgentChange, type PersonChange, type Tx } from './writeThrough'
-import { closeProjectConversations, declineWaitingInProject } from '../../conversations/closing'
+import { refuseRaisingOneself } from '../../projects/ownRole'
+import { lockPeopleOf, writeAgent, writePerson, type AgentChange, type PersonChange, type Tx } from './writeThrough'
+import { afterWorkEnded, endWorkIn, losesTheWork, type WorkEnding } from '../../projects/lossOfWork'
 import { leaveRoomsNoLongerAllowed } from '../../server/roomAccess'
 
 /** What happens to the work of those who leave a project. */
@@ -55,30 +55,39 @@ export async function changeMemberships(args: {
   const sites = await sitesOfCurrentMembers(projectIds, userIds)
 
   const outcomes = await prisma.$transaction(async (tx) => {
+    await lockPeopleOf(tx, projectIds)
     await args.change(tx)
     const out: ProjectOutcome[] = []
     for (const projectId of projectIds) {
       const choice = args.choices?.get(projectId)
-      out.push(await rewriteProject(tx, projectId, userIds, agentIds, choice, sites))
+      const outcome = await rewriteProject(tx, projectId, userIds, agentIds, choice, sites)
+      for (const change of outcome.people) refuseRaisingOneself(change, args.actorId)
+      out.push(outcome)
     }
     return out
   }, { timeout: 30_000 })
 
-  await deliverHeldInstructionsTo([...new Set([...sites.values()].flat())])
-  // Anyone a team change took out of a project leaves its rooms.
+  await Promise.all(outcomes.map(o => afterWorkEnded(o.projectId, workEnding(o.projectId, o.people, sites))))
+  // Anyone else a team change touched is checked too: one who only saw its tasks, and has left.
   void leaveRoomsNoLongerAllowed(userIds)
-  for (const outcome of outcomes) await declineWaitingInProject(outcome.projectId)
   for (const outcome of outcomes) {
     const choice = args.choices?.get(outcome.projectId) ?? UNASKED
     for (const p of outcome.people) {
       if (p.before !== null && p.after === null) {
         await handOverOpenTasks({ projectId: outcome.projectId, fromUserId: p.userId, destination: choice.openTasks, actorId: args.actorId })
-      } else if (p.before !== null && p.before !== 'VIEWER' && p.after === 'VIEWER') {
+      } else if (losesTheWork(p.before, p.after)) {
         await handOverOpenTasks({ projectId: outcome.projectId, fromUserId: p.userId, destination: { kind: 'wait' }, actorId: args.actorId })
       }
     }
   }
   return outcomes
+}
+
+/** Whose work in the project the change ended: those who left it, and those who stay without it. */
+function workEnding(projectId: string, people: PersonChange[], sites: Map<string, string[]>): WorkEnding[] {
+  return people
+    .filter(p => (p.before !== null && p.after === null) || losesTheWork(p.before, p.after))
+    .map(p => ({ userId: p.userId, siteIds: sites.get(`${projectId}:${p.userId}`) ?? [] }))
 }
 
 /** Read before the change, which removes the rows these lookups start from (`membershipEnding.ts`). */
@@ -116,11 +125,7 @@ async function rewriteProject(
   const leavingAgents = agents.filter(a => a.before && !a.after).map(a => a.agentId)
   if (leavingAgents.length > 0) await giveAgentsWorkAway(tx, projectId, project.defaultAgentId, leavingAgents, choice, asked !== undefined)
 
-  const held = leavingPeople.flatMap(userId => heldInstructionRows(sites.get(`${projectId}:${userId}`) ?? [], {
-    method: MEMBERSHIP_METHODS.memberLeftProject, params: { userId, projectId },
-  }))
-  if (held.length > 0) await tx.heldSiteInstruction.createMany({ data: held })
-  if (leavingPeople.length > 0) await closeProjectConversations(tx, projectId, 'LEFT_PROJECT', leavingPeople)
+  await endWorkIn(tx, projectId, workEnding(projectId, people, sites))
   return { projectId, people, agents }
 }
 
@@ -131,7 +136,7 @@ async function checkPersonDestination(tx: Tx, projectId: string, destination: Op
     tx.projectMember.findUnique({ where: { projectId_userId: { projectId, userId: destination.userId } }, select: { role: true } }),
     tx.user.findUnique({ where: { id: destination.userId }, select: { deactivatedAt: true } }),
   ])
-  if (!row || row.role === 'VIEWER' || !person || person.deactivatedAt !== null) {
+  if (!row || !roleWorks(row.role) || !person || person.deactivatedAt !== null) {
     throw new HttpError(400, 'Their open tasks can only go to someone who works in this project, not a Viewer')
   }
 }

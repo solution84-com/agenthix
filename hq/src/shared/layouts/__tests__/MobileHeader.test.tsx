@@ -55,7 +55,7 @@ describe('MobileHeader @SC-220 @SC-221 @SC-152', () => {
     counts.unreadNotifications = 3
     render(<MobileHeader title="Agenthix" />)
     expect(screen.getByTestId('menu-dot')).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Open menu, 5 need you' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Open menu, 5 to look at' })).toBeTruthy()
   })
 
   it('has no ⋯ when the screen has no actions', () => {

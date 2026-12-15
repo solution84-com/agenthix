@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { tasksCount, runsCount } from '../projectPlaceCounts'
+import { boardsCount, tasksCount, runsCount } from '../projectPlaceCounts'
 import { needsYouCount } from '../../pages/toolTaskRows'
 
 describe('tasksCount @SC-1023', () => {
@@ -16,6 +16,14 @@ describe('tasksCount @SC-1023', () => {
 
   it('never carries a run state: a task that needs the person is counted as any other', () => {
     expect(tasksCount([{ state: 'TODO' }, { state: 'TODO' }], now)).toBe('2')
+  })
+})
+
+describe('boardsCount', () => {
+  it('counts the two built-in boards and each saved one, and leaves out the Execution board for who has the tasks alone (access.md A7)', () => {
+    const boards = [{ view: 'TYPE' }, {}]
+    expect(boardsCount(boards)).toBe(3)
+    expect(boardsCount(boards, false)).toBe(2)
   })
 })
 

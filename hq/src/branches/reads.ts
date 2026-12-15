@@ -1,7 +1,7 @@
 /**
  * What the workspace view reads (live preview spec, part 1): `main` and the open branches, a branch's changes and
- * commits, `main`'s versions, and a folder or a file of `main` or a branch. All read access: a project's Viewer
- * included. Read from the workspace's own repository on its site, never from a copy.
+ * commits, `main`'s versions, and a folder or a file of `main` or a branch. For who may read the workspace's
+ * project (or its owner). Read from the workspace's own repository on its site, never from a copy.
  */
 import { HttpError, prisma } from 'wasp/server'
 import {

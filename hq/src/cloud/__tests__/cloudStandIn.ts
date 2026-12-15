@@ -8,7 +8,7 @@
  * `accounts` (cloudStandInAccounts.ts).
  *
  * It checks the protocol's version as Cloud's server does (core/src/cloud/version.ts): a call stating none, one it
- * cannot read, or one two majors or more from its own is refused with 426 before anything else is read, and every
+ * cannot read, or one on another major is refused with 426 before anything else is read, and every
  * answer states its own. `version` null is a Cloud from before the header, which neither checks nor states one.
  */
 import {

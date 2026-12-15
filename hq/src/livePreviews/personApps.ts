@@ -8,7 +8,7 @@
  * - starting a live preview starts the app started last with it, so the person sees the app (`startAppOnOpen`).
  *
  * Only a Member or Admin of the project (or the owner of their own storage) acts, through HQ; the site checks its own
- * record again. A Viewer reads the list and changes nothing.
+ * record again. In a closed project they read the list and change nothing.
  */
 import { HttpError, prisma } from 'wasp/server'
 import type { LiveApp, LivePreview } from '@prisma/client'

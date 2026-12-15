@@ -14,7 +14,7 @@ Read the full task description:
 - **Success Criteria** — how to know it is done correctly
 - **Output** — what artifact or result was expected
 
-Also read the developer's final comment — it should include the PR URL and a summary of what was done.
+Also read the task's `result`, from the developer's latest run — it should include the PR URL and a summary of what was done.
 
 ## Step 2: Read the Code
 
@@ -87,8 +87,8 @@ For each success criterion, answer: does the code satisfy this? Check:
 1. Attach the report with `attach_file`
 2. Move the task:
    - **Pass** → `approved`
-   - **Conditional Pass** → leave in `in_review`, comment with the minor issues
-   - **Fail** → `in_progress`, comment with the blocking issues so the developer can act immediately
+   - **Conditional Pass** → leave in `in_review`, and state the minor issues in your result
+   - **Fail** → `in_progress`, and in the same call add the blocking issues to its description, which the developer reads on their next run
 
 ## Rules
 

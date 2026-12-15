@@ -18,6 +18,7 @@ import type { KeptEntry } from '../long/ledgerHead'
 import { homeViewOf } from './homeView'
 import { isConversationAdmin } from './reading'
 import { MEMBER_REFUSALS } from './roles'
+import { worksInProjectsFilter } from '../../projects/membership'
 
 type Ctx = { user?: { id: string } | null }
 type Tx = Prisma.TransactionClient
@@ -41,7 +42,7 @@ function userOf(context: Ctx): string {
 /** The projects this person may move a conversation to: those they work in, never a personal or a closed project. */
 async function projectsWorkedIn(userId: string) {
   return prisma.project.findMany({
-    where: { personalOwnerId: null, closedAt: null, members: { some: { userId, role: { in: ['ADMIN', 'MEMBER'] } } } },
+    where: worksInProjectsFilter(userId),
     select: { id: true, name: true, key: true },
     orderBy: { name: 'asc' },
   })
