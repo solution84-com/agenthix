@@ -186,12 +186,11 @@ test.describe('a place’s sections are its menu beside the rail', () => {
     const dock = page.getByRole('complementary', { name: 'Conversation' })
     // A person with no conversation yet has the dock fill itself with a new one. A new conversation fills the panel,
     // with Cancel, over an open conversation too (mock-up 06).
+    // Read once the dock has settled: it fills itself after reading the person's last conversation.
+    await expect(dock.getByTestId('dock-draft').or(dock.getByTestId('conversation-header')).first()).toBeVisible()
     const filledWithDraft = (await dock.getByTestId('dock-draft').count()) > 0
-    // Tasks has its own Talk, in its heading beside New task. While the section changes, the screen it leaves and the
-    // one it opens are both drawn for a moment, under load long enough to find two.
-    const talk = page.getByTestId('shell-screen').getByRole('button', { name: 'Talk about tasks' })
-    await expect(talk).toHaveCount(1)
-    await talk.click()
+    // Tasks has its own Talk, in its heading beside New task. With no task yet, its empty state offers Talk too.
+    await page.getByTestId('shell-screen').getByTestId('list-heading').getByRole('button', { name: 'Talk about tasks' }).click()
     const draft = dock.getByTestId('dock-draft')
     await expect(draft).toBeVisible()
     await expect(draft.getByTestId('draft-where')).toContainText('Your space')

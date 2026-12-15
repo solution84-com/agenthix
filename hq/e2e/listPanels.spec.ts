@@ -2,10 +2,12 @@ import { test, expect, type Locator, type Page } from '@playwright/test'
 import { signIn, ADMIN, callOperation, sessionToken } from './fixtures/auth'
 import { at } from './fixtures/address'
 import { memberProjectKey } from './fixtures/memberProject'
+import { generalSpaceId } from './fixtures/generalSpace'
 
 // The places' list panels in the slot (navigation spec, places.md §4, L10–L13b; panel-slot.md P3, P16, P17, P20, T10,
 // T11): one shape for Boards, Your tasks and the other places; Find, Pinned and Recent by date, read from HQ's record.
-// A built-in board (`<projectId>:state`) is the item opened, so a spec depends on no board it did not make.
+// A built-in board (`<projectId>:state`) is the item opened, of a project each test makes, so a spec depends on no
+// board it did not make: every test signs in as the same administrator, in parallel, and Recent is theirs.
 
 const rail = (page: Page) => page.getByRole('navigation', { name: 'Main' })
 const panel = (page: Page, title: string) => page.getByRole('navigation', { name: `${title} menu` })
@@ -13,33 +15,31 @@ const panel = (page: Page, title: string) => page.getByRole('navigation', { name
  *  that locator is looked for within the outer one, so it must not start from the panel. */
 const row = (scope: Page | Locator, name: string, project: string) => scope.getByRole('link', { name, exact: true }).filter({ hasText: project })
 
-/** The member project's id and name, and its two built-in boards recorded as opened, Execution last (newest). */
+/** A project of the test's own, and its two built-in boards recorded as opened, Execution last (newest). */
 async function openedBoards(page: Page): Promise<{ key: string; name: string; stateId: string }> {
-  const key = await memberProjectKey(page)
   const token = await sessionToken(page)
-  const listed = await callOperation(page, 'get-projects', token, undefined)
-  const { json } = await listed.json() as { json: Array<{ id: string; key: string; name: string }> }
-  const project = json.find((p) => p.key === key)!
+  const key = Array.from({ length: 6 }, () => String.fromCharCode(65 + Math.floor(Math.random() * 26))).join('')
+  const name = `E2E boards ${key}`
+  const made = await callOperation(page, 'create-project', token, { name, key, spaceId: await generalSpaceId() })
+  expect(made.status()).toBe(200)
+  const { json: project } = await made.json() as { json: { id: string } }
   for (const board of ['state', 'execution']) {
     const done = await callOperation(page, 'record-open', token, { kind: 'BOARD', itemId: `${project.id}:${board}` })
     expect(done.status()).toBe(200)
+    // Recent is ordered by when each was opened, to the millisecond; two in the same one would tie.
+    await page.waitForTimeout(5)
   }
-  return { key, name: project.name, stateId: `${project.id}:state` }
+  return { key, name, stateId: `${project.id}:state` }
 }
 
-async function unpinAll(page: Page) {
-  const token = await sessionToken(page)
-  const pins = await callOperation(page, 'get-pins', token, undefined)
-  const { json } = await pins.json() as { json: Array<{ kind: string; itemId: string }> }
-  for (const p of json.filter((x) => x.kind === 'BOARD')) await callOperation(page, 'unpin-item', token, { kind: p.kind, itemId: p.itemId })
-}
+/** A list panel's rows of one project: other tests open boards of their own at the same time. */
+const rowsOf = (scope: Locator, project: string) => scope.getByRole('link').filter({ hasText: project })
 
 test.describe('the list panels on a wide window', () => {
   test.use({ viewport: { width: 1440, height: 900 } })
 
   test.beforeEach(async ({ page }) => {
     await signIn(page, ADMIN)
-    await unpinAll(page)
   })
 
   test('Boards: its name, keep-open, Find, Recent by date, and New board and All boards at its foot (L11, P16) @SC-2382', async ({ page }) => {
@@ -52,7 +52,7 @@ test.describe('the list panels on a wide window', () => {
     await expect(boards.getByRole('searchbox', { name: 'Find a board' })).toBeVisible()
     const today = boards.getByRole('region', { name: 'Today' })
     await expect(today.getByRole('heading', { name: 'Today' })).toBeVisible()
-    const rows = today.getByRole('link')
+    const rows = rowsOf(today, project.name)
     await expect(rows.nth(0)).toHaveAccessibleName('Execution')
     await expect(rows.nth(0)).toHaveAccessibleDescription(project.name)
     await expect(rows.nth(1)).toHaveAccessibleName('Task state')
@@ -68,9 +68,9 @@ test.describe('the list panels on a wide window', () => {
     const today = panel(page, 'Boards').getByRole('region', { name: 'Today' })
     const state = row(today, 'Task state', project.name)
     // Read the order once the panel has drawn HQ's list: Execution, opened last, first.
-    await expect(today.getByRole('link').first()).toHaveAccessibleName('Execution')
+    await expect(rowsOf(today, project.name).first()).toHaveAccessibleName('Execution')
     await expect(state).toBeVisible()
-    const before = await today.getByRole('link').allTextContents()
+    const before = await rowsOf(today, project.name).allTextContents()
     const recorded = page.waitForResponse('**/operations/record-open')
     await state.click()
     await expect(page).toHaveURL(new RegExp(`/projects/${project.key}\\?tool=boards&board=state`))
@@ -78,14 +78,14 @@ test.describe('the list panels on a wide window', () => {
     await expect(state).toHaveAttribute('aria-current', 'page')
     // Task state's open is recorded while the pointer is still on the panel: its rows keep the order they had.
     await recorded
-    expect(await today.getByRole('link').allTextContents()).toEqual(before)
+    expect(await rowsOf(today, project.name).allTextContents()).toEqual(before)
     // The pointer leaves the docked panel: it takes the new order, Task state opened last (its page records it).
     await page.mouse.move(900, 500)
-    await expect(today.getByRole('link').first()).toHaveAccessibleName('Task state')
+    await expect(rowsOf(today, project.name).first()).toHaveAccessibleName('Task state')
     // Drawn again, the same.
     await callOperation(page, 'record-open', await sessionToken(page), { kind: 'BOARD', itemId: project.stateId })
     await page.goto('/boards')
-    await expect(panel(page, 'Boards').getByRole('region', { name: 'Today' }).getByRole('link').first()).toHaveAccessibleName('Task state')
+    await expect(rowsOf(panel(page, 'Boards').getByRole('region', { name: 'Today' }), project.name).first()).toHaveAccessibleName('Task state')
   })
 
   test('Find searches HQ, and its results replace the list while it holds text (§4 item 2) @SC-2376', async ({ page }) => {
