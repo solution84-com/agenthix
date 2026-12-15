@@ -11,8 +11,8 @@ export interface MilestonePickerProps {
   value: string | null
   none: string
   why?: string
-  /** The project of the task it is for: choosing another one's milestone says what that tells its people. */
-  project?: { id: string; name: string }
+  /** The project of the task it is for: what may be chosen depends on it, and another one's milestone says what that tells its people. */
+  project: { id: string; name: string }
   onPick: (milestone: MilestoneChoice) => void
   clear?: { words: string; onClear: () => void }
 }
@@ -23,10 +23,10 @@ const matches = (m: MilestoneChoice, typed: string) => `${m.key} ${m.name} ${m.p
 export function MilestonePicker({ label = 'Milestone', value, none, why, project, onPick, clear }: MilestonePickerProps) {
   const [open, setOpen] = useState(false)
   const [typed, setTyped] = useState('')
-  const query = useQuery(getMilestoneChoices, undefined, { enabled: open })
+  const query = useQuery(getMilestoneChoices, { projectId: project.id }, { enabled: open })
   const read = useBackgroundRead(query, { what: 'The milestones' })
   const found = query.data?.filter(m => matches(m, typed))
-  const elsewhere = !!project && !!found?.some(m => m.project.id !== project.id)
+  const elsewhere = !!found?.some(m => m.project.id !== project.id)
   return (
     <PickerField
       label={label} value={value} none={none} why={why} searchLabel="Milestone" typed={typed} onTyped={setTyped} onOpen={setOpen}
@@ -40,7 +40,7 @@ export function MilestonePicker({ label = 'Milestone', value, none, why, project
         ),
       }))}
       onPick={id => onPick(found!.find(m => m.id === id)!)} clear={clear} failed={read.failedWithoutData ? read.nudge : undefined}
-      empty={typed ? 'No milestone matches.' : 'There are no milestones yet.'} note={elsewhere ? willSee(project.name) : undefined}
+      empty={typed ? 'No milestone matches.' : 'There are no milestones it can go on yet.'} note={elsewhere ? willSee(project.name) : undefined}
     />
   )
 }

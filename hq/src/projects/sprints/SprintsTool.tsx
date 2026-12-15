@@ -17,6 +17,7 @@ import { planSprintPath } from './sprintPaths'
 import type { SprintCard } from './SprintTaskBits'
 import { seriesLine } from './sprintWords'
 import { useBackgroundRead } from '@agenthix/ui/attention'
+import { PageRoleLine } from '../components/RoleLine'
 
 type Dialog = 'start' | 'length' | 'rename' | 'finish' | 'past' | null
 
@@ -67,12 +68,13 @@ export function SprintsTool({ projectKey, workroomHref }: { projectKey?: string;
     else setDialog('finish')
   }
 
-  const actions: PhoneAction[] | null = !series ? null : current
+  // What they may not do isn't offered: the page says why once (tasks.md T5b).
+  const actions: PhoneAction[] | null = !series || why ? null : current
     ? [
-        { label: `Plan Sprint ${nextNumber}`, onSelect: planNextSprintNow, disabledWhy: why },
-        { label: 'Sprint length…', onSelect: () => setDialog('length'), disabledWhy: why },
+        { label: `Plan Sprint ${nextNumber}`, onSelect: planNextSprintNow },
+        { label: 'Sprint length…', onSelect: () => setDialog('length') },
       ]
-    : [{ label: 'Start sprints', onSelect: () => setDialog('start'), disabledWhy: why }]
+    : [{ label: 'Start sprints', onSelect: () => setDialog('start') }]
   const onPhone = usePhoneActions(actions)
 
   if (read.failedWithoutData) return read.nudge
@@ -80,9 +82,9 @@ export function SprintsTool({ projectKey, workroomHref }: { projectKey?: string;
 
   const upcomingLast = series.upcoming.at(-1) ?? current
   const lengthDays = series.lengthDays ?? 14
-  const primary = current
-    ? <Button disabled={!mayChange} title={why} onClick={planNextSprintNow}>Plan Sprint {nextNumber}</Button>
-    : <Button disabled={!mayChange} title={why} onClick={() => setDialog('start')}>Start sprints</Button>
+  const primary = !mayChange ? null : current
+    ? <Button onClick={planNextSprintNow}>Plan Sprint {nextNumber}</Button>
+    : <Button onClick={() => setDialog('start')}>Start sprints</Button>
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
@@ -95,10 +97,11 @@ export function SprintsTool({ projectKey, workroomHref }: { projectKey?: string;
                 <span className="max-lg:hidden">{seriesLine(lengthDays, current.startDate)}</span>
                 <span className="lg:hidden">{seriesLine(lengthDays, current.startDate, true)}</span>
                 {' '}
-                <button type="button" onClick={() => setDialog('length')} disabled={!mayChange} title={why} className={`${QUIET_LINK} max-lg:hidden`}>Sprint length…</button>
+                {mayChange && <button type="button" onClick={() => setDialog('length')} className={`${QUIET_LINK} max-lg:hidden`}>Sprint length…</button>}
               </p>
             )}
             {read.nudge}
+            <PageRoleLine projectId={projectId} when={!mayChange} className="pt-2" />
           </div>
           <div className={`flex shrink-0 items-center gap-2 ${onPhone ? 'max-lg:hidden' : ''}`}>{primary}</div>
         </div>

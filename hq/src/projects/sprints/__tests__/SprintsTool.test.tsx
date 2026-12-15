@@ -19,6 +19,7 @@ const card = (n: number, title: string) => ({
 })
 
 const ops = vi.hoisted(() => ({ series: null as unknown, mayPlan: true, finish: vi.fn(() => Promise.resolve({})), start: vi.fn(() => Promise.resolve({})) }))
+vi.mock('../../components/RoleLine', () => ({ PageRoleLine: ({ when }: { when: boolean }) => (when ? <p role="note">The line says why</p> : null) }))
 vi.mock('wasp/client/operations', () => ({
   useAction: (a: unknown) => a,
   useQuery: (q: string) => ({
@@ -50,7 +51,7 @@ describe('Sprints', () => {
     expect(within(dialog).getByLabelText('The first begins')).toBeTruthy()
   })
 
-  it("says nothing of what is at work to someone who doesn't see the work", () => {
+  it("says nothing of what is at work to someone who doesn't see the work @SC-2460", () => {
     ops.series = { lengthDays: 14, current: summary('s4', 4, 'current', '2026-11-02', '2026-11-13', { atWork: null }), upcoming: [], past: [], mayPlanAhead: false }
     show()
     expect(screen.getByRole('heading', { name: 'Sprint 4' })).toBeTruthy()
@@ -112,12 +113,11 @@ describe('Sprints', () => {
     expect(ops.finish).toHaveBeenCalledWith({ sprintId: 's4' })
   })
 
-  it('greys the changes for a Viewer, saying why', () => {
+  it('offers a Viewer no change, and says why once @T5b @SC-2492', () => {
     ops.mayPlan = false
     ops.series = { lengthDays: 14, current: summary('s4', 4, 'current', '2026-11-02', '2026-11-13'), upcoming: [], past: [], mayPlanAhead: true }
     show()
-    const plan = screen.getByRole('button', { name: 'Plan Sprint 5' }) as HTMLButtonElement
-    expect(plan.disabled).toBe(true)
-    expect(plan.title).toBe("You're a Viewer here.")
+    for (const name of ['Plan Sprint 5', 'Sprint length…', 'Finish sprint…']) expect(screen.queryByRole('button', { name })).toBeNull()
+    expect(screen.getByRole('note')).toBeTruthy()
   })
 })

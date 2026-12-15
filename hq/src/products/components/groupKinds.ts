@@ -10,9 +10,9 @@ export const WORDS = {
     statuses: [['active', 'Active'], ['sunset', 'Sunset']] as Array<[string, string]>,
   },
   program: {
-    plural: 'Programmes', one: 'programme', base: '/programs',
+    plural: 'Programs', one: 'program', base: '/programs',
     blurb: 'A goal several projects work towards',
-    grouping: 'a programme only groups projects; it owns nothing',
+    grouping: 'a program only groups projects; it owns nothing',
     describe: 'Goal',
     statuses: [['planning', 'Planning'], ['active', 'Active'], ['archived', 'Archived']] as Array<[string, string]>,
   },

@@ -1,27 +1,32 @@
 import { useState } from 'react'
-import { useAction, useQuery, addSubtasks, findTasks } from 'wasp/client/operations'
+import { useAction, useQuery, addSubtasks, addToMilestone, findTasks } from 'wasp/client/operations'
 import { useBackgroundRead } from '@agenthix/ui/attention'
 import { Button, Modal, SearchField } from '@agenthix/ui/primitives'
 import { useAttention } from '../../../../shared/components/AttentionDialog'
-import { pressFailureWords } from '../../../../shared/failureWords'
+import { pressFailureAnd, tryAgain } from '../../../../shared/failureWords'
 import type { FoundTask } from '../../findTasks'
 import { TaskWords } from '../pickers/TaskWords'
 import { useSettled } from '../pickers/usePicking'
+import type { AddTo } from './addTo'
 
-/** Where it would move from, said before it is chosen (tasks.md T10). */
-const after = (t: FoundTask) => (t.parent ? `moves here from ${t.parent.key ?? t.parent.name} · ${t.project.name}` : t.project.name)
+/** Where it would move from, said before it is chosen (tasks.md T10, roadmap.md RD10b): a milestone by its name. */
+function after(t: FoundTask, to: Pick<AddTo, 'kind'>): string {
+  const from = to.kind === 'parent' ? t.parent && (t.parent.key ?? t.parent.name) : t.milestone?.name
+  return from ? `moves here from ${from} · ${t.project.name}` : t.project.name
+}
 
 /**
- * Puts tasks that are there already under this one: found by name or key in any project the person plans in, several at
+ * Puts tasks that are there already under this one, or on this milestone: found by name or key in any project the person plans in, several at
  * once, all of them or none. Those ticked stay in the list whatever is typed next.
  */
-export function AddExisting({ parent, onClose }: { parent: { id: string; key: string }; onClose: () => void }) {
+export function AddExisting({ to, onClose }: { to: Exclude<AddTo, { kind: 'none' }>; onClose: () => void }) {
   const [typed, setTyped] = useState('')
   const [ticked, setTicked] = useState<FoundTask[]>([])
   const [busy, setBusy] = useState(false)
-  const query = useQuery(findTasks, { as: 'subtask', taskId: parent.id, text: useSettled(typed.trim()) }, { keepPreviousData: true })
+  const what = to.kind === 'parent' ? { as: 'subtask' as const, taskId: to.task.id } : { as: 'due' as const, milestoneId: to.milestone.id }
+  const query = useQuery(findTasks, { ...what, text: useSettled(typed.trim()) }, { keepPreviousData: true })
   const read = useBackgroundRead(query, { what: 'The tasks' })
-  const add = useAction(addSubtasks)
+  const under = useAction(addSubtasks), onto = useAction(addToMilestone)
   const attention = useAttention()
   const found = query.data as FoundTask[] | undefined
   const isTicked = (t: FoundTask) => ticked.some(x => x.id === t.id)
@@ -31,16 +36,17 @@ export function AddExisting({ parent, onClose }: { parent: { id: string; key: st
   const save = async (): Promise<void> => {
     setBusy(true)
     try {
-      await add({ taskId: parent.id, subtaskIds: ticked.map(t => t.id) })
+      const ids = ticked.map(t => t.id)
+      await (to.kind === 'parent' ? under({ taskId: to.task.id, subtaskIds: ids }) : onto({ milestoneId: to.milestone.id, taskIds: ids }))
       onClose()
     } catch (e) {
       setBusy(false)
-      attention.show({ title: 'They weren’t added', text: pressFailureWords(e, 'That did not work.'), retry: () => void save() })
+      attention.show({ title: 'They weren’t added', text: pressFailureAnd(e, 'That did not work.'), ...tryAgain(e, () => void save()) })
     }
   }
   return (
     <Modal
-      open onClose={onClose} title={`Add to ${parent.key}`} maxWidth="max-w-xl" closeLabel="Close" bounded fullScreenBelow="sm"
+      open onClose={onClose} title={`Add to ${to.kind === 'parent' ? to.task.key : to.milestone.name}`} maxWidth="max-w-xl" closeLabel="Close" bounded fullScreenBelow="sm"
       footer={
         <div className="flex justify-end gap-2">
           <Button variant="secondary" onClick={onClose}>Cancel</Button>
@@ -56,7 +62,7 @@ export function AddExisting({ parent, onClose }: { parent: { id: string; key: st
               <li key={t.id}>
                 <label className="flex cursor-pointer items-center gap-3 rounded-lg px-1 py-2 hover:bg-surface-hover">
                   <input type="checkbox" className="size-4 shrink-0 accent-accent" checked={isTicked(t)} onChange={() => toggle(t)} />
-                  <TaskWords task={t} after={after(t)} />
+                  <TaskWords task={t} after={after(t, to)} />
                 </label>
               </li>
             ))}

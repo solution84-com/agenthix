@@ -8,10 +8,12 @@ import { prisma } from 'wasp/server'
 import { Prisma } from '@prisma/client'
 import { planProjectsFilter, taskProjectsFilter } from '../taskAccess'
 import { planOf, progressByState, type Plan, type PlanTask, type Progress, type Sees } from './progress'
+import { CARD_KINDS } from './sections'
 
-type Row = Omit<PlanTask, 'due'> & { planFinish: Date | null }
+type Row = Omit<PlanTask, 'start' | 'due'> & { planStart: Date | null; planFinish: Date | null }
 
-const COLUMNS = Prisma.sql`t.id, t."projectId", t.number, t.title, t."parentId", t."milestoneId", t.state::text AS state, t.archived, t."planFinish"`
+const PLAN_TASKS = Prisma.sql`SELECT t.id, t."projectId", t.number, t.title, t."parentId", t."milestoneId", t.state::text AS state, t.archived, t."planStart", t."planFinish", t.rank, COALESCE(ty.kind::text, 'TASK') AS kind
+  FROM "Task" t LEFT JOIN "TaskType" ty ON ty.id = t."typeId"`
 
 /** The plan of these rows, with every milestone one of them has. */
 async function withMilestones(rows: Row[]): Promise<Plan> {
@@ -19,7 +21,7 @@ async function withMilestones(rows: Row[]): Promise<Plan> {
   const milestones = await prisma.milestone.findMany({
     where: { id: { in: ids } }, select: { id: true, projectId: true, name: true, date: true, releasedAt: true },
   })
-  return planOf(rows.map(({ planFinish, ...t }) => ({ ...t, due: planFinish })), milestones)
+  return planOf(rows.map(({ planStart, planFinish, ...t }) => ({ ...t, start: planStart, due: planFinish })), milestones)
 }
 
 /** These tasks, everything beneath them, and what they are under. What is beside them is not there. */
@@ -33,7 +35,7 @@ export async function readPlanOf(taskIds: readonly string[]): Promise<Plan> {
       SELECT id, "parentId" FROM "Task" WHERE id = ANY(${ids}::text[])
       UNION SELECT p.id, p."parentId" FROM "Task" p JOIN up ON p.id = up."parentId"
     )
-    SELECT ${COLUMNS} FROM "Task" t WHERE t.id IN (SELECT id FROM down UNION SELECT id FROM up) ORDER BY t."createdAt", t.id`)
+    ${PLAN_TASKS} WHERE t.id IN (SELECT id FROM down UNION SELECT id FROM up) ORDER BY t."createdAt", t.id`)
 }
 
 /** How far what is beneath each of these is, for a list or a board, as `readerId` is told it; none for a task with nothing beneath it. */
@@ -54,7 +56,7 @@ export async function readPlanIn(milestoneIds: readonly string[]): Promise<Plan>
       SELECT id FROM "Task" WHERE "milestoneId" = ANY(${[...milestoneIds]}::text[])
       UNION SELECT c.id FROM "Task" c JOIN down ON c."parentId" = down.id
     )
-    SELECT ${COLUMNS} FROM "Task" t WHERE t.id IN (SELECT id FROM down) ORDER BY t."createdAt", t.id`)
+    ${PLAN_TASKS} WHERE t.id IN (SELECT id FROM down) ORDER BY t."createdAt", t.id`)
 }
 
 /** These tasks and what they are under, for what each is due for; nothing beneath them, so no progress. */
@@ -64,7 +66,18 @@ export async function readPlanAbove(taskIds: readonly string[]): Promise<Plan> {
       SELECT id, "parentId" FROM "Task" WHERE id = ANY(${[...taskIds]}::text[])
       UNION SELECT p.id, p."parentId" FROM "Task" p JOIN up ON p.id = up."parentId"
     )
-    SELECT ${COLUMNS} FROM "Task" t WHERE t.id IN (SELECT id FROM up)`)
+    ${PLAN_TASKS} WHERE t.id IN (SELECT id FROM up)`)
+}
+
+/**
+ * The epics and initiatives of these projects with no milestone of their own, and what they are under: nothing else of what
+ * has none, which may be thousands, unless it is `whole`, for what is in none of them.
+ */
+export async function readPlanOfNone(projectIds: readonly string[], whole = false): Promise<Plan> {
+  const rows = await prisma.task.findMany({
+    where: { projectId: { in: [...projectIds] }, milestoneId: null, archived: false, ...(whole ? {} : { type: { kind: { in: [...CARD_KINDS] } } }) }, select: { id: true },
+  })
+  return readPlanAbove(rows.map(r => r.id))
 }
 
 /** The milestones these projects' tasks are due for, their own or from what they are under, wherever either is. */

@@ -28,12 +28,12 @@ async function world() {
   const agent = await createAgent()
   await chatSession(w.owner.id, agent.id)
   const day = await w.milestone(w.bakery.id, 'Opening day')
-  const open = await w.task(w.bakery.id, 'Open the shop', { milestoneId: day.id })
-  const oven = await w.task(w.ovens.id, 'Secret oven', { milestoneId: day.id, planFinish: new Date('2027-05-03') })
+  const open = await w.epic(w.bakery.id, 'Open the shop', { milestoneId: day.id })
+  const oven = await w.epic(w.ovens.id, 'Secret oven', { milestoneId: day.id, planFinish: new Date('2027-05-03') })
   const brick = await w.task(w.ovens.id, 'Secret brick', { parentId: oven.id, state: 'DONE' })
   return { ...w, agent, day, open, oven, brick, key: `BAKE-${day.number}` }
 }
-const said = (r: Awaited<ReturnType<typeof getRoadmapOp>>) => r.milestones.map(m => [m.name, m.done, m.total, m.countIs, m.tasks.map(t => t.title)])
+const said = (r: Awaited<ReturnType<typeof getRoadmapOp>>) => r.milestones.map(m => [m.name, m.done, m.total, m.tasks.map(t => t.title)])
 
 describe('get_roadmap @AS7 @SC-2434', () => {
   it("in a project is that project's, whether it is named or not, and what is elsewhere a number", async () => {
@@ -41,26 +41,39 @@ describe('get_roadmap @AS7 @SC-2434', () => {
     const run = runCtx(w.bakery.id, { taskId: w.open.id })
     const roadmap = await getRoadmapOp(run, {})
     expect(roadmap.milestones).toEqual([{
-      milestoneId: w.day.id, key: w.key, project: 'BAKE', name: 'Opening day', date: '2027-05-01', done: 1, total: 3, countIs: 'all of it', tasksOutOfSight: 2,
-      tasks: [{ taskId: w.open.id, key: `BAKE-${w.open.number}`, title: 'Open the shop', type: 'Task', column: 'To do', state: 'TODO', project: 'BAKE', due: null }],
+      milestoneId: w.day.id, key: w.key, project: 'BAKE', name: 'Opening day', date: '2027-05-01', done: 1, total: 3, atRisk: 1, tasksOutOfSight: 2,
+      tasks: [{ taskId: w.open.id, key: `BAKE-${w.open.number}`, title: 'Open the shop', type: 'Epic', column: 'To do', state: 'TODO', project: 'BAKE', due: null }],
     }])
     expect(await getRoadmapOp(run, { projectId: w.bakery.id })).toEqual(roadmap)
     await expectForbidden(getRoadmapOp(run, { projectId: w.ovens.id }))
     const elsewhere = await getRoadmapOp(runCtx(w.ovens.id, { taskId: w.oven.id }), {})
-    expect(elsewhere.milestones).toMatchObject([{ inAnotherProject: true, done: 1, total: 2, countIs: 'your part of it', tasks: [{ title: 'Secret oven', atRisk: 'Due 2 days after its milestone', done: 1, total: 1 }] }])
+    expect(elsewhere.milestones).toMatchObject([{ inAnotherProject: true, done: 1, total: 3, atRisk: 1, tasksOutOfSight: 1, tasks: [{ title: 'Secret oven', atRisk: 'Due after its milestone', done: 1, total: 1 }] }])
     expect(elsewhere.milestones[0]).not.toHaveProperty('milestoneId')
     expect(JSON.stringify(elsewhere)).not.toMatch(/BAKE|Open the shop|Opening day|2027-05-01/)
   })
 
   it("for a person is every project they see, and no more than a connection is limited to", async () => {
     const w = await world()
-    const whole = [['Opening day', 1, 3, 'all of it', ['Secret oven', 'Open the shop']]]
+    const whole = [['Opening day', 1, 3, ['Secret oven', 'Open the shop']]]
     expect(said(await getRoadmapOp(chatCtx(w.owner.id), {}))).toEqual(whole)
     expect(said(await getRoadmapOp(connection(w.owner.id), {}))).toEqual(whole)
-    expect(said(await getRoadmapOp(connection(w.baker.id), {}))).toEqual([['Opening day', 1, 3, 'all of it', ['Open the shop']]])
-    expect(said(await getRoadmapOp(connection(w.owner.id, [w.ovens.id]), {}))).toEqual([['Opening day', 1, 2, 'your part of it', ['Secret oven']]])
+    expect(said(await getRoadmapOp(connection(w.baker.id), {}))).toEqual([['Opening day', 1, 3, ['Open the shop']]])
+    expect(said(await getRoadmapOp(connection(w.owner.id, [w.ovens.id]), {}))).toEqual([['Opening day', 1, 3, ['Secret oven']]])
     await expectForbidden(getRoadmapOp(connection(w.owner.id, [w.ovens.id]), { projectId: w.bakery.id }))
     await expectForbidden(getRoadmapOp(connection(w.baker.id), { projectId: w.ovens.id }))
+  })
+})
+
+describe('get_roadmap, what is not a card @SC-2434', () => {
+  it("counts a milestone's ungrouped tasks, and lists the epics and initiatives with no milestone, of the projects the call reaches alone", async () => {
+    const w = await world()
+    await w.task(w.bakery.id, 'Sweep', { milestoneId: w.day.id, state: 'DONE' })
+    await w.epic(w.bakery.id, 'Second shop')
+    await w.epic(w.ovens.id, 'Secret plan')
+    await w.task(w.bakery.id, 'Loose')
+    const read = async (who: CallerContext) => { const r = await getRoadmapOp(who, {}); return [r.milestones[0]!.ungroupedTasks, r.noMilestone.map(t => t.title).sort()] }
+    expect(await read(connection(w.owner.id))).toEqual([{ done: 1, total: 1, atRisk: 0 }, ['Second shop', 'Secret plan']])
+    for (const who of [connection(w.baker.id), connection(w.owner.id, [w.bakery.id]), runCtx(w.bakery.id, { taskId: w.open.id })]) expect(await read(who)).toEqual([{ done: 1, total: 1, atRisk: 0 }, ['Second shop']])
   })
 })
 

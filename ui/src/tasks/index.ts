@@ -14,7 +14,7 @@ export {
   RUN_STATES, SHOWN_RUN_STATES, runStateLabel, runStateClasses, isRunPending, runNeedsPerson, runWaitText,
 } from './runState'
 export type { RunState, RunWaitNote } from './runState'
-export { taskStateWords, TASK_STATE_WORDS, UNREAD_REASON_START, WAITING_FOR_ANSWER_REASON } from './taskStateWords'
+export { taskStateWords, TASK_STATE_WORDS, LOST_ACCESS_REASON_START, UNREAD_REASON_START, WAITING_FOR_ANSWER_REASON } from './taskStateWords'
 export type { TaskStateInput, TaskStateWords, TaskStateKind, TaskNextStep, TaskWaitsOn } from './taskStateWords'
 export { PRIORITY_SELECTED_CLASSES } from './priorityColors'
 
@@ -61,7 +61,7 @@ export type { SelectionAction } from './TasksSelection'
 export { TasksListHeading } from './TasksListHeading'
 export {
   scorecardsOf, narrowedLine, shownCount, NO_COUNTS, filterChips, filterChoices, filterKindsOf, filterLabel, withFilter,
-  updatedText, dueText, dueGroupOf, groupByDue, todayText, SORTS, DEFAULT_SORT, DUE_GROUPS,
+  dueText, dueGroupOf, groupByDue, todayText, SORTS, DEFAULT_SORT, DUE_GROUPS,
 } from './taskListWords'
 export type { Scorecard, FilterKind, FilterChip, DueGroup, TaskSortChoice } from './taskListWords'
 export { DEFAULT_COLUMNS, orderedColumns, toggleColumn, parseColumns, columnLabel, fieldColumn } from './taskListColumns'
@@ -70,7 +70,7 @@ export type {
   TaskListOption, TaskListFieldOption, TaskListColumn,
 } from './taskListTypes'
 export { NewTaskRow } from './NewTaskRow'
-export { PriorityDot, TasksViewHeader, TaskGroupHeading, TASK_BUTTON, TASK_BUTTON_PRIMARY } from './TasksToolParts'
+export { TasksViewHeader, TaskGroupHeading, TASK_BUTTON, TASK_BUTTON_PRIMARY } from './TasksToolParts'
 export { OverflowMenu } from './OverflowMenu'
 export type { OverflowItem } from './OverflowMenu'
 export { TaskInTool, TaskFact } from './TaskInTool'

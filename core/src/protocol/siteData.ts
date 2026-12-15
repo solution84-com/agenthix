@@ -18,7 +18,7 @@
  *  from this array, so changing it here changes both without a second edit.
  *
  *  Two things own storage: a person and a project (ADR-0061). A product and a
- *  programme group projects and own nothing. */
+ *  program group projects and own nothing. */
 export const WORKSPACE_OWNER_TYPES = ['project', 'user'] as const
 
 export type WorkspaceOwnerType = (typeof WORKSPACE_OWNER_TYPES)[number]

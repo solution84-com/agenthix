@@ -30,7 +30,7 @@ stateDiagram-v2
 | `scheduled_change` | A change to hq's machine or to a site is booked, moved, about to start, started, cancelled, failed or missed (maintenance: [host management](../../architecture/host-management.md#maintenance-changes-now-or-at-a-set-time)) | Every active member for a change to hq; for a change to a site, the active members of the projects on it. One per change and per new time or outcome, with the projects the person has there and the time in their own time zone; dismissible, and a person who put the last one away still hears of the next. It clears when the change completes or is replaced |
 | `conversation_approval` | Work in a [conversation](../conversations/conversations.md) asks for the person's okay | The conversation's reader (in a task's thread, everyone who has spoken in it and the person the task is for), linked to the conversation, with the request's own line. It clears once the request is answered or stopped |
 | `conversation_result` | Work a conversation started has ended | The same people, with the first line of the agent's reply that presents it (or the result's own line when no reply can run). It is history from the start |
-| `task_mention` | Someone names the person with `@` in a [comment on a task](../tasks/task.md#comments) | Whoever is named, once for each comment, linked to the comment. It asks for nothing, so it is history from the start, and the bell doesn't count it |
+| `task_mention` | Someone names the person with `@` in a [comment on a task](../tasks/task.md#comments) | Whoever is named, once for each comment, linked to the comment. It asks for nothing, so it is never under Needs you; the bell counts it until it is seen |
 | Anything else | — | Never needs the person; it is history from the start |
 
 `tool_approval`, `task_waiting`, `credential_health` and `conversation_approval` ask the person to act — approve, open the task, renew access. Nobody is notified
@@ -101,7 +101,7 @@ not in it; those are Home's.
 
 A notification is `unread` until it has been in view in the open panel — those visible when it opens, without
 scrolling, and the rest as they come into view. It then becomes `read`. **The bell counts what is new:** Needs
-you items not yet seen, and every persistent notification still open, seen or not, so opening the panel does not
+you items and mentions (`task_mention`) not yet seen, and every persistent notification still open, seen or not, so opening the panel does not
 put the bell out while a site is still down. The Needs you heading, and Home's count, keep the total.
 
 ## Handled, and how requests clear themselves

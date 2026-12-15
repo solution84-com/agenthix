@@ -2,14 +2,14 @@
 import { describe, expect, it } from 'vitest'
 import type { TaskTypeUse } from '../../../../taskTypeUse'
 import {
-  BUILT_IN_KEPT, OPEN_TASKS_KEEP_IT, ONLY_NEVER_USED, VIEWER_CANNOT_CHANGE_TYPES, columnRemoveWhy, droppedBefore, moveColumnWords,
+  BUILT_IN_KEPT, OPEN_TASKS_KEEP_IT, ONLY_NEVER_USED, columnRemoveWhy, droppedBefore, moveColumnWords,
   movedWithinState, otherStatesHint, typeMenu, typeSubline,
 } from '../typeRules'
 
 const use = (over: Partial<TaskTypeUse> = {}): TaskTypeUse => ({ typeId: 't', tasks: 0, open: 0, used: false, madeFrom: null, columns: {}, ...over })
 const custom = { kind: 'CUSTOM' as const, archivedAt: null }
 
-describe('a type in the list', () => {
+describe('a type in the list @SC-2461', () => {
   it('says Task and Epic are built in, and where a template type came from', () => {
     expect(typeSubline({ kind: 'TASK', archivedAt: null }, use())).toBe('Built in · New task starts here')
     expect(typeSubline({ kind: 'EPIC', archivedAt: null }, use({ tasks: 2 }), true)).toBe('Built in · 2 tasks')
@@ -32,13 +32,14 @@ describe('a type in the list', () => {
     expect(fresh.every(i => i.disabledWhy === undefined)).toBe(true)
   })
 
-  it('offers an archived type back, and greys everything for a Viewer', () => {
+  it('offers an archived type back, and nothing to who may not change it @T5b @SC-2492', () => {
     expect(typeMenu({ kind: 'CUSTOM', archivedAt: new Date() }, use(), true).map(i => i.action)).toEqual(['edit', 'restore', 'delete'])
-    expect(typeMenu(custom, use(), false).every(i => i.disabledWhy === VIEWER_CANNOT_CHANGE_TYPES)).toBe(true)
+    // Nothing is offered to who may not change them: the page says why once (tasks.md T5b).
+    expect(typeMenu(custom, use(), false)).toEqual([])
   })
 })
 
-describe("a type's columns", () => {
+describe("a type's columns @SC-2461", () => {
   const columns = [
     { id: 'a', name: 'Submitted', state: 'BACKLOG' as const },
     { id: 'b', name: 'Accepted', state: 'TODO' as const },

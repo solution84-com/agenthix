@@ -1,49 +1,57 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { FOCUS_RING, NativeSelect } from '@agenthix/ui/primitives'
+import { ChevronDown } from 'lucide-react'
+import { Button, FOCUS_RING, PopSheet } from '@agenthix/ui/primitives'
 import { useBackgroundRead } from '@agenthix/ui/attention'
+import { RoadmapProjects } from '../../../shared/components/slot/RoadmapProjects'
 import { AppShell } from '../../../shared/layouts/AppShell'
+import { useRecordProjectOpen } from '../../place/recordPlaceOpen'
 import { RoadmapView } from '../components/roadmap/RoadmapView'
-import { PROJECT_PARAM, ROADMAP_HREF } from '../paths'
-import { projectLabel } from '../roadmapProjects'
+import { PROJECT_PARAM, ROADMAP_HREF, roadmapModeOf, type RoadmapMode } from '../paths'
+import { projectLabel, type ListedProject } from '../roadmapProjects'
 import { useRoadmapProjects } from '../useRoadmapProjects'
 
 function Frame({ project, children }: { /** The one looked at: the panel that names it may be out of sight. */ project?: string; children: ReactNode }) {
   return (
     <AppShell breadcrumbs={project ? [{ label: 'Roadmap', href: ROADMAP_HREF }, { label: project }] : [{ label: 'Roadmap' }]}>
-      <main className="min-w-0 flex-1 overflow-y-auto bg-surface-1 pb-8">{children}</main>
+      <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto bg-surface-1">{children}</main>
     </AppShell>
   )
 }
 
 /** Roadmap on the rail (RD1): every project the person can open, or the one its panel, or on a phone the menu at the top, chose. */
 export function RoadmapPage() {
-  const [params, setParams] = useSearchParams()
+  const [params] = useSearchParams()
   const { query, projects } = useRoadmapProjects()
   const read = useBackgroundRead(query, { what: 'The roadmap' })
   const key = params.get(PROJECT_PARAM)
+  const chosen = key ? projects?.find(p => p.key === key) : undefined
+  useRecordProjectOpen(chosen)
   if (read.failedWithoutData) return <Frame><div className="px-6 py-6 max-lg:px-3">{read.nudge}</div></Frame>
   if (!projects) return <Frame><p className="px-6 py-6 text-small text-text-muted max-lg:px-3">Loading…</p></Frame>
-  const chosen = key ? projects.find(p => p.key === key) : undefined
   if (key && !chosen) return <Frame><NoSuchProject /></Frame>
-  const choose = (next: string) => setParams((now) => {
-    const p = new URLSearchParams(now)
-    if (next) p.set(PROJECT_PARAM, next)
-    else p.delete(PROJECT_PARAM)
-    return p
-  })
   return (
     <Frame project={chosen && projectLabel(chosen)}>
-      <RoadmapView
-        key={chosen?.id ?? 'all'} only={chosen?.id} projects={projects}
-        chooser={(
-          <NativeSelect aria-label="Project" className="w-48 lg:hidden" value={chosen?.key ?? ''} onChange={e => choose(e.target.value)}>
-            <option value="">All projects</option>
-            {projects.map(p => <option key={p.id} value={p.key}>{projectLabel(p)}</option>)}
-          </NativeSelect>
-        )}
-      />
+      <RoadmapView key={chosen?.id ?? 'all'} only={chosen?.id} projects={projects} chooser={<Chooser projects={projects} chosen={chosen} mode={roadmapModeOf(params)} />} />
     </Frame>
+  )
+}
+
+/** Which project's, where the panel beside the rail is out of sight: the same choices, in a sheet on a phone. */
+function Chooser({ projects, chosen, mode }: { projects: readonly ListedProject[]; chosen?: ListedProject; mode: RoadmapMode }) {
+  const [open, setOpen] = useState(false)
+  const name = chosen ? projectLabel(chosen) : 'All projects'
+  return (
+    <span className="relative min-w-0 lg:hidden">
+      <Button variant="secondary" aria-label={`Project: ${name}`} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(!open)} className="max-w-48">
+        <span className="min-w-0 truncate">{name}</span><ChevronDown size={14} aria-hidden className="ml-1 shrink-0" />
+      </Button>
+      {open && (
+        <PopSheet label="Project" role="dialog" align="left" onClose={() => setOpen(false)}>
+          <RoadmapProjects projects={projects} chosenId={chosen?.id ?? null} mode={mode} phone onChoose={() => setOpen(false)} />
+        </PopSheet>
+      )}
+    </span>
   )
 }
 

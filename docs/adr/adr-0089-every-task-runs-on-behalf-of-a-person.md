@@ -46,6 +46,8 @@ front of someone who did not choose it, under their name.
   > approvals notify them; the task's person is the default for runs nobody started.
 - **If that person loses access to the project, the task is blocked** with a reason that says so,
   until a project admin assigns it to someone else. It is never reassigned automatically.
+  > **Superseded by adr-0231** *(2026-12-14)*, this point only: only a task with an agent or a run is blocked. It is
+  > still never reassigned automatically.
 
 ## What this binds
 

@@ -16,14 +16,27 @@ export const TAP = 'max-sm:[&>button]:relative max-sm:[&>button]:after:absolute 
 /** More than this are folded: the page's comments stay within reach. */
 const SHOWN = 30
 
-function Row({ task: t, action, menus, marked }: { task: PlanCard; action?: BoardMenuItem; menus: boolean; marked: boolean }) {
+/** "Waits for SHOP-55", or of several "Waits for 2 here" (tasks.md T22a): the other rows it waits for, by key. */
+const waitsWords = (keys: readonly string[]) => (keys.length === 1 ? `Waits for ${keys[0]}` : `Waits for ${keys.length} here`)
+
+/** Ticking rows to act on several: those that may be, and those that are. */
+export interface Ticks { may: ReadonlySet<string>; on: ReadonlySet<string>; toggle: (t: PlanCard) => void }
+
+function Row({ task: t, waitsFor = [], action, menus, marked, ticks }: { task: PlanCard; waitsFor?: readonly string[]; action?: BoardMenuItem; menus: boolean; marked: boolean; ticks?: Ticks }) {
+  const ticked = !!ticks?.on.has(t.id)
   return (
-    <li className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 px-4 py-2.5 ${menus ? WIDE.menus : WIDE.plain} ${marked ? 'bg-surface-hover' : ''}`}>
+    <li data-ticked={ticked || undefined} className={`relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 py-2.5 pr-4 ${ticks ? 'pl-11' : 'pl-4'} ${menus ? WIDE.menus : WIDE.plain} ${ticked ? 'bg-selected' : marked ? 'bg-surface-hover' : ''}`}>
+      {ticks?.may.has(t.id) && (
+        <label className="absolute inset-y-0 left-0 flex w-11 cursor-pointer items-center justify-center">
+          <input type="checkbox" aria-label={`Select ${t.title}`} className="size-4 accent-accent" checked={ticked} onChange={() => ticks.toggle(t)} />
+        </label>
+      )}
       <span className="min-w-0">
         <Link to={taskHref(t.key)} title={t.title} className={`block truncate rounded text-body hover:underline ${t.state === 'DONE' ? 'text-text-secondary' : 'text-text-primary'} ${FOCUS_RING}`}>{t.title}</Link>
-        <span className="mt-0.5 flex min-w-0 items-center gap-1.5 text-micro text-text-muted">
+        <span className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-micro text-text-muted">
           <TaskTypePill name={t.type.name} kind={t.type.kind} /><span className="shrink-0">{t.key}</span><span className="min-w-0 truncate" title={t.project.name}>· {t.project.name}</span>
           {t.atRisk && <RiskPill why={t.atRisk} />}
+          {waitsFor.length > 0 && <span title={waitsFor.join(', ')} className="shrink-0 rounded-full bg-chip px-2 py-0.5 text-text-secondary">{waitsWords(waitsFor)}</span>}
         </span>
       </span>
       <span className="col-span-full row-start-2 flex items-center gap-3 @xl:contents">
@@ -36,28 +49,29 @@ function Row({ task: t, action, menus, marked }: { task: PlanCard; action?: Boar
   )
 }
 
-/** Tasks listed in a card in a page's body, one level, each opening its own page: a task's subtasks (tasks.md T7). */
-export function TaskRows({ title, tasks, actionOf, marked, children }: {
+interface Lines {
   title: string
-  tasks: readonly PlanCard[]
+  /** `waitsFor`: the keys of the others here that it waits for. */
+  tasks: readonly (PlanCard & { waitsFor?: readonly string[] })[]
   /** A row's ⋯: what this reader may do with it. */
   actionOf?: (t: PlanCard) => BoardMenuItem | undefined
   /** The id of one just added. */
   marked?: string
-  /** The card's last row: adding to it. */
-  children?: ReactNode
-}) {
+  ticks?: Ticks
+}
+
+/** The rows themselves, the first of a long list and then all of it. */
+export function TaskLines({ title, tasks, actionOf, marked, ticks }: Lines) {
   const [all, setAll] = useState(false)
   const folded = !all && tasks.length > SHOWN + 1
   const shown = folded ? tasks.filter((t, n) => n < SHOWN || t.id === marked) : tasks
   const actions = new Map(tasks.map(t => [t.id, actionOf?.(t)]))
   const menus = [...actions.values()].some(Boolean)
   return (
-    <section aria-label={title} className="@container rounded-xl border border-border bg-card">
-      <h2 className="px-4 py-2.5 text-body font-medium text-text-primary">{title}</h2>
+    <>
       {tasks.length > 0 && (
         <ul aria-label={title} className="divide-y divide-border-subtle border-t border-border-subtle">
-          {shown.map(t => <Row key={t.id} task={t} action={actions.get(t.id)} menus={menus} marked={t.id === marked} />)}
+          {shown.map(t => <Row key={t.id} task={t} waitsFor={t.waitsFor} action={actions.get(t.id)} menus={menus} marked={t.id === marked} ticks={ticks} />)}
         </ul>
       )}
       {folded && (
@@ -65,7 +79,21 @@ export function TaskRows({ title, tasks, actionOf, marked, children }: {
           <button type="button" onClick={() => setAll(true)} className={`rounded text-small font-medium text-text-secondary hover:text-text-primary max-sm:min-h-11 ${FOCUS_RING}`}>Show all {tasks.length}</button>
         </p>
       )}
-      {children && <footer className="border-t border-border-subtle px-4 py-2.5">{children}</footer>}
+    </>
+  )
+}
+
+/** The card they stand in, in a page's body; its last row is adding to it. */
+export const TASKS_CARD = '@container rounded-xl border border-border bg-card'
+export const TasksFoot = ({ children }: { children: ReactNode }) => <footer className="border-t border-border-subtle px-4 py-2.5">{children}</footer>
+
+/** Tasks listed in a card in a page's body, one level, each opening its own page: a task's subtasks (tasks.md T7). */
+export function TaskRows({ children, ...lines }: Lines & { /** The card's last row: adding to it. */ children?: ReactNode }) {
+  return (
+    <section aria-label={lines.title} className={TASKS_CARD}>
+      <h2 className="px-4 py-2.5 text-body font-medium text-text-primary">{lines.title}</h2>
+      <TaskLines {...lines} />
+      {children && <TasksFoot>{children}</TasksFoot>}
     </section>
   )
 }

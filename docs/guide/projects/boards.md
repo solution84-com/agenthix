@@ -12,7 +12,7 @@ tasks can open its boards. A **Planner**, a **Member** and an **Admin** can move
 ## The Boards list
 
 Open **Boards** in a project. It lists the two built-in boards, then every board the project has saved. Each shows how its
-tasks spread across its columns, and how many need you. **New board** makes a saved board. **Boards** in the rail
+tasks spread across its columns, and, to Members and Admins, how many need a person. **New board** makes a saved board. **Boards** in the rail
 lists the boards of all your projects.
 
 The built-in boards are:
@@ -24,10 +24,10 @@ The built-in boards are:
 
 ![A board's tasks, grouped under its columns](https://github.com/solution84-com/agenthix/releases/download/v0.1.0/project-board.png)
 
-Open a board to see its cards in columns, with a count at the top of each. A card is calm: the task's priority and key,
-its title, and, when it has an agent, the agent's picture at the left of the foot with its ring (see [Tasks](tasks.md#the-tasks-list))
+Open a board to see its cards in columns, with a count at the top of each. A card is calm: the task's key,
+its title, a ring with how many of its subtasks are done when it has any, and, when it has an agent, the agent's picture at the left of the foot with its ring (see [Tasks](tasks.md#the-tasks-list))
 and a **⋯** menu at the right, shown when you hover over the card. On a board that mixes types, the type shows as a
-word before the key. A card with subtasks shows how many are done. A Viewer and a Planner see no ring and no run on a card.
+word before the key. A card doesn't show the task's priority: its place in the column says what comes first. A Viewer and a Planner see no ring and no run on a card.
 
 - **Drag a card** to another column to move the task, or up and down in a column to change its rank. The order is the
   project's one order, the same on every board.

@@ -16,6 +16,8 @@ import { OptionChips } from '../../../../library/components/TaskTemplateHolds'
 import { INPUT } from '../Part'
 import { settingsTabHref } from '../SettingsTabs'
 import { SettingsFormFrame } from './SettingsFormFrame'
+import { PageRoleLine } from '../../../components/RoleLine'
+import { useTaskRights } from '../../../../shared/hooks/useTaskRights'
 import { holdsWords, identityWords } from './publishWords'
 import { BUILT_IN_KEPT, tasksWords } from './typeRules'
 
@@ -62,7 +64,10 @@ export function PublishTaskTemplatePage() {
   const nameId = useId()
   const { project, place } = useProjectPlace(key)
   const projectId = project?.id
-  const { data: source } = useQuery(getTaskTemplateSource, projectId ? { projectId } : undefined, { enabled: !!projectId })
+  const rights = useTaskRights(projectId)
+  // Opened by its address by someone who may not change the types, as in a closed project: no form, and the line says why.
+  const locked = rights.known && !!rights.whyNotWork
+  const { data: source } = useQuery(getTaskTemplateSource, projectId ? { projectId } : undefined, { enabled: !!projectId && !locked })
   const publish = useAction(publishTaskTemplate)
   const propose = useAction(proposeTaskTemplate)
   const attention = useAttention()
@@ -90,9 +95,9 @@ export function PublishTaskTemplatePage() {
   return (
     <SettingsFormFrame
       projectKey={key} place={place} projectName={project?.name} title={title} under={under}
-      onCancel={back} submit={{ label: publishes ? 'Publish' : 'Send for review', onClick: send, disabled: !!why, why }}
+      onCancel={back} submit={locked ? null : { label: publishes ? 'Publish' : 'Send for review', onClick: send, disabled: !!why, why }}
     >
-      {!source ? <p className="text-small text-text-muted">Loading…</p> : (
+      {locked && projectId ? <PageRoleLine projectId={projectId} when framed={false} /> : !source ? <p className="text-small text-text-muted">Loading…</p> : (
         <div className="max-w-3xl space-y-5">
           <div className="max-w-[420px]">
             <label htmlFor={nameId} className="mb-1.5 block text-small text-text-secondary">Name</label>

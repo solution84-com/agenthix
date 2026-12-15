@@ -16,7 +16,7 @@ const show = () => render(
 )
 afterEach(() => { cleanup(); read.data = undefined; read.isLoading = false })
 
-describe('a key no task has', () => {
+describe('a key no task has @SC-2438', () => {
   it('opens the milestone that has it', () => {
     read.data = { key: 'BAKE-101' }
     show()

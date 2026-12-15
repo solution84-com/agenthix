@@ -15,6 +15,7 @@ const USE = [
   { typeId: 'task', tasks: 12, open: 4, used: true, madeFrom: null, columns: {} },
   { typeId: 'feat', tasks: 3, open: 2, used: true, madeFrom: { title: 'Issues', version: '1.0.0' }, columns: {} },
 ]
+vi.mock('../../../../components/RoleLine', () => ({ PageRoleLine: ({ when }: { when: boolean }) => (when ? <p role="note">The line says why</p> : null), RoleLine: () => <p role="note">The line says why</p> }))
 vi.mock('wasp/client/operations', () => ({
   useAction: (a: unknown) => a,
   useQuery: (q: string) => ({ data: q === 'getTaskTypes' ? TYPES : q === 'getTaskTypeUse' ? USE : { mayPublish: false }, refetch: vi.fn() }),
@@ -33,7 +34,7 @@ afterEach(() => { cleanup(); vi.clearAllMocks(); ops.mayWork = true })
 const project = { id: 'p1', key: 'WEB', name: 'Website relaunch' } as SettingsProject
 const wrap = (ui: React.ReactElement) => render(<MemoryRouter>{ui}</MemoryRouter>)
 
-describe('Task types', () => {
+describe('Task types @SC-2461', () => {
   it('reads each type across the four states, with where it came from and its tasks', () => {
     wrap(<TaskTypesTab project={project} />)
     const table = screen.getByRole('table', { name: 'Task types' })
@@ -58,12 +59,15 @@ describe('Task types', () => {
     expect(archive.title).toBe('Open tasks still use it: change their type first')
   })
 
-  it("greys New task type for a Viewer, with why, and offers Propose to someone who doesn't publish", () => {
+  it('offers who may not change them no New task type and no ⋯ @T5b @SC-2492', () => {
     ops.mayWork = false
     wrap(<TaskTypesActions project={project} />)
-    const button = screen.getByRole('button', { name: 'New task type' }) as HTMLButtonElement
-    expect(button.disabled).toBe(true)
-    expect(button.title).toBe("Viewers can't change the project's task types.")
+    expect(screen.queryByRole('button', { name: 'New task type' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'More on task types' })).toBeNull()
+  })
+
+  it("offers Propose to someone who doesn't publish", () => {
+    wrap(<TaskTypesActions project={project} />)
     fireEvent.click(screen.getByRole('button', { name: 'More on task types' }))
     expect(screen.getByRole('menuitem', { name: /Propose as task template/ })).toBeTruthy()
   })

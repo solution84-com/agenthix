@@ -4,8 +4,8 @@ import { deriveSlug } from '../shared/identifiers'
 import { projectsWithWork, visibleProjectsFilter } from '../projects/membership'
 
 /**
- * Whose eyes the projects under a product or programme are seen through. A
- * product and a programme are org structure and everyone may see them; what
+ * Whose eyes the projects under a product or program are seen through. A
+ * product and a program are org structure and everyone may see them; what
  * hangs under them are projects, and a private project's name, key,
  * description, task counts and states are not for anyone off its member list
  * (spec §6.4, SC-402). An open project is listed to everyone, as its preview is
@@ -51,10 +51,10 @@ const projectsOfProgram = (viewer: ProjectViewer) => ({
   select: { id: true, name: true, key: true, description: true },
 })
 
-// A product or programme that is not there is a 404, never the database's own failure (which answers 500).
+// A product or program that is not there is a 404, never the database's own failure (which answers 500).
 const isMissingRow = (err: unknown): boolean => (err as { code?: string } | null)?.code === 'P2025'
 
-async function orNotFound<T>(what: 'Product' | 'Programme', run: () => Promise<T>): Promise<T> {
+async function orNotFound<T>(what: 'Product' | 'Program', run: () => Promise<T>): Promise<T> {
   try {
     return await run()
   } catch (err) {
@@ -169,7 +169,7 @@ export async function getProgram(programId: string, viewer: ProjectViewer) {
     where: { id: programId },
     include: { projects: projectsOfProgram(viewer) },
   })
-  if (!program) throw new HttpError(404, 'Programme not found')
+  if (!program) throw new HttpError(404, 'Program not found')
   return program
 }
 
@@ -178,7 +178,7 @@ export async function getProgramBySlug(slug: string, viewer: ProjectViewer) {
     where: { slug },
     include: { projects: projectsOfProgram(viewer) },
   })
-  if (!program) throw new HttpError(404, `Programme with slug "${slug}" not found`)
+  if (!program) throw new HttpError(404, `Program with slug "${slug}" not found`)
   return program
 }
 
@@ -190,7 +190,7 @@ export async function createProgram(params: {
 }) {
   const existingSlugs = await slugsOf('program')
   const slug = params.slug && params.slug.trim() ? checkedSlug(deriveSlug(params.slug), existingSlugs) : deriveSlug(params.name, existingSlugs)
-  // A programme groups projects and owns nothing (ADR-0061) — no files home is
+  // A program groups projects and owns nothing (ADR-0061) — no files home is
   // provisioned for it. Named fields only: the id is generated.
   const { name, description, status } = params
   return prisma.program.create({ data: { name, description, status, slug } })
@@ -205,7 +205,7 @@ export async function updateProgram(params: {
 }) {
   const { programId, name, description, status } = params
   const slug = params.slug === undefined ? undefined : checkedSlug(params.slug, await slugsOf('program', programId))
-  return orNotFound('Programme', () => prisma.program.update({
+  return orNotFound('Program', () => prisma.program.update({
     where: { id: programId },
     data: { name, slug, description, status },
     include: { _count: { select: { projects: true } } },
@@ -213,7 +213,7 @@ export async function updateProgram(params: {
 }
 
 export async function deleteProgram(programId: string) {
-  await orNotFound('Programme', () => prisma.$transaction(async (tx) => {
+  await orNotFound('Program', () => prisma.$transaction(async (tx) => {
     await tx.project.updateMany({ where: { programId }, data: { programId: null } })
     await tx.program.delete({ where: { id: programId } })
   }))

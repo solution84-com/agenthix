@@ -16,11 +16,11 @@ export interface TaskNowProps {
   approval?: ReactNode
   /** Why a waiting task has not started, when hq knows. */
   waitText?: string | null
-  /** Why Dismiss is not offered on this failure, when it is not. */
-  noRetryReason?: string | null
   readOnly?: boolean
   /** Whose the run is, when it is someone else's: "started by Mia". */
   startedBy?: string | null
+  /** When it is set to run on its own: a task that never ran has something to say only for that. */
+  scheduledAt?: string | Date | null
   busy?: boolean
   onDismiss: () => void
   /** Points down to the run in the Runs tab. */
@@ -85,9 +85,7 @@ export function TaskNow(p: TaskNowProps) {
               {[p.agentName, latest ? whenText(latest.endedAt ?? latest.createdAt, p.now) : null].filter(Boolean).join(' · ')}
             </p>
             {latest && <SeeRun run={latest} onSeeRun={p.onSeeRun} />}
-            {p.noRetryReason ? (
-              <p className="w-full text-small text-text-muted">{p.noRetryReason}</p>
-            ) : !p.readOnly && (
+            {!p.readOnly && (
               <span className="ml-auto flex gap-2">
                 <Button variant="secondary" disabled={p.busy} onClick={p.onDismiss}>Dismiss</Button>
               </span>
@@ -109,12 +107,11 @@ export function TaskNow(p: TaskNowProps) {
         </section>
       )
     case 'notStarted':
-      return (
+      // Never run and waiting for nothing: no block.
+      return p.scheduledAt ? (
         <section aria-label="Now" className={`${BLOCK} border-border bg-card`}>
-          <p className="text-body text-text-muted">
-            Now: not started · {p.agentName ?? 'Its agent'} runs it when you press Run, or at the time you set.
-          </p>
+          <p className="text-body text-text-primary">{p.agentName ?? 'Its agent'} runs it at {whenText(p.scheduledAt, p.now)}.</p>
         </section>
-      )
+      ) : null
   }
 }

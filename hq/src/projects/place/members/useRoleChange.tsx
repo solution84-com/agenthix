@@ -23,18 +23,18 @@ export function losesTheWorkWords(c: Pick<RoleChange, 'who' | 'kind' | 'to'>): {
   if (c.kind === 'you') {
     return {
       title: `Make yourself a ${role}?`, confirm: `Become a ${role}`,
-      says: `You still ${keep}, and lose its conversations, files and runs at once. Open tasks done for you wait for someone else. Only another of its admins can give the work back.`,
+      says: `You still ${keep}, and lose its conversations, files and runs at once. Open tasks of yours with an agent or a run wait for someone else. Only another of its admins can give the work back.`,
     }
   }
   if (c.kind === 'team') {
     return {
       title: `Make ${c.who} ${role}s?`, confirm: `Make them ${role}s`,
-      says: `Those with no higher role here of their own still ${keep}, and lose its conversations, files and runs at once. Open tasks done for them wait for someone else.`,
+      says: `Those with no higher role here of their own still ${keep}, and lose its conversations, files and runs at once. Open tasks of theirs with an agent or a run wait for someone else.`,
     }
   }
   return {
     title: `Make ${c.who} a ${role}?`, confirm: `Make a ${role}`,
-    says: `They still ${keep}, and lose its conversations, files and runs at once. Open tasks done for them wait for someone else.`,
+    says: `They still ${keep}, and lose its conversations, files and runs at once. Open tasks of theirs with an agent or a run wait for someone else.`,
   }
 }
 

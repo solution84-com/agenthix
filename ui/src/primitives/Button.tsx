@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, ReactNode } from 'react'
+import type { ButtonHTMLAttributes, ReactNode, Ref } from 'react'
 import { BUTTON_VARIANT, type ButtonVariant } from './buttonStyles'
 import { DISABLED, FOCUS_RING, withoutHover } from './controlStyles'
 import { Tooltip } from './Tooltip'
@@ -18,6 +18,7 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   leadingIcon?: ReactNode
   /** Refused for a reason known in advance: greyed but focusable, the reason in its tooltip, a press opens the dialog. */
   refusal?: Refusal
+  ref?: Ref<HTMLButtonElement>
   children: ReactNode
 }
 

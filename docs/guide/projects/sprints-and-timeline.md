@@ -53,19 +53,26 @@ overdue.
 
 ## The timeline
 
-Open **Timeline** to see tasks against dates.
+The timeline is a view of the [roadmap](plan-across-projects.md#the-roadmap). Open **Roadmap** in a project, or in the rail for every
+project, and select **Timeline**. It has the same milestones, filters, totals and **+ New** as **Cards** and **Flow**, drawn against dates.
 
-- **Week**, **Month** and **Quarter** set the scale.
-- **‹**, **Today** and **›** move through time.
-- **Show** chooses **Tasks**, **Parents** (tasks with subtasks) or **Milestones**.
-- Each task type has its own lane. **Types** chooses which appear.
-- A task's bar runs from its plan **Start** to its **Finish**. Drag the bar to move it, or an end to change it. That changes
+- **Week**, **Month** and **Quarter** set the scale. **‹**, **Today** and **›** move through time.
+- Each milestone is a row with its **⚑** on its date and a dashed line down through what is under it. Its epics and initiatives
+  are next, by their first date.
+- Select **▸** beside a row to show what is under it, and **▾** to hide it. Subtasks of every project you can open are there, at every
+  level; how many more there are in projects you can't open is said as a number.
+- **Ungrouped tasks** holds the tasks in no epic or initiative. It is there under **No milestone** too, so a project with only plain tasks has
+  a timeline. Select its name to open the milestone's page at those tasks.
+- A task's bar runs from its plan **Start** to its due date. **◆** marks one that has only one date. One without both has a
+  lighter bar over its subtasks' dates, which runs to its own **◆** if it has one. Past its due date and not done, it says **Late**. With no date
+  at all it is last, and says **No date**.
+- Drag a bar to move it, an end to change it, or a **◆** to change that date, if you plan in the task's project. That changes
   only the plan: it never starts or stops a run.
-- **▶** marks a task's own start time, the time **Run at…** set.
-- A task with subtasks in the project spans theirs, unless it has dates of its own. A milestone shows as ⚑ on its date: see
-  [Plan across projects](plan-across-projects.md#set-what-it-is-all-for).
+- **+** on a row adds inside it: an epic on a milestone or an initiative, a task on anything else. On a task's row it shows when you point at it.
+- Drag the edge of the names to make them wider or narrower, or select it and use the arrow keys.
 
-A Planner can move plans; the start times and the work agents did show only to Members and Admins, who also move start times. A Viewer
-looks.
+In one project's roadmap the **sprints** are a row on top. Members and Admins also see, on that project's own tasks, the work agents did and
+**▶**, the time **Run at…** set, which they can drag.
 
-Select a bar to open its task. **‹ Timeline** returns you to where you were.
+Select a task's name or its bar to open it. The page's address keeps the view, the scale and where you were, so Back and a link return to it.
+On a phone the same rows stand without the chart, each with its dates at its end.

@@ -14,10 +14,10 @@ import { maySeeRecord } from '../conversations/members/reading'
 import { requireConversationReader } from '../conversations/readingRule'
 import { cardLine } from '../conversations/coordinator/notify'
 import { toMessageView } from '../conversations/store/messages'
-import { readableMentions, TASK_MENTION_TYPE } from './taskMention'
+import { readableMentions } from './taskMention'
 import { mayAnswerJoinRequest } from '../conversations/wayIn/joinRequest'
 import {
-  AGENT_JOIN_REQUEST_TYPE, PROJECT_HANDED_ON_TYPE, PROJECT_MOVED_TYPE, PROJECT_TAKEN_OVER_TYPE, taskKeyOf,
+  AGENT_JOIN_REQUEST_TYPE, PROJECT_HANDED_ON_TYPE, PROJECT_MOVED_TYPE, PROJECT_TAKEN_OVER_TYPE, TASK_MENTION_TYPE, taskKeyOf,
 } from './notificationKinds'
 
 /** The columns a notification's check reads. */

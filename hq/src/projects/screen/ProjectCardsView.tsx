@@ -41,7 +41,7 @@ export interface ProjectRow {
 }
 
 /**
- * The Projects page: a card for each project the person can see, filtered by product and programme. Their pinned
+ * The Projects page: a card for each project the person can see, filtered by product and program. Their pinned
  * projects lead; then, grouped by space (spaces screens N22), Your space, the spaces they work in and the spaces
  * whose projects they only see, each with theirs by latest activity, then the others they can see, and its closed projects
  * folded away. Until the spaces are read the cards are not grouped: theirs, then *Other projects you can see*.
@@ -93,8 +93,8 @@ export function ProjectCardsView({ projects, products, programs, lineOf, isLoadi
           </FilterSelect>
         )}
         {programs.length > 0 && (
-          <FilterSelect label="Programme" value={programId} onChange={setProgramId}>
-            <option value="">All programmes</option>
+          <FilterSelect label="Program" value={programId} onChange={setProgramId}>
+            <option value="">All programs</option>
             {programs.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
           </FilterSelect>
         )}

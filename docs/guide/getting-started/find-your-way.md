@@ -69,7 +69,7 @@ Nothing traps focus.
 
 **Projects** shows the project you are in, or the last one you opened: its name with **▾**, keep-open, and every section with the count where it has one. Select **▾** to switch project. The list opens to the right and starts with the project's **space**, which opens that space in the Spaces panel, then **Find a project**, a search across every project you can see, then **Pinned** and **Recent**, the last three projects you opened, kept by HQ, so the same on every device. Before you have pinned or opened any, **Your projects** lists the projects you're in instead. The project you are on is the highlighted row. Before you have opened a project the panel itself is a list of projects, in the shape the next section describes: **Find a project**, **Pinned**, then every project you opened, newest first, with **New project** and **All projects** at the foot. A project you can't see is never named.
 
-**Roadmap** lists **All projects**, then Your space and each project whose tasks you can see. Choose one to see its roadmap alone: see [Plan across projects](../projects/plan-across-projects.md#the-roadmap).
+**Roadmap** has **Find a project**, **All projects**, then **Pinned** and **Recent**, the last three projects you opened. Find any other whose tasks you can see, Your space too, by typing its name. Choose one to see its roadmap alone: see [Plan across projects](../projects/plan-across-projects.md#the-roadmap).
 
 ## Boards, Your tasks, Your artefacts, Workspaces, Routines and Workrooms
 
@@ -94,7 +94,7 @@ With nothing pinned or opened, a panel has one line between Find and its foot: *
 
 The organisation's page is a page, not a panel. Open it from your menu behind your initials, with **Organisation**. The path above it reads **Organisation**, then the card you opened, as in **Organisation / Products**. No rail icon is lit on it.
 
-It holds a card each for **People**, **All spaces**, **Agents**, **Teams**, **Knowledge**, **Products**, **Programmes** and **Library**, and for organisation admins its **Today**. **Library**, which is what the organisation has installed for its agents, is no longer in the rail: open it from its card, which tells people who can act on it how many items need them. An agent's page still links to a skill that is missing from the Library. [Your organisation's page and sign-in](../people/your-organisation.md) has the rest.
+It holds a card each for **People**, **All spaces**, **Agents**, **Teams**, **Knowledge**, **Products**, **Programs** and **Library**, and for organisation admins its **Today**. **Library**, which is what the organisation has installed for its agents, is no longer in the rail: open it from its card, which tells people who can act on it how many items need them. An agent's page still links to a skill that is missing from the Library. [Your organisation's page and sign-in](../people/your-organisation.md) has the rest.
 
 ## On a phone
 

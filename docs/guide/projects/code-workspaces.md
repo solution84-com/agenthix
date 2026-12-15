@@ -50,8 +50,8 @@ Work is code work when its workspace is a code workspace. Nobody is asked, and t
   conversation's place holds ("in shop-app, add a login page") and it starts the work in that workspace. A workspace of
   another place is not one it can change from here. The conversation gets one branch in each workspace its work changes,
   and most conversations have none.
-- **A task** with a **workspace** set to a code workspace. Choose the workspace on the task's form, or ask the agent to make
-  the task; it names the workspace.
+- **A task** with a **Code workspace** chosen. It starts at **None**: choose the workspace on the task's form, or ask the agent to make
+  the task; it names the workspace. A task always has its own folder as well.
 
 Only someone who may work in the workspace's project gets a branch: anyone else's ask is refused, and nothing is made. A branch
 has one chat: its task's conversation, or the conversation it came from. To change another conversation's or task's branch,

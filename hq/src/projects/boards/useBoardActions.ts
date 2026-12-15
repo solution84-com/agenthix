@@ -62,12 +62,13 @@ export function useBoardActions({ project, s, board, onBoard, onBack }: {
     navigate(`/projects/${encodeURIComponent(project.key)}/tasks/new${query}`)
   }
 
-  const moreItems: OverflowItem[] = [
-    { label: 'Save as new board…', onSelect: () => setDialog('save'), disabledReason: whyNotPlan },
+  // What they may not do isn't offered: the page says why once (tasks.md T5b).
+  const moreItems: OverflowItem[] = whyNotPlan ? [] : [
+    { label: 'Save as new board…', onSelect: () => setDialog('save') },
     ...(saved ? [
-      { label: 'Rename…', onSelect: () => setDialog('rename'), disabledReason: whyNotPlan },
-      { label: 'Duplicate', onSelect: () => attempt(`${saved.name} was not copied`, async () => onBoard((await duplicateFn({ boardId: saved.id! })).id)), disabledReason: whyNotPlan },
-      { label: 'Delete…', danger: true, separatorBefore: true, onSelect: () => setDialog('delete'), disabledReason: whyNotPlan },
+      { label: 'Rename…', onSelect: () => setDialog('rename') },
+      { label: 'Duplicate', onSelect: () => attempt(`${saved.name} was not copied`, async () => onBoard((await duplicateFn({ boardId: saved.id! })).id)) },
+      { label: 'Delete…', danger: true, separatorBefore: true, onSelect: () => setDialog('delete') },
     ] : []),
   ]
 
@@ -76,7 +77,7 @@ export function useBoardActions({ project, s, board, onBoard, onBack }: {
       : spec.kind === 'STATE' ? defaultColumnFor(s.choices, s.choices?.types.find(t => t.kind === 'TASK')?.id, column.key)?.id ?? null
         : null
     return [
-      ...(into ? [{ label: `New task in ${column.name}`, onSelect: () => newTask(into), disabledReason: whyNotPlan }] : []),
+      ...(into && !whyNotPlan ? [{ label: `New task in ${column.name}`, onSelect: () => newTask(into) }] : []),
       ...(finishing ? [{ label: 'Fold to a strip', onSelect: fold }] : []),
       // A type's settings are the project's, which only who sees its work has.
       ...(spec.kind === 'TYPE' && spec.typeId && project.seesWork !== false
@@ -172,18 +173,18 @@ export function boardPhoneActions({ board, s, actions, talk, startAll, reset, pi
   pin?: PhoneAction | null
 }): PhoneAction[] {
   const why = actions.whyNotPlan
-  const first: PhoneAction = board === 'new'
-    ? { label: 'Save as board', onSelect: actions.openSave, disabledWhy: why }
-    : { label: 'New task', onSelect: () => actions.newTask(null), disabledWhy: why }
+  const first: PhoneAction | null = why ? null : board === 'new'
+    ? { label: 'Save as board', onSelect: actions.openSave }
+    : { label: 'New task', onSelect: () => actions.newTask(null) }
   const changed = s.changed && board !== 'new'
   const notSaved = s.view ? filterWords(s.view.filter, s.choices).join(' · ') : ''
   return [
-    first,
+    ...(first ? [first] : []),
     ...(startAll ? [{ label: 'Start all agents…', onSelect: startAll }] : []),
     ...(talk ? [{ label: 'Talk about this board', onSelect: talk }] : []),
     ...(changed ? [
       { label: 'Save changes', hint: notSaved && s.base?.saved ? `${notSaved} is not saved on ${s.base.saved.name} yet` : undefined, onSelect: actions.saveChanges, disabledWhy: actions.saveChangesWhy ?? undefined },
-      { label: 'Save as new board…', onSelect: actions.openSave, disabledWhy: why },
+      ...(why ? [] : [{ label: 'Save as new board…', onSelect: actions.openSave }]),
       { label: 'Reset', onSelect: reset },
     ] : actions.moreItems.map(i => ({ label: i.label, danger: i.danger, disabledWhy: i.disabledReason, onSelect: () => void i.onSelect() }))),
     ...(pin ? [pin] : []),

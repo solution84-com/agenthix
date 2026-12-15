@@ -42,7 +42,7 @@ E2E_CLIENT_URL=<hq's web address> E2E_SERVER_URL=<hq's server address> npm run e
 | `mobile-responsive.spec.ts` | The shell at 375px: no horizontal scroll, the drawer, full-screen panels | No |
 | `projectsBoards.spec.ts` | The Projects screen: filters, empty states, Boards and Workspaces views, return to the list after a delete | The delete test (`E2E_DELETE_PROJECT_KEY`) |
 | `taskPlanning.spec.ts` | Planning on a task's page: a subtask by its name in two projects, what a Planner sees of it and takes off, a parent in another project, a topic with someone named arriving live, New task as a Planner | Yes, in two projects of its own, deleted at the end |
-| `planningLists.spec.ts` | Planning in the lists: the Parent column and its search over any project, one Status filter, a Planner setting a parent for ticked tasks, moving a card, a board without a word of what agents do, the sprint, and types on the timeline | Yes, in two projects of its own, deleted at the end |
+| `planningLists.spec.ts` | Planning in the lists: the Parent column and its search over any project, one Status filter, a Planner setting a parent for ticked tasks, moving a card, a board without a word of what agents do, the sprint, and the roadmap's Timeline | Yes, in two projects of its own, deleted at the end |
 | `taskDelete.spec.ts` | Deleting a task needs a second, confirming click | Yes (`E2E_TASK_KEY`) |
 | `executionSiteRegistry.spec.ts` | The registry list, the registration-token and device-code routes gone, project placement | Yes |
 | `mobilePairing.spec.ts` | The mobile pairing page: QR, link, countdown, regenerate | Creates pairing codes |

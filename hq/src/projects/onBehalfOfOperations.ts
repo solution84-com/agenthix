@@ -8,6 +8,7 @@ import { WORKING_ROLES } from '@agenthix/core'
 import { notifyProjectBoards } from './boardNotify'
 import { withExecutionState } from './executionState'
 import { HttpError, prisma } from 'wasp/server'
+import { isProjectClosed } from './closedProject'
 import { projectRole, requireProjectAdmin } from './membership'
 import { requireTaskReader } from './taskAccess'
 import { createTaskComment } from './taskStateService'
@@ -25,7 +26,8 @@ export type PersonRef = {
 }
 
 export type TaskOnBehalfOf = {
-  onBehalfOf: PersonRef & { hasAccess: boolean }
+  /** `mayWork`: whether work may be done for them here now, as every start asks. */
+  onBehalfOf: PersonRef & { hasAccess: boolean; mayWork: boolean }
   queuedBy:
     | { kind: 'person'; person: PersonRef }
     | { kind: 'agent'; agentId: string; agentName: string | null; agentHandle: string | null; sessionId: string | null }
@@ -56,8 +58,9 @@ export async function entitledPeople(projectId: string, viewerId?: string): Prom
     .sort((a, b) => (a.username ?? '').localeCompare(b.username ?? ''))
 }
 
-async function isProjectAdmin(projectId: string, userId: string): Promise<boolean> {
-  return (await projectRole(projectId, userId)) === 'ADMIN'
+/** Its admin may choose someone else, as `requireProjectAdmin` decides: never in a closed project, where nothing changes. */
+async function mayReassign(projectId: string, userId: string): Promise<boolean> {
+  return (await projectRole(projectId, userId)) === 'ADMIN' && !(await isProjectClosed(projectId))
 }
 
 export const getTaskOnBehalfOf = async ({ taskId }: { taskId: string }, context: Ctx): Promise<TaskOnBehalfOf | null> => {
@@ -78,7 +81,7 @@ export const getTaskOnBehalfOf = async ({ taskId }: { taskId: string }, context:
 
   // Who it is for, and nothing of its runs (access.md A7).
   if (!seesWork) {
-    return { onBehalfOf: { ...person(task.onBehalfOfUserId), hasAccess: true }, queuedBy: null, blockedForLostAccess: false, canReassign: false, candidates: [] }
+    return { onBehalfOf: { ...person(task.onBehalfOfUserId), hasAccess: true, mayWork: true }, queuedBy: null, blockedForLostAccess: false, canReassign: false, candidates: [] }
   }
 
   let queuedBy: TaskOnBehalfOf['queuedBy'] = null
@@ -92,11 +95,12 @@ export const getTaskOnBehalfOf = async ({ taskId }: { taskId: string }, context:
     }
   }
 
-  const canReassign = await isProjectAdmin(projectId, context.user.id)
+  const [canReassign, mayWork] = await Promise.all([mayReassign(projectId, context.user.id), personMayWorkInProject(projectId, task.onBehalfOfUserId)])
   return {
-    onBehalfOf: { ...person(task.onBehalfOfUserId), 
+    onBehalfOf: {
+      ...person(task.onBehalfOfUserId), mayWork,
       // A Planner's own task is theirs until a member takes it up: nobody lost anything.
-      hasAccess: (await personMayWorkInProject(projectId, task.onBehalfOfUserId)) || (await personMayPlanInProject(projectId, task.onBehalfOfUserId)),
+      hasAccess: mayWork || (await personMayPlanInProject(projectId, task.onBehalfOfUserId)),
     },
     queuedBy,
     blockedForLostAccess: task.runState === 'RUN_BLOCKED' && task.runStateReason === LOST_ACCESS_REASON,

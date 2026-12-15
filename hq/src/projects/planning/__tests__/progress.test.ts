@@ -1,13 +1,14 @@
 /** Every figure of a plan, over a small one: a bakery's opening, its ovens and its vans, each a project of its own. */
 import { describe, expect, it } from 'vitest'
 import {
-  beneath, milestoneOf, outOfSightBeneath, outOfSightIn, planOf, progressByState, progressOf, riskOf, tasksIn, unseenOf, type PlanMilestone, type PlanTask,
+  beneath, isPlanned, milestoneOf, milestoneTotal, outOfSightBeneath, outOfSightIn, planOf, progressByState, progressOf, riskOf, splitBy, tasksIn, unseenOf, upward, type PlanMilestone, type PlanTask,
 } from '../progress'
+import { cardsIn } from '../sections'
 
 const day = (iso: string) => new Date(`${iso}T00:00:00Z`)
 let number = 0
 const task = (id: string, projectId: string, more: Partial<PlanTask> = {}): PlanTask => ({
-  id, projectId, number: ++number, title: `The ${id}`, parentId: null, milestoneId: null, state: 'TODO', archived: false, due: null, ...more,
+  id, projectId, number: ++number, title: `The ${id}`, kind: 'TASK', parentId: null, milestoneId: null, state: 'TODO', archived: false, start: null, due: null, rank: null, ...more,
 })
 const OPENING: PlanMilestone = { id: 'opening', projectId: 'bakery', name: 'Opening day', date: day('2027-05-01'), releasedAt: null }
 const DELIVERY: PlanMilestone = { id: 'delivery', projectId: 'vans', name: 'First delivery', date: day('2027-06-01'), releasedAt: null }
@@ -74,6 +75,26 @@ describe('milestones @SC-2426', () => {
   })
 })
 
+describe("a milestone's one total @SC-2431", () => {
+  const inOpening = (p = plan()) => tasksIn(p, 'opening')
+  const totalOf = (change: Parameters<typeof plan>[0] = {}) => { const p = plan(change); return milestoneTotal(p, inOpening(p)) }
+  it('counts every task due for it once, how many are done, and how many are themselves due after it', () => {
+    expect(totalOf()).toEqual({ done: 2, total: 6, atRisk: 0 })
+    // One late task is one at risk, though everything it is under is at risk with it.
+    expect(totalOf({ brick: { due: day('2027-05-20') } })).toEqual({ done: 2, total: 6, atRisk: 1 })
+    expect(totalOf({ brick: { due: day('2027-05-20'), state: 'DONE' } })).toEqual({ done: 3, total: 6, atRisk: 0 })
+  })
+  it("leaves out what was put away unfinished, and what beneath it is due for another", () => {
+    expect(totalOf({ till: { archived: true } }).total).toBe(5)
+    expect(totalOf({ paint: { due: day('2027-07-01') } }).atRisk).toBe(0)
+  })
+  it('splits into one project and the others, none where a side has no tasks, and always adds up', () => {
+    expect(splitBy(inOpening(), 'ovens')).toEqual({ here: { done: 1, total: 2 }, others: { done: 1, total: 4 } })
+    expect(splitBy(inOpening(), 'vans')).toEqual({ here: null, others: { done: 2, total: 6 } })
+    expect(splitBy(tasksIn(plan(), 'delivery'), 'vans')).toEqual({ here: { done: 1, total: 3 }, others: null })
+  })
+})
+
 describe('at risk @SC-2418', () => {
   it('is a task due after its milestone, and whatever it is under, in words', () => {
     const p = plan({ till: { due: day('2027-05-20') } })
@@ -100,11 +121,11 @@ describe('at risk @SC-2418', () => {
     expect(riskOf(plan({ oven }), 'open', BAKER)).toBe("A subtask you can't see is due after Opening day")
     expect(riskOf(plan({ oven, brick: { due: day('2027-05-03') } }), 'open', BAKER)).toBe('The brick is due 2 days after Opening day')
   })
-  it('names no milestone elsewhere to a run kept to its project', () => {
+  it('names no milestone elsewhere to a run kept to its project, nor how many days after it, which would tell its date', () => {
     const p = plan({ open: { milestoneId: 'delivery' }, till: { due: day('2027-06-03') }, oven: { due: day('2027-06-04') } })
-    expect(riskOf(p, 'till', BAKER, true)).toBe('Due 2 days after its milestone')
-    expect(riskOf(p, 'open', BAKER, true)).toBe('The till is due 2 days after its milestone')
-    expect(riskOf(p, 'oven', new Set(['ovens']), true)).toBe('Due 3 days after its milestone')
+    expect(riskOf(p, 'till', BAKER, true)).toBe('Due after its milestone')
+    expect(riskOf(p, 'open', BAKER, true)).toBe('The till is due after its milestone')
+    expect(riskOf(p, 'oven', new Set(['ovens']), true)).toBe('Due after its milestone')
     expect(riskOf(plan({ open: { milestoneId: 'delivery' }, oven: { due: day('2027-06-04') } }), 'open', BAKER, true)).toBe("A subtask you can't see is due after its milestone")
   })
   it("doesn't name a milestone that is only on what they can't see", () => {
@@ -129,5 +150,27 @@ describe('what is out of sight @SC-2416', () => {
     const p = plan({ oven: { milestoneId: 'opening' } })
     expect(outOfSightIn(p, 'opening', BAKER)).toEqual([{ taskId: 'oven', direct: true, count: 2 }])
     expect(outOfSightIn(p, 'opening', BAKER).reduce((n, f) => n + f.count, 0)).toBe(unseenOf(tasksIn(p, 'opening'), BAKER))
+  })
+})
+
+describe('what is kept from one task to the next @SC-2430 @SC-2472', () => {
+  it('is what each would be told by itself, over any plan', () => {
+    let seed = 7
+    const random = (n: number) => { seed = (seed * 1_103_515_245 + 12_345) % 2_147_483_648; return Math.floor((seed / 2_147_483_648) * n) }
+    for (let round = 0; round < 200; round++) {
+      const tasks = Array.from({ length: 30 }, (_, n): PlanTask => ({
+        id: `${n}`, projectId: `p${random(3)}`, number: n, title: `${n}`, kind: random(3) ? 'EPIC' : 'TASK', parentId: n > 0 && random(6) ? `${random(n)}` : null, milestoneId: random(4) ? null : `m${random(3)}`,
+        state: random(3) ? 'TODO' : 'DONE', archived: !random(5), start: null, due: null, rank: null,
+      }))
+      const p = planOf(tasks, ['m0', 'm1', 'm2'].map(id => ({ id, projectId: 'p0', name: id, date: null, releasedAt: null })))
+      const due = (id: string) => upward(p, id).find(t => t.milestoneId !== null)?.milestoneId
+      const looks = (t: PlanTask) => t.projectId !== 'p2'
+      const cardOf = cardsIn(p, looks)
+      for (const { id } of [...tasks].sort(() => random(2) - 0.5)) {
+        expect(milestoneOf(p, id)?.milestone.id).toBe(due(id))
+        const tops = upward(p, id).filter(t => t.kind === 'EPIC' && looks(t) && (due(id) === undefined ? !t.archived : isPlanned(t)) && due(t.id) === due(id))
+        expect(cardOf(id)?.id).toBe(tops.at(-1)?.id)
+      }
+    }
   })
 })

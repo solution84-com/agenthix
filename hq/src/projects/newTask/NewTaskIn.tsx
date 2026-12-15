@@ -1,15 +1,14 @@
 import { useMemo, useRef, useState } from 'react'
 import type { CustomFieldView, TaskTypeView } from '@agenthix/core'
-import { useQuery, getTaskTypes, getTaskWorkspaces, getProjectSprints, getCustomFields } from 'wasp/client/operations'
+import { useQuery, getTaskTypes, getProjectSprints, getCustomFields } from 'wasp/client/operations'
 import { useBackgroundRead } from '@agenthix/ui/attention'
 import { useUsername } from '../../shared/useUsername'
 import { useTaskRights } from '../../shared/hooks/useTaskRights'
 import { TaskModelField } from '../../models-settings/components/TaskModelField'
 import { useProjectAgents } from '../hooks/useProjectAgents'
-import { TaskWorkspaceField, defaultTaskWorkspace } from '../components/TaskWorkspaceField'
-import { useNewTaskPlaces } from '../pages/NewTaskInMenu'
+import { TaskWorkspaceField } from '../components/TaskWorkspaceField'
+import { usePlacesFor, useNewTaskPlaces } from '../pages/NewTaskInMenu'
 import { sprintPickChoices } from '../pages/taskSelectionWords'
-import { retryUnlessDenied } from '../place/retryUnlessDenied'
 import type { ProjectSprints } from '../projectSprintView'
 import { NewTaskForm, type NewTaskFormProps } from './NewTaskForm'
 import type { NewTaskProject } from './NewTaskDetails'
@@ -24,7 +23,7 @@ export interface MadeTask { id: string; key: string }
  * New task's form over what hq has (tasks.md T11): the types, sprints, fields and agents of the project chosen, read
  * again when another is, and of the projects the person plans in. `NewTaskPage` and a subtask's dialog both draw this one.
  */
-export function NewTaskIn({ project: first, defaults, parentSettled, onMade, onCreated, onCancel, topBarOnPhone, onState }: {
+export function NewTaskIn({ project: first, defaults, settled, onMade, onCreated, onCancel, topBarOnPhone, inDialog, onState }: {
   /** The project it starts in. */
   project: NewTaskProject
   defaults: NewTaskDefaults
@@ -32,15 +31,16 @@ export function NewTaskIn({ project: first, defaults, parentSettled, onMade, onC
   onMade?: (task: MadeTask) => void
   /** Made, with Create more off. */
   onCreated: (task: MadeTask) => void
-} & Pick<NewTaskFormProps, 'parentSettled' | 'onCancel' | 'topBarOnPhone' | 'onState'>) {
-  const projects = useNewTaskPlaces()
-  const [projectId, setProjectId] = useState(first.id)
-  const project = projects.find(p => p.id === projectId) ?? first
+} & Pick<NewTaskFormProps, 'settled' | 'onCancel' | 'topBarOnPhone' | 'inDialog' | 'onState'>) {
+  const anywhere = useNewTaskPlaces(), forThat = usePlacesFor(settled === 'parent' ? defaults.parent?.projectId : defaults.milestone?.projectId)
+  const projects = settled ? forThat : anywhere
+  // Kept whole: one the person may no longer plan in is still the one this form is for.
+  const [project, setProject] = useState(first)
+  const projectId = project.id
   const rights = useTaskRights(projectId)
   const seesWork = !rights.whyNotWork
   const typesQuery = useQuery(getTaskTypes, { projectId })
   const typesRead = useBackgroundRead(typesQuery, { what: 'The project’s types' })
-  const { data: workspaces } = useQuery(getTaskWorkspaces, { projectId, taskId: null }, { enabled: rights.known && seesWork, retry: retryUnlessDenied })
   const { data: series } = useQuery(getProjectSprints, { projectId })
   const { data: fieldRows } = useQuery(getCustomFields, { projectId })
   const agents = useProjectAgents(projectId)
@@ -56,14 +56,14 @@ export function NewTaskIn({ project: first, defaults, parentSettled, onMade, onC
     <>
       {typesRead.nudge && <div className="px-6 pt-4 max-sm:px-3">{typesRead.nudge}</div>}
       <NewTaskForm
-        defaults={defaults} types={types} agents={agents} project={project} projects={projects} parentSettled={parentSettled} seesWork={seesWork}
-        sprints={sprints} fields={(fieldRows ?? []) as CustomFieldView[]} personName={personName} blockedReason={rights.whyNotPlan} topBarOnPhone={topBarOnPhone} onState={onState}
+        defaults={defaults} types={types} agents={agents} project={project} projects={projects} settled={settled} seesWork={seesWork}
+        sprints={sprints} fields={(fieldRows ?? []) as CustomFieldView[]} personName={personName} blockedReason={rights.whyNotPlan} topBarOnPhone={topBarOnPhone} inDialog={inDialog} onState={onState}
         // A task made in the project before, with a step after it that failed, stays there: the next try makes one here.
-        onProject={(id) => { progress.current = freshProgress(); setProjectId(id) }}
+        onProject={(id) => { progress.current = freshProgress(); setProject(projects.find(p => p.id === id) ?? first) }}
         renderModel={({ agentId, value, onChange }) => <TaskModelField projectId={projectId} agentId={agentId} value={value} onChange={onChange} />}
-        renderWorkspace={({ value, onChange }) => <TaskWorkspaceField projectId={projectId} value={value === null ? '' : value} onChange={id => onChange(id ?? null)} />}
+        renderWorkspace={({ value, onChange }) => <TaskWorkspaceField projectId={projectId} value={value ?? ''} onChange={id => onChange(id ?? null)} />}
         onCreate={async (values) => {
-          const workspaceId = !seesWork ? null : values.workspaceId !== undefined ? values.workspaceId : defaultTaskWorkspace(workspaces) || null
+          const workspaceId = !seesWork ? null : values.workspaceId ?? null
           const { id, number } = await createNewTask(projectId, values, workspaceId, actions, progress.current, seesWork)
           progress.current = freshProgress()
           made.current = { id, key: `${project.key}-${number}` }

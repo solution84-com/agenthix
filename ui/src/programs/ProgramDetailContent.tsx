@@ -208,7 +208,7 @@ export function ProgramDetailContent({ program, allProjects, actions, onProgramD
         </div>
       </div>
 
-      {/* A programme groups projects and owns nothing (ADR-0061) — no files, no
+      {/* A program groups projects and owns nothing (ADR-0061) — no files, no
           workspaces, no members — so it has no storage tabs and needs no tab bar. */}
       <div className="flex-1 overflow-y-auto">
         {(

@@ -18,6 +18,7 @@ import { ParentSearch, parentChoices } from '../planning/components/pickers/Pare
 import { useDock } from '../../dock/DockContext'
 import { useBackgroundRead } from '@agenthix/ui/attention'
 import { pressFailureWords } from '../../shared/failureWords'
+import { PageRoleLine } from '../components/RoleLine'
 
 /** How often the list reads its tasks again, so a ring shows a run's progress while the person keeps talking. */
 const TASKS_REFRESH_MS = 15_000
@@ -79,8 +80,8 @@ export function ProjectTaskList({ project, initialCard, onOpen, onOpenRun }: {
   const talkButton = talk && (
     <Button variant="secondary" leadingIcon={<MessageSquare size={14} aria-hidden />} onClick={talk}>Talk about tasks</Button>
   )
-  const newTaskButton = (
-    <Button leadingIcon={<Plus size={14} aria-hidden />} onClick={newTask} disabled={!mayPlan} title={whyNotPlan}>
+  const newTaskButton = mayPlan && (
+    <Button leadingIcon={<Plus size={14} aria-hidden />} onClick={newTask}>
       New task
     </Button>
   )
@@ -93,6 +94,7 @@ export function ProjectTaskList({ project, initialCard, onOpen, onOpenRun }: {
         counts={page && list.narrowed && page.total !== undefined ? narrowedLine({ shown: shownCount(page.counts, list.card), total: page.total }) : null}
         action={<>{talkButton}{newTaskButton}</>} compact={inTopBar}
       />
+      <PageRoleLine projectId={project.id} when={!mayPlan || !!whyNotAgent} className="px-6 pb-2 max-lg:px-3 max-lg:pt-2" />
       {!read.failedWithoutData && read.nudge && <div className="px-6 max-lg:px-3">{read.nudge}</div>}
       <TasksScorecards
         cards={scorecardsOf(page?.counts ?? NO_COUNTS, 'project')} chosen={list.card} onChoose={list.chooseCard}

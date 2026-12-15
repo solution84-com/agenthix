@@ -45,6 +45,8 @@ export function TaskSprintFact({ task, whyNot, change, onChanged }: {
   const choices = sprintChoices(series)
   const current = task.sprintId ? [series?.current, ...(series?.upcoming ?? []), ...(series?.past ?? [])].find(s => s?.id === task.sprintId) : null
   const why = sprintFixedWhy(task, series, whyNot)
+  // Who may not plan reads its sprint by name, and nothing where it is in none (tasks.md T5a).
+  if (whyNot) return current ? <TaskFact label="Sprint">{current.title}</TaskFact> : null
   const choose = (sprintId: string) => change('The sprint', async () => {
     if (sprintId) await plan({ sprintId, taskIds: [task.id] })
     else await takeOut({ projectId: task.projectId, taskIds: [task.id] })

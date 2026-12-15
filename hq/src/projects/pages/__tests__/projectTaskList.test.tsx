@@ -19,6 +19,7 @@ vi.mock(uiDndCore, () => ({
 }))
 
 const h = vi.hoisted(() => ({ data: {} as Record<string, unknown>, talk: vi.fn(), ownTalk: [] as boolean[] }))
+vi.mock('../../components/RoleLine', () => ({ PageRoleLine: ({ when }: { when: boolean }) => (when ? <p role="note">The line says why</p> : null) }))
 vi.mock('wasp/client/operations', () => new Proxy({
   useQuery: (op: string) => ({ data: h.data[op], error: null, isLoading: false, dataUpdatedAt: 0, refetch: vi.fn() }),
   useAction: () => vi.fn().mockResolvedValue(undefined),
@@ -47,7 +48,7 @@ const as = (myRole: string, rows: unknown[] = [row]) => {
 beforeEach(() => { h.ownTalk = []; window.localStorage.clear() })
 afterEach(cleanup)
 
-describe('a project’s Tasks, by role', () => {
+describe('a project’s Tasks, by role @SC-2459', () => {
   it('a Member ticks, orders, adds, talks and chooses an agent', () => {
     as('MEMBER')
     expect(screen.getByRole('button', { name: 'Talk about tasks' })).toBeTruthy()
@@ -56,7 +57,21 @@ describe('a project’s Tasks, by role', () => {
     expect((within(screen.getByRole('toolbar', { name: '1 selected' })).getByRole('button', { name: 'Assign agent…' }) as HTMLButtonElement).disabled).toBe(false)
   })
 
-  it('a Planner does all of it but talk, and choose an agent, greyed with why', () => {
+  it('starts without a Parent column; Fields adds it, and a choice stored before keeps its own', () => {
+    const named = { ...row, parent: { name: 'Pay in three' } }
+    const headings = () => within(screen.getByTestId('list-header')).getAllByText(/./).map(e => e.textContent)
+    as('MEMBER', [named])
+    expect(headings()).toEqual(['Task', 'Status', 'Agent', 'Due'])
+    expect(screen.queryByText('Pay in three')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Fields' }))
+    fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Parent' }))
+    expect(headings()).toEqual(['Task', 'Status', 'Parent', 'Agent', 'Due'])
+    cleanup()
+    as('MEMBER', [named])
+    expect(headings()).toEqual(['Task', 'Status', 'Parent', 'Agent', 'Due'])
+  })
+
+  it('a Planner does all of it but talk, and choose an agent, which is left out and said once @T5b @SC-2492', () => {
     as('PLANNER')
     expect(screen.queryByRole('button', { name: 'Talk about tasks' })).toBeNull()
     expect(h.ownTalk.at(-1)).toBe(false)
@@ -65,15 +80,16 @@ describe('a project’s Tasks, by role', () => {
     fireEvent.click(screen.getByRole('checkbox'))
     const bar = within(screen.getByRole('toolbar', { name: '1 selected' }))
     expect((bar.getByRole('button', { name: 'Set parent…' }) as HTMLButtonElement).disabled).toBe(false)
-    const assign = bar.getByRole('button', { name: 'Assign agent…' }) as HTMLButtonElement
-    expect([assign.disabled, assign.title]).toEqual([true, 'Members choose the agent'])
+    expect(bar.queryByRole('button', { name: 'Assign agent…' })).toBeNull()
+    expect(screen.getByRole('note')).toBeTruthy()
   })
 
-  it('a Viewer looks: nothing to tick or drag, New task greyed with why, no Talk, not even where there is nothing yet', () => {
+  it('a Viewer looks: nothing to tick or drag, no New task, the line instead, no Talk, not even where there is nothing yet @T5b @SC-2492', () => {
     as('VIEWER')
     expect(screen.queryByRole('checkbox')).toBeNull()
     expect(screen.queryByRole('button', { name: /in the order/ })).toBeNull()
-    expect((screen.getByRole('button', { name: 'New task' }) as HTMLButtonElement).title).toBe('Planners and members change it')
+    expect(screen.queryByRole('button', { name: 'New task' })).toBeNull()
+    expect(screen.getByRole('note')).toBeTruthy()
     cleanup()
     as('VIEWER', [])
     expect(screen.getByText('Nobody has made a task in this project yet.')).toBeTruthy()

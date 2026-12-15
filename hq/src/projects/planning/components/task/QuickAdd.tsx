@@ -5,10 +5,12 @@ import type { TaskTypeView } from '@agenthix/core'
 import { BUTTON_PRIMARY, BUTTON_SECONDARY, FIELD_BOX, MENU_ITEM, MENU_ITEM_CHOSEN, OPENS_MENU, PLAIN_CONTROL, PlaceAvatar, PopSheet, Tooltip } from '@agenthix/ui/primitives'
 import { TaskTypePill } from '@agenthix/ui/tasks'
 import { pressFailureWords } from '../../../../shared/failureWords'
+import { useKeepWords } from '../../../../shared/keptWords/KeptWords'
 import { subtaskType, typeLike, type TypeWanted } from '../../../newTask/newTaskState'
-import { useNewTaskPlaces, type NewTaskPlace } from '../../../pages/NewTaskInMenu'
+import { useNewTaskPlaces, usePlacesFor, type NewTaskPlace } from '../../../pages/NewTaskInMenu'
 import { AddExisting } from './AddExisting'
-import { CreateSubtask, type ParentTask } from './CreateSubtask'
+import { addWords, EPIC, homeOf, type AddTo } from './addTo'
+import { CreateSubtask } from './CreateSubtask'
 
 const SQUARE = 'inline-flex size-9 shrink-0 items-center justify-center rounded-lg max-sm:size-11'
 
@@ -47,19 +49,32 @@ const tile = (p: NewTaskPlace) => <PlaceAvatar kind="project" id={p.id} name={p.
 const typeHere = (types: readonly TaskTypeView[], wanted: TypeWanted) => typeLike(types, wanted) ?? typeLike(types, { kind: 'TASK', name: 'Task' }) ?? types[0]
 
 /**
- * A subtask added by its name (tasks.md T8 to T10): one box, and beside it Add existing and the full form. Its type and
+ * A task added by its name, under a task or due for a milestone (tasks.md T8 to T10, roadmap.md RD10b): one box, and beside
+ * it Add existing and the full form. Its type and
  * project show in the box only while it is in use, already filled in, and stay as chosen for the next one. A name that
  * couldn't be added stays, with why under it.
  */
-export function QuickAdd({ parent, onMade }: {
-  parent: ParentTask
+export function QuickAdd({ to, onHolds, onMade, onLeave, inUseAtFirst = false }: {
+  to: AddTo
+  /** Whether something is in it, or opened from it, that would be lost were it taken away. */
+  onHolds?: (holds: boolean) => void
   /** The id of the one just made; none once the box is left. */
   onMade: (id?: string) => void
+  /** Escape in the empty box: it was opened by a press, and closes. */
+  onLeave?: () => void
+  /** It was opened by a press, so it has the focus. */
+  inUseAtFirst?: boolean
 }) {
-  const places = useNewTaskPlaces()
+  const anywhere = useNewTaskPlaces(), forThat = usePlacesFor(to.kind === 'milestone' ? to.milestone.project.id : to.kind === 'parent' ? to.task.project.id : undefined)
+  // Their own space isn't offered for a milestone, or under a task, others read, nor the other way (access.md A15).
+  const places = to.kind === 'none' ? anywhere : forThat
   const [title, setTitle] = useState('')
-  const [type, setType] = useState<TypeWanted>(() => subtaskType(parent.type))
-  const [projectId, setProjectId] = useState(parent.project.id)
+  const [type, setType] = useState<TypeWanted>(() => (to.kind === 'parent' ? subtaskType(to.task.type) : EPIC))
+  const [picked, setProject] = useState<NewTaskPlace>()
+  const home = homeOf(to)
+  // Under a task it starts where the task is; on a milestone, where that is if they plan there, else the first they plan in.
+  // Under No milestone by date there is no such place: one is asked for, unless there is only one.
+  const project: NewTaskPlace | undefined = picked ?? (to.kind === 'milestone' ? places.find(p => p.id === home?.id) ?? places[0] ?? home : home ?? (places.length === 1 ? places[0] : undefined))
   const [inUse, setInUse] = useState(false)
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState<string | null>(null)
@@ -68,24 +83,39 @@ export function QuickAdd({ parent, onMade }: {
   const form = useRef<HTMLFormElement>(null)
   const why = useId()
   const create = useAction(createTask)
-  const { data } = useQuery(getTaskTypes, { projectId })
-  const types = ((data ?? []) as TaskTypeView[]).filter(t => !t.archivedAt)
+  const { data } = useQuery(getTaskTypes, { projectId: project?.id ?? '' }, { enabled: !!project })
+  // Under No milestone only what has a card there (RD7b).
+  const offered = (all: readonly TaskTypeView[]) => all.filter(t => !t.archivedAt && (to.kind !== 'none' || t.kind === 'EPIC' || t.kind === 'INITIATIVE'))
+  const types = offered((data ?? []) as TaskTypeView[])
   const chosen = typeHere(types, type)
   const shownType = chosen ?? type
-  const project = places.find(p => p.id === projectId) ?? parent.project
   const typed = title.trim()
 
+  useKeepWords('quick-add', to.kind === 'parent' ? 'The subtask’s name' : 'The name of what you were adding', title)
+  const holds = title.trim() !== '' || failure !== null || opened !== null
+  const tell = useRef(onHolds)
+  tell.current = onHolds
+  useEffect(() => tell.current?.(holds), [holds])
+  useEffect(() => { if (inUseAtFirst) input.current?.focus() }, [inUseAtFirst])
   // On a phone the box grows as it is used: all of it stays in view.
   useEffect(() => { if (inUse) form.current?.scrollIntoView?.({ block: 'nearest' }) }, [inUse])
 
   const add = async () => {
     if (!typed || busy) return
+    if (!project) {
+      setFailure('Choose its project first.')
+      return
+    }
     setBusy(true)
     setFailure(null)
     try {
       // Enter may come before the types of a project just chosen: it is still made as the type shown.
-      const asShown = data ? chosen : typeHere((await getTaskTypes({ projectId })) as TaskTypeView[], type)
-      const made = await create({ projectId: project.id, title: typed, parentId: parent.id, ...(asShown ? { typeId: asShown.id } : {}) })
+      const asShown = data ? chosen : typeHere(offered((await getTaskTypes({ projectId: project.id })) as TaskTypeView[]), type)
+      if (to.kind === 'none' && !asShown) {
+        setFailure(`${project.name} has no epics or initiatives: their types were archived.`)
+        return
+      }
+      const made = await create({ projectId: project.id, title: typed, ...(to.kind === 'parent' ? { parentId: to.task.id } : to.kind === 'milestone' ? { milestoneId: to.milestone.id } : {}), ...(asShown ? { typeId: asShown.id } : {}) })
       setTitle('')
       onMade(made.id)
     } catch (e) {
@@ -108,10 +138,10 @@ export function QuickAdd({ parent, onMade }: {
           <label className="flex min-w-0 flex-1 items-center gap-2 pl-2 @max-md:basis-full">
             <Plus size={14} aria-hidden className="shrink-0 text-text-muted" />
             <input
-              ref={input} value={title} readOnly={busy} aria-label="Add a subtask" placeholder="Add a subtask" autoComplete="off"
+              ref={input} value={title} readOnly={busy} aria-label={addWords(to)} placeholder={addWords(to)} autoComplete="off"
               aria-invalid={failure ? true : undefined} aria-describedby={failure ? why : undefined}
               onChange={(e) => { setTitle(e.target.value); setFailure(null) }}
-              onKeyDown={(e) => { if (e.key === 'Escape') { setTitle(''); setFailure(null); e.currentTarget.blur() } }}
+              onKeyDown={(e) => { if (e.key === 'Escape') { if (!title) onLeave?.(); setTitle(''); setFailure(null); e.currentTarget.blur() } }}
               className="h-8 min-w-0 flex-1 bg-transparent text-body text-text-primary outline-none placeholder:text-text-muted max-sm:h-11"
             />
           </label>
@@ -123,9 +153,9 @@ export function QuickAdd({ parent, onMade }: {
                 onPick={id => pick(() => { const t = types.find(x => x.id === id)!; setType({ kind: t.kind, name: t.name }) })}
               />
               <Choose
-                label={`Project: ${project.name}`} shown={<>{tile(project)}<span className="text-micro font-medium">{project.key}</span></>}
-                options={places.map(p => ({ id: p.id, chosen: p.id === project.id, words: <>{tile(p)}<span className="min-w-0 flex-1 truncate">{p.name}</span><span className="text-micro text-text-muted">{p.key}</span></> }))}
-                onPick={id => pick(() => setProjectId(id))}
+                label={project ? `Project: ${project.name}` : 'Choose its project'} shown={project ? <>{tile(project)}<span className="text-micro font-medium">{project.key}</span></> : <span className="text-small">Project</span>}
+                options={places.map(p => ({ id: p.id, chosen: p.id === project?.id, words: <>{tile(p)}<span className="min-w-0 flex-1 truncate">{p.name}</span><span className="text-micro text-text-muted">{p.key}</span></> }))}
+                onPick={id => pick(() => { setProject(places.find(p => p.id === id)!); setFailure(null) })}
               />
               <Tooltip label="Add" side="top">
                 <button
@@ -138,14 +168,14 @@ export function QuickAdd({ parent, onMade }: {
             </>
           )}
         </form>
-        <Tooltip label="Add existing" side="top"><button type="button" aria-label="Add existing" aria-haspopup="dialog" onClick={() => setOpened('existing')} className={`${SQUARE} ${BUTTON_SECONDARY}`}><Search size={16} aria-hidden /></button></Tooltip>
+        {to.kind !== 'none' && <Tooltip label="Add existing" side="top"><button type="button" aria-label="Add existing" aria-haspopup="dialog" onClick={() => setOpened('existing')} className={`${SQUARE} ${BUTTON_SECONDARY}`}><Search size={16} aria-hidden /></button></Tooltip>}
         <Tooltip label="More details" side="top"><button type="button" aria-label="More details" aria-haspopup="dialog" onClick={() => setOpened('details')} className={`${SQUARE} ${BUTTON_SECONDARY}`}><Maximize2 size={16} aria-hidden /></button></Tooltip>
       </div>
       <p id={why} role="status" className={failure ? 'mt-1.5 text-small text-danger' : 'sr-only'}>{failure}</p>
-      {opened === 'existing' && <AddExisting parent={parent} onClose={() => setOpened(null)} />}
-      {opened === 'details' && (
+      {opened === 'existing' && to.kind !== 'none' && <AddExisting to={to} onClose={() => setOpened(null)} />}
+      {opened === 'details' && (project ?? places[0]) && (
         <CreateSubtask
-          parent={parent} project={project} start={{ title: typed, type: { kind: shownType.kind, name: shownType.name } }} onClose={() => setOpened(null)}
+          to={to} project={(project ?? places[0])!} start={{ title: typed, type: { kind: shownType.kind, name: shownType.name } }} onClose={() => setOpened(null)}
           onMade={(made) => { setTitle(''); setFailure(null); onMade(made.id) }}
         />
       )}

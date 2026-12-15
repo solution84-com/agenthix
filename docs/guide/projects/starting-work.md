@@ -28,16 +28,16 @@ Open a task and select **Run**. **Run now** starts it at once. **Run at…** ask
 once then. The task's **Starts** detail shows the time, or **Not scheduled**. Clear it to cancel. Changing a task's plan
 dates never starts or stops a run.
 
-The run is done on behalf of the task's **On behalf of** person, and their access bounds it.
+The run is done on behalf of the task's **For** person, and their access bounds it.
 
 ## When a planned start waits for you
 
-A task's title and description are what its agent works from, and a Planner, who can't see the project's work, may change them. So HQ
-doesn't start an agent on words nobody who has the work has read. If a Planner adds a task or changes what it says, a start that was set for
+A task's title and description are what its agent works from. A **Planner** may change them, and can't see what the agent then does with the
+project's files. So a Member or an Admin has to have read the words before an agent starts on them by itself. If a Planner adds a task or changes what it says, a start that was set for
 later waits: a **Run at…** time, its turn after an agent's **Start**, or a start by another agent.
 
 For example, Sam sets a task to run at 18:00, and Priya, a Planner, rewrites it at 16:00. At 18:00 it doesn't start. It reads "Waiting for
-you: Priya changed what it says", on the task, under **Needs you** and on the project's Overview, and HQ tells the person the task is for.
+you: Priya changed what it says", on the task, under **Needs you** and on the project's Overview, and the person the task is for is told.
 
 Open it, read the title and the description, and select **Review**. The start then goes on. **Run** does the same, and so does
 editing the words yourself. Any Member or Admin of the project can do it. Moving the task or changing its priority isn't reading it.

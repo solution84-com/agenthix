@@ -48,6 +48,11 @@ const handled = {
   detail: 'reached its 30 min limit', command: null,
 }
 
+const mention = {
+  id: 'n4', type: 'task_mention', title: 'You were named in a comment', body: 'b', actionLabel: 'Open the comment', actionUrl: '/tasks/WEB-30?tab=comments&comment=c1',
+  status: 'unread', createdAt: at, task: { key: 'WEB-30', title: 'Agree the date', agent: null }, detail: 'Grower named you in a comment', command: null,
+}
+
 function Where() {
   return <output data-testid="where">{useLocation().pathname}</output>
 }
@@ -176,6 +181,29 @@ describe('the Notifications panel @SC-524 @SC-525 @SC-526 @SC-529 @SC-1935', () 
     })
     expect(markRead).toHaveBeenCalledTimes(1)
     expect(markRead).toHaveBeenCalledWith({ ids: ['n1'] })
+  })
+
+  it('keeps one that names them looking new while the panel stays open, though being in view marks it seen', () => {
+    const panel = () => <MemoryRouter><NotificationPanel onOpenRequest={vi.fn()} /></MemoryRouter>
+    useQuery.mockReturnValue({ data: [mention], refetch: vi.fn() })
+    const { rerender, unmount } = render(panel())
+    useQuery.mockReturnValue({ data: [{ ...mention, status: 'read' }], refetch: vi.fn() })
+    rerender(panel())
+    expect(screen.getByRole('listitem').className).not.toContain('opacity-80')
+    unmount()
+    render(panel())
+    expect(screen.getByRole('listitem').className).toContain('opacity-80')
+    expect(screen.queryByLabelText('Not seen')).toBeNull()
+  })
+
+  it('lists being named under Earlier, not greyed until it is seen', () => {
+    show([mention, { ...mention, id: 'n5', status: 'read' }, handled])
+    expect(screen.queryByRole('region', { name: 'Needs you' })).toBeNull()
+    const [unseen, seen, old] = within(screen.getByRole('region', { name: 'Earlier' })).getAllByRole('listitem')
+    expect(within(unseen!).getByLabelText('Not seen')).toBeTruthy()
+    expect(unseen!.className).not.toContain('opacity-80')
+    expect(seen!.className).toContain('opacity-80')
+    expect(old!.className).toContain('opacity-80')
   })
 
   it('says so when there is nothing', () => {

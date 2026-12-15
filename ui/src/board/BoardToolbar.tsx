@@ -60,7 +60,7 @@ function FilterPill({ f }: { f: BoardFilterControl }) {
     <span className={f.value ? `${FILTER_PILL} whitespace-nowrap pr-1` : 'contents'}>
       <MenuButton menuLabel={f.label} heading={f.label} items={f.choices} panel={f.panel} className={f.value ? `flex h-full items-center rounded-full pl-3 ${FOCUS_RING}` : CONTROL}>
         {f.value
-          ? <><span className="text-text-muted">{f.label}:</span>&nbsp;<span className="max-w-64 truncate">{f.value}</span></>
+          ? <><span className="text-text-muted">{f.label}:</span>&nbsp;<span className="max-w-64 truncate max-sm:max-w-48">{f.value}</span></>
           : <>{f.label}<ChevronDown size={14} aria-hidden className="text-text-muted" /></>}
       </MenuButton>
       {f.value && (

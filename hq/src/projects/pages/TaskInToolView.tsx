@@ -10,12 +10,15 @@ import { TaskRecordTabs } from '../components/TaskRecordTabs'
 import { isManifestApprovalComment } from '../components/ManifestApprovalComment'
 import { TaskFactsPanel, type TaskChange } from '../components/TaskFactsPanel'
 import { TaskNowSection } from '../components/TaskNowSection'
+import { RoleLine } from '../components/RoleLine'
 import type { TaskReworded as Reworded } from '../taskWords'
 import type { TaskCreator } from '../taskCreator'
 import type { TaskSubtasks } from '../planning/subtasks'
 import { Subtasks } from '../planning/components/task/Subtasks'
+import { TaskMarks } from '../planning/components/task/TaskMarks'
 import { useLivePlan } from '../planning/components/useLivePlan'
 import { useRunPeople } from '../components/useRunPeople'
+import { CommentDraftsKept } from '../components/comments/CommentDraftsKept'
 import { useTaskSteer } from '../components/TaskSteer'
 import { TaskDescriptionField } from '../components/TaskTextFields'
 import { TaskTitleRow } from '../components/TaskTitleRow'
@@ -34,7 +37,8 @@ import { useAttention } from '../../shared/components/AttentionDialog'
 import { useTaskFileViewer } from '../components/useTaskFileViewer'
 import { useTaskRights } from '../../shared/hooks/useTaskRights'
 import { retryUnlessDenied } from '../place/retryUnlessDenied'
-import { pressFailureWords } from '../../shared/failureWords'
+import { pressFailureAnd, tryAgain } from '../../shared/failureWords'
+import { KeptWords, WordsKept } from '../../shared/keptWords/KeptWords'
 
 type Shown = { title: string; description: string | null; reworded?: Reworded | null; createdBy?: TaskCreator | null }
 type PageProject = { id: string; key: string; name: string; personalSpace?: boolean; personalOwnerId?: string | null; seesWork?: boolean }
@@ -44,7 +48,11 @@ type PageProject = { id: string; key: string; name: string; personalSpace?: bool
  * description edited in place, Now, its Progress and subtasks, the tabs, and the Details beside them with what can be
  * done at their top.
  */
-export function TaskInToolView({ taskKey, focusWaiting, backLabel, onBack, onGone, onOpenSession }: {
+export function TaskInToolView(p: TaskInToolViewProps) {
+  return <WordsKept key={p.taskKey}><ShownTask {...p} /></WordsKept>
+}
+
+interface TaskInToolViewProps {
   taskKey: string
   focusWaiting: boolean
   /** What the way back is called; "Tasks" where it is not given. */
@@ -54,7 +62,9 @@ export function TaskInToolView({ taskKey, focusWaiting, backLabel, onBack, onGon
   /** Where to go when the task is archived or deleted, and from a task that is gone. */
   onGone: () => void
   onOpenSession: () => void
-}) {
+}
+
+function ShownTask({ taskKey, focusWaiting, backLabel, onBack, onGone, onOpenSession }: TaskInToolViewProps) {
   const [, setParams] = useSearchParams()
   const navigate = useNavigate()
   const { data: byKey, isLoading, error, refetch: refetchByKey, dataUpdatedAt } = useQuery(getTaskByKey, { taskKey }, { retry: retryUnlessDenied })
@@ -115,8 +125,8 @@ export function TaskInToolView({ taskKey, focusWaiting, backLabel, onBack, onGon
   const change: TaskChange = (what, work) => {
     void work().then(() => detail.refetchTask(), (e: unknown) => attention.show({
       title: `${what} wasn’t changed`,
-      text: `${pressFailureWords(e, 'That did not work.')} Nothing was changed.`,
-      retry: () => change(what, work),
+      text: pressFailureAnd(e, 'That did not work.'),
+      ...tryAgain(e, () => change(what, work)),
     }))
   }
   const words = task ? taskPageWords(task, { hasPendingApproval: !!pending, readOnly: !!rights.whyNotWork, runs, now }) : null
@@ -130,7 +140,7 @@ export function TaskInToolView({ taskKey, focusWaiting, backLabel, onBack, onGon
   if (read.failedWithoutData) return <div className="px-4 py-4">{read.nudge}{attention.dialog}</div>
   if (actions?.deleted || (!!error && !readFailed) || (!isLoading && !byKey) || (byKey && task === null && !detail.taskLoading)) {
     const toTasks = () => (onBack ? onBack() : navigate(tasksListPath(taskKey)))
-    return <div>{backRow}{actions?.deleted ? <TaskGone onBack={toTasks} /> : <MilestoneOrGone taskKey={taskKey} onBack={toTasks} />}</div>
+    return <div>{backRow}{actions?.deleted ? <TaskGone onBack={toTasks} /> : <><MilestoneOrGone taskKey={taskKey} onBack={toTasks} /><KeptWords /></>}</div>
   }
   if (!task || !project || !words || !actions) {
     return <div aria-busy="true">{backRow}<p className="px-6 py-4 text-small text-text-muted max-sm:px-3">Loading the task…</p></div>
@@ -146,16 +156,25 @@ export function TaskInToolView({ taskKey, focusWaiting, backLabel, onBack, onGon
   return (
     <>
       <PublishPhoneActions actions={actions.phone} />
+      <CommentDraftsKept taskId={task.id} />
       {read.nudge && <div className="px-6 max-sm:px-3">{read.nudge}</div>}
       <TaskInTool
         onBack={onBack} backLabel={backLabel} headerTitle={taskKey}
         actions={actions.panel}
-        title={<TaskTitleRow taskId={task.id} title={task.title} readOnly={!!rights.whyNotPlan} onSave={detail.handleSaveTitle} />}
+        title={(
+          <>
+            <TaskTitleRow taskId={task.id} title={task.title} readOnly={!!rights.whyNotPlan} onSave={detail.handleSaveTitle} />
+            <TaskMarks type={task.type} taskKey={taskKey} atRisk={plan?.atRisk} />
+          </>
+        )}
         description={<TaskDescriptionField value={task.description ?? ''} readOnly={!!rights.whyNotPlan} embed={embed} onSave={detail.handleSaveDescription} help={help} />}
         now={
           <>
+            {/* A message half written outlasts the run, and the right to see it. */}
+            {!seesWork && steer.box}
+            {/* With nothing to say it takes no room. What its runs asked other agents is read apart, so it is asked for always. */}
             {seesWork && (
-              <div ref={nowRef} className="scroll-mt-14">
+              <div ref={nowRef} className="scroll-mt-14 [&:not(:has(>:not(:empty)))]:hidden">
                 {steer.box}
                 <TaskNowSection
                   task={task} projectKey={project.key} detail={detail} words={words} latest={latestRun(runs)} runs={runs} pending={pending} reworded={shown?.reworded}
@@ -180,6 +199,7 @@ export function TaskInToolView({ taskKey, focusWaiting, backLabel, onBack, onGon
           />
         }
         detailsSummary={taskDetailsSummary(task, place.column?.name ?? null, sprint, now)}
+        detailsNote={rights.known && <RoleLine project={project} comments={!rights.whyNotComment} />}
       />
       {actions.dialogs}
       {attention.dialog}

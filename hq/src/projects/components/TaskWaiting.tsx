@@ -1,7 +1,7 @@
 import { useAction, approveManifest, rejectManifest } from 'wasp/client/operations'
 import { ManifestApprovalBubble, type PendingManifestData } from '@agenthix/ui/sessions'
 import { MarkdownMessage } from '../../shared/components/MarkdownMessage'
-import { pressFailureWords } from '../../shared/failureWords'
+import { pressFailureAnd } from '../../shared/failureWords'
 
 export interface WaitingSession {
   id: string
@@ -14,7 +14,7 @@ export interface WaitingSession {
  * waits (collaboration, someone else's run: *Approve refused*).
  */
 export function answerRefusedWords(error: unknown, fallback: string): string {
-  return `${pressFailureWords(error, fallback).replace(/\.?$/, '.')} Nothing was changed.`
+  return pressFailureAnd(error, fallback)
 }
 
 /** An answer whose failure throws the words its dialog says. */

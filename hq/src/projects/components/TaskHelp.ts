@@ -1,5 +1,6 @@
 import { useQuery, getTaskConversation, startTaskConversation } from 'wasp/client/operations'
-import { clientIdFor, actionErrorText } from '../../conversations/hooks/threadState'
+import { clientIdFor } from '../../conversations/hooks/threadState'
+import { pressFailureAnd, tryAgain } from '../../shared/failureWords'
 import { useDock } from '../../dock/DockContext'
 import type { Attention } from '../../shared/components/AttentionDialog'
 import { retryUnlessDenied } from '../place/retryUnlessDenied'
@@ -29,7 +30,7 @@ export function useTaskHelp(taskId: string, taskKey: string, show: (a: Attention
       const { conversationId } = await startTaskConversation({ taskId, clientMessageId: attempt.id, text })
       dock.openConversation(conversationId, null)
     } catch (err) {
-      show({ title: 'The message wasn’t sent', text: `${actionErrorText(err, 'Could not send it')} Nothing was changed.`, retry: () => void ask(draft) })
+      show({ title: 'The message wasn’t sent', text: pressFailureAnd(err, 'Could not send it'), ...tryAgain(err, () => void ask(draft)) })
       throw err
     }
   }

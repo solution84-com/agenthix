@@ -1,7 +1,7 @@
 /**
  * A task's workspace (live preview spec, *Which work is code work*): one of its project's own workspaces, named by
  * whoever starts the work, on the task's form or by the lead. A code workspace makes the task's runs code work, on a
- * branch of its own. `undefined` leaves it as it is; null takes it off, so the task works in the project's files.
+ * branch of its own. `undefined` leaves it as it is; null takes it off, so the task works in its own folder only.
  */
 import { HttpError, prisma } from 'wasp/server'
 import { storageOfProject } from '../projects/personalProject'
@@ -28,7 +28,7 @@ export async function checkedTaskWorkspace(projectId: string, value: unknown): P
 }
 
 export type TaskWorkspaceChoices = {
-  /** The task's workspace now; null for the project's files, and for a task not made yet. */
+  /** The task's workspace now; null for none, and for a task not made yet. */
   current: string | null
   workspaces: { id: string; name: string; git: boolean }[]
 }

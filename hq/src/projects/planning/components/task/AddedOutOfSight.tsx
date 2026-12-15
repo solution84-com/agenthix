@@ -3,7 +3,7 @@ import { useBackgroundRead, type BackgroundQuery } from '@agenthix/ui/attention'
 import { PersonAvatar } from '@agenthix/ui/people'
 import { Button, Modal } from '@agenthix/ui/primitives'
 import { useAttention } from '../../../../shared/components/AttentionDialog'
-import { pressFailureWords } from '../../../../shared/failureWords'
+import { pressFailureAnd, tryAgain } from '../../../../shared/failureWords'
 import type { OutOfSightAnswer } from '../../subtasks'
 import { outOfSightWords } from '../marks'
 import { useAskFirst } from '../useAskFirst'
@@ -37,7 +37,7 @@ export function AddedOutOfSight({ unseen, query, put, takeOff, readOnly = false,
       // Nothing is left to say once the last of them is off.
       if (by.count >= unseen) onClose()
     } catch (e) {
-      attention.show({ title: 'They weren’t removed', text: `${pressFailureWords(e, 'That did not work.')}`, retry: () => void remove(by) })
+      attention.show({ title: 'They weren’t removed', text: pressFailureAnd(e, 'That did not work.'), ...tryAgain(e, () => void remove(by)) })
     } finally {
       setBusy(false)
     }

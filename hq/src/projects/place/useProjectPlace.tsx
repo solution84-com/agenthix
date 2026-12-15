@@ -7,7 +7,6 @@ import type { Place, PlaceAgent, PlaceToolGroup } from '../../places/placeTypes'
 import { ProjectTasksPage } from '../pages/ProjectTasksPage'
 import { ProjectBoardsPage } from '../pages/ProjectBoardsPage'
 import { SprintsTool } from '../sprints/SprintsTool'
-import { ProjectTimelineTool } from '../timeline/ProjectTimelineTool'
 import { ProjectSettingsPage } from '../pages/ProjectSettingsPage'
 import { filesToolGroup, useFilesToolCounts } from '../../storage/pages/filesToolGroup'
 import type { FilesToolCounts } from '../../storage/pages/filesToolCounts'
@@ -68,10 +67,15 @@ type Member = { userId: string; role: 'ADMIN' | 'MEMBER' }
 
 /** A project's sections after Overview and Conversations (spec §7). */
 const PROJECT_SECTION_ORDER = [
-  'roadmap', 'tasks', 'boards', 'sprints', 'timeline', 'workroom', 'runs', 'routines', 'automation', 'workflows', 'skills', 'files', 'artefacts', 'knowledge', 'workspaces', 'members', 'github', 'secrets', 'settings',
+  'roadmap', 'tasks', 'boards', 'sprints', 'workroom', 'runs', 'routines', 'automation', 'workflows', 'skills', 'files', 'artefacts', 'knowledge', 'workspaces', 'members', 'github', 'secrets', 'settings',
 ]
 
 /** The sections of each kind of project place, in order (Your space and a personal project share one menu). */
+/** Talk about it, in its screen bar; nothing in a closed project, where nothing new is started (tasks.md T5b). */
+export function projectTalkLabel(project: { name: string; closedAt?: Date | string | null }): string {
+  return project.closedAt ? '' : `Talk about ${project.name}`
+}
+
 export function sectionOrderOf(kind: ProjectPlaceKind): string[] {
   return kind === 'shared' ? PROJECT_SECTION_ORDER : PERSONAL_SECTION_ORDER
 }
@@ -103,7 +107,6 @@ export function projectTools(project: ProjectPlaceData, extra: {
       { id: 'tasks', label: 'Tasks', count: tasks, render: () => <ProjectTasksPage projectKey={keyed} /> },
       { id: 'boards', label: 'Boards', count: String(boardsCount(project.boards, project.seesWork !== false)), render: () => <ProjectBoardsPage projectKey={keyed} /> },
       ...(personal ? [] : [{ id: 'sprints', label: 'Sprints', render: () => <SprintsTool projectKey={project.key} workroomHref={`/projects/${encodeURIComponent(project.key)}?tool=workroom`} /> }]),
-      ...(personal ? [] : [{ id: 'timeline', label: 'Timeline', render: () => <ProjectTimelineTool projectId={project.id} /> }]),
     ],
   }
   const agentsAtWork: PlaceToolGroup = {
@@ -222,7 +225,7 @@ export function useProjectPlace(key: string | undefined) {
     homePath: basePath,
     breadcrumbs: [{ label: 'Projects', href: '/projects' }, { label: project.name, href: basePath }],
     name: project.name,
-    talkLabel: `Talk about ${project.name}`,
+    talkLabel: projectTalkLabel(project),
     factsHeading: 'About this project',
     description: project.description,
     backHref: '/projects',

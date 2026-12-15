@@ -20,6 +20,7 @@ import { ScheduleBuilder } from './ScheduleBuilder'
 import { ROUTINES_SECTION, routineHref, routinesHref } from './routineAddresses'
 import { FIELD } from './routineStyles'
 import { NEW_ROUTINE_CRON, draftOf, draftProblem, ownTimezone } from './scheduleDraft'
+import { PageRoleLine } from '../components/RoleLine'
 
 /** Why Create routine is greyed, said on it: what is still missing, in the order the page asks for it. */
 export function createWhy(v: { title: string; instructions: string; agentId: string | null }, scheduleProblem: string | null, viewer: boolean): string | undefined {
@@ -80,7 +81,9 @@ export function NewRoutinePage() {
     { label: 'Routines', href: listHref },
     { label: 'New routine' },
   ]
-  const submitButton = { label: 'Create routine', onClick: () => void submit(), disabled: !!why || busy, why }
+  // Where they may not work, as in a closed project, nothing is offered to make: the line says why (tasks.md T5b).
+  const locked = !!project && !mayWork
+  const submitButton = locked ? undefined : { label: 'Create routine', onClick: () => void submit(), disabled: !!why || busy, why }
 
   return (
     <AppShell
@@ -93,8 +96,10 @@ export function NewRoutinePage() {
           <header className="flex items-center gap-3 max-lg:hidden">
             <h1 className="min-w-0 flex-1 truncate text-h2 font-medium text-text-primary">New routine</h1>
             <Button variant="secondary" onClick={back}>Cancel</Button>
-            <Button onClick={submitButton.onClick} disabled={submitButton.disabled} title={why}>Create routine</Button>
+            {submitButton && <Button onClick={submitButton.onClick} disabled={submitButton.disabled} title={why}>Create routine</Button>}
           </header>
+          {locked && <PageRoleLine projectId={project.id} when framed={false} />}
+          {!locked && <>
           <label className="relative block">
             <input
               autoFocus aria-label="Name" value={title} placeholder="Name, e.g. Weekly link check" onChange={e => setTitle(e.target.value)}
@@ -120,6 +125,7 @@ export function NewRoutinePage() {
               where={<WhereFact projectId={project.id} name={name ?? ''} />}
             />
           )}
+          </>}
         </div>
       </main>
       {attention.dialog}

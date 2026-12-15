@@ -1,10 +1,10 @@
 import { useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { runTask, updateTask, useAction } from 'wasp/client/operations'
+import { runTask, setTaskOnBehalfOf, updateTask, useAction } from 'wasp/client/operations'
 import { Button, FOCUS_RING, FOCUS_RING_INSET, StatePill } from '@agenthix/ui/primitives'
 import type { AgentFaceData } from '@agenthix/ui/people'
 import { useAttention } from '../../../shared/components/AttentionDialog'
-import { pressFailureWords } from '../../../shared/failureWords'
+import { pressFailureAnd, tryAgain } from '../../../shared/failureWords'
 import type { AttentionRow } from '../../planning/overviewRead'
 import { AnswerRequest } from './AnswerRequest'
 import { AssignAgentButton } from './AssignAgentButton'
@@ -49,6 +49,7 @@ export function AttentionList({ rows, more, home, projectKey, agents, mayAct, no
   const navigate = useNavigate()
   const run = useAction(runTask)
   const update = useAction(updateTask)
+  const keep = useAction(setTaskOnBehalfOf)
   const attention = useAttention()
   const [busy, setBusy] = useState<string | null>(null)
   const [answering, setAnswering] = useState<Extract<AttentionRow, { kind: 'waiting' }> | null>(null)
@@ -59,7 +60,7 @@ export function AttentionList({ rows, more, home, projectKey, agents, mayAct, no
       await work()
       onChanged()
     } catch (err) {
-      attention.show({ title: failed, text: `${pressFailureWords(err, 'HQ did not do it.').replace(/\.?$/, '.')} Nothing was changed.`, retry: () => void press(taskId, failed, work) })
+      attention.show({ title: failed, text: pressFailureAnd(err, 'HQ did not do it.'), ...tryAgain(err, () => void press(taskId, failed, work)) })
     } finally {
       setBusy(null)
     }
@@ -69,14 +70,18 @@ export function AttentionList({ rows, more, home, projectKey, agents, mayAct, no
   const action = (row: AttentionRow): ReactNode => {
     const { id, title, key } = row.task
     const button = (label: string, onClick: () => void) => (
-      <Button size="sm" variant="secondary" className="shrink-0 max-sm:min-h-11" disabled={busy === id} aria-label={`${label}: ${title}`} onClick={onClick}>{label}</Button>
+      <Button size="sm" variant="secondary" className="min-w-0 max-w-full shrink-0 sm:max-w-60 max-sm:min-h-11" disabled={busy === id} aria-label={`${label}: ${title}`} onClick={onClick}><span className="truncate">{label}</span></Button>
     )
     const open = () => navigate(taskHref(home, projectKey, key, true))
     switch (row.kind) {
       case 'waiting':
         if (row.ask === 'approval') return button('Answer', () => setAnswering(row))
-        // A question is answered in its conversation; a limit or a lost access is settled on the task's page.
+        // A question is answered in its conversation; a limit is settled on the task's page.
         return button(row.ask === 'answer' ? 'Answer' : 'Review', open)
+      case 'lostAccess': {
+        const { userId, name } = row.person
+        return row.worksHere ? button(`Keep it for ${name}`, () => void press(id, 'Who it is for was not changed', () => keep({ taskId: id, userId }))) : button('Choose someone', open)
+      }
       case 'failed': return button('Run again', () => void start(row))
       case 'noAgent':
         return <AssignAgentButton title={title} agents={agents} busy={busy === id} onAssign={agentId => void press(id, 'No agent was assigned', () => update({ taskId: id, assignedAgentId: agentId }))} />

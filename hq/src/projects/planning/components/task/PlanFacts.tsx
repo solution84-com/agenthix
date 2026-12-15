@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { X } from 'lucide-react'
 import { useAction, useQuery, addTaskBlocker, getTaskBlockers, removeTaskBlocker, updateTaskPlan } from 'wasp/client/operations'
@@ -27,12 +27,24 @@ interface FactProps {
   change: TaskChange
 }
 
-/** What a task is for: one it can't be opened from here is said by its name and date alone (access.md A14). */
+/**
+ * What a task is for: one it can't be opened from here is said by its name and date alone (access.md A14). Who may not
+ * change it reads it as text, still a link where it opens, and nothing where it has none (tasks.md T5a); so too below.
+ */
 export function ParentFact({ task, why, change, parent }: FactProps & { parent: TaskPointer | null }) {
   const plan = useAction(updateTaskPlan)
   const { ask, dialog } = useAskFirst()
   const set = (parentId: string | null) => change('The parent', () => plan({ taskId: task.id, parentId }))
   const clear = () => (parent?.id ? set(null) : ask({ title: `Take it out of ${parent?.name}?`, description: NOT_YOURS_TO_PUT_BACK, confirmLabel: 'Take it out', onConfirm: () => set(null) }))
+  if (why) {
+    if (!parent) return null
+    return (
+      <TaskFact label="Parent">
+        {parent.key ? <Link to={taskHref(parent.key)} className={LINK}>{parent.key} {parent.name}</Link> : parent.name}
+        {!parent.key && parent.date && <Under><span className="text-text-secondary">{planDay(parent.date)}</span></Under>}
+      </TaskFact>
+    )
+  }
   return (
     <TaskFact label="Parent">
       <TaskPicker
@@ -53,6 +65,17 @@ export function MilestoneFact({ task, why, change, milestone, from }: FactProps 
   const { ask, dialog } = useAskFirst()
   const set = (milestoneId: string | null) => change('The milestone', () => plan({ taskId: task.id, milestoneId }))
   const clear = () => (milestone?.id ? set(null) : ask({ title: `Take it off ${milestone?.name}?`, description: NOT_YOURS_TO_PUT_BACK, confirmLabel: 'Take it off', onConfirm: () => set(null) }))
+  // A released one lets none go (RD11): it is shown as for who may not change it, and its page says why (tasks.md T5b).
+  if (why || milestone?.released) {
+    if (!milestone) return null
+    return (
+      <TaskFact label="Milestone">
+        {milestone.key ? <Link to={milestoneHref(milestone.key)} className={LINK}>{milestone.name}</Link> : milestone.name}
+        {from && <Under><span className="text-text-secondary">From {from.key ?? 'a task above it'}</span></Under>}
+        {!milestone.key && milestone.date && <Under><span className="text-text-secondary">{planDay(milestone.date)}</span></Under>}
+      </TaskFact>
+    )
+  }
   return (
     <TaskFact label="Milestone">
       <MilestonePicker
@@ -88,7 +111,11 @@ export function BlockedByFact({ task, why, change }: FactProps) {
   const { blockers = [], unseen = 0 }: Partial<TaskBlockers> = query.data ?? {}
   const set = (work: () => Promise<unknown>) => change('What it waits on', work)
   const { ask, dialog } = useAskFirst()
+  // A search under way stays though they may no longer plan: hq says why when they choose.
+  const [searching, setSearching] = useState(false)
   const any = blockers.length > 0 || unseen > 0
+  // Who may not change it reads what it waits on, and nothing where it waits on nothing (tasks.md T5a).
+  if (why && !any && !read.failedWithoutData && !searching) return null
   const askUnseen = () => ask({
     title: `No longer wait on what you can't see?`, description: `It waits on ${outOfSightWords(unseen)}. You couldn't add ${unseen === 1 ? 'it' : 'them'} back.`, confirmLabel: 'Remove',
     onConfirm: () => set(() => remove({ taskId: task.id, outOfSight: true })),
@@ -114,10 +141,10 @@ export function BlockedByFact({ task, why, change }: FactProps) {
               )}
             </ul>
           )}
-          {(!why || !any) && (
+          {(!why || searching) && (
             <TaskPicker
               label="Blocked by" as="blocker" taskId={task.id} value={null} none={any ? 'Add another…' : 'Nothing'} why={why}
-              without={blockers.map(b => b.id)} onPick={t => set(() => add({ taskId: task.id, blockedById: t.id }))}
+              without={blockers.map(b => b.id)} onOpen={setSearching} onPick={t => set(() => add({ taskId: task.id, blockedById: t.id }))}
             />
           )}
         </div>

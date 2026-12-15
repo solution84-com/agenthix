@@ -3,15 +3,24 @@ import { Pencil } from 'lucide-react'
 import { BUTTON_GHOST, Button, MarkdownBox, FOCUS_RING, FIELD, FOCUS_RING_INSET } from '@agenthix/ui/primitives'
 import { MarkdownMessage, type MarkdownEmbedContext } from '../../shared/components/MarkdownMessage'
 import { useAttention } from '../../shared/components/AttentionDialog'
-import { pressFailureWords } from '../../shared/failureWords'
+import { Nudge } from '@agenthix/ui/attention'
+import { pressFailureAnd, tryAgain } from '../../shared/failureWords'
+import { useKeepWords } from '../../shared/keptWords/KeptWords'
 
 const EDIT_LINK = `inline-flex items-center gap-1 rounded max-sm:min-h-11 text-small text-text-muted hover:text-text-primary ${FOCUS_RING}`
 
-function useTextSave(value: string, onSave: (v: string) => Promise<void>, what: string) {
+/**
+ * What is being written stays the writer's until it is saved or cancelled: someone else's change, of the words or of who
+ * may write them, never takes it away (`cutOff` then says they may no longer).
+ */
+function useTextSave(value: string, onSave: (v: string) => Promise<void>, what: string, readOnly: boolean) {
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(value)
   const [saving, setSaving] = useState(false)
   const attention = useAttention()
+  const written = editing && draft.trim() !== value.trim()
+  useKeepWords(what, what, written ? draft : null)
+  useEffect(() => { if (readOnly && !written) setEditing(false) }, [readOnly, written])
   // A refresh of the task must not overwrite what is being typed.
   useEffect(() => { if (!editing) setDraft(value) }, [value, editing])
 
@@ -24,8 +33,8 @@ function useTextSave(value: string, onSave: (v: string) => Promise<void>, what: 
     } catch (e) {
       attention.show({
         title: `${what} wasn’t changed`,
-        text: `${pressFailureWords(e, 'Could not save.')} Nothing was changed.`,
-        retry: () => void save(text),
+        text: pressFailureAnd(e, 'Could not save.'),
+        ...tryAgain(e, () => void save(text)),
       })
     } finally {
       setSaving(false)
@@ -33,14 +42,15 @@ function useTextSave(value: string, onSave: (v: string) => Promise<void>, what: 
   }
   const start = () => { setDraft(value); setEditing(true) }
   const cancel = () => { setDraft(value); setEditing(false) }
-  return { editing, draft, setDraft, saving, save, start, cancel, dialog: attention.dialog }
+  const cutOff = readOnly && written && <Nudge place="meta">You can’t change this any more. What you wrote stays here until you cancel.</Nudge>
+  return { editing: editing && (!readOnly || written), draft, setDraft, saving, save, start, cancel, cutOff, dialog: attention.dialog }
 }
 
 /** The title, edited in place (T0): a save that works shows nothing; one that fails opens the centred dialog. */
 export function TaskTitleField({ value, onSave, readOnly, what = 'title' }: { value: string; onSave: (v: string) => Promise<void>; readOnly?: boolean; /** What it is called: a milestone has a name. */ what?: 'title' | 'name' }) {
-  const t = useTextSave(value, onSave, `The ${what}`)
+  const t = useTextSave(value, onSave, `The ${what}`, !!readOnly)
   const label = what === 'name' ? 'Name' : 'Title'
-  if (readOnly) return <h1 className="text-h2 font-medium text-text-primary">{value}</h1>
+  if (readOnly && !t.editing) return <h1 className="text-h2 font-medium text-text-primary">{value}</h1>
   if (!t.editing) {
     return (
       <h1 className="text-h2 font-medium text-text-primary">
@@ -62,6 +72,7 @@ export function TaskTitleField({ value, onSave, readOnly, what = 'title' }: { va
         <Button type="button" variant="secondary" size="sm" onClick={t.cancel}>Cancel</Button>
         <Button type="submit" variant="secondary" size="sm" disabled={t.saving || !t.draft.trim()}>Save</Button>
       </div>
+      {t.cutOff}
       {t.dialog}
     </form>
   )
@@ -79,11 +90,12 @@ export function TaskDescriptionField({ value, onSave, readOnly, embed, help }: {
   /** Ask <agent> to help; its button is greyed with `refusal` when the person may not talk about the task. */
   help?: { label: string; refusal: string | null; ask: (draft: string) => Promise<void> }
 }) {
-  const t = useTextSave(value, onSave, 'The description')
+  const t = useTextSave(value, onSave, 'The description', !!readOnly)
+  // Who may not change it reads nothing where there is nothing (tasks.md T5a).
   const text = value
     ? <MarkdownMessage content={value} className="text-body leading-relaxed text-text-primary" embed={embed} />
-    : <p className="text-body italic text-text-muted">{readOnly ? 'No description.' : 'Add a description…'}</p>
-  if (readOnly) return text
+    : readOnly ? null : <p className="text-body italic text-text-muted">Add a description…</p>
+  if (readOnly && !t.editing) return text
   if (!t.editing) {
     return (
       <div className="group relative">
@@ -119,6 +131,7 @@ export function TaskDescriptionField({ value, onSave, readOnly, embed, help }: {
           </span>
         </>}
       />
+      {t.cutOff}
       {t.dialog}
     </div>
   )

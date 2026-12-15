@@ -89,12 +89,13 @@ export function CurrentSprintCard({ sprint, tasks, projectKey, why, workroomHref
         </span>
         <span className="flex-1" />
         <span className="max-lg:hidden">{board}</span>
-        <Button variant="secondary" className="max-lg:hidden" disabled={!mayChange} title={why} onClick={onFinish}>Finish sprint…</Button>
-        <MoreMenu label={`${sprint.title}: more`} items={[{ label: 'Rename…', disabled: !mayChange, title: why, onSelect: onRename }]} />
+        {/* What they may not do isn't offered: the page says why once (tasks.md T5b). */}
+        {mayChange && <Button variant="secondary" className="max-lg:hidden" onClick={onFinish}>Finish sprint…</Button>}
+        {mayChange && <MoreMenu label={`${sprint.title}: more`} items={[{ label: 'Rename…', onSelect: onRename }]} />}
       </div>
       <div className="mt-3"><SprintStateBar counts={sprint.counts} /></div>
       <div className="mt-3 flex gap-2 lg:hidden">
-        <Button variant="secondary" className="flex-1 justify-center" disabled={!mayChange} title={why} onClick={onFinish}>Finish sprint…</Button>
+        {mayChange && <Button variant="secondary" className="flex-1 justify-center" onClick={onFinish}>Finish sprint…</Button>}
         <Button variant="secondary" className="flex-1 justify-center" onClick={() => navigate(sprintBoardPath(projectKey, sprint.id))}>On a board</Button>
       </div>
       {/* Null to someone who doesn't see the work: nothing is said of it, and the Workroom isn't theirs. */}

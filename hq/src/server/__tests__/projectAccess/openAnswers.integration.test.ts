@@ -31,15 +31,16 @@ vi.mock('../../../features/switches', async () => {
 })
 
 import { prisma } from '../../../test/db'
-import { createProject } from '../../../test/factories'
+import { createProject, createTeamSpace, epicTypeOf } from '../../../test/factories'
 import { OPEN_TO } from './calls'
+import { milestoneAddress } from '../../../projects/planning/milestoneAddress'
 import { callOperation } from '../../controlplane/operations'
 import { callerOf, WAYS } from './callers'
 import { callAs } from './compare'
 import { answerOf } from './differential'
 import { everyOperation, type ServedOperation } from './everyOperation'
 import { TOOL_ALSO, TOOLS_OPEN_TO } from './toolCalls'
-import { argsFor, freshWorld, SECRET, WORK_VALUES, type ProjectWorld, type Who } from './world'
+import { argsFor, freshWorld, PLAN, SECRET, WORK_VALUES, type ProjectWorld, type Who } from './world'
 import { OTHER_CALLS, workIn, WORK_KEYS } from './workIn'
 
 const open = everyOperation().filter(op => op.name in OPEN_TO)
@@ -50,7 +51,19 @@ const read = (said: string): unknown => (said === 'undefined' ? null : JSON.pars
 const NEVER_ANSWERED: ReadonlySet<string> = new Set(['world-artefact', 'applicationData', 'branchId', 'sessionId', 'rewordedById', 'rewordedAt'])
 
 const FAR_KEY = 'FARAWY', FAR_SECRET = 'Nobody here may read this'
-type OpenWorld = ProjectWorld & { /** What no answer may say of the project elsewhere. */ farAway: string[] }
+/** The milestones elsewhere, one of them released, and all that may be said of one wherever it is named (access.md A14). */
+const DAYS_ELSEWHERE = ['A day elsewhere', 'A day gone elsewhere']
+/** A14's row, the way to its page, and the reader's own tasks in it: those named, their ids, and those in no card counted. */
+const SAID_OF_A_DAY = new Set(['name', 'date', 'released', 'total', 'done', 'atRisk', 'address', 'opensAs', 'unseen', 'tasks', 'taskIds', 'ungroupedTasks'])
+
+/** What an answer says beside the name of a milestone elsewhere that it may not, by its path: the day it was released, above all, which a comparison of words can't see. */
+function tooMuchOfADay(answer: unknown, at = ''): string[] {
+  if (answer === null || typeof answer !== 'object') return []
+  const said = Array.isArray(answer) || !DAYS_ELSEWHERE.includes((answer as { name?: string }).name ?? '') ? [] : Object.keys(answer).filter(k => !SAID_OF_A_DAY.has(k)).map(k => `${at}.${k}`)
+  return [...said, ...Object.entries(answer).flatMap(([key, v]) => tooMuchOfADay(v, `${at}.${key}`))]
+}
+
+type OpenWorld = ProjectWorld & { /** What no answer may say of the project elsewhere. */ farAway: string[]; farMilestone: string }
 
 /**
  * The project is open to its space, so the outsider, who is in the space, is one of those who see its tasks (A6a). A
@@ -60,8 +73,9 @@ type OpenWorld = ProjectWorld & { /** What no answer may say of the project else
 async function openWorld(): Promise<OpenWorld> {
   const w = await freshWorld()
   await prisma.project.update({ where: { id: w.project.id }, data: { accessLevel: 'SPACE' } })
-  const far = await createProject({ accessLevel: 'PRIVATE', key: FAR_KEY, name: FAR_SECRET })
-  const milestone = await prisma.milestone.create({ data: { projectId: far.id, number: 9, name: 'A day elsewhere', date: new Date('2027-02-02'), description: FAR_SECRET } })
+  const far = await createProject({ accessLevel: 'PRIVATE', key: FAR_KEY, name: FAR_SECRET, spaceId: (await createTeamSpace({ key: 'far-space', name: 'A space elsewhere' })).id })
+  const milestone = await prisma.milestone.create({ data: { projectId: far.id, number: 9, name: DAYS_ELSEWHERE[0]!, date: new Date('2027-02-02'), description: FAR_SECRET } })
+  const gone = await prisma.milestone.create({ data: { projectId: far.id, number: 10, name: DAYS_ELSEWHERE[1]!, date: new Date('2027-03-03'), description: FAR_SECRET, releasedAt: new Date('2027-03-04T05:06:07Z') } })
   const task = (number: number, title: string, more: object = {}) =>
     prisma.task.create({ data: { projectId: far.id, number, title, description: FAR_SECRET, state: 'TODO', onBehalfOfUserId: w.member.id, ...more } })
   const parent = await task(1, 'A task elsewhere'), blocker = await task(2, FAR_SECRET)
@@ -70,12 +84,19 @@ async function openWorld(): Promise<OpenWorld> {
   await prisma.task.update({ where: { id: w.task.id }, data: { parentId: parent.id } })
   await prisma.task.update({ where: { id: w.other.id }, data: { milestoneId: milestone.id } })
   await prisma.task.update({ where: { id: w.idle.id }, data: { parentId: parent.id, milestoneId: milestone.id } })
-  await prisma.taskBlock.createMany({ data: [w.task, w.idle].map(t => ({ taskId: t.id, blockedById: blocker.id })) })
-  return { ...w, farAway: [FAR_KEY, FAR_SECRET, far.id, milestone.id, parent.id, blocker.id, subtask.id, due.id] }
+  // What the roadmap draws: epics, on the milestone elsewhere, on this project's and on none, each waiting for the blocker, and one holding it up.
+  const epic = { projectId: w.project.id, typeId: await epicTypeOf(w.project.id), state: 'TODO' as const, onBehalfOfUserId: w.member.id, assignedAgentId: w.agent.id }
+  const epics = await Promise.all([{ milestoneId: milestone.id }, { milestoneId: w.milestone.id }, {}, { milestoneId: gone.id }].map((due, n) => prisma.task.create({ data: { ...epic, ...due, number: 800 + n, title: `${PLAN} ${n}` } })))
+  await prisma.taskBlock.create({ data: { taskId: blocker.id, blockedById: epics[1]!.id } })
+  await prisma.taskBlock.createMany({ data: [w.task, w.idle, epics[0]!, epics[2]!].map(t => ({ taskId: t.id, blockedById: blocker.id })) })
+  return { ...w, farMilestone: milestone.id, farAway: [FAR_KEY, FAR_SECRET, far.id, milestone.id, gone.id, parent.id, blocker.id, subtask.id, due.id] }
 }
 
 async function callsOf(op: ServedOperation, w: ProjectWorld, who: Who) {
-  const calls = [{}, ...(OTHER_CALLS[op.name] ?? []).map(more => more(w))]
+  const calls: Record<string, unknown>[] = [{}, ...(OTHER_CALLS[op.name] ?? []).map(more => more(w))]
+  // And the milestone elsewhere, at the one address it has for them.
+  if (op.name === 'getMilestoneElsewhere') calls.push({ address: milestoneAddress((w as OpenWorld).farMilestone) })
+  if (op.name === 'getTimelineRows') calls.push({ taskId: undefined, milestone: milestoneAddress((w as OpenWorld).farMilestone) })
   return Promise.all(calls.map(async more => ({ with: JSON.stringify(more), answer: await callAs(op, w, who, more) })))
 }
 
@@ -101,7 +122,7 @@ describe('what a tool open to them answers says nothing of the work, or of a pro
           for (const value of [SECRET, ...WORK_VALUES, ...w.farAway]) if (said.includes(value)) problems.push(`${name} by ${way} says ${value}`)
           if ('answered' in answer) {
             answered++
-            problems.push(...workIn(read(said)).map(p => `${name} by ${way}: ${p}`))
+            problems.push(...workIn(read(said)).map(p => `${name} by ${way}: ${p}`), ...tooMuchOfADay(read(said)).map(p => `${name} by ${way} says too much of a milestone elsewhere: ${p}`))
             if (TOOLS_OPEN_TO[name]!.who === 'planner' || name === 'add_comment') w = await openWorld()
           }
         }
@@ -129,7 +150,7 @@ describe('what is open says nothing of the work, or of a project they can\'t ope
         // Activity says that a run failed (A7), in the same word as a task's run state.
         const said = ('answered' in call.answer ? call.answer.answered : call.answer.refused).replaceAll('"kind":"RUN_FAILED"', '"kind":""')
         for (const value of [SECRET, ...WORK_VALUES, ...w.farAway]) if (said.includes(value)) problems.push(`${op.name} ${call.with} says ${value}`)
-        if ('answered' in call.answer) problems.push(...workIn(read(said)).map(p => `${op.name} ${call.with}: ${p}`))
+        if ('answered' in call.answer) problems.push(...workIn(read(said)).map(p => `${op.name} ${call.with}: ${p}`), ...tooMuchOfADay(read(said)).map(p => `${op.name} ${call.with} says too much of a milestone elsewhere: ${p}`))
       }
       if (op.kind === 'action') w = await openWorld()
     }

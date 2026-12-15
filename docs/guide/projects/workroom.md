@@ -37,8 +37,9 @@ for the project. A card shows:
   its limit, needs someone to stand in, or failed. The bar's button is **Review**, **Answer** or **Run again**, and opens
   the task where you answer it.
 
-The header has **Start all agents…** and **Stop every run…**. Both are greyed, with the reason, when they have nothing to
-do. A Viewer and a Planner have no Workroom.
+The header has **Start all agents…**, and, for the project's admins, **Stop every run…**. Both are greyed, with the reason,
+when they have nothing to do. In a closed project neither is offered, nor an agent's **Start** and **Stop**, and the page
+says why once. A Viewer and a Planner have no Workroom.
 
 ## Workrooms
 

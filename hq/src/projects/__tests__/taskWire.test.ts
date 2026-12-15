@@ -57,7 +57,7 @@ describe('a task as the client protocol declares it @SC-1142', () => {
 
   it("names its milestone as the reader is shown it, and never by the row's id", () => {
     const row = taskRow({ milestoneId: 'm1' })
-    const unseen = { name: 'Opening day', date: null, releasedAt: null }
+    const unseen = { name: 'Opening day', date: null, released: false }
     const shown = (milestoneId: string | null): ShownPointers => ({ ...NONE, milestones: new Map([['t1', { milestone: unseen, milestoneId }]]) })
     for (const seesWork of [true, false]) {
       expect(taskFields(row, seesWork, shown(null))).toMatchObject({ milestone: unseen, milestoneId: null })

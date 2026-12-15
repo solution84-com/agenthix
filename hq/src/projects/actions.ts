@@ -80,7 +80,7 @@ export const createProject: CreateProject<
   any
 > = async (args, context) => {
   // Only a team space's admins create its projects (spaces spec S7), an org admin too only once appointed one (S9);
-  // the creator becomes its first admin. Who pays for it, and which product or programme it is filed under, stay an
+  // the creator becomes its first admin. Who pays for it, and which product or program it is filed under, stay an
   // organisation admin's, as they are once it exists.
   await requireRole(context, 'MEMBER', 'Creating a project')
   if (typeof args.spaceId !== 'string' || !args.spaceId.trim()) {
@@ -94,7 +94,7 @@ export const createProject: CreateProject<
   if ((args.billingProfileId || args.productId || args.programId) && !(await isOrgAdmin(context.user!.id))) {
     throw new HttpError(
       403,
-      'Choosing the billing profile, product or programme of a new project is for an organisation admin. ' +
+      'Choosing the billing profile, product or program of a new project is for an organisation admin. ' +
         'Leave them out: the project bills to the default profile, and an organisation admin can change it in Settings. Nothing was changed.',
     )
   }
@@ -143,7 +143,7 @@ export const updateProject: UpdateProject<
   if (!context.user) throw new HttpError(401, 'Not authenticated')
 
   // Two different acts can arrive on this one operation, and each is gated by
-  // the person it belongs to (spec §6.4). Which product or programme a project
+  // the person it belongs to (spec §6.4). Which product or program a project
   // belongs to is the org's structure (ADR-0061) and the org admin's; the
   // project's own fields are its admin's. An org admin who is not a member of a
   // private project must still be able to file it, so filing alone must not
@@ -158,9 +158,9 @@ export const updateProject: UpdateProject<
     args.finishesOn !== undefined
 
   if (filing) {
-    await requireRole(context, 'ADMIN', 'Filing a project under a product or programme')
-    // Filing would list it under a product or programme others can open.
-    await refuseOnPersonalProject(args.projectId, 'Filing under a product or programme')
+    await requireRole(context, 'ADMIN', 'Filing a project under a product or program')
+    // Filing would list it under a product or program others can open.
+    await refuseOnPersonalProject(args.projectId, 'Filing under a product or program')
   }
   if (ownFields || !filing) {
     await requireProjectAdmin(args.projectId, context.user.id, 'Changing this project')
@@ -220,7 +220,7 @@ export const createTask: CreateTask<CreateTaskArgs, TaskFields> = async (given, 
   const workspaceId = await checkedTaskWorkspace(args.projectId, (given as { workspaceId?: unknown }).workspaceId)
   // Before the task is made, so a parent they can't open leaves no task behind.
   const { parentId: named, ...fields } = args
-  const parentId = await checkedParent(named, projectId => seesTasks(projectId, me))
+  const parentId = await checkedParent(named, projectId => seesTasks(projectId, me), { projectId: args.projectId })
   // Nor one put on a milestone they can't open. It is read off the request, as the model is.
   const milestoneId = await checkedMilestone((given as { milestoneId?: string | null }).milestoneId, projectId => seesTasks(projectId, me))
   const made = await createTaskRecord({
@@ -245,7 +245,7 @@ export const updateTask: UpdateTask<
     priority?: string
     labels?: string[]
     modelChoice?: string | null
-    /** One of the project's workspaces, or null for the project's files. */
+    /** One of the project's workspaces, or null for none: the task's own folder only. */
     workspaceId?: string | null
   },
   any

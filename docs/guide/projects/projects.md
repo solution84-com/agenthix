@@ -5,14 +5,14 @@ sidebar:
   order: 1
 ---
 
-A **project** is a shared place where people and agents work together on tasks. Each is in one **space**, which groups a department's, a product line's or a person's projects: see [Spaces and Your space](spaces.md). Its files are kept, and its agents run, on one **Execution Site**: a machine that runs agents. Everything in it is reached from one screen.
+A **project** is a shared place where people and agents work together on tasks. Each is in one **space**, which groups a department's, a product line's or a person's projects: see [Spaces and Your space](spaces.md). Its files are kept, and its agents run, on one **Execution Site**: a machine that runs agents. **HQ** is your organisation's home in Agenthix, the part you open in a browser. Everything in a project is reached from one screen.
 
 ## The Projects screen
 
 Select **Projects** in the rail. Each project you can see is a card with its name, its description, and one line
 that says what is going on in it: how many of its tasks need you, how many are running and how many are open
 (**2 need you · 1 running · 6 open**), or **No open tasks**. The search box narrows the list, and so do the **Product**
-and **Programme** filters when your organisation has them. Your projects come with the one with the latest activity
+and **Program** filters when your organisation has them. Your projects come with the one with the latest activity
 first.
 
 **Boards**, **Workspaces** and **Routines** in the rail list those things across all your projects, and your own
@@ -72,7 +72,7 @@ To switch project, select the project's name **▾**, at the top of its panel or
 | **Roadmap** | Its milestones and what is in them: see [Plan across projects](plan-across-projects.md#the-roadmap) |
 | **Tasks** | See [Tasks](tasks.md) |
 | **Boards** | See [Boards](boards.md) |
-| **Sprints**, **Timeline** | See [Sprints and the timeline](sprints-and-timeline.md) |
+| **Sprints** | See [Sprints and the timeline](sprints-and-timeline.md) |
 | **Workroom**, **Runs** | See [Starting work](starting-work.md), [The Workroom and Runs](workroom.md) and [Follow what agents are doing](runs-and-approvals.md) |
 | **Routines** | See [Routines](../automation/routines.md) |
 | **Files**, **Artefacts**, **Workspaces** | See [Files, workspaces and previews](files-and-previews.md) |
@@ -80,20 +80,21 @@ To switch project, select the project's name **▾**, at the top of its panel or
 | **Members**, **Settings** | See below |
 | **Vault** | The secrets and variables the project's workflows use: see [Vault](../workflows/secrets-and-variables.md) |
 
-A Viewer and a Planner have the first part only: **Overview**, **Roadmap**, **Tasks**, **Boards**, **Sprints** and **Timeline**.
+A Viewer and a Planner have the first part only: **Overview**, **Roadmap**, **Tasks**, **Boards** and **Sprints**.
 
 At the foot of the rail are **Manage**, for administrators, **Notifications**, **Runs** and your initials, which open a menu with **Your settings**, your **Organisation**, **Help and the guide** and **Sign out**.
 
 Below 1024 px there is no rail: **☰** opens one menu, where **Projects** has a second layer holding the project's sections, with **‹** to go back. Switching project there replaces that layer. See [On a phone](../getting-started/find-your-way.md#on-a-phone). The section is part of the address, so a link, a reload or Back returns you to it.
 
-Your space's Overview and Settings are drawn as a project's place too, with the same menu, without **Sprints**, **Timeline**, **Workroom**, **Members** and **GitHub**, and with **Agents** where a project has **Members**: see [Your space](../getting-started/first-conversation.md#your-space).
+Your space's Overview and Settings are drawn as a project's place too, with the same menu, without **Sprints**, **Workroom**, **Members** and **GitHub**, and with **Agents** where a project has **Members**: see [Your space](../getting-started/first-conversation.md#your-space).
 
 ### The Overview
 
 A project's **Overview** answers three questions:
 
-- **On track?** Up to three milestones, the next one first: the project's own, and any its tasks are in. Each shows its date, how much is
-  done and how many tasks are at risk. **Roadmap →** opens the rest.
+- **On track?** **This project's milestones**, then **Other milestones we're part of**, up to three each, the next one first. Each shows its date, how
+  much of it is done, how much of that is this project's and how much other projects', and how many tasks are at risk. Select one to open it;
+  **Roadmap →** opens the rest.
 - **Needs attention.** What waits for a person comes first: an agent that asks something (**Answer**), a run that failed (**Run again**), a task
   with no agent (**Assign an agent**), and a task whose words changed (**Review** or **Run**). Then come tasks that are **Late** or **At risk**.
   When there is nothing, it says **Nothing needs you**.
@@ -147,13 +148,14 @@ share one result with everyone who sees the task, use [Share as a comment](tasks
 
 A few things follow:
 
-- **The menu is shorter for a Viewer and a Planner.** They have **Overview**, **Roadmap**, **Tasks**, **Boards**, **Sprints** and **Timeline**.
+- **The menu is shorter for a Viewer and a Planner.** They have **Overview**, **Roadmap**, **Tasks**, **Boards** and **Sprints**.
 - **Work is never done for a Viewer or a Planner.** A task a Planner adds becomes the Member's who first gives it an agent, runs it or
   schedules it, and that Member answers its approvals.
 - **A task runs on words a Member has read.** When a Planner changes what a task says, a start that was set for later waits until a Member
   or an Admin has looked: see [When a planned start waits for you](starting-work.md#when-a-planned-start-waits-for-you).
-- **Taking the work away is immediate.** Someone made a Viewer or a Planner loses the conversations, files and runs at once, and the open tasks
-  done for them wait for someone else. HQ says so and asks first.
+- **Taking the work away is immediate.** Someone made a Viewer or a Planner loses the conversations, files and runs at once, and those of their open
+  tasks that have an agent or a run wait for someone else. HQ says so and asks first. An admin says who each is for on the task or on the
+  project's **Overview**, and if the person works here again, **Keep it for** them is one press.
 - **Nobody raises their own role.** An organisation admin who needs the work of a project
   [takes it over](close-move-and-take-over.md#take-over-a-project), which its people are told about.
 - **A role in a space gives no project's work.** A space's admins and members have it only where a project's admins add them.
@@ -187,11 +189,11 @@ Open **Members**. It shows the project's teams, its people with their roles, and
 
 Change someone's role from the menu in their row, which says what each role allows. Select a person to open the tasks done on their behalf, or to remove them. Removing someone asks, first, who their open tasks are now done on behalf of, or whether to leave them waiting. Anyone can select **Leave this project** for themselves, unless they are its only administrator. Someone who is in only through a team is changed through the team.
 
-## Filing projects under products and programmes
+## Filing projects under products and programs
 
-A **product** is something your organisation makes or runs, and a **programme** is a goal several projects work towards. Both only group projects: filing a project under one gives nobody access to anything. Neither is required.
+A **product** is something your organisation makes or runs, and a **program** is a goal several projects work towards. Both only group projects: filing a project under one gives nobody access to anything. Neither is required.
 
-Organisation administrators make them from **Organisation**, on the **Products** or **Programmes** card. Select **New**, name it, and use **File a project** on its page to add projects. Or open a project's **Settings** and choose its **Product** or **Programme**.
+Organisation administrators make them from **Organisation**, on the **Products** or **Programs** card. Select **New**, name it, and use **File a project** on its page to add projects. Or open a project's **Settings** and choose its **Product** or **Program**.
 
 ## Project settings
 
@@ -200,7 +202,7 @@ Open **Settings**. Each part saves on its own, and people who can't change a par
 | Part | What it holds |
 |---|---|
 | **Name**, **Key**, **Description**, **Lead** | The key starts every task's number (`WEB-1`), and is fixed once the first task exists. The lead is shown on the Overview and has no extra rights |
-| **Product**, **Programme** | Where the project is filed: see above. Organisation administrators set these |
+| **Product**, **Program** | Where the project is filed: see above. Organisation administrators set these |
 | **Space** | The space it is in, as a link. Organisation admins see **Move to another space…**: see [Move a project](close-move-and-take-over.md#move-a-project-to-another-space) |
 | **Dates** | **Starts** and **Finishes**, each optional |
 | **Who can see its tasks** | **Only its people**, **Everyone in** its space, or **Everyone in the organisation** |

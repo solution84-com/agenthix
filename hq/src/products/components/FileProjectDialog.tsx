@@ -7,7 +7,7 @@ import { pressFailureWords } from '../../shared/failureWords'
 
 type ProjectRow = { id: string; name: string; productId: string | null; programId: string | null; personalOwnerId: string | null }
 
-/** File a project (every screen reviewed spec §3): an existing project is filed under the product or programme. A project is in at most one of each. */
+/** File a project (every screen reviewed spec §3): an existing project is filed under the product or program. A project is in at most one of each. */
 export function FileProjectDialog({ kind, group, open, onClose }: { kind: GroupKind; group: Group; open: boolean; onClose: () => void }) {
   const words = WORDS[kind]
   const { data } = useQuery(getProjects, undefined, { enabled: open })

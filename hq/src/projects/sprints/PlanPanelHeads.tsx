@@ -71,8 +71,9 @@ function GoalLine({ goal, mayChange, why, onSave }: { goal: string | null; mayCh
       ) : (
         <span id={id} className={`min-w-0 flex-1 truncate text-small ${goal ? 'font-medium text-text-primary' : 'text-text-muted'}`}>{goal ?? 'No goal yet'}</span>
       )}
-      {!editing && (
-        <button type="button" aria-label="Edit the goal" title={mayChange ? 'Edit the goal' : why ?? 'It is finished'} disabled={!mayChange} onClick={() => setEditing(true)} className={ICON_BUTTON}>
+      {/* Not there for who may not plan: the page says why once (tasks.md T5b). */}
+      {!editing && !why && (
+        <button type="button" aria-label="Edit the goal" title={mayChange ? 'Edit the goal' : 'It is finished'} disabled={!mayChange} onClick={() => setEditing(true)} className={ICON_BUTTON}>
           <Pencil size={14} aria-hidden />
         </button>
       )}

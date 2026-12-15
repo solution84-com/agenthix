@@ -22,7 +22,13 @@ export async function planWorld() {
     prisma.milestone.create({ data: { projectId, name, number: ++number, createdAt: madeAt(), date: new Date('2027-05-01'), ...more } })
   const task = (projectId: string, title: string, more: Record<string, unknown> = {}) =>
     prisma.task.create({ data: { projectId, title, number: ++number, createdAt: madeAt(), state: 'TODO', onBehalfOfUserId: owner!.id, ...more } as never })
-  return { owner: owner!, baker: baker!, outsider: outsider!, bakery, ovens, vans, milestone, task }
+  /** A task of a type of this kind, whatever the project calls it. */
+  const ofKind = (kind: 'EPIC' | 'INITIATIVE' | 'CUSTOM', name: string) => async (projectId: string, title: string, more: Record<string, unknown> = {}) => {
+    const type = await prisma.taskType.upsert({ where: { projectId_name: { projectId, name } }, create: { projectId, name, kind }, update: {} })
+    return task(projectId, title, { typeId: type.id, ...more })
+  }
+  const block = (waits: { id: string }, on: { id: string }) => prisma.taskBlock.create({ data: { taskId: waits.id, blockedById: on.id, createdAt: new Date(Date.now() + ++number * 1000) } })
+  return { epic: ofKind('EPIC', 'Epic'), initiative: ofKind('INITIATIVE', 'Initiative'), contract: ofKind('CUSTOM', 'Contract'), block, owner: owner!, baker: baker!, outsider: outsider!, bakery, ovens, vans, milestone, task }
 }
 
 export type PlanWorld = Awaited<ReturnType<typeof planWorld>>

@@ -226,8 +226,12 @@ describe('removePerson — their open tasks @SC-607', () => {
       { projectId: hidden.id, userId: target.id, role: 'MEMBER' },
     ] })
     const task = await taskFor(hidden.id, target.id)
+    await prisma.task.update({ where: { id: task.id }, data: { assignedAgentId: (await createAgent()).id } })
+    // One with no agent and no run has nothing to hold: it stays as it is.
+    const plain = await taskFor(hidden.id, target.id)
 
     await expect(removePerson({ userId: target.id }, ctx(admin.id))).resolves.toMatchObject({ waiting: 1 })
+    expect((await prisma.task.findUniqueOrThrow({ where: { id: plain.id } })).runState).toBe('RUN_NONE')
     expect((await prisma.task.findUniqueOrThrow({ where: { id: task.id } })).runStateReason).toBe(LOST_ACCESS_REASON)
   })
 })

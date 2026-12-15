@@ -3944,7 +3944,7 @@
           "id": {"optional":true,"type":{"type":"string"}},
           "key": {"optional":true,"type":{"type":"string"}},
           "name": {"type":{"type":"string"}},
-          "releasedAt": {"type":{"union":[{"type":"date"},{"type":"null"}]}}
+          "released": {"type":{"type":"boolean"}}
         }
       }
     },

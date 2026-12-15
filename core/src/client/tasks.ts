@@ -27,8 +27,8 @@ export type TaskPointer = {
   key?: string
 }
 
-/** A task's milestone: `releasedAt` once it is released. */
-export type TaskMilestonePointer = TaskPointer & { releasedAt: Date | null }
+/** A task's milestone, and whether it is released: never the day it was, which is its own project's to know. */
+export type TaskMilestonePointer = TaskPointer & { released: boolean }
 
 /** An agent where a task names it. */
 export type AgentRef = { id: string; name: string; handle: string }

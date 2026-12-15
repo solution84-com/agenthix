@@ -1,36 +1,54 @@
 /**
- * A milestone's cards drawn by what waits on what (roadmap.md RD8), worked out and never placed by hand. Columns by how
+ * A milestone's cards drawn by what waits for what (roadmap.md RD8), worked out and never placed by hand. Columns by how
  * long a path leads to a card; the longest chain, ending at the milestone, along the middle row, or the top one of a tall
- * flow; everything else above and below, beside what it connects to. Pure, over the server's own words for what each card waits on (`flow.ts`).
+ * flow; everything else above and below, beside what it connects to. Two cards may wait for each other, and longer rounds
+ * arise, each link through other tasks: the lines that close a round go back, and no column is decided by them. Pure, over
+ * the server's own words for what each card waits for (`flow.ts`).
  */
-import type { WaitsOn } from './flow'
-import type { RoadmapCard } from './roadmapRead'
+import type { CardFlow, Elsewhere, LinksBetween, TaskLink } from './flow'
+import type { RoadmapCard } from './roadmapTypes'
 
 export type FlowNode = { id: string; col: number; row: number } & (
   | { kind: 'card'; card: RoadmapCard }
-  /** A task it waits on that isn't in this milestone. */
-  | { kind: 'elsewhere'; task: WaitsOn['elsewhere'][number] }
-  /** How many one card waits on in projects the reader can't see. */
+  /** The cards of one kind with no link, as one (`flowGroups.ts`): closed, a card wide; open, over `span` columns, its own the first of them. */
+  | { kind: 'group'; which: GroupKind; cards: readonly RoadmapCard[]; open: boolean; span: number }
+  /** The milestone's tasks in no card. */
+  | { kind: 'ungrouped' }
+  /** What it waits for that has no card here. */
+  | { kind: 'elsewhere'; task: Omit<Elsewhere, keyof LinksBetween> }
+  /** How many tasks one card waits for in projects the reader can't see. */
   | { kind: 'unseen'; count: number }
   | { kind: 'milestone' }
 )
+/** What the cards with no link are grouped by (RD8c), in their order. */
+export const GROUP_KINDS = ['INITIATIVE', 'EPIC'] as const
+export type GroupKind = (typeof GROUP_KINDS)[number]
 type Slot = { col: number; row: number }
 export type FlowEdge = {
   from: string
   to: string
   /** A line that skips columns goes through a place kept for it in each, so it never runs under a card. */
   via: Slot[]
+  /** The links it stands for, the first few by their own tasks, and how many; none on a line to the milestone, or from what is out of sight. */
+  links: readonly TaskLink[]
+  count: number
+  /** It closes a round, so it goes from right to left. */
+  back: boolean
+  /** From what has no links, to the milestone: drawn however many lines there are. */
+  loose?: true
 }
 export type FlowLayout = {
-  /** Left to right, then top to bottom: the order the keyboard goes through them. */
+  /** The order the keyboard goes through them: left to right, then top to bottom. */
   nodes: FlowNode[]
   edges: FlowEdge[]
-  /** The longest chain, in order, ending at the milestone. */
+  /** The longest chain, in order, ending at the milestone where there is one. */
   chain: string[]
   /** Too many lines, or crossings, to draw each of them at rest. */
   dense: boolean
   cols: number
   rows: { min: number; max: number }
+  /** What has no links, under all the rest, each in a row of its own. */
+  under: FlowNode[]
 }
 
 export const MILESTONE_NODE = 'milestone'
@@ -43,7 +61,7 @@ type Links = Map<string, string[]>
 const link = (links: Links, at: string, to: string) => { links.get(at)?.push(to) ?? links.set(at, [to]) }
 const at = (links: Links, id: string): readonly string[] => links.get(id) ?? []
 
-/** The lines that don't go round: two cards may each wait on something beneath the other, and a column has to be found for both. */
+/** The lines that don't go round: two cards may each wait for something in the other, and a column has to be found for both. */
 function forwardOnly(ids: readonly string[], edges: readonly FlowEdge[]): FlowEdge[] {
   const out = new Map<string, FlowEdge[]>()
   for (const e of edges) out.set(e.from, [...(out.get(e.from) ?? []), e])
@@ -105,39 +123,45 @@ function rowsTaken(beneath: boolean) {
   }
 }
 
-/** The cards with a line between them, or to something elsewhere; and the rest, which a flow has nothing to say of. Each in the order given. */
+const saysSomething = (f: CardFlow | undefined) => !!f && (f.cards.length > 0 || f.elsewhere.length > 0 || f.unseen > 0 || f.holdsUp.length > 0 || f.holdsUpUnseen > 0)
+
+/** The cards with a link, here, elsewhere or out of sight; and the rest, which a flow has nothing to say of (RD8c). Each in the order given. */
 export function splitLinked(cards: readonly RoadmapCard[]): { linked: RoadmapCard[]; alone: RoadmapCard[] } {
-  const waitedOn = new Set(cards.flatMap(c => c.waitsOn?.cards ?? []))
-  const isLinked = ({ id, waitsOn: w }: RoadmapCard) => waitedOn.has(id) || (!!w && (w.cards.length > 0 || w.elsewhere.length > 0 || w.unseen > 0))
+  const waitedFor = new Set(cards.flatMap(c => c.flow?.cards.map(w => w.id) ?? []))
+  const isLinked = (c: RoadmapCard) => waitedFor.has(c.id) || saysSomething(c.flow)
   return { linked: cards.filter(isLinked), alone: cards.filter(c => !isLinked(c)) }
 }
 
-export function layoutFlow(cards: readonly RoadmapCard[]): FlowLayout {
+/** `ends`: whether they lead to a milestone; No milestone has no end. */
+export function layoutFlow(cards: readonly RoadmapCard[], ends = true): FlowLayout {
   const nodes = new Map<string, FlowNode>()
   const edges: FlowEdge[] = []
-  const connect = (from: string, to: string) => edges.push({ from, to, via: [] })
+  const connect = (from: string, to: string, { links, count }: LinksBetween) => edges.push({ from, to, via: [], links, count, back: false })
   for (const card of cards) nodes.set(card.id, { id: card.id, kind: 'card', card, col: 0, row: 0 })
-  for (const { id, waitsOn } of cards) {
-    if (!waitsOn) continue
-    for (const other of waitsOn.cards) if (nodes.has(other)) connect(other, id)
-    for (const task of waitsOn.elsewhere) {
-      if (!nodes.has(task.id)) nodes.set(task.id, { id: task.id, kind: 'elsewhere', task, col: 0, row: 0 })
-      connect(task.id, id)
+  for (const { id, flow } of cards) {
+    if (!flow) continue
+    for (const other of flow.cards) if (nodes.has(other.id)) connect(other.id, id, other)
+    for (const { links, count, ...task } of flow.elsewhere) {
+      const there = `elsewhere:${task.id}`
+      if (!nodes.has(there)) nodes.set(there, { id: there, kind: 'elsewhere', task, col: 0, row: 0 })
+      connect(there, id, { links, count })
     }
-    if (waitsOn.unseen > 0) {
+    if (flow.unseen > 0) {
       const unseen = `unseen:${id}`
-      nodes.set(unseen, { id: unseen, kind: 'unseen', count: waitsOn.unseen, col: 0, row: 0 })
-      connect(unseen, id)
+      nodes.set(unseen, { id: unseen, kind: 'unseen', count: flow.unseen, col: 0, row: 0 })
+      connect(unseen, id, { links: [], count: 0 })
     }
   }
+  // Every flow is laid out to its milestone; one that has none is drawn without it.
   nodes.set(MILESTONE_NODE, { id: MILESTONE_NODE, kind: 'milestone', col: 0, row: 0 })
   const ids = [...nodes.keys()]
-  const forward = forwardOnly(ids, edges)
+  const forward = forwardOnly(ids, edges), onward = new Set(forward)
+  for (const e of edges) e.back = !onward.has(e)
   // What nothing waits on is what the milestone itself waits on.
   const waitedOn = new Set(forward.map(e => e.from))
   for (const { id } of cards) {
     if (waitedOn.has(id)) continue
-    const edge: FlowEdge = { from: id, to: MILESTONE_NODE, via: [] }
+    const edge: FlowEdge = { from: id, to: MILESTONE_NODE, via: [], links: [], count: 0, back: false }
     edges.push(edge)
     forward.push(edge)
   }
@@ -164,11 +188,12 @@ export function layoutFlow(cards: readonly RoadmapCard[]): FlowLayout {
   placeRows({ chain, forward, node, ids, beneath: false })
   if (Math.min(...ids.map(id => node(id).row)) < -MOST_ROWS_ABOVE) placeRows({ chain, forward, node, ids, beneath: true })
 
-  const list = ids.map(node).sort((a, b) => a.col - b.col || a.row - b.row)
-  const rows = [...list, ...edges.flatMap(e => e.via)].map(s => s.row)
+  const drawn = (id: string) => ends || id !== MILESTONE_NODE
+  const list = ids.filter(drawn).map(node).sort((a, b) => a.col - b.col || a.row - b.row), lines = edges.filter(e => drawn(e.to))
+  const slots = [...list, ...lines.flatMap(e => e.via)]
   return {
-    nodes: list, edges, chain, dense: edges.length > MANY_LINES || crossings(node, edges) > MANY_CROSSINGS,
-    cols: node(MILESTONE_NODE).col + 1, rows: { min: Math.min(...rows), max: Math.max(...rows) },
+    nodes: list, edges: lines, chain: chain.filter(drawn), dense: lines.length > MANY_LINES || crossings(node, lines.filter(e => !e.back)) > MANY_CROSSINGS,
+    under: [], cols: Math.max(0, ...slots.map(s => s.col)) + 1, rows: { min: Math.min(0, ...slots.map(s => s.row)), max: Math.max(0, ...slots.map(s => s.row)) },
   }
 }
 
@@ -228,18 +253,19 @@ function crossings(node: (id: string) => FlowNode, edges: readonly FlowEdge[]): 
   return count
 }
 
-/** A card, everything it waits on and everything that waits on it, however far. */
+/** A card, everything it waits for and everything that waits for it, however far. One in an open group goes the way its group does. */
 export function litBy(layout: FlowLayout, id: string): Set<string> {
   const into: Links = new Map(), outOf: Links = new Map()
   for (const e of layout.edges) {
     link(into, e.to, e.from)
     link(outOf, e.from, e.to)
   }
-  const lit = new Set([id])
+  const home = layout.under.find(n => n.kind === 'group' && n.cards.some(c => c.id === id))
+  const from = home?.id ?? id, lit = new Set([from])
   for (const links of [into, outOf]) {
-    const met = new Set([id])
+    const met = new Set([from])
     for (const one of met) for (const next of at(links, one)) met.add(next)
     for (const one of met) lit.add(one)
   }
-  return lit
+  return lit.add(id)
 }

@@ -24,6 +24,11 @@ export interface TaskInToolProps {
   details: ReactNode
   /** The folded Details' one line on a narrow screen: "Writer · High · 6 Apr". */
   detailsSummary?: string
+  /** In that line before the words: what must be seen without opening it. */
+  detailsMark?: ReactNode
+  /** At the Details' top, and on a narrow screen above their folded line, so it is read without opening them: what the
+      person may not change here, and why. */
+  detailsNote?: ReactNode
 }
 
 /**
@@ -54,11 +59,13 @@ export function TaskInTool(p: TaskInToolProps) {
           {p.now}
         </div>
         <aside aria-label="Details" className={`space-y-4 border-border-subtle @2xl:col-start-2 @2xl:row-span-2 @2xl:row-start-1 @2xl:border-l @2xl:pl-4 ${p.actions ? 'lg:@2xl:pt-[69px]' : ''}`}>
+          {p.detailsNote}
           <button
             type="button" aria-expanded={detailsOpen} onClick={() => setDetailsOpen(v => !v)}
             className={`flex min-h-11 w-full items-center gap-2 rounded-lg border border-border px-3 py-2 text-left text-small text-text-secondary @2xl:hidden ${FOCUS_RING}`}
           >
             <span className="font-medium text-text-primary">Details</span>
+            {p.detailsMark}
             {p.detailsSummary && <span className="min-w-0 truncate">· {p.detailsSummary}</span>}
             {detailsOpen
               ? <ChevronUp size={14} aria-hidden className="ml-auto shrink-0 text-text-muted" />

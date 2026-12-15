@@ -9,7 +9,7 @@ flowchart LR
     P["A person"] -->|"talks in"| PRJ["A project"]
     P -->|"talks in"| CHAT["Your space: their own"]
     PRJ --> PC["Conversations with the project's agents, in its storage"]
-    PRJ --> PT["Its sections: overview, conversations, roadmap, tasks, boards, sprints, timeline, workroom, runs, routines, automation, files, knowledge, workspaces, members, settings"]
+    PRJ --> PT["Its sections: overview, conversations, roadmap, tasks, boards, sprints, workroom, runs, routines, automation, files, knowledge, workspaces, members, settings"]
     CHAT --> CC["Conversations with any agent, in the person's own storage"]
     CHAT --> CT["Its sections: overview, conversations, roadmap, tasks, boards, runs, routines, automation, files, knowledge, workspaces, agents"]
 ```
@@ -63,7 +63,7 @@ shown through the same screens as a project. It is the first space in the Spaces
 sections as a project; Chat is the list of its conversations alone. Its conversations are those in no project, in the
 person's own storage or in their space. Its facts say that only the person sees it, that any agent can be talked to,
 which personal projects they have, which site holds their storage (once it is placed on one), and where their files
-are. It has no Members, Timeline or Settings; its **Agents** section (any agent in the organisation) is open from its
+are. It has no Members or Settings; its **Agents** section (any agent in the organisation) is open from its
 row and from the link in its facts. A link to the space, or to a conversation in the person's own storage, leads to
 Your space or Chat.
 
@@ -85,15 +85,15 @@ no icon-width menu and no show/hide toggle. The breadcrumb's parts open lists to
 
 | Place | Sections, in this order |
 |---|---|
-| A project | Overview, Conversations, Roadmap, Tasks, Boards, Sprints, Timeline, Workroom, Runs, Routines, Automation, Workflows, Skills, Files, Knowledge, Workspaces, Members, GitHub, Vault, Settings |
+| A project | Overview, Conversations, Roadmap, Tasks, Boards, Sprints, Workroom, Runs, Routines, Automation, Workflows, Skills, Files, Knowledge, Workspaces, Members, GitHub, Vault, Settings |
 | Your space, and a personal project | Overview, Conversations, Roadmap, Tasks, Boards, Runs, Routines, Automation, Workflows, Skills, Files, Knowledge, Workspaces, Agents, Vault, Settings |
 | An agent's page | Overview, Conversations, Now, Projects, Runs, Usage, Your instructions, Memory, Your settings |
 
 The section is the address's `?tool=` (none opens Overview), so a link, a reload and Back return to it. Below 1024 px the rail gives way to one drawer, where a place's panel is its second layer. There is no reordering. A project's former page addresses (`/projects/KEY/tasks`,
 `/files`, `/routines`) open the project on the matching section.
 
-A Viewer, a Planner and anyone a project is only open to have its **tasks' side** alone: Overview, Roadmap, Tasks, Boards,
-Sprints and Timeline ([the four roles](project.md#the-four-roles)). Any other section's address opens Overview for them.
+A Viewer, a Planner and anyone a project is only open to have its **tasks' side** alone: Overview, Roadmap, Tasks, Boards
+and Sprints ([the four roles](project.md#the-four-roles)). Any other section's address opens Overview for them.
 
 **Overview** says how a project is going, in three questions (On track?, Needs attention, Now;
 [planning](../tasks/planning.md#a-projects-overview)), with its Lead, People and Agents at the right. Your space and a personal

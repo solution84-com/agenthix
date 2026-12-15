@@ -11,13 +11,13 @@ export function ProgressBar({ done, total, thick = false }: Count & { thick?: bo
   )
 }
 
-/** The count over its bar. `part`: whose part it counts, where it isn't everything ("your part"). */
-export function CountBar({ part, ...count }: Count & { part?: string }) {
-  const words = `${count.done} of ${count.total}`
+/** The count over its bar. */
+export function CountBar({ done, total }: Count) {
+  const words = `${done} of ${total}`
   return (
-    <span role="img" aria-label={`${words} done${part ? `, ${part}` : ''}`} className="block">
-      <span className="mb-1 block text-micro tabular-nums text-text-secondary">{words}{part && ` · ${part}`}</span>
-      <ProgressBar {...count} />
+    <span role="img" aria-label={`${words} done`} className="block">
+      <span className="mb-1 block text-micro tabular-nums text-text-secondary">{words}</span>
+      <ProgressBar done={done} total={total} />
     </span>
   )
 }

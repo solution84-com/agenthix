@@ -29,6 +29,7 @@ import { draftOf, draftProblem, type ScheduleDraft } from './scheduleDraft'
 import { useRoutineActs } from './useRoutineActs'
 import { ROUTINES_REFRESH_MS, useMe, useRoutineFacts } from './useRoutineFacts'
 import { useBackgroundRead } from '@agenthix/ui/attention'
+import { PageRoleLine } from '../components/RoleLine'
 
 const RUNS_PAGE = 20
 
@@ -56,10 +57,11 @@ export function RoutineScreen({ routineId, place, placeName }: { routineId: stri
   useRecordOpen('ROUTINE', routine?.id)
   const why = routine && !routine.canChange ? VIEWER_CANNOT_WORK : undefined
   const runWhy = routine ? runNowWhy(routine, VIEWER_CANNOT_WORK) : 'Loading'
-  usePhoneActions(routine ? [
+  // What they may not do isn't offered: the page says why once (tasks.md T5b).
+  usePhoneActions(routine && !why ? [
     { label: 'Run now', onSelect: () => void acts.runNow(routine), disabledWhy: runWhy, hint: runWhy ? undefined : 'One run, on your behalf' },
-    { label: 'Rename', onSelect: () => setRenaming(true), disabledWhy: why },
-    { label: 'Delete…', danger: true, onSelect: () => setDeleting(true), disabledWhy: why },
+    { label: 'Rename', onSelect: () => setRenaming(true) },
+    { label: 'Delete…', danger: true, onSelect: () => setDeleting(true) },
   ] : null)
 
   if (read.failedWithoutData) return read.nudge
@@ -92,10 +94,11 @@ export function RoutineScreen({ routineId, place, placeName }: { routineId: stri
           </div>
           <div className="flex shrink-0 items-center gap-2 max-lg:hidden">
             {switchControl}
-            <RunNowButton routine={routine} acts={{ onRunNow: () => void acts.runNow(routine), busy: acts.busyId === routine.id, viewerWhy: VIEWER_CANNOT_WORK }} />
-            <RoutineMenu title={routine.title} items={[{ label: 'Delete…', danger: true, onSelect: () => setDeleting(true), disabledWhy: why }]} />
+            {!why && <RunNowButton routine={routine} acts={{ onRunNow: () => void acts.runNow(routine), busy: acts.busyId === routine.id, viewerWhy: VIEWER_CANNOT_WORK }} />}
+            {!why && <RoutineMenu title={routine.title} items={[{ label: 'Delete…', danger: true, onSelect: () => setDeleting(true) }]} />}
           </div>
         </header>
+        <PageRoleLine projectId={routine.projectId} when={!!why} />
         {read.nudge}
 
         <article aria-label="How it's going" className="rounded-xl border border-border bg-card">
@@ -135,9 +138,11 @@ export function RoutineScreen({ routineId, place, placeName }: { routineId: stri
                 <span className="min-w-0 flex-1 truncate text-micro text-text-muted">
                   <span className="font-mono">{routine.cron}</span> · {routine.timezone}
                 </span>
-                <button type="button" disabled={!!why} title={why} className={LINK_BUTTON} onClick={() => setDraft(draftOf(routine.cron, routine.timezone))}>
-                  <Pencil size={14} aria-hidden />Change
-                </button>
+                {!why && (
+                  <button type="button" className={LINK_BUTTON} onClick={() => setDraft(draftOf(routine.cron, routine.timezone))}>
+                    <Pencil size={14} aria-hidden />Change
+                  </button>
+                )}
               </div>
             </div>
           )}

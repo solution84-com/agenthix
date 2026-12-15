@@ -13,7 +13,7 @@ flowchart TD
     ORG --> AG["Agents: definitions held by hq"]
     ORG --> PRJ["Projects"]
     SPC["Spaces: team spaces and each person's own; every project is in one, and they own nothing"] -.->|"group"| PRJ
-    PROD["Products and programmes: group projects, own nothing"] -.->|"group"| PRJ
+    PROD["Products and programs: group projects, own nothing"] -.->|"group"| PRJ
     PPL -->|"viewer, planner, member or admin of"| PRJ
     AG -->|"assigned to"| PRJ
     TEAM["Teams: people and agents"] -->|"one member of, written through"| PRJ
@@ -32,7 +32,7 @@ flowchart TD
 **The ideas that shape everything else:**
 
 - **Only projects and people own things.** Storage and repositories belong to a project or to
-  a person; the keys to AI belong to the organisation, held by HQ. An agent owns nothing and carries no authority; a space, a product or a programme only groups projects.
+  a person; the keys to AI belong to the organisation, held by HQ. An agent owns nothing and carries no authority; a space, a product or a program only groups projects.
 - **Every project is in one space**, a department's, a product line's or a person's own. A space role gives no
   project's work; organisation admins see that every project exists and get in only by taking it over, visibly
   ([spaces](projects/spaces.md)).
@@ -96,7 +96,7 @@ The ones every concept document leans on:
 | **Knowledge**, **page**, **section** | What a place shares for everyone and every agent working there: pages (Markdown files with front matter) in sections (folders), searched by words and changed through one gate. Four **levels**: the platform guide (`platform:`), the organisation (`org:`), a project, and Your space (`personal:`) ([knowledge](knowledge/knowledge.md)) |
 | **Space** | A group of projects: a **team space** (Finance, General) or a person's own **person space**. Owns nothing, and a space role gives no project's work ([spaces](projects/spaces.md)) |
 | **Your space** | A person's own space, opening on **Personal**, their default personal project. Any other personal project is a place of its own, like any project ([places](projects/places.md)) |
-| **Programme** | A group of projects; `Program` in the code |
+| **Program** | A group of projects; `Program` in the code |
 | **Asset** | A Library item: a skill, or an agent, board or team template. A signed or unsigned package with an identity (`publisher/name`), pinned to one version for the whole organisation ([the Library](library/library.md)) |
 | **Skill**, **has** | A folder of instructions an agent follows for one kind of task. An agent *has* a skill, from the Library, a project's files or a person's own space; never "given" ([skills](skills/skills.md)) |
 | **Draft**, **publish**, **proposal** | An edit is a draft no agent sees; publishing makes the next version. Agents draft and propose; people publish ([drafts and proposals](skills/drafts-and-proposals.md)) |
@@ -118,7 +118,7 @@ project.
 
 | Role | Where it is set | What it allows |
 |---|---|---|
-| Organisation `ADMIN` | `UserSettings.role` | What is organisation-wide: people, agents, providers, model choices and billing profiles, Execution Sites, team spaces, products and programmes, moving projects between spaces, the facts of every project and taking one over, settings, the GitHub App and which places may use each GitHub account, and the platform tools that change the organisation |
+| Organisation `ADMIN` | `UserSettings.role` | What is organisation-wide: people, agents, providers, model choices and billing profiles, Execution Sites, team spaces, products and programs, moving projects between spaces, the facts of every project and taking one over, settings, the GitHub App and which places may use each GitHub account, and the platform tools that change the organisation |
 | Organisation `MEMBER` (the default) | `UserSettings.role` | Nothing organisation-wide; what they may do in a project is their role there |
 | Space `ADMIN` | `SpaceMember.role` | Manage that team space: its name, description, default site and people; create its projects; see the tasks of those open to the space. No project's work |
 | Space `MEMBER` | `SpaceMember.role` | See the space, its people, and the tasks of its projects that are open to the space. No project's work |
@@ -159,7 +159,7 @@ from other people, keep it in your own storage or in a project they are not part
 
 | If you want to understand | Read |
 |---|---|
-| Projects, and what groups them | [projects/](projects/README.md): [project](projects/project.md), [spaces](projects/spaces.md), [product](projects/product.md), [programme](projects/program.md) |
+| Projects, and what groups them | [projects/](projects/README.md): [project](projects/project.md), [spaces](projects/spaces.md), [product](projects/product.md), [program](projects/program.md) |
 | What the Organisation page shows, and to whom | [Organisation](organisation/organisation.md) |
 | What an organisation admin manages, and where | [The admin area](organisation/admin-area.md) |
 | Who the organisation reaches AI through, and who may change it | [Providers](providers/providers.md) |
@@ -210,7 +210,7 @@ from other people, keep it in your own storage or in a project they are not part
 | [`models/`](models/models.md) | Which model answers, works, listens and speaks, and the lists that say which may run |
 | [`organisation/`](organisation/organisation.md) | The Organisation page, and [the admin area](organisation/admin-area.md) |
 | [`providers/`](providers/providers.md) | The services the organisation reaches AI through, and who writes them |
-| [`projects/`](projects/README.md) | Projects, [spaces](projects/spaces.md), products and programmes; places, where conversations belong ([places](projects/places.md)); each person's personal project ([personal projects](projects/personal-projects.md)) |
+| [`projects/`](projects/README.md) | Projects, [spaces](projects/spaces.md), products and programs; places, where conversations belong ([places](projects/places.md)); each person's personal project ([personal projects](projects/personal-projects.md)) |
 | [`onboarding/`](onboarding/onboarding-flow.md) | Onboarding: every invited person joins the organisation |
 | [`setup/`](setup/setup-flow.md) | Setup: the first admin sets up a fresh HQ, once: the organisation, then models and voice, now or later |
 | [`skills/`](skills/skills.md) | Skills: where they live and which wins, [skills in files](skills/skills-in-files.md), [drafts, publishing and proposals](skills/drafts-and-proposals.md), how a turn receives them ([staging](skills/skills-merge.md)), [writing one](skills/authoring-skills.md) |

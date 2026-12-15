@@ -20,7 +20,7 @@ Close a project when its work is done. A closed project is **read-only for every
    - Its routines switch off, and stay off after Reopen until someone turns them on.
 3. Confirm.
 
-A closed project leaves the active lists and shows folded under **Closed** on the Projects pages, where its card reads **Closed** and the day it was closed in place of its dates. Every screen of it shows a line at the top: "Closed on 30 Nov 2026 by Sam. Everything is kept and read-only." Its admins see **Reopen** there and in **Settings**. Its controls are greyed with a reason.
+A closed project leaves the active lists and shows folded under **Closed** on the Projects pages, where its card reads **Closed** and the day it was closed in place of its dates. Every screen of it shows a line at the top: "Closed on 30 Nov 2026 by Sam. Everything is kept and read-only." Its admins see **Reopen** there and in **Settings**. Nothing in it is offered to change: what could be changed shows as plain text, and each page says once that it is closed.
 
 What still works on a closed project: reading it, **Reopen** by its admins, an organisation admin's move and take-over, and **Remove** for a person who was its last admin.
 

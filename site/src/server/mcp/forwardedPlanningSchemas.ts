@@ -18,7 +18,7 @@ export const FORWARDED_PLANNING_TOOLS: ForwardedTool[] = [
   {
     name: 'get_roadmap',
     area: 'planning',
-    description: "The roadmap: each milestone not released yet, next first, with how many of its tasks are done and what is in it, and why a task is at risk. Of one project, or of every project the person sees.",
+    description: "The roadmap: each milestone not released yet, next first, with how many of its tasks are done and at risk, its epics and initiatives, and how many tasks are in neither (list_milestones names those put on it); then the epics and initiatives with no milestone. Of one project, or of every project the person sees.",
     schema: { projectId: z.string().optional().describe("The project's key (e.g. WAL) or id. Left out: every project") },
   },
   {

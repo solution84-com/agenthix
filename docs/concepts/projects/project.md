@@ -8,12 +8,12 @@ A **Project** is the primary unit of work in Agenthix. It is where tasks are cre
 
 A project is a scoped coordination zone — a bounded space where people define work, assign it to agents, and track progress. It is also a [place](./places.md): it opens on an Overview of how it is going ([planning.md](../tasks/planning.md#a-projects-overview)), its sections are listed in the panel beside the rail, and a conversation about it is docked beside whatever page is open. It is also one of the two owners of storage, the other being a person ([ADR-0061](../../adr/adr-0061-a-product-and-a-programme-group-work-and-own-nothing.md)): a project's files, workspaces and runs belong to the project, and so do its [knowledge](../knowledge/knowledge.md) pages. Storage is described in [workspace.md](../workspace/workspace.md).
 
-Every project is in exactly one [space](./spaces.md): a team space such as Finance, or a person's own space for their personal projects. A space groups projects and owns nothing; the project stays the trust boundary. Projects can optionally be filed under a Product (what is being built) and/or a Programme (what strategic initiative this contributes to), but neither is required, and filing grants nobody anything.
+Every project is in exactly one [space](./spaces.md): a team space such as Finance, or a person's own space for their personal projects. A space groups projects and owns nothing; the project stays the trust boundary. Projects can optionally be filed under a Product (what is being built) and/or a Program (what strategic initiative this contributes to), but neither is required, and filing grants nobody anything.
 
 Examples:
-- "Manage my personal life" — standalone, no product, no programme
+- "Manage my personal life" — standalone, no product, no program
 - "Auth overhaul" — linked to Product: *Agenthix Site*
-- "Enterprise SSO" — linked to Product: *Agenthix Site* + Programme: *Enterprise Readiness*
+- "Enterprise SSO" — linked to Product: *Agenthix Site* + Program: *Enterprise Readiness*
 
 ---
 
@@ -41,7 +41,7 @@ erDiagram
 |---|---|---|
 | Project → Space | Many-to-one | Every project is in one space; a personal project in its owner's ([spaces](./spaces.md)) |
 | Project → Product | Many-to-one (optional) | A project contributes to at most one product |
-| Project → Programme | Many-to-one (optional) | A project contributes to at most one programme |
+| Project → Program | Many-to-one (optional) | A project contributes to at most one program |
 | Project → TaskType | One-to-many | Every project has **Task**, **Epic** and **Initiative**, made with it, and may define more; each type has its own statuses, each in one task state ([task.md](../tasks/task.md#type-status-and-state)) |
 | Project → Board | One-to-many | Saved views of the project's tasks. The task state and execution boards are built in; a board never owns a task ([board.md](../tasks/board.md)) |
 | Project → Sprint | One-to-many | One series of numbered time boxes for the project ([board.md](../tasks/board.md#sprints)) |
@@ -89,7 +89,7 @@ A project defines its **task types**, each with its own statuses, and every stat
 The atomic unit of work. A task has a title, description, type, status (so a task state), priority, a rank in the project's one order, and an optional agent assignment. What an agent is doing with it is its separate **execution state**, set by the system. A task has a **plan**, the days its work is meant to happen, kept apart from its Run at… time and its runs; a task may have a **parent** and be due for a **milestone**, each in any project ([planning.md](../tasks/planning.md)).
 
 ### How work starts, and routines
-Work starts only by an explicit act: a person's Run or Run at…, an agent's Start or Start all agents in the project's **Workroom**, or an agent's tool in a run a person started. A project's Workroom shows its agents at work; its **Runs** tool is the history ([runs-and-workroom.md](../tasks/runs-and-workroom.md)). A project may also have **routines**, repeatable runs of an agent on a cron schedule ([routines.md](../tasks/routines.md)). Every task in a project is done on behalf of a person, who answers its approvals ([task.md](../tasks/task.md#on-behalf-of)). The organisation sets the maximum depth of work agents start for each other and whether projects may let agents set start times; a project admin may only make the second stricter ([automation.md](../tasks/automation.md#settings)). A project's **Automation** tool holds what is left of those settings; the run time limit and archiving are in its **Settings** tool. **Settings** shows each part as a field only to the people who may change it, and as text to everyone else, who read one line naming the project's admins. A project's admins change its name, key, description, dates, lead, who can see its tasks, its default agent (one of the project's own agents, which new conversations start with), its model access, run time limit and archiving. Filing a project under a product or programme, moving it to another space, and deleting it, are the organisation's admins'. The key is a field only until the project has a task; after that it is fixed text, because task numbers and links are made from it. The Execution Site where its files are kept and its agents run is shown, read only. Each part saves on its own as it is changed.
+Work starts only by an explicit act: a person's Run or Run at…, an agent's Start or Start all agents in the project's **Workroom**, or an agent's tool in a run a person started. A project's Workroom shows its agents at work; its **Runs** tool is the history ([runs-and-workroom.md](../tasks/runs-and-workroom.md)). A project may also have **routines**, repeatable runs of an agent on a cron schedule ([routines.md](../tasks/routines.md)). Every task in a project is done on behalf of a person, who answers its approvals ([task.md](../tasks/task.md#on-behalf-of)). The organisation sets the maximum depth of work agents start for each other and whether projects may let agents set start times; a project admin may only make the second stricter ([automation.md](../tasks/automation.md#settings)). A project's **Automation** tool holds what is left of those settings; the run time limit and archiving are in its **Settings** tool. **Settings** shows each part as a field only to the people who may change it, and as text to everyone else, who read one line naming the project's admins. A project's admins change its name, key, description, dates, lead, who can see its tasks, its default agent (one of the project's own agents, which new conversations start with), its model access, run time limit and archiving. Filing a project under a product or program, moving it to another space, and deleting it, are the organisation's admins'. The key is a field only until the project has a task; after that it is fixed text, because task numbers and links are made from it. The Execution Site where its files are kept and its agents run is shown, read only. Each part saves on its own as it is changed.
 
 ### The four roles
 
@@ -121,7 +121,7 @@ The people a task can be done on behalf of are the Members and Admins. A task a 
 
 **Losing the work ends at once.** Someone made a Viewer or a Planner, by an admin, through a team or on leaving one, loses
 what someone removed loses: the project's conversations that nobody else is in close, live previews and open screens of the
-work stop, and the open tasks done on their behalf wait for someone else (`hq/src/projects/lossOfWork.ts`).
+work stop, and those of the open tasks done on their behalf that have an agent or a run wait for someone else (`hq/src/projects/lossOfWork.ts`).
 
 ### Who can see its tasks
 
@@ -143,7 +143,7 @@ form (`hq/src/projects/openTo.ts`).
 
 ### Its people
 
-Anyone added may **leave** a project (`leaveProject`), except its last admin; the open tasks done on their behalf there then wait. A project always keeps an admin.
+Anyone added may **leave** a project (`leaveProject`), except its last admin; the open tasks done on their behalf there that have an agent or a run then wait. A project always keeps an admin.
 
 **Who changes a project's people.** Its admins, and the organisation's admins in any project they can see — one open to them, or one they are in — may add, promote, demote and remove others (`mayManageProjectPeople`). A space role gives no right here. A project an org admin cannot see stays out of reach: they see its facts (name, key, space, admins, member count, last activity, whether it is closed) and nothing of its work, and on a person's page it is counted, never named. Their way into any project's work is to **take it over**, which is recorded and told to its people; adding themselves, or raising their own role, is refused ([spaces](./spaces.md#org-admins-are-the-fail-safe), [ADR-0062](../../adr/adr-0062-people-are-members-agents-are-assigned.md)). **Removing** someone takes where the open tasks done on their behalf there go — another member, or left waiting, blocked until someone takes them on — as a required choice with no default; a run in progress finishes first (`removeProjectMember`). Every site holding their home there is told, and ends their conversations there ([membership ending](../../architecture/identity-and-trust.md)).
 
@@ -185,8 +185,8 @@ Every person also has a **personal project**, named **Personal**, in their own s
 ## What it is not
 
 - **Not a Product** — a project is work; a product is the thing being built. Multiple projects can contribute to one product over its lifetime.
-- **Not a Programme** — a project is a discrete unit of work; a programme is a strategic initiative that may span many projects and products.
-- **Not a team** — members belong to a project, not to a product or programme. A project's work is only for the people its admins add, whoever can see its tasks. Nor is a space: a space role gives no project's work.
+- **Not a Program** — a project is a discrete unit of work; a program is a strategic initiative that may span many projects and products.
+- **Not a team** — members belong to a project, not to a product or program. A project's work is only for the people its admins add, whoever can see its tasks. Nor is a space: a space role gives no project's work.
 
 ---
 

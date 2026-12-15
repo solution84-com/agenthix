@@ -11,9 +11,10 @@ const h = vi.hoisted(() => ({
   conversation: undefined as unknown,
   dock: null as null | { openConversation: ReturnType<typeof vi.fn>; startNew: ReturnType<typeof vi.fn> },
   start: vi.fn(),
+  asked: [] as [string, unknown, unknown][],
 }))
 vi.mock('wasp/client/operations', () => ({
-  useQuery: (op: string) => ({ data: op === 'getDemoInfo' ? undefined : h.conversation }),
+  useQuery: (op: string, args: unknown, options: unknown) => { h.asked.push([op, args, options]); return { data: op === 'getDemoInfo' ? undefined : h.conversation } },
   getDemoInfo: 'getDemoInfo',
   getTaskConversation: 'getTaskConversation',
   getProjectByKey: 'getProjectByKey',
@@ -26,7 +27,7 @@ vi.mock('../../../conversations/components/MessageBox', () => ({
   ),
 }))
 
-import { TaskFirstMessage, TaskThreadSection } from '../TaskThreadSection'
+import { TaskFirstMessage, TaskThreadSection, useTalkAboutTask } from '../TaskThreadSection'
 
 const kernel = { id: 'a1', name: 'Kernel', handle: 'kernel', avatarUrl: null }
 const view = (over: Record<string, unknown> = {}) => ({ conversation: null, canStart: true, refusal: null, lead: kernel, ...over })
@@ -36,6 +37,15 @@ beforeEach(() => {
   h.dock = { openConversation: vi.fn(), startNew: vi.fn() }
 })
 afterEach(cleanup)
+
+describe('Talk about this task, for who has no task to talk about @T5a @SC-2491', () => {
+  it('asks nothing without a task, as for a Viewer or a Planner', () => {
+    h.asked = []
+    const Probe = () => { useTalkAboutTask('', 'AGX-4'); return null }
+    render(<Probe />)
+    expect(h.asked.find(([op]) => op === 'getTaskConversation')).toEqual(['getTaskConversation', undefined, expect.objectContaining({ enabled: false })])
+  })
+})
 
 describe('Talk about this task @SC-976', () => {
   it('puts the task’s conversation in the chat panel once there is one', () => {

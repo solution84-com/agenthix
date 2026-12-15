@@ -81,7 +81,7 @@ export function RoutineCard({ routine: r, about, href, me, now, cost, acts, plac
     <RoutineMenu title={r.title} items={[
       { label: 'Open', onSelect: () => navigate(href) },
       ...(order?.moves ?? []),
-      { label: 'Delete…', danger: true, onSelect: () => setDeleting(true), disabledWhy: changeWhy },
+      ...(changeWhy ? [] : [{ label: 'Delete…', danger: true, onSelect: () => setDeleting(true) }]),
     ]} />
   )
   return (
@@ -102,7 +102,7 @@ export function RoutineCard({ routine: r, about, href, me, now, cost, acts, plac
         <span className="flex items-center gap-2">
           <span className="flex items-center gap-2 max-sm:hidden">
             {switchControl}
-            <RunNowButton routine={r} acts={acts} />
+            {!changeWhy && <RunNowButton routine={r} acts={acts} />}
           </span>
           {menu}
         </span>
@@ -126,7 +126,7 @@ export function RoutineCard({ routine: r, about, href, me, now, cost, acts, plac
           </div>
           <div className="flex items-center justify-between gap-2 sm:hidden">
             {switchControl}
-            <RunNowButton routine={r} acts={acts} />
+            {!changeWhy && <RunNowButton routine={r} acts={acts} />}
           </div>
         </div>
       ) : (

@@ -1,16 +1,18 @@
 /**
  * get_roadmap — control-plane service layer (roadmap.md): the milestones not released yet, next first, with what is in
- * each and how far it is, as the page reads it. A call limited to some projects sees those alone, and the rest as a
- * number. A milestone it can't open is a name and a date; a run in a project is told only that it is elsewhere (access.md
- * A12 to A14).
+ * each and how far it is, as the page reads it. A call limited to some projects is shown the tasks of those alone, and the
+ * rest as a number; how far a milestone is never depends on who asks (RD5). One it can't open is a name and a date; a run in
+ * a project is told only that it is elsewhere (access.md A12 to A14).
  */
 import { prisma } from 'wasp/server'
 import type { PlanCard, Reader } from '../../projects/planning/planCards'
-import { roadmapSections, type RoadmapSection } from '../../projects/planning/roadmapRead'
+import { EVERY_PROJECT } from '../../projects/planning/roadmapFrom'
+import { readRoadmap } from '../../projects/planning/roadmapRead'
+import type { RoadmapSection } from '../../projects/planning/roadmapTypes'
 import { readerOf } from '../../projects/planning/subtasks'
 import { requireProjectEntitlement } from './authorize'
 import { limitOf } from './planBoundary'
-import { actingPerson, confinedProjectId, reachesOwnSpace } from './runPerson'
+import { actingPerson, confinedProjectId, reachesOwnSpace, staysHere } from './runPerson'
 import { projectsListedToRun } from './runProjectScope'
 import type { CallerContext } from './types'
 
@@ -32,9 +34,6 @@ async function readerForCaller(ctx: CallerContext, projectId: string | null): Pr
   }
 }
 
-/** A run in a project is told nothing of another but that it is there (access.md A12). */
-const staysHere = (ctx: CallerContext) => ctx.kind === 'run' && !reachesOwnSpace(ctx)
-
 /** What a milestone is called and when it is, or only that it is elsewhere. */
 const said = (s: RoadmapSection, ctx: CallerContext): { name?: string; date?: string | null; inAnotherProject?: true } =>
   (!s.milestone.id && staysHere(ctx) ? { inAnotherProject: true } : { name: s.milestone.name, date: s.milestone.date })
@@ -48,16 +47,15 @@ export async function getRoadmapOp(ctx: CallerContext, args: { projectId?: strin
   // A run or a turn in a project is asked for that project's, whether it names it or not.
   const projectId = args.projectId ?? (ctx.kind !== 'connection' && !reachesOwnSpace(ctx) ? confinedProjectId(ctx) : null)
   if (projectId !== null || args.projectId !== undefined) await requireProjectEntitlement(ctx, projectId, 'get_roadmap', 'see tasks')
-  const { sections, released } = await roadmapSections(await readerForCaller(ctx, projectId), projectId ?? undefined)
+  const { groups, released } = await readRoadmap({ reader: await readerForCaller(ctx, projectId), only: projectId ?? undefined, filter: {}, chosen: EVERY_PROJECT, works: new Set() })
   return {
-    milestones: sections.map(s => ({
+    milestones: groups.flatMap(g => g.sections).map(s => ({
       ...(s.milestone.id ? { milestoneId: s.milestone.id, key: s.milestone.key, project: s.milestone.project!.key } : {}),
       ...said(s, ctx),
-      done: s.progress.done, total: s.progress.total,
-      // Of a milestone that is not the reader's to see whole, the count is their own part.
-      countIs: s.whole ? 'all of it' : 'your part of it', ...(s.unseen > 0 ? { tasksOutOfSight: s.unseen } : {}),
-      tasks: s.cards.map(cardForTool),
+      ...s.total, ...(s.unseen > 0 ? { tasksOutOfSight: s.unseen } : {}),
+      tasks: s.cards.map(cardForTool), ...(s.ungrouped.total > 0 ? { ungroupedTasks: s.ungrouped } : {}),
     })),
+    noMilestone: groups.flatMap(g => g.none?.cards ?? []).map(cardForTool),
     released, source: 'local',
   }
 }

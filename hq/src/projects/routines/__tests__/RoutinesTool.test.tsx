@@ -18,6 +18,7 @@ const data = vi.hoisted(() => ({ value: {} as Record<string, unknown> }))
 const actions = vi.hoisted(() => ({} as Record<string, ReturnType<typeof vi.fn>>))
 const mayWork = vi.hoisted(() => ({ value: true }))
 const recordOpen = vi.hoisted(() => vi.fn(() => Promise.resolve()))
+vi.mock('../../components/RoleLine', () => ({ PageRoleLine: ({ when }: { when: boolean }) => (when ? <p role="note">The line says why</p> : null), RoleLine: () => <p role="note">The line says why</p> }))
 vi.mock('wasp/client/operations', () => {
   const names = ['getProjectRoutines', 'getRoutineRunFacts', 'getRoutine', 'updateRoutine', 'runRoutineNow', 'deleteRoutine', 'reorderRoutines', 'getModelPickerChoices', 'getAgents', 'getProject', 'getPins', 'pinItem', 'unpinItem']
   return {
@@ -122,14 +123,16 @@ describe('saving asks first @SC-RT2', () => {
     await waitFor(() => expect(actions.updateRoutine).toHaveBeenCalledWith({ routineId: 'r2', enabled: false }))
   })
 
-  it('greys the switch and Run now for a Viewer', () => {
+  it('offers a Viewer no switch, Run now or New routine: its state in words, and the line @T5b @SC-2492', () => {
     data.value.getProjectRoutines = [routine('r1', 'Weekly link check', { canChange: false })]
     mayWork.value = false
     show()
     const card = within(screen.getByRole('article', { name: 'Weekly link check' }))
-    expect((card.getAllByRole('switch')[0] as HTMLButtonElement).disabled).toBe(true)
-    expect((card.getAllByRole('button', { name: 'Run now' })[0] as HTMLButtonElement).title).toBe('You are a Viewer here')
-    expect((screen.getByRole('button', { name: 'New routine' }) as HTMLButtonElement).disabled).toBe(true)
+    expect(card.queryAllByRole('switch')).toEqual([])
+    expect(card.queryAllByRole('button', { name: 'Run now' })).toEqual([])
+    expect(card.getAllByText(/^(On|Off)$/).length).toBeGreaterThan(0)
+    expect(screen.queryByRole('button', { name: 'New routine' })).toBeNull()
+    expect(screen.getByRole('note')).toBeTruthy()
   })
 })
 

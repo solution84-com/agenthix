@@ -42,13 +42,16 @@ async function ask(turn: TurnCapability, name: string, input: object) {
 
 const placesOf = (said: Awaited<ReturnType<typeof ask>>): readonly string[] => ('sourcePlaces' in said ? said.sourcePlaces ?? [] : [])
 
+/** The roadmap draws the big pieces alone, so what is looked for in it is one. */
+const epicOf = async (projectId: string) => (await prisma.taskType.upsert({ where: { projectId_name: { projectId, name: 'Epic' } }, create: { projectId, name: 'Epic', kind: 'EPIC' }, update: {} })).id
+
 describe('get_roadmap that names no project @SC-2434 @SC-2394', () => {
   async function joined() {
     const second = await createProject({ name: 'Second', key: 'SECOND', accessLevel: 'PRIVATE' })
     await prisma.projectMember.create({ data: { projectId: second.id, userId: id('admin'), role: 'MEMBER' } as never })
     const day = await prisma.milestone.create({ data: { projectId: w.project.id, number: 900, name: 'World day', date: new Date('2027-05-01') } })
-    await prisma.task.update({ where: { id: w.idle.id }, data: { milestoneId: day.id, title: 'World idle' } })
-    await prisma.task.create({ data: { projectId: second.id, number: 1, title: 'Second only', milestoneId: day.id, onBehalfOfUserId: id('admin') } as never })
+    await prisma.task.update({ where: { id: w.idle.id }, data: { milestoneId: day.id, title: 'World idle', typeId: await epicOf(w.project.id) } })
+    await prisma.task.create({ data: { projectId: second.id, number: 1, title: 'Second only', typeId: await epicOf(second.id), milestoneId: day.id, onBehalfOfUserId: id('admin') } as never })
     return second
   }
   it('is refused whole where someone reading could not open a project it would draw on, and marks every one in a chat of one\'s own', async () => {

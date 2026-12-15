@@ -66,7 +66,7 @@ describe('the address of a board', () => {
 })
 
 const card = (over: Partial<ViewCardData> = {}): ViewCardData => ({
-  id: 'c1', key: 'WEB-105', title: 'Newsletter sign-up', priority: 'MEDIUM',
+  id: 'c1', key: 'WEB-105', title: 'Newsletter sign-up',
   type: { id: 'feat', name: 'Feature request', icon: 'feature', kind: 'CUSTOM' }, state: 'BACKLOG', executionState: 'NOT_STARTED',
   agent: { id: 'w', name: 'Writer' }, ...over,
 })
@@ -118,14 +118,13 @@ describe("a card's ⋯", () => {
     expect(planner.find(i => i.label === 'Move to')?.disabledReason).toBeUndefined()
   })
 
-  it('greys the plan for a Viewer, saying who changes it', () => {
+  it('offers a Viewer only Open: the page says why once @T5b @SC-2492', () => {
     const viewer = cardMenu(card({ executionState: null }), ctx({ seesWork: false, whyNotPlan: 'Planners and members change it' }))
-    expect(viewer.filter(i => i.label !== 'Open').map(i => i.disabledReason)).toEqual(['Planners and members change it', 'Planners and members change it'])
+    expect(labels(viewer)).toEqual(['Open'])
   })
 
-  it('in a closed project greys a Member’s run and plan alike', () => {
-    const closed = cardMenu(card(), ctx({ whyNotPlan: 'Closed', whyNotWork: 'Closed' }))
-    expect(closed.filter(i => i.label !== 'Open').map(i => i.disabledReason)).toEqual(['Closed', 'Closed', 'Closed'])
+  it('in a closed project offers a Member only Open, run and plan alike @T5b @SC-2492', () => {
+    expect(labels(cardMenu(card(), ctx({ whyNotPlan: 'Closed', whyNotWork: 'Closed' })))).toEqual(['Open'])
   })
 
   it('on a phone, puts Run first and adds Move up and Move down', () => {
@@ -133,7 +132,7 @@ describe("a card's ⋯", () => {
   })
 })
 
-describe('the Columns menu and the Parent filter', () => {
+describe('the Columns menu and the Parent filter @SC-2460', () => {
   const none = () => {}
   it('offers the execution state only to who sees the work', () => {
     expect(columnsMenu(BUILT_IN_SPECS.state, choices, none, true).map(i => i.key)).toContain('execution')

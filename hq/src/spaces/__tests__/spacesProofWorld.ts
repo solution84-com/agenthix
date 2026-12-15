@@ -5,7 +5,7 @@
  * Finance holds Finance operations (private, Mo its admin), Launch costing (open to the space), Expense handbook
  * (open to the organisation) and Supplier review (private; the auditor its admin, Dana a member). Sam is Finance's
  * space admin, Mo a space member, Dana a guest (in Supplier review only, Shop's space admin), Ari in nothing, Robin
- * an org admin outside Finance, and Olive another org admin, in none of them. The agent Ledger, the team, the product, the programme, the site and the billing
+ * an org admin outside Finance, and Olive another org admin, in none of them. The agent Ledger, the team, the product, the program, the site and the billing
  * profile are shared with the visible projects, so a count over any of them would move when the hidden one is added.
  *
  * A task template, Closing, was taken by Expense handbook; what is added takes it too, so a count of the projects

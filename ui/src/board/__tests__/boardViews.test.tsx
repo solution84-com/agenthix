@@ -11,12 +11,12 @@ import { dropNeighbours, dropPlaceOf, ordinal } from '../dropPlace'
 import type { BoardRowData, ViewCardData, ViewColumnData } from '../types'
 
 const card = (over: Partial<ViewCardData> = {}): ViewCardData => ({
-  id: 't14', key: 'WEB-14', title: 'Fix the contact form', priority: 'HIGH',
+  id: 't14', key: 'WEB-14', title: 'Fix the contact form',
   type: { id: 'bug', name: 'Bug', icon: 'bug', kind: 'CUSTOM' }, state: 'IN_PROGRESS', executionState: 'NOT_STARTED',
   agent: null, ...over,
 })
 
-describe('a board card, layout C', () => {
+describe('a board card, layout C @SC-2460', () => {
   it('is the key line and the title, with no bottom row when no one is assigned', () => {
     render(<ViewCard card={card()} showType={false} onOpen={() => {}} menu={[{ label: 'Open', onSelect: () => {} }]} />)
     const c = screen.getByTestId('board-card')
@@ -24,6 +24,8 @@ describe('a board card, layout C', () => {
     expect(c.textContent).toContain('Fix the contact form')
     expect(within(c).queryByRole('img', { name: /Writer/ })).toBeNull()
     expect(within(c).queryByRole('img', { name: 'Bug' })).toBeNull()
+    // Its order on the board says what comes first, so its priority has no mark.
+    expect(within(c).queryByRole('img')).toBeNull()
     // No buttons on a card but its open and its ⋯.
     expect(within(c).getAllByRole('button').map(b => b.getAttribute('aria-label'))).toEqual(['Open WEB-14: Fix the contact form', 'Actions for WEB-14'])
   })
@@ -31,7 +33,8 @@ describe('a board card, layout C', () => {
   it('shows its type before the key on a board that mixes types, and its assignee with the run as the ring', () => {
     render(<ViewCard card={card({ agent: { id: 'w', name: 'Writer' }, executionState: 'RUNNING' })} showType onOpen={() => {}} menu={[]} />)
     const c = screen.getByTestId('board-card')
-    expect(within(c).getByText('Bug')).toBeTruthy()
+    expect(within(c).getByTestId('type-pill').parentElement!.parentElement!.textContent).toBe('BugWEB-14')
+    expect(within(c).queryByLabelText(/priority/)).toBeNull()
     expect(within(c).getByRole('img', { name: 'Writer · Running' })).toBeTruthy()
     expect(c.querySelector('[data-testid="run-ring"]')).not.toBeNull()
   })

@@ -63,7 +63,7 @@ export async function changeTasksOp(ctx: CallerContext, args: ChangeTasksArgs) {
   await asControlPlane(() => refuseChangingRuns(tasks.map(t => t.id), { state: args.state, archived: args.archived }, seesWork))
   refuseOwnTaskMoveWhileAsking(ctx, tasks.map(t => t.id), args.state !== undefined)
   if (args.assignedAgentId) await asControlPlane(() => requireAgentOnProject(projectId, args.assignedAgentId!))
-  const parentId = await parentIdOf(args.parent, ctx)
+  const parentId = await parentIdOf(args.parent, ctx, { taskIds: tasks.map(t => t.id) })
   const actor = callerActor(ctx)
   const by = await editorOfCall(ctx, seesWork)
 

@@ -19,6 +19,7 @@ const S5 = {
 }
 
 const ops = vi.hoisted(() => ({ add: vi.fn(), remove: vi.fn(), move: vi.fn(), why: undefined as string | undefined, seesWork: true }))
+vi.mock('../../components/RoleLine', () => ({ PageRoleLine: ({ when }: { when: boolean }) => (when ? <p role="note">The line says why</p> : null) }))
 vi.mock('wasp/client/operations', () => ({
   useAction: (a: unknown) => a,
   useQuery: (q: string) => ({
@@ -92,7 +93,7 @@ describe('Plan Sprint', () => {
   })
 })
 
-describe('Plan Sprint, by role', () => {
+describe('Plan Sprint, by role @SC-2460', () => {
   it('a Planner plans it, and is not offered asking the agent', () => {
     show()
     expect(screen.getByRole('button', { name: /Ask Writer to plan this sprint/ })).toBeTruthy()
@@ -109,7 +110,9 @@ describe('Plan Sprint, by role', () => {
     expect(screen.getByRole('heading', { name: 'Sprint 5' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: /: more$/ })).toBeNull()
     expect(screen.queryByText(/dropped here|Drag tasks|drag more/)).toBeNull()
-    expect((screen.getByRole('button', { name: 'Edit the goal' }) as HTMLButtonElement).title).toBe('Planners and members change it')
+    // Nothing to edit, and the line says why once (tasks.md T5b).
+    expect(screen.queryByRole('button', { name: 'Edit the goal' })).toBeNull()
+    expect(screen.getByRole('note')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Back to Sprints' })).toBeTruthy()
   })
 })

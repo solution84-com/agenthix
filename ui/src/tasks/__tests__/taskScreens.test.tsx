@@ -128,15 +128,39 @@ describe('the scorecards @SC-799', () => {
 })
 
 describe('a task row', () => {
-  it('tells the column, priority, parent and sprint apart, keeps the title to one line, and keeps the avatar slot', () => {
+  it('tells the column, priority and sprint apart, keeps the title to one line, and keeps the avatar slot', () => {
     list([row(), row({ id: 't2', key: 'WEB-6', title: 'Set up redirects', agent: null, parent: null, sprint: null, priority: 'LOW' })])
     const [first, second] = screen.getAllByRole('listitem')
     expect(within(first).getByRole('button', { name: 'Write the home page copy' }).className).toMatch(/truncate/)
     expect(within(first).getAllByText('In progress')[0].className).toMatch(/ring-inset/)
     expect(within(first).getAllByTestId('priority-flag')[0].textContent).toBe('High')
-    expect(within(first).getAllByTestId('parent-fact').map(p => p.textContent)).toEqual(['Subtask of Launch the new website'])
     expect(within(first).getAllByTestId('sprint-tag')[0].className).toMatch(/border-border/)
     expect(within(second).getAllByTestId('no-agent').length).toBeGreaterThan(0)
+  })
+
+  it('says under its name, in one order in both lists: type, key, subtasks done, project, High priority, sprint @SC-2459', () => {
+    const full = row({ progress: { done: 2, total: 6 } })
+    const said = () => screen.getAllByTestId('row-facts').map(line => Array.from(line.children).map(fact => fact.getAttribute('aria-label') ?? fact.textContent))
+    list([full])
+    // Once for the wide line and once for the narrow one, which are the same.
+    expect(said()).toEqual(Array(2).fill(['Task', 'WEB-2', '2 of 6 done', 'High', 'Sprint 4']))
+    cleanup()
+    list([full], { kind: 'mine' })
+    expect(said()).toEqual(Array(2).fill(['Task', 'WEB-2', '2 of 6 done', 'Website relaunch', 'High', 'Sprint 4']))
+    cleanup()
+    list([row({ priority: 'MEDIUM', sprint: null }), row({ id: 't2', priority: 'LOW', sprint: null })])
+    expect(said()).toEqual(Array(4).fill(['Task', 'WEB-2']))
+  })
+
+  it('names its parent nowhere until Parent is a column, and never says when it last changed @SC-2459', () => {
+    list([row()])
+    expect(screen.queryByText(/Launch the new website/)).toBeNull()
+    expect(screen.queryByText(/updated/)).toBeNull()
+    cleanup()
+    list([row()], { columns: ['column', 'parent'] })
+    // In its column on a wide list; on a phone, which has no columns, beside the status.
+    expect(screen.getAllByText('Launch the new website')).toHaveLength(2)
+    expect(within(screen.getByTestId('line-narrow')).getByTestId('parent-fact').textContent).toBe('Subtask of Launch the new website')
   })
 
   it('draws the run only as the agent’s ring, with no next-step button beside it', () => {

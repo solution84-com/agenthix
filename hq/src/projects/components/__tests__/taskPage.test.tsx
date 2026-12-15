@@ -70,12 +70,6 @@ describe('Now, one block by state', () => {
     expect(screen.queryByText(/manifest/)).toBeNull()
   })
 
-  it('offers no Run again where the run cannot be started again, and says why', () => {
-    now({ runState: 'RUN_BLOCKED', runStateReason: 'lost access' }, { runs: [run({ status: 'FAILED' })], over: { noRetryReason: 'Its person lost access' } })
-    expect(screen.queryByRole('button', { name: 'Run again' })).toBeNull()
-    expect(screen.getByText('Its person lost access')).toBeTruthy()
-  })
-
   it('shows the latest result, labelled with who, which run and when', () => {
     now({}, { runs: [run()], result: 'All footer links on the blog pages work.' })
     expect(screen.getByText('All footer links on the blog pages work.')).toBeTruthy()
@@ -87,9 +81,15 @@ describe('Now, one block by state', () => {
     expect(screen.getByText('It finished without saying what came of it.')).toBeTruthy()
   })
 
-  it('says no run yet on a task never run', () => {
+  it('has no block on a task never run that waits for nothing', () => {
     now({})
-    expect(screen.getByText('Now: not started · Writer runs it when you press Run, or at the time you set.')).toBeTruthy()
+    expect(screen.queryByRole('region', { name: 'Now' })).toBeNull()
+    expect(screen.queryByText(/not started/i)).toBeNull()
+  })
+
+  it('says when a task never run is set to start by itself', () => {
+    now({}, { over: { scheduledAt: new Date(2026, 10, 7, 8, 30) } })
+    expect(screen.getByText('Writer runs it at 7 Nov, 08:30.')).toBeTruthy()
   })
 
   it('says why a waiting task has not started', () => {

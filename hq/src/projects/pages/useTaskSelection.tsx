@@ -1,12 +1,12 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useAction, useQuery, moveTask, updateTask, updateTaskPlan, archiveTask, addTasksToSprint, getProjectSprints } from 'wasp/client/operations'
 import { TasksPickDialog, type TaskListRowData } from '@agenthix/ui/tasks'
 import { useProjectAgents } from '../hooks/useProjectAgents'
-import { bulkOutcome, NO_SPRINT_YET, sprintPickChoices } from './taskSelectionWords'
+import { NO_SPRINT_YET, sprintPickChoices } from './taskSelectionWords'
 import type { ProjectSprints } from '../projectSprintView'
-import { pressFailureWords } from '../../shared/failureWords'
 import type { ParentChoice } from '../planning/components/pickers/ParentSearch'
 import { SetParentDialog } from './SetParentDialog'
+import { placedWords, useTicked } from './useTicked'
 
 export type SelectionAction = { label: string; onSelect: () => void; danger?: boolean; disabledWhy?: string }
 
@@ -31,7 +31,7 @@ export function useTaskSelection({ project, rows, parents, enabled, whyNotAgent,
   onFailure: (text: string) => void
 }) {
   const projectId = project.id
-  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
+  const { selected, setSelected, toggle, clear, each } = useTicked(rows, onFailure)
   const [picking, setPicking] = useState<Picking>(null)
   const agents = useProjectAgents(projectId)
   const move = useAction(moveTask)
@@ -42,40 +42,13 @@ export function useTaskSelection({ project, rows, parents, enabled, whyNotAgent,
   const { data: series } = useQuery(getProjectSprints, { projectId })
   const sprints = sprintPickChoices(series as ProjectSprints | undefined)
 
-  // A line that leaves the list (another card, a filter, archived) leaves the selection too.
-  const shown = useMemo(() => new Set(rows.map(r => r.id)), [rows])
-  useEffect(() => {
-    setSelected(prev => {
-      const kept = [...prev].filter(id => shown.has(id))
-      return kept.length === prev.size ? prev : new Set(kept)
-    })
-  }, [shown])
-
-  const toggle = (row: TaskListRowData) => setSelected(prev => {
-    const next = new Set(prev)
-    if (next.has(row.id)) next.delete(row.id)
-    else next.add(row.id)
-    return next
-  })
-  const clear = () => setSelected(new Set())
-
-  async function each(what: string, run: (id: string) => Promise<unknown>) {
-    const ids = [...selected]
-    const results = await Promise.allSettled(ids.map(run))
-    const failed = ids.filter((_, i) => results[i].status === 'rejected')
-    const firstReason = results.find((r): r is PromiseRejectedResult => r.status === 'rejected')?.reason
-    setSelected(new Set(failed))
-    const keys = failed.map(id => rows.find(r => r.id === id)?.key ?? 'a task')
-    const text = bulkOutcome(what, keys, ids.length, firstReason === undefined ? null : pressFailureWords(firstReason))
-    if (text) onFailure(text)
-  }
-
   const count = selected.size
   const actions: SelectionAction[] = [
     { label: 'Move to To do', onSelect: () => void each('moved to To do', id => move({ taskId: id, state: 'TODO' })) },
     { label: 'Add to sprint…', onSelect: () => setPicking('sprint'), disabledWhy: series && sprints.length === 0 ? NO_SPRINT_YET : undefined },
     { label: 'Set parent…', onSelect: () => setPicking('parent') },
-    { label: 'Assign agent…', onSelect: () => setPicking('agent'), disabledWhy: whyNotAgent },
+    // Not for who may not choose one: the page says why once (tasks.md T5b).
+    ...(whyNotAgent ? [] : [{ label: 'Assign agent…', onSelect: () => setPicking('agent') }]),
     { label: `Select all ${rows.length}`, onSelect: () => setSelected(new Set(rows.map(r => r.id))) },
     { label: `Archive ${count} task${count === 1 ? '' : 's'}`, danger: true, onSelect: () => void each('archived', id => archive({ taskId: id })) },
   ]
@@ -88,8 +61,8 @@ export function useTaskSelection({ project, rows, parents, enabled, whyNotAgent,
     />
   ) : picking === 'parent' ? (
     <SetParentDialog
-      tasks={rows.filter(r => selected.has(r.id))} near={parents} project={project} onClose={() => setPicking(null)}
-      onPick={parentId => { setPicking(null); void each(parentId ? 'put under the parent' : 'taken off their parent', id => plan({ taskId: id, parentId })) }}
+      tasks={rows.filter(r => selected.has(r.id))} near={parents} onClose={() => setPicking(null)}
+      onPick={parentId => { setPicking(null); void each(placedWords(parentId), id => plan({ taskId: id, parentId })) }}
     />
   ) : picking === 'agent' ? (
     <TasksPickDialog

@@ -53,9 +53,32 @@ test('an Overview says whether it is on track, what is late, and what is happeni
   const task = await sam<{ id: string }>('create-task', { projectId: project.id, title: 'Reconcile the bank' })
   await sam('update-task-plan', { taskId: task.id, milestoneId: milestone.id, planFinish: '2020-01-08' })
   await page.reload()
-  await expect(page.getByRole('region', { name: 'On track?' }).getByRole('link', { name: /Books closed.*Ours.*of all of it · 0 of 1/ })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'On track?' }).getByRole('link', { name: new RegExp(`Books closed.*${project.key}-1 · .*0 of 1 done.*This project.*0 of 1.*Other projects.*None`) })).toBeVisible()
   await expect(page.getByRole('list', { name: 'Needs attention' })).toContainText(/Reconcile the bank\s*Late\s*Was due 8 Jan/)
   await expect(page.getByRole('region', { name: 'Now' })).toContainText('1 task')
+})
+
+test('on a phone a milestone’s long name takes nothing off the screen: how many are at risk is still said @SC-2439', async ({ page }) => {
+  const project = await projectFor('PRIVATE')
+  const sam = await opAs('sam')
+  const word = 'Wirtschaftsprüfungsgesellschaftsjahresabschlussprüfung'
+  const milestone = await sam<{ id: string; number: number }>('create-milestone', { projectId: project.id, name: word, date: '2030-03-31' })
+  await sam('create-milestone', { projectId: project.id, name: 'Customers can order and pay from the mobile app', date: '2030-04-30' })
+  const task = await sam<{ id: string }>('create-task', { projectId: project.id, title: 'Reconcile the bank' })
+  await sam('update-task-plan', { taskId: task.id, milestoneId: milestone.id, planFinish: '2030-05-02' })
+  await as(page, 'sam')
+  for (const width of [390, 360]) {
+    await page.setViewportSize({ width, height: 844 })
+    await page.goto(`/projects/${project.key}`)
+    const cards = page.getByRole('region', { name: 'On track?' }).getByRole('link')
+    await expect(cards.getByText('1 at risk')).toBeInViewport({ ratio: 1 })
+    for (const card of await cards.all()) expect((await card.boundingBox())!.x + (await card.boundingBox())!.width).toBeLessThanOrEqual(width)
+    // Its own page has the whole name, broken where the page ends.
+    await page.goto(`/milestones/${project.key}-${milestone.number}`)
+    const name = page.getByRole('heading', { level: 1 })
+    await expect(name).toContainText(word)
+    expect(await name.evaluate(e => e.scrollWidth <= e.clientWidth)).toBe(true)
+  }
 })
 
 test('Jo, added as a Planner, has its tasks and none of its work; taking the work from a Member asks first @SC-2395 @SC-2399', async ({ page, browser }) => {

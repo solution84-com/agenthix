@@ -15,11 +15,11 @@ describe('a board’s ⋯ on a phone', () => {
     expect(rows.map(r => r.label)).toEqual(['New task', 'Start all agents…', 'Talk about this board'])
   })
 
-  it('leaves Start all agents… out for someone who may not work in the project, whose New task stays where they plan', () => {
+  it('leaves Start all agents… out for someone who may not work in the project, and New task for who may not plan @T5b @SC-2492', () => {
     const rows = boardPhoneActions({ board: 'state', s: screen, actions, talk: null, startAll: null, reset: () => {} })
     expect(rows.map(r => [r.label, r.disabledWhy])).toEqual([['New task', undefined]])
     const viewer = boardPhoneActions({ board: 'state', s: screen, actions: { ...actions, whyNotPlan: 'Planners and members change it' }, talk: null, startAll: null, reset: () => {} })
-    expect(viewer[0].disabledWhy).toBe('Planners and members change it')
+    expect(viewer.map(r => r.label)).toEqual([])
   })
 
   it('ends with the board’s Pin row, given one, after its other actions (P20: a phone pins from the page’s ⋯)', () => {

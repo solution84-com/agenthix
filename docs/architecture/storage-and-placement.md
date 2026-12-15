@@ -39,7 +39,7 @@ index of *which* site holds each owner's storage, and asks that site for everyth
 ## The words used here
 
 - A **storage boundary** (often just *boundary*) is one owner's storage: a project's, or one person's own.
-  Products, programmes, teams and agents own no storage
+  Products, programs, teams and agents own no storage
   ([ADR-0061](../adr/adr-0061-a-product-and-a-programme-group-work-and-own-nothing.md),
   [ADR-0072](../adr/adr-0072-an-agent-is-defined-once-in-hq-and-overridden-per-boundary.md)). Its two kinds
   are `WorkspaceOwnerType` `project` and `user` (`core/src/protocol/siteData.ts`).

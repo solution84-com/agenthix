@@ -48,12 +48,13 @@ function AddFilter({ kind, filters, options, onFilters, parentSearch }: Pick<Tas
   return <AddFilterMenu kinds={kinds} chosen={chosen} onChoose={(k, value) => onFilters(withFilter(filters, k as FilterKind, value))} />
 }
 
-function Chip({ chip, onClear }: { chip: FilterChip; onClear: () => void }) {
+/** A filter in use, with its ✕: on the task lists and the roadmap. */
+function FilterInUse({ label, onClear }: { label: string; onClear: () => void }) {
   return (
     <span className={`${FILTER_PILL} pl-3 pr-1 text-text-primary`}>
-      {chip.label}
+      {label}
       <button
-        type="button" aria-label={`Clear ${chip.label}`}
+        type="button" aria-label={`Clear ${label}`}
         className={`flex h-7 w-7 items-center justify-center rounded-full text-text-muted hover:bg-surface-hover hover:text-text-primary max-sm:h-11 max-sm:w-11 ${FOCUS_RING}`}
         onClick={onClear}
       >
@@ -74,7 +75,7 @@ export function TasksToolHeader(p: TasksToolHeaderProps) {
     <>
       <div role="toolbar" aria-label="Search, filter and sort" className="flex flex-wrap items-center gap-2 px-6 pt-4 max-lg:px-3 max-sm:flex-nowrap">
         <SearchField label="Search tasks" value={p.search} onChange={p.onSearch} className="min-w-[12rem] flex-1 max-sm:min-w-0" />
-        {chips.map(chip => <span key={chip.kind} className="contents max-sm:hidden"><Chip chip={chip} onClear={() => clear(chip)} /></span>)}
+        {chips.map(chip => <span key={chip.kind} className="contents max-sm:hidden"><FilterInUse label={chip.label} onClear={() => clear(chip)} /></span>)}
         <AddFilter kind={p.kind} filters={p.filters} options={p.options} onFilters={p.onFilters} parentSearch={p.parentSearch} />
         <div className="ml-auto flex shrink-0 items-center gap-2">
           {p.columns && p.onColumns && (
@@ -85,7 +86,7 @@ export function TasksToolHeader(p: TasksToolHeaderProps) {
       </div>
       {chips.length > 0 && (
         <div aria-label="Filters in use" role="group" className="flex flex-wrap gap-2 px-6 pt-2 max-lg:px-3 sm:hidden">
-          {chips.map(chip => <Chip key={chip.kind} chip={chip} onClear={() => clear(chip)} />)}
+          {chips.map(chip => <FilterInUse key={chip.kind} label={chip.label} onClear={() => clear(chip)} />)}
         </div>
       )}
     </>

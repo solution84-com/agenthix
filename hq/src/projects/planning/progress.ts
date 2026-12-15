@@ -8,19 +8,24 @@
  * A task put away unfinished is in no figure: nobody is doing it. One put away once done still counts as done, since the
  * finished-task archive puts those away by itself and a total must not shrink as the work is finished.
  */
-import type { TaskState } from '@prisma/client'
+import type { TaskState, TaskTypeKind } from '@prisma/client'
 
 export type PlanTask = {
   id: string
   projectId: string
   number: number
   title: string
+  /** What its type is, whatever it is called; a task from before types is a Task. */
+  kind: TaskTypeKind
   parentId: string | null
   milestoneId: string | null
   state: TaskState
   archived: boolean
-  /** The day its work is meant to finish. */
+  /** The days its work is meant to start and to finish. */
+  start: Date | null
   due: Date | null
+  /** Its place in its project's one order, compared as text; a task written before it had one has none, and comes after. */
+  rank: string | null
 }
 
 export type PlanMilestone = { id: string; projectId: string; name: string; date: Date | null; releasedAt: Date | null }
@@ -79,6 +84,31 @@ export function upward(plan: Plan, id: string): PlanTask[] {
   return out
 }
 
+/**
+ * Something said of each task from what is said of the one it is under, worked out once for each however many are asked
+ * about: so a chain costs what it is long. `stops`: one that needs nothing from above. A circle written by hand is cut
+ * where it is met again.
+ */
+export function fromAbove<T>(plan: Plan, say: (t: PlanTask, above: T | null) => T | null, stops: (t: PlanTask) => boolean = () => false): (id: string) => T | null {
+  const said = new Map<string, T | null>()
+  return (id) => {
+    const path: PlanTask[] = []
+    const met = new Set<string>()
+    let t = plan.tasks.get(id)
+    while (t && !said.has(t.id) && !met.has(t.id)) {
+      met.add(t.id)
+      path.push(t)
+      t = stops(t) || t.parentId === null ? undefined : plan.tasks.get(t.parentId)
+    }
+    let above: T | null = t ? said.get(t.id) ?? null : null
+    for (const one of path.reverse()) {
+      above = say(one, above)
+      said.set(one.id, above)
+    }
+    return said.get(id) ?? null
+  }
+}
+
 export function countOf(tasks: readonly PlanTask[]): Count {
   const planned = tasks.filter(isPlanned)
   return { done: planned.filter(t => t.state === 'DONE').length, total: planned.length }
@@ -98,11 +128,22 @@ export function progressByState(plan: Plan, id: string, sees: Sees): Progress {
 /** How many of these the reader can't see. */
 export const unseenOf = (tasks: readonly PlanTask[], sees: Sees): number => tasks.filter(t => isPlanned(t) && !sees.has(t.projectId)).length
 
+type Due = { milestone: PlanMilestone; holder: PlanTask }
+/** Kept for as long as its plan is: every figure asks it of every task. */
+const dueIn = new WeakMap<Plan, (id: string) => Due | null>()
+
 /** What a task is due for: its own milestone, else its nearest ancestor's. `holder` is the task whose it is. */
-export function milestoneOf(plan: Plan, id: string): { milestone: PlanMilestone; holder: PlanTask } | null {
-  const holder = upward(plan, id).find(t => t.milestoneId !== null)
-  const milestone = holder && plan.milestones.get(holder.milestoneId!)
-  return holder && milestone ? { milestone, holder } : null
+export function milestoneOf(plan: Plan, id: string): Due | null {
+  let due = dueIn.get(plan)
+  if (!due) {
+    due = fromAbove<Due>(plan, (t, above) => {
+      if (t.milestoneId === null) return above
+      const milestone = plan.milestones.get(t.milestoneId)
+      return milestone ? { milestone, holder: t } : null
+    }, t => t.milestoneId !== null)
+    dueIn.set(plan, due)
+  }
+  return due(id)
 }
 
 const DAY_MS = 86_400_000
@@ -117,11 +158,29 @@ function daysLate(plan: Plan, t: PlanTask): number | null {
   return days > 0 ? days : null
 }
 
+/** What is said of a milestone to everyone who sees it or a task due for it: the same numbers, whoever looks and whatever is filtered (RD5). */
+export type MilestoneTotal = Count & { /** How many of its tasks are themselves due after it; what those are under is not counted again. */ atRisk: number }
+
+/** `inIt`: everything due for the milestone (`tasksIn`). It takes no reader on purpose. */
+export const milestoneTotal = (plan: Plan, inIt: readonly PlanTask[]): MilestoneTotal =>
+  ({ ...countOf(inIt), atRisk: inIt.filter(t => daysLate(plan, t) !== null).length })
+
+/** A milestone's total as one project reads it: its own tasks, and every other's. A side with no tasks is null. */
+export type Split = { here: Count | null; others: Count | null }
+
+export function splitBy(inIt: readonly PlanTask[], projectId: string): Split {
+  const side = (here: boolean) => {
+    const count = countOf(inIt.filter(t => (t.projectId === projectId) === here))
+    return count.total > 0 ? count : null
+  }
+  return { here: side(true), others: side(false) }
+}
+
 /**
  * Why a task is at risk, in words this reader may read; null when it isn't. Whether it is, is the same for everyone.
  * One they can see is named before one they can't, and the nearest first. Of one they can't see, the milestone is named
  * only where they know it already: it is the task's own, or one they can open. `staysHere`: a run kept to its project,
- * which is told the name of nothing elsewhere (access.md A12).
+ * which is told the name of nothing elsewhere, nor how many days after it, from which its date could be worked out (access.md A12).
  */
 export function riskOf(plan: Plan, id: string, sees: Sees, staysHere = false): string | null {
   const task = plan.tasks.get(id)
@@ -133,7 +192,7 @@ export function riskOf(plan: Plan, id: string, sees: Sees, staysHere = false): s
   if (late.length === 0) return null
   const named = late.find(l => l.task.id === id || sees.has(l.task.projectId))
   if (named) {
-    const words = `due ${named.days} ${named.days === 1 ? 'day' : 'days'} after ${staysHere && !sees.has(named.milestone.projectId) ? 'its milestone' : named.milestone.name}`
+    const words = staysHere && !sees.has(named.milestone.projectId) ? 'due after its milestone' : `due ${named.days} ${named.days === 1 ? 'day' : 'days'} after ${named.milestone.name}`
     return named.task.id === id ? `D${words.slice(1)}` : `${named.task.title} is ${words}`
   }
   const own = milestoneOf(plan, id)?.milestone.id

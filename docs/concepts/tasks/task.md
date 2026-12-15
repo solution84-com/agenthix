@@ -143,13 +143,14 @@ behalf of that run's person.
 - **Approvals go to the run's person.** When a run defers a tool it was not allowed, that person is notified in hq with a
   link to the request, which sits in the task's session. Anyone who may start runs in the project may approve or deny it.
 - **Losing access stops the task.** If that person loses access to the project (they are removed from it, made a Viewer or
-  a Planner in it, or removed from the organisation), every unfinished task done on their behalf there is set to Needs you at once
-  with a reason that says so, and a running one is stopped, unless the person is being removed or is leaving, where a run
+  a Planner in it, or removed from the organisation), every unfinished task done on their behalf there that has an agent or a run is set to Needs you at once
+  with a reason that says so, and the rest stay as they are: no start is made on behalf of someone who can't work there, whenever it
+  is asked for. Of those held, a running one is stopped, unless the person is being removed or is leaving, where a run
   in progress finishes first and the admin may instead hand their open tasks to another member
   (`hq/src/projects/openTaskHandover.ts`). Changing who can see a project's tasks takes the work from nobody. A task is never given to
   another person automatically.
-- **Reassigning releases it.** A project admin chooses someone else who works in the project (a Member or an
-  Admin), from the task's page; the task goes back to Not started, and a person starts it again. That is the only way out
+- **Reassigning releases it.** A project admin chooses someone who works in the project (a Member or an
+  Admin), from the task's page: someone else, or the same person once they work there again, which the project's Overview offers too; the task goes back to Not started, and a person starts it again. That is the only way out
   of the hold: **Run** and **Dismiss** refuse it, because running it again would only stop again.
 - Setting a Run at… time makes the work done on behalf of whoever set it, so only the task's person or a project admin may
   ([automation.md](./automation.md#who-can-set-one)).
@@ -269,12 +270,11 @@ A task's **plan** is a start date and a finish date: when its work is meant to h
 `updateTaskPlan` and the operations of `hq/src/projects/planning/`. Parents, milestones and the roadmap are in
 [planning.md](./planning.md).
 
-The **timeline** (`getTimeline`, `hq/src/projects/timeline.ts`) lists, for a project and a date range: the tasks with a
-plan, a Run at… time or work in the range (never a Backlog task's, which has no time yet, so the project carries its
-Backlog count instead), tasks that have subtasks in the project with their span (their own plan, else that of those
-subtasks), milestones, and the slices of work runs did. The runs are read from the site in one `run.listPage` starting at
-the range's end, one round trip however many tasks; when the site cannot be asked the timeline says so rather than showing
-no work. To someone who doesn't see the project's work it is the plans alone, with no runs and no start times.
+The **timeline** is the roadmap's third view, of one project or of every project ([planning.md](./planning.md#the-roadmap)). A drag there
+changes a plan through `updateTaskPlan`, as the task's page does. In one project's, `getRoadmapWork`
+(`hq/src/projects/planning/roadmapWork.ts`) adds its sprints and, for who sees the work, the Run at… times and the slices of work runs did,
+read from the site in one `run.listPage`, one round trip however many tasks; when the site cannot be asked it says so rather than showing
+no work.
 
 ## Archiving finished tasks
 
@@ -299,7 +299,7 @@ change a task can still archive it by hand.
 | Schema | `hq/schema.prisma`: `Task`, `TaskType`, `TypeColumn`, `CustomField`, `TaskFieldValue`, `TaskComment`, `CommentMention`, `TaskAttachment` |
 | Create, edit | `hq/src/projects/taskService.ts`, `actions.ts` |
 | Types, statuses, moving | `hq/src/projects/taskTypeService.ts`, `typeColumnService.ts`, `taskColumnService.ts`, `taskStateService.ts`, `taskPlace.ts` |
-| Plan, the timeline | `hq/src/projects/taskPlanService.ts`, `planSpan.ts`, `planOperations.ts`, `timeline.ts` |
+| Plan | `hq/src/projects/taskPlanService.ts`, `planSpan.ts`, `planOperations.ts` |
 | Parents, milestones, blockers, the roadmap | `hq/src/projects/planning/` ([planning.md](./planning.md#where-in-the-code)) |
 | Comments | `hq/src/projects/taskCommentOperations.ts`, `taskMentions.ts`, `taskCommentLive.ts`; `hq/src/notifications/taskMention.ts` |
 | Who sees and changes it | `hq/src/projects/taskAccess.ts`, `workFields.ts`, `deletePlannedTask.ts` ([project access](../../architecture/project-access.md)) |

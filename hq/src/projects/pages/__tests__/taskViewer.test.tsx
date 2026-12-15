@@ -12,7 +12,8 @@ vi.mock('../../../../../ui/node_modules/lucide-react/dist/cjs/lucide-react.js', 
 vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
 
 import { TaskRunsTimeline } from '@agenthix/ui/tasks'
-import { VIEWER_WAITING_LINE } from '../useTaskRuns'
+import { CLOSED_WAITING_FOR, CLOSED_WAITING_LINE, VIEWER_WAITING_FOR, VIEWER_WAITING_LINE, waitingWords } from '../useTaskRuns'
+import { CLOSED_CANNOT_WORK, VIEWER_CANNOT_WORK } from '../../../shared/hooks/useMayWork'
 
 afterEach(cleanup)
 
@@ -37,5 +38,16 @@ describe("a Viewer on a task's Runs tab", () => {
   it('still reads "Waiting for your okay" to someone who can answer', () => {
     draw()
     expect(screen.getByTestId('run-line').textContent).toContain('Waiting for your okay')
+  })
+})
+
+describe('what a waiting run says, by why the person may not answer it @T5b @SC-2492', () => {
+  it('in a closed project, that it is closed, not who could answer', () => {
+    expect(waitingWords(CLOSED_CANNOT_WORK)).toEqual({ line: CLOSED_WAITING_LINE, waitingFor: CLOSED_WAITING_FOR })
+    expect(CLOSED_WAITING_LINE).not.toMatch(/Member or Admin/)
+  })
+  it('to someone without the role, who can answer; to who may, nothing', () => {
+    expect(waitingWords(VIEWER_CANNOT_WORK)).toEqual({ line: VIEWER_WAITING_LINE, waitingFor: VIEWER_WAITING_FOR })
+    expect(waitingWords(undefined)).toBeNull()
   })
 })

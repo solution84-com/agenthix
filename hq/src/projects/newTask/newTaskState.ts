@@ -47,11 +47,14 @@ export interface NewTaskValues {
 /** What it starts from: the address's parent, type and column (a board's), or what was typed and chosen where its form was opened. */
 export interface NewTaskDefaults {
   parent?: ChosenTask
+  milestone?: ChosenMilestone
   typeId?: string
   columnId?: string
   type?: TypeWanted
   title?: string
   description?: string
+  /** `YYYY-MM-DD`. */
+  due?: string
 }
 
 /** The type a new task is when nothing else is asked for: Task. */
@@ -69,7 +72,7 @@ export function emptyNewTask(defaults: NewTaskDefaults = {}, types: readonly Tas
     typeId,
     columnId: defaults.columnId && type?.columns.some(c => c.id === defaults.columnId) ? defaults.columnId : '',
     title: defaults.title ?? '', description: defaults.description ?? '', agentId: '', modelChoice: '', workspaceId: undefined,
-    due: '', startsAt: '', priority: 'MEDIUM', parent: defaults.parent ?? null, milestone: null, sprintId: '', fields: {}, files: [],
+    due: defaults.due ?? '', startsAt: '', priority: 'MEDIUM', parent: defaults.parent ?? null, milestone: defaults.milestone ?? null, sprintId: '', fields: {}, files: [],
   }
 }
 
@@ -121,7 +124,7 @@ export const canCreate = (v: NewTaskValues): boolean => v.title.trim() !== '' &&
 /** What the next task starts from after *Create more*: a fresh form of the same type, in the same column, under the same parent and for the same milestone. */
 export function freshAfterCreate(v: NewTaskValues, defaults: NewTaskDefaults, types: readonly TaskTypeView[]): NewTaskValues {
   return {
-    ...emptyNewTask({ ...defaults, title: undefined, description: undefined, typeId: v.typeId, columnId: v.columnId || undefined, parent: v.parent ?? undefined }, types),
+    ...emptyNewTask({ ...defaults, title: undefined, description: undefined, due: undefined, typeId: v.typeId, columnId: v.columnId || undefined, parent: v.parent ?? undefined }, types),
     milestone: v.milestone,
   }
 }

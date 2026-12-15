@@ -1,10 +1,9 @@
-import { useRef, type CSSProperties, type ReactNode } from 'react'
+import { useRef, type CSSProperties } from 'react'
 import { Check, Folder, GripVertical } from 'lucide-react'
 import { FOCUS_RING } from '../primitives/controlStyles'
 import { ProgressRing } from './TaskMarks'
 import { TaskTypePill } from './TaskTypePill'
 import { AgentMark, ColumnChip, DueMark, ParentCell, ParentFact, PriorityMark, TaskSprintTag } from './TaskListCells'
-import { updatedText } from './taskListWords'
 import { fieldIdOf } from './taskListColumns'
 import type { TaskListColumn, TaskListKind, TaskListRow as Row } from './taskListTypes'
 
@@ -69,10 +68,30 @@ function TickBox({ selection, label }: { selection: RowSelection; label: string 
 }
 
 /**
- * One task on a list (T2): its title, then under it its type as a word, the priority, parent and sprint and the quiet
- * line (key · when it changed). On a wide list each chosen column stands beside it (Status by name, the agent with
- * the run as its ring, Due); its parent is in its column, or under the title where that is not shown. Narrower, its type, key and
- * parent are line 2, and its status, progress, agent's avatar and date line 3, each in its place. No run words and no
+ * What stands under a task's name, in one order in every list, wide and narrow (T22b): type, key, subtasks done, project
+ * (Your tasks), High priority, sprint. What doesn't apply is left out. The project and the sprint give way first.
+ */
+function RowFacts({ row, kind }: { row: Row; kind: TaskListKind }) {
+  return (
+    <div data-testid="row-facts" className="flex min-w-0 items-center gap-1.5 overflow-hidden text-micro text-text-muted">
+      <TaskTypePill name={row.type.name} kind={row.type.kind} />
+      <span className="shrink-0">{row.key}</span>
+      {row.progress && <ProgressRing done={row.progress.done} total={row.progress.total} />}
+      {kind === 'mine' && (
+        <span data-testid="row-project" title={row.project.name} className="inline-flex min-w-0 items-center gap-1 font-medium text-text-secondary">
+          <Folder size={12} aria-hidden className="shrink-0" /><span className="truncate">{row.project.name}</span>
+        </span>
+      )}
+      {row.priority === 'HIGH' && <PriorityMark priority={row.priority} />}
+      {row.sprint && <TaskSprintTag name={row.sprint.name} />}
+    </div>
+  )
+}
+
+/**
+ * One task on a list (T2): its title, then its facts (`RowFacts`). On a wide list each chosen column stands beside it
+ * (Status by name, the agent with the run as its ring, Due). Narrower, its status, its parent where that is a chosen
+ * column, its agent's avatar and its date are a line of their own. No run words and no
  * run buttons: what an agent is doing is the ring (D18), and running is on a board or a task (D6). The title is the
  * button that opens the task, stretched over the line; while lines are ticked, it ticks this one instead.
  */
@@ -89,15 +108,6 @@ export function TaskListRow(props: TaskListRowProps) {
     if (selection?.selecting) selection.onToggle()
     else props.onOpen(row)
   }
-
-  const marks: ReactNode = (
-    <>
-      {row.progress && <ProgressRing done={row.progress.done} total={row.progress.total} />}
-      {kind !== 'mine' && <PriorityMark priority={row.priority} />}
-      {row.parent && !columns.includes('parent') && <ParentFact name={row.parent.name} className="max-w-[40%]" />}
-      {row.sprint && <TaskSprintTag name={row.sprint.name} />}
-    </>
-  )
 
   return (
     <li
@@ -122,7 +132,7 @@ export function TaskListRow(props: TaskListRowProps) {
         </button>
       )}
       <div
-        data-testid="task-line"
+        data-testid="task-line" data-ticked={tinted || undefined}
         className={`relative -mx-2 grid items-center gap-x-3 gap-y-1 rounded-md px-2 py-2.5 max-sm:min-h-11 ${tinted ? 'bg-selected' : 'hover:bg-surface-hover'} ${showBox ? 'grid-cols-[24px_minmax(0,1fr)]' : 'grid-cols-[minmax(0,1fr)]'} @2xl:[grid-template-columns:var(--task-wide)] @4xl:[grid-template-columns:var(--task-widest)]`}
       >
         {showBox && selection && <TickBox selection={selection} label={row.title} />}
@@ -133,24 +143,12 @@ export function TaskListRow(props: TaskListRowProps) {
           >
             {row.title}
           </button>
-          {/* Its type first. Wide: then the marks and the quiet line, as many as fit whole. Narrow: the status, the agent and the date. */}
-          <div className="mt-0.5 hidden h-[18px] min-w-0 flex-wrap items-center gap-1.5 overflow-hidden text-micro text-text-muted @2xl:flex">
-            <TaskTypePill name={row.type.name} kind={row.type.kind} />
-            <span className="shrink-0">{row.key}</span>
-            {kind === 'mine' && <span data-testid="row-project" className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap font-medium text-text-secondary"><Folder size={12} aria-hidden />{row.project.name}</span>}
-            {marks}
-            {kind !== 'mine' && <span className="min-w-0 truncate">updated {updatedText(row.updatedAt, now)}</span>}
-          </div>
+          <div className="mt-0.5 hidden @2xl:block"><RowFacts row={row} kind={kind} /></div>
           <div data-testid="line-narrow" className="mt-1 space-y-1.5 @2xl:hidden">
-            <div className="flex min-w-0 items-center gap-1.5 text-micro text-text-muted">
-              <TaskTypePill name={row.type.name} kind={row.type.kind} />
-              <span className="shrink-0">{row.key}</span>
-              {kind === 'mine' && <span data-testid="row-project-narrow" className={`inline-flex min-w-0 items-center gap-1 font-medium text-text-secondary ${row.parent ? 'max-w-[45%] shrink-0' : ''}`}><Folder size={12} aria-hidden className="shrink-0" /><span className="truncate">{row.project.name}</span></span>}
-              {row.parent && <ParentFact name={row.parent.name} />}
-            </div>
+            <RowFacts row={row} kind={kind} />
             <div className="flex min-w-0 items-center gap-2">
-              <span className="flex min-w-0 shrink"><ColumnChip name={row.column.name} /></span>
-              {row.progress && <ProgressRing done={row.progress.done} total={row.progress.total} />}
+              <span className="flex min-w-0 shrink-0"><ColumnChip name={row.column.name} /></span>
+              {row.parent && columns.includes('parent') && <ParentFact name={row.parent.name} />}
               {row.agent && <AgentMark row={row} withName={false} onOpenRun={props.onOpenRun} />}
               <span className="ml-auto shrink-0"><DueMark row={row} now={now} dash={false} /></span>
             </div>

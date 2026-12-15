@@ -8,10 +8,14 @@ export interface ListedProject {
   isMember: boolean
   myRole: ProjectRole | null
   personalSpace?: boolean
+  /** Set on one that is the person's alone: Your space, and a personal project. */
+  personalOwnerId?: string | null
   closedAt?: string | Date | null
 }
 
 export const projectLabel = (p: Pick<ListedProject, 'name' | 'personalSpace'>) => (p.personalSpace ? 'Your space' : p.name)
+
+export const isOwn = (p: Pick<ListedProject, 'personalSpace' | 'personalOwnerId'>): boolean => !!p.personalSpace || !!p.personalOwnerId
 
 const last = (is: unknown) => Number(!!is)
 

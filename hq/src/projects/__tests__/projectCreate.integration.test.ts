@@ -2,7 +2,7 @@
  * Creating a project (SC-017, SC-287, SC-310), against the real test DB. A team
  * space's admins create its projects (spaces spec S7; who else is refused is in
  * spaces/__tests__/projectCreateGate), naming its billing profile, product
- * or programme only as an organisation admin; its workspace is bytes on one machine, so it names an eligible Execution Site;
+ * or program only as an organisation admin; its workspace is bytes on one machine, so it names an eligible Execution Site;
  * the creator becomes its first admin; and its starter documents are seeded by
  * that site — the site calls are replaced, so what was asked of it can be read
  * back.
@@ -83,7 +83,7 @@ describe('who may create a project @SC-310', () => {
   it.each([
     ['a billing profile', { billingProfileId: 'any' }],
     ['a product', { productId: 'any' }],
-    ['a programme', { programId: 'any' }],
+    ['a program', { programId: 'any' }],
   ])('refuses a MEMBER who names %s, which is an organisation admin\'s, making nothing', async (_what, extra) => {
     const member = await generalAdmin('MEMBER')
     await expect(createProject({ spaceId: GENERAL, name: 'Thing', siteId: 's1', ...extra }, as(member))).rejects.toMatchObject({ statusCode: 403 })
@@ -185,7 +185,7 @@ describe('createProject — accepted fields @SC-017', () => {
     })
   })
 
-  it('derives a key when none is given, and files under no product or programme', async () => {
+  it('derives a key when none is given, and files under no product or program', async () => {
     const project = await createProjectRecord({ space: 'general', name: 'Bare', executionSiteId: SITE_ROW_ID, createdByUserId: (await createUser()).id })
     expect(project).toMatchObject({ key: expect.stringMatching(/^[A-Z]{2,6}$/), productId: null, programId: null })
   })

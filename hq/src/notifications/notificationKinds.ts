@@ -127,6 +127,9 @@ export const PROJECT_HANDED_ON_TYPE = 'project_handed_on'
  */
 export const PROJECT_MOVED_TYPE = 'project_moved'
 
+/** Someone named the person in a task's comment (tasks.md T14, `taskMention.ts`): it asks for nothing, and the bell counts it until it is seen. */
+export const TASK_MENTION_TYPE = 'task_mention'
+
 /** The kinds that ask the person to act: approve, open a waiting task, renew access, and the persistent ones. */
 export const NEEDS_ACTION_TYPES: readonly string[] = [
   ...TASK_NOTIFICATION_TYPES, CONVERSATION_NOTIFICATION_TYPES.approval, AGENT_JOIN_REQUEST_TYPE, 'credential_health', ...PERSISTENT_TYPES,
@@ -152,11 +155,12 @@ export function isPersistent(n: { type: string }): boolean {
 }
 
 /**
- * What the bell counts: Needs you items not yet seen, and every persistent one
+ * What the bell counts: Needs you items and being named in a comment, until each is seen, and every persistent one
  * still open, seen or not — opening the panel does not put the bell out while
  * a site is still down. The Needs you heading and Home count the total.
  */
 export function countsOnBell(n: { type: string; status: string }): boolean {
+  if (n.type === TASK_MENTION_TYPE) return n.status === 'unread'
   return needsYou(n) && (n.status === 'unread' || isPersistent(n))
 }
 

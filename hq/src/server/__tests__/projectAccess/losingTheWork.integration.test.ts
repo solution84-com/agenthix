@@ -68,7 +68,9 @@ async function atWork(w: ProjectWorld, userId: string) {
   const conversation = await prisma.conversation.create({ data: {
     home: 'PROJECT', projectId: w.project.id, openedById: userId, agentId: w.agent.id, members: { create: { personId: userId, role: 'ADMIN', addedById: userId } },
   } as Prisma.ConversationUncheckedCreateInput })
-  await prisma.task.update({ where: { id: w.idle.id }, data: { onBehalfOfUserId: userId } })
+  await prisma.task.update({ where: { id: w.idle.id }, data: { onBehalfOfUserId: userId, assignedAgentId: w.agent.id } })
+  // One nobody gave an agent: there is nothing of it to hold.
+  await prisma.task.update({ where: { id: w.other.id }, data: { onBehalfOfUserId: userId, assignedAgentId: null, runState: 'RUN_NONE', runStateReason: null, scheduleNextDueAt: null } })
   // The site that holds the project, where their home is.
   await prisma.project.update({ where: { id: w.project.id }, data: { executionSiteId: w.site.id } })
   await prisma.livePreview.update({ where: { id: w.livePreview.id }, data: { state: 'RUNNING' } })
@@ -168,6 +170,7 @@ describe('someone who no longer works in a project loses its work at once @AS4 @
     const told = await prisma.heldSiteInstruction.findMany({ where: { method: MEMBERSHIP_METHODS.memberLeftProject } })
     expect(told.map(r => r.params)).toContainEqual(expect.objectContaining({ userId: person.id, projectId: w.project.id }))
     expect(await prisma.task.findUnique({ where: { id: w.idle.id }, select: { runState: true } })).toEqual({ runState: 'RUN_BLOCKED' })
+    expect(await prisma.task.findUnique({ where: { id: w.other.id }, select: { runState: true, runStateReason: true } })).toEqual({ runState: 'RUN_NONE', runStateReason: null })
     const refused = await openNotes(w, person.id)
     expect(refused).toBe(await openNotes(w, w.people.outsider.id))
     expect(refused).not.toBe(before)

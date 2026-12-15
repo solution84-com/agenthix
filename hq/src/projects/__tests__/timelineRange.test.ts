@@ -1,39 +1,14 @@
-/** The timeline's range, what overlaps it and runs as slices (adr-0098). */
+/** How far back work is asked for, and runs as slices (adr-0098). */
 import { describe, it, expect } from 'vitest'
 import { parseRunPageCursor, type RunRow } from '@agenthix/core'
-import { timelineRange, knownRange, KNOWN_RANGE_PAD_DAYS, MAX_RANGE_DAYS, planOverlaps, inRange, runSlices, pageCursorAt } from '../timelineRange'
+import { pageCursorAt, runSlices, workRange } from '../timelineRange'
 
 const day = (s: string) => new Date(`${s}T00:00:00.000Z`)
 const R = { from: day('2026-10-01'), to: day('2026-11-01') }
 
-describe('timelineRange @SC-564', () => {
-  it('reads two dates', () => {
-    expect(timelineRange('2026-10-01', '2026-11-01')).toEqual(R)
-  })
-  it('refuses an empty, inverted, unreadable or over-wide range', () => {
-    expect(() => timelineRange('2026-10-01', '2026-10-01')).toThrow()
-    expect(() => timelineRange('x', '2026-10-01')).toThrow()
-    expect(() => timelineRange('2026-01-01', '2027-06-01')).toThrow()
-  })
-})
-
-describe('planOverlaps @SC-564', () => {
-  it('counts the finish day itself', () => {
-    expect(planOverlaps(day('2026-09-20'), day('2026-10-01'), R)).toBe(true)
-    expect(planOverlaps(day('2026-09-20'), day('2026-09-30'), R)).toBe(false)
-  })
-  it('takes either end alone as a one-day plan', () => {
-    expect(planOverlaps(day('2026-10-15'), null, R)).toBe(true)
-    expect(planOverlaps(null, day('2026-11-01'), R)).toBe(false)
-    expect(planOverlaps(null, null, R)).toBe(false)
-  })
-})
-
-describe('inRange @SC-564', () => {
-  it('is inclusive at the start and exclusive at the end', () => {
-    expect(inRange(day('2026-10-01'), R)).toBe(true)
-    expect(inRange(day('2026-11-01'), R)).toBe(false)
-    expect(inRange(null, R)).toBe(false)
+describe('workRange @SC-565', () => {
+  it('is the last 400 days, today in it whatever the reader’s clock', () => {
+    expect(workRange(new Date('2026-10-20T23:30:00Z'))).toEqual({ from: day('2025-09-17'), to: day('2026-10-22') })
   })
 })
 
@@ -68,32 +43,5 @@ describe('runSlices @SC-565', () => {
 describe('pageCursorAt @SC-565', () => {
   it('is a cursor the site reads back as the range end', () => {
     expect(parseRunPageCursor(pageCursorAt(R.to))?.at).toBe('2026-11-01T00:00:00.000Z')
-  })
-})
-
-describe('knownRange @SC-564', () => {
-  const DAY = 24 * 60 * 60 * 1000
-  const today = new Date('2026-10-08T15:30:00Z')
-
-  it('runs from the earliest to the latest known date, today included, with room either side', () => {
-    const r = knownRange([new Date('2026-09-20'), null, new Date('2026-11-05T10:00:00Z')], today)
-    expect(r.capped).toBe(false)
-    expect(r.from.toISOString()).toBe(new Date(Date.UTC(2026, 8, 20) - KNOWN_RANGE_PAD_DAYS * DAY).toISOString())
-    expect(r.to.toISOString()).toBe(new Date(Date.UTC(2026, 10, 5) + DAY + KNOWN_RANGE_PAD_DAYS * DAY).toISOString())
-  })
-
-  it('with nothing known is a window around today', () => {
-    const r = knownRange([], today)
-    expect(r.from.getTime()).toBeLessThan(today.getTime())
-    expect(r.to.getTime()).toBeGreaterThan(today.getTime())
-    expect(r.capped).toBe(false)
-  })
-
-  it('cuts a longer span to a range around today and says so', () => {
-    const r = knownRange([new Date('2024-01-01'), new Date('2028-01-01')], today)
-    expect(r.capped).toBe(true)
-    expect((r.to.getTime() - r.from.getTime()) / DAY).toBe(MAX_RANGE_DAYS)
-    expect(r.from.getTime()).toBeLessThan(today.getTime())
-    expect(r.to.getTime()).toBeGreaterThan(today.getTime())
   })
 })

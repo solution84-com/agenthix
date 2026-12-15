@@ -6,6 +6,7 @@
  * - `NOT_REACHED`: what answers the project's own admin as it answers someone outside, so the comparison proves nothing
  *   for it, and why that is right. A new operation that is not about a project goes here; one that is needs arguments.
  */
+import { milestoneAddress } from '../../../projects/planning/milestoneAddress'
 import type { ProjectWorld } from './world'
 
 const inProject = (w: ProjectWorld) => ({ ownerType: 'project', ownerId: w.project.id })
@@ -16,6 +17,8 @@ const aFile = (w: ProjectWorld) => ({ space: 'place', loc: inProject(w), path: '
 const aSecret = { value: { text: 'x' }, kind: 'secret', name: 'TOKEN' }
 const HASH = 'a'.repeat(64)
 const idle = (w: ProjectWorld) => ({ taskId: w.idle.id })
+/** The roadmap's filters that `argsFor` names for other operations. */
+const unfiltered = () => ({ agentIds: undefined, keep: undefined })
 const openTopic = (w: ProjectWorld) => ({ commentId: w.openComment.id, mentions: undefined })
 
 export const ALSO: Record<string, (w: ProjectWorld) => Record<string, unknown>> = {
@@ -77,6 +80,12 @@ export const ALSO: Record<string, (w: ProjectWorld) => Record<string, unknown>> 
   removeTasksFromSprint: w => ({ taskIds: [w.task.id] }),
   finishProjectSprint: () => ({ unfinished: 'none' }),
   findTasks: () => ({ as: 'parent', text: undefined }),
+  // Nothing filtered, and nothing just made: each filter is a call of its own (workIn.ts).
+  getRoadmap: unfiltered,
+  getMilestoneElsewhere: w => ({ address: milestoneAddress(w.milestone.id) }),
+  getReleasedMilestones: unfiltered,
+  getTimelineRows: w => ({ taskId: w.task.id }),
+  addToMilestone: w => ({ taskIds: [w.idle.id] }),
   addSubtasks: w => ({ taskId: w.idle.id, subtaskIds: [w.other.id] }),
   takeOffSubtask: w => ({ taskId: w.task.id, subtaskId: w.other.id }),
   addTaskBlocker: w => ({ taskId: w.idle.id, blockedById: w.task.id }),
@@ -94,7 +103,7 @@ const PLANNING = 'A Planner adds and changes tasks: the fields of the plan, neve
 const PLANNING_IT = 'A Planner changes the plan around the tasks: milestones, sprints and boards'
 const SETTLED = "What a task can be given: the project's types, statuses, fields and sprints"
 const ACROSS = 'The same, over the projects they were added to; theirs alone where it is Your tasks'
-const UNDER_IT = "The projects they see under a product or a programme: names, how many tasks, and each task's state; never what is running"
+const UNDER_IT = "The projects they see under a product or a program: names, how many tasks, and each task's state; never what is running"
 const CLOSING = 'A project they have a role in: refused as its Viewer or Planner, not as if it were missing'
 
 export const OPEN_TO: Record<string, { who: 'viewer' | 'planner'; why: string }> = {
@@ -111,6 +120,7 @@ export const OPEN_TO: Record<string, { who: 'viewer' | 'planner'; why: string }>
   getProject: { who: 'viewer', why: `${THE_TASKS}, its people, agents and boards; not its site, default agent or limits` },
   getProjectByKey: { who: 'viewer', why: `${THE_TASKS}, its people, agents and boards; not its site, default agent or limits` },
   getProjectMembers: { who: 'viewer', why: ITS_ROLE },
+  getRoleToAsk: { who: 'viewer', why: "Their own role, and its admins by name, whom they may ask for more; where it has none, the organisation's admins, whom everyone may know" },
   getTasks: { who: 'viewer', why: THE_TASKS },
   getTaskList: { who: 'viewer', why: THE_TASKS },
   getTask: { who: 'viewer', why: THE_TASKS },
@@ -133,14 +143,16 @@ export const OPEN_TO: Record<string, { who: 'viewer' | 'planner'; why: string }>
   getMilestones: { who: 'viewer', why: 'Its milestones, and the tasks due for each' },
   getMilestoneByKey: { who: 'viewer', why: 'Its milestones, and the tasks due for each' },
   getMilestoneChoices: { who: 'viewer', why: 'What a task may be put on: the milestones of the projects whose tasks they see' },
+  getMilestoneElsewhere: { who: 'viewer', why: "A milestone in a project they can't see that a task they see is due for: its name, date, total and those tasks; its key, where they can see it" },
   getMilestoneOutOfSight: { who: 'viewer', why: "Who put what they can't see in a milestone, and how much: no task and no project" },
   getMilestoneActivity: { who: 'viewer', why: 'What was put on a milestone and taken off it, and when it was released' },
   getSubtasks: { who: 'viewer', why: 'How far what is beneath a task is, and those of its subtasks they see' },
   getSubtasksOutOfSight: { who: 'viewer', why: "Who added what they can't see beneath a task, and how many: no task and no project" },
-  getRoadmap: { who: 'viewer', why: 'The milestones of the projects whose tasks they see, and any those tasks are due for, with those tasks' },
+  getRoadmap: { who: 'viewer', why: 'The milestones of the projects whose tasks they see, any those tasks are due for, and their epics and initiatives; an agent may be asked of only where they see the work' },
   getReleasedMilestones: { who: 'viewer', why: 'The same, of those released' },
+  getTimelineRows: { who: 'viewer', why: 'What stands under a row of the roadmap over dates, of the tasks they see, and how many more there are' },
+  getRoadmapWork: { who: 'viewer', why: "A project's sprints, with no runs and no start times" },
   getProjectOverview: { who: 'viewer', why: 'Its milestones, its tasks by state, and what is late or at risk: nothing that runs, failed or waits' },
-  getTimeline: { who: 'viewer', why: 'The plan over time, with no runs and no start times' },
   getAllTasks: { who: 'viewer', why: ACROSS },
   getAllBoards: { who: 'viewer', why: ACROSS },
   getBoardViewsAcrossProjects: { who: 'viewer', why: ACROSS },
@@ -173,6 +185,7 @@ export const OPEN_TO: Record<string, { who: 'viewer' | 'planner'; why: string }>
   deleteMilestone: { who: 'planner', why: PLANNING_IT },
   releaseMilestone: { who: 'planner', why: PLANNING_IT },
   reopenMilestone: { who: 'planner', why: PLANNING_IT },
+  addToMilestone: { who: 'planner', why: PLANNING },
   takeOffMilestone: { who: 'planner', why: PLANNING_IT },
   startSprints: { who: 'planner', why: PLANNING_IT },
   planNextSprint: { who: 'planner', why: PLANNING_IT },

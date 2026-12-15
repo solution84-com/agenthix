@@ -1,14 +1,14 @@
 import { describe, it, expect } from 'vitest'
 import {
   dueGroupOf, dueText, filterChips, filterChoices, filterKindsOf, groupByDue, narrowedLine, scorecardsOf, todayText,
-  updatedText, withFilter, SORTS,
+  withFilter, SORTS,
 } from '../taskListWords'
 import { DEFAULT_COLUMNS, columnsTemplate, columnsTemplates, orderedColumns, parseColumns, toggleColumn } from '../taskListColumns'
 import type { TaskListCounts, TaskListPageData, TaskListRow } from '../taskListTypes'
 
 const counts: TaskListCounts = { all: 33, backlog: 9, todo: 7, inProgress: 6, done: 11, late: 1, noAgent: 8 }
 
-describe('the scorecards (T1)', () => {
+describe('the scorecards (T1) @SC-2459', () => {
   it('a project’s: All, the task states with Backlog first, then Late and No agent', () => {
     expect(scorecardsOf(counts, 'project').map(c => [c.label, c.count, c.detail])).toEqual([
       ['All', 33, 'in this project'],
@@ -33,7 +33,7 @@ describe('the scorecards (T1)', () => {
   })
 })
 
-describe('the orders (D14)', () => {
+describe('the orders (D14) @SC-2459', () => {
   it('a project sorts by Rank first; Your tasks by due date and offers no Rank', () => {
     expect(SORTS.project.map(s => s.label)).toEqual(['Rank', 'Priority', 'Due date', 'Recently updated', 'Newest'])
     expect(SORTS.mine.map(s => s.sort)).toEqual(['due', 'priority', 'updated', 'newest'])
@@ -48,7 +48,7 @@ const options: TaskListPageData['options'] = {
   projects: [{ id: 'p1', name: 'Website relaunch' }], fields: [{ id: 'f1', name: 'Launch stage', options: [{ id: 'o1', name: 'Copy' }] }],
 }
 
-describe('the filter chips (T3)', () => {
+describe('the filter chips (T3) @SC-2459', () => {
   it('names each filter in use with its value, and ✕ takes it away', () => {
     let f = withFilter({}, 'agent', 'a1')
     f = withFilter(f, 'type', 'Bug')
@@ -95,14 +95,7 @@ const row = (patch: Partial<TaskListRow>): TaskListRow => ({
   ...patch,
 })
 
-describe('a line (T2)', () => {
-  it('says when it changed', () => {
-    expect(updatedText('2026-11-06T11:59:40', now)).toBe('just now')
-    expect(updatedText('2026-11-06T09:00:00', now)).toBe('3 h ago')
-    expect(updatedText('2026-11-05T09:00:00', now)).toBe('yesterday')
-    expect(updatedText('2026-11-04T09:00:00', now)).toBe('4 Nov')
-  })
-
+describe('a line (T2) @SC-2459', () => {
   it('writes when it is due, a late one with Late', () => {
     expect(dueText(row({ due: '2026-11-12' }), now)).toBe('12 Nov')
     expect(dueText(row({ due: '2026-11-04', late: true }), now)).toBe('Late · 4 Nov')
@@ -110,7 +103,7 @@ describe('a line (T2)', () => {
   })
 })
 
-describe('Your tasks by when (Y1)', () => {
+describe('Your tasks by when (Y1) @SC-2459', () => {
   it('breaks by Late, This week, Next week, Later and No date, each only when it holds a line', () => {
     expect(dueGroupOf(row({ due: '2026-11-04', late: true }), now)).toBe('Late')
     expect(dueGroupOf(row({ due: '2026-11-08' }), now)).toBe('This week')
@@ -126,7 +119,7 @@ describe('Your tasks by when (Y1)', () => {
   })
 })
 
-describe('the columns (Fields ▾)', () => {
+describe('the columns (Fields ▾) @SC-2459', () => {
   const fields = [{ id: 'f2', name: 'Audience', options: [] }, { id: 'f1', name: 'Launch stage', options: [] }]
   it('stand Status first, then the custom fields in the project’s order, then Parent, Sprint, Priority, Agent and Due', () => {
     expect(orderedColumns(['due', 'agent', 'field:f1', 'priority', 'parent', 'column', 'field:f2'], fields)).toEqual(['column', 'field:f2', 'field:f1', 'parent', 'priority', 'agent', 'due'])
@@ -136,8 +129,15 @@ describe('the columns (Fields ▾)', () => {
   it('make the wide line’s grid, with the tick first when lines can be ticked', () => {
     expect(columnsTemplate(['column', 'agent', 'due'], false)).toBe('minmax(0,1fr) 8.5rem 9.5rem 6.5rem')
     expect(columnsTemplate(['column'], true)).toBe('24px minmax(0,1fr) 8.5rem')
-    // Beside the docked chat the default columns stand closer, so a title keeps its room.
-    expect(columnsTemplates(DEFAULT_COLUMNS, false)).toEqual({ wide: 'minmax(0,1fr) 6.5rem 7.5rem 7rem 6.25rem', widest: 'minmax(0,1fr) 8.5rem 11rem 9.5rem 6.5rem' })
+    // With Parent added, the columns stand closer beside the docked chat, so a title keeps its room.
+    expect(columnsTemplates(['column', 'parent', 'agent', 'due'], false)).toEqual({ wide: 'minmax(0,1fr) 6.5rem 7.5rem 7rem 6.25rem', widest: 'minmax(0,1fr) 8.5rem 11rem 9.5rem 6.5rem' })
+    const asItStarts = 'minmax(0,1fr) 8.5rem 9.5rem 6.5rem'
+    expect(columnsTemplates(DEFAULT_COLUMNS, false)).toEqual({ wide: asItStarts, widest: asItStarts })
+  })
+
+  it('are Status, Agent and Due to start with; a choice someone stored keeps its Parent', () => {
+    expect(DEFAULT_COLUMNS).toEqual(['column', 'agent', 'due'])
+    expect(parseColumns(['column', 'parent', 'agent', 'due'])).toEqual(['column', 'parent', 'agent', 'due'])
   })
 
   it('toggle, and read back only what they know', () => {

@@ -162,6 +162,38 @@ changed by which rule
 - [x] 5.3 What an administrator must know first: a Viewer no longer reads the work, what to do; an open project's tasks are seen by those it is open to, and nobody joins by themselves; releases may break until the platform is declared stable, in the README too
 - [x] 5.4 QA stories and scenarios, and their tags on the tests
 
+### Phase 6 — The owner's review, round by round
+**Delivers:** the screens as the owner settles them on the built pages, one page at a time.
+**Starts when:** phase 5 is merged and the owner has walked a page.
+**Execution plan:** none — lanes
+
+- [x] 6.1 One total for everyone who sees a milestone, by project, and what is told of one out of sight (RD5, A3, A14)
+- [x] 6.2 The roadmap's reads: sections by project, date and one project's groups; No milestone; filters; Ungrouped tasks (RD2 to RD5a)
+- [x] 6.3 What waits for what, lifted to the cards, both ways, with what has no card (RD8a to RD8c)
+- [x] 6.4 The roadmap's screens: groups, filters, heads, cards, on a phone too (RD2 to RD6, RD9)
+- [x] 6.5 Flow's screens (RD8 to RD8c)
+- [x] 6.6 A milestone's page out of sight (RD10a)
+- [x] 6.7 "Waits for" in a task's Subtasks (T22a)
+- [x] 6.8 The Overview's On track in two groups (RD13)
+- [x] 6.9 The guide, the concepts, the changelog and the QA contract for what changed
+- [x] 6.10 Adding tasks from a milestone's page (RD10b)
+- [x] 6.11 Comments: the order, and a small reply box that closes when left empty (T12, T13)
+- [x] 6.12 The top of a task's page: its type, key and At risk under the title; no Now until there is something to say (T2)
+- [x] 6.13 Code workspace: opt-in, None to start with, only where the project has one (T3a); space under the last field of New task and of any form or panel built like it
+- [x] 6.14 The task lists: Parent not shown to start with, and one order under a name (T22, T22b)
+- [x] 6.15 Boards: no priority dot on a card (T22c)
+- [x] 6.16 The timeline as one list, with milestones on top and Group by (T22d)
+- [x] 6.17 + New on the roadmap, and a + on each milestone and on No milestone (RD7 to RD7b)
+- [x] 6.18 What the access review found; and eight levels of tasks at most (RM10a)
+- [x] 6.19 One box for a new topic, a reply and an edit (T13)
+- [x] 6.20 The timeline as the roadmap's third view, in place of a project's own (RD19 to RD19f)
+- [x] 6.21 The View panel, docked, undocked or closed; filters of several values; projects found, not listed (RD1, RD5a to RD5c)
+- [x] 6.22 Private plans and shared ones stay apart, both ways: parents and milestones (A15)
+- [x] 6.23 Flow: everything leads to the milestone, what has no links in groups that open, and a dashed edge for another milestone alone, and the finish line (RD4a, RD8 to RD8f)
+- [x] 6.24 A milestone's page in two lists, with ungrouped tasks ticked and given a parent (RD10c, RD10d)
+- [x] 6.25 What someone may not change: one line with their role and the role to ask for; plain text in place of greyed fields (T5a)
+- [x] 6.26 The same everywhere: nothing greyed for a role, a closed project or a released milestone; the organisation admins named where a project has none (T5b)
+
 ## Deviations
 
 | Phase | What changed, and why |
@@ -186,3 +218,18 @@ changed by which rule
 | 1 | Who does the work is tested as "Admin or Member", by name, wherever hq asked "not a Viewer", so `PLANNER` opens nothing before phase 2 opens it |
 | 3 | `epicId` is removed, not deprecated, an agent's state may be null, and the client protocol moves to 2.0 with nothing kept for 1.x: adr-0235, decided 2026-12-13. The mobile app needs a release beside this one |
 | 1 | Nothing is kept for an older app about milestones or joining: neither was ever in the client protocol |
+| 6 | The roadmap by project, No milestone, its filters, cards for epics and initiatives only, one total and what Flow draws were settled by the owner on the built page, 14 December. "Filters beyond one project" had been left out of this unit and is in it again |
+| 6 | Someone who can't see a milestone's project is told its total and what is done, and can open it: adr-0233 corrected, with the owner's yes |
+| 6 | Losing the work holds only a task with an agent or a run: adr-0231, in place of that point of adr-0089, with the owner's yes |
+| 6 | The timeline has no lane for each type: with subtasks under their parents, the lanes moved tasks about as parents were opened (found by the owner on the built page) |
+| 6 | Reopening a topic without a reply doesn't count as its latest activity: nothing stores when it was reopened, and a column for it alone wasn't worth a migration |
+| 6 | On a phone the timeline was at first still the list by week; it became the roadmap's rows without the chart once the timeline was a view of the roadmap (RD19f) |
+| 6 | Tasks nest eight levels at most, decided by the owner after the access review showed a chain of 1,500 stopping hq. Before, any depth: adr-0233 corrected |
+| 6 | The timeline is a view of the roadmap and no page of its own, decided by the owner on the built page: the same plan by date, now across projects too. 6.16's list, ◆ and milestones carry over |
+| 6 | The roadmap's filters are in a View panel that docks at the right, as the owner agreed at the design stage. The build had put them in a row on top, which the owner refused. They also take several values, and projects are found by name, so that 100 projects work. Tasks and Boards keep their own row, one value each: they are looked at a project at a time |
+| 6 | A private task can't go under a shared one, decided by the owner, as it can't be due for a shared milestone: it would count in a total everyone sees. Nor does a shared task go under a private one or on a private milestone, whose name its people would see |
+| 6 | In Flow, what has no links is no longer folded out of the picture: it counts in the milestone, so it leads to it, in groups. A dashed edge had meant both "ungrouped" and "from elsewhere", and now means only another milestone. Decided by the owner on the built page, 15 December |
+| 6 | The Ungrouped tasks card opens the milestone's page at a list of its own, where they can be given a parent: before, they were mixed in with the epics. A page for them alone was refused as more than is needed |
+| 6 | The milestone in Flow is a finish line with its name at the top, not a box: the box grew as tall as everything leading to it. Groups start at the left, where they are seen: beside the milestone, a long chain put them off the screen. Decided by the owner, 15 December |
+| 6 | What a person may not change is said once, at the top, with the role to ask for and who gives it, and shown as plain text: each greyed field had only a tooltip saying why, which the owner didn't find. Decided by the owner, 15 December |
+| 6 | Nothing is greyed for a role anywhere, not only on a task's page; and everyone may see who the organisation's admins are. Decided by the owner, 15 December |

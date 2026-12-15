@@ -6,7 +6,6 @@
 import { TASK_STATES, TASK_STATE_LABELS, type TaskState, type TaskTypeView, type TypeColumnFields } from '@agenthix/core'
 import type { TaskTypeUse } from '../../../taskTypeUse'
 
-export const VIEWER_CANNOT_CHANGE_TYPES = "Viewers can't change the project's task types."
 export const BUILT_IN_KEPT = 'Every project has Task, Epic and Initiative'
 export const OPEN_TASKS_KEEP_IT = 'Open tasks still use it: change their type first'
 export const ONLY_NEVER_USED = 'Only a type no task has ever used'
@@ -30,19 +29,20 @@ export const tasksWords = (n: number) => `${n} ${n === 1 ? 'task' : 'tasks'}`
 
 /** A type's ⋯: Edit statuses, then Archive (or Bring back) and Delete, each greyed with why when it can't be done. */
 export function typeMenu(type: Pick<TaskTypeView, 'kind' | 'archivedAt'>, use: TaskTypeUse | undefined, mayChange: boolean): TypeMenuItem[] {
-  const viewer = mayChange ? undefined : VIEWER_CANNOT_CHANGE_TYPES
-  const items: TypeMenuItem[] = [{ action: 'edit', label: 'Edit statuses', disabledWhy: viewer }]
+  // Who may not change them is offered nothing: the page says why once (tasks.md T5b).
+  if (!mayChange) return []
+  const items: TypeMenuItem[] = [{ action: 'edit', label: 'Edit statuses' }]
   if (type.kind !== 'CUSTOM') {
     items.push({ action: 'delete', label: 'Delete', disabledWhy: BUILT_IN_KEPT })
     return items
   }
-  if (type.archivedAt) items.push({ action: 'restore', label: 'Bring back', hint: 'New tasks can be made in it again', disabledWhy: viewer })
+  if (type.archivedAt) items.push({ action: 'restore', label: 'Bring back', hint: 'New tasks can be made in it again', })
   else {
     const open = (use?.open ?? 0) > 0
-    items.push({ action: 'archive', label: 'Archive type', disabledWhy: viewer ?? (open ? OPEN_TASKS_KEEP_IT : undefined), hint: open ? OPEN_TASKS_KEEP_IT : undefined })
+    items.push({ action: 'archive', label: 'Archive type', disabledWhy: open ? OPEN_TASKS_KEEP_IT : undefined, hint: open ? OPEN_TASKS_KEEP_IT : undefined })
   }
   const used = use?.used ?? false
-  items.push({ action: 'delete', label: 'Delete', danger: true, disabledWhy: viewer ?? (used ? ONLY_NEVER_USED : undefined), hint: used ? ONLY_NEVER_USED : undefined })
+  items.push({ action: 'delete', label: 'Delete', danger: true, disabledWhy: used ? ONLY_NEVER_USED : undefined, hint: used ? ONLY_NEVER_USED : undefined })
   return items
 }
 

@@ -41,13 +41,13 @@ const ID = /^[A-Za-z0-9_-]{1,64}$/
 
 const bad = (what: string) => new HttpError(400, `${what}. Nothing was changed.`)
 
-function idOf(value: unknown, name: string): string | undefined {
+export function idOf(value: unknown, name: string): string | undefined {
   if (value === undefined || value === null || value === '') return undefined
   if (typeof value !== 'string' || !ID.test(value)) throw bad(`${name} is not an id`)
   return value
 }
 
-function oneOf<T extends string>(value: unknown, allowed: readonly T[], name: string): T | undefined {
+export function oneOf<T extends string>(value: unknown, allowed: readonly T[], name: string): T | undefined {
   if (value === undefined || value === null || value === '') return undefined
   if (typeof value !== 'string' || !(allowed as readonly string[]).includes(value)) throw bad(`${name} must be one of ${allowed.join(', ')}`)
   return value as T
@@ -62,7 +62,7 @@ function nameOf(value: unknown, max: number, name: string): string | undefined {
 /** A status as the list's filter names it: two types may use one name under different states. */
 export const statusOf = (state: TaskState, name: string): string => `${state}:${name}`
 
-function statusArg(value: unknown): string | undefined {
+export function statusArg(value: unknown): string | undefined {
   const status = nameOf(value, STATUS_MAX, 'status')
   if (status !== undefined && !TASK_STATES.some(s => status.startsWith(`${s}:`) && status.length > s.length + 1)) throw bad('status must be one the list offers')
   return status

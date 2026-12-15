@@ -11,7 +11,15 @@ as the task's **execution state**.
 
 What you may do with a task follows your [role in its project](projects.md#roles-in-a-project). A **Viewer** sees tasks and comments
 on them. A **Planner** adds and changes them too. A **Member** or an **Admin** also has the work: they choose the agent, run the task, and see its
-runs, its result and its files. What you can't change is greyed, and says who can.
+runs, its result and its files. At the top of a task's details, a Viewer and a Planner are told their role, what it lets them do,
+and whom to ask for more: the project's admin by name, its admins where there are several, or, where it has none, the
+organisation's admins, named the same way. What you can't change is shown as plain text, and what has nothing in it isn't
+shown. In a closed project the same place says that nothing in it changes.
+
+The same holds on every page of a project: nothing is greyed for your role, for a closed project or for a released
+milestone. What you can't do isn't offered, and the page says why once, beside its actions: a board, the Tasks list and the
+actions on ticked tasks, Sprints, New task, the Overview, the Workroom, Routines, and the Task types and Custom fields
+settings.
 
 A task never starts by itself. It runs only when a person or an agent starts it: see [Starting work](starting-work.md).
 
@@ -34,7 +42,7 @@ does not move the task: a person, or the agent with its tool, moves it.
 ### Types and statuses
 
 A type is a label: it says what kind of work a task is, and which statuses it can have. It never limits what you can do with the
-task. Every project starts with **Task**, **Epic** and **Initiative**, whose statuses are the four task states: **Backlog**, **To do**,
+task: any task can be run, have subtasks or go into a sprint. Every project starts with **Task**, **Epic** and **Initiative**, whose statuses are the four task states: **Backlog**, **To do**,
 **In progress** and **Done**. Many teams use an Epic for a piece of work with tasks under it, and an Initiative for what several
 projects do together, but nothing holds you to that.
 
@@ -47,8 +55,7 @@ Changing a task's type keeps its task state: the task lands in the new type's de
 ### Backlog
 
 **Backlog** is the first task state: wanted, but not yet committed to. A task made with **New task** starts there
-unless you choose another status. Moving
-it to **To do** is deciding to do it. Adding a Backlog task to a sprint moves it to **To do** for you.
+unless you choose another status. Moving it to **To do** is deciding to do it. Adding a Backlog task to a sprint moves it to **To do** for you.
 
 ### One order for the whole project
 
@@ -71,19 +78,21 @@ agents are doing is on the [Workroom](workroom.md).
 
 Under the cards, search by title or number, and narrow the list with **＋ Filter**: by type, status, parent,
 sprint, agent, priority, a custom field, or the archived tasks. **Status** lists each type's statuses under **Backlog**, **To do**,
-**In progress** and **Done**. **Parent** finds any task by name or key. Each filter in use is a chip, and its **✕** takes it
+**In progress** and **Done**. **Parent** lists the parents in the list, and finds any other
+task by name or key. Each filter in use is a chip, and its **✕** takes it
 away. **Sort** orders the list by **Rank** (the default), **Priority**, **Due date**, **Recently updated** or
-**Newest**. **Fields ▾** chooses which columns each line shows: **Status**, **Parent**, **Agent** and **Due** by
-default, and **Sprint**, **Priority** and each custom field if you add them. Select a parent's name to open it. Dragging a line changes its rank while the list is
+**Newest**. **Fields ▾** chooses which columns each line shows: **Status**, **Agent** and **Due** to
+start with, and **Parent**, **Sprint**, **Priority** and each custom field if you add them. In the **Parent** column, select a name to open it. Dragging a line changes its rank while the list is
 sorted by **Rank**.
 
-Each line shows the task's title, its type, its key, how many of its subtasks are done when it has any, and the columns you chose. An agent's picture
+Each line shows the task's title and, under it, its type, its key, a ring with how many of its subtasks are done when it has any,
+**High** when that is its priority, and its sprint. Beside them are the columns you chose. On a phone it is all under the title. An agent's picture
 carries a ring while a run matters: a thin dotted ring for **Waiting**, a turning ring for **Running**, a full ring with
 a dot for **Needs you**, and a full ring with a ! for **Failed**. There is no ring for **Not started** and **Finished**.
 Words appear when you hover over the ring. Only Members and Admins see the rings.
 
 **Your tasks** in the rail is the same list for the tasks planned for you, across all your projects, by due date:
-the tasks that are done on your behalf. What needs you from a run is in [Runs and the Workroom](workroom.md), not here.
+the tasks that are done on your behalf. Each line names its project too, after the subtasks done. What needs you from a run is in [Runs and the Workroom](workroom.md), not here.
 
 ### Select several tasks
 
@@ -91,7 +100,7 @@ Tick the box at the start of a line to select it, or on a phone hold a finger on
 tap on a line ticks it instead of opening it. A bar at the foot shows how many are selected and what you can do with
 them: **Move to To do**, **Add to sprint…**, **Set parent…**, **Assign agent…** and **Archive**. On a phone the top bar
 changes while you select: **✕** leaves selection, the title says how many are selected, and the **⋯** holds the same
-actions and **Select all**.
+actions and **Select all**. Choosing an agent is for Members and Admins, so a Planner isn't offered **Assign agent…**; a Viewer has nothing to tick.
 
 ## Add a task
 
@@ -100,16 +109,16 @@ actions and **Select all**.
    The description is Markdown with a toolbar; paste or drop an image to attach it.
 3. On the right are the details, all optional. A new task is of the type **Task**, in **Backlog**. You can choose its **Project**, **Type**,
    **Status**, **Sprint**, **Parent** and **Milestone**; when it is **Due**; its custom fields and its **Priority**. Members and Admins also choose
-   the **Agent**, its **Model**, when it **Starts** (a time to run at) and its **Workspace**.
+   the **Agent**, its **Model**, when it **Starts** (a time to run at) and, where the project has a workspace that uses Git, a **Code workspace**, which starts at **None**.
 4. Select **Create task** to open the new task, or tick **Create more** to stay on a fresh page.
 
 A task added from a board's column starts in that column, at the bottom of the project's order.
 
 ## Open a task
 
-Select a task to open it. Every type has the same page. Select the title or the description to edit it. Below them, in order:
+Select a task to open it. Every type has the same page. Select the title or the description to edit it. Under the title are the task's type, its key and **At risk** when it is, as on every list and card; the type is changed in the details. Below the description, in order:
 
-- **Now**, while there is something to say: the run that is going, a request or a question waiting for you, or why the last run failed.
+- **Now**, while there is something to say: the run that is going, a request or a question waiting for you, why the last run failed, or its result. A task that has never run and waits for nothing has none.
 - **Progress** and **Subtasks**: see [Plan across projects](plan-across-projects.md#break-a-task-down).
 - Four tabs: **Comments** (below); **Activity**, everything that happened to the task, newest first; **Runs**, every run of the task, newest
   first; and **Files**, what its runs wrote (see [A task's files](task-files.md)).
@@ -126,10 +135,10 @@ The details are beside them, with the task's actions at the top:
 | **Fields** | The project's custom fields |
 | **Priority** | **High**, **Medium** or **Low** |
 | **For** | The person the work is done for. Their access bounds the run, and they answer its approvals. A project administrator can choose someone else |
-| **Workspace** | Where its code work happens |
+| **Code workspace** | One of the project's workspaces that use Git. Its runs then change the code there, on a branch of their own that you merge into main. It starts at **None**; the task keeps its own folder either way. Shown only where the project has such a workspace, or the task has one already |
 | **Created by** | Who made it |
 
-**Agent** is a Member's or an Admin's to choose, and **Model**, **Starts**, **Workspace**, **Now**, **Runs** and **Files** show only to them.
+**Agent** is a Member's or an Admin's to choose, and **Model**, **Starts**, **Code workspace**, **Now**, **Runs** and **Files** show only to them.
 
 The one filled button is **Run**, **Stop**, **Review**, **Answer** or **Run again**, whichever fits where the task is.
 **Run** opens **Run now** and **Run at…**: see [Starting work](starting-work.md). Beside it are **Talk** and **⋯**, which holds **Run again** (on a
@@ -140,8 +149,9 @@ while it has never run and has no conversation.
 
 Comments are where people talk about a task. Everyone who sees the task reads them and can write, Viewers included.
 
-- **By topic.** Write in **Start a new topic**. Each topic has one box for replies at its end. The newest topic is first.
-- **Name someone** with **@**. They are told once, with a link to the topic. An agent can't be named: a comment never starts anything.
+- **By topic.** **Start a new topic** is at the top. Open topics come next, the one with the latest activity first: being started, a reply, or being reopened by a reply. Resolved ones follow, the last resolved first. The order is set when you open the task, so nothing moves while you read; a topic started meanwhile shows on top.
+- **Reply** on the one line at a topic's end, and **Start a new topic** at the top, open the same small box of two lines that grows; so does **Edit** on a comment. **Aa** brings the formatting and Preview, and **@** names someone. A new topic's box or a reply's that you leave empty closes by itself; one with words in it stays, and an edit stays open until you save or cancel it.
+- **Name someone** with **@**. They are told once, with a link to the topic, and the **Notifications** bell counts it until they have seen it. An agent can't be named: a comment never starts anything.
 - **Resolve** a topic when it is settled. It folds to one line and goes after the open ones. **Reopen** it, or just reply, to bring it back.
 - A topic's **⋯** has **Copy link** and, if you plan in the project, **Make it a subtask**, which starts a subtask from what was said. You can **Edit** and
   **Remove** what you wrote. A first comment that has replies can't be removed. A project's administrators can remove anyone's.
@@ -169,7 +179,7 @@ the project can change them.
 
 - **Task types** lists the types. **New task type** makes one, blank or from a [task template](../agents/library.md#task-templates).
   Open a type to name it, add and rename its statuses, choose the task state each one sits in, give each a
-  colour, and put them in order. A status that holds tasks can't be removed: move them first.
+  colour, and put them in order. A status that holds tasks can't be removed: move them first. Nor can the last one in a state.
 - **Custom fields** lists the project's fields. **New field** makes one with its first options. A field is a single
   choice (one option or none) and is an extra way to look at tasks on a [board](boards.md); it never changes a task's
   state. **Add option** adds a choice to a field.

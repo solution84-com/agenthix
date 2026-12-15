@@ -1,10 +1,10 @@
 /**
- * A task list's columns (spec T2, D4): Status, Parent, Agent and Due by default; Sprint, Priority and each single-select
- * custom field can be added from Fields ▾. Pure: the order they stand in and the grid they make.
+ * A task list's columns (spec T2, D4): Status, Agent and Due to start with; Parent, Sprint, Priority and each
+ * single-select custom field can be added from Fields ▾. Pure: the order they stand in and the grid they make.
  */
 import type { TaskListColumn, TaskListFieldOption } from './taskListTypes'
 
-export const DEFAULT_COLUMNS: readonly TaskListColumn[] = ['column', 'parent', 'agent', 'due']
+export const DEFAULT_COLUMNS: readonly TaskListColumn[] = ['column', 'agent', 'due']
 
 /** The fixed columns, in the order a line shows them; custom fields stand after Status. */
 const FIXED: readonly TaskListColumn[] = ['column', 'parent', 'sprint', 'priority', 'agent', 'due']
@@ -13,7 +13,7 @@ const LABEL: Record<string, string> = { column: 'Status', parent: 'Parent', agen
 
 const WIDTH: Record<string, string> = { column: '8.5rem', parent: '11rem', agent: '9.5rem', due: '6.5rem', sprint: '7.5rem', priority: '6.5rem' }
 const FIELD_WIDTH = '7.5rem'
-/** Beside the docked chat a list is narrow: its default columns stand closer, so the title keeps its room. */
+/** Beside the docked chat a list is narrow: with a Parent column they stand closer, so the title keeps its room. */
 const TIGHT: Record<string, string> = { ...WIDTH, column: '6.5rem', parent: '7.5rem', agent: '7rem', due: '6.25rem' }
 
 export const fieldColumn = (fieldId: string): TaskListColumn => `field:${fieldId}`

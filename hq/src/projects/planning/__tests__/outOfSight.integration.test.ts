@@ -20,14 +20,19 @@ import { createAgent } from '../../../test/factories'
 import { chatCtx, chatSession } from '../../../server/controlplane/__tests__/controlPlaneFixtures'
 import { listMilestonesOp } from '../../../server/controlplane/planOps'
 import { getRoadmapOp } from '../../../server/controlplane/roadmapOp'
+import { getTaskDetailsOp } from '../../../server/controlplane/taskOps'
 import { updateTaskOp } from '../../../server/controlplane/taskWriteOps'
 import type { CallerContext } from '../../../server/controlplane/types'
 import { ctx } from '../../__tests__/projectsHarness'
 import { updateTaskPlan } from '../../planOperations'
 import { getTaskActivity } from '../../taskActivityQueries'
+import { getBoardView } from '../../boardViewOperations'
+import { getAllTasks, getProject, getProjectByKey, getTask, getTaskByKey, getTasks } from '../../queries'
 import { getTaskList } from '../../taskList/taskListQuery'
 import { getTaskBlockers } from '../blockerOperations'
 import { findTasks } from '../findTasks'
+import { milestoneAddress } from '../milestoneAddress'
+import { getMilestoneElsewhere } from '../milestoneElsewhere'
 import { getMilestoneActivity } from '../milestoneActivityRead'
 import { takeOffMilestone } from '../milestoneOperations'
 import { getMilestoneByKey, getMilestoneOutOfSight, getMilestones } from '../milestoneReads'
@@ -35,6 +40,7 @@ import { getProjectOverview } from '../overviewRead'
 import { takeOffSubtask } from '../parentOperations'
 import { getReleasedMilestones, getRoadmap } from '../roadmapRead'
 import { getSubtasks, getSubtasksOutOfSight } from '../subtasks'
+import { getTimelineRows } from '../timelineRows'
 import { planWorld, refusal } from './planWorld'
 
 const connection = (userId: string, projectIds: string[] | null = null) =>
@@ -118,33 +124,45 @@ it("every read of a plan says nothing of where what it joins is, and asked for b
   const w = await planWorld()
   const mine = await w.milestone(w.bakery.id, 'Opening day')
   const theirs = await w.milestone(w.ovens.id, 'Their day', { description: 'Classified' })
-  const gone = await w.milestone(w.vans.id, 'Gone day', { releasedAt: new Date(), releasedById: w.owner.id })
-  const top = await w.task(w.bakery.id, 'Opening', { milestoneId: mine.id })
-  const mid = await w.task(w.ovens.id, 'Middle', { parentId: top.id, planFinish: new Date('2028-01-01') })
+  const gone = await w.milestone(w.vans.id, 'Gone day', { releasedAt: new Date('2031-07-08T09:10:11Z'), releasedById: w.owner.id })
+  const top = await w.epic(w.bakery.id, 'Opening', { milestoneId: mine.id })
+  const mid = await w.epic(w.ovens.id, 'Middle', { parentId: top.id, planFinish: new Date('2028-01-01') })
   const low = await w.task(w.bakery.id, 'Low', { parentId: mid.id })
   const leaf = await w.task(w.vans.id, 'Classified leaf', { parentId: low.id, planFinish: new Date('2029-01-01') })
-  const under = await w.task(w.ovens.id, 'Pointed at', { milestoneId: theirs.id })
-  const inherits = await w.task(w.bakery.id, 'Inherits', { parentId: under.id })
-  await w.task(w.bakery.id, 'Was released', { milestoneId: gone.id })
-  const blocker = await w.task(w.vans.id, 'Classified blocker')
-  await prisma.taskBlock.createMany({ data: [top, low, inherits].map(t => ({ taskId: t.id, blockedById: blocker.id })) })
+  const under = await w.epic(w.ovens.id, 'Pointed at', { milestoneId: theirs.id })
+  const inherits = await w.epic(w.bakery.id, 'Inherits', { parentId: under.id })
+  const past = await w.epic(w.bakery.id, 'Was released', { milestoneId: gone.id })
+  const blocker = await w.task(w.vans.id, 'Classified blocker'), far = await w.epic(w.vans.id, 'Far top')
+  const loose = await w.epic(w.bakery.id, 'Loose', { parentId: far.id })
+  await prisma.taskBlock.createMany({ data: [top, low, inherits, loose].map(t => ({ taskId: t.id, blockedById: blocker.id })) })
   await updateTaskPlan({ taskId: mid.id, milestoneId: mine.id }, ctx(w.owner))
   const me = ctx(w.baker), limited = connection(w.owner.id, [w.bakery.id])
-  const reads: Record<string, () => Promise<unknown>> = {
+  const reads: Record<string, () => unknown> = {
     subtasks: () => getSubtasks({ taskId: top.id }, me), lower: () => getSubtasks({ taskId: low.id }, me), inherits: () => getSubtasks({ taskId: inherits.id }, me),
     addedBy: () => getSubtasksOutOfSight({ taskId: top.id }, me), blockers: () => getTaskBlockers({ taskId: top.id }, me),
     findParent: () => findTasks({ as: 'parent', text: 'Class' }, me), findByKey: () => findTasks({ as: 'parent', text: 'OVEN-' }, me), findAny: () => findTasks({ as: 'parent' }, me),
     findSubtask: () => findTasks({ as: 'subtask', taskId: top.id }, me), findBlocker: () => findTasks({ as: 'blocker', taskId: top.id }, me),
+    task: () => getTask({ taskId: past.id }, me), byKey: () => getTaskByKey({ taskKey: `BAKE-${past.number}` }, me), tasks: () => getTasks({ projectId: w.bakery.id }, me), all: () => getAllTasks({}, me),
+    project: () => getProject({ projectId: w.bakery.id }, me), projectByKey: () => getProjectByKey({ key: 'BAKE' }, me), list: () => getTaskList({ projectId: w.bakery.id }, me),
+    board: () => getBoardView({ projectId: w.bakery.id, kind: 'STATE' }, me), due: () => getSubtasks({ taskId: past.id }, me),
+    get_task_details: () => getTaskDetailsOp(connection(w.baker.id), { taskId: past.id }),
     roadmap: () => getRoadmap({ flow: true }, me), one: () => getRoadmap({ projectId: w.bakery.id, flow: true }, me), released: () => getReleasedMilestones({ flow: true }, me),
+    byDate: () => getRoadmap({ groupBy: 'date', flow: true }, me), blocked: () => getRoadmap({ attention: ['blocked'], flow: true }, me), unseen: () => getRoadmap({ from: ['unseen', 'none', 'OVEN'] }, me),
+    dates: () => getRoadmap({ dates: true }, me), datesByDate: () => getRoadmap({ dates: true, groupBy: 'date' }, me), datesOfOne: () => getRoadmap({ dates: true, projectId: w.bakery.id }, me), datesReleased: () => getReleasedMilestones({ dates: true }, me),
+    under: () => getTimelineRows({ taskId: top.id }, me), underLow: () => getTimelineRows({ taskId: low.id }, me), underMine: () => getTimelineRows({ milestone: mine.id }, me),
+    underTheirs: () => getTimelineRows({ milestone: milestoneAddress(theirs.id) }, me), underNone: () => getTimelineRows({ none: true }, me),
     overview: () => getProjectOverview({ projectId: w.bakery.id }, me), milestones: () => getMilestones({ projectId: w.bakery.id }, me),
-    page: () => getMilestoneByKey({ milestoneKey: `BAKE-${mine.number}` }, me), activity: () => getMilestoneActivity({ milestoneId: mine.id }, me), unseen: () => getMilestoneOutOfSight({ milestoneId: mine.id }, me),
+    page: () => getMilestoneByKey({ milestoneKey: `BAKE-${mine.number}` }, me), activity: () => getMilestoneActivity({ milestoneId: mine.id }, me), addedHere: () => getMilestoneOutOfSight({ milestoneId: mine.id }, me),
+    elsewhere: () => getMilestoneElsewhere({ address: milestoneAddress(theirs.id) }, me), elsewhereReleased: () => getMilestoneElsewhere({ address: milestoneAddress(gone.id) }, me),
     get_roadmap: () => getRoadmapOp(connection(w.baker.id), {}), list_milestones: () => listMilestonesOp(connection(w.baker.id), { projectId: w.bakery.id }),
     limited: () => getRoadmapOp(limited, {}), limitedToOne: () => getRoadmapOp(limited, { projectId: w.bakery.id }), limitedList: () => listMilestonesOp(limited, { projectId: w.bakery.id }),
   }
-  const secrets = [w.ovens.id, w.vans.id, 'OVEN', 'VAN-', 'Ovens', 'Vans', '2029', 'Classified', mid.id, leaf.id, under.id, blocker.id, theirs.id, gone.id]
+  const secrets = ['2031-07', w.ovens.id, w.vans.id, 'OVEN', 'VAN-', 'Ovens', 'Vans', '2029', 'Classified', mid.id, leaf.id, under.id, blocker.id, theirs.id, gone.id, far.id]
   for (const [name, read] of Object.entries(reads)) {
     const said = JSON.stringify(await read())
     for (const secret of secrets) expect(said, name).not.toContain(secret)
+    // A parent's date may be told as a parent's, and never as a day of what is under a row.
+    if (/^(dates|under)/.test(name)) expect(said, name).not.toContain('2028')
   }
   for (const [hidden, none] of [
     [() => getMilestoneByKey({ milestoneKey: `OVEN-${theirs.number}` }, me), () => getMilestoneByKey({ milestoneKey: 'OVEN-999' }, me)],
@@ -153,8 +171,13 @@ it("every read of a plan says nothing of where what it joins is, and asked for b
     [() => updateTaskPlan({ taskId: low.id, milestoneId: theirs.id }, me), () => updateTaskPlan({ taskId: low.id, milestoneId: 'none' }, me)],
     [() => getRoadmap({ projectId: w.ovens.id }, me), () => getRoadmap({ projectId: 'none' }, me)],
     [() => getSubtasks({ taskId: mid.id }, me), () => getSubtasks({ taskId: 'none' }, me)],
+    [() => getTimelineRows({ taskId: mid.id }, me), () => getTimelineRows({ taskId: 'none' }, me)],
+    [() => getTimelineRows({ milestone: theirs.id }, me), () => getTimelineRows({ milestone: 'none' }, me)],
+    [() => getTimelineRows({ milestone: milestoneAddress(far.id) }, me), () => getTimelineRows({ milestone: 'none' }, me)],
+    [() => getTimelineRows({ none: true, projectId: w.ovens.id }, me), () => getTimelineRows({ none: true, projectId: 'none' }, me)],
     [() => getTaskBlockers({ taskId: mid.id }, me), () => getTaskBlockers({ taskId: 'none' }, me)],
     [() => findTasks({ as: 'subtask', taskId: mid.id }, me), () => findTasks({ as: 'subtask', taskId: 'none' }, me)],
+    [() => getMilestoneElsewhere({ address: milestoneAddress(far.id) }, me), () => getMilestoneElsewhere({ address: milestoneAddress('none') }, me)],
   ] as const) {
     const said = await refusal(hidden())
     expect(said?.[0]).toBe(404)

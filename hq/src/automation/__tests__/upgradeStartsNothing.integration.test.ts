@@ -20,10 +20,12 @@ import { claimNext } from '../../agents/taskSlotClaim'
 import * as taskRunnerFake from '../../test/fakes/TaskRunner'
 import { startSchedulesDue } from '../scheduledStart'
 
-const MIGRATION = resolve(__dirname, '../../../migrations/20261213130200_parent_everywhere/migration.sql')
+const MIGRATION = resolve(__dirname, '../../../migrations/20261213130100_planning_after_new_values/migration.sql')
+// Only its part that reworks a task's start and line: the others add what a migrated test database already has.
+const PART = /^-- ── parent_everywhere$([\s\S]*?)(?=^-- ── |(?![\s\S]))/m
 
 async function upgrade() {
-  const statements = readFileSync(MIGRATION, 'utf8').replace(/^--.*$/gm, '').split(';').map(s => s.trim()).filter(Boolean)
+  const statements = readFileSync(MIGRATION, 'utf8').match(PART)![1].replace(/^--.*$/gm, '').split(';').map(s => s.trim()).filter(Boolean)
   expect(statements.length).toBeGreaterThan(2)
   for (const sql of statements) await prisma.$executeRawUnsafe(sql)
 }

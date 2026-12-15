@@ -25,7 +25,7 @@ import { Subtasks } from '../task/Subtasks'
 const WEB = { id: 'p1', key: 'WEB', name: 'Website' }, APP = { id: 'p2', key: 'APP', name: 'Mobile app' }
 const row = (over: Partial<SubtaskRow> = {}): SubtaskRow => ({
   id: 's1', key: 'WEB-2', title: 'Write the prices', type: { name: 'Task', kind: 'TASK' }, status: 'To do', state: 'TODO', project: WEB,
-  due: null, atRisk: null, progress: null, mayPlan: true, mayTakeOff: true, ...over,
+  due: null, atRisk: null, progress: null, mayPlan: true, mayTakeOff: true, waitsFor: [], ...over,
 })
 const read = (over: Partial<TaskSubtasks> = {}): TaskSubtasks => ({
   progress: { done: 1, total: 4, inProgress: 0, todo: 3, backlog: 0 }, unseen: 0, atRisk: null, milestone: null, milestoneFrom: null, subtasks: [row()], ...over,
@@ -48,6 +48,15 @@ describe('Progress @SC-2448', () => {
     draw(read({ progress: { done: 0, total: 0, inProgress: 0, todo: 0, backlog: 0 }, subtasks: [] }))
     expect(screen.queryByRole('region', { name: 'Progress' })).toBeNull()
     expect(screen.queryByRole('region', { name: 'Subtasks' })).toBeNull()
+  })
+})
+
+describe('what a row waits for @SC-2468', () => {
+  it('is the other row by its key, or how many here', () => {
+    draw(read({ subtasks: [row({ waitsFor: ['APP-5'] }), row({ id: 's2', key: 'WEB-3', title: 'Test them', waitsFor: ['APP-5', 'WEB-2'] }), row({ id: 's3', key: 'WEB-4', title: 'Post them' })] }))
+    const said = screen.getAllByRole('listitem').map(li => within(li).queryByText(/^Waits for/)?.textContent)
+    expect(said).toEqual(['Waits for APP-5', 'Waits for 2 here', undefined])
+    expect(screen.getByTitle('APP-5, WEB-2')).toBeTruthy()
   })
 })
 

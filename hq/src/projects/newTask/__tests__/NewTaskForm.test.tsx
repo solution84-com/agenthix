@@ -12,9 +12,9 @@ vi.mock('../../../../../ui/node_modules/lucide-react/dist/esm/lucide-react.mjs',
 vi.mock('../../../../../ui/node_modules/lucide-react/dist/cjs/lucide-react.js', async () => await import('lucide-react'))
 vi.mock('../../../shared/components/MarkdownMessage', () => ({ MarkdownMessage: ({ content }: { content: string }) => <div>{content}</div> }))
 
-const h = vi.hoisted(() => ({ data: {} as Record<string, unknown> }))
+const h = vi.hoisted(() => ({ data: {} as Record<string, unknown>, asked: undefined as unknown }))
 vi.mock('wasp/client/operations', () => ({
-  useQuery: (op: string, _a: unknown, o?: { enabled?: boolean }) => ({ data: o?.enabled === false ? undefined : h.data[op], error: null, dataUpdatedAt: 0, refetch: vi.fn() }),
+  useQuery: (op: string, a: unknown, o?: { enabled?: boolean }) => ({ data: o?.enabled === false ? undefined : op === 'getMilestoneChoices' ? (h.asked = a, h.data[op]) : h.data[op], error: null, dataUpdatedAt: 0, refetch: vi.fn() }),
   findTasks: 'findTasks', getMilestoneChoices: 'getMilestoneChoices', getTask: 'getTask',
 }))
 
@@ -137,8 +137,30 @@ describe('the new task page', () => {
   })
 
   it('asks for neither where its parent is settled', () => {
-    setup({ defaults: { parent }, parentSettled: true })
+    setup({ defaults: { parent }, settled: 'parent' })
     expect(details().queryByRole('button', { name: /^(Parent|Milestone)/ })).toBeNull()
+  })
+
+  it('offers their own space and what others read apart, once a milestone or a parent is chosen', () => {
+    const SPACE = { id: 'own', key: 'ME', name: 'Your space', own: true }, shared = { id: 'm1', name: 'Launch', projectId: 'p' }
+    const offered = () => within(details().getByLabelText('Project')).getAllByRole('option').map(o => o.textContent)
+    const both = { projects: [WEB, OPS, SPACE], defaults: { milestone: shared } }
+    setup(both)
+    expect(offered()).toEqual(['Website', 'Operations'])
+    cleanup()
+    setup({ ...both, project: SPACE, defaults: { milestone: { ...shared, projectId: 'own' } } })
+    expect(offered()).toEqual(['Your space'])
+    cleanup()
+    setup({ ...both, defaults: { parent } })
+    expect(offered()).toEqual(['Website', 'Operations'])
+    cleanup()
+    setup({ ...both, defaults: {} })
+    expect(offered()).toEqual(['Website', 'Operations', 'Your space'])
+    cleanup()
+    // hq answers what a task of the project chosen may be put on.
+    setup({ projects: [WEB, OPS, SPACE], project: SPACE })
+    fireEvent.click(field(/^Milestone/))
+    expect(h.asked).toEqual({ projectId: 'own' })
   })
 
   it('offers someone who only plans its plan alone (T11)', () => {
@@ -159,7 +181,7 @@ describe('the new task page', () => {
 
   it('in a dialog has no header, and tells the dialog why it can’t be created and whether something would be lost', () => {
     const onState = vi.fn()
-    setup({ onState })
+    setup({ onState, inDialog: true })
     expect(screen.queryByRole('banner')).toBeNull()
     expect(onState).toHaveBeenLastCalledWith({ busy: false, why: 'Give the task a title first', written: false })
     type_('Title', 'Ship it')
@@ -208,5 +230,40 @@ describe('the new task page', () => {
   it('does not create without a title', () => {
     setup()
     expect((screen.getByRole('button', { name: 'Create task' }) as HTMLButtonElement).disabled).toBe(true)
+  })
+})
+
+describe('a person who may no longer add a task here, with one half written', () => {
+  const again = (over: Partial<NewTaskFormProps>) => {
+    const props = { defaults: {}, types, agents: [{ id: 'a1', name: 'Dana' }], project: WEB, projects: [WEB, OPS], onProject: vi.fn(), sprints: [], fields: [], renderModel: () => null, renderWorkspace: () => null, personName: 'sam', onCreate: vi.fn().mockResolvedValue({ number: 9 }), onCreated: vi.fn(), onCancel: vi.fn() }
+    const view = render(<NewTaskForm {...props} />)
+    type_('Title', 'Ship it')
+    return { props, change: () => view.rerender(<NewTaskForm {...props} {...over} />) }
+  }
+
+  it('keeps the form open with its words, says so, and lets another project be chosen', () => {
+    const f = again({ blockedReason: 'Planners and members change it' })
+    f.change()
+    const title = screen.getByLabelText('Title') as HTMLInputElement
+    expect([title.value, title.matches(':disabled')]).toEqual(['Ship it', false])
+    expect(screen.getByRole('status').textContent).toContain('You can’t add tasks to Website any more')
+    type_('Project', 'p2')
+    expect(f.props.onProject).toHaveBeenCalledWith('p2')
+  })
+
+  it('gets hq’s reason if they press Create, and the words stay', async () => {
+    const onCreate = vi.fn().mockRejectedValue(Object.assign(new Error('x'), { statusCode: 403, data: { message: 'It needs the Planner role.' } }))
+    again({ blockedReason: 'Planners and members change it', onCreate }).change()
+    fireEvent.click(screen.getByRole('button', { name: 'Create task' }))
+    expect((await screen.findByRole('alert')).textContent).toContain('It needs the Planner role.')
+    expect((screen.getByLabelText('Title') as HTMLInputElement).value).toBe('Ship it')
+  })
+
+  it('is told what is left out when they only plan now', () => {
+    const f = again({ seesWork: false })
+    fireEvent.click(details().getByRole('button', { name: 'Agent: No agent' }))
+    fireEvent.click(screen.getByRole('menuitemradio', { name: /Dana/ }))
+    f.change()
+    expect(screen.getByRole('status').textContent).toContain('Only members choose the agent')
   })
 })

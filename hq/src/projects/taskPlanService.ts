@@ -9,7 +9,7 @@ import type { Prisma } from '@prisma/client'
 import { triggerSnapshotPush } from '../server/dashboard/debouncedPush'
 import { planDates, refuseInvertedPlan } from './planSpan'
 import { recordMilestoneMove } from './planning/milestoneActivity'
-import { holdToJoin, type CheckedMilestoneId } from './planning/milestones'
+import { holdToJoin, holdToLeave, type CheckedMilestoneId } from './planning/milestones'
 import { atOnce } from './planning/atOnce'
 import { placeUnder, sayPlaced, type CheckedParentId, type Placed } from './planning/parent'
 import { recordTaskActivity, type TaskActor } from './taskActivity'
@@ -28,11 +28,11 @@ export function hasPlanChange(change: PlanChange): boolean {
   return ['planStart', 'planFinish', 'parentId', 'milestoneId'].some(k => change[k as keyof PlanChange] !== undefined)
 }
 
-/** `actor` omitted: a write of HQ's own (a task created with its plan), which is not in its activity. */
-export async function setTaskPlan(taskId: string, change: PlanChange, actor?: TaskActor) {
+/** `actor` omitted: a write of HQ's own (a task created with its plan), which is not in its activity. `staysHere`: see `holdToLeave`. */
+export async function setTaskPlan(taskId: string, change: PlanChange, actor?: TaskActor, staysHere = false) {
   const task = await prisma.task.findUnique({
     where: { id: taskId },
-    select: { id: true, planStart: true, planFinish: true },
+    select: { id: true, projectId: true, planStart: true, planFinish: true },
   })
   if (!task) throw new HttpError(404, 'Task not found')
   const dates = planDates(change)
@@ -50,7 +50,11 @@ export async function setTaskPlan(taskId: string, change: PlanChange, actor?: Ta
       const [now] = await tx.$queryRaw<{ milestoneId: string | null }[]>`SELECT "milestoneId" FROM "Task" WHERE id = ${taskId} FOR NO KEY UPDATE`
       if (!now) throw new HttpError(404, 'Task not found')
       left = now.milestoneId
-      if (change.milestoneId !== null && change.milestoneId !== now.milestoneId) await holdToJoin(tx, change.milestoneId)
+      if (change.milestoneId !== now.milestoneId) {
+        if (change.milestoneId !== null) await holdToJoin(tx, change.milestoneId, [task.projectId])
+        // One it has only from what it was under, it leaves with that.
+        if (now.milestoneId !== null || change.parentId === undefined) await holdToLeave(tx, [taskId], staysHere)
+      }
       await recordMilestoneMove(tx, taskId, now.milestoneId, change.milestoneId, actor ?? null)
     }
     return tx.task.update({ where: { id: taskId }, data })

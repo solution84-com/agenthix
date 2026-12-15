@@ -46,7 +46,7 @@ describe('getTaskOnBehalfOf', () => {
     const task = await makeTask(project.id, { onBehalfOfUserId: dana.id, queuedByAgentId: agent.id, queuedBySessionId: 'sess-1' })
 
     expect(await getTaskOnBehalfOf({ taskId: task.id }, as(dana))).toEqual({
-      onBehalfOf: { userId: dana.id, username: 'dana', hasAccess: true },
+      onBehalfOf: { userId: dana.id, username: 'dana', hasAccess: true, mayWork: true },
       queuedBy: { kind: 'agent', agentId: agent.id, agentName: 'Atlas', agentHandle: 'atlas', sessionId: 'sess-1' },
       blockedForLostAccess: false,
       canReassign: false,
@@ -60,11 +60,18 @@ describe('getTaskOnBehalfOf', () => {
 
     const result = await getTaskOnBehalfOf({ taskId: task.id }, as(alice))
 
-    expect(result?.onBehalfOf).toEqual({ userId: 'gone', username: 'Former member', hasAccess: false })
+    expect(result?.onBehalfOf).toEqual({ userId: 'gone', username: 'Former member', hasAccess: false, mayWork: false })
     expect(result?.queuedBy).toEqual({ kind: 'person', person: { userId: 'gone', username: 'Former member' } })
     expect(result?.blockedForLostAccess).toBe(true)
     expect(result?.canReassign).toBe(true)
     expect(result?.candidates.map((c) => c.username)).toEqual(['alice', 'dana', 'erin'])
+  })
+
+  it('offers its admin nobody to choose in a closed project, where nothing changes @T5a @SC-2491', async () => {
+    const { alice, dana, project } = await team()
+    const task = await makeTask(project.id, { onBehalfOfUserId: dana.id })
+    await prisma.project.update({ where: { id: project.id }, data: { closedAt: new Date() } })
+    expect(await getTaskOnBehalfOf({ taskId: task.id }, as(alice))).toMatchObject({ canReassign: false, candidates: [] })
   })
 
   it('answers a caller outside the project as not found, and one not signed in with 401', async () => {
@@ -91,6 +98,24 @@ describe('setTaskOnBehalfOf', () => {
     expect(await fresh(task.id)).toMatchObject({ onBehalfOfUserId: erin.id, runState: 'RUN_NONE', runStateReason: null })
     expect(await prisma.taskComment.findMany({ where: { taskId: task.id } }))
       .toEqual([expect.objectContaining({ authorType: 'USER', userId: alice.id, content: expect.stringContaining('erin') })])
+  })
+
+  it('keeps it for the person it was for, once they can work there again: one press by an admin, refused until then', async () => {
+    const { alice, dana, project } = await team()
+    const task = await makeTask(project.id, { onBehalfOfUserId: dana.id, runState: 'RUN_BLOCKED', runStateReason: LOST_ACCESS_REASON })
+    const role = (r: 'PLANNER' | 'MEMBER') => prisma.projectMember.update({ where: { projectId_userId: { projectId: project.id, userId: dana.id } }, data: { role: r } })
+    const keep = (who: { id: string }) => setTaskOnBehalfOf({ taskId: task.id, userId: dana.id }, as(who))
+
+    await role('PLANNER')
+    expect((await getTaskOnBehalfOf({ taskId: task.id }, as(alice)))?.onBehalfOf).toMatchObject({ mayWork: false })
+    await expect(keep(alice)).rejects.toMatchObject({ statusCode: 400 })
+    expect((await fresh(task.id)).runStateReason).toBe(LOST_ACCESS_REASON)
+
+    await role('MEMBER')
+    expect(await getTaskOnBehalfOf({ taskId: task.id }, as(alice))).toMatchObject({ onBehalfOf: { mayWork: true }, blockedForLostAccess: true, canReassign: true })
+    await expect(keep(dana)).rejects.toMatchObject({ statusCode: 403 })
+    await keep(alice)
+    expect(await fresh(task.id)).toMatchObject({ onBehalfOfUserId: dana.id, runState: 'RUN_NONE', runStateReason: null })
   })
 
   it('leaves any other run state alone when the task was not blocked for loss of access', async () => {

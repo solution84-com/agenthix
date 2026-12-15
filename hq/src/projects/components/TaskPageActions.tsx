@@ -13,10 +13,8 @@ export const ACTION = 'min-w-0 flex-1 justify-center px-2!'
 /** What the page's actions are drawn from. */
 export interface TaskPageActionsInput {
   button: HeaderButton
-  /** Why it cannot be run: no agent, a closed project. */
+  /** Why it cannot be run: it has no agent. */
   refusal?: string
-  /** Why its run cannot be stopped: a closed project. */
-  stopRefusal?: string
   busy: boolean
   /** A request's card is on the page, with its own filled Approve. */
   requestShown: boolean
@@ -42,7 +40,7 @@ export function taskPrimary(a: TaskPageActionsInput): ReactNode {
       return (
         <>
           {/* While Steer's box is open, its Send is the page's one filled button. */}
-          <Button className={ACTION} variant={a.steer?.boxOpen ? 'secondary' : 'primary'} disabled={!!a.stopRefusal || a.busy} title={a.stopRefusal} onClick={a.on.stop}>Stop</Button>
+          <Button className={ACTION} variant={a.steer?.boxOpen ? 'secondary' : 'primary'} disabled={a.busy} onClick={a.on.stop}>Stop</Button>
           {a.steer?.button}
         </>
       )
@@ -67,7 +65,7 @@ export function taskPhoneActions(a: TaskPageActionsInput): PhoneAction[] {
         { label: 'Run at…', hint: 'a date and time', onSelect: a.on.runAt, disabledWhy: a.refusal },
       ]
     : a.button === 'stop'
-      ? [{ label: 'Stop', onSelect: a.on.stop, disabledWhy: a.stopRefusal }, ...(a.steer ? [{ label: 'Steer', onSelect: a.steer.open }] : [])]
+      ? [{ label: 'Stop', onSelect: a.on.stop }, ...(a.steer ? [{ label: 'Steer', onSelect: a.steer.open }] : [])]
       : a.button === 'runAgain' ? [{ label: 'Run again', onSelect: a.on.runNow, disabledWhy: a.refusal }]
         : a.button === 'review' || a.button === 'answer' ? [{ label: SECOND_WORD[a.button], onSelect: a.on.review }]
           : []

@@ -86,10 +86,20 @@ describe('Parent @SC-2447', () => {
     expect(h.plan).toHaveBeenCalledWith({ taskId: 't1', parentId: null })
   })
 
-  it('is greyed with why for someone who may not plan', () => {
-    draw(<ParentFact task={task} why="Planners and members change it" change={change} parent={null} />)
-    const field = screen.getByRole('button', { name: /^Parent/ }) as HTMLButtonElement
-    expect([field.disabled, field.title]).toEqual([true, 'Planners and members change it'])
+  it('is plain text for someone who may not plan, a link where it opens, and left out when there is none @T5a @SC-2491', () => {
+    const { unmount } = draw(<ParentFact task={task} why="Planners and members change it" change={change} parent={null} />)
+    expect(screen.queryByText('Parent')).toBeNull()
+    unmount()
+    draw(<ParentFact task={task} why="Planners and members change it" change={change} parent={{ id: 'a', key: 'WEB-3', name: 'Pricing page' } as never} />)
+    expect(screen.queryByRole('button', { name: /^Parent/ })).toBeNull()
+    expect(screen.getByRole('link', { name: 'WEB-3 Pricing page' }).getAttribute('href')).toBe('/tasks/WEB-3')
+  })
+
+  it("one out of sight stays its name and date, with no link @A14 @SC-2491", () => {
+    draw(<ParentFact task={task} why="Planners and members change it" change={change} parent={{ id: null, key: null, name: 'Pay in three', date: '2027-03-14T00:00:00.000Z' } as never} />)
+    expect(screen.getByText('Pay in three')).toBeTruthy()
+    expect(screen.getByText('14 Mar 2027')).toBeTruthy()
+    expect(screen.queryByRole('link')).toBeNull()
   })
 
   it('says the search could not be made, never that nothing matches', () => {
@@ -104,7 +114,7 @@ describe('Parent @SC-2447', () => {
 
 describe('Milestone @SC-2447', () => {
   it('says whose it takes, and choosing one gives the task its own', () => {
-    draw(<MilestoneFact task={task} change={change} milestone={{ id: 'm1', key: 'WEB-9', name: 'Launch', date: null, releasedAt: null }} from={{ key: 'OPS-12' }} />)
+    draw(<MilestoneFact task={task} change={change} milestone={{ id: 'm1', key: 'WEB-9', name: 'Launch', date: null, released: false }} from={{ key: 'OPS-12' }} />)
     expect(screen.getByText('From OPS-12')).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Open WEB-9' }).getAttribute('href')).toBe('/milestones/WEB-9')
     const search = open(/^Milestone: Launch/)
@@ -115,15 +125,32 @@ describe('Milestone @SC-2447', () => {
     expect(h.plan).toHaveBeenCalledWith({ taskId: 't1', milestoneId: 'm2' })
   })
 
+  it("can't be changed once released: its name, opening its page, which says why @SC-2428 @T5b @SC-2492", () => {
+    draw(<MilestoneFact task={task} change={change} milestone={{ id: 'm1', key: 'WEB-9', name: 'Launch', date: null, released: true }} from={null} />)
+    expect(screen.queryByRole('button', { name: /^Milestone/ })).toBeNull()
+    expect(screen.getByRole('link', { name: 'Launch' }).getAttribute('href')).toBe('/milestones/WEB-9')
+  })
   it('names nothing of a task above that they can’t open', () => {
-    draw(<MilestoneFact task={task} change={change} milestone={{ name: 'Launch', date: new Date('2027-03-14'), releasedAt: null }} from={{ key: null }} />)
+    draw(<MilestoneFact task={task} change={change} milestone={{ name: 'Launch', date: new Date('2027-03-14'), released: false }} from={{ key: null }} />)
     expect(screen.getByText('From a task above it')).toBeTruthy()
     expect(screen.getByText('14 Mar 2027')).toBeTruthy()
     expect(screen.queryByRole('link')).toBeNull()
   })
 
+  it('is its name as text for someone who may not plan, opening it where they can, and says whose it takes @T5a @SC-2491', () => {
+    draw(<MilestoneFact task={task} why="Planners and members change it" change={change} milestone={{ id: 'm1', key: 'WEB-9', name: 'Launch', date: null, released: false }} from={{ key: 'OPS-12' }} />)
+    expect(screen.queryByRole('button', { name: /^Milestone/ })).toBeNull()
+    expect(screen.getByRole('link', { name: 'Launch' }).getAttribute('href')).toBe('/milestones/WEB-9')
+    expect(screen.getByText('From OPS-12')).toBeTruthy()
+  })
+
+  it('is left out for someone who may not plan when it has none @T5a @SC-2491', () => {
+    draw(<MilestoneFact task={task} why="Planners and members change it" change={change} milestone={null} from={null} />)
+    expect(screen.queryByText('Milestone')).toBeNull()
+  })
+
   it('takes the task off its own', () => {
-    draw(<MilestoneFact task={task} change={change} milestone={{ id: 'm1', key: 'WEB-9', name: 'Launch', date: null, releasedAt: null }} from={null} />)
+    draw(<MilestoneFact task={task} change={change} milestone={{ id: 'm1', key: 'WEB-9', name: 'Launch', date: null, released: false }} from={null} />)
     open(/^Milestone: Launch/)
     fireEvent.click(screen.getByRole('option', { name: 'None of its own' }))
     expect(h.plan).toHaveBeenCalledWith({ taskId: 't1', milestoneId: null })
@@ -151,6 +178,21 @@ describe('Blocked by @SC-2447', () => {
     expect(options()).toEqual([expect.stringContaining('Pay in three')])
     fireEvent.click(screen.getByRole('option'))
     expect(h.add).toHaveBeenCalledWith({ taskId: 't1', blockedById: 'b' })
+  })
+
+  it('keeps a search that is open when the person may no longer plan', () => {
+    h.data.getTaskBlockers = { blockers: [{ id: 'a', key: 'WEB-3', title: 'Pricing page', state: 'TODO', due: null, project: WEB }], unseen: 0 }
+    const view = draw(<BlockedByFact task={task} change={change} />)
+    fireEvent.change(open(/^Blocked by/), { target: { value: 'pay' } })
+    view.rerender(<MemoryRouter><BlockedByFact task={task} change={change} why="Planners and members change it" /></MemoryRouter>)
+    expect((screen.getByRole('combobox') as HTMLInputElement).value).toBe('pay')
+    fireEvent.keyDown(screen.getByRole('combobox'), { key: 'Escape' })
+    expect(screen.queryByRole('button')).toBeNull()
+  })
+
+  it('is left out for someone who may not plan when it waits on nothing @T5a @SC-2491', () => {
+    draw(<BlockedByFact task={task} why="Planners and members change it" change={change} />)
+    expect(screen.queryByText('Blocked by')).toBeNull()
   })
 
   it('has no way to change it for someone who may not plan', () => {

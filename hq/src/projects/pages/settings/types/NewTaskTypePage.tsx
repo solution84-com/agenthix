@@ -12,7 +12,8 @@ import { settingsTabHref } from '../SettingsTabs'
 import { SettingsFormFrame } from './SettingsFormFrame'
 import { TypeNameField } from './TypeNameField'
 import { taskTypePath } from './typePaths'
-import { VIEWER_CANNOT_CHANGE_TYPES, alreadyHereWords } from './typeRules'
+import { alreadyHereWords } from './typeRules'
+import { PageRoleLine } from '../../../components/RoleLine'
 
 type Choice = { id: string; title: string; from: string | null; name: string; columns: TypeColumnDefinition[]; assetId: string | null }
 
@@ -64,9 +65,9 @@ export function NewTaskTypePage() {
   const here = alreadyHereWords((templates ?? []).flatMap(t => t.alreadyHere))
 
   const back = () => navigate(settingsTabHref(key, 'types'))
-  const why = !mayChange ? VIEWER_CANNOT_CHANGE_TYPES : name.trim() === '' ? 'Give the type a name' : undefined
+  const why = name.trim() === '' ? 'Give the type a name' : undefined
   const create = () => {
-    if (!projectId || why) return
+    if (!projectId || why || !mayChange) return
     const made = choice.assetId
       ? fromTemplate({ projectId, assetId: choice.assetId, typeName: choice.name, name: name.trim() })
       : fromBlank({ projectId, name: name.trim() })
@@ -76,9 +77,11 @@ export function NewTaskTypePage() {
   return (
     <SettingsFormFrame
       projectKey={key} place={place} projectName={project?.name} title="New task type" under="From a Library template, or blank."
-      onCancel={back} submit={{ label: 'Create type', onClick: create, disabled: !!why, why }}
+      // Where nothing may be made, there is no form: the line says why (tasks.md T5b).
+      onCancel={back} submit={mayChange ? { label: 'Create type', onClick: create, disabled: !!why, why } : null}
     >
-      <div className="max-w-2xl space-y-4">
+      {projectId && <PageRoleLine projectId={projectId} when={!mayChange} framed={false} />}
+      {mayChange && <div className="max-w-2xl space-y-4">
         <div>
           <p id="start-from" className="mb-1.5 text-small text-text-secondary">Start from</p>
           {!templates && mayChange ? <p className="text-small text-text-muted">Loading…</p> : (
@@ -90,11 +93,11 @@ export function NewTaskTypePage() {
         </div>
         <div className="border-t border-border-subtle pt-4">
           <TypeNameField
-            name={name} disabled={!mayChange} onName={n => setTyped({ name: n })}
+            name={name} onName={n => setTyped({ name: n })}
             hint="A copy for this project: change its statuses after. Later changes to the Library template don't change it."
           />
         </div>
-      </div>
+      </div>}
       {attention.dialog}
     </SettingsFormFrame>
   )

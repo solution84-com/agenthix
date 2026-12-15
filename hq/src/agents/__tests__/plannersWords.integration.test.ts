@@ -32,7 +32,8 @@ import { setTaskSchedule } from '../../automation/operations'
 import { createTask, runTask, updateTask } from '../../projects/actions'
 import { moveTask } from '../../projects/taskTypeOperations'
 import { getTaskByKey } from '../../projects/queries'
-import { getTaskOnBehalfOf } from '../../projects/onBehalfOfOperations'
+import { getTaskOnBehalfOf, setTaskOnBehalfOf } from '../../projects/onBehalfOfOperations'
+import { setProjectMemberRole } from '../../projects/memberActions'
 import { reviewTaskWords } from '../../projects/taskWords'
 import { startAgent } from '../../projects/agentStart'
 import { queueAsPerson } from '../../conversations/work/tasks/startRun'
@@ -41,7 +42,7 @@ import { callOperation } from '../../server/controlplane/operations'
 import type { CallerContext } from '../../server/controlplane/types'
 import { notifyApprovalWaiting } from '../approvalNotification'
 import { dispatchTaskRun } from '../dispatchService'
-import { REWORDED_REASON, TaskRewordedError } from '../taskExecutionReasons'
+import { LOST_ACCESS_REASON, REWORDED_REASON, TaskRewordedError } from '../taskExecutionReasons'
 import { taskRunner } from '../TaskRunner'
 import * as site from '../../test/fakes/siteRuntimeStore'
 
@@ -334,5 +335,41 @@ describe("a Planner's task becomes the member's who takes it up @AS12 @SC-2399",
     const lost = await task({ assignedAgentId: null, onBehalfOfUserId: planner.id, runState: 'RUN_BLOCKED', runStateReason: 'the person this task is done on behalf of can no longer work in its project — a project admin must choose someone else' })
     await updateTask({ taskId: lost.id, assignedAgentId: agent.id }, as(other))
     expect(await row(lost.id)).toMatchObject({ onBehalfOfUserId: planner.id, runState: 'RUN_BLOCKED' })
+  })
+})
+
+describe('someone who lost the work: nothing is done for them, whichever of their tasks was held (adr-0089, adr-0102)', () => {
+  const demote = () => setProjectMemberRole({ projectId: project.id, userId: member.id, role: 'PLANNER' }, as(other))
+  beforeEach(async () => { await prisma.projectMember.update({ where: { projectId_userId: { projectId: project.id, userId: other.id } }, data: { role: 'ADMIN' } }) })
+
+  it.each(STARTS.filter(([name]) => name !== "another agent's start"))('a task with no agent is left as it was; given one behind hq\'s back, %s still starts nothing for them', async (_name, start) => {
+    const t = await task({ assignedAgentId: null })
+    await demote()
+    expect(await row(t.id)).toMatchObject({ runState: 'RUN_NONE', runStateReason: null, onBehalfOfUserId: member.id })
+    await prisma.task.update({ where: { id: t.id }, data: { assignedAgentId: agent.id } })
+    await start(t.id)
+    await vi.waitFor(async () => expect(await row(t.id)).toMatchObject({ runState: 'RUN_BLOCKED', runStateReason: LOST_ACCESS_REASON }))
+    expect(ran()).toEqual([])
+  })
+
+  it('that task becomes the member\'s who gives it an agent, and runs for them', async () => {
+    const t = await task({ assignedAgentId: null })
+    await demote()
+    await updateTask({ taskId: t.id, assignedAgentId: agent.id }, as(other))
+    expect(await row(t.id)).toMatchObject({ onBehalfOfUserId: other.id })
+    await runTask({ taskId: t.id }, as(other))
+    await vi.waitFor(() => expect(site.dispatchedRuns.map(r => r.payload.onBehalfOfUserId)).toEqual([other.id]))
+  })
+
+  it('one with an agent is held, and starts for nobody until an admin says who it is for', async () => {
+    const t = await task()
+    await demote()
+    expect(await row(t.id)).toMatchObject({ runState: 'RUN_BLOCKED', runStateReason: LOST_ACCESS_REASON })
+    await expect(runTask({ taskId: t.id }, as(other))).rejects.toMatchObject({ statusCode: 409 })
+    await setProjectMemberRole({ projectId: project.id, userId: member.id, role: 'MEMBER' }, as(other))
+    await expect(runTask({ taskId: t.id }, as(member))).rejects.toMatchObject({ statusCode: 409 })
+    await setTaskOnBehalfOf({ taskId: t.id, userId: member.id }, as(other))
+    await runTask({ taskId: t.id }, as(member))
+    await vi.waitFor(() => expect(ran()).toEqual([t.id]))
   })
 })

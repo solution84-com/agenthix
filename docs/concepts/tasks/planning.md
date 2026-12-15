@@ -31,7 +31,8 @@ of each task is what their role gives them in the project it lives in
 ## Parent and subtasks
 
 - A task has **at most one parent**: any task, of any type, in any project. A **subtask** is simply a task that has a
-  parent; it is not another kind of record. Subtasks may have subtasks, to any depth.
+  parent; it is not another kind of record. Subtasks may have subtasks, up to eight levels with the
+  top task counted (`TASK_LEVELS_MAX` in `planning/parent.ts`). More are refused, and so is a circle.
 - **Only a circle is refused**: a task can't go under itself or under something already beneath it.
 - **A parent is a task like any other.** It has its own status, agent, runs and due date. It is done when a person, or an
   agent with its tool, moves it to Done, never because its subtasks are.
@@ -48,13 +49,17 @@ close a circle between them (`hq/src/projects/planning/parent.ts`).
 ## Milestones
 
 A **milestone** (`Milestone`) is something a project aims for: a name, a description, and a date if it has one. It takes
-its number from the same sequence as the project's tasks, so `WEB-9` is either a task or a milestone, never both.
+its number from the same sequence as the project's tasks, so `WEB-9` is either a task or a milestone, never both. Its page is `/milestones/WEB-9`, and `/tasks/WEB-9` leads
+there for someone who can see it; to anyone else that key is a task that doesn't exist. Someone who sees a task due for it and not
+its project opens it at an address made from its id by a one-way hash (`milestoneAddress.ts`), which names neither its project nor its key,
+and closes when the last such task leaves it.
 
 - **Any task may be due for one**, of any type, in any project. A task with none of its own takes its nearest ancestor's.
-- **Who may put a task on one.** Whoever plans the task's project, on any milestone they can open; taking it off is for
-  either side, as with a parent.
+- **Who may put a task on one.** Whoever plans the task's project, on any milestone they can open, from the task or from the
+  milestone's page; taking it off is for either side, as with a parent. A task of a person's own space or personal project
+  goes only on milestones of theirs: elsewhere it would count in everyone's total, and nobody could see it.
 - **Release** says that it is out. The tasks in it stay as they are. A released milestone is read-only, takes no task put
-  on it, and nothing is compared with its date any more; a task that goes under one already in it still inherits it.
+  on it and lets none go, from its side or the task's, and nothing is compared with its date any more; a task moved under one already in it, or away from it, still goes with its parent.
   **Reopen** undoes the release.
 - Deleting one leaves its tasks in their projects, without it. A released one is reopened first.
 - It has an **Activity** of its own (`MilestoneActivity`): who made, changed, released or reopened it, and who put tasks on
@@ -76,14 +81,15 @@ Every figure is worked out on the server, in one place (`hq/src/projects/plannin
   released milestone there is nothing to compare.
 - A task archived once done still counts as done, since hq archives finished work by itself. One archived unfinished is in
   no figure.
-- The total is the same for everyone who sees the parent, or has a role in the milestone's project. To anyone else a
-  milestone shows only their own part, and says so.
+- The total is the same for everyone who sees the parent, or who is told of the milestone, on every page and whatever is
+  filtered (`milestoneTotal` takes no reader). One project reads a milestone's total split into its own tasks and the others'.
 
 ## What shows of a project you can't see
 
 | What it is | What a person is shown |
 |---|---|
-| A task's parent or milestone | Its name and date, because that is what the work is for. No key, no link, no project |
+| A task's parent | Its name and date, because that is what the work is for. No key, no link, no project |
+| A milestone a task they see is due for | Its name, its date, whether it is released, how many tasks are in it, how many are done and how many are at risk, and a page with those and the tasks they see. No key, project, description or activity |
 | Subtasks, and what is in a milestone | How many: "7 in projects you can't see". Whether each is done is in the total; no other state is said |
 | A blocker | How many |
 | At risk because of one | "A subtask you can't see is due after Go live" |
@@ -94,10 +100,34 @@ is made.
 
 ## The roadmap
 
-The **roadmap** is a view of whatever has a milestone: a section for each, next first, then those with no date, then the
-released ones. It stores nothing. It is read for every project whose tasks a person sees, or for one
-(`hq/src/projects/planning/roadmapRead.ts`). A card is a task with that milestone; what is beneath another card
-is in that one's count, not a card of its own. **Flow** draws the same cards by what waits on what.
+The **roadmap** is a view of the big pieces of a plan. It stores nothing. It is read for every project whose tasks a person
+sees, grouped by project or by date, or for one project: its own milestones, the others its tasks are in, then what has no
+milestone (`hq/src/projects/planning/roadmapRead.ts`).
+
+- **A card is the topmost epic or initiative on a milestone** (`cardsIn` in `sections.ts`), by what its type is and not its name. What is
+  beneath it on that milestone counts in it. The milestone's other tasks are one last card, **Ungrouped tasks**; its page has the same two as
+  lists, where ungrouped tasks are given a parent. A type still
+  decides nothing about what may be done with a task.
+- **No milestone** holds the epics and initiatives with none of their own or from above.
+- **Filters** (`roadmapFilter.ts`) choose whose milestones show and which cards, never a total. None tells a person what the card
+  itself wouldn't: an agent is asked of only where they see the work, and a blocker they can't see counts the same whatever its state.
+  Each takes several values: any of them within one filter, all the filters in use across them. A space chosen in **Milestones from** is kept as the
+  space and read as the projects of it the person sees at that moment (`roadmapFrom.ts`), so one added later shows by itself, and a space or
+  project they can't see answers as one that doesn't exist.
+- **The View panel** (`components/roadmap/view/`) holds the filters and Group by, the same in every view: docked beside the roadmap, over it, or
+  closed. What is chosen is in the address; where the panel is, in the person's browser.
+
+**Flow** draws the same cards by what waits for what. People link a task to a task; a link is lifted to the cards its two ends
+are in (`links.ts`, `flow.ts`), and each end is asked about by itself: with one out of sight it is a number on the other's card,
+and with both it is nothing. What a card waits for that has no card beside it is read as a card too, with where it is: on this
+milestone, hidden by the filters, on another milestone or on none. Only the last two have a dashed edge. Cards with no link are grouped by what
+they are, under the rest in the first column, and a group opens in its place (`flowGroups.ts`). Its layout is worked out and never stored (`flowLayout.ts`): columns ending at the milestone's finish line, as tall as all that leads to it, and a line back for
+each that closes a round, since two cards may wait for each other through different tasks.
+
+**Timeline** draws the same groups, milestones, filters and totals over dates. The roadmap's read gives each card its own days and
+those of everything beneath it, worked out from the tasks the person sees and no other, so no bar tells of a day they can't
+see (`rowDates.ts`). What is under a row is read when it is opened, 200 at a time (`timelineRows.ts`), each task judged by itself. The rows and
+the chart are `ui/src/timeline/`, and the screens `components/timeline/`.
 
 ## A project's Overview
 
@@ -105,7 +135,7 @@ It answers three questions (`hq/src/projects/planning/overviewRead.ts`):
 
 | Question | What it shows |
 |---|---|
-| **On track?** | Up to three milestones, next first: the project's own, and any its tasks are in |
+| **On track?** | The project's own milestones, then the others its tasks are in, up to three each, next first |
 | **Needs attention** | What waits for a person, what failed, what couldn't start for want of an agent, what is held for a member to read; then what is late or at risk, up to five rows in all |
 | **Now** | The project's tasks by state, and what is running |
 
@@ -128,7 +158,8 @@ in a project changes nothing outside that project, and is told of something else
 | What a task waits on | `hq/src/projects/planning/blockers.ts` |
 | Every figure, and what is out of sight | `hq/src/projects/planning/progress.ts`, `planRead.ts`, `addedOutOfSight.ts` |
 | A parent and a milestone as a reader is shown them | `hq/src/projects/planning/pointers.ts`, `shownPointers.ts` |
-| The roadmap and the Overview | `hq/src/projects/planning/roadmapRead.ts`, `flow.ts`, `overviewRead.ts` |
+| The roadmap and the Overview | `hq/src/projects/planning/roadmapRead.ts`, `sections.ts`, `roadmapFilter.ts`, `links.ts`, `flow.ts`, `flowLayout.ts`, `rowDates.ts`, `timelineRows.ts`, `roadmapWork.ts`, `overviewRead.ts`; the screens in `components/` |
+| A milestone out of sight | `hq/src/projects/planning/milestoneAddress.ts`, `milestoneElsewhere.ts` |
 | Tools agents use | `hq/src/server/controlplane/planOps.ts`, `roadmapOp.ts`, `planBoundary.ts` |
 
 ## Decisions behind this

@@ -17,6 +17,8 @@ vi.mock('../../../sessions/siteRuntimeStore', () => import('../../../test/fakes/
 
 import { prisma } from '../../../test/db'
 import { createUserWithRole, joinProjectAs, joinSpaceAs } from '../../../test/factories'
+import { markNotificationsRead } from '../../../notifications/actions'
+import { countsOnBell } from '../../../notifications/notificationKinds'
 import { getNotifications } from '../../../notifications/queries'
 import { addTaskComment } from '../../../projects/actions'
 import { getTaskComments } from '../../../projects/queries'
@@ -236,6 +238,29 @@ describe('naming someone (T14) @SC-2451', () => {
     expect(await mentionsFor(viewer)).toEqual([])
     await joinProjectAs(w.project.id, viewer.id, 'VIEWER' as never)
     expect(await mentionsFor(viewer)).toHaveLength(1)
+  })
+
+  it('counts on the bell until it is seen, however much has come since, and only while they may read it', async () => {
+    const { viewer } = w.people
+    const bell = async () => (await getNotifications(undefined, as(viewer))).filter(countsOnBell)
+    await say(w.member, '@Viewer can you say by Friday?', { mentions: [viewer.id] })
+    await prisma.notification.createMany({ data: Array.from({ length: 60 }, (_, n) => ({
+      userId: viewer.id, type: 'scheduled_change', title: `Change ${n}`, body: 'b', createdAt: new Date(Date.now() + (n + 1) * 1000),
+    })) })
+    const [named, ...others] = await bell()
+    expect(others).toEqual([])
+    expect(named).toMatchObject({ type: 'task_mention', status: 'unread' })
+    // Among the rest by when it was written: here, after everything newer.
+    const listed = await getNotifications(undefined, as(viewer))
+    expect(listed.map(n => +n.createdAt)).toEqual(listed.map(n => +n.createdAt).sort((a, b) => b - a))
+
+    await prisma.projectMember.deleteMany({ where: { userId: viewer.id } })
+    expect(await bell()).toEqual([])
+    await joinProjectAs(w.project.id, viewer.id, 'VIEWER' as never)
+    expect(await bell()).toHaveLength(1)
+
+    await markNotificationsRead({ ids: [named!.id] }, { user: viewer, entities: { Notification: prisma.notification } } as never)
+    expect(await bell()).toEqual([])
   })
 
   it('a changed name is read as it is now, and one named before may stay though no longer offered', async () => {

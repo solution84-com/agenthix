@@ -8,6 +8,7 @@ import type { TranscriptEntry } from '@agenthix/ui/sessions'
 import { useConversationLinks } from '../../shared/components/ChatPanel/useConversationLinks'
 import { useAttention } from '../../shared/components/AttentionDialog'
 import { refusalText } from '../../shared/refusal'
+import { CLOSED_CANNOT_WORK } from '../../shared/hooks/useMayWork'
 
 /** While a run is going or waiting the record is read again this often. */
 const SESSION_REFRESH_MS = 4_000
@@ -17,6 +18,17 @@ const GOING = ['RUN_ACTIVE', 'RUN_QUEUED', 'RUN_BLOCKED']
 /** What a run waiting for an okay says to someone who may not give it, such as a project Viewer: who can. */
 export const VIEWER_WAITING_LINE = 'Waiting for a Member or Admin of this project to okay it'
 export const VIEWER_WAITING_FOR = 'Waiting for a Member or Admin of this project to answer'
+/** The same in a closed project, where nobody may give it, its Members and Admins included. */
+export const CLOSED_WAITING_LINE = 'The project is closed, so nobody can okay it'
+export const CLOSED_WAITING_FOR = 'The project is closed, so nobody can answer it'
+
+/** What a run waiting on a person says to someone who may not answer it, by why they may not; nothing to who may. */
+export function waitingWords(whyNotWork: string | undefined): { line: string; waitingFor: string } | null {
+  if (!whyNotWork) return null
+  return whyNotWork === CLOSED_CANNOT_WORK
+    ? { line: CLOSED_WAITING_LINE, waitingFor: CLOSED_WAITING_FOR }
+    : { line: VIEWER_WAITING_LINE, waitingFor: VIEWER_WAITING_FOR }
+}
 
 interface SessionData {
   id: string
@@ -38,7 +50,10 @@ export interface TaskRunsTask {
  * A task's runs for its timeline: the session's runs and record (getTaskSession) with each run's stored number,
  * stated result and error (getTaskRuns), and Stop. A stop that fails opens the attention dialog with Try again.
  */
-export function useTaskRuns(task: TaskRunsTask | null | undefined, canAct: boolean) {
+/** `whyNotWork`: why the person may not act on its runs, undefined where they may. */
+export function useTaskRuns(task: TaskRunsTask | null | undefined, whyNotWork: string | undefined) {
+  const canAct = !whyNotWork
+  const waiting = waitingWords(whyNotWork)
   const going = !!task && GOING.includes(task.runState)
   const { data: sessionData, isLoading, refetch } = useQuery(
     getTaskSession, task ? { taskId: task.id } : undefined, { enabled: !!task, refetchInterval: going ? SESSION_REFRESH_MS : false },
@@ -93,8 +108,8 @@ export function useTaskRuns(task: TaskRunsTask | null | undefined, canAct: boole
     } : undefined,
     links: { onOpenRun: links.onOpenRun, onOpenTarget: links.onOpenTarget, canOpenTarget: links.canOpenTarget, skillLabel: links.skillLabel },
     onStop: canAct ? () => void stop() : undefined,
-    waitingLine: canAct ? undefined : VIEWER_WAITING_LINE,
-    approvalWaitingFor: canAct ? undefined : VIEWER_WAITING_FOR,
+    waitingLine: waiting?.line,
+    approvalWaitingFor: waiting?.waitingFor,
     stopping,
   }
   return { timeline, runCount: runs.length, dialog: attention.dialog }

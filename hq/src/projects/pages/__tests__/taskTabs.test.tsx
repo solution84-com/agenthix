@@ -88,7 +88,7 @@ describe('the runs, one timeline @SC-516', () => {
   })
 })
 
-describe('Share as a comment (T18)', () => {
+describe('Share as a comment (T18) @SC-2457', () => {
   it('is on an opened run that stated a result, for who may comment, and hands over its words', () => {
     const onShareResult = vi.fn()
     const runs = [{ id: 'r1', number: 4, status: 'COMPLETED', createdAt: at(1), endedAt: at(2), result: 'Two footer links are broken.' }, { id: 'r2', number: 5, status: 'FAILED', createdAt: at(3), endedAt: at(4), error: 'overloaded' }]

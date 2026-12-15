@@ -42,6 +42,10 @@ both, and what shows tasks asks a check of its own.
 **Nobody who can't see the work starts it.** A task whose words one of them changed starts only once a member has seen them,
 and is done on behalf of the member who takes it up.
 
+**Someone who loses the work leaves held only the tasks that would go on in their name:** the open ones with an agent or a run. An
+admin chooses who each is for, or keeps it for them if they can work there again. The rest stay as they are, since nothing starts
+them without a member.
+
 ## What this binds
 
 - Anything new in a project is the work, refused to a Viewer and a Planner, until someone decides it belongs to the tasks.
@@ -67,3 +71,4 @@ and is done on behalf of the member who takes it up.
 - adr-0102 — whether someone may work is decided per project; this changes what its Viewer is, and adds Planner
 - adr-0079 — access to a boundary is access to all of it, which is now a Member's and an Admin's
 - adr-0232 — who sees a project's tasks without being added
+- adr-0089 — every task is done for a person; this narrows which are blocked when they lose access

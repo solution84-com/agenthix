@@ -8,6 +8,7 @@ import { MilestonePicker } from '../planning/components/pickers/MilestonePicker'
 import { TaskPicker } from '../planning/components/pickers/TaskPicker'
 import { willSee } from '../planning/components/pickers/usePicking'
 import { retryUnlessDenied } from '../place/retryUnlessDenied'
+import { sameSide } from './privateTasks'
 import { showsModel, type NewTaskValues } from './newTaskState'
 
 function Group({ title, children }: { title: string; children: ReactNode }) {
@@ -34,7 +35,7 @@ function MilestoneOfNewTask({ parent, milestone, project, onChange }: Pick<NewTa
   )
 }
 
-export interface NewTaskProject { id: string; key: string; name: string }
+export interface NewTaskProject { id: string; key: string; name: string; /** The person's alone: Your space, or a personal project. */ own?: boolean }
 
 export interface NewTaskDetailsProps {
   values: NewTaskValues
@@ -45,8 +46,8 @@ export interface NewTaskDetailsProps {
   project: NewTaskProject
   projects: NewTaskProject[]
   onProject: (id: string) => void
-  /** Its parent was settled where the form was opened: neither it nor a milestone is asked. */
-  parentSettled?: boolean
+  /** Its parent or its milestone was settled where the form was opened: neither is asked. */
+  settled?: 'parent' | 'milestone'
   /** Whether the person sees the project's work: its agent, model, start time and workspace are offered only then. */
   seesWork?: boolean
   /** The sprints a task can be planned into: the current one and those planned ahead. */
@@ -67,7 +68,10 @@ export interface NewTaskDetailsProps {
  * it goes at the bottom of the project's order. A sprint chosen moves a Backlog task to To do once it is made (N1). Someone who doesn't see the project's work is
  * offered its plan alone (tasks.md T11).
  */
-export function NewTaskDetails({ values: v, onChange, types, agents, project, projects, onProject, parentSettled = false, seesWork = true, sprints, fields, renderModel, personName, renderWorkspace }: NewTaskDetailsProps) {
+export function NewTaskDetails({ values: v, onChange, types, agents, project, projects, onProject, settled, seesWork = true, sprints, fields, renderModel, personName, renderWorkspace }: NewTaskDetailsProps) {
+  // What is chosen is on this project's side, so only those on it may take its place.
+  const here = projects.find(p => p.id === project.id) ?? project
+  const places = projects.filter(p => (!v.milestone && !v.parent) || sameSide(p, here))
   const open = types.filter(t => !t.archivedAt)
   const type = types.find(t => t.id === v.typeId)
   const statuses = columnChoices(type, null)
@@ -85,8 +89,8 @@ export function NewTaskDetails({ values: v, onChange, types, agents, project, pr
       <Group title="Plan">
         <TaskFact label="Project">
           <NativeSelect size="sm" aria-label="Project" value={project.id} onChange={e => onProject(e.target.value)}>
-            {!projects.some(p => p.id === project.id) && <option value={project.id}>{project.name}</option>}
-            {projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+            {!places.some(p => p.id === project.id) && <option value={project.id}>{project.name}</option>}
+            {places.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
           </NativeSelect>
         </TaskFact>
         <TaskFact label="Type">
@@ -107,7 +111,7 @@ export function NewTaskDetails({ values: v, onChange, types, agents, project, pr
             {sprints.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
           </NativeSelect>
         </TaskFact>
-        {!parentSettled && (
+        {!settled && (
           <>
             <TaskFact label="Parent">
               <TaskPicker

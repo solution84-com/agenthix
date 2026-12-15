@@ -57,7 +57,7 @@ const input = z.object({
   description: description!,
   assignedAgentId: assignedAgentId!,
   workspaceId: z.preprocess(v => v ?? null, z.string().nullable()).describe(
-    'A code workspace\'s workspaceId for work that changes its code, or null for the project\'s files',
+    'A code workspace\'s workspaceId for work that changes its code, or null to work in the task\'s own folder',
   ),
   when: z.string().describe(WHEN_DESCRIPTION),
   timezone: z.string().optional().describe('IANA timezone an offset-less `when` is read in; omit for the person\'s own'),

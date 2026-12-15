@@ -1,11 +1,12 @@
 import type { ProjectRole } from '@agenthix/core'
 import { useQuery, getProjects, getMyPersonalProject } from 'wasp/client/operations'
 import { taskRights } from '../../shared/hooks/useTaskRights'
+import { sameSide } from '../newTask/privateTasks'
 import { MENU_ITEM, MenuHeading, PlaceAvatar, PopSheet } from '@agenthix/ui/primitives'
 
-type Listed = { id: string; key: string; name: string; isMember: boolean; myRole: ProjectRole | null; personalOwnerId: string | null; closedAt?: string | Date | null }
+type Listed = { id: string; key: string; name: string; isMember: boolean; myRole: ProjectRole | null; personalOwnerId: string | null; personalSpace?: boolean; closedAt?: string | Date | null }
 
-export type NewTaskPlace = { key: string; name: string; id: string }
+export type NewTaskPlace = { key: string; name: string; id: string; /** The person's alone. */ own?: boolean }
 
 /**
  * The places a person may make a task in, as read: the open projects they plan in, then their own space; and, for a read
@@ -26,7 +27,7 @@ export function useNewTaskPlacesRead(): {
   const projectsFailed = !!projects.error && projects.data === undefined
   // Until the projects have answered (through their quiet retries), Your space alone would read as the whole list.
   const projectsRead = projects.data !== undefined
-  const places = !projectsRead ? [] : space.data ? [...working, { id: space.data.id, key: space.data.key, name: 'Your space' }] : working
+  const places = !projectsRead ? [] : space.data ? [...working, { id: space.data.id, key: space.data.key, name: 'Your space', own: true }] : working
   const spaceFailed = !!space.error && space.data === undefined
   if (!projectsFailed && !spaceFailed) return { places, failed: null }
   const what = projectsFailed && spaceFailed ? 'The places for a new task' : projectsFailed ? 'Your projects' : 'Your space'
@@ -40,6 +41,16 @@ export function useNewTaskPlacesRead(): {
 /** The places a person may make a task in: the open projects they plan in, then their own space. */
 export function useNewTaskPlaces(): NewTaskPlace[] {
   return useNewTaskPlacesRead().places
+}
+
+/** Those a task for a milestone, or under a task, of this project may be made in (`privateTasks.ts`): the projects they plan in that others read, or, where that is the person's own, their own. */
+export function usePlacesFor(forProjectId: string | undefined): NewTaskPlace[] {
+  const { data } = useQuery(getProjects)
+  const all = ((Array.isArray(data) ? data : []) as Listed[]).map(p => ({ ...p, own: !!p.personalOwnerId }))
+  return all
+    .filter(p => !taskRights(p).whyNotPlan && forProjectId !== undefined && sameSide(p, { own: all.find(x => x.id === forProjectId)?.own }))
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .map(p => ({ id: p.id, key: p.key, name: p.personalSpace ? 'Your space' : p.name, own: p.own }))
 }
 
 /**

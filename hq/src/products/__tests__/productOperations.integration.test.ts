@@ -5,7 +5,7 @@ import path from 'node:path'
 import { prisma } from '../../test/db'
 import { createUser, createUserWithRole, createProduct as seedProduct, createProgram as seedProgram, createProject } from '../../test/factories'
 
-// Products and programmes are the org's structure and the org admin's (spec
+// Products and programs are the org's structure and the org admin's (spec
 // §6.4): every write sits at ADMIN, matching the MCP twins' floors in
 // rolePolicy.ts (@SC-310). Against the real test DB.
 
@@ -172,7 +172,7 @@ describe('Program CRUD @SC-103', () => {
 
     expect(program.id).not.toBe('chosen-by-caller')
     expect((await prisma.project.findUnique({ where: { id: project.id } }))?.programId).toBeNull()
-    // A programme groups projects and owns nothing (ADR-0061): no files home.
+    // A program groups projects and owns nothing (ADR-0061): no files home.
     await expect(fs.readdir(path.join(root, 'programs'))).rejects.toMatchObject({ code: 'ENOENT' })
   })
 
@@ -190,7 +190,7 @@ describe('Program CRUD @SC-103', () => {
     expect((await prisma.project.findUnique({ where: { id: project.id } }))?.programId).toBe(program.id)
   })
 
-  it('deleteProgram unlinks its projects, keeps them, and deletes the programme', async () => {
+  it('deleteProgram unlinks its projects, keeps them, and deletes the program', async () => {
     const admin = await createUserWithRole('ADMIN')
     const program = await seedProgram()
     const project = await createProject({ programId: program.id })
@@ -202,7 +202,7 @@ describe('Program CRUD @SC-103', () => {
   })
 })
 
-describe('reading products and programmes @SC-104', () => {
+describe('reading products and programs @SC-104', () => {
   it('every query refuses a caller who is not signed in with 401', async () => {
     // F-013b: a 401, not a bare Error, which Wasp surfaces as a 500.
     const noUser = { user: undefined } as any
@@ -214,7 +214,7 @@ describe('reading products and programmes @SC-104', () => {
     await expect(getProgramBySlug({ slug: 'phase-2' }, noUser)).rejects.toMatchObject({ statusCode: 401 })
   })
 
-  it('a product and a programme are found by slug, and an unknown slug is not found', async () => {
+  it('a product and a program are found by slug, and an unknown slug is not found', async () => {
     const reader = await createUser()
     const product = await seedProduct({ slug: 'acme' })
     const program = await seedProgram({ slug: 'phase-2' })
@@ -225,7 +225,7 @@ describe('reading products and programmes @SC-104', () => {
     await expect(getProgramBySlug({ slug: 'nope' }, as(reader.id))).rejects.toThrow(/not found/)
   })
 
-  it('lists products and programmes by name', async () => {
+  it('lists products and programs by name', async () => {
     const reader = await createUser()
     await seedProduct({ name: 'Zeta' })
     await seedProduct({ name: 'Alpha' })

@@ -2,7 +2,7 @@
  * SR2 and SR4 over every list, card, count and search that names projects (spaces spec S13, S2, S9b), against the
  * real test database. Each query in `spacesProofEntries.ts` is asked by a space admin, a space member, a guest in one
  * project, someone in nothing there and an org admin outside the space; then a private project none of them is in
- * is added, with work and on every shared agent, team, product, programme, site and billing profile; then each is
+ * is added, with work and on every shared agent, team, product, program, site and billing profile; then each is
  * asked again. The answers must be the same: the project is neither named nor counted. An org admin's may differ
  * only in S9b's facts, where they read them. The project's own member asks too, and must see a change, so an entry
  * that answers nothing to anyone proves nothing and is named.

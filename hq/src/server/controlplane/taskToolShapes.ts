@@ -63,7 +63,7 @@ export type ToolMilestone = { milestoneId?: string; key?: string; name: string; 
 export function toolMilestone(milestone: TaskMilestonePointer | null, taskKey: string, ctx: CallerContext): ToolMilestone | null {
   const shown = toolParent(milestone, taskKey, ctx)
   if (!milestone || !shown || 'inAnotherProject' in shown) return null
-  return { ...(shown.key ? { milestoneId: milestone.id, key: shown.key } : {}), name: shown.title, date: shown.due, released: milestone.releasedAt !== null }
+  return { ...(shown.key ? { milestoneId: milestone.id, key: shown.key } : {}), name: shown.title, date: shown.due, released: milestone.released }
 }
 
 /** Rows as their reader is answered them: to one who doesn't see the project's work, nothing of what its agent is doing. */
@@ -99,9 +99,9 @@ export async function taskIdOf(words: string, ctx: CallerContext): Promise<strin
  * The parent a tool names, checked to be one the caller reaches: a run in a project, or a connection limited to some,
  * puts nothing under a task elsewhere. One they can't open is refused as a key that names no task.
  */
-export async function parentIdOf(words: string | null | undefined, ctx: CallerContext, taskId?: string): Promise<CheckedParentId | null | undefined> {
+export async function parentIdOf(words: string | null | undefined, ctx: CallerContext, what: { taskIds: readonly string[] } | { projectId: string }): Promise<CheckedParentId | null | undefined> {
   if (words === undefined || words === null) return words
-  return (await reached(words, ctx, (id, opens) => checkedParent(id, opens, taskId)))!
+  return (await reached(words, ctx, (id, opens) => checkedParent(id, opens, what)))!
 }
 
 /** A parent a tool looks under, checked to be one the caller reaches: nothing is put there. */

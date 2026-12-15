@@ -5,16 +5,15 @@ import { NewTaskIn, type MadeTask } from '../../../newTask/NewTaskIn'
 import type { NewTaskProject } from '../../../newTask/NewTaskDetails'
 import type { NewTaskDefaults } from '../../../newTask/newTaskState'
 import { useAskFirst } from '../useAskFirst'
-
-/** The task a subtask is made under. */
-export interface ParentTask { id: string; key: string; title: string; type: { name: string; kind: string } | null; project: NewTaskProject }
+import type { AddTo } from './addTo'
 
 /**
- * New task's own form in a dialog, its parent settled, so the person stays on the task (tasks.md T9). Closed with
+ * New task's own form in a dialog, its parent or its milestone settled where it has one, so the person stays on the page (tasks.md T9). Closed with
  * something written in it, it asks first.
  */
-export function CreateSubtask({ parent, project, start, onMade, onClose }: {
-  parent: ParentTask
+export function CreateSubtask({ to, project, start, onMade, onClose }: {
+  /** The task it is made under, or the milestone it is due for. */
+  to: AddTo
   /** The project it starts in. */
   project: NewTaskProject
   start: Omit<NewTaskDefaults, 'parent'>
@@ -23,14 +22,17 @@ export function CreateSubtask({ parent, project, start, onMade, onClose }: {
 }) {
   const [state, setState] = useState<NewTaskFormState>({ busy: false, written: false })
   const { ask, dialog } = useAskFirst()
-  const [defaults] = useState<NewTaskDefaults>(() => ({ ...start, parent: { id: parent.id, key: parent.key, title: parent.title, projectId: parent.project.id } }))
+  const [defaults] = useState<NewTaskDefaults>(() => ({
+    ...start,
+    ...(to.kind === 'parent' ? { parent: { id: to.task.id, key: to.task.key, title: to.task.title, projectId: to.task.project.id } } : to.kind === 'milestone' ? { milestone: { id: to.milestone.id, name: to.milestone.name, projectId: to.milestone.project.id } } : {}),
+  }))
   const leave = () => {
     if (!state.written) onClose()
     else ask({ title: 'Leave without creating it?', description: 'What you wrote here is lost.', confirmLabel: 'Leave', onConfirm: onClose })
   }
   return (
     <Modal
-      open onClose={leave} title={`Create a subtask of ${parent.key}`} maxWidth="max-w-4xl" closeLabel="Close" bounded fullScreenBelow="sm"
+      open onClose={leave} title={to.kind === 'parent' ? `Create a subtask of ${to.task.key}` : to.kind === 'milestone' ? `Create a task for ${to.milestone.name}` : `Create ${start.type?.kind === 'INITIATIVE' ? 'an initiative' : 'an epic'}`} maxWidth="max-w-4xl" closeLabel="Close" bounded fullScreenBelow="sm"
       footer={
         <div className="flex justify-end gap-2">
           <Button variant="secondary" onClick={leave}>Cancel</Button>
@@ -38,7 +40,7 @@ export function CreateSubtask({ parent, project, start, onMade, onClose }: {
         </div>
       }
     >
-      <div className="-m-6"><NewTaskIn project={project} defaults={defaults} parentSettled onMade={onMade} onCreated={onClose} onCancel={leave} onState={setState} /></div>
+      <div className="-m-6"><NewTaskIn project={project} defaults={defaults} settled={to.kind === 'none' ? undefined : to.kind} inDialog onMade={onMade} onCreated={onClose} onCancel={leave} onState={setState} /></div>
       {dialog}
     </Modal>
   )

@@ -31,11 +31,16 @@ export const OTHER_CALLS: Record<string, Array<(w: ProjectWorld) => Record<strin
     () => ({ executionState: 'FAILED' }),
   ],
   getBoardView: [() => ({ boardId: undefined, kind: 'EXECUTION' }), () => ({ boardId: undefined, kind: 'STATE' }), () => ({ kind: 'EXECUTION' })],
-  getTimeline: [() => ({ from: '2027-02-20', to: '2027-03-20' })],
   getTasks: [() => ({ includeArchived: true }), () => ({ state: 'TODO' }), () => ({ state: undefined })],
   getTaskByKey: [() => ({ taskKey: 'WORLD-2' })],
-  findTasks: [() => ({ as: 'subtask', text: undefined }), () => ({ as: 'blocker', text: 'WORLD-' })],
+  findTasks: [() => ({ as: 'subtask', text: undefined }), () => ({ as: 'blocker', text: 'WORLD-' }), () => ({ as: 'due', text: undefined }), () => ({ as: 'due', text: 'FARAWY-' })],
   getTask: [w => ({ taskId: w.other.id })],
+  getRoadmap: [
+    ...[{ groupBy: 'date' }, { flow: true }, { attention: ['blocked'], flow: true }, { attention: ['risk', 'blocked'] }, { statuses: ['TODO:To do', 'BACKLOG:Backlog'] }, { priorities: ['HIGH', 'LOW'] }, { from: ['unseen'] }, { from: ['FARAWY'] }, { from: ['space:far-space', 'yours'] }, { noMilestone: false }, { dates: true }, { dates: true, groupBy: 'date' }].map(more => () => ({ projectId: undefined, ...more })), () => ({ dates: true }),
+    w => ({ agentIds: [w.agent.id] }), w => ({ projectId: undefined, agentIds: [w.agent.id, 'nobody'], flow: true }), () => ({ flow: true }),
+  ],
+  getTimelineRows: [w => ({ taskId: undefined, milestone: w.milestone.id }), ...[{}, { projectId: undefined }, { projectId: undefined, from: ['FARAWY'] }, { projectId: undefined, from: ['space:far-space'] }].map(more => () => ({ taskId: undefined, none: true, ...more })), w => ({ taskId: w.other.id })],
+  getReleasedMilestones: [() => ({ projectId: undefined, dates: true }), () => ({ projectId: undefined, flow: true }), () => ({ projectId: undefined, from: ['space:far-space'] }), w => ({ agentIds: [w.agent.id] })],
   findInPlace: [() => ({ kind: 'BOARD', text: 'Exec' }), () => ({ kind: 'TASK' }), () => ({ kind: 'ROUTINE' }), () => ({ kind: 'WORKROOM', text: 'W' })],
   pinItem: [w => ({ kind: 'BOARD', itemId: `${w.project.id}:execution` }), w => ({ kind: 'ROUTINE', itemId: w.routine.id })],
 }

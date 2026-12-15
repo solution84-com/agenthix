@@ -11,7 +11,8 @@ import { settingsTabHref } from '../SettingsTabs'
 import { SettingsFormFrame } from './SettingsFormFrame'
 import { TypeNameField } from './TypeNameField'
 import { ColumnLanes } from './ColumnLanes'
-import { VIEWER_CANNOT_CHANGE_TYPES, typeSubline, tasksWords } from './typeRules'
+import { typeSubline, tasksWords } from './typeRules'
+import { PageRoleLine } from '../../../components/RoleLine'
 
 /**
  * A task type's statuses, at `/projects/:key/settings/types/:typeId` (spec D10): its name, saved with Save, and
@@ -37,9 +38,9 @@ export function TypeColumnsPage() {
 
   const back = () => navigate(settingsTabHref(key, 'types'))
   const changed = !!type && name.trim() !== type.name
-  const why = !mayChange ? VIEWER_CANNOT_CHANGE_TYPES : name.trim() === '' ? 'Give the type a name' : !changed ? 'Nothing has changed' : undefined
+  const why = name.trim() === '' ? 'Give the type a name' : !changed ? 'Nothing has changed' : undefined
   const onSave = () => {
-    if (!type || why) return
+    if (!type || why || !mayChange) return
     save({ typeId: type.id, name: name.trim() }).then(back, err => attention.show({ title: `${type.name} was not saved`, text: refusalText(err), retry: onSave }))
   }
   const under = type ? [typeSubline(type, use), tasksWords(use?.tasks ?? 0)].join(' · ') : undefined
@@ -47,13 +48,15 @@ export function TypeColumnsPage() {
   return (
     <SettingsFormFrame
       projectKey={key} place={place} projectName={project?.name} title={type?.name ?? 'Task type'} under={under}
-      onCancel={back} submit={{ label: 'Save', onClick: onSave, disabled: !!why, why }}
+      // Who may not change it reads it, with no Save; the line says why once (tasks.md T5b).
+      onCancel={back} submit={mayChange ? { label: 'Save', onClick: onSave, disabled: !!why, why } : null}
     >
+      {projectId && <PageRoleLine projectId={projectId} when={!mayChange} framed={false} className="pb-4" />}
       {read.failedWithoutData ? read.nudge : !types ? <p className="text-small text-text-muted">Loading…</p> : !type ? (
         <Nudge place="content" title="This project has no such task type.">It may have been deleted.</Nudge>
       ) : (
         <div className="space-y-4">
-          <TypeNameField name={name} onName={setName} disabled={!mayChange} />
+          {mayChange && <TypeNameField name={name} onName={setName} />}
           <div className="border-t border-border-subtle pt-4">
             <p className="mb-3 text-small text-text-secondary"><span className="max-lg:hidden">Statuses, in the order of its board’s columns</span><span className="lg:hidden">Statuses, in board order</span></p>
             <ColumnLanes type={type} held={use?.columns ?? {}} projectKey={key} mayChange={mayChange} onChanged={() => { void refetch(); void refetchUse() }} />

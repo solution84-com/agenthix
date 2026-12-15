@@ -29,7 +29,7 @@ export const addSubtasks = async ({ taskId, subtaskIds }: AddSubtasksArgs, conte
   if (subtaskIds.length > SUBTASKS_AT_ONCE) throw new HttpError(400, `At most ${SUBTASKS_AT_ONCE} tasks at once. ${NOTHING_CHANGED}`)
   const ids = [...new Set(subtaskIds)]
   for (const id of ids) await requireMayPlanTask(id, me, 'Adding this as a subtask')
-  const parentId = await checkedParent(taskId, projectId => seesTasks(projectId, me))
+  const parentId = await checkedParent(taskId, projectId => seesTasks(projectId, me), { taskIds: ids })
   return { added: await setParent(ids, parentId!, personActor(me)) }
 }
 

@@ -5,7 +5,7 @@ import { WORDS, type Group, type GroupKind } from './groupKinds'
 import { ShowAttention } from '@agenthix/ui/attention'
 import { pressFailureWords } from '../../shared/failureWords'
 
-/** A product or programme made, or its name, description (a programme's goal) and status changed. Organisation admins only; the server refuses anyone else. */
+/** A product or program made, or its name, description (a program's goal) and status changed. Organisation admins only; the server refuses anyone else. */
 export function GroupDialog({ kind, open, group, onClose, onSaved }: {
   kind: GroupKind
   open: boolean

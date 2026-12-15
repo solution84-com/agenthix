@@ -5,7 +5,7 @@ import { copyText, COPY_FAILED_WORDS } from '@agenthix/ui/primitives'
 import { OverflowMenu } from '@agenthix/ui/tasks'
 import type { Attention } from '../../shared/components/AttentionDialog'
 import type { PhoneAction } from '../../shared/layouts/phoneActions'
-import { pressFailureWords } from '../../shared/failureWords'
+import { pressFailureAnd, tryAgain } from '../../shared/failureWords'
 import type { TaskRights } from '../../shared/hooks/useTaskRights'
 import type { useTaskDetail } from '../hooks/useTaskDetail'
 import { lostAccessRunNotice } from '../pages/taskHeldNotice'
@@ -73,7 +73,7 @@ export function useTaskPageActions({ task, taskKey, detail, place, rights, seesW
       onGone()
     } catch (e) {
       setDeleting('asked')
-      show({ title: `${taskKey} wasn’t deleted`, text: `${pressFailureWords(e, 'That did not work.')} Nothing was changed.`, retry: () => void remove() })
+      show({ title: `${taskKey} wasn’t deleted`, text: pressFailureAnd(e, 'That did not work.'), ...tryAgain(e, () => void remove()) })
     }
   }
   const archive = () => change('The task', async () => { setDeleting(null); await archiveFn({ taskId: task.id }); onGone() })
@@ -91,13 +91,13 @@ export function useTaskPageActions({ task, taskKey, detail, place, rights, seesW
   )
   const button = headerButton(words, task)
   const actions: TaskPageActionsInput = {
-    // A run that lost its access is not run again from here: Now says why.
-    button: !seesWork || (lostAccessRunNotice(task) && button !== 'stop') ? null : button,
-    refusal: rights.whyNotWork ?? (task.assignedAgentId ? undefined : ASSIGN_AN_AGENT_FIRST),
-    stopRefusal: rights.whyNotWork,
+    // A run that lost its access is not run again from here: Now says why. Where they may not work, as in a closed
+    // project, nothing to run, stop or talk about is offered: the line at the top of the details says why (tasks.md T5b).
+    button: !seesWork || rights.whyNotWork || (lostAccessRunNotice(task) && button !== 'stop') ? null : button,
+    refusal: task.assignedAgentId ? undefined : ASSIGN_AN_AGENT_FIRST,
     busy: detail.actionBusy,
     requestShown,
-    talk: talk ? { label: TALK_ABOUT_TASK, open: talk.open, refusal: talk.refusal ?? undefined } : null,
+    talk: talk && !rights.whyNotWork ? { label: TALK_ABOUT_TASK, open: talk.open, refusal: talk.refusal ?? undefined } : null,
     steer: steer.open ? { button: steer.button, open: steer.open, boxOpen: steer.boxOpen } : null,
     menu,
     on: { runNow: start, runAt: () => setRunAtOpen(true), stop: () => void detail.handleStopTask(), review: onReview },
@@ -106,7 +106,7 @@ export function useTaskPageActions({ task, taskKey, detail, place, rights, seesW
     panel: (
       <div className="flex items-center justify-end gap-2">
         {taskPrimary(actions)}
-        {seesWork && <TaskThreadSection taskId={task.id} taskKey={taskKey} />}
+        {seesWork && !rights.whyNotWork && <TaskThreadSection taskId={task.id} taskKey={taskKey} />}
         <OverflowMenu items={menu} />
       </div>
     ),

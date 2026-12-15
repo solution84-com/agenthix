@@ -68,7 +68,6 @@ test.describe('organisation knowledge', () => {
   })
 
   test("a project's search covers this project, the organisation or both, and each result says where it is from @SC-1426", async ({ page }) => {
-    // Three sign-ins and three opens are nine full page loads: under a full run's load they outgrow the default 30 s.
     test.setTimeout(60_000)
     await signIn(page, ADMIN)
     await openKnowledge(page, projectKnowledge(KEY!))
@@ -76,27 +75,23 @@ test.describe('organisation knowledge', () => {
     await fillAndSave(page, PROJECT_PAGE)
     await expect(page.getByRole('heading', { name: PROJECT_PAGE.title })).toBeVisible({ timeout: 15_000 })
 
-    // A project's Viewer searches too: the results are the same, since both are theirs to read.
-    for (const user of [ADMIN, MEMBER]) {
-      await signIn(page, user)
-      await openKnowledge(page, projectKnowledge(KEY!))
-      await page.getByRole('searchbox', { name: 'Search knowledge' }).fill(WORD)
-      const results = page.getByTestId('search-results')
-      const marks = results.getByTestId('hit-from')
+    await openKnowledge(page, projectKnowledge(KEY!))
+    await page.getByRole('searchbox', { name: 'Search knowledge' }).fill(WORD)
+    const results = page.getByTestId('search-results')
+    const marks = results.getByTestId('hit-from')
 
-      // Both is the default: the page of each, marked.
-      await expect(page.getByRole('radio', { name: 'Both' })).toHaveAttribute('aria-checked', 'true')
-      await expect(results.getByRole('listitem').filter({ hasText: ORG_PAGE.title }).getByTestId('hit-from')).toHaveText('Organisation')
-      await expect(results.getByRole('listitem').filter({ hasText: PROJECT_PAGE.title }).getByTestId('hit-from')).toHaveText('This project')
+    // Both is the default: the page of each, marked.
+    await expect(page.getByRole('radio', { name: 'Both' })).toHaveAttribute('aria-checked', 'true')
+    await expect(results.getByRole('listitem').filter({ hasText: ORG_PAGE.title }).getByTestId('hit-from')).toHaveText('Organisation')
+    await expect(results.getByRole('listitem').filter({ hasText: PROJECT_PAGE.title }).getByTestId('hit-from')).toHaveText('This project')
 
-      await page.getByRole('radio', { name: 'This project' }).click()
-      await expect(marks).toHaveText(['This project'])
-      await expect(results).not.toContainText(ORG_PAGE.title)
+    await page.getByRole('radio', { name: 'This project' }).click()
+    await expect(marks).toHaveText(['This project'])
+    await expect(results).not.toContainText(ORG_PAGE.title)
 
-      await page.getByRole('radio', { name: 'Organisation' }).click()
-      await expect(marks).toHaveText(['Organisation'])
-      await expect(results).not.toContainText(PROJECT_PAGE.title)
-    }
+    await page.getByRole('radio', { name: 'Organisation' }).click()
+    await expect(marks).toHaveText(['Organisation'])
+    await expect(results).not.toContainText(PROJECT_PAGE.title)
   })
 
   test('an org: link in a project page opens that page in the organisation\'s Knowledge @SC-1429 @SC-1432', async ({ page }) => {

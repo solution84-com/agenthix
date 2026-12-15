@@ -40,4 +40,21 @@ describe('MarkdownBox, the one Markdown editor', () => {
     fireEvent.click(screen.getByText('preview:**Check** the links'))
     expect(screen.getByRole('textbox', { name: 'Instructions' })).toBeTruthy()
   })
+
+  it('compact is two lines with no Write, Preview or toolbar, and the same box once turned off', () => {
+    const { rerender } = render(<MarkdownBox value="" onChange={() => {}} renderPreview={t => <p>{t}</p>} label="Reply" compact />)
+    const box = screen.getByRole('textbox', { name: 'Reply' }) as HTMLTextAreaElement
+    expect(box.rows).toBe(2)
+    expect(screen.queryByRole('tab', { name: 'Preview' })).toBeNull()
+    expect(screen.queryByRole('toolbar', { name: 'Formatting' })).toBeNull()
+    rerender(<MarkdownBox value="" onChange={() => {}} renderPreview={t => <p>{t}</p>} label="Reply" />)
+    expect(screen.getByRole('textbox', { name: 'Reply' })).toBe(box)
+    expect(screen.getByRole('tab', { name: 'Preview' })).toBeTruthy()
+    expect(screen.getByRole('toolbar', { name: 'Formatting' })).toBeTruthy()
+  })
+
+  it('a box without compact is as it was: three lines, Write and Preview, the toolbar', () => {
+    render(<Harness />)
+    expect((screen.getByRole('textbox', { name: 'Description' }) as HTMLTextAreaElement).rows).toBe(3)
+  })
 })

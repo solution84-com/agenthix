@@ -2,19 +2,6 @@ import type { ReactNode } from 'react'
 import { PanelHeaderContent, ViewHeaderRow } from '../primitives/ViewHeaderSlot'
 import { BUTTON_PRIMARY, BUTTON_SECONDARY } from '../primitives/buttonStyles'
 
-const DOT: Record<string, string> = { HIGH: 'bg-danger', MEDIUM: 'bg-warning', LOW: 'bg-success' }
-
-export function PriorityDot({ priority, className = '' }: { priority: string; className?: string }) {
-  return (
-    <span
-      role="img"
-      aria-label={`${priority.toLowerCase()} priority`}
-      title={`${priority.charAt(0)}${priority.slice(1).toLowerCase()} priority`}
-      className={`inline-block h-2 w-2 shrink-0 rounded-full ${DOT[priority] ?? 'bg-text-muted'} ${className}`}
-    />
-  )
-}
-
 export const TASK_BUTTON = `inline-flex items-center gap-1.5 rounded-lg px-3 py-1 text-small font-medium ${BUTTON_SECONDARY}`
 
 export const TASK_BUTTON_PRIMARY = `inline-flex items-center gap-1.5 rounded-lg px-3 py-1 text-small font-medium ${BUTTON_PRIMARY}`

@@ -8,6 +8,7 @@ import { NowOrAsks } from './agentAsks/NowOrAsks'
 import { TaskAgentAsks } from './agentAsks/TaskAgentAsks'
 import { waitsForAnswer } from './agentAsks/agentAskWords'
 import type { TaskChange } from './TaskFactsPanel'
+import { TaskLostAccess } from './TaskLostAccess'
 import { TaskNow } from './TaskNow'
 import { TaskResultMarkdown } from './TaskResultMarkdown'
 import { TaskReworded } from './TaskReworded'
@@ -48,12 +49,11 @@ export function TaskNowSection({ task, projectKey, detail, words, latest, runs, 
       {reworded && <TaskReworded taskId={task.id} reworded={reworded} held={held} readOnly={readOnly} change={change} />}
       <NowOrAsks
         task={task}
-        now={held ? null : (
+        now={held ? null : lostAccessRunNotice(task) ? <TaskLostAccess taskId={task.id} onChanged={onSettled} /> : (
           <TaskNow
             kind={nowKind(words, task, latest)} words={words} latest={latest} result={task.result}
-            agentName={agentName ?? null} now={now} readOnly={readOnly} busy={detail.actionBusy} startedBy={people.startedBy}
+            agentName={agentName ?? null} scheduledAt={task.scheduleAt} now={now} readOnly={readOnly} busy={detail.actionBusy} startedBy={people.startedBy}
             waitText={heldTaskNotice(task) ?? runWaitText(task.runWait)}
-            noRetryReason={lostAccessRunNotice(task)}
             approval={
               <TaskWaiting
                 session={session ? { id: session.id, agentName: agentName ?? 'Agent', runCount: runCountOf(runs) } : null}

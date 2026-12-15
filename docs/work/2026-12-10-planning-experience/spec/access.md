@@ -31,7 +31,8 @@ for the work alike, and a Viewer passes. This unit splits it.
   `sites/scheduled/`. Each asks the shared check instead. A repository test lists the files that may read `projectMember`
   directly (the membership and people modules) and fails on any other.
 - **A3. The same answer as missing.** A task, milestone or key the person can't open answers "not found", in the same words as
-  one that does not exist.
+  one that does not exist. A milestone out of sight (A14) has an address that says nothing of its project; its key still answers "not
+  found".
 - **A4. Every route.** The browser's operations, the agent's tools and a person's own connection ask the same checks (adr-0101).
   A tool says whether it needs `see tasks`, `plan`, `read the work` or `work`; one that says nothing needs `work`.
   `update_task` checks each field: the agent, model, start time and workspace need `work`; who it is for stays an admin's
@@ -102,15 +103,22 @@ Steering each other's work that way is expected inside one organisation. Startin
 
 | What it is | What shows |
 |---|---|
-| The parent, the milestone | Name and date only: no key, no link, no project |
+| The parent | Name and date only: no key, no link, no project |
+| A task they see, under one they can't | No row under what is above it, only its place in the number; its days still count in the lighter bar above (roadmap.md RD19c), since they see that task |
+| A milestone a task they see is due for | Name, date, whether it is released, how many tasks are in it, how many are done and how many are at risk; a page with those and the tasks they see (RD10a). No key, project, description or activity |
 | Subtasks, what is in a milestone | Their number: "7 in projects you can't see", and whether each is done, in the total; no other status |
-| A blocker | "1 in a project you can't see" |
+| A blocker, or what a task holds up | "1 in a project you can't see" |
 | At risk because of one | "A subtask you can't see is due after Spring sale 2027" |
 | Activity about one | The plain words ("changed its parent"), or no line. An agent that did it is "An agent" |
 
 - **A15. Your own side.** A person who plans a task's project may put it under any task, on any milestone, and behind any
   blocker they can open. It changes their task. They need no role beyond Viewer on the other side. A closed project takes
   nothing new from outside, on its milestones or under its tasks; what is there stays, and may be taken off.
+  A private task, in Your space or another project of one person's alone, can't be due for a milestone, or go under a task, of anyone
+  else's: it would count in everyone's total, and nobody could see it. Nor does a shared task go on a private milestone or under a
+  private task: its people would see the name. Neither is offered. One there already may stay. A blocker may be on either side, since only a number is said of it.
+  Whoever put a task of their own on a milestone goes on being told what A14 says of it while the task is there, though they no longer
+  see its project; who plans the milestone can take it off.
 - **A16. Either side takes it off:** who plans the task's project, or who plans the parent's or the milestone's. Nothing is
   deleted, and both sides' Activity says who did it. What they can't see they can still take off: the number out of sight opens
   who added how many, with **Remove** for who plans there. It names the person and the count, never a task, its project

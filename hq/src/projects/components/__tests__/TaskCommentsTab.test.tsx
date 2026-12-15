@@ -55,7 +55,7 @@ beforeEach(() => {
 afterEach(cleanup)
 
 describe('the topics @SC-1935', () => {
-  it('are open ones first, the newest on top, then those resolved, each a line with who and how many replies', () => {
+  it('are open ones first, the latest activity on top, then those resolved, each a line with who and how many replies', () => {
     h.comments = [c('a', 1, 'Which supplier?\n\nTwo will do.', { resolvedAt: new Date() }), re('a1', 2, 'The second.', 'a'), c('b', 3, 'Keep it short.'), c('d', 4, 'When?'), c('m', 5, '__MANIFEST_APPROVAL__:{"runId":"r"}')]
     draw()
     expect(topics().map(t => t.textContent)).toEqual([expect.stringContaining('When?'), expect.stringContaining('Keep it short.'), expect.stringContaining('Which supplier?· Mia · 1 reply · Resolved')])
@@ -156,17 +156,15 @@ describe('writing', () => {
     expect(h.add).not.toHaveBeenCalled()
   })
 
-  it('is open to a Viewer, and greyed with why in a closed project', () => {
+  it('is open to a Viewer, and not there at all in a closed project, whose line says why @T5b @SC-2492', () => {
     h.comments = [c('a', 1, 'When?')]
     draw({ rights: role('VIEWER'), seesWork: false })
     expect((screen.getByRole('button', { name: 'Start a new topic' }) as HTMLButtonElement).disabled).toBe(false)
     cleanup()
     const closed = taskRights({ isMember: true, myRole: 'ADMIN', closedAt: new Date() })
     draw({ rights: closed })
-    for (const name of ['Start a new topic', 'Reply, or @ someone']) {
-      const box = screen.getByRole('button', { name }) as HTMLButtonElement
-      expect([box.disabled, box.title]).toEqual([true, closed.whyNotComment])
-    }
+    for (const name of ['Start a new topic', 'Reply, or @ someone']) expect(screen.queryByRole('button', { name })).toBeNull()
+    expect(screen.getByText('When?')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Resolve' })).toBeNull()
   })
 })
@@ -237,9 +235,114 @@ describe('what is done with one', () => {
     draw()
     menu(topics()[0])
     fireEvent.click(screen.getByRole('menuitem', { name: 'Make it a subtask' }))
-    expect(h.made).toMatchObject({ parent: { key: 'WEB-2' }, start: { title: 'Call the van', description: '**Call the van**\n\nBefore Friday.', type: { kind: 'TASK' } } })
+    expect(h.made).toMatchObject({ to: { kind: 'parent', task: { key: 'WEB-2' } }, start: { title: 'Call the van', description: '**Call the van**\n\nBefore Friday.', type: { kind: 'TASK' } } })
     menu(topics()[0])
     fireEvent.click(screen.getByRole('menuitem', { name: 'Copy link' }))
     expect(h.copy).toHaveBeenCalledWith(expect.stringContaining('/tasks/WEB-2?tab=comments&comment=a'))
+  })
+})
+
+describe('someone else’s change, while this person writes', () => {
+  const view = () => {
+    const drawn = draw()
+    return { read: (next: unknown[], over: Partial<Parameters<typeof TaskCommentsTab>[0]> = {}) => { h.comments = next; drawn.rerender(<TaskCommentsTab task={task()} rights={role('MEMBER')} {...over} />) } }
+  }
+  const replyBox = () => screen.getByRole('textbox', { name: 'Reply, or @ someone' }) as HTMLTextAreaElement
+
+  it('a topic resolved while a reply is typed stays open, where it was, with the box', () => {
+    h.comments = [c('a', 3, 'When?'), c('b', 1, 'Who?')]
+    const v = view()
+    const box = openReply(topics()[0])
+    type(box, 'Friday, I')
+    v.read([c('a', 3, 'When?', { resolvedAt: new Date() }), c('b', 1, 'Who?')])
+    expect(topics()[0].textContent).toContain('When?')
+    expect(replyBox()).toBe(box)
+    expect(box.value).toBe('Friday, I')
+    expect(within(topics()[0]).getByRole('status').textContent).toContain('This topic was resolved. A reply reopens it.')
+    fireEvent.click(within(topics()[0]).getByRole('button', { name: 'Cancel' }))
+    // Nothing moves while the page is read: it folds where it is, and goes after the open ones when the page is opened again.
+    expect(topics()[0].textContent).toContain('When?')
+    expect(within(topics()[0]).getByRole('button', { expanded: false })).toBeTruthy()
+    expect(topics()[1].textContent).toContain('Who?')
+  })
+
+  it('it stays though the box is only open, and folds where nobody writes', () => {
+    h.comments = [c('a', 3, 'When?')]
+    const v = view()
+    openReply(topics()[0])
+    v.read([c('a', 3, 'When?', { resolvedAt: new Date() })])
+    expect(replyBox()).toBeTruthy()
+    cleanup()
+    h.comments = [c('a', 3, 'When?')]
+    const other = view()
+    other.read([c('a', 3, 'When?', { resolvedAt: new Date() })])
+    expect(screen.queryByRole('button', { name: 'Reply, or @ someone' })).toBeNull()
+  })
+
+  it('an edit keeps its words when the topic is resolved, and when more replies arrive', () => {
+    const before = [c('a', 1, 'When?'), re('a1', 2, 'Friday.', 'a', mine), re('a2', 3, 'Ok.', 'a'), re('a3', 4, 'Fine.', 'a')]
+    h.comments = before
+    const v = view()
+    fireEvent.click(within(topics()[0]).getAllByRole('button', { name: 'This reply: more' })[0])
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Edit' }))
+    const box = screen.getByRole('textbox', { name: 'Edit comment' }) as HTMLTextAreaElement
+    type(box, 'Friday at ten.')
+    v.read([{ ...before[0], resolvedAt: new Date() }, ...before.slice(1), re('a4', 5, 'More.', 'a')])
+    expect(screen.getByRole('textbox', { name: 'Edit comment' })).toBe(box)
+    expect(box.value).toBe('Friday at ten.')
+  })
+
+  it('a topic removed under a reply leaves the box in its place, says so, and the words can start a new one', async () => {
+    h.comments = [c('a', 3, 'When?'), c('b', 1, 'Who?')]
+    const v = view()
+    const box = openReply(topics()[0])
+    type(box, 'Friday.')
+    v.read([c('a', 3, 'When?', { resolvedAt: new Date() }), c('b', 1, 'Who?')])
+    v.read([c('b', 1, 'Who?')])
+    expect(replyBox()).toBe(box)
+    expect(topics()[0].textContent).not.toContain('was resolved')
+    expect(topics()[0].textContent).toContain('This topic was removed')
+    expect(topics()[0].textContent).not.toContain('When?')
+    expect(box.value).toBe('Friday.')
+    fireEvent.click(within(topics()[0]).getByRole('button', { name: 'Start a new topic' }))
+    await waitFor(() => expect(h.add).toHaveBeenCalledWith({ taskId: `t${taskId}`, content: 'Friday.', mentions: [] }))
+    await waitFor(() => expect(topics()).toHaveLength(1))
+  })
+
+  it('its words are there too when it was removed while they looked at another tab', () => {
+    h.comments = [c('a', 3, 'When?')]
+    draw()
+    type(openReply(topics()[0]), 'Friday.')
+    cleanup()
+    h.comments = []
+    draw()
+    expect(screen.getByText(/This topic was removed/)).toBeTruthy()
+    expect(replyBox().value).toBe('Friday.')
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(screen.queryByText(/This topic was removed/)).toBeNull()
+  })
+
+  it('a reply removed under its edit leaves the edit in its place, to add as a new reply', async () => {
+    h.comments = [c('a', 1, 'When?'), re('a1', 2, 'Friday.', 'a', mine)]
+    const v = view()
+    fireEvent.click(screen.getByRole('button', { name: 'This reply: more' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Edit' }))
+    type(screen.getByRole('textbox', { name: 'Edit comment' }) as HTMLTextAreaElement, 'Friday at ten.')
+    v.read([c('a', 1, 'When?')])
+    expect(screen.getByText(/This reply was removed/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Add as a reply' }))
+    await waitFor(() => expect(h.add).toHaveBeenCalledWith({ taskId: `t${taskId}`, content: 'Friday at ten.', mentions: [], parentId: 'a' }))
+    await waitFor(() => expect(screen.queryByText(/This reply was removed/)).toBeNull())
+  })
+
+  it('the project closed under a comment leaves the box, with why', () => {
+    h.comments = []
+    const v = view()
+    fireEvent.click(screen.getByRole('button', { name: 'Start a new topic' }))
+    type(screen.getByRole('textbox', { name: 'Start a new topic' }) as HTMLTextAreaElement, 'And who?')
+    const closed = taskRights({ isMember: true, myRole: 'MEMBER', closedAt: new Date() })
+    v.read([], { rights: closed })
+    expect((screen.getByRole('textbox', { name: 'Start a new topic' }) as HTMLTextAreaElement).value).toBe('And who?')
+    expect(screen.getByText(new RegExp(closed.whyNotComment!.slice(0, 25)))).toBeTruthy()
   })
 })

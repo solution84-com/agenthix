@@ -89,7 +89,7 @@ describe('a project’s Tasks @SC-513', () => {
     expect(onlyEpics.rows.map(r => r.id)).toEqual([epic.id])
   })
 
-  it('gives a task its own due date alone, whatever its type: one due for a milestone has none of its own, and is never late for it', async () => {
+  it('gives a task its own due date alone, whatever its type: one due for a milestone has none of its own, and is never late for it @SC-2462', async () => {
     const { me, project } = await projectWithMember()
     const past = await prisma.milestone.create({ data: { number: 901, projectId: project.id, name: 'Launch', date: new Date('2026-11-01') } })
     const on = { onBehalfOfUserId: me.id, milestoneId: past.id }

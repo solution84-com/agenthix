@@ -1,7 +1,7 @@
 /**
  * What a task points to that may be in another project, its parent or its milestone, as one reader is shown it
  * (access.md A14): its name and date always, since they say what the work is for; its id and its key only where the
- * reader sees the tasks of the project it is in. Every list, page and tool that names a parent or a milestone asks here.
+ * reader sees the tasks of the project it is in. Of a milestone also whether it is released, and to nobody when. Every list, page and tool that names a parent or a milestone asks here.
  */
 import { prisma } from 'wasp/server'
 import type { TaskMilestonePointer, TaskPointer } from '@agenthix/core'
@@ -38,7 +38,7 @@ export async function milestonePointers(ids: Iterable<string | null>, readerId: 
   if (wanted.length === 0) return new Map()
   const rows = await prisma.milestone.findMany({ where: { id: { in: wanted } }, select: { ...PLACE, name: true, date: true, releasedAt: true } })
   const addressOf = await addresses(rows, readerId)
-  return new Map(rows.map(r => [r.id, { name: r.name, date: r.date, releasedAt: r.releasedAt, ...addressOf(r) }]))
+  return new Map(rows.map(r => [r.id, { name: r.name, date: r.date, released: r.releasedAt !== null, ...addressOf(r) }]))
 }
 
 /** Parents by their ids, as one reader is shown them. */

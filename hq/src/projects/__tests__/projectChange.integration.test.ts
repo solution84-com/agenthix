@@ -1,6 +1,6 @@
 /**
  * Changing and deleting a project, against the real test DB (SC-018, SC-304).
- * Filing a project under a product or programme is the org admin's; its own
+ * Filing a project under a product or program is the org admin's; its own
  * fields are its project admin's; only named fields are ever written. Deleting
  * one is the org admin's: its running work stops first, its rows go in one
  * transaction with the instruction to the sites that hold its homes, and its

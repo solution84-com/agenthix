@@ -66,7 +66,7 @@ export async function createTask(params: {
   priority?: string
   /** The model its runs name (`<providerId>/<model>`), already checked; null follows the default. */
   modelChoice?: string | null
-  /** The workspace its work is done in, already checked (branches/taskWorkspace.ts); null for the project's files. */
+  /** The workspace its work is done in, already checked (branches/taskWorkspace.ts); null for none: the task's own folder only. */
   workspaceId?: string | null
   /** Who the task is done on behalf of (adr-0089), and who made it. */
   origin: TaskOrigin
@@ -88,7 +88,7 @@ export async function createTask(params: {
     // second waits, and neither a number nor a rank is taken twice.
     const number = await nextPlaceNumber(tx, params.projectId)
     const rank = await rankAtEnd(tx, params.projectId)
-    if (params.milestoneId) await holdToJoin(tx, params.milestoneId)
+    if (params.milestoneId) await holdToJoin(tx, params.milestoneId, [params.projectId])
     const made = await tx.task.create({
       data: {
         ...rest,
@@ -123,7 +123,7 @@ export async function updateTask(params: {
   priority?: string
   labels?: string[]
   modelChoice?: string | null
-  /** The workspace its work is done in, already checked (branches/taskWorkspace.ts); null for the project's files. */
+  /** The workspace its work is done in, already checked (branches/taskWorkspace.ts); null for none: the task's own folder only. */
   workspaceId?: string | null
   /** System use only (a person's Stop, putting a run state back): agents and the person's edit never set it. */
   runState?: TaskRunState

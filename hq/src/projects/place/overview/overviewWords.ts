@@ -4,7 +4,8 @@
  */
 import { plainReason } from '@agenthix/ui/tasks'
 import type { PillTone } from '@agenthix/ui/primitives'
-import type { AttentionRow, OverviewMilestone } from '../../planning/overviewRead'
+import { heldForPersonWords } from '../../components/useTaskPerson'
+import type { AttentionRow } from '../../planning/overviewRead'
 
 const DAY = 86_400_000
 const some = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
@@ -40,17 +41,9 @@ export function sinceWords(at: string | Date, now: Date): string {
   return hours < 48 ? some(hours, 'hour') : some(Math.floor(hours / 24), 'day')
 }
 
-/** Whose it is, as a card says: "Ours", its project's name, or that it can't be seen (access.md A14). */
-export function whoseMilestone(m: Pick<OverviewMilestone, 'ours' | 'milestone'>): string {
-  return m.ours ? 'Ours' : m.milestone.project?.name ?? "In a project you can't see"
-}
-
 export function whenMilestone(date: string | null, today: string): string {
   return date ? `${dayWords(date, today)} · ${awayWords(date, today)}` : 'No date'
 }
-
-/** "of all of it" for the project's own; "of our part" for another's. */
-export const shareWords = (m: Pick<OverviewMilestone, 'whole'>) => (m.whole ? 'of all of it' : 'of our part')
 
 export type RowWords = { pill: string; tone: PillTone; why: string }
 
@@ -60,7 +53,6 @@ const agentOf = (row: { agent: { name: string } | null }) => row.agent?.name ?? 
 function waitingWhy(row: Extract<AttentionRow, { kind: 'waiting' }>): string {
   switch (row.ask) {
     case 'approval': return `${agentOf(row)} asks for ${row.forYou ? 'your' : 'an'} okay`
-    case 'access': return 'Whoever it was done for can no longer work here. Choose someone else'
     case 'limit': return row.why ? sentence(plainReason(row.why)) : `${agentOf(row)} stopped at its limit`
     case 'answer': return row.why ? sentence(plainReason(row.why)) : `${agentOf(row)} asked ${row.forYou ? 'you ' : ''}something`
   }
@@ -70,6 +62,7 @@ function waitingWhy(row: Extract<AttentionRow, { kind: 'waiting' }>): string {
 export function attentionWords(row: AttentionRow, now: Date): RowWords {
   switch (row.kind) {
     case 'waiting': return { pill: 'Waiting', tone: 'neutral', why: `${waitingWhy(row).replace(/\.$/, '')} · ${sinceWords(row.since, now)}` }
+    case 'lostAccess': return { pill: 'Waiting', tone: 'neutral', why: heldForPersonWords(row.person.name, row.worksHere) }
     case 'failed': return { pill: 'Failed', tone: 'danger', why: row.why ? sentence(plainReason(row.why)) : `${agentOf(row)}'s run failed` }
     case 'noAgent': return { pill: "Couldn't start", tone: 'warning', why: 'It has no agent' }
     case 'held': return { pill: 'Waiting for you', tone: 'neutral', why: `${row.changedBy} changed what it says` }
@@ -78,16 +71,11 @@ export function attentionWords(row: AttentionRow, now: Date): RowWords {
   }
 }
 
-/** Where a task, a milestone and the roadmap open, from a place's own address. */
+/** Where a task opens, from a place's own address. */
 export const taskIn = (home: string, key: string, waiting = false) => `${home}?tool=tasks&task=${encodeURIComponent(key)}${waiting ? '&at=waiting' : ''}`
 
 /** A card may be another project's (At risk): its key says which. */
 export function taskHref(home: string, ownKey: string, key: string, waiting = false): string {
   const project = key.slice(0, key.lastIndexOf('-'))
   return taskIn(project === ownKey ? home : `/projects/${project}`, key, waiting)
-}
-
-/** A milestone the reader can open has its page, by its key as a task has; another leads to this project's roadmap. */
-export function milestoneHref(home: string, m: OverviewMilestone['milestone']): string {
-  return m.key ? `/milestones/${encodeURIComponent(m.key)}` : `${home}?tool=roadmap`
 }

@@ -11,7 +11,7 @@ import type { ViewSpec } from './boardViewModel'
 
 export function viewCard(c: BoardCard): ViewCardData {
   return {
-    id: c.id, key: c.key, title: c.title, priority: c.priority, type: c.type, state: c.state, executionState: c.executionState,
+    id: c.id, key: c.key, title: c.title, type: c.type, state: c.state, executionState: c.executionState,
     agent: c.agent ? { id: c.agent.id, name: c.agent.name, avatarUrl: c.agent.avatarUrl } : null,
     progress: c.progress ?? null,
   }

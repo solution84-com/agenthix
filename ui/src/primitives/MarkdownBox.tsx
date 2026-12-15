@@ -1,4 +1,4 @@
-import { useRef, useState, type ClipboardEvent, type DragEvent, type ReactNode, type RefObject } from 'react'
+import { useLayoutEffect, useRef, useState, type ClipboardEvent, type DragEvent, type ReactNode, type RefObject } from 'react'
 import { Bold, Code, Heading2, Italic, Link, List, ListChecks, ListOrdered } from 'lucide-react'
 import { Tooltip } from './Tooltip'
 import { DISABLED, FIELD_BOX, FOCUS_RING_INSET, SCROLL_EDGE_FADE } from './controlStyles'
@@ -39,6 +39,8 @@ export interface MarkdownBoxProps {
   fill?: boolean
   /** The tab it opens on; `preview` shows text as it reads until someone clicks into it, which opens Write. */
   defaultTab?: 'write' | 'preview'
+  /** A reply's form: two lines, growing, with no Write/Preview and no toolbar. The caller's footer holds the button that turns it off. */
+  compact?: boolean
 }
 
 /**
@@ -49,6 +51,15 @@ export function MarkdownBox(p: MarkdownBoxProps) {
   const [tab, setTab] = useState<'write' | 'preview'>(p.defaultTab ?? 'write')
   const own = useRef<HTMLTextAreaElement>(null)
   const ref = p.textareaRef ?? own
+  const shown = p.compact ? 'write' : tab
+
+  // Words restored into a compact box are all in view from the start.
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!p.compact || !el?.scrollHeight) return
+    el.style.height = 'auto'
+    el.style.height = `${el.scrollHeight}px`
+  }, [p.compact, p.value, ref])
 
   const format = (f: MarkdownFormat) => {
     const el = ref.current
@@ -64,7 +75,7 @@ export function MarkdownBox(p: MarkdownBoxProps) {
 
   return (
     <div className={`overflow-hidden rounded-xl ${FIELD_BOX} ${p.fill ? 'flex min-h-0 flex-col lg:flex-1' : ''}`}>
-      <div className="flex flex-wrap items-center gap-1 border-b border-border-subtle px-2 py-1.5 max-sm:flex-nowrap">
+      {!p.compact && <div className="flex flex-wrap items-center gap-1 border-b border-border-subtle px-2 py-1.5 max-sm:flex-nowrap">
         <SegmentedControl kind="tabs" label="Write or preview" options={TABS} value={tab} onChange={setTab} />
         {tab === 'write' && (
           <div role="toolbar" aria-label="Formatting" className={`ml-auto flex flex-wrap gap-0.5 max-sm:min-w-0 max-sm:flex-nowrap max-sm:overflow-x-auto ${SCROLL_EDGE_FADE}`}>
@@ -80,8 +91,8 @@ export function MarkdownBox(p: MarkdownBoxProps) {
             ))}
           </div>
         )}
-      </div>
-      {tab === 'write' ? (
+      </div>}
+      {shown === 'write' ? (
         <textarea
           ref={ref}
           value={p.value}
@@ -89,7 +100,7 @@ export function MarkdownBox(p: MarkdownBoxProps) {
           placeholder={p.placeholder}
           disabled={p.disabled}
           autoFocus={p.autoFocus}
-          rows={3}
+          rows={p.compact ? 2 : 3}
           onPaste={p.onPaste}
           onDrop={p.onDrop}
           onChange={e => {

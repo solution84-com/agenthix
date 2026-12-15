@@ -12,7 +12,8 @@ import { planDates } from '../planSpan'
 import { nextPlaceNumber } from '../placeNumber'
 import { recordTaskActivity, type TaskActor } from '../taskActivity'
 import { atOnce } from './atOnce'
-import { recordMilestoneActivity, type MilestoneActivityDetail } from './milestoneActivity'
+import { recordMilestoneActivity, recordMilestoneMove, type MilestoneActivityDetail } from './milestoneActivity'
+import { refuseAcross } from './privateTasks'
 
 export const MILESTONE_NOT_FOUND = 'Milestone not found'
 const NAME_MAX = 200
@@ -128,7 +129,7 @@ export async function projectOfMilestone(milestoneId: string): Promise<string> {
   return m.projectId
 }
 
-const JOINING = { name: true, releasedAt: true, project: { select: { closedAt: true } } } as const
+const JOINING = { name: true, releasedAt: true, project: { select: { closedAt: true, personalOwnerId: true } } } as const
 
 /** A milestone someone names by its id or its key: one whose project's tasks they see, as `opens` answers, else null. */
 export async function milestoneNamed(words: unknown, opens: (projectId: string) => Promise<boolean>) {
@@ -146,8 +147,9 @@ declare const checked: unique symbol
 export type CheckedMilestoneId = string & { readonly [checked]: true }
 
 /**
- * A milestone someone puts a task on (access.md A15): one they can open, not released and not of a closed project, unless
- * the task is on it already. One they can't open is not there.
+ * A milestone someone puts a task on (access.md A15): one they can open, not released and not of a closed project, and for a
+ * private task of theirs one of their own, and for any other one that isn't, unless the task is on it already. One they can't open is not there. `taskId`: one
+ * they were found to plan.
  */
 export async function checkedMilestone(
   words: string | null | undefined, opens: (projectId: string) => Promise<boolean>, taskId?: string,
@@ -155,7 +157,11 @@ export async function checkedMilestone(
   if (words === undefined || words === null) return words
   const milestone = await milestoneNamed(words, opens)
   if (!milestone) throw new HttpError(404, `${MILESTONE_NOT_FOUND}. ${NOTHING_CHANGED}`)
-  if (!taskId || (await prisma.task.count({ where: { id: taskId, milestoneId: milestone.id } })) === 0) refuseJoining(milestone)
+  const task = taskId ? await prisma.task.findUnique({ where: { id: taskId }, select: { milestoneId: true, projectId: true } }) : null
+  if (task?.milestoneId !== milestone.id) {
+    refuseJoining(milestone)
+    if (task) await keepApart(milestone, [task.projectId])
+  }
   return milestone.id as CheckedMilestoneId
 }
 
@@ -165,15 +171,68 @@ function refuseJoining(m: { name: string; releasedAt: Date | null; project: { cl
   if (m.project.closedAt !== null) throw new HttpError(409, `${m.name} is in a closed project, so it takes no more tasks. Choose another. ${NOTHING_CHANGED}`)
 }
 
+const ACROSS = {
+  privateTask: `A task in Your space can't be due for a project's milestone: it would count in everyone's total. ${NOTHING_CHANGED}`,
+  sharedTask: `A project's task can't be due for a milestone in Your space: the project's people would see its name. ${NOTHING_CHANGED}`,
+}
+
+/** The tasks of one person's alone, Your space's or a personal project's, are due for milestones of their own and no others, and those take no others (access.md A15). */
+async function keepApart(m: { project: { personalOwnerId: string | null } }, projectIds: readonly string[], db: Pick<Prisma.TransactionClient, 'project'> = prisma): Promise<void> {
+  await refuseAcross(projectIds, m.project.personalOwnerId, ACROSS, db)
+}
+
 /**
  * Asked again where a task is put on it, with the milestone held as it is until that is written: one released, or gone,
- * since `checkedMilestone` takes nothing.
+ * since `checkedMilestone` takes nothing. `projectIds`: whose tasks are put there.
  */
-export async function holdToJoin(tx: Prisma.TransactionClient, milestoneId: CheckedMilestoneId): Promise<void> {
+export async function holdToJoin(tx: Prisma.TransactionClient, milestoneId: CheckedMilestoneId, projectIds: readonly string[]): Promise<void> {
   await tx.$queryRaw`SELECT id FROM "Milestone" WHERE id = ${milestoneId} FOR SHARE`
   const milestone = await tx.milestone.findUnique({ where: { id: milestoneId }, select: JOINING })
   if (!milestone) throw new HttpError(404, `${MILESTONE_NOT_FOUND}. ${NOTHING_CHANGED}`)
   refuseJoining(milestone)
+  await keepApart(milestone, projectIds, tx)
+}
+
+/**
+ * A released milestone lets none go (RD11): not from the task's side either, by taking another of its own or none, whether it
+ * is on it itself or by what it is under. Put somewhere else in the plan, a task still goes with its parent, so that isn't
+ * asked here. Each milestone is held as it is until the change is written. `staysHere`: for a run kept to its project, which
+ * is told the name of none elsewhere (access.md A12).
+ */
+export async function holdToLeave(tx: Prisma.TransactionClient, taskIds: readonly string[], staysHere = false): Promise<void> {
+  const released = await tx.$queryRaw<{ name: string; releasedAt: Date | null; elsewhere: boolean }[]>`
+    WITH RECURSIVE up AS (
+      SELECT id, "parentId", "milestoneId", "projectId" AS home FROM "Task" WHERE id = ANY(${[...taskIds]}::text[])
+      UNION SELECT p.id, p."parentId", p."milestoneId", up.home FROM "Task" p JOIN up ON p.id = up."parentId" WHERE up."milestoneId" IS NULL
+    )
+    SELECT m.name, m."releasedAt", NOT EXISTS (SELECT 1 FROM up WHERE up."milestoneId" = m.id AND up.home = m."projectId") AS elsewhere
+    FROM "Milestone" m WHERE m.id IN (SELECT "milestoneId" FROM up) ORDER BY m.id FOR SHARE OF m`
+  const first = released.find(m => m.releasedAt !== null)
+  if (!first) return
+  const [it, again] = staysHere && first.elsewhere ? ['Its milestone', 'it'] : [first.name, first.name]
+  throw new HttpError(409, `${it} has been released, so it keeps its tasks. Reopen ${again} first. ${NOTHING_CHANGED}`)
+}
+
+/**
+ * Puts these tasks on the milestone, all of them or none, each moving from the one it was on. One on it already is left
+ * alone. Both milestones' Activity and each task's say who did it.
+ */
+export async function putOnMilestone(milestoneId: CheckedMilestoneId, taskIds: readonly string[], actor: TaskActor): Promise<number> {
+  const moved = await atOnce(() => prisma.$transaction(async (tx) => {
+    const tasks = await tx.$queryRaw<{ id: string; milestoneId: string | null; projectId: string }[]>`SELECT id, "milestoneId", "projectId" FROM "Task" WHERE id = ANY(${[...taskIds]}::text[]) ORDER BY id FOR NO KEY UPDATE`
+    const moving = tasks.filter(t => t.milestoneId !== milestoneId)
+    await holdToJoin(tx, milestoneId, moving.map(t => t.projectId))
+    await holdToLeave(tx, moving.map(t => t.id))
+    await tx.task.updateMany({ where: { id: { in: moving.map(t => t.id) } }, data: { milestoneId } })
+    for (const t of moving) await recordMilestoneMove(tx, t.id, t.milestoneId, milestoneId, actor)
+    return moving
+  }), `${MILESTONE_NOT_FOUND}. ${NOTHING_CHANGED}`)
+  const ids = moved.map(t => t.id)
+  await recordTaskActivity(ids.map(taskId => ({ taskId, kind: 'EDITED' as const, actor, detail: { fields: ['milestoneId'] } })))
+  await notifyBoardsOfTasks(ids)
+  await notifyMilestones(milestoneId, ...new Set(moved.map(t => t.milestoneId)))
+  triggerSnapshotPush()
+  return ids.length
 }
 
 /** Takes these tasks off the milestone, from its side: each stays in its project, and both sides' Activity says who did it. */

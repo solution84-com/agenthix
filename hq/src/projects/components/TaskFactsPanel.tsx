@@ -8,10 +8,11 @@ import { TaskModelField } from '../../models-settings/components/TaskModelField'
 import { PersonProfileTrigger } from '../../people/PersonProfileCard'
 import { BlockedByFact, MilestoneFact, ParentFact } from '../planning/components/task/PlanFacts'
 import { RiskPill } from '../planning/components/marks'
+import { planDay } from '../planning/components/planDay'
 import type { TaskSubtasks } from '../planning/subtasks'
 import type { TaskCreator } from '../taskCreator'
 import { TaskOnBehalfOfSection } from './TaskOnBehalfOfSection'
-import { TaskWorkspaceHint, TaskWorkspaceSelect } from './TaskWorkspaceField'
+import { TaskCodeWorkspaceFact } from './TaskWorkspaceField'
 import { TaskSprintFact } from './TaskSprintFact'
 import { TaskFieldFacts, useTaskFields } from './TaskFieldFacts'
 import { startsText } from './TaskRunAt'
@@ -23,26 +24,31 @@ type Detail = ReturnType<typeof useTaskDetail>
 /** Runs a change; a failure opens the centred dialog, with Try again. */
 export type TaskChange = (what: string, work: () => Promise<unknown>) => void
 
+/** A group whose every fact is left out, as each one with nothing in it is for who may not change it, isn't shown (tasks.md T5a). */
 function Group({ name, children }: { name: string; children: ReactNode }) {
   return (
-    <section aria-label={name} className="space-y-3 border-t border-border-subtle pt-4 first:border-t-0 first:pt-0">
+    <section aria-label={name} className="space-y-3 border-t border-border-subtle pt-4 first:border-t-0 first:pt-0 [&:not(:has(>:not(h3)))]:hidden">
       <h3 className="text-small font-medium text-text-primary">{name}</h3>
       {children}
     </section>
   )
 }
 
+const priorityWord = (p: string) => p.charAt(0) + p.slice(1).toLowerCase()
 const dayValue = (v: string | Date | null | undefined) => (v ? new Date(v).toISOString().slice(0, 10) : '')
 
 /** When it is due, and, under it, that it is at risk and why (tasks.md T3). */
 export function DueFact({ task, why, change, atRisk }: { task: { id: string; planFinish?: string | Date | null }; why?: string; change: TaskChange; atRisk: string | null }) {
   const plan = useAction(updateTaskPlan)
+  if (why && !task.planFinish) return null
   return (
     <TaskFact label="Due">
-      <DateField
-        aria-label="Due" emptyText="None" disabled={!!why} title={why} value={dayValue(task.planFinish)}
-        onChange={e => { const planFinish = e.target.value || null; change('The due date', () => plan({ taskId: task.id, planFinish })) }}
-      />
+      {why && task.planFinish ? planDay(task.planFinish) : (
+        <DateField
+          aria-label="Due" emptyText="None" value={dayValue(task.planFinish)}
+          onChange={e => { const planFinish = e.target.value || null; change('The due date', () => plan({ taskId: task.id, planFinish })) }}
+        />
+      )}
       {atRisk && (
         <div className="mt-1.5 space-y-1">
           <RiskPill why={atRisk} />
@@ -57,7 +63,8 @@ export function DueFact({ task, why, change, atRisk }: { task: { id: string; pla
  * A task's Details (tasks.md T3), the same for every type, in groups: Who (its agent, the model under it), Plan (type,
  * status, sprint, parent, milestone, what blocks it; the rank is never a field: D14), When (due, and when Run at… starts
  * it), Fields (the project's custom fields, when it has any: D4) and About (priority, for, workspace, who created it).
- * What the person may not change is greyed, with why as its tooltip.
+ * What the person may not change is plain text, and left out when it has nothing in it; the line above says why, once
+ * (tasks.md T5a).
  */
 export function TaskFactsPanel({ detail, place, change, rights, seesWork = true, project, plan, createdBy, onRunAt }: {
   detail: Detail
@@ -79,40 +86,45 @@ export function TaskFactsPanel({ detail, place, change, rights, seesWork = true,
   const refetch = () => void detail.refetchTask()
   const { parent = null, milestone = null, modelChoice } = task as { parent?: TaskPointer | null; milestone?: TaskMilestonePointer | null; modelChoice?: string | null }
   const why = rights.whyNotPlan, whyWork = rights.whyNotWork
+  const agentName = (task as { assignedAgent?: { name: string } | null }).assignedAgent?.name ?? detail.agents.find(a => a.id === task.assignedAgentId)?.name
   const planned = { id: task.id, project }
   return (
     <>
       <Group name="Who">
-        <TaskFact label="Agent">
-          <AgentPicker currentAgentId={task.assignedAgentId ?? null} agents={detail.agents} disabled={!!rights.whyNotAgent} disabledReason={rights.whyNotAgent} onAssign={id => change('The agent', () => detail.patch({ assignedAgentId: id || null }))} />
-        </TaskFact>
+        {!rights.whyNotAgent ? (
+          <TaskFact label="Agent">
+            <AgentPicker currentAgentId={task.assignedAgentId ?? null} agents={detail.agents} onAssign={id => change('The agent', () => detail.patch({ assignedAgentId: id || null }))} />
+          </TaskFact>
+        ) : agentName && <TaskFact label="Agent">{agentName}</TaskFact>}
         {/* The task's model shows once its read carries the choice. */}
-        {seesWork && modelChoice !== undefined && (
-          <div title={whyWork}><TaskModelField
-            projectId={task.projectId} agentId={task.assignedAgentId} value={modelChoice ?? ''} disabled={!!whyWork}
-            onChange={v => change('The model', () => detail.patch({ modelChoice: v || null }))}
-          /></div>
+        {seesWork && modelChoice !== undefined && (whyWork
+          // `<provider>/<model>`: the model's own name is said; the agent's default, nothing chosen, isn't.
+          ? modelChoice && <TaskFact label="Model">{modelChoice.slice(modelChoice.indexOf('/') + 1)}</TaskFact>
+          : <TaskModelField
+              projectId={task.projectId} agentId={task.assignedAgentId} value={modelChoice ?? ''}
+              onChange={v => change('The model', () => detail.patch({ modelChoice: v || null }))}
+            />
         )}
       </Group>
       <Group name="Plan">
-        <TaskFact label="Type">
+        {why ? place.type && <TaskFact label="Type">{place.type.name}</TaskFact> : <TaskFact label="Type">
           <NativeSelect
-            size="sm" aria-label="Type" title={why} value={place.type?.id ?? ''} disabled={!!why || !place.type}
+            size="sm" aria-label="Type" value={place.type?.id ?? ''} disabled={!place.type}
             onChange={e => change('The type', () => place.setType(e.target.value))}
           >
             {!place.type && <option value="">…</option>}
             {place.typeChoices.map(c => <option key={c.id} value={c.id} disabled={!!c.disabledWhy} title={c.disabledWhy}>{c.hint ? `${c.label} (${c.hint})` : c.label}</option>)}
           </NativeSelect>
-        </TaskFact>
-        <TaskFact label="Status">
+        </TaskFact>}
+        {why ? place.column && <TaskFact label="Status">{place.column.name}</TaskFact> : <TaskFact label="Status">
           <NativeSelect
-            size="sm" aria-label="Status" title={why} value={place.column?.id ?? ''} disabled={!!why || !place.column}
+            size="sm" aria-label="Status" value={place.column?.id ?? ''} disabled={!place.column}
             onChange={e => change('The status', () => place.setColumn(e.target.value))}
           >
             {!place.column && <option value="">…</option>}
             {place.columnChoices.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
           </NativeSelect>
-        </TaskFact>
+        </TaskFact>}
         <TaskSprintFact task={task} whyNot={why} change={change} onChanged={refetch} />
         <ParentFact task={planned} why={why} change={change} parent={parent} />
         <MilestoneFact task={planned} why={why} change={change} milestone={milestone} from={plan?.milestoneFrom ?? null} />
@@ -120,7 +132,7 @@ export function TaskFactsPanel({ detail, place, change, rights, seesWork = true,
       </Group>
       <Group name="When">
         <DueFact task={task} why={why} change={change} atRisk={plan?.atRisk ?? null} />
-        {seesWork && (
+        {seesWork && (task.scheduleAt || !whyWork) && (
           <TaskFact label="Starts">
             <span className={task.scheduleAt ? '' : 'text-text-muted'}>{startsText(task.scheduleAt)}</span>
             {!whyWork && (
@@ -141,22 +153,18 @@ export function TaskFactsPanel({ detail, place, change, rights, seesWork = true,
       )}
       <Group name="About">
         <TaskFact label="Priority">
-          <NativeSelect
-            size="sm" aria-label="Priority" title={why} value={task.priority} disabled={!!why}
-            onChange={e => change('The priority', () => detail.patch({ priority: e.target.value }))}
-          >
-            {(['HIGH', 'MEDIUM', 'LOW'] as const).map(p => <option key={p} value={p}>{p.charAt(0) + p.slice(1).toLowerCase()}</option>)}
-          </NativeSelect>
+          {why ? priorityWord(task.priority) : (
+            <NativeSelect size="sm" aria-label="Priority" value={task.priority} onChange={e => change('The priority', () => detail.patch({ priority: e.target.value }))}>
+              {(['HIGH', 'MEDIUM', 'LOW'] as const).map(p => <option key={p} value={p}>{priorityWord(p)}</option>)}
+            </NativeSelect>
+          )}
         </TaskFact>
-        <TaskOnBehalfOfSection taskId={task.id} whyNot={rights.whyNotPerson} onChanged={refetch} />
+        <TaskOnBehalfOfSection taskId={task.id} onChanged={refetch} />
         {seesWork && (
-          <TaskFact label="Workspace">
-            <TaskWorkspaceSelect
-              projectId={task.projectId} taskId={task.id} disabled={!!whyWork} title={whyWork}
-              onChange={id => change('The workspace', () => detail.patch({ workspaceId: id }))}
-            />
-            <TaskWorkspaceHint projectId={task.projectId} taskId={task.id} />
-          </TaskFact>
+          <TaskCodeWorkspaceFact
+            projectId={task.projectId} taskId={task.id} disabled={!!whyWork}
+            onChange={id => change('The workspace', () => detail.patch({ workspaceId: id }))}
+          />
         )}
         {createdBy && (
           <TaskFact label="Created by">

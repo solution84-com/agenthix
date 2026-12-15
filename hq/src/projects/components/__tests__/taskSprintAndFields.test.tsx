@@ -51,11 +51,13 @@ describe("a task's Sprint", () => {
     expect(epic.disabled).toBe(false)
   })
 
-  it('is greyed, with why, for someone who may not plan', () => {
-    render(<TaskSprintFact task={{ id: 't1', projectId: 'p1', sprintId: null }} whyNot="Planners and members change it" change={change} onChanged={vi.fn()} />)
-    const select = screen.getByRole('combobox', { name: 'Sprint' }) as HTMLSelectElement
-    expect(select.disabled).toBe(true)
-    expect(select.closest('[title]')?.getAttribute('title')).toBe('Planners and members change it')
+  it('is its name as text for someone who may not plan, and left out when it is in none @T5a @SC-2491', () => {
+    const { unmount } = render(<TaskSprintFact task={{ id: 't1', projectId: 'p1', sprintId: null }} whyNot="Planners and members change it" change={change} onChanged={vi.fn()} />)
+    expect(screen.queryByText('Sprint')).toBeNull()
+    unmount()
+    render(<TaskSprintFact task={{ id: 't1', projectId: 'p1', sprintId: 's4' }} whyNot="Planners and members change it" change={change} onChanged={vi.fn()} />)
+    expect(screen.queryByRole('combobox')).toBeNull()
+    expect(screen.getByText('Sprint 4')).toBeTruthy()
   })
 })
 
@@ -67,5 +69,13 @@ describe("a task's custom fields", () => {
     expect([...select.options].map(o => o.text)).toEqual(['—', 'Design', 'Review'])
     fireEvent.change(select, { target: { value: '' } })
     expect(ops.setValue).toHaveBeenCalledWith({ taskId: 't1', fieldId: 'f1', optionId: null })
+  })
+
+  it('reads each value as text for someone who may not plan, and leaves out a field with none @T5a @SC-2491', () => {
+    const two = [...FIELDS, { id: 'f2', name: 'Team', options: [{ id: 'o3', name: 'Web' }] }]
+    render(<TaskFieldFacts task={{ id: 't1' }} fields={two as never} values={[{ fieldId: 'f1', optionId: 'o2' }]} whyNot="Planners and members change it" change={change} onChanged={vi.fn()} />)
+    expect(screen.queryByRole('combobox')).toBeNull()
+    expect(screen.getByText('Review')).toBeTruthy()
+    expect(screen.queryByText('Team')).toBeNull()
   })
 })

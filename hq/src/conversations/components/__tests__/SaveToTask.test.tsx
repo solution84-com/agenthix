@@ -30,7 +30,7 @@ function msg(kind: string, role: string, body: unknown): ConversationMessageView
   } as ConversationMessageView
 }
 
-describe('Save to the task @SC-1935', () => {
+describe('Save to the task @SC-1935 @SC-2457', () => {
   it("is under the agent's answer in a task's conversation, and saves its words", async () => {
     const save = vi.fn().mockResolvedValue(undefined)
     const answer = msg('TEXT', 'AGENT', { text: 'Use the tone of the About page.' })

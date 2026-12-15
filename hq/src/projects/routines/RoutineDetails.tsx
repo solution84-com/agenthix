@@ -46,7 +46,9 @@ export function AgentField({ agentId, agents, onChange, disabledWhy }: {
   onChange: (id: string | null) => void
   disabledWhy?: string
 }) {
-  return <AgentPicker currentAgentId={agentId} agents={agents} onAssign={onChange} disabled={!!disabledWhy} disabledReason={disabledWhy} />
+  // Who may not change it reads its name (tasks.md T5b).
+  if (disabledWhy) return <span>{agents.find(a => a.id === agentId)?.name ?? 'No agent'}</span>
+  return <AgentPicker currentAgentId={agentId} agents={agents} onAssign={onChange} />
 }
 
 /** The model its runs use: the agent's default unless one is chosen; what the project allows, checked again at a run. */
@@ -57,9 +59,11 @@ export function ModelField({ projectId, agentId, value, onChange, disabled }: {
   onChange: (v: string) => void
   disabled?: boolean
 }) {
-  const { data } = useQuery(getModelPickerChoices, { projectId, agentId })
+  const { data } = useQuery(getModelPickerChoices, { projectId, agentId }, { enabled: !disabled })
+  // `<provider>/<model>`: who may not change it reads the model's own name (tasks.md T5b).
+  if (disabled) return <span>{value ? value.slice(value.indexOf('/') + 1) : 'The agent’s default'}</span>
   return (
-    <ModelPicker field choices={data} value={value} onChange={onChange} defaultRow={{ value: '', setBy: "the agent's default" }} ariaLabel="Model" disabled={disabled}
+    <ModelPicker field choices={data} value={value} onChange={onChange} defaultRow={{ value: '', setBy: "the agent's default" }} ariaLabel="Model"
       labelOf={() => 'A model that is no longer offered'} />
   )
 }

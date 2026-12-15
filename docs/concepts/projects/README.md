@@ -1,6 +1,6 @@
-# Projects, Products and Programmes
+# Projects, Products and Programs
 
-A project is where work happens: it has members, storage, boards and tasks. Spaces, products and programmes only
+A project is where work happens: it has members, storage, boards and tasks. Spaces, products and programs only
 group projects; they own nothing
 ([ADR-0061](../../adr/adr-0061-a-product-and-a-programme-group-work-and-own-nothing.md),
 [ADR-0229](../../adr/adr-0229-a-space-groups-projects-and-owns-nothing.md)).

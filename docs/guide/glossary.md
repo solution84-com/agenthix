@@ -164,7 +164,7 @@ Also said: console, fleet admin portal, host management.
 
 ## Flow
 
-The roadmap drawn as what waits on what, ending at each milestone. Where: **Flow** beside **Cards** on the **Roadmap** (`/roadmap?view=flow`). See [Plan across projects](projects/plan-across-projects.md#the-roadmap).
+The roadmap drawn as what waits for what, ending at each milestone; cards with no link fold into one line. Where: **Flow** beside **Cards** on the **Roadmap** (`/roadmap?view=flow`). See [Plan across projects](projects/plan-across-projects.md#the-roadmap).
 Also said: dependency graph, network, PERT chart.
 
 ## General
@@ -186,7 +186,7 @@ Also said: headquarters, the platform, the app, the web app, the control plane.
 ## Initiative
 
 A task type every project has, often used for what several projects do together. It is a label: an initiative is a task like any other. Where: a task's **Type**. See [Tasks](projects/tasks.md#types-and-statuses).
-Also said: programme of work, big goal, theme.
+Also said: program of work, big goal, theme.
 
 ## Install script
 
@@ -327,9 +327,9 @@ Also said: project manager, coordinator, plan-only access.
 Something your organisation makes or runs; projects can be filed under it. It groups projects and gives nobody access. Where: the **Products** card on your organisation's **Overview** (`/products`).
 Also said: offering, line of business.
 
-## Programme
+## Program
 
-A goal several projects work towards; projects can be filed under it. Where: the **Programmes** card on your organisation's **Overview** (`/programs`).
+A goal several projects work towards; projects can be filed under it. Where: the **Programs** card on your organisation's **Overview** (`/programs`).
 Also said: program, campaign.
 
 ## Progress
@@ -379,7 +379,7 @@ Also said: ship, close a milestone, launch.
 
 ## Roadmap
 
-Every milestone with the tasks due for it, the next one first, across your projects or in one; as cards, or as a flow of what waits on what. Where: **Roadmap** in the rail (`/roadmap`) and in a project (`/projects/<key>?tool=roadmap`). See [Plan across projects](projects/plan-across-projects.md#the-roadmap).
+Every milestone with its epics and initiatives, the next one first, by project or by date, and those with no milestone; as cards, or as a flow of what waits for what. Where: **Roadmap** in the rail (`/roadmap`) and in a project (`/projects/<key>?tool=roadmap`). See [Plan across projects](projects/plan-across-projects.md#the-roadmap).
 Also said: plan, schedule, Gantt, release plan.
 
 ## Routine
@@ -486,6 +486,10 @@ Also said: thread, discussion, conversation about a task.
 
 The npm scopes, such as `@fernhill`, whose packages may run their install scripts without the usual checks, wherever an agent installs packages. Where: **Organisation** > **Settings** (an Admin).
 Also said: trusted scopes.
+
+## Ungrouped tasks
+
+A milestone's tasks that are in no epic or initiative, as one card on the roadmap, with how many are done. Where: last under each milestone on the **Roadmap**, and the second list on the milestone's page, where you can give them a parent. See [Plan across projects](projects/plan-across-projects.md#the-roadmap).
 
 ## Unsigned
 

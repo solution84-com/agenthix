@@ -11,14 +11,18 @@ vi.mock('wasp/server', async () => {
 vi.mock('../../../server/dashboard/debouncedPush', () => ({ triggerSnapshotPush: vi.fn() }))
 vi.mock('../../../server/dashboard/activity', () => import('../../../test/fakes/activity'))
 
+import { createTaskOp, updateTaskOp } from '../../../server/controlplane/taskWriteOps'
+import { changeTasksOp } from '../../../server/controlplane/changeTasksOp'
+import type { CallerContext } from '../../../server/controlplane/types'
+import { createTask } from '../../actions'
 import { updateTaskPlan } from '../../planOperations'
 import { getTaskActivity } from '../../taskActivityQueries'
 import { addSubtasks, takeOffSubtask } from '../parentOperations'
-import { PARENT_NOT_FOUND, WOULD_BE_A_CIRCLE } from '../parent'
+import { PARENT_CLOSED, PARENT_NOT_FOUND, placeUnder, TASK_LEVELS_MAX, TOO_MANY_LEVELS, WOULD_BE_A_CIRCLE, type CheckedParentId } from '../parent'
 
 type Role = 'ADMIN' | 'MEMBER' | 'PLANNER' | 'VIEWER'
 const as = (user: { id: string }) => ({ user }) as never
-const refusal = (p: Promise<unknown>) => p.then(() => null, (e: { statusCode: number; message: string }) => [e.statusCode, e.message] as const)
+const refusal = (p: unknown) => Promise.resolve(p).then(() => null, (e: { statusCode: number; message: string }) => [e.statusCode, e.message] as const)
 const parentIdOf = async (id: string) => (await prisma.task.findUniqueOrThrow({ where: { id } })).parentId
 
 /** Two private projects and a person with a role in each, or none. */
@@ -36,7 +40,16 @@ async function two(inGrow: Role | null, inShop: Role | null, [growKey, shopKey] 
 }
 
 describe('putting a task under another @SC-2408', () => {
-  it('any type, in any project, to any depth, for who plans the task and sees the parent', async () => {
+  it('is refused where the parent\'s project closed after it was checked, but for a task there already', async () => {
+    const w = await two('VIEWER', 'PLANNER')
+    const parent = await w.task(w.grow, 'Pay in three'), [task, there] = [await w.task(w.shop, 'Show the dates'), await w.task(w.shop, 'There', { parentId: parent.id })]
+    await prisma.project.update({ where: { id: w.grow.id }, data: { closedAt: new Date() } })
+    const place = (id: string) => prisma.$transaction(tx => placeUnder(tx, [id], parent.id as CheckedParentId))
+    expect(await refusal(place(task.id))).toEqual([409, PARENT_CLOSED])
+    expect([await place(there.id), await parentIdOf(task.id)]).toEqual([[], null])
+  })
+
+  it('any type, in any project, up to eight levels, for who plans the task and sees the parent', async () => {
     const w = await two('VIEWER', 'PLANNER')
     const [initiative, epic, task] = [await w.task(w.grow, 'Pay in three'), await w.task(w.shop, 'Instalments', { epic: true }), await w.task(w.shop, 'Show the dates')]
     await updateTaskPlan({ taskId: epic.id, parentId: initiative.id }, as(w.person))
@@ -67,6 +80,89 @@ describe('putting a task under another @SC-2408', () => {
     const [hidden, task] = [await w.task(w.grow, 'Pay in three'), await w.task(w.shop, 'Instalments')]
     await refusal(updateTaskPlan({ taskId: task.id, planFinish: '2027-03-01', parentId: hidden.id }, as(w.person)))
     expect(await prisma.task.findUniqueOrThrow({ where: { id: task.id } })).toMatchObject({ planFinish: null, parentId: null })
+  })
+})
+
+describe('eight levels at most, the top task counted @SC-2473', () => {
+  type World = Awaited<ReturnType<typeof two>>
+  /** So many tasks, each under the one before, the first under `parent` where one is given. */
+  async function chain(w: World, levels: number, name: string, project = w.grow, parent?: string) {
+    const ids: string[] = []
+    for (let n = 1; n <= levels; n++) ids.push((await w.task(project, `${name} ${n}`, { parentId: ids.at(-1) ?? parent ?? null })).id)
+    return ids
+  }
+  const tool = (userId: string) => ({ kind: 'connection', connection: { connectionId: 'c', userId, role: 'MEMBER', groups: new Set(), projectIds: null } }) as unknown as CallerContext
+  const REFUSED = [409, TOO_MANY_LEVELS]
+
+  it('says so in words a person knows', () => {
+    expect([TASK_LEVELS_MAX, TOO_MANY_LEVELS]).toEqual([8, 'Tasks can be 8 levels deep. Put it higher up, or start a new task. Nothing was changed.'])
+  })
+
+  it('takes the eighth and refuses the ninth, by every way a parent is set, and leaves nothing made or moved', async () => {
+    const w = await two('ADMIN', null), me = as(w.person), mine = tool(w.person.id)
+    const levels = await chain(w, 8, 'Level'), [seventh, eighth] = [levels[6]!, levels[7]!]
+    const [one, other] = [await w.task(w.grow, 'One'), await w.task(w.grow, 'Other')]
+    for (const call of [
+      () => updateTaskPlan({ taskId: one.id, parentId: eighth, planFinish: '2027-03-01' }, me), () => addSubtasks({ taskId: eighth, subtaskIds: [one.id, other.id] }, me),
+      () => createTask({ projectId: w.grow.id, title: 'New', parentId: eighth } as never, me),
+    ]) expect(await refusal(call())).toEqual(REFUSED)
+    for (const call of [
+      () => createTaskOp(mine, { projectId: w.grow.id, title: 'New', parent: eighth }), () => updateTaskOp(mine, { taskId: one.id, parent: eighth, title: 'Renamed' }), () => changeTasksOp(mine, { taskIds: [one.id, other.id], parent: eighth }),
+    ]) await expect(call()).rejects.toMatchObject({ code: 'conflict', message: TOO_MANY_LEVELS })
+    expect(await prisma.task.findUniqueOrThrow({ where: { id: one.id } })).toMatchObject({ parentId: null, planFinish: null, title: 'One' })
+    expect([await prisma.task.count({ where: { title: 'New' } }), await prisma.taskActivity.count()]).toEqual([0, 0])
+    expect(await addSubtasks({ taskId: seventh, subtaskIds: [one.id, other.id] }, me)).toEqual({ added: 2 })
+    expect(await createTask({ projectId: w.grow.id, title: 'New', parentId: seventh } as never, me)).toMatchObject({ title: 'New' })
+  })
+
+  it('counts what is beneath what moves: three levels go under the fifth and not the sixth, and with others, none go', async () => {
+    const w = await two('ADMIN', null), me = as(w.person)
+    const levels = await chain(w, 6, 'Level'), group = await chain(w, 3, 'Group'), one = await w.task(w.grow, 'One')
+    // A shorter branch beside the longest changes nothing.
+    await w.task(w.grow, 'Beside', { parentId: group[0]! })
+    expect(await refusal(updateTaskPlan({ taskId: group[0]!, parentId: levels[5]! }, me))).toEqual(REFUSED)
+    expect(await refusal(addSubtasks({ taskId: levels[5]!, subtaskIds: [one.id, group[0]!] }, me))).toEqual(REFUSED)
+    expect([await parentIdOf(one.id), await parentIdOf(group[0]!)]).toEqual([null, null])
+    // Moved within the plan it is in, it is counted where it goes and not where it was.
+    await updateTaskPlan({ taskId: group[0]!, parentId: levels[4]! }, me)
+    await updateTaskPlan({ taskId: group[0]!, parentId: levels[3]! }, me)
+    expect(await parentIdOf(group[0]!)).toBe(levels[3])
+  })
+
+  it('is kept by two at once, each within it by itself', async () => {
+    const w = await two('ADMIN', null), me = as(w.person)
+    for (let round = 0; round < 8; round++) {
+      const [top, middle, low] = [await chain(w, 3, 'Top'), await chain(w, 3, 'Middle'), await chain(w, 3, 'Low')]
+      const said = await Promise.all([refusal(updateTaskPlan({ taskId: middle[0]!, parentId: top[2]! }, me)), refusal(updateTaskPlan({ taskId: low[0]!, parentId: middle[2]! }, me))])
+      expect(said.filter(s => s === null)).toHaveLength(1)
+      expect(said.filter(s => s !== null)).toEqual([REFUSED])
+    }
+  })
+
+  it('counts the levels out of sight, above and beneath, and says nothing of where they are @AS7', async () => {
+    const w = await two('ADMIN', null), me = as(w.person)
+    const hidden = await chain(w, 7, 'Secret', w.shop), [last] = await chain(w, 1, 'Last', w.grow, hidden[6])
+    const mine = await w.task(w.grow, 'Mine'), over = await w.task(w.grow, 'Over')
+    expect(await refusal(updateTaskPlan({ taskId: mine.id, parentId: last! }, me))).toEqual(REFUSED)
+    await chain(w, 7, 'Secret too', w.shop, mine.id)
+    expect(await refusal(updateTaskPlan({ taskId: mine.id, parentId: over.id }, me))).toEqual(REFUSED)
+    expect(TOO_MANY_LEVELS).not.toMatch(/see|Secret|SHOP/)
+  })
+
+  it('leaves alone what is there, and ends on rows written by hand, deeper or in a circle', async () => {
+    const w = await two('ADMIN', null), me = as(w.person)
+    const deep = await chain(w, 12, 'Deep'), one = await w.task(w.grow, 'One')
+    await updateTaskPlan({ taskId: deep[11]!, parentId: deep[10]!, planFinish: '2027-03-01' }, me)
+    expect(await parentIdOf(deep[11]!)).toBe(deep[10])
+    expect(await refusal(updateTaskPlan({ taskId: deep[0]!, parentId: one.id }, me))).toEqual(REFUSED)
+    await updateTaskPlan({ taskId: deep[8]!, parentId: deep[2]! }, me)
+    const [a, b] = [await w.task(w.grow, 'A'), await w.task(w.grow, 'B')]
+    await prisma.task.update({ where: { id: a.id }, data: { parentId: b.id } })
+    await prisma.task.update({ where: { id: b.id }, data: { parentId: a.id } })
+    expect(await refusal(updateTaskPlan({ taskId: a.id, parentId: one.id }, me))).toEqual(REFUSED)
+    await updateTaskPlan({ taskId: a.id, parentId: null }, me)
+    await updateTaskPlan({ taskId: a.id, parentId: one.id }, me)
+    expect(await parentIdOf(a.id)).toBe(one.id)
   })
 })
 

@@ -49,6 +49,17 @@ describe('Steer on a task’s page @SC-2289', () => {
     expect(h.calls).toContainEqual({ taskId: 't1' })
   })
 
+  it('keeps what is being typed when the run ends under it, says so, and goes once cancelled', () => {
+    const view = render(<Page />)
+    fireEvent.click(screen.getByRole('button', { name: 'Steer' }))
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Skip the payment tests' } })
+    view.rerender(<Page going={false} />)
+    expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe('Skip the payment tests')
+    expect(screen.getByRole('status').textContent).toContain('The run is over')
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(screen.queryByRole('textbox')).toBeNull()
+  })
+
   it('is not there while hq does not offer it (a Viewer, OpenCode), nor while it is read, nor with no run going', () => {
     h.offered = false
     render(<Page />)

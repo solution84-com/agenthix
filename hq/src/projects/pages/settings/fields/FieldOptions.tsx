@@ -6,7 +6,7 @@ import type { BoardColour, CustomFieldView, FieldOptionFields } from '@agenthix/
 import { MoreMenu, type MenuItem } from '../../../../org/components/menus'
 import { COLUMN_COLOUR_WORDS, COLUMN_SWATCH } from '../../../components/TypeStateColumns'
 import { NameDialog, RemoveOptionDialog } from './FieldDialogs'
-import { BOARD_COLOURS, FIELD_OPTION_NAME_MAX_LENGTH, VIEWER_CANNOT_CHANGE_FIELDS, droppedBefore, movedOne, newOptionWhy } from './fieldRules'
+import { BOARD_COLOURS, FIELD_OPTION_NAME_MAX_LENGTH, droppedBefore, movedOne, newOptionWhy } from './fieldRules'
 
 type Dialog = { kind: 'add' } | { kind: 'rename'; option: FieldOptionFields } | { kind: 'remove'; option: FieldOptionFields } | null
 
@@ -34,7 +34,7 @@ export function FieldOptions({ field, mayChange, run }: {
   const [dialog, setDialog] = useState<Dialog>(null)
   const [dragging, setDragging] = useState<string | null>(null)
   const ids = field.options.map(o => o.id)
-  const why = mayChange ? (field.archivedAt ? 'It is archived: bring it back first' : undefined) : VIEWER_CANNOT_CHANGE_FIELDS
+  const why = field.archivedAt ? 'It is archived: bring it back first' : undefined
   const addWhy = newOptionWhy(field, mayChange)
   const order = (next: string[] | null) => { if (next) run('The options were not reordered', () => reorder({ fieldId: field.id, optionIds: next })) }
   const others = (o?: FieldOptionFields) => field.options.filter(x => x.id !== o?.id).map(x => x.name)
@@ -59,28 +59,29 @@ export function FieldOptions({ field, mayChange, run }: {
           {field.options.map(o => (
             <li
               key={o.id} data-testid={`option-${o.name}`}
-              draggable={!why} onDragStart={e => { e.dataTransfer.setData(DRAG_TYPE, o.id); setDragging(o.id) }} onDragEnd={() => setDragging(null)}
+              draggable={mayChange && !why} onDragStart={e => { e.dataTransfer.setData(DRAG_TYPE, o.id); setDragging(o.id) }} onDragEnd={() => setDragging(null)}
               onDragOver={e => { if (dragging && dragging !== o.id) e.preventDefault() }}
               onDrop={e => { e.preventDefault(); const d = e.dataTransfer.getData(DRAG_TYPE) || dragging; setDragging(null); if (d) order(droppedBefore(ids, d, o.id)) }}
               className={`flex min-h-10 items-center gap-2 rounded-xl border border-border bg-card pl-1.5 max-lg:min-h-11 max-lg:pl-3 ${dragging === o.id ? 'opacity-50' : ''}`}
             >
-              {!why && <span className="inline-flex shrink-0 cursor-grab text-text-muted max-lg:hidden" title="Drag to order"><GripVertical size={14} aria-hidden /></span>}
+              {mayChange && !why && <span className="inline-flex shrink-0 cursor-grab text-text-muted max-lg:hidden" title="Drag to order"><GripVertical size={14} aria-hidden /></span>}
               <OptionSwatch colour={o.colour} />
               <span className="min-w-0 flex-1 truncate text-small font-medium text-text-primary">{o.name}</span>
               <span className="shrink-0 text-micro text-text-muted max-sm:hidden">{COLUMN_COLOUR_WORDS[o.colour]}</span>
-              <MoreMenu items={menuOf(o)} label={`${o.name}: more`} />
+              {/* Who may not change them reads them: the page says why once (tasks.md T5b). */}
+              {mayChange && <MoreMenu items={menuOf(o)} label={`${o.name}: more`} />}
             </li>
           ))}
         </ul>
       )}
-      <Button
+      {mayChange && <Button
         variant="secondary" leadingIcon={<Plus size={14} aria-hidden />} disabled={!!addWhy} title={addWhy ?? undefined}
         onDragOver={e => { if (dragging) e.preventDefault() }}
         onDrop={e => { e.preventDefault(); const d = e.dataTransfer.getData(DRAG_TYPE) || dragging; setDragging(null); if (d) order(droppedBefore(ids, d, null)) }}
         onClick={() => setDialog({ kind: 'add' })}
       >
         Add option
-      </Button>
+      </Button>}
       {dialog?.kind === 'add' && (
         <NameDialog title={`A new option in ${field.name}`} initial="" confirm="Add option" max={FIELD_OPTION_NAME_MAX_LENGTH} taken={others()} what="option"
           onCancel={() => setDialog(null)} onConfirm={name => { setDialog(null); run('The option was not added', () => add({ fieldId: field.id, name })) }} />

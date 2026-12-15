@@ -21,21 +21,23 @@ export interface TaskPickerProps {
   without?: readonly string[]
   onPick: (task: FoundTask) => void
   clear?: { words: string; onClear: () => void }
+  /** Told as its search opens and closes. */
+  onOpen?: (open: boolean) => void
 }
 
 /** Choosing one task by its name or key, from any project whose tasks the person sees (tasks.md T4). */
-export function TaskPicker({ label, value, none, why, as, taskId, project, without = [], onPick, clear }: TaskPickerProps) {
+export function TaskPicker({ label, value, none, why, as, taskId, project, without = [], onPick, clear, onOpen }: TaskPickerProps) {
   const [open, setOpen] = useState(false)
   const [typed, setTyped] = useState('')
   const text = useSettled(typed.trim())
   // What was found before stays until the next answer, so the list doesn't blink as they type.
-  const query = useQuery(findTasks, { as, taskId, text }, { enabled: open, keepPreviousData: true })
+  const query = useQuery(findTasks, { as, taskId, ...(taskId ? {} : { projectId: project?.id }), text }, { enabled: open, keepPreviousData: true })
   const read = useBackgroundRead(query, { what: 'The tasks' })
   const found: FoundTask[] | undefined = query.data?.filter(t => !without.includes(t.id))
   const elsewhere = !!project && as === 'parent' && !!found?.some(t => t.project.id !== project.id)
   return (
     <PickerField
-      label={label} value={value} none={none} why={why} searchLabel="Name or key" typed={typed} onTyped={setTyped} onOpen={setOpen}
+      label={label} value={value} none={none} why={why} searchLabel="Name or key" typed={typed} onTyped={setTyped} onOpen={(next) => { setOpen(next); onOpen?.(next) }}
       choices={found?.map(t => ({ id: t.id, words: <TaskWords task={t} /> }))} onPick={id => onPick(found!.find(t => t.id === id)!)} clear={clear}
       failed={read.failedWithoutData ? read.nudge : undefined} empty="No task matches." note={elsewhere ? willSee(project.name) : undefined}
     />

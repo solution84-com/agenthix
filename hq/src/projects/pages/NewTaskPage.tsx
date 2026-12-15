@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { useQuery, getTask } from 'wasp/client/operations'
 import { AppShell } from '../../shared/layouts/AppShell'
@@ -22,7 +22,7 @@ const TASKS_SECTION = 'tasks'
  * the bottom of the project's order. It starts in the project it was opened from, and any other the person plans in may
  * be chosen. Shaped like a task's page: inside the project, its navigation beside it and its breadcrumb ending at *New
  * task*, a header bar, and the Details beside the description, Create task at the header's right; on a phone a focused
- * form (✕, the title, Create task). Someone who may not plan here sees the form greyed, with why on Create task.
+ * form (✕, the title, Create task). Someone who may not plan here has no form and no Create task: the line says why.
  */
 export function NewTaskPage() {
   const { key = '' } = useParams<{ key: string }>()
@@ -31,6 +31,8 @@ export function NewTaskPage() {
   const inToolPanel = useInToolPanel()
   const { project, place } = useProjectPlace(key)
   const whyNot = useTaskRights(project?.id).whyNotPlan
+  // With something written, Create stays: hq says why it is refused, and the words may be for another project.
+  const [written, setWritten] = useState(false)
   const parentId = params.get('parent')
   const asked = useQuery(getTask, parentId ? { taskId: parentId } : undefined, { enabled: !!parentId, retry: retryUnlessDenied })
   const given = asked.data
@@ -53,14 +55,14 @@ export function NewTaskPage() {
         </>
       ) : (
         <NewTaskIn
-          key={project.id} project={{ id: project.id, key: project.key, name: project.name }} defaults={defaults} topBarOnPhone={!inToolPanel}
+          key={project.id} project={{ id: project.id, key: project.key, name: project.name, own: !!project.personalOwnerId }} defaults={defaults} topBarOnPhone={!inToolPanel} onState={state => setWritten(state.written)}
           onCreated={task => navigate(`/tasks/${task.key}`)} onCancel={() => navigate(back)}
         />
       )}
     </div>
   )
   if (inToolPanel) return content
-  return <NewTaskFrame place={place} projectName={project?.name} back={back} blockedReason={whyNot}>{content}</NewTaskFrame>
+  return <NewTaskFrame place={place} projectName={project?.name} back={back} blockedReason={written ? undefined : whyNot}>{content}</NewTaskFrame>
 }
 
 function NewTaskFrame({ place, projectName, back, blockedReason, children }: {
@@ -83,7 +85,7 @@ function NewTaskFrame({ place, projectName, back, blockedReason, children }: {
       mobileHeader={
         <FormTopBar
           title="New task" under={projectName} onCancel={() => navigate(back)}
-          submit={{ label: 'Create task', formId: NEW_TASK_FORM_ID, disabled: !!blockedReason, why: blockedReason }}
+          submit={blockedReason ? undefined : { label: 'Create task', formId: NEW_TASK_FORM_ID }}
         />
       }
     >

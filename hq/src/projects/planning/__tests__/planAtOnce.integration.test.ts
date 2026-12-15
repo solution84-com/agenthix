@@ -14,6 +14,7 @@ vi.mock('../../../sessions/siteRuntimeStore', () => import('../../../test/fakes/
 
 import { prisma } from '../../../test/db'
 import { createTaskOp, updateTaskOp } from '../../../server/controlplane/taskWriteOps'
+import { runCtx } from '../../../server/controlplane/__tests__/controlPlaneFixtures'
 import type { CallerContext } from '../../../server/controlplane/types'
 import { ctx } from '../../__tests__/projectsHarness'
 import { createTask } from '../../actions'
@@ -24,7 +25,7 @@ import { setTaskPlan } from '../../taskPlanService'
 import { createTask as createTaskRecord } from '../../taskService'
 import { changeBlockers, type CheckedBlockerId } from '../blockers'
 import { findTasks } from '../findTasks'
-import { deleteMilestone, releaseMilestone, takeOffMilestone } from '../milestoneOperations'
+import { addToMilestone, deleteMilestone, releaseMilestone, reopenMilestone, takeOffMilestone } from '../milestoneOperations'
 import { getMilestoneByKey } from '../milestoneReads'
 import { checkedMilestone } from '../milestones'
 import { addSubtasks, takeOffSubtask } from '../parentOperations'
@@ -90,12 +91,49 @@ describe('a released milestone @SC-2421', () => {
     expect(await prisma.task.count({ where: { title: 'New' } })).toBe(0)
   })
 
+  it('lets none go from the task either, by its page or an agent: the one it is on, or takes from above @SC-2428', async () => {
+    const w = await planWorld()
+    const sale = await w.milestone(w.bakery.id, 'Winter catalogue', { releasedAt: new Date() }), next = await w.milestone(w.bakery.id, 'Next')
+    const top = await w.task(w.bakery.id, 'Photos', { milestoneId: sale.id }), under = await w.task(w.bakery.id, 'Retouch', { parentId: top.id }), free = await w.task(w.bakery.id, 'Free')
+    const says = 'Winter catalogue has been released, so it keeps its tasks. Reopen Winter catalogue first. Nothing was changed.'
+    for (const change of [
+      { taskId: top.id, milestoneId: null }, { taskId: top.id, milestoneId: next.id }, { taskId: under.id, milestoneId: next.id }, { taskId: top.id, parentId: free.id, milestoneId: next.id, planFinish: '2027-01-01' },
+    ]) expect(await refusal(updateTaskPlan(change, ctx(w.baker)))).toEqual([409, says])
+    for (const taskIds of [[top.id], [free.id, top.id], [under.id]]) expect(await refusal(addToMilestone({ milestoneId: next.id, taskIds }, ctx(w.baker)))).toEqual([409, says])
+    await expect(updateTaskOp(connection(w.baker.id), { taskId: top.id, milestoneId: null })).rejects.toMatchObject({ code: 'conflict', message: expect.stringContaining('Reopen Winter catalogue first.') })
+    expect(await Promise.all([top, under, free].map(async t => { const { milestoneId, parentId, planFinish } = await row(t.id); return [milestoneId, parentId, planFinish] }))).toEqual([[sale.id, null, null], [null, top.id, null], [null, null, null]])
+    expect((await findTasks({ as: 'due', milestoneId: next.id }, ctx(w.baker))).map(t => t.title)).toEqual(['Free'])
+    // Any other change to it is as it was; moved, it goes with its parent (RD11), and may then have one of its own.
+    await updateTaskPlan({ taskId: top.id, planFinish: '2027-01-02', milestoneId: sale.id }, ctx(w.baker))
+    await updateTaskPlan({ taskId: under.id, parentId: free.id, milestoneId: next.id }, ctx(w.baker))
+    expect((await row(under.id)).milestoneId).toBe(next.id)
+    await reopenMilestone({ milestoneId: sale.id }, ctx(w.baker))
+    await updateTaskPlan({ taskId: top.id, milestoneId: null }, ctx(w.baker))
+    expect((await row(top.id)).milestoneId).toBeNull()
+  })
+
+  it('lets none go that was on its way off as it was released', async () => {
+    const w = await planWorld()
+    const day = await w.milestone(w.bakery.id, 'Opening day'), tasks = await Promise.all([0, 1, 2, 3].map(n => w.task(w.bakery.id, `T${n}`, { milestoneId: day.id })))
+    await Promise.allSettled([...tasks.map(t => updateTaskPlan({ taskId: t.id, milestoneId: null }, ctx(w.baker))), releaseMilestone({ milestoneId: day.id }, ctx(w.baker))])
+    const { releasedAt } = await prisma.milestone.findUniqueOrThrow({ where: { id: day.id } })
+    expect(releasedAt).not.toBeNull()
+    expect(await prisma.milestoneActivity.count({ where: { milestoneId: day.id, kind: 'TASK_TAKEN_OFF', createdAt: { gt: releasedAt! } } })).toBe(0)
+  })
+
+  it('is not named to a run kept to its project, which is told only that its milestone is @AS7', async () => {
+    const w = await planWorld()
+    const theirs = await w.milestone(w.bakery.id, 'Secret opening', { releasedAt: new Date() }), oven = await w.task(w.ovens.id, 'Oven', { milestoneId: theirs.id })
+    await expect(updateTaskOp(runCtx(w.ovens.id, { taskId: oven.id }), { taskId: oven.id, milestoneId: null }))
+      .rejects.toMatchObject({ code: 'conflict', message: 'Its milestone has been released, so it keeps its tasks. Reopen it first. Nothing was changed.' })
+  })
+
   it('is still inherited: a task put under one that is on it counts in it', async () => {
     const w = await planWorld()
     const day = await w.milestone(w.bakery.id, 'Opening day', { releasedAt: new Date() })
     const top = await w.task(w.bakery.id, 'Open the shop', { milestoneId: day.id }), bread = await w.task(w.bakery.id, 'Bread')
     await updateTaskPlan({ taskId: bread.id, parentId: top.id }, ctx(w.baker))
-    expect((await getMilestoneByKey({ milestoneKey: `BAKE-${day.number}` }, ctx(w.baker))).progress.total).toBe(2)
+    expect((await getMilestoneByKey({ milestoneKey: `BAKE-${day.number}` }, ctx(w.baker))).total.total).toBe(2)
   })
 })
 

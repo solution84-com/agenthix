@@ -225,6 +225,7 @@ risk that later resolved. What changes a decision is another record.
 | [ADR-0088](adr-0088-one-scheduler-in-hq-starts-every-automated-start.md) | One Scheduler in hq Starts Every Automated Start | Accepted |
 | [ADR-0089](adr-0089-every-task-runs-on-behalf-of-a-person.md) | Every Task Runs on Behalf of a Person | Accepted |
 | [ADR-0089-s-1](adr-0089-every-task-runs-on-behalf-of-a-person.md#decision) | ↳ The task's person answers every approval (its *Decision*, "That person answers its approvals") | Superseded by adr-0095 |
+| [ADR-0089-s-2](adr-0089-every-task-runs-on-behalf-of-a-person.md#decision) | ↳ Every task of someone who loses access is blocked (its *Decision*, "If that person loses access") | Superseded by adr-0231 |
 | [ADR-0090](adr-0090-a-connection-to-hq-is-a-persons-own.md) | A Connection to hq Is a Person's Own | Accepted |
 | [ADR-0091](adr-0091-work-agents-cause-is-bounded-by-its-depth.md) | Work Agents Cause Is Bounded by Its Depth, Not Its Pace | Accepted |
 | [ADR-0092](adr-0092-a-routine-is-its-own-thing-that-creates-tasks.md) | A Routine Is Its Own Thing That Creates Tasks | Superseded by adr-0177 |

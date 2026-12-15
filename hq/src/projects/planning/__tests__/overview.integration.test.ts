@@ -7,9 +7,10 @@ vi.mock('wasp/server', async () => {
   return { ...actual, prisma }
 })
 
-import { MANIFEST_BLOCKED_REASON, NO_AGENT_REASON, REWORDED_REASON, WAITING_FOR_ANSWER_REASON, WAITING_FOR_SLOT_REASON } from '../../../agents/taskExecutionReasons'
+import { LOST_ACCESS_REASON, MANIFEST_BLOCKED_REASON, NO_AGENT_REASON, REWORDED_REASON, WAITING_FOR_ANSWER_REASON, WAITING_FOR_SLOT_REASON } from '../../../agents/taskExecutionReasons'
 import { prisma } from '../../../test/db'
 import { createAgent, joinProjectAs } from '../../../test/factories'
+import { milestoneAddress } from '../milestoneAddress'
 import { getProjectOverview, OVERVIEW_MILESTONES, OVERVIEW_ROWS } from '../overviewRead'
 import { as, planWorld, refusal } from './planWorld'
 
@@ -26,20 +27,23 @@ async function world() {
 const said = (o: Awaited<ReturnType<typeof getProjectOverview>>) => o.attention.map(r => [r.kind, r.task.title])
 
 describe('are we on track @SC-2439', () => {
-  it("shows up to three milestones, next first: the project's own whole, another's with its part; each with how many are at risk", async () => {
+  it("shows its own milestones and the others it is part of, each next first and up to three, with the one total, both sides of it, and how many are at risk", async () => {
     const w = await world()
     const day = await w.milestone(w.bakery.id, 'Opening day'), delivery = await w.milestone(w.vans.id, 'First delivery', { date: new Date('2027-04-20') })
     await w.task(w.bakery.id, 'Pack the bread', { milestoneId: delivery.id, planFinish: new Date('2027-04-25') })
     await w.task(w.vans.id, 'Secret van', { milestoneId: delivery.id })
     await w.task(w.ovens.id, 'Secret oven', { milestoneId: day.id, state: 'DONE' })
     const { milestones } = await w.read(w.baker)
-    expect(milestones).toEqual([
-      { milestone: { name: 'First delivery', date: '2027-04-20', releasedAt: null }, whole: false, ours: false, progress: { done: 0, total: 1 }, unseen: 0, atRisk: 1 },
-      expect.objectContaining({ milestone: expect.objectContaining({ key: `BAKE-${day.number}` }), whole: true, ours: true, progress: { done: 1, total: 1 }, unseen: 1, atRisk: 0 }),
-    ])
-    for (let i = 0; i < OVERVIEW_MILESTONES; i++) await w.milestone(w.bakery.id, `M${i}`)
-    expect((await w.read(w.baker)).milestones).toHaveLength(OVERVIEW_MILESTONES)
-    expect((await w.read(w.owner, w.ovens.id)).milestones.map(m => [m.milestone.name, m.ours])).toEqual([['Opening day', false]])
+    expect(milestones).toEqual({
+      ours: [{ milestone: expect.objectContaining({ key: `BAKE-${day.number}` }), total: { done: 1, total: 1, atRisk: 0 }, split: { here: null, others: { done: 1, total: 1 } }, unseen: 1 }],
+      others: [{ milestone: { name: 'First delivery', date: '2027-04-20', released: false, address: milestoneAddress(delivery.id) }, total: { done: 0, total: 2, atRisk: 1 }, split: { here: { done: 0, total: 1 }, others: { done: 0, total: 1 } }, unseen: 1 }],
+    })
+    // Sooner ones of its own don't push the others off, nor the other way round.
+    for (let i = 0; i < OVERVIEW_MILESTONES; i++) await w.milestone(w.bakery.id, `M${i}`, { date: new Date('2027-04-12') })
+    const more = (await w.read(w.baker)).milestones
+    expect([more.ours.map(m => m.milestone.name), more.others.map(m => m.milestone.name)]).toEqual([['M0', 'M1', 'M2'], ['First delivery']])
+    const ovens = (await w.read(w.owner, w.ovens.id)).milestones
+    expect([ovens.ours, ovens.others.map(m => m.milestone.name)]).toEqual([[], ['Opening day']])
   })
 })
 
@@ -80,6 +84,23 @@ describe('what needs someone @SC-2439', () => {
     for (let i = 0; i < OVERVIEW_ROWS + 1; i++) await w.work(`Asks ${i}`, 'RUN_BLOCKED', MANIFEST_BLOCKED_REASON)
     const many = await w.read(w.owner)
     expect([many.attention.length, many.more]).toEqual([OVERVIEW_ROWS + 1, 7])
+  })
+})
+
+describe('a task whose person could not work there any more @SC-2439', () => {
+  it('is shown to who can settle it, saying whether they can work there again; to anyone else only as late or at risk', async () => {
+    const w = await world()
+    const admin = await prisma.user.create({ data: { displayName: 'Ada' } })
+    await joinProjectAs(w.bakery.id, admin.id, 'ADMIN')
+    await w.work('Was the baker’s', 'RUN_BLOCKED', LOST_ACCESS_REASON, { onBehalfOfUserId: w.baker.id, planFinish: new Date('2027-04-01') })
+    const row = async (who: { id: string }) => (await w.read(who)).attention[0]
+    expect(await row(admin)).toMatchObject({ kind: 'lostAccess', person: { userId: w.baker.id, name: 'Bram' }, worksHere: false })
+    // Olive is a Member: she can choose nobody, so it isn't asked of her; that it is late is.
+    expect(await row(w.owner)).toMatchObject({ kind: 'late' })
+    await prisma.projectMember.updateMany({ where: { projectId: w.bakery.id, userId: w.baker.id }, data: { role: 'MEMBER' } })
+    expect(await row(admin)).toMatchObject({ kind: 'lostAccess', worksHere: true })
+    await prisma.project.update({ where: { id: w.bakery.id }, data: { closedAt: new Date() } })
+    expect(await row(admin)).toMatchObject({ kind: 'late' })
   })
 })
 

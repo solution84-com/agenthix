@@ -28,6 +28,7 @@ import { startGate } from './startGate'
 import { startByTool } from './startByTool'
 import { refuseOwnTaskMoveWhileAsking } from './ownTaskWhileAsking'
 import type { TaskEditor } from '../../projects/taskWords'
+import { staysHere } from './runPerson'
 
 type Priority = 'low' | 'medium' | 'high'
 
@@ -104,7 +105,7 @@ export async function updateTaskOp(ctx: CallerContext, args: UpdateTaskArgs) {
   await asControlPlane(async () => refuseWorkFields(args, task.seesWork))
   refuseOwnTaskMoveWhileAsking(ctx, [task.id], [args.typeId, args.columnId, args.state].some(v => v !== undefined))
   const actor = callerActor(ctx)
-  const parentId = await parentIdOf(args.parent, ctx, task.id)
+  const parentId = await parentIdOf(args.parent, ctx, { taskIds: [task.id] })
   const blockedBy = await blockerIdsOf(args.blockedBy, ctx)
   const place = {
     typeId: args.typeId, columnId: args.columnId, state: args.state,
@@ -132,7 +133,7 @@ export async function updateTaskOp(ctx: CallerContext, args: UpdateTaskArgs) {
   const done: string[] = []
   try {
     if (hasPlace(place)) { await applyPlace(task.id, place, actor); done.push('its place') }
-    if (hasPlanChange(plan)) { await asControlPlane(() => setTaskPlan(task.id, plan, actor)); done.push('its plan or parent') }
+    if (hasPlanChange(plan)) { await asControlPlane(() => setTaskPlan(task.id, plan, actor, staysHere(ctx))); done.push('its plan or parent') }
     if (blockedBy) { await applyBlockers(task.id, blockedBy, task, ctx); done.push('what it waits on') }
     if (args.sprintId !== undefined) { await applySprint(task.projectId, [task.id], args.sprintId, actor); done.push('its sprint') }
     if (fields) { await applyFieldValues(task.id, fields, actor); done.push('its field values') }
@@ -162,7 +163,7 @@ export async function createTaskOp(ctx: CallerContext, args: CreateTaskArgs) {
   await asControlPlane(async () => refuseWorkFields(args, planner.seesWork, { making: true }))
   await checkedAgent(args.projectId, args.assignedAgentId)
   const workspaceId = await asControlPlane(() => checkedTaskWorkspace(args.projectId, args.workspaceId))
-  const parentId = await parentIdOf(args.parent, ctx)
+  const parentId = await parentIdOf(args.parent, ctx, { projectId: args.projectId })
   const blockedBy = await blockerIdsOf(args.blockedBy, ctx)
   const milestoneId = await asControlPlane(() => checkedMilestone(args.milestoneId, opensTasks(ctx)))
   const origin = await originOfRun(ctx, args.projectId, 'create_task', 'plan')

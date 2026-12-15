@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { countsOnBell, groupNotifications, isPersistent, latestPerTask, needsYou, taskKeyOf, PERSISTENT_TYPES, PROVIDER_NOTIFICATION_TYPES, SITE_NOTIFICATION_TYPES } from '../notificationKinds'
+import { countsOnBell, groupNotifications, isPersistent, latestPerTask, needsYou, taskKeyOf, PERSISTENT_TYPES, PROVIDER_NOTIFICATION_TYPES, SITE_NOTIFICATION_TYPES, TASK_MENTION_TYPE } from '../notificationKinds'
 import { describeNotification, firstRequest } from '../notificationText'
 
 const n = (type: string, status: string, id = `${type}-${status}`) => ({ id, type, status })
@@ -82,6 +82,14 @@ describe('countsOnBell @SC-526 @SC-734', () => {
     const list = [n('tool_approval', 'unread'), n('tool_approval', 'read'), n('task_waiting', 'handled'), n('system', 'unread')]
     expect(list.filter(needsYou)).toHaveLength(2)
     expect(list.filter(countsOnBell)).toHaveLength(1)
+  })
+
+  it('counts being named in a comment until it is seen, though it asks for nothing (tasks.md T14)', () => {
+    expect(countsOnBell(n(TASK_MENTION_TYPE, 'unread'))).toBe(true)
+    expect(countsOnBell(n(TASK_MENTION_TYPE, 'read'))).toBe(false)
+    expect(countsOnBell(n(TASK_MENTION_TYPE, 'dismissed'))).toBe(false)
+    expect(needsYou(n(TASK_MENTION_TYPE, 'unread'))).toBe(false)
+    expect(groupNotifications([n(TASK_MENTION_TYPE, 'unread')]).earlier).toHaveLength(1)
   })
 
   it('keeps counting a persistent one while it is open, seen or not, and stops once it is handled', () => {

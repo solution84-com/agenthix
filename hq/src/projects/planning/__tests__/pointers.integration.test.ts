@@ -28,7 +28,7 @@ describe('what a task points to, as each reader is shown it @AS7 @SC-2414', () =
     await joinProjectAs(project.id, reader.id, role)
     expect((await taskPointers([task.id], reader.id)).get(task.id)).toStrictEqual({ name: 'Pay in three', date: FINISH, id: task.id, key: 'GROW-12' })
     expect((await milestonePointers([milestone.id], reader.id)).get(milestone.id))
-      .toStrictEqual({ name: 'Spring sale 2027', date: FINISH, releasedAt: null, id: milestone.id, key: 'GROW-14' })
+      .toStrictEqual({ name: 'Spring sale 2027', date: FINISH, released: false, id: milestone.id, key: 'GROW-14' })
   })
 
   it("someone outside, an organisation's admin too: its name and date, and no field that says where it is", async () => {
@@ -36,8 +36,19 @@ describe('what a task points to, as each reader is shown it @AS7 @SC-2414', () =
     for (const role of ['MEMBER', 'ADMIN'] as const) {
       const reader = await createUserWithRole(role)
       expect((await taskPointers([task.id], reader.id)).get(task.id)).toStrictEqual({ name: 'Pay in three', date: FINISH })
-      expect((await milestonePointers([milestone.id], reader.id)).get(milestone.id)).toStrictEqual({ name: 'Spring sale 2027', date: FINISH, releasedAt: null })
+      expect((await milestonePointers([milestone.id], reader.id)).get(milestone.id)).toStrictEqual({ name: 'Spring sale 2027', date: FINISH, released: false })
     }
+  })
+
+  it('of a released milestone: that it is released, and to nobody the day it was', async () => {
+    const { project, milestone } = await plan()
+    await prisma.milestone.update({ where: { id: milestone.id }, data: { releasedAt: new Date('2027-03-21') } })
+    const [inside, outside] = [await createUserWithRole('MEMBER'), await createUserWithRole('MEMBER')]
+    await joinProjectAs(project.id, inside.id, 'VIEWER')
+    expect((await milestonePointers([milestone.id], inside.id)).get(milestone.id))
+      .toStrictEqual({ name: 'Spring sale 2027', date: FINISH, released: true, id: milestone.id, key: 'GROW-14' })
+    expect((await milestonePointers([milestone.id], outside.id)).get(milestone.id))
+      .toStrictEqual({ name: 'Spring sale 2027', date: FINISH, released: true })
   })
 
   it('a project open to its space is opened by its people, and by nobody else', async () => {

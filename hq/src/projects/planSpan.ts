@@ -1,4 +1,4 @@
-/** A task's plan and its span with its subtasks' (adr-0098). Pure. */
+/** A task's plan dates (adr-0098). Pure. */
 import { HttpError } from 'wasp/server'
 
 type Plan = { planStart: Date | null; planFinish: Date | null }
@@ -25,15 +25,4 @@ export function refuseInvertedPlan(plan: Plan): void {
   if (plan.planStart && plan.planFinish && plan.planFinish < plan.planStart) {
     throw new HttpError(400, 'A plan\'s finish date cannot be before its start date')
   }
-}
-
-/** A task's span with its subtasks': its own plan, each end it lacks taken from the span of theirs. */
-export function spanWithSubtasks(own: Plan, tasks: Plan[]): { start: Date; finish: Date; fromTasks: boolean } | null {
-  const dates = tasks.flatMap(t => [t.planStart, t.planFinish]).filter((d): d is Date => d !== null)
-  const min = dates.length ? new Date(Math.min(...dates.map(d => d.getTime()))) : null
-  const max = dates.length ? new Date(Math.max(...dates.map(d => d.getTime()))) : null
-  const start = own.planStart ?? min
-  const finish = own.planFinish ?? max
-  if (!start || !finish) return null
-  return { start, finish, fromTasks: !own.planStart && !own.planFinish }
 }

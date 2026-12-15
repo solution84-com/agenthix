@@ -21,7 +21,7 @@ export const ORG_ESCAPING_TOOLS = [
 ] as const
 export type OrgEscapingTool = (typeof ORG_ESCAPING_TOOLS)[number]
 
-// An org admin shapes structure (spec §6.4): products and programmes, which one
+// An org admin shapes structure (spec §6.4): products and programs, which one
 // a project is filed under, sites, people and their org roles. Creating a project
 // needs only membership here, as in the browser; the space's gate then decides
 // (projectCreateGate), the run's person becoming its first admin.

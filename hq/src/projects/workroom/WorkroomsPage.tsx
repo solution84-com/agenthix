@@ -14,6 +14,7 @@ import { TICK_MS, useWorkroomActs, useWorkroomClock } from './useWorkroomLive'
 import type { WorkroomAgent, WorkroomNeed, WorkroomNow, WorkroomProject, WorkroomsView } from './workroomTypes'
 import { countCards, quietLine, stopTitle } from './workroomWords'
 import { useBackgroundRead } from '@agenthix/ui/attention'
+import { RoleLine } from '../components/RoleLine'
 
 const LINK = `inline-flex items-center rounded text-small text-link hover:underline ${FOCUS_RING}`
 const TITLE = 'Workrooms'
@@ -57,6 +58,7 @@ export function WorkroomsPage() {
   const controlsOf = (p: WorkroomProject, a: WorkroomAgent): CardControls => {
     const viewer = p.personal ? undefined : whyNotIn(p.projectId)
     return {
+      locked: !!viewer,
       startWhy: p.personal ? 'Start from your space' : 'Start from the project’s Workroom',
       startTitle: 'Start from the project’s Workroom',
       onStop: () => act(`${a.name} was not stopped`, () => stopMine({ projectId: p.projectId, agentId: a.agentId })),
@@ -108,6 +110,8 @@ export function WorkroomsPage() {
                   {p.projectName}<ChevronRight size={16} aria-hidden />
                 </Link>
               </div>
+              {/* Where nothing may be done, as in a closed project, why is said once, above its cards (tasks.md T5b). */}
+              {!p.personal && whyNotIn(p.projectId) && <div className="pb-2"><RoleLine project={{ id: p.projectId, name: p.projectName }} /></div>}
               <AgentCards
                 entries={entriesOf(p).map(e => ({ ...e, place: undefined }))} now={now}
                 onReorder={!p.personal && !onlyNeeds && !whyNotIn(p.projectId)

@@ -9,13 +9,13 @@ vi.mock('../../../../../../ui/node_modules/react/jsx-runtime.js', async () => aw
 vi.mock('../../../../../../ui/node_modules/react/jsx-dev-runtime.js', async () => await import('react/jsx-dev-runtime'))
 
 const h = vi.hoisted(() => ({
-  reads: {} as Record<string, unknown>, refetch: vi.fn(), runTask: vi.fn(), updateTask: vi.fn(), approveManifest: vi.fn(), rejectManifest: vi.fn(), asked: [] as unknown[][],
+  reads: {} as Record<string, unknown>, refetch: vi.fn(), runTask: vi.fn(), updateTask: vi.fn(), setTaskOnBehalfOf: vi.fn(), approveManifest: vi.fn(), rejectManifest: vi.fn(), asked: [] as unknown[][],
 }))
 vi.mock('wasp/client/operations', () => ({
   useQuery: (op: string, args: unknown) => { h.asked.push([op, args]); return { data: undefined, error: null, isLoading: false, dataUpdatedAt: Date.now(), refetch: h.refetch, ...(h.reads[op] as object) } },
-  useAction: (op: 'runTask' | 'updateTask' | 'approveManifest' | 'rejectManifest') => h[op],
+  useAction: (op: 'runTask' | 'updateTask' | 'setTaskOnBehalfOf' | 'approveManifest' | 'rejectManifest') => h[op],
   getProjectOverview: 'getProjectOverview', getTaskSession: 'getTaskSession', getSessionPendingManifest: 'getSessionPendingManifest',
-  runTask: 'runTask', updateTask: 'updateTask', approveManifest: 'approveManifest', rejectManifest: 'rejectManifest',
+  runTask: 'runTask', updateTask: 'updateTask', setTaskOnBehalfOf: 'setTaskOnBehalfOf', approveManifest: 'approveManifest', rejectManifest: 'rejectManifest',
 }))
 vi.mock('../../../agents/avatarOf', () => ({ avatarOf: () => null }))
 vi.mock('../../../../shared/components/MarkdownMessage', () => ({ MarkdownMessage: ({ content }: { content: string }) => <p>{content}</p> }))
@@ -35,10 +35,10 @@ const ROWS: AttentionRow[] = [
 ]
 const COUNTS = { BACKLOG: 1, TODO: 2, IN_PROGRESS: 3, DONE: 4, total: 10 }
 const answer = (patch: Partial<ProjectOverviewAnswer> = {}): ProjectOverviewAnswer => ({
-  milestones: [
-    { milestone: { name: 'Spring sale', date: null, releasedAt: null }, whole: false, progress: { done: 9, total: 34 }, unseen: 0, atRisk: 1, ours: false },
-    { milestone: { id: 'm2', key: 'WEB-9', name: 'Launch', date: '2040-05-28', releasedAt: null, project: { id: 'p1', key: 'WEB', name: 'Web' } }, whole: true, progress: { done: 1, total: 2 }, unseen: 0, atRisk: 0, ours: true },
-  ],
+  milestones: {
+    ours: [{ milestone: { id: 'm2', key: 'WEB-9', name: 'Launch', date: '2040-05-28', released: false, releasedAt: null, project: { id: 'p1', key: 'WEB', name: 'Web' } }, total: { done: 1, total: 2, atRisk: 0 }, split: { here: { done: 1, total: 2 }, others: null }, unseen: 0 }],
+    others: [{ milestone: { name: 'Spring sale', date: null, released: false, address: 'a'.repeat(32) }, total: { done: 9, total: 34, atRisk: 1 }, split: { here: { done: 1, total: 11 }, others: { done: 8, total: 23 } }, unseen: 4 }],
+  },
   attention: ROWS, more: 3, counts: COUNTS, running: [{ task: task(6, 'Brief support'), agent, since }], ...patch,
 })
 
@@ -54,22 +54,26 @@ const show = (data: ProjectOverviewAnswer | undefined, props: Partial<Parameters
   )
 }
 
-beforeEach(() => { h.reads = {}; h.asked = []; for (const f of [h.refetch, h.runTask, h.updateTask, h.approveManifest]) f.mockReset().mockResolvedValue(undefined) })
+beforeEach(() => { h.reads = {}; h.asked = []; for (const f of [h.refetch, h.runTask, h.updateTask, h.setTaskOnBehalfOf, h.approveManifest]) f.mockReset().mockResolvedValue(undefined) })
 afterEach(cleanup)
 
 describe('on track @SC-2441', () => {
-  it('says whose each milestone is, its share, and how many are at risk; one out of sight by its name alone', () => {
+  it('puts this project’s own milestones before the others it is part of, each with its one total, both sides of it, and how many are at risk', () => {
     show(answer())
-    const [hidden, ours] = within(screen.getByRole('region', { name: 'On track?' })).getAllByRole('link').slice(1)
-    expect(hidden.textContent).toContain("In a project you can't see")
-    expect(hidden.textContent).toContain('26%of our part · 9 of 34')
-    expect(hidden.textContent).toContain('1 at risk')
-    expect(hidden.getAttribute('href')).toBe('/projects/WEB?tool=roadmap')
-    expect(ours.textContent).toContain('Ours50%of all of it · 1 of 2')
+    const group = (name: string) => within(screen.getByRole('region', { name })).getByRole('link')
+    const ours = group('This project’s milestones'), hidden = group('Other milestones we’re part of')
+    expect(ours.textContent).toMatch(/^LaunchWEB-9 · 28 May 2040 · in .*1 of 2 doneThis project1 of 2Other projectsNone$/)
     expect(ours.getAttribute('href')).toBe('/milestones/WEB-9')
+    expect(hidden.textContent).toBe('Spring sale1 at riskAnother project · No date9 of 34 doneThis project1 of 11Other projects8 of 23')
+    expect(hidden.getAttribute('href')).toBe(`/milestones/${'a'.repeat(32)}`)
+    expect(screen.getAllByRole('heading').map(h => h.textContent).slice(0, 3)).toEqual(['On track?', 'This project’s milestones', 'Other milestones we’re part of'])
   })
-  it('is left out when there are none', () => {
-    show(answer({ milestones: [] }))
+  it('leaves out a group with none, and the whole where both have none', () => {
+    const { ours } = answer().milestones
+    show(answer({ milestones: { ours, others: [] } }))
+    expect(screen.queryByText('Other milestones we’re part of')).toBeNull()
+    cleanup()
+    show(answer({ milestones: { ours: [], others: [] } }))
     expect(screen.queryByText('On track?')).toBeNull()
   })
 })
@@ -102,6 +106,19 @@ describe('needs attention @SC-2441', () => {
     const dialog = await screen.findByRole('dialog', { name: /Write the report wasn’t run/ })
     expect(dialog.textContent).toContain('already queued or under way. Nothing was changed.')
     expect(h.refetch).not.toHaveBeenCalled()
+  })
+
+  it('keeps a task for the person it was held for, once they can work here again, in one press', async () => {
+    const lost = (worksHere: boolean) => answer({ attention: [{ kind: 'lostAccess', task: task(7, 'Ask for the prints'), agent, person: { userId: 'g1', name: 'Grower' }, worksHere }] })
+    show(lost(true))
+    fireEvent.click(screen.getByRole('button', { name: 'Keep it for Grower: Ask for the prints' }))
+    await waitFor(() => expect(h.refetch).toHaveBeenCalled())
+    expect(h.setTaskOnBehalfOf).toHaveBeenCalledWith({ taskId: 't7', userId: 'g1' })
+    cleanup()
+    show(lost(false))
+    expect(screen.queryByRole('button', { name: /Keep it/ })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Choose someone: Ask for the prints' }))
+    expect(at).toBe('/projects/WEB?tool=tasks&task=WEB-7&at=waiting')
   })
 
   it("assigns one of the project's agents", async () => {

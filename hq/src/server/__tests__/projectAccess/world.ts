@@ -88,7 +88,7 @@ export async function projectWorld() {
   const site = await prisma.executionSite.findFirstOrThrow()
   // A team of nobody's is in it, so nobody's role comes from there.
   const team = await prisma.team.create({ data: { name: 'Orchard hands', createdBy: admin!.id, projects: { create: { projectId: project.id, role: 'MEMBER', addedById: admin!.id } } } })
-  // It runs on that site, and is filed under a product and a programme.
+  // It runs on that site, and is filed under a product and a program.
   const product = await createProduct({ name: 'Orchard', slug: 'orchard' })
   const program = await prisma.program.create({ data: { name: 'Harvest', slug: 'harvest' } })
   await prisma.project.update({ where: { id: project.id }, data: { executionSiteId: site.id, productId: product.id, programId: program.id } })

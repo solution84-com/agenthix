@@ -266,7 +266,7 @@ export async function updateProject(params: {
   if (description !== undefined) data.description = description
   const checkedProduct = checkedLinkId(productId, 'product')
   if (checkedProduct !== undefined) data.productId = checkedProduct
-  const checkedProgram = checkedLinkId(programId, 'programme')
+  const checkedProgram = checkedLinkId(programId, 'program')
   if (checkedProgram !== undefined) data.programId = checkedProgram
   const checkedAgent = checkedLinkId(defaultAgentId, 'agent')
   if (checkedAgent !== undefined) data.defaultAgentId = checkedAgent

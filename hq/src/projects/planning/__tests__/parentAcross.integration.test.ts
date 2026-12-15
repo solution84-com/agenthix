@@ -27,7 +27,8 @@ import { getAllTasks, getBoard, getProject, getProjectByKey, getTask, getTaskByK
 import { getProjectSprints, getProjectSprintTasks, getSprintPlanning } from '../../sprintOperations'
 import { getMyTaskList, getTaskList } from '../../taskList/taskListQuery'
 import { getTaskTypes } from '../../taskTypeOperations'
-import { getTimeline } from '../../timeline'
+import { getRoadmap } from '../roadmapRead'
+import { getTimelineRows } from '../timelineRows'
 
 const DAY = new Date('2027-03-19')
 let w: Awaited<ReturnType<typeof world>>
@@ -72,7 +73,6 @@ const READS: Record<string, (c: never) => unknown> = {
   getProjectSprintTasks: c => getProjectSprintTasks({ sprintId: w.sprint.id }, c),
   getProjectSprints: c => getProjectSprints({ projectId: w.shop.id }, c),
   getSprintPlanning: c => getSprintPlanning({ projectId: w.shop.id }, c),
-  getTimeline: c => getTimeline({ projectId: w.shop.id, from: '2027-03-01', to: '2027-04-01' }, c),
   updateTask: c => updateTask({ taskId: w.task.id, title: 'Instalments' }, c),
   updateTaskPlan: c => updateTaskPlan({ taskId: w.task.id, planFinish: '2027-03-19' }, c),
   list_tasks: () => listTasksOp(connection(w.person.id), { projectId: w.shop.id }),
@@ -104,10 +104,11 @@ describe('a parent in a project the reader can’t open @AS7 @SC-2414', () => {
 })
 
 describe('a subtask in a project the reader can’t open @AS7 @SC-2415', () => {
-  it('is a number in a list and on a board, and nothing on the timeline', async () => {
+  it('is a number in a list, on a board and on the timeline', async () => {
     const list = await getTaskList({ projectId: w.shop.id }, as(w.person))
     expect(JSON.stringify(list)).not.toMatch(/Secret/)
-    const timeline = JSON.stringify(await getTimeline({ projectId: w.shop.id, from: '2027-03-01', to: '2027-04-01' }, as(w.person)))
+    const timeline = JSON.stringify([await getRoadmap({ projectId: w.shop.id, dates: true }, as(w.person)), await getTimelineRows({ none: true, projectId: w.shop.id }, as(w.person)), await getTimelineRows({ taskId: w.open.id }, as(w.person))])
+    expect(timeline).toContain('Checkout')
     expect(timeline).not.toContain(w.hidden.id)
     expect(timeline).not.toContain('2031')
   })

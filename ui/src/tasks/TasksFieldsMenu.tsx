@@ -28,7 +28,7 @@ function Item({ label, hint, on, onToggle }: { label: string; hint?: string; on:
 }
 
 /**
- * Fields ▾ (T2, D4): which columns a list's lines show. Status, Parent, Agent and Due by default; Sprint, Priority and each
+ * Fields ▾ (T2, D4): which columns a list's lines show. Status, Agent and Due to start with; Parent, Sprint, Priority and each
  * single-select custom field can be added. The menu stays open while columns are ticked.
  */
 export function TasksFieldsMenu({ columns, fields, onColumns }: {

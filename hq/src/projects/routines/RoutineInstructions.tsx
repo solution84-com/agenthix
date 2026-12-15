@@ -34,10 +34,12 @@ export function RoutineInstructions({ value, onSave, readOnlyWhy }: {
     if (saved) done()
   }
 
+  // Who may not change them reads them (tasks.md T5b).
+  if (readOnlyWhy) return value.trim() ? preview(value) : null
   return (
-    <div title={readOnlyWhy}>
+    <div>
       <MarkdownBox
-        key={round} defaultTab="preview" disabled={!!readOnlyWhy}
+        key={round} defaultTab="preview"
         value={draft} onChange={v => { setDraft(v); setEditing(true) }} label="Instructions" placeholder={INSTRUCTIONS_PLACEHOLDER}
         renderPreview={preview} onSubmit={() => void save()}
         footer={changed ? <>

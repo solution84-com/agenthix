@@ -157,18 +157,6 @@ export function filterChips(f: TaskListFilters, kind: TaskListKind, options: Tas
   return chips
 }
 
-/** "just now", "12 min ago", "3 h ago", "yesterday", "4 Nov". */
-export function updatedText(iso: string, now: Date): string {
-  const at = new Date(iso)
-  const minutes = Math.floor((now.getTime() - at.getTime()) / 60_000)
-  if (minutes < 1) return 'just now'
-  if (minutes < 60) return `${minutes} min ago`
-  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()
-  if (at.getTime() >= startOfToday) return `${Math.floor(minutes / 60)} h ago`
-  if (at.getTime() >= startOfToday - 24 * 60 * 60 * 1000) return 'yesterday'
-  return dayLabel(at, now)
-}
-
 const dayOf = (iso: string) => new Date(`${iso}T00:00`)
 
 /** A line's due date: "12 Nov", "Late · 6 Nov"; null when it has none. */

@@ -1,7 +1,7 @@
 /**
  * Making a personal project (models from one place, part 4): any active person, as many as they like. It asks
  * for a name, a description and, if the person typed one, its key — the site is the one that holds the person's own storage, the
- * owner is its one admin, and it has no product, programme, members or billing profile.
+ * owner is its one admin, and it has no product, program, members or billing profile.
  */
 import type { CreatePersonalProject } from 'wasp/server/operations'
 import { HttpError, prisma } from 'wasp/server'

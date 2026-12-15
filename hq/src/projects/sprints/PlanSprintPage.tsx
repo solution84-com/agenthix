@@ -22,6 +22,7 @@ import { SPRINTS_SECTION, sprintsPath } from './sprintPaths'
 import type { SprintCard } from './SprintTaskBits'
 import { tasksText } from './sprintWords'
 import { usePlanMoves, type Side } from './usePlanMoves'
+import { PageRoleLine } from '../components/RoleLine'
 
 const QUIET_LINK = `rounded text-small text-link not-disabled:hover:underline ${FOCUS_RING} ${DISABLED}`
 
@@ -157,7 +158,7 @@ export function PlanSprintPage() {
         <div className="flex items-start gap-3 max-lg:hidden">
           <div className="min-w-0 flex-1">
             <h1 className="truncate text-h2 font-medium text-text-primary">{title}</h1>
-            <p className="text-small text-text-muted">{why ? `What is planned in it, and what is left in Backlog and To do. ${why.replace(/\.?$/, '.')}` : `Drag tasks between the two lists, or within ${sprintName} to order them. Each move is saved as you make it.`}</p>
+            <p className="text-small text-text-muted">{why ? 'What is planned in it, and what is left in Backlog and To do.' : `Drag tasks between the two lists, or within ${sprintName} to order them. Each move is saved as you make it.`}</p>
           </div>
           <div className="flex shrink-0 items-center gap-2">
             {ask && <button type="button" onClick={ask.onSelect} className={QUIET_LINK}>{ask.label} ›</button>}
@@ -165,6 +166,7 @@ export function PlanSprintPage() {
           </div>
         </div>
         {!why && <p className="text-small text-text-muted lg:hidden">Each move is saved as you make it.</p>}
+        {projectId && <PageRoleLine projectId={projectId} when={!!why} framed={false} className="pt-2" />}
         {!plan.failedWithoutData && plan.nudge}
 
         {sprint === null ? (

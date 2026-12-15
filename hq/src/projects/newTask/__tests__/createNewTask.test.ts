@@ -31,10 +31,12 @@ describe('making a new task', () => {
     expect(a.setTaskSchedule).not.toHaveBeenCalled()
   })
 
-  it('adds no file for someone who only plans in the project', async () => {
+  it('leaves out what only a member chooses, and files, for someone who only plans in the project', async () => {
     const a = actions()
-    await createNewTask('p1', { ...emptyNewTask(), title: 'x', files: [new File(['a'], 'a.png')] }, null, a, freshProgress(), false)
+    await createNewTask('p1', { ...emptyNewTask(), title: 'x', agentId: 'a1', modelChoice: 'p/opus', startsAt: '2030-01-02T09:30', files: [new File(['a'], 'a.png')] }, null, a, freshProgress(), false)
     expect(a.uploadFile).not.toHaveBeenCalled()
+    expect(a.setTaskSchedule).not.toHaveBeenCalled()
+    expect(vi.mocked(a.createTask).mock.calls[0][0]).not.toHaveProperty('assignedAgentId')
   })
 
   it('plans it into the chosen sprint (the server moves a Backlog task to To do, N1) and sets its custom fields', async () => {

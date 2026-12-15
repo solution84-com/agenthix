@@ -59,7 +59,7 @@ describe('opening a milestone by its key @SC-2420', () => {
     const { person, project, milestone } = await world()
     const made = await milestone('Spring sale')
     const opened = await getMilestoneByKey({ milestoneKey: `${project.key}-${made.number}` }, ctx(person))
-    expect(opened).toMatchObject({ id: made.id, name: 'Spring sale', key: `${project.key}-1`, project: { id: project.id }, tasks: [] })
+    expect(opened).toMatchObject({ id: made.id, name: 'Spring sale', key: `${project.key}-1`, project: { id: project.id }, tasks: { cards: [], ungrouped: [] } })
   })
 
   it('answers one not found for a task\'s number, a number nobody has, no such project, and one they can\'t see', async () => {

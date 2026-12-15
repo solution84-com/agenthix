@@ -6,9 +6,7 @@
 import { prisma } from 'wasp/server'
 import { entitledProjectsFilter, visibleProjectsFilter } from '../projects/membership'
 import { isOpenToAll } from '../projects/taskCommentLive'
-import { taskActionUrl, taskKeyOf } from './notificationKinds'
-
-export const TASK_MENTION_TYPE = 'task_mention'
+import { TASK_MENTION_TYPE, taskActionUrl, taskKeyOf } from './notificationKinds'
 
 const SUBJECT = 'task-comment:'
 export const mentionSubject = (commentId: string): string => `${SUBJECT}${commentId}`

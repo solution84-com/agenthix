@@ -28,7 +28,7 @@ flowchart TD
     Run -.->|"or this one"| UC
 ```
 
-**Storage belongs to a project or to a person, and to nothing else.** Agents, products, programmes and
+**Storage belongs to a project or to a person, and to nothing else.** Agents, products, programs and
 teams own no storage ([ADR-0061](../../adr/adr-0061-a-product-and-a-programme-group-work-and-own-nothing.md)).
 An agent has no folder of its own: it works in whichever project's or person's storage the run is in.
 The word used throughout the architecture documents for one owner's storage is a **storage boundary**.

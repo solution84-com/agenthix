@@ -78,7 +78,8 @@ a task takes it as a required argument. The answer is built field by field (`tas
 **Across projects, nothing opens through a parent, a milestone or a blocker**
 ([ADR-0233](../adr/adr-0233-a-task-has-one-parent-in-any-project-and-nothing-opens-through-it.md)). Whatever follows one asks again,
 for the project at the other end. Out of sight it gives a name and a date for a parent or a milestone
-(`hq/src/projects/planning/shownPointers.ts`), and a number for everything else (`progress.ts` beside it). What is shown is in
+(`hq/src/projects/planning/shownPointers.ts`), for a milestone its totals too and a page at an address that names nothing
+(`milestoneElsewhere.ts`), and a number for everything else (`progress.ts` beside it). What is shown is in
 [planning across projects](../concepts/tasks/planning.md#what-shows-of-a-project-you-cant-see).
 
 ## Changing tasks, and what stays the work's
@@ -146,7 +147,7 @@ A socket room is read like a query, and each kind asks the check of what it carr
 | Room | Carries | Needs |
 |---|---|---|
 | `plan:<task>` | That an open comment was written or changed | The tasks |
-| `board:<board>` | That something on a board moved, and nothing of it | The tasks |
+| `board:<board>` | That a task on a board, or a milestone its project's tasks are due for, changed, and nothing of it | The tasks |
 | `task:<task>` | A run's output, its requests, and the comments that aren't open | The work |
 | `conversation:`, `session:`, `workspace:` | What each is | Their own rules |
 
@@ -163,7 +164,8 @@ goes through one function (`hq/src/projects/lossOfWork.ts`). In the same act:
 - their open screens leave the rooms that carry the work, and voice of theirs there ends;
 - their home there is deleted on each site that holds one; a site that is away does it when it connects.
 
-Open tasks done on their behalf wait for someone else. Notifications are read through the check of what they name each time, so
+Open tasks done on their behalf that have an agent or a run wait for someone else, until a project admin says who: them again, if they
+work there again, in one press. The rest stay as they are, and no start of one is done on behalf of someone who can't work there. Notifications are read through the check of what they name each time, so
 they go with the role and come back with it. An address already handed out for a file works until it expires, five minutes at
 most, since it is signed and no relay asks hq ([files-and-relays.md](files-and-relays.md)).
 

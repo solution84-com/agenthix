@@ -155,7 +155,8 @@ of its tasks is not done it must say where those go (`next` or `none`), and thei
 `rename_sprint` names a sprint (its number stays). `list_milestones`, `create_milestone` and `update_milestone`
 read and change a project's milestones, which tasks of any type and any project may be due for; `update_milestone` also
 releases one and reopens it, and `delete_milestone` removes one and leaves its tasks. `get_roadmap` reads the milestones
-to come with what is in each and how far it is, of one project or of every project the person sees. What is in a project
+to come, of one project or of every project the person sees: how far each is, the same whoever asks, its epics and initiatives, how many
+tasks are in neither, and the epics and initiatives with no milestone. What is in a project
 the call doesn't reach is a number, and a milestone there a name and a date. See [board.md](../../concepts/tasks/board.md) and
 [planning across projects](../../concepts/tasks/planning.md).
 

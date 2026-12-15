@@ -23,7 +23,9 @@ import { getAllBoards, getProjectByKey, getProjects, getTaskByKey, getTaskCommen
 import { getMyTasks } from '../../../projects/myTasksQueries'
 import { ACTIVITY_PAGE, getTaskActivity } from '../../../projects/taskActivityQueries'
 import { getTaskList } from '../../../projects/taskList/taskListQuery'
-import { getTimeline } from '../../../projects/timeline'
+import { getRoadmap } from '../../../projects/planning/roadmapRead'
+import { getRoadmapWork } from '../../../projects/planning/roadmapWork'
+import { getTimelineRows } from '../../../projects/planning/timelineRows'
 import { visiblePinnedItems } from '../../../pins/pinnedItems'
 import { withStatedClientVersion } from '../../clientScope'
 import { freshWorld, PLAN, type ProjectWorld } from './world'
@@ -95,18 +97,20 @@ describe('a Viewer and a Planner read the plan @AS3 @SC-2388 @SC-2389', () => {
     expect(rest).toHaveLength(25)
   })
 
-  it('the timeline shows what is planned, and asks no site for runs; a range around its start time is empty', async () => {
+  it('the roadmap over dates has what is planned and the sprints, no start time and no work, and asks no site for runs', async () => {
     const w = await freshWorld()
     site.listRunsPage.mockClear()
-    const drawn = async (who: { id: string }, range: object = {}) => {
-      const { tasks, parents } = await getTimeline({ projectId: w.project.id, ...range }, as(who))
-      return [...parents, ...tasks].map(t => t.key)
+    const read = async (who: { id: string }) => [await getRoadmap({ projectId: w.project.id, dates: true }, as(who)), await getTimelineRows({ none: true, projectId: w.project.id }, as(who)), await getRoadmapWork({ projectId: w.project.id }, as(who))] as const
+    for (const who of both(w)) {
+      const [, , work] = await read(who)
+      expect([work.starts, work.runs]).toEqual([[], { slices: [], unavailable: null }])
     }
-    const round = { from: '2027-02-20', to: '2027-03-20' }
-    expect(await drawn(w.people.viewer)).toEqual(['WORLD-1'])
-    expect(await drawn(w.people.viewer, round)).toEqual([])
     expect(site.listRunsPage).not.toHaveBeenCalled()
-    expect(await drawn(w.people.admin, round)).toEqual(['WORLD-1'])
+    // Their plan is the same one a Member reads, but for what each may change.
+    const plan = (answer: unknown) => JSON.stringify(answer, (key, value: unknown) => (key === 'mayPlan' || key === 'agents' ? undefined : value))
+    const [roadmap, rows, work] = await read(w.people.admin)
+    expect(work.starts.map(s => s.taskId)).toContain(w.task.id)
+    for (const who of both(w)) { const theirs = await read(who); expect([plan(theirs[0]), plan(theirs[1])]).toEqual([plan(roadmap), plan(rows)]) }
   })
 
   it('every board but the execution one, which is as a board that is not there, listed, opened or pinned', async () => {

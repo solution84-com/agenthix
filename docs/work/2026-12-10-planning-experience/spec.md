@@ -24,7 +24,7 @@ inside one project, and has nowhere to plan across them.
 
 Done when:
 
-- A task can have **subtasks in any project**, to any depth, and its page says how far they all are.
+- A task can have **subtasks in any project**, up to eight levels, and its page says how far they all are.
 - A **roadmap** shows everything that has a milestone, from every project a person can open, or from one.
 - Someone can **plan in a project without seeing its work**: its conversations, files, agents' runs and results.
 - A project's **Overview** answers three questions: are we on track, what needs someone, what is happening now.
@@ -129,7 +129,7 @@ lists and boards, Members, Settings, a milestone, the Overview.
 | | Decision | Why |
 |---|---|---|
 | D1 | Everything is a project: no programs, links or approvals | The earlier model needed explaining before it could be used |
-| D2 | One parent, any task, any project, any depth | Each organisation breaks work down its own way |
+| D2 | One parent, any task, any project, eight levels at most | Each organisation breaks work down its own way |
 | D3 | A type is a label | A rule tied to a type is a rule someone has to learn |
 | D4 | A task with subtasks is a task: its own status, agent and runs, counted in totals | Finishing the parts does not finish the whole; a person decides that |
 | D5 | Access comes only from a role where a task lives | One question, one answer; nothing opens as a side effect |
@@ -143,7 +143,7 @@ lists and boards, Members, Settings, a milestone, the Overview.
 
 ## Not in this unit
 
-- Products on the roadmap, saved views, filters beyond one project.
+- Products on the roadmap and saved views. A drawing of what waits for what inside one task: its Subtasks say it in words.
 - A *Won't do* status. Discussions that are not about a task. A default project for a space.
 - A role that reads the work and changes nothing. Today's Viewer was one. The live demo keeps it for its visitors (access.md A6b).
 - The old grouping named *Program* (a label over projects, adr-0061): left as it is.

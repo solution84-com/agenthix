@@ -43,7 +43,7 @@ export function SettingsFormFrame({ projectKey, place, projectName, title, under
     <AppShell
       breadcrumbs={breadcrumbs}
       placeNav={place ? placeNavOf(place, SETTINGS_SECTION) : null}
-      mobileHeader={<FormTopBar title={title} under={[name, 'Task types'].filter(Boolean).join(' · ')} onCancel={onCancel} submit={submit ?? { label: 'Save', disabled: true }} />}
+      mobileHeader={<FormTopBar title={title} under={[name, 'Task types'].filter(Boolean).join(' · ')} onCancel={onCancel} submit={submit ?? undefined} />}
     >
       <main className="flex min-w-0 flex-1 flex-col overflow-y-auto">
         <div className="px-6 py-6 max-lg:px-3 max-lg:py-4">

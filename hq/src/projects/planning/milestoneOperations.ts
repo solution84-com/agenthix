@@ -1,16 +1,17 @@
 /**
  * Changing milestones (roadmap.md RD7, RD10, RD11; access.md A15, A16): for who plans the milestone's project. Putting a
- * task on one is a change to the task, for who plans its project (`planOperations.ts`); taking it off is either side's.
+ * task on one is a change to the task, for who plans its project (`planOperations.ts`, and here several at once); taking it
+ * off is either side's.
  */
 import { HttpError } from 'wasp/server'
 import type { Milestone } from 'wasp/entities'
 import { NOTHING_CHANGED } from '../membership'
-import { requireMayPlan, seesTasks } from '../taskAccess'
+import { requireMayPlan, requireMayPlanTask, seesTasks } from '../taskAccess'
 import { personActor } from '../taskActivity'
 import { projectOfTaskOrNull } from '../resourceEntitlement'
 import { milestoneOutOfSight } from './milestoneReads'
 import {
-  createMilestone as create, deleteMilestone as remove, MILESTONE_NOT_FOUND, projectOfMilestone, releaseMilestone as release, reopenMilestone as reopen,
+  checkedMilestone, createMilestone as create, deleteMilestone as remove, MILESTONE_NOT_FOUND, projectOfMilestone, putOnMilestone, releaseMilestone as release, reopenMilestone as reopen,
   takeOffMilestone as takeOff, updateMilestone as update, type MilestoneFields,
 } from './milestones'
 import { userOf } from './subtasks'
@@ -46,6 +47,26 @@ export const releaseMilestone = async ({ milestoneId }: { milestoneId: string },
 
 export const reopenMilestone = async ({ milestoneId }: { milestoneId: string }, context: Ctx): Promise<Milestone> => {
   return reopen(milestoneId, personActor(await plannerOf(milestoneId, context, 'Reopening this milestone')))
+}
+
+/** The most tasks put on a milestone at once. */
+export const TASKS_AT_ONCE = 100
+export type AddToMilestoneArgs = { milestoneId: string; taskIds: string[] }
+
+/**
+ * Puts tasks that are there already on this milestone, all of them or none (RD10b). Each is a change to that task, so it
+ * takes who plans its project; of the milestone's they need only see it (access.md A15). Released, or in a closed
+ * project, it takes none.
+ */
+export const addToMilestone = async ({ milestoneId, taskIds }: AddToMilestoneArgs, context: Ctx): Promise<{ added: number }> => {
+  const me = userOf(context)
+  // Asked first, so one they can't see is as one that isn't there whatever they name to put on it.
+  const onto = await checkedMilestone(typeof milestoneId === 'string' ? milestoneId : '', projectId => seesTasks(projectId, me))
+  if (!Array.isArray(taskIds) || taskIds.length === 0) throw new HttpError(400, `Name the tasks to add. ${NOTHING_CHANGED}`)
+  if (taskIds.length > TASKS_AT_ONCE) throw new HttpError(400, `At most ${TASKS_AT_ONCE} tasks at once. ${NOTHING_CHANGED}`)
+  const ids = [...new Set(taskIds)]
+  for (const id of ids) await requireMayPlanTask(id, me, 'Putting this on a milestone')
+  return { added: await putOnMilestone(onto!, ids, personActor(me)) }
 }
 
 /** One task they see, or everything one person, or agents, put on it that they can't (`AddedBy.addedBy`). */

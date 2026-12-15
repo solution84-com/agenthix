@@ -91,7 +91,7 @@ describe('reading a board', () => {
     expect(read.columns[0].key).toBe(NO_VALUE_KEY)
   })
 
-  it('a filter to the current sprint, an epic or an agent only hides cards', async () => {
+  it('a filter to the current sprint, an epic or an agent only hides cards @SC-2460', async () => {
     const { project: p, builtIn, make } = await project()
     const agent = await createAgent()
     const epic = await make('Launch', { typeId: builtIn.EPIC })

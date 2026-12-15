@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useAction, stopPlaceRuns } from 'wasp/client/operations'
 import { Loader2, Square } from 'lucide-react'
-import { BUTTON_SECONDARY, Tooltip, useRefusal, withoutHover, ConfirmDialog } from '@agenthix/ui/primitives'
+import { BUTTON_SECONDARY, ConfirmDialog } from '@agenthix/ui/primitives'
 import { useMayWork } from '../../shared/hooks/useMayWork'
 import { ShowAttention, toast } from '@agenthix/ui/attention'
 import { pressFailureWords } from '../../shared/failureWords'
@@ -30,15 +30,13 @@ const PERSONAL_COPY: typeof PROJECT_COPY = {
 /**
  * Stop every run, at the top of the Runs tool (spec §3, N4): it stops the
  * project's running runs and takes its waiting ones out of line, after a
- * confirmation; it is the project admins' (spec §9), so others see it disabled
- * with the reason. A project Viewer is not offered it (adr-0102). Starting work
+ * confirmation; it is the project admins' (spec §9), so nobody else is offered it (tasks.md T5b). Starting work
  * is an agent's Start in the Workroom (adr-0175).
  */
 export function ProjectRunControls({ projectId, isProjectAdmin, personal = false }: { projectId: string; isProjectAdmin: boolean; personal?: boolean }) {
   const copy = personal ? PERSONAL_COPY : PROJECT_COPY
   const stop = useAction(stopPlaceRuns)
   const mayWork = useMayWork(projectId)
-  const refused = useRefusal(!isProjectAdmin ? { reason: "Only this project's admins can stop all its runs", title: 'Stopping every run is for admins' } : undefined)
   const [busy, setBusy] = useState(false)
   const [confirming, setConfirming] = useState(false)
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null)
@@ -59,24 +57,14 @@ export function ProjectRunControls({ projectId, isProjectAdmin, personal = false
     }
   }
 
-  if (!mayWork) return null
+  if (!mayWork || !isProjectAdmin) return null
 
   return (
     <div className="mt-2 space-y-1.5">
       <div className="flex gap-2">
-        <Tooltip label={refused.tooltip ?? ''} side="top" wrap disabled={!refused.tooltip}>
-          <button
-            type="button"
-            onClick={() => setConfirming(true)}
-            disabled={busy}
-            title={refused.tooltip ? undefined : copy.stopAll}
-            {...refused.props}
-            className={`${refused.tooltip ? withoutHover(BUTTON) : BUTTON} text-danger!`}
-          >
-            {busy ? <Loader2 size={13} className="animate-spin" aria-hidden /> : <Square size={13} aria-hidden />} {copy.stopLabel}
-          </button>
-        </Tooltip>
-        {refused.dialog}
+        <button type="button" onClick={() => setConfirming(true)} disabled={busy} title={copy.stopAll} className={`${BUTTON} text-danger!`}>
+          {busy ? <Loader2 size={13} className="animate-spin" aria-hidden /> : <Square size={13} aria-hidden />} {copy.stopLabel}
+        </button>
       </div>
       <ShowAttention kind="alert" text={message?.error ? message.text : null} title="The runs were not stopped" onClose={() => setMessage(null)} />
       <ConfirmDialog

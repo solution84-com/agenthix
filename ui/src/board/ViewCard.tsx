@@ -1,18 +1,16 @@
 import { AgentAvatar } from '../sessions/SessionComponents'
 import { RunAvatar } from '../tasks/RunAvatar'
 import { TaskTypePill } from '../tasks/TaskTypePill'
-import { PriorityDot } from '../tasks/TasksToolParts'
 import { ProgressRing } from '../tasks/TaskMarks'
 import { BoardMenu, type BoardMenuItem } from './CardMenu'
 import type { ViewCardData } from './types'
 import { CARD_CLICKABLE, FOCUS_RING } from '../primitives/controlStyles'
 
-/** The card's one small muted line: the type as a word (on a board that spans types), the priority dot and the key. */
+/** The card's one small muted line: the type as a word (on a board that spans types) and the key. Its order on the board says what comes first. */
 export function CardKeyLine({ card, showType }: { card: ViewCardData; showType: boolean }) {
   return (
     <span className="flex items-center whitespace-nowrap text-micro leading-4 text-text-muted">
       {showType && card.type && <span className="mr-2 inline-flex min-w-0"><TaskTypePill name={card.type.name} kind={card.type.kind} /></span>}
-      <PriorityDot priority={card.priority} className="mr-2" />
       <span className="font-mono">{card.key}</span>
     </span>
   )

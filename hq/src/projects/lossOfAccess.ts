@@ -1,6 +1,8 @@
 /**
  * When a person loses access to a project, every unfinished task done on their
- * behalf there is blocked at once (adr-0089). A running one is stopped, unless
+ * behalf there that has an agent or a run is blocked at once (adr-0089). One with neither is left as it is: nothing of
+ * it can start by itself, whoever gives it an agent takes it up (`takeUp.ts`), and no start of it passes dispatch for
+ * someone who can't work there. A running one is stopped, unless
  * the caller lets a run in progress finish first — removing someone from a
  * project or the organisation does (spec §3, People): the finished run leaves
  * the task blocked, since a run settles only a task still marked running
@@ -16,6 +18,7 @@
  */
 import { notifyProjectBoards } from './boardNotify'
 import { withExecutionState } from './executionState'
+import type { Prisma } from '@prisma/client'
 import { prisma } from 'wasp/server'
 import { Logger } from '../server/utils/logger'
 import * as dispatchService from '../agents/dispatchService'
@@ -29,7 +32,10 @@ const logger = new Logger('LossOfAccess')
 /** Whose access ended, and where: one person, or everyone not in a list; in one project, or all. */
 export type LostAccessScope = { projectId?: string; onBehalfOfUserId: string | { notIn: string[] } }
 
-/** Blocks the unfinished tasks `where` selects, and pauses the routines; returns how many tasks. */
+/** An agent is on it, a run of it waits, goes or failed, or it has a time to start: something of it may go on by itself. */
+const HAS_AN_AGENT_OR_A_RUN = { OR: [{ assignedAgentId: { not: null } }, { runState: { not: 'RUN_NONE' } }, { scheduleNextDueAt: { not: null } }] } satisfies Prisma.TaskWhereInput
+
+/** Blocks the unfinished tasks `where` selects that have an agent or a run, and pauses the routines; returns how many tasks. */
 export async function blockTasksForLostAccess(
   where: LostAccessScope,
   options: { stopActiveRuns?: boolean } = {},
@@ -38,7 +44,7 @@ export async function blockTasksForLostAccess(
   await pauseRoutinesForLostAccess(where).catch(err => logger.error('failed to pause routines whose person lost access', err))
   try {
     const tasks = await prisma.task.findMany({
-      where: { AND: [where, { archived: false, state: { not: 'DONE' } }] },
+      where: { AND: [where, { archived: false, state: { not: 'DONE' } }, HAS_AN_AGENT_OR_A_RUN] },
       select: { id: true, runState: true, projectId: true },
     })
     if (tasks.length === 0) return 0

@@ -11,7 +11,6 @@ export interface ViewCardData {
   /** "WEB-14". */
   key: string
   title: string
-  priority: string
   type: { id: string; name: string; icon: string; kind: string } | null
   state: TaskState
   /** Null to someone who doesn't see the project's work. */

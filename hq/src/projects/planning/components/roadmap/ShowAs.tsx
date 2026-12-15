@@ -1,4 +1,4 @@
-import { LayoutGrid, Workflow } from 'lucide-react'
+import { GanttChart, LayoutGrid, Workflow } from 'lucide-react'
 import { SegmentedControl } from '@agenthix/ui/primitives'
 import type { RoadmapMode } from '../../paths'
 
@@ -9,6 +9,7 @@ export function ShowAs({ mode, onChange }: { mode: RoadmapMode; onChange: (mode:
       options={[
         { value: 'cards', label: 'Cards', icon: <LayoutGrid size={14} aria-hidden /> },
         { value: 'flow', label: 'Flow', icon: <Workflow size={14} aria-hidden /> },
+        { value: 'timeline', label: 'Timeline', icon: <GanttChart size={14} aria-hidden /> },
       ]}
     />
   )

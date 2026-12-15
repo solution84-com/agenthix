@@ -9,18 +9,26 @@ Agenthix, not for its developers. The rule for when an entry is written is in
 
 ### Added
 
-- **Planning across projects.** A task can go under any other task, in any project, and its page says how far everything
+- **Planning across projects.** A task can go under any other task, in any project, up to eight levels, and its page says how far everything
   beneath it is. A type is a label: an epic runs, has a start time and goes into a sprint as any task does. Every project
   also has the type Initiative.
 - **Milestones for any task, and the Roadmap.** A task of any type and any project can be due for a milestone, which has a
-  page of its own and can be released. The Roadmap shows them all, across projects or in one, as cards or as what waits on what.
+  page of its own and can be released. The Roadmap shows their epics and initiatives, by project or by date, as cards,
+  as what waits for what or over dates, and you can add to it there. Its tasks in no epic are a list of their own on the milestone's page, where you
+  give several a parent at once. Its **View** panel, docked or not, chooses whole spaces or
+  projects found by name, and filters by several values at once.
   HQ says when a task is at risk, and why.
 - **A Planner role.** Someone adds and changes a project's tasks and milestones without seeing its conversations, files or runs.
+  A Viewer and a Planner are told at the top of a task's details what their role lets them do and whom to ask for more, and
+  see what they can't change as plain text.
 - **Comments on a task by topic.** Each can be resolved, edited or made a subtask, and @ names a person, who is told.
 - **A project's Overview answers three questions:** is it on track, what needs attention, and what is happening now.
 
 ### Changed
 
+- **Nothing is greyed for your role, a closed project or a released milestone.** What you can't do isn't offered, and the
+  page says why once. Where a project has no admin left, the organisation's admins are named as whom to ask: everyone may
+  now see who they are.
 - **Breaking: a project's Viewer sees its tasks, and no longer its conversations, files, runs or results.** A Viewer can now
   comment on the tasks. What to do: in each project's Members, make a **Member** of every Viewer who needs to read the
   work, and choose **Planner** for those who only plan. Nobody is changed for you, since a Member may also change the work.
@@ -42,6 +50,7 @@ Agenthix, not for its developers. The rule for when an entry is written is in
   only on the same major version of their protocol: one that is behind is refused, and says which side to upgrade. What to do:
   upgrade HQ, every site and every machine's host service in one go, and ask people to update the app.
 - What a task has is called its **Status**; a column is a board's.
+- A project's **Timeline** is a view of its **Roadmap** now, and every project's roadmap has one. Its old address opens it there.
 
 ### Removed
 

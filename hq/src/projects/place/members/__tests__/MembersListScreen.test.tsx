@@ -248,7 +248,34 @@ describe('changing a role in its row', () => {
   })
 })
 
-describe('everyone else who sees its tasks', () => {
+describe('the four roles @SC-2443', () => {
+  const SAYS = [
+    ['Viewer', 'Sees tasks and comments on them'],
+    ['Planner', "Adds and changes tasks, but can't see the work"],
+    ['Member', 'Plans and does the work, with agents'],
+    ['Admin', 'Everything, and manages people and settings'],
+  ]
+  it('are the menu of a person\'s role and of a team\'s, each with what it allows', () => {
+    state.more = [person('u4', 'Grower Lane')]
+    show()
+    for (const who of ['Grower Lane', 'Studio']) {
+      fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${who}'s role here`) }))
+      const items = screen.getAllByRole('menuitemradio').map(i => i.textContent ?? '')
+      expect(items).toHaveLength(4)
+      SAYS.forEach(([role, says], i) => { expect(items[i]).toContain(role); expect(items[i]).toContain(says) })
+      fireEvent.keyDown(document, { key: 'Escape' })
+    }
+  })
+
+  it('start with Member chosen when people are added', () => {
+    show(urlOf({ kind: 'list', adding: 'people' }))
+    const dialog = screen.getByRole('dialog', { name: 'Add to Website relaunch' })
+    const radios = within(dialog).getAllByRole('radio') as HTMLInputElement[]
+    expect(radios.map(r => r.checked)).toEqual([false, false, true, false])
+  })
+})
+
+describe('everyone else who sees its tasks @SC-2443', () => {
   const last = () => screen.queryByTestId('member-everyone-else')
   it('is one row at the end, a Viewer, set in Settings, and in no count', () => {
     state.level = 'OPEN'

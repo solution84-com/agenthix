@@ -156,7 +156,7 @@ describe('the phone: the main drawer @SC-220', () => {
   })
 })
 
-describe('the rail @SC-011 @SC-150', () => {
+describe('the rail @SC-011 @SC-150 @SC-2435', () => {
   it('lists the twelve places in three groups with a divider between, each an icon alone, named by a tooltip (D20)', () => {
     renderSidebar()
     expect(placeLabels().filter((l) => l !== 'Voice lab' && l !== 'Voice playground')).toEqual(PLACES)

@@ -56,15 +56,15 @@ describe('the heading row on a phone', () => {
 describe('Your tasks rows', () => {
   it('put a folder mark before the project’s name, wide and narrow', () => {
     render(<TasksList rows={[row()]} kind="mine" now={new Date(2026, 10, 6)} onOpen={() => {}} emptyText="" />)
-    expect(screen.getByTestId('row-project').querySelector('svg.lucide-folder')).toBeTruthy()
-    expect(screen.getByTestId('row-project-narrow').querySelector('svg.lucide-folder')).toBeTruthy()
-    expect(screen.getByTestId('row-project').textContent).toBe('Website relaunch')
+    const named = screen.getAllByTestId('row-project')
+    expect(named).toHaveLength(2)
+    expect(named.every(p => p.querySelector('svg.lucide-folder') && p.textContent === 'Website relaunch')).toBe(true)
   })
 })
 
 describe('a board on a phone', () => {
   const card: ViewCardData = {
-    id: 't14', key: 'WEB-14', title: 'Fix the contact form', priority: 'HIGH',
+    id: 't14', key: 'WEB-14', title: 'Fix the contact form',
     type: { id: 'bug', name: 'Bug', icon: 'bug', kind: 'CUSTOM' }, state: 'TODO', executionState: 'NOT_STARTED', agent: null,
   }
   const columns: ViewColumnData[] = [{ key: 't', name: 'Triaged', state: 'TODO', count: 3, cards: [card] }]

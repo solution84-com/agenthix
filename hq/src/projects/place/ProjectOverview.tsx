@@ -9,6 +9,7 @@ import { avatarOf } from '../agents/avatarOf'
 import { useMayPlan } from '../../shared/hooks/useMayPlan'
 import { useMayWork } from '../../shared/hooks/useMayWork'
 import { NotAddedLine } from './overview/NotAddedLine'
+import { PageRoleLine } from '../components/RoleLine'
 import { OverviewBody } from './overview/OverviewBody'
 import { PersonalProjectsFact } from './PersonalProjectsFact'
 import type { ProjectPlaceKind } from './placeKind'
@@ -44,6 +45,8 @@ export function ProjectOverview({ project, kind = 'shared', isProjectAdmin, fact
   return (
     <>
     {kind === 'shared' && <NotAddedLine project={project} />}
+    {/* What the Overview leaves out for them, Assign agent among it, said once (tasks.md T5b). */}
+    {kind === 'shared' && <PageRoleLine projectId={project.id} when={!mayWork} addedOnly className="border-b border-border-subtle px-4 py-2 lg:px-6" />}
     <ProjectOverviewView
       preview={kind === 'space' ? { ...preview, project: { ...preview.project, name: 'Your space' } } : preview}
       // The project's pin, right of its title, for anyone who sees it; Your space is always there and has none.

@@ -20,7 +20,6 @@ import { getProjectAccessPreview } from "./accessPreview" with { type: "ref" };
 import { closeProject, reopenProject, getProjectClosing } from "./closeProject" with { type: "ref" };
 import { getProjectBoards } from "./boardOperations" with { type: "ref" };
 import { updateTaskPlan } from "./planOperations" with { type: "ref" };
-import { getTimeline } from "./timeline" with { type: "ref" };
 import { getMyTasks } from "./myTasksQueries" with { type: "ref" };
 import { getTaskList, getMyTaskList } from "./taskList/taskListQuery" with { type: "ref" };
 import { getMyPersonalProject } from "./personalProjectQueries" with { type: "ref" };
@@ -29,6 +28,7 @@ import { getOrgArchiveSetting, updateOrgArchiveSetting, getProjectArchiveSetting
 import { editTaskComment, getTaskMentionPeople, removeTaskComment, reopenTaskTopic, resolveTaskTopic } from "./taskCommentOperations" with { type: "ref" };
 import { addAgentToProject, removeAgentFromProject, createProject, updateProject, deleteProject, createTask, updateTask, runTask, stopTask, dismissTaskRun, deleteTask, archiveTask, moveTaskToColumn, unarchiveTask, addTaskComment } from "./actions" with { type: "ref" };
 import { getProjectMembers, listPeopleForProject } from "./memberQueries" with { type: "ref" };
+import { getRoleToAsk } from "./roleToAsk" with { type: "ref" };
 import { addProjectMember, setProjectMemberRole, removeProjectMember, setProjectAccessLevel, joinProject, leaveProject } from "./memberActions" with { type: "ref" };
 import { getProjectPreview, getProjectPanelRows } from "./projectPreview" with { type: "ref" };
 import { getProjectPeople, getProjectPerson } from "./projectPeopleQueries" with { type: "ref" };
@@ -89,7 +89,6 @@ export const projectsSpec: Spec = [
     query(getBoards, { entities: ["Board", "Project", "Task", "TaskType", "TypeColumn", "CustomField", "FieldOption", "TaskFieldValue", "TaskActivity", "Sprint"] }),
     query(getBoard, { entities: ["Board", "Project", "Task", "Agent", "TaskType", "TypeColumn", "CustomField", "FieldOption", "TaskFieldValue", "Sprint"] }),
     query(getProjectBoards, { entities: ["Board", "Task", "TaskType", "TypeColumn", "CustomField", "FieldOption", "TaskFieldValue", "TaskActivity", "Sprint"] }),
-    query(getTimeline, { entities: ["Project", "TaskType", "Sprint", "Task", "Milestone"] }),
     query(getTasks, { entities: ["Task", "Agent"] }),
     query(getTask, { entities: ["Task", "Agent"] }),
     query(getTaskComments, { entities: ["TaskComment", "Agent"] }),
@@ -105,6 +104,7 @@ export const projectsSpec: Spec = [
     query(getProjectArchiveSetting, { entities: ["Org", "Project", "ProjectMember"] }),
     action(setProjectArchiveSetting, { entities: ["Org", "Project", "ProjectMember"] }),
     query(getProjectMembers, { entities: ["ProjectMember", "Project", "User"] }),
+    query(getRoleToAsk, { entities: ["ProjectMember", "Project", "User"] }),
     query(getProjectPreview, { entities: ["Project", "ProjectMember", "ProjectAgent", "Task", "User"] }),
     query(getProjectPanelRows, { entities: ["Project", "ProjectMember", "ProjectAgent", "User"] }),
     query(getProjectPeople, { entities: ["Project", "ProjectMember", "Task", "User", "UserSettings"] }),

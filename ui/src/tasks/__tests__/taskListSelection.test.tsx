@@ -15,7 +15,7 @@ const row: TaskListRow = {
   late: false, fields: {}, updatedAt: '2026-11-04T10:00:00Z', createdAt: '2026-11-04T10:00:00Z', progress: null,
 }
 
-describe('a held touch on a line', () => {
+describe('a held touch on a line @SC-2459', () => {
   it('starts ticking with that line, and the tap that ends it does not open the task', () => {
     vi.useFakeTimers()
     const onLongPress = vi.fn()
@@ -47,7 +47,20 @@ describe('a held touch on a line', () => {
   })
 })
 
-describe('the selection bar on a wide screen', () => {
+describe('a ticked line @SC-2487', () => {
+  it('is marked, so that its type’s pill, whose fill is the line’s own, takes another', () => {
+    const drawn = (selected: string[]) => render(<TasksList rows={[row]} kind="project" now={new Date()} columns={[]} fields={[]} emptyText="" hasMore={false} onShowMore={vi.fn()} onOpen={vi.fn()} selection={{ selected: new Set(selected), boxes: true, onToggle: vi.fn(), onLongPress: vi.fn() }} />)
+    drawn([])
+    expect(screen.getAllByTestId('type-pill')[0]!.closest('[data-ticked]')).toBeNull()
+    cleanup()
+    drawn([row.id])
+    const pill = screen.getAllByTestId('type-pill')[0]!
+    expect(pill.closest('[data-ticked]')).toBe(screen.getByTestId('task-line'))
+    expect(pill.className).toContain('in-data-ticked:bg-card')
+  })
+})
+
+describe('the selection bar on a wide screen @SC-2459', () => {
   it('says how many are ticked, its actions outlined, a refused one greyed with why, and ✕ clears', () => {
     const onClear = vi.fn()
     const move = vi.fn()
@@ -65,7 +78,7 @@ describe('the selection bar on a wide screen', () => {
   })
 })
 
-describe('the pick dialog', () => {
+describe('the pick dialog @SC-2459', () => {
   it('needs a choice before its button, and gives null for the choice that clears', () => {
     const onPick = vi.fn()
     render(<TasksPickDialog title="Set the epic of 2 tasks" label="Epic" none="No epic" submit="Set epic" choices={[{ id: 'e1', name: 'Launch pages' }]} onPick={onPick} onClose={vi.fn()} />)
@@ -80,7 +93,7 @@ describe('the pick dialog', () => {
   })
 })
 
-describe('Fields ▾', () => {
+describe('Fields ▾ @SC-2459', () => {
   it('ticks the columns shown, the fixed ones then the custom fields', () => {
     const onColumns = vi.fn()
     render(<TasksFieldsMenu columns={['column', 'parent', 'agent', 'due']} fields={[{ id: 'f1', name: 'Audience', options: [] }]} onColumns={onColumns} />)

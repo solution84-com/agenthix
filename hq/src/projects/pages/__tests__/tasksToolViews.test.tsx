@@ -2,7 +2,7 @@
 /** The Tasks tool's views: the list, its scorecards and header (T1–T4), a new task, the backlog, done, a task and its session. */
 import React from 'react'
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen, fireEvent, within, waitFor } from '@testing-library/react'
+import { cleanup, render, screen, fireEvent, within, waitFor } from '@testing-library/react'
 
 // ui resolves its own copy of lucide-react (see ProductOverviewTabSitePicker.test.tsx); its icons are mocked by that path.
 const uiLucideReactPath = vi.hoisted(() => {
@@ -106,12 +106,14 @@ describe('the list: one line per task (T2) @SC-513 @SC-517 @SC-1929', () => {
     expect(screen.getAllByText('—').length).toBe(1)
   })
 
-  it('draws one with subtasks as a line with its progress ring alone for how many it has, and its priority as any task', () => {
+  it('draws one with subtasks as a line with its progress ring alone for how many it has, and its priority only where it is High', () => {
     list([row({ title: 'Launch pages', type: { name: 'Epic', icon: 'epic', kind: 'EPIC' }, agent: null, progress: { done: 3, total: 6 } })])
     expect(screen.getAllByLabelText('3 of 6 done').length).toBe(2)
     expect(screen.queryByText(/subtasks/)).toBeNull()
-    expect(screen.getByText(/^updated /)).toBeTruthy()
-    expect(screen.getByTestId('priority-flag').textContent).toBe('Medium')
+    expect(screen.queryByTestId('priority-flag')).toBeNull()
+    cleanup()
+    list([row({ priority: 'HIGH' })])
+    expect(screen.getAllByTestId('priority-flag').map(p => p.textContent)).toEqual(['High', 'High'])
   })
 
   it('names the chosen columns in its header, a custom field among them, and its value on each line', () => {
@@ -121,21 +123,22 @@ describe('the list: one line per task (T2) @SC-513 @SC-517 @SC-1929', () => {
     expect(screen.getByText('Review')).toBeTruthy()
   })
 
-  it('has a Parent column by default, which opens the parent only where the reader can; with the column off, its name is under the title', () => {
+  it('starts without its Parent column; with it, it opens the parent only where the reader can', () => {
     const onOpenParent = vi.fn()
     list([
       row({ title: 'Seen', parent: { id: 'p', key: 'OPS-12', name: 'Pay in three' } }),
       row({ title: 'Elsewhere', parent: { name: 'A quiet plan' } }),
       row({ title: 'Alone' }),
-    ], { onOpenParent })
+    ], { onOpenParent, columns: ['column', 'parent', 'agent', 'due'] })
     expect(within(screen.getByTestId('list-header')).getAllByText(/./).map(e => e.textContent)).toEqual(['Task', 'Status', 'Parent', 'Agent', 'Due'])
     fireEvent.click(screen.getByRole('button', { name: 'Open the parent, Pay in three' }))
     expect(onOpenParent).toHaveBeenCalledWith('OPS-12')
     expect(screen.queryByRole('button', { name: /A quiet plan/ })).toBeNull()
     expect(within(screen.getAllByRole('listitem')[1]).getAllByText('A quiet plan').length).toBe(2)
-    expect(screen.getAllByTestId('parent-fact').length).toBe(2)
-    list([row({ parent: { name: 'A quiet plan' } })], { columns: ['column'] })
-    expect(screen.getAllByTestId('parent-fact').length).toBe(4)
+    cleanup()
+    list([row({ parent: { name: 'A quiet plan' } })])
+    expect(within(screen.getByTestId('list-header')).getAllByText(/./).map(e => e.textContent)).toEqual(['Task', 'Status', 'Agent', 'Due'])
+    expect(screen.queryByText('A quiet plan')).toBeNull()
   })
 
   it('asks for more with Show more', () => {

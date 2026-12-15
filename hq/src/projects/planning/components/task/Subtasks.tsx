@@ -4,7 +4,7 @@ import type { TaskChange } from '../../../components/TaskFactsPanel'
 import type { PlanCard } from '../../planCards'
 import type { TaskSubtasks } from '../../subtasks'
 import { useAskFirst } from '../useAskFirst'
-import type { ParentTask } from './CreateSubtask'
+import type { ParentTask } from './addTo'
 import { SubtasksOutOfSight } from './OutOfSight'
 import { Progress } from './Progress'
 import { QuickAdd } from './QuickAdd'
@@ -24,6 +24,9 @@ export function Subtasks({ task, read, change, mayAdd }: {
   const takeOff = useAction(takeOffSubtask)
   const { ask, dialog } = useAskFirst()
   const [fresh, setFresh] = useState<string>()
+  // What someone is adding stays though they may no longer add: hq says why when they press, and the name is theirs.
+  const [holding, setHolding] = useState(false)
+  const adds = mayAdd || holding
   const may = new Set(read.subtasks.filter(t => t.mayTakeOff).map(t => t.id))
   const remove = (t: PlanCard) => change(`${t.key}’s parent`, () => takeOff({ taskId: task.id, subtaskId: t.id }))
   const actionOf = (t: PlanCard) => (may.has(t.id) ? {
@@ -36,9 +39,9 @@ export function Subtasks({ task, read, change, mayAdd }: {
   return (
     <>
       <Progress of="subtask" count={read.progress} outOfSight={read.unseen > 0 && <SubtasksOutOfSight task={task} count={read.unseen} />} />
-      {(read.subtasks.length > 0 || mayAdd) && (
+      {(read.subtasks.length > 0 || adds) && (
         <TaskRows title="Subtasks" tasks={read.subtasks} actionOf={actionOf} marked={fresh}>
-          {mayAdd && <QuickAdd key={task.id} parent={task} onMade={setFresh} />}
+          {adds && <QuickAdd key={task.id} to={{ kind: 'parent', task }} onHolds={setHolding} onMade={setFresh} />}
         </TaskRows>
       )}
       {dialog}

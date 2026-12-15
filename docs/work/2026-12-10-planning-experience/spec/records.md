@@ -41,6 +41,10 @@ Key: a task's parent, its milestone and what it waits on may each be in another 
 
 - **RM10. One parent, no circle.** `setParent` takes one lock for parent changes, walks up from the new parent, and refuses if
   it meets the task. The lock is needed because two changes at once, each harmless, can close a circle.
+- **RM10a. Eight levels at most**, counting the task with no parent as the first. In the same step, under the same lock, hq counts the levels
+  above the new parent and those under the task that moves, and refuses more: "Tasks can be 8 levels deep. Put it higher up, or start
+  a new task." It holds for making a subtask, adding several (all or none), a change of parent, and the agent's tools. It counts what
+  the person can't see too, and says nothing of where those are. One number in one place.
 - **RM11. Everything beneath a task** is one recursive query that visits each task once, so even a circle written by hand could
   not loop it.
 - **RM12. One number sequence.** `nextPlaceNumber`, under the lock `createTask` takes today, numbers tasks and milestones alike.
@@ -75,7 +79,7 @@ becomes `PRIVATE`, as New project already starts.
 ## 4. Older clients and tools
 
 - **The client protocol moves a major, to 2.0.** It adds a task's `parent` and `milestone` (a name and a date; an id and a key
-  only where the reader can open it), `PLANNER`, `INITIATIVE` and comments' new fields. **`epicId` is gone:** a task is read with
+  only where the reader can open it; of a milestone also whether it is released, never the day), `PLANNER`, `INITIATIVE` and comments' new fields. **`epicId` is gone:** a task is read with
   `parent`, and a change or a filter names it as `parentId`. A board's saved filter is renamed by the migration.
 - **A task's `runState` and `executionState` may be null:** the reader doesn't see the work (access.md A7).
 - **No 1.x shape is kept** ([adr-0235](../../../adr/adr-0235-until-it-is-declared-stable-a-release-may-break-and-the-previous-major-is-not-kept.md)).

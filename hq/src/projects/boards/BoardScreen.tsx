@@ -25,6 +25,7 @@ import { boardItemId } from './boardPin'
 import { PinButton } from '../../pins/components/PinButton'
 import { usePinPhoneAction } from '../../pins/components/usePinPhoneAction'
 import { useRecordOpen } from '../../navigation/useRecordOpen'
+import { PageRoleLine } from '../components/RoleLine'
 
 const PHONE_WIDTH = 640
 const NOT_DRAGGED = 'Cards here move by themselves, as their runs do.'
@@ -130,9 +131,9 @@ export function BoardScreen({ project, board, overrides, onBack, onBoard, onView
       {shown.startAll && <Button variant="secondary" leadingIcon={<Play size={14} aria-hidden className="fill-current" />} onClick={shown.startAll}>Start all agents…</Button>}
       {shown.talk && <Button variant="secondary" leadingIcon={<MessageSquare size={14} aria-hidden />} onClick={shown.talk}>Talk about this board</Button>}
       <OverflowMenu items={shown.moreItems} label="More on this board" />
-      {board === 'new'
-        ? <Button disabled={!!whyNotPlan} title={whyNotPlan} onClick={actions.openSave}>Save as board</Button>
-        : <Button leadingIcon={<Plus size={16} aria-hidden />} disabled={!!whyNotPlan} title={whyNotPlan} onClick={() => actions.newTask(null)}>New task</Button>}
+      {!whyNotPlan && (board === 'new'
+        ? <Button onClick={actions.openSave}>Save as board</Button>
+        : <Button leadingIcon={<Plus size={16} aria-hidden />} onClick={() => actions.newTask(null)}>New task</Button>)}
     </>
   )
   const columnMenuOf = (c: ViewColumnData) =>
@@ -155,6 +156,7 @@ export function BoardScreen({ project, board, overrides, onBack, onBoard, onView
         boards={(s.boards ?? []).map(b => ({ value: b.key, label: b.name, hint: b.builtIn ? 'Built in' : undefined }))}
         chips={chips} counts={counts} actions={<div className={`flex items-center gap-2 ${onPhone ? 'max-lg:hidden' : ''}`}>{headerActions}</div>}
       />
+      <PageRoleLine projectId={project.id} when={!!whyNotPlan || (seesWork && !!whyNotWork)} className="px-6 pb-2 max-sm:px-3" />
       {backgroundRead.nudge && <div className="px-6">{backgroundRead.nudge}</div>}
       {phone
         ? <PhoneBoardToolbar columnsLabel={columnsLabel(view, choices)} columns={columnsItems} filters={filters} search={search} onSearch={setSearch} shownCount={read.shownCount} onReset={() => onView({})} />

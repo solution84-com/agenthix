@@ -27,7 +27,7 @@ const options = () => screen.getAllByRole('option').map(o => o.textContent)
 beforeEach(() => { h.found = [far]; h.error = null; h.asked = [] })
 afterEach(cleanup)
 
-describe('the Parent filter', () => {
+describe('the Parent filter @SC-2459', () => {
   it('has the list’s own parents first, asking HQ for nothing, then any task the person sees by what is typed', async () => {
     const onPick = vi.fn(), onClose = vi.fn()
     render(<ParentSearch near={near} onPick={onPick} onClose={onClose} />)
@@ -35,7 +35,7 @@ describe('the Parent filter', () => {
     expect(h.asked.every(([, o]) => o?.enabled === false)).toBe(true)
     fireEvent.change(screen.getByRole('combobox'), { target: { value: 'pay' } })
     await waitFor(() => expect(options()).toEqual(['Pay in threeInitiativeOPS-12· Operations']))
-    expect(h.asked.at(-1)![0]).toEqual({ as: 'parent', taskId: undefined, text: 'pay' })
+    expect(h.asked.at(-1)![0]).toEqual({ as: 'parent', text: 'pay' })
     fireEvent.keyDown(screen.getByRole('combobox'), { key: 'Enter' })
     expect(onPick).toHaveBeenCalledWith({ id: 'f', key: 'OPS-12', name: 'Pay in three' })
     expect(onClose).toHaveBeenCalled()
@@ -52,11 +52,11 @@ describe('the Parent filter', () => {
   })
 })
 
-describe('Set parent… on ticked tasks', () => {
-  const ticked = (id: string, parent: TaskListRowData['parent'] = null) => ({ id, parent }) as TaskListRowData
+describe('Set parent… on ticked tasks @SC-2459', () => {
+  const ticked = (id: string, parent: TaskListRowData['parent'] = null, project = { id: 'p1', key: 'WEB', name: 'Website' }) => ({ id, parent, project }) as TaskListRowData
   const draw = (tasks: TaskListRowData[]) => {
     const onPick = vi.fn()
-    render(<SetParentDialog tasks={tasks} near={near} project={{ key: 'WEB', name: 'Website' }} onPick={onPick} onClose={vi.fn()} />)
+    render(<SetParentDialog tasks={tasks} near={near} onPick={onPick} onClose={vi.fn()} />)
     return onPick
   }
 
@@ -79,6 +79,14 @@ describe('Set parent… on ticked tasks', () => {
     expect(screen.getByText('People in Website will see its name and date.')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Set parent' }))
     expect(onPick).toHaveBeenCalledWith('f')
+  })
+
+  it('of several projects, says whose people will see it, and finds only what is as private, or as shared, as they are @SC-2488', async () => {
+    draw([ticked('t'), ticked('u', null, { id: 'p3', key: 'ADS', name: 'Adverts' }), ticked('v', null, { id: 'p2', key: 'OPS', name: 'Operations' })])
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'pay' } })
+    fireEvent.click(await screen.findByRole('radio', { name: /Pay in three/ }))
+    expect(h.asked.at(-1)![0]).toEqual({ as: 'parent', projectId: 'p1', text: 'pay' })
+    expect(screen.getByText('People in Website and Adverts will see its name and date.')).toBeTruthy()
   })
 
   it('takes them off, saying first which couldn’t be put back', () => {

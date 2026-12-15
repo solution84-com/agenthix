@@ -96,7 +96,9 @@ test('a Planner sees the same total, how much is out of sight and no trace of th
   await expect(page.locator('main')).not.toContainText(HIDDEN.name)
   await expect(page.getByRole('tab').filter({ hasText: /Runs|Files/ })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Run', exact: true })).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Agent: No agent' })).toBeDisabled()
+  // No agent to choose: Who isn't there, and the top of the details says why (tasks.md T5a).
+  await expect(page.getByRole('button', { name: /^Agent:/ })).toHaveCount(0)
+  await expect(page.getByRole('note')).toContainText('To choose agents and run tasks too, ask')
 
   await progress.getByRole('button', { name: "1 in a project you can't see" }).click()
   await page.getByRole('button', { name: /^Remove what .* added$/ }).click()
@@ -111,7 +113,8 @@ test('a parent is found by its name, says what its project’s people will see, 
   await admin.getByRole('button', { name: /^Parent: None/ }).click()
   await admin.getByRole('combobox', { name: 'Name or key' }).fill('Sign the')
   await expect(admin.getByText(`People in ${SHARED.name} will see its name and date.`)).toBeVisible()
-  await admin.getByRole('option', { name: /Sign the lease/ }).click()
+  // planningLists makes a parent of the same name: this one is in HIDDEN.
+  await admin.getByRole('option', { name: /Sign the lease/ }).filter({ hasText: `${HIDDEN.key}-1` }).click()
   await expect(admin.getByRole('link', { name: `Open ${HIDDEN.key}-1` })).toBeVisible()
 
   const planner = await as(browser, MEMBER)
@@ -142,6 +145,59 @@ test('a topic is answered with someone named, arrives live, and is resolved @SC-
   await Promise.all([admin.context().close(), planner.context().close()])
 })
 
+/** A role changed in the database as an admin's press leaves it; the open page learns of it with the press it refuses. */
+const giveRole = (role: 'VIEWER' | 'PLANNER') => {
+  const members = database() as unknown as { projectMember: { updateMany(args: object): Promise<unknown> } }
+  return personOf(MEMBER.username).then(userId => members.projectMember.updateMany({ where: { projectId: ids[SHARED.key], userId }, data: { role } }))
+}
+
+test('what a Planner is writing stays, with why, when they are made a Viewer under it; and a deleted task gives it back', async ({ browser }) => {
+  const [admin, planner] = [await as(browser, ADMIN), await as(browser, MEMBER)]
+  const made = await call<{ id: string; number: number }>(admin, 'create-task', { projectId: ids[SHARED.key], title: 'Fit the shelves' })
+  await open(planner, `${SHARED.key}-${made.number}`)
+  await planner.getByRole('button', { name: 'Description. Edit' }).click()
+  const box = planner.getByRole('textbox', { name: 'Description' })
+  await box.fill('Oak, two metres.')
+  await giveRole('VIEWER')
+  try {
+    await planner.getByRole('button', { name: 'Save' }).click()
+    const said = planner.getByTestId('attention-text')
+    await expect(said).toContainText('needs the Planner, Member or Admin role')
+    await planner.getByRole('button', { name: 'Close', exact: true }).click()
+    await expect(planner.getByText('You can’t change this any more.', { exact: false })).toBeVisible()
+    await expect(box).toHaveValue('Oak, two metres.')
+  } finally {
+    await giveRole('PLANNER')
+  }
+  await call(admin, 'delete-task', { taskId: made.id })
+  await planner.getByRole('button', { name: 'Save' }).click()
+  await expect(planner.getByRole('heading', { name: 'This task doesn’t exist any more' })).toBeVisible()
+  await expect(planner.getByRole('region', { name: 'What you were writing' }).getByRole('textbox', { name: 'The description' })).toHaveValue('Oak, two metres.')
+  await Promise.all([admin.context().close(), planner.context().close()])
+})
+
+test('a reply being written stays when its topic is resolved, and when it is removed', async ({ browser }) => {
+  const [admin, planner] = [await as(browser, ADMIN), await as(browser, MEMBER)]
+  const { id: taskId } = await call<{ id: string }>(admin, 'get-task-by-key', { taskKey: `${SHARED.key}-1` })
+  const { id: commentId } = await call<{ id: string }>(admin, 'add-task-comment', { taskId, content: 'Who has the keys?' })
+  await open(planner, `${SHARED.key}-1`)
+  const topic = planner.getByTestId('comment-thread').first()
+  await expect(topic).toContainText('Who has the keys?')
+  await topic.getByRole('button', { name: 'Reply, or @ someone' }).click()
+  const box = topic.getByRole('textbox', { name: 'Reply, or @ someone' })
+  await box.pressSequentially('I have')
+  await call(admin, 'resolve-task-topic', { commentId })
+  await expect(topic).toContainText('This topic was resolved. A reply reopens it.')
+  await expect(box).toBeFocused()
+  await planner.keyboard.type(' them.')
+  await call(admin, 'remove-task-comment', { commentId })
+  await expect(topic).toContainText('This topic was removed.')
+  await expect(box).toHaveValue('I have them.')
+  await topic.getByRole('button', { name: 'Start a new topic' }).click()
+  await expect(planner.getByTestId('task-comment').filter({ hasText: 'I have them.' })).toBeVisible()
+  await Promise.all([admin.context().close(), planner.context().close()])
+})
+
 test('New task offers a Planner the plan alone, and makes the task under its parent @SC-2449', async ({ browser }) => {
   const page = await as(browser, MEMBER)
   await page.goto(`/projects/${SHARED.key}/tasks/new`)
@@ -153,7 +209,7 @@ test('New task offers a Planner the plan alone, and makes the task under its par
   await page.getByRole('option', { name: /Paint the wall/ }).click()
   await page.getByRole('textbox', { name: 'Title' }).fill('Buy the paint')
   await page.getByRole('button', { name: 'Create task' }).click()
-  await expect(page).toHaveURL(new RegExp(`/tasks/${SHARED.key}-\\d+$`))
+  await expect(page).toHaveURL(new RegExp(`/tasks/${SHARED.key}-\\d+(\\?|$)`))
   await expect(page.getByRole('button', { name: /^Parent: .* Paint the wall/ })).toBeVisible()
   await page.context().close()
 })

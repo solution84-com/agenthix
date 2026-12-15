@@ -20,7 +20,7 @@ export function byLatestActivity<P extends { id: string; updatedAt?: string | Da
   return projects.map((p, i) => ({ p, i })).sort((a, b) => when(b.p) - when(a.p) || a.i - b.i).map(x => x.p)
 }
 
-/** The line when nothing is shown: it names the search, or the product or programme chosen. */
+/** The line when nothing is shown: it names the search, or the product or program chosen. */
 export function noMatchLine(search: string, filedUnder: Array<string | undefined>): string {
   const typed = search.trim()
   if (typed) return `No project matches “${typed}”`

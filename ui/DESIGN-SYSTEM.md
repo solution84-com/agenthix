@@ -411,7 +411,7 @@ Current contents of `@agenthix/ui` (canonical; hq consumes them):
 - `FormField`, `Modal` (alias `ModalDialog`; on `popover` with `shadow-pop`; `closeLabel` draws the ✕ at its title's right, which the first focus skips so its tooltip waits for hover or Tab; `titleLead` goes before the title, such as an agent's avatar), `Avatar`, `PlaceAvatar` (a project's initial or a board mark on a colour derived from its id), `Tooltip` (the name of an icon-only control, on hover and keyboard focus; `wrap` lets a reason longer than a name, such as a refused control's, run onto more lines)
 - `InlineEdit` (with `renderText` / `renderEditor` plug points)
 - `MarkdownBox` (with `applyMarkdownFormat`): the one Markdown editor, a `FIELD_BOX` with Write and Preview as a
-  `SegmentedControl`, everywhere text is written (a task's description and comments, an agent's instructions, a new task's description, a routine's instructions in phase 8): Write and Preview tabs, the formatting toolbar, a footer slot; takes `renderPreview` so the app draws the preview; `defaultTab="preview"` reads as the text will until clicked into, which opens Write
+  `SegmentedControl`, everywhere text is written (a task's description and comments, an agent's instructions, a new task's description, a routine's instructions in phase 8): Write and Preview tabs, the formatting toolbar, a footer slot; takes `renderPreview` so the app draws the preview; `defaultTab="preview"` reads as the text will until clicked into, which opens Write; `compact` is a reply's form, two lines that grow with no Write/Preview or toolbar, the caller's footer holding the button that turns it off
 - `EmptyState` (`variant="inline"`: the one empty-list line — a dashed outline in the flow where the list would be,
   saying why it is empty and what to do, with an `action`; every empty list uses it, never a hand-drawn dashed box), `StatCard`
 - `Scorecards`: the one row of counts at the top of a list or a live view (Tasks, Your tasks, a Workroom, Workrooms) — a
@@ -444,10 +444,10 @@ Current contents of `@agenthix/ui` (canonical; hq consumes them):
   actions, as Members draws it), `TasksScorecards` (by task state, Backlog first, then Late and No agent; never a run
   state; drawn by `Scorecards`), `TasksToolHeader` (one toolbar row: search, filter chips, ＋ Filter, `TasksFieldsMenu` and Sort; on a phone the
   chips take the line under it), `TasksList` (the header of the chosen columns, the lines, Your tasks' breaks by due
-  date, ticking, and dragging a line's handle to change the rank) and `TaskListRow` (the type's mark and title, then
-  priority, epic, sprint and the quiet line; wide, the chosen columns beside it; narrow, the column, the agent and the
-  date on line 2; no run words: the agent's `RunAvatar` ring); the cells in `TaskListCells.tsx` (`ColumnChip`,
-  `TaskSprintTag`, `EpicFact`, `AgentMark`, `DueMark`); `TasksSelectionBar` (the actions on ticked lines, floating at
+  date, ticking, and dragging a line's handle to change the rank) and `TaskListRow` (the title, then
+  one line in one order in every list: type, key, subtasks done, project on Your tasks, High priority, sprint; wide, the
+  chosen columns beside it; narrow, the status, the agent and the date on a line of their own; no run words: the agent's
+  `RunAvatar` ring); the cells in `TaskListCells.tsx` (`ColumnChip`, `TaskSprintTag`, `ParentFact`, `AgentMark`, `DueMark`); `TasksSelectionBar` (the actions on ticked lines, floating at
   the list's foot on a wide screen) and `TasksPickDialog` (one value for every ticked task). The words, orders, filters
   and columns are pure, in `taskListWords.ts` and `taskListColumns.ts`. The marks every task screen shares, in
   `TaskMarks.tsx`: `ProgressRing` (an epic's progress, `sm` on a row, `lg` on the epic's page), `EpicBadge`,
@@ -470,7 +470,7 @@ Current contents of `@agenthix/ui` (canonical; hq consumes them):
   - `BoardColumnsView` — the columns in one of three layouts by width: `KanbanColumns` (dnd-kit, side by side), `StackedColumns` (groups, Done folded), `ChipColumns` (a phone, one column at a time); `ColumnHeader`, `BoardCardView`, `ShowAlsoChoices`; `ColumnMenu` (every column's ⋯: starts work, the Backlog's Show also… and Hide, Done's Show or Hide) with `useBacklogFold` (the Backlog folded away, remembered per board in the browser)
   - `RoundLineBar` — one line above the columns of a board whose project throttles: the round in progress, or the next
   - Pure rules in `cardState.ts` and `columnsModel.ts`
-- **The Timeline's presenters** (`ui/src/timeline/`, adr-0098): `Timeline` with `TimelineToolbar`, `TimelineRows`, `TaskBar` (a task's plan as its bar, ▶ its start, its runs as slices; dragging changes only the plan) and `TimelineAgenda` (the narrow and phone view); optional `markers` (dated lines down the chart, labelled above it), `dashedToday`, `openOn` (days to open on instead of today), `shows`, `lanesLabel` and per-bar `bars` options (words, which bars drag, a finish-by day whose slip is hatched, words after the bar) let another screen reuse it without changing the project's; pure rules in `layout.ts` (the chart's range, its width and scroll position), `rows.ts` and `agenda.ts`
+- **The Timeline's presenters** (`ui/src/timeline/`, adr-0098): `TimelineChart`, the frame: `TimelineTools` (the scale, back, Today, on), the name column with its `NameEdge`, and a chart over every day known, whose rows are its children and stay as they are while its width changes, without the chart where there is no room for one. In it `TimelineRow` (a name, its track, and what says the same in words), `TimelineBand` (what stands across it, held at the left), `TimelineOpener`, `TaskBar` (a task's plan as its bar, a ◆ where it has one date, a lighter bar over its subtasks', ▶ its start, its runs as slices; dragging changes only the plan), `MilestoneBlock` with `MilestoneFlag`, and `SprintBars`. `useCovered` keeps days read later within the chart. Pure rules in `layout.ts` and `when.ts`
 
 **`ui/src/files/`** (`@agenthix/ui/files`, adr-0155) — the renderer boundary:
 - `FileFrame` — the frame around every file shown: the one header, the facts line, and every state in words (`frameStates.ts`); opened or embedded (a card for a kind whose renderer does not embed). Takes hq's open answer and callbacks

@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
+import { Nudge } from '@agenthix/ui/attention'
 import { PersonAvatar } from '@agenthix/ui/people'
-import { Button, CONTROL_HEIGHT, FIELD, MarkdownBox, MENU_ITEM, MENU_ITEM_CHOSEN } from '@agenthix/ui/primitives'
+import { Button, CONTROL_HEIGHT, FIELD, FOCUS_RING, MarkdownBox, MENU_ITEM, MENU_ITEM_CHOSEN } from '@agenthix/ui/primitives'
 import { mentionedIn, peopleMatching, putMention, typingMention, type Named } from './mentions'
 
 export interface TalkBoxProps {
@@ -23,6 +24,10 @@ export interface TalkBoxProps {
   editing?: boolean
   /** Cancel, where it isn't only the box closing: what was written is then the caller's to drop. */
   onCancel?: () => void
+  /** Told as the box opens and closes. */
+  onOpen?: (open: boolean) => void
+  /** Under it, while it is open: what has changed since it was. */
+  note?: ReactNode
   /** Changes when words are put in the box from elsewhere: it is brought into view, to be read and changed. */
   offered?: number
   /** Beside the buttons: what the box is for. */
@@ -31,19 +36,24 @@ export interface TalkBoxProps {
 
 /**
  * Where a comment is written: one line until it is pressed, then the Markdown box. An @ lists the people who may be
- * named. Closed by Cancel, it drops what was typed; one that couldn't be sent keeps it.
+ * named. Closed by Cancel, it drops what was typed; one that couldn't be sent keeps it. One that is not a comment being
+ * changed also closes when the person leaves it empty, and only then. Formatting and Preview are behind Aa.
  */
-export function TalkBox({ me, people, label, action, value, onChange, onSend, render, why, editing = false, onCancel, offered = 0, hint }: TalkBoxProps) {
+export function TalkBox({ me, people, label, action, value, onChange, onSend, render, why, editing = false, onCancel, onOpen, note, offered = 0, hint }: TalkBoxProps) {
   const [pressed, setPressed] = useState(editing)
   const [busy, setBusy] = useState(false)
   const [caret, setCaret] = useState(0)
   const [at, setAt] = useState(0)
   const [putAway, setPutAway] = useState(false)
   const [picked, setPicked] = useState<string[]>([])
+  const [formatting, setFormatting] = useState(false)
   const box = useRef<HTMLTextAreaElement>(null)
   const whole = useRef<HTMLDivElement>(null)
-  // Words put in it from elsewhere open it.
-  const open = !why && (pressed || value !== '')
+  // Words put in it from elsewhere open it; and one with words in it stays, though its writer may no longer send them.
+  const open = value !== '' || (pressed && !why)
+  const tell = useRef(onOpen)
+  tell.current = onOpen
+  useEffect(() => tell.current?.(open), [open])
   const typing = putAway || !open ? null : typingMention(value, caret)
   const found = typing ? peopleMatching(people, typing.typed) : []
   const chosen = Math.min(at, found.length - 1)
@@ -54,7 +64,45 @@ export function TalkBox({ me, people, label, action, value, onChange, onSend, re
     box.current?.focus({ preventScroll: true })
   }, [offered])
 
-  const close = () => { onChange(''); setPressed(false); setPicked([]); onCancel?.() }
+  const close = () => { onChange(''); setPressed(false); setPicked([]); setFormatting(false); onCancel?.() }
+
+  // Leaving it empty closes it. Its own buttons, its list of people, its Preview and another window don't leave it.
+  const latest = useRef({ value, busy })
+  latest.current = { value, busy }
+  const pointer = useRef({ down: false, inside: false })
+  useEffect(() => {
+    if (editing) return
+    const down = () => { pointer.current.down = true }
+    const up = () => setTimeout(() => { pointer.current.down = false }, 0)
+    document.addEventListener('mousedown', down, true)
+    document.addEventListener('mouseup', up, true)
+    return () => { document.removeEventListener('mousedown', down, true); document.removeEventListener('mouseup', up, true) }
+  }, [editing])
+  const closeIfEmpty = () => {
+    // Once the focus has settled: leaving for another window leaves the page without focus.
+    if (!document.hasFocus() || whole.current?.contains(document.activeElement) || latest.current.busy || latest.current.value.trim() !== '') return
+    onChange(''); setPressed(false); setPicked([]); setFormatting(false)
+  }
+  const leaving = (e: FocusEvent<HTMLDivElement>) => {
+    if (editing || (e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget)) || pointer.current.inside) return
+    // Pressed elsewhere: the press is finished first, so what it was aimed at doesn't move from under it.
+    if (!pointer.current.down) { setTimeout(closeIfEmpty, 0); return }
+    const done = () => { document.removeEventListener('mouseup', done, true); setTimeout(closeIfEmpty, 0) }
+    document.addEventListener('mouseup', done, true)
+  }
+  const named = () => {
+    const el = box.current
+    const to = el?.selectionStart ?? value.length
+    const lead = to > 0 && !/\s$/.test(value.slice(0, to)) ? ' ' : ''
+    const text = `${value.slice(0, to)}${lead}@${value.slice(to)}`
+    flushSync(() => { onChange(text); setCaret(to + lead.length + 1); setPutAway(false) })
+    el?.focus()
+    el?.setSelectionRange(to + lead.length + 1, to + lead.length + 1)
+  }
+  const showFormatting = () => {
+    setFormatting(f => !f)
+    requestAnimationFrame(() => box.current?.focus())
+  }
   const send = async () => {
     const text = value.trim()
     if (!text || busy) return
@@ -64,6 +112,7 @@ export function TalkBox({ me, people, label, action, value, onChange, onSend, re
       onChange('')
       setPressed(false)
       setPicked([])
+      setFormatting(false)
     } catch {
       // The caller says why; the words stay here to send again.
     } finally {
@@ -93,13 +142,17 @@ export function TalkBox({ me, people, label, action, value, onChange, onSend, re
 
   const written = !open ? (
     <button
-      type="button" disabled={!!why} title={why} onClick={() => setPressed(true)}
+      type="button" onClick={() => setPressed(true)}
       className={`${CONTROL_HEIGHT} min-w-0 flex-1 truncate rounded-lg px-3 text-left text-small ${FIELD}`}
     >
       <span className="text-text-muted">{label}</span>
     </button>
   ) : (
-    <div className="relative min-w-0 flex-1" onKeyDownCapture={onKeyDown} onSelect={look}>
+    <div
+      className="relative min-w-0 flex-1" onKeyDownCapture={onKeyDown} onSelect={look} onBlur={leaving}
+      // A press inside takes the focus from the box in some browsers without giving it to what was pressed.
+      onMouseDown={() => { pointer.current.inside = true; setTimeout(() => { pointer.current.inside = false }, 0) }}
+    >
       {found.length > 0 && (
         <div role="listbox" aria-label="People" className="absolute bottom-full left-0 z-20 mb-1 max-h-64 w-64 overflow-y-auto rounded-xl border border-border bg-popover p-1.5 shadow-pop">
           {found.map((p, n) => (
@@ -115,10 +168,20 @@ export function TalkBox({ me, people, label, action, value, onChange, onSend, re
       )}
       <MarkdownBox
         value={value} onChange={(v) => { onChange(v); look(); setAt(0); setPutAway(false) }} renderPreview={render} textareaRef={box}
-        label={label} placeholder={label} disabled={busy} onSubmit={() => void send()} autoFocus={pressed}
+        label={label} placeholder={label} disabled={busy} onSubmit={() => void send()} autoFocus={pressed} compact={!formatting}
         footer={
           <>
-            <span className="text-micro text-text-muted">Markdown</span>{hint}
+            <span className="flex gap-0.5">
+              <button
+                type="button" aria-label="Formatting and Preview" aria-pressed={formatting} disabled={busy} onClick={showFormatting}
+                className={`rounded-lg px-2 py-1 text-small font-medium text-text-muted hover:bg-surface-hover hover:text-text-primary aria-pressed:bg-surface-hover aria-pressed:text-text-primary max-sm:min-h-11 max-sm:min-w-11 ${FOCUS_RING}`}
+              >Aa</button>
+              <button
+                type="button" aria-label="Name someone" disabled={busy} onClick={named}
+                className={`rounded-lg px-2 py-1 text-small font-medium text-text-muted hover:bg-surface-hover hover:text-text-primary max-sm:min-h-11 max-sm:min-w-11 ${FOCUS_RING}`}
+              >@</button>
+            </span>
+            {hint}
             <span className="ml-auto flex gap-2">
               <Button type="button" variant="secondary" disabled={busy} onClick={close}>Cancel</Button>
               <Button type="button" variant="secondary" disabled={busy || !value.trim()} onClick={() => void send()}>{busy ? 'Sending…' : action}</Button>
@@ -126,8 +189,11 @@ export function TalkBox({ me, people, label, action, value, onChange, onSend, re
           </>
         }
       />
+      {why ? <Nudge place="meta">{why} What you wrote stays here until you cancel.</Nudge> : note && <Nudge place="meta">{note}</Nudge>}
     </div>
   )
+  // Who may not write here has no box to press, only the line that says why (tasks.md T5b); words already in one stay.
+  if (why && !open) return null
   if (editing) return <div className="pt-1">{written}</div>
   return (
     <div ref={whole} className="flex gap-2.5">

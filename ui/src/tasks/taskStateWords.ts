@@ -23,6 +23,12 @@ export const WAITING_FOR_ANSWER_REASON = 'Waiting for an answer from another age
  */
 export const UNREAD_REASON_START = 'Waiting for you: '
 
+/**
+ * Stored on a task held because the person it is for could no longer work in its project (hq's `LOST_ACCESS_REASON`; a test
+ * in hq holds the two to it). Nothing failed, and nothing runs until an admin says who it is for.
+ */
+export const LOST_ACCESS_REASON_START = 'the person this task is done on behalf of can no longer work in its project'
+
 export type TaskStateKind = 'okay' | 'question' | 'unread' | 'failed' | 'running' | 'waiting' | 'notStarted' | 'finished' | 'done'
 
 export type TaskNextStep = 'review' | 'answer' | 'runAgain'
@@ -107,6 +113,9 @@ export function taskStateWords(t: TaskStateInput, now: Date = new Date()): TaskS
   }
   if (t.runState === 'RUN_BLOCKED' && t.runStateReason?.startsWith(UNREAD_REASON_START)) {
     return words('unread', 'needs', { text: t.runStateReason, nextStep: 'review' })
+  }
+  if (t.runState === 'RUN_BLOCKED' && t.runStateReason?.startsWith(LOST_ACCESS_REASON_START)) {
+    return words('waiting', 'needs', { text: `${TASK_STATE_WORDS.waiting} · an admin says who it is for` })
   }
   if (t.runState === 'RUN_FAILED' || t.runState === 'RUN_BLOCKED') {
     const reason = t.runStateReason?.trim() || null

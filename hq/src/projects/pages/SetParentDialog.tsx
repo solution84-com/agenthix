@@ -13,23 +13,26 @@ export function outOfReachWords(tasks: readonly Pick<TaskListRowData, 'parent'>[
       : `${n} of them have parents in projects you can’t see: you couldn’t put them back.`
 }
 
-/** One parent for every ticked task, or none: a search over the tasks of any project the person sees (tasks.md T4). */
-export function SetParentDialog({ tasks, near, project, onPick, onClose }: {
-  tasks: readonly TaskListRowData[]
+/**
+ * One parent for every ticked task, or none: a search over the tasks of any project the person sees (tasks.md T4). They may
+ * be of several projects, but all private or all shared, since the two go under none of each other's (access.md A15).
+ */
+export function SetParentDialog({ tasks, near, onPick, onClose }: {
+  tasks: readonly Pick<TaskListRowData, 'id' | 'parent' | 'project'>[]
   /** The parents the list has, shown before anything is typed. */
   near: readonly ParentChoice[]
-  project: { key: string; name: string }
   onPick: (parentId: string | null) => void
   onClose: () => void
 }) {
-  const only = tasks.length === 1 ? tasks[0]!.id : undefined
+  const what = tasks.length === 1 ? { taskId: tasks[0]!.id } : { projectId: tasks[0]?.project.id }
   const ids = new Set(tasks.map(t => t.id))
-  const { typed, setTyped, choices, failed } = useParentChoices(near.filter(n => !ids.has(n.id)), only)
+  const { typed, setTyped, choices, failed } = useParentChoices(near.filter(n => !ids.has(n.id)), what)
   const [chosen, setChosen] = useState<ParentChoice | 'none' | null>(null)
   const shown = choices?.filter(t => !ids.has(t.id))
   // What is chosen stays in the list whatever is typed next.
   const rows = shown && chosen && chosen !== 'none' && !shown.some(t => t.id === chosen.id) ? [chosen, ...shown] : shown
-  const elsewhere = chosen && chosen !== 'none' && !chosen.key.startsWith(`${project.key}-`)
+  // Whose people will see the parent named: those of each task's project but the parent's own.
+  const told = chosen && chosen !== 'none' ? [...new Set(tasks.filter(t => !chosen.key.startsWith(`${t.project.key}-`)).map(t => t.project.name))] : []
   const lost = chosen && outOfReachWords(tasks)
   const row = 'flex cursor-pointer items-center gap-3 rounded-lg px-1 py-2 hover:bg-surface-hover'
   return (
@@ -43,7 +46,7 @@ export function SetParentDialog({ tasks, near, project, onPick, onClose }: {
       }
     >
       <SearchField label="Name or key" value={typed} onChange={setTyped} className="w-full" inputProps={{ autoComplete: 'off' }} />
-      <div className="mt-3 h-80 overflow-y-auto max-sm:h-auto">
+      <div className="mt-3 h-88 overflow-y-auto max-sm:h-auto">
         {failed ?? (!rows ? <p className="py-4 text-small text-text-muted">Loading…</p> : (
           <ul role="radiogroup" aria-label="Parent" className="divide-y divide-border-subtle">
             {!typed && (
@@ -66,7 +69,7 @@ export function SetParentDialog({ tasks, near, project, onPick, onClose }: {
           </ul>
         ))}
       </div>
-      <p className="mt-2 min-h-5 text-small text-text-muted">{[elsewhere && willSee(project.name), lost].filter(Boolean).join(' ')}</p>
+      <p className="mt-2 min-h-5 text-small text-text-muted">{[told.length > 0 && willSee(new Intl.ListFormat('en-GB').format(told)), lost].filter(Boolean).join(' ')}</p>
     </Modal>
   )
 }

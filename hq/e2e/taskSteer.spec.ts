@@ -75,10 +75,10 @@ test('a Viewer of the project is offered no Steer', async ({ page }) => {
   await signIn(page, ADMIN)
   const key = await runningTask(page)
   await signIn(page, MEMBER)
-  // hq's answer for the Viewer read first, so that no Steer is not merely Steer not drawn yet.
-  const answered = page.waitForResponse(r => r.url().includes('/operations/get-task-steer') && r.ok())
   await page.goto(`/tasks/${key}`)
-  expect((await (await answered).json()).json.offered).toBe(false)
   await expect(page.getByRole('heading', { name: /A task with a run going/ }).first()).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Steer', exact: true })).toHaveCount(0)
+  // The page is whole once its Details are: then no Steer is not merely Steer not drawn yet.
+  await expect(page.getByRole('complementary', { name: 'Details' }).getByText('Status', { exact: true })).toBeVisible()
+  for (const name of ['Steer', 'Stop', 'Run']) await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0)
+  await expect(page.getByRole('tab', { name: 'Runs' })).toHaveCount(0)
 })

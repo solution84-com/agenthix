@@ -5,6 +5,7 @@ import { useProjectPlace } from '../place/useProjectPlace'
 import { ProjectPlaceMissing } from '../place/ProjectPlaceMissing'
 import { ProjectConversationsTab } from '../../conversations/components/ProjectConversationsTab'
 import { SPACE_PATH } from '../../chat/chatPlacePaths'
+import { oldTimelineAddress } from '../planning/paths'
 import { taskLinkInTool } from './useTasksToolUrl'
 
 /** A project (spec §6, §7): its sections, opening on Overview; its conversations are a section. */
@@ -19,6 +20,8 @@ export function ProjectConversationsPage() {
   // Your space is shown as Chat; its old links lead there.
   if (project.personalSpace) return <Navigate to={`${SPACE_PATH}${inTool ?? search}`} replace />
   if (inTool) return <Navigate to={inTool} replace />
+  const wasTimeline = oldTimelineAddress(search)
+  if (wasTimeline) return <Navigate to={wasTimeline} replace />
 
   return (
     <PlaceScreen

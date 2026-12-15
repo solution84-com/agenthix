@@ -3,7 +3,7 @@ import { useAction, addTaskComment, editTaskComment, removeTaskComment, reopenTa
 import { toast } from '@agenthix/ui/attention'
 import { ConfirmDialog, copyText, COPY_FAILED_WORDS } from '@agenthix/ui/primitives'
 import { useAttention } from '../../../shared/components/AttentionDialog'
-import { refusalText } from '../../../shared/refusal'
+import { pressFailureAnd, tryAgain } from '../../../shared/failureWords'
 
 export interface CommentActs {
   /** Each rejects when it wasn't kept, having said why, so the words stay in their box. */
@@ -30,7 +30,7 @@ export function useCommentActs(taskId: string, taskKey: string): CommentActs {
     try {
       await work()
     } catch (err) {
-      attention.show({ title, text: refusalText(err), retry: () => void run(title, work).catch(() => undefined) })
+      attention.show({ title, text: pressFailureAnd(err, 'That did not work.'), ...tryAgain(err, () => void run(title, work).catch(() => undefined)) })
       throw err
     } finally {
       setBusy(false)
@@ -42,7 +42,7 @@ export function useCommentActs(taskId: string, taskKey: string): CommentActs {
     try {
       await work()
     } catch (err) {
-      attention.show({ title, text: `${refusalText(err)} What you wrote is still in the box.` })
+      attention.show({ title, text: pressFailureAnd(err, 'That did not work.', 'What you wrote is still in the box.') })
       throw err
     }
   }

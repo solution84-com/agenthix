@@ -43,7 +43,8 @@ export function TaskThreadSection({ taskId, taskKey }: { taskId: string; taskKey
  */
 export function useTalkAboutTask(taskId: string, taskKey: string): { open: () => void; refusal: string | null } | null {
   const dock = useDock()
-  const { data, error } = useQuery(getTaskConversation, taskId ? { taskId } : undefined, { retry: retryUnlessDenied })
+  // No task, as for who doesn't see the work: nothing is asked.
+  const { data, error } = useQuery(getTaskConversation, taskId ? { taskId } : undefined, { enabled: !!taskId, retry: retryUnlessDenied })
   if (!dock || error || !data) return null
   const refused = !data.conversation && !data.canStart
   return {

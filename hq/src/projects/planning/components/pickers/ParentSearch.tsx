@@ -7,7 +7,7 @@ import { TaskWords } from './TaskWords'
 import { useSettled } from './usePicking'
 
 /** A task to choose as a parent: as it was found, or one a list already names. */
-export type ParentChoice = Pick<FoundTask, 'id' | 'key' | 'title'> & Partial<Pick<FoundTask, 'type' | 'project'>>
+export type ParentChoice = Pick<FoundTask, 'id' | 'key' | 'title'> & { type?: { name: string; kind: string } | null; project?: FoundTask['project'] }
 
 /** What a list offers as a parent, as a choice. */
 export const parentChoices = (parents: readonly { id: string; name: string; key?: string }[]): ParentChoice[] =>
@@ -15,13 +15,14 @@ export const parentChoices = (parents: readonly { id: string; name: string; key?
 
 /**
  * Tasks to choose a parent from: `near`, the parents the list has, until something is typed; then whatever matches, in
- * any project whose tasks the person sees. `taskId`: the one task it is for, so what would make a circle isn't offered.
+ * any project whose tasks the person sees. `what`: the one task it is for, so what would make a circle isn't offered; or, for
+ * several, the project of any, so what is private and what others read stay apart (access.md A15).
  */
-export function useParentChoices(near: readonly ParentChoice[], taskId?: string) {
+export function useParentChoices(near: readonly ParentChoice[], what: { taskId?: string; projectId?: string } = {}) {
   const [typed, setTyped] = useState('')
   const text = useSettled(typed.trim())
   const searching = typed.trim() !== '' || near.length === 0
-  const query = useQuery(findTasks, { as: 'parent', taskId, text }, { enabled: searching && (text !== '' || typed.trim() === ''), keepPreviousData: true })
+  const query = useQuery(findTasks, { as: 'parent', ...what, text }, { enabled: searching && (text !== '' || typed.trim() === ''), keepPreviousData: true })
   const read = useBackgroundRead(query, { what: 'The tasks' })
   const found: FoundTask[] | undefined = query.data
   const choices: readonly ParentChoice[] | undefined = searching ? found : near
