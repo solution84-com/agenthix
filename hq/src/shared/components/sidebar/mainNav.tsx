@@ -2,7 +2,9 @@ import { Fragment, type MouseEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { AudioLines, Building2, ChevronRight, FlaskConical, Settings, ShieldCheck } from 'lucide-react'
 import { FOCUS_RING, ROW_CHOSEN, ROW_ITEM } from '@agenthix/ui/primitives'
+import type { RailSlot } from '../slot/PanelSlot'
 import { RailLink } from '../slot/RailLink'
+import { usePanelSlotState } from '../slot/SlotContext'
 import { phoneLayerOf } from '../slot/phoneLayers'
 import type { NavIcon } from './NavItem'
 import { PLACE_ICONS } from './placeIcons'
@@ -103,10 +105,13 @@ export function MainNavLink({ link, rail, onNavigate, onOpenLayer }: {
   const navigate = useNavigate()
   const active = link.active(pathname)
   const Icon = link.icon
-  const to = link.href?.() ?? link.to
+  // Away from a place, a press returns to the last page opened in it; in it, to its landing page (P10).
+  const slot = usePanelSlotState() as RailSlot | null
+  const back = rail && slot && slot.litRail !== link.to ? slot.lastPages[link.to] : undefined
+  const to = back ?? link.href?.() ?? link.to
   const onClick = (e: MouseEvent) => {
     onNavigate?.()
-    link.onPress?.(e, (href) => navigate(href))
+    if (!back) link.onPress?.(e, (href) => navigate(href))
   }
   const layer = !rail && onOpenLayer ? phoneLayerOf(link.to) : null
   if (layer) {

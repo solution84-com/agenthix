@@ -36,7 +36,8 @@ const opensHere = (e: MouseEvent) => e.button === 0 && !e.metaKey && !e.ctrlKey 
 export function PhoneLayerChrome({ label, children }: { label: string; children: ReactNode }) {
   const api = useSlotPanel()
   const layer = usePhoneLayer()
-  const onClickCapture = (e: MouseEvent<HTMLElement>) => {
+  // After the link has heard the click, as in `SlotPanelChrome`.
+  const onClick = (e: MouseEvent<HTMLElement>) => {
     if ((e.target as Element).closest('a[href]') && opensHere(e)) layer?.close()
   }
   return (
@@ -45,7 +46,7 @@ export function PhoneLayerChrome({ label, children }: { label: string; children:
       data-testid="place-menu"
       data-slot-place={api.place}
       data-mode="drawer"
-      onClickCapture={onClickCapture}
+      onClick={onClick}
       className="flex min-h-0 flex-1 flex-col px-3"
     >
       {children}

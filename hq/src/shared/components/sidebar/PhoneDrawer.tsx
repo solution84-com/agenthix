@@ -91,6 +91,7 @@ export function PhoneDrawer({ placeNav, pageOwner, pathname }: {
     showDialog: setDialog,
   } : null
 
+  // After the link has heard the click, as in `SlotPanelChrome`: closing takes the switcher away.
   const closeOnChoice = (e: MouseEvent<HTMLElement>) => {
     if ((e.target as Element).closest('a[href]') && opensHere(e)) closeDrawer()
   }
@@ -107,7 +108,7 @@ export function PhoneDrawer({ placeNav, pageOwner, pathname }: {
         {shown && api && Panel ? (
           <PhoneLayerContext.Provider value={phoneApi}>
             {switcher ? (
-              <div role="group" aria-label={switcher.title} onClickCapture={closeOnChoice} className="flex min-h-0 flex-1 flex-col">
+              <div role="group" aria-label={switcher.title} onClick={closeOnChoice} className="flex min-h-0 flex-1 flex-col">
                 <div className={PHONE_LAYER_HEAD}>
                   <button type="button" onClick={back} aria-label="Back" className={TOP_BAR_BUTTON}><ChevronLeft size={18} aria-hidden /></button>
                   <span className="min-w-0 flex-1 truncate px-1 text-h3 font-medium text-text-primary">{switcher.title}</span>

@@ -44,7 +44,7 @@ function Cell({ column, row, now, onOpenRun }: { column: TaskListColumn; row: Ro
   const fieldId = fieldIdOf(column)
   if (fieldId) {
     const value = row.fields[fieldId]
-    return <span className={`truncate text-small ${value ? 'text-text-secondary' : 'text-text-muted'}`}>{value?.name ?? '—'}</span>
+    return <span title={value?.name} className={`block truncate text-small ${value ? 'text-text-secondary' : 'text-text-muted'}`}>{value?.name ?? '—'}</span>
   }
   switch (column) {
     case 'column': return <div className="min-w-0"><ColumnChip name={row.column.name} /></div>

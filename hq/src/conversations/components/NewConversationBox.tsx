@@ -136,12 +136,16 @@ export function NewConversationBox({ home, projectId, basePath, placeholder, noA
   const readsHeld = useContext(ReadNudgesHeld)
   const reason = unread ? unread.message : !peopleOnly && choices && choices.length === 0 ? noAgentsNotice : null
   const focused = useRef(false)
+  // Where the keyboard was when the box appeared: on what was pressed to open it, or on nothing.
+  const [openedFrom] = useState(() => (typeof document === 'undefined' ? null : document.activeElement))
   useEffect(() => {
     if (!autoFocus || focused.current || reason || (!choices && !peopleOnly)) return
     focused.current = true
-    // The box fills in late, once its agents are known: it never takes the caret from a field being typed in.
-    const typing = document.activeElement
-    if (typing instanceof HTMLElement && typing !== box.current && typing.matches('input, textarea, select, [contenteditable]')) return
+    // The box fills in late, once its agents are known: it never takes the caret from a field being typed in, nor from
+    // what someone has moved to meanwhile.
+    const now = document.activeElement
+    if (now instanceof HTMLElement && now !== box.current && now !== document.body
+      && (now !== openedFrom || now.matches('input, textarea, select, [contenteditable]'))) return
     box.current?.focus()
   }, [autoFocus, reason, choices])
   // Taken off the page (React's development run does so once, between two runs of every effect), the box takes the

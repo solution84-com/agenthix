@@ -15,13 +15,13 @@ export const FOOT_ACTION = `flex items-center gap-1 rounded text-text-secondary 
 
 /**
  * The place's avatar and name, and its ▾ where the name opens a switcher. The name takes the header's room beside
- * keep-open: one line when it fits, wrapping onto a second, clamped there, only when it must (design-2 S1).
+ * keep-open on one line, cut short where it must be, the whole name on hover.
  */
 export function PlaceName({ nav, switches }: { nav: PlaceNav; switches: boolean }) {
   return (
     <>
       <PlaceNavAvatar nav={nav} size="sm" />
-      <span title={nav.name} className="min-w-0 line-clamp-2 break-words text-left text-body font-medium text-text-primary">{nav.name}</span>
+      <span title={nav.name} className="min-w-0 truncate text-left text-body font-medium text-text-primary">{nav.name}</span>
       {switches && <ChevronDown size={14} aria-hidden className="shrink-0 text-text-muted" />}
     </>
   )

@@ -29,7 +29,8 @@ export interface PanelSlot {
   leaveRail: () => void
   enterPanel: () => void
   leavePanel: () => void
-  press: (place: SlotPlace) => void
+  /** A press on a rail place, going to `pathname`: the slot keeps that place there, whatever place the page is of (P3, P10). */
+  press: (place: SlotPlace, pathname: string) => void
   openAlone: (place: SlotPlace) => void
   /** Something was chosen in `place`'s panel, going to `pathname`: the slot keeps that place across the navigation (P3). */
   choose: (place: SlotPlace, pathname: string | null) => void
@@ -121,10 +122,11 @@ export function usePanelSlot({ wide, room, addressPlace, pathname, noPanel = fal
   const enterPanel = useCallback(() => clear(closeTimer), [])
   const leavePanel = useCallback(() => scheduleClose(), [scheduleClose])
 
-  const press = useCallback((place: SlotPlace) => {
+  const press = useCallback((place: SlotPlace, to: string) => {
     clear(openTimer); clear(closeTimer)
     holds.current.clear()
     focusOnOpen.current = null
+    chosenFor.current = to
     // By the choice in effect, not by what is in sight: a press from Home or Chat lands on a page that docks (P1, P7a).
     dispatch({ type: 'press', place, docked: dockedInEffectRef.current })
   }, [])
