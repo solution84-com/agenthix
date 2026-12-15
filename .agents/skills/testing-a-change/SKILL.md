@@ -14,47 +14,48 @@ description: Use when deciding which tests to run and when — while working, be
 
 ## Which tests, when
 
-| When | Run |
-|---|---|
-| **While working** | The tests of the files you touched and the typecheck of their modules; the e2e specs for screens you changed; a module's integration suite when you changed a server operation or the data it reads; the cross-app suite when you changed what hq and a site say to each other |
-| **Before a pull request** | The suites of every module it touched |
-| **Before a unit of work merges to `main`** | The regression for what it reaches (below) |
-| **The full regression** | For a unit that changes core's protocol shapes, a database migration, a Dockerfile, the host service or the install; in every release rehearsal; and for the monthly dependency updates, with the upgrade test (`--full --upgrade-test`) |
+**The dev machine runs only what changed; CI runs everything the change reaches.** The machine stays free for other
+work running beside it, and CI's machines run the long suites side by side.
 
-**The regression for what a change reaches.** `node scripts/affected.mjs main` names the modules and suites the change
-reaches — a module's dependents too; any path it has not seen selects everything. Run:
+| When | Where | Runs |
+|---|---|---|
+| **While working, and before each push** | The dev machine | The tests of the files you touched, the typecheck of each module you touched, and the e2e specs of a screen you changed. Heavy commands go through `heavy --light`. Nothing else |
+| **Each pull request** | CI (*Checks*) | Everything the change reaches (below), the browser and cross-app suites included, split over machines; the images with their start, install and upgrade tests when how an image is built changes. *All checks passed* is the merge gate |
+| **Each merge to `main`** | CI | Everything, with every flag on. A run in progress is never cancelled; merges that land meanwhile share the next run |
+| **A release** | CI and the `releasing` skill | `main` passing, the QA audit, the upgrade test and the model checks |
 
-- those modules' typechecks, unit and integration suites;
+**Push often.** A pull request's checks are the regression: push once the files' own tests and the typecheck pass, and
+fix what CI finds on the branch. A draft runs no checks; mark it ready for review to start them. There is no nightly
+run.
+
+**Not yet in CI** — run these on the dev machine when a change reaches them:
+
+- the user guide's screenshot capture (`scripts/guide/capture.mjs`) and its comparison with the released screenshots
+  (`npm run guide:compare` in hq), when a screen a recipe shows changed;
+- host's and the site's container suites, when what they test changed.
+
+**What a change reaches.** `node scripts/affected.mjs <base>` names the modules, suites and image checks, a module's
+dependents too; any path it has not seen selects everything. *Checks* runs from it:
+
+- those modules' typechecks, unit and integration suites, and the builds CI makes of them;
 - the cross-app suite when `hq`, `site` or `core` is reached;
-- hq's e2e tests, its `not-secure` project included, when `hq` or `ui` is reached, and with them the user guide's
-  screenshot capture (`scripts/guide/capture.mjs`, as the release build runs it): a change to a screen a recipe shows
-  is checked by it;
-- the image start test (`scripts/images/start-test-all.sh`) for each image part whose content key changed
-  (`node scripts/images/keys.mjs`), and, when any did, the install test (`scripts/install-test/run.sh`: it installs from
-  those images at the machine's network address and walks through it in a browser, beside any installation already
-  there);
-- the builds CI makes of each module reached (host's with its bundles started, `check:bundles`; the Fleet Console's;
-  console-web's), core's package check and `npm pack --dry-run` when core is reached, and the release's and the install
-  test's script tests whenever core is built;
-- the dependency rules (`scripts/deps/check.mjs` and its tests) and the workflows' lint (`actionlint`, with
-  shellcheck; both must be installed: `brew install actionlint shellcheck`) when the `dependencies` job is reached;
-- always, that every lockfile is as committed after the run's installs (`scripts/deps/held.sh`);
-- with the guide's capture, its comparison with the released screenshots (`npm run guide:compare` in hq; the
-  repository's releases are read with `GH_TOKEN`, else the GitHub CLI's login);
-- the migration check (`scripts/migration-check/run.sh`, under a minute) when `hq/migrations/` or `site/migrations/`
-  changed;
-- the upgrade test (`scripts/upgrade-test/run.sh`, about 5 minutes once the images are built: the newest release
-  installed, rows seeded, upgraded to these images and put back from a forced failure, every row checked) **only when
-  what it proves changed** since the base: a migration, the host service's upgrade (`host/src/upgrades/`), or an image
-  an installation runs (hq's and the site's content keys, or the Postgres image `host/src/images/published.ts` names).
-  The monthly dependency updates always run it (`--upgrade-test`). Pulling the release's images needs a Docker login
-  to the registry while the repository is private.
+- hq's e2e tests, its `not-secure` project included, when `hq` or `ui` is reached;
+- when how an image is built changed (a Dockerfile, a part's `docker/` folder, a package or lock file, a migration,
+  `.nvmrc`, the image or install scripts): every image built and start-tested, then the install test;
+- the upgrade test when what it proves changed: a migration, the host service's upgrade (`host/src/upgrades/`), or an
+  image an installation runs (hq's and the site's packaging, or the Postgres image `host/src/images/published.ts` names);
+- the migration check when `hq/migrations/` or `site/migrations/` changed;
+- the dependency rules and the workflows' lint when the `dependencies` job is reached.
 
-Both checks start from the newest release tag (`git describe --tags --match 'v*' --abbrev=0`) unless
+Both upgrade-proving checks start from the newest release tag (`git describe --tags --match 'v*' --abbrev=0`) unless
 `MIGRATION_CHECK_FROM` or `UPGRADE_TEST_FROM` says otherwise.
 
-**The full regression** is every module, every suite and every image, plus **one run of the end-to-end and cross-app
-suites with every flag on** (`TEST_ALL_FEATURES=1`; [feature flags](../../../docs/architecture/feature-flags.md)), and
+**A CI failure is reproduced on the dev machine** with the committed runner below, `--only` the failing step: the same
+steps, a stack of their own, `--shard I/N` for one browser-test shard.
+
+**The full regression on the dev machine** is no longer a required step; CI's run on `main` replaces it. It remains for
+reproducing CI and for a release rehearsal: every module, every suite and every image, plus **one run of the end-to-end
+and cross-app suites with every flag on** (`TEST_ALL_FEATURES=1`; [feature flags](../../../docs/architecture/feature-flags.md)), and
 everything above: every build, the dependency rules, the workflows' lint, the guide's comparison and the migration
 check always; the upgrade test still only when what it proves changed. With these it proves every check CI makes that
 a dev machine can make; what only GitHub can do (signing, publishing, the contributor agreement) has its scripts' tests
@@ -119,7 +120,7 @@ node scripts/regression/run.mjs --full             # the full regression
   your shell; hq's integration step is given a key of its own, and the end-to-end runs `E2E_REQUIRE_SEEDED=1`, so a
   spec missing its seed fails instead of skipping.
 
-CI's *Checks* select by the same map, once per tree; a release build proves the images.
+CI's *Checks* select by the same map; a release build proves the images it publishes.
 
 ## Tests that call a real model
 
