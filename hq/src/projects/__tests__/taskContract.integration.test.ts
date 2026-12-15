@@ -123,6 +123,10 @@ describe('a comment saved from the conversation (T0)', () => {
     expect(written.savedFromConversation).toBe(false)
     const rows = await prisma.taskComment.findMany({ where: { taskId: c.task.id }, orderBy: { createdAt: 'asc' } })
     expect(rows.map(r => r.savedFromConversation)).toEqual([true, false])
+    // What a Viewer may read: what a person writes, never what came out of a conversation.
+    const open = new Map((await prisma.taskComment.findMany({ select: { id: true, open: true } })).map(r => [r.id, r.open]))
+    expect(open.get(saved.id)).toBe(false)
+    expect([...open.values()].filter(Boolean)).toHaveLength(1)
   })
 })
 

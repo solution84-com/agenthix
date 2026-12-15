@@ -41,7 +41,7 @@ export async function moveTask(taskId: string, move: TaskMove, actor: TaskActor 
   const outcome = await prisma.$transaction(async (tx) => {
     const task = await tx.task.findUnique({
       where: { id: taskId },
-      select: { id: true, projectId: true, number: true, typeId: true, columnId: true, state: true, doneAt: true, epicId: true, type: { select: { kind: true } }, runState: true, _count: { select: { epicTasks: true } } },
+      select: { id: true, projectId: true, number: true, typeId: true, columnId: true, state: true, doneAt: true, parentId: true, type: { select: { kind: true } }, runState: true, _count: { select: { subtasks: true } } },
     })
     if (!task) throw new HttpError(404, 'Task not found')
     await lockProjectOrder(tx, task.projectId)
@@ -51,8 +51,8 @@ export async function moveTask(taskId: string, move: TaskMove, actor: TaskActor 
     const type = await typeWithColumns(tx, typeId)
     if (!type || type.projectId !== task.projectId) throw new HttpError(400, "That task type is not one of this project's. Nothing was changed.")
     if (type.archivedAt && type.id !== task.typeId) throw new HttpError(400, 'That task type is archived: bring it back first. Nothing was changed.')
-    if (type.kind === 'EPIC' && task.epicId) throw new HttpError(400, EPIC_IN_EPIC)
-    if (type.kind !== 'EPIC' && wasEpic && task._count.epicTasks > 0) throw new HttpError(400, EPIC_WITH_TASKS)
+    if (type.kind === 'EPIC' && task.parentId) throw new HttpError(400, EPIC_IN_EPIC)
+    if (type.kind !== 'EPIC' && wasEpic && task._count.subtasks > 0) throw new HttpError(400, EPIC_WITH_TASKS)
     if (type.kind === 'EPIC' && !wasEpic && task.runState === 'RUN_ACTIVE') throw new HttpError(409, RUNNING_TASK_NOT_EPIC)
 
     let column = type.columns.find(c => c.id === task.columnId)

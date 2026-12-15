@@ -123,6 +123,8 @@ export async function createProject(data: Record<string, unknown> = {}) {
     data: {
       name: 'Test Project',
       key: projectKey(),
+      // Open, so a test of someone outside it says what they can't do in a project they can find; private when it asks.
+      accessLevel: 'OPEN',
       ...(site ? { executionSiteId: site.id } : {}),
       ...(space ? { spaceId: space } : {}),
       ...data,

@@ -14,6 +14,7 @@
  * - **An agent** acting for a person only ever edits a draft (through `propose_skill`), and only where that person
  *   may. Publishing, rolling back, installing, trusting, naming maintainers and settings become approval cards (D31).
  */
+import type { ProjectRole } from '@agenthix/core'
 
 export const ASSET_ACTIONS = [
   'install', 'installFromOutside', 'update', 'rollBack', 'editDraft', 'publish', 'remove', 'grant', 'reviewProposal',
@@ -28,7 +29,7 @@ export type PersonActor = {
   role: 'ADMIN' | 'MEMBER' | null
   libraryMaintainer: boolean
   /** The person's role in the target project, for a project target. */
-  projectRole: 'ADMIN' | 'MEMBER' | 'VIEWER' | null
+  projectRole: ProjectRole | null
 }
 
 export type AgentActor = {

@@ -101,13 +101,14 @@ export async function seed() {
   console.log('Seeding projects and tasks...')
   const spaceId = await ensureGeneralSpace(prisma)
 
-  // Two demo projects, each made with its Task and Epic types (adr-0174).
+  // Two demo projects, each made with its built-in types (adr-0174).
   const project1 = await prisma.project.create({
     data: {
       name: 'Website Redesign',
       executionSiteId: site.id,
       key: 'WEB',
       spaceId,
+      accessLevel: 'OPEN',
       slug: 'website-redesign',
       description: 'Redesign the company website with new branding',
       // Its admin, so someone can administer it (assign agents, settings) — an org admin is not one by default.
@@ -122,6 +123,7 @@ export async function seed() {
       executionSiteId: site.id,
       key: 'API',
       spaceId,
+      accessLevel: 'OPEN',
       slug: 'api-integration',
       description: 'Build REST API integrations for external partners',
       // Its admin, so someone can administer it (assign agents, settings) — an org admin is not one by default.

@@ -1,13 +1,12 @@
 import { describe, it, expect } from 'vitest'
-import { CLIENT_PROTOCOL_VERSION, LIST_PLACE_KINDS, RECENT_KINDS, PIN_KINDS, PIN_KINDS_SINCE, clientKnowsPinKind } from '../index.js'
+import { LIST_PLACE_KINDS, RECENT_KINDS, PIN_KINDS, PIN_KINDS_SINCE, clientKnowsPinKind } from '../index.js'
 
 // Navigation, places.md L12: tasks, artefacts, workspaces, routines and workrooms can be pinned since 1.11; a client on
 // an earlier version is sent no pin of a kind it does not know.
 describe('which pins a client is sent, by the version it stated', () => {
   const ADDED = ['TASK', 'ARTEFACT', 'WORKSPACE', 'ROUTINE', 'WORKROOM'] as const
 
-  it('carries the new kinds since 1.11, the client protocol now', () => {
-    expect(CLIENT_PROTOCOL_VERSION).toBe('1.11')
+  it('carries the new kinds since 1.11', () => {
     for (const kind of ADDED) {
       expect(PIN_KINDS).toContain(kind)
       expect(PIN_KINDS_SINCE[kind]).toBe('1.11')

@@ -18,8 +18,8 @@ export type PersonData = {
 
 /** The organisation's roles (adr-0102). */
 export type OrgRoleData = 'ADMIN' | 'MEMBER'
-/** A project's roles (adr-0102): a Viewer reads it and changes nothing. */
-export type ProjectRoleData = 'ADMIN' | 'MEMBER' | 'VIEWER'
+/** A project's roles (adr-0102, adr-0231), each adding to the one before: Viewer, Planner, Member, Admin. */
+export type ProjectRoleData = 'ADMIN' | 'MEMBER' | 'PLANNER' | 'VIEWER'
 type When = string | Date
 
 export type PersonNowData = {

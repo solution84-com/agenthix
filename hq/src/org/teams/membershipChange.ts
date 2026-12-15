@@ -15,7 +15,7 @@
  * to Viewer does.
  */
 import { HttpError, prisma } from 'wasp/server'
-import { MEMBERSHIP_METHODS } from '@agenthix/core'
+import { MEMBERSHIP_METHODS, roleWorks } from '@agenthix/core'
 import { heldInstructionRows, deliverHeldInstructionsTo } from '../../sites/heldInstructions'
 import { sitesForMemberInProject } from '../../sites/membershipEnding'
 import { handOverOpenTasks } from '../../projects/openTaskHandover'
@@ -73,7 +73,7 @@ export async function changeMemberships(args: {
     for (const p of outcome.people) {
       if (p.before !== null && p.after === null) {
         await handOverOpenTasks({ projectId: outcome.projectId, fromUserId: p.userId, destination: choice.openTasks, actorId: args.actorId })
-      } else if (p.before !== null && p.before !== 'VIEWER' && p.after === 'VIEWER') {
+      } else if (p.before !== null && roleWorks(p.before) && !roleWorks(p.after)) {
         await handOverOpenTasks({ projectId: outcome.projectId, fromUserId: p.userId, destination: { kind: 'wait' }, actorId: args.actorId })
       }
     }
@@ -131,7 +131,7 @@ async function checkPersonDestination(tx: Tx, projectId: string, destination: Op
     tx.projectMember.findUnique({ where: { projectId_userId: { projectId, userId: destination.userId } }, select: { role: true } }),
     tx.user.findUnique({ where: { id: destination.userId }, select: { deactivatedAt: true } }),
   ])
-  if (!row || row.role === 'VIEWER' || !person || person.deactivatedAt !== null) {
+  if (!row || !roleWorks(row.role) || !person || person.deactivatedAt !== null) {
     throw new HttpError(400, 'Their open tasks can only go to someone who works in this project, not a Viewer')
   }
 }

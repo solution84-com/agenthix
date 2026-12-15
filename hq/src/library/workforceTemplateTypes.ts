@@ -34,7 +34,7 @@ export type TeamSpec = {
   agents: AgentSpec[]
 }
 
-/** A project the template starts, with the task types and custom fields it adds beside Task and Epic (spec D16). */
+/** A project the template starts, with the task types and custom fields it adds beside the built-in ones (spec D16). */
 export type ProjectSpec = {
   name: string
   description?: string

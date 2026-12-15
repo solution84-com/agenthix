@@ -24,10 +24,11 @@ export function isTaskState(value: unknown): value is TaskState {
 }
 
 /**
- * Task and Epic exist in every project and cannot be deleted; any other type is the project's own. An epic groups
- * tasks toward one goal and is never run, though an agent may manage it.
+ * Task, Epic and Initiative exist in every project and cannot be deleted; any other type is the project's own. An epic
+ * groups tasks toward one goal and is never run, though an agent may manage it. `INITIATIVE` since client protocol
+ * 1.12: hq sends it to an earlier client as `CUSTOM` (`taskTypeKindForClient`).
  */
-export const TASK_TYPE_KINDS = ['TASK', 'EPIC', 'CUSTOM'] as const
+export const TASK_TYPE_KINDS = ['TASK', 'EPIC', 'CUSTOM', 'INITIATIVE'] as const
 export type TaskTypeKind = (typeof TASK_TYPE_KINDS)[number]
 
 /**

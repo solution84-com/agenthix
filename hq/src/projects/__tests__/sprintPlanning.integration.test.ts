@@ -66,7 +66,7 @@ describe('a sprint summary', () => {
     await prisma.projectAgent.create({ data: { projectId: p.id, agentId: designer.id, createdAt: day('2026-11-02') } })
     const sprint = await startSprints(p.id, { startDate: day('2026-11-02'), days: 14 })
     const epic = await make('Launch pages', { typeId: builtIn.EPIC })
-    const a = await make('Pricing copy', { epicId: epic.id })
+    const a = await make('Pricing copy', { parentId: epic.id })
     await prisma.task.update({ where: { id: a.id }, data: { assignedAgentId: writer.id } })
     await planIntoSprint(sprint.id, [a.id])
 

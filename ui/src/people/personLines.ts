@@ -16,6 +16,7 @@ export const PROJECT_ROLE_CHOICES: readonly ProjectRoleData[] = ['MEMBER', 'VIEW
 
 export function projectRoleLabel(role: ProjectRoleData): string {
   if (role === 'ADMIN') return 'Admin'
+  if (role === 'PLANNER') return 'Planner'
   return role === 'VIEWER' ? 'Viewer' : 'Member'
 }
 

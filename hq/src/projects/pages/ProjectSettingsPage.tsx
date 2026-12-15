@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import type { ProjectRole } from '@agenthix/core'
 import { useParams } from 'react-router'
 import { useQuery, getProjectByKey, getProjectMembers, getUserSettings, getBillingProfileChoices } from 'wasp/client/operations'
 import { useBackgroundRead } from '@agenthix/ui/attention'
@@ -24,7 +25,7 @@ import { CustomFieldsActions, CustomFieldsTab } from './settings/fields/CustomFi
 import { adminsLine, settingsRights } from './settings/settingsRights'
 import type { SettingsProject } from './settings/types'
 
-type Member = { userId: string; username: string; role: 'ADMIN' | 'MEMBER' | 'VIEWER' }
+type Member = { userId: string; username: string; role: ProjectRole }
 
 /**
  * A project's Settings tool (every screen reviewed spec §3), in tabs (spec D10, D4): General, Task types, Custom

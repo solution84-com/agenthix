@@ -18,7 +18,8 @@ import { resolveSiteIdForTask } from '../agents/dispatchSiteResolution'
 import { leaveRoomsNoLongerAllowed } from '../server/roomAccess'
 import { actorOf, changedFields, recordTaskActivity, type TaskActor } from './taskActivity'
 import { withExecutionState } from './executionState'
-import { lockProjectOrder, placeData, rankAtEnd, resolveNewTaskPlace } from './taskPlace'
+import { nextPlaceNumber } from './placeNumber'
+import { placeData, rankAtEnd, resolveNewTaskPlace } from './taskPlace'
 import { notifyBoardsOfTasks } from './boardNotify'
 import { TASK_KIND_INCLUDE } from './taskWire'
 
@@ -31,7 +32,7 @@ export async function getTask(taskId: string) {
     where: { id: taskId },
     include: {
       sprint:  { select: { id: true, number: true, name: true, startDate: true, finishDate: true, finishedAt: true } },
-      epic:    { select: { id: true, number: true, title: true } },
+      parent:  { select: { id: true, number: true, title: true } },
       milestone: { select: { id: true, name: true, date: true } },
       project: { select: { name: true, key: true } },
     },
@@ -76,14 +77,9 @@ export async function createTask(params: {
   const place = await resolveNewTaskPlace(params.projectId, { typeId, columnId, state })
 
   const task = await prisma.$transaction(async (tx) => {
-    // A new task goes last in the project's order (N2). Of two made at once, the serializable transaction lets one
-    // through and refuses the other, so neither its number nor its rank is taken twice.
-    await lockProjectOrder(tx, params.projectId)
-    const agg = await tx.task.aggregate({
-      where: { projectId: params.projectId },
-      _max: { number: true },
-    })
-    const number = (agg._max.number ?? 0) + 1
+    // A new task goes last in the project's order (N2). The number takes the order lock, so of two made at once the
+    // second waits, and neither a number nor a rank is taken twice.
+    const number = await nextPlaceNumber(tx, params.projectId)
     const rank = await rankAtEnd(tx, params.projectId)
     return tx.task.create({
       data: {
@@ -98,7 +94,7 @@ export async function createTask(params: {
       },
       include: TASK_KIND_INCLUDE,
     })
-  }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable })
+  })
   await recordTaskActivity({ taskId: task.id, kind: 'CREATED', actor: actorOf(origin.queuer) })
   await notifyBoardsOfTasks([task.id])
 

@@ -48,12 +48,12 @@ const cases: Case[] = [
   {
     name: 'updateMilestone',
     call: async (c, x) => updateMilestone({ milestoneId: (await prisma.milestone.findFirstOrThrow({ where: { projectId: c.project.id } })).id, name: 'n' }, x),
-    prepare: (c) => prisma.milestone.create({ data: { projectId: c.project.id, name: 'm', date: new Date('2026-11-30') } }),
+    prepare: (c) => prisma.milestone.create({ data: { number: 901, projectId: c.project.id, name: 'm', date: new Date('2026-11-30') } }),
   },
   {
     name: 'deleteMilestone',
     call: async (c, x) => deleteMilestone({ milestoneId: (await prisma.milestone.findFirstOrThrow({ where: { projectId: c.project.id } })).id }, x),
-    prepare: (c) => prisma.milestone.create({ data: { projectId: c.project.id, name: 'm', date: new Date('2026-11-30') } }),
+    prepare: (c) => prisma.milestone.create({ data: { number: 902, projectId: c.project.id, name: 'm', date: new Date('2026-11-30') } }),
   },
   {
     name: 'unarchiveTask', call: (c, x) => unarchiveTask({ taskId: c.task.id }, x),

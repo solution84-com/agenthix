@@ -13,7 +13,7 @@
  */
 import type { GetProjectCards } from 'wasp/server/operations'
 import { HttpError, prisma } from 'wasp/server'
-import type { ProjectCard, ProjectCardsView } from '@agenthix/core'
+import { roleWorks, type ProjectCard, type ProjectCardsView } from '@agenthix/core'
 import { visibleProjectsFilter } from './membership'
 import { needsYou, NEEDS_YOU_SELECT } from './needsYou'
 import { NO_AGENT_REASON } from '../agents/taskExecutionReasons'
@@ -60,7 +60,7 @@ export const getProjectCards: GetProjectCards<void, ProjectCardsView> = async (_
       projectId: p.id,
       isMember: p.personalOwnerId ? p.personalOwnerId === me : p.members.length > 0,
       // A viewer can act on none of it, so nothing in a project they only view needs them.
-      needsYouCount: p.members[0]?.role === 'VIEWER' ? 0 : waiting.length,
+      needsYouCount: p.members[0] && !roleWorks(p.members[0].role) ? 0 : waiting.length,
       runningCount: here.filter(t => t.runState === 'RUN_ACTIVE' && !needsYou(t)).length,
       lastRunAt: ranAt,
       openCount: openBy.get(p.id) ?? 0,

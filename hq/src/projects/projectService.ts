@@ -189,7 +189,7 @@ export async function createProject(params: {
       ...params.dates,
       ...(params.accessLevel && !personalOwnerId ? { accessLevel: params.accessLevel } : {}),
       ...(personalOwnerId ? { accessLevel: 'PRIVATE' as const, personalOwnerId, ...(await startingRoster()) } : {}),
-      // Task and Epic, each with the four state columns (adr-0174).
+      // Task, Epic and Initiative, each with the four state columns (adr-0174).
       taskTypes: { create: builtInTaskTypesCreate() },
     },
   }).catch((err: unknown) => {

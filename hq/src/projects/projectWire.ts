@@ -9,7 +9,7 @@ import type {
 } from '@agenthix/core'
 import { parseBoardFilter } from '@agenthix/core'
 import { agentRef, taskFields, type TaskWithKind } from './taskWire'
-import { accessLevelForCaller } from '../server/clientScope'
+import { accessLevelForCaller, projectRoleForCaller } from '../server/clientScope'
 
 export function projectFields(p: Project): ProjectFields {
   return {
@@ -51,7 +51,7 @@ export function projectListItem(p: ListedProject, isMember: boolean, myRole: Pro
     product: groupRef(p.product),
     program: groupRef(p.program),
     isMember,
-    myRole,
+    myRole: projectRoleForCaller(myRole),
   }
 }
 

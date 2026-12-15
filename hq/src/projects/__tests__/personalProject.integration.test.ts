@@ -35,7 +35,7 @@ describe('ensurePersonalProject @SC-1210', () => {
     expect(row.key).toMatch(/^[A-Z]{2,6}$/)
     expect(row.members).toEqual([expect.objectContaining({ userId: owner.id, role: 'ADMIN' })])
     expect(row.boards).toHaveLength(0)
-    expect(row.taskTypes.map(t => t.kind).sort()).toEqual(['EPIC', 'TASK'])
+    expect(row.taskTypes.map(t => t.kind).sort()).toEqual(['EPIC', 'INITIATIVE', 'TASK'])
   })
 
   it('returns the existing one and creates nothing, however often it is asked — concurrently too', async () => {

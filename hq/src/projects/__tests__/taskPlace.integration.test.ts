@@ -97,7 +97,7 @@ describe('moving a task (D5, D10)', () => {
     const { types, make } = await project()
     const epic = await make('E', { typeId: types.EPIC })
     const t = await make('A')
-    await prisma.task.update({ where: { id: t.id }, data: { epicId: epic.id } })
+    await prisma.task.update({ where: { id: t.id }, data: { parentId: epic.id } })
     await expect(moveTask(t.id, { typeId: types.EPIC })).rejects.toMatchObject({ message: EPIC_IN_EPIC })
     const queued = await make('Q')
     await prisma.task.update({ where: { id: queued.id }, data: { runState: 'RUN_QUEUED', executionState: 'WAITING' } })

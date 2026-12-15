@@ -5,14 +5,15 @@
  */
 import type { AgentMember, PersonMember, ProjectRole, TeamRef } from '../../memberList'
 
-const RANK: Record<ProjectRole, number> = { VIEWER: 0, MEMBER: 1, ADMIN: 2 }
-export const ROLE_WORD: Record<ProjectRole, string> = { ADMIN: 'Admin', MEMBER: 'Member', VIEWER: 'Viewer' }
+const RANK: Record<ProjectRole, number> = { VIEWER: 0, PLANNER: 1, MEMBER: 2, ADMIN: 3 }
+export const ROLE_WORD: Record<ProjectRole, string> = { ADMIN: 'Admin', MEMBER: 'Member', PLANNER: 'Planner', VIEWER: 'Viewer' }
 
 /** Offered in this order wherever a role is chosen. */
 export const ROLE_ORDER: readonly ProjectRole[] = ['MEMBER', 'VIEWER', 'ADMIN']
 
 export const ROLE_ALLOWS: Record<ProjectRole, string> = {
   MEMBER: 'Talk to its agents, start and change work, answer approvals',
+  PLANNER: 'See its tasks, add and change them',
   VIEWER: 'See everything, change nothing',
   ADMIN: "Also change the project's settings and who is in it",
 }

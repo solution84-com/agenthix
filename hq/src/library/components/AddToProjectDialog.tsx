@@ -1,14 +1,14 @@
+import { worksInProject, type ProjectRole, type TaskTemplateContent } from '@agenthix/core'
 import { useId, useState } from 'react'
 import { useAction, useQuery, getProjects, getTaskTemplateInstallPlan, installTaskTemplateInProject } from 'wasp/client/operations'
 import { Check, Lock } from 'lucide-react'
 import { Button, Modal, NativeSelect } from '@agenthix/ui/primitives'
-import type { TaskTemplateContent } from '@agenthix/core'
 import { refusalText } from '../../shared/refusal'
 import { addButtonWords, keptFieldNote, keptFieldWhy, keptTypeNote, nothingToAddWhy, ownCopyWords } from '../taskTemplates/installWords'
 import { TemplateFieldLine, TemplateTypeLine } from './TaskTemplateHolds'
 import { ShowAttention, useBackgroundRead } from '@agenthix/ui/attention'
 
-type Listed = { id: string; key: string; name: string; isMember: boolean; myRole: 'ADMIN' | 'MEMBER' | 'VIEWER' | null }
+type Listed = { id: string; key: string; name: string; isMember: boolean; myRole: ProjectRole | null }
 
 const HEADING = 'text-micro font-medium uppercase tracking-wide text-text-muted'
 
@@ -27,7 +27,7 @@ export function AddToProjectDialog({ assetId, title, holds, initialProjectId, on
 }) {
   const selectId = useId()
   const { data: listed } = useQuery(getProjects)
-  const projects = ((listed ?? []) as Listed[]).filter(p => p.isMember && p.myRole !== 'VIEWER')
+  const projects = ((listed ?? []) as Listed[]).filter(p => worksInProject(p))
   const [chosen, setChosen] = useState<string | null>(initialProjectId ?? null)
   const projectId = chosen && projects.some(p => p.id === chosen) ? chosen : projects[0]?.id ?? null
   const project = projects.find(p => p.id === projectId)

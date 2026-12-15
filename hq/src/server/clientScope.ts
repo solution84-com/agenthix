@@ -9,7 +9,9 @@
  */
 import { AsyncLocalStorage } from 'node:async_hooks'
 import type { RequestHandler } from 'express'
-import { accessLevelForClient, type ProjectAccessLevel } from '@agenthix/core'
+import {
+  accessLevelForClient, projectRoleForClient, taskTypeKindForClient, type ProjectAccessLevel, type ProjectRole, type TaskTypeKind,
+} from '@agenthix/core'
 import { clientStatedOf } from './clientProtocol'
 
 const stated = new AsyncLocalStorage<string | null>()
@@ -31,4 +33,14 @@ export function withStatedClientVersion<T>(version: string | null, fn: () => T):
 /** An access level as the client being answered can read it: `SPACE` is `PRIVATE` to one before 1.10. */
 export function accessLevelForCaller(level: ProjectAccessLevel): ProjectAccessLevel {
   return accessLevelForClient(level, statedClientVersion())
+}
+
+/** A project role as the client being answered can read it: a Planner is a Viewer to one before 1.12. */
+export function projectRoleForCaller<R extends ProjectRole | null>(role: R): R | 'VIEWER' {
+  return role === null ? role : projectRoleForClient(role, statedClientVersion()) as R | 'VIEWER'
+}
+
+/** A task type's kind as the client being answered can read it: an Initiative is the project's own to one before 1.12. */
+export function taskTypeKindForCaller(kind: TaskTypeKind): TaskTypeKind {
+  return taskTypeKindForClient(kind, statedClientVersion())
 }

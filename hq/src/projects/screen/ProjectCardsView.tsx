@@ -1,3 +1,4 @@
+import type { ProjectRole } from '@agenthix/core'
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { FolderKanban, X } from 'lucide-react'
@@ -33,7 +34,7 @@ export interface ProjectRow {
   startsOn?: string | Date | null
   finishesOn?: string | Date | null
   isMember: boolean
-  myRole: 'ADMIN' | 'MEMBER' | 'VIEWER' | null
+  myRole: ProjectRole | null
   updatedAt?: string | Date
   /** Set while it is closed: folded under Closed (spaces screens N22). */
   closedAt?: string | Date | null

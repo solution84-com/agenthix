@@ -31,7 +31,7 @@ export type BoardCard = {
 }
 
 export const CARD_SELECT = {
-  id: true, number: true, title: true, priority: true, state: true, executionState: true, sprintId: true, epicId: true,
+  id: true, number: true, title: true, priority: true, state: true, executionState: true, sprintId: true, parentId: true,
   typeId: true, columnId: true, assignedAgentId: true,
   type: { select: { id: true, name: true, icon: true, kind: true } },
   typeColumn: { select: { id: true, name: true, colour: true, state: true } },
@@ -47,7 +47,7 @@ export const RANK_ORDER = [{ rank: { sort: 'asc', nulls: 'last' } }, { number: '
 export function boardRowOf(t: CardRow, optionId?: string | null): BoardTaskRow {
   return {
     id: t.id, typeId: t.typeId, typeKind: t.type?.kind ?? null, columnId: t.columnId, state: t.state,
-    executionState: t.executionState, sprintId: t.sprintId, epicId: t.epicId, assignedAgentId: t.assignedAgentId,
+    executionState: t.executionState, sprintId: t.sprintId, epicId: t.parentId, assignedAgentId: t.assignedAgentId,
     ...(optionId !== undefined ? { optionId } : {}),
   }
 }
@@ -55,7 +55,7 @@ export function boardRowOf(t: CardRow, optionId?: string | null): BoardTaskRow {
 export function boardCard(t: CardRow): BoardCard {
   return {
     id: t.id, number: t.number, key: `${t.project.key}-${t.number}`, title: t.title, priority: t.priority,
-    type: t.type, state: t.state, executionState: t.executionState, sprintId: t.sprintId, epicId: t.epicId,
+    type: t.type, state: t.state, executionState: t.executionState, sprintId: t.sprintId, epicId: t.parentId,
     column: t.typeColumn ? { ...t.typeColumn, colour: isBoardColour(t.typeColumn.colour) ? t.typeColumn.colour : 'neutral' } : null,
     agent: t.assignedAgent,
     needsYou: rowNeedsYou({ executionState: t.executionState, state: t.state, typeKind: t.type?.kind ?? null }),
@@ -70,10 +70,10 @@ export async function readCards(where: Prisma.TaskWhereInput): Promise<CardRow[]
 /** Each epic's progress: how many of its tasks (archived ones left out) are done, of how many. */
 export async function epicProgressOf(epicIds: string[]): Promise<Map<string, { done: number; total: number }>> {
   if (epicIds.length === 0) return new Map()
-  const rows = await prisma.task.groupBy({ by: ['epicId', 'state'], where: { epicId: { in: epicIds }, archived: false }, _count: { _all: true } })
+  const rows = await prisma.task.groupBy({ by: ['parentId', 'state'], where: { parentId: { in: epicIds }, archived: false }, _count: { _all: true } })
   const progress = new Map(epicIds.map(id => [id, { done: 0, total: 0 }]))
   for (const r of rows) {
-    const p = r.epicId ? progress.get(r.epicId) : undefined
+    const p = r.parentId ? progress.get(r.parentId) : undefined
     if (!p) continue
     p.total += r._count._all
     if (r.state === 'DONE') p.done += r._count._all

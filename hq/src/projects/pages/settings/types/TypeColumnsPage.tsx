@@ -15,8 +15,8 @@ import { VIEWER_CANNOT_CHANGE_TYPES, typeSubline, tasksWords } from './typeRules
 
 /**
  * A task type's columns, at `/projects/:key/settings/types/:typeId` (spec D10): its name and mark, saved with Save, and
- * its columns inside the four task states, each change made as it happens. Task and Epic can be renamed too; they stay
- * Task and Epic underneath.
+ * its columns inside the four task states, each change made as it happens. The built-in types can be renamed too; they stay
+ * what they are underneath.
  */
 export function TypeColumnsPage() {
   const { key = '', typeId = '' } = useParams<{ key: string; typeId: string }>()

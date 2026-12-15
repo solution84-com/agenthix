@@ -7,9 +7,11 @@
  * one or more of its teams (each with the team's role there), or both. The
  * role that applies is the highest of them; with none, they are not a member.
  */
-export type ProjectRole = 'ADMIN' | 'MEMBER' | 'VIEWER'
+import type { ProjectRole } from '@agenthix/core'
 
-const RANK: Record<ProjectRole, number> = { VIEWER: 0, MEMBER: 1, ADMIN: 2 }
+export type { ProjectRole }
+
+const RANK: Record<ProjectRole, number> = { VIEWER: 0, PLANNER: 1, MEMBER: 2, ADMIN: 3 }
 
 export function higherRole(a: ProjectRole, b: ProjectRole): ProjectRole {
   return RANK[a] >= RANK[b] ? a : b

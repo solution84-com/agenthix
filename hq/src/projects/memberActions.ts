@@ -15,7 +15,7 @@
  * stops being a member in their own right stays, with the team's role.
  */
 import { HttpError, prisma } from 'wasp/server'
-import { MEMBERSHIP_METHODS, type ProjectAccessLevel } from '@agenthix/core'
+import { MEMBERSHIP_METHODS, roleWorks, type ProjectAccessLevel } from '@agenthix/core'
 import { isOpenTo, OPEN_TO_SELECT } from './openTo'
 import { accessLevelForCaller } from '../server/clientScope'
 import { isOrgAdmin, mayManageProjectPeople, requireMayManageProjectPeople, requireProjectAdmin, type ProjectRole } from './membership'
@@ -146,7 +146,7 @@ export const setProjectMemberRole = async (
   })
   // A Viewer has no work done on their behalf (adr-0102): their open tasks here
   // wait for someone else, as when they leave, and a run in progress finishes.
-  if (updated.role === 'VIEWER' && row.role !== 'VIEWER') {
+  if (!roleWorks(updated.role) && roleWorks(row.role)) {
     await handOverOpenTasks({ projectId, fromUserId: userId, destination: { kind: 'wait' }, actorId: context.user.id })
   }
   // A Viewer reads the project's rooms still, but voice of theirs here ends.
@@ -161,7 +161,7 @@ export const setProjectMemberRole = async (
  */
 async function stayThroughTeams(projectId: string, userId: string, actorId: string, roleBefore: ProjectRole) {
   const changed = await prisma.$transaction(tx => writePerson(tx, projectId, userId, null))
-  if (changed.after === 'VIEWER' && roleBefore !== 'VIEWER') {
+  if (changed.after !== null && !roleWorks(changed.after) && roleWorks(roleBefore)) {
     await handOverOpenTasks({ projectId, fromUserId: userId, destination: { kind: 'wait' }, actorId })
   }
   void leaveRoomsNoLongerAllowed([userId])

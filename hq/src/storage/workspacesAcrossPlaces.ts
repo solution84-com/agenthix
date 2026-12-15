@@ -6,7 +6,7 @@
  * the rows, never mistaken for an empty place.
  */
 import { HttpError, prisma } from 'wasp/server'
-import type { SiteSilence } from '@agenthix/core'
+import { roleWorks, type SiteSilence } from '@agenthix/core'
 import { getMyStorageQuery } from './queries'
 import { isOrgFeatureOn } from '../features/switches'
 
@@ -29,7 +29,7 @@ export const getWorkspacesAcrossPlacesQuery = async (_args: unknown, context: { 
   const { groups, unanswered } = await getMyStorageQuery(undefined, context)
   const roles = await prisma.projectMember.findMany({ where: { userId: me }, select: { projectId: true, role: true } })
   // Adding a workspace is working in the place (adr-0102): a Viewer reads and adds nothing.
-  const mayWork = new Set(roles.filter(r => r.role !== 'VIEWER').map(r => r.projectId))
+  const mayWork = new Set(roles.filter(r => roleWorks(r.role)).map(r => r.projectId))
   const ids = groups.flatMap(g => g.workspaces.map(w => w.id))
   // A workspace is marked as having a live preview running only while the live preview's flag is on (adr-0172).
   const previews = (await isOrgFeatureOn('livePreview'))

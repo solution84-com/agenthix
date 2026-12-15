@@ -35,7 +35,7 @@ export type ProjectSprints = {
   mayPlanAhead: boolean
 }
 
-type TaskFacts = { sprintId: string | null; state: TaskState; executionState: string; assignedAgentId: string | null; epicId: string | null }
+type TaskFacts = { sprintId: string | null; state: TaskState; executionState: string; assignedAgentId: string | null; parentId: string | null }
 
 /** The names a summary shows: the project's agents (in the order they joined) and the epics' keys and titles. */
 type Names = { agents: Array<{ id: string; name: string }>; epics: Map<string, { key: string; title: string }> }
@@ -48,7 +48,7 @@ function summary(s: SprintRow, status: SprintSummary['status'], tasks: TaskFacts
   for (const t of tasks) {
     counts[t.state]++
     if (t.assignedAgentId) load.set(t.assignedAgentId, (load.get(t.assignedAgentId) ?? 0) + 1)
-    if (t.epicId) epics.set(t.epicId, (epics.get(t.epicId) ?? 0) + 1)
+    if (t.parentId) epics.set(t.parentId, (epics.get(t.parentId) ?? 0) + 1)
     if (t.executionState === 'RUNNING') atWork.running++
     else if (t.executionState === 'WAITING') atWork.waiting++
     else if (t.executionState === 'NEEDS_YOU' || (t.executionState === 'FAILED' && t.state !== 'DONE')) atWork.needsYou++
@@ -72,7 +72,7 @@ function summary(s: SprintRow, status: SprintSummary['status'], tasks: TaskFacts
 }
 
 async function namesOf(projectId: string, tasks: TaskFacts[]): Promise<Names> {
-  const epicIds = [...new Set(tasks.map(t => t.epicId).filter((id): id is string => !!id))]
+  const epicIds = [...new Set(tasks.map(t => t.parentId).filter((id): id is string => !!id))]
   const [members, epics] = await Promise.all([
     prisma.projectAgent.findMany({ where: { projectId }, select: { agent: { select: { id: true, name: true } } }, orderBy: { createdAt: 'asc' } }),
     prisma.task.findMany({ where: { id: { in: epicIds }, projectId }, select: { id: true, number: true, title: true, project: { select: { key: true } } } }),
@@ -87,7 +87,7 @@ export async function readProjectSprints(projectId: string, now = new Date()): P
   const series = await seriesOf(prisma, projectId)
   const tasks = await prisma.task.findMany({
     where: { projectId, sprintId: { in: series.map(s => s.id) } },
-    select: { sprintId: true, state: true, executionState: true, assignedAgentId: true, epicId: true },
+    select: { sprintId: true, state: true, executionState: true, assignedAgentId: true, parentId: true },
   })
   const bySprint = new Map<string, TaskFacts[]>()
   for (const t of tasks) bySprint.set(t.sprintId!, [...(bySprint.get(t.sprintId!) ?? []), t])

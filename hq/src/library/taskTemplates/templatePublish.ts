@@ -2,7 +2,7 @@
  * A project's types and fields shared as a Library task template (spec D16, TM2), by the rules skills follow (adr-0157,
  * adr-0159): administrators and Library maintainers publish it, as version 1.0.0 of an asset made here under the
  * organisation's name; anyone else who may work in the project proposes it, and a maintainer reviews the proposal
- * (`templateReview.ts`). Task and Epic are in every project, so they are never shared. The project's own types and
+ * (`templateReview.ts`). The built-in types are in every project, so they are never shared. The project's own types and
  * fields stay as they are and do not start following the template.
  */
 import { prisma } from 'wasp/server'
@@ -25,7 +25,7 @@ export type PublishInput = { projectId: string; name: unknown; description: unkn
 
 const idList = (raw: unknown): string[] => (Array.isArray(raw) ? [...new Set(raw.filter((v): v is string => typeof v === 'string'))] : [])
 
-/** The ticked types and fields as a template holds them. Every id must be the project's own; Task and Epic never are shared. */
+/** The ticked types and fields as a template holds them. Every id must be the project's own; the built-in types never are shared. */
 export async function contentFromProject(db: Db, projectId: string, typeIds: unknown, fieldIds: unknown): Promise<TaskTemplateContent> {
   const tIds = idList(typeIds)
   const fIds = idList(fieldIds)
@@ -41,7 +41,7 @@ export async function contentFromProject(db: Db, projectId: string, typeIds: unk
     }),
   ])
   if (types.length !== tIds.length || fields.length !== fIds.length) throw new TaskTemplateRefused(`One of those types or fields isn't in this project. ${NOTHING}`, 404)
-  if (types.some(t => t.kind !== 'CUSTOM')) throw new TaskTemplateRefused(`Every project has Task and Epic, so they are not shared. ${NOTHING}`)
+  if (types.some(t => t.kind !== 'CUSTOM')) throw new TaskTemplateRefused(`Every project has Task, Epic and Initiative, so they are not shared. ${NOTHING}`)
   const colour = (c: string) => (isBoardColour(c) ? c : 'neutral')
   return {
     types: types.map(t => ({ name: t.name, icon: t.icon, columns: t.columns.map(c => ({ ...c, colour: colour(c.colour) })) })),

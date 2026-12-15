@@ -87,7 +87,7 @@ export async function getTaskDetailsOp(ctx: CallerContext, args: { taskId: strin
     fieldValues: Object.fromEntries(fieldValues.map(v => [v.fieldId, v.optionId])),
     // The plan: when the work is meant to happen. Apart from its start time and its runs (adr-0098).
     planStart: day(task.planStart), planFinish: day(task.planFinish),
-    epic: task.epic ? { taskId: task.epic.id, number: task.epic.number, title: task.epic.title } : null,
+    epic: task.parent ? { taskId: task.parent.id, number: task.parent.number, title: task.parent.title } : null,
     milestone: task.milestone ? { milestoneId: task.milestone.id, name: task.milestone.name, date: day(task.milestone.date) } : null,
     // Every comment, oldest first: a run is opened with only those new since its last (spec §9).
     comments: await taskCommentsForAgent(args.taskId),
@@ -184,7 +184,7 @@ export async function addCommentOp(
   // A connection writes as its person, never as an agent it names (adr-0090).
   if (ctx.kind === 'connection') {
     const { userId } = ctx.connection
-    const comment = await createTaskComment({ taskId: args.taskId, authorType: 'USER', userId, content: args.content })
+    const comment = await createTaskComment({ taskId: args.taskId, authorType: 'USER', userId, content: args.content, open: true })
     return { success: true, commentId: comment.id, source: 'local' }
   }
   const agentId = actingAgentId(ctx, args.agentId)

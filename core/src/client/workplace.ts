@@ -3,7 +3,7 @@
  * notifications, pins and the project cards.
  */
 import type { SiteSilence } from '../protocol/combinedRead.js'
-import { parseProtocolVersion } from '../protocol/connection.js'
+import { clientKnowsSince } from './protocol.js'
 import type { HqVersions } from './protocol.js'
 import type { PictureRecipeView } from './pictures.js'
 
@@ -100,11 +100,7 @@ export const PIN_KINDS_SINCE: { readonly [K in PinKindName]?: string } = {
 /** Whether a client that stated `clientVersion` knows `kind`. One that states none is hq's own, and does. */
 export function clientKnowsPinKind(kind: PinKindName, clientVersion: string | null | undefined): boolean {
   const since = PIN_KINDS_SINCE[kind]
-  if (!since || clientVersion == null || clientVersion.trim() === '') return true
-  const stated = parseProtocolVersion(clientVersion.trim())
-  const first = parseProtocolVersion(since)!
-  if (!stated) return false
-  return stated.major > first.major || (stated.major === first.major && stated.minor >= first.minor)
+  return !since || clientKnowsSince(since, clientVersion)
 }
 
 /** A pin as the navigation shows it: the item resolved to its name, its link and, for an agent, its avatar. */

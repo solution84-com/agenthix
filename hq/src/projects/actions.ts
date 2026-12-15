@@ -333,6 +333,8 @@ export const addTaskComment: AddTaskComment<AddTaskCommentArgs, TaskCommentView>
     content,
     parentId: parentId ?? undefined,
     savedFromConversation: savedFromConversation === true,
+    // What is saved from a conversation may hold the work, so only who sees the work reads it.
+    open: savedFromConversation !== true,
   }))
 }
 

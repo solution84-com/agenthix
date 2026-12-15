@@ -18,7 +18,7 @@ import { moveProject } from "./moveProject" with { type: "ref" };
 import { getProjectMovePreview } from "./moveProjectPreview" with { type: "ref" };
 import { closeProject, reopenProject, getProjectClosing } from "./closeProject" with { type: "ref" };
 import { getProjectBoards } from "./boardOperations" with { type: "ref" };
-import { updateTaskPlan, getMilestones, createMilestone, updateMilestone, deleteMilestone } from "./planOperations" with { type: "ref" };
+import { updateTaskPlan, getMilestones, getMilestoneByKey, createMilestone, updateMilestone, deleteMilestone } from "./planOperations" with { type: "ref" };
 import { getTimeline } from "./timeline" with { type: "ref" };
 import { getMyTasks } from "./myTasksQueries" with { type: "ref" };
 import { getTaskList, getMyTaskList } from "./taskList/taskListQuery" with { type: "ref" };
@@ -86,6 +86,7 @@ export const projectsSpec: Spec = [
     query(getBoard, { entities: ["Board", "Project", "Task", "Agent", "TaskType", "TypeColumn", "CustomField", "FieldOption", "TaskFieldValue", "Sprint"] }),
     query(getProjectBoards, { entities: ["Board", "Task", "TaskType", "TypeColumn", "CustomField", "FieldOption", "TaskFieldValue", "TaskActivity", "Sprint"] }),
     query(getMilestones, { entities: ["Milestone", "Task"] }),
+    query(getMilestoneByKey, { entities: ["Milestone", "Task", "Project"] }),
     query(getTimeline, { entities: ["Project", "TaskType", "Sprint", "Task", "Milestone"] }),
     query(getTasks, { entities: ["Task", "Agent"] }),
     query(getTask, { entities: ["Task", "Agent"] }),

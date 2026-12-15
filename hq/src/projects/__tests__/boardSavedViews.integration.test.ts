@@ -97,7 +97,7 @@ describe('reading a board', () => {
     const a = await make('In sprint, in epic, agent')
     const b = await make('In sprint only')
     await make('Elsewhere')
-    await prisma.task.update({ where: { id: a.id }, data: { epicId: epic.id, assignedAgentId: agent.id } })
+    await prisma.task.update({ where: { id: a.id }, data: { parentId: epic.id, assignedAgentId: agent.id } })
     const sprint = await startSprints(p.id, { startDate: new Date(), days: 14 })
     await planIntoSprint(sprint.id, [a.id, b.id])
     const sprintOnly = await readBoard({ projectId: p.id, kind: 'STATE', filter: { sprint: { current: true } } })

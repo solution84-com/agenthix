@@ -3,7 +3,7 @@
  * and owns nothing a project owns. Who may read or act in a project is still decided by the project alone, so nothing
  * here grants anything inside one. Since client protocol 1.10.
  */
-import { parseProtocolVersion } from '../protocol/connection.js'
+import { clientKnowsSince } from './protocol.js'
 import type { PersonSummaryView, ProjectAccessLevel } from './projects.js'
 
 /** A team space, made by an org admin; or a person's own space ("Your space"), made with their account. */
@@ -66,9 +66,5 @@ export function accessLevelForClient(level: ProjectAccessLevel, clientVersion: s
 
 /** Whether a client that stated `clientVersion` knows `SPACE`. One that states none is hq's own, and does. */
 export function clientKnowsSpaceAccess(clientVersion: string | null | undefined): boolean {
-  if (clientVersion == null || clientVersion.trim() === '') return true
-  const stated = parseProtocolVersion(clientVersion.trim())
-  const since = parseProtocolVersion(SPACE_ACCESS_SINCE)!
-  if (!stated) return false
-  return stated.major > since.major || (stated.major === since.major && stated.minor >= since.minor)
+  return clientKnowsSince(SPACE_ACCESS_SINCE, clientVersion)
 }

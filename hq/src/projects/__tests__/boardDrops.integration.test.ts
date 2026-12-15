@@ -120,7 +120,7 @@ describe('a drop on a filtered board', () => {
     const c = await make('C', { state: 'TODO' })
     const d = await make('D', { state: 'TODO' })
     const epic = await make('Epic', { typeId: (await ensureBuiltInTaskTypes(p.id)).EPIC })
-    for (const t of [a, c, d]) await prisma.task.update({ where: { id: t.id }, data: { epicId: epic.id } })
+    for (const t of [a, c, d]) await prisma.task.update({ where: { id: t.id }, data: { parentId: epic.id } })
     const board = { projectId: p.id, kind: 'STATE' as const, filter: { epicId: epic.id } }
     await dropOnBoard(board, { taskId: d.id, column: 'TODO', afterTaskId: a.id })
     expect((await ordered(p.id)).filter(t => t !== 'Epic')).toEqual(['A', 'D', 'Hidden', 'C'])

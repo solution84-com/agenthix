@@ -184,7 +184,7 @@ async function createProject(key, name, description, lead, defaultAgent, members
       key, name, slug: name.toLowerCase().replaceAll(' ', '-'), description,
       executionSiteId: defaultSite.id, leadUserId: lead.id, defaultAgentId: defaultAgent.id,
       members: { create: members },
-      createdAt: ago(60 * DAY), ...extra,
+      accessLevel: 'OPEN', createdAt: ago(60 * DAY), ...extra,
       // A personal project in its person's own space; any other in General.
       spaceId: extra.personalOwnerId
         ? (await hq.space.findUniqueOrThrow({ where: { personOwnerId: extra.personalOwnerId } })).id
@@ -232,7 +232,7 @@ await hq.pin.createMany({
 })
 
 const milestone = await hq.milestone.create({
-  data: { projectId: projects.WEB.id, name: 'Go live', date: new Date(NOW + 21 * DAY * 60_000) },
+  data: { projectId: projects.WEB.id, number: 9, name: 'Go live', date: new Date(NOW + 21 * DAY * 60_000) },
 })
 
 // A project's built-in Task and Epic types, with their columns, as hq makes them with a project; an epic is a task of
@@ -284,7 +284,7 @@ await hq.board.create({ data: { name: 'Launch plan', projectId: web.id, view: 'T
 const epic = await task('WEB', 8, 'Launch the new website', 'Everything that has to be ready before the new site goes live.', webTypes.EPIC, null, null, 'HIGH', priya, {
   planStart: ago(20 * DAY), planFinish: ahead(21 * DAY), milestoneId: milestone.id,
 })
-const inEpic = { epicId: epic.id }
+const inEpic = { parentId: epic.id }
 await task('WEB', 1, 'Plan the site map', 'List every page the new site needs and how they link together.', launch, 'Done', agents.writer, 'MEDIUM', priya, { ...inEpic, planStart: ago(20 * DAY), planFinish: ago(12 * DAY) })
 await task('WEB', 2, 'Write the home page copy', 'A short introduction, three things the studio does, and a way to get in touch.', launch, 'In progress', agents.writer, 'HIGH', sam, { ...inEpic, planStart: ago(6 * DAY), planFinish: ahead(3 * DAY), runState: 'RUN_BLOCKED', labels: ['copy'] })
 await task('WEB', 3, 'Check links and spelling on the new pages', 'Read each new page, follow every link and list anything broken.', launch, 'In review', agents.reviewer, 'MEDIUM', sam, { ...inEpic, planStart: ago(3 * DAY), planFinish: ahead(5 * DAY), labels: ['quality'] })

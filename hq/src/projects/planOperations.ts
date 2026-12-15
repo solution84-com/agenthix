@@ -4,12 +4,12 @@
  * plan is a change to the task, under the rule `updateTask` applies — someone
  * who works in its project (adr-0102).
  */
-import { HttpError } from 'wasp/server'
+import { HttpError, prisma } from 'wasp/server'
 import type { Milestone, Task } from 'wasp/entities'
-import { requireMayWorkInProject } from './membership'
+import { isProjectMember, requireMayWorkInProject } from './membership'
 import { requireProjectVisible, requireTaskAccess } from './resourceEntitlement'
 import {
-  setTaskPlan, listMilestones, createMilestone as createMilestoneRecord, updateMilestone as updateMilestoneRecord,
+  setTaskPlan, listMilestones, milestoneByNumber, createMilestone as createMilestoneRecord, updateMilestone as updateMilestoneRecord,
   deleteMilestone as deleteMilestoneRecord, projectOfMilestone, type PlanChange,
 } from './taskPlanService'
 import { personActor } from './taskActivity'
@@ -28,12 +28,29 @@ export const updateTaskPlan = async (args: { taskId: string } & PlanChange, cont
   return setTaskPlan(taskId, { planStart, planFinish, isEpic, epicId, milestoneId }, personActor(user.id))
 }
 
-export type MilestoneView = Milestone & { epics: Array<{ id: string; number: number; title: string }> }
+export type MilestoneView = Milestone & { tasks: Array<{ id: string; number: number; title: string }> }
 
 export const getMilestones = async ({ projectId }: { projectId: string }, context: Ctx): Promise<MilestoneView[]> => {
   const user = userOf(context)
   await requireProjectVisible(projectId, user.id)
   return listMilestones(projectId)
+}
+
+const MILESTONE_NOT_FOUND = 'Milestone not found'
+
+/** One milestone opened by its key, `STRAT-14`: a number from the sequence its project's tasks share. */
+export const getMilestoneByKey = async (
+  { milestoneKey }: { milestoneKey: string }, context: Ctx,
+): Promise<MilestoneView & { milestoneKey: string; project: { id: string; key: string; name: string } }> => {
+  const user = userOf(context)
+  const key = typeof milestoneKey === 'string' ? /^([A-Z]{2,6})-(\d{1,9})$/.exec(milestoneKey) : null
+  if (!key) throw new HttpError(400, 'Invalid milestone key format. Expected e.g. DASH-42')
+  const project = await prisma.project.findUnique({ where: { key: key[1] }, select: { id: true, key: true, name: true } })
+  // As getTaskByKey: no project, one the caller can't see, a number nobody has and a task's number are one answer.
+  if (!project || !(await isProjectMember(project.id, user.id))) throw new HttpError(404, MILESTONE_NOT_FOUND)
+  const milestone = await milestoneByNumber(project.id, Number(key[2]))
+  if (!milestone) throw new HttpError(404, MILESTONE_NOT_FOUND)
+  return { ...milestone, milestoneKey, project }
 }
 
 export const createMilestone = async (

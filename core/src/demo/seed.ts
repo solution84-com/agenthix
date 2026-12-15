@@ -63,7 +63,7 @@ export type SeedProject = {
 
 export type SeedColumn = { name: string; state: 'BACKLOG' | 'TODO' | 'IN_PROGRESS' | 'DONE'; colour: string; defaultForState: boolean }
 
-/** A task type a project makes besides its built-in Task and Epic, with the board that shows it. */
+/** A task type a project makes besides its built-in types, with the board that shows it. */
 export type SeedTaskType = { key: string; project: string; name: string; icon: string; columns: SeedColumn[]; board: { id: string; name: string } | null }
 
 export type SeedMilestone = { id: string; project: string; name: string; at: SeedMinutes }

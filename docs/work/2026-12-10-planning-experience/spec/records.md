@@ -43,6 +43,7 @@ Key: a task's parent, its milestone and what it waits on may each be in another 
 - **RM11. Everything beneath a task** is one recursive query that visits each task once, so even a circle written by hand could
   not loop it.
 - **RM12. One number sequence.** `nextPlaceNumber`, under the lock `createTask` takes today, numbers tasks and milestones alike.
+  Two made at once are both made, one after the other. Nothing else may choose a number: no index spans the two tables.
 - **RM13. Deleting** a parent or a milestone clears it from what pointed to it; those tasks stay, in their projects. A milestone
   with tasks in it says how many before it is deleted. Archiving a parent changes none of its subtasks.
 - **RM14. A task's type may change to any type.** Its status carries across by task state, as today.
@@ -56,9 +57,10 @@ hq only. It keeps every row, and the migration check proves it.
 1. **Add** the columns, tables and enum values above; let `Milestone.date` be empty.
 2. **Rename** `Task.epicId` to `parentId`.
 3. **Fill in:** milestones are numbered after their project's highest task number, by date. Every project gets the Initiative
-   type with its statuses; where a project already has a custom type of that name, that one becomes it and keeps its statuses.
-   A comment a person wrote becomes open, except one saved from a conversation or written by hq for them about a branch's
-   clash; an agent's stays closed.
+   type with its statuses; where a project already has a custom type of that name, in any case, that one becomes it, keeps its
+   statuses, and is no longer archived. Where Task or Epic was given that name, the new type is called Initiative 2.
+   A comment a person wrote becomes open, except one saved from a conversation and the three lines hq writes in a person's
+   name: a branch that clashed, a branch that was merged, and who a task is done for. An agent's stays closed.
 4. **Tighten:** `Milestone.number` required and unique in its project.
 
 Postgres can't use an enum value in the transaction that adds it, so step 3's types are a second migration file: the one
@@ -71,11 +73,12 @@ becomes `PRIVATE`, as New project already starts.
 
 ## 4. Older clients and tools
 
-- The client protocol moves one minor, by additions: `parent`, the milestone's key and release, `PLANNER`, `INITIATIVE`,
-  comments' new fields. `epicId` stays, marked deprecated: the parent's id where it is an epic in the same project.
-- A client on an earlier minor is told `VIEWER` for a Planner, `CUSTOM` for an initiative, and is sent no milestone without a
-  date.
-- `joinProject` and `canJoin` stay, marked deprecated: the first refuses, the second is always false.
+- The client protocol moves one minor, to 1.12, by additions: a task's `parent` and `milestone` (a name and a date; an id and a
+  key only where the reader can open it), `PLANNER`, `INITIATIVE`, comments' new fields. `epicId` stays, marked deprecated: the
+  parent's id where it is an epic in the same project.
+- A client on an earlier minor is told `VIEWER` for a Planner and `CUSTOM` for an initiative.
+- Milestones by themselves, and joining a project, were never part of the client protocol: only hq's own pages use them, and
+  they come with hq. So nothing is kept for an older client there.
 - The agent's tools: `create_task`, `update_task` and `list_tasks` take `parent`, by key; `epic` stays as a deprecated name for
   it. `add_comment` is refused in a run, naming `set_result` (tasks.md T19), and `get_task_details` gains the latest run's stated
   result, for who may read the work. The site's copy of the tool shapes moves with them.

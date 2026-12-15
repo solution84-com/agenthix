@@ -90,10 +90,10 @@ without it, so there is nothing to take out before the pull request.
 **Execution plan:** none — by hand, by the lead
 
 - [x] 1.1 The prototype frozen on its own branch; this branch cut without it, with the changes to hq's own screens the owner accepted
-- [ ] 1.2 The schema: RM1 to RM9
-- [ ] 1.3 The migration and its second file; the migration check on a populated copy (a custom type named Initiative, an undated and a same-day milestone, an archived epic with tasks)
-- [ ] 1.4 One number sequence for tasks and milestones, and opening a milestone by its key (RM12)
-- [ ] 1.5 Core types, the client protocol's minor, and what an earlier client is sent (records.md section 4)
+- [x] 1.2 The schema: RM1 to RM9
+- [x] 1.3 The migration and its second file; the migration check on a populated copy (custom types named Initiative, same-day milestones, an archived epic with a task, each kind of comment)
+- [x] 1.4 One number sequence for tasks and milestones, and opening a milestone by its key (RM12)
+- [x] 1.5 Core types, the client protocol's minor, and what an earlier client is sent (records.md section 4)
 - [x] 1.6 The four new records; adr-0099 superseded; adr-0079, adr-0098, adr-0102 and adr-0229 annotated
 
 ### Phase 2 — Who sees the tasks, who sees the work
@@ -119,7 +119,7 @@ without it, so there is nothing to take out before the pull request.
 **Starts when:** 2.1 to 2.6 are merged.
 **Execution plan:** none — lanes (parents and figures; milestones and roadmap; comments)
 
-- [ ] 3.1 Setting and clearing a parent, with the lock; adding several; what shows across projects; taking off what is out of sight (RM10, A14 to A17)
+- [ ] 3.1 Setting and clearing a parent, with the lock; adding several; what shows across projects; `parent` filled in on the wire, and `epicId` only for an epic of the same project; taking off what is out of sight (RM10, A14 to A17)
 - [ ] 3.2 `planning/progress.ts`: progress, At risk with its words, counts out of sight, "our part" (T6, RD5, RD12)
 - [ ] 3.3 Any type runs, is scheduled and is in a sprint; the epic rules go; a test that the upgrade starts nothing (RM15)
 - [ ] 3.4 Milestones on any task and from a parent; a milestone's page, release and reopen (RM2, RD10, RD11)
@@ -162,4 +162,10 @@ changed by which rule
 
 ## Deviations
 
-None yet.
+| Phase | What changed, and why |
+|---|---|
+| 1 | An undated milestone can't be in the migration check's rows: before this migration every milestone has a date |
+| 1 | Comments hq wrote in a person's name stay closed for all three kinds of line, not only a branch's clash: access.md A7 keeps hq's own to who sees the work |
+| 1 | Two tasks made at once are both made. One used to be refused: the old isolation would have let a task and a milestone take one number |
+| 1 | Who does the work is tested as "Admin or Member", by name, wherever hq asked "not a Viewer", so `PLANNER` opens nothing before phase 2 opens it |
+| 1 | Nothing is kept for an older app about milestones or joining: neither was ever in the client protocol |

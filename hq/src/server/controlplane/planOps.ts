@@ -11,7 +11,7 @@ import { requireProjectEntitlement } from './authorize'
 import { asControlPlane } from './asControlPlane'
 import { listMilestones, createMilestone, updateMilestone, deleteMilestone } from '../../projects/taskPlanService'
 
-const day = (d: Date) => d.toISOString().slice(0, 10)
+const day = (d: Date | null) => d?.toISOString().slice(0, 10) ?? null
 
 async function projectOf(milestoneId: string): Promise<string> {
   const m = await prisma.milestone.findUnique({ where: { id: milestoneId }, select: { projectId: true } })
@@ -25,7 +25,7 @@ export async function listMilestonesOp(ctx: CallerContext, args: { projectId: st
   return {
     milestones: milestones.map(m => ({
       milestoneId: m.id, name: m.name, date: day(m.date),
-      epics: m.epics.map(e => ({ taskId: e.id, number: e.number, title: e.title })),
+      epics: m.tasks.map(e => ({ taskId: e.id, number: e.number, title: e.title })),
     })),
     source: 'local',
   }

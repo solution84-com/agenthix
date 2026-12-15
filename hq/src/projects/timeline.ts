@@ -73,7 +73,7 @@ export type Timeline = {
 
 const TASK_SELECT = {
   id: true, number: true, title: true, typeId: true, state: true, priority: true,
-  runState: true, runStateReason: true, assignedAgentId: true, epicId: true, milestoneId: true,
+  runState: true, runStateReason: true, assignedAgentId: true, parentId: true, milestoneId: true,
   planStart: true, planFinish: true, scheduleNextDueAt: true,
   assignedAgent: { select: { id: true, name: true, handle: true } },
 } as const
@@ -136,13 +136,13 @@ export async function readTimeline(projectId: string, range: Range & { capped?: 
     prisma.task.groupBy({ by: ['typeId'], where: { ...notEpic, state: 'BACKLOG' }, _count: { _all: true } }),
     prisma.task.findMany({
       where: { projectId, type: { is: { kind: 'EPIC' } }, archived: false },
-      select: { ...TASK_SELECT, epicTasks: { where: { archived: false }, select: { id: true, typeId: true, planStart: true, planFinish: true } } },
+      select: { ...TASK_SELECT, subtasks: { where: { archived: false }, select: { id: true, typeId: true, planStart: true, planFinish: true } } },
     }),
-    prisma.milestone.findMany({ where: { projectId, date: { gte: range.from, lt: range.to } }, orderBy: { date: 'asc' }, include: { epics: { select: { id: true } } } }),
+    prisma.milestone.findMany({ where: { projectId, date: { gte: range.from, lt: range.to } }, orderBy: { date: 'asc' }, include: { tasks: { select: { id: true } } } }),
   ])
   const laneOrder = new Map(types.map((t, i) => [t.id, i]))
   const laneOfEpic = (e: (typeof epicRows)[number]): string | null => {
-    const held = e.epicTasks.map(t => t.typeId).filter((id): id is string => id !== null && laneOrder.has(id))
+    const held = e.subtasks.map(t => t.typeId).filter((id): id is string => id !== null && laneOrder.has(id))
     held.sort((a, b) => laneOrder.get(a)! - laneOrder.get(b)!)
     return held[0] ?? types[0]?.id ?? null
   }
@@ -157,10 +157,10 @@ export async function readTimeline(projectId: string, range: Range & { capped?: 
   })
   const tasks = rows
     .filter(t => planOverlaps(t.planStart, t.planFinish, range) || inRange(t.scheduleNextDueAt, range) || worked.has(t.id))
-    .map(t => ({ ...shape(t), epicId: t.epicId }))
+    .map(t => ({ ...shape(t), epicId: t.parentId }))
 
   const epics = epicRows
-    .map(e => ({ ...shape(e), laneId: laneOfEpic(e), milestoneId: e.milestoneId, span: epicSpan(e, e.epicTasks), taskIds: e.epicTasks.map(t => t.id) }))
+    .map(e => ({ ...shape(e), laneId: laneOfEpic(e), milestoneId: e.milestoneId, span: epicSpan(e, e.subtasks), taskIds: e.subtasks.map(t => t.id) }))
     .filter(e => e.span !== null && planOverlaps(e.span.start, e.span.finish, range))
 
   const backlogOf = new Map(backlog.map(b => [b.typeId, b._count._all]))
@@ -171,7 +171,7 @@ export async function readTimeline(projectId: string, range: Range & { capped?: 
     lanes: types.map((t, i) => ({ id: t.id, name: t.name, kind: t.kind, backlogCount: backlogOf.get(t.id) ?? 0, sprints: i === 0 ? sprints.map(sp => sprintView(sp, now)) : [] })),
     tasks,
     epics,
-    milestones: milestones.map(m => ({ id: m.id, name: m.name, date: m.date, epicIds: m.epics.map(e => e.id) })),
+    milestones: milestones.flatMap(m => m.date === null ? [] : [{ id: m.id, name: m.name, date: m.date, epicIds: m.tasks.map(e => e.id) }]),
     runs,
   }
 }

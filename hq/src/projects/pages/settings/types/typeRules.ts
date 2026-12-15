@@ -1,13 +1,13 @@
 /**
  * What Settings › Task types offers for each type and column, and why something is greyed (spec D10, D12; adr-0174),
- * as the server enforces it: Task and Epic are never archived or deleted; a type with open tasks is not archived; only
+ * as the server enforces it: a built-in type is never archived or deleted; a type with open tasks is not archived; only
  * a type nothing ever used is deleted; every state keeps a column, and a column holding tasks is not removed. Pure.
  */
 import { TASK_STATES, TASK_STATE_LABELS, type TaskState, type TaskTypeView, type TypeColumnFields } from '@agenthix/core'
 import type { TaskTypeUse } from '../../../taskTypeUse'
 
 export const VIEWER_CANNOT_CHANGE_TYPES = "Viewers can't change the project's task types."
-export const BUILT_IN_KEPT = 'Every project has Task and Epic'
+export const BUILT_IN_KEPT = 'Every project has Task, Epic and Initiative'
 export const OPEN_TASKS_KEEP_IT = 'Open tasks still use it: change their type first'
 export const ONLY_NEVER_USED = 'Only a type no task has ever used'
 
@@ -19,6 +19,7 @@ export function typeSubline(type: Pick<TaskTypeView, 'kind' | 'archivedAt'>, use
   const parts: string[] = []
   if (type.kind === 'TASK') parts.push('Built in', 'New task starts here')
   else if (type.kind === 'EPIC') parts.push('Built in', 'groups tasks, never run')
+  else if (type.kind === 'INITIATIVE') parts.push('Built in')
   else if (use?.madeFrom) parts.push(`From the Library: ${use.madeFrom.title} ${use.madeFrom.version}`)
   else parts.push('Made in this project')
   if (type.archivedAt) parts.push('Archived')

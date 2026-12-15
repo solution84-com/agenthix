@@ -114,6 +114,7 @@ export const WASP_QUERIES: readonly string[] = [
   'getLibrary',
   'getLogSources',
   'getLogs',
+  'getMilestoneByKey',
   'getMilestones',
   'getModelChoices',
   'getMemory',

@@ -33,6 +33,7 @@ export async function createTaskComment({
   content,
   parentId,
   savedFromConversation,
+  open,
 }: {
   taskId: string
   authorType: 'AGENT' | 'USER'
@@ -44,10 +45,15 @@ export async function createTaskComment({
   parentId?: string
   /** Saved from the task's conversation (Save to the task). */
   savedFromConversation?: boolean
+  /**
+   * Whether someone who can't see the project's work may read it: only for what a person posts themselves, or an agent
+   * posts for them. Left out, it is for those who see the work, as hq's own lines and an agent's are.
+   */
+  open?: boolean
 }) {
   if (parentId) await requireReplyParent(taskId, parentId)
   const comment = await prisma.taskComment.create({
-    data: { taskId, authorType, agentId: agentId ?? null, userId: userId ?? null, runId: runId ?? null, content, parentId: parentId ?? null, savedFromConversation: savedFromConversation ?? false },
+    data: { taskId, authorType, agentId: agentId ?? null, userId: userId ?? null, runId: runId ?? null, content, parentId: parentId ?? null, savedFromConversation: savedFromConversation ?? false, open: open ?? false },
     include: { agent: { select: { id: true, name: true, handle: true } } },
   })
   if (!RUN_MARKER.test(content)) {

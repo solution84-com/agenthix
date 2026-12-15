@@ -10,8 +10,21 @@
  * that states no version at all is served: a browser, or an app from before the client protocol.
  */
 import { checkProtocolCompatibility, protocolRefusalMessage } from '../protocol/compatibility.js'
+import { parseProtocolVersion } from '../protocol/connection.js'
 
-export const CLIENT_PROTOCOL_VERSION = '1.11'
+export const CLIENT_PROTOCOL_VERSION = '1.12'
+
+/**
+ * Whether a client that stated `clientVersion` knows what version `since` first carried. One that states none is
+ * hq's own pages, and does; one whose version can't be read doesn't.
+ */
+export function clientKnowsSince(since: string, clientVersion: string | null | undefined): boolean {
+  if (clientVersion == null || clientVersion.trim() === '') return true
+  const stated = parseProtocolVersion(clientVersion.trim())
+  const first = parseProtocolVersion(since)!
+  if (!stated) return false
+  return stated.major > first.major || (stated.major === first.major && stated.minor >= first.minor)
+}
 
 export const CLIENT_PROTOCOL_VERSION_HEADER = 'X-Client-Protocol-Version'
 

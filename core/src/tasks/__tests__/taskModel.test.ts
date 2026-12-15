@@ -52,9 +52,9 @@ describe('a type\'s columns', () => {
 })
 
 describe('every project\'s own types and boards', () => {
-  it('are Task and Epic, each with the four states as its columns', () => {
+  it('are Task, Epic and Initiative, each with the four states as its columns', () => {
     const types = builtInTaskTypes()
-    expect(types.map(t => [t.name, t.kind])).toEqual([['Task', 'TASK'], ['Epic', 'EPIC']])
+    expect(types.map(t => [t.name, t.kind])).toEqual([['Task', 'TASK'], ['Epic', 'EPIC'], ['Initiative', 'INITIATIVE']])
     for (const t of types) {
       expect(t.columns.map(c => [c.name, c.state])).toEqual([['Backlog', 'BACKLOG'], ['To do', 'TODO'], ['In progress', 'IN_PROGRESS'], ['Done', 'DONE']])
       expect(typeColumnProblems(t.columns)).toEqual([])

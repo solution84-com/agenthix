@@ -28,6 +28,8 @@ model User {
   spaceMemberships SpaceMember[]
   projectChanges   ProjectChange[]      @relation("ProjectChangeBy")
   projectsClosed   Project[]            @relation("ProjectClosedBy")
+  milestonesReleased Milestone[]        @relation("MilestoneReleasedBy")
+  commentMentions  CommentMention[]
   notifications    Notification[]
   mobileAuthTokens MobileAuthToken[]
   deviceSessions   DeviceSession[]
@@ -253,11 +255,13 @@ enum Role {
   MEMBER
 }
 
-/// A project's roles (adr-0102): Admin runs it, Member works in it, Viewer only reads.
+/// A project's roles (adr-0102, adr-0231), each adding to the one before: a Viewer sees its tasks and comments on
+/// them, a Planner adds and changes them, a Member does the work, an Admin runs it.
 enum ProjectRole {
   ADMIN
   MEMBER
   VIEWER
+  PLANNER
 }
 
 enum ProjectAccessLevel {
@@ -1275,11 +1279,12 @@ enum TaskState {
   DONE
 }
 
-/// Task and Epic are in every project and cannot be deleted; any other type is the project's own.
+/// Task, Epic and Initiative are in every project and cannot be deleted; any other type is the project's own.
 enum TaskTypeKind {
   TASK
   EPIC
   CUSTOM
+  INITIATIVE
 }
 
 /// What an agent is doing with a task now, from its latest run (core's ExecutionState). Set by the system only.
@@ -1740,7 +1745,7 @@ model Project {
   product        Product?        @relation(fields: [productId], references: [id])
   program        Program?        @relation(fields: [programId], references: [id])
   defaultAgentId String?
-  accessLevel    ProjectAccessLevel @default(OPEN)
+  accessLevel    ProjectAccessLevel @default(PRIVATE)
   /// The project's own run limits, stored as its admin set them; null means the
   /// org's. The stricter of this and the org's applies at use, so an org that
   /// tightens below this wins without anything stored being rewritten.
@@ -1864,10 +1869,10 @@ model Sprint {
   @@unique([projectId, number])
 }
 
-/// A kind of work in a project (adr-0174), with its own columns. Task and Epic are made with the project
+/// A kind of work in a project (adr-0174), with its own columns. Task, Epic and Initiative are made with the project
 /// (projects/taskTypes.ts) and cannot be deleted; one of each per project, by the partial unique index the migration
 /// adds by hand:
-///   CREATE UNIQUE INDEX "TaskType_builtIn_key" ON "TaskType"("projectId", "kind") WHERE "kind" IN ('TASK', 'EPIC');
+///   CREATE UNIQUE INDEX "TaskType_builtIn_key" ON "TaskType"("projectId", "kind") WHERE "kind" IN ('TASK', 'EPIC', 'INITIATIVE');
 /// A type with open tasks cannot be archived; only a never-used type is deleted.
 model TaskType {
   id                String        @id @default(uuid())
@@ -1969,17 +1974,27 @@ model TaskFieldValue {
   @@index([optionId])
 }
 
-/// A dated goal in a project (adr-0098); an epic may belong to one.
+/// A goal in a project (adr-0098), usually dated, that tasks of any project may be due for.
 model Milestone {
-  id         String   @id @default(uuid())
-  projectId  String
-  project    Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  name       String
-  date       DateTime @db.Date
-  epics      Task[]
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
+  id           String    @id @default(uuid())
+  projectId    String
+  project      Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  /// Its place in the project's one number sequence, which its tasks share (projects/placeNumber.ts): `STRAT-14` is
+  /// one thing, a task or a milestone. No index spans both tables, so only that function may choose a number.
+  number       Int
+  name         String
+  description  String?
+  /// Null until someone dates it.
+  date         DateTime? @db.Date
+  /// Set by Release, cleared by Reopen.
+  releasedAt   DateTime?
+  releasedById String?
+  releasedBy   User?     @relation("MilestoneReleasedBy", fields: [releasedById], references: [id], onDelete: SetNull)
+  tasks        Task[]
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
 
+  @@unique([projectId, number])
   @@index([projectId, date])
 }
 
@@ -2109,13 +2124,20 @@ model Task {
   // time (scheduleAt) and the runs: changing it starts, stops and queues nothing.
   planStart        DateTime?          @db.Date
   planFinish       DateTime?          @db.Date
-  /// The epic it is in: a task of the type Epic (spec D12). An epic groups other tasks; it belongs to no epic itself.
-  epic             Task?              @relation("EpicTasks", fields: [epicId], references: [id], onDelete: SetNull)
-  epicId           String?
-  epicTasks        Task[]             @relation("EpicTasks")
-  /// An epic's milestone; only an epic has one.
+  /// The task it is part of (adr-0233): at most one, of any type, in any project, and never itself or one beneath it.
+  parent           Task?              @relation("Subtasks", fields: [parentId], references: [id], onDelete: SetNull)
+  parentId         String?
+  subtasks         Task[]             @relation("Subtasks")
+  /// What it is due for, in any project; with none of its own, its nearest ancestor's applies.
   milestone        Milestone?         @relation(fields: [milestoneId], references: [id], onDelete: SetNull)
   milestoneId      String?
+  blockedBy        TaskBlock[]        @relation("BlockedTask")
+  blocks           TaskBlock[]        @relation("BlockingTask")
+  /// Who last changed its title or description without being able to see the work, and when: until a member has seen
+  /// the words, a start no member pressed is held. Cleared when one runs or schedules it, reviews it, or edits them.
+  /// Not a relation, so removing the person doesn't release the hold.
+  rewordedById     String?
+  rewordedAt       DateTime?
   /// The workspace its work is done in (live preview spec, part 2): a logical reference, since workspaces live in
   /// the site's database. A code workspace makes its runs code work, on a branch of their own. Null: the project's
   /// own files, as before.
@@ -2132,7 +2154,8 @@ model Task {
   @@index([typeId])
   @@index([columnId])
   @@index([sprintId])
-  @@index([epicId])
+  @@index([parentId])
+  @@index([milestoneId])
   @@index([projectId, runState])
   @@index([scheduleNextDueAt])
   @@index([onBehalfOfUserId])
@@ -2707,6 +2730,19 @@ model ProjectTeam {
   @@index([teamId])
 }
 
+/// One task waiting on another, which may be in another project.
+model TaskBlock {
+  taskId      String
+  task        Task     @relation("BlockedTask", fields: [taskId], references: [id], onDelete: Cascade)
+  blockedById String
+  blockedBy   Task     @relation("BlockingTask", fields: [blockedById], references: [id], onDelete: Cascade)
+  createdAt   DateTime @default(now())
+
+  @@id([taskId, blockedById])
+  @@index([blockedById])
+}
+
+/// Written by a person (`userId`), by an agent (`agentId`), or by an agent for a person, which has both.
 model TaskComment {
   id         String     @id @default(uuid())
   task       Task       @relation(fields: [taskId], references: [id], onDelete: Cascade)
@@ -2723,10 +2759,29 @@ model TaskComment {
   replies    TaskComment[] @relation("CommentReplies")
   /// Whether the comment was saved from the task's conversation (Save to the task), not written in the comments.
   savedFromConversation Boolean @default(false)
+  /// Whether someone who can't see the project's work may read it. Set only on what a person posts, or an agent posts
+  /// for them; everything else may hold the work.
+  open         Boolean          @default(false)
+  editedAt     DateTime?
+  /// A settled topic, on its first comment only.
+  resolvedAt   DateTime?
+  resolvedById String?
+  mentions     CommentMention[]
   createdAt  DateTime   @default(now())
 
   @@index([taskId, createdAt])
   @@index([parentId])
+}
+
+/// A person named in a comment, by id, so a changed name still points to them.
+model CommentMention {
+  commentId String
+  comment   TaskComment @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([commentId, userId])
+  @@index([userId])
 }
 
 enum TaskActivityKind {

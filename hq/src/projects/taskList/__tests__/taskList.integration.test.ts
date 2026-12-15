@@ -73,10 +73,10 @@ describe('a project’s Tasks @SC-513', () => {
 
   it('draws an epic as a line with its tasks by state and its milestone’s date, and filters by type name', async () => {
     const { me, project } = await projectWithMember()
-    const milestone = await prisma.milestone.create({ data: { projectId: project.id, name: 'Launch', date: new Date('2026-11-20') } })
+    const milestone = await prisma.milestone.create({ data: { number: 901, projectId: project.id, name: 'Launch', date: new Date('2026-11-20') } })
     const epic = await makeTask(project.id, { onBehalfOfUserId: me.id, epic: true, milestoneId: milestone.id, title: 'Launch pages' })
-    await makeTask(project.id, { onBehalfOfUserId: me.id, epicId: epic.id, state: 'DONE', doneAt: new Date() })
-    const open = await makeTask(project.id, { onBehalfOfUserId: me.id, epicId: epic.id, state: 'TODO' })
+    await makeTask(project.id, { onBehalfOfUserId: me.id, parentId: epic.id, state: 'DONE', doneAt: new Date() })
+    const open = await makeTask(project.id, { onBehalfOfUserId: me.id, parentId: epic.id, state: 'TODO' })
 
     const all = await getTaskList({ projectId: project.id }, ctx(me))
     const epicRow = all.rows.find(r => r.id === epic.id)!

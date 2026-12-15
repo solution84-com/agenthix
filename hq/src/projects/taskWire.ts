@@ -9,6 +9,7 @@ import type {
   TaskTypeRef,
 } from '@agenthix/core'
 import { isBoardColour } from '@agenthix/core'
+import { taskTypeKindForCaller } from '../server/clientScope'
 
 /** Stored as JSON; anything but a list of words reads as none. */
 export function labelsOf(raw: unknown): string[] {
@@ -35,7 +36,7 @@ export function taskFields(t: TaskWithKind & { result?: string | null }): TaskFi
     queuedByUserId: t.queuedByUserId, queuedByAgentId: t.queuedByAgentId, queuedBySessionId: t.queuedBySessionId,
     scheduleAt: t.scheduleAt, scheduleNextDueAt: t.scheduleNextDueAt, scheduleSetByUserId: t.scheduleSetByUserId,
     scheduleSetByAgentId: t.scheduleSetByAgentId,
-    planStart: t.planStart, planFinish: t.planFinish, epicId: t.epicId,
+    planStart: t.planStart, planFinish: t.planFinish, epicId: t.parentId,
     milestoneId: t.milestoneId, createdAt: t.createdAt, updatedAt: t.updatedAt,
     // Its type, column and rank only once it has them.
     ...(t.typeId ? { typeId: t.typeId } : {}), ...(t.columnId ? { columnId: t.columnId } : {}),
@@ -76,7 +77,7 @@ type ListedRow = Omit<Task, 'type'> & {
 export function projectTaskListItem(t: ListedRow): ProjectTaskListItem {
   return {
     ...taskFields(t), assignedAgent: agentRef(t.assignedAgent), runWait: t.runWait,
-    ...(t.type ? { type: { id: t.type.id, name: t.type.name, icon: t.type.icon, kind: t.type.kind } } : {}),
+    ...(t.type ? { type: { id: t.type.id, name: t.type.name, icon: t.type.icon, kind: taskTypeKindForCaller(t.type.kind) } } : {}),
     ...(t.typeColumn ? { typeColumn: { ...t.typeColumn, colour: isBoardColour(t.typeColumn.colour) ? t.typeColumn.colour : 'neutral' } } : {}),
   }
 }
@@ -84,7 +85,8 @@ export function projectTaskListItem(t: ListedRow): ProjectTaskListItem {
 export function taskCommentView(c: TaskComment & { agent: AgentRef | null }): TaskCommentView {
   return {
     id: c.id, taskId: c.taskId, authorType: c.authorType, agentId: c.agentId, userId: c.userId,
-    runId: c.runId, content: c.content, parentId: c.parentId, savedFromConversation: c.savedFromConversation, createdAt: c.createdAt,
+    runId: c.runId, content: c.content, parentId: c.parentId, savedFromConversation: c.savedFromConversation,
+    open: c.open, editedAt: c.editedAt, resolvedAt: c.resolvedAt, resolvedById: c.resolvedById, createdAt: c.createdAt,
     agent: agentRef(c.agent),
   }
 }

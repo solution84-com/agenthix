@@ -21,13 +21,14 @@
  * A closed project (spaces spec S18; `closedProject.ts`) caps every standing at reading and refuses every admin
  * check, so nothing changes in it but Reopen, an org admin's move, the take-over and Remove's handover.
  */
+import { roleWorks, type ProjectRole } from '@agenthix/core'
 import { HttpError, prisma } from 'wasp/server'
 import type { Prisma } from '@prisma/client'
 import { requireId } from './requireId'
 import { isOpenTo, openToFilter, OPEN_TO_SELECT } from './openTo'
 import { CLOSED_REFUSAL, isProjectClosed } from './closedProject'
 
-export type ProjectRole = 'ADMIN' | 'MEMBER' | 'VIEWER'
+export type { ProjectRole }
 
 /** What the person may do in the project: work in it, only read it, or nothing. */
 export type ProjectStanding = 'works' | 'reads' | 'none'
@@ -56,7 +57,7 @@ async function standingOf(projectId: string, userId: string): Promise<{ standing
   }
   const role = await projectRole(projectId, userId)
   if (role === null) return { standing: 'none', closed }
-  return { standing: capped(role === 'VIEWER' ? 'reads' : 'works'), closed }
+  return { standing: capped(roleWorks(role) ? 'works' : 'reads'), closed }
 }
 
 /** Whether the person may read the project's work: any member, Viewers included. */

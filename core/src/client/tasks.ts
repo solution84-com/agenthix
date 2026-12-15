@@ -5,15 +5,39 @@
  * `Date`. A board's view of a task is ./boards.ts; a task's session ./taskSession.ts.
  */
 import type { TaskRunState } from '../models/task.js'
-import type { TaskState, TaskTypeRef, TypeColumnRef } from '../tasks/taskModel.js'
+import type { TaskState, TaskTypeKind, TaskTypeRef, TypeColumnRef } from '../tasks/taskModel.js'
 import type { ExecutionState } from '../tasks/executionState.js'
 import type { ProjectFields } from './projects.js'
+import { clientKnowsSince } from './protocol.js'
 import type { RunWaitNote } from './runs.js'
 
 export type { TaskRunState } from '../models/task.js'
 
 export type TaskPriorityLevel = 'LOW' | 'MEDIUM' | 'HIGH'
 export type CommentAuthorType = 'AGENT' | 'USER'
+
+/** The client protocol version that first carries the task type kind `INITIATIVE`. */
+export const INITIATIVE_TYPE_SINCE = '1.12'
+
+/** The kind hq sends a client that stated `clientVersion`: to one before 1.12 an Initiative is a type of the project's own. */
+export function taskTypeKindForClient(kind: TaskTypeKind, clientVersion: string | null | undefined): TaskTypeKind {
+  return kind === 'INITIATIVE' && !clientKnowsSince(INITIATIVE_TYPE_SINCE, clientVersion) ? 'CUSTOM' : kind
+}
+
+/**
+ * What a task points to that may be in another project: its parent or its milestone. One the reader can't open has its
+ * name and date and nothing else: no id, no key, no project.
+ */
+export type TaskPointer = {
+  name: string
+  /** A parent's finish, or a milestone's date; null while it has none. */
+  date: Date | null
+  id?: string
+  key?: string
+}
+
+/** A task's milestone: `releasedAt` once it is released. */
+export type TaskMilestonePointer = TaskPointer & { releasedAt: Date | null }
 
 /** An agent where a task names it. */
 export type AgentRef = { id: string; name: string; handle: string }
@@ -66,7 +90,16 @@ export type TaskFields = {
   scheduleSetByAgentId: string | null
   planStart: Date | null
   planFinish: Date | null
+  /**
+   * Its parent's id, where that is an epic of the same project.
+   *
+   * @deprecated since 1.12; stops working in 3.0. Use `parent` instead.
+   */
   epicId: string | null
+  /** The task it is part of (since 1.12), of any type, in any project; null: none. */
+  parent?: TaskPointer | null
+  /** What it is due for (since 1.12), its own or its nearest ancestor's; null: nothing. */
+  milestone?: TaskMilestonePointer | null
   milestoneId: string | null
   createdAt: Date
   updatedAt: Date
@@ -103,6 +136,15 @@ export type TaskCommentFields = {
   parentId?: string | null
   /** Whether it was saved from the task's conversation; absent or false: written in the comments. */
   savedFromConversation?: boolean
+  /** Whether everyone who sees the task may read it (since 1.12); false: only those who see the project's work. */
+  open?: boolean
+  /** When its writer last changed it (since 1.12). */
+  editedAt?: Date | null
+  /** On a top-level comment, when its topic was settled, and by whom (since 1.12); null while it is open. */
+  resolvedAt?: Date | null
+  resolvedById?: string | null
+  /** The people it names (since 1.12), each by the name they go by now. */
+  mentions?: Array<{ userId: string; name: string }>
   createdAt: Date
 }
 

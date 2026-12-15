@@ -51,7 +51,7 @@ describe('Task types', () => {
     fireEvent.click(within(table).getByRole('button', { name: 'Task: more' }))
     const del = screen.getByRole('menuitem', { name: /Delete/ }) as HTMLButtonElement
     expect(del.disabled).toBe(true)
-    expect(del.title).toBe('Every project has Task and Epic')
+    expect(del.title).toBe('Every project has Task, Epic and Initiative')
     fireEvent.click(within(table).getByRole('button', { name: 'Feature request: more' }))
     const archive = screen.getByRole('menuitem', { name: /Archive type/ }) as HTMLButtonElement
     expect(archive.disabled).toBe(true)

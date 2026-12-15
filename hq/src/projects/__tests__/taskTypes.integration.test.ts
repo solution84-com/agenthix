@@ -35,20 +35,20 @@ const FOUR = [
   ['Backlog', 'BACKLOG', true], ['To do', 'TODO', true], ['In progress', 'IN_PROGRESS', true], ['Done', 'DONE', true],
 ]
 
-describe('every project has Task and Epic', () => {
+describe('every project has Task, Epic and Initiative', () => {
   it('a project a person makes is made with them, each with the four state columns', async () => {
     const admin = await createUserWithRole('ADMIN')
     const s = await ensureExecutionSite()
     const project = await createProject({ name: `Proj ${Math.random()}`, executionSiteId: s.id, createdByUserId: admin.id, space: 'general' })
     const types = await typesOf(project.id)
-    expect(types.map(t => [t.name, t.kind, t.archivedAt])).toEqual([['Task', 'TASK', null], ['Epic', 'EPIC', null]])
+    expect(types.map(t => [t.name, t.kind, t.archivedAt])).toEqual([['Task', 'TASK', null], ['Epic', 'EPIC', null], ['Initiative', 'INITIATIVE', null]])
     for (const t of types) expect(t.columns.map(c => [c.name, c.state, c.defaultForState])).toEqual(FOUR)
   })
 
   it("a person's space is made with them", async () => {
     const owner = await createUser()
     const personal = await ensurePersonalProject(owner.id)
-    expect((await typesOf(personal.id)).map(t => t.kind)).toEqual(['TASK', 'EPIC'])
+    expect((await typesOf(personal.id)).map(t => t.kind)).toEqual(['TASK', 'EPIC', 'INITIATIVE'])
   })
 
   it('a project without them gets them when first asked, and the same ones after', async () => {
@@ -57,15 +57,15 @@ describe('every project has Task and Epic', () => {
     const first = await ensureBuiltInTaskTypes(project.id)
     const again = await ensureBuiltInTaskTypes(project.id)
     expect(again).toEqual(first)
-    expect((await typesOf(project.id)).map(t => t.kind)).toEqual(['TASK', 'EPIC'])
+    expect((await typesOf(project.id)).map(t => t.kind)).toEqual(['TASK', 'EPIC', 'INITIATIVE'])
   })
 
   it('two callers at once make one of each', async () => {
     const project = await projectRow()
     const [a, b] = await Promise.all([ensureBuiltInTaskTypes(project.id), ensureBuiltInTaskTypes(project.id)])
     expect(a).toEqual(b)
-    expect(await prisma.taskType.count({ where: { projectId: project.id } })).toBe(2)
-    expect(await prisma.typeColumn.count({ where: { type: { projectId: project.id } } })).toBe(8)
+    expect(await prisma.taskType.count({ where: { projectId: project.id } })).toBe(3)
+    expect(await prisma.typeColumn.count({ where: { type: { projectId: project.id } } })).toBe(12)
   })
 
   it('a project missing only Epic gets Epic, and keeps its Task', async () => {
@@ -74,6 +74,6 @@ describe('every project has Task and Epic', () => {
     await prisma.taskType.delete({ where: { id: (await prisma.taskType.findFirstOrThrow({ where: { projectId: project.id, kind: 'EPIC' } })).id } })
     const after = await ensureBuiltInTaskTypes(project.id)
     expect(after.TASK).toBe(TASK)
-    expect((await typesOf(project.id)).map(t => t.kind).sort()).toEqual(['EPIC', 'TASK'])
+    expect((await typesOf(project.id)).map(t => t.kind).sort()).toEqual(['EPIC', 'INITIATIVE', 'TASK'])
   })
 })

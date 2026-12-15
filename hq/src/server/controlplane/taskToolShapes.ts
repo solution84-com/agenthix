@@ -29,7 +29,7 @@ export function toolTask(t: CardRow): ToolTask {
     type: t.type?.name ?? null, column: t.typeColumn?.name ?? null, columnId: t.columnId,
     state: t.state, executionState: t.executionState, priority: t.priority,
     agent: t.assignedAgent ? { id: t.assignedAgent.id, name: t.assignedAgent.name } : null,
-    sprintId: t.sprintId, epicId: t.epicId,
+    sprintId: t.sprintId, epicId: t.parentId,
   }
 }
 

@@ -3,6 +3,7 @@
  * project opened with its boards, tasks, agents, site and lead. Dates are `Date`, as superjson carries them.
  */
 import type { BoardFields } from './boards.js'
+import { clientKnowsSince } from './protocol.js'
 import type { AgentRef, TaskFields } from './tasks.js'
 
 /**
@@ -11,7 +12,37 @@ import type { AgentRef, TaskFields } from './tasks.js'
  * (`readProjectAccessLevel`, spaces.ts).
  */
 export type ProjectAccessLevel = 'OPEN' | 'PRIVATE' | 'SPACE'
-export type ProjectRole = 'ADMIN' | 'MEMBER' | 'VIEWER'
+/**
+ * A person's role in a project, each adding to the one before: a Viewer sees its tasks and comments on them, a Planner
+ * (since 1.12) adds and changes them, a Member does the work, an Admin runs it.
+ */
+export type ProjectRole = 'ADMIN' | 'MEMBER' | 'VIEWER' | 'PLANNER'
+
+/**
+ * The roles that do a project's work: read its files, conversations and runs, and start them. Tested for by name, never
+ * as "not a Viewer", so a role added later opens nothing until someone adds it here.
+ */
+export const WORKING_ROLES = ['ADMIN', 'MEMBER'] as const satisfies readonly ProjectRole[]
+
+export function roleWorks(role: ProjectRole | null | undefined): boolean {
+  return role != null && (WORKING_ROLES as readonly ProjectRole[]).includes(role)
+}
+
+/**
+ * Whether the reader of a listed project does its work. Their own personal project has them in it with no role, and
+ * they do. It says nothing of a closed project, which nobody works in.
+ */
+export function worksInProject(project: { isMember: boolean; myRole?: ProjectRole | null }): boolean {
+  return project.isMember && (project.myRole == null || roleWorks(project.myRole))
+}
+
+/** The client protocol version that first carries `PLANNER`. */
+export const PLANNER_ROLE_SINCE = '1.12'
+
+/** The role hq sends a client that stated `clientVersion`: to one before 1.12 a Planner is a Viewer, the role below it. */
+export function projectRoleForClient(role: ProjectRole, clientVersion: string | null | undefined): ProjectRole {
+  return role === 'PLANNER' && !clientKnowsSince(PLANNER_ROLE_SINCE, clientVersion) ? 'VIEWER' : role
+}
 
 /** A project's own fields, as hq stores them. */
 export type ProjectFields = {

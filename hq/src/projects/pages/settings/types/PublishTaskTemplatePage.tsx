@@ -55,7 +55,7 @@ const toggle = (set: Set<string>, id: string) => { const next = new Set(set); if
  * Publish (or Propose) as task template, at `/projects/:key/settings/types/publish` (spec D16, TM2): a name, a
  * description in the one Markdown editor, and a tick for each type and field to include. Administrators and Library
  * maintainers publish version 1.0.0 to the organisation's Library and land on its page; anyone else sends it for a
- * maintainer to review. Task and Epic are in every project, so they are never shared.
+ * maintainer to review. The built-in types are in every project, so they are never shared.
  */
 export function PublishTaskTemplatePage() {
   const { key = '' } = useParams<{ key: string }>()

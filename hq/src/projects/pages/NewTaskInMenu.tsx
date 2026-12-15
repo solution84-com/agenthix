@@ -1,7 +1,8 @@
+import { worksInProject, type ProjectRole } from '@agenthix/core'
 import { useQuery, getProjects, getMyPersonalProject } from 'wasp/client/operations'
 import { MENU_ITEM, MenuHeading, PlaceAvatar, PopSheet } from '@agenthix/ui/primitives'
 
-type Listed = { id: string; key: string; name: string; isMember: boolean; myRole: string | null; personalOwnerId: string | null }
+type Listed = { id: string; key: string; name: string; isMember: boolean; myRole: ProjectRole | null; personalOwnerId: string | null }
 
 type NewTaskPlace = { key: string; name: string; id: string }
 
@@ -18,7 +19,7 @@ export function useNewTaskPlacesRead(): {
   const space = useQuery(getMyPersonalProject)
   const listed = (Array.isArray(projects.data) ? projects.data : []) as Listed[]
   const working = listed
-    .filter(p => !p.personalOwnerId && p.isMember && p.myRole !== 'VIEWER')
+    .filter(p => !p.personalOwnerId && worksInProject(p))
     .sort((a, b) => a.name.localeCompare(b.name))
     .map(p => ({ id: p.id, key: p.key, name: p.name }))
   const projectsFailed = !!projects.error && projects.data === undefined

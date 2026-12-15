@@ -10,6 +10,7 @@ import { prisma, HttpError } from 'wasp/server'
 import type { Prisma } from '@prisma/client'
 import { triggerSnapshotPush } from '../server/dashboard/debouncedPush'
 import { planDates, refuseEpicRules, refuseInvertedPlan } from './planSpan'
+import { nextPlaceNumber } from './placeNumber'
 import { recordTaskActivity, type TaskActor } from './taskActivity'
 import { placeForBuiltInType, RUNNING_TASK_NOT_EPIC } from './taskPlace'
 import { withdrawPendingRun } from './taskRunMoves'
@@ -33,7 +34,7 @@ export function hasPlanChange(change: PlanChange): boolean {
 export async function setTaskPlan(taskId: string, change: PlanChange, actor?: TaskActor) {
   const task = await prisma.task.findUnique({
     where: { id: taskId },
-    select: { id: true, projectId: true, state: true, runState: true, type: { select: { kind: true } }, epicId: true, milestoneId: true, planStart: true, planFinish: true, assignedAgentId: true, _count: { select: { epicTasks: true } } },
+    select: { id: true, projectId: true, state: true, runState: true, type: { select: { kind: true } }, parentId: true, milestoneId: true, planStart: true, planFinish: true, assignedAgentId: true, _count: { select: { subtasks: true } } },
   })
   if (!task) throw new HttpError(404, 'Task not found')
   const taskIsEpic = task.type?.kind === 'EPIC'
@@ -53,7 +54,7 @@ export async function setTaskPlan(taskId: string, change: PlanChange, actor?: Ta
     if (!milestone) throw new HttpError(404, 'Milestone not found')
   }
   refuseEpicRules(
-    { id: task.id, projectId: task.projectId, isEpic: taskIsEpic, epicId: task.epicId, hasTasks: task._count.epicTasks > 0, assignedAgentId: task.assignedAgentId },
+    { id: task.id, projectId: task.projectId, isEpic: taskIsEpic, epicId: task.parentId, hasTasks: task._count.subtasks > 0, assignedAgentId: task.assignedAgentId },
     { isEpic: change.isEpic, epic, milestone },
   )
 
@@ -65,7 +66,7 @@ export async function setTaskPlan(taskId: string, change: PlanChange, actor?: Ta
   if (change.isEpic !== undefined && change.isEpic !== taskIsEpic) {
     Object.assign(data, await placeForBuiltInType(task.projectId, change.isEpic ? 'EPIC' : 'TASK', task.state))
   }
-  if (change.epicId !== undefined) data.epicId = change.epicId
+  if (change.epicId !== undefined) data.parentId = change.epicId
   if (change.milestoneId !== undefined) data.milestoneId = change.milestoneId
   // A task that stops being an epic keeps no milestone: only an epic has one.
   if (change.isEpic === false) data.milestoneId = null
@@ -93,17 +94,25 @@ function milestoneDate(date: string): Date {
   return planStart!
 }
 
+const MILESTONE_INCLUDE = { tasks: { select: { id: true, number: true, title: true } } } as const
+
 export async function listMilestones(projectId: string) {
   const milestones = await prisma.milestone.findMany({
     where: { projectId },
-    orderBy: [{ date: 'asc' }, { createdAt: 'asc' }],
-    include: { epics: { select: { id: true, number: true, title: true } } },
+    orderBy: [{ date: 'asc' }, { number: 'asc' }],
+    include: MILESTONE_INCLUDE,
   })
   return milestones
 }
 
+export async function milestoneByNumber(projectId: string, number: number) {
+  return prisma.milestone.findUnique({ where: { projectId_number: { projectId, number } }, include: MILESTONE_INCLUDE })
+}
+
 export async function createMilestone(params: { projectId: string; name: string; date: string }) {
-  return prisma.milestone.create({ data: { projectId: params.projectId, name: milestoneName(params.name), date: milestoneDate(params.date) } })
+  const { projectId } = params
+  const data = { projectId, name: milestoneName(params.name), date: milestoneDate(params.date) }
+  return prisma.$transaction(async tx => tx.milestone.create({ data: { ...data, number: await nextPlaceNumber(tx, projectId) } }))
 }
 
 export async function updateMilestone(params: { milestoneId: string; name?: string; date?: string }) {
@@ -113,7 +122,7 @@ export async function updateMilestone(params: { milestoneId: string; name?: stri
   return prisma.milestone.update({ where: { id: params.milestoneId }, data })
 }
 
-/** Its epics stay; they just belong to no milestone. */
+/** What was due for it stays, due for no milestone. */
 export async function deleteMilestone(milestoneId: string) {
   return prisma.milestone.delete({ where: { id: milestoneId } })
 }

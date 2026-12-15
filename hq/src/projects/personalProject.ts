@@ -211,7 +211,7 @@ export async function ensurePersonalProject(userId: string): Promise<PersonalPro
           personalSpace: true,
           spaceId,
           members: { create: { userId, role: 'ADMIN' } },
-          // Its Task and Epic types, as every project has (adr-0174).
+          // Its built-in types, as every project has (adr-0174).
           taskTypes: { create: builtInTaskTypesCreate() },
           ...roster,
         },

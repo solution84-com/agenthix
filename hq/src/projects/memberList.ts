@@ -3,10 +3,11 @@
  * from (in its own right, through a team, or both; adr-0103), filtered, searched, sorted and paged. Pure, so the rules
  * are tested on their own; `memberListQuery.ts` reads the rows. Agents are assigned and have no role (adr-0062).
  */
+import type { ProjectRole } from '@agenthix/core'
 import type { AgentNow } from '../agents/agentNow'
 import type { PersonNow } from './personNow'
 
-export type ProjectRole = 'ADMIN' | 'MEMBER' | 'VIEWER'
+export type { ProjectRole }
 export type MemberFilter = 'everyone' | 'people' | 'agents' | 'teams'
 export type MemberSort = 'name' | 'added' | 'active' | 'needs'
 

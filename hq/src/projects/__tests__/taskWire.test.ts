@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import type { Board } from 'wasp/entities'
-import { labelsOf, taskCommentView, taskFields, type TaskWithKind } from '../taskWire'
+import { withStatedClientVersion } from '../../server/clientScope'
+import { labelsOf, projectTaskListItem, taskCommentView, taskFields, type TaskWithKind } from '../taskWire'
 import { boardFields } from '../projectWire'
 
 const at = new Date('2026-10-21T09:00:00Z')
@@ -15,7 +16,7 @@ function taskRow(over: Partial<TaskWithKind> = {}): TaskWithKind {
     runOnBehalfOfUserId: null, queueDepth: 0, onBehalfOfUserId: 'u1', queuedByUserId: null, queuedByAgentId: null,
     queuedBySessionId: null, scheduleAt: null,
     scheduleNextDueAt: null, scheduleSetByUserId: null, scheduleSetByAgentId: null, planStart: null, planFinish: null,
-    type: null, epicId: null, milestoneId: null, workspaceId: null, createdAt: at, updatedAt: at,
+    type: null, parentId: null, rewordedById: null, rewordedAt: null, milestoneId: null, workspaceId: null, createdAt: at, updatedAt: at,
     ...over,
   }
 }
@@ -40,10 +41,22 @@ describe('a task as the client protocol declares it @SC-1142', () => {
     expect(labelsOf(null)).toEqual([])
   })
 
+  it('sends an Initiative to an app before 1.12 as a type of the project\'s own, and to one after as it is', () => {
+    const type = { id: 'i', name: 'Initiative', icon: 'task', kind: 'INITIATIVE' as const }
+    const sent = () => projectTaskListItem({ ...taskRow(), type, assignedAgent: null, runWait: null }).type?.kind
+    expect(withStatedClientVersion('1.11', sent)).toBe('CUSTOM')
+    expect(withStatedClientVersion('1.12', sent)).toBe('INITIATIVE')
+    expect(sent()).toBe('INITIATIVE')
+  })
+
+  it('sends a parent that is an epic of the project under its earlier name', () => {
+    expect(taskFields(taskRow({ parentId: 'e1' })).epicId).toBe('e1')
+  })
+
   it('gives a comment its agent as a reference only', () => {
     const view = taskCommentView({
       id: 'c1', taskId: 't1', authorType: 'AGENT', agentId: 'a1', userId: null, runId: 'r1',
-      content: 'done', parentId: 'c0', savedFromConversation: false, createdAt: at, agent: { id: 'a1', name: 'Kernel', handle: 'kernel', avatarUrl: 'x' } as never,
+      content: 'done', parentId: 'c0', savedFromConversation: false, open: false, editedAt: null, resolvedAt: null, resolvedById: null, createdAt: at, agent: { id: 'a1', name: 'Kernel', handle: 'kernel', avatarUrl: 'x' } as never,
     })
     expect(view.agent).toEqual({ id: 'a1', name: 'Kernel', handle: 'kernel' })
     expect(view.parentId).toBe('c0')

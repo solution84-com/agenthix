@@ -4,6 +4,7 @@
  * project admin's, and only to someone who can reach the project; that is also
  * what releases a task blocked because its person lost access.
  */
+import { WORKING_ROLES } from '@agenthix/core'
 import { notifyProjectBoards } from './boardNotify'
 import { withExecutionState } from './executionState'
 import { HttpError, prisma } from 'wasp/server'
@@ -45,7 +46,7 @@ export async function usernames(userIds: string[]): Promise<Map<string, string>>
 export async function entitledPeople(projectId: string, viewerId?: string): Promise<PersonRef[]> {
   const rows = await prisma.projectMember.findMany({
     // A Viewer has no work done on their behalf (adr-0102).
-    where: { projectId, user: { ...ACTIVE_PERSON, ...hideOtherVisitors(viewerId) }, role: { not: 'VIEWER' } },
+    where: { projectId, user: { ...ACTIVE_PERSON, ...hideOtherVisitors(viewerId) }, role: { in: [...WORKING_ROLES] } },
     select: { userId: true },
   })
   const ids = rows.map(m => m.userId)

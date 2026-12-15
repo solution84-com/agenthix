@@ -81,13 +81,14 @@ describe('the timeline @SC-564', () => {
     await task('BACKLOG', { planStart: new Date('2026-10-10') }, bug.id)
     const epicType = await prisma.taskType.findFirstOrThrow({ where: { projectId: project.id, kind: 'EPIC' } })
     const epic = await task('TODO', {}, epicType.id)
-    await prisma.task.update({ where: { id: planned.id }, data: { epicId: epic.id } })
-    const milestone = await prisma.milestone.create({ data: { projectId: project.id, name: 'Live', date: new Date('2026-10-30') } })
+    await prisma.task.update({ where: { id: planned.id }, data: { parentId: epic.id } })
+    const milestone = await prisma.milestone.create({ data: { number: 901, projectId: project.id, name: 'Live', date: new Date('2026-10-30') } })
     await prisma.task.update({ where: { id: epic.id }, data: { milestoneId: milestone.id } })
 
     const timeline = await readTimeline(project.id, RANGE, NOW)
     const taskType = await prisma.taskType.findFirstOrThrow({ where: { projectId: project.id, kind: 'TASK' } })
-    expect(timeline.lanes.map(l => [l.id, l.name, l.backlogCount])).toEqual([[taskType.id, 'Task', 0], [bug.id, 'Bug', 1]])
+    expect(timeline.lanes.map(l => [l.name, l.backlogCount])).toEqual([['Task', 0], ['Initiative', 0], ['Bug', 1]])
+    expect(timeline.lanes.map(l => l.id)).toEqual([taskType.id, expect.any(String), bug.id])
     expect(timeline.tasks.map(t => t.id).sort()).toEqual([planned.id, scheduled.id].sort())
     expect(timeline.tasks.find(t => t.id === planned.id)).toMatchObject({ laneId: bug.id, epicId: epic.id, key: expect.stringMatching(/-\d+$/) })
     // An epic is drawn in the first lane holding one of its tasks.
@@ -102,7 +103,7 @@ describe('the timeline @SC-564', () => {
     const { project } = await world()
     await prisma.sprint.create({ data: { projectId: project.id, number: 1, startDate: new Date('2026-10-05'), finishDate: new Date('2026-10-18') } })
     const timeline = await readTimeline(project.id, RANGE, NOW)
-    expect(timeline.lanes.map(l => l.sprints.length)).toEqual([1, 0])
+    expect(timeline.lanes.map(l => l.sprints.length)).toEqual([1, 0, 0])
   })
 
   it("reads the runs' slices from the site in one read, and says when the site could not be asked @SC-565", async () => {

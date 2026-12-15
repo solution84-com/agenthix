@@ -19,12 +19,12 @@ import type { TaskListFieldOption, TaskListOption, TaskListPageWire, TaskListRow
 
 const SELECT = {
   id: true, number: true, title: true, priority: true, state: true, executionState: true, runState: true,
-  runStateReason: true, rank: true, epicId: true, sprintId: true, projectId: true, assignedAgentId: true,
+  runStateReason: true, rank: true, parentId: true, sprintId: true, projectId: true, assignedAgentId: true,
   planFinish: true, createdAt: true, updatedAt: true,
   type: { select: { name: true, icon: true, kind: true } },
   typeColumn: { select: { id: true, name: true } },
   assignedAgent: { select: { id: true, name: true, handle: true } },
-  epic: { select: { id: true, title: true } },
+  parent: { select: { id: true, title: true } },
   sprint: { select: { id: true, number: true, name: true } },
   milestone: { select: { date: true } },
   project: { select: { id: true, key: true, name: true } },
@@ -77,17 +77,17 @@ async function readTaskList(scope: Prisma.TaskWhereInput, args: TaskListArgs, to
 
   const epicIds = rows.filter(r => typeOf(r).kind === 'EPIC').map(r => r.id)
   const children = epicIds.length === 0 ? [] : await prisma.task.findMany({
-    where: { epicId: { in: epicIds }, archived: false }, select: { epicId: true, state: true },
+    where: { parentId: { in: epicIds }, archived: false }, select: { parentId: true, state: true },
   })
   const progress = new Map<string, NonNullable<TaskListRowWire['progress']>>()
   for (const c of children) {
-    const p = progress.get(c.epicId!) ?? { done: 0, total: 0, backlog: 0, todo: 0, inProgress: 0 }
+    const p = progress.get(c.parentId!) ?? { done: 0, total: 0, backlog: 0, todo: 0, inProgress: 0 }
     p.total++
     if (c.state === 'DONE') p.done++
     else if (c.state === 'BACKLOG') p.backlog++
     else if (c.state === 'TODO') p.todo++
     else p.inProgress++
-    progress.set(c.epicId!, p)
+    progress.set(c.parentId!, p)
   }
 
   const listed = rows.map(listedOf)
@@ -109,7 +109,7 @@ function listedOf(row: Row): Listed {
   return {
     row, id: row.id, title: row.title, number: row.number, projectId: row.projectId, projectKey: row.project.key,
     typeName: type.name, columnName: row.typeColumn?.name ?? TASK_STATE_LABELS[row.state],
-    state: row.state, due, agentId: row.assignedAgentId, epicId: row.epicId, sprintId: row.sprintId,
+    state: row.state, due, agentId: row.assignedAgentId, epicId: row.parentId, sprintId: row.sprintId,
     optionIds: row.fieldValues.map(v => v.optionId), priority: row.priority, rank: row.rank,
     updatedAt: row.updatedAt, createdAt: row.createdAt,
   }
@@ -125,7 +125,7 @@ function rowWire(row: Row, listed: Listed, today: string, progress: TaskListRowW
     column: { id: row.typeColumn?.id ?? null, name: listed.columnName },
     project: row.project, agent: row.assignedAgent,
     runDetail: RING_DETAIL.has(row.executionState) ? row.runStateReason : null,
-    epic: row.epic, sprint: row.sprint ? { id: row.sprint.id, name: sprintName(row.sprint) } : null,
+    epic: row.parent, sprint: row.sprint ? { id: row.sprint.id, name: sprintName(row.sprint) } : null,
     due: listed.due, late: isLate(listed, today),
     fields: Object.fromEntries(row.fieldValues.map(v => [v.fieldId, { optionId: v.optionId, name: v.option.name }])),
     updatedAt: row.updatedAt.toISOString(), createdAt: row.createdAt.toISOString(),
@@ -153,7 +153,7 @@ function optionsOf(listed: Listed[]): Omit<TaskListPageWire['options'], 'fields'
   return {
     types: named(listed.map(r => r.typeName)),
     columns: named(listed.map(r => r.columnName)),
-    epics: distinct(listed.flatMap(r => (typeOf(r.row).kind === 'EPIC' ? [[r.id, r.title] as [string, string]] : r.row.epic ? [[r.row.epic.id, r.row.epic.title] as [string, string]] : []))),
+    epics: distinct(listed.flatMap(r => (typeOf(r.row).kind === 'EPIC' ? [[r.id, r.title] as [string, string]] : r.row.parent ? [[r.row.parent.id, r.row.parent.title] as [string, string]] : []))),
     sprints: distinct(listed.flatMap(r => (r.row.sprint ? [[r.row.sprint.id, sprintName(r.row.sprint)] as [string, string]] : []))),
     agents: distinct(listed.flatMap(r => (r.row.assignedAgent ? [[r.row.assignedAgent.id, r.row.assignedAgent.name] as [string, string]] : []))),
     projects: distinct(listed.map(r => [r.projectId, r.row.project.name] as [string, string])),

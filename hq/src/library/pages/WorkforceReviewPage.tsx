@@ -365,11 +365,11 @@ export function WorkforceReviewPage() {
   )
 }
 
-/** What the project starts with beside Task and Epic: its task types and custom fields. */
+/** What the project starts with beside the built-in types: its task types and custom fields. */
 function ProjectTypesLine({ project }: { project: ProjectSpec }) {
   const parts = [
     project.types.length > 0 ? `Task types: ${project.types.map(t => t.name).join(', ')}` : null,
     project.fields.length > 0 ? `Fields: ${project.fields.map(f => f.name).join(', ')}` : null,
   ].filter((p): p is string => p !== null)
-  return <p className="pl-7 text-micro text-text-muted">{parts.length > 0 ? parts.join(' · ') : 'Task and Epic only'}</p>
+  return <p className="pl-7 text-micro text-text-muted">{parts.length > 0 ? parts.join(' · ') : 'Task, Epic and Initiative only'}</p>
 }

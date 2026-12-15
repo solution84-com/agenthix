@@ -9,5 +9,5 @@ export function worksIn(projects: number): string {
   return projects === 0 ? 'Not in a project yet' : `Works in ${plural(projects, 'project')}`
 }
 
-export const ROLE_LABEL = { ADMIN: 'Admin', MEMBER: 'Member', VIEWER: 'Viewer' } as const
+export const ROLE_LABEL = { ADMIN: 'Admin', MEMBER: 'Member', PLANNER: 'Planner', VIEWER: 'Viewer' } as const
 export type TeamRole = keyof typeof ROLE_LABEL

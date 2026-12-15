@@ -46,7 +46,7 @@ describe('a project is made with no board @SC-540', () => {
     const personal = await ensurePersonalProject((await createUser()).id)
     for (const p of [project, personal]) {
       expect(await prisma.board.count({ where: { projectId: p.id } })).toBe(0)
-      expect((await prisma.taskType.findMany({ where: { projectId: p.id }, select: { kind: true } })).map(t => t.kind).sort()).toEqual(['EPIC', 'TASK'])
+      expect((await prisma.taskType.findMany({ where: { projectId: p.id }, select: { kind: true } })).map(t => t.kind).sort()).toEqual(['EPIC', 'INITIATIVE', 'TASK'])
     }
   })
 })
