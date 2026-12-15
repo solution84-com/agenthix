@@ -161,6 +161,9 @@ for (const width of WIDTHS) {
         else await r.continue()
       })
       await openHome(page, width)
+      // The caret on the rail item, where a press leaves it (P10): not in the dock's new conversation, which fills itself
+      // while the admin has no conversation yet and has Esc to itself, to cancel it.
+      await railItem(page, 'Routines').focus()
       await railItem(page, 'Routines').hover()
       const routines = menu(page, 'Routines')
       await expect(routines.getByTestId('panel-failed')).toContainText('Your routines could not be read', { timeout: 20_000 })

@@ -160,6 +160,9 @@ test.describe('the list panels on a wide window', () => {
     // A rest floats a panel only while the slot floats (P8).
     await page.evaluate(() => localStorage.setItem('panelSlotDocked', '0'))
     await page.goto('/')
+    // The caret on the rail item, where a press leaves it (P10): not in the dock's new conversation, which fills itself
+    // while the admin has no conversation yet and has Esc to itself, to cancel it.
+    await rail(page).getByRole('link', { name: 'Boards', exact: true }).focus()
     await rail(page).getByRole('link', { name: 'Boards', exact: true }).hover()
     const boards = panel(page, 'Boards')
     await expect(boards.getByTestId('panel-failed')).toContainText('Your boards could not be read', { timeout: 20_000 })

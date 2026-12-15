@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { signIn, ADMIN, MEMBER } from './fixtures/auth'
 import { at } from './fixtures/address'
+import { memberProjectKey } from './fixtures/memberProject'
 
 // Mobile, medium and desktop shell layout, and the open conversation at every width. SC-219's canary needs no sign-in; the rest sign in as the seeded
 // e2e admin (see e2e/README.md).
@@ -73,11 +74,10 @@ test.describe('mobile 375px — the phone shell @SC-221 @SC-223', () => {
   })
 
   test('a project opens on Overview with ☰; its menu is the Projects row’s second layer, and choosing a section closes the drawer (L16) @SC-1022', async ({ page }) => {
+    // A project the admin is in, named: the list's first card may be their own space, which is Spaces' and not a project's.
+    const key = await memberProjectKey(page)
     await page.goto('/projects')
-    await page.waitForLoadState('networkidle')
-    const first = page.locator('a[href^="/projects/"]').first()
-    test.skip((await first.count()) === 0, 'needs at least one project in the database')
-    await first.click()
+    await page.locator(`a[href="/projects/${key}"]`).first().click()
     await expect(page.getByTestId('project-overview')).toBeVisible()
     const header = page.getByTestId('mobile-header')
     // A project's section is a place of its own on the phone: ☰ opens the main drawer, ‹ Back is for sub-pages.

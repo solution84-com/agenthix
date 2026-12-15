@@ -17,6 +17,8 @@ const h = vi.hoisted(() => ({
   boxMounts: 0,
   width: 'wide' as 'wide' | 'medium' | 'narrow',
   views: {} as Record<string, View>,
+  // Whether the last written conversation has been read (as none): the dock then fills itself.
+  lastRead: false,
   // The agents each place's box offers, by project id ('' for your space), its primary agent first.
   agents: { p1: ['Kernel', 'Coder'], p2: ['Writer'], p4: ['Analyst'], p5: ['Kernel'], p6: [], '': ['Kernel', 'Coder'] } as Record<string, string[]>,
 }))
@@ -48,8 +50,8 @@ vi.mock('../../conversations/components/ConversationThread', async () => {
 vi.mock('../../conversations/components/NewConversationBox', () => ({
   // Stands in for the box: the place and agent it was given, its own focus and unsent text, its agent picker, which
   // reports the agent it starts with and each one picked, and what it does on sending.
-  NewConversationBox: ({ home, projectId, basePath, autoFocus, agentId, onAgentChange, people = [], peopleOnly = false }: {
-    home: string; projectId?: string; basePath: string; autoFocus?: boolean; agentId?: string
+  NewConversationBox: ({ home, projectId, basePath, autoFocus, askedFor = true, agentId, onAgentChange, people = [], peopleOnly = false }: {
+    home: string; projectId?: string; basePath: string; autoFocus?: boolean; askedFor?: boolean; agentId?: string
     onAgentChange?: (agent: { id: string; name: string } | null) => void
     people?: string[]; peopleOnly?: boolean
   }) => {
@@ -60,7 +62,7 @@ vi.mock('../../conversations/components/NewConversationBox', () => ({
     const current = choices.find((a) => a.id === (picked ?? agentId)) ?? choices[0] ?? null
     React.useEffect(() => { onAgentChange?.(current) }, [current?.id, onAgentChange])
     return (
-      <div data-testid="new-box" data-home={home} data-project={projectId ?? ''} data-base={basePath} data-instance={instance} data-agent={current?.id ?? ''} data-people={people.join(',')} data-people-only={String(peopleOnly)}>
+      <div data-testid="new-box" data-home={home} data-project={projectId ?? ''} data-base={basePath} data-instance={instance} data-agent={current?.id ?? ''} data-people={people.join(',')} data-people-only={String(peopleOnly)} data-asked-for={String(askedFor)}>
         <textarea aria-label="New message" defaultValue="" autoFocus={autoFocus} />
         {choices.map((a) => <button key={a.id} onClick={() => setPicked(a.id)}>pick {a.name}</button>)}
         <button onClick={() => navigate(`${basePath}/t/c9`)}>send it</button>
@@ -81,6 +83,7 @@ vi.mock('wasp/client/operations', () => {
   const getConversationAgentChoices = async () => []
   const getStartDefaults = async () => null
   const getOrgPeopleToChoose = async () => ({ people: [], more: false })
+  const getLastWrittenConversation = async () => null
   const projects: Record<string, { id: string; key: string; name: string; personalOwnerId: string | null; myRole?: string; seesWork?: boolean }> = {
     AGX: { id: 'p1', key: 'AGX', name: 'Agenthix', personalOwnerId: null },
     WEB: { id: 'p2', key: 'WEB', name: 'Website relaunch', personalOwnerId: null },
@@ -95,8 +98,10 @@ vi.mock('wasp/client/operations', () => {
     getDemoInfo: 'getDemoInfo',
     getConversation, getProject, getTask, getProjectByKey, getProjects, getPins, getConversations, getConversationActivity,
     getConversationAgentChoices, getStartDefaults, getOrgPeopleToChoose,
-    getLastWrittenConversation: async () => null,
+    getLastWrittenConversation,
     useQuery: (fn: unknown, args: Record<string, string> | undefined, opts?: { enabled?: boolean }) => {
+      // Read for a signed-in person, whom this harness leaves out: `lastRead` stands for them.
+      if (fn === getLastWrittenConversation) return { data: h.lastRead ? null : undefined }
       if (opts?.enabled === false) return { data: undefined }
       if (fn === getConversation) return { data: h.views[args!.conversationId] }
       if (fn === getConversationActivity) return { data: { operations: [] } }
@@ -154,6 +159,7 @@ beforeEach(() => {
   h.threadMounts = 0
   h.boxMounts = 0
   h.width = 'wide'
+  h.lastRead = false
   h.views = { c1: view('c1', 'PERSON'), c9: view('c9', 'PROJECT', { projectId: 'p1' }) }
 })
 afterEach(cleanup)
@@ -193,6 +199,14 @@ describe('the draft and Cancel @SC-1035', () => {
     fireEvent.keyDown(screen.getByLabelText('New message'), { key: 'Escape' })
     expect(dock().dataset.position).toBe('collapsed')
     expect(screen.getByRole('navigation', { name: 'Chat' })).toBeTruthy()
+  })
+
+  it('filling itself with nothing open, its box is asked for by no press, so it never takes the caret from where the person is; Talk asks for one', async () => {
+    h.lastRead = true
+    renderDataRouter('/projects/AGX')
+    await waitFor(() => expect(box().dataset.askedFor).toBe('false'))
+    fireEvent.click(screen.getByRole('button', { name: 'Talk about Agenthix' }))
+    expect(box().dataset.askedFor).toBe('true')
   })
 
   it('Talk again while the draft is already showing puts the caret back in its box, keeping the unsent text', () => {

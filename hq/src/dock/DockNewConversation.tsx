@@ -19,7 +19,7 @@ import { groupPlaces, memberProjects, SPACE_ROW, type PinRow, type PlaceRow } fr
  * keyed by the place so its agents are that place's; the agent in *With* stays where it is one of them. Sending goes to
  * the new conversation's address, which the shell opens in the dock.
  */
-export function DockNewConversation({ here: hereRef, agentId, task }: { here: PlaceRef; agentId: string | null; task?: TaskTarget | null }) {
+export function DockNewConversation({ here: hereRef, agentId, task, filled = false }: { here: PlaceRef; agentId: string | null; task?: TaskTarget | null; filled?: boolean }) {
   if (task) return <DockTaskConversation task={task} />
   const [selected, setSelected] = useState<PlaceRef>(hereRef)
   const [picked, setPicked] = useState<string | null>(null)
@@ -72,6 +72,7 @@ export function DockNewConversation({ here: hereRef, agentId, task }: { here: Pl
             people={people.map((p) => p.userId)}
             peopleOnly={peopleOnly}
             autoFocus
+            askedFor={!filled}
           />
           {readers.length > 0 && (
             <p data-testid="draft-readers" className="-mt-3 shrink-0 px-5 pb-3 text-micro text-text-muted">Only {listed(['you', ...readers])} can read it</p>
