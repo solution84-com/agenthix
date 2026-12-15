@@ -50,8 +50,12 @@ dependents too; any path it has not seen selects everything. *Checks* runs from 
 Both upgrade-proving checks start from the newest release tag (`git describe --tags --match 'v*' --abbrev=0`) unless
 `MIGRATION_CHECK_FROM` or `UPGRADE_TEST_FROM` says otherwise.
 
-**A CI failure is reproduced on the dev machine** with the committed runner below, `--only` the failing step: the same
-steps, a stack of their own, `--shard I/N` for one browser-test shard.
+**A new worktree has no installs**: `heavy scripts/dev/worktree-setup.sh` installs core, ui, hq, the site and the relay
+as CI does (name modules to install only those). **A changed screen's specs** run on a stack of their own, beside the
+development servers: `node scripts/regression/e2e-stack.mjs --flags shipped --out <folder> --spec <file>[:line]`
+(repeatable). **A CI failure is reproduced** the same way, or with the committed runner below, `--only` the failing step;
+`--shard I/N` runs one browser-test shard as CI does. A spec that passes in the full run but fails in its shard or alone
+depends on what an earlier spec left behind: make it set up its own data.
 
 **The full regression on the dev machine** is no longer a required step; CI's run on `main` replaces it. It remains for
 reproducing CI and for a release rehearsal: every module, every suite and every image, plus **one run of the end-to-end

@@ -13,11 +13,12 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export WASP_TELEMETRY_DISABLE=1
-# Wasp's compile type-checks the code it generates, which needs more than Node's default heap (as CI gives it).
-case " ${NODE_OPTIONS:-} " in
-  *" --max-old-space-size="*) ;;
-  *) export NODE_OPTIONS="--max-old-space-size=6144${NODE_OPTIONS:+ $NODE_OPTIONS}" ;;
-esac
+# Wasp's compile type-checks the code it generates, which needs more than Node's default heap (as CI gives it). A
+# smaller cap already set, such as a machine lock's for light commands, is raised: Node takes the last one given.
+heap="$(printf '%s\n' ${NODE_OPTIONS:-} | sed -n 's/^--max-old-space-size=//p' | tail -1)"
+if [ -z "$heap" ] || [ "$heap" -lt 6144 ]; then
+  export NODE_OPTIONS="${NODE_OPTIONS:+$NODE_OPTIONS }--max-old-space-size=6144"
+fi
 
 held="$(mktemp)"
 trap 'rm -f "$held"' EXIT
