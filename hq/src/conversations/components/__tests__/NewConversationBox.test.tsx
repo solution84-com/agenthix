@@ -162,6 +162,25 @@ describe('the message box that starts a conversation @SC-1007 @SC-1929', () => {
     link.remove()
   })
 
+  it('put there by no press, never takes the caret from what the person was on when it appeared; from nothing it does', () => {
+    const link = document.body.appendChild(document.createElement('button'))
+    link.focus()
+    const { unmount } = render(<MemoryRouter><NewConversationBox home="PERSON" basePath="/chat" placeholder="Ask your agent…" noAgentsNotice="Add an agent first" autoFocus askedFor={false} /></MemoryRouter>)
+    expect(document.activeElement).toBe(link)
+    unmount()
+    link.remove()
+    render(<MemoryRouter><NewConversationBox home="PERSON" basePath="/chat" placeholder="Ask your agent…" noAgentsNotice="Add an agent first" autoFocus askedFor={false} /></MemoryRouter>)
+    expect(document.activeElement).toBe(screen.getByPlaceholderText('Ask your agent…'))
+  })
+
+  it('asked for by a press, takes the caret from what was pressed', () => {
+    const pressed = document.body.appendChild(document.createElement('button'))
+    pressed.focus()
+    render(<MemoryRouter><NewConversationBox home="PERSON" basePath="/chat" placeholder="Ask your agent…" noAgentsNotice="Add an agent first" autoFocus /></MemoryRouter>)
+    expect(document.activeElement).toBe(screen.getByPlaceholderText('Ask your agent…'))
+    pressed.remove()
+  })
+
   it('takes the caret in an overlay opened when its agents are already known, its effects run twice as in development', () => {
     // A second open of the dock's New conversation: the agents are cached, so the box can focus at once, and the
     // overlay's own effect (which puts the caret back on closing) runs, is undone and runs again around it.

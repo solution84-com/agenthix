@@ -111,15 +111,17 @@ export function useOpenConversation(): DockValue {
     navigate(withConversation(at, conversationId), { replace: how?.replace ?? false, state: at.state })
   }, [navigate, set])
 
-  const startNew = useCallback((place: PlaceRef, agentId?: string | null, task?: TaskTarget | null) => {
+  const startDraft = useCallback((place: PlaceRef, agentId: string | null, task: TaskTarget | null, filled: boolean) => {
     const at = locationRef.current
     if (!draftRef.current) setBehind({ open: openRef.current, position: positionRef.current })
     set(null)
-    setDraft((was) => ({ place, agentId: agentId ?? null, task: task ?? null, asked: (was?.asked ?? 0) + 1 }))
+    setDraft((was) => ({ place, agentId, task, asked: (was?.asked ?? 0) + 1, filled }))
     // The draft fills the panel (mock-up 06), which opens for it; Cancel puts back the position it had.
     setPosition((p) => (p === 'collapsed' ? 'docked' : p))
     if (conversationParamOf(at.search)) navigate(withConversation(at, null), { state: at.state })
   }, [navigate, set])
+  const startNew = useCallback<DockValue['startNew']>((place, agentId, task) => startDraft(place, agentId ?? null, task ?? null, false), [startDraft])
+  const fillNew = useCallback((place: PlaceRef) => startDraft(place, null, null, true), [startDraft])
 
   const cancelDraft = useCallback(() => {
     const before = behindRef.current
@@ -143,7 +145,7 @@ export function useOpenConversation(): DockValue {
     navigate(withConversation(at, null), { replace: true, state: at.state })
   }, [navigate, set])
 
-  useFill({ open, draft, location, widthRef, passedOver, openConversation, startNew, setPosition })
+  useFill({ open, draft, location, widthRef, passedOver, openConversation, fillNew, setPosition })
 
   const dockDraft = useMemo<DockDraft | null>(
     () => (draft ? { ...draft, behind: behind?.open ?? null, cancel: cancelDraft } : null),
@@ -163,6 +165,8 @@ interface Draft {
   task: TaskTarget | null
   /** Counts each ask, so asking again while the draft shows can bring the caret back to its box. */
   asked: number
+  /** Put there by the fill, not by a press. */
+  filled: boolean
 }
 
 /** What was open when a new conversation was started, put back by Cancel. */
@@ -172,14 +176,14 @@ interface Behind {
 }
 
 /** With nothing open and no address naming one, fills the dock (spec §2) once it is known what with. */
-function useFill({ open, draft, location, widthRef, passedOver, openConversation, startNew, setPosition }: {
+function useFill({ open, draft, location, widthRef, passedOver, openConversation, fillNew, setPosition }: {
   open: OpenConversation | null
   draft: Draft | null
   location: AddressParts
   widthRef: { current: DockValue['width'] }
   passedOver: { current: Set<string> }
   openConversation: DockValue['openConversation']
-  startNew: DockValue['startNew']
+  fillNew: (place: PlaceRef) => void
   setPosition: (position: DockPosition) => void
 }) {
   const { data: user } = useAuth()
@@ -201,7 +205,7 @@ function useFill({ open, draft, location, widthRef, passedOver, openConversation
       if (at.pathname !== location.pathname || at.search !== location.search) return
     }
     if (last && !passedOver.current.has(last.conversationId)) openConversation(last.conversationId, null, { replace: true })
-    else startNew(SPACE_REF)
+    else fillNew(SPACE_REF)
     if (widthRef.current !== 'wide') setPosition('collapsed')
-  }, [empty, last, passedOver, widthRef, openConversation, startNew, setPosition, router, landed, location.pathname, location.search])
+  }, [empty, last, passedOver, widthRef, openConversation, fillNew, setPosition, router, landed, location.pathname, location.search])
 }

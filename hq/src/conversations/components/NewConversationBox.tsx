@@ -32,7 +32,7 @@ import { TrayComments } from '../../comments/components/TrayComments'
  * the start of the message picks one of its skills, sent beside the first message. It is the one box a conversation
  * is started from: the dock's, Home's, a place's Conversations and an agent's page (`onlyAgentIds`, that agent alone).
  */
-export function NewConversationBox({ home, projectId, basePath, placeholder, noAgentsNotice, autoFocus = false, agentId: given, onlyAgentIds, onAgentChange, initialText, agentInWith = false, people = [], peopleOnly = false }: {
+export function NewConversationBox({ home, projectId, basePath, placeholder, noAgentsNotice, autoFocus = false, askedFor = true, agentId: given, onlyAgentIds, onAgentChange, initialText, agentInWith = false, people = [], peopleOnly = false }: {
   home: 'PERSON' | 'PROJECT'
   projectId?: string
   /** The place whose list the new conversation opens under: `/chat` or `/projects/KEY`. */
@@ -40,6 +40,11 @@ export function NewConversationBox({ home, projectId, basePath, placeholder, noA
   placeholder: string
   noAgentsNotice: string
   autoFocus?: boolean
+  /**
+   * False where the box was put there without a press (the dock filling itself on a page's load): nothing opened it, so
+   * it takes the caret only from nothing, never from what the person has moved to meanwhile.
+   */
+  askedFor?: boolean
   /** The agent to start with, when it is one of the choices here; the person can still pick another. */
   agentId?: string
   /** Only these of the agents that may be talked to here are offered: an agent's page offers that agent alone. */
@@ -137,7 +142,7 @@ export function NewConversationBox({ home, projectId, basePath, placeholder, noA
   const reason = unread ? unread.message : !peopleOnly && choices && choices.length === 0 ? noAgentsNotice : null
   const focused = useRef(false)
   // Where the keyboard was when the box appeared: on what was pressed to open it, or on nothing.
-  const [openedFrom] = useState(() => (typeof document === 'undefined' ? null : document.activeElement))
+  const [openedFrom] = useState(() => (typeof document === 'undefined' || !askedFor ? null : document.activeElement))
   useEffect(() => {
     if (!autoFocus || focused.current || reason || (!choices && !peopleOnly)) return
     focused.current = true

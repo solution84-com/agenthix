@@ -163,7 +163,7 @@ function NewInDock({ draft }: { draft: DockDraft }) {
       <Header actions={<button type="button" onClick={draft.cancel} className={CANCEL_BUTTON}>Cancel</button>}>
         <h2 className="truncate text-body font-medium text-text-primary">New conversation</h2>
       </Header>
-      <DockNewConversation here={draft.place} agentId={draft.agentId} task={draft.task} />
+      <DockNewConversation here={draft.place} agentId={draft.agentId} task={draft.task} filled={draft.filled} />
     </div>
   )
 }
