@@ -5,13 +5,21 @@ import os from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { describe, moduleDeps, select } from '../affected.mjs'
+import { SUITE_JOBS, describe, moduleDeps, select } from '../affected.mjs'
 
 const deps = {
   console: ['core'], 'console-web': ['core', 'ui'], core: [], host: ['core'], hq: ['core', 'ui'], site: ['core'], ui: ['core'],
 }
 const run = (...paths) => select({ deps, paths })
 const NO_MODULE_JOBS = ['console', 'console-web', 'core', 'host', 'hq', 'hq-integration', 'site', 'site-integration', 'ui']
+const SUITES = Object.values(SUITE_JOBS).flat()
+// A trimmed scripts/images/parts.json: what each image is built from.
+const parts = {
+  'hq-server': { dockerfile: 'hq/docker/Dockerfile', target: 'server', inputs: ['core/', 'ui/', 'hq/', 'docs/guide/'] },
+  'site-server': { dockerfile: 'site/docker/Dockerfile', target: 'server', inputs: ['core/', 'site/'] },
+  host: { dockerfile: 'host/docker/Dockerfile', target: 'host', inputs: ['core/', 'host/'] },
+}
+const runWithParts = (...paths) => select({ deps, paths, parts })
 
 test('the dependency map is read from each package.json, never listed @SC-1260', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'affected-'))
@@ -35,7 +43,7 @@ test('the real repository: every module but core depends on core, hq and console
 
 test('a change under a module selects its jobs and its dependents, transitively @SC-1260', () => {
   const r = run('ui/src/Button.tsx')
-  assert.deepEqual(r.selected, ['secure-page', 'console-web', 'hq', 'hq-integration', 'ui'].sort((a, b) => r.selected.indexOf(a) - r.selected.indexOf(b)))
+  assert.deepEqual(r.selected, ['secure-page', 'console-web', 'hq', 'hq-integration', 'ui', 'stacks'].sort((a, b) => r.selected.indexOf(a) - r.selected.indexOf(b)))
   assert.ok(!r.jobs.site.selected && !r.jobs.host.selected && !r.jobs.core.selected)
   assert.match(r.jobs.hq.reasons[0], /ui\/src\/Button\.tsx: under ui; hq depends on ui/)
 })
@@ -51,12 +59,12 @@ test('core reaches every module, and the integration suites come with hq and sit
 
 test('a nested path (site/opencode-plugin) belongs to its module @SC-1260', () => {
   const r = run('site/opencode-plugin/index.ts')
-  assert.deepEqual(r.selected.filter(j => j !== 'secure-page'), ['site', 'site-integration'])
+  assert.deepEqual(r.selected.filter(j => j !== 'secure-page'), ['site', 'site-integration', 'stacks'])
 })
 
 test('docs/guide selects hq and console, the rest of docs selects nothing @SC-1260', () => {
   const g = run('docs/guide/images/a.png')
-  assert.deepEqual(g.selected.filter(j => j !== 'secure-page'), ['console', 'hq', 'hq-integration'])
+  assert.deepEqual(g.selected.filter(j => j !== 'secure-page'), ['console', 'hq', 'hq-integration', 'stacks'])
   const d = run('docs/architecture/x.md', 'README.md', 'hq/AGENTS.md', '.github/CONTRIBUTING.md', 'docs/work/p/plan.md')
   assert.deepEqual(d.selected, ['secure-page'])
   assert.ok(!d.everything)
@@ -89,12 +97,14 @@ test('a module path that is a bare file at the root of a module is code, not a n
 test('secure-page always runs, and --all selects everything @SC-1260', () => {
   assert.ok(run().jobs['secure-page'].selected)
   const all = select({ deps, paths: [], all: true })
-  assert.ok(all.selected.length === NO_MODULE_JOBS.length + 2)
+  assert.deepEqual(all.selected.slice(-2), ['stacks', 'images'])
+  assert.equal(all.selected.length, NO_MODULE_JOBS.length + 4)
+  assert.deepEqual(all.suites, SUITES)
 })
 
 test('the readable lines give a reason for each job, selected or not @SC-1260', () => {
   const lines = describe(run('host/src/a.ts'))
-  assert.equal(lines.length, NO_MODULE_JOBS.length + 2)
+  assert.equal(lines.length, NO_MODULE_JOBS.length + 2 + SUITES.length)
   assert.ok(lines.some(l => l.startsWith('run   host: host/src/a.ts: under host')))
   assert.ok(lines.some(l => l.startsWith('skip  hq: no changed path reaches it')))
 })
@@ -123,4 +133,64 @@ test('a workflow other than checks.yml selects the dependency rules only; checks
     assert.deepEqual(r.selected, ['secure-page', 'dependencies'], p)
   }
   assert.ok(run('.github/workflows/checks.yml').everything)
+})
+
+test('the browser tests come with hq or ui, the cross-app suite with hq, the site or core; both run as the job stacks', () => {
+  assert.deepEqual(run('hq/src/a.ts').suites, ['e2e', 'cross-app'])
+  assert.deepEqual(run('ui/src/a.tsx').suites, ['e2e', 'cross-app'])
+  assert.deepEqual(run('site/src/a.ts').suites, ['cross-app'])
+  assert.deepEqual(run('host/src/a.ts').suites, [])
+  assert.ok(!run('host/src/a.ts').selected.includes('stacks'))
+  assert.match(run('site/src/a.ts').jobs['cross-app'].reasons[0], /site is reached/)
+  // A path that may reach anything reaches both, through hq.
+  assert.deepEqual(run('scripts/regression/e2e-stack.mjs').suites, ['e2e', 'cross-app'])
+})
+
+test("a change to a module's source alone builds no image; its packaging, a manifest or a migration does", () => {
+  assert.deepEqual(runWithParts('hq/src/a.ts', 'site/src/b.ts', 'host/src/c.ts').suites, ['e2e', 'cross-app'])
+  for (const p of ['hq/docker/Dockerfile', 'host/docker/entry.sh', 'site/package-lock.json', 'core/package.json', 'hq/migrations/2026_x/migration.sql']) {
+    const r = runWithParts(p)
+    assert.ok(r.suites.includes('start-test') && r.suites.includes('install-test'), p)
+    assert.ok(r.selected.includes('images'), p)
+  }
+  assert.match(runWithParts('host/docker/entry.sh').jobs['start-test'].reasons[0], /host\/docker\/entry\.sh: how the host image is built/)
+  assert.ok(!runWithParts('docs/guide/a.md').suites.includes('start-test'))
+  assert.ok(!runWithParts('README.md').selected.includes('images'))
+})
+
+test("the images' own scripts and the parts list start every image and both installations", () => {
+  for (const p of ['scripts/images/start-test.sh', 'scripts/images/parts.json', 'scripts/install-test/run.sh', 'scripts/upgrade-test/run.sh', 'hq/e2e/install/a.spec.ts', '.dockerignore', '.nvmrc']) {
+    const r = runWithParts(p)
+    for (const s of ['start-test', 'install-test', 'upgrade-test']) assert.ok(r.suites.includes(s), `${p} ${s}`)
+  }
+})
+
+test("the upgrade test runs for hq's and the site's packaging, a migration, the host service's upgrade or its Postgres image", () => {
+  for (const p of ['hq/docker/Dockerfile', 'site/package.json', 'site/migrations/x/migration.sql', 'host/src/upgrades/a.ts', 'host/src/images/published.ts']) {
+    assert.ok(runWithParts(p).suites.includes('upgrade-test'), p)
+  }
+  assert.ok(!runWithParts('host/docker/Dockerfile').suites.includes('upgrade-test'))
+  assert.ok(!runWithParts('hq/src/a.ts').suites.includes('upgrade-test'))
+})
+
+test('the migration check runs for a migration or the check itself, and only then', () => {
+  for (const p of ['hq/migrations/x/migration.sql', 'site/migrations/x/migration.sql', 'scripts/migration-check/run.sh']) {
+    assert.deepEqual(runWithParts(p).suites.filter(s => s === 'migration-check'), ['migration-check'], p)
+  }
+  assert.ok(!runWithParts('hq/docker/Dockerfile').suites.includes('migration-check'))
+})
+
+test('every path is read even after one selects everything, so a later migration still reaches the images', () => {
+  const r = runWithParts('scripts/affected.mjs', 'site/migrations/x/migration.sql')
+  assert.ok(r.everything)
+  assert.ok(r.suites.includes('migration-check') && r.suites.includes('upgrade-test'))
+})
+
+test('a change to Checks or a workflow it calls runs every suite; another workflow runs none', () => {
+  for (const p of ['.github/workflows/checks.yml', '.github/workflows/checks-stacks.yml', '.github/workflows/checks-images.yml']) {
+    const r = runWithParts(p)
+    assert.ok(r.everything, p)
+    assert.deepEqual(r.suites, SUITES, p)
+  }
+  assert.deepEqual(runWithParts('.github/workflows/release.yml').suites, [])
 })

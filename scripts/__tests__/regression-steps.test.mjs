@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { GROUPS, baseEnv, fullSelection, planSteps, selectionFromAffected } from '../regression/steps.mjs'
 import { heldByParent, lightSlotsInUse, limiter, markNeverIndexed, writeLightAllowed, parseFreeMemory, parseSwapUsedMb, readLockHolder, releaseLock, takeLock, waitForMemory } from '../regression/machine.mjs'
-import { seededVariables } from '../regression/e2e-stack.mjs'
+import { playwrightArgs, seededVariables, specTargets } from '../regression/e2e-stack.mjs'
 import { dropStatement, stackDatabaseNames, withDatabase } from '../regression/stack.mjs'
 
 const ids = (steps, group) => steps.filter((s) => (group ? s.group === group : true)).map((s) => s.id)
@@ -262,4 +262,20 @@ test("an e2e run's databases are its own, and nothing else is ever dropped", () 
   for (const name of ['agenthix', 'agenthix_test', 'agenthix_site', 'agenthix_xabc123_test']) assert.throws(() => dropStatement(name), /refusing/)
   assert.equal(withDatabase('postgresql://u:p@localhost:5/agenthix', names.hq), 'postgresql://u:p@127.0.0.1:5/agenthix_eabc123_test')
   assert.equal(withDatabase('postgresql://u:p@localhost:5/agenthix', names.hq, 5), 'postgresql://u:p@127.0.0.1:5/agenthix_eabc123_test?connection_limit=5')
+})
+
+test("an e2e run takes one shard of the suite to Playwright, and refuses a shard that is not I/N", () => {
+  const { args } = playwrightArgs(['--project', 'chromium'], { json: '/r.json', output: '/out', workers: 2, shard: '3/4' })
+  assert.deepEqual(args.slice(-2), ['--workers=2', '--shard=3/4'])
+  assert.ok(!playwrightArgs([], { json: '/r.json', output: '/out' }).args.some((a) => a.startsWith('--shard')))
+  for (const bad of ['0/4', '4', '1/x', '1/4;rm']) assert.throws(() => playwrightArgs([], { json: '/r.json', output: '/out', shard: bad }), /--shard/)
+})
+
+test('an e2e run takes the spec files it is given, under hq/e2e, and refuses anything else', () => {
+  assert.deepEqual(specTargets(['--flags', 'all', '--spec', 'panelSlot.spec.ts', '--spec', 'e2e/listPanels.spec.ts:158']),
+    ['e2e/panelSlot.spec.ts', 'e2e/listPanels.spec.ts:158'])
+  assert.deepEqual(specTargets(['--flags', 'all']), [])
+  for (const bad of ['../x.spec.ts', 'a.ts', '/abs.spec.ts', 'x.spec.ts;rm', '--grep']) {
+    assert.throws(() => specTargets(['--spec', bad]), /--spec/, bad)
+  }
 })

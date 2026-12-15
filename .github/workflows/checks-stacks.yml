@@ -1,0 +1,251 @@
+name: Checks (stacks)
+
+# Called by Checks (checks.yml) when a change reaches hq's screens or what hq and a site say to each other
+# (scripts/affected.mjs): hq's browser tests, split over four runners, and the cross-app suite, each on a stack of its
+# own (hq from its build, a site paired with it and hq's relay, on one Postgres service). hq is compiled once, here,
+# and handed to every stack as an artifact. With every flag on (a push to main) each suite runs a second time with
+# TEST_ALL_FEATURES=1. Checks sees this workflow as one job, "stacks".
+on:
+  workflow_call:
+    inputs:
+      e2e:
+        description: "hq's browser tests"
+        required: true
+        type: boolean
+      cross-app:
+        description: 'The cross-app suite'
+        required: true
+        type: boolean
+      all-flags:
+        description: 'Each suite a second time with every flag on'
+        required: true
+        type: boolean
+
+permissions: {}
+
+env:
+  WASP_TELEMETRY_DISABLE: '1'
+
+jobs:
+  build:
+    # What `wasp compile` makes lives in hq/.wasp and in hq/node_modules (the generated packages are npm workspaces
+    # whose dependencies hq's lockfile pins), so both go in the artifact, as a tar that keeps their symbolic links.
+    name: "hq: built once for the stacks"
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            core/package-lock.json
+            ui/package-lock.json
+            hq/package-lock.json
+      - name: Install
+        run: |
+          (cd core && npm ci --no-audit --no-fund && npm run build)
+          (cd ui && npm ci --no-audit --no-fund)
+          (cd hq && npm ci --no-audit --no-fund)
+      - name: Link hq's React into ui
+        run: |
+          # As in Checks: ui's peers are hq's own copies, linked in after hq's install.
+          mkdir -p ui/node_modules/@types
+          for p in react react-dom lucide-react; do rm -rf "ui/node_modules/$p"; ln -sfn "../../hq/node_modules/$p" "ui/node_modules/$p"; done
+          for p in react react-dom; do rm -rf "ui/node_modules/@types/$p"; ln -sfn "../../../hq/node_modules/@types/$p" "ui/node_modules/@types/$p"; done
+          test -e ui/node_modules/@types/react/index.d.ts
+      - name: Install the Wasp dependencies and compile
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
+        run: hq/scripts/install.sh
+      - name: The lockfiles are as committed
+        run: scripts/deps/held.sh
+      - name: Bundle the server and build the platform guide
+        # As scripts/regression/hq-built.mjs --build does after the compile, and the regression's platform-guide step.
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
+        run: |
+          (cd hq/.wasp/out/server && npm run bundle)
+          (cd hq && node scripts/guide/build-platform-guide.mjs)
+      - name: Pack
+        run: |
+          tar -cf - hq/node_modules hq/.wasp hq/assets/platform-guide | zstd -T0 -3 -q -o "$RUNNER_TEMP/hq-built.tar.zst"
+          ls -l "$RUNNER_TEMP/hq-built.tar.zst"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: hq-built
+          path: ${{ runner.temp }}/hq-built.tar.zst
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
+
+  e2e:
+    name: "hq: browser tests, ${{ matrix.flags == 'all' && 'every flag on' || 'shipped flags' }} (${{ matrix.shard }}/4)"
+    needs: build
+    if: inputs.e2e
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        flags: ${{ fromJSON(inputs.all-flags && '["shipped","all"]' || '["shipped"]') }}
+        shard: [1, 2, 3, 4]
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: postgres:16-alpine@sha256:f377d590e5474681d4d7838635031a2b50647923b7abfa803ce9b5ff35d5c663
+        env:
+          POSTGRES_USER: agenthix
+          POSTGRES_PASSWORD: agenthix
+          POSTGRES_DB: agenthix
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U agenthix"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # The stack makes its own two databases on this server, named for the run, and drops them after it.
+      DATABASE_URL: postgresql://agenthix:agenthix@localhost:5432/agenthix
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            core/package-lock.json
+            ui/package-lock.json
+            site/package-lock.json
+            relay/package-lock.json
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: hq-built
+          path: ${{ runner.temp }}
+      - name: Install, and hq from its build
+        run: |
+          (cd core && npm ci --no-audit --no-fund && npm run build)
+          (cd ui && npm ci --no-audit --no-fund)
+          (cd site && npm ci --no-audit --no-fund && npx prisma generate)
+          (cd relay && npm ci --no-audit --no-fund && npm run build)
+          zstd -d -q -c "$RUNNER_TEMP/hq-built.tar.zst" | tar -xf -
+          mkdir -p ui/node_modules/@types
+          for p in react react-dom lucide-react; do rm -rf "ui/node_modules/$p"; ln -sfn "../../hq/node_modules/$p" "ui/node_modules/$p"; done
+          for p in react react-dom; do rm -rf "ui/node_modules/@types/$p"; ln -sfn "../../../hq/node_modules/@types/$p" "ui/node_modules/@types/$p"; done
+          test -e ui/node_modules/@types/react/index.d.ts
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ripgrep   # the knowledge search and the platform guide run it
+          (cd hq && npx playwright install --with-deps chromium)
+      - name: The lockfiles are as committed
+        run: scripts/deps/held.sh
+      - name: Browser tests on a stack of their own
+        env:
+          FLAGS: ${{ matrix.flags }}
+          SHARD: ${{ matrix.shard }}/4
+        run: |
+          # A key only for this run, which hq and the site use to encrypt stored secrets.
+          SECRETS_MASTER_KEY="$(openssl rand -base64 32)"
+          export SECRETS_MASTER_KEY
+          node scripts/regression/e2e-stack.mjs --flags "$FLAGS" --shard "$SHARD" --out "$RUNNER_TEMP/e2e"
+      - name: Show the counts and the failures
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/e2e/result.json" ]; then
+            { echo '```'; node -e 'const r = require(process.argv[1]); console.log(JSON.stringify({ counts: r.counts, failures: r.failures, reruns: r.reruns, error: r.error }, null, 2))' "$RUNNER_TEMP/e2e/result.json"; echo '```'; } | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+          # The failures as Playwright reported them, on the job's own log.
+          if [ -f "$RUNNER_TEMP/e2e/playwright.log" ]; then sed -n '/^  [0-9]*) /,$p' "$RUNNER_TEMP/e2e/playwright.log" | head -300; fi
+      - name: Keep the logs and traces of a failed run
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-${{ matrix.flags }}-${{ matrix.shard }}-logs
+          path: ${{ runner.temp }}/e2e
+          if-no-files-found: ignore
+          retention-days: 7
+
+  cross-app:
+    name: "Cross-app suite, ${{ matrix.flags == 'all' && 'every flag on' || 'shipped flags' }}"
+    needs: build
+    if: inputs.cross-app
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        flags: ${{ fromJSON(inputs.all-flags && '["shipped","all"]' || '["shipped"]') }}
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: postgres:16-alpine@sha256:f377d590e5474681d4d7838635031a2b50647923b7abfa803ce9b5ff35d5c663
+        env:
+          POSTGRES_USER: agenthix
+          POSTGRES_PASSWORD: agenthix
+          POSTGRES_DB: agenthix
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U agenthix"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # The harness reads the server from here (tests/cross-app/harness/env.ts), not from DATABASE_URL, and makes the
+      # run's two databases on it.
+      TEST_DB_SERVER_URL: postgresql://agenthix:agenthix@localhost:5432/agenthix
+      # hq and the relay come built, from the artifact.
+      CROSSAPP_PREBUILT: '1'
+      # The site runs each agent in a container, as a development site's .env.server sets it (site/.env.server.example),
+      # which the suite expects; a runner has Docker but no agent image, so a launch ends at its container, as the
+      # suite allows.
+      AGENT_CONTAINER_ISOLATION: 'true'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            core/package-lock.json
+            ui/package-lock.json
+            site/package-lock.json
+            relay/package-lock.json
+            tests/cross-app/package-lock.json
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: hq-built
+          path: ${{ runner.temp }}
+      - name: Install, and hq from its build
+        run: |
+          (cd core && npm ci --no-audit --no-fund && npm run build)
+          (cd ui && npm ci --no-audit --no-fund)
+          (cd site && npm ci --no-audit --no-fund && npx prisma generate)
+          (cd relay && npm ci --no-audit --no-fund && npm run build)
+          (cd tests/cross-app && npm ci --no-audit --no-fund)
+          zstd -d -q -c "$RUNNER_TEMP/hq-built.tar.zst" | tar -xf -
+          mkdir -p ui/node_modules/@types
+          for p in react react-dom lucide-react; do rm -rf "ui/node_modules/$p"; ln -sfn "../../hq/node_modules/$p" "ui/node_modules/$p"; done
+          for p in react react-dom; do rm -rf "ui/node_modules/@types/$p"; ln -sfn "../../../hq/node_modules/@types/$p" "ui/node_modules/@types/$p"; done
+          test -e ui/node_modules/@types/react/index.d.ts
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ripgrep   # the knowledge search runs it
+      - name: The lockfiles are as committed
+        run: scripts/deps/held.sh
+      - name: The harness's own typecheck and tests
+        if: matrix.flags == 'shipped'
+        working-directory: tests/cross-app
+        run: npm run typecheck && npm run test:unit
+      - name: Cross-app suite
+        working-directory: tests/cross-app
+        env:
+          TEST_ALL_FEATURES: ${{ matrix.flags == 'all' && '1' || '' }}
+        run: |
+          SECRETS_MASTER_KEY="$(openssl rand -base64 32)"
+          export SECRETS_MASTER_KEY
+          npx vitest run

@@ -29,7 +29,7 @@ A unit that changes what people see closes with a walkthrough the maintainers' a
 screenshots. The owner reviews the screenshots as the evidence that the work was walked, and spot-checks the running
 installation, instead of walking all of it themselves.
 
-- **On the final build.** It runs after the last fix and the full regression, on a test installation of the branch's
+- **On the final build.** It runs after the last fix, once the pull request's checks pass, on a test installation of the branch's
   final images (`scripts/install-test/run.sh` with `INSTALL_TEST_KEEP=1`), never on development servers or on images
   older than the last commit that changes a screen. A fix made after the walk sends the steps it touches back through
   the walk.
@@ -66,13 +66,13 @@ installation, instead of walking all of it themselves.
 - **Never merge to `main` or push without the owner's explicit approval**, each time.
 - **A unit lands through its own pull request, and nothing reaches `main` before *All checks passed* passes on it.**
   The unit's branch is never merged locally; the pull request is the merge:
-  1. Close the unit on its branch: the close-out, the regroup, the full regression.
+  1. Close the unit on its branch: the close-out and the regroup.
   2. If `main` has moved, rebase the branch onto it (`git fetch`, then `git rebase origin/main`) and rerun the tests
      for what the new commits touch.
   3. Push the branch and open a **draft** pull request into `main` (`gh pr create --draft`). Its title and
-     description are public: follow `writing-in-public`. **A draft runs no checks**: a push is already checked
-     locally, so the full CI is not spent on work still moving. Mark it **Ready for review** (`gh pr ready <n>`) when
-     the branch is final; that starts the checks, and so does every push after it. A pull request's checks run on the
+     description are public: follow `writing-in-public`. **A draft runs no checks**: mark it **Ready for review**
+     (`gh pr ready <n>`) as soon as the files' own tests and the typecheck pass on the dev machine, and let CI run the
+     rest (the `testing-a-change` skill); every push after that runs them again. Ready for review is not a merge. A pull request's checks run on the
      branch merged into the current `main`, so they prove the merge itself; the ruleset refuses the merge while the
      branch is behind `main`. GitHub shows a draft's skipped required check as passed: merge only once the run that
      marking it ready started has passed.
@@ -103,7 +103,7 @@ work: three agents reading code need a sentence, six building in their own workt
    test databases, Docker, an external service's rate limit or budget, the same files.
 2. **What runs one at a time?** For example, a machine-wide lock around heavy commands; suites that need fixed ports
    run once, by the lead, after the work is combined. Agents run the tests for what they changed and the typecheck of
-   the modules they touched; the unit's regression runs once, when the unit closes.
+   the modules they touched; CI runs the rest on each pull request.
 3. **How is it watched?** Free memory, load and swap, or an external service's errors and spend, each with a threshold
    that raises an alert, and an alert when it recovers.
 4. **What happens at a limit?** Decided in advance: which agents pause first, and what is reduced before anything is

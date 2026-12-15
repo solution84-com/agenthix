@@ -3,7 +3,11 @@
 // suite, reruns each failed test alone once, then stops the stack and drops its databases, so nothing is left with
 // every flag on and two runs can overlap.
 //
-//   node scripts/regression/e2e-stack.mjs --flags shipped|all --out <folder> [--workers N]
+//   node scripts/regression/e2e-stack.mjs --flags shipped|all --out <folder> [--workers N] [--shard I/N] [--spec <file>[:line]]…
+//
+// --shard runs the I-th of N parts of the suite (Playwright's own split), as CI runs it over N machines, each with its
+// own stack; the reruns of failures are the shard's own. --spec (repeatable) runs only those files of hq/e2e, so work
+// on one screen runs its specs on a stack of its own, beside the development servers.
 //
 // Writes <folder>/result.json: { counts, failures, reruns, seeded } (counts and failures as results.mjs reads them),
 // the Playwright report, every log and the stack's own logs. Exits 0 only when every test passed.
@@ -53,9 +57,11 @@ async function seed(stack, flags, env, out) {
   return vars
 }
 
-function playwrightArgs(targets, { json, output, workers }) {
+export function playwrightArgs(targets, { json, output, workers, shard }) {
+  if (shard && !/^[1-9]\d*\/[1-9]\d*$/.test(shard)) throw new Error(`--shard is I/N, such as 1/4 (got "${shard}")`)
   return {
-    args: ['playwright', 'test', ...targets, '--reporter=list,json', `--output=${output}`, ...(workers ? [`--workers=${workers}`] : [])],
+    args: ['playwright', 'test', ...targets, '--reporter=list,json', `--output=${output}`, ...(workers ? [`--workers=${workers}`] : []),
+      ...(shard ? [`--shard=${shard}`] : [])],
     jsonEnv: { PLAYWRIGHT_JSON_OUTPUT_NAME: json },
   }
 }
@@ -68,12 +74,26 @@ const readReport = (path) => {
   }
 }
 
+/** The spec files `--spec` names, as paths from hq: a file of hq/e2e, optionally with a line. */
+export function specTargets(argv) {
+  const targets = []
+  argv.forEach((arg, i) => {
+    if (arg !== '--spec') return
+    const given = String(argv[i + 1] ?? '').replace(/^e2e\//, '')
+    if (!/^[\w-]+(\/[\w-]+)*\.spec\.ts(:\d+)?$/.test(given)) throw new Error(`--spec is a spec file of hq/e2e, such as panelSlot.spec.ts:156 (got "${argv[i + 1]}")`)
+    targets.push(`e2e/${given}`)
+  })
+  return targets
+}
+
 async function main(argv) {
   const opt = (name, fallback) => { const i = argv.indexOf(name); return i >= 0 ? argv[i + 1] : fallback }
   const flags = opt('--flags', 'shipped')
   if (!['shipped', 'all'].includes(flags)) throw new Error('--flags is shipped or all')
   const out = resolve(opt('--out', join(ROOT, 'e2e-run')))
   const workers = opt('--workers', process.env.E2E_WORKERS)
+  const shard = opt('--shard')
+  const specs = specTargets(argv)
   rmSync(out, { recursive: true, force: true })
   mkdirSync(out, { recursive: true })
 
@@ -103,7 +123,7 @@ async function main(argv) {
       EXPERIMENTAL_FAILURES_DIR: join(out, 'experimental-failures'),
     }
     const json = join(out, 'report.json')
-    const main = playwrightArgs(['--project', 'chromium', '--project', 'not-secure'], { json, output: join(out, 'test-results'), workers })
+    const main = playwrightArgs([...specs, '--project', 'chromium', '--project', 'not-secure'], { json, output: join(out, 'test-results'), workers, shard })
     const suite = await run('npx', main.args, { cwd: HQ, env: { ...suiteEnv, ...main.jsonEnv }, log: join(out, 'playwright.log') })
     const report = readReport(json)
     result.counts = report && { passed: report.passed, failed: report.failed, skipped: report.skipped, flaky: report.flaky }
