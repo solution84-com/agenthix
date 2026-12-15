@@ -23,9 +23,9 @@ describe('making a new task', () => {
 
   it('applies the epic through the plan after making the task', async () => {
     const a = actions()
-    const made = await createNewTask('p1', { ...emptyNewTask({ epicId: 'e1' }), title: 'x' }, null, a, freshProgress())
+    const made = await createNewTask('p1', { ...emptyNewTask({ parentId: 'e1' }), title: 'x' }, null, a, freshProgress())
     expect(made).toEqual({ id: 't1', number: 7 })
-    expect(a.updateTaskPlan).toHaveBeenCalledWith({ taskId: 't1', epicId: 'e1' })
+    expect(a.updateTaskPlan).toHaveBeenCalledWith({ taskId: 't1', parentId: 'e1' })
     expect(a.setTaskSchedule).not.toHaveBeenCalled()
   })
 
@@ -54,7 +54,7 @@ describe('making a new task', () => {
   it('carries on after a failure without making the task twice', async () => {
     const upload = vi.fn().mockRejectedValueOnce(new Error('Too big. Nothing was changed.')).mockResolvedValue({})
     const a = actions({ uploadFile: upload })
-    const v = { ...emptyNewTask({ epicId: 'e1' }), title: 'x', files: [new File(['a'], 'a.png')] }
+    const v = { ...emptyNewTask({ parentId: 'e1' }), title: 'x', files: [new File(['a'], 'a.png')] }
     const progress = freshProgress()
     await expect(createNewTask('p1', v, null, a, progress)).rejects.toThrow('Too big')
     await createNewTask('p1', v, null, a, progress)

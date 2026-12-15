@@ -1,12 +1,12 @@
 import { describe, it, expect } from 'vitest'
 import {
   CLIENT_PROTOCOL_HANDSHAKE_FIELD, CLIENT_PROTOCOL_REFUSED, CLIENT_PROTOCOL_VERSION, CLIENT_PROTOCOL_VERSION_HEADER,
-  decideClientProtocol, projectRoleForClient, taskTypeKindForClient,
+  decideClientProtocol,
 } from '../index.js'
 
 describe('the client protocol @SC-1130', () => {
-  it('is 1.12, with its own header and handshake field @SC-2021 @SC-2223 @SC-2313', () => {
-    expect(CLIENT_PROTOCOL_VERSION).toBe('1.12')
+  it('is 2.0, with its own header and handshake field @SC-2021 @SC-2223 @SC-2313', () => {
+    expect(CLIENT_PROTOCOL_VERSION).toBe('2.0')
     expect(CLIENT_PROTOCOL_VERSION_HEADER).toBe('X-Client-Protocol-Version')
     expect(CLIENT_PROTOCOL_HANDSHAKE_FIELD).toBe('clientProtocolVersion')
     expect(CLIENT_PROTOCOL_REFUSED).toBe('client_protocol_refused')
@@ -20,10 +20,20 @@ describe('the client protocol @SC-1130', () => {
     // hq, the app
     ['1.0', '1.0'],
     ['1.0', '1.9'],
-    ['2.3', '1.0'],
-    ['2.0', '3.4'],
-  ])('hq on %s serves an app on %s: the same major or one apart', (own, presented) => {
+    ['2.3', '2.0'],
+    ['2.0', '2.4'],
+  ])('hq on %s serves an app on %s: the same major', (own, presented) => {
     expect(decideClientProtocol(presented, own)).toEqual({ ok: true, clientVersion: presented })
+  })
+
+  it('refuses an app on 1.x, telling it to update', () => {
+    expect(decideClientProtocol('1.12')).toEqual({
+      ok: false,
+      refusal: {
+        error: 'This app speaks protocol 1.12 and HQ speaks 2.0, too far apart to work together: upgrade this app.',
+        reason: 'too_far_apart', hqVersion: '2.0', clientVersion: '1.12', upgrade: 'client',
+      },
+    })
   })
 
   it('refuses an app two majors behind, naming the app as the side to update', () => {
@@ -50,25 +60,9 @@ describe('the client protocol @SC-1130', () => {
     expect(decideClientProtocol(presented)).toEqual({
       ok: false,
       refusal: {
-        error: `This app stated the protocol version ${JSON.stringify(presented)}, which is not one; HQ speaks 1.12.`,
-        reason: 'malformed', hqVersion: '1.12', clientVersion: presented, upgrade: 'client',
+        error: `This app stated the protocol version ${JSON.stringify(presented)}, which is not one; HQ speaks 2.0.`,
+        reason: 'malformed', hqVersion: '2.0', clientVersion: presented, upgrade: 'client',
       },
     })
-  })
-})
-
-describe('what 1.12 adds, to a client before it', () => {
-  it('sends a Planner as a Viewer, the role below it, never as a Member', () => {
-    expect(projectRoleForClient('PLANNER', '1.11')).toBe('VIEWER')
-    expect(projectRoleForClient('PLANNER', 'unreadable')).toBe('VIEWER')
-    for (const version of ['1.12', '2.0', null]) expect(projectRoleForClient('PLANNER', version)).toBe('PLANNER')
-    for (const role of ['ADMIN', 'MEMBER', 'VIEWER'] as const) expect(projectRoleForClient(role, '1.11')).toBe(role)
-  })
-
-  it('sends an Initiative as a type of the project\'s own', () => {
-    expect(taskTypeKindForClient('INITIATIVE', '1.11')).toBe('CUSTOM')
-    expect(taskTypeKindForClient('INITIATIVE', '1.12')).toBe('INITIATIVE')
-    expect(taskTypeKindForClient('INITIATIVE', null)).toBe('INITIATIVE')
-    for (const kind of ['TASK', 'EPIC', 'CUSTOM'] as const) expect(taskTypeKindForClient(kind, '1.11')).toBe(kind)
   })
 })

@@ -125,7 +125,7 @@ describe('a task someone who can\'t see the work reworded waits for a member to 
     const taskKey = `FERN-${t.number}`
     expect(await getTaskByKey({ taskKey }, as(other))).toMatchObject({ runState: 'RUN_BLOCKED', runStateReason: 'Waiting for you: Leader changed what it says', reworded: { byName: 'Leader' } })
     const theirs = await getTaskByKey({ taskKey }, as(planner))
-    expect(theirs).toMatchObject({ runState: 'RUN_NONE', runStateReason: null })
+    expect(theirs).toMatchObject({ runState: null, executionState: null, runStateReason: null })
     expect(theirs).not.toHaveProperty('reworded')
     // The stored notification names nobody (adr-0100).
     const told = await prisma.notification.findMany({ where: { type: 'task_waiting' } })
@@ -192,11 +192,35 @@ describe('what lets it go on @AS5', () => {
     expect(await row(t.id)).toMatchObject({ ...read, runStartedBy: 'person', runOnBehalfOfUserId: other.id })
   })
 
-  it('a member editing the words', async () => {
+  it('a member editing the words, from a page that showed them the change', async () => {
     const t = await held()
-    await updateTask({ taskId: t.id, title: 'Draft the page, properly' }, as(other))
+    await updateTask({ taskId: t.id, title: 'Draft the page, properly', rewordedAt: (await row(t.id)).rewordedAt!.toISOString() } as never, as(other))
     await vi.waitFor(() => expect(ran()).toEqual([t.id]))
     expect(await row(t.id)).toMatchObject(read)
+  })
+
+  it("not an edit from a page opened before the change, nor one that names none: it is saved, and the start stays held", async () => {
+    const t = await held()
+    const seen = (await row(t.id)).rewordedAt!.toISOString()
+    await updateTask({ taskId: t.id, title: 'From an old page' }, as(other))
+    expect(await row(t.id)).toMatchObject({ ...HELD, title: 'From an old page', rewordedById: planner.id })
+    await updateTask({ taskId: t.id, description: 'Changed again' }, as(planner))
+    await updateTask({ taskId: t.id, title: 'From a page a change behind', rewordedAt: seen } as never, as(other))
+    expect(await row(t.id)).toMatchObject({ ...HELD, title: 'From a page a change behind', description: 'Changed again', rewordedById: planner.id })
+    expect(ran()).toEqual([])
+  })
+
+  it("a member's own connection says what it read the same way, as get_task_details gives it, and a Planner is told nothing of it", async () => {
+    const t = await held()
+    const mine = connectionCaller({ userId: other.id, role: 'MEMBER' })
+    const details = await callOperation('get_task_details', mine, { taskId: t.id }) as { unreadWords: { changedBy: string; rewordedAt: string; note: string } }
+    expect(details.unreadWords).toMatchObject({ changedBy: 'Leader', note: expect.stringContaining('no Member or Admin has read it since') })
+    expect(await callOperation('get_task_details', connectionCaller({ userId: planner.id, role: 'MEMBER' }), { taskId: t.id })).not.toHaveProperty('unreadWords')
+    await callOperation('update_task', mine, { taskId: t.id, description: 'Without reading' })
+    expect(await row(t.id)).toMatchObject(HELD)
+    await callOperation('update_task', mine, { taskId: t.id, description: 'Having read it', rewordedAt: details.unreadWords.rewordedAt })
+    await vi.waitFor(() => expect(ran()).toEqual([t.id]))
+    expect(await callOperation('get_task_details', mine, { taskId: t.id })).not.toHaveProperty('unreadWords')
   })
 
   it('a member setting its time, and a later rewording holds that one again', async () => {

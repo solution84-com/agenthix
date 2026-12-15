@@ -29,7 +29,8 @@ export type TaskComment = {
 // ── Hook ───────────────────────────────────────────────────────────────────
 
 /** `seesWork`: whether the reader reads its project's work; for anyone else its session and runs are not asked for. */
-export function useTaskDetail(taskId: string | undefined, seesWork = true) {
+/** `shown`: the task as its page read it, with who changed its words and when, if no member has read that yet. */
+export function useTaskDetail(taskId: string | undefined, seesWork = true, shown?: { title: string; description: string | null; reworded?: { at: string } | null }) {
   const navigate = useNavigate()
 
   const { data: task, isLoading: taskLoading, refetch: refetchTask } =
@@ -96,6 +97,12 @@ export function useTaskDetail(taskId: string | undefined, seesWork = true) {
   }, [])
 
   useSocketListener('taskCommentAdded', handleTaskCommentAdded)
+  // Changed, removed or resolved: what arrived live may be out of date, so all of them are read again.
+  useSocketListener('taskCommentChanged', useCallback((data: { taskId: string }) => {
+    if (data.taskId !== task?.id) return
+    setLiveComments([])
+    void refetchComments()
+  }, [task?.id, refetchComments]))
 
   // Refetch task + session when a run completes (state may have changed: RUNNING → DONE, etc.)
   useSocketListener('agentRunStatus', useCallback((data: { status: string }) => {
@@ -120,9 +127,12 @@ export function useTaskDetail(taskId: string | undefined, seesWork = true) {
   const handleAgentChange = (agentId: string | null) =>
     void patch({ assignedAgentId: agentId || null })
 
-  const handleSaveTitle = async (v: string) => patch({ title: v })
+  // Names the change to its words the page shows, so saving counts as having read it. Where the two reads of the task
+  // differ, the page is between two versions and names none.
+  const rewordedAt = shown?.reworded && shown.title === task?.title && shown.description === task?.description ? shown.reworded.at : undefined
+  const handleSaveTitle = async (v: string) => patch({ title: v, rewordedAt })
 
-  const handleSaveDescription = async (v: string) => patch({ description: v })
+  const handleSaveDescription = async (v: string) => patch({ description: v, rewordedAt })
 
   const handleStartTask = async () => {
     if (!task) return

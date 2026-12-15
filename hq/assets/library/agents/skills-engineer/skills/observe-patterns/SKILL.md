@@ -18,7 +18,7 @@ Use `list_tasks` filtered to recently completed work (last 14–30 days). Aim fo
 
 ## Step 2: Identify Repeated Sequences
 
-Read through task descriptions, comments, and any attached plans. Flag tasks where:
+Read through task descriptions, results, comments, and any attached plans. Flag tasks where:
 - An agent described following a specific series of steps
 - The same series appears in more than one task
 - The series has a clear start condition and a clear end state

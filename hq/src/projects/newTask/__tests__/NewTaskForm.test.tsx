@@ -29,7 +29,7 @@ const types = [
 
 function setup(over: Partial<NewTaskFormProps> = {}) {
   const props: NewTaskFormProps = {
-    defaults: {}, types, agents: [{ id: 'a1', name: 'Dana' }], epics: [{ id: 'e1', number: 3, title: 'Checkout' }],
+    defaults: {}, types, agents: [{ id: 'a1', name: 'Dana' }], parents: [{ id: 'e1', number: 3, title: 'Checkout' }],
     sprints: [{ id: 's1', name: 'Sprint 1 (current)' }, { id: 's2', name: 'Sprint 2' }],
     fields: [{ id: 'f1', projectId: 'p', name: 'Severity', order: 0, archivedAt: null, options: [{ id: 'o1', fieldId: 'f1', name: 'Major', order: 0 }] }] as unknown as NewTaskFormProps['fields'],
     renderModel: () => <div>model picker</div>, renderWorkspace: () => <div>workspace field</div>, personName: 'sam',
@@ -46,7 +46,7 @@ const status = () => details().getByLabelText('Status') as HTMLSelectElement
 const statusNow = () => status().selectedOptions[0].textContent
 
 describe('the new task page', () => {
-  it('has Type, Status, Sprint (None) and Epic under Plan, and a Fields group with the project’s fields, each —', () => {
+  it('has Type, Status, Sprint (None) and Parent under Plan, and a Fields group with the project’s fields, each —', () => {
     const props = setup()
     const plan = within(screen.getByRole('region', { name: 'Plan' }))
     expect((plan.getByLabelText('Sprint') as HTMLSelectElement).value).toBe('')
@@ -59,13 +59,6 @@ describe('the new task page', () => {
     type_('Title', 'Fix the footer')
     fireEvent.submit(screen.getByRole('textbox', { name: 'Title' }).closest('form')!)
     expect(props.onCreate).toHaveBeenCalledWith(expect.objectContaining({ sprintId: 's2', fields: { f1: 'o1' } }))
-  })
-
-  it('leaves the sprint off an epic', () => {
-    setup()
-    type_('Sprint', 's1')
-    type_('Type', 'epic')
-    expect(details().queryByLabelText('Sprint')).toBeNull()
   })
 
   it('picks Task first, and starts in its type’s Backlog column', () => {
@@ -98,23 +91,19 @@ describe('the new task page', () => {
     expect(statusNow()).toBe('Fixing')
   })
 
-  it('keeps the agent on an epic, to manage it, and leaves out what an epic never has (D12)', () => {
+  it('offers an epic what it offers any task', () => {
     setup()
     fireEvent.click(details().getByRole('button', { name: 'Agent: No agent' }))
     fireEvent.click(screen.getByRole('menuitemradio', { name: /Dana/ }))
-    expect(screen.getByText('model picker')).toBeTruthy()
-    expect(details().getByLabelText('Starts')).toBeTruthy()
     type_('Type', 'epic')
-    expect(screen.queryByText('model picker')).toBeNull()
-    expect(details().queryByLabelText('Starts')).toBeNull()
-    expect(details().queryByLabelText('Epic')).toBeNull()
-    expect(details().queryByText('workspace field')).toBeNull()
-    expect(details().getByText('Dana')).toBeTruthy()
+    expect(screen.getByText('model picker')).toBeTruthy()
+    for (const label of ['Sprint', 'Starts', 'Parent']) expect(details().getByLabelText(label)).toBeTruthy()
+    expect(details().getByText('workspace field')).toBeTruthy()
   })
 
-  it('fills the epic from the address, and says who it is for', () => {
-    setup({ defaults: { epicId: 'e1' } })
-    expect((details().getByLabelText('Epic') as HTMLSelectElement).value).toBe('e1')
+  it('fills the parent from the address, and says who it is for', () => {
+    setup({ defaults: { parentId: 'e1' } })
+    expect((details().getByLabelText('Parent') as HTMLSelectElement).value).toBe('e1')
     expect(details().getByText('sam (you)')).toBeTruthy()
   })
 

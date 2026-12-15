@@ -8,6 +8,9 @@
  *
  * Someone who has left the organisation is never written in through a team:
  * leaving ends every membership (adr-0100), and a team cannot give it back.
+ *
+ * A project's people change one at a time (`lockPeopleOf`): each change reads what the one before it left, so neither of
+ * two made at once is lost.
  */
 import type { Prisma } from '@prisma/client'
 import { ownRoleOf, personRow, type ProjectRole } from './teamRoles'
@@ -16,6 +19,14 @@ export type Tx = Prisma.TransactionClient
 
 export type PersonChange = { userId: string; before: ProjectRole | null; after: ProjectRole | null }
 export type AgentChange = { agentId: string; before: boolean; after: boolean }
+
+/**
+ * Holds these projects' people for the rest of the transaction, in one order, so two changes never wait on each other.
+ * The row's key is left free: a task or a comment is added there meanwhile.
+ */
+export async function lockPeopleOf(tx: Pick<Tx, '$queryRaw'>, projectIds: readonly string[]): Promise<void> {
+  for (const id of [...new Set(projectIds)].sort()) await tx.$queryRaw`SELECT id FROM "Project" WHERE id = ${id} FOR NO KEY UPDATE`
+}
 
 /** The roles of the project's teams this person is in; none for someone who has left. */
 async function teamRolesOf(tx: Tx, projectId: string, userId: string): Promise<ProjectRole[]> {
@@ -34,6 +45,7 @@ async function teamRolesOf(tx: Tx, projectId: string, userId: string): Promise<P
  * in their own right, or null to stop being one; left out, it stays as it is.
  */
 export async function writePerson(tx: Tx, projectId: string, userId: string, own?: ProjectRole | null): Promise<PersonChange> {
+  await lockPeopleOf(tx, [projectId])
   const key = { projectId_userId: { projectId, userId } }
   const row = await tx.projectMember.findUnique({ where: key, select: { role: true, direct: true, ownRole: true } })
   const ownRole = own === undefined ? ownRoleOf(row) : own

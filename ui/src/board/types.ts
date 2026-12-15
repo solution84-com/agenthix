@@ -14,10 +14,11 @@ export interface ViewCardData {
   priority: string
   type: { id: string; name: string; icon: string; kind: string } | null
   state: TaskState
-  executionState: ExecutionState
+  /** Null to someone who doesn't see the project's work. */
+  executionState: ExecutionState | null
   agent: { id: string; name: string; avatarUrl?: string | null } | null
-  /** An epic's progress: how many of its tasks are done. */
-  epicProgress?: { done: number; total: number } | null
+  /** Where it has subtasks: how many of them are done. */
+  progress?: { done: number; total: number } | null
 }
 
 /** One column of a board: `key` is what a drop names (a type's column id, a state, an execution state, an option). */

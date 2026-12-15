@@ -16,7 +16,6 @@ import { callerQueuer } from './runOnBehalfOf'
 import { startGate } from './startGate'
 import { startByTool, startedInPerson } from './startByTool'
 import { OWN_TASK } from './runTaskWords'
-import { EPIC_NOT_RUN } from '../../projects/epicRules'
 
 export { OWN_TASK }
 
@@ -33,7 +32,6 @@ export async function runTaskOp(ctx: CallerContext, args: { taskId: string }) {
   if (!task) {
     throw new ControlPlaneError('not_found', `Task ${args.taskId} not found`)
   }
-  if (task.type?.kind === 'EPIC') throw new ControlPlaneError('invalid', EPIC_NOT_RUN)
   if (task.archived) {
     throw new ControlPlaneError('invalid', `Task ${args.taskId} is archived: bring it back with update_task (archived: false) first. Nothing was changed.`)
   }

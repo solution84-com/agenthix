@@ -17,8 +17,9 @@ export interface NewTaskValues {
   /** A `datetime-local` value, or '': when Run at… starts it. */
   startsAt: string
   priority: string
-  epicId: string
-  /** The current or an upcoming sprint to plan it into, or '' for none. Not on an epic. */
+  /** The task it will be a subtask of, or ''. */
+  parentId: string
+  /** The current or an upcoming sprint to plan it into, or '' for none. */
   sprintId: string
   /** The project's custom fields: each field's chosen option; a field left out has none. */
   fields: Record<string, string>
@@ -26,8 +27,8 @@ export interface NewTaskValues {
   files: File[]
 }
 
-/** What the address fills in: the epic (from an epic's Add a task), the type and the column (from a board's column). */
-export interface NewTaskDefaults { epicId?: string; typeId?: string; columnId?: string }
+/** What the address fills in: the parent (from a task's Add a task), the type and the column (from a board's column). */
+export interface NewTaskDefaults { parentId?: string; typeId?: string; columnId?: string }
 
 /** The type a new task is when nothing else is asked for: Task. */
 export function defaultTypeId(types: readonly TaskTypeView[], asked?: string): string {
@@ -44,22 +45,16 @@ export function emptyNewTask(defaults: NewTaskDefaults = {}, types: readonly Tas
     typeId,
     columnId: defaults.columnId && type?.columns.some(c => c.id === defaults.columnId) ? defaults.columnId : '',
     title: '', description: '', agentId: '', modelChoice: '', workspaceId: undefined,
-    due: '', startsAt: '', priority: 'MEDIUM', epicId: defaults.epicId ?? '', sprintId: '', fields: {}, files: [],
+    due: '', startsAt: '', priority: 'MEDIUM', parentId: defaults.parentId ?? '', sprintId: '', fields: {}, files: [],
   }
 }
 
-export const isEpicType = (types: readonly TaskTypeView[], typeId: string): boolean =>
-  types.find(t => t.id === typeId)?.kind === 'EPIC'
-
-/** An epic is never run: no model, no start time, no sprint and no epic of its own; it may still have an agent, to manage it. */
-export const showsRunFacts = (types: readonly TaskTypeView[], v: NewTaskValues): boolean => !isEpicType(types, v.typeId)
-
-/** The model is chosen for an agent's runs, so it is offered only once an agent is, and never on an epic. */
-export const showsModel = (types: readonly TaskTypeView[], v: NewTaskValues): boolean => v.agentId !== '' && showsRunFacts(types, v)
+/** The model is chosen for an agent's runs, so it is offered only once an agent is. */
+export const showsModel = (v: NewTaskValues): boolean => v.agentId !== ''
 
 /**
  * Choosing another agent drops a model picked for the first. Choosing another type drops a column that is not one of
- * its own, and an epic drops what it cannot have.
+ * its own.
  */
 export function withChange(v: NewTaskValues, patch: Partial<NewTaskValues>, types: readonly TaskTypeView[]): NewTaskValues {
   const next = { ...v, ...patch }
@@ -67,14 +62,13 @@ export function withChange(v: NewTaskValues, patch: Partial<NewTaskValues>, type
   if (patch.typeId !== undefined && patch.typeId !== v.typeId) {
     const type = types.find(t => t.id === patch.typeId)
     if (!type?.columns.some(c => c.id === next.columnId)) next.columnId = ''
-    if (type?.kind === 'EPIC') { next.epicId = ''; next.modelChoice = ''; next.startsAt = ''; next.sprintId = '' }
   }
   return next
 }
 
 export const canCreate = (v: NewTaskValues): boolean => v.title.trim() !== '' && v.typeId !== ''
 
-/** What the next task starts from after *Create more*: a fresh form of the same type, in the same column and epic. */
+/** What the next task starts from after *Create more*: a fresh form of the same type, in the same column and under the same parent. */
 export function freshAfterCreate(v: NewTaskValues, defaults: NewTaskDefaults, types: readonly TaskTypeView[]): NewTaskValues {
-  return emptyNewTask({ ...defaults, typeId: v.typeId, columnId: v.columnId || undefined, epicId: v.epicId || undefined }, types)
+  return emptyNewTask({ ...defaults, typeId: v.typeId, columnId: v.columnId || undefined, parentId: v.parentId || undefined }, types)
 }

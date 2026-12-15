@@ -3,7 +3,7 @@
  * chosen scorecard), then the scorecard, the order and the page. Pure; the query reads the rows.
  */
 import { compareRows, countRows, matchesSearch, onCard, type CardFields, type SortFields, type TaskListCounts } from './taskListRules'
-import type { TaskListArgs } from './taskListArgs'
+import { statusOf, type TaskListArgs } from './taskListArgs'
 
 /** A row as the page works it out: what the filters read, its card and how it sorts. */
 export type ListedRow = SortFields & CardFields & {
@@ -13,16 +13,15 @@ export type ListedRow = SortFields & CardFields & {
   projectKey: string
   typeName: string
   columnName: string
-  epicId: string | null
+  parentId: string | null
   sprintId: string | null
   optionIds: string[]
 }
 
 function passes(r: ListedRow, a: TaskListArgs): boolean {
   if (a.type && r.typeName !== a.type) return false
-  if (a.column && r.columnName !== a.column) return false
-  if (a.state && r.state !== a.state) return false
-  if (a.epicId && r.epicId !== a.epicId) return false
+  if (a.status && statusOf(r.state, r.columnName) !== a.status) return false
+  if (a.parentId && r.parentId !== a.parentId) return false
   if (a.sprintId && r.sprintId !== a.sprintId) return false
   if (a.agentId && r.agentId !== a.agentId) return false
   if (a.priority && r.priority !== a.priority) return false

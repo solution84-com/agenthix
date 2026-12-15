@@ -18,13 +18,14 @@ import { moveProject } from "./moveProject" with { type: "ref" };
 import { getProjectMovePreview } from "./moveProjectPreview" with { type: "ref" };
 import { closeProject, reopenProject, getProjectClosing } from "./closeProject" with { type: "ref" };
 import { getProjectBoards } from "./boardOperations" with { type: "ref" };
-import { updateTaskPlan, getMilestones, getMilestoneByKey, createMilestone, updateMilestone, deleteMilestone } from "./planOperations" with { type: "ref" };
+import { updateTaskPlan } from "./planOperations" with { type: "ref" };
 import { getTimeline } from "./timeline" with { type: "ref" };
 import { getMyTasks } from "./myTasksQueries" with { type: "ref" };
 import { getTaskList, getMyTaskList } from "./taskList/taskListQuery" with { type: "ref" };
 import { getMyPersonalProject } from "./personalProjectQueries" with { type: "ref" };
 import { createPersonalProject } from "./personalProjectActions" with { type: "ref" };
 import { getOrgArchiveSetting, updateOrgArchiveSetting, getProjectArchiveSetting, setProjectArchiveSetting } from "./finishedArchive/archiveActions" with { type: "ref" };
+import { editTaskComment, getTaskMentionPeople, removeTaskComment, reopenTaskTopic, resolveTaskTopic } from "./taskCommentOperations" with { type: "ref" };
 import { addAgentToProject, removeAgentFromProject, createProject, updateProject, deleteProject, createTask, updateTask, runTask, stopTask, dismissTaskRun, deleteTask, archiveTask, moveTaskToColumn, unarchiveTask, addTaskComment } from "./actions" with { type: "ref" };
 import { getProjectMembers, listPeopleForProject } from "./memberQueries" with { type: "ref" };
 import { addProjectMember, setProjectMemberRole, removeProjectMember, setProjectAccessLevel, joinProject, leaveProject } from "./memberActions" with { type: "ref" };
@@ -86,8 +87,6 @@ export const projectsSpec: Spec = [
     query(getBoards, { entities: ["Board", "Project", "Task", "TaskType", "TypeColumn", "CustomField", "FieldOption", "TaskFieldValue", "TaskActivity", "Sprint"] }),
     query(getBoard, { entities: ["Board", "Project", "Task", "Agent", "TaskType", "TypeColumn", "CustomField", "FieldOption", "TaskFieldValue", "Sprint"] }),
     query(getProjectBoards, { entities: ["Board", "Task", "TaskType", "TypeColumn", "CustomField", "FieldOption", "TaskFieldValue", "TaskActivity", "Sprint"] }),
-    query(getMilestones, { entities: ["Milestone", "Task"] }),
-    query(getMilestoneByKey, { entities: ["Milestone", "Task", "Project"] }),
     query(getTimeline, { entities: ["Project", "TaskType", "Sprint", "Task", "Milestone"] }),
     query(getTasks, { entities: ["Task", "Agent"] }),
     query(getTask, { entities: ["Task", "Agent"] }),
@@ -124,9 +123,6 @@ export const projectsSpec: Spec = [
     action(updateProject, { entities: ["Project", "Product", "Program", "ProjectMember", "UserSettings"] }),
     action(deleteProject, { entities: ["Project", "Board", "Task"] }),
     action(updateTaskPlan, { entities: ["Task", "Milestone"] }),
-    action(createMilestone, { entities: ["Milestone"] }),
-    action(updateMilestone, { entities: ["Milestone"] }),
-    action(deleteMilestone, { entities: ["Milestone"] }),
     action(createTask, { entities: ["Task"] }),
     action(updateTask, { entities: ["Task", "Agent"] }),
     action(runTask, { entities: ["Task", "Agent"] }),
@@ -147,6 +143,11 @@ export const projectsSpec: Spec = [
     action(moveTaskToColumn, { entities: ["Task"] }),
     action(unarchiveTask, { entities: ["Task"] }),
     action(addTaskComment, { entities: ["TaskComment", "Agent"] }),
+    query(getTaskMentionPeople, { entities: ["ProjectMember", "TaskComment", "User"] }),
+    action(editTaskComment, { entities: ["TaskComment"] }),
+    action(removeTaskComment, { entities: ["TaskComment"] }),
+    action(resolveTaskTopic, { entities: ["TaskComment"] }),
+    action(reopenTaskTopic, { entities: ["TaskComment"] }),
     // A task's place in the plan, and the project's task types and their columns (adr-0174).
     action(moveTask, { entities: ["Task", "TaskType", "TypeColumn"] }),
     query(getTaskTypes, { entities: ["TaskType", "TypeColumn"] }),

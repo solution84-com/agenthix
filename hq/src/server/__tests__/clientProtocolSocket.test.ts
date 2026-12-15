@@ -34,7 +34,7 @@ function dial(auth: Record<string, unknown>): Promise<{ connected: true } | { co
 describe('a socket.io client refused for its version @SC-1139', () => {
   it('connects with no version, and with one hq serves', async () => {
     expect(await dial({})).toEqual({ connected: true })
-    expect(await dial({ clientProtocolVersion: '1.0' })).toEqual({ connected: true })
+    expect(await dial({ clientProtocolVersion: '2.0' })).toEqual({ connected: true })
   })
 
   it('refuses a version that is not text, even one that would read as a version if it were', async () => {
@@ -51,8 +51,8 @@ describe('a socket.io client refused for its version @SC-1139', () => {
     if (result.connected) return
     expect(result.err.message).toBe(CLIENT_PROTOCOL_REFUSED)
     expect(result.err.data).toEqual({
-      error: 'This app speaks protocol 3.0 and HQ speaks 1.12, too far apart to work together: upgrade HQ.',
-      reason: 'too_far_apart', hqVersion: '1.12', clientVersion: '3.0', upgrade: 'hq',
+      error: 'This app speaks protocol 3.0 and HQ speaks 2.0, too far apart to work together: upgrade HQ.',
+      reason: 'too_far_apart', hqVersion: '2.0', clientVersion: '3.0', upgrade: 'hq',
     })
   })
 })

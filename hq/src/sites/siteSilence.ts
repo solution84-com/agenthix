@@ -37,8 +37,8 @@ export function timeoutSilence(site: EligibleSite, timeoutMs: number): SiteSilen
 }
 
 /**
- * A site hq has already refused, and one whose recorded version the compatibility rule refuses (majors two or more
- * apart), are named without being called — there is nothing to gain from asking. Returns the prose to name it with,
+ * A site hq has already refused, and one whose recorded version the compatibility rule refuses (another
+ * major), are named without being called — there is nothing to gain from asking. Returns the prose to name it with,
  * or null if the site should be asked.
  *
  * A site with NO recorded version is asked anyway. It registered and has never connected, so it is not on an old

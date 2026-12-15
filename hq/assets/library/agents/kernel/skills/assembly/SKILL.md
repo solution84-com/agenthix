@@ -38,7 +38,7 @@ Call `list_projects` to resolve the project name to an ID. Then call `create_boa
 
 After creating the entity:
 
-- Add a comment: what was created, its ID, and a brief note for the user to review.
+- State in your result what was created, its ID, and a brief note for the user to review.
 - Move the task to `in_review`.
 
 **Do not move to `approved` or `done`** — those columns are for the user to action. If working in a chat session, tell the user what was created and ask if it looks right. They can approve it in the chat or on the board.
@@ -51,5 +51,5 @@ Agents and teams are created disabled. Nothing goes live until the user enables 
 
 Nothing is provisioned per agent: a run commits locally with `git` in a workspace's repository, and shares work through the place's approved `push`, `pull` and `open-pull-request` workflows, run with `run_workflow`. Its container holds no GitHub token. If the task description says the agent will work on code tasks:
 
-1. Call `get_github_config` — if `configured` is false, add a comment explaining that the agent cannot share work until Git Integration is configured, then move to `in_review` normally.
-2. If configured, note in the closing comment that the agent's repository access comes from the repositories attached to its workspace, not from anything you set up.
+1. Call `get_github_config` — if `configured` is false, say in your result that the agent cannot share work until Git Integration is configured, then move to `in_review` normally.
+2. If configured, note in your result that the agent's repository access comes from the repositories attached to its workspace, not from anything you set up.

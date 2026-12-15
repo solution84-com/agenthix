@@ -85,14 +85,13 @@ export const getBoardChoices = async (args: { projectId: string }, context: Ctx)
   const user = userOf(context)
   const projectId = text(args.projectId, 'A project id')
   await requireSeesTasks(projectId, user.id)
-  return readBoardChoices(projectId)
+  return readBoardChoices(projectId, user.id)
 }
 
 export const getBoardView = async (args: BoardArgs, context: Ctx): Promise<BoardRead> => {
   const user = userOf(context)
   const ref = refOf(args)
-  const { seesWork } = await requireTasksReader(await projectOfRef(ref), user.id, BOARD_NOT_FOUND)
-  return readBoard(ref, seesWork)
+  return readBoard(ref, await requireTasksReader(await projectOfRef(ref), user.id, BOARD_NOT_FOUND))
 }
 
 // ── A drop ──
@@ -103,13 +102,13 @@ export type DropOnBoardArgs = BoardArgs & { taskId: string; column: string; afte
 export const dropOnBoard = async (args: DropOnBoardArgs, context: Ctx): Promise<BoardCard> => {
   const user = userOf(context)
   const ref = refOf(args)
-  const { seesWork } = await requireMayPlan(await projectOfRef(ref), user.id, 'Moving this task', BOARD_NOT_FOUND)
+  const planner = await requireMayPlan(await projectOfRef(ref), user.id, 'Moving this task', BOARD_NOT_FOUND)
   return dropOnBoardRecord(ref, {
     taskId: text(args.taskId, 'A task id'),
     column: text(args.column, 'A column'),
     afterTaskId: optionalText(args.afterTaskId, 'afterTaskId'),
     beforeTaskId: optionalText(args.beforeTaskId, 'beforeTaskId'),
-  }, personActor(user.id), seesWork)
+  }, personActor(user.id), planner)
 }
 
 // ── Saved boards ──

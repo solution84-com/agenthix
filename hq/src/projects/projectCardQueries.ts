@@ -27,6 +27,7 @@ export const getProjectCards: GetProjectCards<void, ProjectCardsView> = async (_
   const me = context.user.id
   const projects = await prisma.project.findMany({
     where: visibleProjectsFilter(me),
+    orderBy: { id: 'asc' },
     select: { id: true, updatedAt: true, personalOwnerId: true, personalSpace: true, members: { where: { userId: me }, select: { role: true } } },
   })
   const ids = projects.map(p => p.id)

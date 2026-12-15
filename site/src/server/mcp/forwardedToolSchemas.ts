@@ -71,7 +71,7 @@ export const FORWARDED_TOOLS: ForwardedTool[] = [
     area: 'tasks',
     description:
       'A task with its comments and attachments. Each attachment has a reference (attachments/WAL-2/notes.md) that ' +
-      'shows the file when written in a reply as it is.',
+      'shows the file when written in a reply as it is. `result` is what its latest run says it achieved.',
     schema: { taskId: z.string().describe(TASK_KEY) },
   },
   {
@@ -98,7 +98,7 @@ export const FORWARDED_TOOLS: ForwardedTool[] = [
     area: 'tasks',
     description:
       'Set or clear the one time a task starts: then it starts as if a person pressed Run, joining its agent\'s ' +
-      'line; nothing starts now. A project can let agents set schedules without being asked. Refused for an epic. ' +
+      'line; nothing starts now. A project can let agents set schedules without being asked. ' +
       'For work that repeats, use a routine.',
     schema: {
       taskId: z.string().describe(TASK_KEY),
@@ -186,10 +186,12 @@ export const FORWARDED_TOOLS: ForwardedTool[] = [
   {
     name: 'add_comment',
     area: 'tasks',
-    description: 'Comment on a task, for the people and agents working on it.',
+    description:
+      'Comment on a task for the person you are talking with, only when they tell you to. It shows as theirs, written by ' +
+      "you, and everyone who sees the task reads it, people who can't see the project's work included. A run never " +
+      'comments: it states what it achieved with set_result.',
     schema: {
       taskId: z.string().describe(TASK_KEY),
-      runId: z.string().optional().describe('The run it belongs to'),
       content: z.string().describe('The comment'),
     },
   },

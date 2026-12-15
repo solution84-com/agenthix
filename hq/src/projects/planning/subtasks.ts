@@ -1,0 +1,82 @@
+/**
+ * A task's Progress and Subtasks (tasks.md T6, T7), and who added what is out of sight beneath it (access.md A16). The
+ * total is the same for everyone who sees the task; the rows are those the reader sees.
+ */
+import { HttpError } from 'wasp/server'
+import type { TaskMilestonePointer } from '@agenthix/core'
+import { mayPlanInProject, requireSeesTask } from '../taskAccess'
+import { addedOutOfSight, type AddedBy, type AddedByTasks } from './addedOutOfSight'
+import { planCards, type PlanCard, type Reader } from './planCards'
+import { projectsPlannedBy, projectsSeenBy, readPlanOf, seesOf } from './planRead'
+import { milestonePointers } from './pointers'
+import { beneath, isPlanned, milestoneOf, outOfSightBeneath, progressByState, riskOf, unseenOf, type Progress } from './progress'
+
+type Ctx = { user?: { id: string } | null }
+
+export function userOf(context: Ctx): string {
+  if (!context.user) throw new HttpError(401, 'Not authenticated')
+  return context.user.id
+}
+
+export async function readerOf(userId: string): Promise<Reader> {
+  const [projects, plans] = await Promise.all([projectsSeenBy(userId), projectsPlannedBy(userId)])
+  return { projects, sees: seesOf(projects), plans }
+}
+
+export type SubtaskRow = PlanCard & {
+  /** Whether the reader may take it off this task: they plan its project, or this task's. */
+  mayTakeOff: boolean
+}
+
+export type TaskSubtasks = {
+  progress: Progress
+  /** How many of the total are in projects the reader can't see. */
+  unseen: number
+  /** Why the task itself is at risk; null when it isn't. */
+  atRisk: string | null
+  milestone: TaskMilestonePointer | null
+  /** Whose milestone it takes, when it has none of its own: the key where the reader can open it, else null. */
+  milestoneFrom: { key: string | null } | null
+  subtasks: SubtaskRow[]
+}
+
+export const getSubtasks = async ({ taskId }: { taskId: string }, context: Ctx): Promise<TaskSubtasks> => {
+  const me = userOf(context)
+  const projectId = await requireSeesTask(taskId, me)
+  const [plan, reader] = await Promise.all([readPlanOf([taskId]), readerOf(me)])
+  const direct = (plan.children.get(taskId) ?? []).filter(t => t.id !== taskId && isPlanned(t) && reader.sees.has(t.projectId))
+  const due = milestoneOf(plan, taskId)
+  const [cards, pointers] = await Promise.all([
+    planCards(plan, direct.map(t => t.id), reader), milestonePointers(due ? [due.milestone.id] : [], me),
+  ])
+  const holder = due && due.holder.id !== taskId ? due.holder : null
+  const holderProject = holder && reader.projects.get(holder.projectId)
+  return {
+    progress: progressByState(plan, taskId), unseen: unseenOf(beneath(plan, taskId), reader.sees), atRisk: riskOf(plan, taskId, reader.sees),
+    milestone: due ? pointers.get(due.milestone.id) ?? null : null,
+    milestoneFrom: holder ? { key: holderProject ? `${holderProject.key}-${holder.number}` : null } : null,
+    subtasks: direct.flatMap((t) => {
+      const card = cards.get(t.id)
+      return card ? [{ ...card, mayTakeOff: card.mayPlan || reader.plans.has(projectId) }] : []
+    }),
+  }
+}
+
+/** Who added what `readerId` can't see beneath a task, with the tasks right under it each of them added: for hq alone. */
+export async function subtasksOutOfSight(taskId: string, readerId: string): Promise<AddedByTasks[]> {
+  const [plan, projects] = await Promise.all([readPlanOf([taskId]), projectsSeenBy(readerId)])
+  return addedOutOfSight(outOfSightBeneath(plan, taskId, seesOf(projects)), 'parentId')
+}
+
+/** What the number out of sight opens. `removable`: whether some of it was put right here, so it can be taken off here. */
+export type OutOfSightAnswer = { addedBy: (AddedBy & { removable: boolean })[]; mayRemove: boolean }
+
+export function outOfSightAnswer(added: readonly AddedByTasks[], mayRemove: boolean): OutOfSightAnswer {
+  return { addedBy: added.map(({ userId, name, count, taskIds }) => ({ userId, name, count, removable: taskIds.length > 0 })), mayRemove }
+}
+
+export const getSubtasksOutOfSight = async ({ taskId }: { taskId: string }, context: Ctx): Promise<OutOfSightAnswer> => {
+  const me = userOf(context)
+  const projectId = await requireSeesTask(taskId, me)
+  return outOfSightAnswer(await subtasksOutOfSight(taskId, me), await mayPlanInProject(projectId, me))
+}

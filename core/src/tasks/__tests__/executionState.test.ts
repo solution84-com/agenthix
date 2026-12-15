@@ -77,10 +77,6 @@ describe('what needs the person', () => {
     expect(needsPersonReason({ kind: 'routine', latestRun: { outcome: 'failed' }, ask: null })).toBe('failed')
   })
 
-  it('never an epic, which is never run', () => {
-    expect(needsThePerson({ kind: 'task', taskState: 'TODO', typeKind: 'EPIC', ...none, latestRun: { outcome: 'failed' }, ask: 'approval' })).toBe(false)
-  })
-
   it('nothing while a task runs, waits, or finished', () => {
     for (const outcome of ['running', 'finished', 'stopped'] as const) {
       expect(needsThePerson({ kind: 'task', taskState: 'IN_PROGRESS', ...none, latestRun: { outcome } }), outcome).toBe(false)

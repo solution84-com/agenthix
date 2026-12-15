@@ -71,6 +71,18 @@ export async function isAuthorizedForPlanRoom(taskId: unknown, requestingUserId:
   return !!requestingUserId && isRoomId(taskId) && (await canSeeTask(taskId, requestingUserId))
 }
 
+/**
+ * Joins a room the check lets the person into, and asks again once they are in it: access that ended while the first
+ * answer was on its way would otherwise leave them there until the next sweep. Whether they stay.
+ */
+export async function joinChecked(socket: { join(room: string): unknown; leave(room: string): unknown }, room: string, may: () => Promise<boolean>): Promise<boolean> {
+  if (!(await may())) return false
+  await socket.join(room)
+  if (await may()) return true
+  await socket.leave(room)
+  return false
+}
+
 /** A room's check: true to stay, false to leave. A throw is not an answer — see `stillAllowed`. */
 export type RoomCheck = (id: string, userId: string) => Promise<boolean>
 export type RoomChecks = ReadonlyArray<readonly [prefix: string, check: RoomCheck]>

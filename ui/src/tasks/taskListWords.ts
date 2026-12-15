@@ -2,7 +2,7 @@
  * What a task list says (spec T1–T3, Y1): its scorecards, its sorts, the chips of its filters in use, and each line's
  * quiet words and due date. Pure, so each is tested as words.
  */
-import { TASK_STATE_LABELS, TASK_STATES, type TaskState } from '@agenthix/core'
+import { TASK_STATE_LABELS, type TaskState } from '@agenthix/core'
 import { dayLabel } from '../primitives/DateField'
 import type {
   TaskListCard, TaskListCounts, TaskListFilters, TaskListKind, TaskListPageData, TaskListRow, TaskListSort,
@@ -67,10 +67,10 @@ export const SORTS: Record<TaskListKind, TaskSortChoice[]> = {
 export const DEFAULT_SORT: Record<TaskListKind, TaskListSort> = { project: 'rank', mine: 'due' }
 
 /** A filter: a fixed one, or one custom field's options (`field:<id>`). */
-export type FilterKind = 'type' | 'column' | 'state' | 'epic' | 'sprint' | 'agent' | 'priority' | 'project' | 'archived' | `field:${string}`
+export type FilterKind = 'type' | 'status' | 'parent' | 'sprint' | 'agent' | 'priority' | 'project' | 'archived' | `field:${string}`
 
 const FIXED_LABEL: Record<Exclude<FilterKind, `field:${string}`>, string> = {
-  type: 'Type', column: 'Status', state: 'Task state', epic: 'Epic', sprint: 'Sprint', agent: 'Agent', priority: 'Priority',
+  type: 'Type', status: 'Status', parent: 'Parent', sprint: 'Sprint', agent: 'Agent', priority: 'Priority',
   project: 'Project', archived: 'Archived',
 }
 
@@ -83,13 +83,13 @@ export function filterLabel(k: FilterKind, options: TaskListPageData['options'])
 
 /** The filters each list offers under ＋ Filter (T3): a project's custom fields after its own, Archived last. */
 export function filterKindsOf(kind: TaskListKind, options: TaskListPageData['options']): FilterKind[] {
-  if (kind === 'mine') return ['project', 'type', 'column', 'epic', 'sprint', 'agent', 'priority']
-  return ['type', 'column', 'state', 'epic', 'sprint', 'agent', 'priority', ...options.fields.map(f => `field:${f.id}` as const), 'archived']
+  if (kind === 'mine') return ['project', 'type', 'status', 'parent', 'sprint', 'agent', 'priority']
+  return ['type', 'status', 'parent', 'sprint', 'agent', 'priority', ...options.fields.map(f => `field:${f.id}` as const), 'archived']
 }
 
 type FilterField = Exclude<keyof TaskListFilters, 'archived'>
 const FIELD_OF: Record<Exclude<FilterKind, 'archived' | `field:${string}`>, FilterField> = {
-  type: 'type', column: 'column', state: 'state', epic: 'epicId', sprint: 'sprintId', agent: 'agentId',
+  type: 'type', status: 'status', parent: 'parentId', sprint: 'sprintId', agent: 'agentId',
   priority: 'priority', project: 'projectId',
 }
 
@@ -100,6 +100,10 @@ export function filterFieldOf(k: Exclude<FilterKind, 'archived'>): FilterField {
 
 const PRIORITY_WORD: Record<string, string> = { HIGH: 'High', MEDIUM: 'Medium', LOW: 'Low' }
 
+/** "To do", or "To do · Accepted" where a type calls it something else. */
+const statusLabel = (s: { name: string; state: TaskState }) =>
+  (s.name === TASK_STATE_LABELS[s.state] ? s.name : `${TASK_STATE_LABELS[s.state]} · ${s.name}`)
+
 export type FilterChoice = { value: string; label: string }
 
 /** What one filter can be set to: the values the list holds, or the fixed ones. */
@@ -107,12 +111,11 @@ export function filterChoices(k: FilterKind, options: TaskListPageData['options'
   const named = (list: { id: string; name: string }[]) => list.map(o => ({ value: o.id, label: o.name }))
   if (isField(k)) return named(fieldOf(k, options)?.options ?? [])
   switch (k) {
-    case 'state': return TASK_STATES.map((s: TaskState) => ({ value: s, label: TASK_STATE_LABELS[s] }))
     case 'priority': return ['HIGH', 'MEDIUM', 'LOW'].map(p => ({ value: p, label: PRIORITY_WORD[p] }))
     case 'archived': return [{ value: 'yes', label: 'Archived tasks' }]
     case 'type': return named(options.types)
-    case 'column': return named(options.columns)
-    case 'epic': return named(options.epics)
+    case 'status': return options.statuses.map(s => ({ value: s.id, label: statusLabel(s) }))
+    case 'parent': return named(options.parents)
     case 'sprint': return named(options.sprints)
     case 'agent': return named(options.agents)
     case 'project': return named(options.projects)

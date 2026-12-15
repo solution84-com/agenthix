@@ -1,4 +1,3 @@
-import { Diamond } from 'lucide-react'
 import { executionStateHasRing } from '@agenthix/core'
 import { AgentAvatar } from '../sessions/SessionComponents'
 import { CalendarGlyph } from '../primitives/Glyphs'
@@ -29,12 +28,11 @@ export function TaskSprintTag({ name }: { name: string }) {
   )
 }
 
-/** The epic a task belongs to: the epic's mark and its title, in words. */
-export function EpicFact({ title }: { title: string }) {
+/** The task this one is a subtask of, by its name. */
+export function ParentFact({ name }: { name: string }) {
   return (
-    <span data-testid="epic-fact" className="inline-flex min-w-0 max-w-[40%] shrink items-center gap-1 whitespace-nowrap text-micro leading-[18px] text-text-secondary">
-      <Diamond size={11} aria-hidden className="shrink-0 text-text-muted" />
-      <span className="truncate">{title}</span>
+    <span data-testid="parent-fact" title={`Subtask of ${name}`} className="inline-flex min-w-0 max-w-[40%] shrink items-center gap-1 whitespace-nowrap text-micro leading-[18px] text-text-secondary">
+      <span className="truncate">{name}</span>
     </span>
   )
 }

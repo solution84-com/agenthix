@@ -27,7 +27,7 @@ export const CONVERSATION_MUST_HAVES: readonly string[] = [
  * the harness's, not the platform's, so they are not named here.
  */
 export const RUN_MUST_HAVES: readonly string[] = [
-  'set_result', 'add_comment', 'get_task_details', 'update_task', 'create_task',
+  'set_result', 'get_task_details', 'update_task', 'create_task',
   'recall', 'remember', 'search_knowledge', 'read_knowledge',
   'commit', 'update_from_main', 'merge_into_main',
   'start_app', 'list_apps', 'reload_view',

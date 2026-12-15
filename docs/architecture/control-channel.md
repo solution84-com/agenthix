@@ -57,7 +57,7 @@ credential>`, `X-Site-Id` (its own id, `SiteConfig.siteId`) and `X-Site-Protocol
 
 1. The credential must match the site's stored hash and the site must not be revoked
    (`authenticateSite`, `hq/src/sites/registrationService.ts`). Otherwise `401`.
-2. The protocol versions must be at most one major apart (`checkProtocolCompatibility`,
+2. The protocol versions must be on one major (`checkProtocolCompatibility`,
    `core/src/protocol/compatibility.ts`). Otherwise, or when the site states no version or one that is not
    `major.minor`, hq records the site as `VERSION_MISMATCH` and answers `426`, stating its own version in the same
    header so the site can say which of the two must upgrade; the site keeps retrying once a minute, and work for it
@@ -75,8 +75,8 @@ stateDiagram-v2
     REGISTERED --> ONLINE: connected
     ONLINE --> OFFLINE: connection lost
     OFFLINE --> ONLINE: reconnected
-    ONLINE --> VERSION_MISMATCH: reconnected two or more protocol majors apart
-    VERSION_MISMATCH --> ONLINE: reconnected within one major
+    ONLINE --> VERSION_MISMATCH: reconnected on another protocol major
+    VERSION_MISMATCH --> ONLINE: reconnected on the same major
     REGISTERED --> REVOKED: disconnected, or the site leaves
     ONLINE --> REVOKED: disconnected, or the site leaves
     OFFLINE --> REVOKED: disconnected
@@ -358,19 +358,17 @@ later version counts from. A site states it in the `X-Site-Protocol-Version` hea
 ([ADR-0136](../adr/adr-0136-every-connection-restarts-at-1-0-and-peers-one-major-apart-still-talk.md); [`versioning.md`](versioning.md) has every connection's version and how to
 move one).
 
-- **Two sides talk while their majors are at most one apart.** The newer side speaks the older side's major.
-  Two or more apart, hq answers `426` and a site that reads such a `426` says which side must upgrade
+- **Two sides talk while they are on the same major**, at the lower of their two minors. On another major, hq answers `426` and a site that reads such a `426` says which side must upgrade
   (`checkProtocolCompatibility`, `protocolRefusalMessage`, `core/src/protocol/compatibility.ts`). Every
   versioned connection asks this one function, never compares majors itself.
+  Once the platform is declared stable, one major apart works too
+  ([ADR-0235](../adr/adr-0235-until-it-is-declared-stable-a-release-may-break-and-the-previous-major-is-not-kept.md)).
 - **A minor only adds**: a new method, event or optional field. A major is a break: something removed, renamed or
   given a new meaning, or a new required field.
 - **A site ignores a field it does not know**; it never refuses a request for one. There are no per-feature
   minimum versions: what a version adds is whatever the shared contract in `core/src/protocol/` says at that
   version.
 - hq records the version each site presented (`ExecutionSite.protocolVersion`).
-
-At 1.x there is no earlier major, so a site one major behind is served as it is; the code kept for an older major
-starts at the first major change.
 
 ---
 

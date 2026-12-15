@@ -28,7 +28,8 @@ import {
 } from '../actions'
 import { startAgentInProject, startAllAgents, stopAgentInProject } from '../agentLineOperations'
 import { saveBoardView } from '../boardViewOperations'
-import { createMilestone, updateTaskPlan } from '../planOperations'
+import { updateTaskPlan } from '../planOperations'
+import { createMilestone } from '../planning/milestoneOperations'
 import * as taskRunnerFake from '../../test/fakes/TaskRunner'
 
 type ProjectRole = 'ADMIN' | 'MEMBER' | 'PLANNER' | 'VIEWER'
@@ -54,8 +55,7 @@ const writes: Case[] = [
   ['createTask with an assigned agent', (c) => createTask({ projectId: c.project.id, title: 'x', assignedAgentId: c.agent.id }, ctx(c.caller))],
   ['updateTask on plain fields', (c) => updateTask({ taskId: c.task.id, title: 'renamed' }, ctx(c.caller))],
   ['updateTask assigning an agent', (c) => updateTask({ taskId: c.task.id, assignedAgentId: c.agent.id }, ctx(c.caller))],
-  // An epic has no agent, so the task made an epic has none.
-  ['updateTaskPlan', (c) => updateTaskPlan({ taskId: c.task.id, isEpic: true }, ctx(c.caller)), { assignedAgentId: null }],
+  ['updateTaskPlan', (c) => updateTaskPlan({ taskId: c.task.id, planFinish: '2026-12-01' }, ctx(c.caller))],
   ['moveTaskToColumn into Done', async (c) => moveTaskToColumn({ taskId: c.task.id, columnId: await columnOfState(c.project.id, 'DONE') }, ctx(c.caller))],
   ['moveTaskToColumn into In progress', async (c) => moveTaskToColumn({ taskId: c.task.id, columnId: await columnOfState(c.project.id, 'IN_PROGRESS') }, ctx(c.caller))],
   ['moveTaskToColumn into Backlog', async (c) => moveTaskToColumn({ taskId: c.task.id, columnId: await columnOfState(c.project.id, 'BACKLOG') }, ctx(c.caller))],

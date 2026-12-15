@@ -92,11 +92,11 @@ https (plain http only to the machine itself), and hq refuses an approval page t
   asking to connect is told *Agenthix Cloud is busy — try again in N minutes*; a request waiting on approval polls
   again once the wait is over.
 - **The protocol has a version, 1.0** (`CLOUD_PROTOCOL_VERSION`, `core/src/cloud/version.ts`; it holds the connection, sign-in, pledge and downtime notice and the [AI contract](#the-ai-contract)), under the rule every
-  connection follows ([control-channel.md](control-channel.md#protocol-versions)): the two sides work together while their
-  majors are at most one apart. Every call hq makes states it in `X-Cloud-Protocol-Version`, with
+  connection follows ([control-channel.md](control-channel.md#protocol-versions)): the two sides work together while
+  they are on the same major. Every call hq makes states it in `X-Cloud-Protocol-Version`, with
   `User-Agent: hq/<release>`, and Cloud states its own on every answer. Cloud refuses a call that states no version,
-  an unreadable one, or one two majors or more from its own, with `426` and its own version; hq reads an answer
-  without the header as 1.0. A Cloud two majors or more ahead, or a `426`, stops hq calling it (`cloudClient.ts`):
+  an unreadable one, or one on another major, with `426` and its own version; hq reads an answer
+  without the header as 1.0. A Cloud a major ahead, or a `426`, stops hq calling it (`cloudClient.ts`):
   each call then fails at once with words naming the side that must upgrade (*… upgrade this HQ*), and hq's log says
   it once. When hq is the one behind, that lasts until hq restarts, since only upgrading it can help; otherwise hq
   asks again after the 55 minutes of a check-in. The connection itself is kept, and a request waiting on approval ends

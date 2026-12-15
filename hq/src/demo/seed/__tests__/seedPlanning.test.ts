@@ -31,6 +31,22 @@ describe("the sample's plans, as the guide's screens show them @SC-1977", () => 
     expect(planned?.args.where.id.in).toEqual(ids)
   })
 
+  it('plans across its projects: a milestone to come in each, one released, one with no date, and what waits on what', async () => {
+    const { db, calls } = fakeDb()
+    await seedHqDemo(db, seed, place, deps())
+    const milestones = created(calls, 'milestone'), tasks = created(calls, 'task')
+    const idOf = (key: string) => seed.organisation.tasks.find(t => t.key === key)!.id
+    expect(milestones.filter(m => m.releasedAt).map(m => [m.name, m.releasedAt < NOW])).toEqual([['Site map agreed', true]])
+    expect(milestones.filter(m => m.date === null).map(m => m.name)).toEqual(['Findings shared'])
+    // One of Customer research's tasks is part of one of Website relaunch's, and has its milestone from it.
+    expect(tasks.find(t => t.id === idOf('RES-2'))).toMatchObject({ parentId: idOf('WEB-4') })
+    expect(tasks.find(t => t.id === idOf('RES-2'))).not.toHaveProperty('milestoneId')
+    const goLive = milestones.find(m => m.name === 'Go live')
+    expect(tasks.find(t => t.id === idOf('WEB-6')).planFinish.getTime()).toBeGreaterThan(goLive.date.getTime())
+    const [blocks] = calls.filter(c => c.model === 'taskBlock').map(c => c.args.data as { taskId: string; blockedById: string }[])
+    expect(blocks).toContainEqual({ taskId: idOf('WEB-4'), blockedById: idOf('RES-2') })
+  })
+
   it('leaves the invitation for Robin Ellis waiting, with a link nobody holds', async () => {
     const { db, calls } = fakeDb()
     await seedHqDemo(db, seed, place, deps())

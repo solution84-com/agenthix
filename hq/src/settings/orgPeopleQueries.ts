@@ -13,7 +13,6 @@ import { hideOtherVisitors } from '../demo/visitors'
 import type { PersonSummary } from '../server/identity/personSummary'
 import { openTaskCountsOf } from '../projects/openTaskHandover'
 import { openToFilter } from '../projects/openTo'
-import { accessLevelForCaller } from '../server/clientScope'
 import { invitationViews, type InvitationView } from '../auth/invitationViews'
 import type { OrgRole } from '../server/identity/rolePolicy'
 import type { ProjectRole } from '../projects/membership'
@@ -139,7 +138,7 @@ export const getOrgPerson: GetOrgPerson<{ userId: string }, OrgPersonView> = asy
     timezone: user.settings?.timezone ?? null,
     projects: reachable
       .map(({ role, project: p }) => ({
-        id: p.id, key: p.key, name: p.name, accessLevel: accessLevelForCaller(p.accessLevel), role, openTaskCount: counts.get(p.id) ?? 0,
+        id: p.id, key: p.key, name: p.name, accessLevel: p.accessLevel, role, openTaskCount: counts.get(p.id) ?? 0,
         closed: p.closedAt !== null,
       }))
       .sort((a, b) => a.name.localeCompare(b.name)),

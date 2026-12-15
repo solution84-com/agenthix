@@ -27,8 +27,8 @@ export interface TasksListProps {
   columns?: readonly TaskListColumn[]
   /** The project's custom fields, for their columns' names. */
   fields?: TaskListFieldOption[]
-  /** The rows are an epic's own tasks: the epic is not repeated on each. */
-  underEpic?: boolean
+  /** The rows are a task's own subtasks: the parent is not repeated on each. */
+  underParent?: boolean
   /** Planning epics: an epic's line counts its tasks by state. */
   byState?: boolean
   /** Your tasks sorted by due date: breaks by when (Late, This week, Next week, Later, No date). */
@@ -105,7 +105,7 @@ export function TasksList(props: TasksListProps) {
   const line = (row: Row, drag?: Parameters<typeof TaskListRow>[0]['drag']) => (
     <TaskListRow
       key={row.id} row={row} kind={props.kind} now={props.now} columns={columns} onOpen={props.onOpen}
-      onOpenRun={props.onOpenRun} underEpic={props.underEpic} byState={props.byState} selection={selectionOf(row)} drag={drag}
+      onOpenRun={props.onOpenRun} underParent={props.underParent} byState={props.byState} selection={selectionOf(row)} drag={drag}
     />
   )
 

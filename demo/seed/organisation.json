@@ -632,7 +632,29 @@
       "id": "2a6c90c0-8ed5-59ec-ae20-4270088431db",
       "project": "WEB",
       "name": "Go live",
+      "description": "The new site takes the place of the old one.",
       "at": 30240
+    },
+    {
+      "id": "b7c1f0de-52a4-5f0b-9a43-1f1b6f0d8c21",
+      "project": "WEB",
+      "name": "Site map agreed",
+      "at": -7200,
+      "releasedAt": -7080,
+      "releasedBy": "priya"
+    },
+    {
+      "id": "0d2e7a94-3b6c-5e18-8d57-6a9c4e2b7f30",
+      "project": "QTR",
+      "name": "Report sent",
+      "description": "The quarter in two pages, sent to every client.",
+      "at": 14400
+    },
+    {
+      "id": "e4a85b16-7c9f-5d21-a3e8-2f5d7b1c9046",
+      "project": "RES",
+      "name": "Findings shared",
+      "at": null
     }
   ],
   "tasks": [
@@ -665,11 +687,12 @@
       "agent": "writer",
       "priority": "MEDIUM",
       "person": "priya",
-      "epic": "WEB-8",
+      "parent": "WEB-8",
       "planStart": -28800,
       "planFinish": -17280,
       "createdAt": -28710,
-      "doneAt": -7140
+      "doneAt": -7140,
+      "milestone": "b7c1f0de-52a4-5f0b-9a43-1f1b6f0d8c21"
     },
     {
       "key": "WEB-2",
@@ -683,7 +706,7 @@
       "agent": "writer",
       "priority": "HIGH",
       "person": "sam",
-      "epic": "WEB-8",
+      "parent": "WEB-8",
       "planStart": -8640,
       "planFinish": 4320,
       "runState": "RUN_BLOCKED",
@@ -704,13 +727,17 @@
       "agent": "reviewer",
       "priority": "MEDIUM",
       "person": "sam",
-      "epic": "WEB-8",
+      "parent": "WEB-8",
       "planStart": -4320,
       "planFinish": 7200,
       "labels": [
         "quality"
       ],
-      "createdAt": -28530
+      "createdAt": -28530,
+      "blockedBy": [
+        "WEB-2",
+        "WEB-4"
+      ]
     },
     {
       "key": "WEB-4",
@@ -724,14 +751,17 @@
       "agent": "writer",
       "priority": "MEDIUM",
       "person": "priya",
-      "epic": "WEB-8",
+      "parent": "WEB-8",
       "planStart": 2880,
       "planFinish": 14400,
       "labels": [
         "copy"
       ],
       "scheduleAt": 10080,
-      "createdAt": -28440
+      "createdAt": -28440,
+      "blockedBy": [
+        "RES-2"
+      ]
     },
     {
       "key": "WEB-5",
@@ -745,7 +775,7 @@
       "agent": null,
       "priority": "LOW",
       "person": "alex",
-      "epic": "WEB-8",
+      "parent": "WEB-8",
       "planStart": 5760,
       "planFinish": 11520,
       "createdAt": -28350
@@ -762,7 +792,10 @@
       "agent": null,
       "priority": "LOW",
       "person": "jordan",
-      "createdAt": -28260
+      "createdAt": -28260,
+      "parent": "WEB-8",
+      "planStart": 28800,
+      "planFinish": 33120
     },
     {
       "key": "WEB-7",
@@ -776,7 +809,7 @@
       "agent": "reviewer",
       "priority": "HIGH",
       "person": "sam",
-      "epic": "WEB-8",
+      "parent": "WEB-8",
       "planStart": -2880,
       "planFinish": 5760,
       "runState": "RUN_FAILED",
@@ -799,7 +832,8 @@
       "priority": "HIGH",
       "person": "alex",
       "createdAt": -28080,
-      "doneAt": -6720
+      "doneAt": -6720,
+      "milestone": "e4a85b16-7c9f-5d21-a3e8-2f5d7b1c9046"
     },
     {
       "key": "RES-2",
@@ -813,7 +847,9 @@
       "agent": "researcher",
       "priority": "MEDIUM",
       "person": "alex",
-      "createdAt": -27990
+      "createdAt": -27990,
+      "parent": "WEB-4",
+      "planFinish": 10080
     },
     {
       "key": "RES-3",
@@ -827,7 +863,9 @@
       "agent": null,
       "priority": "MEDIUM",
       "person": "priya",
-      "createdAt": -27900
+      "createdAt": -27900,
+      "milestone": "e4a85b16-7c9f-5d21-a3e8-2f5d7b1c9046",
+      "planFinish": -1440
     },
     {
       "key": "RES-4",
@@ -841,7 +879,11 @@
       "agent": "researcher",
       "priority": "LOW",
       "person": "alex",
-      "createdAt": -27810
+      "createdAt": -27810,
+      "milestone": "e4a85b16-7c9f-5d21-a3e8-2f5d7b1c9046",
+      "blockedBy": [
+        "RES-3"
+      ]
     },
     {
       "key": "RES-5",
@@ -855,7 +897,11 @@
       "agent": null,
       "priority": "LOW",
       "person": "alex",
-      "createdAt": -27720
+      "createdAt": -27720,
+      "milestone": "e4a85b16-7c9f-5d21-a3e8-2f5d7b1c9046",
+      "blockedBy": [
+        "RES-4"
+      ]
     },
     {
       "key": "QTR-1",
@@ -870,7 +916,8 @@
       "priority": "MEDIUM",
       "person": "jordan",
       "createdAt": -27630,
-      "doneAt": -6420
+      "doneAt": -6420,
+      "milestone": "0d2e7a94-3b6c-5e18-8d57-6a9c4e2b7f30"
     },
     {
       "key": "QTR-2",
@@ -884,7 +931,12 @@
       "agent": "writer",
       "priority": "HIGH",
       "person": "sam",
-      "createdAt": -27540
+      "createdAt": -27540,
+      "milestone": "0d2e7a94-3b6c-5e18-8d57-6a9c4e2b7f30",
+      "planFinish": 5760,
+      "blockedBy": [
+        "QTR-1"
+      ]
     },
     {
       "key": "QTR-3",
@@ -898,7 +950,12 @@
       "agent": "reviewer",
       "priority": "MEDIUM",
       "person": "jordan",
-      "createdAt": -27450
+      "createdAt": -27450,
+      "milestone": "0d2e7a94-3b6c-5e18-8d57-6a9c4e2b7f30",
+      "planFinish": 8640,
+      "blockedBy": [
+        "QTR-2"
+      ]
     },
     {
       "key": "QTR-4",
@@ -912,7 +969,12 @@
       "agent": null,
       "priority": "MEDIUM",
       "person": "sam",
-      "createdAt": -27360
+      "createdAt": -27360,
+      "milestone": "0d2e7a94-3b6c-5e18-8d57-6a9c4e2b7f30",
+      "planFinish": 15840,
+      "blockedBy": [
+        "QTR-1"
+      ]
     },
     {
       "key": "QTR-5",

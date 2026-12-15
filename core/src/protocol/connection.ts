@@ -3,8 +3,8 @@
  *
  * 1.0 is the baseline every later version counts from. Bump the **minor** for an addition (a new message, method,
  * event or optional field) and the **major** for a break (something removed, renamed or given a new meaning, or a
- * new required field). Whether two ends work together is `checkProtocolCompatibility` (compatibility.ts): majors at
- * most one apart, the newer side speaking the older side's major.
+ * new required field). Whether two ends work together is `checkProtocolCompatibility` (compatibility.ts): on the
+ * same major.
  */
 export const SITE_PROTOCOL_VERSION = '1.4'
 

@@ -5,24 +5,15 @@
  * `Date`. A board's view of a task is ./boards.ts; a task's session ./taskSession.ts.
  */
 import type { TaskRunState } from '../models/task.js'
-import type { TaskState, TaskTypeKind, TaskTypeRef, TypeColumnRef } from '../tasks/taskModel.js'
+import type { TaskState, TaskTypeRef, TypeColumnRef } from '../tasks/taskModel.js'
 import type { ExecutionState } from '../tasks/executionState.js'
 import type { ProjectFields } from './projects.js'
-import { clientKnowsSince } from './protocol.js'
 import type { RunWaitNote } from './runs.js'
 
 export type { TaskRunState } from '../models/task.js'
 
 export type TaskPriorityLevel = 'LOW' | 'MEDIUM' | 'HIGH'
 export type CommentAuthorType = 'AGENT' | 'USER'
-
-/** The client protocol version that first carries the task type kind `INITIATIVE`. */
-export const INITIATIVE_TYPE_SINCE = '1.12'
-
-/** The kind hq sends a client that stated `clientVersion`: to one before 1.12 an Initiative is a type of the project's own. */
-export function taskTypeKindForClient(kind: TaskTypeKind, clientVersion: string | null | undefined): TaskTypeKind {
-  return kind === 'INITIATIVE' && !clientKnowsSince(INITIATIVE_TYPE_SINCE, clientVersion) ? 'CUSTOM' : kind
-}
 
 /**
  * What a task points to that may be in another project: its parent or its milestone. One the reader can't open has its
@@ -68,10 +59,13 @@ export type TaskFields = {
   labels: string[]
   archived: boolean
   doneAt: Date | null
-  /** Where its latest run stands, in more detail than `executionState`: queued, running, or what it waits for. */
-  runState: TaskRunState
-  /** What an agent is doing with it now, set by the system from its latest run. */
-  executionState: ExecutionState
+  /**
+   * Where its latest run stands, in more detail than `executionState`: queued, running, or what it waits for. Null to a
+   * reader who doesn't see the project's work, whether or not it ever ran.
+   */
+  runState: TaskRunState | null
+  /** What an agent is doing with it now, set by the system from its latest run; null as `runState` is. */
+  executionState: ExecutionState | null
   runStateReason: string | null
   runId: string | null
   /** Its latest run's result, as that run stated it: null when that run stated none, or it has had no run. */
@@ -90,15 +84,9 @@ export type TaskFields = {
   scheduleSetByAgentId: string | null
   planStart: Date | null
   planFinish: Date | null
-  /**
-   * Its parent's id, where that is an epic of the same project.
-   *
-   * @deprecated since 1.12; stops working in 3.0. Use `parent` instead.
-   */
-  epicId: string | null
-  /** The task it is part of (since 1.12), of any type, in any project; null: none. */
-  parent?: TaskPointer | null
-  /** What it is due for (since 1.12), its own or its nearest ancestor's; null: nothing. */
+  /** The task it is part of, of any type, in any project; null: none. */
+  parent: TaskPointer | null
+  /** What it is due for, its own or its nearest ancestor's; null: nothing. */
   milestone?: TaskMilestonePointer | null
   milestoneId: string | null
   createdAt: Date
@@ -134,16 +122,16 @@ export type TaskCommentFields = {
   content: string
   /** The top-level comment this one replies to; null or absent on a top-level comment. Replies go one level deep. */
   parentId?: string | null
-  /** Whether it was saved from the task's conversation; absent or false: written in the comments. */
+  /** Whether it was saved from the task's conversation, as comments could be before 2.0; absent or false: written in the comments. */
   savedFromConversation?: boolean
-  /** Whether everyone who sees the task may read it (since 1.12); false: only those who see the project's work. */
+  /** Whether everyone who sees the task may read it; false: only those who see the project's work. */
   open?: boolean
-  /** When its writer last changed it (since 1.12). */
+  /** When its writer last changed it. */
   editedAt?: Date | null
-  /** On a top-level comment, when its topic was settled, and by whom (since 1.12); null while it is open. */
+  /** On a top-level comment, when its topic was settled, and by whom; null while it is open. */
   resolvedAt?: Date | null
   resolvedById?: string | null
-  /** The people it names (since 1.12), each by the name they go by now. */
+  /** The people it names, each by the name they go by now. */
   mentions?: Array<{ userId: string; name: string }>
   createdAt: Date
 }
@@ -164,11 +152,8 @@ export type GetTasksArgs = {
 }
 export type TaskIdArgs = { taskId: string }
 export type GetTaskByKeyArgs = { taskKey: string }
-/**
- * `parentId` makes it a reply to that top-level comment of the same task; `savedFromConversation` marks a comment
- * saved from the task's conversation.
- */
-export type AddTaskCommentArgs = { taskId: string; content: string; parentId?: string | null; savedFromConversation?: boolean }
+/** `parentId` makes it a reply to that top-level comment of the same task. */
+export type AddTaskCommentArgs = { taskId: string; content: string; parentId?: string | null }
 
 /** An optional field sent as null is as one left out. */
 export type CreateTaskArgs = {
@@ -182,6 +167,8 @@ export type CreateTaskArgs = {
   /** A task state, landing on the type's default column for it. */
   state?: TaskState | null
   assignedAgentId?: string | null
+  /** The task it is made under: any the person can open, in any project. */
+  parentId?: string | null
   /** Any case: "high" and "HIGH" are one. */
   priority?: string
   labels?: string[]

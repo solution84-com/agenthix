@@ -8,19 +8,19 @@ import { pressFailureWords } from '../../shared/failureWords'
 
 export type SelectionAction = { label: string; onSelect: () => void; danger?: boolean; disabledWhy?: string }
 
-type Picking = 'sprint' | 'epic' | 'agent' | null
+type Picking = 'sprint' | 'parent' | 'agent' | null
 
 /**
  * The lines ticked on a project's Tasks (T4), and what can be done with them: Move to To do (each on its type's
- * default To do column), Add to sprint… (the current or an upcoming sprint; a Backlog task moves to To do, N1), Set epic…, Assign agent…, Select all and Archive. Each is the one-task
+ * default To do column), Add to sprint… (the current or an upcoming sprint; a Backlog task moves to To do, N1), Set parent…, Assign agent…, Select all and Archive. Each is the one-task
  * action, once per task; nothing starts work (D6). A failure on some tasks is said in the attention dialog, naming
  * them; the ticks stay on what did not change.
  */
-export function useTaskSelection({ projectId, rows, epics, enabled, onFailure }: {
+export function useTaskSelection({ projectId, rows, parents, enabled, onFailure }: {
   projectId: string
   /** The lines shown, for Select all and for naming a failure. */
   rows: TaskListRowData[]
-  epics: TaskListOption[]
+  parents: TaskListOption[]
   /** False for someone who may not change tasks here: nothing can be ticked. */
   enabled: boolean
   onFailure: (text: string) => void
@@ -68,7 +68,7 @@ export function useTaskSelection({ projectId, rows, epics, enabled, onFailure }:
   const actions: SelectionAction[] = [
     { label: 'Move to To do', onSelect: () => void each('moved to To do', id => move({ taskId: id, state: 'TODO' })) },
     { label: 'Add to sprint…', onSelect: () => setPicking('sprint'), disabledWhy: series && sprints.length === 0 ? NO_SPRINT_YET : undefined },
-    { label: 'Set epic…', onSelect: () => setPicking('epic') },
+    { label: 'Set parent…', onSelect: () => setPicking('parent') },
     { label: 'Assign agent…', onSelect: () => setPicking('agent') },
     { label: `Select all ${rows.length}`, onSelect: () => setSelected(new Set(rows.map(r => r.id))) },
     { label: `Archive ${count} task${count === 1 ? '' : 's'}`, danger: true, onSelect: () => void each('archived', id => archive({ taskId: id })) },
@@ -80,11 +80,11 @@ export function useTaskSelection({ projectId, rows, epics, enabled, onFailure }:
       choices={sprints} onClose={() => setPicking(null)}
       onPick={sprintId => { setPicking(null); if (sprintId) void each('added to the sprint', id => addToSprint({ sprintId, taskIds: [id] })) }}
     />
-  ) : picking === 'epic' ? (
+  ) : picking === 'parent' ? (
     <TasksPickDialog
-      title={`Set the epic of ${count} task${count === 1 ? '' : 's'}`} label="Epic" none="No epic" submit="Set epic"
-      choices={epics} onClose={() => setPicking(null)}
-      onPick={epicId => { setPicking(null); void each(epicId ? 'put in the epic' : 'taken out of their epic', id => plan({ taskId: id, epicId })) }}
+      title={`Set the parent of ${count} task${count === 1 ? '' : 's'}`} label="Parent" none="No parent" submit="Set parent"
+      choices={parents} onClose={() => setPicking(null)}
+      onPick={parentId => { setPicking(null); void each(parentId ? 'put under the parent' : 'taken off their parent', id => plan({ taskId: id, parentId })) }}
     />
   ) : picking === 'agent' ? (
     <TasksPickDialog

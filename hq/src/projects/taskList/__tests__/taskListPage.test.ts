@@ -6,7 +6,7 @@ const TODAY = '2026-11-07'
 let n = 0
 const row = (over: Partial<ListedRow> = {}): ListedRow => ({
   id: `t${++n}`, title: `Task ${n}`, number: n, projectId: 'p1', projectKey: 'WEB', typeName: 'Task', columnName: 'To do',
-  state: 'TODO', due: null, agentId: 'a1', epicId: null, sprintId: null, optionIds: [], priority: 'MEDIUM', rank: null,
+  state: 'TODO', due: null, agentId: 'a1', parentId: null, sprintId: null, optionIds: [], priority: 'MEDIUM', rank: null,
   updatedAt: new Date('2026-11-01'), createdAt: new Date('2026-10-01'), ...over,
 })
 
@@ -18,11 +18,14 @@ describe('a page of a list', () => {
     expect(page.rows.map(r => r.typeName)).toEqual(['Bug'])
   })
 
-  it('filters by column, state, epic, sprint, agent, priority and a custom field’s option', () => {
-    const target = row({ columnName: 'Reported', state: 'BACKLOG', epicId: 'e1', sprintId: 's1', agentId: 'a2', priority: 'HIGH', optionIds: ['o1'] })
+  it('filters by status, parent, sprint, agent, priority and a custom field’s option', () => {
+    const target = row({ columnName: 'Reported', state: 'BACKLOG', parentId: 'e1', sprintId: 's1', agentId: 'a2', priority: 'HIGH', optionIds: ['o1'] })
     const rows = [target, row()]
-    const args = { column: 'Reported', state: 'BACKLOG' as const, epicId: 'e1', sprintId: 's1', agentId: 'a2', priority: 'HIGH' as const, optionId: 'o1' }
+    const args = { status: 'BACKLOG:Reported', parentId: 'e1', sprintId: 's1', agentId: 'a2', priority: 'HIGH' as const, optionId: 'o1' }
     expect(pageOf(rows, args, TODAY, 'rank').rows).toEqual([target])
+    // Two types may use one name for statuses in different states.
+    const reviews = [row({ columnName: 'Review', state: 'IN_PROGRESS' }), row({ columnName: 'Review', state: 'DONE' })]
+    expect(pageOf(reviews, { status: 'DONE:Review' }, TODAY, 'rank').rows).toEqual([reviews[1]])
   })
 
   it('narrows to Late and No agent', () => {

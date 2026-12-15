@@ -1,7 +1,7 @@
 import { prisma, HttpError } from 'wasp/server'
 import type { Prisma } from '@prisma/client'
 import { deriveSlug } from '../shared/identifiers'
-import { visibleProjectsFilter } from '../projects/membership'
+import { projectsWithWork, visibleProjectsFilter } from '../projects/membership'
 
 /**
  * Whose eyes the projects under a product or programme are seen through. A
@@ -91,22 +91,27 @@ export async function listProducts(viewer: ProjectViewer) {
   })
 }
 
+/**
+ * The product with its projects as this viewer may read them: a task's state for whoever sees the tasks, and its run
+ * state only for who reads the project's work (adr-0231).
+ */
+async function productFor(where: Prisma.ProductWhereUniqueInput, viewer: ProjectViewer, missing: string) {
+  const product = await prisma.product.findUnique({ where, include: { projects: projectsOfProduct(viewer) } })
+  if (!product) throw new HttpError(404, missing)
+  const ids = product.projects.map(p => p.id)
+  const withWork = viewer && 'userId' in viewer ? await projectsWithWork(ids, viewer.userId) : new Set(ids)
+  return {
+    ...product,
+    projects: product.projects.map(p => (withWork.has(p.id) ? p : { ...p, tasks: p.tasks.map(t => ({ ...t, runState: null })) })),
+  }
+}
+
 export async function getProduct(productId: string, viewer: ProjectViewer) {
-  const product = await prisma.product.findUnique({
-    where: { id: productId },
-    include: { projects: projectsOfProduct(viewer) },
-  })
-  if (!product) throw new HttpError(404, 'Product not found')
-  return product
+  return productFor({ id: productId }, viewer, 'Product not found')
 }
 
 export async function getProductBySlug(slug: string, viewer: ProjectViewer) {
-  const product = await prisma.product.findUnique({
-    where: { slug },
-    include: { projects: projectsOfProduct(viewer) },
-  })
-  if (!product) throw new HttpError(404, `Product with slug "${slug}" not found`)
-  return product
+  return productFor({ slug }, viewer, `Product with slug "${slug}" not found`)
 }
 
 export async function createProduct(params: {

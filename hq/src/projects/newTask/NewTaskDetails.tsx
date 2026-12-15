@@ -3,7 +3,7 @@ import type { CustomFieldView, TaskTypeView } from '@agenthix/core'
 import { NativeSelect, DateField } from '@agenthix/ui/primitives'
 import { AgentPicker, TaskFact } from '@agenthix/ui/tasks'
 import { columnChoices, startsIn } from '../components/taskPlace'
-import { showsModel, showsRunFacts, type NewTaskValues } from './newTaskState'
+import { showsModel, type NewTaskValues } from './newTaskState'
 
 function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -19,7 +19,8 @@ export interface NewTaskDetailsProps {
   onChange: (patch: Partial<NewTaskValues>) => void
   types: TaskTypeView[]
   agents: { id: string; name: string }[]
-  epics: { id: string; number: number; title: string }[]
+  /** The project's tasks it may be put under from this menu. */
+  parents: { id: string; number: number; title: string }[]
   /** The sprints a task can be planned into: the current one and those planned ahead. */
   sprints: { id: string; name: string }[]
   /** The project's custom fields: the Fields group, as the task page's Details draws it. */
@@ -28,19 +29,17 @@ export interface NewTaskDetailsProps {
   renderModel: (state: { agentId: string; value: string; onChange: (v: string) => void }) => ReactNode
   /** Who it is for: the person making it. */
   personName: string | null
-  /** The workspace its runs work in: the host's field, which reads the project's workspaces. Not on an epic. */
+  /** The workspace its runs work in: the host's field, which reads the project's workspaces. */
   renderWorkspace: () => ReactNode
 }
 
 /**
  * The task page's Details for a task not yet made (TK1): Who, Plan, When, Fields, About. Its type is Task until
  * another is chosen. Its status is any of its type's, Backlog until another is chosen or the column it was added from;
- * it goes at the bottom of the project's order. A sprint chosen moves a Backlog task to To do once it is made (N1). An epic may have an agent, to manage it,
- * and has no model, sprint, epic, start time or workspace.
+ * it goes at the bottom of the project's order. A sprint chosen moves a Backlog task to To do once it is made (N1).
  */
-export function NewTaskDetails({ values: v, onChange, types, agents, epics, sprints, fields, renderModel, personName, renderWorkspace }: NewTaskDetailsProps) {
+export function NewTaskDetails({ values: v, onChange, types, agents, parents, sprints, fields, renderModel, personName, renderWorkspace }: NewTaskDetailsProps) {
   const open = types.filter(t => !t.archivedAt)
-  const runs = showsRunFacts(types, v)
   const type = types.find(t => t.id === v.typeId)
   const statuses = columnChoices(type, null)
   return (
@@ -49,7 +48,7 @@ export function NewTaskDetails({ values: v, onChange, types, agents, epics, spri
         <TaskFact label="Agent">
           <AgentPicker currentAgentId={v.agentId || null} agents={agents} onAssign={id => onChange({ agentId: id ?? '' })} />
         </TaskFact>
-        {showsModel(types, v) && renderModel({ agentId: v.agentId, value: v.modelChoice, onChange: modelChoice => onChange({ modelChoice }) })}
+        {showsModel(v) && renderModel({ agentId: v.agentId, value: v.modelChoice, onChange: modelChoice => onChange({ modelChoice }) })}
       </Group>
 
       <Group title="Plan">
@@ -65,33 +64,27 @@ export function NewTaskDetails({ values: v, onChange, types, agents, epics, spri
             {statuses.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
           </NativeSelect>
         </TaskFact>
-        {runs && (
-          <TaskFact label="Sprint">
-            <NativeSelect size="sm" aria-label="Sprint" value={v.sprintId} onChange={e => onChange({ sprintId: e.target.value })}>
-              <option value="">None</option>
-              {sprints.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
-            </NativeSelect>
-          </TaskFact>
-        )}
-        {runs && (
-          <TaskFact label="Epic">
-            <NativeSelect size="sm" aria-label="Epic" value={v.epicId} onChange={e => onChange({ epicId: e.target.value })}>
-              <option value="">None</option>
-              {epics.map(e => <option key={e.id} value={e.id}>{e.title}</option>)}
-            </NativeSelect>
-          </TaskFact>
-        )}
+        <TaskFact label="Sprint">
+          <NativeSelect size="sm" aria-label="Sprint" value={v.sprintId} onChange={e => onChange({ sprintId: e.target.value })}>
+            <option value="">None</option>
+            {sprints.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+          </NativeSelect>
+        </TaskFact>
+        <TaskFact label="Parent">
+          <NativeSelect size="sm" aria-label="Parent" value={v.parentId} onChange={e => onChange({ parentId: e.target.value })}>
+            <option value="">None</option>
+            {parents.map(e => <option key={e.id} value={e.id}>{e.title}</option>)}
+          </NativeSelect>
+        </TaskFact>
       </Group>
 
       <Group title="When">
         <TaskFact label="Due">
           <DateField aria-label="Due" emptyText="None" value={v.due} onChange={e => onChange({ due: e.target.value })} />
         </TaskFact>
-        {runs && (
-          <TaskFact label="Starts">
-            <DateField aria-label="Starts" withTime emptyText="Not scheduled" value={v.startsAt} onChange={e => onChange({ startsAt: e.target.value })} />
-          </TaskFact>
-        )}
+        <TaskFact label="Starts">
+          <DateField aria-label="Starts" withTime emptyText="Not scheduled" value={v.startsAt} onChange={e => onChange({ startsAt: e.target.value })} />
+        </TaskFact>
       </Group>
 
       {fields.length > 0 && (
@@ -117,7 +110,7 @@ export function NewTaskDetails({ values: v, onChange, types, agents, epics, spri
           </NativeSelect>
         </TaskFact>
         {personName && <TaskFact label="For">{personName} (you)</TaskFact>}
-        {runs && renderWorkspace()}
+        {renderWorkspace()}
       </Group>
     </div>
   )

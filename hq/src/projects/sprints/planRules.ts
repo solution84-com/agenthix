@@ -1,39 +1,48 @@
 /**
  * Plan Sprint's rules (spec N1, D14, the Sprints design's planning screen), as pure functions: what the left list
- * shows after its search and filters, its rows grouped by epic, where a row dropped among others lands in the
+ * shows after its search and filters, its rows grouped by parent, where a row dropped among others lands in the
  * project's one order, and what a ⋯ on a row offers. The order inside a sprint is the project's rank, so a place is
  * always said as the task to go after, or the one to go before.
  */
-import type { TaskState } from '@agenthix/core'
+import type { TaskPointer, TaskState } from '@agenthix/core'
 
 export type PlanRow = {
   id: string
   key: string
   title: string
   state: TaskState
-  epicId: string | null
+  parent: TaskPointer | null
   type: { id: string; name: string } | null
 }
 
-export type PlanFilter = { search: string; typeId: string | null; epicId: string | null }
+export type PlanFilter = { search: string; typeId: string | null; /** `parentKeyOf` one. */ parent: string | null }
 
-export const NO_FILTER: PlanFilter = { search: '', typeId: null, epicId: null }
+export const NO_FILTER: PlanFilter = { search: '', typeId: null, parent: null }
 
 export function filterRows<R extends PlanRow>(rows: readonly R[], f: PlanFilter): R[] {
   const q = f.search.trim().toLowerCase()
   return rows.filter(r =>
     (!q || r.title.toLowerCase().includes(q) || r.key.toLowerCase().includes(q))
     && (!f.typeId || r.type?.id === f.typeId)
-    && (!f.epicId || r.epicId === f.epicId))
+    && (!f.parent || (r.parent !== null && parentKeyOf(r.parent) === f.parent)))
 }
 
-export type EpicGroup<R> = { epic: { id: string; key: string; title: string } | null; rows: R[] }
+/** Tells one parent from another: its id, or its name where the reader can't open it and is given no id. */
+export const parentKeyOf = (p: TaskPointer): string => p.id ?? `name:${p.name}`
 
-/** Rows under their epics, in the epics' order, then those in none; the rows keep their order. */
-export function groupByEpic<R extends PlanRow>(rows: readonly R[], epics: ReadonlyArray<{ id: string; key: string; title: string }>): EpicGroup<R>[] {
-  const groups: EpicGroup<R>[] = epics.map(epic => ({ epic, rows: rows.filter(r => r.epicId === epic.id) }))
-  const known = new Set(epics.map(e => e.id))
-  groups.push({ epic: null, rows: rows.filter(r => !r.epicId || !known.has(r.epicId)) })
+/** The parents these rows have, each once, by name. */
+export function parentsIn(rows: readonly PlanRow[]): Array<{ key: string; name: string }> {
+  const found = new Map(rows.flatMap(r => (r.parent ? [[parentKeyOf(r.parent), r.parent.name] as const] : [])))
+  return [...found].map(([key, name]) => ({ key, name })).sort((a, b) => a.name.localeCompare(b.name))
+}
+
+export type ParentGroup<R> = { parent: string | null; rows: R[] }
+
+/** Rows under their parents' names, then those with none; the rows keep their order. */
+export function groupByParent<R extends PlanRow>(rows: readonly R[]): ParentGroup<R>[] {
+  const under = (key: string) => rows.filter(r => r.parent !== null && parentKeyOf(r.parent) === key)
+  const groups: ParentGroup<R>[] = parentsIn(rows).map(p => ({ parent: p.name, rows: under(p.key) }))
+  groups.push({ parent: null, rows: rows.filter(r => r.parent === null) })
   return groups.filter(g => g.rows.length > 0)
 }
 

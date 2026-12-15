@@ -25,7 +25,8 @@ export type TaskListRow = {
   agent: { id: string; name: string; handle: string } | null
   /** Why its run waits or stops, as stored: the ring's words after its state. */
   runDetail: string | null
-  epic: { id: string; title: string } | null
+  /** The task it is a subtask of: its id and key only where the reader can open it. */
+  parent: { id?: string; key?: string; name: string } | null
   sprint: { id: string; name: string } | null
   /** `YYYY-MM-DD`. */
   due: string | null
@@ -34,7 +35,7 @@ export type TaskListRow = {
   fields: Record<string, { optionId: string; name: string }>
   updatedAt: string
   createdAt: string
-  /** The tasks beneath it, where it has any (an epic's): how many, how many done, and how many in each open state. */
+  /** Its subtasks, one level down, where it has any: how many, how many done, and how many in each open state. */
   progress: { done: number; total: number; backlog: number; todo: number; inProgress: number } | null
 }
 
@@ -50,10 +51,12 @@ export type TaskListPageData = {
   total?: number
   counts: TaskListCounts
   options: {
-    /** Types and columns are named, so their id is their name. */
+    /** Types are named, so their id is their name. */
     types: TaskListOption[]
-    columns: TaskListOption[]
-    epics: TaskListOption[]
+    /** Each type's statuses, in the states' order. */
+    statuses: (TaskListOption & { state: TaskState })[]
+    /** The parents the list's tasks have, of those the reader can open. */
+    parents: TaskListOption[]
     sprints: TaskListOption[]
     agents: TaskListOption[]
     projects: TaskListOption[]
@@ -64,9 +67,9 @@ export type TaskListPageData = {
 /** The filters a list has in use; an absent one filters nothing. */
 export type TaskListFilters = {
   type?: string
-  column?: string
-  state?: TaskState
-  epicId?: string
+  /** One of `options.statuses`, by its id. */
+  status?: string
+  parentId?: string
   sprintId?: string
   agentId?: string
   priority?: 'LOW' | 'MEDIUM' | 'HIGH'

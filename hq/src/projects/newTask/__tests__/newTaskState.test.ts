@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import type { TaskState, TaskTypeView } from '@agenthix/core'
-import { canCreate, emptyNewTask, freshAfterCreate, showsModel, showsRunFacts, withChange } from '../newTaskState'
+import { canCreate, emptyNewTask, freshAfterCreate, showsModel, withChange } from '../newTaskState'
 
 const type = (id: string, kind: TaskTypeView['kind'], names: string[], archivedAt: Date | null = null): TaskTypeView => ({
   id, projectId: 'p', name: id, icon: 'task', kind, madeFromVersionId: null, archivedAt,
@@ -29,20 +29,18 @@ describe('a new task', () => {
 
   it('shows the model only once an agent is chosen, and drops it with the agent', () => {
     let v = emptyNewTask({}, types)
-    expect(showsModel(types, v)).toBe(false)
+    expect(showsModel(v)).toBe(false)
     v = withChange(v, { agentId: 'a1' }, types)
-    expect(showsModel(types, v)).toBe(true)
+    expect(showsModel(v)).toBe(true)
     v = withChange(v, { modelChoice: 'p/opus' }, types)
     v = withChange(v, { agentId: 'a2' }, types)
     expect(v.modelChoice).toBe('')
   })
 
-  it('keeps an epic’s agent, to manage it, and drops what an epic never has (D12)', () => {
-    let v = { ...emptyNewTask({ epicId: 'e1' }, types), agentId: 'a1', modelChoice: 'p/opus', startsAt: '2030-01-02T09:00' }
-    v = withChange(v, { typeId: 'epic' }, types)
-    expect(v).toMatchObject({ agentId: 'a1', modelChoice: '', startsAt: '', epicId: '' })
-    expect(showsRunFacts(types, v)).toBe(false)
-    expect(showsModel(types, v)).toBe(false)
+  it('keeps everything chosen when the type becomes Epic: a type decides only the columns', () => {
+    const v = { ...emptyNewTask({ parentId: 'e1' }, types), agentId: 'a1', modelChoice: 'p/opus', startsAt: '2030-01-02T09:00' }
+    expect(withChange(v, { typeId: 'epic' }, types)).toMatchObject({ agentId: 'a1', modelChoice: 'p/opus', startsAt: '2030-01-02T09:00', parentId: 'e1' })
+    expect(showsModel(v)).toBe(true)
   })
 
   it('drops a column that is not one of the new type’s own', () => {
@@ -58,7 +56,7 @@ describe('a new task', () => {
   })
 
   it('starts the next one fresh, of the same type, in the same column and epic', () => {
-    const v = { ...emptyNewTask({ epicId: 'e1', columnId: 'bug-2' }, types), title: 'One', agentId: 'a1', description: 'text' }
-    expect(freshAfterCreate(v, {}, types)).toMatchObject({ title: '', description: '', agentId: '', epicId: 'e1', typeId: 'bug', columnId: 'bug-2' })
+    const v = { ...emptyNewTask({ parentId: 'e1', columnId: 'bug-2' }, types), title: 'One', agentId: 'a1', description: 'text' }
+    expect(freshAfterCreate(v, {}, types)).toMatchObject({ title: '', description: '', agentId: '', parentId: 'e1', typeId: 'bug', columnId: 'bug-2' })
   })
 })

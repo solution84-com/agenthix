@@ -6,7 +6,6 @@
 import type { GetProjectMemberList } from 'wasp/server/operations'
 import { HttpError, prisma } from 'wasp/server'
 import { mayManageProjectPeople, projectRole, isOrgAdmin } from './membership'
-import { accessLevelForCaller } from '../server/clientScope'
 import { requireProjectVisible } from './resourceEntitlement'
 import { readPeopleWork } from './personWork'
 import { ACTIVE_PERSON, peopleByIds } from '../server/identity/people'
@@ -135,7 +134,7 @@ export const getProjectMemberList: GetProjectMemberList<{ projectId: string } & 
   ])
   const page = memberListPage(rows, options)
   return {
-    project: { id: project.id, key: project.key, name: project.name, accessLevel: accessLevelForCaller(project.accessLevel), personal },
+    project: { id: project.id, key: project.key, name: project.name, accessLevel: project.accessLevel, personal },
     totals: {
       everyone: rows.length,
       people: rows.filter(r => r.kind === 'person').length,

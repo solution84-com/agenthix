@@ -43,7 +43,7 @@ describe('a board card, layout C', () => {
   })
 
   it('shows an epic\'s progress', () => {
-    render(<ViewCard card={card({ type: { id: 'e', name: 'Epic', icon: 'epic', kind: 'EPIC' }, epicProgress: { done: 3, total: 6 } })} showType onOpen={() => {}} menu={[]} />)
+    render(<ViewCard card={card({ type: { id: 'e', name: 'Epic', icon: 'epic', kind: 'EPIC' }, progress: { done: 3, total: 6 } })} showType onOpen={() => {}} menu={[]} />)
     expect(screen.getByTestId('board-card').textContent).toContain('3 / 6')
     expect(screen.getByTestId('type-pill').className).toContain('text-type-epic')
   })

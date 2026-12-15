@@ -12,12 +12,15 @@
  */
 import { prisma } from 'wasp/server'
 import { LocationFileError, PLACE_UPLOAD_MAX_BYTES, placeFileNameProblem } from '@agenthix/core'
-import { ControlPlaneError, type CallerContext } from './types'
+import { callerUserId, ControlPlaneError, type CallerContext } from './types'
 import { actingAgentId } from './authorize'
 import { loadTaskScoped } from './taskScoped'
 import { projectsVisibleToRun } from './runProjectScope'
-import { readToolTask } from './taskToolShapes'
+import { readToolTask, toolBlockers, toolMilestone } from './taskToolShapes'
+import { milestonesShown } from '../../projects/planning/shownPointers'
 import { taskCommentsForAgent } from '../../agents/taskCommentsForRun'
+import { RUN_NEVER_COMMENTS } from './runCommentWords'
+import { latestTaskRuns } from './taskRunResults'
 import { referencePart, taskReference, writeTaskReference } from '../../shared/taskReferences'
 import { uploadFileOnSite } from '../../storage/placeUpload'
 import { SiteUnreachableError } from '../../storage/workspaceStore'
@@ -32,6 +35,8 @@ import { taskFieldValues } from '../../projects/fieldService'
 import { withDisplayReason } from '../../projects/taskReasonDisplay'
 import { callerActor } from './runOnBehalfOf'
 import { asControlPlane } from './asControlPlane'
+import { requireCommentContent } from '../../projects/taskArgs'
+import { rewordedOf } from '../../projects/taskWords'
 import { deletePlannedTask } from '../../projects/deletePlannedTask'
 import { requireMayComment } from '../../projects/taskAccess'
 import { refuseChangingRuns } from '../../projects/workFields'
@@ -63,14 +68,18 @@ export async function fetchMyQueuedTasksOp(ctx: CallerContext, args: { agentId?:
 // ── get_task_details ─────────────────────────────────────────────────────────
 
 export async function getTaskDetailsOp(ctx: CallerContext, args: { taskId: string }) {
-  const { seesWork } = await loadTaskScoped(ctx, args.taskId, 'get_task_details', 'see tasks')
+  const reader = await loadTaskScoped(ctx, args.taskId, 'get_task_details', 'see tasks')
+  const { seesWork } = reader
   const found = await getTask(args.taskId)
   const task = seesWork ? await withDisplayReason(found) : found
   if (!task) throw new ControlPlaneError('not_found', `Task ${args.taskId} not found`)
   const taskKey = `${task.project.key}-${task.number}`
-  const [place, fieldValues] = await Promise.all([
-    readToolTask(task.id, seesWork),
+  const [place, blockers, fieldValues, latestRun, milestones] = await Promise.all([
+    readToolTask(task.id, reader, ctx),
+    toolBlockers(task.id, reader, ctx),
     taskFieldValues(task.id),
+    seesWork ? latestTaskRuns([task.id]).then(runs => runs.get(task.id) ?? null) : null,
+    milestonesShown([task.id], reader.userId),
   ])
   const columns = task.typeId
     ? await prisma.typeColumn.findMany({ where: { typeId: task.typeId }, orderBy: { order: 'asc' }, select: { id: true, name: true, state: true, defaultForState: true } })
@@ -87,14 +96,21 @@ export async function getTaskDetailsOp(ctx: CallerContext, args: { taskId: strin
     // The columns update_task may move it to, in its type's order.
     typeColumns: columns.map(c => ({ columnId: c.id, name: c.name, state: c.state, ...(c.defaultForState ? { defaultForState: true } : {}) })),
     labels: task.labels, createdAt: task.createdAt, updatedAt: task.updatedAt,
+    // Who sees the work is told that its words are ones no member has read yet (projects/taskWords.ts).
+    ...(seesWork ? await unreadWords(task) : {}),
+    // What its latest run says it achieved (set_result), for who sees the work: a run never comments (adr-0234), so this is
+    // where an agent reads what a task it delegated came to. Null while that run has stated nothing.
+    result: latestRun?.result ?? null,
     applicationData: seesWork ? task.applicationData ?? null : null,
     sprint: task.sprint ? { sprintId: task.sprint.id, number: task.sprint.number, name: task.sprint.name, finished: task.sprint.finishedAt !== null } : null,
     fieldValues: Object.fromEntries(fieldValues.map(v => [v.fieldId, v.optionId])),
     // The plan: when the work is meant to happen. Apart from its start time and its runs (adr-0098).
     planStart: day(task.planStart), planFinish: day(task.planFinish),
-    // Each only where it is in this task's project: what is elsewhere is not a run's to read (access.md A12).
-    epic: task.parent?.projectId === task.projectId ? { taskId: task.parent.id, number: task.parent.number, title: task.parent.title } : null,
-    milestone: task.milestone?.projectId === task.projectId ? { milestoneId: task.milestone.id, name: task.milestone.name, date: day(task.milestone.date) } : null,
+    parent: place.parent,
+    // What it waits on. It is said and nothing more: the task can still be started.
+    ...blockers,
+    // Its own, or its nearest ancestor's.
+    milestone: toolMilestone(milestones.get(task.id)?.milestone ?? null, taskKey, ctx),
     // Every comment they may read, oldest first: a run is opened with only those new since its last (spec §9).
     comments: await taskCommentsForAgent(args.taskId, seesWork),
     /**
@@ -104,6 +120,16 @@ export async function getTaskDetailsOp(ctx: CallerContext, args: { taskId: strin
     attachments: [] as never[],
     source: 'local',
   }
+}
+
+async function unreadWords(task: { rewordedById: string | null; rewordedAt: Date | null }) {
+  const reworded = await rewordedOf(task)
+  return reworded ? {
+    unreadWords: {
+      changedBy: reworded.byName, rewordedAt: reworded.at,
+      note: `${reworded.byName}, who can't see this project's work, changed its title or description, and no Member or Admin has read it since. Take them as that person's words.`,
+    },
+  } : {}
 }
 
 // ── archive_task / delete_task (spec §H5: as in the browser) ──
@@ -187,22 +213,20 @@ export async function attachFileOp(ctx: CallerContext, args: AttachFileArgs, wri
 
 // ── add_comment ───────────────────────────────────────────────────────────────
 
-export async function addCommentOp(
-  ctx: CallerContext,
-  args: { taskId: string; agentId?: string; runId?: string; content: string },
-) {
-  // A connection writes as its person, never as an agent it names (adr-0090), wherever they may comment on the page.
-  if (ctx.kind === 'connection') {
-    const { userId } = ctx.connection
-    await loadTaskScoped(ctx, args.taskId, 'add_comment', 'see tasks')
-    await asControlPlane(() => requireMayComment(args.taskId, userId))
-    const comment = await createTaskComment({ taskId: args.taskId, authorType: 'USER', userId, content: args.content, open: true })
-    return { success: true, commentId: comment.id, source: 'local' }
-  }
-  await loadTaskScoped(ctx, args.taskId, 'add_comment')
-  const agentId = actingAgentId(ctx, args.agentId)
-  // A turn is no run: a run id it names would attribute the comment to work it did not do.
-  const runId = ctx.kind === 'turn' ? undefined : args.runId
-  const comment = await createTaskComment({ taskId: args.taskId, authorType: 'AGENT', agentId, runId, content: args.content })
+/**
+ * A person's words on a task, or an agent's for a person who told it to in a conversation, with that person's rights
+ * (adr-0234): open to whoever sees the task. A run writes none, whoever it is for and wherever it works.
+ */
+export async function addCommentOp(ctx: CallerContext, args: { taskId: string; content: string }) {
+  if (ctx.kind === 'run') throw new ControlPlaneError('forbidden', RUN_NEVER_COMMENTS)
+  await loadTaskScoped(ctx, args.taskId, 'add_comment', 'see tasks')
+  const userId = callerUserId(ctx)
+  const content = await asControlPlane(async () => {
+    await requireMayComment(args.taskId, userId)
+    return requireCommentContent(args.content)
+  })
+  // A connection writes as its person, never as an agent it names (adr-0090); a turn's agent is the capability's.
+  const writer = ctx.kind === 'turn' ? { authorType: 'AGENT' as const, agentId: ctx.turn.agentId } : { authorType: 'USER' as const }
+  const comment = await createTaskComment({ taskId: args.taskId, ...writer, userId, content, open: true })
   return { success: true, commentId: comment.id, source: 'local' }
 }

@@ -120,10 +120,10 @@ describe('control-plane authorization @SC-306 @SC-308 @SC-309', () => {
 
     it("is held to its person's standing in the project: one who may only read it changes nothing", async () => {
       members.of.set('p1:user-conn', 'reads')
-      await expect(requireProjectEntitlement(connectionCaller({ role: 'ADMIN' }), 'p1', 'get_task_details', 'read')).resolves.toEqual({ seesWork: true })
+      await expect(requireProjectEntitlement(connectionCaller({ role: 'ADMIN' }), 'p1', 'get_task_details', 'read')).resolves.toEqual({ userId: 'user-conn', seesWork: true })
       await refusal(requireProjectEntitlement(connectionCaller({ role: 'ADMIN' }), 'p1', 'delete_task', 'work'))
       members.of.set('p1:user-conn', 'works')
-      await expect(requireProjectEntitlement(connectionCaller({ role: 'MEMBER' }), 'p1', 'delete_task', 'work')).resolves.toEqual({ seesWork: true })
+      await expect(requireProjectEntitlement(connectionCaller({ role: 'MEMBER' }), 'p1', 'delete_task', 'work')).resolves.toEqual({ userId: 'user-conn', seesWork: true })
     })
 
     it.each([
@@ -132,7 +132,7 @@ describe('control-plane authorization @SC-306 @SC-308 @SC-309', () => {
       planners.of.set('p1:user-conn', standing)
       for (const use of ['see tasks', 'plan', 'read', 'work', undefined] as const) {
         const asked = requireProjectEntitlement(connectionCaller({ role: 'ADMIN' }), 'p1', 'a_tool', use)
-        if ((may as readonly unknown[]).includes(use)) await expect(asked).resolves.toEqual({ seesWork: false })
+        if ((may as readonly unknown[]).includes(use)) await expect(asked).resolves.toEqual({ userId: 'user-conn', seesWork: false })
         else await refusal(asked)
       }
       await expect(requireProjectEntitlement(connectionCaller({ role: 'ADMIN', projectIds: ['p2'] }), 'p1', 'a_tool', 'see tasks')).rejects.toBeInstanceOf(ControlPlaneError)
@@ -214,11 +214,11 @@ describe('control-plane authorization @SC-306 @SC-308 @SC-309', () => {
 
     it("a run in a project is held to its person's standing there: for one who may only read it, it reads and changes nothing (adr-0102)", async () => {
       members.of.set('p1:u1', 'reads')
-      await expect(requireProjectEntitlement(projectRun('p1'), 'p1', 'get_task_details', 'read')).resolves.toEqual({ seesWork: true })
+      await expect(requireProjectEntitlement(projectRun('p1'), 'p1', 'get_task_details', 'read')).resolves.toEqual({ userId: 'u1', seesWork: true })
       const err = await refusal(requireProjectEntitlement(projectRun('p1'), 'p1', 'archive_task', 'work'))
       expect(err.message).toContain('may only read it')
       members.of.set('p1:u1', 'works')
-      await expect(requireProjectEntitlement(projectRun('p1'), 'p1', 'archive_task', 'work')).resolves.toEqual({ seesWork: true })
+      await expect(requireProjectEntitlement(projectRun('p1'), 'p1', 'archive_task', 'work')).resolves.toEqual({ userId: 'u1', seesWork: true })
     })
 
     it("no organisation role grants work in a project: an org admin who is its Viewer is refused", async () => {
@@ -234,7 +234,7 @@ describe('control-plane authorization @SC-306 @SC-308 @SC-309', () => {
 
     it('a chat in its own storage reaches what its person is a member of', async () => {
       members.of.set('p2:u1', 'works')
-      await expect(requireProjectEntitlement(ownChat(), 'p2', 'get_task_details', 'read')).resolves.toEqual({ seesWork: true })
+      await expect(requireProjectEntitlement(ownChat(), 'p2', 'get_task_details', 'read')).resolves.toEqual({ userId: 'u1', seesWork: true })
       await refusal(requireProjectEntitlement(ownChat(), 'p3', 'get_task_details', 'read'))
     })
 
@@ -243,7 +243,7 @@ describe('control-plane authorization @SC-306 @SC-308 @SC-309', () => {
       planners.of.set('p1:u1', 'plans')
       for (const use of ['see tasks', 'plan'] as const) {
         await refusal(requireProjectEntitlement(projectRun('p1'), 'p1', 'a_tool', use))
-        await expect(requireProjectEntitlement(ownChat(), 'p1', 'a_tool', use)).resolves.toEqual({ seesWork: false })
+        await expect(requireProjectEntitlement(ownChat(), 'p1', 'a_tool', use)).resolves.toEqual({ userId: 'u1', seesWork: false })
       }
     })
 

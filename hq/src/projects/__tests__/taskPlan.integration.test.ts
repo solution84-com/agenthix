@@ -19,8 +19,9 @@ vi.mock('../../server/socket', () => ({ emitTaskUpdated: vi.fn() }))
 vi.mock('../../agents/TaskRunner', () => import('../../test/fakes/TaskRunner'))
 vi.mock('../../sessions/siteRuntimeStore', () => import('../../test/fakes/siteRuntimeStore'))
 
-import { setTaskPlan } from '../taskPlanService'
-import { updateTaskPlan, createMilestone, updateMilestone, deleteMilestone, getMilestones } from '../planOperations'
+import { updateTaskPlan } from '../planOperations'
+import { createMilestone, updateMilestone, deleteMilestone } from '../planning/milestoneOperations'
+import { getMilestones } from '../planning/milestoneReads'
 import { updateTaskOp } from '../../server/controlplane/taskWriteOps'
 import { listMilestonesOp, createMilestoneOp, deleteMilestoneOp } from '../../server/controlplane/planOps'
 import { chatCtx, chatSession, expectForbidden, runCtx, setProjectRole } from '../../server/controlplane/__tests__/controlPlaneFixtures'
@@ -58,9 +59,10 @@ describe('nothing that changes a plan, an epic or a milestone starts, stops or q
     const milestone = await prisma.milestone.create({ data: { number: 901, projectId: project.id, name: 'Live', date: new Date('2026-11-30') } })
     const before = runFields(await row(t.id))
 
-    await updateTaskPlan({ taskId: t.id, planStart: '2026-10-10', planFinish: '2026-10-20', epicId: epic.id }, ctx(person))
-    await updateTaskOp(chatCtx(person.id), { taskId: t.id, planStart: null, epicId: null })
-    await setTaskPlan(epic.id, { milestoneId: milestone.id, planStart: '2026-10-01' })
+    await updateTaskPlan({ taskId: t.id, planStart: '2026-10-10', planFinish: '2026-10-20', parentId: epic.id }, ctx(person))
+    await updateTaskOp(chatCtx(person.id), { taskId: t.id, planStart: null, parent: null })
+    await updateTaskPlan({ taskId: epic.id, milestoneId: milestone.id, planStart: '2026-10-01' }, ctx(person))
+    await updateTaskPlan({ taskId: t.id, milestoneId: milestone.id }, ctx(person))
     await updateMilestone({ milestoneId: milestone.id, date: '2026-12-01' }, ctx(person))
     await deleteMilestone({ milestoneId: milestone.id }, ctx(person))
 
@@ -92,33 +94,34 @@ describe("a task's plan @SC-552", () => {
 })
 
 describe('epics and milestones @SC-553', () => {
-  it('a task belongs to at most one epic, an epic to none, and only an epic has a milestone', async () => {
+  it('a task has one parent at most, an epic may have one, and either may have a milestone', async () => {
     const { person, project, task } = await world()
     const epic = await task({ epic: true })
     const other = await task({ epic: true })
     const t = await task()
     const milestone = await prisma.milestone.create({ data: { number: 902, projectId: project.id, name: 'Live', date: new Date('2026-11-30') } })
 
-    await updateTaskPlan({ taskId: t.id, epicId: epic.id }, ctx(person))
-    await updateTaskPlan({ taskId: t.id, epicId: other.id }, ctx(person))
+    await updateTaskPlan({ taskId: t.id, parentId: epic.id }, ctx(person))
+    await updateTaskPlan({ taskId: t.id, parentId: other.id }, ctx(person))
     expect((await row(t.id)).parentId).toBe(other.id)
-    await expect(updateTaskPlan({ taskId: epic.id, epicId: other.id }, ctx(person))).rejects.toMatchObject({ statusCode: 400 })
-    await expect(updateTaskPlan({ taskId: t.id, milestoneId: milestone.id }, ctx(person))).rejects.toMatchObject({ statusCode: 400 })
-    await expect(updateTaskPlan({ taskId: t.id, isEpic: true }, ctx(person))).rejects.toMatchObject({ statusCode: 400 })
-    await expect(updateTaskPlan({ taskId: other.id, isEpic: false }, ctx(person))).rejects.toMatchObject({ statusCode: 400 })
+    await updateTaskPlan({ taskId: epic.id, parentId: other.id }, ctx(person))
+    expect((await row(epic.id)).parentId).toBe(other.id)
+    await updateTaskPlan({ taskId: t.id, milestoneId: milestone.id }, ctx(person))
+    expect((await row(t.id)).milestoneId).toBe(milestone.id)
     await updateTaskPlan({ taskId: epic.id, milestoneId: milestone.id }, ctx(person))
     expect((await row(epic.id)).milestoneId).toBe(milestone.id)
   })
 
-  it("refuses another project's epic or milestone", async () => {
+  it("refuses a parent and a milestone they can't open", async () => {
     const a = await world()
     const b = await world()
     const t = await a.task()
     const foreignEpic = await b.task({ epic: true })
     const epic = await a.task({ epic: true })
     const foreignMilestone = await prisma.milestone.create({ data: { number: 903, projectId: b.project.id, name: 'Theirs', date: new Date('2026-11-30') } })
-    await expect(updateTaskPlan({ taskId: t.id, epicId: foreignEpic.id }, ctx(a.person))).rejects.toMatchObject({ statusCode: 400 })
-    await expect(updateTaskPlan({ taskId: epic.id, milestoneId: foreignMilestone.id }, ctx(a.person))).rejects.toMatchObject({ statusCode: 400 })
+    await prisma.project.update({ where: { id: b.project.id }, data: { accessLevel: 'PRIVATE' } })
+    await expect(updateTaskPlan({ taskId: t.id, parentId: foreignEpic.id }, ctx(a.person))).rejects.toMatchObject({ statusCode: 404 })
+    await expect(updateTaskPlan({ taskId: epic.id, milestoneId: foreignMilestone.id }, ctx(a.person))).rejects.toMatchObject({ statusCode: 404 })
   })
 
   it('deleting a milestone keeps its epics; deleting an epic keeps its tasks, in no epic', async () => {
@@ -126,7 +129,7 @@ describe('epics and milestones @SC-553', () => {
     const epic = await task({ epic: true })
     const t = await task({ parentId: epic.id })
     const m = await createMilestone({ projectId: project.id, name: 'Live', date: '2026-11-30' }, ctx(person))
-    await setTaskPlan(epic.id, { milestoneId: m.id })
+    await updateTaskPlan({ taskId: epic.id, milestoneId: m.id }, ctx(person))
     expect((await getMilestones({ projectId: project.id }, ctx(person)))[0].tasks.map(e => e.id)).toEqual([epic.id])
     await deleteMilestone({ milestoneId: m.id }, ctx(person))
     expect((await row(epic.id)).milestoneId).toBeNull()
@@ -140,7 +143,7 @@ describe("agents' tools read and set plans, epics and milestones under the rules
     const { person, task } = await world()
     const epic = await task({ epic: true })
     const t = await task()
-    await updateTaskOp(chatCtx(person.id), { taskId: t.id, planStart: '2026-10-10', planFinish: '2026-10-11', epicId: epic.id })
+    await updateTaskOp(chatCtx(person.id), { taskId: t.id, planStart: '2026-10-10', planFinish: '2026-10-11', parent: epic.id })
     expect(await row(t.id)).toMatchObject({ parentId: epic.id, planStart: new Date('2026-10-10T00:00:00Z') })
     await expectForbidden(updateTaskOp(runCtx('another-project'), { taskId: t.id, planStart: '2026-10-12' }))
     expect((await row(t.id)).planStart).toEqual(new Date('2026-10-10T00:00:00Z'))

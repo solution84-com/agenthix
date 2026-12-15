@@ -1,13 +1,13 @@
 /** What each Show choice puts on the timeline, as an ordered list of rows (spec §3). Pure. */
 import { ms } from './layout'
 import type {
-  TimelineLaneData, TimelineData, TimelineEpicData, TimelineMilestoneData, TimelineShow, TimelineTaskData,
+  TimelineLaneData, TimelineData, TimelineParentData, TimelineMilestoneData, TimelineShow, TimelineTaskData,
 } from './types'
 
 export type TimelineRow =
   | { kind: 'lane'; lane: TimelineLaneData; folded: boolean }
   | { kind: 'sprints'; lane: TimelineLaneData }
-  | { kind: 'epic'; epic: TimelineEpicData; indent: boolean }
+  | { kind: 'parent'; parent: TimelineParentData; indent: boolean }
   | { kind: 'task'; task: TimelineTaskData; indent: boolean }
   | { kind: 'milestone'; milestone: TimelineMilestoneData }
   | { kind: 'heading'; id: string; label: string }
@@ -27,24 +27,24 @@ const when = (t: TimelineTaskData): number => {
   const at = t.planStart ?? t.planFinish ?? t.startAt
   return at ? ms(at) : Number.MAX_SAFE_INTEGER
 }
-const epicWhen = (e: TimelineEpicData): number => (e.span ? ms(e.span.start) : when(e))
+const parentWhen = (e: TimelineParentData): number => (e.span ? ms(e.span.start) : when(e))
 const byWhen = <T,>(key: (x: T) => number) => (a: T, b: T) => key(a) - key(b)
 
 function laneRows(data: TimelineData, lane: TimelineLaneData, show: TimelineShow): TimelineRow[] {
-  const epics = data.epics.filter(e => e.laneId === lane.id).sort(byWhen(epicWhen))
+  const parents = data.parents.filter(e => e.laneId === lane.id).sort(byWhen(parentWhen))
   const rows: TimelineRow[] = []
   if (lane.sprints.length > 0) rows.push({ kind: 'sprints', lane })
 
-  if (show === 'epics') {
-    for (const epic of epics) rows.push({ kind: 'epic', epic, indent: false })
+  if (show === 'parents') {
+    for (const parent of parents) rows.push({ kind: 'parent', parent, indent: false })
   } else {
-    const inLane = new Set(epics.map(e => e.id))
+    const inLane = new Set(parents.map(e => e.id))
     const mine = data.tasks.filter(t => t.laneId === lane.id)
-    for (const epic of epics) {
-      rows.push({ kind: 'epic', epic, indent: false })
-      for (const task of mine.filter(t => t.epicId === epic.id).sort(byWhen(when))) rows.push({ kind: 'task', task, indent: true })
+    for (const parent of parents) {
+      rows.push({ kind: 'parent', parent, indent: false })
+      for (const task of mine.filter(t => t.parent?.id === parent.id).sort(byWhen(when))) rows.push({ kind: 'task', task, indent: true })
     }
-    for (const task of mine.filter(t => !t.epicId || !inLane.has(t.epicId)).sort(byWhen(when))) {
+    for (const task of mine.filter(t => !t.parent?.id || !inLane.has(t.parent.id)).sort(byWhen(when))) {
       rows.push({ kind: 'task', task, indent: false })
     }
   }
@@ -54,23 +54,25 @@ function laneRows(data: TimelineData, lane: TimelineLaneData, show: TimelineShow
 
 function milestoneRows(data: TimelineData, hidden: ReadonlySet<string>): TimelineRow[] {
   const rows: TimelineRow[] = []
-  const epicById = new Map(data.epics.filter(e => !e.laneId || !hidden.has(e.laneId)).map(e => [e.id, e]))
+  const parentById = new Map(data.parents.filter(e => !e.laneId || !hidden.has(e.laneId)).map(e => [e.id, e]))
+  const taskById = new Map(data.tasks.filter(t => !t.laneId || !hidden.has(t.laneId)).map(t => [t.id, t]))
   const placed = new Set<string>()
   for (const milestone of [...data.milestones].sort(byWhen(m => ms(m.date)))) {
     rows.push({ kind: 'milestone', milestone })
-    for (const id of milestone.epicIds) {
-      const epic = epicById.get(id)
-      if (!epic) continue
+    for (const id of milestone.taskIds) {
+      const parent = parentById.get(id)
+      const task = taskById.get(id)
+      if (parent) rows.push({ kind: 'parent', parent, indent: true })
+      else if (task) rows.push({ kind: 'task', task, indent: true })
       placed.add(id)
-      rows.push({ kind: 'epic', epic, indent: true })
     }
   }
-  const rest = [...epicById.values()].filter(e => !placed.has(e.id)).sort(byWhen(epicWhen))
+  const rest = [...parentById.values()].filter(e => !placed.has(e.id)).sort(byWhen(parentWhen))
   if (rest.length > 0) {
     rows.push({ kind: 'heading', id: 'no-milestone', label: 'Not under a milestone in view' })
-    for (const epic of rest) rows.push({ kind: 'epic', epic, indent: false })
+    for (const parent of rest) rows.push({ kind: 'parent', parent, indent: false })
   }
-  if (rows.length === 0) rows.push({ kind: 'empty', id: 'milestones', label: 'No milestones or epics in this range.' })
+  if (rows.length === 0) rows.push({ kind: 'empty', id: 'milestones', label: 'No milestones, and nothing with subtasks, in this range.' })
   return rows
 }
 

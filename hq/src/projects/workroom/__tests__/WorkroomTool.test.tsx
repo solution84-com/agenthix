@@ -60,7 +60,7 @@ function show(r: WorkroomProject, admin = true) {
     : { data: { agents: [{ agentId: 'w', name: 'Writer', handle: 'writer', avatarUrl: null, running: [], ready: [
       { id: 'r1', key: 'WEB-82', title: 'Choose a host', typeName: 'Task', columnName: 'To do' },
       { id: 'r2', key: 'WEB-84', title: 'List accessibility issues', typeName: 'Bug', columnName: 'Triaged' },
-    ] }], cantRun: [{ id: 'e', key: 'WEB-8', title: 'Launch the new website', typeName: 'Epic', columnName: null, agentId: 'w', reason: 'epic' }] } }))
+    ] }], cantRun: [{ id: 'e', key: 'WEB-8', title: 'Launch the new website', typeName: 'Epic', columnName: null, agentId: 'w', reason: 'noAgent' }] } }))
   render(<MemoryRouter><WorkroomTool projectId="p" projectKey="WEB" projectName="Website relaunch" isProjectAdmin={admin} /></MemoryRouter>)
 }
 
@@ -103,7 +103,7 @@ describe('the Workroom', () => {
     fireEvent.click(within(screen.getByRole('article', { name: 'Writer' })).getByRole('button', { name: 'Start' }))
     const dialog = screen.getByRole('dialog')
     expect(within(dialog).getByText('Can’t run')).toBeTruthy()
-    expect(within(dialog).getByText('an epic: never run')).toBeTruthy()
+    expect(within(dialog).getByText('no agent')).toBeTruthy()
     fireEvent.click(within(dialog).getByRole('checkbox', { name: /WEB-84/ }))
     fireEvent.click(within(dialog).getByRole('button', { name: 'Start 1 task' }))
     expect(actions.startAgentInProject).toHaveBeenCalledWith({ projectId: 'p', agentId: 'w', taskIds: ['r1'] })
@@ -115,7 +115,7 @@ describe('the Workroom', () => {
     const dialog = screen.getByRole('dialog', { name: 'Start Writer on 2 tasks?' })
     const titleRow = within(dialog).getByRole('heading', { name: 'Start Writer on 2 tasks?' }).parentElement!
     expect(within(titleRow).getAllByRole('img')[0].getAttribute('aria-label')).toMatch(/^Writer/)
-    expect(within(dialog).getByText('an epic: never run').parentElement!.textContent).toBe('WEB-8Launch the new website · an epic: never run')
+    expect(within(dialog).getByText('no agent').parentElement!.textContent).toBe('WEB-8Launch the new website · no agent')
   })
 
   it('greys Start with every tick cleared', () => {

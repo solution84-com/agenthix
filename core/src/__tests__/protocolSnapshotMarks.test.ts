@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { snapshotOf } from './protocolSnapshot/fixture.js'
-import { judge, parseDeprecationMark } from './protocolSnapshot/rules.js'
+import { judge as judgeBy, parseDeprecationMark, STABLE } from './protocolSnapshot/rules.js'
+import type { Snapshot } from './protocolSnapshot/shape.js'
+
+/** The rule of a platform declared stable (adr-0136); what holds until then is the last block's. */
+const judge = (before: Snapshot, now: Snapshot, previous: Snapshot | null = null) => judgeBy(before, now, previous, new Set(), true)
 
 const run = (mark: string | null, version: string, extra = '') => snapshotOf({
   'index.ts': `
@@ -140,5 +144,21 @@ describe('something leaves only after it was deprecated @SC-1134', () => {
     const v = judge(run(MARK, '1.1'), snapshotOf({ 'index.ts': 'export type Run = { id: string }' }, '1.2'))
     expect(v.problems.join()).toMatch(/the major must move: the version must become 2\.0/)
     expect(v.problems.join()).not.toMatch(UNMARKED)
+  })
+})
+
+describe('until the platform is declared stable, a release may break (adr-0235)', () => {
+  const MARK = 'since 1.1; stops working in 3.0. Nothing replaces it.'
+  const gone = (version: string) => snapshotOf({ 'index.ts': 'export type Run = { id: string }' }, version)
+
+  it('is the rule now: something leaves without a mark, but never without its major', () => {
+    expect(STABLE).toBe(false)
+    expect(judgeBy(run(null, '1.0'), gone('2.0')).problems).toEqual([])
+    expect(judgeBy(run(null, '1.0'), gone('1.1')).problems.join()).toMatch(/the major must move: the version must become 2\.0/)
+  })
+
+  it('what is marked may stay past its major, since no code is kept for the one before, and is gone when its mark says', () => {
+    expect(judgeBy(run(MARK, '1.1'), run(MARK, '2.0')).problems).toEqual([])
+    expect(judgeBy(run(MARK, '1.1'), run(MARK, '3.0')).problems.join()).toMatch(/Run\.page stopped working in 3\.0: it must be gone/)
   })
 })

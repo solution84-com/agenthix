@@ -19,7 +19,6 @@ const h = vi.hoisted(() => {
     exchanges: 0,
     cap: 20,
     written: [] as unknown[],
-    comments: [] as unknown[],
     dispatched: [] as unknown[],
     asks: [] as Record<string, unknown>[],
     dispatchFails: null as string | null,
@@ -67,7 +66,6 @@ vi.mock('../../../server/controlplane/runOnBehalfOf', () => ({ personOfRun: asyn
 vi.mock('../../../server/controlplane/capabilityRun', () => ({ runOfCapability: async (_c: unknown, runId: string) => (runId === 'run-1' ? { id: 'run-1' } : null) }))
 vi.mock('../../../projects/taskOnBehalfOf', () => ({ personMayWorkInProject: async (projectId: string) => h.state.access.has(`project:${projectId}`) }))
 vi.mock('../../store/messages', () => ({ appendMessage: async (input: unknown) => { h.state.written.push(input); return { message: { id: 'q1' } } } }))
-vi.mock('../../../projects/taskStateService', () => ({ createTaskComment: async (c: unknown) => { h.state.comments.push(c) } }))
 vi.mock('../answeringSite', () => ({
   ANSWERING_SITE_TOO_OLD: 'too old',
   answeringSiteRefusal: async () => h.state.siteTooOld,
@@ -97,7 +95,7 @@ const run = (over: Record<string, unknown> = {}): CallerContext => ({
 const args = (over: Record<string, unknown> = {}) => ({ agent: 'Architect', question: 'How are payments reconciled?', runId: 'run-1', ...over })
 
 beforeEach(() => {
-  Object.assign(h.state, { exchanges: 0, cap: AGENT_EXCHANGE_CAP, written: [], comments: [], dispatched: [], asks: [], dispatchFails: null, conversationPerson: 'mia', siteTooOld: null, modelServes: true, dispatchError: null, projectLookups: [], conversationsMade: 0 })
+  Object.assign(h.state, { exchanges: 0, cap: AGENT_EXCHANGE_CAP, written: [], dispatched: [], asks: [], dispatchFails: null, conversationPerson: 'mia', siteTooOld: null, modelServes: true, dispatchError: null, projectLookups: [], conversationsMade: 0 })
   h.state.projects = [
     { id: 'shop', key: 'QR', name: 'Storefront', personalOwnerId: null, personalSpace: false },
     { id: 'pay', key: 'PAY', name: 'Payments', personalOwnerId: null, personalSpace: false },
@@ -151,7 +149,6 @@ describe('ask_agent refuses @SC-2293', () => {
     expect(h.state.conversationsMade).toBe(0)
     // The other project is never looked up: only the run's own.
     expect(h.state.projectLookups).toEqual(['shop'])
-    expect(h.state.comments).toEqual([expect.objectContaining({ taskId: 't1', content: 'Kernel can only ask agents in Storefront, so nobody was asked.' })])
   })
 
   it('an agent that works only in another project, named without one: the same refusal, naming nothing of elsewhere', async () => {
@@ -190,12 +187,11 @@ describe('ask_agent refuses @SC-2293', () => {
     expect(h.state.exchanges).toBe(0)
   })
 
-  it('an asked place whose site is older than 1.4: refused before anything is sent, no exchange spent, the task told', async () => {
+  it('an asked place whose site is older than 1.4: refused before anything is sent, no exchange spent, the run told why', async () => {
     h.state.siteTooOld = 'too old'
     await expect(askAgentOp(run(), args())).rejects.toMatchObject({ code: 'unavailable', message: 'too old' })
     nothingHappened()
     expect(h.state.exchanges).toBe(0)
-    expect(h.state.comments).toEqual([expect.objectContaining({ taskId: 't1', content: expect.stringContaining('too old') })])
   })
 
   it('an asked agent with no working model: refused before anything is sent, no exchange spent, the run told who can fix it', async () => {
@@ -206,7 +202,6 @@ describe('ask_agent refuses @SC-2293', () => {
     expect(err.message).toContain('organisation admin can set one up')
     nothingHappened()
     expect(h.state.exchanges).toBe(0)
-    expect(h.state.comments).toEqual([expect.objectContaining({ taskId: 't1', content: expect.stringContaining('no working model') })])
   })
 
   it('a run whose person lost access to its own project', async () => {
@@ -217,14 +212,13 @@ describe('ask_agent refuses @SC-2293', () => {
 })
 
 describe('the cap on exchanges', () => {
-  it('asks while under it, then stops at it, says so on the task, and asks nobody', async () => {
+  it('asks while under it, then stops at it, tells the run so, and asks nobody', async () => {
     h.state.cap = 2
     await askAgentOp(run(), args())
     await askAgentOp(run(), args())
-    await expect(askAgentOp(run(), args())).rejects.toMatchObject({ code: 'conflict' })
+    await expect(askAgentOp(run(), args())).rejects.toMatchObject({ code: 'conflict', message: expect.stringContaining('reached its limit') })
     expect(h.state.dispatched).toHaveLength(2)
     expect(h.state.written).toHaveLength(2)
-    expect(h.state.comments).toEqual([expect.objectContaining({ taskId: 't1', content: expect.stringContaining('limit') })])
   })
 
   it('counts an ask whose answer could not start: the cap is not given back', async () => {
@@ -263,7 +257,6 @@ describe('an ask', () => {
     expect(out.text).toContain('End your turn')
     expect(h.state.written).toEqual([expect.objectContaining({ role: 'AGENT', agentId: 'kernel', alsoFrom: ['project:shop'], onlyFrom: true })])
     expect(h.state.asks[0]).toMatchObject({ personId: 'mia', place: 'project:shop', askingPlace: 'project:shop', askedAgentId: 'architect', askingRunId: 'run-1', answeringSessionId: 'worker-1', answeringRunId: 'answer-run-1' })
-    expect(h.state.comments).toEqual([])
     expect(ev.changed).toHaveLength(1)
     expect(ev.changed[0]).toMatch(/^t1:/)
   })

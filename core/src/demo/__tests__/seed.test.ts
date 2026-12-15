@@ -116,12 +116,11 @@ describe("parseDemoSeed: the sprint, the invitation and the skill's places @SC-1
     return { ...texts, [file]: JSON.stringify(doc) }
   }
 
-  it('refuses an epic or a backlog task in a sprint, and a task of another project', async () => {
-    const texts = await mutate('organisation', d => { d.sprints[0].tasks.push('WEB-8', 'WEB-6', 'RES-2') })
+  it('refuses a backlog task in a sprint, and a task of another project', async () => {
+    const texts = await mutate('organisation', d => { d.sprints[0].tasks.push('WEB-6', 'RES-2') })
     const err = (() => { try { parseDemoSeed(texts) } catch (e) { return e as DemoSeedError } })()
     const said = err?.problems.map(p => p.message).join('\n')
-    expect(said).toMatch(/WEB-8 is an epic or in the backlog/)
-    expect(said).toMatch(/WEB-6 is an epic or in the backlog/)
+    expect(said).toMatch(/WEB-6 is in the backlog/)
     expect(said).toMatch(/RES-2 is not a task of WEB/)
   })
 

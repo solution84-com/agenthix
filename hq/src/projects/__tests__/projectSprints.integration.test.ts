@@ -6,7 +6,7 @@
  */
 import { describe, it, expect, vi } from 'vitest'
 import { prisma } from '../../test/db'
-import { createUser, createProject } from '../../test/factories'
+import { createUser, createProject, readerOf } from '../../test/factories'
 
 vi.mock('wasp/server', async () => {
   const actual = await vi.importActual<any>('wasp/server')
@@ -25,7 +25,7 @@ import { createTaskType } from '../taskTypeService'
 import { addTypeColumn, setDefaultColumn } from '../typeColumnService'
 import { originByPerson } from '../taskOnBehalfOf'
 import {
-  addNextSprint, EPIC_NOT_IN_SPRINT, finishProjectSprint, ONLY_CURRENT_FINISHES, planIntoSprint, SAY_WHERE_UNFINISHED, setSprintLength,
+  addNextSprint, finishProjectSprint, ONLY_CURRENT_FINISHES, planIntoSprint, SAY_WHERE_UNFINISHED, setSprintLength,
   SPRINT_FINISHED, SPRINTS_ALREADY_STARTED, startSprints, takeOutOfSprint, updateProjectSprint,
 } from '../projectSprintService'
 import { readProjectSprints, readSprintTasks } from '../projectSprintView'
@@ -52,7 +52,7 @@ describe('the series', () => {
     expect(s2).toMatchObject({ number: 2, startDate: day('2026-11-17'), finishDate: day('2026-11-30') })
     await addNextSprint(p.id)
     await expect(addNextSprint(p.id)).rejects.toMatchObject({ statusCode: 409 })
-    const read = await readProjectSprints(p.id, true, day('2026-11-08'))
+    const read = await readProjectSprints(p.id, readerOf(), day('2026-11-08'))
     expect(read).toMatchObject({ lengthDays: 14, current: { number: 1, status: 'current', daysLeft: 9 }, mayPlanAhead: false })
     expect(read.upcoming.map(s => s.number)).toEqual([2, 3])
   })
@@ -97,15 +97,17 @@ describe('planning', () => {
     const s = await startSprints(p.id, { startDate: new Date(), days: 14 })
     await planIntoSprint(s.id, [a.id])
     await planIntoSprint(s.id, [b.id], { beforeTaskId: a.id })
-    expect((await readSprintTasks(s.id, true)).map(c => c.title)).toEqual(['B', 'A'])
+    expect((await readSprintTasks(s.id, readerOf())).map(c => c.title)).toEqual(['B', 'A'])
     await expect(planIntoSprint(s.id, [a.id, b.id], { afterTaskId: a.id })).rejects.toMatchObject({ statusCode: 400 })
   })
 
-  it('refuses an epic, another project\'s task, and a finished sprint', async () => {
+  it('plans an epic as any task, and refuses another project\'s task, and a finished sprint', async () => {
     const { project: p, builtIn, make } = await project()
     const epic = await make('Epic', { typeId: builtIn.EPIC })
     const s = await startSprints(p.id, { startDate: new Date(), days: 14 })
-    await expect(planIntoSprint(s.id, [epic.id])).rejects.toMatchObject({ message: EPIC_NOT_IN_SPRINT })
+    await planIntoSprint(s.id, [epic.id])
+    expect((await row(epic.id)).sprintId).toBe(s.id)
+    await moveTask(epic.id, { state: 'DONE' })
     const other = await project()
     const theirs = await other.make('Theirs')
     await expect(planIntoSprint(s.id, [theirs.id])).rejects.toMatchObject({ statusCode: 400 })
@@ -138,7 +140,7 @@ describe('finishing', () => {
     expect(result).toMatchObject({ finished: { number: 1, unfinishedCount: 1, unfinishedMovedOn: true }, next: { number: 2 }, movedTaskIds: [open.id] })
     expect((await row(done.id)).sprintId).toBe(s1.id)
     expect(await row(open.id)).toMatchObject({ sprintId: result.next.id, state: 'TODO' })
-    const read = await readProjectSprints(p.id, true, day('2026-11-18'))
+    const read = await readProjectSprints(p.id, readerOf(), day('2026-11-18'))
     expect(read.current?.number).toBe(2)
     expect(read.past[0]).toMatchObject({ number: 1, counts: { DONE: 1, total: 1 }, unfinishedCount: 1 })
   })
@@ -166,7 +168,7 @@ describe('finishing', () => {
   it('past its last day it stays current, overdue (N7)', async () => {
     const { project: p } = await project()
     await startSprints(p.id, { startDate: day('2026-11-03'), days: 12 })
-    const read = await readProjectSprints(p.id, true, day('2026-11-16'))
+    const read = await readProjectSprints(p.id, readerOf(), day('2026-11-16'))
     expect(read.current).toMatchObject({ number: 1, daysLeft: 0, daysOverdue: 2, finishedAt: null })
   })
 

@@ -17,7 +17,7 @@ vi.mock('wasp/client/operations', () => ({
 }))
 vi.mock('@agenthix/ui/tasks', () => ({ TaskFact: ({ label, children }: { label: string; children: React.ReactNode }) => <div><span>{label}</span>{children}</div> }))
 
-import { EPIC_HAS_NO_SPRINT, FINISHED_SPRINT_KEEPS, TaskSprintFact } from '../TaskSprintFact'
+import { FINISHED_SPRINT_KEEPS, TaskSprintFact } from '../TaskSprintFact'
 import { TaskFieldFacts } from '../TaskFieldFacts'
 
 afterEach(() => { cleanup(); vi.clearAllMocks() })
@@ -39,7 +39,7 @@ describe("a task's Sprint", () => {
     expect(ops.takeOut).toHaveBeenCalledWith({ projectId: 'p1', taskIds: ['t1'] })
   })
 
-  it('keeps a task in a finished sprint, and never plans an epic, saying why', () => {
+  it('keeps a task in a finished sprint, saying why, and plans an epic as any task', () => {
     render(<TaskSprintFact task={{ id: 't1', projectId: 'p1', sprintId: 's3' }} canChange change={change} onChanged={vi.fn()} />)
     const select = screen.getByRole('combobox', { name: 'Sprint' }) as HTMLSelectElement
     expect(select.disabled).toBe(true)
@@ -48,8 +48,7 @@ describe("a task's Sprint", () => {
     cleanup()
     render(<TaskSprintFact task={{ id: 'e1', projectId: 'p1', sprintId: null, type: { kind: 'EPIC' } }} canChange change={change} onChanged={vi.fn()} />)
     const epic = screen.getByRole('combobox', { name: 'Sprint' }) as HTMLSelectElement
-    expect(epic.disabled).toBe(true)
-    expect(epic.parentElement?.parentElement?.getAttribute('title')).toBe(EPIC_HAS_NO_SPRINT)
+    expect(epic.disabled).toBe(false)
   })
 })
 

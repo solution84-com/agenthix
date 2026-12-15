@@ -9,6 +9,8 @@ import type { Prisma } from '@prisma/client'
 import type {
   BoardAcrossProjects, BoardFields, BoardSummary, BoardView, BoardViewSpec, SprintView, TaskCard,
 } from '@agenthix/core'
+import { shownPointers } from './planning/shownPointers'
+import type { TasksReader } from './taskAccess'
 import { withRunFacts } from './taskRunFacts'
 import { agentRef, TASK_KIND_INCLUDE, taskFields, taskProjectRef } from './taskWire'
 import { daysLeft, sprintTitle } from './sprintSeries'
@@ -79,20 +81,22 @@ export async function readAllBoards(userId: string): Promise<BoardAcrossProjects
 const CARD_INCLUDE = { assignedAgent: { select: { id: true, name: true, handle: true } }, ...TASK_KIND_INCLUDE } satisfies Prisma.TaskInclude
 
 /** A task as a board shows it: the row, its agent, why its run waits, its key, and whether it needs a person. */
-async function taskCards(where: Prisma.TaskWhereInput, projectKey: string, seesWork: boolean): Promise<TaskCard[]> {
+async function taskCards(where: Prisma.TaskWhereInput, projectKey: string, reader: TasksReader): Promise<TaskCard[]> {
+  const { seesWork } = reader
   const rows = await prisma.task.findMany({ where, include: CARD_INCLUDE, orderBy: RANK_ORDER })
   const shown = await withRunFacts(rows, () => seesWork)
+  const pointers = await shownPointers(rows, reader.userId)
   return shown.map(t => ({
-    ...taskFields(t, seesWork), assignedAgent: agentRef(t.assignedAgent), runWait: seesWork ? t.runWait : null,
+    ...taskFields(t, seesWork, pointers), assignedAgent: agentRef(t.assignedAgent), runWait: seesWork ? t.runWait : null,
     taskKey: `${projectKey}-${t.number}`, needsYou: seesWork && needsYou(t),
   }))
 }
 
 /** One board: a saved board by its id, or the project's Task state board by the project's id. */
-export async function readBoardView(boardId: string, projectId: string, seesWork: boolean): Promise<BoardView> {
+export async function readBoardView(boardId: string, projectId: string, reader: TasksReader): Promise<BoardView> {
   const builtIn = boardId === projectId
   const [read, project, sprint] = await Promise.all([
-    readBoard(builtIn ? { projectId, kind: 'STATE' } : { boardId }, seesWork),
+    readBoard(builtIn ? { projectId, kind: 'STATE' } : { boardId }, reader),
     prisma.project.findUniqueOrThrow({ where: { id: projectId }, select: { id: true, name: true, key: true } }),
     projectCurrentSprint(projectId),
   ])
@@ -103,7 +107,7 @@ export async function readBoardView(boardId: string, projectId: string, seesWork
     projectId, project: taskProjectRef(project),
     view: { kind: spec.kind, typeId: spec.typeId, fieldId: spec.fieldId, filter: spec.filter },
     viewColumns: read.columns.map(c => ({ key: c.key, name: c.name, colour: c.colour, count: c.count })),
-    tasks: await taskCards({ id: { in: shownIds }, projectId }, project.key, seesWork),
+    tasks: await taskCards({ id: { in: shownIds }, projectId }, project.key, reader),
     currentSprint: sprint,
   }
 }

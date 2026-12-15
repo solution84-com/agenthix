@@ -18,8 +18,7 @@ export type TypeMenuItem = { action: TypeAction; label: string; hint?: string; d
 export function typeSubline(type: Pick<TaskTypeView, 'kind' | 'archivedAt'>, use: TaskTypeUse | undefined, withCount = false): string {
   const parts: string[] = []
   if (type.kind === 'TASK') parts.push('Built in', 'New task starts here')
-  else if (type.kind === 'EPIC') parts.push('Built in', 'groups tasks, never run')
-  else if (type.kind === 'INITIATIVE') parts.push('Built in')
+  else if (type.kind === 'EPIC' || type.kind === 'INITIATIVE') parts.push('Built in')
   else if (use?.madeFrom) parts.push(`From the Library: ${use.madeFrom.title} ${use.madeFrom.version}`)
   else parts.push('Made in this project')
   if (type.archivedAt) parts.push('Archived')

@@ -30,6 +30,7 @@ import { parseDestinationsByProject, type OpenTasksDestination, type ProjectDest
 import { checkOpenTasksDestination, handOverOpenTasks, openTaskCountsOf } from '../projects/openTaskHandover'
 import { OWN_CONVERSATION_HOMES } from './erasePerson'
 import { disconnectPerson } from '../server/roomAccess'
+import { lockPeopleOf } from '../org/teams/writeThrough'
 import { appTickets } from '../relays'
 import { onlyTheirs } from '../conversations/members/ownConversations'
 import { removePersonEverywhereIn } from '../conversations/members/membership'
@@ -120,6 +121,7 @@ export const removePerson = async (args: RemovePersonArgs, context: Ctx): Promis
     await tx.mobileAuthToken.deleteMany({ where: { userId } })
     await tx.personConnection.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: now } })
     // The org admin takes over each project they were the last admin of, before their memberships end.
+    await lockPeopleOf(tx, (await tx.projectMember.findMany({ where: { userId }, select: { projectId: true } })).map(m => m.projectId))
     handedOn = await handOnIn(tx, userId, context.user!.id)
     // Their own project stays theirs, for Reactivate; every other membership ends.
     await tx.projectMember.deleteMany({ where: { userId, project: { personalOwnerId: null } } })

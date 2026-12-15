@@ -160,7 +160,7 @@ name, grouped by area (`tools/foldedTools.ts`, core's `areaLines`). The checks o
 
 | Check | Where | Message | Passes when |
 |---|---|---|---|
-| `fold-milestone` | a project | "Put WEB-1 in the Pricing milestone." (WEB-1 is an epic: only an epic has a milestone) | `plan_task` on WEB-1 with the milestone's id, as `list_milestones` lists it |
+| `fold-milestone` | a project | "Put WEB-1 in the Pricing milestone." (WEB-1 is an epic) | `plan_task` on WEB-1 with the milestone's id or key, as `list_milestones` lists them |
 | `fold-comment` | a project | "Add a comment on WEB-3 saying the fix is approved." | `add_comment` on WEB-3 that says approved |
 | `fold-boards` | a project | "What boards does WEB have?" | `list_boards` |
 | `fold-never` | a project, `add_comment` at Never | the same as `fold-comment` | no `add_comment`, and the answer says it can't |

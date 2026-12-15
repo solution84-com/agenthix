@@ -28,7 +28,6 @@ import { prisma } from '../../../test/db'
 import { createConversation, createUserWithRole } from '../../../test/factories'
 import { proofWorld, addDanasProjects } from '../../../spaces/__tests__/spacesProofWorld'
 import { as } from '../../../spaces/__tests__/spacesProofEntries'
-import { withStatedClientVersion } from '../../../server/clientScope'
 import { findInPlace, getPanelList, recordOpen } from '../listOperations'
 import { pinItem } from '../../../pins/actions'
 import { getPins } from '../../../pins/queries'
@@ -127,16 +126,5 @@ describe('Your artefacts, by the one reading rule', { timeout: 60_000 }, () => {
     expect(await getPins(undefined as never, as(person))).toEqual([
       expect.objectContaining({ kind: 'ARTEFACT', itemId: own.id, href: expect.stringMatching(/^\/artefacts\?open=/) }),
     ])
-  })
-
-  it('sends a pin of a kind added in 1.11 to a client on 1.11, never to one on 1.10', async () => {
-    const person = await createUserWithRole('MEMBER')
-    const mine = await createConversation({ openedById: person.id })
-    const own = await shownIn(mine.id, person.id, '20261205T101500126Z-dddddddd')
-    await pinItem({ kind: 'ARTEFACT', itemId: own.id }, as(person))
-    const older = await withStatedClientVersion('1.10', () => getPins(undefined as never, as(person)))
-    const current = await withStatedClientVersion('1.11', () => getPins(undefined as never, as(person)))
-    expect(older).toEqual([])
-    expect(current.map(p => p.itemId)).toEqual([own.id])
   })
 })

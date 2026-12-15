@@ -51,7 +51,7 @@ describe('the agents\' task tools, in the new model', () => {
     expect(Object.keys(run.args)).toEqual(['taskId'])
     for (const words of [
       /Start a task now/, /agent's line/, /Answers at once/,
-      /the task this run is working on/, /an epic/, /archived/, /no agent/, /start time still to come/, /deeper in a chain/,
+      /the task this run is working on/, /archived/, /no agent/, /start time still to come/, /deeper in a chain/,
       /set_task_schedule/,
     ]) expect(run.description).toMatch(words)
   })
@@ -81,10 +81,10 @@ describe('the agents\' task tools, in the new model', () => {
     expect(description('open_board')).toMatch(/changes nothing/)
   })
 
-  it('name a task, an epic and a project by key or id, and say once per tool that the other ids come from list_boards', () => {
+  it('name a task, a parent and a project by key or id, and say once per tool that the other ids come from list_boards', () => {
     const create = TASK_TOOL_DECLARATIONS.find(t => t.name === 'create_task')!
     expect(create.args.projectId!.description).toMatch(/key/)
-    expect(create.args.epicId!.description).toMatch(/key or id/)
+    expect(create.args.parent!.description).toMatch(/key or id/)
     for (const name of ['create_task', 'update_task']) {
       const t = TASK_TOOL_DECLARATIONS.find(d => d.name === name)!
       expect(t.description, name).toMatch(/come from list_boards/)

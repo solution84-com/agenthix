@@ -11,6 +11,8 @@ import { triggerSnapshotPush } from '../server/dashboard/debouncedPush'
 import { boardCard, boardRowOf, CARD_SELECT, showsOnlyWork, type BoardCard } from './boardCardService'
 import { notifyBoardsOfTasks } from './boardNotify'
 import { columnKeyOf, dropChange, isOnBoard, matchesFilter, type BoardSpec, type BoardTaskRow } from './boardViewRules'
+import { parentsOf } from './planning/pointers'
+import type { TasksReader } from './taskAccess'
 import { refuseChangingRuns } from './workFields'
 import { BOARD_NOT_FOUND, columnsOf, currentSprintId, fieldValuesOf, resolveBoard, type BoardRef } from './boardViewService'
 import { writeFieldValue } from './fieldService'
@@ -37,8 +39,9 @@ async function rowOn(spec: BoardSpec, taskId: string): Promise<{ row: BoardTaskR
   return { row: boardRowOf(card, optionId), projectId: card.projectId }
 }
 
-/** `seesWork`: whether who drops it sees the project's work; anyone else plans, and changes no run. */
-export async function dropOnBoard(ref: BoardRef, drop: BoardDrop, actor: TaskActor, seesWork: boolean): Promise<BoardCard> {
+/** `by`: who drops it; someone who doesn't see the project's work plans, and changes no run. */
+export async function dropOnBoard(ref: BoardRef, drop: BoardDrop, actor: TaskActor, by: TasksReader): Promise<BoardCard> {
+  const { seesWork } = by
   if (drop.afterTaskId && drop.beforeTaskId) throw new HttpError(400, 'Name the card it goes after, or the one it goes before, not both. Nothing was changed.')
   const board = await resolveBoard(ref)
   const { spec } = board
@@ -72,7 +75,8 @@ export async function dropOnBoard(ref: BoardRef, drop: BoardDrop, actor: TaskAct
   } else if (neighbourId) {
     await moveTask(drop.taskId, place, actor)
   }
-  return boardCard(await prisma.task.findUniqueOrThrow({ where: { id: drop.taskId }, select: CARD_SELECT }), seesWork)
+  const card = await prisma.task.findUniqueOrThrow({ where: { id: drop.taskId }, select: CARD_SELECT })
+  return boardCard(card, seesWork, await parentsOf([card], by.userId))
 }
 
 /** The value and the rank in one transaction, under the project's order lock, so a drop lands whole or not at all. */

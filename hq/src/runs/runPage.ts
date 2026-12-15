@@ -63,7 +63,7 @@ export async function readRunPage(me: string, args: { runId: string; sessionId?:
       select: { id: true, runId: true, state: true, runState: true, runStateReason: true, type: { select: { kind: true } } },
     })
     : null
-  const need = task ? needOf({ ...task, typeKind: task.type?.kind ?? null }) : null
+  const need = task ? needOf(task) : null
   const placed = placeRun(run, task ? { latestRunId: task.runId, need } : null)
   const kind = task ? 'task' as const : 'reply' as const
   const dispatch = dispatchFactsOf(run.metadata)

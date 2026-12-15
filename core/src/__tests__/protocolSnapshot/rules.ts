@@ -9,10 +9,17 @@
  * carried a mark in the committed snapshot. Once the major passes the mark's "since" major, the thing leaves the
  * current code (kept only in the code for peers one major behind); once it reaches the "stops working" version, it is
  * gone from that too.
+ *
+ * That is the rule of a platform declared stable (`STABLE`). Until then (adr-0235) something may leave without a mark,
+ * the major moving with it, and no code is kept for a previous major: what is marked stays where it is until it is taken
+ * out, at its "stops working" version at the latest.
  */
 import { parseProtocolVersion, type ProtocolVersion } from '../../protocol/connection.js'
 import { compareSnapshots, levelOf, type Change, type Level } from './compare.js'
 import type { Field, Shape, Snapshot } from './shape.js'
+
+/** Whether the platform is declared stable. A later decision record says so, and sets this (adr-0235). */
+export const STABLE = false
 
 export type DeprecationMark = { since: ProtocolVersion; stopsMajor: number; replacement: string | null }
 
@@ -64,10 +71,11 @@ export type Verdict = {
 
 /**
  * `before` is the committed snapshot; `now` what the code declares; `previousMajor` what the code kept for peers one
- * major behind declares, if any.
+ * major behind declares, if any. `stable`: which of the two rules above holds.
  */
 export function judge(
   before: Snapshot, now: Snapshot, previousMajor: Snapshot | null = null, methodMaps: ReadonlySet<string> = new Set(),
+  stable: boolean = STABLE,
 ): Verdict {
   const name = now.connection
   const problems: string[] = []
@@ -89,7 +97,7 @@ export function judge(
   }
 
   for (const c of changes) {
-    if (c.removedMark === null) {
+    if (stable && c.removedMark === null) {
       problems.push(`${name}: ${c.at} was removed without being deprecated first: it must carry an \`@deprecated\` mark for at least one minor, and leave only at a later major`)
     }
   }
@@ -106,7 +114,7 @@ export function judge(
       problems.push(`${name}: ${at}: ${m.error}`)
     } else if (is.major >= m.stopsMajor) {
       problems.push(`${name}: ${at} stopped working in ${m.stopsMajor}.0: it must be gone, and peers still on ${m.since.major}.x refused`)
-    } else if (is.major > m.since.major) {
+    } else if (stable && is.major > m.since.major) {
       problems.push(`${name}: ${at} has been deprecated since ${v(m.since)} and the major is now ${is.major}: it must leave the current code, kept only in the code for peers on ${m.since.major}.x`)
     }
   }

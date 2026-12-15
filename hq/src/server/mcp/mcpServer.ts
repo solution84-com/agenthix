@@ -65,7 +65,7 @@ export function createMcpServer(opts: { caller: CallerContext }): McpServer {
         ...TASK_MODEL_CONCEPTS,
         '',
         'Working with these tools:',
-        '- Report on a task with add_comment: what was done, the result, or why it could not proceed. The comment is posted as the person who made this connection.',
+        '- Report on a task with add_comment: what was done, the result, or why it could not proceed. The comment is posted as the person who made this connection, and everyone who sees the task reads it, people who can\'t see its project\'s work included.',
         '- Move a task with update_task (its columnId, or its state) to say it is finished, blocked or needs a person, and add a comment saying why.',
         '- Create a task with create_task for new work: it starts in Backlog unless you name a column or a state, and nothing starts it until someone does.',
         '- Do not call run_task on a task that was just created unless the person asked for it to start.',

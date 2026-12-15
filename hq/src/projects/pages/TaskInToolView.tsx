@@ -18,6 +18,8 @@ import { TaskFactsPanel, type TaskChange } from '../components/TaskFactsPanel'
 import { TaskWaiting } from '../components/TaskWaiting'
 import { TaskReworded } from '../components/TaskReworded'
 import type { TaskReworded as Reworded } from '../taskWords'
+
+type Shown = { title: string; description: string | null; reworded?: Reworded | null }
 import { useRunPeople } from '../components/useRunPeople'
 import { TaskThreadSection, useTalkAboutTask } from '../components/TaskThreadSection'
 import { TaskHeader } from '../components/TaskHeader'
@@ -57,13 +59,14 @@ interface TaskView {
   typeId?: string | null
   columnId?: string | null
   state?: TaskState
-  epicId?: string | null
+  parent?: { id?: string; key?: string; name: string } | null
   sprintId?: string | null
   boardId?: string | null
   planFinish?: string | Date | null
   scheduleAt?: string | Date | null
   title: string
   description: string | null
+  /** Null to someone who doesn't see the project's work, to whom the page draws nothing of a run. */
   runState: string
   runStateReason: string | null
   executionState?: ExecutionState
@@ -106,7 +109,7 @@ export function TaskInToolView({ taskKey, focusWaiting, backLabel, onBack, onGon
   // To a Viewer, a Planner or someone the project is only open to, the page is the plan and its comments (tasks.md T5).
   const seesWork = byKey?.project?.seesWork !== false
   const workOf = seesWork ? byKey?.id ?? '' : ''
-  const detail = useTaskDetail(byKey?.id, seesWork)
+  const detail = useTaskDetail(byKey?.id, seesWork, byKey as Shown | undefined)
   const task = detail.task as TaskView | null | undefined
   const session = detail.taskSession as { id: string; AgentRun?: unknown[] } | null | undefined
   const blocked = task ? runNeedsPerson(task.runState) : false
@@ -129,7 +132,7 @@ export function TaskInToolView({ taskKey, focusWaiting, backLabel, onBack, onGon
   usePlaceOwnTalk(!!task)
   const epic = useEpicPage(task && isEpicTask(task) ? task : null, byKey?.project?.key ?? taskKey.split('-')[0])
   const runs = (detail.taskRuns ?? null) as PageRun[] | null
-  const place = useTaskPlace(task ? { ...task, runCount: runCountOf(runs) } : null)
+  const place = useTaskPlace(task)
   const taskProject = (byKey as { project?: { id: string; personalSpace?: boolean | null } } | undefined)?.project
   const taskFiles = useTaskFileViewer(task?.id ?? '', taskKey, taskProject)
   // Whether a shell's phone top bar is there to hold the actions; they are published below, once they are known.
@@ -321,7 +324,7 @@ export function TaskInToolView({ taskKey, focusWaiting, backLabel, onBack, onGon
           <div ref={tabsRef} className="scroll-mt-14">
             <TaskRecordTabs
               task={{ ...task, key: taskKey, projectId: byKey?.projectId }} canChange={canChange} embed={embed} files={seesWork ? files.working : undefined} seesWork={seesWork}
-              tasks={isEpicTask(task) ? { count: epic.tasks.length, content: <EpicTasks epicId={task.id} projectId={task.projectId} now={now} /> } : undefined}
+              tasks={isEpicTask(task) ? { count: epic.tasks.length, content: <EpicTasks parentId={task.id} projectId={task.projectId} now={now} /> } : undefined}
             />
           </div>
         }

@@ -19,7 +19,7 @@ const choices: BoardChoices = {
       columns: [col('f1', 'Submitted', 'BACKLOG'), col('f2', 'Accepted', 'TODO'), col('f3', 'Building', 'IN_PROGRESS'), col('f4', 'Shipped', 'DONE')] },
   ],
   fields: [],
-  epics: [{ id: 'e1', key: 'WEB-20', name: 'Launch pages' }],
+  parents: [{ id: 'e1', key: 'WEB-20', name: 'Launch pages' }],
   agents: [{ id: 'w', name: 'Writer' }],
   sprints: { current: { id: 's4', name: 'Sprint 4' }, upcoming: [{ id: 's5', name: 'Sprint 5' }], past: [] },
 }
@@ -28,11 +28,11 @@ const bugs: ViewSpec = { kind: 'TYPE', typeId: 'feat', fieldId: null, filter: {}
 
 describe('the view a board shows', () => {
   it('is what was saved, with what the address changes; a cleared part is "any"', () => {
-    const saved: ViewSpec = { ...bugs, filter: { sprint: { current: true }, epicId: 'e1' } }
-    const view = applyOverrides(saved, { epic: 'any', agent: 'w' })
+    const saved: ViewSpec = { ...bugs, filter: { sprint: { current: true }, parentId: 'e1' } }
+    const view = applyOverrides(saved, { parent: 'any', agent: 'w' })
     expect(view.filter).toEqual({ sprint: { current: true }, agentId: 'w' })
     expect(isChanged(saved, view)).toBe(true)
-    expect(overridesFor(saved, view)).toEqual({ epic: 'any', agent: 'w' })
+    expect(overridesFor(saved, view)).toEqual({ parent: 'any', agent: 'w' })
     expect(isChanged(saved, applyOverrides(saved, {}))).toBe(false)
   })
 
@@ -42,8 +42,8 @@ describe('the view a board shows', () => {
   })
 
   it('is said in words, with how many of its tasks are shown', () => {
-    expect(filterWords({ sprint: { current: true }, epicId: 'e1' }, choices)).toEqual(['Sprint: current', 'Epic: Launch pages'])
-    expect(countsLine(bugs, choices, { total: 16, shown: 16 }, true)).toBe("Feature request's columns · every sprint, epic and agent · 16 tasks")
+    expect(filterWords({ sprint: { current: true }, parentId: 'e1' }, choices)).toEqual(['Sprint: current', 'Parent: Launch pages'])
+    expect(countsLine(bugs, choices, { total: 16, shown: 16 }, true)).toBe("Feature request's columns · every sprint, parent and agent · 16 tasks")
     expect(countsLine({ ...bugs, filter: { sprint: { current: true } } }, choices, { total: 16, shown: 4 }, true))
       .toBe("Feature request's columns · Sprint: current · 4 of 16 tasks shown")
     expect(countsLine({ ...bugs, filter: { sprint: { current: true } } }, choices, { total: 0, shown: 0 }, false))
@@ -98,12 +98,12 @@ describe("a card's ⋯", () => {
   })
   const labels = (items: ReturnType<typeof cardMenu>) => items.map(i => i.label)
 
-  it('runs a card not started, stops a running one, and runs a failed one again; never an epic', () => {
+  it('runs a card not started, stops a running one, and runs a failed one again, an epic as any other', () => {
     expect(labels(cardMenu(card(), ctx()))).toEqual(['Open', 'Run', 'Move to', 'Sprint'])
     expect(labels(cardMenu(card({ executionState: 'RUNNING' }), ctx()))).toEqual(['Open', 'Stop', 'Open in Runs', 'Move to', 'Sprint'])
     expect(labels(cardMenu(card({ executionState: 'FAILED' }), ctx()))).toContain('Run again')
     expect(labels(cardMenu(card({ executionState: 'NEEDS_YOU' }), ctx()))).not.toContain('Run')
-    expect(labels(cardMenu(card({ type: { id: 'e', name: 'Epic', icon: 'epic', kind: 'EPIC' } }), ctx()))).toEqual(['Open', 'Move to'])
+    expect(labels(cardMenu(card({ type: { id: 'e', name: 'Epic', icon: 'epic', kind: 'EPIC' } }), ctx()))).toEqual(['Open', 'Run', 'Move to', 'Sprint'])
   })
 
   it('greys Run with why on a card with no agent, and Move to on the execution board', () => {

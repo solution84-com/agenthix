@@ -26,9 +26,9 @@ function handshake(auth: Record<string, unknown>, headers: Record<string, string
   return { socket, error, passed }
 }
 
-const TWO_AHEAD = {
-  error: 'This app speaks protocol 3.0 and HQ speaks 1.12, too far apart to work together: upgrade HQ.',
-  reason: 'too_far_apart', hqVersion: '1.12', clientVersion: '3.0', upgrade: 'hq',
+const AHEAD = {
+  error: 'This app speaks protocol 3.0 and HQ speaks 2.0, too far apart to work together: upgrade HQ.',
+  reason: 'too_far_apart', hqVersion: '2.0', clientVersion: '3.0', upgrade: 'hq',
 }
 
 describe('the client protocol over HTTP @SC-1138', () => {
@@ -38,16 +38,26 @@ describe('the client protocol over HTTP @SC-1138', () => {
     expect(answer.locals.client).toBeUndefined()
   })
 
-  it.each(['1.0', '1.9', '2.0', '2.7'])('serves an app on %s (hq on 1.2: the same major or one ahead)', (version) => {
+  it.each(['2.0', '2.7'])('serves an app on %s (hq on 2.0: the same major)', (version) => {
     const answer = request({ 'X-Client-Protocol-Version': version, 'User-Agent': 'mobile/1.2.0' })
     expect(answer.passed).toBe(true)
     expect(answer.locals.client).toEqual({ version, userAgent: 'mobile/1.2.0' })
     expect(describeClient(answer.locals.client as never)).toBe(`client ${version} mobile/1.2.0`)
   })
 
-  it('refuses an app two majors ahead with 426, naming HQ as the side to update', () => {
+  it.each(['1.0', '1.12'])('refuses an app on %s with 426, telling it to update (adr-0235)', (version) => {
+    expect(request({ 'X-Client-Protocol-Version': version, 'User-Agent': 'mobile/1.2.0' })).toMatchObject({
+      passed: false, status: 426, headers: { 'X-Client-Protocol-Version': '2.0' },
+      body: {
+        error: `This app speaks protocol ${version} and HQ speaks 2.0, too far apart to work together: upgrade this app.`,
+        reason: 'too_far_apart', hqVersion: '2.0', clientVersion: version, upgrade: 'client',
+      },
+    })
+  })
+
+  it('refuses an app a major ahead with 426, naming HQ as the side to update', () => {
     expect(request({ 'X-Client-Protocol-Version': '3.0', 'User-Agent': 'mobile/9.0.0' })).toMatchObject({
-      passed: false, status: 426, headers: { 'X-Client-Protocol-Version': '1.12' }, body: TWO_AHEAD,
+      passed: false, status: 426, headers: { 'X-Client-Protocol-Version': '2.0' }, body: AHEAD,
     })
   })
 
@@ -64,8 +74,8 @@ describe('the client protocol over HTTP @SC-1138', () => {
     expect(request({ 'X-Client-Protocol-Version': 'one' })).toMatchObject({
       passed: false, status: 426,
       body: {
-        error: 'This app stated the protocol version "one", which is not one; HQ speaks 1.12.',
-        reason: 'malformed', hqVersion: '1.12', clientVersion: 'one', upgrade: 'client',
+        error: 'This app stated the protocol version "one", which is not one; HQ speaks 2.0.',
+        reason: 'malformed', hqVersion: '2.0', clientVersion: 'one', upgrade: 'client',
       },
     })
   })
@@ -84,22 +94,22 @@ describe('the client protocol in the socket handshake @SC-1139', () => {
     expect(socket.data).toEqual({ user: { id: 'u1' } })
   })
 
-  it.each(['1.0', '2.3'])('serves an app on %s and keeps what it stated', (version) => {
+  it.each(['2.0', '2.3'])('serves an app on %s and keeps what it stated', (version) => {
     const { socket, passed } = handshake({ clientProtocolVersion: version }, { 'user-agent': 'mobile/1.2.0' })
     expect(passed).toBe(true)
     expect(socket.data).toEqual({ user: { id: 'u1' }, client: { version, userAgent: 'mobile/1.2.0' } })
   })
 
-  it('refuses an app two majors ahead, with the same reason as the 426', () => {
+  it('refuses an app a major ahead, with the same reason as the 426', () => {
     const { error, passed } = handshake({ clientProtocolVersion: '3.0' })
     expect(passed).toBe(false)
     expect(error).toBeInstanceOf(Error)
     expect(error?.message).toBe(CLIENT_PROTOCOL_REFUSED)
-    expect(error?.data).toEqual(TWO_AHEAD)
+    expect(error?.data).toEqual(AHEAD)
   })
 
   it('reads the HTTP header when the handshake\'s auth has no version', () => {
-    expect(handshake({}, { 'x-client-protocol-version': '3.0' }).error?.data).toEqual(TWO_AHEAD)
+    expect(handshake({}, { 'x-client-protocol-version': '3.0' }).error?.data).toEqual(AHEAD)
   })
 
   it.each([['one', 'one'], [1, '(not text)'], [{ v: 1 }, '(not text)']])('refuses an unreadable version (%j)', (field, shown) => {

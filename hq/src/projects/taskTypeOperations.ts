@@ -11,7 +11,7 @@ import { requireProjectVisible } from './resourceEntitlement'
 import { requireMayPlanTask, requireSeesTasks } from './taskAccess'
 import { refuseChangingRuns } from './workFields'
 import { personActor } from './taskActivity'
-import { taskFields } from './taskWire'
+import { taskNow } from './taskWire'
 import { moveTask as moveTaskRecord } from './taskColumnService'
 import { createTaskType as createType, deleteTaskType as deleteType, listTaskTypes, reorderTaskTypes as reorderTypes, setTaskTypeArchived, updateTaskType as updateType } from './taskTypeService'
 import {
@@ -82,7 +82,8 @@ export const moveTask = async (args: MoveTaskArgs, context: Ctx): Promise<TaskFi
     typeId: optionalText(args.typeId, 'typeId'),
   }
   await refuseChangingRuns([taskId], to, seesWork)
-  return taskFields(await moveTaskRecord(taskId, { ...to, afterTaskId, beforeTaskId }, personActor(user.id)), seesWork)
+  await moveTaskRecord(taskId, { ...to, afterTaskId, beforeTaskId }, personActor(user.id))
+  return taskNow(taskId, user.id)
 }
 
 // ── Types ──

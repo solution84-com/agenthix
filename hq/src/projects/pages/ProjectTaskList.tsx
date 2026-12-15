@@ -20,7 +20,7 @@ import { pressFailureWords } from '../../shared/failureWords'
 /** How often the list reads its tasks again, so a ring shows a run's progress while the person keeps talking. */
 const TASKS_REFRESH_MS = 15_000
 
-export const NO_OPTIONS: TaskListPageData['options'] = { types: [], columns: [], epics: [], sprints: [], agents: [], projects: [], fields: [] }
+export const NO_OPTIONS: TaskListPageData['options'] = { types: [], statuses: [], parents: [], sprints: [], agents: [], projects: [], fields: [] }
 
 /**
  * A project's Tasks (T1–T5): the heading with Talk about tasks and New task, the scorecards by task state (Backlog
@@ -51,7 +51,7 @@ export function ProjectTaskList({ project, initialCard, onOpen, onOpenRun }: {
   const rows = page?.rows ?? NO_ROWS
   const options = page?.options ?? NO_OPTIONS
   const selection = useTaskSelection({
-    projectId: project.id, rows, epics: options.epics, enabled: mayWork, onFailure: text => attention.show({ text }),
+    projectId: project.id, rows, parents: options.parents, enabled: mayWork, onFailure: text => attention.show({ text }),
   })
 
   const newTask = () => navigate(`/projects/${project.key}/tasks/new`)

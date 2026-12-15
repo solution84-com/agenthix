@@ -8,8 +8,9 @@ import type {
   ProjectListItem, ProjectRole, ProjectSiteShown, ProjectTask,
 } from '@agenthix/core'
 import { parseBoardFilter } from '@agenthix/core'
-import { agentRef, RUNS_UNSEEN, taskFields, type TaskWithKind } from './taskWire'
-import { accessLevelForCaller, projectRoleForCaller, statedClientVersion } from '../server/clientScope'
+import { agentRef, taskFields, type TaskWithKind } from './taskWire'
+import type { ShownPointers } from './planning/shownPointers'
+import { statedClientVersion } from '../server/clientScope'
 import { showsOnlyWork } from './boardCardService'
 
 /**
@@ -28,7 +29,7 @@ export function projectFields(p: Project, seesWork: boolean): ProjectFields {
   return {
     id: p.id, name: p.name, slug: p.slug, key: p.key, description: p.description,
     executionSiteId: seesWork ? p.executionSiteId : null, productId: p.productId, programId: p.programId,
-    defaultAgentId: seesWork ? p.defaultAgentId : null, accessLevel: accessLevelForCaller(p.accessLevel),
+    defaultAgentId: seesWork ? p.defaultAgentId : null, accessLevel: p.accessLevel,
     runTimeLimitMinutes: seesWork ? p.runTimeLimitMinutes : null, runTurnLimit: seesWork ? p.runTurnLimit : null,
     archiveFinishedAfterDays: seesWork ? p.archiveFinishedAfterDays : null,
     personalOwnerId: p.personalOwnerId, personalSpace: p.personalSpace, leadUserId: p.leadUserId, createdAt: p.createdAt, updatedAt: p.updatedAt,
@@ -60,12 +61,12 @@ export function projectListItem(p: ListedProject, isMember: boolean, myRole: Pro
     ...projectFields(p, seesWork),
     boards: p.boards.filter(b => seesWork || !showsOnlyWork({ kind: b.view })).map(b => ({ id: b.id })),
     tasks: p.tasks.map(t => ({
-      id: t.id, state: t.state, ...(seesWork ? { runState: t.runState, executionState: t.executionState } : RUNS_UNSEEN),
+      id: t.id, state: t.state, runState: seesWork ? t.runState : null, executionState: seesWork ? t.executionState : null,
     })),
     product: groupRef(p.product),
     program: groupRef(p.program),
     isMember,
-    myRole: projectRoleForCaller(myRole),
+    myRole,
   }
 }
 
@@ -96,18 +97,19 @@ function leadView(lead: ProjectLeadView | null): ProjectLeadView | null {
 }
 
 /**
- * `tasks` as the caller has them already, with a person's reason in place of a held task's stored one. To someone who
+ * `tasks` as the caller has them already, with a person's reason in place of a held task's stored one, and their
+ * `parents` as its reader is shown them. To someone who
  * doesn't see its work (`seesWork`), its tasks are the plan's, and its site and any execution board are left out.
  */
 export function projectDetail(
   p: OpenedProject,
-  shown: { tasks: OpenedProject['tasks']; executionSite: ProjectSiteShown | null; lead: ProjectLeadView | null },
+  shown: { tasks: OpenedProject['tasks']; pointers: ShownPointers; executionSite: ProjectSiteShown | null; lead: ProjectLeadView | null },
   seesWork: boolean,
 ): ProjectDetail {
   return {
     ...projectFields(p, seesWork),
     boards: p.boards.filter(b => seesWork || !showsOnlyWork({ kind: b.view })).map(boardFields),
-    tasks: shown.tasks.map((t): ProjectTask => ({ ...taskFields(t, seesWork), assignedAgent: agentRef(t.assignedAgent) })),
+    tasks: shown.tasks.map((t): ProjectTask => ({ ...taskFields(t, seesWork, shown.pointers), assignedAgent: agentRef(t.assignedAgent) })),
     agents: p.agents.map(projectAgentLink),
     product: groupRef(p.product),
     program: groupRef(p.program),

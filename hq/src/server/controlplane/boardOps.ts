@@ -10,17 +10,18 @@
 import { prisma } from 'wasp/server'
 import type { BoardKind } from '@agenthix/core'
 import { ControlPlaneError, type CallerContext } from './types'
-import { requireProjectEntitlement, type ProjectUse } from './authorize'
+import { requireProjectEntitlement, requireSeen, type ProjectUse } from './authorize'
 import { callerActor } from './runOnBehalfOf'
 import { asControlPlane } from './asControlPlane'
-import { optionalTaskIdOf, toolTaskOfCard } from './taskToolShapes'
+import { parentIdOf, toolFilter, toolTaskOfCard } from './taskToolShapes'
 import { listBoards } from '../../projects/boardListService'
 import { BOARD_NOT_FOUND, currentSprintId, readBoard, type BoardRef } from '../../projects/boardViewService'
 import { refuseExecutionBoard, saveBoard } from '../../projects/boardSaveService'
 import { listTaskTypes } from '../../projects/taskTypeService'
 import { listCustomFields } from '../../projects/fieldService'
 import { readProjectSprints, type SprintSummary } from '../../projects/projectSprintView'
-import { finishProjectSprint, sprintOf, unfinishedGoTo, updateProjectSprint } from '../../projects/projectSprintService'
+import { finishProjectSprint, SPRINT_NOT_FOUND, sprintOf, unfinishedGoTo, updateProjectSprint } from '../../projects/projectSprintService'
+import type { TasksReader } from '../../projects/taskAccess'
 import { sprintTitle } from '../../projects/sprintSeries'
 
 export { asControlPlane } from './asControlPlane'
@@ -34,18 +35,20 @@ function sprintOut(s: Pick<SprintSummary, 'id' | 'number' | 'name' | 'startDate'
 // ── list_boards ───────────────────────────────────────────────────────────────
 
 export async function listBoardsOp(ctx: CallerContext, args: { projectId: string }) {
-  const { seesWork } = await requireProjectEntitlement(ctx, args.projectId, 'list_boards', 'see tasks')
-  const [boards, types, fields, sprints] = await Promise.all([
-    listBoards(args.projectId, seesWork),
+  const reader = await requireProjectEntitlement(ctx, args.projectId, 'list_boards', 'see tasks')
+  const [project, boards, types, fields, sprints] = await Promise.all([
+    prisma.project.findUniqueOrThrow({ where: { id: args.projectId }, select: { key: true } }),
+    listBoards(args.projectId, reader.seesWork),
     listTaskTypes(args.projectId),
     listCustomFields(args.projectId),
-    readProjectSprints(args.projectId, seesWork),
+    readProjectSprints(args.projectId, reader),
   ])
+  const filters = await Promise.all(boards.map(b => toolFilter(b.filter, project.key, reader, ctx)))
   return {
-    boards: boards.map(b => ({
+    boards: boards.map((b, i) => ({
       boardId: b.id, kind: b.kind, name: b.name, builtIn: b.builtIn,
       ...(b.typeId ? { typeId: b.typeId } : {}), ...(b.fieldId ? { fieldId: b.fieldId } : {}),
-      ...(Object.keys(b.filter).length > 0 ? { filter: b.filter } : {}),
+      ...(Object.keys(b.filter).length > 0 ? { filter: filters[i] } : {}),
       columns: b.spread.map(c => ({ name: c.name, tasks: c.count })),
     })),
     types: types.map(t => ({
@@ -66,35 +69,37 @@ export async function listBoardsOp(ctx: CallerContext, args: { projectId: string
 export type BoardToolArgs = { projectId: string; boardId?: string; kind?: 'STATE' | 'EXECUTION' }
 
 /** Which board the arguments name, checked to be in the project the caller names and may reach. */
-async function boardRefOf(ctx: CallerContext, args: BoardToolArgs, what: string, use: ProjectUse): Promise<{ ref: BoardRef; seesWork: boolean }> {
-  const { seesWork } = await requireProjectEntitlement(ctx, args.projectId, what, use)
+async function boardRefOf(ctx: CallerContext, args: BoardToolArgs, what: string, use: ProjectUse): Promise<{ ref: BoardRef; reader: TasksReader }> {
+  const reader = await requireProjectEntitlement(ctx, args.projectId, what, use)
   if (args.boardId) {
     const board = await prisma.board.findUnique({ where: { id: args.boardId }, select: { projectId: true, view: true } })
     // A board of another project reads as no board at all.
     if (!board?.view || board.projectId !== args.projectId) throw new ControlPlaneError('not_found', `${BOARD_NOT_FOUND}: list_boards lists this project's boards`)
-    return { ref: { boardId: args.boardId }, seesWork }
+    return { ref: { boardId: args.boardId }, reader }
   }
   if (args.kind !== 'STATE' && args.kind !== 'EXECUTION') {
     throw new ControlPlaneError('invalid', 'Name a saved board by its boardId, or a built-in one by kind: STATE or EXECUTION')
   }
-  return { ref: { projectId: args.projectId, kind: args.kind as BoardKind }, seesWork }
+  return { ref: { projectId: args.projectId, kind: args.kind as BoardKind }, reader }
 }
 
 /** A board read as a tool answers it: its columns in order, each with its tasks in the project's order. */
 export async function readBoardForTool(ctx: CallerContext, args: BoardToolArgs, what: string) {
-  const { ref, seesWork } = await boardRefOf(ctx, args, what, 'see tasks')
-  const read = await asControlPlane(() => readBoard(ref, seesWork))
+  const { ref, reader } = await boardRefOf(ctx, args, what, 'see tasks')
+  const read = await asControlPlane(() => readBoard(ref, reader))
+  const { key } = await prisma.project.findUniqueOrThrow({ where: { id: args.projectId }, select: { key: true } })
+  const { filter } = read.board.spec
   return {
     board: {
       boardId: read.board.id, name: read.board.name, kind: read.board.spec.kind, builtIn: read.board.builtIn,
       ...(read.board.typeName ? { type: read.board.typeName } : {}), ...(read.board.fieldName ? { field: read.board.fieldName } : {}),
-      ...(Object.keys(read.board.spec.filter).length > 0 ? { filter: read.board.spec.filter } : {}),
+      ...(Object.keys(filter).length > 0 ? { filter: await toolFilter(filter, key, reader, ctx) } : {}),
       // What dropping a card here would change, so the agent knows which update_task argument moves it.
       moves: read.board.readOnly ? 'nothing: it shows what agents are doing' : read.board.spec.kind === 'FIELD' ? 'the field value' : read.board.spec.kind === 'TYPE' ? 'the column' : 'the task state',
     },
     columns: read.columns.map(c => ({
       key: c.key, name: c.name, ...(c.state ? { state: c.state } : {}), count: c.count,
-      tasks: c.cards.map(card => toolTaskOfCard(card, seesWork)),
+      tasks: c.cards.map(card => toolTaskOfCard(card, ctx)),
     })),
     shown: read.shownCount, total: read.totalCount,
   }
@@ -113,7 +118,8 @@ interface CreateBoardArgs {
   typeId?: string
   fieldId?: string
   sprintId?: string
-  epicId?: string
+  /** A task's key or id: only its subtasks. */
+  parent?: string
   agentId?: string
 }
 
@@ -121,10 +127,10 @@ interface CreateBoardArgs {
 export async function createBoardOp(ctx: CallerContext, args: CreateBoardArgs) {
   const { seesWork } = await requireProjectEntitlement(ctx, args.projectId, 'create_board', 'plan')
   await asControlPlane(async () => refuseExecutionBoard(args.kind, seesWork))
-  const epicId = await optionalTaskIdOf(args.epicId, ctx)
+  const parentId = await parentIdOf(args.parent, ctx)
   const filter = {
     ...(args.sprintId ? { sprint: args.sprintId === 'current' ? { current: true as const } : { sprintId: args.sprintId } } : {}),
-    ...(epicId ? { epicId } : {}),
+    ...(parentId ? { parentId } : {}),
     ...(args.agentId ? { agentId: args.agentId } : {}),
   }
   const board = await asControlPlane(() => saveBoard({
@@ -152,6 +158,7 @@ export async function finishSprintOp(ctx: CallerContext, args: { projectId: stri
 
 export async function renameSprintOp(ctx: CallerContext, args: { sprintId: string; name: string | null }) {
   const sprint = await asControlPlane(() => sprintOf(args.sprintId))
+  await requireSeen(ctx, sprint.projectId, 'rename_sprint', SPRINT_NOT_FOUND)
   await requireProjectEntitlement(ctx, sprint.projectId, 'rename_sprint', 'plan')
   const renamed = await asControlPlane(() => updateProjectSprint(args.sprintId, { name: args.name }))
   return { success: true, sprint: sprintOut(renamed) }

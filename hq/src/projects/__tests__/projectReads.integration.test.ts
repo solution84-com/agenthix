@@ -22,7 +22,7 @@ import {
 } from '../queries'
 import { getProjectBoards } from '../boardOperations'
 import { getProjectSprints } from '../sprintOperations'
-import { getMilestones } from '../planOperations'
+import { getMilestones } from '../planning/milestoneReads'
 import { getTimeline } from '../timeline'
 
 async function privateCast() {

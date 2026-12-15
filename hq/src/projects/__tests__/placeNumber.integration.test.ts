@@ -14,7 +14,8 @@ vi.mock('../../server/socket', () => ({ emitTaskUpdated: vi.fn() }))
 vi.mock('../../agents/TaskRunner', () => import('../../test/fakes/TaskRunner'))
 vi.mock('../../sessions/siteRuntimeStore', () => import('../../test/fakes/siteRuntimeStore'))
 
-import { createMilestone, getMilestoneByKey } from '../planOperations'
+import { createMilestone } from '../planning/milestoneOperations'
+import { getMilestoneByKey } from '../planning/milestoneReads'
 import { createTask } from '../taskService'
 import { ctx } from './projectsHarness'
 
@@ -58,7 +59,7 @@ describe('opening a milestone by its key', () => {
     const { person, project, milestone } = await world()
     const made = await milestone('Spring sale')
     const opened = await getMilestoneByKey({ milestoneKey: `${project.key}-${made.number}` }, ctx(person))
-    expect(opened).toMatchObject({ id: made.id, name: 'Spring sale', milestoneKey: `${project.key}-1`, project: { id: project.id }, tasks: [] })
+    expect(opened).toMatchObject({ id: made.id, name: 'Spring sale', key: `${project.key}-1`, project: { id: project.id }, tasks: [] })
   })
 
   it('answers one not found for a task\'s number, a number nobody has, no such project, and one they can\'t see', async () => {

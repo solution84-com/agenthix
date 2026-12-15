@@ -1,0 +1,26 @@
+import { action, query, type Spec } from "@wasp.sh/spec";
+import { createMilestone, deleteMilestone, releaseMilestone, reopenMilestone, takeOffMilestone, updateMilestone } from "./milestoneOperations" with { type: "ref" };
+import { getMilestoneActivity } from "./milestoneActivityRead" with { type: "ref" };
+import { getMilestoneByKey, getMilestoneChoices, getMilestoneOutOfSight, getMilestones } from "./milestoneReads" with { type: "ref" };
+import { getProjectOverview } from "./overviewRead" with { type: "ref" };
+import { getReleasedMilestones, getRoadmap } from "./roadmapRead" with { type: "ref" };
+import { getSubtasks, getSubtasksOutOfSight } from "./subtasks" with { type: "ref" };
+
+export const roadmapSpec: Spec = [
+    query(getSubtasks, { entities: ["Task", "Milestone", "Project"] }),
+    query(getSubtasksOutOfSight, { entities: ["Task", "TaskActivity", "Project", "User"] }),
+    query(getRoadmap, { entities: ["Milestone", "Task", "TaskBlock", "Project"] }),
+    query(getReleasedMilestones, { entities: ["Milestone", "Task", "TaskBlock", "Project"] }),
+    query(getProjectOverview, { entities: ["Milestone", "Task", "TaskActivity", "Project", "Agent", "User"] }),
+    query(getMilestones, { entities: ["Milestone", "Task", "Project"] }),
+    query(getMilestoneChoices, { entities: ["Milestone", "Project"] }),
+    query(getMilestoneByKey, { entities: ["Milestone", "Task", "Project"] }),
+    query(getMilestoneOutOfSight, { entities: ["Milestone", "Task", "TaskActivity", "Project", "User"] }),
+    query(getMilestoneActivity, { entities: ["Milestone", "MilestoneActivity", "Task", "Project"] }),
+    action(createMilestone, { entities: ["Milestone", "MilestoneActivity"] }),
+    action(updateMilestone, { entities: ["Milestone", "MilestoneActivity"] }),
+    action(deleteMilestone, { entities: ["Milestone", "MilestoneActivity", "Task"] }),
+    action(releaseMilestone, { entities: ["Milestone", "MilestoneActivity"] }),
+    action(reopenMilestone, { entities: ["Milestone", "MilestoneActivity"] }),
+    action(takeOffMilestone, { entities: ["Milestone", "MilestoneActivity", "Task", "TaskActivity"] }),
+];

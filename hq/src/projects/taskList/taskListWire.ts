@@ -3,7 +3,7 @@
  * filter offers. Not part of the client protocol: the mobile app reads `getTasks` and `getMyTasks`. Its shape is the
  * one `@agenthix/ui/tasks`' `TaskListPageData` draws, so a page passes it on as it is.
  */
-import type { ExecutionState, TaskState, TaskTypeKind } from '@agenthix/core'
+import type { ExecutionState, TaskPointer, TaskState, TaskTypeKind } from '@agenthix/core'
 import type { TaskListCounts } from './taskListRules'
 
 export type TaskListRowWire = {
@@ -12,9 +12,9 @@ export type TaskListRowWire = {
   number: number
   title: string
   priority: 'LOW' | 'MEDIUM' | 'HIGH'
-  /** Its task state, and what an agent is doing with it (adr-0174), set by the system. */
+  /** Its task state, and what an agent is doing with it (adr-0174), set by the system; null to someone who doesn't see the work. */
   state: TaskState
-  executionState: ExecutionState
+  executionState: ExecutionState | null
   type: { name: string; icon: string; kind: TaskTypeKind }
   /** Its column, by name; a task not placed yet shows its state's name. */
   column: { id: string | null; name: string }
@@ -22,7 +22,8 @@ export type TaskListRowWire = {
   agent: { id: string; name: string; handle: string } | null
   /** What its run is doing, after the state, in its avatar's words ("asked you something"); null to someone who doesn't see the work. */
   runDetail: string | null
-  epic: { id: string; title: string } | null
+  /** The task it is a subtask of, as the reader is shown it. */
+  parent: TaskPointer | null
   sprint: { id: string; name: string } | null
   /** `YYYY-MM-DD`: an epic's milestone date or its plan's finish, a task's plan finish. */
   due: string | null
@@ -31,7 +32,7 @@ export type TaskListRowWire = {
   fields: Record<string, { optionId: string; name: string }>
   updatedAt: string
   createdAt: string
-  /** An epic's tasks: how many, how many done, and how many stand in each open state. */
+  /** Everything beneath it, at every level, in any project (`planning/progress.ts`); null when there is nothing: how many, how many done, and how many stand in each open state. */
   progress: { done: number; total: number; backlog: number; todo: number; inProgress: number } | null
 }
 
@@ -46,10 +47,12 @@ export type TaskListPageWire = {
   /** Over the filters, whichever scorecard is chosen. */
   counts: TaskListCounts
   options: {
-    /** Types and columns are named, so their id is their name. */
+    /** Types are named, so their id is their name. */
     types: TaskListOption[]
-    columns: TaskListOption[]
-    epics: TaskListOption[]
+    /** The statuses its tasks have, Backlog's first: each one's id is what the filter takes. */
+    statuses: Array<TaskListOption & { state: TaskState }>
+    /** The parents the rows have, and the rows that may have subtasks, of those the reader can open. */
+    parents: TaskListOption[]
     sprints: TaskListOption[]
     agents: TaskListOption[]
     projects: TaskListOption[]

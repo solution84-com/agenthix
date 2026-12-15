@@ -5,7 +5,7 @@
  */
 import { prisma } from '../../../test/db'
 import {
-  createAgent, createProject, createSession, createTeamSpace, createUserWithRole, ensureExecutionSite, joinProjectAs, joinSpaceAs, taskTypeOf, withOpener,
+  createAgent, createProduct, createProject, createSession, createTeamSpace, createUserWithRole, ensureExecutionSite, joinProjectAs, joinSpaceAs, taskTypeOf, withOpener,
 } from '../../../test/factories'
 import { WAITING_FOR_SLOT_REASON } from '../../../agents/taskExecutionReasons'
 import { childrenFirst, emptyStatement, type ForeignKey } from '../../../test/emptyTables'
@@ -75,6 +75,9 @@ export async function projectWorld() {
     { projectId: project.id, userId: viewer!.id, role: 'VIEWER' }, { projectId: project.id, userId: planner!.id, role: 'PLANNER' },
   ] })
   await prisma.projectAgent.create({ data: { projectId: project.id, agentId: agent.id } })
+  // Two of the organisation's admins: one who is only a Viewer of the project, and one who has no part in it or its space.
+  const [orgViewer, orgOutsider] = await Promise.all([createUserWithRole('ADMIN', { displayName: 'Avery Chen' }), createUserWithRole('ADMIN', { displayName: 'Avery Chen' })])
+  await prisma.projectMember.create({ data: { projectId: project.id, userId: orgViewer.id, role: 'VIEWER' } })
 
   const typeId = await taskTypeOf(project.id)
   const column = await prisma.typeColumn.findFirstOrThrow({ where: { typeId, state: 'TODO' } })
@@ -83,6 +86,12 @@ export async function projectWorld() {
   const field = await prisma.customField.create({ data: { projectId: project.id, name: 'Severity', options: { create: { name: 'High', order: 0 } } }, include: { options: true } })
   const workspaceId = 'world-workspace'
   const site = await prisma.executionSite.findFirstOrThrow()
+  // A team of nobody's is in it, so nobody's role comes from there.
+  const team = await prisma.team.create({ data: { name: 'Orchard hands', createdBy: admin!.id, projects: { create: { projectId: project.id, role: 'MEMBER', addedById: admin!.id } } } })
+  // It runs on that site, and is filed under a product and a programme.
+  const product = await createProduct({ name: 'Orchard', slug: 'orchard' })
+  const program = await prisma.program.create({ data: { name: 'Harvest', slug: 'harvest' } })
+  await prisma.project.update({ where: { id: project.id }, data: { executionSiteId: site.id, productId: product.id, programId: program.id } })
   const task = await prisma.task.create({ data: {
     projectId: project.id, number: 1, title: PLAN, description: PLAN, typeId, columnId: column.id, state: 'TODO', rank: 'm', assignedAgentId: agent.id,
     onBehalfOfUserId: admin!.id, milestoneId: milestone.id, sprintId: sprint.id, workspaceId, runId: 'world-run', runState: 'RUN_FAILED', runStateReason: work('why it failed'),
@@ -175,7 +184,7 @@ export async function projectWorld() {
   return {
     people: { admin: admin!, viewer: viewer!, planner: planner!, outsider: outsider! }, member: member!, space, agent, project, typeId, column, milestone, sprint, field,
     task, other, idle, taskComment, openComment, board, conversation, taskConversation, session, artefact, workspaceId, branch, livePreview, routine, placeSkill, proposal, fileComment, reply, message, workflow, version, workflowRun,
-    secret, variable, site,
+    secret, variable, site, team, product, program, orgViewer, orgOutsider,
   }
 }
 

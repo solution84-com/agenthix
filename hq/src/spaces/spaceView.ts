@@ -18,7 +18,6 @@ import type { Prisma } from '@prisma/client'
 import type { ProjectAccessLevel, SpaceRole, SpaceView } from '@agenthix/core'
 import { visibleProjectsFilter, isOrgAdmin } from '../projects/membership'
 import { orgAdminProjectFacts, type OrgAdminProjectFact } from '../projects/orgAdminFacts'
-import { accessLevelForCaller } from '../server/clientScope'
 import { ACTIVE_PERSON, peopleByIds } from '../server/identity/people'
 import { hideOtherVisitors } from '../demo/visitors'
 
@@ -127,7 +126,7 @@ export async function spaceViews(
       const isMember = p.personalOwnerId ? p.personalOwnerId === viewerId : p.members.length > 0
       return {
         id: p.id, key: p.key, name: p.name,
-        accessLevel: p.personalOwnerId ? 'PRIVATE' : accessLevelForCaller(p.accessLevel),
+        accessLevel: p.personalOwnerId ? 'PRIVATE' : p.accessLevel,
         startsOn: p.startsOn, finishesOn: p.finishesOn, closedAt: p.closedAt,
         isMember,
         // Nobody joins a project by themselves (adr-0232). Kept for a page loaded before the upgrade.

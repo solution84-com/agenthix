@@ -19,7 +19,8 @@ import { roleWorks } from '@agenthix/core'
 import { sitesForMemberInProject } from '../../sites/membershipEnding'
 import { handOverOpenTasks } from '../../projects/openTaskHandover'
 import type { OpenTasksDestination } from '../../projects/openTasksDestination'
-import { writeAgent, writePerson, type AgentChange, type PersonChange, type Tx } from './writeThrough'
+import { refuseRaisingOneself } from '../../projects/ownRole'
+import { lockPeopleOf, writeAgent, writePerson, type AgentChange, type PersonChange, type Tx } from './writeThrough'
 import { afterWorkEnded, endWorkIn, losesTheWork, type WorkEnding } from '../../projects/lossOfWork'
 import { leaveRoomsNoLongerAllowed } from '../../server/roomAccess'
 
@@ -54,11 +55,14 @@ export async function changeMemberships(args: {
   const sites = await sitesOfCurrentMembers(projectIds, userIds)
 
   const outcomes = await prisma.$transaction(async (tx) => {
+    await lockPeopleOf(tx, projectIds)
     await args.change(tx)
     const out: ProjectOutcome[] = []
     for (const projectId of projectIds) {
       const choice = args.choices?.get(projectId)
-      out.push(await rewriteProject(tx, projectId, userIds, agentIds, choice, sites))
+      const outcome = await rewriteProject(tx, projectId, userIds, agentIds, choice, sites)
+      for (const change of outcome.people) refuseRaisingOneself(change, args.actorId)
+      out.push(outcome)
     }
     return out
   }, { timeout: 30_000 })

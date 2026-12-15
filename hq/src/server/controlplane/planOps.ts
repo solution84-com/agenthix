@@ -1,50 +1,73 @@
 /**
- * Milestone operations — control-plane service layer (adr-0098). A milestone
- * is a dated goal in a project that epics belong to; an agent reads and keeps
- * them under the browser's own rule: who sees the project's tasks reads them, who plans it changes them (adr-0101). A task's plan,
- * epic and milestone are set through update_task and create_task (taskOps.ts).
- * See taskOps.ts's header for the shared conventions.
+ * Milestone operations — control-plane service layer (adr-0098). A milestone is a goal in a project, with a date if it
+ * has one, that tasks of any project may be due for; an agent reads and keeps them under the browser's own rule: who
+ * sees the project's tasks reads them, who plans it changes them (adr-0101). What is in one in a project the caller
+ * doesn't reach is a number (access.md A12, A14). A task's plan, epic and milestone are set through update_task and
+ * create_task (taskWriteOps.ts). See taskOps.ts's header for the shared conventions.
  */
-import { prisma } from 'wasp/server'
 import { ControlPlaneError, type CallerContext } from './types'
 import { requireProjectEntitlement } from './authorize'
 import { asControlPlane } from './asControlPlane'
-import { listMilestones, createMilestone, updateMilestone, deleteMilestone } from '../../projects/taskPlanService'
+import { limitOf } from './planBoundary'
+import { actingPerson } from './runPerson'
+import { callerActor } from './runOnBehalfOf'
+import { listMilestones } from '../../projects/planning/milestoneReads'
+import {
+  createMilestone, deleteMilestone, milestoneNamed, MILESTONE_NOT_FOUND, releaseMilestone, reopenMilestone, updateMilestone, type MilestoneFields,
+} from '../../projects/planning/milestones'
+import { seesTasks } from '../../projects/taskAccess'
 
 const day = (d: Date | null) => d?.toISOString().slice(0, 10) ?? null
 
-async function projectOf(milestoneId: string): Promise<string> {
-  const m = await prisma.milestone.findUnique({ where: { id: milestoneId }, select: { projectId: true } })
-  if (!m) throw new ControlPlaneError('not_found', `Milestone ${milestoneId} not found`)
-  return m.projectId
+/**
+ * The milestone's id, from its id or its key, once its caller may change it. One whose project's tasks the person can't
+ * see is as one that is not there (access.md A3); one they see and may not change is refused after, as that.
+ */
+async function plannedMilestone(ctx: CallerContext, words: string, what: string): Promise<string> {
+  const { userId } = await actingPerson(ctx, what)
+  const milestone = await asControlPlane(() => milestoneNamed(words, projectId => seesTasks(projectId, userId)))
+  if (!milestone) throw new ControlPlaneError('not_found', MILESTONE_NOT_FOUND)
+  await requireProjectEntitlement(ctx, milestone.projectId, what, 'plan')
+  return milestone.id
 }
 
 export async function listMilestonesOp(ctx: CallerContext, args: { projectId: string }) {
-  await requireProjectEntitlement(ctx, args.projectId, 'list_milestones', 'see tasks')
-  const milestones = await listMilestones(args.projectId)
+  const { userId } = await requireProjectEntitlement(ctx, args.projectId, 'list_milestones', 'see tasks')
+  // A turn marks the projects it reads, so what is put on it from elsewhere is a number to one.
+  const limit = ctx.kind === 'turn' ? [args.projectId] : limitOf(ctx)
+  const milestones = await listMilestones(args.projectId, userId, limit === null ? undefined : new Set(limit))
   return {
     milestones: milestones.map(m => ({
-      milestoneId: m.id, name: m.name, date: day(m.date),
-      epics: m.tasks.map(e => ({ taskId: e.id, number: e.number, title: e.title })),
+      milestoneId: m.id, key: m.key, name: m.name, description: m.description, date: day(m.date), released: m.releasedAt !== null,
+      tasks: m.tasks.map(t => ({ taskId: t.id, key: t.key, title: t.title })), tasksOutOfSight: m.unseen,
     })),
     source: 'local',
   }
 }
 
-export async function createMilestoneOp(ctx: CallerContext, args: { projectId: string; name: string; date: string }) {
+export async function createMilestoneOp(ctx: CallerContext, args: { projectId: string } & MilestoneFields) {
   await requireProjectEntitlement(ctx, args.projectId, 'create_milestone', 'plan')
-  const m = await asControlPlane(() => createMilestone(args))
+  const m = await asControlPlane(() => createMilestone(args, callerActor(ctx)))
   return { success: true, milestoneId: m.id, name: m.name, date: day(m.date), source: 'local' }
 }
 
-export async function updateMilestoneOp(ctx: CallerContext, args: { milestoneId: string; name?: string; date?: string }) {
-  await requireProjectEntitlement(ctx, await projectOf(args.milestoneId), 'update_milestone', 'plan')
-  const m = await asControlPlane(() => updateMilestone(args))
-  return { success: true, milestoneId: m.id, name: m.name, date: day(m.date), source: 'local' }
+export async function updateMilestoneOp(ctx: CallerContext, args: { milestoneId: string; released?: boolean } & Partial<MilestoneFields>) {
+  const milestoneId = await plannedMilestone(ctx, args.milestoneId, 'update_milestone')
+  const { name, date, description, released } = args
+  const fields = [name, date, description].some(v => v !== undefined)
+  if (!fields && released === undefined) throw new ControlPlaneError('invalid', 'Name at least one thing to change. Nothing was changed.')
+  const { userId } = await actingPerson(ctx, 'update_milestone'), actor = callerActor(ctx)
+  const m = await asControlPlane(async () => {
+    // Reopened before it is changed, and released after: released, it doesn't change.
+    const reopened = released === false ? await reopenMilestone(milestoneId, actor) : null
+    const changed = fields ? await updateMilestone({ milestoneId, name, date, description }, actor) : reopened
+    return released === true ? releaseMilestone(milestoneId, userId, actor) : changed!
+  })
+  return { success: true, milestoneId: m.id, name: m.name, date: day(m.date), released: m.releasedAt !== null, source: 'local' }
 }
 
 export async function deleteMilestoneOp(ctx: CallerContext, args: { milestoneId: string }) {
-  await requireProjectEntitlement(ctx, await projectOf(args.milestoneId), 'delete_milestone', 'plan')
-  await deleteMilestone(args.milestoneId)
-  return { success: true, milestoneId: args.milestoneId, source: 'local' }
+  const milestoneId = await plannedMilestone(ctx, args.milestoneId, 'delete_milestone')
+  await asControlPlane(() => deleteMilestone(milestoneId))
+  return { success: true, milestoneId, source: 'local' }
 }

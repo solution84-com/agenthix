@@ -39,7 +39,7 @@ describe('a Viewer and a Planner read the plan @AS3', () => {
     for (const who of both(w)) {
       expect(await getTaskByKey({ taskKey: 'WORLD-1' }, as(who))).toMatchObject({
         title: PLAN, description: PLAN, state: 'TODO', priority: 'HIGH', labels: ['Tax'], planStart: new Date('2026-12-10'), planFinish: new Date('2026-12-20'),
-        milestoneId: w.milestone.id, sprintId: w.sprint.id, onBehalfOfUserId: w.people.admin.id, assignedAgent: { name: 'Kernel' }, project: { seesWork: false },
+        milestoneId: w.milestone.id, parent: null, runState: null, executionState: null, sprintId: w.sprint.id, onBehalfOfUserId: w.people.admin.id, assignedAgent: { name: 'Kernel' }, project: { seesWork: false },
       })
     }
     expect(await getTaskByKey({ taskKey: 'WORLD-1' }, as(w.people.admin))).toMatchObject({ runState: 'RUN_FAILED', project: { seesWork: true } })
@@ -49,7 +49,7 @@ describe('a Viewer and a Planner read the plan @AS3', () => {
     const w = await freshWorld()
     const read = () => getProjectByKey({ key: 'WORLD' }, as(w.people.viewer))
     expect(await read()).toHaveProperty('seesWork', false)
-    expect(await withStatedClientVersion('1.12', read)).not.toHaveProperty('seesWork')
+    expect(await withStatedClientVersion('2.0', read)).not.toHaveProperty('seesWork')
   })
 
   it('the open comments, a reply only under an open topic; a member reads every one', async () => {
@@ -86,11 +86,15 @@ describe('a Viewer and a Planner read the plan @AS3', () => {
   it('the timeline shows what is planned, and asks no site for runs; a range around its start time is empty', async () => {
     const w = await freshWorld()
     site.listRunsPage.mockClear()
-    const seen = await getTimeline({ projectId: w.project.id }, as(w.people.viewer))
-    expect(seen.tasks.map(t => t.key)).toEqual(['WORLD-1'])
-    expect((await getTimeline({ projectId: w.project.id, from: '2027-02-20', to: '2027-03-20' }, as(w.people.viewer))).tasks).toEqual([])
+    const drawn = async (who: { id: string }, range: object = {}) => {
+      const { tasks, parents } = await getTimeline({ projectId: w.project.id, ...range }, as(who))
+      return [...parents, ...tasks].map(t => t.key)
+    }
+    const round = { from: '2027-02-20', to: '2027-03-20' }
+    expect(await drawn(w.people.viewer)).toEqual(['WORLD-1'])
+    expect(await drawn(w.people.viewer, round)).toEqual([])
     expect(site.listRunsPage).not.toHaveBeenCalled()
-    expect((await getTimeline({ projectId: w.project.id, from: '2027-02-20', to: '2027-03-20' }, as(w.people.admin))).tasks.map(t => t.key)).toEqual(['WORLD-1'])
+    expect(await drawn(w.people.admin, round)).toEqual(['WORLD-1'])
   })
 
   it('every board but the execution one, which is as a board that is not there, listed, opened or pinned', async () => {
@@ -110,7 +114,7 @@ describe('a Viewer and a Planner read the plan @AS3', () => {
   it('Your tasks has theirs in a project they only plan in, as the plan has it', async () => {
     const w = await freshWorld()
     await prisma.task.update({ where: { id: w.task.id }, data: { onBehalfOfUserId: w.people.planner.id } })
-    expect(await getMyTasks(undefined, as(w.people.planner))).toMatchObject([{ title: PLAN, runState: 'RUN_NONE', result: null }])
+    expect(await getMyTasks(undefined, as(w.people.planner))).toMatchObject([{ title: PLAN, runState: null, executionState: null, result: null }])
   })
 })
 

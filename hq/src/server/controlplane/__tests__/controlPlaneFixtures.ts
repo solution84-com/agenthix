@@ -92,6 +92,13 @@ export function setProjectRole(projectId: string, userId: string, role: 'ADMIN' 
 export const connCtx = (userId: string, over: Partial<ConnectionGrant> = {}): CallerContext =>
   connectionCaller({ userId, role: 'MEMBER', ...over })
 
+/** A task named to someone who can't see it: told, as for one that doesn't exist, that there is none (access.md A3). */
+export async function expectNoTask(promise: Promise<unknown>) {
+  const err = await promise.then(() => null, (e: unknown) => e)
+  expect(err).toBeInstanceOf(ControlPlaneError)
+  expect(err).toMatchObject({ code: 'not_found', message: expect.stringMatching(/^There is no task with the key or id/) })
+}
+
 export async function expectForbidden(promise: Promise<unknown>) {
   const err = await promise.then(() => null, (e: unknown) => e)
   expect(err).toBeInstanceOf(ControlPlaneError)

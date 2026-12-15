@@ -57,7 +57,7 @@ describe('create_task @SC-111', () => {
 
   it('creates nothing when its plan, sprint or field breaks a rule', async () => {
     const before = await prisma.task.count()
-    await expect(taskOps.createTaskOp(run(), { title: 't', projectId: w.project.id, epicId: w.task.id })).rejects.toMatchObject({ code: 'invalid' })
+    await expect(taskOps.createTaskOp(run(), { title: 't', projectId: w.project.id, parent: 'WEB-999' })).rejects.toMatchObject({ code: 'not_found' })
     await expect(taskOps.createTaskOp(run(), { title: 't', projectId: w.project.id, fieldValues: { 'no-field': 'no-option' } })).rejects.toBeTruthy()
     expect(await prisma.task.count()).toBe(before)
   })
@@ -116,7 +116,7 @@ describe('update_task', () => {
   it("reads back the task's type, column, its type's columns and its plan", async () => {
     await taskOps.updateTaskOp(run(), { taskId: w.task.id, state: 'TODO', planStart: '2026-10-10', planFinish: '2026-10-12' })
     const details = await taskOps.getTaskDetailsOp(run(), { taskId: w.task.id })
-    expect(details).toMatchObject({ state: 'TODO', type: 'Task', planStart: '2026-10-10', planFinish: '2026-10-12', epic: null, milestone: null })
+    expect(details).toMatchObject({ state: 'TODO', type: 'Task', planStart: '2026-10-10', planFinish: '2026-10-12', parent: null, milestone: null })
     expect(details.typeColumns.map(c => c.state)).toEqual(expect.arrayContaining(['BACKLOG', 'TODO', 'IN_PROGRESS', 'DONE']))
   })
 })
@@ -134,9 +134,10 @@ describe('change_tasks', () => {
 
   it('plans them into a sprint together, or none of them', async () => {
     const sprint = await startSprints(w.project.id, { startDate: new Date('2026-11-02'), days: 14 })
-    const epic = await make('Epic', { typeId: (await ensureBuiltInTaskTypes(w.project.id)).EPIC })
+    const archived = await make('Old')
+    await prisma.task.update({ where: { id: archived }, data: { archived: true } })
     const a = await make('A')
-    await expect(taskOps.changeTasksOp(run(), { taskIds: [a, epic], sprintId: sprint.id })).rejects.toMatchObject({ code: 'invalid' })
+    await expect(taskOps.changeTasksOp(run(), { taskIds: [a, archived], sprintId: sprint.id })).rejects.toMatchObject({ code: 'invalid' })
     expect((await row(a)).sprintId).toBeNull()
     await taskOps.changeTasksOp(run(), { taskIds: [a], sprintId: sprint.id })
     expect(await row(a)).toMatchObject({ sprintId: sprint.id, state: 'TODO' })

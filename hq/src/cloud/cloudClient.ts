@@ -6,7 +6,7 @@
  * sent either; nothing is logged but that refusal, once.
  *
  * Every call states hq's protocol version and release (core/src/cloud/version.ts), and every answer's version is read
- * before anything else of it. Cloud two majors or more ahead, or refusing hq with 426 for the same, stops calls until hq
+ * before anything else of it. Cloud a major ahead, or refusing hq with 426 for the same, stops calls until hq
  * restarts, since only upgrading hq changes that; any other refusal of the version stops them until the next check-in.
  */
 import {

@@ -1,8 +1,8 @@
 /** A task page's state (T0, T10): the header's one button, Now's block, a run's line, an epic's progress, the date style. */
 import { describe, it, expect } from 'vitest'
 import {
-  taskPageWords, headerButton, nowKind, latestRun, runLine, runCountOf, epicProgress, epicStateText, epicDueText, daysLeftText,
-  deleteTakes, dayText, whenText, planText, tasksListPath, type PageRun, type PageTask, type EpicChild,
+  taskPageWords, headerButton, nowKind, latestRun, runLine, runCountOf, epicStateText, epicDueText, daysLeftText,
+  deleteTakes, dayText, whenText, planText, tasksListPath, type PageRun, type PageTask,
 } from '../taskPageState'
 
 const NOW = new Date(2026, 10, 6, 9, 15)
@@ -92,14 +92,9 @@ describe('a run', () => {
 })
 
 describe('an epic', () => {
-  const child = (state: EpicChild['state']): EpicChild => ({ id: Math.random().toString(), state })
-  const tasks = [child('DONE'), child('DONE'), child('DONE'), child('IN_PROGRESS'), child('IN_PROGRESS'), child('TODO')]
-
-  it('counts its tasks by task state, never by run (D2)', () => {
-    const p = epicProgress(tasks)
-    expect(p).toEqual({ done: 3, total: 6, inProgress: 2, todo: 1, backlog: 0 })
-    expect(epicStateText(p)).toBe('2 in progress · 1 to do')
-    expect(epicStateText(epicProgress([child('BACKLOG'), child('DONE')]))).toBe('1 in Backlog')
+  it('says where what is beneath it stands by task state, never by run (D2)', () => {
+    expect(epicStateText({ done: 3, total: 6, inProgress: 2, todo: 1, backlog: 0 })).toBe('2 in progress · 1 to do')
+    expect(epicStateText({ done: 1, total: 2, inProgress: 0, todo: 0, backlog: 1 })).toBe('1 in Backlog')
   })
 
   it('says when it is due and how far away that is', () => {

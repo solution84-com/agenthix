@@ -98,12 +98,12 @@ describe('hq\'s part of the seed @SC-1977', () => {
     for (const d of stamped) expect(d.getTime()).toBeLessThanOrEqual(NOW.getTime())
   })
 
-  it('creates an epic before the tasks in it', async () => {
+  it('creates a parent before its subtasks', async () => {
     const { db, calls } = fakeDb()
     await seedHqDemo(db, seed, place, deps())
     const order = created(calls, 'task').map(t => t.id)
-    for (const t of seed.organisation.tasks.filter(x => x.epic)) {
-      expect(order.indexOf(seed.organisation.tasks.find(e => e.key === t.epic)!.id)).toBeLessThan(order.indexOf(t.id))
+    for (const t of seed.organisation.tasks.filter(x => x.parent)) {
+      expect(order.indexOf(seed.organisation.tasks.find(e => e.key === t.parent)!.id)).toBeLessThan(order.indexOf(t.id))
     }
   })
 

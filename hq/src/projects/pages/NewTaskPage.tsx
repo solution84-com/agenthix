@@ -19,12 +19,12 @@ import { useNewTaskActions } from '../newTask/useNewTaskActions'
 import { createNewTask, freshProgress } from '../newTask/createNewTask'
 import { sprintPickChoices } from './taskSelectionWords'
 import type { ProjectSprints } from '../projectSprintView'
-import { isEpicTask } from '../components/taskKind'
+import { parentChoices } from '../components/taskKind'
 
 const TASKS_SECTION = 'tasks'
 
 /**
- * A new task in a project, at `/projects/:key/tasks/new` (TK1, D11, N2): `?epic=<taskId>` fills its epic (from an
+ * A new task in a project, at `/projects/:key/tasks/new` (TK1, D11, N2): `?parent=<taskId>` fills its parent (from an
  * epic's Add a task), `?type=<typeId>` its type and `?column=<columnId>` the column it starts in (from a board's
  * column); otherwise it is a Task in Backlog, at the bottom of the project's order. Shaped like a task's page: inside
  * the project, its navigation beside it and its breadcrumb ending at *New task*, a header bar where a task has its
@@ -53,14 +53,11 @@ export function NewTaskPage() {
   const progress = useRef(freshProgress())
 
   const types = useMemo(() => (typeRows ?? []) as TaskTypeView[], [typeRows])
-  const epics = useMemo(
-    () => ((taskRows ?? []) as Array<{ id: string; number: number; title: string; type?: { kind: string } | null }>).filter(isEpicTask),
-    [taskRows],
-  )
+  const parents = useMemo(() => parentChoices(taskRows ?? []), [taskRows])
   const sprints = useMemo(() => sprintPickChoices(series as ProjectSprints | undefined), [series])
   const fields = useMemo(() => (fieldRows ?? []) as CustomFieldView[], [fieldRows])
   const defaults = useMemo(
-    () => ({ epicId: params.get('epic') ?? undefined, typeId: params.get('type') ?? undefined, columnId: params.get('column') ?? undefined }),
+    () => ({ parentId: params.get('parent') ?? undefined, typeId: params.get('type') ?? undefined, columnId: params.get('column') ?? undefined }),
     [params],
   )
   const back = place ? sectionHref(place, TASKS_SECTION) : `/projects/${key}?tool=${TASKS_SECTION}`
@@ -76,7 +73,7 @@ export function NewTaskPage() {
         </>
       ) : (
         <NewTaskForm
-          defaults={defaults} types={types} agents={agents} epics={epics} sprints={sprints} fields={fields} personName={personName}
+          defaults={defaults} types={types} agents={agents} parents={parents} sprints={sprints} fields={fields} personName={personName}
           blockedReason={canWork ? null : whyNot} topBarOnPhone={!inToolPanel}
           renderModel={({ agentId, value, onChange }) => <TaskModelField projectId={project.id} agentId={agentId} value={value} onChange={onChange} />}
           renderWorkspace={({ value, onChange }) => <TaskWorkspaceField projectId={project.id} value={value === null ? '' : value} onChange={id => onChange(id ?? null)} />}

@@ -1,7 +1,8 @@
 /** The scoping every task operation starts with — split from taskOps.ts so taskWriteOps.ts can share it. */
 import { prisma } from 'wasp/server'
 import { ControlPlaneError, type CallerContext } from './types'
-import { requireProjectEntitlement, type ProjectUse } from './authorize'
+import { requireProjectEntitlement, requireSeen, type ProjectUse } from './authorize'
+import { noTask } from './taskKey'
 
 /** Loads a task's scoping fields and checks the caller may reach it — the run's
  *  boundary and its person's membership of the task's project, as the browser
@@ -17,6 +18,7 @@ export async function loadTaskScoped(
     where: { id: taskId },
     select: { id: true, projectId: true, runState: true },
   })
-  if (!task) throw new ControlPlaneError('not_found', `Task ${taskId} not found`)
+  if (!task) throw new ControlPlaneError('not_found', noTask(taskId).refusal)
+  await requireSeen(ctx, task.projectId, what, noTask(taskId).refusal)
   return { ...task, ...(await requireProjectEntitlement(ctx, task.projectId, what, use)) }
 }

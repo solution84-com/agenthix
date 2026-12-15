@@ -77,10 +77,10 @@ const projects = heldSource<Prisma.ProjectWhereInput>({
   listed: viewerId => ({ AND: [visibleProjectsFilter(viewerId), { space: viewableSpaces(viewerId) }, { personalSpace: false }] }),
 })
 
-/** Your tasks: the viewer's own, epics aside, not archived, open or done in the last 30 days (`readYourTasksPanel`). */
+/** Your tasks: the viewer's own, not archived, open or done in the last 30 days (`readYourTasksPanel`). */
 export function yourTasksWhere(viewerId: string, now = Date.now()): Prisma.TaskWhereInput {
   return {
-    onBehalfOfUserId: viewerId, archived: false, NOT: { type: { is: { kind: 'EPIC' } } },
+    onBehalfOfUserId: viewerId, archived: false,
     project: taskProjectsFilter(viewerId),
     OR: [{ state: { not: 'DONE' } }, { doneAt: { gte: new Date(now - DONE_WINDOW_MS) } }],
   }

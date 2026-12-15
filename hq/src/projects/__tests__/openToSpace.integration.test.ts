@@ -30,7 +30,6 @@ import { getOrgAdminProjectFacts } from '../orgAdminFacts'
 import { createInvite } from '../../auth/actions'
 import { getProjectMemberList } from '../memberListQuery'
 import { getProjectPeople } from '../projectPeopleQueries'
-import { withStatedClientVersion } from '../../server/clientScope'
 import { getOrgPerson } from '../../settings/orgPeopleQueries'
 
 const as = (user: { id: string }) => ({ user, entities: { Project: prisma.project, Invite: prisma.invite, UserSettings: prisma.userSettings } }) as any
@@ -187,15 +186,5 @@ describe('open to the space reaches only the space\'s members (S14, S15) @SR3 @S
     await prisma.projectMember.create({ data: { projectId: personal.id, userId: lead.id, role: 'ADMIN' } })
     await expect(setProjectAccessLevel({ projectId: personal.id, accessLevel: 'SPACE' }, as(lead))).rejects.toMatchObject({ statusCode: 400 })
     expect((await prisma.project.findUniqueOrThrow({ where: { id: personal.id } })).accessLevel).toBe('PRIVATE')
-  })
-
-  it('the people queries give the level as the calling client reads it (S28) @SR11', async () => {
-    const { project, lead } = await finance()
-    const ask = async () => [
-      (await getProjectMemberList({ projectId: project.id }, as(lead))).project.accessLevel,
-      (await getProjectPeople({ projectId: project.id }, as(lead))).project.accessLevel,
-    ]
-    expect(await ask()).toEqual(['SPACE', 'SPACE'])
-    expect(await withStatedClientVersion('1.9', ask)).toEqual(['PRIVATE', 'PRIVATE'])
   })
 })

@@ -12,12 +12,12 @@ import type { ViewCardData, ViewColumnData } from '../../board/types'
 afterEach(cleanup)
 
 const EDGE = /\bpx-6\b.*\bmax-lg:px-3\b/
-const NO_OPTIONS = { types: [], columns: [], epics: [], sprints: [], agents: [], projects: [], fields: [] }
+const NO_OPTIONS = { types: [], statuses: [], parents: [], sprints: [], agents: [], projects: [], fields: [] }
 const row = (over: Partial<TaskListRow> = {}): TaskListRow => ({
   id: 't1', key: 'WEB-2', number: 2, title: 'Write the home page copy', priority: 'HIGH', state: 'TODO', executionState: 'NOT_STARTED',
   type: { name: 'Task', icon: 'task', kind: 'TASK' }, column: { id: 'c1', name: 'To do' },
   project: { id: 'p1', key: 'WEB', name: 'Website relaunch' }, agent: null, runDetail: null,
-  epic: null, sprint: null, due: null, late: false, fields: {},
+  parent: null, sprint: null, due: null, late: false, fields: {},
   updatedAt: '2026-11-05T10:00:00Z', createdAt: '2026-11-01T10:00:00Z', progress: null, ...over,
 })
 

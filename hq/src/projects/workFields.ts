@@ -30,32 +30,27 @@ export function refuseWorkFields(given: object, seesWork: boolean, { making = fa
   if (named.length > 0) throw new HttpError(403, `Changing ${list(named)} ${NEEDS_WORK}`)
 }
 
-/** A change of plan that may reach a run: where a task goes, its type, or whether it is archived. */
-export type PlaceChange = { columnId?: string | null; state?: TaskState | null; typeId?: string | null; isEpic?: boolean; archived?: boolean }
+/** A change of plan that may reach a run: where a task goes, or whether it is archived. */
+export type PlaceChange = { columnId?: string | null; state?: TaskState | null; archived?: boolean }
 
 /**
  * Refuses someone who doesn't see the work a change of plan that takes a task's waiting run away, or lets it go on: to
- * Backlog or Done, which takes it out of its agent's line (taskColumnService.ts); to or from a type that is never run;
- * and archiving or bringing back a task with a run in line or a start time, which holds or releases it. A move that
- * leaves the run as it is, and the order, are the plan's. For several tasks, one that can't go stops them all.
+ * Backlog or Done, which takes it out of its agent's line (taskColumnService.ts); and archiving or bringing back a task
+ * with a run in line or a start time, which holds or releases it. A move that leaves the run as it is, and the order,
+ * are the plan's. For several tasks, one that can't go stops them all.
  */
 export async function refuseChangingRuns(taskIds: string[], change: PlaceChange, seesWork: boolean): Promise<void> {
   if (seesWork || taskIds.length === 0) return
   const waiting = await prisma.task.findMany({
     where: { id: { in: taskIds }, OR: [WAITING_START, { scheduleNextDueAt: { not: null } }] },
-    select: { number: true, archived: true, state: true, runState: true, runStateReason: true, type: { select: { kind: true } }, project: { select: { key: true } } },
+    select: { number: true, archived: true, state: true, runState: true, runStateReason: true, project: { select: { key: true } } },
   })
   if (waiting.length === 0) return
-  const [column, type] = await Promise.all([
-    change.columnId ? prisma.typeColumn.findUnique({ where: { id: change.columnId }, select: { state: true } }) : null,
-    change.typeId ? prisma.taskType.findUnique({ where: { id: change.typeId }, select: { kind: true } }) : null,
-  ])
+  const column = change.columnId ? await prisma.typeColumn.findUnique({ where: { id: change.columnId }, select: { state: true } }) : null
   const state = column?.state ?? change.state ?? null
-  const epic = type ? type.kind === 'EPIC' : change.isEpic
   const waits = (t: (typeof waiting)[number]) => t.runState === 'RUN_QUEUED' || (t.runState === 'RUN_BLOCKED' && t.runStateReason === REWORDED_REASON)
   const stopped = waiting.filter(t =>
     (waits(t) && (state === 'BACKLOG' || state === 'DONE') && state !== t.state)
-    || (epic !== undefined && epic !== (t.type?.kind === 'EPIC'))
     || (change.archived !== undefined && change.archived !== t.archived))
   if (stopped.length === 0) return
   const keys = list(stopped.map(t => `${t.project.key}-${t.number}`))

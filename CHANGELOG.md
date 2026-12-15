@@ -7,6 +7,11 @@ Agenthix, not for its developers. The rule for when an entry is written is in
 
 ## [Unreleased]
 
+### Added
+
+- **A task can go under any other task, in any project.** Its type is a label: an epic runs, has a start time and goes into
+  a sprint as any task does. Nothing starts because of the upgrade.
+
 ### Changed
 
 - **Breaking: install 0.2 fresh; an installation from 0.1 is not upgraded.** A place's files are kept in a new shape
@@ -14,6 +19,9 @@ Agenthix, not for its developers. The rule for when an entry is written is in
   where no agent's container can reach them. Nothing moves files from the 0.1 shape. Before you install 0.2, copy out
   any files worth keeping (a project's Files, workspaces and task files, and the knowledge pages), install 0.2 fresh,
   and copy them back in by hand.
+- **Breaking: the mobile app must be updated with this release.** An app from before it is told to update and shows
+  nothing else. HQ and a site, a host service or the Fleet Console also work together only on the same major version of
+  their protocol: one that is behind is refused, and says which side to upgrade.
 
 ### Removed
 

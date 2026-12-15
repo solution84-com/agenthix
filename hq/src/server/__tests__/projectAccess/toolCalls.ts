@@ -19,6 +19,7 @@ export const TOOL_ALSO: Record<string, (w: ProjectWorld) => Record<string, unkno
   archive_task: idle,
   delete_task: idle,
   list_tasks: () => ({ typeId: undefined, state: undefined, sprintId: undefined, optionId: undefined }),
+  get_product: w => ({ productId: w.product.id }),
   finish_sprint: () => ({ unfinished: 'none' }),
   create_board: () => ({ typeId: undefined, fieldId: undefined, sprintId: undefined, agentId: undefined }),
 }
@@ -28,12 +29,14 @@ const SEES = `Its tasks, as the plan has them${THEMSELVES}`
 const PLANS = `The plan's fields of a task, its milestones, sprints and boards${THEMSELVES}`
 export const TOOLS_OPEN_TO: Record<string, { who: 'viewer' | 'planner'; why: string }> = {
   list_projects: { who: 'viewer', why: 'The projects they were added to, by name' },
+  get_product: { who: 'viewer', why: 'The projects they see under a product, with nothing of what is running' },
   list_tasks: { who: 'viewer', why: SEES },
   get_task_details: { who: 'viewer', why: SEES },
   list_boards: { who: 'viewer', why: SEES },
   get_board: { who: 'viewer', why: SEES },
   list_milestones: { who: 'viewer', why: SEES },
-  add_comment: { who: 'viewer', why: "By the person's own connection, as on the page" },
+  get_roadmap: { who: 'viewer', why: SEES },
+  add_comment: { who: 'viewer', why: "Theirs by their own connection, or an agent's for them in a chat only they are in; never by a run" },
   create_task: { who: 'planner', why: PLANS },
   update_task: { who: 'planner', why: PLANS },
   change_tasks: { who: 'planner', why: PLANS },
@@ -49,14 +52,12 @@ export const TOOLS_OPEN_TO: Record<string, { who: 'viewer' | 'planner'; why: str
 
 export const TOOL_NOT_REACHED: ReadonlySet<string> = new Set([
   // What everyone in the organisation sees of it, or a search over the tools themselves.
-  'find_tools', 'get_github_config', 'get_org', 'get_product', 'list_agents', 'list_products', 'list_teams', 'list_workforce_templates',
+  'find_tools', 'get_github_config', 'get_org', 'list_agents', 'list_products', 'list_teams', 'list_workforce_templates',
   // A run's memory of its own person, its own stated result, and the queue of the agent itself.
   'fetch_my_queued_tasks', 'forget', 'recall', 'remember', 'set_result',
   // Only a conversation's run, or a task's, has these: what they reach is that conversation's, or the run's own place.
   'artefact_copy', 'artefact_delete', 'artefact_list', 'artefact_new', 'artefact_open', 'artefact_show', 'ask_agent', 'comments_list', 'comments_reply',
   'edit_knowledge', 'propose_skill', 'run_workflow', 'search_knowledge',
-  // Retired.
-  'tick_subtask',
 ])
 
 /** Open comments as they are written, and that something on a board moved: no run, and nothing of one (access.md A8). */

@@ -49,7 +49,7 @@ describe('the task tools on hq', () => {
     const update = schemaOf('update_task')
     expect(update.safeParse({ taskId: 'WEB-1', state: 'DONE' }).success).toBe(true)
     expect(update.safeParse({ taskId: 'WEB-1', state: 'done' }).success).toBe(false)
-    expect(update.safeParse({ taskId: 'WEB-1', sprintId: null, epicId: null, assignedAgentId: null }).success).toBe(true)
+    expect(update.safeParse({ taskId: 'WEB-1', sprintId: null, parent: null, assignedAgentId: null }).success).toBe(true)
     expect(update.safeParse({ taskId: 'WEB-1', columnId: null }).success).toBe(false)
     expect(update.safeParse({ taskId: 'WEB-1', fieldValues: { f1: 'o1', f2: '' } }).success).toBe(true)
     const change = schemaOf('change_tasks')

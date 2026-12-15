@@ -49,33 +49,44 @@ beforeEach(() => {
 afterEach(() => cleanup())
 
 describe('TaskPlanFacts @SC-555', () => {
-  it('shows the plan\'s dates and the epic a task belongs to', () => {
-    render(<TaskPlanFacts task={{ ...base, epicId: 'e1' }} onChanged={vi.fn()} />)
+  it('shows the plan\'s dates and its parent', () => {
+    render(<TaskPlanFacts task={{ ...base, parent: { id: 'e1', key: 'WEB-3', name: 'Pricing page' } }} onChanged={vi.fn()} />)
     expect((screen.getByLabelText('Plan start') as HTMLInputElement).value).toBe('2026-10-05')
     expect((screen.getByLabelText('Plan finish') as HTMLInputElement).value).toBe('2026-10-09')
-    const epic = screen.getByLabelText('Epic') as HTMLSelectElement
+    const epic = screen.getByLabelText('Parent') as HTMLSelectElement
     expect(epic.value).toBe('e1')
     expect([...epic.options].map(o => o.text)).toEqual(['None', 'WEB-3 · Pricing page', 'WEB-4 · Onboarding'])
     expect(screen.queryByLabelText('Milestone')).toBeNull()
   })
 
-  it('changes the dates, the epic, and takes the task out of its epic, through the plan', async () => {
+  it("names a parent it can't offer, with its key only where the reader can open it", () => {
+    const shown = (parent: { id?: string; key?: string; name: string }) => {
+      cleanup()
+      render(<TaskPlanFacts task={{ ...base, parent }} onChanged={vi.fn()} />)
+      const menu = screen.getByLabelText('Parent') as HTMLSelectElement
+      return menu.options[menu.selectedIndex]!.text
+    }
+    expect(shown({ id: 'g12', key: 'GROW-12', name: 'Pay in three' })).toBe('GROW-12 · Pay in three')
+    expect(shown({ name: 'Pay in three' })).toBe('Pay in three')
+  })
+
+  it('changes the dates, the parent, and takes the task off its parent, through the plan', async () => {
     const onChanged = vi.fn()
-    render(<TaskPlanFacts task={{ ...base, epicId: 'e1' }} onChanged={onChanged} />)
+    render(<TaskPlanFacts task={{ ...base, parent: { id: 'e1', key: 'WEB-3', name: 'Pricing page' } }} onChanged={onChanged} />)
     fireEvent.change(screen.getByLabelText('Plan finish'), { target: { value: '2026-10-12' } })
     await waitFor(() => expect(plan).toHaveBeenLastCalledWith({ taskId: 't1', planFinish: '2026-10-12' }))
     fireEvent.change(screen.getByLabelText('Plan start'), { target: { value: '' } })
     await waitFor(() => expect(plan).toHaveBeenLastCalledWith({ taskId: 't1', planStart: null }))
-    fireEvent.change(screen.getByLabelText('Epic'), { target: { value: 'e2' } })
-    await waitFor(() => expect(plan).toHaveBeenLastCalledWith({ taskId: 't1', epicId: 'e2' }))
-    fireEvent.change(screen.getByLabelText('Epic'), { target: { value: '' } })
-    await waitFor(() => expect(plan).toHaveBeenLastCalledWith({ taskId: 't1', epicId: null }))
+    fireEvent.change(screen.getByLabelText('Parent'), { target: { value: 'e2' } })
+    await waitFor(() => expect(plan).toHaveBeenLastCalledWith({ taskId: 't1', parentId: 'e2' }))
+    fireEvent.change(screen.getByLabelText('Parent'), { target: { value: '' } })
+    await waitFor(() => expect(plan).toHaveBeenLastCalledWith({ taskId: 't1', parentId: null }))
     expect(onChanged).toHaveBeenCalledTimes(4)
   })
 
-  it('gives an epic a milestone instead of an epic', async () => {
+  it('gives an epic a milestone instead of a parent', async () => {
     render(<TaskPlanFacts task={{ ...base, type: { kind: 'EPIC' }, milestoneId: null }} onChanged={vi.fn()} />)
-    expect(screen.queryByLabelText('Epic')).toBeNull()
+    expect(screen.queryByLabelText('Parent')).toBeNull()
     fireEvent.change(screen.getByLabelText('Milestone'), { target: { value: 'm1' } })
     await waitFor(() => expect(plan).toHaveBeenLastCalledWith({ taskId: 't1', milestoneId: 'm1' }))
   })
@@ -83,7 +94,7 @@ describe('TaskPlanFacts @SC-555', () => {
   it('draws the finish alone as Due, and sets it through the plan', async () => {
     render(<TaskPlanFacts task={base} onChanged={vi.fn()} part="due" />)
     expect(screen.queryByLabelText('Plan start')).toBeNull()
-    expect(screen.queryByLabelText('Epic')).toBeNull()
+    expect(screen.queryByLabelText('Parent')).toBeNull()
     expect((screen.getByLabelText('Due') as HTMLInputElement).value).toBe('2026-10-09')
     fireEvent.change(screen.getByLabelText('Due'), { target: { value: '2026-10-12' } })
     await waitFor(() => expect(plan).toHaveBeenLastCalledWith({ taskId: 't1', planFinish: '2026-10-12' }))
@@ -100,6 +111,6 @@ describe('TaskPlanFacts @SC-555', () => {
     canChange.value = false
     render(<TaskPlanFacts task={base} onChanged={vi.fn()} />)
     expect((screen.getByLabelText('Plan start') as HTMLInputElement).disabled).toBe(true)
-    expect((screen.getByLabelText('Epic') as HTMLSelectElement).disabled).toBe(true)
+    expect((screen.getByLabelText('Parent') as HTMLSelectElement).disabled).toBe(true)
   })
 })

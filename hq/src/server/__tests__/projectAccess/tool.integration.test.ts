@@ -30,9 +30,13 @@ import { callOperation, operations } from '../../controlplane/operations'
 import { roomChecks } from '../../roomAccess'
 import { answerOf, type Answers } from './differential'
 import { callerOf, runOf, WAYS } from './callers'
+import { ALL_CONTROL_PLANE_TOOLS } from '../../controlplane/toolSchemas'
 import { isOpened, problemsIn } from './compare'
 import { argsFor, freshWorld } from './world'
 import { OWN_RUN, ROOMS_OPEN_TO, TOOL_ALSO, TOOL_NOT_REACHED, TOOLS_OPEN_TO } from './toolCalls'
+
+/** A task is named only to the tools that take one, as the tools' schemas let through: named to another, it would be refused before the tool itself. */
+const TAKES_A_TASK: ReadonlySet<string> = new Set(ALL_CONTROL_PLANE_TOOLS.filter(t => 'taskId' in t.schema).map(t => t.name))
 
 it('every agent tool @AS1', async () => {
   const problems: string[] = []
@@ -45,7 +49,7 @@ it('every agent tool @AS1', async () => {
       const answers = {} as Answers
       for (const who of ['outsider', 'viewer', 'planner', 'admin'] as const) {
         const caller = await callerOf(way, world.people[who].id, world)
-        const args = { ...argsFor(world), ...(OWN_RUN.has(name) ? runOf(caller) : {}), ...TOOL_ALSO[name]?.(world) }
+        const args = { ...argsFor(world), ...(TAKES_A_TASK.has(name) ? {} : { taskId: undefined }), ...(OWN_RUN.has(name) ? runOf(caller) : {}), ...TOOL_ALSO[name]?.(world) }
         answers[who] = await answerOf(() => callOperation(name, caller, args), world, who)
         if ('answered' in answers[who]) world = await freshWorld()
       }

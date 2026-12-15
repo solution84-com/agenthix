@@ -126,16 +126,16 @@ describe('the host link @SC-923', () => {
     expect(await refusedWith(hostLink(h, {}))).toBe(401)
   })
 
-  it('refuses a version two or more majors apart, or one that is not a version @SC-1129', async () => {
+  it('refuses a version on another major, one apart too (adr-0235), or one that is not a version @SC-1129', async () => {
     const major = Number(HOST_PROTOCOL_VERSION.split('.')[0])
-    for (const version of [`${major + 2}.0`, `${major + 5}.1`, 'two']) {
+    for (const version of [`${major + 1}.0`, `${major + 5}.1`, 'two']) {
       expect(await refusedWith(hostLink(h, { Authorization: 'Bearer cred-host', 'X-Host-Protocol-Version': version }))).toBe(426)
     }
   })
 
-  it('accepts a version one major ahead, and no version at all @SC-1129', async () => {
+  it('accepts a later minor of its major, and no version at all @SC-1129', async () => {
     const major = Number(HOST_PROTOCOL_VERSION.split('.')[0])
-    for (const headers of [{ 'X-Host-Protocol-Version': `${major + 1}.0` }, {}] as Record<string, string>[]) {
+    for (const headers of [{ 'X-Host-Protocol-Version': `${major}.99` }, {}] as Record<string, string>[]) {
       const hc = hostLink(h, { Authorization: 'Bearer cred-host', ...headers })
       await opened(hc)
       hc.ws.close()

@@ -121,9 +121,9 @@ describe('dragging @SC-567', () => {
     expect(p.onChangePlan).not.toHaveBeenCalled()
   })
 
-  it('does not drag an epic whose span comes from its tasks', () => {
+  it('does not drag a parent whose span comes from its tasks', () => {
     const derived = epic({ id: 'e', title: 'Pricing page', span: { start: '2026-10-05', finish: '2026-10-09', fromTasks: true } })
-    const p = setup({ data: data({ epics: [derived] }) })
+    const p = setup({ data: data({ parents: [derived] }) })
     drag(screen.getByTestId('bar-e'), 100)
     expect(p.onChangeStartTime).not.toHaveBeenCalled()
     expect(p.onChangePlan).not.toHaveBeenCalled()
@@ -138,16 +138,16 @@ describe('dragging @SC-567', () => {
   })
 })
 
-describe('epics, milestones and the toolbar @SC-566', () => {
-  it('marks an epic\'s row with Epic', () => {
+describe('parents, milestones and the toolbar @SC-566', () => {
+  it('marks the row of one with subtasks with Parent', () => {
     const e = epic({ id: 'e', title: 'Pricing page', planStart: '2026-10-05', planFinish: '2026-10-09' })
-    setup({ show: 'epics', data: data({ epics: [e] }) })
-    expect(screen.getByText('Epic')).toBeTruthy()
+    setup({ show: 'parents', data: data({ parents: [e] }) })
+    expect(screen.getByText('Parent')).toBeTruthy()
   })
 
-  it('shows a milestone as a flag on its date with its epic under it', () => {
+  it('shows a milestone as a flag on its date with its parent under it', () => {
     const e = epic({ id: 'e', title: 'Pricing page', milestoneId: 'm', planStart: '2026-10-05', planFinish: '2026-10-09' })
-    setup({ scale: 'quarter', show: 'milestones', data: data({ epics: [e], milestones: [{ id: 'm', name: 'Self-serve live', date: '2026-11-30', epicIds: ['e'] }] }) })
+    setup({ scale: 'quarter', show: 'milestones', data: data({ parents: [e], milestones: [{ id: 'm', name: 'Self-serve live', date: '2026-11-30', taskIds: ['e'] }] }) })
     expect(screen.getByTestId('milestone-m').textContent).toContain('⚑')
     expect(screen.getByTestId('bar-e')).toBeTruthy()
   })
@@ -157,9 +157,9 @@ describe('epics, milestones and the toolbar @SC-566', () => {
     fireEvent.click(screen.getByRole('button', { name: /Show: Tasks/ }))
     const tasks = screen.getByRole('menuitemradio', { name: /Tasks/ })
     expect(tasks.textContent).toBe('Tasks✓')
-    expect(screen.getByRole('menuitemradio', { name: /Epics/ }).textContent).toBe('Epics')
-    fireEvent.click(screen.getByRole('menuitemradio', { name: /Epics/ }))
-    expect(p.onShow).toHaveBeenCalledWith('epics')
+    expect(screen.getByRole('menuitemradio', { name: /Parents/ }).textContent).toBe('Parents')
+    fireEvent.click(screen.getByRole('menuitemradio', { name: /Parents/ }))
+    expect(p.onShow).toHaveBeenCalledWith('parents')
     fireEvent.click(screen.getByRole('button', { name: 'Quarter' }))
     expect(p.onScale).toHaveBeenCalledWith('quarter')
   })

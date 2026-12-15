@@ -21,7 +21,8 @@ import { refuseChangingRuns, refuseWorkFields } from '../../projects/workFields'
 import { setTaskPlan, hasPlanChange, type PlanChange } from '../../projects/taskPlanService'
 import { requireAgentOnProject } from '../../projects/resourceEntitlement'
 import { checkedTaskWorkspace } from '../../branches/taskWorkspace'
-import { optionalTaskIdOf, readToolTask } from './taskToolShapes'
+import { applyBlockers, blockerIdsOf, optionalTaskIdOf, opensTasks, parentIdOf, readToolTask } from './taskToolShapes'
+import { checkedMilestone } from '../../projects/planning/milestones'
 import { applyArchived, applyFieldValues, applyPlace, applySprint, hasPlace, refusalAfter } from './taskToolWrites'
 import { startGate } from './startGate'
 import { startByTool } from './startByTool'
@@ -38,7 +39,10 @@ interface TaskFieldArgs {
   columnId?: string
   state?: TaskState
   sprintId?: string | null
-  epicId?: string | null
+  /** The parent's key or id, or null for none. */
+  parent?: string | null
+  /** All the tasks it waits on, by key or id. */
+  blockedBy?: string[]
   assignedAgentId?: string | null
   priority?: Priority
   labels?: string[]
@@ -53,8 +57,8 @@ async function checkedAgent(projectId: string, agentId: string | null | undefine
   if (agentId) await asControlPlane(() => requireAgentOnProject(projectId, agentId))
 }
 
-const planOf = (a: TaskFieldArgs & { epicId?: string | null }): PlanChange =>
-  ({ planStart: a.planStart, planFinish: a.planFinish, epicId: a.epicId, milestoneId: a.milestoneId })
+const planOf = (a: Omit<TaskFieldArgs, 'milestoneId'> & Pick<PlanChange, 'parentId' | 'milestoneId'>): PlanChange =>
+  ({ planStart: a.planStart, planFinish: a.planFinish, parentId: a.parentId, milestoneId: a.milestoneId })
 
 // ── update_task ───────────────────────────────────────────────────────────────
 
@@ -65,6 +69,8 @@ interface UpdateTaskArgs extends TaskFieldArgs {
   archived?: boolean
   /** The task's Model field: a picker value, or null to follow its agent's default. */
   modelChoice?: string | null
+  /** The change to its words that get_task_details gave, which the person has read. */
+  rewordedAt?: string
 }
 
 /** The person a call is for, whose lists the model is checked against: a person's own call, else its run's person. */
@@ -87,9 +93,9 @@ async function checkedModelChoice(ctx: CallerContext, task: { id: string; projec
 }
 
 /** Who a call's edit is by or for: the person, or the agent working for them, who has read nothing for them. */
-export async function editorOfCall(ctx: CallerContext, seesWork: boolean): Promise<TaskEditor | undefined> {
+export async function editorOfCall(ctx: CallerContext, seesWork: boolean, rewordedAt?: string): Promise<TaskEditor | undefined> {
   const userId = await personOfCall(ctx)
-  return userId ? { userId, seesWork, inPerson: ctx.kind === 'connection' } : undefined
+  return userId ? { userId, seesWork, inPerson: ctx.kind === 'connection', ...(rewordedAt ? { rewordedAt } : {}) } : undefined
 }
 
 export async function updateTaskOp(ctx: CallerContext, args: UpdateTaskArgs) {
@@ -98,37 +104,40 @@ export async function updateTaskOp(ctx: CallerContext, args: UpdateTaskArgs) {
   await asControlPlane(async () => refuseWorkFields(args, task.seesWork))
   refuseOwnTaskMoveWhileAsking(ctx, [task.id], [args.typeId, args.columnId, args.state].some(v => v !== undefined))
   const actor = callerActor(ctx)
-  const epicId = await optionalTaskIdOf(args.epicId, ctx)
+  const parentId = await parentIdOf(args.parent, ctx)
+  const blockedBy = await blockerIdsOf(args.blockedBy, ctx)
   const place = {
     typeId: args.typeId, columnId: args.columnId, state: args.state,
     afterTaskId: (await optionalTaskIdOf(args.afterTaskId, ctx)) ?? undefined,
     beforeTaskId: (await optionalTaskIdOf(args.beforeTaskId, ctx)) ?? undefined,
   }
-  const plan = planOf({ ...args, epicId })
+  const milestoneId = await asControlPlane(() => checkedMilestone(args.milestoneId, opensTasks(ctx), task.id))
+  const plan = planOf({ ...args, parentId, milestoneId })
   const content = Object.fromEntries(Object.entries({
     title: args.title, description: args.description, labels: args.labels, priority: args.priority,
     assignedAgentId: args.assignedAgentId,
   }).filter(([, v]) => v !== undefined))
   const fields = args.fieldValues && Object.keys(args.fieldValues).length > 0 ? args.fieldValues : null
   const asked = hasPlace(place) || hasPlanChange(plan) || Object.keys(content).length > 0 || args.workspaceId !== undefined ||
-    args.sprintId !== undefined || fields !== null || args.archived !== undefined || args.modelChoice !== undefined
+    args.sprintId !== undefined || blockedBy !== undefined || fields !== null || args.archived !== undefined || args.modelChoice !== undefined
   if (!asked) throw new ControlPlaneError('invalid', 'Name at least one thing to change. Nothing was changed.')
 
   await checkedAgent(task.projectId, args.assignedAgentId)
   const workspaceId = await asControlPlane(() => checkedTaskWorkspace(task.projectId, args.workspaceId))
   const modelChoice = args.modelChoice === undefined ? undefined : await checkedModelChoice(ctx, task, args)
 
-  await asControlPlane(() => refuseChangingRuns([task.id], { columnId: args.columnId, state: args.state, typeId: args.typeId, archived: args.archived }, task.seesWork))
+  await asControlPlane(() => refuseChangingRuns([task.id], { columnId: args.columnId, state: args.state, archived: args.archived }, task.seesWork))
 
   // The changes most often refused go first, so a refusal usually leaves the task as it was.
   const done: string[] = []
   try {
     if (hasPlace(place)) { await applyPlace(task.id, place, actor); done.push('its place') }
-    if (hasPlanChange(plan)) { await asControlPlane(() => setTaskPlan(task.id, plan, actor)); done.push('its plan or epic') }
+    if (hasPlanChange(plan)) { await asControlPlane(() => setTaskPlan(task.id, plan, actor)); done.push('its plan or parent') }
+    if (blockedBy) { await applyBlockers(task.id, blockedBy, task, ctx); done.push('what it waits on') }
     if (args.sprintId !== undefined) { await applySprint(task.projectId, [task.id], args.sprintId, actor); done.push('its sprint') }
     if (fields) { await applyFieldValues(task.id, fields, actor); done.push('its field values') }
     if (Object.keys(content).length > 0 || workspaceId !== undefined) {
-      await updateTask({ taskId: task.id, ...content, ...(workspaceId !== undefined ? { workspaceId } : {}), actor, by: await editorOfCall(ctx, task.seesWork) })
+      await updateTask({ taskId: task.id, ...content, ...(workspaceId !== undefined ? { workspaceId } : {}), actor, by: await editorOfCall(ctx, task.seesWork, args.rewordedAt) })
       done.push('its details')
     }
     if (modelChoice !== undefined) { await prisma.task.update({ where: { id: task.id }, data: { modelChoice } }); done.push('its model') }
@@ -136,7 +145,7 @@ export async function updateTaskOp(ctx: CallerContext, args: UpdateTaskArgs) {
   } catch (err) {
     throw refusalAfter(err, done)
   }
-  return { success: true, taskId: task.id, task: await readToolTask(task.id, task.seesWork) }
+  return { success: true, taskId: task.id, task: await readToolTask(task.id, task, ctx) }
 }
 
 // ── create_task ───────────────────────────────────────────────────────────────
@@ -149,36 +158,41 @@ interface CreateTaskArgs extends TaskFieldArgs {
 }
 
 export async function createTaskOp(ctx: CallerContext, args: CreateTaskArgs) {
-  const { seesWork } = await requireProjectEntitlement(ctx, args.projectId, 'create_task', 'plan')
-  await asControlPlane(async () => refuseWorkFields(args, seesWork, { making: true }))
+  const planner = await requireProjectEntitlement(ctx, args.projectId, 'create_task', 'plan')
+  await asControlPlane(async () => refuseWorkFields(args, planner.seesWork, { making: true }))
   await checkedAgent(args.projectId, args.assignedAgentId)
   const workspaceId = await asControlPlane(() => checkedTaskWorkspace(args.projectId, args.workspaceId))
-  const epicId = await optionalTaskIdOf(args.epicId, ctx)
+  const parentId = await parentIdOf(args.parent, ctx)
+  const blockedBy = await blockerIdsOf(args.blockedBy, ctx)
+  const milestoneId = await asControlPlane(() => checkedMilestone(args.milestoneId, opensTasks(ctx)))
   const origin = await originOfRun(ctx, args.projectId, 'create_task', 'plan')
   const actor = callerActor(ctx)
-  const by = await editorOfCall(ctx, seesWork)
+  const by = await editorOfCall(ctx, planner.seesWork)
   // Who may start it, and at what depth: refused, the task is still created, but not started, and the result says so.
   const gate = args.queue === true ? await startGate(ctx) : null
   const task = await asControlPlane(() => createTask({
     title: args.title, projectId: args.projectId,
     typeId: args.typeId, columnId: args.columnId, state: args.state,
     assignedAgentId: args.assignedAgentId ?? undefined, description: args.description, labels: args.labels,
-    priority: args.priority, ...(workspaceId ? { workspaceId } : {}),
+    priority: args.priority, milestoneId, ...(workspaceId ? { workspaceId } : {}),
     origin, by,
   }))
   // A plan, sprint or field value that breaks a rule leaves no task behind: the call is refused whole.
   try {
-    const plan = planOf({ ...args, epicId })
+    const plan = planOf({ ...args, parentId, milestoneId: undefined })
     if (hasPlanChange(plan)) await asControlPlane(() => setTaskPlan(task.id, plan))
+    if (blockedBy?.length) await applyBlockers(task.id, blockedBy, planner, ctx)
     if (args.sprintId) await applySprint(args.projectId, [task.id], args.sprintId, actor)
     if (args.fieldValues) await applyFieldValues(task.id, args.fieldValues, actor)
   } catch (err) {
+    // Nor a line in its milestone's Activity of a task that never was.
+    await prisma.milestoneActivity.deleteMany({ where: { taskId: task.id } })
     await prisma.task.delete({ where: { id: task.id } })
     if (err instanceof HttpError && err.statusCode < 500) throw new ControlPlaneError('invalid', err.message)
     throw err
   }
   const started = !gate ? {} : gate.refusal !== null ? { queued: false, note: gate.refusal } : await startCreated(task.id, args.projectId, gate, callerQueuer(ctx))
-  return { success: true, taskId: task.id, task: await readToolTask(task.id, seesWork), ...started }
+  return { success: true, taskId: task.id, task: await readToolTask(task.id, planner, ctx), ...started }
 }
 
 /** A task create_task was asked to start: started now, or next in its agent's line, or why not. */
@@ -188,8 +202,7 @@ async function startCreated(
   gate: Parameters<typeof startByTool>[2],
   queuer: Parameters<typeof startByTool>[3],
 ): Promise<{ queued: boolean; note?: string }> {
-  const task = await prisma.task.findUnique({ where: { id: taskId }, select: { assignedAgent: true, type: { select: { kind: true } } } })
-  if (task?.type?.kind === 'EPIC') return { queued: false, note: 'The task was not started: an epic is never run. Run its tasks instead.' }
+  const task = await prisma.task.findUnique({ where: { id: taskId }, select: { assignedAgent: true } })
   if (!task?.assignedAgent) return { queued: false, note: 'The task was not started: it has no agent to do it. Assign one with update_task, then start it with run_task.' }
   const result = await startByTool({ id: taskId, projectId }, task.assignedAgent, gate, queuer)
   if (!result || result.outcome === 'skipped') return { queued: false, note: 'The task was not started: something else changed it first.' }

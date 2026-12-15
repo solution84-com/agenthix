@@ -10,7 +10,7 @@ import type { TaskActivityDetail } from './taskActivity'
 
 /** The fields an edit may name; an edit of anything else, such as its model or its start time, is of the work. */
 const PLAN_FIELDS: ReadonlySet<string> = new Set([
-  'title', 'description', 'priority', 'labels', 'planStart', 'planFinish', 'parentId', 'epicId', 'milestoneId', 'sprintId', 'typeId', 'isEpic',
+  'title', 'description', 'priority', 'labels', 'planStart', 'planFinish', 'parentId', 'subtasks', 'blockedBy', 'milestoneId', 'sprintId', 'typeId', 'isEpic',
 ])
 const isPlanField = (f: unknown): f is string => typeof f === 'string' && (PLAN_FIELDS.has(f) || f.startsWith('field:'))
 

@@ -88,19 +88,22 @@ export async function requireSeesTasks(projectId: string, userId: string, notFou
   if (!(await seesTasks(projectId, userId))) throw new HttpError(404, notFound)
 }
 
+/** Who a project's tasks are read for, and whether they read its work too: what builds an answer about a task is handed it. */
+export type TasksReader = { userId: string; seesWork: boolean }
+
 /**
  * `requireSeesTasks`, and whether the reader reads the project's work too: the two shapes every answer about its tasks
- * has (access.md A7). Every read of tasks asks here, and hands `seesWork` to what builds its answer.
+ * has (access.md A7). Every read of tasks asks here, and hands its answer to what builds the read's.
  */
-export async function requireTasksReader(projectId: string, userId: string, notFound = 'Project not found'): Promise<{ projectId: string; seesWork: boolean }> {
+export async function requireTasksReader(projectId: string, userId: string, notFound = 'Project not found'): Promise<{ projectId: string } & TasksReader> {
   await requireSeesTasks(projectId, userId, notFound)
-  return { projectId, seesWork: await isProjectMember(projectId, userId) }
+  return { projectId, userId, seesWork: await isProjectMember(projectId, userId) }
 }
 
 /** `requireTasksReader` for the project of a task. */
-export async function requireTaskReader(taskId: string, userId: string): Promise<{ projectId: string; seesWork: boolean }> {
+export async function requireTaskReader(taskId: string, userId: string): Promise<{ projectId: string } & TasksReader> {
   const projectId = await requireSeesTask(taskId, userId)
-  return { projectId, seesWork: await isProjectMember(projectId, userId) }
+  return { projectId, userId, seesWork: await isProjectMember(projectId, userId) }
 }
 
 export async function canSeeTask(taskId: string, userId: string): Promise<boolean> {
@@ -123,7 +126,7 @@ export async function requireSeesBoard(boardId: string, userId: string, notFound
 }
 
 /** Someone let in to a project's tasks, and whether they see its work besides. */
-export type Planner = { projectId: string; seesWork: boolean }
+export type Planner = { projectId: string } & TasksReader
 
 export const PLANNING_REFUSAL = 'A Viewer sees its tasks and comments on them; ask one of its admins to make you a Planner.'
 
@@ -134,7 +137,7 @@ export const PLANNING_REFUSAL = 'A Viewer sees its tasks and comments on them; a
  */
 export async function requireMayPlan(projectId: string, userId: string, what: string, notFound = 'Project not found'): Promise<Planner> {
   const standing = await taskStanding(projectId, userId)
-  if (standing === 'manages' || standing === 'plans') return { projectId, seesWork: standing === 'manages' }
+  if (standing === 'manages' || standing === 'plans') return { projectId, userId, seesWork: standing === 'manages' }
   if (standing === 'none') throw new HttpError(404, notFound)
   if (await isProjectClosed(projectId)) throw new HttpError(403, `${what} is refused. ${CLOSED_REFUSAL} ${NOTHING_CHANGED}`)
   throw new HttpError(403, `${what} needs the Planner, Member or Admin role in this project. ${PLANNING_REFUSAL} ${NOTHING_CHANGED}`)

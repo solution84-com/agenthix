@@ -53,22 +53,20 @@ const CHANGING_SPRINTS = "Changing this project's sprints"
 export const getProjectSprints = async (args: { projectId: string }, context: Ctx): Promise<ProjectSprints> => {
   const user = userOf(context)
   const projectId = text(args.projectId, 'A project id')
-  const { seesWork } = await requireTasksReader(projectId, user.id)
-  return readProjectSprints(projectId, seesWork)
+  return readProjectSprints(projectId, await requireTasksReader(projectId, user.id))
 }
 
 export const getProjectSprintTasks = async (args: { sprintId: string; includeArchived?: boolean }, context: Ctx): Promise<BoardCard[]> => {
   const user = userOf(context)
-  const { seesWork } = await requireTasksReader(await projectOfSprint(args.sprintId), user.id, SPRINT_NOT_FOUND)
-  return readSprintTasks(args.sprintId, seesWork, args.includeArchived === true)
+  const reader = await requireTasksReader(await projectOfSprint(args.sprintId), user.id, SPRINT_NOT_FOUND)
+  return readSprintTasks(args.sprintId, reader, args.includeArchived === true)
 }
 
-/** What can be planned into a sprint: the project's Backlog and To do in no sprint, and its epics. */
+/** What can be planned into a sprint: the project's Backlog and To do in no sprint. */
 export const getSprintPlanning = async (args: { projectId: string }, context: Ctx): Promise<SprintPlanning> => {
   const user = userOf(context)
   const projectId = text(args.projectId, 'A project id')
-  const { seesWork } = await requireTasksReader(projectId, user.id)
-  return readSprintPlanning(projectId, seesWork)
+  return readSprintPlanning(projectId, await requireTasksReader(projectId, user.id))
 }
 
 // ── The series ──

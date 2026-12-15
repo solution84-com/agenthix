@@ -6,7 +6,7 @@
  */
 import { describe, it, expect, vi } from 'vitest'
 import { prisma } from '../../test/db'
-import { createAgent, createUser, createProject } from '../../test/factories'
+import { createAgent, createUser, createProject, readerOf } from '../../test/factories'
 
 vi.mock('wasp/server', async () => {
   const actual = await vi.importActual<any>('wasp/server')
@@ -48,7 +48,7 @@ describe('reading a board', () => {
     const b = await make('B', { typeId: bug.id })
     await make('Not a bug')
     await moveTask(b.id, { beforeTaskId: a.id })
-    const read = await readBoard({ projectId: p.id, kind: 'TYPE', typeId: bug.id }, true)
+    const read = await readBoard({ projectId: p.id, kind: 'TYPE', typeId: bug.id }, readerOf())
     expect(read.columns.map(c => c.name)).toEqual(bug.columns.map(c => c.name))
     expect(titles(read.columns[0].cards)).toEqual(['B', 'A'])
     expect(read.columns[0].count).toBe(2)
@@ -62,21 +62,21 @@ describe('reading a board', () => {
     await make('Bug one', { typeId: bug.id, state: 'TODO' })
     await make('Task one', { state: 'TODO' })
     await make('Idea')
-    const read = await readBoard({ projectId: p.id, kind: 'STATE' }, true)
+    const read = await readBoard({ projectId: p.id, kind: 'STATE' }, readerOf())
     expect(read.columns.map(c => [c.key, c.count])).toEqual([['BACKLOG', 1], ['TODO', 2], ['IN_PROGRESS', 0], ['DONE', 0]])
     expect(read.mixesTypes).toBe(true)
     expect(read.board).toMatchObject({ name: 'Task state', builtIn: true, readOnly: false })
   })
 
-  it('the execution board shows the execution states, read-only, and no epic', async () => {
+  it('the execution board shows the execution states, read-only, an epic among them', async () => {
     const { project: p, builtIn, make } = await project()
     const t = await make('Running one')
     await prisma.task.update({ where: { id: t.id }, data: { executionState: 'RUNNING' } })
     await make('An epic', { typeId: builtIn.EPIC })
-    const read = await readBoard({ projectId: p.id, kind: 'EXECUTION' }, true)
+    const read = await readBoard({ projectId: p.id, kind: 'EXECUTION' }, readerOf())
     expect(read.board.readOnly).toBe(true)
     expect(titles(read.columns.find(c => c.key === 'RUNNING')!.cards)).toEqual(['Running one'])
-    expect(read.totalCount).toBe(1)
+    expect(read.totalCount).toBe(2)
   })
 
   it('a field\'s board shows "No value" first, then its options', async () => {
@@ -85,7 +85,7 @@ describe('reading a board', () => {
     const a = await make('A')
     await make('B')
     await setTaskFieldValue(a.id, field.id, field.options[1].id)
-    const read = await readBoard({ projectId: p.id, kind: 'FIELD', fieldId: field.id }, true)
+    const read = await readBoard({ projectId: p.id, kind: 'FIELD', fieldId: field.id }, readerOf())
     expect(read.columns.map(c => [c.name, c.count])).toEqual([['No value', 1], ['Design', 0], ['Live', 1]])
     expect(read.columns[0].key).toBe(NO_VALUE_KEY)
   })
@@ -100,9 +100,9 @@ describe('reading a board', () => {
     await prisma.task.update({ where: { id: a.id }, data: { parentId: epic.id, assignedAgentId: agent.id } })
     const sprint = await startSprints(p.id, { startDate: new Date(), days: 14 })
     await planIntoSprint(sprint.id, [a.id, b.id])
-    const sprintOnly = await readBoard({ projectId: p.id, kind: 'STATE', filter: { sprint: { current: true } } }, true)
+    const sprintOnly = await readBoard({ projectId: p.id, kind: 'STATE', filter: { sprint: { current: true } } }, readerOf())
     expect(sprintOnly).toMatchObject({ totalCount: 4, shownCount: 2, currentSprintId: sprint.id })
-    const all = await readBoard({ projectId: p.id, kind: 'STATE', filter: { sprint: { current: true }, epicId: epic.id, agentId: agent.id } }, true)
+    const all = await readBoard({ projectId: p.id, kind: 'STATE', filter: { sprint: { current: true }, parentId: epic.id, agentId: agent.id } }, readerOf())
     expect(all.shownCount).toBe(1)
     expect(all.columns.find(c => c.key === 'TODO')!.cards[0]).toMatchObject({ title: 'In sprint, in epic, agent', agent: { id: agent.id } })
   })
@@ -111,8 +111,8 @@ describe('reading a board', () => {
     const { project: p } = await project()
     const other = await createProject()
     const theirs = await createTaskType({ projectId: other.id, name: 'Theirs' })
-    await expect(readBoard({ projectId: p.id, kind: 'TYPE', typeId: theirs.id }, true)).rejects.toMatchObject({ statusCode: 400 })
-    await expect(readBoard({ projectId: p.id, kind: 'TYPE' }, true)).rejects.toMatchObject({ statusCode: 400 })
+    await expect(readBoard({ projectId: p.id, kind: 'TYPE', typeId: theirs.id }, readerOf())).rejects.toMatchObject({ statusCode: 400 })
+    await expect(readBoard({ projectId: p.id, kind: 'TYPE' }, readerOf())).rejects.toMatchObject({ statusCode: 400 })
   })
 })
 
@@ -122,7 +122,7 @@ describe('saved boards', () => {
     const bug = await createTaskType({ projectId: p.id, name: 'Bug' })
     const saved = await saveBoard({ projectId: p.id, name: 'Sprint bugs', kind: 'TYPE', typeId: bug.id, filter: { sprint: { current: true }, junk: 1 } })
     expect(saved).toMatchObject({ name: 'Sprint bugs', kind: 'TYPE', typeId: bug.id, filter: { sprint: { current: true } } })
-    const read = await readBoard({ boardId: saved.id }, true)
+    const read = await readBoard({ boardId: saved.id }, readerOf())
     expect(read.board).toMatchObject({ id: saved.id, name: 'Sprint bugs', builtIn: false })
     await expect(saveBoard({ projectId: p.id, name: 'sprint BUGS', kind: 'STATE' })).rejects.toMatchObject({ statusCode: 409 })
   })
@@ -131,13 +131,13 @@ describe('saved boards', () => {
     const { project: p, make } = await project()
     const t = await make('Stays')
     const saved = await saveBoard({ projectId: p.id, name: 'Mine', kind: 'STATE' })
-    expect(await updateSavedBoard(saved.id, { name: 'Ours', filter: { epicId: 'e' } })).toMatchObject({ name: 'Ours', filter: { epicId: 'e' } })
+    expect(await updateSavedBoard(saved.id, { name: 'Ours', filter: { parentId: 'e' } })).toMatchObject({ name: 'Ours', filter: { parentId: 'e' } })
     expect((await duplicateSavedBoard(saved.id)).name).toBe('Ours (copy)')
     expect((await duplicateSavedBoard(saved.id)).name).toBe('Ours (copy 2)')
     await deleteSavedBoard(saved.id)
     expect(await prisma.board.findUnique({ where: { id: saved.id } })).toBeNull()
     expect(await prisma.task.findUnique({ where: { id: t.id } })).not.toBeNull()
-    await expect(readBoard({ boardId: saved.id }, true)).rejects.toMatchObject({ statusCode: 404 })
+    await expect(readBoard({ boardId: saved.id }, readerOf())).rejects.toMatchObject({ statusCode: 404 })
   })
 })
 

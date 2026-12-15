@@ -32,7 +32,7 @@ import { ensureBuiltInTaskTypes } from '../../../projects/taskTypes'
 import { ControlPlaneError } from '../types'
 import { createTask } from '../../../projects/projectService'
 import * as taskRunnerFake from '../../../test/fakes/TaskRunner'
-import { seedWorld, chatCtx, runCtx, connCtx, expectForbidden, setProjectRole, type World } from './controlPlaneFixtures'
+import { seedWorld, chatCtx, runCtx, connCtx, expectForbidden, expectNoTask, setProjectRole, type World } from './controlPlaneFixtures'
 
 let w: World
 let foreign: { id: string }
@@ -62,8 +62,8 @@ describe('a run in a project is confined to it', () => {
     expect('updateTaskStateOp' in taskOps).toBe(false)
   })
 
-  it('add_comment: refused for a foreign project, writing nothing', async () => {
-    await expectForbidden(taskOps.addCommentOp(elsewhere(), { taskId: w.task.id, content: 'hi' }))
+  it('add_comment: refused in every run, its own task\'s too, writing nothing', async () => {
+    for (const run of [elsewhere(), own()]) await expectForbidden(taskOps.addCommentOp(run, { taskId: w.task.id, content: 'hi' }))
     expect(await prisma.taskComment.count()).toBe(0)
   })
 
@@ -153,12 +153,6 @@ describe('the listings read one project, which a run confined to one must name a
 })
 
 describe('identity pinning (SC-309)', () => {
-  it('add_comment writes as the capability\'s agent even when args name another', async () => {
-    await prisma.agent.create({ data: { id: 'agent-argued', name: 'Other', handle: 'agent-argued' } })
-    await taskOps.addCommentOp(own(), { taskId: w.task.id, agentId: 'agent-argued', content: 'hi' })
-    expect(await prisma.taskComment.findFirstOrThrow()).toMatchObject({ taskId: w.task.id, agentId: 'agent-1', content: 'hi' })
-  })
-
   it("fetch_my_queued_tasks reads the capability's agent's queue even when args name another", async () => {
     await prisma.task.update({ where: { id: w.task.id }, data: { state: 'TODO' } })
     await prisma.agent.create({ data: { id: 'agent-argued', name: 'Other', handle: 'agent-argued' } })
@@ -237,7 +231,7 @@ describe("a person's connection (adr-0090) — its person, never an agent", () =
   })
 
   it("get_task_details is refused in a private project its person is not on — an org admin's included", async () => {
-    await expectForbidden(taskOps.getTaskDetailsOp(admin(), { taskId: w.task.id }))
+    await expectNoTask(taskOps.getTaskDetailsOp(admin(), { taskId: w.task.id }))
   })
 
   it("create_task is refused where its person has no access, and creates nothing", async () => {
@@ -246,7 +240,7 @@ describe("a person's connection (adr-0090) — its person, never an agent", () =
   })
 
   it('add_comment writes as its person and ignores an agentId it names', async () => {
-    await taskOps.addCommentOp(admin(), { taskId: openTask.id, agentId: 'agent-1', content: 'hi' })
+    await taskOps.addCommentOp(admin(), { taskId: openTask.id, agentId: 'agent-1', content: 'hi' } as never)
     expect(await prisma.taskComment.findFirstOrThrow()).toMatchObject({
       taskId: openTask.id, authorType: 'USER', userId: w.outsider.id, content: 'hi', agentId: null,
     })

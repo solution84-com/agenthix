@@ -69,11 +69,10 @@ describe('a scheduled task falling due', () => {
     })
   })
 
-  it('an epic is never started at its time', async () => {
+  it('an epic is started at its time, as any task is', async () => {
     const { task } = await scheduled({ epic: true })
     await startSchedulesDue(NOW)
-    expect(runner.runTask).not.toHaveBeenCalled()
-    expect((await taskRow(task.id))!.runState).toBe('RUN_NONE')
+    expect(runner.runTask).toHaveBeenCalledWith(task.id, expect.anything(), 'schedule')
   })
 
   it("tells its project's boards when it asks to start it", async () => {

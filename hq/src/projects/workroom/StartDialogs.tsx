@@ -38,7 +38,6 @@ function PickRow({ task, rank, on, onToggle }: { task: StartPlanTask; rank?: num
 
 function cantRunWhy(t: CantRunTask, agentName: string | null): string {
   switch (t.reason) {
-    case 'epic': return 'an epic: never run'
     case 'noAgent': return 'no agent'
     case 'startTime': {
       const at = t.startsAt ? `starts at ${clockText(t.startsAt)} (Run at…)` : 'waits for its Run at… time'

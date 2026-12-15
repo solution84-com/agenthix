@@ -32,7 +32,7 @@ export function CardAssignee({ card }: { card: ViewCardData }) {
  * A task on a board (board cards layout C): the key line, then the title across the full width, two lines at most. The
  * bottom row is there only when the task has an assignee: the avatar at the left and the ⋯ at the right, shown on hover
  * and keyboard focus; with no assignee the ⋯ sits over the card's top right corner. No type-and-column words and no
- * buttons on a card. An epic shows its progress, and never an agent's ring.
+ * buttons on a card. One with subtasks shows how many are done.
  */
 export function ViewCard({ card, showType, onOpen, menu, lifted = false }: {
   card: ViewCardData
@@ -55,9 +55,9 @@ export function ViewCard({ card, showType, onOpen, menu, lifted = false }: {
       >
         <CardKeyLine card={card} showType={showType} />
         <span title={card.title} className="line-clamp-2 text-body leading-[19px] text-text-primary">{card.title}</span>
-        {card.epicProgress && (
+        {card.progress && (
           <span className="flex items-center text-micro leading-4 text-text-secondary">
-            <ProgressRing done={card.epicProgress.done} total={card.epicProgress.total} />
+            <ProgressRing done={card.progress.done} total={card.progress.total} />
           </span>
         )}
       </button>

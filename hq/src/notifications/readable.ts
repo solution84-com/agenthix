@@ -14,6 +14,7 @@ import { maySeeRecord } from '../conversations/members/reading'
 import { requireConversationReader } from '../conversations/readingRule'
 import { cardLine } from '../conversations/coordinator/notify'
 import { toMessageView } from '../conversations/store/messages'
+import { readableMentions, TASK_MENTION_TYPE } from './taskMention'
 import { mayAnswerJoinRequest } from '../conversations/wayIn/joinRequest'
 import {
   AGENT_JOIN_REQUEST_TYPE, PROJECT_HANDED_ON_TYPE, PROJECT_MOVED_TYPE, PROJECT_TAKEN_OVER_TYPE, taskKeyOf,
@@ -39,14 +40,17 @@ const named = <T>(rows: readonly Row[], of: (url: string | null) => T | null): T
 export async function readableNotifications<T extends Row>(rows: T[], me: string): Promise<T[]> {
   if (rows.length === 0) return rows
   const keys = named(rows, projectKeyOf)
-  const [worked, known, routines, workspaces] = await Promise.all([
+  const [worked, known, routines, workspaces, mentions] = await Promise.all([
     keysOf(keys, entitledProjectsFilter(me)),
     keysOf(keys, visibleProjectsFilter(me)),
     readableRoutines(named(rows, routineIdOf), me),
     readableWorkspaces(named(rows, workspaceIdOf), me),
+    readableMentions(rows.filter(n => n.type === TASK_MENTION_TYPE).map(n => n.subjectKey), me),
   ])
   const may = await Promise.all(rows.map(async n => {
     if (n.type === AGENT_JOIN_REQUEST_TYPE) return mayAnswerJoinRequest(n.subjectKey, me)
+    // Of a task's comments, which whoever sees the tasks reads.
+    if (n.type === TASK_MENTION_TYPE) return n.subjectKey !== null && mentions.has(n.subjectKey)
     // A conversation is its own people's, wherever it is homed: its link names the home, which they need not be in.
     if (n.conversationId !== null) return mayReadCard({ ...n, conversationId: n.conversationId }, me)
     const key = projectKeyOf(n.actionUrl)

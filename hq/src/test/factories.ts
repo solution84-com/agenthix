@@ -206,6 +206,9 @@ export async function createTestTask(args: { data: Record<string, unknown> }) {
   return prisma.task.create({ data: { ...data, ...(typeId ? { typeId } : {}) } as any })
 }
 
+/** Someone who reads a project's work, for a service that is handed its reader: new to the organisation, or `userId`. */
+export const readerOf = (userId = 'a-reader') => ({ userId, seesWork: true })
+
 /** The project's Task type, made with Epic if the fixture project has neither. */
 export async function taskTypeOf(projectId: string): Promise<string> {
   await epicTypeOf(projectId)
@@ -219,7 +222,7 @@ export async function taskTypeOf(projectId: string): Promise<string> {
 export async function epicTypeOf(projectId: string): Promise<string> {
   const found = await prisma.taskType.findFirst({ where: { projectId, kind: 'EPIC' }, select: { id: true } })
   if (found) return found.id
-  let epicId = ''
+  let epicType = ''
   for (const [order, t] of builtInTaskTypes().entries()) {
     if (await prisma.taskType.findFirst({ where: { projectId, kind: t.kind }, select: { id: true } })) continue
     const made = await prisma.taskType.create({
@@ -229,9 +232,9 @@ export async function epicTypeOf(projectId: string): Promise<string> {
       },
       select: { id: true },
     })
-    if (t.kind === 'EPIC') epicId = made.id
+    if (t.kind === 'EPIC') epicType = made.id
   }
-  return epicId
+  return epicType
 }
 
 /**

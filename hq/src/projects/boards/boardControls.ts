@@ -74,7 +74,7 @@ export function filterControls(view: ViewSpec, choices: BoardChoices | undefined
       }] : []),
     ],
   }
-  const one = (id: 'epic' | 'agent' | 'type', label: string, list: { id: string; name: string; key?: string }[], field: 'epicId' | 'agentId' | 'typeId', none: string): BoardFilterControl => {
+  const one = (id: 'parent' | 'agent' | 'type', label: string, list: { id: string; name: string; key?: string }[], field: 'parentId' | 'agentId' | 'typeId', none: string): BoardFilterControl => {
     const set = (value: string | undefined) => choose(withFilter(view, f => { if (value) f[field] = value; else delete f[field] }))
     return {
       id, label, value: texts[id], onClear: () => set(undefined),
@@ -87,7 +87,7 @@ export function filterControls(view: ViewSpec, choices: BoardChoices | undefined
   }
   return [
     sprint,
-    one('epic', 'Epic', choices?.epics ?? [], 'epicId', 'This project has no epics'),
+    one('parent', 'Parent', choices?.parents ?? [], 'parentId', 'No task here has a parent'),
     one('agent', 'Agent', choices?.agents ?? [], 'agentId', 'No agent is on this project'),
     ...(view.kind === 'TYPE' ? [] : [one('type', 'Type', choices?.types ?? [], 'typeId', 'This project has one type')]),
   ]

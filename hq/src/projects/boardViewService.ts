@@ -7,7 +7,10 @@ import { HttpError, prisma } from 'wasp/server'
 import {
   boardDefinitionProblems, isBoardKind, parseBoardFilter, type BoardKind,
 } from '@agenthix/core'
-import { boardCard, showsOnlyWork, boardRowOf, epicProgressOf, readCards, type BoardCard, type CardRow } from './boardCardService'
+import { boardCard, showsOnlyWork, boardRowOf, readCards, type BoardCard, type CardRow } from './boardCardService'
+import { progressOfEach } from './planning/planRead'
+import { parentsOf } from './planning/pointers'
+import type { TasksReader } from './taskAccess'
 import {
   boardColumns, BUILT_IN_BOARDS, groupIntoColumns, isOnBoard, matchesFilter, type BoardColumnDef, type BoardSpec,
 } from './boardViewRules'
@@ -133,25 +136,28 @@ export async function boardTasks(projectId: string, spec: BoardSpec): Promise<Ar
     .filter(({ row }) => isOnBoard(spec, row))
 }
 
-/** `seesWork`: whether the reader reads the project's work; to anyone else, the execution board is not there. */
-export async function readBoard(ref: BoardRef, seesWork: boolean): Promise<BoardRead> {
+/** To a reader who doesn't see the project's work, the execution board is not there. */
+export async function readBoard(ref: BoardRef, reader: TasksReader): Promise<BoardRead> {
   const board = await resolveBoard(ref)
-  if (!seesWork && showsOnlyWork(board.spec)) throw new HttpError(404, BOARD_NOT_FOUND)
+  if (!reader.seesWork && showsOnlyWork(board.spec)) throw new HttpError(404, BOARD_NOT_FOUND)
   const { spec } = board
   const [{ columns, typeName, fieldName }, tasks, sprintId] = await Promise.all([
     columnsOf(spec), boardTasks(board.projectId, spec), currentSprintId(board.projectId),
   ])
   const shown = tasks.filter(t => matchesFilter(spec.filter, t.row, sprintId))
   const grouped = groupIntoColumns(spec.kind, columns, shown.map(t => ({ ...t.row, card: t.card })))
-  const progress = await epicProgressOf(shown.filter(t => t.row.typeKind === 'EPIC').map(t => t.card.id))
+  const [progress, parents] = await Promise.all([
+    progressOfEach(shown.map(t => t.card.id)),
+    parentsOf(shown.map(t => t.card), reader.userId),
+  ])
   const drawn = columns.map(c => {
     const inColumn = grouped.get(c.key) ?? []
     return {
       ...c, count: inColumn.length,
       cards: inColumn.map(t => {
-        const card = boardCard(t.card, seesWork)
-        const epic = progress.get(card.id)
-        return epic ? { ...card, epicProgress: epic } : card
+        const card = boardCard(t.card, reader.seesWork, parents)
+        const done = progress.get(card.id)
+        return done ? { ...card, progress: { done: done.done, total: done.total } } : card
       }),
     }
   })

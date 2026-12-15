@@ -1,6 +1,6 @@
 /**
  * What a card's ⋯ (and, on a phone, its long press) offers on a board (the board design, keys 7, 8, 11 and execution 3,
- * phone C): Open; the one run action its execution state allows (Run, Stop, Run again; an epic is never run); Move to ›
+ * phone C): Open; the one run action its execution state allows (Run, Stop, Run again); Move to ›
  * another column, greyed with why on the execution board, which the system moves; Move up and Move down on a phone,
  * where nothing is dragged; and Sprint ›. Needs you is answered on the task page, never from a card.
  */
@@ -31,7 +31,6 @@ export interface CardMenuContext {
 }
 
 function runItem(card: ViewCardData, ctx: CardMenuContext): BoardMenuItem | null {
-  if (card.type?.kind === 'EPIC') return null
   const why = !ctx.mayWork ? VIEWER_CANNOT : undefined
   switch (card.executionState) {
     case 'RUNNING':
@@ -71,7 +70,7 @@ function moveItems(card: ViewCardData, ctx: CardMenuContext): BoardMenuItem[] {
 }
 
 function sprintItem(card: ViewCardData, ctx: CardMenuContext): BoardMenuItem | null {
-  if (card.type?.kind === 'EPIC' || !ctx.choices) return null
+  if (!ctx.choices) return null
   const { current, upcoming } = ctx.choices.sprints
   const now = ctx.sprintOf(card)
   const series = [...(current ? [current] : []), ...upcoming]

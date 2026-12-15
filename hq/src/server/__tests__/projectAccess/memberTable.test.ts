@@ -15,6 +15,7 @@ const MAY_READ: Record<string, string> = {
   'projects/openTo.ts': "a space's members, not a project's",
   // Changing who is in a project, and what follows from it.
   'projects/memberActions.ts': 'adding, removing and the roles',
+  'projects/ownRole.ts': 'whether someone would raise their own role',
   'projects/takeOver.ts': 'an organisation admin taking a project over',
   'projects/moveProject.ts': "telling a moved project's admins",
   'projects/moveProjectPreview.ts': "a space's members who aren't the project's",
@@ -32,6 +33,7 @@ const MAY_READ: Record<string, string> = {
   'projects/memberListQuery.ts': "a project's people",
   'projects/projectPeopleQueries.ts': "a project's people",
   'projects/projectPreview.ts': "a project's people",
+  'projects/taskMentions.ts': 'whom a comment may name',
   'projects/onBehalfOfOperations.ts': 'who a task may be for: its Members and Admins, by role',
   'projects/orgAdminFacts.ts': 'how many people a project an organisation admin is not in has',
   'org/teams/teamQueries.ts': "a project's people",
@@ -44,7 +46,7 @@ const MAY_READ: Record<string, string> = {
 }
 
 /** The table by name, or through a project's `members` or a person's `projectMemberships`. */
-const READS = /\bprojectMember\.(find|count|group|aggregate)|\bprojectMemberships\b|\bmembers: \{ (some|none|every|where): \{ userId|\bmembers: \{ where: \{ userId/
+const READS = /\bprojectMember\.(find|count|group|aggregate)|\bprojectMemberships\b|\bmembers: \{ (some|none|every|where): \{ userId|\bmembers: \{ (where|select): \{ userId/
 
 function sources(dir: string): string[] {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {

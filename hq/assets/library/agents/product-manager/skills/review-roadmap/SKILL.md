@@ -26,7 +26,7 @@ Read `ROADMAP.md` from the project's files, and the brief for the unit of work i
 - Archiving a completed phase into Story So Far
 - Adjusting the Current phase to match current reality
 
-After making minor updates: write the update to the project's files and add a comment on the relevant project: "Roadmap updated: [what changed]."
+After making minor updates: write the update to the project's files and say so: "Roadmap updated: [what changed]."
 
 **Major changes (raise to user first):**
 - Adding or removing phases
@@ -34,7 +34,7 @@ After making minor updates: write the update to the project's files and add a co
 - Dropping deliverables
 - Any change that materially affects the Project Manager's plan
 
-For major changes: add a comment with "Roadmap review needed: [what changed]. Proposed change: [options]. Please confirm before I update."
+For major changes: tell the user "Roadmap review needed: [what changed]. Proposed change: [options]. Please confirm before I update."
 
 ## Rules
 

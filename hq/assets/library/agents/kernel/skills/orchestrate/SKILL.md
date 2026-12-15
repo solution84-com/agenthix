@@ -19,7 +19,7 @@ Find the Workforce Assembly board. Look for tasks in the `planned` column that n
 For each idle planned task:
 - Read the task description to identify the entity type (agent, team, project, or board)
 - If no dependencies are pending: move to `in_progress` and execute using the `workforce-assembly` skill
-- If blocked by an incomplete dependency: add one comment naming the blocker, leave it
+- If blocked by an incomplete dependency: leave it, and name the blocker in your summary
 
 ## Step 2: Dispatch Queued Work
 
@@ -28,7 +28,7 @@ Use `list_tasks` to find each project's tasks in the `planned` column with an as
 For each:
 - Confirm the assigned agent exists: `list_agents`
 - If ready: move it to In progress with `update_task` (`state: "IN_PROGRESS"`)
-- If blocked or missing context: add a comment with what is needed, leave in `planned`
+- If blocked or missing context: leave it in `planned`, and say what is needed in your summary
 
 Do not assign tasks to agents they are not suited for. If no agent is clearly right for a task, leave it and flag to the user.
 
@@ -38,19 +38,16 @@ Use `list_tasks` to find tasks in the `in_progress` column.
 
 For each, check when the task last had activity (comments or state changes):
 - Active recently: skip
-- No activity for an unusually long time: add one comment noting the delay and what might be blocking it
-
-Do not add a second follow-up comment if you already added one earlier.
+- No activity for an unusually long time: note the delay, and what might be blocking it, in your summary
 
 ## Step 4: Stop
 
-Report a brief summary: how many tasks were dispatched, how many were followed up on, and anything that needs the user's attention. Then stop.
+Report a brief summary: how many tasks were dispatched, which are blocked or stalled and why, and anything that needs the user's attention. Then stop.
 
 ## Rules
 
 - Never execute implementation work yourself — dispatch it to the right agent
 - Do not move tasks from `in_review` or `approved` without explicit user action
-- One follow-up comment per stalled task — do not spam
 - If the workforce assembly queue is clear and all tasks are active, this step is done — nothing to do is fine
 
 ## Library Skills

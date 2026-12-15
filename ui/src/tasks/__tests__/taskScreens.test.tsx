@@ -19,13 +19,13 @@ import { NO_COUNTS, narrowedLine, scorecardsOf } from '../taskListWords'
 
 afterEach(cleanup)
 
-const NO_OPTIONS = { types: [], columns: [], epics: [{ id: 'e1', name: 'Launch' }], sprints: [], agents: [], projects: [], fields: [] }
+const NO_OPTIONS = { types: [], statuses: [], parents: [{ id: 'e1', name: 'Launch' }], sprints: [], agents: [], projects: [], fields: [] }
 
 const row = (over: Partial<TaskListRow> = {}): TaskListRow => ({
   id: 't1', key: 'WEB-2', number: 2, title: 'Write the home page copy', priority: 'HIGH', state: 'IN_PROGRESS', executionState: 'FAILED',
   type: { name: 'Task', icon: 'task', kind: 'TASK' }, column: { id: 'c1', name: 'In progress' },
   project: { id: 'p1', key: 'WEB', name: 'Website relaunch' }, agent: { id: 'a1', name: 'Writer', handle: 'writer' }, runDetail: null,
-  epic: { id: 'e1', title: 'Launch the new website' }, sprint: { id: 's4', name: 'Sprint 4' }, due: null, late: false, fields: {},
+  parent: { id: 'e1', key: 'WEB-20', name: 'Launch the new website' }, sprint: { id: 's4', name: 'Sprint 4' }, due: null, late: false, fields: {},
   updatedAt: '2026-11-05T10:00:00Z', createdAt: '2026-11-01T10:00:00Z', progress: null, ...over,
 })
 
@@ -82,7 +82,7 @@ describe("a list's toolbar", () => {
   it('is one row: search, the chips, ＋ Filter, then Sort', () => {
     render(
       <TasksToolHeader
-        kind="project" search="" onSearch={() => {}} filters={{ epicId: 'e1' }} onFilters={() => {}}
+        kind="project" search="" onSearch={() => {}} filters={{ parentId: 'e1' }} onFilters={() => {}}
         options={NO_OPTIONS} sort="rank" onSort={() => {}}
       />,
     )
@@ -91,7 +91,7 @@ describe("a list's toolbar", () => {
     expect(bar.className).not.toMatch(/space-y/)
     const children = Array.from(bar.children)
     expect(children[0].tagName).toBe('LABEL')
-    expect(children[1].textContent).toContain('Epic: Launch')
+    expect(children[1].textContent).toContain('Parent: Launch')
     // The pickers are plain text, the height of the row: no box, no dashed edge.
     for (const picker of [within(bar).getByRole('button', { name: 'Filter' }), within(bar).getByRole('button', { name: /Sort: Rank/ })]) {
       expect(picker.className).toMatch(/\bh-9\b/)
@@ -106,8 +106,8 @@ describe("a list's toolbar", () => {
       />,
     )
     fireEvent.click(screen.getByRole('button', { name: 'Filter' }))
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Epic' }))
-    const menu = screen.getByRole('menu', { name: 'Epic' })
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Parent' }))
+    const menu = screen.getByRole('menu', { name: 'Parent' })
     expect(within(menu).getAllByRole('menuitem').map(i => i.textContent)).toEqual(['Launch'])
     fireEvent.click(within(menu).getByRole('button', { name: 'Back to Filter by' }))
     expect(screen.getByRole('menu', { name: 'Filter by' })).toBeTruthy()
@@ -128,13 +128,13 @@ describe('the scorecards @SC-799', () => {
 })
 
 describe('a task row', () => {
-  it('tells the column, priority, epic and sprint apart, keeps the title to one line, and keeps the avatar slot', () => {
-    list([row(), row({ id: 't2', key: 'WEB-6', title: 'Set up redirects', agent: null, epic: null, sprint: null, priority: 'LOW' })])
+  it('tells the column, priority, parent and sprint apart, keeps the title to one line, and keeps the avatar slot', () => {
+    list([row(), row({ id: 't2', key: 'WEB-6', title: 'Set up redirects', agent: null, parent: null, sprint: null, priority: 'LOW' })])
     const [first, second] = screen.getAllByRole('listitem')
     expect(within(first).getByRole('button', { name: 'Write the home page copy' }).className).toMatch(/truncate/)
     expect(within(first).getAllByText('In progress')[0].className).toMatch(/ring-inset/)
     expect(within(first).getAllByTestId('priority-flag')[0].textContent).toBe('High')
-    expect(within(first).getByTestId('epic-fact').textContent).toBe('Launch the new website')
+    expect(within(first).getByTestId('parent-fact').textContent).toBe('Launch the new website')
     expect(within(first).getAllByTestId('sprint-tag')[0].className).toMatch(/border-border/)
     expect(within(second).getAllByTestId('no-agent').length).toBeGreaterThan(0)
   })
@@ -220,9 +220,9 @@ describe('round 2 of the design check', () => {
     expect(screen.getByTestId('list-header').className).toMatch(/@2xl:grid/)
   })
 
-  it('leaves the epic off a row listed under it, and draws the project in words, not as a chip', () => {
-    render(<TasksList rows={[row()]} kind="mine" now={new Date(2026, 10, 6)} onOpen={() => {}} emptyText="" underEpic />)
-    expect(screen.queryByTestId('epic-fact')).toBeNull()
+  it('leaves the parent off a row listed under it, and draws the project in words, not as a chip', () => {
+    render(<TasksList rows={[row()]} kind="mine" now={new Date(2026, 10, 6)} onOpen={() => {}} emptyText="" underParent />)
+    expect(screen.queryByTestId('parent-fact')).toBeNull()
     expect(screen.getAllByTestId('row-project')[0].className).not.toMatch(/ring/)
   })
 

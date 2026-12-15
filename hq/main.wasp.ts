@@ -50,6 +50,8 @@ import { picturesSpec } from "./src/pictures/pictures.wasp";
 import { pinsSpec } from "./src/pins/pins.wasp";
 import { productsSpec } from "./src/products/products.wasp";
 import { projectsSpec } from "./src/projects/projects.wasp";
+import { parentsSpec } from "./src/projects/planning/parents.wasp";
+import { roadmapSpec } from "./src/projects/planning/roadmap.wasp";
 import { providersSpec } from "./src/providers/providers.wasp";
 import { runsSpec } from "./src/runs/runs.wasp";
 import { secretsSpec } from "./src/secrets/secrets.wasp";
@@ -133,6 +135,8 @@ export default app({
     pinsSpec,
     productsSpec,
     projectsSpec,
+    parentsSpec,
+    roadmapSpec,
     providersSpec,
     runsSpec,
     secretsSpec,

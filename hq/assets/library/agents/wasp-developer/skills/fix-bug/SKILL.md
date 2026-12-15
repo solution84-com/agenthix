@@ -48,7 +48,7 @@ Use your `write-tests` skill.
 
 ## Step 4: Apply the Minimal Fix
 
-Fix the root cause — not the symptom. Do not refactor surrounding code or address unrelated issues. If you see other problems, note them in a task comment but do not fix them in this branch.
+Fix the root cause — not the symptom. Do not refactor surrounding code or address unrelated issues. If you see other problems, note them in your result but do not fix them in this branch.
 
 ## Step 5: Verify
 
@@ -64,5 +64,5 @@ If the full suite passes: commit, push and open a pull request as the built-in `
 
 - Fix the root cause, not the symptom
 - Do not expand scope — one bug per branch
-- If the root cause is unclear after 20 minutes of investigation: comment on the task with your findings and ask for help
+- If the root cause is unclear after 20 minutes of investigation: stop, and state your findings and what you need in your result
 - Never mark a task done if you are not confident the bug is fixed

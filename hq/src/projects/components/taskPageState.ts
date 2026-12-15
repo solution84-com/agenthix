@@ -135,21 +135,11 @@ export function runLine(run: PageRun, now: Date): string {
   return [run.agent?.name, runName(run), `${ENDED[run.status]} ${whenText(at, now)}`].filter(Boolean).join(' · ')
 }
 
-/** An epic's tasks, as its progress counts them: by task state, never by run (D2). */
+/** One of an epic's tasks, by its task state, never by its run (D2). */
 export type EpicChild = { id: string; state: TaskState }
 
+/** How far everything beneath it is, as the server counts it (planning/progress.ts). */
 export type EpicProgress = { done: number; total: number; inProgress: number; todo: number; backlog: number }
-
-export function epicProgress(children: readonly EpicChild[]): EpicProgress {
-  const p: EpicProgress = { done: 0, total: children.length, inProgress: 0, todo: 0, backlog: 0 }
-  for (const t of children) {
-    if (t.state === 'DONE') p.done += 1
-    else if (t.state === 'IN_PROGRESS') p.inProgress += 1
-    else if (t.state === 'TODO') p.todo += 1
-    else p.backlog += 1
-  }
-  return p
-}
 
 /** "2 in progress · 1 to do · 1 in Backlog", each part only when it counts something. */
 export function epicStateText(p: EpicProgress): string {

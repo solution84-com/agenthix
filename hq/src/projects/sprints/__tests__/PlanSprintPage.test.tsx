@@ -7,7 +7,7 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 
 const day = (s: string) => new Date(`${s}T00:00:00Z`)
 const card = (n: number, state: string, sprintId: string | null) => ({
-  id: `t${n}`, number: n, key: `WEB-${n}`, title: `Task ${n}`, priority: 'MEDIUM', state, executionState: 'NOT_STARTED', sprintId, epicId: null,
+  id: `t${n}`, number: n, key: `WEB-${n}`, title: `Task ${n}`, priority: 'MEDIUM', state, executionState: 'NOT_STARTED', sprintId, parent: null,
   type: { id: 'task', name: 'Task', icon: 'task', kind: 'TASK' }, column: { id: 'c', name: state === 'BACKLOG' ? 'Backlog' : 'To do', colour: 'neutral', state },
   agent: null, needsYou: false,
 })
@@ -15,7 +15,7 @@ const S5 = {
   id: 's5', projectId: 'p1', number: 5, name: null, goal: 'Launch pages ready for review', startDate: day('2026-11-16'), finishDate: day('2026-11-27'),
   finishedAt: null, unfinishedCount: null, unfinishedMovedOn: false, title: 'Sprint 5', status: 'upcoming', daysLeft: 12, daysOverdue: 0,
   counts: { BACKLOG: 0, TODO: 1, IN_PROGRESS: 0, DONE: 0, total: 1 }, atWork: { running: 0, needsYou: 0, waiting: 0 },
-  load: [{ agentId: 'a1', name: 'Writer', count: 1 }, { agentId: 'a2', name: 'Designer', count: 0 }], epics: [{ epicId: 'e1', key: 'WEB-50', title: 'Launch pages', count: 1 }],
+  load: [{ agentId: 'a1', name: 'Writer', count: 1 }, { agentId: 'a2', name: 'Designer', count: 0 }], parents: [{ parent: { id: 'e1', key: 'WEB-50', name: 'Launch pages', date: null }, count: 1 }],
 }
 
 const ops = vi.hoisted(() => ({ add: vi.fn(), remove: vi.fn(), move: vi.fn() }))
@@ -24,7 +24,7 @@ vi.mock('wasp/client/operations', () => ({
   useQuery: (q: string) => ({
     data: q === 'getProjectSprints' ? { lengthDays: 14, current: null, upcoming: [S5], past: [], mayPlanAhead: true }
       : q === 'getProjectSprintTasks' ? [card(7, 'TODO', 's5')]
-        : q === 'getSprintPlanning' ? { tasks: [card(1, 'BACKLOG', null), card(2, 'TODO', null)], epics: [] } : undefined,
+        : q === 'getSprintPlanning' ? { tasks: [card(1, 'BACKLOG', null), card(2, 'TODO', null)] } : undefined,
     refetch: () => Promise.resolve(),
   }),
   getProjectSprints: 'getProjectSprints', getProjectSprintTasks: 'getProjectSprintTasks', getSprintPlanning: 'getSprintPlanning',
@@ -55,7 +55,7 @@ const show = () => render(
 )
 
 describe('Plan Sprint', () => {
-  it('shows Backlog and To do beside the sprint, with its goal, load and epics', () => {
+  it('shows Backlog and To do beside the sprint, with its goal, load and parents', () => {
     show()
     expect(screen.getByRole('heading', { name: 'Plan Sprint 5' })).toBeTruthy()
     const left = screen.getByRole('list', { name: 'Backlog and To do' })
@@ -63,7 +63,7 @@ describe('Plan Sprint', () => {
     const sprint = screen.getByRole('region', { name: 'Sprint 5' })
     expect(within(sprint).getByText('Launch pages ready for review')).toBeTruthy()
     expect(within(sprint).getByText(/Designer 0/)).toBeTruthy()
-    expect(within(sprint).getByText(/Launch pages · 1 of its tasks/)).toBeTruthy()
+    expect(within(sprint).getByText(/Launch pages · 1 of its subtasks/)).toBeTruthy()
     expect(within(sprint).getByText(/A Backlog task dropped here moves to/)).toBeTruthy()
   })
 

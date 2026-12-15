@@ -1,7 +1,7 @@
 /**
- * Older clients read open to the space as private (spaces spec S28; SR11), through one operation the mobile app calls
- * (`getProjects`), behind hq's real middleware and against the real test DB: a client stating 1.9 is given `PRIVATE`,
- * hq's own web pages, which state no version, are given `SPACE`, and so is a client on 1.10.
+ * What a client is given by the version it states, through one operation the mobile app calls (`getProjects`), behind
+ * hq's real middleware and against the real test DB: hq's own pages, which state none, and a client on hq's major are
+ * given a project as it is; one on an earlier major is refused (adr-0235).
  */
 import http from 'node:http'
 import type { AddressInfo } from 'node:net'
@@ -48,25 +48,28 @@ beforeEach(async () => {
   await ensureExecutionSite()
 })
 
+const ask = (headers: Record<string, string>) =>
+  fetch(`${url}/operations/get-projects`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: '{}' })
+
 async function levelSeen(projectId: string, headers: Record<string, string>): Promise<string> {
-  const res = await fetch(`${url}/operations/get-projects`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: '{}' })
+  const res = await ask(headers)
   expect(res.status).toBe(200)
   const listed = (await res.json()) as Array<{ id: string; accessLevel: string }>
   return listed.find(p => p.id === projectId)!.accessLevel
 }
 
-describe('older clients treat open to the space as private (S28) @SR11', () => {
-  it('a client on 1.9 is given PRIVATE; hq\'s web client and a client on 1.10 are given SPACE', async () => {
+describe('a client is given what is stored, or is told to update @SR11', () => {
+  it('hq\'s own pages and a client on its major are given SPACE; one on an earlier major is given no project', async () => {
     const space = await createTeamSpace({ name: 'Finance', key: `finance-${Math.random().toString(36).slice(2, 8)}` })
     const member = await createUserWithRole('MEMBER')
     await joinSpaceAs(space.id, member.id)
     const project = await createProject({ name: 'Launch costing', accessLevel: 'SPACE', spaceId: space.id })
-    const open = await createProject({ name: 'Handbook', accessLevel: 'OPEN', spaceId: space.id })
     caller = member
 
-    expect(await levelSeen(project.id, { 'X-Client-Protocol-Version': '1.9' })).toBe('PRIVATE')
     expect(await levelSeen(project.id, {})).toBe('SPACE')
-    expect(await levelSeen(project.id, { 'X-Client-Protocol-Version': '1.10' })).toBe('SPACE')
-    expect(await levelSeen(open.id, { 'X-Client-Protocol-Version': '1.9' })).toBe('OPEN')
+    expect(await levelSeen(project.id, { 'X-Client-Protocol-Version': '2.0' })).toBe('SPACE')
+    const refused = await ask({ 'X-Client-Protocol-Version': '1.9' })
+    expect(refused.status).toBe(426)
+    expect(await refused.text()).not.toContain(project.id)
   })
 })

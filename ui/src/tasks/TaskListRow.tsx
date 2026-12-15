@@ -3,7 +3,7 @@ import { Check, Folder, GripVertical } from 'lucide-react'
 import { FOCUS_RING } from '../primitives/controlStyles'
 import { ProgressRing } from './TaskMarks'
 import { TaskTypePill } from './TaskTypeMark'
-import { AgentMark, ColumnChip, DueMark, EpicFact, PriorityMark, TaskSprintTag } from './TaskListCells'
+import { AgentMark, ColumnChip, DueMark, ParentFact, PriorityMark, TaskSprintTag } from './TaskListCells'
 import { rowLine } from './taskListWords'
 import { fieldIdOf } from './taskListColumns'
 import type { TaskListColumn, TaskListKind, TaskListRow as Row } from './taskListTypes'
@@ -31,8 +31,8 @@ export interface TaskListRowProps {
   onOpen: (row: Row) => void
   /** A click on a ringed avatar: the run. */
   onOpenRun?: (row: Row) => void
-  /** Listed under its epic (the epic's page): the epic is not repeated on the line. */
-  underEpic?: boolean
+  /** Listed under its parent (the parent's page): the parent is not repeated on the line. */
+  underParent?: boolean
   /** Planning epics: an epic's line counts its tasks by state. */
   byState?: boolean
   selection?: RowSelection
@@ -70,7 +70,7 @@ function TickBox({ selection, label }: { selection: RowSelection; label: string 
 }
 
 /**
- * One task on a list (T2): its title, then under it its type as a word, the priority, epic and sprint and the quiet
+ * One task on a list (T2): its title, then under it its type as a word, the priority, parent and sprint and the quiet
  * line (key · when it changed). On a wide list each chosen column stands beside it (Status by name, the agent with
  * the run as its ring, Due); narrower, the status, the agent's avatar and the date go on line 2. No run words and no
  * run buttons: what an agent is doing is the ring (D18), and running is on a board or a task (D6). The title is the
@@ -95,7 +95,7 @@ export function TaskListRow(props: TaskListRowProps) {
     <>
       {row.progress && <ProgressRing done={row.progress.done} total={row.progress.total} />}
       {!isEpic && kind !== 'mine' && <PriorityMark priority={row.priority} />}
-      {row.epic && !isEpic && !props.underEpic && <EpicFact title={row.epic.title} />}
+      {row.parent && !props.underParent && <ParentFact name={row.parent.name} />}
       {row.sprint && <TaskSprintTag name={row.sprint.name} />}
     </>
   )

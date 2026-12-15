@@ -24,9 +24,8 @@ export function isTaskState(value: unknown): value is TaskState {
 }
 
 /**
- * Task, Epic and Initiative exist in every project and cannot be deleted; any other type is the project's own. An epic
- * groups tasks toward one goal and is never run, though an agent may manage it. `INITIATIVE` since client protocol
- * 1.12: hq sends it to an earlier client as `CUSTOM` (`taskTypeKindForClient`).
+ * Task, Epic and Initiative exist in every project and cannot be deleted; any other type is the project's own. A
+ * type is a label (adr-0233): it gives the word and the columns, and decides nothing of what may be done with a task.
  */
 export const TASK_TYPE_KINDS = ['TASK', 'EPIC', 'CUSTOM', 'INITIATIVE'] as const
 export type TaskTypeKind = (typeof TASK_TYPE_KINDS)[number]
@@ -84,7 +83,7 @@ export type TypeColumnRef = { id: string; name: string; colour: BoardColour; sta
 
 /**
  * A task's place in the plan: its type, its column (so its state, written with it), its rank, its sprint and its
- * epic. `scheduleAt` is a person's Run at…: the time it is started.
+ * parent. `scheduleAt` is a person's Run at…: the time it is started.
  */
 export type TaskPlanFields = {
   typeId: string
@@ -92,8 +91,8 @@ export type TaskPlanFields = {
   state: TaskState
   rank: string
   sprintId: string | null
-  /** A task of type Epic; an epic belongs to no epic. */
-  epicId: string | null
+  /** The task it is part of, of any type, in any project. */
+  parentId: string | null
   scheduleAt: Date | null
 }
 

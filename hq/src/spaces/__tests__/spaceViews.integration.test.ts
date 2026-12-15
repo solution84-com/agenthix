@@ -28,7 +28,6 @@ vi.mock('../../sessions/siteRuntimeStore', () => import('../../test/fakes/siteRu
 vi.mock('../../server/socket', () => ({ emitTaskUpdated: vi.fn() }))
 
 import { getSpace, getSpaces, getProjectSpaces } from '../spaceViewQueries'
-import { withStatedClientVersion } from '../../server/clientScope'
 
 const as = (user: { id: string }) => ({ user, entities: {} }) as any
 
@@ -156,12 +155,6 @@ describe('the one view of a space (S16) @SR2 @SR1 @SC-2299 @SC-2300', () => {
     expect(card(f.projects.closed.id).closedAt).toEqual(new Date('2026-11-30T10:00:00Z'))
     expect(Object.keys(card(f.projects.ops.id)).sort()).toEqual(
       ['accessLevel', 'closedAt', 'finishesOn', 'id', 'isMember', 'joinable', 'key', 'name', 'startsOn'])
-  })
-
-  it('a client before 1.10 reads a project open to the space as private (S28) @SC-2313', async () => {
-    const f = await fernhill()
-    const view = await withStatedClientVersion('1.9', () => getSpace({ key: 'finance' }, as(f.people.mo)))
-    expect(view.projects.find(p => p.id === f.projects.launch.id)!.accessLevel).toBe('PRIVATE')
   })
 
   it('a member counts the space\'s people, never a project\'s members (S12); no one else gets a count', async () => {

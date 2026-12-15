@@ -18,18 +18,38 @@ import { requireId } from './requireId'
 import { requireTaskAccess } from './resourceEntitlement'
 
 /** Who an edit of a task is by, or is made for: whether they see the work, and whether they made it themselves. */
-export type TaskEditor = { userId: string; seesWork: boolean; inPerson: boolean }
+export type TaskEditor = {
+  userId: string
+  seesWork: boolean
+  inPerson: boolean
+  /** The change to its words they were shown (`rewordedAt`), as their page or `get_task_details` gave it; left out, they were shown none. */
+  rewordedAt?: string
+}
 
 type WordsFields = { rewordedById: string | null; rewordedAt: Date | null }
 
 /** A member has read what the task says: written with their Run, their start time, their edit or their Review. */
 export const READ_BY_A_MEMBER = { rewordedById: null, rewordedAt: null } as const satisfies WordsFields
 
-/** What a change of a task's title or description leaves on it: nothing when an agent of a member's made it. */
+/** What a change of a task's title or description leaves on it: nothing but for someone who can't see the work. */
 export function rewordedBy(editor: TaskEditor | undefined): WordsFields | Record<string, never> {
-  if (!editor) return {}
-  if (!editor.seesWork) return { rewordedById: editor.userId, rewordedAt: new Date() }
-  return editor.inPerson ? READ_BY_A_MEMBER : {}
+  return editor && !editor.seesWork ? { rewordedById: editor.userId, rewordedAt: new Date() } : {}
+}
+
+/**
+ * Once a member's own edit of the words is saved: it counts as having read them only where it names the change it was
+ * shown. From a page opened before that change, or one that names none, the edit is kept and so is the hold.
+ */
+export async function readByEditing(taskId: string, editor: TaskEditor | undefined): Promise<void> {
+  if (!editor?.seesWork || !editor.inPerson || !editor.rewordedAt) return
+  if (await readAsOf(taskId, editor.rewordedAt)) await goOnOnceRead(taskId)
+}
+
+/** Marks the words read if this is still the last change to them. Whether it was; a time that is not one is none. */
+async function readAsOf(taskId: string, rewordedAt: string): Promise<boolean> {
+  const read = new Date(rewordedAt)
+  if (Number.isNaN(read.getTime())) return false
+  return (await prisma.task.updateMany({ where: { id: taskId, rewordedAt: read }, data: READ_BY_A_MEMBER })).count === 1
 }
 
 /**
@@ -64,10 +84,8 @@ export const reviewTaskWords = async (args: ReviewTaskWordsArgs, context: { user
   if (!context.user) throw new HttpError(401, 'Not authenticated')
   requireId(args?.taskId, 'task')
   await requireTaskAccess(args.taskId, context.user.id, 'Reviewing what this task says')
-  const read = new Date(typeof args.rewordedAt === 'string' ? args.rewordedAt : NaN)
-  if (Number.isNaN(read.getTime())) throw new HttpError(400, 'Say which change was read. Nothing was changed.')
-  const { count } = await prisma.task.updateMany({ where: { id: args.taskId, rewordedAt: read }, data: READ_BY_A_MEMBER })
-  if (count === 0) {
+  if (typeof args.rewordedAt !== 'string' || Number.isNaN(Date.parse(args.rewordedAt))) throw new HttpError(400, 'Say which change was read. Nothing was changed.')
+  if (!(await readAsOf(args.taskId, args.rewordedAt))) {
     // Someone else reviewed it first, or ran it: there is nothing left to read.
     const now = await prisma.task.findUnique({ where: { id: args.taskId }, select: { rewordedAt: true } })
     if (now?.rewordedAt) throw new HttpError(409, CHANGED_SINCE)

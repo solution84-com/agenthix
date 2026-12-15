@@ -30,7 +30,6 @@ import { withExecutionState } from '../projects/executionState'
 import { prisma } from 'wasp/server'
 import { Prisma } from '@prisma/client'
 import { notifyBoardsOfTasks } from '../projects/boardNotify'
-import { NOT_AN_EPIC } from '../projects/epicRules'
 import { EXPLICIT_STARTERS, LINE_ORDER, explicitStarterOf, type ExplicitStarter } from './agentLineOrder'
 import { HELD_FOR_RECONNECT_REASON, REWORDED_REASON, WAITING_FOR_AGENT_REASON } from './taskExecutionReasons'
 import { notifyTaskWaiting } from './taskWaitingNotification'
@@ -42,13 +41,12 @@ export const SLOT_TAKEN_REASON = 'execution slot available'
 
 /**
  * In its agent's line: queued by an explicit act, not archived, and not held for a site that is down (the reconnect
- * drain owns those). Never an epic: an epic is not run (projects/epicRules.ts).
+ * drain owns those). Its type says nothing of whether it runs (adr-0233).
  */
 export const IN_LINE: Prisma.TaskWhereInput = {
   runState: 'RUN_QUEUED',
   runStartedBy: { in: [...EXPLICIT_STARTERS] },
   archived: false,
-  ...NOT_AN_EPIC,
   OR: [{ runStateReason: null }, { runStateReason: { not: HELD_FOR_RECONNECT_REASON } }],
 }
 
@@ -104,7 +102,7 @@ export async function claimTask(
   // Whose behalf the run is on goes with what started it (spec §9): a person's, or nobody's.
   const runOnBehalfOfUserId = startedBy === 'person' ? personId : null
   // Only a task of this pair: a task reassigned or moved meanwhile is another line's.
-  const pending: Prisma.TaskWhereInput = { id: taskId, assignedAgentId: agentId, projectId, runState: 'RUN_QUEUED', ...NOT_AN_EPIC }
+  const pending: Prisma.TaskWhereInput = { id: taskId, assignedAgentId: agentId, projectId, runState: 'RUN_QUEUED' }
   const read: Prisma.TaskWhereInput = { ...pending, rewordedAt: null }
   const result = await prisma.$transaction(async (tx) => {
     await lockPair(tx, agentId, projectId)

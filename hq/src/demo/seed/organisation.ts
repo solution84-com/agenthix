@@ -7,7 +7,7 @@ import type { SeedContext } from './types'
 type Column = { id: string; state: string }
 type TypeIds = { id: string; columns: Record<string, Column> }
 
-/** The organisation, its people, agents, teams, projects, task types, tasks and routines. Tasks come after their epics. */
+/** The organisation, its people, agents, teams, projects, task types, tasks and routines. Tasks come after their parents. */
 export async function seedOrganisation(c: SeedContext): Promise<void> {
   const o = c.seed.organisation
   await seedOrg(c, o)
@@ -127,12 +127,20 @@ async function seedTypes(c: SeedContext, o: SeedOrganisation): Promise<Record<st
   for (const m of o.milestones) {
     const number = (last.get(m.project) ?? 0) + 1
     last.set(m.project, number)
-    await c.db.milestone.create({ data: { id: m.id, projectId: idFor(c.ids.projects, m.project, 'project'), name: m.name, date: c.at(m.at), number } })
+    await c.db.milestone.create({
+      data: {
+        id: m.id, projectId: idFor(c.ids.projects, m.project, 'project'), name: m.name, date: m.at === null ? null : c.at(m.at), number,
+        createdAt: c.at(o.projects.find(p => p.key === m.project)!.createdAt),
+        ...(m.description ? { description: m.description } : {}),
+        ...(m.releasedAt !== undefined ? { releasedAt: c.at(m.releasedAt), releasedById: idFor(c.ids.people, m.releasedBy!, 'person') } : {}),
+        ...(m.releasedAt !== undefined ? { activity: { create: [{ kind: 'RELEASED' as const, userId: idFor(c.ids.people, m.releasedBy!, 'person'), createdAt: c.at(m.releasedAt) }] } } : {}),
+      },
+    })
   }
   return types
 }
 
-/** The data lists an epic before the tasks in it, as the database needs. */
+/** The data lists a parent before its subtasks, as the database needs. */
 async function seedTasks(c: SeedContext, o: SeedOrganisation, types: Record<string, TypeIds>) {
   const { db, ids } = c
   let rank: string | null = null
@@ -151,7 +159,7 @@ async function seedTasks(c: SeedContext, o: SeedOrganisation, types: Record<stri
         priority: t.priority, onBehalfOfUserId: idFor(ids.people, t.person, 'person'),
         doneAt: t.doneAt !== undefined ? c.at(t.doneAt) : null,
         createdAt: c.at(t.createdAt),
-        ...(t.epic ? { parentId: idFor(ids.tasks, t.epic, 'task') } : {}),
+        ...(t.parent ? { parentId: idFor(ids.tasks, t.parent, 'task') } : {}),
         ...(t.planStart !== undefined ? { planStart: c.at(t.planStart) } : {}),
         ...(t.planFinish !== undefined ? { planFinish: c.at(t.planFinish) } : {}),
         ...milestone,
@@ -172,7 +180,7 @@ async function seedTaskExtras(c: SeedContext, o: SeedOrganisation) {
       data: o.comments.map(m => ({
         taskId: idFor(ids.tasks, m.task, 'task'), content: m.content, createdAt: c.at(m.at),
         ...('person' in m.by
-          ? { authorType: 'USER' as const, userId: idFor(ids.people, m.by.person, 'person') }
+          ? { authorType: 'USER' as const, userId: idFor(ids.people, m.by.person, 'person'), open: true }
           : { authorType: 'AGENT' as const, agentId: idFor(ids.agents, m.by.agent, 'agent') }),
       })),
     })

@@ -45,7 +45,7 @@ beforeEach(() => {
 
 describe('what a run is shown @SC-2180', () => {
   it('its must-haves in full, and find_tools and use_tool; nothing else it is offered', () => {
-    for (const name of ['set_result', 'add_comment', 'get_task_details', 'update_task', 'create_task', 'recall', 'remember', 'search_knowledge', 'read_knowledge', 'find_tools', 'use_tool', 'stop_processes']) {
+    for (const name of ['set_result', 'get_task_details', 'update_task', 'create_task', 'recall', 'remember', 'search_knowledge', 'read_knowledge', 'find_tools', 'use_tool', 'stop_processes']) {
       expect(h.registrations.has(name), name).toBe(true)
     }
     for (const name of ['create_routine', 'run_workflow', 'create_milestone', 'list_agents', 'run_task']) expect(h.registrations.has(name), name).toBe(false)

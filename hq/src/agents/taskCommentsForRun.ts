@@ -44,6 +44,14 @@ async function rolesOn(taskId: string, userIds: string[]): Promise<Map<string, s
   return new Map(userIds.map(id => [id, ` (${roles.has(id) ? ROLE_WORDS[roles.get(id)!] : 'not in this project'})`]))
 }
 
+/** A person with their role; an agent by its handle, and for whom it wrote when a person told it to (adr-0234). */
+function authorOf(r: CommentRow, names: ReadonlyMap<string, string>, roles: ReadonlyMap<string, string>): string {
+  const person = `${(r.userId && names.get(r.userId)) || 'Someone'}${(r.userId && roles.get(r.userId)) || ''}`
+  if (r.authorType !== 'AGENT') return person
+  const agent = `@${r.agent?.handle ?? 'agent'}`
+  return r.userId ? `${agent}, for ${person}` : agent
+}
+
 async function readComments(
   taskId: string,
   take: number,
@@ -54,7 +62,7 @@ async function readComments(
     where: {
       taskId,
       ...(seesWork ? {} : OPEN_COMMENTS),
-      NOT: [{ content: { startsWith: MARKER_PREFIX } }, ...(excludeAgentId ? [{ authorType: 'AGENT' as const, agentId: excludeAgentId }] : [])],
+      NOT: [{ content: { startsWith: MARKER_PREFIX } }, ...(excludeAgentId ? [{ authorType: 'AGENT' as const, agentId: excludeAgentId, userId: null }] : [])],
     },
     orderBy: { createdAt: 'desc' },
     take,
@@ -63,14 +71,14 @@ async function readComments(
   const people = [...new Set(rows.map(r => r.userId).filter((id): id is string => !!id))]
   const [names, roles] = await Promise.all([usernames(people), rolesOn(taskId, people)])
   return rows.reverse().map(r => ({
-    author: r.authorType === 'AGENT' ? `@${r.agent?.handle ?? 'agent'}` : `${(r.userId && names.get(r.userId)) || 'Someone'}${(r.userId && roles.get(r.userId)) || ''}`,
+    author: authorOf(r, names, roles),
     authorType: r.authorType,
     at: r.createdAt.toISOString(),
     text: r.content,
   }))
 }
 
-/** The newest comments not by this agent, oldest first, each clipped — what a task run's dispatch carries. */
+/** The newest comments this agent didn't write by itself (one it wrote for a person is that person's), oldest first, each clipped — what a task run's dispatch carries. */
 export async function taskCommentsForRun(taskId: string, agentId: string): Promise<TaskCommentForRun[]> {
   const comments = await readComments(taskId, TASK_COMMENTS_FOR_RUN_MAX, agentId, true)
   return comments.map(({ author, at, text }) => ({ author, at, text: clip(text) }))

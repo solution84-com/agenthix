@@ -33,17 +33,20 @@ import { WARNED_SITE_SELECT, projectSiteAsShown } from '../sites/resources/proje
 import { projectDetail, projectFields, projectListItem, readsItsWork, type ReadsItsWork } from './projectWire'
 import { isTaskState as isNewTaskState } from '@agenthix/core'
 import {
-  LISTED_TASK_INCLUDE, OPEN_COMMENTS, projectTaskListItem, TASK_KIND_INCLUDE, taskCommentView, taskFields, taskProjectFacts,
+  LISTED_TASK_INCLUDE, OPEN_COMMENTS, projectTaskListItem, REMOVED_PERSON, TASK_KIND_INCLUDE, taskCommentView, taskFields, taskProjectFacts,
   type TaskProjectFacts,
 } from './taskWire'
+import { parentOf } from './planning/pointers'
+import { milestoneShown, shownPointers } from './planning/shownPointers'
 
 type OpenedRow = Parameters<typeof projectDetail>[0] & {
   executionSite: Parameters<typeof projectSiteAsShown>[0]
 }
 
-async function openedProject(project: OpenedRow, seesWork: boolean): Promise<ProjectDetail & ReadsItsWork> {
+async function openedProject(project: OpenedRow, seesWork: boolean, readerId: string): Promise<ProjectDetail & ReadsItsWork> {
   return { ...readsItsWork(seesWork), ...projectDetail(project, {
     tasks: seesWork ? await withLatestResults(await withDisplayReasons(project.tasks)) : project.tasks,
+    pointers: await shownPointers(project.tasks, readerId),
     executionSite: seesWork ? projectSiteAsShown(project.executionSite) : null,
     lead: await projectLeadOf(project),
   }, seesWork) }
@@ -96,7 +99,7 @@ export const getProject: GetProject<ProjectIdArgs, ProjectDetail & ReadsItsWork>
       executionSite: { select: WARNED_SITE_SELECT },
     },
   })
-  return openedProject(project, seesWork)
+  return openedProject(project, seesWork, context.user.id)
 }
 
 export const getProjectByKey: GetProjectByKey<ProjectKeyArgs, ProjectDetail & ReadsItsWork> = async ({ key }, context) => {
@@ -124,7 +127,7 @@ export const getProjectByKey: GetProjectByKey<ProjectKeyArgs, ProjectDetail & Re
   // Checked after the lookup because the key, not the id, is what arrives here.
   if (!project) throw new HttpError(404, 'Project not found')
   const { seesWork } = await requireTasksReader(project.id, context.user.id)
-  return openedProject(project, seesWork)
+  return openedProject(project, seesWork, context.user.id)
 }
 
 /** The project's Task state board, then its saved boards (boardReads.ts). A board is never archived. */
@@ -138,7 +141,7 @@ export const getBoards: GetBoards<ProjectBoardsArgs, BoardFields[]> = async ({ p
 export const getBoard: GetBoard<GetBoardArgs, BoardView> = async ({ boardId }, context) => {
   if (!context.user) throw new HttpError(401, 'Not authenticated')
   const projectId = await requireSeesBoard(boardId, context.user.id)
-  return readBoardView(boardId, projectId, (await requireTasksReader(projectId, context.user.id)).seesWork)
+  return readBoardView(boardId, projectId, await requireTasksReader(projectId, context.user.id))
 }
 
 export const getTasks: GetTasks<GetTasksArgs, ProjectTaskListItem[]> = async (args, context) => {
@@ -152,7 +155,8 @@ export const getTasks: GetTasks<GetTasksArgs, ProjectTaskListItem[]> = async (ar
     include: LISTED_TASK_INCLUDE,
     orderBy: { createdAt: 'desc' },
   }), () => seesWork)
-  return rows.map(t => projectTaskListItem(t, seesWork))
+  const pointers = await shownPointers(rows, context.user.id)
+  return rows.map(t => projectTaskListItem(t, seesWork, pointers))
 }
 
 export const getTask: GetTask<TaskIdArgs, (TaskListItem & { project: TaskProjectFacts }) | null> = async ({ taskId }, context) => {
@@ -167,7 +171,7 @@ export const getTask: GetTask<TaskIdArgs, (TaskListItem & { project: TaskProject
   })
   if (!task) return null
   const [shown] = await withRunFacts([task], () => seesWork)
-  return { ...projectTaskListItem(shown, seesWork), project: taskProjectFacts(shown.project) }
+  return { ...projectTaskListItem(shown, seesWork, await shownPointers([task], context.user.id)), project: taskProjectFacts(shown.project) }
 }
 
 const TASK_NOT_FOUND = 'Task not found'
@@ -196,7 +200,8 @@ export const getTaskByKey: GetTaskByKey<GetTaskByKeyArgs, TaskByKey & { project:
   if (!task) throw new HttpError(404, TASK_NOT_FOUND)
 
   const [shown] = await withRunFacts([task], () => seesWork)
-  return { ...projectTaskListItem(shown, seesWork), taskKey, project: { ...projectFields(project, seesWork), ...readsItsWork(seesWork) }, ...(await rewordedForPages(task, seesWork)) }
+  const named = projectTaskListItem(shown, seesWork, await shownPointers([task], context.user.id))
+  return { ...named, taskKey, project: { ...projectFields(project, seesWork), ...readsItsWork(seesWork) }, ...(await rewordedForPages(task, seesWork)) }
 }
 
 /** Who changed what it says since a member read it, for hq's own page of it, and only for who sees the work. */
@@ -210,14 +215,14 @@ export const getTaskComments: GetTaskComments<TaskIdArgs, TaskCommentListItem[]>
   const comments = await context.entities.TaskComment.findMany({
     where: { taskId, ...(seesWork ? {} : OPEN_COMMENTS) },
     orderBy: { createdAt: 'asc' },
-    include: { agent: { select: { id: true, name: true, handle: true } } },
+    include: { agent: { select: { id: true, name: true, handle: true } }, mentions: { select: { userId: true } } },
   })
   // A task is shared, so a person's comment names who wrote it: the reader's own say "You".
   const me = context.user.id
-  const names = await usernames(comments.flatMap(c => (c.userId ? [c.userId] : [])))
+  const names = await usernames(comments.flatMap(c => [...(c.userId ? [c.userId] : []), ...c.mentions.map(m => m.userId)]))
   return comments.map(c => ({
-    ...taskCommentView(c, seesWork),
-    userName: c.userId === null ? null : c.userId === me ? 'You' : names.get(c.userId) ?? 'A removed person',
+    ...taskCommentView(c, seesWork, names),
+    userName: c.userId === null ? null : c.userId === me ? 'You' : names.get(c.userId) ?? REMOVED_PERSON,
   }))
 }
 
@@ -243,7 +248,13 @@ export const getAllTasks: GetAllTasks<{ includeArchived?: boolean }, any[]> = as
   })
   const withWork = await projectsWithWork(rows.map(t => t.projectId), context.user.id)
   const shown = new Map((await withDisplayReasons(rows.filter(t => withWork.has(t.projectId)))).map(t => [t.id, t]))
-  return rows.map(t => shown.get(t.id) ?? { ...taskFields(t, false), assignedAgent: t.assignedAgent, project: t.project })
+  const pointers = await shownPointers(rows, context.user.id)
+  return rows.map(t => {
+    const worked = shown.get(t.id)
+    if (!worked) return { ...taskFields(t, false, pointers), assignedAgent: t.assignedAgent, project: t.project }
+    const { parentId: _, ...row } = worked
+    return { ...row, parent: parentOf(t, pointers.parents), ...milestoneShown(t.id, pointers) }
+  })
 }
 
 export const getActiveTaskCount: GetActiveTaskCount<void, number> = async (_args, context) => {

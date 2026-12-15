@@ -36,10 +36,10 @@ export function EpicProgressBlock({ progress, due, now }: { progress: EpicProgre
  * An epic's Tasks tab (T10): its open tasks in rank order, drawn by the task lists' own row, and its done ones folded.
  * Adding a task is the header's button.
  */
-export function EpicTasks({ epicId, projectId, now }: { epicId: string; projectId: string; now: Date }) {
+export function EpicTasks({ parentId, projectId, now }: { parentId: string; projectId: string; now: Date }) {
   const navigate = useNavigate()
   const [showDone, setShowDone] = useState(false)
-  const query = useQuery(getTaskList, { projectId, epicId, sort: 'rank', limit: EPIC_TASKS_LIMIT })
+  const query = useQuery(getTaskList, { projectId, parentId, sort: 'rank', limit: EPIC_TASKS_LIMIT })
   const { data, isLoading } = query
   const read = useBackgroundRead(query, { what: 'The tasks' })
   const page: TaskListPageData | undefined = data
@@ -52,7 +52,7 @@ export function EpicTasks({ epicId, projectId, now }: { epicId: string; projectI
   const list = (rows: TaskListRowData[], emptyText: string) => (
     <div className="-mx-6 max-lg:-mx-3">
       <TasksList
-        rows={rows} kind="project" now={now} emptyText={emptyText} underEpic
+        rows={rows} kind="project" now={now} emptyText={emptyText} underParent
         onOpen={row => navigate(`/tasks/${row.key}`)}
         onOpenRun={row => navigate(`/tasks/${row.key}/session`)}
       />

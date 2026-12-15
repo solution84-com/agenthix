@@ -1,11 +1,11 @@
 /**
- * The task rules every task screen builds on (T0, T2, T9, T10), against the real test DB: an epic is never run, though
+ * The task rules every task screen builds on (T0, T2, T9, T10), against the real test DB: an epic runs as any task does,
  * an agent may manage it; an archived task can be brought back by whoever may archive it; comments thread one level deep;
  * and what happens to a task is in its activity, with who did it.
  */
 import { describe, it, expect, vi } from 'vitest'
 import { prisma } from '../../test/db'
-import { createAgent, createUserWithRole, createProject, joinProjectAs } from '../../test/factories'
+import { createAgent, createUserWithRole, createProject, joinProjectAs, epicTypeOf } from '../../test/factories'
 import { ctx, columnOfState, makeBoard, makeTask, assignAgent } from './projectsHarness'
 
 vi.mock('wasp/server', async () => {
@@ -21,11 +21,11 @@ vi.mock('../../sessions/siteRuntimeStore', () => import('../../test/fakes/siteRu
 vi.mock('../../server/socket', () => ({ emitTaskUpdated: vi.fn() }))
 
 import { addTaskComment, archiveTask, createTask, moveTaskToColumn, runTask, unarchiveTask, updateTask } from '../actions'
-import { updateTaskPlan } from '../planOperations'
 import { getTaskActivity } from '../taskActivityQueries'
+import { getTaskComments } from '../queries'
 import { claimTask } from '../../agents/taskSlotClaim'
 import { startAgent } from '../agentStart'
-import { EPIC_NOT_RUN } from '../epicRules'
+import { moveTask } from '../taskTypeOperations'
 import * as taskRunnerFake from '../../test/fakes/TaskRunner'
 
 async function cast(taskData: Record<string, unknown> = {}) {
@@ -40,45 +40,28 @@ async function cast(taskData: Record<string, unknown> = {}) {
 
 const activityOf = (taskId: string) => prisma.taskActivity.findMany({ where: { taskId }, orderBy: { createdAt: 'asc' } })
 
-describe('an epic is never run (T10)', () => {
-  it('refuses Run on an epic, and starts nothing', async () => {
-    const c = await cast({ epic: true })
-    await expect(runTask({ taskId: c.task.id }, ctx(c.person))).rejects.toMatchObject({ statusCode: 400, message: EPIC_NOT_RUN })
-    expect(taskRunnerFake.startedTasks).toEqual([])
-    expect((await prisma.task.findUniqueOrThrow({ where: { id: c.task.id } })).runState).toBe('RUN_NONE')
+describe('a type decides nothing of what may be done (RM15, adr-0233)', () => {
+  it('runs an epic when a person presses Run, and claims it as any task', async () => {
+    const c = await cast({ epic: true, assignedAgentId: null })
+    await updateTask({ taskId: c.task.id, assignedAgentId: c.agent.id }, ctx(c.person))
+    await runTask({ taskId: c.task.id }, ctx(c.person))
+    expect(taskRunnerFake.startedTasks).toHaveLength(1)
+    expect(await claimTask(c.task.id, c.agent.id, c.project.id, 'person', c.person.id)).toBe('claimed')
   })
 
-  it('is never claimed, even when something left it queued', async () => {
-    const c = await cast({ epic: true, assignedAgentId: null, runState: 'RUN_QUEUED' })
-    await prisma.task.update({ where: { id: c.task.id }, data: { assignedAgentId: c.agent.id } })
-    expect(await claimTask(c.task.id, c.agent.id, c.project.id, 'person', c.person.id)).toBe('skipped')
-    expect((await prisma.task.findUniqueOrThrow({ where: { id: c.task.id } })).runState).toBe('RUN_QUEUED')
-  })
-
-  it("is never put in its agent's line by Start", async () => {
+  it("puts one in its agent's line by Start", async () => {
     const c = await cast({ epic: true, runState: 'RUN_NONE', state: 'TODO' })
     await prisma.task.update({ where: { id: c.task.id }, data: { assignedAgentId: c.agent.id } })
-    expect((await startAgent(c.project.id, c.agent.id, [c.task.id], c.person.id)).started).toBe(0)
+    expect((await startAgent(c.project.id, c.agent.id, [c.task.id], c.person.id)).started).toBe(1)
   })
 
-  it('lets an epic have an agent that manages it, and a task with an agent become one (D12)', async () => {
-    const epic = await cast({ epic: true })
-    await updateTask({ taskId: epic.task.id, assignedAgentId: epic.agent.id }, ctx(epic.person))
-    expect((await prisma.task.findUniqueOrThrow({ where: { id: epic.task.id } })).assignedAgentId).toBe(epic.agent.id)
-    const assigned = await cast({ assignedAgentId: undefined })
-    await prisma.task.update({ where: { id: assigned.task.id }, data: { assignedAgentId: assigned.agent.id } })
-    await updateTaskPlan({ taskId: assigned.task.id, isEpic: true }, ctx(assigned.person))
-    const made = await prisma.task.findUniqueOrThrow({ where: { id: assigned.task.id }, include: { type: true } })
-    expect(made.type?.kind).toBe('EPIC')
-  })
-
-  it('takes a task made an epic out of its agent\'s line, and refuses one running', async () => {
-    const c = await cast({ runState: 'RUN_QUEUED' })
-    await prisma.task.update({ where: { id: c.task.id }, data: { assignedAgentId: c.agent.id } })
-    await updateTaskPlan({ taskId: c.task.id, isEpic: true }, ctx(c.person))
-    expect(await prisma.task.findUniqueOrThrow({ where: { id: c.task.id } })).toMatchObject({ runState: 'RUN_NONE', executionState: 'NOT_STARTED' })
-    const running = await cast({ runState: 'RUN_ACTIVE' })
-    await expect(updateTaskPlan({ taskId: running.task.id, isEpic: true }, ctx(running.person))).rejects.toMatchObject({ statusCode: 409 })
+  it('changes to any type while its run waits or goes, and leaves the run as it is', async () => {
+    for (const runState of ['RUN_QUEUED', 'RUN_ACTIVE'] as const) {
+      const c = await cast({ runState })
+      const epicType = await epicTypeOf(c.project.id)
+      await moveTask({ taskId: c.task.id, typeId: epicType }, ctx(c.person))
+      expect(await prisma.task.findUniqueOrThrow({ where: { id: c.task.id }, include: { type: true } })).toMatchObject({ runState, type: { kind: 'EPIC' } })
+    }
   })
 })
 
@@ -114,13 +97,14 @@ describe('comments thread one level deep (T0)', () => {
   })
 })
 
-describe('a comment saved from the conversation (T0)', () => {
-  it('is stored as saved and read back as such; a comment written in the comments is not', async () => {
+describe('a comment saved from the conversation before 2.0 of the client protocol (T0)', () => {
+  it('is read back as saved; a comment posted now is written in the comments and open, whatever it is sent with', async () => {
     const c = await cast()
-    const saved = await addTaskComment({ taskId: c.task.id, content: 'Keep the tone', savedFromConversation: true }, ctx(c.person))
-    const written = await addTaskComment({ taskId: c.task.id, content: 'Typed here' }, ctx(c.person))
-    expect(saved.savedFromConversation).toBe(true)
+    const saved = await prisma.taskComment.create({ data: { taskId: c.task.id, authorType: 'USER', userId: c.person.id, content: 'Keep the tone', savedFromConversation: true } })
+    const written = await addTaskComment({ taskId: c.task.id, content: 'Typed here', savedFromConversation: true } as { taskId: string; content: string }, ctx(c.person))
     expect(written.savedFromConversation).toBe(false)
+    const read = await getTaskComments({ taskId: c.task.id }, ctx(c.person))
+    expect(read.map(r => [r.id, r.savedFromConversation])).toEqual([[saved.id, true], [written.id, false]])
     const rows = await prisma.taskComment.findMany({ where: { taskId: c.task.id }, orderBy: { createdAt: 'asc' } })
     expect(rows.map(r => r.savedFromConversation)).toEqual([true, false])
     // What a Viewer may read: what a person writes, never what came out of a conversation.

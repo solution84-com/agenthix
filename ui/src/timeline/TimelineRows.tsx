@@ -17,8 +17,8 @@ function Row({ label, indent, children }: { label: ReactNode; indent?: boolean; 
   )
 }
 
-function EpicMark() {
-  return <span className="mr-1.5 rounded-md bg-chip px-1 text-micro font-medium text-text-secondary">Epic</span>
+function ParentMark() {
+  return <span className="mr-1.5 rounded-md bg-chip px-1 text-micro font-medium text-text-secondary">Parent</span>
 }
 
 function RowViewImpl({ row, data, onToggleLane, ...shared }: Shared & {
@@ -64,10 +64,10 @@ function RowViewImpl({ row, data, onToggleLane, ...shared }: Shared & {
           </div>
         </Row>
       )
-    case 'epic':
+    case 'parent':
       return (
-        <Row label={<><EpicMark /><span className="font-medium" title={row.epic.title}>{row.epic.title}</span></>} indent={row.indent}>
-          <TaskBar task={row.epic} slices={slicesFor(data, row.epic.id)} {...shared} />
+        <Row label={<><ParentMark /><span className="font-medium" title={row.parent.title}>{row.parent.title}</span></>} indent={row.indent}>
+          <TaskBar task={row.parent} slices={slicesFor(data, row.parent.id)} {...shared} />
         </Row>
       )
     case 'task':

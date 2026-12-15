@@ -4,6 +4,7 @@ import type { TaskListItem } from '@agenthix/core'
 import { projectsWithWork } from './membership'
 import { taskProjectsFilter } from './taskAccess'
 import { withRunFacts } from './taskRunFacts'
+import { shownPointers } from './planning/shownPointers'
 import { LISTED_TASK_INCLUDE, projectTaskListItem, taskProjectRef } from './taskWire'
 import { DONE_WINDOW_MS } from './doneWindow'
 
@@ -30,5 +31,6 @@ export const getMyTasks: GetMyTasks<void, TaskListItem[]> = async (_args, contex
   })
   const withWork = await projectsWithWork(tasks.map(t => t.projectId), context.user.id)
   const shown = await withRunFacts(tasks, t => withWork.has(t.projectId))
-  return shown.map(t => ({ ...projectTaskListItem(t, withWork.has(t.projectId)), project: taskProjectRef(t.project) }))
+  const pointers = await shownPointers(tasks, context.user.id)
+  return shown.map(t => ({ ...projectTaskListItem(t, withWork.has(t.projectId), pointers), project: taskProjectRef(t.project) }))
 }

@@ -11,6 +11,8 @@ const shape = (a: Answer) => ('refused' in a ? a.refused.split(' ')[0]! : `answe
 const whole = (a: Answer) => ('refused' in a ? a.refused.replaceAll('<me>', '<id>').replace(IDS, '<id>') : shape(a))
 const short = (a: Answer) => ('refused' in a ? `refused ${a.refused}` : `answered ${a.answered}`).slice(0, 160)
 
+const toldThereIsNoTask = (a: Answer): boolean => 'refused' in a && a.refused.startsWith('not_found There is no task with the key or id')
+
 const within = <T>(p: Promise<T>, name: string): Promise<T> => Promise.race([
   p, new Promise<T>((_resolve, reject) => { setTimeout(() => reject(new Error(`${name} did not answer in 10 seconds`)), 10_000).unref() }),
 ])
@@ -37,6 +39,8 @@ export function problemsIn(what: string, answers: Answers, open: 'viewer' | 'pla
     } else if (open === 'planner') {
       // A Planner's to use, and a Viewer is told so: refused, in whatever words, and never answered.
       if (!('refused' in answers[who]) || [SECRET, PLAN].some(s => whole(answers[who]).includes(s))) leaks.push(`${what}: it is a Planner's, and a ${who} gets ${short(answers[who])}`)
+    } else if (toldThereIsNoTask(answers.outsider) && 'refused' in answers[who] && ![SECRET, PLAN].some(s => whole(answers[who]).includes(s))) {
+      // A tool that names a task: someone outside is told there is none (A3), and who sees it is refused what they asked.
     } else if (shape(answers[who]) !== shape(answers.outsider)) {
       leaks.push(`${what}: a ${who} gets ${short(answers[who])}\n    and someone outside ${short(answers.outsider)}`)
     } else if (!wordsShared && 'answered' in answers[who] && [SECRET, PLAN].some(s => (answers[who] as { answered: string }).answered.includes(s))) {

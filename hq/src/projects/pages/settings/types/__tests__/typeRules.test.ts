@@ -12,7 +12,7 @@ const custom = { kind: 'CUSTOM' as const, archivedAt: null }
 describe('a type in the list', () => {
   it('says Task and Epic are built in, and where a template type came from', () => {
     expect(typeSubline({ kind: 'TASK', archivedAt: null }, use())).toBe('Built in · New task starts here')
-    expect(typeSubline({ kind: 'EPIC', archivedAt: null }, use({ tasks: 2 }), true)).toBe('Built in · groups tasks, never run · 2 tasks')
+    expect(typeSubline({ kind: 'EPIC', archivedAt: null }, use({ tasks: 2 }), true)).toBe('Built in · 2 tasks')
     expect(typeSubline(custom, use({ madeFrom: { title: 'Content pipeline', version: '1.1.0' } }))).toBe('From the Library: Content pipeline 1.1.0')
     expect(typeSubline({ kind: 'CUSTOM', archivedAt: new Date() }, use({ tasks: 1 }), true)).toBe('Made in this project · Archived · 1 task')
   })

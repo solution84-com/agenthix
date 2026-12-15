@@ -3,7 +3,7 @@ import type { NewTaskValues } from './newTaskState'
 /** The operations making a task takes, passed in so the order and the retry can be tested without a server. */
 export interface NewTaskActions {
   createTask: (args: Record<string, unknown>) => Promise<{ id: string; number: number }>
-  updateTaskPlan: (args: { taskId: string; planFinish?: string | null; epicId?: string | null }) => Promise<unknown>
+  updateTaskPlan: (args: { taskId: string; planFinish?: string | null; parentId?: string | null }) => Promise<unknown>
   setTaskSchedule: (args: { taskId: string; at: string }) => Promise<unknown>
   addTasksToSprint: (args: { sprintId: string; taskIds: string[] }) => Promise<unknown>
   setTaskFieldValue: (args: { taskId: string; fieldId: string; optionId: string | null }) => Promise<unknown>
@@ -39,7 +39,7 @@ export function createArgs(projectId: string, v: NewTaskValues, workspaceId: str
 const startIso = (v: NewTaskValues): string | null => (v.startsAt ? new Date(v.startsAt).toISOString() : null)
 
 /**
- * Makes the task, then its due date and epic, its sprint (a Backlog task moves to To do, N1), its custom fields, its
+ * Makes the task, then its due date and parent, its sprint (a Backlog task moves to To do, N1), its custom fields, its
  * start time, and its files, each once. Throws at the step that failed.
  */
 export async function createNewTask(
@@ -56,9 +56,9 @@ export async function createNewTask(
     await run()
     progress.done.add(name)
   }
-  if (v.due || v.epicId) {
+  if (v.due || v.parentId) {
     await step('plan', () => a.updateTaskPlan({
-      taskId, ...(v.due ? { planFinish: v.due } : {}), ...(v.epicId ? { epicId: v.epicId } : {}),
+      taskId, ...(v.due ? { planFinish: v.due } : {}), ...(v.parentId ? { parentId: v.parentId } : {}),
     }))
   }
   if (v.sprintId) {

@@ -21,7 +21,7 @@
  * here, not incidental: every site is dispatched before any is awaited.
  *
  * **A site the compatibility rule refuses is named, not asked.** One whose
- * recorded version is two or more majors from hq's, or that hq has refused, is
+ * recorded version is on another major than hq's, or that hq has refused, is
  * reported as `version` — an upgrade somebody can perform, naming which side —
  * rather than as an error nobody can act on. A site that answers
  * `unknown_method` is reported the same way.

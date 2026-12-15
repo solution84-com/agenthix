@@ -120,18 +120,18 @@ without it, so there is nothing to take out before the pull request.
 **Starts when:** 2.1 to 2.6 are merged.
 **Execution plan:** none — lanes (parents and figures; milestones and roadmap; comments)
 
-- [ ] 3.1 Setting and clearing a parent, with the lock; adding several; what shows across projects; taking off what is out of sight (RM10, A14 to A17)
-- [ ] 3.1a The client protocol at 2.0 (records.md section 4): `epicId` gone from it, the tools, the filters and saved boards, for `parent`; an agent's state null to who doesn't see the work; peers on different majors refused, and what was kept for 1.x taken out; `versioning.md` (adr-0235)
-- [ ] 3.2 `planning/progress.ts`: progress, At risk with its words, counts out of sight, "our part" (T6, RD5, RD12)
-- [ ] 3.3 Any type runs, is scheduled and is in a sprint; the epic rules go; a test that the upgrade starts nothing (RM15)
-- [ ] 3.4 Milestones on any task and from a parent; a milestone's page, release and reopen (RM2, RD10, RD11)
-- [ ] 3.5 Blocked by (RM6)
-- [ ] 3.6 The roadmap's read, for all and for one project, with released ones a page at a time (RD2 to RD5)
-- [ ] 3.7 Comments: edit, remove, resolve, mentions and their notification (T13 to T17)
-- [ ] 3.8 `add_comment` refused in a run and written for a person in a conversation; the run's instructions; the stated result in `get_task_details`, before the refusal; hq's own lines to the run; Save to the task (T18 to T20)
-- [ ] 3.9 Lists, boards, filters and the timeline by parent and by Status (T22)
-- [ ] 3.10 The agent's tools: `parent`, milestones, the roadmap; the site's copy of their shapes
-- [ ] 3.11 The Overview's read (RD13 to RD17); planning data in the demo seed
+- [x] 3.1 Setting and clearing a parent, with the lock; adding several; what shows across projects; taking off what is out of sight (RM10, A14 to A17)
+- [x] 3.1a The client protocol at 2.0 (records.md section 4): `epicId` gone from it, the tools, the filters and saved boards, for `parent`; an agent's state null to who doesn't see the work; peers on different majors refused, and what was kept for 1.x taken out; `versioning.md` (adr-0235)
+- [x] 3.2 `planning/progress.ts`: progress, At risk with its words, counts out of sight, "our part" (T6, RD5, RD12)
+- [x] 3.3 Any type runs, is scheduled and is in a sprint; the epic rules go; a test that the upgrade starts nothing (RM15)
+- [x] 3.4 Milestones on any task and from a parent; a milestone's page, release and reopen (RM2, RD10, RD11)
+- [x] 3.5 Blocked by (RM6)
+- [x] 3.6 The roadmap's read, for all and for one project, with released ones a page at a time (RD2 to RD5)
+- [x] 3.7 Comments: edit, remove, resolve, mentions and their notification (T13 to T17)
+- [x] 3.8 `add_comment` refused in a run and written for a person in a conversation; the run's instructions; the stated result in `get_task_details`, before the refusal; hq's own lines to the run; Save to the task (T18 to T20)
+- [x] 3.9 Lists, boards, filters and the timeline by parent and by Status (T22)
+- [x] 3.10 The agent's tools: `parent`, milestones, the roadmap; the site's copy of their shapes
+- [x] 3.11 The Overview's read (RD13 to RD17); planning data in the demo seed
 
 ### Phase 4 — The screens
 **Delivers:** every screen of the spec, on a wide screen and a phone, with its empty, loading, failed and refused states.
@@ -170,6 +170,10 @@ changed by which rule
 | 2 | An address of a file already handed out works for up to five minutes after the role is lost, as it does today after someone is removed: it is signed, and no relay asks hq. Opening a file is refused at once (AS4) |
 | 2 | An agent plans for a Viewer or a Planner only in a conversation nobody else is in. In a shared one, adr-0206 marks the reply with the asker's own space, so nobody else could read it; sharing it needs that rule changed |
 | 2 | A task a Planner adds counts as words no member has read, until one takes it up |
+| 3 | A milestone has an Activity of its own (`MilestoneActivity`, RM3a): reading it from its tasks' left out its name, date, description and earlier releases |
+| 3 | The upgrade clears the start time of a task that was made an epic and takes one out of an agent's line: hq kept both and never ran them, and now it would |
+| 3 | Either side takes a subtask off even where the other project is closed |
+| 3 | An archived task counts as done if it was done, and is in no figure if it wasn't: hq archives finished work by itself |
 | 1 | An undated milestone can't be in the migration check's rows: before this migration every milestone has a date |
 | 1 | Comments hq wrote in a person's name stay closed for all three kinds of line, not only a branch's clash: access.md A7 keeps hq's own to who sees the work |
 | 1 | Two tasks made at once are both made. One used to be refused: the old isolation would have let a task and a milestone take one number |

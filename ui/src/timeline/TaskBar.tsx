@@ -2,12 +2,12 @@ import type { RefObject } from 'react'
 import { dragPlan, formatDay, formatTime, moveStartTime, ms, percentAt, planBox, sliceBox, type DragMode, type TimelineView } from './layout'
 import { barTone, NEEDS_YOU_OUTLINE } from './barStyle'
 import { useBarDrag } from './useBarDrag'
-import type { PlanChange, TimelineEpicData, TimelineSlice, TimelineTaskData } from './types'
+import type { PlanChange, TimelineParentData, TimelineSlice, TimelineTaskData } from './types'
 
 type Mode = DragMode | 'start-time'
 
 export interface TaskBarProps {
-  task: TimelineTaskData | TimelineEpicData
+  task: TimelineTaskData | TimelineParentData
   view: TimelineView
   now: number
   slices: TimelineSlice[]
@@ -19,7 +19,7 @@ export interface TaskBarProps {
   onOpen: (task: TimelineTaskData) => void
 }
 
-const isEpic = (t: TimelineTaskData | TimelineEpicData): t is TimelineEpicData => 'span' in t
+const isParent = (t: TimelineTaskData | TimelineParentData): t is TimelineParentData => 'span' in t
 
 /**
  * One task's row on the track, three things kept apart (adr-0098): the bar is its
@@ -28,9 +28,9 @@ const isEpic = (t: TimelineTaskData | TimelineEpicData): t is TimelineEpicData =
  * start time.
  */
 export function TaskBar({ task, view, now, slices, trackRef, onChangePlan, onChangeStartTime, onOpen }: TaskBarProps) {
-  const epic = isEpic(task) ? task : null
-  const derived = !!epic?.span?.fromTasks && !task.planStart && !task.planFinish
-  const plan = derived ? { planStart: epic!.span!.start, planFinish: epic!.span!.finish } : { planStart: task.planStart, planFinish: task.planFinish }
+  const parent = isParent(task) ? task : null
+  const derived = !!parent?.span?.fromTasks && !task.planStart && !task.planFinish
+  const plan = derived ? { planStart: parent!.span!.start, planFinish: parent!.span!.finish } : { planStart: task.planStart, planFinish: task.planFinish }
   const startTime = task.startAt
 
   const { drag, begin, onClick, onKeyDown } = useBarDrag<Mode>({
@@ -73,7 +73,7 @@ export function TaskBar({ task, view, now, slices, trackRef, onChangePlan, onCha
           {draggablePlan && !box.clippedStart && (
             <span data-testid={`start-${task.id}`} className="absolute inset-y-0 left-0 z-10 w-1.5 cursor-ew-resize" onPointerDown={begin('start')} />
           )}
-          <span className={`relative truncate px-2 text-micro text-text-primary ${epic ? 'font-medium' : ''}`}>{task.title}</span>
+          <span className={`relative truncate px-2 text-micro text-text-primary ${parent ? 'font-medium' : ''}`}>{task.title}</span>
           {draggablePlan && !box.clippedEnd && (
             <span data-testid={`finish-${task.id}`} className="absolute inset-y-0 right-0 z-10 w-1.5 cursor-ew-resize" onPointerDown={begin('finish')} />
           )}

@@ -2,7 +2,7 @@
 import { describe, it, expect } from 'vitest'
 import type { TaskState, TaskTypeView, TypeColumnFields } from '@agenthix/core'
 import {
-  typeChoices, columnChoices, orderNeighbours, startsIn, EPIC_HAS_RUNS, EPIC_IN_AN_EPIC, EPIC_HAS_TASKS, type TypeChoiceTask,
+  typeChoices, columnChoices, orderNeighbours, startsIn, type TypeChoiceTask,
 } from '../taskPlace'
 
 const col = (typeId: string, id: string, name: string, state: TaskState, order: number, defaultForState = true): TypeColumnFields =>
@@ -25,29 +25,17 @@ const FEATURE = type('fr', 'Feature request', 'CUSTOM', [
 const OLD = type('old', 'Old', 'CUSTOM', stateCols('old'), new Date())
 
 const bugInTriaged: TypeChoiceTask = {
-  typeId: 'bug', state: 'TODO', isEpic: false, hasRuns: false, inAnEpic: false, hasEpicTasks: false, agentName: 'Writer',
+  typeId: 'bug', state: 'TODO',
 }
 
 describe('the Type chip', () => {
-  it('lists the open types, says where a type lands when its column is not named for the state, and that the agent stays on an epic', () => {
+  it('lists the open types, and says where a type lands when its column is not named for the state', () => {
     const rows = typeChoices([TASK, BUG, FEATURE, EPIC, OLD], bugInTriaged)
     expect(rows.map(r => r.label)).toEqual(['Task', 'Bug', 'Feature request', 'Epic'])
     expect(rows.find(r => r.label === 'Bug')).toMatchObject({ current: true, hint: undefined })
     expect(rows.find(r => r.label === 'Task')?.hint).toBeUndefined()
     expect(rows.find(r => r.label === 'Feature request')?.hint).toBe('lands on Accepted')
-    expect(rows.find(r => r.label === 'Epic')).toMatchObject({ hint: 'Writer stays, to manage it; an epic never runs', disabledWhy: undefined })
-  })
-
-  it('greys Epic on a task that has runs, and on one filed under an epic', () => {
-    expect(typeChoices([BUG, EPIC], { ...bugInTriaged, hasRuns: true }).find(r => r.label === 'Epic'))
-      .toMatchObject({ disabledWhy: EPIC_HAS_RUNS, hint: EPIC_HAS_RUNS })
-    expect(typeChoices([BUG, EPIC], { ...bugInTriaged, inAnEpic: true }).find(r => r.label === 'Epic')?.disabledWhy).toBe(EPIC_IN_AN_EPIC)
-  })
-
-  it('keeps an epic with tasks under it an epic', () => {
-    const rows = typeChoices([TASK, EPIC], { ...bugInTriaged, typeId: 'epic', isEpic: true, hasEpicTasks: true })
-    expect(rows.find(r => r.label === 'Task')?.disabledWhy).toBe(EPIC_HAS_TASKS)
-    expect(rows.find(r => r.label === 'Epic')?.disabledWhy).toBeUndefined()
+    expect(rows.find(r => r.label === 'Epic')).toEqual({ id: 'epic', label: 'Epic', hint: undefined, current: false })
   })
 
   it('still names the task’s own type when that type is archived', () => {

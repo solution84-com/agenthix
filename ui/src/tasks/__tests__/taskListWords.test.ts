@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  dueGroupOf, dueText, epicStateText, filterChips, filterKindsOf, groupByDue, narrowedLine, rowLine, scorecardsOf, todayText,
+  dueGroupOf, dueText, epicStateText, filterChips, filterChoices, filterKindsOf, groupByDue, narrowedLine, rowLine, scorecardsOf, todayText,
   updatedText, withFilter, SORTS,
 } from '../taskListWords'
 import { columnsTemplate, orderedColumns, parseColumns, toggleColumn } from '../taskListColumns'
@@ -41,8 +41,10 @@ describe('the orders (D14)', () => {
 })
 
 const options: TaskListPageData['options'] = {
-  types: [{ id: 'Bug', name: 'Bug' }, { id: 'Task', name: 'Task' }], columns: [{ id: 'Reported', name: 'Reported' }],
-  epics: [{ id: 'e1', name: 'Launch pages' }], sprints: [{ id: 's4', name: 'Sprint 4' }], agents: [{ id: 'a1', name: 'Writer' }],
+  types: [{ id: 'Bug', name: 'Bug' }, { id: 'Task', name: 'Task' }], statuses: [
+    { id: 'BACKLOG:Backlog', name: 'Backlog', state: 'BACKLOG' }, { id: 'BACKLOG:Reported', name: 'Reported', state: 'BACKLOG' }, { id: 'DONE:Done', name: 'Done', state: 'DONE' },
+  ],
+  parents: [{ id: 'e1', name: 'Launch pages' }], sprints: [{ id: 's4', name: 'Sprint 4' }], agents: [{ id: 'a1', name: 'Writer' }],
   projects: [{ id: 'p1', name: 'Website relaunch' }], fields: [{ id: 'f1', name: 'Launch stage', options: [{ id: 'o1', name: 'Copy' }] }],
 }
 
@@ -50,25 +52,29 @@ describe('the filter chips (T3)', () => {
   it('names each filter in use with its value, and ✕ takes it away', () => {
     let f = withFilter({}, 'agent', 'a1')
     f = withFilter(f, 'type', 'Bug')
-    f = withFilter(f, 'state', 'BACKLOG')
+    f = withFilter(f, 'status', 'BACKLOG:Reported')
     f = withFilter(f, 'field:f1', 'o1')
     f = withFilter(f, 'archived', 'yes')
     expect(filterChips(f, 'project', options).map(c => c.label)).toEqual([
-      'Type: Bug', 'Task state: Backlog', 'Agent: Writer', 'Launch stage: Copy', 'Archived',
+      'Type: Bug', 'Status: Backlog · Reported', 'Agent: Writer', 'Launch stage: Copy', 'Archived',
     ])
     f = withFilter(f, 'agent', null)
     f = withFilter(f, 'field:f1', null)
     f = withFilter(f, 'archived', null)
-    expect(f).toEqual({ type: 'Bug', state: 'BACKLOG' })
+    expect(f).toEqual({ type: 'Bug', status: 'BACKLOG:Reported' })
+  })
+
+  it('names each type\'s statuses under the state they are in', () => {
+    expect(filterChoices('status', options).map(c => c.label)).toEqual(['Backlog', 'Backlog · Reported', 'Done'])
   })
 
   it('Your tasks offers Project first, and no custom field', () => {
-    expect(filterKindsOf('mine', options)).toEqual(['project', 'type', 'column', 'epic', 'sprint', 'agent', 'priority'])
+    expect(filterKindsOf('mine', options)).toEqual(['project', 'type', 'status', 'parent', 'sprint', 'agent', 'priority'])
     expect(filterKindsOf('project', options)).toContain('field:f1')
   })
 
   it('still names a value the list no longer holds, and an option whose field is gone', () => {
-    expect(filterChips({ epicId: 'gone' }, 'project', options)[0].label).toBe('Epic: one no longer listed')
+    expect(filterChips({ parentId: 'gone' }, 'project', options)[0].label).toBe('Parent: one no longer listed')
     const orphan = filterChips({ optionId: 'gone' }, 'project', options)
     expect(orphan.map(c => c.label)).toEqual(['Field: one no longer listed'])
     expect(withFilter({ optionId: 'gone' }, orphan[0].kind, null)).toEqual({})
@@ -79,7 +85,7 @@ const now = new Date('2026-11-06T12:00:00') // a Friday
 const row = (patch: Partial<TaskListRow>): TaskListRow => ({
   id: 't', key: 'WEB-2', number: 2, title: 'Write the home page copy', priority: 'HIGH', state: 'IN_PROGRESS', executionState: null,
   type: { name: 'Task', icon: 'task', kind: 'TASK' }, column: { id: 'c1', name: 'In progress' },
-  project: { id: 'p1', key: 'WEB', name: 'Website relaunch' }, agent: null, runDetail: null, epic: { id: 'e1', title: 'Launch pages' },
+  project: { id: 'p1', key: 'WEB', name: 'Website relaunch' }, agent: null, runDetail: null, parent: { id: 'e1', key: 'WEB-20', name: 'Launch pages' },
   sprint: null, due: null, late: false, fields: {}, updatedAt: '2026-11-06T11:48:00', createdAt: '2026-11-01T10:00:00', progress: null,
   ...patch,
 })

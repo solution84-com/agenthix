@@ -3,7 +3,6 @@
  * project opened with its boards, tasks, agents, site and lead. Dates are `Date`, as superjson carries them.
  */
 import type { BoardFields } from './boards.js'
-import { clientKnowsSince } from './protocol.js'
 import type { AgentRef, TaskFields } from './tasks.js'
 
 /**
@@ -14,7 +13,7 @@ import type { AgentRef, TaskFields } from './tasks.js'
 export type ProjectAccessLevel = 'OPEN' | 'PRIVATE' | 'SPACE'
 /**
  * A person's role in a project, each adding to the one before: a Viewer sees its tasks and comments on them, a Planner
- * (since 1.12) adds and changes them, a Member does the work, an Admin runs it.
+ * adds and changes them, a Member does the work, an Admin runs it.
  */
 export type ProjectRole = 'ADMIN' | 'MEMBER' | 'VIEWER' | 'PLANNER'
 
@@ -34,14 +33,6 @@ export function roleWorks(role: ProjectRole | null | undefined): boolean {
  */
 export function worksInProject(project: { isMember: boolean; myRole?: ProjectRole | null }): boolean {
   return project.isMember && (project.myRole == null || roleWorks(project.myRole))
-}
-
-/** The client protocol version that first carries `PLANNER`. */
-export const PLANNER_ROLE_SINCE = '1.12'
-
-/** The role hq sends a client that stated `clientVersion`: to one before 1.12 a Planner is a Viewer, the role below it. */
-export function projectRoleForClient(role: ProjectRole, clientVersion: string | null | undefined): ProjectRole {
-  return role === 'PLANNER' && !clientKnowsSince(PLANNER_ROLE_SINCE, clientVersion) ? 'VIEWER' : role
 }
 
 /** A project's own fields, as hq stores them. */

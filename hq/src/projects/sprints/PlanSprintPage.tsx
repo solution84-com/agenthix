@@ -17,7 +17,7 @@ import type { ProjectSprints } from '../projectSprintView'
 import type { SprintPlanning } from '../sprintPlanningView'
 import { PlanList, type Dragged, type ListGroup } from './PlanList'
 import { BacklogHead, SprintHead } from './PlanPanelHeads'
-import { dropSlotText, filterRows, groupByEpic, NO_FILTER, wholeIndex, type PlanFilter } from './planRules'
+import { dropSlotText, filterRows, groupByParent, NO_FILTER, parentsIn, wholeIndex, type PlanFilter } from './planRules'
 import { SPRINTS_SECTION, sprintsPath } from './sprintPaths'
 import type { SprintCard } from './SprintTaskBits'
 import { tasksText } from './sprintWords'
@@ -75,7 +75,7 @@ export function PlanSprintPage() {
 
   const left = filterRows(moves.lists.left, filter)
   const leftGroups: ListGroup[] = grouped && planning
-    ? groupByEpic(left, planning.epics).map(g => ({ heading: g.epic ? g.epic.title : 'In no epic', rows: g.rows }))
+    ? groupByParent(left).map(g => ({ heading: g.parent ?? 'With no parent', rows: g.rows }))
     : [{ heading: null, rows: left }]
   const leftShown = leftGroups.flatMap(g => g.rows)
   const sprintList = moves.lists.sprint
@@ -121,7 +121,7 @@ export function PlanSprintPage() {
   const leftPanel = (
     <PlanList
       side="left" label="Backlog and To do" mayChange={mayChange && !finished} dragged={dragged} onDrag={setDragged}
-      header={<BacklogHead count={moves.lists.left.length} filter={filter} onFilter={setFilter} types={types} epics={planning?.epics ?? []} grouped={grouped} onGrouped={setGrouped} />}
+      header={<BacklogHead count={moves.lists.left.length} filter={filter} onFilter={setFilter} types={types} parents={parentsIn(lists.left)} grouped={grouped} onGrouped={setGrouped} />}
       groups={leftGroups}
       empty={<p className="px-1 text-small text-text-muted">{moves.lists.left.length === 0 ? 'Nothing in Backlog or To do is left to plan: every task there is in a sprint.' : 'No task here matches the search and filters.'}</p>}
       slotText={leftSlot} onDrop={dropInto('left', leftShown)}

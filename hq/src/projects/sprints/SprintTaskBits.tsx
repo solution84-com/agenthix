@@ -5,7 +5,7 @@ import { ColumnChip } from '../components/TypeStateColumns'
 import type { BoardCard } from '../boardCardService'
 
 /** The parts of a task row on Sprints and Plan Sprint, which read the board's card shape. */
-export type SprintCard = Pick<BoardCard, 'id' | 'key' | 'title' | 'executionState' | 'epicId' | 'type' | 'column'> & {
+export type SprintCard = Pick<BoardCard, 'id' | 'key' | 'title' | 'executionState' | 'parent' | 'type' | 'column'> & {
   state: TaskState
   agent: { id: string; name: string; avatarUrl: string | null } | null
 }

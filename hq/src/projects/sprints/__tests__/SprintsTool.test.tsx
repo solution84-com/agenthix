@@ -10,10 +10,10 @@ const counts = (todo: number, prog: number, done: number) => ({ BACKLOG: 0, TODO
 const summary = (id: string, number: number, status: string, start: string, finish: string, over: Record<string, unknown> = {}) => ({
   id, projectId: 'p1', number, name: null, goal: null, startDate: day(start), finishDate: day(finish), finishedAt: null,
   unfinishedCount: null, unfinishedMovedOn: false, title: `Sprint ${number}`, status, daysLeft: 7, daysOverdue: 0,
-  counts: counts(0, 0, 0), atWork: { running: 0, needsYou: 0, waiting: 0 }, load: [], epics: [], ...over,
+  counts: counts(0, 0, 0), atWork: { running: 0, needsYou: 0, waiting: 0 }, load: [], parents: [], ...over,
 })
 const card = (n: number, title: string) => ({
-  id: `t${n}`, number: n, key: `WEB-${n}`, title, priority: 'MEDIUM', state: 'TODO', executionState: 'RUNNING', sprintId: 's4', epicId: null,
+  id: `t${n}`, number: n, key: `WEB-${n}`, title, priority: 'MEDIUM', state: 'TODO', executionState: 'RUNNING', sprintId: 's4', parent: null,
   type: { id: 'bug', name: 'Bug', icon: 'bug', kind: 'CUSTOM' }, column: { id: 'c', name: 'Fixing', colour: 'neutral', state: 'IN_PROGRESS' },
   agent: { id: 'a', name: 'Writer', handle: 'writer', avatarUrl: null }, needsYou: false,
 })

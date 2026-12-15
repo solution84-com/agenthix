@@ -2,18 +2,19 @@
  * The two task lists (spec T1–T5, Y1): a project's Tasks (`getTaskList`) and Your tasks (`getMyTaskList`), each one
  * query with its filters, order, scorecard counts and paging. A list holds what is open and what was done in the
  * last 30 days; with Archived, the archived tasks instead. Your tasks is the person's planned work: the tasks whose
- * *For* is them (ADR-0095), in every project whose tasks they see, epics aside (D9). What needs the person is in Runs.
+ * *For* is them (ADR-0095), in every project whose tasks they see. What needs the person is in Runs.
  */
 import { HttpError, prisma } from 'wasp/server'
 import type { GetTaskList, GetMyTaskList } from 'wasp/server/operations'
 import type { Prisma } from '@prisma/client'
-import { TASK_STATE_LABELS, type ExecutionState, type TaskTypeKind } from '@agenthix/core'
+import { TASK_STATE_LABELS, TASK_STATES, type ExecutionState, type TaskTypeKind } from '@agenthix/core'
 import { projectsWithWork } from '../membership'
 import { requireSeesTasks, taskProjectsFilter } from '../taskAccess'
-import { RUNS_UNSEEN } from '../taskWire'
+import { progressOfEach } from '../planning/planRead'
+import { parentOf, parentsOf, type ParentPointers } from '../planning/pointers'
 import { withDisplayReasons } from '../taskReasonDisplay'
 import { DONE_WINDOW_MS } from '../myTasksQueries'
-import { parseTaskListArgs, type ProjectTaskListArgs, type TaskListArgs } from './taskListArgs'
+import { parseTaskListArgs, statusOf, type ProjectTaskListArgs, type TaskListArgs } from './taskListArgs'
 import { isLate } from './taskListRules'
 import { pageOf, type ListedRow } from './taskListPage'
 import type { TaskListFieldOption, TaskListOption, TaskListPageWire, TaskListRowWire } from './taskListWire'
@@ -25,7 +26,6 @@ const SELECT = {
   type: { select: { name: true, icon: true, kind: true } },
   typeColumn: { select: { id: true, name: true } },
   assignedAgent: { select: { id: true, name: true, handle: true } },
-  parent: { select: { id: true, title: true } },
   sprint: { select: { id: true, number: true, name: true } },
   milestone: { select: { date: true } },
   project: { select: { id: true, key: true, name: true } },
@@ -56,7 +56,7 @@ export const getMyTaskList: GetMyTaskList<(TaskListArgs & { today?: string }) | 
   if (!context.user) throw new HttpError(401, 'Not authenticated')
   const args = parseTaskListArgs(raw)
   const me = context.user.id
-  return readTaskList({ onBehalfOfUserId: me, NOT: { type: { is: { kind: 'EPIC' } } }, project: taskProjectsFilter(me) }, args, todayOf(raw), null, me)
+  return readTaskList({ onBehalfOfUserId: me, project: taskProjectsFilter(me) }, args, todayOf(raw), null, me)
 }
 
 const dayOf = (d: Date | null | undefined) => (d ? d.toISOString().slice(0, 10) : null)
@@ -76,33 +76,19 @@ async function readTaskList(scope: Prisma.TaskWhereInput, args: TaskListArgs, to
     : { ...scope, archived: false, OR: [{ state: { not: 'DONE' } }, { doneAt: { gte: since } }] }
   const rows = await prisma.task.findMany({ where, select: SELECT })
 
-  const epicIds = rows.filter(r => typeOf(r).kind === 'EPIC').map(r => r.id)
-  const children = epicIds.length === 0 ? [] : await prisma.task.findMany({
-    where: { parentId: { in: epicIds }, archived: false }, select: { parentId: true, state: true },
-  })
-  const progress = new Map<string, NonNullable<TaskListRowWire['progress']>>()
-  for (const c of children) {
-    const p = progress.get(c.parentId!) ?? { done: 0, total: 0, backlog: 0, todo: 0, inProgress: 0 }
-    p.total++
-    if (c.state === 'DONE') p.done++
-    else if (c.state === 'BACKLOG') p.backlog++
-    else if (c.state === 'TODO') p.todo++
-    else p.inProgress++
-    progress.set(c.parentId!, p)
-  }
-
   const listed = rows.map(listedOf)
+  const parents = await parentsOf(rows, readerId)
   const page = pageOf(listed, args, today, projectId ? 'rank' : 'due')
   // Nothing above reads what an agent is doing, so no filter, count or order tells of it (D9).
   const withWork = await projectsWithWork(page.rows.map(r => r.projectId), readerId)
-  const pageRows = await withDisplayReasons(page.rows.map(r => r.row))
+  const [pageRows, progress] = await Promise.all([withDisplayReasons(page.rows.map(r => r.row)), progressOfEach(page.rows.map(r => r.id))])
 
   return {
-    rows: pageRows.map((row, i) => rowWire(row, page.rows[i], today, progress.get(row.id) ?? null, withWork.has(row.projectId))),
+    rows: pageRows.map((row, i) => rowWire(row, page.rows[i], today, progress.get(row.id) ?? null, withWork.has(row.projectId), parents)),
     hasMore: page.hasMore,
     total: listed.length,
     counts: page.counts,
-    options: { ...optionsOf(listed), fields: projectId ? await fieldsOf(projectId) : [] },
+    options: { ...optionsOf(listed, parents), fields: projectId ? await fieldsOf(projectId) : [] },
   }
 }
 
@@ -112,7 +98,7 @@ function listedOf(row: Row): Listed {
   return {
     row, id: row.id, title: row.title, number: row.number, projectId: row.projectId, projectKey: row.project.key,
     typeName: type.name, columnName: row.typeColumn?.name ?? TASK_STATE_LABELS[row.state],
-    state: row.state, due, agentId: row.assignedAgentId, epicId: row.parentId, sprintId: row.sprintId,
+    state: row.state, due, agentId: row.assignedAgentId, parentId: row.parentId, sprintId: row.sprintId,
     optionIds: row.fieldValues.map(v => v.optionId), priority: row.priority, rank: row.rank,
     updatedAt: row.updatedAt, createdAt: row.createdAt,
   }
@@ -120,19 +106,19 @@ function listedOf(row: Row): Listed {
 
 const RING_DETAIL = new Set<ExecutionState>(['NEEDS_YOU', 'FAILED', 'WAITING'])
 
-function rowWire(row: Row, listed: Listed, today: string, progress: TaskListRowWire['progress'], seesWork: boolean): TaskListRowWire {
+function rowWire(row: Row, listed: Listed, today: string, progress: TaskListRowWire['progress'], seesWork: boolean, parents: ParentPointers): TaskListRowWire {
   const type = typeOf(row)
   return {
     id: row.id, key: `${row.project.key}-${row.number}`, number: row.number, title: row.title, priority: row.priority,
-    state: row.state, executionState: seesWork ? row.executionState : RUNS_UNSEEN.executionState, type,
+    state: row.state, executionState: seesWork ? row.executionState : null, type,
     column: { id: row.typeColumn?.id ?? null, name: listed.columnName },
     project: row.project, agent: row.assignedAgent,
     runDetail: seesWork && RING_DETAIL.has(row.executionState) ? row.runStateReason : null,
-    epic: row.parent, sprint: row.sprint ? { id: row.sprint.id, name: sprintName(row.sprint) } : null,
+    parent: parentOf(row, parents), sprint: row.sprint ? { id: row.sprint.id, name: sprintName(row.sprint) } : null,
     due: listed.due, late: isLate(listed, today),
     fields: Object.fromEntries(row.fieldValues.map(v => [v.fieldId, { optionId: v.optionId, name: v.option.name }])),
     updatedAt: row.updatedAt.toISOString(), createdAt: row.createdAt.toISOString(),
-    progress: type.kind === 'EPIC' ? (progress ?? { done: 0, total: 0, backlog: 0, todo: 0, inProgress: 0 }) : null,
+    progress,
   }
 }
 
@@ -151,12 +137,23 @@ function distinct(pairs: [string, string][]): TaskListOption[] {
 }
 const named = (names: string[]) => distinct(names.map(n => [n, n]))
 
+/** Every status the rows have, under the states in their order. */
+function statusesOf(listed: Listed[]): TaskListPageWire['options']['statuses'] {
+  return TASK_STATES.flatMap(state => named(listed.filter(r => r.state === state).map(r => r.columnName)).map(o => ({ id: statusOf(state, o.name), name: o.name, state })))
+}
+
+/** Types made to have subtasks, offered as a parent before they have any. */
+const MAY_HAVE_SUBTASKS = new Set<TaskTypeKind>(['EPIC', 'INITIATIVE'])
+
 /** What each filter offers: the values the list's rows hold, before any filter. */
-function optionsOf(listed: Listed[]): Omit<TaskListPageWire['options'], 'fields'> {
+function optionsOf(listed: Listed[], parents: ParentPointers): Omit<TaskListPageWire['options'], 'fields'> {
   return {
     types: named(listed.map(r => r.typeName)),
-    columns: named(listed.map(r => r.columnName)),
-    epics: distinct(listed.flatMap(r => (typeOf(r.row).kind === 'EPIC' ? [[r.id, r.title] as [string, string]] : r.row.parent ? [[r.row.parent.id, r.row.parent.title] as [string, string]] : []))),
+    statuses: statusesOf(listed),
+    parents: distinct([
+      ...listed.filter(r => MAY_HAVE_SUBTASKS.has(typeOf(r.row).kind)).map(r => [r.id, r.title] as [string, string]),
+      ...[...parents.values()].flatMap(p => (p.id ? [[p.id, p.name] as [string, string]] : [])),
+    ]),
     sprints: distinct(listed.flatMap(r => (r.row.sprint ? [[r.row.sprint.id, sprintName(r.row.sprint)] as [string, string]] : []))),
     agents: distinct(listed.flatMap(r => (r.row.assignedAgent ? [[r.row.assignedAgent.id, r.row.assignedAgent.name] as [string, string]] : []))),
     projects: distinct(listed.map(r => [r.projectId, r.row.project.name] as [string, string])),

@@ -28,6 +28,7 @@ Key: a task's parent, its milestone and what it waits on may each be in another 
 | `Task.epicId`: a task of type Epic, in the same project | **RM1. `Task.parentId`**: any task, any project. The column is renamed, so every value stays |
 | `Task.milestoneId`: epics only, same project | **RM2.** Any task, any project. None of its own: its nearest ancestor's |
 | `Milestone`: a name and a required date | **RM3.** Gains `number` (its key, such as `STRAT-14`, from the project's one sequence with tasks), `description`, `releasedAt`, `releasedById`; `date` may be empty |
+| — | **RM3a. `MilestoneActivity`** (`milestoneId`, `kind`, `userId` or `agentId`, `taskId`, `detail`, `createdAt`): each change of a milestone and each task put on it or taken off, from either side, written with the change; deleted with the milestone. One made before the upgrade starts with none |
 | `ProjectRole`: Admin, Member, Viewer | **RM4.** Gains `PLANNER` |
 | `TaskTypeKind`: Task, Epic, Custom | **RM5.** Gains `INITIATIVE`; every project has the type. `TaskType.icon` stays and is no longer shown or asked for |
 | Blocked by: not recorded | **RM6. `TaskBlock`** (`taskId`, `blockedById`, unique together) |

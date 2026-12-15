@@ -20,6 +20,11 @@ export function higherRole(a: ProjectRole, b: ProjectRole): ProjectRole {
   return RANK[a] >= RANK[b] ? a : b
 }
 
+/** Whether a change gives someone a higher role than they had, or their first. */
+export function rises(before: ProjectRole | null, after: ProjectRole | null): boolean {
+  return after !== null && (before === null || RANK[after] > RANK[before])
+}
+
 /** The member row a person should have, or null for none. */
 export type PersonRow = { role: ProjectRole; direct: boolean; ownRole: ProjectRole | null }
 

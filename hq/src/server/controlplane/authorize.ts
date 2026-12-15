@@ -1,6 +1,6 @@
 import { roleAtLeast, minRoleForOrgEscapingTool, type OrgEscapingTool } from '../identity/rolePolicy'
 import { projectStanding } from '../../projects/membership'
-import { taskStanding } from '../../projects/taskAccess'
+import { seesTasks, taskStanding, type TasksReader } from '../../projects/taskAccess'
 import { ControlPlaneError, type CallerContext, type ConnectionGrant } from './types'
 import { actingPerson, confinedProjectId, reachesOwnSpace } from './runPerson'
 import { noteProjectRead, noteTasksRead } from '../../conversations/placesRead'
@@ -63,6 +63,15 @@ export function requireProjectScope(ctx: CallerContext, entityProjectId: string 
 }
 
 /**
+ * Something named by its id, in a project whose tasks the person can't see, answers as one that does not exist, in the
+ * same words (access.md A3). What they do see and may not use is refused after, as that.
+ */
+export async function requireSeen(ctx: CallerContext, projectId: string, what: string, missing: string): Promise<void> {
+  const { userId } = await actingPerson(ctx, what)
+  if (!(await seesTasks(projectId, userId))) throw new ControlPlaneError('not_found', missing)
+}
+
+/**
  * What an operation does in a project (access.md A4): sees its tasks, plans them, reads its work, or does it, which is
  * any other change. An operation that does not say is held to `work`.
  */
@@ -89,15 +98,15 @@ async function actsOnTasksAlone(ctx: CallerContext, userId: string): Promise<'ma
 /** The boundary's confinement, then the person: still in the organisation, a
  *  member of the entity's project (ADR-0062), and one whose role there gives
  *  this use of it (adr-0231). The intersection of the two, never a union.
- *  Answers whether they see its work, which decides the shape of the answer, and
- *  notes for a turn's call which of the two it read: its reply carries that
- *  place (conversations/placesRead.ts). */
+ *  Answers who they are and whether they see its work, which decide the shape of
+ *  the answer, and notes for a turn's call which of the two it read: its reply
+ *  carries that place (conversations/placesRead.ts). */
 export async function requireProjectEntitlement(
   ctx: CallerContext,
   entityProjectId: string | null,
   what: string,
   use: ProjectUse = 'work',
-): Promise<{ seesWork: boolean }> {
+): Promise<TasksReader> {
   requireProjectScope(ctx, entityProjectId, what)
   const changes = use === 'work' || use === 'plan'
   if (changes && ctx.kind === 'turn' && !ctx.turn.actingUserId) {
@@ -110,11 +119,11 @@ export async function requireProjectEntitlement(
   const acts = tasks === 'none' ? 'no' : await actsOnTasksAlone(ctx, person.userId)
   if (entityProjectId !== null && acts === 'may') noteTasksRead(entityProjectId)
   else if (entityProjectId !== null && acts === 'no') noteProjectRead(entityProjectId)
-  if (standing === 'works' || (standing === 'reads' && !changes)) return { seesWork: true }
+  if (standing === 'works' || (standing === 'reads' && !changes)) return { userId: person.userId, seesWork: true }
   if (standing === 'reads') throw new ControlPlaneError('forbidden', `${what} changes the project, and the person this acts for may only read it. Nothing was changed.`)
   if (acts === 'others are in it') throw new ControlPlaneError('forbidden', `${what} ${ASK_IN_YOUR_OWN_CHAT}`)
   if (acts === 'may') {
-    if (tasks === 'plans' || (tasks === 'views' && use === 'see tasks')) return { seesWork: false }
+    if (tasks === 'plans' || (tasks === 'views' && use === 'see tasks')) return { userId: person.userId, seesWork: false }
     if (tasks === 'views') throw new ControlPlaneError('forbidden', `${what} changes the project's tasks, which the person this acts for may only see. Nothing was changed.`)
   }
   throw new ControlPlaneError('forbidden', `${what} requires membership of this project`)

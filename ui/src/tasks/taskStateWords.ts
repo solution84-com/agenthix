@@ -31,7 +31,8 @@ export type TaskNextStep = 'review' | 'answer' | 'runAgain'
 export type TaskWaitsOn = { what: 'okay' | 'answer'; who: 'you' | { name: string } }
 
 export type TaskStateInput = {
-  runState: string
+  /** Null to someone who doesn't see the work: nothing is said of a run. */
+  runState: string | null
   runStateReason?: string | null
   /** It is in a done column (its status is DONE). */
   done: boolean

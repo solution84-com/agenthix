@@ -22,7 +22,6 @@ import { TaskHeader } from '../TaskHeader'
 import { TaskDeleteDialog, TaskGone } from '../TaskDeleteDialog'
 import { EpicProgressBlock } from '../TaskEpic'
 import { taskPageMenu, ALREADY_FIRST } from '../taskPageMenu'
-import { EPIC_HAS_RUNS } from '../taskPlace'
 import { taskPageWords, nowKind, latestRun, type PageRun, type PageTask } from '../taskPageState'
 
 afterEach(() => cleanup())
@@ -103,10 +102,11 @@ describe('Now, one block by state', () => {
 })
 
 describe('the header', () => {
+  const NOT_HERE = 'Not here'
   const typeChoices = [
     { id: 'task', label: 'Task', current: false },
     { id: 'bug', label: 'Bug', current: true },
-    { id: 'epic', label: 'Epic', current: false, hint: EPIC_HAS_RUNS, disabledWhy: EPIC_HAS_RUNS },
+    { id: 'epic', label: 'Epic', current: false, hint: NOT_HERE, disabledWhy: NOT_HERE },
   ]
   const columnChoices = [
     { id: 'rep', label: 'Reported', current: false }, { id: 'tri', label: 'Triaged', current: true }, { id: 'fix', label: 'Fixing', current: false },
@@ -143,13 +143,13 @@ describe('the header', () => {
     expect(screen.queryByRole('menu')).toBeNull()
   })
 
-  it('greys Epic in the type chip on a task that has runs, with why', () => {
+  it('greys a type not to be chosen in the type chip, with why', () => {
     const onChoose = vi.fn()
     render(<TaskHeader taskKey="WEB-14" type={{ name: 'Bug', choices: typeChoices, onChoose }} />)
     fireEvent.click(screen.getByRole('button', { name: 'Type: Bug' }))
     const epic = screen.getByRole('menuitemradio', { name: /Epic/ }) as HTMLButtonElement
     expect(epic.disabled).toBe(true)
-    expect(epic.title).toBe(EPIC_HAS_RUNS)
+    expect(epic.title).toBe(NOT_HERE)
     fireEvent.click(screen.getByRole('menuitemradio', { name: 'Task' }))
     expect(onChoose).toHaveBeenCalledWith('task')
   })

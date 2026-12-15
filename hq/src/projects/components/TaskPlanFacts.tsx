@@ -3,29 +3,32 @@ import { TaskFact } from '@agenthix/ui/tasks'
 import { DateField, NativeSelect } from '@agenthix/ui/primitives'
 import { useMayWork, VIEWER_CANNOT_WORK } from '../../shared/hooks/useMayWork'
 import { useAttention } from '../../shared/components/AttentionDialog'
-import { isEpicTask } from './taskKind'
+import { isEpicTask, parentChoices } from './taskKind'
 import { pressFailureWords } from '../../shared/failureWords'
 
 type Plan = {
   id: string
   projectId: string
   type?: { kind: string } | null
-  epicId?: string | null
+  parent?: { id?: string; key?: string; name: string } | null
   milestoneId?: string | null
   planStart?: string | Date | null
   planFinish?: string | Date | null
   project?: { key: string }
 }
 
-type PlanChange = { planStart?: string | null; planFinish?: string | null; epicId?: string | null; milestoneId?: string | null }
+type PlanChange = { planStart?: string | null; planFinish?: string | null; parentId?: string | null; milestoneId?: string | null }
+
+/** What the menu holds for a parent the reader can't open: they are told its name, never its id. */
+const UNSEEN_PARENT = 'unseen'
 
 const dayValue = (v: string | Date | null | undefined) => (v ? new Date(v).toISOString().slice(0, 10) : '')
 
 
 /**
- * A task's plan and where it sits in the plan (adr-0098): its start and finish dates, the epic it belongs to,
+ * A task's plan and where it sits in the plan (adr-0098): its start and finish dates, its parent,
  * or — for an epic — its milestone. Changing any of them never starts, stops or queues a run. `part` draws one of
- * them alone, where the page puts the dates and the epic or milestone in different groups (`due`: the finish alone,
+ * them alone, where the page puts the dates and the parent or milestone in different groups (`due`: the finish alone,
  * as Due); a refusal opens the centred dialog.
  */
 export function TaskPlanFacts({ task, onChanged, part }: { task: Plan; onChanged: () => void; part?: 'dates' | 'due' | 'link' }) {
@@ -35,7 +38,11 @@ export function TaskPlanFacts({ task, onChanged, part }: { task: Plan; onChanged
   const isEpic = isEpicTask(task)
   const { data: tasks } = useQuery(getTasks, { projectId: task.projectId }, { enabled: !isEpic })
   const { data: milestones } = useQuery(getMilestones, { projectId: task.projectId }, { enabled: isEpic })
-  const epics = (tasks ?? []).filter(t => isEpicTask(t) && t.id !== task.id)
+  const parents = parentChoices(tasks ?? [], task.id)
+  const parent = task.parent ?? null
+  // One in another project, or that the reader can't open, is named and kept until another is chosen.
+  const listed = !!parent?.id && parents.some(p => p.id === parent.id)
+  const parentValue = parent ? parent.id ?? UNSEEN_PARENT : ''
 
   const save = async (change: PlanChange): Promise<void> => {
     try {
@@ -80,13 +87,14 @@ export function TaskPlanFacts({ task, onChanged, part }: { task: Plan; onChanged
           </NativeSelect>
         </TaskFact>
       ) : (
-        <TaskFact label="Epic">
+        <TaskFact label="Parent">
           <NativeSelect
-            size="sm" aria-label="Epic" disabled={disabled} title={title} value={task.epicId ?? ''}
-            onChange={e => void save({ epicId: e.target.value || null })}
+            size="sm" aria-label="Parent" disabled={disabled} title={title} value={parentValue}
+            onChange={e => void save({ parentId: e.target.value || null })}
           >
             <option value="">None</option>
-            {epics.map(e => <option key={e.id} value={e.id}>{task.project ? `${task.project.key}-${e.number} · ` : ''}{e.title}</option>)}
+            {parent && !listed && <option value={parentValue}>{parent.key ? `${parent.key} · ` : ''}{parent.name}</option>}
+            {parents.map(e => <option key={e.id} value={e.id}>{task.project ? `${task.project.key}-${e.number} · ` : ''}{e.title}</option>)}
           </NativeSelect>
         </TaskFact>
       )}

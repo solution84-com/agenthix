@@ -7,6 +7,7 @@ import { MarkdownMessage, type MarkdownEmbedContext } from '../../shared/compone
 import { useBackgroundRead } from '@agenthix/ui/attention'
 import { useAttention } from '../../shared/components/AttentionDialog'
 import { refusalText } from '../../shared/refusal'
+import { useCommentDraft } from '../commentDraft'
 import { isManifestApprovalComment } from './ManifestApprovalComment'
 import { useSignedInPerson } from '../../shared/components/sidebar/useSignedInPerson'
 import { VIEWER_CANNOT_WORK } from '../../shared/hooks/useMayWork'
@@ -42,14 +43,16 @@ export function TaskCommentsTab({ taskId, taskKey, agentName, canComment, embed,
   const attention = useAttention()
   const { data: user } = useAuth()
   const { username } = useSignedInPerson()
-  const [draft, setDraft] = useState('')
+  const [draft, setDraft] = useCommentDraft(taskId)
   const [busy, setBusy] = useState(false)
   const box = useRef<HTMLTextAreaElement>(null)
 
   useEffect(() => {
     if (isConnected && socket) socket.emit('subscribeToTask', taskId as never)
   }, [isConnected, socket, taskId])
-  useSocketListener('taskCommentAdded', useCallback((c: { taskId?: string }) => { if (c.taskId === taskId) void refetch() }, [taskId, refetch]))
+  const readAgain = useCallback((c: { taskId?: string }) => { if (c.taskId === taskId) void refetch() }, [taskId, refetch])
+  useSocketListener('taskCommentAdded', readAgain)
+  useSocketListener('taskCommentChanged', readAgain)
 
   const comments = shownComments((data ?? []) as ListedComment[])
   useEffect(() => {

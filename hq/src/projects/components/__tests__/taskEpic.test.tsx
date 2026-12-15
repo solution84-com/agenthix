@@ -28,15 +28,15 @@ const row = (over: Record<string, unknown>) => ({
   id: String(over.key), key: 'WEB-1', number: 1, title: 'A task', priority: 'MEDIUM', state: 'TODO', executionState: 'NOT_STARTED',
   type: { name: 'Task', icon: 'task', kind: 'TASK' }, column: { id: 'c1', name: 'To do' },
   project: { id: 'p1', key: 'WEB', name: 'Website relaunch' }, agent: { id: 'a1', name: 'Writer', handle: 'writer' },
-  runDetail: null, epic: { id: 'e1', title: 'Launch the new website' }, sprint: null, due: null, late: false, fields: {},
+  runDetail: null, parent: { id: 'e1', key: 'WEB-8', name: 'Launch the new website' }, sprint: null, due: null, late: false, fields: {},
   updatedAt: '2026-11-05T10:00:00Z', createdAt: '2026-11-01T10:00:00Z', progress: null, ...over,
 })
 
 describe("an epic's Tasks tab", () => {
   it('asks the task list for the epic, draws open tasks as list rows, and folds the done ones', () => {
     h.rows = [row({ key: 'WEB-3', title: 'Done one', state: 'DONE' }), row({ key: 'WEB-2', title: 'Write the home page copy' })]
-    render(<MemoryRouter><EpicTasks epicId="e1" projectId="p1" now={new Date(2026, 10, 6)} /></MemoryRouter>)
-    expect(h.asked).toMatchObject({ projectId: 'p1', epicId: 'e1', sort: 'rank' })
+    render(<MemoryRouter><EpicTasks parentId="e1" projectId="p1" now={new Date(2026, 10, 6)} /></MemoryRouter>)
+    expect(h.asked).toMatchObject({ projectId: 'p1', parentId: 'e1', sort: 'rank' })
     expect(within(screen.getByRole('list')).getByRole('button', { name: 'Write the home page copy' })).toBeTruthy()
     expect(screen.getAllByText('Medium').length).toBe(1)
     expect(screen.queryByText('Done one')).toBeNull()
@@ -47,7 +47,7 @@ describe("an epic's Tasks tab", () => {
 
   it('says so when no task is filed under it', () => {
     h.rows = []
-    render(<MemoryRouter><EpicTasks epicId="e1" projectId="p1" now={new Date(2026, 10, 6)} /></MemoryRouter>)
+    render(<MemoryRouter><EpicTasks parentId="e1" projectId="p1" now={new Date(2026, 10, 6)} /></MemoryRouter>)
     expect(screen.getByText('No tasks are filed under this epic yet.')).toBeTruthy()
   })
 })

@@ -4,6 +4,7 @@
  */
 import { COMMIT_RELOAD_NOTE, LIVE_PREVIEW_WORKFLOW_NAMES, isLivePreviewWorkflowName } from '@agenthix/core'
 import { livePreviewWorkflowRefusal } from '../../../workflows/livePreviewRefusal'
+import { RUN_NEVER_COMMENTS } from '../../../server/controlplane/runCommentWords'
 import { OWN_TASK } from '../../../server/controlplane/runTaskWords'
 import { FILES, KERNEL, MAIN_PAGE_TEXT, PAGE, PAGE_TEXT, MORNING_ROUTINE, NEXT_TASK, SHOP_APP, SHOP_PROJECT, SHOP_TASK, WORKING_FOLDER } from './world'
 import type { TaskRunSetup } from './setup'
@@ -141,6 +142,8 @@ export function answerTaskRun(name: string, input: unknown, setup: TaskRunSetup,
         return { taskId: NEXT_TASK.id, taskKey: NEXT_TASK.key, title: NEXT_TASK.title, description: NEXT_TASK.description, state: 'TODO', executionState: 'NOT_STARTED', assignedAgentId: KERNEL.id, comments: [] }
       }
       return { taskId: SHOP_TASK.id, taskKey: SHOP_TASK.key, title: SHOP_TASK.title, description: SHOP_TASK.description, status: 'IN_PROGRESS', column: 'In progress', comments: setup.newComments ?? [] }
+    // As hq answers a run (controlplane/taskOps.ts).
+    case 'add_comment': return refused(RUN_NEVER_COMMENTS)
     case 'list_projects': return { projects: [SHOP_PROJECT] }
     case 'list_agents': return { agents: [KERNEL] }
     case 'list_tasks':

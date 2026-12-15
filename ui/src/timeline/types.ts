@@ -8,13 +8,14 @@ export interface TimelineTaskData {
   id: string
   key: string
   title: string
-  /** The lane it is drawn in: its task type's; an epic's is the first lane holding one of its tasks. */
+  /** The lane it is drawn in: its task type's; with subtasks, the first lane holding one of them. */
   laneId: string | null
   state: string
-  runState: string
+  runState: string | null
   needsYou: boolean
   assignedAgent: TimelineAgent | null
-  epicId?: string | null
+  /** Its parent; the id only where the reader can open it. */
+  parent?: { id?: string } | null
   milestoneId?: string | null
   planStart: Instant | null
   planFinish: Instant | null
@@ -22,7 +23,7 @@ export interface TimelineTaskData {
   startAt: Instant | null
 }
 
-export interface TimelineEpicData extends TimelineTaskData {
+export interface TimelineParentData extends TimelineTaskData {
   span: { start: Instant; finish: Instant; fromTasks: boolean } | null
   taskIds: string[]
 }
@@ -36,7 +37,7 @@ export interface TimelineSprintData {
   finishedAt: Instant | null
 }
 
-/** A lane: one of the project's task types, the epics drawn with the tasks they hold. */
+/** A lane: one of the project's task types, a task with subtasks drawn with those it holds. */
 export interface TimelineLaneData {
   id: string
   name: string
@@ -45,7 +46,7 @@ export interface TimelineLaneData {
   sprints: TimelineSprintData[]
 }
 
-export interface TimelineMilestoneData { id: string; name: string; date: Instant; epicIds: string[] }
+export interface TimelineMilestoneData { id: string; name: string; date: Instant; taskIds: string[] }
 
 export interface TimelineSlice { runId: string; taskId: string; status: string; start: string; end: string | null }
 
@@ -56,20 +57,20 @@ export interface TimelineData {
   capped?: boolean
   lanes: TimelineLaneData[]
   tasks: TimelineTaskData[]
-  epics: TimelineEpicData[]
+  parents: TimelineParentData[]
   milestones: TimelineMilestoneData[]
   runs: { slices: TimelineSlice[]; unavailable: string | null; truncated: boolean }
 }
 
 export type TimelineScale = 'week' | 'month' | 'quarter'
-/** What is drawn: tasks under their epic, epics, or milestones with their epics under them. */
-export type TimelineShow = 'tasks' | 'epics' | 'milestones'
+/** What is drawn: tasks under their parent, parents alone, or milestones with their parents under them. */
+export type TimelineShow = 'tasks' | 'parents' | 'milestones'
 
 export const SCALE_LABEL: Record<TimelineScale, string> = { week: 'Week', month: 'Month', quarter: 'Quarter' }
-export const SHOW_LABEL: Record<TimelineShow, string> = { tasks: 'Tasks', epics: 'Epics', milestones: 'Milestones' }
+export const SHOW_LABEL: Record<TimelineShow, string> = { tasks: 'Tasks', parents: 'Parents', milestones: 'Milestones' }
 
-/** Each scale opens on what suits it (spec §3): Week on tasks, Month on epics, Quarter on milestones. */
-export const DEFAULT_SHOW: Record<TimelineScale, TimelineShow> = { week: 'tasks', month: 'epics', quarter: 'milestones' }
+/** Each scale opens on what suits it (spec §3): Week on tasks, Month on parents, Quarter on milestones. */
+export const DEFAULT_SHOW: Record<TimelineScale, TimelineShow> = { week: 'tasks', month: 'parents', quarter: 'milestones' }
 
 /** A plan change a drag makes: whole days, `YYYY-MM-DD`. */
 export interface PlanChange { planStart: string; planFinish: string }

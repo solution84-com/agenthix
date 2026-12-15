@@ -12,7 +12,6 @@
 import { HttpError, prisma } from 'wasp/server'
 import type { GetProjectPreview, GetProjectPanelRows } from 'wasp/server/operations'
 import { isProjectMember, isProjectVisibleTo } from './membership'
-import { accessLevelForCaller } from '../server/clientScope'
 import { projectLeadOf } from './projectLead'
 import { OPEN_TASK } from './openTaskHandover'
 import { ACTIVE_PERSON, peopleByIds } from '../server/identity/people'
@@ -138,7 +137,7 @@ export const getProjectPreview: GetProjectPreview<ProjectRef, ProjectPreview> = 
   return {
     project: {
       id: project.id, key: project.key, name: project.name, description: project.description,
-      accessLevel: accessLevelForCaller(project.accessLevel), startedAt: project.createdAt, product: project.product,
+      accessLevel: project.accessLevel, startedAt: project.createdAt, product: project.product,
       site: seesWork ? siteAsShown(project.executionSite) : null, lead: lead?.person ?? null,
       defaultAgentId: seesWork ? project.defaultAgentId : null, closedAt: project.closedAt,
     },

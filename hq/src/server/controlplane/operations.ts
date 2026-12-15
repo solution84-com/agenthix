@@ -3,6 +3,7 @@ import * as scheduleOps from './scheduleOps'
 import * as routineOps from './routineOps'
 import * as boardOps from './boardOps'
 import * as planOps from './planOps'
+import { getRoadmapOp } from './roadmapOp'
 import * as taskWriteOps from './taskWriteOps'
 import * as orgOps from './orgOps'
 import * as agentOps from './agentOps'
@@ -61,8 +62,9 @@ export const operations: Record<string, (ctx: CallerContext, args: any) => Promi
   create_board: boardOps.createBoardOp,
   finish_sprint: boardOps.finishSprintOp,
   rename_sprint: boardOps.renameSprintOp,
-  // milestones (adr-0098)
+  // milestones, and the roadmap over them
   list_milestones: planOps.listMilestonesOp,
+  get_roadmap: getRoadmapOp,
   create_milestone: planOps.createMilestoneOp,
   update_milestone: planOps.updateMilestoneOp,
   delete_milestone: planOps.deleteMilestoneOp,

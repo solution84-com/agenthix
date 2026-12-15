@@ -16,6 +16,7 @@ const aFile = (w: ProjectWorld) => ({ space: 'place', loc: inProject(w), path: '
 const aSecret = { value: { text: 'x' }, kind: 'secret', name: 'TOKEN' }
 const HASH = 'a'.repeat(64)
 const idle = (w: ProjectWorld) => ({ taskId: w.idle.id })
+const openTopic = (w: ProjectWorld) => ({ commentId: w.openComment.id, mentions: undefined })
 
 export const ALSO: Record<string, (w: ProjectWorld) => Record<string, unknown>> = {
   addConversationPlace: w => ({ place: { type: 'project', id: w.project.id } }),
@@ -55,6 +56,13 @@ export const ALSO: Record<string, (w: ProjectWorld) => Record<string, unknown>> 
   getMemory: () => ({ kind: undefined }),
   runLivePreviewWorkflow: () => ({ kind: 'reload' }),
   setLivePreviewAuto: () => ({ on: true, auto: true }),
+  getTeam: id(w => w.team.id),
+  getAgentDetail: id(w => w.agent.id),
+  getProduct: w => ({ productId: w.product.id }),
+  getProductBySlug: w => ({ slug: w.product.slug }),
+  getProgram: w => ({ programId: w.program.id }),
+  getProgramBySlug: w => ({ slug: w.program.slug }),
+  getSiteDetail: w => ({ executionSiteId: w.site.id }),
   getEditorView: w => ({ kind: 'place', placeSkillId: w.placeSkill.id }),
   getSpace: w => ({ key: w.space.key }),
   getSpacePeople: w => ({ key: w.space.key }),
@@ -63,10 +71,16 @@ export const ALSO: Record<string, (w: ProjectWorld) => Record<string, unknown>> 
   updateTask: () => ({ workspaceId: undefined }),
   updateTaskPlan: () => ({ milestoneId: undefined, planFinish: '2027-01-04' }),
   moveTask: idle, moveTaskToColumn: idle, archiveTask: idle, unarchiveTask: idle, deleteTask: idle,
+  editTaskComment: openTopic, removeTaskComment: openTopic, resolveTaskTopic: openTopic, reopenTaskTopic: openTopic,
   dropOnBoard: w => ({ taskId: w.idle.id, boardId: w.board.id, column: 'DONE' }),
   addTasksToSprint: w => ({ taskIds: [w.idle.id] }),
   removeTasksFromSprint: w => ({ taskIds: [w.task.id] }),
   finishProjectSprint: () => ({ unfinished: 'none' }),
+  findTasks: () => ({ as: 'parent', text: undefined }),
+  addSubtasks: w => ({ taskId: w.idle.id, subtaskIds: [w.other.id] }),
+  takeOffSubtask: w => ({ taskId: w.task.id, subtaskId: w.other.id }),
+  addTaskBlocker: w => ({ taskId: w.idle.id, blockedById: w.task.id }),
+  removeTaskBlocker: w => ({ taskId: w.idle.id, blockedById: w.other.id }),
   saveBoardView: () => ({ typeId: undefined, fieldId: undefined }),
   startSprints: () => ({ startDate: '2026-12-14', days: 14 }),
   setSprintLength: () => ({ days: 7 }),
@@ -80,6 +94,7 @@ const PLANNING = 'A Planner adds and changes tasks: the fields of the plan, neve
 const PLANNING_IT = 'A Planner changes the plan around the tasks: milestones, sprints and boards'
 const SETTLED = "What a task can be given: the project's types, statuses, fields and sprints"
 const ACROSS = 'The same, over the projects they were added to; theirs alone where it is Your tasks'
+const UNDER_IT = "The projects they see under a product or a programme: names, how many tasks, and each task's state; never what is running"
 const CLOSING = 'A project they have a role in: refused as its Viewer or Planner, not as if it were missing'
 
 export const OPEN_TO: Record<string, { who: 'viewer' | 'planner'; why: string }> = {
@@ -117,16 +132,35 @@ export const OPEN_TO: Record<string, { who: 'viewer' | 'planner'; why: string }>
   getSprintPlanning: { who: 'viewer', why: THE_SPRINTS },
   getMilestones: { who: 'viewer', why: 'Its milestones, and the tasks due for each' },
   getMilestoneByKey: { who: 'viewer', why: 'Its milestones, and the tasks due for each' },
+  getMilestoneChoices: { who: 'viewer', why: 'What a task may be put on: the milestones of the projects whose tasks they see' },
+  getMilestoneOutOfSight: { who: 'viewer', why: "Who put what they can't see in a milestone, and how much: no task and no project" },
+  getMilestoneActivity: { who: 'viewer', why: 'What was put on a milestone and taken off it, and when it was released' },
+  getSubtasks: { who: 'viewer', why: 'How far what is beneath a task is, and those of its subtasks they see' },
+  getSubtasksOutOfSight: { who: 'viewer', why: "Who added what they can't see beneath a task, and how many: no task and no project" },
+  getRoadmap: { who: 'viewer', why: 'The milestones of the projects whose tasks they see, and any those tasks are due for, with those tasks' },
+  getReleasedMilestones: { who: 'viewer', why: 'The same, of those released' },
+  getProjectOverview: { who: 'viewer', why: 'Its milestones, its tasks by state, and what is late or at risk: nothing that runs, failed or waits' },
   getTimeline: { who: 'viewer', why: 'The plan over time, with no runs and no start times' },
   getAllTasks: { who: 'viewer', why: ACROSS },
   getAllBoards: { who: 'viewer', why: ACROSS },
   getBoardViewsAcrossProjects: { who: 'viewer', why: ACROSS },
   findInPlace: { who: 'viewer', why: ACROSS },
   pinItem: { who: 'viewer', why: 'A project, a board or a task they see may be pinned' },
+  findTasks: { who: 'viewer', why: 'Tasks by name or key, to plan with: those they can open, or, to put under another, those they plan' },
+  getTaskBlockers: { who: 'viewer', why: 'What a task waits on: those they can open, and how many more' },
   addTaskComment: { who: 'viewer', why: 'Anyone who sees a task may comment on it' },
+  getTaskMentionPeople: { who: 'viewer', why: 'Whom a comment may name: the people added to the project, and who wrote what they can read' },
+  editTaskComment: { who: 'viewer', why: "Their own comment; another's they can read is refused as not theirs" },
+  removeTaskComment: { who: 'viewer', why: "Their own comment; another's they can read is refused as not theirs" },
+  resolveTaskTopic: { who: 'viewer', why: 'Anyone who may comment settles a topic they can read' },
+  reopenTaskTopic: { who: 'viewer', why: 'Anyone who may comment opens it again' },
   createTask: { who: 'planner', why: PLANNING },
   updateTask: { who: 'planner', why: PLANNING },
   updateTaskPlan: { who: 'planner', why: PLANNING },
+  addSubtasks: { who: 'planner', why: PLANNING },
+  takeOffSubtask: { who: 'planner', why: 'Who plans either side takes a subtask off' },
+  addTaskBlocker: { who: 'planner', why: PLANNING },
+  removeTaskBlocker: { who: 'planner', why: PLANNING },
   moveTask: { who: 'planner', why: PLANNING },
   moveTaskToColumn: { who: 'planner', why: PLANNING },
   dropOnBoard: { who: 'planner', why: PLANNING },
@@ -137,6 +171,9 @@ export const OPEN_TO: Record<string, { who: 'viewer' | 'planner'; why: string }>
   createMilestone: { who: 'planner', why: PLANNING_IT },
   updateMilestone: { who: 'planner', why: PLANNING_IT },
   deleteMilestone: { who: 'planner', why: PLANNING_IT },
+  releaseMilestone: { who: 'planner', why: PLANNING_IT },
+  reopenMilestone: { who: 'planner', why: PLANNING_IT },
+  takeOffMilestone: { who: 'planner', why: PLANNING_IT },
   startSprints: { who: 'planner', why: PLANNING_IT },
   planNextSprint: { who: 'planner', why: PLANNING_IT },
   setSprintLength: { who: 'planner', why: PLANNING_IT },
@@ -148,6 +185,14 @@ export const OPEN_TO: Record<string, { who: 'viewer' | 'planner'; why: string }>
   updateBoardView: { who: 'planner', why: PLANNING_IT },
   duplicateBoardView: { who: 'planner', why: PLANNING_IT },
   deleteBoardView: { who: 'planner', why: PLANNING_IT },
+  getTeams: { who: 'viewer', why: 'How many projects they see a team is in' },
+  getTeam: { who: 'viewer', why: 'The projects they see a team is in, by name, and its role there' },
+  getProducts: { who: 'viewer', why: UNDER_IT },
+  getProduct: { who: 'viewer', why: UNDER_IT },
+  getProductBySlug: { who: 'viewer', why: UNDER_IT },
+  getPrograms: { who: 'viewer', why: UNDER_IT },
+  getProgram: { who: 'viewer', why: UNDER_IT },
+  getProgramBySlug: { who: 'viewer', why: UNDER_IT },
   getProjectClosing: { who: 'viewer', why: CLOSING },
   closeProject: { who: 'viewer', why: CLOSING },
   reopenProject: { who: 'viewer', why: CLOSING },
@@ -158,12 +203,12 @@ export const OPEN_TO: Record<string, { who: 'viewer' | 'planner'; why: string }>
 const UNREACHED = [
   [
     // What everyone in the organisation sees of it: its agents, teams, products, people, settings and version.
-    'getAgent', 'getAgentByHandle', 'getAgentDetail', 'getAgentModelLines', 'getAgentPromptPreview',
+    'getAgent', 'getAgentByHandle', 'getAgentModelLines', 'getAgentPromptPreview',
     'getAgentSkills', 'getAgents', 'getBillingProfileChoices', 'getDemoInfo', 'getFeatures', 'getFilesPlace',
     'getFleetAccess', 'getGithubAppStatus', 'getHqReadOnly', 'getOnboardingData', 'getOrg', 'getOrgArchiveSetting',
-    'getOrgAutomation', 'getOrgIdentity', 'getOrgPeopleToChoose', 'getOrgRunLimits', 'getProduct',
-    'getProductBySlug', 'getProducts', 'getProgram', 'getProgramBySlug', 'getPrograms', 'getScheduledChangeNotices',
-    'getSetupData', 'getSiteConfig', 'getSpacePeople', 'getTeam', 'getTeams', 'getVersionInfo', 'getVoiceServices',
+    'getOrgAutomation', 'getOrgIdentity', 'getOrgPeopleToChoose', 'getOrgRunLimits', 
+    'getScheduledChangeNotices',
+    'getSetupData', 'getSiteConfig', 'getSpacePeople', 'getVersionInfo', 'getVoiceServices',
     'getWorkplacePeople', 'listInworldVoices',
   ],
   [

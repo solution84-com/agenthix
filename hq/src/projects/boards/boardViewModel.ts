@@ -12,12 +12,12 @@ export type ViewSpec = { kind: BoardKind; typeId: string | null; fieldId: string
 export type ViewOverrides = {
   cols?: string
   sprint?: string
-  epic?: string
+  parent?: string
   agent?: string
   type?: string
 }
 
-export const OVERRIDE_PARAMS = { cols: 'bcols', sprint: 'bsprint', epic: 'bepic', agent: 'bagent', type: 'btype' } as const
+export const OVERRIDE_PARAMS = { cols: 'bcols', sprint: 'bsprint', parent: 'bparent', agent: 'bagent', type: 'btype' } as const
 
 export const BUILT_IN_SPECS: Record<'state' | 'execution', ViewSpec> = {
   state: { kind: 'STATE', typeId: null, fieldId: null, filter: {} },
@@ -60,7 +60,7 @@ export function applyOverrides(base: ViewSpec, o: ViewOverrides): ViewSpec {
   const cols = o.cols ? specOfCols(o.cols) : null
   const filter: BoardFilter = { ...base.filter }
   if (o.sprint !== undefined) { const s = sprintPart(o.sprint); if (s) filter.sprint = s; else delete filter.sprint }
-  if (o.epic !== undefined) { if (o.epic === 'any') delete filter.epicId; else filter.epicId = o.epic }
+  if (o.parent !== undefined) { if (o.parent === 'any') delete filter.parentId; else filter.parentId = o.parent }
   if (o.agent !== undefined) { if (o.agent === 'any') delete filter.agentId; else filter.agentId = o.agent }
   if (o.type !== undefined) { if (o.type === 'any') delete filter.typeId; else filter.typeId = o.type }
   const shape = cols ?? base
@@ -69,7 +69,7 @@ export function applyOverrides(base: ViewSpec, o: ViewOverrides): ViewSpec {
 }
 
 const sameFilter = (a: BoardFilter, b: BoardFilter) =>
-  sprintValue(a.sprint) === sprintValue(b.sprint) && (a.epicId ?? null) === (b.epicId ?? null)
+  sprintValue(a.sprint) === sprintValue(b.sprint) && (a.parentId ?? null) === (b.parentId ?? null)
   && (a.agentId ?? null) === (b.agentId ?? null) && (a.typeId ?? null) === (b.typeId ?? null)
 
 export function sameColumns(a: ViewSpec, b: ViewSpec): boolean {
@@ -85,7 +85,7 @@ export function overridesFor(base: ViewSpec, view: ViewSpec): ViewOverrides {
   const o: ViewOverrides = {}
   if (!sameColumns(base, view)) o.cols = colsOf(view)
   if (sprintValue(base.filter.sprint) !== sprintValue(view.filter.sprint)) o.sprint = sprintValue(view.filter.sprint)
-  if ((base.filter.epicId ?? null) !== (view.filter.epicId ?? null)) o.epic = view.filter.epicId ?? 'any'
+  if ((base.filter.parentId ?? null) !== (view.filter.parentId ?? null)) o.parent = view.filter.parentId ?? 'any'
   if ((base.filter.agentId ?? null) !== (view.filter.agentId ?? null)) o.agent = view.filter.agentId ?? 'any'
   if ((base.filter.typeId ?? null) !== (view.filter.typeId ?? null)) o.type = view.filter.typeId ?? 'any'
   return o
@@ -117,25 +117,25 @@ export function sprintText(sprint: BoardFilter['sprint'], choices: BoardChoices 
   return all.find(s => s?.id === sprint.sprintId)?.name ?? 'A sprint no longer in the series'
 }
 
-export type FilterTexts = { sprint: string | null; epic: string | null; agent: string | null; type: string | null }
+export type FilterTexts = { sprint: string | null; parent: string | null; agent: string | null; type: string | null }
 
 export function filterTexts(filter: BoardFilter, choices: BoardChoices | undefined): FilterTexts {
   const name = (list: { id: string; name: string }[] | undefined, id: string | undefined, gone: string) =>
     id ? list?.find(x => x.id === id)?.name ?? gone : null
   return {
     sprint: sprintText(filter.sprint, choices),
-    epic: name(choices?.epics, filter.epicId, 'A removed epic'),
+    parent: name(choices?.parents, filter.parentId, 'A task you can’t open'),
     agent: name(choices?.agents, filter.agentId, 'An agent no longer here'),
     type: name(choices?.types, filter.typeId, 'An archived type'),
   }
 }
 
-/** "Sprint: current · Epic: Launch pages": the filter in the order the toolbar draws it. */
+/** "Sprint: current · Parent: Launch pages": the filter in the order the toolbar draws it. */
 export function filterWords(filter: BoardFilter, choices: BoardChoices | undefined): string[] {
   const t = filterTexts(filter, choices)
   const sprint = filter.sprint && 'current' in filter.sprint ? 'current' : filter.sprint && 'none' in filter.sprint ? 'none' : t.sprint
   return [
-    sprint && `Sprint: ${sprint}`, t.epic && `Epic: ${t.epic}`, t.agent && `Agent: ${t.agent}`, t.type && `Type: ${t.type}`,
+    sprint && `Sprint: ${sprint}`, t.parent && `Parent: ${t.parent}`, t.agent && `Agent: ${t.agent}`, t.type && `Type: ${t.type}`,
   ].filter((w): w is string => !!w)
 }
 
@@ -156,6 +156,6 @@ export function countsLine(spec: ViewSpec, choices: BoardChoices | undefined, co
       : spec.kind === 'TYPE' ? columnsLabel(spec, choices)
         : `${columnsLabel(spec, choices)} · every type`
   const tasks = counts.shown === counts.total ? `${counts.total} ${counts.total === 1 ? 'task' : 'tasks'}` : `${counts.shown} of ${counts.total} tasks shown`
-  const everything = spec.kind === 'TYPE' && filters.length === 0 ? ['every sprint, epic and agent'] : []
+  const everything = spec.kind === 'TYPE' && filters.length === 0 ? ['every sprint, parent and agent'] : []
   return [...(saved ? [] : ['Not saved yet']), what, ...everything, ...filters, ...(saved ? [tasks] : [])].join(' · ')
 }

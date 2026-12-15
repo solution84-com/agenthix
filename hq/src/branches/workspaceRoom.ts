@@ -5,6 +5,7 @@
 import { WORKSPACE_SOCKET } from '@agenthix/core'
 import { reachWorkspace } from './workspaceAccess'
 import { workspaceRoom } from './workspaceEvents'
+import { joinChecked } from '../server/roomAccess'
 
 export interface WorkspaceSocket {
   id: string
@@ -19,13 +20,11 @@ interface Log { warn(message: string): void }
 export async function joinWorkspaceRoom(socket: WorkspaceSocket, workspaceId: unknown, log: Log): Promise<boolean> {
   const userId = socket.data?.user?.id
   if (!userId || typeof workspaceId !== 'string' || workspaceId === '' || workspaceId.length > 200) return false
-  try {
-    await reachWorkspace(workspaceId, userId, 'read')
-  } catch {
+  const reads = () => reachWorkspace(workspaceId, userId, 'read').then(() => true, () => false)
+  if (!(await joinChecked(socket, workspaceRoom(workspaceId), reads))) {
     log.warn(`${socket.id} denied join to ${workspaceRoom(workspaceId)}: may not read this workspace`)
     return false
   }
-  socket.join(workspaceRoom(workspaceId))
   return true
 }
 

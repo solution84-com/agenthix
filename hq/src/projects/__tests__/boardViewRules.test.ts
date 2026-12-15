@@ -6,8 +6,8 @@ import {
 } from '../boardViewRules'
 
 const row = (over: Partial<BoardTaskRow> = {}): BoardTaskRow => ({
-  id: 't1', typeId: 'bug', typeKind: 'CUSTOM', columnId: 'triaged', state: 'TODO', executionState: 'NOT_STARTED',
-  sprintId: null, epicId: null, assignedAgentId: null, optionId: null, ...over,
+  id: 't1', typeId: 'bug', columnId: 'triaged', state: 'TODO', executionState: 'NOT_STARTED',
+  sprintId: null, parentId: null, assignedAgentId: null, optionId: null, ...over,
 })
 const spec = (over: Partial<BoardSpec> = {}): BoardSpec => ({ kind: 'TYPE', typeId: 'bug', fieldId: null, filter: {}, ...over })
 
@@ -40,9 +40,8 @@ describe('which tasks a board holds', () => {
     expect(isOnBoard(spec(), row())).toBe(true)
     expect(isOnBoard(spec(), row({ typeId: 'task' }))).toBe(false)
   })
-  it('the execution board never holds an epic, which is never run', () => {
-    expect(isOnBoard(spec({ kind: 'EXECUTION', typeId: null }), row({ typeKind: 'EPIC' }))).toBe(false)
-    expect(isOnBoard(spec({ kind: 'STATE', typeId: null }), row({ typeKind: 'EPIC' }))).toBe(true)
+  it('the state and execution boards hold every task, whatever its type', () => {
+    for (const kind of ['STATE', 'EXECUTION'] as const) expect(isOnBoard(spec({ kind, typeId: null }), row({ typeId: 'epic' }))).toBe(true)
   })
   it('puts each task in the column its kind reads', () => {
     const r = row({ optionId: 'o1', state: 'IN_PROGRESS', executionState: 'RUNNING' })
@@ -68,10 +67,10 @@ describe('a board\'s filter', () => {
     expect(matchesFilter(f, row({ sprintId: null }), null)).toBe(false)
   })
   it('to one sprint, an epic and an agent, all at once', () => {
-    const f = { sprint: { sprintId: 's5' }, epicId: 'e1', agentId: 'w' }
-    expect(matchesFilter(f, row({ sprintId: 's5', epicId: 'e1', assignedAgentId: 'w' }), 's4')).toBe(true)
-    expect(matchesFilter(f, row({ sprintId: 's5', epicId: 'e1', assignedAgentId: 'r' }), 's4')).toBe(false)
-    expect(matchesFilter(f, row({ sprintId: 's5', epicId: null, assignedAgentId: 'w' }), 's4')).toBe(false)
+    const f = { sprint: { sprintId: 's5' }, parentId: 'e1', agentId: 'w' }
+    expect(matchesFilter(f, row({ sprintId: 's5', parentId: 'e1', assignedAgentId: 'w' }), 's4')).toBe(true)
+    expect(matchesFilter(f, row({ sprintId: 's5', parentId: 'e1', assignedAgentId: 'r' }), 's4')).toBe(false)
+    expect(matchesFilter(f, row({ sprintId: 's5', parentId: null, assignedAgentId: 'w' }), 's4')).toBe(false)
   })
   it('to no sprint keeps only the tasks in none', () => {
     const f = { sprint: { none: true as const } }
@@ -117,10 +116,9 @@ describe('a drop', () => {
 })
 
 describe('needs you, on a board', () => {
-  it('is an ask, or a failure of open work; never an epic', () => {
+  it('is an ask, or a failure of open work', () => {
     expect(rowNeedsYou(row({ executionState: 'NEEDS_YOU' }))).toBe(true)
     expect(rowNeedsYou(row({ executionState: 'FAILED' }))).toBe(true)
     expect(rowNeedsYou(row({ executionState: 'FAILED', state: 'DONE' }))).toBe(false)
-    expect(rowNeedsYou(row({ executionState: 'NEEDS_YOU', typeKind: 'EPIC' }))).toBe(false)
   })
 })

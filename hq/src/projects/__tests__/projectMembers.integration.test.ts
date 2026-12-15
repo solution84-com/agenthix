@@ -98,10 +98,10 @@ describe('addProjectMember @SC-593', () => {
     expect(await roleOf(project.id, orgAdmin.id)).toBeNull()
   })
 
-  it('an org admin may still add themselves to an open project', async () => {
+  it('nor to an open one: nobody raises their own role in a project (adr-0232)', async () => {
     const { orgAdmin, project } = await team('OPEN')
-    await addProjectMember({ projectId: project.id, userId: orgAdmin.id, role: 'ADMIN' }, as(orgAdmin))
-    expect(await roleOf(project.id, orgAdmin.id)).toBe('ADMIN')
+    await expect(addProjectMember({ projectId: project.id, userId: orgAdmin.id, role: 'ADMIN' }, as(orgAdmin))).rejects.toMatchObject({ statusCode: 403 })
+    expect(await roleOf(project.id, orgAdmin.id)).toBeNull()
   })
 
   it('refuses someone who has left the organisation', async () => {

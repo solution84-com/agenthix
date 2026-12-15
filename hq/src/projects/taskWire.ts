@@ -11,7 +11,9 @@ import type {
   TaskTypeRef,
 } from '@agenthix/core'
 import { isBoardColour } from '@agenthix/core'
-import { taskTypeKindForCaller } from '../server/clientScope'
+import { requireTaskReader } from './taskAccess'
+import { parentOf } from './planning/pointers'
+import { milestoneShown, shownPointers, type ShownPointers } from './planning/shownPointers'
 
 /** Stored as JSON; anything but a list of words reads as none. */
 export function labelsOf(raw: unknown): string[] {
@@ -28,11 +30,12 @@ export const isEpicTask = (t: { type: { kind: TaskTypeKind } | null }): boolean 
 
 /**
  * A task's fields, in the shape its reader is given: what its runs did, and where and how they work, only to who reads
- * the project's work (`seesWork`). `result` is the task's latest run's (runResults.ts `withLatestResults`); a row read
- * without it has none.
+ * the project's work (`seesWork`), and its parent and its milestone as they are shown them (`shown`,
+ * planning/shownPointers.ts). `result` is the task's latest run's (runResults.ts `withLatestResults`); a row read without it
+ * has none.
  */
-export function taskFields(t: TaskWithKind & { result?: string | null }, seesWork: boolean): TaskFields {
-  if (!seesWork) return plannedTaskFields(t)
+export function taskFields(t: TaskWithKind & { result?: string | null }, seesWork: boolean, shown: ShownPointers): TaskFields {
+  if (!seesWork) return plannedTaskFields(t, shown)
   return {
     id: t.id, title: t.title, description: t.description, projectId: t.projectId, number: t.number,
     sprintId: t.sprintId, modelChoice: t.modelChoice,
@@ -43,8 +46,8 @@ export function taskFields(t: TaskWithKind & { result?: string | null }, seesWor
     queuedByUserId: t.queuedByUserId, queuedByAgentId: t.queuedByAgentId, queuedBySessionId: t.queuedBySessionId,
     scheduleAt: t.scheduleAt, scheduleNextDueAt: t.scheduleNextDueAt, scheduleSetByUserId: t.scheduleSetByUserId,
     scheduleSetByAgentId: t.scheduleSetByAgentId,
-    planStart: t.planStart, planFinish: t.planFinish, epicId: t.parentId,
-    milestoneId: t.milestoneId, createdAt: t.createdAt, updatedAt: t.updatedAt,
+    planStart: t.planStart, planFinish: t.planFinish, parent: parentOf(t, shown.parents),
+    ...milestoneShown(t.id, shown), createdAt: t.createdAt, updatedAt: t.updatedAt,
     // Its type, column and rank only once it has them.
     ...(t.typeId ? { typeId: t.typeId } : {}), ...(t.columnId ? { columnId: t.columnId } : {}),
     ...(t.rank ? { rank: t.rank } : {}), state: t.state, executionState: t.executionState,
@@ -53,33 +56,33 @@ export function taskFields(t: TaskWithKind & { result?: string | null }, seesWor
 
 /**
  * A task to someone who sees the project's tasks and not its work (access.md A7, the first column): the plan, field by
- * field, so a field added to a task reaches them only once it is written here. What the client protocol requires of
- * every task and they may not know is empty, read from no row.
+ * field, so a field added to a task reaches them only once it is written here. What the client protocol has of every
+ * task and they may not know is null, read from no row.
  */
-function plannedTaskFields(t: TaskWithKind): TaskFields {
+function plannedTaskFields(t: TaskWithKind, shown: ShownPointers): TaskFields {
   return {
     id: t.id, title: t.title, description: t.description, projectId: t.projectId, number: t.number,
     sprintId: t.sprintId, assignedAgentId: t.assignedAgentId, priority: t.priority, labels: labelsOf(t.labels), archived: t.archived,
-    doneAt: t.doneAt, onBehalfOfUserId: t.onBehalfOfUserId, planStart: t.planStart, planFinish: t.planFinish, epicId: t.parentId,
-    milestoneId: t.milestoneId, createdAt: t.createdAt, updatedAt: t.updatedAt,
+    doneAt: t.doneAt, onBehalfOfUserId: t.onBehalfOfUserId, planStart: t.planStart, planFinish: t.planFinish, parent: parentOf(t, shown.parents),
+    ...milestoneShown(t.id, shown), createdAt: t.createdAt, updatedAt: t.updatedAt,
     ...(t.typeId ? { typeId: t.typeId } : {}), ...(t.columnId ? { columnId: t.columnId } : {}),
     ...(t.rank ? { rank: t.rank } : {}), state: t.state,
-    ...RUNS_UNSEEN, modelChoice: null, runStateReason: null, runId: null, result: null, lastWorkedAt: null, runStartedBy: null,
+    runState: null, executionState: null, modelChoice: null, runStateReason: null, runId: null, result: null, lastWorkedAt: null, runStartedBy: null,
     runOnBehalfOfUserId: null, queueDepth: 0, queuedByUserId: null, queuedByAgentId: null, queuedBySessionId: null,
     scheduleAt: null, scheduleNextDueAt: null, scheduleSetByUserId: null, scheduleSetByAgentId: null,
   }
 }
 
-/** A task as it is now, to someone who plans and doesn't see the work: what a change of theirs answers with. */
-export async function plannedTask(taskId: string): Promise<TaskFields> {
-  return plannedTaskFields(await prisma.task.findUniqueOrThrow({ where: { id: taskId }, include: TASK_KIND_INCLUDE }))
+/** A task as it is now, to one person who sees it: what a change of theirs answers with. */
+export async function taskNow(taskId: string, readerId: string): Promise<TaskFields> {
+  const { seesWork } = await requireTaskReader(taskId, readerId)
+  return taskFieldsFor(await prisma.task.findUniqueOrThrow({ where: { id: taskId }, include: TASK_KIND_INCLUDE }), seesWork, readerId)
 }
 
-/**
- * What a task says of its runs to someone who doesn't see the work (access.md A7): the same words for every task, read
- * from none. The client protocol has both in every answer, so they can't be left out; they are what a task that never ran has.
- */
-export const RUNS_UNSEEN = { runState: 'RUN_NONE', executionState: 'NOT_STARTED' } as const satisfies Pick<TaskFields, 'runState' | 'executionState'>
+/** `taskFields` of one row, what it points to read for `readerId`. */
+export async function taskFieldsFor(t: TaskWithKind, seesWork: boolean, readerId: string): Promise<TaskFields> {
+  return taskFields(t, seesWork, await shownPointers([t], readerId))
+}
 
 export function agentRef(a: AgentRef | null): AgentRef | null {
   return a ? { id: a.id, name: a.name, handle: a.handle } : null
@@ -111,22 +114,29 @@ type ListedRow = Omit<Task, 'type'> & {
   runWait: RunWaitNote | null
 }
 
-export function projectTaskListItem(t: ListedRow, seesWork: boolean): ProjectTaskListItem {
+export function projectTaskListItem(t: ListedRow, seesWork: boolean, shown: ShownPointers): ProjectTaskListItem {
   return {
-    ...taskFields(t, seesWork), assignedAgent: agentRef(t.assignedAgent), runWait: seesWork ? t.runWait : null,
-    ...(t.type ? { type: { id: t.type.id, name: t.type.name, icon: t.type.icon, kind: taskTypeKindForCaller(t.type.kind) } } : {}),
+    ...taskFields(t, seesWork, shown), assignedAgent: agentRef(t.assignedAgent), runWait: seesWork ? t.runWait : null,
+    ...(t.type ? { type: { id: t.type.id, name: t.type.name, icon: t.type.icon, kind: t.type.kind } } : {}),
     ...(t.typeColumn ? { typeColumn: { ...t.typeColumn, colour: isBoardColour(t.typeColumn.colour) ? t.typeColumn.colour : 'neutral' } } : {}),
   }
 }
 
+/** Someone with no row left to name them by. */
+export const REMOVED_PERSON = 'A removed person'
+
 /** Which comments someone who doesn't see the work reads: the open ones, a reply only under an open topic (records.md RM7a). */
 export const OPEN_COMMENTS = { open: true, OR: [{ parentId: null }, { parent: { is: { open: true } } }] } as const satisfies Prisma.TaskCommentWhereInput
 
-export function taskCommentView(c: TaskComment & { agent: AgentRef | null }, seesWork: boolean): TaskCommentView {
+type CommentRow = TaskComment & { agent: AgentRef | null; mentions?: Array<{ userId: string }> }
+
+/** `names`: whom it names, each by the name they go by now. */
+export function taskCommentView(c: CommentRow, seesWork: boolean, names: ReadonlyMap<string, string> = new Map()): TaskCommentView {
   return {
     id: c.id, taskId: c.taskId, authorType: c.authorType, agentId: c.agentId, userId: c.userId,
     runId: seesWork ? c.runId : null, content: c.content, parentId: c.parentId, savedFromConversation: c.savedFromConversation,
     open: c.open, editedAt: c.editedAt, resolvedAt: c.resolvedAt, resolvedById: c.resolvedById, createdAt: c.createdAt,
+    mentions: (c.mentions ?? []).map(({ userId }) => ({ userId, name: names.get(userId) ?? REMOVED_PERSON })),
     agent: agentRef(c.agent),
   }
 }

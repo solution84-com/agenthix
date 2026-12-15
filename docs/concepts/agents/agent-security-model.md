@@ -113,11 +113,11 @@ Starting a run (`triggerAgentRun`, `runTask`) requires a signed-in person who wo
 
 ### Agent identity
 
-Agents work with each other only through platform tools — creating a task for another agent, or commenting on one — which hq checks under the calling run's capability. Sub-agents an agent's own harness spawns run inside its container under that run's identity; hq neither models nor mediates them ([ADR-0020](../../adr/adr-0020-task-delegation-over-spawn-agent.md)). Agents cannot directly assert another agent's ID or impersonate another agent's session. Identity is carried by a capability hq signs for each run (agent, session, project, task and site are claims in it), not self-reported and not fixed by the container, which every agent in one boundary shares.
+Agents work with each other only through platform tools — creating a task for another agent and reading its result, or asking one in the same project — which hq checks under the calling run's capability. Sub-agents an agent's own harness spawns run inside its container under that run's identity; hq neither models nor mediates them ([ADR-0020](../../adr/adr-0020-task-delegation-over-spawn-agent.md)). Agents cannot directly assert another agent's ID or impersonate another agent's session. Identity is carried by a capability hq signs for each run (agent, session, project, task and site are claims in it), not self-reported and not fixed by the container, which every agent in one boundary shares.
 
 ### Lateral movement
 
-Containers have no network routes to each other: each sits on a private network whose only other member is the site. There is no channel between agents; an agent that wants another to act creates or comments on a task through hq's platform tools, and hq records which agent and run did so.
+Containers have no network routes to each other: each sits on a private network whose only other member is the site. There is no channel between agents; an agent that wants another to act creates a task for it through hq's platform tools, and hq records which agent and run did so.
 
 ### Context bleeding
 

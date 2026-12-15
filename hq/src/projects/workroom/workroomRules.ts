@@ -34,7 +34,6 @@ type NeedTask = {
   state: 'BACKLOG' | 'TODO' | 'IN_PROGRESS' | 'DONE'
   runState: string
   runStateReason: string | null
-  typeKind: string | null
 }
 
 /** Why a task needs the person, by the one rule (core's `needsPersonReason`); null when it does not. */
@@ -42,7 +41,7 @@ export function needOf(t: NeedTask): NeedsPersonReason | null {
   if (t.runState !== 'RUN_BLOCKED' && t.runState !== 'RUN_FAILED') return null
   const facts = executionFactsOf(t.runState, t.runStateReason)
   return needsPersonReason({
-    kind: 'task', taskState: t.state, typeKind: t.typeKind === 'EPIC' ? 'EPIC' : 'TASK', ...facts,
+    kind: 'task', taskState: t.state, ...facts,
   })
 }
 

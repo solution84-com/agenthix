@@ -13,7 +13,7 @@ import { triggerSnapshotPush } from '../server/dashboard/debouncedPush'
 import { recordActivity } from '../server/dashboard/activity'
 import { type TaskOrigin } from './taskOnBehalfOf'
 import { takenUpBy, TAKE_UP_SELECT } from './takeUp'
-import { goOnOnceRead, rewordedBy, type TaskEditor } from './taskWords'
+import { readByEditing, rewordedBy, type TaskEditor } from './taskWords'
 import { taskDeleted, taskLeadChanged } from '../conversations/taskThread/lifecycle'
 import { deleteTaskSessionsOnSites } from '../sessions/taskSessionDeletion'
 import { resolveSiteIdForTask } from '../agents/dispatchSiteResolution'
@@ -24,6 +24,8 @@ import { nextPlaceNumber } from './placeNumber'
 import { placeData, rankAtEnd, resolveNewTaskPlace } from './taskPlace'
 import { notifyBoardsOfTasks } from './boardNotify'
 import { TASK_KIND_INCLUDE } from './taskWire'
+import { recordMilestoneMove } from './planning/milestoneActivity'
+import type { CheckedMilestoneId } from './planning/milestones'
 
 export { archiveTask, unarchiveTask } from './taskArchive'
 
@@ -34,8 +36,6 @@ export async function getTask(taskId: string) {
     where: { id: taskId },
     include: {
       sprint:  { select: { id: true, number: true, name: true, startDate: true, finishDate: true, finishedAt: true } },
-      parent:  { select: { id: true, number: true, title: true, projectId: true } },
-      milestone: { select: { id: true, name: true, date: true, projectId: true } },
       project: { select: { name: true, key: true } },
     },
   })
@@ -76,6 +76,8 @@ export async function createTask(params: {
   /** One of the type's columns; omitted: the type's default column for `state`, or for Backlog. */
   columnId?: string | null
   state?: TaskState | null
+  /** What it is put on from the start (planning/milestones.ts). */
+  milestoneId?: CheckedMilestoneId | null
 }) {
   const { priority, labels, origin, by, typeId, columnId, state, ...rest } = params
   const place = await resolveNewTaskPlace(params.projectId, { typeId, columnId, state })
@@ -85,10 +87,10 @@ export async function createTask(params: {
     // second waits, and neither a number nor a rank is taken twice.
     const number = await nextPlaceNumber(tx, params.projectId)
     const rank = await rankAtEnd(tx, params.projectId)
-    return tx.task.create({
+    const made = await tx.task.create({
       data: {
         ...rest,
-        ...placeData(place.column, place.kind),
+        ...placeData(place.column),
         rank,
         priority:       (priority?.toUpperCase() as TaskPriority | undefined) ?? 'MEDIUM',
         labels:         labels ?? [],
@@ -99,6 +101,8 @@ export async function createTask(params: {
       },
       include: TASK_KIND_INCLUDE,
     })
+    await recordMilestoneMove(tx, made.id, null, made.milestoneId, actorOf(origin.queuer))
+    return made
   })
   await recordTaskActivity({ taskId: task.id, kind: 'CREATED', actor: actorOf(origin.queuer) })
   await notifyBoardsOfTasks([task.id])
@@ -134,20 +138,20 @@ export async function updateTask(params: {
   const before = params.assignedAgentId !== undefined || recorded || by
     ? await prisma.task.findUnique({ where: { id: taskId }, select: { assignedAgentId: true, title: true, description: true, priority: true, labels: true, modelChoice: true, workspaceId: true, ...TAKE_UP_SELECT } })
     : null
-  const reworded = before && changedFields(before, { title: params.title, description: params.description }).length > 0 ? rewordedBy(by) : {}
+  const changesWords = before !== null && changedFields(before, { title: params.title, description: params.description }).length > 0
   const takesUp = before && by && params.assignedAgentId && params.assignedAgentId !== before.assignedAgentId
   const result = await prisma.task.update({
     where: { id: taskId },
     data: {
       ...rest,
-      ...reworded,
+      ...(changesWords ? rewordedBy(by) : {}),
       ...(takesUp ? await takenUpBy(before, by.userId) : {}),
       ...(params.runState !== undefined && withExecutionState({ runState: params.runState, runStateReason: params.runStateReason })),
       ...(priority !== undefined && { priority: priority.toUpperCase() as any }),
     } as any,
   })
   if (params.runState !== undefined) await notifyBoardsOfTasks([taskId])
-  if ('rewordedAt' in reworded && reworded.rewordedAt === null) await goOnOnceRead(taskId)
+  if (changesWords) await readByEditing(taskId, by)
 
   triggerSnapshotPush()
   if (before && recorded) {

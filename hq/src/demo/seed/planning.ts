@@ -3,7 +3,7 @@ import { idFor, type SeedOrganisation } from '@agenthix/core'
 import { spanFrom } from '../../projects/sprintSeries'
 import type { SeedContext } from './types'
 
-/** Each project's current sprint with the tasks planned into it, and the invitations still waiting. */
+/** Each project's current sprint with the tasks planned into it, what waits on what, and the invitations still waiting. */
 export async function seedPlanning(c: SeedContext, o: SeedOrganisation): Promise<void> {
   const { db, ids } = c
   for (const s of o.sprints) {
@@ -15,6 +15,8 @@ export async function seedPlanning(c: SeedContext, o: SeedOrganisation): Promise
     })
     await db.task.updateMany({ where: { id: { in: s.tasks.map(t => idFor(ids.tasks, t, 'task')) } }, data: { sprintId: s.id } })
   }
+  const blocks = o.tasks.flatMap(t => (t.blockedBy ?? []).map(b => ({ taskId: t.id, blockedById: idFor(ids.tasks, b, 'task') })))
+  if (blocks.length) await db.taskBlock.createMany({ data: blocks })
   for (const i of o.invitations) {
     // Its link is made and dropped here: only the hash is kept, so nobody can accept it. It only shows on People.
     const token = randomBytes(32).toString('base64url')

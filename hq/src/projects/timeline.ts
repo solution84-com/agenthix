@@ -1,10 +1,11 @@
 /**
  * The timeline (every screen reviewed spec §3, adr-0098): for a project and a
  * date range — the tasks with their plans, start times and the slices of work
- * their runs did; epics with their span; milestones. A lane per task type
- * (adr-0176: a task is on no board), the project's sprints in the first; an epic
- * is drawn in the first lane holding one of its tasks. Backlog is not on it: it
- * has no time yet, so each lane carries its Backlog count instead.
+ * their runs did; those with subtasks here, with their span; milestones. A lane per
+ * task type (adr-0176: a task is on no board), the project's sprints in the first; a
+ * task with subtasks is drawn in the first lane holding one of them, whatever its type.
+ * Backlog is not on it: it has no time yet, so each lane carries its Backlog count
+ * instead.
  *
  * Runs are the site's, read the way the run feed reads them: one `run.listPage`
  * from the site holding the project's storage, starting at the range's end and
@@ -12,12 +13,12 @@
  * never one per task, and the rest of the site's history cannot crowd it out.
  */
 import { HttpError, prisma } from 'wasp/server'
-import { RUN_TASK_IDS_MAX } from '@agenthix/core'
+import { RUN_TASK_IDS_MAX, type TaskPointer } from '@agenthix/core'
 import type { TaskPriority, TaskRunState, TaskState, TaskTypeKind } from '@prisma/client'
-import { requireTasksReader } from './taskAccess'
-import { RUNS_UNSEEN } from './taskWire'
+import { requireTasksReader, type TasksReader } from './taskAccess'
+import { parentOf, parentsOf } from './planning/pointers'
 import { ensureBuiltInTaskTypes } from './taskTypes'
-import { epicSpan } from './planSpan'
+import { spanWithSubtasks } from './planSpan'
 import { placeStorageOf } from './personalProject'
 import { needsYou } from './needsYou'
 import type { SprintView } from '@agenthix/core'
@@ -36,14 +37,15 @@ export type TimelineTask = {
   id: string
   key: string
   title: string
-  /** Its type's lane; an epic's, the first lane holding one of its tasks. */
+  /** Its type's lane; with subtasks, the first lane holding one of them. */
   laneId: string | null
   state: TaskState
   priority: TaskPriority
-  runState: TaskRunState
+  /** Null to someone who doesn't see the project's work. */
+  runState: TaskRunState | null
   needsYou: boolean
   assignedAgent: { id: string; name: string; handle: string } | null
-  epicId: string | null
+  parent: TaskPointer | null
   /** Plan: the bar. */
   planStart: Date | null
   planFinish: Date | null
@@ -51,9 +53,11 @@ export type TimelineTask = {
   startAt: Date | null
 }
 
-export type TimelineEpic = Omit<TimelineTask, 'epicId'> & {
+/** A task with subtasks in this project: those in others are never on this timeline. */
+export type TimelineParent = TimelineTask & {
+  /** Its milestone, where that is one of this project's, which are all a timeline draws. */
   milestoneId: string | null
-  /** Its own plan, else its tasks' span; null when neither has dates. */
+  /** Its own plan, else its subtasks' span; null when neither has dates. */
   span: { start: Date; finish: Date; fromTasks: boolean } | null
   taskIds: string[]
 }
@@ -63,11 +67,11 @@ export type Timeline = {
   to: Date
   /** The range was cut to a window around today, because the dates known span more than a range may. */
   capped: boolean
-  /** A lane per task type but Epic, in the project's order of types. */
+  /** A lane per task type, in the project's order of types. */
   lanes: Array<{ id: string; name: string; kind: TaskTypeKind; backlogCount: number; sprints: SprintView[] }>
   tasks: TimelineTask[]
-  epics: TimelineEpic[]
-  milestones: Array<{ id: string; name: string; date: Date; epicIds: string[] }>
+  parents: TimelineParent[]
+  milestones: Array<{ id: string; name: string; date: Date; taskIds: string[] }>
   /** `unavailable` says why runs are missing (the site could not be asked), so none is never read as no work. */
   runs: { slices: RunSlice[]; unavailable: string | null; truncated: boolean }
 }
@@ -84,11 +88,11 @@ export const getTimeline = async (
   context: { user?: { id: string } | null },
 ): Promise<Timeline> => {
   if (!context.user) throw new HttpError(401, 'Not authenticated')
-  const { seesWork } = await requireTasksReader(projectId, context.user.id)
+  const reader = await requireTasksReader(projectId, context.user.id)
   const now = new Date()
   // Without a range the timeline covers everything known, for the chart to scroll across.
-  const range = from && to ? { ...timelineRange(from, to), capped: false } : await knownProjectRange(projectId, seesWork, now)
-  return readTimeline(projectId, range, seesWork, now)
+  const range = from && to ? { ...timelineRange(from, to), capped: false } : await knownProjectRange(projectId, reader.seesWork, now)
+  return readTimeline(projectId, range, reader, now)
 }
 
 /** To someone who doesn't see the work, the dates of its plans alone: a start time or a run never widens it. */
@@ -120,12 +124,13 @@ async function knownProjectRange(projectId: string, seesWork: boolean, now: Date
   ], now)
 }
 
-/** `seesWork`: whether the reader reads the project's work; to anyone else it is the plans alone, with no runs or start times. */
-export async function readTimeline(projectId: string, range: Range & { capped?: boolean }, seesWork: boolean, now: Date): Promise<Timeline> {
+/** To a reader who doesn't see the project's work it is the plans alone, with no runs or start times. */
+export async function readTimeline(projectId: string, range: Range & { capped?: boolean }, reader: TasksReader, now: Date): Promise<Timeline> {
+  const { seesWork } = reader
   const project = await prisma.project.findUniqueOrThrow({ where: { id: projectId }, select: { key: true, personalOwnerId: true, personalSpace: true } })
   await ensureBuiltInTaskTypes(projectId)
   const types = await prisma.taskType.findMany({
-    where: { projectId, archivedAt: null, NOT: { kind: 'EPIC' } },
+    where: { projectId, archivedAt: null },
     orderBy: { order: 'asc' },
     select: { id: true, name: true, kind: true },
   })
@@ -133,40 +138,42 @@ export async function readTimeline(projectId: string, range: Range & { capped?: 
   const sprints = await prisma.sprint.findMany({
     where: { projectId, startDate: { lt: range.to }, finishDate: { gte: range.from } }, orderBy: { number: 'asc' },
   })
-  const notEpic = { projectId, archived: false, NOT: { type: { is: { kind: 'EPIC' as const } } } }
-  const [rows, backlog, epicRows, milestones] = await Promise.all([
-    prisma.task.findMany({ where: { ...notEpic, state: { not: 'BACKLOG' } }, select: TASK_SELECT }),
-    prisma.task.groupBy({ by: ['typeId'], where: { ...notEpic, state: 'BACKLOG' }, _count: { _all: true } }),
+  const here = { projectId, archived: false }
+  const alone = { ...here, subtasks: { none: here } }
+  const [rows, backlog, parentRows, milestones] = await Promise.all([
+    prisma.task.findMany({ where: { ...alone, state: { not: 'BACKLOG' } }, select: TASK_SELECT }),
+    prisma.task.groupBy({ by: ['typeId'], where: { ...alone, state: 'BACKLOG' }, _count: { _all: true } }),
     prisma.task.findMany({
-      where: { projectId, type: { is: { kind: 'EPIC' } }, archived: false },
-      select: { ...TASK_SELECT, subtasks: { where: { archived: false }, select: { id: true, typeId: true, planStart: true, planFinish: true } } },
+      where: { ...here, subtasks: { some: here } },
+      select: { ...TASK_SELECT, milestone: { select: { projectId: true } }, subtasks: { where: here, select: { id: true, typeId: true, planStart: true, planFinish: true } } },
     }),
-    prisma.milestone.findMany({ where: { projectId, date: { gte: range.from, lt: range.to } }, orderBy: { date: 'asc' }, include: { tasks: { select: { id: true } } } }),
+    prisma.milestone.findMany({ where: { projectId, date: { gte: range.from, lt: range.to } }, orderBy: { date: 'asc' }, include: { tasks: { where: { projectId }, select: { id: true } } } }),
   ])
   const laneOrder = new Map(types.map((t, i) => [t.id, i]))
-  const laneOfEpic = (e: (typeof epicRows)[number]): string | null => {
-    const held = e.subtasks.map(t => t.typeId).filter((id): id is string => id !== null && laneOrder.has(id))
+  const laneOfParent = (p: (typeof parentRows)[number]): string | null => {
+    const held = p.subtasks.map(t => t.typeId).filter((id): id is string => id !== null && laneOrder.has(id))
     held.sort((a, b) => laneOrder.get(a)! - laneOrder.get(b)!)
     return held[0] ?? types[0]?.id ?? null
   }
 
   const runs = seesWork
-    ? await readRunSlices(placeStorageOf({ id: projectId, ...project }), new Set(rows.map(t => t.id)), range, now)
+    ? await readRunSlices(placeStorageOf({ id: projectId, ...project }), new Set([...rows, ...parentRows].map(t => t.id)), range, now)
     : { slices: [], unavailable: null, truncated: false }
   const worked = new Set(runs.slices.map(s => s.taskId))
   const key = (n: number) => `${project.key}-${n}`
   const shape = (t: (typeof rows)[number]) => ({
     id: t.id, key: key(t.number), title: t.title, laneId: t.typeId, state: t.state, priority: t.priority,
-    runState: seesWork ? t.runState : RUNS_UNSEEN.runState, needsYou: seesWork && needsYou(t), assignedAgent: t.assignedAgent,
+    parent: parentOf(t, pointers), runState: seesWork ? t.runState : null, needsYou: seesWork && needsYou(t), assignedAgent: t.assignedAgent,
     planStart: t.planStart, planFinish: t.planFinish, startAt: seesWork ? t.scheduleNextDueAt : null,
   })
+  const pointers = await parentsOf([...rows, ...parentRows], reader.userId)
   const tasks = rows
     .filter(t => planOverlaps(t.planStart, t.planFinish, range) || (seesWork && inRange(t.scheduleNextDueAt, range)) || worked.has(t.id))
-    .map(t => ({ ...shape(t), epicId: t.parentId }))
+    .map(shape)
 
-  const epics = epicRows
-    .map(e => ({ ...shape(e), laneId: laneOfEpic(e), milestoneId: e.milestoneId, span: epicSpan(e, e.subtasks), taskIds: e.subtasks.map(t => t.id) }))
-    .filter(e => e.span !== null && planOverlaps(e.span.start, e.span.finish, range))
+  const parents = parentRows
+    .map(p => ({ ...shape(p), laneId: laneOfParent(p), milestoneId: p.milestone?.projectId === projectId ? p.milestoneId : null, span: spanWithSubtasks(p, p.subtasks), taskIds: p.subtasks.map(t => t.id) }))
+    .filter(p => worked.has(p.id) || (p.startAt !== null && inRange(p.startAt, range)) || (p.span !== null && planOverlaps(p.span.start, p.span.finish, range)))
 
   const backlogOf = new Map(backlog.map(b => [b.typeId, b._count._all]))
   return {
@@ -175,8 +182,8 @@ export async function readTimeline(projectId: string, range: Range & { capped?: 
     capped: range.capped ?? false,
     lanes: types.map((t, i) => ({ id: t.id, name: t.name, kind: t.kind, backlogCount: backlogOf.get(t.id) ?? 0, sprints: i === 0 ? sprints.map(sp => sprintView(sp, now)) : [] })),
     tasks,
-    epics,
-    milestones: milestones.flatMap(m => m.date === null ? [] : [{ id: m.id, name: m.name, date: m.date, epicIds: m.tasks.map(e => e.id) }]),
+    parents,
+    milestones: milestones.flatMap(m => m.date === null ? [] : [{ id: m.id, name: m.name, date: m.date, taskIds: m.tasks.map(t => t.id) }]),
     runs,
   }
 }

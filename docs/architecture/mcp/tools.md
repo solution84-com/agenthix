@@ -94,7 +94,7 @@ and the same role floors — and a run in a project is refused the tools that ac
 | | `create_project` | administrative |
 | **Board** | `list_boards` · `get_board` · `rename_sprint` | default |
 | | `create_board` · `finish_sprint` | administrative |
-| **Milestone** | `list_milestones` · `create_milestone` · `update_milestone` | default |
+| **Milestone** | `list_milestones` · `get_roadmap` · `create_milestone` · `update_milestone` | default |
 | | `delete_milestone` | administrative |
 | **Run** | `list_active_runs` | default |
 | | `set_result` | always |
@@ -153,8 +153,10 @@ a view for the whole project. `open_board` is the lead's own: it shows the perso
 conversation, which opens it, and changes nothing. `finish_sprint` finishes the project's current sprint; while any
 of its tasks is not done it must say where those go (`next` or `none`), and their task state stays.
 `rename_sprint` names a sprint (its number stays). `list_milestones`, `create_milestone` and `update_milestone`
-read and change a project's dated milestones, which its epics belong to; `delete_milestone` removes one and leaves
-its epics. See [board.md](../../concepts/tasks/board.md) and
+read and change a project's milestones, which tasks of any type and any project may be due for; `update_milestone` also
+releases one and reopens it, and `delete_milestone` removes one and leaves its tasks. `get_roadmap` reads the milestones
+to come with what is in each and how far it is, of one project or of every project the person sees. What is in a project
+the call doesn't reach is a number, and a milestone there a name and a date. See [board.md](../../concepts/tasks/board.md) and
 [task.md](../../concepts/tasks/task.md#plan-epics-and-milestones).
 
 ## What the task tools do and refuse
@@ -197,9 +199,18 @@ build their schemas from those declarations. The rules the task tools enforce in
 may touch is decided in hq from the person the run is for, never from an argument (`hq/src/memory/principal.ts`). `recall`
 searches memory only; knowledge has its own tools, below. `set_result` is how a run states what it achieved; hq keeps it with the run (`RunResult`) and a task's
 latest on the task, and it refuses a call that names a run other than the caller's own, or one that has ended
-(`hq/src/server/controlplane/resultOps.ts`). The lead of a conversation has these and hq's other quick tools, plus its own
+(`hq/src/server/controlplane/resultOps.ts`). `get_task_details` gives the latest run's as `result`, to whoever sees the project's
+work: so an agent reads what a task it gave another came to. The lead of a conversation has these and hq's other quick tools, plus its own
 (`start_work`, `answer_approval`, `ledger` and others) that only a conversation defines
 ([conversation-layer.md](../conversation-layer.md#the-lead-in-hq)).
+
+## Who comments on a task
+
+A run never does: hq refuses `add_comment` in one, naming `set_result`
+([adr-0234](../../adr/adr-0234-a-run-never-comments-a-person-shares-its-result.md)). In a conversation an agent comments when a
+person tells it to, with that person's rights, and the comment is kept as the agent's for them. Through a person's own
+connection it is the person's. Both are open to everyone who sees the task (`hq/src/server/controlplane/taskOps.ts`,
+`addCommentOp`).
 
 ## What the knowledge tools do
 

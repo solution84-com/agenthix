@@ -184,8 +184,8 @@ admins there (`console/src/http/routes/cloud.ts`).
 **The host protocol.** Every link between a host service or the Fleet Console and hq (and Cloud's host link) is
 versioned as the host protocol, `HOST_PROTOCOL_VERSION` (`1.0`, `core/src/host/relay.ts`), stated in the
 `X-Host-Protocol-Version` header when the link is dialled. It follows the same rule as the site protocol
-([control-channel.md](control-channel.md#protocol-versions)): majors at most one apart work together, and a peer two or
-more apart is answered `426` with the receiver's own version, so each side can say which of the two must upgrade.
+([control-channel.md](control-channel.md#protocol-versions)): two sides work together on one major, and a peer on
+another is answered `426` with the receiver's own version, so each side can say which of the two must upgrade.
 
 ---
 

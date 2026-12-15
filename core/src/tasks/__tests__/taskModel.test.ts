@@ -86,12 +86,14 @@ describe('a board', () => {
   })
 
   it('reads its filter, dropping what is not a filter part', () => {
-    expect(parseBoardFilter({ sprint: { current: true }, epicId: 'e1', agentId: 'a1', colour: 'x' }))
-      .toEqual({ sprint: { current: true }, epicId: 'e1', agentId: 'a1' })
+    expect(parseBoardFilter({ sprint: { current: true }, parentId: 'p1', agentId: 'a1', colour: 'x' }))
+      .toEqual({ sprint: { current: true }, parentId: 'p1', agentId: 'a1' })
     expect(parseBoardFilter({ sprint: { sprintId: 's1' } })).toEqual({ sprint: { sprintId: 's1' } })
     expect(parseBoardFilter({ sprint: { none: true }, typeId: 't1' })).toEqual({ sprint: { none: true }, typeId: 't1' })
     expect(parseBoardFilter({ sprint: { none: 'yes' }, typeId: '' })).toEqual({})
-    expect(parseBoardFilter({ sprint: 'current', epicId: 3, agentId: '' })).toEqual({})
+    expect(parseBoardFilter({ sprint: 'current', parentId: 3, agentId: '' })).toEqual({})
     for (const raw of [null, 'x', [], 1]) expect(parseBoardFilter(raw)).toEqual({})
+    // The name before 2.0: a stored one is renamed by the migration, so nothing reads it.
+    expect(parseBoardFilter({ epicId: 'p1' })).toEqual({})
   })
 })

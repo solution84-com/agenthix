@@ -6,7 +6,7 @@ import type { TimelineData } from '../types'
 afterEach(cleanup)
 
 const data = (unavailable: string | null) => ({
-  lanes: [], tasks: [], epics: [], milestones: [],
+  lanes: [], tasks: [], parents: [], milestones: [],
   runs: { slices: [], unavailable, truncated: false },
 }) as unknown as TimelineData
 

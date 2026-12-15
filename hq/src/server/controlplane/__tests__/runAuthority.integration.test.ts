@@ -25,9 +25,9 @@ vi.mock('../../../agents/dispatchService', () => import('../../../test/fakes/dis
 
 import { callOperation } from '../operations'
 import { startSprints } from '../../../projects/projectSprintService'
-import { createMilestone } from '../../../projects/taskPlanService'
+import { createMilestone } from '../../../projects/planning/milestones'
 import type { CallerContext } from '../types'
-import { claims, expectForbidden } from './controlPlaneFixtures'
+import { claims, expectForbidden, expectNoTask } from './controlPlaneFixtures'
 
 let viewer: { id: string }
 let member: { id: string }
@@ -51,7 +51,7 @@ beforeEach(async () => {
   await prisma.agent.create({ data: { id: 'agent-1', name: 'Agent', handle: 'agent-1' } })
   task = await createTestTask({ data: { title: 'T', projectId: project.id, number: 1, onBehalfOfUserId: member.id } })
   await startSprints(project.id, { startDate: new Date('2026-11-02'), days: 14 })
-  milestoneId = (await createMilestone({ projectId: project.id, name: 'Beta', date: '2026-11-01' })).id
+  milestoneId = (await createMilestone({ projectId: project.id, name: 'Beta', date: '2026-11-01' }, null)).id
   await prisma.agentSession.create({ data: { id: 'task-session', userId: routingAdmin.id, agentId: 'agent-1', sessionType: 'task', taskId: task.id } })
 })
 
@@ -87,7 +87,6 @@ const CHANGES: Array<[string, string, () => Record<string, unknown>]> = [
   ['create_board', 'create_board', () => ({ projectId: project.id, name: 'New', kind: 'STATE' })],
   ['finish_sprint', 'finish_sprint', () => ({ projectId: project.id, unfinished: 'next' })],
   ['delete_milestone', 'delete_milestone', () => ({ milestoneId })],
-  ['add_comment', 'add_comment', () => ({ taskId: task.id, content: 'hi' })],
 ]
 
 const call = (ctx: CallerContext, name: string, args: Record<string, unknown>) => callOperation(name, ctx, args)
@@ -119,7 +118,10 @@ describe('a project chat is checked against its person (adr-0101) @SC-621', () =
 
   it('an outsider may not, whatever their role', async () => {
     const outsider = await createUserWithRole('ADMIN')
-    for (const [, tool, args] of CHANGES) await expectForbidden(call(await projectChat(outsider.id), tool, args()))
+    // What is named by its own id is, to them, not there (access.md A3); a project they name is refused.
+    for (const [, tool, args] of CHANGES) {
+      await expect(call(await projectChat(outsider.id), tool, args()), tool).rejects.toMatchObject({ code: 'projectId' in args() ? 'forbidden' : 'not_found' })
+    }
   })
 
   it("is still confined to its own project, even one its person is a member of", async () => {
@@ -161,7 +163,7 @@ describe('from the next call @SC-622', () => {
     const chat = await projectChat(member.id)
     await expect(call(chat, 'get_task_details', { taskId: task.id })).resolves.toBeDefined()
     await prisma.projectMember.deleteMany({ where: { projectId: project.id, userId: member.id } })
-    await expectForbidden(call(chat, 'get_task_details', { taskId: task.id }))
+    await expectNoTask(call(chat, 'get_task_details', { taskId: task.id }))
     await expectForbidden(call(taskRun({ onBehalfOfUserId: member.id, startedBy: 'person' }), 'list_tasks', { projectId: project.id }))
   })
 
@@ -198,7 +200,7 @@ describe("a chat in its person's own storage keeps working, through the same che
     await expect(call(chat, 'get_task_details', { taskId: theirs.id })).resolves.toMatchObject({ executionState: null })
     await expectForbidden(call(chat, 'run_task', { taskId: theirs.id }))
     await prisma.project.update({ where: { id: stranger.id }, data: { accessLevel: 'PRIVATE' } })
-    await expectForbidden(call(chat, 'get_task_details', { taskId: theirs.id }))
+    await expectNoTask(call(chat, 'get_task_details', { taskId: theirs.id }))
   })
 })
 

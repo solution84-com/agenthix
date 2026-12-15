@@ -3,6 +3,9 @@
  * called as each of them, and as someone the project is open to who isn't in it, over a task with a value in every field
  * and a comment and an Activity row of every kind. Their whole answer holds none of the second column of access.md A7:
  * not its words (`SECRET`), not its ids and fixed words (`WORK_VALUES`), and nothing under a key that names one.
+ *
+ * AS7: the same answers, over tasks with a parent, a milestone, a blocker and a subtask in a project none of them can open,
+ * hold no id, key or project of it, and no name but the parent's and the milestone's.
  */
 import { describe, expect, it, vi } from 'vitest'
 
@@ -28,6 +31,7 @@ vi.mock('../../../features/switches', async () => {
 })
 
 import { prisma } from '../../../test/db'
+import { createProject } from '../../../test/factories'
 import { OPEN_TO } from './calls'
 import { callOperation } from '../../controlplane/operations'
 import { callerOf, WAYS } from './callers'
@@ -45,11 +49,29 @@ const read = (said: string): unknown => (said === 'undefined' ? null : JSON.pars
 /** What no open read gives anyone today; kept in the check for the day one does. */
 const NEVER_ANSWERED: ReadonlySet<string> = new Set(['world-artefact', 'applicationData', 'branchId', 'sessionId', 'rewordedById', 'rewordedAt'])
 
-/** The project is open to its space, so the outsider, who is in the space, is one of those who see its tasks (A6a). */
-async function openWorld(): Promise<ProjectWorld> {
+const FAR_KEY = 'FARAWY', FAR_SECRET = 'Nobody here may read this'
+type OpenWorld = ProjectWorld & { /** What no answer may say of the project elsewhere. */ farAway: string[] }
+
+/**
+ * The project is open to its space, so the outsider, who is in the space, is one of those who see its tasks (A6a). A
+ * project nobody here is in holds a parent and a milestone of its tasks, one of their blockers, and a late task under one
+ * of them and on its milestone.
+ */
+async function openWorld(): Promise<OpenWorld> {
   const w = await freshWorld()
   await prisma.project.update({ where: { id: w.project.id }, data: { accessLevel: 'SPACE' } })
-  return w
+  const far = await createProject({ accessLevel: 'PRIVATE', key: FAR_KEY, name: FAR_SECRET })
+  const milestone = await prisma.milestone.create({ data: { projectId: far.id, number: 9, name: 'A day elsewhere', date: new Date('2027-02-02'), description: FAR_SECRET } })
+  const task = (number: number, title: string, more: object = {}) =>
+    prisma.task.create({ data: { projectId: far.id, number, title, description: FAR_SECRET, state: 'TODO', onBehalfOfUserId: w.member.id, ...more } })
+  const parent = await task(1, 'A task elsewhere'), blocker = await task(2, FAR_SECRET)
+  const subtask = await task(3, FAR_SECRET, { parentId: w.task.id, planFinish: new Date('2028-01-01') })
+  const due = await task(4, FAR_SECRET, { milestoneId: w.milestone.id, planFinish: new Date('2028-01-01') })
+  await prisma.task.update({ where: { id: w.task.id }, data: { parentId: parent.id } })
+  await prisma.task.update({ where: { id: w.other.id }, data: { milestoneId: milestone.id } })
+  await prisma.task.update({ where: { id: w.idle.id }, data: { parentId: parent.id, milestoneId: milestone.id } })
+  await prisma.taskBlock.createMany({ data: [w.task, w.idle].map(t => ({ taskId: t.id, blockedById: blocker.id })) })
+  return { ...w, farAway: [FAR_KEY, FAR_SECRET, far.id, milestone.id, parent.id, blocker.id, subtask.id, due.id] }
 }
 
 async function callsOf(op: ServedOperation, w: ProjectWorld, who: Who) {
@@ -65,7 +87,7 @@ const OTHER_TOOL_CALLS: Record<string, Array<(w: ProjectWorld) => Record<string,
   get_board: [() => ({ boardId: undefined, kind: 'EXECUTION' }), () => ({ boardId: undefined, kind: 'STATE' })],
 }
 
-describe('what a tool open to them answers says nothing of the work @AS3', () => {
+describe('what a tool open to them answers says nothing of the work, or of a project they can\'t open @AS3 @AS7', () => {
   it.each(['viewer', 'planner', 'outsider'] as const)('to a %s, by their connection and in their own space', async (who) => {
     const problems: string[] = []
     let answered = 0
@@ -76,7 +98,7 @@ describe('what a tool open to them answers says nothing of the work @AS3', () =>
           const args = { ...argsFor(w), ...TOOL_ALSO[name]?.(w), ...more(w) }
           const answer = await answerOf(async () => callOperation(name, await callerOf(way, w.people[who].id, w), args), w, who)
           const said = 'answered' in answer ? answer.answered : answer.refused
-          for (const value of [SECRET, ...WORK_VALUES]) if (said.includes(value)) problems.push(`${name} by ${way} says ${value}`)
+          for (const value of [SECRET, ...WORK_VALUES, ...w.farAway]) if (said.includes(value)) problems.push(`${name} by ${way} says ${value}`)
           if ('answered' in answer) {
             answered++
             problems.push(...workIn(read(said)).map(p => `${name} by ${way}: ${p}`))
@@ -97,7 +119,7 @@ it('and the same tools do say it to its admin, so its absence above means someth
   for (const value of [SECRET, 'FAILED', 'WORLD-1']) expect(said).toContain(value)
 })
 
-describe('what is open says nothing of the work @AS3', () => {
+describe('what is open says nothing of the work, or of a project they can\'t open @AS3 @AS7', () => {
   it.each(['viewer', 'planner', 'outsider'] as const)('to a %s', async (who) => {
     const problems: string[] = []
     let w = await openWorld()
@@ -106,13 +128,20 @@ describe('what is open says nothing of the work @AS3', () => {
       for (const call of await callsOf(op, w, who)) {
         // Activity says that a run failed (A7), in the same word as a task's run state.
         const said = ('answered' in call.answer ? call.answer.answered : call.answer.refused).replaceAll('"kind":"RUN_FAILED"', '"kind":""')
-        for (const value of [SECRET, ...WORK_VALUES]) if (said.includes(value)) problems.push(`${op.name} ${call.with} says ${value}`)
+        for (const value of [SECRET, ...WORK_VALUES, ...w.farAway]) if (said.includes(value)) problems.push(`${op.name} ${call.with} says ${value}`)
         if ('answered' in call.answer) problems.push(...workIn(read(said)).map(p => `${op.name} ${call.with}: ${p}`))
       }
       if (op.kind === 'action') w = await openWorld()
     }
     expect([...new Set(problems)], `\n${problems.join('\n')}`).toEqual([])
   }, 300_000)
+
+  it('and does name the parent and the milestone elsewhere, so the rest is left out on purpose @AS7', async () => {
+    const w = await openWorld()
+    const task = open.find(op => op.name === 'getTaskByKey')!
+    const said = JSON.stringify([await callAs(task, w, 'viewer'), await callAs(task, w, 'viewer', { taskKey: 'WORLD-4' })])
+    for (const name of ['A task elsewhere', 'A day elsewhere']) expect(said).toContain(name)
+  })
 
   it('and does say it to its admin: the same calls give them every one of those values, so its absence above means something', async () => {
     const w = await openWorld()

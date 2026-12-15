@@ -82,8 +82,8 @@ describe('a project’s Tasks @SC-513', () => {
     const epicRow = all.rows.find(r => r.id === epic.id)!
     expect(epicRow).toMatchObject({ type: { name: 'Epic', kind: 'EPIC' }, due: '2026-11-20' })
     expect(epicRow.progress).toEqual({ done: 1, total: 2, backlog: 0, todo: 1, inProgress: 0 })
-    expect(all.rows.find(r => r.id === open.id)!.epic).toEqual({ id: epic.id, title: 'Launch pages' })
-    expect(all.options.epics).toEqual([{ id: epic.id, name: 'Launch pages' }])
+    expect(all.rows.find(r => r.id === open.id)!.parent).toEqual({ id: epic.id, key: `${project.key}-${epic.number}`, name: 'Launch pages', date: null })
+    expect(all.options.parents).toEqual([{ id: epic.id, name: 'Launch pages' }])
     expect(all.options.types.map(t => t.name)).toEqual(['Epic', 'Task'])
 
     const onlyEpics = await getTaskList({ projectId: project.id, type: 'Epic', sort: 'due' }, ctx(me))
@@ -107,8 +107,9 @@ describe('a project’s Tasks @SC-513', () => {
     expect(page.options.fields).toEqual([{ id: field.id, name: 'Launch stage', options: [{ id: copy.id, name: 'Copy' }] }])
     const narrowed = await getTaskList({ projectId: project.id, optionId: copy.id }, ctx(me))
     expect(narrowed.rows.map(r => r.id)).toEqual([bug.id])
-    const byColumn = await getTaskList({ projectId: project.id, column: 'Reported' }, ctx(me))
-    expect(byColumn.rows.map(r => r.id)).toEqual([bug.id])
+    expect(page.options.statuses).toEqual([{ id: 'BACKLOG:Backlog', name: 'Backlog', state: 'BACKLOG' }, { id: 'BACKLOG:Reported', name: 'Reported', state: 'BACKLOG' }])
+    const byStatus = await getTaskList({ projectId: project.id, status: 'BACKLOG:Reported' }, ctx(me))
+    expect(byStatus.rows.map(r => r.id)).toEqual([bug.id])
   })
 
   it('shows only archived tasks with Archived', async () => {
@@ -130,21 +131,21 @@ describe('a project’s Tasks @SC-513', () => {
 })
 
 describe('Your tasks @SC-517', () => {
-  it('holds the tasks whose For is the reader, in every project they may see, by due date, epics aside', async () => {
+  it('holds the tasks whose For is the reader, in every project they may see, by due date, an epic like any other', async () => {
     const { me, sam, project } = await projectWithMember()
     const other = await createProject()
     await prisma.projectMember.create({ data: { projectId: other.id, userId: me.id } })
     const later = await makeTask(project.id, { onBehalfOfUserId: me.id, planFinish: new Date('2026-11-20') })
     const sooner = await makeTask(other.id, { onBehalfOfUserId: me.id, planFinish: new Date('2026-11-10') })
     const undated = await makeTask(project.id, { onBehalfOfUserId: me.id })
-    await makeTask(project.id, { onBehalfOfUserId: me.id, epic: true })
+    const epic = await makeTask(project.id, { onBehalfOfUserId: me.id, epic: true })
     await makeTask(project.id, { onBehalfOfUserId: sam.id })
     const privateOne = await createProject({ accessLevel: 'PRIVATE' })
     await makeTask(privateOne.id, { onBehalfOfUserId: me.id })
 
     const page = await getMyTaskList({ today: TODAY }, ctx(me))
-    expect(page.rows.map(r => r.id)).toEqual([sooner.id, later.id, undated.id])
-    expect(page.counts.all).toBe(3)
+    expect(page.rows.map(r => r.id)).toEqual([sooner.id, later.id, undated.id, epic.id])
+    expect(page.counts.all).toBe(4)
     expect(page.options.projects.map(p => p.id).sort()).toEqual([project.id, other.id].sort())
 
     const inOne = await getMyTaskList({ projectId: other.id }, ctx(me))

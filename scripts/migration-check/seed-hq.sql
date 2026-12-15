@@ -1,7 +1,7 @@
 -- The rows the migration check puts in HQ's database at the schema it starts from, before the newer migrations run:
 -- an organisation, a person, a project with a task, a conversation with a message, and a stored provider; and what the
 -- planning migrations change: an archived epic with a task in it, milestones on one day and on two, types already
--- named Initiative, and each kind of comment. Every id
+-- named Initiative, each kind of comment, a board filtered by an epic, and an edit that set one, and an epic with a start time or a run in line. Every id
 -- starts with migration-check-, which check.sql looks for afterwards. Written against the schema of the release the
 -- check starts from; a column that release requires and this leaves out fails the seed, and is added here.
 INSERT INTO "Org" ("id", "name", "updatedAt") VALUES ('migration-check-org', 'Migration check organisation', now());
@@ -43,3 +43,13 @@ INSERT INTO "TaskComment" ("id", "taskId", "authorType", "userId", "content", "s
   ('migration-check-comment-clash', 'migration-check-task', 'USER', 'migration-check-person', E'I tried to merge the branch a into main, and nothing was merged: these files changed on main too.\nsecret.ts', false),
   ('migration-check-comment-merged', 'migration-check-task', 'USER', 'migration-check-person', 'The branch a was merged into main as v2 and closed.', false),
   ('migration-check-comment-behalf', 'migration-check-task', 'USER', 'migration-check-person', 'This task is now done on behalf of Avery Chen.', false);
+INSERT INTO "Task" ("id", "title", "projectId", "number", "typeId", "runState", "executionState", "runStartedBy", "scheduleAt", "scheduleNextDueAt", "onBehalfOfUserId", "updatedAt") VALUES
+  ('migration-check-epic-due', 'An epic with a start time', 'migration-check-project', 8, 'migration-check-type-epic', 'RUN_NONE', 'NOT_STARTED', NULL, '2030-01-01 09:00', '2030-01-01 09:00', 'migration-check-person', now()),
+  ('migration-check-epic-line', 'An epic left in line', 'migration-check-project', 9, 'migration-check-type-epic', 'RUN_QUEUED', 'WAITING', 'person', NULL, NULL, 'migration-check-person', now()),
+  ('migration-check-task-due', 'A task with a start time', 'migration-check-project', 10, 'migration-check-type-task', 'RUN_QUEUED', 'WAITING', 'person', '2030-01-01 09:00', '2030-01-01 09:00', 'migration-check-person', now());
+INSERT INTO "Board" ("id", "name", "projectId", "view", "filter", "updatedAt") VALUES
+  ('migration-check-board-epic', 'Filtered by an epic', 'migration-check-project', 'STATE', '{"sprint": {"current": true}, "epicId": "migration-check-epic"}', now()),
+  ('migration-check-board-none', 'Filtered by nothing', 'migration-check-project', 'STATE', '{}', now());
+INSERT INTO "TaskActivity" ("id", "taskId", "kind", "userId", "detail") VALUES
+  ('migration-check-activity-epic', 'migration-check-in-epic', 'EDITED', 'migration-check-person', '{"fields": ["planStart", "epicId", "milestoneId"]}'),
+  ('migration-check-activity-other', 'migration-check-in-epic', 'EDITED', 'migration-check-person', '{"fields": ["title"]}');

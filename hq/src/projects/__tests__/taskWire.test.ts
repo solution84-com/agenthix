@@ -1,10 +1,15 @@
 import { describe, it, expect } from 'vitest'
 import type { Board } from 'wasp/entities'
-import { withStatedClientVersion } from '../../server/clientScope'
-import { labelsOf, projectTaskListItem, taskCommentView, taskFields, type TaskWithKind } from '../taskWire'
+import { labelsOf, taskCommentView, taskFields, type TaskWithKind } from '../taskWire'
 import { boardFields } from '../projectWire'
+import type { TaskPointer } from '@agenthix/core'
+import type { ShownPointers } from '../planning/shownPointers'
 
 const at = new Date('2026-10-21T09:00:00Z')
+
+/** Nothing to point to. */
+const NONE: ShownPointers = { parents: new Map(), milestones: new Map() }
+const under = (id: string, parent: TaskPointer): ShownPointers => ({ ...NONE, parents: new Map([[id, parent]]) })
 
 function taskRow(over: Partial<TaskWithKind> = {}): TaskWithKind {
   return {
@@ -24,7 +29,7 @@ function taskRow(over: Partial<TaskWithKind> = {}): TaskWithKind {
 describe('a task as the client protocol declares it @SC-1142', () => {
   it('carries the declared fields and leaves applicationData, and anything a row gains, in hq', () => {
     const row = { ...taskRow(), assignedAgent: { id: 'a1', name: 'Kernel', handle: 'kernel' }, addedLater: 1 }
-    const wire = taskFields(row, true)
+    const wire = taskFields(row, true, NONE)
     expect(wire).not.toHaveProperty('applicationData')
     expect(wire).not.toHaveProperty('assignedAgent')
     expect(wire).not.toHaveProperty('addedLater')
@@ -32,7 +37,7 @@ describe('a task as the client protocol declares it @SC-1142', () => {
   })
 
   it("carries its latest run's result when the row was read with it", () => {
-    expect(taskFields({ ...taskRow(), result: 'Two links fixed' }, true).result).toBe('Two links fixed')
+    expect(taskFields({ ...taskRow(), result: 'Two links fixed' }, true, NONE).result).toBe('Two links fixed')
   })
 
   it('reads labels stored as anything but a list of words as none, and drops what is not a word', () => {
@@ -41,16 +46,30 @@ describe('a task as the client protocol declares it @SC-1142', () => {
     expect(labelsOf(null)).toEqual([])
   })
 
-  it('sends an Initiative to an app before 1.12 as a type of the project\'s own, and to one after as it is', () => {
-    const type = { id: 'i', name: 'Initiative', icon: 'task', kind: 'INITIATIVE' as const }
-    const sent = () => projectTaskListItem({ ...taskRow(), type, assignedAgent: null, runWait: null }, true).type?.kind
-    expect(withStatedClientVersion('1.11', sent)).toBe('CUSTOM')
-    expect(withStatedClientVersion('1.12', sent)).toBe('INITIATIVE')
-    expect(sent()).toBe('INITIATIVE')
+  it('names its parent as the reader is shown it, and never by the id alone', () => {
+    const [seen, unseen] = [{ name: 'Pay in three', date: null, id: 'p1', key: 'GROW-12' }, { name: 'Pay in three', date: null }]
+    expect(taskFields(taskRow({ parentId: 'p1' }), true, under('p1', seen)).parent).toEqual(seen)
+    const wire = taskFields(taskRow({ parentId: 'p1' }), true, under('p1', unseen))
+    expect(wire.parent).toStrictEqual(unseen)
+    expect(JSON.stringify(wire)).not.toMatch(/parentId|"p1","key/)
+    expect(taskFields(taskRow(), true, NONE).parent).toBeNull()
   })
 
-  it('sends a parent that is an epic of the project under its earlier name', () => {
-    expect(taskFields(taskRow({ parentId: 'e1' }), true).epicId).toBe('e1')
+  it("names its milestone as the reader is shown it, and never by the row's id", () => {
+    const row = taskRow({ milestoneId: 'm1' })
+    const unseen = { name: 'Opening day', date: null, releasedAt: null }
+    const shown = (milestoneId: string | null): ShownPointers => ({ ...NONE, milestones: new Map([['t1', { milestone: unseen, milestoneId }]]) })
+    for (const seesWork of [true, false]) {
+      expect(taskFields(row, seesWork, shown(null))).toMatchObject({ milestone: unseen, milestoneId: null })
+      expect(taskFields(row, seesWork, shown('m1')).milestoneId).toBe('m1')
+      expect(taskFields(row, seesWork, NONE)).toMatchObject({ milestone: null, milestoneId: null })
+    }
+  })
+
+  it("says nothing of its runs to someone who doesn't see the work, whatever the row has", () => {
+    const ran = taskRow({ runState: 'RUN_ACTIVE', executionState: 'RUNNING', modelChoice: 'fast', runId: 'r1' })
+    expect(taskFields(ran, false, NONE)).toMatchObject({ runState: null, executionState: null, modelChoice: null, runId: null })
+    expect(taskFields(ran, true, NONE)).toMatchObject({ runState: 'RUN_ACTIVE', executionState: 'RUNNING' })
   })
 
   it('gives a comment its agent as a reference only', () => {
@@ -69,25 +88,25 @@ describe('a task as the client protocol declares it @SC-1142', () => {
   })
 
   it("carries the task model's fields: its type, column and rank once it has them, its state and execution state", () => {
-    const bare = taskFields(taskRow(), true)
+    const bare = taskFields(taskRow(), true, NONE)
     expect(bare).toMatchObject({ state: 'BACKLOG', executionState: 'NOT_STARTED' })
     expect(bare).not.toHaveProperty('typeId')
     expect(bare).not.toHaveProperty('columnId')
     expect(bare).not.toHaveProperty('rank')
-    expect(taskFields(taskRow({ typeId: 'ty', columnId: 'co', rank: 'i', state: 'TODO', executionState: 'WAITING' }), true))
+    expect(taskFields(taskRow({ typeId: 'ty', columnId: 'co', rank: 'i', state: 'TODO', executionState: 'WAITING' }), true, NONE))
       .toMatchObject({ typeId: 'ty', columnId: 'co', rank: 'i', state: 'TODO', executionState: 'WAITING' })
   })
 
   it("carries the task's model choice", () => {
-    expect(taskFields(taskRow({ modelChoice: 'fast' }), true).modelChoice).toBe('fast')
-    expect(taskFields(taskRow(), true).modelChoice).toBeNull()
+    expect(taskFields(taskRow({ modelChoice: 'fast' }), true, NONE).modelChoice).toBe('fast')
+    expect(taskFields(taskRow(), true, NONE).modelChoice).toBeNull()
   })
 })
 
 describe("a task on no board and a board as a saved view, as a client is given them @SC-1142", () => {
   it('names no board on a task', () => {
-    expect(taskFields(taskRow(), true)).not.toHaveProperty('boardId')
-    expect(taskFields(taskRow(), true)).not.toHaveProperty('column')
+    expect(taskFields(taskRow(), true, NONE)).not.toHaveProperty('boardId')
+    expect(taskFields(taskRow(), true, NONE)).not.toHaveProperty('column')
   })
 
   it('says what a saved board shows', () => {

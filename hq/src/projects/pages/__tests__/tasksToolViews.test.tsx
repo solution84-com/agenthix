@@ -52,7 +52,7 @@ const row = (over: Partial<TaskListRowData> = {}): TaskListRowData => {
     id: `t${n}`, key: `WEB-${n}`, number: n, title: `Task ${n}`, priority: 'MEDIUM', state: 'TODO', executionState: 'NOT_STARTED',
     type: { name: 'Task', icon: 'task', kind: 'TASK' }, column: { id: 'c1', name: 'To do' },
     project: { id: 'p1', key: 'WEB', name: 'Web' }, agent: { id: 'a1', name: 'Frontend dev', handle: 'fd' }, runDetail: null,
-    epic: null, sprint: null, due: null, late: false, fields: {},
+    parent: null, sprint: null, due: null, late: false, fields: {},
     updatedAt: '2026-10-07T11:00:00Z', createdAt: '2026-10-05T09:00:00Z', progress: null, ...over,
   }
 }
@@ -191,7 +191,7 @@ describe('the scorecards (T1) @SC-513', () => {
 
 describe('the header: search, filter chips, Fields and sort (T3) @SC-513 @SC-517', () => {
   const options = {
-    types: [{ id: 'Bug', name: 'Bug' }, { id: 'Task', name: 'Task' }], columns: [], epics: [], sprints: [],
+    types: [{ id: 'Bug', name: 'Bug' }, { id: 'Task', name: 'Task' }], statuses: [], parents: [], sprints: [],
     agents: [{ id: 'a1', name: 'Frontend dev' }], projects: [], fields: [{ id: 'f1', name: 'Launch stage', options: [{ id: 'o1', name: 'Copy' }] }],
   }
   function header(over: Partial<React.ComponentProps<typeof TasksToolHeader>> = {}) {
@@ -213,7 +213,7 @@ describe('the header: search, filter chips, Fields and sort (T3) @SC-513 @SC-517
     const props = header()
     fireEvent.click(screen.getByRole('button', { name: 'Filter' }))
     expect(screen.getAllByRole('menuitem').map(m => m.textContent)).toEqual([
-      'Type', 'Status', 'Task state', 'Epic', 'Sprint', 'Agent', 'Priority', 'Launch stage', 'Archived',
+      'Type', 'Status', 'Parent', 'Sprint', 'Agent', 'Priority', 'Launch stage', 'Archived',
     ])
     fireEvent.click(screen.getByRole('menuitem', { name: 'Launch stage' }))
     fireEvent.click(screen.getByRole('menuitem', { name: 'Copy' }))
@@ -245,7 +245,7 @@ describe('the header: search, filter chips, Fields and sort (T3) @SC-513 @SC-517
   it('offers Your tasks Project first, and no Rank', () => {
     header({ kind: 'mine', sort: 'due' })
     fireEvent.click(screen.getByRole('button', { name: 'Filter' }))
-    expect(screen.getAllByRole('menuitem').map(m => m.textContent)).toEqual(['Project', 'Type', 'Status', 'Epic', 'Sprint', 'Agent', 'Priority'])
+    expect(screen.getAllByRole('menuitem').map(m => m.textContent)).toEqual(['Project', 'Type', 'Status', 'Parent', 'Sprint', 'Agent', 'Priority'])
     fireEvent.keyDown(document, { key: 'Escape' })
     fireEvent.click(screen.getByRole('button', { name: /Sort: Due date/ }))
     expect(screen.queryByRole('menuitemradio', { name: /Rank/ })).toBeNull()
