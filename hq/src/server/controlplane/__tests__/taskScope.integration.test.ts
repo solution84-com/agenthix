@@ -172,10 +172,10 @@ describe("archive_task / delete_task refuse a run on behalf of the project's Vie
     ['archive_task', () => taskOps.archiveTaskOp(chatCtx(w.member.id), { taskId: w.task.id })],
     ['delete_task', () => taskOps.deleteTaskOp(chatCtx(w.member.id), { taskId: w.task.id })],
     ['archive_task, from the task\'s own run', () => taskOps.archiveTaskOp(own(), { taskId: w.task.id })],
-  ])('refuses %s for a Viewer of the project, saying so, and changes nothing', async (_name, call) => {
+  ])('refuses %s for a Viewer of the project, saying why, and changes nothing', async (_name, call) => {
     await setProjectRole(w.project.id, w.member.id, 'VIEWER')
     const err = await expectForbidden(call())
-    expect(err.message).toContain('Viewer')
+    expect(err.message).toMatch(/may only see\. Nothing was changed|requires membership of this project/)
     expect(await taskRow()).toMatchObject({ archived: false })
   })
 
@@ -218,7 +218,7 @@ describe("a person's connection (adr-0090) — its person, never an agent", () =
     })
     await expect(taskOps.getTaskDetailsOp(admin(), { taskId: openTask.id })).resolves.toMatchObject({
       comments: [
-        { author: w.member.id.slice(0, 8), authorType: 'USER', at: '2026-10-07T09:00:00.000Z', text: 'Use the staging bucket.' },
+        { author: `${w.member.id.slice(0, 8)} (not in this project)`, authorType: 'USER', at: '2026-10-07T09:00:00.000Z', text: 'Use the staging bucket.' },
         { author: '@agent-1', authorType: 'AGENT', at: '2026-10-07T09:02:00.000Z', text: 'Done step 1.' },
       ],
     })
@@ -230,9 +230,10 @@ describe("a person's connection (adr-0090) — its person, never an agent", () =
     expect(taskRunnerFake.startedTasks).toEqual([expect.objectContaining({ taskId: openTask.id, startedBy: 'person', personId: w.outsider.id })])
   })
 
-  it("get_task_details is refused in an open project its person has not joined — an org admin's included", async () => {
+  it("in an open project its person is not in, get_task_details gives the task and none of its work — an org admin's included", async () => {
     await prisma.projectMember.deleteMany({ where: { projectId: foreign.id, userId: w.outsider.id } })
-    await expectForbidden(taskOps.getTaskDetailsOp(admin(), { taskId: openTask.id }))
+    await expect(taskOps.getTaskDetailsOp(admin(), { taskId: openTask.id })).resolves.toMatchObject({ taskId: openTask.id, executionState: null, runStateReason: null })
+    await expectForbidden(taskOps.runTaskOp(admin(), { taskId: openTask.id }))
   })
 
   it("get_task_details is refused in a private project its person is not on — an org admin's included", async () => {

@@ -5,7 +5,7 @@
  */
 import { HttpError, prisma } from 'wasp/server'
 import type { ModelChoices, ResolveRequest } from '@agenthix/core'
-import { isOrgAdmin, isProjectVisibleTo } from '../projects/membership'
+import { isOrgAdmin, isProjectMember } from '../projects/membership'
 import { requireMayEditList, listView, orgId, parseRef, reachableByOrg } from './modelLists'
 import { offeredFor } from './offered'
 import { allowedLine } from './projectModels'
@@ -75,11 +75,11 @@ export const getModelList = async (args: unknown, context: Ctx): Promise<{ list:
   return { list: await listView(ref, reachable), reachable, orgName: await orgName() }
 }
 
-/** What is allowed in a project, in a line, for anyone who works in it or reads it (the list itself is its admins'). */
+/** What is allowed in a project, in a line, for whoever may read its work (the list itself is its admins'). */
 export const getProjectModelsLine = async (args: { projectId: string }, context: Ctx): Promise<string> => {
   if (!context.user) throw new HttpError(401)
   if (!args?.projectId) throw new HttpError(400, 'Which project?')
-  if (!(await isProjectVisibleTo(args.projectId, context.user.id))) throw new HttpError(404, 'Project not found')
+  if (!(await isProjectMember(args.projectId, context.user.id))) throw new HttpError(404, 'Project not found')
   const reachable = await reachableByOrg()
   const view = await listView({ owner: 'project', ownerId: args.projectId }, reachable)
   return allowedLine(view, reachable, await orgName())

@@ -7,7 +7,7 @@ import { prisma } from 'wasp/server'
 import type { Prisma } from '@prisma/client'
 import type { ConversationMessageView } from '../../shared/conversations/protocol'
 import { appendMessageIn } from '../store/messages'
-import { projectStanding } from '../../projects/membership'
+import { projectReaders, projectStanding } from '../../projects/membership'
 
 export const HQ_RESTARTED_VOICE = 'Voice ended because HQ restarted.'
 
@@ -34,14 +34,8 @@ export async function severalPeopleIn(db: PeopleDb, conversationId: string): Pro
 
 /** The people who may read a project (`projectStanding` is not 'none'), counted up to `upTo`. */
 async function projectReadersUpTo(db: PeopleDb, projectId: string, upTo: number): Promise<number> {
-  const project = await db.project.findUnique({ where: { id: projectId }, select: { personalOwnerId: true } })
-  if (!project) return 0
-  // A personal project is its owner's alone, whatever its member rows say (projectStanding).
-  const candidates = project.personalOwnerId
-    ? [project.personalOwnerId]
-    : (await db.projectMember.findMany({ where: { projectId }, select: { userId: true } })).map(m => m.userId)
   let readers = 0
-  for (const userId of candidates) {
+  for (const userId of await projectReaders(projectId, db)) {
     if ((await projectStanding(projectId, userId)) !== 'none' && ++readers >= upTo) break
   }
   return readers

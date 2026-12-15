@@ -12,7 +12,7 @@ import { prisma } from 'wasp/server'
 import type { Prisma } from '@prisma/client'
 import type { CapabilityEffectivePermissions } from '@agenthix/core'
 import { runPermissions, type OverrideBoundary } from '../../agents/overrides/agentOverrideService'
-import { isProjectVisibleTo, projectStanding, visibleProjectsFilter } from '../../projects/membership'
+import { isProjectVisibleTo, projectStanding, visibleProjectsFilter, worksInProjectsFilter } from '../../projects/membership'
 import { turnToolState } from '../../server/controlplane/turnCaller'
 import type { AdmitToBoundary, SharedBoundary } from '../contract'
 import { holdsPlace, placesOf, samePlace } from '../places'
@@ -27,11 +27,6 @@ export function personalBoundary(personId: string): SharedBoundary {
   return { key: PERSONAL_BOUNDARY_KEY, type: 'user', id: personId, name: PERSONAL_BOUNDARY_NAME }
 }
 
-/** The projects a person works in (a Member or Admin; never someone's personal project, nor a closed one). */
-function worksIn(personId: string) {
-  return { personalOwnerId: null, closedAt: null, members: { some: { userId: personId, role: { in: ['ADMIN' as const, 'MEMBER' as const] } } } }
-}
-
 const asProject = (p: { id: string; key: string; name: string }): SharedBoundary => ({ key: p.key, type: 'project', id: p.id, name: p.name })
 
 /**
@@ -40,7 +35,7 @@ const asProject = (p: { id: string; key: string; name: string }): SharedBoundary
  */
 export async function sharedBoundaries(personId: string, agentId: string): Promise<SharedBoundary[]> {
   const projects = await prisma.project.findMany({
-    where: { ...worksIn(personId), agents: { some: { agentId } } },
+    where: { ...worksInProjectsFilter(personId), agents: { some: { agentId } } },
     select: { id: true, key: true, name: true },
     orderBy: { name: 'asc' },
   })
@@ -53,7 +48,7 @@ export async function sharedBoundaries(personId: string, agentId: string): Promi
  */
 export async function unassignedProjects(personId: string, agentId: string): Promise<SharedBoundary[]> {
   const projects = await prisma.project.findMany({
-    where: { ...worksIn(personId), agents: { none: { agentId } } },
+    where: { ...worksInProjectsFilter(personId), agents: { none: { agentId } } },
     select: { id: true, key: true, name: true },
     orderBy: { name: 'asc' },
   })
@@ -83,7 +78,7 @@ export async function placesNamed(personId: string, words: string): Promise<Shar
   if (!name) return []
   const named = await prisma.project.findMany({ where: seen({ name: { equals: name, mode: 'insensitive' } }), select, orderBy: { key: 'asc' } })
   if (named.length < 2) return named.map(asProject)
-  const theirs = await prisma.project.findMany({ where: { id: { in: named.map(p => p.id) }, ...worksIn(personId) }, select, orderBy: { key: 'asc' } })
+  const theirs = await prisma.project.findMany({ where: { id: { in: named.map(p => p.id) }, ...worksInProjectsFilter(personId) }, select, orderBy: { key: 'asc' } })
   return (theirs.length > 0 ? theirs : named).map(asProject)
 }
 

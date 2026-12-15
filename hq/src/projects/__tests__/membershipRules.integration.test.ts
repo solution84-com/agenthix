@@ -24,8 +24,9 @@ import {
 import {
   requireTaskAccess, requireBoardAccess, projectOfTask, requireTaskVisible, requireBoardVisible, requireProjectVisible, canSeeTask,
 } from '../resourceEntitlement'
+import { requireSeesBoard, requireSeesTask } from '../taskAccess'
 
-async function privateWith(memberRole: 'ADMIN' | 'MEMBER' | 'VIEWER' = 'MEMBER') {
+async function privateWith(memberRole: 'ADMIN' | 'MEMBER' | 'PLANNER' | 'VIEWER' = 'MEMBER') {
   const member = await createUser()
   const outsider = await createUserWithRole('ADMIN')
   const project = await createProject({ accessLevel: 'PRIVATE' })
@@ -219,12 +220,12 @@ describe('a read of something the caller may not see answers as a missing thing 
   })
 })
 
-describe('a project Viewer reads and works in nothing (adr-0102) @SC-625', () => {
-  it('a Viewer reads the project but may not work in it; a Member and an Admin may', async () => {
-    for (const [role, standing] of [['VIEWER', 'reads'], ['MEMBER', 'works'], ['ADMIN', 'works']] as const) {
+describe('a project Viewer or Planner has none of its work (adr-0102, adr-0231) @SC-625', () => {
+  it('a Viewer and a Planner read none of its work; a Member and an Admin do it', async () => {
+    for (const [role, standing] of [['VIEWER', 'none'], ['PLANNER', 'none'], ['MEMBER', 'works'], ['ADMIN', 'works']] as const) {
       const { member, project } = await privateWith(role)
       expect(await projectStanding(project.id, member.id)).toBe(standing)
-      expect(await isProjectMember(project.id, member.id)).toBe(true)
+      expect(await isProjectMember(project.id, member.id)).toBe(standing === 'works')
       expect(await mayWorkInProject(project.id, member.id)).toBe(standing === 'works')
     }
   })
@@ -245,7 +246,7 @@ describe('a project Viewer reads and works in nothing (adr-0102) @SC-625', () =>
   it('requireMayWorkInProject refuses a Viewer saying so, a non-member as before, and passes a Member', async () => {
     const { member: viewer, project, task, board } = await privateWith('VIEWER')
     await expect(requireMayWorkInProject(project.id, viewer.id, 'Changing this task')).rejects.toMatchObject({
-      statusCode: 403, message: expect.stringContaining('A Viewer reads this project and changes nothing'),
+      statusCode: 403, message: expect.stringContaining('needs the Member or Admin role in this project. A Viewer sees its tasks and a Planner plans them'),
     })
     await expect(requireTaskAccess(task.id, viewer.id, 'Changing this task')).rejects.toMatchObject({ statusCode: 403 })
     await expect(requireBoardAccess(board.id, viewer.id, 'Changing this board')).rejects.toMatchObject({ statusCode: 403 })
@@ -257,9 +258,11 @@ describe('a project Viewer reads and works in nothing (adr-0102) @SC-625', () =>
     await expect(requireMayWorkInProject(project.id, member.id, 'Changing this task')).resolves.toBeUndefined()
   })
 
-  it('a Viewer still reads its tasks and boards', async () => {
+  it('a Viewer sees its tasks and boards where they are asked for as tasks, and nowhere else', async () => {
     const { member: viewer, project, task, board } = await privateWith('VIEWER')
-    expect(await requireTaskVisible(task.id, viewer.id)).toBe(project.id)
-    expect(await requireBoardVisible(board.id, viewer.id)).toBe(project.id)
+    expect(await requireSeesTask(task.id, viewer.id)).toBe(project.id)
+    expect(await requireSeesBoard(board.id, viewer.id)).toBe(project.id)
+    await expect(requireTaskVisible(task.id, viewer.id)).rejects.toMatchObject({ statusCode: 404, message: 'Task not found' })
+    await expect(requireBoardVisible(board.id, viewer.id)).rejects.toMatchObject({ statusCode: 404, message: 'Board not found' })
   })
 })

@@ -74,7 +74,6 @@ export function CurrentSprintCard({ sprint, tasks, projectKey, mayChange, workro
   const navigate = useNavigate()
   const why = mayChange ? undefined : VIEWER_CANNOT_WORK
   const time = sprintTimeText(sprint)
-  const atWork = atWorkText(sprint.atWork)
   const shown = tasks ? (all ? tasks : tasks.slice(0, SHOWN)) : []
   const more = tasks ? tasks.length - shown.length : 0
   const board = <Link to={sprintBoardPath(projectKey, sprint.id)} className={`${LINK} text-small`}>See {sprint.title} on a board<ChevronRight size={14} aria-hidden /></Link>
@@ -97,10 +96,13 @@ export function CurrentSprintCard({ sprint, tasks, projectKey, mayChange, workro
         <Button variant="secondary" className="flex-1 justify-center" disabled={!mayChange} title={why} onClick={onFinish}>Finish sprint…</Button>
         <Button variant="secondary" className="flex-1 justify-center" onClick={() => navigate(sprintBoardPath(projectKey, sprint.id))}>On a board</Button>
       </div>
-      <p className="mt-2 text-small text-text-muted max-lg:mt-3">
-        {atWork ?? 'Nothing at work now'}{' · '}
-        <Link to={workroomHref} className={LINK}>Workroom<ChevronRight size={14} aria-hidden /></Link>
-      </p>
+      {/* Null to someone who doesn't see the work: nothing is said of it, and the Workroom isn't theirs. */}
+      {sprint.atWork && (
+        <p className="mt-2 text-small text-text-muted max-lg:mt-3">
+          {atWorkText(sprint.atWork) ?? 'Nothing at work now'}{' · '}
+          <Link to={workroomHref} className={LINK}>Workroom<ChevronRight size={14} aria-hidden /></Link>
+        </p>
+      )}
       {!tasks ? <p className="mt-3 text-small text-text-muted">Loading the sprint's tasks…</p> : tasks.length === 0 ? (
         <p className="mt-3 border-t border-border-subtle pt-3 text-small text-text-muted">
           Nothing is planned in it yet.{' '}

@@ -52,7 +52,7 @@ export async function ownPlace(conversation: PlacesConversation): Promise<Place 
   return isYourSpace(project) && project.personalOwnerId ? { type: 'user', id: project.personalOwnerId } : { type: 'project', id: project.id }
 }
 
-/** Whether the person may open the place: their own space, or a project they are a member of (a Viewer included). */
+/** Whether the person may open the place: their own space, or a project whose work they may read. */
 export async function mayOpenPlace(personId: string, place: Place): Promise<boolean> {
   if (place.type === 'user') {
     if (place.id !== personId) return false

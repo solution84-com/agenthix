@@ -50,7 +50,7 @@ describe('what can be planned', () => {
     await prisma.task.update({ where: { id: archived.id }, data: { archived: true } })
     const epic = await make('Launch pages', { typeId: builtIn.EPIC })
 
-    const read = await readSprintPlanning(p.id)
+    const read = await readSprintPlanning(p.id, true)
     expect(read.tasks.map(t => t.title)).toEqual(['Idea', 'Committed'])
     expect(read.tasks[0]).toMatchObject({ id: idea.id, state: 'BACKLOG' })
     expect(read.epics).toEqual([{ id: epic.id, key: `${p.key}-${epic.number}`, title: 'Launch pages' }])
@@ -70,7 +70,7 @@ describe('a sprint summary', () => {
     await prisma.task.update({ where: { id: a.id }, data: { assignedAgentId: writer.id } })
     await planIntoSprint(sprint.id, [a.id])
 
-    const read = await readProjectSprints(p.id, day('2026-11-05'))
+    const read = await readProjectSprints(p.id, true, day('2026-11-05'))
     expect(read.current?.load).toEqual([
       { agentId: writer.id, name: 'Writer', count: 1 },
       { agentId: designer.id, name: 'Designer', count: 0 },

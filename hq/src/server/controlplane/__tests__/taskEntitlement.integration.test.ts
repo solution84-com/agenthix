@@ -148,10 +148,11 @@ describe('the other caller kinds are unaffected', () => {
     await expect(taskOps.getTaskDetailsOp(runCtx(w.project.id), { taskId: w.task.id })).resolves.toMatchObject({ taskId: w.task.id })
   })
 
-  it('an open project is reachable by its members only, as it is in the browser (adr-0099)', async () => {
+  it('an open project shows its tasks to anyone, as it does in the browser, and its work to its members only (adr-0232)', async () => {
     await prisma.project.update({ where: { id: w.project.id }, data: { accessLevel: 'OPEN' } })
-    await expectForbidden(taskOps.getTaskDetailsOp(chatCtx(w.outsider.id), { taskId: w.task.id }))
-    await expect(taskOps.getTaskDetailsOp(chatCtx(w.member.id), { taskId: w.task.id })).resolves.toMatchObject({ taskId: w.task.id })
+    await expect(taskOps.getTaskDetailsOp(chatCtx(w.outsider.id), { taskId: w.task.id })).resolves.toMatchObject({ taskId: w.task.id, executionState: null })
+    await expectForbidden(taskOps.updateTaskOp(chatCtx(w.outsider.id), { taskId: w.task.id, title: 'x' }))
+    await expect(taskOps.getTaskDetailsOp(chatCtx(w.member.id), { taskId: w.task.id })).resolves.toMatchObject({ taskId: w.task.id, executionState: expect.any(String) })
   })
 })
 

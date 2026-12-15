@@ -6,9 +6,8 @@
  *
  * Two owner kinds exist (ADR-0061). A `user` owner names one person's files and
  * must be the caller. A `project` owner must exist and the caller must be
- * entitled to it — on its member list, whether it is open or private (adr-0099)
- * — and, for a `work` use, work in it: a project Viewer reads its files and
- * changes nothing (adr-0102).
+ * do its work, whether it is open or private: a Viewer or a Planner has none of
+ * its files (adr-0231). A `work` use is refused while it is closed.
  *
  * A workspace id must exist and belong to the stated owner: the capability read
  * treats an unknown workspace as having no tool cap, so an unvalidated id would

@@ -25,7 +25,7 @@ first change to access makes every existing check refuse a Viewer and a Planner,
 and tool as each of them. Only then is each place that shows tasks opened, by name. At no commit can a Planner reach the work,
 and `PLANNER` can't be given to anyone until that test passes.
 
-**A parent is the column that exists.** `epicId` becomes `parentId`, and the rules that held it to one type and one project go.
+**A parent is the column that exists.** `epicId` becomes `parentId` everywhere, what apps are sent included, and the rules that held it to one type and one project go.
 What was safe because it stayed in a project (task lists, boards, sprints, the timeline) reads a parent's name through
 one function that knows who is asking.
 
@@ -65,7 +65,7 @@ without it, so there is nothing to take out before the pull request.
 | | |
 |---|---|
 | **Depends on** | adr-0020, adr-0060, adr-0062, adr-0079, adr-0089, adr-0094, adr-0098, adr-0101, adr-0102, adr-0103, adr-0174, adr-0175, adr-0209, adr-0229, ADR-0230: all Accepted |
-| **Implements** | adr-0231 (a role opens the tasks or the work), adr-0232 (an open project shows its tasks, nobody joins), adr-0233 (one parent, any project, nothing opens through it), adr-0234 (a run never comments) |
+| **Implements** | adr-0231 (a role opens the tasks or the work), adr-0232 (an open project shows its tasks, nobody joins), adr-0233 (one parent, any project, nothing opens through it), adr-0234 (a run never comments), adr-0235 (a release may break until declared stable) |
 | **Revisits** | adr-0099, superseded by adr-0232. adr-0061 (a program groups projects) stands, untouched |
 
 ## Key decisions
@@ -101,25 +101,27 @@ without it, so there is nothing to take out before the pull request.
 **Starts when:** phase 1 is merged.
 **Execution plan:** none — 2.1 to 2.3 by hand, in that order, 2.1a before 2.2; then one lane
 
-- [ ] 2.1 AS1's test: every operation, route, room and tool, called as a Viewer and a Planner, against an empty list of what they may use
-- [ ] 2.1a A Viewer or Planner in a project's conversation is as anyone outside it, proven by tests; Join goes (A1a, A6a)
-- [ ] 2.2 Close: the shared checks answer `none` for both; every direct read of the member table moved to them, with its repository test (A1, A2)
-- [ ] 2.3 `taskStanding`, `seesTasks`, `taskProjectsFilter`, `requireMayPlan`; the role order for teams; everyone an open project reaches as a Viewer (A5, A6a)
-- [ ] 2.4 Open the tasks' reads, by name: projects, tasks, boards, sprints, the timeline, Activity, comments (A3, A7)
-- [ ] 2.5 The two shapes of a task, its Activity and its comments (A7)
-- [ ] 2.6 Open planning changes; what each field of a task needs; deleting (A4, A4a); a connection that plans may add a task
-- [ ] 2.7 The agent's tools and a person's connection: what each tool needs (A4, A13)
-- [ ] 2.8 The `plan:` room; what a changed role loses, for both roles and through teams; notifications and pins (A6, A8, A9)
-- [ ] 2.9 Holding a start after a rewording, with Review; a Planner's task becoming the member's who takes it up (A10)
-- [ ] 2.9a The demo: its visitors still read the work, and can't comment; its guide page (A6b)
-- [ ] 2.10 Comments and a task's text as a run reads them (A11, A12)
+- [x] 2.1 AS1's test: every operation, route, room and tool, called as a Viewer and a Planner, against an empty list of what they may use
+- [x] 2.1a A Viewer or Planner in a project's conversation is as anyone outside it, proven by tests; Join goes (A1a, A6a)
+- [x] 2.2 Close: the shared checks answer `none` for both; every direct read of the member table moved to them, with its repository test (A1, A2)
+- [x] 2.3 `taskStanding`, `seesTasks`, `taskProjectsFilter`, `requireMayPlan`; the role order for teams; everyone an open project reaches as a Viewer (A5, A6a)
+- [x] 2.4 Open the tasks' reads, by name: projects, tasks, boards, sprints, the timeline, Activity, comments (A3, A7)
+- [x] 2.5 The two shapes of a task, its Activity and its comments (A7)
+- [x] 2.6 Open planning changes; what each field of a task needs; deleting (A4, A4a); a connection that plans may add a task
+- [x] 2.7 The agent's tools and a person's connection: what each tool needs (A4, A13)
+- [x] 2.8 The `plan:` room; what a changed role loses, for both roles and through teams; notifications and pins (A6, A8, A9)
+- [x] 2.9 Holding a start after a rewording, with Review; a Planner's task becoming the member's who takes it up (A10)
+- [x] 2.9a The demo: its visitors still read the work, and can't comment; its guide page (A6b)
+- [x] 2.10 Comments and a task's text as a run reads them (A11, A12)
+- [x] 2.11 An agent plans for a Viewer or a Planner in a conversation only they are in (A13, T20)
 
 ### Phase 3 — Planning on the server
 **Delivers:** every read and change of tasks.md and roadmap.md, tested; AS7, AS8 and AS9 pass.
 **Starts when:** 2.1 to 2.6 are merged.
 **Execution plan:** none — lanes (parents and figures; milestones and roadmap; comments)
 
-- [ ] 3.1 Setting and clearing a parent, with the lock; adding several; what shows across projects; `parent` filled in on the wire, and `epicId` only for an epic of the same project; taking off what is out of sight (RM10, A14 to A17)
+- [ ] 3.1 Setting and clearing a parent, with the lock; adding several; what shows across projects; taking off what is out of sight (RM10, A14 to A17)
+- [ ] 3.1a The client protocol at 2.0 (records.md section 4): `epicId` gone from it, the tools, the filters and saved boards, for `parent`; an agent's state null to who doesn't see the work; peers on different majors refused, and what was kept for 1.x taken out; `versioning.md` (adr-0235)
 - [ ] 3.2 `planning/progress.ts`: progress, At risk with its words, counts out of sight, "our part" (T6, RD5, RD12)
 - [ ] 3.3 Any type runs, is scheduled and is in a sprint; the epic rules go; a test that the upgrade starts nothing (RM15)
 - [ ] 3.4 Milestones on any task and from a parent; a milestone's page, release and reopen (RM2, RD10, RD11)
@@ -157,15 +159,20 @@ changed by which rule
 
 - [ ] 5.1 Concepts: tasks, subtasks (today: "there is no sub-task entity"), milestones, roles; the architecture of access
 - [ ] 5.2 User guide: planning across projects, the roadmap, subtasks, comments, the four roles and which to give
-- [ ] 5.3 What an administrator must know first: a Viewer no longer reads the work, what to do; an open project's tasks are seen by those it is open to, and nobody joins by themselves
+- [ ] 5.3 What an administrator must know first: a Viewer no longer reads the work, what to do; an open project's tasks are seen by those it is open to, and nobody joins by themselves; releases may break until the platform is declared stable, in the README too
 - [ ] 5.4 QA stories and scenarios, and their tags on the tests
 
 ## Deviations
 
 | Phase | What changed, and why |
 |---|---|
+| 2 | A Planner may not move or archive a task with a run waiting, since that would change the run; the refusal names the role it takes, not the run |
+| 2 | An address of a file already handed out works for up to five minutes after the role is lost, as it does today after someone is removed: it is signed, and no relay asks hq. Opening a file is refused at once (AS4) |
+| 2 | An agent plans for a Viewer or a Planner only in a conversation nobody else is in. In a shared one, adr-0206 marks the reply with the asker's own space, so nobody else could read it; sharing it needs that rule changed |
+| 2 | A task a Planner adds counts as words no member has read, until one takes it up |
 | 1 | An undated milestone can't be in the migration check's rows: before this migration every milestone has a date |
 | 1 | Comments hq wrote in a person's name stay closed for all three kinds of line, not only a branch's clash: access.md A7 keeps hq's own to who sees the work |
 | 1 | Two tasks made at once are both made. One used to be refused: the old isolation would have let a task and a milestone take one number |
 | 1 | Who does the work is tested as "Admin or Member", by name, wherever hq asked "not a Viewer", so `PLANNER` opens nothing before phase 2 opens it |
+| 3 | `epicId` is removed, not deprecated, an agent's state may be null, and the client protocol moves to 2.0 with nothing kept for 1.x: adr-0235, decided 2026-12-13. The mobile app needs a release beside this one |
 | 1 | Nothing is kept for an older app about milestones or joining: neither was ever in the client protocol |

@@ -42,11 +42,11 @@ const titles = async (projectId: string, who: { id: string }) =>
 
 describe("a project's routines in the order its people give them", () => {
   it('a new routine goes last, and a member moves one; everyone reads the same order', async () => {
-    const { project, ids, member, viewer } = await world()
+    const { project, ids, member, person } = await world()
     expect(await titles(project.id, member)).toEqual(['Links', 'Summary', 'Audit'])
     await reorderRoutines({ projectId: project.id, routineIds: [ids[2], ids[0], ids[1]] }, ctx(member))
     expect(await titles(project.id, member)).toEqual(['Audit', 'Links', 'Summary'])
-    expect(await titles(project.id, viewer)).toEqual(['Audit', 'Links', 'Summary'])
+    expect(await titles(project.id, person)).toEqual(['Audit', 'Links', 'Summary'])
   })
 
   it('a Viewer and someone outside the project move nothing', async () => {

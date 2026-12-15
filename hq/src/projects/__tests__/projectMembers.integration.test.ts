@@ -285,22 +285,21 @@ describe("ending someone's access @SC-595", () => {
   })
 })
 
-// adr-0099: anyone in the organisation joins an open project in one step.
+// adr-0232: nobody joins a project by themselves; its work comes only from being added.
 describe('joinProject and leaveProject @SC-591', () => {
-  it("never promotes a Viewer who asks to join again: joining keeps the role they have", async () => {
+  it("refuses a Viewer of it, who keeps the role they have", async () => {
     const { project } = await team('OPEN')
     const viewer = await createUser()
     await prisma.projectMember.create({ data: { projectId: project.id, userId: viewer.id, role: 'VIEWER' } })
-    await joinProject({ projectId: project.id }, as(viewer))
+    await expect(joinProject({ projectId: project.id }, as(viewer))).rejects.toMatchObject({ statusCode: 403 })
     expect(await roleOf(project.id, viewer.id)).toBe('VIEWER')
   })
 
-  it('joins an open project as a Member, once however often asked', async () => {
+  it('refuses anyone an open project is open to, saying who adds them, and writes nothing', async () => {
     const { project } = await team('OPEN')
     const newcomer = await createUser()
-    await joinProject({ projectId: project.id }, as(newcomer))
-    await joinProject({ projectId: project.id }, as(newcomer))
-    expect(await roleOf(project.id, newcomer.id)).toBe('MEMBER')
+    await expect(joinProject({ projectId: project.id }, as(newcomer))).rejects.toMatchObject({ statusCode: 403, message: expect.stringContaining('ask one of its admins to add you') })
+    expect(await roleOf(project.id, newcomer.id)).toBeNull()
   })
 
   it("answers a private project, or someone's own, as missing", async () => {

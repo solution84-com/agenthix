@@ -110,11 +110,11 @@ function WorkCounts({ p }: { p: ProjectOverviewViewProps }) {
     <div data-testid="work-counts">
       <div className="flex flex-wrap gap-x-6 gap-y-2">
         <Count n={preview.openTaskCount} label={preview.openTaskCount === 1 ? 'open task' : 'open tasks'} />
-        <Count n={preview.runningCount} label="running" />
+        {preview.runningCount !== null && <Count n={preview.runningCount} label="running" />}
         <Count n={preview.doneCount} label="done" />
         <Count n={preview.boardCount} label={preview.boardCount === 1 ? 'board' : 'boards'} />
       </div>
-      <p className="mt-2 text-small text-text-muted">{lastRun(preview, p.now)}</p>
+      {preview.runningCount !== null && <p className="mt-2 text-small text-text-muted">{lastRun(preview, p.now)}</p>}
       <div className="mt-4" aria-hidden>
         <div className="space-y-2 opacity-40">
           {[0, 1, 2].map(i => (

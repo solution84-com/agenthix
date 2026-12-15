@@ -8,9 +8,15 @@
  */
 import type { Prisma } from '@prisma/client'
 import { entitledProjectsFilter, visibleProjectsFilter } from '../projects/membership'
+import { addedToProjectsFilter } from '../projects/taskAccess'
 import { viewableSpaces } from '../spaces/spaceView'
 
 /** The projects whose work a panel may list for this viewer. */
 export function panelProjectFilter(viewerId: string): Prisma.ProjectWhereInput {
   return { AND: [entitledProjectsFilter(viewerId), visibleProjectsFilter(viewerId), { space: viewableSpaces(viewerId) }] }
+}
+
+/** The projects whose tasks a panel may list for this viewer: those they were added to, in any role. */
+export function panelTasksFilter(viewerId: string): Prisma.ProjectWhereInput {
+  return { AND: [addedToProjectsFilter(viewerId), visibleProjectsFilter(viewerId), { space: viewableSpaces(viewerId) }] }
 }

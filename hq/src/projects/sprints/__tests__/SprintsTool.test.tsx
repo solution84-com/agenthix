@@ -53,6 +53,14 @@ describe('Sprints', () => {
     expect(within(dialog).getByLabelText('The first begins')).toBeTruthy()
   })
 
+  it("says nothing of what is at work to someone who doesn't see the work", () => {
+    ops.series = { lengthDays: 14, current: summary('s4', 4, 'current', '2026-11-02', '2026-11-13', { atWork: null }), upcoming: [], past: [], mayPlanAhead: false }
+    show()
+    expect(screen.getByRole('heading', { name: 'Sprint 4' })).toBeTruthy()
+    expect(screen.queryByText(/at work now/i)).toBeNull()
+    expect(screen.queryByRole('link', { name: /Workroom/ })).toBeNull()
+  })
+
   it('shows the current sprint by task state, what is at work, its first tasks, the upcoming ones and the past link', () => {
     ops.series = {
       lengthDays: 14,

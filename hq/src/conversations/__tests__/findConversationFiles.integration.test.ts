@@ -46,7 +46,7 @@ describe("the @ picker's files @SC-1546", () => {
   it("searches a project conversation's place on its site, and answers each file's reference and folder", async () => {
     const site = await ensureExecutionSite()
     const shop = await createProject({ name: 'Shop', slug: 'shop' })
-    await joinProjectAs(shop.id, person.id, 'VIEWER')
+    await joinProjectAs(shop.id, person.id, 'MEMBER')
     const conversation = await createConversation({ openedById: person.id, agentId: agent.id, home: 'PROJECT', projectId: shop.id })
 
     const result = await findConversationFilesQuery({ conversationId: conversation.id, fragment: '  q3 ' }, ctx(person))

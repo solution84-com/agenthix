@@ -8,7 +8,7 @@ import type {
   MakeDefaultBillingProfile, RenameBillingProfile, ReportSpeechSession, SetOrganisationTimeZone, SetProjectBillingProfile,
 } from 'wasp/server/operations'
 import { prisma } from 'wasp/server'
-import { isOrgAdmin, isProjectVisibleTo } from '../projects/membership'
+import { isOrgAdmin, isProjectMember } from '../projects/membership'
 import { isTimeZone } from '../setup/organisation'
 import { parseMonth } from './months'
 import {
@@ -37,7 +37,7 @@ export const getBillingProfileChoices: GetBillingProfileChoices<void, BillingPro
 
 export const getProjectBilling: GetProjectBilling<{ projectId: string }, ProjectBilling & { mayChange: boolean }> = async (args, context) => {
   if (!context.user) throw new HttpError(401)
-  if (typeof args?.projectId !== 'string' || !(await isProjectVisibleTo(args.projectId, context.user.id))) throw new HttpError(404, 'Project not found')
+  if (typeof args?.projectId !== 'string' || !(await isProjectMember(args.projectId, context.user.id))) throw new HttpError(404, 'Project not found')
   return { ...(await readProjectBilling(args.projectId)), mayChange: await isOrgAdmin(context.user.id) }
 }
 

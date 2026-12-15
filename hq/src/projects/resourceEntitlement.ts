@@ -44,7 +44,7 @@ export async function projectOfBoard(boardId: string): Promise<string> {
 }
 
 /** The WRITE side: a change to a task or board needs the person to work in its
- *  project (adr-0102) — a Viewer reads it and is refused. */
+ *  project (adr-0102) — a Viewer or a Planner is refused. */
 export async function requireTaskAccess(taskId: string, userId: string, what: string): Promise<string> {
   const projectId = await projectOfTask(taskId)
   await requireMayWorkInProject(projectId, userId, what)

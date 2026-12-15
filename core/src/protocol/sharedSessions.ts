@@ -9,7 +9,7 @@
 
 /** One comment on a task, as a task run is given it. */
 export type TaskCommentForRun = {
-  /** A person's name, or an agent's `@handle`. */
+  /** A person's name with their role in the project, "Mia (Planner)", or an agent's `@handle`. */
   author: string
   /** ISO time it was written. */
   at: string

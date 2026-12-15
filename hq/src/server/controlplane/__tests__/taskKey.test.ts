@@ -7,7 +7,7 @@ vi.mock('wasp/server', () => ({ prisma }))
 vi.mock('../runPerson', () => ({ actingPerson: vi.fn() }))
 
 import { taskIdFor, withTaskId } from '../taskKey'
-import { entitledProjectsFilter } from '../../../projects/membership'
+import { taskProjectsFilter } from '../../../projects/taskAccess'
 
 beforeEach(() => {
   prisma.task.findUnique.mockReset().mockResolvedValue(null)
@@ -21,11 +21,11 @@ describe('taskIdFor', () => {
     expect(prisma.task.findFirst).not.toHaveBeenCalled()
   })
 
-  it('finds a task by its key in any case, only in a project whose work the person may read', async () => {
+  it('finds a task by its key in any case, only in a project whose tasks the person sees', async () => {
     prisma.task.findFirst.mockResolvedValue({ id: 't2' })
     expect(await taskIdFor('wal-2', 'u1')).toEqual({ taskId: 't2' })
     expect(prisma.task.findFirst).toHaveBeenCalledWith(expect.objectContaining({
-      where: { number: 2, project: { AND: [{ key: 'WAL' }, entitledProjectsFilter('u1')] } },
+      where: { number: 2, project: { AND: [{ key: 'WAL' }, taskProjectsFilter('u1')] } },
     }))
   })
 

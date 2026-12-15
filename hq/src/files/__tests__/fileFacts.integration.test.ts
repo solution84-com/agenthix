@@ -46,7 +46,7 @@ async function member(role: 'MEMBER' | 'VIEWER' = 'MEMBER') {
 describe("a chip's facts @SC-1515", () => {
   it('answers the facts for a member, asking the site and signing and recording nothing', async () => {
     const site = await ensureExecutionSite()
-    const { project, me } = await member('VIEWER')
+    const { project, me } = await member()
     const result = await getFileFactsQuery({ files: [placeFile(project.id), placeFile(project.id, 'src/main.py')] }, ctx(me))
     expect(result.answers).toEqual([
       { state: 'ready', facts: { name: 'plan.md', size: 120, version: '120:1793008800000', contentType: 'text/markdown', kind: 'markdown' } },
@@ -64,11 +64,12 @@ describe("a chip's facts @SC-1515", () => {
     expect((await getFileFactsQuery({ files: [placeFile(project.id)] }, ctx(me))).answers[0].state).toBe('ready')
   })
 
-  it('answers not-found to someone outside the project, without asking the site', async () => {
+  it('answers not-found to its Viewer and to someone outside the project, without asking the site', async () => {
     await ensureExecutionSite()
-    const { project } = await member()
-    const outsider = await createUser()
-    expect(await getFileFactsQuery({ files: [placeFile(project.id)] }, ctx(outsider))).toEqual({ answers: [{ state: 'not-found' }] })
+    const { project, me: viewer } = await member('VIEWER')
+    for (const who of [viewer, await createUser()]) {
+      expect(await getFileFactsQuery({ files: [placeFile(project.id)] }, ctx(who))).toEqual({ answers: [{ state: 'not-found' }] })
+    }
     expect(channel.request).not.toHaveBeenCalled()
   })
 

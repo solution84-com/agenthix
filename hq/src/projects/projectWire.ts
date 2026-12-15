@@ -8,15 +8,29 @@ import type {
   ProjectListItem, ProjectRole, ProjectSiteShown, ProjectTask,
 } from '@agenthix/core'
 import { parseBoardFilter } from '@agenthix/core'
-import { agentRef, taskFields, type TaskWithKind } from './taskWire'
-import { accessLevelForCaller, projectRoleForCaller } from '../server/clientScope'
+import { agentRef, RUNS_UNSEEN, taskFields, type TaskWithKind } from './taskWire'
+import { accessLevelForCaller, projectRoleForCaller, statedClientVersion } from '../server/clientScope'
+import { showsOnlyWork } from './boardCardService'
 
-export function projectFields(p: Project): ProjectFields {
+/**
+ * Beside a project in an answer to hq's own pages: whether the reader reads its work. False for a Viewer, a Planner and
+ * someone it is only open to, whose pages then ask for none of it. It is not part of the client protocol, so an app that
+ * states its version is not sent it.
+ */
+export type ReadsItsWork = { seesWork?: boolean }
+
+export function readsItsWork(seesWork: boolean): ReadsItsWork {
+  return statedClientVersion() === null ? { seesWork } : {}
+}
+
+/** `seesWork`: whether the reader may read its work. To anyone else, nothing of where and how its agents work (access.md A7). */
+export function projectFields(p: Project, seesWork: boolean): ProjectFields {
   return {
     id: p.id, name: p.name, slug: p.slug, key: p.key, description: p.description,
-    executionSiteId: p.executionSiteId, productId: p.productId, programId: p.programId,
-    defaultAgentId: p.defaultAgentId, accessLevel: accessLevelForCaller(p.accessLevel), runTimeLimitMinutes: p.runTimeLimitMinutes,
-    runTurnLimit: p.runTurnLimit, archiveFinishedAfterDays: p.archiveFinishedAfterDays,
+    executionSiteId: seesWork ? p.executionSiteId : null, productId: p.productId, programId: p.programId,
+    defaultAgentId: seesWork ? p.defaultAgentId : null, accessLevel: accessLevelForCaller(p.accessLevel),
+    runTimeLimitMinutes: seesWork ? p.runTimeLimitMinutes : null, runTurnLimit: seesWork ? p.runTurnLimit : null,
+    archiveFinishedAfterDays: seesWork ? p.archiveFinishedAfterDays : null,
     personalOwnerId: p.personalOwnerId, personalSpace: p.personalSpace, leadUserId: p.leadUserId, createdAt: p.createdAt, updatedAt: p.updatedAt,
     // Declared since client protocol 1.10, optional, so a client before it reads past them.
     startsOn: p.startsOn, finishesOn: p.finishesOn, closedAt: p.closedAt,
@@ -35,18 +49,18 @@ export function boardFields(b: Board): BoardFields {
 const groupRef = (g: ProjectGroupRef | null): ProjectGroupRef | null => (g ? { id: g.id, name: g.name, slug: g.slug } : null)
 
 type ListedProject = Project & {
-  boards: Array<{ id: string }>
+  boards: Array<Pick<Board, 'id' | 'view'>>
   tasks: Array<Pick<Task, 'id' | 'state' | 'runState' | 'executionState'>>
   product: ProjectGroupRef | null
   program: ProjectGroupRef | null
 }
 
-export function projectListItem(p: ListedProject, isMember: boolean, myRole: ProjectRole | null): ProjectListItem {
+export function projectListItem(p: ListedProject, isMember: boolean, myRole: ProjectRole | null, seesWork: boolean): ProjectListItem {
   return {
-    ...projectFields(p),
-    boards: p.boards.map(b => ({ id: b.id })),
+    ...projectFields(p, seesWork),
+    boards: p.boards.filter(b => seesWork || !showsOnlyWork({ kind: b.view })).map(b => ({ id: b.id })),
     tasks: p.tasks.map(t => ({
-      id: t.id, runState: t.runState, state: t.state, executionState: t.executionState,
+      id: t.id, state: t.state, ...(seesWork ? { runState: t.runState, executionState: t.executionState } : RUNS_UNSEEN),
     })),
     product: groupRef(p.product),
     program: groupRef(p.program),
@@ -81,19 +95,23 @@ function leadView(lead: ProjectLeadView | null): ProjectLeadView | null {
   }
 }
 
-/** `tasks` as the caller has them already, with a person's reason in place of a held task's stored one. */
+/**
+ * `tasks` as the caller has them already, with a person's reason in place of a held task's stored one. To someone who
+ * doesn't see its work (`seesWork`), its tasks are the plan's, and its site and any execution board are left out.
+ */
 export function projectDetail(
   p: OpenedProject,
   shown: { tasks: OpenedProject['tasks']; executionSite: ProjectSiteShown | null; lead: ProjectLeadView | null },
+  seesWork: boolean,
 ): ProjectDetail {
   return {
-    ...projectFields(p),
-    boards: p.boards.map(boardFields),
-    tasks: shown.tasks.map((t): ProjectTask => ({ ...taskFields(t), assignedAgent: agentRef(t.assignedAgent) })),
+    ...projectFields(p, seesWork),
+    boards: p.boards.filter(b => seesWork || !showsOnlyWork({ kind: b.view })).map(boardFields),
+    tasks: shown.tasks.map((t): ProjectTask => ({ ...taskFields(t, seesWork), assignedAgent: agentRef(t.assignedAgent) })),
     agents: p.agents.map(projectAgentLink),
     product: groupRef(p.product),
     program: groupRef(p.program),
-    executionSite: shown.executionSite
+    executionSite: seesWork && shown.executionSite
       ? { id: shown.executionSite.id, label: shown.executionSite.label, warning: shown.executionSite.warning }
       : null,
     lead: leadView(shown.lead),

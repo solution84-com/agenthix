@@ -1,10 +1,10 @@
 /**
  * A project's boards as the mobile app's client protocol reads them (`getProjectBoards`): answered from boards as
- * saved views (boardReads.ts). Reading needs the project visible (adr-0102).
+ * saved views (boardReads.ts). Reading is for who sees the project's tasks (taskAccess.ts).
  */
 import { HttpError } from 'wasp/server'
 import type { BoardSummary, ProjectBoardsArgs } from '@agenthix/core'
-import { requireProjectVisible } from './resourceEntitlement'
+import { requireTasksReader } from './taskAccess'
 import { readProjectBoards } from './boardReads'
 
 type Ctx = { user?: { id: string } | null }
@@ -16,6 +16,6 @@ function userOf(context: Ctx): { id: string } {
 
 export const getProjectBoards = async ({ projectId }: ProjectBoardsArgs, context: Ctx): Promise<BoardSummary[]> => {
   const user = userOf(context)
-  await requireProjectVisible(projectId, user.id)
-  return readProjectBoards(projectId)
+  const { seesWork } = await requireTasksReader(projectId, user.id)
+  return readProjectBoards(projectId, seesWork)
 }

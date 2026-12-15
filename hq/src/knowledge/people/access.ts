@@ -1,6 +1,6 @@
 /**
  * Who may read and change each level's knowledge in hq's screens (agent knowledge spec, part 4, *Who reaches what*):
- * a project's — read by its members, changed by those who may change its files (a Member or Admin; a Viewer reads);
+ * a project's — read by its members, changed by those who may change its files (a Member or Admin, while it is not closed);
  * a person's own — only themselves; the organisation's — read by every member, changed by organisation admins. A
  * project is checked by the one location access rule, as its files are.
  */

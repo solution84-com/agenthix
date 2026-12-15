@@ -28,6 +28,11 @@ describe('a task page by state', () => {
     expect(p).toMatchObject({ button: 'review', now: 'approval', words: { text: 'Needs your okay' } })
   })
 
+  it('held until a member reads what someone changed: Run, and the words say who', () => {
+    expect(page(task({ runState: 'RUN_BLOCKED', runStateReason: 'Waiting for you: Mia changed what it says' })))
+      .toMatchObject({ button: 'run', now: 'waiting', words: { kind: 'unread', text: 'Waiting for you: Mia changed what it says' } })
+  })
+
   it('to someone who may only read, an okay waits on a member, and Now still shows the request', () => {
     const p = page(task({ runState: 'RUN_BLOCKED', runStateReason: 'Awaiting tool approval' }), { pending: true, readOnly: true })
     expect(p.words.text).toBe('Waiting · needs a member’s okay')

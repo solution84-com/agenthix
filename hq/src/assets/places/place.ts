@@ -61,7 +61,7 @@ export async function placeOfSkill(db: Db, placeSkillId: unknown): Promise<{ ctx
   return { ctx: await contextOf(db, project), skill }
 }
 
-/** Reading a place's skills: its members, Viewers included, or the person for their own. */
+/** Reading a place's skills: who may read its project's work, or the person for their own. */
 export async function assertSees(userId: string, ctx: PlaceContext): Promise<void> {
   if (!(await isProjectMember(ctx.projectId, userId))) throw notFound()
 }

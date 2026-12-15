@@ -11,7 +11,7 @@
  */
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { ControlPlaneError } from '../server/controlplane/types'
-import { parsePlace, projectPlace, personPlace, unionPlaces, type PlaceValue } from './sourcePlaces'
+import { parsePlace, projectPlace, personPlace, tasksPlace, unionPlaces, type PlaceValue } from './sourcePlaces'
 import type { ToolCallOutcome } from './contract'
 
 const reading = new AsyncLocalStorage<Set<string>>()
@@ -63,6 +63,12 @@ export function collectingPlaces(): boolean {
 export function noteProjectRead(projectId: string): void {
   refuseOutside(projectPlace(projectId), 'That project')
   reading.getStore()?.add(projectPlace(projectId))
+}
+
+/** Notes a project's tasks the call reads, and nothing of its work; refused first when the call is cut and they are outside it. */
+export function noteTasksRead(projectId: string): void {
+  refuseOutside(tasksPlace(projectId), "That project's tasks")
+  reading.getStore()?.add(tasksPlace(projectId))
 }
 
 /** Notes a person's own space the call reads; refused first when the call is cut and the space is outside it. */

@@ -130,8 +130,8 @@ export async function spaceViews(
         accessLevel: p.personalOwnerId ? 'PRIVATE' : accessLevelForCaller(p.accessLevel),
         startsOn: p.startsOn, finishesOn: p.finishesOn, closedAt: p.closedAt,
         isMember,
-        // Listed and not in it means it is open to them: the filter lists nothing else to a non-member.
-        joinable: !isMember && p.personalOwnerId === null,
+        // Nobody joins a project by themselves (adr-0232). Kept for a page loaded before the upgrade.
+        joinable: false,
       }
     })
     const myRole = space.kind === 'TEAM' ? roleIn.get(space.id) ?? null : null

@@ -26,7 +26,12 @@ export async function placesAreAskedIn(conversationId: string): Promise<boolean>
 export const asConversationPlace = (value: string): Place | null => {
   const place = parsePlace(value)
   if (!place) return null
-  return place.kind === 'person' ? { type: 'user', id: place.id } : { type: 'project', id: place.id }
+  switch (place.kind) {
+    case 'person': return { type: 'user', id: place.id }
+    case 'project': return { type: 'project', id: place.id }
+    // No work runs in a project's tasks, and no knowledge is kept in them.
+    case 'tasks': return null
+  }
 }
 
 export const asPlaceValue = (place: Place): PlaceValue => (place.type === 'user' ? personPlace(place.id) : projectPlace(place.id))

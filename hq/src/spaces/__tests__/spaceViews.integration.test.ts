@@ -145,12 +145,12 @@ describe('the one view of a space (S16) @SR2 @SR1 @SC-2299 @SC-2300', () => {
     expect(await sections(f.people.olive)).toEqual(['overview', 'projects', 'people', 'settings'])
   })
 
-  it('a member\'s card says what it is: dates, access, closed, member, joinable in one step (S11, N13)', async () => {
+  it('a member\'s card says what it is: dates, access, closed, member, never joinable (S11, N13)', async () => {
     const f = await fernhill()
     await prisma.project.update({ where: { id: f.projects.launch.id }, data: { startsOn: new Date('2027-02-01'), finishesOn: new Date('2027-05-31') } })
     const view = await getSpace({ key: 'finance' }, as(f.people.mo))
     const card = (id: string) => view.projects.find(p => p.id === id)!
-    expect(card(f.projects.launch.id)).toMatchObject({ accessLevel: 'SPACE', isMember: false, joinable: true, closedAt: null })
+    expect(card(f.projects.launch.id)).toMatchObject({ accessLevel: 'SPACE', isMember: false, joinable: false, closedAt: null })
     expect(card(f.projects.launch.id).startsOn).toEqual(new Date('2027-02-01'))
     expect(card(f.projects.ops.id)).toMatchObject({ accessLevel: 'PRIVATE', isMember: true, joinable: false })
     expect(card(f.projects.closed.id).closedAt).toEqual(new Date('2026-11-30T10:00:00Z'))

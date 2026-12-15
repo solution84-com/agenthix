@@ -114,14 +114,16 @@ describe('starting a conversation @SC-940', () => {
       .toMatchObject({ home: 'PROJECT', projectId: project.id, agentId: developer.id })
   })
 
-  it("refuses a project's Viewer, and someone not on the project", async () => {
+  it("refuses a project's Viewer and someone not on the project as if it did not exist, and its member once it is closed", async () => {
     await kernel()
     const viewer = await createUserWithRole('MEMBER')
     const stranger = await createUserWithRole('MEMBER')
     const project = await createProject()
     await joinProjectAs(project.id, viewer.id, 'VIEWER')
-    await expect(start(viewer, { home: 'PROJECT', projectId: project.id })).rejects.toMatchObject({ statusCode: 403 })
-    await expect(start(stranger, { home: 'PROJECT', projectId: project.id })).rejects.toMatchObject({ statusCode: 404 })
+    for (const who of [viewer, stranger]) await expect(start(who, { home: 'PROJECT', projectId: project.id })).rejects.toMatchObject({ statusCode: 404 })
+    await joinProjectAs(project.id, stranger.id, 'MEMBER')
+    await prisma.project.update({ where: { id: project.id }, data: { closedAt: new Date() } })
+    await expect(start(stranger, { home: 'PROJECT', projectId: project.id })).rejects.toMatchObject({ statusCode: 403 })
   })
 
   it('refuses an empty message', async () => {

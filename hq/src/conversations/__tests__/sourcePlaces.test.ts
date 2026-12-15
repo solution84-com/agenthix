@@ -1,6 +1,8 @@
 /** The one helper that makes and reads a place's stored value (adr-0206; the unit's collaboration records). */
 import { describe, expect, it } from 'vitest'
-import { boundaryPlace, homePlace, parsePlace, personPlace, placeValue, placeValues, projectPlace, unionPlaces } from '../sourcePlaces'
+import { boundaryPlace, homePlace, parsePlace, personPlace, placeValue, placeValues, projectPlace, tasksPlace, unionPlaces } from '../sourcePlaces'
+import { seesRecord, showsInMain } from '../members/rule'
+import { asConversationPlace } from '../placesUsed'
 import { prunedLedger } from '../placeErasure'
 import { ledgerSources } from '../coordinator/contextPlaces'
 import type { LedgerEntry } from '../../shared/conversations/protocol'
@@ -18,8 +20,17 @@ describe('a place as a stored value @SC-2279', () => {
     expect(() => placeValue({ kind: 'project', id: '' })).toThrow()
   })
 
-  it('joins sets once each, in a stable order, dropping what is not a place', () => {
-    expect(unionPlaces(['project:b', 'person:u1'], null, ['project:b', 'org:org'], undefined, ['project:a'])).toEqual(['person:u1', 'project:a', 'project:b'])
+  it("is a project's tasks apart from its work", () => {
+    expect(tasksPlace('p1')).toBe('tasks:p1')
+    expect(parsePlace('tasks:p1')).toEqual({ kind: 'tasks', id: 'p1' })
+    expect(asConversationPlace('tasks:p1')).toBeNull()
+  })
+
+  it('joins sets once each, in a stable order, and keeps a mark it does not know, which hides the record from everyone', () => {
+    const marks = unionPlaces(['project:b', 'person:u1'], null, ['project:b', 'later:x'], undefined, ['project:a'])
+    expect(marks).toEqual(['later:x', 'person:u1', 'project:a', 'project:b'])
+    expect(seesRecord({ sourcePlaces: marks }, new Set(marks))).toBe(false)
+    expect(showsInMain(marks, new Map([['u1', new Set(marks)]]))).toBe(false)
   })
 })
 
@@ -40,7 +51,7 @@ describe('the places hq writes', () => {
   })
 
   it('names the places a deletion takes', () => {
-    expect(placeValues([{ type: 'user', id: 'u1' }, { type: 'project', id: 'p1' }])).toEqual(['person:u1', 'project:p1'])
+    expect(placeValues([{ type: 'user', id: 'u1' }, { type: 'project', id: 'p1' }])).toEqual(['person:u1', 'project:p1', 'tasks:p1'])
   })
 })
 

@@ -39,7 +39,7 @@ describe('the timeline asks the site for the range tasks runs only @SC-565', () 
       addRun(site.siteId, { id: `other-${i}`, taskId: 'someone-elses', startedAt: at, endedAt: at, createdAt: at })
     }
 
-    const { runs } = await readTimeline(project.id, range, now)
+    const { runs } = await readTimeline(project.id, range, true, now)
 
     expect(listRunsPage).toHaveBeenCalledWith(site.siteId, expect.objectContaining({ taskIds: [task.id] }))
     expect(runs).toMatchObject({ unavailable: null, truncated: false })
@@ -53,7 +53,7 @@ describe('the timeline asks the site for the range tasks runs only @SC-565', () 
       addRun(site.siteId, { id: `mine-${i}`, taskId: task.id, startedAt: at, endedAt: at, createdAt: at })
     }
 
-    const { runs } = await readTimeline(project.id, range, now)
+    const { runs } = await readTimeline(project.id, range, true, now)
 
     expect(runs.truncated).toBe(true)
     expect(runs.slices).toHaveLength(1000)

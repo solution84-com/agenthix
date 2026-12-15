@@ -1,6 +1,6 @@
 /**
  * Opening a live app (live preview spec section 4, *The app*): the relays' own entry (`relays/appEntry.ts`) with
- * hq's access check on the live preview. Anyone who may read the workspace sees its live previews, a Viewer included.
+ * hq's access check on the live preview. Anyone who may read the workspace sees its live previews; a Viewer doesn't.
  */
 import { liveAppEntryDeps, openLiveApp as openThroughRelay } from '../relays'
 import { reachLivePreview } from './personActions'

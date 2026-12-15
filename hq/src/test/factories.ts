@@ -70,8 +70,8 @@ export async function createUserWithRole(role: 'ADMIN' | 'MEMBER', data: Record<
   return user
 }
 
-/** Puts a person on a project's member list with a role there (adr-0102): a Viewer reads it and changes nothing. */
-export function joinProjectAs(projectId: string, userId: string, role: 'ADMIN' | 'MEMBER' | 'VIEWER' = 'MEMBER') {
+/** Puts a person on a project's member list with a role there (adr-0102): a Viewer sees its tasks, a Planner plans them too. */
+export function joinProjectAs(projectId: string, userId: string, role: 'ADMIN' | 'MEMBER' | 'PLANNER' | 'VIEWER' = 'MEMBER') {
   return prisma.projectMember.create({ data: { projectId, userId, role } })
 }
 

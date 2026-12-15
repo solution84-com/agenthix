@@ -13,6 +13,7 @@ import type { MoveProject } from 'wasp/server/operations'
 import { notificationsChanged } from '../server/personEvents'
 import { PROJECT_MOVED_TYPE } from '../notifications/notificationKinds'
 import { NOTHING_CHANGED } from './membership'
+import { leaveRoomsNoLongerAllowed } from '../server/roomAccess'
 import { requireMove, type MoveProjectArgs } from './moveProjectPreview'
 
 type Ctx = { user?: { id: string } | null }
@@ -47,5 +48,7 @@ export const moveProject: MoveProject<MoveProjectArgs, MoveProjectResult> = asyn
     return admins.map(a => a.userId)
   })
   if (told.length) notificationsChanged(told)
+  // Open to its space, it is now open to another one: the old one's people leave its tasks' rooms.
+  void leaveRoomsNoLongerAllowed()
   return { ok: true, key: project.key, from: { id: from.id, name: from.name }, to: { id: to.id, name: to.name } }
 }

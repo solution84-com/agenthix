@@ -1,8 +1,8 @@
 /**
- * adr-0102: whether someone may work in a project is their role there. A
- * project Viewer reads it and changes nothing — no task, board, plan, comment,
- * run, stop, clear or delete — whatever their organisation role; a Member and
- * an Admin of the project may do all of it. Against the real test DB. The
+ * adr-0102, adr-0231: what someone may change in a project is their role there.
+ * A project Viewer changes nothing but by a comment, whatever their organisation
+ * role; a Planner the plan (tasks, boards, milestones) and no run or agent; a
+ * Member and an Admin of the project may do all of it. Against the real test DB. The
  * project is open, so what varies below is the role in the project alone.
  */
 import { describe, it, expect, vi } from 'vitest'
@@ -31,7 +31,7 @@ import { saveBoardView } from '../boardViewOperations'
 import { createMilestone, updateTaskPlan } from '../planOperations'
 import * as taskRunnerFake from '../../test/fakes/TaskRunner'
 
-type ProjectRole = 'ADMIN' | 'MEMBER' | 'VIEWER'
+type ProjectRole = 'ADMIN' | 'MEMBER' | 'PLANNER' | 'VIEWER'
 
 /** An open project the caller is on with `role`, two saved boards, an assigned agent, and an idle task in To do. */
 async function openCast(role: ProjectRole, taskData: Record<string, unknown> = {}, orgRole: 'ADMIN' | 'MEMBER' = 'MEMBER') {
@@ -59,7 +59,6 @@ const writes: Case[] = [
   ['moveTaskToColumn into Done', async (c) => moveTaskToColumn({ taskId: c.task.id, columnId: await columnOfState(c.project.id, 'DONE') }, ctx(c.caller))],
   ['moveTaskToColumn into In progress', async (c) => moveTaskToColumn({ taskId: c.task.id, columnId: await columnOfState(c.project.id, 'IN_PROGRESS') }, ctx(c.caller))],
   ['moveTaskToColumn into Backlog', async (c) => moveTaskToColumn({ taskId: c.task.id, columnId: await columnOfState(c.project.id, 'BACKLOG') }, ctx(c.caller))],
-  ['addTaskComment', (c) => addTaskComment({ taskId: c.task.id, content: 'hello' }, ctx(c.caller))],
   ['saveBoardView', (c) => saveBoardView({ projectId: c.project.id, name: 'New', kind: 'STATE' }, ctx(c.caller))],
   ['createMilestone', (c) => createMilestone({ projectId: c.project.id, name: 'M', date: '2026-12-01' }, ctx(c.caller))],
   ['unarchiveTask', (c) => unarchiveTask({ taskId: c.task.id }, ctx(c.caller))],
@@ -80,12 +79,20 @@ async function castFor(role: ProjectRole, taskData: Record<string, unknown> | un
   return cast
 }
 
-describe.each(writes)('%s changes the project @SC-625', (_name, call, taskData) => {
+/** What a Planner does too; of the rest, choosing an agent and everything about a run is the work. */
+const PLAN: ReadonlySet<string> = new Set([
+  'createTask', 'updateTask on plain fields', 'updateTaskPlan', 'moveTaskToColumn into Done', 'moveTaskToColumn into In progress',
+  'moveTaskToColumn into Backlog', 'saveBoardView', 'createMilestone', 'unarchiveTask', 'archiveTask', 'deleteTask',
+])
+/** Asked first whether they plan, then whether the field is the plan's. */
+const CHOOSES_AN_AGENT: ReadonlySet<string> = new Set(['createTask with an assigned agent', 'updateTask assigning an agent'])
+
+describe.each(writes)('%s changes the project @SC-625', (name, call, taskData) => {
   it('refuses its Viewer with 403 saying so, and changes and starts nothing', async () => {
     const cast = await castFor('VIEWER', taskData)
     const before = await projectState()
     await expect(Promise.resolve(call(cast))).rejects.toMatchObject({
-      statusCode: 403, message: expect.stringContaining('A Viewer reads this project and changes nothing'),
+      statusCode: 403, message: expect.stringContaining(PLAN.has(name) || CHOOSES_AN_AGENT.has(name) ? 'needs the Planner, Member or Admin role in this project.' : 'needs the Member or Admin role in this project.'),
     })
     expect(await projectState()).toEqual(before)
     expect(taskRunnerFake.startedTasks).toEqual([])
@@ -96,9 +103,26 @@ describe.each(writes)('%s changes the project @SC-625', (_name, call, taskData) 
     await expect(Promise.resolve(call(cast))).rejects.toMatchObject({ statusCode: 403 })
   })
 
+  it(`${PLAN.has(name) ? 'lets its Planner through' : 'refuses its Planner with 403, and changes and starts nothing'}`, async () => {
+    const cast = await castFor('PLANNER', taskData)
+    if (PLAN.has(name)) return void await expect(Promise.resolve(call(cast))).resolves.not.toBeInstanceOf(Error)
+    const before = await projectState()
+    await expect(Promise.resolve(call(cast))).rejects.toMatchObject({ statusCode: 403, message: expect.stringContaining('needs the Member or Admin role in this project.') })
+    expect(await projectState()).toEqual(before)
+    expect(taskRunnerFake.startedTasks).toEqual([])
+  })
+
   it.each(['MEMBER', 'ADMIN'] as const)('lets its %s through', async (role) => {
     const cast = await castFor(role, taskData)
     await expect(Promise.resolve(call(cast))).resolves.not.toBeInstanceOf(Error)
+  })
+})
+
+describe('a comment is for whoever sees the task (tasks.md T17)', () => {
+  it.each(['VIEWER', 'PLANNER', 'MEMBER'] as const)('its %s writes one, open to all of them, and nothing else changes', async (role) => {
+    const cast = await openCast(role)
+    await expect(addTaskComment({ taskId: cast.task.id, content: 'hello' }, ctx(cast.caller))).resolves.toMatchObject({ open: true, userId: cast.caller.id })
+    expect(taskRunnerFake.startedTasks).toEqual([])
   })
 })
 

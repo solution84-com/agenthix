@@ -25,11 +25,12 @@ import { appendMessage, toMessageView } from '../store/messages'
 import { conversationEvents } from '../coordinator/events'
 import { openJson, sealJson } from '../sealing'
 import { projectPlace } from '../sourcePlaces'
-import { requireMayAssignAgents } from '../../projects/membership'
+import { projectAdmins, requireMayAssignAgents } from '../../projects/membership'
 import { addAgentToProject } from '../../projects/agentAssignment'
 import { notificationsChanged } from '../../server/personEvents'
 import { AGENT_JOIN_REQUEST_TYPE } from '../../notifications/notificationKinds'
 import { storedWayInOf } from './card'
+import { joinRequestSubject } from './joinRequest'
 
 type Ctx = { user?: { id: string } | null }
 
@@ -37,8 +38,6 @@ export const WAY_IN_NOT_FOUND = 'That card was not found. Nothing was changed.'
 export const REQUEST_NOT_FOUND = 'That request was not found. Nothing was changed.'
 
 type Card = { id: string; conversationId: string; channelId: string | null; body: Record<string, unknown>; wayIn: WayIn }
-
-const subjectOf = (cardId: string) => `agent-join:${cardId}`
 
 async function cardRow(where: { id: string; conversationId?: string }): Promise<(Card & { sourcePlaces: string[] }) | null> {
   const row = await prisma.conversationMessage.findFirst({
@@ -85,8 +84,8 @@ async function lineBeside(card: Card, text: string): Promise<void> {
 }
 
 async function handleRequests(cardId: string): Promise<void> {
-  const open = await prisma.notification.findMany({ where: { type: AGENT_JOIN_REQUEST_TYPE, subjectKey: subjectOf(cardId), status: { in: ['unread', 'read'] } }, select: { userId: true } })
-  await prisma.notification.updateMany({ where: { type: AGENT_JOIN_REQUEST_TYPE, subjectKey: subjectOf(cardId) }, data: { status: 'handled' } })
+  const open = await prisma.notification.findMany({ where: { type: AGENT_JOIN_REQUEST_TYPE, subjectKey: joinRequestSubject(cardId), status: { in: ['unread', 'read'] } }, select: { userId: true } })
+  await prisma.notification.updateMany({ where: { type: AGENT_JOIN_REQUEST_TYPE, subjectKey: joinRequestSubject(cardId) }, data: { status: 'handled' } })
   if (open.length > 0) notificationsChanged(open.map(n => n.userId))
 }
 
@@ -129,21 +128,19 @@ export const answerWayIn = async (args: AnswerWayInArgs, context: Ctx): Promise<
   if (args?.answer === 'ask') {
     if (w.askerId !== userId) throw new HttpError(403, 'Only the person who asked for this work asks an admin. Nothing was changed.')
     if (w.state !== 'offered') return { state: w.state }
-    const admins = await prisma.projectMember.findMany({
-      where: { projectId: w.projectId, role: 'ADMIN', user: { deactivatedAt: null } }, select: { userId: true },
-    })
+    const admins = await projectAdmins(w.projectId)
     if (admins.length === 0) throw new HttpError(409, `${w.projectName} has no admin to ask. An organisation admin can add ${w.agentName} there. Nothing was changed.`)
     // Fixed words, no conversation content: the admin may not be in the conversation. No person is named in the words
     // either: a notification is stored text, kept for its admin after the asker may have been erased (adr-0100). Who
     // asked is the actor's id, named when the notification is read, and blanked when the asker is erased.
     await prisma.notification.createMany({
-      data: admins.map(a => ({
-        userId: a.userId, type: AGENT_JOIN_REQUEST_TYPE, title: `Add ${w.agentName} to ${w.projectName}?`,
+      data: admins.map(adminId => ({
+        userId: adminId, type: AGENT_JOIN_REQUEST_TYPE, title: `Add ${w.agentName} to ${w.projectName}?`,
         body: `Someone in a conversation asked for ${w.agentName} to work in ${w.projectName}.`, actionLabel: `Add to ${w.projectName}`,
-        subjectKey: subjectOf(card.id), actorId: userId,
+        subjectKey: joinRequestSubject(card.id), actorId: userId,
       })),
     })
-    notificationsChanged(admins.map(a => a.userId))
+    notificationsChanged(admins)
     return { state: (await mark(card, { ...w, state: 'asked' })).state }
   }
   if (args?.answer === 'bring_in') {

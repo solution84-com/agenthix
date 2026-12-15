@@ -15,7 +15,7 @@
 import type { Prisma } from '@prisma/client'
 import type { AppendMessageInput } from '../contract'
 import type { ConversationMessageView } from '../../shared/conversations/protocol'
-import { parsePlace, unionPlaces, type PlaceValue } from '../sourcePlaces'
+import { parsePlace, unionPlaces, type Place, type PlaceValue } from '../sourcePlaces'
 import { ANSWERED_IN_PROJECT } from './answeredIn'
 
 type Tx = Prisma.TransactionClient
@@ -56,7 +56,7 @@ function answeringTurn(input: AppendMessageInput, placed: PlacedRecord): string 
  * the private answer's line carries the person's id, and the screen names them. Agents and projects are named.
  */
 async function lineBody(
-  tx: Tx, place: NonNullable<ReturnType<typeof parsePlace>>, agentId: string | null,
+  tx: Tx, place: Place & { kind: 'project' | 'person' }, agentId: string | null,
 ): Promise<{ text: string; answeredPrivatelyFor?: string; [ANSWERED_IN_PROJECT]?: string }> {
   const agent = agentId ? (await tx.agent.findUnique({ where: { id: agentId }, select: { name: true } }))?.name : null
   const who = agent ?? 'The agent'
@@ -77,8 +77,9 @@ export async function lineInPlaceIn(
   if (request === null) return null
   const channel = await tx.conversationChannel.findUniqueOrThrow({ where: { id: placed.channelId }, select: { place: true } })
   const place = parsePlace(channel.place)
-  if (!place) return null
-  const body = await lineBody(tx, place, input.agentId ?? conversationAgentId)
+  // No channel is a project's tasks' (routing.ts), so no line stands for an answer there.
+  if (!place || place.kind === 'tasks') return null
+  const body = await lineBody(tx, { kind: place.kind, id: place.id }, input.agentId ?? conversationAgentId)
   // hq's own words, with nothing of the answer in them: labelled as the request it stands beside, and no more.
   const { message } = await append(tx, { conversationId: input.conversationId, role: 'PLATFORM', kind: 'NOTICE', body, alsoFrom: request, onlyFrom: true })
   return message

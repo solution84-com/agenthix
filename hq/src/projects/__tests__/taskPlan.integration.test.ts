@@ -80,13 +80,13 @@ describe("a task's plan @SC-552", () => {
     expect(await row(t.id)).toMatchObject({ planStart: null, planFinish: new Date('2026-10-12T00:00:00Z') })
   })
 
-  it('is changed only by a member of the project', async () => {
+  it('is changed only by who plans the project; to anyone else the task is not there', async () => {
     const { task } = await world()
     const t = await task()
     const outsider = await createUserWithRole('ADMIN')
     const project = await prisma.project.findUniqueOrThrow({ where: { id: t.projectId } })
     await prisma.project.update({ where: { id: project.id }, data: { accessLevel: 'PRIVATE' } })
-    await expect(updateTaskPlan({ taskId: t.id, planStart: '2026-10-10' }, ctx(outsider))).rejects.toMatchObject({ statusCode: 403 })
+    await expect(updateTaskPlan({ taskId: t.id, planStart: '2026-10-10' }, ctx(outsider))).rejects.toMatchObject({ statusCode: 404 })
     expect((await row(t.id)).planStart).toBeNull()
   })
 })

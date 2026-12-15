@@ -97,7 +97,7 @@ describe('stopPlaceRuns in a project @SC-503', () => {
     const viewer = await createUserWithRole('ADMIN')
     const project = await createProject()
     await prisma.projectMember.create({ data: { projectId: project.id, userId: viewer.id, role: 'VIEWER' } })
-    await expect(stopPlaceRuns({ projectId: project.id }, as(viewer))).rejects.toMatchObject({ statusCode: 403 })
+    await expect(stopPlaceRuns({ projectId: project.id }, as(viewer))).rejects.toMatchObject({ statusCode: 404 })
   })
 
   it('refuses a caller who is not signed in', async () => {

@@ -10,7 +10,7 @@ author: leang
 
 Decisions that bind **this codebase** — hq, the Execution Site and what they share: agent runtime, workspace, tasks, connectors, and the rest of the product's own mechanism. Decisions that bind more than this codebase are recorded outside this repository.
 
-**Next number: `adr-0235`.** A number is claimed once and never reused, including by one later retired.
+**Next number: `adr-0236`.** A number is claimed once and never reused, including by one later retired.
 
 **Flat, and records never move.** A superseded record stays in the sequence — its state lives in the file, not in where it sits.
 
@@ -379,3 +379,4 @@ risk that later resolved. What changes a decision is another record.
 | [ADR-0232](adr-0232-an-open-project-shows-its-tasks-and-nobody-joins-by-themselves.md) | An Open Project Shows Its Tasks, and Nobody Joins by Themselves | Accepted |
 | [ADR-0233](adr-0233-a-task-has-one-parent-in-any-project-and-nothing-opens-through-it.md) | A Task Has One Parent, in Any Project, and Nothing Opens Through It | Accepted |
 | [ADR-0234](adr-0234-a-run-never-comments-a-person-shares-its-result.md) | A Run Never Comments; a Person Shares Its Result | Accepted |
+| [ADR-0235](adr-0235-until-it-is-declared-stable-a-release-may-break-and-the-previous-major-is-not-kept.md) | Until It Is Declared Stable, a Release May Break, and the Previous Major Is Not Kept | Accepted |

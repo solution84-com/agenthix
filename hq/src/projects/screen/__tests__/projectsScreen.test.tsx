@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/** The Projects page: projects only, pinned first then by latest activity, the ones you can join apart, one New project. */
+/** The Projects page: projects only, pinned first then by latest activity, the ones you are not in apart, one New project. */
 import React from 'react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, cleanup, within, waitFor } from '@testing-library/react'
@@ -108,17 +108,16 @@ describe('the order of the list', () => {
     expect(hrefs(screen.getByRole('region', { name: 'Projects' }))).toEqual(['/projects/MKT', '/projects/HR', '/projects/WEB'])
   })
 
-  it('puts the projects you are not in last, under Other projects you can join, each with Join @SC-590', async () => {
+  it('puts the projects you are not in last, under Other projects you can see, with no way to join one (adr-0232) @SC-590', () => {
     data.value.getProjects = [project('p9', 'QTR', 'Quarterly report', { isMember: false, myRole: null }), project('p1', 'WEB', 'Website Redesign')]
     data.value.getProjectCards = { cards: [line('p9', { isMember: false, needsYouCount: 3, openCount: 3 }), line('p1')] }
     open()
-    const group = screen.getByRole('region', { name: 'Other projects you can join · 1' })
+    const group = screen.getByRole('region', { name: 'Other projects you can see · 1' })
     expect(hrefs(group)).toEqual(['/projects/QTR'])
     // Not in it: what needs a person there is not "you".
     expect(within(group).getAllByTestId('project-state')[0].textContent).toBe('3 open')
     expect(hrefs(screen.getByRole('region', { name: 'Projects' }))).toEqual(['/projects/WEB'])
-    fireEvent.click(within(group).getAllByRole('button', { name: 'Join' })[0])
-    await waitFor(() => expect(join).toHaveBeenCalledWith({ projectId: 'p9' }))
+    expect(within(group).queryByRole('button', { name: 'Join' })).toBeNull()
     expect(screen.queryByText('Look →')).toBeNull()
   })
 })
@@ -213,14 +212,14 @@ describe('the Projects page by space (spaces screens N22) @SC-2302', () => {
     ]
   })
 
-  it('groups the cards: Your space first, then the spaces they work in, then where they may only join; closed folded', () => {
+  it('groups the cards: Your space first, then the spaces they work in, then where they are in none; closed folded', () => {
     open()
     const headings = screen.getAllByRole('heading', { level: 2 }).map(h => h.textContent)
     expect(headings).toEqual(['Your space', 'Shop', 'Finance'])
     expect(screen.getByRole('link', { name: 'Your space' }).getAttribute('href')).toBe('/space')
     expect(screen.getByRole('link', { name: 'Finance' }).getAttribute('href')).toBe('/spaces/finance')
     const finance = screen.getByRole('region', { name: 'Finance' })
-    expect(within(finance).getByText('You can join · 1')).toBeTruthy()
+    expect(within(finance).getByText('Others you can see · 1')).toBeTruthy()
     const shop = screen.getByRole('region', { name: 'Shop' })
     const fold = within(shop).getByText('Closed · 1').closest('details')!
     expect(fold.open).toBe(false)

@@ -17,6 +17,7 @@ import { checkedTaskModel } from '../../models-settings/taskModelChoice'
 import { loadTaskScoped } from './taskScoped'
 import { asControlPlane } from './asControlPlane'
 import { createTask, updateTask } from '../../projects/projectService'
+import { refuseChangingRuns, refuseWorkFields } from '../../projects/workFields'
 import { setTaskPlan, hasPlanChange, type PlanChange } from '../../projects/taskPlanService'
 import { requireAgentOnProject } from '../../projects/resourceEntitlement'
 import { checkedTaskWorkspace } from '../../branches/taskWorkspace'
@@ -25,6 +26,7 @@ import { applyArchived, applyFieldValues, applyPlace, applySprint, hasPlace, ref
 import { startGate } from './startGate'
 import { startByTool } from './startByTool'
 import { refuseOwnTaskMoveWhileAsking } from './ownTaskWhileAsking'
+import type { TaskEditor } from '../../projects/taskWords'
 
 type Priority = 'low' | 'medium' | 'high'
 
@@ -84,8 +86,16 @@ async function checkedModelChoice(ctx: CallerContext, task: { id: string; projec
   }
 }
 
+/** Who a call's edit is by or for: the person, or the agent working for them, who has read nothing for them. */
+export async function editorOfCall(ctx: CallerContext, seesWork: boolean): Promise<TaskEditor | undefined> {
+  const userId = await personOfCall(ctx)
+  return userId ? { userId, seesWork, inPerson: ctx.kind === 'connection' } : undefined
+}
+
 export async function updateTaskOp(ctx: CallerContext, args: UpdateTaskArgs) {
-  const task = await loadTaskScoped(ctx, args.taskId, 'update_task', 'work')
+  const task = await loadTaskScoped(ctx, args.taskId, 'update_task', 'plan')
+  // Before anything is written: a call that mixes the plan and the work changes nothing (access.md A4, AS6).
+  await asControlPlane(async () => refuseWorkFields(args, task.seesWork))
   refuseOwnTaskMoveWhileAsking(ctx, [task.id], [args.typeId, args.columnId, args.state].some(v => v !== undefined))
   const actor = callerActor(ctx)
   const epicId = await optionalTaskIdOf(args.epicId, ctx)
@@ -108,6 +118,8 @@ export async function updateTaskOp(ctx: CallerContext, args: UpdateTaskArgs) {
   const workspaceId = await asControlPlane(() => checkedTaskWorkspace(task.projectId, args.workspaceId))
   const modelChoice = args.modelChoice === undefined ? undefined : await checkedModelChoice(ctx, task, args)
 
+  await asControlPlane(() => refuseChangingRuns([task.id], { columnId: args.columnId, state: args.state, typeId: args.typeId, archived: args.archived }, task.seesWork))
+
   // The changes most often refused go first, so a refusal usually leaves the task as it was.
   const done: string[] = []
   try {
@@ -116,7 +128,7 @@ export async function updateTaskOp(ctx: CallerContext, args: UpdateTaskArgs) {
     if (args.sprintId !== undefined) { await applySprint(task.projectId, [task.id], args.sprintId, actor); done.push('its sprint') }
     if (fields) { await applyFieldValues(task.id, fields, actor); done.push('its field values') }
     if (Object.keys(content).length > 0 || workspaceId !== undefined) {
-      await updateTask({ taskId: task.id, ...content, ...(workspaceId !== undefined ? { workspaceId } : {}), actor })
+      await updateTask({ taskId: task.id, ...content, ...(workspaceId !== undefined ? { workspaceId } : {}), actor, by: await editorOfCall(ctx, task.seesWork) })
       done.push('its details')
     }
     if (modelChoice !== undefined) { await prisma.task.update({ where: { id: task.id }, data: { modelChoice } }); done.push('its model') }
@@ -124,7 +136,7 @@ export async function updateTaskOp(ctx: CallerContext, args: UpdateTaskArgs) {
   } catch (err) {
     throw refusalAfter(err, done)
   }
-  return { success: true, taskId: task.id, task: await readToolTask(task.id) }
+  return { success: true, taskId: task.id, task: await readToolTask(task.id, task.seesWork) }
 }
 
 // ── create_task ───────────────────────────────────────────────────────────────
@@ -137,12 +149,14 @@ interface CreateTaskArgs extends TaskFieldArgs {
 }
 
 export async function createTaskOp(ctx: CallerContext, args: CreateTaskArgs) {
-  await requireProjectEntitlement(ctx, args.projectId, 'create_task', 'work')
+  const { seesWork } = await requireProjectEntitlement(ctx, args.projectId, 'create_task', 'plan')
+  await asControlPlane(async () => refuseWorkFields(args, seesWork, { making: true }))
   await checkedAgent(args.projectId, args.assignedAgentId)
   const workspaceId = await asControlPlane(() => checkedTaskWorkspace(args.projectId, args.workspaceId))
   const epicId = await optionalTaskIdOf(args.epicId, ctx)
-  const origin = await originOfRun(ctx, args.projectId, 'create_task')
+  const origin = await originOfRun(ctx, args.projectId, 'create_task', 'plan')
   const actor = callerActor(ctx)
+  const by = await editorOfCall(ctx, seesWork)
   // Who may start it, and at what depth: refused, the task is still created, but not started, and the result says so.
   const gate = args.queue === true ? await startGate(ctx) : null
   const task = await asControlPlane(() => createTask({
@@ -150,7 +164,7 @@ export async function createTaskOp(ctx: CallerContext, args: CreateTaskArgs) {
     typeId: args.typeId, columnId: args.columnId, state: args.state,
     assignedAgentId: args.assignedAgentId ?? undefined, description: args.description, labels: args.labels,
     priority: args.priority, ...(workspaceId ? { workspaceId } : {}),
-    origin,
+    origin, by,
   }))
   // A plan, sprint or field value that breaks a rule leaves no task behind: the call is refused whole.
   try {
@@ -164,7 +178,7 @@ export async function createTaskOp(ctx: CallerContext, args: CreateTaskArgs) {
     throw err
   }
   const started = !gate ? {} : gate.refusal !== null ? { queued: false, note: gate.refusal } : await startCreated(task.id, args.projectId, gate, callerQueuer(ctx))
-  return { success: true, taskId: task.id, task: await readToolTask(task.id), ...started }
+  return { success: true, taskId: task.id, task: await readToolTask(task.id, seesWork), ...started }
 }
 
 /** A task create_task was asked to start: started now, or next in its agent's line, or why not. */

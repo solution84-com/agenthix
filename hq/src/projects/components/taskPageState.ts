@@ -97,7 +97,7 @@ export function taskPageWords(task: PageTask, o: { hasPendingApproval: boolean; 
 
 /**
  * The header's one filled button (D18): Review while it waits for an okay and Answer for a question (each taking the
- * person to Now, which holds the step), Stop while a run is pending, Run, and Run again after a run. None on a done
+ * person to Now, which holds the step), Run on one waiting for a member to read it, Stop while a run is pending, Run, and Run again after a run. None on a done
  * task (Run again is in ⋯ then) and on an epic, which is never run.
  */
 export function headerButton(words: TaskStateWords, task: PageTask): HeaderButton {
@@ -115,7 +115,7 @@ export function nowKind(words: TaskStateWords, task: PageTask, latest: PageRun |
   if (words.kind === 'okay' || (words.kind === 'waiting' && approvalWaits(task, false))) return 'approval'
   if (words.kind === 'question') return 'question'
   if (words.kind === 'running') return 'live'
-  if (words.kind === 'waiting') return 'waiting'
+  if (words.kind === 'waiting' || words.kind === 'unread') return 'waiting'
   if (words.kind === 'failed') return 'failure'
   return latest ? 'result' : 'notStarted'
 }

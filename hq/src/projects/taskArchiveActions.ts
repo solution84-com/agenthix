@@ -1,5 +1,7 @@
 import { HttpError, prisma } from 'wasp/server'
-import { requireTaskAccess } from './resourceEntitlement'
+import { requireMayPlanTask } from './taskAccess'
+import { plannedTask } from './taskWire'
+import { refuseChangingRuns } from './workFields'
 import { archiveTask as archiveTaskRecord, unarchiveTask as unarchiveTaskRecord } from './taskArchive'
 import { personActor } from './taskActivity'
 
@@ -15,14 +17,18 @@ export async function refuseWhileRunning(taskId: string, what: string): Promise<
 
 export const archiveTask = async ({ taskId }: { taskId: string }, context: Ctx) => {
   if (!context.user) throw new HttpError(401, 'Not authenticated')
-  await requireTaskAccess(taskId, context.user.id, 'Archiving this task')
+  const { seesWork } = await requireMayPlanTask(taskId, context.user.id, 'Archiving this task')
   await refuseWhileRunning(taskId, 'archive')
-  return archiveTaskRecord(taskId, personActor(context.user.id))
+  await refuseChangingRuns([taskId], { archived: true }, seesWork)
+  const archived = await archiveTaskRecord(taskId, personActor(context.user.id))
+  return seesWork ? archived : plannedTask(taskId)
 }
 
 /** Whoever may archive a task may bring it back. */
 export const unarchiveTask = async ({ taskId }: { taskId: string }, context: Ctx) => {
   if (!context.user) throw new HttpError(401, 'Not authenticated')
-  await requireTaskAccess(taskId, context.user.id, 'Unarchiving this task')
-  return unarchiveTaskRecord(taskId, personActor(context.user.id))
+  const { seesWork } = await requireMayPlanTask(taskId, context.user.id, 'Unarchiving this task')
+  await refuseChangingRuns([taskId], { archived: false }, seesWork)
+  const back = await unarchiveTaskRecord(taskId, personActor(context.user.id))
+  return seesWork ? back : plannedTask(taskId)
 }

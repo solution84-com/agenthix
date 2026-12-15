@@ -16,7 +16,7 @@ vi.mock('wasp/server', async () => {
 
 import { requireConversationReader, requireConversationSpeaker } from '../readingRule'
 
-async function projectConversation(role: 'ADMIN' | 'MEMBER' | 'VIEWER' = 'MEMBER') {
+async function projectConversation(role: 'ADMIN' | 'MEMBER' | 'VIEWER' | 'PLANNER' = 'MEMBER') {
   const person = await createUserWithRole('MEMBER')
   const project = await createProject()
   await joinProjectAs(project.id, person.id, role)
@@ -72,8 +72,17 @@ describe("a project's conversation @SC-942", () => {
     await expect(requireConversationReader(conversation.id, person.id)).rejects.toMatchObject({ statusCode: 404 })
   })
 
-  it('is read and not spoken in by its opener once they are a Viewer there', async () => {
-    const { person, conversation } = await projectConversation('VIEWER')
+  it.each(['VIEWER', 'PLANNER'] as const)('a %s in it is as anyone outside the project: they speak, and are answered in their own space (A1a)', async (role) => {
+    const { person, conversation } = await projectConversation(role)
+    await expect(requireConversationSpeaker(conversation.id, person.id)).resolves.toMatchObject({ id: conversation.id })
+    const stranger = await createUserWithRole('MEMBER')
+    await prisma.conversationMember.create({ data: { conversationId: conversation.id, personId: stranger.id, role: 'MEMBER', addedById: person.id } })
+    await expect(requireConversationSpeaker(conversation.id, stranger.id)).resolves.toMatchObject({ id: conversation.id })
+  })
+
+  it('is read and not spoken in by its opener once its project is closed', async () => {
+    const { person, project, conversation } = await projectConversation()
+    await prisma.project.update({ where: { id: project.id }, data: { closedAt: new Date() } })
     await expect(requireConversationReader(conversation.id, person.id)).resolves.toMatchObject({ id: conversation.id })
     await expect(requireConversationSpeaker(conversation.id, person.id)).rejects.toMatchObject({ statusCode: 409 })
   })

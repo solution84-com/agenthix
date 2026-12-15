@@ -94,19 +94,20 @@ function milestoneDate(date: string): Date {
   return planStart!
 }
 
-const MILESTONE_INCLUDE = { tasks: { select: { id: true, number: true, title: true } } } as const
+/** What is due for it in its own project: what is elsewhere is not its readers' to see here (access.md A12, A14). */
+const milestoneInclude = (projectId: string) => ({ tasks: { where: { projectId }, select: { id: true, number: true, title: true } } }) satisfies Prisma.MilestoneInclude
 
 export async function listMilestones(projectId: string) {
   const milestones = await prisma.milestone.findMany({
     where: { projectId },
     orderBy: [{ date: 'asc' }, { number: 'asc' }],
-    include: MILESTONE_INCLUDE,
+    include: milestoneInclude(projectId),
   })
   return milestones
 }
 
 export async function milestoneByNumber(projectId: string, number: number) {
-  return prisma.milestone.findUnique({ where: { projectId_number: { projectId, number } }, include: MILESTONE_INCLUDE })
+  return prisma.milestone.findUnique({ where: { projectId_number: { projectId, number } }, include: milestoneInclude(projectId) })
 }
 
 export async function createMilestone(params: { projectId: string; name: string; date: string }) {

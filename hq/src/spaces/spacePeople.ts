@@ -9,6 +9,7 @@ import { HttpError, prisma } from 'wasp/server'
 import type { AddSpaceMember, GetSpacePeople, RemoveSpaceMember, SetSpaceMemberRole } from 'wasp/server/operations'
 import { ACTIVE_PERSON, peopleByIds } from '../server/identity/people'
 import type { PersonSummary } from '../server/identity/personSummary'
+import { leaveRoomsNoLongerAllowed } from '../server/roomAccess'
 import { hideOtherVisitors } from '../demo/visitors'
 import { activeSpaceAdmins, requireSpaceAdmin, requireTeamSpace, spaceRoleOf } from './spaceMembership'
 
@@ -92,6 +93,8 @@ export const removeSpaceMember: RemoveSpaceMember<RemoveSpaceMemberArgs, void> =
     if (current === 'ADMIN') await refuseLeavingNoAdmin(tx, space, userId, 'Not removed')
     await tx.spaceMember.delete({ where: { spaceId_userId: { spaceId: space.id, userId } } })
   })
+  // The tasks of its projects open to the space are no longer open to them.
+  void leaveRoomsNoLongerAllowed([userId])
 }
 
 export type SpacePerson = PersonSummary & { role: SpaceRole }

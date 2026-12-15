@@ -26,10 +26,12 @@ export interface TaskRecordTask {
  * (`?tab=runs&run=<id>` opens a run, as *See it in Runs* does; `?tab=comments&comment=<id>` a comment). An epic's page
  * passes its Tasks tab, and has no Runs or Files. A path a run writes that names one of the task's files opens it.
  */
-export function TaskRecordTabs({ task, canChange, embed, tasks, files }: {
+export function TaskRecordTabs({ task, canChange, seesWork = true, embed, tasks, files }: {
   task: TaskRecordTask
   /** Whether the person may comment and stop a run (not a project Viewer). */
   canChange: boolean
+  /** Whether they read its project's work: without it there are no Runs. */
+  seesWork?: boolean
   embed?: MarkdownEmbedContext
   tasks?: { count?: number; content: ReactNode }
   /** The task's own folder; a task of Your space has none, and no Files tab. */
@@ -48,7 +50,8 @@ export function TaskRecordTabs({ task, canChange, embed, tasks, files }: {
   }, { replace: true })
 
   const { data: comments } = useQuery(getTaskComments, { taskId: task.id })
-  const runs = useTaskRuns(isEpicTask(task) ? null : task, canChange)
+  const noRuns = isEpicTask(task) || !seesWork
+  const runs = useTaskRuns(noRuns ? null : task, canChange)
   const commentCount = shownComments((comments ?? []) as never).length
   const loc = !isEpicTask(task) && files?.loc ? files.loc : null
   const fileCount = useWorkingFileCount(loc)
@@ -63,7 +66,7 @@ export function TaskRecordTabs({ task, canChange, embed, tasks, files }: {
         tab={tab}
         onTabChange={t => go(t)}
         tasks={isEpicTask(task) ? tasks : undefined}
-        noRuns={isEpicTask(task)}
+        noRuns={noRuns}
         commentCount={commentCount}
         runCount={runs.runCount}
         fileCount={fileCount}
@@ -74,7 +77,7 @@ export function TaskRecordTabs({ task, canChange, embed, tasks, files }: {
             focusCommentId={params.get('comment')}
           />
         }
-        runs={isEpicTask(task) ? undefined : (
+        runs={noRuns ? undefined : (
           // On the task's page an opened run answers nothing: a request is answered in Now and Run again is the header's,
           // so each action has one place and the page one filled button.
           <TaskRunsTimeline {...runs.timeline} openRunId={params.get('run')} renderMarkdown={renderMarkdown} recordActions={undefined}

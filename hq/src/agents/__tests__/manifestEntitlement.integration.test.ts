@@ -131,20 +131,26 @@ describe('reading a run: getToolCallLog, getSessionPendingManifest, getRunManife
     await expect(getRunManifestStatus({ runId: run.id, sessionId: mine.id }, ctxFor(other.id))).rejects.toMatchObject({ statusCode: 404 })
   })
 
-  it("serve a task run in an open project to its members only, its Viewers included (adr-0099, adr-0102)", async () => {
+  it("serve a task run in an open project to those who do its work only, never its Viewer or its Planner (adr-0231)", async () => {
     const member = await makeUser('MEMBER')
     const outsider = await makeUser('MEMBER')
     const project = await createProject({ name: 'Open' })
-    await prisma.projectMember.create({ data: { projectId: project.id, userId: member.id, role: 'VIEWER' } })
+    const [viewer, planner] = [await makeUser('MEMBER'), await makeUser('MEMBER')]
+    await prisma.projectMember.createMany({ data: [
+      { projectId: project.id, userId: member.id, role: 'MEMBER' },
+      { projectId: project.id, userId: viewer.id, role: 'VIEWER' }, { projectId: project.id, userId: planner.id, role: 'PLANNER' },
+    ] })
     const { run, session, siteId } = await makeTaskRun({ project })
     siteStore.addToolCalls(siteId, run.id, LOG)
     await expect(getToolCallLog({ runId: run.id, sessionId: session.id }, ctxFor(member.id))).resolves.toHaveLength(1)
     await expect(getSessionPendingManifest({ sessionId: session.id }, ctxFor(member.id))).resolves.toMatchObject({ runId: run.id })
     await expect(getRunManifestStatus({ runId: run.id, sessionId: session.id }, ctxFor(member.id))).resolves.toEqual({ manifestStatus: 'PENDING_APPROVAL' })
 
-    await expect(getToolCallLog({ runId: run.id, sessionId: session.id }, ctxFor(outsider.id))).rejects.toMatchObject({ statusCode: 404 })
-    await expect(getSessionPendingManifest({ sessionId: session.id }, ctxFor(outsider.id))).rejects.toMatchObject({ statusCode: 404 })
-    await expect(getRunManifestStatus({ runId: run.id, sessionId: session.id }, ctxFor(outsider.id))).rejects.toMatchObject({ statusCode: 404 })
+    for (const who of [viewer, planner, outsider]) {
+      await expect(getToolCallLog({ runId: run.id, sessionId: session.id }, ctxFor(who.id))).rejects.toMatchObject({ statusCode: 404 })
+      await expect(getSessionPendingManifest({ sessionId: session.id }, ctxFor(who.id))).rejects.toMatchObject({ statusCode: 404 })
+      await expect(getRunManifestStatus({ runId: run.id, sessionId: session.id }, ctxFor(who.id))).rejects.toMatchObject({ statusCode: 404 })
+    }
   })
 
   it("serve a private project's task run to its members only", async () => {

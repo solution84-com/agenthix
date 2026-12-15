@@ -73,14 +73,16 @@ becomes `PRIVATE`, as New project already starts.
 
 ## 4. Older clients and tools
 
-- The client protocol moves one minor, to 1.12, by additions: a task's `parent` and `milestone` (a name and a date; an id and a
-  key only where the reader can open it), `PLANNER`, `INITIATIVE`, comments' new fields. `epicId` stays, marked deprecated: the
-  parent's id where it is an epic in the same project.
-- A client on an earlier minor is told `VIEWER` for a Planner and `CUSTOM` for an initiative.
+- **The client protocol moves a major, to 2.0.** It adds a task's `parent` and `milestone` (a name and a date; an id and a key
+  only where the reader can open it), `PLANNER`, `INITIATIVE` and comments' new fields. **`epicId` is gone:** a task is read with
+  `parent`, and a change or a filter names it as `parentId`. A board's saved filter is renamed by the migration.
+- **A task's `runState` and `executionState` may be null:** the reader doesn't see the work (access.md A7).
+- **No 1.x shape is kept** ([adr-0235](../../../adr/adr-0235-until-it-is-declared-stable-a-release-may-break-and-the-previous-major-is-not-kept.md)).
+  An app on 1.x is refused and told to update, so the roles and types it doesn't know need no stand-ins. The change is marked as
+  breaking and ships in 0.2.0, with an app release beside it.
 - Milestones by themselves, and joining a project, were never part of the client protocol: only hq's own pages use them, and
   they come with hq. So nothing is kept for an older client there.
-- The agent's tools: `create_task`, `update_task` and `list_tasks` take `parent`, by key; `epic` stays as a deprecated name for
-  it. `add_comment` is refused in a run, naming `set_result` (tasks.md T19), and `get_task_details` gains the latest run's stated
+- The agent's tools: `create_task`, `update_task` and `list_tasks` take `parent`, by key, in place of `epic`. `add_comment` is refused in a run, naming `set_result` (tasks.md T19), and `get_task_details` gains the latest run's stated
   result, for who may read the work. The site's copy of the tool shapes moves with them.
 
 ## 5. Decision records

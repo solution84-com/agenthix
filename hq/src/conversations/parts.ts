@@ -90,7 +90,8 @@ export const getConversationParts = async (args: GetConversationPartsArgs, conte
   let own: string | null = null
   for (const channel of channels) {
     const place = parsePlace(channel.place)
-    if (!place) continue
+    // A project's tasks mark records and are never a part (store/routing.ts).
+    if (!place || place.kind === 'tasks') continue
     if (place.kind === 'person') {
       if (place.id === userId) own = channel.id
       continue

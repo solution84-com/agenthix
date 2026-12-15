@@ -8,7 +8,7 @@ import { CLAUDE_SDK_RUNTIME, type ProjectAccessLevel } from '@agenthix/core'
 import { DEFAULT_MODEL } from '../../agents/models'
 import { ControlPlaneError, callerUserId, type CallerContext } from './types'
 import { requireRoleFloor } from './authorize'
-import { projectsVisibleToRun } from './runProjectScope'
+import { projectsListedToRun } from './runProjectScope'
 import { freshRecipe, pictureContextFor, saveRecipePicture } from '../../pictures/service'
 import { takePictureSave } from '../../pictures/saveLimit'
 import { listAgents, createAgent } from '../../agents/agentService'
@@ -94,16 +94,18 @@ export async function generateAgentPictureOp(ctx: CallerContext, args: GenerateA
 // ── list_projects ─────────────────────────────────────────────────────────────
 
 export async function listProjectsOp(ctx: CallerContext, _args: unknown) {
-  // Narrowed like the browser's `getProjects`: what the run's person is
-  // entitled to, and of that only what the run's boundary reaches.
+  // Narrowed like the browser's `getProjects`: those the run's person is in,
+  // and of them only what the run's boundary reaches.
+  const { where, seesWork } = await projectsListedToRun(ctx, 'list_projects')
   const projects = await prisma.project.findMany({
-    where: await projectsVisibleToRun(ctx, 'list_projects'),
+    where,
     orderBy: { createdAt: 'desc' },
   })
+  const withWork = await seesWork(projects.map(p => p.id))
   return {
     projects: projects.map(p => ({
       projectId: p.id, key: p.key, name: p.name,
-      description: p.description, defaultAgentId: p.defaultAgentId,
+      description: p.description, defaultAgentId: withWork.has(p.id) ? p.defaultAgentId : null,
     })),
     source: 'local',
   }

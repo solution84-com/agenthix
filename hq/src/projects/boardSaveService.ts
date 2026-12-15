@@ -9,6 +9,7 @@ import { HttpError, prisma } from 'wasp/server'
 import type { Prisma } from '@prisma/client'
 import { parseBoardFilter, type BoardDefinition } from '@agenthix/core'
 import { triggerSnapshotPush } from '../server/dashboard/debouncedPush'
+import { NOTHING_CHANGED } from './membership'
 import { BOARD_NOT_FOUND, checkedSpec } from './boardViewService'
 
 export const BOARD_NAME_MAX_LENGTH = 60
@@ -25,6 +26,11 @@ export function boardDefinition(b: SavedRow): BoardDefinition {
     id: b.id, projectId: b.projectId, name: b.name, kind: b.view, typeId: b.typeId, fieldId: b.fieldId,
     filter: parseBoardFilter(b.filter), createdAt: b.createdAt, updatedAt: b.updatedAt,
   }
+}
+
+/** A board of what agents are doing is made only by who sees that. */
+export function refuseExecutionBoard(kind: unknown, seesWork: boolean): void {
+  if (!seesWork && kind === 'EXECUTION') throw new HttpError(403, `A board of what agents are doing needs the Member or Admin role in this project. ${NOTHING_CHANGED}`)
 }
 
 function checkedName(raw: unknown): string {

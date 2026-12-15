@@ -1,6 +1,6 @@
 /**
  * A live preview as the screens read it (`types.ts`), and who may stop it: a person stops their own; a project Admin
- * any in the project; the owner any in their own storage. A Viewer reads it and stops nothing.
+ * any in the project; the owner any in their own storage. In a closed project nobody stops one.
  */
 import { prisma } from 'wasp/server'
 import type { LiveApp, LivePreview } from '@prisma/client'

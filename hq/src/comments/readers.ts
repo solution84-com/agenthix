@@ -9,6 +9,7 @@
  */
 import { prisma } from 'wasp/server'
 import { canAccessPlace, memberReadersOfPart, peopleIn } from '../conversations/members/reading'
+import { projectReaders } from '../projects/membership'
 
 export interface PartReaderDeps {
   readers(conversationId: string, channelId: string | null): Promise<string[]>
@@ -42,16 +43,11 @@ export async function everyReader(conversationId: string, part: string | null | 
   return true
 }
 
-/** A task's thread's readers: its task's project's members. */
+/** A task's thread's readers: whoever may read its project's work. */
 async function taskThreadReaders(row: { projectId: string | null; taskId: string | null }): Promise<string[]> {
   const task = row.taskId ? await prisma.task.findUnique({ where: { id: row.taskId }, select: { projectId: true } }) : null
   const projectId = task?.projectId ?? row.projectId
-  if (!projectId) return []
-  const project = await prisma.project.findUnique({ where: { id: projectId }, select: { personalOwnerId: true } })
-  if (!project) return []
-  if (project.personalOwnerId) return [project.personalOwnerId]
-  const members = await prisma.projectMember.findMany({ where: { projectId }, select: { userId: true } })
-  return members.map(m => m.userId)
+  return projectId ? projectReaders(projectId) : []
 }
 
 export const partReaderDeps: PartReaderDeps = {

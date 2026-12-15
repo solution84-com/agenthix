@@ -1,11 +1,10 @@
 /**
- * Project entitlement (spec §6.4, ADR-0062, adr-0099, adr-0102). Membership is
- * the gate: reading a project's work needs a member row, whether the project is
- * open or private, and working in it — changing anything, starting or stopping
- * a run, commenting, approving — needs that row's role to be Member or Admin. A
- * project Viewer reads and changes nothing. No organisation role grants or
- * withholds work in a project. Whether a project is open decides only who may
- * see what it is (its preview) and who may join it.
+ * Project entitlement (spec §6.4, ADR-0062, adr-0102, adr-0231). Two questions, asked apart: who does a project's
+ * **work** (its files, conversations, runs and everything drawn from them), answered here, and who sees its **tasks**,
+ * answered by `taskAccess.ts`. The work is its Members' and Admins'. A Viewer and a Planner have none of it: every
+ * check here answers them as it answers someone outside the project, so a place nobody thought of refuses them, and
+ * each place that shows tasks asks the other question by name. No organisation role grants or withholds work in a
+ * project, and neither does a project being open (adr-0232), which shows its tasks and nothing else.
  *
  * A person who has left the organisation (adr-0100) has no member rows, and is
  * refused their own personal project too: they can neither act nor be chosen.
@@ -21,7 +20,8 @@
  * A closed project (spaces spec S18; `closedProject.ts`) caps every standing at reading and refuses every admin
  * check, so nothing changes in it but Reopen, an org admin's move, the take-over and Remove's handover.
  */
-import { roleWorks, type ProjectRole } from '@agenthix/core'
+import { roleWorks, WORKING_ROLES, type ProjectRole } from '@agenthix/core'
+import { demoOn } from '../demo/demoMode'
 import { HttpError, prisma } from 'wasp/server'
 import type { Prisma } from '@prisma/client'
 import { requireId } from './requireId'
@@ -30,7 +30,10 @@ import { CLOSED_REFUSAL, isProjectClosed } from './closedProject'
 
 export type { ProjectRole }
 
-/** What the person may do in the project: work in it, only read it, or nothing. */
+/**
+ * What the person may do with the project's work: do it, only read it, or nothing. `reads` is a Member or an Admin in
+ * a closed project, and a visitor to the live demo; a Viewer and a Planner have `none`.
+ */
 export type ProjectStanding = 'works' | 'reads' | 'none'
 
 export async function projectStanding(projectId: string, userId: string): Promise<ProjectStanding> {
@@ -56,11 +59,15 @@ async function standingOf(projectId: string, userId: string): Promise<{ standing
     return { standing: owner ? capped('works') : 'none', closed }
   }
   const role = await projectRole(projectId, userId)
-  if (role === null) return { standing: 'none', closed }
-  return { standing: capped(roleWorks(role) ? 'works' : 'reads'), closed }
+  if (roleWorks(role)) return { standing: capped('works'), closed }
+  // The live demo's visitors are its sample projects' Viewers, there to see the work (adr-0186).
+  return { standing: role === 'VIEWER' && demoOn() ? 'reads' : 'none', closed }
 }
 
-/** Whether the person may read the project's work: any member, Viewers included. */
+/** The roles whose holders may read a project's work. */
+const readingRoles = (): ProjectRole[] => (demoOn() ? [...WORKING_ROLES, 'VIEWER'] : [...WORKING_ROLES])
+
+/** Whether the person may read the project's work: a Member or Admin, or its owner if it is their own. */
 export async function isProjectMember(projectId: string, userId: string): Promise<boolean> {
   return (await projectStanding(projectId, userId)) !== 'none'
 }
@@ -70,7 +77,7 @@ export async function mayWorkInProject(projectId: string, userId: string): Promi
   return (await projectStanding(projectId, userId)) === 'works'
 }
 
-export const VIEWER_REFUSAL = 'A Viewer reads this project and changes nothing; ask one of its admins.'
+export const VIEWER_REFUSAL = 'A Viewer sees its tasks and a Planner plans them; ask one of its admins.'
 
 export const NOTHING_CHANGED = 'Nothing was changed.'
 
@@ -80,54 +87,76 @@ export const NOTHING_CHANGED = 'Nothing was changed.'
  */
 export async function requireMayWorkInProject(projectId: string, userId: string, what: string): Promise<void> {
   const { standing, closed } = await standingOf(projectId, userId)
-  if (standing === 'none') {
+  if (standing === 'none' && (await projectRole(projectId, userId)) === null) {
     throw new HttpError(403, `${what} requires membership of this project; ask one of its admins to add you. ${NOTHING_CHANGED}`)
   }
-  if (standing === 'reads' && closed) throw new HttpError(403, `${what} is refused. ${CLOSED_REFUSAL} ${NOTHING_CHANGED}`)
-  if (standing === 'reads') throw new HttpError(403, `${what} needs the Member or Admin role in this project. ${VIEWER_REFUSAL} ${NOTHING_CHANGED}`)
+  if (standing !== 'works' && closed) throw new HttpError(403, `${what} is refused. ${CLOSED_REFUSAL} ${NOTHING_CHANGED}`)
+  if (standing !== 'works') throw new HttpError(403, `${what} needs the Member or Admin role in this project. ${VIEWER_REFUSAL} ${NOTHING_CHANGED}`)
+}
+
+/** The shared projects whose work this person may read, closed ones included: never a personal project, their own included. */
+export function sharedWorkProjectsFilter(userId: string) {
+  return { personalOwnerId: null, members: { some: { userId, role: { in: readingRoles() } } } } satisfies Prisma.ProjectWhereInput
+}
+
+/** The shared projects this person does the work of, as it stands: a Member's or Admin's that is not closed. */
+export function worksInProjectsFilter(userId: string) {
+  return { personalOwnerId: null, closedAt: null, members: { some: { userId, role: { in: [...WORKING_ROLES] } } } } satisfies Prisma.ProjectWhereInput
 }
 
 /**
- * A Prisma `where` that keeps only the projects this person is a member of:
- * the ones they are listed on, and their own personal project and nobody
- * else's. The same rule as `isProjectMember`, in one query. A personal project
- * is excluded from the first branch rather than trusted to have one member.
+ * A Prisma `where` that keeps only the projects whose work this person may read: the ones they are a Member or Admin
+ * of, and their own personal project and nobody else's. The same rule as `isProjectMember`, in one query. A personal
+ * project is excluded from the first branch rather than trusted to have one member.
  */
 export function entitledProjectsFilter(userId: string) {
-  return {
-    OR: [
-      { personalOwnerId: null, members: { some: { userId } } },
-      { personalOwnerId: userId },
-    ],
-  }
+  return { OR: [sharedWorkProjectsFilter(userId), { personalOwnerId: userId }] }
 }
 
 /**
- * The projects a person may see listed: the ones they are a member of, and
- * every project open to them (`openTo.ts`), which they may preview and join
- * (adr-0099). Never a work read: those use `entitledProjectsFilter`.
+ * The projects a person may see listed, by name: the ones they have any role in, and every project open to them
+ * (`openTo.ts`). It says a project exists and no more. Its work is `entitledProjectsFilter`'s, its tasks are
+ * `taskAccess.ts`'s.
  */
 export function visibleProjectsFilter(userId: string): Prisma.ProjectWhereInput {
-  return {
-    OR: [
-      ...entitledProjectsFilter(userId).OR,
-      openToFilter(userId),
-    ],
-  }
+  return { OR: [{ personalOwnerId: null, members: { some: { userId } } }, { personalOwnerId: userId }, openToFilter(userId)] }
 }
 
-/** Whether the person may see that the project exists: a member, or anyone it is open to. */
+/** Whether the person may see that the project exists: whoever has a role in it, or it is open to. */
 export async function isProjectVisibleTo(projectId: string, userId: string): Promise<boolean> {
-  const project = await prisma.project.findUnique({ where: { id: projectId }, select: OPEN_TO_SELECT })
-  if (!project) return false
-  if (await isOpenTo(project, userId)) return true
-  return isProjectMember(projectId, userId)
+  return (await prisma.project.count({ where: { AND: [{ id: projectId }, visibleProjectsFilter(userId)] } })) > 0
+}
+
+/** The people who may read a project's work: its Members and Admins, or a personal project's owner alone. */
+export async function projectReaders(projectId: string, db: Pick<Prisma.TransactionClient, 'project' | 'projectMember'> = prisma): Promise<string[]> {
+  const project = await db.project.findUnique({ where: { id: projectId }, select: { personalOwnerId: true } })
+  if (!project) return []
+  if (project.personalOwnerId) return [project.personalOwnerId]
+  const rows = await db.projectMember.findMany({ where: { projectId, role: { in: readingRoles() } }, select: { userId: true } })
+  return rows.map(r => r.userId)
+}
+
+/** Of these projects, the ones whose work the person may read: for a read of many projects, what each may say of it. */
+export async function projectsWithWork(projectIds: string[], userId: string): Promise<Set<string>> {
+  const rows = await prisma.project.findMany({ where: { AND: [{ id: { in: projectIds } }, entitledProjectsFilter(userId)] }, select: { id: true } })
+  return new Set(rows.map(r => r.id))
+}
+
+/** The shared projects this person is an admin of. */
+export function administeredProjectsFilter(userId: string) {
+  return { personalOwnerId: null, members: { some: { userId, role: 'ADMIN' } } } satisfies Prisma.ProjectWhereInput
+}
+
+/** A shared project's admins who have not left, for whoever must be asked or told. */
+export async function projectAdmins(projectId: string): Promise<string[]> {
+  const rows = await prisma.projectMember.findMany({ where: { projectId, role: 'ADMIN', user: { deactivatedAt: null } }, select: { userId: true } })
+  return rows.map(r => r.userId)
 }
 
 export async function requireProjectMember(projectId: string, userId: string, what: string): Promise<void> {
-  if (!(await isProjectMember(projectId, userId))) {
-    throw new HttpError(403, `${what} requires membership of this project`)
-  }
+  if (await isProjectMember(projectId, userId)) return
+  const needed = (await projectRole(projectId, userId)) === null ? 'requires membership of this project' : 'needs the Member or Admin role in this project'
+  throw new HttpError(403, `${what} ${needed}`)
 }
 
 export async function projectRole(projectId: string, userId: string): Promise<ProjectRole | null> {
@@ -137,6 +166,12 @@ export async function projectRole(projectId: string, userId: string): Promise<Pr
     select: { role: true },
   })
   return row?.role ?? null
+}
+
+/** The role each of these people has in the project, those who have one. */
+export async function projectRolesOf(projectId: string, userIds: string[]): Promise<Map<string, ProjectRole>> {
+  const rows = await prisma.projectMember.findMany({ where: { projectId, userId: { in: userIds } }, select: { userId: true, role: true } })
+  return new Map(rows.map(r => [r.userId, r.role]))
 }
 
 /**

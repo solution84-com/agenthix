@@ -140,8 +140,9 @@ describe('mayScheduleTask — who answers for a task decides its schedule (adr-0
 
   it('a project admin may; another member may not, so a schedule cannot move the task to them', async () => {
     const project = await createProject()
-    const task = await taskIn(project.id, { onBehalfOfUserId: 'dana' })
-    const [admin, member] = await Promise.all([prisma.user.create({ data: {} }), prisma.user.create({ data: {} })])
+    const [theirs, admin, member] = await Promise.all([prisma.user.create({ data: {} }), prisma.user.create({ data: {} }), prisma.user.create({ data: {} })])
+    const task = await taskIn(project.id, { onBehalfOfUserId: theirs.id })
+    await addMember(project.id, theirs.id)
     await addMember(project.id, admin.id, 'ADMIN')
     await addMember(project.id, member.id)
     expect(await mayScheduleTask(task.id, admin.id)).toBe(true)

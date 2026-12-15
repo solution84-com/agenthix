@@ -15,7 +15,7 @@ export type SprintPlanning = {
   epics: PlanningEpic[]
 }
 
-export async function readSprintPlanning(projectId: string): Promise<SprintPlanning> {
+export async function readSprintPlanning(projectId: string, seesWork: boolean): Promise<SprintPlanning> {
   const [rows, epics] = await Promise.all([
     readCards({
       projectId, sprintId: null, state: { in: ['BACKLOG', 'TODO'] },
@@ -28,7 +28,7 @@ export async function readSprintPlanning(projectId: string): Promise<SprintPlann
     }),
   ])
   return {
-    tasks: rows.map(boardCard),
+    tasks: rows.map(t => boardCard(t, seesWork)),
     epics: epics.map(e => ({ id: e.id, key: `${e.project.key}-${e.number}`, title: e.title })),
   }
 }

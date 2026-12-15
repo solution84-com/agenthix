@@ -6,7 +6,8 @@
 import { HttpError, prisma } from 'wasp/server'
 import type { CustomFieldView, TaskFieldValue } from '@agenthix/core'
 import { requireMayWorkInProject } from './membership'
-import { requireProjectVisible, requireTaskAccess, requireTaskVisible } from './resourceEntitlement'
+import { requireProjectVisible } from './resourceEntitlement'
+import { requireMayPlanTask, requireSeesTask, requireSeesTasks } from './taskAccess'
 import { personActor } from './taskActivity'
 import {
   addFieldOption as addOption, createCustomField as createField, customFieldUse, deleteCustomField as deleteField,
@@ -50,7 +51,7 @@ const CHANGING_FIELDS = "Changing this project's fields"
 
 export const getCustomFields = async (args: { projectId: string; includeArchived?: boolean }, context: Ctx): Promise<CustomFieldView[]> => {
   const user = userOf(context)
-  await requireProjectVisible(text(args.projectId, 'A project id'), user.id)
+  await requireSeesTasks(text(args.projectId, 'A project id'), user.id)
   return listCustomFields(args.projectId, args.includeArchived === true)
 }
 
@@ -123,14 +124,14 @@ export const removeFieldOption = async (args: { optionId: string }, context: Ctx
 
 export const getTaskFieldValues = async (args: { taskId: string }, context: Ctx): Promise<TaskFieldValue[]> => {
   const user = userOf(context)
-  await requireTaskVisible(text(args.taskId, 'A task id'), user.id)
+  await requireSeesTask(text(args.taskId, 'A task id'), user.id)
   return taskFieldValues(args.taskId)
 }
 
 /** Sets a task's value in a field; `optionId` null clears it. */
 export const setTaskFieldValue = async (args: { taskId: string; fieldId: string; optionId: string | null }, context: Ctx): Promise<TaskFieldValue[]> => {
   const user = userOf(context)
-  await requireTaskAccess(text(args.taskId, 'A task id'), user.id, 'Changing this task')
+  await requireMayPlanTask(text(args.taskId, 'A task id'), user.id, 'Changing this task')
   const optionId = args.optionId === null || args.optionId === undefined ? null : text(args.optionId, 'An option id')
   return setValue(args.taskId, text(args.fieldId, 'A field id'), optionId, personActor(user.id))
 }

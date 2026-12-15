@@ -94,10 +94,12 @@ describe('Run now (N6)', () => {
 })
 
 describe('reading routines', () => {
-  it('a Viewer reads them, told they may not change them; its runs come newest first with who started each', async () => {
-    const { project, routineId, viewer, member } = await world()
+  it('a member reads them, told they may not change them once the project is closed; its runs come newest first with who started each', async () => {
+    const { project, routineId, member } = await world()
     await runRoutineNow({ routineId }, ctx(member))
-    const [summary] = await getProjectRoutines({ projectId: project.id }, ctx(viewer))
+    await prisma.project.update({ where: { id: project.id }, data: { closedAt: new Date() } })
+    const [summary] = await getProjectRoutines({ projectId: project.id }, ctx(member))
+    await prisma.project.update({ where: { id: project.id }, data: { closedAt: null } })
     expect(summary).toMatchObject({
       id: routineId, canChange: false, scheduleWords: 'At 09:00, Monday to Friday, London time',
       agent: { id: 'agent-1', name: 'Reviewer' }, lastRuns: [expect.objectContaining({ number: 1, startedBy: expect.objectContaining({ userId: member.id }) })],
@@ -107,10 +109,12 @@ describe('reading routines', () => {
     expect(detail.nextTimes).toHaveLength(3)
   })
 
-  it('someone outside the project reads nothing', async () => {
-    const { project, routineId, outsider } = await world()
-    await refusedWith(getProjectRoutines({ projectId: project.id }, ctx(outsider)), 403)
-    await expect(readRoutine(routineId, outsider.id)).rejects.toMatchObject({ statusCode: 403 })
+  it('its Viewer and someone outside the project read nothing', async () => {
+    const { project, routineId, viewer, outsider } = await world()
+    for (const who of [viewer, outsider]) {
+      await refusedWith(getProjectRoutines({ projectId: project.id }, ctx(who)), 403)
+      await expect(readRoutine(routineId, who.id)).rejects.toMatchObject({ statusCode: 403 })
+    }
   })
 })
 

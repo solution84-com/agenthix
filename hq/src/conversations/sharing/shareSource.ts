@@ -74,7 +74,7 @@ export async function shareSourceFor(conversationId: string, messageId: unknown,
   if (!(await maySeeRecord(conversationId, record, userId))) throw new HttpError(404, SHARE_NOT_FOUND)
   const channel = await prisma.conversationChannel.findFirst({ where: { id: record.channelId, conversationId }, select: { place: true } })
   const place = channel ? parsePlace(channel.place) : null
-  if (!channel || !place) throw new HttpError(404, SHARE_NOT_FOUND)
+  if (!channel || !place || place.kind === 'tasks') throw new HttpError(404, SHARE_NOT_FOUND)
   // A Private channel is shared only by its own person (it is readable by no one else, so this is the same check twice).
   if (place.kind === 'person' && place.id !== userId) throw new HttpError(404, SHARE_NOT_FOUND)
   const body = openJson<Record<string, unknown>>(record.body)

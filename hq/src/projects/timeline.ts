@@ -14,7 +14,8 @@
 import { HttpError, prisma } from 'wasp/server'
 import { RUN_TASK_IDS_MAX } from '@agenthix/core'
 import type { TaskPriority, TaskRunState, TaskState, TaskTypeKind } from '@prisma/client'
-import { requireProjectVisible } from './resourceEntitlement'
+import { requireTasksReader } from './taskAccess'
+import { RUNS_UNSEEN } from './taskWire'
 import { ensureBuiltInTaskTypes } from './taskTypes'
 import { epicSpan } from './planSpan'
 import { placeStorageOf } from './personalProject'
@@ -83,14 +84,15 @@ export const getTimeline = async (
   context: { user?: { id: string } | null },
 ): Promise<Timeline> => {
   if (!context.user) throw new HttpError(401, 'Not authenticated')
-  await requireProjectVisible(projectId, context.user.id)
+  const { seesWork } = await requireTasksReader(projectId, context.user.id)
   const now = new Date()
   // Without a range the timeline covers everything known, for the chart to scroll across.
-  const range = from && to ? { ...timelineRange(from, to), capped: false } : await knownProjectRange(projectId, now)
-  return readTimeline(projectId, range, now)
+  const range = from && to ? { ...timelineRange(from, to), capped: false } : await knownProjectRange(projectId, seesWork, now)
+  return readTimeline(projectId, range, seesWork, now)
 }
 
-async function knownProjectRange(projectId: string, now: Date) {
+/** To someone who doesn't see the work, the dates of its plans alone: a start time or a run never widens it. */
+async function knownProjectRange(projectId: string, seesWork: boolean, now: Date) {
   const [tasks, worked, sprints, milestones] = await Promise.all([
     prisma.task.aggregate({
       where: { projectId, archived: false },
@@ -111,14 +113,15 @@ async function knownProjectRange(projectId: string, now: Date) {
     prisma.milestone.aggregate({ where: { projectId }, _min: { date: true }, _max: { date: true } }),
   ])
   return knownRange([
-    ...Object.values(tasks._min), ...Object.values(tasks._max),
-    worked._min.createdAt, worked._max.lastWorkedAt,
+    tasks._min.planStart, tasks._min.planFinish, tasks._max.planStart, tasks._max.planFinish,
+    ...(seesWork ? [tasks._min.scheduleNextDueAt, tasks._max.scheduleNextDueAt, worked._min.createdAt, worked._max.lastWorkedAt] : []),
     sprints._min.startDate, sprints._max.finishDate,
     milestones._min.date, milestones._max.date,
   ], now)
 }
 
-export async function readTimeline(projectId: string, range: Range & { capped?: boolean }, now: Date): Promise<Timeline> {
+/** `seesWork`: whether the reader reads the project's work; to anyone else it is the plans alone, with no runs or start times. */
+export async function readTimeline(projectId: string, range: Range & { capped?: boolean }, seesWork: boolean, now: Date): Promise<Timeline> {
   const project = await prisma.project.findUniqueOrThrow({ where: { id: projectId }, select: { key: true, personalOwnerId: true, personalSpace: true } })
   await ensureBuiltInTaskTypes(projectId)
   const types = await prisma.taskType.findMany({
@@ -147,16 +150,18 @@ export async function readTimeline(projectId: string, range: Range & { capped?: 
     return held[0] ?? types[0]?.id ?? null
   }
 
-  const runs = await readRunSlices(placeStorageOf({ id: projectId, ...project }), new Set(rows.map(t => t.id)), range, now)
+  const runs = seesWork
+    ? await readRunSlices(placeStorageOf({ id: projectId, ...project }), new Set(rows.map(t => t.id)), range, now)
+    : { slices: [], unavailable: null, truncated: false }
   const worked = new Set(runs.slices.map(s => s.taskId))
   const key = (n: number) => `${project.key}-${n}`
   const shape = (t: (typeof rows)[number]) => ({
     id: t.id, key: key(t.number), title: t.title, laneId: t.typeId, state: t.state, priority: t.priority,
-    runState: t.runState, needsYou: needsYou(t), assignedAgent: t.assignedAgent, planStart: t.planStart, planFinish: t.planFinish,
-    startAt: t.scheduleNextDueAt,
+    runState: seesWork ? t.runState : RUNS_UNSEEN.runState, needsYou: seesWork && needsYou(t), assignedAgent: t.assignedAgent,
+    planStart: t.planStart, planFinish: t.planFinish, startAt: seesWork ? t.scheduleNextDueAt : null,
   })
   const tasks = rows
-    .filter(t => planOverlaps(t.planStart, t.planFinish, range) || inRange(t.scheduleNextDueAt, range) || worked.has(t.id))
+    .filter(t => planOverlaps(t.planStart, t.planFinish, range) || (seesWork && inRange(t.scheduleNextDueAt, range)) || worked.has(t.id))
     .map(t => ({ ...shape(t), epicId: t.parentId }))
 
   const epics = epicRows

@@ -21,7 +21,7 @@ import {
 import { HttpError, prisma } from 'wasp/server'
 import { MEMBERSHIP_METHODS } from '@agenthix/core'
 import type { AddTaskCommentArgs, CreateTaskArgs, MoveTaskToColumnArgs, ProjectAccessLevel, TaskCommentView, TaskFields } from '@agenthix/core'
-import { taskCommentView, taskFields } from './taskWire'
+import { plannedTask, taskCommentView, taskFields } from './taskWire'
 import { checkedTaskModel } from '../models-settings/taskModelChoice'
 import { createTaskArgs, requireCommentContent, updateTaskArgs } from './taskArgs'
 import { taskRunner } from '../agents/TaskRunner'
@@ -29,7 +29,11 @@ import { replaceTaskRequests } from '../agents/manifestRequests'
 import { requireRole } from '../server/identity/requireRole'
 import { requireDefaultSiteRef } from '../sites/localSite'
 import { requireMayCreateProjectIn } from '../spaces/projectCreateGate'
-import { isOrgAdmin, requireProjectAdmin, requireMayWorkInProject, requireMayAssignAgents } from './membership'
+import { isOrgAdmin, NOTHING_CHANGED, requireProjectAdmin, requireMayAssignAgents } from './membership'
+import { requireMayComment, requireMayPlan, requireMayPlanTask } from './taskAccess'
+import { refuseChangingRuns, refuseWorkFields } from './workFields'
+import { deletePlannedTask } from './deletePlannedTask'
+import { requireOpenTopic } from './taskStateService'
 import { requireTaskAccess, requireAgentOnProject } from './resourceEntitlement'
 import { originByPerson, personQueuer } from './taskOnBehalfOf'
 import { checkedTaskWorkspace } from '../branches/taskWorkspace'
@@ -46,6 +50,8 @@ import { notifyBoardsOfTasks } from './boardNotify'
 import { LOST_ACCESS_REASON } from './taskOnBehalfOf'
 import { LOST_ACCESS_RUN_REFUSAL, WAITING_FOR_ANSWER_REASON, WAITING_FOR_ANSWER_RUN_REFUSAL } from '../agents/taskExecutionReasons'
 import { personActor } from './taskActivity'
+import { READ_BY_A_MEMBER } from './taskWords'
+import { takenUpBy } from './takeUp'
 import { refuseRunOfEpic } from './epicRules'
 import { moveTask as moveTaskInPlan } from './taskColumnService'
 import { refuseWhileRunning } from './taskArchiveActions'
@@ -200,13 +206,16 @@ export const deleteProject: DeleteProject<{ projectId: string }, any> = async ({
 export const createTask: CreateTask<CreateTaskArgs, TaskFields> = async (given, context) => {
   if (!context.user) throw new HttpError(401, 'Not authenticated')
   const args = createTaskArgs(given)
-  await requireMayWorkInProject(args.projectId, context.user.id, 'Creating a task in this project')
+  const { seesWork } = await requireMayPlan(args.projectId, context.user.id, 'Creating a task in this project')
+  refuseWorkFields(given, seesWork, { making: true })
   if (args.assignedAgentId) await requireAgentOnProject(args.projectId, args.assignedAgentId)
   // The model a task names is not part of the mobile app's contract: it is read off the request here.
-  const modelChoice = await checkedTaskModel((given as { modelChoice?: unknown }).modelChoice, { projectId: args.projectId, agentId: args.assignedAgentId, userId: context.user.id })
+  const modelChoice = !seesWork ? null : await checkedTaskModel((given as { modelChoice?: unknown }).modelChoice, { projectId: args.projectId, agentId: args.assignedAgentId, userId: context.user.id })
   // So is its workspace (live preview spec, part 2): read off the request, and checked to be one of the project's.
   const workspaceId = await checkedTaskWorkspace(args.projectId, (given as { workspaceId?: unknown }).workspaceId)
-  return taskFields(await createTaskRecord({ ...args, modelChoice, ...(workspaceId ? { workspaceId } : {}), origin: originByPerson(context.user.id) }))
+  return taskFields(await createTaskRecord({
+    ...args, modelChoice, ...(workspaceId ? { workspaceId } : {}), origin: originByPerson(context.user.id), by: { userId: context.user.id, seesWork, inPerson: true },
+  }), seesWork)
 }
 
 export const updateTask: UpdateTask<
@@ -227,17 +236,20 @@ export const updateTask: UpdateTask<
   // Wasp hands the operation whatever the request carried: each field is checked, and only these are kept.
   const { taskId, title, description, assignedAgentId, priority, labels } = updateTaskArgs(args)
   // The run state is not an edit: a person changes it by Run, Stop or Dismiss, which say what they do.
-  const projectId = await requireTaskAccess(taskId, context.user.id, 'Changing this task')
+  const { projectId, seesWork } = await requireMayPlanTask(taskId, context.user.id, 'Changing this task')
+  refuseWorkFields(args, seesWork)
   if (assignedAgentId) await requireAgentOnProject(projectId, assignedAgentId)
   const modelChoice = args.modelChoice === undefined ? undefined : await checkedTaskModel(args.modelChoice, {
     projectId, userId: context.user.id,
     agentId: assignedAgentId ?? (await prisma.task.findUnique({ where: { id: taskId }, select: { assignedAgentId: true } }))?.assignedAgentId,
   })
   const workspaceId = await checkedTaskWorkspace(projectId, args.workspaceId)
-  return updateTaskRecord({
+  const updated = await updateTaskRecord({
     taskId, title, description, assignedAgentId, priority, labels, actor: personActor(context.user.id),
+    by: { userId: context.user.id, seesWork, inPerson: true },
     ...(modelChoice !== undefined ? { modelChoice } : {}), ...(workspaceId !== undefined ? { workspaceId } : {}),
   })
+  return seesWork ? updated : plannedTask(taskId)
 }
 
 export const runTask: RunTask<{ taskId: string }, void> = async ({ taskId }, context) => {
@@ -263,7 +275,8 @@ export const runTask: RunTask<{ taskId: string }, void> = async ({ taskId }, con
   // run already queued or going.
   const { count } = await context.entities.Task.updateMany({
     where: { id: taskId, ...RUNNABLE_AGAIN },
-    data: askedToStart('person', personQueuer(context.user.id), 'queued by user'),
+    // Pressing Run takes the task up, and whoever presses it has read what it says.
+    data: { ...askedToStart('person', personQueuer(context.user.id), 'queued by user'), ...READ_BY_A_MEMBER, ...(await takenUpBy(task, context.user.id)) },
   })
   if (count === 0) throw new HttpError(409, 'A run of this task is already queued or under way')
   await notifyBoardsOfTasks([task.id])
@@ -275,7 +288,8 @@ export const runTask: RunTask<{ taskId: string }, void> = async ({ taskId }, con
 
 export const deleteTask: DeleteTask<{ taskId: string }, any> = async ({ taskId }, context) => {
   if (!context.user) throw new HttpError(401, 'Not authenticated')
-  await requireTaskAccess(taskId, context.user.id, 'Deleting this task')
+  const { seesWork } = await requireMayPlanTask(taskId, context.user.id, 'Deleting this task')
+  if (!seesWork) return deletePlannedTask(taskId)
   await refuseWhileRunning(taskId, 'delete')
   return deleteTaskRecord(taskId)
 }
@@ -283,8 +297,9 @@ export const deleteTask: DeleteTask<{ taskId: string }, any> = async ({ taskId }
 export const moveTaskToColumn: MoveTaskToColumn<MoveTaskToColumnArgs, TaskFields> = async (args, context) => {
   if (!context.user) throw new HttpError(401, 'Not authenticated')
   if (typeof args.columnId !== 'string' || !args.columnId) throw new HttpError(400, 'columnId must be a column id')
-  await requireTaskAccess(args.taskId, context.user.id, 'Changing this task')
-  return taskFields(await moveTaskInPlan(args.taskId, { columnId: args.columnId }, personActor(context.user.id)))
+  const { seesWork } = await requireMayPlanTask(args.taskId, context.user.id, 'Changing this task')
+  await refuseChangingRuns([args.taskId], { columnId: args.columnId }, seesWork)
+  return taskFields(await moveTaskInPlan(args.taskId, { columnId: args.columnId }, personActor(context.user.id)), seesWork)
 }
 
 export const addAgentToProject: AddAgentToProject<{ projectId: string; agentId: string }, any> = async (args, context) => {
@@ -325,7 +340,12 @@ export const addTaskComment: AddTaskComment<AddTaskCommentArgs, TaskCommentView>
   if (!context.user) throw new HttpError(401, 'Not authenticated')
   requireCommentContent(content)
   if (parentId !== undefined && parentId !== null && typeof parentId !== 'string') throw new HttpError(400, 'A reply names the comment it replies to by its id')
-  await requireTaskAccess(taskId, context.user.id, 'Commenting on this task')
+  const { seesWork } = await requireMayComment(taskId, context.user.id)
+  if (!seesWork) {
+    // A topic they can't read answers as one that isn't there; and only who reads a conversation saves from it.
+    if (parentId) await requireOpenTopic(taskId, parentId)
+    if (savedFromConversation === true) throw new HttpError(403, `Saving from the task's conversation needs the Member or Admin role in this project. ${NOTHING_CHANGED}`)
+  }
   return taskCommentView(await createTaskComment({
     taskId,
     authorType: 'USER',
@@ -335,7 +355,7 @@ export const addTaskComment: AddTaskComment<AddTaskCommentArgs, TaskCommentView>
     savedFromConversation: savedFromConversation === true,
     // What is saved from a conversation may hold the work, so only who sees the work reads it.
     open: savedFromConversation !== true,
-  }))
+  }), seesWork)
 }
 
 export { stopTask } from './stopTask'

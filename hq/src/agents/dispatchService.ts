@@ -53,7 +53,7 @@ import { fellBackLine, keepModelNote } from '../conversations/work/workers/workM
 import { personMayWorkInProject, OnBehalfOfLostAccessError } from '../projects/taskOnBehalfOf'
 import { placeStorageOf } from '../projects/personalProject'
 import { taskCommentsForRun } from './taskCommentsForRun'
-import { RunPersonLostAccessError } from './taskExecutionReasons'
+import { RunPersonLostAccessError, TaskRewordedError } from './taskExecutionReasons'
 import { scheduledChangeHold } from '../sites/scheduled/runHold'
 import { chooseTaskRun, readyTaskSession } from './taskRunModel'
 import { resolveSiteIdForSession } from './dispatchSiteResolution'
@@ -214,6 +214,7 @@ export async function dispatchTaskRun(
       projectId: true,
       onBehalfOfUserId: true,
       runOnBehalfOfUserId: true,
+      rewordedAt: true,
       modelChoice: true,
       number: true,
       type: { select: { name: true, columns: { select: { name: true, state: true }, orderBy: { order: 'asc' } } } },
@@ -242,6 +243,10 @@ export async function dispatchTaskRun(
 
   // Nothing starts in a closed project (spaces spec S18); said as that, never as the person's lost access.
   if (task.project.closedAt) throw new HttpError(409, NOTHING_STARTS_WHEN_CLOSED)
+
+  // The words this run is given are the ones just read here: changed since the claim by someone who can't see the
+  // work, they wait for a member to read them (access.md A10).
+  if (task.rewordedAt) throw new TaskRewordedError(taskId)
 
   // Every start of a task passes here — a person's Run or Start, an approval, a
   // start time or an agent's tool — so this is where a task whose person has lost access is held

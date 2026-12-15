@@ -4,10 +4,11 @@
  *
  * - A PERSON or PROJECT home is read by its members (adr-0209): the people with a `ConversationMember` row, and
  *   nobody else, whatever their role in the organisation or its project — anyone else is told it does not exist, as
- *   a chat is (adr-0041). A project's Viewer may read it but not speak in it (adr-0102). What a member sees of its
+ *   a chat is (adr-0041). A project's Viewer or Planner is in it as anyone
+ *   outside the project is (adr-0209, adr-0231); its Members read it and don't speak once it is closed. What a member sees of its
  *   records is then the one rule's (`members/reading.ts`), at each read.
- * - A TASK home is the team's (the overview's task-thread rules, 6): anyone who can see the task — any member of
- *   its project — reads it, and anyone who may work there speaks in it; a Viewer reads only. Its lead is the
+ * - A TASK home is the team's (the overview's task-thread rules, 6): anyone who may read its project's work
+ *   reads it, and anyone who may work there speaks in it: in a closed project nobody does. Its lead is the
  *   task's agent now, filled into the ref; an unassigned task's thread is read and not spoken in. Once its task
  *   is deleted it is closed, and its project's members still read it.
  * - A CLOSED conversation may be read and not spoken in.
@@ -60,14 +61,14 @@ export const CLOSED_WITH_ITS_PROJECT = ['LEFT_PROJECT', 'PROJECT_DELETED'] as co
 
 /**
  * A conversation with members of its own: read by a member, whoever opened it and whatever its home,
- * and spoken in by every member but a Viewer of its project. A member who cannot act in the home is answered in their
+ * and spoken in by every member, but by its project's own Members while the project is closed. A member who cannot act in the home is answered in their
  * own space (tools/turnPlace.ts, `members/home.ts` `workPlaceFor`), so their turn never has the home's authority.
  */
 async function readableAsMember(row: Row, userId: string) {
   if (!(await isPersonIn(row.id, userId))) throw new HttpError(404, CONVERSATION_NOT_FOUND)
   let standing: Standing = 'works'
   if (row.home === 'PROJECT') {
-    // A project's Viewer reads and does not speak (adr-0102); anyone else not in it speaks, and acts in their own space.
+    // A closed project's Members read and do not speak; anyone not doing its work speaks, and acts in their own space.
     const now = row.projectId ? await projectStanding(row.projectId, userId) : 'none'
     if (now === 'reads') standing = 'reads'
   }

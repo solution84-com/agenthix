@@ -88,12 +88,14 @@ describe('the Workspaces view @SC-657', () => {
     expect(Object.fromEntries(view.workspaces.map(w => [w.id, w.previewRunning]))).toEqual({ w1: false, w2: false })
   })
 
-  it('offers to add a workspace in Chat and in the projects the person works in, not where they are a Viewer @SC-658', async () => {
+  it("offers to add a workspace in Chat and in the projects the person works in, not in a closed one; one they only view isn't listed @SC-658", async () => {
     const me = await createUser()
     const works = await createProject({ name: 'Works', key: 'WORKS' })
     const reads = await createProject({ name: 'Reads', key: 'READS' })
     await joinProjectAs(works.id, me.id, 'MEMBER')
-    await joinProjectAs(reads.id, me.id, 'VIEWER')
+    await prisma.project.update({ where: { id: reads.id }, data: { closedAt: new Date() } })
+    await joinProjectAs(reads.id, me.id, 'MEMBER')
+    await joinProjectAs((await createProject({ name: 'Views', key: 'VIEWS' })).id, me.id, 'VIEWER')
 
     const { places } = await getWorkspacesAcrossPlacesQuery(undefined, ctx(me))
 

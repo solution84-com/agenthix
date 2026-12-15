@@ -30,6 +30,7 @@ import { parseDestinationsByProject, type OpenTasksDestination, type ProjectDest
 import { checkOpenTasksDestination, handOverOpenTasks, openTaskCountsOf } from '../projects/openTaskHandover'
 import { OWN_CONVERSATION_HOMES } from './erasePerson'
 import { disconnectPerson } from '../server/roomAccess'
+import { appTickets } from '../relays'
 import { onlyTheirs } from '../conversations/members/ownConversations'
 import { removePersonEverywhereIn } from '../conversations/members/membership'
 import { afterDepartures } from '../conversations/members/departure'
@@ -147,6 +148,8 @@ export const removePerson = async (args: RemovePersonArgs, context: Ctx): Promis
   if (handedOn.projectIds.length > 0) partsMayHaveChanged([context.user!.id])
   // Their sign-ins are gone; so are the screens they still have open, and every room those were in.
   void disconnectPerson(userId)
+  // Their open live apps end at every relay at once.
+  appTickets.revoke({ person: userId })
   // Their work in the conversations they left stops, recorded under the admin who removed them; the room sweep asks
   // again for any a site did not take.
   await afterDepartures(left, context.user!.id)

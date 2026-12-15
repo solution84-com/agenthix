@@ -28,7 +28,7 @@ export async function workspaceForBrief(
   }
   if (!found || found.ref.ownerType !== boundary.type || found.ref.ownerId !== boundary.id) return notHere
   try {
-    // Changing a workspace is working in it: a project's Viewer reads it and changes nothing.
+    // Changing a workspace is working in it: in a closed project its Members read it and change nothing.
     await reachWorkspace(found.ref.workspaceId, personId, 'work')
   } catch (err) {
     if (err instanceof HttpError && err.statusCode === 403) return { refusal: `you can only read ${found.name}, not change it` }

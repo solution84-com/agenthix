@@ -93,6 +93,9 @@ const cases: Case[] = [
   },
 ]
 
+/** What does the work refuses for want of membership; what plans answers as if the task, sprint or project were not there. */
+const OF_ITS_WORK: ReadonlySet<string> = new Set(['steerTaskRun', 'runTask', 'startAgentInProject', 'startAllAgents', 'stopAgentInProject'])
+
 describe('a write into a project requires membership of it', () => {
   for (const { name, call, prepare } of cases) {
     it(`${name} refuses an org admin who is not a member of this private project, and writes nothing`, async () => {
@@ -100,7 +103,7 @@ describe('a write into a project requires membership of it', () => {
       await prepare?.(cast)
       const before = await projectState()
 
-      await expect(Promise.resolve(call(cast, ctx(cast.outsider)))).rejects.toMatchObject({ statusCode: 403 })
+      await expect(Promise.resolve(call(cast, ctx(cast.outsider)))).rejects.toMatchObject({ statusCode: OF_ITS_WORK.has(name) ? 403 : 404 })
 
       expect(await projectState()).toEqual(before)
       expect(taskRunnerFake.startedTasks).toEqual([])

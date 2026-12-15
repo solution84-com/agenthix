@@ -76,7 +76,7 @@ export function ProjectCardsView({ projects, products, programs, lineOf, isLoadi
   const pinnedIds = new Set(pinned.map(p => p.id))
   const personal = rest.filter(p => p.personalOwnerId)
   const organisation = rest.filter(p => !p.personalOwnerId)
-  const joinable = ordered.filter(p => !p.isMember && !p.closedAt)
+  const others = ordered.filter(p => !p.isMember && !p.closedAt)
   const closed = ordered.filter(p => p.closedAt)
   const groups = spaceOf ? groupBySpace(ordered.filter(p => !pinnedIds.has(p.id)), spaceOf) : null
 
@@ -135,10 +135,10 @@ export function ProjectCardsView({ projects, products, programs, lineOf, isLoadi
                 </h2>
                 {g.space?.kind === 'PERSON' && <p className="-mt-1 text-small text-text-muted">Only you see these.</p>}
                 {g.mine.length > 0 && <div className={CARD_GRID}>{g.mine.map(card)}</div>}
-                {g.joinable.length > 0 && (
+                {g.others.length > 0 && (
                   <>
-                    <h3 className="text-small text-text-secondary">You can join · {g.joinable.length}</h3>
-                    <div className={CARD_GRID}>{g.joinable.map(card)}</div>
+                    <h3 className="text-small text-text-secondary">Others you can see · {g.others.length}</h3>
+                    <div className={CARD_GRID}>{g.others.map(card)}</div>
                   </>
                 )}
                 {g.closed.length > 0 && <ClosedFold count={g.closed.length}><div className={CARD_GRID}>{g.closed.map(card)}</div></ClosedFold>}
@@ -159,10 +159,10 @@ export function ProjectCardsView({ projects, products, programs, lineOf, isLoadi
                   <div className={CARD_GRID}>{organisation.map(card)}</div>
                 </section>
               )}
-              {joinable.length > 0 && (
-                <section aria-labelledby="joinable-projects-heading">
-                  <h2 id="joinable-projects-heading" className="mb-2 text-body font-medium text-text-primary">Other projects you can join · {joinable.length}</h2>
-                  <div className={CARD_GRID}>{joinable.map(card)}</div>
+              {others.length > 0 && (
+                <section aria-labelledby="other-projects-heading">
+                  <h2 id="other-projects-heading" className="mb-2 text-body font-medium text-text-primary">Other projects you can see · {others.length}</h2>
+                  <div className={CARD_GRID}>{others.map(card)}</div>
                 </section>
               )}
               {closed.length > 0 && <ClosedFold count={closed.length}><div className={CARD_GRID}>{closed.map(card)}</div></ClosedFold>}
@@ -170,7 +170,6 @@ export function ProjectCardsView({ projects, products, programs, lineOf, isLoadi
           )}
         </div>
       )}
-      {projectCard.dialog}
     </>
   )
 }

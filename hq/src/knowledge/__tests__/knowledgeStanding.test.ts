@@ -33,7 +33,7 @@ function setup() {
 }
 
 describe('a place\'s standing, at each call', () => {
-  it('lets a Viewer of an added place read it and change nothing there, asking no site to change @SC-1404', async () => {
+  it('lets a member of an added place that is closed read it and change nothing there, asking no site to change @SC-1404', async () => {
     const { service, sites, standings, records } = setup()
     standings.set('project:p-added|viv', 'reads')
     const r = conversation()
@@ -44,8 +44,8 @@ describe('a place\'s standing, at each call', () => {
       await service.deleteKnowledge(r, { page: 'added:release.md' }),
     ]) {
       expect(refused).toBe(
-        'added: is a project the person this acts for only reads: a Viewer reads its knowledge and changes nothing. ' +
-        'Tell the person what should change, and one of its Members or Admins can change it. Nothing was changed.',
+        'added: is a project the person this acts for may read and not change. ' +
+        'Tell the person what should change. Nothing was changed.',
       )
     }
     expect(sites.calls.filter(c => c.method !== 'read')).toEqual([])
@@ -55,12 +55,12 @@ describe('a place\'s standing, at each call', () => {
     expect(await service.editKnowledge(r, { page: 'own:release.md', old_string: 'Staging', new_string: 'Prod' })).toContain('Done: own:release.md edited.')
   })
 
-  it('re-checks a run\'s place at every call: demoted to Viewer, its next change is refused; removed, its place is gone @SC-1404', async () => {
+  it('re-checks a run\'s place at every call: its project closed, its next change is refused; its person made a Viewer or removed, its place is gone @SC-1404', async () => {
     const { service, standings } = setup()
     const r = run()
     expect(await service.editKnowledge(r, { page: 'own:release.md', old_string: 'Staging', new_string: 'Stage' })).toContain('Done:')
     standings.set('project:p-own|viv', 'reads')
-    expect(await service.editKnowledge(r, { page: 'own:release.md', old_string: 'Stage', new_string: 'Prod' })).toContain('a Viewer reads its knowledge and changes nothing')
+    expect(await service.editKnowledge(r, { page: 'own:release.md', old_string: 'Stage', new_string: 'Prod' })).toContain('may read and not change')
     standings.set('project:p-own|viv', 'none')
     expect(await service.readKnowledge(r, { page: 'own:release.md' })).toContain('There is no level by that name here. The levels you can reach are org:, platform:')
     const found = await service.searchKnowledge(r, { pattern: 'stag' })

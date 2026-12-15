@@ -8,6 +8,7 @@ import { prisma } from 'wasp/server'
 import type { ScheduledChangeKind } from '@agenthix/core'
 import { holdEnds } from './runHold'
 import { projectsOnSite } from './scheduledChanges'
+import { sharedWorkProjectsFilter } from '../../projects/membership'
 
 const OPEN = ['scheduled', 'pausing', 'running']
 const PAUSING_KINDS: ScheduledChangeKind[] = ['upgrade', 'resize', 'restore', 'move']
@@ -36,12 +37,9 @@ export async function scheduledNoticesFor(userId: string, now = new Date()): Pro
   for (const row of rows) {
     let projectKeys: string[] = []
     if (row.siteId) {
-      const mine = await prisma.projectMember.findMany({
-        where: { userId, project: { AND: [projectsOnSite(row.siteId), { personalOwnerId: null }] } },
-        select: { project: { select: { key: true } } },
-      })
+      const mine = await prisma.project.findMany({ where: { AND: [projectsOnSite(row.siteId), sharedWorkProjectsFilter(userId)] }, select: { key: true } })
       if (mine.length === 0) continue
-      projectKeys = mine.map(m => m.project.key)
+      projectKeys = mine.map(p => p.key)
     }
     out.push({
       key: `${row.id}:${row.at.toISOString()}`, kind: row.kind as ScheduledChangeKind, siteName: row.siteId ? row.site?.label ?? 'its site' : null,

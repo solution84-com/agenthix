@@ -58,6 +58,8 @@ export interface ProjectPlaceData {
   finishesOn?: Date | string | null
   /** Set while it is closed (spaces spec S18): every screen of it is read-only and says so. */
   closedAt?: Date | string | null
+  /** False for a Viewer, a Planner or someone it is only open to: they have its tasks, and nothing of its work. */
+  seesWork?: boolean
 }
 
 type Member = { userId: string; role: 'ADMIN' | 'MEMBER' }
@@ -136,6 +138,7 @@ export function projectTools(project: ProjectPlaceData, extra: {
   }
   // A personal project has storage of its own, on the site that holds the person's, and one member for good; Your
   // space works in the person's own storage.
+  if (project.seesWork === false) return [work]
   return [
     work,
     agentsAtWork,
@@ -170,25 +173,27 @@ export function useProjectPlace(key: string | undefined) {
   const personal = kind === 'personal' || kind === 'space'
   const ownerId = kind === 'space' ? project?.personalOwnerId ?? undefined : undefined
   const { data: authUser } = useAuth()
+  // What is asked of its work is asked only for who reads it (access.md A7): to anyone else it is refused.
+  const withWork = project?.seesWork === false ? undefined : project
 
   const { data: members } = useQuery(getProjectMembers, projectId ? { projectId } : undefined, { enabled: !!projectId && !personal })
   const { data: panelRows } = useQuery(getProjectPanelRows, projectId ? { projectId } : undefined, { enabled: !!projectId && !personal })
-  const { data: runs } = useQuery(getProjectActiveRuns, projectId ? { projectId } : undefined, { enabled: !!projectId })
+  const { data: runs } = useQuery(getProjectActiveRuns, withWork ? { projectId: withWork.id } : undefined, { enabled: !!withWork })
   // A personal project's conversations are the person's own, with any agent (spec §7).
   const { data: allAgents } = useQuery(getAgents, undefined, { enabled: personal })
   const { data: storageSite } = useQuery(getMyStorageSite, undefined, { enabled: kind === 'space' })
   usePlaceFileLinks()
-  const filesCounts = useFilesToolCounts(ownerId ? { ownerType: 'user', ownerId } : project ? { ownerType: 'project', ownerId: project.id } : undefined)
-  const storagePlace = ownerId ? { type: 'user' as const, id: ownerId } : project ? { type: 'project' as const, id: project.id } : undefined
+  const filesCounts = useFilesToolCounts(ownerId ? { ownerType: 'user', ownerId } : withWork ? { ownerType: 'project', ownerId: withWork.id } : undefined)
+  const storagePlace = ownerId ? { type: 'user' as const, id: ownerId } : withWork ? { type: 'project' as const, id: withWork.id } : undefined
   const workflows = useWorkflowsTool(storagePlace)
   const secrets = useSecretsTool(storagePlace)
-  const skills = useSkillsTool(project ? {
-    projectId: project.id,
-    name: kind === 'space' ? 'Your space' : project.name,
+  const skills = useSkillsTool(withWork ? {
+    projectId: withWork.id,
+    name: kind === 'space' ? 'Your space' : withWork.name,
     isSpace: kind === 'space',
-    agents: (personal ? (allAgents ?? []).map((a) => ({ id: a.id, name: a.name })) : project.agents.map((a) => ({ id: a.agent.id, name: a.agent.name }))),
+    agents: (personal ? (allAgents ?? []).map((a) => ({ id: a.id, name: a.name })) : withWork.agents.map((a) => ({ id: a.agent.id, name: a.agent.name }))),
   } : undefined)
-  const github = useGitHubTool(kind === 'shared' ? project : undefined)
+  const github = useGitHubTool(kind === 'shared' ? withWork : undefined)
   const { space: projectSpace } = useProjectSpace(projectId)
   useRecordProjectOpen(project)
 
@@ -226,8 +231,9 @@ export function useProjectPlace(key: string | undefined) {
     noAgentsNotice: 'Add an agent to this project to talk to it',
     facts: projectFacts(project, defaultAgent, projectSpace?.kind === 'PERSON' ? 'Your space' : projectSpace?.name),
     notice: project.closedAt ? <ClosedBanner project={project} closedAt={project.closedAt} isMember={isMember} /> : undefined,
-    teamRows: personal ? undefined : teamRows(project.id, panelRows as PanelRows | undefined),
-    linkedTools: personal ? chatLinkedTools(project.id) : memberAliases(project.id),
+    noConversations: !withWork,
+    teamRows: personal || !withWork ? undefined : teamRows(project.id, panelRows as PanelRows | undefined),
+    linkedTools: personal ? chatLinkedTools(project.id) : withWork ? memberAliases(project.id) : undefined,
     toolGroups: projectTools(project, {
       isProjectAdmin,
       space,

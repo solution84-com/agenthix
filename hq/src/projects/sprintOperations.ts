@@ -5,8 +5,7 @@
  * read them.
  */
 import { HttpError } from 'wasp/server'
-import { requireMayWorkInProject } from './membership'
-import { requireProjectVisible } from './resourceEntitlement'
+import { requireMayPlan, requireTasksReader } from './taskAccess'
 import { personActor } from './taskActivity'
 import type { BoardCard } from './boardCardService'
 import {
@@ -46,6 +45,7 @@ async function projectOfSprint(sprintId: string): Promise<string> {
   return (await sprintOf(text(sprintId, 'A sprint id'))).projectId
 }
 
+const SPRINT_NOT_FOUND = 'Sprint not found'
 const CHANGING_SPRINTS = "Changing this project's sprints"
 
 // ── Reads ──
@@ -53,22 +53,22 @@ const CHANGING_SPRINTS = "Changing this project's sprints"
 export const getProjectSprints = async (args: { projectId: string }, context: Ctx): Promise<ProjectSprints> => {
   const user = userOf(context)
   const projectId = text(args.projectId, 'A project id')
-  await requireProjectVisible(projectId, user.id)
-  return readProjectSprints(projectId)
+  const { seesWork } = await requireTasksReader(projectId, user.id)
+  return readProjectSprints(projectId, seesWork)
 }
 
 export const getProjectSprintTasks = async (args: { sprintId: string; includeArchived?: boolean }, context: Ctx): Promise<BoardCard[]> => {
   const user = userOf(context)
-  await requireProjectVisible(await projectOfSprint(args.sprintId), user.id, 'Sprint not found')
-  return readSprintTasks(args.sprintId, args.includeArchived === true)
+  const { seesWork } = await requireTasksReader(await projectOfSprint(args.sprintId), user.id, SPRINT_NOT_FOUND)
+  return readSprintTasks(args.sprintId, seesWork, args.includeArchived === true)
 }
 
 /** What can be planned into a sprint: the project's Backlog and To do in no sprint, and its epics. */
 export const getSprintPlanning = async (args: { projectId: string }, context: Ctx): Promise<SprintPlanning> => {
   const user = userOf(context)
   const projectId = text(args.projectId, 'A project id')
-  await requireProjectVisible(projectId, user.id)
-  return readSprintPlanning(projectId)
+  const { seesWork } = await requireTasksReader(projectId, user.id)
+  return readSprintPlanning(projectId, seesWork)
 }
 
 // ── The series ──
@@ -76,21 +76,21 @@ export const getSprintPlanning = async (args: { projectId: string }, context: Ct
 export const startSprints = async (args: { projectId: string; startDate: string | Date; days: number }, context: Ctx): Promise<SprintRow> => {
   const user = userOf(context)
   const projectId = text(args.projectId, 'A project id')
-  await requireMayWorkInProject(projectId, user.id, CHANGING_SPRINTS)
+  await requireMayPlan(projectId, user.id, CHANGING_SPRINTS)
   return startSeries(projectId, { startDate: day(args.startDate), days: args.days })
 }
 
 export const planNextSprint = async (args: { projectId: string }, context: Ctx): Promise<SprintRow> => {
   const user = userOf(context)
   const projectId = text(args.projectId, 'A project id')
-  await requireMayWorkInProject(projectId, user.id, CHANGING_SPRINTS)
+  await requireMayPlan(projectId, user.id, CHANGING_SPRINTS)
   return addNext(projectId)
 }
 
 export const setSprintLength = async (args: { projectId: string; days: number }, context: Ctx): Promise<SprintRow[]> => {
   const user = userOf(context)
   const projectId = text(args.projectId, 'A project id')
-  await requireMayWorkInProject(projectId, user.id, CHANGING_SPRINTS)
+  await requireMayPlan(projectId, user.id, CHANGING_SPRINTS)
   return setLength(projectId, args.days)
 }
 
@@ -99,7 +99,7 @@ export const setSprintLength = async (args: { projectId: string; days: number },
 /** Renames a sprint or sets its goal; null clears either. */
 export const updateProjectSprint = async (args: { sprintId: string; name?: string | null; goal?: string | null }, context: Ctx): Promise<SprintRow> => {
   const user = userOf(context)
-  await requireMayWorkInProject(await projectOfSprint(args.sprintId), user.id, CHANGING_SPRINTS)
+  await requireMayPlan(await projectOfSprint(args.sprintId), user.id, CHANGING_SPRINTS, SPRINT_NOT_FOUND)
   return updateSprint(args.sprintId, { name: args.name, goal: args.goal })
 }
 
@@ -109,7 +109,7 @@ export const addTasksToSprint = async (
   context: Ctx,
 ): Promise<{ taskIds: string[] }> => {
   const user = userOf(context)
-  await requireMayWorkInProject(await projectOfSprint(args.sprintId), user.id, 'Planning this sprint')
+  await requireMayPlan(await projectOfSprint(args.sprintId), user.id, 'Planning this sprint', SPRINT_NOT_FOUND)
   const afterTaskId = optionalText(args.afterTaskId, 'afterTaskId')
   const beforeTaskId = optionalText(args.beforeTaskId, 'beforeTaskId')
   if (afterTaskId && beforeTaskId) throw new HttpError(400, 'Name the task to place it after, or the one to place it before, not both')
@@ -121,7 +121,7 @@ export const addTasksToSprint = async (
 export const removeTasksFromSprint = async (args: { projectId: string; taskIds: string[] }, context: Ctx): Promise<{ taskIds: string[] }> => {
   const user = userOf(context)
   const projectId = text(args.projectId, 'A project id')
-  await requireMayWorkInProject(projectId, user.id, 'Planning this sprint')
+  await requireMayPlan(projectId, user.id, 'Planning this sprint')
   return { taskIds: await takeOutOfSprint(projectId, ids(args.taskIds, 'taskIds'), personActor(user.id)) }
 }
 
@@ -131,6 +131,6 @@ export const finishProjectSprint = async (
   context: Ctx,
 ): Promise<{ finished: SprintRow; next: SprintRow; movedTaskIds: string[]; unfinished: UnfinishedGoTo | null }> => {
   const user = userOf(context)
-  await requireMayWorkInProject(await projectOfSprint(args.sprintId), user.id, 'Finishing this sprint')
+  await requireMayPlan(await projectOfSprint(args.sprintId), user.id, 'Finishing this sprint', SPRINT_NOT_FOUND)
   return finishSprintRecord(args.sprintId, unfinishedGoTo(args.unfinished), personActor(user.id))
 }

@@ -13,6 +13,7 @@ import { requireRole } from '../server/identity/requireRole'
 import { entitledProjectsFilter } from '../projects/membership'
 import { ORG_NOTIFICATION_TYPES, OPEN_STATUSES, RUN_SHORT_NOTIFICATION, SITE_NOTIFICATION_TYPES, taskKeyOf } from './notificationKinds'
 import { syncAdminNotices } from './adminNotices'
+import { readableNotifications } from './readable'
 import { staleRequestIds } from './staleRequests'
 import { skillProposalsItem, SKILL_PROPOSALS_ITEM_TYPE } from '../assets/pages/review/attention'
 
@@ -100,7 +101,7 @@ export const getNeedsAttention = async (_args: unknown, context: Ctx): Promise<A
     orderBy: { createdAt: 'desc' },
   })
   // An approval answered before its notification cleared is handled here, as the panel does.
-  const requests = open.filter(n => n.type === 'tool_approval')
+  const requests = await readableNotifications(open.filter(n => n.type === 'tool_approval'), me)
   const answered = new Set(await staleRequestIds(requests))
   if (answered.size > 0) {
     await prisma.notification.updateMany({ where: { id: { in: [...answered] }, userId: me }, data: { status: 'handled' } })

@@ -2,14 +2,15 @@
  * The two task lists (spec T1–T5, Y1): a project's Tasks (`getTaskList`) and Your tasks (`getMyTaskList`), each one
  * query with its filters, order, scorecard counts and paging. A list holds what is open and what was done in the
  * last 30 days; with Archived, the archived tasks instead. Your tasks is the person's planned work: the tasks whose
- * *For* is them (ADR-0095), in every project they may see, epics aside (D9). What needs the person is in Runs.
+ * *For* is them (ADR-0095), in every project whose tasks they see, epics aside (D9). What needs the person is in Runs.
  */
 import { HttpError, prisma } from 'wasp/server'
 import type { GetTaskList, GetMyTaskList } from 'wasp/server/operations'
 import type { Prisma } from '@prisma/client'
 import { TASK_STATE_LABELS, type ExecutionState, type TaskTypeKind } from '@agenthix/core'
-import { entitledProjectsFilter } from '../membership'
-import { requireProjectVisible } from '../resourceEntitlement'
+import { projectsWithWork } from '../membership'
+import { requireSeesTasks, taskProjectsFilter } from '../taskAccess'
+import { RUNS_UNSEEN } from '../taskWire'
 import { withDisplayReasons } from '../taskReasonDisplay'
 import { DONE_WINDOW_MS } from '../myTasksQueries'
 import { parseTaskListArgs, type ProjectTaskListArgs, type TaskListArgs } from './taskListArgs'
@@ -47,15 +48,15 @@ export const getTaskList: GetTaskList<ProjectTaskListArgs & { today?: string }, 
   const projectId = (raw as { projectId?: unknown } | null)?.projectId
   if (typeof projectId !== 'string' || !projectId) throw new HttpError(400, 'projectId is required. Nothing was changed.')
   const args = parseTaskListArgs(raw)
-  await requireProjectVisible(projectId, context.user.id)
-  return readTaskList({ projectId }, args, todayOf(raw), projectId)
+  await requireSeesTasks(projectId, context.user.id)
+  return readTaskList({ projectId }, args, todayOf(raw), projectId, context.user.id)
 }
 
 export const getMyTaskList: GetMyTaskList<(TaskListArgs & { today?: string }) | void, TaskListPageWire> = async (raw, context) => {
   if (!context.user) throw new HttpError(401, 'Not authenticated')
   const args = parseTaskListArgs(raw)
   const me = context.user.id
-  return readTaskList({ onBehalfOfUserId: me, NOT: { type: { is: { kind: 'EPIC' } } }, project: entitledProjectsFilter(me) }, args, todayOf(raw), null)
+  return readTaskList({ onBehalfOfUserId: me, NOT: { type: { is: { kind: 'EPIC' } } }, project: taskProjectsFilter(me) }, args, todayOf(raw), null, me)
 }
 
 const dayOf = (d: Date | null | undefined) => (d ? d.toISOString().slice(0, 10) : null)
@@ -68,7 +69,7 @@ function typeOf(row: Row): { name: string; icon: string; kind: TaskTypeKind } {
 }
 
 /** `projectId` is the project a project's list is of: only then are its custom fields read. */
-async function readTaskList(scope: Prisma.TaskWhereInput, args: TaskListArgs, today: string, projectId: string | null): Promise<TaskListPageWire> {
+async function readTaskList(scope: Prisma.TaskWhereInput, args: TaskListArgs, today: string, projectId: string | null, readerId: string): Promise<TaskListPageWire> {
   const since = new Date(Date.now() - DONE_WINDOW_MS)
   const where: Prisma.TaskWhereInput = args.archived
     ? { ...scope, archived: true }
@@ -92,10 +93,12 @@ async function readTaskList(scope: Prisma.TaskWhereInput, args: TaskListArgs, to
 
   const listed = rows.map(listedOf)
   const page = pageOf(listed, args, today, projectId ? 'rank' : 'due')
+  // Nothing above reads what an agent is doing, so no filter, count or order tells of it (D9).
+  const withWork = await projectsWithWork(page.rows.map(r => r.projectId), readerId)
   const pageRows = await withDisplayReasons(page.rows.map(r => r.row))
 
   return {
-    rows: pageRows.map((row, i) => rowWire(row, page.rows[i], today, progress.get(row.id) ?? null)),
+    rows: pageRows.map((row, i) => rowWire(row, page.rows[i], today, progress.get(row.id) ?? null, withWork.has(row.projectId))),
     hasMore: page.hasMore,
     total: listed.length,
     counts: page.counts,
@@ -117,14 +120,14 @@ function listedOf(row: Row): Listed {
 
 const RING_DETAIL = new Set<ExecutionState>(['NEEDS_YOU', 'FAILED', 'WAITING'])
 
-function rowWire(row: Row, listed: Listed, today: string, progress: TaskListRowWire['progress']): TaskListRowWire {
+function rowWire(row: Row, listed: Listed, today: string, progress: TaskListRowWire['progress'], seesWork: boolean): TaskListRowWire {
   const type = typeOf(row)
   return {
     id: row.id, key: `${row.project.key}-${row.number}`, number: row.number, title: row.title, priority: row.priority,
-    state: row.state, executionState: row.executionState, type,
+    state: row.state, executionState: seesWork ? row.executionState : RUNS_UNSEEN.executionState, type,
     column: { id: row.typeColumn?.id ?? null, name: listed.columnName },
     project: row.project, agent: row.assignedAgent,
-    runDetail: RING_DETAIL.has(row.executionState) ? row.runStateReason : null,
+    runDetail: seesWork && RING_DETAIL.has(row.executionState) ? row.runStateReason : null,
     epic: row.parent, sprint: row.sprint ? { id: row.sprint.id, name: sprintName(row.sprint) } : null,
     due: listed.due, late: isLate(listed, today),
     fields: Object.fromEntries(row.fieldValues.map(v => [v.fieldId, { optionId: v.optionId, name: v.option.name }])),

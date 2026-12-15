@@ -5,8 +5,7 @@ import type { ProjectCardLine } from '../projectCardQueries'
 export const PIN_SAYS = { pin: 'Pin: shows it on Home and in the chat bar', unpin: 'Unpin: takes it off Home and the chat bar' }
 
 /**
- * A card's state line. Someone not in the project is not told what needs *them* there; they see what is running
- * and open. Null while the line is being read.
+ * A card's state line. Someone not in the project is not told what needs *them* there; they see what is open. Null while the line is being read.
  */
 export function cardCounts(line: ProjectCardLine | undefined, isMember: boolean): ProjectCardCounts | null {
   if (!line) return null

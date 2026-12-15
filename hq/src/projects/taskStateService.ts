@@ -7,6 +7,7 @@
  */
 import { HttpError, prisma } from 'wasp/server'
 import { recordTaskActivity } from './taskActivity'
+import { OPEN_COMMENTS } from './taskWire'
 
 /** What hq writes as a comment to carry a tool request or its denial: a record of the run, not someone commenting. */
 const RUN_MARKER = /^__MANIFEST_[A-Z]+__/
@@ -20,6 +21,15 @@ async function requireReplyParent(taskId: string, parentId: string): Promise<voi
   if (parent.parentId !== null) {
     throw new HttpError(400, 'A reply goes under the comment that starts the thread, not under another reply. Nothing was changed.')
   }
+}
+
+/** For someone who doesn't see the work: a topic closed to them answers as one that is not there, in the same words. */
+export async function requireOpenTopic(taskId: string, parentId: string): Promise<void> {
+  if (!(await isOpenTopic(taskId, parentId))) throw new HttpError(404, 'The comment this replies to is not on this task. Nothing was changed.')
+}
+
+async function isOpenTopic(taskId: string, commentId: string): Promise<boolean> {
+  return (await prisma.taskComment.findFirst({ where: { id: commentId, taskId, ...OPEN_COMMENTS }, select: { id: true } })) !== null
 }
 
 // ── Task Comments ─────────────────────────────────────────────────────────────
@@ -61,8 +71,11 @@ export async function createTaskComment({
     await recordTaskActivity({ taskId, kind: 'COMMENTED', actor, detail: { commentId: comment.id, parentId: comment.parentId } })
   }
 
+  // An open comment goes to whoever sees the tasks, without the run it came from; any other only to the work's room.
+  // A reply is as closed as its topic, as it is read (`getTaskComments`).
+  const toAll = comment.open && (!comment.parentId || await isOpenTopic(taskId, comment.parentId))
   const io = (globalThis as any).__wasp_io__
-  io?.to(`task:${taskId}`).emit('taskCommentAdded', {
+  io?.to(toAll ? `plan:${taskId}` : `task:${taskId}`).emit('taskCommentAdded', {
     id: comment.id,
     taskId: comment.taskId,
     authorType: comment.authorType,
@@ -70,7 +83,7 @@ export async function createTaskComment({
     agentName: comment.agent?.name ?? null,
     agentHandle: comment.agent?.handle ?? null,
     userId: comment.userId,
-    runId: comment.runId,
+    runId: toAll ? null : comment.runId,
     parentId: comment.parentId,
     content: comment.content,
     createdAt: comment.createdAt,

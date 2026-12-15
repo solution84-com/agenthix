@@ -23,14 +23,14 @@ describe('open_board @SC-556', () => {
     const outcome = await t.run(turnCapability(), { projectId: 'WEB', kind: 'STATE' }, { signal })
     expect(card).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
       toolName: 'open_board', target: { kind: 'board', id: 'state', label: 'Task state' },
-    }))
+    }), null)
     expect(outcome).toMatchObject({ status: 'done', result: { shown: true, board: 'Task state', columns: [{ name: 'Backlog', count: 2 }, { name: 'To do', count: 1 }] } })
   })
 
   it('opens a saved board by its id', async () => {
     const { tool: t, card } = tool(async () => ({ board: { boardId: 'b1', name: 'Launch', kind: 'FIELD', builtIn: false }, columns: [] }))
     await t.run(turnCapability(), { projectId: 'WEB', boardId: 'b1' }, { signal })
-    expect(card).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ target: { kind: 'board', id: 'b1', label: 'Launch' } }))
+    expect(card).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ target: { kind: 'board', id: 'b1', label: 'Launch' } }), null)
   })
 
   it("passes get_board's refusal on, in its own words, and shows nothing", async () => {

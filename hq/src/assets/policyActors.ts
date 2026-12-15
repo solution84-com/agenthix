@@ -1,24 +1,24 @@
 /**
  * The policy's actors and targets read from hq's records, and the check every Wasp operation makes with them
  * (`policy.ts`). An account's organisation role is its `UserSettings.role`; a Library maintainer has a
- * `LibraryMaintainer` row; a project role is its `ProjectMember` row.
+ * `LibraryMaintainer` row; a project role counts only where they do its work.
  */
 import { HttpError, prisma } from 'wasp/server'
 import type { Db } from '../packages/packageStore'
 import { assertMay, PolicyError, type AssetAction, type PersonActor, type PolicyTarget } from './policy'
+import { mayWorkInProject, projectRole } from '../projects/membership'
 
 /** A person who left (deactivated) or has no account here holds nothing, whatever their rows say. */
 export async function personActor(userId: string, db: Db, projectId?: string): Promise<PersonActor> {
-  const [user, settings, maintainer, member] = await Promise.all([
+  const [user, settings, maintainer, role] = await Promise.all([
     db.user.findUnique({ where: { id: userId }, select: { deactivatedAt: true } }),
     db.userSettings.findUnique({ where: { userId }, select: { role: true } }),
     db.libraryMaintainer.findUnique({ where: { userId }, select: { userId: true } }),
-    projectId ? db.projectMember.findFirst({ where: { projectId, userId }, select: { role: true, project: { select: { closedAt: true } } } }) : null,
+    // Nobody changes a closed project (spaces spec S18), and a Viewer or a Planner has none of its work.
+    projectId && (await mayWorkInProject(projectId, userId)) ? projectRole(projectId, userId) : null,
   ])
-  // A closed project is read-only for everyone (spaces spec S18): its members hold what a Viewer holds.
-  const projectRole = member ? (member.project.closedAt ? 'VIEWER' as const : member.role) : null
   if (!user || user.deactivatedAt) return { kind: 'person', userId, role: null, libraryMaintainer: false, projectRole: null }
-  return { kind: 'person', userId, role: settings?.role ?? null, libraryMaintainer: maintainer !== null, projectRole }
+  return { kind: 'person', userId, role: settings?.role ?? null, libraryMaintainer: maintainer !== null, projectRole: role }
 }
 
 export async function organisationTarget(db: Db): Promise<Extract<PolicyTarget, { level: 'organisation' }>> {

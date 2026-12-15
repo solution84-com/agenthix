@@ -20,7 +20,7 @@ export type TaskListRowWire = {
   column: { id: string | null; name: string }
   project: { id: string; key: string; name: string }
   agent: { id: string; name: string; handle: string } | null
-  /** What its run is doing, after the state, in its avatar's words ("asked you something"). */
+  /** What its run is doing, after the state, in its avatar's words ("asked you something"); null to someone who doesn't see the work. */
   runDetail: string | null
   epic: { id: string; title: string } | null
   sprint: { id: string; name: string } | null

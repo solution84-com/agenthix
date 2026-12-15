@@ -1,10 +1,10 @@
 /**
  * A task named by its key (WAL-2, any case) or its id: the one place either becomes the id every check uses. A key is
- * looked for only in the projects whose work the person may read: a task they can't see answers exactly as a key that
+ * looked for only in the projects whose tasks the person sees: one they can't answers exactly as a key that
  * names no task (spaces spec S13), so a key never tells them a private project's task exists.
  */
 import { prisma } from 'wasp/server'
-import { entitledProjectsFilter } from '../../projects/membership'
+import { taskProjectsFilter } from '../../projects/taskAccess'
 import { ControlPlaneError, type CallerContext } from './types'
 import { actingPerson } from './runPerson'
 
@@ -23,7 +23,7 @@ export async function taskIdFor(words: string, personId: string | null): Promise
   const match = TASK_KEY.exec(given)
   if (match && personId) {
     const task = await prisma.task.findFirst({
-      where: { number: Number(match[2]), project: { AND: [{ key: match[1]!.toUpperCase() }, entitledProjectsFilter(personId)] } },
+      where: { number: Number(match[2]), project: { AND: [{ key: match[1]!.toUpperCase() }, taskProjectsFilter(personId)] } },
       select: { id: true },
     })
     if (task) return { taskId: task.id }

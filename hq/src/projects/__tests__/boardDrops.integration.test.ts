@@ -49,7 +49,7 @@ describe('a drop on a type\'s board', () => {
     const fixing = (await addTypeColumn({ typeId: bug.id, name: 'Fixing', state: 'IN_PROGRESS' })).columns.find(c => c.name === 'Fixing')!
     const a = await make('A', { typeId: bug.id, columnId: fixing.id })
     const b = await make('B', { typeId: bug.id })
-    const card = await dropOnBoard({ projectId: p.id, kind: 'TYPE', typeId: bug.id }, { taskId: b.id, column: fixing.id, beforeTaskId: a.id })
+    const card = await dropOnBoard({ projectId: p.id, kind: 'TYPE', typeId: bug.id }, { taskId: b.id, column: fixing.id, beforeTaskId: a.id }, null, true)
     expect(card.column).toMatchObject({ id: fixing.id, state: 'IN_PROGRESS' })
     expect(await row(b.id)).toMatchObject({ columnId: fixing.id, state: 'IN_PROGRESS' })
     expect(await ordered(p.id)).toEqual(['B', 'A'])
@@ -61,9 +61,9 @@ describe('a drop on a type\'s board', () => {
     const t = await make('A task')
     const taskTodo = await prisma.typeColumn.findFirstOrThrow({ where: { typeId: builtIn.TASK, state: 'TODO' } })
     const board = { projectId: p.id, kind: 'TYPE' as const, typeId: bug.id }
-    await expect(dropOnBoard(board, { taskId: t.id, column: bug.columns[1].id })).rejects.toMatchObject({ statusCode: 400 })
+    await expect(dropOnBoard(board, { taskId: t.id, column: bug.columns[1].id }, null, true)).rejects.toMatchObject({ statusCode: 400 })
     const b = await make('A bug', { typeId: bug.id })
-    await expect(dropOnBoard(board, { taskId: b.id, column: taskTodo.id })).rejects.toMatchObject({ statusCode: 400 })
+    await expect(dropOnBoard(board, { taskId: b.id, column: taskTodo.id }, null, true)).rejects.toMatchObject({ statusCode: 400 })
   })
 })
 
@@ -74,7 +74,7 @@ describe('a drop on the task state board', () => {
     const extra = await addTypeColumn({ typeId: bug.id, name: 'Triaged', state: 'TODO' })
     const defaultTodo = extra.columns.find(c => c.state === 'TODO' && c.defaultForState)!
     const t = await make('A', { typeId: bug.id })
-    await dropOnBoard({ projectId: p.id, kind: 'STATE' }, { taskId: t.id, column: 'TODO' })
+    await dropOnBoard({ projectId: p.id, kind: 'STATE' }, { taskId: t.id, column: 'TODO' }, null, true)
     expect(await row(t.id)).toMatchObject({ state: 'TODO', columnId: defaultTodo.id })
   })
 
@@ -84,7 +84,7 @@ describe('a drop on the task state board', () => {
     const triaged = (await addTypeColumn({ typeId: bug.id, name: 'Triaged', state: 'TODO' })).columns.find(c => c.name === 'Triaged')!
     const a = await make('A', { typeId: bug.id, state: 'TODO' })
     const b = await make('B', { typeId: bug.id, columnId: triaged.id })
-    await dropOnBoard({ projectId: p.id, kind: 'STATE' }, { taskId: b.id, column: 'TODO', beforeTaskId: a.id })
+    await dropOnBoard({ projectId: p.id, kind: 'STATE' }, { taskId: b.id, column: 'TODO', beforeTaskId: a.id }, null, true)
     expect(await row(b.id)).toMatchObject({ columnId: triaged.id })
     expect(await ordered(p.id)).toEqual(['B', 'A'])
   })
@@ -96,10 +96,10 @@ describe('a drop on a field\'s board', () => {
     const field = await createCustomField({ projectId: p.id, name: 'Stage', options: [{ name: 'Design' }] })
     const saved = await saveBoard({ projectId: p.id, name: 'Stages', kind: 'FIELD', fieldId: field.id })
     const t = await make('A')
-    await dropOnBoard({ boardId: saved.id }, { taskId: t.id, column: field.options[0].id })
+    await dropOnBoard({ boardId: saved.id }, { taskId: t.id, column: field.options[0].id }, null, true)
     expect(await prisma.taskFieldValue.findMany({ where: { taskId: t.id } })).toMatchObject([{ optionId: field.options[0].id }])
     expect((await row(t.id)).state).toBe('BACKLOG')
-    await dropOnBoard({ boardId: saved.id }, { taskId: t.id, column: NO_VALUE_KEY })
+    await dropOnBoard({ boardId: saved.id }, { taskId: t.id, column: NO_VALUE_KEY }, null, true)
     expect(await prisma.taskFieldValue.count({ where: { taskId: t.id } })).toBe(0)
   })
 })
@@ -108,7 +108,7 @@ describe('the execution board', () => {
   it('is never dragged', async () => {
     const { project: p, make } = await project()
     const t = await make('A')
-    await expect(dropOnBoard({ projectId: p.id, kind: 'EXECUTION' }, { taskId: t.id, column: 'RUNNING' })).rejects.toMatchObject({ message: EXECUTION_NOT_DRAGGED })
+    await expect(dropOnBoard({ projectId: p.id, kind: 'EXECUTION' }, { taskId: t.id, column: 'RUNNING' }, null, true)).rejects.toMatchObject({ message: EXECUTION_NOT_DRAGGED })
   })
 })
 
@@ -122,7 +122,7 @@ describe('a drop on a filtered board', () => {
     const epic = await make('Epic', { typeId: (await ensureBuiltInTaskTypes(p.id)).EPIC })
     for (const t of [a, c, d]) await prisma.task.update({ where: { id: t.id }, data: { parentId: epic.id } })
     const board = { projectId: p.id, kind: 'STATE' as const, filter: { epicId: epic.id } }
-    await dropOnBoard(board, { taskId: d.id, column: 'TODO', afterTaskId: a.id })
+    await dropOnBoard(board, { taskId: d.id, column: 'TODO', afterTaskId: a.id }, null, true)
     expect((await ordered(p.id)).filter(t => t !== 'Epic')).toEqual(['A', 'D', 'Hidden', 'C'])
   })
 
@@ -131,9 +131,9 @@ describe('a drop on a filtered board', () => {
     const a = await make('A', { state: 'TODO' })
     const b = await make('B')
     const t = await make('T', { state: 'TODO' })
-    await expect(dropOnBoard({ projectId: p.id, kind: 'STATE' }, { taskId: t.id, column: 'TODO', afterTaskId: b.id }))
+    await expect(dropOnBoard({ projectId: p.id, kind: 'STATE' }, { taskId: t.id, column: 'TODO', afterTaskId: b.id }, null, true))
       .rejects.toMatchObject({ statusCode: 409, message: NEIGHBOUR_MOVED })
-    await expect(dropOnBoard({ projectId: p.id, kind: 'STATE', filter: { agentId: 'nobody' } }, { taskId: t.id, column: 'TODO', afterTaskId: a.id }))
+    await expect(dropOnBoard({ projectId: p.id, kind: 'STATE', filter: { agentId: 'nobody' } }, { taskId: t.id, column: 'TODO', afterTaskId: a.id }, null, true))
       .rejects.toMatchObject({ statusCode: 409 })
   })
 })

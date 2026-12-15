@@ -63,8 +63,8 @@ describe("a turn in a project's conversation @SC-950", () => {
     expect(await prisma.task.findUnique({ where: { id: made.taskId } })).toMatchObject({ onBehalfOfUserId: member.id, runState: 'RUN_NONE', state: 'BACKLOG' })
   })
 
-  it("on its Viewer's behalf reads and changes nothing", async () => {
-    await expect(callOperation('get_task_details', inProject(viewer.id), { taskId: task.id })).resolves.toBeDefined()
+  it("on its Viewer's behalf neither reads nor changes it", async () => {
+    await expectForbidden(callOperation('get_task_details', inProject(viewer.id), { taskId: task.id }))
     await expectForbidden(callOperation('archive_task', inProject(viewer.id), { taskId: task.id }))
     await expectForbidden(callOperation('add_comment', inProject(viewer.id), { taskId: task.id, content: 'hi' }))
     expect(await prisma.taskComment.count()).toBe(0)

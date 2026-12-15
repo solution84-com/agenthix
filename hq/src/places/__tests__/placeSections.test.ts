@@ -32,6 +32,14 @@ describe('placeSections @SC-1021', () => {
   })
 })
 
+describe('a place whose conversations the person may not read', () => {
+  it('has no Conversations section, and its address opens Overview', () => {
+    const place = testPlace({ noConversations: true })
+    expect(placeSections(place).map(t => t.id)).not.toContain('conversations')
+    expect(chosenSection(place, 'conversations')).toBe('overview')
+  })
+})
+
 describe('chosenSection: what the address opens @SC-1021', () => {
   const place = testPlace()
 

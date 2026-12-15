@@ -1,9 +1,9 @@
 /**
  * The Projects screen's card line (every screen reviewed spec §3): for each
- * project the person can see — theirs, and every open one, which they may
- * join (adr-0099) — what is happening in it now: how many of its
- * tasks need a person, how many are running, how many are open — when it last
- * ran anything, and when anything in it last changed, which orders the list.
+ * project the person can see — theirs, and every one open to them — how many
+ * of its tasks are open and when it last changed, which orders the list; and,
+ * where they may read its work, how many tasks need a person, how many are
+ * running and when it last ran anything.
  * The rest of the card (name, avatar, description) is `getProjects`.
  *
  * Needs you and running are hq's own task state (the Tasks tool's rule,
@@ -13,8 +13,8 @@
  */
 import type { GetProjectCards } from 'wasp/server/operations'
 import { HttpError, prisma } from 'wasp/server'
-import { roleWorks, type ProjectCard, type ProjectCardsView } from '@agenthix/core'
-import { visibleProjectsFilter } from './membership'
+import type { ProjectCard, ProjectCardsView } from '@agenthix/core'
+import { projectsWithWork, visibleProjectsFilter } from './membership'
 import { needsYou, NEEDS_YOU_SELECT } from './needsYou'
 import { NO_AGENT_REASON } from '../agents/taskExecutionReasons'
 import { readRunUsage, lastRunBy } from '../sessions/runUsageRead'
@@ -30,11 +30,12 @@ export const getProjectCards: GetProjectCards<void, ProjectCardsView> = async (_
     select: { id: true, updatedAt: true, personalOwnerId: true, personalSpace: true, members: { where: { userId: me }, select: { role: true } } },
   })
   const ids = projects.map(p => p.id)
+  const withWork = await projectsWithWork(ids, me)
   const [tasks, usage] = await Promise.all([
     // Only the tasks that can need a person or be running: needsYou is false for the rest.
     prisma.task.findMany({
       where: {
-        projectId: { in: ids },
+        projectId: { in: [...withWork] },
         archived: false,
         OR: [
           { runState: { in: ['RUN_BLOCKED', 'RUN_FAILED', 'RUN_ACTIVE', 'RUN_QUEUED'] } },
@@ -55,12 +56,11 @@ export const getProjectCards: GetProjectCards<void, ProjectCardsView> = async (_
   const cards = projects.map((p): ProjectCard => {
     const here = tasks.filter(t => t.projectId === p.id)
     const waiting = here.filter(needsYou)
-    const ranAt = lastRun.get(p.personalOwnerId && p.personalSpace ? `user:${p.personalOwnerId}` : `project:${p.id}`) ?? null
+    const ranAt = withWork.has(p.id) ? lastRun.get(p.personalOwnerId && p.personalSpace ? `user:${p.personalOwnerId}` : `project:${p.id}`) ?? null : null
     return {
       projectId: p.id,
       isMember: p.personalOwnerId ? p.personalOwnerId === me : p.members.length > 0,
-      // A viewer can act on none of it, so nothing in a project they only view needs them.
-      needsYouCount: p.members[0] && !roleWorks(p.members[0].role) ? 0 : waiting.length,
+      needsYouCount: waiting.length,
       runningCount: here.filter(t => t.runState === 'RUN_ACTIVE' && !needsYou(t)).length,
       lastRunAt: ranAt,
       openCount: openBy.get(p.id) ?? 0,

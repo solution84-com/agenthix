@@ -96,7 +96,7 @@ describe('unarchiving a task (T9)', () => {
     const outsider = await createUserWithRole('MEMBER')
     const project = await createProject({ accessLevel: 'PRIVATE' })
     await prisma.task.update({ where: { id: c.task.id }, data: { projectId: project.id } })
-    await expect(unarchiveTask({ taskId: c.task.id }, ctx(outsider))).rejects.toMatchObject({ statusCode: 403 })
+    await expect(unarchiveTask({ taskId: c.task.id }, ctx(outsider))).rejects.toMatchObject({ statusCode: 404 })
     expect((await prisma.task.findUniqueOrThrow({ where: { id: c.task.id } })).archived).toBe(true)
   })
 })

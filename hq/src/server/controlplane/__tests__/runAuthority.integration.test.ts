@@ -2,7 +2,7 @@
  * A run is bounded by the person it is for (adr-0101), against the real test
  * database: each control-plane operation checks the run's person — their
  * current organisation role for what is organisation-wide, and their role in
- * the project for the rest, a Viewer reading and changing nothing (adr-0102) —
+ * the project for the rest, a Viewer having none of its work (adr-0102, adr-0231) —
  * as the browser checks the signed-in person, inside the run's own project. The
  * agent's permissions, Bypassed included, change none of it.
  */
@@ -110,9 +110,11 @@ describe('a project chat is checked against its person (adr-0101) @SC-621', () =
     await expect(call(await projectChat(member.id), tool, args())).resolves.toBeDefined()
   })
 
-  it("its Viewer still reads what a member reads", async () => {
-    await expect(call(await projectChat(viewer.id), 'get_task_details', { taskId: task.id })).resolves.toBeDefined()
-    await expect(call(await projectChat(viewer.id), 'list_milestones', { projectId: project.id })).resolves.toBeDefined()
+  it("its Viewer reads none of it there, and its Member does", async () => {
+    for (const [tool, args] of [['get_task_details', { taskId: task.id }], ['list_milestones', { projectId: project.id }]] as const) {
+      await expectForbidden(call(await projectChat(viewer.id), tool, args))
+      await expect(call(await projectChat(member.id), tool, args)).resolves.toBeDefined()
+    }
   })
 
   it('an outsider may not, whatever their role', async () => {
@@ -188,11 +190,14 @@ describe("a chat in its person's own storage keeps working, through the same che
     await expectForbidden(call(chat, 'create_team', { name: 'U', purpose: 'p', agentIds: [] }))
   })
 
-  it('reaches the projects its person is a member of, and no other', async () => {
+  it('reaches the projects its person is a member of, the tasks of those open to them, and no other', async () => {
     const chat = await ownChat(member.id, 'MEMBER')
     await expect(call(chat, 'get_task_details', { taskId: task.id })).resolves.toBeDefined()
     const stranger = await createProject({ accessLevel: 'OPEN' })
     const theirs = await createTestTask({ data: { title: 'X', projectId: stranger.id, number: 1, onBehalfOfUserId: viewer.id } })
+    await expect(call(chat, 'get_task_details', { taskId: theirs.id })).resolves.toMatchObject({ executionState: null })
+    await expectForbidden(call(chat, 'run_task', { taskId: theirs.id }))
+    await prisma.project.update({ where: { id: stranger.id }, data: { accessLevel: 'PRIVATE' } })
     await expectForbidden(call(chat, 'get_task_details', { taskId: theirs.id }))
   })
 })

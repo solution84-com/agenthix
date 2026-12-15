@@ -34,11 +34,13 @@ function Group({ name, children }: { name: string; children: ReactNode }) {
  * epic is never run, so its agent manages it and it has no model, start time, epic or workspace; it
  * keeps its milestone.
  */
-export function TaskFactsPanel({ detail, place, change, canChange, onRunAt }: {
+export function TaskFactsPanel({ detail, place, change, canChange, seesWork = true, onRunAt }: {
   detail: Detail
   place: TaskPlace
   change: TaskChange
   canChange: boolean
+  /** Whether they read its project's work: the model, the start time and the workspace are only for who does. */
+  seesWork?: boolean
   /** Opens Run at…; absent on an epic. */
   onRunAt?: () => void
 }) {
@@ -57,7 +59,7 @@ export function TaskFactsPanel({ detail, place, change, canChange, onRunAt }: {
           <AgentPicker currentAgentId={task.assignedAgentId ?? null} agents={detail.agents} disabled={!canChange} disabledReason={why} onAssign={id => change('The agent', () => detail.patch({ assignedAgentId: id || null }))} />
         </TaskFact>
         {/* The task's model shows once its read carries the choice. */}
-        {!isEpic && modelChoice !== undefined && (
+        {seesWork && !isEpic && modelChoice !== undefined && (
           <div title={why}><TaskModelField
             projectId={task.projectId} agentId={task.assignedAgentId} value={modelChoice ?? ''} disabled={!canChange}
             onChange={v => change('The model', () => detail.patch({ modelChoice: v || null }))}
@@ -89,7 +91,7 @@ export function TaskFactsPanel({ detail, place, change, canChange, onRunAt }: {
       <Group name="When">
         <TaskPlanFacts task={task as never} onChanged={refetch} part="due" />
         {isEpic && <TaskPlanFacts task={task as never} onChanged={refetch} part="link" />}
-        {!isEpic && (
+        {seesWork && !isEpic && (
           <TaskFact label="Starts">
             <span className={task.scheduleAt ? '' : 'text-text-muted'}>{startsText(task.scheduleAt)}</span>
             {onRunAt && canChange && (
@@ -118,7 +120,7 @@ export function TaskFactsPanel({ detail, place, change, canChange, onRunAt }: {
           </NativeSelect>
         </TaskFact>
         <TaskOnBehalfOfSection taskId={task.id} onChanged={refetch} />
-        {!isEpic && (
+        {seesWork && !isEpic && (
           <TaskFact label="Workspace">
             <TaskWorkspaceSelect
               projectId={task.projectId} taskId={task.id} disabled={!canChange} title={why}

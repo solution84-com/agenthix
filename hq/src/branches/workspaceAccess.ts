@@ -1,7 +1,7 @@
 /**
  * A code workspace as the branch operations reach it (live preview spec, *Who sees what*): the workspace, its
- * owner, and the site that holds it, after the location access rule. Reading needs read access (a project's Viewer
- * included); acting needs a Member or Admin of the project, or the owner of their own storage. A Viewer is refused 403.
+ * owner, and the site that holds it, after the location access rule. Both need a Member or Admin of
+ * the project, or the owner of their own storage; in a closed project, acting is refused 403. A Viewer is refused both.
  */
 import { HttpError } from 'wasp/server'
 import type { WorkspaceRepoRef } from '@agenthix/core'

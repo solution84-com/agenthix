@@ -17,7 +17,7 @@ vi.mock('wasp/server', () => ({
     user: { findUnique: async () => ({ deactivatedAt: null }) },
   },
 }))
-vi.mock('../../../projects/membership', () => ({ projectStanding: async () => 'works' }))
+vi.mock('../../../projects/membership', async importOriginal => ({ ...(await importOriginal<object>()), projectStanding: async () => 'works' }))
 // The places the conversation's records came from: none here; the rows a person added before are `placeRows`.
 vi.mock('../../members/reading', async importOriginal => ({
   ...(await importOriginal<object>()), placesUsedIn: async () => ({ places: new Set<string>(), channels: new Map() }),

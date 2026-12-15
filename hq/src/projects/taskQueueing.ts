@@ -14,7 +14,7 @@ import { withExecutionState } from './executionState'
 import type { Prisma } from '@prisma/client'
 import type { ExplicitStarter } from '../agents/agentLineOrder'
 import { queuedBy, type Queuer } from './taskOnBehalfOf'
-import { WAITING_FOR_ANSWER_REASON } from '../agents/taskExecutionReasons'
+import { REWORDED_REASON, WAITING_FOR_ANSWER_REASON } from '../agents/taskExecutionReasons'
 
 /**
  * Where a person's Run again may queue a task: no run pending, or over a failed or blocked one, which running again
@@ -27,6 +27,14 @@ export const RUNNABLE_AGAIN: Prisma.TaskWhereInput = {
     { runState: 'RUN_BLOCKED', runStateReason: null },
     { runState: 'RUN_BLOCKED', NOT: { runStateReason: WAITING_FOR_ANSWER_REASON } },
   ],
+}
+
+/**
+ * A start that has not begun: in its agent's line, or held there until a member reads what the task says now
+ * (taskWords.ts). Whatever takes a waiting start away takes either, so none goes on after it.
+ */
+export const WAITING_START: Prisma.TaskWhereInput = {
+  OR: [{ runState: 'RUN_QUEUED' }, { runState: 'RUN_BLOCKED', runStateReason: REWORDED_REASON }],
 }
 
 /** The fields of a task someone started: in its agent's line, at `depth` (0 unless an agent started it). */

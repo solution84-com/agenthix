@@ -7,9 +7,10 @@
 import { prisma } from 'wasp/server'
 import type { Prisma } from '@prisma/client'
 import {
-  isBoardColour, type AgentRef, type ExecutionState, type TaskState, type TaskTypeRef, type TypeColumnRef,
+  isBoardColour, type AgentRef, type BoardKind, type ExecutionState, type TaskState, type TaskTypeRef, type TypeColumnRef,
 } from '@agenthix/core'
 import { rowNeedsYou, type BoardTaskRow } from './boardViewRules'
+import { RUNS_UNSEEN } from './taskWire'
 
 export type BoardCard = {
   id: string
@@ -31,7 +32,8 @@ export type BoardCard = {
 }
 
 export const CARD_SELECT = {
-  id: true, number: true, title: true, priority: true, state: true, executionState: true, sprintId: true, parentId: true,
+  id: true, number: true, title: true, priority: true, state: true, executionState: true, sprintId: true, parentId: true, projectId: true,
+  parent: { select: { projectId: true } },
   typeId: true, columnId: true, assignedAgentId: true,
   type: { select: { id: true, name: true, icon: true, kind: true } },
   typeColumn: { select: { id: true, name: true, colour: true, state: true } },
@@ -40,6 +42,16 @@ export const CARD_SELECT = {
 } satisfies Prisma.TaskSelect
 
 export type CardRow = Prisma.TaskGetPayload<{ select: typeof CARD_SELECT }>
+
+/**
+ * A task's epic, where it is in the task's own project: an agent's run stays in its project, and one elsewhere is not
+ * named to whoever reads only this one (access.md A12, A14).
+ */
+export const epicHere = (t: { parentId: string | null; projectId: string; parent?: { projectId: string } | null }): string | null =>
+  t.parent?.projectId === t.projectId ? t.parentId : null
+
+/** A board of the execution state shows only what agents do, so it is there only for who sees the work. */
+export const showsOnlyWork = (board: { kind: BoardKind }): boolean => board.kind === 'EXECUTION'
 
 /** The project's rank, then the number for tasks of equal or no rank, so the order never shifts between reads. */
 export const RANK_ORDER = [{ rank: { sort: 'asc', nulls: 'last' } }, { number: 'asc' }] satisfies Prisma.TaskOrderByWithRelationInput[]
@@ -52,13 +64,14 @@ export function boardRowOf(t: CardRow, optionId?: string | null): BoardTaskRow {
   }
 }
 
-export function boardCard(t: CardRow): BoardCard {
+/** `seesWork`: whether the reader reads the project's work; to anyone else a card says nothing of what its agent is doing. */
+export function boardCard(t: CardRow, seesWork: boolean): BoardCard {
   return {
     id: t.id, number: t.number, key: `${t.project.key}-${t.number}`, title: t.title, priority: t.priority,
-    type: t.type, state: t.state, executionState: t.executionState, sprintId: t.sprintId, epicId: t.parentId,
+    type: t.type, state: t.state, executionState: seesWork ? t.executionState : RUNS_UNSEEN.executionState, sprintId: t.sprintId, epicId: epicHere(t),
     column: t.typeColumn ? { ...t.typeColumn, colour: isBoardColour(t.typeColumn.colour) ? t.typeColumn.colour : 'neutral' } : null,
     agent: t.assignedAgent,
-    needsYou: rowNeedsYou({ executionState: t.executionState, state: t.state, typeKind: t.type?.kind ?? null }),
+    needsYou: seesWork && rowNeedsYou({ executionState: t.executionState, state: t.state, typeKind: t.type?.kind ?? null }),
   }
 }
 

@@ -53,7 +53,7 @@ async function projectWithAdmin() {
 }
 
 describe('who may do what in a place @SC-1276', () => {
-  it('a project\'s admins administer, members work, viewers read, others nothing; an org admin gets nothing from that', async () => {
+  it('a project\'s admins administer, members work and only read once it is closed, viewers and others nothing; an org admin gets nothing from that', async () => {
     const { place, admin, project } = await projectWithAdmin()
     const member = await createUser()
     const viewer = await createUser()
@@ -62,8 +62,10 @@ describe('who may do what in a place @SC-1276', () => {
     await joinProjectAs(project.id, viewer.id, 'VIEWER')
     expect(await placeStanding(place, admin.id)).toBe('administers')
     expect(await placeStanding(place, member.id)).toBe('works')
-    expect(await placeStanding(place, viewer.id)).toBe('reads')
+    expect(await placeStanding(place, viewer.id)).toBe('none')
     expect(await placeStanding(place, orgAdmin.id)).toBe('none')
+    await prisma.project.update({ where: { id: project.id }, data: { closedAt: new Date() } })
+    expect([await placeStanding(place, admin.id), await placeStanding(place, member.id), await placeStanding(place, viewer.id)]).toEqual(['reads', 'reads', 'none'])
   })
 
   it('a person administers their own storage, and nobody else does', async () => {

@@ -43,7 +43,7 @@ describe("set_result checks that the run's person may work in its project, at ea
   it("a Viewer's run is refused, and nothing is written", async () => {
     await setProjectRole(w.project.id, w.member.id, 'VIEWER')
     const err = await expectForbidden(setResult('Done'))
-    expect(err.message).toMatch(/can only view this project.*Nothing was changed\./)
+    expect(err.message).toMatch(/not a member of this project.*Nothing was changed\./)
     expect(await results()).toEqual([])
   })
 

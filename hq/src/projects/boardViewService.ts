@@ -7,7 +7,7 @@ import { HttpError, prisma } from 'wasp/server'
 import {
   boardDefinitionProblems, isBoardKind, parseBoardFilter, type BoardKind,
 } from '@agenthix/core'
-import { boardCard, boardRowOf, epicProgressOf, readCards, type BoardCard, type CardRow } from './boardCardService'
+import { boardCard, showsOnlyWork, boardRowOf, epicProgressOf, readCards, type BoardCard, type CardRow } from './boardCardService'
 import {
   boardColumns, BUILT_IN_BOARDS, groupIntoColumns, isOnBoard, matchesFilter, type BoardColumnDef, type BoardSpec,
 } from './boardViewRules'
@@ -133,8 +133,10 @@ export async function boardTasks(projectId: string, spec: BoardSpec): Promise<Ar
     .filter(({ row }) => isOnBoard(spec, row))
 }
 
-export async function readBoard(ref: BoardRef): Promise<BoardRead> {
+/** `seesWork`: whether the reader reads the project's work; to anyone else, the execution board is not there. */
+export async function readBoard(ref: BoardRef, seesWork: boolean): Promise<BoardRead> {
   const board = await resolveBoard(ref)
+  if (!seesWork && showsOnlyWork(board.spec)) throw new HttpError(404, BOARD_NOT_FOUND)
   const { spec } = board
   const [{ columns, typeName, fieldName }, tasks, sprintId] = await Promise.all([
     columnsOf(spec), boardTasks(board.projectId, spec), currentSprintId(board.projectId),
@@ -147,7 +149,7 @@ export async function readBoard(ref: BoardRef): Promise<BoardRead> {
     return {
       ...c, count: inColumn.length,
       cards: inColumn.map(t => {
-        const card = boardCard(t.card)
+        const card = boardCard(t.card, seesWork)
         const epic = progress.get(card.id)
         return epic ? { ...card, epicProgress: epic } : card
       }),

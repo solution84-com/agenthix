@@ -28,6 +28,7 @@ vi.mock('../../../server/socket', () => ({ emitTaskUpdated: vi.fn() }))
 import { addTeamToProject, removeTeamFromProject, setProjectTeamRole } from '../projectTeamActions'
 import { addProjectMember } from '../../../projects/memberActions'
 import { isProjectMember, mayWorkInProject, projectRole } from '../../../projects/membership'
+import { taskStanding } from '../../../projects/taskAccess'
 
 beforeEach(async () => {
   channel.isOnline.mockReset().mockReturnValue(false)
@@ -52,7 +53,7 @@ describe('adding a team to a project @SC-671', () => {
       .toMatchObject({ role: 'MEMBER', addedById: projectAdmin.id })
   })
 
-  it('a Viewer team lets its people read the project and change nothing', async () => {
+  it("a Viewer team lets its people see the project's tasks, and read and change none of its work", async () => {
     const { projectAdmin, orgAdmin, project } = await setting()
     const dana = await createUser()
     const team = await makeTeam(orgAdmin, [dana])
@@ -60,7 +61,8 @@ describe('adding a team to a project @SC-671', () => {
     await addTeamToProject({ projectId: project.id, teamId: team.id, role: 'VIEWER' }, as(projectAdmin))
 
     expect(await projectRole(project.id, dana.id)).toBe('VIEWER')
-    expect(await isProjectMember(project.id, dana.id)).toBe(true)
+    expect(await taskStanding(project.id, dana.id)).toBe('views')
+    expect(await isProjectMember(project.id, dana.id)).toBe(false)
     expect(await mayWorkInProject(project.id, dana.id)).toBe(false)
   })
 

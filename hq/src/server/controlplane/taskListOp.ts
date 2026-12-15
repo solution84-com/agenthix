@@ -33,7 +33,10 @@ export async function listTasksOp(ctx: CallerContext, args: ListTasksArgs) {
   if (typeof args.projectId !== 'string' || !args.projectId) {
     throw new ControlPlaneError('invalid', 'Name the project, by its key or id: list_projects lists them')
   }
-  await requireProjectEntitlement(ctx, args.projectId, 'list_tasks', 'read')
+  const { seesWork } = await requireProjectEntitlement(ctx, args.projectId, 'list_tasks', 'see tasks')
+  if (args.executionState && !seesWork) {
+    throw new ControlPlaneError('forbidden', "Listing by executionState needs the Member or Admin role in this project: it is what agents are doing. Leave it out to list its tasks.")
+  }
   const where: Prisma.TaskWhereInput = { projectId: args.projectId }
   if (!args.includeArchived) where.archived = false
   if (args.typeId) where.typeId = args.typeId
@@ -53,5 +56,5 @@ export async function listTasksOp(ctx: CallerContext, args: ListTasksArgs) {
     prisma.task.findMany({ where, select: CARD_SELECT, orderBy: RANK_ORDER, take: limit }),
     prisma.task.count({ where }),
   ])
-  return { tasks: rows.map(toolTask), total, ...(total > rows.length ? { note: `The first ${rows.length} of ${total}, in the project's order` } : {}) }
+  return { tasks: rows.map(t => toolTask(t, seesWork)), total, ...(total > rows.length ? { note: `The first ${rows.length} of ${total}, in the project's order` } : {}) }
 }

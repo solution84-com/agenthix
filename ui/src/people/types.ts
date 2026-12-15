@@ -82,7 +82,8 @@ export type ProjectPreviewData = {
   /** Counts only: what anyone who may see the project is shown of its work. */
   taskCount: number
   openTaskCount: number
-  runningCount: number
+  /** Null where the reader may not see its work: the count and the last run are then left out. */
+  runningCount: number | null
   doneCount: number
   boardCount: number
   lastRunAt: When | null

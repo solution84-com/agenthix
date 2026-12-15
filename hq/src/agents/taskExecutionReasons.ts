@@ -42,6 +42,29 @@ export const DISPATCH_DECLINED_REASON = 'the dispatch found nothing to run — l
 export const LOST_ACCESS_REASON =
   'the person this task is done on behalf of can no longer work in its project — a project admin must choose someone else'
 
+/**
+ * The stored RUN_BLOCKED reason of a start held because someone who can't see the project's work changed what the task
+ * says, and no member has read it since (projects/taskWords.ts). Who did is named when it is read.
+ */
+export const REWORDED_REASON = 'Waiting for you: someone who can’t see this project’s work changed what it says'
+
+/** The stored reason as a member reads it, with the person's name. */
+export function rewordedReason(name: string): string {
+  return `Waiting for you: ${name} changed what it says`
+}
+
+/** The same, as whatever tried to start it is told. */
+export const REWORDED_START_NOTE =
+  'someone who can’t see this project’s work changed what the task says, and a member has to read it first. It waits for one of them to press Review or Run on its page'
+
+/** Thrown at dispatch for words changed after the claim: the start is held as it would have been there. */
+export class TaskRewordedError extends Error {
+  constructor(public readonly taskId: string) {
+    super(REWORDED_REASON)
+    this.name = 'TaskRewordedError'
+  }
+}
+
 /** Why Run is unavailable on a task blocked for lost access: running it again would only be blocked again. */
 export const LOST_ACCESS_RUN_REFUSAL =
   'This task cannot be run: the person it is done on behalf of can no longer work in its project. A project admin must choose someone else for it first.'

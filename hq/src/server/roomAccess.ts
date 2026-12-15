@@ -2,8 +2,9 @@
  * Who may be in a browser's socket room, at the join and for as long as the socket stays in it.
  *
  * A socket room is a read surface like any other, and each kind is the real-time twin of a query: `session:<id>`
- * streams the run output getActivitySession serves; `task:<id>` the same output for a task run, plus its comments
- * and request decisions; `board:<id>` which of a board's tasks moved; `conversation:<id>` a conversation's
+ * streams the run output getActivitySession serves; `task:<id>` the same output for a task run, with its request
+ * decisions and the comments only who sees the work reads; `plan:<id>` a task's open comments, for whoever sees the
+ * project's tasks; `board:<id>` which of a board's tasks moved, and nothing of them, for the same people; `conversation:<id>` a conversation's
  * messages and replies; `workspace:<id>` a workspace's branches. Each room answers to the boundary that owns what
  * it carries (ADR-0041, ADR-0062).
  *
@@ -19,6 +20,7 @@ import { forgetVoiceRecapsOf } from '../conversations/voice/recapAccess'
 import { canReachSessionContent, type SessionContentFields } from '../sessions/sessionEntitlement'
 import { projectOfTaskOrNull, projectOfBoardOrNull } from '../projects/resourceEntitlement'
 import { isProjectMember } from '../projects/membership'
+import { canSeeTask, seesTasks } from '../projects/taskAccess'
 import { Logger } from './utils/logger'
 
 const logger = new Logger('roomAccess')
@@ -61,7 +63,12 @@ export async function isAuthorizedForTaskRoom(taskId: unknown, requestingUserId:
 export async function isAuthorizedForBoardRoom(boardId: unknown, requestingUserId: string | undefined): Promise<boolean> {
   if (!requestingUserId || !isRoomId(boardId)) return false
   const projectId = await projectOfBoardOrNull(boardId)
-  return projectId !== null && (await isProjectMember(projectId, requestingUserId))
+  return projectId !== null && (await seesTasks(projectId, requestingUserId))
+}
+
+/** A task's plan: its open comments as they are written, for whoever sees the project's tasks (access.md A8). */
+export async function isAuthorizedForPlanRoom(taskId: unknown, requestingUserId: string | undefined): Promise<boolean> {
+  return !!requestingUserId && isRoomId(taskId) && (await canSeeTask(taskId, requestingUserId))
 }
 
 /** A room's check: true to stay, false to leave. A throw is not an answer — see `stillAllowed`. */
@@ -84,11 +91,12 @@ function refusalAsFalse(rule: (id: string, userId: string) => Promise<unknown>):
 
 // Loaded when first used, so a module that only reports a change in access does not pull in every room's rules.
 let checks: Promise<RoomChecks> | null = null
-function roomChecks(): Promise<RoomChecks> {
+export function roomChecks(): Promise<RoomChecks> {
   checks ??= Promise.all([import('../conversations/readingRule'), import('../branches/workspaceAccess')])
     .then(([reading, workspace]): RoomChecks => [
       ['session:', (id, userId) => isAuthorizedForSessionRoom(id, userId, prisma.agentSession)],
       ['task:', isAuthorizedForTaskRoom],
+      ['plan:', isAuthorizedForPlanRoom],
       ['board:', isAuthorizedForBoardRoom],
       ['conversation:', refusalAsFalse(reading.requireConversationReader)],
       ['workspace:', refusalAsFalse((id, userId) => workspace.reachWorkspace(id, userId, 'read'))],

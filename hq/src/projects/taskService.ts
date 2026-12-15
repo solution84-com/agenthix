@@ -12,6 +12,8 @@ import { Prisma, type TaskPriority, type TaskExecutionState, type TaskRunState, 
 import { triggerSnapshotPush } from '../server/dashboard/debouncedPush'
 import { recordActivity } from '../server/dashboard/activity'
 import { type TaskOrigin } from './taskOnBehalfOf'
+import { takenUpBy, TAKE_UP_SELECT } from './takeUp'
+import { goOnOnceRead, rewordedBy, type TaskEditor } from './taskWords'
 import { taskDeleted, taskLeadChanged } from '../conversations/taskThread/lifecycle'
 import { deleteTaskSessionsOnSites } from '../sessions/taskSessionDeletion'
 import { resolveSiteIdForTask } from '../agents/dispatchSiteResolution'
@@ -32,8 +34,8 @@ export async function getTask(taskId: string) {
     where: { id: taskId },
     include: {
       sprint:  { select: { id: true, number: true, name: true, startDate: true, finishDate: true, finishedAt: true } },
-      parent:  { select: { id: true, number: true, title: true } },
-      milestone: { select: { id: true, name: true, date: true } },
+      parent:  { select: { id: true, number: true, title: true, projectId: true } },
+      milestone: { select: { id: true, name: true, date: true, projectId: true } },
       project: { select: { name: true, key: true } },
     },
   })
@@ -67,13 +69,15 @@ export async function createTask(params: {
   workspaceId?: string | null
   /** Who the task is done on behalf of (adr-0089), and who made it. */
   origin: TaskOrigin
+  /** Who made it, where they may be someone who can't see the work: its words then wait for a member to read them. */
+  by?: TaskEditor
   /** One of the project's task types (adr-0174); omitted: Task. */
   typeId?: string | null
   /** One of the type's columns; omitted: the type's default column for `state`, or for Backlog. */
   columnId?: string | null
   state?: TaskState | null
 }) {
-  const { priority, labels, origin, typeId, columnId, state, ...rest } = params
+  const { priority, labels, origin, by, typeId, columnId, state, ...rest } = params
   const place = await resolveNewTaskPlace(params.projectId, { typeId, columnId, state })
 
   const task = await prisma.$transaction(async (tx) => {
@@ -90,6 +94,7 @@ export async function createTask(params: {
         labels:         labels ?? [],
         runState: 'RUN_NONE',
         onBehalfOfUserId: origin.onBehalfOfUserId,
+        ...(by && !by.seesWork ? rewordedBy(by) : {}),
         number,
       },
       include: TASK_KIND_INCLUDE,
@@ -118,23 +123,31 @@ export async function updateTask(params: {
   runStateReason?: string | null
   /** Who made the edit, for the task's activity; a system write (a run state put back) names no one and records nothing. */
   actor?: TaskActor
+  /** Who the edit is by or for, where a person is behind it: an agent given to the task takes it up for them, and its
+   * words are read, or wait to be (`taskWords.ts`). */
+  by?: TaskEditor
 }) {
-  const { taskId, priority, actor, ...rest } = params
+  const { taskId, priority, actor, by, ...rest } = params
   const edit = { title: params.title, description: params.description, priority: priority?.toUpperCase(), labels: params.labels, modelChoice: params.modelChoice, workspaceId: params.workspaceId }
   const recorded = actor !== undefined
   // The task's thread follows its agent (taskThread/lifecycle.ts): read who it was before the change.
-  const before = params.assignedAgentId !== undefined || recorded
-    ? await prisma.task.findUnique({ where: { id: taskId }, select: { assignedAgentId: true, title: true, description: true, priority: true, labels: true, modelChoice: true, workspaceId: true } })
+  const before = params.assignedAgentId !== undefined || recorded || by
+    ? await prisma.task.findUnique({ where: { id: taskId }, select: { assignedAgentId: true, title: true, description: true, priority: true, labels: true, modelChoice: true, workspaceId: true, ...TAKE_UP_SELECT } })
     : null
+  const reworded = before && changedFields(before, { title: params.title, description: params.description }).length > 0 ? rewordedBy(by) : {}
+  const takesUp = before && by && params.assignedAgentId && params.assignedAgentId !== before.assignedAgentId
   const result = await prisma.task.update({
     where: { id: taskId },
     data: {
       ...rest,
+      ...reworded,
+      ...(takesUp ? await takenUpBy(before, by.userId) : {}),
       ...(params.runState !== undefined && withExecutionState({ runState: params.runState, runStateReason: params.runStateReason })),
       ...(priority !== undefined && { priority: priority.toUpperCase() as any }),
     } as any,
   })
   if (params.runState !== undefined) await notifyBoardsOfTasks([taskId])
+  if ('rewordedAt' in reworded && reworded.rewordedAt === null) await goOnOnceRead(taskId)
 
   triggerSnapshotPush()
   if (before && recorded) {

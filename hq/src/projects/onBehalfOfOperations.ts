@@ -8,10 +8,10 @@ import { WORKING_ROLES } from '@agenthix/core'
 import { notifyProjectBoards } from './boardNotify'
 import { withExecutionState } from './executionState'
 import { HttpError, prisma } from 'wasp/server'
-import { requireProjectAdmin } from './membership'
-import { requireTaskVisible } from './resourceEntitlement'
+import { projectRole, requireProjectAdmin } from './membership'
+import { requireTaskReader } from './taskAccess'
 import { createTaskComment } from './taskStateService'
-import { LOST_ACCESS_REASON, personMayWorkInProject } from './taskOnBehalfOf'
+import { LOST_ACCESS_REASON, personMayPlanInProject, personMayWorkInProject } from './taskOnBehalfOf'
 import { triggerSnapshotPush } from '../server/dashboard/debouncedPush'
 import { ACTIVE_PERSON, peopleByIds } from '../server/identity/people'
 import { hideOtherVisitors } from '../demo/visitors'
@@ -42,10 +42,10 @@ export async function usernames(userIds: string[]): Promise<Map<string, string>>
   return new Map([...people].map(([id, p]) => [id, p.name]))
 }
 
-/** Everyone who may act in the project: its member list (adr-0099) but its Viewers (adr-0102), without anyone who has left. */
+/** Everyone who may act in the project: its Admins and Members (adr-0102), without anyone who has left. */
 export async function entitledPeople(projectId: string, viewerId?: string): Promise<PersonRef[]> {
   const rows = await prisma.projectMember.findMany({
-    // A Viewer has no work done on their behalf (adr-0102).
+    // Nobody else has work done on their behalf.
     where: { projectId, user: { ...ACTIVE_PERSON, ...hideOtherVisitors(viewerId) }, role: { in: [...WORKING_ROLES] } },
     select: { userId: true },
   })
@@ -57,17 +57,13 @@ export async function entitledPeople(projectId: string, viewerId?: string): Prom
 }
 
 async function isProjectAdmin(projectId: string, userId: string): Promise<boolean> {
-  const row = await prisma.projectMember.findUnique({
-    where: { projectId_userId: { projectId, userId } },
-    select: { role: true },
-  })
-  return row?.role === 'ADMIN'
+  return (await projectRole(projectId, userId)) === 'ADMIN'
 }
 
 export const getTaskOnBehalfOf = async ({ taskId }: { taskId: string }, context: Ctx): Promise<TaskOnBehalfOf | null> => {
   if (!context.user) throw new HttpError(401, 'Not authenticated')
   if (!taskId) return null
-  const projectId = await requireTaskVisible(taskId, context.user.id)
+  const { projectId, seesWork } = await requireTaskReader(taskId, context.user.id)
   const task = await prisma.task.findUnique({
     where: { id: taskId },
     select: {
@@ -79,6 +75,11 @@ export const getTaskOnBehalfOf = async ({ taskId }: { taskId: string }, context:
 
   const names = await usernames([task.onBehalfOfUserId, ...(task.queuedByUserId ? [task.queuedByUserId] : [])])
   const person = (userId: string): PersonRef => ({ userId, username: names.get(userId) ?? null })
+
+  // Who it is for, and nothing of its runs (access.md A7).
+  if (!seesWork) {
+    return { onBehalfOf: { ...person(task.onBehalfOfUserId), hasAccess: true }, queuedBy: null, blockedForLostAccess: false, canReassign: false, candidates: [] }
+  }
 
   let queuedBy: TaskOnBehalfOf['queuedBy'] = null
   if (task.queuedByUserId) {
@@ -93,7 +94,10 @@ export const getTaskOnBehalfOf = async ({ taskId }: { taskId: string }, context:
 
   const canReassign = await isProjectAdmin(projectId, context.user.id)
   return {
-    onBehalfOf: { ...person(task.onBehalfOfUserId), hasAccess: await personMayWorkInProject(projectId, task.onBehalfOfUserId) },
+    onBehalfOf: { ...person(task.onBehalfOfUserId), 
+      // A Planner's own task is theirs until a member takes it up: nobody lost anything.
+      hasAccess: (await personMayWorkInProject(projectId, task.onBehalfOfUserId)) || (await personMayPlanInProject(projectId, task.onBehalfOfUserId)),
+    },
     queuedBy,
     blockedForLostAccess: task.runState === 'RUN_BLOCKED' && task.runStateReason === LOST_ACCESS_REASON,
     canReassign,

@@ -1,7 +1,7 @@
 /**
  * Milestone operations — control-plane service layer (adr-0098). A milestone
  * is a dated goal in a project that epics belong to; an agent reads and keeps
- * them under the browser's own rule: membership of the project (adr-0101). A task's plan,
+ * them under the browser's own rule: who sees the project's tasks reads them, who plans it changes them (adr-0101). A task's plan,
  * epic and milestone are set through update_task and create_task (taskOps.ts).
  * See taskOps.ts's header for the shared conventions.
  */
@@ -20,7 +20,7 @@ async function projectOf(milestoneId: string): Promise<string> {
 }
 
 export async function listMilestonesOp(ctx: CallerContext, args: { projectId: string }) {
-  await requireProjectEntitlement(ctx, args.projectId, 'list_milestones', 'read')
+  await requireProjectEntitlement(ctx, args.projectId, 'list_milestones', 'see tasks')
   const milestones = await listMilestones(args.projectId)
   return {
     milestones: milestones.map(m => ({
@@ -32,19 +32,19 @@ export async function listMilestonesOp(ctx: CallerContext, args: { projectId: st
 }
 
 export async function createMilestoneOp(ctx: CallerContext, args: { projectId: string; name: string; date: string }) {
-  await requireProjectEntitlement(ctx, args.projectId, 'create_milestone', 'work')
+  await requireProjectEntitlement(ctx, args.projectId, 'create_milestone', 'plan')
   const m = await asControlPlane(() => createMilestone(args))
   return { success: true, milestoneId: m.id, name: m.name, date: day(m.date), source: 'local' }
 }
 
 export async function updateMilestoneOp(ctx: CallerContext, args: { milestoneId: string; name?: string; date?: string }) {
-  await requireProjectEntitlement(ctx, await projectOf(args.milestoneId), 'update_milestone', 'work')
+  await requireProjectEntitlement(ctx, await projectOf(args.milestoneId), 'update_milestone', 'plan')
   const m = await asControlPlane(() => updateMilestone(args))
   return { success: true, milestoneId: m.id, name: m.name, date: day(m.date), source: 'local' }
 }
 
 export async function deleteMilestoneOp(ctx: CallerContext, args: { milestoneId: string }) {
-  await requireProjectEntitlement(ctx, await projectOf(args.milestoneId), 'delete_milestone', 'work')
+  await requireProjectEntitlement(ctx, await projectOf(args.milestoneId), 'delete_milestone', 'plan')
   await deleteMilestone(args.milestoneId)
   return { success: true, milestoneId: args.milestoneId, source: 'local' }
 }

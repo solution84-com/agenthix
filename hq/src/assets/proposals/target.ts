@@ -12,6 +12,7 @@ import { libraryTarget, type LibrarySkill } from '../lifecycle/records'
 import { placeOfProject, type PlaceContext } from '../places/place'
 import { ProposalRefused } from './checks'
 import type { AimArg } from './types'
+import { mayWorkInProject } from '../../projects/membership'
 
 const NOTHING = 'Nothing was changed.'
 
@@ -68,8 +69,8 @@ export async function aimOf(
     }
   }
   const ctx = await placeOfProject(db, projectId)
-  if (input.aim === 'project' && !(await db.projectMember.findFirst({ where: { projectId: ctx.projectId, userId: input.personId, role: { in: ['ADMIN', 'MEMBER'] }, project: { closedAt: null } } }))) {
-    throw new ProposalRefused(`The person this run is for only reads this project, so a skill can't be proposed for it. ${NOTHING}`, 403)
+  if (input.aim === 'project' && !(await mayWorkInProject(ctx.projectId, input.personId))) {
+    throw new ProposalRefused(`The person this run is for doesn't do this project's work, so a skill can't be proposed for it. ${NOTHING}`, 403)
   }
   const aim = input.aim === 'person' ? 'PERSON' : 'PROJECT'
   const placeId = aim === 'PERSON' ? input.personId : ctx.projectId

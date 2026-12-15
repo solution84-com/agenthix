@@ -1,11 +1,8 @@
-import { useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { ProjectCard, type ProjectCardAction } from '@agenthix/ui/projects'
-import { useAction, joinProject } from 'wasp/client/operations'
 import type { ProjectAccessLevel } from '@agenthix/core'
 import { PinButton } from '../../pins/components/PinButton'
-import { useAttention } from '../../shared/components/AttentionDialog'
-import { pressFailureWords } from '../../shared/failureWords'
 import { ACCESS_WORDS } from '../../spaces/components/spaceWords'
 import { whenLine } from './projectDays'
 import type { ProjectCardLine } from '../projectCardQueries'
@@ -19,8 +16,6 @@ export type CardProject = {
   /** Undefined while it is not known: the card then says nothing of it. */
   description?: string | null
   isMember: boolean
-  /** False when hq says they may not join it; absent, a project they are not in offers Join. */
-  joinable?: boolean
   personalOwnerId?: string | null
   personalSpace?: boolean
   accessLevel?: ProjectAccessLevel
@@ -43,28 +38,12 @@ export function projectCardFacts(p: CardProject): string[] {
 
 /**
  * The one project card hq draws in a list of projects (DESIGN-SYSTEM.md, Layer 2): `@agenthix/ui`'s `ProjectCard` with
- * its facts, its state line, *Only you* on a personal project, the pin for one you're in, and *Join* for one you may
- * join, whose failure is said in the attention dialog. `action` adds a press of the caller's (an org admin's Move).
+ * its facts, its state line, *Only you* on a personal project and the pin for one you're in. One you aren't in offers no
+ * way in: its people are added (adr-0232). `action` adds a press of the caller's (an org admin's Move).
  */
 export function useProjectCard(lineOf: ReadonlyMap<string, ProjectCardLine>): {
   card: (project: CardProject, more?: { action?: ProjectCardAction; testId?: string }) => ReactNode
-  dialog: ReactNode
 } {
-  const [joiningId, setJoiningId] = useState<string | null>(null)
-  const join = useAction(joinProject)
-  const attention = useAttention()
-
-  const joinIt = async (project: CardProject) => {
-    setJoiningId(project.id)
-    try {
-      await join({ projectId: project.id })
-    } catch (err) {
-      attention.show({ title: `You did not join ${project.name}`, text: pressFailureWords(err, 'HQ did not add you.'), retry: () => void joinIt(project) })
-    } finally {
-      setJoiningId(null)
-    }
-  }
-
   const card = (project: CardProject, more: { action?: ProjectCardAction; testId?: string } = {}) => (
     <div key={project.id} className="relative h-full">
       {project.personalOwnerId && (
@@ -82,12 +61,10 @@ export function useProjectCard(lineOf: ReadonlyMap<string, ProjectCardLine>): {
           counts: cardCounts(lineOf.get(project.id), project.isMember),
           facts: projectCardFacts(project),
           notJoined: !project.isMember,
-          onJoin: project.joinable === false || project.closedAt ? undefined : () => void joinIt(project),
-          joining: joiningId === project.id,
           action: more.action,
         }}
       />
     </div>
   )
-  return { card, dialog: attention.dialog }
+  return { card }
 }

@@ -39,7 +39,7 @@ beforeEach(async () => {
   outsider = await createUserWithRole('ADMIN')
   const project = await createProject()
   await joinProjectAs(project.id, admin.id, 'ADMIN')
-  await joinProjectAs(project.id, member.id, 'VIEWER')
+  await joinProjectAs(project.id, member.id, 'MEMBER')
   place = { type: 'project', id: project.id }
 })
 
@@ -67,10 +67,15 @@ describe('secrets through the operations', () => {
     expect((await valuesForRun(place, ['STAGING_DEPLOY_KEY'])).get('STAGING_DEPLOY_KEY')!.toString()).toBe(CANARY)
   })
 
-  it('refuses a member’s write, and an outsider’s read, organisation admin or not @SC-1328', async () => {
+  it('refuses a member’s write, and the read of its Viewer and of an outsider, organisation admin or not @SC-1328', async () => {
     await expect(addPlaceSecret({ place, name: 'K', value: { kind: 'text', text: CANARY }, ...DESC }, ctx(member)))
       .rejects.toMatchObject({ statusCode: 403 })
-    await expect(getPlaceSecrets({ place }, ctx(outsider))).rejects.toMatchObject({ statusCode: 403 })
+    const viewer = await createUserWithRole('MEMBER')
+    await joinProjectAs(place.id, viewer.id, 'VIEWER')
+    for (const who of [viewer, outsider]) {
+      await expect(getPlaceSecrets({ place }, ctx(who))).rejects.toMatchObject({ statusCode: 403 })
+      await expect(getPlaceVariables({ place }, ctx(who))).rejects.toMatchObject({ statusCode: 403 })
+    }
     expect(await prisma.placeSecret.count()).toBe(0)
   })
 

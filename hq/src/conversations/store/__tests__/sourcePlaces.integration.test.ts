@@ -85,7 +85,7 @@ describe("a message's source places @SC-2279", () => {
     })
     const stray = (operationId: string) => appendMessage({ conversationId: conversation.id, role: 'PLATFORM', kind: 'NOTICE', body: { text: 'x' }, operationId })
 
-    expect((await labelOf(reply.message.id)).sourcePlaces).toEqual([`person:${conversation.openedById}`, `project:${payments.id}`])
+    expect((await labelOf(reply.message.id)).sourcePlaces).toEqual(['not a place', `person:${conversation.openedById}`, `project:${payments.id}`])
     await expect(stray(elsewhere.id)).rejects.toMatchObject({ statusCode: 404 })
     await expect(stray('no-such-operation')).rejects.toMatchObject({ statusCode: 404 })
     expect(await prisma.conversationMessage.count({ where: { conversationId: conversation.id } })).toBe(1)

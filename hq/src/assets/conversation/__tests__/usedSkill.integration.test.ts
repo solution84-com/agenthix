@@ -70,7 +70,7 @@ beforeEach(async () => {
   project = await createProject({ name: 'Website rebuild' })
   for (const p of [shop, project]) {
     await joinProjectAs(p.id, author.id, 'MEMBER')
-    await joinProjectAs(p.id, member.id, 'VIEWER')
+    await joinProjectAs(p.id, member.id, 'MEMBER')
   }
   const agent = await createAgent({ name: 'Ada' })
   const mine = await createConversation({ home: 'PROJECT', openedById: author.id, projectId: shop.id, agentId: agent.id } as never)
@@ -150,7 +150,9 @@ describe('opening it, access checked at view time (M6) @security-M6 @SC-1659', (
 
   it("opens nothing for one who can't read the conversation, a refused skill, or work in another conversation", async () => {
     runWith([installed, { ...inFiles, refused: 'changed in files' }])
-    await expect(open(other, 'org-review')).rejects.toMatchObject({ statusCode: 404, message: 'Conversation not found' })
+    const viewer = await createUserWithRole('MEMBER')
+    await joinProjectAs(shop.id, viewer.id, 'VIEWER')
+    for (const who of [other, viewer]) await expect(open(who, 'org-review')).rejects.toMatchObject({ statusCode: 404, message: 'Conversation not found' })
     await expect(open(member, 'org-review', undefined, own_)).rejects.toMatchObject({ statusCode: 404, message: 'Conversation not found' })
     await expect(open(author, 'boundary-release')).rejects.toMatchObject({ statusCode: 404 })
     await expect(getUsedSkill({ conversationId: own_.conversationId, operationId: thread.operationId, name: 'org-review' }, ctx(author))).rejects.toMatchObject({ statusCode: 404 })
@@ -159,7 +161,7 @@ describe('opening it, access checked at view time (M6) @security-M6 @SC-1659', (
   it('an outsider to the organisation sees no installed skill', async () => {
     runWith([installed])
     const outsider = await createUser()
-    await joinProjectAs(shop.id, outsider.id, 'VIEWER')
+    await joinProjectAs(shop.id, outsider.id, 'MEMBER')
     await expect(getOperationResult(thread, ctx(outsider))).resolves.toBeTruthy()
     await expect(open(outsider, 'org-review')).rejects.toMatchObject({ statusCode: 404, message: "That skill isn't there, or isn't yours to see." })
   })

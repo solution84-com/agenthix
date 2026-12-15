@@ -28,6 +28,12 @@ const liveDeps: StandingDeps = {
   },
 }
 
+/** Whether this person is the only one in the conversation: nobody else reads what is answered there. Never a task's. */
+export async function aloneInConversation(conversationId: string, personId: string, deps: StandingDeps = liveDeps): Promise<boolean> {
+  const facts = await deps.facts(conversationId)
+  return !!facts && facts.home !== 'TASK' && facts.people.length === 1 && facts.people[0] === personId
+}
+
 /** Whether work may still be done for this person in this conversation. */
 export async function stillInConversation(conversationId: string, personId: string, deps: StandingDeps = liveDeps): Promise<boolean> {
   const facts = await deps.facts(conversationId)

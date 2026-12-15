@@ -171,12 +171,14 @@ describe('A message in the task’s conversation while its run goes', () => {
 })
 
 describe('Whether the task page offers Steer', () => {
-  it('to a member on the Claude harness; not to a Viewer or on OpenCode; and nothing to an outsider', async () => {
+  it('to a member on the Claude harness; not on OpenCode or once the project is closed; and nothing to a Viewer or an outsider', async () => {
     const { sam, project, task } = await cast()
     await expect(getTaskSteer({ taskId: task.id }, ctx(sam))).resolves.toEqual({ offered: true, yours: null })
     const viewer = await createUserWithRole('MEMBER')
     await joinProjectAs(project.id, viewer.id, 'VIEWER')
-    await expect(getTaskSteer({ taskId: task.id }, ctx(viewer))).resolves.toEqual({ offered: false, yours: null })
+    await expect(getTaskSteer({ taskId: task.id }, ctx(viewer))).rejects.toMatchObject({ statusCode: 404 })
+    await prisma.project.update({ where: { id: project.id }, data: { closedAt: new Date() } })
+    await expect(getTaskSteer({ taskId: task.id }, ctx(sam))).resolves.toEqual({ offered: false, yours: null })
     await prisma.project.update({ where: { id: project.id }, data: { accessLevel: 'PRIVATE' } })
     await expect(getTaskSteer({ taskId: task.id }, ctx(await createUserWithRole('MEMBER')))).rejects.toMatchObject({ statusCode: 404 })
     await expect(getTaskSteer({ taskId: task.id }, ctx(null))).rejects.toMatchObject({ statusCode: 401 })

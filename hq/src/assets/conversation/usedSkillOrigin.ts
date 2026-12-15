@@ -32,7 +32,7 @@ export type UsedSkillOrigin = {
 
 export type UsedSkillDeps = {
   db: Db
-  /** Whether the person may read the project: any member, Viewers included, or the owner of their own. */
+  /** Whether the person may read the project: a Member or Admin, or the owner of their own. */
   sees: (projectId: string, userId: string) => Promise<boolean>
 }
 

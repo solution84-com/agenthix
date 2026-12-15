@@ -160,13 +160,23 @@ describe("a personal project's storage (agents own schedule spec §4)", () => {
   })
 })
 
-describe("a project's Viewer (adr-0102)", () => {
-  it('reads its storage, and is refused working in it (403, saying so)', async () => {
+describe("who reads a project's storage without working in it (adr-0102, adr-0231)", () => {
+  it.each(['VIEWER', 'PLANNER'] as const)('not its %s: reading and working are refused (403, saying which role it takes)', async (role) => {
     const me = await createUser()
     const project = await createProject({ accessLevel: 'PRIVATE' })
-    await prisma.projectMember.create({ data: { projectId: project.id, userId: me.id, role: 'VIEWER' } })
+    await prisma.projectMember.create({ data: { projectId: project.id, userId: me.id, role } })
+    for (const use of ['read', 'work'] as const) {
+      await expect(assertLocationAccess({ ownerType: 'project', ownerId: project.id }, me.id, use))
+        .rejects.toMatchObject({ statusCode: 403, message: expect.stringContaining('needs the Member or Admin role') })
+    }
+  })
+
+  it('its member once it is closed: reads it, and is refused working in it, saying it is closed', async () => {
+    const me = await createUser()
+    const project = await createProject({ accessLevel: 'PRIVATE', closedAt: new Date() })
+    await prisma.projectMember.create({ data: { projectId: project.id, userId: me.id, role: 'MEMBER' } })
     await expect(assertLocationAccess({ ownerType: 'project', ownerId: project.id }, me.id, 'read')).resolves.toBeUndefined()
     await expect(assertLocationAccess({ ownerType: 'project', ownerId: project.id }, me.id, 'work'))
-      .rejects.toMatchObject({ statusCode: 403, message: expect.stringContaining('Viewer') })
+      .rejects.toMatchObject({ statusCode: 403, message: expect.stringContaining('closed') })
   })
 })

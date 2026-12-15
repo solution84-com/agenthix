@@ -1,7 +1,7 @@
 /**
  * The workspace view's operations for live previews (live preview spec sections 4 and 5). Every query needs read
- * access to the workspace (a project's Viewer included); every action but opening an app needs a Member or Admin of
- * the project, or the owner of their own storage. The work is in the modules beside this one. Each refuses first while
+ * access to the workspace (a project's Members and Admins); every action but opening an app needs the project not to be
+ * closed, or the owner of their own storage. The work is in the modules beside this one. Each refuses first while
  * the live preview's flag is off (`requireFeature`), and does nothing.
  */
 import { HttpError } from 'wasp/server'

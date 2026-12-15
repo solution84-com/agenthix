@@ -9,6 +9,7 @@ import { may } from '../../policy'
 import { personActor } from '../../policyActors'
 import { libraryTarget } from '../../lifecycle/records'
 import { agentName, personName } from '../../proposals/names'
+import { administeredProjectsFilter } from '../../../projects/membership'
 
 export const DECIDED_DAYS = 30
 const LIMIT = 100
@@ -65,11 +66,8 @@ export async function reviewScopes(db: PrismaClient, userId: string): Promise<Sc
   if (may(person, 'reviewProposal', await libraryTarget(db))) {
     scopes.push({ head: { level: 'organisation', label: "The organisation's Library", projectId: null }, where: { aim: 'ORGANISATION', placeId: null } })
   }
-  const administered = await db.projectMember.findMany({
-    where: { userId, role: 'ADMIN', project: { personalOwnerId: null } },
-    select: { project: { select: { id: true, name: true } } },
-  })
-  for (const { project } of administered.sort((a, b) => a.project.name.localeCompare(b.project.name))) {
+  const administered = await db.project.findMany({ where: administeredProjectsFilter(userId), select: { id: true, name: true } })
+  for (const project of administered.sort((a, b) => a.name.localeCompare(b.name))) {
     scopes.push({ head: { level: 'project', label: project.name, projectId: project.id }, where: { aim: 'PROJECT', placeId: project.id } })
   }
   scopes.push({ head: { level: 'person', label: 'Your space', projectId: null }, where: { aim: 'PERSON', placeId: userId } })

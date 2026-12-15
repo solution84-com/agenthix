@@ -3,6 +3,8 @@
  * field from hq's rows, so a column added to the database reaches no client until it is declared there.
  * `applicationData` stays in hq: the workforce review reads it through its own operation.
  */
+import { prisma } from 'wasp/server'
+import type { Prisma } from '@prisma/client'
 import type { Task, TaskComment } from 'wasp/entities'
 import type {
   AgentRef, ProjectTaskListItem, RunWaitNote, TaskCommentView, TaskFields, TaskProjectRef, TaskState, TaskTypeKind,
@@ -24,8 +26,13 @@ export type TaskWithKind = Task & { type: { kind: TaskTypeKind } | null }
 
 export const isEpicTask = (t: { type: { kind: TaskTypeKind } | null }): boolean => t.type?.kind === 'EPIC'
 
-/** `result` is the task's latest run's (runResults.ts `withLatestResults`); a row read without it has none. */
-export function taskFields(t: TaskWithKind & { result?: string | null }): TaskFields {
+/**
+ * A task's fields, in the shape its reader is given: what its runs did, and where and how they work, only to who reads
+ * the project's work (`seesWork`). `result` is the task's latest run's (runResults.ts `withLatestResults`); a row read
+ * without it has none.
+ */
+export function taskFields(t: TaskWithKind & { result?: string | null }, seesWork: boolean): TaskFields {
+  if (!seesWork) return plannedTaskFields(t)
   return {
     id: t.id, title: t.title, description: t.description, projectId: t.projectId, number: t.number,
     sprintId: t.sprintId, modelChoice: t.modelChoice,
@@ -43,6 +50,36 @@ export function taskFields(t: TaskWithKind & { result?: string | null }): TaskFi
     ...(t.rank ? { rank: t.rank } : {}), state: t.state, executionState: t.executionState,
   }
 }
+
+/**
+ * A task to someone who sees the project's tasks and not its work (access.md A7, the first column): the plan, field by
+ * field, so a field added to a task reaches them only once it is written here. What the client protocol requires of
+ * every task and they may not know is empty, read from no row.
+ */
+function plannedTaskFields(t: TaskWithKind): TaskFields {
+  return {
+    id: t.id, title: t.title, description: t.description, projectId: t.projectId, number: t.number,
+    sprintId: t.sprintId, assignedAgentId: t.assignedAgentId, priority: t.priority, labels: labelsOf(t.labels), archived: t.archived,
+    doneAt: t.doneAt, onBehalfOfUserId: t.onBehalfOfUserId, planStart: t.planStart, planFinish: t.planFinish, epicId: t.parentId,
+    milestoneId: t.milestoneId, createdAt: t.createdAt, updatedAt: t.updatedAt,
+    ...(t.typeId ? { typeId: t.typeId } : {}), ...(t.columnId ? { columnId: t.columnId } : {}),
+    ...(t.rank ? { rank: t.rank } : {}), state: t.state,
+    ...RUNS_UNSEEN, modelChoice: null, runStateReason: null, runId: null, result: null, lastWorkedAt: null, runStartedBy: null,
+    runOnBehalfOfUserId: null, queueDepth: 0, queuedByUserId: null, queuedByAgentId: null, queuedBySessionId: null,
+    scheduleAt: null, scheduleNextDueAt: null, scheduleSetByUserId: null, scheduleSetByAgentId: null,
+  }
+}
+
+/** A task as it is now, to someone who plans and doesn't see the work: what a change of theirs answers with. */
+export async function plannedTask(taskId: string): Promise<TaskFields> {
+  return plannedTaskFields(await prisma.task.findUniqueOrThrow({ where: { id: taskId }, include: TASK_KIND_INCLUDE }))
+}
+
+/**
+ * What a task says of its runs to someone who doesn't see the work (access.md A7): the same words for every task, read
+ * from none. The client protocol has both in every answer, so they can't be left out; they are what a task that never ran has.
+ */
+export const RUNS_UNSEEN = { runState: 'RUN_NONE', executionState: 'NOT_STARTED' } as const satisfies Pick<TaskFields, 'runState' | 'executionState'>
 
 export function agentRef(a: AgentRef | null): AgentRef | null {
   return a ? { id: a.id, name: a.name, handle: a.handle } : null
@@ -74,18 +111,21 @@ type ListedRow = Omit<Task, 'type'> & {
   runWait: RunWaitNote | null
 }
 
-export function projectTaskListItem(t: ListedRow): ProjectTaskListItem {
+export function projectTaskListItem(t: ListedRow, seesWork: boolean): ProjectTaskListItem {
   return {
-    ...taskFields(t), assignedAgent: agentRef(t.assignedAgent), runWait: t.runWait,
+    ...taskFields(t, seesWork), assignedAgent: agentRef(t.assignedAgent), runWait: seesWork ? t.runWait : null,
     ...(t.type ? { type: { id: t.type.id, name: t.type.name, icon: t.type.icon, kind: taskTypeKindForCaller(t.type.kind) } } : {}),
     ...(t.typeColumn ? { typeColumn: { ...t.typeColumn, colour: isBoardColour(t.typeColumn.colour) ? t.typeColumn.colour : 'neutral' } } : {}),
   }
 }
 
-export function taskCommentView(c: TaskComment & { agent: AgentRef | null }): TaskCommentView {
+/** Which comments someone who doesn't see the work reads: the open ones, a reply only under an open topic (records.md RM7a). */
+export const OPEN_COMMENTS = { open: true, OR: [{ parentId: null }, { parent: { is: { open: true } } }] } as const satisfies Prisma.TaskCommentWhereInput
+
+export function taskCommentView(c: TaskComment & { agent: AgentRef | null }, seesWork: boolean): TaskCommentView {
   return {
     id: c.id, taskId: c.taskId, authorType: c.authorType, agentId: c.agentId, userId: c.userId,
-    runId: c.runId, content: c.content, parentId: c.parentId, savedFromConversation: c.savedFromConversation,
+    runId: seesWork ? c.runId : null, content: c.content, parentId: c.parentId, savedFromConversation: c.savedFromConversation,
     open: c.open, editedAt: c.editedAt, resolvedAt: c.resolvedAt, resolvedById: c.resolvedById, createdAt: c.createdAt,
     agent: agentRef(c.agent),
   }

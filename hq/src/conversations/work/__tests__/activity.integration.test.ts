@@ -77,17 +77,16 @@ describe('the activity query @SC-972', () => {
 
   it('shows Stop only to those who may speak', async () => {
     await operation()
-    // Only the opener reads a conversation; one who only has the Viewer role in its project reads but may not speak.
-    const theirs = await createConversation({ home: 'PROJECT', openedById: viewer.id, projectId: project.id } as never)
-    await operation({ conversationId: theirs.id })
-    const [row] = (await getConversationActivity({ conversationId: theirs.id }, ctx(viewer))).operations
-    expect(row.canStop).toBe(false)
     expect((await getConversationActivity({ conversationId }, ctx(person))).operations[0].canStop).toBe(true)
+    // Once its project is closed, its members read and don't speak.
+    await prisma.project.update({ where: { id: project.id }, data: { closedAt: new Date() } })
+    const [row] = (await getConversationActivity({ conversationId }, ctx(person))).operations
+    expect(row.canStop).toBe(false)
   })
 
   it('is refused to someone who may not read the conversation', async () => {
     const stranger = await createUserWithRole('MEMBER')
-    await expect(getConversationActivity({ conversationId }, ctx(stranger))).rejects.toThrow()
+    for (const who of [stranger, viewer]) await expect(getConversationActivity({ conversationId }, ctx(who))).rejects.toMatchObject({ statusCode: 404 })
   })
 
   it('reads a task waiting in its agent\'s queue as a path', async () => {

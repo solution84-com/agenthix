@@ -85,7 +85,7 @@ describe('the timeline @SC-564', () => {
     const milestone = await prisma.milestone.create({ data: { number: 901, projectId: project.id, name: 'Live', date: new Date('2026-10-30') } })
     await prisma.task.update({ where: { id: epic.id }, data: { milestoneId: milestone.id } })
 
-    const timeline = await readTimeline(project.id, RANGE, NOW)
+    const timeline = await readTimeline(project.id, RANGE, true, NOW)
     const taskType = await prisma.taskType.findFirstOrThrow({ where: { projectId: project.id, kind: 'TASK' } })
     expect(timeline.lanes.map(l => [l.name, l.backlogCount])).toEqual([['Task', 0], ['Initiative', 0], ['Bug', 1]])
     expect(timeline.lanes.map(l => l.id)).toEqual([taskType.id, expect.any(String), bug.id])
@@ -102,7 +102,7 @@ describe('the timeline @SC-564', () => {
   it('puts the project\'s sprints in the first lane only', async () => {
     const { project } = await world()
     await prisma.sprint.create({ data: { projectId: project.id, number: 1, startDate: new Date('2026-10-05'), finishDate: new Date('2026-10-18') } })
-    const timeline = await readTimeline(project.id, RANGE, NOW)
+    const timeline = await readTimeline(project.id, RANGE, true, NOW)
     expect(timeline.lanes.map(l => l.sprints.length)).toEqual([1, 0, 0])
   })
 
@@ -113,13 +113,13 @@ describe('the timeline @SC-564', () => {
     siteStore.addRun(siteId, { id: 'r1', taskId: worked.id, status: 'COMPLETED', startedAt: '2026-10-08T10:00:00.000Z', endedAt: '2026-10-08T11:00:00.000Z', createdAt: '2026-10-08T10:00:00.000Z' })
     siteStore.addRun(siteId, { id: 'r2', taskId: 'another-projects-task', status: 'COMPLETED', startedAt: '2026-10-09T10:00:00.000Z', endedAt: '2026-10-09T11:00:00.000Z', createdAt: '2026-10-09T10:00:00.000Z' })
 
-    const timeline = await readTimeline(project.id, RANGE, NOW)
+    const timeline = await readTimeline(project.id, RANGE, true, NOW)
     expect(timeline.tasks.map(t => t.id)).toEqual([worked.id])
     expect(timeline.runs).toEqual({ slices: [expect.objectContaining({ runId: 'r1', taskId: worked.id })], unavailable: null, truncated: false })
     expect(siteStore.listRunsPage).toHaveBeenCalledTimes(1)
 
     siteStore.makeSiteUnreachable(siteId)
-    const unreachable = await readTimeline(project.id, RANGE, NOW)
+    const unreachable = await readTimeline(project.id, RANGE, true, NOW)
     expect(unreachable.runs.slices).toEqual([])
     expect(unreachable.runs.unavailable).toEqual(expect.any(String))
   })

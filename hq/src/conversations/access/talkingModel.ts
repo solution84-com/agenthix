@@ -37,7 +37,8 @@ export function parseChoiceValue(value: unknown): ModelViaProvider | null {
 /** A place value as the resolver takes it: a person's own space, or a project (a personal one is its owner's own). */
 async function resolvePlaceOf(place: PlaceValue): Promise<ResolvePlace> {
   const parsed = parsePlace(place)
-  if (!parsed) throw new HttpError(500, 'A conversation names no home')
+  // A project's tasks are never a home, and pay for nothing.
+  if (!parsed || parsed.kind === 'tasks') throw new HttpError(500, 'A conversation names no home')
   return parsed.kind === 'person' ? { kind: 'own', userId: parsed.id } : placeOfProject(parsed.id)
 }
 

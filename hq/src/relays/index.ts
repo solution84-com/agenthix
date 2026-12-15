@@ -12,6 +12,7 @@ import { createBundleCarrier, readBundleReport } from './bundles'
 import { siteChannelRegistry } from '../sites/channel'
 import { Logger } from '../server/utils/logger'
 import { isOrgFeatureOn } from '../features/switches'
+import { isProjectMember } from '../projects/membership'
 
 const logger = new Logger('RelayApps')
 
@@ -29,8 +30,8 @@ export function isRelayConnected(relayId: string): boolean {
 }
 
 /**
- * Whether a live preview is running and `person` may see it: any member of its project (a Viewer included, who sees
- * everything), or the owner of a person's own workspace. No ticket stands while the live preview's flag is off.
+ * Whether a live preview is running and `person` may see it: whoever may read its project's work (never a Viewer or a
+ * Planner), or the owner of a person's own workspace. No ticket stands while the live preview's flag is off.
  */
 async function livePreviewOpenTo(livePreviewId: string, person: string): Promise<boolean> {
   if (!(await isOrgFeatureOn('livePreview'))) return false
@@ -38,9 +39,7 @@ async function livePreviewOpenTo(livePreviewId: string, person: string): Promise
     where: { id: livePreviewId }, select: { state: true, projectId: true, ownerType: true, ownerId: true },
   })
   if (!lp || lp.state !== 'RUNNING') return false
-  if (lp.projectId) {
-    return (await prisma.projectMember.count({ where: { projectId: lp.projectId, userId: person } })) > 0
-  }
+  if (lp.projectId) return isProjectMember(lp.projectId, person)
   return lp.ownerType === 'user' && lp.ownerId === person
 }
 

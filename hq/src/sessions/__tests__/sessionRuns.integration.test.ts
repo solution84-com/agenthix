@@ -42,7 +42,12 @@ describe('triggerAgentRun @SC-191', () => {
     await joinProjectAs(project.id, owner.id, 'VIEWER')
     const session = await createWorkerSession({ userId: owner.id, agentId: (await createAgent()).id, primaryOwnerType: 'project', primaryOwnerId: project.id })
     await expect(triggerAgentRun({ sessionId: session.id, inputText: 'hi' }, ctx(owner)))
-      .rejects.toMatchObject({ statusCode: 403, message: expect.stringContaining('Viewer') })
+      .rejects.toMatchObject({ statusCode: 403, message: expect.stringContaining('ask one of its admins to add you back') })
+    // Its Member, once it is closed, reads and starts nothing either.
+    await prisma.projectMember.updateMany({ where: { projectId: project.id, userId: owner.id }, data: { role: 'MEMBER' } })
+    await prisma.project.update({ where: { id: project.id }, data: { closedAt: new Date() } })
+    await expect(triggerAgentRun({ sessionId: session.id, inputText: 'hi' }, ctx(owner)))
+      .rejects.toMatchObject({ statusCode: 403, message: expect.stringContaining('needs the Member or Admin role') })
     expect(dispatchFake.dispatchedChatRuns).toEqual([])
   })
 

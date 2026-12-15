@@ -1,7 +1,10 @@
 import { prisma } from 'wasp/server'
 import { displayRunStateReason } from '../agents/taskDisplayReason'
+import { REWORDED_REASON, rewordedReason } from '../agents/taskExecutionReasons'
+import { rewordersOf } from './taskWords'
 
 interface ReasonTask {
+  id: string
   projectId: string
   runState: string
   runStateReason: string | null
@@ -19,6 +22,18 @@ const VERSION_MISMATCH = 'VERSION_MISMATCH'
  * nothing.
  */
 export async function withDisplayReasons<T extends ReasonTask>(tasks: T[]): Promise<T[]> {
+  return withRewordersNamed(await withSiteReasons(tasks))
+}
+
+/** A start held because someone changed what the task says names them, as people are named now. */
+async function withRewordersNamed<T extends ReasonTask>(tasks: T[]): Promise<T[]> {
+  const held = tasks.filter(t => t.runState === 'RUN_BLOCKED' && t.runStateReason === REWORDED_REASON)
+  if (held.length === 0) return tasks
+  const names = await rewordersOf(held.map(t => t.id))
+  return tasks.map(t => (held.includes(t) && names.has(t.id) ? { ...t, runStateReason: rewordedReason(names.get(t.id)!) } : t))
+}
+
+async function withSiteReasons<T extends ReasonTask>(tasks: T[]): Promise<T[]> {
   const heldProjectIds = new Set<string>()
   for (const t of tasks) {
     // Asking the helper "what if the site were mismatched" finds held tasks

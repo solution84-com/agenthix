@@ -134,14 +134,14 @@ describe("the person bounds what the turn does in its place @SC-950", () => {
     await refusal(requireProjectEntitlement(projectTurn(), 'p1', 'get_task_details', 'read'))
   })
 
-  it("on a Viewer's behalf it reads and changes nothing", async () => {
+  it("for a person who may only read the project, as a closed one's member may, it reads and changes nothing", async () => {
     members.of.set('p1:u1', 'reads')
-    await expect(requireProjectEntitlement(projectTurn(), 'p1', 'get_task_details', 'read')).resolves.toBeUndefined()
-    expect((await refusal(requireProjectEntitlement(projectTurn(), 'p1', 'archive_task', 'work'))).message).toContain('Viewer')
+    await expect(requireProjectEntitlement(projectTurn(), 'p1', 'get_task_details', 'read')).resolves.toEqual({ seesWork: true })
+    expect((await refusal(requireProjectEntitlement(projectTurn(), 'p1', 'archive_task', 'work'))).message).toContain('may only read it')
   })
 
   it('a turn that answers no one reads, and is refused any change though its reader works in the project', async () => {
-    await expect(requireProjectEntitlement(noOne(), 'p1', 'get_task_details', 'read')).resolves.toBeUndefined()
+    await expect(requireProjectEntitlement(noOne(), 'p1', 'get_task_details', 'read')).resolves.toEqual({ seesWork: true })
     expect((await refusal(requireProjectEntitlement(noOne(), 'p1', 'archive_task', 'work'))).message).toMatch(/may only read/)
   })
 

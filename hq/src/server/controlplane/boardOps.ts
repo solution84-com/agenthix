@@ -16,7 +16,7 @@ import { asControlPlane } from './asControlPlane'
 import { optionalTaskIdOf, toolTaskOfCard } from './taskToolShapes'
 import { listBoards } from '../../projects/boardListService'
 import { BOARD_NOT_FOUND, currentSprintId, readBoard, type BoardRef } from '../../projects/boardViewService'
-import { saveBoard } from '../../projects/boardSaveService'
+import { refuseExecutionBoard, saveBoard } from '../../projects/boardSaveService'
 import { listTaskTypes } from '../../projects/taskTypeService'
 import { listCustomFields } from '../../projects/fieldService'
 import { readProjectSprints, type SprintSummary } from '../../projects/projectSprintView'
@@ -34,12 +34,12 @@ function sprintOut(s: Pick<SprintSummary, 'id' | 'number' | 'name' | 'startDate'
 // ── list_boards ───────────────────────────────────────────────────────────────
 
 export async function listBoardsOp(ctx: CallerContext, args: { projectId: string }) {
-  await requireProjectEntitlement(ctx, args.projectId, 'list_boards', 'read')
+  const { seesWork } = await requireProjectEntitlement(ctx, args.projectId, 'list_boards', 'see tasks')
   const [boards, types, fields, sprints] = await Promise.all([
-    listBoards(args.projectId),
+    listBoards(args.projectId, seesWork),
     listTaskTypes(args.projectId),
     listCustomFields(args.projectId),
-    readProjectSprints(args.projectId),
+    readProjectSprints(args.projectId, seesWork),
   ])
   return {
     boards: boards.map(b => ({
@@ -66,24 +66,24 @@ export async function listBoardsOp(ctx: CallerContext, args: { projectId: string
 export type BoardToolArgs = { projectId: string; boardId?: string; kind?: 'STATE' | 'EXECUTION' }
 
 /** Which board the arguments name, checked to be in the project the caller names and may reach. */
-async function boardRefOf(ctx: CallerContext, args: BoardToolArgs, what: string, use: ProjectUse): Promise<BoardRef> {
-  await requireProjectEntitlement(ctx, args.projectId, what, use)
+async function boardRefOf(ctx: CallerContext, args: BoardToolArgs, what: string, use: ProjectUse): Promise<{ ref: BoardRef; seesWork: boolean }> {
+  const { seesWork } = await requireProjectEntitlement(ctx, args.projectId, what, use)
   if (args.boardId) {
     const board = await prisma.board.findUnique({ where: { id: args.boardId }, select: { projectId: true, view: true } })
     // A board of another project reads as no board at all.
     if (!board?.view || board.projectId !== args.projectId) throw new ControlPlaneError('not_found', `${BOARD_NOT_FOUND}: list_boards lists this project's boards`)
-    return { boardId: args.boardId }
+    return { ref: { boardId: args.boardId }, seesWork }
   }
   if (args.kind !== 'STATE' && args.kind !== 'EXECUTION') {
     throw new ControlPlaneError('invalid', 'Name a saved board by its boardId, or a built-in one by kind: STATE or EXECUTION')
   }
-  return { projectId: args.projectId, kind: args.kind as BoardKind }
+  return { ref: { projectId: args.projectId, kind: args.kind as BoardKind }, seesWork }
 }
 
 /** A board read as a tool answers it: its columns in order, each with its tasks in the project's order. */
 export async function readBoardForTool(ctx: CallerContext, args: BoardToolArgs, what: string) {
-  const ref = await boardRefOf(ctx, args, what, 'read')
-  const read = await asControlPlane(() => readBoard(ref))
+  const { ref, seesWork } = await boardRefOf(ctx, args, what, 'see tasks')
+  const read = await asControlPlane(() => readBoard(ref, seesWork))
   return {
     board: {
       boardId: read.board.id, name: read.board.name, kind: read.board.spec.kind, builtIn: read.board.builtIn,
@@ -94,7 +94,7 @@ export async function readBoardForTool(ctx: CallerContext, args: BoardToolArgs, 
     },
     columns: read.columns.map(c => ({
       key: c.key, name: c.name, ...(c.state ? { state: c.state } : {}), count: c.count,
-      tasks: c.cards.map(toolTaskOfCard),
+      tasks: c.cards.map(card => toolTaskOfCard(card, seesWork)),
     })),
     shown: read.shownCount, total: read.totalCount,
   }
@@ -117,9 +117,10 @@ interface CreateBoardArgs {
   agentId?: string
 }
 
-// The browser's rule (boardViewOperations.ts): someone who works in the project may save a board (spec Q9).
+// The browser's rule (boardViewOperations.ts): someone who plans the project may save a board (spec Q9).
 export async function createBoardOp(ctx: CallerContext, args: CreateBoardArgs) {
-  await requireProjectEntitlement(ctx, args.projectId, 'create_board', 'work')
+  const { seesWork } = await requireProjectEntitlement(ctx, args.projectId, 'create_board', 'plan')
+  await asControlPlane(async () => refuseExecutionBoard(args.kind, seesWork))
   const epicId = await optionalTaskIdOf(args.epicId, ctx)
   const filter = {
     ...(args.sprintId ? { sprint: args.sprintId === 'current' ? { current: true as const } : { sprintId: args.sprintId } } : {}),
@@ -135,7 +136,7 @@ export async function createBoardOp(ctx: CallerContext, args: CreateBoardArgs) {
 // ── finish_sprint / rename_sprint ─────────────────────────────────────────────
 
 export async function finishSprintOp(ctx: CallerContext, args: { projectId: string; unfinished?: string }) {
-  await requireProjectEntitlement(ctx, args.projectId, 'finish_sprint', 'work')
+  await requireProjectEntitlement(ctx, args.projectId, 'finish_sprint', 'plan')
   const unfinished = await asControlPlane(async () => unfinishedGoTo(args.unfinished))
   const current = await currentSprintId(args.projectId)
   if (!current) throw new ControlPlaneError('invalid', 'This project has no sprint to finish: a person starts its sprints on its Sprints page. Nothing was changed.')
@@ -151,7 +152,7 @@ export async function finishSprintOp(ctx: CallerContext, args: { projectId: stri
 
 export async function renameSprintOp(ctx: CallerContext, args: { sprintId: string; name: string | null }) {
   const sprint = await asControlPlane(() => sprintOf(args.sprintId))
-  await requireProjectEntitlement(ctx, sprint.projectId, 'rename_sprint', 'work')
+  await requireProjectEntitlement(ctx, sprint.projectId, 'rename_sprint', 'plan')
   const renamed = await asControlPlane(() => updateProjectSprint(args.sprintId, { name: args.name }))
   return { success: true, sprint: sprintOut(renamed) }
 }

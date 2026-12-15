@@ -1,8 +1,8 @@
 /**
  * What a person does with a live preview from the workspace view, besides starting and stopping it: resume one the
  * guard paused, reload its view, switch *Auto*, say yes to a service or an install script, and keep it marked as in use
- * while they have it open. Each needs a Member or Admin of the project (or the owner of their own storage); a Viewer
- * reads it and does nothing. The site checks each request against its own record.
+ * while they have it open. Each needs a Member or Admin of the project (or the owner of their own storage), while
+ * it is not closed. The site checks each request against its own record.
  */
 import { HttpError, prisma } from 'wasp/server'
 import type { LivePreview } from '@prisma/client'

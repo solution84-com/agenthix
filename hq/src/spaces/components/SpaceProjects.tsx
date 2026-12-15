@@ -29,17 +29,14 @@ function Cards({ projects, action }: { projects: SpaceProjectCard[]; action?: Pr
   const { data: lines } = useQuery(getProjectCards)
   const listedById = new Map(((listed ?? []) as Listed[]).map(p => [p.id, p]))
   const lineOf = new Map(((lines?.cards ?? []) as ProjectCardLine[]).map(c => [c.projectId, c]))
-  const { card, dialog } = useProjectCard(lineOf)
+  const { card } = useProjectCard(lineOf)
   return (
-    <>
-      <div className={CARD_GRID}>
-        {projects.map(p => card(
-          { ...p, ...ownFields(listedById.get(p.id)) },
-          { action: action?.(p), testId: 'space-project' },
-        ))}
-      </div>
-      {dialog}
-    </>
+    <div className={CARD_GRID}>
+      {projects.map(p => card(
+        { ...p, ...ownFields(listedById.get(p.id)) },
+        { action: action?.(p), testId: 'space-project' },
+      ))}
+    </div>
   )
 }
 

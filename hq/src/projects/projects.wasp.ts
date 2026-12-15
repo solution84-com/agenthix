@@ -32,6 +32,7 @@ import { getProjectPreview, getProjectPanelRows } from "./projectPreview" with {
 import { getProjectPeople, getProjectPerson } from "./projectPeopleQueries" with { type: "ref" };
 import { getProjectMemberList } from "./memberListQuery" with { type: "ref" };
 import { getTaskOnBehalfOf, setTaskOnBehalfOf } from "./onBehalfOfOperations" with { type: "ref" };
+import { reviewTaskWords } from "./taskWords" with { type: "ref" };
 import { steerTaskRun, getTaskSteer } from "./steerTaskOperations" with { type: "ref" };
 import { setProjectLead } from "./projectLead" with { type: "ref" };
 import { stopPlaceRuns } from "./placeRunStop" with { type: "ref" };
@@ -140,6 +141,7 @@ export const projectsSpec: Spec = [
     action(dismissTaskRun, { entities: ["Task"] }),
     query(getTaskOnBehalfOf, { entities: ["Task", "ProjectMember", "User"] }),
     action(setTaskOnBehalfOf, { entities: ["Task", "TaskComment"] }),
+    action(reviewTaskWords, { entities: ["Task"] }),
     action(deleteTask, { entities: ["Task"] }),
     action(archiveTask, { entities: ["Task"] }),
     action(moveTaskToColumn, { entities: ["Task"] }),

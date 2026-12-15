@@ -92,6 +92,13 @@ describe('the side menu of a project place @SC-2114 @SC-2118', () => {
     expect(withoutTeam).toEqual(PERSONAL_MENU.map((l) => (l === 'Agents' ? 'Members' : l)))
   })
 
+  it("has only the plan for someone who doesn't see its work (access.md A7)", () => {
+    const groups = projectTools({ ...project('shared'), seesWork: false }, {
+      isProjectAdmin: false, runs: undefined, filesCounts: {}, workflows: tool('workflows', 'Workflows'), skills: undefined, secrets: undefined, github: undefined,
+    })
+    expect(groups.flatMap(g => g.tools.map(t => t.label))).toEqual(['Tasks', 'Boards', 'Sprints', 'Timeline'])
+  })
+
   it('keeps the run controls under Agents at work in Your space only', () => {
     const footer = (kind: ProjectPlaceKind) => projectTools(project(kind), {
       isProjectAdmin: true, space: kind === 'space' ? { userId: 'u1', siteLabel: null } : undefined,

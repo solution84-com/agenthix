@@ -1,15 +1,17 @@
 import { roleAtLeast, minRoleForOrgEscapingTool, type OrgEscapingTool } from '../identity/rolePolicy'
 import { projectStanding } from '../../projects/membership'
+import { taskStanding } from '../../projects/taskAccess'
 import { ControlPlaneError, type CallerContext, type ConnectionGrant } from './types'
 import { actingPerson, confinedProjectId, reachesOwnSpace } from './runPerson'
-import { noteProjectRead } from '../../conversations/placesRead'
+import { noteProjectRead, noteTasksRead } from '../../conversations/placesRead'
+import { aloneInConversation } from '../../conversations/members/standing'
 
 /**
  * A run may do in hq only what both its boundary and the person it is for may
  * do (adr-0101): the boundary confines it (adr-0060), and each operation checks
  * that person as its browser twin checks the signed-in person — their current
  * organisation role for what is organisation-wide, and their role in the
- * project for the rest: a project Viewer reads and changes nothing (adr-0102). A
+ * project for the rest: a Viewer sees its tasks, a Planner changes them, and neither has its work (adr-0231). A
  * connection is its person, further limited to its own project list (adr-0090).
  * A conversation's turn is the person whose message it answers, confined to the
  * conversation's place as a run is to its boundary (adr-0082).
@@ -58,35 +60,64 @@ export function requireProjectScope(ctx: CallerContext, entityProjectId: string 
   if (!reachesOwnSpace(ctx) && (entityProjectId === null || entityProjectId !== confinedProjectId(ctx))) {
     throw new ControlPlaneError('forbidden', `${what} is outside this ${ctx.kind}'s project scope`)
   }
-  // A turn's tool call that reaches a project reads it: its reply carries that place (conversations/placesRead.ts).
-  if (entityProjectId !== null) noteProjectRead(entityProjectId)
 }
 
-/** What an operation does in a project: reads it, or works in it — any change. */
-export type ProjectUse = 'read' | 'work'
+/**
+ * What an operation does in a project (access.md A4): sees its tasks, plans them, reads its work, or does it, which is
+ * any other change. An operation that does not say is held to `work`.
+ */
+export type ProjectUse = 'see tasks' | 'plan' | 'read' | 'work'
+
+/** Said to a turn whose person sees a project's tasks and not its work, where others are in the conversation. */
+export const ASK_IN_YOUR_OWN_CHAT =
+  "can't be done in a conversation other people are in, since the person this acts for sees this project's tasks and not its work. " +
+  'They can ask in a chat of their own. Nothing was changed.'
+
+/**
+ * Whether a caller may act on a role that has the project's tasks and not its work. A person's connection, and an
+ * agent's run in its person's own space, are that person there; so is a turn in their own space while nobody else is in
+ * the conversation, since its reply is theirs alone (adr-0206). A run or a turn in the project holds its work, and is
+ * for who does it.
+ */
+async function actsOnTasksAlone(ctx: CallerContext, userId: string): Promise<'may' | 'others are in it' | 'no'> {
+  if (ctx.kind === 'connection') return 'may'
+  if (!reachesOwnSpace(ctx)) return 'no'
+  if (ctx.kind === 'run') return 'may'
+  return (await aloneInConversation(ctx.turn.conversationId, userId)) ? 'may' : 'others are in it'
+}
 
 /** The boundary's confinement, then the person: still in the organisation, a
- *  member of the entity's project (ADR-0062), and — for any change — one who
- *  works in it, not its Viewer (adr-0102). The intersection of the two, never
- *  a union. */
+ *  member of the entity's project (ADR-0062), and one whose role there gives
+ *  this use of it (adr-0231). The intersection of the two, never a union.
+ *  Answers whether they see its work, which decides the shape of the answer, and
+ *  notes for a turn's call which of the two it read: its reply carries that
+ *  place (conversations/placesRead.ts). */
 export async function requireProjectEntitlement(
   ctx: CallerContext,
   entityProjectId: string | null,
   what: string,
-  use: ProjectUse,
-): Promise<void> {
+  use: ProjectUse = 'work',
+): Promise<{ seesWork: boolean }> {
   requireProjectScope(ctx, entityProjectId, what)
-  if (use === 'work' && ctx.kind === 'turn' && !ctx.turn.actingUserId) {
+  const changes = use === 'work' || use === 'plan'
+  if (changes && ctx.kind === 'turn' && !ctx.turn.actingUserId) {
     throw new ControlPlaneError('forbidden', `${what} changes the project, and this turn acts for no one: it may only read`)
   }
   const person = await actingPerson(ctx, what)
   const standing = entityProjectId === null ? 'none' : await projectStanding(entityProjectId, person.userId)
-  if (standing === 'none') {
-    throw new ControlPlaneError('forbidden', `${what} requires membership of this project`)
+  const tasks = standing === 'none' && entityProjectId !== null && (use === 'see tasks' || use === 'plan')
+    ? await taskStanding(entityProjectId, person.userId) : 'none'
+  const acts = tasks === 'none' ? 'no' : await actsOnTasksAlone(ctx, person.userId)
+  if (entityProjectId !== null && acts === 'may') noteTasksRead(entityProjectId)
+  else if (entityProjectId !== null && acts === 'no') noteProjectRead(entityProjectId)
+  if (standing === 'works' || (standing === 'reads' && !changes)) return { seesWork: true }
+  if (standing === 'reads') throw new ControlPlaneError('forbidden', `${what} changes the project, and the person this acts for may only read it. Nothing was changed.`)
+  if (acts === 'others are in it') throw new ControlPlaneError('forbidden', `${what} ${ASK_IN_YOUR_OWN_CHAT}`)
+  if (acts === 'may') {
+    if (tasks === 'plans' || (tasks === 'views' && use === 'see tasks')) return { seesWork: false }
+    if (tasks === 'views') throw new ControlPlaneError('forbidden', `${what} changes the project's tasks, which the person this acts for may only see. Nothing was changed.`)
   }
-  if (use === 'work' && standing === 'reads') {
-    throw new ControlPlaneError('forbidden', `${what} changes the project, and the person this acts for is its Viewer: a Viewer reads and changes nothing`)
-  }
+  throw new ControlPlaneError('forbidden', `${what} requires membership of this project`)
 }
 
 /** The acting agent is the capability's agent, for every run — chat included — and every turn.

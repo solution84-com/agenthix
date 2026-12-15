@@ -107,7 +107,8 @@ describe('set_task_schedule — on behalf of the person behind the run (adr-0089
 
   it("is refused on a task done on someone else's behalf when the run's person is not a project admin", async () => {
     const frank = (await prisma.user.create({ data: {} })).id
-    await prisma.task.update({ where: { id: 't1' }, data: { onBehalfOfUserId: frank } })
+    const { projectId } = await prisma.task.update({ where: { id: 't1' }, data: { onBehalfOfUserId: frank } })
+    await prisma.projectMember.create({ data: { projectId, userId: frank } })
     const err = await expectForbidden(setTaskScheduleOp(taskRun(w), { taskId: 't1', at: inAnHour() }))
     expect(err.message).toMatch(/Only the person this task is done on behalf of/)
     expect((await t1()).scheduleAt).toBeNull()

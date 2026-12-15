@@ -8,6 +8,7 @@ import { HttpError, prisma } from 'wasp/server'
 import { skillKey } from '../delivery/clashOrder'
 import { assertSees, placeOfProject } from './place'
 import { switchState } from './switchState'
+import { sharedWorkProjectsFilter } from '../../projects/membership'
 
 type Ctx = { user?: { id: string } | null }
 
@@ -74,7 +75,7 @@ export const getYourSkillsHere = async (args: unknown, context: Ctx): Promise<Yo
   })
   // The project skills that win over a person's: those on, in places the person is in.
   const places = inSpace
-    ? await prisma.project.findMany({ where: { personalOwnerId: null, members: { some: { userId } } }, select: { id: true, name: true, fileSkillsDefault: true } })
+    ? await prisma.project.findMany({ where: sharedWorkProjectsFilter(userId), select: { id: true, name: true, fileSkillsDefault: true } })
     : [{ id: ctx.projectId, name: (await prisma.project.findUnique({ where: { id: ctx.projectId }, select: { name: true } }))?.name ?? '', fileSkillsDefault: ctx.placeDefault }]
   const placeSkills = await prisma.placeSkill.findMany({
     where: { placeType: 'project', placeId: { in: places.map((p) => p.id) }, goneAt: null, group: { in: ['PLACE', 'AGENT'] } },

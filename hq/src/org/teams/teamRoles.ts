@@ -13,6 +13,9 @@ export type { ProjectRole }
 
 const RANK: Record<ProjectRole, number> = { VIEWER: 0, PLANNER: 1, MEMBER: 2, ADMIN: 3 }
 
+/** Every role a person or a team can be given in a project, lowest first. */
+export const PROJECT_ROLES = Object.keys(RANK) as readonly ProjectRole[]
+
 export function higherRole(a: ProjectRole, b: ProjectRole): ProjectRole {
   return RANK[a] >= RANK[b] ? a : b
 }

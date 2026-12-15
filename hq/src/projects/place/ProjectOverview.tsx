@@ -21,13 +21,13 @@ import { PinButton } from '../../pins/components/PinButton'
 const REFRESH_MS = 15_000
 
 /**
- * A project's Overview for a person in it (P4): its work, then who leads it, who is in it and which agents work there.
+ * A project's Overview for whoever sees its tasks (P4): its work, then who leads it, who is in it and which agents work there.
  * Each card that has nothing links to the tool that adds it; the tool tiles of the left menu are not repeated. Your
  * space and a personal project have no lead and no people, only their person; Your space lists the person's personal
  * projects too.
  */
 export function ProjectOverview({ project, kind = 'shared', isProjectAdmin, leadingFacts }: {
-  project: { id: string; key: string; name: string }
+  project: { id: string; key: string; name: string; seesWork?: boolean }
   kind?: ProjectPlaceKind
   isProjectAdmin: boolean
   /** Its space and dates, first in the facts line (spaces screens N20). */
@@ -49,7 +49,8 @@ export function ProjectOverview({ project, kind = 'shared', isProjectAdmin, lead
 
   const home = kind === 'space' ? SPACE_PATH : `/projects/${project.key}`
   const go = (tool: string) => () => navigate(`${home}?tool=${tool}`)
-  const preview = data as unknown as ProjectPreviewData
+  // Whoever sees its tasks is shown them here, in it or not: the counts in their place are for nobody who got this far.
+  const preview = { ...(data as unknown as ProjectPreviewData), isMember: true }
   const personal = kind !== 'shared'
   return (
     <ProjectOverviewView
@@ -73,7 +74,7 @@ export function ProjectOverview({ project, kind = 'shared', isProjectAdmin, lead
         ...(isProjectAdmin ? { assignAgent: go('agents'), addDescription: go('settings') } : {}),
       } : {
         newTask: mayWork ? go('tasks') : undefined,
-        openMembers: go('members'),
+        openMembers: project.seesWork === false ? undefined : go('members'),
         ...(isProjectAdmin ? { chooseLead: go('settings'), addPeople: go('members'), assignAgent: go('members'), addDescription: go('settings') } : {}),
       }}
     />

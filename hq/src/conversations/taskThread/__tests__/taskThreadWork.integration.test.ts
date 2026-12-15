@@ -163,17 +163,20 @@ describe('an approval in a task’s thread @SC-977', () => {
     expect(answered).toEqual([{ operationId, answer: 'approve', by: colleague.id }])
   })
 
-  it("is refused to a Viewer, and to anyone when the task's agent may never use the tool there", async () => {
+  it("is refused to a Viewer, to anyone when the task's agent may never use the tool there, and to its members once the project is closed", async () => {
     const viewer = await createUserWithRole('MEMBER')
     await joinProjectAs(w.projectId, viewer.id, 'VIEWER')
     const operationId = await waitingRequest()
     await expect(answerConversationApproval({ conversationId: threadId, operationId, answer: 'approve', clientMessageId: 'v' } as never, { user: viewer }))
-      .rejects.toMatchObject({ statusCode: 409 })
+      .rejects.toMatchObject({ statusCode: 404 })
     await prisma.agentOverride.create({
       data: { boundaryType: 'project', boundaryId: w.projectId, agentId: w.agentId, allowedTools: [{ name: 'update_task', state: 'never' }] },
     })
     await expect(answerConversationApproval({ conversationId: threadId, operationId, answer: 'approve', clientMessageId: 'p' } as never, { user: { id: w.personId } }))
       .rejects.toMatchObject({ statusCode: 403, message: expect.stringMatching(/update_task/) })
+    await prisma.project.update({ where: { id: w.projectId }, data: { closedAt: new Date() } })
+    await expect(answerConversationApproval({ conversationId: threadId, operationId, answer: 'approve', clientMessageId: 'c' } as never, { user: { id: w.personId } }))
+      .rejects.toMatchObject({ statusCode: 409 })
     expect(answered).toEqual([])
   })
 })

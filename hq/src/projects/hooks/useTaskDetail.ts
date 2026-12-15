@@ -28,19 +28,20 @@ export type TaskComment = {
 
 // ── Hook ───────────────────────────────────────────────────────────────────
 
-export function useTaskDetail(taskId: string | undefined) {
+/** `seesWork`: whether the reader reads its project's work; for anyone else its session and runs are not asked for. */
+export function useTaskDetail(taskId: string | undefined, seesWork = true) {
   const navigate = useNavigate()
 
   const { data: task, isLoading: taskLoading, refetch: refetchTask } =
     useQuery(getTask, taskId ? { taskId } : undefined, { enabled: !!taskId, retry: retryUnlessDenied })
   const agents = useProjectAgents(task?.projectId, task?.assignedAgentId)
   const { data: taskSession, isLoading: sessionLoading, refetch: refetchSession } =
-    useQuery(getTaskSession, task ? { taskId: task.id } : undefined, { enabled: !!task })
+    useQuery(getTaskSession, task && seesWork ? { taskId: task.id } : undefined, { enabled: !!task && seesWork })
   const { data: taskComments, refetch: refetchComments } =
     useQuery(getTaskComments, task ? { taskId: task.id } : undefined, { enabled: !!task })
   // An epic is never run, so it has no runs to read from its site.
   const { data: taskRuns, refetch: refetchRuns } =
-    useQuery(getTaskRuns, task && !isEpicTask(task) ? { taskId: task.id } : undefined, { enabled: !!task && !isEpicTask(task) })
+    useQuery(getTaskRuns, task && seesWork && !isEpicTask(task) ? { taskId: task.id } : undefined, { enabled: !!task && seesWork && !isEpicTask(task) })
 
   const updateTaskFn = useAction(updateTask)
   const deleteTaskFn = useAction(deleteTask)

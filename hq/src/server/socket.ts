@@ -9,7 +9,7 @@ import { WebSocketDefinition } from 'wasp/server/webSocket'
 import { Logger } from './utils/logger'
 import { registerClientEvents, type ClientSocket } from './clientEvents'
 import { clientProtocolSocketGuard, describeClient, type ClientStated, type HandshakeSocket } from './clientProtocol'
-import { isAuthorizedForSessionRoom, isAuthorizedForTaskRoom, isAuthorizedForBoardRoom, startRoomSweep } from './roomAccess'
+import { isAuthorizedForSessionRoom, isAuthorizedForTaskRoom, isAuthorizedForPlanRoom, isAuthorizedForBoardRoom, startRoomSweep } from './roomAccess'
 import { WORKFLOW_RUN_SOCKET_EVENT, type WorkflowRunSocketEvent } from '../workflows/runsSocketEvent'
 import { registerConversationRoom } from '../conversations/coordinator/socketRoom'
 import { requireConversationReader } from '../conversations/readingRule'
@@ -181,20 +181,23 @@ export const webSocketFn: WebSocketDefinition<
       logger.info(`${socket.id} joined room ${roomStr}`)
     })
 
+    // One request, two rooms: whoever sees the task joins its plan; who reads the project's work, its runs too.
     socket.on('subscribeToTask', async (taskId: unknown) => {
-      const roomStr = `task:${String(taskId)}`
-      if (!(await refuseOnError(() => isAuthorizedForTaskRoom(taskId, socket.data?.user?.id)))) {
-        logger.warn(`${socket.id} denied join to ${roomStr}: not a member of this task's project (ADR-0062)`)
+      const userId = socket.data?.user?.id
+      if (!(await refuseOnError(() => isAuthorizedForPlanRoom(taskId, userId)))) {
+        logger.warn(`${socket.id} denied join to plan:${String(taskId)}: does not see this task's project (adr-0231)`)
         return
       }
-      socket.join(roomStr)
-      logger.info(`${socket.id} joined room ${roomStr}`)
+      const rooms = [`plan:${String(taskId)}`]
+      if (await refuseOnError(() => isAuthorizedForTaskRoom(taskId, userId))) rooms.push(`task:${String(taskId)}`)
+      socket.join(rooms)
+      logger.info(`${socket.id} joined ${rooms.join(' and ')}`)
     })
 
     socket.on('subscribeToBoard', async (boardId: unknown) => {
       const roomStr = `board:${String(boardId)}`
       if (!(await refuseOnError(() => isAuthorizedForBoardRoom(boardId, socket.data?.user?.id)))) {
-        logger.warn(`${socket.id} denied join to ${roomStr}: not a member of this board's project (ADR-0062)`)
+        logger.warn(`${socket.id} denied join to ${roomStr}: does not see this board's project (adr-0231)`)
         return
       }
       socket.join(roomStr)

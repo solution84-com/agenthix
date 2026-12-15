@@ -93,7 +93,7 @@ Steering each other's work that way is expected inside one organisation. Startin
 - **A12. A run stays in its project.** It sees its task's parent, subtasks and blockers only where they are in the same project;
   elsewhere it gets their number. This is today's boundary (adr-0060), unchanged.
 - **A13. An agent plans for a person only with that person's rights**, in each project it touches. In a run it changes nothing
-  outside its project.
+  outside its project. For a Viewer or a Planner, it does so in their own chats and by their own connection, not in a conversation others are in.
 
 ## 4. Across projects
 

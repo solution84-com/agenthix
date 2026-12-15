@@ -16,7 +16,9 @@ import { readTimeIn } from '../../../automation/zonedInput'
 import { isValidTimezone } from '../../../automation/scheduleRule'
 import { ScheduleError, setTaskSchedule, toStartTime } from '../../../automation/taskSchedule'
 import { requireProjectEntitlement } from '../../../server/controlplane/authorize'
-import { visibleProjectsFilter } from '../../../projects/membership'
+import { isProjectMember, visibleProjectsFilter } from '../../../projects/membership'
+import { mayPlanInProject } from '../../../projects/taskAccess'
+import { refuseWorkFields } from '../../../projects/workFields'
 import { Logger } from '../../../server/utils/logger'
 import type { ConversationTool, ToolCallOutcome, TurnCapability } from '../../contract'
 import { idempotencyKey } from '../../tools/turnTools'
@@ -40,6 +42,9 @@ export const NO_THEN_AT_A_TIME =
   "A task set for a time does not come back to this conversation, so nothing can follow it here: leave out `then`, or start it now"
 
 export const CREATE_TASK = 'create_task'
+
+export const PLANNER_STARTS_NOTHING =
+  'Starting work in this project needs the Member or Admin role, and the person you answer is a Planner there. Create it with "when" as "later", and a member starts it. Nothing was changed.'
 
 // The lean create_task (lean agent context spec, §2): the fields a conversation sets, picked from the control plane's;
 // type, column, sprint and the other planning fields are plan_task's. Whether it runs is what `when` says, so `queue`
@@ -113,7 +118,10 @@ type Created = { taskId: string; task: { state: string; column: string | null };
  */
 async function createIt(capability: Person, args: Args, placed?: { state: string }) {
   const { when: _w, timezone: _tz, then: _then, model: named, ...taskFields } = args
-  const modelChoice = await modelForCreatedTask({
+  // The model is the work's: someone who only plans the project names none, and the conversation's is not given for them.
+  const seesWork = await isProjectMember(args.projectId, capability.actingUserId)
+  refuseWorkFields({ modelChoice: named }, seesWork, { making: true })
+  const modelChoice = !seesWork ? null : await modelForCreatedTask({
     named, conversationId: capability.conversationId, projectId: args.projectId, agentId: args.assignedAgentId, userId: capability.actingUserId,
   })
   const created = await callOperation(CREATE_TASK, { kind: 'turn', turn: capability }, { ...taskFields, ...(placed ?? {}) }) as Created
@@ -158,6 +166,7 @@ export async function createTaskCall(capability: TurnCapability, raw: unknown): 
   if (pending) return { status: 'accepted', operationId: pending }
 
   if (when.kind === 'later') return later(turn, args, key)
+  if (!(await isProjectMember(args.projectId, person)) && (await mayPlanInProject(args.projectId, person))) return { status: 'refused', reason: PLANNER_STARTS_NOTHING }
   await requireProjectEntitlement({ kind: 'turn', turn }, args.projectId, CREATE_TASK, 'work')
   const continuation = continuationFor(capability, then)
 

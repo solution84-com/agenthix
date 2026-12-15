@@ -16,6 +16,8 @@ import { EpicTasks } from '../components/TaskEpic'
 import { isManifestApprovalComment } from '../components/ManifestApprovalComment'
 import { TaskFactsPanel, type TaskChange } from '../components/TaskFactsPanel'
 import { TaskWaiting } from '../components/TaskWaiting'
+import { TaskReworded } from '../components/TaskReworded'
+import type { TaskReworded as Reworded } from '../taskWords'
 import { useRunPeople } from '../components/useRunPeople'
 import { TaskThreadSection, useTalkAboutTask } from '../components/TaskThreadSection'
 import { TaskHeader } from '../components/TaskHeader'
@@ -101,7 +103,10 @@ export function TaskInToolView({ taskKey, focusWaiting, backLabel, onBack, onGon
   const status = (error as { statusCode?: number } | null)?.statusCode
   const readFailed = !!error && status !== 404 && status !== 400 && status !== 403
   const read = useBackgroundRead({ data: byKey, error: readFailed ? error : null, dataUpdatedAt, refetch: refetchTask }, { what: taskKey })
-  const detail = useTaskDetail(byKey?.id)
+  // To a Viewer, a Planner or someone the project is only open to, the page is the plan and its comments (tasks.md T5).
+  const seesWork = byKey?.project?.seesWork !== false
+  const workOf = seesWork ? byKey?.id ?? '' : ''
+  const detail = useTaskDetail(byKey?.id, seesWork)
   const task = detail.task as TaskView | null | undefined
   const session = detail.taskSession as { id: string; AgentRun?: unknown[] } | null | undefined
   const blocked = task ? runNeedsPerson(task.runState) : false
@@ -118,8 +123,8 @@ export function TaskInToolView({ taskKey, focusWaiting, backLabel, onBack, onGon
   const canChange = useMayWork(byKey?.projectId)
   const whyNot = useWhyNotWork(byKey?.projectId)
   const attention = useAttention()
-  const help = useTaskHelp(byKey?.id ?? '', taskKey, attention.show)
-  const talk = useTalkAboutTask(byKey?.id ?? '', taskKey)
+  const help = useTaskHelp(workOf, taskKey, attention.show)
+  const talk = useTalkAboutTask(workOf, taskKey)
   // Its header has Talk about this task, so the place's screen bar leaves its own out.
   usePlaceOwnTalk(!!task)
   const epic = useEpicPage(task && isEpicTask(task) ? task : null, byKey?.project?.key ?? taskKey.split('-')[0])
@@ -185,6 +190,7 @@ export function TaskInToolView({ taskKey, focusWaiting, backLabel, onBack, onGon
   const latest = latestRun(runs)
   const words = taskPageWords(task, { hasPendingApproval: !!pending, readOnly: !canChange, runs, now })
   const button = headerButton(words, task)
+  const reworded = (byKey as { reworded?: Reworded | null } | undefined)?.reworded
   const lostAccess = lostAccessRunNotice(task)
   const project = (byKey as { project?: { id: string; key: string; name: string; personalSpace?: boolean; personalOwnerId?: string | null } }).project
   const files = taskFiles
@@ -236,7 +242,7 @@ export function TaskInToolView({ taskKey, focusWaiting, backLabel, onBack, onGon
   const actions: TaskPageActionsInput = {
     isEpic: isEpicTask(task),
     // A run that lost its access is not run again from here: Now says why.
-    button: lostAccess && button !== 'stop' ? null : button,
+    button: !seesWork || (lostAccess && button !== 'stop') ? null : button,
     refusal: viewer ?? (!isEpicTask(task) && !task.assignedAgentId ? ASSIGN_AN_AGENT_FIRST : undefined),
     stopRefusal: viewer,
     busy: detail.actionBusy,
@@ -270,9 +276,9 @@ export function TaskInToolView({ taskKey, focusWaiting, backLabel, onBack, onGon
               name: place.column.name, choices: place.columnChoices,
               onChoose: canChange ? id => change('The status', () => place.setColumn(id)) : undefined,
             } : null}
-            agent={!isEpicTask(task) && task.assignedAgent ? { name: task.assignedAgent.name, state: task.executionState, words: runWords } : null}
+            agent={seesWork && !isEpicTask(task) && task.assignedAgent ? { name: task.assignedAgent.name, state: task.executionState, words: runWords } : null}
             note={isEpicTask(task) ? 'never run' : undefined}
-            talk={<TaskThreadSection taskId={task.id} taskKey={taskKey} label={isEpicTask(task) ? 'Talk about this epic' : undefined} />}
+            talk={seesWork && <TaskThreadSection taskId={task.id} taskKey={taskKey} label={isEpicTask(task) ? 'Talk about this epic' : undefined} />}
             primary={taskPrimary(actions)}
             menu={<OverflowMenu items={menu} />}
           />
@@ -286,8 +292,10 @@ export function TaskInToolView({ taskKey, focusWaiting, backLabel, onBack, onGon
         now={
           <div ref={nowRef} className="scroll-mt-14">
             {steer.box}
-            {isEpicTask(task) ? <EpicPage.Progress epic={epic} now={now} /> : (
-              <NowOrAsks task={task} now={<TaskNow
+            {isEpicTask(task) ? <EpicPage.Progress epic={epic} now={now} /> : seesWork && (
+              <div className="space-y-3">
+              {reworded && <TaskReworded taskId={task.id} reworded={reworded} held={words.kind === 'unread'} readOnly={!canChange} change={change} />}
+              <NowOrAsks task={task} now={words.kind === 'unread' ? null : <TaskNow
                 kind={nowKind(words, task, latest)} words={words} latest={latest} result={task.result}
                 agentName={task.assignedAgent?.name ?? null} now={now} readOnly={!canChange} busy={detail.actionBusy} startedBy={runPeople.startedBy}
                 waitText={heldTaskNotice(task) ?? runWaitText(task.runWait)}
@@ -305,20 +313,21 @@ export function TaskInToolView({ taskKey, focusWaiting, backLabel, onBack, onGon
                 <TaskAgentAsks taskId={task.id} projectKey={project?.key ?? taskKey.split('-')[0]} version={`${task.runState}|${task.runStateReason ?? ''}`} waiting={waitsForAnswer(task)} onChanged={refresh}
                   agentName={task.assignedAgent?.name ?? 'The agent'} onStopWaiting={canChange ? () => detail.handleDismissRun() : undefined} />
               } />
+              </div>
             )}
           </div>
         }
         tabs={
           <div ref={tabsRef} className="scroll-mt-14">
             <TaskRecordTabs
-              task={{ ...task, key: taskKey, projectId: byKey?.projectId }} canChange={canChange} embed={embed} files={files.working}
+              task={{ ...task, key: taskKey, projectId: byKey?.projectId }} canChange={canChange} embed={embed} files={seesWork ? files.working : undefined} seesWork={seesWork}
               tasks={isEpicTask(task) ? { count: epic.tasks.length, content: <EpicTasks epicId={task.id} projectId={task.projectId} now={now} /> } : undefined}
             />
           </div>
         }
         details={
           <TaskFactsPanel
-            detail={detail} place={place} change={change} canChange={canChange}
+            detail={detail} place={place} change={change} canChange={canChange} seesWork={seesWork}
             onRunAt={isEpicTask(task) ? undefined : () => setRunAtOpen(true)}
           />
         }

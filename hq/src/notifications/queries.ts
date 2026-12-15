@@ -3,6 +3,7 @@ import { HttpError, prisma } from 'wasp/server'
 import { entitledProjectsFilter } from '../projects/membership'
 import { NEEDS_ACTION_TYPES, OPEN_STATUSES, latestPerTask, needsYou, taskKeyOf, type NotificationItem } from './notificationKinds'
 import { describeNotification, firstRequest, type TaskOfNotification } from './notificationText'
+import { readableNotifications } from './readable'
 import { staleRequestIds } from './staleRequests'
 import { isOrgAdmin } from '../projects/membership'
 import { syncAdminNotices } from './adminNotices'
@@ -19,7 +20,7 @@ const APPROVAL_PREFIX = APPROVAL_COMMENT_PREFIX
  * that needs them, then the latest of the rest. One about a task carries the
  * task — its key, title and agent — and a tool request carries the first thing
  * it wants to run, so each can be shown in two lines. A task is listed once,
- * by its latest request.
+ * by its latest request. One whose subject they may no longer read is left out (`readable.ts`).
  */
 export const getNotifications: GetNotifications<void, NotificationItem[]> = async (_args, context) => {
   if (!context.user) throw new HttpError(401)
@@ -36,7 +37,7 @@ export const getNotifications: GetNotifications<void, NotificationItem[]> = asyn
     }),
   ])
   // One item per task, its latest request: the older ones are handled and no longer listed.
-  const { kept: list, superseded } = latestPerTask([...needing, ...earlier])
+  const { kept: list, superseded } = latestPerTask(await readableNotifications([...needing, ...earlier], me))
   const answered = new Set(await staleRequestIds(list.filter(needsYou)))
   const stale = [...superseded.filter(needsYou).map(n => n.id), ...answered]
   if (stale.length > 0) {

@@ -14,7 +14,7 @@ import { loadTaskScoped } from './taskScoped'
 import { taskRunner, type RunTaskResult } from '../../agents/TaskRunner'
 import { callerQueuer } from './runOnBehalfOf'
 import { startGate } from './startGate'
-import { startByTool } from './startByTool'
+import { startByTool, startedInPerson } from './startByTool'
 import { OWN_TASK } from './runTaskWords'
 import { EPIC_NOT_RUN } from '../../projects/epicRules'
 
@@ -54,6 +54,7 @@ export async function runTaskOp(ctx: CallerContext, args: { taskId: string }) {
   // failure has no domain error type worth translating, so it propagates
   // uncaught rather than forwarding err.message into a 400 body — dataApi.ts's
   // generic catch turns it into an opaque 500 instead.
+  if (task.runState === 'RUN_QUEUED') await prisma.task.updateMany({ where: { id: task.id, runState: 'RUN_QUEUED' }, data: await startedInPerson(task.id, gate) })
   const result: RunTaskResult | null = task.runState === 'RUN_QUEUED'
     ? await taskRunner.runTask(args.taskId, task.assignedAgent, gate.startedBy, gate.personId)
     : await startByTool(task, task.assignedAgent, gate, callerQueuer(ctx))

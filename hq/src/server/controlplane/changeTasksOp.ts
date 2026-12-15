@@ -13,9 +13,11 @@ import { callerActor } from './runOnBehalfOf'
 import { asControlPlane } from './asControlPlane'
 import { keyReaderOf, taskIdFor } from './taskKey'
 import { optionalTaskIdOf } from './taskToolShapes'
+import { editorOfCall } from './taskWriteOps'
 import { applyArchived, applyPlace, applySprint, refusalAfter } from './taskToolWrites'
 import { updateTask } from '../../projects/projectService'
 import { setTaskPlan } from '../../projects/taskPlanService'
+import { refuseChangingRuns, refuseWorkFields } from '../../projects/workFields'
 import { requireAgentOnProject } from '../../projects/resourceEntitlement'
 import { refuseOwnTaskMoveWhileAsking } from './ownTaskWhileAsking'
 
@@ -54,11 +56,15 @@ export async function changeTasksOp(ctx: CallerContext, args: ChangeTasksArgs) {
   if (projects.size > 1) throw new ControlPlaneError('invalid', 'The tasks are in more than one project: change one project\'s at a time. Nothing was changed.')
   if (tasks.length === 0) throw new ControlPlaneError('not_found', `None of those tasks was found: ${notChanged.map(n => n.reason).join('; ')}`)
   const projectId = tasks[0]!.projectId
-  await requireProjectEntitlement(ctx, projectId, 'change_tasks', 'work')
+  const { seesWork } = await requireProjectEntitlement(ctx, projectId, 'change_tasks', 'plan')
+  // Before any of them is written: one field, or one task, that isn't theirs to change stops them all.
+  await asControlPlane(async () => refuseWorkFields(args, seesWork))
+  await asControlPlane(() => refuseChangingRuns(tasks.map(t => t.id), { state: args.state, archived: args.archived }, seesWork))
   refuseOwnTaskMoveWhileAsking(ctx, tasks.map(t => t.id), args.state !== undefined)
   if (args.assignedAgentId) await asControlPlane(() => requireAgentOnProject(projectId, args.assignedAgentId!))
   const epicId = await optionalTaskIdOf(args.epicId, ctx)
   const actor = callerActor(ctx)
+  const by = await editorOfCall(ctx, seesWork)
 
   // All of them into the sprint, or none: planning refuses the whole set when one task cannot go (an epic, say).
   if (args.sprintId !== undefined) await applySprint(projectId, tasks.map(t => t.id), args.sprintId, actor)
@@ -70,7 +76,7 @@ export async function changeTasksOp(ctx: CallerContext, args: ChangeTasksArgs) {
     try {
       if (args.state) { await applyPlace(task.id, { state: args.state }, actor); done.push('its state') }
       if (epicId !== undefined) { await asControlPlane(() => setTaskPlan(task.id, { epicId }, actor)); done.push('its epic') }
-      if (args.assignedAgentId !== undefined) { await updateTask({ taskId: task.id, assignedAgentId: args.assignedAgentId, actor }); done.push('its agent') }
+      if (args.assignedAgentId !== undefined) { await updateTask({ taskId: task.id, assignedAgentId: args.assignedAgentId, actor, by }); done.push('its agent') }
       if (args.archived !== undefined) await applyArchived(task, args.archived, actor)
       changed.push(key)
     } catch (err) {

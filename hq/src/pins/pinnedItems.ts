@@ -1,15 +1,14 @@
 /**
  * What a person's pins point at, resolved under the same visibility rule as
  * everything else they read (spec §6.4): a project or board (a saved one, or a built-in one as
- * `<projectId>:<key>`) only while they are
- * entitled to its project, an agent while it exists (agents are the
+ * `<projectId>:<key>`) only while they see its project's tasks (the execution board, its work), an agent while it exists (agents are the
  * organisation's), a team space while it is one they may see listed (Your space is
  * always pinned, so it is never a pin); a task, artefact, workspace, routine or Workroom by the rule its place's
  * list panel opens it by (navigation, places.md L12). A pin whose item they cannot see is kept
  * and left out, so it comes back if their access does.
  */
 import { HttpError, prisma } from 'wasp/server'
-import { entitledProjectsFilter } from '../projects/membership'
+import { taskProjectsFilter } from '../projects/taskAccess'
 import { viewableSpaces } from '../spaces/spaceView'
 import type { ListPlaceKind } from '@agenthix/core'
 import { boardSource } from '../navigation/lists/boardSource'
@@ -21,7 +20,7 @@ type Resolved = Omit<PinnedItem, 'id' | 'kind'>
 async function visibleProjects(ids: string[], userId: string): Promise<Map<string, Resolved>> {
   if (ids.length === 0) return new Map()
   const rows = await prisma.project.findMany({
-    where: { id: { in: ids }, ...entitledProjectsFilter(userId) },
+    where: { AND: [{ id: { in: ids } }, taskProjectsFilter(userId)] },
     select: { id: true, name: true, key: true },
   })
   return new Map(rows.map((p) => [p.id, { itemId: p.id, name: p.name, href: `/projects/${p.key}`, avatarUrl: null }]))

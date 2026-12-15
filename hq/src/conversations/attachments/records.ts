@@ -45,7 +45,8 @@ export async function requireChannelReader(conversationId: string, place: string
 
 export async function mayReadPlaceValue(place: string, userId: string): Promise<boolean> {
   const parsed = parsePlace(place)
-  if (!parsed) return false
+  // A file is added in a part, and no part is a project's tasks.
+  if (!parsed || parsed.kind === 'tasks') return false
   return mayReadPlace({ type: parsed.kind === 'person' ? 'user' : 'project', id: parsed.id }, userId)
 }
 

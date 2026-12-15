@@ -52,7 +52,7 @@ describe('the series', () => {
     expect(s2).toMatchObject({ number: 2, startDate: day('2026-11-17'), finishDate: day('2026-11-30') })
     await addNextSprint(p.id)
     await expect(addNextSprint(p.id)).rejects.toMatchObject({ statusCode: 409 })
-    const read = await readProjectSprints(p.id, day('2026-11-08'))
+    const read = await readProjectSprints(p.id, true, day('2026-11-08'))
     expect(read).toMatchObject({ lengthDays: 14, current: { number: 1, status: 'current', daysLeft: 9 }, mayPlanAhead: false })
     expect(read.upcoming.map(s => s.number)).toEqual([2, 3])
   })
@@ -97,7 +97,7 @@ describe('planning', () => {
     const s = await startSprints(p.id, { startDate: new Date(), days: 14 })
     await planIntoSprint(s.id, [a.id])
     await planIntoSprint(s.id, [b.id], { beforeTaskId: a.id })
-    expect((await readSprintTasks(s.id)).map(c => c.title)).toEqual(['B', 'A'])
+    expect((await readSprintTasks(s.id, true)).map(c => c.title)).toEqual(['B', 'A'])
     await expect(planIntoSprint(s.id, [a.id, b.id], { afterTaskId: a.id })).rejects.toMatchObject({ statusCode: 400 })
   })
 
@@ -138,7 +138,7 @@ describe('finishing', () => {
     expect(result).toMatchObject({ finished: { number: 1, unfinishedCount: 1, unfinishedMovedOn: true }, next: { number: 2 }, movedTaskIds: [open.id] })
     expect((await row(done.id)).sprintId).toBe(s1.id)
     expect(await row(open.id)).toMatchObject({ sprintId: result.next.id, state: 'TODO' })
-    const read = await readProjectSprints(p.id, day('2026-11-18'))
+    const read = await readProjectSprints(p.id, true, day('2026-11-18'))
     expect(read.current?.number).toBe(2)
     expect(read.past[0]).toMatchObject({ number: 1, counts: { DONE: 1, total: 1 }, unfinishedCount: 1 })
   })
@@ -166,7 +166,7 @@ describe('finishing', () => {
   it('past its last day it stays current, overdue (N7)', async () => {
     const { project: p } = await project()
     await startSprints(p.id, { startDate: day('2026-11-03'), days: 12 })
-    const read = await readProjectSprints(p.id, day('2026-11-16'))
+    const read = await readProjectSprints(p.id, true, day('2026-11-16'))
     expect(read.current).toMatchObject({ number: 1, daysLeft: 0, daysOverdue: 2, finishedAt: null })
   })
 

@@ -6,7 +6,7 @@
  */
 import { prisma } from 'wasp/server'
 import { parseBoardFilter, type BoardColour, type BoardFilter, type BoardKind, type TaskState } from '@agenthix/core'
-import { boardRowOf, CARD_SELECT, RANK_ORDER } from './boardCardService'
+import { boardRowOf, CARD_SELECT, RANK_ORDER, showsOnlyWork } from './boardCardService'
 import {
   boardColumns, BUILT_IN_BOARDS, columnKeyOf, isOnBoard, matchesFilter, rowNeedsYou, type BoardColumnDef, type BoardSpec,
   type BoardTaskRow,
@@ -36,7 +36,8 @@ export type BoardListEntry = {
 
 type Row = BoardTaskRow & { movedAt: Date | null }
 
-export async function listBoards(projectId: string): Promise<BoardListEntry[]> {
+/** `seesWork`: whether the reader reads the project's work; anyone else is listed no board of it, and nothing that needs them. */
+export async function listBoards(projectId: string, seesWork: boolean): Promise<BoardListEntry[]> {
   const [saved, types, fields, cards, values, moves, sprintId] = await Promise.all([
     prisma.board.findMany({
       where: { projectId },
@@ -75,7 +76,7 @@ export async function listBoards(projectId: string): Promise<BoardListEntry[]> {
       if (!isOnBoard(spec, row) || !matchesFilter(spec.filter, row, sprintId)) continue
       const key = columnKeyOf(spec.kind, row)
       if (key !== null && counts.has(key)) counts.set(key, counts.get(key)! + 1)
-      if (rowNeedsYou(row)) needsYouCount++
+      if (seesWork && rowNeedsYou(row)) needsYouCount++
       const moved = spec.kind === 'EXECUTION' ? null : field ? (value?.updatedAt ?? null) : row.movedAt
       if (moved && (!lastMovedAt || moved > lastMovedAt)) lastMovedAt = moved
     }
@@ -98,5 +99,5 @@ export async function listBoards(projectId: string): Promise<BoardListEntry[]> {
       { id: b.id, key: b.id, name: b.name, builtIn: false },
       { kind: b.view, typeId: b.typeId, fieldId: b.fieldId, filter: parseBoardFilter(b.filter) },
     ))
-  return [...builtIn, ...savedEntries]
+  return [...builtIn, ...savedEntries].filter(e => seesWork || !showsOnlyWork(e))
 }

@@ -15,15 +15,17 @@ import { prisma } from 'wasp/server'
 import { parseCapabilityOnBehalfOf, type CapabilityClaims } from '@agenthix/core'
 import { ControlPlaneError, type CallerContext } from './types'
 import {
-  originByAgentRun, originByPerson, personMayWorkInProject, personQueuer, type Queuer, type TaskOrigin,
+  originByAgentRun, originByPerson, personMayPlanInProject, personMayWorkInProject, personQueuer, type Queuer, type TaskOrigin,
 } from '../../projects/taskOnBehalfOf'
 import type { TaskActor } from '../../projects/taskActivity'
 
-export async function originOfRun(ctx: CallerContext, projectId: string, what: string): Promise<TaskOrigin> {
+/** `use`: what the person must be able to do there for a task to be made for them; scheduling work needs the work. */
+export async function originOfRun(ctx: CallerContext, projectId: string, what: string, use: 'plan' | 'work' = 'work'): Promise<TaskOrigin> {
+  const may = (person: string) => (use === 'plan' ? personMayPlanInProject : personMayWorkInProject)(projectId, person)
   // A connection is its person acting (adr-0090): the task is on their behalf.
   if (ctx.kind === 'connection') {
     const { userId } = ctx.connection
-    if (!(await personMayWorkInProject(projectId, userId))) {
+    if (!(await may(userId))) {
       throw new ControlPlaneError('forbidden', `${what}: this connection's person cannot work in this project`)
     }
     return originByPerson(userId)
@@ -32,7 +34,7 @@ export async function originOfRun(ctx: CallerContext, projectId: string, what: s
   if (ctx.kind === 'turn') {
     const person = ctx.turn.actingUserId
     if (!person) throw new ControlPlaneError('forbidden', `${what}: this turn acts for no one, so it may only read`)
-    if (!(await personMayWorkInProject(projectId, person))) {
+    if (!(await may(person))) {
       throw new ControlPlaneError('forbidden', `${what}: the person this conversation acts for cannot work in this project`)
     }
     return originByPerson(person)
@@ -43,7 +45,7 @@ export async function originOfRun(ctx: CallerContext, projectId: string, what: s
 
   const person = await personOfRun(claims, session)
   if (!person) throw new ControlPlaneError('forbidden', `${what}: this run is not on behalf of any person`)
-  if (!(await personMayWorkInProject(projectId, person))) {
+  if (!(await may(person))) {
     throw new ControlPlaneError('forbidden', `${what}: the person this run is on behalf of cannot work in this project`)
   }
   return originByAgentRun(person, claims.agentId, claims.sessionId)
