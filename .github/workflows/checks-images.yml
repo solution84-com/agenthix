@@ -1,0 +1,231 @@
+name: Checks (images)
+
+# Called by Checks (checks.yml) when a change reaches how the images are built: a Dockerfile, a manifest or lockfile,
+# a migration, the images' own scripts (scripts/affected.mjs); and on every push to main. Every image is built on a
+# runner of its own, in parallel, with its layers cached in GitHub's cache, and started (scripts/images/start-test.sh).
+# The install test and the upgrade test then run from those images, handed over as artifacts, and build none. The
+# migration check needs no image and runs beside them. Checks sees this workflow as one job, "images". Nothing built
+# here is pushed anywhere: a release builds and publishes its own (release-build.yml).
+on:
+  workflow_call:
+    inputs:
+      parts:
+        description: 'Every image part, as JSON: [{ part, file, target }] (scripts/images/parts.json)'
+        required: true
+        type: string
+      start-test:
+        description: 'Each image built and started'
+        required: true
+        type: boolean
+      install-test:
+        description: 'The install test, from the images built'
+        required: true
+        type: boolean
+      upgrade-test:
+        description: 'The upgrade test, from the newest release to the images built'
+        required: true
+        type: boolean
+      migration-check:
+        description: 'The migration check'
+        required: true
+        type: boolean
+
+permissions: {}
+
+jobs:
+  build:
+    # The install and upgrade tests install every image, so every part is built whenever any is needed; a part whose
+    # inputs did not change is mostly read from the cache.
+    name: "Image ${{ matrix.part }}: built and started"
+    if: inputs.start-test || inputs.install-test || inputs.upgrade-test
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(inputs.parts) }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - name: Its labels
+        # The content key, as a local build labels it (start-test-all.sh); the agent and executor images also carry
+        # their shared tools stage's key, which hq compares across an image upgrade.
+        env:
+          PART: ${{ matrix.part }}
+        run: |
+          {
+            echo 'LABELS<<LABELS_END'
+            echo "content-key=$(node scripts/images/keys.mjs --json | node -e 'process.stdout.write(JSON.parse(require("fs").readFileSync(0, "utf8"))[process.argv[1]])' "$PART")"
+            case "$PART" in agent | executor) echo "tools-stage-key=$(node scripts/images/keys.mjs --tools-key)" ;; esac
+            echo 'LABELS_END'
+          } >> "$GITHUB_ENV"
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: ${{ matrix.file }}
+          target: ${{ matrix.target }}
+          labels: ${{ env.LABELS }}
+          provenance: false
+          # The robots bundle is a release asset of this repository, fetched in hq's image build (hq/docker/Dockerfile).
+          secrets: |
+            github_token=${{ secrets.GITHUB_TOKEN }}
+          load: true
+          tags: imgtest/${{ matrix.part }}:dev
+          # Each part's layers, its build stages' included, under a scope of its own. Only a push and a run by hand
+          # save them: one branch's eight images fill most of the repository's cache, so a pull request saving its own
+          # would evict main's, the ones every branch reads.
+          cache-from: type=gha,scope=image-${{ matrix.part }}
+          cache-to: ${{ github.event_name != 'pull_request' && format('type=gha,mode=max,scope=image-{0}', matrix.part) || '' }}
+      - name: Start it
+        env:
+          PART: ${{ matrix.part }}
+        run: scripts/images/start-test.sh "$PART" "imgtest/$PART:dev"
+      - name: Pack it for the installations
+        if: inputs.install-test || inputs.upgrade-test
+        env:
+          PART: ${{ matrix.part }}
+        run: |
+          docker save "imgtest/$PART:dev" | zstd -T0 -3 -q -o "$RUNNER_TEMP/image-$PART.tar.zst"
+          ls -l "$RUNNER_TEMP/image-$PART.tar.zst"
+      - if: inputs.install-test || inputs.upgrade-test
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: image-${{ matrix.part }}
+          path: ${{ runner.temp }}/image-${{ matrix.part }}.tar.zst
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
+
+  install:
+    # As the release's install test (install-test.yml), from the images built above rather than a candidate's.
+    name: "Installed at a network address over plain http"
+    needs: build
+    if: inputs.install-test
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    env:
+      WASP_TELEMETRY_DISABLE: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            core/package-lock.json
+            hq/package-lock.json
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: image-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/images
+      - name: Load the images
+        run: |
+          for f in "$RUNNER_TEMP"/images/*.tar.zst; do zstd -d -q -c "$f" | docker load --quiet; rm "$f"; done
+          docker image ls imgtest/*
+          df -h /
+      - name: Install core and the browser
+        run: |
+          (cd core && npm ci --no-audit --no-fund && npm run build)
+          # Only Playwright is needed from hq here.
+          (cd hq && npm ci --no-audit --no-fund)
+          (cd hq && npx playwright install --with-deps chromium)
+      - name: The lockfiles are as committed
+        run: scripts/deps/held.sh
+      - name: The stand-in model's own tests
+        run: node --test "scripts/install-test/__tests__/*.test.mjs"
+      - name: Install and walk through
+        env:
+          INSTALL_TEST_NO_BUILD: '1'
+          INSTALL_TEST_LOGS: ${{ runner.temp }}/install-test
+        run: bash scripts/install-test/run.sh
+      - name: Keep the logs
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: install-test-logs
+          path: ${{ runner.temp }}/install-test
+          if-no-files-found: ignore
+          retention-days: 7
+
+  upgrade:
+    # From the newest release's images, pulled from the registry, to the ones built above.
+    name: "Upgraded from the newest release"
+    needs: build
+    if: inputs.upgrade-test
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The newest release is found from the tags.
+          fetch-depth: 0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: core/package-lock.json
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: image-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/images
+      - name: Load the images
+        run: |
+          for f in "$RUNNER_TEMP"/images/*.tar.zst; do zstd -d -q -c "$f" | docker load --quiet; rm "$f"; done
+          docker image ls imgtest/*
+          df -h /
+      - name: Install core
+        run: |
+          cd core && npm ci --no-audit --no-fund && npm run build
+      - name: Upgrade, and put back from a forced failure
+        env:
+          UPGRADE_TEST_NO_BUILD: '1'
+          UPGRADE_TEST_LOGS: ${{ runner.temp }}/upgrade-test
+        run: scripts/upgrade-test/run.sh
+      - name: Keep the logs
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: upgrade-test-logs
+          path: ${{ runner.temp }}/upgrade-test
+          if-no-files-found: ignore
+          retention-days: 7
+
+  migration-check:
+    name: "Migrations keep every row"
+    if: inputs.migration-check
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # It starts from the newest release's schema, found from the tags, and reads the commits for breaking marks.
+          fetch-depth: 0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            core/package-lock.json
+            hq/package-lock.json
+            site/package-lock.json
+      - name: Install Prisma in both apps
+        run: |
+          (cd core && npm ci --no-audit --no-fund && npm run build)
+          (cd hq && npm ci --no-audit --no-fund)
+          (cd site && npm ci --no-audit --no-fund)
+      - name: The migration check
+        run: scripts/migration-check/run.sh
