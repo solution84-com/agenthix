@@ -31,23 +31,18 @@ export const FEATURE_WORDS: Record<FeatureFlag, { title: string; line: string }>
   },
 }
 
-/** One line per stage, shown above the list: production explains only the stages it lists. */
+/**
+ * One line per stage, shown above the list: production lists and explains only Preview. When a feature goes live its
+ * flag is removed, so it has no stage and no switch.
+ */
 export const STAGE_WORDS: Record<FeatureStage, { label: string; line: string }> = {
-  experimental: {
-    label: 'Experimental',
-    line: 'Being tried: it may change shape or be dropped. Off unless you switch it on, and never available in production.',
+  development: {
+    label: 'In development',
+    line: 'Being built, and it may break. Not available outside a development build; off here unless you switch it on.',
   },
   preview: {
     label: 'Preview',
-    line: 'Built, and waiting on something outside it. On here unless you switch it off; off in production.',
-  },
-  beta: {
-    label: 'Beta',
-    line: 'Usable but unfinished, and it may still change. Off until an admin switches it on for the whole organisation, and it can be switched off again.',
-  },
-  released: {
-    label: 'New in this release',
-    line: 'Done, and on for everyone. An admin can switch it off until the next minor release, when the switch goes.',
+    line: 'Stable enough to try early. Off until an admin switches it on for the whole organisation, and it can be switched off again.',
   },
 }
 
@@ -59,14 +54,16 @@ export type FeatureRow = {
   onByDefault: boolean
   /** Whether this build offers a switch for it (to an admin). */
   switchable: boolean
-  /** Whether the production screen lists it: a beta, or a flag released in this minor release. */
+  /** Whether the production screen lists it: a flag in preview. */
   shownInProduction: boolean
+  /** Whether a developer's `DEV_FEATURES` switched it on in this development build; its switch then has no say. */
+  setByDevFeatures: boolean
   /** Who last switched it and when; only an admin is told, and null when nobody has. */
   changed: { by: string | null; at: string } | null
 }
 
 export type FeaturesAnswer = {
-  /** A development build lists and switches every flag; production only beta and newly released ones. */
+  /** A development build lists and switches every flag; production only those in preview. */
   development: boolean
   isAdmin: boolean
   flags: FeatureRow[]

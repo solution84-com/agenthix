@@ -120,12 +120,12 @@ The site is a plain Node server (ADR-0086), not a Wasp app, so it has no operati
 ### 16. Live previews — lifecycle, apps & bundles
 - **Files:** `src/server/livePreviews/*.ts` (the files directly in the folder); `src/server/livePreviews/apps/`; `src/server/livePreviews/bundles/`
 - **Ops:** the live-preview channel methods (`livePreviewChannelMethods`): open, stop, resume, reload, mark in use, auto-stop and status of a preview; app methods `app.open`, `app.serve`, `app.test`; bundle methods `bundle.make`, `bundle.read`, `bundle.write`; capacity (background job; the idle stop is hq's, which sends the site `idleMinutes` only to hold); tickets
-- **Note:** behind the `livePreview` flag at experimental.
+- **Note:** behind the `livePreview` flag, in development.
 
 ### 17. Live previews — containers, installs, services, guard & secrets
 - **Files:** `src/server/livePreviews/container/`; `src/server/livePreviews/installs/`; `src/server/livePreviews/services/`; `src/server/livePreviews/guard/`; `src/server/livePreviews/secrets/`
 - **Ops:** none of its own on the channel; the preview container's creation, budget and exec; package installs and their scan; declared services and their approvals; the guard (looks at processes and rates, responds); handed secrets and the masks over a preview's output
-- **Note:** behind the `livePreview` flag at experimental. The secrets a person hands a preview are held here and masked from every output.
+- **Note:** behind the `livePreview` flag, in development. The secrets a person hands a preview are held here and masked from every output.
 
 ### 18. Knowledge
 - **Files:** `src/server/knowledge/`; `src/server/storage/knowledgeSearch.ts`
@@ -143,4 +143,4 @@ The site is a plain Node server (ADR-0086), not a Wasp app, so it has no operati
 
 ## Excluded from all domains (no human actor / pure internal runtime)
 
-`src/test/` (test helpers, setup files and factories: `db.ts`, `factories.ts`, `integration-setup.ts`, `provider-guard-setup.ts`, `noProviderCalls.ts`, `experimental-failures-setup.ts`) and `src/node_modules/` (a test-runner cache). Files outside `src/` that are not in any domain: `scripts/agenthix-site.mjs` (the command's entry, covered with domain 2), `scripts/build.mjs`, `docker/` (images, launcher programs, executor helper; isolation review reads `docker/launcher/` with domain 6 and `docker/executor*` with domain 19), `opencode-plugin/` (with domain 9), `schema.prisma` and `migrations/` (with domain 8).
+`src/test/` (test helpers, setup files and factories: `db.ts`, `factories.ts`, `integration-setup.ts`, `provider-guard-setup.ts`, `noProviderCalls.ts`, `development-failures-setup.ts`) and `src/node_modules/` (a test-runner cache). Files outside `src/` that are not in any domain: `scripts/agenthix-site.mjs` (the command's entry, covered with domain 2), `scripts/build.mjs`, `docker/` (images, launcher programs, executor helper; isolation review reads `docker/launcher/` with domain 6 and `docker/executor*` with domain 19), `opencode-plugin/` (with domain 9), `schema.prisma` and `migrations/` (with domain 8).

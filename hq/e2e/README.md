@@ -93,25 +93,27 @@ so that HQ never re-checks it with its vendor.
 
 ## Feature flags: as shipped, and a feature's own group
 
-Every spec runs as shipped (adr-0172). The e2e server is a development build, where a flag at preview or beta is on
-with no switch, so the seed (`fixtures/seed-e2e-users.mjs`) sets the organisation's switches to production's values:
-only a released flag on. A feature's own specs switch its flag on around their group with
+Every spec runs as shipped (adr-0236). The e2e server is a development build, where a flag at preview is on with no
+switch, so the seed (`fixtures/seed-e2e-users.mjs`) sets the organisation's switches to production's values: every flag
+off. A feature's own specs switch its flag on around their group with
 `withFeature(flag, test => { … })` (`fixtures/withFeature.ts`), through the *Features* screen's operation as the e2e
 administrator, and put it back after each test. The switch is the organisation's, so a spec file with such a group
 runs its tests in one worker, in order, with the feature's hidden-while-off tests beside the group, inside
-`withFeatureOff(flag, test => { … })`, so they hold in the run with every flag on too. A group's test opens its own page:
+`withFeatureOff(flag, test => { … })`, so they hold in the Preview pass too. A group's test opens its own page:
 the file's own `beforeEach` runs before the group switches the flag, so a page it opened shows the flag as it was.
 
 A group holds its flag while each of its tests runs (a folder in the machine's temporary folder, per hq), so a group of
 the same flag in another file waits rather than switching it under the first; groups nest, a test inside two holding
-both. A failing test in the group of a flag at experimental is recorded and reported as skipped, with a screenshot of
-the page as it failed in its output folder (`experimental-failure.png`); the run's end lists it under
-*Experimental failures*. The full regression's extra run seeds with `TEST_ALL_FEATURES=1`, which switches every flag on.
+both. A failing test in the group of a flag in development is recorded and reported as skipped, with a screenshot of
+the page as it failed in its output folder (`development-failure.png`); the run's end lists it under
+*Failures in development*: it is reported and never blocks. The Preview pass, which *Checks* and the full regression run
+only while some flag is at preview, seeds with `TEST_PREVIEW_FEATURES=1` (`e2e-stack.mjs --flags preview`), which
+switches every flag at preview on.
 A test whose screens follow a flag it does not switch calls `holdFeature(flag)` in its `describe`, outside any group:
 it holds that flag as the run set it and says whether it is on, so the test looks for the screen that flag gives. Holds
 are taken outermost first, so two files never wait on each other.
 
-A timed-out test in an experimental group is recorded but still fails (a timeout can't be turned into a skip), and
+A timed-out test in an in-development group is recorded but still fails (a timeout can't be turned into a skip), and
 Playwright names every test of such a group by `fixtures/withFeature.ts`'s line, so a rerun by file and line finds none.
 
 ## At an address that is not secure (the `not-secure` project)

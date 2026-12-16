@@ -9,7 +9,6 @@ name: Publish release
 # Release, its signature would name Release's branch, not the tag.
 #
 # 0. The version is the tag's alone: its form is checked, and nothing in the repository carries a version.
-#    No flag released in an earlier minor release may still be listed in core (scripts/release/flags-overdue.mjs).
 # 1. The tagged commit's Checks must have passed ("All checks passed"), and so must the latest release build for it:
 #    a run of release-build.yml started by hand from main or a release branch, or the release build a run of Release
 #    from main or a release branch called (scripts/release/proven-run.mjs); a push proves nothing. It waits while either
@@ -93,13 +92,6 @@ jobs:
             exit 1
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
-      # A released flag lives for one minor release (adr-0172); the rehearsal makes the same check.
-      - name: No released flag outlives its minor release
-        env:
-          VERSION: ${{ steps.version.outputs.version }}
-        run: |
-          (cd core && npm ci --no-audit --no-fund && npm run build)
-          node scripts/release/flags-overdue.mjs "$VERSION"
       - name: The lockfiles are as committed
         run: scripts/deps/held.sh
       - name: The commit's Checks passed

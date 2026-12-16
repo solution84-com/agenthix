@@ -11,7 +11,7 @@ import { getMarketplace } from '../operations'
 const as = { user: { id: 'u1' } }
 
 /*
- * The Marketplace is behind a flag at preview (adr-0172). Hiding its button is not enough: its server route must
+ * The Marketplace is behind a flag in development (adr-0236). Hiding its button is not enough: its server route must
  * refuse where the flag is off (security review L2). Tests run as shipped, so outside its group the flag is off.
  */
 describe("the Marketplace's server route @security-L2 @SC-1631", () => {

@@ -2,7 +2,7 @@
 name: ADRs
 description: This codebase's architecture decision records — every ADR, its title, and its state.
 created: 2026-08-09
-updated: 2026-11-26
+updated: 2026-12-16
 author: leang
 ---
 
@@ -10,7 +10,7 @@ author: leang
 
 Decisions that bind **this codebase** — hq, the Execution Site and what they share: agent runtime, workspace, tasks, connectors, and the rest of the product's own mechanism. Decisions that bind more than this codebase are recorded outside this repository.
 
-**Next number: `adr-0236`.** A number is claimed once and never reused, including by one later retired.
+**Next number: `adr-0237`.** A number is claimed once and never reused, including by one later retired.
 
 **Flat, and records never move.** A superseded record stays in the sequence — its state lives in the file, not in where it sits.
 
@@ -314,7 +314,7 @@ risk that later resolved. What changes a decision is another record.
 | [ADR-0169](adr-0169-live-apps-travel-through-relays.md) | Live Apps Travel Through Relays | Accepted |
 | [ADR-0170](adr-0170-install-scripts-are-blocked-by-default.md) | Install Scripts Are Blocked by Default | Accepted |
 | [ADR-0171](adr-0171-secrets-reach-a-live-preview-only-through-an-approved-workflow.md) | Secrets Reach a Live Preview Only Through an Approved Workflow | Accepted |
-| [ADR-0172](adr-0172-a-flag-has-a-stage.md) | A Flag Has a Stage | Accepted |
+| [ADR-0172](adr-0172-a-flag-has-a-stage.md) | A Flag Has a Stage | Superseded by `adr-0236` |
 | [ADR-0173](adr-0173-nothing-outside-a-container-acts-on-a-path-a-container-can-change.md) | Nothing Outside a Container Acts on a Path a Container Can Change | Accepted |
 | [ADR-0173-s-1](adr-0173-nothing-outside-a-container-acts-on-a-path-a-container-can-change.md#decision) | ↳ The boundary's folder mounted whole; `main` outside it (its Decision) | Superseded by adr-0199 |
 | [ADR-0174](adr-0174-a-tasks-type-and-column-set-its-state.md) | A Task's Type and Column Set Its State | Accepted |
@@ -381,3 +381,4 @@ risk that later resolved. What changes a decision is another record.
 | [ADR-0233](adr-0233-a-task-has-one-parent-in-any-project-and-nothing-opens-through-it.md) | A Task Has One Parent, in Any Project, and Nothing Opens Through It | Accepted |
 | [ADR-0234](adr-0234-a-run-never-comments-a-person-shares-its-result.md) | A Run Never Comments; a Person Shares Its Result | Accepted |
 | [ADR-0235](adr-0235-until-it-is-declared-stable-a-release-may-break-and-the-previous-major-is-not-kept.md) | Until It Is Declared Stable, a Release May Break, and the Previous Major Is Not Kept | Accepted |
+| [ADR-0236](adr-0236-a-flag-is-in-development-or-in-preview-and-going-live-removes-it.md) | A Flag Is in Development or in Preview, and Going Live Removes It | Accepted |

@@ -41,6 +41,11 @@ own reading of the published versions, never another command or container), and,
 deletes the file once the code is spent; the code is never logged. On such a machine hq is told so when its services are written (`HQ_RUN_BY_CLOUD`, with
 `CLOUD_URL` so it answers to the same Cloud; `compose/projects.ts`).
 
+A development build (a host image built on the machine, run with `-e NODE_ENV=development`) also reads
+`DEV_FEATURES`, the feature flags a developer switches on, comma-separated (`-e DEV_FEATURES=cloud` turns Agenthix
+Cloud's flag on; `src/cloud/flag.ts`). The published image is a production build and ignores it, and so do the tests
+([feature flags](../docs/architecture/feature-flags.md#dev_features-a-developers-flags)).
+
 The volume's name is `<namespace>-host-figures`, and the namespace is the one in the installation's record (`agenthix` unless `INSTALL_NAMESPACE` said otherwise at the host service's first start). Docker
 makes the volume on first run; the site's compose project mounts it read-only and declares it `external`, so
 compose never creates or removes it. Without it the service starts and warns, and install refuses in words.

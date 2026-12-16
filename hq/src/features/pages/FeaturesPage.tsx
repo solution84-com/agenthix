@@ -9,13 +9,14 @@ import { pressFailureWords } from '../../shared/failureWords'
 
 const day = (at: string) => new Date(at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
 
-/** Who last switched it and when, or what it is with no switch. */
+/** Who last switched it and when, or what it is with no switch; `DEV_FEATURES` before either. */
 export function changedLine(row: FeatureRow): string {
+  if (row.setByDevFeatures) return 'Set by DEV_FEATURES'
   if (row.changed) return `Switched ${row.on ? 'on' : 'off'} by ${row.changed.by ?? 'someone no longer here'} on ${day(row.changed.at)}`
   return `${row.onByDefault ? 'On' : 'Off'} by default`
 }
 
-/** The flags the screen lists, grouped by stage in order: every flag in a development build, else beta and released. */
+/** The flags the screen lists, grouped by stage in order: every flag in a development build, else those in preview. */
 export function featureGroups(answer: FeaturesAnswer): Array<{ stage: FeatureStage; rows: FeatureRow[] }> {
   const listed = answer.development ? answer.flags : answer.flags.filter(f => f.shownInProduction)
   return FEATURE_STAGES
@@ -37,7 +38,7 @@ function FeatureRowView({ row, busy, onSwitch }: { row: FeatureRow; busy: boolea
       </div>
       <AutomationSwitch
         on={row.on}
-        disabled={busy || !row.switchable}
+        disabled={busy || !row.switchable || row.setByDevFeatures}
         label={`${words.title} is ${row.on ? 'on' : 'off'}`}
         onChange={onSwitch}
       />
@@ -46,9 +47,9 @@ function FeatureRowView({ row, busy, onSwitch }: { row: FeatureRow; busy: boolea
 }
 
 /**
- * Organisation › Settings › Features (live preview spec section 7, *The Features screen*): the one place a flagged
- * feature is switched, for the whole organisation. Production lists features in beta and those new in this release; a
- * development build lists every flag by stage, and a developer may switch any.
+ * Organisation › Settings › Features (adr-0236): the one place a flagged feature is switched, for the whole
+ * organisation. Production lists the features in preview; a development build lists every flag by stage, and a
+ * developer may switch any.
  */
 export function FeaturesPage() {
   const query = useQuery(getFeatures)
@@ -67,12 +68,12 @@ export function FeaturesPage() {
   }
 
   const groups = data ? featureGroups(data) : []
-  const explained: readonly FeatureStage[] = data?.development ? FEATURE_STAGES : ['beta', 'released']
+  const explained: readonly FeatureStage[] = data?.development ? FEATURE_STAGES : ['preview']
   return (
     <OrgAdminPage area="settings" title="Features">
       <OrgAdminHeading title="Features">
-        Features that are not finished, or new in this release. A switch applies to the whole organisation; switching one
-        off keeps what it stored.
+        Features you can try before they are finished. A switch applies to the whole organisation; switching one off
+        keeps what it stored.
       </OrgAdminHeading>
       {read.failedWithoutData && read.nudge}
       {data && (
@@ -87,11 +88,12 @@ export function FeaturesPage() {
           </dl>
           {data.development && (
             <p className="mb-6 text-small text-text-muted">
-              This is a development build: every flag is listed, and your switches stay in this HQ's own database.
+              This is a development build: every flag is listed, a feature in preview is on unless you switch it off,
+              and your switches stay in this HQ's own database.
             </p>
           )}
           {groups.length === 0 ? (
-            <p className="text-body text-text-secondary">There is nothing to try right now: no feature is in beta or new in this release.</p>
+            <p className="text-body text-text-secondary">There is nothing to try right now: no feature is in preview.</p>
           ) : groups.map(g => (
             <section key={g.stage} aria-label={STAGE_WORDS[g.stage].label} className="mb-6">
               <h2 className="mb-1 text-micro font-medium uppercase tracking-wide text-text-muted">{STAGE_WORDS[g.stage].label}</h2>

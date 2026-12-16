@@ -1,6 +1,6 @@
 ---
 name: testing-a-change
-description: Use when deciding which tests to run and when — while working, before a pull request, before a unit of work merges to main, and for the full regression — and whenever a test calls a real model. Covers verifying by running things, the regression map (scripts/affected.mjs), image start and install tests, the all-flags-on run, and the baseline model for model checks.
+description: Use when deciding which tests to run and when — while working, before a pull request, before a unit of work merges to main, and for the full regression — and whenever a test calls a real model. Covers verifying by running things, the regression map (scripts/affected.mjs), image start and install tests, the Preview pass (the browser and cross-app suites with every flag at preview on), and the baseline model for model checks.
 ---
 
 # Testing a change
@@ -20,8 +20,8 @@ work running beside it, and CI's machines run the long suites side by side.
 | When | Where | Runs |
 |---|---|---|
 | **While working, and before each push** | The dev machine | The tests of the files you touched, the typecheck of each module you touched, and the e2e specs of a screen you changed. Heavy commands go through `heavy --light`. Nothing else |
-| **Each pull request** | CI (*Checks*) | Everything the change reaches (below), the browser and cross-app suites included, split over machines; the images with their start, install and upgrade tests when how an image is built changes. *All checks passed* is the merge gate |
-| **Each merge to `main`** | CI | Everything, with every flag on. A run in progress is never cancelled; merges that land meanwhile share the next run |
+| **Each pull request** | CI (*Checks*) | Everything the change reaches (below), the browser and cross-app suites included, split over machines, with the flags as shipped, and run again as the Preview pass (every flag at preview switched on) while some flag is at preview; the images with their start, install and upgrade tests when how an image is built changes. *All checks passed* is the merge gate |
+| **Each merge to `main`** | CI | Nothing again when the pull request proved the same tree, except the images rebuilt to save their cache when the merge reached them. A push whose tree no pull request proved runs what it reaches |
 | **A release** | CI and the `releasing` skill | `main` passing, the QA audit, the upgrade test and the model checks |
 
 **Push often.** A pull request's checks are the regression: push once the files' own tests and the typecheck pass, and
@@ -51,15 +51,17 @@ Both upgrade-proving checks start from the newest release tag (`git describe --t
 `MIGRATION_CHECK_FROM` or `UPGRADE_TEST_FROM` says otherwise.
 
 **A new worktree has no installs**: `heavy scripts/dev/worktree-setup.sh` installs core, ui, hq, the site and the relay
-as CI does (name modules to install only those). **A changed screen's specs** run on a stack of their own, beside the
+as CI does, and builds hq's server for the browser tests' stacks (name modules to install only those). hq's typecheck and build raise the lock's 3 GB heap cap to the 6 GB they need (`scripts/dev/heap.mjs`). **A changed screen's specs** run on a stack of their own, beside the
 development servers: `node scripts/regression/e2e-stack.mjs --flags shipped --out <folder> --spec <file>[:line]`
-(repeatable). **A CI failure is reproduced** the same way, or with the committed runner below, `--only` the failing step;
+(repeatable). Its test databases go on the development database servers (`docker compose up -d hq-db site-db`) unless
+`TEST_DB_SERVER_URL` names another. **A CI failure is reproduced** the same way, or with the committed runner below, `--only` the failing step;
 `--shard I/N` runs one browser-test shard as CI does. A spec that passes in the full run but fails in its shard or alone
 depends on what an earlier spec left behind: make it set up its own data.
 
 **The full regression on the dev machine** is no longer a required step; CI's run on `main` replaces it. It remains for
-reproducing CI and for a release rehearsal: every module, every suite and every image, plus **one run of the end-to-end
-and cross-app suites with every flag on** (`TEST_ALL_FEATURES=1`; [feature flags](../../../docs/architecture/feature-flags.md)), and
+reproducing CI and for a release rehearsal: every module, every suite and every image, plus, while some flag is at
+preview (`node scripts/preview-flags.mjs` names them), **the Preview pass: the end-to-end and cross-app suites once more
+with every flag at preview switched on** (`TEST_PREVIEW_FEATURES=1`; [feature flags](../../../docs/architecture/feature-flags.md)), and
 everything above: every build, the dependency rules, the workflows' lint, the guide's comparison and the migration
 check always; the upgrade test still only when what it proves changed. With these it proves every check CI makes that
 a dev machine can make; what only GitHub can do (signing, publishing, the contributor agreement) has its scripts' tests
@@ -111,8 +113,8 @@ node scripts/regression/run.mjs --full             # the full regression
   On the shared development server the suites waited on each other.
 - **Each cross-app and end-to-end run has its own**: free ports, test databases named for the run and dropped after it,
   and, for the end-to-end suite, a stack of its own (hq from its build, a site paired with it and hq's relay), seeded for
-  its flag setting. So the runs overlap, never touch the development servers or databases, and a run with every flag on
-  leaves nothing switched on. hq runs from one build (`scripts/regression/hq-built.mjs --build`, made once before the
+  its flag setting. So the runs overlap, never touch the development servers or databases, and the Preview pass leaves
+  nothing switched on. hq runs from one build (`scripts/regression/hq-built.mjs --build`, made once before the
   groups start), since two `wasp start` in one checkout restart each other.
 - **It starts with the repository's reminders**: a line when the monthly dependency updates or a security alert are
   due (`scripts/deps/due.mjs` and `security.mjs`, `--line`); a reminder never fails or holds up the run. Then it says
@@ -120,7 +122,7 @@ node scripts/regression/run.mjs --full             # the full regression
 - **The settings CI gives are the scripts' own**: Wasp's telemetry off for every step, hq's larger Node heap for its
   type check and compile (`hq/scripts/install.sh` sets it too), and the robots bundle's token for the image builds
   (`scripts/images/start-test-all.sh`: `GH_TOKEN`, else `gh auth token`).
-- **Environment per step**: no step inherits `SECRETS_MASTER_KEY`, `TEST_ALL_FEATURES` or a run's own settings from
+- **Environment per step**: no step inherits `SECRETS_MASTER_KEY`, `TEST_PREVIEW_FEATURES`, `DEV_FEATURES` or a run's own settings from
   your shell; hq's integration step is given a key of its own, and the end-to-end runs `E2E_REQUIRE_SEEDED=1`, so a
   spec missing its seed fails instead of skipping.
 

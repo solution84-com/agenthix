@@ -6,7 +6,7 @@ description: Every feature flag has a stage — experimental, preview, beta or r
 # ADR-0172: A Flag Has a Stage
 
 **Date:** 2026-11-03
-**Status:** Accepted
+**Status:** Superseded by adr-0236
 
 ## Context
 

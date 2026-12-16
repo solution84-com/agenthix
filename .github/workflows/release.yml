@@ -14,8 +14,7 @@ name: Release
 #    done on the dev machine (docs/architecture/dependencies.md). A major or minor is always checked; a dry run, and a
 #    patch version (x.y.z with z above 0) on a release branch, skip this.
 # 1. The commit is the tip of the branch the run is on, and a real run is on release/v<major.minor.patch>. The
-#    version is a release version and not yet tagged; no released flag outlives its minor release
-#    (scripts/release/flags-overdue.mjs); the Sigstore trust root hq carries is fresh enough to ship
+#    version is a release version and not yet tagged; the Sigstore trust root hq carries is fresh enough to ship
 #    (scripts/release/trust-root.mjs). Every break since the previous release is marked by a commit, and the version
 #    may carry it: a patch, or a version on the previous release's line that is not an alpha, may not
 #    (scripts/release/breaks.mjs; docs/architecture/versioning.md). A real run also needs the commit's Checks passed.
@@ -158,13 +157,6 @@ jobs:
           node scripts/release/breaks.mjs --version "$VERSION" > "$RUNNER_TEMP/breaks.txt"
           cat "$RUNNER_TEMP/breaks.txt"
           { echo '### Breaking changes'; echo; cat "$RUNNER_TEMP/breaks.txt"; } >> "$GITHUB_STEP_SUMMARY"
-      # A released flag lives for one minor release (adr-0172); Publish release makes the same check.
-      - name: No released flag outlives its minor release
-        env:
-          VERSION: ${{ steps.version.outputs.version }}
-        run: |
-          (cd core && npm ci --no-audit --no-fund && npm run build)
-          node scripts/release/flags-overdue.mjs "$VERSION"
       - name: The lockfiles are as committed
         run: scripts/deps/held.sh
       - name: The Sigstore trust root hq carries is fresh enough to ship

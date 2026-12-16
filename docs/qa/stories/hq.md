@@ -4088,7 +4088,7 @@ As a developer, I want every task and conversation in a code workspace to work o
 - AC-410a: a task given a code workspace, or any conversation whose work the agent starts in one, works on its own branch (one per conversation and workspace; never for a project's Viewer), named from the work, in a working copy that its later runs keep; whether work is code work is decided from the workspace's folder, never by an agent.
 - AC-410b: every commit reaches the workspace's repository: at once with the agent's commit tool, while the run goes when the agent uses its own `git`, and at the end of a run, which commits anything left as *Work in progress*; the agent can bring `main` into its branch.
 - AC-410c: agents read the workspace's own folder but never write it, nothing an agent writes in a copy (a Git hook, setting, filter or link) runs or is followed on the site, and only a merge, a restore, turning Git on or a pull from GitHub moves `main`.
-- AC-410d: a run on a branch is told its branch, how far behind `main` it is, the other branches and who works on them, and which tools it has for Git and for the live preview. *(The live-preview part is behind the `livePreview` flag, at experimental, so not in the release.)*
+- AC-410d: a run on a branch is told its branch, how far behind `main` it is, the other branches and who works on them, and which tools it has for Git and for the live preview. *(The live-preview part is behind the `livePreview` flag, in development, so not in the release.)*
 - AC-410e: the lead is told the place's workspaces and which are code workspaces, and names one when it makes a task.
 - AC-410f: a Member or Admin renames a branch, and deletes an unmerged branch whose work is over, told how many commits are lost; removing a workspace lists its branches first.
 
@@ -4098,7 +4098,7 @@ As a member, I want to make a plain workspace a Git repository with one confirma
 
 **Acceptance criteria:**
 - AC-411a: the confirmation says what happens; the files are recorded as the first version, by me, with a standard `.gitignore` when there is none, and files over 50 MB are left out and named.
-- AC-411b: a workspace without Git shows its files only, with *Turn Git on* where Live preview and Git would be. *(The live-preview part is behind the `livePreview` flag, at experimental, so not in the release.)*
+- AC-411b: a workspace without Git shows its files only, with *Turn Git on* where Live preview and Git would be. *(The live-preview part is behind the `livePreview` flag, in development, so not in the release.)*
 
 ### US-412 — Review a branch in the workspace view
 
@@ -4138,9 +4138,9 @@ As a member, I want to see `main`'s versions, restore any of them and deploy `ma
 As a viewer, I want to see a code workspace's files, branches, changes, versions and live previews, so that I can follow the work without being able to change it.
 
 **Acceptance criteria:**
-- AC-415a: where I read the work (a Member or Admin of a closed project) I see everything in the workspace view; a Viewer or a Planner has no workspace view, and every action — merge, restore, delete a branch, start or stop a live preview, reload, start an app, message the agent, *New conversation* — is greyed with the reason or absent, and refused by the server. *(The live-preview part is behind the `livePreview` flag, at experimental, so not in the release.)*
+- AC-415a: where I read the work (a Member or Admin of a closed project) I see everything in the workspace view; a Viewer or a Planner has no workspace view, and every action — merge, restore, delete a branch, start or stop a live preview, reload, start an app, message the agent, *New conversation* — is greyed with the reason or absent, and refused by the server. *(The live-preview part is behind the `livePreview` flag, in development, so not in the release.)*
 
-> **Behind the `livePreview` flag, at experimental, so not in the release:** US-416 to US-421 (the live preview itself). The product does not keep these promises while the flag is off. The QA model has no mark for a promise outside the release, so this note stands in for one. What stays on with the flag off in US-418: install scripts are off in every agent command, and a blocked package outside a live preview gets a card in the task's thread.
+> **Behind the `livePreview` flag, in development, so not in the release:** US-416 to US-421 (the live preview itself). The product does not keep these promises while the flag is off. The QA model has no mark for a promise outside the release, so this note stands in for one. What stays on with the flag off in US-418: install scripts are off in every agent command, and a blocked package outside a live preview gets a card in the task's thread.
 
 ### US-416 — See the app running beside the conversation
 
@@ -4159,7 +4159,7 @@ As a developer, I want the branch's agent to start, stop and reload the app, and
 **Acceptance criteria:**
 - AC-417a: every run on a branch has the app tools, which act only on its own branch's live preview on its site; `start_app` on a branch with none opens one first, with the rules a person's start has; nobody is asked to allow them.
 - AC-417b: the strip offers *Start* for each app known on the workspace, as it was last started.
-- AC-417c: the lead can offer a live preview of a task's branch with a card that opens it. *(The live-preview part is behind the `livePreview` flag, at experimental, so not in the release.)*
+- AC-417c: the lead can offer a live preview of a task's branch with a card that opens it. *(The live-preview part is behind the `livePreview` flag, in development, so not in the release.)*
 - AC-417d: an app that listens only on `localhost` works without change.
 - AC-417e: `main`'s live preview runs from a copy of its own that follows `main` as it moves.
 
@@ -4202,14 +4202,14 @@ As an organisation admin, I want a live preview's app to reach only its own copy
 
 ## Features: trying what is not finished (added 2026-11-03)
 
-Written at the close of the unit *live preview*, from the finished code. A feature that is not ready ships behind a flag with a stage: experimental (being tried), preview (waiting on something outside it), beta (usable, unfinished) or released (done, and switchable off for the rest of the minor release it went live in). What it does for everyone, and for the maintainers, is under *Features that are not on* in [`cross-cutting.md`](cross-cutting.md).
+Written at the close of the unit *live preview*, from the finished code. A feature that is not ready ships behind a flag with a stage: in development (being built, and likely to break) or preview (stable enough to try early; an organisation's admin may switch it on). When the feature goes live its flag is removed. *(Amended 2026-12-16: ADR-0236 replaced ADR-0172's four stages with two, development (shown as *In development*) and preview, and going live removes a flag.)* What it does for everyone, and for the maintainers, is under *Features that are not on* in [`cross-cutting.md`](cross-cutting.md).
 
-### US-424 — Try a feature in beta, or switch off one that is new
+### US-424 — Try a feature in preview
 
-As an organisation admin, I want one screen where I switch a feature in beta on for the organisation, or switch off one that is new in this release, so that we try what is unfinished only if we choose to, and can stop a new feature at once if it causes trouble.
+As an organisation admin, I want one screen where I switch a feature in preview on for the organisation, and off again, so that we try what is unfinished only if we choose to.
 
 **Acceptance criteria:**
-- AC-424a: *Features*, in the organisation's settings, lists the features in beta and those new in this release, each with what it is, a *Beta* or *New in this release* label and a switch, and says what *beta* means: usable, unfinished, may change, and can be switched off again.
+- AC-424a: *Features*, in the organisation's settings, lists the features in preview, each with what it is, a *Preview* label and a switch, and says what *preview* means: stable enough to try early, off until an admin switches it on, and can be switched off again.
 - AC-424b: switching one on applies to the whole organisation and no person opts in for themself; switching it off hides the feature and makes it refuse again, and what it stored is kept for when it is switched back on.
 - AC-424c: with no feature to list, the screen says there is nothing to try.
 - AC-424d: beside each I see who last switched it and when, or that it is on or off by default.
@@ -4220,9 +4220,10 @@ As an organisation admin, I want one screen where I switch a feature in beta on 
 As a developer of Agenthix, I want to see every feature by stage and switch any of them in my own copy of HQ, so that I can build an experiment without it reaching anyone else, and see the product as it ships.
 
 **Acceptance criteria:**
-- AC-425a: in a development build, *Features* lists every flag grouped by stage and explains all four stages.
-- AC-425b: a switch is kept in my own HQ's database, so nobody else's setup and no test run changes; in production only a beta can be switched on and only a feature new in this release switched off.
-- AC-425c: an experimental feature is off until I switch it on, a preview or beta feature is on until I switch it off, and in production an experimental feature cannot be switched on.
+- AC-425a: in a development build, *Features* lists every flag grouped by stage and explains both stages.
+- AC-425b: a switch is kept in my own HQ's database, so nobody else's setup and no test run changes; in production only a feature in preview can be switched, on and off again.
+- AC-425c: a feature in development is off until I switch it on, a feature in preview is on until I switch it off, and in production a feature in development cannot be switched on.
+- AC-425d: I can name the features to switch on in my own settings (`DEV_FEATURES`), so a fresh database does not need them switched again; they win over the screen's switches, which say so, reach my HQ's sites too, and never change a test run or a production build. *(Added 2026-12-16, ADR-0236.)*
 
 ## Tasks, runs, boards and routines (added 2026-11-08)
 
@@ -4869,7 +4870,7 @@ As an organisation admin or a member, I want an agent to keep its most-used tool
 
 As a member who talks to an agent aloud, I want it to react while I speak the way a good listener does, and to bring in the agent's full thinking only when what I said needs it, so that a conversation by voice feels attended to and a simple "thanks" does not wait for a slow answer.
 
-This is behind the experimental flag `voiceListener`; the Adaptive voice switch (US-446) is the person's own switch for it.
+This is behind the flag `voiceListener`, in development; the Adaptive voice switch (US-446) is the person's own switch for it.
 
 **Acceptance criteria:**
 - AC-500a: while I speak, a small reaction ("Mm-hm.", "Right.") now and then fits what I just said, is the agent's own wording each time, and never answers a question, gives a fact or an opinion, or promises anything.

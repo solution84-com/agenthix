@@ -54,7 +54,7 @@ person's typed message is answered in text for all to read, never spoken.
 
 ## A spoken turn
 
-This section is voice as it is with the experimental flag `voiceListener` off. With it on, and the person's Adaptive voice
+This section is voice as it is with the flag `voiceListener`, in development, off. With it on, and the person's Adaptive voice
 on, voice is built as three services: **Reasoning** (the lead, writing the answer), **Responsive** (a light model that
 decides who speaks when, and says something short within a second) and **Backchannel** (the small listening sounds while
 the person talks), with an optional **Tone** layer in which each of them picks the tone it speaks in. The two switches

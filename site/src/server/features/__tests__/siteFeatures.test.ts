@@ -14,13 +14,13 @@ afterEach(() => {
 const ALL_ON = Object.fromEntries(FEATURE_FLAG_NAMES.map(f => [f, true]))
 
 describe("the site's feature gate @SC-1775", () => {
-  it('runs as shipped in a test run: no flag before preview is on without a switch', () => {
+  it('runs as shipped in a test run: no flag is on without a switch', () => {
     for (const flag of FEATURE_FLAG_NAMES) {
-      expect(isSiteFeatureOn(flag)).toBe(stageOf(flag) === 'released')
+      expect(isSiteFeatureOn(flag)).toBe(false)
     }
   })
 
-  it.each(FEATURE_FLAG_NAMES.filter(f => stageOf(f) === 'experimental' || stageOf(f) === 'preview'))(
+  it.each(FEATURE_FLAG_NAMES.filter(f => stageOf(f) === 'development'))(
     'keeps %s off on a production site even when hq sends it switched on',
     (flag: FeatureFlag) => {
       vi.stubEnv('NODE_ENV', 'production')
@@ -32,12 +32,11 @@ describe("the site's feature gate @SC-1775", () => {
     },
   )
 
-  it('in production takes hq only at its word for a beta (on) and a released flag (off), and nothing earlier', () => {
+  it('in production takes hq at its word for a preview flag only, and never for one in development', () => {
     const facts = (switches: Record<string, boolean>) => ({ env: { NODE_ENV: 'production' }, switches })
-    expect(isFeatureOnAt('x', 'experimental', facts({ x: true }))).toBe(false)
-    expect(isFeatureOnAt('x', 'preview', facts({ x: true }))).toBe(false)
-    expect(isFeatureOnAt('x', 'beta', facts({ x: true }))).toBe(true)
-    expect(isFeatureOnAt('x', 'released', facts({ x: false }))).toBe(false)
+    expect(isFeatureOnAt('x', 'development', facts({ x: true }))).toBe(false)
+    expect(isFeatureOnAt('x', 'preview', facts({ x: true }))).toBe(true)
+    expect(isFeatureOnAt('x', 'preview', facts({ x: false }))).toBe(false)
   })
 
   it("treats any NODE_ENV that does not say development or test as production", () => {

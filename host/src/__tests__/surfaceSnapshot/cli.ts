@@ -1,6 +1,6 @@
 /**
  * The `agenthix` commands and options, from the help rows a machine's own build lists (Agenthix Cloud's are behind
- * its preview flag, off in the published image, so they are not yet part of what an installation relies on). Each
+ * its flag, off in the published image, so they are not yet part of what an installation relies on). Each
  * entry is a command, `<command> <word>` for a word it takes (`backup export`), or `<command> --<option>`.
  */
 import { HELP, type HelpRow } from '../../cli/commands'

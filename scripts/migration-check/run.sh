@@ -64,8 +64,10 @@ trap teardown EXIT
 
 say "Starting Postgres ($DB, 127.0.0.1:$PORT)"
 docker run -d --name "$DB" -e POSTGRES_PASSWORD="$PASSWORD" -p "127.0.0.1:$PORT:5432" "$POSTGRES" >/dev/null
-for _ in $(seq 1 60); do docker exec "$DB" pg_isready -U postgres >/dev/null 2>&1 && break; sleep 1; done
-docker exec "$DB" pg_isready -U postgres >/dev/null 2>&1 || fail 'Postgres did not start.'
+# Over TCP: while the image initialises its database it runs a server on the socket only, then restarts it, so a
+# check over the socket can answer ready before the server the check needs is up.
+for _ in $(seq 1 60); do docker exec "$DB" pg_isready -h 127.0.0.1 -U postgres >/dev/null 2>&1 && break; sleep 1; done
+docker exec "$DB" pg_isready -h 127.0.0.1 -U postgres >/dev/null 2>&1 || fail 'Postgres did not start.'
 sleep 2
 psql() { docker exec -i "$DB" psql -v ON_ERROR_STOP=1 -X -q -U postgres -d "$1" "${@:2}"; }
 

@@ -94,8 +94,8 @@ export type FeatureSwitchesOnWire = { readonly [flag: string]: boolean }
  * A request on the control channel: one of `SiteMethods`, with that method's params.
  *
  * `features`: hq sends the organisation's switches with every request, and a site decides each flagged
- * feature from them with `isFeatureOn` and its own build, so in production hq's word can turn on a beta and nothing
- * else. Absent, the site has no switches.
+ * feature from them with `isFeatureOn` and its own build, so in production hq's word can turn on a preview flag and
+ * nothing else. Absent, the site has no switches.
  */
 export type ChannelRequestPayload = {
   [M in SiteMethodName]: { method: M; params: SiteMethodParams<M>; features?: FeatureSwitchesOnWire }

@@ -2,7 +2,7 @@
  * `withFeature(flag, () => { … })` for hq's integration suite (adr-0172; live preview spec section 7, *Tests*): before
  * each test in the group the flag is switched on on the test organisation's record, as the *Features* screen does, and
  * after it the record's switch is cleared again. It builds on core's `withFeature`, so the flag is also on in memory
- * for code that never reads the record, and a failing test of an experimental flag is recorded rather than failing.
+ * for code that never reads the record, and a failing test of a flag in development is recorded rather than failing.
  *
  * Each integration test starts from an empty database, so a test that makes its organisation inside the group finds
  * the switch there through the in-memory one; one made before, by a `beforeEach`, carries it on its record too.

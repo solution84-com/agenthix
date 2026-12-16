@@ -157,12 +157,13 @@ it("every read of a plan says nothing of where what it joins is, and asked for b
     get_roadmap: () => getRoadmapOp(connection(w.baker.id), {}), list_milestones: () => listMilestonesOp(connection(w.baker.id), { projectId: w.bakery.id }),
     limited: () => getRoadmapOp(limited, {}), limitedToOne: () => getRoadmapOp(limited, { projectId: w.bakery.id }), limitedList: () => listMilestonesOp(limited, { projectId: w.bakery.id }),
   }
-  const secrets = ['2031-07', w.ovens.id, w.vans.id, 'OVEN', 'VAN-', 'Ovens', 'Vans', '2029', 'Classified', mid.id, leaf.id, under.id, blocker.id, theirs.id, gone.id, far.id]
+  const secrets = ['2031-07', w.ovens.id, w.vans.id, 'OVEN', 'VAN-', 'Ovens', 'Vans', '2029-01-01', 'Classified', mid.id, leaf.id, under.id, blocker.id, theirs.id, gone.id, far.id]
   for (const [name, read] of Object.entries(reads)) {
     const said = JSON.stringify(await read())
     for (const secret of secrets) expect(said, name).not.toContain(secret)
-    // A parent's date may be told as a parent's, and never as a day of what is under a row.
-    if (/^(dates|under)/.test(name)) expect(said, name).not.toContain('2028')
+    // A parent's date may be told as a parent's, and never as a day of what is under a row. Whole dates are looked for:
+    // a year alone turns up in a random id or address.
+    if (/^(dates|under)/.test(name)) expect(said, name).not.toContain('2028-01-01')
   }
   for (const [hidden, none] of [
     [() => getMilestoneByKey({ milestoneKey: `OVEN-${theirs.number}` }, me), () => getMilestoneByKey({ milestoneKey: 'OVEN-999' }, me)],

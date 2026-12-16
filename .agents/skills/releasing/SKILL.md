@@ -57,8 +57,7 @@ One run goes at a time. Each stage is a job; the first that fails stops the run,
      `scripts/deps/deferred.json`, then run again (`node scripts/deps/security.mjs --triage` lists them). It also stops
      when the alerts can't be read.
 1. **The commit and the version**: a real run is on `release/v<major.minor.patch>` of the version given, never `main`;
-   the commit is the branch's tip and *Checks* passed for it; the version is new; no
-   flag released in an earlier minor release is still listed ([feature flags](../../../docs/architecture/feature-flags.md));
+   the commit is the branch's tip and *Checks* passed for it; the version is new;
    the Sigstore trust root hq carries is no older than 300 days (`npm run sigstore:refresh` in `hq/`, committed first).
    **No unmarked or misplaced break:** every breaking change since the previous tag (`scripts/release/breaks.mjs`) is a
    commit marked `type(area)!` with a `BREAKING CHANGE:` footer saying what an installation must do, and the version
@@ -79,7 +78,7 @@ One run goes at a time. Each stage is a job; the first that fails stops the run,
 for *Checks*. A pin commit it makes goes only to a ref of the run's own, deleted at its end.
 
 **The release rehearsal is an optional local dry run** for the dev machine's architecture:
-`RELEASE_VERSION=<version> scripts/release/prove.sh`. The full regression runs with it (`testing-a-change`), and before
+`scripts/release/prove.sh`. The full regression runs with it (`testing-a-change`), and before
 a release the upgrade test (`scripts/upgrade-test/run.sh`) runs from the previous release to the candidate's images.
 
 ## When it fails
@@ -96,8 +95,9 @@ a release the upgrade test (`scripts/upgrade-test/run.sh`) runs from the previou
 
 ## What holds for every release
 
-- **A patch holds fixes only**, and any code behind a flag that is off in production; it never moves a flag forward,
-  which only a minor or major does ([ADR-0172](../../../docs/adr/adr-0172-a-flag-has-a-stage.md)). From `v0.1.0`, a
+- **A patch holds fixes only**, and any code behind a flag that is off in production; it never moves a flag forward
+  (to preview, or live by removing it), which only a minor or major does
+  ([ADR-0236](../../../docs/adr/adr-0236-a-flag-is-in-development-or-in-preview-and-going-live-removes-it.md)). From `v0.1.0`, a
   patch carries no database migration.
 - **Release candidates and alphas are optional** (`1.0.1-rc.1`, then `rc.2`), with nothing but fixes between them, on
   the same branch. `0.1.0` has no release candidate.

@@ -15,8 +15,8 @@ import { memoryVerdict } from './guard.mjs'
 // Seconds each step took in the first close-out run (13 Nov, 10 cores), for ordering when no run on this checkout has
 // recorded its own. hq integration ran there with two workers; only the order matters.
 export const DEFAULT_SECONDS = {
-  'hq-integration': 1621, images: 549, 'e2e-all-flags': 506, e2e: 498, 'hq-test': 426, 'cross-app': 281,
-  'cross-app-all-flags': 275, 'site-container': 266, 'hq-typecheck': 111, 'host-container': 95, 'host-test': 94,
+  'hq-integration': 1621, images: 549, 'e2e-preview': 506, e2e: 498, 'hq-test': 426, 'cross-app': 281,
+  'cross-app-preview': 275, 'site-container': 266, 'hq-typecheck': 111, 'host-container': 95, 'host-test': 94,
   'site-test': 87, 'console-web-test': 73, 'install-test': 40, 'ui-test': 27, 'core-test': 18, 'console-test': 12,
   'site-integration': 7, 'relay-test': 5, 'guide-capture': 180,
   // Not yet measured by a close-out run (15 Nov): what the plan expects of each.
@@ -70,7 +70,7 @@ export function writeDurations(path, records) {
  * both runs to the end of closeout-6), and the guide's capture, a stack and a browser, is counted the same. Every other
  * step is counted as declared until it is measured.
  */
-export const DEFAULT_WEIGHTS = { e2e: 2, 'e2e-all-flags': 2, 'guide-capture': 2 }
+export const DEFAULT_WEIGHTS = { e2e: 2, 'e2e-preview': 2, 'guide-capture': 2 }
 export const MAX_WEIGHT = 3
 
 /**

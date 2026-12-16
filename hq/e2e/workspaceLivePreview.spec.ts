@@ -7,7 +7,7 @@ import { withFeature, withFeatureOff } from './fixtures/withFeature'
  * workspace view's spec does) and answers the branch and live-preview operations itself, and the app's address, so the
  * screens are checked with no site running a live preview. Nothing is started on a site.
  *
- * The live preview is behind its flag, at experimental (adr-0172): off as shipped, and on in its own group. The switch
+ * The live preview is behind its flag, in development (adr-0236): off as shipped, and on in its own group. The switch
  * is the organisation's, so this file runs in one worker, in order, and the tests of it hidden while off are here too.
  */
 const WORKSPACE = process.env.E2E_WORKSPACE_ID

@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { signIn, ADMIN, MEMBER } from './fixtures/auth'
 import {
-  backToList, fillAndSave, newPage, openKnowledge, openPage, pageMenu, projectKnowledge, runId, sectionsTree,
+  backToList, dockSettled, fillAndSave, newPage, openKnowledge, openPage, pageMenu, projectKnowledge, runId, sectionsTree,
 } from './fixtures/knowledgeTool'
 import { skipUnlessSeeded } from './fixtures/seeded'
 
@@ -44,6 +44,7 @@ test.describe('the Knowledge tool', () => {
   const asAdmin = async (page: Page) => {
     await signIn(page, ADMIN)
     await openKnowledge(page, projectKnowledge(KEY!))
+    await dockSettled(page)
   }
 
   test('a page is written with title, description, tags and properties, and reads like a guide page @SC-1429 @SC-1430', async ({ page }) => {
@@ -134,10 +135,12 @@ test.describe('the Knowledge tool', () => {
     await asAdmin(page)
     await sectionsTree(page).getByRole('button', { name: new RegExp(`^${SECTION}( |$)`) }).click()
     const description = 'A page whose link leads nowhere.'
-    await newPage(page, { title: 'Broken links', section: SECTION, description, text: 'See [a page that is not there](no-such-page.md).' })
+    // Named for this run: Needs fixing gathers the whole project, where a retry finds the page its first attempt made.
+    const title = `Broken links ${RUN}`
+    await newPage(page, { title, section: SECTION, description, text: 'See [a page that is not there](no-such-page.md).' })
     await backToList(page, SECTION)
     await page.getByRole('button', { name: /^Needs fixing/ }).click()
-    const row = page.getByRole('button', { name: /^Broken links/ })
+    const row = page.getByRole('button', { name: new RegExp(`^${title}`) })
     await expect(row).toBeVisible()
     await expect(row).not.toContainText(description)
     await expect(page.getByRole('button', { name: new RegExp(`^${ONBOARDING.title}`) })).toHaveCount(0)

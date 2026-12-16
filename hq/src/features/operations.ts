@@ -1,15 +1,15 @@
 /**
- * The *Features* screen's operations (live preview spec section 7; adr-0172). `getFeatures` answers which flags are on
+ * The *Features* screen's operations (adr-0236). `getFeatures` answers which flags are on
  * for anyone signed in, so screens can hide what is off (`useFeature`); the server's gate is `requireFeature`.
  * `setFeature` is the only switch: an organisation admin's, stored on the organisation's record.
  */
 import { HttpError, prisma } from 'wasp/server'
 import type { Prisma } from '@prisma/client'
 import {
-  FEATURE_FLAG_NAMES, featureStates, isDevelopmentBuild, isSwitchable, stageOf, type FeatureFlag,
+  FEATURE_FLAG_NAMES, devFeatures, featureStates, isDevelopmentBuild, isSwitchable, stageOf, type FeatureFlag,
 } from '@agenthix/core'
 import { requireRole } from '../server/identity/requireRole'
-import { FEATURE_WORDS, type FeaturesAnswer, type FeatureRow } from '../shared/features'
+import { FEATURE_WORDS, STAGE_WORDS, type FeaturesAnswer, type FeatureRow } from '../shared/features'
 import { forgetFeatureSwitches, loadStoredSwitches, readStoredSwitches, switchesOf, type StoredSwitches } from './switches'
 
 type Ctx = { user?: { id: string } | null }
@@ -54,8 +54,8 @@ function parseFlag(raw: unknown): FeatureFlag {
 }
 
 /**
- * Switches one flag on or off for the whole organisation. In production only a beta (to turn it on) or a flag released
- * in this minor release (to turn it off) can be switched; a development build switches any.
+ * Switches one flag on or off for the whole organisation. In production only a flag in preview can be switched; a
+ * development build switches any.
  */
 export const setFeature = async (args: { flag: string; on: boolean }, context: Ctx): Promise<FeaturesAnswer> => {
   await requireRole(context, 'ADMIN', 'Switching a feature',
@@ -63,8 +63,12 @@ export const setFeature = async (args: { flag: string; on: boolean }, context: C
   const flag = parseFlag(args?.flag)
   if (typeof args?.on !== 'boolean') throw new HttpError(400, 'Say whether to switch it on or off. Nothing was changed.')
   if (!isSwitchable(flag, process.env)) {
-    throw new HttpError(403, `${FEATURE_WORDS[flag].title} cannot be switched here: it is not in beta or new in this ` +
-      `release (it is at ${stageOf(flag)}), and only those can be switched in production. Nothing was changed.`)
+    throw new HttpError(403, `${FEATURE_WORDS[flag].title} cannot be switched here: it is ${STAGE_WORDS[stageOf(flag)].label.toLowerCase()}, ` +
+      'and only a feature in preview can be switched in production. Nothing was changed.')
+  }
+  if (devFeatures(process.env).includes(flag)) {
+    throw new HttpError(409, `${FEATURE_WORDS[flag].title} is switched on by DEV_FEATURES in this development build. ` +
+      'Remove it from DEV_FEATURES in hq/.env.server and restart hq to switch it here. Nothing was changed.')
   }
   const byUserId = context.user!.id
   const stored = await prisma.$transaction(async tx => {

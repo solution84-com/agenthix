@@ -1,12 +1,12 @@
 /**
- * The organisation's feature switches (adr-0172): stored on its record (`Org.featureSwitches`), each with who changed
+ * The organisation's feature switches (adr-0236): stored on its record (`Org.featureSwitches`), each with who changed
  * it and when, and read here only. Every check on hq's server asks `isFeatureOn` with them through `featureFacts`;
  * they are read from the database at most once every few seconds, and `setFeature` forgets the copy at once.
  */
 import { prisma } from 'wasp/server'
 import {
-  FEATURE_FLAG_NAMES, isFeatureOn,
-  type FeatureFlag, type FeatureSwitches, type FlagFacts,
+  FEATURE_FLAG_NAMES, isFeatureOn, withDevFeatures,
+  type FeatureFlag, type FeatureSwitches, type FlagEnvironment, type FlagFacts,
 } from '@agenthix/core'
 import { cachedFeatureSwitches } from './switchesCache'
 
@@ -38,14 +38,17 @@ export function readStoredSwitches(raw: unknown): StoredSwitches {
   return stored
 }
 
-/** The switches as the rule reads them: each flag switched on or off. */
-export function switchesOf(stored: StoredSwitches): FeatureSwitches {
+/**
+ * The switches as the rule reads them: each flag switched on or off, with a developer's `DEV_FEATURES` over them in a
+ * development build (adr-0236). The one place hq applies it, so what hq checks and what it sends its sites agree.
+ */
+export function switchesOf(stored: StoredSwitches, env: FlagEnvironment = process.env): FeatureSwitches {
   const switches: { [F in FeatureFlag]?: boolean } = {}
   for (const flag of FEATURE_FLAG_NAMES) {
     const entry = stored[flag]
     if (entry) switches[flag] = entry.on
   }
-  return switches
+  return withDevFeatures(switches, env)
 }
 
 /** The stored switches straight from the database: none when there is no organisation yet. */

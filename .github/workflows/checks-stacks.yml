@@ -3,8 +3,9 @@ name: Checks (stacks)
 # Called by Checks (checks.yml) when a change reaches hq's screens or what hq and a site say to each other
 # (scripts/affected.mjs): hq's browser tests, split over four runners, and the cross-app suite, each on a stack of its
 # own (hq from its build, a site paired with it and hq's relay, on one Postgres service). hq is compiled once, here,
-# and handed to every stack as an artifact. With every flag on (a push to main) each suite runs a second time with
-# TEST_ALL_FEATURES=1. Checks sees this workflow as one job, "stacks".
+# and handed to every stack as an artifact. While some flag is at preview, each suite also runs a second time, beside the
+# first, as the Preview pass: every flag at preview switched on (TEST_PREVIEW_FEATURES=1). Checks sees this workflow as
+# one job, "stacks".
 on:
   workflow_call:
     inputs:
@@ -16,8 +17,8 @@ on:
         description: 'The cross-app suite'
         required: true
         type: boolean
-      all-flags:
-        description: 'Each suite a second time with every flag on'
+      preview-pass:
+        description: 'Each suite a second time with every flag at preview switched on'
         required: true
         type: boolean
 
@@ -83,7 +84,7 @@ jobs:
           if-no-files-found: error
 
   e2e:
-    name: "hq: browser tests, ${{ matrix.flags == 'all' && 'every flag on' || 'shipped flags' }} (${{ matrix.shard }}/4)"
+    name: "hq: browser tests, ${{ matrix.flags == 'preview' && 'Preview pass' || 'shipped flags' }} (${{ matrix.shard }}/4)"
     needs: build
     if: inputs.e2e
     runs-on: ubuntu-latest
@@ -91,7 +92,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        flags: ${{ fromJSON(inputs.all-flags && '["shipped","all"]' || '["shipped"]') }}
+        flags: ${{ fromJSON(inputs.preview-pass && '["shipped","preview"]' || '["shipped"]') }}
         shard: [1, 2, 3, 4]
     permissions:
       contents: read
@@ -170,7 +171,7 @@ jobs:
           retention-days: 7
 
   cross-app:
-    name: "Cross-app suite, ${{ matrix.flags == 'all' && 'every flag on' || 'shipped flags' }}"
+    name: "Cross-app suite, ${{ matrix.flags == 'preview' && 'Preview pass' || 'shipped flags' }}"
     needs: build
     if: inputs.cross-app
     runs-on: ubuntu-latest
@@ -178,7 +179,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        flags: ${{ fromJSON(inputs.all-flags && '["shipped","all"]' || '["shipped"]') }}
+        flags: ${{ fromJSON(inputs.preview-pass && '["shipped","preview"]' || '["shipped"]') }}
     permissions:
       contents: read
     services:
@@ -244,7 +245,7 @@ jobs:
       - name: Cross-app suite
         working-directory: tests/cross-app
         env:
-          TEST_ALL_FEATURES: ${{ matrix.flags == 'all' && '1' || '' }}
+          TEST_PREVIEW_FEATURES: ${{ matrix.flags == 'preview' && '1' || '' }}
         run: |
           SECRETS_MASTER_KEY="$(openssl rand -base64 32)"
           export SECRETS_MASTER_KEY

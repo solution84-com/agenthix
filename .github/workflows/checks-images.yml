@@ -1,8 +1,9 @@
 name: Checks (images)
 
 # Called by Checks (checks.yml) when a change reaches how the images are built: a Dockerfile, a manifest or lockfile,
-# a migration, the images' own scripts (scripts/affected.mjs); and on every push to main. Every image is built on a
-# runner of its own, in parallel, with its layers cached in GitHub's cache, and started (scripts/images/start-test.sh).
+# a migration, the images' own scripts (scripts/affected.mjs); and on a push to main that reached them, to save their
+# cache. Every image is built on a runner of its own, in parallel, with its layers cached in GitHub's cache, and
+# started (scripts/images/start-test.sh).
 # The install test and the upgrade test then run from those images, handed over as artifacts, and build none. The
 # migration check needs no image and runs beside them. Checks sees this workflow as one job, "images". Nothing built
 # here is pushed anywhere: a release builds and publishes its own (release-build.yml).

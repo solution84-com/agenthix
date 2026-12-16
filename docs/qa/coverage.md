@@ -175,7 +175,7 @@ These are not yet counted in the summary below; the full audit before the first 
 
 ### Journeys added at the close of *live preview* (2026-11-02)
 
-> **Behind the `livePreview` flag, at experimental, so not in the release:** OPR-49 to OPR-53, ADM-25 and FLT-17, and the live-preview part of VWR-9. The QA model has no mark for a promise outside the release, so this note stands in for one.
+> **Behind the `livePreview` flag, in development, so not in the release:** OPR-49 to OPR-53, ADM-25 and FLT-17, and the live-preview part of VWR-9. The QA model has no mark for a promise outside the release, so this note stands in for one.
 
 These are not yet counted in the summary below; the full audit before the first release counts them. Most citations are on a whole group of tests (a `describe`) or on each test of an end-to-end spec, so the audit re-reads them. Some promises are also asserted by tests that need Docker or a running HQ and are run by hand or by the lead: the commit helper's and the live preview's container tests (`*.container.test.ts` in `site/`), hq's integration tests, and the two end-to-end specs, which need a workspace named in `E2E_WORKSPACE_ID`. SC-1682 (GitHub) is cited only for its refusal; pulling and pushing `main` have no test of their own.
 
@@ -204,7 +204,7 @@ These are not yet counted in the summary below; the full audit before the first 
 
 | Journey | Weight | What "works" means | Scenarios | Tests cite | Status |
 |---|---|---|---|---|---|
-| **ADM-27** Try a feature in beta, or switch off one that is new | Important | *Features* in the organisation's settings lists the betas and the features new in this release for admins, with a label, a switch and who last switched it; a switch applies to the whole organisation and a refusal says nothing was changed; a member is told who to ask. | SC-1765 to SC-1768 | 4 of 4 | Covered by a scenario and a test |
+| **ADM-27** Try a feature in preview | Important | *Features* in the organisation's settings lists the features in preview for admins, with a label, a switch and who last switched it; a switch applies to the whole organisation and a refusal says nothing was changed; a member is told who to ask. | SC-1765 to SC-1768 | 4 of 4 | Covered by a scenario and a test |
 | **ADM-28** A feature that is off is closed everywhere | Critical | One rule decides; hq's server refuses its entry points as not available, agents are given none of its tools or words, a site refuses its methods and the relay its addresses taking hq's word for two things only; with live previews off, code work on branches is unchanged. | SC-1761, SC-1762, SC-1769 to SC-1773, SC-1775, SC-1776, SC-1780 | 10 of 10 | Covered by a scenario and a test |
 | **FLT-19** See a feature's section only when the organisation has it on | Important | The Fleet Console draws a flagged section only while HQ says its feature is on, and refuses its routes otherwise; none is on while HQ is not asked. | SC-1777 to SC-1780 | 4 of 4 | Covered by a scenario and a test |
 
@@ -242,7 +242,7 @@ SC-2160 to SC-2170 (the dependency checks and updates, the development start, th
 
 ### Journeys added at the close of *adaptive voice listening* (2026-11-18, brought up to date 2026-11-19)
 
-> **Behind the `voiceListener` flag, at experimental, so not in the release:** OPR-62 to OPR-66. The QA model has no mark for a promise outside the release, so this note stands in for one.
+> **Behind the `voiceListener` flag, in development, so not in the release:** OPR-62 to OPR-66. The QA model has no mark for a promise outside the release, so this note stands in for one.
 
 These are not yet counted in the summary below; the full audit before the first release counts them. Citations are on a whole group of tests (a `describe`), so the audit re-reads them. The build changed on 19 Nov, after the playtests: each layer picks its own tone, the sounds come from a library made on demand, and the listening style is the reply's to set; these rows are written from the code as it then stood.
 

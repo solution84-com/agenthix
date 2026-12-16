@@ -64,13 +64,25 @@ describe('switching a feature @SC-1767', () => {
     expect((await prisma.org.findFirstOrThrow()).featureSwitches).toEqual({})
   })
 
-  it('in production refuses a flag that is not in beta or newly released, and changes nothing', async () => {
+  it('in production refuses a flag in development, and changes nothing', async () => {
     await org()
     const admin = await createUserWithRole('ADMIN')
     vi.stubEnv('NODE_ENV', 'production')
     await expect(setFeature({ flag: 'marketplace', on: true }, as(admin)))
       .rejects.toMatchObject({ statusCode: 403, message: expect.stringMatching(/Nothing was changed\.$/) })
     expect((await prisma.org.findFirstOrThrow()).featureSwitches).toEqual({})
+  })
+
+  it('refuses a flag DEV_FEATURES switched on in a development build, and changes nothing', async () => {
+    await org()
+    const admin = await createUserWithRole('ADMIN')
+    vi.stubEnv('NODE_ENV', 'development')
+    vi.stubEnv('DEV_FEATURES', 'marketplace')
+    await expect(setFeature({ flag: 'marketplace', on: false }, as(admin)))
+      .rejects.toMatchObject({ statusCode: 409, message: expect.stringMatching(/DEV_FEATURES.*Nothing was changed\.$/) })
+    expect((await prisma.org.findFirstOrThrow()).featureSwitches).toEqual({})
+    const seen = (await getFeatures({}, as(admin))).flags.find(f => f.flag === 'marketplace')
+    expect(seen).toMatchObject({ on: true, setByDevFeatures: true })
   })
 
   it('says so when there is no organisation yet', async () => {
@@ -91,10 +103,10 @@ describe("which features are on, for screens @SC-1767", () => {
     await expect(getFeatures({}, {})).rejects.toMatchObject({ statusCode: 401 })
   })
 
-  it('in a test run is as shipped: a preview flag is off with no switch', async () => {
+  it('in a test run is as shipped: every flag is off with no switch', async () => {
     await org()
     const member = await createUserWithRole('MEMBER')
-    expect((await getFeatures({}, as(member))).flags.every(f => f.stage !== 'preview' || !f.on)).toBe(true)
+    expect((await getFeatures({}, as(member))).flags.every(f => !f.on)).toBe(true)
   })
 })
 

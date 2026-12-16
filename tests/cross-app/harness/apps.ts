@@ -226,6 +226,9 @@ export async function startHq(options: StartHqOptions = {}): Promise<void> {
     HQ_PAIRING_SECRET: options.pairingSecret ?? '',
     HQ_CONSOLE_PAIRING_SECRET: CONSOLE_PAIRING_SECRET,
     HQ_CONTROL_SOCKET,
+    // Blank, over a developer's hq/.env.server: hq runs as a development build here, and each file's flags are the
+    // harness's alone (adr-0236).
+    DEV_FEATURES: '',
     // Registration redemption freezes hq's socket URL from this at redemption
     // time, so hq must boot with it set explicitly rather than relying on
     // whatever .env.server happens to say.
