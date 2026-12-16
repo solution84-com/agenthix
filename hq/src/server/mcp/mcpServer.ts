@@ -25,7 +25,7 @@ import { z } from 'zod'
 import { registerWorkforceTools } from './workforceTools'
 import { callOperation } from '../controlplane/operations'
 import { refuseRetiredArguments } from '../controlplane/retiredArguments'
-import { ControlPlaneError, type CallerContext } from '../controlplane/types'
+import { ControlPlaneError, type CallerContext, type ControlPlaneErrorCode } from '../controlplane/types'
 import { CONTROL_PLANE_TOOLS } from '../controlplane/toolSchemas'
 import { connectionOffers } from '../controlplane/connectionGroups'
 import { BRANDING, TASK_MODEL_CONCEPTS } from '@agenthix/core'
@@ -40,7 +40,11 @@ function mcpOk(data: unknown) {
 /** Shape of the `runOp` helper below — shared with workforceTools.ts so it
  *  dispatches through the same control-plane registry rather than duplicating
  *  the try/catch-and-render logic. */
-export type RunOp = (name: string, args: unknown) => Promise<{ content: Array<{ type: 'text'; text: string }>; isError?: true }>
+export type RunOp = (name: string, args: unknown) => Promise<{
+  content: Array<{ type: 'text'; text: string }>
+  isError?: true
+  structuredContent?: { error: { code: ControlPlaneErrorCode } }
+}>
 
 /** The line naming a connection's permissions that are off, whose tools it is not offered; none when all are on. */
 function offPermissionsLine(caller: CallerContext): string[] {
@@ -66,7 +70,10 @@ export function createMcpServer(opts: { caller: CallerContext; sent?: readonly u
       const result = await callOperation(name, callerCtx, args)
       return { content: [{ type: 'text' as const, text: JSON.stringify(result) }] }
     } catch (e) {
-      if (e instanceof ControlPlaneError) return { isError: true, content: [{ type: 'text' as const, text: e.message }] }
+      // The text is the same for every client; the code beside it lets a script tell a refusal from a failure.
+      if (e instanceof ControlPlaneError) {
+        return { isError: true, content: [{ type: 'text' as const, text: e.message }], structuredContent: { error: { code: e.code } } }
+      }
       throw e
     }
   }

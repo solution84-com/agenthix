@@ -119,7 +119,7 @@ export const TASK_TOOL_DECLARATIONS: TaskToolDeclaration[] = [
     area: 'tasks',
     description:
       'List a project\'s tasks in its order, each with its key, type, status (`column`), task state, execution state, agent, ' +
-      'sprint, parent and products, filtered by any of those or a custom field option. Archived tasks only if you ask. A page ' +
+      'sprint, parent, products and labels, filtered by any of those, a label or a custom field option. Archived tasks only if you ask. A page ' +
       'answers nextCursor while more remain, null at the end.',
     args: {
       projectId: PROJECT_ARG,
@@ -131,6 +131,7 @@ export const TASK_TOOL_DECLARATIONS: TaskToolDeclaration[] = [
       assignedAgentId: opt({ type: 'string', description: 'Only this agent\'s tasks, by id' }),
       optionId: opt({ type: 'string', description: 'Only tasks with this custom field option, by id' }),
       productId: opt({ type: 'string', description: 'Only tasks that name this product, by id, or a product under it' }),
+      label: opt({ type: 'string', description: 'Only tasks with this label, exactly as written' }),
       includeArchived: opt({ type: 'boolean', description: 'true includes archived tasks' }),
       limit: opt({ type: 'number', description: `At most this many a page (default 50, at most ${LIST_TASKS_MAX})` }),
       cursor: opt({ type: 'string', description: 'The nextCursor of the last page, to read on from there. Omit it for the first page' }),

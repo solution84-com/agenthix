@@ -325,7 +325,11 @@ as a person's own Claude Code, which agents never call. It authenticates with a 
 not with an org-wide key (there is none): the call is that person, narrowed by the connection's permission groups
 and project list. Each tool belongs to one group (read, change tasks, start work, manage), in
 `hq/src/server/controlplane/connectionGroups.ts`; a tool with no group, such as the agent-only
-`remember` and `set_result`, is refused to a connection. See
+`remember` and `set_result`, is refused to a connection. A refusal or error from an operation is the tool's `isError`
+result: its text, and beside it `structuredContent: { error: { code } }`, the control plane's code (`forbidden`,
+`not_found`, `invalid`, `conflict` or `unavailable`), so a client can tell a refusal from a failure. `agenthix-cli`
+(`cli/`) is a client of this endpoint: it reads `tools/list`, offers each tool as a command, and sets its exit code
+from that code. See
 [identity-and-trust.md](../identity-and-trust.md#a-persons-own-connection-to-hq).
 
 ## A tool is declared in two places

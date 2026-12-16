@@ -3,7 +3,8 @@
  * cards show them (boardCardService.ts). One project at a time, which the caller must be able to see; a run confined
  * to its project reaches only that one (requireProjectEntitlement checks both). A page holds at most LIST_TASKS_MAX;
  * `nextCursor` names the last task given, and the next page starts after it in the same order (rank, ties by number,
- * unranked last), so a task moved or added meanwhile is never given twice.
+ * unranked last), so a task moved or added meanwhile is never given twice. Each row carries the task's labels, and
+ * `label` keeps the tasks that have that one label, as written.
  */
 import { prisma } from 'wasp/server'
 import type { Prisma, TaskState, TaskExecutionState } from '@prisma/client'
@@ -31,6 +32,8 @@ interface ListTasksArgs {
   optionId?: string
   /** A product's id: tasks that name it or a product under it. */
   productId?: string
+  /** One label, matched exactly. */
+  label?: string
   includeArchived?: boolean
   limit?: number
   /** The last page's nextCursor. */
@@ -72,6 +75,8 @@ export async function listTasksOp(ctx: CallerContext, args: ListTasksArgs) {
   if (args.executionState) where.executionState = args.executionState
   if (args.assignedAgentId) where.assignedAgentId = args.assignedAgentId
   if (args.optionId) where.fieldValues = { some: { optionId: args.optionId } }
+  // labels is a JSON list of strings: containment matches one element exactly, never part of one.
+  if (args.label !== undefined) where.labels = { array_contains: [args.label] }
   if (args.parent) where.parentId = await filterParentOf(args.parent, ctx)
   if (args.productId !== undefined) {
     if (typeof args.productId !== 'string' || !args.productId) throw new ControlPlaneError('invalid', 'Name the product by its id: list_products lists them')
@@ -86,7 +91,7 @@ export async function listTasksOp(ctx: CallerContext, args: ListTasksArgs) {
   const limit = Math.min(Math.max(args.limit ?? DEFAULT_LIMIT, 1), LIST_TASKS_MAX)
   const page: Prisma.TaskWhereInput = args.cursor !== undefined ? { AND: [where, after(readCursor(args.cursor))] } : where
   const [found, total, fromHere] = await Promise.all([
-    prisma.task.findMany({ where: page, select: { ...CARD_SELECT, rank: true }, orderBy: RANK_ORDER, take: limit + 1 }),
+    prisma.task.findMany({ where: page, select: { ...CARD_SELECT, rank: true, labels: true }, orderBy: RANK_ORDER, take: limit + 1 }),
     prisma.task.count({ where }),
     args.cursor !== undefined ? prisma.task.count({ where: page }) : null,
   ])
@@ -97,5 +102,10 @@ export async function listTasksOp(ctx: CallerContext, args: ListTasksArgs) {
   const note = total > rows.length
     ? `Tasks ${first} to ${first + rows.length - 1} of ${total}, in the project's order${nextCursor ? '; for the rest, call again with cursor set to nextCursor' : ''}`
     : null
-  return { tasks: await toolTasks(rows, reader, ctx), total, nextCursor, ...(note ? { note } : {}) }
+  const tasks = (await toolTasks(rows, reader, ctx)).map((task, i) => ({ ...task, labels: labelsOf(rows[i]!.labels) }))
+  return { tasks, total, nextCursor, ...(note ? { note } : {}) }
+}
+
+function labelsOf(stored: Prisma.JsonValue): string[] {
+  return Array.isArray(stored) ? stored.filter((l): l is string => typeof l === 'string') : []
 }
