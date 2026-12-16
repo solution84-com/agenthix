@@ -40,6 +40,7 @@ export const SYSTEM_MCP_TOOLS = {
     CREATE_PRODUCT:      'create_product',
     UPDATE_PRODUCT:      'update_product',
     DELETE_PRODUCT:      'delete_product',
+    SET_PROJECT_PRODUCTS: 'set_project_products',
     REQUEST_PRODUCT_GIT: 'request_product_git',
   },
 
@@ -167,6 +168,7 @@ export const DEFAULT_ON_MCP_TOOLS: string[] = [
 /** Off by default — must be explicitly granted. */
 export const ADMINISTRATIVE_MCP_TOOLS: string[] = [
   SYSTEM_MCP_TOOLS.PRODUCT.DELETE_PRODUCT,
+  SYSTEM_MCP_TOOLS.PRODUCT.SET_PROJECT_PRODUCTS,
   SYSTEM_MCP_TOOLS.ORG.UPDATE_ORG,
   SYSTEM_MCP_TOOLS.ORG.CREATE_TEAM,
   SYSTEM_MCP_TOOLS.PROJECT.CREATE_PROJECT,

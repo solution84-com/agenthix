@@ -48,6 +48,7 @@ const SEES: Record<string, string> = {
   getSiteDetail: "The site's projects the reader sees, by name; what runs there is the test below",
   getProjectBilling: 'Which billing profile pays for it, which they may set',
   createInvite: 'An invitation may name a project the one inviting sees',
+  getProductUse: 'What uses a product, which they may delete: the projects they see that name it and the tasks they see; of the rest, only that something does',
 }
 /** Made with a name of its own each time, so no two answers are alike, and nothing of a project is in it. */
 const MADE_ANEW: ReadonlySet<string> = new Set(['createAgent'])

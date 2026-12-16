@@ -152,12 +152,12 @@ describe('what comes back', () => {
     expect(r).toMatchObject({ code: 400, body: { error: 'Cannot archive a task that is currently running' } })
   })
 
-  // Review I3: a Prisma failure carries file paths and code excerpts.
-  it('500s a duplicate-slug create_product with a generic body that names nothing internal', async () => {
+  // Review I3: a failure carries file paths and code excerpts; a refusal of hq's own says only its words.
+  it('refuses a duplicate-slug create_product in its own words, naming nothing internal', async () => {
     const h = await headers({ role: 'ADMIN', projectId: null, taskId: null, runner: { kind: 'person', userId: user.id } })
     await call(h, { operation: 'create_product', args: { name: 'P', slug: 'dup' } })
     const r = await call(h, { operation: 'create_product', args: { name: 'P', slug: 'dup' } })
-    expect(r).toMatchObject({ code: 500, body: { error: 'internal error' } })
+    expect(r).toMatchObject({ code: 409, body: { error: 'Slug "dup" is already taken' } })
   })
 
   it('500s an unexpected failure without leaking its message', async () => {

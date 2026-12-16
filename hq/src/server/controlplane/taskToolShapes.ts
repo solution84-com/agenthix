@@ -16,6 +16,7 @@ import { asControlPlane } from './asControlPlane'
 import { requireProjectEntitlement } from './authorize'
 import { callerActor } from './runOnBehalfOf'
 import { keyReaderOf, noTask, taskIdFor } from './taskKey'
+import { productIdsOfTasks } from '../../products/projectProducts'
 
 export type ToolTask = {
   taskId: string
@@ -31,6 +32,8 @@ export type ToolTask = {
   agent: { id: string; name: string } | null
   sprintId: string | null
   parent: ToolParent | null
+  /** The products it is for, by id; left out when it names none. */
+  productIds?: string[]
 }
 
 /**
@@ -68,8 +71,11 @@ export function toolMilestone(milestone: TaskMilestonePointer | null, taskKey: s
 
 /** Rows as their reader is answered them: to one who doesn't see the project's work, nothing of what its agent is doing. */
 export async function toolTasks(rows: CardRow[], reader: TasksReader, ctx: CallerContext): Promise<ToolTask[]> {
-  const parents = await parentsOf(rows, reader.userId)
-  return rows.map(t => toolTaskOfCard(boardCard(t, reader.seesWork, parents), ctx))
+  const [parents, products] = await Promise.all([parentsOf(rows, reader.userId), productIdsOfTasks(rows.map(r => r.id))])
+  return rows.map((t) => {
+    const productIds = products.get(t.id)
+    return { ...toolTaskOfCard(boardCard(t, reader.seesWork, parents), ctx), ...(productIds ? { productIds } : {}) }
+  })
 }
 
 /** A board's card, as the tools answer it. */

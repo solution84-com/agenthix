@@ -45,8 +45,13 @@ export function nothingWords(s: { total: { total: number }; unseen: number }): s
 }
 
 /** What a group is called, where it isn't a project. */
+/** A group's title, where it has one: its project's or product's name is said by its caller. */
+export const groupTitle = (g: Pick<RoadmapGroup, 'kind' | 'product'>): string | undefined => g.product?.name ?? GROUP_TITLES[g.kind]
+/** Whether its milestones name their project: where they are of more than one. */
+export const groupSaysProject = (g: Pick<RoadmapGroup, 'kind'>): boolean => g.kind === 'all' || g.kind === 'others' || g.kind === 'product' || g.kind === 'noProduct'
+
 export const GROUP_TITLES: Partial<Record<RoadmapGroup['kind'], string>> = {
-  unseen: "Projects you can't see", own: 'This project’s milestones', others: 'Other projects’ milestones', none: 'No milestone',
+  unseen: "Projects you can't see", own: 'This project’s milestones', others: 'Other projects’ milestones', none: 'No milestone', noProduct: 'No product',
 }
 
 export const HIDDEN = 'Hidden by the filters'

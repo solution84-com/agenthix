@@ -57,6 +57,7 @@ export const operations: Record<string, (ctx: CallerContext, args: any) => Promi
   create_product: productOps.createProductOp,
   update_product: productOps.updateProductOp,
   delete_product: productOps.deleteProductOp,
+  set_project_products: productOps.setProjectProductsOp,
   // workforce
   list_workforce_templates: workforceOps.listWorkforceTemplatesOp,
   propose_workforce_template: workforceOps.proposeWorkforceTemplateOp,

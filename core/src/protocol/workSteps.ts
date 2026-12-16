@@ -137,6 +137,7 @@ const SPECS: Record<string, Spec> = {
   create_product: changed('Created the product', 'product', 'Create products', a => str(a.name)),
   update_product: changed('Changed', 'product', 'Change products', () => 'a product'),
   delete_product: changed('Deleted', 'product', 'Delete products', () => 'a product'),
+  set_project_products: changed('Changed', 'product', "Change projects' products", () => "a project's products"),
   list_agents: looked('Listed', 'agent', 'List agents', () => 'agents', true),
   create_agent: changed('Created the agent', 'agent', 'Create agents', a => str(a.name)),
   generate_agent_picture: changed('Made', 'picture', "Make agents' pictures", a => (a.imageType === 'cover' ? "an agent's cover" : "an agent's picture")),

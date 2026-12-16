@@ -1714,8 +1714,45 @@ model Product {
   vision                String?
   status                ProductStatus @default(active)
   projects              Project[]
+  /// The product it sits under, of the same organisation; a chain never reaches itself (checked by hq). Restrict: a
+  /// product with child products is deleted only by moving them up first (`productService.deleteProduct`).
+  parentId              String?
+  parent                Product?      @relation("ProductTree", fields: [parentId], references: [id], onDelete: Restrict)
+  children              Product[]     @relation("ProductTree")
+  /// The projects that name it among the products they work on, and the tasks that name it.
+  workedOnBy            ProjectProduct[]
+  tasks                 TaskProduct[]
   createdAt             DateTime      @default(now())
   updatedAt             DateTime      @updatedAt
+
+  @@index([parentId])
+}
+
+/// A product a project works on, chosen by its admins from any product tree, in their order. A project may name
+/// several; `Project.productId` is kept, written as the first of these, and read by nothing.
+model ProjectProduct {
+  projectId String
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Restrict)
+  position  Int      @default(0)
+  createdAt DateTime @default(now())
+
+  @@id([projectId, productId])
+  @@index([productId])
+}
+
+/// A product a task is for: one its project names, or one under it. A task names none, one or several, and its own,
+/// never taken from its parent.
+model TaskProduct {
+  taskId    String
+  task      Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Restrict)
+  createdAt DateTime @default(now())
+
+  @@id([taskId, productId])
+  @@index([productId])
 }
 
 model Program {
@@ -1740,9 +1777,12 @@ model Project {
   /// work in the person's own storage. Required at every other creation.
   executionSiteId String?
   executionSite   ExecutionSite? @relation(fields: [executionSiteId], references: [id], onDelete: Restrict)
+  /// Deprecated: the first of `products`, written by hq and read by nothing.
   productId      String?
   programId      String?
   product        Product?        @relation(fields: [productId], references: [id])
+  /// The products it works on, in its admins' order.
+  products       ProjectProduct[]
   program        Program?        @relation(fields: [programId], references: [id])
   defaultAgentId String?
   accessLevel    ProjectAccessLevel @default(PRIVATE)
@@ -1877,10 +1917,15 @@ model Sprint {
 /// adds by hand:
 ///   CREATE UNIQUE INDEX "TaskType_builtIn_key" ON "TaskType"("projectId", "kind") WHERE "kind" IN ('TASK', 'EPIC', 'INITIATIVE');
 /// A type with open tasks cannot be archived; only a never-used type is deleted.
+/// An organisation's type has no project: every project offers it, with its one set of columns. Only CUSTOM, made and
+/// changed through a person's connection, archived and never deleted; its name is unique among the organisation's by
+/// the partial unique index the migration adds by hand, and against every project's types by the code that makes one:
+///   CREATE UNIQUE INDEX "TaskType_org_name_key" ON "TaskType"("name") WHERE "projectId" IS NULL;
 model TaskType {
   id                String        @id @default(uuid())
-  projectId         String
-  project           Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  /// Null for the organisation's own types (projects/orgTaskTypes.ts).
+  projectId         String?
+  project           Project?      @relation(fields: [projectId], references: [id], onDelete: Cascade)
   name              String
   /// An icon's name from the screens' icon set.
   icon              String        @default("task")
@@ -2165,6 +2210,8 @@ model Task {
   /// What it is due for, in any project; with none of its own, its nearest ancestor's applies.
   milestone        Milestone?         @relation(fields: [milestoneId], references: [id], onDelete: SetNull)
   milestoneId      String?
+  /// The products it is for: each one its project names, or one under it.
+  products         TaskProduct[]
   blockedBy        TaskBlock[]        @relation("BlockedTask")
   blocks           TaskBlock[]        @relation("BlockingTask")
   /// Who last changed its title or description without being able to see the work, and when: until a member has seen

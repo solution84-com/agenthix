@@ -92,6 +92,8 @@ export async function projectWorld() {
   const product = await createProduct({ name: 'Orchard', slug: 'orchard' })
   const program = await prisma.program.create({ data: { name: 'Harvest', slug: 'harvest' } })
   await prisma.project.update({ where: { id: project.id }, data: { executionSiteId: site.id, productId: product.id, programId: program.id } })
+  // A project is under a product by naming it among those it works on; `productId` is only the first of them.
+  await prisma.projectProduct.create({ data: { projectId: project.id, productId: product.id } })
   const task = await prisma.task.create({ data: {
     projectId: project.id, number: 1, title: PLAN, description: PLAN, typeId, columnId: column.id, state: 'TODO', rank: 'm', assignedAgentId: agent.id,
     onBehalfOfUserId: admin!.id, milestoneId: milestone.id, sprintId: sprint.id, workspaceId, runId: 'world-run', runState: 'RUN_FAILED', runStateReason: work('why it failed'),
@@ -99,6 +101,7 @@ export async function projectWorld() {
     queueDepth: 5, queuedByUserId: 'world-queuer', queuedByAgentId: agent.id, queuedBySessionId: 'world-queuer-session', labels: ['Tax'], priority: 'HIGH',
     scheduleAt: new Date('2027-03-03T03:03:00Z'), scheduleNextDueAt: new Date('2027-03-03T03:03:00Z'), scheduleSetByUserId: 'world-scheduler', scheduleSetByAgentId: agent.id,
     planStart: new Date('2026-12-10'), planFinish: new Date('2026-12-20'), fieldValues: { create: { fieldId: field.id, optionId: field.options[0]!.id } },
+    products: { create: { productId: product.id } },
   } })
   const other = await prisma.task.create({ data: {
     projectId: project.id, number: 2, title: 'Another', typeId, columnId: column.id, state: 'TODO', rank: 'n', onBehalfOfUserId: admin!.id, parentId: task.id,

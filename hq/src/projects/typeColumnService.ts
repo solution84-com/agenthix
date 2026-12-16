@@ -16,7 +16,7 @@ import { triggerSnapshotPush } from '../server/dashboard/debouncedPush'
 import { notifyBoardsOfTasks } from './boardNotify'
 import { lockProjectOrder } from './taskPlace'
 import { withdrawPendingRun } from './taskRunMoves'
-import { listTaskTypes } from './taskTypeService'
+import { taskTypeView, VIEW_SELECT } from './taskTypeService'
 
 type Tx = Prisma.TransactionClient
 
@@ -60,9 +60,14 @@ async function refuseTakenName(db: Tx | typeof prisma, typeId: string, name: str
 }
 
 async function typeView(typeId: string): Promise<TaskTypeView> {
-  const type = await prisma.taskType.findUniqueOrThrow({ where: { id: typeId }, select: { projectId: true } })
   triggerSnapshotPush()
-  return (await listTaskTypes(type.projectId, true)).find(t => t.id === typeId)!
+  return taskTypeView(await prisma.taskType.findUniqueOrThrow({ where: { id: typeId }, select: VIEW_SELECT }))
+}
+
+/** The project whose order a change to a column locks. The organisation's types' statuses are not changed here. */
+function projectOfColumnType(column: { type: { projectId: string | null } }): string {
+  if (column.type.projectId === null) throw new HttpError(403, "That status is of the organisation's task type: no project changes it. Nothing was changed.")
+  return column.type.projectId
 }
 
 /** A new column in `state`, after that state's other columns. Never the state's default: it already has one. */
@@ -153,7 +158,7 @@ async function passOnDefault(tx: Tx, columns: Array<{ id: string; state: TaskSta
 export async function moveColumnToState(columnId: string, state: TaskState) {
   const found = await columnOf(prisma, columnId)
   const result = await prisma.$transaction(async (tx) => {
-    await lockProjectOrder(tx, found.type.projectId)
+    await lockProjectOrder(tx, projectOfColumnType(found))
     const column = await columnOf(tx, columnId)
     if (column.state === state) return { typeId: column.typeId, tasks: [] }
     const columns = await columnsOfType(tx, column.typeId)
@@ -179,7 +184,7 @@ export async function moveColumnToState(columnId: string, state: TaskState) {
 export async function removeTypeColumn(columnId: string): Promise<TaskTypeView> {
   const found = await columnOf(prisma, columnId)
   await prisma.$transaction(async (tx) => {
-    await lockProjectOrder(tx, found.type.projectId)
+    await lockProjectOrder(tx, projectOfColumnType(found))
     const column = await columnOf(tx, columnId)
     const held = await tx.task.count({ where: { columnId } })
     if (held > 0) throw new HttpError(409, `"${column.name}" holds ${held} ${held === 1 ? 'task' : 'tasks'}: move ${held === 1 ? 'it' : 'them'} to another status first. Nothing was changed.`)

@@ -23,7 +23,8 @@ export interface ProjectRow {
   key: string
   name: string
   description: string | null
-  productId: string | null
+  /** The products it works on, in order. */
+  productIds?: string[]
   programId: string | null
   executionSiteId: string | null
   /** Set on a personal project: the person's own, in the list under *Your personal projects*. */
@@ -65,7 +66,7 @@ export function ProjectCardsView({ projects, products, programs, lineOf, isLoadi
   const pins = (pinData ?? []) as PinRef[]
 
   const shown = projects.filter(p => {
-    if (productId && p.productId !== productId) return false
+    if (productId && !p.productIds?.includes(productId)) return false
     if (programId && p.programId !== programId) return false
     if (search.trim() && !`${p.name} ${p.description ?? ''}`.toLowerCase().includes(search.trim().toLowerCase())) return false
     return true

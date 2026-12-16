@@ -15,6 +15,8 @@ import { CARD_SELECT, RANK_ORDER } from '../../projects/boardCardService'
 import { currentSprintId } from '../../projects/boardViewService'
 import { filterParentOf, toolTasks } from './taskToolShapes'
 import { decodeCursor, encodeCursor } from '../pageCursor'
+import { allProductNodes } from '../../products/projectProducts'
+import { subtreeIds } from '../../products/productTree'
 
 interface ListTasksArgs {
   projectId: string
@@ -27,6 +29,8 @@ interface ListTasksArgs {
   parent?: string
   assignedAgentId?: string
   optionId?: string
+  /** A product's id: tasks that name it or a product under it. */
+  productId?: string
   includeArchived?: boolean
   limit?: number
   /** The last page's nextCursor. */
@@ -69,6 +73,10 @@ export async function listTasksOp(ctx: CallerContext, args: ListTasksArgs) {
   if (args.assignedAgentId) where.assignedAgentId = args.assignedAgentId
   if (args.optionId) where.fieldValues = { some: { optionId: args.optionId } }
   if (args.parent) where.parentId = await filterParentOf(args.parent, ctx)
+  if (args.productId !== undefined) {
+    if (typeof args.productId !== 'string' || !args.productId) throw new ControlPlaneError('invalid', 'Name the product by its id: list_products lists them')
+    where.products = { some: { productId: { in: [...subtreeIds(await allProductNodes(), args.productId)] } } }
+  }
   if (args.sprintId === 'current') {
     const current = await currentSprintId(args.projectId)
     if (!current) return { tasks: [], total: 0, nextCursor: null, note: 'No sprint is in progress in this project.' }

@@ -51,6 +51,7 @@ export interface ProjectPlaceData {
   /** `warning`: its machine is nearly out of disk or memory, in a sentence (spec §10). */
   executionSite: { id: string; label: string; warning?: string | null } | null
   product: { id: string; name: string; slug: string } | null
+  products?: Array<{ id: string; name: string; slug: string }>
   tasks: { state?: string | null; runState: string | null; archived?: boolean; doneAt?: Date | string | null }[]
   /** Its board rows: a saved board has `view`; one without is a deprecated board that owned its tasks. */
   boards: { id: string; view?: unknown }[]

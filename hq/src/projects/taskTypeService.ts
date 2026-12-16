@@ -17,7 +17,7 @@ const ICON = /^[a-z][a-z0-9-]{0,39}$/
 
 export const BUILT_IN_TYPE_KEPT = 'Task, Epic and Initiative are in every project: they cannot be archived or deleted. Nothing was changed.'
 
-const VIEW_SELECT = {
+export const VIEW_SELECT = {
   id: true, projectId: true, name: true, icon: true, kind: true, madeFromVersionId: true, archivedAt: true, order: true,
   columns: { select: { id: true, typeId: true, name: true, colour: true, order: true, state: true, defaultForState: true }, orderBy: { order: 'asc' } },
 } satisfies Prisma.TaskTypeSelect
@@ -103,6 +103,8 @@ export async function updateTaskType(params: { typeId: string; name?: unknown; i
   const type = await typeOf(params.typeId)
   const name = params.name === undefined ? undefined : checkedTypeName(params.name)
   const icon = params.icon === undefined ? undefined : checkedIcon(params.icon)
+  // A type with no project is the organisation's, never changed here.
+  if (type.projectId === null) throw new HttpError(404, 'Task type not found')
   if (name !== undefined) await refuseTakenName(type.projectId, name, type.id)
   const updated = await prisma.taskType.update({
     where: { id: type.id },

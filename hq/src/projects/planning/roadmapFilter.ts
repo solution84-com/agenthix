@@ -8,7 +8,9 @@ import { HttpError } from 'wasp/server'
 import { TASK_STATES, type AgentRef, type TaskState } from '@agenthix/core'
 import { idOf, oneOf, statusArg, statusOf } from '../taskList/taskListArgs'
 import { ATTENTION, CHOSEN_MAX, PRIORITIES, type Attention, type Priority } from './paths'
-import type { CardRead } from './planCards'
+import type { CardRead, ProductRef } from './planCards'
+import { allProductNodes } from '../../products/projectProducts'
+import { underAny } from '../../products/productTree'
 import type { Sees } from './progress'
 
 export type RoadmapFilter = {
@@ -22,6 +24,8 @@ export type RoadmapFilter = {
   priorities?: Priority[]
   /** At risk, or waiting for something: either. */
   attention?: Attention[]
+  /** Products by id: a card that names any of them or a product under one. */
+  productIds?: string[]
   /** Tasks and milestones the reader has just made here, by id: shown though the rest would hide them (RD7b). It adds nothing they can't see. */
   keep?: string[]
 }
@@ -50,20 +54,30 @@ export function parseRoadmapFilter(raw: unknown): RoadmapFilter {
   return {
     from: listOf(a.from, 'from', fromOf), noMilestone: a.noMilestone !== false, statuses: listOf(a.statuses, 'statuses', statusArg),
     agentIds: listOf(a.agentIds, 'agentIds', one => idOf(one, 'agentIds')), priorities: listOf(a.priorities, 'priorities', one => oneOf(one, PRIORITIES, 'priorities')),
-    attention: listOf(a.attention, 'attention', one => oneOf(one, ATTENTION, 'attention')), keep: listOf(a.keep, 'keep', one => idOf(one, 'keep'), KEPT_MAX),
+    attention: listOf(a.attention, 'attention', one => oneOf(one, ATTENTION, 'attention')),
+    productIds: listOf(a.productIds, 'productIds', one => idOf(one, 'productIds')), keep: listOf(a.keep, 'keep', one => idOf(one, 'keep'), KEPT_MAX),
   }
 }
 
 const inUse = <T>(chosen: readonly T[] | undefined): chosen is readonly T[] => !!chosen && chosen.length > 0
 
-export const choosesCards = (f: RoadmapFilter): boolean => [f.statuses, f.agentIds, f.priorities, f.attention].some(inUse)
+export const choosesCards = (f: RoadmapFilter): boolean => [f.statuses, f.agentIds, f.priorities, f.attention, f.productIds].some(inUse)
 
-/** `works`: the projects whose work the reader sees. `blocked`: the cards that wait for something, by id. */
-export function shows(f: RoadmapFilter, { card, agent, priority }: CardRead, works: Sees, blocked: ReadonlySet<string>): boolean {
+/**
+ * `works`: the projects whose work the reader sees. `blocked`: the cards that wait for something, by id. `products`: the
+ * products chosen and every one under them (`productsChosen`).
+ */
+export function shows(f: RoadmapFilter, { card, agent, priority }: CardRead, works: Sees, blocked: ReadonlySet<string>, products: ReadonlySet<string> = new Set()): boolean {
   const needs: Record<Attention, () => boolean> = { risk: () => card.atRisk !== null, blocked: () => blocked.has(card.id) }
   return (!inUse(f.statuses) || f.statuses.includes(statusOf(card.state, card.status)))
     && (!inUse(f.agentIds) || (agent !== null && works.has(card.project.id) && f.agentIds.includes(agent.id)))
     && (!inUse(f.priorities) || f.priorities.includes(priority)) && (!inUse(f.attention) || f.attention.some(a => needs[a]()))
+    && (!inUse(f.productIds) || card.products.some(p => products.has(p.id)))
+}
+
+/** The products a filter chooses and every product under them; empty where it chooses none. */
+export async function productsChosen(f: RoadmapFilter): Promise<ReadonlySet<string>> {
+  return inUse(f.productIds) ? underAny(await allProductNodes(), f.productIds) : new Set()
 }
 
 /** What each filter offers: the values of the cards there before any filter. */
@@ -71,15 +85,20 @@ export type RoadmapOptions = {
   statuses: { id: string; name: string; state: TaskState }[]
   /** Those of cards whose work the reader sees. */
   agents: { id: string; name: string }[]
+  /** The products the cards name, as their trees draw them. */
+  products: ProductRef[]
 }
 
-export function optionsOf(reads: Iterable<CardRead>, works: Sees): RoadmapOptions {
+export function optionsOf(reads: Iterable<CardRead>, works: Sees, order: readonly string[] = []): RoadmapOptions {
   const all = [...reads]
   const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name)
   const statuses = new Map(all.map(({ card: c }) => [statusOf(c.state, c.status), { name: c.status, state: c.state }]))
   const agents = new Map(all.flatMap(({ card, agent }): [string, AgentRef][] => (agent && works.has(card.project.id) ? [[agent.id, agent]] : [])))
+  const products = new Map(all.flatMap(({ card }) => card.products.map(p => [p.id, p] as const)))
+  const place = (id: string) => { const at = order.indexOf(id); return at === -1 ? Number.MAX_SAFE_INTEGER : at }
   return {
     statuses: TASK_STATES.flatMap(state => [...statuses].filter(([, s]) => s.state === state).map(([id, s]) => ({ id, ...s })).sort(byName)),
     agents: [...agents.values()].map(({ id, name }) => ({ id, name })).sort(byName),
+    products: [...products.values()].sort((a, b) => place(a.id) - place(b.id) || byName(a, b)),
   }
 }

@@ -12,7 +12,7 @@ import { spanOf, type Days } from '../../rowDates'
 import type { ChosenFilters } from '../../paths'
 import type { MilestoneNamed, RoadmapGroup, RoadmapSection } from '../../roadmapTypes'
 import type { RoadmapWork } from '../../roadmapWork'
-import { GROUP_TITLES, sectionKey } from '../../roadmapWords'
+import { groupSaysProject, groupTitle, sectionKey } from '../../roadmapWords'
 import { useLivePlan } from '../useLivePlan'
 import { inPanelOrder } from '../roadmap/RoadmapGroups'
 import type { AddsHere } from '../roadmap/RoadmapSections'
@@ -77,7 +77,7 @@ export function RoadmapTimeline({ groups, projects, only, released, asked, cover
           const titled = g.kind !== 'all' && g.kind !== 'none', depth = titled ? 1 : 0
           const inside = (
             <>
-              {g.sections.map((s, n) => draw(s, sectionKey(s, n), g.kind === 'all' || g.kind === 'others', depth, addsTo(s.milestone)))}
+              {g.sections.map((s, n) => draw(s, sectionKey(s, n), groupSaysProject(g), depth, addsTo(s.milestone)))}
               {g.none && <TimelineNoMilestone none={g.none} projectId={only ?? g.project?.id} adds={addsToNone(g.project)} depth={depth} />}
             </>
           )
@@ -85,7 +85,7 @@ export function RoadmapTimeline({ groups, projects, only, released, asked, cover
           const listed = projects.find(p => p.id === g.project?.id)
           return (
             <Group
-              key={g.project?.id ?? g.kind} title={g.project ? projectLabel(listed ?? g.project) : GROUP_TITLES[g.kind]!} folds={g.kind === 'project' || g.kind === 'unseen'}
+              key={g.project?.id ?? g.product?.id ?? g.kind} title={g.project ? projectLabel(listed ?? g.project) : groupTitle(g)!} folds={g.kind !== 'own' && g.kind !== 'others'}
               tile={g.project && <PlaceAvatar kind="project" id={g.project.id} name={g.project.name} size="xs" />}
             >
               {inside}

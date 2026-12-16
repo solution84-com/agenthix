@@ -60,6 +60,7 @@ export const TOOL_GROUPS: Readonly<Record<string, ConnectionGroup>> = {
   create_product: 'manage',
   update_product: 'manage',
   delete_product: 'manage',
+  set_project_products: 'manage',
   create_project: 'manage',
   create_space: 'manage',
   create_agent: 'manage',

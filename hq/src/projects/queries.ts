@@ -31,7 +31,7 @@ import type {
 import { readAllBoards, readBoardFields, readBoardView } from './boardReads'
 import { WARNED_SITE_SELECT, projectSiteAsShown } from '../sites/resources/projectSiteWarning'
 import { creatorOf, type TaskCreator } from './taskCreator'
-import { projectDetail, projectFields, projectListItem, readsItsWork, type ReadsItsWork } from './projectWire'
+import { PROJECT_PRODUCTS, projectDetail, projectFields, projectListItem, readsItsWork, type ReadsItsWork } from './projectWire'
 import { isTaskState as isNewTaskState } from '@agenthix/core'
 import {
   LISTED_TASK_INCLUDE, OPEN_COMMENTS, projectTaskListItem, REMOVED_PERSON, TASK_KIND_INCLUDE, taskCommentView, taskFields, taskProjectFacts,
@@ -65,7 +65,7 @@ export const getProjects: GetProjects<void, Array<ProjectListItem>> = async (_ar
     include: {
       boards: { select: { id: true, view: true } },
       tasks: { select: { id: true, state: true, runState: true, executionState: true } },
-      product: { select: { id: true, name: true, slug: true } },
+      ...PROJECT_PRODUCTS,
       program: { select: { id: true, name: true, slug: true } },
       members: { where: { userId: me }, select: { role: true } },
     },
@@ -94,7 +94,7 @@ export const getProject: GetProject<ProjectIdArgs, ProjectDetail & ReadsItsWork>
         include: { agent: { select: { id: true, name: true, handle: true, avatarUrl: true } } },
         orderBy: { createdAt: 'asc' },
       },
-      product: { select: { id: true, name: true, slug: true } },
+      ...PROJECT_PRODUCTS,
       program: { select: { id: true, name: true, slug: true } },
       // Shown in the place's facts (every screen reviewed spec §3).
       executionSite: { select: WARNED_SITE_SELECT },
@@ -117,7 +117,7 @@ export const getProjectByKey: GetProjectByKey<ProjectKeyArgs, ProjectDetail & Re
         include: { agent: { select: { id: true, name: true, handle: true, avatarUrl: true } } },
         orderBy: { createdAt: 'asc' },
       },
-      product: { select: { id: true, name: true, slug: true } },
+      ...PROJECT_PRODUCTS,
       program: { select: { id: true, name: true, slug: true } },
       // Shown in the place's facts (every screen reviewed spec §3).
       executionSite: { select: WARNED_SITE_SELECT },
@@ -188,6 +188,7 @@ export const getTaskByKey: GetTaskByKey<GetTaskByKeyArgs, TaskByKey & { project:
 
   const project = await context.entities.Project.findUnique({
     where: { key: projectKey },
+    include: PROJECT_PRODUCTS,
   })
   // Same rule as getProjectByKey: no project, and a project the caller cannot
   // see, are one answer — and so is a task number that does not exist.

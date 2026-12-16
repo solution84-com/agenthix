@@ -1,50 +1,10 @@
 import { prisma, HttpError } from 'wasp/server'
-import type { Prisma } from '@prisma/client'
 import { deriveSlug } from '../shared/identifiers'
-import { projectsWithWork, visibleProjectsFilter } from '../projects/membership'
+import { projectsVisibleTo, type ProjectViewer } from './productViewer'
+import { allProductNodes } from './projectProducts'
+import { parentRefusal } from './productTree'
 
-/**
- * Whose eyes the projects under a product or program are seen through. A
- * product and a program are org structure and everyone may see them; what
- * hangs under them are projects, and a private project's name, key,
- * description, task counts and states are not for anyone off its member list
- * (spec §6.4, SC-402). An open project is listed to everyone, as its preview is
- * (adr-0099). `null` sees every project; no caller passes it today.
- * A person's connection sees its person's projects, narrowed to its own
- * project list when it has one (adr-0090).
- *
- * A run confined to one project (an unattended task run) sees
- * that project and nothing else, mirroring `requireProjectScope`; one with no
- * project sees none.
- */
-export type ProjectViewer =
-  | { userId: string; onlyProjectIds?: readonly string[] | null }
-  | { projectId: string | null }
-  | null
-
-function projectsVisibleTo(viewer: ProjectViewer): Prisma.ProjectWhereInput {
-  if (viewer === null) return {}
-  if ('projectId' in viewer) return { id: viewer.projectId === null ? { in: [] } : viewer.projectId }
-  if (!viewer.onlyProjectIds) return visibleProjectsFilter(viewer.userId)
-  return { AND: [visibleProjectsFilter(viewer.userId), { id: { in: [...viewer.onlyProjectIds] } }] }
-}
-
-// In the order the product page lists them (getProjects): last changed first. The id breaks a tie, so the order is fixed.
-const projectsOfProduct = (viewer: ProjectViewer) => ({
-  where: projectsVisibleTo(viewer),
-  orderBy: [{ updatedAt: 'desc' as const }, { id: 'asc' as const }],
-  select: {
-    id: true,
-    name: true,
-    key: true,
-    description: true,
-    _count: { select: { tasks: true } },
-    tasks: {
-      select: { runState: true, state: true },
-      orderBy: [{ createdAt: 'desc' as const }, { id: 'asc' as const }],
-    },
-  },
-})
+export type { ProjectViewer } from './productViewer'
 
 const projectsOfProgram = (viewer: ProjectViewer) => ({
   where: projectsVisibleTo(viewer),
@@ -84,34 +44,25 @@ const slugsOf = async (kind: 'product' | 'program', exceptId?: string): Promise<
 
 // ── Products ──────────────────────────────────────────────────────────────────
 
+/** Every product, by name, with its parent and how many projects the viewer may see name it, and its children. */
 export async function listProducts(viewer: ProjectViewer) {
-  return prisma.product.findMany({
+  const rows = await prisma.product.findMany({
     orderBy: { name: 'asc' },
-    include: { _count: { select: { projects: { where: projectsVisibleTo(viewer) } } } },
+    include: { _count: { select: { workedOnBy: { where: { project: projectsVisibleTo(viewer) } }, children: true } } },
   })
+  // `projects` counts the projects the viewer may see that name it, as `_count.projects` always has.
+  return rows.map(({ _count, ...p }) => ({ ...p, _count: { projects: _count.workedOnBy, children: _count.children } }))
 }
 
-/**
- * The product with its projects as this viewer may read them: a task's state for whoever sees the tasks, and its run
- * state only for who reads the project's work (adr-0231).
- */
-async function productFor(where: Prisma.ProductWhereUniqueInput, viewer: ProjectViewer, missing: string) {
-  const product = await prisma.product.findUnique({ where, include: { projects: projectsOfProduct(viewer) } })
-  if (!product) throw new HttpError(404, missing)
-  const ids = product.projects.map(p => p.id)
-  const withWork = viewer && 'userId' in viewer ? await projectsWithWork(ids, viewer.userId) : new Set(ids)
-  return {
-    ...product,
-    projects: product.projects.map(p => (withWork.has(p.id) ? p : { ...p, tasks: p.tasks.map(t => ({ ...t, runState: null })) })),
-  }
-}
-
-export async function getProduct(productId: string, viewer: ProjectViewer) {
-  return productFor({ id: productId }, viewer, 'Product not found')
-}
-
-export async function getProductBySlug(slug: string, viewer: ProjectViewer) {
-  return productFor({ slug }, viewer, `Product with slug "${slug}" not found`)
+/** A product's parent, checked (rule 1): of the organisation, and never a chain that reaches the product itself. */
+async function checkedParent(productId: string | null, parentId: unknown): Promise<string | null | undefined> {
+  if (parentId === undefined || parentId === null) return parentId
+  if (typeof parentId !== 'string' || parentId === '') throw new HttpError(400, 'A parent product is named by its id')
+  const all = await allProductNodes()
+  if (!all.some(p => p.id === parentId)) throw new HttpError(404, 'Parent product not found')
+  const refusal = productId ? parentRefusal(all, productId, parentId) : null
+  if (refusal) throw new HttpError(400, `${refusal} Nothing was changed.`)
+  return parentId
 }
 
 export async function createProduct(params: {
@@ -121,13 +72,15 @@ export async function createProduct(params: {
   description?: string
   vision?: string
   status?: 'active' | 'sunset'
+  parentId?: string | null
 }) {
-  // A product groups projects and owns nothing (ADR-0061) — no files home is
+  // A product groups work and owns nothing (ADR-0061) — no files home is
   // provisioned for it. Named fields only: the id is generated.
   const { name, description, vision, status } = params
+  const parentId = await checkedParent(null, params.parentId)
   const taken = await slugsOf('product')
   const slug = params.slug && params.slug.trim() ? checkedSlug(deriveSlug(params.slug), taken) : deriveSlug(name, taken)
-  return prisma.product.create({ data: { name, slug, description, vision, status } })
+  return prisma.product.create({ data: { name, slug, description, vision, status, parentId } })
 }
 
 export async function updateProduct(params: {
@@ -137,22 +90,20 @@ export async function updateProduct(params: {
   description?: string | null
   vision?: string | null
   status?: 'active' | 'sunset'
+  /** Moving a product changes no task, only where its tasks roll up (rule 3). */
+  parentId?: string | null
 }) {
   // Named fields only: the action's args come from the browser.
   const { productId, name, description, vision, status } = params
   const slug = params.slug === undefined ? undefined : checkedSlug(params.slug, await slugsOf('product', productId))
-  return orNotFound('Product', () => prisma.product.update({
+  const parentId = await checkedParent(productId, params.parentId)
+  const row = await orNotFound('Product', () => prisma.product.update({
     where: { id: productId },
-    data: { name, slug, description, vision, status },
-    include: { _count: { select: { projects: true } } },
+    data: { name, slug, description, vision, status, parentId },
+    include: { _count: { select: { workedOnBy: true } } },
   }))
-}
-
-export async function deleteProduct(productId: string) {
-  await orNotFound('Product', () => prisma.$transaction(async (tx) => {
-    await tx.project.updateMany({ where: { productId }, data: { productId: null } })
-    await tx.product.delete({ where: { id: productId } })
-  }))
+  const { _count, ...product } = row
+  return { ...product, _count: { projects: _count.workedOnBy } }
 }
 
 // ── Programs ──────────────────────────────────────────────────────────────────

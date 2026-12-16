@@ -24,7 +24,11 @@ export type PlanCard = {
   progress: Count | null
   /** Whether the reader may change it. */
   mayPlan: boolean
+  /** The products it names, its own (never its parent's), by name. */
+  products: ProductRef[]
 }
+
+export type ProductRef = { id: string; name: string; slug: string }
 
 export type Reader = { projects: ReadonlyMap<string, SeenProject>; sees: Sees; plans: Sees; /** A run kept to its project (`riskOf`). */ staysHere?: boolean }
 
@@ -38,13 +42,18 @@ export const planCards = async (plan: Plan, ids: readonly string[], reader: Read
   new Map([...await readCards(plan, ids, reader)].map(([id, { card }]) => [id, card]))
 
 export async function readCards(plan: Plan, ids: readonly string[], reader: Reader): Promise<Map<string, CardRead>> {
-  const rows = await prisma.task.findMany({
+  // Read apart, so the number of queries is the same however many tasks there are, or none.
+  const [rows, named] = await Promise.all([prisma.task.findMany({
     where: { id: { in: [...ids] }, projectId: { in: [...reader.sees] } }, orderBy: [{ createdAt: 'asc' }, { projectId: 'asc' }, { number: 'asc' }],
     select: {
       id: true, number: true, title: true, state: true, planFinish: true, projectId: true, priority: true, assignedAgent: { select: { id: true, name: true, handle: true } },
       type: { select: { name: true, kind: true } }, typeColumn: { select: { name: true } },
     },
-  })
+  }), prisma.$queryRaw<Array<ProductRef & { taskId: string }>>`
+    SELECT tp."taskId", p.id, p.name, p.slug FROM "TaskProduct" tp JOIN "Product" p ON p.id = tp."productId"
+    WHERE tp."taskId" = ANY(${[...ids]}::text[]) ORDER BY p.name, p.id`])
+  const products = new Map<string, ProductRef[]>()
+  for (const { taskId, ...product } of named) products.set(taskId, [...(products.get(taskId) ?? []), product])
   return new Map(rows.map((t) => {
     const project = reader.projects.get(t.projectId)!
     const progress = progressOf(plan, t.id)
@@ -55,6 +64,7 @@ export async function readCards(plan: Plan, ids: readonly string[], reader: Read
       status: t.typeColumn?.name ?? TASK_STATE_LABELS[t.state], state: t.state, project,
       due: dayOf(t.planFinish), atRisk: riskOf(plan, t.id, reader.sees, reader.staysHere),
       progress: progress.total > 0 ? progress : null, mayPlan: reader.plans.has(t.projectId),
+      products: products.get(t.id) ?? [],
     } }]
   }))
 }

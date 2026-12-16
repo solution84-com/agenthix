@@ -41,7 +41,7 @@ const ticks = () => inPanel().getAllByRole('checkbox').map(b => [b.getAttribute(
 const escape = () => fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' })
 const lastAsked = () => ops.asked.filter(([q]) => q === 'getRoadmap').at(-1)![1]
 
-const options = { statuses: [{ id: 'TODO:To do', name: 'To do', state: 'TODO' as const }, { id: 'DONE:Done', name: 'Done', state: 'DONE' as const }], agents: [{ id: 'a1', name: 'Kernel' }], from: null }
+const options = { statuses: [{ id: 'TODO:To do', name: 'To do', state: 'TODO' as const }, { id: 'DONE:Done', name: 'Done', state: 'DONE' as const }], agents: [{ id: 'a1', name: 'Kernel' }], products: [], from: null }
 
 beforeEach(() => {
   ops.asked = []

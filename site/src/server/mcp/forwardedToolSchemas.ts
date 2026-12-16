@@ -241,30 +241,36 @@ export const FORWARDED_TOOLS: ForwardedTool[] = [
   {
     name: 'list_products',
     area: 'organisation',
-    description: 'The organisation\'s products, with their ids.',
+    description: 'The organisation\'s products, with their ids and each one\'s parent (products nest: a product with no parent and everything under it is a product tree).',
     schema: {},
   },
   {
     name: 'get_product',
     area: 'organisation',
-    description: 'A product, with its projects and members.',
+    description:
+      'A product: its parent, its child products, the projects you can see that work on it or a product under it, ' +
+      'its plan (the epics and initiatives that name it or a product under it, by milestone, as get_roadmap reads them), ' +
+      'and how many tasks name it or a product under it, each counted once.',
     schema: { productId: z.string().describe('The product, by id') },
   },
   {
     name: 'create_product',
     area: 'organisation',
-    description: 'Create a product. Its slug is unique: lowercase letters and hyphens.',
+    description: 'Create a product, optionally under a parent product. Its slug is unique: lowercase letters and hyphens.',
     schema: {
       name:        z.string().describe('Its name'),
       slug:        z.string().describe('Its unique slug, e.g. web-shop'),
       description: z.string().optional().describe('What it is'),
       vision:      z.string().optional().describe('Its vision'),
+      parentId:    z.string().nullable().optional().describe('The product it sits under, by id'),
     },
   },
   {
     name: 'update_product',
     area: 'organisation',
-    description: 'Change a product\'s name, slug, description, vision or status.',
+    description:
+      'Change a product\'s name, slug, description, vision, status or parent. Moving it changes no task, only where ' +
+      'its tasks roll up; a parent that would put it under itself is refused. Status sunset retires it.',
     schema: {
       productId:   z.string().describe('The product, by id'),
       name:        z.string().optional(),
@@ -272,13 +278,31 @@ export const FORWARDED_TOOLS: ForwardedTool[] = [
       description: z.string().nullable().optional(),
       vision:      z.string().nullable().optional(),
       status:      z.enum(['active', 'sunset']).optional(),
+      parentId:    z.string().nullable().optional().describe('The product it sits under, by id, or null for none'),
     },
   },
   {
     name: 'delete_product',
     area: 'organisation',
-    description: 'Delete a product for good. Its projects stay, in no product.',
-    schema: { productId: z.string().describe('The product, by id') },
+    description:
+      'Delete a product for good. One in use (a project works on it, a task names it, or it has child products) is ' +
+      'refused with how many, unless force is true: then it is taken off every project and task that names it, and its ' +
+      'child products move up to its own parent. Retiring it (update_product status sunset) keeps it and its history.',
+    schema: {
+      productId: z.string().describe('The product, by id'),
+      force:     z.boolean().optional().describe('true deletes it though it is in use. Only when the person asks'),
+    },
+  },
+  {
+    name: 'set_project_products',
+    area: 'organisation',
+    description:
+      'Set the products a project works on, in order, replacing the list (only its admins). Its tasks may name these ' +
+      'or products under them. Taking one off is refused while a task of the project names it or a product under it.',
+    schema: {
+      projectId:  z.string().describe("The project's key (e.g. SHOP) or id"),
+      productIds: z.array(z.string()).max(50).describe('The products, by id, in order; [] for none'),
+    },
   },
   {
     name: 'get_github_config',

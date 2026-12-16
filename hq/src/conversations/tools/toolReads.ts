@@ -49,6 +49,7 @@ export const TOOL_READS: Readonly<Record<string, ToolReads>> = {
   get_task_details: 'checked',
   list_active_runs: 'checked',
   get_product: 'checked',
+  set_project_products: 'checked',
   // The control plane, change tasks: each loads its task, board or project through the place checks
   update_task: 'checked',
   plan_task: 'checked',

@@ -46,14 +46,20 @@ function ids(value: unknown, what: string): string[] {
 async function projectOfType(typeId: string): Promise<string> {
   const type = await prisma.taskType.findUnique({ where: { id: typeId }, select: { projectId: true } })
   if (!type) throw new HttpError(404, 'Task type not found')
+  if (type.projectId === null) throw new HttpError(403, ORG_TYPE_HERE)
   return type.projectId
 }
 
 async function projectOfColumn(columnId: string): Promise<string> {
   const column = await prisma.typeColumn.findUnique({ where: { id: columnId }, select: { type: { select: { projectId: true } } } })
   if (!column) throw new HttpError(404, 'Status not found')
+  if (column.type.projectId === null) throw new HttpError(403, ORG_TYPE_HERE)
   return column.type.projectId
 }
+
+/** The organisation's types are no project's to change: an organisation admin changes them through a connection. */
+const ORG_TYPE_HERE = "That task type is the organisation's, offered in every project: an organisation admin changes it, not a project. Nothing was changed."
+
 
 const CHANGING_TYPES = "Changing this project's task types"
 

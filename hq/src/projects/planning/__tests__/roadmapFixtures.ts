@@ -11,7 +11,7 @@ export const listed = (over: Partial<ListedProject> = {}): ListedProject => ({ .
 
 export const card = (n: number, over: Partial<RoadmapCard> = {}): RoadmapCard => ({
   id: `t${n}`, key: `BAKE-${n}`, title: `Task ${n}`, type: { name: 'Epic', kind: 'EPIC' }, status: 'To do', state: 'TODO', project: BAKERY,
-  due: null, atRisk: null, progress: null, mayPlan: true, ownMilestone: true, ...over,
+  due: null, atRisk: null, progress: null, mayPlan: true, products: [], ownMilestone: true, ...over,
 } satisfies PlanCard & RoadmapCard)
 
 /** What a card waits for that has no card beside it: `n` of the vans' tasks, on another milestone unless it says where. */
@@ -33,5 +33,5 @@ export const unopened = (n: number, over: Over = {}): RoadmapSection => ({
 })
 
 /** The roadmap's whole answer, by default in one list by date. */
-export const answer = (groups: RoadmapGroup[], over: Partial<Roadmap> = {}): Roadmap => ({ groups, released: 0, options: { statuses: [], agents: [], from: null }, ...over })
+export const answer = (groups: RoadmapGroup[], over: Partial<Roadmap> = {}): Roadmap => ({ groups, released: 0, options: { statuses: [], agents: [], products: [], from: null }, ...over })
 export const byDate = (sections: RoadmapSection[], none: RoadmapGroup['none'] = null): RoadmapGroup[] => (sections.length > 0 || none ? [{ kind: 'all', sections, none }] : [])

@@ -15,7 +15,7 @@ vi.mock('../../../shared/components/MarkdownMessage', () => ({ MarkdownMessage: 
 const h = vi.hoisted(() => ({ data: {} as Record<string, unknown>, asked: undefined as unknown }))
 vi.mock('wasp/client/operations', () => ({
   useQuery: (op: string, a: unknown, o?: { enabled?: boolean }) => ({ data: o?.enabled === false ? undefined : op === 'getMilestoneChoices' ? (h.asked = a, h.data[op]) : h.data[op], error: null, dataUpdatedAt: 0, refetch: vi.fn() }),
-  findTasks: 'findTasks', getMilestoneChoices: 'getMilestoneChoices', getTask: 'getTask',
+  findTasks: 'findTasks', getMilestoneChoices: 'getMilestoneChoices', getTask: 'getTask', getProjectProducts: 'getProjectProducts',
 }))
 
 import { NewTaskForm, type NewTaskFormProps } from '../NewTaskForm'

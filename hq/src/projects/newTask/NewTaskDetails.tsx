@@ -10,6 +10,7 @@ import { willSee } from '../planning/components/pickers/usePicking'
 import { retryUnlessDenied } from '../place/retryUnlessDenied'
 import { sameSide } from './privateTasks'
 import { showsModel, type NewTaskValues } from './newTaskState'
+import { NewTaskProducts } from '../../products/components/NewTaskProducts'
 
 function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -105,6 +106,7 @@ export function NewTaskDetails({ values: v, onChange, types, agents, project, pr
             {statuses.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
           </NativeSelect>
         </TaskFact>
+        <NewTaskProducts projectId={project.id} projectName={project.name} value={v.productIds} onChange={productIds => onChange({ productIds })} />
         <TaskFact label="Sprint">
           <NativeSelect size="sm" aria-label="Sprint" value={v.sprintId} onChange={e => onChange({ sprintId: e.target.value })}>
             <option value="">None</option>

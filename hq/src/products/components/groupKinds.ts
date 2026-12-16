@@ -7,7 +7,7 @@ export const WORDS = {
     blurb: 'What the organisation makes',
     grouping: 'a product only groups projects; it owns nothing',
     describe: 'Description',
-    statuses: [['active', 'Active'], ['sunset', 'Sunset']] as Array<[string, string]>,
+    statuses: [['active', 'Active'], ['sunset', 'Retired']] as Array<[string, string]>,
   },
   program: {
     plural: 'Programs', one: 'program', base: '/programs',
@@ -24,6 +24,8 @@ export type Group = {
   slug: string
   description: string | null
   status: string
+  /** A product's parent product; a program has none. */
+  parentId?: string | null
   _count: { projects: number }
 }
 

@@ -13,7 +13,7 @@ import { CARD_H, CARD_H_IN_CARDS, CARD_W } from './flowGeometry'
 /** What a dragged card carries: its task's id. A type of its own, so nothing else dropped here is taken for one. */
 export const DRAGGED = 'application/x-agenthix-task'
 
-/** A card's rows (RD4): its title; its type, key and At risk; its own status, and its count and bar where it has subtasks. `children`: a line beneath. */
+/** A card's rows (RD4): its title; its type, key and At risk; its own status and its products, and its count and bar where it has subtasks. `children`: a line beneath. */
 export function CardRows({ card: c, from, children }: { card: PlanCard; /** Where it is from, for a pointer resting on it. */ from?: string; children?: ReactNode }) {
   return (
     <>
@@ -24,7 +24,7 @@ export function CardRows({ card: c, from, children }: { card: PlanCard; /** Wher
         {c.atRisk && <span className="ml-auto flex"><RiskPill why={c.atRisk} /></span>}
       </span>
       <span className="flex justify-between gap-2 text-micro text-text-secondary">
-        <span className="min-w-0 truncate">{c.status}</span>
+        <span className="min-w-0 truncate">{c.status}{c.products?.length ? <span className="text-text-muted"> · {c.products.map(p => p.name).join(', ')}</span> : null}</span>
         {c.progress && <span className="shrink-0 tabular-nums">{c.progress.done} of {c.progress.total}<span className="sr-only"> done</span></span>}
       </span>
       {c.progress && <ProgressBar {...c.progress} />}

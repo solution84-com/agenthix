@@ -9,6 +9,7 @@
  * (`getProjectPanelRows`). Everything here is hq's own records, so neither
  * read asks a site anything.
  */
+import { PROJECT_PRODUCTS } from './projectWire'
 import { HttpError, prisma } from 'wasp/server'
 import type { GetProjectPreview, GetProjectPanelRows } from 'wasp/server/operations'
 import { isProjectMember, isProjectVisibleTo } from './membership'
@@ -36,7 +37,10 @@ export type ProjectPreview = {
     description: string | null
     accessLevel: 'OPEN' | 'PRIVATE' | 'SPACE'
     startedAt: Date
+    /** The first of `products`. */
     product: { id: string; name: string; slug: string } | null
+    /** The products it works on, in its admins' order. */
+    products: Array<{ id: string; name: string; slug: string }>
     site: { id: string; label: string } | null
     lead: PersonSummary | null
     defaultAgentId: string | null
@@ -113,7 +117,7 @@ export const getProjectPreview: GetProjectPreview<ProjectRef, ProjectPreview> = 
     select: {
       id: true, key: true, name: true, description: true, accessLevel: true, createdAt: true,
       personalOwnerId: true, leadUserId: true, defaultAgentId: true, closedAt: true,
-      product: { select: { id: true, name: true, slug: true } },
+      ...PROJECT_PRODUCTS,
       executionSite: { select: { id: true, label: true, isDefault: true } },
     },
   })
@@ -137,7 +141,8 @@ export const getProjectPreview: GetProjectPreview<ProjectRef, ProjectPreview> = 
   return {
     project: {
       id: project.id, key: project.key, name: project.name, description: project.description,
-      accessLevel: project.accessLevel, startedAt: project.createdAt, product: project.product,
+      accessLevel: project.accessLevel, startedAt: project.createdAt, product: project.products[0]?.product ?? null,
+      products: project.products.map(p => p.product),
       site: seesWork ? siteAsShown(project.executionSite) : null, lead: lead?.person ?? null,
       defaultAgentId: seesWork ? project.defaultAgentId : null, closedAt: project.closedAt,
     },

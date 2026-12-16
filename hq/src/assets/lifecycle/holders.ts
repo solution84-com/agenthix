@@ -41,7 +41,8 @@ async function projectsMadeFrom(db: Db, assetId: string, viewerId: string): Prom
   const byProject = new Map<string, string>()
   for (const r of rows) {
     const version = r.madeFromVersion?.version
-    if (!version) continue
+    // Only a project's types are made from a template; the filter on its project already leaves out any other.
+    if (!version || !r.project) continue
     const held = byProject.get(r.project.name)
     if (held === undefined || compareSemVer(version, held) > 0) byProject.set(r.project.name, version)
   }

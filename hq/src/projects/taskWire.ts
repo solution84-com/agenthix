@@ -13,7 +13,7 @@ import type {
 import { isBoardColour } from '@agenthix/core'
 import { requireTaskReader } from './taskAccess'
 import { parentOf } from './planning/pointers'
-import { milestoneShown, shownPointers, type ShownPointers } from './planning/shownPointers'
+import { milestoneShown, productsShown, shownPointers, type ShownPointers } from './planning/shownPointers'
 
 /** Stored as JSON; anything but a list of words reads as none. */
 export function labelsOf(raw: unknown): string[] {
@@ -47,7 +47,7 @@ export function taskFields(t: TaskWithKind & { result?: string | null }, seesWor
     scheduleAt: t.scheduleAt, scheduleNextDueAt: t.scheduleNextDueAt, scheduleSetByUserId: t.scheduleSetByUserId,
     scheduleSetByAgentId: t.scheduleSetByAgentId,
     planStart: t.planStart, planFinish: t.planFinish, parent: parentOf(t, shown.parents),
-    ...milestoneShown(t.id, shown), createdAt: t.createdAt, updatedAt: t.updatedAt,
+    ...milestoneShown(t.id, shown), ...productsShown(t.id, shown), createdAt: t.createdAt, updatedAt: t.updatedAt,
     // Its type, column and rank only once it has them.
     ...(t.typeId ? { typeId: t.typeId } : {}), ...(t.columnId ? { columnId: t.columnId } : {}),
     ...(t.rank ? { rank: t.rank } : {}), state: t.state, executionState: t.executionState,
@@ -64,7 +64,7 @@ function plannedTaskFields(t: TaskWithKind, shown: ShownPointers): TaskFields {
     id: t.id, title: t.title, description: t.description, projectId: t.projectId, number: t.number,
     sprintId: t.sprintId, assignedAgentId: t.assignedAgentId, priority: t.priority, labels: labelsOf(t.labels), archived: t.archived,
     doneAt: t.doneAt, onBehalfOfUserId: t.onBehalfOfUserId, planStart: t.planStart, planFinish: t.planFinish, parent: parentOf(t, shown.parents),
-    ...milestoneShown(t.id, shown), createdAt: t.createdAt, updatedAt: t.updatedAt,
+    ...milestoneShown(t.id, shown), ...productsShown(t.id, shown), createdAt: t.createdAt, updatedAt: t.updatedAt,
     ...(t.typeId ? { typeId: t.typeId } : {}), ...(t.columnId ? { columnId: t.columnId } : {}),
     ...(t.rank ? { rank: t.rank } : {}), state: t.state,
     runState: null, executionState: null, modelChoice: null, runStateReason: null, runId: null, result: null, lastWorkedAt: null, runStartedBy: null,

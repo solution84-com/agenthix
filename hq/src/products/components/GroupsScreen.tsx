@@ -1,37 +1,35 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { Plus } from 'lucide-react'
-import { useQuery, useAction, getProducts, getPrograms, getUserSettings, deleteProduct, deleteProgram } from 'wasp/client/operations'
+import { useQuery, useAction, getPrograms, getUserSettings, deleteProgram } from 'wasp/client/operations'
 import { Button, ConfirmDialog, FOCUS_RING_INSET, ROW_CHOSEN, ROW_ITEM, FOCUS_RING } from '@agenthix/ui/primitives'
 import { AppLayout } from '../../shared/layouts/AppLayout'
 import { MoreMenu } from '../../org/components/menus'
 import { FileProjectDialog } from './FileProjectDialog'
 import { GroupDialog } from './GroupDialog'
 import { GroupProjects } from './GroupProjects'
-import { WORDS, projectsText, type Group, type GroupKind } from './groupKinds'
+import { WORDS, projectsText, type Group } from './groupKinds'
 import { ShowAttention, useBackgroundRead } from '@agenthix/ui/attention'
 import { pressFailureWords } from '../../shared/failureWords'
 
 /**
- * Products and Programs (every screen reviewed spec §3, Organisation): the list beside the one opened, which shows its
- * projects as the Projects screen's cards. On a small screen the list or the opened one, not both.
+ * Programs (every screen reviewed spec §3, Organisation): the list beside the one opened, which shows its projects as
+ * the Projects screen's cards. On a small screen the list or the opened one, not both. Products are the product tree.
  */
-export function GroupsScreen({ kind, slug }: { kind: GroupKind; slug?: string }) {
+export function GroupsScreen({ slug }: { slug?: string }) {
+  const kind = 'program'
   const words = WORDS[kind]
   const navigate = useNavigate()
-  const products = useQuery(getProducts, undefined, { enabled: kind === 'product' })
-  const programs = useQuery(getPrograms, undefined, { enabled: kind === 'program' })
+  const programs = useQuery(getPrograms)
   const { data: me } = useQuery(getUserSettings)
-  const removeProduct = useAction(deleteProduct)
   const removeProgram = useAction(deleteProgram)
   const [dialog, setDialog] = useState<'new' | 'edit' | 'file' | null>(null)
   const [problem, setProblem] = useState('')
   const isAdmin = me?.role === 'ADMIN'
-  const groups = ((kind === 'product' ? products.data : programs.data) ?? []) as Group[]
+  const groups = (programs.data ?? []) as Group[]
   const opened = groups.find(g => g.slug === slug)
-  const active = kind === 'product' ? products : programs
-  const loading = active.isLoading
-  const read = useBackgroundRead(active, { what: `The ${words.plural.toLowerCase()}` })
+  const loading = programs.isLoading
+  const read = useBackgroundRead(programs, { what: `The ${words.plural.toLowerCase()}` })
   const failed = read.failedWithoutData
   const [deleting, setDeleting] = useState<Group | null>(null)
 
@@ -39,7 +37,7 @@ export function GroupsScreen({ kind, slug }: { kind: GroupKind; slug?: string })
     setDeleting(null)
     setProblem('')
     try {
-      await (kind === 'product' ? removeProduct({ productId: group.id }) : removeProgram({ programId: group.id }))
+      await removeProgram({ programId: group.id })
       navigate(words.base)
     } catch (err) {
       setProblem(pressFailureWords(err, `Could not delete the ${words.one}`))
@@ -74,7 +72,6 @@ export function GroupsScreen({ kind, slug }: { kind: GroupKind; slug?: string })
               </li>
             ))}
           </ul>
-          {kind === 'product' && <p className="mt-3 text-small text-text-muted">Programs are the same list, with a goal: <Link to="/programs" className={`rounded text-link hover:underline ${FOCUS_RING}`}>Programs ›</Link></p>}
         </div>
 
         <div className={slug ? '' : 'hidden lg:block'}>
@@ -86,7 +83,7 @@ export function GroupsScreen({ kind, slug }: { kind: GroupKind; slug?: string })
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <h2 className="truncate text-h1 font-medium text-text-primary">{opened.name}</h2>
-                  {opened.description && <p className="mt-0.5 text-body text-text-secondary">{kind === 'program' ? `Goal: ${opened.description}` : opened.description}</p>}
+                  {opened.description && <p className="mt-0.5 text-body text-text-secondary">Goal: {opened.description}</p>}
                   <p className="mt-0.5 text-small text-text-muted capitalize">{opened.status}</p>
                 </div>
                 {isAdmin && (
@@ -102,7 +99,7 @@ export function GroupsScreen({ kind, slug }: { kind: GroupKind; slug?: string })
                 <span className="grow" />
                 {isAdmin && <Button variant="secondary" onClick={() => setDialog('file')}>File a project</Button>}
               </div>
-              <GroupProjects kind={kind} groupId={opened.id} />
+              <GroupProjects programId={opened.id} />
             </>
           )}
         </div>
@@ -112,7 +109,7 @@ export function GroupsScreen({ kind, slug }: { kind: GroupKind; slug?: string })
         open={deleting !== null} title={`Delete the ${words.one} ${deleting?.name ?? ''}?`} description="Its projects stay, unfiled."
         confirmLabel={`Delete the ${words.one}`} destructive onCancel={() => setDeleting(null)} onConfirm={() => void remove(deleting!)}
       />
-      {opened && <FileProjectDialog kind={kind} group={opened} open={dialog === 'file'} onClose={() => setDialog(null)} />}
+      {opened && <FileProjectDialog program={opened} open={dialog === 'file'} onClose={() => setDialog(null)} />}
     </AppLayout>
   )
 }

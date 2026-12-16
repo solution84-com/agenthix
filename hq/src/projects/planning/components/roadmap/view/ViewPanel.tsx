@@ -107,7 +107,7 @@ export function ViewPanel({ panel, opener, groupBy, onGroupBy, filters, onFilter
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
         {groupBy && (
           <Part title="Group by">
-            <SegmentedControl<GroupBy> kind="tabs" label="Group by" value={groupBy} onChange={onGroupBy} options={[{ value: 'project', label: 'Project' }, { value: 'date', label: 'Date' }]} />
+            <SegmentedControl<GroupBy> kind="tabs" label="Group by" value={groupBy} onChange={onGroupBy} options={[{ value: 'project', label: 'Project' }, { value: 'date', label: 'Date' }, { value: 'product', label: 'Product' }]} />
           </Part>
         )}
         <Part title="Milestones from">

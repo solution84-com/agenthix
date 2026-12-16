@@ -7,10 +7,15 @@ import type { TaskMilestonePointer } from '@agenthix/core'
 import { readPlanAbove } from './planRead'
 import { milestonePointers, parentsOf, type ParentPointers } from './pointers'
 import { milestoneOf } from './progress'
+import { productIdsOfTasks } from '../../products/projectProducts'
 
 /** `milestoneId`: its own alone, and only where they can open it. */
 export type MilestoneShown = { milestone: TaskMilestonePointer | null; milestoneId: string | null }
-export type ShownPointers = { parents: ParentPointers; milestones: ReadonlyMap<string, MilestoneShown> }
+export type ShownPointers = {
+  parents: ParentPointers; milestones: ReadonlyMap<string, MilestoneShown>
+  /** Each task's products, by id: its own, which the reader may know as they see the task. */
+  products?: ReadonlyMap<string, string[]>
+}
 
 export async function milestonesShown(taskIds: readonly string[], readerId: string): Promise<ReadonlyMap<string, MilestoneShown>> {
   if (taskIds.length === 0) return new Map()
@@ -24,10 +29,16 @@ export async function milestonesShown(taskIds: readonly string[], readerId: stri
 }
 
 export async function shownPointers(rows: ReadonlyArray<{ id: string; parentId: string | null }>, readerId: string): Promise<ShownPointers> {
-  const [parents, milestones] = await Promise.all([parentsOf(rows, readerId), milestonesShown(rows.map(r => r.id), readerId)])
-  return { parents, milestones }
+  const [parents, milestones, products] = await Promise.all([
+    parentsOf(rows, readerId), milestonesShown(rows.map(r => r.id), readerId), productIdsOfTasks(rows.map(r => r.id)),
+  ])
+  return { parents, milestones, products }
 }
 
 const NOT_SAID: MilestoneShown = { milestone: null, milestoneId: null }
 /** A task's milestone as it is shown; one nobody asked for is never told by its id alone. */
 export const milestoneShown = (taskId: string, shown: ShownPointers): MilestoneShown => shown.milestones.get(taskId) ?? NOT_SAID
+
+/** A task's products as its fields carry them: only where they were read. */
+export const productsShown = (taskId: string, shown: ShownPointers): { productIds?: string[] } =>
+  (shown.products ? { productIds: shown.products.get(taskId) ?? [] } : {})

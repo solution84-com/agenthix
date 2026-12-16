@@ -47,6 +47,8 @@ export type TaskToolDeclaration = {
 export const CHANGE_TASKS_MAX = 100
 /** The most tasks one task may wait on. */
 export const BLOCKED_BY_MAX = 50
+/** The most products one task names. */
+export const TASK_PRODUCTS_MAX = 20
 /** The most tasks list_tasks answers in one call. */
 export const LIST_TASKS_MAX = 200
 export const TASK_TITLE_MAX_LENGTH = 200
@@ -97,6 +99,10 @@ export const TASK_FIELDS: Record<string, TaskToolArg> = {
   planStart: clearable({ type: 'string', description: 'The day its work is planned to start, YYYY-MM-DD, or null' }),
   planFinish: clearable({ type: 'string', description: 'The day its work is planned to finish, YYYY-MM-DD, or null' }),
   milestoneId: clearable({ type: 'string', description: 'The milestone it is due for, by key or id (list_milestones lists them), or null for none of its own' }),
+  productIds: opt({
+    type: 'stringList', maxItems: TASK_PRODUCTS_MAX,
+    description: 'All the products it is for, by id; [] for none. Each one its project works on (get_product, list_products) or a product under one. Its own: never taken from its parent',
+  }),
   workspaceId: clearable({ type: 'string', description: 'A workspace of the project to work in, or null for the project\'s files' }),
   fieldValues: opt({ type: 'stringMap', description: 'Custom field ids mapped to an option\'s id, or to "" to clear' }),
 }
@@ -113,7 +119,7 @@ export const TASK_TOOL_DECLARATIONS: TaskToolDeclaration[] = [
     area: 'tasks',
     description:
       'List a project\'s tasks in its order, each with its key, type, status (`column`), task state, execution state, agent, ' +
-      'sprint and parent, filtered by any of those or a custom field option. Archived tasks only if you ask. A page ' +
+      'sprint, parent and products, filtered by any of those or a custom field option. Archived tasks only if you ask. A page ' +
       'answers nextCursor while more remain, null at the end.',
     args: {
       projectId: PROJECT_ARG,
@@ -124,6 +130,7 @@ export const TASK_TOOL_DECLARATIONS: TaskToolDeclaration[] = [
       parent: opt({ type: 'string', description: 'Only this task\'s subtasks, one level down, by its key or id' }),
       assignedAgentId: opt({ type: 'string', description: 'Only this agent\'s tasks, by id' }),
       optionId: opt({ type: 'string', description: 'Only tasks with this custom field option, by id' }),
+      productId: opt({ type: 'string', description: 'Only tasks that name this product, by id, or a product under it' }),
       includeArchived: opt({ type: 'boolean', description: 'true includes archived tasks' }),
       limit: opt({ type: 'number', description: `At most this many a page (default 50, at most ${LIST_TASKS_MAX})` }),
       cursor: opt({ type: 'string', description: 'The nextCursor of the last page, to read on from there. Omit it for the first page' }),

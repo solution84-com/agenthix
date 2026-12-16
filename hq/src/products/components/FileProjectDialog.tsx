@@ -1,34 +1,32 @@
 import { useState } from 'react'
 import { useQuery, useAction, getProjects, updateProject } from 'wasp/client/operations'
 import { Button, FormField, Modal, NativeSelect } from '@agenthix/ui/primitives'
-import { WORDS, type Group, type GroupKind } from './groupKinds'
+import type { Group } from './groupKinds'
 import { ShowAttention } from '@agenthix/ui/attention'
 import { pressFailureWords } from '../../shared/failureWords'
 
-type ProjectRow = { id: string; name: string; productId: string | null; programId: string | null; personalOwnerId: string | null }
+type ProjectRow = { id: string; name: string; programId: string | null; personalOwnerId: string | null }
 
-/** File a project (every screen reviewed spec §3): an existing project is filed under the product or program. A project is in at most one of each. */
-export function FileProjectDialog({ kind, group, open, onClose }: { kind: GroupKind; group: Group; open: boolean; onClose: () => void }) {
-  const words = WORDS[kind]
+/** File a project (every screen reviewed spec §3): an existing project is filed under the program. A project is in at most one. */
+export function FileProjectDialog({ program, open, onClose }: { program: Group; open: boolean; onClose: () => void }) {
   const { data } = useQuery(getProjects, undefined, { enabled: open })
   const file = useAction(updateProject)
   const [projectId, setProjectId] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const field = kind === 'product' ? 'productId' : 'programId'
-  const choices: ProjectRow[] = (data ?? []).filter(p => !p.personalOwnerId && p[field] !== group.id)
+  const choices: ProjectRow[] = (data ?? []).filter(p => !p.personalOwnerId && p.programId !== program.id)
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
     setBusy(true)
     setError('')
-    try { await file({ projectId, [field]: group.id }); setProjectId(''); onClose() } catch (err) { setError(pressFailureWords(err, 'Could not file the project')) } finally { setBusy(false) }
+    try { await file({ projectId, programId: program.id }); setProjectId(''); onClose() } catch (err) { setError(pressFailureWords(err, 'Could not file the project')) } finally { setBusy(false) }
   }
 
   return (
-    <Modal open={open} onClose={onClose} title={`File a project under ${group.name}`}>
+    <Modal open={open} onClose={onClose} title={`File a project under ${program.name}`}>
       <form onSubmit={e => void submit(e)} className="space-y-4">
-        <p className="text-small text-text-secondary">Filing a project under a {words.one} only groups it; the {words.one} owns nothing and grants no one access.</p>
+        <p className="text-small text-text-secondary">Filing a project under a program only groups it; the program owns nothing and grants no one access.</p>
         <FormField label="Project" htmlFor="file-project">
           <NativeSelect id="file-project" value={projectId} onChange={e => setProjectId(e.target.value)} required>
             <option value="">Choose a project…</option>

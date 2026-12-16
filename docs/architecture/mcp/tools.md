@@ -89,7 +89,7 @@ and the same role floors — and a run in a project is refused the tools that ac
 | **Org** | `get_org` · `list_teams` | default |
 | | `update_org` · `create_team` | administrative |
 | **Product** | `list_products` · `get_product` | default |
-| | `create_product` · `update_product` · `delete_product` | administrative |
+| | `create_product` · `update_product` · `delete_product` · `set_project_products` | administrative |
 | **Project** | `list_projects` · `list_spaces` | default |
 | | `create_project` · `create_space` | administrative |
 | **Board** | `list_boards` · `get_board` · `rename_sprint` | default |

@@ -13,7 +13,13 @@ vi.mock('../../../projects/personalProject', () => ({ isSpaceProject: h.isSpaceP
 vi.mock('../../../projects/membership', async importOriginal => ({
   ...(await importOriginal<typeof import('../../../projects/membership')>()), projectsWithWork: async (ids: string[]) => new Set(ids.filter(id => id !== 'orchard')),
 }))
-vi.mock('../../../products/productService', () => ({ getProduct: h.getProduct }))
+vi.mock('../../../products/productReads', () => ({
+  readProductPageAndSources: async (...args: unknown[]) => {
+    const page = await h.getProduct(...args)
+    return { page, projectIds: page.projects.map((p: { id: string }) => p.id) }
+  },
+}))
+vi.mock('../roadmapOp', () => ({ readerForCaller: async () => ({ projects: new Map(), sees: new Set(), plans: new Set() }) }))
 vi.mock('../authorize', () => ({ requireProjectEntitlement: h.entitled, requireRoleFloor: async () => {} }))
 vi.mock('../runPerson', async importOriginal => ({
   ...(await importOriginal<typeof import('../runPerson')>()), actingPerson: async () => ({ userId: 'u1', role: 'MEMBER' }),

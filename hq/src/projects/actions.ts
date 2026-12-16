@@ -224,7 +224,8 @@ export const createTask: CreateTask<CreateTaskArgs, TaskFields> = async (given, 
   // Nor one put on a milestone they can't open. It is read off the request, as the model is.
   const milestoneId = await checkedMilestone((given as { milestoneId?: string | null }).milestoneId, projectId => seesTasks(projectId, me))
   const made = await createTaskRecord({
-    ...fields, modelChoice, milestoneId, ...(workspaceId ? { workspaceId } : {}), origin: originByPerson(me), by: { userId: me, seesWork, inPerson: true },
+    ...fields, modelChoice, milestoneId, ...(workspaceId ? { workspaceId } : {}), productIds: given.productIds ?? undefined,
+    origin: originByPerson(me), by: { userId: me, seesWork, inPerson: true },
   })
   if (!parentId) return taskFieldsFor(made, seesWork, me)
   await setTaskPlan(made.id, { parentId })
