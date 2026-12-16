@@ -54,7 +54,8 @@ Only a type's statuses change a task's state. A custom field is an extra view an
 
 Below the title, filters narrow the cards on the board:
 
-- **Sprint**: **Any sprint**, **Current sprint** (which follows to the next one when a sprint ends), an upcoming sprint,
+- **Sprint**: **Any sprint**, **Current sprint** (the sprint in progress, which follows to the next one once it starts;
+  none while no sprint is in progress), an upcoming sprint,
   **Not in a sprint**, or a past sprint under **Past sprints**.
 - **Parent**, which finds a task by name or key and shows its subtasks here; **Agent**; and on a board that spans types, **Type**.
 

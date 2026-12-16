@@ -50,7 +50,7 @@ test.beforeAll(async () => {
   }
   const task = async (projectKey: string, number: number, title: string, typeName: string, state: string, more: object = {}) =>
     (await rows().task.create({ data: { projectId: ids[projectKey], number, title, rank: `a${number}`, onBehalfOfUserId: admin, ...(await statusOf(projectKey, typeName, state)), ...more } })).id as string
-  const sprint = await rows().sprint.create({ data: { projectId: ids[SHARED.key], number: 1, startDate: new Date(), finishDate: new Date(Date.now() + 13 * DAY) } })
+  const sprint = await rows().sprint.create({ data: { projectId: ids[SHARED.key], number: 1, startDate: new Date(), finishDate: new Date(Date.now() + 13 * DAY), startedAt: new Date() } })
   const milestone = await rows().milestone.create({ data: { projectId: ids[HIDDEN.key], number: 9, name: 'Second shop opens', date: new Date(Date.now() + 20 * DAY) } })
   const far = await task(HIDDEN.key, 1, 'Open the second shop', 'Epic', 'IN_PROGRESS', { milestoneId: milestone.id })
   const near = await task(SHARED.key, 1, 'Fit out the shop', 'Epic', 'IN_PROGRESS', { planStart: new Date(), planFinish: new Date(Date.now() + 10 * DAY) })

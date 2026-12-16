@@ -3,8 +3,8 @@
  *
  * A board is a saved view of a project's tasks (adr-0176): two are built in (STATE, EXECUTION) and any other is
  * saved by someone who works in the project. A board holds no task, so an agent moves a card by changing the task
- * (update_task). A sprint is the project's (spec D8, D13): one series, finished only explicitly (N7), saying where
- * the tasks not done go. Each call goes through the services the Boards and Sprints screens use, as the person the
+ * (update_task). A sprint is the project's (spec D8, D13): one series, started and finished only explicitly (N7), a
+ * finish saying where the tasks not done go and starting none. Each call goes through the services the Boards and Sprints screens use, as the person the
  * call is for.
  */
 import { prisma } from 'wasp/server'
@@ -15,12 +15,12 @@ import { callerActor } from './runOnBehalfOf'
 import { asControlPlane } from './asControlPlane'
 import { filterParentOf, opensTasks, toolFilter, toolTaskOfCard } from './taskToolShapes'
 import { listBoards } from '../../projects/boardListService'
-import { BOARD_NOT_FOUND, currentSprintId, readBoard, type BoardRef } from '../../projects/boardViewService'
+import { BOARD_NOT_FOUND, readBoard, type BoardRef } from '../../projects/boardViewService'
 import { refuseExecutionBoard, saveBoard } from '../../projects/boardSaveService'
 import { listTaskTypes } from '../../projects/taskTypeService'
 import { listCustomFields } from '../../projects/fieldService'
 import { readProjectSprints, type SprintSummary } from '../../projects/projectSprintView'
-import { finishProjectSprint, SPRINT_NOT_FOUND, sprintOf, unfinishedGoTo, updateProjectSprint } from '../../projects/projectSprintService'
+import { finishProjectSprint, SPRINT_NOT_FOUND, sprintOf, startProjectSprint, unfinishedGoTo, updateProjectSprint } from '../../projects/projectSprintService'
 import type { TasksReader } from '../../projects/taskAccess'
 import { sprintTitle } from '../../projects/sprintSeries'
 
@@ -139,21 +139,28 @@ export async function createBoardOp(ctx: CallerContext, args: CreateBoardArgs) {
   return { success: true, boardId: board.id, name: board.name, kind: board.kind, message: `Board '${board.name}' saved` }
 }
 
-// ── finish_sprint / rename_sprint ─────────────────────────────────────────────
+// ── finish_sprint / start_sprint / rename_sprint ──────────────────────────────
 
+/** Finishes the project's sprint in progress; nothing starts, so a repeated call finds none and is refused. */
 export async function finishSprintOp(ctx: CallerContext, args: { projectId: string; unfinished?: string }) {
   await requireProjectEntitlement(ctx, args.projectId, 'finish_sprint', 'plan')
   const unfinished = await asControlPlane(async () => unfinishedGoTo(args.unfinished))
-  const current = await currentSprintId(args.projectId)
-  if (!current) throw new ControlPlaneError('invalid', 'This project has no sprint to finish: a person starts its sprints on its Sprints page. Nothing was changed.')
-  const result = await asControlPlane(() => finishProjectSprint(current, unfinished, callerActor(ctx)))
+  const result = await asControlPlane(() => finishProjectSprint(args.projectId, unfinished, callerActor(ctx)))
   return {
     success: true,
     finished: sprintOut(result.finished),
-    current: sprintOut(result.next),
+    next: sprintOut(result.next),
+    inProgress: null,
     unfinished: result.unfinished,
     movedTaskIds: result.movedTaskIds,
   }
+}
+
+/** Starts a planned sprint of the project, the next by default, while none is in progress. */
+export async function startSprintOp(ctx: CallerContext, args: { projectId: string; sprintId?: string }) {
+  await requireProjectEntitlement(ctx, args.projectId, 'start_sprint', 'plan')
+  const started = await asControlPlane(() => startProjectSprint(args.projectId, args.sprintId))
+  return { success: true, inProgress: sprintOut(started) }
 }
 
 export async function renameSprintOp(ctx: CallerContext, args: { sprintId: string; name: string | null }) {

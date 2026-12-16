@@ -67,8 +67,10 @@ export async function fetchMyQueuedTasksOp(ctx: CallerContext, args: { agentId?:
 
 // ── get_task_details ─────────────────────────────────────────────────────────
 
-export async function getTaskDetailsOp(ctx: CallerContext, args: { taskId: string }) {
+export async function getTaskDetailsOp(ctx: CallerContext, args: { taskId: string; commentsCursor?: string }) {
   const reader = await loadTaskScoped(ctx, args.taskId, 'get_task_details', 'see tasks')
+  const comments = await taskCommentsForAgent(args.taskId, reader.seesWork, args.commentsCursor)
+  if (!comments) throw new ControlPlaneError('invalid', 'That cursor is not one get_task_details gave: pass its commentsNextCursor, or leave it out for the newest comments')
   const { seesWork } = reader
   const found = await getTask(args.taskId)
   const task = seesWork ? await withDisplayReason(found) : found
@@ -111,8 +113,10 @@ export async function getTaskDetailsOp(ctx: CallerContext, args: { taskId: strin
     ...blockers,
     // Its own, or its nearest ancestor's.
     milestone: toolMilestone(milestones.get(task.id)?.milestone ?? null, taskKey, ctx),
-    // Every comment they may read, oldest first: a run is opened with only those new since its last (spec §9).
-    comments: await taskCommentsForAgent(args.taskId, seesWork),
+    // The comments they may read, the newest page, oldest first: a run is opened with only those new since its last
+    // (spec §9). commentsNextCursor, while older ones remain, reads the page before.
+    comments: comments.comments,
+    commentsNextCursor: comments.nextCursor,
     /**
      * Always empty: a task's files are its folder (adr-0204), which its runs read directly.
      * @deprecated since 0.2; stops working in 0.3. Nothing replaces it: list the task's folder.

@@ -21,7 +21,7 @@ import * as boardOps from '../boardOps'
 import * as taskOps from '../taskOps'
 import { ensureBuiltInTaskTypes } from '../../../projects/taskTypes'
 import { createTaskType } from '../../../projects/taskTypeService'
-import { startSprints } from '../../../projects/projectSprintService'
+import { finishProjectSprint, startSprints } from '../../../projects/projectSprintService'
 import { createCustomField } from '../../../projects/fieldService'
 import { createProject, createTestTask } from '../../../test/factories'
 import { seedWorld, chatCtx, runCtx, expectForbidden, setProjectRole, type World } from './controlPlaneFixtures'
@@ -158,7 +158,7 @@ describe('list_tasks', () => {
     const listed = await taskOps.listTasksOp(run(), { projectId: w.project.id })
     expect(listed.tasks.map(t => t.taskId).filter(id => id === a || id === b)).toEqual([a, b])
     expect((await taskOps.listTasksOp(run(), { projectId: w.project.id, state: 'TODO' })).tasks.map(t => t.taskId)).toContain(b)
-    expect(await taskOps.listTasksOp(run(), { projectId: w.project.id, sprintId: 'current' })).toMatchObject({ tasks: [], note: expect.stringMatching(/no current sprint/) })
+    expect(await taskOps.listTasksOp(run(), { projectId: w.project.id, sprintId: 'current' })).toMatchObject({ tasks: [], note: expect.stringMatching(/No sprint is in progress/) })
   })
 
   it("stays inside a run's own project", async () => {
@@ -200,21 +200,61 @@ describe('list_boards, get_board and create_board @SC-556', () => {
   })
 })
 
-describe('finish_sprint and rename_sprint', () => {
+describe('finish_sprint, start_sprint and rename_sprint', () => {
   it('refuses a project with no sprints', async () => {
-    await expect(boardOps.finishSprintOp(run(), { projectId: w.project.id, unfinished: 'next' })).rejects.toMatchObject({ code: 'invalid', message: expect.stringMatching(/no sprint to finish/) })
+    await expect(boardOps.finishSprintOp(run(), { projectId: w.project.id, unfinished: 'next' })).rejects.toMatchObject({ code: 'conflict', message: expect.stringMatching(/no sprints yet/) })
+    await expect(boardOps.startSprintOp(run(), { projectId: w.project.id })).rejects.toMatchObject({ code: 'conflict', message: expect.stringMatching(/no sprints yet/) })
   })
 
-  it("needs a destination while a task is not done, and a chat on behalf of the project's Viewer is refused @SC-548 @SC-549", async () => {
+  it("needs a destination while a task is not done, and a chat on behalf of the project's Viewer is refused", async () => {
     const sprint = await startSprints(w.project.id, { startDate: new Date('2026-11-02'), days: 14 })
     await make('Open', { sprintId: sprint.id })
     await expect(boardOps.finishSprintOp(chatCtx(w.member.id), { projectId: w.project.id })).rejects.toMatchObject({ code: 'invalid' })
     await setProjectRole(w.project.id, w.member.id, 'VIEWER')
     await expectForbidden(boardOps.finishSprintOp(chatCtx(w.member.id), { projectId: w.project.id, unfinished: 'next' }))
+    await expectForbidden(boardOps.startSprintOp(chatCtx(w.member.id), { projectId: w.project.id }))
     await setProjectRole(w.project.id, w.member.id, 'MEMBER')
     await expectForbidden(boardOps.finishSprintOp(runCtx('another-project'), { projectId: w.project.id, unfinished: 'next' }))
     const done = await boardOps.finishSprintOp(chatCtx(w.member.id), { projectId: w.project.id, unfinished: 'next' })
-    expect(done).toMatchObject({ unfinished: 'next', finished: { number: 1, finished: true }, current: { number: 2 } })
+    expect(done).toMatchObject({ unfinished: 'next', finished: { number: 1, finished: true }, next: { number: 2, finished: false }, inProgress: null })
+  })
+
+  it('finishing starts nothing, so a repeated call finds no sprint in progress and is refused, changing nothing', async () => {
+    const sprint = await startSprints(w.project.id, { startDate: new Date('2026-11-02'), days: 14 })
+    const open = await make('Open', { sprintId: sprint.id })
+    const done = await boardOps.finishSprintOp(run(), { projectId: w.project.id, unfinished: 'next' })
+    await expect(boardOps.finishSprintOp(run(), { projectId: w.project.id, unfinished: 'next' }))
+      .rejects.toMatchObject({ code: 'conflict', message: 'No sprint is in progress. Nothing was changed.' })
+    expect(await prisma.sprint.findUniqueOrThrow({ where: { id: done.next.sprintId } })).toMatchObject({ startedAt: null, finishedAt: null })
+    expect(await prisma.sprint.count({ where: { projectId: w.project.id } })).toBe(2)
+    expect((await row(open)).sprintId).toBe(done.next.sprintId)
+  })
+
+  it('two finishes at once finish the sprint once', async () => {
+    await startSprints(w.project.id, { startDate: new Date('2026-11-02'), days: 14 })
+    const outcomes = await Promise.allSettled([1, 2].map(() => boardOps.finishSprintOp(run(), { projectId: w.project.id, unfinished: 'next' })))
+    expect(outcomes.filter(o => o.status === 'fulfilled')).toHaveLength(1)
+    expect(await prisma.sprint.count({ where: { projectId: w.project.id, finishedAt: { not: null } } })).toBe(1)
+    expect(await prisma.sprint.count({ where: { projectId: w.project.id, startedAt: { not: null }, finishedAt: null } })).toBe(0)
+  })
+
+  it('start_sprint starts the next planned sprint, then refuses while it is in progress', async () => {
+    await startSprints(w.project.id, { startDate: new Date('2026-11-02'), days: 14 })
+    const done = await boardOps.finishSprintOp(run(), { projectId: w.project.id, unfinished: 'next' })
+    expect(await boardOps.startSprintOp(run(), { projectId: w.project.id })).toMatchObject({ inProgress: { sprintId: done.next.sprintId, number: 2 } })
+    await expect(boardOps.startSprintOp(run(), { projectId: w.project.id })).rejects.toMatchObject({ code: 'conflict', message: expect.stringMatching(/Sprint 2 is in progress/) })
+  })
+
+  it("start_sprint refuses another project's sprint as not found, and stays in a run's own project", async () => {
+    const other = await createProject()
+    await startSprints(other.id, { startDate: new Date('2026-11-02'), days: 14 })
+    await finishProjectSprint(other.id, 'none')
+    const planned = await prisma.sprint.findFirstOrThrow({ where: { projectId: other.id, startedAt: null } })
+    await startSprints(w.project.id, { startDate: new Date('2026-11-02'), days: 14 })
+    await boardOps.finishSprintOp(run(), { projectId: w.project.id, unfinished: 'none' })
+    await expect(boardOps.startSprintOp(run(), { projectId: w.project.id, sprintId: planned.id })).rejects.toMatchObject({ code: 'not_found' })
+    await expectForbidden(boardOps.startSprintOp(runCtx('another-project'), { projectId: w.project.id }))
+    expect(await prisma.sprint.findUniqueOrThrow({ where: { id: planned.id } })).toMatchObject({ startedAt: null })
   })
 
   it('rename_sprint keeps the number @SC-550', async () => {

@@ -21,6 +21,7 @@ export const TOOL_ALSO: Record<string, (w: ProjectWorld) => Record<string, unkno
   list_tasks: () => ({ typeId: undefined, state: undefined, sprintId: undefined, optionId: undefined }),
   get_product: w => ({ productId: w.product.id }),
   finish_sprint: () => ({ unfinished: 'none' }),
+  start_sprint: () => ({}),
   create_board: () => ({ typeId: undefined, fieldId: undefined, sprintId: undefined, agentId: undefined }),
 }
 
@@ -46,6 +47,7 @@ export const TOOLS_OPEN_TO: Record<string, { who: 'viewer' | 'planner'; why: str
   delete_milestone: { who: 'planner', why: PLANS },
   create_board: { who: 'planner', why: PLANS },
   finish_sprint: { who: 'planner', why: PLANS },
+  start_sprint: { who: 'planner', why: PLANS },
   rename_sprint: { who: 'planner', why: PLANS },
   delete_task: { who: 'planner', why: 'One that has never run and has no conversation' },
 }

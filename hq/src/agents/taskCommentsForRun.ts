@@ -14,12 +14,14 @@ import { TASK_COMMENTS_FOR_RUN_MAX, TASK_COMMENT_TEXT_MAX, type ProjectRole, typ
 import { usernames } from '../projects/onBehalfOfOperations'
 import { OPEN_COMMENTS } from '../projects/taskWire'
 import { projectRolesOf } from '../projects/membership'
+import { decodeCursor, encodeCursor } from '../server/pageCursor'
 
 const MARKER_PREFIX = '__MANIFEST_'
-/** `get_task_details` returns at most this many, newest kept. */
+/** `get_task_details` returns at most this many a page, newest first; `commentsNextCursor` reads back the older ones. */
 export const TASK_DETAILS_COMMENTS_MAX = 200
 
 type CommentRow = {
+  id: string
   authorType: 'USER' | 'AGENT'
   userId: string | null
   content: string
@@ -52,22 +54,32 @@ function authorOf(r: CommentRow, names: ReadonlyMap<string, string>, roles: Read
   return r.userId ? `${agent}, for ${person}` : agent
 }
 
-async function readComments(
-  taskId: string,
-  take: number,
-  excludeAgentId: string | null,
-  seesWork: boolean,
-): Promise<TaskCommentForAgent[]> {
-  const rows: CommentRow[] = await prisma.taskComment.findMany({
+/** The place of the oldest comment a page gave: the next page holds the ones before it, newest first. */
+type CommentPlace = { t: string; id: string }
+
+const isCommentPlace = (v: unknown): v is CommentPlace =>
+  typeof v === 'object' && v !== null && typeof (v as CommentPlace).t === 'string' && !Number.isNaN(Date.parse((v as CommentPlace).t)) && typeof (v as CommentPlace).id === 'string'
+
+async function readComments(taskId: string, take: number, excludeAgentId: string | null, seesWork: boolean): Promise<TaskCommentForAgent[]> {
+  return named(taskId, await readCommentRows(taskId, take, excludeAgentId, seesWork))
+}
+
+function readCommentRows(taskId: string, take: number, excludeAgentId: string | null, seesWork: boolean, before?: CommentPlace): Promise<CommentRow[]> {
+  const at = before ? new Date(before.t) : null
+  return prisma.taskComment.findMany({
     where: {
       taskId,
       ...(seesWork ? {} : OPEN_COMMENTS),
       NOT: [{ content: { startsWith: MARKER_PREFIX } }, ...(excludeAgentId ? [{ authorType: 'AGENT' as const, agentId: excludeAgentId, userId: null }] : [])],
+      ...(at && before ? { OR: [{ createdAt: { lt: at } }, { createdAt: at, id: { lt: before.id } }] } : {}),
     },
-    orderBy: { createdAt: 'desc' },
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     take,
-    select: { authorType: true, userId: true, content: true, createdAt: true, agent: { select: { handle: true } } },
+    select: { id: true, authorType: true, userId: true, content: true, createdAt: true, agent: { select: { handle: true } } },
   })
+}
+
+async function named(taskId: string, rows: CommentRow[]): Promise<TaskCommentForAgent[]> {
   const people = [...new Set(rows.map(r => r.userId).filter((id): id is string => !!id))]
   const [names, roles] = await Promise.all([usernames(people), rolesOn(taskId, people)])
   return rows.reverse().map(r => ({
@@ -85,9 +97,18 @@ export async function taskCommentsForRun(taskId: string, agentId: string): Promi
 }
 
 /**
- * Every comment an agent may read, oldest first — what `get_task_details` returns. `seesWork`: whether the person it
- * acts for sees the project's work; for anyone else, only the comments open to them.
+ * The comments an agent may read, a page of the newest at a time, oldest first — what `get_task_details` returns.
+ * `seesWork`: whether the person it acts for sees the project's work; for anyone else, only the comments open to them.
+ * `cursor`: the last page's `nextCursor`, for the comments before that page; null when the cursor is not one given.
  */
-export function taskCommentsForAgent(taskId: string, seesWork: boolean): Promise<TaskCommentForAgent[]> {
-  return readComments(taskId, TASK_DETAILS_COMMENTS_MAX, null, seesWork)
+export async function taskCommentsForAgent(
+  taskId: string, seesWork: boolean, cursor?: string,
+): Promise<{ comments: TaskCommentForAgent[]; nextCursor: string | null } | null> {
+  const before = cursor === undefined ? undefined : decodeCursor(cursor, isCommentPlace)
+  if (before === null) return null
+  const rows = await readCommentRows(taskId, TASK_DETAILS_COMMENTS_MAX + 1, null, seesWork, before)
+  const page = rows.slice(0, TASK_DETAILS_COMMENTS_MAX)
+  const oldest = page[page.length - 1]
+  const nextCursor = rows.length > page.length && oldest ? encodeCursor({ t: oldest.createdAt.toISOString(), id: oldest.id } satisfies CommentPlace) : null
+  return { comments: await named(taskId, page), nextCursor }
 }

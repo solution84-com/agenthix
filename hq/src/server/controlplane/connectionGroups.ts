@@ -41,6 +41,7 @@ export const TOOL_GROUPS: Readonly<Record<string, ConnectionGroup>> = {
   attach_file: 'change_tasks',
   add_comment: 'change_tasks',
   finish_sprint: 'change_tasks',
+  start_sprint: 'change_tasks',
   rename_sprint: 'change_tasks',
   create_milestone: 'change_tasks',
   update_milestone: 'change_tasks',
@@ -61,6 +62,12 @@ export const TOOL_GROUPS: Readonly<Record<string, ConnectionGroup>> = {
   create_project: 'manage',
   create_agent: 'manage',
   generate_agent_picture: 'manage',
+}
+
+/** Whether a connection's groups cover a tool: what it is offered (tools/list) and may call. */
+export function connectionOffers(grant: ConnectionGrant, tool: string): boolean {
+  const group = Object.prototype.hasOwnProperty.call(TOOL_GROUPS, tool) ? TOOL_GROUPS[tool] : undefined
+  return group !== undefined && grant.groups.has(group)
 }
 
 /** Refuses a tool a connection's groups do not cover, naming the group to turn on. */

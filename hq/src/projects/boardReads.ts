@@ -27,9 +27,9 @@ export function sprintView(s: { id: string; projectId: string; number: number; n
   }
 }
 
-/** A board has no sprints of its own: every board's `currentSprint` is its project's (adr-0176). */
+/** A board has no sprints of its own: every board's `currentSprint` is its project's in progress, null while none is (adr-0176). */
 async function projectCurrentSprint(projectId: string): Promise<SprintView | null> {
-  const s = await prisma.sprint.findFirst({ where: { projectId, finishedAt: null }, orderBy: { number: 'asc' } })
+  const s = await prisma.sprint.findFirst({ where: { projectId, startedAt: { not: null }, finishedAt: null }, orderBy: { number: 'asc' } })
   return s ? sprintView(s) : null
 }
 

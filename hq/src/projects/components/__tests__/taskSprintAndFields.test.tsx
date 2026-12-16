@@ -17,7 +17,7 @@ vi.mock('wasp/client/operations', () => ({
 }))
 vi.mock('@agenthix/ui/tasks', () => ({ TaskFact: ({ label, children }: { label: string; children: React.ReactNode }) => <div><span>{label}</span>{children}</div> }))
 
-import { FINISHED_SPRINT_KEEPS, TaskSprintFact } from '../TaskSprintFact'
+import { FINISHED_SPRINT_KEEPS, NO_SPRINTS_YET, NOTHING_TO_PLAN_INTO, sprintFixedWhy, TaskSprintFact } from '../TaskSprintFact'
 import { TaskFieldFacts } from '../TaskFieldFacts'
 
 afterEach(() => { cleanup(); vi.clearAllMocks() })
@@ -25,6 +25,14 @@ afterEach(() => { cleanup(); vi.clearAllMocks() })
 const change = (_what: string, work: () => Promise<unknown>) => { void work() }
 
 describe("a task's Sprint", () => {
+  it('with none in progress, can still be planned into the next sprint; with nothing planned or no sprints, says why', () => {
+    const task = { id: 't1', projectId: 'p1', sprintId: null }
+    const between = { ...SERIES, current: null }
+    expect(sprintFixedWhy(task, between as never)).toBeNull()
+    expect(sprintFixedWhy(task, { ...between, upcoming: [] } as never)).toBe(NOTHING_TO_PLAN_INTO)
+    expect(sprintFixedWhy(task, { ...between, upcoming: [], past: [] } as never)).toBe(NO_SPRINTS_YET)
+  })
+
   it('offers None, the current sprint and those planned ahead, and plans the task into the one chosen', () => {
     render(<TaskSprintFact task={{ id: 't1', projectId: 'p1', sprintId: null }} change={change} onChanged={vi.fn()} />)
     const select = screen.getByRole('combobox', { name: 'Sprint' }) as HTMLSelectElement

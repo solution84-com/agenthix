@@ -93,7 +93,7 @@ and the same role floors — and a run in a project is refused the tools that ac
 | **Project** | `list_projects` | default |
 | | `create_project` | administrative |
 | **Board** | `list_boards` · `get_board` · `rename_sprint` | default |
-| | `create_board` · `finish_sprint` | administrative |
+| | `create_board` · `finish_sprint` · `start_sprint` | administrative |
 | **Milestone** | `list_milestones` · `get_roadmap` · `create_milestone` · `update_milestone` | default |
 | | `delete_milestone` | administrative |
 | **Run** | `list_active_runs` | default |
@@ -150,8 +150,10 @@ its counts per column) and the ids an agent arranges tasks by: the project's tas
 custom fields with their options, and its current and upcoming sprints. `get_board` reads one board's columns and
 their tasks in the project's order; a card is moved by changing the task with `update_task`. `create_board` saves
 a view for the whole project. `open_board` is the lead's own: it shows the person a board as a card in the
-conversation, which opens it, and changes nothing. `finish_sprint` finishes the project's current sprint; while any
-of its tasks is not done it must say where those go (`next` or `none`), and their task state stays.
+conversation, which opens it, and changes nothing. `finish_sprint` finishes the project's sprint in progress and starts
+none; while any of its tasks is not done it must say where those go (`next` or `none`), and their task state stays. With
+none in progress it is refused, so a repeated call changes nothing. `start_sprint` starts a planned sprint, the next by
+default, only while none is in progress.
 `rename_sprint` names a sprint (its number stays). `list_milestones`, `create_milestone` and `update_milestone`
 read and change a project's milestones, which tasks of any type and any project may be due for; `update_milestone` also
 releases one and reopens it, and `delete_milestone` removes one and leaves its tasks. `get_roadmap` reads the milestones

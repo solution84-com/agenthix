@@ -24,7 +24,7 @@ vi.mock('../../../sessions/siteRuntimeStore', () => import('../../../test/fakes/
 vi.mock('../../../agents/dispatchService', () => import('../../../test/fakes/dispatchService'))
 
 import { callOperation } from '../operations'
-import { startSprints } from '../../../projects/projectSprintService'
+import { finishProjectSprint, startSprints } from '../../../projects/projectSprintService'
 import { createMilestone } from '../../../projects/planning/milestones'
 import type { CallerContext } from '../types'
 import { claims, expectForbidden, expectNoTask } from './controlPlaneFixtures'
@@ -107,6 +107,13 @@ describe('a project chat is checked against its person (adr-0101) @SC-621', () =
 
   it.each(CHANGES)('the same by a Member of the project is allowed: %s', async (_what, tool, args) => {
     await expect(call(await projectChat(member.id), tool, args())).resolves.toBeDefined()
+  })
+
+  it('start_sprint, once a finish leaves none in progress: refused to its Viewer, starting nothing, and allowed to its Member', async () => {
+    await finishProjectSprint(project.id, 'none')
+    await expectForbidden(call(await projectChat(viewer.id), 'start_sprint', { projectId: project.id }))
+    expect(await prisma.sprint.count({ where: { projectId: project.id, startedAt: { not: null }, finishedAt: null } })).toBe(0)
+    await expect(call(await projectChat(member.id), 'start_sprint', { projectId: project.id })).resolves.toMatchObject({ inProgress: { number: 2 } })
   })
 
   it("its Viewer reads none of it there, and its Member does", async () => {

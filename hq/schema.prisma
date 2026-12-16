@@ -1858,6 +1858,9 @@ model Sprint {
   startDate   DateTime  @db.Date
   /// Its last day.
   finishDate  DateTime  @db.Date
+  /// When someone started it. In progress = started and not finished; at most one of a project's is. Finishing one
+  /// starts none: until a person starts the next, no sprint is in progress.
+  startedAt   DateTime?
   finishedAt  DateTime?
   /// Set when it is finished: how many of its tasks were not done, and whether they moved on to the next sprint
   /// (else they were left in no sprint).

@@ -26,7 +26,7 @@ import {
   unarchiveTask, addTaskComment, runTask,
 } from '../actions'
 import { startAgentInProject, startAllAgents, stopAgentInProject } from '../agentLineOperations'
-import { finishProjectSprint, updateProjectSprint } from '../sprintOperations'
+import { finishProjectSprint, startProjectSprint, updateProjectSprint } from '../sprintOperations'
 import { saveBoardView } from '../boardViewOperations'
 import { updateTaskPlan } from '../planOperations'
 import { createMilestone, updateMilestone, deleteMilestone } from '../planning/milestoneOperations'
@@ -72,7 +72,12 @@ const cases: Case[] = [
   { name: 'saveBoardView', call: (c, x) => saveBoardView({ projectId: c.project.id, name: 'b', kind: 'STATE' }, x) },
   {
     name: 'finishProjectSprint',
-    call: async (c, x) => finishProjectSprint({ sprintId: (await prisma.sprint.findFirstOrThrow({ where: { projectId: c.project.id } })).id, unfinished: 'next' }, x),
+    call: (c, x) => finishProjectSprint({ projectId: c.project.id, unfinished: 'next' }, x),
+    prepare: (c) => prisma.sprint.create({ data: { projectId: c.project.id, number: 1, startDate: new Date('2026-10-01'), finishDate: new Date('2026-10-14'), startedAt: new Date('2026-10-01') } }),
+  },
+  {
+    name: 'startProjectSprint',
+    call: (c, x) => startProjectSprint({ projectId: c.project.id }, x),
     prepare: (c) => prisma.sprint.create({ data: { projectId: c.project.id, number: 1, startDate: new Date('2026-10-01'), finishDate: new Date('2026-10-14') } }),
   },
   {

@@ -1,7 +1,7 @@
 /**
  * The operations over a project's sprints (adr-0176, spec D8, D13, N1, N7): reading the series and a sprint's tasks,
- * starting the series, planning one ahead, its length, a sprint's name and goal, planning tasks in and out, and
- * finishing the current one. Anyone who may work in the project may change them (spec Q9); anyone who can see it may
+ * starting the series, planning one ahead, its length, a sprint's name and goal, planning tasks in and out, starting
+ * a planned one and finishing the one in progress. Anyone who may work in the project may change them (spec Q9); anyone who can see it may
  * read them.
  */
 import { HttpError } from 'wasp/server'
@@ -9,7 +9,7 @@ import { requireMayPlan, requireTasksReader } from './taskAccess'
 import { personActor } from './taskActivity'
 import type { BoardCard } from './boardCardService'
 import {
-  addNextSprint as addNext, finishProjectSprint as finishSprintRecord, planIntoSprint, setSprintLength as setLength, sprintOf,
+  addNextSprint as addNext, finishProjectSprint as finishSprintRecord, startProjectSprint as startSprintRecord, planIntoSprint, setSprintLength as setLength, sprintOf,
   startSprints as startSeries, takeOutOfSprint, unfinishedGoTo, updateProjectSprint as updateSprint, type SprintRow, type UnfinishedGoTo,
 } from './projectSprintService'
 import { readProjectSprints, readSprintTasks, type ProjectSprints } from './projectSprintView'
@@ -123,12 +123,24 @@ export const removeTasksFromSprint = async (args: { projectId: string; taskIds: 
   return { taskIds: await takeOutOfSprint(projectId, ids(args.taskIds, 'taskIds'), personActor(user.id)) }
 }
 
-/** Finishes the current sprint; `unfinished` ("next" or "none") is required while any of its tasks is not done. */
+/**
+ * Finishes the sprint in progress; `unfinished` ("next" or "none") is required while any of its tasks is not done.
+ * It names no sprint: a repeated finish finds none in progress and is refused. Nothing starts.
+ */
 export const finishProjectSprint = async (
-  args: { sprintId: string; unfinished?: UnfinishedGoTo },
+  args: { projectId: string; unfinished?: UnfinishedGoTo },
   context: Ctx,
 ): Promise<{ finished: SprintRow; next: SprintRow; movedTaskIds: string[]; unfinished: UnfinishedGoTo | null }> => {
   const user = userOf(context)
-  await requireMayPlan(await projectOfSprint(args.sprintId), user.id, 'Finishing this sprint', SPRINT_NOT_FOUND)
-  return finishSprintRecord(args.sprintId, unfinishedGoTo(args.unfinished), personActor(user.id))
+  const projectId = text(args.projectId, 'A project id')
+  await requireMayPlan(projectId, user.id, 'Finishing this sprint')
+  return finishSprintRecord(projectId, unfinishedGoTo(args.unfinished), personActor(user.id))
+}
+
+/** Starts a planned sprint, the next by default, while none is in progress. */
+export const startProjectSprint = async (args: { projectId: string; sprintId?: string | null }, context: Ctx): Promise<SprintRow> => {
+  const user = userOf(context)
+  const projectId = text(args.projectId, 'A project id')
+  await requireMayPlan(projectId, user.id, 'Starting a sprint')
+  return startSprintRecord(projectId, optionalText(args.sprintId, 'A sprint id'))
 }

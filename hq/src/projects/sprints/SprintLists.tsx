@@ -1,6 +1,6 @@
 import { Link } from 'react-router'
 import { ChevronRight } from 'lucide-react'
-import { Modal, FOCUS_RING, FOCUS_RING_INSET } from '@agenthix/ui/primitives'
+import { Button, Modal, FOCUS_RING, FOCUS_RING_INSET } from '@agenthix/ui/primitives'
 import type { SprintSummary } from '../projectSprintView'
 import { planSprintPath, sprintBoardPath } from './sprintPaths'
 import { pastLine, plannedText, sprintSpanText } from './sprintWords'
@@ -10,13 +10,15 @@ const ROW = 'grid min-h-11 grid-cols-[120px_180px_minmax(0,1fr)_auto] items-cent
 
 /**
  * The upcoming sprints (the design's key 4): each with its dates and how many tasks are planned in it, and Plan it, or See it for someone who only looks.
- * While fewer than the most are planned ahead, one more can be added.
+ * While none is in progress, the next one has Start sprint. While fewer than the most are planned ahead, one more can be added.
  */
-export function UpcomingSprints({ sprints, projectKey, mayPlan, addAhead }: {
+export function UpcomingSprints({ sprints, projectKey, mayPlan, onStartNext, addAhead }: {
   sprints: SprintSummary[]
   projectKey: string
   /** Plans it there; someone who only looks sees what is in it. */
   mayPlan: boolean
+  /** Starts the next one; absent while one is in progress, or the person may not. */
+  onStartNext?: () => void
   /** Adds the next sprint ahead; absent when no more can be, or the person may not. */
   addAhead?: { label: string; onAdd: () => void }
 }) {
@@ -35,7 +37,10 @@ export function UpcomingSprints({ sprints, projectKey, mayPlan, addAhead }: {
               <b className="block truncate text-small font-medium text-text-primary">{s.title}</b>
               <span className="block text-micro text-text-muted">{when} · {plannedText(s.counts.total).toLowerCase()}</span>
             </span>
-            <Link to={planSprintPath(projectKey, s.id)} className={LINK} aria-label={`${mayPlan ? 'Plan' : 'See'} ${s.title}`}>{mayPlan ? 'Plan it' : 'See it'}<ChevronRight size={14} aria-hidden /></Link>
+            <span className="flex items-center gap-3">
+              {i === 0 && onStartNext && <Button variant="secondary" size="sm" onClick={onStartNext} aria-label={`Start ${s.title}`}>Start sprint</Button>}
+              <Link to={planSprintPath(projectKey, s.id)} className={LINK} aria-label={`${mayPlan ? 'Plan' : 'See'} ${s.title}`}>{mayPlan ? 'Plan it' : 'See it'}<ChevronRight size={14} aria-hidden /></Link>
+            </span>
           </div>
         )
       })}

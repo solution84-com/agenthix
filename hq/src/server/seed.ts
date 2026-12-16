@@ -132,8 +132,8 @@ export async function seed() {
     },
   })
 
-  // Project 1's first sprint (its one series, adr-0176), two weeks long.
-  const sprint1 = await prisma.sprint.create({ data: { projectId: project1.id, number: 1, ...spanFrom(new Date(), 14) } })
+  // Project 1's first sprint (its one series, adr-0176), two weeks long and in progress.
+  const sprint1 = await prisma.sprint.create({ data: { projectId: project1.id, number: 1, ...spanFrom(new Date(), 14), startedAt: new Date() } })
 
   // Each task on its project's Task type, in that type's column for its state, ranked in the order made.
   const placeOn = async (projectId: string) => {

@@ -68,6 +68,7 @@ export const SYSTEM_MCP_TOOLS = {
     CREATE_BOARD: 'create_board',
     RENAME_SPRINT: 'rename_sprint',
     FINISH_SPRINT: 'finish_sprint',
+    START_SPRINT: 'start_sprint',
   },
 
   /** Milestones, which tasks of any project may be due for, and the roadmap over them. */
@@ -279,6 +280,7 @@ export const ADMINISTRATIVE_MCP_TOOLS: string[] = [
   SYSTEM_MCP_TOOLS.PROJECT.CREATE_PROJECT,
   SYSTEM_MCP_TOOLS.BOARD.CREATE_BOARD,
   SYSTEM_MCP_TOOLS.BOARD.FINISH_SPRINT,
+  SYSTEM_MCP_TOOLS.BOARD.START_SPRINT,
   SYSTEM_MCP_TOOLS.MILESTONE.DELETE_MILESTONE,
   SYSTEM_MCP_TOOLS.TASK.ARCHIVE_TASK,
   SYSTEM_MCP_TOOLS.TASK.DELETE_TASK,

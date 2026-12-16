@@ -220,7 +220,7 @@ Through platform tools declared once in `core/src/tasks/agentTools.ts` and serve
 - `change_tasks` does the same change to up to 100 tasks of one project at once.
 - `create_task`, `run_task`, `set_task_schedule`, `create_routine` and `update_routine`, described in
   [automation.md](./automation.md) and [routines.md](./routines.md).
-- `list_tasks`, `list_boards`, `get_board`, `open_board`, `create_board`, `finish_sprint` and `rename_sprint`
+- `list_tasks`, `list_boards`, `get_board`, `open_board`, `create_board`, `finish_sprint`, `start_sprint` and `rename_sprint`
   ([board.md](./board.md#what-agents-can-do)).
 - `get_roadmap`, `list_milestones`, `create_milestone`, `update_milestone`, `delete_milestone` for the roadmap and a
   project's milestones ([planning.md](./planning.md#what-agents-can-do)).

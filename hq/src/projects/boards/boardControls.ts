@@ -57,7 +57,7 @@ export function filterControls(view: ViewSpec, choices: BoardChoices | undefined
   const sprints = choices?.sprints
   const sprintNow = sprintValue(view.filter.sprint)
   const setSprint = (sprint: BoardFilter['sprint']) => choose(withFilter(view, f => { if (sprint) f.sprint = sprint; else delete f.sprint }))
-  const noSprints = !sprints?.current && (sprints?.upcoming.length ?? 0) === 0
+  const noSprints = !sprints?.current && (sprints?.upcoming.length ?? 0) === 0 && (sprints?.past.length ?? 0) === 0
   const sprint: BoardFilterControl = {
     id: 'sprint', label: 'Sprint', value: texts.sprint,
     onClear: () => setSprint(undefined),
@@ -65,7 +65,7 @@ export function filterControls(view: ViewSpec, choices: BoardChoices | undefined
       { key: 'any', label: 'Any sprint', checked: sprintNow === 'any', onSelect: () => setSprint(undefined) },
       {
         key: 'current', label: 'Current sprint', checked: sprintNow === 'current',
-        hint: sprints?.current ? `${sprints.current.name} · follows to the next one` : 'This project has no sprints yet',
+        hint: sprints?.current ? `${sprints.current.name} · follows to the next one` : noSprints ? 'This project has no sprints yet' : 'No sprint is in progress: it shows none until one starts',
         disabledReason: noSprints ? 'This project has no sprints yet: start them on Sprints' : undefined,
         onSelect: () => setSprint({ current: true }),
       },

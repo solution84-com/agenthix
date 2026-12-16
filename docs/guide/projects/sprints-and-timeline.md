@@ -15,18 +15,21 @@ sprint moves it to **To do**. Planners, Members and Admins plan sprints; a Viewe
 Open **Sprints** in a project. Until you start them it says **No sprints yet**.
 
 1. Select **Start sprints**.
-2. Choose how long **Each sprint lasts** and when **The first begins**, and confirm.
+2. Choose how long **Each sprint lasts** and when **The first begins**, and confirm. Sprint 1 is now in progress.
 
 The page then shows, from the top:
 
-- **The current sprint**, with its dates, how many days are left, how its tasks spread across the task states, and
+- **The sprint in progress**, with its dates, how many days are left, how its tasks spread across the task states, and
   anything **At work now**. Its **Goal** can be edited (**Edit the goal**).
-- **Upcoming** sprints, each saying how many tasks are planned in it, or **Nothing planned yet**. The next two can be
+- **Upcoming** sprints, each saying how many tasks are planned in it, or **Nothing planned yet**. Up to two can be
   planned ahead.
 - **Past sprints**, each in one line such as "9 done · 2 moved to Sprint 5".
 
 A sprint's menu has **Rename…**, which keeps its number, and **Sprint length…**, which changes the length of the sprints
-after the current one. The current sprint keeps its dates.
+still to come. The sprint in progress keeps its dates.
+
+One sprint at most is in progress at a time. Between finishing one and starting the next, none is: the page says
+**No sprint is in progress**, and a board filtered to the current sprint shows no tasks until one starts.
 
 ### Plan a sprint
 
@@ -42,14 +45,22 @@ menu on a board, or by filtering a board to a sprint.
 
 ### Finish a sprint
 
-A sprint is finished only when someone finishes it. If its date passes, it stays the current sprint and shows as
-overdue.
+A sprint is finished only when someone finishes it. If its date passes, it stays in progress and shows as overdue.
 
 1. Select **Finish sprint…**.
 2. The dialog says how many tasks are done, which stay recorded in the sprint, and asks where the tasks not done go:
    **the next sprint**, or **No sprint**, to plan them again. Nothing is chosen for you. Their status stays
    as it is.
-3. Select **Finish sprint**. The next sprint becomes the current one.
+3. Select **Finish sprint**. The sprint is finished and no sprint is in progress. If none was planned, the next one is
+   planned now, but it does not start.
+
+If someone else finished the sprint first, you are told **No sprint is in progress**, and nothing is changed.
+
+### Start the next sprint
+
+Starting a sprint is its own step, so you can finish planning it first. Select **Start sprint** on the next sprint in
+**Upcoming**. It keeps the dates it was planned with. Only one sprint can be in progress: while one is, there is no
+**Start sprint**.
 
 ## The timeline
 

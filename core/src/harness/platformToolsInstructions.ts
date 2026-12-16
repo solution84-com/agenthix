@@ -14,7 +14,7 @@ export const TASK_MODEL_CONCEPTS = [
   '- A routine (create_routine, update_routine) is a schedule, an agent and instructions: each time it fires, one run of that agent. It runs on behalf of whoever last changed it.',
   '- A task\'s plan (planStart, planFinish) is when its work is meant to happen; setting it starts nothing. A milestone is a goal, with a date if it has one, that any task may be due for; a task with none of its own takes its parent\'s.',
   '- A task may have one `parent`: any other task, of any type, in any project. It is then that task\'s subtask. A task with subtasks is an ordinary task: it can run, be scheduled and be in a sprint, and it is done only when someone says so, never because its subtasks are. A type is a label, and sets no rule.',
-  '- A sprint is a time box of the project: a task is in at most one. A task in Backlog planned into a sprint moves to To do. finish_sprint needs you to say where the tasks not done go.',
+  '- A sprint is a time box of the project: a task is in at most one. A task in Backlog planned into a sprint moves to To do. finish_sprint needs you to say where the tasks not done go, and starts no sprint: start_sprint starts the next.',
 ]
 
 export const PLATFORM_TOOLS_INSTRUCTIONS = [
