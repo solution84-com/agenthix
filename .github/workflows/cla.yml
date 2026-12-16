@@ -8,6 +8,11 @@ name: CLA
 # It runs on `pull_request_target` so a pull request from a fork can be commented on, which is safe only because no code
 # from the pull request is ever checked out or run: the job checks out the default branch, for the script and CLA.md,
 # and reads the pull request through the API.
+#
+# GitHub blocks pull_request_target in a public repository by default (since 2 December 2026). This repository has an
+# Actions policy (Settings → Actions → Policies, "The CLA check may run on pull_request_target") that allows it, and
+# issue_comment, for this workflow file alone. Never check out or run the pull request's code here: the policy is what
+# lets this workflow run with write access on a fork's pull request.
 on:
   pull_request_target:
     types: [opened, reopened, synchronize]
