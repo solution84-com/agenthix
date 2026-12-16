@@ -156,4 +156,19 @@ describe('the Columns menu and the Parent filter @SC-2460', () => {
     expect(what(withParentChoice(choices, far))).toBe('every type, by task state · Parent: Pay in three')
     expect(what(withParentChoice(choices, null))).toBe('every type, by task state · Parent: A task you can’t open')
   })
+
+  it('offers Current sprint while none is in progress, saying it shows none until one starts; with no sprints at all it is greyed', () => {
+    const between = { ...choices, sprints: { current: null, upcoming: [{ id: 's5', name: 'Sprint 5' }], past: [{ id: 's4', name: 'Sprint 4' }] } }
+    const current = (c: BoardChoices) => filterControls(BUILT_IN_SPECS.state, c, () => {}, () => null).find(f => f.id === 'sprint')!.choices!.find(c => c.key === 'current')!
+    expect(current(between)).toMatchObject({ hint: 'No sprint is in progress: it shows none until one starts', disabledReason: undefined })
+    const none = { ...choices, sprints: { current: null, upcoming: [], past: [] } }
+    expect(current(none)).toMatchObject({ disabledReason: 'This project has no sprints yet: start them on Sprints' })
+  })
+
+  it('says a board of the current sprint shows none while no sprint is in progress', () => {
+    const spec = { ...BUILT_IN_SPECS.state, filter: { sprint: { current: true as const } } }
+    const between = { ...choices, sprints: { current: null, upcoming: [{ id: 's5', name: 'Sprint 5' }], past: [], noneInProgress: true } }
+    expect(countsLine(spec, between, { total: 3, shown: 0 }, true)).toContain('Sprint: current, none in progress')
+    expect(countsLine(spec, choices, { total: 3, shown: 2 }, true)).toContain('Sprint: current ·')
+  })
 })

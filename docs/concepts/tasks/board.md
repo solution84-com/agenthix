@@ -67,17 +67,25 @@ A **sprint** belongs to the **project**, not to a board: a numbered time box in 
 for every type. A task is in at most one sprint, and a sprint board is any board filtered to the current sprint. A sprint
 can be renamed; its number stays, shown beside the name ("Sprint 12 · Pricing push").
 
-- The **current sprint** is the lowest-numbered one not finished. Up to two more can be planned ahead. A sprint is
-  finished only explicitly: it stays current, shown as overdue, after its date.
+- The **current sprint** is the one **in progress**: started and not finished (`startedAt` set, `finishedAt` not). At
+  most one is, and between a finish and the next start none is. The others not finished are **planned**, the next being
+  the lowest-numbered; up to two can be planned ahead. A sprint is finished only explicitly: it stays in progress,
+  shown as overdue, after its date.
+- **Start sprint** (`startProjectSprint`) starts a planned sprint, the next by default, and only while none is in
+  progress; its dates stay as planned. Starting the series starts Sprint 1. Two starts at once start one.
 - **Adding a Backlog task to a sprint commits to it**: the task moves to To do, on its type's default status there. Any
   other state is kept. Taking a task out of a sprint keeps its state. A task of any type may be in a sprint.
-- **Finish sprint** (`finishProjectSprint` in `hq/src/projects/projectSprintService.ts`) keeps the sprint's done tasks
-  recorded in it, makes the next sprint current (making one if none is planned), and sends its unfinished tasks where
+- **Finish sprint** (`finishProjectSprint` in `hq/src/projects/projectSprintService.ts`) finishes the sprint in progress
+  and starts none. It keeps the sprint's done tasks recorded in it, plans the next sprint if none is planned (not
+  started), and sends its unfinished tasks where
   whoever finishes it says: `next` (the next sprint) or `none` (no sprint). **The destination is required, with no
   default**, in hq's action and in the agents' `finish_sprint` alike; with nothing unfinished, none is asked. Their state
-  and status stay either way. Two finishes at once finish it once.
+  and status stay either way. A finish names no sprint: with none in progress it is refused ("No sprint is in
+  progress. Nothing was changed."), so a repeated finish changes nothing, and two at once finish it once.
 - A sprint's last day is its `finishDate`, and the next sprint starts the day after. The series' length is its newest
-  sprint's; changing it re-lays the sprints planned ahead and leaves the current one alone.
+  sprint's; changing it re-lays the sprints planned ahead and leaves the one in progress alone.
+- While none is in progress, a filter to the current sprint keeps no task, and `list_tasks` with `sprintId: "current"`
+  lists none.
 - A sprint's counts include archived tasks, so a past sprint's record does not shrink when finished tasks are archived.
   Past sprints stay readable, each with the tasks it holds.
 
@@ -107,7 +115,7 @@ ring, no run and no count of what needs a person.
 
 Agents use `list_boards` (boards, types with their columns, fields with their options, and sprints, each with its id),
 `get_board`, `open_board` (shows a board to the person as a card in a conversation), `create_board`, `finish_sprint`,
-`rename_sprint`, and `update_task` or `change_tasks` with a type, status, state, sprint, parent, agent, field values or a
+`start_sprint`, `rename_sprint`, and `update_task` or `change_tasks` with a type, status, state, sprint, parent, agent, field values or a
 place in the order (`core/src/tasks/agentTools.ts`, `hq/src/server/controlplane/boardOps.ts`, `taskWriteOps.ts`). A type's
 statuses, each with its state, are put into the context of a task run, so the agent knows the steps its task goes through.
 Moving a card is changing the task, and starts nothing.

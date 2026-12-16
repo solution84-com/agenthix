@@ -8,8 +8,9 @@ type SprintedTask = { id: string; projectId: string; sprintId?: string | null; t
 
 export const FINISHED_SPRINT_KEEPS = 'Its sprint is finished, and keeps its record as it was.'
 export const NO_SPRINTS_YET = 'This project has no sprints yet: start them on Sprints.'
+export const NOTHING_TO_PLAN_INTO = 'No sprint is in progress or planned: plan the next one on Sprints.'
 
-/** The sprints a task can be planned into: the current one and those planned ahead, never a finished one (N7). */
+/** The sprints a task can be planned into: the one in progress and those planned ahead, never a finished one (N7). */
 export function sprintChoices(series: ProjectSprints | undefined): SprintSummary[] {
   return series ? [...(series.current ? [series.current] : []), ...series.upcoming] : []
 }
@@ -23,7 +24,7 @@ function useSprints(projectId: string | undefined) {
 export function sprintFixedWhy(task: SprintedTask, series: ProjectSprints | undefined, whyNot?: string): string | null {
   if (whyNot) return whyNot
   if (task.sprintId && series?.past.some(s => s.id === task.sprintId)) return FINISHED_SPRINT_KEEPS
-  if (series && !series.current) return NO_SPRINTS_YET
+  if (series && sprintChoices(series).length === 0) return series.past.length === 0 ? NO_SPRINTS_YET : NOTHING_TO_PLAN_INTO
   return null
 }
 

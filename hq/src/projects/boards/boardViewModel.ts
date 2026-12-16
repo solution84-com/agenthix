@@ -111,7 +111,7 @@ export function columnsLabel(spec: ViewSpec, choices: BoardChoices | undefined):
 /** What a filter is put in words from: a project's choices, or only what its boards' filters name. */
 export type FilterNames = {
   parents: BoardChoice[]; agents: BoardChoice[]; types: BoardChoice[]
-  sprints: { current: BoardChoice | null; upcoming: BoardChoice[]; past: BoardChoice[] }
+  sprints: { current: BoardChoice | null; upcoming: BoardChoice[]; past: BoardChoice[]; noneInProgress?: boolean }
 }
 
 /** A sprint's name as its filter says it: "Current sprint", "Sprint 5", "Not in a sprint". */
@@ -145,7 +145,9 @@ export function withParentChoice(choices: BoardChoices | undefined, parent: { id
 /** "Sprint: current · Parent: Launch pages": the filter in the order the toolbar draws it. */
 export function filterWords(filter: BoardFilter, choices: FilterNames | undefined): string[] {
   const t = filterTexts(filter, choices)
-  const sprint = filter.sprint && 'current' in filter.sprint ? 'current' : filter.sprint && 'none' in filter.sprint ? 'none' : t.sprint
+  // While no sprint is in progress, a board of the current one shows none, and says why.
+  const current = choices?.sprints.noneInProgress ? 'current, none in progress' : 'current'
+  const sprint = filter.sprint && 'current' in filter.sprint ? current : filter.sprint && 'none' in filter.sprint ? 'none' : t.sprint
   return [
     sprint && `Sprint: ${sprint}`, t.parent && `Parent: ${t.parent}`, t.agent && `Agent: ${t.agent}`, t.type && `Type: ${t.type}`,
   ].filter((w): w is string => !!w)

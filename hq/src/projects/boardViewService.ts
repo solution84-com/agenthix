@@ -53,9 +53,9 @@ export async function filterParents(filters: readonly BoardFilter[], readerId: s
 export const BOARD_NOT_FOUND = 'Board not found'
 const ARCHIVED_FIELD_BOARD = 'That field is archived: bring it back to see its board. Nothing was changed.'
 
-/** The project's current sprint: the lowest-numbered not finished (N7). */
+/** The project's sprint in progress: started and not finished (N7). Null while none is, which a filter to it keeps nothing of. */
 export async function currentSprintId(projectId: string): Promise<string | null> {
-  const s = await prisma.sprint.findFirst({ where: { projectId, finishedAt: null }, orderBy: { number: 'asc' }, select: { id: true } })
+  const s = await prisma.sprint.findFirst({ where: { projectId, startedAt: { not: null }, finishedAt: null }, orderBy: { number: 'asc' }, select: { id: true } })
   return s?.id ?? null
 }
 

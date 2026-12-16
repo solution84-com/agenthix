@@ -18,7 +18,7 @@ import type { ToolArea } from '../harness/toolAreas.js'
 export const TASK_TOOL_NAMES = [
   'list_tasks', 'create_task', 'update_task', 'change_tasks', 'run_task',
   'list_boards', 'get_board', 'open_board', 'create_board',
-  'finish_sprint', 'rename_sprint',
+  'finish_sprint', 'start_sprint', 'rename_sprint',
   'create_routine', 'update_routine',
 ] as const
 export type TaskToolName = (typeof TASK_TOOL_NAMES)[number]
@@ -120,7 +120,7 @@ export const TASK_TOOL_DECLARATIONS: TaskToolDeclaration[] = [
       typeId: opt({ type: 'string', description: 'Only this type\'s tasks, by id' }),
       state: opt({ ...STATE_ARG, description: 'Only tasks in this task state' }),
       executionState: opt({ type: 'string', values: EXECUTION_STATES, description: 'Only tasks whose run is in this state' }),
-      sprintId: opt({ type: 'string', description: 'Only this sprint\'s tasks, by id, or "current"' }),
+      sprintId: opt({ type: 'string', description: 'Only this sprint\'s tasks, by id, or "current": the one in progress (none while no sprint is)' }),
       parent: opt({ type: 'string', description: 'Only this task\'s subtasks, one level down, by its key or id' }),
       assignedAgentId: opt({ type: 'string', description: 'Only this agent\'s tasks, by id' }),
       optionId: opt({ type: 'string', description: 'Only tasks with this custom field option, by id' }),
@@ -194,7 +194,8 @@ export const TASK_TOOL_DECLARATIONS: TaskToolDeclaration[] = [
     area: 'planning',
     description:
       'List a project\'s boards (STATE and EXECUTION, built in, and its saved ones) with the tasks in each column, ' +
-      'and the ids of its task types and their statuses (`columns`), its custom fields and their options, and its sprints.',
+      'and the ids of its task types and their statuses (`columns`), its custom fields and their options, and its sprints: ' +
+      'the one in progress (`current`, null while none is) and the planned ones (`upcoming`, the next first).',
     args: { projectId: PROJECT_ARG },
   },
   {
@@ -224,7 +225,7 @@ export const TASK_TOOL_DECLARATIONS: TaskToolDeclaration[] = [
       kind: { type: 'string', values: BOARD_KINDS, description: 'What it is arranged by' },
       typeId: opt({ type: 'string', description: 'For TYPE: the type, by id' }),
       fieldId: opt({ type: 'string', description: 'For FIELD: the custom field, by id' }),
-      sprintId: opt({ type: 'string', description: 'Filter: only this sprint\'s tasks, by id, or "current"' }),
+      sprintId: opt({ type: 'string', description: 'Filter: only this sprint\'s tasks, by id, or "current": the one in progress, which follows to the next once started' }),
       parent: opt({ type: 'string', description: 'Filter: only this task\'s subtasks, by its key or id' }),
       agentId: opt({ type: 'string', description: 'Filter: only this agent\'s tasks, by id' }),
     },
@@ -233,12 +234,23 @@ export const TASK_TOOL_DECLARATIONS: TaskToolDeclaration[] = [
     name: 'finish_sprint',
     area: 'planning',
     description:
-      'Finish the project\'s current sprint; the next one becomes current. If any of its tasks is not done, say ' +
-      'where those go ("next" or "none"), asking the person if they have not said; their task state stays. Refused ' +
-      'when the project has no sprints.',
+      'Finish the project\'s sprint in progress. It starts none: until start_sprint, no sprint is in progress. If any ' +
+      'of its tasks is not done, say where those go ("next" or "none"), asking the person if they have not said; ' +
+      'their task state stays. Refused when the project has no sprints, or none is in progress.',
     args: {
       projectId: PROJECT_ARG,
       unfinished: opt({ type: 'string', values: ['next', 'none'], description: 'Where the tasks not done go: the next sprint, or none' }),
+    },
+  },
+  {
+    name: 'start_sprint',
+    area: 'planning',
+    description:
+      'Start a planned sprint of the project, the next one unless you name another. Only one is in progress at a ' +
+      'time: refused while one is, and when none is planned.',
+    args: {
+      projectId: PROJECT_ARG,
+      sprintId: opt({ type: 'string', description: 'A planned sprint, by id (list_boards lists them). Omit it for the next one' }),
     },
   },
   {

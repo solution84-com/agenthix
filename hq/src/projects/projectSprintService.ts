@@ -1,12 +1,15 @@
 /**
- * A project's sprints (adr-0176, spec D8, D13, N1, N7): one series per project, one length for every type. The
- * current sprint is the lowest-numbered not finished; up to two more may be planned ahead. Adding a Backlog task to a
- * sprint commits to it: it moves to To do, on its type's default To do column (N1). A sprint is finished only
- * explicitly, and stays current, overdue, after its last day; its unfinished tasks move on to the next sprint or are
- * left in none, their state and column as they were. A sprint board is any board filtered to a sprint.
+ * A project's sprints (adr-0176, spec D8, D13, N1, N7): one series per project, one length for every type. A sprint
+ * is in progress (current) from when someone starts it until someone finishes it, and at most one is; up to two may
+ * be planned ahead. Adding a Backlog task to a sprint commits to it: it moves to To do, on its type's default To do
+ * column (N1). A sprint is finished only explicitly, and stays current, overdue, after its last day; its unfinished
+ * tasks move on to the next planned sprint (made if there is none) or are left in none, their state and column as
+ * they were. Finishing starts nothing: the next sprint starts only when someone starts it. A sprint board is any
+ * board filtered to a sprint.
  *
  * Every change to the series takes the project's sprint lock, so a task is never planned into a sprint being
- * finished, and two finishes at once finish it once. No auth, no HTTP: sprintOperations.ts checks who may.
+ * finished, and two finishes (or starts) at once finish (or start) one. A finish names no sprint: it finishes the one
+ * in progress, so a repeated finish finds none and is refused. No auth, no HTTP: sprintOperations.ts checks who may.
  */
 import { HttpError, prisma } from 'wasp/server'
 import type { Prisma } from '@prisma/client'
@@ -17,14 +20,14 @@ import { recordTaskActivity, type TaskActor } from './taskActivity'
 import { moveTask } from './taskColumnService'
 import type { OrderPlace } from './taskPlace'
 import {
-  currentOf, nextSpan, relaidUpcoming, SPRINT_GOAL_MAX_LENGTH, SPRINT_NAME_MAX_LENGTH, seriesDays, seriesParts, sortedSeries,
+  nextSpan, sprintTitle, relaidUpcoming, SPRINT_GOAL_MAX_LENGTH, SPRINT_NAME_MAX_LENGTH, seriesDays, seriesParts, sortedSeries,
   spanFrom, sprintDaysProblem, UPCOMING_SPRINTS_MAX,
 } from './sprintSeries'
 
 type Tx = Prisma.TransactionClient
 
 export const SPRINT_SELECT = {
-  id: true, projectId: true, number: true, name: true, goal: true, startDate: true, finishDate: true, finishedAt: true,
+  id: true, projectId: true, number: true, name: true, goal: true, startDate: true, finishDate: true, startedAt: true, finishedAt: true,
   unfinishedCount: true, unfinishedMovedOn: true,
 } satisfies Prisma.SprintSelect
 
@@ -33,7 +36,10 @@ export type SprintRow = Prisma.SprintGetPayload<{ select: typeof SPRINT_SELECT }
 export const SPRINT_FINISHED = 'That sprint is finished: its record is kept as it was. Nothing was changed.'
 export const SPRINTS_ALREADY_STARTED = 'This project has sprints already: plan the next one instead. Nothing was changed.'
 export const NO_SPRINTS = 'This project has no sprints yet: start them first. Nothing was changed.'
-export const ONLY_CURRENT_FINISHES = 'Only the current sprint can be finished; finish the ones before it first. Nothing was changed.'
+export const NONE_IN_PROGRESS = 'No sprint is in progress. Nothing was changed.'
+export const SPRINT_IN_PROGRESS = (title: string) => `${title} is in progress: finish it before starting another. Nothing was changed.`
+export const NONE_PLANNED = 'No sprint is planned: plan the next one first. Nothing was changed.'
+export const SPRINT_STARTED = 'That sprint has started already. Nothing was changed.'
 export const SAY_WHERE_UNFINISHED = 'Say where the tasks not done go: "next" (the next sprint) or "none" (no sprint). Nothing was changed.'
 
 export const SPRINT_NOT_FOUND = 'Sprint not found'
@@ -60,7 +66,7 @@ function optionalText(raw: unknown, max: number, what: string): string | null {
   return text === '' ? null : text
 }
 
-/** Starts the project's series: Sprint 1, from `startDate`, `days` long. */
+/** Starts the project's series: Sprint 1, from `startDate`, `days` long, in progress. */
 export async function startSprints(projectId: string, params: { startDate: Date; days: number }): Promise<SprintRow> {
   const problem = sprintDaysProblem(params.days)
   if (problem) throw new HttpError(400, problem)
@@ -68,7 +74,7 @@ export async function startSprints(projectId: string, params: { startDate: Date;
   const created = await prisma.$transaction(async (tx) => {
     await lockSeries(tx, projectId)
     if ((await seriesOf(tx, projectId)).length > 0) throw new HttpError(409, SPRINTS_ALREADY_STARTED)
-    return tx.sprint.create({ data: { projectId, number: 1, ...spanFrom(params.startDate, params.days) }, select: SPRINT_SELECT })
+    return tx.sprint.create({ data: { projectId, number: 1, ...spanFrom(params.startDate, params.days), startedAt: new Date() }, select: SPRINT_SELECT })
   })
   triggerSnapshotPush()
   return created
@@ -82,14 +88,14 @@ async function createNext(tx: Tx, projectId: string, series: SprintRow[]): Promi
   })
 }
 
-/** Plans the next sprint in the series ahead: at most two after the current one. */
+/** Plans the next sprint in the series ahead: at most two are planned at a time. */
 export async function addNextSprint(projectId: string): Promise<SprintRow> {
   const created = await prisma.$transaction(async (tx) => {
     await lockSeries(tx, projectId)
     const series = await seriesOf(tx, projectId)
     if (series.length === 0) throw new HttpError(409, NO_SPRINTS)
     if (seriesParts(series).upcoming.length >= UPCOMING_SPRINTS_MAX) {
-      throw new HttpError(409, `Up to ${UPCOMING_SPRINTS_MAX} sprints after the current one can be planned ahead. Nothing was changed.`)
+      throw new HttpError(409, `Up to ${UPCOMING_SPRINTS_MAX} sprints can be planned ahead. Nothing was changed.`)
     }
     return createNext(tx, projectId, series)
   })
@@ -97,21 +103,26 @@ export async function addNextSprint(projectId: string): Promise<SprintRow> {
   return created
 }
 
-/** The series' new length: the current sprint keeps its dates, as it is under way; the upcoming ones follow it. */
+/**
+ * The series' new length: the sprint in progress keeps its dates, as it is under way; the planned ones follow it, or,
+ * with none in progress, the last finished.
+ */
 export async function setSprintLength(projectId: string, days: number): Promise<SprintRow[]> {
   const problem = sprintDaysProblem(days)
   if (problem) throw new HttpError(400, problem)
   return prisma.$transaction(async (tx) => {
     await lockSeries(tx, projectId)
     const series = await seriesOf(tx, projectId)
-    const { current, upcoming } = seriesParts(series)
-    if (!current) throw new HttpError(409, NO_SPRINTS)
+    const { current, upcoming, past } = seriesParts(series)
+    const after = current ?? past[0]
+    if (!after) throw new HttpError(409, NO_SPRINTS)
     if (upcoming.length === 0) {
       // The series' length is its newest sprint's: with none ahead, the next is planned at the new length.
-      const next = await tx.sprint.create({ data: { projectId, number: current.number + 1, ...nextSpan(current, days) }, select: SPRINT_SELECT })
+      const newest = sortedSeries(series).at(-1)!
+      const next = await tx.sprint.create({ data: { projectId, number: newest.number + 1, ...nextSpan(after, days) }, select: SPRINT_SELECT })
       return [...series, next]
     }
-    for (const s of relaidUpcoming(current, upcoming, days)) {
+    for (const s of relaidUpcoming(after, upcoming, days)) {
       await tx.sprint.update({ where: { id: s.id }, data: { startDate: s.startDate, finishDate: s.finishDate } })
     }
     return seriesOf(tx, projectId)
@@ -189,6 +200,28 @@ export async function takeOutOfSprint(projectId: string, taskIds: string[], acto
   return taken
 }
 
+/**
+ * Starts a planned sprint, by default the next one (the lowest-numbered planned), only while none is in progress. Its
+ * dates stay as planned.
+ */
+export async function startProjectSprint(projectId: string, sprintId?: string, now = new Date()): Promise<SprintRow> {
+  const started = await prisma.$transaction(async (tx) => {
+    await lockSeries(tx, projectId)
+    const series = await seriesOf(tx, projectId)
+    if (series.length === 0) throw new HttpError(409, NO_SPRINTS)
+    const { current, upcoming } = seriesParts(series)
+    const chosen = sprintId === undefined ? upcoming[0] : series.find(s => s.id === sprintId)
+    if (sprintId !== undefined && !chosen) throw new HttpError(404, SPRINT_NOT_FOUND)
+    if (chosen?.finishedAt) throw new HttpError(409, SPRINT_FINISHED)
+    if (current) throw new HttpError(409, SPRINT_IN_PROGRESS(sprintTitle(current)))
+    if (!chosen) throw new HttpError(409, NONE_PLANNED)
+    if (chosen.startedAt) throw new HttpError(409, SPRINT_STARTED)
+    return tx.sprint.update({ where: { id: chosen.id }, data: { startedAt: now }, select: SPRINT_SELECT })
+  })
+  triggerSnapshotPush()
+  return started
+}
+
 export type UnfinishedGoTo = 'next' | 'none'
 
 export function unfinishedGoTo(raw: unknown): UnfinishedGoTo | undefined {
@@ -198,27 +231,26 @@ export function unfinishedGoTo(raw: unknown): UnfinishedGoTo | undefined {
 }
 
 /**
- * Finishes the current sprint. Its done tasks stay recorded in it; the rest move on to the next sprint or are left
- * in no sprint, as `unfinished` says. With nothing unfinished, it finishes at once. The series goes on: the next
- * sprint, planned or made now, becomes current.
+ * Finishes the project's sprint in progress. Its done tasks stay recorded in it; the rest move on to the next planned
+ * sprint or are left in no sprint, as `unfinished` says. With nothing unfinished, it finishes at once. The series goes
+ * on: the next sprint is planned now if none is, but nothing starts: until someone starts the next, no sprint is in progress, so a repeated finish
+ * finds none and is refused.
  */
-export async function finishProjectSprint(sprintId: string, unfinished: UnfinishedGoTo | undefined, actor: TaskActor = null, now = new Date()) {
-  const sprint = await sprintOf(sprintId)
+export async function finishProjectSprint(projectId: string, unfinished: UnfinishedGoTo | undefined, actor: TaskActor = null, now = new Date()) {
   const result = await prisma.$transaction(async (tx) => {
-    await lockSeries(tx, sprint.projectId)
-    const series = await seriesOf(tx, sprint.projectId)
-    const current = currentOf(series)
-    const self = series.find(s => s.id === sprintId)!
-    if (self.finishedAt) throw new HttpError(409, SPRINT_FINISHED)
-    if (current?.id !== sprintId) throw new HttpError(409, ONLY_CURRENT_FINISHES)
-    const open = await tx.task.findMany({ where: { sprintId, state: { not: 'DONE' } }, select: { id: true } })
+    await lockSeries(tx, projectId)
+    const series = await seriesOf(tx, projectId)
+    if (series.length === 0) throw new HttpError(409, NO_SPRINTS)
+    const { current, upcoming } = seriesParts(series)
+    if (!current) throw new HttpError(409, NONE_IN_PROGRESS)
+    const open = await tx.task.findMany({ where: { sprintId: current.id, state: { not: 'DONE' } }, select: { id: true } })
     if (open.length > 0 && !unfinished) throw new HttpError(400, SAY_WHERE_UNFINISHED)
-    const next = seriesParts(series).upcoming[0] ?? await createNext(tx, sprint.projectId, series)
     const movedOn = open.length > 0 && unfinished === 'next'
+    const next = upcoming[0] ?? await createNext(tx, projectId, series)
     const ids = open.map(t => t.id)
     await tx.task.updateMany({ where: { id: { in: ids } }, data: { sprintId: movedOn ? next.id : null } })
     const finished = await tx.sprint.update({
-      where: { id: sprintId },
+      where: { id: current.id },
       data: { finishedAt: now, unfinishedCount: open.length, unfinishedMovedOn: movedOn },
       select: SPRINT_SELECT,
     })

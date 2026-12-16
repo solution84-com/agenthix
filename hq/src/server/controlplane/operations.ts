@@ -62,6 +62,7 @@ export const operations: Record<string, (ctx: CallerContext, args: any) => Promi
   get_board: boardOps.getBoardOp,
   create_board: boardOps.createBoardOp,
   finish_sprint: boardOps.finishSprintOp,
+  start_sprint: boardOps.startSprintOp,
   rename_sprint: boardOps.renameSprintOp,
   // milestones, and the roadmap over them
   list_milestones: planOps.listMilestonesOp,

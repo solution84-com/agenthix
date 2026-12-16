@@ -20,7 +20,8 @@ export type BoardChoices = {
   /** What its tasks may be filtered by as their parent, of those the reader can open: "WEB-20 · Launch pages". */
   parents: Array<BoardChoice & { key: string }>
   agents: BoardChoice[]
-  sprints: { current: BoardChoice | null; upcoming: BoardChoice[]; past: BoardChoice[] }
+  /** `noneInProgress`: the project has sprints and none is in progress, so a board of the current one shows none. */
+  sprints: { current: BoardChoice | null; upcoming: BoardChoice[]; past: BoardChoice[]; noneInProgress?: boolean }
 }
 
 const choice = (s: { id: string; number: number; name: string | null }): BoardChoice => ({ id: s.id, name: sprintTitle(s) })
@@ -60,6 +61,7 @@ export async function readBoardChoices(projectId: string, readerId: string): Pro
       current: parts.current ? choice(parts.current) : null,
       upcoming: parts.upcoming.map(choice),
       past: parts.past.map(choice),
+      noneInProgress: series.length > 0 && !parts.current,
     },
   }
 }

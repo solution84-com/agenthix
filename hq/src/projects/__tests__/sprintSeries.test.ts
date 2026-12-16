@@ -5,8 +5,9 @@ import {
 } from '../sprintSeries'
 
 const day = (s: string) => new Date(`${s}T00:00:00.000Z`)
-const sprint = (number: number, start: string, finish: string, finishedAt: Date | null = null) =>
-  ({ id: `s${number}`, number, startDate: day(start), finishDate: day(finish), finishedAt })
+/** A sprint; started, by default, unless it is `'planned'`. */
+const sprint = (number: number, start: string, finish: string, finishedAt: Date | null | 'planned' = null) =>
+  ({ id: `s${number}`, number, startDate: day(start), finishDate: day(finish), startedAt: finishedAt === 'planned' ? null : day(start), finishedAt: finishedAt === 'planned' ? null : finishedAt })
 
 describe('a sprint\'s dates', () => {
   it('run from its first day to its last, both included', () => {
@@ -32,10 +33,15 @@ describe('the series', () => {
     sprint(1, '2026-10-06', '2026-10-19', day('2026-10-19')),
     sprint(3, '2026-11-03', '2026-11-16'),
     sprint(2, '2026-10-20', '2026-11-02', day('2026-11-02')),
-    sprint(4, '2026-11-17', '2026-11-30'),
+    sprint(4, '2026-11-17', '2026-11-30', 'planned'),
   ]
-  it('the current sprint is the lowest-numbered one not finished', () => {
+  it('the current sprint is the one started and not finished', () => {
     expect(currentOf(series)?.number).toBe(3)
+  })
+  it('none is current once the one in progress is finished: the next is planned until someone starts it', () => {
+    const finished = series.map(s => (s.number === 3 ? { ...s, finishedAt: day('2026-11-16') } : s))
+    expect(currentOf(finished)).toBeNull()
+    expect(seriesParts(finished)).toMatchObject({ current: null, upcoming: [{ number: 4 }], past: [{ number: 3 }, { number: 2 }, { number: 1 }] })
   })
   it('splits into current, upcoming in order, and past newest first', () => {
     const parts = seriesParts(series)

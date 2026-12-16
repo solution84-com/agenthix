@@ -57,6 +57,7 @@ export const TOOL_READS: Readonly<Record<string, ToolReads>> = {
   attach_file: 'checked',
   add_comment: 'checked',
   finish_sprint: 'checked',
+  start_sprint: 'checked',
   rename_sprint: 'checked',
   create_milestone: 'checked',
   update_milestone: 'checked',

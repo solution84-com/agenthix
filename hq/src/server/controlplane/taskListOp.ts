@@ -71,7 +71,7 @@ export async function listTasksOp(ctx: CallerContext, args: ListTasksArgs) {
   if (args.parent) where.parentId = await filterParentOf(args.parent, ctx)
   if (args.sprintId === 'current') {
     const current = await currentSprintId(args.projectId)
-    if (!current) return { tasks: [], total: 0, nextCursor: null, note: 'This project has no current sprint.' }
+    if (!current) return { tasks: [], total: 0, nextCursor: null, note: 'No sprint is in progress in this project.' }
     where.sprintId = current
   } else if (args.sprintId) where.sprintId = args.sprintId
 

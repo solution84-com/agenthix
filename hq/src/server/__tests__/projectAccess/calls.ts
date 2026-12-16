@@ -79,6 +79,7 @@ export const ALSO: Record<string, (w: ProjectWorld) => Record<string, unknown>> 
   addTasksToSprint: w => ({ taskIds: [w.idle.id] }),
   removeTasksFromSprint: w => ({ taskIds: [w.task.id] }),
   finishProjectSprint: () => ({ unfinished: 'none' }),
+  startProjectSprint: () => ({}),
   findTasks: () => ({ as: 'parent', text: undefined }),
   // Nothing filtered, and nothing just made: each filter is a call of its own (workIn.ts).
   getRoadmap: unfiltered,
@@ -194,6 +195,7 @@ export const OPEN_TO: Record<string, { who: 'viewer' | 'planner'; why: string }>
   addTasksToSprint: { who: 'planner', why: PLANNING_IT },
   removeTasksFromSprint: { who: 'planner', why: PLANNING_IT },
   finishProjectSprint: { who: 'planner', why: PLANNING_IT },
+  startProjectSprint: { who: 'planner', why: PLANNING_IT },
   saveBoardView: { who: 'planner', why: PLANNING_IT },
   updateBoardView: { who: 'planner', why: PLANNING_IT },
   duplicateBoardView: { who: 'planner', why: PLANNING_IT },

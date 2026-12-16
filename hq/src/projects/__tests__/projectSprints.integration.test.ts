@@ -25,8 +25,8 @@ import { createTaskType } from '../taskTypeService'
 import { addTypeColumn, setDefaultColumn } from '../typeColumnService'
 import { originByPerson } from '../taskOnBehalfOf'
 import {
-  addNextSprint, finishProjectSprint, ONLY_CURRENT_FINISHES, planIntoSprint, SAY_WHERE_UNFINISHED, setSprintLength,
-  SPRINT_FINISHED, SPRINTS_ALREADY_STARTED, startSprints, takeOutOfSprint, updateProjectSprint,
+  addNextSprint, finishProjectSprint, NONE_IN_PROGRESS, planIntoSprint, SAY_WHERE_UNFINISHED, setSprintLength,
+  NO_SPRINTS, SPRINT_FINISHED, SPRINTS_ALREADY_STARTED, startSprints, takeOutOfSprint, updateProjectSprint,
 } from '../projectSprintService'
 import { readProjectSprints, readSprintTasks } from '../projectSprintView'
 
@@ -46,10 +46,10 @@ describe('the series', () => {
   it('starts once, plans up to two ahead, each the day after the last', async () => {
     const { project: p } = await project()
     const s1 = await startSprints(p.id, { startDate: day('2026-11-03'), days: 14 })
-    expect(s1).toMatchObject({ number: 1, startDate: day('2026-11-03'), finishDate: day('2026-11-16'), finishedAt: null })
+    expect(s1).toMatchObject({ number: 1, startDate: day('2026-11-03'), finishDate: day('2026-11-16'), startedAt: expect.any(Date), finishedAt: null })
     await expect(startSprints(p.id, { startDate: day('2026-11-03'), days: 14 })).rejects.toMatchObject({ message: SPRINTS_ALREADY_STARTED })
     const s2 = await addNextSprint(p.id)
-    expect(s2).toMatchObject({ number: 2, startDate: day('2026-11-17'), finishDate: day('2026-11-30') })
+    expect(s2).toMatchObject({ number: 2, startDate: day('2026-11-17'), finishDate: day('2026-11-30'), startedAt: null })
     await addNextSprint(p.id)
     await expect(addNextSprint(p.id)).rejects.toMatchObject({ statusCode: 409 })
     const read = await readProjectSprints(p.id, readerOf(), day('2026-11-08'))
@@ -111,7 +111,7 @@ describe('planning', () => {
     const other = await project()
     const theirs = await other.make('Theirs')
     await expect(planIntoSprint(s.id, [theirs.id])).rejects.toMatchObject({ statusCode: 400 })
-    await finishProjectSprint(s.id, undefined)
+    await finishProjectSprint(p.id, undefined)
     const t = await make('Late')
     await expect(planIntoSprint(s.id, [t.id])).rejects.toMatchObject({ message: SPRINT_FINISHED })
   })
@@ -128,20 +128,21 @@ describe('planning', () => {
 })
 
 describe('finishing', () => {
-  it('asks where the unfinished go; done tasks stay recorded; the rest move on to the next, which becomes current', async () => {
+  it('asks where the unfinished go; done tasks stay recorded; the rest move on to the next, which is planned, not started', async () => {
     const { project: p, make } = await project()
     const done = await make('Done one', { state: 'TODO' })
     const open = await make('Open one', { state: 'TODO' })
     const s1 = await startSprints(p.id, { startDate: day('2026-11-03'), days: 14 })
     await planIntoSprint(s1.id, [done.id, open.id])
     await moveTask(done.id, { state: 'DONE' })
-    await expect(finishProjectSprint(s1.id, undefined)).rejects.toMatchObject({ message: SAY_WHERE_UNFINISHED })
-    const result = await finishProjectSprint(s1.id, 'next', null, day('2026-11-17'))
-    expect(result).toMatchObject({ finished: { number: 1, unfinishedCount: 1, unfinishedMovedOn: true }, next: { number: 2 }, movedTaskIds: [open.id] })
+    await expect(finishProjectSprint(p.id, undefined)).rejects.toMatchObject({ message: SAY_WHERE_UNFINISHED })
+    const result = await finishProjectSprint(p.id, 'next', null, day('2026-11-17'))
+    expect(result).toMatchObject({ finished: { number: 1, unfinishedCount: 1, unfinishedMovedOn: true }, next: { number: 2, startedAt: null }, movedTaskIds: [open.id] })
     expect((await row(done.id)).sprintId).toBe(s1.id)
     expect(await row(open.id)).toMatchObject({ sprintId: result.next.id, state: 'TODO' })
     const read = await readProjectSprints(p.id, readerOf(), day('2026-11-18'))
-    expect(read.current?.number).toBe(2)
+    expect(read.current).toBeNull()
+    expect(read.upcoming.map(s => s.number)).toEqual([2])
     expect(read.past[0]).toMatchObject({ number: 1, counts: { DONE: 1, total: 1 }, unfinishedCount: 1 })
   })
 
@@ -151,18 +152,36 @@ describe('finishing', () => {
     const s = await startSprints(p.id, { startDate: new Date(), days: 14 })
     await planIntoSprint(s.id, [t.id])
     const before = await row(t.id)
-    await finishProjectSprint(s.id, 'none')
+    await finishProjectSprint(p.id, 'none')
     expect(await row(t.id)).toMatchObject({ sprintId: null, state: 'IN_PROGRESS', columnId: before.columnId })
   })
 
-  it('finishes only the current sprint, and only once when two finish it at once', async () => {
+  it('finishes the sprint in progress once when two finish it at once', async () => {
     const { project: p } = await project()
-    const s1 = await startSprints(p.id, { startDate: new Date(), days: 14 })
+    await startSprints(p.id, { startDate: new Date(), days: 14 })
     const s2 = await addNextSprint(p.id)
-    await expect(finishProjectSprint(s2.id, undefined)).rejects.toMatchObject({ message: ONLY_CURRENT_FINISHES })
-    const outcomes = await Promise.allSettled([finishProjectSprint(s1.id, undefined), finishProjectSprint(s1.id, undefined)])
+    const outcomes = await Promise.allSettled([finishProjectSprint(p.id, undefined), finishProjectSprint(p.id, undefined)])
     expect(outcomes.filter(o => o.status === 'fulfilled')).toHaveLength(1)
+    expect(outcomes.find(o => o.status === 'rejected')).toMatchObject({ reason: { statusCode: 409, message: NONE_IN_PROGRESS } })
     expect(await prisma.sprint.count({ where: { projectId: p.id } })).toBe(2)
+    expect(await prisma.sprint.findUniqueOrThrow({ where: { id: s2.id } })).toMatchObject({ startedAt: null, finishedAt: null })
+  })
+
+  it('a finish arriving after another has finished the sprint finishes nothing: no sprint is in progress, and the next and its tasks stay', async () => {
+    const { project: p, make } = await project()
+    const open = await make('Open one', { state: 'TODO' })
+    const s1 = await startSprints(p.id, { startDate: new Date(), days: 14 })
+    await planIntoSprint(s1.id, [open.id])
+    const { next } = await finishProjectSprint(p.id, 'next')
+    await expect(finishProjectSprint(p.id, 'next')).rejects.toMatchObject({ statusCode: 409, message: NONE_IN_PROGRESS })
+    expect(await prisma.sprint.findUniqueOrThrow({ where: { id: next.id } })).toMatchObject({ startedAt: null, finishedAt: null })
+    expect(await prisma.sprint.count({ where: { projectId: p.id } })).toBe(2)
+    expect((await row(open.id)).sprintId).toBe(next.id)
+  })
+
+  it('refuses a finish in a project with no sprints as such', async () => {
+    const { project: p } = await project()
+    await expect(finishProjectSprint(p.id, 'none')).rejects.toMatchObject({ statusCode: 409, message: NO_SPRINTS })
   })
 
   it('past its last day it stays current, overdue (N7)', async () => {
@@ -176,7 +195,7 @@ describe('finishing', () => {
     const { project: p, make } = await project()
     const t = await make('Racer')
     const s = await startSprints(p.id, { startDate: new Date(), days: 14 })
-    const [plan] = await Promise.allSettled([planIntoSprint(s.id, [t.id]), finishProjectSprint(s.id, 'none')])
+    const [plan] = await Promise.allSettled([planIntoSprint(s.id, [t.id]), finishProjectSprint(p.id, 'none')])
     // Whichever takes the sprint's lock first: planned, then left in no sprint by the finish; or refused after it.
     if (plan.status === 'rejected') expect(plan.reason).toMatchObject({ message: SPRINT_FINISHED })
     expect((await row(t.id)).sprintId).toBeNull()

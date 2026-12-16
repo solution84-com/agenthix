@@ -129,6 +129,7 @@ const PROJECT_KEY_TOOLS: Array<[string, (key: string, w: { agent: { id: string }
   ['get_board', key => ({ projectId: key, kind: 'STATE' })],
   ['create_board', key => ({ projectId: key, name: 'A board', kind: 'STATE' })],
   ['finish_sprint', key => ({ projectId: key })],
+  ['start_sprint', key => ({ projectId: key })],
   ['create_routine', (key, w) => ({ projectId: key, title: 'A routine', agentId: w.agent.id, instructions: 'Do it', cron: '0 9 * * 1' })],
   ['list_milestones', key => ({ projectId: key })],
   ['create_milestone', key => ({ projectId: key, name: 'A milestone', date: '2027-01-01' })],

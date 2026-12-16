@@ -8,7 +8,7 @@ import { TOOL_AREAS } from '../../harness/toolAreas.js'
 // The tools the spec names as reworded for the new model.
 const SPEC_TOOLS = [
   'create_task', 'update_task', 'change_tasks', 'list_tasks', 'get_board', 'list_boards', 'open_board', 'create_board',
-  'finish_sprint', 'rename_sprint', 'run_task', 'create_routine', 'update_routine',
+  'finish_sprint', 'start_sprint', 'rename_sprint', 'run_task', 'create_routine', 'update_routine',
 ]
 
 describe('the agents\' task tools, in the new model', () => {
@@ -76,7 +76,9 @@ describe('the agents\' task tools, in the new model', () => {
   it('say what each tool refuses or leaves alone, in plain words', () => {
     const description = (name: string) => TASK_TOOL_DECLARATIONS.find(t => t.name === name)!.description
     expect(description('update_task')).toMatch(/Refused/)
-    expect(description('finish_sprint')).toMatch(/Refused when the project has no sprints/)
+    expect(description('finish_sprint')).toMatch(/Refused when the project has no sprints, or none is in progress/)
+    expect(description('finish_sprint')).toMatch(/It starts none/)
+    expect(description('start_sprint')).toMatch(/refused while one is/)
     expect(description('change_tasks')).toMatch(/which were changed, and why any were not/)
     expect(description('open_board')).toMatch(/changes nothing/)
   })

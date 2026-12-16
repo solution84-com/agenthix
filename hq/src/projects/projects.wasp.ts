@@ -45,7 +45,7 @@ import { getRoutineRunFacts } from "./routines/routineRunFacts" with { type: "re
 import { NewRoutinePage } from "./routines/NewRoutinePage" with { type: "ref" };
 import { getBoardViews, getBoardViewsAcrossProjects, getBoardChoices, getBoardView, dropOnBoard, saveBoardView, updateBoardView, duplicateBoardView, deleteBoardView } from "./boardViewOperations" with { type: "ref" };
 import { getCustomFields, getCustomFieldUse, createCustomField, renameCustomField, reorderCustomFields, archiveCustomField, deleteCustomField, addFieldOption, updateFieldOption, reorderFieldOptions, removeFieldOption, getTaskFieldValues, setTaskFieldValue } from "./fieldOperations" with { type: "ref" };
-import { getProjectSprints, getProjectSprintTasks, getSprintPlanning, startSprints, planNextSprint, setSprintLength, updateProjectSprint, addTasksToSprint, removeTasksFromSprint, finishProjectSprint } from "./sprintOperations" with { type: "ref" };
+import { getProjectSprints, getProjectSprintTasks, getSprintPlanning, startSprints, planNextSprint, setSprintLength, updateProjectSprint, addTasksToSprint, removeTasksFromSprint, finishProjectSprint, startProjectSprint } from "./sprintOperations" with { type: "ref" };
 import { NewTaskTypePage } from "./pages/settings/types/NewTaskTypePage" with { type: "ref" };
 import { TypeColumnsPage } from "./pages/settings/types/TypeColumnsPage" with { type: "ref" };
 import { PlanSprintPage } from "./sprints/PlanSprintPage" with { type: "ref" };
@@ -199,5 +199,6 @@ export const projectsSpec: Spec = [
     action(addTasksToSprint, { entities: ["Sprint", "Task", "TaskType", "TypeColumn"] }),
     action(removeTasksFromSprint, { entities: ["Sprint", "Task"] }),
     action(finishProjectSprint, { entities: ["Sprint", "Task"] }),
+    action(startProjectSprint, { entities: ["Sprint"] }),
     query(getRoutineRunFacts, { entities: ["Routine", "RoutineRun", "Project"] }),
 ];

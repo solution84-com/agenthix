@@ -41,6 +41,7 @@ export const TOOL_GROUPS: Readonly<Record<string, ConnectionGroup>> = {
   attach_file: 'change_tasks',
   add_comment: 'change_tasks',
   finish_sprint: 'change_tasks',
+  start_sprint: 'change_tasks',
   rename_sprint: 'change_tasks',
   create_milestone: 'change_tasks',
   update_milestone: 'change_tasks',

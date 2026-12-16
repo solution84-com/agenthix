@@ -18,16 +18,16 @@ const card = (n: number, title: string) => ({
   agent: { id: 'a', name: 'Writer', handle: 'writer', avatarUrl: null }, needsYou: false,
 })
 
-const ops = vi.hoisted(() => ({ series: null as unknown, mayPlan: true, finish: vi.fn(() => Promise.resolve({})), start: vi.fn(() => Promise.resolve({})) }))
+const ops = vi.hoisted(() => ({ series: null as unknown, mayPlan: true, finish: vi.fn(() => Promise.resolve({})), startOne: vi.fn(() => Promise.resolve({})), refetch: vi.fn(), start: vi.fn(() => Promise.resolve({})) }))
 vi.mock('../../components/RoleLine', () => ({ PageRoleLine: ({ when }: { when: boolean }) => (when ? <p role="note">The line says why</p> : null) }))
 vi.mock('wasp/client/operations', () => ({
   useAction: (a: unknown) => a,
   useQuery: (q: string) => ({
     data: q === 'getProjectByKey' ? { id: 'p1', key: 'WEB' } : q === 'getProjectSprints' ? ops.series : q === 'getProjectSprintTasks' ? [1, 2, 3, 4, 5, 6].map(n => card(n, `Task ${n}`)) : undefined,
-    refetch: vi.fn(),
+    refetch: ops.refetch,
   }),
   getProjectByKey: 'getProjectByKey', getProjectSprints: 'getProjectSprints', getProjectSprintTasks: 'getProjectSprintTasks',
-  startSprints: ops.start, planNextSprint: vi.fn(), setSprintLength: vi.fn(), updateProjectSprint: vi.fn(), finishProjectSprint: ops.finish,
+  startSprints: ops.start, planNextSprint: vi.fn(), setSprintLength: vi.fn(), updateProjectSprint: vi.fn(), finishProjectSprint: ops.finish, startProjectSprint: ops.startOne,
 }))
 vi.mock('../../../shared/hooks/useTaskRights', () => ({ useTaskRights: () => ({ whyNotPlan: ops.mayPlan ? undefined : "You're a Viewer here." }) }))
 vi.mock('../../../shared/components/AuthedAgentAvatar', () => ({ AuthedAgentAvatar: ({ name }: { name: string }) => <span>{name[0]}</span> }))
@@ -102,7 +102,7 @@ describe('Sprints', () => {
     expect(within(dialog).getByRole('radio', { name: /Sprint 5/ }).getAttribute('aria-checked')).toBe('true')
     fireEvent.click(within(dialog).getByRole('radio', { name: /No sprint/ }))
     fireEvent.click(within(dialog).getByRole('button', { name: 'Finish sprint' }))
-    expect(ops.finish).toHaveBeenCalledWith({ sprintId: 's4', unfinished: 'none' })
+    expect(ops.finish).toHaveBeenCalledWith({ projectId: 'p1', unfinished: 'none' })
   })
 
   it('finishes at once, without asking, when every task is done', () => {
@@ -110,7 +110,43 @@ describe('Sprints', () => {
     show()
     fireEvent.click(screen.getAllByRole('button', { name: 'Finish sprint…' })[0])
     expect(screen.queryByRole('dialog')).toBeNull()
-    expect(ops.finish).toHaveBeenCalledWith({ sprintId: 's4' })
+    expect(ops.finish).toHaveBeenCalledWith({ projectId: 'p1' })
+  })
+
+  it('with none in progress, says so, and starts the next planned sprint, by its id, from its row', () => {
+    ops.series = {
+      lengthDays: 14, current: null, mayPlanAhead: true,
+      upcoming: [summary('s5', 5, 'upcoming', '2026-11-16', '2026-11-27'), summary('s6', 6, 'upcoming', '2026-11-30', '2026-12-11')],
+      past: [summary('s4', 4, 'past', '2026-11-02', '2026-11-13', { finishedAt: day('2026-11-13') })],
+    }
+    show()
+    expect(screen.queryByText('No sprints yet')).toBeNull()
+    expect(screen.getByText(/No sprint is in progress/)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Finish sprint…' })).toBeNull()
+    const upcoming = screen.getByRole('region', { name: 'Upcoming' })
+    expect(within(upcoming).getAllByRole('button', { name: /^Start Sprint/ }).map(b => b.textContent)).toEqual(['Start sprint'])
+    fireEvent.click(within(upcoming).getByRole('button', { name: 'Start Sprint 5' }))
+    expect(ops.startOne).toHaveBeenCalledWith({ projectId: 'p1', sprintId: 's5' })
+  })
+
+  it('offers no Start sprint while one is in progress', () => {
+    ops.series = {
+      lengthDays: 14, current: summary('s4', 4, 'current', '2026-11-02', '2026-11-13', { counts: counts(0, 0, 4) }),
+      upcoming: [summary('s5', 5, 'upcoming', '2026-11-16', '2026-11-27')], past: [], mayPlanAhead: true,
+    }
+    show()
+    expect(screen.queryByRole('button', { name: /^Start Sprint/ })).toBeNull()
+  })
+
+  it('says why when the sprint was finished elsewhere first, offers no Try again, and reads the sprints again', async () => {
+    ops.series = { lengthDays: 14, current: summary('s4', 4, 'current', '2026-11-02', '2026-11-13', { counts: counts(0, 0, 4) }), upcoming: [], past: [], mayPlanAhead: true }
+    ops.finish.mockRejectedValueOnce(Object.assign(new Error('No sprint is in progress. Nothing was changed.'), { statusCode: 409 }))
+    show()
+    fireEvent.click(screen.getAllByRole('button', { name: 'Finish sprint…' })[0])
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText('No sprint is in progress. Nothing was changed.')).toBeTruthy()
+    expect(within(dialog).queryByRole('button', { name: 'Try again' })).toBeNull()
+    expect(ops.refetch).toHaveBeenCalled()
   })
 
   it('offers a Viewer no change, and says why once @T5b @SC-2492', () => {

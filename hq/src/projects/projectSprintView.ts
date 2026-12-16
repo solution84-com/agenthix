@@ -1,6 +1,6 @@
 /**
- * What the Sprints screen reads (spec D13, N7, the Sprints design): the current sprint and how it is going by task
- * state, what is at work now, each upcoming sprint with what is planned in it, the past sprints with what was done and
+ * What the Sprints screen reads (spec D13, N7, the Sprints design): the sprint in progress, if any, and how it is
+ * going by task state, what is at work now, each upcoming sprint with what is planned in it, the past sprints with what was done and
  * what moved on, and the series' length. Counts include archived tasks, so a past sprint's record does not shrink when
  * its done tasks are swept away. Access is the caller's to check; this only reads.
  */
@@ -30,7 +30,9 @@ export type SprintSummary = SprintRow & {
 export type ProjectSprints = {
   /** The series' length in days; null with no sprints. */
   lengthDays: number | null
+  /** The sprint in progress; null while none is (after a finish, until someone starts the next). */
   current: SprintSummary | null
+  /** The planned ones, the next first: the next is the one Start sprint starts. */
   upcoming: SprintSummary[]
   past: SprintSummary[]
   /** Whether another sprint can be planned ahead. */
@@ -101,7 +103,7 @@ export async function readProjectSprints(projectId: string, reader: TasksReader,
     current: parts.current ? of(parts.current, 'current') : null,
     upcoming: parts.upcoming.map(s => of(s, 'upcoming')),
     past: parts.past.map(s => of(s, 'past')),
-    mayPlanAhead: parts.current !== null && parts.upcoming.length < UPCOMING_SPRINTS_MAX,
+    mayPlanAhead: series.length > 0 && parts.upcoming.length < UPCOMING_SPRINTS_MAX,
   }
 }
 
