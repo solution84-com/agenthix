@@ -19,8 +19,9 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { WORKFORCE_TOOLS } from '../controlplane/toolSchemas'
 import type { RunOp } from './mcpServer'
 
-export function registerWorkforceTools(server: McpServer, { runOp }: { runOp: RunOp }): void {
+export function registerWorkforceTools(server: McpServer, { runOp, offers = () => true }: { runOp: RunOp; offers?: (name: string) => boolean }): void {
   for (const { name, description, schema } of WORKFORCE_TOOLS) {
+    if (!offers(name)) continue
     const handler = async (args: unknown) => runOp(name, args)
     if (description) {
       // @ts-ignore TS2589

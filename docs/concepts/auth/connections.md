@@ -40,8 +40,9 @@ Each connection has four permission groups, each on or off. They only narrow wha
 | **Start work** | Off | Run a task now (`run_task`, or `create_task` asked to start), set a task's start time, create and change routines |
 | **Manage** | Off | Create boards, projects, teams, agents, products and workforce proposals, and change the organisation, each only where the person's role already allows it |
 
-A call outside the connection's groups is refused with a message that names the group to turn on. A tool
-meant only for an agent's own run is refused to every connection. A run started through a connection counts
+A connection is offered only the tools its groups cover: the rest are not in its list of tools, and hq tells its tool
+which groups are off and where the person turns them on. A call to a tool outside its groups is refused. A tool
+meant only for an agent's own run is offered to no connection. A run started through a connection counts
 as started by a person, which is why *Start work* is off until the person turns it on.
 
 ## Projects

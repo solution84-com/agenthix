@@ -63,6 +63,12 @@ export const TOOL_GROUPS: Readonly<Record<string, ConnectionGroup>> = {
   generate_agent_picture: 'manage',
 }
 
+/** Whether a connection's groups cover a tool: what it is offered (tools/list) and may call. */
+export function connectionOffers(grant: ConnectionGrant, tool: string): boolean {
+  const group = Object.prototype.hasOwnProperty.call(TOOL_GROUPS, tool) ? TOOL_GROUPS[tool] : undefined
+  return group !== undefined && grant.groups.has(group)
+}
+
 /** Refuses a tool a connection's groups do not cover, naming the group to turn on. */
 export function requireConnectionGroup(grant: ConnectionGrant, tool: string): void {
   const group = Object.prototype.hasOwnProperty.call(TOOL_GROUPS, tool) ? TOOL_GROUPS[tool] : undefined

@@ -16,8 +16,9 @@
  * - every tool of `CONTROL_PLANE_TOOLS` (controlplane/toolSchemas.ts), each dispatched through `callOperation`
  * - the workforce tools (workforceTools.ts)
  *
- * A person's connection is the only caller (handler.ts), and `callOperation` limits it to the tools its permission
- * groups cover.
+ * A person's connection is the only caller (handler.ts). It is offered only the tools its permission groups cover
+ * (connectionGroups.ts), so a tool it may not call is neither listed nor registered; `callOperation` refuses one
+ * again at the call.
  */
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
@@ -26,7 +27,9 @@ import { callOperation } from '../controlplane/operations'
 import { refuseRetiredArguments } from '../controlplane/retiredArguments'
 import { ControlPlaneError, type CallerContext } from '../controlplane/types'
 import { CONTROL_PLANE_TOOLS } from '../controlplane/toolSchemas'
+import { connectionOffers } from '../controlplane/connectionGroups'
 import { BRANDING, TASK_MODEL_CONCEPTS } from '@agenthix/core'
+import { CONNECTION_GROUPS, CONNECTION_GROUP_INFO } from '../../shared/connections'
 
 // ── Response helpers ──────────────────────────────────────────────────────────
 
@@ -39,6 +42,15 @@ function mcpOk(data: unknown) {
  *  the try/catch-and-render logic. */
 export type RunOp = (name: string, args: unknown) => Promise<{ content: Array<{ type: 'text'; text: string }>; isError?: true }>
 
+/** The line naming a connection's permissions that are off, whose tools it is not offered; none when all are on. */
+function offPermissionsLine(caller: CallerContext): string[] {
+  if (caller.kind !== 'connection') return []
+  const off = CONNECTION_GROUPS.filter(g => !caller.connection.groups.has(g)).map(g => `"${CONNECTION_GROUP_INFO[g].label}"`)
+  if (off.length === 0) return []
+  const named = off.length === 1 ? `${off[0]} permission is` : `${off.slice(0, -1).join(', ')} and ${off.at(-1)} permissions are`
+  return [`- This connection's ${named} off, so their tools are not offered. If the person asks for something they cover, tell them they can turn it on in Settings → Connections.`]
+}
+
 // ── MCP Server ────────────────────────────────────────────────────────────────
 
 /** `sent`: the arguments of the request's tool calls as they came; a tool is handed only those its schema knows. */
@@ -47,6 +59,7 @@ export function createMcpServer(opts: { caller: CallerContext; sent?: readonly u
   // registry (src/server/controlplane), which owns authorization itself — this
   // wiring stays thin (spec §7.2, plan 5b-2 tasks 3–4).
   const callerCtx = opts.caller
+  const offers = (name: string) => callerCtx.kind !== 'connection' || connectionOffers(callerCtx.connection, name)
   const runOp: RunOp = async (name, args) => {
     try {
       opts.sent?.forEach(refuseRetiredArguments)
@@ -73,6 +86,7 @@ export function createMcpServer(opts: { caller: CallerContext; sent?: readonly u
         '- Create a task with create_task for new work: it starts in Backlog unless you name a status or a state, and nothing starts it until someone does.',
         '- Do not call run_task on a task that was just created unless the person asked for it to start.',
         '- Starting work (run_task, create_task with queue: true, set_task_schedule) and routines need this connection\'s Start work permission; what they start is on behalf of the person who made this connection.',
+        ...offPermissionsLine(callerCtx),
       ].join('\n'),
     },
   )
@@ -95,6 +109,7 @@ export function createMcpServer(opts: { caller: CallerContext; sent?: readonly u
   // `runOp(name, args)` passthrough is safe even for the schemas that accept
   // a client-supplied `createdBy` no op actually reads.
   for (const { name, description, schema } of CONTROL_PLANE_TOOLS) {
+    if (!offers(name)) continue
     const handler = async (args: unknown) => runOp(name, args)
     if (description) {
       // @ts-ignore TS2589
@@ -106,7 +121,7 @@ export function createMcpServer(opts: { caller: CallerContext; sent?: readonly u
   }
 
   // Workforce tools (list_workforce_templates, propose_workforce_template)
-  registerWorkforceTools(server, { runOp })
+  registerWorkforceTools(server, { runOp, offers })
 
   return server
 }
