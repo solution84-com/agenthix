@@ -5388,3 +5388,4 @@ As a person, I want a command line that does in hq what my connection lets me do
 - AC-544e: a list reads as a table, and a script can have the whole answer as JSON, or only the fields it names.
 - AC-544f: one file of JSON lines runs a command once a line, telling me for each line what it made or changed or why it failed, going on past a failure, and ending with how many were done and how many failed.
 - AC-544g: a script can find a task by a label it gave it, such as the issue it came from, and read every task of a project, however many there are.
+- AC-544h: an organisation admin can define a task type once, with its statuses, from a script, and every project offers it, so a plan's issue types can be loaded as real types.

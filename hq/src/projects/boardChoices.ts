@@ -1,7 +1,7 @@
 /**
  * What a board's Columns menu and filters choose from (spec D3, B5, the board design's Columns menu and filters): the
- * project's types with their columns (and each state's default column, where a drop on a state lands), its custom
- * fields with their options, its tasks' parents, the agents on it, and its sprints (the current one, the next ones, the past).
+ * project's types and the organisation's, with their columns (and each state's default column, where a drop on a state
+ * lands), its custom fields with their options, its tasks' parents, the agents on it, and its sprints (the current one, the next ones, the past).
  * Archived types and fields are left out: a board is not made of them. Access is the caller's to check; this only reads.
  */
 import { prisma } from 'wasp/server'
@@ -9,6 +9,7 @@ import type { CustomFieldView, TaskTypeView } from '@agenthix/core'
 import { taskPointers } from './planning/pointers'
 import { listCustomFields } from './fieldService'
 import { listTaskTypes } from './taskTypeService'
+import { listOrgTaskTypes } from './orgTaskTypes'
 import { seriesOf } from './projectSprintService'
 import { seriesParts, sprintTitle } from './sprintSeries'
 
@@ -41,8 +42,9 @@ async function parentsToChoose(projectId: string, readerId: string): Promise<Boa
 }
 
 export async function readBoardChoices(projectId: string, readerId: string): Promise<BoardChoices> {
-  const [types, fields, agents, series] = await Promise.all([
+  const [own, org, fields, agents, series] = await Promise.all([
     listTaskTypes(projectId),
+    listOrgTaskTypes(),
     listCustomFields(projectId),
     prisma.projectAgent.findMany({
       where: { projectId },
@@ -53,7 +55,8 @@ export async function readBoardChoices(projectId: string, readerId: string): Pro
   ])
   const parts = seriesParts(series)
   return {
-    types: types.filter(t => !t.archivedAt),
+    // The project's own types, then the organisation's, which every project offers.
+    types: [...own, ...org].filter(t => !t.archivedAt),
     fields: fields.filter(f => !f.archivedAt),
     parents: await parentsToChoose(projectId, readerId),
     agents: agents.map(a => a.agent),

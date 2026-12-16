@@ -35,7 +35,7 @@ export function NewCardDialog({ type, projects, asksProject, onMade, onClose }: 
   // A try that failed after the task was made carries on from there.
   const progress = useRef(freshProgress())
   const attention = useAttention()
-  const query = useQuery(getTaskTypes, { projectId })
+  const query = useQuery(getTaskTypes, { projectId, offered: true })
   const read = useBackgroundRead(query, { what: 'The project’s types' })
   const types = query.data as TaskTypeView[] | undefined
   const here = types && typeLike(types, type)

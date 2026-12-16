@@ -83,7 +83,7 @@ export function QuickAdd({ to, onHolds, onMade, onLeave, inUseAtFirst = false }:
   const form = useRef<HTMLFormElement>(null)
   const why = useId()
   const create = useAction(createTask)
-  const { data } = useQuery(getTaskTypes, { projectId: project?.id ?? '' }, { enabled: !!project })
+  const { data } = useQuery(getTaskTypes, { projectId: project?.id ?? '', offered: true }, { enabled: !!project })
   // Under No milestone only what has a card there (RD7b).
   const offered = (all: readonly TaskTypeView[]) => all.filter(t => !t.archivedAt && (to.kind !== 'none' || t.kind === 'EPIC' || t.kind === 'INITIATIVE'))
   const types = offered((data ?? []) as TaskTypeView[])

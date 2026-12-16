@@ -14,6 +14,7 @@ import * as activeRunsOps from './activeRunsOp'
 import * as resultOps from './resultOps'
 import * as knowledgeOps from './knowledgeOps'
 import { createSpaceOp, listSpacesOp } from './spaceOps'
+import * as orgTaskTypeOps from './orgTaskTypeOps'
 import { findToolsOp } from './findToolsOp'
 import { WORKFLOW_TOOL_OPERATIONS } from '../../workflows/agentTools'
 import { proposeSkillOp } from '../../assets/proposals/agentTool'
@@ -50,6 +51,11 @@ export const operations: Record<string, (ctx: CallerContext, args: any) => Promi
   list_projects: agentOps.listProjectsOp,
   list_spaces: listSpacesOp,
   create_space: createSpaceOp,
+  // the organisation's task types: a connection's alone (orgTaskTypeOps.ts)
+  list_org_task_types: orgTaskTypeOps.listOrgTaskTypesOp,
+  create_org_task_type: orgTaskTypeOps.createOrgTaskTypeOp,
+  update_org_task_type: orgTaskTypeOps.updateOrgTaskTypeOp,
+  archive_org_task_type: orgTaskTypeOps.archiveOrgTaskTypeOp,
   create_project: agentOps.createProjectOp,
   // product
   list_products: productOps.listProductsOp,

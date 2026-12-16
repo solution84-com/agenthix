@@ -14,6 +14,7 @@ import { personActor } from './taskActivity'
 import { taskNow } from './taskWire'
 import { moveTask as moveTaskRecord } from './taskColumnService'
 import { createTaskType as createType, deleteTaskType as deleteType, listTaskTypes, reorderTaskTypes as reorderTypes, setTaskTypeArchived, updateTaskType as updateType } from './taskTypeService'
+import { listOrgTaskTypes } from './orgTaskTypes'
 import {
   addTypeColumn as addColumn, moveColumnToState as moveColumn, removeTypeColumn as removeColumn, reorderTypeColumns as reorderColumns,
   setDefaultColumn as setDefault, tasksInColumn, updateTypeColumn as updateColumn,
@@ -94,10 +95,15 @@ export const moveTask = async (args: MoveTaskArgs, context: Ctx): Promise<TaskFi
 
 // ── Types ──
 
-export const getTaskTypes = async (args: { projectId: string; includeArchived?: boolean }, context: Ctx): Promise<TaskTypeView[]> => {
+/**
+ * The project's own types; with `offered`, the organisation's after them, which every project offers: what a task is
+ * made of or changed to, and what its type is read from. Settings lists the project's own alone, which it changes.
+ */
+export const getTaskTypes = async (args: { projectId: string; includeArchived?: boolean; offered?: boolean }, context: Ctx): Promise<TaskTypeView[]> => {
   const user = userOf(context)
   await requireSeesTasks(args.projectId, user.id)
-  return listTaskTypes(args.projectId, args.includeArchived === true)
+  const own = await listTaskTypes(args.projectId, args.includeArchived === true)
+  return args.offered === true ? [...own, ...await listOrgTaskTypes(args.includeArchived === true)] : own
 }
 
 export const createTaskType = async (args: { projectId: string; name: string; icon?: string }, context: Ctx): Promise<TaskTypeView> => {

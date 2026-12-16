@@ -107,7 +107,24 @@ Each line prints one result: its line number, then what it made or changed, or w
 each line's list as `--limit` or `--all` says. A failed line does not
 stop the rest, and the run ends with how many were done and how many failed.
 
-`agenthix-cli` exits with:
+**Task types for the whole organisation.** An organisation admin can define a task type once, with its statuses, and
+every project offers it beside its own types. A change to it shows in every project. They are made and changed only
+from a connection with the **Manage** permission, not limited to some projects:
+
+```sh
+agenthix-cli org-task-types create Bug --icon bug \
+  --statuses '[{"name":"Reported","state":"BACKLOG"},{"name":"Triaged","state":"TODO"},{"name":"Fixing","state":"IN_PROGRESS"},{"name":"Fixed","state":"DONE"}]'
+agenthix-cli org-task-types list
+agenthix-cli tasks create --project SHOP --title "Crash on save" --type <typeId>
+```
+
+Each status names its task state, and every state needs at least one. Leave out `--statuses` for one per state. A name
+can't be one a project's own type already has, nor the other way round. `org-task-types update` renames one or changes
+its icon; `org-task-types archive` stops new tasks being made of it, once none of its tasks is open anywhere, and
+`--archived false` brings it back. It is never deleted. Projects' settings don't show these types yet, and can't change
+them.
+
+
 
 - 0 when done;
 - 1 when it failed;

@@ -67,3 +67,19 @@ describe('commands are made from the tools hq offers, grouped by noun @SC-2493',
     expect(() => argumentsOf(update, ['T-1', '--reason'])).toThrow(/needs a value/)
   })
 })
+
+describe('a list of records is given as JSON @SC-2493', () => {
+  it('reads --statuses as a JSON list, as create_org_task_type takes it', () => {
+    const create: Tool = {
+      name: 'create_org_task_type',
+      inputSchema: {
+        type: 'object',
+        properties: { name: { type: 'string' }, statuses: { type: 'array', items: { type: 'object', properties: { name: { type: 'string' }, state: { type: 'string' } } } } },
+        required: ['name'],
+      },
+    }
+    const command = findCommand(commandsOf([create, { name: 'list_org_task_types' }]), ['org-task-types', 'create'])!.command
+    expect(argumentsOf(command, ['Bug', '--statuses', '[{"name":"Open","state":"TODO"}]'])).toEqual({ name: 'Bug', statuses: [{ name: 'Open', state: 'TODO' }] })
+    expect(() => argumentsOf(command, ['Bug', '--statuses', '[not json'])).toThrow(UsageError)
+  })
+})

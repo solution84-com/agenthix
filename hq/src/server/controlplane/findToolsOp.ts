@@ -8,6 +8,7 @@ import { z, type ZodRawShape, type ZodType } from 'zod'
 import { FIND_TOOLS, WITHDRAWN_FROM_AGENTS, nothingFoundNote, type FindToolsAnswer } from '@agenthix/core'
 import { searchTools, type ToolEntry } from '../../tools/search'
 import { ALL_CONTROL_PLANE_TOOLS, type ControlPlaneTool } from './toolSchemas'
+import { ORG_TASK_TYPE_TOOL_NAMES } from './orgTaskTypeToolSchemas'
 import { ControlPlaneError, type CallerContext } from './types'
 
 export const FIND_TOOLS_MAX_QUERY = 500
@@ -38,7 +39,7 @@ let entriesMade: ToolEntry[] | null = null
 
 /** Every control-plane tool as an index entry, made once: the declarations ship with the code. */
 function allEntries(): ToolEntry[] {
-  entriesMade ??= ALL_CONTROL_PLANE_TOOLS.filter(t => !WITHDRAWN_FROM_AGENTS.includes(t.name)).map(t => ({
+  entriesMade ??= ALL_CONTROL_PLANE_TOOLS.filter(t => !WITHDRAWN_FROM_AGENTS.includes(t.name) && !ORG_TASK_TYPE_TOOL_NAMES.includes(t.name)).map(t => ({
     name: t.name, area: t.area, description: t.description ?? t.name.replace(/_/g, ' '), input: agentInput(t.schema),
   }))
   return entriesMade

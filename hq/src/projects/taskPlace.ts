@@ -8,6 +8,7 @@
  * A task is on no board (adr-0176). Its type is a label (adr-0233): it gives the columns, and no rule.
  */
 import { HttpError, prisma } from 'wasp/server'
+import { offeredIn } from './orgTaskTypes'
 import type { Prisma, TaskState } from '@prisma/client'
 import { defaultColumnFor, rankBetween, type TaskTypeKind } from '@agenthix/core'
 import { ensureBuiltInTaskTypes } from './taskTypes'
@@ -111,7 +112,7 @@ export async function resolveNewTaskPlace(projectId: string, given: {
 }): Promise<{ column: PlaceColumn; kind: TaskTypeKind }> {
   if (given.columnId) {
     const column = await columnWithType(prisma, given.columnId)
-    if (!column || column.type.projectId !== projectId || (given.typeId && column.typeId !== given.typeId)) {
+    if (!column || !offeredIn(column.type, projectId) || (given.typeId && column.typeId !== given.typeId)) {
       throw new HttpError(400, "That status is not one of this task type's. Nothing was changed.")
     }
     if (column.type.archivedAt) throw new HttpError(400, 'That task type is archived: bring it back first. Nothing was changed.')
@@ -120,7 +121,7 @@ export async function resolveNewTaskPlace(projectId: string, given: {
   const builtIn = given.typeId ? null : await ensureBuiltInTaskTypes(projectId)
   const typeId = given.typeId ?? builtIn!.TASK
   const type = await typeWithColumns(prisma, typeId)
-  if (!type || type.projectId !== projectId) throw new HttpError(400, 'That task type is not one of this project\'s. Nothing was changed.')
+  if (!type || !offeredIn(type, projectId)) throw new HttpError(400, 'That task type is not one this project offers. Nothing was changed.')
   if (type.archivedAt) throw new HttpError(400, 'That task type is archived: bring it back first. Nothing was changed.')
   return { column: landingColumn(type.columns, given.state ?? 'BACKLOG'), kind: type.kind }
 }

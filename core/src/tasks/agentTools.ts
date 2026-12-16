@@ -87,7 +87,7 @@ const LIST_BOARDS_IDS = 'Ids of types, statuses, sprints and custom fields come 
 export const TASK_FIELDS: Record<string, TaskToolArg> = {
   title: opt({ type: 'string', maxLength: TASK_TITLE_MAX_LENGTH, description: 'Its title' }),
   description: opt({ type: 'string', description: 'What and why, in Markdown' }),
-  typeId: opt({ type: 'string', description: 'A task type of the project, by id. Changing it keeps the task state' }),
+  typeId: opt({ type: 'string', description: 'A task type the project offers, its own or the organisation\'s, by id. Changing it keeps the task state' }),
   columnId: opt(COLUMN_ARG),
   state: opt(STATE_ARG),
   sprintId: clearable(SPRINT),

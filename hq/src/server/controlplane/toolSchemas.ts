@@ -32,6 +32,7 @@ import { ARTEFACT_TOOL_SCHEMAS } from '../../artefacts/toolSchemas'
 import { COMMENT_TOOL_SCHEMAS } from '../../comments/toolSchemas'
 import { ATTACHMENT_TOOL_SCHEMAS } from '../../conversations/attachments/toolSchemas'
 import { PLANNING_TOOLS } from './planningToolSchemas'
+import { ORG_TASK_TYPE_TOOLS } from './orgTaskTypeToolSchemas'
 import { TASK_TOOLS } from './taskToolSchemas'
 import { KNOWLEDGE_DATA_PATH_TOOLS } from './knowledgeToolSchemas'
 import { WORKFLOW_TOOL_SCHEMAS } from '../../workflows/agentToolsSchemas'
@@ -425,6 +426,9 @@ export const ALL_CONTROL_PLANE_TOOLS: ControlPlaneTool[] = [
   ...COMMENT_TOOL_SCHEMAS,
   // Data-path-only too: a run for a conversation (conversations/attachments/toolSchemas.ts).
   ...ATTACHMENT_TOOL_SCHEMAS,
+  // A person's connection's alone (orgTaskTypeToolSchemas.ts): here so every caller's arguments are checked, and kept
+  // out of the tool search (findToolsOp.ts) and every agent's tool list.
+  ...ORG_TASK_TYPE_TOOLS,
 ]
 
 export { COMMIT_TOOL_SCHEMA, MERGE_TOOL_SCHEMA, UPDATE_TOOL_SCHEMA } from './codeWorkToolSchemas'

@@ -332,6 +332,29 @@ result: its text, and beside it `structuredContent: { error: { code } }`, the co
 from that code. See
 [identity-and-trust.md](../identity-and-trust.md#a-persons-own-connection-to-hq).
 
+### The organisation's task types, through a connection only
+
+An organisation task type is defined once, with its statuses, and every project offers it beside its own types (Task,
+Epic, Initiative and its custom ones): it is a `TaskType` with no project (`projectId` null), so a change to it reaches
+every project, with no copies (`hq/src/projects/orgTaskTypes.ts`). A task names one by `typeId` on `create_task`,
+`update_task` and `list_tasks`, as it names a project's; `list_boards` lists the organisation's types after the
+project's, each with `organisation: true`, and a board of one in a project shows that project's tasks alone. Only the
+CUSTOM kind. Its name is unique, ignoring case, across the organisation's types and every project's: a clash is refused
+at creation or rename, either way round, naming no project. It is archived, never deleted, and archived only while no
+task of it is open in any project.
+
+Four tools, which only a person's connection is offered (`orgTaskTypeToolSchemas.ts`, `orgTaskTypeOps.ts`): no agent's
+tool list or tool search has them, and hq refuses them to every run and turn.
+
+| Tool | Group | Who |
+|---|---|---|
+| `list_org_task_types` | Read | anyone in the organisation: names, icons and statuses, no project's data |
+| `create_org_task_type` (name, icon, its statuses in order, each with its state and whether it is the state's default) | Manage | an organisation admin, on a connection not limited to some projects |
+| `update_org_task_type` (name, icon) | Manage | the same |
+| `archive_org_task_type` (`archived: false` brings it back) | Manage | the same |
+
+No screen changes one: a project's settings refuse to rename, archive or change the statuses of an organisation's type.
+
 ## A tool is declared in two places
 
 hq's registry defines a tool; `site/src/server/mcp/forwardedToolSchemas.ts` decides what the site forwards. `site/src/server/mcp/__tests__/registryServed.test.ts` checks that the two agree: it fails whenever the registry advertises a tool the site does not serve, whether locally or by forwarding.

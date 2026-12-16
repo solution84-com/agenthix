@@ -11,6 +11,7 @@ import { personActor } from '../../assets/policyActors'
 import { NoOrganisationError } from '../../assets/organisationPublisher'
 import { requireMayWorkInProject } from '../../projects/membership'
 import { listTaskTypes } from '../../projects/taskTypeService'
+import { listOrgTaskTypes } from '../../projects/orgTaskTypes'
 import { taskTypeUse, type TaskTypeUse } from '../../projects/taskTypeUse'
 import { titleOfName } from '../assetList/words'
 import { TaskTemplateRefused, readTemplatePackage } from './templateContent'
@@ -72,7 +73,8 @@ export type NewTypeTemplate = {
 export const getNewTaskTypeChoices = (a: unknown, c: Ctx): Promise<NewTypeTemplate[]> => asPerson(c, async userId => {
   const projectId = projectIdOf(args(a))
   await requireMayWorkInProject(projectId, userId, CHANGING)
-  const have = new Set((await listTaskTypes(projectId, true)).map(t => t.name.toLowerCase()))
+  // The organisation's types too: a project offers them beside its own.
+  const have = new Set([...await listTaskTypes(projectId, true), ...await listOrgTaskTypes(true)].map(t => t.name.toLowerCase()))
   const assets = await prisma.asset.findMany({
     where: { kind: 'TASK_TEMPLATE', removedAt: null, currentVersionId: { not: null } },
     orderBy: [{ name: 'asc' }, { publisher: 'asc' }], take: TEMPLATES_LISTED,

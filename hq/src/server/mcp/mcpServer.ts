@@ -14,6 +14,7 @@
  *
  * - `ping` and `get_site_info` — answered here; they touch no data
  * - every tool of `CONTROL_PLANE_TOOLS` (controlplane/toolSchemas.ts), each dispatched through `callOperation`
+ * - the organisation's task types' tools (controlplane/orgTaskTypeToolSchemas.ts), a connection's alone
  * - the workforce tools (workforceTools.ts)
  *
  * A person's connection is the only caller (handler.ts). It is offered only the tools its permission groups cover
@@ -27,6 +28,7 @@ import { callOperation } from '../controlplane/operations'
 import { refuseRetiredArguments } from '../controlplane/retiredArguments'
 import { ControlPlaneError, type CallerContext, type ControlPlaneErrorCode } from '../controlplane/types'
 import { CONTROL_PLANE_TOOLS } from '../controlplane/toolSchemas'
+import { ORG_TASK_TYPE_TOOLS } from '../controlplane/orgTaskTypeToolSchemas'
 import { connectionOffers } from '../controlplane/connectionGroups'
 import { BRANDING, TASK_MODEL_CONCEPTS } from '@agenthix/core'
 import { CONNECTION_GROUPS, CONNECTION_GROUP_INFO } from '../../shared/connections'
@@ -115,7 +117,8 @@ export function createMcpServer(opts: { caller: CallerContext; sent?: readonly u
   // registry lookup. See toolSchemas.ts's header for why a uniform
   // `runOp(name, args)` passthrough is safe even for the schemas that accept
   // a client-supplied `createdBy` no op actually reads.
-  for (const { name, description, schema } of CONTROL_PLANE_TOOLS) {
+  // The organisation's task types' tools are a connection's alone: no agent's tool list has them.
+  for (const { name, description, schema } of [...CONTROL_PLANE_TOOLS, ...ORG_TASK_TYPE_TOOLS]) {
     if (!offers(name)) continue
     const handler = async (args: unknown) => runOp(name, args)
     if (description) {

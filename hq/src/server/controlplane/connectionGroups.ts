@@ -20,6 +20,7 @@ export const TOOL_GROUPS: Readonly<Record<string, ConnectionGroup>> = {
   list_teams: 'read',
   list_projects: 'read',
   list_spaces: 'read',
+  list_org_task_types: 'read',
   list_boards: 'read',
   get_board: 'read',
   list_milestones: 'read',
@@ -63,6 +64,9 @@ export const TOOL_GROUPS: Readonly<Record<string, ConnectionGroup>> = {
   set_project_products: 'manage',
   create_project: 'manage',
   create_space: 'manage',
+  create_org_task_type: 'manage',
+  update_org_task_type: 'manage',
+  archive_org_task_type: 'manage',
   create_agent: 'manage',
   generate_agent_picture: 'manage',
 }

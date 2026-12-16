@@ -20,7 +20,7 @@ export function TaskActivityTab({ taskId, projectId, onOpen }: {
   const { data: first, isLoading } = firstQuery
   const read = useBackgroundRead(firstQuery, { what: 'The activity' })
   const attention = useAttention()
-  const { data: types } = useQuery(getTaskTypes, projectId ? { projectId, includeArchived: true } : undefined, { enabled: !!projectId })
+  const { data: types } = useQuery(getTaskTypes, projectId ? { projectId, includeArchived: true, offered: true } : undefined, { enabled: !!projectId })
   const { data: fields } = useQuery(getCustomFields, projectId ? { projectId, includeArchived: true } : undefined, { enabled: !!projectId })
   const { data: agents } = useQuery(getAgents)
   const [older, setOlder] = useState<TaskActivityRowLike[]>([])

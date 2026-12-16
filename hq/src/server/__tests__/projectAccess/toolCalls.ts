@@ -54,7 +54,7 @@ export const TOOLS_OPEN_TO: Record<string, { who: 'viewer' | 'planner'; why: str
 
 export const TOOL_NOT_REACHED: ReadonlySet<string> = new Set([
   // What everyone in the organisation sees of it, or a search over the tools themselves.
-  'find_tools', 'get_github_config', 'get_org', 'list_agents', 'list_products', 'list_spaces', 'list_teams', 'list_workforce_templates',
+  'find_tools', 'get_github_config', 'get_org', 'list_agents', 'list_org_task_types', 'list_products', 'list_spaces', 'list_teams', 'list_workforce_templates',
   // A run's memory of its own person, its own stated result, and the queue of the agent itself.
   'fetch_my_queued_tasks', 'forget', 'recall', 'remember', 'set_result',
   // Only a conversation's run, or a task's, has these: what they reach is that conversation's, or the run's own place.

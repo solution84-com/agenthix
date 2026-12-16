@@ -39,9 +39,24 @@ export function checkedTypeName(raw: unknown): string {
   return name
 }
 
-function checkedIcon(raw: unknown): string {
+export function checkedIcon(raw: unknown): string {
   if (typeof raw !== 'string' || !ICON.test(raw)) throw new HttpError(400, "An icon is named by lowercase letters, digits and hyphens. Nothing was changed.")
   return raw
+}
+
+/** A type's statuses as given, names trimmed, refused with every problem they have. */
+export function checkedColumns(given: readonly TypeColumnDefinition[]): TypeColumnDefinition[] {
+  const columns = given.map(c => ({ ...c, name: c.name.trim() }))
+  const problems = typeColumnProblems(columns)
+  if (problems.length > 0) throw new HttpError(400, `${problems.join(' ')} Nothing was changed.`)
+  if (columns.some(c => !isBoardColour(c.colour))) throw new HttpError(400, 'A status has a colour this HQ does not know. Nothing was changed.')
+  return columns
+}
+
+/** Refuses a project's type a name one of the organisation's types has, ignoring case: every project offers those. */
+export async function refuseOrgTypeName(name: string): Promise<void> {
+  const taken = await prisma.taskType.findFirst({ where: { projectId: null, name: { equals: name, mode: 'insensitive' } }, select: { id: true } })
+  if (taken) throw new HttpError(409, `The organisation has a task type named "${name}", which every project offers. Choose another name. Nothing was changed.`)
 }
 
 async function refuseTakenName(projectId: string, name: string, exceptTypeId?: string): Promise<void> {
@@ -79,12 +94,10 @@ async function typeOf(typeId: string) {
 export async function createTaskType(params: { projectId: string; name: unknown; icon?: unknown; columns?: TypeColumnDefinition[] }): Promise<TaskTypeView> {
   const name = checkedTypeName(params.name)
   const icon = params.icon === undefined ? 'task' : checkedIcon(params.icon)
-  const columns = (params.columns ?? stateColumns()).map(c => ({ ...c, name: c.name.trim() }))
-  const problems = typeColumnProblems(columns)
-  if (problems.length > 0) throw new HttpError(400, `${problems.join(' ')} Nothing was changed.`)
-  if (columns.some(c => !isBoardColour(c.colour))) throw new HttpError(400, 'A status has a colour this HQ does not know. Nothing was changed.')
+  const columns = checkedColumns(params.columns ?? stateColumns())
   await ensureBuiltInTaskTypes(params.projectId)
   await refuseTakenName(params.projectId, name)
+  await refuseOrgTypeName(name)
   const count = await prisma.taskType.count({ where: { projectId: params.projectId } })
   if (count >= PROJECT_TASK_TYPES_MAX) throw new HttpError(400, `A project has at most ${PROJECT_TASK_TYPES_MAX} task types. Nothing was changed.`)
   const last = await prisma.taskType.aggregate({ where: { projectId: params.projectId }, _max: { order: true } })
@@ -103,9 +116,12 @@ export async function updateTaskType(params: { typeId: string; name?: unknown; i
   const type = await typeOf(params.typeId)
   const name = params.name === undefined ? undefined : checkedTypeName(params.name)
   const icon = params.icon === undefined ? undefined : checkedIcon(params.icon)
-  // A type with no project is the organisation's, never changed here.
+  // The organisation's types are changed through a connection (orgTaskTypes.ts), never here.
   if (type.projectId === null) throw new HttpError(404, 'Task type not found')
-  if (name !== undefined) await refuseTakenName(type.projectId, name, type.id)
+  if (name !== undefined) {
+    await refuseTakenName(type.projectId, name, type.id)
+    await refuseOrgTypeName(name)
+  }
   const updated = await prisma.taskType.update({
     where: { id: type.id },
     data: { ...(name !== undefined ? { name } : {}), ...(icon !== undefined ? { icon } : {}) },
@@ -159,6 +175,8 @@ export async function setTaskTypeArchived(typeId: string, archived: boolean): Pr
 export async function deleteTaskType(typeId: string): Promise<void> {
   const type = await typeOf(typeId)
   if (type.kind !== 'CUSTOM') throw new HttpError(400, BUILT_IN_TYPE_KEPT)
+  // The organisation's types are archived, never deleted.
+  if (type.projectId === null) throw new HttpError(400, "The organisation's task types are archived, never deleted. Nothing was changed.")
   const { count } = await prisma.taskType.deleteMany({ where: { id: type.id, tasks: { none: {} }, boards: { none: {} } } })
   if (count === 0) throw new HttpError(409, `"${type.name}" has been used by tasks or boards, so it is kept: archive it instead. Nothing was changed.`)
   triggerSnapshotPush()
