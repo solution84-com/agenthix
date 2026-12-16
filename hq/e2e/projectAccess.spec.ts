@@ -38,6 +38,9 @@ test.beforeAll(async () => {
   spaceId = (await (await opAs('robin'))<{ id: string }>('create-space', { name: `Access ${key}`, key: `access-${key}`, adminIds: [ids.people.sam] })).id
 })
 test.afterAll(async () => { await db?.$disconnect() })
+// Each test signs people in and walks several screens, some in two browsers: 12 to 27 seconds on a loaded runner, beside
+// the default 30. Slow triples it.
+test.beforeEach(() => { test.slow() })
 
 test('an Overview says whether it is on track, what is late, and what is happening now @SC-2439', async ({ page }) => {
   const project = await projectFor('PRIVATE')
