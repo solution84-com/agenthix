@@ -8,10 +8,10 @@ describe('role policy @SC-299', () => {
     expect(roleAtLeast('MEMBER', 'ADMIN')).toBe(false)
     expect(roleAtLeast(null, 'MEMBER')).toBe(false)
   })
-  it('covers exactly the 9 org-escaping tools', () => {
+  it('covers exactly the 10 org-escaping tools', () => {
     expect(ORG_ESCAPING_TOOLS.slice().sort()).toEqual([
       'create_agent', 'create_product',
-      'create_project', 'create_team', 'delete_product', 'generate_agent_picture', 'propose_workforce_template',
+      'create_project', 'create_space', 'create_team', 'delete_product', 'generate_agent_picture', 'propose_workforce_template',
       'update_org', 'update_product',
     ])
   })
@@ -24,5 +24,6 @@ describe('role policy @SC-299', () => {
     expect(minRoleForOrgEscapingTool('update_org')).toBe('ADMIN')
     expect(minRoleForOrgEscapingTool('create_agent')).toBe('ADMIN')
     expect(minRoleForOrgEscapingTool('generate_agent_picture')).toBe('ADMIN')
+    expect(minRoleForOrgEscapingTool('create_space')).toBe('ADMIN')
   })
 })

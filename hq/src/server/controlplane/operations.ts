@@ -13,6 +13,7 @@ import * as memoryOps from './memoryOps'
 import * as activeRunsOps from './activeRunsOp'
 import * as resultOps from './resultOps'
 import * as knowledgeOps from './knowledgeOps'
+import { createSpaceOp, listSpacesOp } from './spaceOps'
 import { findToolsOp } from './findToolsOp'
 import { WORKFLOW_TOOL_OPERATIONS } from '../../workflows/agentTools'
 import { proposeSkillOp } from '../../assets/proposals/agentTool'
@@ -47,6 +48,8 @@ export const operations: Record<string, (ctx: CallerContext, args: any) => Promi
   create_agent: agentOps.createAgentOp,
   generate_agent_picture: agentOps.generateAgentPictureOp,
   list_projects: agentOps.listProjectsOp,
+  list_spaces: listSpacesOp,
+  create_space: createSpaceOp,
   create_project: agentOps.createProjectOp,
   // product
   list_products: productOps.listProductsOp,

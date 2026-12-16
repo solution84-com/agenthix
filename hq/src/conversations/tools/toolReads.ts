@@ -38,6 +38,8 @@ export const TOOL_READS: Readonly<Record<string, ToolReads>> = {
   get_github_config: 'organisation',
   list_workforce_templates: 'organisation',
   list_projects: 'checked',
+  list_spaces: 'checked',
+  create_space: 'checked',
   list_boards: 'checked',
   get_board: 'checked',
   list_milestones: 'checked',

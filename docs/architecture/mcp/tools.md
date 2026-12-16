@@ -90,8 +90,8 @@ and the same role floors — and a run in a project is refused the tools that ac
 | | `update_org` · `create_team` | administrative |
 | **Product** | `list_products` · `get_product` | default |
 | | `create_product` · `update_product` · `delete_product` | administrative |
-| **Project** | `list_projects` | default |
-| | `create_project` | administrative |
+| **Project** | `list_projects` · `list_spaces` | default |
+| | `create_project` · `create_space` | administrative |
 | **Board** | `list_boards` · `get_board` · `rename_sprint` | default |
 | | `create_board` · `finish_sprint` · `start_sprint` | administrative |
 | **Milestone** | `list_milestones` · `get_roadmap` · `create_milestone` · `update_milestone` | default |
@@ -117,16 +117,28 @@ and the same role floors — and a run in a project is refused the tools that ac
 
 ## Creating a project
 
-`create_project` creates a project in a team space, named by id (`spaceId`), or in General when none is named
+`create_project` creates a project in a team space, named by key or id (`spaceId`), or in General when none is named
 (`createProjectOp`, `hq/src/server/controlplane/agentOps.ts`). After its role floor it goes through the same gate as
 New project: only that space's admins create its projects, so anyone else is refused with the space's admins named,
 and nothing is made (`requireMayCreateProjectIn`, `hq/src/spaces/projectCreateGate.ts`). The person the call is for
 becomes the project's first admin, and it starts on the space's default site while that site is connected, else
 hq's default. Only its people see its tasks unless the call passes `access`: `SPACE` for everyone in its
-space or `OPEN` for everyone in the organisation; anything else is refused. A space is named by id only, never by key, and a person's own space is refused as a missing one is
+space or `OPEN` for everyone in the organisation; anything else is refused. Its `key` is the one the call chooses, by hq's key rule (2 to 6 letters, refused when taken
+or reserved), or one made from its name. A person's own space is refused as a missing one is
 ([spaces](../../concepts/projects/spaces.md)). Applying a workforce template in the Library, a person's act, checks the gate of the
 team space the person chose for its projects (General when none is named) the same way before anything is made, and the
 projects it makes start Private. No tool applies a template: an agent only proposes one.
+
+`list_spaces` lists the organisation's team spaces, which everyone in it sees, each with its key and id, the caller's
+role in it and whether they may create projects there (`listSpacesOp`, `hq/src/server/controlplane/spaceOps.ts`). A
+person's own space is never listed.
+
+`create_space` makes a team space through the same checks as the screen's New space (`createTeamSpace`,
+`hq/src/spaces/spaceActions.ts`; `createSpaceOp`, `hq/src/server/controlplane/spaceOps.ts`): only an organisation
+admin, by the role floor and again by the action, with its name, its key by the space key rule (refused when taken)
+and an optional description. Being an organisation admin makes no one a space's admin, so the call names its admins
+(`adminIds`, people of the organisation); left out, the person the call is for is its one admin. It answers the
+space's key and id, and `list_spaces` lists it from then on.
 
 ## What the live preview tools do
 

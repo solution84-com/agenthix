@@ -66,7 +66,18 @@ export const CONTROL_PLANE_TOOLS: ControlPlaneTool[] = [
     area: 'organisation',
     schema: { includeDisabled: z.boolean().optional() },
   },
-  { name: 'list_projects', area: 'organisation', schema: {} },
+  {
+    name: 'list_projects',
+    area: 'organisation',
+    description: "List the projects you can see, each with its key and id, and its team space's key, id and name (none for a project in your own space).",
+    schema: {},
+  },
+  {
+    name: 'list_spaces',
+    area: 'organisation',
+    description: 'List the team spaces, each with its key and id, your role in it, and whether you may create projects there (its admins may).',
+    schema: {},
+  },
   {
     name: 'fetch_my_queued_tasks',
     area: 'tasks',
@@ -166,17 +177,33 @@ export const CONTROL_PLANE_TOOLS: ControlPlaneTool[] = [
     },
   },
   {
+    name: 'create_space',
+    area: 'organisation',
+    description:
+      'Create a team space, for an organisation admin only. Its key is 2 to 32 lower-case letters, digits and single ' +
+      'hyphens, starting with a letter ("finance"), and refused when taken. Its admins are the people named, else the ' +
+      'person you act for; being an organisation admin makes no one a space\'s admin.',
+    schema: {
+      name: z.string().describe('Its name'),
+      key: z.string().describe('Its key, used in its address: "finance"'),
+      description: z.string().optional().describe('What it is for'),
+      adminIds: z.array(z.string()).optional().describe('Its admins, by person id (list_teams gives people\'s ids); you when left out'),
+    },
+  },
+  {
     name: 'create_project',
     area: 'organisation',
     description:
-      'Create a project in a team space, General unless another is named, for the person you act for. Only that ' +
+      'Create a project in a team space, General unless another is named, for the person you act for, with the key ' +
+      'you choose or one made from its name. Only that ' +
       "space's admins create its projects; refused otherwise, naming who to ask. They become its first admin. " +
       'Only the people added to it see it, unless you pass access: SPACE lets everyone in its space see its tasks and comment, OPEN everyone in the organisation. Neither gives them its work.',
     schema: {
       name: z.string().describe('Its name'),
       description: z.string().optional().describe('What it is'),
+      key: z.string().optional().describe('Its key, 2–6 letters (PAY); refused when taken. Made from its name when left out'),
       defaultAgentId: z.string().optional().describe('The agent its tasks get by default, by id'),
-      spaceId: z.string().optional().describe('The team space it goes in, by id; General when left out'),
+      spaceId: z.string().optional().describe('The team space it goes in, by key or id (list_spaces lists them); General when left out'),
       access: z.enum(['PRIVATE', 'SPACE', 'OPEN']).optional().describe('Who can see its tasks: PRIVATE (only its people, the default), SPACE (everyone in its space) or OPEN (everyone in the organisation)'),
       createdBy: z.string().optional(),
     },

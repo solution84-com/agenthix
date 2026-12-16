@@ -19,6 +19,7 @@ export const TOOL_GROUPS: Readonly<Record<string, ConnectionGroup>> = {
   list_agents: 'read',
   list_teams: 'read',
   list_projects: 'read',
+  list_spaces: 'read',
   list_boards: 'read',
   get_board: 'read',
   list_milestones: 'read',
@@ -60,6 +61,7 @@ export const TOOL_GROUPS: Readonly<Record<string, ConnectionGroup>> = {
   update_product: 'manage',
   delete_product: 'manage',
   create_project: 'manage',
+  create_space: 'manage',
   create_agent: 'manage',
   generate_agent_picture: 'manage',
 }
