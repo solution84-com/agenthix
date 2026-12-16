@@ -104,3 +104,30 @@ with the owner.
 | 16 Dec | Phase 2b added: `create_project` with a key and a space, `list_spaces`, `create_space`, and the product tree | The map showed the load can't make spaces or keyed projects, and the owner kept the product tree for the move. The owner's rule (16 Dec): a feature the unit depends on is part of its requirement and goes on its branch; only faults of today's hq go on the fix branch. The three tools were first put on the fix branch and moved here at the regroup; the product tree was first a branch of its own |
 | 16 Dec | 2b.5 added: `list_projects` names each project's space | The rehearsal's read-back could check the space of only the projects whose products name it: no tool said which space a project is in. The owner agreed to add it here (16 Dec) |
 | 16 Dec | 2.10 added: organisation task types, through tools and the client only | The move loads GitHub's issue types as real types, and hq's types belong to one project each. The owner chose to fill the gap here as work for the client only, and to raise the full feature (screens included) as an issue at the unit's close |
+
+## Closing note (16 Dec 2026)
+
+**Accepted** by the owner on 16 Dec, by the rehearsal: the maintainers' plan (648 tasks in 6 projects, with spaces,
+products, organisation task types, milestones, parents and waits) loaded through `agenthix-cli` into an empty
+development hq; a second and a third run changed nothing; the read-back check passed all 20 of its checks. The map's
+652 was 648 because four issues it planned to close were still open; that is the plan's data, not the load.
+
+**Open items.** None stays open in the unit. Closed in it: the organisation task types' tests strengthened where
+removing a behaviour went unnoticed; the dead product mode of the Organisation page's groups removed; the agents'
+capability list given `set_project_products`. Deferred as issues: organisation task types on the screens (raised
+outside this repository, as a feature, with whether it supersedes adr-0174); what a connection's tools can't do yet,
+found by the rehearsal (renaming or moving a space or project, the fields `list_tasks` rows lack, the type icons,
+priority's case; raised outside this repository); browser tests near the 30-second limit (#433); three browser tests
+that fail by chance (on #365). None blocks a release.
+
+**QA.** The client's scenarios (`docs/qa/scenarios/cli.md`), the product tree's and the space tools' (SC-2505–SC-2520)
+are written from the code with their tests tagged. No QA audit ran at this close: these entries await the audit before
+the next release.
+
+**Decision records.** adr-0237 written (supersedes adr-0061); adr-0174 carries a dated note on the organisation's task
+types. The three records this plan depends on still stand.
+
+**The fixes** (phase 1) land first, on their own pull request: a finished sprint starts none and a repeated finish is
+refused, `list_tasks` and `get_task_details` page past their caps, and a connection is offered only the tools its
+permissions cover.
+

@@ -84,4 +84,12 @@ and lands after the fix branch and before the client. Pushes go to the private m
 
 ## Deviations
 
-None yet.
+| When | What changed | Why |
+|---|---|---|
+| 16 Dec | Built on the command-line client's branch, as its phase 2b, instead of on a branch of its own | The client's rehearsal needed the tree; the owner's rule puts a feature a unit depends on in that unit |
+| 16 Dec | Where the code differs from this spec, the concepts, the user guide and the QA contract describe the code. Among them: a product can be taken off a project while another product left on its list still covers its tasks' products; Group by product shows a card only under the products it names, not under their parents; a retired product can still be named through the tools | Found when the documents were written against the code at the close; none changes what the spec set out to do |
+
+## Closing note (16 Dec 2026)
+
+Closed with the command-line client unit, whose closing note covers both: accepted by the owner with that unit's
+rehearsal. Decision record: adr-0237 written, superseding adr-0061.
