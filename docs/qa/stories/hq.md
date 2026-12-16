@@ -3,14 +3,14 @@ name: User Stories — hq
 description: Business-level requirements for Agenthix's hq web app and the Execution Site machine owner (projects, tasks, boards, agents, sessions, skills, products, org, people and roles, model access, integrations, machines). Written for business readers.
 updated: 2026-12-16
 verified: 2026-06-19
-next-us: US-545
+next-us: US-552
 ---
 
 # User Stories — `hq/`
 
 > Business-level requirements for hq's users, and for the person who owns an Execution Site machine (stories US-182 to US-185).
 > Audience: business readers — no implementation detail.
-> This file was named `site.md` until 2026-09-26. The baseline is the 2026-06-19 story review; the stories from US-162 upward and the criteria added on 2026-09-26 come from the user-journey catch-up mapped in [`../coverage.md`](../coverage.md). `verified` is the date the accuracy pass last ran against the whole code; the 2026-09-26 catch-up checked only what it touched. The stories from US-199 upward, and the criteria changed on 2026-10-07, were written from the finished code at the close of the unit that made hq conversation-first; the stories from US-220 upward, and the criteria changed on 2026-10-12, at the close of the unit *Agenthix is usable — every screen reviewed*; the stories from US-329 upward, and the criteria changed on 2026-10-18, at the close of the unit *the desktop shell*; the stories from US-355 upward (US-356 is in [`host.md`](host.md)), and the criteria changed on 2026-10-23, at the close of the unit *models from one place*; the stories from US-383 upward, and the criteria changed on 2026-10-26, at the close of the unit *agent knowledge*; the stories from US-390 upward (US-396 is in [`console.md`](console.md), US-397 in [`cross-cutting.md`](cross-cutting.md)), on 2026-10-27, at the close of the unit *seeing the agents' work*. The stories from US-398 upward, on 2026-10-28, at the close of the unit *skills and the asset layer*. The stories from US-410 upward (US-422 is in [`console.md`](console.md), US-423 in [`host.md`](host.md)), on 2026-11-02, at the close of the unit *live preview*. The stories from US-430 upward, and the criteria changed on 2026-11-08, at the close of the unit *tasks, runs, boards and routines*. The stories from US-456 upward (US-456 and US-457 are in [`cross-cutting.md`](cross-cutting.md)), and the criteria changed on 2026-11-11, at the close of the unit *a softer, more polished design system*. The stories from US-468 upward (US-477 is in [`host.md`](host.md), US-478 in [`cross-cutting.md`](cross-cutting.md)), on 2026-11-12, at the close of the unit *a live demo of hq*. The stories from US-479 upward, and US-055 as rewritten, on 2026-11-12, at the close of the unit *generated avatars and covers*. The stories from US-486 upward (US-490 is in [`cross-cutting.md`](cross-cutting.md)), and the criteria changed on 2026-11-14, at the close of the unit *0.1.0-alpha.4*. The stories from US-491 upward (US-494 is in [`cross-cutting.md`](cross-cutting.md)), and the criteria changed on 2026-11-14, at the close of the unit *what agents can do*. The stories from US-512 upward, and the criteria changed on 2026-12-04, at the close of the unit *spaces*. The stories from US-521 upward, and the criteria changed on 2026-12-05, at the close of the unit *navigation*. The stories from US-530 upward, and the criteria changed on 2026-12-14, at the close of the unit *planning across projects*.
+> This file was named `site.md` until 2026-09-26. The baseline is the 2026-06-19 story review; the stories from US-162 upward and the criteria added on 2026-09-26 come from the user-journey catch-up mapped in [`../coverage.md`](../coverage.md). `verified` is the date the accuracy pass last ran against the whole code; the 2026-09-26 catch-up checked only what it touched. The stories from US-199 upward, and the criteria changed on 2026-10-07, were written from the finished code at the close of the unit that made hq conversation-first; the stories from US-220 upward, and the criteria changed on 2026-10-12, at the close of the unit *Agenthix is usable — every screen reviewed*; the stories from US-329 upward, and the criteria changed on 2026-10-18, at the close of the unit *the desktop shell*; the stories from US-355 upward (US-356 is in [`host.md`](host.md)), and the criteria changed on 2026-10-23, at the close of the unit *models from one place*; the stories from US-383 upward, and the criteria changed on 2026-10-26, at the close of the unit *agent knowledge*; the stories from US-390 upward (US-396 is in [`console.md`](console.md), US-397 in [`cross-cutting.md`](cross-cutting.md)), on 2026-10-27, at the close of the unit *seeing the agents' work*. The stories from US-398 upward, on 2026-10-28, at the close of the unit *skills and the asset layer*. The stories from US-410 upward (US-422 is in [`console.md`](console.md), US-423 in [`host.md`](host.md)), on 2026-11-02, at the close of the unit *live preview*. The stories from US-430 upward, and the criteria changed on 2026-11-08, at the close of the unit *tasks, runs, boards and routines*. The stories from US-456 upward (US-456 and US-457 are in [`cross-cutting.md`](cross-cutting.md)), and the criteria changed on 2026-11-11, at the close of the unit *a softer, more polished design system*. The stories from US-468 upward (US-477 is in [`host.md`](host.md), US-478 in [`cross-cutting.md`](cross-cutting.md)), on 2026-11-12, at the close of the unit *a live demo of hq*. The stories from US-479 upward, and US-055 as rewritten, on 2026-11-12, at the close of the unit *generated avatars and covers*. The stories from US-486 upward (US-490 is in [`cross-cutting.md`](cross-cutting.md)), and the criteria changed on 2026-11-14, at the close of the unit *0.1.0-alpha.4*. The stories from US-491 upward (US-494 is in [`cross-cutting.md`](cross-cutting.md)), and the criteria changed on 2026-11-14, at the close of the unit *what agents can do*. The stories from US-512 upward, and the criteria changed on 2026-12-04, at the close of the unit *spaces*. The stories from US-521 upward, and the criteria changed on 2026-12-05, at the close of the unit *navigation*. The stories from US-530 upward, and the criteria changed on 2026-12-14, at the close of the unit *planning across projects*. The stories from US-545 upward, and the criteria changed on 2026-12-16, at the close of the unit *the product tree*.
 > A retired story or criterion keeps its number; nothing is renumbered. Which scenarios fulfil each criterion is recorded on the scenarios ([`../scenarios/hq.md`](../scenarios/hq.md), [`../scenarios/site.md`](../scenarios/site.md)), never here.
 
 ---
@@ -264,7 +264,7 @@ As a member, I want to open a run from a link, so that I can see what happened i
 As an admin, I want to create a project, so that I can organise work and its boards and tasks.
 
 **Acceptance criteria:**
-- AC-022a: I create a project with a name and optional description, product, program, and key.
+- AC-022a: I create a project with a name and optional description, program, and key; the products it works on are chosen in its Settings (AC-546a). *(Changed 2026-12-16: a project's products are its admins', US-546)*
 - AC-022b: a project key is auto-derived from the name when I omit it, and must be 2–6 uppercase letters.
 - AC-022c: a duplicate name or an in-use key is rejected with a clear message.
 - AC-022d: on success the project appears in the list and its workspace is provisioned.
@@ -289,7 +289,7 @@ As a member, I want to find projects, so that I can get to the one I need.
 As a member, I want to edit a project's details, so that I can keep its metadata accurate.
 
 **Acceptance criteria:**
-- AC-024a: I edit name, description, and product/program association.
+- AC-024a: I edit name, description, the products it works on and its program. *(Changed 2026-12-16: a project works on several products, US-546)*
 - AC-024b: the project key can be changed only while the project has no tasks; once any task exists the key is locked with an explanation.
 - AC-024c: a changed key is validated (2–6 uppercase letters, unique) and rejected on collision.
 
@@ -1085,12 +1085,14 @@ As an admin, I want to edit a product, so that I can keep its details current.
 
 ---
 
-### US-097 — Delete a product
+### US-097 — ~~Delete a product~~ *(Retired 2026-12-16)*
+
+> **Retired 2026-12-16.** Deleting a product no longer takes it off its projects quietly: one nothing uses is deleted, and one in use is retired or force-deleted (US-550).
 
 As a member, I want to delete a product, so that I can remove a product line without losing its projects.
 
 **Acceptance criteria:**
-- AC-097a: deleting removes the product but detaches (keeps) its projects rather than deleting them.
+- AC-097a: ~~deleting removes the product but detaches (keeps) its projects rather than deleting them.~~ **Retired 2026-12-16** — a product in use is retired or force-deleted instead (US-550).
 
 ---
 
@@ -1099,8 +1101,8 @@ As a member, I want to delete a product, so that I can remove a product line wit
 As a member, I want to browse products, so that I can navigate the product portfolio.
 
 **Acceptance criteria:**
-- AC-098a: I view a list of products with each product's project count.
-- AC-098b: I open a product to its projects and settings, or directly by its slug; a product groups projects and owns no files, members or wiki.
+- AC-098a: I view the products as product trees, each product with what is under it (US-545). *(Changed 2026-12-16: it was a list with each product's project count)*
+- AC-098b: I open a product to its page (US-548) and settings, or directly by its slug; a product owns no files, members or wiki (adr-0237). *(Changed 2026-12-16: it showed only the projects filed under it)*
 
 ---
 
@@ -2745,7 +2747,7 @@ As an organisation admin, I want the list of sites and a page for each, so that 
 As a project member, I want each part of a project's Settings to be a field only if I may change it, so that I know at a glance what is mine to change.
 
 **Acceptance criteria:**
-- AC-242a: a project's own fields are its admins' to change; filing it under a product or program, and deleting it, are organisation admins'; a member or a Viewer reads text, with the project's admins named.
+- AC-242a: a project's own fields, and the products it works on, are its admins' to change; filing it under a program, and deleting it, are organisation admins'; a member or a Viewer reads text, with the project's admins named. *(Changed 2026-12-16: the products it works on are its admins', US-546)*
 - AC-242b: the key is a field until the project has a task and fixed text, with the reason, once it has; a key is 2 to 6 letters.
 - AC-242c: each part saves on its own when I leave the field, saying Saved; a refusal shows beside the part and keeps what I typed; a value that fails its check is not sent; nothing is sent when nothing changed.
 - AC-242d: the default agent is chosen among the project's own agents, or none; any other is refused and the default stays.
@@ -2836,7 +2838,7 @@ As a member, I want the Organisation page to show who we are and what we have, s
 - AC-255b: I see cards for People, Agents, Teams, Products, Programs and the Library, each with its count and what matters in it now, opening its page.
 - AC-255c: an admin changes the identity — name, handle, vision, mission, picture and cover — and a member cannot.
 - AC-255d: the old Dashboard address leads to the Organisation page.
-- AC-255e: Products and Programs list what we make and what we work towards, with one opened beside the list showing only its projects.
+- AC-255e: Products and Programs show what we make and what we work towards, with one opened beside them: a product's page (US-548) beside the product trees, and a program's projects beside the list of programs. *(Changed 2026-12-16: Products is the product tree)*
 
 ---
 
@@ -5389,3 +5391,67 @@ As a person, I want a command line that does in hq what my connection lets me do
 - AC-544f: one file of JSON lines runs a command once a line, telling me for each line what it made or changed or why it failed, going on past a failure, and ending with how many were done and how many failed.
 - AC-544g: a script can find a task by a label it gave it, such as the issue it came from, and read every task of a project, however many there are.
 - AC-544h: an organisation admin can define a task type once, with its statuses, from a script, and every project offers it, so a plan's issue types can be loaded as real types.
+- AC-544i: from a script, an organisation admin can make team spaces, and a space's admin can make projects in one with the keys they choose; any script can list the team spaces, and read which space each project is in.
+
+## The product tree (added 2026-12-16)
+
+### US-545 — Arrange what we build as product trees
+
+As an organisation admin, I want products to sit under other products, so that the organisation's products read as the parts of what it builds.
+
+**Acceptance criteria:**
+- AC-545a: I make a product under a parent product, or as a product tree of its own, and change its parent later; a parent that would put a product under itself or under something already under it is refused, saying why.
+- AC-545b: moving a product changes no task, only where its tasks are counted, and its settings say so.
+- AC-545c: Products shows every product tree, each product with what is under it, a retired one marked, and the product I choose opened beside them; only organisation admins are offered New, a product's settings and its delete.
+
+### US-546 — Say which products a project works on
+
+As a project's admin, I want to name the products my project works on, from any tree and in my order, so that its tasks and its plan can be read by product.
+
+**Acceptance criteria:**
+- AC-546a: in the project's Settings I add any of the organisation's products, from any tree, move one earlier and take one off; everyone else in the project reads the list as text, and a personal project works on none.
+- AC-546b: taking a product off is refused while a task of the project is for it, or for a product under it that nothing left on the list covers, saying how many tasks.
+- AC-546c: the upgrade keeps each project's product as the one product it works on, and gives no task a product.
+
+### US-547 — Say which products a task is for
+
+As someone who plans in a project, I want to say which of the project's products a task is for, so that the plan shows what each piece of work builds.
+
+**Acceptance criteria:**
+- AC-547a: a task is for none, one or several of the products its project works on, or products under them, chosen on its page and in New task; any other product is refused wherever a task is made or changed.
+- AC-547b: in a project that works on exactly one product, a new task starts with it.
+- AC-547c: a task's products are its own, never taken from its parent, in its project or another.
+- AC-547d: a retired product is not offered for a project or a task on screen; one already named stays named.
+
+### US-548 — See who works on a product and what is planned for it
+
+As a member of the organisation, I want a page for each product that says who works on it and what is planned for it, so that I can follow what we build across projects without opening each one.
+
+**Acceptance criteria:**
+- AC-548a: a product's page shows its parent, its counts, the projects working on it or on a product under it with their spaces, its plan by milestone as the roadmap shows it, and its child products with what is planned for each.
+- AC-548b: a task counts under every product it is for and every product above them, and once only in any total, so no count adds one product's work to another's.
+- AC-548c: I see only the projects I may see, and of each project's tasks what my role there gives me; a private project I am not in is neither named nor counted, and an agent's run reads a product only within the project it is confined to.
+
+### US-549 — Read the roadmap by product
+
+As someone who plans across projects, I want to filter and group the roadmap by product, so that I see what is planned for each thing we build.
+
+**Acceptance criteria:**
+- AC-549a: the roadmap's Product filter keeps the epics and initiatives for the products I choose or products under them, changes no milestone's count, and is kept in the page's address; each card names its products.
+- AC-549b: on every project's roadmap I group by product: a card under each product it is for, and No product for the rest.
+
+### US-550 — Retire or delete a product safely
+
+As an organisation admin, I want deleting a product that is in use to tell me what uses it and offer to retire it instead, so that no project or task loses a product by accident.
+
+**Acceptance criteria:**
+- AC-550a: a product nothing uses is deleted after a plain confirm.
+- AC-550b: for a product in use I am told how many projects, tasks and child products use it, of what I may see, and only that something else does where I can't see it; I choose Retire, Force delete or Cancel.
+- AC-550c: Force delete takes it off every project and task, moves its child products up to its own parent, and deletes it, all at once; Retire keeps it and everything that names it, and is not offered for one already retired.
+
+### US-551 — Work with products from my own tools
+
+As a person with a connection, I want to read and change products, a project's products and a task's products through MCP and the command-line client, so that a plan can be loaded and kept up to date by script.
+
+**Acceptance criteria:**
+- AC-551a: my connection lists the products with their parents, reads a product's page, makes and changes products with a parent, sets a project's products, names a task's products, lists the tasks for a product or one under it, reads the roadmap filtered and grouped by product, and deletes a product in use only when told to force it, each only where my role allows.

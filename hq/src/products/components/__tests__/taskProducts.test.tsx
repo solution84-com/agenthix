@@ -31,7 +31,7 @@ beforeEach(() => {
 })
 afterEach(cleanup)
 
-describe("a task's products", () => {
+describe("a task's products @SC-2513", () => {
   it('names each, takes one off, and adds another from the project\'s products or under them, never a retired one', () => {
     fact()
     expect(screen.getByText('Checkout')).toBeTruthy()
@@ -58,7 +58,7 @@ describe("a task's products", () => {
   })
 })
 
-describe('New task', () => {
+describe('New task @SC-2512 @SC-2513', () => {
   it("starts with the project's one product, and none where it works on several", () => {
     const onChange = vi.fn()
     ops.data = { getProjectProducts: { products: [node('storefront', 'Storefront')] } }

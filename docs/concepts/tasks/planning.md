@@ -101,7 +101,7 @@ is made.
 ## The roadmap
 
 The **roadmap** is a view of the big pieces of a plan. It stores nothing. It is read for every project whose tasks a person
-sees, grouped by project or by date, or for one project: its own milestones, the others its tasks are in, then what has no
+sees, grouped by project, by date or by product, or for one project: its own milestones, the others its tasks are in, then what has no
 milestone (`hq/src/projects/planning/roadmapRead.ts`).
 
 - **A card is the topmost epic or initiative on a milestone** (`cardsIn` in `sections.ts`), by what its type is and not its name. What is
@@ -114,6 +114,13 @@ milestone (`hq/src/projects/planning/roadmapRead.ts`).
   Each takes several values: any of them within one filter, all the filters in use across them. A space chosen in **Milestones from** is kept as the
   space and read as the projects of it the person sees at that moment (`roadmapFrom.ts`), so one added later shows by itself, and a space or
   project they can't see answers as one that doesn't exist.
+- **Product** (`productIds`) keeps the cards that name a chosen product or one under it
+  ([products](../projects/product.md)). It offers the products the cards there name, in the order their trees draw them,
+  and is not shown where no card names one. A card says its products after its status.
+- **Group by product**, on the all-projects roadmap only (`roadmapByProduct.ts`), puts a card under each product its topmost
+  epic or initiative names itself, never one above or under it, so a card naming two products is in both; **No product**
+  holds the rest, with every milestone that has no card. Nothing adds one group to another, and each milestone's total is
+  its own whatever the group. One project's roadmap has no Group by.
 - **The View panel** (`components/roadmap/view/`) holds the filters and Group by, the same in every view: docked beside the roadmap, over it, or
   closed. What is chosen is in the address; where the panel is, in the person's browser.
 
@@ -144,7 +151,9 @@ Someone who doesn't see the project's work is shown only what is late or at risk
 ## What agents can do
 
 Agents plan with the same rules, for the person they work for: `create_task` and `update_task` take `parent`, `blockedBy` and
-`milestoneId`, by key or id; `get_roadmap`, `list_milestones` and the other milestone tools read and change milestones. A run
+`milestoneId`, by key or id; `get_roadmap`, `list_milestones` and the other milestone tools read and change milestones. `get_roadmap` takes `productIds`
+and, for every project's roadmap, `groupBy: product`; `list_tasks` takes a `productId`, the tasks naming it or a product
+under it. A run
 in a project changes nothing outside that project, and is told of something elsewhere only that it is there
 ([the tools](../../architecture/mcp/tools.md#what-the-board-and-milestone-tools-do)).
 
@@ -158,7 +167,7 @@ in a project changes nothing outside that project, and is told of something else
 | What a task waits on | `hq/src/projects/planning/blockers.ts` |
 | Every figure, and what is out of sight | `hq/src/projects/planning/progress.ts`, `planRead.ts`, `addedOutOfSight.ts` |
 | A parent and a milestone as a reader is shown them | `hq/src/projects/planning/pointers.ts`, `shownPointers.ts` |
-| The roadmap and the Overview | `hq/src/projects/planning/roadmapRead.ts`, `sections.ts`, `roadmapFilter.ts`, `links.ts`, `flow.ts`, `flowLayout.ts`, `rowDates.ts`, `timelineRows.ts`, `roadmapWork.ts`, `overviewRead.ts`; the screens in `components/` |
+| The roadmap and the Overview | `hq/src/projects/planning/roadmapRead.ts`, `sections.ts`, `roadmapFilter.ts`, `roadmapByProduct.ts`, `links.ts`, `flow.ts`, `flowLayout.ts`, `rowDates.ts`, `timelineRows.ts`, `roadmapWork.ts`, `overviewRead.ts`; the screens in `components/` |
 | A milestone out of sight | `hq/src/projects/planning/milestoneAddress.ts`, `milestoneElsewhere.ts` |
 | Tools agents use | `hq/src/server/controlplane/planOps.ts`, `roadmapOp.ts`, `planBoundary.ts` |
 

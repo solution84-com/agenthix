@@ -46,7 +46,7 @@ const show = (slug?: string) => render(<MemoryRouter><ProductScreen slug={slug} 
 beforeEach(() => { ops.role = 'ADMIN'; ops.data = { getProducts: PRODUCTS, getProductBySlug: PAGE }; ops.deleteProduct.mockClear(); ops.updateProduct.mockClear() })
 afterEach(cleanup)
 
-describe('Organisation › Products', () => {
+describe('Organisation › Products @SC-2506 @SC-2507', () => {
   it('draws the product tree, children beneath their parent and a retired one said so', () => {
     show()
     const tree = within(screen.getByRole('navigation', { name: 'Product tree' }))
@@ -86,7 +86,7 @@ describe('Organisation › Products', () => {
   })
 })
 
-describe('deleting a product (rule 4)', () => {
+describe('deleting a product (rule 4) @SC-2514', () => {
   const open = (use: unknown, status = 'active') => {
     ops.data.getProductUse = use
     return render(<MemoryRouter><DeleteProductDialog product={{ id: 'checkout', name: 'Checkout', status }} open onClose={vi.fn()} onDeleted={vi.fn()} /></MemoryRouter>)

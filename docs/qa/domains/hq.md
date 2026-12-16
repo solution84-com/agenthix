@@ -27,7 +27,7 @@ This map was named `site.md` until 2026-09-26. After the split, hq holds the con
 | 9 | Skills | Skill | platform/org library skills CRUD, install/uninstall (org/agent), agent-level skills |
 | 10 | Agent & workforce templates | AgentTemplate, WorkforceTemplate | browse/apply agent templates, workforce template review/apply/draft/confirm/pending |
 | 11 | Sessions & Chat | AgentSession (+ TranscriptEntry, read through the site) | session CRUD, send/stream messages, model change, stop and delete sessions, voice input |
-| 12 | Products & Programs | Product, Program | product/program CRUD, browse — they group projects and own nothing |
+| 12 | Products & Programs | Product, ProjectProduct, TaskProduct, Program | product trees, a project's and a task's products, product/program CRUD, browse — they own nothing |
 | 13 | Teams & Org profile | Team, Org | team CRUD, members, teams in projects, org identity and images, the Organisation page |
 | 14 | GitHub App connection | GithubApp, installations | register the GitHub App, refresh installations, disconnect, connection status |
 | 15 | Settings, Users, Site config & Voice | UserSettings, SiteConfig, Provider | account/profile, site config, risk rules, voice provider + per-agent voice |
@@ -122,8 +122,9 @@ This map was named `site.md` until 2026-09-26. After the split, hq holds the con
 - **Note:** session titles are made on the site (`site/src/sessions/namingService.ts`); hq's copy takes them from the site's status frame.
 
 ### 12. Products & Programs
-- **Files:** `src/products/` (actions.ts, productService.ts, queries.ts); `src/products/pages/`
-- **Ops:** createProduct, updateProduct, deleteProduct, createProgram, updateProgram, deleteProgram, getProducts, getProduct, getProductBySlug, getPrograms, getProgram, getProgramBySlug
+- **Files:** `src/products/` (actions.ts, queries.ts, productService.ts, productTree.ts, productReads.ts, productDelete.ts, productViewer.ts, projectProducts.ts, taskProducts.ts, projectProductOperations.ts); `src/products/pages/`, `src/products/components/`; `src/projects/pages/settings/ProductsSection.tsx`
+- **Ops:** createProduct, updateProduct, deleteProduct, createProgram, updateProgram, deleteProgram, getProducts, getProduct, getProductBySlug, getProductUse, getProjectProducts, setProjectProducts, setTaskProducts, getPrograms, getProgram, getProgramBySlug
+- **Note (2026-12-16):** products nest, a project names the products it works on and a task names any of them (adr-0237); the roadmap's product filter and grouping are in the planning domain (`src/projects/planning/roadmapFilter.ts`, `roadmapByProduct.ts`).
 - **Note:** product members and the product wiki (`src/wiki/`) no longer exist.
 
 ### 13. Teams & Org profile

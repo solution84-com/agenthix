@@ -96,7 +96,7 @@ describe('the filters of cards @SC-2479', () => {
   })
 })
 
-describe('the Product filter', () => {
+describe('the Product filter @SC-2515', () => {
   it('offers the products cards name, keeps one chosen that none names any more, and says what is chosen', () => {
     const products = [{ id: 'shop', name: 'Shop', slug: 'shop' }, { id: 'checkout', name: 'Checkout', slug: 'checkout' }]
     const rows = filterRows({ statuses: [], agents: [], products }, { productIds: ['checkout', 'gone'] })

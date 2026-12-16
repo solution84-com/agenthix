@@ -41,7 +41,7 @@ async function planned() {
 
 const titles = (cards: ReadonlyArray<{ title: string }>) => cards.map(c => c.title).sort()
 
-describe('totals count each task once (rule 11)', () => {
+describe('totals count each task once (rule 11) @SC-2508', () => {
   it('a task naming two siblings, and one naming a product and its parent, count once in Shop and in each child', async () => {
     const { dana, shop, both, nested } = await planned()
     const page = await getProduct({ productId: shop.id }, as(dana))
@@ -54,7 +54,7 @@ describe('totals count each task once (rule 11)', () => {
   })
 })
 
-describe('security rule 1: a product names only projects the viewer may see', () => {
+describe('security rule 1: a product names only projects the viewer may see @SC-2509', () => {
   it('a private project is neither named nor counted, on screen or through a connection', async () => {
     const { ada, dana, una, shop, checkout, treasury, secret } = await planned()
     for (const page of [
@@ -80,7 +80,7 @@ describe('security rule 1: a product names only projects the viewer may see', ()
   })
 })
 
-describe('security rule 2: a run reads a product within its boundary', () => {
+describe('security rule 2: a run reads a product within its boundary @SC-2509', () => {
   it('a run in Spring launch reading Shop sees only Spring launch', async () => {
     const { dana, shop, storefront, task } = await planned()
     const launch = await createProject({ name: 'Spring launch', key: 'LNCH', accessLevel: 'PRIVATE' })
@@ -95,7 +95,7 @@ describe('security rule 2: a run reads a product within its boundary', () => {
   })
 })
 
-describe("security rule 4: a product's plan counts only what the viewer sees", () => {
+describe("security rule 4: a product's plan counts only what the viewer sees @SC-2509", () => {
   it('a Planner reads the cards as on the roadmap; a non-member of a private project reads none of its', async () => {
     const { pat, ada, checkout, both, nested, secret } = await planned()
     const asPat = await getProduct({ productId: checkout.id }, as(pat))
@@ -107,7 +107,7 @@ describe("security rule 4: a product's plan counts only what the viewer sees", (
 })
 
 describe('the roadmap by product', () => {
-  it('filters to the chosen products or ones under them, and changes no total', async () => {
+  it('filters to the chosen products or ones under them, and changes no total @SC-2515', async () => {
     const { dana, shop, gift, both, nested, giftEpic } = await planned()
     const all = await getRoadmap({ groupBy: 'date' }, as(dana) as never)
     const shopOnly = await getRoadmap({ groupBy: 'date', productIds: [shop.id] }, as(dana) as never)
@@ -118,7 +118,7 @@ describe('the roadmap by product', () => {
     expect(giftOnly.noMilestone!.map(c => [c.title, c.products])).toEqual([[giftEpic.title, [{ productId: gift.id, name: 'Gift cards' }]]])
   })
 
-  it('groups a card under each product it names itself, and No product holds the rest', async () => {
+  it('groups a card under each product it names itself, and No product holds the rest @SC-2516', async () => {
     const { dana, both, nested, giftEpic, plain } = await planned()
     const roadmap = await getRoadmap({ groupBy: 'product' }, as(dana) as never)
     const groups = roadmap.groups.map(g => [g.product?.name ?? g.kind, titles([...g.sections.flatMap(s => s.cards), ...(g.none?.cards ?? [])])])
@@ -131,7 +131,7 @@ describe('the roadmap by product', () => {
   })
 })
 
-describe('list_tasks by product', () => {
+describe('list_tasks by product @SC-2517', () => {
   it('lists the tasks that name the product or one under it, each once', async () => {
     const { dana, shop, storefront, shopProject, both, nested, banner } = await planned()
     const under = await listTasksOp(connCtx(dana.id), { projectId: shopProject.id, productId: shop.id })

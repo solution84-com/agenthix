@@ -100,10 +100,11 @@ Select **Roadmap** in the rail. Its panel has **All projects**, the projects you
 finds any other by its name. The same view of one project is the project's own **Roadmap** section. On a phone, choose the project
 at the top of the page.
 
-**Group by**, in the [View panel](#choose-how-you-look-at-it), draws every project's roadmap in one of two ways:
+**Group by**, in the [View panel](#choose-how-you-look-at-it), draws every project's roadmap in one of three ways:
 
 - **Project**: a group for each project, with its milestones, the next one first, and then what has **No milestone**.
 - **Date**: one list of every milestone, and one **No milestone** at the end.
+- **Product**: a group for each product the cards are for, and **No product** for the rest: see [Read the roadmap by product](products.md#read-the-roadmap-by-product).
 
 One project's roadmap has **This project's milestones**, then **Other projects' milestones** that its tasks are in, then its own with
 **No milestone**. Released milestones are folded at the foot, newest first, ten at a time; those you can't open come last.
@@ -130,7 +131,7 @@ Select **View** to open the View panel. It is the same in **Cards**, **Flow** an
 - **Milestones from** chooses whose milestones show. Type in the box to find projects and spaces, and tick as many as you like. A space
   is all its projects that you can see, with any added later. With nothing chosen, all projects show.
 - **Tasks with no milestone**: untick it to leave those out.
-- **Status**, **Agent**, **Priority** and **Needs attention** (at risk, or blocked) narrow the cards. Tick several in one, and a card that matches
+- **Status**, **Agent**, **Priority**, **Needs attention** (at risk, or blocked) and **Product** narrow the cards. **Product** takes in the products under the one you tick. Tick several in one, and a card that matches
   any of them shows; use two filters, and a card has to match both. You can choose an agent only for projects whose work you can see. Each milestone says how
   many cards are hidden.
 

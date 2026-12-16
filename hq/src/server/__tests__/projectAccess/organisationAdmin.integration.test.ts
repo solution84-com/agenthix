@@ -56,7 +56,7 @@ const MADE_ANEW: ReadonlySet<string> = new Set(['createAgent'])
 /** The world as the two organisation admins meet it. */
 const asAdmins = (w: ProjectWorld): ProjectWorld => ({ ...w, people: { ...w.people, viewer: w.orgViewer, outsider: w.orgOutsider } as never })
 
-it("who is only its Viewer gets of its work what one with no part in it does @AS1 @SC-2385", async () => {
+it("who is only its Viewer gets of its work what one with no part in it does @AS1 @SC-2385 @SC-2518", async () => {
   const problems: string[] = []
   const different = new Set<string>()
   let w = await freshWorld()

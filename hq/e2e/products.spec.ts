@@ -70,7 +70,7 @@ test.afterAll(async () => {
   for (const p of [storefront, checkout, gift, shop]) await admin('delete-product', { productId: p.id, force: true }).catch(() => {})
 })
 
-test("Organisation › Products draws the tree, and a product's page who works on it and its plan", async ({ page }) => {
+test("Organisation › Products draws the tree, and a product's page who works on it and its plan @SC-2506 @SC-2507", async ({ page }) => {
   await signIn(page, ADMIN)
   await page.goto(`/products/${shop.slug}`)
   const tree = page.getByRole('navigation', { name: 'Product tree' })
@@ -83,7 +83,7 @@ test("Organisation › Products draws the tree, and a product's page who works o
   await pictured(page, 'products-page', () => expect(plan.getByText('One-page checkout')).toBeVisible())
 })
 
-test('a product in use offers Retire, Force delete or Cancel, with its counts; its settings choose its parent', async ({ page }) => {
+test('a product in use offers Retire, Force delete or Cancel, with its counts; its settings choose its parent @SC-2514 @SC-2506', async ({ page }) => {
   await signIn(page, ADMIN)
   await page.goto(`/products/${checkout.slug}`)
   await minimiseChat(page)
@@ -102,7 +102,7 @@ test('a product in use offers Retire, Force delete or Cancel, with its counts; i
   await pictured(page, 'product-settings', async () => { await open('Settings'); await expect(page.getByLabel('Parent product')).toBeVisible() })
 })
 
-test("a project's Settings name its products, and a member reads them", async ({ page }) => {
+test("a project's Settings name its products, and a member reads them @SC-2510", async ({ page }) => {
   await signIn(page, ADMIN)
   await page.goto(`/projects/${SHOP.key}?tool=settings`)
   await expect(page.getByText(`Shop ${run} · 2 under it`)).toBeVisible()
@@ -112,7 +112,7 @@ test("a project's Settings name its products, and a member reads them", async ({
     () => page.locator('section').filter({ has: page.getByRole('heading', { name: 'Products', level: 2 }) }))
 })
 
-test("a task's products on its page and in New task", async ({ page }) => {
+test("a task's products on its page and in New task @SC-2513", async ({ page }) => {
   await signIn(page, ADMIN)
   await page.goto(`/tasks/${SHOP.key}-${epic.number}`)
   const fact = page.getByRole('button', { name: `Take off Checkout ${run}` })
@@ -125,7 +125,7 @@ test("a task's products on its page and in New task", async ({ page }) => {
   await pictured(page, 'new-task-products', () => expect(page.getByRole('combobox', { name: 'Add a product' })).toBeVisible())
 })
 
-test('the roadmap filters to a product and those under it, and groups by product', async ({ page }) => {
+test('the roadmap filters to a product and those under it, and groups by product @SC-2515 @SC-2516', async ({ page }) => {
   await signIn(page, ADMIN)
   await page.goto(`/roadmap?group=product&product=${checkout.id}`)
   await minimiseChat(page)

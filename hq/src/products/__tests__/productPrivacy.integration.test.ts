@@ -96,7 +96,7 @@ describe('a private project does not show through a product or a program @SC-402
 })
 
 // The agent-facing twin of the browser read moves with it.
-describe('get_product sees projects as its caller does', () => {
+describe('get_product sees projects as its caller does @SC-2509', () => {
   // A run is seen as its person sees projects, narrowed to its own project when confined to one (adr-0101).
   const run = (over: Partial<CapabilityClaims>): CallerContext => ({ kind: 'run', claims: claims({ role: null, ...over }) })
 

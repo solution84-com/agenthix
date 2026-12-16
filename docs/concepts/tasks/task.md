@@ -71,6 +71,7 @@ Defined in `hq/schema.prisma` (model `Task`) and `core/src/tasks/`:
 | `sprintId` | At most one sprint of the project ([board.md](./board.md#sprints)). |
 | field values | For each of the project's single-select custom fields, one option or none (`TaskFieldValue`). |
 | `parentId` | The task it is a subtask of, if any, in any project. See [planning.md](./planning.md#parent-and-subtasks). |
+| `products` | The products it names (`TaskProduct`): none, one or several of its project's products or ones under them, its own and never its parent's. A new task in a project that works on exactly one product starts with it. See [product.md](../projects/product.md#a-task-names-its-products). |
 | `doneAt` | When it entered a Done state; null otherwise. What [automatic archiving](#archiving-finished-tasks) measures from. |
 | `assignedAgentId` | The agent that runs it. Null means unassigned. |
 | `executionState`, `runStateReason`, `runCount` | The execution state, a short text saying why (a failure, what it waits for, what a person must do), and how many runs have started. |

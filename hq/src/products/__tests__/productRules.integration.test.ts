@@ -31,7 +31,7 @@ import { as, fernhill } from './fernhill'
 const productsOf = async (taskId: string) =>
   (await prisma.taskProduct.findMany({ where: { taskId }, orderBy: { product: { name: 'asc' } }, select: { product: { select: { name: true } } } })).map(p => p.product.name)
 
-describe('a product nests (rules 1 to 3)', () => {
+describe('a product nests (rules 1 to 3) @SC-2505', () => {
   it('refuses a parent whose chain would reach the product, in words, at every door', async () => {
     const { ada, shop, checkout, gift } = await fernhill()
     await expect(updateProduct({ productId: shop.id, parentId: checkout.id }, as(ada)))
@@ -53,7 +53,7 @@ describe('a product nests (rules 1 to 3)', () => {
   })
 })
 
-describe("a project's products (rules 6 and 8)", () => {
+describe("a project's products (rules 6 and 8) @SC-2510", () => {
   it('only its admins set them, in order; the deprecated column is the first', async () => {
     const { dana, pat, shop, gift, mobile, shopProject } = await fernhill()
     await expect(setProjectProducts({ projectId: shopProject.id, productIds: [gift.id] }, as(pat))).rejects.toMatchObject({ statusCode: 403 })
@@ -78,7 +78,7 @@ describe("a project's products (rules 6 and 8)", () => {
   })
 })
 
-describe("a task's products (rule 7, security rule 3)", () => {
+describe("a task's products (rule 7, security rule 3) @SC-2511 @SC-2512 @SC-2517", () => {
   it('refuses a product its project does not work on, at every door, and takes one under a named one', async () => {
     const { ada, dana, storefront, gift, checkout, shopProject, treasury, task } = await fernhill()
     const wholesale = await createProduct({ name: 'Wholesale', slug: 'wholesale' })
@@ -126,7 +126,7 @@ describe("a task's products (rule 7, security rule 3)", () => {
   })
 })
 
-describe('deleting a product (rule 4)', () => {
+describe('deleting a product (rule 4) @SC-2514', () => {
   it('deletes one nothing uses at once; only an organisation admin may', async () => {
     const { ada, dana } = await fernhill()
     const spare = await createProduct({ name: 'Spare', slug: 'spare' })

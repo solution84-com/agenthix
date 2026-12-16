@@ -24,7 +24,7 @@ Everyone sees **The workplace**, a card each for:
 - **Products** and **Programs**
 - **Library**, which opens the list of what is installed for agents. Its card says how many items need you, to administrators and Library maintainers only
 
-The rail holds the places you work in each day, and this page holds what the organisation is and has, so the **Library** is a card here and not in the rail. **Knowledge** is the organisation's own pages: every member reads them and admins change them (see [Organisation knowledge](../projects/knowledge.md#organisation-knowledge)). **Products** and **Programs** group projects: see [Filing projects under products and programs](../projects/projects.md#filing-projects-under-products-and-programs).
+The rail holds the places you work in each day, and this page holds what the organisation is and has, so the **Library** is a card here and not in the rail. **Knowledge** is the organisation's own pages: every member reads them and admins change them (see [Organisation knowledge](../projects/knowledge.md#organisation-knowledge)). **Products** are what the organisation builds, arranged in product trees, with the plan for each: see [Products](../projects/products.md). **Programs** group projects: see [Filing projects under products and programs](../projects/projects.md#filing-projects-under-products-and-programs).
 
 ## The admin area
 

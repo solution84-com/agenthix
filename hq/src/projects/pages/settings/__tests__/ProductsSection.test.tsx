@@ -31,7 +31,7 @@ beforeEach(() => {
 })
 afterEach(cleanup)
 
-describe("a project's products", () => {
+describe("a project's products @SC-2510", () => {
   it('lists them in order; its admins move one up, take one off, and add one from any tree, but not a retired one', async () => {
     render(<ProductsSection project={project} canEdit />)
     expect(screen.getAllByRole('listitem').map(li => li.textContent)).toEqual(['Shop · 1 under it', 'Gift cards'])

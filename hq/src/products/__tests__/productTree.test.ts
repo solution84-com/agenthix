@@ -12,7 +12,7 @@ const all = [
   { id: 'gift-web', name: 'Gift cards on the web', parentId: 'gift' },
 ]
 
-describe('product trees', () => {
+describe('product trees @SC-2505 @SC-2508', () => {
   it('a product and everything under it', () => {
     expect([...subtreeIds(all, 'shop')].sort()).toEqual(['checkout', 'delivery', 'mobile', 'shop', 'storefront'])
     expect([...subtreeIds(all, 'checkout')]).toEqual(['checkout'])

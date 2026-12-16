@@ -36,7 +36,7 @@ beforeEach(async () => {
 
 const projectOf = (id: string) => prisma.project.findUniqueOrThrow({ where: { id }, select: { key: true, spaceId: true } })
 
-describe('create_project with a key, in a space named by key or id', () => {
+describe('create_project with a key, in a space named by key or id @SC-2520', () => {
   it('makes the project with the key chosen, in the space named by its key', async () => {
     const { projectId } = await createProjectOp(as(admin.id), { name: 'Payroll', key: 'pay', spaceId: 'finance' })
     expect(await projectOf(projectId)).toEqual({ key: 'PAY', spaceId: finance.id })
@@ -57,7 +57,7 @@ describe('create_project with a key, in a space named by key or id', () => {
   })
 })
 
-describe('list_projects names each project\'s space', () => {
+describe('list_projects names each project\'s space @SC-2520', () => {
   it("gives a team space's key, id and name, and none for a project in a person's own space", async () => {
     const { projectId } = await createProjectOp(as(admin.id), { name: 'Payroll', key: 'PAY', spaceId: 'finance' })
     const { projectId: ownId } = await createProjectOp(as(admin.id), { name: 'Notes', key: 'NOTE', spaceId: 'finance' })
@@ -69,7 +69,7 @@ describe('list_projects names each project\'s space', () => {
   })
 })
 
-describe('list_spaces', () => {
+describe('list_spaces @SC-2520', () => {
   it("lists the team spaces by key and id, says where the caller may make projects, and never a person's own space", async () => {
     const other = await createTeamSpace({ name: 'Ops', key: 'ops' })
     await prisma.space.create({ data: { name: 'Someone', key: 'person-x', kind: 'PERSON', personOwnerId: admin.id } })
@@ -82,7 +82,7 @@ describe('list_spaces', () => {
   })
 })
 
-describe('create_space', () => {
+describe('create_space @SC-2520', () => {
   it("lets an organisation admin make a team space, its admins those named or else the person the call is for, and list_spaces lists it", async () => {
     const orgAdmin = await createUserWithRole('ADMIN')
     const named = await createUserWithRole('MEMBER')
