@@ -31,7 +31,10 @@ function adminIdsOf(value: unknown): string[] {
 
 export type CreateSpaceArgs = { name: string; key: string; description?: string | null; adminIds: string[] }
 
-export const createSpace: CreateSpace<CreateSpaceArgs, SpaceSummary> = async (args, context: Ctx) => {
+export const createSpace: CreateSpace<CreateSpaceArgs, SpaceSummary> = (args, context: Ctx) => createTeamSpace(args, context)
+
+/** The action's checks and the space, for the action and for the agents' create_space alike. */
+export async function createTeamSpace(args: CreateSpaceArgs, context: Ctx): Promise<SpaceSummary> {
   await requireRole(context, 'ADMIN', 'Creating a space', 'Creating a space is for an organisation admin. Nothing was changed.')
   const name = checkedSpaceName(args?.name)
   const key = checkedSpaceKey(args?.key)

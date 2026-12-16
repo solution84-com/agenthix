@@ -29,6 +29,7 @@ import { startByTool } from './startByTool'
 import { refuseOwnTaskMoveWhileAsking } from './ownTaskWhileAsking'
 import type { TaskEditor } from '../../projects/taskWords'
 import { staysHere } from './runPerson'
+import { setTaskProducts } from '../../products/taskProducts'
 
 type Priority = 'low' | 'medium' | 'high'
 
@@ -50,6 +51,8 @@ interface TaskFieldArgs {
   planStart?: string | null
   planFinish?: string | null
   milestoneId?: string | null
+  /** All the products it is for, by id; [] for none. */
+  productIds?: string[]
   workspaceId?: string | null
   fieldValues?: Record<string, string>
 }
@@ -120,7 +123,8 @@ export async function updateTaskOp(ctx: CallerContext, args: UpdateTaskArgs) {
   }).filter(([, v]) => v !== undefined))
   const fields = args.fieldValues && Object.keys(args.fieldValues).length > 0 ? args.fieldValues : null
   const asked = hasPlace(place) || hasPlanChange(plan) || Object.keys(content).length > 0 || args.workspaceId !== undefined ||
-    args.sprintId !== undefined || blockedBy !== undefined || fields !== null || args.archived !== undefined || args.modelChoice !== undefined
+    args.sprintId !== undefined || blockedBy !== undefined || fields !== null || args.archived !== undefined || args.modelChoice !== undefined ||
+    args.productIds !== undefined
   if (!asked) throw new ControlPlaneError('invalid', 'Name at least one thing to change. Nothing was changed.')
 
   await checkedAgent(task.projectId, args.assignedAgentId)
@@ -135,6 +139,7 @@ export async function updateTaskOp(ctx: CallerContext, args: UpdateTaskArgs) {
     if (hasPlace(place)) { await applyPlace(task.id, place, actor); done.push('its place') }
     if (hasPlanChange(plan)) { await asControlPlane(() => setTaskPlan(task.id, plan, actor, staysHere(ctx))); done.push('its plan or parent') }
     if (blockedBy) { await applyBlockers(task.id, blockedBy, task, ctx); done.push('what it waits on') }
+    if (args.productIds !== undefined) { await asControlPlane(() => setTaskProducts(task.id, args.productIds, actor)); done.push('its products') }
     if (args.sprintId !== undefined) { await applySprint(task.projectId, [task.id], args.sprintId, actor); done.push('its sprint') }
     if (fields) { await applyFieldValues(task.id, fields, actor); done.push('its field values') }
     if (Object.keys(content).length > 0 || workspaceId !== undefined) {
@@ -175,7 +180,7 @@ export async function createTaskOp(ctx: CallerContext, args: CreateTaskArgs) {
     title: args.title, projectId: args.projectId,
     typeId: args.typeId, columnId: args.columnId, state: args.state,
     assignedAgentId: args.assignedAgentId ?? undefined, description: args.description, labels: args.labels,
-    priority: args.priority, milestoneId, ...(workspaceId ? { workspaceId } : {}),
+    priority: args.priority, milestoneId, ...(workspaceId ? { workspaceId } : {}), productIds: args.productIds,
     origin, by,
   }))
   // A plan, sprint or field value that breaks a rule leaves no task behind: the call is refused whole.

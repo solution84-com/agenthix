@@ -62,6 +62,8 @@ export const ALSO: Record<string, (w: ProjectWorld) => Record<string, unknown>> 
   getTeam: id(w => w.team.id),
   getAgentDetail: id(w => w.agent.id),
   getProduct: w => ({ productId: w.product.id }),
+  getProductUse: w => ({ productId: w.product.id }),
+  setTaskProducts: w => ({ ...idle(w), productIds: [] }),
   getProductBySlug: w => ({ slug: w.product.slug }),
   getProgram: w => ({ programId: w.program.id }),
   getProgramBySlug: w => ({ slug: w.program.slug }),
@@ -105,6 +107,7 @@ const PLANNING_IT = 'A Planner changes the plan around the tasks: milestones, sp
 const SETTLED = "What a task can be given: the project's types, statuses, fields and sprints"
 const ACROSS = 'The same, over the projects they were added to; theirs alone where it is Your tasks'
 const UNDER_IT = "The projects they see under a product or a program: names, how many tasks, and each task's state; never what is running"
+const A_PRODUCT = "The projects they see under a product, its tasks they see counted once, and its plan's cards as the roadmap shows them; never what is running"
 const CLOSING = 'A project they have a role in: refused as its Viewer or Planner, not as if it were missing'
 
 export const OPEN_TO: Record<string, { who: 'viewer' | 'planner'; why: string }> = {
@@ -203,8 +206,10 @@ export const OPEN_TO: Record<string, { who: 'viewer' | 'planner'; why: string }>
   getTeams: { who: 'viewer', why: 'How many projects they see a team is in' },
   getTeam: { who: 'viewer', why: 'The projects they see a team is in, by name, and its role there' },
   getProducts: { who: 'viewer', why: UNDER_IT },
-  getProduct: { who: 'viewer', why: UNDER_IT },
-  getProductBySlug: { who: 'viewer', why: UNDER_IT },
+  getProduct: { who: 'viewer', why: A_PRODUCT },
+  getProductBySlug: { who: 'viewer', why: A_PRODUCT },
+  getProjectProducts: { who: 'viewer', why: "The products the project works on, which its tasks may name: part of the plan" },
+  setTaskProducts: { who: 'planner', why: PLANNING },
   getPrograms: { who: 'viewer', why: UNDER_IT },
   getProgram: { who: 'viewer', why: UNDER_IT },
   getProgramBySlug: { who: 'viewer', why: UNDER_IT },

@@ -3,6 +3,7 @@
  * field by field from hq's rows, so a column added to the database reaches no client until it is declared there.
  */
 import type { Board, Project, ProjectAgent, Task } from 'wasp/entities'
+import type { Prisma } from '@prisma/client'
 import type {
   AgentRef, BoardFields, ProjectAgentLink, ProjectDetail, ProjectFields, ProjectGroupRef, ProjectLeadView,
   ProjectListItem, ProjectRole, ProjectSiteShown, ProjectTask,
@@ -24,11 +25,19 @@ export function readsItsWork(seesWork: boolean): ReadsItsWork {
   return statedClientVersion() === null ? { seesWork } : {}
 }
 
+/** The products a project works on, in its admins' order: read with every project the client protocol answers. */
+export const PROJECT_PRODUCTS = {
+  products: { orderBy: [{ position: 'asc' }, { createdAt: 'asc' }], select: { product: { select: { id: true, name: true, slug: true } } } },
+} as const satisfies Prisma.ProjectInclude
+export type WithProducts = { products: Array<{ product: ProjectGroupRef }> }
+
 /** `seesWork`: whether the reader may read its work. To anyone else, nothing of where and how its agents work (access.md A7). */
-export function projectFields(p: Project, seesWork: boolean): ProjectFields {
+export function projectFields(p: Project & WithProducts, seesWork: boolean): ProjectFields {
   return {
     id: p.id, name: p.name, slug: p.slug, key: p.key, description: p.description,
-    executionSiteId: seesWork ? p.executionSiteId : null, productId: p.productId, programId: p.programId,
+    // `productId`, deprecated, is the first of its products: the column is written and never read.
+    executionSiteId: seesWork ? p.executionSiteId : null, productId: p.products[0]?.product.id ?? null,
+    productIds: p.products.map(pp => pp.product.id), programId: p.programId,
     defaultAgentId: seesWork ? p.defaultAgentId : null, accessLevel: p.accessLevel,
     runTimeLimitMinutes: seesWork ? p.runTimeLimitMinutes : null, runTurnLimit: seesWork ? p.runTurnLimit : null,
     archiveFinishedAfterDays: seesWork ? p.archiveFinishedAfterDays : null,
@@ -49,10 +58,9 @@ export function boardFields(b: Board): BoardFields {
 
 const groupRef = (g: ProjectGroupRef | null): ProjectGroupRef | null => (g ? { id: g.id, name: g.name, slug: g.slug } : null)
 
-type ListedProject = Project & {
+type ListedProject = Project & WithProducts & {
   boards: Array<Pick<Board, 'id' | 'view'>>
   tasks: Array<Pick<Task, 'id' | 'state' | 'runState' | 'executionState'>>
-  product: ProjectGroupRef | null
   program: ProjectGroupRef | null
 }
 
@@ -63,18 +71,18 @@ export function projectListItem(p: ListedProject, isMember: boolean, myRole: Pro
     tasks: p.tasks.map(t => ({
       id: t.id, state: t.state, runState: seesWork ? t.runState : null, executionState: seesWork ? t.executionState : null,
     })),
-    product: groupRef(p.product),
+    product: groupRef(p.products[0]?.product ?? null),
+    products: p.products.map(pp => groupRef(pp.product)!),
     program: groupRef(p.program),
     isMember,
     myRole,
   }
 }
 
-type OpenedProject = Project & {
+type OpenedProject = Project & WithProducts & {
   boards: Board[]
   tasks: Array<TaskWithKind & { assignedAgent: AgentRef | null }>
   agents: Array<ProjectAgent & { agent: AgentRef & { avatarUrl: string | null } }>
-  product: ProjectGroupRef | null
   program: ProjectGroupRef | null
 }
 
@@ -111,7 +119,8 @@ export function projectDetail(
     boards: p.boards.filter(b => seesWork || !showsOnlyWork({ kind: b.view })).map(boardFields),
     tasks: shown.tasks.map((t): ProjectTask => ({ ...taskFields(t, seesWork, shown.pointers), assignedAgent: agentRef(t.assignedAgent) })),
     agents: p.agents.map(projectAgentLink),
-    product: groupRef(p.product),
+    product: groupRef(p.products[0]?.product ?? null),
+    products: p.products.map(pp => groupRef(pp.product)!),
     program: groupRef(p.program),
     executionSite: seesWork && shown.executionSite
       ? { id: shown.executionSite.id, label: shown.executionSite.label, warning: shown.executionSite.warning }

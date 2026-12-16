@@ -22,3 +22,14 @@ describe('the address of a project’s own Timeline @SC-570', () => {
     for (const other of ['', '?tool=roadmap', '?tool=tasks&ttask=WEB-27']) expect(oldTimelineAddress(other)).toBeNull()
   })
 })
+
+describe('the roadmap by product in the address @SC-2515 @SC-2516', () => {
+  it('keeps the chosen products and Group by product, and leaves out what HQ does not read', async () => {
+    const { filtersOf, groupByOf, withFilters } = await import('../paths')
+    const at = withView(withFilters(of('from=BAKE'), { from: ['BAKE'], productIds: ['p-checkout', 'p-shop'] }), { groupBy: 'product' })
+    expect(at.toString()).toBe('from=BAKE&product=p-checkout&product=p-shop&group=product')
+    expect([filtersOf(at), groupByOf(at)]).toEqual([{ from: ['BAKE'], productIds: ['p-checkout', 'p-shop'] }, 'product'])
+    expect(filtersOf(of('product=not%20an%20id')).productIds).toBeUndefined()
+    expect(withView(at, { groupBy: 'project' }).get('group')).toBeNull()
+  })
+})

@@ -191,9 +191,11 @@ Change someone's role from the menu in their row, which says what each role allo
 
 ## Filing projects under products and programs
 
-A **product** is something your organisation makes or runs, and a **program** is a goal several projects work towards. Both only group projects: filing a project under one gives nobody access to anything. Neither is required.
+A **product** is something your organisation makes or runs, and a **program** is a goal several projects work towards. Neither gives anybody access to anything, and neither is required.
 
-Organisation administrators make them from **Organisation**, on the **Products** or **Programs** card. Select **New**, name it, and use **File a project** on its page to add projects. Or open a project's **Settings** and choose its **Product** or **Program**.
+A project names the products it works on, as many as it likes, in its **Settings** under **Products**: its administrators choose them, and its tasks can then say which of them they are for. See [Products](products.md).
+
+A project is filed under one program. Organisation administrators make programs from **Organisation**, on the **Programs** card: select **New**, name it, and use **File a project** on its page to add projects. Or open a project's **Settings** and choose its **Program**.
 
 ## Project settings
 
@@ -202,7 +204,8 @@ Open **Settings**. Each part saves on its own, and people who can't change a par
 | Part | What it holds |
 |---|---|
 | **Name**, **Key**, **Description**, **Lead** | The key starts every task's number (`WEB-1`), and is fixed once the first task exists. The lead is shown on the Overview and has no extra rights |
-| **Product**, **Program** | Where the project is filed: see above. Organisation administrators set these |
+| **Program** | The program the project is filed under: see above. Organisation administrators set it |
+| **Products** | The products the project works on, in order. Project administrators set these: see [Products](products.md#choose-the-products-a-project-works-on) |
 | **Space** | The space it is in, as a link. Organisation admins see **Move to another space…**: see [Move a project](close-move-and-take-over.md#move-a-project-to-another-space) |
 | **Dates** | **Starts** and **Finishes**, each optional |
 | **Who can see its tasks** | **Only its people**, **Everyone in** its space, or **Everyone in the organisation** |

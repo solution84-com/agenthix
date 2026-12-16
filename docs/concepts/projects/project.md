@@ -8,12 +8,12 @@ A **Project** is the primary unit of work in Agenthix. It is where tasks are cre
 
 A project is a scoped coordination zone — a bounded space where people define work, assign it to agents, and track progress. It is also a [place](./places.md): it opens on an Overview of how it is going ([planning.md](../tasks/planning.md#a-projects-overview)), its sections are listed in the panel beside the rail, and a conversation about it is docked beside whatever page is open. It is also one of the two owners of storage, the other being a person ([ADR-0061](../../adr/adr-0061-a-product-and-a-programme-group-work-and-own-nothing.md)): a project's files, workspaces and runs belong to the project, and so do its [knowledge](../knowledge/knowledge.md) pages. Storage is described in [workspace.md](../workspace/workspace.md).
 
-Every project is in exactly one [space](./spaces.md): a team space such as Finance, or a person's own space for their personal projects. A space groups projects and owns nothing; the project stays the trust boundary. Projects can optionally be filed under a Product (what is being built) and/or a Program (what strategic initiative this contributes to), but neither is required, and filing grants nobody anything.
+Every project is in exactly one [space](./spaces.md): a team space such as Finance, or a person's own space for their personal projects. A space groups projects and owns nothing; the project stays the trust boundary. A project can name the [products](./product.md) it works on (what is being built), from any of the organisation's product trees, and be filed under a Program (what strategic initiative this contributes to); neither is required, and neither grants anybody anything.
 
 Examples:
 - "Manage my personal life" — standalone, no product, no program
-- "Auth overhaul" — linked to Product: *Agenthix Site*
-- "Enterprise SSO" — linked to Product: *Agenthix Site* + Program: *Enterprise Readiness*
+- "Shop" — works on the products *Shop* and *Gift cards*
+- "Spring launch" — works on *Storefront*, filed under Program: *Spring sale*
 
 ---
 
@@ -22,7 +22,7 @@ Examples:
 ```mermaid
 erDiagram
     Space ||--o{ Project : "groups"
-    Product ||--o{ Project : "has (optional)"
+    Project ||--o{ ProjectProduct : "works on products, in order"
     Program ||--o{ Project : "has (optional)"
     Project ||--o{ TaskType : "has, with columns"
     Project ||--o{ Board : "saved views"
@@ -40,7 +40,7 @@ erDiagram
 | Relationship | Cardinality | Notes |
 |---|---|---|
 | Project → Space | Many-to-one | Every project is in one space; a personal project in its owner's ([spaces](./spaces.md)) |
-| Project → Product | Many-to-one (optional) | A project contributes to at most one product |
+| Project → Product | Many-to-many, in order | The products it works on (`ProjectProduct`), from any trees; its tasks name these or products under them ([product.md](./product.md)) |
 | Project → Program | Many-to-one (optional) | A project contributes to at most one program |
 | Project → TaskType | One-to-many | Every project has **Task**, **Epic** and **Initiative**, made with it, and may define more; each type has its own statuses, each in one task state ([task.md](../tasks/task.md#type-status-and-state)) |
 | Project → Board | One-to-many | Saved views of the project's tasks. The task state and execution boards are built in; a board never owns a task ([board.md](../tasks/board.md)) |
@@ -68,7 +68,7 @@ erDiagram
 | `startsOn`, `finishesOn` | date? | Optional calendar days; none means ongoing |
 | `closedAt`, `closedById` | datetime?, string? | Set by Close, cleared by Reopen |
 | `executionSiteId` | string? | The Execution Site holding the project's storage |
-| `productId` | string? | Optional link to a Product |
+| `productId` | string? | Deprecated: hq writes it as the first product the project works on, and reads nothing from it |
 | `programId` | string? | Optional link to a Program |
 | `defaultAgentId` | string? | Agent assigned to new tasks by default, and the one a new conversation starts with; the first agent added to a project with none becomes it |
 | `leadUserId` | string? | The project's lead, a member shown in its facts; it carries no rights of its own |
@@ -89,7 +89,7 @@ A project defines its **task types**, each with its own statuses, and every stat
 The atomic unit of work. A task has a title, description, type, status (so a task state), priority, a rank in the project's one order, and an optional agent assignment. What an agent is doing with it is its separate **execution state**, set by the system. A task has a **plan**, the days its work is meant to happen, kept apart from its Run at… time and its runs; a task may have a **parent** and be due for a **milestone**, each in any project ([planning.md](../tasks/planning.md)).
 
 ### How work starts, and routines
-Work starts only by an explicit act: a person's Run or Run at…, an agent's Start or Start all agents in the project's **Workroom**, or an agent's tool in a run a person started. A project's Workroom shows its agents at work; its **Runs** tool is the history ([runs-and-workroom.md](../tasks/runs-and-workroom.md)). A project may also have **routines**, repeatable runs of an agent on a cron schedule ([routines.md](../tasks/routines.md)). Every task in a project is done on behalf of a person, who answers its approvals ([task.md](../tasks/task.md#on-behalf-of)). The organisation sets the maximum depth of work agents start for each other and whether projects may let agents set start times; a project admin may only make the second stricter ([automation.md](../tasks/automation.md#settings)). A project's **Automation** tool holds what is left of those settings; the run time limit and archiving are in its **Settings** tool. **Settings** shows each part as a field only to the people who may change it, and as text to everyone else, who read one line naming the project's admins. A project's admins change its name, key, description, dates, lead, who can see its tasks, its default agent (one of the project's own agents, which new conversations start with), its model access, run time limit and archiving. Filing a project under a product or program, moving it to another space, and deleting it, are the organisation's admins'. The key is a field only until the project has a task; after that it is fixed text, because task numbers and links are made from it. The Execution Site where its files are kept and its agents run is shown, read only. Each part saves on its own as it is changed.
+Work starts only by an explicit act: a person's Run or Run at…, an agent's Start or Start all agents in the project's **Workroom**, or an agent's tool in a run a person started. A project's Workroom shows its agents at work; its **Runs** tool is the history ([runs-and-workroom.md](../tasks/runs-and-workroom.md)). A project may also have **routines**, repeatable runs of an agent on a cron schedule ([routines.md](../tasks/routines.md)). Every task in a project is done on behalf of a person, who answers its approvals ([task.md](../tasks/task.md#on-behalf-of)). The organisation sets the maximum depth of work agents start for each other and whether projects may let agents set start times; a project admin may only make the second stricter ([automation.md](../tasks/automation.md#settings)). A project's **Automation** tool holds what is left of those settings; the run time limit and archiving are in its **Settings** tool. **Settings** shows each part as a field only to the people who may change it, and as text to everyone else, who read one line naming the project's admins. A project's admins change its name, key, description, dates, lead, the products it works on, who can see its tasks, its default agent (one of the project's own agents, which new conversations start with), its model access, run time limit and archiving. Filing a project under a program, moving it to another space, and deleting it, are the organisation's admins'. The key is a field only until the project has a task; after that it is fixed text, because task numbers and links are made from it. The Execution Site where its files are kept and its agents run is shown, read only. Each part saves on its own as it is changed.
 
 ### The four roles
 
@@ -195,7 +195,7 @@ Every person also has a **personal project**, named **Personal**, in their own s
 - [planning.md](../tasks/planning.md) — parents, milestones and the roadmap, across projects
 - [project access](../../architecture/project-access.md) — how hq holds the two questions, tasks and work, apart
 - [spaces.md](./spaces.md) — the space every project is in, who can see a project's tasks, the org admin's take-over, moving a project
-- [product.md](./product.md) — what a product is; why projects reference one
+- [product.md](./product.md) — what a product is; the products a project works on and its tasks name
 - [program.md](./program.md) — what a program is; cross-cutting strategic initiatives
 - [personal-projects.md](./personal-projects.md) — each person's own project, whose runs are theirs
 - [places.md](./places.md) — a project, or a person's own space, as the place where conversations belong

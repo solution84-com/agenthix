@@ -32,3 +32,5 @@ SELECT 'the project with Task and Epic has ' || count(*) || ' Initiative types w
   WHERE t."projectId" = 'migration-check-project' AND t."kind" = 'INITIATIVE' HAVING count(*) <> 1 OR coalesce(sum(c.n), 0) <> 4;
 SELECT "id" || ' is open: ' || "open"::text FROM "TaskComment"
   WHERE "id" LIKE 'migration-check-comment-%' AND "open" <> ("id" = 'migration-check-comment-person');
+SELECT 'the project filed under a product does not work on it' WHERE NOT EXISTS (
+  SELECT 1 FROM "ProjectProduct" WHERE "projectId" = 'migration-check-project-product' AND "productId" = 'migration-check-product' AND "position" = 0);

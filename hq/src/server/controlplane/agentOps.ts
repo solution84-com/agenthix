@@ -8,6 +8,7 @@ import { CLAUDE_SDK_RUNTIME, type ProjectAccessLevel } from '@agenthix/core'
 import { DEFAULT_MODEL } from '../../agents/models'
 import { ControlPlaneError, callerUserId, type CallerContext } from './types'
 import { requireRoleFloor } from './authorize'
+import { asControlPlane } from './asControlPlane'
 import { projectsListedToRun } from './runProjectScope'
 import { freshRecipe, pictureContextFor, saveRecipePicture } from '../../pictures/service'
 import { takePictureSave } from '../../pictures/saveLimit'
@@ -100,12 +101,15 @@ export async function listProjectsOp(ctx: CallerContext, _args: unknown) {
   const projects = await prisma.project.findMany({
     where,
     orderBy: { createdAt: 'desc' },
+    include: { space: { select: { id: true, key: true, name: true, kind: true } } },
   })
   const withWork = await seesWork(projects.map(p => p.id))
   return {
     projects: projects.map(p => ({
       projectId: p.id, key: p.key, name: p.name,
       description: p.description, defaultAgentId: withWork.has(p.id) ? p.defaultAgentId : null,
+      // Its team space, as list_spaces names it to anyone; a person's own space is never named (it has no key to show).
+      space: p.space.kind === 'TEAM' ? { spaceId: p.space.id, key: p.space.key, name: p.space.name } : null,
     })),
     source: 'local',
   }
@@ -117,10 +121,18 @@ interface CreateProjectArgs {
   name: string
   description?: string
   defaultAgentId?: string
-  /** The team space it goes in, by id; General when left out (spaces spec S26a). */
+  /** Its key, by hq's key rule (2–6 letters); made from its name when left out. */
+  key?: string
+  /** The team space it goes in, by key or id (list_spaces lists them); General when left out (spaces spec S26a). */
   spaceId?: string
   /** Who can see its tasks; only its people when left out (owner's walk, 4 Dec), so a project an agent makes is not everyone's to see. */
   access?: ProjectAccessLevel
+}
+
+/** A space named by its id or its key; one named by neither is passed on as given, for the gate to refuse. */
+async function spaceIdOf(given: string): Promise<string> {
+  const found = await prisma.space.findFirst({ where: { OR: [{ id: given }, { key: given.toLowerCase() }] }, select: { id: true } })
+  return found?.id ?? given
 }
 
 /** The space gate's refusals are HttpErrors, which dataApi.ts would answer as an opaque 500; the caller should learn why. */
@@ -147,7 +159,7 @@ export async function createProjectOp(ctx: CallerContext, args: CreateProjectArg
     throw new ControlPlaneError('invalid', 'create_project: access is PRIVATE, SPACE or OPEN. Nothing was changed.')
   }
   const named = typeof args.spaceId === 'string' ? args.spaceId.trim() : ''
-  const space = await mayCreateIn(named || await ensureGeneralSpace(), userId)
+  const space = await mayCreateIn(named ? await spaceIdOf(named) : await ensureGeneralSpace(), userId)
   // A project's workspace is real bytes on one machine's disk, so it must
   // name a site. An agent has no picker to offer, so it gets the space's
   // default site while that one is available, else hq's default one — and
@@ -156,12 +168,12 @@ export async function createProjectOp(ctx: CallerContext, args: CreateProjectArg
     ? await prisma.executionSite.findUnique({ where: { id: space.defaultSiteId }, select: { id: true, status: true } })
     : null
   const executionSiteId = spaceSite && spaceSite.status !== 'REVOKED' ? spaceSite.id : await requireDefaultExecutionSiteId()
-  const project = await createProject({
-    name: args.name, description: args.description, defaultAgentId: args.defaultAgentId,
+  const project = await asControlPlane(() => createProject({
+    name: args.name, description: args.description, defaultAgentId: args.defaultAgentId, key: args.key,
     executionSiteId,
     createdByUserId: userId,
     space: { id: space.id },
     accessLevel: args.access ?? 'PRIVATE',
-  })
-  return { success: true, projectId: project.id, message: `Project '${args.name}' created`, source: 'local' }
+  }))
+  return { success: true, projectId: project.id, key: project.key, message: `Project '${args.name}' created`, source: 'local' }
 }

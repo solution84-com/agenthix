@@ -29,12 +29,12 @@ async function filterNames(projects: readonly { project: { id: string }; boards:
   const filters = projects.flatMap(p => p.boards.map(b => b.filter))
   const [agents, types, sprints] = await Promise.all([
     prisma.projectAgent.findMany({ where: { projectId, agentId: { in: named(filters, f => f.agentId) } }, select: { projectId: true, agent: { select: { id: true, name: true } } } }),
-    prisma.taskType.findMany({ where: { projectId, archivedAt: null, id: { in: named(filters, f => f.typeId) } }, select: { projectId: true, id: true, name: true } }),
+    prisma.taskType.findMany({ where: { OR: [{ projectId }, { projectId: null }], archivedAt: null, id: { in: named(filters, f => f.typeId) } }, select: { projectId: true, id: true, name: true } }),
     prisma.sprint.findMany({ where: { projectId, id: { in: named(filters, sprintIdOf) } }, select: { projectId: true, id: true, number: true, name: true } }),
   ])
   return id => ({
     agents: agents.filter(a => a.projectId === id).map(a => a.agent),
-    types: types.filter(t => t.projectId === id).map(t => ({ id: t.id, name: t.name })),
+    types: types.filter(t => t.projectId === id || t.projectId === null).map(t => ({ id: t.id, name: t.name })),
     sprints: sprints.filter(s => s.projectId === id).map(s => ({ id: s.id, name: sprintTitle(s) })),
   })
 }

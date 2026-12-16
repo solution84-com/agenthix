@@ -18,6 +18,7 @@ import { listBoards } from '../../projects/boardListService'
 import { BOARD_NOT_FOUND, readBoard, type BoardRef } from '../../projects/boardViewService'
 import { refuseExecutionBoard, saveBoard } from '../../projects/boardSaveService'
 import { listTaskTypes } from '../../projects/taskTypeService'
+import { listOrgTaskTypes } from '../../projects/orgTaskTypes'
 import { listCustomFields } from '../../projects/fieldService'
 import { readProjectSprints, type SprintSummary } from '../../projects/projectSprintView'
 import { finishProjectSprint, SPRINT_NOT_FOUND, sprintOf, startProjectSprint, unfinishedGoTo, updateProjectSprint } from '../../projects/projectSprintService'
@@ -36,10 +37,11 @@ function sprintOut(s: Pick<SprintSummary, 'id' | 'number' | 'name' | 'startDate'
 
 export async function listBoardsOp(ctx: CallerContext, args: { projectId: string }) {
   const reader = await requireProjectEntitlement(ctx, args.projectId, 'list_boards', 'see tasks')
-  const [project, boards, types, fields, sprints] = await Promise.all([
+  const [project, boards, own, org, fields, sprints] = await Promise.all([
     prisma.project.findUniqueOrThrow({ where: { id: args.projectId }, select: { key: true } }),
     listBoards(args.projectId, reader.seesWork),
     listTaskTypes(args.projectId),
+    listOrgTaskTypes(),
     listCustomFields(args.projectId),
     readProjectSprints(args.projectId, reader),
   ])
@@ -51,8 +53,9 @@ export async function listBoardsOp(ctx: CallerContext, args: { projectId: string
       ...(Object.keys(b.filter).length > 0 ? { filter: filters[i] } : {}),
       columns: b.spread.map(c => ({ name: c.name, tasks: c.count })),
     })),
-    types: types.map(t => ({
-      typeId: t.id, name: t.name, kind: t.kind,
+    // The project's own types, then the organisation's (`organisation: true`), which every project offers.
+    types: [...own, ...org].map(t => ({
+      typeId: t.id, name: t.name, kind: t.kind, ...(t.projectId === null ? { organisation: true } : {}),
       columns: t.columns.map(c => ({ columnId: c.id, name: c.name, state: c.state, ...(c.defaultForState ? { defaultForState: true } : {}) })),
     })),
     fields: fields.map(f => ({ fieldId: f.id, name: f.name, options: f.options.map(o => ({ optionId: o.id, name: o.name })) })),

@@ -14,6 +14,7 @@ import { personActor } from './taskActivity'
 import { taskNow } from './taskWire'
 import { moveTask as moveTaskRecord } from './taskColumnService'
 import { createTaskType as createType, deleteTaskType as deleteType, listTaskTypes, reorderTaskTypes as reorderTypes, setTaskTypeArchived, updateTaskType as updateType } from './taskTypeService'
+import { listOrgTaskTypes } from './orgTaskTypes'
 import {
   addTypeColumn as addColumn, moveColumnToState as moveColumn, removeTypeColumn as removeColumn, reorderTypeColumns as reorderColumns,
   setDefaultColumn as setDefault, tasksInColumn, updateTypeColumn as updateColumn,
@@ -46,14 +47,20 @@ function ids(value: unknown, what: string): string[] {
 async function projectOfType(typeId: string): Promise<string> {
   const type = await prisma.taskType.findUnique({ where: { id: typeId }, select: { projectId: true } })
   if (!type) throw new HttpError(404, 'Task type not found')
+  if (type.projectId === null) throw new HttpError(403, ORG_TYPE_HERE)
   return type.projectId
 }
 
 async function projectOfColumn(columnId: string): Promise<string> {
   const column = await prisma.typeColumn.findUnique({ where: { id: columnId }, select: { type: { select: { projectId: true } } } })
   if (!column) throw new HttpError(404, 'Status not found')
+  if (column.type.projectId === null) throw new HttpError(403, ORG_TYPE_HERE)
   return column.type.projectId
 }
+
+/** The organisation's types are no project's to change: an organisation admin changes them through a connection. */
+const ORG_TYPE_HERE = "That task type is the organisation's, offered in every project: an organisation admin changes it, not a project. Nothing was changed."
+
 
 const CHANGING_TYPES = "Changing this project's task types"
 
@@ -88,10 +95,15 @@ export const moveTask = async (args: MoveTaskArgs, context: Ctx): Promise<TaskFi
 
 // ── Types ──
 
-export const getTaskTypes = async (args: { projectId: string; includeArchived?: boolean }, context: Ctx): Promise<TaskTypeView[]> => {
+/**
+ * The project's own types; with `offered`, the organisation's after them, which every project offers: what a task is
+ * made of or changed to, and what its type is read from. Settings lists the project's own alone, which it changes.
+ */
+export const getTaskTypes = async (args: { projectId: string; includeArchived?: boolean; offered?: boolean }, context: Ctx): Promise<TaskTypeView[]> => {
   const user = userOf(context)
   await requireSeesTasks(args.projectId, user.id)
-  return listTaskTypes(args.projectId, args.includeArchived === true)
+  const own = await listTaskTypes(args.projectId, args.includeArchived === true)
+  return args.offered === true ? [...own, ...await listOrgTaskTypes(args.includeArchived === true)] : own
 }
 
 export const createTaskType = async (args: { projectId: string; name: string; icon?: string }, context: Ctx): Promise<TaskTypeView> => {

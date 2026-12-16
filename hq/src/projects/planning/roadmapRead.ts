@@ -15,7 +15,10 @@ import { milestoneAddress } from './milestoneAddress'
 import { dayOf, planCards, readCards, type CardRead, type Reader } from './planCards'
 import { milestonesDueFor, readPlanIn, readPlanOf, readPlanOfNone } from './planRead'
 import { beneath, milestoneOf, milestoneTotal, type Plan, type PlanTask, type Sees } from './progress'
-import { choosesCards, optionsOf, parseRoadmapFilter, shows, type RoadmapFilter } from './roadmapFilter'
+import { choosesCards, optionsOf, parseRoadmapFilter, productsChosen, shows, type RoadmapFilter } from './roadmapFilter'
+import { groupsByProduct } from './roadmapByProduct'
+import { allProductNodes } from '../../products/projectProducts'
+import { forestOrder } from '../../products/productTree'
 import { chosenFrom, type Chosen } from './roadmapFrom'
 import type { MilestoneNamed, NoneShown, Roadmap, RoadmapCard, RoadmapGroup, RoadmapSection, ShownCards } from './roadmapTypes'
 import { datedIn, spanOf, type Dated, type Days } from './rowDates'
@@ -29,7 +32,11 @@ export type MilestoneRow = Prisma.MilestoneGetPayload<{ select: typeof MILESTONE
 const NEXT_FIRST = [{ date: { sort: 'asc', nulls: 'last' } }, { createdAt: 'asc' }, { id: 'asc' }] satisfies Prisma.MilestoneOrderByWithRelationInput[]
 
 /** Who looks, at what, and narrowed how. `flow`: what waits for what is read too; `dates`: when each thing is. */
-export type Look = { flow?: boolean; dates?: boolean; reader: Reader; /** One project; none, every one the reader sees. */ only?: string; filter: RoadmapFilter; /** Whose milestones, as the filter names them. */ chosen: Chosen; /** The projects whose work they see. */ works: Sees }
+export type Look = {
+  flow?: boolean; dates?: boolean; reader: Reader; /** One project; none, every one the reader sees. */ only?: string; filter: RoadmapFilter; /** Whose milestones, as the filter names them. */ chosen: Chosen; /** The projects whose work they see. */ works: Sees
+  /** The products the filter chooses and every one under them (`productsChosen`); none where it chooses none. */ products?: ReadonlySet<string>
+  /** Every product, as its tree draws it: the order products are offered and grouped in. */ productOrder?: readonly string[]
+}
 
 /** The milestones on a roadmap, before any filter: those of the projects looked at, and those their tasks are due for. */
 export async function onRoadmap({ reader, only }: Pick<Look, 'reader' | 'only'>): Promise<Prisma.MilestoneWhereInput> {
@@ -110,7 +117,7 @@ async function shownBy(look: Look, reads: readonly Read[], noneOf: Sees): Promis
   const linked = flow || asksBlocked ? await linksOf(reads, look, noneOf) : null
   const blocked = linked && asksBlocked ? blockedCards(linked.links, reader.sees, linked.cardOfTask) : new Set<string>()
   const cards = new Map(reads.flatMap(r => [...r.cards]))
-  const isShown = ({ id }: PlanTask) => { const read = cards.get(id); return !!read && (!choosesCards(filter) || !!filter.keep?.includes(id) || shows(filter, read, works, blocked)) }
+  const isShown = ({ id }: PlanTask) => { const read = cards.get(id); return !!read && (!choosesCards(filter) || !!filter.keep?.includes(id) || shows(filter, read, works, blocked, look.products)) }
   const flows = linked && flow
     ? liftLinks(linked.links, reads.flatMap(r => r.parts.map(p => ({ cards: p, shown: new Set(p.filter(isShown).map(t => t.id)) }))), reader.projects, linked.cardOfTask) : null
   // Each with what is beneath it, as a card's own is: what the links were read with has only what is above.
@@ -129,7 +136,8 @@ async function shownBy(look: Look, reads: readonly Read[], noneOf: Sees): Promis
 const wireOf = ({ m, section: s }: { m: MilestoneRow; section: Section }, reader: Reader, shown: ShownCards): RoadmapSection =>
   ({ milestone: milestoneNamed(m, reader), total: s.total, split: s.split, unseen: s.unseen, ungrouped: s.ungrouped, ...shown })
 
-export type GroupBy = 'project' | 'date'
+export type GroupBy = 'project' | 'date' | 'product'
+export const GROUP_BYS: readonly GroupBy[] = ['project', 'date', 'product']
 
 /** The milestones not released, next first, those with no date last, then what has none; and how many have been released. */
 export async function readRoadmap(look: Look, groupBy: GroupBy = 'date'): Promise<Roadmap> {
@@ -146,11 +154,16 @@ export async function readRoadmap(look: Look, groupBy: GroupBy = 'date'): Promis
   const read = await readSections(milestones, look)
   const shownOf = await shownBy(look, [read, none], noneOf)
   const sections = read.sections.map(s => ({ projectId: s.m.projectId, wire: wireOf(s, reader, shownOf(s.section.cards)) }))
+  const byProduct = only === undefined && groupBy === 'product'
   return {
-    groups: groupsOf(look, groupBy, sections, none.ungrouped.map(({ projectId, ...beside }, n) => ({ projectId, shown: { ...shownOf(none.parts[n]!), ...beside } }))), released,
+    groups: byProduct
+      ? groupsByProduct({ sections: read.sections, none: none.parts[0] ?? [], beside: none.ungrouped[0]?.ungrouped ? { ungrouped: none.ungrouped[0].ungrouped } : null, cards: new Map([...read.cards, ...none.cards]), order: look.productOrder ?? [] },
+        shownOf, (s, shown) => wireOf(s, reader, shown))
+      : groupsOf(look, groupBy, sections, none.ungrouped.map(({ projectId, ...beside }, n) => ({ projectId, shown: { ...shownOf(none.parts[n]!), ...beside } }))),
+    released,
     ...(look.dates ? { covers: spanOf([read.covers, none.covers]) } : {}),
     options: {
-      ...optionsOf([...read.cards.values(), ...none.cards.values()], look.works),
+      ...optionsOf([...read.cards.values(), ...none.cards.values()], look.works, look.productOrder),
       from: from === null ? null : [only!, ...from.map(m => m.projectId).filter(id => id !== only)].flatMap(id => reader.projects.get(id) ?? []),
     },
   }
@@ -182,14 +195,16 @@ export async function lookOf(args: RoadmapArgs | void, context: Ctx): Promise<Lo
   const only = args?.projectId ?? undefined
   if (only !== undefined) await requireSeesTasks(only, me)
   const filter = parseRoadmapFilter(args), reader = await readerOf(me)
-  const [chosen, works] = await Promise.all([chosenFrom(filter, reader, me), projectsWithWork([...reader.sees], me)])
-  return { reader, only, flow: args?.flow === true, dates: args?.dates === true, filter, chosen, works }
+  const [chosen, works, products, productOrder] = await Promise.all([
+    chosenFrom(filter, reader, me), projectsWithWork([...reader.sees], me), productsChosen(filter), allProductNodes().then(forestOrder),
+  ])
+  return { reader, only, flow: args?.flow === true, dates: args?.dates === true, filter, chosen, works, products, productOrder }
 }
 
 /** `groupBy`: how every project's is drawn; one project's has its own parts. */
 export const getRoadmap = async (args: (RoadmapArgs & { groupBy?: GroupBy }) | void, context: Ctx): Promise<Roadmap> => {
   const groupBy = args?.groupBy ?? 'project'
-  if (groupBy !== 'project' && groupBy !== 'date') throw new HttpError(400, 'groupBy must be project or date')
+  if (!GROUP_BYS.includes(groupBy)) throw new HttpError(400, 'groupBy must be project, date or product')
   return readRoadmap(await lookOf(args, context), groupBy)
 }
 

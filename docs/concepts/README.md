@@ -13,7 +13,7 @@ flowchart TD
     ORG --> AG["Agents: definitions held by hq"]
     ORG --> PRJ["Projects"]
     SPC["Spaces: team spaces and each person's own; every project is in one, and they own nothing"] -.->|"group"| PRJ
-    PROD["Products and programs: group projects, own nothing"] -.->|"group"| PRJ
+    PROD["Products and programs: projects work on products and file under programs; they own nothing"] -.->|"name"| PRJ
     PPL -->|"viewer, planner, member or admin of"| PRJ
     AG -->|"assigned to"| PRJ
     TEAM["Teams: people and agents"] -->|"one member of, written through"| PRJ
@@ -32,7 +32,7 @@ flowchart TD
 **The ideas that shape everything else:**
 
 - **Only projects and people own things.** Storage and repositories belong to a project or to
-  a person; the keys to AI belong to the organisation, held by HQ. An agent owns nothing and carries no authority; a space, a product or a program only groups projects.
+  a person; the keys to AI belong to the organisation, held by HQ. An agent owns nothing and carries no authority; a space, a product or a program owns nothing and opens nothing.
 - **Every project is in one space**, a department's, a product line's or a person's own. A space role gives no
   project's work; organisation admins see that every project exists and get in only by taking it over, visibly
   ([spaces](projects/spaces.md)).

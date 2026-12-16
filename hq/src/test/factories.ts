@@ -119,7 +119,7 @@ function projectKey(): string {
 export async function createProject(data: Record<string, unknown> = {}) {
   const site = 'executionSiteId' in data ? null : await ensureExecutionSite()
   const space = 'spaceId' in data || 'space' in data ? null : await defaultSpaceOf(data.personalOwnerId)
-  return prisma.project.create({
+  const project = await prisma.project.create({
     data: {
       name: 'Test Project',
       key: projectKey(),
@@ -130,6 +130,9 @@ export async function createProject(data: Record<string, unknown> = {}) {
       ...data,
     } as any,
   })
+  // A product it is filed under is one it works on, as the product tree's migration carries `Project.productId` forward.
+  if (typeof data.productId === 'string') await prisma.projectProduct.create({ data: { projectId: project.id, productId: data.productId } })
+  return project
 }
 
 /**

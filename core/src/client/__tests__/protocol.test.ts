@@ -5,8 +5,8 @@ import {
 } from '../index.js'
 
 describe('the client protocol @SC-1130 @SC-2463', () => {
-  it('is 2.0, with its own header and handshake field @SC-2021 @SC-2223 @SC-2313', () => {
-    expect(CLIENT_PROTOCOL_VERSION).toBe('2.0')
+  it('is 2.1, with its own header and handshake field @SC-2021 @SC-2223 @SC-2313', () => {
+    expect(CLIENT_PROTOCOL_VERSION).toBe('2.1')
     expect(CLIENT_PROTOCOL_VERSION_HEADER).toBe('X-Client-Protocol-Version')
     expect(CLIENT_PROTOCOL_HANDSHAKE_FIELD).toBe('clientProtocolVersion')
     expect(CLIENT_PROTOCOL_REFUSED).toBe('client_protocol_refused')
@@ -30,8 +30,8 @@ describe('the client protocol @SC-1130 @SC-2463', () => {
     expect(decideClientProtocol('1.12')).toEqual({
       ok: false,
       refusal: {
-        error: 'This app speaks protocol 1.12 and HQ speaks 2.0, too far apart to work together: upgrade this app.',
-        reason: 'too_far_apart', hqVersion: '2.0', clientVersion: '1.12', upgrade: 'client',
+        error: 'This app speaks protocol 1.12 and HQ speaks 2.1, too far apart to work together: upgrade this app.',
+        reason: 'too_far_apart', hqVersion: '2.1', clientVersion: '1.12', upgrade: 'client',
       },
     })
   })
@@ -60,8 +60,8 @@ describe('the client protocol @SC-1130 @SC-2463', () => {
     expect(decideClientProtocol(presented)).toEqual({
       ok: false,
       refusal: {
-        error: `This app stated the protocol version ${JSON.stringify(presented)}, which is not one; HQ speaks 2.0.`,
-        reason: 'malformed', hqVersion: '2.0', clientVersion: presented, upgrade: 'client',
+        error: `This app stated the protocol version ${JSON.stringify(presented)}, which is not one; HQ speaks 2.1.`,
+        reason: 'malformed', hqVersion: '2.1', clientVersion: presented, upgrade: 'client',
       },
     })
   })

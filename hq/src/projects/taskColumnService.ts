@@ -8,6 +8,7 @@
  * ranks. A move starts nothing (D6); a move to Done takes the task out of its agent's line, as the work is decided.
  */
 import { HttpError, prisma } from 'wasp/server'
+import { offeredIn } from './orgTaskTypes'
 import type { TaskState } from '@prisma/client'
 import { recordActivity } from '../server/dashboard/activity'
 import { triggerSnapshotPush } from '../server/dashboard/debouncedPush'
@@ -44,7 +45,7 @@ export async function moveTask(taskId: string, move: TaskMove, actor: TaskActor 
 
     const typeId = move.typeId ?? task.typeId ?? builtIn!.TASK
     const type = await typeWithColumns(tx, typeId)
-    if (!type || type.projectId !== task.projectId) throw new HttpError(400, "That task type is not one of this project's. Nothing was changed.")
+    if (!type || !offeredIn(type, task.projectId)) throw new HttpError(400, "That task type is not one this project offers. Nothing was changed.")
     if (type.archivedAt && type.id !== task.typeId) throw new HttpError(400, 'That task type is archived: bring it back first. Nothing was changed.')
 
     let column = type.columns.find(c => c.id === task.columnId)

@@ -25,7 +25,7 @@ import { Subtasks } from '../task/Subtasks'
 const WEB = { id: 'p1', key: 'WEB', name: 'Website' }, APP = { id: 'p2', key: 'APP', name: 'Mobile app' }
 const row = (over: Partial<SubtaskRow> = {}): SubtaskRow => ({
   id: 's1', key: 'WEB-2', title: 'Write the prices', type: { name: 'Task', kind: 'TASK' }, status: 'To do', state: 'TODO', project: WEB,
-  due: null, atRisk: null, progress: null, mayPlan: true, mayTakeOff: true, waitsFor: [], ...over,
+  due: null, atRisk: null, progress: null, mayPlan: true, products: [], mayTakeOff: true, waitsFor: [], ...over,
 })
 const read = (over: Partial<TaskSubtasks> = {}): TaskSubtasks => ({
   progress: { done: 1, total: 4, inProgress: 0, todo: 3, backlog: 0 }, unseen: 0, atRisk: null, milestone: null, milestoneFrom: null, subtasks: [row()], ...over,

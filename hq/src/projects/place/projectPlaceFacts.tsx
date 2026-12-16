@@ -18,6 +18,9 @@ function SiteFact({ site, projectKey }: { site: FactsSite; projectKey: string })
   )
 }
 
+const productsFact = (products: ReadonlyArray<{ name: string }>): PlaceFact =>
+  ({ label: products.length > 1 ? 'Products' : 'Product', value: products.length > 0 ? products.map(p => p.name).join(', ') : 'None' })
+
 /** A project's facts: a personal project's say it is only its person's; a shared one's who leads it and how it is set up. */
 export function projectFacts(project: {
   key: string
@@ -26,6 +29,8 @@ export function projectFacts(project: {
   lead: { username: string } | null
   executionSite: FactsSite
   product: { name: string } | null
+  /** All it works on, in order; where it is not read, the first alone. */
+  products?: Array<{ name: string }>
   personalSpace?: boolean
   startsOn?: Date | string | null
   finishesOn?: Date | string | null
@@ -50,7 +55,7 @@ export function projectFacts(project: {
     { label: 'Lead', value: project.lead?.username ?? 'None' },
     site,
     { label: 'Default agent', value: defaultAgent ?? 'None' },
-    { label: 'Product', value: project.product?.name ?? 'None' },
+    productsFact(project.products ?? (project.product ? [project.product] : [])),
     { label: 'Who can see its tasks', value: accessWords(project.accessLevel, spaceName).name },
   ]
 }

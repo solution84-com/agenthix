@@ -89,9 +89,9 @@ and the same role floors — and a run in a project is refused the tools that ac
 | **Org** | `get_org` · `list_teams` | default |
 | | `update_org` · `create_team` | administrative |
 | **Product** | `list_products` · `get_product` | default |
-| | `create_product` · `update_product` · `delete_product` | administrative |
-| **Project** | `list_projects` | default |
-| | `create_project` | administrative |
+| | `create_product` · `update_product` · `delete_product` · `set_project_products` | administrative |
+| **Project** | `list_projects` · `list_spaces` | default |
+| | `create_project` · `create_space` | administrative |
 | **Board** | `list_boards` · `get_board` · `rename_sprint` | default |
 | | `create_board` · `finish_sprint` · `start_sprint` | administrative |
 | **Milestone** | `list_milestones` · `get_roadmap` · `create_milestone` · `update_milestone` | default |
@@ -117,16 +117,28 @@ and the same role floors — and a run in a project is refused the tools that ac
 
 ## Creating a project
 
-`create_project` creates a project in a team space, named by id (`spaceId`), or in General when none is named
+`create_project` creates a project in a team space, named by key or id (`spaceId`), or in General when none is named
 (`createProjectOp`, `hq/src/server/controlplane/agentOps.ts`). After its role floor it goes through the same gate as
 New project: only that space's admins create its projects, so anyone else is refused with the space's admins named,
 and nothing is made (`requireMayCreateProjectIn`, `hq/src/spaces/projectCreateGate.ts`). The person the call is for
 becomes the project's first admin, and it starts on the space's default site while that site is connected, else
 hq's default. Only its people see its tasks unless the call passes `access`: `SPACE` for everyone in its
-space or `OPEN` for everyone in the organisation; anything else is refused. A space is named by id only, never by key, and a person's own space is refused as a missing one is
+space or `OPEN` for everyone in the organisation; anything else is refused. Its `key` is the one the call chooses, by hq's key rule (2 to 6 letters, refused when taken
+or reserved), or one made from its name. A person's own space is refused as a missing one is
 ([spaces](../../concepts/projects/spaces.md)). Applying a workforce template in the Library, a person's act, checks the gate of the
 team space the person chose for its projects (General when none is named) the same way before anything is made, and the
 projects it makes start Private. No tool applies a template: an agent only proposes one.
+
+`list_spaces` lists the organisation's team spaces, which everyone in it sees, each with its key and id, the caller's
+role in it and whether they may create projects there (`listSpacesOp`, `hq/src/server/controlplane/spaceOps.ts`). A
+person's own space is never listed.
+
+`create_space` makes a team space through the same checks as the screen's New space (`createTeamSpace`,
+`hq/src/spaces/spaceActions.ts`; `createSpaceOp`, `hq/src/server/controlplane/spaceOps.ts`): only an organisation
+admin, by the role floor and again by the action, with its name, its key by the space key rule (refused when taken)
+and an optional description. Being an organisation admin makes no one a space's admin, so the call names its admins
+(`adminIds`, people of the organisation); left out, the person the call is for is its one admin. It answers the
+space's key and id, and `list_spaces` lists it from then on.
 
 ## What the live preview tools do
 
@@ -313,8 +325,35 @@ as a person's own Claude Code, which agents never call. It authenticates with a 
 not with an org-wide key (there is none): the call is that person, narrowed by the connection's permission groups
 and project list. Each tool belongs to one group (read, change tasks, start work, manage), in
 `hq/src/server/controlplane/connectionGroups.ts`; a tool with no group, such as the agent-only
-`remember` and `set_result`, is refused to a connection. See
+`remember` and `set_result`, is refused to a connection. A refusal or error from an operation is the tool's `isError`
+result: its text, and beside it `structuredContent: { error: { code } }`, the control plane's code (`forbidden`,
+`not_found`, `invalid`, `conflict` or `unavailable`), so a client can tell a refusal from a failure. `agenthix-cli`
+(`cli/`) is a client of this endpoint: it reads `tools/list`, offers each tool as a command, and sets its exit code
+from that code. See
 [identity-and-trust.md](../identity-and-trust.md#a-persons-own-connection-to-hq).
+
+### The organisation's task types, through a connection only
+
+An organisation task type is defined once, with its statuses, and every project offers it beside its own types (Task,
+Epic, Initiative and its custom ones): it is a `TaskType` with no project (`projectId` null), so a change to it reaches
+every project, with no copies (`hq/src/projects/orgTaskTypes.ts`). A task names one by `typeId` on `create_task`,
+`update_task` and `list_tasks`, as it names a project's; `list_boards` lists the organisation's types after the
+project's, each with `organisation: true`, and a board of one in a project shows that project's tasks alone. Only the
+CUSTOM kind. Its name is unique, ignoring case, across the organisation's types and every project's: a clash is refused
+at creation or rename, either way round, naming no project. It is archived, never deleted, and archived only while no
+task of it is open in any project.
+
+Four tools, which only a person's connection is offered (`orgTaskTypeToolSchemas.ts`, `orgTaskTypeOps.ts`): no agent's
+tool list or tool search has them, and hq refuses them to every run and turn.
+
+| Tool | Group | Who |
+|---|---|---|
+| `list_org_task_types` | Read | anyone in the organisation: names, icons and statuses, no project's data |
+| `create_org_task_type` (name, icon, its statuses in order, each with its state and whether it is the state's default) | Manage | an organisation admin, on a connection not limited to some projects |
+| `update_org_task_type` (name, icon) | Manage | the same |
+| `archive_org_task_type` (`archived: false` brings it back) | Manage | the same |
+
+No screen changes one: a project's settings refuse to rename, archive or change the statuses of an organisation's type.
 
 ## A tool is declared in two places
 

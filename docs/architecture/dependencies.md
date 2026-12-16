@@ -10,7 +10,7 @@ this document is how it works today.
 
 | Level | Where it is named | Pinned by | Moved by |
 |---|---|---|---|
-| **npm packages** | each module's `package.json` (the root, `hq`, `site`, `site/opencode-plugin`, `host`, `console`, `console-web`, `ui`, `core`, `relay`, `tests/cross-app`) | its `package-lock.json` | `scripts/deps/npm.mjs` |
+| **npm packages** | each module's `package.json` (the root, `hq`, `site`, `site/opencode-plugin`, `host`, `console`, `console-web`, `ui`, `core`, `relay`, `cli`, `tests/cross-app`) | its `package-lock.json` | `scripts/deps/npm.mjs` |
 | **Images from outside** | the `FROM` lines of every Dockerfile; `image:` in compose files and in workflows' service containers; image constants in code (the Postgres and Caddy images the host service runs) | a digest (`name:tag@sha256:…`) | `scripts/deps/images.mjs` |
 | **Workflow actions** | the `uses:` lines of `.github/workflows/` | a commit, with the release in a comment (`@<commit> # v7.0.1`) | `scripts/deps/actions.mjs` |
 | **Node** | `.nvmrc`, every Dockerfile's `FROM`, each module's `engines`, and the comments, documents and test scripts that name the version | the exact version in `.nvmrc` | `scripts/deps/images.mjs`, with the images |

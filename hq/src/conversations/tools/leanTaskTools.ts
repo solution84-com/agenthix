@@ -23,7 +23,7 @@ const UPDATE_TASK = 'update_task'
 
 export const LEAN_UPDATE_FIELDS = ['taskId', 'title', 'description', 'state', 'columnId', 'assignedAgentId', 'archived'] as const
 export const PLAN_FIELDS = [
-  'taskId', 'typeId', 'priority', 'labels', 'planStart', 'planFinish', 'milestoneId', 'fieldValues',
+  'taskId', 'typeId', 'priority', 'labels', 'planStart', 'planFinish', 'milestoneId', 'productIds', 'fieldValues',
   'parent', 'blockedBy', 'sprintId', 'afterTaskId', 'beforeTaskId', 'workspaceId', 'modelChoice',
 ] as const
 
@@ -46,7 +46,7 @@ export const LEAN_TOOLS: readonly LeanTool[] = [
     runs: UPDATE_TASK,
     area: 'planning',
     description:
-      'Plan one task: its type, priority, labels, plan dates, milestone, custom fields, parent, what it waits on, sprint or place in the ' +
+      'Plan one task: its type, priority, labels, plan dates, milestone, products, custom fields, parent, what it waits on, sprint or place in the ' +
       "project's order; or the workspace it works in, or the model its runs use. Starts nothing.",
     schema: picked(UPDATE_TASK, PLAN_FIELDS),
   },

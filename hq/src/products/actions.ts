@@ -10,14 +10,15 @@ import { requireRole } from '../server/identity/requireRole'
 import {
   createProduct as createProductRecord,
   updateProduct as updateProductRecord,
-  deleteProduct as deleteProductRecord,
   createProgram as createProgramRecord,
   updateProgram as updateProgramRecord,
   deleteProgram as deleteProgramRecord,
 } from './productService'
+import { deleteProduct as deleteProductRecord } from './productDelete'
+import { readerOf } from '../projects/planning/subtasks'
 
 export const createProduct: CreateProduct<
-  { name: string; slug?: string; description?: string; vision?: string; status?: 'active' | 'sunset' },
+  { name: string; slug?: string; description?: string; vision?: string; status?: 'active' | 'sunset'; parentId?: string | null },
   any
 > = async (args, context) => {
   await requireRole(context, 'ADMIN', 'Creating a product')
@@ -25,19 +26,20 @@ export const createProduct: CreateProduct<
 }
 
 export const updateProduct: UpdateProduct<
-  { productId: string; name?: string; slug?: string; description?: string | null; vision?: string | null; status?: 'active' | 'sunset' },
+  { productId: string; name?: string; slug?: string; description?: string | null; vision?: string | null; status?: 'active' | 'sunset'; parentId?: string | null },
   any
 > = async (args, context) => {
   await requireRole(context, 'ADMIN', 'Updating a product')
   return updateProductRecord(args)
 }
 
-export const deleteProduct: DeleteProduct<{ productId: string }, any> = async (
-  { productId },
+/** `force`: a product in use is taken off everything that names it, its children moved up (rule 4). */
+export const deleteProduct: DeleteProduct<{ productId: string; force?: boolean }, { deleted: true; forced: boolean }> = async (
+  { productId, force },
   context,
 ) => {
   await requireRole(context, 'ADMIN', 'Deleting a product')
-  return deleteProductRecord(productId)
+  return deleteProductRecord(productId, { userId: context.user!.id }, (await readerOf(context.user!.id)).sees, force ?? false)
 }
 
 export const createProgram: CreateProgram<

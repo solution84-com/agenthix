@@ -6,6 +6,7 @@
  * actions (which add auth) and MCP tool handlers (which add response formatting).
  */
 import { prisma } from 'wasp/server'
+import { fileProjectUnderProduct } from '../products/projectProducts'
 import type { Prisma } from '@prisma/client'
 import { HttpError } from 'wasp/server'
 import { SITE_PROTOCOL_VERSION, checkProtocolCompatibility, type ProjectAccessLevel } from '@agenthix/core'
@@ -200,6 +201,8 @@ export async function createProject(params: {
     throw err
   })
   await appointFirstProjectAdmin(project.id, personalOwnerId ?? params.createdByUserId)
+  // The product it is filed under is the first it works on (`Project.productId` is deprecated).
+  if (productId) await prisma.projectProduct.create({ data: { projectId: project.id, productId } })
   // Provision the project's files/ home with ROADMAP.md bootstrap (ADR-0039 §1 + ADR-0031).
   // Keyed by immutable project id — the files/ dir replaces the old projects/{slug} working dir.
   //
@@ -264,8 +267,8 @@ export async function updateProject(params: {
   if (params.name !== undefined) data.name = checkedProjectName(params.name)
   const description = checkedProjectDescription(params.description)
   if (description !== undefined) data.description = description
+  // The deprecated filing writes the products the project works on, which write `productId` back.
   const checkedProduct = checkedLinkId(productId, 'product')
-  if (checkedProduct !== undefined) data.productId = checkedProduct
   const checkedProgram = checkedLinkId(programId, 'program')
   if (checkedProgram !== undefined) data.programId = checkedProgram
   const checkedAgent = checkedLinkId(defaultAgentId, 'agent')
@@ -291,6 +294,7 @@ export async function updateProject(params: {
     data.key = newKey
   }
 
+  if (checkedProduct !== undefined) await fileProjectUnderProduct(projectId, checkedProduct)
   const updated = await prisma.project.update({ where: { id: projectId }, data: { ...data, ...params.dates } })
 
   triggerSnapshotPush()

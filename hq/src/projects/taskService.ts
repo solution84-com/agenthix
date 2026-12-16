@@ -27,6 +27,7 @@ import { TASK_KIND_INCLUDE } from './taskWire'
 import { recordMilestoneMove } from './planning/milestoneActivity'
 import { holdToJoin, type CheckedMilestoneId } from './planning/milestones'
 import { atOnce } from './planning/atOnce'
+import { checkedTaskProducts, defaultTaskProducts, writeTaskProducts } from '../products/projectProducts'
 
 export { archiveTask, unarchiveTask } from './taskArchive'
 
@@ -79,9 +80,12 @@ export async function createTask(params: {
   state?: TaskState | null
   /** What it is put on from the start (planning/milestones.ts). */
   milestoneId?: CheckedMilestoneId | null
+  /** The products it is for, unchecked: each its project names or one under it. Omitted: the project's one product, when it names exactly one. */
+  productIds?: unknown
 }) {
-  const { priority, labels, origin, by, typeId, columnId, state, ...rest } = params
+  const { priority, labels, origin, by, typeId, columnId, state, productIds: namedProducts, ...rest } = params
   const place = await resolveNewTaskPlace(params.projectId, { typeId, columnId, state })
+  const productIds = (await checkedTaskProducts(params.projectId, namedProducts)) ?? await defaultTaskProducts(params.projectId)
 
   const task = await prisma.$transaction(async (tx) => {
     // A new task goes last in the project's order (N2). The number takes the order lock, so of two made at once the
@@ -104,6 +108,7 @@ export async function createTask(params: {
       include: TASK_KIND_INCLUDE,
     })
     await recordMilestoneMove(tx, made.id, null, made.milestoneId, actorOf(origin.queuer))
+    await writeTaskProducts(tx, made.id, productIds)
     return made
   })
   await recordTaskActivity({ taskId: task.id, kind: 'CREATED', actor: actorOf(origin.queuer) })

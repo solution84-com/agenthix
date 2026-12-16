@@ -33,6 +33,7 @@ type Placement = { found: 'any' | 'writes' | 'taskInProject' } | { left: string 
 const RUN_ENDS = 'states what a run achieved at its end; there is nothing to brief'
 const CODE_WORK = "only a run on a code workspace's branch has it, which hq decides at dispatch; the lead briefs code work in its place by its own rules"
 const OWN = "the conversation has its own version, which a turn is offered or not by its own rules"
+const CONNECTION_ONLY = "a person's own connection's alone; hq refuses it to every run and turn"
 const LIVE_APP = 'only a code-work run, or one with a live preview, has it; the lead offers a live preview and briefs app changes by its own rules'
 
 export const BACKGROUND_PLACEMENT: Readonly<Record<string, Placement>> = {
@@ -74,6 +75,10 @@ export const BACKGROUND_PLACEMENT: Readonly<Record<string, Placement>> = {
   list_apps: { left: LIVE_APP },
   reload_view: { left: LIVE_APP },
   set_auto_reload: { left: LIVE_APP },
+  list_org_task_types: { left: CONNECTION_ONLY },
+  create_org_task_type: { left: CONNECTION_ONLY },
+  update_org_task_type: { left: CONNECTION_ONLY },
+  archive_org_task_type: { left: CONNECTION_ONLY },
 }
 
 /** The mark a found tool's description starts with. */

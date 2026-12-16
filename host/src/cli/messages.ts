@@ -226,6 +226,7 @@ export function helpText(version: string | null, topic?: string): string {
   }
   const lines = [
     `${BRANDING.cliCommand}${version ? ` ${version}` : ''} — runs ${product} on this machine.`,
+    `To work inside hq as yourself, use ${BRANDING.cliCommand}-cli, a separate command.`,
     `Without the shortcut, type: docker exec -it ${hostContainer()} ${BRANDING.cliCommand} <command>`,
   ]
   for (const group of Object.keys(GROUPS) as HelpRow['group'][]) {

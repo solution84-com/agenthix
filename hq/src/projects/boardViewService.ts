@@ -4,6 +4,7 @@
  * tasks the filter shows. Access is the caller's to check (boardViewOperations.ts); this only reads.
  */
 import { HttpError, prisma } from 'wasp/server'
+import { offeredIn } from './orgTaskTypes'
 import {
   boardDefinitionProblems, isBoardKind, parseBoardFilter, type BoardFilter, type BoardKind,
 } from '@agenthix/core'
@@ -68,7 +69,7 @@ export async function checkedSpec(projectId: string, raw: { kind: unknown; typeI
   if (problems.length > 0) throw new HttpError(400, `${problems.join(' ')} Nothing was changed.`)
   if (typeId) {
     const type = await prisma.taskType.findUnique({ where: { id: typeId }, select: { projectId: true } })
-    if (!type || type.projectId !== projectId) throw new HttpError(400, "That task type is not one of this project's. Nothing was changed.")
+    if (!type || !offeredIn(type, projectId)) throw new HttpError(400, "That task type is not one this project offers. Nothing was changed.")
   }
   if (fieldId) {
     const field = await prisma.customField.findUnique({ where: { id: fieldId }, select: { projectId: true, archivedAt: true } })

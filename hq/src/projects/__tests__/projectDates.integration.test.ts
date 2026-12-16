@@ -45,7 +45,7 @@ describe('project dates (S17) @SC-2308', () => {
     const { admin, project } = await auditWithAdmin()
     await updateProject({ projectId: project.id, startsOn: '2027-02-01', finishesOn: '2027-05-31' }, as(admin))
     expect(await stored(project.id)).toMatchObject({ startsOn: day('2027-02-01'), finishesOn: day('2027-05-31') })
-    expect(projectFields(await stored(project.id), true)).toMatchObject({ startsOn: day('2027-02-01'), finishesOn: day('2027-05-31'), closedAt: null })
+    expect(projectFields({ ...await stored(project.id), products: [] }, true)).toMatchObject({ startsOn: day('2027-02-01'), finishesOn: day('2027-05-31'), closedAt: null })
 
     // A finish needs no start; null clears one.
     await updateProject({ projectId: project.id, startsOn: null }, as(admin))

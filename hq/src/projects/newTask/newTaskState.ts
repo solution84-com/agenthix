@@ -34,6 +34,8 @@ export interface NewTaskValues {
   parent: ChosenTask | null
   /** A milestone of its own; null takes its parent's, if that has one. */
   milestone: ChosenMilestone | null
+  /** All the products it is for; undefined until one is chosen: the project's one product, when it works on exactly one. */
+  productIds?: string[]
   /** The current or an upcoming sprint to plan it into, or '' for none. */
   sprintId: string
   /** The project's custom fields: each field's chosen option; a field left out has none. */
@@ -101,7 +103,7 @@ export function forAnotherProject(v: NewTaskValues, types: readonly TaskTypeView
   const type = types.find(t => t.id === v.typeId)
   const column = type?.columns.find(c => c.id === v.columnId)
   return {
-    ...v, typeId: '', columnId: '', agentId: '', modelChoice: '', workspaceId: undefined, startsAt: '', sprintId: '', fields: {},
+    ...v, typeId: '', columnId: '', agentId: '', modelChoice: '', workspaceId: undefined, startsAt: '', sprintId: '', fields: {}, productIds: undefined,
     before: type ? { type: { kind: type.kind, name: type.name }, status: column ? { name: column.name, state: column.state } : null } : v.before,
   }
 }

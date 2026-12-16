@@ -8,6 +8,7 @@
  * refused if either moved on meanwhile, so nothing is added that the person was not shown.
  */
 import { HttpError, prisma } from 'wasp/server'
+import { offeredTypesWhere } from '../../projects/orgTaskTypes'
 import { Prisma } from '@prisma/client'
 import {
   formatAssetIdentity, PROJECT_CUSTOM_FIELDS_MAX, PROJECT_TASK_TYPES_MAX, taskTemplateInstallPlan, type TaskTemplateContent,
@@ -53,7 +54,8 @@ export async function libraryTaskTemplate(db: Db, assetId: unknown) {
 
 async function projectNames(db: Db, projectId: string) {
   const [types, fields] = await Promise.all([
-    db.taskType.findMany({ where: { projectId }, select: { name: true, madeFromVersion: { select: { assetId: true, version: true } } } }),
+    // The organisation's types too: a project offers them, so a template's type of the same name is kept, not added.
+    db.taskType.findMany({ where: offeredTypesWhere(projectId), select: { name: true, madeFromVersion: { select: { assetId: true, version: true } } } }),
     db.customField.findMany({ where: { projectId }, select: { name: true, madeFromVersion: { select: { assetId: true, version: true } }, options: { orderBy: { order: 'asc' }, select: { name: true } } } }),
   ])
   return { types, fields }

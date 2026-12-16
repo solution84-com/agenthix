@@ -33,6 +33,7 @@ A task never starts by itself. It runs only when a person or an agent starts it:
 | **Execution state** | **Not started**, **Waiting**, **Running**, **Needs you**, **Failed** or **Finished** | The system, from the task's latest run |
 | **Parent** | One task it is part of, in any project, or none | People and agents |
 | **Milestone** | What it is due for, in any project, or none | People and agents |
+| **Products** | The products it is for: none, one or several of its project's products, or products under them. See [Products](products.md#say-which-products-a-task-is-for) | People and agents |
 | **Sprint** | One sprint of the project, or none | People and agents |
 | **Custom fields** | Extra single-choice fields the project defines, such as **Area** | People and agents |
 
@@ -108,7 +109,7 @@ actions and **Select all**. Choosing an agent is for Members and Admins, so a Pl
 2. The **New task** page is shaped like a task's own page. On the left are a required **Title** and a **Description**.
    The description is Markdown with a toolbar; paste or drop an image to attach it.
 3. On the right are the details, all optional. A new task is of the type **Task**, in **Backlog**. You can choose its **Project**, **Type**,
-   **Status**, **Sprint**, **Parent** and **Milestone**; when it is **Due**; its custom fields and its **Priority**. Members and Admins also choose
+   **Status**, **Sprint**, **Parent**, **Milestone** and **Products**; when it is **Due**; its custom fields and its **Priority**. Members and Admins also choose
    the **Agent**, its **Model**, when it **Starts** (a time to run at) and, where the project has a workspace that uses Git, a **Code workspace**, which starts at **None**.
 4. Select **Create task** to open the new task, or tick **Create more** to stay on a fresh page.
 
@@ -132,6 +133,7 @@ The details are beside them, with the task's actions at the top:
 | **Sprint** | The sprint it is planned in |
 | **Parent**, **Milestone**, **Blocked by** | What it is part of, what it is due for and what it waits on, each in any project: see [Plan across projects](plan-across-projects.md) |
 | **Due**, **Starts** | The date it is due, with **At risk** and why under it when that is after its milestone; and the time **Run at…** sets |
+| **Products** | The products it is for, from those its project works on: see [Products](products.md#say-which-products-a-task-is-for) |
 | **Fields** | The project's custom fields |
 | **Priority** | **High**, **Medium** or **Low** |
 | **For** | The person the work is done for. Their access bounds the run, and they answer its approvals. A project administrator can choose someone else |

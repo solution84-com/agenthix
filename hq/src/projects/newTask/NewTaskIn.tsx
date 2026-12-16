@@ -39,7 +39,7 @@ export function NewTaskIn({ project: first, defaults, settled, onMade, onCreated
   const projectId = project.id
   const rights = useTaskRights(projectId)
   const seesWork = !rights.whyNotWork
-  const typesQuery = useQuery(getTaskTypes, { projectId })
+  const typesQuery = useQuery(getTaskTypes, { projectId, offered: true })
   const typesRead = useBackgroundRead(typesQuery, { what: 'The project’s types' })
   const { data: series } = useQuery(getProjectSprints, { projectId })
   const { data: fieldRows } = useQuery(getCustomFields, { projectId })

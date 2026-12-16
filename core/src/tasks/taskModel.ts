@@ -61,7 +61,8 @@ export type TypeColumnFields = {
 
 export type TaskTypeFields = {
   id: string
-  projectId: string
+  /** Null for an organisation's type, which every project offers with its one set of columns. */
+  projectId: string | null
   name: string
   /** An icon's name from the screens' icon set; one this side does not know is drawn as the task icon. */
   icon: string

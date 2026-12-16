@@ -47,7 +47,7 @@ describe('the roadmap @AS7 @SC-2430 @SC-2431', () => {
       cards: [{ key: `BAKE-${w.open.number}`, status: 'To do', due: '2027-04-20', progress: { done: 2, total: 3 }, atRisk: "A subtask you can't see is due after Opening day" }],
     })
     for (const hidden of ['Secret', 'OVEN', 'VAN', 'First delivery', w.oven.id, w.brick.id, w.van.id, w.delivery.id]) expect(JSON.stringify(baker)).not.toContain(hidden)
-    expect(await read(undefined, w.outsider)).toEqual({ groups: [], released: 0, options: { statuses: [], agents: [], from: null } })
+    expect(await read(undefined, w.outsider)).toEqual({ groups: [], released: 0, options: { statuses: [], agents: [], products: [], from: null } })
   })
 
   it("shows a milestone they can't open by name and date, with the same total as everyone, and nothing of the rest", async () => {

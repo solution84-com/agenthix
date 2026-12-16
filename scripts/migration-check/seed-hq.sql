@@ -1,7 +1,7 @@
 -- The rows the migration check puts in HQ's database at the schema it starts from, before the newer migrations run:
 -- an organisation, a person, a project with a task, a conversation with a message, and a stored provider; and what the
 -- planning migrations change: an archived epic with a task in it, milestones on one day and on two, types already
--- named Initiative, each kind of comment, a board filtered by an epic, and an edit that set one, and an epic with a start time or a run in line. Every id
+-- named Initiative, each kind of comment, a board filtered by an epic, and an edit that set one, an epic with a start time or a run in line, and a project filed under a product. Every id
 -- starts with migration-check-, which check.sql looks for afterwards. Written against the schema of the release the
 -- check starts from; a column that release requires and this leaves out fails the seed, and is added here.
 INSERT INTO "Org" ("id", "name", "updatedAt") VALUES ('migration-check-org', 'Migration check organisation', now());
@@ -53,3 +53,7 @@ INSERT INTO "Board" ("id", "name", "projectId", "view", "filter", "updatedAt") V
 INSERT INTO "TaskActivity" ("id", "taskId", "kind", "userId", "detail") VALUES
   ('migration-check-activity-epic', 'migration-check-in-epic', 'EDITED', 'migration-check-person', '{"fields": ["planStart", "epicId", "milestoneId"]}'),
   ('migration-check-activity-other', 'migration-check-in-epic', 'EDITED', 'migration-check-person', '{"fields": ["title"]}');
+-- A project filed under a product, which the product tree's migration makes the first product it works on.
+INSERT INTO "Product" ("id", "name", "slug", "updatedAt") VALUES ('migration-check-product', 'Migration check product', 'migration-check-product', now());
+INSERT INTO "Project" ("id", "name", "key", "productId", "updatedAt")
+  VALUES ('migration-check-project-product', 'Filed under a product', 'MCPROD', 'migration-check-product', now());

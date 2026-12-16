@@ -89,6 +89,8 @@ export type TaskFields = {
   /** What it is due for, its own or its nearest ancestor's; null: nothing. */
   milestone?: TaskMilestonePointer | null
   milestoneId: string | null
+  /** The products it is for, by id (since 2.1): each one its project works on, or one under it; its own, never its parent's. */
+  productIds?: string[]
   createdAt: Date
   updatedAt: Date
 }
@@ -172,6 +174,8 @@ export type CreateTaskArgs = {
   /** Any case: "high" and "HIGH" are one. */
   priority?: string
   labels?: string[]
+  /** The products it is for, by id (since 2.1); omitted: the project's one product, when it works on exactly one. */
+  productIds?: string[] | null
 }
 
 /** `columnId` names one of the task's type's columns. */

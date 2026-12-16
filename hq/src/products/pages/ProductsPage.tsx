@@ -1,6 +1,6 @@
-import { GroupsScreen } from '../components/GroupsScreen'
+import { ProductScreen } from '../components/ProductScreen'
 
-/** Products (every screen reviewed spec §3, Organisation): the list; the one opened is `ProductDetailPage`. */
+/** Organisation › Products: the product tree; the product opened is `ProductDetailPage`. */
 export function ProductsPage() {
-  return <GroupsScreen kind="product" />
+  return <ProductScreen />
 }

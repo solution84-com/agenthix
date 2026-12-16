@@ -11,6 +11,7 @@ These pages use a project on **HQ**, your organisation's home in Agenthix, and t
    [Spaces and Your space](spaces.md), [Make and run a team space](manage-a-space.md) and [Close, move and take over a project](close-move-and-take-over.md) cover the spaces that group projects, and a project's state and place.
 2. [Tasks](tasks.md), [Boards](boards.md) and [Sprints and the timeline](sprints-and-timeline.md): plan work, put it in order and see it over time.
    [Plan across projects](plan-across-projects.md): subtasks in any project, milestones and the roadmap.
+   [Products](products.md): what your organisation builds, the products a project works on and a task is for, and the plan by product.
 3. [Starting work](starting-work.md) and [The Workroom and Runs](workroom.md): how a task runs, and watching agents at work.
 4. [Follow what agents are doing](runs-and-approvals.md): Notifications and answering an approval.
 5. [Files, workspaces and previews](files-and-previews.md): what a project keeps, and the apps agents build in it.

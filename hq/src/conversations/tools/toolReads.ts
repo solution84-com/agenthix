@@ -38,6 +38,8 @@ export const TOOL_READS: Readonly<Record<string, ToolReads>> = {
   get_github_config: 'organisation',
   list_workforce_templates: 'organisation',
   list_projects: 'checked',
+  list_spaces: 'checked',
+  create_space: 'checked',
   list_boards: 'checked',
   get_board: 'checked',
   list_milestones: 'checked',
@@ -47,6 +49,7 @@ export const TOOL_READS: Readonly<Record<string, ToolReads>> = {
   get_task_details: 'checked',
   list_active_runs: 'checked',
   get_product: 'checked',
+  set_project_products: 'checked',
   // The control plane, change tasks: each loads its task, board or project through the place checks
   update_task: 'checked',
   plan_task: 'checked',
@@ -114,6 +117,12 @@ export const RUN_READ_KINDS = ['checked', 'run', 'asker'] as const
 export type RunReads = (typeof RUN_READ_KINDS)[number]
 
 export const RUN_ONLY_READS: Readonly<Record<string, RunReads>> = {
+  // A person's connection's alone: refused to every run (server/controlplane/orgTaskTypeOps.ts). An organisation's
+  // task type belongs to no place and holds no project's data.
+  list_org_task_types: 'checked',
+  create_org_task_type: 'checked',
+  update_org_task_type: 'checked',
+  archive_org_task_type: 'checked',
   // Start work, and the two withdrawn from agents
   run_task: 'checked',
   set_task_schedule: 'checked',

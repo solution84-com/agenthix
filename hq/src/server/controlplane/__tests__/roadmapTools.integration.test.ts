@@ -33,7 +33,7 @@ async function world() {
   const brick = await w.task(w.ovens.id, 'Secret brick', { parentId: oven.id, state: 'DONE' })
   return { ...w, agent, day, open, oven, brick, key: `BAKE-${day.number}` }
 }
-const said = (r: Awaited<ReturnType<typeof getRoadmapOp>>) => r.milestones.map(m => [m.name, m.done, m.total, m.tasks.map(t => t.title)])
+const said = (r: Awaited<ReturnType<typeof getRoadmapOp>>) => r.milestones!.map(m => [m.name, m.done, m.total, m.tasks.map(t => t.title)])
 
 describe('get_roadmap @AS7 @SC-2434', () => {
   it("in a project is that project's, whether it is named or not, and what is elsewhere a number", async () => {
@@ -47,8 +47,8 @@ describe('get_roadmap @AS7 @SC-2434', () => {
     expect(await getRoadmapOp(run, { projectId: w.bakery.id })).toEqual(roadmap)
     await expectForbidden(getRoadmapOp(run, { projectId: w.ovens.id }))
     const elsewhere = await getRoadmapOp(runCtx(w.ovens.id, { taskId: w.oven.id }), {})
-    expect(elsewhere.milestones).toMatchObject([{ inAnotherProject: true, done: 1, total: 3, atRisk: 1, tasksOutOfSight: 1, tasks: [{ title: 'Secret oven', atRisk: 'Due after its milestone', done: 1, total: 1 }] }])
-    expect(elsewhere.milestones[0]).not.toHaveProperty('milestoneId')
+    expect(elsewhere.milestones!).toMatchObject([{ inAnotherProject: true, done: 1, total: 3, atRisk: 1, tasksOutOfSight: 1, tasks: [{ title: 'Secret oven', atRisk: 'Due after its milestone', done: 1, total: 1 }] }])
+    expect(elsewhere.milestones![0]).not.toHaveProperty('milestoneId')
     expect(JSON.stringify(elsewhere)).not.toMatch(/BAKE|Open the shop|Opening day|2027-05-01/)
   })
 
@@ -71,7 +71,7 @@ describe('get_roadmap, what is not a card @SC-2434', () => {
     await w.epic(w.bakery.id, 'Second shop')
     await w.epic(w.ovens.id, 'Secret plan')
     await w.task(w.bakery.id, 'Loose')
-    const read = async (who: CallerContext) => { const r = await getRoadmapOp(who, {}); return [r.milestones[0]!.ungroupedTasks, r.noMilestone.map(t => t.title).sort()] }
+    const read = async (who: CallerContext) => { const r = await getRoadmapOp(who, {}); return [r.milestones![0]!.ungroupedTasks, r.noMilestone!.map(t => t.title).sort()] }
     expect(await read(connection(w.owner.id))).toEqual([{ done: 1, total: 1, atRisk: 0 }, ['Second shop', 'Secret plan']])
     for (const who of [connection(w.baker.id), connection(w.owner.id, [w.bakery.id]), runCtx(w.bakery.id, { taskId: w.open.id })]) expect(await read(who)).toEqual([{ done: 1, total: 1, atRisk: 0 }, ['Second shop']])
   })

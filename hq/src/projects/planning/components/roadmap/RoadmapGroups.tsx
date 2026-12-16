@@ -3,7 +3,7 @@ import { ChevronDown, ChevronRight } from 'lucide-react'
 import { FOCUS_RING, PlaceAvatar } from '@agenthix/ui/primitives'
 import { projectLabel, type ListedProject } from '../../roadmapProjects'
 import type { RoadmapGroup, RoadmapSection, ShownCards } from '../../roadmapTypes'
-import { GROUP_TITLES, sectionKey } from '../../roadmapWords'
+import { GROUP_TITLES, groupSaysProject, groupTitle, sectionKey } from '../../roadmapWords'
 
 /** As the panel lists the projects, then what is in none of them. */
 export function inPanelOrder(groups: readonly RoadmapGroup[], projects: readonly Pick<ListedProject, 'id'>[]): RoadmapGroup[] {
@@ -41,7 +41,7 @@ export function RoadmapGroups({ groups, projects, drawSection, drawNone }: {
   drawNone: (none: ShownCards, titled: boolean, project?: RoadmapGroup['project']) => ReactNode
 }) {
   return inPanelOrder(groups, projects).map((g) => {
-    const saysProject = g.kind === 'all' || g.kind === 'others'
+    const saysProject = groupSaysProject(g)
     const inside = <>{g.sections.map((s, n) => drawSection(s, sectionKey(s, n), saysProject))}{g.none && drawNone(g.none, g.kind === 'none', g.project)}</>
     if (g.kind === 'all' || g.kind === 'none') return <div key={g.kind} className="space-y-2">{inside}</div>
     if (g.kind === 'own' || g.kind === 'others') {
@@ -53,9 +53,9 @@ export function RoadmapGroups({ groups, projects, drawSection, drawNone }: {
       )
     }
     const listed = projects.find(p => p.id === g.project?.id)
-    const title = g.project ? projectLabel(listed ?? g.project) : GROUP_TITLES.unseen!
+    const title = g.project ? projectLabel(listed ?? g.project) : groupTitle(g) ?? GROUP_TITLES.unseen!
     return (
-      <FoldingGroup key={g.project?.id ?? g.kind} title={title} count={g.sections.length} tile={g.project && <PlaceAvatar kind="project" id={g.project.id} name={g.project.name} size="xs" />}>{inside}</FoldingGroup>
+      <FoldingGroup key={g.project?.id ?? g.product?.id ?? g.kind} title={title} count={g.sections.length} tile={g.project && <PlaceAvatar kind="project" id={g.project.id} name={g.project.name} size="xs" />}>{inside}</FoldingGroup>
     )
   })
 }

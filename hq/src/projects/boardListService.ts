@@ -5,6 +5,7 @@
  * Access is the caller's to check; this only reads.
  */
 import { prisma } from 'wasp/server'
+import { offeredTypesWhere } from './orgTaskTypes'
 import { parseBoardFilter, type BoardColour, type BoardFilter, type BoardKind, type TaskState } from '@agenthix/core'
 import { boardRowOf, CARD_SELECT, RANK_ORDER, showsOnlyWork } from './boardCardService'
 import {
@@ -52,8 +53,9 @@ export async function listBoards(projectId: string, seesWork: boolean): Promise<
       orderBy: { createdAt: 'asc' },
       select: { id: true, name: true, view: true, typeId: true, fieldId: true, filter: true },
     }),
+    // The project's own types and the organisation's, which a board of the project may show.
     prisma.taskType.findMany({
-      where: { projectId },
+      where: offeredTypesWhere(projectId),
       select: { id: true, name: true, columns: { select: { id: true, name: true, colour: true, state: true }, orderBy: { order: 'asc' } } },
     }),
     prisma.customField.findMany({

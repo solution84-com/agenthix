@@ -92,6 +92,7 @@ const CASES: Record<OrgEscapingTool, { args: () => Record<string, unknown>; done
   },
   // An unknown template: the op answers that it is unknown rather than creating anything — reaching that is the effect.
   propose_workforce_template: { args: () => ({ templateId: 'wft-unknown', reason: 'because' }), done: async () => true },
+  create_space: { args: () => ({ name: 'Brand new space', key: 'brand-new' }), done: async () => (await prisma.space.count({ where: { key: 'brand-new' } })) === 1 },
   create_project: { args: () => ({ name: 'Brand new' }), done: async () => (await prisma.project.count({ where: { name: 'Brand new' } })) === 1 },
   create_product: { args: () => ({ name: 'P', slug: 'p' }), done: async () => (await prisma.product.count({ where: { slug: 'p' } })) === 1 },
   update_product: { args: () => ({ productId, name: 'New' }), done: async () => (await prisma.product.findUniqueOrThrow({ where: { id: productId } })).name === 'New' },
@@ -176,7 +177,10 @@ describe('ungated reads return their pinned shape', () => {
     const project = await createProject({ name: 'Proj', description: 'd', defaultAgentId: 'agent-1', accessLevel: 'OPEN' })
     await prisma.projectMember.create({ data: { projectId: project.id, userId: adminId } })
     expect(await agentOps.listProjectsOp(ADMIN_CONNECTION(), {})).toEqual({
-      projects: [{ projectId: project.id, key: project.key, name: 'Proj', description: 'd', defaultAgentId: 'agent-1' }], source: 'local',
+      projects: [{
+        projectId: project.id, key: project.key, name: 'Proj', description: 'd', defaultAgentId: 'agent-1',
+        space: { spaceId: expect.any(String), key: expect.any(String), name: expect.any(String) },
+      }], source: 'local',
     })
   })
 

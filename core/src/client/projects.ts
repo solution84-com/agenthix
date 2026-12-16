@@ -43,7 +43,13 @@ export type ProjectFields = {
   key: string
   description: string | null
   executionSiteId: string | null
+  /**
+   * The first of the products it works on.
+   * @deprecated since 2.1; stops working in 4.0. Use `productIds` instead.
+   */
   productId: string | null
+  /** The products it works on, by id, in its admins' order (since 2.1). */
+  productIds?: string[]
   programId: string | null
   defaultAgentId: string | null
   accessLevel: ProjectAccessLevel
@@ -80,7 +86,10 @@ export type ProjectListItem = ProjectFields & {
     state: TaskFields['state']
     executionState: TaskFields['executionState']
   }>
+  /** The first of `products`. */
   product: ProjectGroupRef | null
+  /** The products it works on, in its admins' order (since 2.1). */
+  products?: ProjectGroupRef[]
   program: ProjectGroupRef | null
   isMember: boolean
   /** The reader's role in it; null when they are not a member. */
@@ -122,7 +131,10 @@ export type ProjectDetail = ProjectFields & {
   boards: BoardFields[]
   tasks: ProjectTask[]
   agents: ProjectAgentLink[]
+  /** The first of `products`. */
   product: ProjectGroupRef | null
+  /** The products it works on, in its admins' order (since 2.1). */
+  products?: ProjectGroupRef[]
   program: ProjectGroupRef | null
   executionSite: ProjectSiteShown | null
   /** Null when none is chosen, or the one chosen has left the project. */

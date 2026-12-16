@@ -22,7 +22,7 @@
 set -euo pipefail
 
 ROOT="${FRESH_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}"
-MODULES=(. hq site host console console-web ui core relay tests/cross-app)
+MODULES=(. hq site host console console-web ui core relay cli tests/cross-app)
 
 LOCK="${TMPDIR:-/tmp}/agenthix-fresh-$(printf '%s' "$ROOT" | cksum | cut -d' ' -f1).lock"
 waited=0

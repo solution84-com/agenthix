@@ -32,7 +32,7 @@ export interface TaskPlace {
  */
 export function useTaskPlace(task: PlacedTask | null | undefined): TaskPlace {
   const projectId = task?.projectId
-  const { data: typeRows } = useQuery(getTaskTypes, projectId ? { projectId } : undefined, { enabled: !!projectId })
+  const { data: typeRows } = useQuery(getTaskTypes, projectId ? { projectId, offered: true } : undefined, { enabled: !!projectId })
   const { data: taskRows } = useQuery(getTasks, projectId ? { projectId } : undefined, { enabled: !!projectId })
   const moveFn = useAction(moveTask)
   const types = useMemo(() => (typeRows ?? []) as TaskTypeView[], [typeRows])

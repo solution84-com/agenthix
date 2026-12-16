@@ -13,11 +13,11 @@ export function roleAtLeast(role: OrgRole | null | undefined, floor: OrgRole): b
   return role != null && ORDER[role] >= ORDER[floor]
 }
 
-/** The 9 tools through which an agent can act on the organisation itself (spec §H1). */
+/** The tools through which an agent can act on the organisation itself (spec §H1). */
 export const ORG_ESCAPING_TOOLS = [
   'update_org', 'create_team',
   'create_product', 'update_product', 'delete_product',
-  'create_project', 'create_agent', 'generate_agent_picture', 'propose_workforce_template',
+  'create_project', 'create_agent', 'generate_agent_picture', 'propose_workforce_template', 'create_space',
 ] as const
 export type OrgEscapingTool = (typeof ORG_ESCAPING_TOOLS)[number]
 
@@ -30,6 +30,7 @@ const FLOORS: Record<OrgEscapingTool, OrgRole> = {
   create_product: 'ADMIN', update_product: 'ADMIN', delete_product: 'ADMIN',
   create_project: 'MEMBER', create_agent: 'ADMIN', generate_agent_picture: 'ADMIN',
   propose_workforce_template: 'ADMIN',
+  create_space: 'ADMIN',
 }
 
 export function minRoleForOrgEscapingTool(tool: OrgEscapingTool): OrgRole {

@@ -8,6 +8,11 @@ import { prisma } from 'wasp/server'
 import type { PlanCard, Reader } from '../../projects/planning/planCards'
 import { EVERY_PROJECT } from '../../projects/planning/roadmapFrom'
 import { readRoadmap } from '../../projects/planning/roadmapRead'
+import { parseRoadmapFilter, productsChosen } from '../../projects/planning/roadmapFilter'
+import { allProductNodes } from '../../products/projectProducts'
+import { forestOrder } from '../../products/productTree'
+import { asControlPlane } from './asControlPlane'
+import { ControlPlaneError } from './types'
 import type { RoadmapSection } from '../../projects/planning/roadmapTypes'
 import { readerOf } from '../../projects/planning/subtasks'
 import { requireProjectEntitlement } from './authorize'
@@ -20,7 +25,7 @@ import type { CallerContext } from './types'
  * What the call's person sees, of the projects the call reaches. A conversation's turn marks every project it reads, so
  * one that names a project is answered from that one alone, and one that names none is as list_projects for it.
  */
-async function readerForCaller(ctx: CallerContext, projectId: string | null): Promise<Reader> {
+export async function readerForCaller(ctx: CallerContext, projectId: string | null): Promise<Reader> {
   const reader = await readerOf((await actingPerson(ctx, 'get_roadmap')).userId)
   const limit = ctx.kind !== 'turn' ? limitOf(ctx)
     : projectId !== null ? [projectId]
@@ -41,20 +46,40 @@ const said = (s: RoadmapSection, ctx: CallerContext): { name?: string; date?: st
 const cardForTool = (c: PlanCard) => ({
   taskId: c.id, key: c.key, title: c.title, type: c.type.name, column: c.status, state: c.state, project: c.project.key, due: c.due,
   ...(c.atRisk ? { atRisk: c.atRisk } : {}), ...(c.progress ? { done: c.progress.done, total: c.progress.total } : {}),
+  ...(c.products.length > 0 ? { products: c.products.map(p => ({ productId: p.id, name: p.name })) } : {}),
 })
 
-export async function getRoadmapOp(ctx: CallerContext, args: { projectId?: string }) {
+const milestonesOf = (sections: readonly RoadmapSection[], ctx: CallerContext) => sections.map(s => ({
+  ...(s.milestone.id ? { milestoneId: s.milestone.id, key: s.milestone.key, project: s.milestone.project!.key } : {}),
+  ...said(s, ctx),
+  ...s.total, ...(s.unseen > 0 ? { tasksOutOfSight: s.unseen } : {}),
+  tasks: s.cards.map(cardForTool), ...(s.ungrouped.total > 0 ? { ungroupedTasks: s.ungrouped } : {}),
+}))
+
+type RoadmapToolArgs = { projectId?: string; productIds?: string[]; groupBy?: 'date' | 'product' }
+
+export async function getRoadmapOp(ctx: CallerContext, args: RoadmapToolArgs) {
   // A run or a turn in a project is asked for that project's, whether it names it or not.
   const projectId = args.projectId ?? (ctx.kind !== 'connection' && !reachesOwnSpace(ctx) ? confinedProjectId(ctx) : null)
   if (projectId !== null || args.projectId !== undefined) await requireProjectEntitlement(ctx, projectId, 'get_roadmap', 'see tasks')
-  const { groups, released } = await readRoadmap({ reader: await readerForCaller(ctx, projectId), only: projectId ?? undefined, filter: {}, chosen: EVERY_PROJECT, works: new Set() })
+  const filter = await asControlPlane(async () => parseRoadmapFilter({ productIds: args.productIds }))
+  const byProduct = args.groupBy === 'product' && projectId === null
+  if (args.groupBy !== undefined && args.groupBy !== 'date' && args.groupBy !== 'product') throw new ControlPlaneError('invalid', 'groupBy is date or product')
+  const [products, productOrder] = await Promise.all([productsChosen(filter), allProductNodes().then(forestOrder)])
+  const { groups, released } = await readRoadmap({
+    reader: await readerForCaller(ctx, projectId), only: projectId ?? undefined, filter, chosen: EVERY_PROJECT, works: new Set(), products, productOrder,
+  }, byProduct ? 'product' : 'date')
+  if (byProduct) {
+    return {
+      products: groups.map(g => ({
+        ...(g.product ? { productId: g.product.id, name: g.product.name } : { noProduct: true }),
+        milestones: milestonesOf(g.sections, ctx), noMilestone: (g.none?.cards ?? []).map(cardForTool),
+      })),
+      released, source: 'local',
+    }
+  }
   return {
-    milestones: groups.flatMap(g => g.sections).map(s => ({
-      ...(s.milestone.id ? { milestoneId: s.milestone.id, key: s.milestone.key, project: s.milestone.project!.key } : {}),
-      ...said(s, ctx),
-      ...s.total, ...(s.unseen > 0 ? { tasksOutOfSight: s.unseen } : {}),
-      tasks: s.cards.map(cardForTool), ...(s.ungrouped.total > 0 ? { ungroupedTasks: s.ungrouped } : {}),
-    })),
+    milestones: milestonesOf(groups.flatMap(g => g.sections), ctx),
     noMilestone: groups.flatMap(g => g.none?.cards ?? []).map(cardForTool),
     released, source: 'local',
   }

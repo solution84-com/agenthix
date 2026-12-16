@@ -5,7 +5,7 @@ description: A product and a programme group projects for reporting and own no s
 
 # ADR-0061: A Product and a Programme Group Work and Own Nothing
 
-**Status:** Accepted
+**Status:** Superseded by adr-0237
 
 ## Context
 

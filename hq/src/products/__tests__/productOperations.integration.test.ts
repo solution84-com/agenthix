@@ -126,12 +126,13 @@ describe('Product CRUD @SC-102', () => {
     expect((await prisma.project.findUnique({ where: { id: project.id } }))?.productId).toBe(product.id)
   })
 
-  it('deleteProduct unlinks its projects, keeps them, and deletes the product', async () => {
+  it('deleteProduct refuses a product a project works on; forced, it unlinks its projects, keeps them, and deletes the product @SC-2514', async () => {
     const admin = await createUserWithRole('ADMIN')
     const product = await seedProduct()
     const project = await createProject({ productId: product.id })
 
-    await deleteProduct({ productId: product.id }, as(admin.id))
+    await expect(deleteProduct({ productId: product.id }, as(admin.id))).rejects.toMatchObject({ statusCode: 409 })
+    await deleteProduct({ productId: product.id, force: true }, as(admin.id))
 
     expect(await prisma.product.findUnique({ where: { id: product.id } })).toBeNull()
     expect((await prisma.project.findUnique({ where: { id: project.id } }))?.productId).toBeNull()

@@ -48,6 +48,7 @@ const SEES: Record<string, string> = {
   getSiteDetail: "The site's projects the reader sees, by name; what runs there is the test below",
   getProjectBilling: 'Which billing profile pays for it, which they may set',
   createInvite: 'An invitation may name a project the one inviting sees',
+  getProductUse: 'What uses a product, which they may delete: the projects they see that name it and the tasks they see; of the rest, only that something does',
 }
 /** Made with a name of its own each time, so no two answers are alike, and nothing of a project is in it. */
 const MADE_ANEW: ReadonlySet<string> = new Set(['createAgent'])
@@ -55,7 +56,7 @@ const MADE_ANEW: ReadonlySet<string> = new Set(['createAgent'])
 /** The world as the two organisation admins meet it. */
 const asAdmins = (w: ProjectWorld): ProjectWorld => ({ ...w, people: { ...w.people, viewer: w.orgViewer, outsider: w.orgOutsider } as never })
 
-it("who is only its Viewer gets of its work what one with no part in it does @AS1 @SC-2385", async () => {
+it("who is only its Viewer gets of its work what one with no part in it does @AS1 @SC-2385 @SC-2518", async () => {
   const problems: string[] = []
   const different = new Set<string>()
   let w = await freshWorld()

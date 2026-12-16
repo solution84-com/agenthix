@@ -58,6 +58,12 @@ column.**
 - **A column belongs to a type and to one state**; moving a column to another state is an explicit act that names the
   tasks it affects.
 - **Task types and fields are defined per project**, and shared as task templates; organisation-wide types and linked tasks are additive later.
+
+  > **Note, 16 December 2026:** organisation-wide task types now exist as that addition, reachable only through a
+  > person's connection and the command-line client: defined once with their columns, offered in every project beside
+  > its own types, and named by a task like any type. Projects keep their own types. How they are managed on screen and
+  > how they sit with task templates is to be decided with the feature itself, in a record that will say whether it
+  > supersedes this one.
 - **The Library's board template becomes the task template**, an asset kind in the same layer (adr-0157).
 - Undoing it means a task's state would again depend on where it is drawn.
 

@@ -12,6 +12,7 @@ import { planDay } from '../planning/components/planDay'
 import type { TaskSubtasks } from '../planning/subtasks'
 import type { TaskCreator } from '../taskCreator'
 import { TaskOnBehalfOfSection } from './TaskOnBehalfOfSection'
+import { TaskProductsFact } from '../../products/components/TaskProductsFact'
 import { TaskCodeWorkspaceFact } from './TaskWorkspaceField'
 import { TaskSprintFact } from './TaskSprintFact'
 import { TaskFieldFacts, useTaskFields } from './TaskFieldFacts'
@@ -61,7 +62,7 @@ export function DueFact({ task, why, change, atRisk }: { task: { id: string; pla
 
 /**
  * A task's Details (tasks.md T3), the same for every type, in groups: Who (its agent, the model under it), Plan (type,
- * status, sprint, parent, milestone, what blocks it; the rank is never a field: D14), When (due, and when Run at… starts
+ * status, sprint, parent, milestone, products, what blocks it; the rank is never a field: D14), When (due, and when Run at… starts
  * it), Fields (the project's custom fields, when it has any: D4) and About (priority, for, workspace, who created it).
  * What the person may not change is plain text, and left out when it has nothing in it; the line above says why, once
  * (tasks.md T5a).
@@ -73,7 +74,7 @@ export function TaskFactsPanel({ detail, place, change, rights, seesWork = true,
   rights: TaskRights
   /** Whether they read its project's work: the model, the start time and the workspace are only for who does. */
   seesWork?: boolean
-  project: { id: string; name: string }
+  project: { id: string; name: string; key?: string }
   /** Its subtasks' read, which says whether it is at risk and whose milestone it takes; absent while it is read. */
   plan?: TaskSubtasks
   createdBy?: TaskCreator | null
@@ -128,6 +129,7 @@ export function TaskFactsPanel({ detail, place, change, rights, seesWork = true,
         <TaskSprintFact task={task} whyNot={why} change={change} onChanged={refetch} />
         <ParentFact task={planned} why={why} change={change} parent={parent} />
         <MilestoneFact task={planned} why={why} change={change} milestone={milestone} from={plan?.milestoneFrom ?? null} />
+        <TaskProductsFact task={task} project={project} why={why} admin={rights.admin} change={change} onChanged={refetch} />
         <BlockedByFact task={planned} why={why} change={change} />
       </Group>
       <Group name="When">

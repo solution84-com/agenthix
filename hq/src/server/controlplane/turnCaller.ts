@@ -14,10 +14,11 @@
  */
 import { WITHDRAWN_FROM_AGENTS, type CapabilityEffectivePermissions, type ToolPermissionState } from '@agenthix/core'
 import { TOOL_GROUPS } from './connectionGroups'
+import { ORG_TASK_TYPE_TOOL_NAMES } from './orgTaskTypeToolSchemas'
 import { ControlPlaneError, type TurnCaller } from './types'
 
-/** Tools no turn calls, though they have a connection group: deprecated, or starting work. */
-const NOT_FOR_TURNS: ReadonlySet<string> = new Set(WITHDRAWN_FROM_AGENTS)
+/** Tools no turn calls, though they have a connection group: deprecated, a connection's alone, or starting work. */
+const NOT_FOR_TURNS: ReadonlySet<string> = new Set([...WITHDRAWN_FROM_AGENTS, ...ORG_TASK_TYPE_TOOL_NAMES])
 
 /** Whether a turn may ever call a tool, whatever its permissions. */
 export function isTurnTool(tool: string): boolean {

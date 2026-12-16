@@ -10,7 +10,7 @@ A program is a strategic initiative with a defined outcome — a goal that multi
 
 Programs are cross-cutting by nature. While a product is a vertical slice ("what we build"), a program is a horizontal slice ("what we're trying to achieve"). A single program may involve projects from several different products.
 
-Like products, programs are entirely optional, and like them they only group: a program owns no files, workspaces, members, knowledge or runs, and filing a project under one grants nobody anything ([ADR-0061](../../adr/adr-0061-a-product-and-a-programme-group-work-and-own-nothing.md)). Storage belongs to a project or a person ([workspace.md](../workspace/workspace.md)). Organisation › Programs is the same screen as Products: the list beside the one opened, which shows the program's goal (its description) and its projects. A program has no end date yet. Creating, changing and deleting a program, and filing a project under one, take an org admin (`hq/src/products/actions.ts`).
+Like products, programs are entirely optional, and like them they only group: a program owns no files, workspaces, members, knowledge or runs, and filing a project under one grants nobody anything ([ADR-0237](../../adr/adr-0237-products-nest-and-belong-to-projects-and-tasks-and-still-own-nothing.md), which keeps programs as [ADR-0061](../../adr/adr-0061-a-product-and-a-programme-group-work-and-own-nothing.md) made them). Storage belongs to a project or a person ([workspace.md](../workspace/workspace.md)). Organisation › Programs is the list of programs beside the one opened, which shows the program's goal (its description) and its projects; Products is the product trees instead ([product.md](./product.md)). A program has no end date yet. Creating, changing and deleting a program, and filing a project under one, take an org admin (`hq/src/products/actions.ts`).
 
 ---
 
@@ -19,16 +19,15 @@ Like products, programs are entirely optional, and like them they only group: a 
 ```mermaid
 erDiagram
     Program ||--o{ Project : "has (optional)"
-    Product ||--o{ Project : "has (optional)"
+    Project ||--o{ ProjectProduct : "works on products, in order"
     Project {
-        string productId "nullable"
         string programId "nullable"
     }
 ```
 
 - A project belongs to **at most one** program
 - A program can span projects from **many products** (or none)
-- Neither the program nor the product is required on a project
+- Neither a program nor a product is required on a project; a project may work on several products ([product.md](./product.md))
 
 ---
 
@@ -70,5 +69,5 @@ When a program completes, it is archived rather than deleted, preserving the rec
 
 ## Related
 
-- [product.md](./product.md) — persistent vertical product groupings
+- [product.md](./product.md) — what the organisation builds, in product trees
 - [project.md](./project.md) — the unit of work a program groups

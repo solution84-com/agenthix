@@ -38,7 +38,7 @@ import { OWN_RUN, ROOMS_OPEN_TO, TOOL_ALSO, TOOL_NOT_REACHED, TOOLS_OPEN_TO } fr
 /** A task is named only to the tools that take one, as the tools' schemas let through: named to another, it would be refused before the tool itself. */
 const TAKES_A_TASK: ReadonlySet<string> = new Set(ALL_CONTROL_PLANE_TOOLS.filter(t => 'taskId' in t.schema).map(t => t.name))
 
-it('every agent tool @AS1 @SC-2385', async () => {
+it('every agent tool @AS1 @SC-2385 @SC-2518', async () => {
   const problems: string[] = []
   let world = await freshWorld()
   for (const name of Object.keys(operations).sort()) {

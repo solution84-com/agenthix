@@ -281,3 +281,7 @@ Written at the close of the unit *the v0.1.0 release*, from the finished code. E
 Written at the close of the unit *the v0.1.0 release*, from the finished code. An agent's container is ended by its site's idle timer, so nothing ends it while the site is stopped.
 
 - **SC-2196** — Stopping a site that stays down also removes the agent containers and networks it started: suspending the site, or HQ with it; stopping the site by an operation; `agenthix console disconnect`; and HQ's revoke. Stopping HQ alone leaves the site's agents running, and an upgrade's stop keeps them, since its site comes back to them. · fulfils AC-294a, AC-295c · tests `host/src/lifecycle/__tests__/suspend.test.ts`, `host/src/owner/__tests__/operations.test.ts`, `host/src/link/__tests__/disconnect.test.ts` (an upgrade keeping them has no test of its own)
+
+## The two command lines (added 2026-12-16)
+
+- **SC-2497** — The host command's help opens, on its second line, by naming `agenthix-cli` as the separate command that works inside hq as the person. · fulfils AC-544a · tests `host/src/cli/__tests__/helpNamesTheClient.test.ts`

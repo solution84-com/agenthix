@@ -83,20 +83,20 @@ describe('a private project does not show through a product or a program @SC-402
 
     const asMember = await getProductBySlug({ slug: product.slug }, ctxFor(member.id))
     const shown = asMember.projects.find((p: any) => p.name === 'Secret Project')
-    expect(shown).toMatchObject({ key: secret.key, description: 'Secret description', _count: { tasks: 1 } })
-    expect(shown.tasks).toEqual([{ runState: 'RUN_ACTIVE', state: 'BACKLOG' }])
+    expect(shown).toMatchObject({ key: secret.key, description: 'Secret description' })
+    expect(JSON.stringify(asMember)).not.toContain('RUN_ACTIVE')
   })
 
   it('an open project is seen by its members', async () => {
     const { outsider, product } = await seed()
     const page = await getProduct({ productId: product.id }, ctxFor(outsider.id))
     expect(page.projects).toHaveLength(1)
-    expect(page.projects[0]).toMatchObject({ name: 'Open Project', _count: { tasks: 1 } })
+    expect(page.projects[0]).toMatchObject({ name: 'Open Project' })
   })
 })
 
 // The agent-facing twin of the browser read moves with it.
-describe('get_product sees projects as its caller does', () => {
+describe('get_product sees projects as its caller does @SC-2509', () => {
   // A run is seen as its person sees projects, narrowed to its own project when confined to one (adr-0101).
   const run = (over: Partial<CapabilityClaims>): CallerContext => ({ kind: 'run', claims: claims({ role: null, ...over }) })
 
@@ -127,7 +127,7 @@ describe('get_product sees projects as its caller does', () => {
 })
 
 describe("a product's projects and tasks come in a fixed order", () => {
-  it('lists its projects as the product page does, last changed first, and a tie by id; each one\'s tasks newest first', async () => {
+  it('lists its projects as the product page does, last changed first, and a tie by id', async () => {
     const viewer = await createUser()
     const product = await createProduct()
     const made: Array<{ id: string; name: string }> = []
@@ -149,6 +149,5 @@ describe("a product's projects and tasks come in a fixed order", () => {
     const page = await getProduct({ productId: product.id }, ctxFor(viewer.id))
 
     expect(page.projects.map((p: any) => p.name)).toEqual(['First made', ...tied, 'Second made'])
-    expect(page.projects[0].tasks.map((t: any) => t.state)).toEqual(['TODO', 'IN_PROGRESS', 'BACKLOG'])
   })
 })

@@ -1,6 +1,6 @@
 /** What the roadmap's read answers (roadmap.md, part 1). Nothing in it is of the work, and nothing of a project the reader can't see but what access.md A14 lists. */
 import type { CardFlow } from './flow'
-import type { PlanCard } from './planCards'
+import type { PlanCard, ProductRef } from './planCards'
 import type { SeenProject } from './planRead'
 import type { MilestoneTotal, Split } from './progress'
 import type { RoadmapOptions } from './roadmapFilter'
@@ -48,11 +48,13 @@ export type RoadmapSection = ShownCards & {
 
 /**
  * The parts a roadmap is drawn in, in order. Every project's, by project: one for each `project`, then `unseen`, the
- * milestones of those the reader can't see; by date: `all`. One project's: its `own` milestones, the `others` its tasks are in, then `none`.
+ * milestones of those the reader can't see; by date: `all`; by product: one for each `product` a card names, as the trees
+ * draw them, then `noProduct`. One project's: its `own` milestones, the `others` its tasks are in, then `none`.
  */
 export type RoadmapGroup = {
-  kind: 'project' | 'unseen' | 'all' | 'own' | 'others' | 'none'
+  kind: 'project' | 'unseen' | 'all' | 'own' | 'others' | 'none' | 'product' | 'noProduct'
   project?: SeenProject
+  product?: ProductRef
   sections: RoadmapSection[]
   /** The cards with no milestone; null where the group has none, whatever the filters. */
   none: NoneShown | null

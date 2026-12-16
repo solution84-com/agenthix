@@ -324,8 +324,13 @@ Also said: project manager, coordinator, plan-only access.
 
 ## Product
 
-Something your organisation makes or runs; projects can be filed under it. It groups projects and gives nobody access. Where: the **Products** card on your organisation's **Overview** (`/products`).
-Also said: offering, line of business.
+Something your organisation makes or runs. A product can sit under another; a project names the products it works on, and a task the ones it is for. It gives nobody access. A product no longer worked on is **Retired**. Where: the **Products** card on your organisation's page (`/products`; a product at `/products/<slug>`), a project's **Settings**, a task's details, and the roadmap's **View** panel. See [Products](projects/products.md).
+Also said: offering, line of business, component, area.
+
+## Product tree
+
+A product with nothing above it, and every product under it, such as Shop with Storefront and Checkout. Where: the left of the **Products** page (`/products`). See [Products](projects/products.md).
+Also said: product hierarchy, product family, portfolio.
 
 ## Program
 
@@ -376,6 +381,11 @@ Also said: file server, files host, file relay.
 
 Saying that a milestone is out. Its tasks stay as they are, and it can't be changed until it is reopened. Where: **Release** and **Reopen** on a milestone's page. See [Plan across projects](projects/plan-across-projects.md#a-milestones-page).
 Also said: ship, close a milestone, launch.
+
+## Retired
+
+A product no longer worked on. It keeps its history and everything that names it, and isn't offered to add to a project or a task. Where: a product's **Status** in its settings, and **Retire** when deleting a product in use (`/products`). See [Retire or delete a product](projects/products.md#retire-or-delete-a-product).
+Also said: sunset, archived product, discontinued.
 
 ## Roadmap
 

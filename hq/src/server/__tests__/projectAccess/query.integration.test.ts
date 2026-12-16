@@ -29,7 +29,7 @@ import { answersOf, problemsWith } from './compare'
 import { everyOperation } from './everyOperation'
 import { freshWorld } from './world'
 
-it('every query @AS1 @SC-2385', async () => {
+it('every query @AS1 @SC-2385 @SC-2518', async () => {
   const operations = everyOperation().filter(op => op.kind === 'query')
   expect(operations.length).toBeGreaterThan(300)
   const problems: string[] = []

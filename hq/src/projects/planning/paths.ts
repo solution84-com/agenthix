@@ -5,7 +5,7 @@ export const ROADMAP_SECTION = 'roadmap'
 
 export type RoadmapMode = 'cards' | 'flow' | 'timeline'
 export type TimelineScale = 'week' | 'month' | 'quarter'
-export type GroupBy = 'project' | 'date'
+export type GroupBy = 'project' | 'date' | 'product'
 
 /** A project is named by its key, as its own address names it; a key nobody sees is answered as one that isn't there. */
 export const PROJECT_PARAM = 'project'
@@ -32,7 +32,10 @@ export const fromDayOf = (params: URLSearchParams): string | undefined => {
   const day = params.get(DAY_PARAM)
   return day && /^\d{4}-\d{2}-\d{2}$/.test(day) && !Number.isNaN(Date.parse(day)) ? day : undefined
 }
-export const groupByOf = (params: URLSearchParams): GroupBy => (params.get(GROUP_PARAM) === 'date' ? 'date' : 'project')
+export const groupByOf = (params: URLSearchParams): GroupBy => {
+  const group = params.get(GROUP_PARAM)
+  return group === 'date' || group === 'product' ? group : 'project'
+}
 
 export const PRIORITIES = ['HIGH', 'MEDIUM', 'LOW'] as const
 export type Priority = (typeof PRIORITIES)[number]
@@ -51,6 +54,8 @@ export interface ChosenFilters {
   agentIds?: string[]
   priorities?: Priority[]
   attention?: Attention[]
+  /** Products by id: a card that names one of them or a product under one. */
+  productIds?: string[]
 }
 
 const among = <T extends string>(all: readonly T[]) => (value: string): value is T => (all as readonly string[]).includes(value)
@@ -62,6 +67,7 @@ export function filtersOf(params: URLSearchParams): ChosenFilters {
     from: all('from', /^([A-Z]{2,6}|unseen|yours|space:[a-z0-9-]{1,32})$/), ...(params.get('nomilestone') === 'no' ? { noMilestone: false } : {}),
     statuses: all('status', /^(BACKLOG|TODO|IN_PROGRESS|DONE):.{1,40}$/), agentIds: all('agent', /^[A-Za-z0-9_-]{1,64}$/),
     priorities: PRIORITIES.filter(p => params.getAll('priority').includes(p)), attention: all('needs', /./).filter(among(ATTENTION)),
+    productIds: all('product', /^[A-Za-z0-9_-]{1,64}$/),
   })
 }
 
@@ -81,6 +87,7 @@ export function withFilters(params: URLSearchParams, f: ChosenFilters): URLSearc
   putAll('agent', f.agentIds)
   putAll('priority', f.priorities)
   putAll('needs', f.attention)
+  putAll('product', f.productIds)
   return next
 }
 
@@ -90,7 +97,7 @@ export const asHeld = (f: ChosenFilters): ChosenFilters => filtersOf(withFilters
 export function withView(params: URLSearchParams, { mode, groupBy }: { mode?: RoadmapMode; groupBy?: GroupBy }): URLSearchParams {
   const next = new URLSearchParams(params)
   if (mode) put(next, VIEW_PARAM, mode === 'cards' ? undefined : mode)
-  if (groupBy) put(next, GROUP_PARAM, groupBy === 'date' ? groupBy : undefined)
+  if (groupBy) put(next, GROUP_PARAM, groupBy === 'project' ? undefined : groupBy)
   return next
 }
 

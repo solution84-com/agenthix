@@ -14,6 +14,7 @@ import { AgentsSection } from './settings/AgentsSection'
 import { DeleteSection } from './settings/DeleteSection'
 import { ModelsLine, ModelsSection } from './settings/ModelsSection'
 import { FilingSection } from './settings/FilingSection'
+import { ProductsSection } from './settings/ProductsSection'
 import { DatesSection } from './settings/DatesSection'
 import { SpaceSection } from './settings/SpaceSection'
 import { CloseSection } from '../screen/ClosingProject'
@@ -107,6 +108,12 @@ export function ProjectSettingsPage({ projectKey }: { projectKey?: string } = {}
               {!space && <DatesSection project={proj} canEdit={rights.editOwn} />}
               {!personal && <FilingSection project={proj} canEdit={rights.editFiling} />}
             </Section>
+
+            {!personal && (
+              <Section title="Products">
+                <ProductsSection project={proj} canEdit={rights.editOwn} />
+              </Section>
+            )}
 
             {!space && (
               <Section title="Space">

@@ -20,7 +20,7 @@ async function findAssembly(): Promise<Assembly | null> {
     orderBy: { createdAt: 'asc' },
   })
   const column = type?.columns[0]
-  return type && column ? { projectId: type.projectId, inReviewColumnId: column.id } : null
+  return type?.projectId && column ? { projectId: type.projectId, inReviewColumnId: column.id } : null
 }
 
 /**
