@@ -10,7 +10,7 @@ author: leang
 
 Decisions that bind **this codebase** — hq, the Execution Site and what they share: agent runtime, workspace, tasks, connectors, and the rest of the product's own mechanism. Decisions that bind more than this codebase are recorded outside this repository.
 
-**Next number: `adr-0237`.** A number is claimed once and never reused, including by one later retired.
+**Next number: `adr-0238`.** A number is claimed once and never reused, including by one later retired.
 
 **Flat, and records never move.** A superseded record stays in the sequence — its state lives in the file, not in where it sits.
 
@@ -191,7 +191,7 @@ risk that later resolved. What changes a decision is another record.
 | [ADR-0058-s-1](adr-0058-memory-of-a-person-is-held-by-hq-in-two-layers.md#decision) | ↳ Two layers, crossed only by promotion, delivered whole in every run (its *Decision*) | Superseded by adr-0122 |
 | [ADR-0059](adr-0059-an-agent-is-a-versioned-package.md) | An Agent Is a Versioned Package | Superseded by adr-0072 |
 | [ADR-0060](adr-0060-authority-comes-from-the-boundary.md) | Authority Comes from the Boundary, Never a Union | Accepted |
-| [ADR-0061](adr-0061-a-product-and-a-programme-group-work-and-own-nothing.md) | A Product and a Programme Group Work and Own Nothing | Accepted |
+| [ADR-0061](adr-0061-a-product-and-a-programme-group-work-and-own-nothing.md) | A Product and a Programme Group Work and Own Nothing | Superseded by `adr-0237` |
 | [ADR-0062](adr-0062-people-are-members-agents-are-assigned.md) | People Are Members; Agents Are Assigned | Accepted |
 | [ADR-0063](adr-0063-preview-traffic-crosses-on-its-own-transport.md) | Preview Traffic Crosses on Its Own Transport | Accepted |
 | [ADR-0064](adr-0064-a-site-registers-with-its-installers-and-an-admins-consent.md) | A Site Registers with Its Installer's and an Admin's Consent | Superseded by adr-0115 |
@@ -382,3 +382,4 @@ risk that later resolved. What changes a decision is another record.
 | [ADR-0234](adr-0234-a-run-never-comments-a-person-shares-its-result.md) | A Run Never Comments; a Person Shares Its Result | Accepted |
 | [ADR-0235](adr-0235-until-it-is-declared-stable-a-release-may-break-and-the-previous-major-is-not-kept.md) | Until It Is Declared Stable, a Release May Break, and the Previous Major Is Not Kept | Accepted |
 | [ADR-0236](adr-0236-a-flag-is-in-development-or-in-preview-and-going-live-removes-it.md) | A Flag Is in Development or in Preview, and Going Live Removes It | Accepted |
+| [ADR-0237](adr-0237-products-nest-and-belong-to-projects-and-tasks-and-still-own-nothing.md) | Products Nest and Belong to Projects and Tasks, and Still Own Nothing | Accepted |
