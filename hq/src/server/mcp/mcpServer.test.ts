@@ -75,7 +75,7 @@ describe("people's own clients are shown every tool @SC-2178", () => {
   })
 })
 
-describe('an argument the tools no longer take', () => {
+describe('an argument the tools no longer take @SC-2498', () => {
   it("is refused by name, though the tool is handed only what its schema knows", async () => {
     const server = createMcpServer({ caller: connectionCaller(), sent: [{ projectId: 'WEB', epicId: 'WEB-1' }] })
     const tools = (server as unknown as { _registeredTools: Record<string, { handler: (args: unknown) => Promise<unknown> }> })._registeredTools

@@ -8,7 +8,7 @@
 //         'plain'   anything else: its exit code is its result
 //   stack  true for a plain step that boots a stack of its own, counted with the stack steps
 
-export const MODULES = ['core', 'ui', 'site', 'relay', 'host', 'console', 'console-web', 'hq']
+export const MODULES = ['core', 'ui', 'site', 'relay', 'host', 'console', 'console-web', 'cli', 'hq']
 export const GROUPS = ['prepare', 'units', 'integration', 'docker', 'stacks']
 
 /**
@@ -106,7 +106,7 @@ export function planSteps(sel, { logs }) {
   add(has('core'), vitest('core-test', 'units', 'core', 'test'))
   // core as a project outside this repository installs it, and as the release packs it.
   add(has('core'), plain('core-package', 'units', 'core', ['sh', '-c', 'npm run check:package && npm pack --dry-run']))
-  for (const m of ['ui', 'site', 'relay', 'host', 'console', 'console-web']) {
+  for (const m of ['ui', 'site', 'relay', 'host', 'console', 'console-web', 'cli']) {
     if (!has(m)) continue
     // ui's npm script is not its typecheck (the testing-a-change skill): tsc is.
     steps.push(plain(`${m}-typecheck`, 'units', m, m === 'ui' ? ['npx', 'tsc', '--noEmit'] : ['npm', 'run', 'typecheck']))
@@ -117,6 +117,8 @@ export function planSteps(sel, { logs }) {
     if (m === 'host') steps.push(plain('host-build', 'units', m, ['sh', '-c', 'npm run build && npm run check:bundles']))
     if (m === 'console') steps.push(plain('console-build', 'units', m, ['npm', 'run', 'build']))
     if (m === 'console-web') steps.push(plain('console-web-build', 'units', m, ['npm', 'run', 'build'], { lane: 'guide' }))
+    // The command-line client as a person installs it: built, packed, installed from the packed file and run with Node.
+    if (m === 'cli') steps.push(plain('cli-package', 'units', m, ['sh', '-c', 'npm run build && npm run check:package']))
   }
   if (has('hq')) {
     steps.push(plain('hq-typecheck', 'units', 'hq', ['npm', 'run', 'typecheck'], { env: HQ_HEAP }))

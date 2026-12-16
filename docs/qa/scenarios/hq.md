@@ -1,5 +1,5 @@
 ---
-next-sc: SC-2493
+next-sc: SC-2504
 ---
 
 # Scenarios — `hq/`
@@ -2511,3 +2511,10 @@ Written from the finished code at the close of the unit *planning across project
 - **SC-2464** — The agent's tools take `parent`, by key or id, in place of `epic` (create, update, change and list tasks, create a board), a tool's answer has `parent` with its key, title and due date, an argument the tools no longer take is refused by name whether set or cleared, in one call or several to the MCP endpoint, and `get_task_details` says who changed a task's words and when, to members only. · fulfils AC-543b · tests `hq/src/server/controlplane/__tests__/retiredArguments.test.ts`
 - **SC-2465** — Until the platform is declared stable (adr-0235) a protocol that breaks moves its major, a removed field or message needs no deprecation mark first, and no code is kept for the major before; the protocols' snapshots hold both rules (`STABLE`), and the deprecation rule of **SC-1134** returns whole once the platform is declared stable. · fulfils AC-543c · tests `core/src/__tests__/protocolSnapshotMarks.test.ts`, `core/src/__tests__/protocolSnapshotCompare.test.ts`
 - **SC-2466** — The upgrade keeps every row, which the migration check proves (`scripts/migration-check/run.sh`, whose seed and `values-hq.sql` hold the rows named here): a task's epic becomes its parent (`Task.epicId` renamed to `parentId`, and a board's saved filter and a task's Activity with it), each milestone is numbered after its project's highest task number by date and its date may be empty, every project gets the Initiative type with its statuses (an existing custom type of that name becomes it, keeps its statuses and is no longer archived; where Task or Epic was given the name, the new type is called Initiative 2), a comment a person wrote becomes open while one saved from a conversation, the three lines hq writes in a person's name and an agent's stay closed, and a person who was a Viewer keeps the role `VIEWER`, which now means less (SC-2403). · fulfils AC-541b, AC-541d · tests `scripts/migration-check/values-hq.sql`
+
+## What the command-line client needs of hq (added 2026-12-16)
+
+The command-line client's unit. What the client does with it is in [`cli.md`](cli.md).
+
+- **SC-2498** — A refusal or error from an operation at `/mcp` is the tool's `isError` result with its text unchanged, and beside it `structuredContent: { error: { code } }`, the control plane's code (`forbidden`, `not_found`, `invalid`, `conflict` or `unavailable`); it reaches an MCP client through the protocol as sent. · fulfils AC-544b · tests `hq/src/server/mcp/__tests__/mcpErrorCode.test.ts`, `hq/src/server/mcp/mcpServer.test.ts`
+- **SC-2502** — `list_tasks` rows carry each task's `labels` (an empty list for none), and `label` keeps only the tasks that have that one label, matched exactly (not part of a label, not another case); with it on, pages follow `nextCursor` past the cap, each matching task once, and `total` counts only the matching tasks. · fulfils AC-544g · tests `hq/src/server/controlplane/__tests__/taskListLabels.integration.test.ts`

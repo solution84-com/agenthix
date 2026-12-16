@@ -12,7 +12,7 @@ This file holds this repository's QA settings. The general QA model — the two 
 
 **A full QA audit is required before every release, and optional at a unit's close.** The owner decides at each close whether to run one, scoped to the modules the unit changed; it checks the contract against the code, walks the requirement → scenario → test chain, runs the suites, and its findings become the unit's open items. Contract entries a unit wrote for itself are checked by the next audit like any other — the audit before release at the latest.
 
-**Scope: `core`, `hq`, `site`, `host`, `console`, `console-web`, `relay`, `ui`.** `host` (the host service and its `agenthix` command line), `console` (the Fleet Console's server) and `console-web` (its screens) joined on 2026-10-16, at the close of the host management unit. The identity service, the old central aggregator, the mobile client and the marketing site moved out of this repository on 2026-08-09. Each now carries its own `qa-strategy.md`, self-contained beside its own code, and this file no longer covers them. This repo's own control-plane app was renamed `site` → `hq` on 2026-08-11, and a separate `site/` module — the Execution Site — was created alongside it, reusing the vacated name; see the naming note under Modules.
+**Scope: `core`, `hq`, `site`, `host`, `console`, `console-web`, `relay`, `cli`, `ui`.** `cli` (the command-line client `agenthix-cli`, built from this repository) joined on 2026-12-16. `host` (the host service and its `agenthix` command line), `console` (the Fleet Console's server) and `console-web` (its screens) joined on 2026-10-16, at the close of the host management unit. The identity service, the old central aggregator, the mobile client and the marketing site moved out of this repository on 2026-08-09. Each now carries its own `qa-strategy.md`, self-contained beside its own code, and this file no longer covers them. This repo's own control-plane app was renamed `site` → `hq` on 2026-08-11, and a separate `site/` module — the Execution Site — was created alongside it, reusing the vacated name; see the naming note under Modules.
 
 ## Modules
 
@@ -29,6 +29,7 @@ Which checks apply to each module and its end-to-end surface.
 | console | yes | yes (esbuild) | yes | none |
 | console-web | yes | yes (vite) | yes | none (web, without a browser suite — see End-to-end) |
 | relay | yes (the viewer too) | yes (esbuild) | yes | none (a server with no screen; the PDF viewer page is covered by `hq`'s e2e and the cross-app tier) |
+| cli | yes | yes (tsc) | yes | none (a command line; its package check installs the packed file and runs it) |
 | ui | yes | no | yes (the files frame and its renderers) | none |
 
 ## Commands
@@ -44,6 +45,7 @@ The standard interface is `npm run typecheck`, `npm run build`, `npm test`. Wher
 | console | `npm run typecheck` | `npm run build` | `npm test` | — (not yet instrumented) |
 | console-web | `npm run typecheck` (the app and its Vite config) | `npm run build` | `npm test` | — (not yet instrumented) |
 | relay | `npm run typecheck` | `npm run build` | `npm test` | — (not yet instrumented) |
+| cli | `npm run typecheck` | `npm run build`, then `npm run check:package` | `npm test` | — (not yet instrumented) |
 | ui | `npm run typecheck` (`npx tsc --noEmit`) | — | `npm test` | — |
 
 `host` also has `npm run test:container` (`vitest.container.config.ts`, the `*.container.test.ts` files): it needs Docker and the host service's image built (`docker build -f host/docker/Dockerfile -t <name> .` at the root), runs one file at a time, and drives the real image — its CLI, its compose projects, the firewall rules on the machine, backups and restores in Docker. All three new modules need `core` built first (`cd core && npm run build`).
@@ -84,7 +86,7 @@ Self-contained — the testing contract lives under `docs/qa/`, no dependency on
 
 | Artifact | Path | Committed |
 |---|---|---|
-| Scenarios contracts | `docs/qa/scenarios/` — one file per module (`hq.md`, `site.md`, `host.md`, `console.md`, `console-web.md`, `core.md`, `relay.md`, `ui.md`) | yes |
+| Scenarios contracts | `docs/qa/scenarios/` — one file per module (`hq.md`, `site.md`, `host.md`, `console.md`, `console-web.md`, `core.md`, `relay.md`, `cli.md`, `ui.md`) | yes |
 | Stories contracts | `docs/qa/stories/` — `hq.md` (members and organisation admins), `host.md` (the machine admin), `console.md` (the fleet admin, for `console` and `console-web` together), `cross-cutting.md` | yes |
 | Domain maps (per module) | `docs/qa/domains/` | yes |
 | User-journey coverage map (which journeys matter to which role, and what covers them) | `docs/qa/coverage.md` | yes |
@@ -123,6 +125,7 @@ The measurement passes record pure defects as non-authoritative observations and
 - **host**, **console** — plain Node servers built with esbuild; `npm run typecheck` needs `core` built (`core/dist`) and nothing generated. `host`'s container tier needs Docker; it is not run in CI.
 - **console-web** — a React app built with Vite; `npm run typecheck` checks the app and `tsconfig.node.json` (its Vite config); its tests run in jsdom.
 - **relay** — a plain Node server built with esbuild, its PDF viewer page bundled beside it; `npm run typecheck` needs `core` built (`core/dist`) and nothing generated. Its tests run the relay against fakes of the sites and of hq.
+- **cli** — a Node package with no dependencies and no build tool but `tsc`; it needs nothing else built. `npm run check:package` packs it, installs the packed file into an empty project and runs it with plain Node.
 - **ui** — `npm run typecheck` and `npm test` (Vitest in jsdom, `ui/vitest.config.ts`), which needs its React peers linked from `hq` as CI does; no build of its own. `@agenthix/ui/files` (the file frame and its renderers) has its own tests; components without tests of their own are still tested through their consumers (`hq`, `console-web`).
 
 ## Deviations

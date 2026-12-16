@@ -57,6 +57,22 @@ test('core reaches every module, and the integration suites come with hq and sit
   assert.ok(!run('host/src/a.ts').jobs['hq-integration'].selected)
 })
 
+test('the real repository: the command-line client is a module of its own, depending on no other @SC-1260', () => {
+  const real = moduleDeps(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..'))
+  assert.deepEqual(real.cli, [])
+  for (const [m, needs] of Object.entries(real)) assert.ok(!needs.includes('cli'), m)
+})
+
+test('a change under cli/ selects the cli job alone; a change to core does not reach it @SC-1260', () => {
+  const withCli = { ...deps, cli: [] }
+  const r = select({ deps: withCli, paths: ['cli/src/run.ts'] })
+  assert.deepEqual(r.selected, ['secure-page', 'cli'])
+  assert.match(r.jobs.cli.reasons[0], /cli\/src\/run\.ts: under cli/)
+  assert.ok(!select({ deps: withCli, paths: ['core/src/index.ts'] }).jobs.cli.selected)
+  assert.ok(select({ deps: withCli, paths: ['cli/package-lock.json'] }).jobs.dependencies.selected)
+  assert.ok(select({ deps: withCli, paths: [], all: true }).jobs.cli.selected)
+})
+
 test('a nested path (site/opencode-plugin) belongs to its module @SC-1260', () => {
   const r = run('site/opencode-plugin/index.ts')
   assert.deepEqual(r.selected.filter(j => j !== 'secure-page'), ['site', 'site-integration', 'stacks'])

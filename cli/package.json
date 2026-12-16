@@ -1,0 +1,33 @@
+{
+  "name": "@agenthix/cli",
+  "version": "0.0.0",
+  "description": "agenthix-cli: work inside hq from a terminal or a script, as yourself, through one of your own connections. Its commands are the tools your hq offers",
+  "type": "module",
+  "bin": {
+    "agenthix-cli": "dist/main.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "pretest": "npm run typecheck",
+    "test": "vitest run",
+    "check:package": "node scripts/check-package.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "~6.0.3",
+    "vitest": "^4.1.11"
+  },
+  "engines": {
+    "node": ">=24.22.3"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/solution84-com/agenthix.git",
+    "directory": "cli"
+  },
+  "license": "Elastic-2.0"
+}

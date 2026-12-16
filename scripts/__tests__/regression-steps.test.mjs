@@ -285,3 +285,13 @@ test('an e2e run takes the spec files it is given, under hq/e2e, and refuses any
     assert.throws(() => specTargets(['--spec', bad]), /--spec/, bad)
   }
 })
+
+test('the command-line client is typechecked, tested, built and checked as a package, in the full run and when it changes', () => {
+  const full = planSteps(fullSelection(), { logs: '/l' })
+  const by = (id) => full.find((s) => s.id === id)
+  assert.deepEqual(by('cli-typecheck').cmd, ['npm', 'run', 'typecheck'])
+  assert.equal(by('cli-test').kind, 'vitest')
+  assert.match(by('cli-package').cmd.at(-1), /npm run build && npm run check:package/)
+  assert.deepEqual(ids(planSteps(selectionFromAffected(affected(['cli'])), { logs: '/l' }), 'units').filter((id) => id.startsWith('cli-')),
+    ['cli-typecheck', 'cli-test', 'cli-package'])
+})

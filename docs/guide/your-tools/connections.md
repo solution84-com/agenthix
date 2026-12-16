@@ -44,6 +44,83 @@ address and send the token as a bearer token in the `Authorization` header.
 **The token is shown once.** HQ keeps only a fingerprint of it. If you lose it, revoke the connection and create
 another. Select **I have copied it** when you have it.
 
+## Work from a terminal with agenthix-cli
+
+`agenthix-cli` does the same from the command line, for a terminal, a script or an assistant that runs commands. Its
+commands are the tools your HQ offers this connection, read from your HQ each time: a command whose permission is off
+for the connection isn't offered, and asking for it names the permission to turn on. It is a different command from
+`agenthix`, which looks after a machine where HQ or a site is installed.
+
+1. Build it from a copy of the Agenthix repository, on a computer with Node 24:
+
+   ```sh
+   cd cli && npm ci && npm run build
+   npm link        # once, so that agenthix-cli runs from anywhere; or run node cli/dist/main.js
+   ```
+
+2. Sign in with the token of a connection you created above:
+
+   ```sh
+   agenthix-cli auth login --hq https://hq.example.com
+   ```
+
+   It asks for the token without showing it as you paste it, or reads it from standard input
+   (`agenthix-cli auth login --hq https://hq.example.com < token.txt`). It checks the token with your HQ, then keeps it
+   and the address in `~/.config/agenthix-cli/` (or `$XDG_CONFIG_HOME/agenthix-cli/`), readable only by you. Never
+   type the token on the command line, where other people on the computer and your shell's history can read it;
+   `agenthix-cli` refuses it there. In a script you can set `AGENTHIX_TOKEN` and `AGENTHIX_HQ_URL` instead.
+
+3. Check it: `agenthix-cli auth status` names the HQ, the connection by the first characters of its token (as
+   **Connections** lists it), and whether the token still works.
+4. Run `agenthix-cli --help` to see the commands. They are grouped by what they work on:
+
+   ```sh
+   agenthix-cli milestones list --project SHOP
+   agenthix-cli tasks list --project SHOP
+   agenthix-cli tasks update SHOP-120 --title "Checkout rebuilt"
+   ```
+
+`agenthix-cli tasks update --help` shows one command's flags. A list prints as a table. Add `--json` for the whole
+answer as JSON, or `--json key,title` for only those fields of each item; pipe it to `jq` to go further.
+
+A long list, such as a project's tasks, comes 50 at a time: when there are more, `agenthix-cli` says how many. Add
+`--limit 300` for up to 300, or `--all` for every one. `--label` finds the tasks that carry one label, exactly as
+written:
+
+```sh
+agenthix-cli tasks list --project SHOP --all --json key,title,labels > tasks.json
+agenthix-cli tasks list --project SHOP --label gh:413
+```
+
+**Many changes at once.** `--input <file>` runs a command once for each line of a file of JSON lines, each line that
+call's arguments, named as the tool names them, over the flags you give. `-` reads standard input:
+
+```sh
+cat > load.jsonl <<'JSON'
+{"title":"Checkout rebuilt","labels":["gh:413"]}
+{"title":"Refunds by card"}
+JSON
+agenthix-cli tasks create --project SHOP --input load.jsonl
+```
+
+Each line prints one result: its line number, then what it made or changed, or why it failed. A list command reads
+each line's list as `--limit` or `--all` says. A failed line does not
+stop the rest, and the run ends with how many were done and how many failed.
+
+`agenthix-cli` exits with:
+
+- 0 when done;
+- 1 when it failed;
+- 2 when the command was wrong, or no token or address was given;
+- 3 when HQ refused it, such as a command for a project outside the connection's projects;
+- 4 when what it named isn't there;
+- 5 when HQ, or what HQ needs for it, isn't answering, so trying again later may work.
+
+With `--input`, it exits 0 when every line was done; otherwise with the number every failed line shares, or 1 when
+they differ.
+
+`agenthix-cli auth logout` removes the saved token and address. The connection itself works until you revoke it.
+
 ## Keep an eye on your connections
 
 Each connection lists its **Permissions**, its **Projects**, when it was **Last used** and when it **Expires**.

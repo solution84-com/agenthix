@@ -450,6 +450,31 @@ jobs:
         run: |
           cd relay && npm run build
 
+  cli:
+    name: "cli: typecheck, unit tests, build and package"
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.jobs), 'cli')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - name: Install
+        run: |
+          cd cli && npm ci --no-audit --no-fund
+      - name: The lockfiles are as committed
+        run: scripts/deps/held.sh
+      - name: Typecheck and unit tests
+        run: |
+          cd cli && npm test
+      - name: Build and check the package
+        run: |
+          cd cli && npm run build && npm run check:package
+
   console-web:
     name: "console-web: typecheck, unit tests and build"
     needs: changes
@@ -665,7 +690,7 @@ jobs:
     name: "All checks passed"
     # Skipped on a draft, like every other job, so a draft never reports this check as passed by running it.
     if: always() && (github.event_name != 'pull_request' || !github.event.pull_request.draft)
-    needs: [changes, secure-page, dependencies, core, ui, hq, host, console, console-web, relay, site, site-integration, hq-integration, stacks, images]
+    needs: [changes, secure-page, dependencies, core, ui, hq, host, console, console-web, relay, cli, site, site-integration, hq-integration, stacks, images]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

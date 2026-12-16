@@ -1,9 +1,9 @@
 ---
 name: User Stories — hq
 description: Business-level requirements for Agenthix's hq web app and the Execution Site machine owner (projects, tasks, boards, agents, sessions, skills, products, org, people and roles, model access, integrations, machines). Written for business readers.
-updated: 2026-12-14
+updated: 2026-12-16
 verified: 2026-06-19
-next-us: US-544
+next-us: US-545
 ---
 
 # User Stories — `hq/`
@@ -5373,3 +5373,18 @@ As someone who runs an older app or tool, I want to be told to update, so that n
 - AC-543a: a client on another major of the client protocol than hq's is refused, saying which side must update; one that states no version is served.
 - AC-543b: a task is read with `parent` and `milestone` in place of `epicId`; run state and execution state are empty for a reader who does not see the work; an agent's tools take `parent`, by key, and refuse `epic` by name.
 - AC-543c: no code is kept for a protocol's previous major until the platform is declared stable.
+
+## The command-line client (added 2026-12-16)
+
+### US-544 — Work in hq from a terminal or a script, as myself
+
+As a person, I want a command line that does in hq what my connection lets me do, so that a script, a terminal or an assistant that runs commands can work as me, and load or change many things at once, without anything more than my own access.
+
+**Acceptance criteria:**
+- AC-544a: `agenthix-cli` runs anywhere Node runs, built from the repository, and its help and the host command's help each name the other, so I can tell which one I need.
+- AC-544b: its commands are exactly what my hq's MCP offers my connection, they act as me within the permissions and projects I chose, a refusal tells me which permission to turn on, and its exit code tells a script a refusal, something not there and an hq not answering apart.
+- AC-544c: I sign in once with a connection's token, which is checked before it is kept, kept where only I can read it, never given on the command line and never printed; I can see which hq and connection it uses and whether the token works, and sign out.
+- AC-544d: nothing hq sends can drive my terminal.
+- AC-544e: a list reads as a table, and a script can have the whole answer as JSON, or only the fields it names.
+- AC-544f: one file of JSON lines runs a command once a line, telling me for each line what it made or changed or why it failed, going on past a failure, and ending with how many were done and how many failed.
+- AC-544g: a script can find a task by a label it gave it, such as the issue it came from, and read every task of a project, however many there are.
