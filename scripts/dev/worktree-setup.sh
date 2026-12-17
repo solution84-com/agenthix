@@ -4,8 +4,8 @@
 #
 #   scripts/dev/worktree-setup.sh [module…]     from the worktree's root; no module: core, ui, hq, site and relay
 #
-# With hq, it also builds hq's server once (scripts/regression/hq-built.mjs --build), which the browser tests' stacks run
-# from (scripts/regression/e2e-stack.mjs).
+# With hq, it also builds hq's server once (scripts/regression/hq-built.mjs --build), and with the relay, the relay, which
+# the browser tests' stacks run from (scripts/regression/e2e-stack.mjs).
 #
 # A module already installed is left as it is. hq installs through its own script (scripts/install.sh), which compiles
 # Wasp with the heap it needs. Run it through the machine's heavy lock (`heavy scripts/dev/worktree-setup.sh`) when
@@ -35,6 +35,8 @@ for module in "${modules[@]}"; do
   install "$module"
 done
 for module in "${modules[@]}"; do
+  # The stacks run the relay from its build.
+  if [ "$module" = relay ] && [ ! -f relay/dist/relay.js ]; then (cd relay && npm run build); fi
   if [ "$module" = hq ] && [ ! -f hq/.wasp/out/server/bundle/server.js ]; then
     echo "hq: building its server, for the browser tests' stacks"
     node scripts/regression/hq-built.mjs --build
