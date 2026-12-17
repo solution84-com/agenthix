@@ -9,7 +9,7 @@
 #     --sysctl net.ipv4.conf.all.rp_filter=1 -e CONSOLE_HQ_ADDRESS=… agenthix-console
 # Never publish it on another address, and never put another container on its network.
 
-FROM node:24.22.3-alpine3.23@sha256:3946fb783fdce8a2812136ea694bc95c698c4f4096f3fd18568dc27a8ac389dc AS build
+FROM node:24.23.0-alpine3.23@sha256:5628fc5dfc8988bba1d56977ef27a39c4d42e3f33f6cf59c207e19e1379c8b35 AS build
 WORKDIR /repo
 COPY core/package.json core/package-lock.json core/
 RUN cd core && npm ci --no-audit --no-fund
@@ -31,7 +31,7 @@ COPY console console
 # @agenthix/core is bundled into dist/console.js, so pruning drops it with the other development dependencies.
 RUN cd console && npm run build && npm prune --omit=dev --no-audit --no-fund
 
-FROM node:24.22.3-alpine3.23@sha256:3946fb783fdce8a2812136ea694bc95c698c4f4096f3fd18568dc27a8ac389dc AS console
+FROM node:24.23.0-alpine3.23@sha256:5628fc5dfc8988bba1d56977ef27a39c4d42e3f33f6cf59c207e19e1379c8b35 AS console
 RUN apk --no-cache -U upgrade && apk add --no-cache tini
 ENV NODE_ENV=production
 WORKDIR /app
