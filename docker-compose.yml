@@ -19,7 +19,7 @@ services:
   # over; renaming it would silently start hq on an empty database.
   hq-db:
     container_name: agenthix-dev-hq-db
-    image: postgres:16-alpine@sha256:f377d590e5474681d4d7838635031a2b50647923b7abfa803ce9b5ff35d5c663
+    image: postgres:16-alpine@sha256:32d89e53fae4fdd5b1dfc4d5b3bab30ddc63bc11828467ac89f80e4fcb9ae585
     environment:
       POSTGRES_USER: agenthix
       POSTGRES_PASSWORD: agenthix
@@ -34,7 +34,7 @@ services:
   # Execution-site database — the new module. Fresh volume; it has no history.
   site-db:
     container_name: agenthix-dev-site-db
-    image: postgres:16-alpine@sha256:f377d590e5474681d4d7838635031a2b50647923b7abfa803ce9b5ff35d5c663
+    image: postgres:16-alpine@sha256:32d89e53fae4fdd5b1dfc4d5b3bab30ddc63bc11828467ac89f80e4fcb9ae585
     environment:
       POSTGRES_USER: agenthix
       POSTGRES_PASSWORD: agenthix

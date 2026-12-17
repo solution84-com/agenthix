@@ -68,7 +68,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
       # The version decides whether a run on a release branch is a patch, the one release that skips these checks.
@@ -107,7 +107,7 @@ jobs:
         with:
           # The break scan reads the history and the tags since the previous release.
           fetch-depth: 0
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
       # The tag lands on the release's own branch, never on main (adr-0194); a dry run may run anywhere. An alpha or a
@@ -203,7 +203,7 @@ jobs:
           fetch-depth: 0
           # Pushes go over SSH with the deploy key where the environment gives it; elsewhere, the workflow token.
           ssh-key: ${{ secrets.RELEASE_PIN_DEPLOY_KEY }}
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
