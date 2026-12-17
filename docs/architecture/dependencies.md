@@ -178,7 +178,7 @@ need a decision and by when. A dismissed alert is no longer open, so it is not r
 
 **A deferral** in `deferred.json` is one entry per package and module: the alert numbers it covers, the reason, and
 the month to look again (`lookAgain`). Those alerts are left out until that month, in Sydney time, and come back from
-its first day. The two entries today:
+its first day. The one entry today:
 
 ```json
 [
@@ -186,15 +186,8 @@ its first day. The two entries today:
     "package": "morgan",
     "module": "hq",
     "alerts": [84, 122, 125],
-    "reason": "Wasp's generated server pins morgan ~1.10.0; the fix (1.12.1) needs Wasp's next version. Risk: log forging in hq's own request log, no data exposure.",
-    "lookAgain": "2026-12"
-  },
-  {
-    "package": "@opencode-ai/plugin (toml, zod, effect)",
-    "module": "site/opencode-plugin",
-    "alerts": [188, 189, 190, 191, 192, 193],
-    "reason": "Development build of the site's OpenCode plugin; the versions come from OpenCode's plugin package, pinned to the OpenCode the agent image installs. Fixed by the next OpenCode version, its own change.",
-    "lookAgain": "2026-12"
+    "reason": "Wasp 0.25's generated server pins morgan ~1.10.0; the fix needs Wasp 0.26, which pins ~1.12.1, a change of its own. Risk: log forging in hq's own request log, no data exposure.",
+    "lookAgain": "2027-01"
   }
 ]
 ```
