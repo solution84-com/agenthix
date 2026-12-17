@@ -12,7 +12,6 @@ import { BRANDING } from '@agenthix/core'
 import { FrameLine, type FrameLineLink } from '@agenthix/ui/attention'
 import type { PlaceNav } from './placeNavTypes'
 import { isAdminPath } from '../../admin/adminPaths'
-import { AdminSidebar } from '../../admin/components/AdminSidebar'
 import { AdminGate } from '../../admin/components/AdminGate'
 import { ShellFileViewer } from '../../storage/pages/viewer/FileViewerHost'
 
@@ -53,8 +52,9 @@ export function ShellFrame({ children, framed, breadcrumbs, screenBarRight, mobi
   const screenColumn = useRef<HTMLDivElement>(null)
   const { open, closeDrawer } = useNavDrawer()
   const { pathname } = useLocation()
-  // The admin area is a second frame: its own menu for the navigation, the page behind a role check, and no docked
-  // conversation. The dock stays mounted, out of sight, so an open conversation survives a visit.
+  // Managing the organisation is inside the shell (polish round 2, R2.1): both rails, its menu in the panel slot, the
+  // dock and the glances as anywhere. Only its page is behind a role check (`AdminGate`); the frame is drawn for it
+  // whatever the page publishes, so the gate's own words have a frame.
   const inAdmin = isAdminPath(pathname)
   const drawn = framed || inAdmin
 
@@ -72,8 +72,8 @@ export function ShellFrame({ children, framed, breadcrumbs, screenBarRight, mobi
   const mobileTitle = breadcrumbs.length ? breadcrumbs[breadcrumbs.length - 1].label : BRANDING.displayName
 
   const mainNav = (
-    // The admin area has its own frame, and the full-screen workspace view (`ownBar`) keeps the page's whole width: no slot.
-    <AppSidebar placeNav={inAdmin ? null : placeNav} wide={wide} screenColumn={screenColumn} noSlot={inAdmin || ownBar} />
+    // The full-screen workspace view (`ownBar`) keeps the page's whole width: no slot.
+    <AppSidebar placeNav={placeNav} wide={wide} screenColumn={screenColumn} noSlot={ownBar} />
   )
 
   return (
@@ -87,15 +87,15 @@ export function ShellFrame({ children, framed, breadcrumbs, screenBarRight, mobi
           />
         )}
 
-        {drawn && (inAdmin ? <AdminSidebar fallback={mainNav} /> : mainNav)}
+        {drawn && mainNav}
 
         <div
           ref={screenColumn}
           data-testid="shell-screen"
-          className={drawn ? `relative flex-col flex-1 min-w-0 min-h-0 overflow-hidden bg-surface-1 ${screenHidden && !inAdmin ? 'hidden' : 'flex'}` : 'contents'}
+          className={drawn ? `relative flex-col flex-1 min-w-0 min-h-0 overflow-hidden bg-surface-1 ${screenHidden ? 'hidden' : 'flex'}` : 'contents'}
         >
           {drawn && (mobileHeader ?? <MobileHeader title={mobileTitle} />)}
-          {drawn && !(ownBar && !inAdmin) && <ScreenBar breadcrumbs={breadcrumbs} right={screenBarRight} placeNav={inAdmin ? null : placeNav} />}
+          {drawn && !ownBar && <ScreenBar breadcrumbs={breadcrumbs} right={screenBarRight} placeNav={placeNav} />}
           {drawn && <VoiceBar />}
           {/* The frame line, under the bar and the call bar: its own row while it shows (none otherwise), so it never covers a control. */}
           {drawn && frameLine && <div data-testid="frame-line-row" className="shrink-0"><FrameLine link={frameLineLink}>{frameLine}</FrameLine></div>}
@@ -107,13 +107,12 @@ export function ShellFrame({ children, framed, breadcrumbs, screenBarRight, mobi
           <div data-testid="shell-content" className={drawn && frameLine ? 'relative flex min-h-0 min-w-0 flex-1 flex-col' : 'contents'}>
             {inAdmin ? <AdminGate>{children}</AdminGate> : children}
             {/* A file or an artefact opened where it was mentioned, in its own full-screen view. */}
-            {framed && !inAdmin && <ShellFileViewer />}
+            {framed && <ShellFileViewer />}
           </div>
-          {inAdmin && <ShellPanelHost />}
         </div>
         {/* Floating from the right rail, over the dock or the screen, so outside the screen. */}
-        {framed && !inAdmin && <ShellPanelHost fromRightRail />}
-        <div className={inAdmin ? 'hidden' : 'contents'}>{dock}</div>
+        {drawn && <ShellPanelHost fromRightRail />}
+        {dock}
       </div>
     </PhoneActionsProvider>
   )

@@ -166,7 +166,14 @@ Pages never draw a panel; they hand the shell only a place (`placeNav`), as abov
 - **Widths.** Keeping open needs a wide window (`useDockWidth() === 'wide'`, 1280 px); below it keep-open shows as
   unavailable, its reason in the tooltip. A docked panel floats while the main view would be narrower than 600 px with
   it docked (`useRoomForPanel` measures the screen column; `leavesRoom` is the rule), and returns with the room.
-  The admin area and the full-screen workspace view (`ownBar`) draw no slot.
+  The full-screen workspace view (`ownBar`) draws no slot.
+- **Manage organisation** (`/admin/*`, polish round 2 R2.1) is inside the shell: both rails, the dock and the glances as
+  anywhere, its page behind `AdminGate` (drawn even before a page publishes). Its menu (`admin/components/AdminMenu.tsx`,
+  `ADMIN_MENU`) is the slot place `admin` (`slotPlaces.ts`: `fromRail: false`, `alwaysDocked`): on its pages it is
+  docked whatever the keep-open choice, with no keep-open in its header, and it is not a choice the slot keeps, so
+  leaving shows what was chosen before. It lights no left-rail place; Manage on the right rail is lit, and pressed then
+  goes back to the page before Manage (`admin/manageReturn.ts`, `sessionStorage`, this tab only; Home when unknown). A
+  non-admin sees no menu. On a phone the one drawer lists its sections after the places (`ManageSection`).
   There is no icon-width menu and no show/hide toggle.
 - **Keyboard.** Each rail item with a panel has `aria-expanded`; → or Space opens the panel alone and focuses its first
   control; Enter is a click. In the panel ↓/↑ move between its controls, Esc or ← close a floating one (focus back on
@@ -201,7 +208,7 @@ Pages never draw a panel; they hand the shell only a place (`placeNav`), as abov
 They are twins: each **floats from the right rail** (`ShellPanelHost fromRightRail`: `right-14`, full height, 420 px),
 over the dock or the screen, so nothing narrows for a glance, and closing it leaves the person exactly where they were.
 Its click-away layer leaves the right rail free. Opening one (`?panel=`, `?runs=`) is not a move of the canvas for the
-dock. The admin area, which has no right rail, draws it against the screen's left edge. On a small screen the panel
+dock. On a small screen the panel
 fills the screen instead.
 
 - **State lives in the URL**, read and written by `useShellPanels` (`src/shared/context/useShellPanels.ts`):

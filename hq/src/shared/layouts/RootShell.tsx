@@ -18,6 +18,7 @@ import { useAuth } from 'wasp/client/auth'
 import { ViewerContext } from '../viewer'
 import type { PlaceNav } from './placeNavTypes'
 import { AddressSpaceNav } from './AddressSpaceNav'
+import { useRememberOutsideManage } from '../../admin/manageReturn'
 import { PlaceDrillMobileHeader } from '../../places/components/PlaceDrillMobileHeader'
 import { ALL_SPACES_HREF, YOUR_SPACE_HREF, spaceAddressOf } from '../components/sidebar/spaceNav'
 import { rememberLastSpace } from '../components/sidebar/spaceChoices'
@@ -45,6 +46,7 @@ export function RootShell({ children, dataRouter = false }: {
   const [barSlot, setBarSlot] = useState<HTMLElement | null>(null)
   const [headerSlot, setHeaderSlot] = useState<HTMLElement | null>(null)
   const dock = useOpenConversation()
+  useRememberOutsideManage()
   const { data: me } = useAuth()
   const [frame, setFrame] = useState<FrameLineState>(NO_FRAME_LINE)
 

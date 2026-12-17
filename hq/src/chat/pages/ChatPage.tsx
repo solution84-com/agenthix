@@ -49,10 +49,9 @@ function OpensTheList({ search }: { search: string }) {
       navigate(carried ? `/?${carried}` : '/', { replace: true })
     } else if (carried) {
       navigate(`/?${carried}`, { replace: true })
-    } else if (dock.width === 'narrow') {
-      dock.show('list')
-      navigate('/', { replace: true })
     } else {
+      // On a phone too: there the list "maximised" is the panel full screen, and arriving so is not a move of the page
+      // that hides it (polish round 2, R2.1 item 8: showing it and then going Home folded it away again).
       navigate(withFull({ pathname: '/', search: '' }, 'list'), { replace: true })
     }
   }, [dock, navigate, search])

@@ -229,7 +229,7 @@ Also said: preview, test site, running app.
 
 ## Manage
 
-The admin area, where organisation admins look after the organisation. Where: **Manage**, on the right rail, for organisation admins (`/admin`).
+**Manage organisation**, the admin area, where organisation admins look after the organisation, inside HQ with both rails, its menu in the panel beside the left rail. Where: **Manage**, on the right rail, for organisation admins (`/admin`); pressed again while lit, it goes back to where you were.
 Also said: admin, admin area, organisation settings, administration.
 
 ## Members

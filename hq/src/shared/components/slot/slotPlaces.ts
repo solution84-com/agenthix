@@ -1,6 +1,7 @@
 import type { PlaceNav } from '../../layouts/placeNavTypes'
 import type { SlotPlace } from './slotState'
 import { ROADMAP_HREF } from '../../../projects/planning/paths'
+import { isAdminPath } from '../../../admin/adminPaths'
 
 /**
  * A place with a panel, as the slot and the rail find it (P1, P2): what it is, which rail item it belongs to and which
@@ -17,6 +18,11 @@ export interface SlotPlaceDef {
   owns: (pathname: string, pageNav: PlaceNav | null) => boolean
   /** Shown only on a page it owns (an agent's menu); elsewhere the slot shows its fallback. */
   onlyOnItsPages?: boolean
+  /**
+   * On its own pages it is always docked, whatever the keep-open choice, and nothing else is: it is the area's only
+   * menu, and no rail item floats it (Manage organisation, polish round 2 R2.1).
+   */
+  alwaysDocked?: boolean
 }
 
 /** The places with a list panel (places.md §4), by id and rail place. */
@@ -40,6 +46,8 @@ export const SLOT_PLACES: SlotPlaceDef[] = [
   // The list places own their landing page only (L12): a board, task or routine opened from a project's own
   // menu is that project's, and keeps the panel the person chose.
   ...LIST_PLACES.map(([id, railTo]): SlotPlaceDef => ({ id, railTo, fromRail: true, owns: (p) => p === railTo })),
+  // Manage organisation's menu: its pages only, opened by Manage on the right rail, never by a left-rail item.
+  { id: 'admin', railTo: '/admin', fromRail: false, onlyOnItsPages: true, alwaysDocked: true, owns: (p) => isAdminPath(p) },
 ]
 
 export const slotPlace = (place: SlotPlace | null): SlotPlaceDef | undefined =>

@@ -14,6 +14,9 @@ import { MainNavList } from './mainNav'
 import { OrgSwitcher } from './OrgSwitcher'
 import { SidebarFooter } from './SidebarFooter'
 import { useDrawerFocus } from './useDrawerFocus'
+import { isAdminPath } from '../../../admin/adminPaths'
+import { AdminMenuList, MANAGE_ORGANISATION } from '../../../admin/components/AdminMenu'
+import { useOrgAdminState } from '../../../admin/useOrgAdminState'
 
 /** The drawer slides for this long (`duration-300`); its second layer stays drawn until it is out of sight. */
 const SLIDE_MS = 300
@@ -31,8 +34,8 @@ const opensHere = (e: MouseEvent) => e.button === 0 && !e.metaKey && !e.ctrlKey 
 
 /**
  * The phone's one drawer (places.md §5): 300 px from the left over the dimmed page. Its first layer is the organisation
- * switcher with ✕, the places as 44 px rows (a chevron where the place has a panel), and the foot (Manage, Notifications,
- * Runs and you). A row with a chevron opens that place's panel, the same one the slot draws on a computer, as the
+ * switcher with ✕, the places as 44 px rows (a chevron where the place has a panel), in Manage organisation its sections,
+ * and the foot (you, Manage, Notifications and Runs). A row with a chevron opens that place's panel, the same one the slot draws on a computer, as the
  * second layer with ‹ back; a space's or project's switcher replaces that layer, never adding a third (L15). Choosing
  * a section or an item closes the drawer (L17); ‹ back and Esc go back one layer, ✕ and the dimmed page close it (L17b).
  * The second layer is drawn only while the drawer is open, so it is read from the server for the viewer on every open (R3).
@@ -128,6 +131,7 @@ export function PhoneDrawer({ placeNav, pageOwner, pathname }: {
             </div>
             <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden px-2">
               <MainNavList rail={false} onNavigate={closeDrawer} onOpenLayer={setLayer} />
+              {isAdminPath(pathname) && <ManageSection onNavigate={closeDrawer} />}
             </div>
             <SidebarFooter onNavigate={closeDrawer} />
           </>
@@ -135,5 +139,23 @@ export function PhoneDrawer({ placeNav, pageOwner, pathname }: {
       </nav>
       {dialog}
     </>
+  )
+}
+
+/**
+ * In Manage organisation, the drawer lists its sections after the places, the one open lit (polish round 2, R2.1, page
+ * 4): one drawer, never a second admin drawer with a way back of its own. Only for an organisation admin.
+ */
+function ManageSection({ onNavigate }: { onNavigate: () => void }) {
+  const admin = useOrgAdminState() === 'admin'
+  const ref = useRef<HTMLElement>(null)
+  // Below every place, it would open out of sight: the drawer opens on it, the places a scroll up.
+  useEffect(() => { if (admin) ref.current?.scrollIntoView?.({ block: 'start' }) }, [admin])
+  if (!admin) return null
+  return (
+    <section ref={ref} aria-label={MANAGE_ORGANISATION} data-testid="drawer-manage" className="mt-1.5 border-t border-border-subtle px-1 pb-2 pt-2">
+      <h2 className="px-2 pb-1 text-small font-medium text-text-primary">{MANAGE_ORGANISATION}</h2>
+      <AdminMenuList onNavigate={onNavigate} />
+    </section>
   )
 }

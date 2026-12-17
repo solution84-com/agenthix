@@ -30,7 +30,7 @@ Down the right edge is a second rail, for you and what comes to you. Top to bott
 | Item | What it does |
 |---|---|
 | **You** | Your initials, in the window's top-right corner. They open your menu: **Your settings**, **Your space**, **Organisation**, **Dark theme** or **Light theme**, **Help and the guide** and **Sign out** |
-| **Manage** | The organisation's administration, for organisation admins only |
+| **Manage** | **Manage organisation**, for organisation admins only: its menu opens in the panel beside the left rail; lit, it takes you back to where you were |
 | **Chat** | The conversation you were last in, beside the page |
 | **Conversations** | Every conversation you can open; its badge counts the conversations with something unread |
 | **New conversation** | A new conversation to write; a dot while a draft waits |

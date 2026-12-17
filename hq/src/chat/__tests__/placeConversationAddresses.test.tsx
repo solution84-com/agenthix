@@ -68,11 +68,10 @@ describe('your space and the Chat page @SC-1027', () => {
     expect(where()).toBe('/?full=list')
   })
 
-  it('on a phone, opens the list full screen over Home', () => {
+  it('on a phone, opens the same list over Home, full screen there', () => {
     dock.value!.width = 'narrow'
     renderAt('/chat')
-    expect(where()).toBe('/')
-    expect(dock.value!.show).toHaveBeenCalledWith('list')
+    expect(where()).toBe('/?full=list')
   })
 
   it('a conversation, or a file opened over the page, at /chat is carried to Home; the old list’s filters are not', () => {

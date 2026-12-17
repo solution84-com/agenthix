@@ -272,3 +272,41 @@ describe('the rail @SC-011 @SC-150 @SC-2435', () => {
     localStorage.clear()
   })
 })
+
+describe('Manage organisation in the panel slot (polish round 2, R2.1)', () => {
+  it('docks its menu beside the left rail on its pages, whether panels are kept open or float, lighting no left place', () => {
+    me.role = 'ADMIN'
+    for (const docked of ['true', 'false']) {
+      localStorage.setItem('panelSlotDocked', docked)
+      const view = renderSidebar({}, '/admin/people')
+      const menu = screen.getByRole('navigation', { name: 'Manage organisation menu' })
+      expect(menu.getAttribute('data-mode')).toBe('docked')
+      expect(within(nav()).queryAllByRole('link').filter((l) => l.getAttribute('aria-current') === 'page')).toEqual([])
+      view.unmount()
+    }
+    localStorage.clear()
+  })
+
+  it('leaving it, the slot shows what was chosen before, not Manage’s menu', () => {
+    me.role = 'ADMIN'
+    localStorage.setItem('panelSlotDocked', 'true')
+    renderSidebar({}, '/admin')
+    fireEvent.click(screen.getByRole('link', { name: 'Boards' }))
+    expect(screen.queryByRole('navigation', { name: 'Manage organisation menu' })).toBeNull()
+    expect(screen.getByTestId('place-menu').getAttribute('aria-label')).toBe('Boards menu')
+    localStorage.clear()
+  })
+
+  it('in the phone’s drawer, lists its sections after the places, the open one lit', () => {
+    me.role = 'ADMIN'
+    mobile.value = true
+    mockNavDrawer.open = true
+    renderSidebar({}, '/admin/teams')
+    const section = screen.getByRole('region', { name: 'Manage organisation' })
+    expect(within(section).getByRole('link', { name: 'Teams' }).getAttribute('aria-current')).toBe('page')
+    expect(Boolean(screen.getByRole('link', { name: 'Home' }).compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true)
+    expect(Boolean(section.compareDocumentPosition(screen.getByTestId('sidebar-foot')) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true)
+    mobile.value = false
+    mockNavDrawer.open = false
+  })
+})

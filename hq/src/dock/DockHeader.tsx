@@ -21,7 +21,7 @@ export function DockHeader({ dock, title, actions, onMenu }: { dock: DockValue; 
 /** On a phone, ⌄ folds the panel away. */
 export function FoldButton({ dock }: { dock: DockValue }) {
   return (
-    <button type="button" aria-label="Fold the chat away" title="Fold the chat away" onClick={() => dock.setPosition('collapsed')} className={DOCK_BUTTON}>
+    <button type="button" aria-label="Fold the chat away" title="Fold the chat away" onClick={dock.toggle} className={DOCK_BUTTON}>
       <ChevronDown size={16} aria-hidden />
     </button>
   )

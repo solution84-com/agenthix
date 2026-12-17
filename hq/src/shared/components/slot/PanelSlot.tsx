@@ -38,14 +38,18 @@ export function useRailSlot({ wide, column, pageNav }: {
   const noPanel = pageOwner === null && NO_PANEL_LINKS.some((l) => l.active(pathname))
   const dockedNow = useRef(false)
   const room = useRoomForPanel(column, dockedNow)
-  const state = usePanelSlot({ wide, room, addressPlace: pageOwner, pathname, noPanel })
-  dockedNow.current = state.docked !== null
-  const shownDocked = state.docked ? shownPlace(state.docked, pageOwner) : null
+  // A panel always docked on its own pages (Manage's) is not a choice the slot keeps: leaving its pages, the slot shows
+  // what the person had chosen before.
+  const always = slotPlace(pageOwner)?.alwaysDocked ? pageOwner : null
+  const state = usePanelSlot({ wide, room, addressPlace: always ? null : pageOwner, pathname, noPanel })
+  dockedNow.current = state.docked !== null || always !== null
+  // Manage's menu is docked on its pages whatever the choice (`alwaysDocked`): it is the area's only way around.
+  const shownDocked = always ?? (state.docked ? shownPlace(state.docked, pageOwner) : null)
   // One rail place is lit (L4): the place whose panel is in the slot, so the lit icon is the panel you are looking at
   // (a board opened from the Boards panel keeps Boards lit, S2); else the page's own place, else the rail place the
   // address is (Home or Chat, whose pages dock nothing). A panel standing in for one shown only on its own pages (the
   // fallback) lights nothing of its own.
-  const inSlot = state.docked && shownDocked === state.docked ? slotPlace(shownDocked)?.railTo : undefined
+  const inSlot = always ? slotPlace(always)?.railTo : state.docked && shownDocked === state.docked ? slotPlace(shownDocked)?.railTo : undefined
   const litRail = inSlot
     ?? slotPlace(pageOwner)?.railTo
     ?? MAIN_LINKS.find((l) => l.active(pathname))?.to

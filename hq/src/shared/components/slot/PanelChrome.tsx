@@ -51,14 +51,17 @@ export function KeepOpenButton() {
   )
 }
 
-/** The panel's header: the place's name (▾ where it switches) and keep-open (P6); no pin, which is the page's. */
-export function PanelHeader({ name }: { name: ReactNode }) {
+/**
+ * The panel's header: the place's name (▾ where it switches) and keep-open (P6); no pin, which is the page's. A panel
+ * that is always docked on its pages (Manage organisation) has no keep-open.
+ */
+export function PanelHeader({ name, keepsOpen = true }: { name: ReactNode; keepsOpen?: boolean }) {
   const { mode } = useSlotPanel()
   if (mode === 'drawer') return <PhoneLayerHeader name={name} />
   return (
     <div data-testid="place-menu-header" className="mb-1 flex shrink-0 items-center gap-0.5 border-b border-border-subtle pb-2">
       <div className="min-w-0 flex-1">{name}</div>
-      <KeepOpenButton />
+      {keepsOpen && <KeepOpenButton />}
     </div>
   )
 }

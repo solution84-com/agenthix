@@ -187,6 +187,20 @@ describe('which form shows at each width', () => {
   })
 })
 
+describe('the list on a phone, as /chat opens it (polish round 2, R2.1 item 8)', () => {
+  it('?full=list shows the list full screen and stays; ⌄ folds it away and takes the mark off the address', async () => {
+    resizeTo(NARROW)
+    const { here } = renderDataRouter('/?full=list')
+    await waitFor(() => expect(dock().dataset.view).toBe('list'))
+    expect(dock().className).toContain('inset-0')
+    await new Promise((r) => setTimeout(r, 50))
+    expect(dock().className).toContain('inset-0')
+    fireEvent.click(within(screen.getByTestId('dock-conversations')).getByRole('button', { name: 'Fold the chat away' }))
+    expect(dock().className).toBe('hidden')
+    await waitFor(() => expect(here()).toBe('/'))
+  })
+})
+
 describe('moving between widths @SC-1040', () => {
   it('keeps the same mounted conversation: its scroll, unsent text and a streaming reply', () => {
     resizeTo(WIDE)

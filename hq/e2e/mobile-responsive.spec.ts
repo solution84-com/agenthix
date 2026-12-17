@@ -238,3 +238,33 @@ test.describe('resizing the window', () => {
     }
   })
 })
+
+test.describe('phone 390px — Manage organisation and /chat (polish round 2, R2.1)', () => {
+  test.use({ viewport: { width: 390, height: 844 } })
+
+  test('the usual top bar; the one drawer lists the places, then Manage organisation’s sections, then you', async ({ page }) => {
+    await signIn(page, ADMIN)
+    await page.goto('/admin/teams')
+    const header = page.getByTestId('mobile-header')
+    await expect(header.getByRole('button', { name: 'Open menu' })).toBeVisible()
+    await header.getByRole('button', { name: 'Open menu' }).click()
+    const drawer = page.getByRole('navigation', { name: 'Main' })
+    const manage = drawer.getByRole('region', { name: 'Manage organisation' })
+    await expect(manage.getByRole('link', { name: 'Teams' })).toHaveAttribute('aria-current', 'page')
+    await expect(drawer.getByTestId('sidebar-foot')).toBeVisible()
+    await manage.getByRole('link', { name: 'People and invitations' }).click()
+    await expect(page).toHaveURL(at('/admin/people'))
+    await expect(page.getByTestId('nav-drawer-backdrop')).toHaveCount(0)
+  })
+
+  test('/chat opens the list full screen over Home, and it stays', async ({ page }) => {
+    await signIn(page, MEMBER)
+    await page.goto('/chat')
+    await expect(page).toHaveURL(at('/?full=list'))
+    const dock = page.getByRole('complementary', { name: 'Conversation' })
+    await expect(dock.getByTestId('dock-conversations')).toBeVisible()
+    await page.waitForTimeout(4000)
+    await expect(dock.getByTestId('dock-conversations')).toBeVisible()
+    expect((await dock.boundingBox())?.width).toBeGreaterThanOrEqual(389)
+  })
+})

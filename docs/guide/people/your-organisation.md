@@ -6,7 +6,8 @@ sidebar:
 ---
 
 Open the menu behind your initials at the top of the right rail. **Organisation** opens your organisation's page in **HQ**,
-its home in Agenthix. Organisation admins also have **Manage** in the rail, which opens the admin area. The menu
+its home in Agenthix. Organisation admins also have **Manage** on the right rail, under your initials, which opens
+**Manage organisation**, the admin area. The menu
 also has **Your settings** and **Sign out**. The page is not a panel beside the rail: its path reads **Organisation**, then the card you opened. See [Find your way around HQ](../getting-started/find-your-way.md).
 
 ## What the page shows
@@ -28,9 +29,17 @@ The rail holds the places you work in each day, and this page holds what the org
 
 ## The admin area
 
-**Manage** opens the admin area, where organisation admins look after the organisation. Its menu down the left has
-six groups, and **Back to** your organisation's name returns to its page. Anyone else who reaches the address is told
-it is for admins.
+**Manage** opens **Manage organisation**, the admin area, where organisation admins look after the organisation. It is
+inside HQ like any other place: both rails stay, its menu sits in the panel beside the left rail, headed **Manage
+organisation**, and the page has its path at the top. The menu stays open on its pages whether you keep panels open or
+not. Your conversations, **Notifications** and **Runs** work there as anywhere, so you can set up an agent while
+talking to one.
+
+To leave, choose any place on the left rail, use the browser's Back, or select **Manage** again, which is lit while you
+are in it: it takes you back to the page you came from (in this tab; opened straight at its address, to Home). On a
+phone, ☰ opens the one menu, with Manage organisation's sections after the places and the one you are on lit.
+
+Anyone else who reaches the address is told it is for admins, and sees no menu.
 
 | Group | What it holds |
 |---|---|

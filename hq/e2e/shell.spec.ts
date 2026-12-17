@@ -309,3 +309,50 @@ test.describe('the right rail’s views', () => {
     await expect(dock.getByTestId('conversation-header')).toBeVisible()
   })
 })
+
+test.describe('Manage organisation, inside the shell (polish round 2, R2.1)', () => {
+  test('both rails stay, its menu docks beside the left rail, the dock works there, and the lit Manage goes back', async ({ page }) => {
+    await page.goto('/projects')
+    await rightRail(page).getByRole('link', { name: 'Manage' }).click()
+    await expect(page).toHaveURL(at('/admin'))
+    const menu = page.getByRole('navigation', { name: 'Manage organisation menu' })
+    await expect(menu).toBeVisible()
+    await expect(menu).toHaveAttribute('data-mode', 'docked')
+    await expect(menu.getByRole('link', { name: /^Back to / })).toHaveCount(0)
+    await expect(nav(page)).toBeVisible()
+    await expect(page.getByTestId('screen-bar')).toContainText('Manage organisation')
+    await menu.getByRole('link', { name: 'Teams' }).click()
+    await expect(page).toHaveURL(at('/admin/teams'))
+    await expect(menu.getByRole('link', { name: 'Teams' })).toHaveAttribute('aria-current', 'page')
+    // The conversations dock and the glances work here as anywhere.
+    await rightRail(page).getByRole('button', { name: /^Conversations/ }).click()
+    await expect(page.getByTestId('dock-conversations')).toBeVisible()
+    await rightRail(page).getByRole('button', { name: /^Runs/ }).click()
+    await expect(page.getByTestId('shell-panel')).toHaveAttribute('aria-label', 'Runs')
+    await page.keyboard.press('Escape')
+    // Lit, Manage leaves for the page the person came from.
+    await rightRail(page).getByRole('link', { name: /^Manage/ }).click()
+    await expect(page).toHaveURL(/\/projects(\?|$)/)
+    await expect(page.getByRole('navigation', { name: 'Manage organisation menu' })).toHaveCount(0)
+  })
+
+  test('a left-rail place, or Back, leaves it too', async ({ page }) => {
+    await page.goto('/tasks')
+    await page.goto('/admin/people')
+    await expect(page.getByRole('navigation', { name: 'Manage organisation menu' })).toBeVisible()
+    await page.goBack()
+    await expect(page).toHaveURL(/\/tasks(\?|$)/)
+    await page.goto('/admin')
+    await nav(page).getByRole('link', { name: 'Home' }).click()
+    await expect(page).toHaveURL(at('/'))
+    await expect(page.getByRole('navigation', { name: 'Manage organisation menu' })).toHaveCount(0)
+  })
+
+  test('someone who is not an admin still cannot open it', async ({ page }) => {
+    await page.context().clearCookies()
+    await signIn(page, MEMBER)
+    await page.goto('/admin')
+    await expect(page.getByText('Only organisation admins can manage the organisation.', { exact: false })).toBeVisible()
+    await expect(page.getByRole('navigation', { name: 'Manage organisation menu' })).toHaveCount(0)
+  })
+})
