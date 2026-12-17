@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { ADMIN, MEMBER, signIn } from './fixtures/auth'
 import { generalSpaceId } from './fixtures/generalSpace'
+import { LIVE, subscribed } from './fixtures/waits'
 import { signedIn, type Operation } from './fixtures/spacesSample.mjs'
 
 /**
@@ -92,7 +93,7 @@ test('a milestone is added in a project’s own Roadmap, and a card dragged to i
   await section(page, 'Second shop opens').getByRole('link', { name: /Buy a second oven/ }).dragTo(section(page, 'Summer fair'))
   await expect(section(page, 'Summer fair').getByRole('link', { name: /Buy a second oven/ })).toBeVisible()
   await page.reload()
-  await expect(section(page, 'Summer fair').getByRole('link', { name: /Buy a second oven/ })).toBeVisible()
+  await expect(section(page, 'Summer fair').getByRole('link', { name: /Buy a second oven/ })).toBeVisible(LIVE)
   await admin('update-task-plan', { taskId: oven.id, milestoneId: opening.id })
 })
 
@@ -258,13 +259,14 @@ test('Flow draws what waits for what: a press lights it, another opens it @SC-24
 
 test('someone else’s change of a milestone arrives on the page that is open', async ({ page }) => {
   await asOperator(page)
+  // Joined to its project's live changes before the change is made: sooner than the page reads again by itself.
+  const live = subscribed(page, 'subscribeToBoard')
   await page.goto(`/milestones/${BAKERY.key}-${opening.number}`)
   await expect(page.getByRole('heading', { level: 1, name: 'Second shop opens' })).toBeVisible()
-  // The page has joined its project's room once the answer that names the project is drawn. Sooner than it reads again by itself.
-  await page.waitForTimeout(1000)
+  await live
   await admin('update-milestone', { milestoneId: opening.id, name: 'Second shop opens early' })
-  await expect(page.getByRole('heading', { level: 1, name: 'Second shop opens early' })).toBeVisible({ timeout: 8000 })
-  await expect(page.getByRole('region', { name: 'Activity' })).toContainText('renamed it')
+  await expect(page.getByRole('heading', { level: 1, name: 'Second shop opens early' })).toBeVisible(LIVE)
+  await expect(page.getByRole('region', { name: 'Activity' })).toContainText('renamed it', LIVE)
   await admin('update-milestone', { milestoneId: opening.id, name: 'Second shop opens' })
 })
 
