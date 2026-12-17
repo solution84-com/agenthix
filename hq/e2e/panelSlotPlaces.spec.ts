@@ -5,6 +5,7 @@ import { closeRecords } from './fixtures/conversationRecords'
 import { memberProjectKey } from './fixtures/memberProject'
 import { skipUnlessSeeded } from './fixtures/seeded'
 import { SAMPLE_PASSWORD, makePerson } from './fixtures/spacesSample.mjs'
+import { LIVE } from './fixtures/waits'
 
 // Which panel the slot holds and what it may name (navigation spec, panel-slot.md §1, §2, §4, §5): a place lost is
 // never named, on a deep link (T1) or a reload (T2); docked by default and the old menu choice (T7); keep-open is not
@@ -88,7 +89,7 @@ test.describe('a place the viewer can no longer see (P4)', () => {
     await expect(panel.getByRole('button', { name: 'Let the panel float' })).toHaveAttribute('aria-pressed', 'true')
     await lost.remove()
     await page.reload()
-    await expect(page.getByText('Project not found')).toBeVisible()
+    await expect(page.getByText('Project not found')).toBeVisible(LIVE)
     await expectFallbackWithout(page, lost.name, 'docked')
   })
 })
@@ -102,7 +103,7 @@ test.describe('docked by default, and the old menu choice (P7, T7)', () => {
     await expect(menu(page, 'Your space')).toHaveAttribute('data-mode', 'docked')
     await expect.poll(() => page.evaluate(() => localStorage.getItem('panelSlotDocked'))).toBe('1')
     await page.reload()
-    await expect(menu(page, 'Your space')).toHaveAttribute('data-mode', 'docked')
+    await expect(menu(page, 'Your space')).toHaveAttribute('data-mode', 'docked', LIVE)
   })
 
   test('a browser that had today’s menu hidden starts floating; the old choice is read once and replaced; a reload keeps it (T7) @SC-2335', async ({ page }) => {
@@ -117,7 +118,7 @@ test.describe('docked by default, and the old menu choice (P7, T7)', () => {
     expect(await page.evaluate(() => localStorage.getItem('placeMenuHidden'))).toBeNull()
     await expect(menu(page, 'Your space')).toHaveCount(0)
     await page.reload()
-    await expect(page.getByTestId('place-canvas')).toBeVisible()
+    await expect(page.getByTestId('place-canvas')).toBeVisible(LIVE)
     await expect(menu(page, 'Your space')).toHaveCount(0)
     expect(await page.evaluate(() => localStorage.getItem('panelSlotDocked'))).toBe('0')
   })

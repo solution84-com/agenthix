@@ -2,6 +2,7 @@ import { test, expect, type Page } from '@playwright/test'
 import { signIn, ADMIN } from './fixtures/auth'
 import { at } from './fixtures/address'
 import { memberProjectKey } from './fixtures/memberProject'
+import { LIVE } from './fixtures/waits'
 
 // A place's navigation: the rail stays, and the place's menu is the panel in the one slot beside it, docked by
 // keep-open or floating (on a phone, the second layer of the one drawer).
@@ -42,7 +43,7 @@ test.describe('a place’s menu on a wide window', () => {
     // would show one if the choice were lost.
     await expect.poll(() => page.evaluate(() => localStorage.getItem('panelSlotDocked'))).toBe('0')
     await page.reload()
-    await expect(page.getByTestId('place-canvas')).toBeVisible()
+    await expect(page.getByTestId('place-canvas')).toBeVisible(LIVE)
     await expect(spaceMenu(page)).toHaveCount(0)
     // A rest on Spaces floats the panel. Under load the rail can be drawn under a pointer that is already there, which
     // gives no new rest: the pointer starts from the page each time.

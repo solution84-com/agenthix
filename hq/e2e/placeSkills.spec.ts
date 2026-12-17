@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { signIn, ADMIN } from './fixtures/auth'
 import { at } from './fixtures/address'
 import { memberProjectKey } from './fixtures/memberProject'
+import { LIVE } from './fixtures/waits'
 
 // A place's Skills page (skills spec part 6; boards P1, P2): the Skills entry under Agents at work in Your space and in a
 // project, the page's header, default and groups, and its dialogs. Written against the seeded e2e organisation; run by
@@ -168,7 +169,7 @@ test.describe('Your space: a skill found in files, switched on, then changed', (
     await page.getByTestId('skill-files-dialog').getByRole('button', { name: 'Put back' }).click()
     await expect(row(page).getByRole('switch')).toHaveAttribute('aria-checked', 'true')
     await page.reload()
-    await expect(row(page).getByRole('switch')).toHaveAttribute('aria-checked', 'true')
+    await expect(row(page).getByRole('switch')).toHaveAttribute('aria-checked', 'true', LIVE)
     await expect(row(page).getByTestId('place-skill-switched-off')).toHaveCount(0)
   })
 
