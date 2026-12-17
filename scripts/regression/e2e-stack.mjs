@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // One run of hq's browser tests on a stack of its own (stack.mjs): boots it, seeds it for its flag setting, runs the
-// suite, reruns each failed test alone once, then stops the stack and drops its databases, so nothing is left with a
-// flag switched on and two runs can overlap. `--flags preview` is the Preview pass: every flag at preview switched on.
+// suite, reruns each failed test alone once (with its whole file when the file's tests run in order), then stops the
+// stack and drops its databases, so nothing is left with a flag switched on and two runs can overlap. `--flags preview`
+// is the Preview pass: every flag at preview switched on.
 //
 //   node scripts/regression/e2e-stack.mjs --flags shipped|preview --out <folder> [--workers N] [--shard I/N] [--spec <file>[:line]]…
 //
@@ -12,10 +13,10 @@
 // Writes <folder>/result.json: { counts, failures, reruns, seeded } (counts and failures as results.mjs reads them),
 // the Playwright report, every log and the stack's own logs. Exits 0 only when every test passed.
 import { spawn } from 'node:child_process'
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { fromPlaywright, rerunVerdict } from './results.mjs'
+import { fromPlaywright, playwrightRerunVerdict } from './results.mjs'
 import { ROOT, startStack, stopStack } from './stack.mjs'
 
 const HQ = join(ROOT, 'hq')
@@ -66,12 +67,43 @@ export function playwrightArgs(targets, { json, output, workers, shard }) {
   }
 }
 
-const readReport = (path) => {
+const readRaw = (path) => {
   try {
-    return fromPlaywright(JSON.parse(readFileSync(path, 'utf8')))
+    return JSON.parse(readFileSync(path, 'utf8'))
   } catch {
     return null
   }
+}
+const readReport = (path) => {
+  const raw = readRaw(path)
+  return raw && fromPlaywright(raw)
+}
+
+/** Whether a spec file's tests run in order, each building on the one before (`test.describe.configure({ mode: 'serial' })`). */
+export function runsInOrder(source) {
+  return /\.describe\.configure\(\s*\{[^}]*mode:\s*['"]serial['"]/.test(source)
+}
+
+/**
+ * How the failed tests run again, once each: alone (`file:line`, in its project), or, when its file's tests run in
+ * order, with its whole file, since alone it would miss what the tests before it made. One run serves every failure of
+ * the same target and project.
+ */
+export function rerunGroups(failures, inOrder) {
+  const groups = new Map()
+  for (const failure of failures) {
+    const whole = inOrder(failure.file)
+    const target = whole ? `e2e/${failure.file}` : `e2e/${failure.file}:${failure.line}`
+    const key = `${target} ${failure.project}`
+    if (!groups.has(key)) groups.set(key, { target, project: failure.project, scope: whole ? 'with its file' : 'alone', failures: [] })
+    groups.get(key).failures.push(failure)
+  }
+  return [...groups.values()]
+}
+
+const fileRunsInOrder = (file) => {
+  const path = join(HQ, 'e2e', file)
+  return existsSync(path) && runsInOrder(readFileSync(path, 'utf8'))
 }
 
 /** The spec files `--spec` names, as paths from hq: a file of hq/e2e, optionally with a line. */
@@ -128,13 +160,15 @@ async function main(argv) {
     const report = readReport(json)
     result.counts = report && { passed: report.passed, failed: report.failed, skipped: report.skipped, flaky: report.flaky }
     result.failures = report?.failures ?? []
-    for (const [i, failure] of result.failures.entries()) {
+    // Once, without Playwright's retry: a test that passes only on its second try did not pass.
+    for (const [i, group] of rerunGroups(result.failures, fileRunsInOrder).entries()) {
       const rerunJson = join(out, `rerun-${i + 1}.json`)
-      const again = playwrightArgs([`e2e/${failure.file}:${failure.line}`, '--project', failure.project], {
+      const again = playwrightArgs([group.target, '--project', group.project, '--retries=0'], {
         json: rerunJson, output: join(out, `rerun-${i + 1}-results`), workers: 1,
       })
       const r = await run('npx', again.args, { cwd: HQ, env: { ...suiteEnv, ...again.jsonEnv }, log: join(out, `rerun-${i + 1}.log`) })
-      result.reruns.push({ failure, verdict: rerunVerdict(readReport(rerunJson), r.code) })
+      const report = readRaw(rerunJson)
+      for (const failure of group.failures) result.reruns.push({ failure, verdict: playwrightRerunVerdict(report, failure, r.code, group.scope) })
     }
     ok = suite.code === 0 && report !== null && report.failed === 0
   } catch (err) {

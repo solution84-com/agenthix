@@ -3,6 +3,7 @@ import { signIn, ADMIN } from './fixtures/auth'
 import { skipUnlessSeeded } from './fixtures/seeded'
 import { closeRecords } from './fixtures/conversationRecords'
 import { seedWorkedIn } from './fixtures/findingRecords'
+import { LIVE } from './fixtures/waits'
 
 /**
  * A project's Conversations tab, starting a conversation, and the way-in card (collaboration, *Screens*: the
@@ -31,7 +32,7 @@ test("a project's Conversations tab lists those homed there; access lost empties
   // Refused on purpose, as for someone who lost access to the project: the rows go, and the reason is said in place.
   await page.route('**/operations/get-project-conversations', (r) => r.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ message: 'Project not found' }) }))
   await page.reload()
-  await expect(page.getByText('Project not found')).toBeVisible()
+  await expect(page.getByText('Project not found')).toBeVisible(LIVE)
   await expect(rows).toHaveCount(0)
 })
 

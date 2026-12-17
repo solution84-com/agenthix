@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { GROUPS, baseEnv, fullSelection, planSteps, selectionFromAffected } from '../regression/steps.mjs'
 import { heldByParent, lightSlotsInUse, limiter, markNeverIndexed, writeLightAllowed, parseFreeMemory, parseSwapUsedMb, readLockHolder, releaseLock, takeLock, waitForMemory } from '../regression/machine.mjs'
-import { playwrightArgs, seededVariables, specTargets } from '../regression/e2e-stack.mjs'
+import { playwrightArgs, rerunGroups, runsInOrder, seededVariables, specTargets } from '../regression/e2e-stack.mjs'
 import { dropStatement, stackDatabaseNames, withDatabase } from '../regression/stack.mjs'
 
 const ids = (steps, group) => steps.filter((s) => (group ? s.group === group : true)).map((s) => s.id)
@@ -294,4 +294,27 @@ test('the command-line client is typechecked, tested, built and checked as a pac
   assert.match(by('cli-package').cmd.at(-1), /npm run build && npm run check:package/)
   assert.deepEqual(ids(planSteps(selectionFromAffected(affected(['cli'])), { logs: '/l' }), 'units').filter((id) => id.startsWith('cli-')),
     ['cli-typecheck', 'cli-test', 'cli-package'])
+})
+
+test("a file's tests run in order when it configures its describe as serial", () => {
+  assert.ok(runsInOrder("test.describe.configure({ mode: 'serial' })"))
+  assert.ok(runsInOrder('  test.describe.configure({ retries: 0, mode: "serial" })'))
+  assert.ok(!runsInOrder("test.describe.configure({ mode: 'parallel' })"))
+  assert.ok(!runsInOrder("test('serial numbers', () => {})"))
+})
+
+test('a failed test runs again alone, or with its whole file when the file runs in order, once per file and project', () => {
+  const failures = [
+    { file: 'planning.spec.ts', line: 127, project: 'chromium', name: 'a topic' },
+    { file: 'planning.spec.ts', line: 160, project: 'chromium', name: 'a reply' },
+    { file: 'shell.spec.ts', line: 278, project: 'chromium', name: 'maximise' },
+    { file: 'panel.spec.ts', line: 156, project: 'chromium', name: 'at 1440 px' },
+    { file: 'panel.spec.ts', line: 156, project: 'chromium', name: 'at 1280 px' },
+  ]
+  const groups = rerunGroups(failures, (file) => file === 'planning.spec.ts')
+  assert.deepEqual(groups.map((g) => [g.target, g.project, g.scope, g.failures.length]), [
+    ['e2e/planning.spec.ts', 'chromium', 'with its file', 2],
+    ['e2e/shell.spec.ts:278', 'chromium', 'alone', 1],
+    ['e2e/panel.spec.ts:156', 'chromium', 'alone', 2],
+  ])
 })

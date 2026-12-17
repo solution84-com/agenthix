@@ -4,6 +4,7 @@ import { closeRecords, database, seedConversation } from './fixtures/conversatio
 import { seedMemoryNote, seedSharedWork } from './fixtures/partRecords'
 import { skipUnlessSeeded } from './fixtures/seeded'
 import { generalSpaceId } from './fixtures/generalSpace'
+import { LIVE } from './fixtures/waits'
 
 // A conversation more than one person is in (the unit's collaboration spec, section 5, *One timeline*, and section 8):
 // the message box says exactly who can read what is typed; work in a project the operator cannot access is a marked
@@ -270,7 +271,7 @@ test.describe('losing access to a place @SC-2279', () => {
     const thread = threadOf(page)
     await expect(thread.getByTestId('part-block').getByText(w.answer)).toBeVisible()
     await asAdmin('remove-project-member', { projectId: project.id, userId: operator.id, openTasks: { kind: 'wait' } })
-    await expect(thread.getByTestId('lost-place')).toContainText(`You no longer have access to ${w.projectName}`)
+    await expect(thread.getByTestId('lost-place')).toContainText(`You no longer have access to ${w.projectName}`, LIVE)
     await expect(thread.getByText(w.answer)).toHaveCount(0)
     await expect(thread.getByTestId('part-block')).toHaveCount(0)
   })

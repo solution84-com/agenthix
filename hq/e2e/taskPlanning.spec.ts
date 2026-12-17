@@ -2,6 +2,7 @@ import { test, expect, type Browser, type Page } from '@playwright/test'
 import { signIn, sessionToken, callOperation, ADMIN, MEMBER } from './fixtures/auth'
 import { closeRecords, database } from './fixtures/conversationRecords'
 import { generalSpaceId } from './fixtures/generalSpace'
+import { LIVE, subscribed } from './fixtures/waits'
 
 /**
  * Planning on a task's page (tasks.md T1 to T17), with two projects of its own: one the administrator and a Planner plan
@@ -21,10 +22,12 @@ async function call<T>(page: Page, name: string, args: unknown): Promise<T> {
   return ((await answer.json()) as { json: T }).json
 }
 
-/** The task's page, with the docked chat out of the way. */
+/** The task's page, joined to the task's live changes: one made before it joined would never reach it. */
 async function open(page: Page, taskKey: string) {
+  const live = subscribed(page, 'subscribeToTask')
   await page.goto(`/tasks/${taskKey}`)
   await expect(page.getByRole('complementary', { name: 'Details' })).toBeVisible()
+  await live
 }
 const subtasks = (page: Page) => page.getByRole('list', { name: 'Subtasks' })
 const as = async (browser: Browser, who: typeof ADMIN) => {
@@ -133,15 +136,15 @@ test('a topic is answered with someone named, arrives live, and is resolved @SC-
   await planner.getByRole('button', { name: 'Comment', exact: true }).click()
 
   const topic = admin.getByTestId('comment-thread').filter({ hasText: 'Which colour for the wall?' })
-  await expect(topic).toBeVisible()
+  await expect(topic).toBeVisible(LIVE)
   await topic.getByRole('button', { name: 'Reply', exact: true }).click()
   await admin.keyboard.type('Green, @')
   await admin.getByRole('listbox', { name: 'People' }).getByRole('option').first().click()
   await topic.getByRole('button', { name: 'Reply', exact: true }).click()
-  await expect(planner.getByTestId('comment-replies')).toContainText('Green, @')
+  await expect(planner.getByTestId('comment-replies')).toContainText('Green, @', LIVE)
 
   await topic.getByRole('button', { name: 'Resolve' }).click()
-  await expect(planner.getByRole('button', { name: /Which colour for the wall\?.*1 reply · Resolved/ })).toBeVisible()
+  await expect(planner.getByRole('button', { name: /Which colour for the wall\?.*1 reply · Resolved/ })).toBeVisible(LIVE)
   await Promise.all([admin.context().close(), planner.context().close()])
 })
 
@@ -187,11 +190,11 @@ test('a reply being written stays when its topic is resolved, and when it is rem
   const box = topic.getByRole('textbox', { name: 'Reply, or @ someone' })
   await box.pressSequentially('I have')
   await call(admin, 'resolve-task-topic', { commentId })
-  await expect(topic).toContainText('This topic was resolved. A reply reopens it.')
+  await expect(topic).toContainText('This topic was resolved. A reply reopens it.', LIVE)
   await expect(box).toBeFocused()
   await planner.keyboard.type(' them.')
   await call(admin, 'remove-task-comment', { commentId })
-  await expect(topic).toContainText('This topic was removed.')
+  await expect(topic).toContainText('This topic was removed.', LIVE)
   await expect(box).toHaveValue('I have them.')
   await topic.getByRole('button', { name: 'Start a new topic' }).click()
   await expect(planner.getByTestId('task-comment').filter({ hasText: 'I have them.' })).toBeVisible()

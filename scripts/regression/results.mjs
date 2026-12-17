@@ -52,7 +52,7 @@ const seconds = (ms) => `${Math.round(ms / 1000)} s`
 /**
  * The summary's line for one finished step:
  *   PASS  hq-unit  1200 passed, 0 failed, 4 skipped  301 s
- *   FAIL  e2e  150 passed, 2 failed, 60 skipped  250 s — fails alone: …; passes alone: …
+ *   FAIL  e2e  150 passed, 2 failed, 60 skipped  250 s — fails alone: … | passes with its file: …
  */
 export function summaryLine(step) {
   const verdict = step.skipped ? 'SKIP' : step.ok ? 'PASS' : 'FAIL'
@@ -64,12 +64,13 @@ export function summaryLine(step) {
   let line = `${verdict.padEnd(6)}${parts.join('  ')}`
   if (step.skipped) line += ` — ${step.skipped}`
   const reruns = step.reruns ?? []
-  const group = (verdictWanted) => reruns.filter((r) => r.verdict === verdictWanted).map((r) => failureLabel(r.failure))
-  const notes = [
-    ['fails alone', group('fails alone')],
-    ['passes alone', group('passes alone')],
-    ['did not run alone', group('did not run alone')],
-  ].filter(([, list]) => list.length).map(([label, list]) => `${label}: ${list.join('; ')}`)
+  // Failing first: fails, flaky, passes, did not run; alone before with its file, and any other verdict after them.
+  const rank = (v) => {
+    const at = ['fails', 'flaky', 'passes', 'did not run'].findIndex((w) => v.startsWith(`${w} `))
+    return at < 0 ? 99 : at * 2 + (v.endsWith(' alone') ? 0 : 1)
+  }
+  const verdicts = [...new Set(reruns.map((r) => r.verdict))].sort((a, b) => rank(a) - rank(b))
+  const notes = verdicts.map((v) => `${v}: ${reruns.filter((r) => r.verdict === v).map((r) => failureLabel(r.failure)).join('; ')}`)
   if (step.note) notes.push(step.note)
   if (notes.length) line += ` — ${notes.join(' | ')}`
   return line
@@ -79,6 +80,34 @@ export function summaryLine(step) {
 export function rerunVerdict(counts, exitCode) {
   if (!counts || counts.passed + counts.failed + (counts.flaky ?? 0) === 0) return exitCode === 0 ? 'did not run alone' : 'fails alone'
   return counts.failed === 0 && exitCode === 0 ? 'passes alone' : 'fails alone'
+}
+
+/** The status Playwright gave one test in a report (`expected`, `unexpected`, `flaky`, `skipped`), or null if absent. */
+function playwrightStatusOf(report, failure) {
+  for (const suite of report.suites ?? []) {
+    for (const { spec, test } of playwrightTests(suite)) {
+      if (spec.file === failure.file && spec.line === failure.line && spec.title === failure.name && test.projectName === failure.project) return test.status
+    }
+  }
+  return null
+}
+
+/**
+ * What running a failed browser test again showed, read from that test's own result in the rerun's report, not the
+ * rerun's totals: other tests may run with it. `scope` says how it ran: `alone`, or `with its file` when its file's tests
+ * run in order and build on each other, so it cannot run alone. A test skipped behind an earlier one that failed did
+ * not run; one that passed only on a retry is flaky, not passing.
+ */
+export function playwrightRerunVerdict(report, failure, exitCode, scope = 'alone') {
+  const status = report ? playwrightStatusOf(report, failure) : null
+  if (status === 'expected') return `passes ${scope}`
+  if (status === 'flaky') return `flaky ${scope}`
+  if (status === 'skipped') return `did not run ${scope}`
+  if (status === 'unexpected') return `fails ${scope}`
+  // In a report that does not hold it, it was not found (a test a helper file declares, named by that file's line).
+  if (report) return `did not run ${scope}`
+  // No report at all: the run ended before writing one.
+  return exitCode === 0 ? `did not run ${scope}` : `fails ${scope}`
 }
 
 /** `text` as a regular expression matching itself exactly, for Vitest's `-t`. */

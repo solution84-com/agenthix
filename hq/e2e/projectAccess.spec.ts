@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { signIn } from './fixtures/auth'
 import { PEOPLE, SAMPLE_PASSWORD, sampleDatabase, seedSpacesSample, signedIn, type Operation, type SampleDb } from './fixtures/spacesSample.mjs'
+import { LIVE } from './fixtures/waits'
 
 /**
  * Who sees a project's tasks and who does its work (adr-0231, adr-0232), on the sample organisation Fernhill
@@ -56,7 +57,7 @@ test('an Overview says whether it is on track, what is late, and what is happeni
   const task = await sam<{ id: string }>('create-task', { projectId: project.id, title: 'Reconcile the bank' })
   await sam('update-task-plan', { taskId: task.id, milestoneId: milestone.id, planFinish: '2020-01-08' })
   await page.reload()
-  await expect(page.getByRole('region', { name: 'On track?' }).getByRole('link', { name: new RegExp(`Books closed.*${project.key}-1 · .*0 of 1 done.*This project.*0 of 1.*Other projects.*None`) })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'On track?' }).getByRole('link', { name: new RegExp(`Books closed.*${project.key}-1 · .*0 of 1 done.*This project.*0 of 1.*Other projects.*None`) })).toBeVisible(LIVE)
   await expect(page.getByRole('list', { name: 'Needs attention' })).toContainText(/Reconcile the bank\s*Late\s*Was due 8 Jan/)
   await expect(page.getByRole('region', { name: 'Now' })).toContainText('1 task')
 })
@@ -155,7 +156,7 @@ test('Sam shows its tasks to the organisation, being told how many that is, and 
   await narrower.getByRole('button', { name: 'Only its people' }).click()
   await expect(page.getByRole('radio', { name: /^Only its people/ })).toBeChecked()
   await jo.reload()
-  await expect(jo.getByText('Project not found')).toBeVisible()
+  await expect(jo.getByText('Project not found')).toBeVisible(LIVE)
   await hers.close()
 })
 

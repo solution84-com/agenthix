@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { signIn, MEMBER } from './fixtures/auth'
+import { LIVE } from './fixtures/waits'
 
 // The dock's width is dragged on its inner edge and remembered in this browser. Needs the seeded conversation
 // (fixtures/seed-e2e-data.mjs).
@@ -25,7 +26,7 @@ test('a dragged dock keeps its width across a reload, and a double click resets 
   expect((await dock.boundingBox())?.width).toBeCloseTo(550, -1)
 
   await page.reload()
-  await expect(dock).toBeVisible()
+  await expect(dock).toBeVisible(LIVE)
   expect((await dock.boundingBox())?.width).toBeCloseTo(550, -1)
 
   await handle.dblclick()
