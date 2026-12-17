@@ -1,6 +1,18 @@
-/** The admin area is every address under /admin. */
+/**
+ * The admin area is every address under /admin, read as the router reads it: each segment decoded (a malformed one
+ * leaves the whole path as it is) and letters in any case, so no address draws an admin page outside the admin gate.
+ */
 export function isAdminPath(pathname: string): boolean {
-  return pathname === '/admin' || pathname.startsWith('/admin/')
+  const path = routerPath(pathname).toLowerCase()
+  return path === '/admin' || path.startsWith('/admin/')
+}
+
+function routerPath(pathname: string): string {
+  try {
+    return pathname.split('/').map(segment => decodeURIComponent(segment).replace(/\//g, '%2F')).join('/')
+  } catch {
+    return pathname
+  }
 }
 
 /**

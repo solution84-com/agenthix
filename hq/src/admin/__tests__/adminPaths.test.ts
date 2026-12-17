@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import { matchRoutes } from 'react-router'
 import { adminPathFor, isAdminPath, teamsBase } from '../adminPaths'
 
 describe('where a former /org address now lives @SC-1190', () => {
@@ -38,6 +39,15 @@ describe('the admin area is every address under /admin @SC-1190', () => {
     expect(isAdminPath('/admin/people/u1')).toBe(true)
     expect(isAdminPath('/administrators')).toBe(false)
     expect(isAdminPath('/org')).toBe(false)
+  })
+
+  it('knows them as the router does, in any case and percent-encoded, so the admin gate always draws @SC-1188 @SC-2537', () => {
+    const routes = [{ path: '/admin' }, { path: '/admin/people' }, { path: '/admin/ai' }, { path: '/org' }, { path: '*' }]
+    for (const path of ['/Admin', '/ADMIN/ai', '/Admin/People/', '/%61dmin/people', '/%41DMIN', '/admin/', '/administrators', '/admin%2Fpeople', '//admin']) {
+      const routed = matchRoutes(routes, path)?.[0].route.path ?? null
+      expect(isAdminPath(path), path).toBe(routed !== null && routed.startsWith('/admin'))
+    }
+    expect(isAdminPath('/Admin')).toBe(true)
   })
 
   it('draws Teams in the frame the person is in', () => {
