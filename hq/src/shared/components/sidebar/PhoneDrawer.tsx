@@ -14,6 +14,7 @@ import { MainNavList } from './mainNav'
 import { OrgSwitcher } from './OrgSwitcher'
 import { SidebarFooter } from './SidebarFooter'
 import { useDrawerFocus } from './useDrawerFocus'
+import { useDrawerBack } from './useDrawerBack'
 import { isAdminPath } from '../../../admin/adminPaths'
 import { AdminMenuList, MANAGE_ORGANISATION } from '../../../admin/components/AdminMenu'
 import { useOrgAdminState } from '../../../admin/useOrgAdminState'
@@ -37,7 +38,8 @@ const opensHere = (e: MouseEvent) => e.button === 0 && !e.metaKey && !e.ctrlKey 
  * switcher with ✕, the places as 44 px rows (a chevron where the place has a panel), in Manage organisation its sections,
  * and the foot (you, Manage, Notifications and Runs). A row with a chevron opens that place's panel, the same one the slot draws on a computer, as the
  * second layer with ‹ back; a space's or project's switcher replaces that layer, never adding a third (L15). Choosing
- * a section or an item closes the drawer (L17); ‹ back and Esc go back one layer, ✕ and the dimmed page close it (L17b).
+ * a section or an item closes the drawer (L17); ‹ back, the system back gesture and Esc go back one layer, ✕ and the dimmed
+ * page close it (L17b).
  * The second layer is drawn only while the drawer is open, so it is read from the server for the viewer on every open (R3).
  */
 export function PhoneDrawer({ placeNav, pageOwner, pathname }: {
@@ -74,6 +76,8 @@ export function PhoneDrawer({ placeNav, pageOwner, pathname }: {
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
   }, [open, back])
+
+  useDrawerBack(open, !!(switcher || layer), back)
 
   const phoneApi = useMemo<PhoneLayerApi>(() => ({ back, close: closeDrawer, showSwitcher: setSwitcher }), [back, closeDrawer])
 

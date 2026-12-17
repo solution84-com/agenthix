@@ -86,7 +86,10 @@ There are no pinned projects in the rail: they lead the Projects list and Find a
   parts draw it with ‹ back and ✕, no keep-open and no pin, `slot/PhoneLayer.tsx`); Agents' layer
   (`slot/AgentsLayer.tsx`) is the agent's menu on an agent's page, else the agents. A space's or project's name ▾
   replaces that layer with its switcher (`usePhoneLayer().showSwitcher`), never a third. Choosing any link in the
-  drawer closes it; ‹ back and Esc go back one layer; ✕ and the scrim close it. The second layer is drawn only while
+  drawer closes it; ‹ back, the system back gesture and Esc go back one layer; ✕ and the scrim close it. While it is
+  open the page has one more history entry at the same address, which the back gesture takes away (`sidebar/useDrawerBack.ts`).
+  Closed any other way, the entry stays and is passed over (back from it carries on back; onto it from a page chosen in
+  the drawer steps over it), so the page before is one back away. Never take it away on close: that races a choice's own move. The second layer is drawn only while
   the drawer is open, so it is read afresh on every open; ☰ opens on the places, a place's ⋯ › *<name> menu* straight
   on its layer (`openDrawer(layer)`). There is no right-hand project drawer.
 
