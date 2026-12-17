@@ -6,7 +6,7 @@
 
 # The command launcher (spec "Keeping the gate whole", item 3), linked
 # statically so it needs nothing from the final image.
-FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS launcher
+FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS launcher
 RUN apk add --no-cache gcc musl-dev
 WORKDIR /src
 COPY site/docker/launcher/agenthix-contain.c site/docker/launcher/secret-env.list ./
@@ -16,7 +16,7 @@ RUN awk '/^[[:space:]]*(#|$)/ { next } \
  && gcc -O2 -static -Wall -Wextra -Werror -o agenthix-contain agenthix-contain.c
 
 # Agenthix's OpenCode plugin, bundled into one file with the core modules it uses.
-FROM node:24.22.3-alpine3.23@sha256:3946fb783fdce8a2812136ea694bc95c698c4f4096f3fd18568dc27a8ac389dc AS plugin
+FROM node:24.23.0-alpine3.23@sha256:5628fc5dfc8988bba1d56977ef27a39c4d42e3f33f6cf59c207e19e1379c8b35 AS plugin
 WORKDIR /repo/site/opencode-plugin
 COPY site/opencode-plugin/package.json site/opencode-plugin/package-lock.json ./
 RUN npm ci --no-audit --no-fund
@@ -30,7 +30,7 @@ RUN npm run build
 # the agent can run a step can run. Shell and git tooling; ripgrep because OpenCode
 # otherwise downloads it from GitHub at its first search, and no setting stops that.
 # uid 1001 matches the app containers' so volume file ownership aligns.
-FROM node:24.22.3-alpine3.23@sha256:3946fb783fdce8a2812136ea694bc95c698c4f4096f3fd18568dc27a8ac389dc AS tools
+FROM node:24.23.0-alpine3.23@sha256:5628fc5dfc8988bba1d56977ef27a39c4d42e3f33f6cf59c207e19e1379c8b35 AS tools
 RUN apk add --no-cache bash git openssh-client curl ripgrep \
  && adduser -D -s /bin/bash -u 1001 appuser
 # <<< tools stage
