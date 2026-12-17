@@ -82,33 +82,50 @@ its own findings.
 
 #### G1 · Task page cards
 
-- [ ] 1.1 The description as a bordered card: header "Description · edited … by …" with Edit and ⋯; padded body in hq's markdown style; no avatar
-- [ ] 1.2 The editor as the same card: header becomes the toolbar, focus border, same text size and position, opens at the text's full height and grows, Save reachable at the bottom while scrolling
-- [ ] 1.3 Comments as the same card on a thread line, each with its author's avatar
-- [ ] 1.4 Tests and the user guide's task page
+- [x] 1.1 The description under a header "Description · edited (or written) … by …" with Edit, flush with the title at rest; no avatar; the same on a milestone
+- [x] 1.2 The editor as a bordered card: Cancel and Save in its header, a box of half the window that drags to any height and expands to the content area, ⌘↵ saves; the title edited in a bordered box with Cancel and Save below
+- [x] 1.3 Comments flush on a thread line, each with its author's avatar, a line between topics, Reply a button; written and edited in the same editor card
+- [x] 1.4 Tests and the user guide's task page
 
 #### G2 · Conversations dock
 
-- [ ] 2.1 The right panel opens only from the rail, remembers whether it was shown and which view, and never fills itself
-- [ ] 2.2 Chat, Conversations and New as docked views of one panel, one at a time, each keeping its state; tapping the lit one hides the panel; ⌘J hides it or brings back the last view
-- [ ] 2.3 The Conversations list: Find, places as groups (pinned first), counts adding up from row to place to the total on the rail; its search and scroll kept
-- [ ] 2.4 New: WITH and WHERE prefilled, the draft kept with a dot on New, one draft at a time; send switches to Chat, Discard ends it
-- [ ] 2.5 Pinned place tiles removed from the rail
-- [ ] 2.6 Tests and the user guide's conversations pages
+- [x] 2.1 The right panel opens only from the rail, remembers whether it was shown and which view, and never fills itself
+- [x] 2.2 Chat, Conversations and New as docked views of one panel, one at a time, each keeping its state; tapping the lit one hides the panel; ⌘J hides it or brings back the last view
+- [x] 2.3 The Conversations list: newest first, unread bold with a count; a place selector (All, Your space, Pinned, Recent, all projects) showing one place's conversations by home; a search icon opening a search view; the rail's count is conversations with something unread; its place, search and scroll kept
+- [x] 2.7 One bar per panel view (place, search, maximise, ⋯; Chat's title, maximise, ⋯), and both ⋯ menus in one grouped shape
+- [x] 2.8 In the list's ⋯: agents (several, remembered, a line while chosen), Archived, Select (mark read, archive, unarchive) and Mark all as read; /chat opens the list, and the Chat page's own list goes
+- [x] 2.4 New: WITH and WHERE prefilled, the draft kept with a dot on New, one draft at a time; send switches to Chat, Discard ends it
+- [x] 2.5 Pinned place tiles removed from the rail
+- [x] 2.6 Tests and the user guide's conversations pages
 
 #### G3 · The right rail and the left rail
 
-- [ ] 3.1 You (your menu) and Manage at the top of the right rail
-- [ ] 3.2 Notifications and Runs on the right rail, floating over the dock or the screen
-- [ ] 3.3 The left rail's foot emptied, and Chat removed from it on desktop
-- [ ] 3.4 The phone's drawer in the same order: places, then you and what's for you
-- [ ] 3.5 Tests and the user guide's navigation pages
+- [x] 3.1 You (your menu) and Manage at the top of the right rail
+- [x] 3.2 Notifications and Runs on the right rail, floating over the dock or the screen
+- [x] 3.3 The left rail's foot emptied, and Chat removed from it on desktop
+- [x] 3.4 The phone's drawer in the same order: places, then you and what's for you
+- [x] 3.5 Tests and the user guide's navigation pages
 
 #### G4 · Maximise
 
-- [ ] 4.1 ⤢ makes Chat or the list the whole content area, with a breadcrumb and Back; restore returns it beside the screen it came from
-- [ ] 4.2 Tests and the user guide
+- [x] 4.1 ⤢ makes Chat or the list the whole content area, with a breadcrumb and Back; restore returns it beside the screen it came from
+- [x] 4.2 Tests and the user guide
+
+### Round 2
+
+#### R2.1 · Manage the organisation inside the shell
+
+- [ ] 5.1 Managing the organisation opens inside the shell, both rails kept, so leaving it is like leaving any page (design agreed on a board first)
+- [ ] 5.2 Tests and the user guide's admin pages
 
 ## Deviations
 
-None yet.
+| Group | What changed and why |
+|---|---|
+| G1 | The description and comments are not cards at rest: tried on the real page, the owner found the edge a weight that separated nothing (17 Dec). They sit flush with the title, topics divided by one line, and the editor alone is a bordered card. The editor's height is bounded, not grown to the text, so Save stays in reach; Cancel and Save are at its top |
+| G1 | A milestone's description header says who last edited or wrote it, from its Activity, as a task's does |
+| G2 | The Conversations list has no place groups: newest first, places as a filter by home (board agreed 17 Dec). Collaboration made a conversation span places, so grouping by one misled |
+| G2 | One conversation list: the Chat page's Archived, Select and agent filter moved into the dock's list (2.8), and /chat opens it. Two lists that differed were one too many once Chat left the rail. Agents are several at once and live in ⋯ with Select and Archived, so the bar stays Place, search, maximise, ⋯ |
+| G2 | Every panel view has one bar, ⤢ and ⋯ at its edge, and both ⋯ menus share one grouped shape (2.7): a heading over the controls said what the rail already said, and Chat's taller header made the two views read as different things |
+| G2 | A project's Conversations tab lists by home only, as the list's place does; a conversation that only worked in a project is found from its home |
+| G4 | Maximise is `?full=chat` or `?full=list` on the page it came from, not a `/chat/…` address: `/chat/t/<id>` already meant docked beside the page. This revisits adr-0128's addresses; a record is written at the close |
