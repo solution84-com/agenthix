@@ -115,8 +115,8 @@ its own findings.
 
 #### R2.1 · Manage the organisation inside the shell
 
-- [ ] 5.1 Managing the organisation opens inside the shell, both rails kept, so leaving it is like leaving any page (design agreed on a board first)
-- [ ] 5.2 Tests and the user guide's admin pages
+- [x] 5.1 Managing the organisation opens inside the shell, both rails kept, so leaving it is like leaving any page (design agreed on a board first)
+- [x] 5.2 Tests and the user guide's admin pages
 
 ## Deviations
 
@@ -129,3 +129,5 @@ its own findings.
 | G2 | Every panel view has one bar, ⤢ and ⋯ at its edge, and both ⋯ menus share one grouped shape (2.7): a heading over the controls said what the rail already said, and Chat's taller header made the two views read as different things |
 | G2 | A project's Conversations tab lists by home only, as the list's place does; a conversation that only worked in a project is found from its home |
 | G4 | Maximise is `?full=chat` or `?full=list` on the page it came from, not a `/chat/…` address: `/chat/t/<id>` already meant docked beside the page. This revisits adr-0128's addresses; a record is written at the close |
+| R2.1 | Manage's menu stays docked beside the left rail on its pages even when a person has panels set to float: a floating panel comes up from its left-rail button, and Manage's button is on the right rail, so floating would have left the admin pages without a menu. Between 1024 and 1279 px the page is narrower for it |
+| R2.1 | On a phone, /chat opens the list full screen (`/?full=list`): showing the list and then going Home counted as a move of the page and hid it again |
