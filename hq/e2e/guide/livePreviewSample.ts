@@ -58,11 +58,12 @@ export const conversationShown = (page: Page) =>
   expect(page.getByTestId('dock').getByText('so you always talk to the people doing the work', { exact: false }).first()).toBeVisible()
 
 /**
- * From the page capture opened (Chat), finds the sample's conversation and `website-code`, answers the branch and
+ * From the page capture opened (Home), finds the sample's conversation and `website-code`, answers the branch and
  * live-preview operations with `live`, and opens the workspace view on the branch's live preview.
  */
 export async function openLivePreview(page: Page, live: { places: LivePreviewPlaces; view?: LivePreviewView }): Promise<void> {
-  // Chat may already have opened another conversation in the dock, so wait for the one clicked to be the one docked.
+  // The panel opens only when asked: Conversations on the right rail lists them, and picking one shows it in Chat.
+  await page.getByRole('navigation', { name: 'You and your conversations' }).getByRole('button', { name: /^Conversations/ }).click()
   await page.getByTestId('inbox-row').filter({ hasText: CONVERSATION }).click()
   await expect(page.getByTestId('dock').getByText('so you always talk to the people doing the work', { exact: false }).first()).toBeVisible()
   const conversationId = new URL(page.url()).searchParams.get('c') ?? ''

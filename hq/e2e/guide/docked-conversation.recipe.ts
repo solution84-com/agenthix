@@ -13,7 +13,7 @@ test('docked-conversation', async ({ page }) => {
     },
     ready: async (p) => {
       await expect(p).toHaveURL(/\/tasks\?c=/)
-      await expect(p.getByRole('complementary', { name: 'Conversation' }).getByText('watch for broken links each morning', { exact: false })).toBeVisible()
+      await expect(p.getByRole('complementary', { name: 'Conversation' }).getByTestId('agent-block').getByText('watch for broken links each morning', { exact: false })).toBeVisible()
     },
   })
 })
