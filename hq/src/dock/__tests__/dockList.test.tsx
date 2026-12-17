@@ -99,13 +99,13 @@ beforeEach(() => {
 afterEach(cleanup)
 
 describe('the Conversations view', () => {
-  it('counts the conversations with something unread on the rail, and nothing that only needs the person', () => {
+  it('counts the conversations with something unread on the rail, and nothing that only needs the person @SC-2525', () => {
     renderDataRouter('/projects')
     expect(railItem('Conversations').getAttribute('aria-label')).toBe('Conversations, 2 unread')
     expect(within(railItem('Conversations')).getByTestId('dock-waiting').textContent).toBe('2')
   })
 
-  it('lists every conversation newest first, unread marked with its count and never a ! @SC-1026', () => {
+  it('lists every conversation newest first, unread marked with its count and never a ! @SC-2528', () => {
     renderDataRouter('/projects')
     pressRail('Conversations')
     expect(rows()).toEqual(['c1', 'c2', 'c3', 'c4'])
@@ -114,7 +114,7 @@ describe('the Conversations view', () => {
     expect(within(list()).getByRole('button', { name: /choose a place/ }).textContent).toContain('All conversations')
   })
 
-  it('choosing a row opens it in Chat, the page staying', async () => {
+  it('choosing a row opens it in Chat, the page staying @SC-2528', async () => {
     const { here } = renderDataRouter('/projects')
     pressRail('Conversations')
     fireEvent.click(within(list()).getAllByTestId('inbox-row')[1])
@@ -123,7 +123,7 @@ describe('the Conversations view', () => {
     expect(screen.getByTestId('projects-page')).toBeTruthy()
   })
 
-  it('the place selector offers All, Your space, the pinned and recent projects, then all of them; one place lists what is homed there', () => {
+  it('the place selector offers All, Your space, the pinned and recent projects, then all of them; one place lists what is homed there @SC-2528', () => {
     renderDataRouter('/projects')
     pressRail('Conversations')
     fireEvent.click(within(list()).getByRole('button', { name: /choose a place/ }))
@@ -140,7 +140,7 @@ describe('the Conversations view', () => {
     expect(rows()).toEqual(['c3'])
   })
 
-  it('a place with none says so and offers a new conversation there (z6)', () => {
+  it('a place with none says so and offers a new conversation there (z6) @SC-2528', () => {
     renderDataRouter('/projects')
     pressRail('Conversations')
     fireEvent.click(within(list()).getByRole('button', { name: /choose a place/ }))
@@ -152,7 +152,7 @@ describe('the Conversations view', () => {
     expect(screen.getByTestId('dock-draft')).toBeTruthy()
   })
 
-  it('search is scoped to the place, can be widened, and ← or Esc goes back to the list as it was (z4, z5)', () => {
+  it('search is scoped to the place, can be widened, and ← or Esc goes back to the list as it was (z4, z5) @SC-2529', () => {
     renderDataRouter('/projects')
     pressRail('Conversations')
     chooseFrom('Finance')
@@ -174,7 +174,7 @@ describe('the Conversations view', () => {
     expect(screen.getByTestId('dock').dataset.position).toBe('docked')
   })
 
-  it('keeps its place and search while Chat shows, and its place for the next visit', () => {
+  it('keeps its place and search while Chat shows, and its place for the next visit @SC-2528', () => {
     renderDataRouter('/projects?c=c1')
     pressRail('Conversations')
     chooseFrom('Finance')
@@ -191,7 +191,7 @@ describe('the Conversations view', () => {
   })
 })
 
-describe('the place kept on this browser', () => {
+describe('the place kept on this browser @SC-2528', () => {
   it('is never named once HQ no longer lists it to the person: the list shows All', async () => {
     localStorage.setItem('dock-list-place', JSON.stringify({ kind: 'project', id: 'gone', key: 'OLD', name: 'Old project' }))
     renderDataRouter('/projects')
@@ -202,7 +202,7 @@ describe('the place kept on this browser', () => {
   })
 })
 
-describe('one bar (g2-agents-2 q1)', () => {
+describe('one bar (g2-agents-2 q1) @SC-2526', () => {
   it('is Place ▾, ⌕, ⤢ and ⋯, with no heading of its own', () => {
     renderDataRouter('/projects')
     pressRail('Conversations')
@@ -215,7 +215,7 @@ describe('one bar (g2-agents-2 q1)', () => {
 })
 
 describe('the list’s ⋯ (g2-menus m1)', () => {
-  it('holds Agents and Archived conversations with their counts, then Select and Mark all as read', () => {
+  it('holds Agents and Archived conversations with their counts, then Select and Mark all as read @SC-2530', () => {
     setArchived([row('a1', { title: 'Old onboarding test', agent: juniper })])
     renderDataRouter('/projects')
     pressRail('Conversations')
@@ -225,7 +225,7 @@ describe('the list’s ⋯ (g2-menus m1)', () => {
     expect(groups).toEqual([['Agents, All', 'Archived conversations, 1'], ['Select conversations', 'Mark all as read, 2']])
   })
 
-  it('agents: several ticked show the conversations any of them is in; a quiet line and a dot say so, Show all clears; remembered', () => {
+  it('agents: several ticked show the conversations any of them is in; a quiet line and a dot say so, Show all clears; remembered @SC-2530', () => {
     renderDataRouter('/projects')
     pressRail('Conversations')
     openMenu()
@@ -247,7 +247,7 @@ describe('the list’s ⋯ (g2-menus m1)', () => {
     expect(within(list()).queryByTestId('agents-line')).toBeNull()
   })
 
-  it('Archived is a view of its own, scoped to the place, ← or Esc back to the list as it was; Select there unarchives', async () => {
+  it('Archived is a view of its own, scoped to the place, ← or Esc back to the list as it was; Select there unarchives @SC-2531', async () => {
     setArchived([row('a1', { title: 'Old onboarding test', place: fin }), row('a2', { title: 'Try the voice bar' })])
     renderDataRouter('/projects')
     pressRail('Conversations')
@@ -267,7 +267,7 @@ describe('the list’s ⋯ (g2-menus m1)', () => {
     expect(rows()).toEqual(['c2', 'c4'])
   })
 
-  it('Select ticks rows instead of opening them; Mark read and Archive act on the ticked; Archive offers Undo', async () => {
+  it('Select ticks rows instead of opening them; Mark read and Archive act on the ticked; Archive offers Undo @SC-2532', async () => {
     const { here } = renderDataRouter('/projects')
     pressRail('Conversations')
     openMenu()
@@ -285,7 +285,7 @@ describe('the list’s ⋯ (g2-menus m1)', () => {
     await waitFor(() => expect(h.calls).toEqual(['archive c1', 'archive c3', 'unarchive c1', 'unarchive c3']))
   })
 
-  it('a failure says how many and why, the others done, the failed ones still ticked', async () => {
+  it('a failure says how many and why, the others done, the failed ones still ticked @SC-2532', async () => {
     h.fail.add('c3')
     renderDataRouter('/projects')
     pressRail('Conversations')
@@ -300,7 +300,7 @@ describe('the list’s ⋯ (g2-menus m1)', () => {
     expect(within(list()).queryByTestId('choosing-bar')).toBeNull()
   })
 
-  it('Mark all as read marks the unread ones shown', async () => {
+  it('Mark all as read marks the unread ones shown @SC-2530', async () => {
     renderDataRouter('/projects')
     pressRail('Conversations')
     openMenu()

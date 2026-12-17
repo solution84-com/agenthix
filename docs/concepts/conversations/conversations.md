@@ -63,7 +63,7 @@ project or Home; from one of Home's first suggestions, with the built-in agent i
 agent's page, with that agent in the person's own space. *New conversation* on an agent's card or on the Agents screen opens
 the box of the place the person is in (Chat elsewhere) with that agent picked.
 
-A person has one conversation open at a time, and it is shown in the **dock**, docked on the right of every page, not on the page of its place: moving about hq never closes or changes it, and a new one begins as a draft in the dock, with the list of places to choose from ([places](../projects/places.md#the-docked-conversation)). Where it is shown does not change the place it belongs to.
+A person has one conversation open at a time, and it is shown in **Chat**, the right panel's view of it, beside every page, not on the page of its place: moving about hq never closes or changes it, and a new one begins as a draft in the panel's New view, with *With* and *Where* to choose from ([places](../projects/places.md#the-docked-conversation)). Where it is shown does not change the place it belongs to.
 
 The home is where the lead reads directly (the place's tasks, board and knowledge), with that place's authority.
 

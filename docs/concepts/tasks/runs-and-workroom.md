@@ -82,7 +82,7 @@ read once from each site; past that the pager says "of 500+".
 
 ## Needs you in one place
 
-What needs the person lives in Runs and the Workroom only, as **Needs you** bars with a way to act, and in the rail's Runs
+What needs the person lives in Runs and the Workroom only, as **Needs you** bars with a way to act, and in the right rail's Runs
 panel, which groups Needs you · Running · Waiting · Finished today, each agent ringed, with *Open Workrooms ›* in its head and
 *All runs ›* at its foot. A request for an okay offers **Review**, which opens the request; a question offers **Answer**.
 Your tasks is planned work, and counts no runs.

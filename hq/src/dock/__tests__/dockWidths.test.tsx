@@ -187,7 +187,7 @@ describe('which form shows at each width', () => {
   })
 })
 
-describe('the list on a phone, as /chat opens it (polish round 2, R2.1 item 8)', () => {
+describe('the list on a phone, as /chat opens it (polish round 2, R2.1 item 8) @SC-2533 @SC-2534', () => {
   it('?full=list shows the list full screen and stays; ⌄ folds it away and takes the mark off the address', async () => {
     resizeTo(NARROW)
     const { here } = renderDataRouter('/?full=list')
@@ -251,7 +251,7 @@ describe('moving between widths @SC-1040', () => {
   })
 })
 
-describe('the phone’s ⋮ menu', () => {
+describe('the phone’s ⋮ menu @SC-2534', () => {
   beforeEach(() => {
     resetFake()
     setInbox([row('c5', { needsYou: 1, place: { kind: 'project', id: 'p1', key: 'AGX', name: 'Agenthix' } }), row('c1', { unread: 1 })])

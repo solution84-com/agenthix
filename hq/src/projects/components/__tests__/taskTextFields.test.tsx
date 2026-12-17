@@ -97,7 +97,7 @@ describe('a page that goes while someone writes on it', () => {
   })
 })
 
-describe('the description, a card', () => {
+describe('the description, a card @SC-2522', () => {
   const at = new Date(2026, 10, 6, 7, 54)
 
   it('says when it was last changed and by whom in its header strip, with Edit at its right', () => {
@@ -124,7 +124,7 @@ describe('the description, a card', () => {
     expect(view.container.textContent).toBe('')
   })
 
-  it('becomes the editor: its strip says "editing" with Cancel and Save, the box half the window, ⌘↵ saves', async () => {
+  it('becomes the editor: its strip says "editing" with Cancel and Save, the box half the window, ⌘↵ saves @SC-2523', async () => {
     const onSave = vi.fn().mockResolvedValue(undefined)
     render(<TaskDescriptionField value="Words" onSave={onSave} />)
     fireEvent.click(screen.getByRole('button', { name: 'Edit the description' }))
@@ -148,7 +148,7 @@ describe('the description, a card', () => {
   })
 })
 
-describe('its last change, from the Activity', () => {
+describe('its last change, from the Activity @SC-2522', () => {
   const row = (kind: string, fields: string[] | undefined, name: string | null, createdAt: string) => ({ kind, name, createdAt, detail: fields ? { fields } : {} })
 
   it('is the newest edit that names the description, with who made it', () => {
@@ -176,7 +176,7 @@ describe('words to read and copy, not to press', () => {
     expect(screen.getAllByRole('button').map(b => b.getAttribute('aria-label') ?? b.textContent)).toEqual(['Edit the description'])
   })
 
-  it('the title is words to read, with Edit beside them; Edit writes it in a box at its size that wraps, Enter saves', async () => {
+  it('the title is words to read, with Edit beside them; Edit writes it in a box at its size that wraps, Enter saves @SC-2521', async () => {
     const onSave = vi.fn().mockResolvedValue(undefined)
     render(<TaskTitleField value="Old" onSave={onSave} />)
     const words = screen.getByRole('heading', { name: 'Old' })

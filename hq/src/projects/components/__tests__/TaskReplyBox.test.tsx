@@ -64,7 +64,7 @@ const pressing = async (el: HTMLElement) => { fireEvent.mouseDown(el); act(() =>
 
 beforeEach(() => { h.comments = [c('a', 5, 'When?'), c('b', 3, 'Who?')] })
 
-describe('a reply box @SC-2450', () => {
+describe('a reply box @SC-2450 @SC-2523 @SC-2524', () => {
   it('is one line at rest, and pressed a card: its bar with Cancel and Reply, Write, Preview, the formatting, a box of a few lines', async () => {
     draw()
     expect(line(topics()[0])).toBeTruthy()

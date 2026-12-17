@@ -31,7 +31,7 @@ const where = () => screen.getByTestId('where').textContent
 beforeEach(() => sessionStorage.clear())
 afterEach(cleanup)
 
-describe('Manage on the right rail', () => {
+describe('Manage on the right rail @SC-2536 @SC-2537', () => {
   it('goes to Manage organisation, lit there; pressed while lit, back to the page the person came from', () => {
     renderAt('/projects/AGX?tool=tasks')
     expect(manage().getAttribute('href')).toBe('/admin')

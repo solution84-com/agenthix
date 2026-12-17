@@ -10,7 +10,7 @@ vi.mock('../../dock/DockContext', async (orig) => ({ ...(await orig<typeof impor
 
 import { ChatPage } from '../pages/ChatPage'
 
-describe('ChatPage', () => {
+describe('ChatPage @SC-2533', () => {
   it('sends a tool address to that section of your space', () => {
     render(
       <MemoryRouter initialEntries={['/chat?tool=agents']}>

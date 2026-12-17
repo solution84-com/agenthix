@@ -87,9 +87,8 @@ be previewed, because nothing may be drawn inline on hq's own address; it can st
 ## The file viewer
 
 A file opened where it is mentioned (a chip in a conversation, an artefact or attachment of a conversation, a task's attachment, working file or description, a link in
-a page) opens in one **file viewer**, not in a place of its own for each: over the whole area between the menu and the
-chat, with the page underneath unchanged. The conversation stays beside it, at a medium width too, where it otherwise
-slides over the page; minimising it gives the file the full width, and the choice holds from file to file. Below a
+a page) opens in one **file viewer**, not in a place of its own for each: over the whole window, with the page and the
+conversations panel underneath unchanged: opening or closing a file never moves the panel. Below a
 medium width, a phone, the viewer is the whole screen. Its header is the frame's, the same everywhere: back, named for where
 the person came from, then Download, Full screen and the ⋯ menu. The address holds the open file, so the browser's Back
 closes the viewer and a copied address opens the same file again. The Files tool and a workspace's files are the file's

@@ -63,23 +63,23 @@ describe('your space and the Chat page @SC-1027', () => {
     expect(section()).toBe('from the address')
   })
 
-  it('opens the one list at /chat: maximised over Home on a computer (polish round 1, g2-archive-3 page 5)', () => {
+  it('opens the one list at /chat: maximised over Home on a computer (polish round 1, g2-archive-3 page 5) @SC-2533', () => {
     renderAt('/chat?q=old-search')
     expect(where()).toBe('/?full=list')
   })
 
-  it('on a phone, opens the same list over Home, full screen there', () => {
+  it('on a phone, opens the same list over Home, full screen there @SC-2533', () => {
     dock.value!.width = 'narrow'
     renderAt('/chat')
     expect(where()).toBe('/?full=list')
   })
 
-  it('a conversation, or a file opened over the page, at /chat is carried to Home; the old list’s filters are not', () => {
+  it('a conversation, or a file opened over the page, at /chat is carried to Home; the old list’s filters are not @SC-2533', () => {
     renderAt('/chat?c=c9&q=old&unread=1')
     expect(where()).toBe('/?c=c9')
   })
 
-  it('a new conversation’s agent at /chat starts one with that agent in your space', () => {
+  it('a new conversation’s agent at /chat starts one with that agent in your space @SC-2533', () => {
     renderAt('/chat?agent=a1')
     expect(where()).toBe('/')
     expect(dock.value!.startNew).toHaveBeenCalledWith({ kind: 'space' }, 'a1')

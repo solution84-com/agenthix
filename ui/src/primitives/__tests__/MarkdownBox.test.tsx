@@ -60,7 +60,7 @@ describe('MarkdownBox, the one Markdown editor', () => {
     expect((screen.getByRole('textbox', { name: 'Description' }) as HTMLTextAreaElement).rows).toBe(3)
   })
 
-  it('as a card: the caller\'s bar on top, the text at the shown size in a box of a set height that scrolls', () => {
+  it('as a card @SC-2523: the caller\'s bar on top, the text at the shown size in a box of a set height that scrolls', () => {
     render(<MarkdownBox card={CARD} value={'x\n'.repeat(80)} onChange={() => {}} renderPreview={t => <p>{t}</p>} label="Description" footer={<span>Markdown</span>} />)
     const box = screen.getByRole('textbox', { name: 'Description' })
     expect(box.className).toContain('text-body')
@@ -70,7 +70,7 @@ describe('MarkdownBox, the one Markdown editor', () => {
     expect(screen.getByRole('separator', { name: 'Drag to resize the box' })).toBeTruthy()
   })
 
-  it('⌘↵ or Ctrl↵ from anywhere in it submits', () => {
+  it('⌘↵ or Ctrl↵ from anywhere in it submits @SC-2523', () => {
     const onSubmit = vi.fn()
     render(<MarkdownBox card={CARD} value="x" onChange={() => {}} onSubmit={onSubmit} renderPreview={t => <p>{t}</p>} label="Description" />)
     fireEvent.keyDown(screen.getByRole('button', { name: 'Bold' }), { key: 'Enter', metaKey: true })
@@ -78,7 +78,7 @@ describe('MarkdownBox, the one Markdown editor', () => {
     expect(onSubmit).toHaveBeenCalledTimes(2)
   })
 
-  it('the grip sets its height, remembered on this device under its own name', () => {
+  it('the grip sets its height, remembered on this device under its own name @SC-2523', () => {
     localStorage.clear()
     const { unmount } = render(<MarkdownBox card={CARD} value="x" onChange={() => {}} renderPreview={t => <p>{t}</p>} label="Description" />)
     const grip = screen.getByRole('separator', { name: 'Drag to resize the box' })
@@ -92,7 +92,7 @@ describe('MarkdownBox, the one Markdown editor', () => {
     localStorage.clear()
   })
 
-  it('⤢ spreads it over the content area with its reminder; Esc puts it back without cancelling', () => {
+  it('⤢ spreads it over the content area with its reminder; Esc puts it back without cancelling @SC-2523', () => {
     const onChange = vi.fn()
     render(<MarkdownBox card={{ ...CARD, reminder: 'The books · FIN-8' }} value="kept" onChange={onChange} renderPreview={t => <p>{t}</p>} label="Description" />)
     fireEvent.click(screen.getByRole('button', { name: 'Expand' }))

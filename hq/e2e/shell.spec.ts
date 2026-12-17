@@ -27,7 +27,7 @@ test.describe('after sign-in a person lands on Home @SC-010', () => {
 })
 
 test.describe('the rail @SC-011', () => {
-  test('lists the places alone; you, Manage, your conversations and the glances are on the right rail @SC-1045', async ({ page }) => {
+  test('lists the places alone; you, Manage, your conversations and the glances are on the right rail @SC-1045 @SC-2536', async ({ page }) => {
     const n = nav(page)
     for (const place of ['Home', 'Spaces', 'Roadmap', 'Projects', 'Boards', 'Your tasks', 'Your artefacts', 'Workspaces', 'Routines', 'Workrooms', 'Agents']) {
       await expect(n.getByRole('link', { name: new RegExp(`^${place}`) })).toBeVisible()
@@ -207,7 +207,7 @@ test.describe('a place’s sections are its menu beside the rail', () => {
     await expect(dock).toBeVisible()
   })
 
-  test('/chat opens the one conversation list, maximised over Home, and a former tool address opens that section of your space @SC-507', async ({ page }) => {
+  test('/chat opens the one conversation list, maximised over Home, and a former tool address opens that section of your space @SC-507 @SC-2533', async ({ page }) => {
     await page.goto('/chat')
     await expect(page).toHaveURL(at('/?full=list'))
     await expect(page.getByTestId('dock-conversations')).toBeVisible()
@@ -243,7 +243,7 @@ test.describe('the right rail’s views', () => {
   const dockOf = (page: Page) => page.getByRole('complementary', { name: 'Conversation' })
   const rail = (page: Page) => page.getByRole('navigation', { name: 'You and your conversations' })
 
-  test('Conversations is docked beside the page; a row opens in Chat; New keeps its draft while Chat shows; Discard ends it @SC-1035 @SC-1031', async ({ page }) => {
+  test('Conversations is docked beside the page; a row opens in Chat; New keeps its draft while Chat shows; Discard ends it @SC-1035 @SC-2528 @SC-2532', async ({ page }) => {
     const id = process.env.E2E_CONVERSATION_ID
     test.skip(!id, 'needs the seeded conversation (fixtures/seed-e2e-data.mjs)')
     await signIn(page, MEMBER)
@@ -275,7 +275,7 @@ test.describe('the right rail’s views', () => {
     await expect(dock.getByTestId('conversation-header')).toBeVisible()
   })
 
-  test('tap the lit item or ⌘J to hide; ⤢ maximises Chat with its own address, and Back restores it beside the page @SC-1032 @SC-1033', async ({ page }) => {
+  test('tap the lit item or ⌘J to hide; ⤢ maximises Chat with its own address, and Back restores it beside the page @SC-1032 @SC-1033 @SC-2525', async ({ page }) => {
     const id = process.env.E2E_CONVERSATION_ID
     test.skip(!id, 'needs the seeded conversation (fixtures/seed-e2e-data.mjs)')
     await signIn(page, MEMBER)
@@ -310,7 +310,7 @@ test.describe('the right rail’s views', () => {
   })
 })
 
-test.describe('Manage organisation, inside the shell (polish round 2, R2.1)', () => {
+test.describe('Manage organisation, inside the shell (polish round 2, R2.1) @SC-2537', () => {
   test('both rails stay, its menu docks beside the left rail, the dock works there, and the lit Manage goes back', async ({ page }) => {
     await page.goto('/projects')
     await rightRail(page).getByRole('link', { name: 'Manage' }).click()

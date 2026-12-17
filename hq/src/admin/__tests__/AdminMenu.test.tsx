@@ -29,7 +29,7 @@ const show = (at: string) => render(
 )
 afterEach(cleanup)
 
-describe('Manage organisation’s menu, in the panel slot (polish round 2, R2.1) @SC-1189', () => {
+describe('Manage organisation’s menu, in the panel slot (polish round 2, R2.1) @SC-1189 @SC-2537', () => {
   it('is headed Manage organisation, with no way back of its own and no keep-open', () => {
     ops.role = 'ADMIN'
     show('/admin')

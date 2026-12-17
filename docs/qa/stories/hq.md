@@ -1,9 +1,9 @@
 ---
 name: User Stories — hq
 description: Business-level requirements for Agenthix's hq web app and the Execution Site machine owner (projects, tasks, boards, agents, sessions, skills, products, org, people and roles, model access, integrations, machines). Written for business readers.
-updated: 2026-12-16
+updated: 2026-12-17
 verified: 2026-06-19
-next-us: US-552
+next-us: US-554
 ---
 
 # User Stories — `hq/`
@@ -198,7 +198,7 @@ As an admin, I want the dashboard to refresh itself, so that I see current activ
 As a member, I want one navigation on every screen, so that I can move between the places I work.
 
 **Acceptance criteria:**
-- AC-016a: the navigation lists the places I work — Home, Chat, Spaces, Projects, Boards, Your tasks, Your artefacts, Workspaces, Routines, Workrooms and Agents — and at the foot Manage (organisation admins), Notifications, Runs and me, my initials opening Organisation, Your settings and Sign out (US-521). *(Changed 2026-12-05: the rail replaced the navigation; Library is a card on the Organisation page, and there is no Pinned row)*
+- AC-016a: the navigation lists the places I work — Home, Chat, Spaces, Projects, Boards, Your tasks, Your artefacts, Workspaces, Routines, Workrooms and Agents — with no foot; on a computer Chat is on the right rail, which also holds me (my initials opening Your settings, Your space, Organisation, the theme, Help and Sign out), Manage (organisation admins), Notifications and Runs (US-521). *(Changed 2026-12-05: the rail replaced the navigation; Library is a card on the Organisation page, and there is no Pinned row)* *(Changed 2026-12-17: the foot moved to the right rail)*
 - AC-016b: the place whose panel is open, or whose page I am on, is lit. *(Changed 2026-12-05: a pin no longer marks the place; US-521)*
 - ~~AC-016c: I can collapse the navigation to a strip of icons, which keeps Notifications, Runs, my pins, Organisation and Settings, and expand it again; it stays as I left it.~~ *(Retired 2026-12-05 — the icon-width navigation and its collapse are gone: the rail is always icons and a panel floats or is kept open (US-522))*
 - AC-016d: Organisation leads to the Organisation page (US-255), which groups People, All spaces, Agents, Teams, Knowledge, Products, Programs and the Library; for an admin it also shows Today. *(Changed 2026-12-05: Library moved from the rail to a card; US-528)*
@@ -3430,7 +3430,7 @@ As a member, I want the left panel to become the place I am in — a project, my
 - AC-329e: the navigation, the bar and the panels are drawn once, so moving between pages never resets them.
 - ~~AC-329f: ‹ in the panel shows the main navigation over it, to go anywhere; choosing where I am, ✕, Esc or a click outside closes it and nothing moves.~~ *(Retired 2026-12-05 — ‹ and its Go to overlay are gone: the rail goes anywhere, and a panel is chosen from it)*
 - AC-329g: each part of the breadcrumb opens a list — the main places, the projects, my projects (keeping the section) and the place's sections.
-- AC-329h: the foot of the rail is Manage (organisation admins), Notifications, Runs and my initials, opening Your settings, Organisation, Help and Sign out; pins are in the switchers (US-524). *(Changed 2026-12-05: the Pinned row and Collapse are gone)*
+- AC-329h: my initials are at the top of the right rail, with Manage (organisation admins) below them, opening Your settings, Your space, Organisation, the other theme, Help and Sign out; the left rail has no foot; pins are in the switchers (US-524). *(Changed 2026-12-05: the Pinned row and Collapse are gone)* *(Changed 2026-12-17: from the left rail's foot to the right rail)*
 
 ---
 
@@ -3439,11 +3439,11 @@ As a member, I want the left panel to become the place I am in — a project, my
 As a member, I want one conversation to stay open beside any page I go to, so that I can talk about the work while I look at it, and never lose my place in either.
 
 **Acceptance criteria:**
-- AC-330a: the conversation stays open wherever I go until I change or close it, and the address keeps it, so a reload and Back bring it back.
-- AC-330b: a conversation I open from a list, from Home or from a link opens beside where I am, saying where it lives; a link from outside HQ also shows its place.
+- AC-330a: the conversation stays open in Chat, the right panel, wherever I go until I change or close it, and the address keeps it while Chat shows, so a reload and Back bring it back; the panel opens only when I ask, and my browser remembers whether it was shown and which view.
+- AC-330b: a conversation I open from a list, from Home or from a link opens in Chat beside where I am, its header saying where it lives; a link from outside HQ also shows its place.
 - AC-330c: a reply keeps being written, and what I typed stays, while I move around; a link in the conversation opens beside it.
-- AC-330d: I can switch to a recent conversation of the place I am in, or go to them all.
-- AC-330e: I can put it over the page until I go somewhere, minimise it to its bar, and bring it back where I left it with one button or ⌘J. *(Changed 2026-11-11: one button minimises and reopens it; over the page is in the conversation's menu, US-458.)*
+- AC-330d: I can switch to another conversation from the Conversations list, which shows them all or one place's (US-553).
+- AC-330e: I can maximise it as the page until I go somewhere, hide it to the right rail, and bring it back where I left it from the rail or with ⌘J. *(Changed 2026-11-11: one button minimises and reopens it.)* *(Changed 2026-12-17: the right rail brings it back; ⤢ maximises, US-458)*
 - AC-330f: I can drag its width, and my browser remembers it.
 - AC-330g: deleting or archiving it closes it, and I stay where I was.
 
@@ -3454,10 +3454,10 @@ As a member, I want one conversation to stay open beside any page I go to, so th
 As a member, I want to start a new conversation from any page, in the place I am on or another I choose, so that I can ask at once and still go back to what I had open.
 
 **Acceptance criteria:**
-- AC-331a: a new conversation is a draft beside the page, in the place I am on, with the message box ready, so the usual case is to type and send.
+- AC-331a: a new conversation is a draft in the panel's New view, beside the page, in the place I am on, with the message box ready, so the usual case is to type and send.
 - AC-331b: I can choose another place I belong to from a list with search, and the chosen place says what a conversation there can do and which agent leads it.
-- AC-331c: Cancel or Esc puts back exactly the conversation I had open, and drops what I typed in the draft.
-- AC-331d: sending opens the new conversation beside the page, naming its place.
+- AC-331c: the draft waits, with what I typed, while I look at another view, and Esc never discards it; Discard puts back exactly the conversation I had open and drops what I typed.
+- AC-331d: sending makes it the conversation in Chat beside the page.
 
 ---
 
@@ -3466,7 +3466,7 @@ As a member, I want to start a new conversation from any page, in the place I am
 As a member, I want the conversation to fit the window I have, from a wide screen to a phone, so that I can keep talking whatever I use.
 
 **Acceptance criteria:**
-- AC-332a: on a wide window it sits beside the work; on a medium one it slides over the page, above a floating panel; on a phone it fills the screen and puts away to a pill at the bottom of every screen. *(Changed 2026-12-05: the navigation no longer shrinks to icons; the rail is always icons)*
+- AC-332a: on a wide window it sits beside the work; on a medium one it slides over the page, above a floating panel; on a phone it fills the screen and folds away, its icon in the top bar bringing it back, and ⋮ switching its views. *(Changed 2026-12-05: the navigation no longer shrinks to icons; the rail is always icons)*
 - AC-332b: changing the window's width never loses the conversation, its scroll, what I typed or a reply being written.
 
 ---
@@ -3627,7 +3627,7 @@ As an organisation admin, I want a separate area for what only I manage, reached
 
 **Acceptance criteria:**
 - AC-358a: only an organisation admin reaches it; a member who tries is told who to ask.
-- AC-358b: it has its own menu — Overview, People, Agents, Models and billing (AI, Billing profiles, Usage), Settings, and Where work runs — with a way back to the organisation, and no conversation docked beside it. *(Changed 2026-11-14: AI replaces Providers and Models)*
+- AC-358b: its menu — Overview, People, Agents, Models and billing (AI, Billing profiles, Usage), Settings, and Where work runs — is in the panel beside the left rail, inside the same shell, so the conversation is beside it as anywhere, and the lit Manage takes me back to where I was. *(Changed 2026-11-14: AI replaces Providers and Models)* *(Changed 2026-12-17: inside the shell, not a separate area with a way back to the organisation)*
 - AC-358c: the old addresses of what moved lead to where it went.
 - AC-358d: its Overview shows what needs me and the day's figures.
 - AC-358e: if I am not signed in, an address in it sends me to the sign-in page instead of leaving me waiting.
@@ -4547,8 +4547,8 @@ What every screen's states and messages promise, for hq and the Fleet Console al
 As a member, I want one button to put the chat away and bring it back, and the choice of beside or over the page in the conversation's own menu, so that the chat's controls stay few.
 
 **Acceptance criteria:**
-- AC-458a: one button at the top of the chat's bar minimises the chat and opens it again where I left it, beside or over the page, saying which it will do, and ⌘J does the same.
-- AC-458b: *Over the page* is the first entry of the conversation's ⋯ menu and reads *Back beside the page* while the chat is over it; while a file is open it is greyed and says why.
+- AC-458a: the lit view on the right rail hides the chat, saying which it will do, and the rail or ⌘J brings it back where I left it. *(Changed 2026-12-17: the right rail in place of one button in the bar)*
+- AC-458b: ⤢ in the conversation's bar maximises it as the page and reads *Back beside the page* while it is, and the conversation's ⋯ menu holds no placement. *(Changed 2026-12-17: ⤢ replaced the menu's *Over the page*)*
 
 ### US-459 — Control a call from the message box
 
@@ -5115,8 +5115,8 @@ Finding your way. The rail holds the places a person works in; one panel slot be
 As a member, I want a rail of the places I work in, named and lit, so that I know where I am and can go anywhere in one move.
 
 **Acceptance criteria:**
-- AC-521a: the rail lists Home, Chat, Spaces, Projects, Boards, Your tasks, Your artefacts, Workspaces, Routines, Workrooms and Agents, and at its foot Manage (organisation admins only), Notifications, Runs and me; every icon is named by its tooltip, and Spaces and Projects have clearly different icons.
-- AC-521b: the place whose panel is open, or whose page I am on, is the one lit; Your tasks carries how many of my tasks need me, and Manage and Notifications their counts as before; no other place carries a badge.
+- AC-521a: the left rail lists Home, Spaces, Roadmap, Projects, Boards, Your tasks, Your artefacts, Workspaces, Routines, Workrooms and Agents, with no foot, and Chat on a phone's drawer; the right rail holds me, Manage (organisation admins only), Chat, Conversations, New, Notifications and Runs; every icon is named by its tooltip, and Spaces and Projects have clearly different icons.
+- AC-521b: the place whose panel is open, or whose page I am on, is the one lit; no place on the left rail carries a badge; what needs me is counted by Runs and Notifications on the right rail.
 - AC-521c: Notifications keeps its own popover and does not use the panel slot.
 - AC-521d: a place's tooltip shows until its panel opens and is hidden while it is open; Home and Chat, which have no panel, show theirs at once.
 
@@ -5338,7 +5338,7 @@ As a member, I want a task that someone who cannot see the work reworded not to 
 As anyone who sees a task's project's tasks, I want comments by topic, so that one thing is said and settled in one place.
 
 **Acceptance criteria:**
-- AC-540a: a first comment and its replies make a topic, replies one level deep, one reply box at the end; open topics first, resolved ones folded to a line.
+- AC-540a: a first comment and its replies make a topic, replies one level deep, one Reply button at the end that opens the box; open topics first, resolved ones folded to a line; topics are told apart by a line, never a card (US-552).
 - AC-540b: anyone who may comment resolves and reopens a topic; a reply to a resolved topic reopens it.
 - AC-540c: @ offers the people added to the project and whoever already wrote on the task; naming someone notifies them once for each comment, with a link that opens the topic, and never an agent.
 - AC-540d: the author edits ("edited") and removes a comment; a project's admin removes anyone's; a first comment that has replies cannot be removed.
@@ -5455,3 +5455,30 @@ As a person with a connection, I want to read and change products, a project's p
 
 **Acceptance criteria:**
 - AC-551a: my connection lists the products with their parents, reads a product's page, makes and changes products with a parent, sets a project's products, names a task's products, lists the tasks for a product or one under it, reads the roadmap filtered and grouped by product, and deletes a product in use only when told to force it, each only where my role allows.
+
+---
+
+### US-552 — Read and write a task's words in place
+
+As anyone who works on a task, I want its title, description and comments to read as plain words and to be written in one good editor, so that the page is easy to read and long text is easy to write.
+
+**Acceptance criteria:**
+- AC-552a: the title is words to read and copy with Edit beside them; editing it is in place, in a box that wraps, with Cancel and Save below; Enter saves and Esc cancels; someone who may not plan reads it without Edit.
+- AC-552b: the description sits flush with the title and says when it was last edited or written and by whom, with Edit at its right; a milestone's does the same.
+- AC-552c: the description, a new topic, a reply and an edit open the same editor: Cancel and Save on top, a box half the window high for a description whose height I can drag and my device remembers, ⤢ to write over the whole content area, ⌘↵ to save, and Esc never throws my words away.
+- AC-552d: comments are plain words on a line down their topic, topics are told apart by a line, and I reply with a Reply button.
+
+---
+
+### US-553 — Find, read and tidy my conversations in one list beside my work
+
+As a member, I want one list of my conversations next to what I am doing, with its place, search, agents and archive, so that I can get back to any conversation and keep the list in order without leaving my page.
+
+**Acceptance criteria:**
+- AC-553a: the right rail has Chat, Conversations and New, with how many conversations have something unread; the panel opens only when I press one or ⌘J, and my browser remembers whether it was shown, which view and which conversation I last had open.
+- AC-553b: each view has one bar, and a conversation's ⋯ menu is grouped into what I can look at, what I can change and putting it away.
+- AC-553c: the list shows every conversation, newest first, or one place's by where it lives, the same as that project's Conversations; unread ones are in bold with their count; a place with none offers a new conversation there.
+- AC-553d: I search my conversations, from the place I chose or from all of them, and go back to the list as it was.
+- AC-553e: I choose several agents to see only the conversations they are in, with a line that says so and a way to show all; my browser remembers the choice; I mark everything shown as read in one press.
+- AC-553f: I view archived conversations and select several to mark read, archive or unarchive; an archive can be undone for a few seconds, and when some fail I am told how many and why, and can try those again.
+- AC-553g: the old Chat address opens this list, and no other list of conversations stays.

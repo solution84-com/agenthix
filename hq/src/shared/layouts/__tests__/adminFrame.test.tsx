@@ -25,7 +25,7 @@ const show = (at: string, framed: boolean) => render(
 )
 afterEach(cleanup)
 
-describe('Manage organisation in the shell @SC-1189', () => {
+describe('Manage organisation in the shell @SC-1189 @SC-2537', () => {
   it('keeps the main navigation and the dock, the page behind the role check', () => {
     show('/admin/people', true)
     expect(screen.getByTestId('main-nav')).toBeTruthy()

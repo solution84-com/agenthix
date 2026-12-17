@@ -73,7 +73,7 @@ beforeEach(() => {
 })
 afterEach(cleanup)
 
-describe('the panel opens only when asked, and is remembered (F3)', () => {
+describe('the panel opens only when asked, and is remembered (F3) @SC-2525', () => {
   it('a first load shows nothing: no conversation, no draft, the address alone', async () => {
     const { here } = renderDataRouter('/projects')
     expect(dock().dataset.position).toBe('collapsed')
@@ -126,7 +126,7 @@ describe('the panel opens only when asked, and is remembered (F3)', () => {
     expect(dock().dataset.position).toBe('docked')
   })
 
-  it('a deleted conversation leaves Chat for the list, and is not brought back', async () => {
+  it('a deleted conversation leaves Chat for the list, and is not brought back @SC-1030', async () => {
     const { here } = renderDataRouter('/projects?c=c1')
     fireEvent.click(screen.getByRole('button', { name: 'delete it' }))
     await waitFor(() => expect(here()).toBe('/projects'))

@@ -48,7 +48,7 @@ beforeEach(() => {
 })
 afterEach(cleanup)
 
-describe("a project's Conversations tab", () => {
+describe("a project's Conversations tab @SC-2535", () => {
   it('My conversations: those homed here, newest first; one only worked in here is not listed (g2-future z3)', () => {
     show()
     expect(screen.getByText(MINE_WORDS)).toBeTruthy()

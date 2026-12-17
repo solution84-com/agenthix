@@ -29,7 +29,7 @@ describe('the conversation menu', () => {
     expect(screen.getByRole('menuitem', { name: 'Runs' }).getAttribute('href')).toBe('/runs?conversation=c1')
   })
 
-  it('groups as g2-menus m1: what to look at, what to change, putting it away; each with an icon, counts at the right, Delete… red', () => {
+  it('groups as g2-menus m1: what to look at, what to change, putting it away; each with an icon, counts at the right, Delete… red @SC-2527', () => {
     render(<ConversationMenu busy={false} artefacts={{ count: 3, onOpen: vi.fn() }} photosAndFiles={{ count: 5, onOpen: vi.fn() }} onMembers={vi.fn()} membersCount={2} onRename={vi.fn()} onChangeHome={vi.fn()} onSummarise={vi.fn()} runsHref="/runs?conversation=c1" keep onToggleKeep={vi.fn()} onArchive={vi.fn()} onDelete={vi.fn()} />)
     fireEvent.click(screen.getByRole('button', { name: 'Conversation menu' }))
     const groups = Array.from(screen.getByRole('menu').querySelectorAll('[role="group"]')).map((g) =>

@@ -125,7 +125,7 @@ describe('the phone: the main drawer @SC-220', () => {
     expect(mockCloseDrawer).not.toHaveBeenCalled()
   })
 
-  it('lists the places as rows in three groups, the organisation with ✕ first, and Notifications, Runs and you in the foot', () => {
+  it('lists the places as rows in three groups, the organisation with ✕ first, and Notifications, Runs and you in the foot @SC-2369 @SC-2538', () => {
     mobile.value = true
     mockNavDrawer.open = true
     renderSidebar()
@@ -199,7 +199,7 @@ describe('the rail @SC-011 @SC-150 @SC-2435', () => {
     expect(screen.queryByRole('button', { name: /navigation$/ })).toBeNull()
   })
 
-  it('has no foot: Manage, Notifications, Runs and you are on the right rail (polish round 1, G3)', () => {
+  it('has no foot: Manage, Notifications, Runs and you are on the right rail (polish round 1, G3) @SC-2536', () => {
     me.role = 'ADMIN'
     renderSidebar()
     expect(screen.queryByTestId('sidebar-foot')).toBeNull()
@@ -273,7 +273,7 @@ describe('the rail @SC-011 @SC-150 @SC-2435', () => {
   })
 })
 
-describe('Manage organisation in the panel slot (polish round 2, R2.1)', () => {
+describe('Manage organisation in the panel slot (polish round 2, R2.1) @SC-2537', () => {
   it('docks its menu beside the left rail on its pages, whether panels are kept open or float, lighting no left place', () => {
     me.role = 'ADMIN'
     for (const docked of ['true', 'false']) {
@@ -297,7 +297,7 @@ describe('Manage organisation in the panel slot (polish round 2, R2.1)', () => {
     localStorage.clear()
   })
 
-  it('in the phone’s drawer, lists its sections after the places, the open one lit', () => {
+  it('in the phone’s drawer, lists its sections after the places, the open one lit @SC-2538', () => {
     me.role = 'ADMIN'
     mobile.value = true
     mockNavDrawer.open = true

@@ -5,7 +5,7 @@ import { milestoneDescriptionEdit } from '../useMilestoneDescriptionEdit'
 const row = (kind: string, name: string, at: string, fields?: string[]) =>
   ({ id: at, kind, by: 'person', name, task: null, tasks: 0, detail: fields ? { fields } : {}, createdAt: new Date(at) }) as never
 
-describe("a milestone's description header", () => {
+describe("a milestone's description header @SC-2522", () => {
   it('names the newest edit of the description', () => {
     expect(milestoneDescriptionEdit([row('EDITED', 'Ada', '2026-12-03', ['date']), row('EDITED', 'You', '2026-12-02', ['description']), row('CREATED', 'Bo', '2026-12-01')]))
       .toEqual({ at: new Date('2026-12-02'), by: 'You', how: 'edited' })

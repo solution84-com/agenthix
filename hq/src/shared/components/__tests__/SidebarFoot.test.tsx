@@ -130,7 +130,7 @@ describe('the foot: you @SC-1045', () => {
   })
 })
 
-describe('the theme in your menu', () => {
+describe('the theme in your menu @SC-1045', () => {
   it('switches to the other theme and says the next one', () => {
     renderFoot()
     fireEvent.click(trigger())
@@ -142,7 +142,7 @@ describe('the theme in your menu', () => {
   })
 })
 
-describe('the phone drawer’s foot (polish round 1, 3.4)', () => {
+describe('the phone drawer’s foot (polish round 1, 3.4) @SC-2538', () => {
   it('is you first, then Notifications and Runs as rows, not icons', () => {
     me.role = 'ADMIN'
     renderFoot()
@@ -154,7 +154,7 @@ describe('the phone drawer’s foot (polish round 1, 3.4)', () => {
   })
 })
 
-describe('you at the top of the right rail (polish round 1, f7)', () => {
+describe('you at the top of the right rail (polish round 1, f7) @SC-1045 @SC-2536', () => {
   it('is your initials alone, opening the same menu to the left, level with the button', () => {
     render(<MemoryRouter><YouMenu username="sam" rail /></MemoryRouter>)
     expect(screen.queryByText('sam')).toBeNull()

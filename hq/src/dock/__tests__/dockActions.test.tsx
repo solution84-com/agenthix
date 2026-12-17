@@ -177,7 +177,7 @@ describe('New on the right rail', () => {
     expect((screen.getByLabelText('Message') as HTMLTextAreaElement).value).toBe('half a thought')
   })
 
-  it('takes a task’s project as the place, and your space anywhere outside a project @SC-1035 @SC-1031', () => {
+  it('takes a task’s project as the place, and your space anywhere outside a project @SC-1035', () => {
     renderDataRouter('/tasks/AGX-41?c=c1')
     pressRail('New conversation')
     expect(box().dataset).toMatchObject({ home: 'PROJECT', project: 'p1' })
@@ -196,7 +196,7 @@ describe('New on the right rail', () => {
     expect(screen.getByText('Project page')).toBeTruthy()
   })
 
-  it('from the panel hidden, New opens it on the draft; Discard with nothing open hides it again', async () => {
+  it('from the panel hidden, New opens it on the draft; Discard with nothing open hides it again @SC-1035', async () => {
     renderDataRouter('/tasks')
     expect(dock().dataset.position).toBe('collapsed')
     pressRail('New conversation')
@@ -205,7 +205,7 @@ describe('New on the right rail', () => {
     await waitFor(() => expect(dock().dataset.position).toBe('collapsed'))
   })
 
-  it('the rail is you, then Chat, Conversations and New, then the glances; one view lit at a time @SC-1028', () => {
+  it('the rail is you, then Chat, Conversations and New, then the glances; one view lit at a time @SC-2536 @SC-2525', () => {
     renderDataRouter('/tasks?c=c1')
     const bar = screen.getByRole('navigation', { name: 'You and your conversations' })
     expect(within(bar).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Chat', 'Conversations', 'New conversation'])
@@ -277,7 +277,7 @@ describe('shown, hidden and maximised', () => {
     expect(h.threadMounts).toBe(1)
   })
 
-  it('⤢ in Conversations makes the list the page, with its own address; Back puts it beside the page', async () => {
+  it('⤢ in Conversations makes the list the page, with its own address; Back puts it beside the page @SC-1032', async () => {
     const { router, here } = renderDataRouter('/projects')
     pressRail('Conversations')
     fireEvent.click(within(screen.getByTestId('dock-conversations')).getByRole('button', { name: 'Maximise' }))
@@ -288,7 +288,7 @@ describe('shown, hidden and maximised', () => {
     expect(dock().dataset.view).toBe('list')
   })
 
-  it('a row picked in the maximised list opens Chat maximised; Back returns to the list, ⤡ puts it beside the page', async () => {
+  it('a row picked in the maximised list opens Chat maximised; Back returns to the list, ⤡ puts it beside the page @SC-1032', async () => {
     setInbox([row('c1'), row('c2')])
     const { router, here } = renderDataRouter('/projects')
     pressRail('Conversations')
@@ -309,7 +309,7 @@ describe('shown, hidden and maximised', () => {
     expect(screen.getByTestId('shell-screen').className.split(' ')).not.toContain('hidden')
   })
 
-  it('the lit rail item while maximised hides the panel and gives the page back', async () => {
+  it('the lit rail item while maximised hides the panel and gives the page back @SC-1032', async () => {
     const { here } = renderDataRouter('/projects?c=c1')
     state('Over the page')
     await waitFor(() => expect(here()).toBe('/projects?c=c1&full=chat'))

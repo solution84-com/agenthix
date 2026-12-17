@@ -176,11 +176,9 @@ in a full-screen view of its own, the same view an artefact opens in (`hq/src/st
 - **ViewerFile** opens the target through `OpenedFile` (a task's attachment through hq's own relay, as `source`), inside
   `FileView`. Its words are pure functions of the target (`viewerFileParts.ts`, `fileWords.ts`): the folder line, Copy
   link, Show in Files and what a path that names nothing says.
-- **The dock under it.** `useFileBeside` (`hq/src/dock/useOpenConversation.ts`) drops a chat that was over the page
-  to its docked place when a file opens, and puts back the position it had when the file closes. At a medium width
-  (768–1,279 px) the docked chat sits beside the file instead of sliding over the page (`dockClasses`, `slidesOver` in
-  `dockLayout.ts`); the bar's open and minimise button and ⌘J work as always and hold from file to file, and Over the page, in the conversation's ⋯ menu, is greyed
-  while a file is open. At 1,280 px and wider nothing changes.
+- **The conversations panel under it.** The viewer is a layer over the whole window, so the panel and both rails are
+  beneath it and stay as they were. Opening or closing a file is not a move of the page, so the panel keeps its place:
+  `canvasKeyOf` in `hq/src/dock/useOpenConversation.ts` leaves the viewer's `?open=` out of the address it compares.
 
 The Files tool and a workspace's files do not use the viewer: they are the file's home for browsing. `FolderBrowser`
 folds the tree away when a file opens, shows "‹ <folder>" back and ▤ to bring the tree back beside the file.

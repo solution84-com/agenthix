@@ -55,7 +55,7 @@ beforeEach(() => {
 afterEach(cleanup)
 
 describe('the topics @SC-1935', () => {
-  it('are open ones first, the latest activity on top, then those resolved, each a line with who and how many replies', () => {
+  it('are open ones first, the latest activity on top, then those resolved, each a line with who and how many replies @SC-2524', () => {
     h.comments = [c('a', 1, 'Which supplier?\n\nTwo will do.', { resolvedAt: new Date() }), re('a1', 2, 'The second.', 'a'), c('b', 3, 'Keep it short.'), c('d', 4, 'When?'), c('m', 5, '__MANIFEST_APPROVAL__:{"runId":"r"}')]
     draw()
     expect(topics().map(t => t.textContent)).toEqual([expect.stringContaining('When?'), expect.stringContaining('Keep it short.'), expect.stringContaining('Which supplier?· Mia · 1 reply · Resolved')])
