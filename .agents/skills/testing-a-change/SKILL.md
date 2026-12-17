@@ -84,7 +84,7 @@ node scripts/regression/run.mjs --full             # the full regression
 - **Every failed test is rerun alone once** and reported as *fails alone* or *passes alone*: a test that passes alone
   failed under load, and is reported, not hidden. A browser test whose file runs in order (`mode: 'serial'`) cannot run
   alone, so its whole file runs again and the verdict is that test's own: *passes*, *fails* or *did not run with its
-  file* (skipped behind an earlier failure). A rerun has no retry; a test passing only on one is *flaky*. The cross-app suite's files build on each other, so it runs once more
+  file* (skipped behind an earlier failure). A rerun runs once, with no retry. The cross-app suite's files build on each other, so it runs once more
   whole instead. A step that ends with no test report (a crash) runs once more whole, alone, at the end of the run.
 - **Two modes.** `--mode close-out` is for a unit's close-out, with nothing else heavy on the machine. It claims the
   machine's one heavy lock (a folder, `HEAVY_LOCK`, else `/tmp/machine-heavy.lock`, holding `pid`, `repo`, `what` and
