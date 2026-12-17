@@ -8,7 +8,7 @@
 # platform of the machine that builds ($BUILDPLATFORM), where a CLI exists for
 # both amd64 and arm64: nothing in it is emulated, whichever image is built.
 # Its output is plain JavaScript, and every later stage is built for the
-# image's own platform. Node 24.22.3 on Alpine 3.23, for those, is the base
+# image's own platform. Node 24.23.0 on Alpine 3.23, for those, is the base
 # Wasp's own generated Dockerfile uses.
 
 # The robots bundle (ADR-0187), a release asset of this repository rather than committed: downloaded from the pin in
@@ -16,14 +16,14 @@
 # own stage on the building machine's platform, as its output is the same pictures for every image. While the
 # repository is private the download needs a GitHub token, passed as the build secret `github_token`
 # (`--secret id=github_token,env=GH_TOKEN`); it is read only by this step and kept in no layer.
-FROM --platform=$BUILDPLATFORM node:24.22.3-alpine3.23@sha256:3946fb783fdce8a2812136ea694bc95c698c4f4096f3fd18568dc27a8ac389dc AS robots
+FROM --platform=$BUILDPLATFORM node:24.23.0-alpine3.23@sha256:5628fc5dfc8988bba1d56977ef27a39c4d42e3f33f6cf59c207e19e1379c8b35 AS robots
 WORKDIR /build
 COPY hq/package.json hq/
 COPY hq/src/pictures/robotsBundle.ts hq/src/pictures/
 COPY scripts/robots scripts/robots
 RUN --mount=type=secret,id=github_token,env=GH_TOKEN node scripts/robots/fetch.mjs --out /robots
 
-FROM --platform=$BUILDPLATFORM node:24.22.3-bookworm-slim@sha256:dc26ae92c9fb15cf6b1d63e20f0944b2efe0f115b20e00be48fb23fceb061c54 AS wasp
+FROM --platform=$BUILDPLATFORM node:24.23.0-bookworm-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f AS wasp
 # No install or usage telemetry from the Wasp CLI, here or in web-build.
 ENV WASP_TELEMETRY_DISABLE=1
 WORKDIR /repo
@@ -112,7 +112,7 @@ ENTRYPOINT ["/usr/local/bin/hq-web-entrypoint"]
 # it itself (src/memory/embedding/). Its own stage: it is rebuilt only when the
 # model's manifest changes. hq's package.json makes Node read the two
 # TypeScript modules the script imports as ES modules.
-FROM node:24.22.3-alpine3.23@sha256:3946fb783fdce8a2812136ea694bc95c698c4f4096f3fd18568dc27a8ac389dc AS embedding-model
+FROM node:24.23.0-alpine3.23@sha256:5628fc5dfc8988bba1d56977ef27a39c4d42e3f33f6cf59c207e19e1379c8b35 AS embedding-model
 WORKDIR /build/hq
 COPY hq/package.json ./
 COPY hq/scripts/models scripts/models
@@ -122,7 +122,7 @@ RUN node scripts/models/fetch-embedding-model.mjs /hq-models
 # The same steps as Wasp's own generated Dockerfile, with the repository's
 # packages at /core and /ui — where the app's `file:../core` and `file:../ui`
 # resolve from /app — rather than copied in and patched.
-FROM node:24.22.3-alpine3.23@sha256:3946fb783fdce8a2812136ea694bc95c698c4f4096f3fd18568dc27a8ac389dc AS server-build
+FROM node:24.23.0-alpine3.23@sha256:5628fc5dfc8988bba1d56977ef27a39c4d42e3f33f6cf59c207e19e1379c8b35 AS server-build
 # The generated package.json still lists the Wasp CLI, so this install runs its postinstall too.
 ENV WASP_TELEMETRY_DISABLE=1
 # Alpine 3.21 and later no longer bring openssl with Node; Prisma's engine
@@ -181,7 +181,7 @@ RUN mkdir -p /ui/node_modules/@types \
 RUN cd .wasp/out/server && npx prisma generate --schema='../db/schema.prisma'
 RUN cd .wasp/out/server && NODE_OPTIONS=--max-old-space-size=6144 npm run bundle
 
-FROM node:24.22.3-alpine3.23@sha256:3946fb783fdce8a2812136ea694bc95c698c4f4096f3fd18568dc27a8ac389dc AS server
+FROM node:24.23.0-alpine3.23@sha256:5628fc5dfc8988bba1d56977ef27a39c4d42e3f33f6cf59c207e19e1379c8b35 AS server
 # fontconfig and a sans font: sharp draws the Initials avatar's letters as SVG text, and Alpine brings no font.
 RUN apk --no-cache -U upgrade && apk add --no-cache openssl python3 ripgrep fontconfig font-dejavu
 ENV NODE_ENV=production
