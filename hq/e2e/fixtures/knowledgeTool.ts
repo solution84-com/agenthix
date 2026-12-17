@@ -49,12 +49,12 @@ export async function fillAndSave(page: Page, fields: Partial<PageFields>, save 
 }
 
 /**
- * Waits until the conversation dock has filled itself, with the person's last conversation or a new one. It fills
- * after reading which, and opening it narrows the tool: a press made before it can land beside its button.
+ * Waits until the conversation dock is drawn, with its right rail. It never fills itself any more (polish round 1, F3),
+ * so it shows what this browser left, which for a fresh test browser is the rail alone: nothing narrows the tool later.
  */
 export async function dockSettled(page: Page): Promise<void> {
   const dock = page.getByRole('complementary', { name: 'Conversation' })
-  await expect(dock.getByTestId('dock-draft').or(dock.getByTestId('conversation-header')).first()).toBeVisible({ timeout: 15_000 })
+  await expect(dock.getByRole('navigation', { name: 'You and your conversations' })).toBeVisible({ timeout: 15_000 })
 }
 
 /** New page from the section shown (or the top), filled and saved; ends on the page read. */

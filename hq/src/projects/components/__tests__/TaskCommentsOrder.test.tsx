@@ -44,7 +44,7 @@ const re = (id: string, minute: number, content: string, parentId: string, over:
 const mine = { userId: 'u-sam', userName: 'You' }
 const draw = (over: Partial<Parameters<typeof TaskCommentsTab>[0]> = {}) => render(<TaskCommentsTab task={task()} rights={role('MEMBER')} {...over} />)
 const topics = () => screen.getAllByTestId('comment-thread')
-const openReply = (t: HTMLElement) => { fireEvent.click(within(t).getByRole('button', { name: 'Reply, or @ someone' })); return within(t).getByRole('textbox', { name: 'Reply, or @ someone' }) as HTMLTextAreaElement }
+const openReply = (t: HTMLElement) => { fireEvent.click(within(t).getByRole('button', { name: 'Reply' })); return within(t).getByRole('textbox', { name: 'Reply, or @ someone' }) as HTMLTextAreaElement }
 const type = (box: HTMLTextAreaElement, value: string) => { fireEvent.change(box, { target: { value } }); box.setSelectionRange(value.length, value.length); fireEvent.select(box) }
 
 beforeEach(() => {

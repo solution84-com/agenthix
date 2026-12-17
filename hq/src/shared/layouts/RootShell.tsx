@@ -9,7 +9,7 @@ import { BRANDING } from '@agenthix/core'
 import { ReadNudgesHeld, ToastHost } from '@agenthix/ui/attention'
 import { NO_FRAME_LINE, type FrameLineState } from './useFrameLine'
 import { ShellNotices } from './ShellNotices'
-import { DockContext, dockShown } from '../../dock/DockContext'
+import { DockContext } from '../../dock/DockContext'
 import { screenCovered } from '../../dock/dockLayout'
 import { Dock } from '../../dock/Dock'
 import { DockGuard } from '../../dock/DockGuard'
@@ -18,6 +18,7 @@ import { useAuth } from 'wasp/client/auth'
 import { ViewerContext } from '../viewer'
 import type { PlaceNav } from './placeNavTypes'
 import { AddressSpaceNav } from './AddressSpaceNav'
+import { useRememberOutsideManage } from '../../admin/manageReturn'
 import { PlaceDrillMobileHeader } from '../../places/components/PlaceDrillMobileHeader'
 import { ALL_SPACES_HREF, YOUR_SPACE_HREF, spaceAddressOf } from '../components/sidebar/spaceNav'
 import { rememberLastSpace } from '../components/sidebar/spaceChoices'
@@ -45,6 +46,7 @@ export function RootShell({ children, dataRouter = false }: {
   const [barSlot, setBarSlot] = useState<HTMLElement | null>(null)
   const [headerSlot, setHeaderSlot] = useState<HTMLElement | null>(null)
   const dock = useOpenConversation()
+  useRememberOutsideManage()
   const { data: me } = useAuth()
   const [frame, setFrame] = useState<FrameLineState>(NO_FRAME_LINE)
 
@@ -93,7 +95,7 @@ export function RootShell({ children, dataRouter = false }: {
             frameLine={frame.words}
             frameLineLink={frame.link ?? null}
             dock={<Dock framed={active !== null} />}
-            screenHidden={dockShown(dock) && screenCovered(dock.width, dock.position)}
+            screenHidden={screenCovered(dock.width, dock.position)}
             breadcrumbs={breadcrumbs}
             placeNav={placeNav}
             ownBar={active?.ownBar ?? false}

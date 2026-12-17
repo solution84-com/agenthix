@@ -56,14 +56,14 @@ test.describe('the workspace view', () => {
     await answerBranchOperations(page)
     await page.goto(`/workspaces/${WORKSPACE}/view`)
     await expect(page.getByTestId('workspace-view')).toBeVisible()
-    // The rail stays, with its foot: who is signed in, Manage, Runs, Notifications. The view adds no foot of its own.
-    const foot = page.getByTestId('sidebar-foot')
+    // Both rails stay; the right one holds who is signed in, Manage, Runs, Notifications. The view adds no foot of its own.
+    const foot = page.getByRole('navigation', { name: 'You and your conversations' })
     await expect(foot.getByRole('button', { name: /, account menu$/ })).toBeVisible()
     await expect(foot.getByRole('link', { name: 'Manage' })).toBeVisible()
     await expect(page.getByTestId('view-foot')).toHaveCount(0)
     await expect(page.getByTestId('screen-bar')).toHaveCount(0)
     await expect(page.getByTestId('place-menu')).toHaveCount(0)
-    await foot.getByRole('button', { name: 'Runs' }).click()
+    await foot.getByRole('button', { name: /^Runs/ }).click()
     await expect(page.getByRole('dialog', { name: 'Runs' })).toBeVisible()
     await expect(page.getByRole('button', { name: /^Workspace: / })).toBeVisible()
     // The app's chat panel stays beside the view; the view draws no conversation of its own.

@@ -21,6 +21,8 @@ import { useRunPeople } from '../components/useRunPeople'
 import { CommentDraftsKept } from '../components/comments/CommentDraftsKept'
 import { useTaskSteer } from '../components/TaskSteer'
 import { TaskDescriptionField } from '../components/TaskTextFields'
+import { useDescriptionEdit, writtenBy } from '../components/useDescriptionEdit'
+import { useAuth } from 'wasp/client/auth'
 import { TaskTitleRow } from '../components/TaskTitleRow'
 import { TaskGone } from '../components/TaskDeleteDialog'
 import { MilestoneOrGone } from '../components/MilestoneOrGone'
@@ -89,6 +91,8 @@ function ShownTask({ taskKey, focusWaiting, backLabel, onBack, onGone, onOpenSes
   const planRead = useBackgroundRead(planQuery, { what: 'Its subtasks' })
   const rights = useTaskRights(byKey?.projectId)
   const attention = useAttention()
+  const described = useDescriptionEdit(byKey?.id)
+  const { data: user } = useAuth()
   const help = useTaskHelp(seesWork ? byKey?.id ?? '' : '', taskKey, attention.show)
   // Talk is at the top of its Details, so the place's screen bar leaves its own out.
   usePlaceOwnTalk(!!task)
@@ -106,7 +110,7 @@ function ShownTask({ taskKey, focusWaiting, backLabel, onBack, onGone, onOpenSes
   const tabsRef = useRef<HTMLDivElement>(null)
   const now = new Date()
 
-  const readAgain = () => { void refetchByKey(); void detail.refetchTask(); void planQuery.refetch() }
+  const readAgain = () => { void refetchByKey(); void detail.refetchTask(); void planQuery.refetch(); described.readAgain() }
   useLivePlan([byKey?.projectId, ...(plan?.subtasks ?? []).map(t => t.project.id)], readAgain)
 
   const liveCount = detail.liveComments.length
@@ -167,7 +171,13 @@ function ShownTask({ taskKey, focusWaiting, backLabel, onBack, onGone, onOpenSes
             <TaskMarks type={task.type} taskKey={taskKey} atRisk={plan?.atRisk} />
           </>
         )}
-        description={<TaskDescriptionField value={task.description ?? ''} readOnly={!!rights.whyNotPlan} embed={embed} onSave={detail.handleSaveDescription} help={help} />}
+        description={(
+          <TaskDescriptionField
+            value={task.description ?? ''} readOnly={!!rights.whyNotPlan} embed={embed} help={help} reminder={`${task.title} · ${taskKey}`}
+            edited={described.edited ?? writtenBy(byKey?.createdAt, shown?.createdBy, user?.id)}
+            onSave={v => detail.handleSaveDescription(v).then(described.readAgain)}
+          />
+        )}
         now={
           <>
             {/* A message half written outlasts the run, and the right to see it. */}

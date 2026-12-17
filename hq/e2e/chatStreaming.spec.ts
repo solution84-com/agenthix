@@ -18,15 +18,14 @@ test.describe('chat streaming', () => {
     page.on('websocket', (ws) => ws.on('framereceived', ({ payload }) => {
       if (typeof payload === 'string' && payload.includes('"conversation:delta"')) deltas += 1
     }))
-    await page.goto('/chat')
+    await page.goto('/space')
 
     // A new conversation, so the reply comes from the model the run talks on: the one the dock last held may name a
     // model of an earlier run that is gone, and the thread holds nothing an earlier run left.
     const thread = page.getByRole('complementary', { name: 'Conversation' })
     await page.waitForLoadState('networkidle')
-    // The chat's bar starts minimised. With nothing open, the panel fills itself with a new conversation; over an
-    // open one, Talk opens a new one as a dialog.
-    await page.getByTestId('chat-list-header').getByRole('button', { name: 'New conversation' }).click()
+    // New on the right rail opens the panel on a new conversation in your space.
+    await page.getByRole('navigation', { name: 'You and your conversations' }).getByRole('button', { name: /^New conversation/ }).click()
     const draft = thread.getByTestId('dock-draft')
     const input = draft.getByRole('textbox', { name: 'Ask any agent…' })
     await expect(input).toBeVisible()
@@ -34,9 +33,9 @@ test.describe('chat streaming', () => {
     await expect(draft.getByRole('button', { name: 'Send' })).toBeEnabled()
     await input.press('Enter')
 
-    // The conversation is in the address (/chat?c=<id>), the reply is the stand-in's own words, and it ends when the
+    // The conversation is in the address (?c=<id>), the reply is the stand-in's own words, and it ends when the
     // finished reply shows its actions (Copy, Usage, Details).
-    await expect(page).toHaveURL(/\/chat\?c=/, { timeout: 15_000 })
+    await expect(page).toHaveURL(/[?&]c=/, { timeout: 15_000 })
     await expect(thread.getByText(REPLY).first()).toBeVisible({ timeout: 30_000 })
     await expect(thread.getByRole('button', { name: 'Copy', exact: true })).toHaveCount(1, { timeout: 10_000 })
     expect(deltas).toBeGreaterThanOrEqual(2)

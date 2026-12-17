@@ -68,6 +68,10 @@ conversation.
 
 Since the file previews unit (November 2026), while a file is open in the file viewer at a medium width (768 to 1,279 px) the conversation stays docked beside the file instead of over the page, and can be minimised; Over the page is greyed until the file closes. The decision is unchanged.
 
+*(Annotated 2026-12-17.)* adr-0238 refines the addresses: `?c=` names the conversation only while Chat is shown in the
+panel, the panel opens only when the person asks, and maximising is `?full=` on the page. The admin area, which drew a
+frame of its own, now renders inside the shell like every page. The decision is unchanged.
+
 ## References
 
 adr-0096 (a conversation belongs to a place), adr-0121 (a conversation's record is in hq), adr-0127 (a

@@ -14,8 +14,8 @@ comes with a built-in agent, **Kernel**, which knows how Agenthix works and can 
 
 **Home** is the first thing you see after signing in. It shows how your HQ is doing: what needs you, what's running,
 what's coming up today and the projects you pinned. It has no message box of its own, because you write in the
-conversation beside the page. While that conversation is folded away to its bar, a box floats at the foot of Home so
-you can start one straight away:
+conversation beside the page. While the conversation panel is hidden, a box floats at the foot of Home so you can start
+one straight away:
 
 1. Choose an agent in the box — **Kernel**, to begin with.
 2. Type your message where it says **Ask any agent…**, then press Enter or select **Send**. The conversation opens beside
@@ -72,8 +72,10 @@ its reply, marked as waiting, with **Send now**, which stops the reply to answer
   next piece of work, not to work already running.
 - **Before the first message,** the box also lets you choose the agent. After it, a conversation keeps its agent; to
   talk to another, start a new conversation.
-- **The menu** (⋯) at the top holds **Over the page**, **Artefacts · n**, **Photos and files · n**, **Members**, **Rename**,
-  **Change home**, **Summarise now**, **Show its runs**, **Keep it**, **Archive** and **Delete…**, each with an icon.
+- **⤢** at the top, beside the menu, makes the conversation the page: see [Maximise](#maximise).
+- **The menu** (⋯) at the top holds, in three groups: **Artefacts**, **Photos and files**, **Runs** and **Members**,
+  each with its count at the right where it has one; then **Rename**, **Change home**, **Summarise now** and **Keep it**
+  (✓ while on); then **Archive** and **Delete…**, in red. **Runs** opens the Runs screen on this conversation.
   **Artefacts** lists what the agent has made to show you (see [Artefacts](../projects/files-and-previews.md#artefacts)) and
   **Photos and files** what people added (see [Files in conversations](../projects/files-in-conversations.md)). **Members**
   shows who is in the conversation, and **Change home** moves it: see
@@ -82,85 +84,112 @@ its reply, marked as waiting, with **Send now**, which stops the reply to answer
   and **Change home** are for the person who started the conversation, and any other admin it has. A long conversation is summarised for you as it grows: see
   [Long conversations](#long-conversations).
 
-**Chat** is the list for working through your conversations, newest first: those in **Your space** and in your
-projects. Search the titles and latest messages, filter by **Needs you**, **Unread**, project, agent or **Archived**, or
-select **Select to mark read or archive several at once** and tick the ones you want. Your search and filters are in the
-address. Select a conversation to open it beside the page; the list never opens, folds or moves the conversation beside
-the page. While that conversation is folded away, a box floats at the foot of Chat, as on Home. A conversation nobody
-has written in for 90 days is archived, not deleted, unless you keep it out of archiving.
+There is one list of your conversations: **Conversations** on the right rail (see below). On a computer, the old
+address `/chat` opens it maximised; on a phone, **Chat** in the menu opens it. A conversation nobody has written in for
+90 days is archived, not deleted, unless you keep it out of archiving.
 
 ## The conversation beside your work
 
-One conversation is open at a time, and it stays open wherever you go: another project, **Tasks**, **Settings**,
-**Home**. Only you close or change it; moving to another page never does. The page and the conversation are both in the
-address (the conversation as `?c=` followed by its number), so a reload, a link you share with yourself or Back brings
-back both.
+Your conversations live at the right of the screen, beside the page, reached from **the right rail** (see [Find your way
+around HQ](find-your-way.md#the-right-rail-you-and-what-comes-to-you)). Three items on it share one panel, one at a time:
 
-There is always a conversation beside the page. When none is open, such as when you have just signed in, HQ opens the
-one you last wrote in, on this or any other device; if you have not written in one yet, it opens a new conversation in
-**Your space**, ready for your first message. On a medium or narrow window it opens folded away, so the page shows first.
+- **Chat**: the conversation you were last in, whatever opened it: a row in a list, **Talk** on a page, a link.
+- **Conversations**: the list of every conversation you can open (below). Its badge counts the conversations with
+  something unread.
+- **New conversation**: a new conversation to write (see [Start a new conversation](#start-a-new-conversation)). A dot
+  shows on it while a draft waits.
+
+Each keeps its own state while another shows: the list its place, search and scroll; Chat its conversation, with your
+unsent text and a reply still arriving; New its draft. Select the lit item to hide the panel, which leaves the rail
+with its counts; ⌘J (Ctrl+J on Windows and Linux) hides it too, and brings back the last one. Nothing is lost while it is
+hidden.
+
+The panel opens only when you ask, and HQ remembers on that browser whether it was shown, which item and which
+conversation, so a reload or your next visit finds it as you left it. It never opens a conversation or a draft by
+itself: with nothing open, **Chat** says so and offers **Conversations** and **New conversation**. On a medium window,
+where the panel covers the page, it starts hidden.
+
+One conversation is open in Chat at a time, and it stays open wherever you go: another project, **Tasks**,
+**Settings**, **Home**. Only you close or change it; moving to another page never does. While Chat shows, the page and
+the conversation are both in the address (the conversation as `?c=` followed by its number), so a reload, a link you
+share with yourself or Back brings back both; a link that names a conversation opens it in Chat.
 
 ![A conversation docked on the right while the Tasks page is open](https://github.com/solution84-com/agenthix/releases/download/v0.1.0/docked-conversation.png)
 
 A reply keeps arriving, and a voice call keeps going, while you move between pages. The line under the
 conversation's title says its **home**, where it lives: **Your space** or a project (see [Conversations with other
-people](../projects/shared-conversations.md#the-home)).
+people](../projects/shared-conversations.md#the-home)). A conversation you open is marked read, so its count and the
+badge clear. Deleting or archiving it leaves Chat and shows the list.
 
-To give the conversation the page's width, read in a centred column with the rail still there, open the **⋯** menu
-at the top of the conversation and choose **Over the page**; there the same entry reads **Back beside the page**.
-Moving to another page puts it back beside the page, so it never hides where you went. On a phone the conversation is
-already the whole screen, so the entry is not shown.
+### Conversations
 
-On the conversation's right is the chat's bar. From the top:
+Every conversation you can open, newest first by the time each row shows, under headings for **Today**,
+**Yesterday** and then the date. Each row has two lines: the title and the time, then the last message. The agent's
+face carries a small tile for the place it lives in (point at it for the name), and a small dot while the agent is
+working. A conversation with something you have not read has its title in bold and, at the right, the number of
+replies you have not read; being unread never moves it in the list. What needs your okay is in **Notifications**. The
+conversation open in Chat has a bar at its left. Select a row to open it in Chat.
 
-- **The chat button**: one button that folds the conversation away, leaving only the bar, and opens it again where you
-  left it, beside the page or over it. It is highlighted while the conversation is open, and its name says what it will
-  do (**Minimise the chat** or **Open the chat**). ⌘J (Ctrl+J on Windows and Linux) does the same. Nothing is lost while
-  it is minimised: the reply keeps arriving, and your unsent text is kept.
-- **New conversation** (＋): see [Start a new conversation](#start-a-new-conversation).
-- **Conversations**: every conversation you can open, newest first by the time each row shows, under headings for
-  **Today**, **Yesterday** and then the date, over the whole app. Its badge counts everything waiting for you, and is
-  amber when something needs your okay. Each row has two lines: the title and the time, then the last message. The
-  agent's face carries a small tile for the project it is in (point at it for the name; your space has its own), and a
-  small dot while the agent is working. At the right of a row, a number counts the replies you have not read (the
-  title is then in bold and the time in the accent colour), and **!** means a request waits for your okay. The
-  conversation open in the panel has a bar at its left. Search at the top, or choose **All**, **Unread** or, only while
-  something needs you, **Needs you**; the filters stay as you left them. **Open in Chat** shows the same list on the
-  Chat page. Select a conversation to open it; select outside the list, or press Esc, to close it with nothing changed.
-  On the Chat page, **Filter** holds the project, the agent and **Archived** and shows how many are set, and the
-  checklist icon selects several rows to mark read or archive at once.
-- **Pinned**: **Your space**, then the projects you have pinned, each showing what is going on in it: **!** when a
-  conversation there needs you, the number of unread conversations, a small dot while an agent is working. Point at
-  one to read it in words. The button whose list is open has a shaded background. Select one to see its conversations,
-  most recent first, with **Open project** and **New conversation here**.
+At the top, the place selector shows **All conversations**, or one place: select it to find a project, or choose
+**All conversations**, **Your space**, the projects you pinned and opened last (the same as the left panel's **Pinned**
+and **Recent**), or **All projects…** for the rest. One place lists the conversations whose home is there, the same
+list as that place's own **Conversations**. A place with none says so and offers **New conversation here**.
 
-A conversation you open is marked read, so its count and the badge clear.
+Its bar is the panel's only one: the place selector, then the search icon, **⤢** and **⋯**. The search icon opens the
+search in the bar, ready to type. It looks through titles, agents, places and the latest line, in the place and among
+the agents you chose, with **Search all conversations instead** to widen it. **←** or Esc goes back to the list as it
+was.
 
-To make the conversation wider or narrower, drag the thin handle on its left edge; double-click the handle to return to
-the usual width. With the handle selected, the left and right arrow keys change the width in steps. HQ remembers the
-width on that browser. It is never narrower than the usual width, and never wider than half the window.
+**⋯** holds, as the conversation's menu does, what you can look at, then what you can change:
+
+- **Agents**, with who is chosen at the right (**All**, or their names): tick one or more agents and the list shows the
+  conversations any of them is in. The agents in the place you chose come first, with how many conversations each is
+  in, then the rest; **Find an agent** appears when there are many, and **All agents** clears the choice. Your choice
+  is remembered on that browser, like the place. While agents are chosen, a quiet line under the bar says so (**With
+  Juniper and Scout · Show all**) and **⋯** carries a dot.
+- **Archived conversations**, with how many: the ones put away, in the place and among the agents you chose, newest
+  first, in a view of their own with **← Archived** in the bar; **←** or Esc goes back to the list as it was. Opening
+  one reads it as usual.
+- **Select conversations**: each row gets a tick box, and tapping a row ticks it. The bar shows how many are ticked,
+  **Mark read**, **Archive** and **Cancel** (or Esc). Archived ones leave the list at once, with **2 archived · Undo**
+  under the bar for a few seconds. In Archived, **Select conversations** offers **Unarchive** instead. If some cannot be
+  changed, one line says how many and why; the others are done, and the ones that failed stay ticked to try again.
+- **Mark all as read**, with how many are unread: marks read every unread conversation the list shows.
+
+All of it works in the panel and maximised alike.
+
+### Maximise
+
+**⤢** in a conversation's header, or in the list's, makes it the page: it takes the place of the page beside the left
+rail, read in a centred column, with a path at the top (**Chat / its title**, or **Conversations**) and an address of
+its own. Back, or **⤡**, puts it back beside the page you came from. Picking a conversation in the maximised list
+opens it maximised, and Back returns to the list. Going to another page puts it back beside that page. On a phone the
+panel is already the whole screen, so there is no **⤢**.
+
+To make the panel wider or narrower, drag the thin handle on its left edge; double-click the handle to return to the
+usual width. With the handle selected, the left and right arrow keys change the width in steps. HQ remembers the width
+on that browser. It is never narrower than the usual width, and never wider than half the window.
 
 ### On a smaller window
 
-- **Wide windows** (1280 px and more) show the conversation beside the page.
-- **Medium windows** (768 to 1279 px) slide the conversation over the page, and from 1024 px the rail stays and a panel
-  floats beside it when you point at a place; below that the menu is behind the **☰** button.
-  When you go to another page, the conversation is minimised to its bar, so you see where you went; select the chat
-  button at the top of the bar to bring it back. A file opens full screen, and **Chat** in its bar brings the conversation beside it.
-- **Narrow windows** (under 768 px, a phone) show the chat as one icon in the bar at the top, beside notifications,
-  with the badge for everything waiting. Select it to show the conversation full screen; **⌄** at its top folds it
-  away again. **⋮** at its top right opens the chat's menu from the bottom of the screen: **Conversations**, **New
-  conversation** and your pinned places, each with its badge. Each choice opens in place of the menu, and **‹** goes
-  back to it.
+- **Wide windows** (1280 px and more) show the panel beside the page.
+- **Medium windows** (768 to 1279 px) slide the panel over the page, and from 1024 px the rail stays and a panel
+  floats beside it when you point at a place; below that the menu is behind the **☰** button. When you go to another
+  page, the panel is hidden, so you see where you went; select an item on the right rail to bring it back. A file
+  opens full screen, and **Chat** in its bar brings the conversation beside it.
+- **Narrow windows** (under 768 px, a phone) have no right rail. The chat is one icon in the bar at the top, with the
+  count of conversations with something unread. Select it to show the panel full screen; **⌄** at its top folds it
+  away again. **⋮** at its top right opens the chat's menu from the bottom of the screen: **Chat**, **Conversations**
+  and **New conversation**.
 
 Resizing the window never loses the conversation, its place in the thread or what you have typed.
 
 ## Start a new conversation
 
-Select **＋** in the chat's bar, or **Talk about** a project (or **Talk in your space**) in the bar at the top of a
-page. A new conversation fills the conversation's place, headed **New conversation**, with **Cancel** at its right.
-**Cancel** (or Esc) puts back the conversation you were in, as you left it. On a phone, over an open conversation, it
-opens as a sheet of its own.
+Select **New conversation** on the right rail, or **Talk about** a project (or **Talk in your space**) in the bar at the
+top of a page. The panel shows the draft, headed **New conversation**, with **Discard** at its right. There is one
+draft at a time: switch to Chat or Conversations and it waits, with a dot on **New conversation**, as you left it.
+**Talk** on another page starts a fresh one in its place.
 
 ![A new conversation in the dock, with the places to choose from and the project already chosen](https://github.com/solution84-com/agenthix/releases/download/v0.1.0/new-conversation-draft.png)
 
@@ -174,9 +203,9 @@ names the projects each agent works in. See [Conversations with other people](..
 Anything inside a project, such as a task, a board or a file, counts as that project: a conversation there is about the
 whole project.
 
-Selecting outside it, **✕**, or Esc puts back exactly what was open before and throws away any text you had not sent.
-If nothing was open, **Cancel** minimises the draft to the chat's bar, keeping what you typed. Sending turns the draft
-into the conversation, and the place becomes the label at its top.
+**Discard** ends the draft and throws away what you had not sent: the panel shows the conversation in Chat, or hides
+when none is open. Esc never discards it. Sending turns the draft into the conversation in Chat, and the place becomes
+the label at its top.
 
 To talk instead of typing, select the voice button at the right of the empty box: the conversation starts in the
 chosen place with the chosen agent, opens, and voice starts at once, so what you say is its first message. The button

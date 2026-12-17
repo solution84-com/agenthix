@@ -1,33 +1,34 @@
-import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { UNSAFE_DataRouterContext, useLocation, useNavigate } from 'react-router'
-import { useAuth } from 'wasp/client/auth'
-import { useQuery, getLastWrittenConversation } from 'wasp/client/operations'
-import { useDockWidth } from './useDockWidth'
-import type { DockDraft, DockPosition, DockValue, OpenConversation, TaskTarget } from './DockContext'
-import { SPACE_REF, type PlaceRef } from './startPlace'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router'
+import { useDockWidth, type DockWidth } from './useDockWidth'
+import type { DockDraft, DockPosition, DockValue, DockView, OpenConversation, TaskTarget } from './DockContext'
+import { canvasPlaceOf, type PlaceRef } from './startPlace'
 import { withViewer } from '../storage/pages/viewer/viewerAddress'
 import {
-  conversationParamOf, conversationsSectionOf, threadAddressOf, withConversation, type AddressParts,
+  CONVERSATION_PARAM, FULL_PARAM, conversationParamOf, conversationsSectionOf, fullParamOf, threadAddressOf, withConversation, withFull, type AddressParts,
 } from './dockAddress'
+import { readDockMemory, rememberDock } from './dockMemory'
+import { PANEL_PARAM, RUN_PARAM } from '../shared/context/useShellPanels'
+
+/** The glances' own parameters (`useShellPanels`): opening one is not a move of the canvas. */
+const GLANCE_PARAMS = [PANEL_PARAM, RUN_PARAM]
 
 /**
- * The open conversation, held by the shell (spec §1, §3). Links across hq drop the query, so the shell keeps the
- * conversation as its own state and writes `?c=` back onto every location, replacing it so Back is unaffected; an
- * address that names one (`?c=`, read on load and on Back) opens it.
+ * The right panel's state, held by the shell (spec §1, §3; polish round 1, G2 and G4): which of its three views is
+ * shown (Chat, the Conversations list, New), whether it is shown at all, the open conversation and the draft.
  *
- * A conversation's own address (`/chat/t/<id>`) is read here too and replaced by the `?c=` form at once: on a
- * fresh load the canvas shows the conversation's place on its Conversations section; reached from inside hq the
- * canvas goes back to where the person was. (Under a data router, `DockGuard` stops it before the canvas leaves
- * at all.) This holds at every width (spec §12): the dock is the one place a conversation is shown.
+ * - **Opens only when asked, and is remembered** (F3). On load it shows what the person left on this device (on a wide
+ *   window; narrower, where it covers the page, it starts hidden); an address that names a conversation opens it in
+ *   Chat. It never fills itself: with nothing open, Chat says so.
+ * - **The address.** While Chat is shown, the open conversation is `?c=<id>` on whatever page is open; links across hq
+ *   drop the query, so it is written back on every location, replacing it so Back is unaffected. Hidden, or another
+ *   view shown, the address carries none. A conversation's own address (`/chat/t/<id>`) opens it in Chat and is
+ *   replaced at once by the page the person was on (under a data router, `DockGuard` stops it before the canvas leaves).
+ * - **Maximised** (`expanded`) is `?full=chat|list`, pushed, so Back restores it beside the page; ⤡ takes it off.
+ * - **The draft** is the New view's: one at a time, kept while another view shows, ended by sending or Discard.
  *
- * A new conversation being written (＋, *Talk about*) is the shell's state only, with no `?c=` until it is started.
- * What was open — the conversation and the dock's position — is remembered under it, the conversation still
- * mounted, so Cancel puts it back exactly; opening any conversation (sending, a list, Back) forgets it.
- * On any move of the canvas the dock gives way (spec §11, the board's narrower windows): expanded drops back to
- * docked; on a medium or narrow window, where the open dock covers the canvas, it is minimised to its bar, or on a phone folded away.
- *
- * The dock is never empty (spec §2): with nothing open, it opens the conversation the person last wrote in, or, if
- * there is none, a new one in their space. On a medium or narrow window it does so put away, so the page shows first.
+ * On a move of the canvas the panel gives way (spec §11): maximised drops back beside the page; on a medium or narrow
+ * window, where the open panel covers the canvas, it is hidden. Giving way is not remembered.
  */
 export function useOpenConversation(): DockValue {
   const location = useLocation()
@@ -35,126 +36,179 @@ export function useOpenConversation(): DockValue {
   const width = useDockWidth()
   const widthRef = useRef(width)
   widthRef.current = width
-  const [open, setOpen] = useState<OpenConversation | null>(() => {
-    const id = conversationParamOf(location.search)
-    return id ? { conversationId: id, basePath: null } : null
-  })
-  // Read by the location effect, which can run before a state update from the same event has rendered.
+  const [initial] = useState(() => startingState(location, width))
+  const [open, setOpen] = useState<OpenConversation | null>(initial.open)
   const openRef = useRef(open)
+  const [view, setView] = useState<DockView>(initial.view)
+  const viewRef = useRef(view)
+  viewRef.current = view
+  const [position, setPosition] = useState<DockPosition>(initial.position)
+  const positionRef = useRef(position)
+  positionRef.current = position
   const [draft, setDraft] = useState<Draft | null>(null)
   const draftRef = useRef(draft)
   draftRef.current = draft
-  const [behind, setBehind] = useState<Behind | null>(null)
-  const behindRef = useRef(behind)
-  behindRef.current = behind
-  const [position, setPosition] = useState<DockPosition>('docked')
-  const positionRef = useRef(position)
-  positionRef.current = position
   const canvas = useRef<AddressParts | null>(null)
   const locationRef = useRef(location)
-  // Deleted or archived from the dock: never filled in again before the list of them is fresh.
-  const passedOver = useRef(new Set<string>())
   locationRef.current = location
+  // An address this hook has just asked the router for: until it lands, the address on screen is the one before it.
+  const pending = useRef<string | null>(null)
+  const chatShown = position !== 'collapsed' && view === 'chat'
+  const chatShownRef = useRef(chatShown)
+  chatShownRef.current = chatShown
 
-  const set = useCallback((next: OpenConversation | null) => {
+
+  const setOpenNow = useCallback((next: OpenConversation | null) => {
     openRef.current = next
     setOpen(next)
-    if (next) { setDraft(null); setBehind(null) }
+    rememberDock({ conversationId: next?.conversationId ?? null })
   }, [])
+  const reveal = useCallback(() => setPosition((p) => (p === 'collapsed' ? 'docked' : p)), [])
+  // Read by the location effect in the same pass, before the state has rendered.
+  // An address or a link that names a conversation is asking for it: remembered as the person's own choice.
+  const showChatNow = useCallback(() => {
+    rememberDock({ shown: true, view: 'chat' })
+    setView('chat')
+    viewRef.current = 'chat'
+    chatShownRef.current = true
+    reveal()
+  }, [reveal])
 
+  // The address read into the state: on load, on Back, and on every move of the canvas.
   useLayoutEffect(() => {
     const here: AddressParts = { pathname: location.pathname, search: location.search, hash: location.hash }
+    pending.current = null
     const thread = threadAddressOf(location.pathname)
     if (thread) {
-      set({ conversationId: thread.conversationId, basePath: thread.basePath })
+      setOpenNow({ conversationId: thread.conversationId, basePath: thread.basePath })
+      showChatNow()
       navigate(withConversation(canvas.current ?? conversationsSectionOf(thread.basePath), thread.conversationId), { replace: true })
       return
+    }
+    const full = fullParamOf(location.search)
+    if (full && (full === 'list' || conversationParamOf(location.search))) {
+      setView(full)
+      viewRef.current = full
+      chatShownRef.current = full === 'chat'
+      setPosition('expanded')
+    } else if (positionRef.current === 'expanded') {
+      setPosition('docked')
     }
     const named = conversationParamOf(location.search)
     if (named) {
       if (named !== openRef.current?.conversationId) {
-        set({ conversationId: named, basePath: null })
-        setPosition((p) => (p === 'collapsed' ? 'docked' : p))
+        setOpenNow({ conversationId: named, basePath: null })
+        showChatNow()
       }
       canvas.current = here
       return
     }
     const current = openRef.current
-    if (current) {
+    if (current && chatShownRef.current) {
       navigate(withConversation(here, current.conversationId), { replace: true, state: location.state })
       return
     }
     canvas.current = here
-  }, [location, navigate, set])
+  }, [location, navigate, setOpenNow, showChatNow])
 
-  // The canvas's own address, without the open conversation: a change of it is going somewhere. A conversation's
-  // own address is not: it is replaced at once by the page the person was on.
-  // Opening or closing the file viewer over the canvas is not going somewhere either: the chat stays beside the file.
-  const canvasKey = threadAddressOf(location.pathname)
-    ? null
-    : withConversation({ pathname: location.pathname, search: withViewer(location.search, null), hash: location.hash }, null)
-  const lastCanvasKey = useRef(canvasKey)
-  useEffect(() => {
-    const before = lastCanvasKey.current
-    if (canvasKey === null || before === canvasKey) return
-    lastCanvasKey.current = canvasKey
-    if (before === null) return
-    if (widthRef.current === 'wide') setPosition((p) => (p === 'expanded' ? 'docked' : p))
-    else if (openRef.current || draftRef.current) setPosition('collapsed')
-  }, [canvasKey])
+  // The state written into the address: `?c=` while Chat is shown, none otherwise.
+  useLayoutEffect(() => {
+    const at = location
+    if (threadAddressOf(at.pathname) || pending.current) return
+    const named = conversationParamOf(at.search)
+    // The refs, not this render's values: the address read just above, in the same pass, may have changed them.
+    const current = openRef.current
+    const want = chatShownRef.current && current ? current.conversationId : null
+    if (named === want) return
+    const search = searchWith(at, CONVERSATION_PARAM, want)
+    // Chat maximised with no conversation left in sight is not maximised any more.
+    const full = !want && fullParamOf(at.search) === 'chat' ? searchWith({ ...at, search }, FULL_PARAM, null) : search
+    navigate(`${at.pathname}${full}${at.hash ?? ''}`, { replace: true, state: at.state })
+    // Also after every move: the panel may have given way to the page since the address was written.
+  }, [open, chatShown, navigate, location])
 
+  useGiveWay(location, widthRef, setPosition)
+
+  const remember = useCallback((shown: boolean, next: DockView) => rememberDock({ shown, view: next }), [])
 
   const openConversation = useCallback<DockValue['openConversation']>((conversationId, basePath, how) => {
-    set({ conversationId, basePath })
-    setPosition((p) => (p === 'collapsed' ? 'docked' : p))
+    setOpenNow({ conversationId, basePath })
+    showChatNow()
     const at = locationRef.current
-    navigate(withConversation(at, conversationId), { replace: how?.replace ?? false, state: at.state })
-  }, [navigate, set])
+    const search = searchWith(at, CONVERSATION_PARAM, conversationId)
+    // Picked from the maximised list: Chat takes the page in its place.
+    const next = fullParamOf(at.search) ? searchWith({ ...at, search }, FULL_PARAM, 'chat') : search
+    pending.current = `${at.pathname}${next}`
+    navigate(`${at.pathname}${next}${at.hash ?? ''}`, { replace: how?.replace ?? false, state: at.state })
+  }, [navigate, setOpenNow, showChatNow])
 
-  const startDraft = useCallback((place: PlaceRef, agentId: string | null, task: TaskTarget | null, filled: boolean) => {
+  const startNew = useCallback<DockValue['startNew']>((place, agentId, task) => {
+    setDraft((was) => ({ place, agentId: agentId ?? null, task: task ?? null, asked: (was?.asked ?? 0) + 1 }))
+    setView('new')
+    reveal()
+    remember(true, 'new')
+  }, [reveal, remember])
+
+  const hide = useCallback(() => {
+    if (positionRef.current === 'expanded') dropFull(locationRef.current, navigate)
+    setPosition('collapsed')
+    remember(false, viewRef.current)
+  }, [navigate, remember])
+
+  const show = useCallback<DockValue['show']>((next) => {
+    if (next === 'new' && !draftRef.current) {
+      setDraft({ place: canvasPlaceOf(locationRef.current.pathname), agentId: null, task: null, asked: 1 })
+    }
+    setView(next)
+    reveal()
+    remember(true, next)
+  }, [reveal, remember])
+
+  const toggleView = useCallback<DockValue['toggleView']>((next) => {
+    if (positionRef.current !== 'collapsed' && viewRef.current === next) hide()
+    else show(next)
+  }, [hide, show])
+
+  const toggle = useCallback(() => {
+    if (positionRef.current !== 'collapsed') hide()
+    else show(viewRef.current === 'new' && !draftRef.current ? 'chat' : viewRef.current)
+  }, [hide, show])
+
+  const maximise = useCallback(() => {
     const at = locationRef.current
-    if (!draftRef.current) setBehind({ open: openRef.current, position: positionRef.current })
-    set(null)
-    setDraft((was) => ({ place, agentId, task, asked: (was?.asked ?? 0) + 1, filled }))
-    // The draft fills the panel (mock-up 06), which opens for it; Cancel puts back the position it had.
-    setPosition((p) => (p === 'collapsed' ? 'docked' : p))
-    if (conversationParamOf(at.search)) navigate(withConversation(at, null), { state: at.state })
-  }, [navigate, set])
-  const startNew = useCallback<DockValue['startNew']>((place, agentId, task) => startDraft(place, agentId ?? null, task ?? null, false), [startDraft])
-  const fillNew = useCallback((place: PlaceRef) => startDraft(place, null, null, true), [startDraft])
+    const shownView = viewRef.current === 'list' ? 'list' : 'chat'
+    setPosition('expanded')
+    pending.current = withFull(at, shownView)
+    navigate(withFull(at, shownView), { state: at.state })
+  }, [navigate])
 
-  const cancelDraft = useCallback(() => {
-    const before = behindRef.current
-    // With nothing to go back to, the draft is put away instead: the dock is never empty.
-    if (!before?.open) { setPosition('collapsed'); return }
+  const restore = useCallback(() => {
+    dropFull(locationRef.current, navigate)
+    setPosition('docked')
+  }, [navigate])
+
+  const discard = useCallback(() => {
     setDraft(null)
-    setBehind(null)
-    set(before.open)
-    setPosition(before.position)
-    const at = locationRef.current
-    navigate(withConversation(at, before.open.conversationId), { replace: true, state: at.state })
-  }, [navigate, set])
+    if (openRef.current) { setView('chat'); remember(positionRef.current !== 'collapsed', 'chat') } else hide()
+  }, [hide, remember])
+
+  // The conversation's own address follows at once and opens it in Chat; switching here would put the old one back first.
+  const started = useCallback(() => setDraft(null), [])
+
+  // Not remembered for the next load; the thread says why it cannot be read for as long as it stays open.
+  const forget = useCallback(() => rememberDock({ conversationId: null }), [])
 
   const close = useCallback(() => {
-    if (openRef.current) passedOver.current.add(openRef.current.conversationId)
-    set(null)
-    setDraft(null)
-    setBehind(null)
-    setPosition('docked')
-    const at = locationRef.current
-    navigate(withConversation(at, null), { replace: true, state: at.state })
-  }, [navigate, set])
+    setOpenNow(null)
+    setView('list')
+    rememberDock({ conversationId: null, view: 'list' })
+  }, [setOpenNow])
 
-  useFill({ open, draft, location, widthRef, passedOver, openConversation, fillNew, setPosition })
-
-  const dockDraft = useMemo<DockDraft | null>(
-    () => (draft ? { ...draft, behind: behind?.open ?? null, cancel: cancelDraft } : null),
-    [draft, behind, cancelDraft],
-  )
+  const dockDraft = useMemo<DockDraft | null>(() => (draft ? { ...draft, discard, started } : null), [draft, discard, started])
 
   return useMemo(
-    () => ({ open, draft: dockDraft, width, openConversation, startNew, close, position, setPosition }),
-    [open, dockDraft, width, openConversation, startNew, close, position],
+    () => ({ open, draft: dockDraft, width, view, openConversation, startNew, close, forget, position, setPosition, show, toggleView, toggle, maximise, restore }),
+    [open, dockDraft, width, view, openConversation, startNew, close, forget, position, show, toggleView, toggle, maximise, restore],
   )
 }
 
@@ -165,47 +219,66 @@ interface Draft {
   task: TaskTarget | null
   /** Counts each ask, so asking again while the draft shows can bring the caret back to its box. */
   asked: number
-  /** Put there by the fill, not by a press. */
-  filled: boolean
 }
 
-/** What was open when a new conversation was started, put back by Cancel. */
-interface Behind {
-  open: OpenConversation | null
-  position: DockPosition
+/** On load: what the address names, else what this device remembers (shown only on a wide window). */
+function startingState(at: AddressParts, width: DockWidth): { open: OpenConversation | null; view: DockView; position: DockPosition } {
+  const named = threadAddressOf(at.pathname)?.conversationId ?? conversationParamOf(at.search)
+  const full = fullParamOf(at.search)
+  if (named) {
+    rememberDock({ shown: true, view: 'chat', conversationId: named })
+    return { open: { conversationId: named, basePath: null }, view: 'chat', position: full === 'chat' ? 'expanded' : 'docked' }
+  }
+  const memory = readDockMemory()
+  const open = memory.conversationId ? { conversationId: memory.conversationId, basePath: null } : null
+  if (full === 'list') return { open, view: 'list', position: 'expanded' }
+  // A draft is not kept across a reload, so New comes back as Chat.
+  const view = memory.view === 'new' ? 'chat' : memory.view
+  return { open, view, position: memory.shown && width === 'wide' ? 'docked' : 'collapsed' }
 }
 
-/** With nothing open and no address naming one, fills the dock (spec §2) once it is known what with. */
-function useFill({ open, draft, location, widthRef, passedOver, openConversation, fillNew, setPosition }: {
-  open: OpenConversation | null
-  draft: Draft | null
-  location: AddressParts
-  widthRef: { current: DockValue['width'] }
-  passedOver: { current: Set<string> }
-  openConversation: DockValue['openConversation']
-  fillNew: (place: PlaceRef) => void
-  setPosition: (position: DockPosition) => void
-}) {
-  const { data: user } = useAuth()
-  const { data: last } = useQuery(getLastWrittenConversation, undefined, { enabled: !!user })
-  const named = threadAddressOf(location.pathname) !== null || conversationParamOf(location.search) !== null
-  const empty = !open && !draft && !named && last !== undefined
-  // Read from the router itself, not a render: a navigation started since the last render must count too.
-  const router = useContext(UNSAFE_DataRouterContext)?.router
-  const [landed, setLanded] = useState(0)
+/**
+ * Takes the maximised view off the address, replacing it: ⤡ is never a step back through history, which may hold
+ * several maximised addresses (the list, then a conversation picked in it). The browser's Back restores it too.
+ */
+function dropFull(at: AddressParts & { state?: unknown }, navigate: ReturnType<typeof useNavigate>) {
+  if (!fullParamOf(at.search)) return
+  navigate(withFull(at, null), { replace: true, state: at.state })
+}
+
+/**
+ * A move of the canvas (its own address, without the panel's `?c=` and `?full=`, nor the file viewer over it): the panel
+ * gives way. Wide, maximised drops back beside the page; narrower, where the open panel covers the page, it is hidden.
+ */
+function useGiveWay(location: AddressParts, widthRef: { current: DockWidth }, setPosition: (update: (p: DockPosition) => DockPosition) => void) {
+  const canvasKey = threadAddressOf(location.pathname) ? null : canvasKeyOf(location)
+  const lastCanvasKey = useRef(canvasKey)
   useEffect(() => {
-    if (!empty) return
-    // A page the person is on their way to would be replaced by filling now: the fill waits until it has landed
-    // and been rendered, since the dock's moves start from the rendered address.
-    if (router) {
-      const at = router.state.location
-      if (router.state.navigation.state !== 'idle') {
-        return router.subscribe((state) => { if (state.navigation.state === 'idle') setLanded((n) => n + 1) })
-      }
-      if (at.pathname !== location.pathname || at.search !== location.search) return
-    }
-    if (last && !passedOver.current.has(last.conversationId)) openConversation(last.conversationId, null, { replace: true })
-    else fillNew(SPACE_REF)
-    if (widthRef.current !== 'wide') setPosition('collapsed')
-  }, [empty, last, passedOver, widthRef, openConversation, fillNew, setPosition, router, landed, location.pathname, location.search])
+    const before = lastCanvasKey.current
+    if (canvasKey === null || before === canvasKey) return
+    lastCanvasKey.current = canvasKey
+    // Arriving maximised (`/chat` opens the list so) is not leaving it.
+    if (before === null || fullParamOf(location.search)) return
+    if (widthRef.current === 'wide') setPosition((p) => (p === 'expanded' ? 'docked' : p))
+    else setPosition(() => 'collapsed')
+  }, [canvasKey, widthRef, setPosition, location.search])
+}
+
+/**
+ * The canvas's own address: without the panel's `?c=` and `?full=`, the file viewer over it, nor a glance floating
+ * from the right rail (Notifications, Runs), which narrows nothing.
+ */
+function canvasKeyOf(at: AddressParts): string {
+  const params = new URLSearchParams(withViewer(at.search, null))
+  for (const name of [CONVERSATION_PARAM, FULL_PARAM, ...GLANCE_PARAMS]) params.delete(name)
+  return `${at.pathname}?${params.toString()}${at.hash ?? ''}`
+}
+
+/** The address's query with one parameter set, or taken off when `value` is null. */
+function searchWith(at: AddressParts, name: string, value: string | null): string {
+  const params = new URLSearchParams(at.search)
+  if (value) params.set(name, value)
+  else params.delete(name)
+  const query = params.toString()
+  return query ? `?${query}` : ''
 }

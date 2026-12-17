@@ -32,7 +32,7 @@ import { TrayComments } from '../../comments/components/TrayComments'
  * the start of the message picks one of its skills, sent beside the first message. It is the one box a conversation
  * is started from: the dock's, Home's, a place's Conversations and an agent's page (`onlyAgentIds`, that agent alone).
  */
-export function NewConversationBox({ home, projectId, basePath, placeholder, noAgentsNotice, autoFocus = false, askedFor = true, agentId: given, onlyAgentIds, onAgentChange, initialText, agentInWith = false, people = [], peopleOnly = false }: {
+export function NewConversationBox({ home, projectId, basePath, placeholder, noAgentsNotice, autoFocus = false, askedFor = true, onStarted, agentId: given, onlyAgentIds, onAgentChange, initialText, agentInWith = false, people = [], peopleOnly = false }: {
   home: 'PERSON' | 'PROJECT'
   projectId?: string
   /** The place whose list the new conversation opens under: `/chat` or `/projects/KEY`. */
@@ -45,6 +45,8 @@ export function NewConversationBox({ home, projectId, basePath, placeholder, noA
    * it takes the caret only from nothing, never from what the person has moved to meanwhile.
    */
   askedFor?: boolean
+  /** Told once the conversation is created, before its address is opened: the dock's draft ends. */
+  onStarted?: () => void
   /** The agent to start with, when it is one of the choices here; the person can still pick another. */
   agentId?: string
   /** Only these of the agents that may be talked to here are offered: an agent's page offers that agent alone. */
@@ -180,6 +182,7 @@ export function NewConversationBox({ home, projectId, basePath, placeholder, noA
       commentTray?.clear()
       setText(''); skills.reset(); setSending(false)
       navigate(threadPath(basePath, result.conversationId))
+      onStarted?.()
     } catch (err) {
       setError(actionErrorText(err, 'Could not start the conversation'))
       setSending(false)
@@ -201,6 +204,7 @@ export function NewConversationBox({ home, projectId, basePath, placeholder, noA
       voiceCall.start(result.conversationId, { handle: current.handle, name: current.name, avatarUrl: current.avatarUrl }, path)
       setSending(false)
       navigate(path)
+      onStarted?.()
     } catch (err) {
       setError(actionErrorText(err, 'Could not start the conversation'))
       setSending(false)

@@ -6,7 +6,7 @@ import { APP_ADDRESS, PLACES, RUNNING, conversationShown, openLivePreview } from
 // the middle, the strip on the left and Writer's conversation on the right. Drawn from livePreviewSample.ts.
 test('live-preview', async ({ page }) => {
   await capture(page, {
-    path: '/chat',
+    path: '/',
     before: (p) => openLivePreview(p, { places: PLACES, view: RUNNING }),
     ready: async (p) => {
       await expect(p.getByTestId('live-preview-bar')).toContainText('Running')

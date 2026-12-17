@@ -53,6 +53,7 @@ function renderApp(at = '/projects/AGX?tool=boards') {
               />
             } />
             <Route path="/chat" element={<PlaceScreen place={testPlace()} breadcrumbs={[]} mobileHeader={null} conversations={null} isPlace={false} />} />
+            <Route path="/" element={<PlaceScreen place={testPlace()} breadcrumbs={[]} mobileHeader={null} conversations={null} isPlace={false} />} />
           </Route>
         </Routes>
       </NavDrawerProvider>
@@ -130,14 +131,15 @@ describe('a place, through the root shell', () => {
     expect(screen.queryByText('own header')).toBeNull()
   })
 
-  it('leaving the place from the rail for Chat empties the slot and lights Chat; the rail does not move (P1, L4) @SC-1021', () => {
+  it('leaving the place from the rail for Home empties the slot and lights Home; the rail does not move (P1, L4) @SC-1021', () => {
     renderApp()
     const rail = mainNav()
-    fireEvent.click(within(rail).getByRole('link', { name: 'Chat' }))
-    expect(where()).toBe('/chat')
+    expect(within(rail).queryByRole('link', { name: 'Chat' })).toBeNull()
+    fireEvent.click(within(rail).getByRole('link', { name: 'Home' }))
+    expect(where()).toBe('/')
     expect(mainNav()).toBe(rail)
     expect(screen.queryByTestId('place-menu')).toBeNull()
-    expect(within(rail).getByRole('link', { name: 'Chat' }).getAttribute('aria-current')).toBe('page')
+    expect(within(rail).getByRole('link', { name: 'Home' }).getAttribute('aria-current')).toBe('page')
     expect(within(rail).getByRole('link', { name: 'Projects' }).getAttribute('aria-current')).toBeNull()
   })
 })

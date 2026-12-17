@@ -30,7 +30,7 @@ import { DockContext, type DockValue } from '../../../dock/DockContext'
 import type { DockWidth } from '../../../dock/useDockWidth'
 
 const dock = (width: DockWidth): DockValue => ({
-  open: null, draft: null, width, openConversation: () => {}, startNew: () => {}, close: () => {},
+  view: 'chat', show: () => {}, toggleView: () => {}, toggle: () => {}, maximise: () => {}, restore: () => {}, forget: () => {}, open: null, draft: null, width, openConversation: () => {}, startNew: () => {}, close: () => {},
   position: 'docked', setPosition: () => {},
 })
 

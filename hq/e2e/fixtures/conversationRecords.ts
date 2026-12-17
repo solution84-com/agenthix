@@ -143,7 +143,7 @@ export async function seedArtefact(conversationId: string, seed: ArtefactSeed): 
 }
 
 /** The address of an artefact's own view over `page`, as the viewer writes it (`viewerAddress.ts`, `?open=`). */
-export function artefactAddress(artefactId: string, page = '/chat'): string {
+export function artefactAddress(artefactId: string, page = '/'): string {
   const target = JSON.stringify({ kind: 'artefact', id: artefactId, from: { kind: 'page' } })
   return `${page}?open=${Buffer.from(target, 'utf8').toString('base64url')}`
 }

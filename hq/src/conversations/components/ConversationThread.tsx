@@ -180,6 +180,7 @@ export function ConversationThread({ conversationId, listPath, agentsById, onSee
       artefacts={artefacts.item}
       photosAndFiles={photos.item}
       onMembers={membership.members}
+      membersCount={membership.header ? membership.header.others.length + 1 : undefined}
       onChangeHome={membership.changeHome}
       canDelete={membership.isAdmin ?? (myId !== null && view.openedById === myId)}
       onDelete={() => setDeleting(true)}

@@ -17,8 +17,8 @@ describe('the addresses the dock reads and writes @SC-1026 @SC-1027', () => {
     expect(withConversation({ pathname: '/tasks', search: '?c=c1' }, null)).toBe('/tasks')
   })
 
-  it('shows a place’s Conversations section: the Chat page for your space, the section for a project', () => {
-    expect(conversationsSectionOf('/chat')).toEqual({ pathname: '/chat', search: '' })
+  it('shows a place’s Conversations section: Home for your space (the Chat page is the one list now), the section for a project', () => {
+    expect(conversationsSectionOf('/chat')).toEqual({ pathname: '/', search: '' })
     expect(conversationsSectionOf('/projects/AGX')).toEqual({ pathname: '/projects/AGX', search: '?tool=conversations' })
   })
 })

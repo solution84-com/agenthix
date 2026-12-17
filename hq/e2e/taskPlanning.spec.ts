@@ -134,7 +134,7 @@ test('a topic is answered with someone named, arrives live, and is resolved @SC-
 
   const topic = admin.getByTestId('comment-thread').filter({ hasText: 'Which colour for the wall?' })
   await expect(topic).toBeVisible()
-  await topic.getByRole('button', { name: 'Reply, or @ someone' }).click()
+  await topic.getByRole('button', { name: 'Reply', exact: true }).click()
   await admin.keyboard.type('Green, @')
   await admin.getByRole('listbox', { name: 'People' }).getByRole('option').first().click()
   await topic.getByRole('button', { name: 'Reply', exact: true }).click()
@@ -155,7 +155,7 @@ test('what a Planner is writing stays, with why, when they are made a Viewer und
   const [admin, planner] = [await as(browser, ADMIN), await as(browser, MEMBER)]
   const made = await call<{ id: string; number: number }>(admin, 'create-task', { projectId: ids[SHARED.key], title: 'Fit the shelves' })
   await open(planner, `${SHARED.key}-${made.number}`)
-  await planner.getByRole('button', { name: 'Description. Edit' }).click()
+  await planner.getByRole('button', { name: 'Edit the description' }).click()
   const box = planner.getByRole('textbox', { name: 'Description' })
   await box.fill('Oak, two metres.')
   await giveRole('VIEWER')
@@ -183,7 +183,7 @@ test('a reply being written stays when its topic is resolved, and when it is rem
   await open(planner, `${SHARED.key}-1`)
   const topic = planner.getByTestId('comment-thread').first()
   await expect(topic).toContainText('Who has the keys?')
-  await topic.getByRole('button', { name: 'Reply, or @ someone' }).click()
+  await topic.getByRole('button', { name: 'Reply', exact: true }).click()
   const box = topic.getByRole('textbox', { name: 'Reply, or @ someone' })
   await box.pressSequentially('I have')
   await call(admin, 'resolve-task-topic', { commentId })

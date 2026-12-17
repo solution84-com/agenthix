@@ -6,7 +6,7 @@ import { PLACES, conversationShown, openLivePreview } from './livePreviewSample'
 // full that site is, the Site choice and Start live preview. Drawn from livePreviewSample.ts.
 test('live-preview-start', async ({ page }) => {
   await capture(page, {
-    path: '/chat',
+    path: '/',
     before: (p) => openLivePreview(p, { places: PLACES }),
     ready: async (p) => {
       await expect(p.getByTestId('live-preview-start')).toContainText('Runs on office-server · 2 of 6 open.')

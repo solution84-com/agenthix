@@ -1,12 +1,11 @@
 // @vitest-environment jsdom
-/** The admin area is a second frame: its menu for the navigation, no docked conversation, the dock kept mounted. */
+/** Manage organisation is inside the shell (polish round 2, R2.1): the main navigation, the dock and the glances stay; its page is behind the role check. */
 import React from 'react'
 import { describe, it, expect, afterEach, vi } from 'vitest'
 import { render, screen, cleanup } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 
 vi.mock('../../components/AppSidebar', () => ({ AppSidebar: () => <nav data-testid="main-nav" /> }))
-vi.mock('../../../admin/components/AdminSidebar', () => ({ AdminSidebar: () => <nav data-testid="admin-menu" /> }))
 vi.mock('../../../admin/components/AdminGate', () => ({ AdminGate: ({ children }: { children: React.ReactNode }) => <div data-testid="gate">{children}</div> }))
 vi.mock('../MobileHeader', () => ({ MobileHeader: () => null }))
 vi.mock('../ScreenBar', async (importOriginal) => ({ ...(await importOriginal<object>()), ScreenBar: () => null }))
@@ -26,26 +25,23 @@ const show = (at: string, framed: boolean) => render(
 )
 afterEach(cleanup)
 
-describe('the admin frame @SC-1189', () => {
-  it('draws its menu, not the main navigation, behind the role check, with the dock hidden but mounted', () => {
+describe('Manage organisation in the shell @SC-1189 @SC-2537', () => {
+  it('keeps the main navigation and the dock, the page behind the role check', () => {
     show('/admin/people', true)
-    expect(screen.getByTestId('admin-menu')).toBeTruthy()
-    expect(screen.queryByTestId('main-nav')).toBeNull()
+    expect(screen.getByTestId('main-nav')).toBeTruthy()
     expect(screen.getByTestId('gate').textContent).toBe('the page')
-    expect(screen.getByTestId('dock').parentElement?.className).toBe('hidden')
+    expect(screen.getByTestId('dock').parentElement?.className).not.toBe('hidden')
   })
 
   it('is drawn even before a page has published its parts', () => {
     show('/admin', false)
-    expect(screen.getByTestId('admin-menu')).toBeTruthy()
+    expect(screen.getByTestId('main-nav')).toBeTruthy()
     expect(screen.getByTestId('gate')).toBeTruthy()
   })
 
-  it('leaves every other address on the main navigation with the dock showing', () => {
+  it('leaves every other address without the role check', () => {
     show('/org', true)
     expect(screen.getByTestId('main-nav')).toBeTruthy()
-    expect(screen.queryByTestId('admin-menu')).toBeNull()
     expect(screen.queryByTestId('gate')).toBeNull()
-    expect(screen.getByTestId('dock').parentElement?.className).toBe('contents')
   })
 })

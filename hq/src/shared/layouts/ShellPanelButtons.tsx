@@ -10,8 +10,8 @@ import { DRAWER_ROW, drawerRowState } from '../components/sidebar/mainNav'
 const onRunsPage = (pathname: string) => pathname === '/runs' || pathname.startsWith('/runs/')
 
 /**
- * Notifications and Runs in the rail's foot, stacked. They sit together because they behave alike: each opens its
- * panel beside the navigation and carries a count. Runs' badge counts what needs the person; its tooltip says what is
+ * Notifications and Runs on the right rail, stacked (polish round 1, f6). They sit together because they behave alike:
+ * each floats its panel from the rail, over whatever is there, and carries a count. Runs' badge counts what needs the person; its tooltip says what is
  * running. Runs is not one of the places, so on the Runs page its icon is the one highlighted.
  */
 export function ShellPanelButtons() {
@@ -60,7 +60,7 @@ function PanelButton({ label, name, tooltip, badge, badgeClass, active, onClick,
   children: ReactNode
 }) {
   return (
-    <Tooltip label={tooltip}>
+    <Tooltip label={tooltip} side="left">
       <button
         type="button"
         onClick={onClick}

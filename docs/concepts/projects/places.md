@@ -2,7 +2,7 @@
 
 A **place** is where a conversation belongs, and where a person works with agents: a **project**, or the
 person's **own space**, **Your space**, whose conversations are listed in **Chat**. A person works in a place's
-sections, listed in the panel beside the rail, and talks to an agent in the conversation docked beside them.
+sections, listed in the panel beside the rail, and talks to an agent in the conversations panel on the right.
 
 ```mermaid
 flowchart LR
@@ -103,15 +103,22 @@ it in the dock.
 
 ## The docked conversation
 
-One conversation is open at a time, docked on the right of every page, and it stays open until the person changes it;
-navigating never does. The shell around the pages is drawn once, in the app's root, so the open conversation and its
-streaming reply stay mounted while the page changes. The address carries both, as `?c=<id>` on the page; a conversation's
-own addresses (`/chat/t/<id>`, `/projects/KEY/t/<id>`) still work and are replaced at once by that form. The dock
-shows the conversation, a chip for its place (your space, a project or a task), and the buttons for recent conversations,
-a new one, and opening or minimising the panel to a rail; the conversation's ⋯ menu puts it over the page. While a file is open in the [file viewer](../file-sharing/opening-files.md#the-file-viewer), the dock stays beside it and is not put over the page. A new conversation is a draft in the dock: a list of
-the places the person can use, the place they are on already chosen, and Cancel to put back what was open. A place
-chosen there is where the conversation lives; the place the person is on stands for everything inside it. Why a
-conversation still belongs to one place is above; where it is shown does not change that.
+The right panel has three views, each a button on the right rail: **Chat**, the one conversation that is open (it stays
+open until the person changes it, and navigating never does); **Conversations**, a list of every conversation the person
+is in, newest first, or one place's, by where it lives; and **New**, the draft of a new conversation. The panel opens
+only when the person asks, from the rail or with ⌘J, and the browser remembers whether it was shown, which view and which
+conversation was last open. The shell around the pages is drawn once, in the app's root, so the open conversation and its
+streaming reply stay mounted while the page changes, and each view keeps its place while another shows. While Chat
+shows, the address carries the open conversation as `?c=<id>` on the page; a conversation's own addresses
+(`/chat/t/<id>`, `/projects/KEY/t/<id>`) still work and are replaced at once by that form. ⤢ makes the shown view the
+content area (`?full=chat` or `?full=list`), and Back or ⤡ puts it beside the page again; on a phone the panel is the
+whole screen and folds away. `/chat` is no page of its own: it opens the list. The list's place selector changes only
+the list; ⋯ holds the agents to show, the archive, Select (mark read, archive, unarchive) and *Mark all as read*. A place's
+own Conversations section shows the same list for that place. A new conversation is a draft in the New view: *With*, the
+agent and any people, *Where*, the place it lives, the place the person is on already chosen, and Discard to put back what
+was open. A place chosen there is where the conversation lives; the place the person is on stands for everything inside
+it. Why a conversation still belongs to one place is above; where it is shown does not change that. The [file
+viewer](../file-sharing/opening-files.md#the-file-viewer) is a layer over the whole window, and the panel waits beneath it.
 
 ## What the sections hold
 
@@ -155,7 +162,7 @@ Some facts about what a place holds, in a project:
 | A project's Members view | `hq/src/projects/place/members/`, `hq/src/projects/place/teamRows.tsx` |
 | An agent's instructions in a place | `hq/src/agents/projectAgentQueries.ts`, `hq/src/storage/placeInstructions.ts` |
 | The shell drawn once, and the pages' `AppShell` that publishes to it | `hq/src/shared/layouts/` (`RootShell`, `ShellFrame`, `AppShell`) |
-| The docked conversation, `?c=`, the draft and its list of places (personal projects marked *Only you*) | `hq/src/dock/` (`placeList.ts`) |
+| The right panel and rail (Chat, Conversations, New), `?c=` and `?full=`, the draft and its list of places (personal projects marked *Only you*) | `hq/src/dock/` (`Dock.tsx`, `RightRail.tsx`, `DockConversationList.tsx`, `useOpenConversation.ts`, `placeList.ts`) |
 | A place's sections, and the place handed to the shell | `hq/src/places/` (`placeSections.ts`, `placeNav.ts`, `components/PlaceScreen.tsx`) |
 | The rail, the panel slot and each place's panel, the breadcrumb's lists | `hq/src/shared/components/slot/`, `hq/src/shared/components/sidebar/`, `hq/src/shared/layouts/` (`CrumbLists.tsx`) |
 

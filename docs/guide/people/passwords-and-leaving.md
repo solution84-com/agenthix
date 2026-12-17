@@ -11,7 +11,7 @@ sidebar:
 
 On the sign-in page, **Forgot your password?** tells them to ask an administrator. The administrator makes a link:
 
-1. From the menu behind your name at the foot of the rail, select **Manage**, then **People and invitations**, and open the person.
+1. Select **Manage** on the right rail, then **People and invitations**, and open the person.
 2. Select **More** (the three dots), then **Reset password**.
 3. In the dialog, select **Make link**.
 4. Select **Copy link** and send it to them yourself.
@@ -28,7 +28,7 @@ There is no one in the app to ask. Someone with access to the machine that runs 
 
 ## Change your own password
 
-From the menu behind your name at the foot of the rail, select **Your settings**, then **Change** beside **Password** under **Sign-in**. Give your current password and the new one twice. Your other browsers and devices are signed out; you stay signed in here.
+From the menu behind your name at the top of the right rail, select **Your settings**, then **Change** beside **Password** under **Sign-in**. Give your current password and the new one twice. Your other browsers and devices are signed out; you stay signed in here.
 
 ## Someone leaves
 

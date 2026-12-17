@@ -1,9 +1,11 @@
 import { useState } from 'react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MarkdownBox } from '../MarkdownBox'
 
 afterEach(cleanup)
+
+const CARD = { head: <button type="button">Save</button>, height: { key: 'test', initial: '50vh' } }
 
 function Harness({ initial = '' }: { initial?: string }) {
   const [value, setValue] = useState(initial)
@@ -56,5 +58,51 @@ describe('MarkdownBox, the one Markdown editor', () => {
   it('a box without compact is as it was: three lines, Write and Preview, the toolbar', () => {
     render(<Harness />)
     expect((screen.getByRole('textbox', { name: 'Description' }) as HTMLTextAreaElement).rows).toBe(3)
+  })
+
+  it('as a card @SC-2523: the caller\'s bar on top, the text at the shown size in a box of a set height that scrolls', () => {
+    render(<MarkdownBox card={CARD} value={'x\n'.repeat(80)} onChange={() => {}} renderPreview={t => <p>{t}</p>} label="Description" footer={<span>Markdown</span>} />)
+    const box = screen.getByRole('textbox', { name: 'Description' })
+    expect(box.className).toContain('text-body')
+    expect(box.className).toContain('overflow-y-auto')
+    expect((box.parentElement as HTMLElement).style.height).toBe('50vh')
+    expect(screen.getByRole('button', { name: 'Save' })).toBeTruthy()
+    expect(screen.getByRole('separator', { name: 'Drag to resize the box' })).toBeTruthy()
+  })
+
+  it('⌘↵ or Ctrl↵ from anywhere in it submits @SC-2523', () => {
+    const onSubmit = vi.fn()
+    render(<MarkdownBox card={CARD} value="x" onChange={() => {}} onSubmit={onSubmit} renderPreview={t => <p>{t}</p>} label="Description" />)
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Bold' }), { key: 'Enter', metaKey: true })
+    fireEvent.keyDown(screen.getByRole('textbox', { name: 'Description' }), { key: 'Enter', ctrlKey: true })
+    expect(onSubmit).toHaveBeenCalledTimes(2)
+  })
+
+  it('the grip sets its height, remembered on this device under its own name @SC-2523', () => {
+    localStorage.clear()
+    const { unmount } = render(<MarkdownBox card={CARD} value="x" onChange={() => {}} renderPreview={t => <p>{t}</p>} label="Description" />)
+    const grip = screen.getByRole('separator', { name: 'Drag to resize the box' })
+    const sized = screen.getByRole('textbox', { name: 'Description' }).parentElement as HTMLElement
+    sized.getBoundingClientRect = () => ({ height: 300 }) as DOMRect
+    fireEvent.keyDown(grip, { key: 'ArrowDown' })
+    expect(sized.style.height).toBe('324px')
+    unmount()
+    render(<MarkdownBox card={CARD} value="x" onChange={() => {}} renderPreview={t => <p>{t}</p>} label="Description" />)
+    expect((screen.getByRole('textbox', { name: 'Description' }).parentElement as HTMLElement).style.height).toBe('324px')
+    localStorage.clear()
+  })
+
+  it('⤢ spreads it over the content area with its reminder; Esc puts it back without cancelling @SC-2523', () => {
+    const onChange = vi.fn()
+    render(<MarkdownBox card={{ ...CARD, reminder: 'The books · FIN-8' }} value="kept" onChange={onChange} renderPreview={t => <p>{t}</p>} label="Description" />)
+    fireEvent.click(screen.getByRole('button', { name: 'Expand' }))
+    const root = screen.getByTestId('markdown-card-box')
+    expect(root.className).toContain('fixed')
+    expect(screen.getByText('The books · FIN-8')).toBeTruthy()
+    expect(screen.queryByRole('separator')).toBeNull()
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(root.className).not.toContain('fixed')
+    expect((screen.getByRole('textbox', { name: 'Description' }) as HTMLTextAreaElement).value).toBe('kept')
+    expect(onChange).not.toHaveBeenCalled()
   })
 })

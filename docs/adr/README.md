@@ -10,7 +10,7 @@ author: leang
 
 Decisions that bind **this codebase** — hq, the Execution Site and what they share: agent runtime, workspace, tasks, connectors, and the rest of the product's own mechanism. Decisions that bind more than this codebase are recorded outside this repository.
 
-**Next number: `adr-0238`.** A number is claimed once and never reused, including by one later retired.
+**Next number: `adr-0239`.** A number is claimed once and never reused, including by one later retired.
 
 **Flat, and records never move.** A superseded record stays in the sequence — its state lives in the file, not in where it sits.
 
@@ -383,3 +383,4 @@ risk that later resolved. What changes a decision is another record.
 | [ADR-0235](adr-0235-until-it-is-declared-stable-a-release-may-break-and-the-previous-major-is-not-kept.md) | Until It Is Declared Stable, a Release May Break, and the Previous Major Is Not Kept | Accepted |
 | [ADR-0236](adr-0236-a-flag-is-in-development-or-in-preview-and-going-live-removes-it.md) | A Flag Is in Development or in Preview, and Going Live Removes It | Accepted |
 | [ADR-0237](adr-0237-products-nest-and-belong-to-projects-and-tasks-and-still-own-nothing.md) | Products Nest and Belong to Projects and Tasks, and Still Own Nothing | Accepted |
+| [ADR-0238](adr-0238-the-right-panel-is-opened-only-by-the-person-and-maximising-is-a-state-of-the-page.md) | The Right Panel Is Opened Only by the Person, and Maximising Is a State of the Page | Accepted |

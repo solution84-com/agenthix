@@ -368,7 +368,9 @@ Current contents of `@agenthix/ui` (canonical; hq consumes them):
   (inside it, for a row in a menu or a scrolling list); `DISABLED` (and its `aria-disabled:` twins) and `withoutHover`; `FIELD` and `FIELD_BOX`; `PLAIN_CONTROL` (a picker
   in plain text: its colours and steps, the caller's height); `ROW_ITEM` and
   `ROW_CHOSEN`; `CARD_CLICKABLE`, `CARD_CLICKABLE_IN_GROUP` (a card inside the link that opens it, which takes
-  `FOCUS_RING`) and `CARD_CHOSEN`; `SEGMENT_STRIP`, `SEGMENT_PIECE`, `SEGMENT_CHOSEN` and `SEGMENT_PLAIN`; and
+  `FOCUS_RING`) and `CARD_CHOSEN`; `TEXT_CARD`, `TEXT_CARD_HEAD`, `TEXT_CARD_HEAD_HIGH`, `TEXT_CARD_BODY` and
+  `TEXT_CARD_EDITING` (a card of words: a hairline edge round a header strip over a padded body; the editor of a task's description
+  and comments, which at rest sit flush with no card); `SEGMENT_STRIP`, `SEGMENT_PIECE`, `SEGMENT_CHOSEN` and `SEGMENT_PLAIN`; and
   `SCROLL_EDGE_FADE`, the fade at the right edge of a row that scrolls sideways on a phone
 - `GroupHeading` and `GROUP_HEADING_WORDS` (`GroupHeading.tsx`): the one heading of a group in a list or a menu,
   small capitals, medium, muted. A menu's heading (`MenuHeading`), a Files tool's groups (`FilesGroupHeading`), a
@@ -411,7 +413,7 @@ Current contents of `@agenthix/ui` (canonical; hq consumes them):
 - `FormField`, `Modal` (alias `ModalDialog`; on `popover` with `shadow-pop`; `closeLabel` draws the ✕ at its title's right, which the first focus skips so its tooltip waits for hover or Tab; `titleLead` goes before the title, such as an agent's avatar), `Avatar`, `PlaceAvatar` (a project's initial or a board mark on a colour derived from its id), `Tooltip` (the name of an icon-only control, on hover and keyboard focus; `wrap` lets a reason longer than a name, such as a refused control's, run onto more lines)
 - `InlineEdit` (with `renderText` / `renderEditor` plug points)
 - `MarkdownBox` (with `applyMarkdownFormat`): the one Markdown editor, a `FIELD_BOX` with Write and Preview as a
-  `SegmentedControl`, everywhere text is written (a task's description and comments, an agent's instructions, a new task's description, a routine's instructions in phase 8): Write and Preview tabs, the formatting toolbar, a footer slot; takes `renderPreview` so the app draws the preview; `defaultTab="preview"` reads as the text will until clicked into, which opens Write; `compact` is a reply's form, two lines that grow with no Write/Preview or toolbar, the caller's footer holding the button that turns it off
+  `SegmentedControl`, everywhere text is written (a task's description and comments, an agent's instructions, a new task's description, a routine's instructions in phase 8): Write and Preview tabs, the formatting toolbar, a footer slot; takes `renderPreview` so the app draws the preview; `defaultTab="preview"` reads as the text will until clicked into, which opens Write; `compact` is a reply's form, two lines that grow with no Write/Preview or toolbar, the caller's footer holding the button that turns it off; `card` (`MarkdownCardBox`) is the editor of a task's description and comments: a `TEXT_CARD` with the caller's bar on top (Cancel and Save, or the post button), Write, Preview, the toolbar and ⤢, the text at the shown words' size in a box of a set height that scrolls, a grip that drags its height (remembered per device under a key), ⌘↵ submitting from anywhere in it, and ⤢ spreading it over the content area until ⤡ or Esc
 - `EmptyState` (`variant="inline"`: the one empty-list line — a dashed outline in the flow where the list would be,
   saying why it is empty and what to do, with an `action`; every empty list uses it, never a hand-drawn dashed box), `StatCard`
 - `Scorecards`: the one row of counts at the top of a list or a live view (Tasks, Your tasks, a Workroom, Workrooms) — a

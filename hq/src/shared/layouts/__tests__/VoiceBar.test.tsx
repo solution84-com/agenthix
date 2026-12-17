@@ -112,6 +112,7 @@ describe('the voice bar on other pages @SC-1001', () => {
 describe('the voice bar beside the dock', () => {
   const dockWith = (conversationId: string | null, width: DockWidth = 'wide'): DockValue => ({
     open: conversationId ? { conversationId, basePath: null } : null,
+    view: 'chat', show: () => {}, toggleView: () => {}, toggle: () => {}, maximise: () => {}, restore: () => {}, forget: () => {}, 
     width,
     draft: null,
     openConversation: () => {},

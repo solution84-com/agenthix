@@ -117,26 +117,24 @@ test.describe('mobile 375px — the phone shell @SC-221 @SC-223', () => {
 test.describe('desktop 1280px — the shell layout @SC-224 @SC-225', () => {
   test.use({ viewport: { width: 1280, height: 800 } })
 
-  test('the rail is inline, with notifications and Runs at its foot; no top bar or hamburger', async ({ page }) => {
+  test('the rail is inline; Notifications and Runs are on the right rail and float from it; no top bar or hamburger', async ({ page }) => {
     await signIn(page, ADMIN)
     await page.goto('/')
     const nav = page.getByRole('navigation', { name: 'Main' })
     await expect(nav).toBeVisible()
     await expect(nav).toHaveCSS('position', 'static')
-    const agents = await nav.getByRole('link', { name: 'Agents' }).boundingBox()
-    for (const name of [/^Notifications/, /^Runs/]) {
-      const b = await nav.getByTestId('sidebar-foot').getByRole('button', { name }).boundingBox()
-      expect(b?.y ?? 0).toBeGreaterThan(agents?.y ?? 0)
-    }
+    await expect(nav.getByTestId('sidebar-foot')).toHaveCount(0)
+    const right = page.getByRole('navigation', { name: 'You and your conversations' })
     await expect(page.getByTestId('screen-bar')).toBeVisible()
     await expect(page.getByTestId('mobile-header')).toBeHidden()
     await expect(page.getByRole('button', { name: 'Open menu' })).toBeHidden()
-    // A panel opens over the content, beside the navigation, and the navigation stays.
-    await nav.getByRole('button', { name: /^Runs/ }).click()
+    // A glance floats against the right rail, over the content, and both rails stay.
+    await right.getByRole('button', { name: /^Runs/ }).click()
     const panel = await page.getByTestId('shell-panel').boundingBox()
-    const navBox = await nav.boundingBox()
-    expect(panel?.x ?? 0).toBeGreaterThanOrEqual((navBox?.x ?? 0) + (navBox?.width ?? 0) - 1)
+    const rightBox = await right.boundingBox()
+    expect((panel?.x ?? 0) + (panel?.width ?? 0)).toBeLessThanOrEqual((rightBox?.x ?? 0) + 1)
     await expect(nav).toBeVisible()
+    await expect(right).toBeVisible()
   })
 })
 
@@ -155,7 +153,7 @@ test.describe('phone 375px — the conversation full screen, opened from the top
     await page.goto('/')
     await expect(page.getByTestId('dock-bar')).toHaveCount(0)
     await page.goto(`/chat/t/${id}`)
-    await expect(page).toHaveURL(new RegExp(`/chat\\?c=${id}$`))
+    await expect(page).toHaveURL(new RegExp(`/\\?c=${id}$`))
     const dock = dockOf(page)
     await expect(dock).toHaveAttribute('data-width', 'narrow')
     const box = await dock.boundingBox()
@@ -167,7 +165,8 @@ test.describe('phone 375px — the conversation full screen, opened from the top
     await expect(chatIcon).toBeVisible()
     await page.getByRole('button', { name: 'Open menu' }).click()
     await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Home' }).click()
-    await expect(page).toHaveURL(new RegExp(`/\\?c=${id}$`))
+    // Folded away, Chat is not shown, so the address names no conversation.
+    await expect(page).toHaveURL(at('/'))
     await expect(chatIcon).toBeVisible()
     const fits = await page.evaluate(() => document.scrollingElement!.scrollWidth <= window.innerWidth + 1)
     expect(fits).toBe(true)
@@ -176,21 +175,21 @@ test.describe('phone 375px — the conversation full screen, opened from the top
     await expect(dock.getByTestId('conversation-header')).toBeVisible()
   })
 
-  test('⋮ → New conversation shows a sheet over the open conversation, and Close puts the conversation back @SC-1039', async ({ page }) => {
+  test('⋮ → New conversation shows the draft full screen, and Discard puts the conversation back @SC-1039', async ({ page }) => {
     const id = seeded()
     test.skip(!id, 'needs the seeded conversation (fixtures/seed-e2e-data.mjs)')
     await signIn(page, MEMBER)
     await page.goto(`/chat/t/${id}`)
     const dock = dockOf(page)
     await dock.getByRole('button', { name: /^Chat menu/ }).click()
-    await page.getByRole('dialog', { name: 'Chat' }).getByRole('button', { name: 'New conversation' }).click()
-    const sheet = page.getByRole('dialog', { name: 'New conversation' })
-    await expect(sheet).toBeVisible()
-    expect((await sheet.boundingBox())?.width).toBeGreaterThanOrEqual(374)
-    await expect(sheet.getByTestId('draft-where')).toContainText('Your space')
-    await sheet.getByRole('button', { name: 'Close' }).click()
-    await expect(sheet).toHaveCount(0)
-    await expect(page).toHaveURL(new RegExp(`/chat\\?c=${id}$`))
+    await page.getByRole('dialog', { name: 'Chat' }).getByRole('button', { name: /^New conversation/ }).click()
+    const draft = dock.getByTestId('dock-draft')
+    await expect(draft).toBeVisible()
+    expect((await draft.boundingBox())?.width).toBeGreaterThanOrEqual(374)
+    await expect(draft.getByTestId('draft-where')).toContainText('Your space')
+    await draft.getByRole('button', { name: 'Discard' }).click()
+    await expect(draft).toHaveCount(0)
+    await expect(page).toHaveURL(new RegExp(`/\\?c=${id}$`))
     await expect(dock.getByTestId('conversation-header')).toBeVisible()
     await expect(dock).toHaveAttribute('data-position', 'docked')
   })
@@ -199,7 +198,7 @@ test.describe('phone 375px — the conversation full screen, opened from the top
 test.describe('medium 1024px — the navigation as icons, the conversation sliding over', () => {
   test.use({ viewport: { width: 1024, height: 800 } })
 
-  test('the panel slides over the page, The bar’s button and ⌘J leave only its bar and bring it back, and going somewhere minimises it @SC-1038 @SC-1033', async ({ page }) => {
+  test('the panel slides over the page; the lit rail item and ⌘J leave only the rail and bring it back, and going somewhere hides it @SC-1038 @SC-1033', async ({ page }) => {
     const id = seeded()
     test.skip(!id, 'needs the seeded conversation (fixtures/seed-e2e-data.mjs)')
     await signIn(page, MEMBER)
@@ -210,13 +209,13 @@ test.describe('medium 1024px — the navigation as icons, the conversation slidi
     const dock = dockOf(page)
     await expect(dock).toHaveAttribute('data-width', 'medium')
     await expect(dock).toHaveCSS('position', 'fixed')
-    await dock.getByTestId('dock-state').click()
+    await dock.getByTestId('dock-bar').getByRole('button', { name: /^Chat/ }).click()
     await expect(dock).toHaveAttribute('data-position', 'collapsed')
     await expect(dock.getByTestId('dock-bar')).toBeVisible()
     await page.keyboard.press('ControlOrMeta+j')
     await expect(dock).toHaveAttribute('data-position', 'docked')
     await nav.getByRole('link', { name: /^Your tasks/ }).click()
-    await expect(page).toHaveURL(new RegExp(`/tasks\\?c=${id}$`))
+    await expect(page).toHaveURL(at('/tasks'))
     await expect(dock).toHaveAttribute('data-position', 'collapsed')
   })
 })
@@ -237,5 +236,35 @@ test.describe('resizing the window', () => {
       await expect(dock).toHaveAttribute('data-width', form)
       await expect(box).toHaveText('half a thought')
     }
+  })
+})
+
+test.describe('phone 390px — Manage organisation and /chat (polish round 2, R2.1)', () => {
+  test.use({ viewport: { width: 390, height: 844 } })
+
+  test('the usual top bar; the one drawer lists the places, then Manage organisation’s sections, then you', async ({ page }) => {
+    await signIn(page, ADMIN)
+    await page.goto('/admin/teams')
+    const header = page.getByTestId('mobile-header')
+    await expect(header.getByRole('button', { name: 'Open menu' })).toBeVisible()
+    await header.getByRole('button', { name: 'Open menu' }).click()
+    const drawer = page.getByRole('navigation', { name: 'Main' })
+    const manage = drawer.getByRole('region', { name: 'Manage organisation' })
+    await expect(manage.getByRole('link', { name: 'Teams' })).toHaveAttribute('aria-current', 'page')
+    await expect(drawer.getByTestId('sidebar-foot')).toBeVisible()
+    await manage.getByRole('link', { name: 'People and invitations' }).click()
+    await expect(page).toHaveURL(at('/admin/people'))
+    await expect(page.getByTestId('nav-drawer-backdrop')).toHaveCount(0)
+  })
+
+  test('/chat opens the list full screen over Home, and it stays', async ({ page }) => {
+    await signIn(page, MEMBER)
+    await page.goto('/chat')
+    await expect(page).toHaveURL(at('/?full=list'))
+    const dock = page.getByRole('complementary', { name: 'Conversation' })
+    await expect(dock.getByTestId('dock-conversations')).toBeVisible()
+    await page.waitForTimeout(4000)
+    await expect(dock.getByTestId('dock-conversations')).toBeVisible()
+    expect((await dock.boundingBox())?.width).toBeGreaterThanOrEqual(389)
   })
 })

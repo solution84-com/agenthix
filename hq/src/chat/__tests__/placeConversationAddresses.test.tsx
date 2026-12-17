@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import React from 'react'
-import { describe, it, expect, vi } from 'vitest'
+import { beforeEach, describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router'
 
@@ -16,7 +16,9 @@ vi.mock('../../projects/place/useProjectPlace', () => ({
   }),
 }))
 vi.mock('../../conversations/components/NewConversationsList', () => ({ NewConversationsList: () => <span>the space's list</span> }))
-vi.mock('../components/ChatList', () => ({ ChatList: () => <span>the list</span> }))
+vi.mock('../components/ChatLoading', () => ({ ChatLoading: () => <span>opening the list</span> }))
+const dock = vi.hoisted(() => ({ value: null as null | { width: string; show: (v: string) => void; startNew: (p: unknown, a?: string) => void } }))
+vi.mock('../../dock/DockContext', async (orig) => ({ ...(await orig<typeof import('../../dock/DockContext')>()), useDock: () => dock.value }))
 vi.mock('../../conversations/components/ConversationThread', () => ({ ConversationThread: () => <span>the conversation</span> }))
 vi.mock('../../places/components/PlaceScreen', () => ({
   PlaceScreen: ({ section, conversations, isPlace }: { section?: string; conversations: React.ReactNode; isPlace?: boolean }) => (
@@ -52,6 +54,8 @@ function renderAt(path: string) {
 const where = () => screen.getByTestId('where').textContent
 const section = () => screen.getByTestId('screen').getAttribute('data-section')
 
+beforeEach(() => { dock.value = { width: 'wide', show: vi.fn(), startNew: vi.fn() } })
+
 describe('your space and the Chat page @SC-1027', () => {
   it('shows your space’s sections at /space, the section from the address', () => {
     renderAt('/space?tool=files')
@@ -59,25 +63,26 @@ describe('your space and the Chat page @SC-1027', () => {
     expect(section()).toBe('from the address')
   })
 
-  it('shows the Chat page on your space’s Conversations section', () => {
+  it('opens the one list at /chat: maximised over Home on a computer (polish round 1, g2-archive-3 page 5) @SC-2533', () => {
+    renderAt('/chat?q=old-search')
+    expect(where()).toBe('/?full=list')
+  })
+
+  it('on a phone, opens the same list over Home, full screen there @SC-2533', () => {
+    dock.value!.width = 'narrow'
     renderAt('/chat')
-    expect(section()).toBe('conversations')
-    expect(screen.getByText('the list')).toBeTruthy()
+    expect(where()).toBe('/?full=list')
   })
 
-  it('shows only the conversation list at /chat, which is not a place’s sections', () => {
-    renderAt('/chat')
-    expect(screen.getByTestId('screen').getAttribute('data-place')).toBe('no')
+  it('a conversation, or a file opened over the page, at /chat is carried to Home; the old list’s filters are not @SC-2533', () => {
+    renderAt('/chat?c=c9&q=old&unread=1')
+    expect(where()).toBe('/?c=c9')
   })
 
-  it('is a place’s screen at /space', () => {
-    renderAt('/space')
-    expect(screen.getByTestId('screen').getAttribute('data-place')).toBe('yes')
-  })
-
-  it('keeps a new conversation’s agent in the Chat page’s address', () => {
+  it('a new conversation’s agent at /chat starts one with that agent in your space @SC-2533', () => {
     renderAt('/chat?agent=a1')
-    expect(where()).toBe('/chat?agent=a1')
+    expect(where()).toBe('/')
+    expect(dock.value!.startNew).toHaveBeenCalledWith({ kind: 'space' }, 'a1')
   })
 
   it('sends a former tool address of Chat to that section of your space, with the rest of its query', () => {

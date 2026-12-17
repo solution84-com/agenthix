@@ -81,10 +81,11 @@ test.describe('a place’s menu on a wide window', () => {
     await expect(page.getByTestId('place-menu')).toBeVisible()
   })
 
-  test('Home and Chat show no panel and are the place lit; going back to a place docks its panel again (P1, L4) @SC-1021', async ({ page }) => {
+  test('Home shows no panel and is the place lit; going back to a place docks its panel again; Chat is the right rail’s (P1, L4) @SC-1021', async ({ page }) => {
     await page.goto('/space?tool=tasks')
     await expect(page.getByTestId('place-menu')).toHaveAttribute('data-mode', 'docked')
-    for (const [name, url] of [['Chat', /\/chat(\?|$)/], ['Home', /\/(\?|$)/]] as const) {
+    await expect(rail(page).getByRole('link', { name: 'Chat', exact: true })).toHaveCount(0)
+    for (const [name, url] of [['Home', /\/(\?|$)/]] as const) {
       await rail(page).getByRole('link', { name: new RegExp(`^${name}`) }).click()
       await expect(page).toHaveURL(url)
       await expect(page.getByTestId('place-menu')).toHaveCount(0)

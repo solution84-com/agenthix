@@ -48,7 +48,7 @@ describe('⋯’s Members and Change home', () => {
     const home = vi.fn()
     render(<ConversationMenu busy={false} photosAndFiles={{ count: 2, onOpen: () => {} }} onMembers={members} onRename={() => {}} onChangeHome={home} />)
     fireEvent.click(screen.getByRole('button', { name: 'Conversation menu' }))
-    expect(screen.getAllByRole('menuitem').map(i => i.textContent)).toEqual(['Photos and files · 2', 'Members', 'Rename', 'Change home'])
+    expect(screen.getAllByRole('menuitem').map(i => i.querySelector('span:not([aria-hidden]) > span')?.textContent)).toEqual(['Photos and files', 'Members', 'Rename', 'Change home'])
     fireEvent.click(screen.getByRole('menuitem', { name: 'Change home' }))
     expect(home).toHaveBeenCalled()
   })

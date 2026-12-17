@@ -11,7 +11,8 @@ import { Link } from 'react-router'
 const h = vi.hoisted(() => ({ threadMounts: 0, operations: [] as { operationId: string; state: string; createdAt: string }[] }))
 vi.mock('../useConversationInbox', async () => (await import('./dockFakes')).inboxModule)
 vi.mock('../useMarkShownRead', async () => (await import('./dockFakes')).markModule)
-vi.mock('../pinnedPlaces', async (orig) => (await import('./dockFakes')).pinnedModule(await orig()))
+vi.mock('../RailYou', () => ({ RailYou: () => null }))
+vi.mock('../../shared/layouts/ShellPanelButtons', () => ({ ShellPanelButtons: () => null }))
 vi.mock('../../shared/components/AppSidebar', () => ({
   AppSidebar: ({ collapsed, onToggleCollapse }: { collapsed: boolean; onToggleCollapse?: () => void }) => (
     <nav data-testid="sidebar" data-collapsed={String(collapsed)} data-toggle={String(!!onToggleCollapse)} />
@@ -46,6 +47,8 @@ vi.mock('wasp/client/operations', () => {
   const getConversation = async () => null
   const getConversationActivity = async () => ({ operations: [] })
   return {
+    useAction: (fn: unknown) => fn, archiveConversation: async () => undefined, markConversationRead: async () => undefined, reopenConversation: async () => undefined,
+    getProjects: 'getProjects',
   getFeatures: 'getFeatures',
     getDemoInfo: 'getDemoInfo',
     getConversation, getConversationActivity, getProject: async () => null, getTask: async () => null,

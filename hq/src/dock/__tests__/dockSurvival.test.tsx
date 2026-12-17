@@ -16,7 +16,8 @@ const h = vi.hoisted(() => ({
 }))
 vi.mock('../useConversationInbox', async () => (await import('./dockFakes')).inboxModule)
 vi.mock('../useMarkShownRead', async () => (await import('./dockFakes')).markModule)
-vi.mock('../pinnedPlaces', async (orig) => (await import('./dockFakes')).pinnedModule(await orig()))
+vi.mock('../RailYou', () => ({ RailYou: () => null }))
+vi.mock('../../shared/layouts/ShellPanelButtons', () => ({ ShellPanelButtons: () => null }))
 vi.mock('../../shared/components/AppSidebar', () => ({ AppSidebar: () => <nav data-testid="sidebar" /> }))
 vi.mock('../../shared/layouts/MobileHeader', () => ({ MobileHeader: () => null }))
 vi.mock('../../shared/layouts/ShellPanelHost', () => ({ ShellPanelHost: () => null }))
@@ -53,6 +54,8 @@ vi.mock('wasp/client/operations', () => {
   const getProject = async () => null
   const getTask = async () => null
   return {
+    useAction: (fn: unknown) => fn, archiveConversation: async () => undefined, markConversationRead: async () => undefined, reopenConversation: async () => undefined,
+    getProjects: 'getProjects',
   getFeatures: 'getFeatures',
     getDemoInfo: 'getDemoInfo',
     getConversation, getProject, getTask,
@@ -75,6 +78,7 @@ const view = (id: string, home: string, more: Partial<View> = {}): View =>
   ({ id, home, projectId: null, taskId: null, title: `Talk ${id}`, status: 'ACTIVE', ...more })
 
 beforeEach(() => {
+  localStorage.clear()
   h.threadMounts = 0
   h.views = {
     c1: view('c1', 'PERSON'),
@@ -140,18 +144,19 @@ describe('the dock’s header @SC-1028', () => {
 })
 
 describe('deleting or archiving from the dock @SC-1030', () => {
-  it('closes the dock after a delete, and the canvas stays', async () => {
+  it('leaves Chat for the list after a delete, and the canvas stays', async () => {
     const { here } = renderDataRouter('/projects?c=c1')
     fireEvent.click(screen.getByText('delete it'))
-    await waitFor(() => expect(screen.queryByTestId('dock')).toBeNull())
+    await waitFor(() => expect(screen.queryByTestId('thread')).toBeNull())
+    expect(screen.getByTestId('dock').dataset.view).toBe('list')
     expect(here()).toBe('/projects')
     expect(screen.getByTestId('projects-page')).toBeTruthy()
   })
 
-  it('closes the dock after archiving, and the canvas stays', async () => {
+  it('leaves Chat for the list after archiving, and the canvas stays', async () => {
     const { here } = renderDataRouter('/tasks?c=c1')
     fireEvent.click(screen.getByText('archive it'))
-    await waitFor(() => expect(screen.queryByTestId('dock')).toBeNull())
+    await waitFor(() => expect(screen.queryByTestId('thread')).toBeNull())
     expect(here()).toBe('/tasks')
   })
 

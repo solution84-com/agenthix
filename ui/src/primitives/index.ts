@@ -62,7 +62,7 @@ export type { PlaceAvatarProps } from './PlaceAvatar'
 export { SearchField, FilterSelect, CONTROL_HEIGHT, FOCUS_RING } from './FilterControls'
 export {
   SCROLL_EDGE_FADE, SCROLL_MORE_FADE, FOCUS_RING_INSET, DISABLED, withoutHover, FIELD, FIELD_BOX, PLAIN_CONTROL, ROW_ITEM, ROW_CHOSEN,
-  CARD_CLICKABLE, CARD_CLICKABLE_IN_GROUP, CARD_CHOSEN, SEGMENT_STRIP, SEGMENT_PIECE, SEGMENT_CHOSEN, SEGMENT_PLAIN,
+  CARD_CLICKABLE, CARD_CLICKABLE_IN_GROUP, CARD_CHOSEN, TEXT_CARD, TEXT_CARD_HEAD, TEXT_CARD_HEAD_HIGH, TEXT_CARD_BODY, TEXT_CARD_EDITING, SEGMENT_STRIP, SEGMENT_PIECE, SEGMENT_CHOSEN, SEGMENT_PLAIN,
 } from './controlStyles'
 export { SegmentedControl } from './SegmentedControl'
 export type { SegmentOption } from './SegmentedControl'
@@ -93,5 +93,7 @@ export type { TooltipProps } from './Tooltip'
 
 export { MarkdownBox } from './MarkdownBox'
 export type { MarkdownBoxProps } from './MarkdownBox'
+export type { MarkdownBoxCard } from './MarkdownCardBox'
+export { submitKeys } from './markdownBoxSize'
 export { applyMarkdownFormat } from './markdownFormat'
 export type { MarkdownFormat, MarkdownEdit } from './markdownFormat'

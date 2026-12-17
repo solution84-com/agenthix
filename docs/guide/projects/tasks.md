@@ -117,7 +117,7 @@ A task added from a board's column starts in that column, at the bottom of the p
 
 ## Open a task
 
-Select a task to open it. Every type has the same page. Select the title or the description to edit it. Under the title are the task's type, its key and **At risk** when it is, as on every list and card; the type is changed in the details. Below the description, in order:
+Select a task to open it. Every type has the same page. The title and the description are text you can select and copy; each has **✎ Edit** at its right. A title being edited wraps onto more lines, with **Cancel** and **Save** under it; **Enter** saves it and **Esc** cancels. The description sits flush under the title, headed with who last changed it and when (or who wrote it, when it hasn't been changed since). While you edit it, it becomes a bordered card whose header keeps **Cancel** and **Save**; the box is half the window high and scrolls, its grip drags it to any height (remembered on that device), **⌘↵** (**Ctrl+↵**) saves, and **⤢** spreads it over the page until **⤡** or **Esc**, which keeps what you wrote. Under the title are the task's type, its key and **At risk** when it is, as on every list and card; the type is changed in the details. Below the description, in order:
 
 - **Now**, while there is something to say: the run that is going, a request or a question waiting for you, why the last run failed, or its result. A task that has never run and waits for nothing has none.
 - **Progress** and **Subtasks**: see [Plan across projects](plan-across-projects.md#break-a-task-down).
@@ -151,8 +151,8 @@ while it has never run and has no conversation.
 
 Comments are where people talk about a task. Everyone who sees the task reads them and can write, Viewers included.
 
-- **By topic.** **Start a new topic** is at the top. Open topics come next, the one with the latest activity first: being started, a reply, or being reopened by a reply. Resolved ones follow, the last resolved first. The order is set when you open the task, so nothing moves while you read; a topic started meanwhile shows on top.
-- **Reply** on the one line at a topic's end, and **Start a new topic** at the top, open the same small box of two lines that grows; so does **Edit** on a comment. **Aa** brings the formatting and Preview, and **@** names someone. A new topic's box or a reply's that you leave empty closes by itself; one with words in it stays, and an edit stays open until you save or cancel it.
+- **By topic.** Each comment is its author's name, when, and its words beside their avatar, on a line that joins a topic's comments; a line divides one topic from the next. **Start a new topic** is at the top. Open topics come next, the one with the latest activity first: being started, a reply, or being reopened by a reply. Resolved ones follow, the last resolved first. The order is set when you open the task, so nothing moves while you read; a topic started meanwhile shows on top.
+- **Reply**, a button at a topic's end, and **Start a new topic** at the top, open the same editor as the description's, a few lines high: its header holds **Cancel** and **Reply** or **Comment**, and **⌘↵** (**Ctrl+↵**) sends. **Edit** on a comment opens it too, with **Save**. **@** names someone. A new topic's box or a reply's that you leave empty closes by itself; one with words in it stays, and an edit stays open until you save or cancel it.
 - **Name someone** with **@**. They are told once, with a link to the topic, and the **Notifications** bell counts it until they have seen it. An agent can't be named: a comment never starts anything.
 - **Resolve** a topic when it is settled. It folds to one line and goes after the open ones. **Reopen** it, or just reply, to bring it back.
 - A topic's **⋯** has **Copy link** and, if you plan in the project, **Make it a subtask**, which starts a subtask from what was said. You can **Edit** and

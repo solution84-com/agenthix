@@ -62,7 +62,7 @@ function Where() {
 }
 
 function dockValue(): DockValue {
-  return { open: null, draft: null, width: 'wide', openConversation: vi.fn(), startNew: vi.fn(), close: vi.fn(), position: 'docked', setPosition: vi.fn() }
+  return { view: 'chat', show: vi.fn(), toggleView: vi.fn(), toggle: vi.fn(), maximise: vi.fn(), restore: vi.fn(), forget: vi.fn(), open: null, draft: null, width: 'wide', openConversation: vi.fn(), startNew: vi.fn(), close: vi.fn(), position: 'docked', setPosition: vi.fn() }
 }
 
 function show(view: WorkspaceBranchesView, at = '/workspaces/w1/view', dock = dockValue()) {

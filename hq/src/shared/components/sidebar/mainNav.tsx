@@ -1,9 +1,10 @@
 import { Fragment, type MouseEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
-import { AudioLines, Building2, ChevronRight, FlaskConical, Settings, ShieldCheck } from 'lucide-react'
+import { AudioLines, Building2, ChevronRight, FlaskConical, Settings, ShieldCheck, UserRound } from 'lucide-react'
 import { FOCUS_RING, ROW_CHOSEN, ROW_ITEM } from '@agenthix/ui/primitives'
 import type { RailSlot } from '../slot/PanelSlot'
 import { RailLink } from '../slot/RailLink'
+import { useDock } from '../../../dock/DockContext'
 import { usePanelSlotState } from '../slot/SlotContext'
 import { phoneLayerOf } from '../slot/phoneLayers'
 import type { NavIcon } from './NavItem'
@@ -20,6 +21,10 @@ export interface MainLink {
   href?: () => string
   /** What a press does in place of following the link straight away (Spaces: checks that space with the server). */
   onPress?: (e: MouseEvent, go: (href: string) => void) => void
+  /** Only in the phone's drawer: on a computer the right rail holds it (Chat, polish round 1 F6). */
+  phoneOnly?: boolean
+  /** Opens the right panel's Conversations list in place of going to the page (Chat: there is one list). */
+  opensList?: boolean
 }
 
 const within = (pathname: string, prefix: string) => pathname === prefix || pathname.startsWith(`${prefix}/`)
@@ -35,7 +40,7 @@ export const WORKROOMS_HREF = '/workrooms'
 export const MAIN_GROUPS: MainLink[][] = [
   [
     { to: '/', label: 'Home', icon: PLACE_ICONS.home, active: (p) => p === '/' },
-    { to: '/chat', label: 'Chat', icon: PLACE_ICONS.chat, active: (p) => within(p, '/chat') || within(p, '/sessions') },
+    { to: '/chat', label: 'Chat', icon: PLACE_ICONS.chat, phoneOnly: true, opensList: true, active: (p) => within(p, '/chat') || within(p, '/sessions') },
     // Spaces replaces Your space (N1): Your space is the first of your spaces.
     {
       to: '/space', label: 'Spaces', icon: PLACE_ICONS.spaces, href: spacesRailHref, onPress: pressSpaces,
@@ -58,7 +63,7 @@ export const MAIN_GROUPS: MainLink[][] = [
   ],
 ]
 
-/** The places in order, one list. */
+/** The places in order, one list (Chat among them, though only the phone's drawer shows it). */
 export const MAIN_LINKS: MainLink[] = MAIN_GROUPS.flat()
 
 /** Development builds only: the voice lab, to watch voice while it runs, and the voice playground, to try it on its own. */
@@ -72,7 +77,7 @@ const DEV_LINKS: MainLink[] = import.meta.env.DEV
 /** The organisation's administration: below the places, for organisation admins only. */
 export const MANAGE_LINK: MainLink = { to: '/admin', label: 'Manage', icon: ShieldCheck, active: (p) => within(p, '/admin') }
 
-/** What sits below the places' divider, ahead of notifications and you. */
+/** Manage, for organisation admins: at the top of the right rail, and in the phone drawer's foot. */
 export function footLinks(isAdmin: boolean): MainLink[] {
   return isAdmin ? [MANAGE_LINK] : []
 }
@@ -83,6 +88,7 @@ export const ORG_MENU_LINKS: MainLink[] = [
 ]
 export const PERSON_MENU_LINKS: MainLink[] = [
   { to: '/settings', label: 'Your settings', icon: Settings, active: (p) => within(p, '/settings') },
+  { to: '/space', label: 'Your space', icon: UserRound, active: (p) => within(p, '/space') },
 ]
 
 /** The user guide, opened from your menu. */
@@ -111,8 +117,10 @@ export function MainNavLink({ link, rail, onNavigate, onOpenLayer }: {
   const slot = usePanelSlotState() as RailSlot | null
   const back = rail && slot && slot.litRail !== link.to ? slot.lastPages[link.to] : undefined
   const to = back ?? link.href?.() ?? link.to
+  const dock = useDock()
   const onClick = (e: MouseEvent) => {
     onNavigate?.()
+    if (link.opensList && dock) { e.preventDefault(); dock.show('list'); return }
     if (!back) link.onPress?.(e, (href) => navigate(href))
   }
   const layer = !rail && onOpenLayer ? phoneLayerOf(link.to) : null
@@ -142,7 +150,8 @@ export function MainNavLink({ link, rail, onNavigate, onOpenLayer }: {
 
 /** The places, each marked when it is where the person is, in their three groups with a divider between. */
 export function MainNavList({ rail, onNavigate, onOpenLayer }: { rail: boolean; onNavigate?: () => void; onOpenLayer?: (layer: string) => void }) {
-  const groups = DEV_LINKS.length ? [...MAIN_GROUPS, DEV_LINKS] : MAIN_GROUPS
+  const all = DEV_LINKS.length ? [...MAIN_GROUPS, DEV_LINKS] : MAIN_GROUPS
+  const groups = rail ? all.map((g) => g.filter((l) => !l.phoneOnly)).filter((g) => g.length > 0) : all
   return (
     <>
       {groups.map((group, i) => (

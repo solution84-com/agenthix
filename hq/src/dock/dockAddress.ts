@@ -38,8 +38,33 @@ export function withConversation(at: AddressParts, conversationId: string | null
   return `${at.pathname}${query ? `?${query}` : ''}${at.hash ?? ''}`
 }
 
-/** A place's Conversations section, where a conversation's address shows its place when opened from outside hq. */
+/**
+ * A place's Conversations section, where a conversation's address shows its place when opened from outside hq. Your
+ * space's conversations open beside Home: the Chat page is no longer a list of its own.
+ */
 export function conversationsSectionOf(basePath: string): AddressParts {
-  if (basePath === CHAT_PATH) return { pathname: CHAT_PATH, search: '' }
+  if (basePath === CHAT_PATH) return { pathname: '/', search: '' }
   return { pathname: basePath, search: `?tool=${CONVERSATIONS_SECTION}` }
+}
+
+/**
+ * The view maximised as the content area (G4): `?full=chat` (with `?c=`) or `?full=list`, on the page it came from, so
+ * the browser's Back restores it beside that page.
+ */
+export const FULL_PARAM = 'full'
+
+export type FullView = 'chat' | 'list'
+
+export function fullParamOf(search: string): FullView | null {
+  const v = new URLSearchParams(search).get(FULL_PARAM)
+  return v === 'chat' || v === 'list' ? v : null
+}
+
+/** The address with the maximised view set, or taken off when `view` is null; the rest kept as it is. */
+export function withFull(at: AddressParts, view: FullView | null): string {
+  const params = new URLSearchParams(at.search)
+  if (view) params.set(FULL_PARAM, view)
+  else params.delete(FULL_PARAM)
+  const query = params.toString()
+  return `${at.pathname}${query ? `?${query}` : ''}${at.hash ?? ''}`
 }

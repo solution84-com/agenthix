@@ -200,7 +200,7 @@ describe('Photos and files', () => {
     const onOpen = vi.fn()
     render(<ConversationMenu busy={false} photosAndFiles={{ count: 2, onOpen }} />)
     fireEvent.click(screen.getByRole('button', { name: 'Conversation menu' }))
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Photos and files · 2' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Photos and files, 2' }))
     expect(onOpen).toHaveBeenCalled()
   })
 })

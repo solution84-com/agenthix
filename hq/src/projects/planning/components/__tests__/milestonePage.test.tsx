@@ -54,7 +54,7 @@ afterEach(cleanup)
 describe('for who plans its project @SC-2438', () => {
   it('changes its name and its date in place, and takes its date off', async () => {
     show()
-    await press('Name: Second shop opens. Edit')
+    await press('Edit the name')
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Third shop opens' } })
     await press('Save')
     expect(ops.update).toHaveBeenLastCalledWith({ milestoneId: 'm1', name: 'Third shop opens' })

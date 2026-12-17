@@ -13,7 +13,8 @@ const h = vi.hoisted(() => ({ threadMounts: 0, working: false }))
 vi.mock('../../conversations/hooks/useProjectConversations', async () => (await import('./dockFakes')).projectConversationsModule)
 vi.mock('../useConversationInbox', async () => (await import('./dockFakes')).inboxModule)
 vi.mock('../useMarkShownRead', async () => (await import('./dockFakes')).markModule)
-vi.mock('../pinnedPlaces', async (orig) => (await import('./dockFakes')).pinnedModule(await orig()))
+vi.mock('../RailYou', () => ({ RailYou: () => null }))
+vi.mock('../../shared/layouts/ShellPanelButtons', () => ({ ShellPanelButtons: () => null }))
 vi.mock('../../shared/components/AppSidebar', () => ({
   AppSidebar: ({ wide }: { wide: boolean }) => (
     <nav data-testid="sidebar" data-wide={String(wide)} />
@@ -50,6 +51,7 @@ vi.mock('wasp/client/operations', () => {
   const getConversation = async () => null
   const getConversationActivity = async () => ({ operations: [] })
   return {
+    useAction: (fn: unknown) => fn, archiveConversation: async () => undefined, markConversationRead: async () => undefined, reopenConversation: async () => undefined,
   getFeatures: 'getFeatures',
     getDemoInfo: 'getDemoInfo',
     getConversation, getConversationActivity, getProject: async () => null, getTask: async () => null,
@@ -112,9 +114,7 @@ describe('which form shows at each width', () => {
     expect(sidebar().getAttribute('data-wide')).toBe('false')
     expect(dock().getAttribute('data-width')).toBe('medium')
     expect(dock().className).toContain('fixed')
-    fireEvent.click(screen.getByRole('button', { name: 'Conversation menu' }))
-    expect(screen.getByRole('menuitem', { name: 'Over the page' })).toBeTruthy()
-    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(within(dock()).getByRole('button', { name: 'Maximise' })).toBeTruthy()
 
     state('Minimised (⌘J)')
     expect(dock().getAttribute('data-position')).toBe('collapsed')
@@ -123,9 +123,9 @@ describe('which form shows at each width', () => {
     shortcut()
     expect(dock().getAttribute('data-position')).toBe('docked')
 
-    // Going somewhere slides it away, so the page gone to is in sight.
+    // Going somewhere slides it away, so the page gone to is in sight; hidden, the address names no conversation.
     fireEvent.click(screen.getByRole('link', { name: 'to tasks' }))
-    await waitFor(() => expect(here()).toBe('/tasks?c=c1'))
+    await waitFor(() => expect(here()).toBe('/tasks'))
     expect(dock().getAttribute('data-position')).toBe('collapsed')
     state('Beside the page')
     expect(dock().getAttribute('data-position')).toBe('docked')
@@ -169,21 +169,35 @@ describe('which form shows at each width', () => {
 
     // A link in the conversation opens the work full screen; the icon returns to the conversation.
     fireEvent.click(screen.getByRole('link', { name: 'AGX-41' }))
-    await waitFor(() => expect(here()).toBe('/tasks?c=c1'))
+    await waitFor(() => expect(here()).toBe('/tasks'))
     expect(dock().className).toBe('hidden')
     expect(screen.getByText('Tasks page')).toBeTruthy()
     fireEvent.click(phone())
     expect(dock().getAttribute('data-position')).toBe('docked')
   })
 
-  it('narrow: nothing drawn while no conversation is open; opening one from a row shows it full screen @SC-1039', async () => {
+  it('narrow: folded away while nothing is asked for; opening one from a row shows it full screen @SC-1039', async () => {
     resizeTo(NARROW)
     const { here } = renderDataRouter('/projects')
-    expect(screen.queryByTestId('dock')).toBeNull()
+    expect(dock().className).toBe('hidden')
     fireEvent.click(screen.getByText('c1 row'))
     await waitFor(() => expect(here()).toBe('/projects?c=c1'))
     expect(dock().getAttribute('data-position')).toBe('docked')
     expect(screen.getByTestId('projects-page')).toBeTruthy()
+  })
+})
+
+describe('the list on a phone, as /chat opens it (polish round 2, R2.1 item 8) @SC-2533 @SC-2534', () => {
+  it('?full=list shows the list full screen and stays; ⌄ folds it away and takes the mark off the address', async () => {
+    resizeTo(NARROW)
+    const { here } = renderDataRouter('/?full=list')
+    await waitFor(() => expect(dock().dataset.view).toBe('list'))
+    expect(dock().className).toContain('inset-0')
+    await new Promise((r) => setTimeout(r, 50))
+    expect(dock().className).toContain('inset-0')
+    fireEvent.click(within(screen.getByTestId('dock-conversations')).getByRole('button', { name: 'Fold the chat away' }))
+    expect(dock().className).toBe('hidden')
+    await waitFor(() => expect(here()).toBe('/'))
   })
 })
 
@@ -237,39 +251,36 @@ describe('moving between widths @SC-1040', () => {
   })
 })
 
-describe('the phone’s ⋮ menu (the board’s f2)', () => {
+describe('the phone’s ⋮ menu @SC-2534', () => {
   beforeEach(() => {
     resetFake()
     setInbox([row('c5', { needsYou: 1, place: { kind: 'project', id: 'p1', key: 'AGX', name: 'Agenthix' } }), row('c1', { unread: 1 })])
-    fake.pinned = [{ id: 'p1', placeId: 'p1', ref: { kind: 'project', key: 'AGX' }, name: 'Agenthix', href: '/projects/AGX', basePath: '/projects/AGX' }]
   })
 
-  it('carries the badge for everything waiting, on the folded icon and on ⋮', () => {
+  it('carries the count of conversations with something unread, on the folded icon and on ⋮', () => {
     resizeTo(NARROW)
     renderDataRouter('/projects?c=c1')
-    expect(screen.getByRole('button', { name: 'Chat menu, 2 waiting' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Chat menu, 1 unread' })).toBeTruthy()
     press('Fold the chat away')
-    expect(phone().getAttribute('aria-label')).toBe('Chat, 2 waiting')
+    expect(phone().getAttribute('aria-label')).toBe('Chat, 1 unread')
   })
 
-  it('opens a sheet; each choice’s sheet replaces it, ‹ goes back to it, and choosing a conversation closes them all', async () => {
+  it('offers the three views; the list shows full screen, and a row picked there opens in Chat', async () => {
     resizeTo(NARROW)
     const { here } = renderDataRouter('/projects?c=c1')
-    press('Chat menu, 2 waiting')
+    press('Chat menu, 1 unread')
     const menu = screen.getByRole('dialog', { name: 'Chat' })
-    expect(within(menu).getByRole('button', { name: /^Conversations/ }).textContent).toBe('Conversations2')
-    expect(within(menu).getByRole('button', { name: 'New conversation' })).toBeTruthy()
-    expect(within(within(menu).getByRole('list', { name: 'Pinned' })).getAllByRole('button').map((b) => b.getAttribute('aria-label')))
-      .toEqual(['Your space · 1 unread · 1 conversation', 'Agenthix · 1 needs you · 1 conversation'])
+    expect(within(menu).getAllByRole('button').map((b) => b.textContent).slice(-3)).toEqual(['Chat', 'Conversations1', 'New conversation'])
     fireEvent.click(within(menu).getByRole('button', { name: /^Conversations/ }))
-    const list = screen.getByRole('dialog', { name: 'Conversations' })
     expect(screen.queryByRole('dialog', { name: 'Chat' })).toBeNull()
-    fireEvent.click(within(list).getByRole('button', { name: 'Back to the menu' }))
-    fireEvent.click(within(screen.getByRole('dialog', { name: 'Chat' })).getByRole('button', { name: /^Agenthix/ }))
-    const place = screen.getByRole('dialog', { name: 'Agenthix' })
-    fireEvent.click(within(place).getAllByTestId('inbox-row')[0])
+    expect(dock().dataset.view).toBe('list')
+    // The phone's header: ⌄ folds the list away, ⋮ opens the menu. No ⤢: the panel is the whole screen already.
+    expect(within(screen.getByTestId('dock-conversations')).getByRole('button', { name: 'Fold the chat away' })).toBeTruthy()
+    expect(within(screen.getByTestId('dock-conversations')).getByRole('button', { name: /^Chat menu/ })).toBeTruthy()
+    expect(within(screen.getByTestId('dock-conversations')).queryByRole('button', { name: 'Maximise' })).toBeNull()
+    fireEvent.click(within(screen.getByTestId('dock-conversations')).getAllByTestId('inbox-row')[0])
     await waitFor(() => expect(here()).toBe('/projects?c=c5'))
-    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(dock().dataset.view).toBe('chat')
     expect(dock().getAttribute('data-position')).toBe('docked')
   })
 })

@@ -3,12 +3,13 @@ import { createPortal } from 'react-dom'
 
 /**
  * Something that opens from a row in the navigation's foot: upward from the row, attached to it, or — at icon width,
- * where the navigation is too narrow to hold it — to the right of the row's button. Esc and a click outside close it
+ * where the navigation is too narrow to hold it — to the right of the row's button; from the right rail's top corner,
+ * to the left of the button, its top level with it. Esc and a click outside close it
  * (and give focus back to the button) unless `dismissable` is false: then only the button closes it.
  */
 export function FootPopover({ anchor, side, onClose, dismissable = true, className = '', children, ...aria }: {
   anchor: RefObject<HTMLElement | null>
-  side: 'top' | 'right'
+  side: 'top' | 'right' | 'left'
   onClose: () => void
   dismissable?: boolean
   className?: string
@@ -19,12 +20,15 @@ export function FootPopover({ anchor, side, onClose, dismissable = true, classNa
   'data-testid'?: string
 }) {
   const box = useRef<HTMLDivElement>(null)
-  const [at, setAt] = useState<{ left: number; bottom: number } | null>(null)
+  const [at, setAt] = useState<{ left?: number; right?: number; top?: number; bottom?: number } | null>(null)
 
   useLayoutEffect(() => {
-    if (side !== 'right') return
+    if (side === 'top') return
     const r = anchor.current?.getBoundingClientRect()
-    if (r) setAt({ left: r.right + 8, bottom: Math.max(8, window.innerHeight - r.bottom) })
+    if (!r) return
+    setAt(side === 'right'
+      ? { left: r.right + 8, bottom: Math.max(8, window.innerHeight - r.bottom) }
+      : { right: Math.max(8, window.innerWidth - r.left + 8), top: r.top })
   }, [side, anchor])
 
   useEffect(() => {
@@ -59,7 +63,7 @@ export function FootPopover({ anchor, side, onClose, dismissable = true, classNa
   }
   if (!at) return null
   return createPortal(
-    <div ref={box} {...aria} style={{ left: at.left, bottom: at.bottom }} className={`fixed z-50 w-56 max-h-[50vh] ${base} ${className}`}>
+    <div ref={box} {...aria} style={at} className={`fixed z-50 w-56 max-h-[50vh] ${base} ${className}`}>
       {children}
     </div>,
     document.body,

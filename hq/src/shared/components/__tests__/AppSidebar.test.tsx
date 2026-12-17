@@ -125,7 +125,7 @@ describe('the phone: the main drawer @SC-220', () => {
     expect(mockCloseDrawer).not.toHaveBeenCalled()
   })
 
-  it('lists the places as rows in three groups, the organisation with ✕ first, and Notifications, Runs and you in the foot', () => {
+  it('lists the places as rows in three groups, the organisation with ✕ first, and Notifications, Runs and you in the foot @SC-2369 @SC-2538', () => {
     mobile.value = true
     mockNavDrawer.open = true
     renderSidebar()
@@ -157,15 +157,15 @@ describe('the phone: the main drawer @SC-220', () => {
 })
 
 describe('the rail @SC-011 @SC-150 @SC-2435', () => {
-  it('lists the twelve places in three groups with a divider between, each an icon alone, named by a tooltip (D20)', () => {
+  it('lists the places in three groups with a divider between, each an icon alone, named by a tooltip; Chat is the right rail’s (D20, polish round 1 F6)', () => {
     renderSidebar()
-    expect(placeLabels().filter((l) => l !== 'Voice lab' && l !== 'Voice playground')).toEqual(PLACES)
+    expect(placeLabels().filter((l) => l !== 'Voice lab' && l !== 'Voice playground')).toEqual(PLACES.filter((p) => p !== 'Chat'))
     const order = [...nav().querySelectorAll('a, [data-testid="places-divider"]')].map((e) => e.getAttribute('aria-label') ?? 'divider')
-    expect(order.slice(0, order.indexOf('Agents') + 1)).toEqual(['Home', 'Chat', 'Spaces', 'Roadmap', 'divider', 'Projects', 'Boards', 'Your tasks', 'Your artefacts', 'Workspaces', 'Routines', 'Workrooms', 'divider', 'Agents'])
+    expect(order.slice(0, order.indexOf('Agents') + 1)).toEqual(['Home', 'Spaces', 'Roadmap', 'divider', 'Projects', 'Boards', 'Your tasks', 'Your artefacts', 'Workspaces', 'Routines', 'Workrooms', 'divider', 'Agents'])
     expect(screen.getByRole('link', { name: 'Your tasks' }).getAttribute('href')).toBe('/tasks')
     expect(screen.queryByText('You')).toBeNull()
     expect(screen.getByRole('link', { name: 'Spaces' }).textContent).toBe('')
-    expect(screen.getByRole('link', { name: 'Chat' }).getAttribute('href')).toBe('/chat')
+    expect(screen.queryByRole('link', { name: 'Chat' })).toBeNull()
     expect(screen.getByRole('link', { name: 'Your artefacts' }).getAttribute('href')).toBe('/artefacts')
     // Library left the rail for a card on the organisation page (L1).
     expect(screen.queryByRole('link', { name: 'Library' })).toBeNull()
@@ -175,10 +175,10 @@ describe('the rail @SC-011 @SC-150 @SC-2435', () => {
 
   it('shows a place’s name as a tooltip on hover and on keyboard focus, and keeps it as the link’s name', () => {
     renderSidebar()
-    const link = screen.getByRole('link', { name: 'Chat' })
+    const link = screen.getByRole('link', { name: 'Home' })
     expect(link.getAttribute('title')).toBeNull()
     fireEvent.mouseEnter(link)
-    expect(screen.getByTestId('tooltip').textContent).toBe('Chat')
+    expect(screen.getByTestId('tooltip').textContent).toBe('Home')
     fireEvent.mouseLeave(link)
     expect(screen.queryByTestId('tooltip')).toBeNull()
     fireEvent.focus(screen.getByRole('link', { name: 'Agents' }))
@@ -199,18 +199,12 @@ describe('the rail @SC-011 @SC-150 @SC-2435', () => {
     expect(screen.queryByRole('button', { name: /navigation$/ })).toBeNull()
   })
 
-  it('puts Manage below the places for organisation admins only, then notifications, then you', () => {
-    const { unmount } = renderSidebar()
-    expect(screen.queryByRole('link', { name: 'Manage' })).toBeNull()
-    unmount()
+  it('has no foot: Manage, Notifications, Runs and you are on the right rail (polish round 1, G3) @SC-2536', () => {
     me.role = 'ADMIN'
     renderSidebar()
-    const foot = screen.getByTestId('sidebar-foot')
-    const order = [...foot.querySelectorAll('a, [data-testid="panel-buttons"], button')].map((e) => e.getAttribute('aria-label') ?? e.getAttribute('data-testid'))
-    expect(order).toEqual(['Manage', 'panel-buttons', 'testuser, account menu'])
-    expect(within(foot).getByRole('link', { name: 'Manage' }).getAttribute('href')).toBe('/admin')
-    // The divider is the foot's top edge, so the places sit above it and Manage below.
-    expect(foot.contains(screen.getByRole('link', { name: 'Agents' }))).toBe(false)
+    expect(screen.queryByTestId('sidebar-foot')).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Manage' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /account menu/ })).toBeNull()
   })
 
   it('marks the place you are on: no icon on the Library or Organisation pages, Projects in a project (its panel’s place, L4), Spaces on Your space and on a space', () => {
@@ -235,7 +229,6 @@ describe('the rail @SC-011 @SC-150 @SC-2435', () => {
     fifth.unmount()
     renderSidebar({}, '/space')
     expect(screen.getByRole('link', { name: 'Spaces' }).getAttribute('aria-current')).toBe('page')
-    expect(screen.getByRole('link', { name: 'Chat' }).getAttribute('aria-current')).toBeNull()
   })
 
   it('gives Your tasks no count: what needs the person lives in Runs only (D9)', () => {
@@ -277,5 +270,43 @@ describe('the rail @SC-011 @SC-150 @SC-2435', () => {
     fireEvent.click(screen.getByRole('link', { name: 'Agents' }))
     expect(screen.getByTestId('place-menu').getAttribute('aria-label')).toBe('Projects menu')
     localStorage.clear()
+  })
+})
+
+describe('Manage organisation in the panel slot (polish round 2, R2.1) @SC-2537', () => {
+  it('docks its menu beside the left rail on its pages, whether panels are kept open or float, lighting no left place', () => {
+    me.role = 'ADMIN'
+    for (const docked of ['true', 'false']) {
+      localStorage.setItem('panelSlotDocked', docked)
+      const view = renderSidebar({}, '/admin/people')
+      const menu = screen.getByRole('navigation', { name: 'Manage organisation menu' })
+      expect(menu.getAttribute('data-mode')).toBe('docked')
+      expect(within(nav()).queryAllByRole('link').filter((l) => l.getAttribute('aria-current') === 'page')).toEqual([])
+      view.unmount()
+    }
+    localStorage.clear()
+  })
+
+  it('leaving it, the slot shows what was chosen before, not Manage’s menu', () => {
+    me.role = 'ADMIN'
+    localStorage.setItem('panelSlotDocked', 'true')
+    renderSidebar({}, '/admin')
+    fireEvent.click(screen.getByRole('link', { name: 'Boards' }))
+    expect(screen.queryByRole('navigation', { name: 'Manage organisation menu' })).toBeNull()
+    expect(screen.getByTestId('place-menu').getAttribute('aria-label')).toBe('Boards menu')
+    localStorage.clear()
+  })
+
+  it('in the phone’s drawer, lists its sections after the places, the open one lit @SC-2538', () => {
+    me.role = 'ADMIN'
+    mobile.value = true
+    mockNavDrawer.open = true
+    renderSidebar({}, '/admin/teams')
+    const section = screen.getByRole('region', { name: 'Manage organisation' })
+    expect(within(section).getByRole('link', { name: 'Teams' }).getAttribute('aria-current')).toBe('page')
+    expect(Boolean(screen.getByRole('link', { name: 'Home' }).compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true)
+    expect(Boolean(section.compareDocumentPosition(screen.getByTestId('sidebar-foot')) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true)
+    mobile.value = false
+    mockNavDrawer.open = false
   })
 })

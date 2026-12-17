@@ -148,6 +148,7 @@ const ALLOW: { file: string; rule: string; reason: string }[] = [
   { file: 'ui/src/primitives/StatCard.tsx', rule: 'indigo selection (bg-accent/<n>)', reason: 'the icon tile of a card nothing in hq uses' },
   { file: 'ui/src/tasks/TaskListRow.tsx', rule: 'border-accent on a choice or a field', reason: 'a checkbox that is on is accent: a thing switched on' },
   { file: 'hq/src/dock/InboxRow.tsx', rule: 'border-accent on a choice or a field', reason: 'a checkbox that is on is accent: a thing switched on' },
+  { file: 'hq/src/dock/DockListMenu.tsx', rule: 'border-accent on a choice or a field', reason: 'a checkbox that is on is accent: a thing switched on' },
   { file: 'hq/src/projects/workroom/StartDialogs.tsx', rule: 'border-accent on a choice or a field', reason: 'a checkbox that is on is accent: a thing switched on' },
   { file: 'hq/src/projects/sprints/SprintDialogs.tsx', rule: 'border-accent on a choice or a field', reason: 'a radio that is on is accent: a thing switched on' },
   { file: 'hq/src/projects/pages/settings/types/NewTaskTypePage.tsx', rule: 'border-accent on a choice or a field', reason: 'a radio that is on is accent: a thing switched on' },
@@ -157,6 +158,7 @@ const ALLOW: { file: string; rule: string; reason: string }[] = [
   { file: 'ui/src/tasks/TaskListRow.tsx', rule: 'a hand-copied main button (BUTTON_PRIMARY)', reason: 'a checkbox that is on is accent: a thing switched on' },
   { file: 'hq/src/auth/pages/parts/BrandSide.tsx', rule: 'a hand-copied main button (BUTTON_PRIMARY)', reason: 'the sign-in brand panel: an identity surface, not a button' },
   { file: 'hq/src/dock/InboxRow.tsx', rule: 'a hand-copied main button (BUTTON_PRIMARY)', reason: 'a checkbox that is on is accent: a thing switched on' },
+  { file: 'hq/src/dock/DockListMenu.tsx', rule: 'a hand-copied main button (BUTTON_PRIMARY)', reason: 'a checkbox that is on is accent: a thing switched on' },
   { file: 'hq/src/projects/workroom/StartDialogs.tsx', rule: 'a hand-copied main button (BUTTON_PRIMARY)', reason: 'a checkbox that is on is accent: a thing switched on' },
   { file: 'ui/src/tasks/RunAvatar.tsx', rule: 'an arbitrary text size (the type scale)', reason: 'the "!" inside the run ring\'s 11 px mark, a data mark below the type scale' },
   // Today's browser dialogs: lane 3.6 moves each to its handler and removes its entry here.

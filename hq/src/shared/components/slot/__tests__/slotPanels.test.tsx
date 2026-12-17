@@ -331,14 +331,14 @@ describe('Home and Chat show no panel (P1, L4)', () => {
   const main = () => within(screen.getByRole('navigation', { name: 'Main' }))
   const lit = () => main().getAllByRole('link').filter((l) => l.getAttribute('aria-current') === 'page').map((l) => l.getAttribute('aria-label'))
 
-  it('docked: the slot is empty on Home and Chat, which the rail lights; back at a place its panel is docked again', () => {
+  it('docked: the slot is empty on Home and Chat; the rail lights Home, and nothing for Chat, which is the right rail’s; back at a place its panel is docked again', () => {
     server.data['getProjectByKey:AGX'] = { id: 'p1', key: 'AGX', name: 'Agenthix' }
     renderAt('/projects/AGX', (p) => (p === '/projects/AGX' ? project : null))
     expect(docked().getAttribute('aria-label')).toBe('Agenthix menu')
-    for (const [to, place] of [['/', 'Home'], ['/chat', 'Chat'], ['/sessions/s1', 'Chat']]) {
+    for (const [to, place] of [['/', ['Home']], ['/chat', []], ['/sessions/s1', []]] as const) {
       fireEvent.click(screen.getByRole('button', { name: `go ${to}` }))
       expect(screen.queryAllByTestId('place-menu')).toHaveLength(0)
-      expect(lit()).toEqual([place])
+      expect(lit()).toEqual(place)
     }
     // Back at Projects, its panel is docked again, on the project last opened in this page session (P4b).
     fireEvent.click(screen.getByRole('button', { name: 'go /projects' }))

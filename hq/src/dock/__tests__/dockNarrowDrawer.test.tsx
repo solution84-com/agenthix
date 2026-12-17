@@ -10,7 +10,7 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-libra
 const h = vi.hoisted(() => ({ threadMounts: 0, operations: [] as { operationId: string; state: string; createdAt: string }[] }))
 vi.mock('../useConversationInbox', async () => (await import('./dockFakes')).inboxModule)
 vi.mock('../useMarkShownRead', async () => (await import('./dockFakes')).markModule)
-vi.mock('../pinnedPlaces', async (orig) => (await import('./dockFakes')).pinnedModule(await orig()))
+vi.mock('../RailYou', () => ({ RailYou: () => null }))
 vi.mock('../../shared/components/sidebar/OrgSwitcher', () => ({ OrgSwitcher: () => null }))
 vi.mock('wasp/client/auth', () => ({ useAuth: () => ({ data: { identities: { username: { id: 'sam' } } } }), logout: () => {} }))
 vi.mock('../../shared/layouts/useShellCounts', () => ({ useShellCounts: () => ({ unreadNotifications: 0, runsInProgress: 0, runsNeedingYou: 0 }), formatCount: String }))
@@ -29,6 +29,8 @@ vi.mock('wasp/client/operations', () => {
   const getConversation = async () => null
   const getConversationActivity = async () => ({ operations: [] })
   return {
+    useAction: (fn: unknown) => fn, archiveConversation: async () => undefined, markConversationRead: async () => undefined, reopenConversation: async () => undefined,
+    getProjects: 'getProjects',
   getFeatures: 'getFeatures',
     getDemoInfo: 'getDemoInfo',
     getConversation, getConversationActivity, getProject: async () => null, getTask: async () => null,
@@ -71,21 +73,23 @@ afterEach(() => {
 describe('the folded chat and the navigation drawer @SC-1039', () => {
   it('goes somewhere from ☰ in one move, the conversation staying folded away', async () => {
     resizeTo(NARROW)
-    const { router } = renderDataRouter('/chat/t/c1')
-    await waitFor(() => expect(router.state.location.search).toBe('?c=c1'))
+    const { router } = renderDataRouter('/projects/AGX/t/c1')
+    await waitFor(() => expect(router.state.location.search).toBe('?tool=conversations&c=c1'))
     const moves: string[] = []
     router.subscribe((st) => { moves.push(`${st.historyAction} ${st.location.pathname}${st.location.search}`) })
 
     press('Fold the chat away')
+    // Folded away, Chat is not shown: the address names no conversation.
+    await waitFor(() => expect(moves).toEqual(['REPLACE /projects/AGX?tool=conversations']))
     press('Open menu')
     await new Promise((r) => setTimeout(r, 50))
-    expect(moves).toEqual([])
+    expect(moves).toEqual(['REPLACE /projects/AGX?tool=conversations'])
     expect(screen.getByTestId('nav-drawer-backdrop')).toBeTruthy()
 
     fireEvent.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: 'Home' }))
-    await waitFor(() => expect(router.state.location.search).toBe('?c=c1'))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'))
     await new Promise((r) => setTimeout(r, 50))
-    expect(moves).toEqual(['PUSH /', 'REPLACE /?c=c1'])
+    expect(moves).toEqual(['REPLACE /projects/AGX?tool=conversations', 'PUSH /'])
     expect(screen.getByTestId('dock').className).toBe('hidden')
     // The real frame draws the chat's icon in the phone's top bar, beside the harness's stand-in.
     expect(within(screen.getByTestId('mobile-header')).getByTestId('dock-phone-button')).toBeTruthy()

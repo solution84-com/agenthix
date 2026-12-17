@@ -416,12 +416,12 @@ describe('the header\'s tools', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
-  it('has no Summarise now where the person cannot write or the conversation is closed, but still Show its runs @SC-983', () => {
+  it('has no Summarise now where the person cannot write or the conversation is closed, but still Runs @SC-983', () => {
     h.thread.view = { ...baseView, canSpeak: false }
     renderThread()
     fireEvent.click(screen.getByRole('button', { name: 'Conversation menu' }))
     expect(screen.queryByRole('menuitem', { name: /^Summarise now/ })).toBeNull()
-    expect(screen.getByRole('menuitem', { name: 'Show its runs' })).toBeTruthy()
+    expect(screen.getByRole('menuitem', { name: 'Runs' })).toBeTruthy()
     cleanup()
     h.thread.view = { ...baseView, status: 'CLOSED', closedReason: 'PROJECT_DELETED' }
     renderThread()
@@ -441,7 +441,7 @@ describe('the header\'s tools', () => {
       expect(screen.queryByRole('menuitem', { name: 'Delete…' })).toBeNull()
       expect(screen.queryByRole('menuitem', { name: 'Rename' })).toBeNull()
       expect(screen.queryByRole('menuitem', { name: 'Change home' })).toBeNull()
-      expect(screen.getByRole('menuitem', { name: 'Members' })).toBeTruthy()
+      expect(screen.getByRole('menuitem', { name: /^Members/ })).toBeTruthy()
       cleanup()
       h.header = header('ADMIN')
       h.thread.view = { ...baseView, openedById: 'someone-else' }

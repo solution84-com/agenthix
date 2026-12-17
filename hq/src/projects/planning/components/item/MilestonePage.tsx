@@ -20,6 +20,7 @@ import { Progress } from '../task/Progress'
 import { QuickAdd } from '../task/QuickAdd'
 import { useAskFirst } from '../useAskFirst'
 import { MilestoneActivity } from './MilestoneActivity'
+import { useMilestoneDescriptionEdit } from './useMilestoneDescriptionEdit'
 import { MilestoneTasks } from './MilestoneTasks'
 import { useGrouping } from './useGrouping'
 
@@ -88,6 +89,7 @@ export function MilestonePage({ milestone: m, refreshMs, onDeleted }: { mileston
     // Released, it is reopened before anything else; the line says so (tasks.md T5b).
     ...(m.mayPlan && !released ? [{ label: 'Delete…', danger: true, separatorBefore: true, onSelect: () => setAsking('delete') }] : []),
   ]
+  const described = useMilestoneDescriptionEdit(m.id)
   const main = !m.mayPlan ? null : released ? { label: 'Reopen', onSelect: doReopen } : { label: 'Release', onSelect: askRelease }
   usePhoneActions([
     ...(main ? [main] : []), ...menu.map(({ label, onSelect, danger }) => ({ label, onSelect: () => void onSelect(), danger })),
@@ -97,7 +99,7 @@ export function MilestonePage({ milestone: m, refreshMs, onDeleted }: { mileston
       <TaskInTool
         // One long word breaks where the page ends, the field and its words alike.
         title={<div className="min-w-0 wrap-anywhere"><TaskTitleField value={m.name} what="name" readOnly={!may} onSave={async (name) => { await update({ ...id, name }) }} /></div>}
-        description={<TaskDescriptionField value={m.description ?? ''} readOnly={!may} onSave={async (description) => { await update({ ...id, description: description || null }) }} />}
+        description={<TaskDescriptionField value={m.description ?? ''} readOnly={!may} edited={described.edited} onSave={async (description) => { await update({ ...id, description: description || null }); described.readAgain() }} />}
         now={<>
           <Progress of="task" count={m.total} outOfSight={m.unseen > 0 && <MilestoneOutOfSight milestone={m} count={m.unseen} released={released} />} />
           <MilestoneTasks tasks={m.tasks} ungroupedTasks={m.ungroupedTasks} actionOf={actionOf} marked={fresh} ticks={grouping.ticks} bar={grouping.bar}>
