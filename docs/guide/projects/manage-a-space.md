@@ -14,10 +14,10 @@ Only organisation admins make team spaces.
 1. Select **Spaces**, then **New space**.
 2. Give it a **Name**. A **Key** follows the name, in lowercase letters, digits and single hyphens, starting with a letter, such as `finance`; type your own and it stays. The key is the space's address, `/spaces/finance`. `general` and keys starting `person-` are kept for the spaces HQ makes itself.
 3. Add a **Description** if you like.
-4. Under **Admins**, find at least one person to manage it, such as Sam and Priya for Finance. A space with no admin cannot be made.
+4. Under **Admins**, you are already chosen. Keep yourself, add others such as Sam and Priya for Finance, or remove yourself and choose who manages it instead. A space with no admin cannot be made.
 5. Select **Create space**. The new space opens on its **Overview**, with no projects yet.
 
-Making a space does not make an organisation admin an admin or member of it, and an organisation admin who should manage a space is appointed its admin like anyone else. A space's admins add its people and create its projects.
+Being an organisation admin does not make you an admin or member of a space: you are its admin only if you keep yourself among its admins, and otherwise you are appointed like anyone else. A space's admins add its people and create its projects.
 
 ## Add and remove people
 

@@ -5043,7 +5043,7 @@ As an organisation admin, I want to make a team space and appoint its admins, an
 - AC-514a: an organisation admin makes a space with a name, a key, a description and at least one admin; it opens empty, and a member's attempt is refused.
 - AC-514b: its admins add anyone in the organisation, make or unmake admins and remove people; the page says being in the space gives nothing inside a project, and lists no private project's members.
 - AC-514c: removing or demoting its last admin is refused with the reason and nothing changes; if the last admin leaves the organisation, its card, Overview and Settings tell organisation admins alone that it has no admin, and they appoint one; there, everyone else is told to ask an organisation admin.
-- AC-514d: an organisation admin is not an admin or member of a space by being one, and changes its key; its admins change its name, description and default site.
+- AC-514d: an organisation admin is not an admin or member of a space merely by being an organisation admin, and changes its key; whoever makes a space names its admins and may name themselves (through a tool, naming nobody makes them its admin); its admins change its name, description and default site. *(Changed 2026-12-18)*
 
 ### US-515 — Create a project in a space, with its dates
 
