@@ -29,8 +29,12 @@ let epic: Made
 const minimiseChat = async (page: Page) => {
   if ((await page.getByTestId('dock').getAttribute('data-position')) !== 'collapsed') await page.keyboard.press('ControlOrMeta+j')
 }
-/** The screen as it is now, in light and in dark, for the lead's review. */
+/**
+ * The screen as it is now, in light and in dark, for the lead's review. Not in CI, where nobody looks at them and the two
+ * reloads a screen costs there bring a test near its time limit.
+ */
 async function pictured(page: Page, name: string, at: () => Promise<unknown> = async () => {}, part?: () => ReturnType<Page['locator']>) {
+  if (process.env.CI) return
   mkdirSync(SHOTS, { recursive: true })
   for (const theme of ['light', 'dark'] as const) {
     await page.evaluate(t => localStorage.setItem('agenthix-theme', t), theme)
