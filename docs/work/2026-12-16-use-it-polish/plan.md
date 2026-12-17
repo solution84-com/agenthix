@@ -28,7 +28,8 @@ owner accepts each group. Only then does the next round start.
 ## Decision records
 
 - **Depends on:** adr-0096 (a conversation belongs to a place). Accepted.
-- **Implements:** None.
+- **Implements:** adr-0238 (the right panel is opened only by the person, and maximising is a state of the page),
+  written at the close.
 - **Revisits:** adr-0128 (the open conversation is docked, and navigation never closes it). Round 1 keeps its core —
   one open conversation, docked, never closed by navigating — but changes what shares its panel (the list and a new
   conversation as docked views beside it) and may change how a maximised conversation is addressed (group 4). If the
@@ -131,3 +132,27 @@ its own findings.
 | G4 | Maximise is `?full=chat` or `?full=list` on the page it came from, not a `/chat/…` address: `/chat/t/<id>` already meant docked beside the page. This revisits adr-0128's addresses; a record is written at the close |
 | R2.1 | Manage's menu stays docked beside the left rail on its pages even when a person has panels set to float: a floating panel comes up from its left-rail button, and Manage's button is on the right rail, so floating would have left the admin pages without a menu. Between 1024 and 1279 px the page is narrower for it |
 | R2.1 | On a phone, /chat opens the list full screen (`/?full=list`): showing the list and then going Home counted as a move of the page and hid it again |
+
+## Closing note
+
+**Closed 17 Dec 2026.** Accepted by the owner, round by round, on the rehearsal hq with the real plan loaded: round 1
+(G1 the task page; G2–G4 the conversations panel, the rails and maximise, and the one conversation list) and round 2
+(R2.1, managing the organisation inside the shell). The owner then said the unit was complete.
+
+- **Open items closed in the unit:** the phone `/chat` list hiding itself; the phone drawer opening out of sight of the
+  Manage section on admin pages; the sample comments used for review, deleted from the rehearsal installation.
+- **Deferred, as issues** (none blocks a release): agenthix#438 (a description's header can say "written" when it was
+  changed earlier than the Activity read), agenthix#439 (⌘J may not hide the panel a second time while the caret is in
+  the message box), agenthix#440 (between 768 and 1023 px four buttons show twice). Agent conversations crowding the
+  list is queued outside this repository.
+- **Decided and not deferred:** Runs in Chat's ⋯ has no count; Undo after Archive is a line under the bar, not a toast;
+  a draft is not kept across a reload.
+- **Decision records:** adr-0238 written and accepted; adr-0128 annotated (its addresses refined by adr-0238; the admin
+  area now renders inside the shell); adr-0096 still holds.
+- **QA:** the contract is written: SC-2521 to SC-2538 added, 27 scenarios rewritten for the changed behaviour, SC-1031
+  retired; US-552 and US-553 added; the covering tests tagged. No QA audit ran at the close: these entries await the
+  audit before release.
+- **Testing:** the pull request's checks are the regression (CI first); the unit tests and the changed screens'
+  browser specs passed on the branch.
+
+The plan is frozen from here.
