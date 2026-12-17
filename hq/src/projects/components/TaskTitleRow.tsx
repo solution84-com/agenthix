@@ -1,6 +1,6 @@
 import { PinButton } from '../../pins/components/PinButton'
 import { useRecordOpen } from '../../navigation/useRecordOpen'
-import { TaskTitleField } from './TaskTextFields'
+import { TaskTitleField, TITLE_ACTION } from './TaskTextFields'
 
 /**
  * A task's title, edited in place, with its pin to the right (navigation, places.md L12): the same in the Tasks tool,
@@ -16,7 +16,7 @@ export function TaskTitleRow({ taskId, title, readOnly, onSave }: {
   return (
     <div className="flex min-w-0 items-start gap-1">
       <div className="min-w-0 flex-1"><TaskTitleField value={title} readOnly={readOnly} onSave={onSave} /></div>
-      <PinButton kind="TASK" itemId={taskId} className="mt-0.5 shrink-0" says={{ pin: `Pin ${title}`, unpin: `Unpin ${title}` }} />
+      <PinButton kind="TASK" itemId={taskId} className={`shrink-0 ${TITLE_ACTION} max-sm:w-11 max-sm:p-3.5`} says={{ pin: `Pin ${title}`, unpin: `Unpin ${title}` }} />
     </div>
   )
 }

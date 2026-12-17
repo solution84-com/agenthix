@@ -54,7 +54,8 @@ export function TaskInTool(p: TaskInToolProps) {
         <div className="min-w-0 space-y-4 @2xl:col-start-1 @2xl:row-start-1">
           <div className="space-y-1">
             {p.title}
-            {p.description}
+            {/* The description's card stands a little apart from the title's line; with nothing in it, it takes no room. */}
+            <div className="pt-2 empty:hidden">{p.description}</div>
           </div>
           {p.now}
         </div>

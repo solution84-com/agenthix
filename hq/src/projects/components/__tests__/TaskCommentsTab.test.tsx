@@ -43,7 +43,7 @@ const re = (id: string, minute: number, content: string, parentId: string, over:
 const mine = { userId: 'u-sam', userName: 'You' }
 const draw = (over: Partial<Parameters<typeof TaskCommentsTab>[0]> = {}) => render(<TaskCommentsTab task={task()} rights={role('MEMBER')} {...over} />)
 const topics = () => screen.getAllByTestId('comment-thread')
-const openReply = (t: HTMLElement) => { fireEvent.click(within(t).getByRole('button', { name: 'Reply, or @ someone' })); return within(t).getByRole('textbox', { name: 'Reply, or @ someone' }) as HTMLTextAreaElement }
+const openReply = (t: HTMLElement) => { fireEvent.click(within(t).getByRole('button', { name: 'Reply' })); return within(t).getByRole('textbox', { name: 'Reply, or @ someone' }) as HTMLTextAreaElement }
 const type = (box: HTMLTextAreaElement, value: string) => { fireEvent.change(box, { target: { value } }); box.setSelectionRange(value.length, value.length); fireEvent.select(box) }
 
 beforeEach(() => {
@@ -113,7 +113,7 @@ describe('writing', () => {
   it('starts a topic at the end, and replies in the topic’s one box', async () => {
     h.comments = [c('a', 1, 'When?'), re('a1', 2, 'Friday.', 'a')]
     draw()
-    expect(screen.getAllByRole('button', { name: 'Reply, or @ someone' })).toHaveLength(1)
+    expect(screen.getAllByRole('button', { name: 'Reply' })).toHaveLength(1)
     type(openReply(topics()[0]), 'Good.')
     fireEvent.click(within(topics()[0]).getByRole('button', { name: 'Reply' }))
     await waitFor(() => expect(h.add).toHaveBeenCalledWith({ taskId: `t${taskId}`, content: 'Good.', mentions: [], parentId: 'a' }))
@@ -163,7 +163,7 @@ describe('writing', () => {
     cleanup()
     const closed = taskRights({ isMember: true, myRole: 'ADMIN', closedAt: new Date() })
     draw({ rights: closed })
-    for (const name of ['Start a new topic', 'Reply, or @ someone']) expect(screen.queryByRole('button', { name })).toBeNull()
+    for (const name of ['Start a new topic', 'Reply']) expect(screen.queryByRole('button', { name })).toBeNull()
     expect(screen.getByText('When?')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Resolve' })).toBeNull()
   })
@@ -276,7 +276,7 @@ describe('someone else’s change, while this person writes', () => {
     h.comments = [c('a', 3, 'When?')]
     const other = view()
     other.read([c('a', 3, 'When?', { resolvedAt: new Date() })])
-    expect(screen.queryByRole('button', { name: 'Reply, or @ someone' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Reply' })).toBeNull()
   })
 
   it('an edit keeps its words when the topic is resolved, and when more replies arrive', () => {

@@ -278,7 +278,7 @@ test('a milestone’s page: renamed, released, which asks first, then reopened a
   await page.goto(`/projects/${BAKERY.key}?tool=roadmap`)
   await section(page, 'Second shop opens').getByRole('link', { name: 'Second shop opens' }).click()
   await expect(page).toHaveURL(new RegExp(`/milestones/${BAKERY.key}-${opening.number}(\\?|$)`))
-  await page.getByRole('button', { name: 'Name: Second shop opens. Edit' }).click()
+  await page.getByRole('button', { name: 'Edit the name' }).click()
   await page.getByRole('textbox', { name: 'Name' }).fill('The second shop')
   await page.getByRole('button', { name: 'Save' }).click()
   await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toContainText('The second shop')

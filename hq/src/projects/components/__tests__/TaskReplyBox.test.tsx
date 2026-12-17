@@ -44,7 +44,7 @@ const re = (id: string, minute: number, content: string, parentId: string, over:
 const mine = { userId: 'u-sam', userName: 'You' }
 const draw = (over: Partial<Parameters<typeof TaskCommentsTab>[0]> = {}) => render(<TaskCommentsTab task={task()} rights={role('MEMBER')} {...over} />)
 const topics = () => screen.getAllByTestId('comment-thread')
-const openReply = (t: HTMLElement) => { fireEvent.click(within(t).getByRole('button', { name: 'Reply, or @ someone' })); return within(t).getByRole('textbox', { name: 'Reply, or @ someone' }) as HTMLTextAreaElement }
+const openReply = (t: HTMLElement) => { fireEvent.click(within(t).getByRole('button', { name: 'Reply' })); return within(t).getByRole('textbox', { name: 'Reply, or @ someone' }) as HTMLTextAreaElement }
 const type = (box: HTMLTextAreaElement, value: string) => { fireEvent.change(box, { target: { value } }); box.setSelectionRange(value.length, value.length); fireEvent.select(box) }
 
 beforeEach(() => {
@@ -56,7 +56,7 @@ beforeEach(() => {
 afterEach(cleanup)
 
 
-const line = (t: HTMLElement) => within(t).queryByRole('button', { name: 'Reply, or @ someone' })
+const line = (t: HTMLElement) => within(t).queryByRole('button', { name: 'Reply' })
 const box = (t: HTMLElement) => within(t).queryByRole('textbox', { name: 'Reply, or @ someone' }) as HTMLTextAreaElement | null
 const later = () => act(async () => { await new Promise(r => setTimeout(r, 5)) })
 const focusOn = async (el: HTMLElement) => { act(() => { el.focus() }); await later() }
@@ -65,29 +65,26 @@ const pressing = async (el: HTMLElement) => { fireEvent.mouseDown(el); act(() =>
 beforeEach(() => { h.comments = [c('a', 5, 'When?'), c('b', 3, 'Who?')] })
 
 describe('a reply box @SC-2450', () => {
-  it('is one line at rest, and pressed a small box of two lines, with Aa for the formatting', async () => {
+  it('is one line at rest, and pressed a card: its bar with Cancel and Reply, Write, Preview, the formatting, a box of a few lines', async () => {
     draw()
     expect(line(topics()[0])).toBeTruthy()
     const small = openReply(topics()[0])
-    expect(small.rows).toBe(2)
+    expect((small.parentElement as HTMLElement).style.height).toBe('7.5rem')
     expect(document.activeElement).toBe(small)
     const own = within(topics()[0])
-    expect(own.queryByRole('toolbar', { name: 'Formatting' })).toBeNull()
-    expect(own.queryByRole('tab', { name: 'Preview' })).toBeNull()
-    for (const name of ['Formatting and Preview', 'Name someone', 'Cancel', 'Reply']) expect(own.getByRole('button', { name })).toBeTruthy()
+    expect(own.getByRole('toolbar', { name: 'Formatting' })).toBeTruthy()
+    expect(own.getByRole('tab', { name: 'Preview' })).toBeTruthy()
+    for (const name of ['Name someone', 'Cancel', 'Reply', 'Expand']) expect(own.getByRole('button', { name })).toBeTruthy()
     // The other topic's is still a line.
     expect(line(topics()[1])).toBeTruthy()
   })
 
-  it('brings the formatting and Preview with Aa, and keeps the words and the caret place', async () => {
+  it('keeps the words through Preview and back', async () => {
     draw()
-    const small = openReply(topics()[0])
-    type(small, 'The checkout')
-    fireEvent.click(within(topics()[0]).getByRole('button', { name: 'Formatting and Preview' }))
-    expect(within(topics()[0]).getByRole('toolbar', { name: 'Formatting' })).toBeTruthy()
-    expect(within(topics()[0]).getByRole('tab', { name: 'Preview' })).toBeTruthy()
-    expect(box(topics()[0])).toBe(small)
-    expect(small.value).toBe('The checkout')
+    type(openReply(topics()[0]), 'The checkout')
+    fireEvent.click(within(topics()[0]).getByRole('tab', { name: 'Preview' }))
+    fireEvent.click(within(topics()[0]).getByRole('tab', { name: 'Write' }))
+    expect(box(topics()[0])!.value).toBe('The checkout')
   })
 
   it('left empty, it closes by itself when the focus goes elsewhere', async () => {
@@ -118,9 +115,8 @@ describe('a reply box @SC-2450', () => {
     draw()
     const small = openReply(topics()[0])
     const own = within(topics()[0])
-    await focusOn(own.getByRole('button', { name: 'Formatting and Preview' }))
+    await focusOn(own.getByRole('button', { name: 'Bold' }))
     expect(box(topics()[0])).toBe(small)
-    fireEvent.click(own.getByRole('button', { name: 'Formatting and Preview' }))
     await focusOn(own.getByRole('tab', { name: 'Preview' }))
     fireEvent.click(own.getByRole('tab', { name: 'Preview' }))
     expect(own.getByTestId('markdown-preview')).toBeTruthy()
@@ -139,14 +135,12 @@ describe('a reply box @SC-2450', () => {
   it('stays when a press on its own button takes the focus from the box without giving it to the button', async () => {
     draw()
     const small = openReply(topics()[0])
-    const aa = within(topics()[0]).getByRole('button', { name: 'Formatting and Preview' })
-    fireEvent.mouseDown(aa)
+    const expand = within(topics()[0]).getByRole('button', { name: 'Expand' })
+    fireEvent.mouseDown(expand)
     fireEvent.blur(small, { relatedTarget: null })
     await later()
-    fireEvent.mouseUp(aa)
-    fireEvent.click(aa)
+    fireEvent.mouseUp(expand)
     expect(box(topics()[0])).toBe(small)
-    expect(within(topics()[0]).getByRole('toolbar', { name: 'Formatting' })).toBeTruthy()
   })
 
   it('stays when a name is chosen from its list, which keeps the caret in the box', async () => {
@@ -188,13 +182,13 @@ describe('a reply box @SC-2450', () => {
     expect(openReply(topics()[0]).value).toBe('')
   })
 
-  it('a new topic’s box is the same small box, with the formatting behind Aa, and left empty it closes too', async () => {
+  it('a new topic’s box is the same card, its bar holding Comment, and left empty it closes too', async () => {
     draw()
     fireEvent.click(screen.getByRole('button', { name: 'Start a new topic' }))
     const start = screen.getByRole('textbox', { name: 'Start a new topic' }) as HTMLTextAreaElement
-    expect(start.rows).toBe(2)
-    expect(screen.queryByRole('toolbar', { name: 'Formatting' })).toBeNull()
-    expect(screen.getByRole('button', { name: 'Formatting and Preview' })).toBeTruthy()
+    expect(screen.getByText('New topic')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Comment' })).toBeTruthy()
+    expect(screen.getByRole('toolbar', { name: 'Formatting' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Name someone' })).toBeTruthy()
     await focusOn(line(topics()[0])!)
     expect(screen.queryByRole('textbox', { name: 'Start a new topic' })).toBeNull()
@@ -211,21 +205,21 @@ describe('a reply box @SC-2450', () => {
     expect(start.value).toBe('Who decides?')
   })
 
-  it('its help stays beside Aa, and in reach', () => {
+  it('its help stays beside @, and in reach', () => {
     draw()
     fireEvent.click(screen.getByRole('button', { name: 'Start a new topic' }))
     expect(screen.getByRole('button', { name: /For the task’s record/ })).toBeTruthy()
   })
 
-  it('a comment being changed is the same small box, and does not close when empty: it is the person’s, to save or cancel', async () => {
+  it('a comment being changed is the same card, and does not close when empty: it is the person’s, to save or cancel', async () => {
     h.comments = [c('a', 5, 'When?', mine)]
     draw()
     fireEvent.click(screen.getByRole('button', { name: 'This topic: more' }))
     fireEvent.click(screen.getByRole('menuitem', { name: 'Edit' }))
     const edit = screen.getByRole('textbox', { name: 'Edit comment' }) as HTMLTextAreaElement
-    expect(edit.rows).toBe(2)
-    expect(screen.queryByRole('toolbar', { name: 'Formatting' })).toBeNull()
-    expect(screen.getByRole('button', { name: 'Formatting and Preview' })).toBeTruthy()
+    expect(screen.getByText('Editing')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Save' })).toBeTruthy()
+    expect(screen.getByRole('toolbar', { name: 'Formatting' })).toBeTruthy()
     type(edit, '')
     await focusOn(screen.getByRole('button', { name: 'Start a new topic' }))
     expect(screen.getByRole('textbox', { name: 'Edit comment' })).toBe(edit)

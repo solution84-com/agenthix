@@ -1,22 +1,8 @@
 import { useLayoutEffect, useRef, useState, type ClipboardEvent, type DragEvent, type ReactNode, type RefObject } from 'react'
-import { Bold, Code, Heading2, Italic, Link, List, ListChecks, ListOrdered } from 'lucide-react'
-import { Tooltip } from './Tooltip'
-import { DISABLED, FIELD_BOX, FOCUS_RING_INSET, SCROLL_EDGE_FADE } from './controlStyles'
+import { FIELD_BOX } from './controlStyles'
 import { SegmentedControl } from './SegmentedControl'
-import { applyMarkdownFormat, type MarkdownFormat } from './markdownFormat'
-
-const TOOLS: { format: MarkdownFormat; label: string; icon: ReactNode }[] = [
-  { format: 'heading', label: 'Heading', icon: <Heading2 size={14} aria-hidden /> },
-  { format: 'bold', label: 'Bold', icon: <Bold size={14} aria-hidden /> },
-  { format: 'italic', label: 'Italic', icon: <Italic size={14} aria-hidden /> },
-  { format: 'bullet', label: 'Bulleted list', icon: <List size={14} aria-hidden /> },
-  { format: 'numbered', label: 'Numbered list', icon: <ListOrdered size={14} aria-hidden /> },
-  { format: 'checklist', label: 'Checklist', icon: <ListChecks size={14} aria-hidden /> },
-  { format: 'link', label: 'Link', icon: <Link size={14} aria-hidden /> },
-  { format: 'code', label: 'Code', icon: <Code size={14} aria-hidden /> },
-]
-
-const TABS = [{ value: 'write', label: 'Write' }, { value: 'preview', label: 'Preview' }] as const
+import { FormattingToolbar, MARKDOWN_TABS, useFormat } from './markdownTools'
+import { MarkdownCardBox, type MarkdownBoxCard } from './MarkdownCardBox'
 
 export interface MarkdownBoxProps {
   value: string
@@ -41,6 +27,13 @@ export interface MarkdownBoxProps {
   defaultTab?: 'write' | 'preview'
   /** A reply's form: two lines, growing, with no Write/Preview and no toolbar. The caller's footer holds the button that turns it off. */
   compact?: boolean
+  /**
+   * Written in a card (`TEXT_CARD`, `MarkdownCardBox`): the caller's bar on top with its buttons, then Write, Preview,
+   * the toolbar and ⤢; the text at the size it is shown, in a box of a set height that scrolls inside, with a grip that
+   * drags it to any height, remembered on this device; ⌘↵ from anywhere in it submits. ⤢ spreads it over the content
+   * area until ⤡ or Esc. Not with `compact`.
+   */
+  card?: MarkdownBoxCard
 }
 
 /**
@@ -48,6 +41,11 @@ export interface MarkdownBoxProps {
  * it will read. The comments, a new task's description and the description write with it.
  */
 export function MarkdownBox(p: MarkdownBoxProps) {
+  if (p.card && !p.compact) return <MarkdownCardBox {...p} card={p.card} />
+  return <PlainMarkdownBox {...p} />
+}
+
+function PlainMarkdownBox(p: MarkdownBoxProps) {
   const [tab, setTab] = useState<'write' | 'preview'>(p.defaultTab ?? 'write')
   const own = useRef<HTMLTextAreaElement>(null)
   const ref = p.textareaRef ?? own
@@ -61,36 +59,13 @@ export function MarkdownBox(p: MarkdownBoxProps) {
     el.style.height = `${el.scrollHeight}px`
   }, [p.compact, p.value, ref])
 
-  const format = (f: MarkdownFormat) => {
-    const el = ref.current
-    const start = el?.selectionStart ?? p.value.length
-    const end = el?.selectionEnd ?? p.value.length
-    const edit = applyMarkdownFormat(p.value, start, end, f)
-    p.onChange(edit.value)
-    requestAnimationFrame(() => {
-      ref.current?.focus()
-      ref.current?.setSelectionRange(edit.selectionStart, edit.selectionEnd)
-    })
-  }
+  const format = useFormat(p.value, p.onChange, ref)
 
   return (
     <div className={`overflow-hidden rounded-xl ${FIELD_BOX} ${p.fill ? 'flex min-h-0 flex-col lg:flex-1' : ''}`}>
       {!p.compact && <div className="flex flex-wrap items-center gap-1 border-b border-border-subtle px-2 py-1.5 max-sm:flex-nowrap">
-        <SegmentedControl kind="tabs" label="Write or preview" options={TABS} value={tab} onChange={setTab} />
-        {tab === 'write' && (
-          <div role="toolbar" aria-label="Formatting" className={`ml-auto flex flex-wrap gap-0.5 max-sm:min-w-0 max-sm:flex-nowrap max-sm:overflow-x-auto ${SCROLL_EDGE_FADE}`}>
-            {TOOLS.map(t => (
-              <Tooltip key={t.format} label={t.label} side="top">
-                <button
-                  type="button" aria-label={t.label} disabled={p.disabled} onClick={() => format(t.format)}
-                  className={`flex items-center justify-center rounded-lg p-1.5 text-text-muted transition-colors not-disabled:hover:bg-surface-hover not-disabled:hover:text-text-primary not-disabled:active:bg-surface-pressed ${FOCUS_RING_INSET} ${DISABLED} max-sm:h-11 max-sm:w-11`}
-                >
-                  {t.icon}
-                </button>
-              </Tooltip>
-            ))}
-          </div>
-        )}
+        <SegmentedControl kind="tabs" label="Write or preview" options={MARKDOWN_TABS} value={tab} onChange={setTab} />
+        {tab === 'write' && <FormattingToolbar disabled={p.disabled} onFormat={format} />}
       </div>}
       {shown === 'write' ? (
         <textarea

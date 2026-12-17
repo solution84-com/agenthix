@@ -102,7 +102,7 @@ export function TaskCommentsTab({ task, rights, seesWork = true, embed, focusCom
       {read.nudge}
       <div className="pb-4">
         <TalkBox
-          me={me} people={people} label="Start a new topic" action="Comment" value={draft} onChange={setDraft} why={rights.whyNotComment} render={render} offered={offered}
+          me={me} people={people} label="Start a new topic" heading="New topic" action="Comment" value={draft} onChange={setDraft} why={rights.whyNotComment} render={render} offered={offered}
           onSend={(text, mentions) => acts.add(text, mentions)}
           hint={seesWork && (
             <Tooltip label={WHAT_FOR} side="top" wrap>
@@ -114,7 +114,8 @@ export function TaskCommentsTab({ task, rights, seesWork = true, embed, focusCom
         />
       </div>
       {topics.length > 0 ? (
-        <div className="divide-y divide-border-subtle border-b border-border-subtle">
+        // A line between topics, in place of a card round each comment.
+        <div className="divide-y divide-border *:py-5 *:first:pt-0 *:last:pb-0">
           {topics.map(t => (
             <Topic
               key={t.comment.id} topic={t} me={me} people={people} linked={linkedIn(t)} acts={acts} render={render} whyNot={rights.whyNotComment} admin={rights.admin}

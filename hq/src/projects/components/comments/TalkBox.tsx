@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type 
 import { flushSync } from 'react-dom'
 import { Nudge } from '@agenthix/ui/attention'
 import { PersonAvatar } from '@agenthix/ui/people'
-import { Button, CONTROL_HEIGHT, FIELD, FOCUS_RING, MarkdownBox, MENU_ITEM, MENU_ITEM_CHOSEN } from '@agenthix/ui/primitives'
+import { Button, CONTROL_HEIGHT, FIELD, FOCUS_RING, MarkdownBox, MENU_ITEM, MENU_ITEM_CHOSEN, submitKeys } from '@agenthix/ui/primitives'
 import { mentionedIn, peopleMatching, putMention, typingMention, type Named } from './mentions'
 
 export interface TalkBoxProps {
@@ -32,21 +32,31 @@ export interface TalkBoxProps {
   offered?: number
   /** Beside the buttons: what the box is for. */
   hint?: ReactNode
+  /** Its bar's words, over the box: "New topic", "Reply", "Editing". */
+  heading?: string
+  /** Closed, a small button with this word ("Reply") under the thread, in place of a line to write in. */
+  closedAs?: string
 }
+
+/** What ⌘↵ does, in the footer's words. */
+const DOES: Record<string, string> = { Comment: 'comments', Reply: 'replies', Save: 'saves' }
+
+/** How tall a comment's box starts: a few lines. Dragged, its height is remembered apart from a description's. */
+const COMMENT_HEIGHT = { key: 'comment', initial: '7.5rem' }
 
 /**
  * Where a comment is written: one line until it is pressed, then the Markdown box. An @ lists the people who may be
  * named. Closed by Cancel, it drops what was typed; one that couldn't be sent keeps it. One that is not a comment being
- * changed also closes when the person leaves it empty, and only then. Formatting and Preview are behind Aa.
+ * changed also closes when the person leaves it empty, and only then. Open, it is a card: a bar with Cancel and its
+ * button, then Write, Preview, the formatting and ⤢, a box of a few lines with a grip to drag it taller, and ⌘↵ sends.
  */
-export function TalkBox({ me, people, label, action, value, onChange, onSend, render, why, editing = false, onCancel, onOpen, note, offered = 0, hint }: TalkBoxProps) {
+export function TalkBox({ me, people, label, action, value, onChange, onSend, render, why, editing = false, onCancel, onOpen, note, offered = 0, hint, heading, closedAs }: TalkBoxProps) {
   const [pressed, setPressed] = useState(editing)
   const [busy, setBusy] = useState(false)
   const [caret, setCaret] = useState(0)
   const [at, setAt] = useState(0)
   const [putAway, setPutAway] = useState(false)
   const [picked, setPicked] = useState<string[]>([])
-  const [formatting, setFormatting] = useState(false)
   const box = useRef<HTMLTextAreaElement>(null)
   const whole = useRef<HTMLDivElement>(null)
   // Words put in it from elsewhere open it; and one with words in it stays, though its writer may no longer send them.
@@ -64,7 +74,7 @@ export function TalkBox({ me, people, label, action, value, onChange, onSend, re
     box.current?.focus({ preventScroll: true })
   }, [offered])
 
-  const close = () => { onChange(''); setPressed(false); setPicked([]); setFormatting(false); onCancel?.() }
+  const close = () => { onChange(''); setPressed(false); setPicked([]); onCancel?.() }
 
   // Leaving it empty closes it. Its own buttons, its list of people, its Preview and another window don't leave it.
   const latest = useRef({ value, busy })
@@ -81,7 +91,7 @@ export function TalkBox({ me, people, label, action, value, onChange, onSend, re
   const closeIfEmpty = () => {
     // Once the focus has settled: leaving for another window leaves the page without focus.
     if (!document.hasFocus() || whole.current?.contains(document.activeElement) || latest.current.busy || latest.current.value.trim() !== '') return
-    onChange(''); setPressed(false); setPicked([]); setFormatting(false)
+    onChange(''); setPressed(false); setPicked([])
   }
   const leaving = (e: FocusEvent<HTMLDivElement>) => {
     if (editing || (e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget)) || pointer.current.inside) return
@@ -99,10 +109,6 @@ export function TalkBox({ me, people, label, action, value, onChange, onSend, re
     el?.focus()
     el?.setSelectionRange(to + lead.length + 1, to + lead.length + 1)
   }
-  const showFormatting = () => {
-    setFormatting(f => !f)
-    requestAnimationFrame(() => box.current?.focus())
-  }
   const send = async () => {
     const text = value.trim()
     if (!text || busy) return
@@ -112,7 +118,6 @@ export function TalkBox({ me, people, label, action, value, onChange, onSend, re
       onChange('')
       setPressed(false)
       setPicked([])
-      setFormatting(false)
     } catch {
       // The caller says why; the words stay here to send again.
     } finally {
@@ -168,24 +173,25 @@ export function TalkBox({ me, people, label, action, value, onChange, onSend, re
       )}
       <MarkdownBox
         value={value} onChange={(v) => { onChange(v); look(); setAt(0); setPutAway(false) }} renderPreview={render} textareaRef={box}
-        label={label} placeholder={label} disabled={busy} onSubmit={() => void send()} autoFocus={pressed} compact={!formatting}
+        label={label} placeholder={label} disabled={busy} onSubmit={() => void send()} autoFocus={pressed}
+        card={{
+          head: <>
+            <span className="min-w-0 truncate font-medium text-text-primary">{heading ?? (editing ? 'Editing' : label)}</span>
+            <span className="ml-auto flex shrink-0 gap-2">
+              <Button type="button" variant="secondary" size="sm" disabled={busy} onClick={close}>Cancel</Button>
+              <Button type="button" variant="secondary" size="sm" disabled={busy || !value.trim()} onClick={() => void send()}>{busy ? 'Sending…' : action}</Button>
+            </span>
+          </>,
+          height: COMMENT_HEIGHT,
+        }}
         footer={
           <>
-            <span className="flex gap-0.5">
-              <button
-                type="button" aria-label="Formatting and Preview" aria-pressed={formatting} disabled={busy} onClick={showFormatting}
-                className={`rounded-lg px-2 py-1 text-small font-medium text-text-muted hover:bg-surface-hover hover:text-text-primary aria-pressed:bg-surface-hover aria-pressed:text-text-primary max-sm:min-h-11 max-sm:min-w-11 ${FOCUS_RING}`}
-              >Aa</button>
-              <button
-                type="button" aria-label="Name someone" disabled={busy} onClick={named}
-                className={`rounded-lg px-2 py-1 text-small font-medium text-text-muted hover:bg-surface-hover hover:text-text-primary max-sm:min-h-11 max-sm:min-w-11 ${FOCUS_RING}`}
-              >@</button>
-            </span>
+            <button
+              type="button" aria-label="Name someone" disabled={busy} onClick={named}
+              className={`rounded-lg px-2 py-1 text-small font-medium text-text-muted hover:bg-surface-hover hover:text-text-primary max-sm:min-h-11 max-sm:min-w-11 ${FOCUS_RING}`}
+            >@</button>
             {hint}
-            <span className="ml-auto flex gap-2">
-              <Button type="button" variant="secondary" disabled={busy} onClick={close}>Cancel</Button>
-              <Button type="button" variant="secondary" disabled={busy || !value.trim()} onClick={() => void send()}>{busy ? 'Sending…' : action}</Button>
-            </span>
+            <span className="text-micro text-text-muted">Markdown · {submitKeys()} {DOES[action] ?? 'sends'}</span>
           </>
         }
       />
@@ -195,6 +201,13 @@ export function TalkBox({ me, people, label, action, value, onChange, onSend, re
   // Who may not write here has no box to press, only the line that says why (tasks.md T5b); words already in one stay.
   if (why && !open) return null
   if (editing) return <div className="pt-1">{written}</div>
+  if (closedAs && !open) {
+    return (
+      <div ref={whole} className="pl-8.5">
+        <Button type="button" variant="ghost" size="sm" className="-ml-2.5 max-sm:min-h-11" onClick={() => setPressed(true)}>{closedAs}</Button>
+      </div>
+    )
+  }
   return (
     <div ref={whole} className="flex gap-2.5">
       <span className="mt-1.5">{me ? <PersonAvatar person={me} src={null} size="sm" /> : <span aria-hidden className="block size-6 rounded-full bg-surface-3" />}</span>

@@ -110,7 +110,7 @@ export function Topic({ topic: { comment: first, replies }, me, people, linked, 
   ]
   const draw = (c: Said, items: BoardMenuItem[]) => (
     <TaskComment
-      key={c.id} comment={c} me={me} now={now}
+      key={c.id} comment={c} me={me} now={now} bare={editing === c.id}
       renderContent={x => (editing === x.id
         ? <EditBox comment={x} acts={acts} people={people} render={render} whyNot={whyNot} removed={removed ? 'topic' : lost ? 'reply' : null} onDone={editDone} />
         // Its writer took the words away, and replies they can't read kept the topic.
@@ -125,7 +125,7 @@ export function Topic({ topic: { comment: first, replies }, me, people, linked, 
   )
   const Icon = open ? ChevronDown : ChevronRight
   return (
-    <div className="space-y-3 py-4 first:pt-0" data-testid="comment-thread">
+    <div className="space-y-3" data-testid="comment-thread">
       {resolved && !stayed && !removed && (
         <button
           type="button" aria-expanded={open} onClick={() => setOpen(!open)}
@@ -135,17 +135,24 @@ export function Topic({ topic: { comment: first, replies }, me, people, linked, 
           <span className="shrink-0 text-text-muted">· {first.authorType === 'AGENT' ? first.agentName : first.userName} · {replies.length} {replies.length === 1 ? 'reply' : 'replies'} · Resolved</span>
         </button>
       )}
-      {open && (removed && editing !== first.id ? <p className="text-body text-text-secondary">{TOPIC_REMOVED}</p> : draw(first, menu))}
-      {open && !(removed && editing === first.id) && (
-        <div className="ml-3 space-y-3 border-l border-border-subtle pl-5 sm:ml-8 sm:pl-4" data-testid="comment-replies">
-          {earlier > 0 && (
-            <button type="button" onClick={() => setWhole(true)} className={`rounded text-small font-medium text-text-secondary hover:text-text-primary max-sm:min-h-11 ${FOCUS_RING}`}>
-              Show {earlier} earlier replies
-            </button>
+      {open && (
+        // Open, the topic is one thread: a line down its avatars, from what was first said to the box to answer it,
+        // drawn under them.
+        <div className="relative isolate space-y-3">
+          <span aria-hidden className="absolute top-5 bottom-5 left-3 -z-10 w-px -translate-x-1/2 bg-border" />
+          {removed && editing !== first.id ? <p className="ml-8.5 text-body text-text-secondary">{TOPIC_REMOVED}</p> : draw(first, menu)}
+          {!(removed && editing === first.id) && (
+            <div className="space-y-3" data-testid="comment-replies">
+              {earlier > 0 && (
+                <button type="button" onClick={() => setWhole(true)} className={`ml-8.5 rounded text-small font-medium text-text-secondary hover:text-text-primary max-sm:min-h-11 ${FOCUS_RING}`}>
+                  Show {earlier} earlier replies
+                </button>
+              )}
+              {listed.slice(earlier).map(c => draw(c, own(c)))}
+              <TalkBox closedAs="Reply" me={me} people={people} label="Reply, or @ someone" heading="Reply" action={removed ? 'Start a new topic' : 'Reply'} value={reply} onChange={setReply} why={whyNot} render={render} onOpen={setReplying}
+                note={stayed && !removed && 'This topic was resolved. A reply reopens it.'} onSend={(text, mentions) => acts.add(text, mentions, removed ? undefined : first.id)} />
+            </div>
           )}
-          {listed.slice(earlier).map(c => draw(c, own(c)))}
-          <TalkBox me={me} people={people} label="Reply, or @ someone" action={removed ? 'Start a new topic' : 'Reply'} value={reply} onChange={setReply} why={whyNot} render={render} onOpen={setReplying}
-            note={stayed && !removed && 'This topic was resolved. A reply reopens it.'} onSend={(text, mentions) => acts.add(text, mentions, removed ? undefined : first.id)} />
         </div>
       )}
     </div>

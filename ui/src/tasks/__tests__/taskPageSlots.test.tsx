@@ -48,4 +48,19 @@ describe('a comment', () => {
     expect(screen.getByText('Resolve')).toBeTruthy()
     expect(screen.queryByText('Reply')).toBeNull()
   })
+
+  it('is no card: its line holds who, Agent, when and what can be done; its words are under it, flush', () => {
+    render(<TaskComment now={new Date()} aside={<button>Resolve</button>} comment={{ id: 'c', content: 'Done.', createdAt: new Date(), authorType: 'AGENT', agentName: 'Juniper' }} />)
+    const head = screen.getByText('Juniper').parentElement!
+    expect(head.className).not.toContain('border')
+    expect(head.textContent).toContain('Agent')
+    expect(head.contains(screen.getByText('Resolve'))).toBe(true)
+    expect(head.contains(screen.getByText('Done.'))).toBe(false)
+    expect(head.parentElement!.className).not.toContain('border')
+  })
+
+  it('drawn bare, for an editor that is a box of its own, has no card round it', () => {
+    render(<TaskComment bare now={new Date()} comment={{ id: 'c', content: 'Done.', createdAt: new Date(), authorType: 'USER', userName: 'Ada' }} />)
+    expect(screen.getByText('Ada').parentElement!.className).not.toContain('border-b')
+  })
 })

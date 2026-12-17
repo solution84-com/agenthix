@@ -65,6 +65,22 @@ export const CARD_CLICKABLE_IN_GROUP = `border-border ${CARD_LIFT} group-hover:b
 /** A chosen card (a plan or an option picked as a card): a firm ink edge, no fill. Added to the card's own classes, `CARD_CLICKABLE` included. */
 export const CARD_CHOSEN = 'border-text-primary! inset-ring inset-ring-text-primary'
 
+/**
+ * A card of words (a task's description, a comment): a hairline edge round a header strip (who wrote it and when, and
+ * what can be done with it) over a padded body. The description's editor is the same card, so the words keep their
+ * place: the strip becomes its toolbar, the body its text box, and the edge takes a field's focus (`TEXT_CARD_EDITING`).
+ * No `overflow-hidden`: a menu or a list of people opened inside it would be cut off.
+ */
+export const TEXT_CARD = 'rounded-xl border border-border bg-card'
+/** Its header strip. */
+export const TEXT_CARD_HEAD = 'flex min-h-10 flex-wrap items-center gap-x-2 gap-y-1 border-b border-border px-4 py-1 text-small text-text-secondary'
+/** Added to it where the card is also the editor: as high as the editor's toolbar, so the words below don't move. */
+export const TEXT_CARD_HEAD_HIGH = 'min-h-12! py-1.5! max-sm:min-h-14!'
+/** Its body: the words' padding, text shown and text being written at the same place; a word too long for the line breaks rather than running out of the card. */
+export const TEXT_CARD_BODY = 'min-w-0 break-words px-4 py-3'
+/** The card while it is the editor: the edge of a focused field, for as long as it is being edited. */
+export const TEXT_CARD_EDITING = 'border-field-focus! shadow-field-focus'
+
 /** A segmented control's strip (`SegmentedControl`): one soft strip holding the pieces. */
 export const SEGMENT_STRIP = `inline-flex shrink-0 items-stretch gap-0.5 rounded-lg bg-segment p-[3px] inset-ring inset-ring-segment-edge ${CONTROL_HEIGHT}`
 
