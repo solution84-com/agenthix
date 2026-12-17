@@ -20,7 +20,7 @@
     "vitest": "^4.1.11"
   },
   "engines": {
-    "node": ">=24.22.3"
+    "node": ">=24.23.0"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1152.0"
