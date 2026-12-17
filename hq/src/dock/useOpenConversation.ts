@@ -179,7 +179,9 @@ export function useOpenConversation(): DockValue {
     const shownView = viewRef.current === 'list' ? 'list' : 'chat'
     setPosition('expanded')
     pending.current = withFull(at, shownView)
-    navigate(withFull(at, shownView), { state: at.state })
+    // At once, not as a transition: on a slow device the address could still be on its way when the person presses
+    // Back, and Back would then leave the panel maximised.
+    navigate(withFull(at, shownView), { state: at.state, flushSync: true })
   }, [navigate])
 
   const restore = useCallback(() => {
