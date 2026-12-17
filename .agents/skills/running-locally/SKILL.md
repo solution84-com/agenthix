@@ -20,7 +20,7 @@ checks (the agent container image) and the network modes below, and starts hq's 
 `NODE_OPTIONS=--max-old-space-size=6144`, or the build ends with *JavaScript heap out of memory*.
 `hq/scripts/dev/start.sh`, and so `[dev] Start All`, gives it more already.
 
-hq needs Node.js 24.22.3 or later. Its Wasp CLI is pinned as a dev dependency (`@wasp.sh/wasp-cli`), so Wasp
+hq needs Node.js 24.23.0 or later. Its Wasp CLI is pinned as a dev dependency (`@wasp.sh/wasp-cli`), so Wasp
 runs as `npx wasp` from `hq/`; a global `wasp` of another version is never used. On a fresh clone, install `core`
 (`npm ci && npm run build`) and `ui` (`npm ci`), then run `hq/scripts/install.sh` once first: it installs exactly what
 hq's lockfile pins, sets up Wasp's own packages and compiles. A plain `npm install` in `hq/` before the first compile

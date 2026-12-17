@@ -13,9 +13,9 @@
 
 # Sigstore's cosign, which checks every image's signature before the host service fetches it (adr-0117), from
 # Sigstore's own image, fixed by digest. The same version signs them (.github/workflows/publish-images.yml).
-FROM ghcr.io/sigstore/cosign/cosign:v3.1.4@sha256:0f06154836d2de34f887a5c273506d52ca43edaa1d9e53e6510fa78a48f69c2d AS cosign
+FROM ghcr.io/sigstore/cosign/cosign:v3.1.6@sha256:7d08ec40d6f6fd9ced81a498c367ee6d4dd90d73218f58a791f78661bdbef769 AS cosign
 
-FROM node:24.22.3-alpine3.23@sha256:3946fb783fdce8a2812136ea694bc95c698c4f4096f3fd18568dc27a8ac389dc AS build
+FROM node:24.23.0-alpine3.23@sha256:5628fc5dfc8988bba1d56977ef27a39c4d42e3f33f6cf59c207e19e1379c8b35 AS build
 WORKDIR /repo
 COPY core/package.json core/package-lock.json core/
 RUN cd core && npm ci --no-audit --no-fund
@@ -27,7 +27,7 @@ COPY host host
 # Everything is bundled, @agenthix/core included, so the final stage carries no node_modules.
 RUN cd host && npm run build
 
-FROM node:24.22.3-alpine3.23@sha256:3946fb783fdce8a2812136ea694bc95c698c4f4096f3fd18568dc27a8ac389dc AS host
+FROM node:24.23.0-alpine3.23@sha256:5628fc5dfc8988bba1d56977ef27a39c4d42e3f33f6cf59c207e19e1379c8b35 AS host
 # The docker CLI and its compose plugin: the host service drives Docker with them, and nothing else. nft applies the
 # agent protections' firewall rules (src/protections/).
 RUN apk --no-cache -U upgrade && apk add --no-cache docker-cli docker-cli-compose tini nftables

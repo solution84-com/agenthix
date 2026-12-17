@@ -7,7 +7,7 @@
 # each mounted read-only on its own, never hq's storage whole. It holds no state of its own: no volume it writes, no
 # database.
 
-FROM node:24.22.3-alpine3.23@sha256:3946fb783fdce8a2812136ea694bc95c698c4f4096f3fd18568dc27a8ac389dc AS build
+FROM node:24.23.0-alpine3.23@sha256:5628fc5dfc8988bba1d56977ef27a39c4d42e3f33f6cf59c207e19e1379c8b35 AS build
 WORKDIR /repo
 COPY core/package.json core/package-lock.json core/
 RUN cd core && npm ci --no-audit --no-fund
@@ -22,7 +22,7 @@ COPY ui/src/theme/tokens.css ui/src/theme/tokens.css
 # and data), so pruning drops both with the other development dependencies.
 RUN cd relay && npm run build && npm prune --omit=dev --no-audit --no-fund
 
-FROM node:24.22.3-alpine3.23@sha256:3946fb783fdce8a2812136ea694bc95c698c4f4096f3fd18568dc27a8ac389dc AS relay
+FROM node:24.23.0-alpine3.23@sha256:5628fc5dfc8988bba1d56977ef27a39c4d42e3f33f6cf59c207e19e1379c8b35 AS relay
 RUN apk --no-cache -U upgrade && apk add --no-cache tini
 ENV NODE_ENV=production
 # In its container it listens on its own network; Docker decides what reaches it.
