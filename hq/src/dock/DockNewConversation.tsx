@@ -19,8 +19,8 @@ import { groupPlaces, memberProjects, SPACE_ROW, type PinRow, type PlaceRow } fr
  * keyed by the place so its agents are that place's; the agent in *With* stays where it is one of them. Sending goes to
  * the new conversation's address, which the shell opens in the dock.
  */
-export function DockNewConversation({ here: hereRef, agentId, task, filled = false }: { here: PlaceRef; agentId: string | null; task?: TaskTarget | null; filled?: boolean }) {
-  if (task) return <DockTaskConversation task={task} />
+export function DockNewConversation({ here: hereRef, agentId, task, onStarted }: { here: PlaceRef; agentId: string | null; task?: TaskTarget | null; onStarted?: () => void }) {
+  if (task) return <DockTaskConversation task={task} onStarted={onStarted} />
   const [selected, setSelected] = useState<PlaceRef>(hereRef)
   const [picked, setPicked] = useState<string | null>(null)
   const [agent, setAgent] = useState<ConversationAgentView | null>(null)
@@ -72,7 +72,7 @@ export function DockNewConversation({ here: hereRef, agentId, task, filled = fal
             people={people.map((p) => p.userId)}
             peopleOnly={peopleOnly}
             autoFocus
-            askedFor={!filled}
+            onStarted={onStarted}
           />
           {readers.length > 0 && (
             <p data-testid="draft-readers" className="-mt-3 shrink-0 px-5 pb-3 text-micro text-text-muted">Only {listed(['you', ...readers])} can read it</p>
@@ -98,7 +98,7 @@ function useStartDefaultAgent(hereStart: StartPlace | null): string | null {
  * *Talk about this task* before the task has a conversation: its first message creates it, with the task attached and
  * its agent leading, and the panel then shows it.
  */
-function DockTaskConversation({ task }: { task: TaskTarget }) {
+function DockTaskConversation({ task, onStarted }: { task: TaskTarget; onStarted?: () => void }) {
   const dock = useDock()
   return (
     <div data-testid="dock-task-conversation" className="flex min-h-0 flex-1 flex-col justify-end">
@@ -107,7 +107,7 @@ function DockTaskConversation({ task }: { task: TaskTarget }) {
         {task.agentName ? <>. <span className="font-medium text-text-primary">{task.agentName}</span> leads it.</> : '.'}
       </p>
       <div className="px-4 pb-4 pt-2">
-        <TaskFirstMessage taskId={task.taskId} agentName={task.agentName} onStarted={(conversationId) => dock?.openConversation(conversationId, null)} />
+        <TaskFirstMessage taskId={task.taskId} agentName={task.agentName} onStarted={(conversationId) => { onStarted?.(); dock?.openConversation(conversationId, null) }} />
       </div>
     </div>
   )

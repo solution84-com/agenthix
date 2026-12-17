@@ -26,17 +26,24 @@ describe('the conversation menu', () => {
   it('opens the Runs screen on this conversation @SC-973', () => {
     render(<ConversationMenu busy={false} runsHref="/runs?conversation=c1" />)
     fireEvent.click(screen.getByRole('button', { name: 'Conversation menu' }))
-    expect(screen.getByRole('menuitem', { name: 'Show its runs' }).getAttribute('href')).toBe('/runs?conversation=c1')
+    expect(screen.getByRole('menuitem', { name: 'Runs' }).getAttribute('href')).toBe('/runs?conversation=c1')
   })
 
-  it('lists Rename, Summarise now, Show its runs, Keep it, Archive and Delete…, each with an icon, in that order', () => {
-    render(<ConversationMenu busy={false} onRename={vi.fn()} onSummarise={vi.fn()} runsHref="/runs?conversation=c1" keep={false} onToggleKeep={vi.fn()} onArchive={vi.fn()} onDelete={vi.fn()} />)
+  it('groups as g2-menus m1: what to look at, what to change, putting it away; each with an icon, counts at the right, Delete… red', () => {
+    render(<ConversationMenu busy={false} artefacts={{ count: 3, onOpen: vi.fn() }} photosAndFiles={{ count: 5, onOpen: vi.fn() }} onMembers={vi.fn()} membersCount={2} onRename={vi.fn()} onChangeHome={vi.fn()} onSummarise={vi.fn()} runsHref="/runs?conversation=c1" keep onToggleKeep={vi.fn()} onArchive={vi.fn()} onDelete={vi.fn()} />)
     fireEvent.click(screen.getByRole('button', { name: 'Conversation menu' }))
+    const groups = Array.from(screen.getByRole('menu').querySelectorAll('[role="group"]')).map((g) =>
+      Array.from(g.querySelectorAll('[role^="menuitem"]')).map((i) => i.querySelector('span:not([aria-hidden]) > span')?.textContent))
+    expect(groups).toEqual([
+      ['Artefacts', 'Photos and files', 'Runs', 'Members'],
+      ['Rename', 'Change home', 'Summarise now', 'Keep it'],
+      ['Archive', 'Delete…'],
+    ])
     const items = entries()
-    expect(items.map((i) => i.querySelector('span:not([aria-hidden]) > span')?.textContent)).toEqual(
-      ['Rename', 'Summarise now', 'Show its runs', 'Keep it', 'Archive', 'Delete…'],
-    )
     for (const item of items) expect(item.querySelector('svg')).toBeTruthy()
+    expect(items.filter((i) => i.querySelector('[data-testid="menu-end"]')).map((i) => i.querySelector('[data-testid="menu-end"]')!.textContent)).toEqual(['3', '5', '2'])
+    expect(screen.getByRole('menuitemcheckbox', { name: /^Keep it/ }).querySelectorAll('svg').length).toBe(2)
+    expect(screen.getByRole('menuitem', { name: 'Delete…' }).className).toContain('text-danger')
   })
 
   it('gives a short line to Summarise now and Keep it only', () => {
@@ -44,7 +51,7 @@ describe('the conversation menu', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Conversation menu' }))
     const withLine = entries().filter((i) => i.querySelectorAll('.text-micro').length > 0)
     expect(withLine.map((i) => i.textContent)).toEqual([
-      'Summarise nowFolds the older messages into a short summary', 'Keep itKeeps it out of archiving when idle',
+      'Summarise nowFolds the older messages into a summary', 'Keep itNever archived when idle',
     ])
   })
 
@@ -88,29 +95,23 @@ describe('the conversation menu', () => {
     expect(screen.queryByRole('menuitem', { name: 'Rename' })).toBeNull()
   })
 
-  it('puts Over the page first, reading Back beside the page while over it, and switches the placement @SC-1032', () => {
+  it('⤢ in the header maximises the conversation, ⤡ puts it back; the menu holds no placement @SC-1032', () => {
     const onToggle = vi.fn()
-    const { rerender } = render(<ConversationMenu busy={false} onRename={vi.fn()} panel={{ over: false, refused: null, onToggle }} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Conversation menu' }))
-    expect(entries().map((i) => i.textContent)).toEqual(['Over the page', 'Rename'])
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Over the page' }))
+    const { rerender } = render(<ConversationHeaderTools canDelete={false} onDelete={vi.fn()} canRename onRename={vi.fn()} panel={{ over: false, refused: null, onToggle }} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Maximise' }))
     expect(onToggle).toHaveBeenCalledTimes(1)
-    expect(screen.queryByRole('menu')).toBeNull()
-    rerender(<ConversationMenu busy={false} onRename={vi.fn()} panel={{ over: true, refused: null, onToggle }} />)
     fireEvent.click(screen.getByRole('button', { name: 'Conversation menu' }))
-    expect(screen.getByRole('menuitem', { name: 'Back beside the page' })).toBeTruthy()
-    expect(screen.queryByRole('menuitem', { name: 'Over the page' })).toBeNull()
+    expect(entries().map((i) => i.textContent)).toEqual(['Rename'])
+    rerender(<ConversationHeaderTools canDelete={false} onDelete={vi.fn()} canRename onRename={vi.fn()} panel={{ over: true, refused: null, onToggle }} />)
+    expect(screen.getByRole('button', { name: 'Back beside the page' })).toBeTruthy()
   })
 
-  it('greys Over the page with the reason in its tooltip while a file is open @SC-1032', () => {
+  it('greys ⤢ with the reason in its tooltip while it cannot maximise @SC-1032', () => {
     const onToggle = vi.fn()
-    render(<ConversationMenu busy={false} panel={{ over: false, refused: 'Close the file to put the chat over the page.', onToggle }} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Conversation menu' }))
-    const entry = screen.getByRole('menuitem', { name: 'Over the page' }) as HTMLButtonElement
-    expect(entry.disabled).toBe(true)
-    expect(entry.title).toBe('Close the file to put the chat over the page.')
-    fireEvent.click(entry)
-    expect(onToggle).not.toHaveBeenCalled()
+    render(<ConversationHeaderTools canDelete={false} onDelete={vi.fn()} panel={{ over: false, refused: 'Close the file first.', onToggle }} />)
+    const button = screen.getByRole('button', { name: 'Maximise' }) as HTMLButtonElement
+    expect(button.disabled).toBe(true)
+    expect(button.title).toBe('Close the file first.')
   })
 
   it('shows the menu for the panel entry alone, and without it when there is no panel entry @SC-1032', () => {

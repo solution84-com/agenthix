@@ -141,8 +141,8 @@ describe('hover intent (P5, T3)', () => {
     act(() => { rail('Projects').focus() })
     expect(screen.queryByTestId('tooltip')).toBeNull()
     expect(rail('Projects').getAttribute('aria-label')).toBe('Projects')
-    act(() => { rail('Chat').focus() })
-    expect(screen.getByTestId('tooltip').textContent).toBe('Chat')
+    act(() => { rail('Home').focus() })
+    expect(screen.getByTestId('tooltip').textContent).toBe('Home')
   })
 
   it('below 1280 px the slot floats whatever the kept choice: no tooltip on a place with a panel (P9, P13)', () => {
@@ -293,10 +293,10 @@ describe('a press (P10)', () => {
     expect(panels()).toHaveLength(0)
     expect(document.activeElement).toBe(rail('Spaces'))
   })
-  it('a press on Home, Chat or Agents closes a floating panel: Home and Chat show none, Agents has none (P1, P10, walk 112)', () => {
+  it('a press on Home or Agents closes a floating panel: Home shows none, Agents has none (P1, P10, walk 112)', () => {
     floating()
     renderSlot({ at: '/routines' })
-    for (const to of ['Home', 'Chat', 'Agents']) {
+    for (const to of ['Home', 'Agents']) {
       fireEvent.click(rail('Routines'))
       expect(panel('floating')?.getAttribute('data-slot-place')).toBe('routines')
       fireEvent.click(rail(to))
@@ -391,7 +391,7 @@ describe('the keyboard (P11, T4)', () => {
     renderSlot({ at: '/projects' })
     expect(rail('Projects').getAttribute('aria-expanded')).toBe('true')
     expect(rail('Spaces').getAttribute('aria-expanded')).toBe('false')
-    expect(rail('Chat').getAttribute('aria-expanded')).toBeNull()
+    expect(rail('Home').getAttribute('aria-expanded')).toBeNull()
   })
 })
 

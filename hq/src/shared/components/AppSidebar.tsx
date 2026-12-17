@@ -2,7 +2,6 @@ import type { RefObject } from 'react'
 import { useIsMobile } from '../hooks/useIsMobile'
 import type { PlaceNav } from '../layouts/placeNavTypes'
 import { MainNavList } from './sidebar/mainNav'
-import { SidebarFooter } from './sidebar/SidebarFooter'
 import { OrgSwitcher } from './sidebar/OrgSwitcher'
 import { PhoneDrawer } from './sidebar/PhoneDrawer'
 import { PanelSlotContext } from './slot/SlotContext'
@@ -20,8 +19,9 @@ interface AppSidebarProps {
 }
 
 /**
- * The app's main navigation, which never goes away. On a wide screen a slim rail: the organisation, the places in
- * three groups (icons, each named by a tooltip), then the foot: Manage, Notifications, Runs and you; beside it the one
+ * The app's main navigation, which never goes away. On a wide screen a slim rail: the organisation and the places in
+ * three groups (icons, each named by a tooltip), with no foot: you, Manage, Notifications and Runs are on the right
+ * rail (polish round 1, G3); beside it the one
  * panel slot (`slot/`), which the shell owns and fills with the panel of the place chosen. Below `lg` it is the phone's
  * one drawer (`PhoneDrawer`): the places as rows, and a place's panel as its second layer.
  */
@@ -41,7 +41,6 @@ export function AppSidebar({ placeNav = null, wide = true, screenColumn, noSlot 
         <div className="flex min-h-0 flex-1 flex-col items-center gap-2 overflow-y-auto overflow-x-hidden p-2">
           <MainNavList rail />
         </div>
-        <SidebarFooter rail />
       </nav>
       {slotShown && <PanelSlotPanels slot={slot} pageNav={placeNav} pathname={pathname} pageOwner={pageOwner} />}
     </PanelSlotContext.Provider>

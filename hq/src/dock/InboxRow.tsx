@@ -63,10 +63,14 @@ const countOf = (n: number) => (n > 99 ? '99+' : String(n))
  * `showPlace` false leaves the tile out, where the list is one place's; there the state is said in words instead of
  * the last line.
  */
-export function InboxRow({ conversation: c, open, showPlace = true, selected, onChoose }: {
+export function InboxRow({ conversation: c, open, showPlace = true, withLastLine = showPlace, unreadOnly = false, selected, onChoose }: {
   conversation: InboxConversation
   open: boolean
   showPlace?: boolean
+  /** The last line under the title; without it, the agent and the state in words. Follows `showPlace` unless given. */
+  withLastLine?: boolean
+  /** Only the unread count as the row's mark, never ! (the dock's list: what needs the person is Notifications'). */
+  unreadOnly?: boolean
   /** While several are being chosen (the Chat page): whether this one is, drawn as a tick box inside the row, which
    * the whole row toggles. Undefined otherwise. */
   selected?: boolean
@@ -75,7 +79,7 @@ export function InboxRow({ conversation: c, open, showPlace = true, selected, on
   const me = useViewerId()
   const title = c.title || 'New conversation'
   const words = stateWords(c, open)
-  const line = showPlace
+  const line = withLastLine
     ? lastLineWords(c, me)
     : [c.agent?.name, words].filter(Boolean).join(' · ')
   return (
@@ -104,8 +108,8 @@ export function InboxRow({ conversation: c, open, showPlace = true, selected, on
             <span className={`shrink-0 text-small ${c.unread > 0 ? 'font-medium text-text-primary' : 'text-text-muted'}`}>{rowTime(c.lastMessageAt)}</span>
           </span>
           <span className="flex items-center gap-2">
-            <span className={`min-w-0 flex-1 truncate text-small ${c.needsYou > 0 && !showPlace ? 'text-warning' : 'text-text-secondary'}`}>{line || '\u00a0'}</span>
-            {c.needsYou > 0
+            <span className={`min-w-0 flex-1 truncate text-small ${c.needsYou > 0 && !withLastLine ? 'text-warning' : 'text-text-secondary'}`}>{line || '\u00a0'}</span>
+            {c.needsYou > 0 && !unreadOnly
               ? <RowMark tone="needs">!</RowMark>
               : c.unread > 0 && <RowMark tone="unread">{countOf(c.unread)}</RowMark>}
           </span>

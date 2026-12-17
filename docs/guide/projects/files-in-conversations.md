@@ -44,7 +44,7 @@ When you send, each file becomes part of the conversation, kept by HQ with its m
 message shows the thumbnails and chips; select one to open it full screen, where it takes [comments](comments.md). Nothing an
 agent writes can change or remove it. You need to be able to write in the conversation, not in any project.
 
-**Photos and files · n** in the conversation's **⋯** menu lists every one added to it that you may see, newest first, with who
+**Photos and files** in the conversation's **⋯** menu, with its count, lists every one added to it that you may see, newest first, with who
 added it and when. Each has a **⋯** with **Open**, **Copy to…** and **Download**, and says it is deleted with the conversation:
 a single photo or file has no delete of its own. Deleting the conversation removes them, and archiving keeps them. An
 organisation's retention setting may clear them sooner, and the list then says **Removed under the organisation's retention

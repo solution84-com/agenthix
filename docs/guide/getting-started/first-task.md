@@ -55,7 +55,7 @@ shows the run. Its **Runs** tab, below the description, shows each run's steps.
 
 When the agent wants to do something its permissions leave to a person, it asks — by default when it has done
 everything else, or at once if its approval is set to **Immediate**. The task shows **Wants approval**. You'll see it in three places: on the task, in the project's **Workroom** under **Needs you**, and in
-**Notifications**, the bell at the foot of the rail.
+**Notifications**, the bell on the right rail.
 
 ![The Notifications panel, with a request waiting under Needs you](https://github.com/solution84-com/agenthix/releases/download/v0.1.0/notifications-approval.png)
 

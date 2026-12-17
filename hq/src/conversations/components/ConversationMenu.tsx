@@ -1,23 +1,9 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Link } from 'react-router'
-import { Archive, ArrowRightLeft, Check, Diamond, Image as ImageIcon, ListChecks, Maximize2, MoreHorizontal, Pencil, PanelRight, Pin, Sparkles, Trash2, Users } from 'lucide-react'
-import { FOCUS_RING, MENU_ITEM } from '@agenthix/ui/primitives'
+import { useEffect, useRef, useState } from 'react'
+import { Archive, ArrowRightLeft, Diamond, Image as ImageIcon, ListChecks, MoreHorizontal, Pencil, Pin, Sparkles, Trash2, Users } from 'lucide-react'
+import { FOCUS_RING } from '@agenthix/ui/primitives'
+import { MenuGroups, MenuRow } from './MenuRows'
 
-const ITEM = MENU_ITEM
-
-function Words({ icon, label, line }: { icon: ReactNode; label: string; line?: string }) {
-  return (
-    <>
-      <span aria-hidden className="mt-0.5 flex shrink-0 text-text-muted">{icon}</span>
-      <span className="min-w-0 flex-1">
-        <span className="block">{label}</span>
-        {line && <span className="block text-micro text-text-muted">{line}</span>}
-      </span>
-    </>
-  )
-}
-
-/** The chat panel's placement, offered where the conversation is in the panel (not on a phone, where it is full screen). */
+/** The chat panel's placement, offered as the header's ⤢ where the conversation is in the panel (not on a phone, where it is full screen). */
 export interface PanelPlacement {
   /** The panel is over the page now. */
   over: boolean
@@ -27,11 +13,12 @@ export interface PanelPlacement {
 }
 
 /**
- * The conversation's menu, each entry with its icon: Over the page (Back beside the page while over it), Artefacts · n,
- * Photos and files · n, Members, Rename, Change home (admins), Summarise now, Show its runs, Keep it, Archive and
- * Delete…. Only Summarise now and Keep it carry a short line, since the others say what they do.
+ * The conversation's menu, in the shape both panel menus share (polish round 1, g2-menus m1): what you can look at
+ * (Artefacts, Photos and files, Runs, Members), what you can change (Rename, Change home, Summarise now, Keep it), and
+ * putting it away (Archive, Delete… in red), a line between the groups. Counts sit at the right; only Summarise now and
+ * Keep it carry a short line. Runs has no count: nothing the thread already reads holds it.
  */
-export function ConversationMenu({ busy, artefacts, photosAndFiles, onMembers, onRename, onChangeHome, onSummarise, keep, onToggleKeep, runsHref, onArchive, onDelete, panel }: {
+export function ConversationMenu({ busy, artefacts, photosAndFiles, onMembers, membersCount, onRename, onChangeHome, onSummarise, keep, onToggleKeep, runsHref, onArchive, onDelete }: {
   busy: boolean
   /** The conversation's artefacts: how many, and opening their list. */
   artefacts?: { count: number; onOpen: () => void }
@@ -39,6 +26,8 @@ export function ConversationMenu({ busy, artefacts, photosAndFiles, onMembers, o
   photosAndFiles?: { count: number; onOpen: () => void }
   /** Members, where the conversation has members of its own (not a task's). */
   onMembers?: () => void
+  /** Who is in it, the viewer included, where it is known. */
+  membersCount?: number
   onRename?: () => void
   /** Change home, for an admin of a conversation whose home can change. */
   onChangeHome?: () => void
@@ -49,7 +38,6 @@ export function ConversationMenu({ busy, artefacts, photosAndFiles, onMembers, o
   runsHref?: string
   onArchive?: () => void
   onDelete?: () => void
-  panel?: PanelPlacement
 }) {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
@@ -75,73 +63,25 @@ export function ConversationMenu({ busy, artefacts, photosAndFiles, onMembers, o
         <MoreHorizontal size={16} aria-hidden />
       </button>
       {open && (
-        <div role="menu" className="absolute right-0 z-20 mt-1 min-w-60 rounded-xl border border-border bg-popover p-1 shadow-pop">
-          {panel && (
-            <button
-              type="button"
-              role="menuitem"
-              disabled={!panel.over && !!panel.refused}
-              title={!panel.over && panel.refused ? panel.refused : undefined}
-              onClick={pick(panel.onToggle)}
-              className={ITEM}
-            >
-              <Words icon={panel.over ? <PanelRight size={14} /> : <Maximize2 size={14} />} label={panel.over ? 'Back beside the page' : 'Over the page'} />
-            </button>
-          )}
-          {artefacts && (
-            <button type="button" role="menuitem" onClick={pick(artefacts.onOpen)} className={ITEM}>
-              <Words icon={<Diamond size={14} />} label={`Artefacts · ${artefacts.count}`} />
-            </button>
-          )}
-          {photosAndFiles && (
-            <button type="button" role="menuitem" onClick={pick(photosAndFiles.onOpen)} className={ITEM}>
-              <Words icon={<ImageIcon size={14} />} label={`Photos and files · ${photosAndFiles.count}`} />
-            </button>
-          )}
-          {onMembers && (
-            <button type="button" role="menuitem" onClick={pick(onMembers)} className={ITEM}>
-              <Words icon={<Users size={14} />} label="Members" />
-            </button>
-          )}
-          {onRename && (
-            <button type="button" role="menuitem" onClick={pick(onRename)} className={ITEM}>
-              <Words icon={<Pencil size={14} />} label="Rename" />
-            </button>
-          )}
-          {onChangeHome && (
-            <button type="button" role="menuitem" onClick={pick(onChangeHome)} className={ITEM}>
-              <Words icon={<ArrowRightLeft size={14} />} label="Change home" />
-            </button>
-          )}
-          {onSummarise && (
-            <button type="button" role="menuitem" disabled={busy} onClick={pick(onSummarise)} className={ITEM}>
-              <Words icon={<Sparkles size={14} />} label={busy ? 'Summarising…' : 'Summarise now'} line="Folds the older messages into a short summary" />
-            </button>
-          )}
-          {runsHref && (
-            <Link to={runsHref} role="menuitem" onClick={() => setOpen(false)} className={ITEM}>
-              <Words icon={<ListChecks size={14} />} label="Show its runs" />
-            </Link>
-          )}
-          {onToggleKeep && (
-            <button type="button" role="menuitemcheckbox" aria-checked={!!keep} onClick={pick(onToggleKeep)} className={ITEM}>
-              <Words icon={<Pin size={14} />} label="Keep it" line={keep ? 'Kept out of archiving when idle' : 'Keeps it out of archiving when idle'} />
-              {keep && <Check size={14} aria-hidden className="mt-0.5 shrink-0 text-text-primary" />}
-            </button>
-          )}
-          {onArchive && (
-            <button type="button" role="menuitem" onClick={pick(onArchive)} className={ITEM}>
-              <Words icon={<Archive size={14} />} label="Archive" />
-            </button>
-          )}
-          {onDelete && (
-            <>
-              <div role="separator" className="my-1 border-t border-border-subtle" />
-              <button type="button" role="menuitem" onClick={pick(onDelete)} className={`${ITEM} text-danger!`}>
-                <Words icon={<Trash2 size={14} />} label="Delete…" />
-              </button>
-            </>
-          )}
+        <div role="menu" aria-label="Conversation menu" className="absolute right-0 z-20 mt-1 min-w-64 rounded-xl border border-border bg-popover p-1 shadow-pop">
+          <MenuGroups groups={[
+            [
+              artefacts && <MenuRow key="a" icon={<Diamond size={14} />} label="Artefacts" end={artefacts.count} onClick={pick(artefacts.onOpen)} />,
+              photosAndFiles && <MenuRow key="p" icon={<ImageIcon size={14} />} label="Photos and files" end={photosAndFiles.count} onClick={pick(photosAndFiles.onOpen)} />,
+              runsHref && <MenuRow key="r" icon={<ListChecks size={14} />} label="Runs" href={runsHref} onClick={() => setOpen(false)} />,
+              onMembers && <MenuRow key="m" icon={<Users size={14} />} label="Members" end={membersCount} onClick={pick(onMembers)} />,
+            ],
+            [
+              onRename && <MenuRow key="n" icon={<Pencil size={14} />} label="Rename" onClick={pick(onRename)} />,
+              onChangeHome && <MenuRow key="h" icon={<ArrowRightLeft size={14} />} label="Change home" onClick={pick(onChangeHome)} />,
+              onSummarise && <MenuRow key="s" icon={<Sparkles size={14} />} label={busy ? 'Summarising…' : 'Summarise now'} line="Folds the older messages into a summary" disabled={busy} onClick={pick(onSummarise)} />,
+              onToggleKeep && <MenuRow key="k" role="menuitemcheckbox" checked={!!keep} icon={<Pin size={14} />} label="Keep it" line="Never archived when idle" onClick={pick(onToggleKeep)} />,
+            ],
+            [
+              onArchive && <MenuRow key="x" icon={<Archive size={14} />} label="Archive" onClick={pick(onArchive)} />,
+              onDelete && <MenuRow key="d" danger icon={<Trash2 size={14} />} label="Delete…" onClick={pick(onDelete)} />,
+            ],
+          ]} />
         </div>
       )}
     </div>

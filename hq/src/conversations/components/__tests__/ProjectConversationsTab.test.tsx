@@ -32,6 +32,7 @@ const conv = (id: string, title: string, place: unknown, at: string) => ({
 })
 const rows = [
   conv('c1', 'Checkout redesign', { kind: 'project', id: 'p1', key: 'SF', name: 'Storefront' }, '2026-11-27T10:53:00Z'),
+  conv('c3', 'Pricing page', { kind: 'project', id: 'p1', key: 'SF', name: 'Storefront' }, '2026-11-25T10:00:00Z'),
   conv('c2', 'Launch timing', { kind: 'space' }, '2026-11-24T10:00:00Z'),
 ]
 const place = { basePath: '/projects/SF' } as Place
@@ -48,20 +49,19 @@ beforeEach(() => {
 afterEach(cleanup)
 
 describe("a project's Conversations tab", () => {
-  it('My conversations: every conversation that worked here, its home or not, newest first', () => {
+  it('My conversations: those homed here, newest first; one only worked in here is not listed (g2-future z3)', () => {
     show()
     expect(screen.getByText(MINE_WORDS)).toBeTruthy()
     const listed = screen.getAllByTestId('project-conversation-row')
-    expect(listed.map(r => r.getAttribute('data-id'))).toEqual(['c1', 'c2'])
+    expect(listed.map(r => r.getAttribute('data-id'))).toEqual(['c1', 'c3'])
     expect(listed[0].textContent).toContain('Storefront · Kernel')
     expect(listed[0].textContent).toContain('Kernel: Made next day the default')
-    expect(listed[1].textContent).toContain('Your space · Kernel · worked in Storefront')
   })
 
-  it('a row opens in the chat panel from its own home’s list', () => {
+  it('a row opens in the chat panel from this project’s list', () => {
     show()
     fireEvent.click(screen.getAllByTestId('project-conversation-row')[1])
-    expect(h.open).toHaveBeenCalledWith('c2', '/chat')
+    expect(h.open).toHaveBeenCalledWith('c3', '/projects/SF')
   })
 
   it('My agent conversations: its empty state, when there are none', () => {
@@ -89,7 +89,7 @@ describe("a project's Conversations tab", () => {
   it('none yet: says so', () => {
     h.query.data = []
     show()
-    expect(screen.getByTestId('project-conversations-empty').textContent).toBe('No conversations of yours have worked in Storefront yet.')
+    expect(screen.getByTestId('project-conversations-empty').textContent).toBe('No conversations of yours in Storefront yet.')
   })
 
   it('access lost (a final answer): the rows read before are gone at once, and the reason is said in their place', () => {

@@ -55,7 +55,7 @@ The person added sees one line where earlier messages they may not read were, an
 
 ## Start with people
 
-**New conversation** (＋ in the chat's bar) opens the message box at once, with two rows above it.
+**New conversation** (on the right rail) opens the message box at once, with two rows above it.
 
 - **With** lists who the conversation starts with: the agent you talked to last, or, from inside a project, that project's
   agent. **Add** opens a list of agents and people to search; select **✕** on a chip to take one out. One agent at most,

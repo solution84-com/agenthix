@@ -11,7 +11,8 @@ import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react
 const h = vi.hoisted(() => ({ width: 'wide' as 'wide' | 'medium' | 'narrow', threadMounts: 0 }))
 vi.mock('../useConversationInbox', async () => (await import('./dockFakes')).inboxModule)
 vi.mock('../useMarkShownRead', async () => (await import('./dockFakes')).markModule)
-vi.mock('../pinnedPlaces', async (orig) => (await import('./dockFakes')).pinnedModule(await orig()))
+vi.mock('../RailYou', () => ({ RailYou: () => null }))
+vi.mock('../../shared/layouts/ShellPanelButtons', () => ({ ShellPanelButtons: () => null }))
 vi.mock('../../shared/components/AppSidebar', () => ({ AppSidebar: () => <nav data-testid="sidebar" /> }))
 vi.mock('../../shared/layouts/MobileHeader', () => ({ MobileHeader: () => null }))
 vi.mock('../../shared/layouts/ShellPanelHost', () => ({ ShellPanelHost: () => null }))
@@ -29,6 +30,8 @@ vi.mock('wasp/client/auth', () => ({ useAuth: () => ({ data: undefined }) }))
 vi.mock('wasp/client/operations', () => {
   const getConversation = async () => ({ status: 'ACTIVE' })
   return {
+    useAction: (fn: unknown) => fn, archiveConversation: async () => undefined, markConversationRead: async () => undefined, reopenConversation: async () => undefined,
+    getProjects: 'getProjects',
   getFeatures: 'getFeatures',
     getDemoInfo: 'getDemoInfo',
     getConversation, getProject: async () => null, getTask: async () => null,
@@ -46,6 +49,7 @@ const go = (name: string) => fireEvent.click(screen.getByRole('link', { name }))
 const thread = () => screen.queryByTestId('thread')
 
 beforeEach(() => {
+  localStorage.clear()
   h.width = 'wide'
   h.threadMounts = 0
   canvasMounts.projects = 0
@@ -69,9 +73,10 @@ describe('the open conversation in the address @SC-1026', () => {
     await waitFor(() => expect(here()).toBe('/projects?c=c1'))
   })
 
-  it('draws no dock while no conversation is open, and leaves the address alone', async () => {
+  it('shows only the rail while nothing is open, and leaves the address alone', async () => {
     const { here } = renderDataRouter('/projects')
-    expect(screen.queryByTestId('dock')).toBeNull()
+    expect(screen.getByTestId('dock').dataset.position).toBe('collapsed')
+    expect(thread()).toBeNull()
     go('to tasks')
     await waitFor(() => expect(here()).toBe('/tasks'))
   })
@@ -115,7 +120,7 @@ describe('a conversation’s own address @SC-1027', () => {
 
   it('on a fresh load, shows the conversation’s place on its Conversations section', async () => {
     const chat = renderDataRouter('/chat/t/c1')
-    await waitFor(() => expect(chat.here()).toBe('/chat?c=c1'))
+    await waitFor(() => expect(chat.here()).toBe('/?c=c1'))
     expect(thread()?.getAttribute('data-id')).toBe('c1')
     cleanup()
     const project = renderDataRouter('/projects/AGX/t/c2')
@@ -144,7 +149,7 @@ describe('a conversation’s own address @SC-1027', () => {
   it.each(['medium', 'narrow'] as const)('on a %s window, a fresh load of a conversation’s address opens it, not put away', async (width) => {
     h.width = width
     const { here } = renderDataRouter('/chat/t/c1')
-    await waitFor(() => expect(here()).toBe('/chat?c=c1'))
+    await waitFor(() => expect(here()).toBe('/?c=c1'))
     expect(screen.getByTestId('dock').getAttribute('data-position')).toBe('docked')
   })
 })

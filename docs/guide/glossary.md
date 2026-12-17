@@ -84,7 +84,7 @@ Also said: working branch, worktree.
 
 ## Chat
 
-The list of your conversations in **Your space**, newest first. Where: **Chat** in the rail (`/chat`).
+On the right rail, the conversation you were last in, beside the page. On a phone, **Chat** in the menu opens your conversations' list. The old address `/chat` opens **Conversations**, the one list of your conversations, maximised. Where: the right rail; on a phone, the menu behind **☰**.
 Also said: messages, talk to the agent, my conversations.
 
 ## Chip
@@ -109,7 +109,7 @@ Also said: MCP, API access, token, connect Claude Code.
 
 ## Conversation
 
-A talk with an agent, in your space, a project or on a task. It opens beside the page and stays there as you move around HQ. The chat button in its bar folds it away and opens it again, and its **⋯** menu puts it over the page. Where: beside every page, and listed in **Chat** (`/chat`) or in a project's **Conversations**.
+A talk with an agent, in your space, a project or on a task. It opens in **Chat**, beside the page, and stays there as you move around HQ. The lit item on the right rail, or ⌘J, hides the panel and brings it back, and **⤢** in its header makes it the page. Where: beside every page, and listed in **Conversations** on the right rail (with its agents, Archived and Select in **⋯**) or in a project's **Conversations**.
 Also said: chat, thread, session (for a task's transcript), message.
 
 ## Cover
@@ -229,7 +229,7 @@ Also said: preview, test site, running app.
 
 ## Manage
 
-The admin area, where organisation admins look after the organisation. Where: **Manage**, in the menu behind your name at the foot of the rail (`/admin`).
+The admin area, where organisation admins look after the organisation. Where: **Manage**, on the right rail, for organisation admins (`/admin`).
 Also said: admin, admin area, organisation settings, administration.
 
 ## Members
@@ -259,7 +259,7 @@ Also said: LLM, AI model, which model, Claude, GPT.
 
 ## Notifications
 
-The bell at the foot of the rail, listing what waits on you under **Needs you** and what has passed under **Earlier**. Where: the foot of the rail (on a phone, the bar at the top), on every page.
+The bell on the right rail, listing what waits on you under **Needs you** and what has passed under **Earlier**. Where: the right rail (on a phone, the bar at the top), on every page.
 Also said: alerts, inbox, bell, what needs me.
 
 ## Organisation
@@ -359,7 +359,7 @@ Also said: API key, vendor, LLM provider, model account, STT, TTS, AI step.
 
 ## Rail
 
-The narrow strip of icons down the left edge, holding the places you work in: Home, Chat, Spaces, Projects, Boards, Your tasks, Your artefacts, Workspaces, Routines, Workrooms and Agents, and at its foot Manage, Notifications, Runs and you. On a phone it is one menu behind **☰**. Where: the left edge. See [Find your way around HQ](getting-started/find-your-way.md).
+The narrow strip of icons down the left edge, holding the places you work in: Home, Spaces, Roadmap, Projects, Boards, Your tasks, Your artefacts, Workspaces, Routines, Workrooms and Agents. Down the right edge, **the right rail** holds you, Manage, Chat, Conversations, New conversation, Notifications and Runs. On a phone both are one menu behind **☰**. Where: the left and right edges. See [Find your way around HQ](getting-started/find-your-way.md).
 Also said: side bar, navigation, menu.
 
 ## Rank

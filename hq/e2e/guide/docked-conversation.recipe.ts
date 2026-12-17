@@ -1,11 +1,12 @@
 import { expect, test } from '@playwright/test'
 import { capture } from './capture'
 
-// screenshot:docked-conversation — a conversation opened from Chat stays docked on the right while the page changes to Your tasks.
+// screenshot:docked-conversation — a conversation picked from Conversations stays docked on the right while the page changes to Your tasks.
 test('docked-conversation', async ({ page }) => {
   await capture(page, {
-    path: '/chat',
+    path: '/',
     before: async (p) => {
+      await p.getByRole('navigation', { name: 'You and your conversations' }).getByRole('button', { name: /^Conversations/ }).click()
       await p.getByTestId('inbox-row').filter({ hasText: 'Plan a first week for the new website' }).click()
       await expect(p.getByTestId('dock')).toBeVisible()
       await p.getByRole('link', { name: /^Your tasks/ }).first().click()

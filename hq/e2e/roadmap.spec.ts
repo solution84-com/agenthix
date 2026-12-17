@@ -28,7 +28,10 @@ const section = (page: Page, name: string) => page.getByRole('region', { name })
 const panel = (page: Page) => page.getByRole('navigation', { name: 'Roadmap menu' })
 const viewPanel = (page: Page) => page.getByTestId('view-panel')
 /** The chat is open at first, and at 1440 px, with the rail's panel too, there is no room for the View panel beside the roadmap. */
-const minimiseChat = (page: Page) => page.getByRole('button', { name: 'Minimise the chat (⌘J)' }).click()
+/** The pictures are of the screen alone: the chat panel hidden, if it is shown (it opens only when asked). */
+const minimiseChat = async (page: Page) => {
+  if ((await page.getByTestId('dock').getAttribute('data-position')) !== 'collapsed') await page.keyboard.press('ControlOrMeta+j')
+}
 const asOperator = (page: Page) => signIn(page, MEMBER)
 const asAdmin = (page: Page) => signIn(page, ADMIN)
 
@@ -119,7 +122,7 @@ test('the View panel stays as it was left, takes a whole space and several value
   await asAdmin(page)
   await page.goto('/roadmap')
   await page.getByRole('button', { name: 'View', exact: true }).click()
-  await expect(viewPanel(page)).toHaveAttribute('data-place', 'floating')
+  // The chat panel opens only when asked, so on a fresh browser there is room and the View panel docks at once.
   await minimiseChat(page)
   await expect(viewPanel(page)).toHaveAttribute('data-place', 'docked')
   const find = viewPanel(page).getByRole('searchbox', { name: 'Find a project or space' })

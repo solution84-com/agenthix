@@ -82,7 +82,7 @@ To switch project, select the project's name **▾**, at the top of its panel or
 
 A Viewer and a Planner have the first part only: **Overview**, **Roadmap**, **Tasks**, **Boards** and **Sprints**.
 
-At the foot of the rail are **Manage**, for administrators, **Notifications**, **Runs** and your initials, which open a menu with **Your settings**, your **Organisation**, **Help and the guide** and **Sign out**.
+On the right rail are your initials, which open a menu with **Your settings**, **Your space**, your **Organisation**, the theme, **Help and the guide** and **Sign out**; **Manage**, for administrators; your conversations; **Notifications** and **Runs**.
 
 Below 1024 px there is no rail: **☰** opens one menu, where **Projects** has a second layer holding the project's sections, with **‹** to go back. Switching project there replaces that layer. See [On a phone](../getting-started/find-your-way.md#on-a-phone). The section is part of the address, so a link, a reload or Back returns you to it.
 

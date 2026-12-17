@@ -25,13 +25,9 @@ let shop: Made, storefront: Made, checkout: Made, gift: Made
 let project: { id: string }
 let epic: Made
 
-/** The pictures are of the screen alone: the docked conversation is minimised, or a new one it opened with is cancelled. */
+/** The pictures are of the screen alone: the chat panel hidden, if it is shown (it opens only when asked). */
 const minimiseChat = async (page: Page) => {
-  const minimise = page.getByRole('button', { name: 'Minimise the chat (⌘J)' })
-  const cancel = page.getByTestId('dock-actions').getByRole('button', { name: 'Cancel' })
-  await expect(minimise.or(cancel).first()).toBeVisible().catch(() => {})
-  if (await cancel.isVisible().catch(() => false)) await cancel.click()
-  if (await minimise.isVisible().catch(() => false)) await minimise.click()
+  if ((await page.getByTestId('dock').getAttribute('data-position')) !== 'collapsed') await page.keyboard.press('ControlOrMeta+j')
 }
 /** The screen as it is now, in light and in dark, for the lead's review. */
 async function pictured(page: Page, name: string, at: () => Promise<unknown> = async () => {}, part?: () => ReturnType<Page['locator']>) {
@@ -137,6 +133,8 @@ test('the roadmap filters to a product and those under it, and groups by product
   await expect(view.getByRole('tab', { name: 'Product' })).toHaveAttribute('aria-selected', 'true')
   await expect(page.getByRole('region', { name: `Gift cards ${run}` }).getByText('Gift card balance')).toBeVisible()
   await pictured(page, 'roadmap-by-product', async () => {
+    // The View panel comes back as it was left: docked, now that the chat panel is hidden and leaves it room.
+    await expect(page.getByTestId('view-panel').or(page.getByRole('button', { name: /^View/ })).first()).toBeVisible()
     if (!(await page.getByTestId('view-panel').isVisible().catch(() => false))) await page.getByRole('button', { name: /^View/ }).click()
     await expect(page.getByRole('region', { name: `Gift cards ${run}` })).toBeVisible()
   })

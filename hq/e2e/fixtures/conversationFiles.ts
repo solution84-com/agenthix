@@ -28,16 +28,16 @@ export const runName = (stem: string, ext: string) => `${stem}-${Date.now().toSt
 /** Signs in as the e2e administrator and starts a conversation on the stand-in model; answers once it has replied. */
 export async function startConversation(page: Page): Promise<Locator> {
   await signIn(page, ADMIN)
-  await page.goto('/chat')
+  await page.goto('/space')
   await page.waitForLoadState('networkidle')
   const thread = dockThread(page)
-  await page.getByTestId('chat-list-header').getByRole('button', { name: 'New conversation' }).click()
+  await page.getByRole('navigation', { name: 'You and your conversations' }).getByRole('button', { name: /^New conversation/ }).click()
   const draft = thread.getByTestId('dock-draft')
   const input = draft.getByRole('textbox', { name: 'Ask any agent…' })
   await input.fill('Hello.')
   await expect(draft.getByRole('button', { name: 'Send' })).toBeEnabled()
   await input.press('Enter')
-  await expect(page).toHaveURL(/\/chat\?c=/, { timeout: 15_000 })
+  await expect(page).toHaveURL(/[?&]c=/, { timeout: 15_000 })
   await expect(thread.getByText(REPLY).first()).toBeVisible({ timeout: 30_000 })
   return thread
 }

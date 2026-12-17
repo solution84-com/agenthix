@@ -157,15 +157,15 @@ describe('the phone: the main drawer @SC-220', () => {
 })
 
 describe('the rail @SC-011 @SC-150 @SC-2435', () => {
-  it('lists the twelve places in three groups with a divider between, each an icon alone, named by a tooltip (D20)', () => {
+  it('lists the places in three groups with a divider between, each an icon alone, named by a tooltip; Chat is the right rail’s (D20, polish round 1 F6)', () => {
     renderSidebar()
-    expect(placeLabels().filter((l) => l !== 'Voice lab' && l !== 'Voice playground')).toEqual(PLACES)
+    expect(placeLabels().filter((l) => l !== 'Voice lab' && l !== 'Voice playground')).toEqual(PLACES.filter((p) => p !== 'Chat'))
     const order = [...nav().querySelectorAll('a, [data-testid="places-divider"]')].map((e) => e.getAttribute('aria-label') ?? 'divider')
-    expect(order.slice(0, order.indexOf('Agents') + 1)).toEqual(['Home', 'Chat', 'Spaces', 'Roadmap', 'divider', 'Projects', 'Boards', 'Your tasks', 'Your artefacts', 'Workspaces', 'Routines', 'Workrooms', 'divider', 'Agents'])
+    expect(order.slice(0, order.indexOf('Agents') + 1)).toEqual(['Home', 'Spaces', 'Roadmap', 'divider', 'Projects', 'Boards', 'Your tasks', 'Your artefacts', 'Workspaces', 'Routines', 'Workrooms', 'divider', 'Agents'])
     expect(screen.getByRole('link', { name: 'Your tasks' }).getAttribute('href')).toBe('/tasks')
     expect(screen.queryByText('You')).toBeNull()
     expect(screen.getByRole('link', { name: 'Spaces' }).textContent).toBe('')
-    expect(screen.getByRole('link', { name: 'Chat' }).getAttribute('href')).toBe('/chat')
+    expect(screen.queryByRole('link', { name: 'Chat' })).toBeNull()
     expect(screen.getByRole('link', { name: 'Your artefacts' }).getAttribute('href')).toBe('/artefacts')
     // Library left the rail for a card on the organisation page (L1).
     expect(screen.queryByRole('link', { name: 'Library' })).toBeNull()
@@ -175,10 +175,10 @@ describe('the rail @SC-011 @SC-150 @SC-2435', () => {
 
   it('shows a place’s name as a tooltip on hover and on keyboard focus, and keeps it as the link’s name', () => {
     renderSidebar()
-    const link = screen.getByRole('link', { name: 'Chat' })
+    const link = screen.getByRole('link', { name: 'Home' })
     expect(link.getAttribute('title')).toBeNull()
     fireEvent.mouseEnter(link)
-    expect(screen.getByTestId('tooltip').textContent).toBe('Chat')
+    expect(screen.getByTestId('tooltip').textContent).toBe('Home')
     fireEvent.mouseLeave(link)
     expect(screen.queryByTestId('tooltip')).toBeNull()
     fireEvent.focus(screen.getByRole('link', { name: 'Agents' }))
@@ -199,18 +199,12 @@ describe('the rail @SC-011 @SC-150 @SC-2435', () => {
     expect(screen.queryByRole('button', { name: /navigation$/ })).toBeNull()
   })
 
-  it('puts Manage below the places for organisation admins only, then notifications, then you', () => {
-    const { unmount } = renderSidebar()
-    expect(screen.queryByRole('link', { name: 'Manage' })).toBeNull()
-    unmount()
+  it('has no foot: Manage, Notifications, Runs and you are on the right rail (polish round 1, G3)', () => {
     me.role = 'ADMIN'
     renderSidebar()
-    const foot = screen.getByTestId('sidebar-foot')
-    const order = [...foot.querySelectorAll('a, [data-testid="panel-buttons"], button')].map((e) => e.getAttribute('aria-label') ?? e.getAttribute('data-testid'))
-    expect(order).toEqual(['Manage', 'panel-buttons', 'testuser, account menu'])
-    expect(within(foot).getByRole('link', { name: 'Manage' }).getAttribute('href')).toBe('/admin')
-    // The divider is the foot's top edge, so the places sit above it and Manage below.
-    expect(foot.contains(screen.getByRole('link', { name: 'Agents' }))).toBe(false)
+    expect(screen.queryByTestId('sidebar-foot')).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Manage' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /account menu/ })).toBeNull()
   })
 
   it('marks the place you are on: no icon on the Library or Organisation pages, Projects in a project (its panel’s place, L4), Spaces on Your space and on a space', () => {
@@ -235,7 +229,6 @@ describe('the rail @SC-011 @SC-150 @SC-2435', () => {
     fifth.unmount()
     renderSidebar({}, '/space')
     expect(screen.getByRole('link', { name: 'Spaces' }).getAttribute('aria-current')).toBe('page')
-    expect(screen.getByRole('link', { name: 'Chat' }).getAttribute('aria-current')).toBeNull()
   })
 
   it('gives Your tasks no count: what needs the person lives in Runs only (D9)', () => {

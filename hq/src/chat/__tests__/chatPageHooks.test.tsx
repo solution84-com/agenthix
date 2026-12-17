@@ -4,19 +4,14 @@ import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router'
 
-const chatPlace = vi.hoisted(() => vi.fn(() => ({ basePath: '/chat' })))
-
-vi.mock('../useChatPlace', () => ({ useChatPlace: chatPlace }))
-vi.mock('../../places/components/PlaceScreen', () => ({ PlaceScreen: () => <span>the chat place</span> }))
-vi.mock('../../places/components/PlaceMobileHeader', () => ({ PlaceMobileHeader: () => null }))
 vi.mock('../../conversations/components/NewConversationsList', () => ({ NewConversationsList: () => null }))
-vi.mock('../components/ChatList', () => ({ ChatList: () => null }))
 vi.mock('../components/ChatLoading', () => ({ ChatLoading: () => null }))
+vi.mock('../../dock/DockContext', async (orig) => ({ ...(await orig<typeof import('../../dock/DockContext')>()), useDock: () => null }))
 
 import { ChatPage } from '../pages/ChatPage'
 
-describe('ChatPage hooks', () => {
-  it('calls the same hooks whether or not the address redirects to a tool of your space', () => {
+describe('ChatPage', () => {
+  it('sends a tool address to that section of your space', () => {
     render(
       <MemoryRouter initialEntries={['/chat?tool=agents']}>
         <Routes>
@@ -26,6 +21,17 @@ describe('ChatPage hooks', () => {
       </MemoryRouter>,
     )
     expect(screen.getByText('moved on')).toBeTruthy()
-    expect(chatPlace).toHaveBeenCalled()
+  })
+
+  it('without a chat panel (a page drawn alone) waits, going nowhere', () => {
+    render(
+      <MemoryRouter initialEntries={['/chat']}>
+        <Routes>
+          <Route path="/chat" element={<ChatPage />} />
+          <Route path="*" element={<span>moved on</span>} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    expect(screen.queryByText('moved on')).toBeNull()
   })
 })

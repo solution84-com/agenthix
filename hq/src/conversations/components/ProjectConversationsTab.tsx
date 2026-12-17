@@ -9,7 +9,7 @@ import { useDock } from '../../dock/DockContext'
 import { canvasPlaceOf } from '../../dock/startPlace'
 import { useStartFromAddress } from '../../dock/useStartFromAddress'
 import { conversationParamOf } from '../../dock/dockAddress'
-import { basePathOf } from '../../dock/pinnedPlaces'
+import { basePathOf } from '../../dock/listPlace'
 import { InboxFace } from '../../dock/InboxRow'
 import { ConversationPicture } from './members/ConversationPicture'
 import { ArchivedConversations } from '../archive/ArchivedConversations'
@@ -24,8 +24,8 @@ export const MINE_WORDS = 'Only your own conversations. Other people’s aren’
 export { NO_AGENT_CONVERSATIONS }
 
 /**
- * A project's Conversations tab (collaboration, *Screens*): every conversation the person is in that worked in the
- * project, by its records' source places, its home or not, newest first. A two-way switch: *My conversations* and *My
+ * A project's Conversations tab (collaboration, *Screens*; polish round 1, g2-future z3): every conversation the person
+ * is in that is homed in the project, newest first, the same list as the Conversations panel shows for the project. A two-way switch: *My conversations* and *My
  * agent conversations* (those on the person's behalf, with how many need a look). Each row opens the conversation in
  * the chat panel from its own home's list; an agent conversation is homed in this project.
  */
@@ -78,7 +78,7 @@ export function ProjectConversationsTab({ place, project }: { place: Place; proj
               {!failed && !loaded && <p className="px-3 py-6 text-small text-text-muted">Loading…</p>}
               {!failed && loaded && rows.length === 0 && (
                 <p data-testid="project-conversations-empty" className="px-3 py-6 text-small text-text-muted">
-                  No conversations of yours have worked in {project.name} yet.
+                  No conversations of yours in {project.name} yet.
                 </p>
               )}
               {!failed && rows.length > 0 && (

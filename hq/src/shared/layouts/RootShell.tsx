@@ -9,7 +9,7 @@ import { BRANDING } from '@agenthix/core'
 import { ReadNudgesHeld, ToastHost } from '@agenthix/ui/attention'
 import { NO_FRAME_LINE, type FrameLineState } from './useFrameLine'
 import { ShellNotices } from './ShellNotices'
-import { DockContext, dockShown } from '../../dock/DockContext'
+import { DockContext } from '../../dock/DockContext'
 import { screenCovered } from '../../dock/dockLayout'
 import { Dock } from '../../dock/Dock'
 import { DockGuard } from '../../dock/DockGuard'
@@ -93,7 +93,7 @@ export function RootShell({ children, dataRouter = false }: {
             frameLine={frame.words}
             frameLineLink={frame.link ?? null}
             dock={<Dock framed={active !== null} />}
-            screenHidden={dockShown(dock) && screenCovered(dock.width, dock.position)}
+            screenHidden={screenCovered(dock.width, dock.position)}
             breadcrumbs={breadcrumbs}
             placeNav={placeNav}
             ownBar={active?.ownBar ?? false}

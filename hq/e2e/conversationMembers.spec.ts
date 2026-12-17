@@ -10,16 +10,16 @@ import { REPLY } from './fixtures/standInModel'
 
 async function startConversation(page: Page) {
   await signIn(page, ADMIN)
-  await page.goto('/chat')
+  await page.goto('/space')
   await page.waitForLoadState('networkidle')
   const thread = page.getByRole('complementary', { name: 'Conversation' })
-  await page.getByTestId('chat-list-header').getByRole('button', { name: 'New conversation' }).click()
+  await page.getByRole('navigation', { name: 'You and your conversations' }).getByRole('button', { name: /^New conversation/ }).click()
   const draft = thread.getByTestId('dock-draft')
   const input = draft.getByRole('textbox', { name: 'Ask any agent…' })
   await input.fill('Hello.')
   await expect(draft.getByRole('button', { name: 'Send' })).toBeEnabled()
   await input.press('Enter')
-  await expect(page).toHaveURL(/\/chat\?c=/, { timeout: 15_000 })
+  await expect(page).toHaveURL(/[?&]c=/, { timeout: 15_000 })
   await expect(thread.getByText(REPLY).first()).toBeVisible({ timeout: 30_000 })
   return thread
 }
@@ -93,10 +93,10 @@ test.describe('the header, Members and adding someone @SC-2275', () => {
   test('a conversation of people only starts from With: the agent removed, a person added', async ({ page }) => {
     test.setTimeout(90_000)
     await signIn(page, ADMIN)
-    await page.goto('/chat')
+    await page.goto('/space')
     await page.waitForLoadState('networkidle')
     const thread = page.getByRole('complementary', { name: 'Conversation' })
-    await page.getByTestId('chat-list-header').getByRole('button', { name: 'New conversation' }).click()
+    await page.getByRole('navigation', { name: 'You and your conversations' }).getByRole('button', { name: /^New conversation/ }).click()
     const draft = thread.getByTestId('dock-draft')
     await draft.getByRole('button', { name: /^Remove / }).first().click()
     await expect(draft.getByTestId('draft-where')).toHaveCount(0)
@@ -108,7 +108,7 @@ test.describe('the header, Members and adding someone @SC-2275', () => {
     const input = draft.getByRole('textbox', { name: /^Message / })
     await input.fill('Lunch on Friday?')
     await input.press('Enter')
-    await expect(page).toHaveURL(/\/chat\?c=/, { timeout: 15_000 })
+    await expect(page).toHaveURL(/[?&]c=/, { timeout: 15_000 })
     await expect(thread.getByTestId('conversation-header-line')).toContainText('operator')
   })
 

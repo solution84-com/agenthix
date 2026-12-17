@@ -1,11 +1,11 @@
 ---
 title: Find your way around HQ
-description: The rail down the left edge, the panel beside it that follows the place you chose, keeping a panel open, the keyboard, the organisation's page, and the one menu on a phone.
+description: The rail down the left edge, the right rail for you and your conversations, the panel beside the left rail that follows the place you chose, keeping a panel open, the keyboard, the organisation's page, and the one menu on a phone.
 sidebar:
   order: 9
 ---
 
-HQ has two ways to find things. **The rail** is where you work: the places you go to most days. **The organisation's page** is what your organisation is and has, the same for everyone, which you look up now and then. A **panel** beside the rail lists what is in the place you chose, so you pick a project, a board or a task there and work on it in the main view.
+HQ has two ways to find things. **The rail** is where you go: the places you work in most days. **The organisation's page** is what your organisation is and has, the same for everyone, which you look up now and then. A **panel** beside the rail lists what is in the place you chose, so you pick a project, a board or a task there and work on it in the main view.
 
 ## The rail
 
@@ -13,19 +13,35 @@ The rail is the narrow strip of icons down the left edge. Rest the pointer on an
 
 | Group | Places |
 |---|---|
-| Your own, and where the work is heading | **Home** and **Chat**, then **Spaces** and **Roadmap** |
+| Your own, and where the work is heading | **Home**, **Spaces** and **Roadmap** |
 | Your work | **Projects**, **Boards**, **Your tasks**, **Your artefacts**, **Workspaces**, **Routines** and **Workrooms** |
 | The organisation's | **Agents** |
 
-At the top of the rail is your organisation's mark, which switches organisation when you belong to more than one through Agenthix Cloud. At the foot are **Manage** (organisation admins only), **Notifications**, **Runs** and you: your initials open a menu with **Your settings**, **Organisation**, **Help and the guide** and **Sign out**.
+At the top of the rail is your organisation's mark, which switches organisation when you belong to more than one through Agenthix Cloud. The rail holds the organisation and its places only; nothing sits at its foot.
 
-The place whose panel is open, or whose page you are on, is the one lit: on Home and Chat, Home or Chat. **Your tasks** carries a badge with how many of your tasks need you, and **Manage** and **Notifications** carry theirs. No other place has one.
+The place whose panel is open, or whose page you are on, is the one lit: on Home, Home. No place carries a badge.
 
-**Home** and **Chat** have no panel: Home is the page itself, and your conversations are in the conversation beside the page. On their pages the place beside the rail is empty, whether you keep panels open or not, and the page takes its width; go back to a place and its panel comes back as you left it, kept open or floating. Keep open a panel floating over Home or Chat and you go to that place, its panel kept open beside it. **Agents** has no panel of its own either; an agent's page shows that agent's menu beside the rail.
+**Home** has no panel: Home is the page itself. On Home, and on the Chat page, the place beside the rail is empty, whether you keep panels open or not, and the page takes its width; go back to a place and its panel comes back as you left it, kept open or floating. Keep open a panel floating over Home and you go to that place, its panel kept open beside it. **Agents** has no panel of its own either; an agent's page shows that agent's menu beside the rail.
+
+## The right rail: you and what comes to you
+
+Down the right edge is a second rail, for you and what comes to you. Top to bottom:
+
+| Item | What it does |
+|---|---|
+| **You** | Your initials, in the window's top-right corner. They open your menu: **Your settings**, **Your space**, **Organisation**, **Dark theme** or **Light theme**, **Help and the guide** and **Sign out** |
+| **Manage** | The organisation's administration, for organisation admins only |
+| **Chat** | The conversation you were last in, beside the page |
+| **Conversations** | Every conversation you can open; its badge counts the conversations with something unread |
+| **New conversation** | A new conversation to write; a dot while a draft waits |
+| **Notifications** | A quick look at your notifications, with its badge |
+| **Runs** | A quick look at what is running and what needs you, with its badge |
+
+**Chat**, **Conversations** and **New conversation** share the one panel beside the right rail, one at a time, and each keeps its own state while another shows: see [Your first conversation](first-conversation.md#the-conversation-beside-your-work). **Notifications** and **Runs** float over whatever is there, the conversation or the page, full height against the rail, so nothing narrows for a glance; a click outside or **Esc** closes them.
 
 ## A panel beside the rail
 
-Every other place has a panel: Spaces, Roadmap, Projects, Boards, Your tasks, Your artefacts, Workspaces, Routines and Workrooms. There is one place for it, beside the rail, and it shows the panel of the place you chose.
+Every other place on the left rail has a panel: Spaces, Roadmap, Projects, Boards, Your tasks, Your artefacts, Workspaces, Routines and Workrooms. There is one place for it, beside the rail, and it shows the panel of the place you chose.
 
 - **Float it.** While panels float, rest the pointer on a place for a moment and its panel floats over the page, its name at the top; no tooltip comes first. The page is never dimmed. It folds away a moment after the pointer leaves both the icon and the panel, and moving the pointer across the rail opens nothing.
 - **Open it with a click.** Select a place to open its page in the main view and its panel with it. A panel opened this way stays until you choose something in it, press **Esc**, or select outside it.
@@ -92,13 +108,13 @@ With nothing pinned or opened, a panel has one line between Find and its foot: *
 
 ## The organisation's page
 
-The organisation's page is a page, not a panel. Open it from your menu behind your initials, with **Organisation**. The path above it reads **Organisation**, then the card you opened, as in **Organisation / Products**. No rail icon is lit on it.
+The organisation's page is a page, not a panel. Open it from your menu behind your initials, at the top right, with **Organisation**. The path above it reads **Organisation**, then the card you opened, as in **Organisation / Products**. No rail icon is lit on it.
 
 It holds a card each for **People**, **All spaces**, **Agents**, **Teams**, **Knowledge**, **Products**, **Programs** and **Library**, and for organisation admins its **Today**. **Library**, which is what the organisation has installed for its agents, is no longer in the rail: open it from its card, which tells people who can act on it how many items need them. An agent's page still links to a skill that is missing from the Library. [Your organisation's page and sign-in](../people/your-organisation.md) has the rest.
 
 ## On a phone
 
-Below 1024 px there is no rail and no panel beside it. **☰** in the bar at the top opens **one menu** from the left, with your organisation at its top. Its rows are the places, each tall enough to tap; a place with a panel shows **›**. Tap one and its panel opens as the menu's second layer, with **‹** to go back. Switching space or project replaces that second layer, so the menu is never more than two layers deep. Choose a section and the menu closes and shows the page. The foot keeps **Manage**, **Notifications**, **Runs** and you. **‹**, the back gesture and **Esc** go back one layer; **✕**, or a tap on the dimmed page, closes the menu. A phone has no keep-open, and the rows of a switcher or a panel have no pin: on a phone you pin an item from its own page, right of its title. The six list panels scroll in the second layer as they do beside the rail.
+Below 1024 px there is no rail and no panel beside it. **☰** in the bar at the top opens **one menu** from the left, with your organisation at its top. Its rows are the places, each tall enough to tap; a place with a panel shows **›**. Tap one and its panel opens as the menu's second layer, with **‹** to go back. Switching space or project replaces that second layer, so the menu is never more than two layers deep. Choose a section and the menu closes and shows the page. The places include **Chat**, the list of your conversations, since a phone has no right rail. The foot is the right rail's, in the same order: you, **Manage**, **Notifications** and **Runs**. **‹**, the back gesture and **Esc** go back one layer; **✕**, or a tap on the dimmed page, closes the menu. A phone has no keep-open, and the rows of a switcher or a panel have no pin: on a phone you pin an item from its own page, right of its title. The six list panels scroll in the second layer as they do beside the rail.
 
 A project's sections are the second layer of the **Projects** row, reached with one more tap than before. The menu that used to open from the right for a project is gone.
 
@@ -106,4 +122,4 @@ A project's sections are the second layer of the **Projects** row, reached with 
 
 - [Projects, and who sees what](../projects/projects.md) for what a project's sections hold.
 - [Spaces and Your space](../projects/spaces.md) for who sees which space.
-- [Your first conversation](first-conversation.md) for the conversation beside the page, which sits at the right edge and is not part of the rail.
+- [Your first conversation](first-conversation.md) for the conversation beside the page, at the right rail.

@@ -41,7 +41,7 @@ interface ShellFrameProps {
 /**
  * The frame every screen shares: the rail on the left (with the panel slot beside it), then the
  * screen — its bar, then its content — and on the right the docked conversation.
- * The Notifications and Runs panels open against the rail, over the panel slot and the screen. On a narrow window the frame
+ * The Notifications and Runs panels float from the right rail, over the dock and the screen. On a narrow window the frame
  * stacks, so the conversation's pill sits below the screen.
  *
  * Unframed, the two wrappers stay (as `display: contents`) and the frame's parts are
@@ -111,8 +111,8 @@ export function ShellFrame({ children, framed, breadcrumbs, screenBarRight, mobi
           </div>
           {inAdmin && <ShellPanelHost />}
         </div>
-        {/* Against the rail, over the panel slot (the Runs panel design), so outside the screen. */}
-        {framed && !inAdmin && !screenHidden && <ShellPanelHost againstRail />}
+        {/* Floating from the right rail, over the dock or the screen, so outside the screen. */}
+        {framed && !inAdmin && <ShellPanelHost fromRightRail />}
         <div className={inAdmin ? 'hidden' : 'contents'}>{dock}</div>
       </div>
     </PhoneActionsProvider>

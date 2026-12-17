@@ -31,11 +31,11 @@ test.describe('HQ at a plain-http network address @SC-1146 @SC-1148', () => {
     await expect(voice).toHaveAttribute('aria-disabled', 'true')
     await expect(voice).toHaveAccessibleDescription(/.+/)
 
-    // Home has no box of its own beside the chat: the panel's new-conversation box is the first one.
-    // Over a conversation already open (earlier specs leave one), Talk opens a new one as a dialog.
+    // Home floats its box while the chat panel is hidden; with the panel shown (a view left by an earlier spec), New
+    // on the right rail opens the panel's own box.
     await page.waitForLoadState('networkidle')
     if ((await page.getByRole('textbox', { name: 'Ask any agent…' }).count()) === 0) {
-      await page.getByRole('complementary', { name: 'Conversation' }).getByRole('button', { name: 'New conversation' }).click()
+      await page.getByRole('navigation', { name: 'You and your conversations' }).getByRole('button', { name: /^New conversation/ }).click()
     }
     const start = page.getByRole('textbox', { name: 'Ask any agent…' }).first()
     await start.fill('First words, over plain http.')

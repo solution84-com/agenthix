@@ -7,6 +7,12 @@ import { createContext, useContext, type ReactNode } from 'react'
 export const TitleInTopBar = createContext(true)
 
 /**
+ * In the chat panel the header is the panel's one bar (polish round 1, g2-archive-3 A): 48 px, the panel's padding and
+ * hairline, its tools at the panel's edge rather than in a centred column, as the list's bar has them.
+ */
+export const HeaderInPanel = createContext(false)
+
+/**
  * The header every conversation shares (the unit's collaboration members spec, *The header*): one bar. The
  * conversation's picture on the left, beside two short lines, the conversation's own title (cut with … when long, the
  * whole title as its tooltip) and under it where and with whom ("Storefront · Mia, Kernel and Scout"); the ⋯ menu on
@@ -17,10 +23,11 @@ export const TitleInTopBar = createContext(true)
 export function ConversationHeader({ title, avatar, line, tools }: { title: string; avatar: ReactNode; line: ReactNode; tools: ReactNode }) {
   const shown = title || 'New conversation'
   const above = useContext(TitleInTopBar)
+  const inPanel = useContext(HeaderInPanel)
   return (
     <div className="w-full shrink-0 border-b border-border-subtle">
     <div
-      className="mx-auto flex w-full max-w-[720px] items-center gap-3 px-4 py-3 max-lg:py-2"
+      className={inPanel ? 'flex h-12 w-full items-center gap-2 px-3' : 'mx-auto flex w-full max-w-[720px] items-center gap-3 px-4 py-3 max-lg:py-2'}
       data-testid="conversation-header"
     >
       <div className="shrink-0" data-testid="conversation-header-avatar">{avatar}</div>

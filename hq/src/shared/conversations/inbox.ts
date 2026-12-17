@@ -29,7 +29,7 @@ export type InboxConversation = {
   members?: { others: ConversationHeaderMember[]; more: number }
   /**
    * The projects it worked in, by id, as this person sees it: those of the records they may read now (never a place
-   * of a part they cannot read). With its home, what a pinned project's tile counts (`inOrWorkedIn`).
+   * of a part they cannot read).
    */
   workedIn?: string[]
   /** Requests in it waiting for the person's okay. */
@@ -97,41 +97,6 @@ export function inPlace(c: Pick<InboxConversation, 'place'>, placeId: string | n
 
 /** How many members a row names; the rest are counted. */
 export const ROW_MEMBERS_SHOWN = 3
-
-/** Homed in the project, or worked in it for this person (collaboration, *Screens*: the chat's right nav). */
-export function inOrWorkedIn(c: Pick<InboxConversation, 'place' | 'workedIn'>, placeId: string | null): boolean {
-  return inPlace(c, placeId) || (placeId !== null && (c.workedIn ?? []).includes(placeId))
-}
-
-/** What a pinned place's tile in the bar carries: whether anything in it needs the person, how many are unread, and work under way. */
-export type PlaceSignals = {
-  needsYou: number
-  unread: number
-  working: boolean
-  conversations: number
-}
-
-/** `placeId` null is the person's own space. A project's tile counts every conversation homed or worked in it. */
-export function placeSignals(conversations: InboxConversation[], placeId: string | null): PlaceSignals {
-  const here = conversations.filter((c) => inOrWorkedIn(c, placeId))
-  return {
-    needsYou: here.filter((c) => c.needsYou > 0).length,
-    unread: here.filter((c) => c.unread > 0).length,
-    working: here.some((c) => c.working),
-    conversations: here.length,
-  }
-}
-
-/** A tile's hover text: "Website relaunch · 1 needs you · 5 conversations". */
-export function placeSignalWords(name: string, s: PlaceSignals): string {
-  return [
-    name,
-    s.needsYou ? `${s.needsYou} ${s.needsYou === 1 ? 'needs' : 'need'} you` : null,
-    s.unread ? `${s.unread} unread` : null,
-    s.working ? 'working' : null,
-    `${s.conversations} ${s.conversations === 1 ? 'conversation' : 'conversations'}`,
-  ].filter(Boolean).join(' · ')
-}
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()

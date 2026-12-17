@@ -45,7 +45,7 @@ test.describe("a conversation's photos and files", () => {
 
     await conversationMenu(thread).click()
     await expect(page.getByRole('menuitem', { name: /^Rename|^Delete/ }).first()).toBeVisible()
-    await expect(page.getByRole('menuitem', { name: /Artefacts ·/ })).toHaveCount(1)
+    await expect(page.getByRole('menuitem', { name: /^Artefacts, / })).toHaveCount(1)
   })
 
   test('a file too large and one of a kind not taken are refused when added, each saying why', async ({ page }) => {
@@ -110,7 +110,7 @@ test.describe("a conversation's photos and files", () => {
     await page.keyboard.press('Escape')
 
     await conversationMenu(thread).click()
-    await page.getByRole('menuitem', { name: 'Photos and files · 2' }).click()
+    await page.getByRole('menuitem', { name: 'Photos and files, 2' }).click()
     const list = page.getByRole('dialog', { name: 'Photos and files in this conversation' })
     await expect(list.getByRole('button', { name: `Open ${photo}` })).toBeVisible()
     await expect(list.getByRole('button', { name: `Open ${file}` })).toBeVisible()

@@ -131,7 +131,7 @@ test.describe('artefacts @SC-2243', () => {
     const { thread } = await conversationWith(page, [PAGE(kept), NOTES(gone)])
     await expect(thread.getByTestId('artefact-card')).toHaveCount(2)
     await thread.getByRole('button', { name: 'Conversation menu' }).click()
-    await page.getByRole('menuitem', { name: 'Artefacts · 2' }).click()
+    await page.getByRole('menuitem', { name: 'Artefacts, 2' }).click()
     const list = page.getByRole('dialog', { name: 'Artefacts in this conversation' })
     await expect(list.getByRole('button', { name: `Open ${kept}` })).toBeVisible()
 

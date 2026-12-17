@@ -55,7 +55,7 @@ planning only.
 
 ## The Runs panel and Runs
 
-The **Notifications** bell and the **Runs** button sit together at the foot of the rail (on a phone, they are rows in
+The **Notifications** bell and the **Runs** button sit together on the right rail (on a phone, they are rows in
 the menu). **Runs** shows a count of what needs you and opens a panel with your runs in four groups: **Needs you**,
 **Running**, **Waiting** and **Finished today**. **All runs ›** opens **Runs**, and **Open Workrooms ›** opens Workrooms.
 

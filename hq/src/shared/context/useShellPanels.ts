@@ -3,10 +3,10 @@ import { useSearchParams } from 'react-router'
 
 export type ShellPanel = 'notifications' | 'runs'
 
-const PANEL_PARAM = 'panel'
+export const PANEL_PARAM = 'panel'
 // A run opened inside the Runs panel. Kept as `?runs=<sessionId>` so links made
 // before the shell changed still open the same run.
-const RUN_PARAM = 'runs'
+export const RUN_PARAM = 'runs'
 
 /**
  * The Notifications and Runs panels open beside the navigation. Their state lives

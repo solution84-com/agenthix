@@ -21,9 +21,9 @@ conversation, its socket subscription and a streaming reply alive across navigat
     │   ├── <ScreenBar />                   lg and up: breadcrumb (from Home or the space) left, the page's slot right
     │   ├── <VoiceBar />
     │   ├── frame line row                  only while HQ is not answering or read-only (words from ShellNotices)
-    │   ├── …the page (its AppShell draws only its content)
-    │   └── <ShellPanelHost />              the open Notifications or Runs panel, over the content
-    └── <Dock />                            src/dock/ — the open conversation, right
+    │   └── …the page (its AppShell draws only its content)
+    ├── <ShellPanelHost fromRightRail />    the open Notifications or Runs panel, floating from the right rail
+    └── <Dock />                            src/dock/ — the right panel (Chat, Conversations, New) and the right rail
 ```
 
 **HQ's own state is said in the frame, not by a page.** `ShellNotices` draws nothing: it hands RootShell the frame
@@ -56,13 +56,13 @@ restore goes in the URL.
 ## Navigation (`src/shared/components/AppSidebar.tsx`)
 
 The main navigation never goes away. On `lg` and up it is a slim **rail** (56 px, icons only): the organisation's picture
-(`OrgSwitcher`), then the twelve places (`MAIN_GROUPS` in `sidebar/mainNav.tsx`) in three groups with a divider between,
+(`OrgSwitcher`), then the places (`MAIN_GROUPS` in `sidebar/mainNav.tsx`) in three groups with a divider between,
 each an icon named by its accessible name and, on hover and keyboard focus, by a tooltip (for a place with a panel only
 while the slot is docked, below) — Home `/`, Chat `/chat`,
 Spaces (the space last opened, else Your space `/space`), Roadmap `/roadmap` | Projects `/projects`, Boards `/boards`, Your tasks `/tasks`, Workspaces `/workspaces`, Routines
-`/routines`, Workrooms | Agents `/agents`, Library `/library` — then the foot (`sidebar/SidebarFooter.tsx`,
-`data-testid="sidebar-foot"`, its top edge the divider): Manage `/admin` for organisation admins, Notifications and Runs
-(`ShellPanelButtons`), and you. Your tasks carries no count: what needs the person lives in Runs only, whose badge counts
+`/routines`, Workrooms | Agents `/agents`. Chat (`phoneOnly`) is drawn only in the phone's drawer: on a computer the
+right rail holds the conversations. The left rail has **no foot** (polish round 1, G3): you, Manage, Notifications and
+Runs are on the right rail (`dock/RightRail.tsx`, `dock/RailYou.tsx`). Your tasks carries no count: what needs the person lives in Runs only, whose badge counts
 it (its tooltip says what is running). Workrooms has no screen yet and opens the Runs history (`WORKROOMS_HREF`). The
 places' icons are drawn once (`sidebar/placeIcons.ts`), and a place's menu uses the same ones (`sectionIcons.ts`).
 There are no pinned projects in the rail: they lead the Projects list and Find a project. The rail does not collapse.
@@ -73,13 +73,15 @@ There are no pinned projects in the rail: they lead the Projects list and Find a
   (`sidebar/spacesRailLink.ts`) opens the space kept in `localStorage` (`lastSpace`, by id) after checking on the press
   that `getSpaces` still lists it; otherwise Your space. There is no standing read of spaces on every screen. Runs is not a place: on the Runs page its
   foot icon is the one highlighted.
-- **You** (`sidebar/YouMenu.tsx`): your initials open a menu (`role="menu"`, label *Account*) with who you are, Your
-  settings, Organisation, Help and the guide, and Sign out; Esc and a click outside close it and focus returns.
+- **You** (`sidebar/YouMenu.tsx`): your initials, at the top of the right rail, open a menu (`role="menu"`, label
+  *Account*) to their left (`FootPopover side="left"`) with who you are, Your settings, Your space, Organisation, the
+  theme (Dark / Light theme), Help and the guide, and Sign out; Esc and a click outside close it and focus returns.
 - **Phone** (below `lg`, `useIsMobile`): `<nav aria-label="Main">` is the **one drawer** (`sidebar/PhoneDrawer.tsx`,
   state in `NavDrawerContext`: open, and its second layer), 300 px from the left over a scrim. Its first layer: the
   organisation switcher with ✕, the places as 44 px rows in the same three groups (a place with a panel, and Agents,
-  is a button with a chevron), and the foot: Manage, Notifications and Runs as rows with their counts in words
-  (`ShellPanelRows`: "3 need you", "2 need you · 3 running"), and you. A chevron row opens that place's panel, the
+  is a button with a chevron), and the foot (`sidebar/SidebarFooter.tsx`, `data-testid="sidebar-foot"`) in the right
+  rail's order: you, Manage, then Notifications and Runs as rows with their counts in words (`ShellPanelRows`: "3 need
+  you", "2 need you · 3 running"). A chevron row opens that place's panel, the
   same component the slot draws, as the **second layer** (`mode: 'drawer'`: `PanelChrome`, `PanelHeader` and their
   parts draw it with ‹ back and ✕, no keep-open and no pin, `slot/PhoneLayer.tsx`); Agents' layer
   (`slot/AgentsLayer.tsx`) is the agent's menu on an agent's page, else the agents. A space's or project's name ▾
@@ -115,7 +117,7 @@ unless the page hands it a place; while it is read the phone keeps its frame (`p
   agent's page the top left is ‹ Back (to the list the place sits in); in your space it stays ☰.
 - **A form on a phone** (`FormTopBar`) is a focused page: ✕ (Cancel), the title and one filled button (`formId`
   submits the page's own form).
-- Chat (`/chat`) is a list of conversations, not a place's sections: it has no panel (the dock is its list).
+- Chat (`/chat`) is not a page of its own any more: it opens the right panel's list (see the dock, below); on a computer it has no rail item, and the phone's drawer's Chat opens the list.
 
 Counts come from `useShellCounts` (`src/shared/layouts/`): unread notifications, runs in progress, and what needs the
 person (`runsNeedingYou`); their words and the ☰ dot are pure functions in `shellCountWords.ts`.
@@ -196,8 +198,11 @@ Pages never draw a panel; they hand the shell only a place (`placeNav`), as abov
 
 ## Notifications and Runs panels
 
-They are twins: each opens **beside the navigation, over the screen's content**, and closing it leaves the
-person exactly where they were. On a small screen the panel fills the screen instead.
+They are twins: each **floats from the right rail** (`ShellPanelHost fromRightRail`: `right-14`, full height, 420 px),
+over the dock or the screen, so nothing narrows for a glance, and closing it leaves the person exactly where they were.
+Its click-away layer leaves the right rail free. Opening one (`?panel=`, `?runs=`) is not a move of the canvas for the
+dock. The admin area, which has no right rail, draws it against the screen's left edge. On a small screen the panel
+fills the screen instead.
 
 - **State lives in the URL**, read and written by `useShellPanels` (`src/shared/context/useShellPanels.ts`):
   `?panel=notifications`, `?panel=runs`, and `?runs=<sessionId>` for one run opened inside the Runs panel
@@ -246,76 +251,70 @@ use. A project's is built by `useProjectPlace` (`src/projects/place/`), the pers
   space); on an agent's page, *Talk to <agent>* calls `dock.startNew(yourSpace, agentId)`. With no dock it opens
   the place's Conversations section instead.
 
-## The dock: the open conversation
+## The dock: the right panel and the right rail
 
-`src/dock/`. One conversation is open at a time, in `<Dock>`, drawn by `RootShell` beside the canvas whether or not
-a page is framed. The thread is the existing `ConversationThread`; the panel adds a header with only a place chip from
-`useDockPlace` (on a phone also ⌄ to fold it and ⋮ for the menu), and on its right **the chat's bar** (`DockBar`, not
-on a phone). It talks to the conversation components only through their props: the thread's `onDeleted` and
-`onArchived`, and the box's `agentId`, `onlyAgentIds` and `onAgentChange`. It provides `CardPlaceContext` (the conversation's place, from
-`useDockPlace`), so an agent's card in the thread offers what the person can do with the agent there.
-A list of conversations marks the open one's row with `aria-current="page"`, read from `?c=`.
+`src/dock/` (polish round 1, G2–G4). `<Dock>`, drawn by `RootShell` beside the canvas whether or not a page is framed,
+is one `<aside>`: the right panel, then **the right rail** (`RightRail`, not on a phone): you and Manage (`RailYou`),
+then the panel's three docked views — **Chat** (`DockChat`: the open conversation in `ConversationThread`, or with none
+"No conversation is open" and buttons to the list and New), **Conversations** (`DockConversationList`, with the count
+of conversations with something unread, `CountBadge`) and **New** (`DockNewView`, a dot while a draft waits) — then
+Notifications and Runs (`ShellPanelButtons`), which float. One view shows at a time; each stays mounted while another
+shows, so the list's place, search and scroll, the thread and the draft's text are kept. A press on a view shows it; a
+press on the lit one hides the panel. It provides `CardPlaceContext` (the conversation's place, from `useDockPlace`).
 
 - **State** is `useOpenConversation()` (held by `RootShell`, provided as `DockContext`, read with `useDock()`):
-  `open`, `draft`, `width`, `position`, `openConversation`, `startNew`, `close`. `useDocked()` says a root shell
-  is above. **Never remount to change layout:** width and position only change the one `<aside>`'s classes
-  (`dockClasses`, `dockLayout.ts`) and hide the thread when minimised.
-- **Position** (`DockPosition`), chosen with the three-state control at the top of the bar (`DockStateControl`):
-  `collapsed` (minimised: only the bar is left; on a phone the panel is out of sight), `docked` (beside the page),
-  `expanded` (over the canvas, which stays mounted and is hidden: `screenCovered`; the thread in a centred column).
-  ⌘J / Ctrl+J toggles minimised. A move of the canvas drops `expanded` to `docked` (wide), or minimises an open
-  panel (medium and narrow). While the file viewer is open (`?open=`, `fileOpenAt`), `useFileBeside` drops `expanded`
-  to `docked` and puts back the position from before the file opened when it closes (not after a move of the canvas);
-  moving between files changes nothing; *Over the page* is greyed with why in its tooltip.
-- **Width** (`useDockWidth`): `wide` ≥ 1280 px (beside the canvas; a panel may be kept open beside the rail),
-  `medium` 768–1279 px (slides over it, above a floating panel, but beside an open file: `dockClasses(…, besideFile)`,
-  and a click in the file does not put it away, `slidesOver`; panels only float, and below `lg` the navigation stays
-  the ☰ drawer), `narrow` < 768 px (no bar: folded
-  away, `DockPhoneButton` in the phone's top bar opens it full screen; ⋮ in its header opens the menu sheet).
-- **The bar** (`DockBar`): the state control, ＋, **Conversations** with one badge for everything waiting
-  (`WaitingBadge`, amber when anything needs the person), then the pinned places (`pinnedPlaces.ts`: Your space,
-  then pinned projects), each tile with its signals (`placeSignals`) and the open conversation's place ringed.
-- **Overlays** (`DockOverlays`, `DockLayer`): one at a time over one app-wide scrim, drawn into `document.body`; a
-  tap on the scrim, ✕ or Esc closes it with nothing changed. The Conversations list (`DockConversationList`: newest
-  first, search, *Needs you* and *Unread* toggle filters kept in `localStorage` as `dock-conversation-filters`,
-  *Open in Chat*), a pinned place's conversations (`DockPlaceConversations`), a new conversation over an open one,
-  and on a phone the menu (`DockPhoneMenu`), whose choices replace it, with ‹ back. On a phone each is a bottom sheet.
-- **What is going on** comes from one query, `getConversationInbox` (`src/conversations/inbox/`): every conversation
-  the person can open (their own, in their space and their projects, scoped as `getConversations` is), newest first,
-  each with `needsYou` (requests waiting for approval), `unread` (since `ConversationReader.lastReadSeq`), `working`
-  and its last line, and the totals. `useConversationInbox` reads it again on `notifications:changed`,
-  `needsYou:changed` and `runs:changed`, and after any action on a conversation. The conversation in sight in the
-  panel is marked read (`useMarkShownRead`).
-- **Resizing** (`dockSize.ts`, `DockResizeHandle`): the docked width is dragged from the dock's left edge
-  (pointer, arrow keys, double-click resets), stored in `localStorage` (`dock-width`), kept between 400 px and
-  the smaller of 720 px and half the window.
-- **The address.** The conversation is `?c=<id>` on whatever page is open (`dockAddress.ts`:
-  `withConversation`, `conversationParamOf`). Links across hq drop the query, so the shell keeps the conversation
-  as its own state and writes `?c=` back onto every location, replacing it so Back is unaffected; an address
-  that names one opens it on load and on Back.
-- **The `/t/` addresses.** `threadAddressOf` reads `/chat/t/<id>` and `/projects/<key>/t/<id>`.
-  `DockGuard` blocks a navigation to one before the canvas leaves, so a row in a list or a box that has just
-  started a conversation opens it in the dock while the canvas stays. Only a data router can block, so
-  `RootShell` draws it when given `dataRouter` (the app's root, under Wasp's router, does). Arriving from
-  outside hq, `useOpenConversation` replaces the address at once with `?c=` on the place's Conversations section
-  (`conversationsSectionOf`). Deleting or archiving the open conversation calls the thread's `onDeleted` /
-  `onArchived`, which close the dock; the canvas stays.
-- **The draft.** ＋ and *Talk about* call `startNew(place)`, which remembers what was open and its position. Over an
-  open conversation the draft is an overlay (the conversation stays in view under the scrim); closing it puts back
-  what was open. With nothing open it fills the panel as `NewInDock`, *New conversation* with **Cancel** (or Esc). The area is `DockNewConversation`: `DockPlaceList` (the places the person can
-  use, grouped *You're here*, *Your space*, *Pinned*, *All projects*, from `placeList.ts`, with search that
-  never moves the selection), a line saying who leads (the agent the box reports through `onAgentChange`) and
-  what it can use, and `NewConversationBox` given `home`, `projectId` and `basePath` from the chosen place, and
-  the draft's agent as `agentId` (`startPlace.ts`,
-  `canvasPlaceOf`: anything under a project's address, or a task's, is that project). Sending goes to the new
-  conversation's address, which the shell opens in the dock.
+  `open`, `draft`, `view` (`chat | list | new`), `width`, `position`, and `openConversation`, `startNew`, `close`,
+  `show`, `toggleView`, `toggle` (⌘J), `maximise`, `restore`, `setPosition`. `useDocked()` says a root shell is above.
+  **Never remount to change layout:** width and position only change the one `<aside>`'s classes (`dockClasses`).
+- **Opens only when asked; remembered** (`dockMemory.ts`, `localStorage` `dock-panel`: shown, view, the conversation
+  last in Chat). Written only by the person's choices (the rail, ⌘J, opening or closing a conversation, an address that
+  names one), never when the panel gives way. On load it shows what was left, on a wide window only; a draft is not
+  kept across a reload (New comes back as Chat). **It never fills itself**: nothing is opened or drafted by itself.
+- **Position** (`DockPosition`): `collapsed` (hidden: the rail alone; on a phone out of sight), `docked` (beside the
+  page), `expanded` (maximised, below). A move of the canvas (`useGiveWay`; not `?c=`, `?full=`, the file viewer or a
+  glance's `?panel=`) drops `expanded` to `docked` (wide), or hides an open panel (medium and narrow).
+- **The address.** While Chat is shown, the conversation is `?c=<id>` on whatever page is open, written back onto every
+  location by replacing; hidden or another view shown, the address names none. An address naming a conversation opens
+  it in Chat. `threadAddressOf` reads `/chat/t/<id>` and `/projects/<key>/t/<id>`; `DockGuard` blocks a navigation to one
+  under a data router so the canvas stays; from outside hq it is replaced by `?c=` on the place's Conversations section.
+- **Maximise** (G4): ⤢ in the conversation's header (`ConversationHeaderTools`, from `usePanelPlacement`) or in the
+  list's header pushes `?full=chat|list` and sets `expanded`: the screen column is hidden (`screenCovered`), the panel
+  takes its place beside the left rail with a breadcrumb bar (`MaximisedBar`: *Chat / title*, or *Conversations*), the
+  view in a centred column. Back, or ⤡, restores it beside the page; a row picked in the maximised list replaces
+  `full=list` with `full=chat`, so Back returns to the list. No ⤢ on a phone.
+- **The list** (`DockConversationList`, the one list of conversations): every conversation in `getConversationInbox`,
+  newest first under day headings, unread bold with its count (never `!`: what needs the person is Notifications'),
+  never reordered by state. **One bar** (`DockListBars`), 48 px like Chat's (`HeaderInPanel` makes the conversation's
+  header the panel's bar) and New's: Place ▾ (`DockPlacePicker`, `listPlace.ts`, kept in `localStorage`
+  `dock-list-place`; one place lists the conversations **homed** there) · ⌕ (the search view in the bar, scoped to
+  the place and agents, *Search all conversations instead*) · ⤢ · ⋯. The ⋯ (`DockListMenu`, the same `MenuRow` shape as
+  the conversation's ⋯): Agents (several, any of them; `agentChoices`, kept as `dock-list-agents`; a quiet line *With …
+  · Show all* and a dot on ⋯ while chosen) and Archived conversations (with its count: `useConversationInbox(true)`),
+  then Select conversations and Mark all as read. Archived is a view of its own (← Archived); Select puts the select
+  bar in the bar's place (Mark read, Archive or in Archived Unarchive, Cancel; `listChoosing.tsx`, the Chat page's
+  operations and its "n of m could not be changed" line), with *n archived · Undo* for a few seconds. Esc inside the
+  list leaves Select, then a view. A project's Conversations tab lists by home too (`useProjectConversations`).
+- **`/chat`** (`ChatPage`) is no longer a list: on a computer it opens the list maximised over Home (`/?full=list`),
+  on a phone the list full screen; `?c=` opens that conversation beside Home, `?agent=` starts a draft in your space.
+  The phone drawer's Chat (`opensList`) shows the list without moving the page. `/chat/t/<id>` opens beside Home.
+- **The draft** (New): `startNew(place, agentId?, task?)` (New on the rail with no draft, *Talk about*, `?agent=`) puts
+  one draft in New, replacing any; switching views keeps it (`draftKey` keys a fresh box only for a new ask).
+  **Discard** ends it (Chat if a conversation is open, else hidden); Esc never does. Sending calls the box's
+  `onStarted`, which ends the draft, and the new conversation's address opens it in Chat. The area is
+  `DockNewConversation`: *With*, *Where* (`DockPlaceList`, `placeList.ts`) and `NewConversationBox`.
+- **Width** (`useDockWidth`): `wide` ≥ 1280 px (beside the canvas), `medium` 768–1279 px (slides over it; a click on
+  the page hides it), `narrow` < 768 px (no rail: the panel full screen, `DockHeader` with ⌄ to fold and ⋮ for the
+  menu sheet, `DockPhoneMenu`: Chat, Conversations, New; `DockPhoneButton` in the phone's top bar opens it).
+- **Resizing** (`dockSize.ts`, `DockResizeHandle`): the docked width is dragged from the dock's left edge (pointer,
+  arrow keys, double-click resets), stored in `localStorage` (`dock-width`), between 400 px and the smaller of 720 px
+  and half the window.
+- **What is going on** comes from one query, `getConversationInbox`, read again on `notifications:changed`,
+  `needsYou:changed` and `runs:changed`. The conversation in sight in Chat is marked read (`useMarkShownRead`).
 
-- **One place to write.** Pages have no message box of their own. Home and the Chat page draw `FloatingComposer`
-  (`conversations/components/`) over their foot only while the dock is minimised (`showsFloatingComposer`); they keep
+- **One place to write.** Pages have no message box of their own. Home draws `FloatingComposer`
+  (`conversations/components/`) over their foot only while the panel is hidden (`showsFloatingComposer`); they keep
   `FLOATING_COMPOSER_ROOM` at the foot of what they scroll whether it shows or not, so nothing moves. A project's or
-  your space's Conversations list (`NewConversationsList`) is a list and *New conversation here*; the Chat page
-  (`chat/components/ChatList.tsx`) keeps its search and filters in its address (`shared/conversations/chatList.ts`),
-  which the bar's *Open in Chat* writes. A list's `?agent=<id>` starts a draft with that agent
+  your space's Conversations list (`NewConversationsList`) is a list and *New conversation here*. A list's `?agent=<id>` starts a draft with that agent
   (`useStartFromAddress`). *Talk about this task* (`TaskThreadSection`) opens the task's conversation in the dock, or
   a draft about the task (`DockDraft.task`) whose first message creates it.
 

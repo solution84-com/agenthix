@@ -129,7 +129,7 @@ export function PhoneDrawer({ placeNav, pageOwner, pathname }: {
             <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden px-2">
               <MainNavList rail={false} onNavigate={closeDrawer} onOpenLayer={setLayer} />
             </div>
-            <SidebarFooter rail={false} onNavigate={closeDrawer} />
+            <SidebarFooter onNavigate={closeDrawer} />
           </>
         )}
       </nav>

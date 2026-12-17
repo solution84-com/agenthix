@@ -5,7 +5,7 @@ sidebar:
   order: 3
 ---
 
-Open the menu behind your initials at the foot of the rail. **Organisation** opens your organisation's page in **HQ**,
+Open the menu behind your initials at the top of the right rail. **Organisation** opens your organisation's page in **HQ**,
 its home in Agenthix. Organisation admins also have **Manage** in the rail, which opens the admin area. The menu
 also has **Your settings** and **Sign out**. The page is not a panel beside the rail: its path reads **Organisation**, then the card you opened. See [Find your way around HQ](../getting-started/find-your-way.md).
 

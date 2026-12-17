@@ -25,7 +25,8 @@ const h = vi.hoisted(() => ({
 vi.mock('../../conversations/hooks/useProjectConversations', async () => (await import('./dockFakes')).projectConversationsModule)
 vi.mock('../useConversationInbox', async () => (await import('./dockFakes')).inboxModule)
 vi.mock('../useMarkShownRead', async () => (await import('./dockFakes')).markModule)
-vi.mock('../pinnedPlaces', async (orig) => (await import('./dockFakes')).pinnedModule(await orig()))
+vi.mock('../RailYou', () => ({ RailYou: () => null }))
+vi.mock('../../shared/layouts/ShellPanelButtons', () => ({ ShellPanelButtons: () => null }))
 vi.mock('../../shared/components/AppSidebar', () => ({ AppSidebar: () => <nav data-testid="sidebar" /> }))
 vi.mock('../../shared/layouts/MobileHeader', () => ({ MobileHeader: () => null }))
 vi.mock('../../shared/layouts/ShellPanelHost', () => ({ ShellPanelHost: () => null }))
@@ -50,8 +51,8 @@ vi.mock('../../conversations/components/ConversationThread', async () => {
 vi.mock('../../conversations/components/NewConversationBox', () => ({
   // Stands in for the box: the place and agent it was given, its own focus and unsent text, its agent picker, which
   // reports the agent it starts with and each one picked, and what it does on sending.
-  NewConversationBox: ({ home, projectId, basePath, autoFocus, askedFor = true, agentId, onAgentChange, people = [], peopleOnly = false }: {
-    home: string; projectId?: string; basePath: string; autoFocus?: boolean; askedFor?: boolean; agentId?: string
+  NewConversationBox: ({ home, projectId, basePath, autoFocus, askedFor = true, agentId, onAgentChange, people = [], peopleOnly = false, onStarted }: {
+    home: string; projectId?: string; basePath: string; autoFocus?: boolean; askedFor?: boolean; agentId?: string; onStarted?: () => void
     onAgentChange?: (agent: { id: string; name: string } | null) => void
     people?: string[]; peopleOnly?: boolean
   }) => {
@@ -65,7 +66,7 @@ vi.mock('../../conversations/components/NewConversationBox', () => ({
       <div data-testid="new-box" data-home={home} data-project={projectId ?? ''} data-base={basePath} data-instance={instance} data-agent={current?.id ?? ''} data-people={people.join(',')} data-people-only={String(peopleOnly)} data-asked-for={String(askedFor)}>
         <textarea aria-label="New message" defaultValue="" autoFocus={autoFocus} />
         {choices.map((a) => <button key={a.id} onClick={() => setPicked(a.id)}>pick {a.name}</button>)}
-        <button onClick={() => navigate(`${basePath}/t/c9`)}>send it</button>
+        <button onClick={() => { navigate(`${basePath}/t/c9`); onStarted?.() }}>send it</button>
       </div>
     )
   },
@@ -94,6 +95,7 @@ vi.mock('wasp/client/operations', () => {
     PLN: { id: 'p7', key: 'PLN', name: 'Planned elsewhere', personalOwnerId: null, myRole: 'PLANNER', seesWork: false },
   }
   return {
+    useAction: (fn: unknown) => fn, archiveConversation: async () => undefined, markConversationRead: async () => undefined, reopenConversation: async () => undefined,
   getFeatures: 'getFeatures',
     getDemoInfo: 'getDemoInfo',
     getConversation, getProject, getTask, getProjectByKey, getProjects, getPins, getConversations, getConversationActivity,
@@ -131,12 +133,10 @@ vi.mock('wasp/client/operations', () => {
 })
 
 import { renderDataRouter } from './dockHarness'
-import { state } from './dockPanelHelpers'
+import { pressRail, state } from './dockPanelHelpers'
 
 const dock = () => screen.getByTestId('dock')
 const press = (name: string | RegExp) => fireEvent.click(within(dock()).getByRole('button', { name }))
-const layer = () => screen.getByRole('dialog', { name: 'New conversation' })
-const closeLayer = () => fireEvent.click(within(layer()).getByRole('button', { name: 'Close' }))
 const box = () => screen.getByTestId('new-box')
 const thread = () => screen.getByTestId('thread')
 const where = () => screen.getByTestId('draft-where')
@@ -156,6 +156,7 @@ const view = (id: string, home: string, more: Partial<View> = {}): View =>
   ({ id, home, projectId: null, taskId: null, title: `Talk ${id}`, status: 'ACTIVE', agent: { id: 'k', name: 'Kernel', avatarUrl: null }, ...more })
 
 beforeEach(() => {
+  localStorage.clear()
   h.threadMounts = 0
   h.boxMounts = 0
   h.width = 'wide'
@@ -164,21 +165,21 @@ beforeEach(() => {
 })
 afterEach(cleanup)
 
-describe('the draft and Cancel @SC-1035', () => {
-  it('＋ opens the draft in the panel over the open conversation, with Cancel (mock-up 06); Cancel puts back the same mounted conversation with its unsent text', async () => {
+describe('the draft and Discard @SC-1035', () => {
+  it('New shows the draft in the panel, the open conversation kept mounted in Chat; Discard puts Chat back as it was', async () => {
     const { here } = renderDataRouter('/tasks?c=c1')
     const before = thread()
     fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'half a thought' } })
-    press('New conversation')
+    pressRail('New conversation')
     await waitFor(() => expect(here()).toBe('/tasks'))
     expect(screen.queryByRole('dialog', { name: 'New conversation' })).toBeNull()
     expect(within(screen.getByTestId('dock-draft')).getByTestId('new-box')).toBeTruthy()
     expect(thread().closest('.hidden')).not.toBeNull()
-    const header = screen.getAllByTestId('dock-header').find(el => el.closest('[data-testid="dock-draft"]'))!
-    expect(within(header).getAllByRole('button').map((b) => b.textContent)).toEqual(['Cancel'])
+    const header = within(screen.getByTestId('dock-draft')).getByTestId('dock-header')
+    expect(within(header).getAllByRole('button').map((b) => b.textContent)).toEqual(['Discard'])
 
     fireEvent.change(screen.getByLabelText('New message'), { target: { value: 'not sent' } })
-    fireEvent.click(within(header).getByRole('button', { name: 'Cancel' }))
+    fireEvent.click(within(header).getByRole('button', { name: 'Discard' }))
     await waitFor(() => expect(here()).toBe('/tasks?c=c1'))
     expect(screen.queryByTestId('new-box')).toBeNull()
     expect(thread()).toBe(before)
@@ -186,27 +187,27 @@ describe('the draft and Cancel @SC-1035', () => {
     expect(h.threadMounts).toBe(1)
     expect((screen.getByLabelText('Message') as HTMLTextAreaElement).value).toBe('half a thought')
 
-    press('New conversation')
+    pressRail('New conversation')
     expect((screen.getByLabelText('New message') as HTMLTextAreaElement).value).toBe('')
   })
 
-  it('with nothing open it fills the panel, with Cancel; Esc cancels and minimises the panel to its bar: it is never empty', async () => {
-    renderDataRouter('/projects/AGX')
-    fireEvent.click(screen.getByRole('button', { name: 'Talk about Agenthix' }))
-    expect(screen.queryByRole('dialog')).toBeNull()
-    expect(within(screen.getByTestId('dock-draft')).getByTestId('new-box')).toBeTruthy()
-    expect(within(screen.getByTestId('dock-header')).getAllByRole('button').map((b) => b.textContent)).toEqual(['Cancel'])
+  it('switching views keeps the draft’s text; Esc never discards it', () => {
+    renderDataRouter('/tasks?c=c1')
+    pressRail('New conversation')
+    fireEvent.change(screen.getByLabelText('New message'), { target: { value: 'kept' } })
     fireEvent.keyDown(screen.getByLabelText('New message'), { key: 'Escape' })
-    expect(dock().dataset.position).toBe('collapsed')
-    expect(screen.getByRole('navigation', { name: 'Chat' })).toBeTruthy()
+    pressRail('Chat')
+    pressRail('Conversations')
+    pressRail('New conversation')
+    expect((screen.getByLabelText('New message') as HTMLTextAreaElement).value).toBe('kept')
+    expect(h.boxMounts).toBe(1)
   })
 
-  it('filling itself with nothing open, its box is asked for by no press, so it never takes the caret from where the person is; Talk asks for one', async () => {
+  it('never puts a draft there by itself: a load with nothing open shows nothing', () => {
     h.lastRead = true
     renderDataRouter('/projects/AGX')
-    await waitFor(() => expect(box().dataset.askedFor).toBe('false'))
-    fireEvent.click(screen.getByRole('button', { name: 'Talk about Agenthix' }))
-    expect(box().dataset.askedFor).toBe('true')
+    expect(screen.queryByTestId('new-box')).toBeNull()
+    expect(dock().dataset.position).toBe('collapsed')
   })
 
   it('Talk again while the draft is already showing puts the caret back in its box, keeping the unsent text', () => {
@@ -221,32 +222,14 @@ describe('the draft and Cancel @SC-1035', () => {
     expect((screen.getByLabelText('New message') as HTMLTextAreaElement).value).toBe('half typed')
   })
 
-  it('puts back the position too: over the page, or minimised to the bar', () => {
+  it('from the panel hidden, Talk opens it on the draft; Discard with a conversation open shows it in Chat', () => {
     renderDataRouter('/projects/AGX?c=c1')
-    const cancel = () => fireEvent.click(within(screen.getByTestId('dock-draft')).getByRole('button', { name: 'Cancel' }))
-    state('Over the page')
-    press('New conversation')
-    cancel()
-    expect(dock().dataset.position).toBe('expanded')
     state('Minimised (⌘J)')
     fireEvent.click(screen.getByRole('button', { name: 'Talk about Agenthix' }))
-    // The draft is in the panel, which opens for it; Cancel minimises it again.
     expect(dock().dataset.position).toBe('docked')
     expect(within(screen.getByTestId('dock-draft')).getByTestId('new-box')).toBeTruthy()
-    cancel()
-    expect(dock().dataset.position).toBe('collapsed')
-    expect(h.threadMounts).toBe(1)
-  })
-
-  it('Back from the draft returns to the conversation that was open, still mounted', async () => {
-    const { router, here } = renderDataRouter('/tasks?c=c1')
-    press('New conversation')
-    await waitFor(() => expect(here()).toBe('/tasks'))
-    await act(async () => { await router.navigate(-1) })
-    await waitFor(() => expect(here()).toBe('/tasks?c=c1'))
-    // The router's location changes before React draws it, so the page is waited for too.
-    await waitFor(() => expect(screen.queryByTestId('new-box')).toBeNull())
-    expect(thread().closest('.hidden')).toBeNull()
+    fireEvent.click(within(screen.getByTestId('dock-draft')).getByRole('button', { name: 'Discard' }))
+    expect(dock().dataset.view).toBe('chat')
     expect(h.threadMounts).toBe(1)
   })
 })
@@ -396,36 +379,29 @@ describe('With, Where and the list of places @SC-1036', () => {
 })
 
 describe('sending @SC-1037', () => {
-  it('turns the draft into the conversation in the panel, no place chip', async () => {
+  it('turns the draft into the conversation in Chat, no place chip', async () => {
     const { here } = renderDataRouter('/projects/AGX?c=c1')
-    press('New conversation')
+    pressRail('New conversation')
     fireEvent.click(screen.getByText('send it'))
     await waitFor(() => expect(here()).toBe('/projects/AGX?c=c9'))
     expect(screen.queryByTestId('new-box')).toBeNull()
     expect(screen.queryByRole('listbox', { name: 'Places' })).toBeNull()
     expect(thread().dataset.id).toBe('c9')
+    expect(dock().dataset.view).toBe('chat')
     expect(screen.queryByTestId('dock-place-chip')).toBeNull()
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 })
 
 describe('on a phone @SC-1039', () => {
-  it('the draft is a sheet over the conversation; closing it folds the chat away again, with nothing open too', () => {
+  it('Talk opens the draft full screen; Discard folds the chat away again with nothing open', () => {
     h.width = 'narrow'
-    renderDataRouter('/projects/AGX?c=c1')
-    press('Fold the chat away')
+    renderDataRouter('/projects/AGX')
     expect(dock().className).toBe('hidden')
     fireEvent.click(screen.getByRole('button', { name: 'Talk about Agenthix' }))
     expect(dock().dataset.position).toBe('docked')
-    expect(within(layer()).getByTestId('new-box')).toBeTruthy()
-    closeLayer()
-    expect(dock().dataset.position).toBe('collapsed')
-    expect(h.threadMounts).toBe(1)
-    cleanup()
-
-    renderDataRouter('/projects/AGX')
-    fireEvent.click(screen.getByRole('button', { name: 'Talk about Agenthix' }))
-    press('Cancel')
+    expect(within(screen.getByTestId('dock-draft')).getByTestId('new-box')).toBeTruthy()
+    press('Discard')
     expect(dock().dataset.position).toBe('collapsed')
   })
 })

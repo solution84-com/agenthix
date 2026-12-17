@@ -28,7 +28,7 @@ const ASKING: LivePreviewView = {
 // it, and a blocked install script, with Allow. Drawn from livePreviewSample.ts.
 test('live-preview-question', async ({ page }) => {
   await capture(page, {
-    path: '/chat',
+    path: '/',
     before: (p) => openLivePreview(p, { places: PLACES, view: ASKING }),
     ready: async (p) => {
       const asking = p.getByRole('region', { name: 'Waiting for your yes' })
