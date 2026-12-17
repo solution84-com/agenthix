@@ -15,19 +15,31 @@ export { SERVER_URL }
 export const MEMBER = { username: 'e2e-operator', password: 'E2eOperator!2026' }
 export const ADMIN = { username: 'e2e-admin', password: 'E2eAdmin!2026' }
 
+/** An address at hq's web origin that the browser is answered with an empty page for (signIn). */
+const BLANK = '/e2e-sign-in-blank'
+
+/**
+ * Signs `user` in through hq's API and puts the session where the web app reads it, leaving the page on an empty
+ * document at hq's origin: the caller opens the page it tests. Loading the app's sign-in page to fill its form cost
+ * two full page loads, several seconds each in CI; signing in through the form is login.spec.ts's own test.
+ */
 export async function signIn(page: Page, user: { username: string; password: string }): Promise<void> {
-  // Clear any prior session first — otherwise signing in a second user in the
-  // same context silently keeps the first user's token and every subsequent
-  // request goes out as the wrong person.
-  await page.goto('/login')
-  await page.evaluate(() => localStorage.clear())
-  await page.goto('/login')
-  await page.getByRole('textbox', { name: 'Username' }).fill(user.username)
-  await page.getByLabel('Password', { exact: true }).fill(user.password)
-  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
-  await expect
-    .poll(() => page.evaluate(() => localStorage.getItem('wasp:sessionId')), { timeout: 15_000 })
-    .not.toBeNull()
+  const login = await page.request.post(`${SERVER_URL}/auth/username/login`, { data: user, failOnStatusCode: false })
+  if (!login.ok()) throw new Error(`signing ${user.username} in answered ${login.status()}: ${await login.text()}`)
+  const { sessionId } = (await login.json()) as { sessionId: string }
+  await page.route(`**${BLANK}`, (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><title>e2e</title>' }))
+  try {
+    await page.goto(BLANK)
+    // Everything the last person left goes too, as signing out does; otherwise a second person signed in in the same
+    // context would keep the first one's remembered state.
+    await page.evaluate((id) => {
+      localStorage.clear()
+      localStorage.setItem('wasp:sessionId', JSON.stringify(id))
+    }, sessionId)
+  } finally {
+    await page.unroute(`**${BLANK}`)
+  }
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('wasp:sessionId'))).not.toBeNull()
 }
 
 export async function sessionToken(page: Page): Promise<string> {
