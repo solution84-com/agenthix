@@ -1,7 +1,8 @@
 import { prisma, HttpError } from 'wasp/server'
+import type { Prisma } from '@prisma/client'
 import { deriveSlug } from '../shared/identifiers'
 import { projectsVisibleTo, type ProjectViewer } from './productViewer'
-import { allProductNodes } from './projectProducts'
+import { allProductNodes, holdProductTree } from './projectProducts'
 import { parentRefusal } from './productTree'
 
 export type { ProjectViewer } from './productViewer'
@@ -44,6 +45,21 @@ const slugsOf = async (kind: 'product' | 'program', exceptId?: string): Promise<
 
 // ── Products ──────────────────────────────────────────────────────────────────
 
+// The screens' actions pass what the browser sent: a product's name and status are checked here, at every door.
+function productName(name: unknown): string {
+  const trimmed = typeof name === 'string' ? name.trim() : ''
+  if (!trimmed) throw new HttpError(400, 'A product needs a name. Nothing was changed.')
+  return trimmed
+}
+
+const PRODUCT_STATUSES = ['active', 'sunset'] as const
+
+function productStatus(status: unknown): 'active' | 'sunset' | undefined {
+  if (status === undefined) return undefined
+  if (!PRODUCT_STATUSES.includes(status as 'active')) throw new HttpError(400, "A product's status is active or sunset. Nothing was changed.")
+  return status as 'active' | 'sunset'
+}
+
 /** Every product, by name, with its parent and how many projects the viewer may see name it, and its children. */
 export async function listProducts(viewer: ProjectViewer) {
   const rows = await prisma.product.findMany({
@@ -55,10 +71,11 @@ export async function listProducts(viewer: ProjectViewer) {
 }
 
 /** A product's parent, checked (rule 1): of the organisation, and never a chain that reaches the product itself. */
-async function checkedParent(productId: string | null, parentId: unknown): Promise<string | null | undefined> {
+async function checkedParent(productId: string | null, parentId: unknown, tx: Prisma.TransactionClient): Promise<string | null | undefined> {
   if (parentId === undefined || parentId === null) return parentId
   if (typeof parentId !== 'string' || parentId === '') throw new HttpError(400, 'A parent product is named by its id')
-  const all = await allProductNodes()
+  await holdProductTree(tx)
+  const all = await allProductNodes(tx)
   if (!all.some(p => p.id === parentId)) throw new HttpError(404, 'Parent product not found')
   const refusal = productId ? parentRefusal(all, productId, parentId) : null
   if (refusal) throw new HttpError(400, `${refusal} Nothing was changed.`)
@@ -76,11 +93,15 @@ export async function createProduct(params: {
 }) {
   // A product groups work and owns nothing (ADR-0061) — no files home is
   // provisioned for it. Named fields only: the id is generated.
-  const { name, description, vision, status } = params
-  const parentId = await checkedParent(null, params.parentId)
+  const { description, vision } = params
+  const name = productName(params.name)
+  const status = productStatus(params.status)
   const taken = await slugsOf('product')
   const slug = params.slug && params.slug.trim() ? checkedSlug(deriveSlug(params.slug), taken) : deriveSlug(name, taken)
-  return prisma.product.create({ data: { name, slug, description, vision, status, parentId } })
+  return prisma.$transaction(async (tx) => {
+    const parentId = await checkedParent(null, params.parentId, tx)
+    return tx.product.create({ data: { name, slug, description, vision, status, parentId } })
+  })
 }
 
 export async function updateProduct(params: {
@@ -94,14 +115,16 @@ export async function updateProduct(params: {
   parentId?: string | null
 }) {
   // Named fields only: the action's args come from the browser.
-  const { productId, name, description, vision, status } = params
+  const { productId, description, vision } = params
+  const name = params.name === undefined ? undefined : productName(params.name)
+  const status = productStatus(params.status)
   const slug = params.slug === undefined ? undefined : checkedSlug(params.slug, await slugsOf('product', productId))
-  const parentId = await checkedParent(productId, params.parentId)
-  const row = await orNotFound('Product', () => prisma.product.update({
+  // The tree is checked and changed under one hold, so two moves at once can't each pass and close a loop.
+  const row = await orNotFound('Product', () => prisma.$transaction(async (tx) => tx.product.update({
     where: { id: productId },
-    data: { name, slug, description, vision, status, parentId },
+    data: { name, slug, description, vision, status, parentId: await checkedParent(productId, params.parentId, tx) },
     include: { _count: { select: { workedOnBy: true } } },
-  }))
+  })))
   const { _count, ...product } = row
   return { ...product, _count: { projects: _count.workedOnBy } }
 }

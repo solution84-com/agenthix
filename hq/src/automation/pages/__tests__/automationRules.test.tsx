@@ -28,7 +28,7 @@ function rules(overrides: Partial<AutomationRulesProps> = {}) {
   return { props, view: render(<AutomationRules {...props} />) }
 }
 
-describe('the limits @SC-512 @SC-452', () => {
+describe('the limits', () => {
   it("shows the organisation's chain depth, the turn limit with the organisation's maximum, and the run time limit as set in project Settings", () => {
     rules()
     expect(screen.getByText('Chain depth').closest('div')!.parentElement!.textContent).toContain('5')
@@ -60,7 +60,7 @@ describe('the limits @SC-512 @SC-452', () => {
   })
 })
 
-describe("the agents' switch @SC-512", () => {
+describe("the agents' switch", () => {
   it('saves the switch', async () => {
     const { props } = rules()
     fireEvent.click(screen.getByRole('switch', { name: 'Agents may set start times when asked' }))

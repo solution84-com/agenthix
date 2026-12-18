@@ -14,6 +14,7 @@ import { recordTaskActivity, type TaskActor } from '../taskActivity'
 import { atOnce } from './atOnce'
 import { recordMilestoneActivity, recordMilestoneMove, type MilestoneActivityDetail } from './milestoneActivity'
 import { refuseAcross } from './privateTasks'
+import { heldForWordsBrought, rewordedWithMilestone } from '../taskWords'
 
 export const MILESTONE_NOT_FOUND = 'Milestone not found'
 const NAME_MAX = 200
@@ -70,11 +71,18 @@ async function heldNotReleased(tx: Prisma.TransactionClient, milestoneId: string
 
 const day = (d: Date | null) => d?.toISOString().slice(0, 10) ?? null
 
-export async function updateMilestone(params: { milestoneId: string } & Partial<MilestoneFields>, actor: TaskActor) {
+/** The fields a change names, checked: a caller that does something first (a reopen) checks them before it. */
+export function checkedMilestoneFields(params: Partial<MilestoneFields>): { name?: string; date?: Date | null; description?: string | null } {
   const data: { name?: string; date?: Date | null; description?: string | null } = {}
   if (params.name !== undefined) data.name = milestoneName(params.name)
   if (params.date !== undefined) data.date = milestoneDate(params.date)
   if (params.description !== undefined) data.description = milestoneDescription(params.description)
+  return data
+}
+
+/** `by`: the person the change is made by or for; a new name holds the tasks due for it whose work they can't see. */
+export async function updateMilestone(params: { milestoneId: string } & Partial<MilestoneFields>, actor: TaskActor, by?: { userId: string }) {
+  const data = checkedMilestoneFields(params)
   const changed = await prisma.$transaction(async (tx) => {
     const before = await heldNotReleased(tx, params.milestoneId)
     const after = await tx.milestone.update({ where: { id: before.id }, data })
@@ -84,6 +92,7 @@ export async function updateMilestone(params: { milestoneId: string } & Partial<
     }
     const fields = [...(detail.name ? ['name' as const] : []), ...(detail.date ? ['date' as const] : []), ...(before.description !== after.description ? ['description' as const] : [])]
     if (fields.length > 0) await recordMilestoneActivity(tx, [{ milestoneId: before.id, kind: 'EDITED', detail: { fields, ...detail } }], actor)
+    if (detail.name && by) await rewordedWithMilestone(tx, before.id, by.userId)
     return after
   })
   await notifyMilestones(changed.id)
@@ -217,7 +226,8 @@ export async function holdToLeave(tx: Prisma.TransactionClient, taskIds: readonl
  * Puts these tasks on the milestone, all of them or none, each moving from the one it was on. One on it already is left
  * alone. Both milestones' Activity and each task's say who did it.
  */
-export async function putOnMilestone(milestoneId: CheckedMilestoneId, taskIds: readonly string[], actor: TaskActor): Promise<number> {
+/** `mover`: the person it is done by or for, whose move onto words they can't see the work of holds them (taskWords.ts). */
+export async function putOnMilestone(milestoneId: CheckedMilestoneId, taskIds: readonly string[], actor: TaskActor, mover?: string): Promise<number> {
   const moved = await atOnce(() => prisma.$transaction(async (tx) => {
     const tasks = await tx.$queryRaw<{ id: string; milestoneId: string | null; projectId: string }[]>`SELECT id, "milestoneId", "projectId" FROM "Task" WHERE id = ANY(${[...taskIds]}::text[]) ORDER BY id FOR NO KEY UPDATE`
     const moving = tasks.filter(t => t.milestoneId !== milestoneId)
@@ -225,6 +235,7 @@ export async function putOnMilestone(milestoneId: CheckedMilestoneId, taskIds: r
     await holdToLeave(tx, moving.map(t => t.id))
     await tx.task.updateMany({ where: { id: { in: moving.map(t => t.id) } }, data: { milestoneId } })
     for (const t of moving) await recordMilestoneMove(tx, t.id, t.milestoneId, milestoneId, actor)
+    await heldForWordsBrought(tx, moving.map(t => t.id), mover, { parent: false, milestone: true })
     return moving
   }), `${MILESTONE_NOT_FOUND}. ${NOTHING_CHANGED}`)
   const ids = moved.map(t => t.id)

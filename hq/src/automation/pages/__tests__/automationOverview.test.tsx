@@ -31,7 +31,7 @@ function overview(overrides: Partial<AutomationOverviewProps> = {}) {
   return props
 }
 
-describe('when a time reads @SC-511', () => {
+describe('when a time reads', () => {
   it('as today, tomorrow, a weekday within the week, or a date', () => {
     expect(whenLabel(local(6, 14, 30), CLOCK)).toMatch(/^Today /)
     expect(whenLabel(local(7, 9), CLOCK)).toMatch(/^Tomorrow /)
@@ -40,7 +40,7 @@ describe('when a time reads @SC-511', () => {
   })
 })
 
-describe('no switch @SC-511', () => {
+describe('no switch', () => {
   it('offers no Pause or Resume, and no round: work starts only by an explicit act (adr-0175)', () => {
     overview()
     expect(screen.queryByRole('button', { name: 'Pause' })).toBeNull()
@@ -49,7 +49,7 @@ describe('no switch @SC-511', () => {
   })
 })
 
-describe('Now @SC-511 @SC-485', () => {
+describe('Now', () => {
   it('counts what runs', () => {
     overview()
     expect(screen.getByText('2 running')).toBeTruthy()
@@ -64,7 +64,7 @@ describe('Now @SC-511 @SC-485', () => {
   })
 })
 
-describe('Routines and Rules, then Later @SC-511', () => {
+describe('Routines and Rules, then Later', () => {
   it('opens each view from its button', () => {
     const props = overview()
     fireEvent.click(screen.getByRole('button', { name: /Routines/ }))

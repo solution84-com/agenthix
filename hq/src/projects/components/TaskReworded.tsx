@@ -27,7 +27,7 @@ export function TaskReworded({ taskId, reworded, held, readOnly, change }: {
       <div className="min-w-0 flex-1 space-y-1">
         <p className="text-body text-text-primary">{held ? 'Waiting for you: ' : ''}{reworded.byName} changed what it says</p>
         <p className="text-small text-text-muted">
-          Read its title and description. {held ? 'Its run goes on once you press Review or Run.' : 'It won’t start by itself until someone who works here has read them.'}
+          Read its title, description, labels, parent and milestone. {held ? 'Its run goes on once you press Review or Run.' : 'It won’t start by itself until someone who works here has read them.'}
         </p>
       </div>
       {!readOnly && <Button variant="secondary" disabled={busy} onClick={review}>Review</Button>}

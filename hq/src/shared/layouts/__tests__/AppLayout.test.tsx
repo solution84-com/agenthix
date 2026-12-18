@@ -46,7 +46,7 @@ describe('AppLayout title pin (N6a; owner’s decision, 5 Dec)', () => {
   })
 })
 
-describe('AppLayout screen bar @SC-011 @SC-151 @SC-152', () => {
+describe('AppLayout screen bar @SC-011 @SC-152', () => {
   it('shows the breadcrumb in the screen bar, and the last crumb as the mobile title', () => {
     render(
       <MemoryRouter>

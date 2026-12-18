@@ -14,7 +14,7 @@ import { addMember, ctx, privateProject, refusedWith, routineIn, taskIn } from '
 
 const NOW = new Date('2026-10-06T10:00:00Z')
 
-describe('getAutomationOutlook @SC-511', () => {
+describe('getAutomationOutlook', () => {
   it('refuses nobody signed in, and someone outside a private project', async () => {
     const project = await privateProject()
     await refusedWith(getAutomationOutlook({ projectId: project.id }, ctx()), 401)
@@ -29,7 +29,7 @@ describe('getAutomationOutlook @SC-511', () => {
   })
 })
 
-describe("a project's outlook @SC-511", () => {
+describe("a project's outlook", () => {
   it('names the tasks running, by key', async () => {
     const project = await privateProject({ key: 'WEB' })
     const agent = await createAgent()

@@ -69,7 +69,11 @@ One run goes at a time. Each stage is a job; the first that fails stops the run,
    tagged.
 4. **The release build** (`release-build.yml`): every image part with a new key built for amd64 and arm64, started and
    attested; the install test; core packed.
-5. **The tag**, on the branch's last commit, once *Checks* passed for it; then *Publish release* at the tag, which
+5. **The container suites** (`container-tests.yml`): host's and the site's `npm run test:container`, each on a Linux
+   runner, against the candidate's amd64 images pulled by digest. A test that fails stops the release, and so does a
+   test that was skipped (`scripts/release/container-skips.mjs`), but for the host suite's `HOST_E2E` blocks, skipped by
+   design. Pull requests' checks don't run these suites; this is the one place CI does.
+6. **The tag**, on the branch's last commit, once *Checks* passed for it; then *Publish release* at the tag, which
    verifies each image's attestation and recomputed key, signs each version's index, publishes core and makes the
    release page with the screenshots linked to the tag.
 

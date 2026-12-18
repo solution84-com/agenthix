@@ -1,6 +1,7 @@
 import { roleAtLeast, minRoleForOrgEscapingTool, type OrgEscapingTool } from '../identity/rolePolicy'
 import { projectStanding } from '../../projects/membership'
 import { seesTasks, taskStanding, type TasksReader } from '../../projects/taskAccess'
+import { CLOSED_REFUSAL, isProjectClosed } from '../../projects/closedProject'
 import { ControlPlaneError, type CallerContext, type ConnectionGrant } from './types'
 import { actingPerson, confinedProjectId, reachesOwnSpace } from './runPerson'
 import { noteProjectRead, noteTasksRead } from '../../conversations/placesRead'
@@ -124,9 +125,16 @@ export async function requireProjectEntitlement(
   if (acts === 'others are in it') throw new ControlPlaneError('forbidden', `${what} ${ASK_IN_YOUR_OWN_CHAT}`)
   if (acts === 'may') {
     if (tasks === 'plans' || (tasks === 'views' && use === 'see tasks')) return { userId: person.userId, seesWork: false }
-    if (tasks === 'views') throw new ControlPlaneError('forbidden', `${what} changes the project's tasks, which the person this acts for may only see. Nothing was changed.`)
+    if (tasks === 'views' && entityProjectId !== null) throw new ControlPlaneError('forbidden', await onlySeesTasks(entityProjectId, what))
   }
   throw new ControlPlaneError('forbidden', `${what} requires membership of this project`)
+}
+
+/** Why someone who only sees a project's tasks may not change them: the project is closed, or they have no role that plans. */
+async function onlySeesTasks(projectId: string, what: string): Promise<string> {
+  if (await isProjectClosed(projectId)) return `${what} is refused. ${CLOSED_REFUSAL} Nothing was changed.`
+  return `${what} changes the project's tasks, which needs the Planner, Member or Admin role in it, and the person this acts for has none ` +
+    'of them. A Viewer sees its tasks and comments on them; one of its admins can make them a Planner. Nothing was changed.'
 }
 
 /** The acting agent is the capability's agent, for every run — chat included — and every turn.

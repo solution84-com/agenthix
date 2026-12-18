@@ -16,6 +16,7 @@ import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { prepareHarnessHome } from '../boundaryClaudeHome'
 import { prepareRunStaging } from '../runStaging'
+import { prepareRunScratch } from '../../../server/artefacts/runScratch'
 import { harnessHomeFor, runStagingFor } from '../harnessHomes'
 import { prepareOpenCodeConfigMounts } from '../openCodeConfigMounts'
 import { buildContainerRunCommand } from '../containerRunArgs'
@@ -55,6 +56,9 @@ describe.skipIf(!available)('paths a container cannot change (adr-0173)', () => 
     await fs.writeFile(path.join(getKnowledgeDir('project', 'p1'), 'pages', 'secret.md'), `${KNOWLEDGE_MARK}\n`)
     await prepareHarnessHome(KEY)
     await prepareRunStaging(KEY)
+    // As the site does before every start: a bind source Docker made itself would be root-owned on Linux, and this
+    // test's cleanup, run as another user, could not remove it.
+    await prepareRunScratch(KEY)
     await prepareOpenCodeConfigMounts(KEY)
     await fs.mkdir(path.join(runStagingFor(KEY), 'skills', 'conversation-c1', 'skills', 'agent-x'), { recursive: true })
     await fs.writeFile(path.join(runStagingFor(KEY), 'skills', 'conversation-c1', 'skills', 'agent-x', 'SKILL.md'), 'checked\n')

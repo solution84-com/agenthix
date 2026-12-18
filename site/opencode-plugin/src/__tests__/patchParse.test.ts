@@ -4,7 +4,7 @@ import { parsePatch, type Hunk } from '../files/patchParse'
 
 const patch = (...lines: string[]) => ['*** Begin Patch', ...lines, '*** End Patch'].join('\n')
 
-describe("OpenCode's patch parser", () => {
+describe("OpenCode's patch parser @SC-2542", () => {
   it('reads add, update with a move, and delete hunks', () => {
     const { hunks } = parsePatch(patch(
       '*** Add File: hello.txt', '+Hello', '+world',

@@ -37,7 +37,7 @@ test.describe('mobile 375px — the phone shell @SC-221 @SC-223', () => {
     await page.goto('/')
   })
 
-  test('☰ opens the one drawer: a place with a panel opens it as the second layer with ‹ back, and choosing in it closes the drawer (L14, L17) @SC-1022', async ({ page }) => {
+  test('☰ opens the one drawer: a place with a panel opens it as the second layer with ‹ back, and choosing in it closes the drawer (L14, L17) @SC-2369', async ({ page }) => {
     const nav = page.getByRole('navigation', { name: 'Main' })
     await expect(page.getByTestId('screen-bar')).toBeHidden()
     await page.getByRole('button', { name: 'Open menu' }).click()
@@ -54,6 +54,60 @@ test.describe('mobile 375px — the phone shell @SC-221 @SC-223', () => {
     await layer.getByRole('link', { name: /^All projects/ }).click()
     await expect(page).toHaveURL(at('/projects'))
     await expect(page.getByTestId('nav-drawer-backdrop')).toHaveCount(0)
+  })
+
+  test('the system back gesture goes back one layer, then closes the drawer; closed, by any way, back leaves the page (L17b) @SC-2374', async ({ page }) => {
+    const nav = page.getByRole('navigation', { name: 'Main' })
+    const backdrop = page.getByTestId('nav-drawer-backdrop')
+    const opened = async () => {
+      await page.getByRole('button', { name: 'Open menu' }).click()
+      await expect(backdrop).toHaveCount(1)
+    }
+    // The page before is Tasks.
+    await page.goto('/tasks')
+    await page.goto('/')
+    await opened()
+    await nav.getByRole('button', { name: 'Projects' }).click()
+    await expect(nav.getByRole('navigation', { name: 'Projects menu' })).toBeVisible()
+    await page.goBack()
+    await expect(nav.getByRole('navigation', { name: 'Projects menu' })).toHaveCount(0)
+    await expect(nav.getByRole('button', { name: 'Projects' })).toBeVisible()
+    await expect(page).toHaveURL(at('/'))
+    await page.goBack()
+    await expect(backdrop).toHaveCount(0)
+    await expect(page).toHaveURL(at('/'))
+    await page.goBack()
+    await expect(page).toHaveURL(at('/tasks'))
+
+    // Closed by ✕, by the dimmed page, by choosing the page already open or Chat, which opens over it: the page before is
+    // one back away, and where the page was scrolled stays.
+    for (const close of [
+      () => nav.getByRole('button', { name: 'Close the menu' }).click(),
+      () => backdrop.click({ position: { x: 360, y: 400 } }),
+      () => nav.getByRole('link', { name: 'Home' }).click(),
+      () => nav.getByRole('link', { name: 'Chat' }).click(),
+    ]) {
+      await page.goto('/')
+      const scrolled = await page.evaluate(() => window.scrollY)
+      await opened()
+      await close()
+      await expect(backdrop).toHaveCount(0)
+      expect(await page.evaluate(() => window.scrollY)).toBe(scrolled)
+      await page.goBack()
+      await expect(page).toHaveURL(at('/tasks'))
+    }
+
+    // Closed by choosing a link: back returns to the page it was opened on, and the next back to the one before.
+    await page.goto('/')
+    await opened()
+    await nav.getByRole('button', { name: 'Projects' }).click()
+    await nav.getByRole('navigation', { name: 'Projects menu' }).getByRole('link', { name: /^All projects/ }).click()
+    await expect(page).toHaveURL(at('/projects'))
+    await page.goBack()
+    await expect(page).toHaveURL(at('/'))
+    await expect(backdrop).toHaveCount(0)
+    await page.goBack()
+    await expect(page).toHaveURL(at('/tasks'))
   })
 
   test('Notifications and Runs are rows in the ☰ drawer, not the header, and open full-screen, closed from their own header', async ({ page }) => {
@@ -73,7 +127,7 @@ test.describe('mobile 375px — the phone shell @SC-221 @SC-223', () => {
     }
   })
 
-  test('a project opens on Overview with ☰; its menu is the Projects row’s second layer, and choosing a section closes the drawer (L16) @SC-1022', async ({ page }) => {
+  test('a project opens on Overview with ☰; its menu is the Projects row’s second layer, and choosing a section closes the drawer (L16) @SC-2371', async ({ page }) => {
     // A project the admin is in, named: the list's first card may be their own space, which is Spaces' and not a project's.
     const key = await memberProjectKey(page)
     await page.goto('/projects')

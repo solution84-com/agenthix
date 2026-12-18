@@ -27,7 +27,8 @@ import { conversationContentStore, contentItem, type ContentStore } from '../../
 import { emitArtefactChange } from '../../artefacts/rows'
 import { postShareIn } from './post'
 import { PREVIEW_CHANGED } from './operations'
-import { artefactPreviewOf, artefactShareSourceFor, ARTEFACT_SHARE_NOT_FOUND } from './artefactSource'
+import { artefactPreviewKeyOf, artefactPreviewOf, artefactShareSourceFor, ARTEFACT_SHARE_NOT_FOUND } from './artefactSource'
+import { cannotAccessOf } from './shareSource'
 
 type Ctx = { user?: { id: string } | null }
 
@@ -103,6 +104,9 @@ export async function shareArtefactWith(
       if (!still) throw new HttpError(409, PREVIEW_CHANGED)
       const member = await tx.conversationMember.findFirst({ where: { conversationId: ref.id, personId: userId }, select: { id: true } })
       if (!member) throw new HttpError(404, ARTEFACT_SHARE_NOT_FOUND)
+      // And the preview still names everyone who cannot access it: adding a person takes this lock too.
+      const cannotAccess = await cannotAccessOf(ref.id, source.places, userId)
+      if (artefactPreviewKeyOf(source.row.id, source.row.contentId, source.from, cannotAccess) !== args.previewKey) throw new HttpError(409, PREVIEW_CHANGED)
       // The same client id, sent twice at once: the first one's share, and nothing more written.
       const repeat = await tx.conversationMessage.findUnique({
         where: { conversationId_clientMessageId: { conversationId: ref.id, clientMessageId } }, select: { id: true, createdAt: true, authorId: true, body: true },

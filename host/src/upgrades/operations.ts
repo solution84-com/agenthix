@@ -22,6 +22,7 @@ import { DEVELOPMENT } from '../images/ownVersion'
 import type { Progress } from '../sockets/lineServer'
 import { refuseBeforeHostMoves } from '../install/landlock'
 import { compare, newest } from './versions'
+import { freshLineCrossed } from './installFresh'
 
 export type UpgradesMachineRequest =
   | { op: 'upgrades.status' }
@@ -98,7 +99,9 @@ async function check(ctx: Context, t: Target, wanted?: string): Promise<UpgradeC
     const hq = installed(ctx).hq
     const newer = (last.versions ?? []).filter(v => compare(v, from) > 0 && (t === 'hq' || !hq || compare(v, hq.settings.version) <= 0))
     // What the host service runs now comes first; a version that needs it switched is offered once nothing else is.
-    to = newest(newer.filter(v => !hostServiceBehind(ctx, v))) ?? newest(newer) ?? undefined
+    // One across a line installed fresh is never chosen while another is newer; alone, it is refused in words below.
+    const upgradable = newer.filter(v => !freshLineCrossed(from, v))
+    to = newest(upgradable.filter(v => !hostServiceBehind(ctx, v))) ?? newest(upgradable) ?? newest(newer) ?? undefined
     if (!to) return { target: t, who: whoText(ctx, t, true), from, version: null, hostServiceFirst: false, launcher: launcherOn(ctx) }
   }
   checkUpgrade(ctx, t, to, { hostBehindOk: true })

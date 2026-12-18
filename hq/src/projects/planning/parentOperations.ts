@@ -30,7 +30,7 @@ export const addSubtasks = async ({ taskId, subtaskIds }: AddSubtasksArgs, conte
   const ids = [...new Set(subtaskIds)]
   for (const id of ids) await requireMayPlanTask(id, me, 'Adding this as a subtask')
   const parentId = await checkedParent(taskId, projectId => seesTasks(projectId, me), { taskIds: ids })
-  return { added: await setParent(ids, parentId!, personActor(me)) }
+  return { added: await setParent(ids, parentId!, personActor(me), me) }
 }
 
 /** One subtask they see, or everything one person, or agents, put here that they can't (`AddedBy.addedBy`). */

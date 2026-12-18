@@ -87,6 +87,12 @@ describe('the milestone tools @SC-2434', () => {
     expect(await updateMilestoneOp(me, { milestoneId: key, date: '2028-01-02', released: true })).toMatchObject({ date: '2028-01-02', released: true })
     expect(await prisma.milestone.findUnique({ where: { id: made.milestoneId } })).toMatchObject({ releasedById: w.baker.id })
     await expect(updateMilestoneOp(me, { milestoneId: key, name: 'Other' })).rejects.toThrow('has been released')
+    // A field refused leaves it released: the reopen is not made before the fields are checked.
+    for (const name of ['', 'x'.repeat(201)]) {
+      await expect(updateMilestoneOp(me, { milestoneId: key, name, released: false })).rejects.toMatchObject({ code: 'invalid' })
+    }
+    expect((await prisma.milestone.findUniqueOrThrow({ where: { id: made.milestoneId } })).releasedAt).not.toBeNull()
+    expect(await prisma.milestoneActivity.count({ where: { milestoneId: made.milestoneId, kind: 'REOPENED' } })).toBe(0)
     expect(await updateMilestoneOp(me, { milestoneId: key, name: 'Other', released: false })).toMatchObject({ name: 'Other', released: false })
     await expect(updateMilestoneOp(me, { milestoneId: key })).rejects.toThrow('Name at least one thing')
     await deleteMilestoneOp(me, { milestoneId: key })

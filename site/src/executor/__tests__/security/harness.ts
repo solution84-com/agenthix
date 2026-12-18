@@ -11,6 +11,7 @@ import type { WorkflowRunInstruction, WorkflowRunResult } from '@agenthix/core'
 import { buildContainerRunCommand } from '../../../agents/runtime/containerRunArgs'
 import { prepareHarnessHome } from '../../../agents/runtime/boundaryClaudeHome'
 import { prepareRunStaging } from '../../../agents/runtime/runStaging'
+import { prepareRunScratch } from '../../../server/artefacts/runScratch'
 import { prepareOpenCodeConfigMounts } from '../../../agents/runtime/openCodeConfigMounts'
 import type { ContainerKey } from '../../../agents/runtime/containerTypes'
 import { getRun, startRun } from '../../run'
@@ -50,6 +51,9 @@ export async function startAgent(ownerId: string, boundaryHostDir: string): Prom
   await prepareHarnessHome(key)
   await prepareOpenCodeConfigMounts(key)
   await prepareRunStaging(key)
+  // As the site does before every start: a bind source Docker made itself would be root-owned on Linux, and this
+  // test's cleanup, run as another user, could not remove it.
+  await prepareRunScratch(key)
   const net = sh('docker', ['network', 'create', AGENT_NET])
   if (net.status !== 0) throw new Error(net.stderr)
   process.env.AGENT_IMAGE = AGENT_IMAGE

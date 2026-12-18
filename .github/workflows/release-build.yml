@@ -41,6 +41,17 @@ on:
         required: false
         type: boolean
         default: false
+    # The candidate's amd64 images, for a caller that tests them further (Release's container suites).
+    outputs:
+      registry:
+        description: 'The registry the images are named under'
+        value: ${{ jobs.prepare.outputs.registry }}
+      names:
+        description: "Each image's name under the registry, by part, as JSON"
+        value: ${{ jobs.prepare.outputs.names }}
+      digests:
+        description: "Each part's amd64 image digest, by part, as JSON"
+        value: ${{ jobs.candidate.outputs.digests }}
 
 concurrency:
   # Every run is told its commit, and two runs for different commits are two builds.

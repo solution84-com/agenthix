@@ -68,7 +68,7 @@ describe('the addresses @SC-654', () => {
   })
 })
 
-describe('the Routines page’s rows @SC-688', () => {
+describe('the Routines page’s rows', () => {
   const routine = (id: string, title: string, enabled: boolean, project: { key: string | null; name: string }) => ({ id, title, enabled, project })
   const routines = [
     routine('r1', 'Daily site audit', true, { key: 'WEB', name: 'Website Redesign' }),

@@ -43,6 +43,7 @@ export const SPRINT_STARTED = 'That sprint has started already. Nothing was chan
 export const SAY_WHERE_UNFINISHED = 'Say where the tasks not done go: "next" (the next sprint) or "none" (no sprint). Nothing was changed.'
 
 export const SPRINT_NOT_FOUND = 'Sprint not found'
+const NOT_THE_SPRINTS_PROJECT = "Every task planned into a sprint is one of the sprint's project's. Nothing was changed."
 
 async function lockSeries(tx: Tx, projectId: string): Promise<void> {
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('sprint-series'), hashtext(${projectId}))`
@@ -158,7 +159,7 @@ export async function planIntoSprint(sprintId: string, taskIds: string[], place:
       select: { id: true, projectId: true, archived: true, state: true, sprintId: true },
     })
     if (found.length !== ids.length || found.some(t => t.projectId !== sprint.projectId)) {
-      throw new HttpError(400, "Every task planned into a sprint is one of the sprint's project's. Nothing was changed.")
+      throw new HttpError(400, NOT_THE_SPRINTS_PROJECT)
     }
     if (found.some(t => t.archived)) throw new HttpError(400, 'An archived task is not planned: bring it back first. Nothing was changed.')
     const leaving = await tx.sprint.findMany({ where: { id: { in: found.map(t => t.sprintId).filter((s): s is string => !!s) }, finishedAt: { not: null } }, select: { id: true } })
@@ -177,6 +178,13 @@ export async function planIntoSprint(sprintId: string, taskIds: string[], place:
   await notifyBoardsOfTasks(ids)
   triggerSnapshotPush()
   return ids
+}
+
+/** Refuses, as `planIntoSprint` would, a sprint a new task of this project could not be planned into. */
+export async function refuseSprintFor(sprintId: string, projectId: string): Promise<void> {
+  const sprint = await sprintOf(sprintId)
+  if (sprint.projectId !== projectId) throw new HttpError(400, NOT_THE_SPRINTS_PROJECT)
+  if (sprint.finishedAt) throw new HttpError(409, SPRINT_FINISHED)
 }
 
 /** Takes tasks out of their sprint, their state and column as they are. A finished sprint keeps its record. */

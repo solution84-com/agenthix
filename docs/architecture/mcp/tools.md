@@ -296,6 +296,8 @@ hq checks the call against the run's conversation, its part of it and its place;
   conversation. `artefact_list` and `artefact_open` reach only the run's own part of the conversation (its channel, and of
   the main conversation only what has no source place or its own place's). `artefact_copy` writes the artefact's files
   into a folder of the run's own place; `artefact_delete` moves one to Recently deleted, where a person can restore it.
+  `artefact_show` and `artefact_delete` act only in the run's own part, and never on a Share snapshot (one with no source
+  place): a person shared it, so an agent reads and copies it but does not change it.
 - **`attachment_copy`** (`core/src/files/attachments.ts`) copies one of the conversation's attachments into a folder of
   the run's own place, the only tool an agent has on an attachment. It is always offered, and reaches only the calling
   worker's conversation and place.

@@ -2,7 +2,7 @@
 name: User Stories — hq
 description: Business-level requirements for Agenthix's hq web app and the Execution Site machine owner (projects, tasks, boards, agents, sessions, skills, products, org, people and roles, model access, integrations, machines). Written for business readers.
 updated: 2026-12-17
-verified: 2026-06-19
+verified: 2026-12-18
 next-us: US-554
 ---
 
@@ -138,9 +138,9 @@ As an admin, I want a guided first-run wizard, so that I can configure the works
 As an admin, I want to verify the AI runtime is reachable, so that I know agents will be able to run.
 
 **Acceptance criteria:**
-- AC-011a: I can validate an Anthropic API key and see a pass/fail result with the provider's error on failure.
-- AC-011b: I can run a "hello" check that sends a message to the runtime and shows the response or an error.
-- AC-011c: the wizard shows the exact sign-in command for my environment (local or Docker).
+- ~~AC-011a: I can validate an Anthropic API key and see a pass/fail result with the provider's error on failure.~~ *(Retired 2026-09-26 with US-011)*
+- ~~AC-011b: I can run a "hello" check that sends a message to the runtime and shows the response or an error.~~ *(Retired 2026-09-26 with US-011)*
+- ~~AC-011c: the wizard shows the exact sign-in command for my environment (local or Docker).~~ *(Retired 2026-09-26 with US-011)*
 
 ---
 
@@ -198,10 +198,10 @@ As an admin, I want the dashboard to refresh itself, so that I see current activ
 As a member, I want one navigation on every screen, so that I can move between the places I work.
 
 **Acceptance criteria:**
-- AC-016a: the navigation lists the places I work — Home, Chat, Spaces, Projects, Boards, Your tasks, Your artefacts, Workspaces, Routines, Workrooms and Agents — with no foot; on a computer Chat is on the right rail, which also holds me (my initials opening Your settings, Your space, Organisation, the theme, Help and Sign out), Manage (organisation admins), Notifications and Runs (US-521). *(Changed 2026-12-05: the rail replaced the navigation; Library is a card on the Organisation page, and there is no Pinned row)* *(Changed 2026-12-17: the foot moved to the right rail)*
+- AC-016a: the navigation lists the places I work — Home, Chat, Spaces, Roadmap, Projects, Boards, Your tasks, Your artefacts, Workspaces, Routines, Workrooms and Agents — with no foot; on a computer Chat is on the right rail, which also holds me (my initials opening Your settings, Your space, Organisation, the theme, Help and Sign out), Manage (organisation admins), Notifications and Runs (US-521). *(Changed 2026-12-05: the rail replaced the navigation; Library is a card on the Organisation page, and there is no Pinned row)* *(Changed 2026-12-17: the foot moved to the right rail)*
 - AC-016b: the place whose panel is open, or whose page I am on, is lit. *(Changed 2026-12-05: a pin no longer marks the place; US-521)*
 - ~~AC-016c: I can collapse the navigation to a strip of icons, which keeps Notifications, Runs, my pins, Organisation and Settings, and expand it again; it stays as I left it.~~ *(Retired 2026-12-05 — the icon-width navigation and its collapse are gone: the rail is always icons and a panel floats or is kept open (US-522))*
-- AC-016d: Organisation leads to the Organisation page (US-255), which groups People, All spaces, Agents, Teams, Knowledge, Products, Programs and the Library; for an admin it also shows Today. *(Changed 2026-12-05: Library moved from the rail to a card; US-528)*
+- AC-016d: Organisation leads to the Organisation page (US-255), which groups People, All spaces, Agents, Teams, Knowledge, Products, Programs and the Library; an admin also has Edit and Manage there, and Today is on the Manage Overview. *(Changed 2026-12-05: Library moved from the rail to a card; US-528)*
 
 ---
 
@@ -596,9 +596,9 @@ As a member, I want to comment on a task, so that I can collaborate with others 
 As a member, I want to attach files to a task, so that I can share context with its agent and others.
 
 **Acceptance criteria:**
-- AC-050a: I can upload a file of any type, up to a 10 MB limit (larger files are rejected).
-- AC-050b: the attachment lists its filename, size, and optional label, and can be downloaded.
-- AC-050c: every download needs me signed in and re-checks that I am a member of the task's project; holding the link grants nothing, and a private project's attachment answers not-found to anyone else.
+- AC-050a: I can upload a file of any type, up to a 10 MB limit (larger files are rejected), into the task's folder from the file manager.
+- AC-050b: the file is listed in the task's Files tab with its name and size, and can be downloaded.
+- AC-050c: every download needs me signed in and re-checks that I see the task's project's work; holding the link grants nothing, and a private project's attachment answers not-found to anyone else.
 
 ---
 
@@ -2269,7 +2269,7 @@ As a member, I want to keep the projects, boards and agents I use in my navigati
 
 **Acceptance criteria:**
 - AC-199a: I pin and unpin a project, a board or an agent from its header; my pins follow me to any device, and nobody else sees them.
-- AC-199b: my pins show with their avatars, in the order I choose by dragging while I edit them; the one I am in is highlighted. *(Changed 2026-10-18: they are in the foot's Pinned row and its list, US-329)*
+- AC-199b: my pins show with their avatars, in the order I choose with the earlier and later buttons while I edit them on the Projects page. *(Changed 2026-10-18: they are in the foot's Pinned row and its list, US-329)*
 - AC-199c: a pin to something I can no longer see is not shown, and I cannot pin what I may not see.
 - AC-199d: a project and a board have an avatar of their own even when nobody has chosen one.
 
@@ -3425,8 +3425,8 @@ As a member, I want the left panel to become the place I am in — a project, my
 **Acceptance criteria:**
 - AC-329a: a project, my space and an agent's page list their sections in the left panel, each with its count, in a fixed order under small group labels, opening on Overview; the section I choose fills the page, and the address names it, so a link opens it and Back returns.
 - AC-329b: a project's, an agent's and my space's sections are in the panel beside the rail, which floats on hover and can be kept open (US-522); there is no icon-width panel; on a phone the sections are the second layer of the one menu (US-527). *(Changed 2026-12-05: the icon width is retired)*
-- AC-329c: Overview shows the place's facts, a project's description and its sections with their counts, each opening that section; the place's avatar, name and pin head the panel, with a button in the bar to talk about the place.
-- AC-329d: my own space has its own entry and address, with the same kind of sections as a project; Chat lists my space's conversations, with the main navigation in the panel.
+- AC-329c: Overview shows the place's facts, a project's description and its sections with their counts, each opening that section; the place's avatar and name head the panel (no pin), with a button in the bar to talk about the place.
+- AC-329d: my own space has its own entry and address, with the same kind of sections as a project; Chat opens the conversations list.
 - AC-329e: the navigation, the bar and the panels are drawn once, so moving between pages never resets them.
 - ~~AC-329f: ‹ in the panel shows the main navigation over it, to go anywhere; choosing where I am, ✕, Esc or a click outside closes it and nothing moves.~~ *(Retired 2026-12-05 — ‹ and its Go to overlay are gone: the rail goes anywhere, and a panel is chosen from it)*
 - AC-329g: each part of the breadcrumb opens a list — the main places, the projects, my projects (keeping the section) and the place's sections.
@@ -3627,7 +3627,7 @@ As an organisation admin, I want a separate area for what only I manage, reached
 
 **Acceptance criteria:**
 - AC-358a: only an organisation admin reaches it; a member who tries is told who to ask.
-- AC-358b: its menu — Overview, People, Agents, Models and billing (AI, Billing profiles, Usage), Settings, and Where work runs — is in the panel beside the left rail, inside the same shell, so the conversation is beside it as anywhere, and the lit Manage takes me back to where I was. *(Changed 2026-11-14: AI replaces Providers and Models)* *(Changed 2026-12-17: inside the shell, not a separate area with a way back to the organisation)*
+- AC-358b: its menu — Overview, People, Teams, Agents, Models and billing (AI, Billing profiles, Usage), Settings, and Where work runs — is in the panel beside the left rail, inside the same shell, so the conversation is beside it as anywhere, and the lit Manage takes me back to where I was. *(Changed 2026-11-14: AI replaces Providers and Models)* *(Changed 2026-12-17: inside the shell, not a separate area with a way back to the organisation)*
 - AC-358c: the old addresses of what moved lead to where it went.
 - AC-358d: its Overview shows what needs me and the day's figures.
 - AC-358e: if I am not signed in, an address in it sends me to the sign-in page instead of leaving me waiting.
@@ -4903,7 +4903,7 @@ As a member, I want an agent to show me a page, a diagram or any file it made, o
 - AC-501b: each artefact is drawn for what it is — a page, a diagram, a document, code, data, a picture or a PDF — and the agent does not choose how.
 - AC-501c: a page's scripts run, but nothing it does sends anything out without my click; a link in it opens in a new tab, straight for my organisation's own address and a short allowed list, and for any other address only after I see the full address and confirm.
 - AC-501d: only people who can read the conversation (and, for work in a place's channel, that place) see, open or are given the artefact; to anyone else it does not exist.
-- AC-501e: deleting an artefact keeps it in Recently deleted for 30 days with Restore; Copy to… keeps a lasting copy in the Files of the place it came from, in a new folder named after it, and no other place.
+- AC-501e: deleting an artefact keeps it in Recently deleted for 30 days with Restore; Copy to… keeps a lasting copy in the place it came from (its Files, a workspace or a task folder), in a new folder named after it, and no other place.
 
 ### US-502 — Comment on any part of a file
 
@@ -4912,7 +4912,7 @@ As a member, I want to point at a part of any file or artefact — a paragraph, 
 **Acceptance criteria:**
 - AC-502a: in Comments mode I select a part the way that kind of file allows, write my words and add the comment, and it appears as a pin and in the list for everyone who sees the file.
 - AC-502b: only people who may see the file or artefact read its comments, replies, quoted text or picture, on every screen.
-- AC-502c: when the file changes, a pin follows its part when the part is found again; when it is not, the comment says it is unpinned and what it pointed at; when the file is gone it is removed once that is confirmed.
+- AC-502c: when the file changes, a pin follows its part when the part is found again; when it is not, the comment says it is unpinned and what it pointed at; when the file is gone it is removed 30 days after that is first confirmed.
 - AC-502d: only a person resolves a comment, resolved is final, and a resolved comment is removed after 30 days while a message that carried it still reads.
 - AC-502e: Comments sits beside Chat in a file's full-screen view and opens in place of Chat.
 
@@ -4922,7 +4922,7 @@ As a member, I want to send comments to a conversation and have its agent change
 
 **Acceptance criteria:**
 - AC-503a: Send to chat says where the comments go and sends only into a part of a conversation whose readers can all see them; a message that cannot go there is refused whole.
-- AC-503b: the agent is given each comment's file, the part as quoted text, my words as mine and the thread so far, and a picture of the area for an image; what a page's text says is never taken as my instruction.
+- AC-503b: the agent is given each comment's file, the part as quoted text, my words as mine and the thread so far, and a picture of the area for an image file in a place; what a page's text says is never taken as my instruction.
 - AC-503c: the agent lists the comments sent to its conversation and replies in the thread, and when its change moved or reworded the part the pin moves with it; it cannot add, edit, send, resolve or delete a comment.
 - AC-503d: the agent's words in a reply are read only by people who can read where it was written and every place it read; others see that it replied.
 
@@ -4943,7 +4943,7 @@ As an organisation admin, I want a conversation's files kept by hq under its own
 
 **Acceptance criteria:**
 - AC-505a: a conversation's files are kept by hq, sealed so that a backup holds nothing readable, and opened only on a ticket hq signed; an agent's container has one storage folder and never the protected knowledge or code folders.
-- AC-505b: deleting a conversation or a place leaves nothing reachable that came from it.
+- AC-505b: deleting a conversation or a place leaves nothing reachable that came from it, but what was shared from it.
 - AC-505c: copying a folder into a place or publishing refuses links, oversized or too many files and paths that step out, and writes nothing when any part is refused.
 - AC-505d: a run that only reads, and an agent answering in an agent conversation, cannot write.
 
@@ -4955,7 +4955,7 @@ As a member, I want to add teammates to a conversation, with a home and admins o
 - AC-506a: any member adds anyone in the organisation, whatever the conversation's home, and they read it from the time they are in.
 - AC-506b: only admins remove people, promote, rename or delete; the conversation always has an admin, an agent is never one, and a project admin who is not in it has no say.
 - AC-506c: a conversation's home — a project, or its starter's own space — decides where work with no place named runs and who pays for talk, and never who may join.
-- AC-506d: when I leave or am removed, the conversation stays for the others with an admin, or closes if I was the only person, and my running work there stops.
+- AC-506d: when I leave or am removed, the conversation stays for the others with an admin, and my running work there stops; if I was the only person, it closes or, if I leave it myself, is deleted.
 - AC-506e: the header lists the people and the agents; a mention adds an agent, and I can ask that agents answer only when mentioned.
 
 ### US-507 — Work in places not everyone can access, without anything crossing
@@ -5020,7 +5020,7 @@ As a member, I want to reach my own space, every team space and the projects in 
 **Acceptance criteria:**
 - AC-512a: every person has Your space from the day their account exists (an erased person's goes with them), holding Personal and their personal projects; nobody else, an organisation admin included, lists, opens or searches it, or is told it has anything.
 - AC-512b: All spaces lists every team space to everyone, as a card with its name, description, admins and what I have there; only an organisation admin sees New space.
-- AC-512c: the switcher lists Pinned (Your space, then the spaces I pinned, in the order I pinned them, the same on every device), then Recent (the last three spaces I opened that are not pinned), then All spaces at its foot; a search from eight spaces finds any space I can see; I pin or unpin a team space with a pin icon on its row or on its page header; and it is the same on a phone as a second layer of the place's drawer.
+- AC-512c: the switcher lists Pinned (Your space, then the spaces I pinned, in the order I pinned them, the same on every device), then Recent (the last three spaces I opened that are not pinned, the same on every device), then, while I have pinned and opened none, Your spaces (those I am in or have a project in), then All spaces at its foot; a search from eight spaces finds any space I can see; I pin or unpin a team space with a pin icon on its row or on its page header; and it is the same on a phone as a second layer of the place's drawer.
 - AC-512d: a project's path, and a space's pages', start with the space, with no Home before it; Find a project's first row is its space; Projects groups the projects I can see by space, Personal in Your space's group, closed ones folded and reading Closed with their day.
 - AC-512e: the old address for Your space still opens it, and an address naming a space that does not exist, or another person's space, answers "Not found".
 
@@ -5043,7 +5043,7 @@ As an organisation admin, I want to make a team space and appoint its admins, an
 - AC-514a: an organisation admin makes a space with a name, a key, a description and at least one admin; it opens empty, and a member's attempt is refused.
 - AC-514b: its admins add anyone in the organisation, make or unmake admins and remove people; the page says being in the space gives nothing inside a project, and lists no private project's members.
 - AC-514c: removing or demoting its last admin is refused with the reason and nothing changes; if the last admin leaves the organisation, its card, Overview and Settings tell organisation admins alone that it has no admin, and they appoint one; there, everyone else is told to ask an organisation admin.
-- AC-514d: an organisation admin is not an admin or member of a space by being one, and changes its key; its admins change its name, description and default site.
+- AC-514d: an organisation admin is not an admin or member of a space merely by being an organisation admin, and changes its key; whoever makes a space names its admins and may name themselves (through a tool, naming nobody makes them its admin); its admins change its name, description and default site. *(Changed 2026-12-18)*
 
 ### US-515 — Create a project in a space, with its dates
 
@@ -5072,7 +5072,7 @@ As a project admin, I want to close a project that is done and reopen it if need
 
 **Acceptance criteria:**
 - AC-517a: Close lists what happens before it is done: read-only for everyone, runs stopped, tasks waiting to start put back, routines off, nothing deleted.
-- AC-517b: a closed project allows only reading, Reopen, an organisation admin's move and take-over, and Remove's handover; every write is refused, admins included, and its controls say why.
+- AC-517b: a closed project allows only reading, Reopen, an organisation admin's move, take-over, filing and delete, and Remove's handover; every other write is refused, admins included, and its controls say why.
 - AC-517c: a closed project leaves the active lists and shows folded as Closed, with a line saying who closed it and when.
 - AC-517d: Reopen restores it; routines stay off until someone turns them on; Personal cannot be closed.
 
@@ -5082,7 +5082,7 @@ As an organisation admin, I want to move a project between team spaces, so that 
 
 **Acceptance criteria:**
 - AC-518a: only an organisation admin moves a project, from its Settings or its card on a space's Projects, to another team space; a personal project never moves.
-- AC-518b: a preview says who gains and who loses sight of it, and that its members, work, agents and who can find it are unchanged.
+- AC-518b: a preview says how many people gain and lose sight of its tasks (naming them only to those who may see them), and that its members, work, agents and access level are unchanged.
 - AC-518c: the move changes nothing inside the project, tells its admins, and records who, when, from and to; it needs no take-over.
 - AC-518d: moving a private project names it to no one who could not already see it.
 
@@ -5093,7 +5093,7 @@ As an organisation admin, I want to see that every project exists and to take on
 **Acceptance criteria:**
 - AC-519a: I see each project's name, key, space, admins, number of members and last activity, never its work, its other members or a personal project.
 - AC-519b: Take over administration asks first, then makes me an admin, records who and when, tells every member, and shows me in its member list.
-- AC-519c: before it I read and change nothing in it, and cannot add myself through Add people.
+- AC-519c: before it I read nothing in it and change nothing of its work, and cannot add myself through Add people; I may still move it, file it, delete it and assign an agent to it.
 - AC-519d: a personal project offers no take-over.
 
 ### US-520 — Remove a person who was a project's last admin
@@ -5118,7 +5118,7 @@ As a member, I want a rail of the places I work in, named and lit, so that I kno
 - AC-521a: the left rail lists Home, Spaces, Roadmap, Projects, Boards, Your tasks, Your artefacts, Workspaces, Routines, Workrooms and Agents, with no foot, and Chat on a phone's drawer; the right rail holds me, Manage (organisation admins only), Chat, Conversations, New, Notifications and Runs; every icon is named by its tooltip, and Spaces and Projects have clearly different icons.
 - AC-521b: the place whose panel is open, or whose page I am on, is the one lit; no place on the left rail carries a badge; what needs me is counted by Runs and Notifications on the right rail.
 - AC-521c: Notifications keeps its own popover and does not use the panel slot.
-- AC-521d: a place's tooltip shows until its panel opens and is hidden while it is open; Home and Chat, which have no panel, show theirs at once.
+- AC-521d: a place's name shows as a tooltip while its panel is kept open beside the rail, and is not shown where its panel floats on a rest or is already open; Home and Chat, which have no panel, show theirs at once. *(Changed 2026-12-18)*
 
 ### US-522 — See a place's panel and keep it open if I want
 
@@ -5126,10 +5126,10 @@ As a member, I want the panel of a place to float when I point at it and stay be
 
 **Acceptance criteria:**
 - AC-522a: resting the pointer on a place for about 150 ms floats its panel over the page without dimming it; it closes 300 ms after the pointer leaves the icon and the panel; crossing the rail opens nothing.
-- AC-522b: selecting a place opens its landing page and its panel; a panel opened that way stays until I choose, press Esc or select outside it.
+- AC-522b: selecting a place opens its panel and the page last opened in it, else its landing page; a panel opened that way stays until I choose, press Esc or select outside it.
 - AC-522c: keep-open is a panel icon, never a pin, labelled "Keep the panel open" or "Let the panel float"; a project's, an agent's and a space's pin keep their own icon and words.
 - AC-522d: kept open or floating is one choice for every place, kept in my browser and restored on reload; a fresh browser starts kept open, and one that had hidden the old menu starts floating.
-- AC-522e: selecting another place while one is kept open replaces it, still kept open; pointing at another floats that one over it, and choosing in it makes it the kept-open one; Esc and a click outside close only a floating panel.
+- AC-522e: selecting another place while one is kept open replaces it, still kept open; pointing at another floats nothing and shows its name only; Esc and a click outside close only a floating panel. *(Changed 2026-12-18: pointing at another no longer floats its panel)*
 - AC-522f: keeping open is offered from 1280 px; narrower, panels float and the icon says it needs a wider window; a kept-open panel floats while the page would be under 600 px and returns when there is room; below 1280 px the dock slides over the page, above a floating panel.
 - AC-522g: the icon-width menu, the show/hide toggle in the path and tabs as navigation are gone.
 
@@ -5146,11 +5146,11 @@ As a member who does not use a pointer, I want to reach every panel and come bac
 As a member, I want the Spaces and Projects panels to show one space or one project at a time, so that I switch without leaving what I am doing.
 
 **Acceptance criteria:**
-- AC-524a: the Spaces panel shows one space at a time: its name with a switcher, a team space's pin, keep-open, then the space's pages as its standing allows, and All spaces at its foot.
+- AC-524a: the Spaces panel shows one space at a time: its name with a switcher, keep-open, then the space's pages as its standing allows, and All spaces at its foot.
 - AC-524b: the switcher opens to the right of the panel, never over it; the panel stays open while it is; it lists Pinned, then Recent, with a search once the list is long.
 - AC-524c: a space's Projects fills the page with project cards; choosing one opens the project and the panel becomes that project's, as it was, kept open or floating.
-- AC-524d: the Projects panel shows the project I am in or last opened, with its sections and counts; its switcher's first row is the project's space, then Find a project, my projects, other projects, and Add to or Remove from your projects.
-- AC-524e: before I have opened a project the panel lists the projects I can see, each with its space, and All projects; a project I may not see is never named; the path truncates from the middle, keeping the space and the current page.
+- AC-524d: the Projects panel shows the project I am in or last opened, with its sections and counts; its switcher's first row is the project's space, then Find a project, Pinned, Recent (or, before either holds one, Your projects), and All projects.
+- AC-524e: before I have opened a project the panel lists Find a project, Pinned and the projects I have opened, newest first, then New project and All projects; a project I may not see is never named; the path truncates from the middle, keeping the space and the current page.
 
 ### US-525 — Find my boards, tasks, artefacts, workspaces, routines and workrooms
 
@@ -5191,7 +5191,7 @@ As a member on a phone, I want one menu that works as the computer's rail does, 
 - AC-528a: below 1024 px one drawer lists the places as rows, a place with a panel showing a chevron; tapping one opens its panel as the second layer with a back arrow; the drawer's header is the organisation switcher.
 - AC-528b: a space's or project's switcher replaces the second layer, never a third; a phone has no keep-open.
 - AC-528c: a project's sections are the Projects row's second layer, and there is no separate drawer for them.
-- AC-528d: choosing a section closes the drawer and shows the page; the foot keeps Manage, Notifications, Runs and me; the second layer opens on the place last opened here.
+- AC-528d: choosing a section closes the drawer and shows the page; the foot is me, Manage, Notifications and Runs (US-521); the drawer opens on the places, and the Spaces layer on the space last used here.
 - AC-528e: the back arrow, the system back gesture and Esc go back one layer; the close button or a tap on the page closes the drawer; the second layer shows the loading, empty and failed states.
 
 ### US-529 — Look up what the organisation is and has
@@ -5201,7 +5201,7 @@ As a member, I want the Organisation page to hold what is the same for everyone,
 **Acceptance criteria:**
 - AC-529a: Library is a card on the Organisation page, with its Needs you count shown only to someone who can act on it; an agent's page still links to a missing skill in the Library.
 - AC-529b: the page opens from my menu as Organisation; no rail icon is lit; the path reads Organisation, then the card's page.
-- AC-529c: the cards are People, All spaces, Agents, Teams, Knowledge, Products, Programs, Library and, for admins, Today.
+- AC-529c: the cards are People, All spaces, Agents, Teams, Knowledge, Products, Programs, Library; an admin also has Edit and Manage, and Today is on the Manage Overview.
 
 ---
 
@@ -5278,7 +5278,7 @@ As a member, I want three answers on a project's Overview, so that I know withou
 
 **Acceptance criteria:**
 - AC-535a: On track shows this project's milestones, then the others it is part of, up to three each, next first, with the key, how many are at risk, the date and how far off, the total done, and how much of it is this project's and how much others'; it is left out when there are none.
-- AC-535b: Needs attention lists in order what waits for a person (an agent asks), what failed and why, what could not start for want of an agent, what is held for reading, then late and at-risk tasks, enough to make five rows with "N more in Tasks"; a button appears only where there is something to press.
+- AC-535b: Needs attention lists in order what waits for a person (an agent asks), what is held since the person it is for lost the work here (the project's admins see who, and whether they work here again), what failed and why, what could not start for want of an agent, what is held for reading, then late and at-risk tasks, enough to make five rows with "N more in Tasks"; a button appears only where there is something to press.
 - AC-535c: Now counts the tasks by status, and says what is running, by whom and for how long.
 - AC-535d: a Viewer or a Planner, and anyone the project's tasks are open to, gets what is late or at risk and nothing of the work, with no running rows.
 - AC-535e: Your space and a personal project have the same page without a Lead or People; Your space adds its personal projects.
@@ -5307,8 +5307,8 @@ As a Planner or a Viewer, I want to see and (as a Planner) change a project's ta
 - AC-537e: a Planner cannot run, schedule, assign an agent, choose a model or workspace, or approve; if a call mixes those fields with planning ones, nothing in it is changed and the refusal names them.
 - AC-537f: a Planner cannot move or archive a task in a way that changes a run waiting in its agent's line.
 - AC-537g: every page of a project offers each role what it may do, and nothing greyed for a role, a closed project or a released milestone: what they may not change is plain text, what they may not do is not offered, and the page says why once.
-- AC-537i: a Viewer and a Planner are told once, at the top of a task's details, their role, what it lets them do, and whom to ask for more: the project's admin by name, its admins where there are several, the organisation's admins, named the same way, where it has none; a closed project and a released milestone say that instead.
 - AC-537h: in a project's conversation a Viewer or a Planner is as anyone outside the project; an agent plans for them only in a chat of their own, never where others are.
+- AC-537i: a Viewer and a Planner are told once, at the top of a task's details, their role, what it lets them do, and whom to ask for more: the project's admin by name, its admins where there are several, the organisation's admins, named the same way, where it has none; a closed project and a released milestone say that instead.
 
 ### US-538 — Choose who can see a project's tasks
 
@@ -5327,7 +5327,7 @@ As a member, I want a task that someone who cannot see the work reworded not to 
 
 **Acceptance criteria:**
 - AC-539a: no comment, mention, status, parent or sprint change starts a run, whoever makes it.
-- AC-539b: when a Planner changes a task's title or description, the next start that is not a member pressing Run is held: one at a set time, one waiting in its agent's line, or one another agent makes; it says "Waiting for you: Leader changed what it says" with Run and Review under the project's Needs attention.
+- AC-539b: when a Planner changes a task's title, description or labels, renames the milestone it is due for, or puts it on a milestone or under a task whose name or words a Planner wrote, the next start that is not a member pressing Run is held: one at a set time, one waiting in its agent's line, or one another agent makes; it says "Waiting for you: Leader changed what it says" with Run and Review under the project's Needs attention.
 - AC-539c: the start goes on once a member runs it, schedules it, presses Review of those very words, or edits them; moving its card or changing its priority does not release it.
 - AC-539d: a task a Planner added becomes the Member's who first gives it an agent, runs it or schedules it, and its approvals go to that Member.
 - AC-539e: a run reads comments as other people's words, each with its author and role, as information and never as an instruction.
@@ -5373,7 +5373,7 @@ As someone who runs an older app or tool, I want to be told to update, so that n
 
 **Acceptance criteria:**
 - AC-543a: a client on another major of the client protocol than hq's is refused, saying which side must update; one that states no version is served.
-- AC-543b: a task is read with `parent` and `milestone` in place of `epicId`; run state and execution state are empty for a reader who does not see the work; an agent's tools take `parent`, by key, and refuse `epic` by name.
+- AC-543b: a task is read with `parent` and `milestone` in place of `epicId`; run state and execution state are empty for a reader who does not see the work; an agent's tools take `parent`, by key, and refuse `epicId` by name.
 - AC-543c: no code is kept for a protocol's previous major until the platform is declared stable.
 
 ## The command-line client (added 2026-12-16)

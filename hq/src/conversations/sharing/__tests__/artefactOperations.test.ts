@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const s = vi.hoisted(() => ({
   key: 'k1',
+  keyUnderLock: null as string | null,
   still: true as boolean,
   member: true as boolean,
   created: [] as Array<Record<string, unknown>>,
@@ -67,7 +68,9 @@ vi.mock('../artefactSource', () => ({
     places: ['project:payments'],
   }),
   artefactPreviewOf: async () => ({ previewKey: s.key }),
+  artefactPreviewKeyOf: () => s.keyUnderLock ?? s.key,
 }))
+vi.mock('../shareSource', () => ({ cannotAccessOf: async () => [] }))
 
 import { shareArtefactWith } from '../artefactOperations'
 import type { ContentStore } from '../../../artefacts/content'
@@ -88,7 +91,7 @@ const store: ContentStore = {
 const sam = { user: { id: 'sam' } }
 const args = { conversationId: 'conv', artefactId: 'page', previewKey: 'k1', clientMessageId: 'c1' }
 beforeEach(() => {
-  Object.assign(s, { key: 'k1', still: true, member: true, failAppend: false, live: null, liveInTx: undefined, updateCount: 1 })
+  Object.assign(s, { key: 'k1', keyUnderLock: null, still: true, member: true, failAppend: false, live: null, liveInTx: undefined, updateCount: 1 })
   s.created.length = 0; s.appended.length = 0; s.events.length = 0; s.updated.length = 0
   files = new Map(); failWriteAt = null
 })

@@ -17,7 +17,7 @@ function task(over: Partial<ToolTask> = {}): ToolTask {
 }
 const keys = (ts: ToolTask[]) => ts.map(t => t.title)
 
-describe('the three groups @SC-513', () => {
+describe('the three groups @SC-1815', () => {
   it('puts a run stopped for a person, and work with no agent to start it, in Needs you', () => {
     const blocked = task({ title: 'blocked', runState: 'RUN_BLOCKED' })
     const failed = task({ title: 'failed', runState: 'RUN_FAILED' })
@@ -62,7 +62,7 @@ describe('the three groups @SC-513', () => {
   })
 })
 
-describe('the action in a row @SC-513', () => {
+describe('the action in a row @SC-1815', () => {
   it('is Assign with no agent, Review when blocked, Run again when failed, and nothing otherwise', () => {
     expect(taskAction(task({ waitsForAgent: true, agent: null }))).toBe('assign')
     expect(taskAction(task({ runState: 'RUN_BLOCKED' }))).toBe('review')
@@ -82,7 +82,7 @@ describe('the one action of an open task @SC-515', () => {
   })
 })
 
-describe('the backlog and done @SC-514', () => {
+describe('the backlog and done @SC-1815', () => {
   const now = new Date('2026-10-07T12:00:00Z')
   it('lists tasks in Backlog by priority, leaving out the rest', () => {
     const rows = [
@@ -105,7 +105,7 @@ describe('the backlog and done @SC-514', () => {
   })
 })
 
-describe('filtering @SC-513', () => {
+describe('filtering @SC-1815', () => {
   it('matches the title or key, and the agent and priority', () => {
     const a = task({ title: 'Pricing table', priority: 'HIGH' })
     const b = task({ title: 'Sitemap', agent: { id: 'a2', name: 'Copywriter', handle: 'cw' } })
@@ -116,7 +116,7 @@ describe('filtering @SC-513', () => {
   })
 })
 
-describe('the words for a task @SC-513', () => {
+describe('the words for a task @SC-1815', () => {
   const now = new Date('2026-10-07T12:00:00Z')
   it('says how long a running task has been going', () => {
     expect(taskStateText(task({ runState: 'RUN_ACTIVE', workingSince: '2026-10-07T11:48:00Z' }), now))
@@ -139,7 +139,7 @@ describe('the words for a task @SC-513', () => {
   })
 })
 
-describe('one definition of Needs you @SC-513 @SC-517', () => {
+describe('one definition of Needs you @SC-1815 @SC-517', () => {
   it('counts a run waiting for approval whatever its task\'s column or state', () => {
     expect(needsPerson({ state: 'DONE', runState: 'RUN_BLOCKED' })).toBe(true)
     expect(keys(groupTasks([task({ title: 'in the done column', state: 'DONE', runState: 'RUN_BLOCKED' })]).needsYou)).toEqual(['in the done column'])
@@ -153,7 +153,7 @@ describe('one definition of Needs you @SC-513 @SC-517', () => {
   })
 })
 
-describe('plainReason @SC-513 @SC-524', () => {
+describe('plainReason @SC-1815 @SC-524', () => {
   it('words the reasons hq stores for a person, and leaves an unknown one as it is', () => {
     expect(plainReason('manifest rejected — awaiting human review')).toBe('Request denied — run again to retry')
     expect(plainReason('site unreachable — held for reconnect')).toBe('Site unreachable — held until it reconnects')

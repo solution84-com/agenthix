@@ -10,7 +10,7 @@ comes with a built-in agent, **Kernel**, which knows how Agenthix works and can 
 
 ## Start from Home
 
-![Home, with the greeting, what needs you, what is running and three ways to begin](https://github.com/solution84-com/agenthix/releases/download/v0.1.0/home.png)
+![Home, with the greeting, what needs you, what is running and three ways to begin](https://github.com/solution84-com/agenthix/releases/download/v0.2.0/home.png)
 
 **Home** is the first thing you see after signing in. It shows how your HQ is doing: what needs you, what's running,
 what's coming up today and the projects you pinned. It has no message box of its own, because you write in the
@@ -29,7 +29,7 @@ provider. For an admin it links to **Manage organisation › AI**: see [the AI p
 
 ## The conversation
 
-![A conversation with Kernel in Chat](https://github.com/solution84-com/agenthix/releases/download/v0.1.0/chat-conversation.png)
+![A conversation with Kernel in Chat](https://github.com/solution84-com/agenthix/releases/download/v0.2.0/chat-conversation.png)
 
 Your conversation opens beside the page, on the right of the screen, where it stays as you move around HQ. It belongs
 to **Your space**, your own private place, outside any project. The bar at the top shows the conversation's picture, its title and, under the title, where it is and with whom, such as **Your space · Kernel**. The agent names the conversation in a few words after its first reply, and until then it is **New conversation**. A long title is cut with **…**; rest the pointer on it to read it all, and rename it from **⋯**. The picture is made from the other people or agents in the conversation; in a direct chat with an agent, select it to open the agent's profile. **⋯** is on the right of the bar. The thread runs under the message box, which floats over its foot; the last lines fade out above it, and a round **↓** appears just above the box when you have scrolled up. The agent answers as soon as it can; keep writing in the message box to reply, and select **Stop** (the button
@@ -114,7 +114,7 @@ One conversation is open in Chat at a time, and it stays open wherever you go: a
 the conversation are both in the address (the conversation as `?c=` followed by its number), so a reload, a link you
 share with yourself or Back brings back both; a link that names a conversation opens it in Chat.
 
-![A conversation docked on the right while the Tasks page is open](https://github.com/solution84-com/agenthix/releases/download/v0.1.0/docked-conversation.png)
+![A conversation docked on the right while the Tasks page is open](https://github.com/solution84-com/agenthix/releases/download/v0.2.0-rc.1/docked-conversation.png)
 
 A reply keeps arriving, and a voice call keeps going, while you move between pages. The line under the
 conversation's title says its **home**, where it lives: **Your space** or a project (see [Conversations with other
@@ -191,7 +191,7 @@ top of a page. The panel shows the draft, headed **New conversation**, with **Di
 draft at a time: switch to Chat or Conversations and it waits, with a dot on **New conversation**, as you left it.
 **Talk** on another page starts a fresh one in its place.
 
-![A new conversation in the dock, with the places to choose from and the project already chosen](https://github.com/solution84-com/agenthix/releases/download/v0.1.0/new-conversation-draft.png)
+![A new conversation in the dock, with the places to choose from and the project already chosen](https://github.com/solution84-com/agenthix/releases/download/v0.2.0/new-conversation-draft.png)
 
 The message box is ready at once, so usually you type and send. Above it are two rows. **With** shows who the conversation
 starts with, the agent you talked to last or, inside a project, that project's agent; **Add** puts in other agents or people,

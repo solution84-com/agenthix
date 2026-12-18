@@ -13,7 +13,7 @@ import {
 import { ControlPlaneError, type CallerContext } from '../server/controlplane/types'
 import { callingWorker, type CallingWorker } from './caller'
 import { requireRunPersonWorks } from '../server/controlplane/runStanding'
-import { agentMayCopy, workerReaches, workerWrites } from './scope'
+import { agentMayCopy, isShareSnapshot, workerReaches, workerWrites } from './scope'
 import { conversationContentStore, filesOf, readPublished } from './content'
 import { collectOnSite, isUnknownMethod, placeOnSite } from './siteArtefacts'
 import { publishArtefact, PublishRefused } from './publish'
@@ -30,7 +30,12 @@ const notFound = (tool: string) =>
 
 async function reached(worker: CallingWorker, id: unknown, tool: string, write: boolean): Promise<ArtefactRow> {
   const row = await findArtefact(id)
-  if (!row || !(write ? workerWrites(worker, row) : workerReaches(worker, row))) throw notFound(tool)
+  if (!row || !workerReaches(worker, row)) throw notFound(tool)
+  // A Share snapshot is reached, so it is named: a person shared it, and only a person changes or deletes it.
+  if (write && isShareSnapshot(row)) {
+    throw new ControlPlaneError('forbidden', `${tool}: a person shared that artefact, and only people change or delete it. Copy it, or make a new one. Nothing was changed.`)
+  }
+  if (write && !workerWrites(worker, row)) throw notFound(tool)
   if (row.deletedAt || row.removedAt) throw new ControlPlaneError('invalid', `${tool}: that artefact is deleted; a person can restore it. Nothing was changed.`)
   return row
 }

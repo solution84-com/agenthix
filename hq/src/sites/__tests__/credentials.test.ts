@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { generateCredential, hashCredential, credentialMatches } from '../credentials'
 
-describe('machine credential issuance @SC-284', () => {
+describe('machine credential issuance @SC-420', () => {
   it('generates a prefixed, high-entropy value with a displayable prefix', () => {
     const { value, prefix } = generateCredential('smc')
     expect(value.startsWith('smc_')).toBe(true)

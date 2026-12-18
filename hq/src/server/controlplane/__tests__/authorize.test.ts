@@ -33,6 +33,7 @@ const planners = vi.hoisted(() => ({ of: new Map<string, 'plans' | 'views'>() })
 vi.mock('../../../projects/taskAccess', () => ({
   taskStanding: vi.fn(async (projectId: string, userId: string) => planners.of.get(`${projectId}:${userId}`) ?? 'none'),
 }))
+vi.mock('../../../projects/closedProject', () => ({ CLOSED_REFUSAL: 'This project is closed.', isProjectClosed: vi.fn(async () => false) }))
 vi.mock('../../../projects/membership', () => ({
   projectStanding: vi.fn(async (projectId: string, userId: string) => members.of.get(`${projectId}:${userId}`) ?? 'none'),
 }))

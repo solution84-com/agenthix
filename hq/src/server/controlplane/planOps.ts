@@ -14,7 +14,7 @@ import { actingPerson } from './runPerson'
 import { callerActor } from './runOnBehalfOf'
 import { listMilestones } from '../../projects/planning/milestoneReads'
 import {
-  createMilestone, deleteMilestone, milestoneNamed, MILESTONE_NOT_FOUND, releaseMilestone, reopenMilestone, updateMilestone, type MilestoneFields,
+  checkedMilestoneFields, createMilestone, deleteMilestone, milestoneNamed, MILESTONE_NOT_FOUND, releaseMilestone, reopenMilestone, updateMilestone, type MilestoneFields,
 } from '../../projects/planning/milestones'
 
 const day = (d: Date | null) => d?.toISOString().slice(0, 10) ?? null
@@ -60,9 +60,11 @@ export async function updateMilestoneOp(ctx: CallerContext, args: { milestoneId:
   if (!fields && released === undefined) throw new ControlPlaneError('invalid', 'Name at least one thing to change. Nothing was changed.')
   const { userId } = await actingPerson(ctx, 'update_milestone'), actor = callerActor(ctx)
   const m = await asControlPlane(async () => {
+    // Its fields are checked first, so one refused leaves it released as it was.
+    if (fields) checkedMilestoneFields({ name, date, description })
     // Reopened before it is changed, and released after: released, it doesn't change.
     const reopened = released === false ? await reopenMilestone(milestoneId, actor) : null
-    const changed = fields ? await updateMilestone({ milestoneId, name, date, description }, actor) : reopened
+    const changed = fields ? await updateMilestone({ milestoneId, name, date, description }, actor, { userId }) : reopened
     return released === true ? releaseMilestone(milestoneId, userId, actor) : changed!
   })
   return { success: true, milestoneId: m.id, name: m.name, date: day(m.date), released: m.releasedAt !== null, source: 'local' }

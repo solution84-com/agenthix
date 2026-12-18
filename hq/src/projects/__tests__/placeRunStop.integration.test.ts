@@ -56,7 +56,7 @@ async function busyProject() {
   return { admin, member, project, running, queued, held, blocked }
 }
 
-describe('stopPlaceRuns in a project @SC-503', () => {
+describe('stopPlaceRuns in a project @SC-1808', () => {
   it("withdraws its queued tasks, stops its running ones and the caller's own conversations there", async () => {
     const c = await busyProject()
     const elsewhere = await createProject()
@@ -116,7 +116,7 @@ describe('stopPlaceRuns in a project @SC-503', () => {
   })
 })
 
-describe('stopPlaceRuns in a personal space @SC-503', () => {
+describe('stopPlaceRuns in a personal space @SC-1808', () => {
   it("stops the person's own tasks and their conversations outside any project", async () => {
     const me = await createUserWithRole('MEMBER')
     const personal = await createProject({ accessLevel: 'PRIVATE', personalOwnerId: me.id, personalSpace: true, executionSiteId: null })

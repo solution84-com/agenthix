@@ -38,7 +38,7 @@ async function world() {
   return { person, project, bug, task }
 }
 
-describe('the deprecated board reads answer from saved views @SC-546', () => {
+describe('the deprecated board reads answer from saved views @SC-1794', () => {
   it("lists the Task state board by the project's id, then the saved boards, each with its view and counts and no deprecated columns", async () => {
     const { person, project, bug, task } = await world()
     await task('TODO')

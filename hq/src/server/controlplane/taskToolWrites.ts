@@ -4,9 +4,13 @@
  * (fieldService) and whether it is archived. None of them starts, stops or queues a run (D6).
  */
 import type { TaskState } from '@prisma/client'
+import { BLOCKED_BY_MAX } from '@agenthix/core'
+import { HttpError } from 'wasp/server'
 import { moveTask } from '../../projects/taskColumnService'
-import { planIntoSprint, takeOutOfSprint } from '../../projects/projectSprintService'
-import { setTaskFieldValue } from '../../projects/fieldService'
+import { planIntoSprint, refuseSprintFor, takeOutOfSprint } from '../../projects/projectSprintService'
+import { refuseFieldValue, setTaskFieldValue } from '../../projects/fieldService'
+import { planDates } from '../../projects/planSpan'
+import { TOO_MANY_BLOCKERS } from '../../projects/planning/blockers'
 import { archiveTask, unarchiveTask } from '../../projects/taskService'
 import type { TaskActor } from '../../projects/taskActivity'
 import { asControlPlane } from './asControlPlane'
@@ -48,6 +52,20 @@ export async function applyFieldValues(taskId: string, values: Record<string, st
   for (const [fieldId, optionId] of Object.entries(values)) {
     await asControlPlane(() => setTaskFieldValue(taskId, fieldId, optionId === '' ? null : optionId, actor))
   }
+}
+
+/**
+ * What create_task would refuse once the task is made, asked before it is: its plan's dates, how many it waits on, its
+ * sprint and its field values, each as the service that writes it refuses it. A refused call makes no task, so none
+ * flashes on a board or takes a number. What changes in the moment between is still refused after, and the task deleted.
+ */
+export async function refuseBeforeMaking(projectId: string, a: {
+  planStart?: string | null; planFinish?: string | null; blockedBy?: readonly string[]; sprintId?: string | null; fieldValues?: Record<string, string>
+}): Promise<void> {
+  planDates(a)
+  if ((a.blockedBy?.length ?? 0) > BLOCKED_BY_MAX) throw new HttpError(400, TOO_MANY_BLOCKERS)
+  if (a.sprintId) await refuseSprintFor(a.sprintId, projectId)
+  for (const [fieldId, optionId] of Object.entries(a.fieldValues ?? {})) await refuseFieldValue(projectId, fieldId, optionId === '' ? null : optionId)
 }
 
 export async function applyArchived(task: { id: string; runState: string }, archived: boolean, actor: TaskActor): Promise<void> {

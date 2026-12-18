@@ -21,6 +21,8 @@ import { createProduct, createProject, createUserWithRole, joinProjectAs } from 
 import { createProduct as createProductAction, deleteProduct, updateProduct } from '../actions'
 import { getProductUse } from '../queries'
 import { getProjectProducts, setProjectProducts, setTaskProducts } from '../projectProductOperations'
+import { holdProductTree } from '../projectProducts'
+import { lockProjectOrder } from '../../projects/taskPlace'
 import { createTask } from '../../projects/actions'
 import { taskNow } from '../../projects/taskWire'
 import { deleteProductOp, setProjectProductsOp, updateProductOp } from '../../server/controlplane/productOps'
@@ -150,6 +152,26 @@ describe('deleting a product (rule 4) @SC-2514', () => {
     expect(await prisma.product.count()).toBe(5)
   })
 
+  it('one named between its count and its delete is refused, and keeps what names it', async () => {
+    const { ada, shopProject, task } = await fernhill()
+    const spare = await createProduct({ name: 'Spare', slug: 'spare' })
+    const late = await task(shopProject.id, 'Named late', [])
+    // Nothing named it when it was counted; a task names it as the delete begins.
+    const begin = prisma.$transaction.bind(prisma)
+    const spy = vi.spyOn(prisma, '$transaction').mockImplementationOnce((async (...args: Parameters<typeof begin>) => {
+      await prisma.taskProduct.create({ data: { taskId: late.id, productId: spare.id } })
+      return begin(...args)
+    }) as never)
+    try {
+      await expect(deleteProduct({ productId: spare.id }, as(ada)))
+        .rejects.toMatchObject({ statusCode: 409, message: 'Spare came into use as it was being deleted. Nothing was changed.' })
+    } finally {
+      spy.mockRestore()
+    }
+    expect(await prisma.product.count({ where: { id: spare.id } })).toBe(1)
+    expect(await productsOf(late.id)).toEqual(['Spare'])
+  })
+
   it('forced, takes it off every project and task and moves its children up to its parent', async () => {
     const { ada, shop, checkout, gift, storefront, shopProject, treasury, task } = await fernhill()
     const payments = await createProduct({ name: 'Payments', slug: 'payments', parentId: checkout.id })
@@ -166,5 +188,44 @@ describe('deleting a product (rule 4) @SC-2514', () => {
     expect(await productsOf(basket.id)).toEqual(['Storefront'])
     expect((await prisma.product.findUniqueOrThrow({ where: { id: storefront.id } })).parentId).toBeNull()
     expect((await prisma.project.findUniqueOrThrow({ where: { id: shopProject.id } })).productId).toBe(gift.id)
+  })
+})
+
+/**
+ * A change held in a transaction of the test's own, under the lock the operation must take: the operation waits for it
+ * and then sees it, or, taking no lock, goes ahead on what was there before.
+ */
+async function whileHeld(hold: (tx: Parameters<Parameters<typeof prisma.$transaction>[0]>[0]) => Promise<unknown>, then: () => Promise<unknown>) {
+  let release!: () => void, ready!: () => void
+  const released = new Promise<void>(r => { release = r }), held = new Promise<void>(r => { ready = r })
+  const holding = prisma.$transaction(async (tx) => { await hold(tx); ready(); await released })
+  await held
+  const answer = then().then(() => 'done', (e: { statusCode?: number }) => e.statusCode)
+  await new Promise(r => setTimeout(r, 300))
+  release()
+  await holding
+  return answer
+}
+
+describe('changes at once keep the rules (R2-04)', () => {
+  it('a task naming a product as its project stops working on it waits, then is refused @SC-2510 @SC-2511', async () => {
+    const { dana, gift, shopProject, task } = await fernhill()
+    const card = await task(shopProject.id, 'Card', [])
+    const said = await whileHeld(async (tx) => {
+      await lockProjectOrder(tx, shopProject.id)
+      await tx.projectProduct.deleteMany({ where: { projectId: shopProject.id, productId: gift.id } })
+    }, () => setTaskProducts({ taskId: card.id, productIds: [gift.id] }, as(dana)))
+    expect(said).toBe(400)
+    expect(await productsOf(card.id)).toEqual([])
+  })
+
+  it('two moves at once, each harmless by itself, can\'t close a loop @SC-2505', async () => {
+    const { ada, storefront, gift } = await fernhill()
+    const said = await whileHeld(async (tx) => {
+      await holdProductTree(tx)
+      await tx.product.update({ where: { id: gift.id }, data: { parentId: storefront.id } })
+    }, () => updateProduct({ productId: storefront.id, parentId: gift.id }, as(ada)))
+    expect(said).toBe(400)
+    expect((await prisma.product.findUniqueOrThrow({ where: { id: storefront.id } })).parentId).not.toBe(gift.id)
   })
 })

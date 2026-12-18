@@ -169,7 +169,7 @@ describe("archive_task / delete_task refuse a run on behalf of the project's Vie
   ])('refuses %s for a Viewer of the project, saying why, and changes nothing', async (_name, call) => {
     await setProjectRole(w.project.id, w.member.id, 'VIEWER')
     const err = await expectForbidden(call())
-    expect(err.message).toMatch(/may only see\. Nothing was changed|requires membership of this project/)
+    expect(err.message).toMatch(/needs the Planner, Member or Admin role.*has none of them|requires membership of this project/)
     expect(await taskRow()).toMatchObject({ archived: false })
   })
 

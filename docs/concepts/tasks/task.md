@@ -79,7 +79,7 @@ Defined in `hq/schema.prisma` (model `Task`) and `core/src/tasks/`:
 | `onBehalfOfUserId`, `runOnBehalfOfUserId` | The person the work is done for, and the person a run was started by. See [On behalf of](#on-behalf-of). |
 | `planStart`, `planFinish` | Its **plan**, the days its work is meant to happen; `planFinish` is its **due date**. See [Plan and timeline](#plan-and-timeline). |
 | `milestoneId` | The milestone it is due for, in any project. With none of its own it takes its nearest ancestor's. See [planning.md](./planning.md#milestones). |
-| `rewordedById`, `rewordedAt` | Who last changed its title or description without being able to see the project's work, until a member has read them. See [Words a member has read](./automation.md#words-a-member-has-read). |
+| `rewordedById`, `rewordedAt` | Who last changed what it says (its title, description or labels, or the name of its milestone), or wrote what it was moved onto (its parent's words, its milestone's name), without being able to see the project's work, until a member has read it. See [Words a member has read](./automation.md#words-a-member-has-read). |
 | `result` | What the latest run that stated one achieved, written when the run's agent calls `set_result`. A run that states none leaves it as it was; each run's own stated result is kept with the run (`RunResult`). It is shown only to people who see the project's work. |
 | a thread | A task has at most one **conversation**, the team's thread about it, started on the task's page; a card marks it on the board. See [a task's conversation](../conversations/conversations.md#a-tasks-conversation). |
 | `archived` | Hides a task. The `archive_task` and `delete_task` tools refuse a running task. |

@@ -83,13 +83,15 @@ describe('the folded chat and the navigation drawer @SC-1039', () => {
     await waitFor(() => expect(moves).toEqual(['REPLACE /projects/AGX?tool=conversations']))
     press('Open menu')
     await new Promise((r) => setTimeout(r, 50))
-    expect(moves).toEqual(['REPLACE /projects/AGX?tool=conversations'])
+    // The open drawer's own entry, at the same address, which the system back takes away (SC-2374).
+    const opened = ['REPLACE /projects/AGX?tool=conversations', 'PUSH /projects/AGX?tool=conversations']
+    expect(moves).toEqual(opened)
     expect(screen.getByTestId('nav-drawer-backdrop')).toBeTruthy()
 
     fireEvent.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: 'Home' }))
     await waitFor(() => expect(router.state.location.pathname).toBe('/'))
     await new Promise((r) => setTimeout(r, 50))
-    expect(moves).toEqual(['REPLACE /projects/AGX?tool=conversations', 'PUSH /'])
+    expect(moves).toEqual([...opened, 'PUSH /'])
     expect(screen.getByTestId('dock').className).toBe('hidden')
     // The real frame draws the chat's icon in the phone's top bar, beside the harness's stand-in.
     expect(within(screen.getByTestId('mobile-header')).getByTestId('dock-phone-button')).toBeTruthy()

@@ -15,7 +15,7 @@ schedule for later, with changing capacity, moving and suspending.
 [HQ, sites and fleet admins](hq-sites-and-fleet-admins.md) explains each of these. The **Maintenance** page lists everything planned across the fleet, soonest first, each with its time,
 what it does and who planned it, and what was done in the last 30 days.
 
-![Maintenance, listing what is planned across HQ and the sites, and what was done in the last 30 days](https://github.com/solution84-com/agenthix/releases/download/v0.1.0-alpha.4/console-maintenance.png)
+![Maintenance, listing what is planned across HQ and the sites, and what was done in the last 30 days](https://github.com/solution84-com/agenthix/releases/download/v0.2.0-rc.1/console-maintenance.png)
 
 ## Before you upgrade to a new version
 
@@ -23,6 +23,10 @@ Read what the [changelog](https://github.com/solution84-com/agenthix/blob/main/C
 something you use. Each such change is marked **Breaking**, with what to do before or after. Where it says that every part is upgraded together,
 upgrade HQ, every site and every machine's host service in one go: until they match, the part that is behind is refused, and says
 that it needs upgrading.
+
+Where it says a version is installed fresh, not upgraded to, as 0.2 is from 0.1, an upgrade into it is refused before
+anything changes, and says what to do instead: copy out the files worth keeping, install that version fresh, and copy
+them back in by hand.
 
 ## Plan maintenance
 

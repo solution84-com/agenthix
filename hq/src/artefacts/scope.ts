@@ -3,7 +3,8 @@
  * tested on its own (artefacts spec section 4 and security rules 2 and 14; collaboration safeguards section 1; R3).
  *
  * - **A worker reaches** the artefacts of its own channel and, of the main conversation, those with no source place
- *   or only its own place's. It **writes** (show, delete) only in its own channel.
+ *   or only its own place's. It **writes** (show, delete) only in its own channel, and only an artefact with a source
+ *   place: one with none is a Share snapshot, a person's act, which an agent reads and copies but never changes.
  * - **A copy stays in its source place.** An agent copies only into its own place, and only when every source place
  *   of the artefact is that place (or it has none); a person only into the artefact's one source place, or into any
  *   place they may write when it has none. An artefact made from several places is copied nowhere: it is shared first.
@@ -32,7 +33,12 @@ export function workerReaches(worker: ArtefactWorker, a: ArtefactScopeRow): bool
 }
 
 export function workerWrites(worker: ArtefactWorker, a: ArtefactScopeRow): boolean {
-  return workerReaches(worker, a) && a.channelId === worker.channelId
+  return workerReaches(worker, a) && a.channelId === worker.channelId && !isShareSnapshot(a)
+}
+
+/** Only Share makes an artefact with no source place: an agent's always has the place its run works in. */
+export function isShareSnapshot(a: Pick<ArtefactScopeRow, 'sourcePlaces'>): boolean {
+  return a.sourcePlaces.length === 0
 }
 
 /** The places an artefact's copies may go to: its one source place; any (null) when it has none; none when several. */

@@ -124,12 +124,14 @@ describe('All spaces (N8) @SC-2298', () => {
 describe('New space (N9) @SC-2303', () => {
   const open = () => { h.role = 'ADMIN'; show(); fireEvent.click(screen.getByRole('button', { name: 'New space' })) }
 
-  it('suggests the key from the name, needs an admin, says who manages it, and opens the new space', async () => {
+  it('suggests the key from the name, starts with its maker as admin, needs an admin, says who manages it, and opens the new space', async () => {
     open()
     expect(screen.getByText(/Its admins add its people and create its projects/)).toBeTruthy()
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Shop & Sales' } })
     expect((screen.getByLabelText('Key') as HTMLInputElement).value).toBe('shop-sales')
     const create = screen.getByRole('button', { name: 'Create space' }) as HTMLButtonElement
+    expect(create.disabled).toBe(false)
+    fireEvent.click(screen.getByRole('button', { name: 'Remove You' }))
     expect(create.disabled).toBe(true)
     fireEvent.click(screen.getByRole('button', { name: 'Sam' }))
     expect(create.disabled).toBe(false)

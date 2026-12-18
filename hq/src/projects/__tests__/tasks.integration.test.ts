@@ -109,7 +109,7 @@ beforeEach(async () => {
 
 // ── SC-174 — placement: a task is on no board, in one of its type's columns (adr-0174, adr-0176) ──
 
-describe('createTask placement @SC-174', () => {
+describe('createTask placement @SC-1784', () => {
   it("with nothing named, lands on the project's Task type in its Backlog, with no run pending: creating starts nothing (adr-0175)", async () => {
     const project = await makeProject()
 
@@ -137,7 +137,7 @@ async function columnOf(taskId: string, state: 'BACKLOG' | 'DONE') {
   return (await prisma.typeColumn.findFirstOrThrow({ where: { typeId: typeId!, state } })).id
 }
 
-describe('moveTaskToColumn @SC-036', () => {
+describe('moveTaskToColumn @SC-1785', () => {
   it("to a Backlog column puts it in Backlog and takes it out of its agent's line", async () => {
     const project = await makeProject()
     const task = await createTask({ title: 'T', projectId: project.id, state: 'TODO', origin: ORIGIN })

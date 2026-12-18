@@ -17,7 +17,7 @@ function tool(read: OpenBoardDeps['read'] = async () => ({
   return { card, tool: createOpenBoardTool({ read, card }) }
 }
 
-describe('open_board @SC-556', () => {
+describe('open_board @SC-1828', () => {
   it('leaves a card that opens a built-in board by its key, and answers its columns', async () => {
     const { tool: t, card } = tool()
     const outcome = await t.run(turnCapability(), { projectId: 'WEB', kind: 'STATE' }, { signal })

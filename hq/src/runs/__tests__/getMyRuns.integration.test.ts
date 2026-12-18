@@ -143,7 +143,7 @@ describe('getMyRuns @SC-530', () => {
     expect(rows.find(r => r.task?.id === forAna.id)!.startedByText).toContain('for Ana Lee')
   })
 
-  it('lists no run of a chat from before @SC-1019', async () => {
+  it('lists no run of a chat from before', async () => {
     const { me, agent } = await cast()
     const chat = await createSession({ userId: me.id, agentId: agent.id, sessionType: 'chat', title: 'An old chat' })
     siteStore.addRun(SITE, { id: 'r9', sessionId: chat.id, agentId: agent.id, status: 'RUNNING' })

@@ -13,6 +13,7 @@ import { holdToJoin, holdToLeave, type CheckedMilestoneId } from './planning/mil
 import { atOnce } from './planning/atOnce'
 import { placeUnder, sayPlaced, type CheckedParentId, type Placed } from './planning/parent'
 import { recordTaskActivity, type TaskActor } from './taskActivity'
+import { heldForWordsBrought } from './taskWords'
 
 export type PlanChange = {
   /** `YYYY-MM-DD`; null clears it. */
@@ -28,8 +29,11 @@ export function hasPlanChange(change: PlanChange): boolean {
   return ['planStart', 'planFinish', 'parentId', 'milestoneId'].some(k => change[k as keyof PlanChange] !== undefined)
 }
 
-/** `actor` omitted: a write of HQ's own (a task created with its plan), which is not in its activity. `staysHere`: see `holdToLeave`. */
-export async function setTaskPlan(taskId: string, change: PlanChange, actor?: TaskActor, staysHere = false) {
+/**
+ * `actor` omitted: a write of HQ's own (a task created with its plan), which is not in its activity. `staysHere`: see
+ * `holdToLeave`. `mover`: the person it is done by or for, whose move onto words they can't see the work of holds it (taskWords.ts).
+ */
+export async function setTaskPlan(taskId: string, change: PlanChange, actor?: TaskActor, staysHere = false, mover?: string) {
   const task = await prisma.task.findUnique({
     where: { id: taskId },
     select: { id: true, projectId: true, planStart: true, planFinish: true },
@@ -57,7 +61,12 @@ export async function setTaskPlan(taskId: string, change: PlanChange, actor?: Ta
       }
       await recordMilestoneMove(tx, taskId, now.milestoneId, change.milestoneId, actor ?? null)
     }
-    return tx.task.update({ where: { id: taskId }, data })
+    const updated = await tx.task.update({ where: { id: taskId }, data })
+    const underNew = placed.length > 0
+    await heldForWordsBrought(tx, [taskId], mover, {
+      parent: underNew && change.parentId !== null, milestone: underNew || (change.milestoneId !== undefined && change.milestoneId !== left),
+    })
+    return updated
   }), 'Task not found')
   const fields = (['planStart', 'planFinish', 'milestoneId'] as const).filter(k => change[k] !== undefined) as string[]
   if (placed.length > 0) fields.push('parentId')

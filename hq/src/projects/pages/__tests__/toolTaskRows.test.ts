@@ -11,7 +11,7 @@ const row = (over: Partial<TaskRowData> = {}): TaskRowData => ({
 })
 const project = { id: 'p1', key: 'WEB', name: 'Web' }
 
-describe('toToolTask @SC-513', () => {
+describe('toToolTask @SC-1815', () => {
   it("writes the key from the project and number, and the column by its type's name for it", () => {
     const t = toToolTask(row(), project)
     expect(t.key).toBe('WEB-27')

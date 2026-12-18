@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { automationScreenOf } from '../useAutomationToolUrl'
 import { routineHref } from '../../../projects/routines/routineAddresses'
 
-describe("the Automation tool's address @SC-684", () => {
+describe("the Automation tool's address", () => {
   it('opens Rules by name, and the overview otherwise', () => {
     expect(automationScreenOf(new URLSearchParams('aview=rules'))).toEqual({ view: 'rules' })
     expect(automationScreenOf(new URLSearchParams('tool=automation'))).toEqual({ view: 'overview' })

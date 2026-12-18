@@ -97,9 +97,14 @@ describe('a field of the work in a call that plans changes nothing, and is named
     expect(rows).toMatchObject([{ state: 'BACKLOG', ...theirs }, { state: 'TODO', ...theirs }])
   })
 
-  it('a Viewer is refused all of it, and told which role it takes @SC-2396', async () => {
+  it('a Viewer is refused all of it, and told which role it takes, by the page and by a tool @SC-2387 @SC-2396', async () => {
     await changesNothing(() => updateTask({ taskId: w.idle.id, title: 'x' }, as(w.people.viewer)), /needs the Planner, Member or Admin role/)
-    await changesNothing(() => tool('update_task', { taskId: 'WORLD-4', title: 'x' }, w.people.viewer), /may only see/)
+    await changesNothing(() => tool('update_task', { taskId: 'WORLD-4', title: 'x' }, w.people.viewer), /needs the Planner, Member or Admin role.*has none of them.*make them a Planner/)
+  })
+
+  it('a Planner in a closed project is told it is closed, not which role it takes', async () => {
+    await prisma.project.update({ where: { id: w.project.id }, data: { closedAt: new Date() } })
+    await changesNothing(() => tool('update_task', { taskId: 'WORLD-4', title: 'x' }), /project is closed/)
   })
 })
 

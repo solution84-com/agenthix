@@ -2,6 +2,7 @@ import { useId, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { X } from 'lucide-react'
 import { useAction, createSpace } from 'wasp/client/operations'
+import { useAuth } from 'wasp/client/auth'
 import { Button, FOCUS_RING, FormField, Input, Modal, Textarea } from '@agenthix/ui/primitives'
 import { useAttention } from '../../shared/components/AttentionDialog'
 import { pressFailureWords } from '../../shared/failureWords'
@@ -9,10 +10,13 @@ import type { PersonToChoose } from '../../conversations/components/members/peop
 import { PersonChooser } from './PersonChooser'
 import { isKeyTakenFailure, keyTakenWords, spaceKeyProblem, suggestSpaceKey } from './spaceWords'
 import { spaceHref } from '../../shared/components/sidebar/spaceNav'
+import { useUsername } from '../../shared/useUsername'
 
 /**
  * New space (N9), for org admins; hq refuses anyone else. A name, a key that follows the name until the person types
  * in it, an optional description, and at least one admin. Creating it opens its Overview, with no projects yet.
+ * It opens with the person making it chosen as an admin, which they may undo: being an org admin makes no one a
+ * space's admin, but whoever makes one usually runs it.
  */
 export function NewSpaceDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const make = useAction(createSpace)
@@ -22,7 +26,13 @@ export function NewSpaceDialog({ open, onClose }: { open: boolean; onClose: () =
   const [name, setName] = useState('')
   const [typedKey, setTypedKey] = useState<string | null>(null)
   const [description, setDescription] = useState('')
-  const [admins, setAdmins] = useState<PersonToChoose[]>([])
+  const { data: me } = useAuth()
+  const username = useUsername()
+  // Null until the person changes the admins: until then they are the person making it.
+  const [chosen, setChosen] = useState<PersonToChoose[] | null>(null)
+  const myName = me?.displayName?.trim() || username
+  const admins: PersonToChoose[] = chosen ?? (me ? [{ userId: me.id, name: myName ? `${myName} (you)` : 'You', avatarUrl: me.avatarUrl ?? null }] : [])
+  const setAdmins = (next: PersonToChoose[]) => setChosen(next)
   const [busy, setBusy] = useState(false)
   // The key hq refused as taken: shown under the field until the key changes.
   const [takenKey, setTakenKey] = useState<string | null>(null)
@@ -32,7 +42,7 @@ export function NewSpaceDialog({ open, onClose }: { open: boolean; onClose: () =
   const ready = name.trim() !== '' && key !== '' && !keyProblem && admins.length > 0
 
   const close = () => {
-    setName(''); setTypedKey(null); setDescription(''); setAdmins([]); setBusy(false); setTakenKey(null)
+    setName(''); setTypedKey(null); setDescription(''); setChosen(null); setBusy(false); setTakenKey(null)
     onClose()
   }
 

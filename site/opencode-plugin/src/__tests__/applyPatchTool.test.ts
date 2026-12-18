@@ -24,7 +24,7 @@ function setup() {
 const read = (p: string) => fs.readFileSync(p, 'utf-8')
 const homeUnchanged = (home: string) => expect(fs.readdirSync(home).sort()).toEqual(['secret.txt'])
 
-describe('apply_patch', () => {
+describe('apply_patch @SC-2541', () => {
   it("adds, updates, moves and deletes in one patch, and answers in OpenCode's words", async () => {
     const { p, ctx, apply } = setup()
     fs.writeFileSync(path.join(p, 'src', 'app.py'), 'def greet():\n    print("Hi")\n')

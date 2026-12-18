@@ -138,7 +138,7 @@ describe('epics and milestones @SC-553', () => {
   })
 })
 
-describe("agents' tools read and set plans, epics and milestones under the rules of their other task changes @SC-556", () => {
+describe("agents' tools read and set plans, epics and milestones under the rules of their other task changes", () => {
   it('update_task sets a plan and an epic; a run outside the project is refused', async () => {
     const { person, task } = await world()
     const epic = await task({ epic: true })

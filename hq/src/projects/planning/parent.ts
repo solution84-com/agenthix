@@ -13,6 +13,7 @@ import { NOTHING_CHANGED } from '../membership'
 import { atOnce } from './atOnce'
 import { refuseAcross } from './privateTasks'
 import { recordTaskActivity, type TaskActor } from '../taskActivity'
+import { heldForWordsBrought } from '../taskWords'
 
 type Tx = Prisma.TransactionClient
 
@@ -89,8 +90,8 @@ async function levelsOf(taskIds: readonly string[], tx: Tx): Promise<number> {
   return row?.levels ?? 0
 }
 
-/** Holds every parent in hq as it is until the transaction ends. */
-async function lockParents(tx: Tx): Promise<void> {
+/** Holds every parent in hq as it is until the transaction ends. Taken before any other lock a transaction takes. */
+export async function lockParents(tx: Tx): Promise<void> {
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('task-parent'), 0)`
 }
 
@@ -168,9 +169,13 @@ export async function sayPlaced(placed: readonly Placed[], actor: TaskActor | un
   triggerSnapshotPush()
 }
 
-/** `placeUnder` by itself, and said. Answers how many moved. */
-export async function setParent(taskIds: readonly string[], parentId: CheckedParentId | null, actor: TaskActor): Promise<number> {
-  const placed = await atOnce(() => prisma.$transaction(tx => placeUnder(tx, taskIds, parentId)), PARENT_NOT_FOUND)
+/** `placeUnder` by itself, and said. Answers how many moved. `mover`: the person it is done by or for (taskWords.ts). */
+export async function setParent(taskIds: readonly string[], parentId: CheckedParentId | null, actor: TaskActor, mover?: string): Promise<number> {
+  const placed = await atOnce(() => prisma.$transaction(async (tx) => {
+    const moved = await placeUnder(tx, taskIds, parentId)
+    await heldForWordsBrought(tx, moved.map(p => p.taskId), mover, { parent: parentId !== null, milestone: true })
+    return moved
+  }), PARENT_NOT_FOUND)
   await sayPlaced(placed, actor)
   return placed.length
 }

@@ -69,7 +69,7 @@ test.describe('return to projects list after delete @SC-161', () => {
   })
 })
 
-test.describe('Boards and Workspaces are rail places of their own @SC-166', () => {
+test.describe('Boards and Workspaces are rail places of their own', () => {
   // SC-166 — every board, and every workspace, across the person's projects is a list of its own in the rail;
   // the Projects page lists projects only.
   test('the rail opens Boards and Workspaces, each with its own title and New button', async ({ page }) => {
@@ -96,7 +96,7 @@ test.describe('Boards and Workspaces are rail places of their own @SC-166', () =
   })
 })
 
-test.describe('the Boards page\'s filter and search @SC-166', () => {
+test.describe('the Boards page\'s filter and search', () => {
   // SC-166 — the Boards page lists every board of the person's projects, by project, the built-in ones first, and
   // searches by board or project name. A board is a view, so there is no archive.
   test('lists each project\'s built-in boards and narrows by name', async ({ page }) => {

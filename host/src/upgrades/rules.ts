@@ -9,6 +9,7 @@ import { cmd } from '../cli/words'
 import { isPublishedVersion } from '../images/published'
 import { readUpgrades } from './settings'
 import { compare, lineOf, sameLine } from './versions'
+import { freshLineCrossed } from './installFresh'
 
 export type Target = 'hq' | 'site'
 
@@ -43,6 +44,19 @@ export function hostServiceBehind(ctx: Context, version: string): boolean {
 }
 
 /**
+ * Refuses an upgrade across a line installed fresh (`installFresh.ts`), with what to do instead. On a 0.1
+ * installation the host service has moved to 0.2 by then — a 0.1 host service schedules the upgrade and moves itself
+ * first — so it is this rule, in the new host service, that refuses it.
+ */
+function refuseInstallFresh(who: string, from: string, version: string): void {
+  const line = freshLineCrossed(from, version)
+  if (!line) return
+  throw new Refusal('conflict', `${who} is on ${from}, and ${line} is installed fresh, not upgraded to: what ${from} keeps is not carried into it. ` +
+    `Copy out the files worth keeping (a project's Files, workspaces and task files, and the knowledge pages), install ${line} fresh, ` +
+    `and copy them back in by hand; the changelog says how. ${NOTHING}`)
+}
+
+/**
  * Refuses an upgrade that cannot go ahead, and says the version it starts from. An upgrade to `version` that is
  * under way (cut short by a restart) is let through, to be finished or put back.
  */
@@ -55,6 +69,7 @@ export function checkUpgrade(ctx: Context, target: Target, version: string, opts
   if (compare(version, from) < 0) {
     throw new Refusal('conflict', `${who} is on ${from}, newer than ${version}. An upgrade only goes forward; to go back, restore a backup. ${NOTHING}`)
   }
+  refuseInstallFresh(who, from, version)
   const hq = installed(ctx).hq
   if (target === 'site' && hq && compare(version, hq.settings.version) > 0) {
     throw new Refusal('conflict', `This site carries HQ, which is on ${hq.settings.version}, so it goes no further than HQ. Upgrade HQ, which upgrades its site with it: ${cmd(`hq upgrade ${version}`)}`)

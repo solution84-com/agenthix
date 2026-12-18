@@ -23,7 +23,7 @@ import { requireAgentOnProject } from '../../projects/resourceEntitlement'
 import { checkedTaskWorkspace } from '../../branches/taskWorkspace'
 import { applyBlockers, blockerIdsOf, optionalTaskIdOf, opensTasks, parentIdOf, readToolTask } from './taskToolShapes'
 import { checkedMilestone } from '../../projects/planning/milestones'
-import { applyArchived, applyFieldValues, applyPlace, applySprint, hasPlace, refusalAfter } from './taskToolWrites'
+import { applyArchived, applyFieldValues, applyPlace, applySprint, hasPlace, refusalAfter, refuseBeforeMaking } from './taskToolWrites'
 import { startGate } from './startGate'
 import { startByTool } from './startByTool'
 import { refuseOwnTaskMoveWhileAsking } from './ownTaskWhileAsking'
@@ -137,7 +137,10 @@ export async function updateTaskOp(ctx: CallerContext, args: UpdateTaskArgs) {
   const done: string[] = []
   try {
     if (hasPlace(place)) { await applyPlace(task.id, place, actor); done.push('its place') }
-    if (hasPlanChange(plan)) { await asControlPlane(() => setTaskPlan(task.id, plan, actor, staysHere(ctx))); done.push('its plan or parent') }
+    if (hasPlanChange(plan)) {
+      const mover = (await editorOfCall(ctx, task.seesWork))?.userId
+      await asControlPlane(() => setTaskPlan(task.id, plan, actor, staysHere(ctx), mover)); done.push('its plan or parent')
+    }
     if (blockedBy) { await applyBlockers(task.id, blockedBy, task, ctx); done.push('what it waits on') }
     if (args.productIds !== undefined) { await asControlPlane(() => setTaskProducts(task.id, args.productIds, actor)); done.push('its products') }
     if (args.sprintId !== undefined) { await applySprint(task.projectId, [task.id], args.sprintId, actor); done.push('its sprint') }
@@ -171,6 +174,8 @@ export async function createTaskOp(ctx: CallerContext, args: CreateTaskArgs) {
   const parentId = await parentIdOf(args.parent, ctx, { projectId: args.projectId })
   const blockedBy = await blockerIdsOf(args.blockedBy, ctx)
   const milestoneId = await asControlPlane(() => checkedMilestone(args.milestoneId, opensTasks(ctx)))
+  // Asked before the task is made, so a refusal makes none (nor its line on a board, nor its number).
+  await asControlPlane(() => refuseBeforeMaking(args.projectId, { ...args, blockedBy }))
   const origin = await originOfRun(ctx, args.projectId, 'create_task', 'plan')
   const actor = callerActor(ctx)
   const by = await editorOfCall(ctx, planner.seesWork)
@@ -181,11 +186,11 @@ export async function createTaskOp(ctx: CallerContext, args: CreateTaskArgs) {
     typeId: args.typeId, columnId: args.columnId, state: args.state,
     assignedAgentId: args.assignedAgentId ?? undefined, description: args.description, labels: args.labels,
     priority: args.priority, milestoneId, ...(workspaceId ? { workspaceId } : {}), productIds: args.productIds,
-    origin, by,
+    origin, by, parentId,
   }))
-  // A plan, sprint or field value that breaks a rule leaves no task behind: the call is refused whole.
+  // What changed in the moment since it was asked, and so breaks a rule now, leaves no task behind: the call is refused whole.
   try {
-    const plan = planOf({ ...args, parentId, milestoneId: undefined })
+    const plan = planOf({ ...args, parentId: undefined, milestoneId: undefined })
     if (hasPlanChange(plan)) await asControlPlane(() => setTaskPlan(task.id, plan))
     if (blockedBy?.length) await applyBlockers(task.id, blockedBy, planner, ctx)
     if (args.sprintId) await applySprint(args.projectId, [task.id], args.sprintId, actor)

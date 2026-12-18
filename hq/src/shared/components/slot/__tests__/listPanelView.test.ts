@@ -1,6 +1,6 @@
 /**
  * The list panels' pure part (places.md L11, L13; panel-slot.md T11): date groups in the browser's timezone, the order
- * held while a panel is open, a row's address as its page keeps it, and the current row. @SC-2368
+ * held while a panel is open, a row's address as its page keeps it, and the current row. @SC-2382
  */
 import { describe, expect, it } from 'vitest'
 import type { ListPlaceItem } from '@agenthix/core'
