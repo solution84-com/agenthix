@@ -70,7 +70,7 @@ describe('a session by its address @SC-508', () => {
   })
 })
 
-describe('a chat from before, by its session address @SC-1019', () => {
+describe('a chat from before, by its session address', () => {
   it('does not open, wherever it was held: it goes to Chat', () => {
     for (const fields of [{}, { primaryOwnerType: 'project', primaryOwnerId: 'p1' }, { primaryOwnerType: 'workspace', primaryOwnerId: 'w1' }]) {
       state.session = chat(fields)

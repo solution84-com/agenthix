@@ -189,7 +189,7 @@ describe('list_tasks', () => {
   })
 })
 
-describe('list_boards, get_board and create_board @SC-556', () => {
+describe('list_boards, get_board and create_board @SC-1828', () => {
   it('lists the built-in boards and what tasks are arranged by: types and columns, fields, sprints', async () => {
     await createCustomField({ projectId: w.project.id, name: 'Stage', options: [{ name: 'Draft' }] })
     const listed = await boardOps.listBoardsOp(run(), { projectId: w.project.id })
@@ -280,7 +280,7 @@ describe('finish_sprint, start_sprint and rename_sprint', () => {
     expect(await prisma.sprint.findUniqueOrThrow({ where: { id: planned.id } })).toMatchObject({ startedAt: null })
   })
 
-  it('rename_sprint keeps the number @SC-550', async () => {
+  it('rename_sprint keeps the number @SC-1795', async () => {
     const sprint = await startSprints(w.project.id, { startDate: new Date('2026-11-02'), days: 14 })
     expect(await boardOps.renameSprintOp(run(), { sprintId: sprint.id, name: 'Pricing push' }))
       .toMatchObject({ sprint: { number: 1, title: expect.stringContaining('Pricing push') } })

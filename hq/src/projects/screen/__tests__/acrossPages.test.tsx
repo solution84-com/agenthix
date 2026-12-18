@@ -153,7 +153,7 @@ describe('Workspaces @SC-657', () => {
   })
 })
 
-describe('Routines @SC-688', () => {
+describe('Routines', () => {
   it('lists each project\'s routines as cards under its name, each opening in its project\'s Routines', () => {
     open('/routines')
     expect(screen.getByRole('heading', { name: 'Routines' })).toBeTruthy()

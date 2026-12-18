@@ -102,7 +102,7 @@ test.describe('a place’s menu on a wide window', () => {
 test.describe('a place’s menu on a medium window (1024–1279)', () => {
   test.use({ viewport: { width: 1100, height: 800 } })
 
-  test('no icon-width menu: panels only float, keep-open unavailable with its reason; the rail stays slim (P13, P18) @SC-1022', async ({ page }) => {
+  test('no icon-width menu: panels only float, keep-open unavailable with its reason; the rail stays slim (P13, P18) @SC-2343', async ({ page }) => {
     await signIn(page, ADMIN)
     await page.goto('/space?tool=boards')
     await expect(spaceMenu(page)).toHaveCount(0)
@@ -120,7 +120,7 @@ test.describe('a place’s menu on a medium window (1024–1279)', () => {
 test.describe('a place on a phone', () => {
   test.use({ viewport: { width: 375, height: 800 } })
 
-  test('☰ opens the one drawer on the places; a place’s row opens its menu as the second layer, ‹ back returns (L14) @SC-1022', async ({ page }) => {
+  test('☰ opens the one drawer on the places; a place’s row opens its menu as the second layer, ‹ back returns (L14) @SC-2369', async ({ page }) => {
     await signIn(page, ADMIN)
     await page.goto('/space?tool=boards')
     const header = page.getByTestId('mobile-header')
@@ -135,7 +135,7 @@ test.describe('a place on a phone', () => {
     await expect(rail(page).getByRole('link', { name: 'Home' })).toBeInViewport()
   })
 
-  test('inside a project: ☰ on a section, the section over the project’s name, and the project’s menu in the one drawer from the ⋯, Find a project replacing it @SC-1022 @SC-1043', async ({ page }) => {
+  test('inside a project: ☰ on a section, the section over the project’s name, and the project’s menu in the one drawer from the ⋯, Find a project replacing it @SC-2371', async ({ page }) => {
     await signIn(page, ADMIN)
     const key = await memberProjectKey(page)
     await page.goto(`/projects/${key}?tool=boards`)

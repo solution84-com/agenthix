@@ -79,6 +79,7 @@ As a machine admin, I want upgrades checked, backed up and rolled back when they
 - AC-292a: an upgrade checks every image's signature, takes a backup, and goes back to the version before by itself if it does not come up healthy, and says so.
 - AC-292b: fixes apply by themselves in a maintenance window I can move or turn off; a new version, or a fix that rolled back, never applies by itself.
 - AC-292c: the host service upgrades itself, putting the old one back if the new one does not answer.
+- AC-292d: an upgrade into a release that is installed fresh, not upgraded to, is refused before anything changes, saying what to do instead, and is never offered as ready. *(Added 2026-12-18)*
 
 ---
 

@@ -37,7 +37,7 @@ test.describe('mobile 375px — the phone shell @SC-221 @SC-223', () => {
     await page.goto('/')
   })
 
-  test('☰ opens the one drawer: a place with a panel opens it as the second layer with ‹ back, and choosing in it closes the drawer (L14, L17) @SC-1022', async ({ page }) => {
+  test('☰ opens the one drawer: a place with a panel opens it as the second layer with ‹ back, and choosing in it closes the drawer (L14, L17) @SC-2369', async ({ page }) => {
     const nav = page.getByRole('navigation', { name: 'Main' })
     await expect(page.getByTestId('screen-bar')).toBeHidden()
     await page.getByRole('button', { name: 'Open menu' }).click()
@@ -127,7 +127,7 @@ test.describe('mobile 375px — the phone shell @SC-221 @SC-223', () => {
     }
   })
 
-  test('a project opens on Overview with ☰; its menu is the Projects row’s second layer, and choosing a section closes the drawer (L16) @SC-1022', async ({ page }) => {
+  test('a project opens on Overview with ☰; its menu is the Projects row’s second layer, and choosing a section closes the drawer (L16) @SC-2371', async ({ page }) => {
     // A project the admin is in, named: the list's first card may be their own space, which is Spaces' and not a project's.
     const key = await memberProjectKey(page)
     await page.goto('/projects')

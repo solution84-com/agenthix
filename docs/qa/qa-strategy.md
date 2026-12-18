@@ -1,7 +1,7 @@
 ---
 name: QA Strategy — Agenthix
 description: This repository's QA settings — scope, modules, commands, test tiers, contract files, and how findings are routed. The general QA model is README.md beside this file.
-updated: 2026-10-24
+updated: 2026-12-18
 ---
 
 # QA Strategy — Agenthix
@@ -18,13 +18,13 @@ This file holds this repository's QA settings. The general QA model — the two 
 
 Which checks apply to each module and its end-to-end surface.
 
-> **Naming note.** This repo's control-plane app was called `site` until its 2026-08-11 rename to `hq`. The `site` row below is the *other* module — the Execution Site, added since — not a leftover of the old name; the two never shared code, only briefly the name. The contract files follow the module names: `docs/qa/scenarios/hq.md`, `docs/qa/stories/hq.md` and `docs/qa/domains/hq.md` hold hq's contract (they were named `site.md` until 2026-09-26), and `docs/qa/scenarios/site.md` holds the Execution Site's. The site's runtime scenarios that predate that file (containers, mounts, credentials, dispatch, the control channel) still sit in `scenarios/hq.md` until the full audit of the finished product moves them.
+> **Naming note.** This repo's control-plane app was called `site` until its 2026-08-11 rename to `hq`. The `site` row below is the *other* module — the Execution Site, added since — not a leftover of the old name; the two never shared code, only briefly the name. The contract files follow the module names: `docs/qa/scenarios/hq.md`, `docs/qa/stories/hq.md` and `docs/qa/domains/hq.md` hold hq's contract (they were named `site.md` until 2026-09-26), and `docs/qa/scenarios/site.md` holds the Execution Site's, with the OpenCode plugin's own pieces (`site/opencode-plugin`: its file tools, `apply_patch`, the skill tool and the hooks that ask the harness gate) under their own heading. The site's runtime scenarios that predate that file (containers, mounts, credentials, dispatch, the control channel) still sit in `scenarios/hq.md` until the full audit of the finished product moves them.
 
 | Module | typecheck | build | test | e2e surface |
 |---|---|---|---|---|
 | core | yes | yes | yes | none |
 | hq | yes | yes (wasp) | yes | web |
-| site | yes | yes (esbuild) | yes | none |
+| site | yes (and `site/opencode-plugin`'s own `npm run typecheck`) | yes (esbuild) | yes (the OpenCode plugin's tests, in `site/opencode-plugin`, run with it) | none |
 | host | yes | yes (esbuild) | yes | none (a command line; its container tier, below, drives the built image) |
 | console | yes | yes (esbuild) | yes | none |
 | console-web | yes | yes (vite) | yes | none (web, without a browser suite — see End-to-end) |
@@ -91,14 +91,15 @@ Self-contained — the testing contract lives under `docs/qa/`, no dependency on
 | Domain maps (per module) | `docs/qa/domains/` | yes |
 | User-journey coverage map (which journeys matter to which role, and what covers them) | `docs/qa/coverage.md` | yes |
 | Deferred QA findings | an issue on this repository, noting a QA audit as its source | yes |
-| Report + run scratch (one folder per audit campaign) | `work/<date>-<label>-qa-audit/execution/` | no — gitignored |
+| Report (one folder per audit campaign) | `docs/work/<date>-<label>-qa-audit/report.md` | yes |
+| Run scratch | `docs/work/<date>-<label>-qa-audit/execution/` | no — gitignored (`.gitignore`: `docs/work/*/execution/`) |
 | Aborted-run scratch | the audit unit's `execution/` | no — gitignored |
 
-**Reports** — each campaign is a **folder**, `work/<YYYY-MM-DD>-<label>-qa-audit/`, holding a `report.md` (rolling up every run via its `## Runs` and `## Measurements` tables) and the `runs/run-NN/` scratch each run produces. The **`execution/` folder is gitignored — nothing under it is committed.** Every finding a report contains either gets fixed — self-evident by reading the code afterward — or gets deferred as an issue noting a QA audit as its source. Nothing in `report.md` outlives both of those. `<YYYY-MM-DD>` is the campaign's start date (it may span days); `F-NNN` are report-scoped and continue across runs.
+**Reports** — each campaign is a **folder**, `docs/work/<YYYY-MM-DD>-<label>-qa-audit/`, holding a committed `report.md` (rolling up every run via its `## Runs` and `## Measurements` tables) and, beside it, a gitignored `execution/` folder with the `runs/run-NN/` scratch each run produces. **Nothing under `execution/` is committed; the report is.** Every finding a report contains either gets fixed — self-evident by reading the code afterward — or gets deferred as an issue noting a QA audit as its source. Nothing in `report.md` outlives both of those. `<YYYY-MM-DD>` is the campaign's start date (it may span days); `F-NNN` are report-scoped and continue across runs.
 
 **Run scratch** (the audit unit's `execution/runs/run-NN/`) holds the working surfaces a single run produces — the cell reports (accuracy/coverage/regression) per module, `domains/`, `.logs/`, or an `abort.md` when scope was unresolved (an abort has no report folder — it writes to the unit's `execution/runs/<date>-aborted-NN/`). Runs are numbered `run-01`, `run-02`, … (never timestamped, so a campaign can span midnight/days). Its distillate (metrics + findings) is rolled up into `report.md` for the duration of the campaign, then either fixed or filed as an issue — nothing here needs to outlive that. The run scratch is the audit's own working material and is not described here.
 
-**Domain maps** (`docs/qa/domains/<module>.md`) carve a module into feature domains (file list + operation list per domain) for the audit's accuracy code pass. The first accuracy run for a module generates the map; later runs read it so domain order — and therefore US-numbering — stays stable. Committed and versioned, alongside the code it maps. The discovery procedure and format are not written down in this repository yet.
+**Domain maps** (`docs/qa/domains/<module>.md`) carve a module into feature domains (file list + operation list per domain) for the audit's accuracy code pass. The first accuracy run for a module generates the map; later runs read it so domain order — and therefore US-numbering — stays stable. `cli` has none yet; its next accuracy pass writes `domains/cli.md`. Committed and versioned, alongside the code it maps. The discovery procedure and format are not written down in this repository yet.
 
 ## Downstream routing (accuracy-pass observations)
 
@@ -141,7 +142,7 @@ Remove rows from this table once the scripts are added.
 
 ### Coverage instrumentation
 
-`@vitest/coverage-v8` is installed for `hq`. It is not yet installed for `site`, `host`, `console` or `console-web`; until then, their readiness records code coverage `unavailable`.
+`@vitest/coverage-v8` is installed for `hq`. It is not yet installed for `site`, `host`, `console`, `console-web`, `relay` or `cli`; until then, their readiness records code coverage `unavailable`.
 
 ### End-to-end infrastructure
 
@@ -149,7 +150,7 @@ Remove rows from this table once the scripts are added.
 
 ### Test orchestration
 
-No root command runs every module in one step. CI (`.github/workflows/checks.yml`, on each pull request and each push to `main` or a release branch, running only the jobs the change reaches, `scripts/affected.mjs`) runs core's typecheck, unit tests and build, ui's typecheck, hq's typecheck (the guide's too), unit tests and integration tests, site's typecheck, unit tests and integration tests, host's typecheck, unit tests and build, and console's and console-web's typecheck, unit tests and build; when `hq` or `ui` is reached, hq's e2e suite, split over four machines, with the flags as shipped and, while some flag is at preview, again as the Preview pass with every flag at preview switched on, each with a stack of its own; when `hq`, `site` or `core` is reached, the cross-app tier, with the same flag settings; and when how an image is built changes, every image built and start-tested, then the install test, the upgrade test and the migration check as their inputs require (`checks-stacks.yml`, `checks-images.yml`). A push whose tree a pull request already proved runs nothing again (on `main`, the images a push reached are rebuilt to save their cache). It does not run host's or the site's container tiers or the guide's screenshots. The release build (`.github/workflows/release-build.yml`, called by the Release workflow, `.github/workflows/release.yml`, and also started by hand for a commit of `main` or a release branch) runs the image start tests, the install test and the guide's screenshots, and the same steps run locally as the release rehearsal (`scripts/release/prove.sh`). The scripts' own tests run with `node --test` over `scripts/__tests__/` and `scripts/release/__tests__/`; the release build runs the second. Locally, the cross-app tier runs with `npm run test:cross-app` from the repo root, and per-module typecheck/build/test run module by module.
+No root command runs every module in one step. CI (`.github/workflows/checks.yml`, on each pull request and each push to `main` or a release branch, running only the jobs the change reaches, `scripts/affected.mjs`) runs core's typecheck, unit tests and build, ui's typecheck, hq's typecheck (the guide's too), unit tests and integration tests, site's typecheck (the OpenCode plugin's too), unit tests (the OpenCode plugin's, under `site/opencode-plugin`, among them) and integration tests, host's typecheck, unit tests and build, console's and console-web's typecheck, unit tests and build, relay's typecheck, unit tests and build, and cli's typecheck, unit tests, build and package check; when `hq` or `ui` is reached, hq's e2e suite, split over four machines, with the flags as shipped and, while some flag is at preview, again as the Preview pass with every flag at preview switched on, each with a stack of its own; when `hq`, `site` or `core` is reached, the cross-app tier, with the same flag settings; and when how an image is built changes, every image built and start-tested, then the install test, the upgrade test and the migration check as their inputs require (`checks-stacks.yml`, `checks-images.yml`). A push whose tree a pull request already proved runs nothing again (on `main`, the images a push reached are rebuilt to save their cache). It does not run host's or the site's container tiers or the guide's screenshots. The release build (`.github/workflows/release-build.yml`, called by the Release workflow, `.github/workflows/release.yml`, and also started by hand for a commit of `main` or a release branch) runs the image start tests, the install test and the guide's screenshots, and the same steps run locally as the release rehearsal (`scripts/release/prove.sh`). The scripts' own tests run with `node --test` over `scripts/__tests__/` and `scripts/release/__tests__/`; the release build runs the second. Locally, the cross-app tier runs with `npm run test:cross-app` from the repo root, and per-module typecheck/build/test run module by module.
 
 ## Test data
 
@@ -176,7 +177,7 @@ test.describe('delete session @SC-074', () => { ... })     // e2e (Playwright �
 Scenario coverage is then **derived, not hand-mapped**:
 
 ```
-grep -rhoE '@SC-[0-9]+' core/src hq/src hq/scripts hq/e2e site/src host/src console/src console-web/src relay/src relay/viewer ui/src tests/cross-app scripts | sort -u    # scenarios with a citing test
+grep -rhoE '@SC-[0-9]+' core/src cli/src hq/src hq/scripts hq/e2e site/src site/opencode-plugin/src host/src console/src console-web/src relay/src relay/viewer ui/src tests/cross-app scripts | sort -u    # scenarios with a citing test
 # gaps = scenarios in the contract with no citing test
 ```
 

@@ -4,7 +4,7 @@ import { screenOf, taskFileOf, taskLinkInTool } from '../useTasksToolUrl'
 
 const of = (q: string) => screenOf(new URLSearchParams(q))
 
-describe('screenOf @SC-514 @SC-515', () => {
+describe('screenOf @SC-1815 @SC-515', () => {
   it('is the list when nothing else is asked for', () => {
     expect(of('tool=tasks')).toEqual({ kind: 'list' })
   })

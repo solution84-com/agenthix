@@ -53,7 +53,7 @@ async function readAll(args: Omit<Args, 'projectId' | 'cursor'>) {
 const inOrder = async (where: Record<string, unknown> = {}) =>
   (await prisma.task.findMany({ where: { projectId: w.project.id, archived: false, ...where }, orderBy: RANK_ORDER, select: { id: true } })).map(t => t.id)
 
-describe('list_tasks pages', () => {
+describe('list_tasks pages @SC-2547', () => {
   it('reads a project past the cap to its last task, in its order, each task once', async () => {
     const pages = await readAll({ limit: LIST_TASKS_MAX })
     expect(pages.map(p => p.tasks.length)).toEqual([LIST_TASKS_MAX, MANY + 1 - LIST_TASKS_MAX])
@@ -84,7 +84,7 @@ describe('list_tasks pages', () => {
   })
 })
 
-describe('get_task_details comments', () => {
+describe('get_task_details comments @SC-2547', () => {
   const COMMENTS = TASK_DETAILS_COMMENTS_MAX + 30
   beforeEach(async () => {
     // Two at each minute, so the order needs its tie-break.

@@ -38,7 +38,7 @@ describe("a chip's facts @SC-1515", () => {
     expect(issue).not.toHaveBeenCalled()
   })
 
-  it('answers a file at a commit on a site too old for it as unavailable, and still asks about the site\'s other files @SC-1883', async () => {
+  it('answers a file at a commit on a site too old for it as unavailable, and still asks about the site\'s other files', async () => {
     const atCommit = { ...place('images/a.png'), loc: { ...loc('p1'), workspaceId: 'w1' }, commit: 'a'.repeat(40) } as SiteFileRef
     const { d } = deps({
       about: async (_s, r) => {

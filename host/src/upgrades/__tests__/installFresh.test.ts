@@ -21,7 +21,7 @@ import { upgradesStatus } from '../status'
 import { writeUpgrades } from '../settings'
 import '../operations'
 
-describe('which upgrades cross a line installed fresh', () => {
+describe('which upgrades cross a line installed fresh @SC-2546', () => {
   it('names 0.2 for any upgrade from before it to it or past it, pre-releases included', () => {
     expect(freshLineCrossed('0.1.0', '0.2.0')).toBe('0.2')
     expect(freshLineCrossed('0.1.3', '0.2.5')).toBe('0.2')
@@ -78,7 +78,7 @@ beforeEach(() => {
 })
 afterEach(() => m.cleanup())
 
-describe('an upgrade of a 0.1 installation to 0.2', () => {
+describe('an upgrade of a 0.1 installation to 0.2 @SC-2546', () => {
   it('is refused in words by the rules, for HQ and for a site, while 0.2.x to a later 0.2 still passes', async () => {
     await installedAt('0.1.0', '0.2.0')
     expect(() => checkUpgrade(m.ctx, 'hq', '0.2.0')).toThrow(`${REFUSED} ${INSTEAD}`)

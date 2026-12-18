@@ -7,7 +7,7 @@ const at = (iso: string) => new Date(iso)
 const routine = (id: string, title: string, nextDueAt: Date | null, enabled = true) => ({ id, title, nextDueAt, enabled })
 const task = (id: string, number: number, title: string, scheduleNextDueAt: Date | null) => ({ id, number, title, scheduleNextDueAt })
 
-describe("Later: what will start, in time order @SC-511", () => {
+describe("Later: what will start, in time order", () => {
   it("interleaves each routine's next run with the start times set on tasks, earliest first", () => {
     const { items } = laterInOrder({
       projectKey: 'WEB',
@@ -51,7 +51,7 @@ describe("Later: what will start, in time order @SC-511", () => {
   })
 })
 
-describe('Now: what is stuck, named with its fix @SC-511', () => {
+describe('Now: what is stuck, named with its fix', () => {
   it('names a queued task with no agent, a task whose person lost access, and a routine paused for a reason', () => {
     const stuck = stuckOf({
       projectKey: 'WEB',

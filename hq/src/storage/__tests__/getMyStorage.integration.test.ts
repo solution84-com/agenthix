@@ -1,4 +1,4 @@
-// The storage listing (@SC-247): every owner a person may reach, grouped —
+// The storage listing: every owner a person may reach, grouped —
 // Personal, then each project they are entitled to — with the workspaces every
 // site holds for them. Against the real test database: projects, membership
 // and entitlement are real rows. What the sites hold, and which of them
@@ -64,7 +64,7 @@ beforeEach(() => {
   answers([])
 })
 
-describe('getMyStorage @SC-247', () => {
+describe('getMyStorage', () => {
   it('groups by owner — Personal first, then each project; workspaces with their repo', async () => {
     const me = await createUser()
     const project = await createProject({ name: 'Project1' })

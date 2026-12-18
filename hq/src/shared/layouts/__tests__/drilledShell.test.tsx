@@ -107,7 +107,7 @@ describe('a place, through the root shell', () => {
     expect(placeMenu()!.getAttribute('data-mode')).toBe('floating')
   })
 
-  it('medium (1024–1279): no icon-width menu; the panel floats only, its sections named in full (P13, P18) @SC-1022', () => {
+  it('medium (1024–1279): no icon-width menu; the panel floats only, its sections named in full (P13, P18) @SC-2343', () => {
     size.dock = 'medium'
     renderApp()
     expect(placeMenu()).toBeNull()
@@ -116,7 +116,7 @@ describe('a place, through the root shell', () => {
     expect(within(sections()).getByRole('link', { name: /^Boards/ }).textContent).toBe('Boards3')
   })
 
-  it('narrow: the drawer is the main navigation, and the header is the place’s with ☰ @SC-1022', () => {
+  it('narrow: the drawer is the main navigation, and the header is the place’s with ☰ @SC-2369', () => {
     size.dock = 'narrow'
     size.mobile = true
     renderApp()

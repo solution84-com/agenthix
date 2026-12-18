@@ -27,7 +27,7 @@ function setup() {
   return { root, tool }
 }
 
-describe('the skill tool', () => {
+describe('the skill tool @SC-2543', () => {
   it("loads a skill from the calling conversation's staged folder, in OpenCode's words", async () => {
     const { root, tool } = setup()
     const dir = stage(root, 'conv-a', 'agent-review', 'Review carefully.', { 'scripts/run.sh': 'echo' })
@@ -75,7 +75,7 @@ describe('the skill tool', () => {
   })
 })
 
-describe("a skill's instructions", () => {
+describe("a skill's instructions @SC-2543", () => {
   it('are what follows the front matter', () => {
     expect(skillBody('---\nname: a\ndescription: b\n---\n\nBody\n').trim()).toBe('Body')
     expect(skillBody('﻿---\r\nname: a\r\n---\r\nBody').trim()).toBe('Body')

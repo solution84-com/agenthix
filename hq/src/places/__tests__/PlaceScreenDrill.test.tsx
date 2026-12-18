@@ -87,7 +87,7 @@ describe('a place’s screen', () => {
     expect(screen.getByTestId('crumbs').textContent).toBe('Projects / Agenthix ▾ / Boards')
   })
 
-  it('on a phone: ☰ for the app’s menu, the section titled with the project under it, and the ⋯ opening the one drawer on the project’s menu (L16) @SC-1022', () => {
+  it('on a phone: ☰ for the app’s menu, the section titled with the project under it, and the ⋯ opening the one drawer on the project’s menu (L16) @SC-2369', () => {
     renderAt('/projects/AGX?tool=boards')
     const header = within(screen.getByTestId('mobile-slot'))
     expect(header.queryByText('the page’s own header')).toBeNull()

@@ -96,7 +96,7 @@ describe("a place's folders are siblings @SC-1555", () => {
     expect(resolveEmbedTarget('attachments/AGX-7/a.png', org)).toMatchObject({ kind: 'file', ref: { space: 'knowledge' } })
   })
 
-  it("reads attachments/… in a task's text as a path in its folder: a task has no attachments of its own (adr-0204)", () => {
+  it("reads attachments/… in a task's text as a path in its folder: a task has no attachments of its own (adr-0204) @SC-1556", () => {
     expect(resolveEmbedTarget('attachments/AGX-7/a.png', task).kind).not.toBe('attachment')
   })
 

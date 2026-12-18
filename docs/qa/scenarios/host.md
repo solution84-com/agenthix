@@ -285,3 +285,8 @@ Written at the close of the unit *the v0.1.0 release*, from the finished code. A
 ## The two command lines (added 2026-12-16)
 
 - **SC-2497** — The host command's help opens, on its second line, by naming `agenthix-cli` as the separate command that works inside hq as the person. · fulfils AC-544a · tests `host/src/cli/__tests__/helpNamesTheClient.test.ts`
+
+## An upgrade across a release installed fresh (added 2026-12-18)
+
+- **SC-2546** — An upgrade from a version before a release that is installed fresh, not upgraded to (0.2 from 0.1: what 0.1 stores is not carried forward), to that release or past it, is refused in words before anything is checked, fetched, stopped or backed up, for HQ and for a site, by the host service's rules, by `agenthix hq upgrade` named or not, and by a 0.2 host service a 0.1 one scheduled; the words say which line is installed fresh, that nothing was changed, and to copy out the files worth keeping, install it fresh and copy them back; a later 0.2 from 0.2 still passes, and a fix of the line it is on is offered instead when one is published. Status never offers such an upgrade as ready, and the newest release it names is the newest that crosses no such line. · fulfils AC-292d · tests `host/src/upgrades/__tests__/installFresh.test.ts`
+

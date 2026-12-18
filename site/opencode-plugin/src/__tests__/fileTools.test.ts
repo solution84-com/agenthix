@@ -25,7 +25,7 @@ function setup() {
   }
 }
 
-describe('read', () => {
+describe('read @SC-2539', () => {
   it("answers as OpenCode's read does, lines numbered, and asks OpenCode's read permission", async () => {
     const { p, ctx, read } = setup()
     fs.writeFileSync(path.join(p, 'a.txt'), 'one\r\ntwo\rthree\n')
@@ -88,7 +88,7 @@ describe('read', () => {
   })
 })
 
-describe('write', () => {
+describe('write @SC-2539', () => {
   it('creates a file with its folders, and keeps an existing byte-order mark', async () => {
     const { p, ctx, write } = setup()
     const res = await run(write, { filePath: path.join(p, 'new', 'deep', 'f.txt'), content: 'made' }, ctx)
@@ -110,7 +110,7 @@ describe('write', () => {
   })
 })
 
-describe('edit', () => {
+describe('edit @SC-2540', () => {
   it('replaces with OpenCode matching, keeping line endings', async () => {
     const { p, ctx, edit } = setup()
     fs.writeFileSync(path.join(p, 'e.txt'), 'alpha\r\n  beta\r\ngamma\r\n')
@@ -150,7 +150,7 @@ describe('edit', () => {
   })
 })
 
-describe("a file-system failure, in OpenCode's words", () => {
+describe("a file-system failure, in OpenCode's words @SC-2539", () => {
   it('read: a file it may not open, and a path through a file', async () => {
     const { p, ctx, read } = setup()
     fs.writeFileSync(path.join(p, 'locked.txt'), 'x', { mode: 0o000 })

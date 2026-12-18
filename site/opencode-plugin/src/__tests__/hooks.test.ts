@@ -16,7 +16,7 @@ const config: OpenCodePluginConfig = {
 
 const call = (tool = 'read', sessionID = 'ses_A') => ({ tool, sessionID, callID: 'call_1' })
 
-describe('the gate hook', () => {
+describe('the gate hook @SC-2544', () => {
   it('asks the site about the call with the conversation token, and lets an allowed call run unchanged', async () => {
     const site = fakeSite({ turns: { ses_A: turnFor('conv-a') } })
     const output = { args: { filePath: '/projects/p/a.txt' } }
@@ -58,7 +58,7 @@ describe('the gate hook', () => {
   })
 })
 
-describe('the site client', () => {
+describe('the site client @SC-2544', () => {
   it('fetches the turn with the server key and reads a malformed or failed answer as no turn', async () => {
     const seen: { url: string; auth: string | null; body: string }[] = []
     const answers = [Response.json({ turn: turnFor('conv-a') }), Response.json({ turn: { conversationId: 'x' } }), new Response('no', { status: 500 })]
@@ -89,7 +89,7 @@ describe('the site client', () => {
   })
 })
 
-describe('the command environment', () => {
+describe('the command environment @SC-2545', () => {
   it("tags every command with its conversation, blanks the secrets and lets it read its own conversation's staged skills", async () => {
     const env: Record<string, string> = {}
     await shellEnvHook(fakeSite({ turns: { ses_A: turnFor('conv-a') } }), config)({ cwd: '/p', sessionID: 'ses_A', callID: 'c' }, { env })
@@ -112,7 +112,7 @@ describe('the command environment', () => {
   })
 })
 
-describe('the model request headers', () => {
+describe('the model request headers @SC-2545', () => {
   it("puts each session's own turn key on its requests, and nothing between turns", async () => {
     const hook = headersHook(fakeSite({ turns: { ses_A: turnFor('conv-a'), ses_B: turnFor('conv-b') } }))
     const input = (sessionID: string) => ({ sessionID }) as Parameters<typeof hook>[0]

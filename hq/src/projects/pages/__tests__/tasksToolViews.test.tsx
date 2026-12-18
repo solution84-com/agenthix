@@ -63,7 +63,7 @@ function list(rows: TaskListRowData[], over: Partial<React.ComponentProps<typeof
   return props
 }
 
-describe('the list: one line per task (T2) @SC-513 @SC-517 @SC-1929', () => {
+describe('the list: one line per task (T2) @SC-1815 @SC-517 @SC-1929', () => {
   it('is one flat list, with no groups, its type first and the column by name', () => {
     list([row({ title: 'Fix the contact form', type: { name: 'Bug', icon: 'bug', kind: 'CUSTOM' }, column: { id: 'c2', name: 'Fixing' } }), row()])
     expect(screen.queryByRole('heading')).toBeNull()
@@ -188,7 +188,7 @@ describe('dragging to change the rank (D14)', () => {
 
 const COUNTS: TaskListCounts = { all: 33, backlog: 9, todo: 7, inProgress: 6, done: 11, late: 1, noAgent: 8 }
 
-describe('the scorecards (T1) @SC-513', () => {
+describe('the scorecards (T1) @SC-1815', () => {
   it('count the task state, Backlog first, then Late and No agent; never a run state', () => {
     render(<TasksScorecards cards={scorecardsOf(COUNTS, 'project')} chosen="backlog" onChoose={vi.fn()} />)
     const names = screen.getAllByRole('button').map(b => b.querySelector('span')!.textContent)
@@ -211,7 +211,7 @@ describe('the scorecards (T1) @SC-513', () => {
   })
 })
 
-describe('the header: search, filter chips, Fields and sort (T3) @SC-513 @SC-517', () => {
+describe('the header: search, filter chips, Fields and sort (T3) @SC-1815 @SC-517', () => {
   const options = {
     types: [{ id: 'Bug', name: 'Bug' }, { id: 'Task', name: 'Task' }], statuses: [], parents: [], sprints: [],
     agents: [{ id: 'a1', name: 'Frontend dev' }], projects: [], fields: [{ id: 'f1', name: 'Launch stage', options: [{ id: 'o1', name: 'Copy' }] }],
@@ -295,7 +295,7 @@ describe('the header: search, filter chips, Fields and sort (T3) @SC-513 @SC-517
   })
 })
 
-describe('a new task @SC-514', () => {
+describe('a new task @SC-1815', () => {
   it('adds the title typed in place, and clears the box', async () => {
     const onAdd = vi.fn().mockResolvedValue(undefined)
     render(<NewTaskRow onAdd={onAdd} onMoreDetails={vi.fn()} />)
@@ -322,7 +322,7 @@ describe('a new task @SC-514', () => {
   })
 })
 
-describe('the done view @SC-514', () => {
+describe('the done view @SC-1815', () => {
   it('shows each done task with its result line', () => {
     const done = task({ state: 'DONE', doneAt: '2026-10-06T10:00:00Z', result: 'Fixed on the branch.' })
     render(<DoneList tasks={[done, task({ state: 'DONE', doneAt: '2026-10-05T10:00:00Z' })]} onOpen={vi.fn()} />)
