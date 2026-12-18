@@ -64,7 +64,7 @@ export async function updateMilestoneOp(ctx: CallerContext, args: { milestoneId:
     if (fields) checkedMilestoneFields({ name, date, description })
     // Reopened before it is changed, and released after: released, it doesn't change.
     const reopened = released === false ? await reopenMilestone(milestoneId, actor) : null
-    const changed = fields ? await updateMilestone({ milestoneId, name, date, description }, actor) : reopened
+    const changed = fields ? await updateMilestone({ milestoneId, name, date, description }, actor, { userId }) : reopened
     return released === true ? releaseMilestone(milestoneId, userId, actor) : changed!
   })
   return { success: true, milestoneId: m.id, name: m.name, date: day(m.date), released: m.releasedAt !== null, source: 'local' }

@@ -115,18 +115,24 @@ An agent's `run_task`, and `create_task` asked to start (`queue: true`), go thro
 
 ## Words a member has read
 
-A task's title and description are its agent's instructions, and a Planner, who can't see the project's work, may write
-them. So **a task runs on words a member has seen** ([ADR-0231](../../adr/adr-0231-a-project-role-opens-its-tasks-or-its-work.md)).
-When someone who can't see the work adds a task, or changes its title or description, the next start that isn't a member
+A task's title, description and labels, its parent's, and the name of the milestone it is due for, are what its agent reads
+of it, and a Planner, who can't see the project's work, may write them. So **a task runs on words a member has seen** ([ADR-0231](../../adr/adr-0231-a-project-role-opens-its-tasks-or-its-work.md)).
+When someone who can't see the work adds a task, changes its title, description or labels, or renames a milestone it is due
+for (its own, or its nearest ancestor's), the next start that isn't a member
 pressing Run is **held**: a Run at… time that arrives, a task whose turn comes in its agent's line, an agent's Start, or a
 start by another agent. The agent's line goes on past it.
+
+So does moving it onto words: when someone who can't see the work puts a task on a milestone, or under another task, whose
+name or words were last written by someone who can't see the task's work either, the task is held in that writer's name,
+with the tasks beneath it that take that milestone from it. A writer not known (an agent's, or one from before Activity
+kept it) counts as such, and the hold is then in the mover's name. A member's own move holds nothing: they chose what it reads.
 
 For example: a task is set to run at 18:00, a Planner rewrites it at 16:00, and at 18:00 it waits. It is shown under Needs you as
 "Waiting for you: Priya changed what it says", and its person is notified. It goes on once a Member or an Admin
 
 - presses **Review** on its page, having read it;
 - runs it or sets its start time;
-- or edits the title or description from a page that showed the change.
+- or edits its title, description or labels from a page that showed the change.
 
 Moving its card or changing its priority doesn't count, since nobody need have read it, and neither does what an agent does
 for a member. The hold is where every start passes: the claim (`hq/src/agents/taskSlotClaim.ts`), and the dispatch for words

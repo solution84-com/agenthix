@@ -32,7 +32,7 @@ export const createMilestone = async ({ projectId, name, date, description }: { 
 
 export const updateMilestone = async ({ milestoneId, name, date, description }: { milestoneId: string } & Partial<MilestoneFields>, context: Ctx): Promise<Milestone> => {
   const me = await plannerOf(milestoneId, context, 'Changing this milestone')
-  return update({ milestoneId, name, date, description }, personActor(me))
+  return update({ milestoneId, name, date, description }, personActor(me), { userId: me })
 }
 
 export const deleteMilestone = async ({ milestoneId }: { milestoneId: string }, context: Ctx): Promise<void> => {
@@ -66,7 +66,7 @@ export const addToMilestone = async ({ milestoneId, taskIds }: AddToMilestoneArg
   if (taskIds.length > TASKS_AT_ONCE) throw new HttpError(400, `At most ${TASKS_AT_ONCE} tasks at once. ${NOTHING_CHANGED}`)
   const ids = [...new Set(taskIds)]
   for (const id of ids) await requireMayPlanTask(id, me, 'Putting this on a milestone')
-  return { added: await putOnMilestone(onto!, ids, personActor(me)) }
+  return { added: await putOnMilestone(onto!, ids, personActor(me), me) }
 }
 
 /** One task they see, or everything one person, or agents, put on it that they can't (`AddedBy.addedBy`). */

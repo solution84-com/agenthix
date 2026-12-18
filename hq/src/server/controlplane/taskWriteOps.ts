@@ -137,7 +137,10 @@ export async function updateTaskOp(ctx: CallerContext, args: UpdateTaskArgs) {
   const done: string[] = []
   try {
     if (hasPlace(place)) { await applyPlace(task.id, place, actor); done.push('its place') }
-    if (hasPlanChange(plan)) { await asControlPlane(() => setTaskPlan(task.id, plan, actor, staysHere(ctx))); done.push('its plan or parent') }
+    if (hasPlanChange(plan)) {
+      const mover = (await editorOfCall(ctx, task.seesWork))?.userId
+      await asControlPlane(() => setTaskPlan(task.id, plan, actor, staysHere(ctx), mover)); done.push('its plan or parent')
+    }
     if (blockedBy) { await applyBlockers(task.id, blockedBy, task, ctx); done.push('what it waits on') }
     if (args.productIds !== undefined) { await asControlPlane(() => setTaskProducts(task.id, args.productIds, actor)); done.push('its products') }
     if (args.sprintId !== undefined) { await applySprint(task.projectId, [task.id], args.sprintId, actor); done.push('its sprint') }

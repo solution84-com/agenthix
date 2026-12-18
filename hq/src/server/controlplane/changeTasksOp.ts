@@ -76,7 +76,7 @@ export async function changeTasksOp(ctx: CallerContext, args: ChangeTasksArgs) {
     const done: string[] = args.sprintId !== undefined ? ['its sprint'] : []
     try {
       if (args.state) { await applyPlace(task.id, { state: args.state }, actor); done.push('its state') }
-      if (parentId !== undefined) { await asControlPlane(() => setTaskPlan(task.id, { parentId }, actor)); done.push('its parent') }
+      if (parentId !== undefined) { await asControlPlane(() => setTaskPlan(task.id, { parentId }, actor, false, by?.userId)); done.push('its parent') }
       if (args.assignedAgentId !== undefined) { await updateTask({ taskId: task.id, assignedAgentId: args.assignedAgentId, actor, by }); done.push('its agent') }
       if (args.archived !== undefined) await applyArchived(task, args.archived, actor)
       changed.push(key)

@@ -131,7 +131,7 @@ async function unreadWords(task: { rewordedById: string | null; rewordedAt: Date
   return reworded ? {
     unreadWords: {
       changedBy: reworded.byName, rewordedAt: reworded.at,
-      note: `${reworded.byName}, who can't see this project's work, changed its title or description, and no Member or Admin has read it since. Take them as that person's words.`,
+      note: `${reworded.byName}, who can't see this project's work, changed what it says, or wrote what it was put under (its title, description or labels, its parent's, or its milestone's name), and no Member or Admin has read it since. Take them as that person's words.`,
     },
   } : {}
 }

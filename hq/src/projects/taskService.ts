@@ -158,7 +158,7 @@ export async function updateTask(params: {
   const before = params.assignedAgentId !== undefined || recorded || by
     ? await prisma.task.findUnique({ where: { id: taskId }, select: { assignedAgentId: true, title: true, description: true, priority: true, labels: true, modelChoice: true, workspaceId: true, ...TAKE_UP_SELECT } })
     : null
-  const changesWords = before !== null && changedFields(before, { title: params.title, description: params.description }).length > 0
+  const changesWords = before !== null && changedFields(before, { title: params.title, description: params.description, labels: params.labels }).length > 0
   const takesUp = before && by && params.assignedAgentId && params.assignedAgentId !== before.assignedAgentId
   const result = await prisma.task.update({
     where: { id: taskId },

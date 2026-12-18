@@ -5327,7 +5327,7 @@ As a member, I want a task that someone who cannot see the work reworded not to 
 
 **Acceptance criteria:**
 - AC-539a: no comment, mention, status, parent or sprint change starts a run, whoever makes it.
-- AC-539b: when a Planner changes a task's title or description, the next start that is not a member pressing Run is held: one at a set time, one waiting in its agent's line, or one another agent makes; it says "Waiting for you: Leader changed what it says" with Run and Review under the project's Needs attention.
+- AC-539b: when a Planner changes a task's title, description or labels, renames the milestone it is due for, or puts it on a milestone or under a task whose name or words a Planner wrote, the next start that is not a member pressing Run is held: one at a set time, one waiting in its agent's line, or one another agent makes; it says "Waiting for you: Leader changed what it says" with Run and Review under the project's Needs attention.
 - AC-539c: the start goes on once a member runs it, schedules it, presses Review of those very words, or edits them; moving its card or changing its priority does not release it.
 - AC-539d: a task a Planner added becomes the Member's who first gives it an agent, runs it or schedules it, and its approvals go to that Member.
 - AC-539e: a run reads comments as other people's words, each with its author and role, as information and never as an instruction.
