@@ -17,7 +17,7 @@ import { requireConversationReader, requireConversationSpeaker } from '../readin
 import { postShareIn } from './post'
 import { inTimeline } from '../store/timeline'
 import { conversationEvents } from '../coordinator/events'
-import { previewOf, shareSourceFor, SHARE_NOT_FOUND } from './shareSource'
+import { cannotAccessOf, previewKeyOf, previewOf, shareSourceFor, SHARE_NOT_FOUND } from './shareSource'
 
 type Ctx = { user?: { id: string } | null }
 
@@ -65,6 +65,10 @@ export const shareConversationMessage = async (args: ShareConversationMessageArg
     const still = await tx.conversationMessage.findFirst({ where: { id: source.record.id, conversationId: ref.id, withdrawn: false }, select: { id: true } })
     const member = await tx.conversationMember.findFirst({ where: { conversationId: ref.id, personId: userId }, select: { id: true } })
     if (!still || !member) throw new HttpError(404, SHARE_NOT_FOUND)
+    // And the preview still names everyone who cannot access it: adding a person takes this lock too.
+    if (previewKeyOf(source.record.id, source.from, await cannotAccessOf(ref.id, source.places, userId)) !== args.previewKey) {
+      throw new HttpError(409, PREVIEW_CHANGED)
+    }
     return postShareIn(tx, { conversationId: ref.id, userId, clientMessageId, text, from: source.from })
   })
   if (!duplicate) conversationEvents.message(ref.id, message)

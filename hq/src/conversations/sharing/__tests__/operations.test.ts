@@ -4,7 +4,7 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const s = vi.hoisted(() => ({ appended: [] as Array<Record<string, unknown>>, key: 'k1', memberStill: true }))
+const s = vi.hoisted(() => ({ appended: [] as Array<Record<string, unknown>>, key: 'k1', keyUnderLock: null as string | null, memberStill: true }))
 vi.mock('wasp/server', () => {
   const tx = {
     $queryRaw: async () => [],
@@ -26,17 +26,25 @@ vi.mock('../shareSource', () => ({
   SHARE_NOT_FOUND: 'not found',
   shareSourceFor: async () => ({ record: { id: 'answer' }, text: 'Refund 4411', from: { kind: 'project', name: 'Payments' }, places: ['project:payments'], filesLeftOut: 1 }),
   previewOf: async () => ({ text: 'Refund 4411', from: { kind: 'project', name: 'Payments' }, cannotAccess: [], filesLeftOut: 1, previewKey: s.key }),
+  cannotAccessOf: async () => [],
+  previewKeyOf: () => s.keyUnderLock ?? s.key,
 }))
 
 import { shareConversationMessage, PREVIEW_CHANGED } from '../operations'
 
 const sam = { user: { id: 'sam' } }
 const args = { conversationId: 'conv', messageId: 'answer', previewKey: 'k1', clientMessageId: 'c1' }
-beforeEach(() => { s.appended.length = 0; s.key = 'k1'; s.memberStill = true })
+beforeEach(() => { s.appended.length = 0; s.key = 'k1'; s.keyUnderLock = null; s.memberStill = true })
 
 describe('the share @SC-2283', () => {
   it('is refused with nothing written when the preview no longer holds', async () => {
     s.key = 'k2'
+    await expect(shareConversationMessage(args, sam)).rejects.toMatchObject({ statusCode: 409, message: PREVIEW_CHANGED })
+    expect(s.appended).toEqual([])
+  })
+
+  it('is refused with nothing written when the preview stops holding before the lock is taken', async () => {
+    s.keyUnderLock = 'k2'
     await expect(shareConversationMessage(args, sam)).rejects.toMatchObject({ statusCode: 409, message: PREVIEW_CHANGED })
     expect(s.appended).toEqual([])
   })

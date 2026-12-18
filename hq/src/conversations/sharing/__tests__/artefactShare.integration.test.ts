@@ -25,7 +25,8 @@ vi.mock('../../coordinator/scheduler', () => ({ scheduleConversation: () => {}, 
 process.env.SECRETS_MASTER_KEY ??= Buffer.alloc(32, 4).toString('base64')
 
 import { readConversationFile, writeConversationFile } from '../../../storage/conversationStore'
-import { getArtefactSharePreview, shareConversationArtefact } from '../artefactOperations'
+import { getArtefactSharePreview, shareArtefactWith, shareConversationArtefact } from '../artefactOperations'
+import { conversationContentStore } from '../../../artefacts/content'
 import { PREVIEW_CHANGED } from '../operations'
 import { getArtefact, getConversationArtefacts } from '../../../artefacts/operations'
 import { getConversationMessages } from '../../conversationQueries'
@@ -128,6 +129,29 @@ describe('sharing an artefact @SC-2283', () => {
     }, as(w.sam))).rejects.toMatchObject({ statusCode: 409, message: PREVIEW_CHANGED })
     expect(await prisma.conversationArtefact.count({ where: { conversationId: w.conversation.id } })).toBe(1)
     expect(await prisma.conversationMessage.count({ where: { conversationId: w.conversation.id, clientMessageId: 'share-2' } })).toBe(0)
+  })
+
+  it('writes nothing when someone who cannot access Payments joins while its files are copied', async () => {
+    const w = await world()
+    const leo = await createUserWithRole('MEMBER')
+    const preview = await getArtefactSharePreview({ conversationId: w.conversation.id, artefactId: ID }, as(w.sam))
+    let joined = false
+    const joinsWhileCopying = {
+      ...conversationContentStore,
+      async write(item: Parameters<typeof conversationContentStore.write>[0], path: string, bytes: Uint8Array) {
+        if (!joined) {
+          joined = true
+          await prisma.conversationMember.create({ data: { conversationId: w.conversation.id, personId: leo.id, role: 'MEMBER', addedById: w.sam.id } })
+        }
+        await conversationContentStore.write(item, path, bytes)
+      },
+    }
+    await expect(shareArtefactWith({
+      conversationId: w.conversation.id, artefactId: ID, previewKey: preview.previewKey, clientMessageId: 'share-3',
+    }, as(w.sam), joinsWhileCopying)).rejects.toMatchObject({ statusCode: 409, message: PREVIEW_CHANGED })
+    expect(joined).toBe(true)
+    expect(await prisma.conversationArtefact.count({ where: { conversationId: w.conversation.id } })).toBe(1)
+    expect(await prisma.conversationMessage.count({ where: { conversationId: w.conversation.id, clientMessageId: 'share-3' } })).toBe(0)
   })
 
   it('again replaces the snapshot with what the artefact shows now, posting a new message, and removes the set it replaced', async () => {

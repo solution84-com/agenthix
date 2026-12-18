@@ -22,6 +22,20 @@ vi.mock('../../../sessions/siteRuntimeStore', () => import('../../../test/fakes/
 vi.mock('../../../server/dashboard/debouncedPush', () => import('../../../test/fakes/debouncedPush'))
 vi.mock('../../../server/socket', () => ({ emitTaskUpdated: vi.fn() }))
 vi.mock('../../coordinator/scheduler', () => ({ scheduleConversation: () => {}, stopRunningTurn: async () => {} }))
+// A seam between Share's first look at who cannot access the source and its lock: the preview names people after it.
+const between = vi.hoisted(() => ({ once: null as null | (() => Promise<void>) }))
+vi.mock('../../../server/identity/people', async importOriginal => {
+  const actual = await importOriginal<typeof import('../../../server/identity/people')>()
+  return {
+    ...actual,
+    peopleByIds: async (ids: readonly string[]) => {
+      const run = between.once
+      between.once = null
+      if (run) await run()
+      return actual.peopleByIds(ids)
+    },
+  }
+})
 process.env.SECRETS_MASTER_KEY ??= Buffer.alloc(32, 4).toString('base64')
 
 import { getSharePreview, shareConversationMessage, PREVIEW_CHANGED } from '../operations'
@@ -90,6 +104,18 @@ describe('Share @SC-2283', () => {
     await prisma.conversationMember.create({ data: { conversationId: w.conversation.id, personId: w.leo.id, role: 'MEMBER', addedById: w.sam.id } })
     await expect(shareConversationMessage({ conversationId: w.conversation.id, messageId: w.answerId, previewKey, clientMessageId: 'share-3' }, as(w.sam)))
       .rejects.toMatchObject({ statusCode: 409, message: PREVIEW_CHANGED })
+    expect(await prisma.conversationMessage.count({ where: { conversationId: w.conversation.id, role: 'PERSON' } })).toBe(0)
+  })
+
+  it('is refused when someone who cannot access Payments joins between its first look and its lock', async () => {
+    const w = await world()
+    const { previewKey } = await getSharePreview({ conversationId: w.conversation.id, messageId: w.answerId }, as(w.sam))
+    between.once = async () => {
+      await prisma.conversationMember.create({ data: { conversationId: w.conversation.id, personId: w.leo.id, role: 'MEMBER', addedById: w.sam.id } })
+    }
+    await expect(shareConversationMessage({ conversationId: w.conversation.id, messageId: w.answerId, previewKey, clientMessageId: 'share-5' }, as(w.sam)))
+      .rejects.toMatchObject({ statusCode: 409, message: PREVIEW_CHANGED })
+    expect(between.once).toBeNull()
     expect(await prisma.conversationMessage.count({ where: { conversationId: w.conversation.id, role: 'PERSON' } })).toBe(0)
   })
 

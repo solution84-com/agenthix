@@ -32,6 +32,14 @@ describe('a worker reaches its own channel and, of the main conversation, only w
     expect(workerWrites(inChannel, row())).toBe(false)
     expect(workerWrites(inMain, row())).toBe(true)
   })
+
+  it('never writes a Share snapshot, which it reaches: it has no source place', () => {
+    const snapshot = row({ sourcePlaces: [] })
+    expect(workerReaches(inMain, snapshot)).toBe(true)
+    expect(workerWrites(inMain, snapshot)).toBe(false)
+    expect(workerWrites(inChannel, snapshot)).toBe(false)
+    expect(agentMayCopy(inMain, snapshot)).toBe(true)
+  })
 })
 
 describe('copies stay in the source place (R3) @SC-2250', () => {

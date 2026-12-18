@@ -22,7 +22,7 @@ vi.mock('../siteArtefacts', async importOriginal => ({
 process.env.SECRETS_MASTER_KEY ??= Buffer.alloc(32, 4).toString('base64')
 
 import * as fakeRuntime from '../../test/fakes/siteRuntimeStore'
-import { artefactCopyOp, artefactListOp, artefactNewOp, artefactShowOp } from '../toolOps'
+import { artefactCopyOp, artefactDeleteOp, artefactListOp, artefactNewOp, artefactOpenOp, artefactShowOp } from '../toolOps'
 
 const SITE = 'site-1'
 
@@ -93,4 +93,26 @@ it("artefact_copy makes a folder named after the title in `to` and answers it (a
   const done = await artefactCopyOp(ctx, { runId: 'run-1', id, to: 'files/designs' })
   expect(site.place.mock.calls[0][1].into).toMatchObject({ kind: 'folder', to: 'files/designs', inFolderNamed: 'Storefront 2.0 Launch' })
   expect(done).toEqual({ id, to: 'files/designs', folder: 'files/designs/Storefront 2.0 Launch (2)', files: [{ path: 'index.html', as: 'index.html' }] })
+})
+
+it("reads a Share snapshot another member shared, but never republishes or deletes it @SC-2248", async () => {
+  const { ctx, conversation } = await worker()
+  const sharer = await createUserWithRole('MEMBER')
+  const id = '20261123T101500123Z-00000003'
+  await prisma.conversationArtefact.create({
+    data: {
+      id, conversationId: conversation.id, channelId: null, sourcePlaces: [], sharedFromArtefactId: '20261123T101500123Z-00000009',
+      title: 'Refunds', kind: 'page', entry: 'index.html', madeInPlace: 'project:payments', madeForUserId: sharer.id,
+      contentId: `${id}_00000001`, files: [], publishedAt: new Date(), firstShownAt: new Date(),
+    },
+  })
+  expect((await artefactListOp(ctx, { runId: 'run-1' })).artefacts.map(a => a.id)).toEqual([id])
+  expect(await artefactOpenOp(ctx, { runId: 'run-1', id })).toMatchObject({ id })
+
+  await expect(artefactShowOp(ctx, { runId: 'run-1', id })).rejects.toMatchObject({ code: 'forbidden' })
+  await expect(artefactDeleteOp(ctx, { runId: 'run-1', id })).rejects.toMatchObject({ code: 'forbidden' })
+  expect(site.collect).not.toHaveBeenCalled()
+  expect(await prisma.conversationArtefact.findUniqueOrThrow({ where: { id } })).toMatchObject({
+    sourcePlaces: [], contentId: `${id}_00000001`, deletedAt: null,
+  })
 })
