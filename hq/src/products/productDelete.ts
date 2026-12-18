@@ -7,6 +7,7 @@
  */
 import { HttpError, prisma } from 'wasp/server'
 import { projectsVisibleTo, type ProjectViewer } from './productViewer'
+import { holdProductTree } from './projectProducts'
 
 export type ProductUse = {
   name: string
@@ -55,9 +56,22 @@ export async function deleteProduct(productId: string, viewer: ProjectViewer, se
   if (inUse(use) && !force) {
     throw new HttpError(409, `${use.name} is in use: ${useWords(use)}. Retire it, or delete it with force to take it off everything. Nothing was changed.`)
   }
-  await prisma.$transaction(async (tx) => {
+  const cameIntoUse = () => new HttpError(409, `${use.name} came into use as it was being deleted. Nothing was changed.`)
+  const forced = await prisma.$transaction(async (tx) => {
+    // Its children move up to its parent: the tree is held first, as a move holds it (productService.ts).
+    await holdProductTree(tx)
+    // Held until it is deleted: a project or task naming it meanwhile waits, then finds it gone.
+    await tx.$queryRaw`SELECT id FROM "Product" WHERE id = ${productId} FOR UPDATE`
     const product = await tx.product.findUnique({ where: { id: productId }, select: { parentId: true } })
     if (!product) throw new HttpError(404, 'Product not found')
+    // Asked again under the hold: what named it since it was counted is not taken off without force.
+    const [tasks, projects, children] = await Promise.all([
+      tx.taskProduct.count({ where: { productId } }),
+      tx.projectProduct.count({ where: { productId } }),
+      tx.product.count({ where: { parentId: productId } }),
+    ])
+    const usedNow = tasks + projects + children > 0
+    if (usedNow && !force) throw cameIntoUse()
     const naming = await tx.projectProduct.findMany({ where: { productId }, select: { projectId: true } })
     await tx.taskProduct.deleteMany({ where: { productId } })
     await tx.projectProduct.deleteMany({ where: { productId } })
@@ -69,10 +83,11 @@ export async function deleteProduct(productId: string, viewer: ProjectViewer, se
     }
     await tx.project.updateMany({ where: { productId }, data: { productId: null } })
     await tx.product.delete({ where: { id: productId } })
+    return usedNow
   }).catch((err: unknown) => {
     // Named by something made while it was being deleted: nothing was changed.
-    if ((err as { code?: string } | null)?.code === 'P2003') throw new HttpError(409, `${use.name} came into use as it was being deleted. Nothing was changed.`)
+    if ((err as { code?: string } | null)?.code === 'P2003') throw cameIntoUse()
     throw err
   })
-  return { deleted: true, forced: inUse(use) }
+  return { deleted: true, forced }
 }

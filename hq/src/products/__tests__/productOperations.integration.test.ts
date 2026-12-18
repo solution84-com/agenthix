@@ -115,6 +115,22 @@ describe('Product CRUD @SC-102', () => {
     expect(updated).toMatchObject({ id: product.id, name: 'N', slug: 'renamed', description: null, vision: 'V', status: 'sunset', _count: { projects: 1 } })
   })
 
+  it('refuses a missing name or a status that is not one, on create and update, and changes nothing', async () => {
+    const admin = await createUserWithRole('ADMIN')
+    const product = await seedProduct({ name: 'Kept' })
+    const noName = { statusCode: 400, message: 'A product needs a name. Nothing was changed.' }
+    const badStatus = { statusCode: 400, message: "A product's status is active or sunset. Nothing was changed." }
+    for (const name of ['', '   ', 42, null]) {
+      await expect(createProduct({ name, slug: 'named' } as any, as(admin.id))).rejects.toMatchObject(noName)
+      await expect(updateProduct({ productId: product.id, name } as any, as(admin.id))).rejects.toMatchObject(noName)
+    }
+    for (const status of ['retired', '', 7]) {
+      await expect(createProduct({ name: 'New', status } as any, as(admin.id))).rejects.toMatchObject(badStatus)
+      await expect(updateProduct({ productId: product.id, status } as any, as(admin.id))).rejects.toMatchObject(badStatus)
+    }
+    expect(await prisma.product.findMany({ select: { name: true, status: true } })).toEqual([{ name: 'Kept', status: 'active' }])
+  })
+
   it('updateProduct ignores a replaced id and nested relation writes', async () => {
     const admin = await createUserWithRole('ADMIN')
     const product = await seedProduct()

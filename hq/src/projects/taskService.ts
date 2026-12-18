@@ -85,12 +85,13 @@ export async function createTask(params: {
 }) {
   const { priority, labels, origin, by, typeId, columnId, state, productIds: namedProducts, ...rest } = params
   const place = await resolveNewTaskPlace(params.projectId, { typeId, columnId, state })
-  const productIds = (await checkedTaskProducts(params.projectId, namedProducts)) ?? await defaultTaskProducts(params.projectId)
 
   const task = await prisma.$transaction(async (tx) => {
     // A new task goes last in the project's order (N2). The number takes the order lock, so of two made at once the
     // second waits, and neither a number nor a rank is taken twice.
     const number = await nextPlaceNumber(tx, params.projectId)
+    // Under the same lock as the project's products (holdProjectProducts), so none is taken off as this one names it.
+    const productIds = (await checkedTaskProducts(params.projectId, namedProducts, tx)) ?? await defaultTaskProducts(params.projectId, tx)
     const rank = await rankAtEnd(tx, params.projectId)
     if (params.milestoneId) await holdToJoin(tx, params.milestoneId, [params.projectId])
     const made = await tx.task.create({

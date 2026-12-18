@@ -7,9 +7,22 @@
 import { HttpError, prisma } from 'wasp/server'
 import type { Prisma } from '@prisma/client'
 import { TASK_PRODUCTS_MAX } from '@agenthix/core'
+import { lockProjectOrder } from '../projects/taskPlace'
 import { productForest, subtreeIds, underAny, type ProductNode, type ProductTreeNode } from './productTree'
 
 type Db = Pick<Prisma.TransactionClient, 'product' | 'projectProduct'>
+
+/**
+ * Holds the products a project works on, and what its tasks name, until the transaction ends: taking one off and a
+ * task naming it are then one after the other, never both checked against what the other is changing (rules 7, 8). It
+ * is the project's order lock, which making a task takes before anything else.
+ */
+export const holdProjectProducts = (tx: Prisma.TransactionClient, projectId: string): Promise<void> => lockProjectOrder(tx, projectId)
+
+/** Holds the product tree as it is until the transaction ends: two moves at once can't close a loop between them (rule 1). */
+export async function holdProductTree(tx: Prisma.TransactionClient): Promise<void> {
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('product-tree'), 0)`
+}
 
 export async function allProductNodes(db: Pick<Prisma.TransactionClient, 'product'> = prisma): Promise<ProductNode[]> {
   return db.product.findMany({ select: { id: true, name: true, parentId: true } })
@@ -108,6 +121,7 @@ export async function setProjectProducts(projectId: string, productIds: unknown)
   }
   const wanted = [...new Set(productIds as string[])]
   await prisma.$transaction(async (tx) => {
+    await holdProjectProducts(tx, projectId)
     const all = await allProductNodes(tx)
     const known = new Set(all.map(p => p.id))
     if (!wanted.every(id => known.has(id))) throw new HttpError(404, 'Product not found')
