@@ -22,6 +22,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { getSiteRoot } from '../../agentDiskPaths'
 import { prepareHarnessHome } from '../boundaryClaudeHome'
 import { prepareRunStaging } from '../runStaging'
+import { prepareRunScratch } from '../../../server/artefacts/runScratch'
 import { buildContainerRunCommand } from '../containerRunArgs'
 import { resolveAccessibleLocations, resolveBoundaryMount } from '../locationResolver'
 import { prepareOpenCodeConfigMounts } from '../openCodeConfigMounts'
@@ -61,6 +62,9 @@ async function start(key: StorageBoundaryKey, resolveVia?: 'site'): Promise<{ na
   await prepareHarnessHome(key)
   await prepareOpenCodeConfigMounts(key)
   await prepareRunStaging(key)
+  // As the site does before every start: a bind source Docker made itself would be root-owned on Linux, and this
+  // test's cleanup, run as another user, could not remove it.
+  await prepareRunScratch(key)
   const owner = { ownerType: key.ownerType, ownerId: key.ownerId }
   const mounts: AgentMounts = {
     boundary: resolveBoundaryMount(owner, getSiteRoot()),

@@ -19,6 +19,7 @@ import type { KnowledgeOwnerRef } from '@agenthix/core'
 import { getSiteRoot } from '../../../agents/agentDiskPaths'
 import { prepareHarnessHome } from '../../../agents/runtime/boundaryClaudeHome'
 import { prepareRunStaging } from '../../../agents/runtime/runStaging'
+import { prepareRunScratch } from '../../artefacts/runScratch'
 import { buildContainerRunCommand } from '../../../agents/runtime/containerRunArgs'
 import { resolveAccessibleLocations, resolveBoundaryMount } from '../../../agents/runtime/locationResolver'
 import { prepareOpenCodeConfigMounts } from '../../../agents/runtime/openCodeConfigMounts'
@@ -66,6 +67,9 @@ async function startRunContainer(key: StorageBoundaryKey): Promise<AgentMounts> 
   await prepareHarnessHome(key)
   await prepareOpenCodeConfigMounts(key)
   await prepareRunStaging(key)
+  // As the site does before every start: a bind source Docker made itself would be root-owned on Linux, and this
+  // test's cleanup, run as another user, could not remove it.
+  await prepareRunScratch(key)
   const mounts: AgentMounts = {
     boundary: resolveBoundaryMount(owner, getSiteRoot()),
     folders: resolveAccessibleLocations({ ...owner }, getSiteRoot(), []),
