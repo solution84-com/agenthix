@@ -115,6 +115,24 @@ describe('eight levels at most, the top task counted @SC-2473', () => {
     expect(await createTask({ projectId: w.grow.id, title: 'New', parentId: seventh } as never, me)).toMatchObject({ title: 'New' })
   })
 
+  it('a parent gone between its check and the making leaves no task made, nor its number taken', async () => {
+    const w = await two('ADMIN', null), me = as(w.person)
+    const parent = await w.task(w.grow, 'Parent'), before = await w.task(w.grow, 'Before')
+    // The parent is checked; it is deleted as the task is being made.
+    const begin = prisma.$transaction.bind(prisma)
+    const spy = vi.spyOn(prisma, '$transaction').mockImplementationOnce((async (...args: Parameters<typeof begin>) => {
+      await prisma.task.delete({ where: { id: parent.id } })
+      return begin(...args)
+    }) as never)
+    try {
+      expect(await refusal(createTask({ projectId: w.grow.id, title: 'New', parentId: parent.id } as never, me))).toEqual([404, PARENT_NOT_FOUND])
+    } finally {
+      spy.mockRestore()
+    }
+    expect(await prisma.task.count({ where: { title: 'New' } })).toBe(0)
+    expect((await createTask({ projectId: w.grow.id, title: 'Next' } as never, me) as { number: number }).number).toBe(before.number + 1)
+  })
+
   it('counts what is beneath what moves: three levels go under the fifth and not the sixth, and with others, none go', async () => {
     const w = await two('ADMIN', null), me = as(w.person)
     const levels = await chain(w, 6, 'Level'), group = await chain(w, 3, 'Group'), one = await w.task(w.grow, 'One')

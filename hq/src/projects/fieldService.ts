@@ -234,13 +234,25 @@ export async function taskFieldValues(taskId: string): Promise<TaskFieldValue[]>
 export const FIELD_NOT_IN_PROJECT = "That field is not one of this task's project's. Nothing was changed."
 export const OPTION_NOT_OF_FIELD = "That option is not one of this field's. Nothing was changed."
 
+async function refuseFieldOf(projectId: string, fieldId: string): Promise<void> {
+  const field = await prisma.customField.findUnique({ where: { id: fieldId }, select: { projectId: true, archivedAt: true } })
+  if (!field || field.projectId !== projectId) throw new HttpError(400, FIELD_NOT_IN_PROJECT)
+  if (field.archivedAt) throw new HttpError(400, ARCHIVED_FIELD)
+}
+
+/** Refuses, as `setTaskFieldValue` would, a value a task of this project could not be given: for a task still to be made. */
+export async function refuseFieldValue(projectId: string, fieldId: string, optionId: string | null): Promise<void> {
+  await refuseFieldOf(projectId, fieldId)
+  if (optionId === null) return
+  const option = await prisma.fieldOption.findUnique({ where: { id: optionId }, select: { fieldId: true } })
+  if (!option || option.fieldId !== fieldId) throw new HttpError(400, OPTION_NOT_OF_FIELD)
+}
+
 /** Sets a task's value in a field to one option, or clears it with null. It never touches the task's state. */
 export async function setTaskFieldValue(taskId: string, fieldId: string, optionId: string | null, actor: TaskActor = null): Promise<TaskFieldValue[]> {
   const task = await prisma.task.findUnique({ where: { id: taskId }, select: { projectId: true } })
   if (!task) throw new HttpError(404, 'Task not found')
-  const field = await prisma.customField.findUnique({ where: { id: fieldId }, select: { projectId: true, archivedAt: true } })
-  if (!field || field.projectId !== task.projectId) throw new HttpError(400, FIELD_NOT_IN_PROJECT)
-  if (field.archivedAt) throw new HttpError(400, ARCHIVED_FIELD)
+  await refuseFieldOf(task.projectId, fieldId)
   const changed = await writeFieldValue(prisma, taskId, fieldId, optionId)
   if (changed) {
     await recordTaskActivity({ taskId, kind: 'EDITED', actor, detail: { fields: [`field:${fieldId}`] } })

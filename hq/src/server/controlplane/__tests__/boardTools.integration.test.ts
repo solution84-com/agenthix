@@ -4,6 +4,7 @@
  * only; a person's chat reaches the projects its person is on, and changes nothing as its Viewer.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { BLOCKED_BY_MAX } from '@agenthix/core'
 import { prisma } from '../../../test/db'
 
 vi.mock('wasp/server', async () => {
@@ -24,6 +25,7 @@ import { createTaskType } from '../../../projects/taskTypeService'
 import { finishProjectSprint, startSprints } from '../../../projects/projectSprintService'
 import { createCustomField } from '../../../projects/fieldService'
 import { createProject, createTestTask } from '../../../test/factories'
+import { triggerSnapshotPush as pushed } from '../../../test/fakes/debouncedPush'
 import { seedWorld, chatCtx, runCtx, expectForbidden, setProjectRole, type World } from './controlPlaneFixtures'
 
 let w: World
@@ -60,6 +62,27 @@ describe('create_task @SC-111', () => {
     await expect(taskOps.createTaskOp(run(), { title: 't', projectId: w.project.id, parent: 'WEB-999' })).rejects.toMatchObject({ code: 'not_found' })
     await expect(taskOps.createTaskOp(run(), { title: 't', projectId: w.project.id, fieldValues: { 'no-field': 'no-option' } })).rejects.toBeTruthy()
     expect(await prisma.task.count()).toBe(before)
+  })
+})
+
+describe('create_task refused before it makes anything @SC-111', () => {
+  it('asks its dates, what it waits on, its sprint and its field values first: no task is made, even for a moment', async () => {
+    const waits: string[] = []
+    for (let n = 0; n <= BLOCKED_BY_MAX; n++) waits.push(await make(`Wait ${n}`))
+    const sprint = await startSprints(w.project.id, { startDate: new Date('2026-11-02'), days: 14 })
+    await finishProjectSprint(w.project.id, 'none')
+    const field = await createCustomField({ projectId: w.project.id, name: 'Stage', options: [{ name: 'Draft' }] })
+    const other = await createCustomField({ projectId: w.project.id, name: 'Size', options: [{ name: 'Small' }] })
+    // A task made and deleted again would have been on the boards in between: they are told of no change at all.
+    pushed.mockClear()
+    for (const [extra, code] of [
+      [{ planStart: '2027-03-02', planFinish: '2027-03-01' }, 'invalid'],
+      [{ sprintId: sprint.id }, 'conflict'],
+      [{ fieldValues: { [field.id]: other.options[0]!.id } }, 'invalid'],
+      [{ blockedBy: waits }, 'invalid'],
+    ] as const) await expect(taskOps.createTaskOp(run(), { title: 'Refused', projectId: w.project.id, ...extra })).rejects.toMatchObject({ code })
+    expect(await prisma.task.count({ where: { title: 'Refused' } })).toBe(0)
+    expect(pushed).not.toHaveBeenCalled()
   })
 })
 

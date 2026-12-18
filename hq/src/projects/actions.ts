@@ -24,7 +24,6 @@ import type { AddTaskCommentArgs, CreateTaskArgs, MoveTaskToColumnArgs, ProjectA
 import { taskCommentView, taskFieldsFor, taskNow } from './taskWire'
 import { checkedMilestone } from './planning/milestones'
 import { checkedParent } from './planning/parent'
-import { setTaskPlan } from './taskPlanService'
 import { checkedTaskModel } from '../models-settings/taskModelChoice'
 import { createTaskArgs, requireCommentContent, updateTaskArgs } from './taskArgs'
 import { taskRunner } from '../agents/TaskRunner'
@@ -225,10 +224,9 @@ export const createTask: CreateTask<CreateTaskArgs, TaskFields> = async (given, 
   const milestoneId = await checkedMilestone((given as { milestoneId?: string | null }).milestoneId, projectId => seesTasks(projectId, me))
   const made = await createTaskRecord({
     ...fields, modelChoice, milestoneId, ...(workspaceId ? { workspaceId } : {}), productIds: given.productIds ?? undefined,
-    origin: originByPerson(me), by: { userId: me, seesWork, inPerson: true },
+    origin: originByPerson(me), by: { userId: me, seesWork, inPerson: true }, parentId,
   })
   if (!parentId) return taskFieldsFor(made, seesWork, me)
-  await setTaskPlan(made.id, { parentId })
   return taskNow(made.id, me)
 }
 

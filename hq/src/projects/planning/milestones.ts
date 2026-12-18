@@ -70,11 +70,17 @@ async function heldNotReleased(tx: Prisma.TransactionClient, milestoneId: string
 
 const day = (d: Date | null) => d?.toISOString().slice(0, 10) ?? null
 
-export async function updateMilestone(params: { milestoneId: string } & Partial<MilestoneFields>, actor: TaskActor) {
+/** The fields a change names, checked: a caller that does something first (a reopen) checks them before it. */
+export function checkedMilestoneFields(params: Partial<MilestoneFields>): { name?: string; date?: Date | null; description?: string | null } {
   const data: { name?: string; date?: Date | null; description?: string | null } = {}
   if (params.name !== undefined) data.name = milestoneName(params.name)
   if (params.date !== undefined) data.date = milestoneDate(params.date)
   if (params.description !== undefined) data.description = milestoneDescription(params.description)
+  return data
+}
+
+export async function updateMilestone(params: { milestoneId: string } & Partial<MilestoneFields>, actor: TaskActor) {
+  const data = checkedMilestoneFields(params)
   const changed = await prisma.$transaction(async (tx) => {
     const before = await heldNotReleased(tx, params.milestoneId)
     const after = await tx.milestone.update({ where: { id: before.id }, data })

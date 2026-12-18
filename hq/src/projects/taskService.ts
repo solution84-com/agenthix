@@ -27,6 +27,7 @@ import { TASK_KIND_INCLUDE } from './taskWire'
 import { recordMilestoneMove } from './planning/milestoneActivity'
 import { holdToJoin, type CheckedMilestoneId } from './planning/milestones'
 import { atOnce } from './planning/atOnce'
+import { lockParents, PARENT_NOT_FOUND, placeUnder, sayPlaced, type CheckedParentId, type Placed } from './planning/parent'
 import { checkedTaskProducts, defaultTaskProducts, writeTaskProducts } from '../products/projectProducts'
 
 export { archiveTask, unarchiveTask } from './taskArchive'
@@ -82,11 +83,16 @@ export async function createTask(params: {
   milestoneId?: CheckedMilestoneId | null
   /** The products it is for, unchecked: each its project names or one under it. Omitted: the project's one product, when it names exactly one. */
   productIds?: unknown
+  /** The task it is made under, already checked; asked again as it is made, so a refusal leaves no task behind. */
+  parentId?: CheckedParentId | null
 }) {
-  const { priority, labels, origin, by, typeId, columnId, state, productIds: namedProducts, ...rest } = params
+  const { priority, labels, origin, by, typeId, columnId, state, productIds: namedProducts, parentId, ...rest } = params
   const place = await resolveNewTaskPlace(params.projectId, { typeId, columnId, state })
 
-  const task = await prisma.$transaction(async (tx) => {
+  let placed: Placed[] = []
+  const make = () => prisma.$transaction(async (tx) => {
+    // The parents' lock comes before every other (atOnce.ts).
+    if (parentId) await lockParents(tx)
     // A new task goes last in the project's order (N2). The number takes the order lock, so of two made at once the
     // second waits, and neither a number nor a rank is taken twice.
     const number = await nextPlaceNumber(tx, params.projectId)
@@ -110,11 +116,16 @@ export async function createTask(params: {
     })
     await recordMilestoneMove(tx, made.id, null, made.milestoneId, actorOf(origin.queuer))
     await writeTaskProducts(tx, made.id, productIds)
+    if (parentId) placed = await placeUnder(tx, [made.id], parentId)
     return made
   })
+  // Made under a parent, it is a change of a plan like any other, asked again when Postgres ends it in a deadlock.
+  const task = parentId ? await atOnce(make, PARENT_NOT_FOUND) : await make()
   await recordTaskActivity({ taskId: task.id, kind: 'CREATED', actor: actorOf(origin.queuer) })
   await notifyBoardsOfTasks([task.id])
   await notifyMilestones(task.milestoneId)
+  // The parent's boards: its count of subtasks changed. The task's own line is its CREATED.
+  await sayPlaced(placed, undefined, { said: true })
 
   // No column starts work (adr-0175): a new task waits until someone starts it.
   triggerSnapshotPush()

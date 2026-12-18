@@ -89,8 +89,8 @@ async function levelsOf(taskIds: readonly string[], tx: Tx): Promise<number> {
   return row?.levels ?? 0
 }
 
-/** Holds every parent in hq as it is until the transaction ends. */
-async function lockParents(tx: Tx): Promise<void> {
+/** Holds every parent in hq as it is until the transaction ends. Taken before any other lock a transaction takes. */
+export async function lockParents(tx: Tx): Promise<void> {
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('task-parent'), 0)`
 }
 
