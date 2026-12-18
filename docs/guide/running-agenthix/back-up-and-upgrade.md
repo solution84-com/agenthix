@@ -24,6 +24,10 @@ something you use. Each such change is marked **Breaking**, with what to do befo
 upgrade HQ, every site and every machine's host service in one go: until they match, the part that is behind is refused, and says
 that it needs upgrading.
 
+Where it says a version is installed fresh, not upgraded to, as 0.2 is from 0.1, an upgrade into it is refused before
+anything changes, and says what to do instead: copy out the files worth keeping, install that version fresh, and copy
+them back in by hand.
+
 ## Plan maintenance
 
 Select **Plan maintenance** on the **Maintenance** page, or **Plan maintenance…** on HQ's page or a site's page. It

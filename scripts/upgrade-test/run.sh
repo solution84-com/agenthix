@@ -30,7 +30,10 @@
 #                              setting HOST_DEV_HQ_WAIT_SECONDS, which a published host service ignores)
 # It installs whole installations, so it is skipped, with one line saying why and exit 0, when either app's migrations
 # were squashed after the version installed first (scripts/regression/squashed.mjs): an installation from before a
-# squash is reinstalled, not upgraded. From the first release after a squash it runs as before.
+# squash is reinstalled, not upgraded. From the first release after a squash it runs as before. It is skipped the same
+# way when the version installed first is before a line the host service installs fresh, not upgrades to
+# (INSTALL_FRESH_LINES in host/src/upgrades/installFresh.ts, read by scripts/regression/installFresh.mjs): the host
+# service refuses that upgrade, so there is nothing to prove until the newest release is on or past the line.
 # It takes about 5 minutes once the images are built, the forced failure's health check waiting that long for an
 # hq-server that never answers (an installation's waits 10 minutes).
 set -euo pipefail
@@ -100,13 +103,15 @@ if [ -z "$FROM_VERSION" ] && [ -z "${UPGRADE_TEST_FROM_TAG:-}${UPGRADE_TEST_FROM
   FROM_VERSION="${FROM_VERSION#v}"
   [ -n "$FROM_VERSION" ] || fail 'no release tag (v*) is in this history, so there is no version to upgrade from: fetch the tags (git fetch --tags), or set UPGRADE_TEST_FROM.'
 fi
-# A squash after the version installed first: nothing to prove. Only a release tag can be compared; images given by
-# tag or refs are not, and run as before.
+# A squash after the version installed first, or a line installed fresh between it and this tree: nothing to prove. Only a
+# release tag can be compared; images given by tag or refs are not, and run as before.
 if [ -n "$FROM_VERSION" ]; then
   for app in hq site; do
     squashed="$(node "$ROOT/scripts/regression/squashed.mjs" "v$FROM_VERSION" "$app" 2>/dev/null || true)"
     if [ -n "$squashed" ]; then echo "$squashed"; exit 0; fi
   done
+  fresh="$(node "$ROOT/scripts/regression/installFresh.mjs" "v$FROM_VERSION" 2>/dev/null || true)"
+  if [ -n "$fresh" ]; then echo "$fresh"; exit 0; fi
 fi
 HQ_WAIT="${UPGRADE_TEST_HQ_WAIT_SECONDS:-90}"
 [[ "$HQ_WAIT" =~ ^[1-9][0-9]*$ ]] || fail "UPGRADE_TEST_HQ_WAIT_SECONDS is a whole number of seconds, not \"$HQ_WAIT\"."

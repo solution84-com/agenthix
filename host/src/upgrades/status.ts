@@ -7,6 +7,7 @@ import { listScheduled } from '../scheduled/scheduler'
 import { isPublishedVersion } from '../images/published'
 import { upgradeTarget } from './automatic'
 import { hostServiceBehind } from './rules'
+import { freshLineCrossed } from './installFresh'
 import { launcherOn } from './hostService'
 import { readSwitch } from '../launcher/journal'
 import { readUpgrades, windowText } from './settings'
@@ -85,7 +86,8 @@ export function upgradesStatus(ctx: Context): UpgradesStatus {
   const versions = s.lastCheck?.versions ?? []
   // A fix comes first: it is what applies by itself, while a new version waits to be asked for.
   const newer = published(current)
-    ? newest(versions.filter(v => isFixOf(v, current) && (!published(host) || !hostServiceBehind(ctx, v)))) ?? newest(versions)
+    ? newest(versions.filter(v => isFixOf(v, current) && (!published(host) || !hostServiceBehind(ctx, v))))
+      ?? newest(versions.filter(v => !freshLineCrossed(current, v)))
     : null
   if (target && published(current) && published(newer) && compare(newer, current) > 0) {
     const scheduled = listScheduled(ctx).find(c => c.kind === 'upgrade' && c.target === target)
