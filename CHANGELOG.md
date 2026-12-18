@@ -7,6 +7,8 @@ Agenthix, not for its developers. The rule for when an entry is written is in
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-18
+
 ### Added
 
 - **Planning across projects.** A task can go under any other task, in any project, up to eight levels, and its page says how far everything
