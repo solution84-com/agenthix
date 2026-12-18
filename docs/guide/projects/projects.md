@@ -55,7 +55,7 @@ The person who creates it is its first administrator and only member.
 
 If you stop being an admin of the space while the dialog is open, it stays open with what you typed. The **Space** field names the space and says why, such as "Only Finance's admins create its projects. Ask Sam or Priya.", and **Create project** makes nothing: it says "No project was made in Finance" with the reason. Choose another space you administer, or Your space, or ask one of its admins.
 
-![The New project dialog, with a name, a key and a description](https://github.com/solution84-com/agenthix/releases/download/v0.2.0-rc.1/new-project.png)
+![The New project dialog, with a name, a key and a description](https://github.com/solution84-com/agenthix/releases/download/v0.2.0/new-project.png)
 
 ## Inside a project
 
@@ -63,7 +63,7 @@ Selecting a card opens the project on its **Overview**: see [The Overview](#the-
 
 To switch project, select the project's name **▾**, at the top of its panel or in the path above the page. The list opens to the right of the panel. Its first row is the project's space, which opens that space; then come **Find a project**, a search across every project you can see, **Pinned** (the projects you pinned) and **Recent** (the last three you opened, kept by HQ, so the same on every device), or **Your projects** before you have either. The project you are on is the highlighted row. Choosing a project opens it on the same section. Select anywhere outside, or press **Esc**, to close it with nothing changed.
 
-![A project's sections in its panel beside the rail, opened on Overview](https://github.com/solution84-com/agenthix/releases/download/v0.2.0-rc.1/project-sections.png)
+![A project's sections in its panel beside the rail, opened on Overview](https://github.com/solution84-com/agenthix/releases/download/v0.2.0/project-sections.png)
 
 | Section | What it holds |
 |---|---|
@@ -111,7 +111,7 @@ organisation has no part in.
 1. Select **New project**, and under **Space** choose **Your space**.
 2. Give it a **Name** and, if you like, a **Description**. Select **Create project**.
 
-![The New project dialog with Just you chosen, a name and a description](https://github.com/solution84-com/agenthix/releases/download/v0.2.0-rc.1/personal-project.png)
+![The New project dialog with Just you chosen, a name and a description](https://github.com/solution84-com/agenthix/releases/download/v0.2.0/personal-project.png)
 
 You can make as many as you like. They are in **Your space**. **Personal** is the first, made with your account (it was called **My tasks**) and kept for as long as you are in
 the organisation; the others are yours to delete from their **Settings**. Nobody can be added to a personal project, and
@@ -179,7 +179,7 @@ can add anyone you want to keep. A personal project has no choice: only you see 
 
 ## Add people, agents and teams
 
-![A project's Members, with its teams, people and agents](https://github.com/solution84-com/agenthix/releases/download/v0.2.0-rc.1/project-members.png)
+![A project's Members, with its teams, people and agents](https://github.com/solution84-com/agenthix/releases/download/v0.2.0/project-members.png)
 
 Open **Members**. It shows the project's teams, its people with their roles, and its agents. When others can see its tasks without being added, the last row says who, such as **Everyone in the organisation · Viewer**. Project administrators, and organisation administrators, select **Add members** and choose a tab:
 

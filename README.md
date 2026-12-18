@@ -7,7 +7,7 @@ Agenthix is at an early stage. **Until 1.0, a new release may change or remove t
 says so before you install it, with what to do.
 
 <p align="center">
-  <a href="https://github.com/solution84-com/agenthix/releases/download/v0.2.0-rc.1/home.png"><img src="https://github.com/solution84-com/agenthix/releases/download/v0.2.0-rc.1/home.png" alt="Agenthix home: the greeting, what needs you, what is running and what to say first" width="720"></a>
+  <a href="https://github.com/solution84-com/agenthix/releases/download/v0.2.0/home.png"><img src="https://github.com/solution84-com/agenthix/releases/download/v0.2.0/home.png" alt="Agenthix home: the greeting, what needs you, what is running and what to say first" width="720"></a>
 </p>
 
 ## What you can do
@@ -18,7 +18,7 @@ Each picture opens at full size, and each title opens its page in the [user guid
 <tr>
 <td width="50%" valign="top">
 
-<a href="https://github.com/solution84-com/agenthix/releases/download/v0.2.0-rc.1/home.png"><img src="https://github.com/solution84-com/agenthix/releases/download/v0.2.0-rc.1/home.png" alt="Home, with a conversation box and the work in progress" width="380"></a>
+<a href="https://github.com/solution84-com/agenthix/releases/download/v0.2.0/home.png"><img src="https://github.com/solution84-com/agenthix/releases/download/v0.2.0/home.png" alt="Home, with a conversation box and the work in progress" width="380"></a>
 
 **[Start from a conversation](docs/guide/getting-started/first-conversation.md)**<br>Ask an agent for something in plain words, and watch it work.
 
@@ -41,7 +41,7 @@ Each picture opens at full size, and each title opens its page in the [user guid
 </td>
 <td width="50%" valign="top">
 
-<a href="https://github.com/solution84-com/agenthix/releases/download/v0.2.0-rc.1/knowledge-page.png"><img src="https://github.com/solution84-com/agenthix/releases/download/v0.2.0-rc.1/knowledge-page.png" alt="A Knowledge page in a project" width="380"></a>
+<a href="https://github.com/solution84-com/agenthix/releases/download/v0.2.0/knowledge-page.png"><img src="https://github.com/solution84-com/agenthix/releases/download/v0.2.0/knowledge-page.png" alt="A Knowledge page in a project" width="380"></a>
 
 **[Keep what you know in Knowledge](docs/guide/projects/knowledge.md)**<br>Write pages in sections that people and agents can read.
 
@@ -57,7 +57,7 @@ Each picture opens at full size, and each title opens its page in the [user guid
 </td>
 <td width="50%" valign="top">
 
-<a href="https://github.com/solution84-com/agenthix/releases/download/v0.2.0-rc.1/chat-conversation.png"><img src="https://github.com/solution84-com/agenthix/releases/download/v0.2.0-rc.1/chat-conversation.png" alt="A conversation with Kernel, open beside the Chat page" width="380"></a>
+<a href="https://github.com/solution84-com/agenthix/releases/download/v0.2.0/chat-conversation.png"><img src="https://github.com/solution84-com/agenthix/releases/download/v0.2.0/chat-conversation.png" alt="A conversation with Kernel, open beside the Chat page" width="380"></a>
 
 **[Talk to your agents](docs/guide/your-tools/phone-and-voice.md)**<br>Speak to an agent in any conversation, and hear it answer.
 
