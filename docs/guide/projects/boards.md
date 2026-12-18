@@ -22,7 +22,7 @@ The built-in boards are:
 
 ## A board
 
-![A board's tasks, grouped under its columns](https://github.com/solution84-com/agenthix/releases/download/v0.1.0/project-board.png)
+![A board's tasks, grouped under its columns](https://github.com/solution84-com/agenthix/releases/download/v0.2.0-rc.1/project-board.png)
 
 Open a board to see its cards in columns, with a count at the top of each. A card is calm: the task's key,
 its title, a ring with how many of its subtasks are done when it has any, and, when it has an agent, the agent's picture at the left of the foot with its ring (see [Tasks](tasks.md#the-tasks-list))
