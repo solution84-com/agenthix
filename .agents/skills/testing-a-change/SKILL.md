@@ -22,17 +22,22 @@ work running beside it, and CI's machines run the long suites side by side.
 | **While working, and before each push** | The dev machine | The tests of the files you touched, the typecheck of each module you touched, and the e2e specs of a screen you changed. Heavy commands go through `heavy --light`. Nothing else |
 | **Each pull request** | CI (*Checks*) | Everything the change reaches (below), the browser and cross-app suites included, split over machines, with the flags as shipped, and run again as the Preview pass (every flag at preview switched on) while some flag is at preview; the images with their start, install and upgrade tests when how an image is built changes. *All checks passed* is the merge gate |
 | **Each merge to `main`** | CI | Nothing again when the pull request proved the same tree, except the images rebuilt to save their cache when the merge reached them. A push whose tree no pull request proved runs what it reaches |
-| **A release** | CI and the `releasing` skill | `main` passing, the QA audit, the upgrade test and the model checks |
+| **A release** | CI and the `releasing` skill | `main` passing, the QA audit, the upgrade test and the model checks; the *Release* workflow also captures the guide's screenshots and runs host's and the site's container suites |
 
 **Push often.** A pull request's checks are the regression: push once the files' own tests and the typecheck pass, and
 fix what CI finds on the branch. A draft runs no checks; mark it ready for review to start them. There is no nightly
 run.
 
-**Not yet in CI** — run these on the dev machine when a change reaches them:
+**In CI only at a release** — *Release* runs these, and a pull request's checks don't, so run them on the dev machine
+when a change reaches them:
 
 - the user guide's screenshot capture (`scripts/guide/capture.mjs`) and its comparison with the released screenshots
   (`npm run guide:compare` in hq), when a screen a recipe shows changed;
-- host's and the site's container suites, when what they test changed.
+- host's and the site's container suites (`npm run test:container` in each), when what they test changed. Release runs
+  them on Linux against the candidate's images, and fails on a test they skip as well as one that fails; a suite run by
+  hand skips, silently, each test whose image is missing, so name the images you built (`AGENT_IMAGE`,
+  `AGENT_TEST_IMAGE`, `EXECUTOR_TEST_IMAGE`, `HOST_IMAGE`, `CONSOLE_IMAGE`) and read the skipped count. Docker Desktop
+  on a Mac fails some of the site's tests that pass on Linux.
 
 **What a change reaches.** `node scripts/affected.mjs <base>` names the modules, suites and image checks, a module's
 dependents too; any path it has not seen selects everything. *Checks* runs from it:

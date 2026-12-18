@@ -119,7 +119,8 @@ committed before the release. The rehearsal itself changes no file.
 **Release** (`.github/workflows/release.yml`) is how a release is made: one run, started by hand with the version on
 its release branch. It checks the commit and the version, captures the guide's screenshots and pins
 them to the tag (committing and pushing the edit when there is one), runs the release build for that commit as a
-workflow it calls, then creates the tag and starts *Publish release* at it. A dry run on any branch does all of it but
+workflow it calls, runs host's and the site's container suites against the candidate's images
+(`.github/workflows/container-tests.yml`, failing on a test skipped as on one failed), then creates the tag and starts *Publish release* at it. A dry run on any branch does all of it but
 push, tag and publish. The steps are the [`releasing`](../../.agents/skills/releasing/SKILL.md) skill's.
 
 **The tag** runs *Publish release*, `.github/workflows/publish-images.yml`, which builds nothing and only publishes, in

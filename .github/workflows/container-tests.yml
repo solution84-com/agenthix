@@ -1,0 +1,116 @@
+name: Container suites
+
+# Part of the release bar, called by Release (release.yml) once the release build has proved the candidate: the host
+# service's and the site's container suites (`npm run test:container` in host/ and in site/), each on a fresh Linux
+# runner, against the candidate's own amd64 images, pulled by digest and given to the suites by local names. They build
+# nothing, and run nowhere else in CI: a pull request's checks leave them out, for their time and their need of Docker.
+#
+# A suite skips a test, silently, when an image it needs is missing; here every image is given, and a skip is a failure
+# (scripts/release/container-skips.mjs), except the host suite's HOST_E2E blocks, which are skipped by design.
+# The runner's user must be the images' appuser (uid 1001): a fixture folder the test makes is one the container's
+# user writes, as on an installation's machine; run as root, about a third of the site suite fails for that alone.
+on:
+  workflow_call:
+    inputs:
+      commit:
+        description: 'The commit under test'
+        required: true
+        type: string
+      registry:
+        description: 'The registry the images are named under'
+        required: true
+        type: string
+      names:
+        description: 'Each image''s name under the registry, by part, as JSON'
+        required: true
+        type: string
+      digests:
+        description: 'Each part''s amd64 image digest, by part, as JSON'
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  suite:
+    name: "The ${{ matrix.suite }} container suite"
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    strategy:
+      # Each suite is reported, so one failing does not hide the other.
+      fail-fast: false
+      matrix:
+        suite: [host, site]
+    permissions:
+      contents: read
+      packages: read
+    env:
+      SUITE: ${{ matrix.suite }}
+      # The images the suites look for, by the names the pull below gives them.
+      AGENT_IMAGE: imgtest/agent:dev
+      AGENT_TEST_IMAGE: imgtest/agent:dev
+      EXECUTOR_TEST_IMAGE: imgtest/executor:dev
+      HOST_IMAGE: imgtest/host:dev
+      CONSOLE_IMAGE: imgtest/console:dev
+      # The site suite's containers under a namespace of their own, not an installation's agenthix-* names.
+      HOST_NAMESPACE: release-tests
+      AGENT_GIT_TEST_CONTAINER: release-tests-harness-git
+      AGENT_ADR0173_TEST_CONTAINER: release-tests-adr0173
+      AGENT_PINNED_TEST_CONTAINER: release-tests-pinned-memory
+      AGENT_SCRATCH_TEST_CONTAINER: release-tests-scratch
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.commit }}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - name: The runner's user is the images' appuser
+        run: |
+          uid="$(id -u)"
+          test "$uid" = 1001 || { echo "::error::The suites run as uid $uid; they need uid 1001, the images' appuser, so the folders they make are the container's to write."; exit 1; }
+      - name: Install
+        run: |
+          (cd core && npm ci --no-audit --no-fund && npm run build)
+          (cd "$SUITE" && npm ci --no-audit --no-fund)
+          # The OpenCode plugin is its own package inside site, and the site's suite runs its container tests too.
+          if [ "$SUITE" = site ]; then (cd site/opencode-plugin && npm ci --no-audit --no-fund); fi
+      - name: The lockfiles are as committed
+        run: scripts/deps/held.sh
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      # By local names: a host service started from a published name takes itself for a published version.
+      - name: Pull the candidate's images
+        env:
+          REGISTRY: ${{ inputs.registry }}
+          NAMES: ${{ inputs.names }}
+          DIGESTS: ${{ inputs.digests }}
+        run: |
+          case "$SUITE" in host) parts='host console' ;; site) parts='agent executor' ;; esac
+          for part in $parts; do
+            digest="$(jq -r --arg p "$part" '.[$p] // empty' <<<"$DIGESTS")"
+            test -n "$digest" || { echo "::error::The candidate has no $part image."; exit 1; }
+            image="$REGISTRY/$(jq -r --arg p "$part" '.[$p]' <<<"$NAMES")@$digest"
+            docker pull --quiet "$image"
+            docker tag "$image" "imgtest/$part:dev"
+          done
+          docker image ls 'imgtest/*'
+
+      - name: Run the suite
+        working-directory: ${{ matrix.suite }}
+        run: npm run test:container -- --reporter=default --reporter=json --outputFile="$RUNNER_TEMP/$SUITE.json"
+      - name: No test skipped that should have run
+        if: ${{ !cancelled() }}
+        run: node scripts/release/container-skips.mjs "$RUNNER_TEMP/$SUITE.json"
+      - name: Keep the report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: container-suite-${{ matrix.suite }}
+          path: ${{ runner.temp }}/${{ matrix.suite }}.json
+          if-no-files-found: ignore
+          retention-days: 14

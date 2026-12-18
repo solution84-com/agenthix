@@ -27,7 +27,10 @@ name: Release
 #    same commit goes on.
 # 4. The release build, for that commit (release-build.yml): every image built or reused, started and attested, the
 #    install test and core packed; told the screenshots are captured, it doesn't capture them again.
-# 5. A real run, once Checks passed for that commit too, creates the tag v<version> on it and starts Publish release
+# 5. The host service's and the site's container suites, on Linux, against the candidate's own images
+#    (container-tests.yml); a test they skip that should have run fails them, as a failed one does. Pull requests'
+#    checks leave these suites out, so this is where they gate a release.
+# 6. A real run, once Checks passed for that commit too, creates the tag v<version> on it and starts Publish release
 #    (publish-images.yml) at the tag, then follows it to the end: a tag pushed with a workflow's own token starts no
 #    workflow, and a publish called from here would be signed as Release's branch, not the tag a host service checks.
 #
@@ -265,9 +268,23 @@ jobs:
       commit: ${{ needs.pin.outputs.commit }}
       screenshots-captured: true
 
+  containers:
+    name: "5. The container suites"
+    needs: [pin, build]
+    uses: ./.github/workflows/container-tests.yml
+    # Pulls the candidate's images from the registry.
+    permissions:
+      contents: read
+      packages: read
+    with:
+      commit: ${{ needs.pin.outputs.commit }}
+      registry: ${{ needs.build.outputs.registry }}
+      names: ${{ needs.build.outputs.names }}
+      digests: ${{ needs.build.outputs.digests }}
+
   tag:
-    name: "5. Tag the commit"
-    needs: [preflight, pin, build]
+    name: "6. Tag the commit"
+    needs: [preflight, pin, build, containers]
     if: ${{ !inputs.dry_run }}
     runs-on: ubuntu-latest
     timeout-minutes: 100
@@ -296,7 +313,7 @@ jobs:
           echo "Tagged $COMMIT as $TAG." | tee -a "$GITHUB_STEP_SUMMARY"
 
   publish:
-    name: "6. Publish"
+    name: "7. Publish"
     needs: [preflight, tag]
     runs-on: ubuntu-latest
     timeout-minutes: 240
@@ -320,7 +337,8 @@ jobs:
 
   cleanup:
     name: Delete the dry run's commit ref
-    needs: [pin, build]
+    # After every job that checks the pin commit out by its ID.
+    needs: [pin, build, containers]
     if: ${{ always() && needs.pin.outputs.dry_ref != '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -335,7 +353,7 @@ jobs:
 
   summary:
     name: Where the release stopped
-    needs: [updates, preflight, capture, pin, build, tag, publish]
+    needs: [updates, preflight, capture, pin, build, containers, tag, publish]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -351,8 +369,9 @@ jobs:
             2. Capture the guide's screenshots=${{ needs.capture.result }};
             3. Pin the screenshots to the tag=${{ needs.pin.result }};
             4. Release build=${{ needs.build.result }};
-            5. Tag the commit=${{ needs.tag.result }};
-            6. Publish=${{ needs.publish.result }}
+            5. The container suites=${{ needs.containers.result }};
+            6. Tag the commit=${{ needs.tag.result }};
+            7. Publish=${{ needs.publish.result }}
         run: |
           stopped=""
           {
@@ -364,7 +383,7 @@ jobs:
             for entry in "${stages[@]}"; do
               entry="${entry#"${entry%%[![:space:]]*}"}"
               stage="${entry%=*}" result="${entry##*=}"
-              if [ "$DRY_RUN" = true ] && [ "$result" = skipped ] && [[ "$stage" == 5.* || "$stage" == 6.* ]]; then result='not in a dry run'; fi
+              if [ "$DRY_RUN" = true ] && [ "$result" = skipped ] && [[ "$stage" == 6.* || "$stage" == 7.* ]]; then result='not in a dry run'; fi
               if [ -z "$stopped" ] && [ "$result" != success ] && [ "$result" != 'not in a dry run' ]; then stopped="$stage ($result)"; fi
               echo "| $stage | $result |"
             done
