@@ -13,7 +13,7 @@ import { liftLinks, waitedForElsewhere, withCards } from './flow'
 import { blockedCards, readLinks, type Links } from './links'
 import { milestoneAddress } from './milestoneAddress'
 import { dayOf, planCards, readCards, type CardRead, type Reader } from './planCards'
-import { readLanes, type OperationalLane } from './operationalLane'
+import { readLanes, type OperationalLane, type OperationalTask } from './operationalLane'
 import { milestonesDueFor, readPlanIn, readPlanOf, readPlanOfNone } from './planRead'
 import { beneath, dueKeyOf, milestoneOf, milestoneTotal, type MilestoneTotal, type Plan, type PlanTask, type Sees } from './progress'
 import { choosesCards, optionsOf, parseRoadmapFilter, productsChosen, shows, type RoadmapFilter } from './roadmapFilter'
@@ -176,12 +176,18 @@ export async function readRoadmap(look: Look, groupBy: GroupBy = 'date'): Promis
         shownOf, (s, shown) => wireOf(s, reader, shown)), ...laneGroup(lanes.get(''))]
       : groupsOf(look, groupBy, sections, none.beside.map(({ projectId, ...beside }, n) => ({ projectId, shown: { ...shownOf(none.parts[n]!), ...beside } })), lanes),
     released,
-    ...(look.dates ? { covers: spanOf([read.covers, none.covers]) } : {}),
+    ...(look.dates ? { covers: spanOf([read.covers, none.covers, ...[...lanes.values()].flatMap(l => l.rows.map(daysOfRow))]) } : {}),
     options: {
       ...optionsOf([...read.cards.values(), ...none.cards.values()], look.works, look.productOrder),
       from: from === null ? null : [only!, ...from.map(m => m.projectId).filter(id => id !== only)].flatMap(id => reader.projects.get(id) ?? []),
     },
   }
+}
+
+/** The first and the last day of a lane's row, its own and those beneath it. */
+function daysOfRow({ due, dates }: OperationalTask): Days | null {
+  const day = (on: string | null | undefined) => (on ? { from: on, to: on } : null)
+  return spanOf([day(dates?.start), day(due), dates?.beneath ?? null])
 }
 
 const laneGroup = (operational: OperationalLane | undefined): RoadmapGroup[] => (operational ? [{ kind: 'operational', sections: [], none: null, operational }] : [])

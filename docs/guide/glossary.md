@@ -264,7 +264,7 @@ Also said: alerts, inbox, bell, what needs me.
 
 ## Operational
 
-Work that has to be done whatever the plan says, such as a patch, a certificate or a backup, so it counts toward no milestone. Where: a task's **Milestone**, and **Operational** on the **Roadmap**, which opens a page of all of it, open and done. See [Plan across projects](projects/plan-across-projects.md#operational-work).
+Work that has to be done whatever the plan says, such as a patch, a certificate or a backup, so it counts toward no milestone. Where: a task's **Milestone**, and **Operational** on the **Roadmap**, which opens a page of every piece of it, open and done. See [Plan across projects](projects/plan-across-projects.md#operational-work).
 Also said: maintenance, upkeep, unplanned work, business as usual.
 
 ## Organisation

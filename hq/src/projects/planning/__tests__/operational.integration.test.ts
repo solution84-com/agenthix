@@ -91,6 +91,17 @@ describe('what a task is due for @SC-2603', () => {
     for (const t of [shop, oven]) expect((await refusal(set(t, { operational: true })))?.[0]).toBe(409)
   })
 
+  it('stays on a released milestone where the parent it has already is named too, and leaves with one it is taken from', async () => {
+    const day = await w.milestone(w.bakery.id, 'Opening day'), shop = await w.epic(w.bakery.id, 'Shop', { milestoneId: day.id })
+    const released = await w.milestone(w.bakery.id, 'First oven', { releasedAt: new Date() })
+    const old = await w.epic(w.bakery.id, 'Old shop', { milestoneId: released.id }), oven = await w.task(w.bakery.id, 'Oven', { parentId: old.id })
+    expect((await refusal(set(oven, { operational: true, parentId: old.id })))?.[0]).toBe(409)
+    expect((await refusal(set(oven, { milestoneId: day.id, parentId: old.id })))?.[0]).toBe(409)
+    expect(await row(oven.id)).toEqual({ milestoneId: null, operationalSince: null })
+    const gas = await w.task(w.bakery.id, 'Gas', { parentId: shop.id })
+    expect(await set(gas, { operational: true, parentId: shop.id })).toMatchObject({ operational: 'own' })
+  })
+
   it('is said in the activity of the task, and of the milestone it left', async () => {
     const day = await w.milestone(w.bakery.id, 'Opening day'), t = await w.task(w.bakery.id, 'Patch', { milestoneId: day.id })
     await set(t, { operational: true })
@@ -112,7 +123,7 @@ describe('what operational work is left out of @SC-2604', () => {
     const upkeep = await w.epic(w.bakery.id, 'Upkeep', { operationalSince: ago(1) })
     await w.epic(w.bakery.id, 'Alarms', { parentId: upkeep.id })
     for (const look of [{}, { flow: true }, { dates: true }]) {
-      for (const args of [{}, { groupBy: 'date' as const }, { projectId: w.bakery.id }]) {
+      for (const args of [{}, { groupBy: 'date' as const }, { groupBy: 'product' as const }, { projectId: w.bakery.id }]) {
         const groups = await roadmap({ ...look, ...args })
         expect(groups.flatMap(g => g.sections)).toMatchObject([{ total: { total: 2 }, cards: [{ title: 'Shop', progress: { total: 2 } }] }])
         expect(groups.flatMap(g => g.none ?? [])).toMatchObject([{ cards: [], total: { total: 1 }, ungrouped: { total: 1 } }])
@@ -177,6 +188,17 @@ describe('the lane @SC-2605', () => {
     expect((await lanes({ groupBy: 'date', from: ['VAN'] })).map(l => titles(l.rows))).toEqual([['Service the van']])
     expect((await lanes({ groupBy: 'date', priorities: ['HIGH'] })).map(l => l.open)).toEqual([2])
     expect(await lanes({ operational: false })).toEqual([])
+  })
+
+  it('has its rows’ days in what Timeline covers, its own and those beneath, and not where it is left out', async () => {
+    const day = (iso: string) => new Date(`${iso}T00:00:00Z`)
+    await operational('Certificate', 3, { planFinish: day('2026-03-04') })
+    const patch = await operational('Patch', 2, { planStart: day('2026-04-01') })
+    await w.task(w.bakery.id, 'Bug', { parentId: patch.id, planFinish: day('2026-06-09') })
+    const covers = async (args: RoadmapArgs & { groupBy?: GroupBy }) => (await getRoadmap({ dates: true, ...args }, as(w.owner))).covers
+    for (const groupBy of ['project', 'date', 'product'] as const) expect(await covers({ groupBy })).toEqual({ from: '2026-03-04', to: '2026-06-09' })
+    expect(await covers({ projectId: w.bakery.id })).toEqual({ from: '2026-03-04', to: '2026-06-09' })
+    expect(await covers({ operational: false })).toBeNull()
   })
 
   it('tells nothing of a project the reader can’t see, even where theirs is under it @SC-2609', async () => {

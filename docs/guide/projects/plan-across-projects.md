@@ -78,8 +78,8 @@ of three things: due for a milestone, operational, or neither yet. Choosing one 
 - A bug or a chore that can wait isn't operational: leave it under its epic.
 
 On the [roadmap](#the-roadmap), **Operational** shows how much is open, how long the oldest has been, and at most five tasks, those
-in progress first. **Show all** opens a page with everything: **Open**, and **Done** by month, with the tasks that were
-archived since. Search there by title or number, and filter by status, agent or priority.
+in progress first. **Show all** opens a page with every piece of operational work: **Open**, and **Done** by month, with the tasks that were
+archived since. What is under one, such as a patch's bugs, is in its count and has no row of its own there. Search the rows by title or number, and filter by status, agent or priority.
 
 ### A milestone's page
 
@@ -135,7 +135,7 @@ or milestone. Tick those you plan there and select **Set parent…** to put them
 A card says its status in a colour: blue in progress, green done, grey before that. A status of your own takes the colour of the
 state it is in.
 
-The count beside **No milestone** is of the tasks you can see that have none. It is no measure of progress: finished tasks leave it once they are archived.
+The count beside **No milestone** is of the tasks you can see that have none, with everything beneath its cards, also in projects you can't see. It is no measure of progress: finished tasks leave it once they are archived.
 The count beside a milestone is the same for everyone, on every page and whatever you filter. In one project's roadmap it also says how
 much of it is that project's: "this project 1 of 11, others 5 of 12".
 

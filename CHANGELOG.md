@@ -11,7 +11,7 @@ Agenthix, not for its developers. The rule for when an entry is written is in
 
 - **Operational work has a place on the Roadmap.** For what has to be done whatever the plan says, such as a patch, a certificate or a backup,
   choose **Operational** in a task's **Milestone**. It counts toward no milestone. The Roadmap shows how much is open, how long the oldest has been,
-  and at most five of them; **Show all** lists everything, open and done, archived tasks too. Agents set and read it with the task tools.
+  and at most five of them; **Show all** lists every piece of it, open and done, archived tasks too. Agents set and read it with the task tools.
 
 ### Changed
 
@@ -24,6 +24,7 @@ Agenthix, not for its developers. The rule for when an entry is written is in
 - **The Roadmap counts every task.** Tasks in no epic and no milestone were left out of Cards and Flow without a word, and a project with only such
   tasks wasn't there at all. They are now a card, **Ungrouped tasks**, under **No milestone**, which has a total too. It opens a list
   where you give several a parent at once.
+- **An agent can't take a task off a released milestone** by naming the task's own parent in the same change.
 
 ## [0.2.0] - 2026-12-18
 
