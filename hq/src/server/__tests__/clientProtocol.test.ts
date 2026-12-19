@@ -27,8 +27,8 @@ function handshake(auth: Record<string, unknown>, headers: Record<string, string
 }
 
 const AHEAD = {
-  error: 'This app speaks protocol 3.0 and HQ speaks 2.1, too far apart to work together: upgrade HQ.',
-  reason: 'too_far_apart', hqVersion: '2.1', clientVersion: '3.0', upgrade: 'hq',
+  error: 'This app speaks protocol 3.0 and HQ speaks 2.2, too far apart to work together: upgrade HQ.',
+  reason: 'too_far_apart', hqVersion: '2.2', clientVersion: '3.0', upgrade: 'hq',
 }
 
 describe('the client protocol over HTTP @SC-1138', () => {
@@ -38,7 +38,7 @@ describe('the client protocol over HTTP @SC-1138', () => {
     expect(answer.locals.client).toBeUndefined()
   })
 
-  it.each(['2.0', '2.7'])('serves an app on %s (hq on 2.1: the same major)', (version) => {
+  it.each(['2.0', '2.7'])('serves an app on %s (hq on 2.2: the same major)', (version) => {
     const answer = request({ 'X-Client-Protocol-Version': version, 'User-Agent': 'mobile/1.2.0' })
     expect(answer.passed).toBe(true)
     expect(answer.locals.client).toEqual({ version, userAgent: 'mobile/1.2.0' })
@@ -47,17 +47,17 @@ describe('the client protocol over HTTP @SC-1138', () => {
 
   it.each(['1.0', '1.12'])('refuses an app on %s with 426, telling it to update (adr-0235)', (version) => {
     expect(request({ 'X-Client-Protocol-Version': version, 'User-Agent': 'mobile/1.2.0' })).toMatchObject({
-      passed: false, status: 426, headers: { 'X-Client-Protocol-Version': '2.1' },
+      passed: false, status: 426, headers: { 'X-Client-Protocol-Version': '2.2' },
       body: {
-        error: `This app speaks protocol ${version} and HQ speaks 2.1, too far apart to work together: upgrade this app.`,
-        reason: 'too_far_apart', hqVersion: '2.1', clientVersion: version, upgrade: 'client',
+        error: `This app speaks protocol ${version} and HQ speaks 2.2, too far apart to work together: upgrade this app.`,
+        reason: 'too_far_apart', hqVersion: '2.2', clientVersion: version, upgrade: 'client',
       },
     })
   })
 
   it('refuses an app a major ahead with 426, naming HQ as the side to update', () => {
     expect(request({ 'X-Client-Protocol-Version': '3.0', 'User-Agent': 'mobile/9.0.0' })).toMatchObject({
-      passed: false, status: 426, headers: { 'X-Client-Protocol-Version': '2.1' }, body: AHEAD,
+      passed: false, status: 426, headers: { 'X-Client-Protocol-Version': '2.2' }, body: AHEAD,
     })
   })
 
@@ -74,8 +74,8 @@ describe('the client protocol over HTTP @SC-1138', () => {
     expect(request({ 'X-Client-Protocol-Version': 'one' })).toMatchObject({
       passed: false, status: 426,
       body: {
-        error: 'This app stated the protocol version "one", which is not one; HQ speaks 2.1.',
-        reason: 'malformed', hqVersion: '2.1', clientVersion: 'one', upgrade: 'client',
+        error: 'This app stated the protocol version "one", which is not one; HQ speaks 2.2.',
+        reason: 'malformed', hqVersion: '2.2', clientVersion: 'one', upgrade: 'client',
       },
     })
   })

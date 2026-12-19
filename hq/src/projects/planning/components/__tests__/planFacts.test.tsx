@@ -125,7 +125,7 @@ describe('Milestone @SC-2447', () => {
     expect(h.plan).toHaveBeenCalledWith({ taskId: 't1', milestoneId: 'm2' })
   })
 
-  it('offers Operational above the milestones, also when it is typed, and choosing it takes the milestone off', () => {
+  it('offers Operational above the milestones, also when it is typed, and choosing it takes the milestone off @SC-2603', () => {
     draw(<MilestoneFact operational={false} task={task} change={change} milestone={{ id: 'm1', key: 'WEB-9', name: 'Launch', date: null, released: false }} from={null} />)
     const search = open(/^Milestone: Launch/)
     expect(options().slice(0, 2)).toEqual(['None of its own', 'OperationalOutside the plan, done as needed'])

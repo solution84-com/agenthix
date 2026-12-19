@@ -262,6 +262,11 @@ Also said: LLM, AI model, which model, Claude, GPT.
 The bell on the right rail, listing what waits on you under **Needs you** and what has passed under **Earlier**. Where: the right rail (on a phone, the bar at the top), on every page.
 Also said: alerts, inbox, bell, what needs me.
 
+## Operational
+
+Work that has to be done whatever the plan says, such as a patch, a certificate or a backup, so it counts toward no milestone. Where: a task's **Milestone**, and **Operational** on the **Roadmap**, which opens a page of all of it, open and done. See [Plan across projects](projects/plan-across-projects.md#operational-work).
+Also said: maintenance, upkeep, unplanned work, business as usual.
+
 ## Organisation
 
 Everyone who can sign in to your HQ, and what they share: projects, agents, products and settings. Where: your organisation's **Overview** (`/org`).

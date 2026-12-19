@@ -10,7 +10,7 @@ import type { Prisma } from '@prisma/client'
 import { TASK_STATE_LABELS, TASK_STATES, type ExecutionState, type TaskTypeKind } from '@agenthix/core'
 import { projectsWithWork } from '../membership'
 import { requireSeesTasks, taskProjectsFilter } from '../taskAccess'
-import { progressOfEach } from '../planning/planRead'
+import { operationalIn, progressOfEach } from '../planning/planRead'
 import { parentOf, parentsOf, type ParentPointers } from '../planning/pointers'
 import { withDisplayReasons } from '../taskReasonDisplay'
 import { DONE_WINDOW_MS } from '../myTasksQueries'
@@ -75,7 +75,8 @@ async function readTaskList(scope: Prisma.TaskWhereInput, args: TaskListArgs, to
     : { ...scope, archived: false, OR: [{ state: { not: 'DONE' } }, { doneAt: { gte: since } }] }
   const rows = await prisma.task.findMany({ where, select: SELECT })
 
-  const listed = rows.map(listedOf)
+  const operational = args.operational ? new Set(await operationalIn([...new Set(rows.map(r => r.projectId))])) : null
+  const listed = rows.map(row => ({ ...listedOf(row), ...(operational ? { operational: operational.has(row.id) } : {}) }))
   const parents = await parentsOf(rows, readerId)
   const page = pageOf(listed, args, today, projectId ? 'rank' : 'due')
   // Nothing above reads what an agent is doing, so no filter, count or order tells of it (D9).

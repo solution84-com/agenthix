@@ -22,7 +22,7 @@ import { setTaskPlan, hasPlanChange, type PlanChange } from '../../projects/task
 import { requireAgentOnProject } from '../../projects/resourceEntitlement'
 import { checkedTaskWorkspace } from '../../branches/taskWorkspace'
 import { applyBlockers, blockerIdsOf, optionalTaskIdOf, opensTasks, parentIdOf, readToolTask } from './taskToolShapes'
-import { checkedMilestone } from '../../projects/planning/milestones'
+import { checkedMilestone, checkedOperational } from '../../projects/planning/milestones'
 import { applyArchived, applyFieldValues, applyPlace, applySprint, hasPlace, refusalAfter, refuseBeforeMaking } from './taskToolWrites'
 import { startGate } from './startGate'
 import { startByTool } from './startByTool'
@@ -51,6 +51,7 @@ interface TaskFieldArgs {
   planStart?: string | null
   planFinish?: string | null
   milestoneId?: string | null
+  operational?: boolean
   /** All the products it is for, by id; [] for none. */
   productIds?: string[]
   workspaceId?: string | null
@@ -62,7 +63,7 @@ async function checkedAgent(projectId: string, agentId: string | null | undefine
 }
 
 const planOf = (a: Omit<TaskFieldArgs, 'milestoneId'> & Pick<PlanChange, 'parentId' | 'milestoneId'>): PlanChange =>
-  ({ planStart: a.planStart, planFinish: a.planFinish, parentId: a.parentId, milestoneId: a.milestoneId })
+  ({ planStart: a.planStart, planFinish: a.planFinish, parentId: a.parentId, milestoneId: a.milestoneId, operational: a.operational })
 
 // ── update_task ───────────────────────────────────────────────────────────────
 
@@ -116,6 +117,8 @@ export async function updateTaskOp(ctx: CallerContext, args: UpdateTaskArgs) {
     beforeTaskId: (await optionalTaskIdOf(args.beforeTaskId, ctx)) ?? undefined,
   }
   const milestoneId = await asControlPlane(() => checkedMilestone(args.milestoneId, opensTasks(ctx), task.id))
+  // Before anything is written, as everything else a call can be refused for.
+  await asControlPlane(async () => checkedOperational(args.operational, milestoneId))
   const plan = planOf({ ...args, parentId, milestoneId })
   const content = Object.fromEntries(Object.entries({
     title: args.title, description: args.description, labels: args.labels, priority: args.priority,
@@ -174,6 +177,7 @@ export async function createTaskOp(ctx: CallerContext, args: CreateTaskArgs) {
   const parentId = await parentIdOf(args.parent, ctx, { projectId: args.projectId })
   const blockedBy = await blockerIdsOf(args.blockedBy, ctx)
   const milestoneId = await asControlPlane(() => checkedMilestone(args.milestoneId, opensTasks(ctx)))
+  await asControlPlane(async () => checkedOperational(args.operational, milestoneId))
   // Asked before the task is made, so a refusal makes none (nor its line on a board, nor its number).
   await asControlPlane(() => refuseBeforeMaking(args.projectId, { ...args, blockedBy }))
   const origin = await originOfRun(ctx, args.projectId, 'create_task', 'plan')
@@ -185,12 +189,12 @@ export async function createTaskOp(ctx: CallerContext, args: CreateTaskArgs) {
     title: args.title, projectId: args.projectId,
     typeId: args.typeId, columnId: args.columnId, state: args.state,
     assignedAgentId: args.assignedAgentId ?? undefined, description: args.description, labels: args.labels,
-    priority: args.priority, milestoneId, ...(workspaceId ? { workspaceId } : {}), productIds: args.productIds,
+    priority: args.priority, milestoneId, operational: args.operational, ...(workspaceId ? { workspaceId } : {}), productIds: args.productIds,
     origin, by, parentId,
   }))
   // What changed in the moment since it was asked, and so breaks a rule now, leaves no task behind: the call is refused whole.
   try {
-    const plan = planOf({ ...args, parentId: undefined, milestoneId: undefined })
+    const plan = planOf({ ...args, parentId: undefined, milestoneId: undefined, operational: undefined })
     if (hasPlanChange(plan)) await asControlPlane(() => setTaskPlan(task.id, plan))
     if (blockedBy?.length) await applyBlockers(task.id, blockedBy, planner, ctx)
     if (args.sprintId) await applySprint(args.projectId, [task.id], args.sprintId, actor)

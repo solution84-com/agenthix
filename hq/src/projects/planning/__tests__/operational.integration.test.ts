@@ -33,7 +33,7 @@ const lanes = async (args: RoadmapArgs & { groupBy?: GroupBy } = {}, who = w.own
 const page = async (args: OperationalArgs = {}, who = w.owner) => getOperationalTasks(args, as(who))
 const titles = (tasks: { title: string }[]) => tasks.map(t => t.title)
 
-describe('what a task is due for', () => {
+describe('what a task is due for @SC-2603', () => {
   it('is a milestone, operational or neither, and choosing one leaves the others', async () => {
     const day = await w.milestone(w.bakery.id, 'Opening day'), t = await w.task(w.bakery.id, 'Renew the licence', { milestoneId: day.id })
     expect(await set(t, { operational: true })).toMatchObject({ milestone: null, milestoneId: null, operational: 'own' })
@@ -100,7 +100,7 @@ describe('what a task is due for', () => {
   })
 })
 
-describe('what operational work is left out of', () => {
+describe('what operational work is left out of @SC-2604', () => {
   it('is every milestone’s total and No milestone, its ungrouped tasks and their list, in each view', async () => {
     const day = await w.milestone(w.bakery.id, 'Opening day')
     const shop = await w.epic(w.bakery.id, 'Shop', { milestoneId: day.id })
@@ -122,7 +122,7 @@ describe('what operational work is left out of', () => {
   })
 })
 
-describe('the lane', () => {
+describe('the lane @SC-2605', () => {
   it('has at most five rows, in progress first and then the longest operational, and counts them all', async () => {
     for (let n = 1; n <= 7; n++) await operational(`Job ${n}`, n)
     await operational('Under way', 0, { state: 'IN_PROGRESS' })
@@ -179,7 +179,7 @@ describe('the lane', () => {
     expect(await lanes({ operational: false })).toEqual([])
   })
 
-  it('tells nothing of a project the reader can’t see, even where theirs is under it', async () => {
+  it('tells nothing of a project the reader can’t see, even where theirs is under it @SC-2609', async () => {
     const van = await w.task(w.vans.id, 'Service the van', { operationalSince: ago(9) })
     await operational('Book the garage', 1, { parentId: van.id })
     expect(await lanes({ groupBy: 'date' }, w.baker)).toMatchObject([{ open: 1, rows: [{ title: 'Book the garage' }] }])
@@ -187,7 +187,7 @@ describe('the lane', () => {
     expect(await lanes({}, w.outsider)).toEqual([])
   })
 
-  it('is what a release that waits on it is told, in Flow', async () => {
+  it('is what a release that waits on it is told, in Flow @SC-2607', async () => {
     const day = await w.milestone(w.bakery.id, 'Opening day'), release = await w.epic(w.bakery.id, 'Release', { milestoneId: day.id }), patch = await operational('Patch')
     await w.block(release, patch)
     const [card] = (await roadmap({ flow: true })).flatMap(g => g.sections).flatMap(s => s.cards)
@@ -195,7 +195,7 @@ describe('the lane', () => {
   })
 })
 
-describe('its page', () => {
+describe('its page @SC-2606', () => {
   it('has what is open in the lane’s order, and what is done newest first with its months, archived since or not', async () => {
     await operational('Patch', 3)
     await operational('Under way', 1, { state: 'IN_PROGRESS' })

@@ -71,7 +71,7 @@ describe('the filter chips (T3) @SC-2459', () => {
   })
 
   it('Your tasks offers Project first, and no custom field', () => {
-    expect(filterKindsOf('mine', options)).toEqual(['project', 'type', 'status', 'parent', 'sprint', 'agent', 'priority'])
+    expect(filterKindsOf('mine', options)).toEqual(['project', 'type', 'status', 'parent', 'sprint', 'agent', 'priority', 'operational'])
     expect(filterKindsOf('project', options)).toContain('field:f1')
   })
 

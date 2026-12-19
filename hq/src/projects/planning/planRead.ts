@@ -76,6 +76,17 @@ export async function readPlanOfNone(projectIds: readonly string[]): Promise<Pla
   return readPlanAbove(rows.map(r => r.id))
 }
 
+/** The tasks of these projects that are operational, by themselves or from what they are under. */
+export async function operationalIn(projectIds: readonly string[]): Promise<string[]> {
+  const rows = await prisma.$queryRaw<{ id: string }[]>`
+    WITH RECURSIVE down AS (
+      SELECT id, "projectId" FROM "Task" WHERE "operationalSince" IS NOT NULL
+      UNION SELECT c.id, c."projectId" FROM "Task" c JOIN down ON c."parentId" = down.id WHERE c."milestoneId" IS NULL
+    )
+    SELECT id FROM down WHERE "projectId" = ANY(${[...projectIds]}::text[])`
+  return rows.map(r => r.id)
+}
+
 /** The milestones these projects' tasks are due for, their own or from what they are under, wherever either is. */
 export async function milestonesDueFor(projectIds: readonly string[]): Promise<string[]> {
   const rows = await prisma.$queryRaw<{ id: string }[]>`

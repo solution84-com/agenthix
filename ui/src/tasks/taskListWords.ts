@@ -67,11 +67,11 @@ export const SORTS: Record<TaskListKind, TaskSortChoice[]> = {
 export const DEFAULT_SORT: Record<TaskListKind, TaskListSort> = { project: 'rank', mine: 'due' }
 
 /** A filter: a fixed one, or one custom field's options (`field:<id>`). */
-export type FilterKind = 'type' | 'status' | 'parent' | 'sprint' | 'agent' | 'priority' | 'project' | 'archived' | `field:${string}`
+export type FilterKind = 'type' | 'status' | 'parent' | 'sprint' | 'agent' | 'priority' | 'project' | 'operational' | 'archived' | `field:${string}`
 
 const FIXED_LABEL: Record<Exclude<FilterKind, `field:${string}`>, string> = {
   type: 'Type', status: 'Status', parent: 'Parent', sprint: 'Sprint', agent: 'Agent', priority: 'Priority',
-  project: 'Project', archived: 'Archived',
+  project: 'Project', operational: 'Operational', archived: 'Archived',
 }
 
 const isField = (k: FilterKind): k is `field:${string}` => k.startsWith('field:')
@@ -81,20 +81,23 @@ export function filterLabel(k: FilterKind, options: TaskListPageData['options'])
   return isField(k) ? fieldOf(k, options)?.name ?? 'Field' : FIXED_LABEL[k]
 }
 
-/** The filters each list offers under ＋ Filter (T3): a project's custom fields after its own, Archived last. */
+/** The filters each list offers under ＋ Filter (T3): a project's custom fields after its own, then Operational and Archived. */
 export function filterKindsOf(kind: TaskListKind, options: TaskListPageData['options']): FilterKind[] {
-  if (kind === 'mine') return ['project', 'type', 'status', 'parent', 'sprint', 'agent', 'priority']
-  return ['type', 'status', 'parent', 'sprint', 'agent', 'priority', ...options.fields.map(f => `field:${f.id}` as const), 'archived']
+  if (kind === 'mine') return ['project', 'type', 'status', 'parent', 'sprint', 'agent', 'priority', 'operational']
+  return ['type', 'status', 'parent', 'sprint', 'agent', 'priority', ...options.fields.map(f => `field:${f.id}` as const), 'operational', 'archived']
 }
 
-type FilterField = Exclude<keyof TaskListFilters, 'archived'>
-const FIELD_OF: Record<Exclude<FilterKind, 'archived' | `field:${string}`>, FilterField> = {
+/** A filter that is on or off, with no value to choose. */
+export type SwitchFilter = 'operational' | 'archived'
+export const isSwitch = (k: FilterKind): k is SwitchFilter => k === 'operational' || k === 'archived'
+type FilterField = Exclude<keyof TaskListFilters, SwitchFilter>
+const FIELD_OF: Record<Exclude<FilterKind, SwitchFilter | `field:${string}`>, FilterField> = {
   type: 'type', status: 'status', parent: 'parentId', sprint: 'sprintId', agent: 'agentId',
   priority: 'priority', project: 'projectId',
 }
 
 /** The field of `TaskListFilters` a filter sets; every custom field sets `optionId`, one at a time. */
-export function filterFieldOf(k: Exclude<FilterKind, 'archived'>): FilterField {
+export function filterFieldOf(k: Exclude<FilterKind, SwitchFilter>): FilterField {
   return isField(k) ? 'optionId' : FIELD_OF[k]
 }
 
@@ -112,6 +115,7 @@ export function filterChoices(k: FilterKind, options: TaskListPageData['options'
   if (isField(k)) return named(fieldOf(k, options)?.options ?? [])
   switch (k) {
     case 'priority': return ['HIGH', 'MEDIUM', 'LOW'].map(p => ({ value: p, label: PRIORITY_WORD[p] }))
+    case 'operational': return [{ value: 'yes', label: 'Operational tasks' }]
     case 'archived': return [{ value: 'yes', label: 'Archived tasks' }]
     case 'type': return named(options.types)
     case 'status': return options.statuses.map(s => ({ value: s.id, label: s.name, group: TASK_STATE_LABELS[s.state] }))
@@ -124,9 +128,9 @@ export function filterChoices(k: FilterKind, options: TaskListPageData['options'
 
 export function withFilter(f: TaskListFilters, k: FilterKind, value: string | null): TaskListFilters {
   const next = { ...f }
-  if (k === 'archived') {
-    if (value) next.archived = true
-    else delete next.archived
+  if (isSwitch(k)) {
+    if (value) next[k] = true
+    else delete next[k]
     return next
   }
   if (k === 'parent') delete next.parentName
@@ -142,7 +146,7 @@ export type FilterChip = { kind: FilterKind; label: string }
 export function filterChips(f: TaskListFilters, kind: TaskListKind, options: TaskListPageData['options']): FilterChip[] {
   const kinds = filterKindsOf(kind, options)
   const chips = kinds.flatMap((k): FilterChip[] => {
-    if (k === 'archived') return f.archived ? [{ kind: k, label: 'Archived' }] : []
+    if (isSwitch(k)) return f[k] ? [{ kind: k, label: FIXED_LABEL[k] }] : []
     const value = f[filterFieldOf(k)]
     if (typeof value !== 'string') return []
     const choice = filterChoices(k, options).find(c => c.value === value)

@@ -31,7 +31,7 @@ const part = () => within(screen.getByRole('region', { name: 'Operational' }))
 beforeEach(() => { ops.data = {}; ops.plan.mockReset().mockResolvedValue({}) })
 afterEach(cleanup)
 
-describe('the lane', () => {
+describe('the lane @SC-2605', () => {
   it('stands between the milestones and No milestone, in each view', () => {
     ops.data.getRoadmap = answer([group({ sections: [section(1)], operational: lane([3]), none: without([card(4)]) })], { covers: null })
     for (const view of ['', '?view=flow', '?view=timeline']) {
@@ -79,7 +79,7 @@ describe('the lane', () => {
   })
 })
 
-describe('its page', () => {
+describe('its page @SC-2606', () => {
   const list = (over: Partial<List> = {}): List => ({ tasks: [], left: 0, counts: { open: 2, done: 3 }, months: [], options: { statuses: [{ id: 'TODO:To do', name: 'To do', state: 'TODO' }], agents: [] }, ...over })
   const onAsk = vi.fn(), onTab = vi.fn(), onMore = vi.fn()
   const draw = (l: List, tab: 'open' | 'done' = 'open', asked: OperationalAsked = { text: '' }) =>

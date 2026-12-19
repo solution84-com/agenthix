@@ -78,7 +78,7 @@ to show only those tasks; select **All** to see every task again. The cards coun
 agents are doing is on the [Workroom](workroom.md).
 
 Under the cards, search by title or number, and narrow the list with **＋ Filter**: by type, status, parent,
-sprint, agent, priority, a custom field, or the archived tasks. **Status** lists each type's statuses under **Backlog**, **To do**,
+sprint, agent, priority, a custom field, the [operational](plan-across-projects.md#operational-work) tasks, or the archived ones. **Status** lists each type's statuses under **Backlog**, **To do**,
 **In progress** and **Done**. **Parent** lists the parents in the list, and finds any other
 task by name or key. Each filter in use is a chip, and its **✕** takes it
 away. **Sort** orders the list by **Rank** (the default), **Priority**, **Due date**, **Recently updated** or

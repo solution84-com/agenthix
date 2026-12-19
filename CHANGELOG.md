@@ -7,7 +7,14 @@ Agenthix, not for its developers. The rule for when an entry is written is in
 
 ## [Unreleased]
 
+### Added
+
+- **Operational work has a place on the Roadmap.** For what has to be done whatever the plan says, such as a patch, a certificate or a backup,
+  choose **Operational** in a task's **Milestone**. It counts toward no milestone. The Roadmap shows how much is open, how long the oldest has been,
+  and at most five of them; **Show all** lists everything, open and done, archived tasks too. Agents set and read it with the task tools.
+
 ### Changed
+
 
 - **A status on the Roadmap has a colour**: blue in progress, green done, grey before that, on the cards of Cards and Flow. The word is always there.
 

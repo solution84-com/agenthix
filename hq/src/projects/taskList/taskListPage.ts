@@ -10,6 +10,8 @@ export type ListedRow = SortFields & CardFields & {
   id: string
   title: string
   projectId: string
+  /** Read only where it is asked for. */
+  operational?: boolean
   projectKey: string
   typeName: string
   columnName: string
@@ -27,6 +29,7 @@ function passes(r: ListedRow, a: TaskListArgs): boolean {
   if (a.priority && r.priority !== a.priority) return false
   if (a.optionId && !r.optionIds.includes(a.optionId)) return false
   if (a.projectId && r.projectId !== a.projectId) return false
+  if (a.operational && !r.operational) return false
   return !a.search || matchesSearch({ title: r.title, number: r.number, projectKey: r.projectKey }, a.search)
 }
 

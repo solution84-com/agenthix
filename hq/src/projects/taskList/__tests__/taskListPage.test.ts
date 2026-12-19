@@ -18,6 +18,11 @@ describe('a page of a list', () => {
     expect(page.rows.map(r => r.typeName)).toEqual(['Bug'])
   })
 
+  it('has only the operational with Operational', () => {
+    const patch = row({ operational: true })
+    expect(pageOf([patch, row({ operational: false })], { operational: true }, TODAY, 'rank').rows).toEqual([patch])
+  })
+
   it('filters by status, parent, sprint, agent, priority and a custom field’s option', () => {
     const target = row({ columnName: 'Reported', state: 'BACKLOG', parentId: 'e1', sprintId: 's1', agentId: 'a2', priority: 'HIGH', optionIds: ['o1'] })
     const rows = [target, row()]
