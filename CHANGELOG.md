@@ -7,6 +7,8 @@ Agenthix, not for its developers. The rule for when an entry is written is in
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-20
+
 ### Added
 
 - **Operational work has a place on the Roadmap.** For what has to be done whatever the plan says, such as a patch, a certificate or a backup,
@@ -16,7 +18,6 @@ Agenthix, not for its developers. The rule for when an entry is written is in
 ### Changed
 
 - **A fix may also add something small**, until version 1.0.0. Fixes apply by themselves unless you turn that off, and never take anything away.
-
 - **A status on the Roadmap has a colour**: blue in progress, green done, grey before that, on the cards of Cards and Flow. The word is always there.
 
 ### Fixed
