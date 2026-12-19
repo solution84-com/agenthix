@@ -5,7 +5,7 @@ import { NewTaskIn, type MadeTask } from '../../../newTask/NewTaskIn'
 import type { NewTaskProject } from '../../../newTask/NewTaskDetails'
 import type { NewTaskDefaults } from '../../../newTask/newTaskState'
 import { useAskFirst } from '../useAskFirst'
-import type { AddTo } from './addTo'
+import { takesExisting, type AddTo } from './addTo'
 
 /**
  * New task's own form in a dialog, its parent or its milestone settled where it has one, so the person stays on the page (tasks.md T9). Closed with
@@ -24,7 +24,7 @@ export function CreateSubtask({ to, project, start, onMade, onClose }: {
   const { ask, dialog } = useAskFirst()
   const [defaults] = useState<NewTaskDefaults>(() => ({
     ...start,
-    ...(to.kind === 'parent' ? { parent: { id: to.task.id, key: to.task.key, title: to.task.title, projectId: to.task.project.id } } : to.kind === 'milestone' ? { milestone: { id: to.milestone.id, name: to.milestone.name, projectId: to.milestone.project.id } } : {}),
+    ...(to.kind === 'parent' ? { parent: { id: to.task.id, key: to.task.key, title: to.task.title, projectId: to.task.project.id } } : to.kind === 'milestone' ? { milestone: { id: to.milestone.id, name: to.milestone.name, projectId: to.milestone.project.id } } : to.kind === 'operational' ? { operational: true } : {}),
   }))
   const leave = () => {
     if (!state.written) onClose()
@@ -32,7 +32,7 @@ export function CreateSubtask({ to, project, start, onMade, onClose }: {
   }
   return (
     <Modal
-      open onClose={leave} title={to.kind === 'parent' ? `Create a subtask of ${to.task.key}` : to.kind === 'milestone' ? `Create a task for ${to.milestone.name}` : `Create ${start.type?.kind === 'INITIATIVE' ? 'an initiative' : 'an epic'}`} maxWidth="max-w-4xl" closeLabel="Close" bounded fullScreenBelow="sm"
+      open onClose={leave} title={to.kind === 'parent' ? `Create a subtask of ${to.task.key}` : to.kind === 'milestone' ? `Create a task for ${to.milestone.name}` : to.kind === 'operational' ? 'Create an operational task' : `Create ${start.type?.kind === 'INITIATIVE' ? 'an initiative' : 'an epic'}`} maxWidth="max-w-4xl" closeLabel="Close" bounded fullScreenBelow="sm"
       footer={
         <div className="flex justify-end gap-2">
           <Button variant="secondary" onClick={leave}>Cancel</Button>
@@ -40,7 +40,7 @@ export function CreateSubtask({ to, project, start, onMade, onClose }: {
         </div>
       }
     >
-      <div className="-m-6"><NewTaskIn project={project} defaults={defaults} settled={to.kind === 'none' ? undefined : to.kind} inDialog onMade={onMade} onCreated={onClose} onCancel={leave} onState={setState} /></div>
+      <div className="-m-6"><NewTaskIn project={project} defaults={defaults} settled={takesExisting(to) ? to.kind : undefined} inDialog onMade={onMade} onCreated={onClose} onCancel={leave} onState={setState} /></div>
       {dialog}
     </Modal>
   )

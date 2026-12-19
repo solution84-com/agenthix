@@ -233,7 +233,8 @@ test.describe('phone 375px — the conversation full screen, opened from the top
     const id = seeded()
     test.skip(!id, 'needs the seeded conversation (fixtures/seed-e2e-data.mjs)')
     await signIn(page, MEMBER)
-    await page.goto(`/chat/t/${id}`)
+    // Where the old address leads: from there the page beneath changes once more, which closes a menu opened before it.
+    await page.goto(`/?c=${id}`)
     const dock = dockOf(page)
     await dock.getByRole('button', { name: /^Chat menu/ }).click()
     await page.getByRole('dialog', { name: 'Chat' }).getByRole('button', { name: /^New conversation/ }).click()

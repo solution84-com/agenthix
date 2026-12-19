@@ -46,11 +46,16 @@ export type Attention = (typeof ATTENTION)[number]
 /** The most values one filter takes. */
 export const CHOSEN_MAX = 100
 
+/** Which tab of the operational page is open. */
+export const TAB_PARAM = 'tab'
+
 /** What a roadmap is narrowed to, as HQ's read names it. A filter with nothing chosen is left out. */
 export interface ChosenFilters {
   from?: string[]
   /** Set where No milestone is left out. */
   noMilestone?: false
+  /** Set where operational work is left out. */
+  operational?: false
   statuses?: string[]
   agentIds?: string[]
   priorities?: Priority[]
@@ -65,7 +70,7 @@ const among = <T extends string>(all: readonly T[]) => (value: string): value is
 export function filtersOf(params: URLSearchParams): ChosenFilters {
   const all = (name: string, reads: RegExp) => [...new Set(params.getAll(name))].filter(v => reads.test(v)).slice(0, CHOSEN_MAX)
   return inUse({
-    from: all(FROM_PARAM, /^([A-Z]{2,6}|unseen|yours|space:[a-z0-9-]{1,32})$/), ...(params.get('nomilestone') === 'no' ? { noMilestone: false } : {}),
+    from: all(FROM_PARAM, /^([A-Z]{2,6}|unseen|yours|space:[a-z0-9-]{1,32})$/), ...(params.get('nomilestone') === 'no' ? { noMilestone: false } : {}), ...(params.get('operational') === 'no' ? { operational: false } : {}),
     statuses: all('status', /^(BACKLOG|TODO|IN_PROGRESS|DONE):.{1,40}$/), agentIds: all('agent', /^[A-Za-z0-9_-]{1,64}$/),
     priorities: PRIORITIES.filter(p => params.getAll('priority').includes(p)), attention: all('needs', /./).filter(among(ATTENTION)),
     productIds: all('product', /^[A-Za-z0-9_-]{1,64}$/),
@@ -84,6 +89,7 @@ export function withFilters(params: URLSearchParams, f: ChosenFilters): URLSearc
   const putAll = (name: string, values: readonly string[] = []) => { next.delete(name); for (const v of values) next.append(name, v) }
   putAll(FROM_PARAM, f.from)
   put(next, 'nomilestone', f.noMilestone === false ? 'no' : undefined)
+  put(next, 'operational', f.operational === false ? 'no' : undefined)
   putAll('status', f.statuses)
   putAll('agent', f.agentIds)
   putAll('priority', f.priorities)

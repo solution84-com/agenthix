@@ -114,43 +114,71 @@ describe('Parent @SC-2447', () => {
 
 describe('Milestone @SC-2447', () => {
   it('says whose it takes, and choosing one gives the task its own', () => {
-    draw(<MilestoneFact task={task} change={change} milestone={{ id: 'm1', key: 'WEB-9', name: 'Launch', date: null, released: false }} from={{ key: 'OPS-12' }} />)
+    draw(<MilestoneFact operational={false} task={task} change={change} milestone={{ id: 'm1', key: 'WEB-9', name: 'Launch', date: null, released: false }} from={{ key: 'OPS-12' }} />)
     expect(screen.getByText('From OPS-12')).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Open WEB-9' }).getAttribute('href')).toBe('/milestones/WEB-9')
     const search = open(/^Milestone: Launch/)
-    expect(options()).toEqual([expect.stringContaining('Launch'), expect.stringContaining('Beta')])
+    expect(options()).toEqual([expect.stringContaining('Operational'), expect.stringContaining('Launch'), expect.stringContaining('Beta')])
     fireEvent.change(search, { target: { value: 'beta' } })
     expect(options()).toEqual(['Beta14 Mar 2027 · OPS-9 · Operations'])
     fireEvent.click(screen.getByRole('option'))
     expect(h.plan).toHaveBeenCalledWith({ taskId: 't1', milestoneId: 'm2' })
   })
 
+  it('offers Operational above the milestones, also when it is typed, and choosing it takes the milestone off', () => {
+    draw(<MilestoneFact operational={false} task={task} change={change} milestone={{ id: 'm1', key: 'WEB-9', name: 'Launch', date: null, released: false }} from={null} />)
+    const search = open(/^Milestone: Launch/)
+    expect(options().slice(0, 2)).toEqual(['None of its own', 'OperationalOutside the plan, done as needed'])
+    fireEvent.change(search, { target: { value: 'oper' } })
+    expect(options()[0]).toContain('Operational')
+    fireEvent.click(screen.getByRole('option', { name: /^Operational/ }))
+    expect(h.plan).toHaveBeenCalledWith({ taskId: 't1', operational: true })
+  })
+
+  it('says it is operational, by itself or from above, and takes it off at once', () => {
+    const { unmount } = draw(<MilestoneFact operational task={task} change={change} milestone={null} from={{ key: 'OPS-12' }} />)
+    expect(screen.getByRole('button', { name: 'Milestone: Operational' })).toBeTruthy()
+    expect(screen.getByText('From OPS-12')).toBeTruthy()
+    unmount()
+    draw(<MilestoneFact operational task={task} change={change} milestone={null} from={null} />)
+    open(/^Milestone: Operational/)
+    expect(options().join()).not.toContain('Outside the plan')
+    fireEvent.click(screen.getByRole('option', { name: 'None of its own' }))
+    expect(h.plan).toHaveBeenCalledWith({ taskId: 't1', milestoneId: null })
+  })
+
+  it('is plain text of someone who may not plan it', () => {
+    draw(<MilestoneFact operational why="Planners and members change it" task={task} change={change} milestone={null} from={null} />)
+    expect(screen.getByText('Operational')).toBeTruthy()
+    expect(screen.queryByRole('button')).toBeNull()
+  })
+
   it("can't be changed once released: its name, opening its page, which says why @SC-2428 @T5b @SC-2492", () => {
-    draw(<MilestoneFact task={task} change={change} milestone={{ id: 'm1', key: 'WEB-9', name: 'Launch', date: null, released: true }} from={null} />)
+    draw(<MilestoneFact operational={false} task={task} change={change} milestone={{ id: 'm1', key: 'WEB-9', name: 'Launch', date: null, released: true }} from={null} />)
     expect(screen.queryByRole('button', { name: /^Milestone/ })).toBeNull()
     expect(screen.getByRole('link', { name: 'Launch' }).getAttribute('href')).toBe('/milestones/WEB-9')
   })
   it('names nothing of a task above that they can’t open', () => {
-    draw(<MilestoneFact task={task} change={change} milestone={{ name: 'Launch', date: new Date('2027-03-14'), released: false }} from={{ key: null }} />)
+    draw(<MilestoneFact operational={false} task={task} change={change} milestone={{ name: 'Launch', date: new Date('2027-03-14'), released: false }} from={{ key: null }} />)
     expect(screen.getByText('From a task above it')).toBeTruthy()
     expect(screen.getByText('14 Mar 2027')).toBeTruthy()
     expect(screen.queryByRole('link')).toBeNull()
   })
 
   it('is its name as text for someone who may not plan, opening it where they can, and says whose it takes @T5a @SC-2491', () => {
-    draw(<MilestoneFact task={task} why="Planners and members change it" change={change} milestone={{ id: 'm1', key: 'WEB-9', name: 'Launch', date: null, released: false }} from={{ key: 'OPS-12' }} />)
+    draw(<MilestoneFact operational={false} task={task} why="Planners and members change it" change={change} milestone={{ id: 'm1', key: 'WEB-9', name: 'Launch', date: null, released: false }} from={{ key: 'OPS-12' }} />)
     expect(screen.queryByRole('button', { name: /^Milestone/ })).toBeNull()
     expect(screen.getByRole('link', { name: 'Launch' }).getAttribute('href')).toBe('/milestones/WEB-9')
     expect(screen.getByText('From OPS-12')).toBeTruthy()
   })
 
   it('is left out for someone who may not plan when it has none @T5a @SC-2491', () => {
-    draw(<MilestoneFact task={task} why="Planners and members change it" change={change} milestone={null} from={null} />)
+    draw(<MilestoneFact operational={false} task={task} why="Planners and members change it" change={change} milestone={null} from={null} />)
     expect(screen.queryByText('Milestone')).toBeNull()
   })
 
   it('takes the task off its own', () => {
-    draw(<MilestoneFact task={task} change={change} milestone={{ id: 'm1', key: 'WEB-9', name: 'Launch', date: null, released: false }} from={null} />)
+    draw(<MilestoneFact operational={false} task={task} change={change} milestone={{ id: 'm1', key: 'WEB-9', name: 'Launch', date: null, released: false }} from={null} />)
     open(/^Milestone: Launch/)
     fireEvent.click(screen.getByRole('option', { name: 'None of its own' }))
     expect(h.plan).toHaveBeenCalledWith({ taskId: 't1', milestoneId: null })

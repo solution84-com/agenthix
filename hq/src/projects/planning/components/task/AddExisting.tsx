@@ -7,11 +7,12 @@ import { pressFailureAnd, tryAgain } from '../../../../shared/failureWords'
 import type { FoundTask } from '../../findTasks'
 import { TaskWords } from '../pickers/TaskWords'
 import { useSettled } from '../pickers/usePicking'
-import type { AddTo } from './addTo'
+import { OPERATIONAL_WORK } from '../../roadmapWords'
+import type { AddTo, TakesExisting } from './addTo'
 
 /** Where it would move from, said before it is chosen (tasks.md T10, roadmap.md RD10b): a milestone by its name. */
 function after(t: FoundTask, to: Pick<AddTo, 'kind'>): string {
-  const from = to.kind === 'parent' ? t.parent && (t.parent.key ?? t.parent.name) : t.milestone?.name
+  const from = to.kind === 'parent' ? t.parent && (t.parent.key ?? t.parent.name) : t.milestone?.name ?? (t.operational ? OPERATIONAL_WORK : undefined)
   return from ? `moves here from ${from} · ${t.project.name}` : t.project.name
 }
 
@@ -19,7 +20,7 @@ function after(t: FoundTask, to: Pick<AddTo, 'kind'>): string {
  * Puts tasks that are there already under this one, or on this milestone: found by name or key in any project the person plans in, several at
  * once, all of them or none. Those ticked stay in the list whatever is typed next.
  */
-export function AddExisting({ to, onClose }: { to: Exclude<AddTo, { kind: 'none' }>; onClose: () => void }) {
+export function AddExisting({ to, onClose }: { to: TakesExisting; onClose: () => void }) {
   const [typed, setTyped] = useState('')
   const [ticked, setTicked] = useState<FoundTask[]>([])
   const [busy, setBusy] = useState(false)

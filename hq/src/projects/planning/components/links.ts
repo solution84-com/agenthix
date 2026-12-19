@@ -1,4 +1,4 @@
-import { FROM_PARAM, PROJECT_PARAM } from '../paths'
+import { FROM_PARAM, PROJECT_PARAM, TAB_PARAM } from '../paths'
 
 /** Where a task and a milestone are opened: by their key, one page each. */
 export const taskHref = (key: string) => `/tasks/${encodeURIComponent(key)}`
@@ -15,6 +15,15 @@ export const NO_MILESTONE_AT = 'none'
 export function noMilestoneHref({ projectKey, from = [] }: { projectKey?: string; from?: readonly string[] }): string {
   const params = new URLSearchParams(projectKey ? { [PROJECT_PARAM]: projectKey } : from.map(f => [FROM_PARAM, f]))
   return `/milestones/${NO_MILESTONE_AT}${params.size > 0 ? `?${params.toString()}` : ''}`
+}
+
+/** In a milestone's place in its address, as `none` is: everything operational. */
+export const OPERATIONAL_AT = 'operational'
+/** Where everything operational is listed: one project's, or every project's the person sees, or those chosen (`from`). */
+export function operationalHref({ projectKey, from = [], tab = 'open' }: { projectKey?: string; from?: readonly string[]; tab?: 'open' | 'done' }): string {
+  const params = new URLSearchParams(projectKey ? { [PROJECT_PARAM]: projectKey } : from.map(f => [FROM_PARAM, f]))
+  if (tab === 'done') params.set(TAB_PARAM, tab)
+  return `/milestones/${OPERATIONAL_AT}${params.size > 0 ? `?${params.toString()}` : ''}`
 }
 
 /** Where on a milestone's page its ungrouped tasks are: the page opens at them (RD10c). */

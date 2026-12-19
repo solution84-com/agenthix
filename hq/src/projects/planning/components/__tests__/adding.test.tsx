@@ -163,7 +163,7 @@ describe('Add existing @SC-2446', () => {
 
 describe('when the person may no longer add one here', () => {
   const task = { ...parent }
-  const read = { progress: { done: 0, total: 0, inProgress: 0, todo: 0, backlog: 0 }, unseen: 0, atRisk: null, milestone: null, milestoneFrom: null, subtasks: [] }
+  const read = { progress: { done: 0, total: 0, inProgress: 0, todo: 0, backlog: 0 }, unseen: 0, atRisk: null, milestone: null, milestoneFrom: null, operational: false, subtasks: [] }
   const card = (mayAdd: boolean) => <Subtasks task={task} read={read} change={vi.fn()} mayAdd={mayAdd} />
 
   it('the box stays with the name in it, and with why it was refused, until it is cleared', async () => {

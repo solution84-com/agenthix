@@ -9,7 +9,7 @@ import { addedOutOfSight, type AddedBy, type AddedByTasks } from './addedOutOfSi
 import { planCards, type PlanCard, type Reader } from './planCards'
 import { projectsPlannedBy, projectsSeenBy, readPlanOf, seesOf } from './planRead'
 import { milestonePointers } from './pointers'
-import { beneath, isPlanned, milestoneOf, outOfSightBeneath, progressByState, riskOf, unseenOf, type Progress } from './progress'
+import { beneath, isPlanned, milestoneOf, operationalOf, outOfSightBeneath, progressByState, riskOf, unseenOf, type Progress } from './progress'
 import { rowsWaitedFor } from './waitsFor'
 
 type Ctx = { user?: { id: string } | null }
@@ -38,7 +38,9 @@ export type TaskSubtasks = {
   /** Why the task itself is at risk; null when it isn't. */
   atRisk: string | null
   milestone: TaskMilestonePointer | null
-  /** Whose milestone it takes, when it has none of its own: the key where the reader can open it, else null. */
+  /** Whether it is operational, by itself or from above. */
+  operational: boolean
+  /** Whose milestone it takes, or from whom it is operational, when it has neither of its own: the key where the reader can open it, else null. */
   milestoneFrom: { key: string | null } | null
   subtasks: SubtaskRow[]
 }
@@ -48,15 +50,15 @@ export const getSubtasks = async ({ taskId }: { taskId: string }, context: Ctx):
   const projectId = await requireSeesTask(taskId, me)
   const [plan, reader] = await Promise.all([readPlanOf([taskId]), readerOf(me)])
   const direct = (plan.children.get(taskId) ?? []).filter(t => t.id !== taskId && isPlanned(t) && reader.sees.has(t.projectId))
-  const due = milestoneOf(plan, taskId)
+  const due = milestoneOf(plan, taskId), operational = operationalOf(plan, taskId), holds = due ?? operational
   const [cards, pointers, waits] = await Promise.all([
     planCards(plan, direct.map(t => t.id), reader), milestonePointers(due ? [due.milestone.id] : [], me), rowsWaitedFor(plan, direct.map(t => t.id), reader.sees),
   ])
-  const holder = due && due.holder.id !== taskId ? due.holder : null
+  const holder = holds && holds.holder.id !== taskId ? holds.holder : null
   const holderProject = holder && reader.projects.get(holder.projectId)
   return {
     progress: progressByState(plan, taskId, reader.sees), unseen: unseenOf(beneath(plan, taskId), reader.sees), atRisk: riskOf(plan, taskId, reader.sees),
-    milestone: due ? pointers.get(due.milestone.id) ?? null : null,
+    milestone: due ? pointers.get(due.milestone.id) ?? null : null, operational: operational !== null,
     milestoneFrom: holder ? { key: holderProject ? `${holderProject.key}-${holder.number}` : null } : null,
     // In the order they were made, so a new one comes last and none moves as it changes.
     subtasks: [...cards.values()].map(card => ({

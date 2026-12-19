@@ -17,7 +17,8 @@ import { useLivePlan } from '../useLivePlan'
 import { inPanelOrder } from '../roadmap/RoadmapGroups'
 import type { AddsHere } from '../roadmap/RoadmapSections'
 import { taskHref } from '../links'
-import { TimelineMilestone, TimelineNoMilestone } from './TimelineMilestone'
+import type { LaneAt } from '../roadmap/OperationalPart'
+import { TimelineMilestone, TimelineNoMilestone, TimelineOperational } from './TimelineMilestone'
 import { TimelineHowContext, type TimelineHow } from './timelineHow'
 import { useDateChanges } from './useDateChanges'
 import { useNameWidth } from './useNameWidth'
@@ -29,7 +30,7 @@ const WORK_REFRESH_MS = 30_000
  * The roadmap over dates, its third view (roadmap.md RD19): the same groups, milestones, filters and totals as Cards and
  * Flow, as rows that open in place beside a chart. What is under a row is read when it is opened.
  */
-export function RoadmapTimeline({ groups, projects, only, released, asked, covers, live, fresh, onMade, addsTo, addsToNone, listOfNone, scale, onScale, from, onFrom }: {
+export function RoadmapTimeline({ groups, projects, only, released, asked, covers, live, fresh, onMade, addsTo, addsOperational, laneAt, addsToNone, listOfNone, scale, onScale, from, onFrom }: {
   groups: readonly RoadmapGroup[]
   projects: readonly ListedProject[]
   only?: string
@@ -43,6 +44,9 @@ export function RoadmapTimeline({ groups, projects, only, released, asked, cover
   fresh: readonly string[]
   onMade: (id: string) => void
   addsTo: (m: MilestoneNamed) => AddsHere | undefined
+  addsOperational: (project: RoadmapGroup['project']) => AddsHere | undefined
+  /** Where everything operational is listed. */
+  laneAt: (project: RoadmapGroup['project']) => LaneAt
   addsToNone: (project: RoadmapGroup['project']) => AddsHere | undefined
   /** Where the ungrouped tasks with no milestone are listed. */
   listOfNone: (project: RoadmapGroup['project']) => string
@@ -76,10 +80,11 @@ export function RoadmapTimeline({ groups, projects, only, released, asked, cover
       <TimelineChart label="Roadmap over dates" scale={scale} onScale={onScale} now={now} covers={covers} from={from} onFrom={onFrom} namePx={namePx} onNamePx={setNamePx}>
         {held && <Work work={held} />}
         {inPanelOrder(groups, projects).map((g) => {
-          const titled = g.kind !== 'all' && g.kind !== 'none', depth = titled ? 1 : 0
+          const titled = g.kind !== 'all' && g.kind !== 'operational' && g.kind !== 'none', depth = titled ? 1 : 0
           const inside = (
             <>
               {g.sections.map((s, n) => draw(s, sectionKey(s, n), groupSaysProject(g), depth, addsTo(s.milestone)))}
+              {g.operational && <TimelineOperational lane={g.operational} at={laneAt(g.project)} adds={addsOperational(g.project)} depth={depth} />}
               {g.none && <TimelineNoMilestone none={g.none} href={listOfNone(g.project)} projectId={only ?? g.project?.id} adds={addsToNone(g.project)} depth={depth} />}
             </>
           )

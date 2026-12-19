@@ -113,6 +113,7 @@ export function ViewPanel({ panel, opener, groupBy, onGroupBy, filters, onFilter
         <Part title="Milestones from">
           <FromPicker world={world} from={f.from ?? []} onTick={(value, on) => change(now => withTicked(now, 'from', value, on))} open={list === 'from'} onOpen={opens('from')} />
           <div className="-mx-2 mt-1"><Tick name="Tasks with no milestone" on={f.noMilestone !== false} onChange={on => change(now => ({ ...now, noMilestone: on ? undefined : false }))} /></div>
+          <div className="-mx-2"><Tick name="Operational work" on={f.operational !== false} onChange={on => change(now => ({ ...now, operational: on ? undefined : false }))} /></div>
         </Part>
         <Part title="Cards">
           {rows.map(r => (

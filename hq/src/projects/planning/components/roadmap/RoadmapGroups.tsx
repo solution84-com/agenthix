@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { ChevronDown, ChevronRight } from 'lucide-react'
 import { FOCUS_RING, PlaceAvatar } from '@agenthix/ui/primitives'
 import { projectLabel, type ListedProject } from '../../roadmapProjects'
+import type { OperationalLane } from '../../operationalLane'
 import type { NoneShown, RoadmapGroup, RoadmapSection } from '../../roadmapTypes'
 import { GROUP_TITLES, groupSaysProject, groupTitle, sectionKey } from '../../roadmapWords'
 
@@ -33,17 +34,18 @@ function FoldingGroup({ title, tile, count, children }: { title: string; tile?: 
 }
 
 /** The roadmap's groups (RD2b, RD2c), each drawing its milestones and what has none. */
-export function RoadmapGroups({ groups, projects, drawSection, drawNone }: {
+export function RoadmapGroups({ groups, projects, drawSection, drawOperational, drawNone }: {
   groups: readonly RoadmapGroup[]
   projects: readonly ListedProject[]
   drawSection: (s: RoadmapSection, key: string, saysProject: boolean) => ReactNode
+  drawOperational: (lane: OperationalLane, titled: boolean, project?: RoadmapGroup['project']) => ReactNode
   /** `project`: whose they are; none where they are of every project. */
   drawNone: (none: NoneShown, titled: boolean, project?: RoadmapGroup['project']) => ReactNode
 }) {
   return inPanelOrder(groups, projects).map((g) => {
     const saysProject = groupSaysProject(g)
-    const inside = <>{g.sections.map((s, n) => drawSection(s, sectionKey(s, n), saysProject))}{g.none && drawNone(g.none, g.kind === 'none', g.project)}</>
-    if (g.kind === 'all' || g.kind === 'none') return <div key={g.kind} className="space-y-2">{inside}</div>
+    const inside = <>{g.sections.map((s, n) => drawSection(s, sectionKey(s, n), saysProject))}{g.operational && drawOperational(g.operational, g.kind === 'operational', g.project)}{g.none && drawNone(g.none, g.kind === 'none', g.project)}</>
+    if (g.kind === 'all' || g.kind === 'operational' || g.kind === 'none') return <div key={g.kind} className="space-y-2">{inside}</div>
     if (g.kind === 'own' || g.kind === 'others') {
       return (
         <section key={g.kind} aria-label={GROUP_TITLES[g.kind]} data-testid="roadmap-group" className="space-y-2">

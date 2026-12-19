@@ -5,9 +5,11 @@ import { MilestoneBlock, MilestoneFlag, NoDate, TimelineBand, TimelineOpener, Ti
 import { milestonePageHref, ungroupedHref } from '../links'
 import type { MilestoneTotal } from '../../progress'
 import type { NoneShown, RoadmapSection, ShownCards } from '../../roadmapTypes'
-import { hiddenWords, nothingWords, sectionMeta, splitWords, tasksWords, UNGROUPED, unseenTasksWords } from '../../roadmapWords'
+import type { OperationalLane } from '../../operationalLane'
+import { hiddenWords, laneWords, nothingWords, OPERATIONAL_WORK, sectionMeta, showAllWords, splitWords, tasksWords, UNGROUPED, unseenTasksWords } from '../../roadmapWords'
 import type { TimelineRowsArgs } from '../../timelineRows'
 import { MilestoneOutOfSight } from '../task/OutOfSight'
+import { laneHref, type LaneAt } from '../roadmap/OperationalPart'
 import { NO_MILESTONE, type AddsHere } from '../roadmap/RoadmapSections'
 import { useAddHere } from './AddHere'
 import { TimelineTask, TimelineUnder } from './TimelineTask'
@@ -95,6 +97,36 @@ export function TimelineMilestone({ section: s, saysProject, adds, depth }: { se
         )}
       </section>
     </MilestoneBlock>
+  )
+}
+
+/** Operational work: the roadmap's few rows of it over dates, and the way to the rest. */
+export function TimelineOperational({ lane, at, adds, depth }: { lane: OperationalLane; at: LaneAt; adds?: AddsHere; depth: number }) {
+  const { open, toggle, button, box } = usePart(OPERATIONAL_WORK, depth, adds, true)
+  const more = showAllWords(lane)
+  return (
+    <section aria-label={OPERATIONAL_WORK}>
+      <TimelineRow
+        depth={depth} testId="timeline-milestone"
+        name={(
+          <>
+            <TimelineOpener label="What is operational" open={open} onToggle={toggle} />
+            <div className="flex min-w-0 flex-1 items-baseline gap-2">
+              <h3 className="min-w-0 truncate font-medium leading-8 text-text-primary">{OPERATIONAL_WORK}</h3>
+              <span className="shrink-0 text-micro text-text-secondary">{laneWords(lane, new Date())}</span>
+            </div>
+            {button}
+          </>
+        )}
+      />
+      {open && (
+        <>
+          {box}
+          {lane.rows.map(t => <TimelineTask key={t.id} task={t} depth={depth + 1} />)}
+          {more && <TimelineBand depth={depth + 1}><p className="text-small leading-8"><Link to={laneHref(lane, at)} className={`rounded text-link hover:underline ${FOCUS_RING}`}>{more}</Link></p></TimelineBand>}
+        </>
+      )}
+    </section>
   )
 }
 

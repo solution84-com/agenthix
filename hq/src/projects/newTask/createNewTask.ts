@@ -36,7 +36,7 @@ export function createArgs(projectId: string, v: NewTaskValues, workspaceId: str
     ...(workspaceId ? { workspaceId } : {}),
     // With its making: a parent or a milestone refused leaves no task behind.
     ...(v.parent ? { parentId: v.parent.id } : {}),
-    ...(v.milestone ? { milestoneId: v.milestone.id } : {}),
+    ...(v.milestone ? { milestoneId: v.milestone.id } : v.operational ? { operational: true } : {}),
     // Left out, the server gives it the project's one product, when it works on exactly one.
     ...(v.productIds ? { productIds: v.productIds } : {}),
   }

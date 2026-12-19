@@ -1,5 +1,6 @@
 /** A roadmap as HQ answers it, for the tests of its screens. */
 import type { Elsewhere } from '../flow'
+import type { OperationalLane, OperationalTask } from '../operationalLane'
 import type { PlanCard } from '../planCards'
 import type { NoneShown, Roadmap, RoadmapCard, RoadmapGroup, RoadmapSection } from '../roadmapTypes'
 import type { ListedProject } from '../roadmapProjects'
@@ -34,6 +35,17 @@ export const unopened = (n: number, over: Over = {}): RoadmapSection => ({
 
 /** What has no milestone: these cards, and as many tasks beside them as `over` says. */
 export const without = (cards: RoadmapCard[], over: Partial<NoneShown> = {}): NoneShown => ({ cards, hidden: 0, ungrouped: { done: 0, total: 0, atRisk: 0 }, total: { done: 0, total: cards.length, atRisk: 0 }, ...over })
+
+/** Operational work as the roadmap has it: these rows, each so for as many days as its number, and as many more as `over` says. */
+export const lane = (numbers: number[], over: Partial<OperationalLane> = {}): OperationalLane => ({
+  open: numbers.length, done: 0, oldest: numbers.length > 0 ? daysAgo(Math.max(...numbers)) : null,
+  rows: numbers.map(n => operationalTask(n)), ...over,
+})
+const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000 - 60_000)
+export const operationalTask = (n: number, over: Partial<OperationalTask> = {}): OperationalTask => {
+  const { flow: _, ownMilestone: __, ...shown } = card(n)
+  return { ...shown, type: { name: 'Chore', kind: 'CUSTOM' }, since: daysAgo(n), doneAt: null, ...over }
+}
 
 /** The roadmap's whole answer, by default in one list by date. */
 export const answer = (groups: RoadmapGroup[], over: Partial<Roadmap> = {}): Roadmap => ({ groups, released: 0, options: { statuses: [], agents: [], products: [], from: null }, ...over })

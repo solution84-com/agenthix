@@ -46,6 +46,25 @@ export function nothingWords(s: { total: { total: number }; unseen: number }): s
 
 /** Work done whatever the plan says: the third thing beside a milestone and none, by this name everywhere. */
 export const OPERATIONAL_WORK = 'Operational'
+export const OPERATIONAL_MEANS = 'Outside the plan, done as needed'
+const DAY_MS = 86_400_000
+/** "74 days", of how long something has been operational; "Today" within the first. */
+export function ageWords(since: Date | string, now: Date): string {
+  const days = Math.max(0, Math.floor((now.getTime() - new Date(since).getTime()) / DAY_MS))
+  return days === 0 ? 'Today' : some(days, 'day')
+}
+type LaneCount = { open: number; oldest: Date | string | null; done: number; rows: readonly unknown[] }
+/** "38 open · oldest 74 days". */
+export function laneWords({ open, oldest }: LaneCount, now: Date): string {
+  if (open === 0) return 'Nothing open'
+  const age = oldest && ageWords(oldest, now)
+  return age && age !== 'Today' ? `${open} open · oldest ${age}` : `${open} open`
+}
+/** "Show all 38, and 212 done": what its page has that the rows don't; nothing where they are all of it. */
+export function showAllWords({ open, done, rows }: LaneCount): string | undefined {
+  if (open > rows.length) return `Show all ${open}${done > 0 ? `, and ${done} done` : ''}`
+  return done > 0 ? `Show ${done} done` : undefined
+}
 /** What a group is called, where it isn't a project. */
 /** A group's title, where it has one: its project's or product's name is said by its caller. */
 export const groupTitle = (g: Pick<RoadmapGroup, 'kind' | 'product'>): string | undefined => g.product?.name ?? GROUP_TITLES[g.kind]

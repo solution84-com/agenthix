@@ -10,6 +10,7 @@ import { isOwn, projectLabel, type ListedProject } from '../../roadmapProjects'
 import type { MilestoneNamed, RoadmapGroup } from '../../roadmapTypes'
 import { filtersOf, fromDayOf, groupByOf, roadmapModeOf, scaleOf, withDates, withFilters, withView } from '../../paths'
 import { noMilestoneHref } from '../links'
+import { OperationalPart } from './OperationalPart'
 import { useLivePlan } from '../useLivePlan'
 import { RoadmapTimeline } from '../timeline/RoadmapTimeline'
 import { ZoomTools } from './FlowSections'
@@ -81,9 +82,14 @@ export function RoadmapView({ only, projects, chooser }: {
     const whose = only ?? project?.id, start = placeOf(whose)
     return start || (whose === undefined && plansIn.length > 0) ? { to: { kind: 'none', start }, onMade } : undefined
   }
-  const { from, noMilestone: _, ...cardFilters } = filters
+  const addsOperational = (project: RoadmapGroup['project']): AddsHere | undefined => {
+    const whose = only ?? project?.id, start = placeOf(whose)
+    return start || (whose === undefined && plansIn.length > 0) ? { to: { kind: 'operational', start }, onMade } : undefined
+  }
+  const { from, noMilestone: _, operational: __, ...cardFilters } = filters
   const onlyKey = projects.find(p => p.id === only)?.key
   const listOfNone = (project: RoadmapGroup['project']) => noMilestoneHref({ projectKey: onlyKey ?? project?.key, from })
+  const laneAt = (project: RoadmapGroup['project']) => ({ projectKey: onlyKey ?? project?.key, from })
   const add = planned.length > 0 && <NewOnRoadmap projects={planned} asksProject={!only} onMade={onMade} />
   const narrowsCards = Object.keys(cardFilters).length > 0, narrowed = Object.keys(filters).length > 0
   const nothing = !!data && groups.length === 0
@@ -127,7 +133,7 @@ export function RoadmapView({ only, projects, chooser }: {
                 : dates && !noMatch ? (
                   <RoadmapTimeline
                     key={groupBy} groups={groups} projects={projects} only={only} released={data.released} asked={{ projectId: only, ...filters }} covers={data.covers ?? null} live={live} fresh={fresh} onMade={onMade}
-                    addsTo={addsTo} addsToNone={addsToNone} listOfNone={listOfNone} scale={scaleOf(params)} onScale={scale => change(now => withDates(now, { scale }))} from={fromDayOf(params)} onFrom={day => change(now => withDates(now, { day }))}
+                    addsTo={addsTo} addsOperational={addsOperational} laneAt={laneAt} addsToNone={addsToNone} listOfNone={listOfNone} scale={scaleOf(params)} onScale={scale => change(now => withDates(now, { scale }))} from={fromDayOf(params)} onFrom={day => change(now => withDates(now, { day }))}
                   />
                 ) : (
                   <>
@@ -137,6 +143,7 @@ export function RoadmapView({ only, projects, chooser }: {
                         <RoadmapGroups
                           groups={groups} projects={projects}
                           drawSection={(s, key, saysProject) => <MilestonePart key={key} section={s} saysProject={saysProject} adds={addsTo(s.milestone)} how={how} />}
+                          drawOperational={(lane, titled, project) => <OperationalPart key="operational" lane={lane} at={laneAt(project)} titled={titled} adds={addsOperational(project)} moves={mode === 'cards' ? moves : undefined} />}
                           drawNone={(none, titled, project) => <NoMilestonePart key="none" none={none} href={listOfNone(project)} titled={titled} adds={addsToNone(project)} how={how} />}
                         />
                       )}
