@@ -25,7 +25,7 @@ vi.mock('../../../../shared/components/MarkdownMessage', () => ({ MarkdownMessag
 // The whole form as it is opened: the projects it offers are `NewTaskDetails`' (NewTaskForm.test.tsx).
 vi.mock('../../../newTask/NewTaskIn', () => ({ NewTaskIn: () => null }))
 
-import { answer, BAKERY, byDate, card, listed, section, VANS } from '../../__tests__/roadmapFixtures'
+import { answer, BAKERY, byDate, card, listed, section, VANS, without } from '../../__tests__/roadmapFixtures'
 import type { ListedProject } from '../../roadmapProjects'
 import { inRoadmapOrder } from '../../roadmapProjects'
 import { MilestonePage } from '../item/MilestonePage'
@@ -48,7 +48,7 @@ beforeEach(() => { h.data = { getMyPersonalProject: SPACE, getMilestoneActivity:
 afterEach(cleanup)
 
 describe('a Viewer who plans only in their own space @SC-2469 @SC-2470', () => {
-  beforeEach(() => { has(space, viewed); h.data.getRoadmap = answer(byDate([section(1)], { cards: [card(4)], hidden: 0 })) })
+  beforeEach(() => { has(space, viewed); h.data.getRoadmap = answer(byDate([section(1)], without([card(4)]))) })
   it('has no box on a milestone others read, and no + on it; what has no milestone takes their own', () => {
     page()
     expect(box()).toBeNull()

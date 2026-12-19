@@ -3,6 +3,7 @@ import { addToMilestone, createMilestone, deleteMilestone, releaseMilestone, reo
 import { getMilestoneActivity } from "./milestoneActivityRead" with { type: "ref" };
 import { getMilestoneElsewhere } from "./milestoneElsewhere" with { type: "ref" };
 import { getMilestoneByKey, getMilestoneChoices, getMilestoneOutOfSight, getMilestones } from "./milestoneReads" with { type: "ref" };
+import { getNoMilestoneTasks } from "./noMilestoneRead" with { type: "ref" };
 import { getProjectOverview } from "./overviewRead" with { type: "ref" };
 import { MilestoneRoutePage } from "./pages/MilestoneRoutePage" with { type: "ref" };
 import { RoadmapPage } from "./pages/RoadmapPage" with { type: "ref" };
@@ -19,6 +20,7 @@ export const roadmapSpec: Spec = [
     query(getRoadmap, { entities: ["Milestone", "Task", "TaskBlock", "Project"] }),
     query(getReleasedMilestones, { entities: ["Milestone", "Task", "TaskBlock", "Project"] }),
     query(getTimelineRows, { entities: ["Milestone", "Task", "Project"] }),
+    query(getNoMilestoneTasks, { entities: ["Milestone", "Task", "Project"] }),
     query(getRoadmapWork, { entities: ["Task", "Sprint"] }),
     query(getProjectOverview, { entities: ["Milestone", "Task", "TaskActivity", "Project", "Agent", "User"] }),
     query(getMilestones, { entities: ["Milestone", "Task", "Project"] }),

@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import { ChevronDown, ChevronRight, Plus } from 'lucide-react'
 import { BUTTON_SECONDARY, FOCUS_RING, Tooltip } from '@agenthix/ui/primitives'
 import { milestonePageHref, ungroupedHref } from '../links'
-import type { RoadmapCard as Card, RoadmapSection, ShownCards } from '../../roadmapTypes'
+import type { NoneShown, RoadmapCard as Card, RoadmapSection } from '../../roadmapTypes'
 import type { MilestoneTotal } from '../../progress'
 import { hiddenWords, nothingWords, sectionMeta, splitWords, unseenTasksWords } from '../../roadmapWords'
 import { CountBar } from '../marks'
@@ -59,6 +59,17 @@ function SectionHead({ section: s, saysProject, fold, add }: { section: RoadmapS
           <span className="block w-40"><CountBar {...s.total} /></span>
         </span>
       )}
+    </header>
+  )
+}
+
+function NoMilestoneHead({ none, titled, fold, add }: { none: NoneShown; titled?: boolean; fold: ReactNode; add: ReactNode }) {
+  return (
+    <header className={HEAD}>
+      {fold}
+      {titled ? <h2 className="text-h3 font-medium text-text-primary">{NO_MILESTONE}</h2> : <h3 className="text-body font-medium text-text-primary">{NO_MILESTONE}</h3>}
+      {add}
+      {none.total.total > 0 && <span className="ml-auto block w-40 max-sm:col-span-2 max-sm:col-start-2 max-sm:ml-0"><CountBar {...none.total} /></span>}
     </header>
   )
 }
@@ -123,7 +134,7 @@ function Foldable({ name, startsOpen = true, head, adds, onDropTask, children }:
   )
 }
 
-/** A milestone's tasks in no card, and the page that lists them. */
+/** The tasks in no card, a milestone's or those with none, and the page that lists them. */
 export interface Ungrouped { count: MilestoneTotal; href: string }
 export const ungroupedOf = (s: RoadmapSection): Ungrouped | null => (s.ungrouped.total > 0 ? { count: s.ungrouped, href: ungroupedHref(s.milestone) } : null)
 
@@ -165,8 +176,8 @@ export function MilestoneSection({ section: s, saysProject, moves, adds, drawn }
   )
 }
 
-/** The cards with no milestone (RD2a): no total, and the tasks that are no card aren't said, since those are in Tasks. `titled`: whether the group's own heading says it. */
-export function NoMilestone({ none, titled, moves, adds, drawn }: { none: ShownCards; titled?: boolean; moves?: CardMoves; adds?: AddsHere; drawn: ReactNode }) {
+/** What has no milestone (RD2a), with how far all of it is. `titled`: whether the group's own heading says it. */
+export function NoMilestone({ none, titled, moves, adds, drawn }: { none: NoneShown; titled?: boolean; moves?: CardMoves; adds?: AddsHere; drawn: ReactNode }) {
   const drop = moves ? (taskId: string) => {
     const card = moves.cardOf(taskId)
     if (card && !none.cards.some(c => c.id === taskId)) moves.move(card, null)
@@ -174,7 +185,7 @@ export function NoMilestone({ none, titled, moves, adds, drawn }: { none: ShownC
   return (
     <Foldable
       name={NO_MILESTONE} onDropTask={drop} adds={adds}
-      head={(fold, add) => <header className={HEAD}>{fold}{titled ? <h2 className="text-h3 font-medium text-text-primary">No milestone</h2> : <h3 className="text-body font-medium text-text-primary">No milestone</h3>}{add}</header>}
+      head={(fold, add) => <NoMilestoneHead none={none} titled={titled} fold={fold} add={add} />}
     >
       {drawn}
       {none.hidden > 0 && <p className={`py-1.5 text-small text-text-muted ${UNDER}`}>{hiddenWords(none.hidden)}</p>}

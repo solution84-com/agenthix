@@ -31,8 +31,11 @@ export type RoadmapCard = PlanCard & {
 
 /** Cards, and how many more the filters leave out. */
 export type ShownCards = { cards: RoadmapCard[]; hidden: number }
-/** What has no milestone. `ungrouped`: the tasks in none of the cards, for Timeline alone: in the other views they are in Tasks (RD19b). */
-export type NoneShown = ShownCards & { ungrouped?: MilestoneTotal }
+/**
+ * What has no milestone. `ungrouped`: the tasks in none of its cards (RD4a). `total`: those, the cards and what is beneath the cards
+ * with none either; like a milestone's, no filter of cards changes either (RD5).
+ */
+export type NoneShown = ShownCards & { ungrouped: MilestoneTotal; total: MilestoneTotal }
 
 export type RoadmapSection = ShownCards & {
   milestone: MilestoneNamed

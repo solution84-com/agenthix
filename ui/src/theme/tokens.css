@@ -104,6 +104,11 @@
   --color-type-epic-subtle: #3b1d5c;
   --color-type-initiative: #7dd3fc;
   --color-type-initiative-subtle: #0c3a54;
+  /* A task's status on a roadmap card, its words and its fill: blue in progress, green done; not started is a neutral chip */
+  --color-status-progress: #93c5fd;
+  --color-status-progress-subtle: #1e3a6e;
+  --color-status-done: #6ee7b7;
+  --color-status-done-subtle: #0f3d30;
   /* A terminal: commands and their output, shown as a machine prints them */
   --color-terminal: #1e293b;
   --color-terminal-text: #f1f5f9;
@@ -243,6 +248,10 @@
   --color-type-epic-subtle: #f3e8ff;
   --color-type-initiative: #0369a1;
   --color-type-initiative-subtle: #e0f2fe;
+  --color-status-progress: #1d4ed8;
+  --color-status-progress-subtle: #dbeafe;
+  --color-status-done: #047857;
+  --color-status-done-subtle: #d1fae5;
   --color-sunrise-from: #2f6fed;
   --color-sunrise-via: #8b5cf6;
   --color-sunrise-to: #f472b6;

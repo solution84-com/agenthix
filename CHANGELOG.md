@@ -7,6 +7,16 @@ Agenthix, not for its developers. The rule for when an entry is written is in
 
 ## [Unreleased]
 
+### Changed
+
+- **A status on the Roadmap has a colour**: blue in progress, green done, grey before that, on the cards of Cards and Flow. The word is always there.
+
+### Fixed
+
+- **The Roadmap counts every task.** Tasks in no epic and no milestone were left out of Cards and Flow without a word, and a project with only such
+  tasks wasn't there at all. They are now a card, **Ungrouped tasks**, under **No milestone**, which has a total too. It opens a list
+  where you give several a parent at once.
+
 ## [0.2.0] - 2026-12-18
 
 ### Added

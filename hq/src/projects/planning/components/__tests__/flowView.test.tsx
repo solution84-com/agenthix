@@ -3,7 +3,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router'
-import { away, card, section, unopened } from '../../__tests__/roadmapFixtures'
+import { away, card, section, unopened, without } from '../../__tests__/roadmapFixtures'
 import type { CardFlow } from '../../flow'
 import type { RoadmapSection } from '../../roadmapTypes'
 import { ZoomTools } from '../roadmap/FlowSections'
@@ -67,7 +67,7 @@ describe('the finish line @SC-2489', () => {
     expect(where()).toBe('/roadmap')
   })
   it('is not there under No milestone', () => {
-    render(<MemoryRouter><NoMilestonePart none={{ cards: [card(1, { flow: waits() })], hidden: 0 }} titled={false} how={how} /></MemoryRouter>)
+    render(<MemoryRouter><NoMilestonePart href="/milestones/none" none={without([card(1, { flow: waits() })])} titled={false} how={how} /></MemoryRouter>)
     expect(screen.queryByTestId('flow-finish')).toBeNull()
   })
 })
@@ -184,11 +184,16 @@ describe('what has no links @SC-2484 @SC-2485', () => {
     expect(screen.getByRole('button', { name: 'Hide Epics' })).toBeTruthy()
     expect(node(/Task 11/)).toBeTruthy()
   })
-  it('has no line under No milestone, nor any ungrouped tasks', () => {
-    render(<MemoryRouter><NoMilestonePart none={{ cards: epics(3), hidden: 0 }} titled={false} how={how} /></MemoryRouter>)
+  it('has no line under No milestone, where ungrouped tasks open a list of their own', () => {
+    render(<MemoryRouter><NoMilestonePart href="/milestones/none" none={without(epics(3), { ungrouped: { done: 12, total: 415, atRisk: 0 } })} titled={false} how={how} /></MemoryRouter>)
     expect(group('Epics').getByText('3 with no links')).toBeTruthy()
     expect(screen.queryAllByTestId('flow-line')).toEqual([])
-    expect(screen.queryByTestId('ungrouped-card')).toBeNull()
+    const ungrouped = screen.getByTestId('ungrouped-card')
+    expect([ungrouped.getAttribute('href'), ungrouped.textContent]).toEqual(['/milestones/none', 'Ungrouped tasks415 in no epic or initiative12 of 415 done'])
+  })
+  it('shows ungrouped tasks under No milestone where there is no epic at all', () => {
+    render(<MemoryRouter><NoMilestonePart href="/milestones/none" none={without([], { ungrouped: { done: 0, total: 7, atRisk: 0 } })} titled={false} how={how} /></MemoryRouter>)
+    expect(screen.getByTestId('ungrouped-card').textContent).toContain('7 in no epic or initiative')
   })
 })
 
@@ -227,7 +232,7 @@ describe('what a card holds up that has no card here @SC-2437', () => {
 
 describe('No milestone as a flow @SC-2437', () => {
   it('ends at nothing', () => {
-    render(<MemoryRouter><NoMilestonePart none={{ cards: [card(1, { flow: waits() }), card(2, { flow: waits(['t1']) })], hidden: 1 }} titled={false} how={how} /></MemoryRouter>)
+    render(<MemoryRouter><NoMilestonePart href="/milestones/none" none={without([card(1, { flow: waits() }), card(2, { flow: waits(['t1']) })], { hidden: 1 })} titled={false} how={how} /></MemoryRouter>)
     expect(screen.getAllByTestId('flow-card').map(n => n.dataset.kind)).toEqual(['card', 'card'])
     expect(screen.getAllByTestId('flow-line')).toHaveLength(1)
     expect(screen.getByText('1 card hidden by the filters')).toBeTruthy()

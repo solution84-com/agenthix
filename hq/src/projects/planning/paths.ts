@@ -11,6 +11,7 @@ export type GroupBy = 'project' | 'date' | 'product'
 export const PROJECT_PARAM = 'project'
 export const VIEW_PARAM = 'view'
 const GROUP_PARAM = 'group'
+export const FROM_PARAM = 'from'
 /** What a timeline shows: how close, and the day at its left edge where that isn't today's place. */
 const SCALE_PARAM = 'scale', DAY_PARAM = 'day'
 
@@ -64,7 +65,7 @@ const among = <T extends string>(all: readonly T[]) => (value: string): value is
 export function filtersOf(params: URLSearchParams): ChosenFilters {
   const all = (name: string, reads: RegExp) => [...new Set(params.getAll(name))].filter(v => reads.test(v)).slice(0, CHOSEN_MAX)
   return inUse({
-    from: all('from', /^([A-Z]{2,6}|unseen|yours|space:[a-z0-9-]{1,32})$/), ...(params.get('nomilestone') === 'no' ? { noMilestone: false } : {}),
+    from: all(FROM_PARAM, /^([A-Z]{2,6}|unseen|yours|space:[a-z0-9-]{1,32})$/), ...(params.get('nomilestone') === 'no' ? { noMilestone: false } : {}),
     statuses: all('status', /^(BACKLOG|TODO|IN_PROGRESS|DONE):.{1,40}$/), agentIds: all('agent', /^[A-Za-z0-9_-]{1,64}$/),
     priorities: PRIORITIES.filter(p => params.getAll('priority').includes(p)), attention: all('needs', /./).filter(among(ATTENTION)),
     productIds: all('product', /^[A-Za-z0-9_-]{1,64}$/),
@@ -81,7 +82,7 @@ const put = (params: URLSearchParams, name: string, value: string | undefined) =
 export function withFilters(params: URLSearchParams, f: ChosenFilters): URLSearchParams {
   const next = new URLSearchParams(params)
   const putAll = (name: string, values: readonly string[] = []) => { next.delete(name); for (const v of values) next.append(name, v) }
-  putAll('from', f.from)
+  putAll(FROM_PARAM, f.from)
   put(next, 'nomilestone', f.noMilestone === false ? 'no' : undefined)
   putAll('status', f.statuses)
   putAll('agent', f.agentIds)

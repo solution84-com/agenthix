@@ -4,7 +4,7 @@ import React from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router'
-import { answer, BAKERY, byDate, card, listed, section, unopened, VANS } from '../../__tests__/roadmapFixtures'
+import { answer, BAKERY, byDate, card, listed, section, unopened, VANS, without } from '../../__tests__/roadmapFixtures'
 
 // ui's icons come with a React of their own here: hq's is used for both.
 vi.mock('../../../../../../ui/node_modules/lucide-react/dist/esm/lucide-react.mjs', async () => await import('lucide-react'))
@@ -58,6 +58,35 @@ describe('sections and cards @SC-2436', () => {
     for (const words of ['Epic', 'BAKE-4', 'To do', 'At risk']) expect(within(c).getByText(words)).toBeTruthy()
     expect(within(c).getByTitle('Due 3 days after Milestone 1')).toBeTruthy()
     expect(c.textContent).toContain('2 of 5')
+  })
+
+  it('colours a status by the state it is in, whatever it is called, and always says it @SC-2602', () => {
+    roadmap([section(1, { cards: [card(4, { status: 'Backlog', state: 'BACKLOG' }), card(5), card(6, { status: 'Being baked', state: 'IN_PROGRESS' }), card(7, { status: 'Done', state: 'DONE' })] })])
+    show()
+    const look = (name: string) => within(part('Milestone 1').getByTitle(name)).queryByText(/./) ?? part('Milestone 1').getByTitle(name)
+    for (const name of ['Backlog', 'To do']) expect(look(name).className).toContain('bg-chip')
+    expect(look('Being baked').className).toContain('text-status-progress')
+    expect(look('Done').className).toContain('text-status-done')
+  })
+
+  it('under No milestone has its total, and its ungrouped tasks as the last card, which opens the list of them @SC-2601', () => {
+    const none = without([card(4)], { ungrouped: { done: 12, total: 415, atRisk: 0 }, total: { done: 18, total: 444, atRisk: 0 } })
+    const links = () => part('No milestone').getAllByRole('link').map(l => l.getAttribute('href'))
+    ops.data.getRoadmap = answer([{ kind: 'project', project: BAKERY, sections: [], none }])
+    show()
+    expect(part('No milestone').getByRole('img', { name: '18 of 444 done' })).toBeTruthy()
+    expect(part('No milestone').getByTestId('ungrouped-card').textContent).toBe('Ungrouped tasks415 in no epic or initiative12 of 415 done')
+    expect(links()).toEqual(['/tasks/BAKE-4', '/milestones/none?project=BAKE'])
+    cleanup()
+    ops.data.getRoadmap = answer(byDate([], none))
+    show({}, '/roadmap?group=date&from=space:shops')
+    expect(links()).toEqual(['/tasks/BAKE-4', '/milestones/none?from=space%3Ashops'])
+    cleanup()
+    // With no epic and no milestone at all, the tasks are still there.
+    ops.data.getRoadmap = answer([{ kind: 'none', sections: [], none: without([], { ungrouped: { done: 0, total: 7, atRisk: 0 }, total: { done: 0, total: 7, atRisk: 0 } }) }])
+    show({ only: 'p1' })
+    expect(links()).toEqual(['/milestones/none?project=BAKE'])
+    expect(screen.queryByText('Nothing has a milestone yet')).toBeNull()
   })
 
   it('gives one the person can’t open its name and date and the same total, a link that names nothing, and how much they can’t see as words alone', () => {
@@ -125,7 +154,7 @@ describe('dragging a card @SC-2436', () => {
     expect(ops.plan).not.toHaveBeenCalled()
   })
   it('takes it off its milestone on No milestone, and says so where the milestone isn’t its own', async () => {
-    ops.data.getRoadmap = answer(byDate([section(1, { cards: [card(4), card(5, { ownMilestone: false })] })], { cards: [card(6)], hidden: 0 }))
+    ops.data.getRoadmap = answer(byDate([section(1, { cards: [card(4), card(5, { ownMilestone: false })] })], without([card(6)])))
     show()
     await dragTo(/Task 4/, 'No milestone')
     expect(ops.plan).toHaveBeenCalledWith({ taskId: 't4', milestoneId: null })
@@ -234,7 +263,7 @@ describe('+ New @SC-2470', () => {
 describe('+ beside a milestone and No milestone @SC-2470', () => {
   const plus = (name: RegExp) => screen.queryByRole('button', { name })
   it('opens the box under its head, for whoever could add there; not on one released, out of sight or of a closed project', () => {
-    ops.data.getRoadmap = answer(byDate([section(1), unopened(2), section(3, { milestone: { released: true } }), section(4, { milestone: { project: VANS } }), section(5, { milestone: { project: { id: 'p3', key: 'OLD', name: 'Old' } } })], { cards: [card(4)], hidden: 0 }))
+    ops.data.getRoadmap = answer(byDate([section(1), unopened(2), section(3, { milestone: { released: true } }), section(4, { milestone: { project: VANS } }), section(5, { milestone: { project: { id: 'p3', key: 'OLD', name: 'Old' } } })], without([card(4)])))
     show({ projects: [listed(), listed({ ...VANS, myRole: 'VIEWER' }), listed({ id: 'p3', key: 'OLD', name: 'Old', closedAt: '2030-01-01' })] })
     expect(screen.getAllByRole('button', { name: /^Add (to|an epic)/ }).map(b => b.getAttribute('aria-label'))).toEqual(['Add to Milestone 1', 'Add to Milestone 4', 'Add an epic with no milestone'])
     expect(screen.queryByText(/^box:/)).toBeNull()
@@ -247,7 +276,7 @@ describe('+ beside a milestone and No milestone @SC-2470', () => {
     expect(plus(/^Add/)).toBeNull()
   })
   it('starts in the section’s own project, and in one project’s roadmap in that project', () => {
-    ops.data.getRoadmap = answer([{ kind: 'project', project: BAKERY, sections: [], none: { cards: [card(4)], hidden: 0 } }])
+    ops.data.getRoadmap = answer([{ kind: 'project', project: BAKERY, sections: [], none: without([card(4)]) }])
     show()
     fireEvent.click(plus(/no milestone/)!)
     expect(screen.getByText('box: none - start p1')).toBeTruthy()
@@ -322,7 +351,7 @@ describe('the groups @SC-2436', () => {
   it('are each project in the panel’s order, then those out of sight; each folds', () => {
     const groups: RoadmapGroup[] = [
       { kind: 'unseen', sections: [unopened(3)], none: null }, { kind: 'project', project: VANS, sections: [section(2)], none: null },
-      { kind: 'project', project: BAKERY, sections: [section(1, { cards: [card(4)] }), section(4)], none: { cards: [card(7)], hidden: 0 } },
+      { kind: 'project', project: BAKERY, sections: [section(1, { cards: [card(4)] }), section(4)], none: without([card(7)]) },
     ]
     ops.data.getRoadmap = answer(groups)
     show({ projects: [listed(), listed(VANS)] })
@@ -335,7 +364,7 @@ describe('the groups @SC-2436', () => {
     expect(screen.queryByText('Task 4')).toBeNull()
   })
   it('in one project’s roadmap are its own, the others’ and what has none, with no Group by', () => {
-    ops.data.getRoadmap = answer([{ kind: 'own', sections: [section(1)], none: null }, { kind: 'others', sections: [section(2, { milestone: { project: VANS } })], none: null }, { kind: 'none', sections: [], none: { cards: [card(4)], hidden: 0 } }])
+    ops.data.getRoadmap = answer([{ kind: 'own', sections: [section(1)], none: null }, { kind: 'others', sections: [section(2, { milestone: { project: VANS } })], none: null }, { kind: 'none', sections: [], none: without([card(4)]) }])
     show({ only: 'p1' })
     expect(titles()).toEqual(['This project’s milestones', 'Other projects’ milestones', 'No milestone'])
     expect(part('Milestone 2').getByText(/Delivery vans/)).toBeTruthy()

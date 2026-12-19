@@ -70,7 +70,7 @@ export function MilestonePage({ milestone: m, refreshMs, onDeleted }: { mileston
   }
   const id = { milestoneId: m.id }
   const all = [...m.tasks.cards, ...m.tasks.ungrouped]
-  const grouping = useGrouping({ milestone: m, onFailure: text => attention.show({ text }) })
+  const grouping = useGrouping({ ...m.tasks, of: m.project.id, closed: released, onFailure: text => attention.show({ text }) })
   const mayTakeOff = new Set(all.filter(t => t.mayTakeOff).map(t => t.id))
   const actionOf = (t: PlanCard) => {
     if (!mayTakeOff.has(t.id)) return undefined

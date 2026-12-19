@@ -29,7 +29,7 @@ const WORK_REFRESH_MS = 30_000
  * The roadmap over dates, its third view (roadmap.md RD19): the same groups, milestones, filters and totals as Cards and
  * Flow, as rows that open in place beside a chart. What is under a row is read when it is opened.
  */
-export function RoadmapTimeline({ groups, projects, only, released, asked, covers, live, fresh, onMade, addsTo, addsToNone, scale, onScale, from, onFrom }: {
+export function RoadmapTimeline({ groups, projects, only, released, asked, covers, live, fresh, onMade, addsTo, addsToNone, listOfNone, scale, onScale, from, onFrom }: {
   groups: readonly RoadmapGroup[]
   projects: readonly ListedProject[]
   only?: string
@@ -44,6 +44,8 @@ export function RoadmapTimeline({ groups, projects, only, released, asked, cover
   onMade: (id: string) => void
   addsTo: (m: MilestoneNamed) => AddsHere | undefined
   addsToNone: (project: RoadmapGroup['project']) => AddsHere | undefined
+  /** Where the ungrouped tasks with no milestone are listed. */
+  listOfNone: (project: RoadmapGroup['project']) => string
   scale: TimelineScale
   onScale: (scale: TimelineScale) => void
   from?: string
@@ -78,7 +80,7 @@ export function RoadmapTimeline({ groups, projects, only, released, asked, cover
           const inside = (
             <>
               {g.sections.map((s, n) => draw(s, sectionKey(s, n), groupSaysProject(g), depth, addsTo(s.milestone)))}
-              {g.none && <TimelineNoMilestone none={g.none} projectId={only ?? g.project?.id} adds={addsToNone(g.project)} depth={depth} />}
+              {g.none && <TimelineNoMilestone none={g.none} href={listOfNone(g.project)} projectId={only ?? g.project?.id} adds={addsToNone(g.project)} depth={depth} />}
             </>
           )
           if (!titled) return <div key={g.kind}>{inside}</div>

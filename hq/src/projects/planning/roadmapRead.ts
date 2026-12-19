@@ -14,9 +14,9 @@ import { blockedCards, readLinks, type Links } from './links'
 import { milestoneAddress } from './milestoneAddress'
 import { dayOf, planCards, readCards, type CardRead, type Reader } from './planCards'
 import { milestonesDueFor, readPlanIn, readPlanOf, readPlanOfNone } from './planRead'
-import { beneath, milestoneOf, milestoneTotal, type Plan, type PlanTask, type Sees } from './progress'
+import { beneath, milestoneOf, milestoneTotal, type MilestoneTotal, type Plan, type PlanTask, type Sees } from './progress'
 import { choosesCards, optionsOf, parseRoadmapFilter, productsChosen, shows, type RoadmapFilter } from './roadmapFilter'
-import { groupsByProduct } from './roadmapByProduct'
+import { groupsByProduct, NO_TASKS } from './roadmapByProduct'
 import { allProductNodes } from '../../products/projectProducts'
 import { forestOrder } from '../../products/productTree'
 import { chosenFrom, type Chosen } from './roadmapFrom'
@@ -37,6 +37,10 @@ export type Look = {
   /** The products the filter chooses and every one under them (`productsChosen`); none where it chooses none. */ products?: ReadonlySet<string>
   /** Every product, as its tree draws it: the order products are offered and grouped in. */ productOrder?: readonly string[]
 }
+
+/** The projects whose tasks with no milestone are looked at: of the one, or of all the reader sees, those chosen. */
+export const chosenHere = ({ reader, only, chosen: { projects } }: Pick<Look, 'reader' | 'only' | 'chosen'>): Sees =>
+  new Set((only === undefined ? [...reader.sees] : [only]).filter(id => projects?.has(id) ?? true))
 
 /** The milestones on a roadmap, before any filter: those of the projects looked at, and those their tasks are due for. */
 export async function onRoadmap({ reader, only }: Pick<Look, 'reader' | 'only'>): Promise<Prisma.MilestoneWhereInput> {
@@ -72,27 +76,35 @@ async function readSections(milestones: readonly MilestoneRow[], { reader, only,
 }
 
 /**
- * What has no milestone among these projects' epics and initiatives, and how far each is: their tasks are read only
- * under a card. With `dates`, what is in no card is counted as well. `apart`: a part for each project. `keep`: of every project in `here`, those just made, whether theirs was chosen or not.
+ * What has no milestone among these projects' tasks: its epics and initiatives as cards, with what is beneath each, and how many are
+ * in none of them. `apart`: a part for each project. `keep`: of every project in `here`, those just made, whether theirs was chosen or not.
  */
-type NoneRead = Read & { /** One for each of `parts`. */ ungrouped: (Pick<NoneShown, 'ungrouped'> & { projectId: string })[] }
+type NoneRead = Read & { /** One for each of `parts`. */ beside: (Pick<NoneShown, 'ungrouped' | 'total'> & { projectId: string })[]; totalOf: (cards: readonly PlanTask[], loose: MilestoneTotal) => MilestoneTotal }
 async function readNone(projectIds: Sees, { reader, dates }: Look, apart: boolean, here: Sees, keep: readonly string[] = []): Promise<NoneRead> {
-  const above = await readPlanOfNone([...(keep.length > 0 ? here : projectIds)], dates)
+  const above = await readPlanOfNone([...(keep.length > 0 ? here : projectIds)])
   const { cards: chosen, ungrouped } = inNone(above, projectIds), there = new Set(chosen.map(t => t.id))
   const tasks = keep.length === 0 ? chosen : [...chosen, ...inNone(above, here).cards.filter(t => keep.includes(t.id) && !there.has(t.id))]
   const plan = await readPlanOf(tasks.map(t => t.id))
-  const beside = dates ? ungrouped : []
   // Whose each part is: a project with any, or the first of them where they are together.
-  const whose = [...new Set([...tasks, ...beside].map(t => t.projectId))].slice(0, apart ? undefined : 1)
+  const whose = [...new Set([...tasks, ...ungrouped].map(t => t.projectId))].slice(0, apart ? undefined : 1)
   const ofPart = (projectId: string) => (t: PlanTask) => !apart || t.projectId === projectId
   const dated = dates ? datedIn(plan, reader.sees) : null
+  // As each card counts what is beneath it, but for what is due for a milestone of its own, which that one's total has.
+  const totalOf: NoneRead['totalOf'] = (cards, loose) => {
+    const inCards = milestoneTotal(plan, [...new Set(cards.flatMap(t => [t, ...beneath(plan, t.id)]))].filter(t => milestoneOf(plan, t.id) === null))
+    return { done: loose.done + inCards.done, total: loose.total + inCards.total, atRisk: loose.atRisk + inCards.atRisk }
+  }
+  const besideOf = (projectId: string) => {
+    const loose = milestoneTotal(above, ungrouped.filter(ofPart(projectId)))
+    return { projectId, ungrouped: loose, total: totalOf(tasks.filter(ofPart(projectId)), loose) }
+  }
   return {
-    plan, dated, parts: whose.map(id => tasks.filter(ofPart(id))),
-    ungrouped: whose.map(projectId => ({ projectId, ...(dates ? { ungrouped: milestoneTotal(above, beside.filter(ofPart(projectId))) } : {}) })),
-    covers: dated && spanOf([dated.cover(tasks), datedIn(above, reader.sees).cover(beside)]), cards: await readCards(plan, tasks.map(t => t.id), reader),
+    totalOf, plan, dated, parts: whose.map(id => tasks.filter(ofPart(id))),
+    beside: whose.map(besideOf),
+    covers: dated && spanOf([dated.cover(tasks), datedIn(above, reader.sees).cover(ungrouped)]), cards: await readCards(plan, tasks.map(t => t.id), reader),
   }
 }
-const NONE: NoneRead = { plan: { tasks: new Map(), children: new Map(), milestones: new Map() }, parts: [], cards: new Map(), dated: null, covers: null, ungrouped: [] }
+const NONE: NoneRead = { plan: { tasks: new Map(), children: new Map(), milestones: new Map() }, parts: [], cards: new Map(), dated: null, covers: null, beside: [], totalOf: (_, loose) => loose }
 
 /** The links of everything the reader sees in these cards, and which card each is in. */
 async function linksOf(reads: readonly Read[], { reader, only }: Look, noneOf: Sees): Promise<{ links: Links; cardOfTask: (t: PlanTask) => string | null }> {
@@ -144,7 +156,7 @@ export async function readRoadmap(look: Look, groupBy: GroupBy = 'date'): Promis
   const { reader, only, filter, chosen } = look
   const all = await onRoadmap(look), where = { AND: [all, ofChosen(chosen, reader.sees, filter.keep)] }
   const here = only === undefined ? [...reader.sees] : [only]
-  const noneOf: Sees = !chosen.none ? new Set() : new Set(here.filter(id => chosen.projects?.has(id) ?? true))
+  const noneOf: Sees = !chosen.none ? new Set() : chosenHere(look)
   const [milestones, released, from, none] = await Promise.all([
     prisma.milestone.findMany({ where: { AND: [where, { releasedAt: null }] }, orderBy: NEXT_FIRST, select: MILESTONE }),
     prisma.milestone.count({ where: { AND: [where, { releasedAt: { not: null } }] } }),
@@ -157,9 +169,9 @@ export async function readRoadmap(look: Look, groupBy: GroupBy = 'date'): Promis
   const byProduct = only === undefined && groupBy === 'product'
   return {
     groups: byProduct
-      ? groupsByProduct({ sections: read.sections, none: none.parts[0] ?? [], beside: none.ungrouped[0]?.ungrouped ? { ungrouped: none.ungrouped[0].ungrouped } : null, cards: new Map([...read.cards, ...none.cards]), order: look.productOrder ?? [] },
+      ? groupsByProduct({ sections: read.sections, none: none.parts[0] ?? [], ungrouped: none.beside[0]?.ungrouped ?? NO_TASKS, totalOfNone: none.totalOf, cards: new Map([...read.cards, ...none.cards]), order: look.productOrder ?? [] },
         shownOf, (s, shown) => wireOf(s, reader, shown))
-      : groupsOf(look, groupBy, sections, none.ungrouped.map(({ projectId, ...beside }, n) => ({ projectId, shown: { ...shownOf(none.parts[n]!), ...beside } }))),
+      : groupsOf(look, groupBy, sections, none.beside.map(({ projectId, ...beside }, n) => ({ projectId, shown: { ...shownOf(none.parts[n]!), ...beside } }))),
     released,
     ...(look.dates ? { covers: spanOf([read.covers, none.covers]) } : {}),
     options: {

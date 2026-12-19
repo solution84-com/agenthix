@@ -53,7 +53,8 @@ Single source of truth: [`ui/src/theme/tokens.css`](src/theme/tokens.css). It de
 - Shared by every portal — the state colours; Cloud's badge (`--color-cloud`, `--color-cloud-subtle`) and sunrise
   (`--color-sunrise-from` / `-via` / `-to`, `--color-on-sunrise`); a built-in task type's pill, its words and its fill at
   4.5:1 or more (`--color-type-epic` purple, `--color-type-initiative` blue, each with `-subtle`; every other type is a
-  neutral `chip`); a terminal (`--color-terminal`,
+  neutral `chip`); a status's pill on a roadmap card, at 4.5:1 or more too (`--color-status-progress` blue,
+  `--color-status-done` green, each with `-subtle`); a terminal (`--color-terminal`,
   `--color-terminal-text`)
 
 ### Surfaces: what sits on which
@@ -439,6 +440,8 @@ Current contents of `@agenthix/ui` (canonical; hq consumes them):
 - `TaskTypePill`: a task's type as a word, the one way a type is shown, never an icon: first on a row's or a card's quiet
   line, and where types are listed. Its colour follows the built-in type
   (`kind`), never the name, which anyone may type: Epic purple, Initiative blue, every other type neutral
+- `TaskStatusPill`: a task's own status on a roadmap card, always as its word. Its colour follows the task state (`state`),
+  never the status's name: blue in progress, green done, neutral before either
 - `AgentPicker`, `TaskComment` (one comment, with what can be done with it in its `aside`; the topics it is drawn in are hq's),
   `TaskMetaSidebar`
 - `TaskFilterBar` (with `EMPTY_TASK_FILTER`, `isFilterActive`, `applyTaskFilters`)

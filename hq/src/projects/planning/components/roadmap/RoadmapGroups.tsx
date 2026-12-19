@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { ChevronDown, ChevronRight } from 'lucide-react'
 import { FOCUS_RING, PlaceAvatar } from '@agenthix/ui/primitives'
 import { projectLabel, type ListedProject } from '../../roadmapProjects'
-import type { RoadmapGroup, RoadmapSection, ShownCards } from '../../roadmapTypes'
+import type { NoneShown, RoadmapGroup, RoadmapSection } from '../../roadmapTypes'
 import { GROUP_TITLES, groupSaysProject, groupTitle, sectionKey } from '../../roadmapWords'
 
 /** As the panel lists the projects, then what is in none of them. */
@@ -38,7 +38,7 @@ export function RoadmapGroups({ groups, projects, drawSection, drawNone }: {
   projects: readonly ListedProject[]
   drawSection: (s: RoadmapSection, key: string, saysProject: boolean) => ReactNode
   /** `project`: whose they are; none where they are of every project. */
-  drawNone: (none: ShownCards, titled: boolean, project?: RoadmapGroup['project']) => ReactNode
+  drawNone: (none: NoneShown, titled: boolean, project?: RoadmapGroup['project']) => ReactNode
 }) {
   return inPanelOrder(groups, projects).map((g) => {
     const saysProject = groupSaysProject(g)

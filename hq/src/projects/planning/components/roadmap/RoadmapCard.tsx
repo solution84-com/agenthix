@@ -1,7 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react'
 import { Link } from 'react-router'
 import { CARD_CHOSEN, CARD_CLICKABLE, FOCUS_RING, StatePill } from '@agenthix/ui/primitives'
-import { TaskTypePill } from '@agenthix/ui/tasks'
+import { TaskStatusPill, TaskTypePill } from '@agenthix/ui/tasks'
 import { taskHref } from '../links'
 import type { PlanCard } from '../../planCards'
 import type { MilestoneTotal } from '../../progress'
@@ -23,8 +23,8 @@ export function CardRows({ card: c, from, children }: { card: PlanCard; /** Wher
         <span className="shrink-0">{c.key}</span>
         {c.atRisk && <span className="ml-auto flex"><RiskPill why={c.atRisk} /></span>}
       </span>
-      <span className="flex justify-between gap-2 text-micro text-text-secondary">
-        <span className="min-w-0 truncate">{c.status}{c.products?.length ? <span className="text-text-muted"> · {c.products.map(p => p.name).join(', ')}</span> : null}</span>
+      <span className="flex items-center justify-between gap-2 text-micro text-text-secondary">
+        <span className="flex min-w-0 items-center gap-1.5"><TaskStatusPill name={c.status} state={c.state} />{c.products?.length ? <span className="min-w-0 truncate text-text-muted">{c.products.map(p => p.name).join(', ')}</span> : null}</span>
         {c.progress && <span className="shrink-0 tabular-nums">{c.progress.done} of {c.progress.total}<span className="sr-only"> done</span></span>}
       </span>
       {c.progress && <ProgressBar {...c.progress} />}
@@ -54,7 +54,7 @@ export function StackRows({ said, count }: { said: string; count: { done: number
 
 /**
  * A milestone's tasks in no epic or initiative, as one last card (RD4a). It is no task: it is drawn as a stack, it has no
- * type, key or status, and it isn't dragged. It opens the milestone's page at the list of them.
+ * type, key or status, and it isn't dragged. It opens the list of them: on the milestone's page, or a page of its own for those with none.
  */
 export function UngroupedCard({ count, href, inFlow = false }: { count: MilestoneTotal; href: string; inFlow?: boolean }) {
   return (

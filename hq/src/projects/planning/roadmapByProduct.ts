@@ -14,12 +14,16 @@ export type ByProductRead<M> = {
   sections: readonly Raw<M>[]
   /** The cards with no milestone. */
   none: readonly PlanTask[]
-  /** What Timeline counts beside them. */
-  beside: { ungrouped?: MilestoneTotal } | null
+  /** How many with no milestone are in none of those: they name no card's product, so they are under No product alone. */
+  ungrouped: MilestoneTotal
+  /** How far these cards and so many beside them are. */
+  totalOfNone: (cards: readonly PlanTask[], ungrouped: MilestoneTotal) => MilestoneTotal
   cards: ReadonlyMap<string, CardRead>
   /** Every product, as its tree draws it. */
   order: readonly string[]
 }
+
+export const NO_TASKS: MilestoneTotal = { done: 0, total: 0, atRisk: 0 }
 
 export function groupsByProduct<M>(
   read: ByProductRead<M>, shownOf: (tasks: readonly PlanTask[]) => ShownCards, wireOf: (s: Raw<M>, shown: ShownCards) => RoadmapSection,
@@ -30,19 +34,19 @@ export function groupsByProduct<M>(
   const place = (id: string) => { const at = read.order.indexOf(id); return at === -1 ? Number.MAX_SAFE_INTEGER : at }
   const products = [...named.values()].sort((a, b) => place(a.id) - place(b.id) || a.name.localeCompare(b.name))
 
-  const groupOf = (which: (t: PlanTask) => boolean, keepEmpty: (s: Raw<M>) => boolean): { sections: RoadmapSection[]; none: NoneShown | null } => {
+  const groupOf = (which: (t: PlanTask) => boolean, keepEmpty: (s: Raw<M>) => boolean, ungrouped = NO_TASKS): { sections: RoadmapSection[]; none: NoneShown | null } => {
     const sections = read.sections.flatMap((s) => {
       const shown = shownOf(s.section.cards.filter(which))
       return shown.cards.length > 0 || keepEmpty(s) ? [wireOf(s, shown)] : []
     })
-    const none = shownOf(read.none.filter(which))
-    return { sections, none: none.cards.length > 0 ? none : null }
+    const mine = read.none.filter(which), none = shownOf(mine)
+    // No milestone is no one thing, as a milestone is: its total here is of what the group has of it.
+    return { sections, none: none.cards.length > 0 || ungrouped.total > 0 ? { ...none, ungrouped, total: read.totalOfNone(mine, ungrouped) } : null }
   }
   const groups: RoadmapGroup[] = products.map(product => ({
     kind: 'product', product, ...groupOf(t => productsOf(t).some(p => p.id === product.id), () => false),
   }))
-  const rest = groupOf(t => productsOf(t).length === 0, s => s.section.cards.length === 0)
-  const restNone = rest.none ?? (read.beside?.ungrouped ? { cards: [], hidden: 0 } : null)
-  groups.push({ kind: 'noProduct', sections: rest.sections, none: restNone && { ...restNone, ...(read.beside ?? {}) } })
+  const rest = groupOf(t => productsOf(t).length === 0, s => s.section.cards.length === 0, read.ungrouped)
+  groups.push({ kind: 'noProduct', ...rest })
   return groups.filter(g => g.sections.length > 0 || g.none !== null)
 }

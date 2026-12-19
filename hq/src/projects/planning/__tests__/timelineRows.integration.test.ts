@@ -120,8 +120,7 @@ describe('a row that is opened @SC-2474', () => {
   it('gives a project with no epic and no milestone its tasks', async () => {
     await w.task(w.bakery.id, 'Only a task')
     const roadmap = (args: object) => getRoadmap({ projectId: w.bakery.id, ...args }, as(w.baker))
-    expect((await roadmap({})).groups).toEqual([])
-    expect((await roadmap({ dates: true })).groups).toMatchObject([{ kind: 'none', none: { cards: [], ungrouped: { total: 1 } } }])
+    for (const view of [{}, { flow: true }, { dates: true }]) expect((await roadmap(view)).groups).toMatchObject([{ kind: 'none', none: { cards: [], ungrouped: { total: 1 } } }])
   })
 
   it('is read 200 at a time, none of them twice', async () => {

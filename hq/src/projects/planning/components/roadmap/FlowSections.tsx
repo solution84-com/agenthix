@@ -6,7 +6,7 @@ import { layoutFlow, splitLinked, type FlowLayout, type GroupKind } from '../../
 import type { RoadmapCard } from '../../roadmapTypes'
 import { fitting, flowWidth, MAX_ZOOM, MIN_ZOOM, zoomed } from './flowGeometry'
 import { MilestoneFlow, type FlowEnd } from './MilestoneFlow'
-import { UNDER } from './RoadmapSections'
+import { UNDER, type Ungrouped } from './RoadmapSections'
 
 interface Split { /** Laid out; none where no card has a link. */ linked: FlowLayout | null; alone: RoadmapCard[] }
 
@@ -38,17 +38,17 @@ function WhenSeen({ children }: { children: () => ReactNode }) {
 
 /**
  * A part of the roadmap as a flow: what waits for what, then what has no links, in groups (RD8c). `fresh`: what was just
- * made here, so its group is open (RD7b). `milestone`: what it ends at.
+ * made here, so its group is open (RD7b). `milestone`: what it ends at. `ungrouped`: the tasks in none of the cards.
  */
-export function FlowPart({ cards, zoom, fresh, milestone }: { cards: readonly RoadmapCard[]; zoom: number; fresh: readonly string[]; milestone?: FlowEnd }) {
+export function FlowPart({ cards, zoom, fresh, milestone, ungrouped: loose }: { cards: readonly RoadmapCard[]; zoom: number; fresh: readonly string[]; milestone?: FlowEnd; ungrouped: Ungrouped | null }) {
   const [chosen, setChosen] = useState<Partial<Record<GroupKind, boolean>>>({})
-  const ends = !!milestone, ungrouped = !!milestone?.ungrouped
+  const ends = !!milestone, ungrouped = !!loose
   const layout = useMemo(() => {
     const { linked, alone } = splitOf(cards, ends)
     return withGroups(linked, alone, { ends, ungrouped, open: which => chosen[which] ?? alone.some(c => c.type.kind === which && fresh.includes(c.id)) })
   }, [cards, ends, ungrouped, chosen, fresh])
   const onOpen = useCallback((which: GroupKind, open: boolean) => setChosen(now => ({ ...now, [which]: open })), [])
-  return layout && <WhenSeen>{() => <div className={`overflow-x-auto pb-3 pr-2 pt-2 ${UNDER}`}><MilestoneFlow milestone={milestone} layout={layout} zoom={zoom} fresh={fresh} onOpen={onOpen} /></div>}</WhenSeen>
+  return layout && <WhenSeen>{() => <div className={`overflow-x-auto pb-3 pr-2 pt-2 ${UNDER}`}><MilestoneFlow milestone={milestone} ungrouped={loose} layout={layout} zoom={zoom} fresh={fresh} onOpen={onOpen} /></div>}</WhenSeen>
 }
 
 const TOOL = `flex items-center justify-center gap-1 rounded-md p-1.5 text-small text-text-secondary not-disabled:hover:bg-surface-hover not-disabled:hover:text-text-primary disabled:opacity-40 max-sm:min-h-11 max-sm:min-w-11 ${FOCUS_RING}`
