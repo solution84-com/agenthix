@@ -30,13 +30,17 @@ before it is sent.
 - **RD3. A milestone's head:** name, key, date, its project where the section doesn't say it, its count over a bar, and "2 tasks you
   can't see". Out of sight, "Another project" stands for its key. In one project's roadmap the count is split: "this project 1 of 11,
   others 5 of 12", with "none" for a side that has no tasks.
-- **RD4. A card:** title; type, key, At risk; its own status, and its count and bar when it has subtasks. Done cards come last.
+- **RD4. A card:** title; type, key, At risk; its own status, as a pill coloured by the task state it is in (grey for Backlog and To do, blue for In
+  progress, green for Done; the word always stays), and its count and bar when it has subtasks. Done cards come last.
 - **RD4a. Ungrouped tasks.** The milestone's tasks that are no card and in none are one last card, after the done ones: "Ungrouped tasks",
   then "5 in no epic or initiative", how many are at risk, how many are done over a bar, for those the person sees. It is no task: drawn
-  as a small stack, with no type, key or status, and it can't be dragged. It opens the milestone's page at that list (RD10c). The filters don't change it. No milestone has none in Cards and
-  Flow: those are in Tasks.
+  as a small stack, with no type, key or status, and it can't be dragged. It opens the milestone's page at that list (RD10c). The filters don't change it. No milestone has
+  the same card in every view, so that the roadmap accounts for every open task the person sees. It opens a list of them, of the project or of the
+  projects chosen, at `/milestones/none`, where they are ticked and given a parent as in RD10d. *(Changed 19 December 2026, for 0.2.1: they were
+  left to Tasks, and nothing said so.)*
 - **RD5. One total.** How many tasks are in a milestone and how many are done is the same for everyone who sees the milestone, on
-  every page, whatever is filtered. A task counts once, under its own project. No milestone has no total.
+  every page, whatever is filtered. A task counts once, under its own project. No milestone has a total too, of the tasks looked at: its cards,
+  what is beneath them with no milestone, and its ungrouped tasks; by product, of what each group has of it. *(Changed 19 December 2026.)*
 - **RD5a. The View panel** holds how the roadmap is looked at: Group by (RD2b), Milestones from, and what cards show. It is the same in
   Cards, Flow and Timeline, but for Flow's key (RD8e), and nothing of it is in a row above them. It is in one of three states:
   - **Docked**: part of the page at its right, full height; the roadmap makes room for it.
@@ -84,7 +88,7 @@ before it is sent.
 - **RD8d. Show**, beside the name of Initiatives or Epics, opens the group in its place: a frame with its cards in it, done ones last, and still one
   line to the finish line. It grows to the right, up to three cards wide, and what is below moves down; where the flow is narrower, the finish line moves
   right for it. **Hide** stands where Show stood. Several can be open; they are closed again when the page is left. Ungrouped tasks opens the
-  milestone's page (RD4a).
+  milestone's page, or the list of those with none (RD4a).
 - **RD8e. The key**, "From another milestone" beside a dashed box, is the last section of the View panel, in Flow only.
 - **RD8f. The finish line is the milestone:** one upright line at the end, as thin as the others and in the text's colour, as tall as what leads to it, with a small flag and the milestone's
   name in the heaviest weight hq has at its top, level with the first row, in no box. Every last card and every group leads to it. It is the same with one card. The name is all it
