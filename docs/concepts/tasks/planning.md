@@ -65,6 +65,24 @@ and closes when the last such task leaves it.
 - It has an **Activity** of its own (`MilestoneActivity`): who made, changed, released or reopened it, and who put tasks on
   it or took them off.
 
+## Operational work
+
+Some work has to be done whatever the plan says: a patch release, a certificate, a backup. It is **operational**: due for no
+milestone, and not waiting for one. So what a task is due for is one of three, never two: a milestone, operational, or nothing
+yet. hq keeps it as the time it became so (`Task.operationalSince`), and a check in the database refuses a task that has both.
+
+- A task with neither of its own takes the nearest above it that has one, so a patch's bugs are operational because the patch
+  is. Its own choice wins: an operational task under an epic on a milestone leaves that milestone's total, and so does what is under
+  it. The epic's own count still has it.
+- **Who may choose it**: whoever plans the task. Choosing it takes the task's milestone off, under the rules for that, and
+  choosing a milestone, or none, ends it.
+- **On the roadmap** it is a lane after the milestones: how much is open, since when the oldest, and at most five rows
+  (`operationalLane.ts`). A row is the top operational task of each piece of work; what is beneath it is in its own count. It
+  has no total of how much is done, since it is never finished.
+- **All of it**, open and done, archived since or not, is on a page of its own, `/milestones/operational` (`operationalRead.ts`).
+
+Which work is operational is for people to say: hq holds nothing to it.
+
 ## What a task waits on
 
 **Blocked by** names the tasks this one waits on, in any project (`TaskBlock`). It is information and nothing more: no run
@@ -108,7 +126,7 @@ milestone (`hq/src/projects/planning/roadmapRead.ts`).
   beneath it on that milestone counts in it. The milestone's other tasks are one last card, **Ungrouped tasks**; its page has the same two as
   lists, where ungrouped tasks are given a parent. A type still
   decides nothing about what may be done with a task.
-- **No milestone** holds what has none of its own or from above: its epics and initiatives as cards, then its own **Ungrouped tasks**, which open a
+- **No milestone** holds what has none of its own or from above, and isn't operational: its epics and initiatives as cards, then its own **Ungrouped tasks**, which open a
   list of them (`noMilestoneRead.ts`). Its total is those, its cards and what is beneath the cards with none either, among the projects looked
   at; what is archived with no milestone is in neither, but for what a card counts beneath it.
 - **Filters** (`roadmapFilter.ts`) choose whose milestones show and which cards, never a total. None tells a person what the card

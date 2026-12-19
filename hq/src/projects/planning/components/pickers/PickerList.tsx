@@ -14,6 +14,8 @@ export interface PickerListProps {
   onPick: (id: string) => void
   /** Takes away what is chosen; `words` is the row that does. Offered before anything is typed. */
   clear?: { words: string; onClear: () => void }
+  /** A row above the choices that is none of them: in sight until something is typed that isn't in its name. */
+  beside?: { name: string; words: ReactNode; onPick: () => void }
   /** In place of the choices: their read failed. */
   failed?: ReactNode
   empty: string
@@ -25,7 +27,7 @@ export interface PickerListProps {
   closesOnTab?: boolean
 }
 
-const CLEAR = '\u0000clear'
+const CLEAR = '\u0000clear', BESIDE = '\u0000beside'
 
 /**
  * A search with what it finds under it: typing narrows them; ↑ and ↓ move, Enter takes the one marked, Escape closes.
@@ -34,9 +36,10 @@ const CLEAR = '\u0000clear'
 export function PickerList(p: PickerListProps) {
   const [at, setAt] = useState(0)
   const list = useId()
-  const rows: PickerChoice[] = [...(p.clear && !p.typed ? [{ id: CLEAR, words: p.clear.words }] : []), ...(p.choices ?? [])]
+  const besides = !!p.beside && p.beside.name.toLowerCase().includes(p.typed.trim().toLowerCase())
+  const rows: PickerChoice[] = [...(p.clear && !p.typed ? [{ id: CLEAR, words: p.clear.words }] : []), ...(besides ? [{ id: BESIDE, words: p.beside!.words }] : []), ...(p.choices ?? [])]
   const marked = Math.min(at, rows.length - 1)
-  const take = (id: string) => { p.onClose(); if (id === CLEAR) p.clear!.onClear(); else p.onPick(id) }
+  const take = (id: string) => { p.onClose(); if (id === CLEAR) p.clear!.onClear(); else if (id === BESIDE) p.beside!.onPick(); else p.onPick(id) }
   const rowId = (n: number) => `${list}-${n}`
   const mark = (n: number) => { setAt(n); document.getElementById(rowId(n))?.scrollIntoView?.({ block: 'nearest' }) }
 
@@ -77,7 +80,7 @@ export function PickerList(p: PickerListProps) {
       </div>
       {p.failed ? <div className="px-3 py-2">{p.failed}</div>
         : p.choices === undefined ? <p className="px-3 py-2 text-small text-text-muted">Loading…</p>
-          : p.choices.length === 0 && <p role="status" className="px-3 py-2 text-small text-text-muted">{p.empty}</p>}
+          : p.choices.length === 0 && !(besides && p.typed) && <p role="status" className="px-3 py-2 text-small text-text-muted">{p.empty}</p>}
       {p.note && <p className="mt-1 border-t border-border-subtle px-3 pb-1 pt-2 text-micro text-text-muted">{p.note}</p>}
     </div>
   )

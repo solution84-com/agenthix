@@ -128,7 +128,7 @@ export function TaskFactsPanel({ detail, place, change, rights, seesWork = true,
         </TaskFact>}
         <TaskSprintFact task={task} whyNot={why} change={change} onChanged={refetch} />
         <ParentFact task={planned} why={why} change={change} parent={parent} />
-        <MilestoneFact task={planned} why={why} change={change} milestone={milestone} from={plan?.milestoneFrom ?? null} />
+        <MilestoneFact task={planned} why={why} change={change} milestone={milestone} operational={plan?.operational ?? !!task.operational} from={plan?.milestoneFrom ?? null} />
         <TaskProductsFact task={task} project={project} why={why} admin={rights.admin} change={change} onChanged={refetch} />
         <BlockedByFact task={planned} why={why} change={change} />
       </Group>

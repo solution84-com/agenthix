@@ -10,6 +10,7 @@ import type { TaskChange } from '../../../components/TaskFactsPanel'
 import type { TaskBlockers } from '../../blockers'
 import { milestoneHref, taskHref } from '../links'
 import { outOfSightWords } from '../marks'
+import { OPERATIONAL_WORK } from '../../roadmapWords'
 import { planDay } from '../planDay'
 import { useAskFirst } from '../useAskFirst'
 import { MilestonePicker } from '../pickers/MilestonePicker'
@@ -59,31 +60,33 @@ export function ParentFact({ task, why, change, parent }: FactProps & { parent: 
   )
 }
 
-/** `from`: whose milestone it takes, when it has none of its own; its key only where it can be opened. */
-export function MilestoneFact({ task, why, change, milestone, from }: FactProps & { milestone: TaskMilestonePointer | null; from: { key: string | null } | null }) {
+/** `operational`: whether it is, so it has no milestone. `from`: whose milestone it takes, or from whom it is operational, when it has neither of its own; its key only where it can be opened. */
+export function MilestoneFact({ task, why, change, milestone, operational, from }: FactProps & { milestone: TaskMilestonePointer | null; operational: boolean; from: { key: string | null } | null }) {
   const plan = useAction(updateTaskPlan)
   const { ask, dialog } = useAskFirst()
   const set = (milestoneId: string | null) => change('The milestone', () => plan({ taskId: task.id, milestoneId }))
-  const clear = () => (milestone?.id ? set(null) : ask({ title: `Take it off ${milestone?.name}?`, description: NOT_YOURS_TO_PUT_BACK, confirmLabel: 'Take it off', onConfirm: () => set(null) }))
+  const held = milestone?.name ?? (operational ? OPERATIONAL_WORK : null)
+  const clear = () => (milestone?.id || operational ? set(null) : ask({ title: `Take it off ${milestone?.name}?`, description: NOT_YOURS_TO_PUT_BACK, confirmLabel: 'Take it off', onConfirm: () => set(null) }))
   // A released one lets none go (RD11): it is shown as for who may not change it, and its page says why (tasks.md T5b).
   if (why || milestone?.released) {
-    if (!milestone) return null
+    if (!held) return null
     return (
       <TaskFact label="Milestone">
-        {milestone.key ? <Link to={milestoneHref(milestone.key)} className={LINK}>{milestone.name}</Link> : milestone.name}
+        {milestone?.key ? <Link to={milestoneHref(milestone.key)} className={LINK}>{held}</Link> : held}
         {from && <Under><span className="text-text-secondary">From {from.key ?? 'a task above it'}</span></Under>}
-        {!milestone.key && milestone.date && <Under><span className="text-text-secondary">{planDay(milestone.date)}</span></Under>}
+        {milestone && !milestone.key && milestone.date && <Under><span className="text-text-secondary">{planDay(milestone.date)}</span></Under>}
       </TaskFact>
     )
   }
   return (
     <TaskFact label="Milestone">
       <MilestonePicker
-        project={task.project} why={why} value={from ? null : milestone?.name ?? null} none={milestone?.name ?? 'None'}
-        onPick={m => set(m.id)} clear={milestone && !from ? { words: 'None of its own', onClear: clear } : undefined}
+        project={task.project} why={why} value={from ? null : held} none={held ?? 'None'}
+        onPick={m => set(m.id)} clear={held && !from ? { words: 'None of its own', onClear: clear } : undefined}
+        onOperational={operational && !from ? undefined : () => change('The milestone', () => plan({ taskId: task.id, operational: true }))}
       />
       {dialog}
-      {milestone && from && <Under><span className="text-text-secondary">From {from.key ?? 'a task above it'}</span></Under>}
+      {held && from && <Under><span className="text-text-secondary">From {from.key ?? 'a task above it'}</span></Under>}
       {milestone?.key ? <Under><Link to={milestoneHref(milestone.key)} className={LINK}>Open {milestone.key}</Link></Under>
         : milestone?.date && <Under><span className="text-text-secondary">{planDay(milestone.date)}</span></Under>}
     </TaskFact>

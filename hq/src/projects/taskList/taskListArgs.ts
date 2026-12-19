@@ -19,6 +19,8 @@ export type TaskListFilters = {
   optionId?: string
   /** Your tasks only. */
   projectId?: string
+  /** Only operational tasks, by themselves or from what they are under. */
+  operational?: boolean
   /** Only archived tasks, in place of the open ones. */
   archived?: boolean
   search?: string
@@ -72,6 +74,7 @@ export function parseTaskListArgs(raw: unknown): TaskListArgs {
   const a = (raw ?? {}) as Record<string, unknown>
   if (typeof a !== 'object' || Array.isArray(a)) throw bad('The list was asked for in a form hq does not read')
   if (a.search !== undefined && a.search !== null && typeof a.search !== 'string') throw bad('search must be text')
+  if (a.operational !== undefined && a.operational !== null && typeof a.operational !== 'boolean') throw bad('operational must be true or false')
   if (a.archived !== undefined && a.archived !== null && typeof a.archived !== 'boolean') throw bad('archived must be true or false')
   const limit = a.limit === undefined || a.limit === null ? TASK_LIST_PAGE : a.limit
   if (typeof limit !== 'number' || !Number.isInteger(limit) || limit < 1) throw bad('limit must be a whole number above 0')
@@ -87,6 +90,7 @@ export function parseTaskListArgs(raw: unknown): TaskListArgs {
     agentId: idOf(a.agentId, 'agentId'),
     optionId: idOf(a.optionId, 'optionId'),
     projectId: idOf(a.projectId, 'projectId'),
+    operational: a.operational === true,
     archived: a.archived === true,
     search: search || undefined,
     limit: Math.min(limit, MAX_LIMIT),

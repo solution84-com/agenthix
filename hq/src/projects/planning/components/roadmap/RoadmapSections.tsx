@@ -5,7 +5,7 @@ import { BUTTON_SECONDARY, FOCUS_RING, Tooltip } from '@agenthix/ui/primitives'
 import { milestonePageHref, ungroupedHref } from '../links'
 import type { NoneShown, RoadmapCard as Card, RoadmapSection } from '../../roadmapTypes'
 import type { MilestoneTotal } from '../../progress'
-import { hiddenWords, nothingWords, sectionMeta, splitWords, unseenTasksWords } from '../../roadmapWords'
+import { hiddenWords, nothingWords, OPERATIONAL_WORK, sectionMeta, splitWords, unseenTasksWords } from '../../roadmapWords'
 import { CountBar } from '../marks'
 import type { AddTo } from '../task/addTo'
 import { MilestoneOutOfSight } from '../task/OutOfSight'
@@ -16,6 +16,7 @@ import { DRAGGED, RoadmapCard, UngroupedCard } from './RoadmapCard'
 export interface CardMoves {
   moving: ReadonlySet<string>
   move: (card: Card, milestoneId: string | null) => void
+  makeOperational: (card: Card) => void
   /** A card of the roadmap by its id, as it was dropped. */
   cardOf: (taskId: string) => Card | undefined
 }
@@ -37,7 +38,7 @@ function Fold({ name, open, onToggle }: { name: string; open: boolean; onToggle:
   )
 }
 
-const HEAD = 'flex flex-wrap items-center gap-x-3 gap-y-1 py-1.5 max-sm:grid max-sm:grid-cols-[auto_minmax(0,1fr)_auto] max-sm:gap-x-1'
+export const HEAD = 'flex flex-wrap items-center gap-x-3 gap-y-1 py-1.5 max-sm:grid max-sm:grid-cols-[auto_minmax(0,1fr)_auto] max-sm:gap-x-1'
 
 /** A milestone's heading, folding what is under it (RD3): its name, key and date, and whose it is where nothing above says so; how far it is. */
 function SectionHead({ section: s, saysProject, fold, add }: { section: RoadmapSection; saysProject: boolean; fold: ReactNode; add: ReactNode }) {
@@ -75,7 +76,7 @@ function NoMilestoneHead({ none, titled, fold, add }: { none: NoneShown; titled?
 }
 
 export function AddButton({ name, pressed, onPress }: { name: string; pressed: boolean; onPress: () => void }) {
-  const words = name === NO_MILESTONE ? 'Add an epic with no milestone' : `Add to ${name}`
+  const words = name === NO_MILESTONE ? 'Add an epic with no milestone' : name === OPERATIONAL_WORK ? 'Add an operational task' : `Add to ${name}`
   return (
     <Tooltip label={words} side="top">
       <button
@@ -90,7 +91,7 @@ export function AddButton({ name, pressed, onPress }: { name: string; pressed: b
 export const NO_MILESTONE = 'No milestone'
 
 /** A part of the roadmap that folds and, with `onDropTask`, takes cards dragged to it. */
-function Foldable({ name, startsOpen = true, head, adds, onDropTask, children }: {
+export function Foldable({ name, startsOpen = true, head, adds, onDropTask, children }: {
   name: string
   startsOpen?: boolean
   head: (fold: ReactNode, add: ReactNode) => ReactNode

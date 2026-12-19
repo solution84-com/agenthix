@@ -3,7 +3,7 @@ import type { FlowEdge, FlowLayout, FlowNode } from '../../flowLayout'
 
 /** Every card of a roadmap is this wide, and in Flow this high, those that stand loose too: Flow has a line more to say on one. */
 export const CARD_W = 256
-export const CARD_H = 114
+export const CARD_H = 122
 export const CARD_H_IN_CARDS = 94
 const COL_GAP = 72, ROW_GAP = 30
 const COL = CARD_W + COL_GAP

@@ -9,7 +9,7 @@ import { useKeepWords } from '../../../../shared/keptWords/KeptWords'
 import { subtaskType, typeLike, type TypeWanted } from '../../../newTask/newTaskState'
 import { useNewTaskPlaces, usePlacesFor, type NewTaskPlace } from '../../../pages/NewTaskInMenu'
 import { AddExisting } from './AddExisting'
-import { addWords, EPIC, homeOf, type AddTo } from './addTo'
+import { takesExisting, TASK, addWords, EPIC, homeOf, type AddTo } from './addTo'
 import { CreateSubtask } from './CreateSubtask'
 
 const SQUARE = 'inline-flex size-9 shrink-0 items-center justify-center rounded-lg max-sm:size-11'
@@ -67,9 +67,9 @@ export function QuickAdd({ to, onHolds, onMade, onLeave, inUseAtFirst = false }:
 }) {
   const anywhere = useNewTaskPlaces(), forThat = usePlacesFor(to.kind === 'milestone' ? to.milestone.project.id : to.kind === 'parent' ? to.task.project.id : undefined)
   // Their own space isn't offered for a milestone, or under a task, others read, nor the other way (access.md A15).
-  const places = to.kind === 'none' ? anywhere : forThat
+  const places = takesExisting(to) ? forThat : anywhere
   const [title, setTitle] = useState('')
-  const [type, setType] = useState<TypeWanted>(() => (to.kind === 'parent' ? subtaskType(to.task.type) : EPIC))
+  const [type, setType] = useState<TypeWanted>(() => (to.kind === 'parent' ? subtaskType(to.task.type) : to.kind === 'operational' ? TASK : EPIC))
   const [picked, setProject] = useState<NewTaskPlace>()
   const home = homeOf(to)
   // Under a task it starts where the task is; on a milestone, where that is if they plan there, else the first they plan in.
@@ -115,7 +115,7 @@ export function QuickAdd({ to, onHolds, onMade, onLeave, inUseAtFirst = false }:
         setFailure(`${project.name} has no epics or initiatives: their types were archived.`)
         return
       }
-      const made = await create({ projectId: project.id, title: typed, ...(to.kind === 'parent' ? { parentId: to.task.id } : to.kind === 'milestone' ? { milestoneId: to.milestone.id } : {}), ...(asShown ? { typeId: asShown.id } : {}) })
+      const made = await create({ projectId: project.id, title: typed, ...(to.kind === 'parent' ? { parentId: to.task.id } : to.kind === 'milestone' ? { milestoneId: to.milestone.id } : to.kind === 'operational' ? { operational: true } : {}), ...(asShown ? { typeId: asShown.id } : {}) })
       setTitle('')
       onMade(made.id)
     } catch (e) {
@@ -168,11 +168,11 @@ export function QuickAdd({ to, onHolds, onMade, onLeave, inUseAtFirst = false }:
             </>
           )}
         </form>
-        {to.kind !== 'none' && <Tooltip label="Add existing" side="top"><button type="button" aria-label="Add existing" aria-haspopup="dialog" onClick={() => setOpened('existing')} className={`${SQUARE} ${BUTTON_SECONDARY}`}><Search size={16} aria-hidden /></button></Tooltip>}
+        {takesExisting(to) && <Tooltip label="Add existing" side="top"><button type="button" aria-label="Add existing" aria-haspopup="dialog" onClick={() => setOpened('existing')} className={`${SQUARE} ${BUTTON_SECONDARY}`}><Search size={16} aria-hidden /></button></Tooltip>}
         <Tooltip label="More details" side="top"><button type="button" aria-label="More details" aria-haspopup="dialog" onClick={() => setOpened('details')} className={`${SQUARE} ${BUTTON_SECONDARY}`}><Maximize2 size={16} aria-hidden /></button></Tooltip>
       </div>
       <p id={why} role="status" className={failure ? 'mt-1.5 text-small text-danger' : 'sr-only'}>{failure}</p>
-      {opened === 'existing' && to.kind !== 'none' && <AddExisting to={to} onClose={() => setOpened(null)} />}
+      {opened === 'existing' && takesExisting(to) && <AddExisting to={to} onClose={() => setOpened(null)} />}
       {opened === 'details' && (project ?? places[0]) && (
         <CreateSubtask
           to={to} project={(project ?? places[0])!} start={{ title: typed, type: { kind: shownType.kind, name: shownType.name } }} onClose={() => setOpened(null)}

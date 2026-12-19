@@ -21,7 +21,7 @@ function taskRow(over: Partial<TaskWithKind> = {}): TaskWithKind {
     runOnBehalfOfUserId: null, queueDepth: 0, onBehalfOfUserId: 'u1', queuedByUserId: null, queuedByAgentId: null,
     queuedBySessionId: null, scheduleAt: null,
     scheduleNextDueAt: null, scheduleSetByUserId: null, scheduleSetByAgentId: null, planStart: null, planFinish: null,
-    type: null, parentId: null, rewordedById: null, rewordedAt: null, milestoneId: null, workspaceId: null, createdAt: at, updatedAt: at,
+    type: null, parentId: null, rewordedById: null, rewordedAt: null, milestoneId: null, operationalSince: null, workspaceId: null, createdAt: at, updatedAt: at,
     ...over,
   }
 }
@@ -58,7 +58,7 @@ describe('a task as the client protocol declares it @SC-1142', () => {
   it("names its milestone as the reader is shown it, and never by the row's id", () => {
     const row = taskRow({ milestoneId: 'm1' })
     const unseen = { name: 'Opening day', date: null, released: false }
-    const shown = (milestoneId: string | null): ShownPointers => ({ ...NONE, milestones: new Map([['t1', { milestone: unseen, milestoneId }]]) })
+    const shown = (milestoneId: string | null): ShownPointers => ({ ...NONE, milestones: new Map([['t1', { milestone: unseen, milestoneId, operational: null }]]) })
     for (const seesWork of [true, false]) {
       expect(taskFields(row, seesWork, shown(null))).toMatchObject({ milestone: unseen, milestoneId: null })
       expect(taskFields(row, seesWork, shown('m1')).milestoneId).toBe('m1')

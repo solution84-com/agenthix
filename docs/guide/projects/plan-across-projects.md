@@ -67,6 +67,20 @@ is usually enough.
 A task that isn't done and is due after its milestone's date is **At risk**, and so is everything it is under. The reason is always
 given in words, such as "Draft the case-study page is due 19 days after Go live". You never set it: change a date, and it goes.
 
+### Operational work
+
+Some work has to be done whatever the plan says: a patch release, a certificate, a backup. It belongs to no milestone, and it isn't
+waiting to be planned either. Open the task and choose **Operational** in **Milestone**, above the milestones. A task is always one
+of three things: due for a milestone, operational, or neither yet. Choosing one leaves the others.
+
+- What is under an operational task is operational too, unless it has a milestone of its own.
+- A task under an epic with a milestone can be operational by itself. It then no longer counts toward that milestone.
+- A bug or a chore that can wait isn't operational: leave it under its epic.
+
+On the [roadmap](#the-roadmap), **Operational** shows how much is open, how long the oldest has been, and at most five tasks, those
+in progress first. **Show all** opens a page with everything: **Open**, and **Done** by month, with the tasks that were
+archived since. Search there by title or number, and filter by status, agent or priority.
+
 ### A milestone's page
 
 Select a milestone's name on the roadmap, or its card on a project's **Overview**, to open its page. It is shaped like a task's: the name, description and date, which you change in place; how
@@ -113,6 +127,8 @@ Under each milestone is a **card** for each epic and initiative. What is beneath
 milestone's tasks in no epic or initiative are one last card, **Ungrouped tasks**: select it to see them on the milestone's page, where you can
 [group them](#a-milestones-page). So an epic or an initiative of the big things you want to see here.
 
+**[Operational](#operational-work)** comes next, where there is any: a few of its open tasks, and the way to the rest.
+
 **No milestone** has the same: a card for each epic and initiative with none, then **Ungrouped tasks**, which opens a list of the tasks in no epic, initiative
 or milestone. Tick those you plan there and select **Set parent…** to put them in an epic. So every task you can see is counted somewhere on the roadmap.
 
@@ -124,8 +140,8 @@ The count beside a milestone is the same for everyone, on every page and whateve
 much of it is that project's: "this project 1 of 11, others 5 of 12".
 
 - **+ New** makes a milestone, an epic or an initiative, in a project you plan in. On a phone it is in the top bar's **⋯**.
-- **+** beside a milestone, or beside **No milestone**, adds an epic right there: type its name and press **Enter**.
-- **Drag a card** to another milestone, or to **No milestone**, in **Cards**, to change what it is due for, if you plan in that task's
+- **+** beside a milestone, or beside **No milestone**, adds an epic right there: type its name and press **Enter**. Beside **Operational** it adds a task.
+- **Drag a card** to another milestone, to **Operational** or to **No milestone**, in **Cards**, to change what it is due for, if you plan in that task's
   project. Or change **Milestone** on the task's page, as you do on a phone.
 
 ### Choose how you look at it
@@ -137,7 +153,7 @@ Select **View** to open the View panel. It is the same in **Cards**, **Flow** an
   the screen.
 - **Milestones from** chooses whose milestones show. Type in the box to find projects and spaces, and tick as many as you like. A space
   is all its projects that you can see, with any added later. With nothing chosen, all projects show.
-- **Tasks with no milestone**: untick it to leave those out.
+- **Tasks with no milestone** and **Operational work**: untick one to leave it out.
 - **Status**, **Agent**, **Priority**, **Needs attention** (at risk, or blocked) and **Product** narrow the cards. **Product** takes in the products under the one you tick. Tick several in one, and a card that matches
   any of them shows; use two filters, and a card has to match both. You can choose an agent only for projects whose work you can see. Each milestone says how
   many cards are hidden.
@@ -152,7 +168,7 @@ you chose, with **Clear**. It is also in the page's address, so a link shows the
 
 - Several links between the same two cards are one line with their number. Select the number to see them, the first 20 where there are more.
 - Two cards can wait for each other, through different tasks. Then there is a line each way.
-- A **dashed edge** means one thing: that card is from another milestone, or on none, and a card here waits for it. Point at it to see
+- A **dashed edge** means one thing: that card is from another milestone, operational, or on none, and a card here waits for it. Point at it to see
   which milestone. The same is in the **Key**, last in the View panel. What a card here holds up elsewhere is written on it.
 - A task in no epic that a card waits for is drawn as itself. So is a card your filters hide: it is faint and says **Hidden by the filters**.
 - What has no links is under the rest, at the left, in groups: **Initiatives**, **Epics** and **Ungrouped tasks**, each with one line to the finish line and

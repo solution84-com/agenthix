@@ -23,7 +23,7 @@ const UPDATE_TASK = 'update_task'
 
 export const LEAN_UPDATE_FIELDS = ['taskId', 'title', 'description', 'state', 'columnId', 'assignedAgentId', 'archived'] as const
 export const PLAN_FIELDS = [
-  'taskId', 'typeId', 'priority', 'labels', 'planStart', 'planFinish', 'milestoneId', 'productIds', 'fieldValues',
+  'taskId', 'typeId', 'priority', 'labels', 'planStart', 'planFinish', 'milestoneId', 'operational', 'productIds', 'fieldValues',
   'parent', 'blockedBy', 'sprintId', 'afterTaskId', 'beforeTaskId', 'workspaceId', 'modelChoice',
 ] as const
 

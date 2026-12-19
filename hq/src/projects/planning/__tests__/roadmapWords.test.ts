@@ -36,8 +36,8 @@ describe('a section in words @SC-2436', () => {
     expect([noLinksWords(4), ungroupedWords(5)]).toEqual(['4 with no links', '5 in no epic or initiative'])
   })
   it('says where a dashed card is from, and nothing of what is on this milestone @SC-2482', () => {
-    const said = (['another', 'none', 'here', 'hidden'] as const).map(where => fromWords({ where, milestone: where === 'none' ? null : 'Vans ready' }))
-    expect(said).toEqual(['From another milestone: Vans ready', 'On no milestone', undefined, undefined])
+    const said = (['another', 'operational', 'none', 'here', 'hidden'] as const).map(where => fromWords({ where, milestone: where === 'none' || where === 'operational' ? null : 'Vans ready' }))
+    expect(said).toEqual(['From another milestone: Vans ready', 'Operational', 'On no milestone', undefined, undefined])
   })
   it('says what a card holds up, by name where it is one and in sight', () => {
     const away = (over = {}) => ({ id: 'x', key: 'VANS-9', title: 'New round', milestone: 'Vans ready', ...over })

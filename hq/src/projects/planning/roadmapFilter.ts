@@ -1,6 +1,6 @@
 /**
- * What a roadmap is narrowed to (roadmap.md RD5b, RD5c), read from the browser and checked field by field. `from` and
- * `noMilestone` choose what is looked at (`roadmapFrom.ts`); the rest choose cards: any value of one, and all of them that are
+ * What a roadmap is narrowed to (roadmap.md RD5b, RD5c), read from the browser and checked field by field. `from`,
+ * `noMilestone` and `operational` choose what is looked at (`roadmapFrom.ts`); the rest choose cards: any value of one, and all of them that are
  * in use. None of them changes a total, and none can tell the reader what the card itself wouldn't: an agent is asked of only
  * where they see the work, and a blocker they can't see counts the same whatever became of it.
  */
@@ -18,6 +18,8 @@ export type RoadmapFilter = {
   from?: string[]
   /** False leaves No milestone out. */
   noMilestone?: boolean
+  /** False leaves operational work out. */
+  operational?: boolean
   /** Statuses by name, each with the state it is under, as Tasks' filter names one. */
   statuses?: string[]
   agentIds?: string[]
@@ -51,8 +53,9 @@ function fromOf(one: unknown): string {
 export function parseRoadmapFilter(raw: unknown): RoadmapFilter {
   const a = (raw ?? {}) as Record<string, unknown>
   if (a.noMilestone !== undefined && a.noMilestone !== null && typeof a.noMilestone !== 'boolean') throw new HttpError(400, 'noMilestone must be true or false')
+  if (a.operational !== undefined && a.operational !== null && typeof a.operational !== 'boolean') throw new HttpError(400, 'operational must be true or false')
   return {
-    from: listOf(a.from, 'from', fromOf), noMilestone: a.noMilestone !== false, statuses: listOf(a.statuses, 'statuses', statusArg),
+    from: listOf(a.from, 'from', fromOf), noMilestone: a.noMilestone !== false, operational: a.operational !== false, statuses: listOf(a.statuses, 'statuses', statusArg),
     agentIds: listOf(a.agentIds, 'agentIds', one => idOf(one, 'agentIds')), priorities: listOf(a.priorities, 'priorities', one => oneOf(one, PRIORITIES, 'priorities')),
     attention: listOf(a.attention, 'attention', one => oneOf(one, ATTENTION, 'attention')),
     productIds: listOf(a.productIds, 'productIds', one => idOf(one, 'productIds')), keep: listOf(a.keep, 'keep', one => idOf(one, 'keep'), KEPT_MAX),

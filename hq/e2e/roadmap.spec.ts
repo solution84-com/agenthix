@@ -248,6 +248,31 @@ test('tasks with no epic and no milestone are counted under No milestone, and li
   await expect(none.getByRole('img', { name: '0 of 3 done' })).toBeVisible()
 })
 
+test('operational work is chosen in the Milestone field, leaves No milestone for the lane, and is found once done @SC-2603 @SC-2605 @SC-2606', async ({ page }) => {
+  const key = `O${letters()}`
+  const project = await admin<{ id: string }>('create-project', { key, name: `Upkeep ${run}`, spaceId: await generalSpaceId(), accessLevel: 'PRIVATE' })
+  const made: Made[] = []
+  for (const title of ['Renew the certificate', 'Paint the door']) made.push(await admin<Made>('create-task', { projectId: project.id, title }))
+  await asAdmin(page)
+  await page.goto(`/tasks/${key}-${made[0]!.number}`)
+  await page.getByRole('button', { name: /^Milestone:/ }).click()
+  await page.getByRole('option', { name: /^Operational/ }).click()
+  await expect(page.getByRole('button', { name: 'Milestone: Operational' })).toBeVisible()
+  await page.goto(`/projects/${key}?tool=roadmap`)
+  await minimiseChat(page)
+  const lane = section(page, 'Operational')
+  await expect(lane.getByText('1 open')).toBeVisible()
+  await expect(lane.getByRole('link', { name: 'Renew the certificate' })).toBeVisible()
+  await expect(section(page, 'No milestone').getByRole('img', { name: '0 of 1 done' })).toBeVisible()
+  await admin('move-task', { taskId: made[0]!.id, state: 'DONE' })
+  await expect(lane.getByText('Nothing open')).toBeVisible()
+  await lane.getByRole('link', { name: 'Show 1 done' }).click()
+  await expect(page).toHaveURL(new RegExp(`/milestones/operational\\?project=${key}&tab=done$`))
+  await expect(page.getByRole('link', { name: 'Renew the certificate' })).toBeVisible()
+  await page.getByRole('searchbox', { name: 'Search by title or number' }).fill('door')
+  await expect(page.getByText('Nothing matches.')).toBeVisible()
+})
+
 test('a Viewer sees the plan and changes nothing of it, and adds to it only what they plan elsewhere @SC-2436 @SC-2470', async ({ page }) => {
   await asOperator(page)
   await page.goto(`/projects/${BAKERY.key}?tool=roadmap`)

@@ -25,6 +25,8 @@ export type FoundTask = {
   parent: TaskPointer | null
   /** The name of the milestone of its own, if it has one: where a task put on another moves from. Nothing else of it is said (access.md A14). */
   milestone: { name: string } | null
+  /** Whether it is operational by itself: where it moves from, as a milestone is. */
+  operational: boolean
 }
 
 /** `parent`: what `taskId` may go under; `subtask`: what may go under it; `blocker`: what it may wait on; `due`: what may be put on `milestoneId`. */
@@ -87,7 +89,7 @@ export const findTasks = async ({ as, taskId, projectId, milestoneId, text }: Fi
     ],
   }
   const select = {
-    id: true, number: true, title: true, state: true, parentId: true, milestone: { select: { name: true } },
+    id: true, number: true, title: true, state: true, parentId: true, operationalSince: true, milestone: { select: { name: true } },
     type: { select: { id: true, name: true, icon: true, kind: true } }, project: { select: { id: true, key: true, name: true } },
   } satisfies Prisma.TaskSelect
   const key = KEY.exec(words)
@@ -100,6 +102,6 @@ export const findTasks = async ({ as, taskId, projectId, milestoneId, text }: Fi
   const found = above ? all.filter(t => !milestoneOf(above, t.id)?.milestone.releasedAt) : all
   const parents = await parentsOf(found, me)
   return found.map(t => ({
-    id: t.id, key: `${t.project.key}-${t.number}`, title: t.title, type: t.type, state: t.state, project: t.project, parent: parentOf(t, parents), milestone: t.milestone && { name: t.milestone.name },
+    id: t.id, key: `${t.project.key}-${t.number}`, title: t.title, type: t.type, state: t.state, project: t.project, parent: parentOf(t, parents), milestone: t.milestone && { name: t.milestone.name }, operational: t.operationalSince !== null,
   }))
 }

@@ -16,7 +16,7 @@ const plan = section(1, { cards: [
   card(1, { flow: { ...waits([], 2), elsewhere: [away(9, { id: 'x', title: 'New round', status: 'In progress', atRisk: 'Due late', progress: { done: 1, total: 4 } })] } }),
   card(2, { flow: waits(['t1']) }), card(4, { flow: waits(['t1']) }), card(3, { flow: waits() }),
 ] })
-const how = { mode: 'flow' as const, zoom: 1, moves: { moving: new Set<string>(), move: vi.fn(), cardOf: () => undefined }, fresh: [] }
+const how = { mode: 'flow' as const, zoom: 1, moves: { moving: new Set<string>(), move: vi.fn(), makeOperational: vi.fn(), cardOf: () => undefined }, fresh: [] }
 function Where() { return <output data-testid="where">{useLocation().pathname}</output> }
 const show = (s: RoadmapSection = plan) => render(<MemoryRouter initialEntries={['/roadmap']}><MilestonePart section={s} saysProject={false} how={how} /><Where /></MemoryRouter>)
 const node = (title: string | RegExp) => screen.getByRole('button', { name: title })

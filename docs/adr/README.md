@@ -384,3 +384,4 @@ risk that later resolved. What changes a decision is another record.
 | [ADR-0236](adr-0236-a-flag-is-in-development-or-in-preview-and-going-live-removes-it.md) | A Flag Is in Development or in Preview, and Going Live Removes It | Accepted |
 | [ADR-0237](adr-0237-products-nest-and-belong-to-projects-and-tasks-and-still-own-nothing.md) | Products Nest and Belong to Projects and Tasks, and Still Own Nothing | Accepted |
 | [ADR-0238](adr-0238-the-right-panel-is-opened-only-by-the-person-and-maximising-is-a-state-of-the-page.md) | The Right Panel Is Opened Only by the Person, and Maximising Is a State of the Page | Accepted |
+| [ADR-0239](adr-0239-until-1-0-0-a-patch-may-add.md) | Until 1.0.0, a Patch May Add | Accepted |

@@ -45,6 +45,10 @@ then wait on a release.
    by hand. There is no ruleset for `release/**`: only maintainers can push, and a branch's history may be cleaned and
    force-pushed (`--force-with-lease`) until the cut, never after its tag.
 
+> ⚠️ **Partly superseded by adr-0239 until `1.0.0` — item 1's patch branch cut from the tag, carrying nothing new.**
+> *(annotated 2026-12-19)* Until then a patch may add, and may be cut from `main` while `main` holds nothing a patch may not
+> carry.
+
 ## What this binds
 
 - Release's dependency and security gate skips only a patch version (`x.y.z` with `z` above 0, or a pre-release of

@@ -235,7 +235,7 @@ describe('the header: search, filter chips, Fields and sort (T3) @SC-1815 @SC-51
     const props = header()
     fireEvent.click(screen.getByRole('button', { name: 'Filter' }))
     expect(screen.getAllByRole('menuitem').map(m => m.textContent)).toEqual([
-      'Type', 'Status', 'Parent', 'Sprint', 'Agent', 'Priority', 'Launch stage', 'Archived',
+      'Type', 'Status', 'Parent', 'Sprint', 'Agent', 'Priority', 'Launch stage', 'Operational', 'Archived',
     ])
     fireEvent.click(screen.getByRole('menuitem', { name: 'Launch stage' }))
     fireEvent.click(screen.getByRole('menuitem', { name: 'Copy' }))
@@ -288,7 +288,7 @@ describe('the header: search, filter chips, Fields and sort (T3) @SC-1815 @SC-51
   it('offers Your tasks Project first, and no Rank', () => {
     header({ kind: 'mine', sort: 'due' })
     fireEvent.click(screen.getByRole('button', { name: 'Filter' }))
-    expect(screen.getAllByRole('menuitem').map(m => m.textContent)).toEqual(['Project', 'Type', 'Status', 'Parent', 'Sprint', 'Agent', 'Priority'])
+    expect(screen.getAllByRole('menuitem').map(m => m.textContent)).toEqual(['Project', 'Type', 'Status', 'Parent', 'Sprint', 'Agent', 'Priority', 'Operational'])
     fireEvent.keyDown(document, { key: 'Escape' })
     fireEvent.click(screen.getByRole('button', { name: /Sort: Due date/ }))
     expect(screen.queryByRole('menuitemradio', { name: /Rank/ })).toBeNull()

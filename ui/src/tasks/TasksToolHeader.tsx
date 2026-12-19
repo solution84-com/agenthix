@@ -6,6 +6,7 @@ import { SearchField } from '../primitives/FilterControls'
 import { SortMenu } from '../primitives/Menus'
 import type { TaskListColumn, TaskListFilters, TaskListKind, TaskListPageData, TaskListSort } from './taskListTypes'
 import {
+  isSwitch,
   SORTS, filterChips, filterChoices, filterFieldOf, filterKindsOf, filterLabel, withFilter, type FilterChip, type FilterKind,
 } from './taskListWords'
 import { TasksFieldsMenu } from './TasksFieldsMenu'
@@ -33,16 +34,17 @@ export function TasksSearch({ label, value, onChange }: { label: string; value: 
 }
 
 function AddFilter({ kind, filters, options, onFilters, parentSearch }: Pick<TasksToolHeaderProps, 'kind' | 'filters' | 'options' | 'onFilters' | 'parentSearch'>) {
-  const kinds: AddFilterKind[] = filterKindsOf(kind, options).map(k => (k === 'archived'
+  const kinds: AddFilterKind[] = filterKindsOf(kind, options).map(k => (isSwitch(k)
     ? { key: k, label: filterLabel(k, options), direct: 'yes' }
     : k === 'parent' && parentSearch ? {
       key: k, label: filterLabel(k, options),
       panel: close => parentSearch({ close, pick: p => { onFilters({ ...withFilter(filters, k, p.id), parentName: p.name }); close() } }),
     }
     : { key: k, label: filterLabel(k, options), choices: filterChoices(k, options) }))
-  const chosen = (k: string): string | null => {
-    if (k === 'archived') return null
-    const v: unknown = filters[filterFieldOf(k as Exclude<FilterKind, 'archived'>)]
+  const chosen = (key: string): string | null => {
+    const k = key as FilterKind
+    if (isSwitch(k)) return null
+    const v: unknown = filters[filterFieldOf(k)]
     return typeof v === 'string' ? v : null
   }
   return <AddFilterMenu kinds={kinds} chosen={chosen} onChoose={(k, value) => onFilters(withFilter(filters, k as FilterKind, value))} />

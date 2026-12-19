@@ -39,7 +39,7 @@ const PAGE = {
   ],
   tasks: 4, cards: 2,
   plan: [{ milestone: { id: 'm1', key: 'SHOP-9', name: 'Spring sale', date: '2027-03-01', released: false, project: { id: SHOP, key: 'SHOP', name: 'Shop' } }, cards: [card('1', 'One-page checkout', ['checkout', 'storefront'])] }],
-  noMilestone: [card('2', 'Pay in instalments', ['shop', 'checkout'])],
+  noMilestone: [card('2', 'Pay in instalments', ['shop', 'checkout'])], operational: [],
 }
 
 const show = (slug?: string) => render(<MemoryRouter><ProductScreen slug={slug} /></MemoryRouter>)
@@ -69,7 +69,7 @@ describe('Organisation › Products @SC-2506 @SC-2507', () => {
   })
 
   it('says so when no project works on it', () => {
-    ops.data.getProductBySlug = { ...PAGE, projects: [], plan: [], noMilestone: [], children: [], tasks: 0, cards: 0 }
+    ops.data.getProductBySlug = { ...PAGE, projects: [], plan: [], noMilestone: [], operational: [], children: [], tasks: 0, cards: 0 }
     show('shop')
     expect(screen.getByText("No project works on Shop yet. A project's admins add it in the project's Settings.")).toBeTruthy()
     expect(screen.getByText('No epic or initiative names Shop or a product under it.')).toBeTruthy()

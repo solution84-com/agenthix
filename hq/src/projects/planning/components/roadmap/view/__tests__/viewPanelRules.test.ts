@@ -86,7 +86,7 @@ describe('the filters of cards @SC-2479', () => {
   it('are said in one line, a part for each that is on', () => {
     const line = (f: Parameters<typeof filterRows>[1], from: string[] = []) => filtersSaid(f, filterRows(options, f), from)
     expect(line({ priorities: ['MEDIUM', 'HIGH'] }, ['Shop', 'Bread for cafes'])).toEqual(['Shop and Bread for cafes', 'High or Medium priority'])
-    expect(line({ noMilestone: false, statuses: ['TODO:To do'], agentIds: ['a1', 'a2'], attention: ['risk', 'blocked'] })).toEqual(['Only tasks with a milestone', 'To do', 'Given to Kernel or Ada', 'At risk or Blocked'])
+    expect(line({ noMilestone: false, statuses: ['TODO:To do'], agentIds: ['a1', 'a2'], attention: ['risk', 'blocked'] })).toEqual(['Leaves out No milestone', 'To do', 'Given to Kernel or Ada', 'At risk or Blocked'])
     expect(line({}, ['A', 'B', 'C', 'D'])).toEqual(['A, B and 2 more'])
     expect(line({})).toEqual([])
   })

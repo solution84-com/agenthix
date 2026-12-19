@@ -78,6 +78,8 @@ export type TaskListFilters = {
   /** One custom field's option. */
   optionId?: string
   projectId?: string
+  /** Operational tasks only, by themselves or from what they are under. */
+  operational?: boolean
   archived?: boolean
 }
 

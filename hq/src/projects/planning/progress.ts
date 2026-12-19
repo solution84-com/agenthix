@@ -19,6 +19,8 @@ export type PlanTask = {
   kind: TaskTypeKind
   parentId: string | null
   milestoneId: string | null
+  /** When it became operational; null when it isn't by itself. Never with a milestone. */
+  operationalSince: Date | null
   state: TaskState
   archived: boolean
   /** The days its work is meant to start and to finish. */
@@ -128,23 +130,44 @@ export function progressByState(plan: Plan, id: string, sees: Sees): Progress {
 /** How many of these the reader can't see. */
 export const unseenOf = (tasks: readonly PlanTask[], sees: Sees): number => tasks.filter(t => isPlanned(t) && !sees.has(t.projectId)).length
 
-type Due = { milestone: PlanMilestone; holder: PlanTask }
+type DueForMilestone = { milestone: PlanMilestone; holder: PlanTask }
+type Operational = { since: Date; holder: PlanTask }
+type Due = DueForMilestone | Operational
 /** Kept for as long as its plan is: every figure asks it of every task. */
 const dueIn = new WeakMap<Plan, (id: string) => Due | null>()
 
-/** What a task is due for: its own milestone, else its nearest ancestor's. `holder` is the task whose it is. */
-export function milestoneOf(plan: Plan, id: string): Due | null {
+/** What a task is due for: its own milestone, or that it is operational, else its nearest ancestor's. `holder` is the task whose it is. */
+function dueOf(plan: Plan, id: string): Due | null {
   let due = dueIn.get(plan)
   if (!due) {
     due = fromAbove<Due>(plan, (t, above) => {
+      if (t.operationalSince !== null) return { since: t.operationalSince, holder: t }
       if (t.milestoneId === null) return above
       const milestone = plan.milestones.get(t.milestoneId)
       return milestone ? { milestone, holder: t } : null
-    }, t => t.milestoneId !== null)
+    }, t => t.milestoneId !== null || t.operationalSince !== null)
     dueIn.set(plan, due)
   }
   return due(id)
 }
+
+/** The milestone a task is due for; null where it is operational or has none. */
+export function milestoneOf(plan: Plan, id: string): DueForMilestone | null {
+  const due = dueOf(plan, id)
+  return due && 'milestone' in due ? due : null
+}
+
+/** Since when a task is operational, by itself or from above; null where it is due for a milestone or for nothing. */
+export function operationalOf(plan: Plan, id: string): Operational | null {
+  const due = dueOf(plan, id)
+  return due && 'since' in due ? due : null
+}
+
+/** In a milestone's place, for what is operational: no milestone has it as its id. */
+export const OPERATIONAL = 'operational'
+/** What a task is due for, to tell tasks due for the same from others: a milestone's id, OPERATIONAL, or nothing. */
+export const dueKeyOf = (plan: Plan, id: string): string | undefined =>
+  milestoneOf(plan, id)?.milestone.id ?? (operationalOf(plan, id) ? OPERATIONAL : undefined)
 
 const DAY_MS = 86_400_000
 

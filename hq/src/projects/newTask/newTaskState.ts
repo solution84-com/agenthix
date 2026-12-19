@@ -34,6 +34,8 @@ export interface NewTaskValues {
   parent: ChosenTask | null
   /** A milestone of its own; null takes its parent's, if that has one. */
   milestone: ChosenMilestone | null
+  /** Operational, so with no milestone: the two are never both chosen. */
+  operational: boolean
   /** All the products it is for; undefined until one is chosen: the project's one product, when it works on exactly one. */
   productIds?: string[]
   /** The current or an upcoming sprint to plan it into, or '' for none. */
@@ -50,6 +52,7 @@ export interface NewTaskValues {
 export interface NewTaskDefaults {
   parent?: ChosenTask
   milestone?: ChosenMilestone
+  operational?: boolean
   typeId?: string
   columnId?: string
   type?: TypeWanted
@@ -74,7 +77,7 @@ export function emptyNewTask(defaults: NewTaskDefaults = {}, types: readonly Tas
     typeId,
     columnId: defaults.columnId && type?.columns.some(c => c.id === defaults.columnId) ? defaults.columnId : '',
     title: defaults.title ?? '', description: defaults.description ?? '', agentId: '', modelChoice: '', workspaceId: undefined,
-    due: defaults.due ?? '', startsAt: '', priority: 'MEDIUM', parent: defaults.parent ?? null, milestone: defaults.milestone ?? null, sprintId: '', fields: {}, files: [],
+    due: defaults.due ?? '', startsAt: '', priority: 'MEDIUM', parent: defaults.parent ?? null, milestone: defaults.milestone ?? null, operational: defaults.operational ?? false, sprintId: '', fields: {}, files: [],
   }
 }
 
@@ -123,10 +126,10 @@ export function onceTypesAreRead(v: NewTaskValues, defaults: NewTaskDefaults, ty
 
 export const canCreate = (v: NewTaskValues): boolean => v.title.trim() !== '' && v.typeId !== ''
 
-/** What the next task starts from after *Create more*: a fresh form of the same type, in the same column, under the same parent and for the same milestone. */
+/** What the next task starts from after *Create more*: a fresh form of the same type, in the same column, under the same parent and for the same milestone, or operational as it was. */
 export function freshAfterCreate(v: NewTaskValues, defaults: NewTaskDefaults, types: readonly TaskTypeView[]): NewTaskValues {
   return {
     ...emptyNewTask({ ...defaults, title: undefined, description: undefined, due: undefined, typeId: v.typeId, columnId: v.columnId || undefined, parent: v.parent ?? undefined }, types),
-    milestone: v.milestone,
+    milestone: v.milestone, operational: v.operational,
   }
 }

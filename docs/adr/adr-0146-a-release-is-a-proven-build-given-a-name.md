@@ -70,6 +70,9 @@ The design, with the rules and their reasons, is in the unit's spec:
 - The tag signs only images whose build attestation it verified and whose key it recomputed; the signer a host
   service trusts is still the publish workflow at the tag (adr-0117).
 - A patch holds fixes only, and from `v0.1.0` no database migration. *(annotated 2026-11-13: this read "from `0.1.0-rc.1`"; `0.1.0` has no release candidate, so the line is `v0.1.0`.)*
+
+  > ⚠️ **Superseded by adr-0239 until `1.0.0`.** *(annotated 2026-12-19)* Until then a patch may also add: a small
+  > feature, and a migration that only adds.
 - Undoing it means returning to a release branch per release with the version in the code, which re-couples every
   image to every release; the cost grows with each release made this way.
 

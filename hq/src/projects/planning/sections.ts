@@ -4,7 +4,7 @@
  */
 import type { TaskTypeKind } from '@agenthix/core'
 import {
-  fromAbove, isPlanned, milestoneOf, milestoneTotal, splitBy, unseenOf, type MilestoneTotal, type Plan, type PlanMilestone, type PlanTask, type Sees, type Split,
+  dueKeyOf, fromAbove, isPlanned, milestoneOf, milestoneTotal, splitBy, unseenOf, type MilestoneTotal, type Plan, type PlanMilestone, type PlanTask, type Sees, type Split,
 } from './progress'
 import { topsOf } from './rowDates'
 
@@ -69,7 +69,7 @@ function topFor(tops: Tops | null, due: string | undefined): PlanTask | null {
  * since no release ever folds it. Asked of many tasks, it is made once: what it works out for one it keeps for the rest.
  */
 export function cardsIn(plan: Plan, looks: Looks): (id: string) => PlanTask | null {
-  const dueOf = (id: string) => milestoneOf(plan, id)?.milestone.id
+  const dueOf = (id: string) => dueKeyOf(plan, id)
   const tops = fromAbove<Tops>(plan, (t, above) => {
     if (!isBig(t) || !looks(t)) return above
     const due = dueOf(t.id)
@@ -108,6 +108,6 @@ export function ungroupedOn(plan: Plan, milestone: PlanMilestone, inIt: readonly
 /** What has no milestone, of its own or from above, among these projects' tasks: its cards (RD2a), and what is in none of them. */
 export function inNone(plan: Plan, projectIds: Sees): { cards: PlanTask[]; ungrouped: PlanTask[] } {
   const cardOf = cardsIn(plan, t => projectIds.has(t.projectId))
-  const here = [...plan.tasks.values()].filter(t => projectIds.has(t.projectId) && !t.archived && milestoneOf(plan, t.id) === null)
+  const here = [...plan.tasks.values()].filter(t => projectIds.has(t.projectId) && !t.archived && dueKeyOf(plan, t.id) === undefined)
   return { cards: here.filter(t => cardOf(t.id)?.id === t.id).sort(inOrder()), ungrouped: here.filter(t => cardOf(t.id) === null) }
 }

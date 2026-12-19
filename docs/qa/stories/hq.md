@@ -5272,6 +5272,19 @@ As a member, I want a roadmap of every milestone and what is in it, from every p
 - AC-534j: I choose whose milestones show and narrow the cards, in an address I can pass on, and no filter tells anyone what they could not see; each filter takes several values, and a whole space can be chosen. *(Changed 2026-12-14: one value each)*
 - AC-534k: how I look at the roadmap is in one panel, docked beside it, over it or closed, as I left it, and opening or closing it never loses my place. *(Added 2026-12-14)*
 
+### US-555 — Keep operational work out of the plan, and still see it
+
+As a member, I want work that has to be done whatever the plan says to have a place of its own, so that it changes no milestone's count and isn't lost.
+
+**Acceptance criteria:**
+- AC-555a: a task is due for a milestone, operational, or neither, never two of them; I choose which in its Milestone field, if I plan it, and what is under it follows unless it has its own.
+- AC-555b: operational work is in no milestone's total and not in No milestone's, in any view of the roadmap, however it is grouped.
+- AC-555c: the roadmap shows how much is open, since when the oldest, and at most five tasks, those in progress first, however many there are.
+- AC-555d: one page has all of it, open and done, the done by month with those archived since, to search and to filter.
+- AC-555e: a milestone's card that waits for operational work says so, and still waits.
+- AC-555f: an agent sets it, reads it and lists it, under the person's rights.
+- AC-555g: nobody is told of operational work in a project whose tasks they can't see.
+
 ### US-535 — Know from a project's Overview whether we are on track
 
 As a member, I want three answers on a project's Overview, so that I know without opening the lists.

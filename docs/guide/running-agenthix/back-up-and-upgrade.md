@@ -82,8 +82,8 @@ pause. They carry on when the maintenance ends. Nothing is lost, and nobody has 
 
 ## Automatic fixes
 
-Versions are numbered *major.minor.patch*, such as 1.4.2. A *fix* is a new patch version, the last number: it only
-corrects mistakes. Fixes apply by themselves, on by default. Each is scheduled for
+Versions are numbered *major.minor.patch*, such as 1.4.2. A *fix* is a new patch version, the last number: it
+corrects mistakes, and until version 1.0.0 may also add something small. It never takes away or changes what you have. Fixes apply by themselves, on by default. Each is scheduled for
 the start of the maintenance window, Sunday 02:00 to 04:00 unless moved, and people are told as for any change. It is
 backed up first and rolled back if it does not come up healthy. A new minor or major version never applies by itself,
 nor does a fix that was rolled back.

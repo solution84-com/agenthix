@@ -46,7 +46,7 @@ function listed(names: readonly string[], joins: 'and' | 'or'): string {
 export function filtersSaid(f: ChosenFilters, rows: readonly FilterRow[], from: readonly string[]): string[] {
   const said: Record<CardFilter, (names: string) => string> = { statuses: n => n, agentIds: n => `Given to ${n}`, priorities: n => `${n} priority`, attention: n => n, productIds: n => `For ${n}` }
   return [
-    ...(from.length > 0 ? [listed(from, 'and')] : []), ...(f.noMilestone === false ? ['Only tasks with a milestone'] : []),
+    ...(from.length > 0 ? [listed(from, 'and')] : []), ...(f.noMilestone === false ? ['Leaves out No milestone'] : []), ...(f.operational === false ? ['Leaves out Operational'] : []),
     ...rows.flatMap((row) => { const names = chosenOf(row, f[row.key]); return names.length > 0 ? [said[row.key](listed(names, 'or'))] : [] }),
   ]
 }

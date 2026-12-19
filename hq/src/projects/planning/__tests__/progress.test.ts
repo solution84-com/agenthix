@@ -8,7 +8,7 @@ import { cardsIn } from '../sections'
 const day = (iso: string) => new Date(`${iso}T00:00:00Z`)
 let number = 0
 const task = (id: string, projectId: string, more: Partial<PlanTask> = {}): PlanTask => ({
-  id, projectId, number: ++number, title: `The ${id}`, kind: 'TASK', parentId: null, milestoneId: null, state: 'TODO', archived: false, start: null, due: null, rank: null, ...more,
+  id, projectId, number: ++number, title: `The ${id}`, kind: 'TASK', parentId: null, milestoneId: null, operationalSince: null, state: 'TODO', archived: false, start: null, due: null, rank: null, ...more,
 })
 const OPENING: PlanMilestone = { id: 'opening', projectId: 'bakery', name: 'Opening day', date: day('2027-05-01'), releasedAt: null }
 const DELIVERY: PlanMilestone = { id: 'delivery', projectId: 'vans', name: 'First delivery', date: day('2027-06-01'), releasedAt: null }
@@ -159,7 +159,7 @@ describe('what is kept from one task to the next @SC-2430 @SC-2472', () => {
     const random = (n: number) => { seed = (seed * 1_103_515_245 + 12_345) % 2_147_483_648; return Math.floor((seed / 2_147_483_648) * n) }
     for (let round = 0; round < 200; round++) {
       const tasks = Array.from({ length: 30 }, (_, n): PlanTask => ({
-        id: `${n}`, projectId: `p${random(3)}`, number: n, title: `${n}`, kind: random(3) ? 'EPIC' : 'TASK', parentId: n > 0 && random(6) ? `${random(n)}` : null, milestoneId: random(4) ? null : `m${random(3)}`,
+        id: `${n}`, projectId: `p${random(3)}`, number: n, title: `${n}`, kind: random(3) ? 'EPIC' : 'TASK', parentId: n > 0 && random(6) ? `${random(n)}` : null, milestoneId: random(4) ? null : `m${random(3)}`, operationalSince: null,
         state: random(3) ? 'TODO' : 'DONE', archived: !random(5), start: null, due: null, rank: null,
       }))
       const p = planOf(tasks, ['m0', 'm1', 'm2'].map(id => ({ id, projectId: 'p0', name: id, date: null, releasedAt: null })))

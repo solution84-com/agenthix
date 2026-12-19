@@ -13,7 +13,7 @@ import { allProductNodes } from '../../products/projectProducts'
 import { forestOrder } from '../../products/productTree'
 import { asControlPlane } from './asControlPlane'
 import { ControlPlaneError } from './types'
-import type { RoadmapSection } from '../../projects/planning/roadmapTypes'
+import type { RoadmapGroup, RoadmapSection } from '../../projects/planning/roadmapTypes'
 import { readerOf } from '../../projects/planning/subtasks'
 import { requireProjectEntitlement } from './authorize'
 import { limitOf } from './planBoundary'
@@ -56,6 +56,13 @@ const milestonesOf = (sections: readonly RoadmapSection[], ctx: CallerContext) =
   tasks: s.cards.map(cardForTool), ...(s.ungrouped.total > 0 ? { ungroupedTasks: s.ungrouped } : {}),
 }))
 
+/** Operational work as the page has it: how much, since when, and the few rows; the rest is list_tasks' to give. */
+const operationalOf = (groups: readonly RoadmapGroup[]) => {
+  const lane = groups.flatMap(g => g.operational ?? [])[0]
+  if (!lane) return null
+  return { open: lane.open, done: lane.done, oldest: lane.oldest?.toISOString().slice(0, 10) ?? null, tasks: lane.rows.map(t => ({ ...cardForTool(t), operationalSince: t.since.toISOString().slice(0, 10) })) }
+}
+
 type RoadmapToolArgs = { projectId?: string; productIds?: string[]; groupBy?: 'date' | 'product' }
 
 export async function getRoadmapOp(ctx: CallerContext, args: RoadmapToolArgs) {
@@ -69,17 +76,19 @@ export async function getRoadmapOp(ctx: CallerContext, args: RoadmapToolArgs) {
   const { groups, released } = await readRoadmap({
     reader: await readerForCaller(ctx, projectId), only: projectId ?? undefined, filter, chosen: EVERY_PROJECT, works: new Set(), products, productOrder,
   }, byProduct ? 'product' : 'date')
+  const operational = operationalOf(groups)
   if (byProduct) {
     return {
-      products: groups.map(g => ({
+      products: groups.filter(g => g.kind !== 'operational').map(g => ({
         ...(g.product ? { productId: g.product.id, name: g.product.name } : { noProduct: true }),
         milestones: milestonesOf(g.sections, ctx), noMilestone: (g.none?.cards ?? []).map(cardForTool),
       })),
-      released, source: 'local',
+      operational, released, source: 'local',
     }
   }
   return {
     milestones: milestonesOf(groups.flatMap(g => g.sections), ctx),
+    operational,
     noMilestone: groups.flatMap(g => g.none?.cards ?? []).map(cardForTool),
     released, source: 'local',
   }

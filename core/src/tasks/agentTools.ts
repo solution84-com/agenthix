@@ -99,6 +99,7 @@ export const TASK_FIELDS: Record<string, TaskToolArg> = {
   planStart: clearable({ type: 'string', description: 'The day its work is planned to start, YYYY-MM-DD, or null' }),
   planFinish: clearable({ type: 'string', description: 'The day its work is planned to finish, YYYY-MM-DD, or null' }),
   milestoneId: clearable({ type: 'string', description: 'The milestone it is due for, by key or id (list_milestones lists them), or null for none of its own' }),
+  operational: opt({ type: 'boolean', description: 'true: work that has to be done whatever the plan says (a patch, a certificate, a backup), so due for no milestone; a bug or chore that can wait is not. false: no longer. Its subtasks take it from it. Not with milestoneId' }),
   productIds: opt({
     type: 'stringList', maxItems: TASK_PRODUCTS_MAX,
     description: 'All the products it is for, by id; [] for none. Each one its project works on (get_product, list_products) or a product under one. Its own: never taken from its parent',
@@ -119,7 +120,7 @@ export const TASK_TOOL_DECLARATIONS: TaskToolDeclaration[] = [
     area: 'tasks',
     description:
       'List a project\'s tasks in its order, each with its key, type, status (`column`), task state, execution state, agent, ' +
-      'sprint, parent, products and labels, filtered by any of those, a label or a custom field option. Archived tasks only if you ask. A page ' +
+      'sprint, parent, products, labels and whether it is operational, filtered by any of those, a label or a custom field option. Archived tasks only if you ask. A page ' +
       'answers nextCursor while more remain, null at the end.',
     args: {
       projectId: PROJECT_ARG,
@@ -132,6 +133,7 @@ export const TASK_TOOL_DECLARATIONS: TaskToolDeclaration[] = [
       optionId: opt({ type: 'string', description: 'Only tasks with this custom field option, by id' }),
       productId: opt({ type: 'string', description: 'Only tasks that name this product, by id, or a product under it' }),
       label: opt({ type: 'string', description: 'Only tasks with this label, exactly as written' }),
+      operational: opt({ type: 'boolean', description: 'true: only operational tasks, by themselves or from what they are under; false: only the others' }),
       includeArchived: opt({ type: 'boolean', description: 'true includes archived tasks' }),
       limit: opt({ type: 'number', description: `At most this many a page (default 50, at most ${LIST_TASKS_MAX})` }),
       cursor: opt({ type: 'string', description: 'The nextCursor of the last page, to read on from there. Omit it for the first page' }),

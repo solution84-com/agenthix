@@ -11,7 +11,7 @@ import { planOf, progressByState, type Plan, type PlanTask, type Progress, type 
 
 type Row = Omit<PlanTask, 'start' | 'due'> & { planStart: Date | null; planFinish: Date | null }
 
-const PLAN_TASKS = Prisma.sql`SELECT t.id, t."projectId", t.number, t.title, t."parentId", t."milestoneId", t.state::text AS state, t.archived, t."planStart", t."planFinish", t.rank, COALESCE(ty.kind::text, 'TASK') AS kind
+const PLAN_TASKS = Prisma.sql`SELECT t.id, t."projectId", t.number, t.title, t."parentId", t."milestoneId", t."operationalSince", t.state::text AS state, t.archived, t."planStart", t."planFinish", t.rank, COALESCE(ty.kind::text, 'TASK') AS kind
   FROM "Task" t LEFT JOIN "TaskType" ty ON ty.id = t."typeId"`
 
 /** The plan of these rows, with every milestone one of them has. */
@@ -71,17 +71,28 @@ export async function readPlanAbove(taskIds: readonly string[]): Promise<Plan> {
 /** The tasks of these projects with no milestone of their own, and what they are under. */
 export async function readPlanOfNone(projectIds: readonly string[]): Promise<Plan> {
   const rows = await prisma.task.findMany({
-    where: { projectId: { in: [...projectIds] }, milestoneId: null, archived: false }, select: { id: true },
+    where: { projectId: { in: [...projectIds] }, milestoneId: null, operationalSince: null, archived: false }, select: { id: true },
   })
   return readPlanAbove(rows.map(r => r.id))
+}
+
+/** The tasks of these projects that are operational, by themselves or from what they are under. */
+export async function operationalIn(projectIds: readonly string[]): Promise<string[]> {
+  const rows = await prisma.$queryRaw<{ id: string }[]>`
+    WITH RECURSIVE down AS (
+      SELECT id, "projectId" FROM "Task" WHERE "operationalSince" IS NOT NULL
+      UNION SELECT c.id, c."projectId" FROM "Task" c JOIN down ON c."parentId" = down.id WHERE c."milestoneId" IS NULL
+    )
+    SELECT id FROM down WHERE "projectId" = ANY(${[...projectIds]}::text[])`
+  return rows.map(r => r.id)
 }
 
 /** The milestones these projects' tasks are due for, their own or from what they are under, wherever either is. */
 export async function milestonesDueFor(projectIds: readonly string[]): Promise<string[]> {
   const rows = await prisma.$queryRaw<{ id: string }[]>`
     WITH RECURSIVE up AS (
-      SELECT id, "parentId", "milestoneId" FROM "Task" WHERE "projectId" = ANY(${[...projectIds]}::text[]) AND (NOT archived OR state = 'DONE')
-      UNION SELECT p.id, p."parentId", p."milestoneId" FROM "Task" p JOIN up ON p.id = up."parentId" WHERE up."milestoneId" IS NULL
+      SELECT id, "parentId", "milestoneId", "operationalSince" FROM "Task" WHERE "projectId" = ANY(${[...projectIds]}::text[]) AND (NOT archived OR state = 'DONE')
+      UNION SELECT p.id, p."parentId", p."milestoneId", p."operationalSince" FROM "Task" p JOIN up ON p.id = up."parentId" WHERE up."milestoneId" IS NULL AND up."operationalSince" IS NULL
     )
     SELECT DISTINCT "milestoneId" AS id FROM up WHERE "milestoneId" IS NOT NULL`
   return rows.map(r => r.id)

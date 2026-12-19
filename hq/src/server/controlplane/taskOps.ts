@@ -111,6 +111,8 @@ export async function getTaskDetailsOp(ctx: CallerContext, args: { taskId: strin
     parent: place.parent,
     // What it waits on. It is said and nothing more: the task can still be started.
     ...blockers,
+    // Work done whatever the plan says: 'own', or from a task 'above'; null where it isn't.
+    operational: milestones.get(task.id)?.operational ?? null,
     // Its own, or its nearest ancestor's.
     milestone: toolMilestone(milestones.get(task.id)?.milestone ?? null, taskKey, ctx),
     // The comments they may read, the newest page, oldest first: a run is opened with only those new since its last

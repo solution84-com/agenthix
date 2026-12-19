@@ -6,6 +6,7 @@ import { AgentPicker, TaskFact } from '@agenthix/ui/tasks'
 import { columnChoices, startsIn } from '../components/taskPlace'
 import { MilestonePicker } from '../planning/components/pickers/MilestonePicker'
 import { TaskPicker } from '../planning/components/pickers/TaskPicker'
+import { OPERATIONAL_WORK } from '../planning/roadmapWords'
 import { willSee } from '../planning/components/pickers/usePicking'
 import { retryUnlessDenied } from '../place/retryUnlessDenied'
 import { sameSide } from './privateTasks'
@@ -21,15 +22,17 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
   )
 }
 
-/** Its own milestone, or, with none, the one it takes from the parent chosen, with whose it is. */
-function MilestoneOfNewTask({ parent, milestone, project, onChange }: Pick<NewTaskValues, 'parent' | 'milestone'> & { project: NewTaskProject; onChange: (patch: Partial<NewTaskValues>) => void }) {
+/** Its own milestone, or that it is operational, or, with neither, what it takes from the parent chosen, with whose it is. */
+function MilestoneOfNewTask({ parent, milestone, operational, project, onChange }: Pick<NewTaskValues, 'parent' | 'milestone' | 'operational'> & { project: NewTaskProject; onChange: (patch: Partial<NewTaskValues>) => void }) {
   const { data } = useQuery(getTask, parent ? { taskId: parent.id } : undefined, { enabled: !!parent, retry: retryUnlessDenied })
-  const above = parent && data?.milestone ? `${data.milestone.name}, from ${parent.key}` : null
+  const held = data?.milestone?.name ?? (data?.operational ? OPERATIONAL_WORK : null)
+  const above = parent && held ? `${held}, from ${parent.key}` : null
   return (
     <TaskFact label="Milestone">
       <MilestonePicker
-        none={above ?? 'None'} project={project} value={milestone?.name ?? null}
-        onPick={m => onChange({ milestone: { id: m.id, name: m.name, projectId: m.project.id } })} clear={milestone ? { words: above ?? 'None', onClear: () => onChange({ milestone: null }) } : undefined}
+        none={above ?? 'None'} project={project} value={milestone?.name ?? (operational ? OPERATIONAL_WORK : null)}
+        onPick={m => onChange({ milestone: { id: m.id, name: m.name, projectId: m.project.id }, operational: false })} clear={milestone || operational ? { words: above ?? 'None', onClear: () => onChange({ milestone: null, operational: false }) } : undefined}
+        onOperational={operational ? undefined : () => onChange({ milestone: null, operational: true })}
       />
       {milestone && milestone.projectId !== project.id && <p className="mt-1 text-micro text-text-muted">{willSee(project.name)}</p>}
     </TaskFact>
@@ -122,7 +125,7 @@ export function NewTaskDetails({ values: v, onChange, types, agents, project, pr
               />
               {v.parent && v.parent.projectId !== project.id && <p className="mt-1 text-micro text-text-muted">{willSee(project.name)}</p>}
             </TaskFact>
-            <MilestoneOfNewTask parent={v.parent} milestone={v.milestone} project={project} onChange={onChange} />
+            <MilestoneOfNewTask parent={v.parent} milestone={v.milestone} operational={v.operational} project={project} onChange={onChange} />
           </>
         )}
       </Group>

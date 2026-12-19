@@ -5,7 +5,7 @@ import { CARD_CHOSEN, FOCUS_RING } from '@agenthix/ui/primitives'
 import { litBy, MILESTONE_NODE, type FlowEdge, type FlowLayout, type FlowNode, type GroupKind } from '../../flowLayout'
 import type { RoadmapCard } from '../../roadmapTypes'
 import { milestonePageHref, taskHref } from '../links'
-import { fromWords, HIDDEN, holdsUpInFull, holdsUpWords, NO_LINKS, noLinksWords, UNGROUPED } from '../../roadmapWords'
+import { fromWords, HIDDEN, holdsUpInFull, holdsUpWords, NO_LINKS, noLinksWords, OPERATIONAL_WORK, UNGROUPED } from '../../roadmapWords'
 import { outOfSightWords } from '../marks'
 import { boxOf, CARD_H, CARD_W, FINISH_W, finishAt, flowHeight, flowWidth, frameOf, lineOf, numbersOf, placeOf } from './flowGeometry'
 import { LinksDialog } from './LinksDialog'
@@ -48,7 +48,8 @@ const FlowCard = memo(function FlowCard({ node: n, waitsOn, opens, faded, chosen
   onPress: (n: Pressed) => void
 }) {
   const title = titleOf(n), from = n.kind === 'elsewhere' ? fromWords(n.task) : undefined
-  const hidden = n.kind === 'elsewhere' && n.task.where === 'hidden'
+  const foot = n.kind !== 'elsewhere' ? undefined : n.task.where === 'hidden' ? HIDDEN : n.task.where === 'operational' ? OPERATIONAL_WORK : undefined
+  const hidden = foot === HIDDEN
   const aboutId = useId()
   return (
     <>
@@ -59,7 +60,7 @@ const FlowCard = memo(function FlowCard({ node: n, waitsOn, opens, faded, chosen
       style={size}
     >
       {n.kind === 'card' ? <CardRows card={n.card}><HoldsUp card={n.card} /></CardRows>
-        : n.kind === 'elsewhere' ? <CardRows card={n.task} from={from}>{hidden && <span className={FOOT}>{HIDDEN}</span>}</CardRows>
+        : n.kind === 'elsewhere' ? <CardRows card={n.task} from={from}>{foot && <span className={FOOT}>{foot}</span>}</CardRows>
           : <span className="text-small text-text-secondary">{title}</span>}
     </button>
     <span id={aboutId} hidden>{from && `${from}. `}{waitsOn}{chosen && opens ? ' Press again to open it.' : ''}</span>

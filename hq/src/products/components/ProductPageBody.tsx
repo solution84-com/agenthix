@@ -4,7 +4,7 @@ import { useBackgroundRead } from '@agenthix/ui/attention'
 import { FOCUS_RING } from '@agenthix/ui/primitives'
 import { RoadmapCard } from '../../projects/planning/components/roadmap/RoadmapCard'
 import { milestonePageHref } from '../../projects/planning/components/links'
-import { sectionMeta } from '../../projects/planning/roadmapWords'
+import { OPERATIONAL_WORK, sectionMeta } from '../../projects/planning/roadmapWords'
 import type { PlanCard } from '../../projects/planning/planCards'
 import type { ProductPage } from '../productReads'
 
@@ -35,7 +35,7 @@ export function ProductPageBody({ slug }: { slug: string }) {
   const p = query.data
   if (read.failedWithoutData) return read.nudge
   if (!p) return <div aria-busy className="mt-4 h-40 animate-pulse rounded-xl bg-surface-2" />
-  const nothingPlanned = p.plan.length === 0 && p.noMilestone.length === 0
+  const nothingPlanned = p.plan.length === 0 && p.noMilestone.length === 0 && p.operational.length === 0
   return (
     <div className="mt-1 space-y-8">
       <div className="space-y-1">
@@ -79,6 +79,12 @@ export function ProductPageBody({ slug }: { slug: string }) {
               </div>
             )
           })}
+          {p.operational.length > 0 && (
+            <div className="space-y-2">
+              <h4 className="text-body font-medium text-text-primary">{OPERATIONAL_WORK}</h4>
+              <Cards cards={p.operational} />
+            </div>
+          )}
           {p.noMilestone.length > 0 && (
             <div className="space-y-2">
               <h4 className="text-body font-medium text-text-primary">No milestone</h4>

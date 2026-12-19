@@ -128,6 +128,14 @@ describe('a project’s Tasks @SC-1815', () => {
     expect(byStatus.rows.map(r => r.id)).toEqual([bug.id])
   })
 
+  it('shows only operational tasks with Operational, what is under one too @SC-2608', async () => {
+    const { me, project } = await projectWithMember()
+    const patch = await makeTask(project.id, { onBehalfOfUserId: me.id, title: 'Patch', operationalSince: new Date() })
+    await makeTask(project.id, { onBehalfOfUserId: me.id, title: 'Bug', parentId: patch.id })
+    await makeTask(project.id, { onBehalfOfUserId: me.id, title: 'Door' })
+    expect((await getTaskList({ projectId: project.id, operational: true }, ctx(me))).rows.map(r => r.title).sort()).toEqual(['Bug', 'Patch'])
+  })
+
   it('shows only archived tasks with Archived', async () => {
     const { me, project } = await projectWithMember()
     const archived = await makeTask(project.id, { onBehalfOfUserId: me.id, archived: true })

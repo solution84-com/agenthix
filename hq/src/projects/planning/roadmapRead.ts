@@ -13,8 +13,9 @@ import { liftLinks, waitedForElsewhere, withCards } from './flow'
 import { blockedCards, readLinks, type Links } from './links'
 import { milestoneAddress } from './milestoneAddress'
 import { dayOf, planCards, readCards, type CardRead, type Reader } from './planCards'
+import { readLanes, type OperationalLane } from './operationalLane'
 import { milestonesDueFor, readPlanIn, readPlanOf, readPlanOfNone } from './planRead'
-import { beneath, milestoneOf, milestoneTotal, type MilestoneTotal, type Plan, type PlanTask, type Sees } from './progress'
+import { beneath, dueKeyOf, milestoneOf, milestoneTotal, type MilestoneTotal, type Plan, type PlanTask, type Sees } from './progress'
 import { choosesCards, optionsOf, parseRoadmapFilter, productsChosen, shows, type RoadmapFilter } from './roadmapFilter'
 import { groupsByProduct, NO_TASKS } from './roadmapByProduct'
 import { allProductNodes } from '../../products/projectProducts'
@@ -91,7 +92,7 @@ async function readNone(projectIds: Sees, { reader, dates }: Look, apart: boolea
   const dated = dates ? datedIn(plan, reader.sees) : null
   // As each card counts what is beneath it, but for what is due for a milestone of its own, which that one's total has.
   const totalOf: NoneRead['totalOf'] = (cards, loose) => {
-    const inCards = milestoneTotal(plan, [...new Set(cards.flatMap(t => [t, ...beneath(plan, t.id)]))].filter(t => milestoneOf(plan, t.id) === null))
+    const inCards = milestoneTotal(plan, [...new Set(cards.flatMap(t => [t, ...beneath(plan, t.id)]))].filter(t => dueKeyOf(plan, t.id) === undefined))
     return { done: loose.done + inCards.done, total: loose.total + inCards.total, atRisk: loose.atRisk + inCards.atRisk }
   }
   const besideOf = (projectId: string) => {
@@ -157,11 +158,13 @@ export async function readRoadmap(look: Look, groupBy: GroupBy = 'date'): Promis
   const all = await onRoadmap(look), where = { AND: [all, ofChosen(chosen, reader.sees, filter.keep)] }
   const here = only === undefined ? [...reader.sees] : [only]
   const noneOf: Sees = !chosen.none ? new Set() : chosenHere(look)
-  const [milestones, released, from, none] = await Promise.all([
+  const byEach = only === undefined && groupBy === 'project'
+  const [milestones, released, from, none, lanes] = await Promise.all([
     prisma.milestone.findMany({ where: { AND: [where, { releasedAt: null }] }, orderBy: NEXT_FIRST, select: MILESTONE }),
     prisma.milestone.count({ where: { AND: [where, { releasedAt: { not: null } }] } }),
     only === undefined ? null : prisma.milestone.findMany({ where: all, select: { projectId: true }, distinct: ['projectId'] }),
-    noneOf.size > 0 || filter.keep?.length ? readNone(noneOf, look, only === undefined && groupBy === 'project', new Set(here), filter.keep) : NONE,
+    noneOf.size > 0 || filter.keep?.length ? readNone(noneOf, look, byEach, new Set(here), filter.keep) : NONE,
+    filter.operational === false ? new Map<string, OperationalLane>() : readLanes(chosenHere(look), reader, { apart: byEach, dates: look.dates }),
   ])
   const read = await readSections(milestones, look)
   const shownOf = await shownBy(look, [read, none], noneOf)
@@ -169,9 +172,9 @@ export async function readRoadmap(look: Look, groupBy: GroupBy = 'date'): Promis
   const byProduct = only === undefined && groupBy === 'product'
   return {
     groups: byProduct
-      ? groupsByProduct({ sections: read.sections, none: none.parts[0] ?? [], ungrouped: none.beside[0]?.ungrouped ?? NO_TASKS, totalOfNone: none.totalOf, cards: new Map([...read.cards, ...none.cards]), order: look.productOrder ?? [] },
-        shownOf, (s, shown) => wireOf(s, reader, shown))
-      : groupsOf(look, groupBy, sections, none.beside.map(({ projectId, ...beside }, n) => ({ projectId, shown: { ...shownOf(none.parts[n]!), ...beside } }))),
+      ? [...groupsByProduct({ sections: read.sections, none: none.parts[0] ?? [], ungrouped: none.beside[0]?.ungrouped ?? NO_TASKS, totalOfNone: none.totalOf, cards: new Map([...read.cards, ...none.cards]), order: look.productOrder ?? [] },
+        shownOf, (s, shown) => wireOf(s, reader, shown)), ...laneGroup(lanes.get(''))]
+      : groupsOf(look, groupBy, sections, none.beside.map(({ projectId, ...beside }, n) => ({ projectId, shown: { ...shownOf(none.parts[n]!), ...beside } })), lanes),
     released,
     ...(look.dates ? { covers: spanOf([read.covers, none.covers]) } : {}),
     options: {
@@ -181,23 +184,28 @@ export async function readRoadmap(look: Look, groupBy: GroupBy = 'date'): Promis
   }
 }
 
+const laneGroup = (operational: OperationalLane | undefined): RoadmapGroup[] => (operational ? [{ kind: 'operational', sections: [], none: null, operational }] : [])
+const withLane = (group: RoadmapGroup, operational: OperationalLane | undefined): RoadmapGroup => (operational ? { ...group, operational } : group)
+
 function groupsOf(
   { reader, only }: Look, groupBy: GroupBy, sections: readonly { projectId: string; wire: RoadmapSection }[],
   /** One for each project with any by project, else one. */
   none: readonly { projectId: string; shown: NoneShown }[],
+  /** By project id where each has its own, else by ''. */
+  lanes: ReadonlyMap<string, OperationalLane>,
 ): RoadmapGroup[] {
   const of = (which: (projectId: string) => boolean) => sections.filter(s => which(s.projectId)).map(s => s.wire)
   const groups: RoadmapGroup[] = only !== undefined
-    ? [{ kind: 'own', sections: of(id => id === only), none: null }, { kind: 'others', sections: of(id => id !== only), none: null }, { kind: 'none', sections: [], none: none[0]?.shown ?? null }]
+    ? [{ kind: 'own', sections: of(id => id === only), none: null }, { kind: 'others', sections: of(id => id !== only), none: null }, ...laneGroup(lanes.get('')), { kind: 'none', sections: [], none: none[0]?.shown ?? null }]
     : groupBy === 'date'
-      ? [{ kind: 'all', sections: of(() => true), none: none[0]?.shown ?? null }]
+      ? [withLane({ kind: 'all', sections: of(() => true), none: none[0]?.shown ?? null }, lanes.get(''))]
       : [
-          ...[...reader.projects.values()].map((project): RoadmapGroup => ({
+          ...[...reader.projects.values()].map(project => withLane({
             kind: 'project', project, sections: of(id => id === project.id), none: none.find(n => n.projectId === project.id)?.shown ?? null,
-          })),
+          }, lanes.get(project.id))),
           { kind: 'unseen', sections: of(id => !reader.sees.has(id)), none: null },
         ]
-  return groups.filter(g => g.sections.length > 0 || g.none !== null)
+  return groups.filter(g => g.sections.length > 0 || g.none !== null || g.operational)
 }
 
 export type RoadmapArgs = RoadmapFilter & { /** One project; none: every project the person sees. */ projectId?: string | null; /** What waits for what, too. */ flow?: boolean; /** When each thing is, too. */ dates?: boolean }

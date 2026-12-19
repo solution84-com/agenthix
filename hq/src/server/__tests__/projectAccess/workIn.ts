@@ -41,6 +41,7 @@ export const OTHER_CALLS: Record<string, Array<(w: ProjectWorld) => Record<strin
   ],
   getTimelineRows: [w => ({ taskId: undefined, milestone: w.milestone.id }), ...[{}, { projectId: undefined }, { projectId: undefined, from: ['FARAWY'] }, { projectId: undefined, from: ['space:far-space'] }].map(more => () => ({ taskId: undefined, none: true, ...more })), w => ({ taskId: w.other.id })],
   getNoMilestoneTasks: [{ projectId: undefined }, { projectId: undefined, from: ['FARAWY'] }, { projectId: undefined, from: ['space:far-space'] }].map(more => () => more),
+  getOperationalTasks: [{ projectId: undefined }, { projectId: undefined, tab: 'done' }, { projectId: undefined, from: ['FARAWY'] }, { projectId: undefined, from: ['space:far-space'] }].map(more => () => more),
   getReleasedMilestones: [() => ({ projectId: undefined, dates: true }), () => ({ projectId: undefined, flow: true }), () => ({ projectId: undefined, from: ['space:far-space'] }), w => ({ agentIds: [w.agent.id] })],
   findInPlace: [() => ({ kind: 'BOARD', text: 'Exec' }), () => ({ kind: 'TASK' }), () => ({ kind: 'ROUTINE' }), () => ({ kind: 'WORKROOM', text: 'W' })],
   pinItem: [w => ({ kind: 'BOARD', itemId: `${w.project.id}:execution` }), w => ({ kind: 'ROUTINE', itemId: w.routine.id })],

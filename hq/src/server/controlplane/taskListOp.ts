@@ -6,6 +6,8 @@
  * unranked last), so a task moved or added meanwhile is never given twice. Each row carries the task's labels, and
  * `label` keeps the tasks that have that one label, as written.
  */
+import { operationalIn, readPlanAbove } from '../../projects/planning/planRead'
+import { operationalOf } from '../../projects/planning/progress'
 import { prisma } from 'wasp/server'
 import type { Prisma, TaskState, TaskExecutionState } from '@prisma/client'
 import { LIST_TASKS_MAX } from '@agenthix/core'
@@ -34,6 +36,8 @@ interface ListTasksArgs {
   productId?: string
   /** One label, matched exactly. */
   label?: string
+  /** Operational, by itself or from above; false, the rest. */
+  operational?: boolean
   includeArchived?: boolean
   limit?: number
   /** The last page's nextCursor. */
@@ -77,6 +81,10 @@ export async function listTasksOp(ctx: CallerContext, args: ListTasksArgs) {
   if (args.optionId) where.fieldValues = { some: { optionId: args.optionId } }
   // labels is a JSON list of strings: containment matches one element exactly, never part of one.
   if (args.label !== undefined) where.labels = { array_contains: [args.label] }
+  if (args.operational !== undefined) {
+    const ids = await operationalIn([args.projectId])
+    where.id = args.operational ? { in: ids } : { notIn: ids }
+  }
   if (args.parent) where.parentId = await filterParentOf(args.parent, ctx)
   if (args.productId !== undefined) {
     if (typeof args.productId !== 'string' || !args.productId) throw new ControlPlaneError('invalid', 'Name the product by its id: list_products lists them')
@@ -102,7 +110,8 @@ export async function listTasksOp(ctx: CallerContext, args: ListTasksArgs) {
   const note = total > rows.length
     ? `Tasks ${first} to ${first + rows.length - 1} of ${total}, in the project's order${nextCursor ? '; for the rest, call again with cursor set to nextCursor' : ''}`
     : null
-  const tasks = (await toolTasks(rows, reader, ctx)).map((task, i) => ({ ...task, labels: labelsOf(rows[i]!.labels) }))
+  const above = await readPlanAbove(rows.map(r => r.id))
+  const tasks = (await toolTasks(rows, reader, ctx)).map((task, i) => ({ ...task, labels: labelsOf(rows[i]!.labels), ...(operationalOf(above, rows[i]!.id) ? { operational: true } : {}) }))
   return { tasks, total, nextCursor, ...(note ? { note } : {}) }
 }
 

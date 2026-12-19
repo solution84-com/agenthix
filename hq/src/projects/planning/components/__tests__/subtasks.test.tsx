@@ -28,7 +28,7 @@ const row = (over: Partial<SubtaskRow> = {}): SubtaskRow => ({
   due: null, atRisk: null, progress: null, mayPlan: true, products: [], mayTakeOff: true, waitsFor: [], ...over,
 })
 const read = (over: Partial<TaskSubtasks> = {}): TaskSubtasks => ({
-  progress: { done: 1, total: 4, inProgress: 0, todo: 3, backlog: 0 }, unseen: 0, atRisk: null, milestone: null, milestoneFrom: null, subtasks: [row()], ...over,
+  progress: { done: 1, total: 4, inProgress: 0, todo: 3, backlog: 0 }, unseen: 0, atRisk: null, milestone: null, operational: false, milestoneFrom: null, subtasks: [row()], ...over,
 })
 const change = vi.fn((_what: string, work: () => Promise<unknown>) => { void work() })
 const task = { id: 't1', key: 'WEB-1', title: 'Open the shop', type: null, project: WEB }
