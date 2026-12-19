@@ -1,7 +1,7 @@
 /** A roadmap as HQ answers it, for the tests of its screens. */
 import type { Elsewhere } from '../flow'
 import type { PlanCard } from '../planCards'
-import type { Roadmap, RoadmapCard, RoadmapGroup, RoadmapSection } from '../roadmapTypes'
+import type { NoneShown, Roadmap, RoadmapCard, RoadmapGroup, RoadmapSection } from '../roadmapTypes'
 import type { ListedProject } from '../roadmapProjects'
 
 export const BAKERY = { id: 'p1', key: 'BAKE', name: 'Bakery' }
@@ -31,6 +31,9 @@ export const section = (n: number, { milestone, ...over }: Over = {}): RoadmapSe
 export const unopened = (n: number, over: Over = {}): RoadmapSection => ({
   ...section(n, over), milestone: { name: `Milestone ${n}`, date: '2031-05-04', released: false, address: `a${n}`.padEnd(32, '0'), ...over.milestone },
 })
+
+/** What has no milestone: these cards, and as many tasks beside them as `over` says. */
+export const without = (cards: RoadmapCard[], over: Partial<NoneShown> = {}): NoneShown => ({ cards, hidden: 0, ungrouped: { done: 0, total: 0, atRisk: 0 }, total: { done: 0, total: cards.length, atRisk: 0 }, ...over })
 
 /** The roadmap's whole answer, by default in one list by date. */
 export const answer = (groups: RoadmapGroup[], over: Partial<Roadmap> = {}): Roadmap => ({ groups, released: 0, options: { statuses: [], agents: [], products: [], from: null }, ...over })

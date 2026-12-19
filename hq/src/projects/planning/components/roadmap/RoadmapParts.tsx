@@ -1,4 +1,4 @@
-import type { RoadmapSection, ShownCards } from '../../roadmapTypes'
+import type { NoneShown, RoadmapSection } from '../../roadmapTypes'
 import type { RoadmapMode } from '../../paths'
 import { FlowPart } from './FlowSections'
 import { CardGrid, MilestoneSection, NoMilestone, ungroupedOf, type AddsHere, type CardMoves, type Ungrouped } from './RoadmapSections'
@@ -16,16 +16,17 @@ export function MilestonePart({ section: s, saysProject, adds, how }: { section:
 }
 
 function MilestoneAsFlow({ section: s, saysProject, adds, how }: { section: RoadmapSection; saysProject: boolean; adds?: AddsHere; how: How }) {
-  return <MilestoneSection section={s} saysProject={saysProject} adds={adds} drawn={<FlowPart cards={s.cards} zoom={how.zoom} fresh={how.fresh} milestone={{ ...s.milestone, ungrouped: ungroupedOf(s) }} />} />
+  return <MilestoneSection section={s} saysProject={saysProject} adds={adds} drawn={<FlowPart cards={s.cards} zoom={how.zoom} fresh={how.fresh} milestone={s.milestone} ungrouped={ungroupedOf(s)} />} />
 }
 
-/** What has no milestone, the same two ways. */
-export function NoMilestonePart({ none, titled, adds, how }: { none: ShownCards; titled: boolean; adds?: AddsHere; how: How }) {
+/** What has no milestone, the same two ways. `href`: where its ungrouped tasks are listed. */
+export function NoMilestonePart({ none, href, titled, adds, how }: { none: NoneShown; href: string; titled: boolean; adds?: AddsHere; how: How }) {
+  const ungrouped = none.ungrouped.total > 0 ? { count: none.ungrouped, href } : null
   return how.mode === 'flow'
-    ? <NoneAsFlow none={none} titled={titled} adds={adds} how={how} />
-    : <NoMilestone none={none} titled={titled} adds={adds} moves={how.moves} drawn={grid(none.cards, 'What has no milestone', how)} />
+    ? <NoneAsFlow none={none} ungrouped={ungrouped} titled={titled} adds={adds} how={how} />
+    : <NoMilestone none={none} titled={titled} adds={adds} moves={how.moves} drawn={grid(none.cards, 'What has no milestone', how, ungrouped)} />
 }
 
-function NoneAsFlow({ none, titled, adds, how }: { none: ShownCards; titled: boolean; adds?: AddsHere; how: How }) {
-  return <NoMilestone none={none} titled={titled} adds={adds} drawn={<FlowPart cards={none.cards} zoom={how.zoom} fresh={how.fresh} />} />
+function NoneAsFlow({ none, ungrouped, titled, adds, how }: { none: NoneShown; ungrouped: Ungrouped | null; titled: boolean; adds?: AddsHere; how: How }) {
+  return <NoMilestone none={none} titled={titled} adds={adds} drawn={<FlowPart cards={none.cards} zoom={how.zoom} fresh={how.fresh} ungrouped={ungrouped} />} />
 }

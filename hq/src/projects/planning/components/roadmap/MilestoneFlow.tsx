@@ -12,7 +12,7 @@ import { LinksDialog } from './LinksDialog'
 import { CardRows, DASHED, STACK, StackRows, UngroupedCard } from './RoadmapCard'
 import type { Ungrouped } from './RoadmapSections'
 
-export interface FlowEnd { name: string; key?: string; address?: string; ungrouped: Ungrouped | null }
+export interface FlowEnd { name: string; key?: string; address?: string }
 type Group = Extract<FlowNode, { kind: 'group' }>
 type Pressed = Exclude<FlowNode, { kind: 'group' | 'ungrouped' | 'milestone' }>
 
@@ -124,7 +124,7 @@ function FlowGroup({ group: g, faded, onOpen, children }: { group: Group; faded:
  * One flow (RD8): every line the same S, or back beneath the cards where it closes a round; where there are too many, only the
  * longest chain's, the groups' and a chosen card's own. `milestone`: its finish line; none for what has no milestone.
  */
-export function MilestoneFlow({ milestone, layout, zoom, fresh = [], onOpen }: { milestone?: FlowEnd; layout: FlowLayout; zoom: number; fresh?: readonly string[]; /** Opening one of its groups, or closing it. */ onOpen: (which: GroupKind, open: boolean) => void }) {
+export function MilestoneFlow({ milestone, ungrouped, layout, zoom, fresh = [], onOpen }: { milestone?: FlowEnd; ungrouped?: Ungrouped | null; layout: FlowLayout; zoom: number; fresh?: readonly string[]; /** Opening one of its groups, or closing it. */ onOpen: (which: GroupKind, open: boolean) => void }) {
   const navigate = useNavigate()
   const name = milestone?.name ?? 'No milestone'
   const marks = useId()
@@ -203,7 +203,7 @@ export function MilestoneFlow({ milestone, layout, zoom, fresh = [], onOpen }: {
                       {/* With the whole group faded, none of them is again. */}
                       {(card, inside) => cardOf({ id: card.id, kind: 'card', card, col: n.col, row: n.row }, inside, !faded && !!lit && !lit.has(card.id))}
                     </FlowGroup>
-                  ) : n.kind === 'ungrouped' ? milestone?.ungrouped && <div className={faded ? 'opacity-25' : ''}><UngroupedCard {...milestone.ungrouped} inFlow /></div>
+                  ) : n.kind === 'ungrouped' ? ungrouped && <div className={faded ? 'opacity-25' : ''}><UngroupedCard {...ungrouped} inFlow /></div>
                     : n.kind === 'milestone' ? <FinishLine name={name} waitsOn={waits.get(MILESTONE_NODE) ?? ''} height={size.height} faded={faded} onPress={() => { if (at) navigate(at) }} />
                       : cardOf(n, size, faded)}
                 </li>

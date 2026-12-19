@@ -12,17 +12,19 @@ import { placeHeadCrumbs } from '../../place/placeHeadCrumbs'
 import { useProjectPlace } from '../../place/useProjectPlace'
 import { MilestoneElsewherePage } from '../components/item/MilestoneElsewherePage'
 import { MilestonePage } from '../components/item/MilestonePage'
-import { milestoneHref } from '../components/links'
+import { milestoneHref, NO_MILESTONE_AT } from '../components/links'
 import { useLivePlan } from '../components/useLivePlan'
 import { ROADMAP_HREF, ROADMAP_SECTION } from '../paths'
+import { NoMilestoneRoute } from './NoMilestoneRoute'
 
 /** As the roadmap's: what is out of the person's sight counts here too, and isn't told. */
 const MILESTONE_REFRESH_MS = 30_000
 const inIt = <T,>({ tasks }: { tasks: { cards: T[]; ungrouped: T[] } }): T[] => [...tasks.cards, ...tasks.ungrouped]
 
-/** A milestone by its key, or, where its project is out of the person's sight, at the address the roadmap gave them (RD10a). */
+/** A milestone by its key, what has none, or, where its project is out of the person's sight, at the address the roadmap gave them (RD10a). */
 export function MilestoneRoutePage() {
   const { milestoneKey = '' } = useParams<{ milestoneKey: string }>()
+  if (milestoneKey === NO_MILESTONE_AT) return <NoMilestoneRoute />
   return /^[0-9a-f]{32}$/.test(milestoneKey) ? <MilestoneElsewhere key={milestoneKey} address={milestoneKey} /> : <MilestoneInItsProject milestoneKey={milestoneKey} />
 }
 

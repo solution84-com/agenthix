@@ -8,7 +8,6 @@ import { prisma } from 'wasp/server'
 import { Prisma } from '@prisma/client'
 import { planProjectsFilter, taskProjectsFilter } from '../taskAccess'
 import { planOf, progressByState, type Plan, type PlanTask, type Progress, type Sees } from './progress'
-import { CARD_KINDS } from './sections'
 
 type Row = Omit<PlanTask, 'start' | 'due'> & { planStart: Date | null; planFinish: Date | null }
 
@@ -69,13 +68,10 @@ export async function readPlanAbove(taskIds: readonly string[]): Promise<Plan> {
     ${PLAN_TASKS} WHERE t.id IN (SELECT id FROM up)`)
 }
 
-/**
- * The epics and initiatives of these projects with no milestone of their own, and what they are under: nothing else of what
- * has none, which may be thousands, unless it is `whole`, for what is in none of them.
- */
-export async function readPlanOfNone(projectIds: readonly string[], whole = false): Promise<Plan> {
+/** The tasks of these projects with no milestone of their own, and what they are under. */
+export async function readPlanOfNone(projectIds: readonly string[]): Promise<Plan> {
   const rows = await prisma.task.findMany({
-    where: { projectId: { in: [...projectIds] }, milestoneId: null, archived: false, ...(whole ? {} : { type: { kind: { in: [...CARD_KINDS] } } }) }, select: { id: true },
+    where: { projectId: { in: [...projectIds] }, milestoneId: null, archived: false }, select: { id: true },
   })
   return readPlanAbove(rows.map(r => r.id))
 }

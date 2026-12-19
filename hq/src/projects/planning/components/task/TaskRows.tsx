@@ -58,11 +58,13 @@ interface Lines {
   /** The id of one just added. */
   marked?: string
   ticks?: Ticks
+  /** None of them folded, however many. */
+  whole?: boolean
 }
 
 /** The rows themselves, the first of a long list and then all of it. */
-export function TaskLines({ title, tasks, actionOf, marked, ticks }: Lines) {
-  const [all, setAll] = useState(false)
+export function TaskLines({ title, tasks, actionOf, marked, ticks, whole = false }: Lines) {
+  const [all, setAll] = useState(whole)
   const folded = !all && tasks.length > SHOWN + 1
   const shown = folded ? tasks.filter((t, n) => n < SHOWN || t.id === marked) : tasks
   const actions = new Map(tasks.map(t => [t.id, actionOf?.(t)]))

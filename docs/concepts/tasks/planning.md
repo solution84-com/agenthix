@@ -108,7 +108,9 @@ milestone (`hq/src/projects/planning/roadmapRead.ts`).
   beneath it on that milestone counts in it. The milestone's other tasks are one last card, **Ungrouped tasks**; its page has the same two as
   lists, where ungrouped tasks are given a parent. A type still
   decides nothing about what may be done with a task.
-- **No milestone** holds the epics and initiatives with none of their own or from above.
+- **No milestone** holds what has none of its own or from above: its epics and initiatives as cards, then its own **Ungrouped tasks**, which open a
+  list of them (`noMilestoneRead.ts`). Its total is those, its cards and what is beneath the cards with none either, among the projects looked
+  at; what is archived with no milestone is in neither, but for what a card counts beneath it.
 - **Filters** (`roadmapFilter.ts`) choose whose milestones show and which cards, never a total. None tells a person what the card
   itself wouldn't: an agent is asked of only where they see the work, and a blocker they can't see counts the same whatever its state.
   Each takes several values: any of them within one filter, all the filters in use across them. A space chosen in **Milestones from** is kept as the

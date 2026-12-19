@@ -4,31 +4,44 @@ import { toast } from '@agenthix/ui/attention'
 import { Button, FOCUS_RING } from '@agenthix/ui/primitives'
 import { sameSide } from '../../../newTask/privateTasks'
 import { usePlacesFor } from '../../../pages/NewTaskInMenu'
+import { taskRights } from '../../../../shared/hooks/useTaskRights'
 import { SetParentDialog } from '../../../pages/SetParentDialog'
 import { placedWords, useTicked } from '../../../pages/useTicked'
-import type { MilestonePage } from '../../milestoneReads'
+import type { MilestoneTask } from '../../milestoneReads'
+import type { PlanCard } from '../../planCards'
 import { isOwn } from '../../roadmapProjects'
 import { useRoadmapProjects } from '../../useRoadmapProjects'
 import type { Ticks } from '../task/TaskRows'
 
 /**
- * Grouping a milestone's ungrouped tasks (roadmap.md RD10d): those of projects the person plans in are ticked, and *Set
- * parent…* puts them under one task, this milestone's epics and initiatives offered first. What is private and what others
- * read stay apart (access.md A15), so on a shared milestone a private task left there has no box, and the other way alike.
+ * Grouping ungrouped tasks, a milestone's (roadmap.md RD10d) or those with none (RD4a): those of projects the person plans in are
+ * ticked, and *Set parent…* puts them under one task, the epics and initiatives beside them, `cards`, offered first. What is
+ * private and what others read stay apart (access.md A15), so on a shared milestone a private task left there has no box, and
+ * the other way alike; with no milestone, the first one ticked says which of the two may be ticked with it.
+ * `of`: the milestone's project; none where they have none. `closed`: nothing may be ticked.
  */
-export function useGrouping({ milestone: m, onFailure }: { milestone: Pick<MilestonePage, 'project' | 'tasks' | 'releasedAt'>; onFailure: (text: string) => void }): { ticks?: Ticks; bar: ReactNode; dialog: ReactNode } {
-  const { ungrouped, cards } = m.tasks
-  const plansIn = new Set(usePlacesFor(m.project.id).map(p => p.id))
+export function useGrouping({ ungrouped, cards, of, closed = false, onFailure }: {
+  ungrouped: readonly Pick<MilestoneTask, 'id' | 'key' | 'mayPlan' | 'project' | 'parent'>[]
+  cards: readonly PlanCard[]
+  of?: string
+  closed?: boolean
+  onFailure: (text: string) => void
+}): { ticks?: Ticks; bar: ReactNode; dialog: ReactNode } {
+  const places = usePlacesFor(of)
   const { projects = [] } = useRoadmapProjects()
   const { selected, toggle, clear, each } = useTicked(ungrouped, onFailure)
   const plan = useAction(updateTaskPlan)
   const [choosing, setChoosing] = useState(false)
-  const may = new Set(m.releasedAt === null ? ungrouped.filter(t => t.mayPlan && plansIn.has(t.project.id)).map(t => t.id) : [])
+  const ownIds = new Set(projects.filter(isOwn).map(p => p.id))
+  const beside = of ?? ungrouped.find(t => selected.has(t.id))?.project.id
+  const plansIn = new Set(of !== undefined ? places.map(p => p.id)
+    : projects.filter(p => !taskRights(p).whyNotPlan && (beside === undefined || sameSide({ own: isOwn(p) }, { own: ownIds.has(beside) }))).map(p => p.id))
+  const may = new Set(closed ? [] : ungrouped.filter(t => t.mayPlan && plansIn.has(t.project.id)).map(t => t.id))
   const ticked = ungrouped.filter(t => selected.has(t.id) && may.has(t.id))
   if (may.size === 0) return { bar: null, dialog: null }
 
   // A closed project takes nothing new under its tasks.
-  const own = projects.some(p => p.id === m.project.id && isOwn(p))
+  const own = beside !== undefined && ownIds.has(beside)
   const takes = new Set(projects.filter(p => !p.closedAt && sameSide({ own: isOwn(p) }, { own })).map(p => p.id))
   const put = async (parentId: string | null) => {
     setChoosing(false)

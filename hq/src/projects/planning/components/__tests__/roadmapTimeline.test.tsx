@@ -4,7 +4,7 @@ import React from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router'
-import { answer, BAKERY, byDate, card, listed, section, unopened, VANS } from '../../__tests__/roadmapFixtures'
+import { answer, BAKERY, byDate, card, listed, section, unopened, VANS, without } from '../../__tests__/roadmapFixtures'
 
 vi.mock('../../../../../../ui/node_modules/lucide-react/dist/esm/lucide-react.mjs', async () => await import('lucide-react'))
 vi.mock('../../../../../../ui/node_modules/lucide-react/dist/cjs/lucide-react.js', async () => await import('lucide-react'))
@@ -90,11 +90,11 @@ describe('the rows @SC-2474', () => {
   })
 
   it('Ungrouped tasks asks for its milestone’s, by its address where that is out of sight, and under No milestone by whose they are', () => {
-    roadmap([section(1, { ungrouped }), unopened(2, { ungrouped })], { cards: [], hidden: 0, ungrouped })
+    roadmap([section(1, { ungrouped }), unopened(2, { ungrouped })], without([], { ungrouped }))
     show({}, '/roadmap?view=timeline&from=BAKE&from=space:shops')
     const openers = () => screen.getAllByRole('button', { name: 'Ungrouped tasks' })
-    // Its name opens the milestone's page at the list of them; under No milestone there is no such page.
-    expect(screen.getAllByRole('link', { name: 'Ungrouped tasks' }).map(l => l.getAttribute('href'))).toEqual(['/milestones/BAKE-101#ungrouped', `/milestones/${'a2'.padEnd(32, '0')}#ungrouped`])
+    // Its name opens the list of them: on the milestone's page, or the one of those with none.
+    expect(screen.getAllByRole('link', { name: 'Ungrouped tasks' }).map(l => l.getAttribute('href'))).toEqual(['/milestones/BAKE-101#ungrouped', `/milestones/${'a2'.padEnd(32, '0')}#ungrouped`, '/milestones/none?from=BAKE&from=space%3Ashops'])
     for (const at of [0, 1, 2]) fireEvent.click(openers()[at]!)
     const seen = asked('getTimelineRows').map(({ skip: _, ...a }) => JSON.stringify(a))
     expect([...new Set(seen)].map(s => JSON.parse(s))).toEqual([{ milestone: 'm1' }, { milestone: 'a2'.padEnd(32, '0') }, { none: true, from: ['BAKE', 'space:shops'] }])
@@ -122,7 +122,7 @@ describe('the rows @SC-2474', () => {
   })
 
   it('come under the same groups, which fold, then the released ones, closed, read with their dates', () => {
-    ops.data.getRoadmap = answer([{ kind: 'project', project: BAKERY, sections: [section(1)], none: { cards: [card(5)], hidden: 2 } }, { kind: 'unseen', sections: [unopened(3)], none: null }], { released: 1, covers: null })
+    ops.data.getRoadmap = answer([{ kind: 'project', project: BAKERY, sections: [section(1)], none: without([card(5)], { hidden: 2 }) }, { kind: 'unseen', sections: [unopened(3)], none: null }], { released: 1, covers: null })
     ops.data.getReleasedMilestones = { sections: [section(2, { milestone: { released: true, releasedAt: new Date('2031-01-01') }, cards: [card(8)] })], more: false, covers: null }
     show()
     expect(screen.getAllByTestId('roadmap-group').map(g => g.getAttribute('aria-label'))).toEqual(['Bakery', "Projects you can't see"])
@@ -157,7 +157,7 @@ describe('what shows is in the address @SC-2474', () => {
 
 describe('adding in a row @SC-2477', () => {
   it('is a + on a milestone, No milestone and a task, for who plans there; none on Ungrouped tasks, a released one, one out of sight, or another’s task', () => {
-    roadmap([section(1, { cards: [card(4, { title: 'Shop' }), card(5, { title: 'Theirs', mayPlan: false })], ungrouped }), section(2, { milestone: { released: true } }), unopened(3)], { cards: [], hidden: 0 })
+    roadmap([section(1, { cards: [card(4, { title: 'Shop' }), card(5, { title: 'Theirs', mayPlan: false })], ungrouped }), section(2, { milestone: { released: true } }), unopened(3)], without([]))
     show()
     expect(screen.getAllByRole('button', { name: /^Add (to|an epic)/ }).map(b => b.getAttribute('aria-label'))).toEqual(['Add to Milestone 1', 'Add to Shop', 'Add an epic with no milestone'])
   })

@@ -113,6 +113,13 @@ Under each milestone is a **card** for each epic and initiative. What is beneath
 milestone's tasks in no epic or initiative are one last card, **Ungrouped tasks**: select it to see them on the milestone's page, where you can
 [group them](#a-milestones-page). So an epic or an initiative of the big things you want to see here.
 
+**No milestone** has the same: a card for each epic and initiative with none, then **Ungrouped tasks**, which opens a list of the tasks in no epic, initiative
+or milestone. Tick those you plan there and select **Set parent…** to put them in an epic. So every task you can see is counted somewhere on the roadmap.
+
+A card says its status in a colour: blue in progress, green done, grey before that. A status of your own takes the colour of the
+state it is in.
+
+The count beside **No milestone** is of the tasks you can see that have none. It is no measure of progress: finished tasks leave it once they are archived.
 The count beside a milestone is the same for everyone, on every page and whatever you filter. In one project's roadmap it also says how
 much of it is that project's: "this project 1 of 11, others 5 of 12".
 
@@ -150,7 +157,7 @@ you chose, with **Clear**. It is also in the page's address, so a link shows the
 - A task in no epic that a card waits for is drawn as itself. So is a card your filters hide: it is faint and says **Hidden by the filters**.
 - What has no links is under the rest, at the left, in groups: **Initiatives**, **Epics** and **Ungrouped tasks**, each with one line to the finish line and
   how many are done, and how many are at risk. Select **Show**, beside the name, to open a group where it stands, and **Hide**, in the same place, to close it. **Ungrouped tasks** opens the
-  milestone's page. One epic or initiative alone is drawn as itself.
+  milestone's page, or their own list under **No milestone**, where nothing has a line. One epic or initiative alone is drawn as itself.
 
 Select a card to light up what it waits for and what waits for it, and select it again to open it. **−**, **+** and **Fit**, at the foot,
 change the size. A link between two tasks under the same card isn't drawn: open the card's task, and its **Subtasks** say which one waits for which,

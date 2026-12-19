@@ -73,7 +73,7 @@ project, and select **Timeline**. It has the same milestones, filters, totals an
 - Select **▸** beside a row to show what is under it, and **▾** to hide it. Subtasks of every project you can open are there, at every
   level; how many more there are in projects you can't open is said as a number.
 - **Ungrouped tasks** holds the tasks in no epic or initiative. It is there under **No milestone** too, so a project with only plain tasks has
-  a timeline. Select its name to open the milestone's page at those tasks.
+  a timeline. Select its name to open the milestone's page at those tasks, or the list of those with no milestone.
 - A task's bar runs from its plan **Start** to its due date. **◆** marks one that has only one date. One without both has a
   lighter bar over its subtasks' dates, which runs to its own **◆** if it has one. Past its due date and not done, it says **Late**. With no date
   at all it is last, and says **No date**.

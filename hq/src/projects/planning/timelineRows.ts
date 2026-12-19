@@ -9,8 +9,8 @@ import { milestoneAddress } from './milestoneAddress'
 import { MILESTONE_NOT_FOUND } from './milestones'
 import { planCards, type PlanCard } from './planCards'
 import { readPlanIn, readPlanOf, readPlanOfNone } from './planRead'
-import { isPlanned, tasksIn, type Plan, type PlanTask, type Sees } from './progress'
-import { lookOf, MILESTONE, onRoadmap, type Look } from './roadmapRead'
+import { isPlanned, tasksIn, type Plan, type PlanTask } from './progress'
+import { chosenHere, lookOf, MILESTONE, onRoadmap, type Look } from './roadmapRead'
 import { datedIn, topsOf, unseenBeside, type RowDates } from './rowDates'
 import { inNone, ungroupedOn } from './sections'
 import { userOf } from './subtasks'
@@ -43,9 +43,9 @@ async function underMilestone(named: string, look: Look): Promise<Under> {
   return { plan, tasks: topsOf(ungroupedOn(plan, found, tasksIn(plan, found.id).filter(isPlanned), reader.sees, only)) }
 }
 
-async function underNone({ reader, only, chosen: { projects } }: Look): Promise<Under> {
-  const whose: Sees = new Set((only === undefined ? [...reader.sees] : [only]).filter(id => projects?.has(id) ?? true))
-  const tops = topsOf(inNone(await readPlanOfNone([...whose], true), whose).ungrouped)
+async function underNone(look: Look): Promise<Under> {
+  const whose = chosenHere(look)
+  const tops = topsOf(inNone(await readPlanOfNone([...whose]), whose).ungrouped)
   // What is beneath them may have a milestone, or be in a project not looked at.
   const plan = await readPlanOf(tops.map(t => t.id))
   return { plan, tasks: tops }

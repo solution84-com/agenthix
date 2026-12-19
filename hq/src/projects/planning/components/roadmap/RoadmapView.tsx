@@ -9,6 +9,7 @@ import { sameSide } from '../../../newTask/privateTasks'
 import { isOwn, projectLabel, type ListedProject } from '../../roadmapProjects'
 import type { MilestoneNamed, RoadmapGroup } from '../../roadmapTypes'
 import { filtersOf, fromDayOf, groupByOf, roadmapModeOf, scaleOf, withDates, withFilters, withView } from '../../paths'
+import { noMilestoneHref } from '../links'
 import { useLivePlan } from '../useLivePlan'
 import { RoadmapTimeline } from '../timeline/RoadmapTimeline'
 import { ZoomTools } from './FlowSections'
@@ -80,8 +81,10 @@ export function RoadmapView({ only, projects, chooser }: {
     const whose = only ?? project?.id, start = placeOf(whose)
     return start || (whose === undefined && plansIn.length > 0) ? { to: { kind: 'none', start }, onMade } : undefined
   }
-  const add = planned.length > 0 && <NewOnRoadmap projects={planned} asksProject={!only} onMade={onMade} />
   const { from, noMilestone: _, ...cardFilters } = filters
+  const onlyKey = projects.find(p => p.id === only)?.key
+  const listOfNone = (project: RoadmapGroup['project']) => noMilestoneHref({ projectKey: onlyKey ?? project?.key, from })
+  const add = planned.length > 0 && <NewOnRoadmap projects={planned} asksProject={!only} onMade={onMade} />
   const narrowsCards = Object.keys(cardFilters).length > 0, narrowed = Object.keys(filters).length > 0
   const nothing = !!data && groups.length === 0
   const empty = nothing && data.released === 0 && !narrowed
@@ -124,7 +127,7 @@ export function RoadmapView({ only, projects, chooser }: {
                 : dates && !noMatch ? (
                   <RoadmapTimeline
                     key={groupBy} groups={groups} projects={projects} only={only} released={data.released} asked={{ projectId: only, ...filters }} covers={data.covers ?? null} live={live} fresh={fresh} onMade={onMade}
-                    addsTo={addsTo} addsToNone={addsToNone} scale={scaleOf(params)} onScale={scale => change(now => withDates(now, { scale }))} from={fromDayOf(params)} onFrom={day => change(now => withDates(now, { day }))}
+                    addsTo={addsTo} addsToNone={addsToNone} listOfNone={listOfNone} scale={scaleOf(params)} onScale={scale => change(now => withDates(now, { scale }))} from={fromDayOf(params)} onFrom={day => change(now => withDates(now, { day }))}
                   />
                 ) : (
                   <>
@@ -134,14 +137,14 @@ export function RoadmapView({ only, projects, chooser }: {
                         <RoadmapGroups
                           groups={groups} projects={projects}
                           drawSection={(s, key, saysProject) => <MilestonePart key={key} section={s} saysProject={saysProject} adds={addsTo(s.milestone)} how={how} />}
-                          drawNone={(none, titled, project) => <NoMilestonePart key="none" none={none} titled={titled} adds={addsToNone(project)} how={how} />}
+                          drawNone={(none, titled, project) => <NoMilestonePart key="none" none={none} href={listOfNone(project)} titled={titled} adds={addsToNone(project)} how={how} />}
                         />
                       )}
                     <ReleasedSections
                       key={JSON.stringify([mode, filters])} asked={{ projectId: only, flow, ...filters }} total={data.released} live={live}
                       draw={(s, key) => <MilestonePart key={key} section={s} saysProject={s.milestone.project?.id !== only} how={how} />}
                     />
-                    {flow && !noMatch && <ZoomTools zoom={zoom} flows={[...sections.map(s => ({ cards: s.cards, ends: true, ungrouped: s.ungrouped.total > 0 })), ...nones.map(n => ({ cards: n.cards, ends: false, ungrouped: false }))]} onZoom={setZoom} />}
+                    {flow && !noMatch && <ZoomTools zoom={zoom} flows={[...sections.map(s => ({ cards: s.cards, ends: true, ungrouped: s.ungrouped.total > 0 })), ...nones.map(n => ({ cards: n.cards, ends: false, ungrouped: n.ungrouped.total > 0 }))]} onZoom={setZoom} />}
                   </>
                 )}
           {moves.dialog}

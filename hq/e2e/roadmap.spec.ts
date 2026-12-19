@@ -226,6 +226,28 @@ test('what has no links opens in its place in Flow, and Ungrouped tasks at the m
   await admin('delete-milestone', { milestoneId: day.id })
 })
 
+test('tasks with no epic and no milestone are counted under No milestone, and listed to be given a parent @SC-2601', async ({ page }) => {
+  const key = `L${letters()}`
+  const project = await admin<{ id: string }>('create-project', { key, name: `Loose ${run}`, spaceId: await generalSpaceId(), accessLevel: 'PRIVATE' })
+  for (const title of ['Sweep the yard', 'Paint the door']) await admin('create-task', { projectId: project.id, title })
+  await asAdmin(page)
+  await page.goto(`/projects/${key}?tool=roadmap`)
+  await minimiseChat(page)
+  const none = section(page, 'No milestone')
+  await expect(none.getByRole('img', { name: '0 of 2 done' })).toBeVisible()
+  await admin('create-task', { projectId: project.id, title: 'Look after the yard', typeId: await epicOf(project.id) })
+  await none.getByRole('link', { name: /Ungrouped tasks/ }).click()
+  await expect(page).toHaveURL(new RegExp(`/milestones/none\\?project=${key}$`))
+  await page.getByRole('checkbox', { name: 'Select Sweep the yard' }).check()
+  await page.getByRole('button', { name: 'Set parent…' }).click()
+  await page.getByRole('dialog').getByRole('radio', { name: /Look after the yard/ }).check()
+  await page.getByRole('dialog').getByRole('button', { name: 'Set parent' }).click()
+  await expect(page.getByText('1 in no epic or initiative')).toBeVisible()
+  await page.goBack()
+  await expect(none.getByRole('link', { name: /Ungrouped tasks/ })).toContainText('1 in no epic or initiative')
+  await expect(none.getByRole('img', { name: '0 of 3 done' })).toBeVisible()
+})
+
 test('a Viewer sees the plan and changes nothing of it, and adds to it only what they plan elsewhere @SC-2436 @SC-2470', async ({ page }) => {
   await asOperator(page)
   await page.goto(`/projects/${BAKERY.key}?tool=roadmap`)

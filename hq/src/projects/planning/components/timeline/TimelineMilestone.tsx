@@ -16,7 +16,7 @@ import { useTimelineHow } from './timelineHow'
 const Line = ({ depth, children }: { depth: number; children: ReactNode }) => <TimelineBand depth={depth}><p className="text-small leading-8 text-text-muted">{children}</p></TimelineBand>
 
 /** The tasks in no card, as one row that opens in its place (RD19b). It is no task: it has no type and no dates, and nothing is added in it. */
-function Ungrouped({ count, href, asked, depth, startsOpen }: { count: MilestoneTotal; /** The milestone's page at the list of them; none under No milestone. */ href?: string; asked: TimelineRowsArgs; depth: number; startsOpen: boolean }) {
+function Ungrouped({ count, href, asked, depth, startsOpen }: { count: MilestoneTotal; /** Where they are listed. */ href: string; asked: TimelineRowsArgs; depth: number; startsOpen: boolean }) {
   const [chosen, setOpen] = useState<boolean | null>(null)
   const open = chosen ?? startsOpen
   return (
@@ -26,7 +26,7 @@ function Ungrouped({ count, href, asked, depth, startsOpen }: { count: Milestone
         name={(
           <>
             <TimelineOpener label={UNGROUPED} open={open} onToggle={() => setOpen(!open)} />
-            {href ? <Link to={href} className={`truncate rounded leading-8 text-text-secondary hover:underline ${FOCUS_RING}`}>{UNGROUPED}</Link> : <span className="truncate leading-8 text-text-secondary">{UNGROUPED}</span>}
+            <Link to={href} className={`truncate rounded leading-8 text-text-secondary hover:underline ${FOCUS_RING}`}>{UNGROUPED}</Link>
             <span className="shrink-0 text-micro tabular-nums text-text-muted">{tasksWords(count.total)}{count.done > 0 && `, ${count.done} done`}</span>
             {count.atRisk > 0 && <StatePill tone="warning">{count.atRisk} at risk</StatePill>}
           </>
@@ -38,11 +38,11 @@ function Ungrouped({ count, href, asked, depth, startsOpen }: { count: Milestone
 }
 
 /** The cards of a part, then what is in none of them, then what the filters hide. `made`: what was just added to this part. */
-function Inside({ part, ungrouped, href, asked, depth, made }: { part: ShownCards; ungrouped?: MilestoneTotal; href?: string; asked: TimelineRowsArgs; depth: number; made: readonly string[] }) {
+function Inside({ part, ungrouped, href, asked, depth, made }: { part: ShownCards; ungrouped: MilestoneTotal; href: string; asked: TimelineRowsArgs; depth: number; made: readonly string[] }) {
   return (
     <>
       {part.cards.map(c => <TimelineTask key={c.id} task={c} depth={depth} />)}
-      {ungrouped && ungrouped.total > 0 && <Ungrouped count={ungrouped} href={href} asked={asked} depth={depth} startsOpen={made.some(id => !part.cards.some(c => c.id === id))} />}
+      {ungrouped.total > 0 && <Ungrouped count={ungrouped} href={href} asked={asked} depth={depth} startsOpen={made.some(id => !part.cards.some(c => c.id === id))} />}
       {part.hidden > 0 && <Line depth={depth}>{hiddenWords(part.hidden)}</Line>}
     </>
   )
@@ -98,8 +98,8 @@ export function TimelineMilestone({ section: s, saysProject, adds, depth }: { se
   )
 }
 
-/** What has no milestone: no date, no line and no total (RD5). `projectId`: whose, where it is one project's. */
-export function TimelineNoMilestone({ none, projectId, adds, depth }: { none: NoneShown; projectId?: string; adds?: AddsHere; depth: number }) {
+/** What has no milestone: no date and no line. `projectId`: whose, where it is one project's. `href`: where its ungrouped tasks are listed. */
+export function TimelineNoMilestone({ none, href, projectId, adds, depth }: { none: NoneShown; href: string; projectId?: string; adds?: AddsHere; depth: number }) {
   const { from } = useTimelineHow()
   const { open, toggle, made, button, box } = usePart(NO_MILESTONE, depth, adds, true)
   return (
@@ -109,12 +109,15 @@ export function TimelineNoMilestone({ none, projectId, adds, depth }: { none: No
         name={(
           <>
             <TimelineOpener label="What has no milestone" open={open} onToggle={toggle} />
-            <h3 className="min-w-0 flex-1 truncate font-medium leading-8 text-text-primary">{NO_MILESTONE}</h3>
+            <div className="flex min-w-0 flex-1 items-baseline gap-2">
+              <h3 className="min-w-0 truncate font-medium leading-8 text-text-primary">{NO_MILESTONE}</h3>
+              {none.total.total > 0 && <span className="shrink-0 text-micro text-text-secondary">{none.total.done} of {none.total.total} done</span>}
+            </div>
             {button}
           </>
         )}
       />
-      {open && <>{box}<Inside part={none} ungrouped={none.ungrouped} asked={{ none: true, projectId, from }} depth={depth + 1} made={made} /></>}
+      {open && <>{box}<Inside part={none} ungrouped={none.ungrouped} href={href} asked={{ none: true, projectId, from }} depth={depth + 1} made={made} /></>}
     </section>
   )
 }

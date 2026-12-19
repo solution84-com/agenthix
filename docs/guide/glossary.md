@@ -499,7 +499,7 @@ Also said: trusted scopes.
 
 ## Ungrouped tasks
 
-A milestone's tasks that are in no epic or initiative, as one card on the roadmap, with how many are done. Where: last under each milestone on the **Roadmap**, and the second list on the milestone's page, where you can give them a parent. See [Plan across projects](projects/plan-across-projects.md#the-roadmap).
+The tasks of a milestone, or of none, that are in no epic or initiative, as one card on the roadmap, with how many are done. Where: last under each milestone and under **No milestone** on the **Roadmap**; the second list on the milestone's page, or a page of their own for those with no milestone. On either you can give them a parent. See [Plan across projects](projects/plan-across-projects.md#the-roadmap).
 
 ## Unsigned
 
