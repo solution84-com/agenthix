@@ -15,7 +15,8 @@ tag, and no commit sets a version: every `package.json` stays at `0.0.0`
 ## The one path
 
 1. **Cut the branch.** A major or minor from `main`: what `main` holds then is the release (`release/v0.2.0`). A patch
-   from the tag it fixes, so nothing new rides along (`release/v0.2.1` from `v0.2.0`).
+   from the tag it fixes (`release/v0.2.1` from `v0.2.0`), or, until `1.0.0`, from `main` while `main` holds nothing since
+   that tag that a patch may not carry (below).
 2. **Prepare it there**: the blockers, the QA audit (below) and their fixes, and nothing else. The branch takes fixes
    only, from the maintainers; `main` never flows into it. An alpha or a release candidate is cut on its final
    version's branch: `0.1.0-rc.1`, then `0.1.0`, both on `release/v0.1.0`.
@@ -99,10 +100,12 @@ a release the upgrade test (`scripts/upgrade-test/run.sh`) runs from the previou
 
 ## What holds for every release
 
-- **A patch holds fixes only**, and any code behind a flag that is off in production; it never moves a flag forward
+- **Until `1.0.0` a patch fixes or adds, and breaks nothing**
+  ([ADR-0239](../../../docs/adr/adr-0239-until-1-0-0-a-patch-may-add.md)): beside fixes it may carry a small feature, a
+  database migration that only adds, and any code behind a flag that is off in production. It never removes, narrows or
+  rewrites anything. From `1.0.0` it holds fixes only, with no migration. It never moves a flag forward
   (to preview, or live by removing it), which only a minor or major does
-  ([ADR-0236](../../../docs/adr/adr-0236-a-flag-is-in-development-or-in-preview-and-going-live-removes-it.md)). From `v0.1.0`, a
-  patch carries no database migration.
+  ([ADR-0236](../../../docs/adr/adr-0236-a-flag-is-in-development-or-in-preview-and-going-live-removes-it.md)).
 - **Release candidates and alphas are optional** (`1.0.1-rc.1`, then `rc.2`), with nothing but fixes between them, on
   the same branch. `0.1.0` has no release candidate.
 - **Tags are permanent.** A ruleset stops `v*` tags being moved or deleted; the admin's bypass is for a publish that

@@ -35,7 +35,7 @@ is no longer listed is ignored everywhere.
 
 Moving a flag to another stage is a commit to the list, and a release decision.
 
-- **Only a minor or major release moves a flag forward**: to preview, or live by removing it. A patch holds fixes only.
+- **Only a minor or major release moves a flag forward**: to preview, or live by removing it. A patch never does.
   It may move a flag back (preview to development) when stopping a broken feature reaching organisations is the fix,
   never forward. Pre-releases (`-alpha.N`, `-rc.N`) do not count as releases here.
 - **A flag reaches preview only with all its own tests passing** ([Tests](#tests)).
