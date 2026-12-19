@@ -7,6 +7,7 @@
  */
 import { HttpError, prisma } from 'wasp/server'
 import type { Reader, PlanCard } from '../projects/planning/planCards'
+import { operationalCards } from '../projects/planning/operationalLane'
 import { EVERY_PROJECT } from '../projects/planning/roadmapFrom'
 import { readRoadmap } from '../projects/planning/roadmapRead'
 import type { MilestoneNamed } from '../projects/planning/roadmapTypes'
@@ -37,6 +38,8 @@ export type ProductPage = {
   plan: ProductPlanSection[]
   /** Its cards due for no milestone. */
   noMilestone: PlanCard[]
+  /** Its epics and initiatives that are operational by themselves. */
+  operational: PlanCard[]
 }
 
 /** The tasks the reader sees that name any of these products, each counted once. */
@@ -69,7 +72,7 @@ export async function readProductPageAndSources(
   if (!product) throw new HttpError(404, 'Product not found')
   const all: ProductNode[] = await allProductNodes()
   const tree = subtreeIds(all, product.id)
-  const [projects, roadmap, tasks, childTasks] = await Promise.all([
+  const [projects, roadmap, tasks, operational, childTasks] = await Promise.all([
     prisma.project.findMany({
       where: { AND: [projectsVisibleTo(viewer), { products: { some: { productId: { in: [...tree] } } } }] },
       orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }],
@@ -79,11 +82,12 @@ export async function readProductPageAndSources(
       reader, filter: { productIds: [product.id], noMilestone: true }, chosen: EVERY_PROJECT, works: new Set(), products: tree, productOrder: forestOrder(all),
     }, 'date'),
     tasksNaming(tree, reader.sees),
+    operationalCards(tree, reader),
     Promise.all(product.children.map(c => tasksNaming(subtreeIds(all, c.id), reader.sees))),
   ])
   const plan = roadmap.groups.flatMap(g => g.sections).filter(s => s.cards.length > 0).map(s => ({ milestone: s.milestone, cards: s.cards }))
   const noMilestone = roadmap.groups.flatMap(g => g.none?.cards ?? [])
-  const cards = [...plan.flatMap(s => s.cards), ...noMilestone]
+  const cards = [...plan.flatMap(s => s.cards), ...noMilestone, ...operational]
   const page: ProductPage = {
     id: product.id, name: product.name, slug: product.slug, description: product.description, vision: product.vision,
     status: product.status, parent: product.parent, parentId: product.parent?.id ?? null,
@@ -92,7 +96,7 @@ export async function readProductPageAndSources(
       id: c.id, name: c.name, slug: c.slug, status: c.status, childCount: c._count.children,
       cards: cardsUnder(cards, subtreeIds(all, c.id)), tasks: childTasks[n]!,
     })),
-    tasks, cards: new Set(cards.map(c => c.id)).size, plan, noMilestone,
+    tasks, cards: new Set(cards.map(c => c.id)).size, plan, noMilestone, operational,
   }
   const projectIds = new Set([...projects.map(p => p.id), ...cards.map(c => c.project.id)])
   return { page, projectIds: [...projectIds] }

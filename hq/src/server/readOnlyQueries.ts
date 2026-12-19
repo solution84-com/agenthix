@@ -124,6 +124,7 @@ export const WASP_QUERIES: readonly string[] = [
   'getReleasedMilestones',
   'getTimelineRows',
   'getNoMilestoneTasks',
+  'getOperationalTasks',
   'getRoadmapWork',
   'getProjectOverview',
   'getModelChoices',

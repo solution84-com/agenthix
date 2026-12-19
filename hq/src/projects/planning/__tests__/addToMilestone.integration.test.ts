@@ -81,7 +81,7 @@ describe('finding them @SC-2469', () => {
     await prisma.task.update({ where: { id: w.paint.id }, data: { milestoneId: theirs.id } })
     const [paint] = await find(w.day.id)
     expect(paint).toEqual({
-      id: w.paint.id, key: `VAN-${w.paint.number}`, title: 'Paint it', type: null, state: 'TODO', project: { id: w.vans.id, key: 'VAN', name: 'Vans' }, parent: null, milestone: { name: 'Their day' },
+      id: w.paint.id, key: `VAN-${w.paint.number}`, title: 'Paint it', type: null, state: 'TODO', project: { id: w.vans.id, key: 'VAN', name: 'Vans' }, parent: null, milestone: { name: 'Their day' }, operational: false,
     })
     // Released, it keeps what it has (RD11): neither that nor what takes it from there is offered.
     await w.task(w.vans.id, 'Under the paint', { parentId: w.paint.id })

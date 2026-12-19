@@ -25,7 +25,7 @@ import { placeData, rankAtEnd, resolveNewTaskPlace } from './taskPlace'
 import { notifyBoardsOfTasks, notifyMilestones } from './boardNotify'
 import { TASK_KIND_INCLUDE } from './taskWire'
 import { recordMilestoneMove } from './planning/milestoneActivity'
-import { holdToJoin, type CheckedMilestoneId } from './planning/milestones'
+import { checkedOperational, holdToJoin, type CheckedMilestoneId } from './planning/milestones'
 import { atOnce } from './planning/atOnce'
 import { lockParents, PARENT_NOT_FOUND, placeUnder, sayPlaced, type CheckedParentId, type Placed } from './planning/parent'
 import { checkedTaskProducts, defaultTaskProducts, writeTaskProducts } from '../products/projectProducts'
@@ -81,12 +81,15 @@ export async function createTask(params: {
   state?: TaskState | null
   /** What it is put on from the start (planning/milestones.ts). */
   milestoneId?: CheckedMilestoneId | null
+  /** Made operational, so with no milestone of its own. */
+  operational?: boolean
   /** The products it is for, unchecked: each its project names or one under it. Omitted: the project's one product, when it names exactly one. */
   productIds?: unknown
   /** The task it is made under, already checked; asked again as it is made, so a refusal leaves no task behind. */
   parentId?: CheckedParentId | null
 }) {
-  const { priority, labels, origin, by, typeId, columnId, state, productIds: namedProducts, parentId, ...rest } = params
+  const { priority, labels, origin, by, typeId, columnId, state, productIds: namedProducts, parentId, operational, ...rest } = params
+  const isOperational = checkedOperational(operational, params.milestoneId)
   const place = await resolveNewTaskPlace(params.projectId, { typeId, columnId, state })
 
   let placed: Placed[] = []
@@ -105,6 +108,7 @@ export async function createTask(params: {
         ...rest,
         ...placeData(place.column),
         rank,
+        ...(isOperational ? { operationalSince: new Date() } : {}),
         priority:       (priority?.toUpperCase() as TaskPriority | undefined) ?? 'MEDIUM',
         labels:         labels ?? [],
         runState: 'RUN_NONE',

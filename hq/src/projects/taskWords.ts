@@ -49,7 +49,7 @@ export async function rewordedWithMilestone(tx: Prisma.TransactionClient, milest
   const due = await tx.$queryRaw<{ id: string; projectId: string }[]>`
     WITH RECURSIVE due AS (
       SELECT id, "projectId" FROM "Task" WHERE "milestoneId" = ${milestoneId}
-      UNION SELECT c.id, c."projectId" FROM "Task" c JOIN due ON c."parentId" = due.id WHERE c."milestoneId" IS NULL
+      UNION SELECT c.id, c."projectId" FROM "Task" c JOIN due ON c."parentId" = due.id WHERE c."milestoneId" IS NULL AND c."operationalSince" IS NULL
     )
     SELECT id, "projectId" FROM due`
   if (due.length === 0) return
@@ -74,14 +74,14 @@ export async function heldForWordsBrought(tx: Prisma.TransactionClient, taskIds:
   // Each moved task (`start`) and those beneath it that read its milestone, with the milestone each reads now.
   const rows = await tx.$queryRaw<{ id: string; start: string; projectId: string; parentId: string | null; milestoneId: string | null }[]>`
     WITH RECURSIVE up AS (
-      SELECT id AS start, id, "parentId", "milestoneId", 0 AS depth FROM "Task" WHERE id = ANY(${[...taskIds]}::text[])
-      UNION ALL SELECT up.start, p.id, p."parentId", p."milestoneId", up.depth + 1 FROM "Task" p JOIN up ON p.id = up."parentId"
-        WHERE up."milestoneId" IS NULL AND up.depth < ${TASK_LEVELS_MAX}
+      SELECT id AS start, id, "parentId", "milestoneId", "operationalSince", 0 AS depth FROM "Task" WHERE id = ANY(${[...taskIds]}::text[])
+      UNION ALL SELECT up.start, p.id, p."parentId", p."milestoneId", p."operationalSince", up.depth + 1 FROM "Task" p JOIN up ON p.id = up."parentId"
+        WHERE up."milestoneId" IS NULL AND up."operationalSince" IS NULL AND up.depth < ${TASK_LEVELS_MAX}
     ), reads AS (
       SELECT DISTINCT ON (start) start, "milestoneId" FROM up WHERE "milestoneId" IS NOT NULL ORDER BY start, depth
     ), down AS (
       SELECT id, id AS start FROM "Task" WHERE id = ANY(${[...taskIds]}::text[])
-      UNION SELECT c.id, down.start FROM "Task" c JOIN down ON c."parentId" = down.id WHERE c."milestoneId" IS NULL
+      UNION SELECT c.id, down.start FROM "Task" c JOIN down ON c."parentId" = down.id WHERE c."milestoneId" IS NULL AND c."operationalSince" IS NULL
     )
     SELECT down.id, down.start, t."projectId", t."parentId", reads."milestoneId"
     FROM down JOIN "Task" t ON t.id = down.id LEFT JOIN reads ON reads.start = down.start`

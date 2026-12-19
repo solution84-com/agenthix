@@ -6,7 +6,7 @@
 import { isLive, type Links } from './links'
 import type { PlanCard } from './planCards'
 import type { SeenProject } from './planRead'
-import { milestoneOf, upward, type Plan, type PlanTask } from './progress'
+import { dueKeyOf, milestoneOf, operationalOf, OPERATIONAL, upward, type Plan, type PlanTask } from './progress'
 import { cardsIn } from './sections'
 
 type Named = { key: string; title: string }
@@ -19,12 +19,12 @@ export const LINKS_LISTED = 20
 
 /**
  * Where something with no card here is, from a card that waits for it: `here`, on the same milestone (or, like it, on none)
- * and in no epic or initiative; `hidden`, a card of this part that the filters leave out; on `another` milestone; or on
- * `none`. Only what is on another or none is from elsewhere, and has a dashed edge (RD8b).
+ * and in no epic or initiative; `hidden`, a card of this part that the filters leave out; on `another` milestone; `operational`; or on
+ * `none`. Only what is on another, operational or on none is from elsewhere, and has a dashed edge (RD8b).
  */
-export type Where = 'here' | 'hidden' | 'another' | 'none'
+export type Where = 'here' | 'hidden' | 'another' | 'operational' | 'none'
 /** What has no card in the part looked at: the card it is in where it is, or the task itself. `milestone`: the name of the one it is due for; null for none. */
-type Away = { id: string; milestone: string | null }
+type Away = { id: string; milestone: string | null; /** Where it is operational, so due for no milestone. */ operational?: true }
 export type HeldUp = Away & Named
 type WaitedFor = Away & { where: Where } & LinksBetween
 /** The same, with everything a card shows of it. */
@@ -78,12 +78,13 @@ export function liftLinks({ links, plan }: Links, parts: readonly FlowPart[], pr
   const out = new Map<string, Gathering>(parts.flatMap(p => [...p.shown].map(id => [id, { cards: new Map(), elsewhere: new Map(), unseen: new Set(), holdsUp: new Map(), holdsUpUnseen: new Set() }])))
   const standing = standsFor(plan, projects)
   const dueFor = (t: PlanTask) => milestoneOf(plan, t.id)?.milestone
-  const placed = (t: PlanTask, stands: PlanTask): HeldUp => ({ id: stands.id, ...nameOf(stands, projects), milestone: dueFor(t)?.name ?? null })
+  const operational = (t: PlanTask) => (operationalOf(plan, t.id) ? { operational: true as const } : {})
+  const placed = (t: PlanTask, stands: PlanTask): HeldUp => ({ id: stands.id, ...nameOf(stands, projects), milestone: dueFor(t)?.name ?? null, ...operational(t) })
   /** `waits` is in the card `from`, so what that is due for is what the part is of. */
   const whereIs = (t: PlanTask, stands: PlanTask, waits: PlanTask, from: string): Where => {
     if (partOf.get(stands.id) && partOf.get(stands.id) === partOf.get(from)) return 'hidden'
-    const due = dueFor(t)
-    return due?.id === dueFor(waits)?.id ? 'here' : due ? 'another' : 'none'
+    const due = dueKeyOf(plan, t.id)
+    return due === dueKeyOf(plan, waits.id) ? 'here' : due === OPERATIONAL ? 'operational' : due ? 'another' : 'none'
   }
   for (const link of links) {
     const { waits, on } = link
@@ -103,7 +104,7 @@ export function liftLinks({ links, plan }: Links, parts: readonly FlowPart[], pr
     }
     if (waiting) {
       const stands = standing(on, waitsCard!)
-      say(metIn(waiting.elsewhere, stands.id, () => ({ id: stands.id, milestone: dueFor(on)?.name ?? null, where: whereIs(on, stands, waits, waitsCard!), links: [], count: 0 })))
+      say(metIn(waiting.elsewhere, stands.id, () => ({ id: stands.id, milestone: dueFor(on)?.name ?? null, ...operational(on), where: whereIs(on, stands, waits, waitsCard!), links: [], count: 0 })))
     }
     if (holding) {
       const stands = standing(waits, onCard!)

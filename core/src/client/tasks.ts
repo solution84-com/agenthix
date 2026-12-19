@@ -89,6 +89,8 @@ export type TaskFields = {
   /** What it is due for, its own or its nearest ancestor's; null: nothing. */
   milestone?: TaskMilestonePointer | null
   milestoneId: string | null
+  /** Whether it is operational, work done whatever the plan says and due for no milestone (since 2.2): its `own`, or from the nearest task `above` it that says; null: it isn't. */
+  operational?: 'own' | 'above' | null
   /** The products it is for, by id (since 2.1): each one its project works on, or one under it; its own, never its parent's. */
   productIds?: string[]
   createdAt: Date

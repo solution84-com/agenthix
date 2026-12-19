@@ -22,7 +22,7 @@ import { HttpError, prisma } from 'wasp/server'
 import { MEMBERSHIP_METHODS } from '@agenthix/core'
 import type { AddTaskCommentArgs, CreateTaskArgs, MoveTaskToColumnArgs, ProjectAccessLevel, TaskCommentView, TaskFields } from '@agenthix/core'
 import { taskCommentView, taskFieldsFor, taskNow } from './taskWire'
-import { checkedMilestone } from './planning/milestones'
+import { checkedMilestone, checkedOperational } from './planning/milestones'
 import { checkedParent } from './planning/parent'
 import { checkedTaskModel } from '../models-settings/taskModelChoice'
 import { createTaskArgs, requireCommentContent, updateTaskArgs } from './taskArgs'
@@ -222,8 +222,9 @@ export const createTask: CreateTask<CreateTaskArgs, TaskFields> = async (given, 
   const parentId = await checkedParent(named, projectId => seesTasks(projectId, me), { projectId: args.projectId })
   // Nor one put on a milestone they can't open. It is read off the request, as the model is.
   const milestoneId = await checkedMilestone((given as { milestoneId?: string | null }).milestoneId, projectId => seesTasks(projectId, me))
+  const operational = checkedOperational((given as { operational?: unknown }).operational, milestoneId)
   const made = await createTaskRecord({
-    ...fields, modelChoice, milestoneId, ...(workspaceId ? { workspaceId } : {}), productIds: given.productIds ?? undefined,
+    ...fields, modelChoice, milestoneId, operational, ...(workspaceId ? { workspaceId } : {}), productIds: given.productIds ?? undefined,
     origin: originByPerson(me), by: { userId: me, seesWork, inPerson: true }, parentId,
   })
   if (!parentId) return taskFieldsFor(made, seesWork, me)

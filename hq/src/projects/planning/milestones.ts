@@ -174,6 +174,14 @@ export async function checkedMilestone(
   return milestone.id as CheckedMilestoneId
 }
 
+/** Whether a task is asked to be operational, undefined where that isn't said: never with a milestone too. */
+export function checkedOperational(operational: unknown, milestoneId: string | null | undefined): boolean | undefined {
+  if (operational === undefined || operational === null) return undefined
+  if (typeof operational !== 'boolean') throw new HttpError(400, `operational is true or false. ${NOTHING_CHANGED}`)
+  if (operational && milestoneId) throw new HttpError(400, `A task is due for a milestone or it is operational, never both. ${NOTHING_CHANGED}`)
+  return operational
+}
+
 /** Released, it takes no more tasks (RD11), and neither does one of a closed project, where nothing changes. */
 function refuseJoining(m: { name: string; releasedAt: Date | null; project: { closedAt: Date | null } }): void {
   if (m.releasedAt !== null) throw new HttpError(409, `${m.name} has been released, so it takes no more tasks. Reopen it first, or choose another. ${NOTHING_CHANGED}`)
@@ -211,8 +219,8 @@ export async function holdToJoin(tx: Prisma.TransactionClient, milestoneId: Chec
 export async function holdToLeave(tx: Prisma.TransactionClient, taskIds: readonly string[], staysHere = false): Promise<void> {
   const released = await tx.$queryRaw<{ name: string; releasedAt: Date | null; elsewhere: boolean }[]>`
     WITH RECURSIVE up AS (
-      SELECT id, "parentId", "milestoneId", "projectId" AS home FROM "Task" WHERE id = ANY(${[...taskIds]}::text[])
-      UNION SELECT p.id, p."parentId", p."milestoneId", up.home FROM "Task" p JOIN up ON p.id = up."parentId" WHERE up."milestoneId" IS NULL
+      SELECT id, "parentId", "milestoneId", "operationalSince", "projectId" AS home FROM "Task" WHERE id = ANY(${[...taskIds]}::text[])
+      UNION SELECT p.id, p."parentId", p."milestoneId", p."operationalSince", up.home FROM "Task" p JOIN up ON p.id = up."parentId" WHERE up."milestoneId" IS NULL AND up."operationalSince" IS NULL
     )
     SELECT m.name, m."releasedAt", NOT EXISTS (SELECT 1 FROM up WHERE up."milestoneId" = m.id AND up.home = m."projectId") AS elsewhere
     FROM "Milestone" m WHERE m.id IN (SELECT "milestoneId" FROM up) ORDER BY m.id FOR SHARE OF m`
@@ -233,7 +241,7 @@ export async function putOnMilestone(milestoneId: CheckedMilestoneId, taskIds: r
     const moving = tasks.filter(t => t.milestoneId !== milestoneId)
     await holdToJoin(tx, milestoneId, moving.map(t => t.projectId))
     await holdToLeave(tx, moving.map(t => t.id))
-    await tx.task.updateMany({ where: { id: { in: moving.map(t => t.id) } }, data: { milestoneId } })
+    await tx.task.updateMany({ where: { id: { in: moving.map(t => t.id) } }, data: { milestoneId, operationalSince: null } })
     for (const t of moving) await recordMilestoneMove(tx, t.id, t.milestoneId, milestoneId, actor)
     await heldForWordsBrought(tx, moving.map(t => t.id), mover, { parent: false, milestone: true })
     return moving

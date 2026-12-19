@@ -44,6 +44,8 @@ export function nothingWords(s: { total: { total: number }; unseen: number }): s
   return s.unseen === s.total.total ? "Everything in it is in projects you can't see." : undefined
 }
 
+/** Work done whatever the plan says: the third thing beside a milestone and none, by this name everywhere. */
+export const OPERATIONAL_WORK = 'Operational'
 /** What a group is called, where it isn't a project. */
 /** A group's title, where it has one: its project's or product's name is said by its caller. */
 export const groupTitle = (g: Pick<RoadmapGroup, 'kind' | 'product'>): string | undefined => g.product?.name ?? GROUP_TITLES[g.kind]
@@ -51,7 +53,7 @@ export const groupTitle = (g: Pick<RoadmapGroup, 'kind' | 'product'>): string | 
 export const groupSaysProject = (g: Pick<RoadmapGroup, 'kind'>): boolean => g.kind === 'all' || g.kind === 'others' || g.kind === 'product' || g.kind === 'noProduct'
 
 export const GROUP_TITLES: Partial<Record<RoadmapGroup['kind'], string>> = {
-  unseen: "Projects you can't see", own: 'This project’s milestones', others: 'Other projects’ milestones', none: 'No milestone', noProduct: 'No product',
+  unseen: "Projects you can't see", own: 'This project’s milestones', others: 'Other projects’ milestones', operational: OPERATIONAL_WORK, none: 'No milestone', noProduct: 'No product',
 }
 
 export const HIDDEN = 'Hidden by the filters'
@@ -59,19 +61,21 @@ export const HIDDEN = 'Hidden by the filters'
 export const FROM_ANOTHER = 'From another milestone'
 /** "From another milestone: Instalments live", of what isn't on this one; nothing of what is. */
 export const fromWords = ({ where, milestone }: Pick<Elsewhere, 'where' | 'milestone'>): string | undefined =>
-  (where === 'another' ? `${FROM_ANOTHER}: ${milestone}` : where === 'none' ? 'On no milestone' : undefined)
+  (where === 'another' ? `${FROM_ANOTHER}: ${milestone}` : where === 'operational' ? OPERATIONAL_WORK : where === 'none' ? 'On no milestone' : undefined)
 
+/** What something is due for, beside its name. */
+const dueWords = (e: HeldUp): string => e.milestone ?? (e.operational ? OPERATIONAL_WORK : 'No milestone')
 /** "Holds up Pay in three in the app · Beta to staff": what has no card here and waits for this; several, by number. */
 export function holdsUpWords({ holdsUp, holdsUpUnseen }: { holdsUp: readonly HeldUp[]; holdsUpUnseen: number }): string | undefined {
   if (holdsUp.length === 0 && holdsUpUnseen === 0) return undefined
   const unseen = holdsUpUnseen > 0 ? `${holdsUpUnseen} in ${holdsUpUnseen === 1 ? 'a project' : 'projects'} you can't see` : undefined
   const [first, ...more] = holdsUp
   if (!first) return `Holds up ${unseen}`
-  const seen = more.length > 0 ? `${holdsUp.length} elsewhere` : `${first.title} · ${first.milestone ?? 'No milestone'}`
+  const seen = more.length > 0 ? `${holdsUp.length} elsewhere` : `${first.title} · ${dueWords(first)}`
   return `Holds up ${seen}${unseen ? `, and ${unseen}` : ''}`
 }
 /** The same in full, each by name, for a tooltip. */
-export const holdsUpInFull = ({ holdsUp }: { holdsUp: readonly HeldUp[] }) => holdsUp.map(e => `${e.key} ${e.title} (${e.milestone ?? 'No milestone'})`).join('\n')
+export const holdsUpInFull = ({ holdsUp }: { holdsUp: readonly HeldUp[] }) => holdsUp.map(e => `${e.key} ${e.title} (${dueWords(e)})`).join('\n')
 
 /** One section's own key: one the person can't open has no id, and is there because a task of theirs is in it. */
 export const sectionKey = (s: RoadmapSection, at: number): string => s.milestone.id ?? `unseen-${at}-${s.milestone.name}`

@@ -3,14 +3,14 @@
  * own milestone or its nearest ancestor's (records.md RM2). Read once for all the rows of an answer, then handed to what
  * builds each (`taskWire.ts`), so a task's fields can't be built without saying who they are for.
  */
-import type { TaskMilestonePointer } from '@agenthix/core'
+import type { TaskFields, TaskMilestonePointer } from '@agenthix/core'
 import { readPlanAbove } from './planRead'
 import { milestonePointers, parentsOf, type ParentPointers } from './pointers'
-import { milestoneOf } from './progress'
+import { milestoneOf, operationalOf } from './progress'
 import { productIdsOfTasks } from '../../products/projectProducts'
 
 /** `milestoneId`: its own alone, and only where they can open it. */
-export type MilestoneShown = { milestone: TaskMilestonePointer | null; milestoneId: string | null }
+export type MilestoneShown = { milestone: TaskMilestonePointer | null; milestoneId: string | null; operational: TaskFields['operational'] }
 export type ShownPointers = {
   parents: ParentPointers; milestones: ReadonlyMap<string, MilestoneShown>
   /** Each task's products, by id: its own, which the reader may know as they see the task. */
@@ -24,7 +24,8 @@ export async function milestonesShown(taskIds: readonly string[], readerId: stri
   return new Map(taskIds.map((id) => {
     const due = milestoneOf(plan, id)
     const milestone = due ? pointers.get(due.milestone.id) ?? null : null
-    return [id, { milestone, milestoneId: due?.holder.id === id ? milestone?.id ?? null : null }]
+    const operational = operationalOf(plan, id)
+    return [id, { operational: operational && (operational.holder.id === id ? 'own' : 'above'), milestone, milestoneId: due?.holder.id === id ? milestone?.id ?? null : null }]
   }))
 }
 
@@ -35,7 +36,7 @@ export async function shownPointers(rows: ReadonlyArray<{ id: string; parentId: 
   return { parents, milestones, products }
 }
 
-const NOT_SAID: MilestoneShown = { milestone: null, milestoneId: null }
+const NOT_SAID: MilestoneShown = { milestone: null, milestoneId: null, operational: null }
 /** A task's milestone as it is shown; one nobody asked for is never told by its id alone. */
 export const milestoneShown = (taskId: string, shown: ShownPointers): MilestoneShown => shown.milestones.get(taskId) ?? NOT_SAID
 

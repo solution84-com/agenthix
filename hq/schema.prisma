@@ -2210,6 +2210,9 @@ model Task {
   /// What it is due for, in any project; with none of its own, its nearest ancestor's applies.
   milestone        Milestone?         @relation(fields: [milestoneId], references: [id], onDelete: SetNull)
   milestoneId      String?
+  /// When it became operational: work done whatever the plan says, so due for no milestone. Null when it isn't by itself;
+  /// what is under it takes this from it, as it would a milestone. Never set with `milestoneId` (Task_one_due_check).
+  operationalSince DateTime?
   /// The products it is for: each one its project names, or one under it.
   products         TaskProduct[]
   blockedBy        TaskBlock[]        @relation("BlockedTask")
@@ -2238,6 +2241,7 @@ model Task {
   @@index([sprintId])
   @@index([parentId])
   @@index([milestoneId])
+  @@index([operationalSince])
   @@index([projectId, runState])
   @@index([scheduleNextDueAt])
   @@index([onBehalfOfUserId])

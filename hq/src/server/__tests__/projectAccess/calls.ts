@@ -156,6 +156,7 @@ export const OPEN_TO: Record<string, { who: 'viewer' | 'planner'; why: string }>
   getReleasedMilestones: { who: 'viewer', why: 'The same, of those released' },
   getTimelineRows: { who: 'viewer', why: 'What stands under a row of the roadmap over dates, of the tasks they see, and how many more there are' },
   getNoMilestoneTasks: { who: 'viewer', why: 'The tasks they see with no milestone, in no epic or initiative, and the epics and initiatives with none' },
+  getOperationalTasks: { who: 'viewer', why: 'The operational tasks they see, open and done, with agents only of projects whose work they see' },
   getRoadmapWork: { who: 'viewer', why: "A project's sprints, with no runs and no start times" },
   getProjectOverview: { who: 'viewer', why: 'Its milestones, its tasks by state, and what is late or at risk: nothing that runs, failed or waits' },
   getAllTasks: { who: 'viewer', why: ACROSS },
