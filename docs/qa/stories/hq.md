@@ -3,7 +3,7 @@ name: User Stories — hq
 description: Business-level requirements for Agenthix's hq web app and the Execution Site machine owner (projects, tasks, boards, agents, sessions, skills, products, org, people and roles, model access, integrations, machines). Written for business readers.
 updated: 2026-12-17
 verified: 2026-12-18
-next-us: US-554
+next-us: US-556
 ---
 
 # User Stories — `hq/`
@@ -5280,7 +5280,7 @@ As a member, I want work that has to be done whatever the plan says to have a pl
 - AC-555a: a task is due for a milestone, operational, or neither, never two of them; I choose which in its Milestone field, if I plan it, and what is under it follows unless it has its own.
 - AC-555b: operational work is in no milestone's total and not in No milestone's, in any view of the roadmap, however it is grouped.
 - AC-555c: the roadmap shows how much is open, since when the oldest, and at most five tasks, those in progress first, however many there are.
-- AC-555d: one page has all of it, open and done, the done by month with those archived since, to search and to filter.
+- AC-555d: one page has every piece of it, open and done, the done by month with those archived since, to search and to filter; what is under one is in its count.
 - AC-555e: a milestone's card that waits for operational work says so, and still waits.
 - AC-555f: an agent sets it, reads it and lists it, under the person's rights.
 - AC-555g: nobody is told of operational work in a project whose tasks they can't see.

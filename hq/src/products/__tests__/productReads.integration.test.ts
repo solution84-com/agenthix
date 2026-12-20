@@ -106,6 +106,25 @@ describe("security rule 4: a product's plan counts only what the viewer sees @SC
   })
 })
 
+describe('operational work in a product’s plan @SC-2507', () => {
+  it('has the epics that are operational by themselves or from a plain task above, each once, and counts them', async () => {
+    const { ada, dana, task, shopProject, treasury, checkout, day } = await planned(), since = { operationalSince: new Date('2026-01-01') }
+    const upkeep = await task(shopProject.id, 'Upkeep', [checkout], { epic: true, ...since })
+    const chore = await task(shopProject.id, 'This year’s patches', [], { operationalSince: new Date('2026-02-01') })
+    const patch = await task(shopProject.id, 'January patch', [checkout], { epic: true, parentId: chore.id })
+    // In another card: in that one's count, as on the roadmap.
+    await task(shopProject.id, 'Part of the patch', [checkout], { epic: true, parentId: patch.id })
+    // Due for a milestone of its own: that milestone's.
+    await task(shopProject.id, 'Planned after all', [checkout], { epic: true, parentId: chore.id, milestoneId: day.id })
+    const pager = await task(treasury.id, 'Pager', [checkout], { epic: true, ...since })
+    const page = await getProduct({ productId: checkout.id }, as(dana))
+    expect(page.operational.map(c => c.title)).toEqual([upkeep.title, patch.title])
+    expect(titles(page.plan.flatMap(s => s.cards))).toContain('Planned after all')
+    expect(page.cards).toBe(page.plan.flatMap(s => s.cards).length + page.noMilestone.length + 2)
+    expect(titles((await getProduct({ productId: checkout.id }, as(ada))).operational)).toEqual([patch.title, pager.title, upkeep.title].sort())
+  })
+})
+
 describe('the roadmap by product', () => {
   it('filters to the chosen products or ones under them, and changes no total @SC-2515', async () => {
     const { dana, shop, gift, both, nested, giftEpic } = await planned()

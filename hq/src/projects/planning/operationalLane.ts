@@ -6,10 +6,10 @@
 import { prisma } from 'wasp/server'
 import { Prisma } from '@prisma/client'
 import { planCards, type PlanCard, type Reader } from './planCards'
-import { readPlanOf } from './planRead'
-import type { Sees } from './progress'
+import { readPlanAbove, readPlanOf } from './planRead'
+import { operationalOf, type Sees } from './progress'
 import { datedIn, type RowDates } from './rowDates'
-import { CARD_KINDS } from './sections'
+import { CARD_KINDS, cardsIn } from './sections'
 
 export type OperationalTask = PlanCard & {
   /** When it became operational. */
@@ -74,12 +74,20 @@ export async function readLanes(projectIds: Sees, reader: Reader, { apart, dates
   return new Map(counts.map(({ part: of, ...count }) => [of, { ...count, rows: firsts.filter(f => f.part === of).flatMap(f => rows.get(f.id) ?? []) }]))
 }
 
-/** The epics and initiatives of these products that are operational by themselves, open or done as the roadmap's own cards are, the longest so first. */
+/**
+ * The epics and initiatives of these products that are operational, open or done as the roadmap's own cards are, the longest
+ * so first: each that is so by itself, and the topmost of those that take it from a task above.
+ */
 export async function operationalCards(productIds: ReadonlySet<string>, reader: Reader): Promise<PlanCard[]> {
   const found = await prisma.task.findMany({
-    where: { operationalSince: { not: null }, archived: false, projectId: { in: [...reader.sees] }, type: { kind: { in: [...CARD_KINDS] } }, products: { some: { productId: { in: [...productIds] } } } },
-    select: { id: true }, orderBy: [{ operationalSince: 'asc' }, { id: 'asc' }],
+    where: { milestoneId: null, archived: false, projectId: { in: [...reader.sees] }, type: { kind: { in: [...CARD_KINDS] } }, products: { some: { productId: { in: [...productIds] } } } },
+    select: { id: true },
   })
-  const ids = found.map(t => t.id), cards = await planCards(await readPlanOf(ids), ids, reader)
+  const above = await readPlanAbove(found.map(t => t.id)), cardOf = cardsIn(above, t => reader.sees.has(t.projectId))
+  const ids = found.flatMap(({ id }) => {
+    const is = operationalOf(above, id)
+    return is && (is.holder.id === id || cardOf(id)?.id === id) ? [{ id, since: is.since }] : []
+  }).sort((a, b) => a.since.getTime() - b.since.getTime() || (a.id < b.id ? -1 : 1)).map(t => t.id)
+  const cards = await planCards(await readPlanOf(ids), ids, reader)
   return ids.flatMap(id => cards.get(id) ?? [])
 }

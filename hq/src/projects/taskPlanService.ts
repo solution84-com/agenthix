@@ -63,8 +63,8 @@ export async function setTaskPlan(taskId: string, change: PlanChange, actor?: Ta
       turned = (now.operationalSince !== null) !== (operational ?? false)
       if (to !== now.milestoneId || (turned && operational)) {
         if (to !== null && to !== now.milestoneId) await holdToJoin(tx, milestoneId!, [task.projectId])
-        // One it has only from what it was under, it leaves with that.
-        if (now.milestoneId !== null || change.parentId === undefined) await holdToLeave(tx, [taskId], staysHere)
+        // One it has only from what it was under, it leaves with that: so not where the parent named is the one it has.
+        if (now.milestoneId !== null || placed.length === 0) await holdToLeave(tx, [taskId], staysHere)
       }
       await recordMilestoneMove(tx, taskId, now.milestoneId, to, actor ?? null)
       data.milestoneId = to

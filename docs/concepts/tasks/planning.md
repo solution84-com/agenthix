@@ -79,7 +79,8 @@ yet. hq keeps it as the time it became so (`Task.operationalSince`), and a check
 - **On the roadmap** it is a lane after the milestones: how much is open, since when the oldest, and at most five rows
   (`operationalLane.ts`). A row is the top operational task of each piece of work; what is beneath it is in its own count. It
   has no total of how much is done, since it is never finished.
-- **All of it**, open and done, archived since or not, is on a page of its own, `/milestones/operational` (`operationalRead.ts`).
+- **Every piece of it**, open and done, archived since or not, is on a page of its own, `/milestones/operational` (`operationalRead.ts`),
+  a row for each as in the lane: what is beneath one is found on its own page, or in Tasks with the Operational filter.
 
 Which work is operational is for people to say: hq holds nothing to it.
 
@@ -127,8 +128,7 @@ milestone (`hq/src/projects/planning/roadmapRead.ts`).
   lists, where ungrouped tasks are given a parent. A type still
   decides nothing about what may be done with a task.
 - **No milestone** holds what has none of its own or from above, and isn't operational: its epics and initiatives as cards, then its own **Ungrouped tasks**, which open a
-  list of them (`noMilestoneRead.ts`). Its total is those, its cards and what is beneath the cards with none either, among the projects looked
-  at; what is archived with no milestone is in neither, but for what a card counts beneath it.
+  list of them (`noMilestoneRead.ts`). Its total is those and its cards, among the projects looked at, and what is beneath the cards with none either, in any project; what is archived with no milestone is in neither, but for what a card counts beneath it.
 - **Filters** (`roadmapFilter.ts`) choose whose milestones show and which cards, never a total. None tells a person what the card
   itself wouldn't: an agent is asked of only where they see the work, and a blocker they can't see counts the same whatever its state.
   Each takes several values: any of them within one filter, all the filters in use across them. A space chosen in **Milestones from** is kept as the
