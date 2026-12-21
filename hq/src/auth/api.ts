@@ -65,6 +65,7 @@ export const acceptInviteApiHandler: AcceptInviteApi = async (req, res, context)
 
 // Single source of truth for bootstrap state: hq needs its first admin iff it
 // has no users. SiteConfig.bootstrapRequired is a setup-time record only.
+/** @deprecated since 0.3; stops working in 0.4. Nothing replaces it: the sign-in page reads the claim state. */
 export const bootstrapStatusHandler: BootstrapStatusApi = async (_req, res) => {
   const userCount = await prisma.user.count()
   return res.json({ bootstrapRequired: userCount === 0 })

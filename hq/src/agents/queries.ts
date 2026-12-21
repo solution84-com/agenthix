@@ -286,6 +286,7 @@ export const getAgentPromptPreview: GetAgentPromptPreview<GetAgentPromptPreviewA
   return { systemPrompt: result.prompt, userMessage, sections }
 }
 
+/** @deprecated since 0.3; stops working in 0.4. Nothing replaces it: no screen reads or writes an agent package's own skills. */
 export const getAgentSkills: GetAgentSkills<GetAgentSkillsArgs, any[]> = async (args, context) => {
   if (!context.user) throw new HttpError(401, 'Not authenticated')
   const current = await readAgentContent(args.agentId)

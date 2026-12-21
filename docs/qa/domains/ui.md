@@ -38,8 +38,8 @@ updated: 2026-11-03
 - **Note:** Consumed by every other domain, `hq` and `console-web`.
 
 ### 3. Agents: profile, configuration & project agents
-- **Files (26):** `src/agents/` (AgentManageHeader.tsx, AgentOverrideForm.tsx, CreateAgentModal.tsx, MdFileEditor.tsx, ModelSelect.tsx, ProfileCard.tsx, ProjectAgentAssign.tsx, ProjectAgentInstructions.tsx, ProjectAgentParts.tsx, ProjectAgentRemove.tsx, ProjectAgentView.tsx, SkillLibraryPicker.tsx, agentNowLines.ts, aiMetrics.ts, helpers.tsx, index.ts, mcpTools.ts, modelGroups.ts, projectAgentTypes.ts, promptSections.ts, runtimeTools.ts, sanitizeHandle.ts, types.ts); `src/agents/tabs/` (ConfigurationTab.tsx, PromptTab.tsx, SkillsTab.tsx, voiceFilters.ts)
-- **Ops:** `AgentManageHeader`, `AgentOverrideForm`, `CreateAgentModal`, `MdFileEditor`, `ModelSelect`, `ProfileCard`, `ProjectAgentAssign`, `ProjectAgentInstructions`, `ProjectAgentRemove`, `ProjectAgentView`, `SkillLibraryPicker`, `ConfigurationTab`, `PromptTab`, `SkillsTab`
+- **Files (22):** `src/agents/` (AgentManageHeader.tsx, AgentOverrideForm.tsx, CreateAgentModal.tsx, ModelSelect.tsx, ProfileCard.tsx, ProjectAgentAssign.tsx, ProjectAgentInstructions.tsx, ProjectAgentParts.tsx, ProjectAgentRemove.tsx, ProjectAgentView.tsx, agentNowLines.ts, aiMetrics.ts, helpers.tsx, index.ts, mcpTools.ts, modelGroups.ts, projectAgentTypes.ts, promptSections.ts, runtimeTools.ts, sanitizeHandle.ts, types.ts); `src/agents/tabs/` (ConfigurationTab.tsx, PromptTab.tsx)
+- **Ops:** `AgentManageHeader`, `AgentOverrideForm`, `CreateAgentModal`, `ModelSelect`, `ProfileCard`, `ProjectAgentAssign`, `ProjectAgentInstructions`, `ProjectAgentRemove`, `ProjectAgentView`, `ConfigurationTab`, `PromptTab`
 - **Note:** Consumed by `hq`.
 
 ### 4. Agent permissions & tool approvals

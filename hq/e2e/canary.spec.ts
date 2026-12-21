@@ -17,6 +17,8 @@ test.describe('canary', () => {
     await ctx.dispose()
   })
 
+  // The route is deprecated since 0.3 and stops working in 0.4 (nothing calls it; the sign-in page reads the claim
+  // state). This test and SC-112 leave with it.
   test('bootstrap-status reports a boolean @SC-112', async () => {
     const ctx = await request.newContext()
     const res = await ctx.get(`${SERVER_URL}/api/auth/bootstrap-status`)

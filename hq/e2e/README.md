@@ -35,7 +35,7 @@ E2E_CLIENT_URL=<hq's web address> E2E_SERVER_URL=<hq's server address> npm run e
 
 | Spec | What it covers | Mutates state? |
 |---|---|---|
-| `canary.spec.ts` | `GET /health` (200, `{ status: 'ok' }` and nothing else) · `GET /api/auth/bootstrap-status` (boolean) · unauthenticated `/` → auth page redirect + render | No |
+| `canary.spec.ts` | `GET /health` (200, `{ status: 'ok' }` and nothing else) · `GET /api/auth/bootstrap-status` (boolean; the route is deprecated since 0.3 and stops working in 0.4) · unauthenticated `/` → auth page redirect + render | No |
 | `github.spec.ts` | The GitHub screens: the GitHub page in the admin area (the App or its registration), Infrastructure's card linking to it, the old registration address, a project's GitHub section (needs `E2E_PROJECT_KEY`; skips without it) and the phone view | No |
 | `login.spec.ts` | Sign in, invite-only notice, sign out, "Remember me" keeps only the username | Signs in and out |
 | `shell.spec.ts` | The app shell on a wide screen: Home after sign-in, the navigation, its highlighting and collapse, the panels | No |

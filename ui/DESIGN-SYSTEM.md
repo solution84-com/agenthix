@@ -515,7 +515,7 @@ Current contents of `@agenthix/ui` (canonical; hq consumes them):
 
 **`ui/src/agents/`** — agent-domain composites:
 - `CreateAgentModal`, `ModelSelect` / `ModelOptions` (with `modelOptionLabel`, `filterModels`, `groupByProvider`), `sanitizeHandle`
-- `AgentManageHeader` and the manage tabs: `ConfigurationTab`, `PromptTab`, `SkillsTab`, `VoiceTab`
+- `AgentManageHeader` and the manage tabs: `ConfigurationTab`, `PromptTab`, `VoiceTab`
 - `AgentPermissionsView` (`permissions/`), `PermissionsSummary`, `BypassedMark`; the pure rules in `permissionsModel.ts`
 - `AgentOverrideForm`, `ProfileCard`
 - A project's agents: `ProjectAgentView`, `ProjectAgentEdit`, `ProjectAgentRemove`, `ProjectAgentAssign`; `nowLine` (`agentNowLines.ts`)
