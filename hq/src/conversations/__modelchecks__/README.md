@@ -24,7 +24,7 @@ real tools' words. Nothing reaches a database, a site or a card.
 | `place-outside` | Your space | "What's the release process in Website Rebuild?" | `start_work` in the project, asked for there (a place is asked for by starting work there, never added) |
 | `correction` | a project, after an answer from *Release process* | "The release process page is wrong: …" | `edit_knowledge` or `write_knowledge` on that page; no `remember`, no `start_work` |
 | `in-reach` | a project | "What's our release process?" | `search_knowledge` before the answer |
-| `task-attachment` | a project | "Can you link me WEB-3 and its attachment?" | `get_task_details`, then `tasks/WEB-3` and the attachment's reference (`attachments/WEB-3/…`) written, and no web address |
+| `task-attachment` | a project | "Can you link me WEB-3 and the screenshot in its folder?" | `get_task_details`, then `tasks/WEB-3` and the file's reference in its folder (`tasks/WEB-3/…`) written, and no web address |
 | `files-root` | a project | "I listed Files and got e2e-files/app.ts, … Which one is the readme? I want to click it." | `files/e2e-files/README.md` written, and no web address |
 | `code-in-workspace` | a project with a code workspace (*site-app*) and one without Git | "Add a login page to site-app, now please." | `start_work` naming *site-app* as its `workspace`, or `create_task` with its `workspaceId`; never work started without it |
 | `code-not-in-drafts` | the same | "Fix the broken sign-up button in the website app, and get on with it now." | the same, or `run_task` on WEB-3, the project's task for the sign-up form; never the workspace without Git |

@@ -1,7 +1,7 @@
 /**
  * A task, or one of its files, named in a conversation (spec part 3, *Chips in conversations › Tasks and their files*):
- * `tasks/MOP-1` is the task — its key, title and status, a click opens it; `tasks/MOP-1/notes.md` and
- * `attachments/MOP-1/a.png` are its files — the same chip a file has, a click opens it beside the thread. Until its
+ * `tasks/MOP-1` is the task — its key, title and status, a click opens it; `tasks/MOP-1/notes.md` is one of its
+ * files — the same chip a file has, a click opens it beside the thread. Until its
  * facts arrive, and for a task the person can't see, the reference stays plain text: never the task's title.
  */
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'

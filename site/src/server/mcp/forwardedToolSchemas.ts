@@ -81,8 +81,9 @@ export const FORWARDED_TOOLS: ForwardedTool[] = [
     name: 'get_task_details',
     area: 'tasks',
     description:
-      'A task with its comments and attachments. Each attachment has a reference (attachments/WAL-2/notes.md) that ' +
-      'shows the file when written in a reply as it is. `result` is what its latest run says it achieved. Comments ' +
+      'A task with its comments. Its files are its folder, read directly; a file there has a reference ' +
+      '(tasks/WAL-2/notes.md) that shows the file when written in a reply as it is, and `attachments` is always ' +
+      'empty. `result` is what its latest run says it achieved. Comments ' +
       'come a page of the newest at a time; commentsNextCursor, while older ones remain, reads the page before.',
     schema: {
       taskId: z.string().describe(TASK_KEY),
