@@ -4,7 +4,7 @@ import http from 'node:http'
 import { WebSocketServer } from 'ws'
 import { HQ_SITE_CHANNEL_PATH } from '@agenthix/core'
 
-// R-161: hq's admin-set label is how hq identifies a site, and the site has no
+// Hq's admin-set label is how hq identifies a site, and the site has no
 // authority over it — so a site says nothing about its own name when it connects.
 const mockHqFindFirst = vi.hoisted(() => vi.fn())
 const mockSiteConfigFindFirst = vi.hoisted(() => vi.fn())
@@ -50,7 +50,7 @@ afterEach(async () => {
   await new Promise<void>(resolve => server.close(() => resolve()))
 })
 
-describe('what a site says when it connects — R-161', () => {
+describe('what a site says when it connects', () => {
   it('sends no identity update, though it holds a name of its own', async () => {
     const opened = new Promise<void>(resolve => hqConnectionManager.onOpen(resolve))
     await hqConnectionManager.start()

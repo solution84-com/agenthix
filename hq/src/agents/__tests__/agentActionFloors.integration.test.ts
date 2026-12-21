@@ -1,6 +1,6 @@
 /**
  * Integration tests (ADR-0094 — real test DB): every action that shapes an agent is the organisation
- * admin's (R-195, SC-310, SC-390), and each refusal comes before anything is read or written. An agent
+ * admin's (SC-310, SC-390), and each refusal comes before anything is read or written. An agent
  * belongs to the organisation, not to a project (ADR-0062), so there is no membership boundary to
  * check — the organisation role floor is the whole of it.
  */

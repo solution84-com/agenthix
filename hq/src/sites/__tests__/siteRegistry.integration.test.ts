@@ -180,7 +180,7 @@ describe('removing a site in the Fleet Console @SC-286', () => {
   })
 })
 
-describe('revokeSite ends the runs it strands — R-058', () => {
+describe('revokeSite ends the runs it strands', () => {
   const emit = vi.fn()
   const to = vi.fn(() => ({ emit }))
   beforeEach(() => {

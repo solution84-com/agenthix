@@ -21,7 +21,7 @@ describe('convertManifestCode (W-1) @SC-1307', () => {
   })
 })
 
-describe('buildManifest (R-166) @SC-1307', () => {
+describe('buildManifest @SC-1307', () => {
   it('names the App from letters and digits of the state only', () => {
     expect(buildManifest('-_ab-cd_efgh').name).toBe('agenthix-abcdefgh')
   })

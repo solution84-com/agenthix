@@ -143,7 +143,7 @@ export const stopTaskSession: StopTaskSession<StopTaskSessionArgs, StopResult> =
   // a chat session, wrong for a task session whose task was deleted: its
   // userId is whichever administrator was picked as a routing identity, not an
   // owner. Nobody reads such a session (canReachSessionContent); stopping a
-  // leftover is its project's admins' (R-196).
+  // leftover is its project's admins'.
   if (session.taskId) {
     await requireTaskAccess(session.taskId, context.user.id, 'Stopping this session')
   } else if (session.sessionType === 'chat') {

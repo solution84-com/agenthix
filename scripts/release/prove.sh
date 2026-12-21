@@ -57,7 +57,7 @@ install_test() {
 guide_screenshots() (
   # The one capture GitHub runs too (guide-screenshots.yml): hq built, then hq and the site on free ports.
   node scripts/guide/capture.mjs || return 1
-  # The releases the pages link are read with the maintainer's GitHub token while the repository is private.
+  # The releases the pages link are read through GitHub's API with the maintainer's token, or without one from each picture's address.
   (cd hq && GH_TOKEN="${GH_TOKEN:-$(gh auth token 2>/dev/null || true)}" npm run guide:compare)
 )
 

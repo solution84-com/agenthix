@@ -88,8 +88,8 @@ jobs:
         if: always()
         working-directory: hq
         env:
-          # The releases the pages link are read through the API while the repository is private; contents: read
-          # covers a release's assets.
+          # With the token, the releases the pages link are read through GitHub's API (contents: read covers a release's
+          # assets); without one, from each picture's address.
           GH_TOKEN: ${{ github.token }}
         run: npm run guide:compare
 

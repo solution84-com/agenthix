@@ -3,8 +3,8 @@ import { roleAtLeast, type OrgRole } from './rolePolicy'
 
 /**
  * Browser-action floor: 401 unauthenticated, 403 below the floor. Same table
- * as the MCP gates (rolePolicy.ts) — spec §H2's "the same check it would
- * apply to that person's browser request".
+ * as the MCP gates (rolePolicy.ts): the same check an agent's call gets as its
+ * person's browser request.
  */
 export async function requireRole(
   context: { user?: { id: string } | null },

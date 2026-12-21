@@ -106,10 +106,10 @@ describe('importAgentZip @SC-180', () => {
     expect(await readAgentContent(existing.id)).toBeNull()
   })
 
-  // R-051: the content, settings and identity ride one transaction, so a refused rename leaves neither the
+  // The content, settings and identity ride one transaction, so a refused rename leaves neither the
   // content write nor a dashboard push behind. A name that is not text is refused by the database layer
   // only once the transaction has already written the content.
-  it('a refused rename rolls back the content written in the same import, and pushes nothing (R-051)', async () => {
+  it('a refused rename rolls back the content written in the same import, and pushes nothing', async () => {
     const existing = await createAgent({ handle: 'rename-x', name: 'Old Name' })
     await writeAgentContent(existing.id, { instructions: 'before', skillFiles: [] }, null)
     const buf = await makeAgentZip({ name: 42, handle: 'rename-x' }, { 'instructions.md': 'after' })

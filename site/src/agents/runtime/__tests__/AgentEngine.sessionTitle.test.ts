@@ -270,7 +270,7 @@ describe('AgentEngine — the terminal frames carry the title as it reads on sit
   })
 })
 
-// R-056: the same guarantee on the paths that never reach a RUNNING or a
+// The same guarantee on the paths that never reach a RUNNING or a
 // COMPLETED frame. The title is on site's row and nothing will regenerate it, so
 // each of these must still hand it to hq.
 describe('AgentEngine — a run that never starts still delivers the title', () => {

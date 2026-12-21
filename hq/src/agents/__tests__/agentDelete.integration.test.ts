@@ -154,5 +154,5 @@ describe('deleteAgent takes what only the agent row named @SC-052', () => {
   })
 })
 
-// R-195 / SC-389 / SC-390: shaping an agent is the organisation admin's. A
+// SC-389 / SC-390: shaping an agent is the organisation admin's. A
 // viewer or an operator can rename it or delete it

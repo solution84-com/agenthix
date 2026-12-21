@@ -1,4 +1,4 @@
-// The one location access rule (R-068), against the real test database:
+// The one location access rule, against the real test database:
 // projects, members and tasks are real rows. The site a named workspace is read
 // from is the stand-in.
 import { describe, it, expect, vi } from 'vitest'
@@ -68,7 +68,7 @@ describe('assertLocationAccess', () => {
   })
 })
 
-describe('assertLocationAccess with a task (R-068)', () => {
+describe('assertLocationAccess with a task', () => {
   it('allows a task that belongs to the owning project', async () => {
     const me = await createUser()
     const project = await openProject(me.id)

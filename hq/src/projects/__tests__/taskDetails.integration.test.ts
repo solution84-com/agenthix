@@ -1,6 +1,6 @@
 /**
  * Details a task carries, against the real test DB: the reason shown for a
- * task held on a site that needs an upgrade (R-033), the comments on it
+ * task held on a site that needs an upgrade, the comments on it
  * (SC-041).
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
@@ -20,7 +20,7 @@ import { createTaskComment } from '../projectService'
 import { HELD_FOR_RECONNECT_REASON } from '../../agents/taskExecutionReasons'
 import { HELD_FOR_UPGRADE_DISPLAY } from '../../agents/taskDisplayReason'
 
-// R-033: shown as waiting for an upgrade; the stored reason, which the drain,
+// Shown as waiting for an upgrade; the stored reason, which the drain,
 // claim, re-hold and revoke sweep match on, is never rewritten.
 describe('the reason shown for a held task', () => {
   async function projectOn(status: string) {

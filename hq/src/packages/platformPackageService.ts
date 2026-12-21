@@ -1,5 +1,5 @@
 /**
- * The platform package every run loads (ruling P12). It no longer carries the built-in skills: hq installs those as
+ * The platform package every run loads. It no longer carries the built-in skills: hq installs those as
  * `agenthix/<name>` assets and gives each run the ones that apply to it (`assets/builtins/`, adr-0156), so a skill
  * switched off or meant only for a repository is never staged by this package. The package itself stays, empty, for
  * sites that expect one.

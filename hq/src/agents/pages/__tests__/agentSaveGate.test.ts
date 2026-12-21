@@ -61,7 +61,7 @@ describe('resolveAgentSave', () => {
     expect(resolveAgentSave({ ...CURRENT }, CURRENT, true)).toEqual({ kind: 'identity-only' })
   })
 
-  // R-195: a rename is an admin's act too, and a save that
+  // A rename is an admin's act too, and a save that
   // resubmits every current value still carries the name.
   it('refuses a non-admin outright even when no behaviour field changed (a rename)', () => {
     expect(resolveAgentSave({ ...CURRENT }, CURRENT, false))

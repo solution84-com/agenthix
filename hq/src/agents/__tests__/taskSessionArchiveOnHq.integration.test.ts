@@ -1,5 +1,5 @@
 /**
- * Archiving hq's copy of a task's session for a site that is gone for good (R-059), against the real database:
+ * Archiving hq's copy of a task's session for a site that is gone for good, against the real database:
  * no site is asked, the session's previews end, and nothing changes for a task with no session or one already
  * archived.
  */
@@ -18,7 +18,7 @@ vi.mock('../../sessions/siteRuntimeStore', () => import('../../test/fakes/siteRu
 import { archiveTaskSessionOnHq } from '../taskSessionArchive'
 import * as siteStore from '../../test/fakes/siteRuntimeStore'
 
-describe('archiveTaskSessionOnHq — R-059', () => {
+describe('archiveTaskSessionOnHq', () => {
   async function taskWithSession(status: 'ACTIVE' | 'ARCHIVED' = 'ACTIVE') {
     const where = await agentInProject()
     const task = await addTask(where)

@@ -1,5 +1,5 @@
 /**
- * Reconciling hq's session copies with what a site holds (@SC-346, R-056),
+ * Reconciling hq's session copies with what a site holds (@SC-346),
  * against the real test DB: a copy the site has no record of is flagged as
  * dangling, a flag the site contradicts is cleared, and a title the site gave a
  * still-untitled session is delivered. Which site a session belongs to is
@@ -139,7 +139,7 @@ describe('reconcileDanglingSessionsForOnlineSites (boot entry point) @SC-346', (
   })
 })
 
-// R-056: a title site gave a session, whose frame never reached hq, is delivered
+// A title site gave a session, whose frame never reached hq, is delivered
 // when hq next reconciles with that site.
 describe('reconcileDanglingSessions — delivers the title site holds', () => {
   it('gives a copy still holding the placeholder the title on the site\'s row', async () => {

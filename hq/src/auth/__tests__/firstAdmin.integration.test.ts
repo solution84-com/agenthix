@@ -66,7 +66,7 @@ describe('accepting the first-admin link @SC-709', () => {
     expect(await prisma.siteConfig.count()).toBe(0)
   })
 
-  it('creates exactly one user when two requests arrive together (R-135)', async () => {
+  it('creates exactly one user when two requests arrive together', async () => {
     const token = tokenOf((await issueFirstAdminLink())!.link)
 
     const results = await Promise.all([accept(token, 'first'), accept(token, 'second')])

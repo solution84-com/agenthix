@@ -34,7 +34,7 @@ describe('getTaskSession — a task-scoped session read @SC-518', () => {
     expect(result!.entries.map((e: { content: string }) => e.content)).toEqual(['hello'])
   })
 
-  // Reading never confirms a private thing exists (SC-397, R-110): this read's
+  // Reading never confirms a private thing exists (SC-397): this read's
   // answer for "nothing to show you" is null, so the outsider gets exactly that.
   it("answers a caller outside the task's project with null, without reaching the site", async () => {
     const { outsiderAdmin, task } = await seedSessionCast()

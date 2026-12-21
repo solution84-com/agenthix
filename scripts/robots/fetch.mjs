@@ -6,8 +6,8 @@
 //   node scripts/robots/fetch.mjs [--out <folder>] [--from <archive>]
 //
 // --out defaults to hq/assets/robots/ (gitignored); --from checks and installs an archive already on disk instead
-// of downloading it. While the repository is private the download needs a GitHub token: GH_TOKEN or GITHUB_TOKEN
-// when set, otherwise the token of a signed-in `gh`.
+// of downloading it. A GitHub token is optional: GH_TOKEN or GITHUB_TOKEN when set, otherwise the token of a signed-in
+// `gh`, downloads through GitHub's API; without one, or when it is refused, the asset's public address serves it.
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -39,7 +39,7 @@ async function readBody(res, what) {
   return data
 }
 
-/** The archive's bytes. With a token, through the API, which also serves a private repository's release assets. */
+/** The archive's bytes. With a token, through the API; without one, or when the token is refused, from its address. */
 export async function download(pin, token = githubToken()) {
   const plain = async () => readBody(await fetch(pin.url, { headers: HEADERS }), `Downloading ${pin.url}`)
   if (!token) return plain()

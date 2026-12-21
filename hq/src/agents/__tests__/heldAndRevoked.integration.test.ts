@@ -1,9 +1,9 @@
 /**
  * Tasks whose site went away, against the real database. A site that reconnects drains the tasks held for it
  * (@SC-340), each through the ordinary claim with what started it, and no other site's. A revoked site never
- * comes back, so the sweep fails what it held or ran (R-062, R-063): only its own tasks and those whose project
+ * comes back, so the sweep fails what it held or ran: only its own tasks and those whose project
  * names no site, each write only while the task is still as read, its board told, hq's copy of the session
- * archived (R-059), and each freed (agent, project) slot handed on once, after every write.
+ * archived, and each freed (agent, project) slot handed on once, after every write.
  */
 import { describe, it, expect, vi } from 'vitest'
 import { HttpError } from 'wasp/server'
@@ -112,7 +112,7 @@ describe('drainHeldTasks @SC-340', () => {
 })
 
 describe('the revoked-site sweep', () => {
-  it("fails the revoked site's running and held tasks, and those whose project names no site, and nothing else (R-063)", async () => {
+  it("fails the revoked site's running and held tasks, and those whose project names no site, and nothing else", async () => {
     const { here, onHere, onThere } = await twoSites()
     const running = await addTask(onHere, { runState: 'RUN_ACTIVE' })
     const held = await addTask(onHere, HELD)
@@ -178,7 +178,7 @@ describe('the revoked-site sweep', () => {
     expect((await stateOf(held.id)).runState).toBe('RUN_FAILED')
   })
 
-  it('hands each freed (agent, project) slot on once, after every write, and only for a running task (R-062)', async () => {
+  it('hands each freed (agent, project) slot on once, after every write, and only for a running task', async () => {
     const { here, onHere } = await twoSites()
     const a2 = await createAgent()
     const otherProject = await createProject({ name: 'Q', executionSiteId: here.id })
@@ -240,7 +240,7 @@ describe('the revoked-site sweep', () => {
     expect(triggerNext).not.toHaveBeenCalled()
   })
 
-  it("tells the board of each task it failed, and archives hq's copy of its session — running or held (R-059)", async () => {
+  it("tells the board of each task it failed, and archives hq's copy of its session — running or held", async () => {
     const { here, onHere } = await twoSites()
     const running = await addTask(onHere, { runState: 'RUN_ACTIVE' })
     const held = await addTask(onHere, { ...HELD })

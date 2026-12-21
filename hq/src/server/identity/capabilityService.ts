@@ -96,7 +96,7 @@ export async function resolveCapabilityClaims(args: {
   // winning for each tool, bash pattern and approval (permissions/effectivePermissions.ts). A bypassed run has every
   // tool at Always, platform tools included: no list the organisation saved applies, and what it may do in Agenthix
   // is the authority of the person it is for, which the control plane checks at each call (authorize.ts, adr-0101).
-  // §H6, as a guardrail (ADR-0079): those tools are then narrowed by the allowed list of the ONE
+  // As a guardrail (ADR-0079): those tools are then narrowed by the allowed list of the ONE
   // workspace the run works in, if it has one. A run working in the project's
   // files, a task folder or personal storage takes no workspace's list — the
   // container mounts the whole boundary, and a workspace's settings guard only

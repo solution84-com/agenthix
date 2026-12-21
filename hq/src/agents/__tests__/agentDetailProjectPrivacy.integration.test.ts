@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { prisma } from '../../test/db'
 import { createUser, createAgent, createProject, createSession, createTestTask } from '../../test/factories'
 
-// SC-402, SC-395, R-198 against the real test DB: the agent detail page, the
+// SC-402, SC-395 against the real test DB: the agent detail page, the
 // agent list and the agent's chat stats show work in a private project only to
 // that project's members. Runs live on the sites, so the store is stubbed to
 // return one run per session; which of them the caller may read is decided

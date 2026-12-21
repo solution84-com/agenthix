@@ -130,7 +130,7 @@ describe('a run\'s credential reaches the container by the route its kind allows
     expect(subcommands()).not.toContain('exec')
   })
 
-  // R-118: an argv element is readable by every user on the host through the
+  // An argv element is readable by every user on the host through the
   // process table for as long as `docker run` lives.
   it('keeps the API key out of every argv element of the docker run, and out of its environment', async () => {
     const mgr = new AgentContainerManager()

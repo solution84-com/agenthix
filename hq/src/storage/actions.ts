@@ -177,7 +177,7 @@ export const deleteWorkspaceAction = async (
 }
 
 /**
- * §H6: sets a workspace's contribution to the run's tool-intersection cap.
+ * Sets a workspace's contribution to the run's tool-intersection cap.
  * Someone who works where the workspace is (adr-0102). Validated via parseAllowedToolsInput — a legacy ToolPermission[]
  * object shape is refused rather than silently written, since the mint (capabilityService)
  * reads this column as string[] and a mismatched shape would match no tool, locking

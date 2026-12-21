@@ -188,7 +188,7 @@ export async function assembleRunLaunch(
   const { agent, session } = await resolveAgentContext(ctx.agent, { session: sessionRow })
 
   // 3-1. The exact package content hq dispatched, by digest. Content not in
-  // the cache fails the run here — it never runs any other content (ruling P9).
+  // the cache fails the run here — it never runs any other content.
   const packages = await resolveRunPackageDirs(ctx.packages)
 
   // 3a. Resolve primary location — the session's working directory (ADR-0039 §8).
@@ -379,7 +379,7 @@ export async function assembleRunLaunch(
   if (!mcpServers) {
     const siteUrl = getAgentFacingSiteUrl()
     if (siteUrl) {
-      // §H4: the container carries an opaque run token — never the site key and
+      // The container carries an opaque run token — never the site key and
       // never the capability JWT. site's MCP handler (Task 8) resolves it to the
       // live capability, which the renewal loop refreshes in place, so long runs
       // never hold a stale bearer and the container never holds a durable credential.

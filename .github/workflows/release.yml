@@ -222,7 +222,7 @@ jobs:
       - name: Pin the screenshots
         working-directory: hq
         env:
-          # The releases the pages link are read through the API while the repository is private.
+          # With the token, the releases the pages link are read through GitHub's API; without one, from each picture's address.
           GH_TOKEN: ${{ github.token }}
         run: |
           npm run guide:pin -- --tag "$TAG" --captures "$RUNNER_TEMP/guide-set" | tee "$RUNNER_TEMP/pin.txt"

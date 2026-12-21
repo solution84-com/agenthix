@@ -220,7 +220,7 @@ describe('the run\'s own credential is what lands in the home', () => {
     expect(mockFs.rm).toHaveBeenCalledWith(DEST, { force: true })
   })
 
-  // R-116: a refreshed token that never reached hq is the only copy left.
+  // A refreshed token that never reached hq is the only copy left.
   it('spares a document whose refreshed token never reached hq, once', async () => {
     holdUnreportedCredential(HOME)
 

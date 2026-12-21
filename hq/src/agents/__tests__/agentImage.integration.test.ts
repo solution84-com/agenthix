@@ -110,7 +110,7 @@ describe('uploadAgentImage @SC-046 @SC-2011', () => {
     expect(await storedFiles('ghost')).toEqual([])
   })
 
-  // R-195: an agent's image is part of shaping it, an organisation admin's act.
+  // An agent's image is part of shaping it, an organisation admin's act.
   it.each(['MEMBER'] as const)('refuses a %s (403 naming ADMIN) and writes nothing', async (role) => {
     const agent = await createAgent({ handle: 'no-change' })
     const { ctx } = await contextWithRole(role)

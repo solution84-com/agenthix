@@ -1,6 +1,6 @@
 /**
  * The end of a run that threw, split out of AgentEngine.processRun's `catch`
- * (R-071): record FAILED or CANCELLED on the row and send the terminal frame —
+ *: record FAILED or CANCELLED on the row and send the terminal frame —
  * or withhold it for a deferred run.
  *
  * What the turn did before it failed is kept in the transcript, followed by a

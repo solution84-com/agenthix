@@ -96,7 +96,7 @@ describe('startClaudeLogin @SC-1197', () => {
     expect(peekLoginOwner('L1', person.id)).toBeNull()
   })
 
-  it('is refused with readable text when hq cannot store secrets, before any site call (R-200)', async () => {
+  it('is refused with readable text when hq cannot store secrets, before any site call', async () => {
     vi.stubEnv('SECRETS_MASTER_KEY', '')
     await expect(start(person, { ownerType: 'user', ownerId: person.id })).rejects.toMatchObject({
       statusCode: 503, message: expect.stringContaining('SECRETS_MASTER_KEY'),
@@ -177,7 +177,7 @@ describe('completeClaudeLogin @SC-1197', () => {
     expect(await stored()).toHaveLength(1)
   })
 
-  it('checks the secrets key before the code is spent, and spends nothing when it is unusable (R-200)', async () => {
+  it('checks the secrets key before the code is spent, and spends nothing when it is unusable', async () => {
     await start(person, { ownerType: 'user', ownerId: person.id })
     vi.stubEnv('SECRETS_MASTER_KEY', '')
     await expect(completeClaudeLogin({ loginId: 'L1', code: 'c' }, ctx(person))).rejects.toMatchObject({

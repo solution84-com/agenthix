@@ -8,7 +8,7 @@ afterEach(() => {
   else process.env.SECRETS_MASTER_KEY = original
 })
 
-describe('masterKeyProblem (R-200)', () => {
+describe('masterKeyProblem', () => {
   it('is null for a 32-byte base64 key', () => {
     expect(masterKeyProblem(Buffer.alloc(32, 1).toString('base64'))).toBeNull()
   })
@@ -32,7 +32,7 @@ function thrownBy(fn: () => void): { statusCode?: number; message?: string } {
   return {}
 }
 
-describe('requireSecretsKey (R-200)', () => {
+describe('requireSecretsKey', () => {
   it('passes when the key is usable', () => {
     process.env.SECRETS_MASTER_KEY = Buffer.alloc(32, 3).toString('base64')
     expect(() => requireSecretsKey('Signing in with Claude')).not.toThrow()

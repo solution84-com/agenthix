@@ -1,6 +1,6 @@
 /**
  * Shaping an agent is the organisation admin's: its name, handle, role
- * and behaviour (R-195). Nothing in a save is open to anyone
+ * and behaviour. Nothing in a save is open to anyone
  * else, so a non-admin's save is refused up front, before either action is
  * called — never a partial save (identity written, settings 403).
  *

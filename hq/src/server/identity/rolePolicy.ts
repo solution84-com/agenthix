@@ -1,9 +1,9 @@
 /**
- * Spec §H2/§H6: an agent never holds authority of its own. This module is the
+ * An agent never holds authority of its own. This module is the
  * single place a role floor is defined, shared by browser actions and MCP tools
- * so both paths apply the identical check (§H2: "the same check it would apply
- * to that person's browser request"). A null role — a task mint — fails
- * every floor: the absence of a role IS the unattended rule.
+ * so both paths apply the identical check: the same check it would apply to
+ * that person's browser request. A null role — a task mint — fails
+ * every floor.
  */
 export type OrgRole = 'ADMIN' | 'MEMBER'
 
@@ -13,7 +13,7 @@ export function roleAtLeast(role: OrgRole | null | undefined, floor: OrgRole): b
   return role != null && ORDER[role] >= ORDER[floor]
 }
 
-/** The tools through which an agent can act on the organisation itself (spec §H1). */
+/** The tools through which an agent can act on the organisation itself. */
 export const ORG_ESCAPING_TOOLS = [
   'update_org', 'create_team',
   'create_product', 'update_product', 'delete_product',

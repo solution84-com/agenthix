@@ -97,8 +97,8 @@ async function makeTask(projectId: string, data: Record<string, unknown> = {}) {
   })
 }
 
-// Starting, releasing, clearing and deleting work need someone who works in the project (adr-0102)
-// (R-032, R-196), read from the caller's own settings row — a caller without
+// Starting, releasing, clearing and deleting work need someone who works in the project (adr-0102),
+// read from the caller's own settings row — a caller without
 // one is refused, so every caller here is given it.
 beforeEach(async () => {
   vi.clearAllMocks()

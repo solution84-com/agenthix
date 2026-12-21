@@ -1,5 +1,5 @@
 /**
- * Spec §H4 defect 3: the agent container gets an opaque, run-scoped MCP
+ * The agent container gets an opaque, run-scoped MCP
  * bearer, never the site's static MCP key and never the capability JWT
  * itself. This exercises AgentEngine.run() end to end (the real MCP-config
  * block, capability-holder wiring, and run-cleanup path in AgentEngine.ts)
@@ -157,7 +157,7 @@ const DISPATCH_CONTEXT: RunContextPayload = {
   },
 }
 
-describe('AgentEngine — run token replaces the static MCP key (spec §H4) @SC-302', () => {
+describe('AgentEngine — run token replaces the static MCP key @SC-302', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     h.capturedContext = null

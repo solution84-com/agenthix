@@ -67,7 +67,8 @@ jobs:
       contents: read
       checks: read
       actions: read
-      # Reads the candidate's images and their attestations; a private package needs the token to be read.
+      # Reads the candidate's images and their attestations, with the token: a package's visibility is its own, apart from
+      # the repository's.
       packages: read
     outputs:
       version: ${{ steps.version.outputs.version }}

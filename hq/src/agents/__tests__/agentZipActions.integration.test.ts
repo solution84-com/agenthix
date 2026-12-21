@@ -1,6 +1,6 @@
 /**
  * Integration tests (ADR-0094 — real test DB) for the archive actions: exportAgent and importAgent, an
- * organisation admin's (R-195). The archive's parsing and size limits are in agentZipParse.test.ts.
+ * organisation admin's. The archive's parsing and size limits are in agentZipParse.test.ts.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import JSZip from 'jszip'

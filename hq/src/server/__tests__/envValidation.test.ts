@@ -4,7 +4,7 @@ import { envProblems } from '../envValidation'
 const goodKey = Buffer.alloc(32, 9).toString('base64')
 const good: NodeJS.ProcessEnv = { SECRETS_MASTER_KEY: goodKey }
 
-describe('envProblems (R-200)', () => {
+describe('envProblems', () => {
   it('reports nothing for a complete environment', () => {
     expect(envProblems(good)).toEqual([])
   })

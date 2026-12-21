@@ -157,7 +157,7 @@ describe('ContentChannelRegistry', () => {
   })
 })
 
-describe('ContentChannelRegistry.closeForRotation — R-132', () => {
+describe('ContentChannelRegistry.closeForRotation', () => {
   function socket(): ContentSocket & { closed: number | null } {
     return { OPEN: 1, readyState: 1, closed: null, send() {}, close(code) { this.closed = code ?? null } }
   }

@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll, vi } from 'vitest'
 import { prisma } from '../../test/db'
 
-// The GitHub App's row (SC-256, SC-262, R-168): stored with its secrets
+// The GitHub App's row (SC-256, SC-262): stored with its secrets
 // encrypted, read oldest first, and forgotten with its installations. Against
 // the real test database.
 
@@ -38,7 +38,7 @@ describe('githubApp registration @SC-256', () => {
   })
 })
 
-describe('getApp is deterministic (R-168)', () => {
+describe('getApp is deterministic', () => {
   it('reads the oldest App first', async () => {
     await prisma.gitHubApp.create({ data: { appId: 2, slug: 'newer', privateKey: encryptSecret('k'), createdAt: new Date('2026-02-01') } })
     await prisma.gitHubApp.create({ data: { appId: 1, slug: 'older', privateKey: encryptSecret('k'), createdAt: new Date('2026-01-01') } })

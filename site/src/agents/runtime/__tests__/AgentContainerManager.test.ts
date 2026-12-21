@@ -169,7 +169,7 @@ describe('AgentContainerManager @SC-121', () => {
     expect(runArgs).not.toContain('ANTHROPIC_API_KEY')
   })
 
-  // R-050, adr-0173: what the site stages for a run is in the runner's run
+  // adr-0173: what the site stages for a run is in the runner's run
   // staging, outside the read-write home, mounted read-only at /run/staging on
   // the read-only root, so nothing inside can change it or move it aside.
   it("mounts the runner's run staging read-only at /run/staging, outside the read-write home", async () => {

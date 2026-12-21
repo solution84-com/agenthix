@@ -19,7 +19,7 @@ async function loadBundleInMemory(): Promise<BundleInMemory> {
   return module.bundleInMemory
 }
 
-// R-124: a module reached only through `await import(...)` becomes a second
+// A module reached only through `await import(...)` becomes a second
 // Rollup chunk, and the generated server bundles to `output.file`, which
 // refuses more than one. Nothing else the repository runs notices.
 
