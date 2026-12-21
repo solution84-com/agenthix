@@ -218,12 +218,12 @@ sequenceDiagram
 
 | Document | Answers |
 |---|---|
-| [control-channel.md](control-channel.md) | How hq and a site connect, how a site takes part, how they pass work and read each other's data; how to add a method |
+| [control-channel.md](control-channel.md) | How hq and a site connect, the messages they pass, how they read each other's data; how to add a method |
 | [storage-and-placement.md](storage-and-placement.md) | Whose storage exists, where it is on disk, which site holds it, how a run is sent there |
 | [container-runtime.md](container-runtime.md) | How a run gets a container and a harness, what it receives, what keeps it contained |
 | [identity-and-trust.md](identity-and-trust.md) | Every credential: who issues it, who holds it, what it allows, how it is checked |
 | [project-access.md](project-access.md) | Who sees a project's tasks and who has its work: the two checks and where each is asked, the two shapes of a task, held starts, what ends with a role |
-| [host-management.md](host-management.md) | The host service and the Fleet Console: adding a site, maintenance, backups and restoring, moves, a machine that stops answering, and Agenthix Cloud's controller on a machine Cloud runs |
+| [host-management.md](host-management.md) | The host service and the Fleet Console: adding a site, a machine that stops answering, hq's view of sites |
 | [conversation-layer.md](conversation-layer.md) | How a conversation is answered from hq: the record, the one-turn lock, the lead's context and tools, operations and workers, recovery, memory, voice |
 | [voice-listening.md](voice-listening.md) | Adaptive voice, with the flag `voiceListener` on, as three services (Reasoning, Responsive, Backchannel), an optional Tone layer and the foundation under them: the light model and its listening call, the backchannel, hum service and hum library, pacing learned from the person's breaths, the listening style, the voice profile and Tone, the end of a turn, the fallback, the recap, what is stored, plain voice |
 | [workflows.md](workflows.md) | How a secret is used without entering an agent's container: proposing and approving a workflow, a run end to end, the executor and its containers, the egress proxy, masking and the changed-file scan, the mint gate |
@@ -235,6 +235,13 @@ sequenceDiagram
 
 | Document | Answers |
 |---|---|
+| [dispatch.md](dispatch.md) | How work reaches a site: what a dispatch carries, the run's providers, the answer as acceptance, waiting for a slot, a site's health, when the site is down |
+| [site-participation.md](site-participation.md) | How a site takes part: hq's own site by configuration, every other site added in the Fleet Console, the site's own command, leaving, the notifications to admins |
+| [people-in-hq.md](people-in-hq.md) | People in hq: sign-in, invitations and the first admin, the ways back in, the fleet admin role, organisation, project and space roles, leaving, conversation and chat privacy |
+| [run-capability.md](run-capability.md) | What a run may do: the capability's claims, what its boundary and its person allow, renewal, the runner claim, who a task is done on behalf of, a person's own connection to hq |
+| [machines-and-the-fleet.md](machines-and-the-fleet.md) | What the host service, the Fleet Console and Agenthix Cloud's controller hold and how each is checked: pinned identities, sealed envelopes, one-time codes, the links to hq, signing in with an Agenthix account, backup keys, a moved hq |
+| [cloud-controller.md](cloud-controller.md) | Agenthix Cloud's controller on a machine Cloud runs: enrolment, its own link, the Cloud-only operations, remote access to the Fleet Console |
+| [maintenance-backups-and-moves.md](maintenance-backups-and-moves.md) | Changes now or at a set time, upgrades, suspend and erase; nightly backups, exports and restoring, a lost site coming back as itself; moving a site or hq, and sites following hq to a new address |
 | [sites/agent-runtimes.md](sites/agent-runtimes.md) | How each harness is started, driven, kept warm and ended |
 | [model-resolution.md](model-resolution.md) | How every model and voice call gets its provider, its key and its cost record: the resolver, the provider descriptors a run is given, the relay's usage reports, the ledger |
 | [sites/model-relay.md](sites/model-relay.md) | How model requests reach a provider without the key entering the container, and how their usage is reported |
@@ -246,7 +253,10 @@ sequenceDiagram
 | [mcp/tools.md](mcp/tools.md) | The platform tools an agent calls, and how they reach hq |
 | [logs-and-diagnostics.md](logs-and-diagnostics.md) | Where each service's log is, how an admin reads a site's, recent errors, health and the support bundle |
 | [cloud-connection.md](cloud-connection.md) | How hq connects to Agenthix Cloud, signing in to hq with an Agenthix account, the email before planned downtime, and the contract for Cloud as a provider of models and voice |
-| [deployment.md](deployment.md) | What an install puts on a machine, how hq and the Fleet Console are reached, a front door, capacity, upgrading and backing up |
+| [deployment.md](deployment.md) | What runs where, what a machine needs, setup in hq, reaching the Fleet Console, a further site, capacity, status and logs, upgrading and backing up, what an install leaves, the accepted limits |
+| [releases.md](releases.md) | How a release is built, proved and published: the release build and its rehearsal, *Release*, the tag and *Publish release*, cleanup, a failed release, the start-up settings for private images and a machine Agenthix Cloud runs |
+| [installing.md](installing.md) | Starting the host service and `agenthix install`: the namespace and names, address ranges, one group per part, the ports an installation publishes, several installations on one machine, a demo installation, the agent slice |
+| [hq-address-and-front-door.md](hq-address-and-front-door.md) | Where hq-web listens for an address, the files address, hq's relay, the host service's front door or the machine's own, live previews |
 | [ports.md](ports.md) | Every port and address block: our own convention inside containers and in dev, what an installation publishes and why, the check before publishing, the agent slice. The numbers come from `core/src/ports/ports.ts` |
 | [feature-flags.md](feature-flags.md) | The four stages of a feature flag and what each does in development, a test run and production; moving a flag and the release check; the *Features* screen; the one rule every program asks and the site taking hq's word for two things only; testing with `withFeature` |
 | [versioning.md](versioning.md) | The product version and each connection's protocol version: when two parts on different versions still talk, deprecating and removing something, the shape snapshot, stored formats. Read it before changing anything another part receives |

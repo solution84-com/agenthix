@@ -174,7 +174,7 @@ it. A staging copy of the site pins the pre-release's tag to review the guide be
    step 1 is the one the tag takes. Read its screenshot report on the run's page in the repository's **Actions** tab.
 4. **The workflow tags that commit** and starts *Publish release* at the tag, which publishes the images and
    `@agenthix/core` only once the commit's checks, install test, screenshots and release build passed for it (see
-   [deployment](../architecture/deployment.md#releases-and-the-images-they-publish)). Before anything is published it
+   [releases](../architecture/releases.md)). Before anything is published it
    takes, from that run's set, exactly the screenshots whose links at the tagged commit name the tag, and
    fails if the set lacks one.
 5. **The GitHub release page** is made by *Publish release* once everything is published, with those screenshots and

@@ -4,7 +4,7 @@ How the machines that run Agenthix are looked after: the **host service** on eve
 that fleet admins use, the signed commands hq passes between them, and what they do together — adding a site,
 maintenance, backups and restoring, moves, and noticing a machine that stops answering. Read
 [the architecture overview](README.md) first; [deployment.md](deployment.md) says what an install puts on a machine,
-and [identity-and-trust.md](identity-and-trust.md#machines-and-the-fleet) every credential involved.
+and [machines-and-the-fleet.md](machines-and-the-fleet.md) every credential involved.
 
 ```mermaid
 flowchart TB
@@ -32,7 +32,7 @@ flowchart TB
 Every arrow points from the side that opens the connection. **Only hq's port listens on the network**: the host
 services, the sites and the Fleet Console all dial out to it, and the Fleet Console's screens answer on `127.0.0.1` of
 its own machine alone. Two exceptions belong to a machine **Agenthix Cloud runs**, which has Cloud's controller in
-place of a Fleet Console ([below](#agenthix-clouds-controller)): its host service also dials out to Cloud, and while
+place of a Fleet Console ([cloud-controller.md](cloud-controller.md)): its host service also dials out to Cloud, and while
 Cloud has remote access on, the Fleet Console there answers on one more published port, to the addresses Cloud allows.
 
 ---
@@ -46,9 +46,9 @@ Cloud has remote access on, the Fleet Console there answers on one more publishe
 | **Fleet Console** (`console/`, screens in `console-web/`) | The fleet admins' portal: a site of its own kind, the *console site*, that dials out to hq and runs no agents | None of its own: everything it does, a host service does, asked by a command it signs ([ADR-0109](../adr/adr-0109-the-host-manager-is-a-site-that-signs-its-commands.md)) |
 | **hq** | The organisation's control plane | The organisation's, **and none over machines**: it relays the Fleet Console's commands but cannot read or make one, and shows each site's state read-only |
 | **Fleet admin** | A role on an hq account (`User.fleetAdmin`) | Signing in to the Fleet Console, and so asking host services to act ([ADR-0110](../adr/adr-0110-fleet-admin-is-a-role-on-hq-accounts.md)) |
-| **Agenthix Cloud's controller** | The hosted service's own identity, pinned by a host service when the machine enrolls with Cloud. Only on a machine Cloud runs | The machine admin's, **for that machine alone**, over a link of its own that never passes through hq ([ADR-0130](../adr/adr-0130-cloud-features-are-gated-by-their-own-conditions.md), [below](#agenthix-clouds-controller)). A machine has one controller: a Fleet Console's or Cloud's |
+| **Agenthix Cloud's controller** | The hosted service's own identity, pinned by a host service when the machine enrolls with Cloud. Only on a machine Cloud runs | The machine admin's, **for that machine alone**, over a link of its own that never passes through hq ([ADR-0130](../adr/adr-0130-cloud-features-are-gated-by-their-own-conditions.md), [cloud-controller.md](cloud-controller.md)). A machine has one controller: a Fleet Console's or Cloud's |
 
-**The supported setup is one hq and one site on a machine** (several installations are allowed for testing, [deployment](deployment.md#several-installations-on-one-machine)); hq's machine carries hq and its site
+**The supported setup is one hq and one site on a machine** (several installations are allowed for testing, [installing](installing.md#several-installations-on-one-machine)); hq's machine carries hq and its site
 ([ADR-0108](../adr/adr-0108-a-machine-carries-at-most-one-hq-and-one-site.md)). A second organisation is a second
 machine.
 
@@ -57,7 +57,7 @@ machine.
 ## The host service
 
 It runs as the container `agenthix-host`, with the machine's Docker socket, a state folder mounted at `/state`, a figures
-volume, the machine's network and `NET_ADMIN` — the command is in [deployment.md](deployment.md#installing). Its
+volume, the machine's network and `NET_ADMIN` — the command is in [installing.md](installing.md). Its
 program is `host/src/main.ts`; the CLI is `host/src/cli/main.ts`, with every command a row of `host/src/cli/commands.ts`.
 
 - **Two sockets, and nothing else listens** (`host/src/sockets/`). The **owner socket**, `/run/host/owner.sock`
@@ -73,7 +73,7 @@ program is `host/src/main.ts`; the CLI is `host/src/cli/main.ts`, with every com
   namespace, the two ports the installation publishes (HQ's and the Fleet Console's) and its agents' address range. The
   ports are chosen at the commands that install the parts, kept from then on, and carried over the host protocol where a
   move or a restore gives a machine its ports (`install` and a move received carry `hqPort` and `consolePort`). One check (`host/src/install/portCheck.ts`) stands before everything that publishes a port;
-  [deployment.md](deployment.md#the-ports-an-installation-publishes) describes it.
+  [installing.md](installing.md#the-ports-an-installation-publishes) describes it.
 - **Every name it stores comes from the install's recorded namespace** (`host/src/state/namespace.ts`): recorded
   once, `agenthix` today, and from then on the source of every container, compose project, network, volume, label and
   database name, so a later rename of the product breaks no install. What a person reads comes from core's
@@ -102,7 +102,7 @@ fetches anything, then fetches by the digest the signature covers (`host/src/ima
 (`-alpha.N`, `-beta.N`, `-rc.N`) is checked against its own tag's run. While the image packages are private, a staging machine
 pulls them with a registry credential of its own, kept apart from the machine's Docker configuration
 ([ADR-0131](../adr/adr-0131-a-machine-may-pull-private-images-with-registry-credentials.md);
-[deployment.md](deployment.md#releases-and-the-images-they-publish)). A development
+[releases.md](releases.md)). A development
 build, with no published version, runs images built on the machine and says the check was not made.
 
 **Its own version, and the version it gives.** The host service learns its version once, at start, from the image
@@ -128,7 +128,7 @@ the container and puts the old one back if the new one does not answer within 3 
 The Fleet Console is a plain Node server (`console/src/`) serving its JSON API and the built screens of `console-web/`.
 
 **It is reached on its machine's `127.0.0.1` only, at the port the installation publishes it on (7801 unless chosen otherwise; [ports.md](ports.md)),** bar the one exception on a machine Agenthix Cloud runs
-([below](#remote-access-on-a-machine-cloud-runs)). It runs on a Docker network of its own that nothing else
+([cloud-controller.md](cloud-controller.md#remote-access-on-a-machine-cloud-runs)). It runs on a Docker network of its own that nothing else
 joins; Docker publishes its port to the machine's loopback only, and it accepts a connection only from that
 network's gateway, read inside its container at start (`console/src/net/containerNetwork.ts`). Every request also
 passes `console/src/http/guards.ts`: the Host header names the loopback, no other origin, and a session needs both its
@@ -170,7 +170,7 @@ of its own (`console/src/handover/`, `hq/src/fleet/handover.ts`, `host/src/link/
 lost, `hq console-code --no-machines` starts a new one with none, and each machine connects to it again.
 
 **Agenthix Cloud.** Two separate things connect to Agenthix Cloud, the hosted service from the makers of Agenthix:
-a machine Cloud runs enrols with Cloud's controller ([below](#agenthix-clouds-controller)), and an organisation's hq
+a machine Cloud runs enrols with Cloud's controller ([cloud-controller.md](cloud-controller.md)), and an organisation's hq
 connects to Cloud ([cloud-connection.md](cloud-connection.md)), which an organisation admin starts from hq.
 No blanket flag gates either: each feature is governed by its own condition (this machine enrolled with Cloud, this
 HQ connected, the person's account linked), and until that is true it says so where it runs and does nothing else
@@ -191,101 +191,7 @@ another is answered `426` with the receiver's own version, so each side can say 
 
 ## Agenthix Cloud's controller
 
-On a machine Agenthix Cloud runs, Agenthix is the machine admin, so Cloud may ask what a machine's owner would: the
-backup location, admin links, remote access, the front door's certificate. The machine **enrols with Cloud** and from
-then on takes requests from Cloud's controller, which has its own pinned identity beside (never together with) a Fleet
-Console's. Everything is in `host/src/cloud/`, driven by `core/src/host/cloudOperations.ts` and `cloud.ts`.
-
-```mermaid
-sequenceDiagram
-    participant C as Cloud's controller
-    participant HS as Host service
-    participant HQ as hq (hq's machine only)
-    Note over HS: start-up settings: Cloud's address, machine id, a one-time code in a file
-    HS->>C: /host-link with the code's lookup; host.join with its identity and a binding only the code can make
-    C-->>HS: host.joined: Cloud's identity, its binding, the machine id
-    HS->>HS: pins Cloud's identity; spends the code
-    C-)HS: sealed requests, on a link the host service opens again whenever it drops
-    HS-)C: sealed results
-    HS->>HQ: only for site and account operations, over hq's control socket
-```
-
-- **Enrolment** (`enrol.ts`, `start.ts`, `codeFile.ts`). Cloud writes three start-up settings when it creates the
-  machine ([deployment.md](deployment.md#releases-and-the-images-they-publish)). The code is the join code of
-  [Adding a site](#adding-a-site-and-leaving) (12 characters, one hour), read from a file the host service checks is a
-  plain file owned by root with mode 0600, then spends — by recording its lookup and deleting the file — whatever the
-  outcome once the connection opened. The join uses a label of its own (`host-join/1/cloud`), so a Fleet Console's
-  join can never be mistaken for it, and the binding covers both fingerprints, the role `cloud` and the machine id
-  (`core/src/host/crypto/join.ts`). The host service pins Cloud's identity only when Cloud's binding checks out
-  (`link/cloudController.ts`, kept at `link/cloud.json`, 0600).
-- **Its own link, never through hq** (`link.ts`). One outward connection to Cloud's `/host-link`, opened with the
-  machine id and no secret, and kept open with growing waits when it drops. It takes nothing until Cloud's first frame,
-  a fresh envelope from the pinned identity; anything else, or nothing within 30 seconds, closes it. An envelope from
-  the Cloud identity that arrives through hq is dropped. It keeps working while hq is down.
-- **One controller per machine.** A machine set up for Cloud (`CLOUD_URL`) refuses a Fleet Console's join
-  and pin, and a machine with a Fleet Console pinned does not enrol. The host service on hq's machine does not ask the
-  Fleet Console beside hq for a code on such a machine (`link/localConsole.ts`).
-- **What Cloud may ask** (`dispatch.ts`). On a machine enrolled with Cloud only: the shared operations
-  (`parseHostRequest`, recorded as `by: { kind: 'cloud' }` whatever the request claims), and the **Cloud-only
-  operations** through one registry (`handlers.ts`), each parsing its own fields. Anything else is refused. The
-  Fleet Console's own operations on a site, such as a move, are not Cloud's, and installing HQ is allowed only on a
-  machine that runs nothing yet.
-
-| Cloud-only operation | What it does | Where |
-|---|---|---|
-| `backup.location.set` | Sets the backup location to an S3-compatible store with credentials that last seven days at most; asked again, only the credentials are replaced. The folder location of [Backups](#backups-exports-and-restoring) cannot then be set on the machine | `host/src/backups/cloudLocation.ts`, `s3Folder.ts` |
-| `frontDoor.set` with a certificate | Turns the front door on with a certificate and key Cloud gives, serving both hosts and asking no certificate authority | `host/src/frontDoor/given.ts`, `set.ts` |
-| `upgrades.set` | Sets automatic fixes and a maintenance window in the owner's time zone (`timeZone`, DST-safe) | `host/src/upgrades/cloudSet.ts`, `zoned.ts` |
-| `resize.prepare`, `resize.finish` | Suspends HQ and its site (or the site) so Cloud can change the machine's size, then starts them again, unless a person had suspended them | `host/src/lifecycle/resize.ts` |
-| `remoteAccess.csr`, `.on`, `.off`, `.authenticator.add` | Remote access to the Fleet Console ([below](#remote-access-on-a-machine-cloud-runs)) | `host/src/remoteAccess/` |
-| `site.register`, `site.unregister` | Admits or removes a site Cloud runs, in hq, by the hash of its credential | `host/src/cloud/hqOperations.ts`; hq's `cloudSites.ts` |
-| `account.firstLink`, `.resetLink`, `.adminInvite` | Makes a first-admin link, a password-reset link or an admin invitation in hq | `host/src/cloud/hqOperations.ts`; hq's `cloudAccountLinks.ts` |
-
-- **hq's machine passes the last two groups to hq** over hq's control socket (`cloud-site-register`,
-  `cloud-first-link` … in `hq/src/auth/machine/cloudMachineCommands.ts`; [ADR-0133](../adr/adr-0133-cloud-may-ask-for-admin-links-on-a-machine-it-runs.md)).
-  The host service sends them only for an envelope from the pinned Cloud identity on a machine enrolled with Cloud; hq
-  cannot tell whether its machine is enrolled. A link is built from hq's configured address, must be https, is stored
-  in hq only as a hash, and is never logged. A new link ends the one before, and hq announces every one it makes to its
-  admins. A site is Cloud's when its `ExecutionSite.cloudMachineId` is set: only such a site can be unregistered by
-  Cloud, and its figures are shown to no one.
-- **The front door's given certificate** serves both of hq's hosts (it must cover each, checked with the machine's
-  clock); Caddy is told `auto_https disable_certs`. A new certificate starts the front door again, and a failed
-  renewal rolls back the files and hq's settings. The key is written at 0600 under the front door's folder and never
-  appears in a refusal (`host/src/frontDoor/`).
-- **Resize** reuses the suspension of [Maintenance](#maintenance-changes-now-or-at-a-set-time), so members get the
-  same notices and runs pause the same way. Its state, `resize.json`, and the suspension are in the state folder, so
-  both survive a restart.
-- **`agenthix status`** says when Cloud manages the machine, and why a machine set up for Cloud is not enrolled yet
-  (`link/status.ts`, `cloud-enrolment.json`). The CLI's Cloud commands (`src/cli/cloud.ts`, `src/owner/cloudCliOps.ts`)
-  connect and disconnect hq through its control socket, turn remote access off, and forget a fleet admin's
-  authenticator in the Fleet Console; turning remote access on is Cloud's alone. `backup location <path>` is refused
-  while Cloud has set the location.
-
-### Remote access on a machine Cloud runs
-
-[ADR-0132](../adr/adr-0132-cloud-may-turn-remote-access-on-for-a-machine-it-runs.md). Everywhere else the Fleet
-Console is reached on `127.0.0.1` alone, and a session that arrived through the tunnel can never turn remote access on
-or extend it. On a machine Cloud runs, Cloud's controller turns it on directly, in four steps:
-
-1. `remoteAccess.csr`: the Fleet Console makes an ECDSA P-256 key in its state folder and returns a certificate request
-   for a name Cloud chooses; the key stays there.
-2. Cloud returns the certificate with `remoteAccess.on`: a port (1024 to 65535, not one the installation already publishes), the addresses allowed (at
-   most 20: single IPv4 addresses, or IPv6 /64s), and an end, at most 8 hours away. The host service checks the
-   certificate is for that key and name and good until the end, **publishes the port** beside the Fleet Console's own on `127.0.0.1`
-   (`remoteAccess/publish.ts`), and tells the Fleet Console to listen there.
-3. The Fleet Console (`console/src/net/remoteAccess.ts`, `remoteListener.ts`) closes any connection from an address not
-   on the list before TLS, ends TLS itself (1.2 or later), and answers only the name. Every session there needs the
-   fleet admin's hq sign-in **and** an authenticator code (`auth/totp.ts`, `authenticators.ts`): codes are RFC 6238,
-   each works once, recovery codes are kept as hashes, and a wrong password, a wrong code and an account that is not a
-   fleet admin get the same answer and count against one limit. Cloud sets an authenticator with
-   `remoteAccess.authenticator.add`, and the person's first correct code claims it.
-4. It stops by itself at the end, after a restart too (`resumeRemoteAccess`), and `remoteAccess.off` closes the port even
-   when the Fleet Console does not answer. Sessions opened this way end then and work only this way; a session from
-   the machine opens nothing remotely.
-
-A session through remote access still cannot connect the organisation to Cloud, set up an authenticator, or turn remote
-access on. IPv6 clients are not admitted yet: the console's Docker network has no IPv6, so they arrive from its
-gateway and are refused, which fails closed.
+Agenthix Cloud's controller, and remote access on a machine Cloud runs, are in [cloud-controller.md](cloud-controller.md).
 
 ---
 
@@ -317,7 +223,7 @@ the machine, and a binding key, which hq never sees. Each side proves its key un
 the join, can neither join a machine of its own nor swap one in (`core/src/host/crypto/join.ts`). **hq accepts and
 removes a non-default site's credential only from the Fleet Console** (`hq/src/fleet/siteCredentials.ts`), or for a
 site Agenthix Cloud runs, from Cloud's controller through the host service on hq's machine (`hq/src/fleet/cloudSites.ts`,
-[above](#agenthix-clouds-controller); [ADR-0115](../adr/adr-0115-a-site-takes-part-when-a-fleet-admin-or-cloud-adds-it.md));
+[cloud-controller.md](cloud-controller.md); [ADR-0115](../adr/adr-0115-a-site-takes-part-when-a-fleet-admin-or-cloud-adds-it.md));
 the host service made the credential and hq keeps only its hash. hq's own site still joins by its pairing secret
 ([ADR-0070](../adr/adr-0070-hq-and-its-own-site-are-connected-by-configuration.md)).
 
@@ -339,115 +245,15 @@ can tell them apart.
 
 ## Maintenance: changes now or at a set time
 
-Upgrading, changing capacity (*resize*), moving, suspending, resuming and erasing can each be done now or
-**scheduled**, on the machine (`agenthix hq schedule …`, `agenthix site schedule …`, `agenthix scheduled`) or by a
-fleet admin in the Fleet Console: upgrading, capacity, a move and suspending hq from its *Plan maintenance* panel, which
-the *Maintenance* page, HQ's page and each site's page open (`console-web/src/pages/maintenance/`), and erasing hq from
-HQ's page. A scheduled change is **held by
-the host service of the machine it affects** (`host/src/scheduled/`), in its state folder, and run there at its time;
-one whose time passed while the host service was down runs late within 30 minutes and is otherwise reported missed.
-
-```mermaid
-sequenceDiagram
-    participant HS as Host service
-    participant HQ as hq
-    actor P as Members affected
-    HS->>HQ: notice: scheduled (control socket on hq's machine, else through the site's channel)
-    HQ-)P: notice on their projects, or on Home for hq itself
-    Note over HS,HQ: 5 minutes before
-    HS->>HQ: notice: pausing
-    HQ->>HQ: start no new runs on what it affects; task runs pause after their current step
-    HS->>HS: runs the change, after a backup; rolls back if it fails
-    HS->>HQ: notice: done, or failed and put back
-    HQ->>HQ: paused runs carry on
-```
-
-- **How hq hears** (`host/src/scheduled/notices.ts`): on hq's machine through hq's control socket; on a site's machine
-  the site reads the notices with the machine's figures and passes them up its channel. The Fleet Console gets each
-  notice sealed over the host link.
-- **What hq does** (`hq/src/sites/scheduled/`): it tells the members whose projects run where the change is, and for a
-  change to hq everyone (`memberNotices.ts`); from `SCHEDULED_CHANGE_PAUSE_LEAD_MS` (5 minutes) before, it starts no
-  new runs there and pauses task runs at the end of their current step, to carry on afterwards (`runHold.ts`).
-- **Upgrades** (`host/src/upgrades/`) check every new image's signature before anything stops, take a sealed backup,
-  and go back to the version before, from that backup, if hq does not answer as the new version, or the site does not
-  connect, within 10 minutes. **Fixes** — new patch versions — apply by themselves in a maintenance window (Sunday
-  02:00–04:00 unless moved; `agenthix upgrades`); a new minor or major version only on request. A window is in the
-  machine's time, or in a time zone when Agenthix Cloud set it (`MaintenanceWindow.timeZone`,
-  `host/src/upgrades/settings.ts`).
-- **Suspend** stops hq or a site and keeps everything; **resume** starts it again. A suspended hq is resumed on its own
-  machine, since the Fleet Console reaches machines only through hq.
-- **Erase** takes a final sealed backup, removes what ran, and keeps that backup in a bin for 30 days, when everything
-  is purged, the backup location's copies included (`host/src/lifecycle/bin.ts`). An hq is erased at once or on a
-  date with a countdown shown to its people.
-
----
+Maintenance is in [maintenance-backups-and-moves.md](maintenance-backups-and-moves.md).
 
 ## Backups, exports and restoring
 
-**Every site is backed up nightly by its own machine, and every backup is sealed**
-([ADR-0112](../adr/adr-0112-every-backup-is-sealed-its-key-held-by-a-machine.md)). A backup holds the site's database
-and data folder, with its workspaces; hq's machine's backup also holds hq's database, its storage folder and its
-secrets, `SECRETS_MASTER_KEY` among them (`host/src/backups/parts.ts`).
-
-| Backup | Where | Sealed to |
-|---|---|---|
-| Nightly, at 02:00 machine time unless set otherwise, caught up once after a missed night (`nightly.ts`) | The host service's state folder | The machine's own key, 32 random bytes in the state folder (`keys.ts`) |
-| A copy in the **backup location** | A folder the machine can write to — a NAS, a synced drive, a mounted bucket. **Set and changed only on the machine** (`agenthix backup location <path>`; `location.ts`), never by a Fleet Console. On a machine Agenthix Cloud runs, Cloud's controller sets an S3-compatible store instead, and no folder can then be set | A key shown once to whoever set it, or for Cloud's store the key Cloud gives; the machine keeps only its public half |
-| An **export** (`agenthix backup export`, or from the Fleet Console's *Backups*) | Wherever the person takes it | A key made for that export alone, shown once (`export.ts`) |
-| A **move**'s final backup | Passed to the receiving machine | Re-wrapped to the receiving host service's key |
-
-**How a backup is sealed** (`host/src/backups/seal.ts`): a random file key per backup encrypts chunks of at most
-1 MiB with AES-256-GCM in a construction that detects a chunk dropped, reordered or cut off; the file key is sealed
-to the holder's X25519 public key. A copy for another holder is the same chunks under a new wrap, so the machine can
-seal a copy to a person's key while holding only its public half.
-
-**Restoring on the same machine** brings back hq and its site, or the site, as they were that night. **On a new
-machine**, `agenthix restore --from <folder or file>` lists the backups there, takes the key typed on that machine and
-restores hq's machine whole; its sites reconnect by themselves.
-
-**A lost site comes back as itself** ([ADR-0119](../adr/adr-0119-a-sites-backup-carries-its-authority.md)). A site's
-backup carries, sealed with the rest, the credential the site proves itself to hq with.
-
-1. A fleet admin chooses **Add a site › Restore from a backup…** for a site whose machine is offline — never hq's —
-   is warned that the machine may only be down for a while and that a restore replaces it, and gets a one-time code.
-2. On a new machine, `agenthix restore --from <folder or file> <hq address> <code>`: the machine admin chooses the
-   backup there and types its key there; neither leaves that machine. The machine joins with the code, naming under
-   its binding the backup it restores (`host/src/backups/joinedRestore.ts`).
-3. The fleet admin confirms the fingerprint, and the Fleet Console asks for the restore, signed.
-4. **Before the site starts, its credential is renewed at hq** (`host/src/backups/renewal.ts`;
-   `POST /api/v1/sites/restore-renew`, `hq/src/fleet/siteRestore.ts`). hq needs the backup's credential and the machine
-   credential of a machine a fleet admin confirmed for restoring that site within 24 hours, and accepts only while
-   neither the site nor the machine it ran on is connected. From then on the backup's credential is refused, so the
-   old machine is refused if it comes back, and a stolen backup cannot push out a running site.
-5. The site starts and connects as itself, named after its new machine.
-
-**After a restore, hq and the site reconcile** (`hq/src/sites/restoreReconcile.ts`): each time a site connects hq asks
-what it holds; for a restored site it tells the organisation admins what was lost, and a restored hq takes back the
-workspaces it recognises on the site that holds them and reports the rest.
-
----
+Backups, exports and restoring are in [maintenance-backups-and-moves.md](maintenance-backups-and-moves.md#backups-exports-and-restoring).
 
 ## Moves
 
-**A site moves to a new machine** with *Move site…*: a one-time code, `agenthix console connect` on the new machine,
-which must run nothing yet, and the fingerprint confirmed. At its time the site's runs pause, it is read-only from the
-moment the final backup starts, and the old machine passes the sealed backup to the new one in chunks it signs, which
-hq relays and cannot read (`host/src/move/`). The site keeps its id, its credential and its workspaces, and takes the
-new machine's name. The old machine removes its copy only after the site answers hq from the new machine; if the new
-machine does not take over — or says, signed, that it gave up — the site starts on the old machine again, and
-deadlines (`host/src/move/timings.ts`) keep it from ever running on both.
-
-**hq moves** to a new machine the same way, with its site and, if it ran beside hq, the Fleet Console; hq is read-only
-from the moment the backup starts (its control socket's `read-only`, `hq/src/fleet/hqMove.ts`). **A new address** on the
-same machine is a move too (`agenthix hq address`), with hq stopped for those minutes.
-
-**Sites and machines follow hq to a new address** ([ADR-0113](../adr/adr-0113-a-moved-hqs-sites-follow-it-by-challenge-response.md)).
-Before it stops, hq tells each connected site, host service and the Fleet Console its new address over the connection
-each has (`hq/src/fleet/addressMove.ts`). Each keeps both addresses and switches only once the new address passes a
-mutual challenge–response on the credential hash hq already holds (`core/src/host/moveCheck.ts`,
-`hq/src/fleet/moveCheck.ts`): the credential never crosses the network, so a stranger's address learns nothing. One that
-was offline is pointed on its own machine with `agenthix site hq-address` or `agenthix console hq-address`, after the
-same check.
+Moves are in [maintenance-backups-and-moves.md](maintenance-backups-and-moves.md#moves).
 
 ---
 

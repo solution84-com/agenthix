@@ -32,7 +32,7 @@ only by approved workflows, in executor containers of their own ([workflows.md](
 
 **Machines have an authority of their own, which hq does not hold.** The host service on each machine acts only on
 commands from its owner socket or from the one Fleet Console it pinned, each signed and sealed so that hq relays them
-unread ([below](#machines-and-the-fleet); [host-management.md](host-management.md)).
+unread ([machines-and-the-fleet.md](machines-and-the-fleet.md); [host-management.md](host-management.md)).
 
 ---
 
@@ -72,81 +72,7 @@ unread ([below](#machines-and-the-fleet); [host-management.md](host-management.m
 
 ## People, in hq
 
-- **Sign-in** is Wasp's username and password, with a session token the browser keeps in its storage and sends as a bearer header, not a cookie (`auth:` in `hq/main.wasp.ts`). Ten wrong
-  passwords in 15 minutes from one address make that address wait 15 minutes (`hq/src/auth/signInLimit.ts`,
-  middleware in front of Wasp's login route).
-- **In a demo, a button signs a visitor in.** With `DEMO_MODE` set, a route that exists only then makes a visitor account with the member role, a viewer of the sample's private projects, and a random password nobody is shown, and signs it in; a short guard list refuses what a member could still do that would change who can get in, reach outside, start a container or make a project every visitor sees ([ADR-0186](../adr/adr-0186-a-demo-is-a-setting-of-the-install.md)).
-- **There is no public sign-up.** hq refuses Wasp's own sign-up route (`hq/src/auth/refuseSignup.ts`) and
-  creates every account itself, from an invitation (`hq/src/auth/inviteAccept.ts`; a single-use code, stored
-  only as a hash, valid for 7 days). The very first admin comes in by a one-time first-admin link hq makes
-  while it has no users: stored only as a hash, valid 24 hours, printed in hq's log from its configured
-  address, replaced at every start, and accepted only while no user exists (`hq/src/auth/firstAdmin.ts`).
-  There is no standing key in the configuration.
-- **Every way back in is an admin, or HQ's machine.** hq keeps no email address. An admin makes a one-time
-  password reset link (1 hour, single use, stored as a hash) for someone else; setting the password ends
-  every sign-in that person had (`hq/src/auth/passwordReset.ts`). Someone who can run commands on hq's
-  machine can do what no admin is left to do: `agenthix hq reset-password <username>` and
-  `agenthix hq invite-admin` reach the running hq through a Unix socket in a folder only hq's own user can
-  open (`hq/src/auth/machine/controlSocket.ts`), which inside a container is reached only by
-  `docker exec`: the host service runs each command there (`host/src/hq/control.ts`). Each is recorded as
-  made on hq's machine and announced to the organisation's admins.
-- **Getting in, in the browser.** Both the first-admin link and an invitation open `/invite/<code>`, where the
-  account is made. The first admin then goes through `/setup` (You, Your organisation, AI, a last look), once per
-  hq: it is done when that admin finishes the last look, with or without models and voice, recorded on the organisation
-  (`Org.setupCompletedAt`, `hq/src/setup/setupState.ts`), and an admin invited later is never sent through it.
-  Every invited person goes through `/onboarding` (Join, You, then a last
-  look; `hq/src/onboarding/onboardingFlow.ts`). `agenthix install` makes every secret, pairs hq with its
-  site and prints the first-admin link (`host/src/install/`).
-- **Links people send are built from hq's configured address** (`HQ_URL`), never from the sender's browser
-  (`hq/src/auth/hqLinks.ts`).
-- **Fleet admin** is a role apart from the organisation's (`User.fleetAdmin`, `hq/schema.prisma`;
-  [ADR-0110](../adr/adr-0110-fleet-admin-is-a-role-on-hq-accounts.md)): it lets an account sign in to the Fleet
-  Console, and in hq it shows a site's figures, versions and logs. The first account, made at install, holds it
-  (`hq/src/auth/inviteAccept.ts`). After that only a fleet admin, in the Fleet Console, or a machine admin of hq's
-  machine (`agenthix hq fleet-admin <user>`) grants or removes it — never an organisation admin — and every change is
-  announced to every fleet admin and organisation admin (`hq/src/fleet/fleetAdminRole.ts`).
-- **Organisation roles** are `ADMIN` and `MEMBER` (`UserSettings.role`, `hq/schema.prisma`). Whether someone
-  may work is decided per project: a project's `VIEWER` sees its tasks and its `PLANNER` changes them, and neither has its work
-  (`hq/src/projects/membership.ts`, `taskAccess.ts`; ADR-0102, ADR-0231); the platform tools that change the organisation itself have role floors (`ORG_ESCAPING_TOOLS`,
-  `hq/src/server/identity/rolePolicy.ts`): creating an agent needs `ADMIN`; creating a project needs `MEMBER`, and then
-  the same check as New project, that the person is an admin of the team space it goes in
-  (`hq/src/spaces/projectCreateGate.ts`).
-- **A project's two questions** are separate from the organisation's roles: who sees and changes its **tasks**, and who has its
-  **work**. Its work is only its Members' and Admins', whom someone added; nobody joins by themselves. Its tasks are also seen by its
-  Viewers and Planners, and by everyone in its space or in the organisation where its admins chose so; to anyone else the
-  project does not exist. Both checks, the two shapes of a task and what ends with a role are in
-  [project-access.md](project-access.md). A key names a project or a task only for someone who may know it exists: in every tool
-  call, a project key and a task key resolve only within the projects whose tasks the acting person sees
-  (`withProjectId`, `hq/src/server/controlplane/projectKey.ts`; `taskIdFor`, `taskKey.ts`), and with no acting person no key
-  resolves. A key that resolves for nobody answers as one that names nothing, and an id is still held to the operation's own
-  check. A project admin administers the project, not more run authority
-  ([ADR-0062](../adr/adr-0062-people-are-members-agents-are-assigned.md),
-  [ADR-0231](../adr/adr-0231-a-project-role-opens-its-tasks-or-its-work.md),
-  [ADR-0232](../adr/adr-0232-an-open-project-shows-its-tasks-and-nobody-joins-by-themselves.md); `ProjectMember`).
-- **Space roles** (`SpaceMember`, team spaces only) grant nothing in a project: a space's admins manage the space
-  and create its projects, and no check of reading a project's work, acting in it or administering it reads a space role (being a space
-  member only lets a person see the tasks of that space's projects that are open to the space). A space owns no storage
-  or credentials, and no run acts as one
-  ([ADR-0229](../adr/adr-0229-a-space-groups-projects-and-owns-nothing.md); [spaces](../concepts/projects/spaces.md)).
-- **An organisation admin reaches inside a project they cannot see only by taking it over.** They see that every project but a
-  person's own exists, as facts that carry nothing of its work (`hq/src/projects/orgAdminFacts.ts`); taking one over
-  makes them its admin, is recorded as a project change and is told to everyone in it (`hq/src/projects/takeOver.ts`). It is
-  also their way into the work of a project they do see: nobody raises their own role (`hq/src/projects/ownRole.ts`).
-  No agent tool or run reaches it. A person's own projects and space are never shown to them.
-- **Leaving** deactivates and deletes nothing: sign-in is refused, every session, pairing token and
-  connection ends, and the person leaves every project and team space; it is never refused because of the projects
-  they run, since the admin removing them takes over each one they were last admin of; erasing their own data is a separate act
-  ([ADR-0100](../adr/adr-0100-leaving-deactivates-erasing-is-separate.md);
-  [invite-auth.md](../concepts/auth/invite-auth.md)).
-- **Conversation privacy**: a conversation held in hq is read by the rule of its home, decided in hq before anything is
-  read: a personal or project conversation only by the person who opened it, admins included; a task's thread by
-  anyone who has the work of its project. Its messages are encrypted at rest with hq's data key
-  ([the conversation layer](conversation-layer.md#the-record)).
-- **Chat privacy**: a chat's content is readable only by the person who started it, admins included.
-  Within a boundary, members can see that a chat is running, with which agent, by whom and since when, but
-  not what it says ([ADR-0041](../adr/adr-0041-chat-session-privacy.md),
-  [ADR-0077](../adr/adr-0077-within-a-boundary-a-running-chat-is-visible-its-content-is-not.md);
-  `hq/src/sessions/sessionEntitlement.ts`). This is enforced only in hq, since only hq knows people.
+Sign-in, invitations, the ways back in, roles, project and space access, leaving and privacy are in [people-in-hq.md](people-in-hq.md).
 
 ---
 
@@ -176,108 +102,7 @@ relay before it keeps a site's line.
 
 ## The run capability
 
-**What a run may do is decided by hq and carried in the capability.** hq signs one for every dispatch
-(`resolveCapabilityClaims`, `hq/src/server/identity/capabilityService.ts`). Its claims
-(`CapabilityClaims`, `core/src/protocol/capability.ts`):
-
-- **who and where**: the agent, the session, the task if any, the project if the run is in one, the
-  workspace if any, the site;
-- **`startedBy`**: what started the run (`person`, `schedule` or `agent`; `pulse`, which hq no longer sends, is read as not a person). It is signed so hq can read
-  it inside a tool call, where it decides what the run may do: only a run a person started may set a
-  start time or a routine, or call `run_task`, and a missing or unknown value is never read as a person
-  (`parseRunStartedBy`);
-- **`onBehalfOfUserId`**: the person a person-started run in a task is for (the sender of a message into the
-  task's conversation, or whoever pressed Run); absent for a chat, whose person is its own, and for a task run
-  nobody started, whose person is the task's;
-- **`role`**: set only for a chat in the person's own storage, as a marker of that kind of run (personal git access
-  reads it). It authorises nothing: hq reads the person's current role at each call;
-- **`permissions`**: the tools allowed, the bash command patterns allowed, the tools never allowed, and
-  whether approval is bypassed (`bypassed`: the gate does not check the run's calls against its permissions,
-  and the tools never allowed are only those the workspace's guardrail leaves out, platform tools included;
-  see [tools/tool-control.md](tools/tool-control.md)). They are the agent's own, narrowed by the boundary's
-  override for that agent, the strictest level winning, and then by the workspace's `allowedTools` guardrail.
-  Permissions are what the run may attempt, not authority: what a platform tool may do is decided by the
-  person the run is for (below);
-- **`runner`**, below.
-- **`answering`**, set only for an answering run in an agent conversation, where one agent answers another's question
-  ([conversation layer](conversation-layer.md#agent-conversations)). hq derives it from the session row at every mint and
-  renewal, so it cannot lapse while the run goes on. The site enforces it from the verified claim, never from the dispatch:
-  the place's `container/` is bound read-only, the container is on a network with no way out, no person's harness home is
-  mounted, and the gate refuses every tool the claim does not name; hq refuses every operation not named on its data path too
-  (`core/src/protocol/answeringRun.ts`). It runs as its project, in a shared project only.
-
-**A run may do in hq only what both its boundary and the person it is for may do**
-([ADR-0060](../adr/adr-0060-authority-comes-from-the-boundary.md), [ADR-0101](../adr/adr-0101-a-run-is-bounded-by-the-person-it-is-for.md)): an
-intersection, never a union.
-
-- **The boundary confines it.** A run in a project reaches that project and no other, and uses the
-  project's credentials; a run in a person's own storage uses that person's. A task in a person's personal
-  project is a run in their own storage, confined to that personal project.
-- **The person bounds it.** Every run is on behalf of one person
-  ([ADR-0095](../adr/adr-0095-a-run-is-on-behalf-of-whoever-started-it.md)): whoever started it,
-  signed into the capability as `onBehalfOfUserId`; for a task run nobody started, the task's person; for a
-  chat, its own person (`personOfRun`, `hq/src/server/controlplane/runOnBehalfOf.ts`). Each control-plane
-  operation checks that person as its browser twin checks the signed-in person: still in the organisation,
-  their organisation role as it is at that call, their membership of the project the entity is in, and the
-  same role floors (`actingPerson`, `runPerson.ts`; `requireProjectEntitlement`, `requireRoleFloor`,
-  `authorize.ts`). A changed role, a person removed from the project, or a person who has left applies from
-  the run's next call. Where the browser asks that a person has the project's work — a Member or Admin of it — for an
-  act that starts or changes it (running a task, choosing its agent, a schedule or a routine), or that they plan in it for a
-  change to its tasks, the call's person needs it too, and nothing stricter.
-- **The tools that act on the whole organisation** (`ORG_ESCAPING_TOOLS`) reach beyond any project, so only
-  a chat in a person's own storage may use them, with that person's role; a run in a project is refused them
-  whatever its person may do.
-- **A run on behalf of no one** — a task run whose task is gone, a session that is neither a task's nor a
-  chat — is refused every operation but its boundary's own runtime support (its repository's credential).
-- **The agent's permissions never enter into it.** Bypassed widens nothing here.
-
-**Renewed while the run lasts.** The site renews a capability before it expires, through
-`POST /api/v1/capabilities/renew` with its machine credential (`site/src/server/hq/capabilityRenewClient.ts`).
-hq recomputes the claims from current data, so a permission change reaches a running run within one
-lifetime, and refuses if the runner or site would change.
-
-### The runner claim
-
-The runner says **who the run is for**, which decides whose harness home is mounted into its container
-([ADR-0074](../adr/adr-0074-a-container-is-keyed-on-its-boundary-and-its-runner.md)). It is one of
-`person` or `project`, derived by hq (`resolveRunner`, `hq/src/server/identity/capabilityRunner.ts`):
-a chat runs as the person who sent it, a task as its project, and anything in a person's own storage, a
-task in their personal project included, as that person. It grants nothing.
-
-It sits in the signed capability, never in the dispatch payload, because a payload is not signed. The site
-checks it against the run's storage before anything else happens (`requireRunnerForBoundary`,
-`site/src/server/identity/runnerClaim.ts`), with the same rule hq used (`runnerBoundaryMismatch` in
-`core`): a person's own storage can only run as that person, and a person may run inside a project only
-for a chat.
-
-### Who a task is done on behalf of
-
-The runner says whose container it is; it does not say whom the work is for. Every task also records the person it
-is **done on behalf of**, followed up the chain of agents that created it so it is always a person
-([ADR-0089](../adr/adr-0089-every-task-runs-on-behalf-of-a-person.md)). Approvals for a tool the run was not allowed,
-and notifications, go to that person. If they lose access to the project, their tasks in it are blocked until a
-project admin reassigns them; hq never routes the work to someone else by itself.
-
-### A person's own connection to hq
-
-A tool outside the product, such as a person's own Claude Code, reaches hq's `/mcp` endpoint with a **connection**
-that person created (`PersonConnection`, `hq/src/connections/`;
-[ADR-0090](../adr/adr-0090-a-connection-to-hq-is-a-persons-own.md)). The organisation-wide key that used to open
-that endpoint is gone, so no caller is nobody.
-
-| | |
-|---|---|
-| Token | `ahx_conn_…`, shown once when created; hq keeps only its SHA-256 hash and compares it in constant time |
-| Authority | Its person's, read fresh on every call (their current org role), never more. It reaches only the projects that person can, and only those on its own list if it has one |
-| Permissions | Four groups that only narrow the person's own: read (on by default), change tasks, start work, manage (off by default). Every control-plane tool belongs to one group (`hq/src/server/controlplane/connectionGroups.ts`); a tool with no group is refused to every connection |
-| Expiry | 7, 30, 90, 180 or 365 days, 90 by default; revoking takes effect on the next call |
-| Record | What it creates or changes is recorded as done by the person, through that connection |
-
-Control-plane code takes a `CallerContext` (`hq/src/server/controlplane/types.ts`): either `{ kind: 'run' }`,
-carrying an agent run's verified capability claims, or `{ kind: 'connection' }`, carrying the connection's grant.
-The authorisation checks (`authorize.ts`) treat a connection as its person held to the same rules as a run of
-that person's, further limited to its project list. A run started through a connection counts as started by a person,
-which is why *start work* is off until the person turns it on.
+What a run may do, the runner claim, who a task is done on behalf of and a person's own connection to hq are in [run-capability.md](run-capability.md).
 
 ---
 
@@ -339,110 +164,15 @@ the network, and nothing else in hq creates or removes one.
   makes to hq. hq checks it with `authenticateSite`.
 - **It ends** when a fleet admin disconnects the machine in the Fleet Console, or the machine disconnects itself and
   tells hq (`hq/src/sites/revokeSite.ts`). **A restore renews it** before the restored site starts, and from then on
-  the backup's credential is refused ([ADR-0119](../adr/adr-0119-a-sites-backup-carries-its-authority.md); below).
+  the backup's credential is refused ([ADR-0119](../adr/adr-0119-a-sites-backup-carries-its-authority.md); [machines-and-the-fleet.md](machines-and-the-fleet.md)).
   There is no other way to replace it: a site gets a new credential by being disconnected and connected again.
-  How a site connects and leaves is in [control-channel.md](control-channel.md#how-a-site-takes-part).
+  How a site connects and leaves is in [site-participation.md](site-participation.md).
 
 ---
 
 ## Machines and the fleet
 
-hq holds the organisation's authority and none over machines
-([ADR-0107](../adr/adr-0107-the-host-service-alone-holds-a-machines-authority.md)). Each machine's authority is its
-host service's, and the Fleet Console asks it to act; hq carries their messages and checks who may sign in.
-[host-management.md](host-management.md) describes the parts; this is what each holds and how it is checked.
-
-```mermaid
-sequenceDiagram
-    participant B as Browser on 127.0.0.1
-    participant HM as Fleet Console
-    participant HQ as hq
-    participant HS as Host service
-    B->>HM: username and password
-    HM->>HQ: signIn.check over the console link
-    HQ-->>HM: the account, and whether it is a fleet admin
-    HM-->>B: session cookie, and a CSRF token once
-    B->>HM: an action, with both
-    HM->>HM: sign with its key; seal to the host's pinned key
-    HM->>HQ: envelope
-    HQ->>HS: the same envelope, unread, over the host link
-    HS->>HS: open only against the pinned Fleet Console; parse against the closed set
-    HS-->>HQ: answer, signed and sealed to the Fleet Console
-    HQ-->>HM: the same answer
-```
-
-- **Identities, pinned at join.** The host service and the Fleet Console each hold an Ed25519 key to sign and an
-  X25519 key to be sealed to, made once and named by one fingerprint (`host/src/identity/identity.ts`,
-  `core/src/host/crypto/keys.ts`). When a machine joins, a fleet admin compares the machine's fingerprint with its
-  machine admin, and each side pins the other's.
-- **Envelopes hq cannot read or make** (`core/src/host/envelope.ts`, `crypto/envelope.ts`). Every message between the
-  Fleet Console and a host service is signed by its sender, sealed to its recipient with a fresh X25519 key through
-  HKDF-SHA-256 to an AES-256-GCM key, and carries an id, a send time and an expiry of at most 5 minutes; an id already
-  accepted is refused. hq reads only the header, to route it, and passes it only between a host service and the Fleet
-  Console it pinned (`hq/src/fleet/relay/relayHub.ts`).
-- **One-time codes never reach hq.** A join code, 12 characters of Crockford base32 (60 bits) living one hour, yields
-  a lookup, which hq is given to admit the machine, and a binding key, which hq never sees; each side proves its key
-  under the binding, so hq can neither join a machine of its own nor swap a key in (`core/src/host/join.ts`,
-  `crypto/join.ts`). Moving the Fleet Console works the same way, and a machine moves its pin only on a certificate the
-  Fleet Console it already pins signed (`host/src/link/handover.ts`).
-- **The links to hq.** A host service holds its host link with a machine credential of its own, which hq issues when
-  a fleet admin accepts the join and keeps as a hash (`RelayHost.credentialHash`, `hq/src/fleet/joins.ts`). The Fleet
-  Console holds its link with `HQ_CONSOLE_PAIRING_SECRET` on hq's machine, or with a credential it gets once for a
-  one-time code from `agenthix hq console-code` (`ConsoleCredential`, `hq/src/fleet/consoleCredential.ts`); one Fleet
-  Console at a time, so a new credential retires the one before.
-- **Signing in to the Fleet Console is hq's check.** The Fleet Console has no accounts: it asks hq whether a username
-  and password sign in (`hq/src/fleet/signInCheck.ts`, held to hq's sign-in limit, keeping nothing) and lets in only a
-  fleet admin. Its session is an HTTP-only, same-site strict cookie and a CSRF token returned once, both needed on
-  every request: cookies are not kept apart by port, so a cookie alone opens nothing. Sessions are kept as hashes and
-  end after an hour unused, twelve hours at most, or when hq says the role is gone (`console/src/auth/`). It answers
-  only on its machine's loopback (`console/src/http/guards.ts`), except for the published port of remote access on a
-  machine Agenthix Cloud runs, where a session also needs an authenticator code, works only there, and is secure-cookie
-  only (`console/src/net/`, `http/routes/remoteSignIn.ts`; [host-management.md](host-management.md#remote-access-on-a-machine-cloud-runs)).
-- **Agenthix Cloud's controller has an identity of its own.** On a machine Cloud runs, the host service enrols with
-  Cloud using a one-time code Cloud wrote, in the same join as a Fleet Console's but under a label of its own
-  (`host-join/1/cloud`) and a binding that names the role `cloud` and the machine id, so a join of one kind can never
-  be taken for the other (`core/src/host/crypto/join.ts`). A
-  machine pins one controller, never both. From then on the host service opens an envelope only against the pinned
-  Cloud identity, on Cloud's own link (the envelopes of a Fleet Console and of Cloud are never accepted on each
-  other's path, and a Cloud envelope that arrives through hq is dropped), and records every request as Cloud's
-  whatever it claims (`host/src/cloud/`).
-- **What a controller may ask is closed.** A host service takes a controller's request through core's
-  `parseHostRequest` alone (`host/src/link/envelopes.ts`); the operations that stay on the machine — setting the
-  backup location among them — are reached only through its owner socket, by `docker exec`.
-- **hq proves itself to Cloud with a signed request, not a shared secret**
-  ([ADR-0134](../adr/adr-0134-an-hq-connects-to-cloud-by-device-approval-and-signed-tokens.md);
-  [cloud-connection.md](cloud-connection.md)). hq makes an Ed25519 key at the first *Connect* of a connection, keeps it
-  encrypted under `SECRETS_MASTER_KEY` and signs a short-lived client assertion (EdDSA, 60 seconds) for every request to
-  Cloud's token and revoke endpoints, polling included; its client id is the key's RFC 7638 thumbprint. Cloud gives
-  hq access tokens of at most an hour, which hq keeps in memory. hq accepts an approval page only on Cloud's configured
-  address.
-- **Signing in to hq with an Agenthix account** is OpenID Connect's authorization code flow with PKCE (`S256`), asking
-  for the scope `openid` alone. hq keeps no cookies, so `state` cannot tie a return to the browser that left: each
-  sign-in also has a **browser binding**, a secret handed to the tab that started it and kept in that tab's session
-  storage, which the return must present. hq keeps only its hash, compares it in constant time, takes a flow once, and
-  lets it lapse after 10 minutes (`hq/src/cloud/signInFlows.ts`). hq checks the ID token's issuer (Cloud's origin),
-  audience, `azp`, nonce and times, and refuses `alg: none`; it does not check a signature, relying on TLS and its own
-  signed request to the token endpoint, as OpenID Connect allows. Linking needs the person's password again, held to
-  the limit changing a password has, because otherwise a session left open could link someone else's account and stay
-  in after a password change. A sign-in with a linked account makes hq's own session, as a password does; an account
-  not linked is refused, nothing here makes an account, and a password always works. The link holds the issuer and the
-  subject, unique together, so a different Cloud address can never sign someone in through another issuer's subject.
-- **Backups and their keys** ([ADR-0112](../adr/adr-0112-every-backup-is-sealed-its-key-held-by-a-machine.md);
-  `host/src/backups/keys.ts`, `seal.ts`). A nightly backup is sealed to the machine's own key, 32 random bytes in the
-  state folder. A copy in the backup location and an export are sealed to a key of 120 random bits shown once to a
-  person, of which the machine keeps only the public half.
-- **A site's backup carries its authority** ([ADR-0119](../adr/adr-0119-a-sites-backup-carries-its-authority.md)).
-  The backup holds, sealed, the site's machine credential, so whoever holds a backup and its key holds no more than
-  the backup already gives. A restored site renews its credential before it starts
-  (`POST /api/v1/sites/restore-renew`, `hq/src/fleet/siteRestore.ts`): hq needs the backup's credential **and** the
-  machine credential of a machine a fleet admin confirmed for restoring that site within 24 hours, and accepts only
-  while neither the site nor the machine it ran on is connected. From then on the backup's credential is refused.
-- **A moved hq proves itself without the credentials crossing the network**
-  ([ADR-0113](../adr/adr-0113-a-moved-hqs-sites-follow-it-by-challenge-response.md)): at a new address hq proves it
-  holds a site's or host service's credential hash, and the site or host service proves it knows the credential
-  (`core/src/host/moveCheck.ts`, `hq/src/fleet/moveCheck.ts`).
-- **Every grant of the fleet admin role, export and erase is announced** to every fleet admin and organisation admin
-  (`hq/src/fleet/announce.ts`), and what fleet admins did is recorded in hq (`FleetActivity`, `hq/src/fleet/activity.ts`).
+What the host service, the Fleet Console and Agenthix Cloud's controller hold, and how each is checked, is in [machines-and-the-fleet.md](machines-and-the-fleet.md).
 
 ---
 
@@ -465,7 +195,7 @@ sequenceDiagram
 - **A conversation's own turns use a key and no login.** hq calls the provider itself with the organisation's key for the
   model the resolver chose. A Claude login is never used for a turn. The key is read for the turn and not stored with the
   conversation, which records only which provider it talked through.
-- **Carried in the dispatch** to the site as a provider descriptor ([control-channel.md](control-channel.md#dispatch-how-work-reaches-a-site)),
+- **Carried in the dispatch** to the site as a provider descriptor ([dispatch.md](dispatch.md)),
   which keeps it in memory for the run and stores none of it.
 - **Never in the container**, except a subscription's login: see [the model relay](sites/model-relay.md).
 - **A refreshed login comes back.** Claude Code refreshes a subscription's login in the harness home, and

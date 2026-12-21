@@ -67,7 +67,7 @@ own machine and hq holds no copy.
 ## Health
 
 - **A site's health** is the `site.health` event it sends when its channel opens and every minute
-  ([control-channel.md](control-channel.md#dispatch-how-work-reaches-a-site)): runs now against the most at once,
+  ([dispatch.md](dispatch.md)): runs now against the most at once,
   disk free, whether Docker answers, the agent image. hq keeps the latest on `ExecutionSite.health`.
 - **hq's own health** (`hq/src/diagnostics/hqHealth.ts`): when it started, version and commit, whether its
   database answers, when its scheduler last ran, and how many sites it knows.

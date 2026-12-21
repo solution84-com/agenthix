@@ -223,7 +223,7 @@ Configuration, not enrolment, as hq's site is ([ADR-0070](../adr/adr-0070-hq-and
 - **The Fleet Console** shows it on HQ's page, from `relay.facts` on the console link (`hq/src/fleet/relayFacts.ts`): its files address, whether it is answering, the sites holding a line, open streams and
   traffic. A relay not answering is on the Dashboard's *Needs you*.
 
-How it is installed and routed is [deployment.md](deployment.md#hqs-address); its port is in [ports.md](ports.md).
+How it is installed and routed is [hq-address-and-front-door.md](hq-address-and-front-door.md#hqs-address); its port is in [ports.md](ports.md).
 
 ## What still crosses hq
 

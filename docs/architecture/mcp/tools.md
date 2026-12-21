@@ -332,7 +332,7 @@ result: its text, and beside it `structuredContent: { error: { code } }`, the co
 `not_found`, `invalid`, `conflict` or `unavailable`), so a client can tell a refusal from a failure. `agenthix-cli`
 (`cli/`) is a client of this endpoint: it reads `tools/list`, offers each tool as a command, and sets its exit code
 from that code. See
-[identity-and-trust.md](../identity-and-trust.md#a-persons-own-connection-to-hq).
+[run-capability.md](../run-capability.md#a-persons-own-connection-to-hq).
 
 ### The organisation's task types, through a connection only
 

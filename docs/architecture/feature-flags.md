@@ -8,7 +8,7 @@ switch whether the feature is on; in a development build a developer's `DEV_FEAT
 [ADR-0236](../adr/adr-0236-a-flag-is-in-development-or-in-preview-and-going-live-removes-it.md); it replaces the four
 stages of [ADR-0172](../adr/adr-0172-a-flag-has-a-stage.md).
 
-A **demo** is not a flag. It is a setting of the install, `DEMO_MODE`, written by `agenthix install --demo` and read once at start; a flag is for a feature held back for preview and is switched by an organisation's admin, while being a demo is a property of the machine ([ADR-0186](../adr/adr-0186-a-demo-is-a-setting-of-the-install.md), [deployment](deployment.md#a-demo-installation)).
+A **demo** is not a flag. It is a setting of the install, `DEMO_MODE`, written by `agenthix install --demo` and read once at start; a flag is for a feature held back for preview and is switched by an organisation's admin, while being a demo is a property of the machine ([ADR-0186](../adr/adr-0186-a-demo-is-a-setting-of-the-install.md), [installing](installing.md#a-demo-installation)).
 
 The list is `FEATURE_FLAGS` in `core/src/shared/featureFlags.ts`. Each entry names the flag, its stage, what it holds
 back (`feature`) and when it goes (`removeWhen`).

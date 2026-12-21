@@ -7,7 +7,7 @@ and, as one more [provider](../concepts/providers/providers.md), models and voic
 dials hq ([ADR-0042](../adr/adr-0042-hq-is-the-orgs-own.md), [ADR-0134](../adr/adr-0134-an-hq-connects-to-cloud-by-device-approval-and-signed-tokens.md) ·
 [ADR-0135](../adr/adr-0135-cloud-connects-an-hq-it-runs-without-a-code.md)).
 A machine that Cloud runs has a separate, older relationship with Cloud, its controller
-([host-management.md](host-management.md#agenthix-clouds-controller)); the two do not depend on each other.
+([cloud-controller.md](cloud-controller.md)); the two do not depend on each other.
 
 ```mermaid
 sequenceDiagram
@@ -139,7 +139,7 @@ https (plain http only to the machine itself), and hq refuses an approval page t
 
 ## The email before planned downtime
 
-hq keeps no email service. When a scheduled change is booked or moved ([host-management.md](host-management.md#maintenance-changes-now-or-at-a-set-time)),
+hq keeps no email service. When a scheduled change is booked or moved ([maintenance-backups-and-moves.md](maintenance-backups-and-moves.md#maintenance-changes-now-or-at-a-set-time)),
 hq posts a notice to Cloud with an access token it signed for (`downtimeEmail.ts`); Cloud emails the named accounts the
 day before, and answers that it took it. The notice names the linked accounts of the active members the change affects,
 the kind of change (one of the host service's scheduled-change kinds; a change of any other kind sends nothing), its time,

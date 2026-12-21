@@ -117,7 +117,7 @@ in.
 separate things connect to it. A **machine Cloud runs** has Cloud as its controller instead of a Fleet Console: Cloud
 sets its backup location, front door certificate and maintenance window, can pause HQ and its site so the machine can be
 resized, makes the sign-in links a new HQ there needs, and, while it has remote access on, lets a fleet admin open the
-Fleet Console from chosen addresses with an authenticator code ([host-management.md](../../architecture/host-management.md#agenthix-clouds-controller)).
+Fleet Console from chosen addresses with an authenticator code ([cloud-controller.md](../../architecture/cloud-controller.md)).
 Such a machine's sites show as Cloud's in HQ, and their figures are shown to no one. Separately, an organisation's **HQ**
 can connect to Cloud, from the Fleet Console's own machine, so that people can sign in to HQ with an Agenthix account
 they have linked, and Cloud can email them before planned downtime ([cloud-connection.md](../../architecture/cloud-connection.md)).
@@ -128,7 +128,7 @@ Nothing Cloud does replaces a password or makes an account.
 | You want | Read |
 |---|---|
 | How each part works and is checked | [host-management.md](../../architecture/host-management.md) |
-| Every credential the fleet uses | [identity-and-trust.md](../../architecture/identity-and-trust.md#machines-and-the-fleet) |
-| How sites connect to HQ | [control-channel.md](../../architecture/control-channel.md#how-a-site-takes-part) |
+| Every credential the fleet uses | [machines-and-the-fleet.md](../../architecture/machines-and-the-fleet.md) |
+| How sites connect to HQ | [site-participation.md](../../architecture/site-participation.md) |
 | Installing, the network, a front door | [deployment.md](../../architecture/deployment.md) |
 | Doing it, step by step | the user guide's *Running Agenthix* pages, `docs/guide/running-agenthix/` |
