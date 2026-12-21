@@ -18,7 +18,8 @@ export function fromVitest(report) {
   }
 }
 
-function* playwrightTests(suite) {
+/** Each test of a Playwright report's suite, with its spec, however deeply its suites nest. */
+export function* playwrightTests(suite) {
   for (const spec of suite.specs ?? []) for (const test of spec.tests ?? []) yield { spec, test }
   for (const child of suite.suites ?? []) yield* playwrightTests(child)
 }
