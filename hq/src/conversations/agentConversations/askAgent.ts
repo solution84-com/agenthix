@@ -42,6 +42,8 @@ const logger = new Logger('AgentConversations')
 export { AGENT_EXCHANGE_CAP }
 export const QUESTION_MAX_CHARS = 8000
 
+const ANOTHER_PERSONS = "This task's agent conversation is another person's, so this run asks no one. Carry on without asking."
+
 export type AskAgentArgs = { agent: string; project?: string; question: string; runId?: string }
 
 /** The run's own shared project, or null for a personal one: a person's own project asks no one. */
@@ -135,15 +137,10 @@ export async function askAgentOp(ctx: CallerContext, args: AskAgentArgs) {
   }
   if (asked.id === askingAgent.id) throw new ControlPlaneError('invalid', 'An agent does not ask itself')
 
-  const task = await prisma.task.findUniqueOrThrow({ where: { id: claims.taskId }, select: { number: true, project: { select: { key: true } } } })
-  const taskKey = `${task.project.key}-${task.number}`
-  const agentConversation = await agentConversationOf(claims.taskId, claims.projectId, personId, askingAgent, taskKey)
   // One person's agent conversation: a run of the task for someone else asks nobody in it (decision recorded for the lead).
-  if (agentConversation.personId !== personId) {
-    throw new ControlPlaneError('forbidden', "This task's agent conversation is another person's, so this run asks no one. Carry on without asking.")
-  }
-  const { conversationId } = agentConversation
-  // A site older than 1.4 would run the worker read-write with the network: refused before anything is sent or spent.
+  const existing = await prisma.agentConversation.findUnique({ where: { askingTaskId: claims.taskId }, select: { personId: true } })
+  if (existing && existing.personId !== personId) throw new ControlPlaneError('forbidden', ANOTHER_PERSONS)
+  // A site older than 1.4 would run the worker read-write with the network: refused before anything is made, sent or spent.
   const tooOld = await answeringSiteRefusal(project.id)
   if (tooOld) {
     throw new ControlPlaneError('unavailable', tooOld)
@@ -152,10 +149,17 @@ export async function askAgentOp(ctx: CallerContext, args: AskAgentArgs) {
   if (!(await answeringModelServes(project.id, asked.id))) {
     throw new ControlPlaneError('unavailable', noModelRefusal(asked.name, project.name))
   }
-
   if (!(await takeExchange(claims.taskId))) {
     throw new ControlPlaneError('conflict', `This task's agent conversation has reached its limit of ${AGENT_EXCHANGE_CAP} exchanges, so nobody was asked. Carry on without asking.`)
   }
+
+  // Made only now, once nothing refuses the ask, so a refused ask leaves no empty conversation behind.
+  const task = await prisma.task.findUniqueOrThrow({ where: { id: claims.taskId }, select: { number: true, project: { select: { key: true } } } })
+  const taskKey = `${task.project.key}-${task.number}`
+  const agentConversation = await agentConversationOf(claims.taskId, claims.projectId, personId, askingAgent, taskKey)
+  // Another person's run may have made it in between.
+  if (agentConversation.personId !== personId) throw new ControlPlaneError('forbidden', ANOTHER_PERSONS)
+  const { conversationId } = agentConversation
 
   const { message } = await appendMessage({
     conversationId, role: 'AGENT', kind: 'TEXT', agentId: askingAgent.id, body: { text: question }, alsoFrom: [askingPlace], onlyFrom: true,

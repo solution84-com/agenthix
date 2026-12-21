@@ -166,6 +166,26 @@ describe('an ask that cannot be answered says why', () => {
     expect(await prisma.taskComment.count()).toBe(0)
   })
 
+  it('leaves no agent conversation behind when the first ask is refused: an old site, no model, or the cap met', async () => {
+    const ask = () => askAgentOp(runCtx(), { agent: 'architect', question: 'q', runId: 'run-1' }).catch(e => e)
+    const before = await prisma.conversation.count()
+
+    await prisma.executionSite.updateMany({ data: { protocolVersion: '1.3' } })
+    expect(await ask()).toMatchObject({ code: 'unavailable' })
+    expect(await prisma.conversation.count()).toBe(before)
+    await prisma.executionSite.updateMany({ data: { protocolVersion: '1.4' } })
+
+    await prisma.agentAskCounter.create({ data: { taskId: 't1', cap: AGENT_EXCHANGE_CAP, exchanges: AGENT_EXCHANGE_CAP } })
+    expect(await ask()).toMatchObject({ code: 'conflict' })
+    expect(await prisma.conversation.count()).toBe(before)
+
+    await prisma.org.updateMany({ data: { defaultConversationProviderId: null, defaultConversationModel: null } })
+    await prisma.aiProvider.deleteMany()
+    expect(await ask()).toMatchObject({ code: 'unavailable' })
+    expect(await prisma.conversation.count()).toBe(before)
+    expect(await prisma.agentConversation.count()).toBe(0)
+  })
+
   it('keeps a fixed reason when the answering run fails, and the card gives it to the run’s person alone', async () => {
     await askAgentOp(runCtx(), { agent: 'architect', question: 'q', runId: 'run-1' })
     const ask = await prisma.agentAsk.findFirstOrThrow()
