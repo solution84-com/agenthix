@@ -19,7 +19,6 @@ vi.mock('wasp/server', async () => {
   return { ...actual, prisma, Prisma: (await import('@prisma/client')).Prisma }
 })
 vi.mock('../../../server/dashboard/debouncedPush', () => import('../../../test/fakes/debouncedPush'))
-vi.mock('../../../server/dashboard/activity', () => import('../../../test/fakes/activity'))
 
 import { exportLibraryItem, getLibrary } from '../packageActions'
 import { agentPackage, seedSkill, seedTemplate, teamPackage } from '../../../assets/templates/__tests__/templateFixtures'

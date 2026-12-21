@@ -33,7 +33,6 @@ vi.mock('wasp/server', () => ({
   },
 }))
 vi.mock('../../server/dashboard/debouncedPush', () => import('../../test/fakes/debouncedPush'))
-vi.mock('../../server/dashboard/activity', () => import('../../test/fakes/activity'))
 vi.mock('../../agents/TaskRunner', () => import('../../test/fakes/TaskRunner'))
 vi.mock('../../server/socket', () => ({ emitTaskUpdated: vi.fn(), emitTasksToHq: vi.fn() }))
 // Deleting a task deletes the site-held half of its session first (SITE-FIRST, SC-346): site resolution runs for

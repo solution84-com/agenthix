@@ -12,7 +12,6 @@ vi.mock('wasp/server', async () => {
   return { prisma, HttpError, Prisma: (await import('@prisma/client')).Prisma }
 })
 vi.mock('../../dashboard/debouncedPush', () => import('../../../test/fakes/debouncedPush'))
-vi.mock('../../dashboard/activity', () => import('../../../test/fakes/activity'))
 vi.mock('../../socket', () => ({ emitTaskUpdated: vi.fn() }))
 vi.mock('../../../agents/TaskRunner', () => import('../../../test/fakes/TaskRunner'))
 vi.mock('../../../sessions/siteRuntimeStore', () => import('../../../test/fakes/siteRuntimeStore'))

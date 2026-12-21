@@ -12,7 +12,6 @@ vi.mock('wasp/server', async () => {
   const { HttpError } = await vi.importActual<typeof import('wasp/server')>('wasp/server')
   return { prisma, HttpError }
 })
-vi.mock('../../../server/dashboard/activity', () => import('../../../test/fakes/activity'))
 vi.mock('../../../server/dashboard/debouncedPush', () => import('../../../test/fakes/debouncedPush'))
 // The real task runner registers itself on this handler as it loads, which would
 // load it in the middle of loading the handler; it is not what these tests are about.

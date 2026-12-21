@@ -31,7 +31,6 @@
  */
 import { HttpError, prisma } from 'wasp/server'
 import { Logger } from '../../server/utils/logger'
-import type { SessionProjectFields } from '../../sessions/sessionProject'
 import type { SessionContentFields } from '../../sessions/sessionEntitlement'
 
 const logger = new Logger('SiteEvents')
@@ -49,8 +48,7 @@ type Entry = {
   resolved: string | null | undefined
   warnedSites: Set<string>
   // The fields that say which project the session works in and who reads it, taken from the
-  // same row the owner lookup already reads, so the activity feed and `runs:changed` need no
-  // second query of the session.
+  // same row the owner lookup already reads, so `runs:changed` needs no second query of the session.
   session: SessionContentFields | undefined
 }
 const cache = new Map<string, Entry>()
@@ -151,11 +149,6 @@ function ownerOf(sessionId: string, replacing?: Entry): Entry {
   cache.set(sessionId, entry)
   evictOneIfOverCap()
   return entry
-}
-
-/** The project-naming fields of a session whose owner lookup has resolved, or undefined when not cached. */
-export function cachedSessionProjectFields(sessionId: string): SessionProjectFields | undefined {
-  return cachedSessionContentFields(sessionId)
 }
 
 /** The fields that say who reads a session whose owner lookup has resolved, or undefined when not cached. */

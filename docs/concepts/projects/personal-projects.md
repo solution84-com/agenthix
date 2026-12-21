@@ -47,7 +47,6 @@ the space and the project's own for any other personal project. A personal proje
 | **Leaving and erasing** | Leaving keeps them all, for Reactivate. Erasing deletes them all, storage included, and the erase dialog says how many there are besides the space ([ADR-0100](../../adr/adr-0100-leaving-deactivates-erasing-is-separate.md)) |
 | **Keys, lists and overrides** | They take no provider key, no model list, no billing profile and no agent overrides of their own; the person's apply, and the organisation's providers pay |
 | **Boards and conversations** | A saved board shows only its own project's tasks, so one person's task in a personal project is never shown on a board others see. A conversation is never moved into or out of one ([ADR-0096](../../adr/adr-0096-a-conversation-belongs-to-a-place.md)) |
-| **Activity** | Making one writes nothing to the organisation's activity feed |
 
 ## Where the code tells them apart
 

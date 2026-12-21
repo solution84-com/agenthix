@@ -10,7 +10,6 @@
 import { HttpError, prisma } from 'wasp/server'
 import { offeredIn } from './orgTaskTypes'
 import type { TaskState } from '@prisma/client'
-import { recordActivity } from '../server/dashboard/activity'
 import { triggerSnapshotPush } from '../server/dashboard/debouncedPush'
 import { notifyBoardsOfTasks } from './boardNotify'
 import { withdrawPendingRun } from './taskRunMoves'
@@ -74,10 +73,7 @@ export async function moveTask(taskId: string, move: TaskMove, actor: TaskActor 
   }
   // Done work is decided, and Backlog is not committed to: each leaves its agent's line.
   if (updated.state === 'BACKLOG' && before.state !== 'BACKLOG') await withdrawPendingRun(taskId)
-  if (updated.state === 'DONE' && before.state !== 'DONE') {
-    await withdrawPendingRun(taskId)
-    await recordTaskClosed(updated)
-  }
+  if (updated.state === 'DONE' && before.state !== 'DONE') await withdrawPendingRun(taskId)
   await notifyBoardsOfTasks([taskId])
   triggerSnapshotPush()
   return prisma.task.findUniqueOrThrow({ where: { id: taskId }, include: TASK_KIND_INCLUDE })
@@ -86,9 +82,4 @@ export async function moveTask(taskId: string, move: TaskMove, actor: TaskActor 
 /** Setting a task's state directly: it lands on its type's default column for that state. */
 export function setTaskState(taskId: string, state: TaskState, actor: TaskActor = null) {
   return moveTask(taskId, { state }, actor)
-}
-
-async function recordTaskClosed(task: { id: string; projectId: string; number: number }): Promise<void> {
-  const project = await prisma.project.findUnique({ where: { id: task.projectId }, select: { key: true } })
-  recordActivity('task_closed', `${project?.key ?? 'Task'}-${task.number} closed`, task.id, task.projectId)
 }

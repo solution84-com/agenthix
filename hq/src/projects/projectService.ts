@@ -18,7 +18,6 @@ import { RESERVED_PROJECT_KEYS, reservedKeyRefusal, reservedSlugRefusal } from '
 import { triggerSnapshotPush } from '../server/dashboard/debouncedPush'
 import { taskSessionsWhere } from '../sessions/taskSessionDeletion'
 import { leaveRoomsNoLongerAllowed } from '../server/roomAccess'
-import { recordActivity } from '../server/dashboard/activity'
 import { builtInTaskTypesCreate } from './taskTypes'
 import { startingRoster } from './personalProject'
 import { Logger } from '../server/utils/logger'
@@ -231,12 +230,6 @@ export async function createProject(params: {
     throw err
   }
 
-  const fullCreate = await prisma.project.findUniqueOrThrow({
-    where: { id: project.id },
-    include: { tasks: { select: { state: true } }, agents: { select: { agentId: true } } },
-  })
-  // Not for a personal project: the activity feed is the organisation's, and a personal project is nobody else's to see.
-  if (!personalOwnerId) recordActivity('project_created', `Project ${fullCreate.name} created`, fullCreate.id, fullCreate.id)
   triggerSnapshotPush()
 
   return project

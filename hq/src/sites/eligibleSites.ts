@@ -7,7 +7,7 @@
  * This replaces "the oldest-registered credentialed site", an interim answer
  * that warned about itself. Placement is real now: every storage boundary has
  * a site, so a read that belongs to one owner routes there, and only the reads
- * that belong to NO single owner — dashboard statistics, the activity feed,
+ * that belong to NO single owner — dashboard statistics,
  * the storage listing, what is running now — come here.
  *
  * One exclusion is made here and one deliberately is not, because they are

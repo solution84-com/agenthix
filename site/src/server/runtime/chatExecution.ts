@@ -5,8 +5,9 @@
  * the dispatch payload — `sessionContext` arrives pre-resolved
  * on `context.chat` (dispatchService.ts's `buildContext`) instead of being
  * read here from hq's User/auth tables, and `recordActivity`/
- * `triggerSnapshotPush` are dropped (hq does both off the `run.status` frame,
- * siteEventHandler.ts). The deferred-manifest post-run continuation is
+ * `triggerSnapshotPush` are dropped (hq records no activity, and pushes the
+ * dashboard snapshot off a COMPLETED `run.status` frame, siteEventHandler.ts).
+ * The deferred-manifest post-run continuation is
  * shared with taskExecution.ts — see deferredManifestReport.ts.
  */
 import { prisma } from '#db'

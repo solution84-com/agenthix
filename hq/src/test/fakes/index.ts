@@ -8,7 +8,6 @@
  * One fake per module, in this folder, named after the module:
  *
  *   debouncedPush     server/dashboard/debouncedPush      the dashboard notifier
- *   activity          server/dashboard/activity           the dashboard's activity feed
  *   TaskRunner        agents/TaskRunner                   starting task runs
  *   dispatchService   agents/dispatchService              dispatching runs to a site, resolving a site
  *   siteRuntimeStore  sessions/siteRuntimeStore           sessions, runs and transcripts held on the site

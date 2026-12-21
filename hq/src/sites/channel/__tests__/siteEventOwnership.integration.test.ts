@@ -13,14 +13,13 @@ vi.mock('wasp/server', async () => {
   const { HttpError } = await vi.importActual<typeof import('wasp/server')>('wasp/server')
   return { prisma, HttpError }
 })
-vi.mock('../../../server/dashboard/activity', () => import('../../../test/fakes/activity'))
 vi.mock('../../../server/dashboard/debouncedPush', () => import('../../../test/fakes/debouncedPush'))
 // The real task runner registers itself on this handler as it loads, which would
 // load it in the middle of loading the handler; it is not what these tests are about.
 vi.mock('../../../agents/TaskRunner', () => import('../../../test/fakes/TaskRunner'))
 
+import * as dashboardPush from '../../../test/fakes/debouncedPush'
 import { handleSiteEvent, onRunStatus, __resetForTests } from '../siteEventHandler'
-import * as activityFeed from '../../../test/fakes/activity'
 import {
   personalSession, projectSession, sessionRow, statusEvent, streamEvent, installFakeIo, removeFakeIo, warnings, type FakeIo,
 } from './siteEventFixtures'
@@ -81,7 +80,7 @@ describe('session updates are accepted only from the site that owns the session'
 
     expect(await sessionRow('sess-1')).toMatchObject({ title: 'New Conversation', totalInputTokens: 0 })
     expect(io.emit).not.toHaveBeenCalled()
-    expect(activityFeed.recordActivity).not.toHaveBeenCalled()
+    expect(dashboardPush.triggerSnapshotPush).not.toHaveBeenCalled()
     expect(listener).toHaveBeenCalledWith(event, 'site-intruder')
   })
 

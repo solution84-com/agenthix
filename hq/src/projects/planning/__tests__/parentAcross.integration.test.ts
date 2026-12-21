@@ -12,7 +12,6 @@ vi.mock('wasp/server', async () => {
   return { ...actual, prisma }
 })
 vi.mock('../../../server/dashboard/debouncedPush', () => ({ triggerSnapshotPush: vi.fn() }))
-vi.mock('../../../server/dashboard/activity', () => import('../../../test/fakes/activity'))
 vi.mock('../../../sessions/siteRuntimeStore', () => import('../../../test/fakes/siteRuntimeStore'))
 
 import type { CallerContext } from '../../../server/controlplane/types'

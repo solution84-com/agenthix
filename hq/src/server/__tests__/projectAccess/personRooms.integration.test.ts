@@ -14,7 +14,6 @@ vi.mock('wasp/server', async () => {
 })
 vi.mock('../../../agents/TaskRunner', () => import('../../../test/fakes/TaskRunner'))
 vi.mock('../../dashboard/debouncedPush', () => import('../../../test/fakes/debouncedPush'))
-vi.mock('../../dashboard/activity', () => import('../../../test/fakes/activity'))
 vi.mock('../../../agents/dispatchService', () => import('../../../test/fakes/dispatchService'))
 vi.mock('../../../sessions/siteRuntimeStore', () => import('../../../test/fakes/siteRuntimeStore'))
 vi.mock('../../../storage/workspaceStore', async () => {

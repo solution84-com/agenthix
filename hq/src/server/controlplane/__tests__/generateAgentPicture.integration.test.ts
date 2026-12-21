@@ -15,7 +15,6 @@ vi.mock('wasp/server', async () => {
   return { prisma, HttpError, Prisma: (await import('@prisma/client')).Prisma }
 })
 vi.mock('../../dashboard/debouncedPush', () => import('../../../test/fakes/debouncedPush'))
-vi.mock('../../dashboard/activity', () => import('../../../test/fakes/activity'))
 
 import { callOperation } from '../operations'
 import { generateAgentPictureOp } from '../agentOps'

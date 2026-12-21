@@ -16,7 +16,6 @@ vi.mock('wasp/server', async () => {
   return { prisma, HttpError, Prisma: (await import('@prisma/client')).Prisma }
 })
 vi.mock('../../server/dashboard/debouncedPush', () => import('../../test/fakes/debouncedPush'))
-vi.mock('../../server/dashboard/activity', () => import('../../test/fakes/activity'))
 vi.mock('../../server/socket', () => ({ emitTaskUpdated: vi.fn() }))
 
 import { deleteProject } from '../../projects/projectService'

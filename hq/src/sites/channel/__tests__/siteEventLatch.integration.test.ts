@@ -16,7 +16,6 @@ vi.mock('wasp/server', async () => {
   const { HttpError } = await vi.importActual<typeof import('wasp/server')>('wasp/server')
   return { prisma, HttpError }
 })
-vi.mock('../../../server/dashboard/activity', () => import('../../../test/fakes/activity'))
 vi.mock('../../../server/dashboard/debouncedPush', () => import('../../../test/fakes/debouncedPush'))
 // The real task runner registers itself on this handler as it loads, which would
 // load it in the middle of loading the handler; it is not what these tests are about.
@@ -26,7 +25,6 @@ import {
   handleSiteEvent, onRunStatus, __resetForTests, TERMINAL_LATCH_MAX_AGE_MS, TERMINAL_LATCH_HARD_CAP,
 } from '../siteEventHandler'
 import * as dashboardPush from '../../../test/fakes/debouncedPush'
-import * as activityFeed from '../../../test/fakes/activity'
 import { personalSession, sessionRow, statusEvent, installFakeIo, removeFakeIo, type FakeIo } from './siteEventFixtures'
 
 let io: FakeIo
@@ -63,7 +61,6 @@ describe('run.status terminal-frame latch @SC-343', () => {
 
     // Side effects: exactly once, from the FIRST frame.
     expect(await tokens()).toBe(1)
-    expect(activityFeed.recordActivity).toHaveBeenCalledTimes(1)
     expect(dashboardPush.triggerSnapshotPush).toHaveBeenCalledTimes(1)
     expect(statusEmits()).toHaveLength(1)
 

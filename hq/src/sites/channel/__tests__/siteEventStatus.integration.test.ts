@@ -13,7 +13,6 @@ vi.mock('wasp/server', async () => {
   const { HttpError } = await vi.importActual<typeof import('wasp/server')>('wasp/server')
   return { prisma, HttpError }
 })
-vi.mock('../../../server/dashboard/activity', () => import('../../../test/fakes/activity'))
 vi.mock('../../../server/dashboard/debouncedPush', () => import('../../../test/fakes/debouncedPush'))
 // The real task runner registers itself on this handler as it loads, which would
 // load it in the middle of loading the handler; it is not what these tests are about.
@@ -21,8 +20,7 @@ vi.mock('../../../agents/TaskRunner', () => import('../../../test/fakes/TaskRunn
 
 import { handleSiteEvent, onRunStatus, __resetForTests } from '../siteEventHandler'
 import * as dashboardPush from '../../../test/fakes/debouncedPush'
-import * as activityFeed from '../../../test/fakes/activity'
-import { personalSession, projectSession, taskSession, sessionRow, statusEvent, installFakeIo, removeFakeIo, type FakeIo } from './siteEventFixtures'
+import { personalSession, projectSession, sessionRow, statusEvent, installFakeIo, removeFakeIo, type FakeIo } from './siteEventFixtures'
 
 let io: FakeIo
 
@@ -39,10 +37,8 @@ afterEach(() => {
   __resetForTests()
 })
 
-const recorded = () => activityFeed.recordActivity.mock.calls
-
 describe('site event intake — run.status @SC-343', () => {
-  it('COMPLETED patches the session copy, records activity, pushes a snapshot, emits status, and notifies listeners', async () => {
+  it('COMPLETED patches the session copy, pushes a snapshot, emits status, and notifies listeners', async () => {
     const listener = vi.fn().mockResolvedValue(undefined)
     onRunStatus('completed-test', listener)
 
@@ -50,36 +46,17 @@ describe('site event intake — run.status @SC-343', () => {
     await handleSiteEvent('site-1', 'run.status', event)
 
     expect(await sessionRow('sess-1')).toMatchObject({ title: 'New title', totalInputTokens: 42 })
-    // A person's own chat names no project.
-    expect(recorded()).toEqual([['run_completed', '@bot completed run', 'run-1', undefined]])
     expect(dashboardPush.triggerSnapshotPush).toHaveBeenCalledTimes(1)
     expect(io.to).toHaveBeenCalledWith('session:sess-1')
     expect(io.emit).toHaveBeenCalledWith('agentRunStatus', { runId: 'run-1', status: 'COMPLETED', error: undefined })
     expect(listener).toHaveBeenCalledWith(event, 'site-1')
   })
 
-  // R-108: the entry names the project the run happened in, so the dashboard
-  // feed can hide it from someone who is not on that project.
-  it("COMPLETED records the task's project on the run_completed entry", async () => {
-    const { project } = await taskSession('sess-task')
-    await handleSiteEvent('site-1', 'run.status', statusEvent({ sessionId: 'sess-task', status: 'COMPLETED' }))
-    expect(recorded()).toEqual([['run_completed', '@bot completed run', 'run-1', project.id]])
-  })
-
-  it("COMPLETED records a project location's project, taken from the ownership lookup: one session read per frame, none extra", async () => {
-    const session = await projectSession('sess-proj')
+  it('COMPLETED on a project session reads the session once per frame, for the ownership lookup alone', async () => {
+    await projectSession('sess-proj')
     const lookups = vi.spyOn(prisma.agentSession, 'findUnique')
     await handleSiteEvent('site-1', 'run.status', statusEvent({ sessionId: 'sess-proj', status: 'COMPLETED' }))
-    expect(recorded()).toEqual([['run_completed', '@bot completed run', 'run-1', session.primaryOwnerId]])
     expect(lookups).toHaveBeenCalledTimes(1)
-  })
-
-  it("COMPLETED records no entry when the session's project cannot be resolved, rather than one everybody sees", async () => {
-    await taskSession('sess-task')
-    vi.spyOn(prisma.task, 'findUnique').mockRejectedValueOnce(new Error('db down'))
-    await handleSiteEvent('site-1', 'run.status', statusEvent({ sessionId: 'sess-task', status: 'COMPLETED' }))
-    expect(activityFeed.recordActivity).not.toHaveBeenCalled()
-    expect(dashboardPush.triggerSnapshotPush).toHaveBeenCalledTimes(1)
   })
 
   it("passes the frame's originating siteId through to listeners, not a hardcoded one", async () => {
@@ -96,9 +73,8 @@ describe('site event intake — run.status @SC-343', () => {
     ['RUNNING', null],
     ['CANCELLED', null],
     ['FAILED', 'boom'],
-  ] as const)('%s emits status, carrying its error, without recording activity or pushing a snapshot', async (status, error) => {
+  ] as const)('%s emits status, carrying its error, without pushing a snapshot', async (status, error) => {
     await handleSiteEvent('site-1', 'run.status', statusEvent({ status, error }))
-    expect(activityFeed.recordActivity).not.toHaveBeenCalled()
     expect(dashboardPush.triggerSnapshotPush).not.toHaveBeenCalled()
     expect(io.emit).toHaveBeenCalledWith('agentRunStatus', { runId: 'run-1', status, error: error ?? undefined })
   })

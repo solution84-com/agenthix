@@ -18,7 +18,6 @@ vi.mock('wasp/server', async () => {
 vi.mock('../dispatchService', () => import('../../test/fakes/dispatchService'))
 vi.mock('../../sessions/siteRuntimeStore', () => import('../../test/fakes/siteRuntimeStore'))
 vi.mock('../../server/dashboard/debouncedPush', () => import('../../test/fakes/debouncedPush'))
-vi.mock('../../server/dashboard/activity', () => import('../../test/fakes/activity'))
 const socket = vi.hoisted(() => ({ emitTaskUpdated: vi.fn() }))
 vi.mock('../../server/socket', () => socket)
 vi.mock('../../sites/activeRunTracker', () => ({ registerActiveRunTracker: vi.fn() }))

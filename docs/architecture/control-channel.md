@@ -253,7 +253,7 @@ into `SiteUnreachableError` rather than returning empty results:
 | `hq/src/storage/locationFileStore.ts` | File listings and contents |
 | `hq/src/storage/repoWorkStore.ts` | Git state of a location |
 
-Some views have no single owning site: the Organisation page's Today figures, the activity feed, what is running now. Those
+Some views have no single owning site: the Organisation page's Today figures, what is running now. Those
 ask every site at once with a 4-second deadline and show what came back, naming the sites that stayed
 silent (`hq/src/sites/combinedRead.ts`, `siteSilence.ts`).
 

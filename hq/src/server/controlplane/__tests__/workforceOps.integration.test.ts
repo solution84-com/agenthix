@@ -14,7 +14,6 @@ vi.mock('wasp/server', async () => {
   return { prisma, HttpError, Prisma: (await import('@prisma/client')).Prisma }
 })
 vi.mock('../../dashboard/debouncedPush', () => import('../../../test/fakes/debouncedPush'))
-vi.mock('../../dashboard/activity', () => import('../../../test/fakes/activity'))
 vi.mock('../../../agents/TaskRunner', () => import('../../../test/fakes/TaskRunner'))
 vi.mock('../../siteConfig', () => ({ getSiteClientUrl: () => 'https://site.example.com' }))
 // A new project's files are seeded on its site; the site answers as one would.

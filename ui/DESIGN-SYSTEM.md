@@ -540,10 +540,6 @@ hq-only shared pieces (`hq/src/shared/components/`), kept out of `@agenthix/ui` 
 
 **`ui/src/brand/`** — `Logo`, `Logomark`, `Wordmark`
 
-**`ui/src/dashboard/`** — `StatsCards`, `RecentProjectsList`, `TopAgentsList`, `AgentCostList`, `FinancialOverview`,
-`TaskOverviewBar`, `ActivityFeed`, `RunsOverview`, `SystemLoadIndicator`, `SiteFilterBar`, `DashboardLayout` /
-`DashboardCard`. Exported as `@agenthix/ui/dashboard`, but nothing in hq imports it today.
-
 When adding a new component here, add it to this list.
 
 ---
