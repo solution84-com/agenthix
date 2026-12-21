@@ -16,3 +16,4 @@ providers that supply models and voice, your own tools and GitHub. [How Agenthix
 6. [GitHub](github.md): where GitHub is connected, and what it is used for.
 7. [Your settings](your-settings.md): what is yours alone to change.
 8. [Get an API key](get-an-api-key.md): where each provider's key comes from.
+9. [App and HQ versions](app-and-hq-versions.md): why the mobile app and HQ may refuse each other, and which to update.

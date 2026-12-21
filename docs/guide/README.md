@@ -32,11 +32,13 @@ docs/guide/
   assets/                    permanent images only (see Images)
 ```
 
-- **A folder is a section of the sidebar.** Every section folder has an `index.md`. Its `title` is the section's
+- **A folder is a section of the sidebar.** Every section folder has an `index.md`; **(build)** a section folder
+  without one fails the build. Its `title` is the section's
   label, its `sidebar.order` is the section's place, and its body is the section's landing page.
 - **A section may hold sections**, in the same way, but keep the guide to two levels. A reader lost three folders
   deep is better served by a shorter guide.
-- **File and folder names are lowercase words joined by hyphens** (`first-project.md`). A file's path is its
+- **File and folder names are lowercase words joined by hyphens** (`first-project.md`). **(build)** Any other name
+  fails the build. A file's path is its
   address: `getting-started/install.md` is served at `agenthix.com/docs/getting-started/install/`. Renaming a
   published page breaks every link to it from outside, so rename only when the old name is wrong.
 - **`README.md` files are never published.** Use them for notes to the guide's writers, as this one is.
@@ -82,7 +84,10 @@ sidebar:
   `install.md#what-you-need`. **(build)** An anchor that matches no heading fails the build.
 - **Never link to `agenthix.com/docs/…` from inside the guide.** It points at the latest release, not the one the
   page belongs to.
-- **Anything outside the guide** — the repository's code, another site — is a full `https://` link.
+- **Anything outside the guide** — the repository's code, another site — is a full `https://` link. **(build)** A
+  link by absolute path (`/docs/…`), or a relative one that leaves this folder, fails the build.
+- **No raw HTML that could run code, and no `javascript:` or `data:` links.** **(build)** Either fails the build:
+  the site publishes what the guide holds, so nothing in it may run in a reader's browser.
 
 ## Words
 
