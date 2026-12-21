@@ -19,7 +19,7 @@ import { CONTINUE_AFTER_APPROVAL, REPLACED_REQUEST_REFUSAL, continueAfterDenial 
 import type { OperationOwner } from '../../contract'
 import { settleOperation } from '../../coordinator/mailbox'
 import { dispatchAccepted, schedulePump } from './queue'
-import { RESTATE_RESULT, continueAfterApprovalText } from './runReads'
+import { continueAfterAnswerText, continueAfterApprovalText } from './runReads'
 import { announceMove } from './frames'
 
 export const NOT_WAITING = 'This work is not waiting for an answer.'
@@ -101,7 +101,7 @@ async function answerApproval(operationId: string, answer: 'approve' | 'decline'
     if (!(err instanceof HttpError)) await giveBack(op.id, runId)
     throw err
   }
-  const text = `${input}\n\n${RESTATE_RESULT}`
+  const text = continueAfterAnswerText(input)
   if (!(await dispatchAccepted(op.id, { text, hidden: true, senderId: byUserId }))) {
     schedulePump(op.workerSessionId)
     return

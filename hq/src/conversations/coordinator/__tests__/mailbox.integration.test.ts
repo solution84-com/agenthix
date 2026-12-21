@@ -19,6 +19,7 @@ vi.mock('wasp/server', async () => {
 import { sealJson, sealText } from '../../sealing'
 import { createMailbox } from '../mailbox'
 import { notifyCard } from '../notify'
+import { declineWaitingIn } from '../../closing'
 import { readMessages } from '../../store/messages'
 import { outstandingOperations } from '../../work/settle'
 import type { ConversationEvents } from '../events'
@@ -29,6 +30,12 @@ function setup() {
     message: vi.fn(), messageUpdated: vi.fn(), delta: vi.fn(), turn: vi.fn(), operation: vi.fn(), operationLines: vi.fn(),
   }
   return { schedule, events, mailbox: createMailbox({ schedule, notify: notifyCard, events }) }
+}
+
+/** The mailbox with closing's own decline, as hq wires it. */
+function setupDeclining() {
+  const base = setup()
+  return { ...base, mailbox: createMailbox({ schedule: base.schedule, notify: notifyCard, events: base.events, declineWaiting: declineWaitingIn }) }
 }
 
 async function conversationWith(status: 'ACTIVE' | 'ARCHIVED' | 'CLOSED' = 'ACTIVE') {
@@ -147,6 +154,24 @@ describe('approvalRequested @SC-964', () => {
     await mailbox.approvalRequested(there.id, { runId: 'run-1', reason: 'to look', what: 'Run ls' })
     expect(await prisma.notification.count({ where: { userId: closed.person.id } })).toBe(0)
     expect(schedule).not.toHaveBeenCalled()
+  })
+
+  it('declines on arrival a request in a closed conversation, which nobody can answer there', async () => {
+    const { mailbox } = setupDeclining()
+    const closed = await conversationWith('CLOSED')
+    const call = await operation(closed.conversation.id, closed.person.id, {
+      kind: 'TOOL', mode: 'FOREGROUND', toolName: 'update_task', state: 'WAITING_FOR_APPROVAL', resultSummary: null, args: sealJson({}),
+    })
+    await mailbox.approvalRequested(call.id, { runId: 'run-1', reason: 'to rename it', what: 'Rename the task' })
+    expect(await prisma.operation.findUniqueOrThrow({ where: { id: call.id } })).toMatchObject({ state: 'CANCELLED', noReport: true })
+
+    // In an open conversation it waits for an answer.
+    const open = await conversationWith()
+    const waiting = await operation(open.conversation.id, open.person.id, {
+      kind: 'TOOL', mode: 'FOREGROUND', toolName: 'update_task', state: 'WAITING_FOR_APPROVAL', resultSummary: null, args: sealJson({}),
+    })
+    await mailbox.approvalRequested(waiting.id, { runId: 'run-1', reason: 'to rename it', what: 'Rename the task' })
+    expect((await prisma.operation.findUniqueOrThrow({ where: { id: waiting.id } })).state).toBe('WAITING_FOR_APPROVAL')
   })
 
   it("writes the card's words plain: no markdown on the card", async () => {

@@ -21,7 +21,7 @@ vi.mock('../../../coordinator/scheduler', async (importOriginal) => ({
 }))
 
 import { sealJson, sealText, openJson } from '../../../sealing'
-import { readMessages } from '../../../store/messages'
+import { appendMessage, readMessages } from '../../../store/messages'
 import { recoverConversations } from '../../../coordinator/recovery'
 import { settleOperation } from '../../../coordinator/mailbox'
 import { scheduleConversation } from '../../../coordinator/scheduler'
@@ -46,7 +46,7 @@ async function callLeft(conversationId: string, personId: string, toolName: stri
 const reload = (id: string) => prisma.operation.findUniqueOrThrow({ where: { id } })
 
 function stubbed(rerun: CallReconcileDeps['rerun']): CallReconcileDeps {
-  return { rerun, settle: settleOperation, logError: vi.fn() }
+  return { rerun, rerunApproved: vi.fn(), settle: settleOperation, logError: vi.fn() }
 }
 
 beforeEach(() => vi.mocked(scheduleConversation).mockClear())
@@ -94,6 +94,49 @@ describe('an uncertain read @SC-966', () => {
 
     expect(recovered).toMatchObject({ toolCallsUncertain: 1, callsReconciled: 1 })
     expect((await reload(call.id)).state).toBe('COMPLETED')
+  })
+})
+
+/** A person's approval of the call, as answering the card records it (toolCalls/answer.ts). */
+const approvedBy = (conversationId: string, operationId: string, personId: string) => appendMessage({
+  conversationId, role: 'PERSON', kind: 'APPROVAL_ANSWER', body: { answer: 'approve' }, authorId: personId, operationId,
+  clientMessageId: `answer:${operationId}`,
+})
+
+/** An agent that asks a person before listing projects. */
+const ASKS_FIRST = { allowedTools: [{ name: 'list_projects', state: 'ask' }] }
+
+describe('an uncertain read a person had approved @SC-966', () => {
+  it('is run again with that approval, as the person who gave it, and completes', async () => {
+    const { person, conversation } = await conversationOf(ASKS_FIRST)
+    const call = await callLeft(conversation.id, person.id, 'list_projects', {}, 'RUNNING')
+    await approvedBy(conversation.id, call.id, person.id)
+
+    const recovered = await recoverConversations({ atStart: true })
+
+    expect(recovered).toMatchObject({ toolCallsUncertain: 1, callsReconciled: 1 })
+    expect((await reload(call.id)).state).toBe('COMPLETED')
+  })
+
+  it('is refused without one, as the agent asks first for it', async () => {
+    const { person, conversation } = await conversationOf(ASKS_FIRST)
+    const call = await callLeft(conversation.id, person.id, 'list_projects', {}, 'RUNNING')
+    await recoverConversations({ atStart: true })
+    expect((await reload(call.id)).state).toBe('FAILED')
+  })
+
+  it('is a write: never run again, approved or not', async () => {
+    const { person, conversation } = await conversationOf()
+    const call = await callLeft(conversation.id, person.id, 'create_task', { title: 'Fix it' })
+    await approvedBy(conversation.id, call.id, person.id)
+    const rerun = vi.fn()
+    const rerunApproved = vi.fn()
+
+    await reconcileUncertainCalls({ ...stubbed(rerun), rerunApproved })
+
+    expect(rerun).not.toHaveBeenCalled()
+    expect(rerunApproved).not.toHaveBeenCalled()
+    expect(await reload(call.id)).toMatchObject({ state: 'FAILED', error: WRITE_UNKNOWN })
   })
 })
 

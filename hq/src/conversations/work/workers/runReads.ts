@@ -33,6 +33,11 @@ export const NO_REASON = 'It did not say why.'
 export const RESTATE_RESULT =
   'When you finish, end with your whole result, in your own voice, as you will tell it to the person — everything you found, including anything you said before you asked: only your final reply reaches them.'
 
+/** What a worker is told when it goes on after an answer to its request: the answer's words, then to end with its whole result. */
+export function continueAfterAnswerText(input: string): string {
+  return `${input}\n\n${RESTATE_RESULT}`
+}
+
 /** Text cut to the result cap, with the line telling the lead to brief a worker for the rest. */
 export function capText(text: string, cap = RESULT_CAP_CHARS): string {
   if (text.length <= cap) return text
