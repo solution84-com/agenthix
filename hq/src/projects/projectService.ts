@@ -28,6 +28,7 @@ import { closeTaskThreads, declineWaitingInThreads } from '../conversations/task
 import { profileForNewProject } from '../billing/profiles'
 import { deletePlaceRecordsOf } from '../secrets/placeDeletion'
 import { conversationRecordErasure } from '../conversations/placeErasure'
+import { projectNotificationErasure } from './projectNotifications'
 import { projectSkillErasure } from './projectSkillErase'
 import { partsMayHaveChanged } from '../server/partsChanged'
 import { ensureGeneralSpace, ensurePersonSpace } from '../spaces/defaultSpaces'
@@ -320,6 +321,8 @@ export async function deleteProject(
   await prisma.$transaction(async (tx) => {
     await alsoInTransaction?.(tx)
     closedThreads = await closeTaskThreads(tx, { projectId }, 'PROJECT_DELETED')
+    // Read while its tasks, comments and routines are still there.
+    await projectNotificationErasure(tx, projectId)
     // Its tasks' conversations go with them (sessions/taskSessionDeletion.ts), never left without a project.
     await tx.agentSession.deleteMany({ where: taskSessionsWhere({ projectId }) })
     await tx.task.deleteMany({ where: { projectId } })

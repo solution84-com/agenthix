@@ -6,7 +6,7 @@
  */
 import { describe, it, expect, vi } from 'vitest'
 import { prisma } from '../../test/db'
-import { createConversation, createProject, joinProjectAs } from '../../test/factories'
+import { createAgent, createConversation, createProject, joinProjectAs } from '../../test/factories'
 
 process.env.SECRETS_MASTER_KEY = Buffer.alloc(32, 7).toString('base64')
 
@@ -91,6 +91,25 @@ describe('deleting a project @SC-2270', () => {
     // A card's notice that names only its card goes too.
     await about({ subjectKey: `card:${card.message.id}` })
     const kept = await about({ subjectKey: 'card:another' })
+
+    await deleteProject(payments.id)
+
+    expect((await prisma.notification.findMany({ where: { userId: person }, select: { id: true } })).map(n => n.id)).toEqual([kept.id])
+  })
+
+  it('deletes the notifications that name it or one of its tasks by link, and keeps those of a project whose key only starts alike', async () => {
+    const payments = await createProject({ key: 'PAY' })
+    await createProject({ key: 'PAYX' })
+    const person = (await createConversation()).openedById
+    const notice = (actionUrl: string) => prisma.notification.create({ data: { userId: person, type: 'task_waiting', title: 't', body: 'b', actionUrl } })
+    await notice('/tasks/PAY-3')
+    await notice('/projects/PAY')
+    await notice('/projects/PAY/board')
+    const kept = await notice('/tasks/PAYX-3')
+    const routine = await prisma.routine.create({ data: {
+      projectId: payments.id, title: 'Weekly summary', agentId: (await createAgent()).id, onBehalfOfUserId: person, cron: '0 9 * * *', timezone: 'UTC',
+    } })
+    await prisma.notification.create({ data: { userId: person, type: 'routine_failing', title: 't', body: 'b', subjectKey: routine.id } })
 
     await deleteProject(payments.id)
 
