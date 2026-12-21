@@ -1,4 +1,5 @@
-import { action, api, query, type Spec } from "@wasp.sh/spec";
+import { action, api, apiNamespace, query, type Spec } from "@wasp.sh/spec";
+import { corsOnly as usageExportCors } from "../server/middleware" with { type: "ref" };
 import {
     getBillingProfiles, getBillingProfileChoices, getProjectBilling, getUsageReport,
     createBillingProfile, renameBillingProfile, makeDefaultBillingProfile, archiveBillingProfile, setProjectBillingProfile,
@@ -21,4 +22,7 @@ export const billingSpec: Spec = [
     action(setOrganisationTimeZone, { entities: ["Org"] }),
     action(reportSpeechSession, { entities: ["UsageEntry"] }),
     api("GET", "/api/v1/usage/export", usageExportApi, { auth: true, entities: ["UsageEntry"] }),
+    // Its preflight answered with hq's CORS rule: the page calls it through Wasp's API client, at hq's server, another
+    // origin than the page's in development and the e2e stack (corsOnly).
+    apiNamespace("/api/v1/usage/export", { middlewareConfigFn: usageExportCors }),
 ];

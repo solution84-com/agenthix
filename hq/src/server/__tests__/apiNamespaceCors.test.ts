@@ -4,8 +4,10 @@
  * Without the namespace the preflight gets no CORS answer, and a page on another origin than hq's server (development,
  * the e2e stack) cannot stream an upload.
  */
+import { readFileSync, readdirSync } from 'node:fs'
 import http from 'node:http'
 import type { AddressInfo } from 'node:net'
+import path from 'node:path'
 import express from 'express'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { MiddlewareConfig } from 'wasp/server/middleware'
@@ -63,5 +65,22 @@ describe('corsOnly', () => {
   it('is needed: a route with no namespace gives its preflight no CORS answer', async () => {
     const res = await preflight('/api/without-namespace')
     expect(res.headers.get('access-control-allow-origin')).toBeNull()
+  })
+})
+
+describe("the routes the page calls through Wasp's API client", () => {
+  const SRC = path.resolve(import.meta.dirname, '../..')
+  const files = (readdirSync(SRC, { recursive: true }) as string[]).filter(f => /\.(ts|tsx)$/.test(f) && !f.includes('__tests__'))
+  const text = (f: string) => readFileSync(path.join(SRC, f), 'utf8')
+  // That client sends to hq's server, another origin than the page's in development and the e2e stack.
+  const called = [...new Set(files.flatMap(f => [...text(f).matchAll(/\bapi\.(?:get|post|put|patch|delete)\(\s*['`]\/?(api\/[^'`?$]+)/g)].map(m => `/${m[1]}`)))]
+  const namespaces = files.filter(f => f.endsWith('.wasp.ts')).flatMap(f => [...text(f).matchAll(/apiNamespace\("([^"]+)"/g)].map(m => m[1]!))
+
+  it('are found', () => {
+    expect(called).toEqual(expect.arrayContaining(['/api/auth/change-password', '/api/v1/usage/export']))
+  })
+
+  it.each(called)('%s is under a namespace that answers its preflight', route => {
+    expect(namespaces.some(ns => route === ns || route.startsWith(`${ns}/`))).toBe(true)
   })
 })
