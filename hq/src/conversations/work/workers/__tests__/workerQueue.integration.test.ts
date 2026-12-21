@@ -193,6 +193,14 @@ describe('a brief that cannot start', () => {
     expect(await state(second.id)).toBe('RUNNING')
   })
 
+  it('is nothing to dispatch once its operation was deleted, and throws nothing', async () => {
+    const op = await brief('Gone')
+    await prisma.operation.delete({ where: { id: op.id } })
+    const before = dispatch.dispatchedChatRuns.length
+    await expect(dispatchAccepted(op.id)).resolves.toBe(false)
+    expect(dispatch.dispatchedChatRuns).toHaveLength(before)
+  })
+
   it('takes what the site already did when its run ended before it was recorded', async () => {
     const op = await brief('Quick')
     dispatch.dispatchChatRun.mockImplementationOnce(async (sessionId) => {
