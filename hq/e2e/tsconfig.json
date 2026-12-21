@@ -1,0 +1,19 @@
+{
+  // Type-checks the end-to-end specs and their fixtures (`npm run typecheck:e2e`), which `npm run typecheck` does not
+  // reach and Playwright only transpiles. The guide and the harness have their own (`guide/`, `harness/`).
+  "compilerOptions": {
+    "target": "es2023",
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "lib": ["es2023", "dom", "dom.iterable"],
+    "types": ["node"],
+    "jsx": "react-jsx",
+    "strict": true,
+    "esModuleInterop": true,
+    "isolatedModules": true,
+    "skipLibCheck": true,
+    "noEmit": true
+  },
+  "include": ["./**/*.ts"],
+  "exclude": ["./guide/**", "./harness/**"]
+}
