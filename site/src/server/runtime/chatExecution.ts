@@ -21,7 +21,7 @@ import { reportDeferredManifestIfAny } from './deferredManifestReport'
 import { approvalForNextRun, approvalNote, replaceUnansweredRequests } from './nextRunApproval'
 import { runPackageColumns } from '../../packages/runPackages'
 import { generateSessionTitle } from '../../sessions/namingService'
-import { UNTITLED_SESSION_TITLE } from '../../agents/runtime/currentSessionTitle'
+import { UNTITLED_SESSION_TITLE } from '@agenthix/core'
 import { Logger } from '../utils/logger'
 import { currentSwitches } from '../features/siteFeatures'
 

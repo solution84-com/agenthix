@@ -1,6 +1,5 @@
 import { Link } from 'react-router'
-import { CARD_CLICKABLE, Scorecards } from '@agenthix/ui/primitives'
-import { EDGE_FADE } from './routineStyles'
+import { CARD_CLICKABLE, SCROLL_EDGE_FADE, Scorecards } from '@agenthix/ui/primitives'
 import type { RoutineSummary } from '../../shared/routineTypes'
 import type { RoutineRunFacts } from './routineRunFactsRules'
 import { routineCounts, upNext, type RoutineFilter } from './routineListWords'
@@ -33,7 +32,7 @@ export function RoutinesGlance<R extends RoutineSummary>({ routines, today, now,
     <div className="flex flex-col gap-4">
       <Scorecards label="Routines at a glance" items={items} className="" />
       {next.length > 0 && (
-        <div className={`flex items-center gap-2 max-sm:overflow-x-auto sm:flex-wrap ${EDGE_FADE}`}>
+        <div className={`flex items-center gap-2 max-sm:overflow-x-auto sm:flex-wrap ${SCROLL_EDGE_FADE}`}>
           <span className="mr-2 shrink-0 text-micro font-medium uppercase tracking-wide text-text-muted">Up next</span>
           {next.map(({ routine, at }) => (
             <Link key={`${routine.id}-${at.getTime()}`} to={hrefOf(routine)} className={CHIP}>

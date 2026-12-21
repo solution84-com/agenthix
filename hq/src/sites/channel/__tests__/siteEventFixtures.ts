@@ -7,7 +7,7 @@ import { vi } from 'vitest'
 import type { RunStatusEvent, RunStreamEvent } from '@agenthix/core'
 import { prisma } from '../../../test/db'
 import { createUser, createAgent, createProject, createTestTask } from '../../../test/factories'
-import { UNTITLED_SESSION_TITLE } from '../../../sessions/siteSessionTitle'
+import { UNTITLED_SESSION_TITLE } from '@agenthix/core'
 
 // Every session starts under the placeholder title a site's first title replaces.
 const title = UNTITLED_SESSION_TITLE

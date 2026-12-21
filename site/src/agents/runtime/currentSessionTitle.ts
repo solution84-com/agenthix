@@ -1,10 +1,9 @@
 import { prisma } from '#db'
+import { UNTITLED_SESSION_TITLE } from '@agenthix/core'
 import { Logger } from '../../server/utils/logger'
 
 const logger = new Logger('CurrentSessionTitle')
 
-/** The title hq seeds a new session with (hq's createSession). */
-export const UNTITLED_SESSION_TITLE = 'New Conversation'
 
 /**
  * The session's title as it reads on site's own row now — for a terminal frame,
