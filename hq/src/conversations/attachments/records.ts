@@ -23,17 +23,29 @@ export function sharedShapeOf(row: Pick<ConversationAttachment, 'name' | 'kind' 
   return { name: row.name, kind: row.kind as SharedFileKind, mime: row.type, size: row.size }
 }
 
-export async function recordAttachment(row: NewAttachment): Promise<AttachmentView> {
+/**
+ * Writes the record unless the person already has `unsentMax` unsent here; null then. The count and the write hold a
+ * lock on the person's uploads in the conversation, so uploads made together can't all pass the count.
+ */
+export async function recordAttachment(row: NewAttachment, unsentMax: number): Promise<AttachmentView | null> {
   try {
-    return toAttachmentView(await prisma.conversationAttachment.create({ data: row }))
+    return await prisma.$transaction(async tx => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`unsent-attachments:${row.conversationId}:${row.addedById}`}, 0))`
+      const unsent = await tx.conversationAttachment.count({ where: unsentOf(row.conversationId, row.addedById, row.sourcePlace) })
+      if (unsent >= unsentMax) return null
+      return toAttachmentView(await tx.conversationAttachment.create({ data: row }))
+    })
   } catch (err) {
     if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2003') throw new HttpError(404, 'Conversation not found')
     throw err
   }
 }
 
+const unsentOf = (conversationId: string, userId: string, sourcePlace: string | null): Prisma.ConversationAttachmentWhereInput =>
+  ({ conversationId, addedById: userId, messageId: null, sourcePlace })
+
 export function unsentCount(conversationId: string, userId: string, sourcePlace: string | null): Promise<number> {
-  return prisma.conversationAttachment.count({ where: { conversationId, addedById: userId, messageId: null, sourcePlace } })
+  return prisma.conversationAttachment.count({ where: unsentOf(conversationId, userId, sourcePlace) })
 }
 
 /** A place's channel of this conversation that the person may read; told as not found otherwise. */

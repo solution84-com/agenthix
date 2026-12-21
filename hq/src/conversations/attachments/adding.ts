@@ -10,7 +10,8 @@
  *   cleaned to one plain segment ending in the extension its content gives it (`cleanSharedName`). Anything but the
  *   listed kinds, an empty file and a file over 10 MB are refused. A seventh on one message is refused when the
  *   message is admitted; here only a person's unsent uploads in one conversation are bounded (`UNSENT_MAX`), so a
- *   failed send or a tray emptied by a reload never locks them out of adding more.
+ *   failed send or a tray emptied by a reload never locks them out of adding more. The bound is counted again with the
+ *   record, under a lock, so uploads made together hold it too; the file of one refused then is removed.
  */
 import { createHash, randomBytes } from 'node:crypto'
 import { HttpError } from 'wasp/server'
@@ -42,7 +43,8 @@ export interface AddAttachmentDeps {
   unsentCount(conversationId: string, userId: string, sourcePlace: string | null): Promise<number>
   write(item: ConversationItem, name: string, bytes: Uint8Array): Promise<void>
   remove(item: ConversationItem): Promise<void>
-  record(row: NewAttachment): Promise<AttachmentView>
+  /** Writes the record, counting the person's unsent uploads again under a lock; null when they already have `unsentMax`. */
+  record(row: NewAttachment, unsentMax: number): Promise<AttachmentView | null>
   now(): Date
   random(): string
 }
@@ -63,9 +65,9 @@ export async function addAttachmentWith(input: AddAttachmentInput, userId: strin
   if (bytes.length === 0) throw new HttpError(400, `That file is empty. ${NOTHING_ADDED}`)
   const content = sniffSharedContent(new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.length), raw)
   if (!content) throw new HttpError(400, `HQ keeps ${SHARED_KINDS_WORDS.replace(/^Photos/, 'photos')}. ${shown} is none of these, so it wasn't added.`)
-  if ((await deps.unsentCount(conversationId, userId, sourcePlace)) >= UNSENT_MAX) {
-    throw new HttpError(429, `You have ${UNSENT_MAX} photos and files here waiting to be sent. Send a message with some of them first. ${shown} wasn't added.`)
-  }
+  const full = () => new HttpError(429, `You have ${UNSENT_MAX} photos and files here waiting to be sent. Send a message with some of them first. ${shown} wasn't added.`)
+  // Counted first so a full tray is refused before the bytes are written, and again with the record (`record`).
+  if ((await deps.unsentCount(conversationId, userId, sourcePlace)) >= UNSENT_MAX) throw full()
   const name = cleanSharedName(raw, content)
   const addedAt = deps.now()
   const id = attachmentIdAt(addedAt, deps.random())
@@ -76,17 +78,22 @@ export async function addAttachmentWith(input: AddAttachmentInput, userId: strin
   } catch {
     throw new HttpError(500, `HQ couldn't keep ${shown}. Try again. ${NOTHING_ADDED}`)
   }
+  let recorded: AttachmentView | null
   try {
-    return await deps.record({
+    recorded = await deps.record({
       id, conversationId, sourcePlace, name, kind: content.kind, type: content.mime, size: bytes.length,
       fingerprint: createHash('sha256').update(bytes).digest('hex'), addedById: userId, addedAt,
-    })
+    }, UNSENT_MAX)
   } catch (err) {
     await deps.remove(item).catch(() => {})
     // The conversation went while the file was written: told as any conversation that is not there.
     if (err instanceof HttpError) throw err
     throw new HttpError(500, `HQ couldn't keep ${shown}. Try again. ${NOTHING_ADDED}`)
   }
+  if (recorded) return recorded
+  // Others added at the same moment filled the tray first.
+  await deps.remove(item).catch(() => {})
+  throw full()
 }
 
 export const randomIdPart = (): string => randomBytes(4).toString('hex')
