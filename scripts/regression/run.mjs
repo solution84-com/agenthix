@@ -121,11 +121,13 @@ function staleImageParts() {
   return Object.keys(keys).filter((part) => label(part) !== keys[part])
 }
 
+/** The steps' selection, and the image parts this run will build (the image start test builds only those). */
 function selection(o) {
   const changes = readChanges({ root: ROOT, base: o.base, asked: o.upgradeTest })
-  if (o.full) return fullSelection({ changes, previewPass: previewFlagsIn().length > 0 })
+  const stale = staleImageParts()
+  if (o.full) return { sel: fullSelection({ changes, previewPass: previewFlagsIn().length > 0 }), stale }
   const result = JSON.parse(execFileSync('node', ['scripts/affected.mjs', o.base, '--json'], { cwd: ROOT, encoding: 'utf8' }))
-  return selectionFromAffected(result, { staleImageParts: staleImageParts(), changes })
+  return { sel: selectionFromAffected(result, { staleImageParts: stale, changes }), stale }
 }
 
 // The steps running now. Stopped with the runner, so that a stopped run leaves no suite, stack or server behind: each
@@ -303,7 +305,8 @@ async function runGroup(group, steps, ctx) {
 /**
  * `deps` replaces what the run reads from the machine, for its tests: `steps` (instead of the plan), `read` and `swap`
  * (free memory and swap), `load` (the 1-minute load), `cores`, `light` (light commands beside the run), `processes`
- * (for close-out's check), `lockPath`, `durationsPath` (the kept durations), `everyMs` (how often the machine is read).
+ * (for close-out's check), `lockPath`, `durationsPath` (the kept durations), `everyMs` (how often the machine is read),
+ * `staleImageParts` (the images the run would build).
  */
 const releasedOnExit = new Set()
 
@@ -313,14 +316,14 @@ export async function main(argv, deps = {}) {
   const logs = o.logs ?? defaultLogs()
   mkdirSync(logs, { recursive: true })
   for (const line of (deps.reminders ?? (() => reminderLines({ root: ROOT })))()) console.log(line)
-  const sel = deps.steps ? null : selection(o)
+  const { sel, stale } = deps.steps ? { sel: null, stale: deps.staleImageParts ?? [] } : selection(o)
   let steps = deps.steps ?? planSteps(sel, { logs })
   if (o.only) steps = steps.filter((s) => o.only.has(s.group) || o.only.has(s.id) || (o.prepare && s.group === 'prepare'))
   if (!o.prepare) steps = steps.filter((s) => s.group !== 'prepare')
   console.log(`regression: ${o.full ? 'full' : `what the change from ${o.base} reaches`}, ${o.mode} mode; logs in ${logs}`)
   if (sel) console.log(sel.upgradeTest ? `  the upgrade test runs: ${sel.upgradeTest}` : `  no upgrade test: nothing it proves changed since ${o.base} (--upgrade-test runs it anyway)`)
   const durationsPath = deps.durationsPath ?? KEPT_DURATIONS
-  const est = estimates(steps, readDurations(o.durations ?? durationsPath))
+  const est = estimates(steps, readDurations(o.durations ?? durationsPath), { imagesToBuild: stale.length })
   const coresPath = deps.coresPath ?? (deps.durationsPath ? join(dirname(deps.durationsPath), 'cores.json') : KEPT_CORES)
   const weight = deps.weight ?? weights(steps, readCores(coresPath))
   printPlan(o, steps, est, o.slots ?? deps.cores ?? CORES, deps.cores ?? CORES, weight)

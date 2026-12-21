@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { estimates, lightAllowance, longestFirst, machineVerdict, pickNext, readCores, readDurations, schedule, sizeStep, weights, writeCores, writeDurations } from '../regression/schedule.mjs'
+import { DEFAULT_SECONDS, IMAGE_BUILD_SECONDS, estimates, lightAllowance, longestFirst, machineVerdict, pickNext, readCores, readDurations, schedule, sizeStep, weights, writeCores, writeDurations } from '../regression/schedule.mjs'
 import { fullSelection, planSteps } from '../regression/steps.mjs'
 
 const fixed = (id, slots = 1, extra = {}) => ({ id, group: 'units', slots, ...extra })
@@ -18,6 +18,21 @@ test('estimates come from the last run, else the committed table, else a few sec
   assert.equal(e.get('images'), 300)
   assert.equal(e.get('hq-integration'), 1621)
   assert.equal(e.get('new-step'), 5)
+})
+
+test('the image start test is expected to take as long as the images it builds, whatever the last run kept', () => {
+  const steps = planSteps(fullSelection(), { logs: '/l' }).filter((s) => s.group !== 'prepare')
+  // The last run built nothing: its image step took 30 s, so the Docker steps were ranked after the browser tests.
+  const last = { ...DEFAULT_SECONDS, images: 30, e2e: 1190, 'e2e-preview': 1190 }
+  const rank = (e) => longestFirst(steps, e).map((s) => s.id)
+  const kept = estimates(steps, last)
+  assert.equal(kept.get('images'), 30)
+  assert.ok(rank(kept).indexOf('images') > rank(kept).indexOf('e2e'))
+  const building = estimates(steps, last, { imagesToBuild: 8 })
+  assert.equal(building.get('images'), 8 * IMAGE_BUILD_SECONDS)
+  assert.ok(rank(building).indexOf('images') < rank(building).indexOf('e2e'))
+  // A kept duration longer than the builds is kept.
+  assert.equal(estimates(steps, { images: 2000 }, { imagesToBuild: 1 }).get('images'), 2000)
 })
 
 test('the durations kept are read from a kept file or a run summary, and only passing steps overwrite them', () => {

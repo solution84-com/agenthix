@@ -30,9 +30,20 @@ export const LIGHT_SLOT_MB = 1024
 export const LIGHT_MIN_FREE = 30
 export const LIGHT_MAX = 4
 
-/** Each step's expected seconds: the last recorded run's, else the committed table's, else a few seconds. */
-export function estimates(steps, last = {}) {
-  return new Map(steps.map((s) => [s.id, last[s.id] ?? DEFAULT_SECONDS[s.id] ?? UNKNOWN_SECONDS]))
+// What building one image takes, about: every image built took about 15 minutes over the 8 images.
+export const IMAGE_BUILD_SECONDS = 110
+
+/**
+ * Each step's expected seconds: the last recorded run's, else the committed table's, else a few seconds. The image
+ * start test's kept duration says only what the last run built (about 30 s when nothing), so when `imagesToBuild`
+ * images will be built this run, it is expected to take at least as long as building them: ranked by the kept value
+ * alone, the Docker steps after it started late and ended the run while slots sat idle.
+ */
+export function estimates(steps, last = {}, { imagesToBuild = 0 } = {}) {
+  return new Map(steps.map((s) => {
+    const seconds = last[s.id] ?? DEFAULT_SECONDS[s.id] ?? UNKNOWN_SECONDS
+    return [s.id, s.id === 'images' ? Math.max(seconds, imagesToBuild * IMAGE_BUILD_SECONDS) : seconds]
+  }))
 }
 
 /** The durations kept from earlier runs, { id: seconds }; {} when there are none. */
