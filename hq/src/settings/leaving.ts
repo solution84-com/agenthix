@@ -45,7 +45,7 @@ export type RemovePersonArgs = {
   userId: string
   /**
    * Where their open tasks go, for each project they are in where tasks are
-   * done on their behalf. Every such project needs a choice; none is assumed.
+   * done on their behalf. Every such open project needs a choice; none is assumed. A closed project's tasks wait.
    */
   openTasks?: ProjectDestination[]
   /**
@@ -69,7 +69,7 @@ async function requireOtherPerson(context: Ctx, userId: string, what: string) {
  * A refused removal names what blocks it and changes nothing, so it is checked
  * before anything is written. A choice is needed for each project the admin can
  * see where tasks are done on the person's behalf; in a private project the
- * admin is not in, which they may not see into, the tasks wait.
+ * admin is not in, which they may not see into, and in a closed one, the tasks wait.
  */
 async function plannedDestinations(
   userId: string,
@@ -87,11 +87,15 @@ async function plannedDestinations(
       userId,
       project: { personalOwnerId: null, OR: [openToFilter(actorId), { members: { some: { userId: actorId } } }] },
     },
-    select: { project: { select: { id: true, name: true } } },
+    select: { project: { select: { id: true, name: true, closedAt: true } } },
   })
   const inProject = new Map(memberOf.map(m => [m.project.id, m.project.name]))
   for (const projectId of chosen.keys()) {
     if (!inProject.has(projectId)) throw new HttpError(400, 'A choice names a project they are not in, or one you cannot see')
+  }
+  // A closed project's tasks can only wait until it is reopened (spaces spec S18), so nothing is asked about them.
+  for (const { project } of memberOf) {
+    if (project.closedAt && !chosen.has(project.id)) chosen.set(project.id, { kind: 'wait' })
   }
   const counts = await openTaskCountsOf(userId, [...inProject.keys()])
   const unchosen = [...counts.keys()].filter(id => !chosen.has(id))
