@@ -97,6 +97,23 @@ describe('deleting a project @SC-2270', () => {
     expect((await prisma.notification.findMany({ where: { userId: person }, select: { id: true } })).map(n => n.id)).toEqual([kept.id])
   })
 
+  it('clears the voice recaps of the conversations its deletion touches, and keeps the others of the same person', async () => {
+    const payments = await createProject()
+    const { conversation } = await conversationUsing(payments.id)
+    const homed = await createConversation({ home: 'PROJECT', projectId: payments.id, openedById: conversation.openedById })
+    const unrelated = await createConversation({ openedById: conversation.openedById })
+    for (const c of [conversation, homed, unrelated]) {
+      await prisma.conversation.update({ where: { id: c.id }, data: { voiceRecap: 'Three refunds in Payments are over the limit.' } })
+    }
+
+    await deleteProject(payments.id)
+
+    const recap = async (id: string) => (await prisma.conversation.findUniqueOrThrow({ where: { id } })).voiceRecap
+    expect(await recap(conversation.id)).toBeNull()
+    expect(await recap(homed.id)).toBeNull()
+    expect(await recap(unrelated.id)).toBe('Three refunds in Payments are over the limit.')
+  })
+
   it('leaves the records of other places alone', async () => {
     const [payments, storefront] = [await createProject(), await createProject()]
     const { conversation } = await conversationUsing(storefront.id)

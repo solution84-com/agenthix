@@ -5,7 +5,8 @@
  * what they hold. Deleting a project also deletes every record of a conversation homed in it, a person's own words
  * there included, which carry no place. A label is never cleared: a record never becomes readable by losing its place. The ledger entries
  * that came from a deleted record go with it, since the ledger is shown to the lead as the record was, and so do the
- * notifications about a deleted operation or card, which carry its words.
+ * notifications about a deleted operation or card, which carry its words. The voice recap of each conversation it
+ * touched is cleared, since it may summarise what went.
  *
  * Read first, as `personSkillErasure` is: the caller runs the writes in its own transaction, interactive
  * (`deleteProject`) or batched (`erasePerson`). Numbers are never given back: `lastSeq` stays where it was.
@@ -58,7 +59,16 @@ export async function conversationRecordErasure(db: Db, places: Place[]): Promis
     ...(operations.length > 0 ? [{ operationId: { in: operations.map(o => o.id) } }] : []),
     ...(cards.length > 0 ? [{ subjectKey: { in: cards.map(m => `card:${m.id}`) } }] : []),
   ]
+  // A voice recap may summarise what goes: cleared in each conversation that held its records, has one of its channels
+  // or is homed in one of its projects; first, while the channels are still there to find.
+  const projectIds = places.filter(p => p.type === 'project').map(p => p.id)
+  const recapsOf: Prisma.ConversationWhereInput[] = [
+    ...(touched.length > 0 ? [{ id: { in: touched } }] : []),
+    { channels: { some: { place: { in: values } } } },
+    ...(projectIds.length > 0 ? [{ home: 'PROJECT' as const, projectId: { in: projectIds } }] : []),
+  ]
   return [
+    db.conversation.updateMany({ where: { voiceRecap: { not: null }, OR: recapsOf }, data: { voiceRecap: null } }),
     ...(noticeOf.length > 0 ? [db.notification.deleteMany({ where: { OR: noticeOf } })] : []),
     db.conversationMessage.deleteMany({ where }),
     db.operation.deleteMany({ where }),
