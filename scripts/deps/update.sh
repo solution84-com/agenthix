@@ -8,7 +8,8 @@
 #    HTTP API).
 # 3. Actions: each `uses:` pin to the newest release of its major, its commit and its comment (scripts/deps/actions.mjs,
 #    over `git ls-remote`).
-# Prints what moved, by module, version to version, in Markdown, then every open security alert to decide
+# Prints what moved, by module, version to version, in Markdown, and each package npm left below the newest version its
+# range allows, then every open security alert to decide
 # (scripts/deps/security.mjs --triage, with your GitHub login), and writes the same to --summary. With --record (the
 # monthly run), it also records the run and its month in scripts/deps/taken.json, which scripts/deps/due.mjs reads, and
 # raises the rebuild epoch in scripts/images/parts.json. Needs node, npm, git and the network (the npm registry, the

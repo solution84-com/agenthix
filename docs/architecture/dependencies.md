@@ -75,7 +75,8 @@ Once a month, on the dev machine, and tested there before anything is pushed:
    - **npm**: `npm update --package-lock-only` in every module with a lockfile, within its ranges. Only lockfiles
      move; a `package.json` that changes, or an update npm refuses (a peer conflict), fails the run and names the
      module. hq is compiled first when it has not been, since its lockfile also pins the packages of the code Wasp
-     generates.
+     generates. A package a module names that npm leaves below the newest version its range allows (`npm outdated`)
+     is listed in the summary, to be taken or explained: `npm update` has been seen to skip one without saying so.
    - **Images**: each to the newest digest of its tag, and its tag to the newest of the same shape within its major
      (Alpine `3.23` to `3.24`; Caddy's `2-alpine` keeps its tag). Node moves to the newest version of the major
      `.nvmrc` names that every image variant in use has, and is rewritten everywhere the old version is named, except
