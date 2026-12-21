@@ -88,7 +88,9 @@ async function appointFirstProjectAdmin(projectId: string, createdByUserId?: str
  */
 async function spaceForNewProject(space: { id: string } | 'general' | 'personal', personalOwnerId: string | undefined): Promise<string> {
   if (personalOwnerId || space === 'personal') {
-    if (!personalOwnerId || space !== 'personal') throw new Error('A personal project goes in its owner\'s space, and only a personal project does')
+    if (!personalOwnerId || space !== 'personal') {
+      throw new HttpError(400, "A personal project goes in its owner's own space, and only a personal project does. Nothing was changed.")
+    }
     return ensurePersonSpace(personalOwnerId)
   }
   if (space === 'general') return ensureGeneralSpace()
