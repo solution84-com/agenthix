@@ -100,6 +100,19 @@ describe('reviewing a project proposal @D27 @SC-1663', () => {
     await expect(acceptProposal(prisma, projectAdmin.id, { proposalId: p.id, digest: p.digest })).rejects.toMatchObject({ status: 409 })
   })
 
+  it('two reviewers accepting at the same moment publish it once; the other is told it was reviewed', async () => {
+    const p = await proposed('checkout-review', 'project')
+    const secondAdmin = await createUserWithRole('MEMBER', { displayName: 'Jordan Lee' })
+    await joinProjectAs(project.id, secondAdmin.id, 'ADMIN')
+    const results = await Promise.allSettled([projectAdmin, secondAdmin].map(r => acceptProposal(prisma, r.id, { proposalId: p.id, digest: p.digest })))
+
+    expect(results.map(r => r.status).sort()).toEqual(['fulfilled', 'rejected'])
+    const refused = results.find((r): r is PromiseRejectedResult => r.status === 'rejected')!
+    expect(refused.reason).toMatchObject({ status: 409 })
+    expect(await prisma.placeSkillVersion.count({ where: { placeSkill: { placeId: project.id } } })).toBe(1)
+    expect(await outcomeLines()).toHaveLength(1)
+  })
+
   it('a rejection needs a note, writes nothing live, and tells the agent why', async () => {
     const p = await proposed('checkout-review', 'project')
     await expect(rejectProposal(prisma, projectAdmin.id, { proposalId: p.id, digest: p.digest, note: '' })).rejects.toThrow(/why/)

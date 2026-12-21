@@ -25,6 +25,7 @@ vi.mock('../../../coordinator/mailbox', async () => {
 import * as dispatch from '../../../../test/fakes/dispatchService'
 import * as siteStore from '../../../../test/fakes/siteRuntimeStore'
 import { CONTINUE_AFTER_APPROVAL } from '../../../../agents/manifestRequests'
+import { RESTATE_RESULT } from '../../workers/runReads'
 import { mailbox, settleOperation } from '../../../coordinator/mailbox'
 import { appendMessage } from '../../../store/messages'
 import { createStartWorkTool } from '../../workers/startWork'
@@ -161,7 +162,7 @@ describe('a brief hq stopped while starting @SC-966', () => {
 })
 
 describe('a brief being continued after an approval answer when hq stopped @SC-966', () => {
-  async function answered(manifestStatus: 'APPROVED' | 'PENDING_APPROVAL') {
+  async function answered(manifestStatus: 'APPROVED' | 'REJECTED' | 'PENDING_APPROVAL') {
     const op = await running()
     siteStore.addRun(SITE, { id: 'run-1', sessionId: op.workerSessionId!, status: 'COMPLETED', manifestStatus, pendingManifest: { tools: [{ name: 'Bash' }], bashPatterns: [] } })
     await appendMessage({ conversationId: w.conversation.id, role: 'PLATFORM', kind: 'APPROVAL_REQUEST', body: { title: 'x', reason: 'y', askedBy: 'Developer' }, operationId: op.id, clientMessageId: `approval:${op.id}:run-1` })
@@ -169,10 +170,17 @@ describe('a brief being continued after an approval answer when hq stopped @SC-9
     return op
   }
 
-  it('continues in a new hidden run when the site recorded the approval', async () => {
+  it('continues in a new hidden run when the site recorded the approval, asked for its whole result as an answer does', async () => {
     const op = await answered('APPROVED')
     await reconcileWorkersOn(SITE, restarted())
-    expect(dispatch.dispatchedChatRuns.at(-1)).toMatchObject({ inputText: CONTINUE_AFTER_APPROVAL })
+    expect(dispatch.dispatchedChatRuns.at(-1)).toMatchObject({ inputText: `${CONTINUE_AFTER_APPROVAL}\n\n${RESTATE_RESULT}` })
+    expect((await reload(op.id)).state).toBe('RUNNING')
+  })
+
+  it('continues told of the decline when the site recorded one, asked for its whole result too', async () => {
+    const op = await answered('REJECTED')
+    await reconcileWorkersOn(SITE, restarted())
+    expect(dispatch.dispatchedChatRuns.at(-1)!.inputText.endsWith(`\n\n${RESTATE_RESULT}`)).toBe(true)
     expect((await reload(op.id)).state).toBe('RUNNING')
   })
 

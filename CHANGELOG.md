@@ -7,6 +7,17 @@ Agenthix, not for its developers. The rule for when an entry is written is in
 
 ## [Unreleased]
 
+### Fixed
+
+- **Closing a project that fails part-way leaves it as it was**: open, with its tasks back in line and their start times kept.
+- **One skill proposal can't be published twice** when two reviewers accept it at the same moment.
+- **The limit of 24 unsent photos and files holds** when several are uploaded at once.
+- **Removing someone from a closed project no longer asks where their tasks go**: they wait, as the project does.
+- **Deleting a project removes its notifications and the voice recaps that could summarise it.**
+- **A request that reaches a closed conversation is declined at once**, and after HQ restarts a read you had approved runs without asking again.
+- **A refused request to another agent leaves no empty conversation behind.**
+- **A malformed New project request gets a clear refusal** instead of a server error.
+
 ## [0.2.1] - 2026-12-20
 
 ### Added

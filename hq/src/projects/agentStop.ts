@@ -11,7 +11,7 @@
  * is never shown stopped while it still runs; a waiting task stays withdrawn.
  */
 import { HttpError, prisma } from 'wasp/server'
-import type { Prisma } from '@prisma/client'
+import type { Prisma, TaskRunState } from '@prisma/client'
 import { withExecutionState } from './executionState'
 import { notifyBoardsOfTasks } from './boardNotify'
 import { WAITING_START } from './taskQueueing'
@@ -23,7 +23,7 @@ const STOP_TIMEOUT_MS = 10_000
 
 const PENDING: Prisma.TaskWhereInput = { OR: [WAITING_START, { runState: 'RUN_ACTIVE' }] }
 
-export type PendingTask = { id: string; runState: string; runStateReason: string | null; runId: string | null }
+export type PendingTask = { id: string; runState: TaskRunState; runStateReason: string | null; runId: string | null; runStartedBy: string | null }
 
 /** No start time is left on a task taken out of line: a Run at… is a wait like any other (N4). */
 export const CLEARED_START_TIME = {
@@ -31,23 +31,33 @@ export const CLEARED_START_TIME = {
   scheduleSetByUserId: null, scheduleSetByAgentId: null,
 } as const
 
+type ClearedStartTime = { id: string } & { [K in keyof typeof CLEARED_START_TIME]: K extends 'scheduleAt' | 'scheduleNextDueAt' ? Date | null : string | null }
+
+export type TakenOutOfLine = { tasks: PendingTask[]; startTimes: number; cleared: ClearedStartTime[] }
+
 /**
- * Settles every pending task `where` selects to Not started, in one write, and clears every start time still to come
- * there. Returns the tasks it settled, as they were.
+ * Settles every pending task `where` selects to Not started, and clears every start time still to come there, in one
+ * transaction, so a failure changes nothing. Returns the tasks it settled and the start times it cleared, as they were.
  */
-export async function takeOutOfLine(where: Prisma.TaskWhereInput, now: Date = new Date()): Promise<{ tasks: PendingTask[]; startTimes: number }> {
-  const tasks = await prisma.task.findMany({ where: { AND: [where, PENDING] }, select: { id: true, runState: true, runStateReason: true, runId: true } })
-  if (tasks.length > 0) {
-    await prisma.task.updateMany({
-      where: { AND: [{ id: { in: tasks.map(t => t.id) } }, PENDING] },
-      data: { ...withExecutionState({ runState: 'RUN_NONE', runStateReason: null }), runStartedBy: null },
+export async function takeOutOfLine(where: Prisma.TaskWhereInput, now: Date = new Date()): Promise<TakenOutOfLine> {
+  return prisma.$transaction(async tx => {
+    const tasks = await tx.task.findMany({
+      where: { AND: [where, PENDING] }, select: { id: true, runState: true, runStateReason: true, runId: true, runStartedBy: true },
     })
-  }
-  const { count: startTimes } = await prisma.task.updateMany({
-    where: { ...where, scheduleNextDueAt: { gt: now } },
-    data: CLEARED_START_TIME,
+    if (tasks.length > 0) {
+      await tx.task.updateMany({
+        where: { AND: [{ id: { in: tasks.map(t => t.id) } }, PENDING] },
+        data: { ...withExecutionState({ runState: 'RUN_NONE', runStateReason: null }), runStartedBy: null },
+      })
+    }
+    const timed = { ...where, scheduleNextDueAt: { gt: now } }
+    const cleared = await tx.task.findMany({
+      where: timed,
+      select: { id: true, scheduleAt: true, scheduleNextDueAt: true, scheduleSetByUserId: true, scheduleSetByAgentId: true },
+    })
+    if (cleared.length > 0) await tx.task.updateMany({ where: { id: { in: cleared.map(t => t.id) } }, data: CLEARED_START_TIME })
+    return { tasks, startTimes: cleared.length, cleared }
   })
-  return { tasks, startTimes }
 }
 
 /**
@@ -61,6 +71,27 @@ export async function restoreRunning(tasks: PendingTask[]): Promise<void> {
       data: { ...withExecutionState({ runState: 'RUN_ACTIVE' as const, runStateReason: task.runStateReason }), runId: task.runId },
     })
   }
+}
+
+/**
+ * Undoes `takeOutOfLine` whole: every task it settled goes back to the run state it had, and every start time it
+ * cleared is set again. A task something else changed since is left as it now is.
+ */
+export async function putBackInLine({ tasks, cleared }: TakenOutOfLine): Promise<void> {
+  await prisma.$transaction(async tx => {
+    for (const task of tasks) {
+      await tx.task.updateMany({
+        where: { id: task.id, runState: 'RUN_NONE' },
+        data: {
+          ...withExecutionState({ runState: task.runState, runStateReason: task.runStateReason }),
+          runId: task.runId, runStartedBy: task.runStartedBy,
+        },
+      })
+    }
+    for (const { id, ...startTime } of cleared) {
+      await tx.task.updateMany({ where: { id, scheduleNextDueAt: null }, data: startTime })
+    }
+  })
 }
 
 export type StopAgentResult = { withdrawn: number; cancelled: number }

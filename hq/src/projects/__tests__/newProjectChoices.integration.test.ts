@@ -101,3 +101,19 @@ describe('New project: who can find it and its dates, in the one write (N14, S14
       .rejects.toMatchObject({ statusCode: 400 })
   })
 })
+
+describe('New project takes only the fields it names', () => {
+  it('refuses a posted personal owner with a clear 400, making nothing', async () => {
+    const { sam, space } = await financeAdmin()
+    const posted = { spaceId: space.id, name: 'Audit', siteId: 's1', personalOwnerId: sam.id } as Parameters<typeof createProject>[0]
+    await expect(createProject(posted, as(sam))).rejects.toMatchObject({ statusCode: 400, message: expect.stringMatching(/personal project/) })
+    expect(await prisma.project.count({ where: { name: 'Audit' } })).toBe(0)
+  })
+
+  it('passes nothing else posted through to the project', async () => {
+    const { sam, space } = await financeAdmin()
+    const posted = { spaceId: space.id, name: 'Audit', siteId: 's1', defaultAgentId: 'not-an-agent' } as Parameters<typeof createProject>[0]
+    const made = await createProject(posted, as(sam))
+    expect((await prisma.project.findUniqueOrThrow({ where: { id: made.id } })).defaultAgentId).toBeNull()
+  })
+})

@@ -7,7 +7,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { prisma } from '../../test/db'
-import { createUserWithRole, createProject, createTeamSpace, ensureExecutionSite } from '../../test/factories'
+import { createAgent, createUserWithRole, createProject, createTeamSpace, ensureExecutionSite } from '../../test/factories'
 
 vi.mock('wasp/server', async () => {
   const actual = await vi.importActual<any>('wasp/server')
@@ -26,6 +26,8 @@ import { requireProjectVisible } from '../resourceEntitlement'
 import { isProjectMember, projectRole, projectStanding, requireMayWorkInProject, requireProjectAdmin } from '../membership'
 import { removePerson } from '../../settings/leaving'
 import { createInvite } from '../../auth/actions'
+import { LOST_ACCESS_REASON } from '../../agents/taskExecutionReasons'
+import { makeTask } from './projectsHarness'
 
 const as = (user: { id: string }) => ({ user }) as any
 
@@ -80,10 +82,26 @@ describe('Remove on a closed project @SR14 @SR6 @SC-2320', () => {
     const alone = await createProject({ name: 'Board pack', accessLevel: 'PRIVATE', spaceId: c.space.id })
     await prisma.projectMember.create({ data: { projectId: alone.id, userId: c.admin.id, role: 'ADMIN' } })
     await closeProject({ projectId: alone.id }, as(c.admin))
+    // A closed project the org admin is in, where tasks are done on the person's behalf: asked nothing, they wait.
+    const talks = await createProject({ name: 'Conference talks', accessLevel: 'PRIVATE', spaceId: c.space.id })
+    await prisma.projectMember.createMany({ data: [
+      { projectId: talks.id, userId: c.member.id, role: 'ADMIN' },
+      { projectId: talks.id, userId: c.admin.id, role: 'MEMBER' },
+      { projectId: talks.id, userId: c.orgAdmin.id, role: 'MEMBER' },
+    ] })
+    const agent = await createAgent()
+    const open = await Promise.all([c.project.id, talks.id].map(projectId => makeTask(projectId, { state: 'TODO', onBehalfOfUserId: c.admin.id, assignedAgentId: agent.id })))
+    await closeProject({ projectId: talks.id }, as(c.member))
 
     // The take-over is the one choice relied on; built apart so the call holds whether or not the choice is asked.
     const args = { userId: c.admin.id, nextAdmins: [c.project.id, alone.id].map(projectId => ({ projectId, userId: c.orgAdmin.id })) }
     await removePerson(args, as(c.orgAdmin))
+
+    for (const task of open) {
+      expect(await prisma.task.findUniqueOrThrow({ where: { id: task.id } })).toMatchObject({
+        onBehalfOfUserId: c.admin.id, runState: 'RUN_BLOCKED', runStateReason: LOST_ACCESS_REASON,
+      })
+    }
 
     for (const projectId of [c.project.id, alone.id]) {
       expect(await projectRole(projectId, c.orgAdmin.id)).toBe('ADMIN')

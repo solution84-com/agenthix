@@ -1,8 +1,9 @@
 /**
  * The lead's own calls cut by an hq restart (conversation layer spec, What "the call carries on" relies on). A call
  * hq was making itself lived in hq's process, so after a restart its operation is *uncertain*, and is reconciled
- * here: a read is run again, as the person who asked for it and as their authority stands now, and its result
- * delivered once, as any detached call's is; a write is not run again — it is reported as unknown whether it
+ * here: a read is run again, as the person who asked for it and as their authority stands now — or, when a person
+ * had approved it, with that approval as the person who gave it — and its result delivered once, as any detached
+ * call's is; a write is not run again — it is reported as unknown whether it
  * happened, and the lead is told to check before doing it again, never to repeat it blindly.
  *
  * A read is run again only from the arguments its row holds. A row that holds none is reported as cut short:
@@ -23,6 +24,7 @@ import { reachOfCall } from '../../tools/partReach'
 import { notInPart } from '../../coordinator/partTools'
 import { partFilterOf } from '../../members/parts'
 import { addPlacesRead } from '../../store/operations'
+import { runApprovedCall } from '../toolCalls/runApproved'
 
 const logger = new Logger('ConversationReconcile')
 
@@ -44,6 +46,8 @@ export interface UncertainCall {
 export interface CallReconcileDeps {
   /** Runs the read again, as the person who asked for it. */
   rerun(call: UncertainCall, args: unknown): Promise<unknown>
+  /** Runs a read a person had approved again, with that approval, as the person who gave it (toolCalls/runApproved.ts). */
+  rerunApproved(call: UncertainCall, args: Record<string, unknown>, approverId: string): Promise<OperationEnd>
   settle: SettleOperation
   logError(message: string, err: unknown): void
 }
@@ -61,9 +65,23 @@ async function claim(operationId: string): Promise<boolean> {
   return count === 1
 }
 
+/** Who approved the call, when a person did: the latest answer to it on its card (toolCalls/answer.ts). */
+async function approverOf(operationId: string): Promise<string | null> {
+  const answer = await prisma.conversationMessage.findFirst({
+    where: { operationId, kind: 'APPROVAL_ANSWER', authorId: { not: null } },
+    orderBy: { seq: 'desc' },
+    select: { authorId: true, body: true },
+  })
+  if (!answer) return null
+  return openJson<{ answer?: unknown }>(answer.body).answer === 'approve' ? answer.authorId : null
+}
+
 async function endOfRead(call: UncertainCall, deps: CallReconcileDeps): Promise<OperationEnd> {
   if (call.args === null) return { state: 'FAILED', error: READ_CUT_SHORT }
   try {
+    // A read a person approved runs at Ask only with that approval: it is run again with it, as they ran it.
+    const approverId = await approverOf(call.id)
+    if (approverId) return await deps.rerunApproved(call, openJson<Record<string, unknown>>(call.args), approverId)
     const result = capResult(await deps.rerun(call, openJson<unknown>(call.args)))
     return { state: 'COMPLETED', result: { summary: typeof result === 'string' ? result : JSON.stringify(result) } }
   } catch (err) {
@@ -130,5 +148,12 @@ export async function reconcileUncertainCalls(deps: CallReconcileDeps): Promise<
 }
 
 export function callReconcileDeps(settle: SettleOperation): CallReconcileDeps {
-  return { rerun: rerunAsAsker, settle, logError: (message, err) => logger.error(message, err) }
+  return {
+    rerun: rerunAsAsker,
+    rerunApproved: (call, args, approverId) => runApprovedCall({
+      operationId: call.id, conversationId: call.conversationId, turnId: call.turnId, toolName: call.toolName, args,
+    }, approverId),
+    settle,
+    logError: (message, err) => logger.error(message, err),
+  }
 }

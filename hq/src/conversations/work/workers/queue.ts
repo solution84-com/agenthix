@@ -79,11 +79,13 @@ async function neededRuntime(operationId: string): Promise<string | null> {
 
 /**
  * Dispatches an ACCEPTED operation as a run of its worker, and records the run. False when it could not start, the
- * operation then ended as failed with why. A run that has already ended by the time it is recorded — its frames
- * came before the record — is applied from the site's own row.
+ * operation then ended as failed with why, or when it is gone — deleted with its place in between — which is nothing
+ * to dispatch. A run that has already ended by the time it is recorded — its frames came before the record — is
+ * applied from the site's own row.
  */
 export async function dispatchAccepted(operationId: string, input: RunInput = {}): Promise<boolean> {
-  const op = await prisma.operation.findUniqueOrThrow({ where: { id: operationId } })
+  const op = await prisma.operation.findUnique({ where: { id: operationId } })
+  if (!op) return false
   const boundaryName = await boundaryNameOf(op)
   try {
     const session = op.workerSessionId ? await prisma.agentSession.findUnique({ where: { id: op.workerSessionId } }) : null

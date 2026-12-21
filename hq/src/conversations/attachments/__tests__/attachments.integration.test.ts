@@ -8,6 +8,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
+import { isAttachmentId } from '@agenthix/core'
 import { prisma } from '../../../test/db'
 import { createConversation, createUserWithRole } from '../../../test/factories'
 
@@ -24,7 +25,7 @@ vi.mock('../../coordinator/scheduler', async (importOriginal) => ({
 }))
 
 import { sendConversationMessage } from '../../sendMessage'
-import { addAttachmentWith } from '../adding'
+import { UNSENT_MAX, addAttachmentWith } from '../adding'
 import { addAttachmentDeps, shareAsAttachment } from '../addingDeps'
 import { conversationAttachmentsWith } from '../reading'
 import { linkDeps } from '../operations'
@@ -98,6 +99,19 @@ describe('attachments on a message @SC-2264', () => {
     }, { user: { id: person.id } })
     const row = await prisma.conversationAttachment.findFirstOrThrow({ where: { conversationId: conversation.id } })
     expect(row).toMatchObject({ name: kept.name, messageId: sent.messageId })
+  })
+
+  it('holds the limit of unsent files when many are added at once, keeping no file it refused @SC-2263', async () => {
+    const { person, conversation } = await conversationOf()
+    const tries = UNSENT_MAX + 6
+    const results = await Promise.allSettled(Array.from({ length: tries }, (_, i) => add(person.id, conversation.id, `shot-${i}.png`)))
+
+    expect(results.filter(r => r.status === 'fulfilled')).toHaveLength(UNSENT_MAX)
+    for (const r of results) if (r.status === 'rejected') expect(r.reason).toMatchObject({ statusCode: 429 })
+    expect(await prisma.conversationAttachment.count({ where: { conversationId: conversation.id } })).toBe(UNSENT_MAX)
+    // One item folder in the store for each kept, none for a refused one.
+    const folders = await fs.readdir(storage, { recursive: true }).then(entries => entries.filter(e => isAttachmentId(path.basename(e))))
+    expect(folders).toHaveLength(UNSENT_MAX)
   })
 
   it("shows an unsent one only to its adder", async () => {

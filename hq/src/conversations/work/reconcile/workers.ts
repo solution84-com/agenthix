@@ -22,7 +22,7 @@ import { settleOperation } from '../../coordinator/mailbox'
 import { openText } from '../../sealing'
 import { dispatchAccepted, schedulePump } from '../workers/queue'
 import { handleWorkerRunStatus } from '../workers/runEvents'
-import { frameOfRun } from '../workers/runReads'
+import { continueAfterAnswerText, frameOfRun } from '../workers/runReads'
 import { isBriefInput } from '../workers/opening'
 import { eachOperation } from './each'
 
@@ -89,11 +89,12 @@ async function continueAfterAnswer(op: WorkerOp, siteId: string, askingRunId: st
         data: { state: 'WAITING_FOR_APPROVAL', siteId, runId: askingRunId },
       })
       return
+    // Told as an answer from a person is (workers/owner.ts), its note aside, which only that answer carried.
     case 'APPROVED':
-      await dispatchAccepted(op.id, { text: CONTINUE_AFTER_APPROVAL, hidden: true })
+      await dispatchAccepted(op.id, { text: continueAfterAnswerText(CONTINUE_AFTER_APPROVAL), hidden: true })
       return
     case 'REJECTED':
-      await dispatchAccepted(op.id, { text: continueAfterDenial(asked.pendingManifest, null), hidden: true })
+      await dispatchAccepted(op.id, { text: continueAfterAnswerText(continueAfterDenial(asked.pendingManifest, null)), hidden: true })
       return
     default:
       if (await settleOperation(op.id, { state: 'FAILED', error: REPLACED_REQUEST_REFUSAL })) schedulePump(op.workerSessionId)

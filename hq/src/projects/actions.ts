@@ -71,6 +71,8 @@ import {
   createTaskComment,
 } from './projectService'
 
+const PERSONAL_IS_ELSEWHERE = 'New project makes a shared project in a team space; a personal project is made in your own space. Nothing was changed.'
+
 export const createProject: CreateProject<
   {
     name: string; description?: string; productId?: string; programId?: string; key?: string; siteId?: string; billingProfileId?: string; spaceId: string
@@ -82,6 +84,7 @@ export const createProject: CreateProject<
   // the creator becomes its first admin. Who pays for it, and which product or program it is filed under, stay an
   // organisation admin's, as they are once it exists.
   await requireRole(context, 'MEMBER', 'Creating a project')
+  if ((args as { personalOwnerId?: unknown }).personalOwnerId !== undefined) throw new HttpError(400, PERSONAL_IS_ELSEWHERE)
   if (typeof args.spaceId !== 'string' || !args.spaceId.trim()) {
     throw new HttpError(400, 'Choose a space for the project. Nothing was changed.')
   }
@@ -114,9 +117,13 @@ export const createProject: CreateProject<
     throw new HttpError(400, 'That Execution Site is not available')
   }
 
-  const { siteId: _siteId, spaceId: _spaceId, startsOn: _startsOn, finishesOn: _finishesOn, ...rest } = args
+  // Only the fields the dialog sends are taken: nothing else posted reaches the project.
+  const { name, description, productId, programId, key, billingProfileId, accessLevel } = args
   try {
-    return await createProjectRecord({ ...rest, dates, executionSiteId: site.id, createdByUserId: context.user!.id, space: { id: space.id } })
+    return await createProjectRecord({
+      name, description, productId, programId, key, billingProfileId, accessLevel,
+      dates, executionSiteId: site.id, createdByUserId: context.user!.id, space: { id: space.id },
+    })
   } catch (err) {
     // The project's starter documents are seeded by the site that holds them,
     // so a site that is down or refuses the seed is reported as what it is

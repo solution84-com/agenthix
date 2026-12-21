@@ -26,6 +26,7 @@ import { addProjectMember, setProjectMemberRole, setProjectAccessLevel, joinProj
 import { projectStanding, requireMayWorkInProject } from '../membership'
 import { taskStanding } from '../taskAccess'
 import * as siteStore from '../../test/fakes/siteRuntimeStore'
+import { taskRunner } from '../../test/fakes/TaskRunner'
 
 let SITE: string
 const as = (user: { id: string }) => ({ user }) as any
@@ -48,8 +49,8 @@ async function busyProject() {
     { projectId: project.id, userId: viewer.id, role: 'VIEWER' },
   ] })
   const agent = await createAgent()
-  const running = await makeTask(project.id, { title: 'Reconcile the ledger', runState: 'RUN_ACTIVE', runId: 'r-task', assignedAgentId: agent.id })
-  const queued = await makeTask(project.id, { runState: 'RUN_QUEUED', assignedAgentId: agent.id })
+  const running = await makeTask(project.id, { title: 'Reconcile the ledger', runState: 'RUN_ACTIVE', executionState: 'RUNNING', runId: 'r-task', assignedAgentId: agent.id })
+  const queued = await makeTask(project.id, { runState: 'RUN_QUEUED', runStartedBy: 'person', executionState: 'WAITING', assignedAgentId: agent.id })
   const open = await makeTask(project.id, { state: 'TODO' })
   const taskSession = await createSession({ userId: admin.id, agentId: agent.id, sessionType: 'task', taskId: running.id })
   const theirChat = await createSession({ userId: member.id, agentId: agent.id, primaryOwnerType: 'project', primaryOwnerId: project.id })
@@ -60,6 +61,23 @@ async function busyProject() {
     enabled: true, nextDueAt: new Date(Date.now() + 3_600_000),
   } })
   return { admin, member, viewer, outsider, project, agent, running, queued, open, routine }
+}
+
+/** A task with a Run at… time still to come, set by the project's member. */
+async function withStartTime(c: Awaited<ReturnType<typeof busyProject>>) {
+  const at = new Date(Date.now() + 3_600_000)
+  return makeTask(c.project.id, { scheduleAt: at, scheduleNextDueAt: at, scheduleSetByUserId: c.member.id })
+}
+
+/** What Close takes out of line, for every task of the project, to compare before and after. */
+function linesOf(projectId: string) {
+  return prisma.task.findMany({
+    where: { projectId }, orderBy: { id: 'asc' },
+    select: {
+      id: true, runState: true, runStateReason: true, executionState: true, runId: true, runStartedBy: true,
+      scheduleAt: true, scheduleNextDueAt: true, scheduleSetByUserId: true, scheduleSetByAgentId: true,
+    },
+  })
 }
 
 /** SR6's acts, from this person: each refused, nothing changed. */
@@ -121,16 +139,52 @@ describe('Close caps every standing at reading (S18) @SR6 @SC-2315', () => {
     expect((await prisma.routine.findUniqueOrThrow({ where: { id: c.routine.id } })).enabled).toBe(false)
   })
 
-  it('opens it again when its runs cannot be confirmed stopped, its running task put back as it was', async () => {
+  it('opens it again exactly as it was when its runs cannot be confirmed stopped: running, queued and start times put back', async () => {
     const c = await busyProject()
+    await withStartTime(c)
+    const before = await linesOf(c.project.id)
     siteStore.makeSiteUnreachable(SITE)
     await expect(closeProject({ projectId: c.project.id }, as(c.admin))).rejects.toThrow(/was not closed/)
     siteStore.makeSiteReachable(SITE)
 
     expect((await prisma.project.findUniqueOrThrow({ where: { id: c.project.id } })).closedAt).toBeNull()
-    expect((await prisma.task.findUniqueOrThrow({ where: { id: c.running.id } })).runState).toBe('RUN_ACTIVE')
+    expect(await linesOf(c.project.id)).toEqual(before)
+    // Its queued task's agent goes on with its line, in case its run ended in between.
+    expect(taskRunner.triggerNext).toHaveBeenCalledWith(expect.objectContaining({ id: c.agent.id }), c.project.id)
     expect(await prisma.projectChange.count({ where: { projectId: c.project.id } })).toBe(0)
     expect((await prisma.routine.findUniqueOrThrow({ where: { id: c.routine.id } })).enabled).toBe(true)
+  })
+
+  it('is still opened again, telling why the close failed, when putting its tasks back fails too', async () => {
+    const c = await busyProject()
+    siteStore.makeSiteUnreachable(SITE)
+    // The first transaction takes the tasks out of line; the second, putting them back, fails.
+    const real = prisma.$transaction.bind(prisma)
+    let calls = 0
+    vi.spyOn(prisma, '$transaction').mockImplementation(((...args: Parameters<typeof prisma.$transaction>) => {
+      calls += 1
+      return calls === 2 ? Promise.reject(new Error('the database went away')) : real(...args)
+    }) as typeof prisma.$transaction)
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+
+    await expect(closeProject({ projectId: c.project.id }, as(c.admin))).rejects.toThrow(/was not closed/)
+    siteStore.makeSiteReachable(SITE)
+
+    expect(calls).toBe(2)
+    expect((await prisma.project.findUniqueOrThrow({ where: { id: c.project.id } })).closedAt).toBeNull()
+  })
+
+  it('opens it again exactly as it was when taking its tasks out of line fails, and stops nothing', async () => {
+    const c = await busyProject()
+    await withStartTime(c)
+    const before = await linesOf(c.project.id)
+    vi.spyOn(prisma, '$transaction').mockRejectedValueOnce(new Error('the database went away'))
+    await expect(closeProject({ projectId: c.project.id }, as(c.admin))).rejects.toThrow(/went away/)
+
+    expect((await prisma.project.findUniqueOrThrow({ where: { id: c.project.id } })).closedAt).toBeNull()
+    expect(await linesOf(c.project.id)).toEqual(before)
+    expect(siteStore.cancelledRuns).toEqual([])
+    expect(await prisma.projectChange.count({ where: { projectId: c.project.id } })).toBe(0)
   })
 })
 

@@ -43,6 +43,8 @@ export interface MailboxDeps {
   events: ConversationEvents
   /** The ledger (long/): an ended operation's entry trimmed to its one line. */
   ledger?: Pick<LedgerKeeper, 'closeOperation'>
+  /** Declines what waits in a closed conversation (closing.ts); a request that arrives after the close is declined so. */
+  declineWaiting?(conversationId: string): Promise<void>
 }
 
 type CardInput =
@@ -168,9 +170,10 @@ export function createMailbox(deps: MailboxDeps): Mailbox {
       const written = await writeCard(op.conversationId, op.id, `approval:${op.id}:${request.runId}`, { kind: 'APPROVAL_REQUEST', body }, false)
       await announce(op.conversationId, op.id, op.state, op.title)
       if (!written.duplicate) deps.events.message(op.conversationId, written.message)
-      // A closed conversation declines what waits in it (its owner's to do): nobody is asked there. A repeat
-      // notifies again what the first may have stopped short of; the reader is told once.
-      if (!written.closed) await deps.notify({ conversationId: op.conversationId, card: written.message as CardNotice['card'], line: approvalLine(body), approval: true })
+      // A closed conversation declines what waits in it, as its close did: nobody is asked there, and nobody could
+      // answer. A repeat notifies again what the first may have stopped short of; the reader is told once.
+      if (written.closed) await deps.declineWaiting?.(op.conversationId)
+      else await deps.notify({ conversationId: op.conversationId, card: written.message as CardNotice['card'], line: approvalLine(body), approval: true })
     },
   }
   return mailbox
@@ -181,6 +184,8 @@ export const mailbox: Mailbox = createMailbox({
   notify: notifyCard,
   events: conversationEvents,
   ledger,
+  // Loaded when used: closing.ts reaches every operation's owner, which settle through this mailbox.
+  declineWaiting: async conversationId => (await import('../closing')).declineWaitingIn(conversationId),
 })
 
 export const settleOperation = createSettleOperation(() => mailbox)

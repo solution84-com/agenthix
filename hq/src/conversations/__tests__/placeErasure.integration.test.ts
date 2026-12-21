@@ -6,7 +6,7 @@
  */
 import { describe, it, expect, vi } from 'vitest'
 import { prisma } from '../../test/db'
-import { createConversation, createProject, joinProjectAs } from '../../test/factories'
+import { createAgent, createConversation, createProject, joinProjectAs } from '../../test/factories'
 
 process.env.SECRETS_MASTER_KEY = Buffer.alloc(32, 7).toString('base64')
 
@@ -78,6 +78,59 @@ describe('deleting a project @SC-2270', () => {
     expect((row.ledger as Array<{ id: string }>).map(e => e.id)).toEqual(['e3'])
     // Numbers are never given back.
     expect(row.lastSeq).toBe(3)
+  })
+
+  it('deletes the notifications about its work, and keeps the others', async () => {
+    const payments = await createProject()
+    const { conversation, op, card } = await conversationUsing(payments.id)
+    const person = conversation.openedById
+    const about = (data: { operationId?: string; subjectKey?: string }) => prisma.notification.create({
+      data: { userId: person, type: 'conversation_result', title: 'Ada', body: '3 refunds over the limit', conversationId: conversation.id, ...data },
+    })
+    await about({ operationId: op.id, subjectKey: `card:${card.message.id}` })
+    // A card's notice that names only its card goes too.
+    await about({ subjectKey: `card:${card.message.id}` })
+    const kept = await about({ subjectKey: 'card:another' })
+
+    await deleteProject(payments.id)
+
+    expect((await prisma.notification.findMany({ where: { userId: person }, select: { id: true } })).map(n => n.id)).toEqual([kept.id])
+  })
+
+  it('deletes the notifications that name it or one of its tasks by link, and keeps those of a project whose key only starts alike', async () => {
+    const payments = await createProject({ key: 'PAY' })
+    await createProject({ key: 'PAYX' })
+    const person = (await createConversation()).openedById
+    const notice = (actionUrl: string) => prisma.notification.create({ data: { userId: person, type: 'task_waiting', title: 't', body: 'b', actionUrl } })
+    await notice('/tasks/PAY-3')
+    await notice('/projects/PAY')
+    await notice('/projects/PAY/board')
+    const kept = await notice('/tasks/PAYX-3')
+    const routine = await prisma.routine.create({ data: {
+      projectId: payments.id, title: 'Weekly summary', agentId: (await createAgent()).id, onBehalfOfUserId: person, cron: '0 9 * * *', timezone: 'UTC',
+    } })
+    await prisma.notification.create({ data: { userId: person, type: 'routine_failing', title: 't', body: 'b', subjectKey: routine.id } })
+
+    await deleteProject(payments.id)
+
+    expect((await prisma.notification.findMany({ where: { userId: person }, select: { id: true } })).map(n => n.id)).toEqual([kept.id])
+  })
+
+  it('clears the voice recaps of the conversations its deletion touches, and keeps the others of the same person', async () => {
+    const payments = await createProject()
+    const { conversation } = await conversationUsing(payments.id)
+    const homed = await createConversation({ home: 'PROJECT', projectId: payments.id, openedById: conversation.openedById })
+    const unrelated = await createConversation({ openedById: conversation.openedById })
+    for (const c of [conversation, homed, unrelated]) {
+      await prisma.conversation.update({ where: { id: c.id }, data: { voiceRecap: 'Three refunds in Payments are over the limit.' } })
+    }
+
+    await deleteProject(payments.id)
+
+    const recap = async (id: string) => (await prisma.conversation.findUniqueOrThrow({ where: { id } })).voiceRecap
+    expect(await recap(conversation.id)).toBeNull()
+    expect(await recap(homed.id)).toBeNull()
+    expect(await recap(unrelated.id)).toBe('Three refunds in Payments are over the limit.')
   })
 
   it('leaves the records of other places alone', async () => {

@@ -97,6 +97,12 @@ describe('adding a photo or file to a message @SC-2263', () => {
     expect(written).toEqual([])
   })
 
+  it('refuses one the record step finds over the limit, filled by uploads made together, and removes its file', async () => {
+    const { d, removed } = deps({ record: async () => null })
+    await expect(add(d)).rejects.toMatchObject({ statusCode: 429 })
+    expect(removed).toEqual([{ conversationId: 'c1', kind: 'attachment', itemId: '20261124T101200456Z-3f2e1d0c' }])
+  })
+
   it('writes no record when the file could not be written', async () => {
     const { d, recorded } = deps({ write: async () => { throw new Error('disk full') } })
     await expect(add(d)).rejects.toMatchObject({ statusCode: 500 })

@@ -6,9 +6,9 @@
  * brings its people and agents back into step with its teams, and leaves the routines off. Each is recorded as a `ProjectChange`. A person's Personal project is never closed.
  *
  * The order keeps it safe: `closedAt` is written first, by compare-and-set, so from that moment every write and every
- * start is refused and two Closes record once; only then is the line emptied and the runs stopped. When the runs
- * cannot be confirmed stopped the project is opened again, the running tasks put back, and the person told to try
- * again, as Stop every run does, so a project is never shown closed while its work still runs.
+ * start is refused and two Closes record once; only then is the line emptied and the runs stopped. When either step
+ * fails the project is opened again exactly as it was — every task taken out of line put back, every start time set
+ * again — and the person told to try again, so a project is never shown closed while its work still runs.
  */
 import { HttpError, prisma } from 'wasp/server'
 import type { Prisma } from '@prisma/client'
@@ -16,14 +16,18 @@ import { administersProject, isProjectVisibleTo, NOTHING_CHANGED, requireProject
 import { requireId } from './requireId'
 import { ROUTINE_CLOSED_REASON } from './closedProject'
 import { projectSessionsWhere, RunsNotConfirmedStopped, stopRunsOfSessions } from './projectRunStop'
-import { restoreRunning, takeOutOfLine } from './agentStop'
+import { putBackInLine, takeOutOfLine, type TakenOutOfLine } from './agentStop'
 import { notifyBoardsOfTasks } from './boardNotify'
+import { taskRunner } from '../agents/TaskRunner'
 import { personName } from '../sessions/transcriptAuthors'
 import { personById } from '../server/identity/people'
 import type { PersonSummary } from '../server/identity/personSummary'
 import { changeMemberships } from '../org/teams/membershipChange'
+import { Logger } from '../server/utils/logger'
 
 type Ctx = { user?: { id: string } | null }
+
+const logger = new Logger('CloseProject')
 
 /** A person waits on this, as on Stop every run. */
 const CLOSE_STOP_TIMEOUT_MS = 10_000
@@ -70,22 +74,31 @@ export const closeProject = async (args: ProjectIdArgs, context: Ctx): Promise<C
   const { count } = await prisma.project.updateMany({ where: { id: project.id, closedAt: null }, data: { closedAt, closedById: userId } })
   if (count === 0) throw new HttpError(409, `This project is closed already. ${NOTHING_CHANGED}`)
 
-  const { tasks, startTimes } = await takeOutOfLine({ projectId: project.id })
+  let taken: TakenOutOfLine | null = null
   let stopped: number
   try {
+    taken = await takeOutOfLine({ projectId: project.id })
     stopped = await stopRunsOfSessions(projectSessionsWhere(project.id), project.executionSite?.siteId ?? null, {
       timeoutMs: CLOSE_STOP_TIMEOUT_MS, by: await personName(userId),
     })
   } catch (err) {
-    await restoreRunning(tasks)
+    // Not closed means as it was: open again first, so the project is never left closed by a failure of what follows;
+    // then every task taken out of line goes back, and every start time cleared is set again. Each of those is logged
+    // if it fails, so the person is always told why the close failed, not why the putting back did.
     await prisma.project.updateMany({ where: { id: project.id, closedAt }, data: { closedAt: null, closedById: null } })
+    if (taken) {
+      const back = taken
+      await putBackInLine(back).catch(e => logger.error(`could not put back the tasks of project ${project.id} after a failed close`, e))
+      await nudgeLines(project.id, back.tasks.map(t => t.id)).catch(e => logger.warn(`could not restart the lines of project ${project.id}: ${String(e)}`))
+    }
     if (err instanceof RunsNotConfirmedStopped) {
       throw new HttpError(err.status, `Not every run here could be confirmed stopped, so the project was not closed: ${err.detail}. Try again.`)
     }
     throw err
   } finally {
-    await notifyBoardsOfTasks(tasks.map(t => t.id))
+    if (taken) await notifyBoardsOfTasks(taken.tasks.map(t => t.id))
   }
+  const { tasks, startTimes } = taken
 
   const routinesOff = await prisma.$transaction(async tx => {
     const { count: off } = await tx.routine.updateMany({
@@ -96,6 +109,15 @@ export const closeProject = async (args: ProjectIdArgs, context: Ctx): Promise<C
     return off
   })
   return { ok: true, closedAt, stopped, withdrawn: tasks.length + startTimes, routinesOff }
+}
+
+/** A queued task put back may have missed its agent's run ending in between: each of their agents' lines goes on. */
+async function nudgeLines(projectId: string, taskIds: string[]): Promise<void> {
+  const queued = await prisma.task.findMany({ where: { id: { in: taskIds }, runState: 'RUN_QUEUED' }, select: { assignedAgentId: true } })
+  const agentIds = [...new Set(queued.map(t => t.assignedAgentId).filter((id): id is string => !!id))]
+  if (agentIds.length === 0) return
+  const agents = await prisma.agent.findMany({ where: { id: { in: agentIds } } })
+  await Promise.all(agents.map(agent => taskRunner.triggerNext(agent, projectId)))
 }
 
 export const reopenProject = async (args: ProjectIdArgs, context: Ctx): Promise<ReopenProjectResult> => {

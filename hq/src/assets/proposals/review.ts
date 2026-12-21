@@ -48,11 +48,39 @@ async function reviewing(db: PrismaClient, reviewerId: string, proposalId: unkno
 
 export type AcceptInput = { proposalId: unknown; digest: unknown; files?: unknown; note?: unknown }
 
+/** How long a review may hold its proposal while it publishes; a publish is a few writes. */
+const REVIEW_HOLD_MS = 60_000
+
+/**
+ * Runs one review of the proposal at a time. Publishing goes through paths of their own, which write outside any one
+ * transaction, so the proposal can't be settled in the same transaction as its publish: instead a transaction holds a
+ * lock on the proposal for the whole review, and the second reviewer reads its state only once the first has settled
+ * it, and is refused before publishing anything.
+ *
+ * The lock is held across the publish because the proposal is settled only after it: released any earlier, a second
+ * reviewer would find it still open and publish again. The cost is that the holding transaction keeps a database
+ * connection idle while the publish writes through others, and a reviewer waiting holds one too. `REVIEW_HOLD_MS` caps
+ * each review's holding transaction, the wait for the lock included: a review still publishing after 60 s has it
+ * ended by Prisma and is answered with an error, though what it wrote stays; one that waited that long for the lock
+ * is answered with an error and changes nothing.
+ */
+async function oneReviewAtATime<T>(db: PrismaClient, proposalId: unknown, review: () => Promise<T>): Promise<T> {
+  if (typeof proposalId !== 'string') return review()
+  return db.$transaction(async tx => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`proposal-review:${proposalId}`}, 0))`
+    return review()
+  }, { timeout: REVIEW_HOLD_MS, maxWait: REVIEW_HOLD_MS })
+}
+
 /**
  * `assetId` is the Library skill accepting published, so the reviewer can go on to choose its agents; null in a place.
  * `switchedOn` is false when a place refused to switch the published skill on, so agents don't use it there yet.
  */
 export async function acceptProposal(db: PrismaClient, reviewerId: string, input: AcceptInput): Promise<{ state: OutcomeState; version: string; assetId: string | null; switchedOn: boolean }> {
+  return oneReviewAtATime(db, input.proposalId, () => accepting(db, reviewerId, input))
+}
+
+async function accepting(db: PrismaClient, reviewerId: string, input: AcceptInput): Promise<{ state: OutcomeState; version: string; assetId: string | null; switchedOn: boolean }> {
   const { proposal, ctx, reviewer } = await reviewing(db, reviewerId, input.proposalId, input.digest)
   const proposed = await readContent(proposal.digest, db)
   const files = input.files === undefined || input.files === null ? proposed : draftFiles(input.files, { manifestAllowed: ctx !== null })
@@ -68,11 +96,13 @@ export async function acceptProposal(db: PrismaClient, reviewerId: string, input
 }
 
 export async function rejectProposal(db: PrismaClient, reviewerId: string, input: { proposalId: unknown; digest: unknown; note: unknown }): Promise<{ state: 'REJECTED' }> {
-  const { proposal, reviewer } = await reviewing(db, reviewerId, input.proposalId, input.digest)
-  const note = typeof input.note === 'string' ? input.note.trim().slice(0, NOTE_MAX) : ''
-  if (!note) throw new ProposalRefused(`Say why it isn't accepted; the agent and the person read it. ${NOTHING}`)
-  await settle(db, proposal, reviewer.userId, 'REJECTED', note, null)
-  return { state: 'REJECTED' }
+  return oneReviewAtATime(db, input.proposalId, async () => {
+    const { proposal, reviewer } = await reviewing(db, reviewerId, input.proposalId, input.digest)
+    const note = typeof input.note === 'string' ? input.note.trim().slice(0, NOTE_MAX) : ''
+    if (!note) throw new ProposalRefused(`Say why it isn't accepted; the agent and the person read it. ${NOTHING}`)
+    await settle(db, proposal, reviewer.userId, 'REJECTED', note, null)
+    return { state: 'REJECTED' as const }
+  })
 }
 
 /** A draft someone is working on is never written over by an accepted proposal. */
