@@ -11,6 +11,12 @@
 # image is already built (scripts/images/free-disk.mjs).
 set -uo pipefail
 cd "$(dirname "$0")/../.." || exit 2
+# No credential helper for this script's Docker commands, which can wait on one for ever with no terminal; the images
+# it pulls are public (scripts/dev/docker-config.mjs). A DOCKER_CONFIG the caller set is kept.
+if [ -z "${DOCKER_CONFIG:-}" ]; then
+  DOCKER_CONFIG="$(node scripts/dev/docker-config.mjs)" || exit 2
+  if [ -n "$DOCKER_CONFIG" ]; then export DOCKER_CONFIG; else unset DOCKER_CONFIG; fi
+fi
 
 TOOLS_KEY="$(node scripts/images/keys.mjs --worktree --tools-key)" || { echo "Could not compute the tools stage key." >&2; exit 2; }
 KEYS="$(node scripts/images/keys.mjs --worktree --json)" || { echo "Could not compute the content keys." >&2; exit 2; }

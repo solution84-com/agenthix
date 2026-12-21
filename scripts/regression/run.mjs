@@ -67,6 +67,7 @@ import { startTestDatabase } from './testdb.mjs'
 import { ROOT } from './stack.mjs'
 import { readChanges } from './changes.mjs'
 import { reminderLines } from './reminders.mjs'
+import { dockerConfigWithoutHelper } from '../dev/docker-config.mjs'
 
 const MAX_RERUNS = 25
 const CORES = availableParallelism()
@@ -453,5 +454,9 @@ async function runAll(o, steps, logs, deps, lockPath, wholeClaim) {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  // No credential helper for the run's Docker commands, its steps' included: one can wait for ever with no terminal,
+  // and the images the run pulls are public. A DOCKER_CONFIG the caller set is kept.
+  const dockerConfig = dockerConfigWithoutHelper()
+  if (dockerConfig) process.env.DOCKER_CONFIG = dockerConfig
   process.exit((await main(process.argv.slice(2))) ? 0 : 1)
 }

@@ -33,6 +33,12 @@ fail() { printf '\nThe install test failed: %s\n' "$*" >&2; exit 1; }
 
 command -v docker >/dev/null || fail 'Docker is not on this machine.'
 command -v node >/dev/null || fail 'Node is not on this machine.'
+# No credential helper for this script's Docker commands, which can wait on one for ever with no terminal; the images
+# it pulls are public (scripts/dev/docker-config.mjs). A DOCKER_CONFIG the caller set is kept.
+if [ -z "${DOCKER_CONFIG:-}" ]; then
+  DOCKER_CONFIG="$(node "$ROOT/scripts/dev/docker-config.mjs")" || fail 'could not make a Docker configuration without a credential helper.'
+  if [ -n "$DOCKER_CONFIG" ]; then export DOCKER_CONFIG; else unset DOCKER_CONFIG; fi
+fi
 
 # --- Names, from core's branding module, never written here ----------------------------------------------------
 if [ ! -f "$ROOT/core/dist/index.js" ]; then
