@@ -531,7 +531,7 @@ hq-only shared pieces (`hq/src/shared/components/`), kept out of `@agenthix/ui` 
 
 **`ui/src/people/`** — person-domain composites:
 - `PersonAvatar`, `PersonProfileCardView`
-- A project's people: `ProjectPeopleList`, `ProjectPersonView`, `AddPeopleView`, `RemovePersonView`, `ProjectPreviewView`
+- A project's people: `ProjectPersonView`, `RemovePersonView`, `ProjectPreviewView`
 - Pure rules: `isLastAdmin` (`lastAdmin.ts`) and the wording in `personLines.ts` (`orgRoleLabel`, `projectRoleLabel`, `personStatusLine`, …)
 
 **`ui/src/voice/`** — voice calls:

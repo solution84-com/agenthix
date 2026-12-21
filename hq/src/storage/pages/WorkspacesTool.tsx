@@ -51,7 +51,6 @@ export function WorkspacesTool({ owner, siteLabel }: { owner: Owner; siteLabel: 
             repository={w.repoUrl ? repoName(w.repoUrl) : null}
             site={siteLabel}
             onOpen={() => url.set({ workspace: w.id })}
-            previewRunning={false}
             action={w.repoUrl ? undefined : (
               <button type="button" className={FILES_BUTTON} onClick={() => url.set({ workspace: w.id, connect: '1' })}>Connect GitHub</button>
             )}

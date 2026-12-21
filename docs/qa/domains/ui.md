@@ -68,8 +68,8 @@ updated: 2026-11-03
 - **Note:** Consumed by `hq`.
 
 ### 9. People
-- **Files (11):** `src/people/` (AddPeopleView.tsx, PersonAvatar.tsx, PersonProfileCardView.tsx, ProjectPeopleList.tsx, ProjectPersonView.tsx, ProjectPreviewView.tsx, RemovePersonView.tsx, index.ts, lastAdmin.ts, personLines.ts, types.ts)
-- **Ops:** `AddPeopleView`, `PersonAvatar`, `PersonProfileCardView`, `ProjectPeopleList`, `ProjectPersonView`, `ProjectPreviewView`, `RemovePersonView`, `lastAdmin`
+- **Files (10):** `src/people/` (PersonAvatar.tsx, PersonProfileCardView.tsx, ProjectPersonView.tsx, ProjectPreviewView.tsx, RemovePersonView.tsx, index.ts, lastAdmin.ts, personLines.ts, rowButton.ts, types.ts)
+- **Ops:** `PersonAvatar`, `PersonProfileCardView`, `ProjectPersonView`, `ProjectPreviewView`, `RemovePersonView`, `lastAdmin`
 - **Note:** `people/lastAdmin.ts` is the client-side guard against removing the last administrator (the server enforces it too). Consumed by `hq`.
 
 ### 10. Conversation transcript & replies

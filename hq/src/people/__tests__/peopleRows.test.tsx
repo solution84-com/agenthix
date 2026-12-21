@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
-/** The People rows and the preview's names (every screen reviewed, People walkthrough). */
+/** The preview's names (every screen reviewed, People walkthrough). */
 import React from 'react'
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { render, screen, cleanup, within } from '@testing-library/react'
+import { render, screen, cleanup } from '@testing-library/react'
 
 const uiLucideReactPath = vi.hoisted(() => {
   const uiEntry = require.resolve('@agenthix/ui/people')
@@ -13,52 +13,13 @@ vi.mock(uiLucideReactPath, async (importOriginal) => {
   return { ...(await importOriginal<object>()), Search: icon, ChevronDown: icon, Loader2: icon, Plus: icon, Check: icon }
 })
 import {
-  ProjectPeopleList, AddPeopleView, ProjectOverviewView,
-  type PersonData, type ProjectPersonRowData, type ProjectPreviewData,
+  ProjectOverviewView, type PersonData, type ProjectPreviewData,
 } from '@agenthix/ui/people'
 
 afterEach(cleanup)
 
-const NOW = new Date('2026-10-08T12:00:00Z')
-const noop = () => {}
 const avatar = (p: { name: string }) => <span>{p.name.slice(0, 2)}</span>
 const person = (id: string, name: string, handle: string | null = id): PersonData => ({ userId: id, name, handle, avatarUrl: null, state: 'active' })
-const idle = { state: 'idle' as const, lead: null, needsYouCount: 0, runningCount: 0 }
-const counts = { todo: 0, inProgress: 0, done: 0, needsYou: 0, running: 0, total: 0 }
-const row = (p: PersonData): ProjectPersonRowData => ({ person: p, role: 'MEMBER', joinedAt: '2026-09-03T08:00:00Z', now: idle, items: [], tasks: counts, lastActiveAt: null })
-
-describe('a person in the People list @SC-597', () => {
-  it('is a plain row, not a bordered card, whose one button covers the whole row', () => {
-    render(<ProjectPeopleList people={[row(person('u1', 'Dana Weber'))]} meId="u0" accessLevel="OPEN" now={NOW} renderAvatar={avatar} onOpenPerson={noop} />)
-    const button = screen.getByRole('button', { name: 'Open Dana Weber' })
-    expect(button.className).toContain('after:inset-0')
-    const item = button.closest('li')!
-    expect(item.className).toContain('relative')
-    expect(item.className).not.toMatch(/\bborder\b/)
-  })
-
-  it('keeps a picture\'s profile trigger above the row\'s button', () => {
-    render(
-      <ProjectPeopleList
-        people={[row(person('u1', 'Dana Weber'))]} meId="u0" accessLevel="OPEN" now={NOW} renderAvatar={avatar} onOpenPerson={noop}
-        profileOf={(_id, children) => <span role="button" aria-label="profile">{children}</span>}
-      />,
-    )
-    expect(within(screen.getByRole('button', { name: 'profile' })).getByText('Da').parentElement!.className).toContain('z-10')
-  })
-})
-
-describe('a person in Add people @SC-599', () => {
-  it('adds from anywhere on the row: the Add button covers it', () => {
-    render(
-      <AddPeopleView
-        people={[{ person: person('u1', 'Dana Weber', 'dana'), orgRole: 'MEMBER', projectCount: 1, isMember: false }]}
-        meId="u0" role="MEMBER" onRoleChange={noop} renderAvatar={avatar} addingId={null} onAdd={noop} onBack={noop}
-      />,
-    )
-    expect(screen.getByRole('button', { name: 'Add Dana Weber' }).className).toContain('after:inset-0')
-  })
-})
 
 describe('the preview\'s names', () => {
   const many = Array.from({ length: 14 }, (_, i) => person(`u${i}`, `Person Number${i}`))

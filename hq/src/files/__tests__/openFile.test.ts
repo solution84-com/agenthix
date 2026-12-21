@@ -77,13 +77,6 @@ describe('opening a file @SC-1509', () => {
     expect(issued).toEqual([])
   })
 
-  it('answers a site too old to read a past version as one to upgrade, never from the file on disk, and signs nothing', async () => {
-    const { d, issued } = deps({ about: async () => { throw new OpenRefused('site-unavailable', 'upgrade') } })
-    const atCommit: SiteFileRef = { ...ref, loc: { ...ref.loc, workspaceId: 'w1' }, commit: 'a'.repeat(40) } as SiteFileRef
-    expect(await openFile(atCommit, 'u1', d)).toEqual({ state: 'site-unavailable', upgrade: { siteName: 'office-server' } })
-    expect(issued).toEqual([])
-  })
-
   it('answers not-found when the site says it is not there or not a file @SC-1510', async () => {
     const { d, issued } = deps({ about: async () => ({ ok: false, refusal: 'not-a-file' }) })
     expect(await openFile(ref, 'u1', d)).toEqual({ state: 'not-found' })

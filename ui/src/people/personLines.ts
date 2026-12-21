@@ -126,3 +126,10 @@ export function pickerSubline(p: { handle: string | null; roleLabel: string; pro
   else if (p.projectCount > 0) parts.push(`in ${p.projectCount} ${p.projectCount === 1 ? 'project' : 'projects'}`)
   return parts.filter(Boolean).join(' · ')
 }
+
+/** What a search matches: a name or a @handle, ignoring case and a leading @. */
+export function matchesPerson(person: { name: string; handle: string | null }, query: string): boolean {
+  const q = query.trim().toLowerCase().replace(/^@/, '')
+  if (!q) return true
+  return person.name.toLowerCase().includes(q) || (person.handle ?? '').toLowerCase().includes(q)
+}

@@ -14,7 +14,7 @@ vi.mock(uiLucideReactPath, async (importOriginal) => {
   return { ...(await importOriginal<object>()), Search: icon, ChevronDown: icon, Loader2: icon, Plus: icon, Check: icon }
 })
 import {
-  ProjectPeopleList, ProjectPersonView, AddPeopleView, RemovePersonView, ProjectOverviewView, PersonProfileCardView,
+  ProjectPersonView, RemovePersonView, ProjectOverviewView, PersonProfileCardView,
   type ProjectPersonRowData, type ProjectPersonDetailData, type PersonData, type ProjectPreviewData, type PersonCardData,
 } from '@agenthix/ui/people'
 
@@ -37,58 +37,6 @@ const waiting = {
 function row(p: PersonData, over: Partial<ProjectPersonRowData> = {}): ProjectPersonRowData {
   return { person: p, role: 'MEMBER', joinedAt: '2026-09-03T08:00:00Z', now: idle, items: [], tasks: counts, lastActiveAt: null, ...over }
 }
-
-describe('ProjectPeopleList @SC-597', () => {
-  const people = [
-    row(AVERY, { role: 'ADMIN' }),
-    row(DANA, { now: { state: 'needsYou', lead: waiting, needsYouCount: 1, runningCount: 0 }, items: [waiting] }),
-  ]
-
-  it('shows each member with their role beside the name and one status line', () => {
-    render(<ProjectPeopleList people={people} meId="u0" accessLevel="OPEN" now={NOW} renderAvatar={avatar} onOpenPerson={noop} onAdd={noop} />)
-    const dana = screen.getByRole('button', { name: 'Open Dana Weber' })
-    expect(dana.textContent).toBe('Dana Weber· Member')
-    expect(screen.getByText('Needs Dana')).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Open Avery Chen' }).textContent).toContain('· Admin · you')
-    expect(screen.getByText('Everyone in the organisation sees its tasks · 2 people')).toBeTruthy()
-  })
-
-  it('shows a project Viewer as "Dana · Viewer" (adr-0102)', () => {
-    render(<ProjectPeopleList people={[row(DANA, { role: 'VIEWER' })]} meId="u0" accessLevel="OPEN" now={NOW} renderAvatar={avatar} onOpenPerson={noop} onAdd={noop} />)
-    expect(screen.getByRole('button', { name: 'Open Dana Weber' }).textContent).toBe('Dana Weber· Viewer')
-  })
-
-  it('counts what waits on a person at the right', () => {
-    render(<ProjectPeopleList people={people} meId="u0" accessLevel="OPEN" now={NOW} renderAvatar={avatar} onOpenPerson={noop} />)
-    expect(screen.getByLabelText('1 waiting').textContent).toBe('1')
-  })
-
-  it('offers Add only to those who may manage, and opens a person', () => {
-    const open = vi.fn()
-    const { rerender } = render(<ProjectPeopleList people={people} meId="u0" accessLevel="PRIVATE" now={NOW} renderAvatar={avatar} onOpenPerson={open} />)
-    expect(screen.queryByRole('button', { name: /Add/ })).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Open Dana Weber' }))
-    expect(open).toHaveBeenCalledWith('u1')
-    rerender(<ProjectPeopleList people={people} meId="u0" accessLevel="PRIVATE" now={NOW} renderAvatar={avatar} onOpenPerson={open} onAdd={noop} />)
-    expect(screen.getByRole('button', { name: '＋ Add' })).toBeTruthy()
-  })
-})
-
-describe('ProjectPeopleList among other members @SC-597', () => {
-  it('drops its header, and names the teams that bring someone here', () => {
-    render(
-      <ProjectPeopleList
-        people={[row(DANA), row(MIRA)]} meId="u0" accessLevel="PRIVATE" now={NOW} renderAvatar={avatar} onOpenPerson={noop} hideHeader onAdd={noop}
-        teamsOf={id => (id === 'u1' ? { names: ['Marketing'], direct: false } : id === 'u2' ? { names: ['Marketing'], direct: true } : undefined)}
-      />,
-    )
-    expect(screen.queryByText(/Private project/)).toBeNull()
-    expect(screen.queryByRole('button', { name: '＋ Add' })).toBeNull()
-    expect(screen.getAllByText('Marketing')).toHaveLength(2)
-    expect(screen.getByText(/Through Marketing — change in the team/)).toBeTruthy()
-    expect(screen.getByText(/Also added in person/)).toBeTruthy()
-  })
-})
 
 describe('ProjectPersonView @SC-598', () => {
   const detail = (over: Partial<ProjectPersonDetailData> = {}): ProjectPersonDetailData => ({
@@ -175,55 +123,6 @@ describe('ProjectPersonView @SC-598', () => {
     expect(screen.getByText('Another of its admins gives you a higher role.')).toBeTruthy()
     fireEvent.click(screen.getByRole('menuitemradio', { name: /^Admin/ }))
     expect(setRole).not.toHaveBeenCalled()
-  })
-})
-
-describe('AddPeopleView @SC-599', () => {
-  const pickable = [
-    { person: AVERY, orgRole: 'ADMIN' as const, projectCount: 5, isMember: true },
-    { person: person('u3', 'Avery Tan', 'avery.tan'), orgRole: 'MEMBER' as const, projectCount: 1, isMember: false },
-    { person: MIRA, orgRole: 'MEMBER' as const, projectCount: 2, isMember: false },
-  ]
-  const view = (over: Partial<React.ComponentProps<typeof AddPeopleView>> = {}) => render(
-    <AddPeopleView
-      people={pickable} meId="u0" role="MEMBER" onRoleChange={noop} renderAvatar={avatar} addingId={null}
-      onAdd={noop} onBack={noop} {...over}
-    />,
-  )
-
-  it('lists everyone with a tick for members and Add for the rest', () => {
-    view()
-    expect(screen.getByText('@avery · Admin · you')).toBeTruthy()
-    expect(screen.getByText('@avery.tan · Member · in 1 project')).toBeTruthy()
-    expect(screen.getAllByLabelText('In this project')).toHaveLength(1)
-    expect(screen.getAllByRole('button', { name: /^Add (Avery Tan|Mira Costa)$/ })).toHaveLength(2)
-  })
-
-  it('narrows by name or @handle', () => {
-    view()
-    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'avery' } })
-    expect(screen.getByText('Avery Chen')).toBeTruthy()
-    expect(screen.getByText('Avery Tan')).toBeTruthy()
-    expect(screen.queryByText('Mira Costa')).toBeNull()
-  })
-
-  it('adds as the chosen role, of the four with what each allows', () => {
-    const add = vi.fn()
-    const role = vi.fn()
-    view({ onAdd: add, onRoleChange: role })
-    expect(screen.getAllByRole('radio')).toHaveLength(4)
-    fireEvent.click(screen.getByRole('radio', { name: /^Admin/ }))
-    expect(role).toHaveBeenCalledWith('ADMIN')
-    fireEvent.click(screen.getByRole('button', { name: 'Add Mira Costa' }))
-    expect(add).toHaveBeenCalledWith('u2')
-  })
-
-  it('offers an invitation only to those who may invite', () => {
-    const { unmount } = view()
-    expect(screen.queryByText(/Invite them in Organisation/)).toBeNull()
-    unmount()
-    view({ onInvite: noop })
-    expect(screen.getByRole('button', { name: 'Invite them in Organisation ›' })).toBeTruthy()
   })
 })
 
