@@ -1,0 +1,66 @@
+{
+  "$comment": "Every environment setting of the platform, one entry per name, and the example files generated from it (scripts/env/registry.mjs). Names and descriptions of the platform's own configuration only: nothing of a real deployment. Covers the front door so far.",
+  "examples": [
+    {
+      "file": "front-door/.env.example",
+      "module": "front-door",
+      "audience": "self-hoster",
+      "reads": ["front-door/compose.yml", "front-door/Caddyfile"],
+      "header": [
+        "The front door's settings: an optional HTTPS front door (Caddy) for a machine that has none.",
+        "",
+        "For: whoever runs hq on a machine. Copy to `front-door/.env`; it is gitignored. Read by front-door/compose.yml.",
+        "See docs/architecture/deployment.md.",
+        "Generated from scripts/env/registry.json (node scripts/env/registry.mjs --write): change it there."
+      ],
+      "names": [
+        {
+          "name": "HQ_DOMAIN",
+          "kind": "setting",
+          "required": true,
+          "default": "",
+          "writtenBy": "person",
+          "description": ["The domain for hq, e.g. hq.example.com; hq's HQ_URL must then be https:// + this."]
+        },
+        {
+          "name": "FILES_DOMAIN",
+          "kind": "setting",
+          "required": false,
+          "default": "",
+          "writtenBy": "person",
+          "description": [
+            "Optional: the host name uploaded files are served from, never hq's own (adr-0114),",
+            "e.g. files.hq.example.com; hq's FILES_ORIGIN in hq/compose.env must then be",
+            "https:// + this. Its DNS entry points at this machine too. Leave empty and hq",
+            "offers uploads as downloads only."
+          ]
+        },
+        {
+          "name": "PREVIEW_DOMAIN",
+          "kind": "setting",
+          "required": false,
+          "default": "",
+          "writtenBy": "person",
+          "description": [
+            "Optional: the preview domain, e.g. preview.example.com — the domain in",
+            "PREVIEW_PATTERN in hq/compose.env (https://p-{id}.preview.example.com), which",
+            "must be set too. Caddy needs the domain itself for its wildcard host name, not",
+            "the pattern. Needs a wildcard DNS entry (*.preview.example.com",
+            "pointing at this machine) and a wildcard certificate, which needs a DNS-provider",
+            "challenge: a Caddy image with your DNS provider's plugin, and its API token below.",
+            "See the Caddyfile. Leave empty to keep live previews off."
+          ]
+        },
+        {
+          "name": "DNS_API_TOKEN",
+          "kind": "secret",
+          "required": false,
+          "default": "",
+          "writtenBy": "person",
+          "withPrevious": true,
+          "description": []
+        }
+      ]
+    }
+  ]
+}
