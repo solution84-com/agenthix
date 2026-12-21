@@ -1,104 +1,22 @@
 // @vitest-environment jsdom
 /**
- * A space's menu beside the rail (N4, N5) and its switcher (N6, N7, §6): the name ▾ opens Pinned then Recent, All
- * spaces at the foot, a pin on each team space's row; loading, failed and empty states; on a phone the switcher is the
- * drawer's second layer, its pins always shown.
+ * A space's switcher (N6, N7, §6): the name ▾ opens Pinned then Recent, All spaces at the foot, a pin on each team
+ * space's row; loading, failed and empty states. The menu it heads, its foot's missing pin row and the switcher on a
+ * phone are in SpaceSwitcherMenu.test.tsx.
  */
-import React from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { MemoryRouter, useLocation } from 'react-router'
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 
-const reads = vi.hoisted(() => ({
-  spaces: {} as { data?: unknown; error?: Error | null },
-  pins: {} as { data?: unknown; error?: Error | null },
-  recent: {} as { data?: unknown; error?: Error | null },
-  asked: [] as unknown[],
-  refetch: vi.fn(),
-  pressed: [] as [string, unknown][],
-}))
 vi.mock('wasp/client/auth', () => ({ useAuth: () => ({ data: { id: 'u1' } }) }))
-vi.mock('wasp/client/operations', () => ({
-  getSpaces: 'getSpaces', getProjects: 'getProjects', getPins: 'getPins', getPanelList: 'getPanelList', getProjectSpaces: 'getProjectSpaces',
-  pinItem: 'pinItem', unpinItem: 'unpinItem',
-  useQuery: (q: string, args?: unknown) => q === 'getSpaces'
-    ? { data: reads.spaces.data, error: reads.spaces.error ?? null, refetch: reads.refetch }
-    : q === 'getPins'
-      ? { data: reads.pins.data, error: reads.pins.error ?? null, dataUpdatedAt: 0, refetch: vi.fn() }
-      : q === 'getPanelList'
-        ? (reads.asked.push(args), { data: reads.recent.data, error: reads.recent.error ?? null, refetch: vi.fn() })
-        : { data: undefined, error: null, refetch: vi.fn() },
-  useAction: (a: string) => async (args: unknown) => { reads.pressed.push([a, args]) },
-}))
+vi.mock('wasp/client/operations', () => import('./spaceSwitcherFakes').then((m) => m.operations))
 vi.mock('@agenthix/ui/primitives', async (importOriginal) => ({ ...(await importOriginal<typeof import('@agenthix/ui/primitives')>()), PlaceAvatar: () => null }))
 vi.mock('../../AuthedAgentAvatar', () => ({ AuthedAgentAvatar: () => null }))
 
-import { SpaceSwitcherButton } from '../SpaceSwitcher'
-import { PlaceSections } from '../PlacePanel'
-import type { PlaceNav } from '../../../layouts/placeNavTypes'
-import { PhoneLayerContext, type PhoneSwitcher } from '../../slot/SlotContext'
-import { spaceNavOf } from '../spaceNav'
+import { reads } from './spaceSwitcherFakes'
+import { spaces, showMenu, openSwitcher, switcher, rowsOf, spacePin, opened, resetReads } from './spaceSwitcherHarness'
 
-const spaces = [
-  { id: 'own', key: 'person-u1', name: 'Dana', kind: 'PERSON', myRole: null, myProjectCount: 1 },
-  { id: 'lead', key: 'leadership', name: 'Leadership', kind: 'TEAM', myRole: null },
-  { id: 'shop', key: 'shop', name: 'Shop', kind: 'TEAM', myRole: 'ADMIN', myProjectCount: 0 },
-  { id: 'fin', key: 'finance', name: 'Finance', kind: 'TEAM', myRole: null, myProjectCount: 1 },
-]
-const member = spaceNavOf({ id: 'shop', key: 'shop', name: 'Shop', kind: 'TEAM', sections: ['overview', 'projects', 'people', 'settings'] }, 'projects')
-
-function Where() {
-  const { pathname } = useLocation()
-  return <output data-testid="where">{pathname}</output>
-}
-
-/** A space's menu as the Spaces panel draws it (its name ▾ and its sections); the panel's own frame is the slot's tests'. */
-function SpaceMenu({ nav }: { nav: PlaceNav }) {
-  return (
-    <nav aria-label={`${nav.name} menu`}>
-      <SpaceSwitcherButton currentId={nav.id} label={`${nav.name}, switch space`} className="">{nav.name}</SpaceSwitcherButton>
-      <PlaceSections nav={nav} />
-    </nav>
-  )
-}
-const showMenu = (nav = member) => render(
-  <MemoryRouter initialEntries={['/spaces/shop/projects']}><SpaceMenu nav={nav} /><Where /></MemoryRouter>,
-)
-const openSwitcher = () => fireEvent.click(screen.getByRole('button', { name: 'Shop, switch space' }))
-const switcher = () => within(screen.getByRole('dialog', { name: 'Switch space' }))
-const rowsOf = (heading: string) => within(switcher().getByRole('region', { name: heading })).getAllByRole('link').map((l) => l.textContent)
-const spacePin = (space: string) => ({ id: `pin-${space}`, kind: 'SPACE', itemId: space, name: space, href: `/spaces/${space}`, avatarUrl: null })
-/** What HQ answers for the space switcher's Recent: the spaces opened, newest first. */
-const opened = (...ids: string[]) => { reads.recent = { data: { pinned: [], recent: ids.map((id) => ({ id })), nextCursor: null, unanswered: [] } } }
-
-beforeEach(() => {
-  reads.spaces = { data: spaces }
-  reads.pins = { data: [] }
-  reads.recent = { data: { pinned: [], recent: [], nextCursor: null, unanswered: [] } }
-  reads.asked = []
-  reads.pressed = []
-  reads.refetch.mockReset()
-  localStorage.clear()
-})
+beforeEach(resetReads)
 afterEach(cleanup)
-
-describe('a space’s menu (N4, N5) @SC-2299', () => {
-  it('heads with the space’s name ▾, then the sections the view sends, the one shown marked', () => {
-    showMenu()
-    const menu = screen.getByRole('navigation', { name: 'Shop menu' })
-    expect(within(menu).getByRole('button', { name: 'Shop, switch space' }).getAttribute('aria-expanded')).toBe('false')
-    const links = within(within(menu).getByRole('list', { name: 'Shop sections' })).getAllByRole('link')
-    expect(links.map((l) => [l.textContent, l.getAttribute('href')])).toEqual([
-      ['Overview', '/spaces/shop'], ['Projects', '/spaces/shop/projects'], ['People', '/spaces/shop/people'], ['Settings', '/spaces/shop/settings'],
-    ])
-    expect(links[1].getAttribute('aria-current')).toBe('page')
-  })
-
-  it('a landing page’s menu is its Overview alone', () => {
-    showMenu(spaceNavOf({ id: 'lead', key: 'leadership', name: 'Leadership', kind: 'TEAM', sections: ['overview'] }, 'overview'))
-    expect(within(screen.getByRole('list', { name: 'Leadership sections' })).getAllByRole('link').map((l) => l.textContent)).toEqual(['Overview'])
-  })
-})
 
 describe('the switcher (N6, N7, §6) @SC-2301', () => {
   it('lists Pinned (Your space, then the spaces pinned) then Recent, the one shown marked, and All spaces once at the foot', () => {
@@ -254,48 +172,5 @@ describe('the switcher (N6, N7, §6) @SC-2301', () => {
     fireEvent.keyDown(document, { key: 'Escape' })
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(screen.getByTestId('where').textContent).toBe('/spaces/shop/projects')
-  })
-})
-
-describe('no Pin / Unpin row at the switcher’s foot (owner’s decision, 5 Dec) @SC-2301', () => {
-  it('a team space’s switcher has no row pinning the space shown: its page carries that pin', () => {
-    showMenu()
-    openSwitcher()
-    expect(switcher().queryByTestId('pin-current')).toBeNull()
-  })
-})
-
-describe('on a phone, the switcher replaces the drawer’s second layer (L15, N24) @SC-2301', () => {
-  const showInDrawer = () => {
-    const shown: { current: PhoneSwitcher | null } = { current: null }
-    const close = vi.fn()
-    const api = { back: vi.fn(), close, showSwitcher: (sw: PhoneSwitcher) => { shown.current = sw } }
-    render(
-      <MemoryRouter initialEntries={['/spaces/shop/projects']}>
-        <PhoneLayerContext.Provider value={api}><SpaceMenu nav={member} /></PhoneLayerContext.Provider>
-        <Where />
-      </MemoryRouter>,
-    )
-    return { shown, close }
-  }
-  const showList = (sw: PhoneSwitcher) => render(<MemoryRouter initialEntries={['/spaces/shop/projects']}>{sw.list}<Where /></MemoryRouter>)
-
-  it('the name ▾ opens no pop-up: it hands the drawer the switcher, titled Switch space', () => {
-    const { shown } = showInDrawer()
-    fireEvent.click(screen.getByRole('button', { name: 'Shop, switch space' }))
-    expect(screen.queryByRole('dialog')).toBeNull()
-    expect(shown.current?.title).toBe('Switch space')
-  })
-
-  it('a phone shows no pin on any row, the row’s room being the name’s; choosing a space closes the drawer', () => {
-    opened('lead')
-    const { shown, close } = showInDrawer()
-    fireEvent.click(screen.getByRole('button', { name: 'Shop, switch space' }))
-    cleanup()
-    showList(shown.current!)
-    expect(screen.queryByRole('button', { name: /^(Pin|Unpin) / })).toBeNull()
-    fireEvent.click(screen.getByRole('link', { name: 'Leadership' }))
-    expect(close).toHaveBeenCalled()
-    expect(screen.getByTestId('where').textContent).toBe('/spaces/leadership')
   })
 })
