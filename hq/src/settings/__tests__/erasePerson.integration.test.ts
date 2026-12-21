@@ -154,6 +154,19 @@ describe('erasePerson — their conversations in hq', () => {
 })
 
 describe('erasePerson — their teams @SC-609', () => {
+  it("closes the thread of each task of their own projects that goes", async () => {
+    const admin = await createUserWithRole('ADMIN')
+    const { user } = await leftPerson()
+    const personal = await createProject({ personalOwnerId: user.id })
+    const task = await taskFor(personal.id, user.id)
+    const thread = await createConversation({ home: 'TASK', taskId: task.id, projectId: personal.id, openedById: user.id })
+
+    await erasePerson({ userId: user.id, confirm: 'Dana Reyes' }, ctx(admin.id))
+
+    expect(await prisma.task.count({ where: { id: task.id } })).toBe(0)
+    expect(await prisma.conversation.findUniqueOrThrow({ where: { id: thread.id } })).toMatchObject({ status: 'CLOSED', closedReason: 'PROJECT_DELETED' })
+  })
+
   it('takes them out of every team', async () => {
     const admin = await createUserWithRole('ADMIN')
     const { user } = await leftPerson()

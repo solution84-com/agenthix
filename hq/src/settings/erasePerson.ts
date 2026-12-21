@@ -36,6 +36,7 @@ import { Logger } from '../server/utils/logger'
 import { deletePlaceRecordsOf } from '../secrets/placeDeletion'
 import { personSkillErasure } from '../assets/conversation/usedSkillErase'
 import { conversationRecordErasure } from '../conversations/placeErasure'
+import { declineWaitingInThreads } from '../conversations/taskThread/lifecycle'
 import { onlyTheirs } from '../conversations/members/ownConversations'
 import { removePersonEverywhere } from '../conversations/members/membership'
 import { afterDepartures } from '../conversations/members/departure'
@@ -144,6 +145,10 @@ export const erasePerson = async (
     { type: 'user', id: userId }, ...everyOwnProject.map(p => ({ type: 'project' as const, id: p.id })),
   ])
   const ownTaskIds = (await prisma.task.findMany({ where: { project: ownProject }, select: { id: true } })).map(t => t.id)
+  // Each of their tasks' threads closes as its task goes, as deleting a project closes them (taskThread/lifecycle.ts).
+  const taskThreadIds = (await prisma.conversation.findMany({
+    where: { home: 'TASK', taskId: { in: ownTaskIds }, status: { not: 'CLOSED' } }, select: { id: true },
+  })).map(c => c.id)
   // A conversation other people are in is never deleted because they are erased: they leave it (as Remove already
   // did), and only those no other person is in are deleted, whoever opened them.
   const left = await removePersonEverywhere(userId)
@@ -156,6 +161,9 @@ export const erasePerson = async (
     // Their places' records in other people's conversations go first, then their own conversations whole.
     ...recordErasure,
     prisma.conversation.deleteMany({ where: { ...onlyTheirs([userId]), home: { in: OWN_CONVERSATION_HOMES } } }),
+    prisma.conversation.updateMany({
+      where: { id: { in: taskThreadIds } }, data: { status: 'CLOSED', closedReason: 'PROJECT_DELETED', voiceHolderId: null },
+    }),
     prisma.task.deleteMany({ where: { project: ownProject } }),
     prisma.board.deleteMany({ where: { project: ownProject } }),
     prisma.project.deleteMany({ where: ownProject }),
@@ -190,6 +198,7 @@ export const erasePerson = async (
     prisma.user.update({ where: { id: userId }, data: { displayName: null, avatarUrl: null, avatarRecipe: Prisma.DbNull, coverUrl: null, coverRecipe: Prisma.DbNull, erasedAt: new Date() } }),
   ])
   void deliverHeldInstructionsTo(instructSites)
+  await declineWaitingInThreads(taskThreadIds)
   await afterDepartures(left, context.user!.id)
   await removeOwnStorage(userId, storageSite)
   for (const p of ownProjects) await removeProjectStorageOnSite(p.id, p.siteId)
