@@ -14,11 +14,10 @@ export default defineConfig({
   // The highlighter's ES build imports lowlight without file extensions, which Node can't load when the app is
   // prerendered; bundling it into the server build resolves them.
   ssr: { noExternal: ['react-syntax-highlighter'] },
-  // Packages reached only after sign-in (the rich text editor in InlineEdit and the agent editors; the pairing page's
-  // QR code) are missed by Vite's start-up scan and optimised on the first screen that shows one, which reloads every
-  // open page, browser tests included.
+  // A package reached only after sign-in (the pairing page's QR code) is missed by Vite's start-up scan and optimised
+  // on the first screen that shows it, which reloads every open page, browser tests included.
   optimizeDeps: {
-    include: ['@tiptap/react', '@tiptap/starter-kit', '@tiptap/extension-placeholder', '@tiptap/markdown', 'react-qr-code'],
+    include: ['react-qr-code'],
   },
   server: {
     // `start.sh --tailnet` sets HQ_DEV_LISTEN_HOST=127.0.0.1: reached through `tailscale serve` only.
