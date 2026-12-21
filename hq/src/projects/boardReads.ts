@@ -53,8 +53,8 @@ function summaryOf(e: BoardListEntry & { id: string }, sprint: SprintView | null
   }
 }
 
-export async function readProjectBoards(projectId: string, seesWork: boolean): Promise<BoardSummary[]> {
-  const [entries, sprint] = await Promise.all([listBoards(projectId, seesWork), projectCurrentSprint(projectId)])
+export async function readProjectBoards(projectId: string, seesWork: boolean, projectAdmin = false): Promise<BoardSummary[]> {
+  const [entries, sprint] = await Promise.all([listBoards(projectId, seesWork, projectAdmin), projectCurrentSprint(projectId)])
   return listed(projectId, entries).map(e => summaryOf(e, sprint))
 }
 
@@ -88,7 +88,7 @@ async function taskCards(where: Prisma.TaskWhereInput, projectKey: string, reade
   const pointers = await shownPointers(rows, reader.userId)
   return shown.map(t => ({
     ...taskFields(t, seesWork, pointers), assignedAgent: agentRef(t.assignedAgent), runWait: seesWork ? t.runWait : null,
-    taskKey: `${projectKey}-${t.number}`, needsYou: seesWork && needsYou(t),
+    taskKey: `${projectKey}-${t.number}`, needsYou: seesWork && needsYou(t, reader.projectAdmin),
   }))
 }
 

@@ -45,8 +45,11 @@ export async function withFilterParents(entries: BoardListEntry[], readerId: str
 
 type Row = BoardTaskRow & { movedAt: Date | null }
 
-/** `seesWork`: whether the reader reads the project's work; anyone else is listed no board of it, and nothing that needs them. */
-export async function listBoards(projectId: string, seesWork: boolean): Promise<BoardListEntry[]> {
+/**
+ * `seesWork`: whether the reader reads the project's work; anyone else is listed no board of it, and nothing that needs
+ * them. `projectAdmin`: they say who its tasks are for, so a task held because its person lost access needs them.
+ */
+export async function listBoards(projectId: string, seesWork: boolean, projectAdmin = false): Promise<BoardListEntry[]> {
   const [saved, types, fields, cards, values, moves, sprintId] = await Promise.all([
     prisma.board.findMany({
       where: { projectId },
@@ -86,7 +89,7 @@ export async function listBoards(projectId: string, seesWork: boolean): Promise<
       if (!isOnBoard(spec, row) || !matchesFilter(spec.filter, row, sprintId)) continue
       const key = columnKeyOf(spec.kind, row)
       if (key !== null && counts.has(key)) counts.set(key, counts.get(key)! + 1)
-      if (seesWork && rowNeedsYou(row)) needsYouCount++
+      if (seesWork && rowNeedsYou(row, projectAdmin)) needsYouCount++
       const moved = spec.kind === 'EXECUTION' ? null : field ? (value?.updatedAt ?? null) : row.movedAt
       if (moved && (!lastMovedAt || moved > lastMovedAt)) lastMovedAt = moved
     }

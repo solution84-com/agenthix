@@ -22,6 +22,7 @@ import { sessionsInEntitledProjects } from '../sessions/sessionEntitlement'
 import { runVisibilityFilter } from '../sessions/runReadHelpers'
 import { Logger } from '../server/utils/logger'
 import { withRunPlaceholders } from './promptPlaceholders'
+import { LOST_ACCESS_REASON } from './taskExecutionReasons'
 
 const logger = new Logger('Agents')
 
@@ -224,7 +225,10 @@ export const getAgentChatStats: GetAgentChatStats<{ agentId: string }, any> = as
     context.entities.Agent.findUnique({ where: { id: args.agentId }, select: { id: true } }),
     context.entities.Task.count({ where: { assignedAgentId: args.agentId, runState: 'RUN_QUEUED', state: { not: 'BACKLOG' }, project: entitled } }),
     context.entities.Task.count({ where: { assignedAgentId: args.agentId, runState: 'RUN_ACTIVE', project: entitled } }),
-    context.entities.Task.count({ where: { assignedAgentId: args.agentId, runState: 'RUN_BLOCKED', project: entitled } }),
+    // Not one held because its person lost access: that waits for its project's admins, and this counts across projects.
+    context.entities.Task.count({
+      where: { assignedAgentId: args.agentId, runState: 'RUN_BLOCKED', project: entitled, OR: [{ runStateReason: null }, { runStateReason: { not: LOST_ACCESS_REASON } }] },
+    }),
   ])
   if (!agent) throw new HttpError(404, 'Agent not found')
   return { queuedCount, runningCount, blockedCount }

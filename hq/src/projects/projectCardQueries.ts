@@ -28,7 +28,7 @@ export const getProjectCards: GetProjectCards<void, ProjectCardsView> = async (_
   const projects = await prisma.project.findMany({
     where: visibleProjectsFilter(me),
     orderBy: { id: 'asc' },
-    select: { id: true, updatedAt: true, personalOwnerId: true, personalSpace: true, members: { where: { userId: me }, select: { role: true } } },
+    select: { id: true, updatedAt: true, closedAt: true, personalOwnerId: true, personalSpace: true, members: { where: { userId: me }, select: { role: true } } },
   })
   const ids = projects.map(p => p.id)
   const withWork = await projectsWithWork(ids, me)
@@ -56,13 +56,15 @@ export const getProjectCards: GetProjectCards<void, ProjectCardsView> = async (_
   const lastRun = lastRunBy(usage.rows, row => (row.ownerType && row.ownerId ? `${row.ownerType}:${row.ownerId}` : null))
   const cards = projects.map((p): ProjectCard => {
     const here = tasks.filter(t => t.projectId === p.id)
-    const waiting = here.filter(needsYou)
+    // A task held because its person lost access needs the project's admins, who say who it is for (choosesWhoTasksAreFor).
+    const projectAdmin = p.members[0]?.role === 'ADMIN' && p.closedAt === null
+    const waiting = here.filter(t => needsYou(t, projectAdmin))
     const ranAt = withWork.has(p.id) ? lastRun.get(p.personalOwnerId && p.personalSpace ? `user:${p.personalOwnerId}` : `project:${p.id}`) ?? null : null
     return {
       projectId: p.id,
       isMember: p.personalOwnerId ? p.personalOwnerId === me : p.members.length > 0,
       needsYouCount: waiting.length,
-      runningCount: here.filter(t => t.runState === 'RUN_ACTIVE' && !needsYou(t)).length,
+      runningCount: here.filter(t => t.runState === 'RUN_ACTIVE' && !needsYou(t, projectAdmin)).length,
       lastRunAt: ranAt,
       openCount: openBy.get(p.id) ?? 0,
       lastActivityAt: latest([p.updatedAt.toISOString(), touchedBy.get(p.id)?.toISOString() ?? null, ranAt]),

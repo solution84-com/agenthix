@@ -4,6 +4,7 @@ import {
   boardColumns, columnKeyOf, dropChange, EXECUTION_NOT_DRAGGED, groupIntoColumns, isOnBoard, matchesFilter, NO_VALUE_KEY,
   NOT_A_COLUMN, NOT_ON_BOARD, rowNeedsYou, type BoardSpec, type BoardTaskRow,
 } from '../boardViewRules'
+import { LOST_ACCESS_REASON } from '../../agents/taskExecutionReasons'
 
 const row = (over: Partial<BoardTaskRow> = {}): BoardTaskRow => ({
   id: 't1', typeId: 'bug', columnId: 'triaged', state: 'TODO', executionState: 'NOT_STARTED',
@@ -120,5 +121,11 @@ describe('needs you, on a board', () => {
     expect(rowNeedsYou(row({ executionState: 'NEEDS_YOU' }))).toBe(true)
     expect(rowNeedsYou(row({ executionState: 'FAILED' }))).toBe(true)
     expect(rowNeedsYou(row({ executionState: 'FAILED', state: 'DONE' }))).toBe(false)
+  })
+
+  it("is a task held because its person lost access only to its project's admins", () => {
+    const held = row({ executionState: 'NEEDS_YOU', runStateReason: LOST_ACCESS_REASON })
+    expect(rowNeedsYou(held)).toBe(false)
+    expect(rowNeedsYou(held, true)).toBe(true)
   })
 })

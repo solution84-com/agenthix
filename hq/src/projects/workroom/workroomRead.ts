@@ -15,12 +15,17 @@ import {
 } from './workroomTasks'
 import type { WorkroomAgent, WorkroomLineItem, WorkroomNeed, WorkroomNow, WorkroomProject } from './workroomTypes'
 
-export type WorkroomReadOptions = { mine: boolean; from: Date; now: Date }
+/**
+ * `adminOf`: the projects whose tasks the viewer says who they are for, where a task held because its person lost
+ * access needs them; a Workroom across projects names none.
+ */
+export type WorkroomReadOptions = { mine: boolean; from: Date; now: Date; adminOf?: ReadonlySet<string> }
 
 type Names = Awaited<ReturnType<typeof namesOf>>
 
 type Context = {
   me: string
+  adminOf: ReadonlySet<string>
   now: Date
   from: Date
   names: Names
@@ -77,7 +82,7 @@ function agentCard(project: WorkroomProjectRow, agent: WorkroomAgentRow, tasks: 
   }))
 
   const needs: WorkroomNeed[] = tasks.flatMap((t) => {
-    const reason = needOf(t)
+    const reason = needOf(t, c.adminOf.has(project.id))
     if (!reason) return []
     return [{
       taskId: t.id, taskKey: taskKey(project.key, t), title: t.title, href: `/tasks/${taskKey(project.key, t)}`, reason,
@@ -166,7 +171,7 @@ export async function readWorkrooms(projectIds: string[], me: string, opts: Work
     prisma.task.findMany({ where: { id: { in: runTaskIds } }, select: { id: true, title: true, number: true, project: { select: { key: true } } } }),
   ])
   const c: Context = {
-    me, now: opts.now, from: opts.from, names, numbers, today,
+    me, now: opts.now, from: opts.from, names, numbers, today, adminOf: opts.adminOf ?? new Set(),
     runsById: new Map(today.runs.map(r => [r.id, r])),
     taskLabels: new Map(labelled.map(t => [t.id, { title: t.title, key: taskKey(t.project.key, t) }])),
   }

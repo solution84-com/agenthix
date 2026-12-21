@@ -33,7 +33,7 @@ export type BoardCard = {
 }
 
 export const CARD_SELECT = {
-  id: true, number: true, title: true, priority: true, state: true, executionState: true, sprintId: true, parentId: true,
+  id: true, number: true, title: true, priority: true, state: true, executionState: true, runStateReason: true, sprintId: true, parentId: true,
   typeId: true, columnId: true, assignedAgentId: true,
   type: { select: { id: true, name: true, icon: true, kind: true } },
   typeColumn: { select: { id: true, name: true, colour: true, state: true } },
@@ -52,19 +52,22 @@ export const RANK_ORDER = [{ rank: { sort: 'asc', nulls: 'last' } }, { number: '
 export function boardRowOf(t: CardRow, optionId?: string | null): BoardTaskRow {
   return {
     id: t.id, typeId: t.typeId, columnId: t.columnId, state: t.state,
-    executionState: t.executionState, sprintId: t.sprintId, parentId: t.parentId, assignedAgentId: t.assignedAgentId,
+    executionState: t.executionState, runStateReason: t.runStateReason, sprintId: t.sprintId, parentId: t.parentId, assignedAgentId: t.assignedAgentId,
     ...(optionId !== undefined ? { optionId } : {}),
   }
 }
 
-/** `seesWork`: whether the reader reads the project's work; to anyone else a card says nothing of what its agent is doing. `parents`: as they are shown them. */
-export function boardCard(t: CardRow, seesWork: boolean, parents: ParentPointers): BoardCard {
+/**
+ * `seesWork`: whether the reader reads the project's work; to anyone else a card says nothing of what its agent is doing.
+ * `parents`: as they are shown them. `projectAdmin`: the reader says who the project's tasks are for (rowNeedsYou).
+ */
+export function boardCard(t: CardRow, seesWork: boolean, parents: ParentPointers, projectAdmin = false): BoardCard {
   return {
     id: t.id, number: t.number, key: `${t.project.key}-${t.number}`, title: t.title, priority: t.priority,
     type: t.type, state: t.state, executionState: seesWork ? t.executionState : null, sprintId: t.sprintId, parent: parentOf(t, parents),
     column: t.typeColumn ? { ...t.typeColumn, colour: isBoardColour(t.typeColumn.colour) ? t.typeColumn.colour : 'neutral' } : null,
     agent: t.assignedAgent,
-    needsYou: seesWork && rowNeedsYou({ executionState: t.executionState, state: t.state }),
+    needsYou: seesWork && rowNeedsYou(t, projectAdmin),
   }
 }
 

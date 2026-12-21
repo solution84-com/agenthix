@@ -17,5 +17,5 @@ export async function readSprintPlanning(projectId: string, reader: TasksReader)
     projectId, sprintId: null, state: { in: ['BACKLOG', 'TODO'] },
   })
   const parents = await parentsOf(rows, reader.userId)
-  return { tasks: rows.map(t => boardCard(t, reader.seesWork, parents)) }
+  return { tasks: rows.map(t => boardCard(t, reader.seesWork, parents, reader.projectAdmin)) }
 }

@@ -167,7 +167,7 @@ export async function readBoard(ref: BoardRef, reader: TasksReader): Promise<Boa
     return {
       ...c, count: inColumn.length,
       cards: inColumn.map(t => {
-        const card = boardCard(t.card, reader.seesWork, parents)
+        const card = boardCard(t.card, reader.seesWork, parents, reader.projectAdmin)
         const done = progress.get(card.id)
         return done ? { ...card, progress: { done: done.done, total: done.total } } : card
       }),

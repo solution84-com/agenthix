@@ -89,7 +89,16 @@ export async function requireSeesTasks(projectId: string, userId: string, notFou
 }
 
 /** Who a project's tasks are read for, and whether they read its work too: what builds an answer about a task is handed it. */
-export type TasksReader = { userId: string; seesWork: boolean }
+/**
+ * `projectAdmin`: the reader says who the project's tasks are for (`choosesWhoTasksAreFor`), so a task held because its
+ * person lost access needs them (core's `needsPersonReason`); unsaid, it does not.
+ */
+export type TasksReader = { userId: string; seesWork: boolean; projectAdmin?: boolean }
+
+/** As `setTaskOnBehalfOf` decides: an admin of the project, while it isn't closed. */
+export async function choosesWhoTasksAreFor(projectId: string, userId: string): Promise<boolean> {
+  return (await projectRole(projectId, userId)) === 'ADMIN' && !(await isProjectClosed(projectId))
+}
 
 /**
  * `requireSeesTasks`, and whether the reader reads the project's work too: the two shapes every answer about its tasks
@@ -97,13 +106,15 @@ export type TasksReader = { userId: string; seesWork: boolean }
  */
 export async function requireTasksReader(projectId: string, userId: string, notFound = 'Project not found'): Promise<{ projectId: string } & TasksReader> {
   await requireSeesTasks(projectId, userId, notFound)
-  return { projectId, userId, seesWork: await isProjectMember(projectId, userId) }
+  const [seesWork, projectAdmin] = await Promise.all([isProjectMember(projectId, userId), choosesWhoTasksAreFor(projectId, userId)])
+  return { projectId, userId, seesWork, projectAdmin }
 }
 
 /** `requireTasksReader` for the project of a task. */
 export async function requireTaskReader(taskId: string, userId: string): Promise<{ projectId: string } & TasksReader> {
   const projectId = await requireSeesTask(taskId, userId)
-  return { projectId, userId, seesWork: await isProjectMember(projectId, userId) }
+  const [seesWork, projectAdmin] = await Promise.all([isProjectMember(projectId, userId), choosesWhoTasksAreFor(projectId, userId)])
+  return { projectId, userId, seesWork, projectAdmin }
 }
 
 export async function canSeeTask(taskId: string, userId: string): Promise<boolean> {

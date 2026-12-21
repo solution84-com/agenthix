@@ -1,5 +1,6 @@
 import { needsPerson, type ToolTask } from '@agenthix/ui/tasks'
 import { NO_AGENT_REASON } from '../../agents/taskExecutionReasons'
+import { heldForAccess } from '../needsYou'
 
 type When = string | Date | null | undefined
 
@@ -53,6 +54,7 @@ export function toToolTask(row: TaskRowData, project: { id: string; key: string;
     columnLabel: row.typeColumn?.name ?? null,
     project: { id: p.id, key: p.key, name: p.name },
     waitsForAgent: waitsForAgent(row),
+    heldForAccess: heldForAccess(row),
     startsAt: iso(row.scheduleNextDueAt),
     workingSince: row.runState === 'RUN_ACTIVE' ? iso(row.lastWorkedAt ?? row.updatedAt) : null,
     doneAt: iso(row.doneAt),
@@ -61,7 +63,10 @@ export function toToolTask(row: TaskRowData, project: { id: string; key: string;
   }
 }
 
-/** How many of these rows need the person: the navigation's count, from the same rule as the lists' group. */
+/**
+ * How many of these rows need the person: the navigation's count, from the same rule as the lists' group. It counts
+ * across projects, so a task held because its person lost access, which waits for its project's admins, is not in it.
+ */
 export function needsYouCount(rows: Pick<TaskRowData, 'state' | 'runState' | 'runStateReason' | 'assignedAgentId'>[]): number {
-  return rows.filter(r => needsPerson({ state: r.state, runState: r.runState ?? NO_RUN, waitsForAgent: waitsForAgent(r) })).length
+  return rows.filter(r => needsPerson({ state: r.state, runState: r.runState ?? NO_RUN, waitsForAgent: waitsForAgent(r), heldForAccess: heldForAccess(r) })).length
 }

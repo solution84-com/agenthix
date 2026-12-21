@@ -17,6 +17,8 @@ Agenthix, not for its developers. The rule for when an entry is written is in
 - **A request that reaches a closed conversation is declined at once**, and after HQ restarts a read you had approved runs without asking again.
 - **A refused request to another agent leaves no empty conversation behind.**
 - **A malformed New project request gets a clear refusal** instead of a server error.
+- **A task held because its person lost access needs only the project's admins.** It no longer counts as needing the
+  person who lost access, nor in the counts across projects; its admins see it in that project's Workroom, boards and card.
 
 ## [0.2.1] - 2026-12-20
 

@@ -8,6 +8,7 @@ import { HttpError, prisma } from 'wasp/server'
 import type { GetWorkroom, GetWorkrooms, ReorderWorkroomAgents, StopMyRuns } from 'wasp/server/operations'
 import { entitledProjectsFilter, requireMayWorkInProject } from '../membership'
 import { requireProjectVisible } from '../resourceEntitlement'
+import { choosesWhoTasksAreFor } from '../taskAccess'
 import { personName } from '../../sessions/transcriptAuthors'
 import { readWorkrooms } from './workroomRead'
 import { addCounts, todayWindow } from './workroomRules'
@@ -31,7 +32,8 @@ export const getWorkroom: GetWorkroom<GetWorkroomArgs, WorkroomProject> = async 
   const projectId = requireId(args?.projectId, 'A project')
   await requireProjectVisible(projectId, context.user.id)
   const now = new Date()
-  const [workroom] = await readWorkrooms([projectId], context.user.id, { mine: false, from: todayWindow(args.todayFrom, now), now })
+  const adminOf = new Set((await choosesWhoTasksAreFor(projectId, context.user.id)) ? [projectId] : [])
+  const [workroom] = await readWorkrooms([projectId], context.user.id, { mine: false, from: todayWindow(args.todayFrom, now), now, adminOf })
   if (!workroom) throw new HttpError(404, 'Project not found')
   return workroom
 }

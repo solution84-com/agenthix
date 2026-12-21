@@ -8,6 +8,7 @@ import {
   EXECUTION_STATE_LABELS, EXECUTION_STATES, TASK_STATE_LABELS, TASK_STATES, isBoardColour,
   type BoardColour, type BoardFilter, type BoardKind, type ExecutionState, type TaskState,
 } from '@agenthix/core'
+import { LOST_ACCESS_REASON } from '../agents/taskExecutionReasons'
 
 /** What a board is a view of; a saved board's row holds the same, a built-in or unsaved one is sent as it is. */
 export type BoardSpec = { kind: BoardKind; typeId: string | null; fieldId: string | null; filter: BoardFilter }
@@ -32,6 +33,8 @@ export type BoardTaskRow = {
   parentId: string | null
   assignedAgentId: string | null
   optionId?: string | null
+  /** Why its run waits, as stored: a task held because its person lost access needs only its project's admins. */
+  runStateReason?: string | null
 }
 
 /** A column a board draws. `key` is what a drop names: a type's column id, a state, an execution state, or an option id. */
@@ -137,7 +140,11 @@ export function groupIntoColumns<R extends BoardTaskRow>(kind: BoardKind, column
   return grouped
 }
 
-/** Whether a task needs the person, from its stored execution state: an ask, or a failed run of open work (N3). */
-export function rowNeedsYou(row: Pick<BoardTaskRow, 'executionState' | 'state'>): boolean {
-  return row.executionState === 'NEEDS_YOU' || (row.executionState === 'FAILED' && row.state !== 'DONE')
+/**
+ * Whether a task needs the person, from its stored execution state: an ask, or a failed run of open work (N3). A task
+ * held because its person lost access asks its project's admins alone (`projectAdmin`; core's `needsPersonReason`).
+ */
+export function rowNeedsYou(row: Pick<BoardTaskRow, 'executionState' | 'state' | 'runStateReason'>, projectAdmin = false): boolean {
+  if (row.executionState === 'NEEDS_YOU') return projectAdmin || row.runStateReason !== LOST_ACCESS_REASON
+  return row.executionState === 'FAILED' && row.state !== 'DONE'
 }

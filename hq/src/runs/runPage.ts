@@ -11,6 +11,8 @@ import { costOf, dispatchFactsOf, placeRun, runLimitsOf, startedByWords, tookMs,
 import { readRunWithDetail } from './screenRun'
 import { openJson } from '../conversations/sealing'
 import type { RunNeighbour, RunPageView } from './runPageTypes'
+import { heldForAccess } from '../projects/needsYou'
+import { choosesWhoTasksAreFor } from '../projects/taskAccess'
 
 /** How many of a task's runs are read to find the ones either side of this one. */
 const NEIGHBOUR_WINDOW = 100
@@ -60,10 +62,12 @@ export async function readRunPage(me: string, args: { runId: string; sessionId?:
   const task = session.taskId
     ? await prisma.task.findUnique({
       where: { id: session.taskId },
-      select: { id: true, runId: true, state: true, runState: true, runStateReason: true, type: { select: { kind: true } } },
+      select: { id: true, projectId: true, runId: true, state: true, runState: true, runStateReason: true, type: { select: { kind: true } } },
     })
     : null
-  const need = task ? needOf(task) : null
+  // A task held because its person lost access needs those who say who it is for: its project's admins.
+  const projectAdmin = task !== null && heldForAccess(task) && (await choosesWhoTasksAreFor(task.projectId, me))
+  const need = task ? needOf(task, projectAdmin) : null
   const placed = placeRun(run, task ? { latestRunId: task.runId, need } : null)
   const kind = task ? 'task' as const : 'reply' as const
   const dispatch = dispatchFactsOf(run.metadata)

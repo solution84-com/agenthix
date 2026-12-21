@@ -7,7 +7,7 @@
  */
 import { HttpError, prisma } from 'wasp/server'
 import type { BoardDefinition, BoardKind } from '@agenthix/core'
-import { requireMayPlan, requireSeesTasks, requireTasksReader, seesTasks } from './taskAccess'
+import { choosesWhoTasksAreFor, requireMayPlan, requireSeesTasks, requireTasksReader, seesTasks } from './taskAccess'
 import { personActor } from './taskActivity'
 import { showsOnlyWork, type BoardCard } from './boardCardService'
 import { dropOnBoard as dropOnBoardRecord } from './boardDropService'
@@ -71,8 +71,8 @@ async function requireMayPlanBoard(boardId: string, userId: string): Promise<voi
 export const getBoardViews = async (args: { projectId: string }, context: Ctx): Promise<ListedBoard[]> => {
   const user = userOf(context)
   const projectId = text(args.projectId, 'A project id')
-  const { seesWork } = await requireTasksReader(projectId, user.id)
-  return withFilterParents(await listBoards(projectId, seesWork), user.id)
+  const { seesWork, projectAdmin } = await requireTasksReader(projectId, user.id)
+  return withFilterParents(await listBoards(projectId, seesWork, projectAdmin), user.id)
 }
 
 /** Every board of every project the person was added to, for Boards in the rail. */
@@ -102,13 +102,16 @@ export type DropOnBoardArgs = BoardArgs & { taskId: string; column: string; afte
 export const dropOnBoard = async (args: DropOnBoardArgs, context: Ctx): Promise<BoardCard> => {
   const user = userOf(context)
   const ref = refOf(args)
-  const planner = await requireMayPlan(await projectOfRef(ref), user.id, 'Moving this task', BOARD_NOT_FOUND)
+  const projectId = await projectOfRef(ref)
+  const planner = await requireMayPlan(projectId, user.id, 'Moving this task', BOARD_NOT_FOUND)
+  // The card it answers with says whether it needs them, as the board they dropped it on does.
+  const projectAdmin = await choosesWhoTasksAreFor(projectId, user.id)
   return dropOnBoardRecord(ref, {
     taskId: text(args.taskId, 'A task id'),
     column: text(args.column, 'A column'),
     afterTaskId: optionalText(args.afterTaskId, 'afterTaskId'),
     beforeTaskId: optionalText(args.beforeTaskId, 'beforeTaskId'),
-  }, personActor(user.id), planner)
+  }, personActor(user.id), { ...planner, projectAdmin })
 }
 
 // ── Saved boards ──
