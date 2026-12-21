@@ -13,7 +13,9 @@
  * `methodMaps` names the declarations that map each method or event to its shape: a method added to one is an
  * addition, which a peer that does not know it answers `unknown_method` or ignores.
  */
+import { execFileSync } from 'node:child_process'
 import ts from 'typescript'
+import { parseProtocolVersion, type ProtocolVersion } from '../../protocol/connection.js'
 import type { ConnectionSource } from './extract.js'
 import type { Snapshot } from './shape.js'
 
@@ -71,6 +73,45 @@ export function snapshotPath(connection: string): string {
 export function readSnapshot(connection: string): Snapshot | null {
   const text = ts.sys.readFile(snapshotPath(connection))
   return text === undefined ? null : (JSON.parse(text) as Snapshot)
+}
+
+/**
+ * Whether a release tag is from `v0.1.0` on: every protocol restarted at 1.0 there, and no peer of a pre-release before
+ * it is supported (versioning.md), so the versions those carried count for nothing.
+ */
+export function afterRestart(tag: string): boolean {
+  const m = /^v(\d+)\.(\d+)\.(\d+)(-.+)?$/.exec(tag)
+  if (!m) return false
+  const [major, minor, patch] = [Number(m[1]), Number(m[2]), Number(m[3])]
+  if (major > 0 || minor > 1) return true
+  return minor === 1 && (patch > 0 || m[4] === undefined)
+}
+
+/**
+ * The connection's version in the last release: the highest its snapshot reads at any release tag (`v*`, from
+ * `v0.1.0` on) the checkout has, reachable from this commit or not, so a branch cut before a release still sees what
+ * that release shipped. Null when there is none or git cannot say, as in a checkout without its tags.
+ */
+export function releasedVersion(connection: string): ProtocolVersion | null {
+  const git = (...args: string[]) =>
+    execFileSync('git', args, { cwd: CORE_SRC, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()
+  let highest: ProtocolVersion | null = null
+  try {
+    for (const tag of git('tag', '--list', 'v*').split('\n').filter(afterRestart)) {
+      let version: ProtocolVersion | null
+      try {
+        version = parseProtocolVersion((JSON.parse(git('show', `${tag}:core/snapshot/${connection}.json`)) as Snapshot).version)
+      } catch {
+        continue // a release before this connection's snapshot
+      }
+      if (version && (!highest || version.major > highest.major || (version.major === highest.major && version.minor > highest.minor))) {
+        highest = version
+      }
+    }
+  } catch {
+    return null
+  }
+  return highest
 }
 
 export function writeSnapshot(snapshot: Snapshot): void {

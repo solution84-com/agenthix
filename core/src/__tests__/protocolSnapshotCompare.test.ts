@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { afterRestart } from './protocolSnapshot/connections.js'
 import { snapshotOf } from './protocolSnapshot/fixture.js'
 import { judge } from './protocolSnapshot/rules.js'
 
@@ -78,6 +79,25 @@ describe('what a difference requires of the version @SC-1133', () => {
     expect(v.needed).toBe('minor')
     expect(v.problems.join()).toMatch(/Run\.tag added, optional .*the version must become 1\.1 \(it is 1\.0\)/)
     expect(judge(before, withRun(run, '1.1')).problems).toEqual([])
+  })
+
+  it('an addition to a version not yet released needs no further minor; a break still moves the major', () => {
+    const added = withRun(RUN.replace('note?: string', 'note?: string; tag?: string'), '1.1')
+    const at11 = withRun(RUN, '1.1')
+    expect(judge(at11, added, null, new Set(), false, { major: 1, minor: 0 }).problems).toEqual([])
+    // Released at 1.1, or the release not known: the minor moves as before.
+    expect(judge(at11, added, null, new Set(), false, { major: 1, minor: 1 }).problems.join()).toMatch(/must become 1\.2/)
+    expect(judge(at11, added).problems.join()).toMatch(/must become 1\.2/)
+
+    const broken = (version: string) => withRun(RUN.replace('; note?: string', ''), version)
+    // A break moves the major even at a version not yet released, a major included.
+    expect(judge(at11, broken('1.1'), null, new Set(), false, { major: 1, minor: 0 }).problems.join()).toMatch(/must become 2\.0/)
+    expect(judge(withRun(RUN, '2.0'), broken('2.0'), null, new Set(), false, { major: 1, minor: 4 }).problems.join()).toMatch(/must become 3\.0/)
+  })
+
+  it('the release tags read for the released version are those from the restart at v0.1.0 on', () => {
+    expect(['v0.1.0-alpha.4', 'v0.0.9', 'v0.1.0', 'v0.1.1', 'v0.2.0-rc.1', 'v1.0.0', 'frozen/x', 'vnext'].filter(afterRestart))
+      .toEqual(['v0.1.0', 'v0.1.1', 'v0.2.0-rc.1', 'v1.0.0'])
   })
 
   it('a new type, a new value of a closed set, and a new message are additions', () => {

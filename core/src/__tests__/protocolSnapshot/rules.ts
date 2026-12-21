@@ -71,11 +71,14 @@ export type Verdict = {
 
 /**
  * `before` is the committed snapshot; `now` what the code declares; `previousMajor` what the code kept for peers one
- * major behind declares, if any. `stable`: which of the two rules above holds.
+ * major behind declares, if any. `stable`: which of the two rules above holds. `released`: the connection's version in
+ * the last release, when known. A version after it has reached no peer yet, so the committed snapshot's version takes
+ * more additions without the minor moving. Not known, every difference moves the version; a break always moves the
+ * major.
  */
 export function judge(
   before: Snapshot, now: Snapshot, previousMajor: Snapshot | null = null, methodMaps: ReadonlySet<string> = new Set(),
-  stable: boolean = STABLE,
+  stable: boolean = STABLE, released: ProtocolVersion | null = null,
 ): Verdict {
   const name = now.connection
   const problems: string[] = []
@@ -87,12 +90,13 @@ export function judge(
   const changes = compareSnapshots(before, now, methodMaps)
   const needed = levelOf(changes)
   const v = (p: ProtocolVersion) => `${p.major}.${p.minor}`
+  const unreleasedMinor = released !== null && after(was, released)
 
-  if (is.major < was.major || (is.major === was.major && is.minor < was.minor)) {
+  if (after(was, is)) {
     problems.push(`${name}: the version went back from ${v(was)} to ${v(is)}`)
   } else if (needed === 'major' && is.major === was.major) {
     problems.push(`${name}: ${describe(changes, 'major')} — a breaking change, so the major must move: the version must become ${was.major + 1}.0 (it is ${v(is)})`)
-  } else if (needed === 'minor' && v(is) === v(was)) {
+  } else if (needed === 'minor' && v(is) === v(was) && !unreleasedMinor) {
     problems.push(`${name}: ${describe(changes, 'minor')} — an addition, so the minor must move: the version must become ${was.major}.${was.minor + 1} (it is ${v(is)})`)
   }
 
@@ -137,6 +141,10 @@ export function resetProblems(now: Snapshot): string[] {
   const problems = now.version === '1.0' ? [] : [`${name}: a reset records 1.0, and the version is ${now.version}`]
   for (const { at } of marksIn(now)) problems.push(`${name}: ${at} still carries a deprecation mark: a reset baseline has none`)
   return problems
+}
+
+function after(a: ProtocolVersion, b: ProtocolVersion): boolean {
+  return a.major > b.major || (a.major === b.major && a.minor > b.minor)
 }
 
 function describe(changes: Change[], level: Level): string {
