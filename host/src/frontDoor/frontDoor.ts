@@ -4,9 +4,7 @@
  * configuration is checked before anything changes, its certificates are checked once it runs, and anything that
  * fails puts the machine back as it was.
  */
-import { FRONT_DOOR_PORTS } from '@agenthix/core'
 import { installationOf } from '../state/installation'
-import fs from 'node:fs'
 import type { FrontDoorFigures } from '@agenthix/core'
 import type { Progress } from '../sockets/lineServer'
 import { composeJson, hqProject } from '../compose/projects'
@@ -14,9 +12,8 @@ import { fetchImages } from '../images/images'
 import { installSecrets } from '../state/secrets'
 import { installed, type Context, type StoredHq } from '../service/context'
 import { Refusal } from '../owner/results'
-import { cmd } from '../cli/words'
 import {
-  caddyfile, FRONT_DOOR_FILES, FRONT_DOOR_IMAGE, frontDoorCompose, frontDoorHosts, frontDoorProject, filesHostProblem, GIVEN_FILES, hostNameProblem, hostOf,
+  caddyfile, FRONT_DOOR_IMAGE, frontDoorCompose, frontDoorProject, hostOf,
   type FrontDoorSettings,
 } from './config'
 import { givenCertificateProblem, readGivenCertificate, writeGiven, type GivenCertificate } from './given'
@@ -24,10 +21,14 @@ import { machineProbes, type FrontDoorProbes } from './probes'
 import { installSubnets } from '../compose/subnets'
 import { previewDomainProblem } from '@agenthix/core'
 import { checkPreviews } from '../previews/previewChecks'
-import { EVERY_ADDRESS, portProblems } from '../install/portCheck'
 import { chosenFiles } from '../install/address'
 import { findNeighbours } from './neighbours'
 import { isDemoInstallation } from '../state/installation'
+import { frontDoorCheck, frontDoorSettings } from './check'
+import { oneFrontDoorChange, restore, snapshot, step } from './change'
+
+export { frontDoorCheck, frontDoorSettings, type FrontDoorCheck } from './check'
+export { oneFrontDoorChange, restore, snapshot, step } from './change'
 
 /** How long a certificate may take: the certificate authority checks the host name over port 80 first. */
 const CERTIFICATE_WAIT_MS = 3 * 60_000
@@ -36,126 +37,6 @@ const CERTIFICATE_POLL_MS = 5_000
 const RENEWAL_LATE_MS = 14 * 24 * 3600_000
 
 const probes = (ctx: Context): FrontDoorProbes => ctx.frontDoorProbes ?? machineProbes
-
-export function frontDoorSettings(ctx: Context): FrontDoorSettings | null {
-  return ctx.state.readJson('front-door', 'settings.json') as FrontDoorSettings | null
-}
-
-/** What `front-door` reads before it asks anything: what it would serve, and what stands in its way. */
-export type FrontDoorCheck = {
-  on: boolean
-  address: string | null
-  /** Where hq-web listens on the machine, for a web server of the machine's own. */
-  listen: { bind: string; port: number } | null
-  filesHost: string | null
-  /** Why the front door cannot serve HQ at its address; null when it can. */
-  problem: string | null
-  busyPorts: number[]
-  /** Who holds each of them, in the check's words (install/portCheck.ts). */
-  busy: { port: number; what: string }[]
-  /** Why turning it on would be refused, in the words the refusal says; null when it would go ahead. */
-  refusal: { code: 'not_installed' | 'conflict' | 'malformed'; message: string } | null
-}
-
-function whyNot(hq: StoredHq | undefined): string | null {
-  if (!hq) return null
-  const host = hostOf(hq.address)
-  if (!hq.address.startsWith('https://')) {
-    return `HQ's address, ${hq.address}, is plain http. The front door serves HQ over https, with certificates, so it needs an https address with a host name.`
-  }
-  const problem = hostNameProblem(host)
-  return problem ? `HQ's address, ${hq.address}, cannot have a certificate: ${problem}.` : null
-}
-
-export async function frontDoorCheck(ctx: Context, requestedFiles?: string, given = false): Promise<FrontDoorCheck> {
-  const here = installed(ctx).hq
-  const hq = here?.settings
-  const on = frontDoorSettings(ctx)?.on === true
-  const busy = hq && !on
-    ? (await portProblems(ctx, FRONT_DOOR_PORTS.map(port => ({ port, part: 'front-door' as const, bind: EVERY_ADDRESS })))).map(p => ({ port: p.port, what: p.what }))
-    : []
-  const busyPorts = busy.map(b => b.port)
-  const filesHost = hq ? requestedFiles?.toLowerCase() ?? (given ? keptGivenHost(ctx) : defaultFilesHost(hq)) : null
-  const problem = whyNot(hq)
-  const check: FrontDoorCheck = {
-    on, address: hq?.address ?? null, listen: hq && here.port !== null ? { bind: hq.bind, port: here.port } : null, filesHost, problem, busyPorts, busy, refusal: null,
-  }
-  check.refusal = refusalOf(ctx, check, given)
-  return check
-}
-
-function refusalOf(ctx: Context, c: FrontDoorCheck, given: boolean): FrontDoorCheck['refusal'] {
-  const machine = ctx.machine.name
-  if (!c.address || !c.listen) return { code: 'not_installed', message: `No HQ here: the front door serves HQ, and ${machine} runs none.` }
-  if (c.problem) return { code: 'conflict', message: `${c.problem} Nothing changed.` }
-  // With a certificate given and no files host, files are downloads only (ADR-0114): there is no host to check.
-  const filesProblem = !c.filesHost ? (given ? null : 'it has none')
-    : filesHostProblem(c.filesHost, c.address)
-  if (filesProblem) return { code: 'malformed', message: `Files cannot be served from ${c.filesHost}: ${filesProblem}. Nothing changed.` }
-  if (c.busy.length === 0) return null
-  return {
-    code: 'conflict',
-    message: `Refused on ${machine}: ${c.busy.map(b => b.what).join(' ')} Free ${c.busy.length === 1 ? 'it' : 'them'} first — or, if it is a web ` +
-      `server of your own, keep it and point it at HQ on ${c.listen.bind}:${c.listen.port}: ${cmd('front-door')} prints the steps. Nothing was changed.`,
-  }
-}
-
-function keptGivenHost(ctx: Context): string | null {
-  const origin = frontDoorSettings(ctx)?.given?.filesOrigin
-  return origin ? hostOf(origin) : null
-}
-
-function defaultFilesHost(hq: StoredHq): string | null {
-  if (hq.filesOrigin) return hostOf(hq.filesOrigin)
-  return hq.address.startsWith('https://') ? `files.${hostOf(hq.address)}` : null
-}
-
-export async function step<T>(progress: (p: Progress) => void, name: string, run: () => Promise<{ value: T; outcome: string }>): Promise<T> {
-  progress({ event: 'step', step: name })
-  try {
-    const { value, outcome } = await run()
-    progress({ event: 'stepDone', outcome })
-    return value
-  } catch (err) {
-    progress({ event: 'stepDone', outcome: 'fails' })
-    throw err
-  }
-}
-
-/** Reads every file a change may write, so a failure can put each back as it was, or remove it. */
-export function snapshot(ctx: Context): [string[], string | null][] {
-  const files = [
-    ...FRONT_DOOR_FILES.map(f => ['front-door', f]), [...GIVEN_FILES.certificate], [...GIVEN_FILES.privateKey],
-    ['hq', 'settings.json'], ['hq', 'compose.json'],
-  ]
-  return files.map(parts => {
-    try {
-      return [parts, fs.readFileSync(ctx.state.path(...parts), 'utf8')]
-    } catch {
-      return [parts, null]
-    }
-  })
-}
-
-export function restore(ctx: Context, kept: [string[], string | null][]): void {
-  for (const [parts, value] of kept) {
-    if (value === null) fs.rmSync(ctx.state.path(...parts), { force: true })
-    else ctx.state.writePrivate(parts, value)
-  }
-}
-
-let busy = false
-
-/** One change at a time to the front door, HQ's addresses and the preview address, which all write its files. */
-export async function oneFrontDoorChange<T>(run: () => Promise<T>): Promise<T> {
-  if (busy) throw new Refusal('busy', 'The front door is already being changed on this machine. Wait for it to finish.')
-  busy = true
-  try {
-    return await run()
-  } finally {
-    busy = false
-  }
-}
 
 /**
  * `previewsHost`: live apps' preview domain, set with the front door (none keeps the one HQ has). `installations`: the
