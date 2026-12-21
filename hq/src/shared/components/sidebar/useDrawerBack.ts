@@ -55,7 +55,11 @@ export function useDrawerBack(open: boolean, deep: boolean, back: () => void): v
 
     // The same address written over the drawer's entry (a choice of the page already open): it stays the drawer's.
     if (action === NavigationType.Replace) {
-      if (ownEntry && !isMarked(location.state) && here(was) === here(location)) navigate(here(location), { replace: true, state: marked(location.state) })
+      if (ownEntry && !isMarked(location.state) && here(was) === here(location)) {
+        navigate(here(location), { replace: true, state: marked(location.state) })
+        // Under a data router the mark lands a moment later, and a back before it is still from the drawer's entry.
+        before.current = { ...location, state: marked(location.state) }
+      }
       return
     }
     if (action !== NavigationType.Pop) return
