@@ -8,7 +8,7 @@
  * `1.0` and nothing is deprecated (versioning.md, *The shape snapshot*).
  */
 import { describe, expect, it } from 'vitest'
-import { CONNECTIONS, CORE_SRC, coreProgram, readSnapshot, writeSnapshot } from './protocolSnapshot/connections.js'
+import { CONNECTIONS, CORE_SRC, coreProgram, readSnapshot, releasedVersion, writeSnapshot } from './protocolSnapshot/connections.js'
 import { extractConnection } from './protocolSnapshot/extract.js'
 import { judge, resetProblems } from './protocolSnapshot/rules.js'
 import { canonical } from './protocolSnapshot/shape.js'
@@ -41,7 +41,7 @@ describe('every connection matches its committed shape snapshot @SC-1133 @SC-138
         if (UPDATE) return writeSnapshot(now)
         throw new Error(`${connection.name}: no snapshot at core/snapshot/${connection.name}.json; run \`npm run snapshot:update\` in core`)
       }
-      const verdict = judge(before, now, previous, new Set(connection.methodMaps))
+      const verdict = judge(before, now, previous, new Set(connection.methodMaps), undefined, releasedVersion(connection.name))
       expect(verdict.problems, verdict.problems.join('\n')).toEqual([])
       if (canonical(before) === canonical(now)) return
       if (UPDATE) return writeSnapshot(now)

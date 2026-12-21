@@ -16,6 +16,8 @@ export interface ToolTask {
   project: { id: string; key: string; name: string } | null
   /** Would run, but has no agent to run it: it needs a person to choose one. */
   waitsForAgent: boolean
+  /** Held because the person it is for lost access: its project's admins say who it is for. */
+  heldForAccess?: boolean
   /** Its start time, when a person set one. */
   startsAt: string | null
   /** When it started working, while it is running. */
@@ -42,10 +44,15 @@ const isOpen = (t: ToolTask) => t.state !== 'DONE'
 /**
  * The one definition of "needs you", for the navigation's count, Your tasks and a project's Tasks tool.
  * A run waiting on a person is Needs you whatever column its task is in; a failed run, or work with no
- * agent to start it, only while the task is open.
+ * agent to start it, only while the task is open. A task held because its person lost access waits for its
+ * project's admins alone: it needs the reader only when `projectAdmin` says they are one, on that project's own
+ * lists, never in a count across projects (core's `needsPersonReason`).
  */
-export function needsPerson(t: { state?: string; runState: string | null; waitsForAgent?: boolean }): boolean {
-  if (t.runState === 'RUN_BLOCKED') return true
+export function needsPerson(
+  t: { state?: string; runState: string | null; waitsForAgent?: boolean; heldForAccess?: boolean },
+  projectAdmin = false,
+): boolean {
+  if (t.runState === 'RUN_BLOCKED') return !t.heldForAccess || projectAdmin
   return t.state !== 'DONE' && (runNeedsPerson(t.runState) || !!t.waitsForAgent)
 }
 
@@ -68,10 +75,11 @@ export function taskAction(t: ToolTask): TaskAction | null {
  * those waiting to start first, then by priority, then oldest first. A task in Backlog is in
  * the backlog, not here, unless it needs a person or is running.
  */
-export function groupTasks(tasks: ToolTask[]): TaskGroups {
+export function groupTasks(tasks: ToolTask[], projectAdmin = false): TaskGroups {
   const open = tasks.filter(isOpen)
-  const needsYou = tasks.filter(needsPerson).sort((a, b) => byPriority(a, b) || byAge(a, b))
-  const rest = open.filter(t => !needsPerson(t))
+  const needs = (t: ToolTask) => needsPerson(t, projectAdmin)
+  const needsYou = tasks.filter(needs).sort((a, b) => byPriority(a, b) || byAge(a, b))
+  const rest = open.filter(t => !needs(t))
   const workingOn = rest.filter(t => t.runState === 'RUN_ACTIVE').sort(byAge)
   const upNext = rest
     .filter(t => t.runState !== 'RUN_ACTIVE' && t.state !== 'BACKLOG')

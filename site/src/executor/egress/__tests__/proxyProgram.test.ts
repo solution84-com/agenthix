@@ -33,22 +33,23 @@ async function bundledProgram(config: EgressProxyConfig): Promise<string> {
   return text
 }
 
-function freePort(host: string): Promise<number> {
-  return new Promise((resolve, reject) => {
-    const s = net.createServer().listen(0, host, () => { const p = (s.address() as net.AddressInfo).port; s.close(() => resolve(p)) })
-    s.on('error', reject)
-  })
-}
-
-async function startProgram(source: string): Promise<ChildProcess> {
+/** Starts the program and waits for its ready line; it names the DNS port the program took, given port 0. */
+async function startProgram(source: string): Promise<{ child: ChildProcess; dnsPort: number }> {
   const child = spawn(process.execPath, ['--input-type=module', '-'], { stdio: ['pipe', 'pipe', 'inherit'] })
   child.stdin!.end(source)
-  await new Promise<void>((resolve, reject) => {
+  const dnsPort = await new Promise<number>((resolve, reject) => {
     let out = ''
-    child.stdout!.on('data', d => { out += d; if (out.includes('"ready":true')) resolve(); if (out.includes('failed')) reject(new Error(out)) })
+    child.stdout!.on('data', d => {
+      out += d
+      for (const line of out.split('\n').slice(0, -1)) {
+        const said = JSON.parse(line) as { ready?: boolean; dnsPort?: number; failed?: string }
+        if (said.ready === true && typeof said.dnsPort === 'number') resolve(said.dnsPort)
+        if (said.failed) reject(new Error(out))
+      }
+    })
     child.on('exit', code => reject(new Error(`exited ${code}: ${out}`)))
   })
-  return child
+  return { child, dnsPort }
 }
 
 function lookup(port: number, name: string, type = 1): Promise<ReturnType<typeof readReply>> {
@@ -94,14 +95,16 @@ describe.each(['as loaded', 'bundled'] as const)('the proxy program, %s', varian
 
   async function proxy(hosts: EgressProxyConfig['hosts']): Promise<void> {
     for (const c of children.splice(0)) { c.kill(); await new Promise(r => c.once('exit', r)) }
-    // A port found free is free only until something else binds it before the program does, so a program that could
-    // not bind is started again on a fresh one.
+    // DNS on port 0: the program takes a free one and names it, so no port is chosen here that another could take.
+    const config = { address: '127.0.0.1', dnsPort: 0, hosts }
+    const source = variant === 'bundled' ? await bundledProgram(config) : egressProxyProgram(config)
+    // Its TCP DNS listener takes the number its UDP one got, which another process may hold over TCP: started again,
+    // it gets another.
     for (let attempt = 1; ; attempt++) {
-      dnsPort = await freePort('127.0.0.1')
-      const config = { address: '127.0.0.1', dnsPort, hosts }
-      const source = variant === 'bundled' ? await bundledProgram(config) : egressProxyProgram(config)
       try {
-        children.push(await startProgram(source))
+        const started = await startProgram(source)
+        children.push(started.child)
+        dnsPort = started.dnsPort
         return
       } catch (err) {
         if (attempt >= 5) throw err

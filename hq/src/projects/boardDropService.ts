@@ -76,7 +76,7 @@ export async function dropOnBoard(ref: BoardRef, drop: BoardDrop, actor: TaskAct
     await moveTask(drop.taskId, place, actor)
   }
   const card = await prisma.task.findUniqueOrThrow({ where: { id: drop.taskId }, select: CARD_SELECT })
-  return boardCard(card, seesWork, await parentsOf([card], by.userId))
+  return boardCard(card, seesWork, await parentsOf([card], by.userId), by.projectAdmin)
 }
 
 /** The value and the rank in one transaction, under the project's order lock, so a drop lands whole or not at all. */

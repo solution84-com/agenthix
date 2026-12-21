@@ -1,6 +1,6 @@
 /**
  * Backups against a real Docker (`npm run test:container`). Build the host service's image first, at the
- * repository root: `docker build -f host/docker/Dockerfile -t agenthix-host .` (or name another with HOST_IMAGE).
+ * repository root: `scripts/images/start-test-all.sh host` (or name another with HOST_IMAGE).
  *
  * The first part checks each Docker action a backup and a restore take — a database dumped and restored, a volume
  * and a folder read and written whole, a folder the machine admin names — with the host service's image as the
@@ -28,7 +28,7 @@ import { claimNames, guarded, guardedDocker, freePorts, recordNamespace, testNam
 import { eachPart } from '../parts'
 import { holderFrom, newHeader, openBackup, sealBackup, type SealedRecord } from '../seal'
 
-const IMAGE = process.env.HOST_IMAGE || 'agenthix-host'
+const IMAGE = process.env.HOST_IMAGE || 'imgtest/host:dev'
 const NS = testNamespace('backups')
 const NAMES = claimNames(NS)
 const [HQ_PORT, CONSOLE_PORT] = await freePorts(2)

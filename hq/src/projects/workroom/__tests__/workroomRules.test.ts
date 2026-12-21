@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { HELD_FOR_RECONNECT_REASON, MANIFEST_BLOCKED_REASON, WAITING_FOR_SLOT_REASON } from '../../../agents/taskExecutionReasons'
+import { HELD_FOR_RECONNECT_REASON, LOST_ACCESS_REASON, MANIFEST_BLOCKED_REASON, WAITING_FOR_SLOT_REASON } from '../../../agents/taskExecutionReasons'
 import { addCounts, countsOf, lineWhy, needOf, ringOf, todayWindow, waitsOnItsSite, type LineTask } from '../workroomRules'
 import type { WorkroomAgent } from '../workroomTypes'
 
@@ -71,6 +71,12 @@ describe('needOf', () => {
   it('waits for nobody on a failure of a Done task, or a task not stopped on a person', () => {
     expect(needOf({ ...task, state: 'DONE', runState: 'RUN_FAILED', runStateReason: null })).toBeNull()
     expect(needOf({ ...task, runState: 'RUN_ACTIVE', runStateReason: null })).toBeNull()
+  })
+
+  it("names a task held because its person lost access only to its project's admins", () => {
+    const held = { ...task, runState: 'RUN_BLOCKED', runStateReason: LOST_ACCESS_REASON }
+    expect(needOf(held, true)).toBe('access')
+    expect(needOf(held)).toBeNull()
   })
 })
 

@@ -1,4 +1,5 @@
-import { action, api, page, query, route, type Spec } from "@wasp.sh/spec";
+import { action, api, apiNamespace, page, query, route, type Spec } from "@wasp.sh/spec";
+import { corsOnly as changePasswordCors, corsOnly as cloudSignInCors } from "../server/middleware" with { type: "ref" };
 import { LoginPage } from "./pages/LoginPage" with { type: "ref" };
 import { InvitePage } from "./pages/InvitePage" with { type: "ref" };
 import { ResetPasswordPage } from "./pages/ResetPasswordPage" with { type: "ref" };
@@ -28,12 +29,17 @@ export const authSpec: Spec = [
     api("POST", "/api/auth/password-reset/read", readPasswordResetApi, { auth: false }),
     api("POST", "/api/auth/password-reset", completePasswordResetApi, { auth: true }),
     api("POST", "/api/auth/change-password", changePasswordApi, { auth: true }),
+    // Its preflight answered with hq's CORS rule: the page calls it through Wasp's API client, at hq's server, another
+    // origin than the page's in development and the e2e stack (corsOnly).
+    apiNamespace("/api/auth/change-password", { middlewareConfigFn: changePasswordCors }),
     api("GET", "/api/auth/cloud/status", cloudSignInStatusApi, { auth: false }),
     // auth: true so linking sees who is signed in; signing in needs no session.
     api("POST", "/api/auth/cloud/start", startCloudSignInApi, { auth: true }),
     api("POST", "/api/auth/cloud/finish", finishCloudSignInApi, { auth: true }),
     api("GET", "/api/auth/cloud/link", cloudLinkApi, { auth: true }),
     api("POST", "/api/auth/cloud/unlink", unlinkCloudAccountApi, { auth: true }),
+    // Their preflights answered with hq's CORS rule, for a page on another origin than hq's server (corsOnly).
+    apiNamespace("/api/auth/cloud", { middlewareConfigFn: cloudSignInCors }),
     action(createInvite, { entities: ["Invite", "UserSettings", "Project"] }),
     action(revokeInvite, { entities: ["Invite", "UserSettings"] }),
     action(createPasswordResetLink, { entities: ["PasswordReset", "User", "UserSettings"] }),

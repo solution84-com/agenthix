@@ -48,10 +48,14 @@ opens the project's own Workroom. Your personal projects are included, and for t
 
 ## What needs you
 
-A run needs a person when it asks for their okay, asks them a question, reaches its time limit, belongs to someone who has
-lost access to the project, waits for a Member to read what the task says now, or fails. The **Needs you** count is the one place that adds these up, and it is the same
+A run needs a person when it asks for their okay, asks them a question, reaches its time limit, waits for a Member to
+read what the task says now, or fails. The **Needs you** count is the one place that adds these up, and it is the same
 number in the Workroom, in the **Runs** button and on the run itself. Tasks do not count runs: the Tasks list counts
 planning only.
+
+A task held because the person it is done for lost access to the project needs its admins, who choose who it is for
+now. It counts as needing you only for them, in that project's own Workroom, boards and card, and never for the person
+who lost access. Counts across projects, such as the **Runs** button and **Workrooms** in the rail, leave it out.
 
 ## The Runs panel and Runs
 

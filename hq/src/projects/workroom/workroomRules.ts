@@ -36,13 +36,16 @@ type NeedTask = {
   runStateReason: string | null
 }
 
-/** Why a task needs the person, by the one rule (core's `needsPersonReason`); null when it does not. */
-export function needOf(t: NeedTask): NeedsPersonReason | null {
+/**
+ * Why a task needs the person, by the one rule (core's `needsPersonReason`); null when it does not. `projectAdmin`:
+ * they say who the project's tasks are for, so a task held because its person lost access needs them.
+ */
+export function needOf(t: NeedTask, projectAdmin = false): NeedsPersonReason | null {
   if (t.runState !== 'RUN_BLOCKED' && t.runState !== 'RUN_FAILED') return null
   const facts = executionFactsOf(t.runState, t.runStateReason)
   return needsPersonReason({
     kind: 'task', taskState: t.state, ...facts,
-  })
+  }, projectAdmin)
 }
 
 export type LineTask = {

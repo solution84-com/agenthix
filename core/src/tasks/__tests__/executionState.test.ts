@@ -59,6 +59,17 @@ describe('what needs the person', () => {
     expect(needsPersonReason({ kind: 'task', taskState: 'TODO', ...none, ask: 'answer' })).toBe('answer')
   })
 
+  it("a task held because its person lost access: its project's admins', on that project's own lists, and nobody else's", () => {
+    const held = { kind: 'task' as const, taskState: 'TODO' as const, ...none, ask: 'access' as const }
+    expect(needsPersonReason(held, true)).toBe('access')
+    expect(needsThePerson(held, true)).toBe(true)
+    // The person it is for, anyone else, and every count across projects.
+    expect(needsPersonReason(held)).toBeNull()
+    expect(needsThePerson(held, false)).toBe(false)
+    // Another ask is the person's whoever reads it.
+    expect(needsPersonReason({ ...held, ask: 'answer' })).toBe('answer')
+  })
+
   it('a task asking stays even once it is Done: the ask is still waiting', () => {
     expect(needsPersonReason({ kind: 'task', taskState: 'DONE', ...none, ask: 'approval' })).toBe('approval')
   })

@@ -123,6 +123,13 @@ test.describe('HQ installed at a network address over plain http @SC-1149', () =
 
   test('the Fleet Console opens on this machine and lets the first admin in', async ({ browser }) => {
     const fleet = await browser.newPage()
+    // The install can finish a moment before the Fleet Console answers on a busy machine (an empty response, once):
+    // wait until it answers before the first load.
+    const answers = async () => {
+      const r = await fleet.request.get(CONSOLE!, { failOnStatusCode: false, maxRedirects: 0, timeout: 5_000 }).catch(() => null)
+      return r !== null && r.status() < 500
+    }
+    await expect.poll(answers, { timeout: 60_000, message: `the Fleet Console at ${CONSOLE} did not answer` }).toBe(true)
     await fleet.goto(CONSOLE!)
     await expect(fleet.getByRole('heading', { name: 'Sign in' })).toBeVisible()
     await fleet.getByLabel('Username').fill(ADMIN.username)

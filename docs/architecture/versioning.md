@@ -314,13 +314,17 @@ when the version does not match what changed:
 
 | The difference | The test requires |
 |---|---|
-| Only additions of optional things: a new type, field, message or value of a closed set | The minor moved |
+| Only additions of optional things: a new type, field, message or value of a closed set | The minor moved, unless the committed version is after the last release's |
 | A removal, a changed type, a renamed field, or a new required field | The major moved |
 | A type renamed with its shape unchanged | Nothing: a type's name never crosses the connection |
 | A removal of something that carried no mark in the committed snapshot | Once stable, refused: deprecate it first |
 | A new or changed deprecation mark | The mark is in the form above, names the version it ships in, and stops working two majors on |
 | The major passes a deprecated thing's "since" major | Once stable, it has left the current major's code, kept only for peers one major behind |
 | The major reaches a deprecated thing's "stops working" version | It is gone, and its peers are refused |
+
+A version after the last release's has reached no peer yet, so it takes more additions without the minor moving
+again (a break still moves the major): the test reads each connection's highest version at any release tag (`v*`) from `v0.1.0` on that the checkout has, and when it cannot (a
+checkout without its tags), requires a move for every difference as before.
 
 The snapshot holds only what core declares, so every message a connection carries is declared there: the site's
 channel methods each with their parameters and result, every operation the mobile app uses with an argument and
@@ -331,7 +335,8 @@ arbitrary JSON by design, typed as JSON. A test fails while a mobile app operati
 
 1. Change the declaration in `core/src/`, following the writing rules above.
 2. Run core's tests (`npm test` in `core/`). The snapshot test says what changed and what the version must become.
-3. Move the protocol's constant to that version: the minor for an addition, the major for a break.
+3. Move the protocol's constant to that version: the minor for an addition, the major for a break. A version not yet
+   released is not moved again for another addition.
 4. Run `npm run snapshot:update` in `core/`. It records the new shape, and refuses while a rule is still broken.
 5. Commit the declaration, the version and the snapshot together.
 

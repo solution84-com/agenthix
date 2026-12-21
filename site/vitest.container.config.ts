@@ -1,3 +1,4 @@
+import { ADDRESS_BLOCKS } from '@agenthix/core'
 import { defineConfig } from 'vitest/config'
 
 // Checks that run against a real agent container (`*.container.test.ts`):
@@ -14,5 +15,9 @@ export default defineConfig({
     fileParallelism: false,
     testTimeout: 180_000,
     hookTimeout: 180_000,
+    // Agent networks in the block for tests' networks, not the installations' agent block: an installation on the
+    // same Docker machine drops traffic from its own slice of that block to the machine, and its rules stay while its
+    // containers are stopped, so a control container there could not reach what it should. A file may set its own.
+    env: { AGENT_NETWORK_RANGE: process.env.AGENT_NETWORK_RANGE || ADDRESS_BLOCKS.tests },
   },
 })

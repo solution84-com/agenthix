@@ -24,7 +24,10 @@ export type Operation = <T = unknown>(name: string, args: unknown) => Promise<T>
 
 /** The calls the spec makes on hq's database, typed by hand: the generated client follows whoever built it. */
 export type SampleDb = {
-  project: { findUnique(args: object): Promise<{ id: string; key: string; spaceId: string; accessLevel: string; closedAt: Date | null } | null> }
+  project: {
+    findUnique(args: object): Promise<{ id: string; key: string; spaceId: string; accessLevel: string; closedAt: Date | null } | null>
+    update(args: object): Promise<unknown>
+  }
   projectMember: { findUnique(args: object): Promise<{ role: string } | null> }
   space: { findUnique(args: object): Promise<{ id: string } | null> }
   user: { findUnique(args: object): Promise<{ deactivatedAt: Date | null } | null> }

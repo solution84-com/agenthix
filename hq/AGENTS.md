@@ -33,6 +33,8 @@ hq's images set it.
 
 **Typecheck:** `npm run typecheck`. `tsconfig.json` only references `tsconfig.src.json` (the app, tests
 included) and `tsconfig.wasp.json` (the `*.wasp.ts` declaration files), so a bare `npx tsc --noEmit` checks nothing and passes.
+`npm run typecheck` also checks the end-to-end specs and their fixtures (`e2e/tsconfig.json`, alone `npm run typecheck:e2e`),
+which Playwright only transpiles; the guide and the harness have their own (`typecheck:guide`, `e2e/harness/tsconfig.json`).
 The client build (`npx vite build`, run by the image) type-checks `src/` too, tests included, so a type error in
 a test fails the image build.
 

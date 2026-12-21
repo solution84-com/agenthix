@@ -71,7 +71,7 @@ const keyOf = (t: WorkTask) => `${t.projectKey}-${t.number}`
 
 export function nowItems(tasks: WorkTask[]): NowItem[] {
   const base = (t: WorkTask) => ({ taskId: t.id, key: keyOf(t), title: t.title, projectId: t.projectId, projectName: t.projectName })
-  const waiting = tasks.filter(needsYou).map((t): NowItem => ({ kind: 'needsYou', ...base(t), reason: t.runStateReason, since: null }))
+  const waiting = tasks.filter(t => needsYou(t)).map((t): NowItem => ({ kind: 'needsYou', ...base(t), reason: t.runStateReason, since: null }))
   const running = tasks
     .filter(t => t.runState === 'RUN_ACTIVE' && !needsYou(t))
     .map((t): NowItem => ({ kind: 'running', ...base(t), reason: null, since: (t.lastWorkedAt ?? t.updatedAt).toISOString() }))

@@ -4,8 +4,9 @@
  * the task state, and it never sets it: a run ending leaves the task in its column.
  *
  * And what counts as *needing the person*, the one rule hq, the site and every screen count with: a task asking for
- * an okay or an answer, a failed run of an open task, a routine run asking or failed. A reply in a conversation
- * asks in that conversation, so it is not counted here.
+ * an okay or an answer, a failed run of an open task, a routine run asking or failed, and, to its project's admins
+ * alone, a task held because its person lost access. A reply in a conversation asks in that conversation, so it is
+ * not counted here.
  */
 import type { TaskState, TaskTypeKind } from './taskModel.js'
 
@@ -71,17 +72,22 @@ export type NeedsPersonSubject =
 
 /**
  * Why it needs the person, or null when it does not. A failed run of a task
- * already Done, or one taken back into line, waits for nobody.
+ * already Done, or one taken back into line, waits for nobody. A task held
+ * because the person it is for lost access (`access`) waits for its project's
+ * admins alone, who say who it is for: it needs the reader only when
+ * `projectAdmin` says they are one, on that project's own lists, and never the
+ * person it is for, nor any count across projects.
  */
-export function needsPersonReason(s: NeedsPersonSubject): NeedsPersonReason | null {
+export function needsPersonReason(s: NeedsPersonSubject, projectAdmin = false): NeedsPersonReason | null {
+  if (s.ask === 'access') return projectAdmin ? 'access' : null
   if (s.ask) return s.ask
   if (s.latestRun?.outcome !== 'failed') return null
   if (s.kind === 'task' && (s.taskState === 'DONE' || s.inLine)) return null
   return 'failed'
 }
 
-export function needsThePerson(s: NeedsPersonSubject): boolean {
-  return needsPersonReason(s) !== null
+export function needsThePerson(s: NeedsPersonSubject, projectAdmin = false): boolean {
+  return needsPersonReason(s, projectAdmin) !== null
 }
 
 /** Which state shows a ring on the agent's avatar (D18): Waiting, Running, Needs you and Failed; the others none. */

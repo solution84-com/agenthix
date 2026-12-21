@@ -151,6 +151,15 @@ describe('one definition of Needs you @SC-1815 @SC-517', () => {
     expect(needsPerson({ state: 'DONE', runState: 'RUN_FAILED' })).toBe(false)
     expect(needsPerson({ state: 'TODO', runState: 'RUN_ACTIVE' })).toBe(false)
   })
+
+  it("counts a task held because its person lost access only for its project's admins", () => {
+    const held = { state: 'TODO', runState: 'RUN_BLOCKED', heldForAccess: true }
+    expect(needsPerson(held)).toBe(false)
+    expect(needsPerson(held, true)).toBe(true)
+    const row = task({ title: 'held', runState: 'RUN_BLOCKED', heldForAccess: true })
+    expect(keys(groupTasks([row]).needsYou)).toEqual([])
+    expect(keys(groupTasks([row], true).needsYou)).toEqual(['held'])
+  })
 })
 
 describe('plainReason @SC-1815 @SC-524', () => {

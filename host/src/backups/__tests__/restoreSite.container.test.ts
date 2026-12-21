@@ -5,7 +5,7 @@
  * open it. The restore itself needs two machines, each with its own host
  * service, and a Fleet Console whose fleet admin confirms the new one; it is checked by hand on two machines.
  *
- * Build the image first, at the repository root: `docker build -f host/docker/Dockerfile -t agenthix-host .` (or name
+ * Build the image first, at the repository root: `scripts/images/start-test-all.sh host` (or name
  * another with HOST_IMAGE). The help line needs nothing more. Reading the backup, with HOST_E2E=1, starts the image
  * with the Docker socket — the host service reads a folder through its own container — and installs nothing. The
  * test runs under a namespace of its own for the run, recorded in the state folder, so the host service's container
@@ -22,7 +22,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { claimNames, guardedDocker, recordNamespace, testNamespace } from '../../__tests__/containerGuard'
 import { holderFrom, newHeader, sealBackup, type SealedRecord } from '../seal'
 
-const IMAGE = process.env.HOST_IMAGE || 'agenthix-host'
+const IMAGE = process.env.HOST_IMAGE || 'imgtest/host:dev'
 const NS = testNamespace('restoresite')
 const NAME = claimNames(NS).hostContainer
 let state: string

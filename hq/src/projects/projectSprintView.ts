@@ -5,10 +5,11 @@
  * its done tasks are swept away. Access is the caller's to check; this only reads.
  */
 import { prisma } from 'wasp/server'
-import { TASK_STATES, type TaskPointer, type TaskState } from '@agenthix/core'
+import { TASK_STATES, type ExecutionState, type TaskPointer, type TaskState } from '@agenthix/core'
 import type { TasksReader } from './taskAccess'
 import { parentsOf, type ParentPointers } from './planning/pointers'
 import { boardCard, readCards, type BoardCard } from './boardCardService'
+import { rowNeedsYou } from './boardViewRules'
 import { seriesOf, sprintOf, type SprintRow } from './projectSprintService'
 import { daysLeft, daysOverdue, seriesDays, seriesParts, sprintTitle, UPCOMING_SPRINTS_MAX } from './sprintSeries'
 
@@ -39,10 +40,10 @@ export type ProjectSprints = {
   mayPlanAhead: boolean
 }
 
-type TaskFacts = { sprintId: string | null; state: TaskState; executionState: string; assignedAgentId: string | null; parentId: string | null }
+type TaskFacts = { sprintId: string | null; state: TaskState; executionState: ExecutionState; runStateReason: string | null; assignedAgentId: string | null; parentId: string | null }
 
 /** What a summary is drawn with: whether its reader sees the work, the project's agents (in the order they joined) and its tasks' parents, as that reader is shown them. */
-type Names = { seesWork: boolean; agents: Array<{ id: string; name: string }>; parents: ParentPointers }
+type Names = { seesWork: boolean; projectAdmin: boolean; agents: Array<{ id: string; name: string }>; parents: ParentPointers }
 
 function summary(s: SprintRow, status: SprintSummary['status'], tasks: TaskFacts[], now: Date, names: Names): SprintSummary {
   const counts = Object.fromEntries(TASK_STATES.map(st => [st, 0])) as Record<TaskState, number>
@@ -55,7 +56,7 @@ function summary(s: SprintRow, status: SprintSummary['status'], tasks: TaskFacts
     if (t.parentId) parents.set(t.parentId, (parents.get(t.parentId) ?? 0) + 1)
     if (t.executionState === 'RUNNING') atWork.running++
     else if (t.executionState === 'WAITING') atWork.waiting++
-    else if (t.executionState === 'NEEDS_YOU' || (t.executionState === 'FAILED' && t.state !== 'DONE')) atWork.needsYou++
+    else if (rowNeedsYou(t, names.projectAdmin)) atWork.needsYou++
   }
   return {
     ...s, title: sprintTitle(s), status,
@@ -82,6 +83,7 @@ async function namesOf(projectId: string, tasks: TaskFacts[], reader: TasksReade
   ])
   return {
     seesWork: reader.seesWork,
+    projectAdmin: reader.projectAdmin === true,
     agents: members.map(m => m.agent),
     parents,
   }
@@ -91,7 +93,7 @@ export async function readProjectSprints(projectId: string, reader: TasksReader,
   const series = await seriesOf(prisma, projectId)
   const tasks = await prisma.task.findMany({
     where: { projectId, sprintId: { in: series.map(s => s.id) } },
-    select: { sprintId: true, state: true, executionState: true, assignedAgentId: true, parentId: true },
+    select: { sprintId: true, state: true, executionState: true, runStateReason: true, assignedAgentId: true, parentId: true },
   })
   const bySprint = new Map<string, TaskFacts[]>()
   for (const t of tasks) bySprint.set(t.sprintId!, [...(bySprint.get(t.sprintId!) ?? []), t])
@@ -112,5 +114,5 @@ export async function readSprintTasks(sprintId: string, reader: TasksReader, inc
   const sprint = await sprintOf(sprintId)
   const cards = await readCards({ projectId: sprint.projectId, sprintId, ...(includeArchived ? { archived: undefined } : {}) })
   const parents = await parentsOf(cards, reader.userId)
-  return cards.map(c => boardCard(c, reader.seesWork, parents))
+  return cards.map(c => boardCard(c, reader.seesWork, parents, reader.projectAdmin))
 }

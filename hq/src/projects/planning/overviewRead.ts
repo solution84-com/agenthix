@@ -7,9 +7,8 @@ import { prisma } from 'wasp/server'
 import { needsPersonReason, roleWorks, TASK_STATES, type AgentRef, type NeedsPersonReason, type TaskState } from '@agenthix/core'
 import { LOST_ACCESS_REASON, NO_AGENT_REASON, REWORDED_REASON, WAITING_FOR_ANSWER_REASON } from '../../agents/taskExecutionReasons'
 import { peopleByIds } from '../../server/identity/people'
-import { isProjectClosed } from '../closedProject'
 import { executionFactsOf } from '../executionState'
-import { projectRole, projectRolesOf } from '../membership'
+import { projectRolesOf } from '../membership'
 import { requireTasksReader } from '../taskAccess'
 import { withDisplayReasons } from '../taskReasonDisplay'
 import { waitsOnItsSite } from '../workroom/workroomRules'
@@ -83,13 +82,14 @@ async function readAtWork(projectId: string, projectKey: string, me: string, may
     if (t.runState === 'RUN_ACTIVE') return []
     if (t.runState === 'RUN_QUEUED' || t.runState === 'RUN_NONE') return [{ task: named(t).task, kind: 'noAgent' }]
     if (held.has(t.id)) return [{ ...named(t), kind: 'held', changedBy: (t.rewordedById && people.get(t.rewordedById)?.name) || 'Someone', since: t.rewordedAt ?? t.updatedAt }]
-    const need = needsPersonReason({ kind: 'task', taskState: t.state, ...executionFactsOf(t.runState, t.runStateReason) })
+    // A task held because its person lost access needs only those who say who it is for.
+    const need = needsPersonReason({ kind: 'task', taskState: t.state, ...executionFactsOf(t.runState, t.runStateReason) }, mayChoose)
     // Another agent's answer is not a person's to give.
     if (need === null || (t.runState === 'RUN_BLOCKED' && t.runStateReason === WAITING_FOR_ANSWER_REASON)) return []
     if (need === 'access') {
       // Nobody else can do anything about it: to them it is in the plan, late or at risk as any other.
       const userId = t.onBehalfOfUserId
-      return mayChoose ? [{ ...named(t), kind: 'lostAccess', person: { userId, name: people.get(userId)?.name ?? 'Someone' }, worksHere: roleWorks(roles.get(userId)) && people.get(userId)?.state === 'active' }] : []
+      return [{ ...named(t), kind: 'lostAccess', person: { userId, name: people.get(userId)?.name ?? 'Someone' }, worksHere: roleWorks(roles.get(userId)) && people.get(userId)?.state === 'active' }]
     }
     if (need === 'failed') return [{ ...named(t), kind: 'failed', since: t.updatedAt, why: t.runStateReason }]
     return [{ ...named(t), kind: 'waiting', ask: need, forYou: (t.runOnBehalfOfUserId ?? t.onBehalfOfUserId) === me, since: t.updatedAt, why: t.runStateReason }]
@@ -101,17 +101,13 @@ async function readAtWork(projectId: string, projectKey: string, me: string, may
   }
 }
 
-/** As `setTaskOnBehalfOf` decides: the project's admins, while it isn't closed. */
-const mayChooseWhoFor = async (projectId: string, userId: string): Promise<boolean> =>
-  (await projectRole(projectId, userId)) === 'ADMIN' && !(await isProjectClosed(projectId))
-
 const DAY = /^\d{4}-\d{2}-\d{2}$/
 
 /** `today`: the reader's day, as the browser says it, which only Late reads; else the server's, in UTC. */
 export const getProjectOverview = async (args: { projectId: string; today?: string }, context: Ctx): Promise<ProjectOverviewAnswer> => {
   const me = userOf(context)
   const { projectId } = args
-  const { seesWork } = await requireTasksReader(projectId, me)
+  const { seesWork, projectAdmin } = await requireTasksReader(projectId, me)
   const today = typeof args.today === 'string' && DAY.test(args.today) ? args.today : dayOf(new Date())!
   const reader = await readerOf(me)
   const projectKey = reader.projects.get(projectId)!.key
@@ -122,7 +118,7 @@ export const getProjectOverview = async (args: { projectId: string; today?: stri
       orderBy: [{ planFinish: 'asc' }, { number: 'asc' }], select: { id: true, number: true, title: true, planFinish: true, assignedAgent: { select: { id: true, name: true, handle: true } } },
     }),
     prisma.task.groupBy({ by: ['state'], where: { projectId, archived: false }, _count: { _all: true } }),
-    seesWork ? mayChooseWhoFor(projectId, me).then(may => readAtWork(projectId, projectKey, me, may)) : { attention: [], running: [] },
+    seesWork ? readAtWork(projectId, projectKey, me, projectAdmin === true) : { attention: [], running: [] },
   ])
   const inThem = await planCards(plan, sections.flatMap(s => s.section.tops.map(t => t.id)), reader)
   const risky = sections.flatMap(s => s.section.tops.flatMap(t => inThem.get(t.id) ?? [])).filter(c => c.atRisk !== null)

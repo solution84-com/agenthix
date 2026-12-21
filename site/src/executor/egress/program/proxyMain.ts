@@ -8,8 +8,8 @@
  * every tool works without proxy settings, ssh included. When two approved hosts share a port, the connection's TLS
  * server name or HTTP `Host` says which.
  *
- * It writes nothing a step sent — no name, no byte — to its output: one line when it is ready, or why it couldn't
- * start. A name a step looks up can carry a secret.
+ * It writes nothing a step sent — no name, no byte — to its output: one line when it is ready, with the port DNS is
+ * answered on, or why it couldn't start. A name a step looks up can carry a secret.
  *
  * This function runs from its source text, where nothing imported into this module exists, and a loader may rewrite
  * a reference to an import (vitest does): so everything it uses, Node's modules and the program's other functions,
@@ -26,6 +26,7 @@ import type { requestedName } from './requestedName'
 export type EgressProxyConfig = {
   /** The proxy's address on the run's network: every listener binds to it, and DNS answers with it. */
   address: string
+  /** Where DNS is answered, over UDP and TCP; 0 takes a free port, named on the ready line. */
   dnsPort: number
   hosts: WorkflowHost[]
 }
@@ -169,7 +170,7 @@ export async function runEgressProxy(config: EgressProxyConfig, lib: EgressProxy
     new Promise<void>((resolve, reject) => { on.once('error', reject); start(resolve) })
   try {
     await listen(ready => udp.bind(config.dnsPort, config.address, ready), udp)
-    await listen(ready => tcpDns.listen(config.dnsPort, config.address, ready), tcpDns)
+    await listen(ready => tcpDns.listen(udp.address().port, config.address, ready), tcpDns)
     for (const s of servers) await listen(ready => s.server.listen(s.port, config.address, ready), s.server)
   } catch (err) {
     const e = err as { code?: string; message?: string }
@@ -177,5 +178,5 @@ export async function runEgressProxy(config: EgressProxyConfig, lib: EgressProxy
     process.exit(1)
   }
   for (const s of [tcpDns, ...servers.map(x => x.server)]) s.on('error', () => {})
-  say({ ready: true })
+  say({ ready: true, dnsPort: udp.address().port })
 }

@@ -18,7 +18,7 @@ import { tableFor } from '../../protections/rules'
 import { helperName } from '../../launcher/uninstall'
 import { claimNames, guardedDocker, recordNamespace, testNamespace } from '../../__tests__/containerGuard'
 
-const IMAGE = process.env.HOST_IMAGE || 'agenthix-host'
+const IMAGE = process.env.HOST_IMAGE || 'imgtest/host:dev'
 const NS = testNamespace('uninst')
 const NAMES = claimNames(NS)
 const HOST = NAMES.hostContainer

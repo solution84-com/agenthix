@@ -18,7 +18,7 @@ import { ADDRESS_BLOCKS } from '@agenthix/core'
 import { tableFor } from '../rules'
 import { claimNames, guardedDocker, freePorts, recordNamespace, testNamespace } from '../../__tests__/containerGuard'
 
-const IMAGE = process.env.HOST_IMAGE || 'agenthix-host'
+const IMAGE = process.env.HOST_IMAGE || 'imgtest/host:dev'
 const NS = testNamespace('prot')
 const NAMES = claimNames(NS)
 const HOST = NAMES.hostContainer
