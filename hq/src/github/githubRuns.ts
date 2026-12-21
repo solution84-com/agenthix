@@ -1,5 +1,5 @@
 /**
- * GitHub Actions — workflows, runs, secrets (read), dispatch (ADR-0037).
+ * GitHub Actions — workflows, runs, dispatch (ADR-0037).
  * Target-keyed (RepoAttachment): GitHub is the source of truth, so these are stateless
  * reads/relays — no parallel DB state. Ported from the project-centric reference branch.
  */
@@ -12,7 +12,6 @@ export type RunSummary = {
   id: number; name: string; status: string; conclusion: string | null
   runNumber: number; headSha: string; createdAt: string; htmlUrl: string
 }
-export type SecretItem = { name: string; updatedAt: string }
 
 export function listWorkflows(target: RepoTarget, userId: string): Promise<WorkflowItem[]> {
   return withRepoApi({ target, userId, needs: 'read', permissions: { actions: 'read' } }, async ({ owner, repo, token }) => {
@@ -41,14 +40,5 @@ export function listRuns(target: RepoTarget, userId: string, perPage = 20): Prom
       createdAt: r.created_at,
       htmlUrl: r.html_url,
     }))
-  })
-}
-
-/** Which secrets are SET on the repo — names + timestamps only. GitHub never returns values. */
-export function listSecrets(target: RepoTarget, userId: string): Promise<SecretItem[]> {
-  return withRepoApi({ target, userId, needs: 'read', permissions: { secrets: 'read' } }, async ({ owner, repo, token }) => {
-    const res = await githubFetch(token, `/repos/${owner}/${repo}/actions/secrets`)
-    const data = (await res.json()) as { secrets: Array<{ name: string; updated_at: string }> }
-    return data.secrets.map((s) => ({ name: s.name, updatedAt: s.updated_at }))
   })
 }

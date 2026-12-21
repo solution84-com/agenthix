@@ -5,7 +5,7 @@ vi.mock('../../../../server/siteConfig', () => ({ getAgentFacingSiteUrl: () => '
 import { buildClaudeStart } from '../claudeStart'
 import { claudeTestContext } from '../../__tests__/claudeTestContext'
 
-const inContainer = { containerName: 'agent-c1', gitCredEnv: {} }
+const inContainer = { containerName: 'agent-c1', harnessEnv: {} }
 
 describe("a claude process's provider, from hq's descriptor @SC-1230", () => {
   it('reaches an API key through the relay, with the key helper, and never holds the key', () => {

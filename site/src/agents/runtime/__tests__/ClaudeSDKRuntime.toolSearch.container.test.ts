@@ -103,7 +103,7 @@ async function turn(prompt: string, overrides: Partial<RunContext> = {}): Promis
   const ctx = context(prompt, overrides)
   const token = pointConversationToken(SESSION_ID, ctx.runId, HOLDER)
   // Not what a real run's git helper carries: the way this test points the process at the stand-in.
-  ctx.gitCredEnv = {
+  ctx.harnessEnv = {
     ANTHROPIC_BASE_URL: `http://host.docker.internal:${port}`, ANTHROPIC_API_KEY: 'sk-standin-toolsearch',
     HTTPS_PROXY: 'http://127.0.0.1:9', HTTP_PROXY: 'http://127.0.0.1:9', NO_PROXY: '127.0.0.1,localhost,host.docker.internal',
     DISABLE_AUTOUPDATER: '1', CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',

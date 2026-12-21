@@ -317,7 +317,7 @@ describe('ClaudeSDKRuntime @SC-119', () => {
     const { spawnDockerClaude } = await import('../DockerSpawner')
     mockQuery.mockReturnValue(makeSDKStream([{ type: 'result', subtype: 'success' }]) as any)
 
-    const context = { ...baseContext, containerName: 'agent-c', gitCredEnv: { AGENT_HANDLE: 'kernel' } }
+    const context = { ...baseContext, containerName: 'agent-c', harnessEnv: { AGENT_HANDLE: 'kernel' } }
     for await (const _ of new ClaudeSDKRuntime().run(context)) { /* drain */ }
     spawnWith(mockQuery.mock.calls[0]?.[0].options)
 

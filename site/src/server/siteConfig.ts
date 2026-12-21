@@ -4,8 +4,7 @@ import { Logger } from './utils/logger'
 const logger = new Logger('site')
 
 /**
- * Where an agent container reaches this site's `/mcp` and git-credential
- * endpoints (ADR-0066). Not the site's public address: a deployed site has
+ * Where an agent container reaches this site's `/mcp` endpoint (ADR-0066). Not the site's public address: a deployed site has
  * none, and agents reach it over their own network by container name.
  */
 export function getAgentFacingSiteUrl(): string {

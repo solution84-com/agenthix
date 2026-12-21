@@ -104,7 +104,7 @@ export type RunContext = {
   /** Mutable: set once the run's `set_result` has been recorded by hq. A run that has stated its result asks for nothing more. */
   resultStated?: boolean
   containerName?: string               // Set when AGENT_CONTAINER_ISOLATION is active; read by ClaudeSDKRuntime
-  gitCredEnv?: Record<string, string>  // The harness's own environment: the run token (PLATFORM_TOKEN_ENV), which its platform connection reads, and its handle
+  harnessEnv?: Record<string, string>  // The harness's own environment: the run token (PLATFORM_TOKEN_ENV), which its platform connection reads, and its handle
   cwd: string                          // Run working directory — the session's primary location (ADR-0039)
   capability?: import('./capabilityRenewal').CapabilityHolder  // §2a: minted at run start (by hq), renewed in place during long runs
   /** The run's own provider, from hq's descriptor (RunContextPayload.modelAccess,

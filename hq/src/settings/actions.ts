@@ -144,6 +144,7 @@ export const updateOrg: UpdateOrg<UpdateOrgArgs, void> = async (args, context) =
   if (org && before?.name !== name) await redrawIfFollowsName({ kind: 'org', id: org.id })
 }
 
+/** @deprecated since 0.3; stops working in 0.4. Use `checkForGitHubAccounts`, which the GitHub page polls. */
 export const refreshGithubInstallations = async (_args: unknown, context: { user?: { id: string } | null }): Promise<{ ok: boolean }> => {
   await requireRole(context, 'ADMIN', 'Refreshing GitHub installations')
   await refreshInstallations()
