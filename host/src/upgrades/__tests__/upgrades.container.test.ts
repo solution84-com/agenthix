@@ -1,6 +1,6 @@
 /**
  * Upgrades against the real registry and the built image (`npm run test:container`, which needs the network). Build
- * the image first, at the repository root: `docker build -f host/docker/Dockerfile -t agenthix-host .` (or name
+ * the image first, at the repository root: `scripts/images/start-test-all.sh host` (or name
  * another with HOST_IMAGE). It starts the image with a temporary state folder and no Docker socket, so it upgrades
  * nothing: it checks the registry is read without credentials, and that the image says what it would do. Its
  * container carries a namespace of its own for the run, recorded in the state folder, and every docker command goes
@@ -13,7 +13,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { claimNames, guardedDocker, recordNamespace, testNamespace } from '../../__tests__/containerGuard'
 import { registryTags } from '../versions'
 
-const IMAGE = process.env.HOST_IMAGE || 'agenthix-host'
+const IMAGE = process.env.HOST_IMAGE || 'imgtest/host:dev'
 const NS = testNamespace('upgrades')
 const NAME = claimNames(NS).hostContainer
 let state: string

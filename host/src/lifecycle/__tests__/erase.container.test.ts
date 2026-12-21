@@ -1,6 +1,6 @@
 /**
  * Erase and restore from the bin against a real Docker (`npm run test:container`, with HOST_E2E=1). Build the host
- * service's image first, at the repository root: `docker build -f host/docker/Dockerfile -t agenthix-host .` (or
+ * service's image first, at the repository root: `scripts/images/start-test-all.sh host` (or
  * name another with HOST_IMAGE). Like the backups' end-to-end test it needs the images a development build
  * installs. HQ is installed at http://localhost on a free port the test chooses, and the Fleet Console beside it
  * publishes 127.0.0.1 on another, so it runs beside an installation.
@@ -17,7 +17,7 @@ import path from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 import { claimNames, guardedDocker, freePorts, recordNamespace, testNamespace } from '../../__tests__/containerGuard'
 
-const IMAGE = process.env.HOST_IMAGE || 'agenthix-host'
+const IMAGE = process.env.HOST_IMAGE || 'imgtest/host:dev'
 const NS = testNamespace('erase')
 const NAMES = claimNames(NS)
 const [HQ_PORT, CONSOLE_PORT] = await freePorts(2)

@@ -1,6 +1,6 @@
 /**
  * The host service's image against a real Docker (`npm run test:container`). Build it first, at the repository
- * root: `docker build -f host/docker/Dockerfile -t agenthix-host .` (or name another with HOST_IMAGE). It starts
+ * root: `scripts/images/start-test-all.sh host` (or name another with HOST_IMAGE). It starts
  * the image with a temporary state folder, its own figures volume and no Docker socket, so it installs nothing. Its
  * container and volume carry a namespace of its own for the run, recorded in the state folder, and every docker
  * command goes through the guard (`containerGuard.ts`): it can run beside a real install and touch none of it.
@@ -11,7 +11,7 @@ import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { claimNames, guardedDocker, recordNamespace, testNamespace } from './containerGuard'
 
-const IMAGE = process.env.HOST_IMAGE || 'agenthix-host'
+const IMAGE = process.env.HOST_IMAGE || 'imgtest/host:dev'
 const NS = testNamespace('image')
 const NAMES = claimNames(NS)
 const NAME = NAMES.hostContainer
