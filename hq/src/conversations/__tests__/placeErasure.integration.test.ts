@@ -80,6 +80,23 @@ describe('deleting a project @SC-2270', () => {
     expect(row.lastSeq).toBe(3)
   })
 
+  it('deletes the notifications about its work, and keeps the others', async () => {
+    const payments = await createProject()
+    const { conversation, op, card } = await conversationUsing(payments.id)
+    const person = conversation.openedById
+    const about = (data: { operationId?: string; subjectKey?: string }) => prisma.notification.create({
+      data: { userId: person, type: 'conversation_result', title: 'Ada', body: '3 refunds over the limit', conversationId: conversation.id, ...data },
+    })
+    await about({ operationId: op.id, subjectKey: `card:${card.message.id}` })
+    // A card's notice that names only its card goes too.
+    await about({ subjectKey: `card:${card.message.id}` })
+    const kept = await about({ subjectKey: 'card:another' })
+
+    await deleteProject(payments.id)
+
+    expect((await prisma.notification.findMany({ where: { userId: person }, select: { id: true } })).map(n => n.id)).toEqual([kept.id])
+  })
+
   it('leaves the records of other places alone', async () => {
     const [payments, storefront] = [await createProject(), await createProject()]
     const { conversation } = await conversationUsing(storefront.id)
