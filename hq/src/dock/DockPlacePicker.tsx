@@ -62,9 +62,9 @@ function PlaceChoices({ place, onChoose }: { place: ListPlace; onChoose: (place:
   const [everyProject, setEveryProject] = useState(false)
   const projectsRead = useQuery(getProjects)
   const projectData = projectsRead.data
-  // Pins and Recent only order the list; when either cannot be read, the projects still show without them.
+  // Pins and Recent only order the list: without them, every project is still under All projects….
   const { data: pins } = useQuery(getPins)
-  const recentIds = useSwitcherRecent('PROJECT')
+  const opened = useSwitcherRecent('PROJECT')
   const projects = projectsToTalkIn((projectData ?? []) as ProjectToTalkIn[])
   const pinnedIds = new Set(((pins ?? []) as PinRef[]).filter((p) => p.kind === 'PROJECT').map((p) => p.itemId))
   const row = (p: ProjectToTalkIn) => {
@@ -72,7 +72,7 @@ function PlaceChoices({ place, onChoose }: { place: ListPlace; onChoose: (place:
     return <Choice key={p.id} place={choice} chosen={sameListPlace(place, choice)} pinned={pinnedIds.has(p.id)} onChoose={onChoose} />
   }
   const searching = search.trim() !== ''
-  const groups = projectGroups(projects, (pins ?? []) as PinRef[], recentIds)
+  const groups = projectGroups(projects, (pins ?? []) as PinRef[], opened.ids)
   return (
     <>
       <FindField label="Find a project…" value={search} onChange={setSearch} />
@@ -81,7 +81,7 @@ function PlaceChoices({ place, onChoose }: { place: ListPlace; onChoose: (place:
           <>
             <Choice place={ALL_PLACES} chosen={place.kind === 'all'} onChoose={onChoose} />
             <Choice place={YOUR_SPACE} chosen={place.kind === 'space'} onChoose={onChoose} />
-            <ReadFailure what="Your projects" retry={() => { void projectsRead.refetch() }} />
+            <ReadFailure what="Your projects" error={projectsRead.error} retry={() => { void projectsRead.refetch() }} />
           </>
         ) : searching ? (
           <Group heading="Projects">{findProjects(projects, search).map(row)}</Group>
@@ -95,6 +95,7 @@ function PlaceChoices({ place, onChoose }: { place: ListPlace; onChoose: (place:
               <>
                 {groups.pinned.length > 0 && <Group heading="Pinned">{groups.pinned.map(row)}</Group>}
                 {groups.recent.length > 0 && <Group heading="Recent">{groups.recent.map(row)}</Group>}
+                {opened.line && <Group heading="Recent"><div className="px-2 py-1.5">{opened.line}</div></Group>}
                 {projects.length > 0 && (
                   <button type="button" onClick={() => setEveryProject(true)} className={`flex w-full items-center rounded-lg px-2 py-1.5 text-left text-body text-text-secondary ${ROW_ITEM} ${FOCUS_RING_INSET}`}>
                     All projects…

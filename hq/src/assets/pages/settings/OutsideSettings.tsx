@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useAction, useQuery, getAssetSettings, updateAssetSettings } from 'wasp/client/operations'
 import { refusalText } from '../../../shared/refusal'
 import { ChoiceGroup, SettingBlock } from './ChoiceGroup'
-import { ConfirmDialog } from '@agenthix/ui/primitives'
+import { ConfirmAction } from '../../../shared/components/ConfirmAction'
 import { ShowAttention, useBackgroundRead } from '@agenthix/ui/attention'
 
 const ON_BY_DEFAULT_WARNING =
@@ -26,7 +26,6 @@ export function OutsideSettings() {
     setState({ busy: true, error: null })
     try {
       await update(next)
-      setConfirming(false)
       setState({ busy: false, error: null })
     } catch (err) {
       setState({ busy: false, error: refusalText(err) })
@@ -58,17 +57,19 @@ export function OutsideSettings() {
 
       <SettingBlock title="Skills found in files" intro="Skills in a project's files, its workspaces' repositories and Your space. A project can choose a stricter default.">
         <ChoiceGroup name="files" label="Skills found in files" value={data.fileSkillsDefault} disabled={state.busy}
-          onChange={v => (v === 'ON' ? setConfirming(true) : void change({ fileSkillsDefault: v }))}
+          onChange={v => (v === 'ON' ? setConfirming(data.fileSkillsDefault !== 'ON') : void change({ fileSkillsDefault: v }))}
           choices={[
             { value: 'ON', label: 'On by default', help: 'Everything found runs. The place\'s administrators can switch one off.' },
             { value: 'OFF', label: 'Off by default', recommended: true, help: 'Everything found is listed and stays off until switched on. A skill that changes goes off again.' },
             { value: 'NEVER', label: 'Never', help: 'Skills in files aren\'t read. Only installed skills run.' },
           ]} />
-        <ConfirmDialog
-          open={confirming && data.fileSkillsDefault !== 'ON'} title="Turn skills in files on by default?" description={ON_BY_DEFAULT_WARNING}
-          confirmLabel="Run them unreviewed" destructive busy={state.busy}
-          onCancel={() => setConfirming(false)} onConfirm={() => void change({ fileSkillsDefault: 'ON', confirmUnreviewed: true })}
-        />
+        {confirming && (
+          <ConfirmAction
+            title="Turn skills in files on by default?" description={ON_BY_DEFAULT_WARNING} confirmLabel="Run them unreviewed" destructive
+            act={() => update({ fileSkillsDefault: 'ON', confirmUnreviewed: true })} failedTitle="The settings were not saved"
+            onDone={() => { setConfirming(false); void refetch() }} onClose={() => setConfirming(false)}
+          />
+        )}
       </SettingBlock>
 
       <SettingBlock title="Personal skills outside Your space" intro="A person's own skills can come with them into their own conversations in projects.">

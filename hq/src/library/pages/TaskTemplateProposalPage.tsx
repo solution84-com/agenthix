@@ -5,12 +5,14 @@ import { Button, FOCUS_RING } from '@agenthix/ui/primitives'
 import { AppLayout } from '../../shared/layouts/AppLayout'
 import { useAttention } from '../../shared/components/AttentionDialog'
 import { refusalText } from '../../shared/refusal'
-import { isDenied, retryUnlessDenied } from '../../projects/place/retryUnlessDenied'
+import { retryUnlessDenied } from '../../projects/place/retryUnlessDenied'
 import { INPUT } from '../../projects/pages/settings/Part'
 import { LIBRARY_PATH, libraryAssetPath } from '../components/libraryRoutes'
 import { TaskTemplateHolds } from '../components/TaskTemplateHolds'
 import type { TaskTemplateProposalView } from '../taskTemplates/templateReview'
 import { useBackgroundRead } from '@agenthix/ui/attention'
+import { RecordNotFoundPage } from '../../notFound/RecordNotFoundPage'
+import { saysNotFound } from '../../notFound/notFoundWords'
 
 const day = (at: string) => new Date(at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
 
@@ -38,8 +40,8 @@ export function TaskTemplateProposalPage() {
   const [note, setNote] = useState('')
 
   const crumbs = (last: string) => [{ label: 'Library', href: LIBRARY_PATH }, { label: 'Task templates', href: `${LIBRARY_PATH}?type=task-template` }, { label: last }]
-  // A not-found or not-yours answer is HQ's own, said in its words without Try again; a read that got no answer offers it.
-  if (read.failedWithoutData) return <AppLayout breadcrumbs={crumbs(isDenied(query.error) ? 'Not found' : 'Proposal')} title="Library">{read.nudge}</AppLayout>
+  if (!p && saysNotFound(query.error)) return <RecordNotFoundPage kind="taskTemplateProposal" trail={crumbs('').slice(0, 2)} />
+  if (read.failedWithoutData) return <AppLayout breadcrumbs={crumbs('Proposal')} title="Library">{read.nudge}</AppLayout>
   if (!p) return <AppLayout breadcrumbs={crumbs('…')} title="Library"><p className="px-4 py-5 text-body text-text-muted lg:px-8">Loading…</p></AppLayout>
 
   const onPublish = () => {

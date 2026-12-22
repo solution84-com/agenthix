@@ -7,7 +7,7 @@ import type { PendingManifestData } from '@agenthix/ui/sessions'
 import { useTaskDetail } from '../hooks/useTaskDetail'
 import { taskEmbed } from '../components/taskEmbed'
 import { TaskRecordTabs } from '../components/TaskRecordTabs'
-import { isManifestApprovalComment } from '../components/ManifestApprovalComment'
+import { isManifestApprovalComment } from '../components/comments/said'
 import { TaskFactsPanel, type TaskChange } from '../components/TaskFactsPanel'
 import { TaskNowSection } from '../components/TaskNowSection'
 import { RoleLine } from '../components/RoleLine'
@@ -61,12 +61,14 @@ interface TaskInToolViewProps {
   backLabel?: string
   /** Absent on the task's own page, where the screen bar's breadcrumb is the way back. */
   onBack?: () => void
-  /** Where to go when the task is archived or deleted, and from a task that is gone. */
+  /** Where to go when the task is archived or deleted. */
   onGone: () => void
+  /** Told when no task the person can see has this key. */
+  onMissing?: () => void
   onOpenSession: () => void
 }
 
-function ShownTask({ taskKey, focusWaiting, backLabel, onBack, onGone, onOpenSession }: TaskInToolViewProps) {
+function ShownTask({ taskKey, focusWaiting, backLabel, onBack, onGone, onMissing, onOpenSession }: TaskInToolViewProps) {
   const [, setParams] = useSearchParams()
   const navigate = useNavigate()
   const { data: byKey, isLoading, error, refetch: refetchByKey, dataUpdatedAt } = useQuery(getTaskByKey, { taskKey }, { retry: retryUnlessDenied })
@@ -144,7 +146,7 @@ function ShownTask({ taskKey, focusWaiting, backLabel, onBack, onGone, onOpenSes
   if (read.failedWithoutData) return <div className="px-4 py-4">{read.nudge}{attention.dialog}</div>
   if (actions?.deleted || (!!error && !readFailed) || (!isLoading && !byKey) || (byKey && task === null && !detail.taskLoading)) {
     const toTasks = () => (onBack ? onBack() : navigate(tasksListPath(taskKey)))
-    return <div>{backRow}{actions?.deleted ? <TaskGone onBack={toTasks} /> : <><MilestoneOrGone taskKey={taskKey} onBack={toTasks} /><KeptWords /></>}</div>
+    return <div>{backRow}{actions?.deleted ? <TaskGone onBack={toTasks} /> : <><MilestoneOrGone taskKey={taskKey} onMissing={onMissing} /><KeptWords /></>}</div>
   }
   if (!task || !project || !words || !actions) {
     return <div aria-busy="true">{backRow}<p className="px-6 py-4 text-small text-text-muted max-sm:px-3">Loading the task…</p></div>

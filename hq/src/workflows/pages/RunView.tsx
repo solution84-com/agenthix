@@ -7,6 +7,8 @@ import { formatDuration, RUN_ACTIVE, RUN_WORDS } from './workflowWords'
 import { useWorkflowNames } from '../components/useWorkflowNames'
 import type { WorkflowPlace } from './workflowTypes'
 import { ShowAttention, useBackgroundRead } from '@agenthix/ui/attention'
+import { NotFound } from '../../notFound/NotFound'
+import { noRecord, saysNotFound } from '../../notFound/notFoundWords'
 
 /** How often an active run is read again when no socket event has said it changed. */
 export const RUN_BACKSTOP_MS = 5_000
@@ -36,6 +38,7 @@ export function RunView({ place, workflowId, runId, onBack }: { place: WorkflowP
     return () => clearInterval(t)
   }, [active])
 
+  if (!run && saysNotFound(query.error)) return <NotFound words={noRecord('workflowRun')} />
   if (read.failedWithoutData) return read.nudge
   if (!run) return <p className="px-4 py-6 text-small text-text-muted">Loading…</p>
 

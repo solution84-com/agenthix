@@ -20,6 +20,7 @@ import { PageRoleLine } from '../../../components/RoleLine'
 import { useTaskRights } from '../../../../shared/hooks/useTaskRights'
 import { holdsWords, identityWords } from './publishWords'
 import { BUILT_IN_KEPT, tasksWords } from './typeRules'
+import { ProjectPlaceMissing } from '../../../place/ProjectPlaceMissing'
 
 const BOX = `h-4 w-4 shrink-0 accent-accent ${DISABLED}`
 
@@ -62,7 +63,7 @@ export function PublishTaskTemplatePage() {
   const { key = '' } = useParams<{ key: string }>()
   const navigate = useNavigate()
   const nameId = useId()
-  const { project, place } = useProjectPlace(key)
+  const { project, place, read: projectRead } = useProjectPlace(key)
   const projectId = project?.id
   const rights = useTaskRights(projectId)
   // Opened by its address by someone who may not change the types, as in a closed project: no form, and the line says why.
@@ -92,6 +93,7 @@ export function PublishTaskTemplatePage() {
   const under = `${project?.name ?? 'This project'}'s task types and custom fields, ${publishes ? 'published' : 'proposed'} to your organisation's Library.`
   const tasksOf = (id: string) => source?.use.find(u => u.typeId === id)?.tasks ?? 0
 
+  if (!project && projectRead.error) return <ProjectPlaceMissing read={projectRead} />
   return (
     <SettingsFormFrame
       projectKey={key} place={place} projectName={project?.name} title={title} under={under}

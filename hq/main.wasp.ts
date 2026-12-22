@@ -67,6 +67,7 @@ import { workspaceViewSpec } from "./src/workspaceView/workspaceView.wasp";
 import { voiceSpec } from "./src/voice/voice.wasp";
 import { workflowsSpec } from "./src/workflows/workflows.wasp";
 import { workroomSpec } from "./src/projects/workroom/workroom.wasp";
+import { notFoundSpec } from "./src/notFound/notFound.wasp";
 
 export default app({
   name: "agenthixHq",
@@ -149,5 +150,6 @@ export default app({
     voiceSpec,
     workflowsSpec,
     workroomSpec,
+    notFoundSpec,
   ],
 });

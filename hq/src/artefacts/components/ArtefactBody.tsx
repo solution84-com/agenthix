@@ -1,9 +1,8 @@
 import { useMemo } from 'react'
 import type { FileKind } from '@agenthix/core'
 import { FileFrame, withMarkdown, type RendererComments } from '@agenthix/ui/files'
-import { Nudge, ReadFailure, isFinal } from '@agenthix/ui/attention'
+import { Nudge, ReadFailure } from '@agenthix/ui/attention'
 import { renderMarkdownIn } from '../../shared/components/MarkdownMessage'
-import { pressFailureWords } from '../../shared/failureWords'
 import type { ArtefactView } from '../rows'
 import type { ArtefactOpenAnswer } from '../tickets'
 import { frameAnswerOf, MISSING_WORDS, REMOVED_WORDS } from '../artefactWords'
@@ -36,7 +35,7 @@ export function ArtefactBody({ view, shownView, answer, error, path, onReopen, o
   const registry = useMemo(() => withMarkdown(renderMarkdownIn(undefined)), [])
   const what = view.title
   if (!answer) {
-    if (error) return isFinal(error) ? <ReadFailure what={what} final={pressFailureWords(error)} /> : <ReadFailure what={what} retry={onReopen} />
+    if (error) return <ReadFailure what={what} error={error} retry={onReopen} />
     return <p role="status" className="px-4 py-6 text-small text-text-muted">Opening…</p>
   }
   if (answer.state !== 'ready' && answer.state !== 'no-files-address') {

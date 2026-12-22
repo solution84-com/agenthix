@@ -51,6 +51,7 @@ vi.mock('../AgentPicker', () => ({
 vi.mock('@agenthix/ui/sessions', () => ({ useMentionTarget: () => undefined }))
 vi.mock('../../../shared/providers/VoiceCallProvider', () => ({ useVoiceCall: () => ({ start: h.voiceStart, prepare: () => undefined }) }))
 
+import { READ_FAILURES } from '../../../shared/testing/readFailures'
 import { NewConversationBox } from '../NewConversationBox'
 import { DockLayer } from '../../../dock/DockLayer'
 
@@ -325,6 +326,14 @@ describe('the message box that starts a conversation @SC-1007 @SC-1929', () => {
     expect(screen.getByText(/The agents could not be read/)).toBeTruthy()
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy()
+  })
+
+  it.each(READ_FAILURES)('says %s as it is', (_, error, words, again) => {
+    h.choices.data = undefined
+    h.choices.error = error
+    renderBox()
+    expect(screen.getByRole('status').textContent).toContain(again ? `The agents could not be read: ${words}` : words)
+    expect(screen.queryAllByRole('button', { name: 'Try again' })).toHaveLength(again ? 1 : 0)
   })
 
   it('holds the agents-not-read line back while the frame line says HQ is not answering, but not a final answer', () => {

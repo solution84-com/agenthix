@@ -5,7 +5,7 @@
  */
 import { describe, it, expect, vi } from 'vitest'
 import { prisma } from '../../test/db'
-import { createAgent, createProject, createSession, createUser, ensureExecutionSite, createTestTask } from '../../test/factories'
+import { createAgent, createProject, createSession, createUser, createUserWithRole, ensureExecutionSite, createTestTask } from '../../test/factories'
 import { secondSite } from './manifestFixtures'
 
 vi.mock('wasp/server', async () => {
@@ -105,11 +105,15 @@ describe('getAgentDetail', () => {
     expect(detail.runs.map((r: { id: string }) => r.id)).toEqual(['r-far', 'r-task'])
   })
 
-  it('answers 503, naming the site, when a site holding its runs cannot be reached (SC-344)', async () => {
+  it('answers 503 when a site holding its runs cannot be reached, naming the site to an organisation admin only (SC-344)', async () => {
     const { site, owner, agent } = await seed()
     siteStore.makeSiteUnreachable(site.siteId)
-    await expect(getAgentDetail({ id: agent.id }, ctxFor(owner.id))).rejects.toMatchObject({
+    const admin = await createUserWithRole('ADMIN')
+    await expect(getAgentDetail({ id: agent.id }, ctxFor(admin.id))).rejects.toMatchObject({
       statusCode: 503, message: expect.stringContaining(site.siteId),
+    })
+    await expect(getAgentDetail({ id: agent.id }, ctxFor(owner.id))).rejects.toMatchObject({
+      statusCode: 503, message: 'The site that runs this agent did not answer.',
     })
   })
 })

@@ -169,3 +169,28 @@ test.describe('hq is light by default @SC-489', () => {
     expect((r + g + b) / 3).toBeGreaterThan(200)
   })
 })
+
+test.describe('hq opened with dark chosen @SC-489', () => {
+  test('is dark from the first painted frame, and React takes the page over with no mismatch', async ({ page }) => {
+    const errors: string[] = []
+    page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()) })
+    await page.evaluate(() => localStorage.setItem('agenthix-theme', 'dark'))
+    // What each frame would paint, from the first one on.
+    await page.addInitScript(() => {
+      const frames: string[] = []
+      Object.assign(window, { frames_: frames })
+      const note = () => {
+        if (document.body) frames.push(`${getComputedStyle(document.documentElement).colorScheme} ${getComputedStyle(document.body).backgroundColor}`)
+        requestAnimationFrame(note)
+      }
+      requestAnimationFrame(note)
+    })
+    await page.reload()
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+    await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible()
+    const frames = await page.evaluate(() => (window as unknown as { frames_: string[] }).frames_)
+    expect(frames.length).toBeGreaterThan(0)
+    expect(frames.filter((f) => !f.startsWith('dark'))).toEqual([])
+    expect(errors.filter((e) => /hydrat/i.test(e))).toEqual([])
+  })
+})

@@ -12,7 +12,7 @@ vi.mock('wasp/client/operations', () => ({
   approveManifest: 'approveManifest', rejectManifest: 'rejectManifest',
 }))
 vi.mock('wasp/client/webSocket', () => ({ useSocketListener: vi.fn() }))
-vi.mock('react-router', () => ({ useNavigate: () => vi.fn() }))
+vi.mock('react-router', () => ({ useNavigate: () => vi.fn(), Link: ({ to, children }: { to: string; children: React.ReactNode }) => <a href={to}>{children}</a> }))
 vi.mock('../../../shared/hooks/useMayWork', () => ({ useMayWorkWhere: () => () => true, VIEWER_CANNOT_WORK: 'Viewers cannot' }))
 vi.mock('../../../shared/layouts/phoneActions', () => ({ usePhoneActions: () => false }))
 vi.mock('../../../shared/components/AuthedAgentAvatar', () => ({ AuthedAgentAvatar: () => <span>avatar</span> }))
@@ -38,7 +38,7 @@ describe('a run when its site does not answer @SC-1929', () => {
   it('says a run that is not there in its own words, with no Try again', () => {
     useQuery.mockReturnValue({ data: null, isLoading: false, error: null, dataUpdatedAt: Date.now(), refetch })
     open()
-    expect(screen.getByRole('status').textContent).toContain("This run isn't available")
+    expect(screen.getByRole('heading').textContent).toBe('There is no such run here')
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
   })
 })

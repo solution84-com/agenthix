@@ -73,7 +73,7 @@ export function ProjectAgentRemove({ agentName, isDefault = false, openTasks, do
   const [tasks, setTasks] = useState<Pick>({ choice: null, target: '' })
   const [nextDefault, setNextDefault] = useState<Pick>({ choice: null, target: '' })
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useState<unknown>(null)
   const errorDialog = useAttentionWhen(error, { kind: 'alert' })
   const openTasksTo = picked(tasks)
   const newDefault = picked(nextDefault)
@@ -82,12 +82,12 @@ export function ProjectAgentRemove({ agentName, isDefault = false, openTasks, do
   const remove = async () => {
     if (!ready) return
     setBusy(true)
-    setError('')
+    setError(null)
     try {
       if (isDefault) await onRemove(openTasksTo, newDefault)
       else await onRemove(openTasksTo)
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not remove it')
+      setError(e)
       setBusy(false)
     }
   }

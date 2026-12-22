@@ -11,6 +11,7 @@ export const reads = {
   recent: {} as { data?: unknown; error?: Error | null },
   asked: [] as unknown[],
   refetch: vi.fn(),
+  refetchRecent: vi.fn(),
   pressed: [] as [string, unknown][],
 }
 
@@ -22,7 +23,7 @@ export const operations = {
     : q === 'getPins'
       ? { data: reads.pins.data, error: reads.pins.error ?? null, dataUpdatedAt: 0, refetch: vi.fn() }
       : q === 'getPanelList'
-        ? (reads.asked.push(args), { data: reads.recent.data, error: reads.recent.error ?? null, refetch: vi.fn() })
+        ? (reads.asked.push(args), { data: reads.recent.data, error: reads.recent.error ?? null, refetch: reads.refetchRecent })
         : { data: undefined, error: null, refetch: vi.fn() },
   useAction: (a: string) => async (args: unknown) => { reads.pressed.push([a, args]) },
 }

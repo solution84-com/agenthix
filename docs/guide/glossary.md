@@ -154,8 +154,13 @@ Also said: documents, folder, attachments, project files.
 
 ## File viewer
 
-Where a file opens when you select it where it is mentioned: a piece in a conversation, a task's working file, a link in a task's description or a page. It fills the window, with **Close**, **Comments · n**, **Download**, **Chat** (the conversation beside the file) and **⋯** (**Copy link**, **Show in Files**, **Mention**) in its bar. In **Files** a file opens in the tool itself, the folders folded away; **▤** shows them again. See [Open and download files](projects/open-and-download-files.md#open-a-file). Where: over any page, its address ending in `open=…`.
+Where a file opens when you select it where it is mentioned: a piece in a conversation, a file of a task, a link in a task's description or a page. It fills the window, with **Close**, **Comments · n**, **Download**, **Chat** (the conversation beside the file) and **⋯** (**Copy link**, **Show in Files**, **Mention**) in its bar. In **Files** a file opens in the tool itself, the folders folded away; **▤** shows them again. See [Open and download files](projects/open-and-download-files.md#open-a-file). Where: over any page, its address ending in `open=…`.
 Also said: full-screen view, preview, open file.
+
+## Files of a task
+
+What a task's runs wrote in the task's own folder: notes, outputs and drafts. They open full screen, and **Upload** adds more. Where: the **Files** tab on a task's page. See [A task's files](projects/task-files.md).
+Also said: working files, task folder, outputs, run files, files the agent wrote.
 
 ## Fleet Console
 
@@ -560,11 +565,6 @@ Also said: access, visibility, private, public, open to the space, open to the o
 
 A named set of steps, each running in a container of its own with only the secrets that step names. An agent proposes it and a person approves each version before it can run. Where: **Workflows** in a project or **Your space** (`/projects/<key>?tool=workflows`); one workflow at `/workflows/<id>`.
 Also said: pipeline, script, automation (loosely), job, GitHub action.
-
-## Working files
-
-What a task's runs wrote in the task's own folder: notes, outputs and drafts. They open full screen, and **Upload** adds more. Where: the **Files** tab on a task's page. See [A task's files](projects/task-files.md).
-Also said: task folder, outputs, run files, files the agent wrote.
 
 ## Workroom
 

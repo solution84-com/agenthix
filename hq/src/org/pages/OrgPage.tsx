@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { useQuery, getOrgIdentity, getUserSettings } from 'wasp/client/operations'
+import { useBackgroundRead } from '@agenthix/ui/attention'
+import { ReadFailedLine, ReadNudge } from '../../shared/siteRead'
 import { AppLayout } from '../../shared/layouts/AppLayout'
 import { IdentityHero } from '../components/IdentityHero'
 import { OrgIdentityDialog } from '../components/OrgIdentityDialog'
@@ -19,8 +21,12 @@ const since = (at: Date | string) => new Date(at).toLocaleDateString(undefined, 
  * has Manage, which opens the admin area; nothing that manages is on this page.
  */
 export function OrgPage() {
-  const { data: identity } = useQuery(getOrgIdentity)
-  const { data: mySettings } = useQuery(getUserSettings)
+  const identityQuery = useQuery(getOrgIdentity)
+  const { data: identity } = identityQuery
+  const settingsQuery = useQuery(getUserSettings)
+  const { data: mySettings } = settingsQuery
+  const read = useBackgroundRead(identityQuery, { what: 'The organisation' })
+  const settingsRead = useBackgroundRead(settingsQuery, { what: 'What you may change here' })
   const [picker, setPicker] = useState<'avatar' | 'cover' | null>(null)
   const savePictures = useSavePictures({ kind: 'org' })
   const [editing, setEditing] = useState(false)
@@ -28,7 +34,11 @@ export function OrgPage() {
 
   return (
     <AppLayout breadcrumbs={[{ label: 'Organisation' }]}>
-      <IdentityHero
+      <ReadNudge read={read} className="px-4 pt-3 lg:px-10" />
+      {settingsRead.failedWithoutData ? (
+        <div className="px-4 pt-3 lg:px-10"><ReadFailedLine error={settingsQuery.error} what="What you may change here" retry={() => { void settingsQuery.refetch() }} /></div>
+      ) : !read.nudge && <ReadNudge read={settingsRead} className="px-4 pt-3 lg:px-10" />}
+      {!read.failedWithoutData && <IdentityHero
         name={identity?.name ?? 'Organisation'}
         subline={[identity?.handle ? `@${identity.handle}` : null, identity?.since ? `on ${BRANDING.displayName} since ${since(identity.since)}` : null].filter(Boolean).join(' · ')}
         avatarUrl={identity?.avatarUrl ?? null}
@@ -46,7 +56,7 @@ export function OrgPage() {
         {identity && !identity.vision.trim() && !identity.mission.trim() && isAdmin && (
           <p className="text-small text-text-muted">No vision or mission yet — <button type="button" onClick={() => setEditing(true)} className={`rounded text-link hover:underline ${FOCUS_RING}`}>add them</button></p>
         )}
-      </IdentityHero>
+      </IdentityHero>}
 
       <div className="space-y-2 px-4 pb-12 pt-6 lg:px-10">
         <WorkplaceSection isAdmin={isAdmin} />

@@ -1,5 +1,6 @@
 import { getSessionId } from 'wasp/client/api'
 import { retryRead } from '@agenthix/ui/attention'
+import { pressFailureWords } from '../../../shared/failureWords'
 import type { ShownIdentity } from './orgCard'
 
 export type InviteView = {
@@ -37,14 +38,14 @@ export async function readInvite(token: string): Promise<InviteRead> {
   try {
     const { status, data } = await retryRead(async () => {
       const answer = await postJson('/api/auth/validate-invite', { token })
-      if (answer.status >= 500) throw Object.assign(new Error('HQ did not answer.'), { status: answer.status })
+      if (answer.status >= 500) throw { status: answer.status }
       return answer
     })
     if (status === 200 && data.valid) return { ok: true, view: data as unknown as InviteView }
     const reason = status === 429 ? 'rate_limited' : (data.reason as InviteRefusal['reason'] | undefined) ?? 'unknown'
     return { ok: false, refusal: { reason, error: String(data.error ?? "This invitation link doesn't work."), askWho: (data.askWho as string | null | undefined) ?? null } }
-  } catch {
-    return { ok: false, refusal: { reason: 'unreachable', error: 'HQ did not answer.', askWho: null } }
+  } catch (error) {
+    return { ok: false, refusal: { reason: 'unreachable', error: pressFailureWords(error), askWho: null } }
   }
 }
 

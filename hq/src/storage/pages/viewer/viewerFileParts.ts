@@ -12,7 +12,7 @@ export function pathOf(ref: SiteFileRef): string {
 }
 
 /**
- * The folder line above the name: "Files › reports", "QR-1 › Working files › report", "Artefacts". A file of Your space
+ * The folder line above the name: "Files › reports", "QR-1 › Files › report", "Artefacts". A file of Your space
  * or of a project, opened over a page that is not that place's own, starts with the place: "Your space › Files › report".
  */
 export function breadcrumbOf(
@@ -21,7 +21,7 @@ export function breadcrumbOf(
   const { ref } = target
   if (ref.space === 'artefact') return ['Artefacts']
   if (ref.space === 'knowledge') return ['Knowledge', ...foldersOf(ref.path)]
-  if (ref.loc.taskId) return [target.taskKey ?? 'Task', 'Working files', ...foldersOf(ref.path)]
+  if (ref.loc.taskId) return [target.taskKey ?? 'Task', 'Files', ...foldersOf(ref.path)]
   if (ref.loc.workspaceId) return [names.workspace ?? 'Workspace', ...foldersOf(ref.path)]
   const { page } = names
   if (ref.loc.ownerType === 'user') {
@@ -33,7 +33,7 @@ export function breadcrumbOf(
 }
 
 /**
- * Where a path that names nothing was looked for, as a sentence ends: "QR-1's working files", "Your space",
+ * Where a path that names nothing was looked for, as a sentence ends: "QR-1's files", "Your space",
  * "Q3 review". A place's own files are named by the place, so a conversation in Your space shown beside a project's
  * page never reads as if the project's file were gone.
  */
@@ -41,7 +41,7 @@ export function whereOf(target: FileTarget, names: { workspace?: string; project
   const { ref } = target
   if (ref.space === 'artefact') return 'Artefacts'
   if (ref.space === 'knowledge') return 'Knowledge'
-  if (ref.loc.taskId) return `${target.taskKey ?? 'the task'}'s working files`
+  if (ref.loc.taskId) return `${target.taskKey ?? 'the task'}'s files`
   if (ref.loc.workspaceId) return names.workspace ?? 'the workspace'
   if (ref.loc.ownerType === 'user') return 'Your space'
   return names.project ? `${names.project}'s files` : 'Files'

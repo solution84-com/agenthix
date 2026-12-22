@@ -1,13 +1,15 @@
 import { useParams } from 'react-router'
 import { useQuery, getSiteDetail } from 'wasp/client/operations'
 import { HostingBadge } from '@agenthix/ui/primitives'
-import { ReadFailure, isFinal, useBackgroundRead } from '@agenthix/ui/attention'
+import { useBackgroundRead } from '@agenthix/ui/attention'
 import { OrgAdminPage } from '../../org/pages/OrgAdminPage'
 import { About, Limits, MachineFigures, Now, OnIt, ScheduledChanges, WhatThisStops, WhyNotConnected } from './SiteSections'
 import { TONE_CLASS, browserZone } from './SiteRow'
 import { availability, LOOKED_AFTER_BY_FLEET_ADMINS, pageSentence } from './whereWorkRunsWords'
 import { plural } from './siteWords'
 import type { SiteDetail } from '../siteViews'
+import { NotFound } from '../../notFound/NotFound'
+import { noRecord, saysNotFound } from '../../notFound/notFoundWords'
 
 const REFETCH_INTERVAL = 10_000
 
@@ -17,16 +19,15 @@ export function SitePage() {
   const query = useQuery(getSiteDetail, { executionSiteId: executionSiteId ?? '' }, { refetchInterval: REFETCH_INTERVAL })
   const site = query.data
   const read = useBackgroundRead(query, { what: 'The site', pollMs: REFETCH_INTERVAL })
-  // Not found is final, in its own words; anything else was retried quietly and offers Try again.
-  const failed = read.failedWithoutData && (isFinal(query.error) ? <ReadFailure what="The site" final="This site could not be found." /> : read.nudge)
+  const missing = !site && saysNotFound(query.error)
   return (
     <OrgAdminPage
       area="settings"
-      title={site?.label ?? 'Site'}
+      title={site?.label ?? (missing ? 'Not found' : 'Site')}
       trail={[{ label: 'Where work runs', href: '/admin/where-work-runs' }]}
       wide
     >
-      {site ? <>{read.nudge && <div className="mb-3">{read.nudge}</div>}<SiteBody site={site} /></> : failed || <p className="text-body text-text-muted">Loading…</p>}
+      {site ? <>{read.nudge && <div className="mb-3">{read.nudge}</div>}<SiteBody site={site} /></> : missing ? <NotFound words={noRecord('site')} /> : read.nudge ?? <p className="text-body text-text-muted">Loading…</p>}
     </OrgAdminPage>
   )
 }

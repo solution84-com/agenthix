@@ -87,10 +87,9 @@ export type WorkspaceRemovalBranch = {
 export type WorkspaceRemovalView = { git: boolean; branches: WorkspaceRemovalBranch[] }
 
 /**
- * Why a workspace cannot be opened: it is not there (`gone`), or the person may not read it (`no_access`), with its
- * project named only when the person may see that the project exists. `open` when it can be opened after all.
+ * Why a workspace cannot be opened: it is not there, or the person may not read it, which are one answer (`gone`), so its
+ * address tells nothing. `open` when it can be opened after all.
  */
 export type WorkspaceRefusalView =
   | { reason: 'gone' }
-  | { reason: 'no_access'; project: { name: string; key: string } | null }
   | { reason: 'open' }

@@ -54,7 +54,7 @@ A file opens only as far as it can be drawn well. **Download** always gets the w
 | Kind | Shown |
 |---|---|
 | Text, Markdown and code | The first 1 MB. Code is highlighted up to 512 KB, and a plain version follows with a line saying why |
-| JSON | As a tree up to 5 MB. Beyond that, the first 1 MB, as the whole records in it, each folded to one line: **Showing the first 120 records (1 MB of 8.4 MB). Download to see all of it.** **Text** shows that 1 MB as text |
+| JSON | As a tree up to 5 MB. Beyond that, the first 1 MB, as the whole records in it, each folded to one line that names it by its first one or two simple values, such as `id: 1042 · name: "Avery Chen"`, whatever they are called (a long value is cut, and a record with none stays as it is): **Showing the first 120 records (1 MB of 8.4 MB). Download to see all of it.** **Text** shows those records as text, ending at the last whole one that the line counts |
 | Tables | The first 10,000 rows: **Showing the first 10,000 of 48,210 rows. Download to see and sort all of it.** A table shown only in part can't be sorted, because sorting some of the rows would mislead; a whole table sorts |
 | Images | Up to 20 MB |
 | PDF | Up to 50 MB |

@@ -48,11 +48,13 @@ describe('Remove @SC-1622 @SC-1637', () => {
     expect(screen.getByText(/an administrator can put it back/)).toBeTruthy()
   })
 
-  it('keeps the dialog open and says why when it is refused', async () => {
+  it('closes the question and says why, once, when it is refused @SC-1936', async () => {
     holders.data = { everyAgent: false, agents: [] }
     remove.mockRejectedValue(new Error('Removing is for administrators. Ask an administrator. Nothing was changed.'))
     render(<RemoveDialog assetId="a1" title="Code Review" onClose={() => {}} onRemoved={() => {}} />)
     fireEvent.click(screen.getByRole('button', { name: 'Remove' }))
     await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('Nothing was changed.'))
+    expect(screen.getAllByRole('dialog')).toHaveLength(1)
+    expect(screen.getByRole('heading', { name: 'The asset was not removed' })).toBeTruthy()
   })
 })

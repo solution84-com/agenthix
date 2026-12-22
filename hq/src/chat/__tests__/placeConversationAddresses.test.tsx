@@ -7,7 +7,10 @@ import { MemoryRouter, Routes, Route, useLocation } from 'react-router'
 vi.mock('wasp/client/operations', () => ({ getConversation: 'getConversation', useQuery: () => ({ data: { title: 'Release', agent: null } }) }))
 vi.mock('wasp/client/auth', () => ({ useAuth: () => ({ data: { id: 'u1' } }) }))
 vi.mock('../../shared/useUsername', () => ({ useUsername: () => 'sam' }))
-vi.mock('../useChatPlace', () => ({ useChatPlace: () => ({ basePath: '/chat', homePath: '/space', breadcrumbs: [{ label: 'Chat', href: '/chat' }] }) }))
+vi.mock('../useChatPlace', () => {
+  const place = { basePath: '/chat', homePath: '/space', breadcrumbs: [{ label: 'Chat', href: '/chat' }] }
+  return { useChatPlace: () => place, useChatPlaceRead: () => ({ place, failed: null }) }
+})
 vi.mock('../../projects/place/useProjectPlace', () => ({
   useProjectPlace: () => ({
     project: { id: 'p1', key: 'AGX', name: 'Agenthix', personalOwnerId: null },

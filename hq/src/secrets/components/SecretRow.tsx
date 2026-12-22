@@ -48,8 +48,8 @@ export function SecretRow({ place, secret, mayChange }: { place: SecretsPlace; s
       </div>
       {dialog === 'replace' && <ReplaceSecretDialog open onClose={close} place={place} name={secret.name} />}
       {dialog === 'history' && <HistoryDialog open onClose={close} place={place} kind="secret" name={secret.name} />}
-      {dialog === 'turnoff' && <TurnOffDialog open onClose={close} place={place} kind="secret" name={secret.name} usedBy={secret.usedBy} />}
-      {dialog === 'delete' && <DeleteDialog open onClose={close} place={place} kind="secret" name={secret.name} usedBy={secret.usedBy} onTurnOff={() => setDialog('turnoff')} />}
+      {dialog === 'turnoff' && <TurnOffDialog onClose={close} place={place} kind="secret" name={secret.name} usedBy={secret.usedBy} />}
+      {dialog === 'delete' && <DeleteDialog onClose={close} place={place} kind="secret" name={secret.name} usedBy={secret.usedBy} onTurnOff={() => setDialog('turnoff')} />}
     </li>
   )
 }

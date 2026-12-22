@@ -181,12 +181,12 @@ test.describe('the workspace view', () => {
     await expect(page).not.toHaveURL(/branch=/)
   })
 
-  test("a workspace that can't be opened says why and links back, instead of loading for ever", async ({ page }) => {
-    await page.route('**/operations/get-workspace', route => route.fulfill({ status: 403, contentType: 'application/json', body: JSON.stringify({ message: 'Using this project\'s storage requires membership of this project' }) }))
-    await page.route('**/operations/get-workspace-refusal', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ json: { reason: 'no_access', project: { name: 'Website relaunch', key: 'WEB' } } }) }))
+  test("a workspace that can't be opened says there is none here, with a way on, instead of loading for ever", async ({ page }) => {
+    await page.route('**/operations/get-workspace', route => route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ message: 'Workspace not found' }) }))
+    await page.route('**/operations/get-workspace-refusal', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ json: { reason: 'gone' } }) }))
     await page.goto(`/workspaces/${WORKSPACE ?? 'w-none'}/view`)
-    await expect(page.getByRole('heading', { name: "You can't open this workspace" })).toBeVisible({ timeout: 5000 })
-    await expect(page.getByRole('link', { name: 'Back to Website relaunch' })).toHaveAttribute('href', '/projects/WEB')
+    await expect(page.getByRole('heading', { name: 'There is no such workspace here' })).toBeVisible({ timeout: 5000 })
+    await expect(page.getByRole('link', { name: 'Go to Workspaces' })).toHaveAttribute('href', '/workspaces')
   })
 
   for (const [width, shown] of [[1180, 'workspace-left'], [820, 'workspace-left'], [390, 'phone-foot']] as const) {

@@ -265,11 +265,14 @@ poll uses `retryRead`. **Nothing is shown during the retries.** After them, `use
 decides: nothing on screen yet → the nudge in place of the content (`failedWithoutData`), a final answer in its own
 words without Try again; data on screen → keep it, and say nothing until it is over a minute old (or two poll
 intervals, whichever is longer), then "Not up to date · read HH:MM · Try again" in the meta line. A good read clears it.
+The line must move nothing: on a page with a heading it goes in the heading's own row, at the right (hq's `HeadingLine`),
+where there is room already. Where there is none for the time, hide the part marked `data-read-at`.
 While the frame line says HQ is not answering, each screen's own "could not be read" nudge is held back
 (`ReadNudgesHeld`). A read HQ answers from an Execution Site is not retried by the page when the site did not answer,
 since HQ already waited for it (`siteReadRetry`, hq's query default); that failure is said at once, in the site's own
-words (`useSiteRead`). The signed-in person is the one read hq never makes again on its own (`readsOnItsOwn`): Wasp's page
-wrapper replaces the whole app with an error box when it fails, so a refetch while HQ is away would stop the person.
+words (`useSiteRead`). The signed-in person is the one read hq never makes again on its own (`readsOnItsOwn`), and
+when an action makes it and it fails, the person stays as last read (`keepSignedInPerson`): Wasp's page wrapper would
+replace the whole app with an error box.
 
 ### How a nudge looks
 
@@ -403,13 +406,16 @@ Current contents of `@agenthix/ui` (canonical; hq consumes them):
   is built on it. `withoutHover` (`controlStyles.ts`) drops a control's hover and pressed steps while it is refused,
   since `not-disabled:` does not catch `aria-disabled`
 - `ConfirmDialog` (`ConfirmDialog.tsx`): the one confirm dialog (handler 2) — title, `description` or children, Cancel
-  and `confirmLabel` (named for what it does), `destructive`, `busy`; Escape and a press outside are Cancel
+  and `confirmLabel` (named for what it does), `destructive`, `busy`, `ready` (false while what it reaches is not known)
+  and one `alternative`; Escape and a press outside are Cancel. In hq, `ConfirmAction`
+  (`shared/components/ConfirmAction.tsx`) is the dialog with its action: when the action fails the question closes and
+  the failure is said once, with Try again
 - `@agenthix/ui/attention`, the declarative forms, one per job, for hq, ui and the Fleet Console alike (*Messages*):
   `useAttentionWhen(text, { kind, place, title, retry, actions, onClose })` says a failure handed to a component —
   `kind: 'alert'` opens the dialog when it becomes words (and again when they change or come back), `kind: 'nudge'`
   returns the nudge to render where it sits; `ShowAttention` is the same as a component, for an early `return` (`text`
   takes words, a node or an `Error`; `onClose` lets a caller clear the state that held it); `Nudge` (`place`:
-  `content`, `meta`, `row`, `thread`); `ReadFailure` (`retry`, or `final` for a final answer) in place of the content;
+  `content`, `meta`, `row`, `thread`); `ReadFailure` (`error`, the failure itself; or `because` or `final`, the caller's own words) in place of the content;
   `useBackgroundRead` (`{ nudge, stale, failedWithoutData }`) and `ReadNudgesHeld`; the retry policy (`isFinal`,
   `backgroundRetry`, `backgroundRetryDelay`, `retryRead`); `ToastHost` and `useToast`; `FrameLine`; `Refused` greys a
   group of controls that cannot take a `refusal` of their own (a radio group, a select)
@@ -486,14 +492,13 @@ Current contents of `@agenthix/ui` (canonical; hq consumes them):
 - The registry (`RENDERERS`, `createRegistry`) and the `Renderer` entry: a renderer is given the file's facts and its bytes, and reports one state; each lives in `renderers/<name>/`. `createFileBytes` reads a ticket link by range, with no credentials, aborted when the renderer unmounts
 
 **`ui/src/sessions/`** — session/chat-domain composites:
-- `ChatPanel` — width-responsive master-detail chat panel (session list + chat view, two-pane or single-pane by width)
-- `PanelSessionList`, `PanelChatView` — the two panes `ChatPanel` composes; also usable standalone
+- `PanelChatView` — one conversation: its thread, its approvals and the message box
 - `PanelActivityList`, `PanelActivitySession` — the running-agents activity panel and its single-session detail view (read-only)
 - `SessionTranscript` — a session's record drawn as a conversation draws it (who replied and when, the work line, approvals, failures, icons under each reply) with the run in progress live; every view of a run's conversation uses it, passing only the actions it offers. `SessionUsageButton` — the total usage behind a header icon
 - `TaskSessionSection` — a task's execution/session card (run state, run count, last message)
 - `SessionComponents` — `AgentAvatar` and `formatTime`
 - `RequestCard` — the one card for a request for a person's okay, wherever it is answered (a conversation, a task's page, its session): the request in plain words, Approve and Deny (or the kind's own buttons), and once answered the outcome in place (*You approved it · 06:31 PM*). `ManifestRequestCard` draws a run's request on it
-- `ManifestApprovalBubble`, `ManifestApprovalComment` — a run's request on a task's page and in a task comment, each as `ManifestRequestCard`
+- `ManifestApprovalBubble` — a run's request on a task's page, as `ManifestRequestCard`
 - `ClosedConversationNotice` (presenter — takes `ClosedConversationNoticeCopy`; the app composes the words, for the same reason as `UnansweredSitesNotice` above) — what a closed conversation shows in place of its message box (adr-0076)
 - `socketHooks` (`useSiteSocketListener`, `subscribeToSession`, `subscribeToTask`, `subscribeToBoard`), `useStreamingText` — session-panel hooks and helpers, not components
 

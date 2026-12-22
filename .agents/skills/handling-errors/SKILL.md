@@ -23,7 +23,7 @@ handler looks is [`ui/DESIGN-SYSTEM.md`](../../../ui/DESIGN-SYSTEM.md) *Messages
 | The person pressed something and it did not happen | 1 Attention dialog, with Try again where there is a way | `useAttention().show`, or `useAttentionWhen` / `ShowAttention` with `kind: 'alert'` |
 | An autosave keeps failing while the person types | 1 | the same |
 | A refused control is pressed anyway | 1, with the full reason | `refusal` / `useRefusal` (it opens the dialog itself) |
-| Before a press whose effects cannot be taken back (delete, stop or start work at once, wider reach, a merge, a safety check removed) | 2 Confirm dialog | `ConfirmDialog` (`@agenthix/ui/primitives`) |
+| Before a press whose effects cannot be taken back (delete, stop or start work at once, wider reach, a merge, a safety check removed) | 2 Confirm dialog; when its action fails it closes and 1 says so | hq: `ConfirmAction` (`shared/components/ConfirmAction.tsx`); elsewhere `ConfirmDialog` (`@agenthix/ui/primitives`) |
 | The press worked and the screen does not show it (Copied, Invitation sent) | 3 Toast | `toast(words)` / `useToast()` |
 | The press worked and the screen shows it | 16 No message | — |
 | The press worked and the screen shows it out of date | Read again after success; 16 | — |
@@ -33,7 +33,7 @@ handler looks is [`ui/DESIGN-SYSTEM.md`](../../../ui/DESIGN-SYSTEM.md) *Messages
 | During a call: the agent's state, reconnecting, voice ending | 6 Call bar | `VoiceBar`, `LiveLine` |
 | A read the screen made on its own failed once | 15 Quiet retry (nothing shown) | hq's query default; `retryRead` for a hand-written read |
 | …kept failing, nothing on screen yet | 7 Nudge in place of the content, replacing the empty state or "Loading…" | `useBackgroundRead(...).nudge` when `failedWithoutData`; `ReadFailure` |
-| …kept failing, content held and over a minute old | 8 "Not up to date · read HH:MM · Try again" in the meta line | `useBackgroundRead(...).nudge` |
+| …kept failing, content held and over a minute old | 8 "Not up to date · read HH:MM · Try again" in the meta line, in a page's heading where it has one, so nothing moves | `useBackgroundRead(...).nudge`; `HeadingLine` (hq) |
 | A final answer: not found, not allowed, admins only | 7 in its own words, no Try again | `ReadFailure` with `final` |
 | A site did not answer (not retried: HQ already waited) | 8 in the meta line or the site's row; 7 when nothing is held | `UnansweredSitesNotice`, `useSiteRead` (hq) |
 | A conversation's own action failed (Stop, Retry, Keep, a card's button, Approve or Deny) | 9 Line in the thread, with Try again; gone on reload or success | `useThreadNudges` (hq), `Nudge place="thread"` |
@@ -57,14 +57,16 @@ notice box; `role="alert"` outside the dialog; the browser's `alert`, `confirm` 
 - **A re-read after an action is not the action.** Keep it out of the action's `try`: a message accepted whose
   re-read failed is never "Not sent" (the person would send it twice).
 - **A hand-built nudge reads `ReadNudgesHeld`** and draws nothing while the frame line says HQ is not answering.
-- **The signed-in person is never read again on its own** (hq's query client: `readsOnItsOwn`). Wasp's page wrapper
-  replaces the whole app with an error box when that read fails, even with the person known, so a refetch on a page
-  opening while HQ is away would stop the person. Keep it so.
+- **The signed-in person is never read again on its own** (hq's query client: `readsOnItsOwn`), and an action's re-read
+  of them that fails keeps them as last read (`keepSignedInPerson`): Wasp's page wrapper would replace the whole app with
+  an error box. Signing out, and a session that ended, still go to the sign-in page. Keep it so.
 - **A nudge never moves a control.** It uses a slot that is there anyway (in place of the content, a meta line, a
   row's detail, after a thread's last message); it wraps as one sentence with its action whole; `role="status"`.
 - **A shared component used in a thread and elsewhere** takes its handler from its caller (9 in a thread, 1 elsewhere).
-- **Words say what is true.** "HQ did not answer" only when it was HQ; a Fleet Console read that failed names the
-  Fleet Console or Cloud.
+- **Words say what is true.** `failureWords` decides them from the failure, for a press and a read alike: "HQ did not
+  answer" only when no answer came, "Something went wrong in HQ" for its own error, HQ's words for a refusal. Hand the
+  failure over (`<ReadFailure error={…}>`, `useBackgroundRead`, `pressFailureWords`); never write the cause by hand. A
+  Fleet Console read that failed names the Fleet Console or Cloud.
 
 ## The retry policy
 

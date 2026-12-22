@@ -33,7 +33,7 @@ export function MilestoneActivity({ milestoneId, projectId, refreshMs }: { miles
       const page = await getMilestoneActivity({ milestoneId, before })
       setEarlier({ after: firstEnd, rows: [...(held?.rows ?? []), ...page.rows], more: page.more })
     } catch (e) {
-      attention.show({ title: 'Earlier activity could not be read', text: pressFailureWords(e, 'HQ did not answer.'), retry: () => void showEarlier() })
+      attention.show({ title: 'Earlier activity could not be read', text: pressFailureWords(e), retry: () => void showEarlier() })
     } finally {
       setBusy(false)
     }

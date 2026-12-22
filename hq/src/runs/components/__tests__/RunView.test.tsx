@@ -12,7 +12,7 @@ vi.mock('wasp/client/operations', () => ({
   approveManifest: 'approveManifest', rejectManifest: 'rejectManifest',
 }))
 vi.mock('wasp/client/webSocket', () => ({ useSocketListener: vi.fn() }))
-vi.mock('react-router', () => ({ useNavigate: () => navigate }))
+vi.mock('react-router', () => ({ useNavigate: () => navigate, Link: ({ to, children }: { to: string; children: React.ReactNode }) => <a href={to}>{children}</a> }))
 vi.mock('../../../shared/hooks/useMayWork', () => ({ useMayWorkWhere: () => () => true, VIEWER_CANNOT_WORK: 'Viewers cannot' }))
 vi.mock('../../../shared/layouts/phoneActions', () => ({ usePhoneActions: () => false }))
 vi.mock('../../../shared/components/AuthedAgentAvatar', () => ({ AuthedAgentAvatar: () => <span>avatar</span> }))
@@ -88,7 +88,7 @@ describe('a run’s own page @RN1 @SC-1814', () => {
 
   it('a run that is not there, or not the person’s to see, reads the same', () => {
     show(null)
-    expect(screen.getByText("This run isn't available")).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'There is no such run here' })).toBeTruthy()
   })
 
   it('words a request and its answer', () => {

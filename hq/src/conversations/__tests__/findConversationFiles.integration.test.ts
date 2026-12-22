@@ -4,7 +4,7 @@
  * in, and a site that doesn't answer leaves a note — with the site's channel replaced, since it leaves hq.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import type { LocationFindFilesResult } from '@agenthix/core'
+import { LocationFileError, type LocationFindFilesResult } from '@agenthix/core'
 import { prisma } from '../../test/db'
 import { createAgent, createConversation, createProject, createUserWithRole, ensureExecutionSite, joinProjectAs } from '../../test/factories'
 
@@ -88,6 +88,19 @@ describe("the @ picker's files @SC-1546", () => {
     channel.request.mockRejectedValue(new ChannelRequestFailed('no answer', 'timeout'))
     const result = await findConversationFilesQuery({ conversationId: conversation.id, fragment: 'q' }, ctx(person))
     expect(result).toEqual({ places: [{ name: 'Your space', state: 'not-answering', files: [], truncated: false }] })
+  })
+
+  it.each([
+    ['its folder is a link', new LocationFileError('outside', 'location.findFiles "." is outside user u1'), 'its folder has been replaced by something else.'],
+    ['the site may not read it', new LocationFileError('refused', 'EACCES /srv/x'), 'its site is not allowed to read its folder.'],
+    ['the site failed', new Error('Something broke at /srv/x'), undefined],
+  ])("says a place could not be searched, never that its site did not answer, when %s", async (_why, error, why) => {
+    await ensureExecutionSite()
+    const conversation = await createConversation({ openedById: person.id, agentId: agent.id })
+    channel.request.mockRejectedValue(new ChannelRequestFailed(error.message, 'handler_failed'))
+    const { places: [place] } = await findConversationFilesQuery({ conversationId: conversation.id, fragment: 'q' }, ctx(person))
+    expect(place).toMatchObject({ name: 'Your space', state: 'refused', files: [] })
+    expect(place!.why).toBe(why)
   })
 
   it("refuses someone who can't read the conversation, without asking a site", async () => {

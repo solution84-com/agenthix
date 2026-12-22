@@ -8,11 +8,11 @@ import type {
   GetWorkflowRun, GetWorkflowRuns, GetWorkflowSwitches, SetWorkflowAgentRunsPerHour, StartWorkflowRun, StopWorkflowRun,
 } from 'wasp/server/operations'
 import { HttpError, prisma } from 'wasp/server'
-import { workflowPlace } from './library'
-import { requireMayAdministerPlace, requireMayReadPlace } from './placeAccess'
+import { readableWorkflowPlace, workflowPlace } from './library'
+import { mayReadPlace, requireMayAdministerPlace } from './placeAccess'
 import { startWorkflowRun as start, stopWorkflowRun as stop } from './runs'
 import { refreshRunFromSite } from './runsEvents'
-import { personRunView, requireRunRow, RUN_VIEW_INCLUDE } from './runsView'
+import { noSuchRun, personRunView, requireRunRow, RUN_VIEW_INCLUDE } from './runsView'
 import { listWorkflowSwitches, type WorkflowSwitchEntry } from './switch'
 
 /** The most an administrator may let an agent run one workflow in an hour. */
@@ -66,7 +66,7 @@ export const setWorkflowAgentRunsPerHour: SetWorkflowAgentRunsPerHour<{ workflow
 export const getWorkflowRuns: GetWorkflowRuns<{ workflowId: string }, ReturnType<typeof personRunView>[]> = async (args, context) => {
   const userId = requireUser(context)
   if (typeof args?.workflowId !== 'string') throw new HttpError(400, 'A workflow id is required.')
-  await requireMayReadPlace(await workflowPlace(args.workflowId), userId, 'Reading this workflow\'s runs')
+  await readableWorkflowPlace(args.workflowId, userId)
   const runs = await prisma.workflowRun.findMany({
     where: { workflowId: args.workflowId },
     orderBy: { createdAt: 'desc' },
@@ -80,7 +80,7 @@ export const getWorkflowRun: GetWorkflowRun<{ runId: string }, ReturnType<typeof
   const userId = requireUser(context)
   if (typeof args?.runId !== 'string') throw new HttpError(400, 'A run id is required.')
   const run = await requireRunRow(args.runId)
-  await requireMayReadPlace({ type: run.placeType, id: run.placeId }, userId, 'Reading this workflow run')
+  if (!(await mayReadPlace({ type: run.placeType, id: run.placeId }, userId))) throw noSuchRun()
   if (run.state === 'WAITING' || run.state === 'RUNNING') {
     await refreshRunFromSite(run.id).catch(() => undefined)
     return personRunView(await requireRunRow(run.id))
@@ -91,6 +91,6 @@ export const getWorkflowRun: GetWorkflowRun<{ runId: string }, ReturnType<typeof
 export const getWorkflowSwitches: GetWorkflowSwitches<{ workflowId: string }, WorkflowSwitchEntry[]> = async (args, context) => {
   const userId = requireUser(context)
   if (typeof args?.workflowId !== 'string') throw new HttpError(400, 'A workflow id is required.')
-  await requireMayReadPlace(await workflowPlace(args.workflowId), userId, 'Reading this workflow\'s switches')
+  await readableWorkflowPlace(args.workflowId, userId)
   return listWorkflowSwitches(args.workflowId)
 }

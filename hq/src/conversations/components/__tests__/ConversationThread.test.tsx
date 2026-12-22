@@ -78,7 +78,8 @@ vi.mock('../ConversationModelPicker', () => ({
   ),
 }))
 
-import { baseView, renderThread, stopFn, switchFn, threadHarness } from './conversationThreadHarness'
+import { baseView, renderThread, stopFn, switchFn, threadHarness, threadPage } from './conversationThreadHarness'
+import { typeInto } from './messageFieldHelpers'
 
 threadHarness(h)
 
@@ -220,8 +221,10 @@ describe('a conversation on screen @SC-1004 @SC-1933', () => {
   })
 
   it('keeps a message not sent in the box, "Not sent", with Send again (decision 2)', () => {
+    const { rerender } = renderThread()
+    typeInto('Message Kernel…', 'How far along is it?')
     h.thread.sendError = 'HQ did not answer.'
-    renderThread()
+    rerender(threadPage())
     const slot = screen.getByTestId('message-box-slot')
     expect(slot.textContent).toContain('Not sent: HQ did not answer.')
     expect(screen.queryByRole('dialog')).toBeNull()

@@ -27,7 +27,7 @@ import { ConversationPopup } from './ConversationPopup'
 import type { WorkLineActions } from './WorkLineFold'
 import { ReadFailure } from '../attention/ReadFailure'
 import { Nudge } from '../attention/Nudge'
-import { isFinal, retryRead } from '../attention/retry'
+import { retryRead } from '../attention/retry'
 import type { ThreadLine } from './useConversationActions'
 
 export type { PanelChatViewQueries, PanelChatViewActions, PanelChatViewProps } from './panelChatViewTypes'
@@ -44,7 +44,7 @@ export function PanelChatView({
   const [sessionData, setSessionData] = useState<SessionDetail | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   // The first read's failure, after its retries; a final answer (not found, not allowed) is said in its own words.
-  const [loadFailed, setLoadFailed] = useState<{ final: string | null } | null>(null)
+  const [loadFailed, setLoadFailed] = useState<{ error: unknown } | null>(null)
   const [pendingManifestFromDb, setPendingManifestFromDb] = useState<PendingManifestData | null>(null)
   const [inputText, setInputText] = useState('')
   const [optimistic, setOptimistic] = useState<string | null>(null)
@@ -76,7 +76,7 @@ export function PanelChatView({
     onRunEnded: (status, error, record) => {
       setOptimistic(null)
       // A site that does not record a failure in the conversation still has its reason said.
-      if (status === 'FAILED' && error && !record.entries.some(e => e.kind === 'RUN_FAILED')) setLine({ words: `The reply failed: ${error}` })
+      if (status === 'FAILED' && error && !record.entries.some(e => e.kind === 'RUN_FAILED')) setLine({ words: `The reply failed: ${error}`, run: live.activeRunIdRef.current })
     },
   })
 
@@ -105,7 +105,7 @@ export function PanelChatView({
       }),
       retryRead(() => queries.getSessionPendingManifest({ sessionId })).then(data => { if (current) setPendingManifestFromDb(data) }),
     ]).catch((e: unknown) => {
-      if (current) setLoadFailed({ final: isFinal(e) ? (e as Error)?.message || 'This conversation is not there for you.' : null })
+      if (current) setLoadFailed({ error: e })
     })
       .finally(() => { if (current) setIsLoading(false) })
     return () => { current = false }
@@ -120,15 +120,16 @@ export function PanelChatView({
     textareaRef.current?.focus()
   }, []))
 
-  const { handleSend, sendAgain, handleStop, handleTryAgain, handleSummarise, afterWaiting, changeModel, trying } = useConversationActions({
-    sessionId, actions, live, refetch, inputText, setInputText, setOptimistic, setLine, setNotSent, textareaRef, stickToBottomRef, sendDisabledReason,
+  const items = useMemo(() => conversationItems(sessionData?.entries ?? []), [sessionData?.entries])
+  const waitingRuns = items.flatMap(i => (i.type === 'user' && i.waiting && i.entry.runId ? [i.entry.runId] : []))
+  const { changeInput, handleSend, sendAgain, handleStop, handleTryAgain, handleSummarise, afterWaiting, changeModel, trying } = useConversationActions({
+    sessionId, actions, live, refetch, inputText, setInputText, setOptimistic, line, setLine, setNotSent, waitingRuns, textareaRef, stickToBottomRef, sendDisabledReason,
   })
   const threadLine = line && <Nudge place="thread" action={line.retry && { label: 'Try again', onClick: line.retry }}>{line.words}</Nudge>
 
   const agentName = agentNameProp ?? sessionData?.agent?.name ?? 'Agent'
   const avatarUrl = sessionData?.agent?.avatarUrl
   const currentModel = sessionData?.model ?? DEFAULT_AGENT_MODEL
-  const items = useMemo(() => conversationItems(sessionData?.entries ?? []), [sessionData?.entries])
   const record = sessionData?.conversation
   const contextUse = record?.contextUse ?? null
   const showOptimistic = !!optimistic && !items.some(i => i.type === 'user' && i.entry.runStatus === 'RUNNING' && i.entry.content === optimistic)
@@ -203,9 +204,7 @@ export function PanelChatView({
           {isLoading ? (
             <div className="flex h-full items-center justify-center"><p className="text-small text-text-muted">Loading…</p></div>
           ) : loadFailed && !sessionData ? (
-            loadFailed.final !== null
-              ? <ReadFailure what="The conversation" final={loadFailed.final} />
-              : <ReadFailure what="The conversation" retry={() => setAttempt(a => a + 1)} />
+            <ReadFailure what="The conversation" error={loadFailed.error} retry={() => setAttempt(a => a + 1)} />
           ) : !hasMessages ? (
             <div className="flex h-full flex-col items-center justify-center gap-2 px-6 text-center">
               <AgentAvatar name={agentName} avatarUrl={avatarUrl} size="sm" />
@@ -263,7 +262,7 @@ export function PanelChatView({
         <>
           <PanelChatComposer
             inputText={inputText}
-            onInputChange={setInputText}
+            onInputChange={changeInput}
             onSend={handleSend}
             notSent={notSent}
             onSendAgain={() => void sendAgain()}

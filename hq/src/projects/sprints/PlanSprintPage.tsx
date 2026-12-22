@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { useAction, useQuery, getProjectSprints, getProjectSprintTasks, getSprintPlanning, updateProjectSprint } from 'wasp/client/operations'
 import { Button, FOCUS_RING, SegmentedControl, DISABLED } from '@agenthix/ui/primitives'
-import { Nudge, ShowAttention, useBackgroundRead } from '@agenthix/ui/attention'
+import { ShowAttention, useBackgroundRead } from '@agenthix/ui/attention'
 import { AppShell } from '../../shared/layouts/AppShell'
 import { placeNavOf } from '../../places/placeNav'
 import { sectionHref } from '../../places/placeSections'
@@ -23,6 +23,8 @@ import type { SprintCard } from './SprintTaskBits'
 import { tasksText } from './sprintWords'
 import { usePlanMoves, type Side } from './usePlanMoves'
 import { PageRoleLine } from '../components/RoleLine'
+import { ProjectPlaceMissing } from '../place/ProjectPlaceMissing'
+import { RecordNotFoundPage } from '../../notFound/RecordNotFoundPage'
 
 const QUIET_LINK = `rounded text-small text-link not-disabled:hover:underline ${FOCUS_RING} ${DISABLED}`
 
@@ -36,7 +38,7 @@ export function PlanSprintPage() {
   const { key = '', sprintId = '' } = useParams<{ key: string; sprintId: string }>()
   const navigate = useNavigate()
   const dock = useDock()
-  const { project, place } = useProjectPlace(key)
+  const { project, place, read: projectRead } = useProjectPlace(key)
   const projectId: string | undefined = project?.id
   const why = useTaskRights(projectId).whyNotPlan
   const seriesQuery = useQuery(getProjectSprints, projectId ? { projectId } : undefined, { enabled: !!projectId })
@@ -152,6 +154,8 @@ export function PlanSprintPage() {
     />
   )
 
+  if (!project && projectRead.error) return <ProjectPlaceMissing read={projectRead} />
+  if (sprint === null) return <RecordNotFoundPage kind="sprint" trail={breadcrumbs.slice(0, -1)} way={{ label: 'Go to its sprints', href: back }} />
   return (
     <AppShell breadcrumbs={breadcrumbs} placeNav={nav} mobileHeader={nav ? <PlaceDrillMobileHeader nav={nav} backHref={back} title={title} /> : undefined}>
       <main className="flex min-h-0 min-w-0 flex-1 flex-col px-6 pt-6 max-lg:px-3 max-lg:pt-3">
@@ -169,9 +173,7 @@ export function PlanSprintPage() {
         {projectId && <PageRoleLine projectId={projectId} when={!!why} framed={false} className="pt-2" />}
         {!plan.failedWithoutData && plan.nudge}
 
-        {sprint === null ? (
-          <Nudge place="content" title="This project has no such sprint." action={{ label: 'Back to Sprints', onClick: done }} />
-        ) : plan.failedWithoutData ? (
+        {plan.failedWithoutData ? (
           plan.nudge
         ) : !sprint || !planning || !sprintRows ? (
           <p className="mt-4 text-small text-text-muted">Loading the plan…</p>

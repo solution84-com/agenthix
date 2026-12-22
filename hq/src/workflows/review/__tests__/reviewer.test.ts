@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { readReviewAnswer } from '../answer'
 import { reviewRequest } from '../prompt'
-import { askReviewer, type ReviewModel } from '../reviewer'
+import { askReviewer, wholeAnswer, type ReviewModel } from '../reviewer'
 import { UNREADABLE_NOTE } from '../types'
 import { step, version } from '../../checks/__tests__/support'
+import { STARTERS_AT_CONNECT, starterSource } from '../../starters/definitions'
+import { starterVersionContent } from '../../starters/content'
 
 const files = ['deploy/upload.sh']
 const v = version({
@@ -46,9 +48,42 @@ describe('what the reviewer is given @SC-1285', () => {
   })
 })
 
+describe('how the reviewer is told to read NAME=value command @SC-1285', () => {
+  const DIGEST = `sha256:${'1'.repeat(64)}`
+  const { system } = reviewRequest(input)
+
+  it('is told an assignment straight before a command is that command\'s environment, never an argument', () => {
+    expect(system).toContain('set an environment variable for that one command only')
+    expect(system).toContain('That is not a command-line argument')
+    expect(system).toContain('Never describe it as an argument')
+  })
+
+  it('is still told to point out a literal secret, a secret as an argument, env NAME=value, and one given to a command that prints its environment', () => {
+    for (const must of [
+      'a secret\'s real value written out in a file or a setting',
+      '`tool --token "$(cat /run/secrets/NAME)"`',
+      '`env NAME=value tool`',
+      'or by `export` for the rest of the step',
+      'print or forward its whole environment',
+    ]) expect(system, must).toContain(must)
+  })
+
+  it('is told an export of a secret for fixed tools is not a point of its own, which is what the pull starter does', () => {
+    expect(system).toContain('An `export` of a secret for fixed tools such as git or gh is not worth a point on its own.')
+    const pull = starterVersionContent(starterSource('pull'), DIGEST)
+    expect(new TextDecoder().decode(pull.files.find((f) => f.path === 'fetch-branch.sh')!.bytes)).toContain('export GH_TOKEN="$(cat /run/secrets/GITHUB_TOKEN)"')
+  })
+
+  it('hands the reviewer each of HQ\'s own starters with the token set for one command, as data', () => {
+    const open = reviewRequest({ number: 1, content: starterVersionContent(starterSource('open-pull-request'), DIGEST), approved: null, flags: [] }).prompt
+    expect(open).toContain('GH_TOKEN=\\"$(cat /run/secrets/GITHUB_TOKEN)\\" GH_PROMPT_DISABLED=1 gh pr create')
+    for (const name of STARTERS_AT_CONNECT) expect(reviewRequest({ number: 1, content: starterVersionContent(starterSource(name), DIGEST), approved: null, flags: [] }).prompt).toContain(`"workflow": "${name}"`)
+  })
+})
+
 describe('asking the reviewer @SC-1285', () => {
-  const model = (answers: (string | Error)[]): { model: ReviewModel; asked: number } => {
-    const state = { asked: 0, model: { ask: async () => { const a = answers[state.asked++]; if (a instanceof Error) throw a; return a } } }
+  const model = (answers: (string | Error)[]): { model: ReviewModel; asked: number; least: boolean[] } => {
+    const state = { asked: 0, least: [] as boolean[], model: { ask: async ({ leastThinking }: { leastThinking: boolean }) => { state.least.push(leastThinking); const a = answers[state.asked++]; if (a instanceof Error) throw a; return a } } }
     return state
   }
 
@@ -63,6 +98,7 @@ describe('asking the reviewer @SC-1285', () => {
     const recorded: unknown[] = []
     const out = await askReviewer(input, async () => ({ model: m.model }), async (o) => { recorded.push(o) })
     expect(m.asked).toBe(2)
+    expect(m.least, 'thinks as it would, then as little as it can').toEqual([false, true])
     expect(recorded).toEqual([{ level: null, review: { points: [], note: 'The reviewer couldn\'t read this version: the provider timed out. Trying again.' } }])
     expect(out.level).toBe('HIGH')
   })
@@ -70,6 +106,12 @@ describe('asking the reviewer @SC-1285', () => {
   it('leaves no level after a second failure, and never blocks', async () => {
     const out = await askReviewer(input, async () => ({ model: null, why: 'No provider works.' }), async () => {})
     expect(out).toEqual({ level: null, review: { points: [], note: 'The reviewer couldn\'t read this version: No provider works.' } })
+  })
+
+  it('takes thinking that left no answer, or half of one, as a failed call', () => {
+    expect(() => wholeAnswer({ text: '', finishReason: 'stop' })).toThrow('it gave no answer')
+    expect(() => wholeAnswer({ text: '{"level":"lo', finishReason: 'length' })).toThrow('its answer was cut off')
+    expect(wholeAnswer({ text: '{"level":"low","points":[]}', finishReason: 'stop' })).toBe('{"level":"low","points":[]}')
   })
 
   it('stores an unreadable answer as look closely', async () => {

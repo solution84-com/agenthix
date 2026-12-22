@@ -5,6 +5,7 @@ import { PromptTab } from '../tabs/PromptTab'
 import { CreateAgentModal } from '../CreateAgentModal'
 import { AgentManageHeader } from '../AgentManageHeader'
 import type { AgentDetail } from '../types'
+import { FailureServer } from '../../attention'
 
 const agent = { id: 'a1', name: 'Kira', handle: 'kira', role: null } as unknown as AgentDetail
 
@@ -16,6 +17,14 @@ describe('Settings', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }))
     expect(screen.getByText(/needs a name/)).toBeTruthy()
     expect(updateAgent).not.toHaveBeenCalled()
+  })
+
+  it('says a save that got no answer in plain words, never the request\'s address @SC-1935', async () => {
+    const noAnswer = Object.assign(new Error('Request failed due to a network error: POST http://localhost:4101/operations/update-agent'), { name: 'NetworkError' })
+    render(<FailureServer name="HQ"><ConfigurationTab agent={agent} actions={{ updateAgent: vi.fn().mockRejectedValue(noAnswer) }} /></FailureServer>)
+    fireEvent.change(screen.getByDisplayValue('Kira'), { target: { value: 'Kira B' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }))
+    expect((await screen.findByTestId('attention-text')).textContent).toBe('HQ did not answer.')
   })
 
   it('keeps what is typed when the same agent is loaded again', () => {
@@ -89,6 +98,27 @@ describe('an editable section of the instructions @SC-1908', () => {
     expect(document.activeElement).toBe(section)
     fireEvent.keyDown(section, { key: 'Enter' })
     await waitFor(() => expect(renderEditor).toHaveBeenCalled())
+  })
+})
+
+describe('a saved section of the instructions @SC-1941', () => {
+  it('shows what was saved even when the instructions cannot be read again', async () => {
+    const section = (content: string) => ({ sections: [{ key: 'instructions', label: 'Instructions', content, editable: true }] })
+    const getAgentPromptPreview = vi.fn().mockResolvedValueOnce(section('old words'))
+      .mockRejectedValue(Object.assign(new Error('No.'), { statusCode: 403 }))
+    const slots = {
+      renderMarkdown: ({ content }: { content: string }) => <span>{content}</span>,
+      renderEditor: ({ value, onChange }: { value: string; onChange: (v: string) => void }) => <textarea aria-label="words" value={value} onChange={e => onChange(e.target.value)} />,
+    } as never
+    const updateAgentFile = vi.fn().mockResolvedValue(undefined)
+    render(<PromptTab agent={agent} queries={{ getAgentPromptPreview } as never} actions={{ updateAgentFile } as never} slots={slots} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit Instructions' }))
+    fireEvent.change(screen.getByLabelText('words'), { target: { value: 'new words' } })
+    fireEvent.click(screen.getByRole('button', { name: /^Save/ }))
+    expect(await screen.findByText('new words')).toBeTruthy()
+    await waitFor(() => expect(getAgentPromptPreview).toHaveBeenCalledTimes(2))
+    expect(updateAgentFile).toHaveBeenCalledWith(expect.objectContaining({ content: 'new words' }))
+    expect(screen.queryByText('old words')).toBeNull()
   })
 })
 

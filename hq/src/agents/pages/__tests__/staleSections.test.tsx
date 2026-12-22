@@ -60,4 +60,19 @@ describe('held sections that say Not up to date @SC-1910 @SC-1930', () => {
     expect(section.textContent).toContain('Not up to date')
     expect(section.textContent).toContain('Be kind.')
   })
+
+  it('Instructions says None yet only once they are read, and says an old answer that holds none is old', () => {
+    const summary = (read: Record<string, unknown>) => {
+      h.reads.getAgentPromptPreview = { data: undefined, error: null, dataUpdatedAt: old(), refetch: vi.fn(), ...read }
+      const { unmount } = render(<ManageEditors agent={agent} />)
+      const text = screen.getByRole('region', { name: 'Instructions' }).textContent
+      unmount()
+      return text
+    }
+    expect(summary({})).toContain('Loading…')
+    expect(summary({ error: new TypeError('Failed to fetch') })).toContain('The instructions could not be read')
+    const empty = summary({ data: { sections: [] }, error: down })
+    expect(empty).toContain('None yet.')
+    expect(empty).toContain('Not up to date')
+  })
 })

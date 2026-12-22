@@ -6,7 +6,7 @@ import { HttpError, prisma } from 'wasp/server'
 import type { Prisma, Routine, RoutineRun } from '@prisma/client'
 import type { GetProjectRoutines, GetRoutine } from 'wasp/server/operations'
 import { describeSchedule, nextCronTimes, parseCron } from '@agenthix/core'
-import { mayWorkInProject, requireProjectMember } from '../projects/membership'
+import { isProjectMember, mayWorkInProject, requireProjectMember } from '../projects/membership'
 import { usernames } from '../projects/onBehalfOfOperations'
 import { isYourSpace } from '../projects/personalProject'
 import { LAST_RUNS, type RoutineDetail, type RoutineRunView, type RoutineSummary } from '../shared/routineTypes'
@@ -76,8 +76,8 @@ export async function readRoutine(routineId: string, userId: string, runs: numbe
     where: { id: routineId },
     include: { project: { select: { key: true, personalOwnerId: true, personalSpace: true } } },
   })
-  if (!routine) throw new HttpError(404, 'Routine not found')
-  await requireProjectMember(routine.projectId, userId, 'Reading this routine')
+  // One the person may not read is answered as one that is not there, so its address tells nothing.
+  if (!routine || !(await isProjectMember(routine.projectId, userId))) throw new HttpError(404, 'Routine not found')
   const limit = Math.min(Math.max(Math.floor(runs), 1), MAX_RUNS)
   const [[summary], read] = await Promise.all([
     summarise([routine], userId),

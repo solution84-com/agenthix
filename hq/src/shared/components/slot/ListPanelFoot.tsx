@@ -58,7 +58,7 @@ function NewTaskAction() {
     : () => setOpen((v) => !v)
   return (
     <>
-      <button ref={button} type="button" aria-haspopup="dialog" aria-expanded={open} onClick={press} className={ACTION}>
+      <button ref={button} type="button" data-opens-switcher aria-haspopup="dialog" aria-expanded={open} onClick={press} className={ACTION}>
         <Plus size={13} aria-hidden />New task
       </button>
       {open && <NewTaskPlaces popRef={pop} onChoose={() => setOpen(false)} />}

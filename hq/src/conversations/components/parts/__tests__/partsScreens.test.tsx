@@ -22,6 +22,7 @@ vi.mock('wasp/client/operations', () => ({
 }))
 vi.mock('../../../../shared/components/AuthedAgentAvatar', () => ({ AuthedAgentAvatar: () => <i /> }))
 
+import { READ_FAILURES } from '../../../../shared/testing/readFailures'
 import { ThreadNudgesContext } from '../../../hooks/useThreadNudges'
 import { threadItems } from '../../../hooks/threadBlocks'
 import { PartsContext, type PartsState } from '../useConversationParts'
@@ -200,6 +201,11 @@ describe('the message box\'s To:', () => {
   it('says, under the box, that Send waits while who reads it is being checked', () => {
     render(<PartsContext.Provider value={state({ sendHeld: 'reading' })}><ReadersLine fixed={null} /></PartsContext.Provider>)
     expect(screen.getByTestId('readers-line').textContent).toBe('Checking who can read it…')
+  })
+
+  it.each(READ_FAILURES)('says, for %s, why who reads it could not be checked, and that Send waits', (_, error, words) => {
+    render(<PartsContext.Provider value={state({ sendHeld: 'failed', sendHeldError: error })}><ReadersLine fixed={null} /></PartsContext.Provider>)
+    expect(screen.getByTestId('readers-line').textContent).toBe(`Who can read it could not be checked: ${words} Send waits until it can.`)
   })
 
   it('is not drawn, nor the line, in a conversation of one person', () => {

@@ -11,6 +11,8 @@ import { GroupProjects } from './GroupProjects'
 import { WORDS, projectsText, type Group } from './groupKinds'
 import { ShowAttention, useBackgroundRead } from '@agenthix/ui/attention'
 import { pressFailureWords } from '../../shared/failureWords'
+import { NOT_FOUND_CRUMB, NotFound } from '../../notFound/NotFound'
+import { noRecord } from '../../notFound/notFoundWords'
 
 /**
  * Programs (every screen reviewed spec §3, Organisation): the list beside the one opened, which shows its projects as
@@ -31,6 +33,7 @@ export function GroupsScreen({ slug }: { slug?: string }) {
   const loading = programs.isLoading
   const read = useBackgroundRead(programs, { what: `The ${words.plural.toLowerCase()}` })
   const failed = read.failedWithoutData
+  const missing = !!slug && !opened && !loading && !failed
   const [deleting, setDeleting] = useState<Group | null>(null)
 
   const remove = async (group: Group) => {
@@ -44,7 +47,7 @@ export function GroupsScreen({ slug }: { slug?: string }) {
     }
   }
 
-  const crumbs = [{ label: 'Organisation', href: '/org' }, opened ? { label: words.plural, href: words.base } : { label: words.plural }, ...(opened ? [{ label: opened.name }] : [])]
+  const crumbs = [{ label: 'Organisation', href: '/org' }, opened || missing ? { label: words.plural, href: words.base } : { label: words.plural }, ...(opened ? [{ label: opened.name }] : missing ? [NOT_FOUND_CRUMB] : [])]
   return (
     <AppLayout breadcrumbs={crumbs}>
       <div className="grid grid-cols-1 gap-8 px-4 py-6 lg:grid-cols-[20rem_1fr] lg:px-8">
@@ -75,7 +78,7 @@ export function GroupsScreen({ slug }: { slug?: string }) {
         </div>
 
         <div className={slug ? '' : 'hidden lg:block'}>
-          {slug && !opened && !loading && !failed && <p className="text-body text-text-muted">That {words.one} was not found. <Link to={words.base} className={`rounded text-link hover:underline ${FOCUS_RING}`}>Back to {words.plural}</Link></p>}
+          {missing && <NotFound words={noRecord(kind, slug)} />}
           {!slug && <p className="hidden text-body text-text-muted lg:block">Choose a {words.one} to see the projects filed under it.</p>}
           {opened && (
             <>

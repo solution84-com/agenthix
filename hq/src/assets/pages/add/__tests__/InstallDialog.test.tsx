@@ -7,13 +7,15 @@ import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/re
 const preview = vi.fn()
 const install = vi.fn()
 const library: { rows: object[] } = { rows: [] }
+let libraryRead: Record<string, unknown> = {}
+const refetch = vi.fn()
 
 vi.mock('wasp/client/operations', () => ({
   previewAssetInstall: { name: 'previewAssetInstall' },
   installAsset: { name: 'installAsset' },
   getLibraryAssets: { name: 'getLibraryAssets' },
   getPackageFiles: { name: 'getPackageFiles' },
-  useQuery: () => ({ data: library }),
+  useQuery: () => ({ data: library, error: null, dataUpdatedAt: Date.now(), refetch, ...libraryRead }),
   useAction: (op: { name: string }) => (op.name === 'previewAssetInstall' ? preview : install),
 }))
 
@@ -37,7 +39,7 @@ async function open(p: InstallPreview, onInstalled = vi.fn()) {
   return onInstalled
 }
 
-beforeEach(() => { library.rows = []; preview.mockReset(); install.mockReset() })
+beforeEach(() => { library.rows = []; libraryRead = {}; preview.mockReset(); install.mockReset() })
 afterEach(cleanup)
 
 describe('signed by someone trusted @SC-1612', () => {
@@ -90,6 +92,36 @@ describe('signed by someone new @SC-1612', () => {
     expect(screen.getByRole('button', { name: 'Keep 2.0.0' })).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Treat as a new publisher…' }))
     expect(screen.getByText(/You haven't installed anything from them before/)).toBeTruthy()
+  })
+})
+
+describe('when what is here already cannot be read @SC-1612 @SC-1929', () => {
+  const add = () => screen.getByRole('button', { name: /^Trust .* and install$/ }) as HTMLButtonElement
+
+  it('says so with Try again, and does not install a new signer’s package without that check', async () => {
+    libraryRead = { data: undefined, error: new TypeError('Failed to fetch') }
+    await open(base({ state: 'new-publisher' }))
+    expect(screen.getByText('What the Library already has could not be read')).toBeTruthy()
+    expect(add().disabled).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(refetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('waits while it is read, and installs once it is', async () => {
+    libraryRead = { data: undefined }
+    await open(base({ state: 'new-publisher' }))
+    expect(screen.getByText('Checking whether you have it from someone else…')).toBeTruthy()
+    expect(add().disabled).toBe(true)
+    cleanup()
+    libraryRead = {}
+    await open(base({ state: 'new-publisher' }))
+    expect(add().disabled).toBe(false)
+  })
+
+  it('does not hold back a package signed by someone already trusted', async () => {
+    libraryRead = { data: undefined, error: new TypeError('Failed to fetch') }
+    await open(base())
+    expect((screen.getByRole('button', { name: 'Add' }) as HTMLButtonElement).disabled).toBe(false)
   })
 })
 

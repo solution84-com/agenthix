@@ -17,11 +17,12 @@ export function SegmentMessages({ conversationId, firstSeq, lastSeq }: { convers
   const [more, setMore] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [firstFailed, setFirstFailed] = useState(false)
+  // The first page's failure, held in an object so that any thrown value counts as one.
+  const [firstFailed, setFirstFailed] = useState<{ error: unknown } | null>(null)
 
   const load = useCallback(async (before: number, first = false) => {
     setLoading(true)
-    setFirstFailed(false)
+    setFirstFailed(null)
     try {
       const page = first
         ? await retryRead(() => getConversationMessages({ conversationId, beforeSeq: before }))
@@ -30,7 +31,7 @@ export function SegmentMessages({ conversationId, firstSeq, lastSeq }: { convers
       setMessages((held) => [...inSpan, ...held].sort((a, b) => a.seq - b.seq))
       setMore(page.hasMore && inSpan.length === page.messages.length)
     } catch (err) {
-      if (first) setFirstFailed(true)
+      if (first) setFirstFailed({ error: err })
       else setError(pressFailureWords(err, 'The messages could not be loaded.'))
     } finally {
       setLoading(false)
@@ -40,7 +41,7 @@ export function SegmentMessages({ conversationId, firstSeq, lastSeq }: { convers
   useEffect(() => { void load(lastSeq + 1, true) }, [load, lastSeq])
 
   const oldest = messages[0]?.seq
-  if (firstFailed && messages.length === 0) return <ReadFailure what="The summarised messages" retry={() => void load(lastSeq + 1, true)} />
+  if (firstFailed && messages.length === 0) return <ReadFailure what="The summarised messages" error={firstFailed.error} retry={() => void load(lastSeq + 1, true)} />
   return (
     <div className="space-y-2 border-t border-border-subtle pt-2" data-testid="segment-messages">
       <ShowAttention kind="alert" text={error} title="Earlier messages could not be read" onClose={() => setError(null)}

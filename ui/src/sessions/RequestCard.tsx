@@ -29,7 +29,7 @@ export type RequestCardAnswer = {
 
 /**
  * How a failed Approve or Deny is said, chosen by where the card is: `dialog` (a press that failed, on a task's page),
- * or `thread`, a line under the card in a conversation, with Try again, gone when the answer next works.
+ * or `thread`, a line under the card in a conversation, with Try again, gone once it is answered, here or by someone else.
  */
 export type RequestCardFailureAs = 'dialog' | 'thread'
 
@@ -133,7 +133,7 @@ export function RequestCard({ heading, children, state, answer, controls, waitin
       )}
       {footer}
     </div>
-    {inThread && error && (
+    {inThread && error && waiting && (
       <Nudge place="meta" action={retry && !answer?.busy ? { label: 'Try again', onClick: retry } : undefined}>{error}</Nudge>
     )}
     </>

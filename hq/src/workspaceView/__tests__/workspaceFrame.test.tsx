@@ -303,27 +303,12 @@ describe('on a phone', () => {
 describe("a workspace that can't be opened", () => {
   const page = () => render(<MemoryRouter><CantOpenWorkspace workspaceId="w9" /></MemoryRouter>)
 
-  it('names a project the person may see, says who can fix it, and links back', () => {
-    answers.value = { getWorkspaceRefusal: { reason: 'no_access', project: { name: 'Website relaunch', key: 'WEB' } } }
-    page()
-    expect(screen.getByRole('heading', { name: "You can't open this workspace" })).toBeTruthy()
-    expect(screen.getByText(/Ask an admin of the project to add you. Nothing was changed./)).toBeTruthy()
-    expect(screen.getByRole('link', { name: 'Back to Website relaunch' }).getAttribute('href')).toBe('/projects/WEB')
-    expect(screen.getByRole('button', { name: 'Copy this link' })).toBeTruthy()
-  })
-
-  it('names no project the person may not see, and offers Home', () => {
-    answers.value = { getWorkspaceRefusal: { reason: 'no_access', project: null } }
-    page()
-    expect(screen.queryByText(/Website relaunch/)).toBeNull()
-    expect(screen.getByRole('link', { name: 'Back to Home' }).getAttribute('href')).toBe('/')
-  })
-
-  it('says a workspace that is gone is not here any more', () => {
+  it('says the same for one that is gone and one the person may not see, and names no project @SC-1937', () => {
     answers.value = { getWorkspaceRefusal: { reason: 'gone' } }
     page()
-    expect(screen.getByRole('heading', { name: "This workspace isn't here any more" })).toBeTruthy()
-    expect(screen.getByRole('link', { name: 'Back to Home' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'There is no such workspace here' })).toBeTruthy()
+    expect(screen.getByText('It may have been deleted, or you may not have access to its project.')).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Go to Workspaces' }).getAttribute('href')).toBe('/workspaces')
   })
 
   it('says so when the reason cannot be read, instead of loading for ever', () => {

@@ -7,6 +7,7 @@ import { ReadNudgesHeld } from '@agenthix/ui/attention'
 vi.mock('../../../shared/components/AuthedAgentAvatar', () => ({ AuthedAgentAvatar: () => null }))
 vi.mock('wasp/client/operations', () => ({ useQuery: () => ({ data: undefined }), getUserSettings: 'getUserSettings' }))
 
+import { READ_FAILURES } from '../../../shared/testing/readFailures'
 import { ThreadMessages } from '../ThreadMessages'
 
 afterEach(cleanup)
@@ -42,6 +43,12 @@ describe('Show earlier messages @SC-1004 @SC-1933', () => {
     thread({ onLoadOlder, olderFailed: true, olderHeld: false })
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
     expect(onLoadOlder).toHaveBeenCalledWith()
+  })
+
+  it.each(READ_FAILURES)('says %s as it is', (_, error, words, again) => {
+    thread({ olderFailed: true, olderHeld: false, olderError: error })
+    expect(screen.getByTestId('older-failed').textContent).toContain(`Earlier messages could not be read: ${words}`)
+    expect(screen.queryAllByRole('button', { name: 'Try again' })).toHaveLength(again ? 1 : 0)
   })
 
   it('holds that line back while the frame line says HQ is not answering', () => {

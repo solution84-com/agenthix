@@ -31,6 +31,11 @@ The page refreshes by itself. Select **Check again** to check now.
 **All · last 7 days** to look further back, and **Last 24 hours** to return. Where an error belongs to a run or a
 site, **Open the run** or **Open the site** takes you there.
 
+A run that HQ itself refuses or cannot prepare, so that nothing reaches a site, is listed too: a task in a closed
+project, a message from someone who is not on the project, a task whose person has lost access, or a run HQ could not
+set up. Each says what to do, and only organisation admins can read it. It holds the agent and, for a task, the project
+(shown only if you may see it), and never the task's words, a person's name or a message.
+
 ## Read the logs
 
 Select **Logs**. HQ and each site keep their own logs, for up to 7 days (they are also capped by size). Tokens and secrets are removed before a line is

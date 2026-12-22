@@ -70,7 +70,7 @@ describe('a read the screen makes on its own, said quietly @SC-896 @SC-1946', ()
     expect(screen.queryByText(COULD_NOT)).toBeNull()
     await advance(40_000)
     expect(screen.getByText(NO_MACHINE)).toBeTruthy()
-    expect(screen.getByText(/Not up to date · read \d\d:\d\d/)).toBeTruthy()
+    expect(document.body.textContent).toMatch(/Not up to date · read \d\d:\d\d/)
     expect(screen.queryByRole('dialog')).toBeNull()
     ok = true
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))

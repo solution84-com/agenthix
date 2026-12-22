@@ -2,6 +2,7 @@ import { defineConfig } from "vite";
 import { wasp } from "wasp/client/vite";
 import tailwindcss from "@tailwindcss/vite";
 import { SERVICE_PORTS } from "@agenthix/core";
+import { storedThemePlugin } from "./src/shared/themeInit";
 
 // One environment variable moves each port; the numbers come from the ports file.
 const WEB_PORT = Number(process.env.HQ_WEB_PORT) || SERVICE_PORTS.hq.web;
@@ -10,7 +11,7 @@ const SERVER = `http://localhost:${Number(process.env.HQ_SERVER_PORT) || SERVICE
 const RELAY = `http://localhost:${Number(process.env.RELAY_SERVER_PORT) || SERVICE_PORTS.relay.server}`;
 
 export default defineConfig({
-  plugins: [wasp(), tailwindcss()],
+  plugins: [wasp(), tailwindcss(), storedThemePlugin()],
   // The highlighter's ES build imports lowlight without file extensions, which Node can't load when the app is
   // prerendered; bundling it into the server build resolves them.
   ssr: { noExternal: ['react-syntax-highlighter'] },

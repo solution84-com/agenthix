@@ -109,3 +109,26 @@ describe('a failed Approve or Deny, said where the card is @SC-1933', () => {
     expect((await screen.findByRole('alert')).textContent).toMatch(/HQ did not answer/)
   })
 })
+
+describe('an answer that failed @SC-1933', () => {
+  const card = { answer: 'waiting' as const, items: approvalItems({ tools: [{ name: 'WebFetch' }], bashPatterns: [] }), decidedBy: null, decidedByYou: false, decidedAt: null, reason: null, allowedFor: 'this_run' as const }
+  const noAnswer = Object.assign(new Error('Request failed due to a network error: POST http://localhost:4101/operations/approve-manifest'), { name: 'NetworkError' })
+  const failing = { approveManifest: vi.fn().mockRejectedValue(noAnswer), rejectManifest: vi.fn() }
+
+  it('is a line under the card in a conversation, never the address, and goes when someone else answers', async () => {
+    const drawn = (answer: 'waiting' | 'approved') => <ApprovalCard card={{ ...card, answer, decidedBy: 'Sam' }} agentName="Writer" runId="r1" sessionId="s1" actions={failing} failureAs="thread" />
+    const { rerender } = render(drawn('waiting'))
+    fireEvent.click(screen.getByRole('button', { name: 'Approve' }))
+    await waitFor(() => expect(screen.getByRole('status').textContent).toContain('HQ did not answer.'))
+    expect(screen.getByRole('status').textContent).not.toContain('http')
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy()
+    rerender(drawn('approved'))
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
+  })
+
+  it("is the dialog on a task's page, in the same words", async () => {
+    render(<ManifestApprovalBubble data={{ runId: 'r1', sessionId: 's1', summary: null, pendingManifest: { tools: [{ name: 'WebFetch' }], bashPatterns: [] } } as never} actions={failing} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Approve' }))
+    expect((await screen.findByTestId('attention-text')).textContent).toBe('HQ did not answer.')
+  })
+})

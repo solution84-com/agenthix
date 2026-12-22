@@ -52,6 +52,7 @@ Two further cases:
 
 - **A different signer for a skill you have.** If a skill with the same name is already installed from another signer,
   the dialog says so and offers **Keep** the one you have or **Treat as a new publisher…**. It installs as a separate item, never as an update of
-  the one you trust.
+  the one you trust. A package from a new signer can't be installed until HQ has checked this; if it can't, the dialog
+  says so with **Try again**.
 - **A newer version of a skill you have**, from the same signer, installs as an **Update available**. It stays at the
   version in use until you update: see [Write and edit a skill](write-and-edit.md#versions-update-and-return-to-one).

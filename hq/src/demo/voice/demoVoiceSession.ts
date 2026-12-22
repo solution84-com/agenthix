@@ -10,6 +10,7 @@ import { IDLE, type Reveal, type VoiceSnapshot } from '../../conversations/voice
 import type { TimedSentence } from '../../conversations/voiceClient/reveal'
 import type { VoiceRuntimeHandle } from '../../conversations/voiceClient/runtime/types'
 import { randomId } from '../../shared/randomId'
+import { pressFailureWords } from '../../shared/failureWords'
 
 export type ClipPlay = {
   ended: Promise<void>
@@ -188,7 +189,7 @@ export function createDemoVoiceSession(deps: DemoVoiceDeps) {
       pending = { clip: line.clip, started: false }
       set({ phase: 'thinking', notice: null, noticeFor: null })
       deps.sendMessage({ conversationId, clientMessageId: newId(), text: line.text }).catch((err: unknown) => {
-        const why = err instanceof Error && err.message.trim() ? err.message.trim() : 'That did not work.'
+        const why = pressFailureWords(err, 'That did not work.')
         pending = null
         if (snap.phase !== 'off') set({ phase: 'listening', notice: `Your words were not sent. ${why}`, noticeFor: conversationId })
       })

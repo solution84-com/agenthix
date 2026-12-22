@@ -53,7 +53,8 @@ export function threadHarness(h: ThreadHarnessState) {
 }
 
 function Where() { const l = useLocation(); return <output data-testid="where">{l.pathname}{l.search}</output> }
-export const renderThread = () => render(<MemoryRouter><ConversationThread conversationId="c1" listPath="/chat" /><Where /></MemoryRouter>)
+export const threadPage = () => <MemoryRouter><ConversationThread conversationId="c1" listPath="/chat" /><Where /></MemoryRouter>
+export const renderThread = () => render(threadPage())
 
 export const row = (over: Record<string, unknown> = {}) => ({
   operationId: 'o1', kind: 'WORKER', title: 'Profile the image pipeline', state: 'RUNNING', word: 'working', boundaryName: 'Shop',

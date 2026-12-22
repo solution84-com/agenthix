@@ -20,7 +20,7 @@ export interface BackgroundReadOptions {
   staleAfterMs?: number
   /** A poll's interval: the data may be two of them old before it says so, when that is longer. */
   pollMs?: number
-  /** Why the read failed, for the nudge in place; the default is "HQ did not answer." A read that goes elsewhere says its own. */
+  /** Why the read failed, for the nudge in place; left out, `failureWords` says it from the error. A read that goes elsewhere says its own. */
   because?: string | ((error: unknown) => string)
 }
 
@@ -36,12 +36,6 @@ export interface BackgroundRead {
   failedWithoutData: boolean
 }
 
-/** The words of a final answer: the server's own, or a plain line. */
-function finalWords(error: unknown): string {
-  const message = (error as { message?: unknown } | null)?.message
-  return typeof message === 'string' && message ? message : 'It is not there for you.'
-}
-
 const pad = (n: number) => String(n).padStart(2, '0')
 const clock = (ms: number) => { const d = new Date(ms); return `${pad(d.getHours())}:${pad(d.getMinutes())}` }
 
@@ -51,7 +45,7 @@ const clock = (ms: number) => { const d = new Date(ms); return `${pad(d.getHours
  * with nothing on screen, `failedWithoutData` is true and `nudge` goes in place of the content (a final answer in its
  * own words, without Try again). With data held, keep the content on screen: nothing is said until that data is
  * `staleAfterMs` old, then `nudge` is "Not up to date · read HH:MM · Try again" for the meta line, and `stale` is true.
- * A good read clears all three.
+ * A good read clears all three. The time is marked `data-read-at`, for a place with no room for it to leave it out.
  */
 export function useBackgroundRead(query: BackgroundQuery, { what, staleAfterMs = 60_000, pollMs = 0, because }: BackgroundReadOptions): BackgroundRead {
   const held = useContext(ReadNudgesHeld)
@@ -70,13 +64,15 @@ export function useBackgroundRead(query: BackgroundQuery, { what, staleAfterMs =
   const retry = () => { void query.refetch() }
   if (!failed) return { nudge: null, stale: false, failedWithoutData: false }
   if (!hasData) {
-    const nudge = isFinal(query.error) ? <ReadFailure what={what} final={finalWords(query.error)} /> : <ReadFailure what={what} retry={retry} because={typeof because === 'function' ? because(query.error) : because} />
+    const nudge = because === undefined || isFinal(query.error)
+      ? <ReadFailure what={what} retry={retry} error={query.error} />
+      : <ReadFailure what={what} retry={retry} because={typeof because === 'function' ? because(query.error) : because} />
     return { nudge, stale: false, failedWithoutData: true }
   }
   const stale = Math.max(now, Date.now()) >= staleAt
   if (!stale || held) return { nudge: null, stale, failedWithoutData: false }
   return {
-    nudge: <Nudge place="meta" action={{ label: 'Try again', onClick: retry }}>Not up to date · read {clock(query.dataUpdatedAt)} ·</Nudge>,
+    nudge: <Nudge place="meta" action={{ label: 'Try again', onClick: retry }}>Not up to date <span data-read-at>· read {clock(query.dataUpdatedAt)} </span>·</Nudge>,
     stale,
     failedWithoutData: false,
   }

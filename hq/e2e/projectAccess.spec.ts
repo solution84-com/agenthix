@@ -156,7 +156,7 @@ test('Sam shows its tasks to the organisation, being told how many that is, and 
   await narrower.getByRole('button', { name: 'Only its people' }).click()
   await expect(page.getByRole('radio', { name: /^Only its people/ })).toBeChecked()
   await jo.reload()
-  await expect(jo.getByText('Project not found')).toBeVisible(LIVE)
+  await expect(jo.getByRole('heading', { name: `There is no project ${project.key} here` })).toBeVisible(LIVE)
   await hers.close()
 })
 

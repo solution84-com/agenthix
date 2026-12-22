@@ -15,6 +15,8 @@ import { pressFailureWords } from '../../shared/failureWords'
 import { useTemplateSpace } from './TemplateSpaceField'
 import { isSpaceRefusal } from './templateSpaces'
 import { useIsAdmin } from '../../shared/hooks/useIsAdmin'
+import { RecordNotFoundPage } from '../../notFound/RecordNotFoundPage'
+import { saysNotFound } from '../../notFound/notFoundWords'
 
 /** Applying adds agents and skills for the whole organisation, so hq refuses anyone but an organisation admin. */
 export const ONLY_ADMIN_APPLIES_TEMPLATES =
@@ -144,6 +146,7 @@ export function WorkforceReviewPage() {
 
   // ── Render ─────────────────────────────────────────────────────────────────
 
+  if (!template && (saysNotFound(templateQuery.error) || saysNotFound(taskQuery.error))) return <RecordNotFoundPage kind="template" />
   // A read that failed through its retries is said in place of the page, not left as a spinner.
   const failedRead = readTemplate.failedWithoutData ? readTemplate : readTask.failedWithoutData ? readTask : null
   if (failedRead) {
@@ -152,20 +155,17 @@ export function WorkforceReviewPage() {
     )
   }
 
-  if (templateLoading || !selections) {
+  // No such template or proposal, or an address that names neither: said before the wait for the choices, which never come.
+  const noTemplate = resolvedTemplateId ? template === null
+    : !taskId || (reviewTask !== undefined && !applicationDataOf(reviewTask?.applicationData).templateId)
+  if (noTemplate) return <RecordNotFoundPage kind="template" />
+
+  if (templateLoading || !selections || !template) {
     return (
       <AppLayout breadcrumbs={[{ label: 'Library', href: '/library' }, { label: 'Review Template' }]}>
         <div className="flex items-center justify-center h-64">
           <Loader2 className="w-6 h-6 animate-spin text-text-muted" />
         </div>
-      </AppLayout>
-    )
-  }
-
-  if (!template) {
-    return (
-      <AppLayout breadcrumbs={[{ label: 'Library', href: '/library' }, { label: 'Review Template' }]}>
-        <div className="text-text-secondary text-body">Template not found.</div>
       </AppLayout>
     )
   }

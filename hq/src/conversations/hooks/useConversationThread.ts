@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   useQuery, getConversation, getConversationMessages, sendConversationMessage, stopConversationTurn,
   sendWaitingConversationMessageNow, cancelWaitingConversationMessage, switchConversationAccess,
@@ -26,7 +26,8 @@ import {
 } from './threadState'
 import { applyLines, type LiveLines } from './activityState'
 import { retryRead } from '@agenthix/ui/attention'
-import { threadLine, useThreadNudges } from './useThreadNudges'
+import { threadLine, useThreadNudges, type LineCause } from './useThreadNudges'
+import { useSettledLines } from './useSettledLines'
 import { holdConversationRoom, joinConversationRoom, releaseConversationRoom } from './conversationRoom'
 
 /** The socket as these events use it: the app's typed socket does not list the conversation room's events. */
@@ -57,6 +58,7 @@ export function useConversationThread(conversationId: string) {
   const [loadError, setLoadError] = useState<unknown>(null)
   // Earlier messages could not be read through the retries: said at the top of the thread, until Try again.
   const [olderFailed, setOlderFailed] = useState(false)
+  const [olderError, setOlderError] = useState<unknown>(null)
   const [pressFailure, setPressFailure] = useState<string | null>(null)
   const [pressHeld, setPressHeld] = useState(false)
   // Why the message in the box was not sent: said in the box's own slot, the words kept in it.
@@ -245,7 +247,7 @@ export function useConversationThread(conversationId: string) {
         setPressFailure(actionErrorText(err))
         // The scroll and the fill do not read again until a press works: the dialog has said it.
         setPressHeld(true)
-      } else setOlderFailed(true)
+      } else { setOlderError(err); setOlderFailed(true) }
     } finally {
       setLoadingOlder(false)
     }
@@ -254,13 +256,14 @@ export function useConversationThread(conversationId: string) {
   const { push, clear } = nudges
   /**
    * Runs an action of the person's on the conversation; its refusal is a line after the thread's last message, in the
-   * server's words, with Try again, and goes once the same action works. What it changed is read again quietly.
+   * server's words, with Try again, and goes once the same action works or what it is `about` is over. What it changed
+   * is read again quietly. `again` is what Try again does when the press does more than `run`.
    */
-  const act = useCallback(async (key: string, title: string, run: () => Promise<unknown>): Promise<boolean> => {
+  const act = useCallback(async (key: string, title: string, run: () => Promise<unknown>, about?: LineCause, again?: () => unknown): Promise<boolean> => {
     try {
       await run()
     } catch (err) {
-      push({ key, text: threadLine(title, actionErrorText(err)), retry: () => void act(key, title, run) })
+      push({ key, text: threadLine(title, actionErrorText(err)), retry: () => void (again ? again() : act(key, title, run, about)), about })
       return false
     }
     clear(key)
@@ -361,7 +364,7 @@ export function useConversationThread(conversationId: string) {
     answerAttempt.current = clientIdFor(answerAttempt.current, `${operationId}:${answer}:${note ?? ''}`)
     const { id } = answerAttempt.current
     setAnswering(true)
-    const ok = await act(`answer:${operationId}`, 'The request was not answered', () => answerConversationApproval({ conversationId, operationId, answer, note, clientMessageId: id }))
+    const ok = await act(`answer:${operationId}`, 'The request was not answered', () => answerConversationApproval({ conversationId, operationId, answer, note, clientMessageId: id }), { requestId: operationId }, () => answerApproval(operationId, answer, note))
     setAnswering(false)
     if (ok) answerAttempt.current = null
     refetchActivity()
@@ -370,11 +373,14 @@ export function useConversationThread(conversationId: string) {
 
   const stopOperation = useCallback(async (operationId: string): Promise<boolean> => {
     setAnswering(true)
-    const ok = await act(`stop:${operationId}`, 'The work was not stopped', () => cancelConversationOperation({ conversationId, operationId }))
+    const ok = await act(`stop:${operationId}`, 'The work was not stopped', () => cancelConversationOperation({ conversationId, operationId }), { workId: operationId }, () => stopOperation(operationId))
     setAnswering(false)
     refetchActivity()
     return ok
   }, [act, conversationId, refetchActivity])
+
+  const waiting = useMemo(() => waitingOf(all), [all])
+  useSettledLines(nudges, { turnId: activeTurnId, waiting, operations: activity?.operations })
 
   return {
     view,
@@ -390,11 +396,12 @@ export function useConversationThread(conversationId: string) {
     loadError,
     retryLoad: loadFirst,
     olderFailed,
+    olderError,
     olderPressFailure: pressFailure,
     clearOlderPressFailure: () => setPressFailure(null),
     olderHeld: pressHeld,
     messages: threadMessages(all),
-    waiting: waitingOf(all),
+    waiting,
     hasMore,
     loadingOlder,
     loadOlder,
@@ -416,10 +423,10 @@ export function useConversationThread(conversationId: string) {
     sending,
     send,
     /** Sends a message of the person's again, from the thread (Try again on a failed reply): its failure is a line. */
-    sendAgain: (text: string) => act('send-again', 'The message was not sent again', () => post(text)),
-    stop: () => act('stop', 'The reply was not stopped', () => stopConversationTurn({ conversationId })),
-    sendNow: (messageId: string) => act(`now:${messageId}`, 'The message was not sent now', () => sendWaitingConversationMessageNow({ conversationId, messageId })),
-    cancelWaiting: (messageId: string) => act(`cancel:${messageId}`, 'The message was not taken back', () => cancelWaitingConversationMessage({ conversationId, messageId })),
+    sendAgain: (text: string) => act('send-again', 'The message was not sent again', () => post(text), { turnId: activeTurnId }),
+    stop: () => act('stop', 'The reply was not stopped', () => stopConversationTurn({ conversationId }), { turnId: activeTurnId }),
+    sendNow: (messageId: string) => act(`now:${messageId}`, 'The message was not sent now', () => sendWaitingConversationMessageNow({ conversationId, messageId }), { waitingId: messageId }),
+    cancelWaiting: (messageId: string) => act(`cancel:${messageId}`, 'The message was not taken back', () => cancelWaitingConversationMessage({ conversationId, messageId }), { waitingId: messageId }),
     switchAccess: () => act('access', 'The access was not switched', () => switchConversationAccess({ conversationId })),
   }
 }

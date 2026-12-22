@@ -57,6 +57,8 @@ test.describe('mobile 375px — the phone shell @SC-221 @SC-223', () => {
   })
 
   test('the system back gesture goes back one layer, then closes the drawer; closed, by any way, back leaves the page (L17b) @SC-2374', async ({ page }) => {
+    // Eight page loads, each a few seconds on a loaded machine.
+    test.slow()
     const nav = page.getByRole('navigation', { name: 'Main' })
     const backdrop = page.getByTestId('nav-drawer-backdrop')
     const opened = async () => {
@@ -108,6 +110,43 @@ test.describe('mobile 375px — the phone shell @SC-221 @SC-223', () => {
     await expect(backdrop).toHaveCount(0)
     await page.goBack()
     await expect(page).toHaveURL(at('/tasks'))
+  })
+
+  test('the keyboard stays in the open drawer, returns to the row that opened a layer, and to ☰ when it closes @SC-2374', async ({ page }) => {
+    const nav = page.getByRole('navigation', { name: 'Main' })
+    const inDrawer = () => nav.evaluate((el) => el.contains(document.activeElement))
+    const menu = page.getByRole('button', { name: 'Open menu' })
+    await menu.focus()
+    await page.keyboard.press('Enter')
+    await expect(page.getByTestId('nav-drawer-backdrop')).toHaveCount(1)
+    await expect.poll(inDrawer).toBe(true)
+    // Round every control of the drawer and past its end. Past the last one a browser may stop on its own toolbar (the
+    // page's body has focus then), but never on a control of the page behind.
+    const outside: string[] = []
+    for (let i = 0; i < 40; i++) {
+      await page.keyboard.press(i < 30 ? 'Tab' : 'Shift+Tab')
+      const at = await nav.evaluate((el) => {
+        const a = document.activeElement
+        return !a || a === document.body || el.contains(a) ? null : a.outerHTML.slice(0, 120)
+      })
+      if (at) outside.push(at)
+    }
+    expect(outside).toEqual([])
+    for (const back of ['Escape', 'Back to the menu'] as const) {
+      const row = nav.getByRole('button', { name: 'Boards' })
+      await row.focus()
+      await page.keyboard.press('Enter')
+      await expect(nav.getByRole('navigation', { name: 'Boards menu' })).toBeVisible()
+      if (back === 'Escape') await page.keyboard.press('Escape')
+      else {
+        await nav.getByRole('button', { name: back }).focus()
+        await page.keyboard.press('Enter')
+      }
+      await expect(row).toBeFocused()
+    }
+    await page.keyboard.press('Escape')
+    await expect(page.getByTestId('nav-drawer-backdrop')).toHaveCount(0)
+    await expect(menu).toBeFocused()
   })
 
   test('Notifications and Runs are rows in the ☰ drawer, not the header, and open full-screen, closed from their own header', async ({ page }) => {

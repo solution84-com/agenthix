@@ -50,10 +50,13 @@ export async function placeOfProject(db: Db, projectId: unknown): Promise<PlaceC
   return contextOf(db, project)
 }
 
+/** Said of a place skill that is not there, and of one in a place the person may not see. */
+export const noSuchPlaceSkill = () => new LifecycleError(`That skill isn't in this place. ${NOTHING}`, 404)
+
 /** A place skill and its place. A row of a person's own storage belongs to their Your space. */
 export async function placeOfSkill(db: Db, placeSkillId: unknown): Promise<{ ctx: PlaceContext; skill: PlaceSkill }> {
   const skill = typeof placeSkillId === 'string' ? await db.placeSkill.findUnique({ where: { id: placeSkillId } }) : null
-  if (!skill) throw new LifecycleError(`That skill isn't in this place. ${NOTHING}`, 404)
+  if (!skill) throw noSuchPlaceSkill()
   const project = skill.placeType === 'project'
     ? await db.project.findUnique({ where: { id: skill.placeId }, select: PROJECT_SELECT })
     : await db.project.findFirst({ where: { personalOwnerId: skill.placeId, personalSpace: true }, select: PROJECT_SELECT })

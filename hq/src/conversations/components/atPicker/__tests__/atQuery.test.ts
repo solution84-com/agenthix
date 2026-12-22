@@ -25,18 +25,18 @@ describe('pickerGroups @SC-1545', () => {
   const file = (reference: string, name: string, folder: string) => ({ reference, name, folder })
 
   it('lists files under one heading, the folder beside each', () => {
-    const { groups, away } = pickerGroups([{ name: 'Shop', state: 'ready', files: [file('files/a/q3.pdf', 'q3.pdf', 'files/a')] }])
+    const { groups, unlisted } = pickerGroups([{ name: 'Shop', state: 'ready', files: [file('files/a/q3.pdf', 'q3.pdf', 'files/a')] }])
     expect(groups).toEqual([{ id: 'files', heading: 'Files', items: [{ id: 'files:files/a/q3.pdf', reference: 'files/a/q3.pdf', label: 'q3.pdf', detail: 'files/a' }] }])
-    expect(away).toEqual([])
+    expect(unlisted).toEqual([])
   })
 
   it('names the place beside a file when there are several, and the places that did not answer', () => {
-    const { groups, away } = pickerGroups([
+    const { groups, unlisted } = pickerGroups([
       { name: 'Shop', state: 'ready', files: [file('files/q3.pdf', 'q3.pdf', 'files')] },
       { name: 'Finance', state: 'not-answering', files: [] },
     ])
     expect(groups[0]!.items[0]!.detail).toBe('Shop · files')
-    expect(away).toEqual(['Finance'])
+    expect(unlisted).toEqual([{ name: 'Finance', words: "Finance isn't answering, so its files aren't listed.", again: true }])
   })
 
   it('has no group when nothing was found', () => {

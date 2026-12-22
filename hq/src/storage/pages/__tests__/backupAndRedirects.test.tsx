@@ -14,6 +14,7 @@ vi.mock('react-router', () => ({
   Navigate: ({ to }: { to: string }) => <div data-testid="navigate">{to}</div>,
   useParams: () => params.value,
 }))
+vi.mock('../../../shared/layouts/AppLayout', () => ({ AppLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div> }))
 vi.mock('../RepoPanel', () => ({ RepoPanel: () => <div>repo panel</div> }))
 const params = vi.hoisted(() => ({ value: {} as Record<string, string> }))
 

@@ -102,6 +102,16 @@ export function MessageBox({ agentId, conversationId, placeholder, running, send
     if (caret && box) setPickerLeft(Math.max(0, Math.min(caret.left - box.left, box.width - 320)))
   }, [open, picker.fragment, skills.fragment])
   const hasText = skills.wordsOf(text).length > 0
+  // "Not sent" goes once the box is emptied, and stays gone whatever is typed next. A suggestion that was not sent never
+  // was in the box: it is said without Send again, until the person types.
+  const nothingToSend = !hasText && !hasShared
+  const failedEmpty = useRef<boolean | null>(null)
+  const [notSentOver, setNotSentOver] = useState(false)
+  useEffect(() => {
+    if (!notSent) { failedEmpty.current = null; setNotSentOver(false) }
+    else if (failedEmpty.current === null) failedEmpty.current = nothingToSend
+    else if (failedEmpty.current !== nothingToSend) setNotSentOver(true)
+  }, [notSent, nothingToSend])
 
   // Voice owns the microphone while it is on.
   useEffect(() => { if (voice.inVoice && dictation.listening) void dictation.finish() }, [voice.inVoice])
@@ -218,8 +228,8 @@ export function MessageBox({ agentId, conversationId, placeholder, running, send
   )
 
   // One slot above the box: a message not sent comes first, then dictation stopped part-way (cleared on the next).
-  const slot = notSent
-    ? <Nudge place="meta" action={{ label: 'Send again', onClick: () => void submit() }}>Not sent: {notSent}</Nudge>
+  const slot = notSent && !notSentOver
+    ? <Nudge place="meta" action={nothingToSend ? undefined : { label: 'Send again', onClick: () => void submit() }}>Not sent: {notSent}</Nudge>
     : dictation.stopped && <Nudge place="meta">Dictation stopped: {dictation.stopped}</Nudge>
   return (
     <div className="shrink-0 px-4 pb-4 pt-2">

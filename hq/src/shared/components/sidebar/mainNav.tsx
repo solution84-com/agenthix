@@ -126,7 +126,7 @@ export function MainNavLink({ link, rail, onNavigate, onOpenLayer }: {
   const layer = !rail && onOpenLayer ? phoneLayerOf(link.to) : null
   if (layer) {
     return (
-      <button type="button" onClick={() => onOpenLayer?.(layer)} aria-current={active ? 'page' : undefined} className={`${DRAWER_ROW} ${drawerRowState(active)}`}>
+      <button type="button" data-opens-layer={layer} onClick={() => onOpenLayer?.(layer)} aria-current={active ? 'page' : undefined} className={`${DRAWER_ROW} ${drawerRowState(active)}`}>
         <Icon size={18} className="shrink-0" />
         <span className="min-w-0 flex-1 truncate">{link.label}</span>
         <ChevronRight size={16} aria-hidden data-testid="drawer-chevron" className="shrink-0 text-text-muted" />

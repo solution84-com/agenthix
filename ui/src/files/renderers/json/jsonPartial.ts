@@ -3,8 +3,11 @@
  * with the brackets that were open there. "Records" are the entries of the shallowest array or object with at least
  * three of them, so `[{…},{…}…]` and `{"rows":[{…}…]}` both give their rows. Strings are skipped, so a comma in one
  * is no boundary. Null when there is no boundary to cut at.
+ *
+ * `text` is that cut, closed so it parses; `shown` is the same cut as the file wrote it, ending at the last whole record
+ * and counting exactly the `records` returned.
  */
-export function wholeRecords(text: string): { text: string; records: number } | null {
+export function wholeRecords(text: string): { text: string; shown: string; records: number } | null {
   const stack: string[] = []
   const counts: number[] = []
   const lasts: ({ index: number; closers: string } | undefined)[] = []
@@ -30,5 +33,6 @@ export function wholeRecords(text: string): { text: string; records: number } | 
   if (depth < 1) depth = counts.length - 1
   const last = lasts[depth]
   if (!last) return null
-  return { text: text.slice(0, last.index) + last.closers, records: counts[depth]! }
+  const shown = text.slice(0, last.index).trimEnd()
+  return { text: shown + last.closers, shown, records: counts[depth]! }
 }

@@ -1,7 +1,8 @@
-import { type ReactNode, useEffect, useRef } from 'react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router'
 import { AppSidebar } from '../components/AppSidebar'
 import { useNavDrawer } from '../context/NavDrawerContext'
+import { useIsMobile } from '../hooks/useIsMobile'
 import { useDockWidth } from '../../dock/useDockWidth'
 import { ScreenBar, documentTitle, type Breadcrumb } from './ScreenBar'
 import { MobileHeader } from './MobileHeader'
@@ -51,6 +52,7 @@ export function ShellFrame({ children, framed, breadcrumbs, screenBarRight, mobi
   const wide = useDockWidth() === 'wide'
   const screenColumn = useRef<HTMLDivElement>(null)
   const { open, closeDrawer } = useNavDrawer()
+  const phone = useIsMobile()
   const { pathname } = useLocation()
   // Managing the organisation is inside the shell (polish round 2, R2.1): both rails, its menu in the panel slot, the
   // dock and the glances as anywhere. Only its page is behind a role check (`AdminGate`); the frame is drawn for it
@@ -61,6 +63,12 @@ export function ShellFrame({ children, framed, breadcrumbs, screenBarRight, mobi
   useEffect(() => {
     closeDrawer()
   }, [pathname, closeDrawer])
+
+  // Behind the phone's open drawer nothing takes focus or a press. Only once the drawer has taken the focus: what opened
+  // it, in the page, must still be able to hold it for the drawer to know where to give it back.
+  const [drawerShown, setDrawerShown] = useState(false)
+  useEffect(() => { setDrawerShown(open) }, [open])
+  const behind = drawn && phone && open && drawerShown
 
   const tabTitle = documentTitle(breadcrumbs)
   useEffect(() => {
@@ -92,6 +100,7 @@ export function ShellFrame({ children, framed, breadcrumbs, screenBarRight, mobi
         <div
           ref={screenColumn}
           data-testid="shell-screen"
+          inert={behind}
           className={drawn ? `relative flex-col flex-1 min-w-0 min-h-0 overflow-hidden bg-surface-1 ${screenHidden ? 'hidden' : 'flex'}` : 'contents'}
         >
           {drawn && (mobileHeader ?? <MobileHeader title={mobileTitle} />)}
@@ -112,7 +121,7 @@ export function ShellFrame({ children, framed, breadcrumbs, screenBarRight, mobi
         </div>
         {/* Floating from the right rail, over the dock or the screen, so outside the screen. */}
         {drawn && <ShellPanelHost fromRightRail />}
-        {dock}
+        <div className="contents" inert={behind}>{dock}</div>
       </div>
     </PhoneActionsProvider>
   )

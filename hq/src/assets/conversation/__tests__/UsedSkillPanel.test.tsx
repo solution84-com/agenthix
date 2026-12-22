@@ -72,10 +72,9 @@ describe('a used skill beside the thread @SC-1658', () => {
   })
 
   it("says in place of the panel's content that the skill could not be read", () => {
-    h.query = { data: undefined, error: new Error("That skill isn't there, or isn't yours to see."), isLoading: false }
+    h.query = { data: undefined, error: Object.assign(new Error("That skill isn't there, or isn't yours to see."), { statusCode: 404 }), isLoading: false }
     render(<UsedSkillPanel conversationId="c1" skill={{ operationId: 'op1', name: 'org-review' }} onClose={() => {}} />)
-    expect(screen.getByText('The skill could not be read')).toBeTruthy()
-    expect(screen.getByText('HQ did not answer.')).toBeTruthy()
+    expect(screen.getByRole('status').textContent).toBe("That skill isn't there, or isn't yours to see.")
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 })

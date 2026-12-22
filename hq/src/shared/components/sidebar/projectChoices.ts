@@ -43,19 +43,20 @@ const closedLast = (a: ProjectChoice, b: ProjectChoice) => Number(!!a.closedAt) 
  * What a project switcher lists (Find a project, and the Projects panel before any project), as the space switcher
  * does. Pinned: the projects pinned, in their pins' order. Recent: of the projects HQ lists as opened (`getPanelList`; null until read), most
  * recent first, the first three not pinned. When both are empty, Your projects: the ones the person is in, A–Z, a closed
- * one last, so a new person can reach theirs. Each holds only what the server lists to the person (R3), so a pin or a
+ * one last, so a new person can reach theirs; and, less those pinned, when Recent could not be read (`recentFailed`). Each holds only what the server lists to the person (R3), so a pin or a
  * project opened that they can no longer see stays unshown. Your space's own project is never pinned or recent.
  */
 export function projectGroups<P extends ProjectChoice>(
   projects: P[],
   pins: PinRef[],
   recentIds: readonly string[] | null,
+  recentFailed = false,
 ): { pinned: P[]; recent: P[]; yours: P[] } {
   const listed = new Map(projects.filter((p) => !p.personalSpace).map((p) => [p.id, p]))
   const pinned = pinnedProjectIds(pins).flatMap((id) => listed.get(id) ?? [])
   const held = new Set(pinned.map((p) => p.id))
   const recent = (recentIds ?? []).flatMap((id) => (held.has(id) ? [] : listed.get(id) ?? [])).slice(0, RECENT_PROJECTS_SHOWN)
-  const yours = recentIds === null || pinned.length || recent.length ? [] : projects.filter((p) => p.isMember).sort(byName).sort(closedLast)
+  const yours = !recentFailed && (recentIds === null || pinned.length || recent.length) ? [] : projects.filter((p) => p.isMember && !held.has(p.id)).sort(byName).sort(closedLast)
   return { pinned, recent, yours }
 }
 

@@ -126,7 +126,7 @@ describe('the voice dialog @SC-1204', () => {
     state.data = undefined; state.error = new Error("Voice is down: text to speech isn't working. An organisation admin has been told.")
     render(<VoiceDialog providerId="p-iw" current={null} onClose={() => {}} onChoose={() => {}} />)
     expect(screen.getByText('The voices could not be read')).toBeTruthy()
-    expect(screen.getByText('HQ did not answer.')).toBeTruthy()
+    expect(screen.getByText("Voice is down: text to speech isn't working. An organisation admin has been told.")).toBeTruthy()
   })
 })
 

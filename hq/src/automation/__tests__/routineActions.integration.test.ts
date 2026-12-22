@@ -113,7 +113,9 @@ describe('reading routines @SC-1825', () => {
     const { project, routineId, viewer, outsider } = await world()
     for (const who of [viewer, outsider]) {
       await refusedWith(getProjectRoutines({ projectId: project.id }, ctx(who)), 403)
-      await expect(readRoutine(routineId, who.id)).rejects.toMatchObject({ statusCode: 403 })
+      // By its address, it answers as a routine that is not there.
+      await expect(readRoutine(routineId, who.id)).rejects.toMatchObject({ statusCode: 404, message: 'Routine not found' })
+      await expect(readRoutine('no-such-routine', who.id)).rejects.toMatchObject({ statusCode: 404, message: 'Routine not found' })
     }
   })
 })

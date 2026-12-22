@@ -3,6 +3,8 @@ import { ManifestRequestCard } from './ManifestRequestCard'
 import type { RequestCardFailureAs, RequestCardState } from './RequestCard'
 import type { ApprovalCardData } from './types'
 import { FOCUS_RING } from '../primitives/controlStyles'
+import { failureWords } from '../attention/failureWords'
+import { useFailureServer } from '../attention/failureServer'
 
 export interface ApprovalCardActions {
   approveManifest: (input: { runId: string; sessionId: string }) => Promise<unknown>
@@ -39,6 +41,7 @@ export function ApprovalCard({ card, agentName, runId, sessionId, actions, waiti
   onAnswered?: () => void
   onOpenRun?: (runId: string) => void
 }) {
+  const server = useFailureServer() ?? 'HQ'
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [local, setLocal] = useState<'approved' | 'denied' | null>(null)
@@ -51,7 +54,7 @@ export function ApprovalCard({ card, agentName, runId, sessionId, actions, waiti
       setLocal(answered)
       onAnswered?.()
     } catch (e) {
-      setError((e as Error)?.message ?? failure)
+      setError(failureWords(e, server, failure))
     } finally {
       setBusy(false)
     }
@@ -67,8 +70,8 @@ export function ApprovalCard({ card, agentName, runId, sessionId, actions, waiti
       waitingFor={waitingFor ?? 'Waiting for someone who works here to answer'}
       answer={actions && runId ? {
         busy,
-        onApprove: () => void run(() => actions.approveManifest({ runId, sessionId }), 'approved', 'Failed to approve'),
-        onDeny: note => void run(() => actions.rejectManifest({ runId, sessionId, reason: note ?? 'Denied by the person' }), 'denied', 'Failed to deny'),
+        onApprove: () => void run(() => actions.approveManifest({ runId, sessionId }), 'approved', 'The approval was not saved.'),
+        onDeny: note => void run(() => actions.rejectManifest({ runId, sessionId, reason: note ?? 'Denied by the person' }), 'denied', 'The denial was not saved.'),
       } : undefined}
       footer={state.kind !== 'waiting' && runId && onOpenRun ? (
         <button type="button" onClick={() => onOpenRun(runId)} className={`text-small text-link hover:underline ${FOCUS_RING}`}>View on the run ›</button>

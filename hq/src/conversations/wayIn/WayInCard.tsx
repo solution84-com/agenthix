@@ -32,7 +32,7 @@ export function WayInCard({ conversationId, messageId, text, wayIn }: { conversa
       try {
         await answerWayIn({ conversationId, messageId, answer: b.kind, ...(b.kind === 'bring_in' ? { bringInAgentId: b.agentId } : {}) })
       } catch (err) {
-        const why = actionErrorText(err, "HQ didn't answer.")
+        const why = actionErrorText(err)
         const title = failedTitle(b, wayIn)
         if (nudges) nudges.push({ key, text: threadLine(title, why), retry: () => void run() })
         else attention.show({ title, text: why, retry: () => void run() })

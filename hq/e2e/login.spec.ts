@@ -15,6 +15,21 @@ import { MEMBER } from './fixtures/auth'
 const REMEMBER_KEY = 'agenthix_remembered_credentials'
 
 test.describe('login + sign in @SC-002', () => {
+  test('the sign-in page asks HQ nothing it is refused, and logs no error', async ({ page }) => {
+    const refused: string[] = []
+    const errors: string[] = []
+    page.on('response', (r) => { if (r.status() === 401) refused.push(r.url()) })
+    // One address answers 404 by design while Agenthix Cloud is switched off (SC-2125); the browser logs that itself.
+    page.on('console', (m) => {
+      if (m.type() === 'error' && !m.location().url.endsWith('/api/auth/cloud/status')) errors.push(`${m.text()} ${m.location().url}`)
+    })
+    await page.goto('/login')
+    await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible()
+    await page.waitForLoadState('networkidle')
+    expect(refused).toEqual([])
+    expect(errors).toEqual([])
+  })
+
   test('login page renders a username + password form and submits credentials', async ({ page }) => {
     await page.goto('/login')
     // Wasp LoginForm: a text/username input and a password input.

@@ -7,10 +7,17 @@ Agenthix, not for its developers. The rule for when an entry is written is in
 
 ## [Unreleased]
 
+### Added
+
+- **Recent errors lists the runs HQ refuses** before they reach a site, such as one for a closed project or a person without access, with what to do.
+- **An address with nothing at it says so, with a way on**, instead of an error box. Something that doesn't exist and something you may not see read the same.
+
 ### Changed
 
 - **The Roadmap's timeline opens sooner under No milestone** in projects with thousands of tasks.
 - **Pictures and covers no longer load again on every page.** Your browser keeps each for a few minutes.
+- **When something you confirmed fails, the question closes and one message says why**, for providers, secrets, Library assets and skills.
+- **A large JSON file's folded records show their first values**, and its text view ends at a whole record.
 
 ### Fixed
 
@@ -24,11 +31,25 @@ Agenthix, not for its developers. The rule for when an entry is written is in
 - **A malformed New project request gets a clear refusal** instead of a server error.
 - **A task held because its person lost access needs only the project's admins.** It no longer counts as needing the
   person who lost access, nor in the counts across projects; its admins see it in that project's Workroom, boards and card.
-- **On a phone, going back straight after choosing the page you are already on in the menu** takes you to the page before. A quick back used to stay on the same page.
+- **On a phone, going back straight after closing the menu**, or after choosing the page you are already on in it, takes you to the page before. A quick back used to stay on the same page.
 - **The GitHub page says “Waiting for GitHub…”** while it checks for the installation you just made.
 - **Importing an agent from a file that isn't a readable ZIP archive says so**, instead of a server error. An archive in the ZIP64 format is refused; make it again as a plain ZIP.
 - **A request leaves Needs you as soon as it is answered or replaced**, for everyone it went to. Some stayed until the list was next opened, and Home could count one the list no longer showed.
 - **A tool request from a message in a task's session is listed under Needs you** until it is answered. It used to disappear at once unless the task itself was waiting too.
+- **A failure says who failed.** “HQ did not answer” is said only when it didn't; a refusal, something that is gone and HQ's own error each say so.
+- **Losing the connection to HQ while you save keeps the page and what you typed**, and says so where you pressed. Signing out works with HQ away too.
+- **A failure in a conversation is in plain words and goes once it is over**, so no **Try again** is left that does nothing.
+- **Your space, New task in… and Recent say when they can't be read**, with **Try again**, instead of “Loading…” for ever.
+- **A task's Files tab says when it is loading**, and the way back up from a folder stays when the folder can't be listed.
+- **An agent's page says when its site is the one that is away**, instead of blaming HQ.
+- **Lists that could not be read no longer look empty or show 0**, and what is shown says when it is out of date. Remove team no longer leaves out the choice of the next default agent.
+- **The @ picker says when a place's site isn't answering**, instead of “No files match”.
+- **The keyboard stays in the phone's menu while it is open**, and a screen reader hears why a panel can't be kept open.
+- **“Not up to date” no longer pushes the page down** on Boards, Routines, Workrooms and the conversation list.
+- **The live demo's links can be told apart**, and each says it opens a new tab.
+- **With dark chosen, HQ is dark from the start**, without a light flash while it loads.
+- **The workflow reviewer no longer warns about a token set for one command**, as HQ's own starters do.
+- **The workflow reviewer answers with models that think first.** With some it gave no answer, so the version was marked to look at closely.
 
 ## [0.2.1] - 2026-12-20
 

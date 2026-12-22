@@ -32,12 +32,22 @@ export type PickerGroup = { id: 'files'; heading: string; items: PickerItem[] }
 
 export type PlaceFiles = {
   name: string
-  state: 'ready' | 'not-answering'
+  state: 'ready' | 'not-answering' | 'refused'
+  why?: string
   files: { reference: string; name: string; folder: string }[]
 }
 
-/** The groups the picker lists, and the places that didn't answer. A place's name is beside a file only when there are several. */
-export function pickerGroups(places: PlaceFiles[]): { groups: PickerGroup[]; away: string[] } {
+/** A place whose files aren't listed, in words; `again` where asking again may list them. */
+export type Unlisted = { name: string; words: string; again: boolean }
+
+function unlistedOf({ name, state, why }: PlaceFiles): Unlisted[] {
+  if (state === 'ready') return []
+  if (state === 'not-answering') return [{ name, words: `${name} isn't answering, so its files aren't listed.`, again: true }]
+  return [{ name, words: `${name} could not be searched${why ? `: ${why}` : '.'}`, again: false }]
+}
+
+/** The groups the picker lists, and the places whose files aren't listed. A place's name is beside a file only when there are several. */
+export function pickerGroups(places: PlaceFiles[]): { groups: PickerGroup[]; unlisted: Unlisted[] } {
   const several = places.length > 1
   const items = places.flatMap(place => place.files.map(file => ({
     id: `files:${file.reference}`,
@@ -47,7 +57,7 @@ export function pickerGroups(places: PlaceFiles[]): { groups: PickerGroup[]; awa
   })))
   return {
     groups: items.length > 0 ? [{ id: 'files', heading: 'Files', items }] : [],
-    away: places.filter(p => p.state === 'not-answering').map(p => p.name),
+    unlisted: places.flatMap(unlistedOf),
   }
 }
 

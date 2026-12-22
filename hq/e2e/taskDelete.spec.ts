@@ -32,6 +32,6 @@ test.describe('task delete confirmation @SC-175', () => {
     await expect(page).toHaveURL(new RegExp(`/projects/${TASK_KEY!.split('-')[0]}\\?tool=tasks(&|$)`))
 
     await page.goto(`/tasks/${TASK_KEY}`)
-    await expect(page.getByRole('heading', { name: 'This task doesn’t exist any more' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: `There is no task ${TASK_KEY} here` })).toBeVisible()
   })
 })

@@ -2,15 +2,15 @@
 /** Find a project does not say "No project matches." for projects that could not be read. */
 import React from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router'
 
-const reads = vi.hoisted(() => ({ projects: {} as { data?: unknown; error?: Error | null }, pins: [] as unknown[], recent: [] as string[], pressed: [] as [string, unknown][] }))
+const reads = vi.hoisted(() => ({ projects: {} as { data?: unknown; error?: Error | null }, pins: [] as unknown[], recent: [] as string[], recentError: null as Error | null, pressed: [] as [string, unknown][] }))
 vi.mock('wasp/client/operations', () => ({
   useQuery: (name: string) => name === 'getProjects'
     ? { data: reads.projects.data, error: reads.projects.error ?? null, refetch: vi.fn() }
     : name === 'getPins' ? { data: reads.pins, error: null, refetch: vi.fn() }
-    : name === 'getPanelList' ? { data: { pinned: [], recent: reads.recent.map((id) => ({ id })), nextCursor: null, unanswered: [] }, error: null, refetch: vi.fn() }
+    : name === 'getPanelList' ? { data: reads.recentError ? undefined : { pinned: [], recent: reads.recent.map((id) => ({ id })), nextCursor: null, unanswered: [] }, error: reads.recentError, refetch: vi.fn() }
     : { data: [], error: null, refetch: vi.fn() },
   useAction: (a: string) => async (args: unknown) => { reads.pressed.push([a, args]) },
   getProjects: 'getProjects', getPins: 'getPins', getPanelList: 'getPanelList', getProjectSpaces: 'getProjectSpaces', pinItem: 'pinItem', unpinItem: 'unpinItem',
@@ -29,6 +29,7 @@ beforeEach(() => {
   reads.pins = []
   reads.pressed = []
   reads.recent = []
+  reads.recentError = null
 })
 afterEach(cleanup)
 
@@ -52,6 +53,16 @@ describe('FindProjectList @SC-1929', () => {
     reads.projects = { data: [] }
     show()
     expect(screen.getByText('Projects you pin or open show here.')).toBeTruthy()
+  })
+
+  it('says Recent could not be read, with Try again, over the projects they are in that are not pinned', () => {
+    reads.projects = { data: [p('web', 'Website'), p('agx', 'Agenthix'), p('ops', 'Operations')] }
+    reads.pins = [{ id: 'x', kind: 'PROJECT', itemId: 'web' }]
+    reads.recentError = new TypeError('Failed to fetch')
+    show()
+    expect(within(screen.getByRole('region', { name: 'Recent' })).getByRole('status').textContent).toBe('Recent could not be read. Try again')
+    expect(within(screen.getByRole('region', { name: 'Your projects' })).getAllByRole('link').map((a) => a.textContent?.replace(/^.*(?=Agenthix|Operations)/, ''))).toEqual(['Agenthix', 'Operations'])
+    expect(screen.queryByText('Projects you pin or open show here.')).toBeNull()
   })
 })
 

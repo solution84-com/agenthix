@@ -94,7 +94,7 @@ function Foot({ count, onCancel, onStart, busy }: { count: number; onCancel: () 
 
 function Loading({ error, retry }: { error: unknown; retry: () => void }) {
   return error
-    ? <ReadFailure what="What would run" retry={retry} />
+    ? <ReadFailure what="What would run" error={error} retry={retry} />
     : <p className="text-small text-text-muted">Reading what is ready…</p>
 }
 

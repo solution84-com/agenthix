@@ -1,7 +1,7 @@
 /**
  * *Bring up to date* and *Can't open a workspace* against the real test database (ADR-0094): pressing the button asks
  * the branch's own agent as the person, with what merging needs; a merge that clashes asks no one; and a workspace that
- * cannot be opened says why, naming its project only to a person who may see that project. The site's answers are
+ * cannot be opened answers the same whether it is not there or not the person's to read. The site's answers are
  * replaced: they leave hq.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -37,7 +37,7 @@ vi.mock('../siteCalls', () => ({
 
 import * as runtime from '../../test/fakes/siteRuntimeStore'
 import { prepareCodeWork } from '../codeWorkDispatch'
-import { bringBranchUpToDateAction, getWorkspaceRefusalQuery, mergeBranchAction } from '../operations'
+import { bringBranchUpToDateAction, getWorkspaceBranchesQuery, getWorkspaceRefusalQuery, mergeBranchAction } from '../operations'
 import { __resetStartingForTests } from '../working'
 
 const MAIN = 'a'.repeat(40)
@@ -123,19 +123,18 @@ describe("why a workspace can't be opened", () => {
     expect(await getWorkspaceRefusalQuery({ workspaceId: 'no-such-workspace' }, ctx(member))).toEqual({ reason: 'gone' })
   })
 
-  it('names an open project to a person who is not in it', async () => {
-    const project = await prisma.project.findUniqueOrThrow({ where: { id: projectId } })
-    expect(await getWorkspaceRefusalQuery({ workspaceId }, ctx(outsider))).toEqual({ reason: 'no_access', project: { name: 'Website relaunch', key: project.key } })
-  })
-
-  it('does not name a private project to a person who is not in it', async () => {
+  it('is the same answer to a person who may not read it, in a project they can see or not, as for one that is not there @SC-2387', async () => {
+    const missing = await getWorkspaceRefusalQuery({ workspaceId: 'no-such-workspace' }, ctx(outsider))
+    expect(await getWorkspaceRefusalQuery({ workspaceId }, ctx(outsider))).toEqual(missing)
     await prisma.project.update({ where: { id: projectId }, data: { accessLevel: 'PRIVATE' } })
-    expect(await getWorkspaceRefusalQuery({ workspaceId }, ctx(outsider))).toEqual({ reason: 'no_access', project: null })
+    expect(await getWorkspaceRefusalQuery({ workspaceId }, ctx(outsider))).toEqual(missing)
+    expect(await getWorkspaceRefusalQuery({ workspaceId }, ctx(viewer))).toEqual(missing)
+    const answered = (id: string) => getWorkspaceBranchesQuery({ workspaceId: id }, ctx(outsider)).then(() => null, (e: { statusCode: number; message: string }) => [e.statusCode, e.message])
+    expect(await answered(workspaceId)).toEqual([404, 'Workspace not found'])
+    expect(await answered('no-such-workspace')).toEqual([404, 'Workspace not found'])
   })
 
-  it("says it can be opened to a person who may read it; to its project's Viewer, that they have no access", async () => {
+  it('says it can be opened to a person who may read it', async () => {
     expect(await getWorkspaceRefusalQuery({ workspaceId }, ctx(member))).toEqual({ reason: 'open' })
-    await prisma.project.update({ where: { id: projectId }, data: { accessLevel: 'PRIVATE' } })
-    expect(await getWorkspaceRefusalQuery({ workspaceId }, ctx(viewer))).toMatchObject({ reason: 'no_access', project: { name: 'Website relaunch' } })
   })
 })

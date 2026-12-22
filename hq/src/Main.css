@@ -177,7 +177,15 @@ label {
 }
 
 /* Where there is no WebKit scroll bar (Firefox): the standard thin one, in the same colours. Not set where there is,
-   since a browser that has both ignores the WebKit styles once these are set. */
+   since a browser that has both ignores the WebKit styles once these are set.
+
+   A limit, accepted: Firefox on macOS (and on Linux) draws overlay scroll bars where the system's "Show scroll bars" is
+   Automatically, and shows them only while the view moves. No CSS keeps one shown: `scrollbar-width` and
+   `scrollbar-color` only size and colour it (Firefox's own bug tracker records the colour as ignored on a macOS
+   overlay bar), `scrollbar-gutter` has no effect on an overlay bar, and Firefox's support for `::-webkit-scrollbar`
+   (which switches a container to a permanent bar) is limited to listed sites and answers false to
+   `@supports selector(::-webkit-scrollbar)`. A person who wants it always shown sets it to Always in System Settings.
+   Read from the styles and those pages, not seen in a real Firefox. */
 @supports not selector(::-webkit-scrollbar) {
   .thread-scroll {
     scrollbar-width: thin;

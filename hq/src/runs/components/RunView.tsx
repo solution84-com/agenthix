@@ -19,6 +19,8 @@ import { RunFacts } from './RunFacts'
 import { ToolCalls } from './ToolCalls'
 import { Nudge, useBackgroundRead } from '@agenthix/ui/attention'
 import { SiteSilentRead } from './SiteSilentRead'
+import { NotFound } from '../../notFound/NotFound'
+import { noRecord } from '../../notFound/notFoundWords'
 
 const LIVE_TICK_MS = 15_000
 
@@ -51,12 +53,6 @@ export function stateWords(view: RunPageView): { tone: PillTone; icon: ReactNode
   return { tone: 'healthy', icon: icon(CircleCheck), text: 'Finished' }
 }
 
-function NotAvailable() {
-  return (
-    <Nudge place="content" title="This run isn't available">It may have been removed, or it may not be yours to see.</Nudge>
-  )
-}
-
 /**
  * A run's own view, wherever it opens (the Runs pages, a link to it): its steps, what it runs on, what it cost, and
  * the runs before and after it (RN1, the Runs design). No box to type into a run: the conversation steers.
@@ -84,7 +80,7 @@ export function RunView({ runId, sessionId, runHref }: {
     const siteCopy = unreachableSiteCopy(error, 'this run')
     return siteCopy ? <SiteSilentRead copy={siteCopy} retry={() => void refetch()} /> : read.nudge
   }
-  if (!view) return <NotAvailable />
+  if (!view) return <NotFound words={noRecord('run')} />
   return <>{read.nudge}<OpenRun view={view} refetch={refetch} runHref={runHref} /></>
 }
 

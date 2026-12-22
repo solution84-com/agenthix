@@ -8,7 +8,8 @@ export const BACKGROUND_RETRIES = 3
 /** Answers that asking again cannot change: bad request, not signed in, not allowed, not found, conflict, refused. */
 const FINAL = new Set([400, 401, 403, 404, 409, 422])
 
-function statusOf(error: unknown): number | undefined {
+/** The status a server answered with, or undefined when it gave no answer. */
+export function statusOf(error: unknown): number | undefined {
   if (typeof error !== 'object' || error === null) return undefined
   const e = error as { statusCode?: unknown; status?: unknown; response?: { status?: unknown } }
   for (const s of [e.statusCode, e.status, e.response?.status]) if (typeof s === 'number') return s

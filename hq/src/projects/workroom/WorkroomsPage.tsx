@@ -15,6 +15,7 @@ import type { WorkroomAgent, WorkroomNeed, WorkroomNow, WorkroomProject, Workroo
 import { countCards, quietLine, stopTitle } from './workroomWords'
 import { useBackgroundRead } from '@agenthix/ui/attention'
 import { RoleLine } from '../components/RoleLine'
+import { HeadingLine } from '../../shared/layouts/HeadingLine'
 
 const LINK = `inline-flex items-center rounded text-small text-link hover:underline ${FOCUS_RING}`
 const TITLE = 'Workrooms'
@@ -90,7 +91,7 @@ export function WorkroomsPage() {
     const groups = view.projects.filter(p => !onlyNeeds || p.agents.some(a => a.needs.length > 0))
     body = (
       <>
-        {read.nudge}
+        <HeadingLine>{read.nudge}</HeadingLine>
         <UnansweredSitesNotice copy={unansweredSitesCopy(view.unanswered, "today's runs")} className="mb-3" />
         <Scorecards label="Your runs today" items={cards} className="" />
         <div className="mt-4 border-t border-border-subtle" />

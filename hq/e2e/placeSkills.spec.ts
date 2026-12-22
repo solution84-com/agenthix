@@ -101,7 +101,7 @@ test.describe('Your space: your skills', () => {
     if (await allOn.isDisabled()) test.skip(true, 'Files are not read here: All on has nothing to switch')
     await allOn.click()
     await expect(page.getByTestId('confirm-switch-all')).toBeVisible()
-    await page.getByTestId('confirm-switch-all').getByRole('button', { name: 'Cancel' }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
   })
 })
 

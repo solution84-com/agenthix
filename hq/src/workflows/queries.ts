@@ -7,7 +7,7 @@ import type { GetPlaceWorkflows, GetWorkflow, GetWorkflowVersion } from 'wasp/se
 import { HttpError, prisma } from 'wasp/server'
 import { isWorkflowPlace, requireMayReadPlace, mayAdministerPlace, mayStartRunsInPlace, type WorkflowPlace } from './placeAccess'
 import { proposingConversations, type ProposedIn } from './proposedIn'
-import { listPlaceWorkflows, readVersion, readWorkflow, workflowPlace, type LibraryWorkflow, type WaitingVersion } from './library'
+import { listPlaceWorkflows, readableWorkflowPlace, readVersion, readWorkflow, type LibraryWorkflow, type WaitingVersion } from './library'
 
 type PlaceArgs = { place: WorkflowPlace }
 /** `proposedIn`: the conversation a waiting version was proposed in, where the reader may read it. */
@@ -41,8 +41,7 @@ export type WorkflowDetailView = Omit<WorkflowRead, 'versions'> & {
 export const getWorkflow: GetWorkflow<{ workflowId: string }, WorkflowDetailView> = async (args, context) => {
   if (!context.user) throw new HttpError(401, 'Not authenticated')
   if (typeof args?.workflowId !== 'string') throw new HttpError(400, 'A workflow id is required.')
-  const place = await workflowPlace(args.workflowId)
-  await requireMayReadPlace(place, context.user.id, 'Reading this workflow')
+  const place = await readableWorkflowPlace(args.workflowId, context.user.id)
   const read = await readWorkflow(args.workflowId)
   const where = await proposingConversations(read.versions.map((v) => v.proposedByRunId), context.user.id)
   return {
@@ -58,8 +57,7 @@ export type WorkflowVersionDetail = Awaited<ReturnType<typeof readVersion>> & { 
 export const getWorkflowVersion: GetWorkflowVersion<{ workflowId: string; number: number }, WorkflowVersionDetail> = async (args, context) => {
   if (!context.user) throw new HttpError(401, 'Not authenticated')
   if (typeof args?.workflowId !== 'string' || !Number.isInteger(args?.number)) throw new HttpError(400, 'A workflow id and a version number are required.')
-  const place = await workflowPlace(args.workflowId)
-  await requireMayReadPlace(place, context.user.id, 'Reading this workflow')
+  const place = await readableWorkflowPlace(args.workflowId, context.user.id)
   const [version, row] = await Promise.all([
     readVersion(args.workflowId, args.number),
     prisma.workflowVersion.findUnique({ where: { workflowId_number: { workflowId: args.workflowId, number: args.number } }, select: { proposedByRunId: true } }),

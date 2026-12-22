@@ -21,6 +21,7 @@ import { ROUTINES_SECTION, routineHref, routinesHref } from './routineAddresses'
 import { FIELD } from './routineStyles'
 import { NEW_ROUTINE_CRON, draftOf, draftProblem, ownTimezone } from './scheduleDraft'
 import { PageRoleLine } from '../components/RoleLine'
+import { ProjectPlaceMissing } from '../place/ProjectPlaceMissing'
 
 /** Why Create routine is greyed, said on it: what is still missing, in the order the page asks for it. */
 export function createWhy(v: { title: string; instructions: string; agentId: string | null }, scheduleProblem: string | null, viewer: boolean): string | undefined {
@@ -42,7 +43,7 @@ export function NewRoutinePage() {
   const [params] = useSearchParams()
   const space = params.get('space') === '1'
   const navigate = useNavigate()
-  const { project, place } = useProjectPlace(key)
+  const { project, place, read: projectRead } = useProjectPlace(key)
   const mayWork = useMayWork(project?.id)
   const agents = useProjectAgents(project?.id)
   const { now } = useWorkroomClock()
@@ -85,6 +86,7 @@ export function NewRoutinePage() {
   const locked = !!project && !mayWork
   const submitButton = locked ? undefined : { label: 'Create routine', onClick: () => void submit(), disabled: !!why || busy, why }
 
+  if (!project && projectRead.error) return <ProjectPlaceMissing read={projectRead} />
   return (
     <AppShell
       breadcrumbs={breadcrumbs}

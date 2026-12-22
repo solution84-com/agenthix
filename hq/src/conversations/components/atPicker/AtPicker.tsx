@@ -3,7 +3,7 @@ import { FileText } from 'lucide-react'
 import { findConversationFiles, useQuery } from 'wasp/client/operations'
 import { pickerGroups, itemsOf } from './atQuery'
 import type { AtPickerState } from './useAtPicker'
-import { useBackgroundRead } from '@agenthix/ui/attention'
+import { Nudge, useBackgroundRead } from '@agenthix/ui/attention'
 
 /** How long the typing rests before the site is asked. */
 export const AT_PICKER_DEBOUNCE_MS = 150
@@ -33,7 +33,7 @@ export function AtPicker({ conversationId, picker, left }: { conversationId: str
   const files = useQuery(findConversationFiles, { conversationId, fragment })
   const { data, isLoading, isFetching } = files
   const read = useBackgroundRead(files, { what: 'The files' })
-  const { groups } = useMemo(() => pickerGroups(data?.places ?? []), [data])
+  const { groups, unlisted } = useMemo(() => pickerGroups(data?.places ?? []), [data])
   const items = useMemo(() => itemsOf(groups), [groups])
   const { onItems } = picker
   useEffect(() => { onItems(items) }, [items, onItems])
@@ -78,9 +78,15 @@ export function AtPicker({ conversationId, picker, left }: { conversationId: str
       <div role="status" aria-live="polite" className="text-small text-text-muted">
         {waiting && items.length === 0 && <p className="px-2 py-1.5">Finding files…</p>}
         {read.nudge}
-        {!waiting && !read.failedWithoutData && items.length === 0 && (
+        {/* A place that wasn't searched may hold a match, so nothing is said of matches then. */}
+        {!waiting && !read.failedWithoutData && items.length === 0 && unlisted.length === 0 && (
           <p className="px-2 py-1.5">{picker.fragment ? `No files match “${picker.fragment}”` : 'No files here yet'}</p>
         )}
+        {!waiting && unlisted.map(({ name, words, again }) => (
+          <div key={name} className="px-2 py-1.5">
+            <Nudge place="meta" action={again ? { label: 'Try again', onClick: () => void files.refetch() } : undefined}>{words}</Nudge>
+          </div>
+        ))}
       </div>
     </div>
   )

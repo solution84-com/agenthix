@@ -115,14 +115,13 @@ export function PlaceSkillsTool({ place }: { place: SkillsPlace }) {
       void run(() => switchPlaceSkill({ placeSkillId: s.id, on: false, fingerprint: s.fingerprint! }))
     }
   }
-  const switchMany = async (on: boolean, group?: SkillGroup) => {
+  const switchMany = (on: boolean, group?: SkillGroup) => {
     const skills = (group ? group.skills : view.skills).filter((s) => !s.gone && !s.setAsideReason && s.fingerprint && (on ? s.state === 'off' : s.state === 'on'))
     const seen = Object.fromEntries(skills.map((s) => [s.id, s.fingerprint!]))
-    await run(() => switchAllPlaceSkills({
+    return switchAllPlaceSkills({
       projectId, on, seen,
       ...(group ? { group: group.kind, agentId: group.agentId ?? undefined, workspaceId: group.workspaceId ?? undefined } : {}),
-    }))
-    setDialog(null)
+    })
   }
   const handlers: RowHandlers = {
     onSwitch: switchTo,
@@ -228,13 +227,13 @@ export function PlaceSkillsTool({ place }: { place: SkillsPlace }) {
       {dialog?.kind === 'confirmAll' && (
         <ConfirmSwitchAll
           on={dialog.on} group={dialog.group} names={(dialog.group ? dialog.group.skills : liveSkills).filter((s) => !s.gone && !s.setAsideReason && (dialog.on ? s.state === 'off' : s.state === 'on')).map(skillTitle)}
-          busy={busy} onCancel={() => setDialog(null)} onConfirm={() => void switchMany(dialog.on, dialog.group)}
+          act={() => switchMany(dialog.on, dialog.group)} onClose={() => setDialog(null)}
         />
       )}
       {dialog?.kind === 'remove' && (
         <ConfirmRemove
-          name={skillTitle(dialog.skill)} note={removeNote(dialog.skill)} busy={busy} onCancel={() => setDialog(null)}
-          onConfirm={async () => { await run(() => removePlaceSkill({ placeSkillId: dialog.skill.id, fingerprint: dialog.skill.fingerprint })); setDialog(null) }}
+          name={skillTitle(dialog.skill)} note={removeNote(dialog.skill)} onClose={() => setDialog(null)}
+          act={() => removePlaceSkill({ placeSkillId: dialog.skill.id, fingerprint: dialog.skill.fingerprint })}
         />
       )}
     </div>

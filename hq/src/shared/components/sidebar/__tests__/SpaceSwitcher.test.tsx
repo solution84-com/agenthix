@@ -83,18 +83,30 @@ describe('the switcher (N6, N7, §6) @SC-2301', () => {
     expect(rowsOf('Recent')).toEqual(['Finance'])
   })
 
-  it('while HQ’s record is unread there is no Recent and no Your spaces yet; if it could not be read, the list falls back to Your spaces', () => {
+  it('while HQ’s record is unread there is no Recent and no Your spaces yet; if it could not be read, it says so there, over Your spaces @SC-1929', () => {
     reads.recent = {}
     showMenu()
     openSwitcher()
     expect(switcher().queryByRole('region', { name: 'Recent' })).toBeNull()
     expect(switcher().queryByRole('region', { name: 'Your spaces' })).toBeNull()
     cleanup()
-    reads.recent = { error: new Error('down') }
+    reads.recent = { error: new TypeError('Failed to fetch') }
     showMenu()
     openSwitcher()
-    expect(switcher().queryByRole('region', { name: 'Recent' })).toBeNull()
+    const recent = within(switcher().getByRole('region', { name: 'Recent' }))
+    expect(recent.getByRole('status').textContent).toBe('Recent could not be read. Try again')
+    fireEvent.click(recent.getByRole('button', { name: 'Try again' }))
+    expect(reads.refetchRecent).toHaveBeenCalled()
     expect(rowsOf('Your spaces')).toEqual(['Finance', 'Shop'])
+  })
+
+  it('when Recent could not be read, a person with a pin still reaches their other spaces @SC-1929', () => {
+    reads.pins = { data: [spacePin('fin')] }
+    reads.recent = { error: new TypeError('Failed to fetch') }
+    showMenu()
+    openSwitcher()
+    expect(rowsOf('Pinned')).toEqual(['Your space', 'Finance'])
+    expect(rowsOf('Your spaces')).toEqual(['Shop'])
   })
 
   it('while the pins are unread, Pinned is Your space alone and nothing is said', () => {

@@ -4,10 +4,10 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react'
 import { STAGE_WORDS, type FeaturesAnswer, type FeatureRow } from '../../../shared/features'
 
-const mocks = vi.hoisted(() => ({ answer: undefined as unknown, save: vi.fn() }))
+const mocks = vi.hoisted(() => ({ answer: undefined as unknown, read: {} as Record<string, unknown>, save: vi.fn() }))
 vi.mock('wasp/client/operations', () => ({
   getFeatures: 'getFeatures', setFeature: 'setFeature',
-  useQuery: () => ({ data: mocks.answer }),
+  useQuery: () => ({ data: mocks.answer, error: null, dataUpdatedAt: Date.now(), refetch: vi.fn(), ...mocks.read }),
   useAction: () => mocks.save,
 }))
 vi.mock('../../../org/pages/OrgAdminPage', () => ({
@@ -23,7 +23,7 @@ const row = (over: Partial<FeatureRow>): FeatureRow => ({
 })
 const answer = (development: boolean, flags: FeatureRow[]): FeaturesAnswer => ({ development, isAdmin: true, flags })
 
-beforeEach(() => { mocks.save.mockReset().mockResolvedValue(undefined) })
+beforeEach(() => { mocks.read = {}; mocks.save.mockReset().mockResolvedValue(undefined) })
 afterEach(cleanup)
 
 describe('Organisation › Settings › Features', () => {
@@ -87,6 +87,16 @@ describe('Organisation › Settings › Features', () => {
     render(<FeaturesPage />)
     fireEvent.click(screen.getByRole('switch'))
     expect((await screen.findByRole('alert')).textContent).toContain('Nothing was changed.')
+  })
+})
+
+describe('the features when a later read fails @SC-1930', () => {
+  it('stay, and say how old they are', () => {
+    mocks.answer = answer(false, [row({ stage: 'preview', shownInProduction: true, switchable: true })])
+    mocks.read = { error: new TypeError('Failed to fetch'), dataUpdatedAt: Date.now() - 300_000 }
+    render(<FeaturesPage />)
+    expect(screen.getByRole('status').textContent).toContain('Not up to date')
+    expect(screen.getByRole('switch')).toBeTruthy()
   })
 })
 

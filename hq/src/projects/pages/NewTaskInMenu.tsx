@@ -1,5 +1,6 @@
 import type { ProjectRole } from '@agenthix/core'
 import { useQuery, getProjects, getMyPersonalProject } from 'wasp/client/operations'
+import { ReadFailedLine } from '../../shared/siteRead'
 import { taskRights } from '../../shared/hooks/useTaskRights'
 import { sameSide } from '../newTask/privateTasks'
 import { MENU_ITEM, MenuHeading, PlaceAvatar, PopSheet } from '@agenthix/ui/primitives'
@@ -55,14 +56,15 @@ export function usePlacesFor(forProjectId: string | undefined): NewTaskPlace[] {
 
 /**
  * New task on Your tasks asks where first (Y1): a task belongs to one project, so the menu lists the projects the
- * person plans in and their own space; choosing one opens New task there.
+ * person plans in and their own space; choosing one opens New task there. A read that failed says so, with Try again.
  */
 export function NewTaskInMenu({ onChoose, onClose }: { onChoose: (projectKey: string) => void; onClose: () => void }) {
-  const places = useNewTaskPlaces()
+  const { places, failed } = useNewTaskPlacesRead()
   return (
     <PopSheet label="New task in" onClose={onClose}>
       <MenuHeading label="New task in…" />
-      {places.length === 0 && <p className="px-3 py-2 text-small text-text-muted">Loading…</p>}
+      {failed && <div className="px-3 py-2"><ReadFailedLine error={failed.error} what={failed.what} retry={failed.retry} /></div>}
+      {!failed && places.length === 0 && <p className="px-3 py-2 text-small text-text-muted">Loading…</p>}
       {places.map(p => (
         <button key={p.id} type="button" role="menuitem" className={`${MENU_ITEM} items-center`} onClick={() => onChoose(p.key)}>
           <PlaceAvatar kind="project" id={p.id} name={p.name} size="sm" />

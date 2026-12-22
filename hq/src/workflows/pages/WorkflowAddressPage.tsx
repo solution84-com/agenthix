@@ -2,6 +2,9 @@ import { Navigate, useParams } from 'react-router'
 import { useQuery, getWorkflow, getProject } from 'wasp/client/operations'
 import { workflowsAddress, type WorkflowsScreen } from './useWorkflowsUrl'
 import { useBackgroundRead } from '@agenthix/ui/attention'
+import { AppLayout } from '../../shared/layouts/AppLayout'
+import { RecordNotFoundPage } from '../../notFound/RecordNotFoundPage'
+import { listedUnder, saysNotFound } from '../../notFound/notFoundWords'
 
 /**
  * A workflow's, a version's and a run's own addresses (`/workflows/<id>`, `…/versions/<n>`, `…/runs/<runId>`) open
@@ -20,7 +23,8 @@ export function WorkflowAddressPage() {
     dataUpdatedAt: Date.now(),
     refetch: () => { void refetch(); void refetchProject() },
   }, { what: 'The workflow' })
-  if (read.failedWithoutData) return read.nudge
+  if (!workflow && saysNotFound(error)) return <RecordNotFoundPage kind="workflow" />
+  if (read.failedWithoutData) return <AppLayout breadcrumbs={[listedUnder('workflow')]}>{read.nudge}</AppLayout>
   if (!workflow || !workflowId) return <p className="px-6 py-6 text-body text-text-muted">Loading…</p>
 
   const screen: WorkflowsScreen = runId

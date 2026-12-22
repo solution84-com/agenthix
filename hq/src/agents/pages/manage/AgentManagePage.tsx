@@ -21,9 +21,12 @@ import { ManageProjects } from './ManageProjects'
 import { ManageEditors } from './ManageEditors'
 import { downloadAgentZip } from './downloadAgentZip'
 import { BUTTON_SECONDARY, ConfirmDialog, FOCUS_RING } from '@agenthix/ui/primitives'
-import { isFinal, useBackgroundRead, useToast } from '@agenthix/ui/attention'
+import { useBackgroundRead, useToast } from '@agenthix/ui/attention'
 import { useAttention } from '../../../shared/components/AttentionDialog'
 import { pressFailureWords } from '../../../shared/failureWords'
+import { useSiteRead } from '../../../shared/siteRead'
+import { RecordNotFoundPage } from '../../../notFound/RecordNotFoundPage'
+import { saysNotFound } from '../../../notFound/notFoundWords'
 
 function ManageAgent({ handle }: { handle: string }) {
   const navigate = useNavigate()
@@ -49,7 +52,7 @@ function ManageAgent({ handle }: { handle: string }) {
   const [asking, setAsking] = useState<'stop' | 'delete' | null>(null)
   const [busy, setBusy] = useState(false)
   const readStub = useBackgroundRead(stub, { what: 'The agent' })
-  const readDetail = useBackgroundRead(detail, { what: 'The agent' })
+  const readDetail = useSiteRead(detail, { what: 'The agent' })
   const readUsage = useBackgroundRead(usage, { what: 'The usage' })
 
   const exportAgentZip = (id: string) => exportZip({ agentId: id }).then(downloadAgentZip)
@@ -69,9 +72,11 @@ function ManageAgent({ handle }: { handle: string }) {
   const crumbs = (last: string) => [ADMIN_CRUMB, { label: 'Agents', href: '/admin/agents' }, { label: last }]
   if (!agent) {
     const failed = readStub.failedWithoutData ? readStub : readDetail.failedWithoutData ? readDetail : null
-    const error = stub.error ?? detail.error
+    if (saysNotFound(stub.error ?? detail.error)) {
+      return <RecordNotFoundPage kind="agent" name={`@${handle}`} trail={[ADMIN_CRUMB, { label: 'Agents', href: '/admin/agents' }]} />
+    }
     return (
-      <AppLayout breadcrumbs={crumbs(failed ? (isFinal(error) ? 'Not found' : 'Agent') : '…')}>
+      <AppLayout breadcrumbs={crumbs(failed ? 'Agent' : '…')}>
         {failed ? failed.nudge : <div className="px-6 py-16 text-center text-text-muted">Loading…</div>}
       </AppLayout>
     )

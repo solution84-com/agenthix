@@ -157,18 +157,6 @@ export interface TaskSession {
   AgentRun: TaskSessionRun[]
 }
 
-// ── Session list types (PanelSessionList) ────────────────────────────────────
-
-export interface SessionListItem {
-  id: string
-  title: string | null
-  status: string
-  agent: { id: string; name: string; handle: string; avatarUrl: string | null } | null
-  updatedAt: string
-  createdAt: string
-  entries?: { content: string }[]
-}
-
 // ── PanelChatView session types ───────────────────────────────────────────────
 
 export interface SessionAgent {

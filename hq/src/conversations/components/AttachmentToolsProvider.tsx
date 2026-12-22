@@ -39,7 +39,7 @@ export function AttachmentToolsProvider({ conversationId, children }: {
       getAttachmentLink({ conversationId, attachmentId: attachment.id, download: true })
         .then(link => saveFrom(link.url))
         .catch((err: unknown) => {
-          const why = actionErrorText(err, "HQ didn't answer.")
+          const why = actionErrorText(err)
           // In the thread a failed press is a line after its last message (handler 9); in the list, the dialog (1).
           if (failures === 'thread' && nudges) nudges.push({ key, text: threadLine(title, why), retry: run })
           else attention.show({ title, text: why, retry: run })

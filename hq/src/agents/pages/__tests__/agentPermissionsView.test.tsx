@@ -128,6 +128,17 @@ describe('a project’s or a person’s permissions @SC-619', () => {
     await waitFor(() => expect(onSave).toHaveBeenCalledWith({ approval: 'immediate', allowedTools: [{ name: 'web_fetch', state: 'never' }], allowedBashPatterns: null }))
   })
 
+  it('says a risky combination once a change makes it, and no longer once it is saved', () => {
+    const agentView = (initial: ReturnType<typeof organisationDraft>) => <AgentPermissionsView initial={initial} agentName="Frontend dev" canChange onSave={async () => {}} />
+    const { rerender } = render(agentView(organisationDraft(organisation())))
+    expect(screen.queryByTestId('risk-notes')).toBeNull()
+    fireEvent.click(within(screen.getByRole('group', { name: 'Fetch a page' })).getByText('Always'))
+    expect(screen.getByTestId('risk-notes').textContent).toContain('File access.')
+    const tools = organisation().tools.map(t => (t.name === 'web_fetch' ? { ...t, state: 'always' as const } : t))
+    rerender(agentView(organisationDraft(organisation({ tools }))))
+    expect(screen.queryByTestId('risk-notes')).toBeNull()
+  })
+
   it('is read only for someone who may not change it', () => {
     narrowingView(here({ web_fetch: 'never' }), false)
     expect(toggle('Fetch a page').getAllByRole('button').every(b => (b as HTMLButtonElement).disabled)).toBe(true)

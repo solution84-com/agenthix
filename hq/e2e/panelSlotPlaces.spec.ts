@@ -35,7 +35,7 @@ test.describe('a place the viewer can no longer see (P4)', () => {
     await lost.remove()
     // A pasted address, as a notification's link opens it: built from the viewer's access now.
     await page.goto(`/projects/${lost.key}?tool=tasks`)
-    await expect(page.getByText('Project not found')).toBeVisible()
+    await expect(page.getByRole('heading', { name: `There is no project ${lost.key} here` })).toBeVisible()
     await expect(page.getByRole('navigation', { name: 'Breadcrumb' }).getByText('Not found')).toBeVisible()
     await expectFallbackWithout(page, lost.name, 'docked')
     await expect(page.locator('body')).not.toContainText(lost.name)
@@ -54,7 +54,7 @@ test.describe('a place the viewer can no longer see (P4)', () => {
     await expect(panel.getByRole('button', { name: 'Let the panel float' })).toHaveAttribute('aria-pressed', 'true')
     await lost.remove()
     await page.reload()
-    await expect(page.getByText('Project not found')).toBeVisible(LIVE)
+    await expect(page.getByRole('heading', { name: `There is no project ${lost.key} here` })).toBeVisible(LIVE)
     await expectFallbackWithout(page, lost.name, 'docked')
   })
 })

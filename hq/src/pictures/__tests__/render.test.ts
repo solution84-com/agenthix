@@ -112,6 +112,17 @@ describe('encodeUpload @SC-2011', () => {
   it('refuses a PNG whose header declares more pixels than the limit, as too many pixels', async () => {
     await expect(encodeUpload(await pngDeclaring(Math.ceil(Math.sqrt(MAX_INPUT_PIXELS)) + 1), 'cover')).rejects.toMatchObject({ reason: 'pixels' })
   })
+
+  it('knows too many pixels from the header, not from the wording of the library\'s error', async () => {
+    const err = await encodeUpload(await pngDeclaring(Math.ceil(Math.sqrt(MAX_INPUT_PIXELS)) + 1), 'cover').catch((e: unknown) => e)
+    expect(err).toMatchObject({ reason: 'pixels' })
+    expect((err as Error).message).toMatch(/header declares/)
+    expect((err as Error).message).not.toMatch(/pixel limit/i)
+  })
+
+  it('takes a picture just inside the limit as far as the header goes', async () => {
+    await expect(encodeUpload(await pngDeclaring(Math.floor(Math.sqrt(MAX_INPUT_PIXELS))), 'cover')).rejects.not.toMatchObject({ reason: 'pixels' })
+  })
 })
 
 describe('writePicture @SC-2008', () => {

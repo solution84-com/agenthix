@@ -20,7 +20,7 @@ vi.mock('wasp/client/operations', () => ({
   getUserSettings: 'getUserSettings',
   takeOverProject: 'takeOverProject',
 }))
-vi.mock('react-router', () => ({ useParams: () => ({ key: 'WEB' }), useNavigate: () => h.navigate }))
+vi.mock('react-router', async (actual) => ({ ...(await actual<typeof import('react-router')>()), useParams: () => ({ key: 'WEB' }), useNavigate: () => h.navigate, Link: ({ to, children }: { to: string; children: React.ReactNode }) => <a href={to}>{children}</a> }))
 vi.mock('../../../shared/layouts/AppLayout', () => ({ AppLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div> }))
 
 import { ProjectPlaceMissing, type ProjectRead } from '../ProjectPlaceMissing'
@@ -35,7 +35,7 @@ describe('a project screen with no project @SC-1937', () => {
     h.q = { data: undefined, error: new Error('network'), isLoading: false }
     render(<ProjectPlaceMissing read={read()} />)
     expect(screen.getByText('The project could not be read')).toBeTruthy()
-    expect(screen.queryByText('Project not found')).toBeNull()
+    expect(screen.queryByText('There is no project WEB here')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
     expect(h.refetch).toHaveBeenCalled()
   })
@@ -55,7 +55,7 @@ describe('a project screen with no project @SC-1937', () => {
   it('says not found for a final answer, without Try again', () => {
     h.q = { data: undefined, error: Object.assign(new Error('Project not found'), { statusCode: 404 }), isLoading: false }
     render(<ProjectPlaceMissing read={read()} />)
-    expect(screen.getByText('Project not found')).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'There is no project WEB here' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
   })
 
@@ -76,7 +76,7 @@ describe('a project screen with no project @SC-1937', () => {
     expect(pairs[4]).toMatch(/^Last active: /)
     expect(facts.getAllByRole('term').every(t => !t.className.includes('sr-only'))).toBe(true)
     expect(screen.getByTestId('fact-page-body').className).not.toMatch(/mx-auto|max-w/)
-    expect(screen.queryByText('Project not found')).toBeNull()
+    expect(screen.queryByText('There is no project WEB here')).toBeNull()
 
     fireEvent.click(screen.getByRole('button', { name: 'Take over administration…' }))
     expect(screen.getByText('You become an admin of 2027 audit. Its members are told, and you can then read and change everything in it.')).toBeTruthy()
@@ -123,7 +123,7 @@ describe('a project screen with no project @SC-1937', () => {
     h.q = { data: undefined, error: Object.assign(new Error('Project not found'), { statusCode: 404 }), isLoading: false }
     h.facts = { data: { id: 'p1', key: 'AUD', name: '2027 audit' } }
     render(<ProjectPlaceMissing read={read()} />)
-    expect(screen.getByText('Project not found')).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'There is no project WEB here' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Take over administration…' })).toBeNull()
   })
 })

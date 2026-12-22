@@ -322,7 +322,7 @@ test('a milestone’s key at a task’s address opens the milestone @SC-2438', a
   await page.goto(`/tasks/${BAKERY.key}-${opening.number}`)
   await expect(page).toHaveURL(new RegExp(`/milestones/${BAKERY.key}-${opening.number}(\\?|$)`))
   await page.goto(`/tasks/${BAKERY.key}-99999`)
-  await expect(page.getByText('This task doesn’t exist any more')).toBeVisible()
+  await expect(page.getByRole('heading', { name: `There is no task ${BAKERY.key}-99999 here` })).toBeVisible()
 })
 
 test('a milestone’s page: renamed, released, which asks first, then reopened and deleted @SC-2438', async ({ page }) => {
@@ -356,7 +356,7 @@ test('a milestone they can’t see reads as one that isn’t there', async ({ pa
   await asAdmin(page)
   for (const number of [hidden.number, 99999]) {
     await page.goto(`/milestones/${VANS.key}-${number}`)
-    await expect(page.getByText('This milestone doesn’t exist, or you can’t see it.')).toBeVisible()
+    await expect(page.getByRole('heading', { name: /^There is no (such )?milestone .*here$/ })).toBeVisible()
   }
   await expect(page.getByText('New round starts')).toHaveCount(0)
 })

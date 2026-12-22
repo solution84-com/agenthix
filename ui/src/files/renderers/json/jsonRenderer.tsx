@@ -32,7 +32,7 @@ import { wholeRecords } from './jsonPartial'
 /** The most read and drawn as a whole tree. Past it, only the first 1 MB is read, drawn as the records in it. */
 export const JSON_LIMIT = 5 * 1024 * 1024
 
-type Read = { text: string; whole: boolean; records: { value: unknown; count: number } | null }
+type Read = { text: string; whole: boolean; records: { value: unknown; count: number; shown: string } | null }
 
 const count = (n: number, one: string, many: string) => `${n.toLocaleString('en-GB')} ${n === 1 ? one : many}`
 
@@ -62,7 +62,7 @@ function JsonView({ facts, bytes, report, fact, comments }: RendererProps) {
       const cut = wholeRecords(decoded)
       if (cut) {
         const parsed = parseJson(cut.text)
-        if (parsed.ok) records = { value: parsed.value, count: cut.records }
+        if (parsed.ok) records = { value: parsed.value, count: cut.records, shown: cut.shown }
       }
       setRead({ text: decoded, whole, records })
       const of = `${sizeLabel(got.length)} of ${sizeLabel(facts.size)}`
@@ -109,7 +109,7 @@ function JsonView({ facts, bytes, report, fact, comments }: RendererProps) {
       </div>
       {view === 'tree'
         ? <CommentLayer comments={read.whole ? comments : undefined} placing={placing}><JsonTree value={value} /></CommentLayer>
-        : <TextLines text={read.text} />}
+        : <TextLines text={read.records?.shown ?? read.text} />}
     </div>
   )
 }

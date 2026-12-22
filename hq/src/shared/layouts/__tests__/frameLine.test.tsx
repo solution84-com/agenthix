@@ -6,13 +6,20 @@ import { ReadFailure, ReadNudgesHeld } from '@agenthix/ui/attention'
 
 const state = vi.hoisted(() => ({
   connected: true,
+  me: { id: 'u1' } as { id: string } | null,
+  asks: [] as unknown[],
   probe: { data: { readOnly: false } as unknown, dataUpdatedAt: 0, errorUpdatedAt: 0 },
   demo: { on: false } as unknown,
 }))
+vi.mock('wasp/client/auth', () => ({ useAuth: () => ({ data: state.me }) }))
 vi.mock('wasp/client/webSocket', () => ({ useSocket: () => ({ socket: null, isConnected: state.connected }) }))
 vi.mock('wasp/client/operations', async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  useQuery: (q: string) => (q === 'getDemoInfo' ? { data: state.demo } : state.probe),
+  useQuery: (q: string, _args?: unknown, options?: { enabled?: boolean }) => {
+    if (q === 'getDemoInfo') return { data: state.demo }
+    state.asks.push(options?.enabled)
+    return state.probe
+  },
   getHqReadOnly: 'getHqReadOnly',
   getDemoInfo: 'getDemoInfo',
 }))
@@ -26,7 +33,7 @@ function Frame() {
   return (
     <ReadNudgesHeld.Provider value={frame.holdReadNudges}>
       <output data-testid="line">{frame.words ?? ''}</output>
-      <ReadFailure what="The providers" retry={() => {}} />
+      <ReadFailure what="The providers" error={new TypeError('Failed to fetch')} retry={() => {}} />
     </ReadNudgesHeld.Provider>
   )
 }
@@ -34,6 +41,8 @@ function Frame() {
 beforeEach(() => {
   cleanup()
   state.connected = true
+  state.me = { id: 'u1' }
+  state.asks = []
   state.probe = { data: { readOnly: false }, dataUpdatedAt: 0, errorUpdatedAt: 0 }
   state.demo = { on: false }
 })
@@ -50,6 +59,15 @@ describe('HQ not answering @SC-1932', () => {
     expect(notAnswering(down, { dataUpdatedAt: 3_000, errorUpdatedAt: 2_000 }, down + NOT_ANSWERING_AFTER_MS)).toBe(false)
     // The last failure was before the connection went down.
     expect(notAnswering(down, { dataUpdatedAt: 0, errorUpdatedAt: 500 }, down + NOT_ANSWERING_AFTER_MS)).toBe(false)
+  })
+
+  it('asks HQ only once someone is signed in: signed out, HQ would refuse the question (#250)', () => {
+    render(<Frame />)
+    expect(state.asks.at(-1)).toBe(true)
+    cleanup()
+    state.me = null
+    render(<Frame />)
+    expect(state.asks.at(-1)).toBe(false)
   })
 
   it('says nothing while connected, and the screens say their own failed reads', () => {

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { useAction, useQuery, getTaskTypeUse, getTaskTypes, updateTaskType } from 'wasp/client/operations'
-import { Nudge, useBackgroundRead } from '@agenthix/ui/attention'
+import { useBackgroundRead } from '@agenthix/ui/attention'
 import { useProjectPlace } from '../../../place/useProjectPlace'
 import { useMayWork } from '../../../../shared/hooks/useMayWork'
 import { useAttention } from '../../../../shared/components/AttentionDialog'
@@ -13,6 +13,9 @@ import { TypeNameField } from './TypeNameField'
 import { ColumnLanes } from './ColumnLanes'
 import { typeSubline, tasksWords } from './typeRules'
 import { PageRoleLine } from '../../../components/RoleLine'
+import { ProjectPlaceMissing } from '../../../place/ProjectPlaceMissing'
+import { RecordNotFoundPage } from '../../../../notFound/RecordNotFoundPage'
+import { placeHeadCrumbs } from '../../../place/placeHeadCrumbs'
 
 /**
  * A task type's statuses, at `/projects/:key/settings/types/:typeId` (spec D10): its name, saved with Save, and
@@ -22,7 +25,7 @@ import { PageRoleLine } from '../../../components/RoleLine'
 export function TypeColumnsPage() {
   const { key = '', typeId = '' } = useParams<{ key: string; typeId: string }>()
   const navigate = useNavigate()
-  const { project, place } = useProjectPlace(key)
+  const { project, place, read: projectRead } = useProjectPlace(key)
   const projectId = project?.id
   const mayChange = useMayWork(projectId)
   const typesQuery = useQuery(getTaskTypes, projectId ? { projectId, includeArchived: true } : undefined, { enabled: !!projectId })
@@ -45,6 +48,11 @@ export function TypeColumnsPage() {
   }
   const under = type ? [typeSubline(type, use), tasksWords(use?.tasks ?? 0)].join(' · ') : undefined
 
+  if (!project && projectRead.error) return <ProjectPlaceMissing read={projectRead} />
+  if (types && !type) {
+    const list = settingsTabHref(key, 'types')
+    return <RecordNotFoundPage kind="taskType" trail={[...placeHeadCrumbs(place, project?.name), { label: 'Task types', href: list }]} way={{ label: 'Go to its task types', href: list }} />
+  }
   return (
     <SettingsFormFrame
       projectKey={key} place={place} projectName={project?.name} title={type?.name ?? 'Task type'} under={under}
@@ -52,9 +60,7 @@ export function TypeColumnsPage() {
       onCancel={back} submit={mayChange ? { label: 'Save', onClick: onSave, disabled: !!why, why } : null}
     >
       {projectId && <PageRoleLine projectId={projectId} when={!mayChange} framed={false} className="pb-4" />}
-      {read.failedWithoutData ? read.nudge : !types ? <p className="text-small text-text-muted">Loading…</p> : !type ? (
-        <Nudge place="content" title="This project has no such task type.">It may have been deleted.</Nudge>
-      ) : (
+      {read.failedWithoutData ? read.nudge : !types || !type ? <p className="text-small text-text-muted">Loading…</p> : (
         <div className="space-y-4">
           {mayChange && <TypeNameField name={name} onName={setName} />}
           <div className="border-t border-border-subtle pt-4">

@@ -12,6 +12,8 @@ import { compareVersions } from './compareVersions'
 import { inConversationWords, levelWords } from './workflowWords'
 import type { WorkflowPlace, WorkflowVersionView } from './workflowTypes'
 import { ShowAttention, useBackgroundRead } from '@agenthix/ui/attention'
+import { NotFound } from '../../notFound/NotFound'
+import { noRecord, saysNotFound } from '../../notFound/notFoundWords'
 
 type Tab = 'changes' | 'files' | 'steps'
 type Points = { points?: { file: string; line: number; text: string }[]; note?: string } | null
@@ -51,6 +53,7 @@ export function VersionReviewView({ place, workflowId, number, against, onBack, 
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState<unknown>(null)
 
+  if (queries.some(q => !q.data && saysNotFound(q.error))) return <NotFound words={noRecord('workflowVersion')} />
   if (read.failedWithoutData) return read.nudge
   if (!version || !workflow || (against !== null && !other)) return <p className="px-4 py-6 text-small text-text-muted">Loading…</p>
 

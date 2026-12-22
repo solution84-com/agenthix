@@ -46,9 +46,9 @@ export function TaskTabs({ session, comments, runs, activity, files, noRuns, com
   const content: Record<TaskTab, ReactNode> = { comments, runs: runs ?? session, activity, files }
 
   return (
-    <section aria-label="The task's record" className="space-y-3">
+    <section className="space-y-3">
       <SegmentedControl
-        kind="tabs" label="Comments, activity and runs" value={open} onChange={choose}
+        kind="tabs" label="The task's record" value={open} onChange={choose}
         options={shown.map(t => ({ value: t, label: <>{LABEL[t]}{count[t] ? <span className="text-micro text-text-muted">{count[t]}</span> : null}</> }))}
       />
       <div role="tabpanel" aria-label={LABEL[open]}>

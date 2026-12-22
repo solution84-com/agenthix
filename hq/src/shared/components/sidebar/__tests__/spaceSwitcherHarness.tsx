@@ -50,5 +50,6 @@ export function resetReads() {
   reads.asked = []
   reads.pressed = []
   reads.refetch.mockReset()
+  reads.refetchRecent.mockReset()
   localStorage.clear()
 }

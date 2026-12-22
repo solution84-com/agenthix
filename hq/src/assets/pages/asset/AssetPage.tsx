@@ -20,8 +20,10 @@ import { WhoCanEdit } from './sections/WhoCanEdit'
 import { SkillPage } from './skill/SkillPage'
 import { TaskTemplatePage } from '../../../library/pages/TaskTemplatePage'
 import type { AssetPageView } from './pageTypes'
-import { isDenied, retryUnlessDenied } from '../../../projects/place/retryUnlessDenied'
+import { retryUnlessDenied } from '../../../projects/place/retryUnlessDenied'
 import { useBackgroundRead } from '@agenthix/ui/attention'
+import { RecordNotFoundPage } from '../../../notFound/RecordNotFoundPage'
+import { notInLibrary } from '../../../notFound/notFoundWords'
 
 const KIND_WORD = { skill: 'Skills', agent: 'Agents', team: 'Teams', 'task-template': 'Task templates' } as const
 
@@ -46,10 +48,9 @@ export function AssetPage() {
   // What was done shows on the page itself (the version in use, the agent added), so it is not said again.
   const changed = () => { setRevision(r => r + 1); void refetch() }
 
-  if (read.failedWithoutData) {
-    // A not-found answer is HQ's answer, said in its own words without Try again; a read that got no answer offers it.
-    return <AppLayout breadcrumbs={[{ label: 'Library', href: LIBRARY_PATH }, { label: isDenied(query.error) ? 'Not found' : 'Asset' }]} title="Library">{read.nudge}</AppLayout>
-  }
+  if (!page && notInLibrary(query.error)) return <RecordNotFoundPage kind="libraryItem" />
+  // A refusal is HQ's answer, said in its own words without Try again; a read that got no answer offers it.
+  if (read.failedWithoutData) return <AppLayout breadcrumbs={[{ label: 'Library', href: LIBRARY_PATH }, { label: 'Asset' }]} title="Library">{read.nudge}</AppLayout>
   if (!page) {
     return <AppLayout breadcrumbs={[{ label: 'Library', href: LIBRARY_PATH }]} title="Library"><p className="px-4 py-5 text-body text-text-muted lg:px-8">Loading…</p></AppLayout>
   }

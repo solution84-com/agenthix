@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react'
 import { useAction, useQuery, getLivePreview, getLivePreviewPlaces, markLivePreviewInUse } from 'wasp/client/operations'
 import type { LivePreviewPlaces, LivePreviewView } from '../../livePreviews/types'
+import type { BackgroundQuery } from '@agenthix/ui/attention'
 import { useOnWorkspaceChange } from './useWorkspaceLive'
 
 /** About once a minute while the live preview is shown, so it does not stop as unused (spec part 4, *States*). */
@@ -42,10 +43,15 @@ export function useLivePreview(workspaceId: string, branchId: string | null, opt
     return () => window.clearInterval(timer)
   }, [opts.shown, liveId])
 
+  // What is on screen is from both reads; the one that failed says how old it is.
+  const failing = placesQuery.error ? placesQuery : viewQuery.error ? viewQuery : null
+  const readAt = (q: unknown) => (q as { dataUpdatedAt?: number } | null)?.dataUpdatedAt ?? 0
+  const read: BackgroundQuery = { data: places, error: failing?.error ?? null, dataUpdatedAt: readAt(failing) || readAt(placesQuery), refetch }
+
   return {
-    places, view, loading: opts.enabled && !places && !placesQuery.error, error: placesQuery.error ?? null, refetch,
+    read, places, view, loading: opts.enabled && !places && !placesQuery.error, error: placesQuery.error ?? null, refetch,
     /** When HQ last answered where it stands (ms since the epoch; 0 before it has). */
-    placesReadAt: (placesQuery as { dataUpdatedAt?: number }).dataUpdatedAt ?? 0,
+    placesReadAt: readAt(placesQuery),
   }
 }
 

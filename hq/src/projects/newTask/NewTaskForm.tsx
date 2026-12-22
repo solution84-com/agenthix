@@ -99,7 +99,7 @@ export function NewTaskForm({ defaults, types, agents, project, projects, onProj
         onCreated(created)
       }
     } catch (e) {
-      setFailure({ text: pressFailureWords(e, 'The task wasn’t created. HQ didn’t answer. What you typed is kept.'), final: isFinal(e) })
+      setFailure({ text: pressFailureWords(e, 'The task wasn’t created. What you typed is kept.'), final: isFinal(e) })
     } finally {
       setBusy(false)
     }

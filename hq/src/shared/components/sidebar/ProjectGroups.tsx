@@ -9,7 +9,7 @@ import { findProjects, projectGroups, type PinRef, type ProjectChoice } from './
 /**
  * A project switcher's list, Find a project's and the Projects panel's before any project alike: Pinned, then Recent,
  * or Your projects before either holds one (`projectGroups`); while searching, every project given that matches, A–Z,
- * under Projects. The project shown is its highlighted row, with nothing beside it; a closed one is marked. Each row
+ * under Projects. Recent that could not be read says so in its place, over Your projects. The project shown is its highlighted row, with nothing beside it; a closed one is marked. Each row
  * has its pin on hover or focus (`RowPin`), none on a phone.
  */
 export function ProjectGroups({ projects, pins, search, currentId, hrefOf, onChoose, inPanel = false, noPins = false, noFallback = false }: {
@@ -28,7 +28,7 @@ export function ProjectGroups({ projects, pins, search, currentId, hrefOf, onCho
 }) {
   const pad = inPanel ? 'px-2' : 'px-3'
   const keepFocus = useRowPinFocus<HTMLDivElement>()
-  const recentIds = useSwitcherRecent('PROJECT')
+  const opened = useSwitcherRecent('PROJECT')
   const row = (p: ProjectChoice) => {
     const here = p.id === currentId
     // Your space's own project is always there, and has no pin.
@@ -50,10 +50,11 @@ export function ProjectGroups({ projects, pins, search, currentId, hrefOf, onCho
       </div>
     )
   }
-  const group = (heading: string, rows: ProjectChoice[]) => rows.length > 0 && (
+  const group = (heading: string, rows: ProjectChoice[], foot?: ReactNode) => (rows.length > 0 || foot) && (
     <section aria-label={heading} className="py-1">
       <h3 className={`${pad} pt-1 pb-0.5 text-micro font-medium uppercase tracking-wide text-text-muted`}>{heading}</h3>
       {rows.map(row)}
+      {foot}
     </section>
   )
   const say = (words: string, testId?: string) => <p data-testid={testId} className={`${pad} py-2 text-small text-text-muted`}>{words}</p>
@@ -63,7 +64,7 @@ export function ProjectGroups({ projects, pins, search, currentId, hrefOf, onCho
     const found = findProjects(projects, search)
     return list(found.length ? group('Projects', found) || null : say('No project matches.'))
   }
-  const { pinned, recent, yours: all } = projectGroups(projects, pins, recentIds), yours = noFallback ? [] : all
-  if (!pinned.length && !recent.length && !yours.length) return recentIds === null ? list(null) : list(say('Projects you pin or open show here.', 'panel-hint'))
-  return list(<>{group('Pinned', pinned)}{group('Recent', recent)}{group('Your projects', yours)}</>)
+  const { pinned, recent, yours: all } = projectGroups(projects, pins, opened.ids, opened.failed), yours = noFallback ? [] : all
+  if (!pinned.length && !recent.length && !yours.length && !opened.line) return opened.ids === null ? list(null) : list(say('Projects you pin or open show here.', 'panel-hint'))
+  return list(<>{group('Pinned', pinned)}{group('Recent', recent, opened.line ? <div className={`${pad} py-1.5`}>{opened.line}</div> : undefined)}{group('Your projects', yours)}</>)
 }

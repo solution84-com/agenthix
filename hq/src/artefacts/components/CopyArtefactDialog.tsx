@@ -42,7 +42,7 @@ export function CopyArtefactDialog({ artefact, places, onClose }: { artefact: Ar
       artefactId: artefact.id, place: { type: place.ownerType, id: place.ownerId }, folder: folder ? `files/${folder}` : 'files',
     })
       .then(copied => setPhase({ at: 'done', made: copied.folder, files: copied.files }))
-      .catch((err: unknown) => setPhase({ at: 'failed', why: actionErrorText(err, "HQ didn't answer, so nothing was copied.") }))
+      .catch((err: unknown) => setPhase({ at: 'failed', why: actionErrorText(err) }))
   }
 
   if (phase.at === 'failed') {

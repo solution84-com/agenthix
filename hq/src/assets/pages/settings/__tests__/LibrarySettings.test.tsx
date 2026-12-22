@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 
 const h = vi.hoisted(() => ({
-  update: vi.fn(async () => ({})), name: vi.fn(), remove: vi.fn(async () => ({})),
+  update: vi.fn(async (): Promise<unknown> => ({})), name: vi.fn(), remove: vi.fn(async () => ({})),
   data: {} as Record<string, unknown>,
 }))
 vi.mock('wasp/client/operations', () => ({
@@ -40,6 +40,18 @@ describe('skills found in files (board R2, C1) @SC-1616 @SC-1935', () => {
     expect(screen.getByRole('dialog').textContent).toContain('without anyone reviewing them first')
     fireEvent.click(screen.getByRole('button', { name: 'Run them unreviewed' }))
     await waitFor(() => expect(h.update).toHaveBeenCalledWith({ fileSkillsDefault: 'ON', confirmUnreviewed: true }))
+  })
+
+  it('closes the question when it could not be saved, says so once, and saves on Try again @SC-1936', async () => {
+    h.update.mockRejectedValueOnce(Object.assign(new Error('Failed to fetch'), { name: 'NetworkError' }))
+    render(<OutsideSettings />)
+    fireEvent.click(screen.getByRole('radio', { name: /On by default/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Run them unreviewed' }))
+    expect((await screen.findByRole('alert')).textContent).toBe('HQ did not answer.')
+    expect(screen.getAllByRole('dialog')).toHaveLength(1)
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    await waitFor(() => expect(h.update).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })
 
   it('changes a stricter choice at once, and marks Off by default as recommended', async () => {
@@ -80,5 +92,17 @@ describe('Library maintainers (board R2, D28) @SC-1617', () => {
     expect(h.name).toHaveBeenLastCalledWith({ userId: 'u2' })
     fireEvent.click(screen.getByRole('button', { name: 'Make Library maintainer' }))
     await waitFor(() => expect(h.name).toHaveBeenLastCalledWith({ userId: 'u2', reachConfirmed: true }))
+  })
+
+  it('closes the question when naming them failed, and says so once @SC-1936', async () => {
+    h.name.mockResolvedValueOnce({ named: false, reach: 'They publish skills.' })
+    h.name.mockRejectedValueOnce(Object.assign(new Error('Only an administrator names one.'), { statusCode: 403, data: { message: 'Only an administrator names one.' } }))
+    render(<MaintainersSection />)
+    fireEvent.change(screen.getByLabelText('Person to name'), { target: { value: 'u2' } })
+    fireEvent.click(screen.getByRole('button', { name: /Add a Library maintainer/ }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Make Library maintainer' }))
+    expect((await screen.findByRole('alert')).textContent).toBe('Only an administrator names one.')
+    expect(screen.getAllByRole('dialog')).toHaveLength(1)
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
   })
 })

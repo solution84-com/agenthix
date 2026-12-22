@@ -78,3 +78,19 @@ export async function assertLocationAccess(loc: LocationAccessRef, userId: strin
     }
   }
 }
+
+/** What a workspace that is not there answers, and one the person may not read. */
+export const WORKSPACE_NOT_FOUND = 'Workspace not found'
+
+/**
+ * Reading a workspace by its own address. Not theirs to read is answered as not there: the same status and the same
+ * words, so nothing tells whoever has the address that the workspace exists.
+ */
+export async function assertReadsWorkspace(loc: LocationAccessRef, userId: string): Promise<void> {
+  try {
+    await assertLocationAccess(loc, userId, 'read')
+  } catch (err) {
+    if (err instanceof HttpError && (err.statusCode === 403 || err.statusCode === 404)) throw new HttpError(404, WORKSPACE_NOT_FOUND)
+    throw err
+  }
+}

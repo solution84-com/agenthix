@@ -120,7 +120,6 @@ export const OPEN_TO: Record<string, { who: 'viewer' | 'planner'; why: string }>
   getProjectPanelRows: { who: 'viewer', why: ITS_ROLE },
   getAgentSkillSet: { who: 'viewer', why: "How many of an agent's projects they can't see the skills of counts this one, by number only" },
   getPersonCard: { who: 'viewer', why: 'The projects two people share, by name' },
-  getWorkspaceRefusal: { who: 'viewer', why: 'Why a workspace is closed to them, naming its project' },
   getProject: { who: 'viewer', why: `${THE_TASKS}, its people, agents and boards; not its site, default agent or limits` },
   getProjectByKey: { who: 'viewer', why: `${THE_TASKS}, its people, agents and boards; not its site, default agent or limits` },
   getProjectMembers: { who: 'viewer', why: ITS_ROLE },

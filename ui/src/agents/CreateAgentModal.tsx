@@ -29,7 +29,7 @@ export function CreateAgentModal({
   const [handleTouched, setHandleTouched] = useState(false)
   const [role, setRole] = useState('')
   const [saving, setSaving] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<unknown>(null)
   const errorDialog = useAttentionWhen(error, { kind: 'alert' })
 
   const nameId = useId()
@@ -70,7 +70,7 @@ export function CreateAgentModal({
       handleClose()
       onCreated?.(result.id)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to create agent')
+      setError(err)
     } finally {
       setSaving(false)
     }

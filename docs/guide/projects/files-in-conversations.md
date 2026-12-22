@@ -88,8 +88,11 @@ Backspace, with your own words typed either side. What the agent receives is the
 3. Choose one with the arrow keys and **Enter**, or select it. It replaces the `@` and what you typed with the chip.
    **Escape** closes the list and leaves your text as it is.
 
+A space ends the search and closes the list. To find a file whose name has a space in it, type the part before the space.
+
 The picker lists the files of the conversation's own place, at most 20 at a time; a place whose machine isn't answering is
-named at the foot as **isn't answering, so its files aren't listed.** To name a file of another place, open it there and
+named at the foot as **isn't answering, so its files aren't listed.**, with **Try again**, and one whose machine answered
+but couldn't search it as **could not be searched**, with why. To name a file of another place, open it there and
 select **⋯** and **Mention**.
 
 You can also type or paste a path such as `files/reports/q3.pdf`; it becomes a chip once it names a file.

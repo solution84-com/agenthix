@@ -10,7 +10,7 @@ import { LivePreviewBar } from './LivePreviewBar'
 import { LivePreviewStart } from './LivePreviewStart'
 import { LivePreviewStrip } from './LivePreviewStrip'
 import { ShowAttention } from '@agenthix/ui/attention'
-import { ReadFailed } from '../../shared/siteRead'
+import { ReadFailed, ReadNudge, useSiteRead } from '../../shared/siteRead'
 
 /**
  * *Live preview* in the middle (spec part 4): before one runs, where it would start; once it runs, its own bar fixed at
@@ -26,6 +26,7 @@ export function LivePreviewMiddle({ workspaceId, branchId, branchName, model, ca
   layout: 'wide' | 'narrow'
 }) {
   const { places, view, refetch } = model
+  const read = useSiteRead(model.read, { what: 'The live previews' })
   const [chosenId, setChosenId] = useState<string | null>(null)
   const [reloads, setReloads] = useState(0)
   const [problem, setProblem] = useState<string | null>(null)
@@ -59,6 +60,7 @@ export function LivePreviewMiddle({ workspaceId, branchId, branchName, model, ca
     if (!places) return <FilesQuietLine>Loading…</FilesQuietLine>
     return (
       <div className="min-h-0 flex-1 overflow-y-auto">
+        <ReadNudge read={read} />
         <LivePreviewStart workspaceId={workspaceId} branchId={branchId} branchName={branchName} places={places} stopped={shown}
           onStarted={v => { setStarted({ view: v, at: Date.now() }); refetch() }} onChanged={refetch} />
       </div>
@@ -77,6 +79,7 @@ export function LivePreviewMiddle({ workspaceId, branchId, branchName, model, ca
 
   return (
     <div className="flex min-h-0 flex-1 flex-col" data-testid="live-preview">
+      {!read.failedWithoutData && <ReadNudge read={read} />}
       <LivePreviewBar view={shown} app={app} canAct={canAct} compact={compact} busy={busy}
         onReload={() => void act(() => reload({ livePreviewId: id }), 'It was not reloaded.')}
         onNewTab={() => { if (app) openInTab(app.appId).catch(err => setProblem(refusalOf(err, 'The app could not be opened.'))) }}

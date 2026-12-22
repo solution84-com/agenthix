@@ -12,6 +12,8 @@ import { isFinal, useBackgroundRead } from '@agenthix/ui/attention'
 import { useAttention } from '../../../shared/components/AttentionDialog'
 import { pressFailureWords } from '../../../shared/failureWords'
 import { namesAnd } from '../../../spaces/components/spaceWords'
+import { RecordNotFoundPage } from '../../../notFound/RecordNotFoundPage'
+import { saysNotFound } from '../../../notFound/notFoundWords'
 
 function Heading({ children }: { children: ReactNode }) {
   return <h2 className="mb-1 text-micro font-medium uppercase tracking-wide text-text-muted">{children}</h2>
@@ -34,6 +36,7 @@ function RemovePerson({ userId }: { userId: string }) {
   const [busy, setBusy] = useState(false)
   const crumbs = (last: string) => [ADMIN_CRUMB, { label: 'People', href: '/admin/people' }, { label: last }]
 
+  if (!view && saysNotFound(query.error)) return <RecordNotFoundPage kind="person" trail={crumbs('').slice(0, 2)} />
   if (!view) {
     return <AppLayout breadcrumbs={crumbs('Remove')}><div className="px-6 py-16 text-center text-text-muted">{read.failedWithoutData ? read.nudge : 'Loading…'}</div></AppLayout>
   }

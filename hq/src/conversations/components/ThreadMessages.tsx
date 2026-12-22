@@ -16,7 +16,8 @@ import { ThreadRequestCard } from './approvals/ThreadRequestCard'
 import type { WorkContext } from './WorkContext'
 import { openLinesOf, revealedText } from '../voiceClient/reveal'
 import { cutLimit, useHeardCut } from '../voiceClient/heardCut'
-import { Nudge, ReadNudgesHeld } from '@agenthix/ui/attention'
+import { Nudge, ReadNudgesHeld, isFinal } from '@agenthix/ui/attention'
+import { pressFailureWords } from '../../shared/failureWords'
 import type { ThreadNudge } from '../hooks/useThreadNudges'
 import { oldestSeq } from '../hooks/threadState'
 import { END_KEY, LIVE_KEY, placeArtefactCards } from '../../artefacts/cardPlacement'
@@ -35,7 +36,7 @@ const NO_WORDS: Pick<TurnBlock, 'cards' | 'words' | 'set'> = { cards: [], words:
  * it, and the work bar as the last thing in it. Finished workflow runs sit where they ended, and requests for the
  * person's okay where they were asked.
  */
-export function ThreadMessages({ messages, waiting, stream, running, turnId, turnSince, steps, agent, hasMore, loadingOlder, onLoadOlder, busy, onSendNow, onCancel, work, reply, listening, runs = [], bar, onTryAgain, offer, floatingHeight = 0, floating, nudges = [], onNudgeAction, stale, olderFailed = false, olderHeld = false, toEnd = false, artefacts }: {
+export function ThreadMessages({ messages, waiting, stream, running, turnId, turnSince, steps, agent, hasMore, loadingOlder, onLoadOlder, busy, onSendNow, onCancel, work, reply, listening, runs = [], bar, onTryAgain, offer, floatingHeight = 0, floating, nudges = [], onNudgeAction, stale, olderFailed = false, olderError, olderHeld = false, toEnd = false, artefacts }: {
   messages: ConversationMessageView[]
   waiting: ConversationMessageView[]
   stream: StreamState | null
@@ -77,6 +78,8 @@ export function ThreadMessages({ messages, waiting, stream, running, turnId, tur
   stale?: ReactNode
   /** Earlier messages could not be read through the retries: said at the top, with Try again, and not read on scroll. */
   olderFailed?: boolean
+  /** What the failed read said, for its line. */
+  olderError?: unknown
   /** A press of Show earlier messages failed and the dialog said so: not read on scroll until a press works. */
   olderHeld?: boolean
   /**
@@ -190,7 +193,7 @@ export function ThreadMessages({ messages, waiting, stream, running, turnId, tur
       <div ref={inner} data-testid="thread-end-space" className="mx-auto w-full max-w-[720px] space-y-5 px-4 pt-5">
         {hasMore && olderFailed && !loadingOlder ? (
           held ? null : <div className="text-center" data-testid="older-failed">
-            <Nudge place="row" action={{ label: 'Try again', onClick: () => onLoadOlder() }}>Earlier messages could not be read: HQ did not answer.</Nudge>
+            <Nudge place="row" action={isFinal(olderError) ? undefined : { label: 'Try again', onClick: () => onLoadOlder() }}>Earlier messages could not be read: {pressFailureWords(olderError)}</Nudge>
           </div>
         ) : hasMore && (
           <div className="text-center">

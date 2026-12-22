@@ -78,7 +78,7 @@ function ToolCall({ call, given, runId, sessionId, open, onToggle }: {
   )
 }
 
-type Output = { state: 'loading' } | { state: 'none' } | { state: 'failed' } | { state: 'text'; text: string; truncated: boolean }
+type Output = { state: 'loading' } | { state: 'none' } | { state: 'failed'; error: unknown } | { state: 'text'; text: string; truncated: boolean }
 
 function CallDetail({ call, runId, sessionId }: { call: ToolCallView; runId: string; sessionId: string }) {
   const [output, setOutput] = useState<Output>({ state: 'loading' })
@@ -92,7 +92,7 @@ function CallDetail({ call, runId, sessionId }: { call: ToolCallView; runId: str
     if (!call.toolUseId) { setOutput({ state: 'none' }); return }
     retryRead(() => getToolCallOutput({ runId, sessionId, toolUseId: call.toolUseId! }), { signal: stop.signal })
       .then((r) => { if (live) setOutput(r && r.recorded ? { state: 'text', text: r.output, truncated: r.truncated } : { state: 'none' }) })
-      .catch(() => { if (live) setOutput({ state: 'failed' }) })
+      .catch((error: unknown) => { if (live) setOutput({ state: 'failed', error }) })
     return () => { live = false; stop.abort() }
   }, [call.toolUseId, runId, sessionId, attempt])
 
@@ -117,7 +117,7 @@ function CallDetail({ call, runId, sessionId }: { call: ToolCallView; runId: str
         </h3>
         {output.state === 'loading' && <p className="text-small text-text-muted">Loading…</p>}
         {output.state === 'none' && <p className="text-small text-text-muted">Output not recorded</p>}
-        {output.state === 'failed' && <ReadFailure what="The output" retry={() => { setOutput({ state: 'loading' }); setAttempt(a => a + 1) }} />}
+        {output.state === 'failed' && <ReadFailure what="The output" error={output.error} retry={() => { setOutput({ state: 'loading' }); setAttempt(a => a + 1) }} />}
         {preview && output.state === 'text' && (
           <>
             <pre className="max-h-96 overflow-auto whitespace-pre-wrap break-words font-mono text-micro text-text-secondary">{all ? output.text : preview.text}</pre>

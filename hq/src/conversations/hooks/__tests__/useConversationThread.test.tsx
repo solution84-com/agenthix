@@ -46,6 +46,8 @@ vi.mock('@agenthix/ui/attention', async (original) => ({
 
 import { useConversationThread } from '../useConversationThread'
 
+type Thread = ReturnType<typeof useConversationThread>
+
 function msg(seq: number, over: Partial<ConversationMessageView> = {}): ConversationMessageView {
   return {
     id: `m${seq}`, seq, clientMessageId: null, role: 'PERSON', authorId: 'u1', agentId: null, kind: 'TEXT',
@@ -65,6 +67,8 @@ beforeEach(() => {
   h.activity.refetch.mockReset().mockResolvedValue(undefined)
   h.answer.mockReset().mockResolvedValue({ messageId: 'a1', seq: 9, queued: false, duplicate: false })
   h.cancelOp.mockReset().mockResolvedValue(undefined)
+  h.stop.mockReset().mockResolvedValue(undefined)
+  h.sendNow.mockReset().mockResolvedValue(undefined)
   h.getMessages.mockReset().mockResolvedValue({ messages: [msg(2), msg(1)], hasMore: false })
   h.send.mockReset().mockResolvedValue({ messageId: 'm3', seq: 3, queued: false, duplicate: false })
 })
@@ -264,6 +268,23 @@ describe('the work underway @SC-972 @SC-1009', () => {
     expect(second.clientMessageId).toBe(first.clientMessageId)
   })
 
+  it.each([
+    ['Approve', h.answer, (t: Thread) => t.answerApproval('o1', 'approve')],
+    ['Stop', h.cancelOp, (t: Thread) => t.stopOperation('o1')],
+  ])('shows %s as being answered on Try again too, as on the first press', async (_name, server, press) => {
+    server.mockRejectedValueOnce(new Error('Not built yet'))
+    const { result } = await mounted()
+    await act(() => press(result.current))
+    expect(result.current.answering).toBe(false)
+    let done!: () => void
+    server.mockReturnValueOnce(new Promise<void>((r) => { done = r }))
+    act(() => { result.current.nudges.nudges[0]!.retry!() })
+    expect(result.current.answering).toBe(true)
+    await act(async () => { done() })
+    expect(result.current.answering).toBe(false)
+    expect(result.current.nudges.nudges).toEqual([])
+  })
+
   it('stops work and shows the server\'s words when it refuses', async () => {
     h.cancelOp.mockRejectedValueOnce(new Error('Not built yet'))
     const { result } = await mounted()
@@ -291,6 +312,59 @@ describe("a conversation's own failures, said in its thread (decision 2) @SC-193
     await act(async () => { line!.retry!() })
     await waitFor(() => expect(result.current.nudges.nudges).toEqual([]))
     expect(h.stop).toHaveBeenCalledTimes(2)
+  })
+
+  const noAnswer = () => Object.assign(new Error('Request failed due to a network error: POST http://localhost:4101/operations/x'), { name: 'NetworkError' })
+
+  it.each([
+    ['ends', { turnId: 't1', state: 'COMPLETED' }],
+    ['is overtaken by another', { turnId: 't2', state: 'RUNNING' }],
+  ])('takes away a refused Stop, said without an address, when the reply it was about %s', async (_, event) => {
+    h.stop.mockReset().mockRejectedValue(noAnswer())
+    const { result } = await mounted()
+    fire('conversation:turn', { conversationId: 'c1', turnId: 't1', state: 'RUNNING' })
+    await act(async () => { await result.current.stop() })
+    expect(result.current.nudges.nudges.map((n) => n.text)).toEqual(['The reply was not stopped: HQ did not answer.'])
+    fire('conversation:turn', { conversationId: 'c1', ...event })
+    expect(result.current.nudges.nudges).toEqual([])
+  })
+
+  it('leaves no line when Stop fails after its reply has ended', async () => {
+    let fail = (_: Error) => {}
+    h.stop.mockReset().mockImplementation(() => new Promise((_, reject) => { fail = reject }))
+    const { result } = await mounted()
+    fire('conversation:turn', { conversationId: 'c1', turnId: 't1', state: 'RUNNING' })
+    let stopping: Promise<unknown> = Promise.resolve()
+    act(() => { stopping = result.current.stop() })
+    fire('conversation:turn', { conversationId: 'c1', turnId: 't1', state: 'COMPLETED' })
+    await act(async () => { fail(noAnswer()); await stopping })
+    expect(result.current.nudges.nudges).toEqual([])
+  })
+
+  it('takes away a waiting message\'s line once the message no longer waits', async () => {
+    h.sendNow.mockReset().mockRejectedValue(noAnswer())
+    const { result } = await mounted()
+    fire('conversation:message', { conversationId: 'c1', message: msg(3, { queueState: 'WAITING' }) })
+    await act(async () => { await result.current.sendNow('m3') })
+    expect(result.current.nudges.nudges.map((n) => n.text)).toEqual(['The message was not sent now: HQ did not answer.'])
+    fire('conversation:messageUpdated', { conversationId: 'c1', message: msg(3, { queueState: 'TAKEN' }) })
+    expect(result.current.nudges.nudges).toEqual([])
+  })
+
+  it('takes away the line of a request someone else answered, and of work that ended', async () => {
+    h.answer.mockReset().mockRejectedValue(noAnswer())
+    h.cancelOp.mockReset().mockRejectedValue(noAnswer())
+    h.activity.data = { operations: [{ operationId: 'o1', state: 'WAITING_FOR_APPROVAL' }, { operationId: 'o2', state: 'RUNNING' }] }
+    const { result, rerender } = await mounted()
+    await act(async () => { await result.current.answerApproval('o1', 'approve') })
+    await act(async () => { await result.current.stopOperation('o2') })
+    expect(result.current.nudges.nudges).toHaveLength(2)
+    h.activity.data = { operations: [{ operationId: 'o1', state: 'RUNNING' }, { operationId: 'o2', state: 'RUNNING' }] }
+    rerender()
+    expect(result.current.nudges.nudges.map((n) => n.key)).toEqual(['stop:o2'])
+    h.activity.data = { operations: [{ operationId: 'o1', state: 'RUNNING' }, { operationId: 'o2', state: 'COMPLETED' }] }
+    rerender()
+    expect(result.current.nudges.nudges).toEqual([])
   })
 
   it('says nothing as an action when a re-read after an action fails', async () => {

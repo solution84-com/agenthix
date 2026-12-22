@@ -27,9 +27,12 @@ export function readRunRow(runId: string) {
   return prisma.workflowRun.findUnique({ where: { id: runId }, include: RUN_VIEW_INCLUDE })
 }
 
+/** Said of a run that is not there, and of one the person may not read. */
+export const noSuchRun = () => new HttpError(404, 'There is no such workflow run.')
+
 export async function requireRunRow(runId: string): Promise<RunRowWithSteps> {
   const run = await readRunRow(runId)
-  if (!run) throw new HttpError(404, 'There is no such workflow run.')
+  if (!run) throw noSuchRun()
   return run
 }
 

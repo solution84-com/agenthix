@@ -5,6 +5,8 @@ import { isFinal, useBackgroundRead } from '@agenthix/ui/attention'
 import { AppLayout } from '../../shared/layouts/AppLayout'
 import { ProjectFactsPage } from './ProjectFactsPage'
 import type { ProjectFact } from '../screen/TakeOver'
+import { NotFound } from '../../notFound/NotFound'
+import { noRecord } from '../../notFound/notFoundWords'
 
 /** The read of the project its page made (`useProjectPlace`): what it answered, or why it didn't. */
 export type ProjectRead = { data: unknown; error: unknown; isLoading: boolean; dataUpdatedAt: number; refetch: () => unknown }
@@ -15,8 +17,9 @@ export type ProjectRead = { data: unknown; error: unknown; isLoading: boolean; d
  * (spaces spec S9b, N21a). It is handed the page's own read and makes none: a second reader of a failed query starts it
  * again, the page then waits for that, and neither ever ends. With no read, the page is only waiting.
  */
-export function ProjectPlaceMissing({ read: query }: { read?: ProjectRead }) {
-  const { key } = useParams<{ key: string }>()
+export function ProjectPlaceMissing({ read: query, projectKey }: { read?: ProjectRead; /** Its key, where the address has it in its query. */ projectKey?: string }) {
+  const params = useParams<{ key: string }>()
+  const key = projectKey ?? params.key
   const read = useBackgroundRead(query ?? { data: undefined, error: null, dataUpdatedAt: 0, refetch: () => undefined }, { what: 'The project' })
   const { data: mySettings } = useQuery(getUserSettings)
   const isOrgAdmin = (mySettings as { role?: string } | undefined)?.role === 'ADMIN'
@@ -37,9 +40,11 @@ export function ProjectPlaceMissing({ read: query }: { read?: ProjectRead }) {
   const unread = (!waiting && read.failedWithoutData && !isFinal(query?.error)) || factsUnread
   return (
     <AppLayout breadcrumbs={[{ label: 'Projects', href: '/projects' }, { label: waiting ? '…' : unread ? 'Project' : 'Not found' }]}>
-      <div className="flex h-full items-center justify-center">
-        {unread ? (factsUnread ? factsRead.nudge : read.nudge) : <span className="text-body text-text-muted">{waiting ? 'Loading…' : 'Project not found'}</span>}
-      </div>
+      {!waiting && !unread ? <NotFound words={noRecord('project', key)} /> : (
+        <div className="flex h-full items-center justify-center">
+          {unread ? (factsUnread ? factsRead.nudge : read.nudge) : <span className="text-body text-text-muted">Loading…</span>}
+        </div>
+      )}
     </AppLayout>
   )
 }

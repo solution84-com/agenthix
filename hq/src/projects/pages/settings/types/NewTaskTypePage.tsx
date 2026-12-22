@@ -14,6 +14,7 @@ import { TypeNameField } from './TypeNameField'
 import { taskTypePath } from './typePaths'
 import { alreadyHereWords } from './typeRules'
 import { PageRoleLine } from '../../../components/RoleLine'
+import { ProjectPlaceMissing } from '../../../place/ProjectPlaceMissing'
 
 type Choice = { id: string; title: string; from: string | null; name: string; columns: TypeColumnDefinition[]; assetId: string | null }
 
@@ -44,7 +45,7 @@ function ChoiceCard({ choice, on, onPick }: { choice: Choice; on: boolean; onPic
 export function NewTaskTypePage() {
   const { key = '' } = useParams<{ key: string }>()
   const navigate = useNavigate()
-  const { project, place } = useProjectPlace(key)
+  const { project, place, read: projectRead } = useProjectPlace(key)
   const projectId = project?.id
   const mayChange = useMayWork(projectId)
   const { data: templates } = useQuery(getNewTaskTypeChoices, projectId ? { projectId } : undefined, { enabled: !!projectId && mayChange })
@@ -74,6 +75,7 @@ export function NewTaskTypePage() {
     made.then(t => navigate(taskTypePath(key, t.id)), err => attention.show({ title: 'The type was not made', text: refusalText(err), retry: create }))
   }
 
+  if (!project && projectRead.error) return <ProjectPlaceMissing read={projectRead} />
   return (
     <SettingsFormFrame
       projectKey={key} place={place} projectName={project?.name} title="New task type" under="From a Library template, or blank."

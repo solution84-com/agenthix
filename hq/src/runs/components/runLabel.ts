@@ -21,5 +21,7 @@ export function runLabelOf(view: RunPageView | null | undefined): RunLabel {
 /** The open run's name, read with the run's page; null while no run is open. */
 export function useRunLabel(runId: string | null, sessionId: string | null): RunLabel | null {
   const { data } = useQuery(getRunPage, { runId: runId ?? '', ...(sessionId ? { sessionId } : {}) }, { enabled: !!runId })
-  return runId ? runLabelOf(data as RunPageView | null | undefined) : null
+  // Read, and not there or not theirs to see.
+  if (runId && data === null) return { crumb: 'Not found', title: 'Not found', under: null }
+  return runId ? runLabelOf(data as RunPageView | undefined) : null
 }

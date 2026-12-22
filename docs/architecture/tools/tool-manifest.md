@@ -133,7 +133,7 @@ at `ask` are not a manifest at all: hq holds the call as an operation until it i
 |---|---|
 | Conversation (flag on) | The work bar's request row, from the conversation's record |
 | Chat | `ManifestApprovalBubble`, below the agent's reply in the chat panel (`ui/src/sessions/ManifestApprovalBubble.tsx`); it leaves the screen when a newer run in the conversation reports its status (`agentRunStatus`) |
-| Task | A comment on the task (`ui/src/sessions/ManifestApprovalComment.tsx`, through `hq/src/projects/components/ManifestApprovalComment.tsx`) |
+| Task | The task's own page, in what it needs now (`ManifestApprovalBubble`, through `hq/src/projects/components/TaskWaiting.tsx`) |
 
 The pending state is read back from the run's `manifestStatus` when the page reloads, so the card always
 shows the run's real state.

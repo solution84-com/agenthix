@@ -61,6 +61,10 @@ its reply, marked as waiting, with **Send now**, which stops the reply to answer
   while there is more below, and a dot on it means a new answer has arrived. In a voice conversation your words move to
   the top as you speak, and the answer is followed a line at a time, a few lines above the box. The very top of a
   conversation is marked **Start of the conversation**.
+  The conversation's scroll bar is always shown in Chrome, Edge and Safari. Firefox follows your system's setting
+  instead: on a Mac set to show scroll bars **Automatically** it shows the bar only while you scroll, and no setting of
+  the page can change that. To keep it in view, set **Show scroll bars** to **Always** in System Settings under
+  Appearance.
 - **The message box** has two rows: what you type, then the **model** as a button of its own (at the left, after the
   plus when there is one) and, at the right, dictation and the send button. Rest the pointer on the send button to read
   *Send (Enter) · Shift+Enter for a new line*.

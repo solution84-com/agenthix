@@ -79,14 +79,14 @@ export function useArtefactActions(conversationId: string | null) {
           if (a.state === 'ready' || a.state === 'no-files-address') saveFrom(a.link)
           else attention.show({ title: `${path.split('/').pop()} was not downloaded`, text: notReadyWords(a.state), retry: a.state === 'no-relay' ? run : undefined })
         })
-        .catch((err: unknown) => attention.show({ title: `${path.split('/').pop()} was not downloaded`, text: actionErrorText(err, "HQ didn't answer."), retry: run }))
+        .catch((err: unknown) => attention.show({ title: `${path.split('/').pop()} was not downloaded`, text: actionErrorText(err), retry: run }))
     }
     run()
   }, [attention])
 
   const press = useCallback((title: string, action: () => Promise<unknown>, done?: () => void) => {
     const run = () => {
-      action().then(() => done?.()).catch((err: unknown) => attention.show({ title, text: actionErrorText(err, "HQ didn't answer, so nothing was changed."), retry: run }))
+      action().then(() => done?.()).catch((err: unknown) => attention.show({ title, text: actionErrorText(err), retry: run }))
     }
     run()
   }, [attention])

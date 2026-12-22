@@ -99,6 +99,17 @@ describe('the panel view', () => {
     expect(triggerAgentRun).toHaveBeenLastCalledWith({ sessionId: 's1', inputText: 'Add a line about the voice sounds' })
   })
 
+  it.each([
+    ['no answer', Object.assign(new Error('Request failed due to a network error: POST http://hq/x'), { name: 'NetworkError' }), 'HQ did not answer.'],
+    ['a 500', Object.assign(new Error('Request failed with status code 500: POST http://hq/x'), { statusCode: 500 }), 'Something went wrong in HQ.'],
+    ['a 403', Object.assign(new Error('Only members may send here.'), { statusCode: 403 }), 'Only members may send here.'],
+    ['a 404', Object.assign(new Error('Request failed with status code 404: POST http://hq/x'), { statusCode: 404 }), 'This could not be found.'],
+  ])('a message not sent for %s says that', async (_, error, words) => {
+    render(<PanelChatView sessionId="s1" socket={null} queries={queries()} actions={actions({ triggerAgentRun: vi.fn().mockRejectedValue(error) })} />)
+    await type('hello')
+    await waitFor(() => expect(screen.getByRole('status').textContent).toContain(`Not sent: ${words}`))
+  })
+
   it('a message accepted while the agent works, whose re-read fails, is never "Not sent"', async () => {
     const getSession = vi.fn().mockResolvedValueOnce(session).mockRejectedValue(new Error('down'))
     const triggerAgentRun = vi.fn().mockResolvedValue({ id: 'r1' })
@@ -122,5 +133,51 @@ describe('the panel view', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
     await waitFor(() => expect(screen.queryByText(/could not be stopped/)).toBeNull())
     expect(cancelAgentRun).toHaveBeenCalledTimes(2)
+  })
+  /** A socket whose events the test sends. */
+  const fakeSocket = () => {
+    const handlers = new Map<string, Set<(d: unknown) => void>>()
+    const socket = {
+      connected: true, emit: () => {},
+      on: (e: string, f: (d: unknown) => void) => { handlers.set(e, (handlers.get(e) ?? new Set()).add(f)) },
+      off: (e: string, f: (d: unknown) => void) => { handlers.get(e)?.delete(f) },
+    }
+    return { socket: socket as never, fire: (e: string, d: unknown) => act(async () => { handlers.get(e)?.forEach(f => f(d)) }) }
+  }
+  const noAnswer = Object.assign(new Error('Request failed due to a network error: POST http://localhost:4101/operations/x'), { name: 'NetworkError' })
+
+  it('"Not sent" goes when the box is emptied, and does not come back with other words', async () => {
+    render(<PanelChatView sessionId="s1" socket={null} queries={queries()} actions={actions({ triggerAgentRun: vi.fn().mockRejectedValue(noAnswer) })} />)
+    const box = await type('hello')
+    await screen.findByText(/Not sent/)
+    fireEvent.change(box, { target: { value: '' } })
+    expect(screen.queryByText(/Not sent/)).toBeNull()
+    fireEvent.change(box, { target: { value: 'something else' } })
+    expect(screen.queryByText(/Not sent/)).toBeNull()
+  })
+
+  it.each([
+    ['its reply ends', [['agentRunStatus', { runId: 'r1', status: 'COMPLETED' }]]],
+    ['another reply overtakes it', [['agentRunStatus', { runId: 'r1', status: 'COMPLETED' }], ['agentStreamDelta', { runId: 'r2', textDelta: 'Next' }]]],
+  ] as [string, [string, unknown][]][])('a Stop that failed leaves no line once %s', async (_, events) => {
+    const { socket, fire } = fakeSocket()
+    render(<PanelChatView sessionId="s1" socket={socket} queries={queries()} actions={actions({ cancelAgentRun: vi.fn().mockRejectedValue(noAnswer) })} />)
+    await type('go')
+    fireEvent.click(await screen.findByRole('button', { name: 'Stop' }))
+    expect(await screen.findByText('The reply could not be stopped: HQ did not answer.')).toBeTruthy()
+    for (const [event, data] of events) await fire(event, data)
+    expect(screen.queryByText(/could not be stopped/)).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
+  })
+
+  it("a waiting message's failed Send now leaves no line once the message no longer waits", async () => {
+    const waiting = { ...session, entries: [{ id: 'e1', kind: 'MESSAGE', role: 'USER', content: 'later', runId: 'r9', runStatus: 'PENDING', createdAt: new Date().toISOString() }] } as unknown as SessionDetail
+    const getSession = vi.fn().mockResolvedValueOnce(waiting).mockResolvedValue(session)
+    const { socket, fire } = fakeSocket()
+    render(<PanelChatView sessionId="s1" socket={socket} queries={queries(getSession)} actions={actions({ sendWaitingMessageNow: vi.fn().mockRejectedValue(noAnswer) })} />)
+    fireEvent.click(await screen.findByRole('button', { name: /Send now/ }))
+    expect(await screen.findByRole('button', { name: 'Try again' })).toBeTruthy()
+    await fire('agentRunStatus', { runId: 'r9', status: 'COMPLETED' })
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull())
   })
 })

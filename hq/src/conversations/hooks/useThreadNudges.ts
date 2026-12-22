@@ -1,5 +1,8 @@
 import { createContext, useCallback, useMemo, useState } from 'react'
 
+/** The reply on screen when it was said (null for none), a message that waited, a request for an okay, or work underway. */
+export type LineCause = { turnId: string | null } | { waitingId: string } | { requestId: string } | { workId: string }
+
 /**
  * A conversation's own failure, said as a line after its thread's last message (handler 9): what did not happen, why,
  * and Try again where there is a way. Not stored: gone on a reload, or once the same action works.
@@ -11,6 +14,8 @@ export type ThreadNudge = {
   retry?: () => void
   /** The action's own words, in place of "Try again" (as "Start voice"). */
   actionLabel?: string
+  /** What the line is about; once that is over the line goes, so its Try again never outlives it (`useSettledLines`). */
+  about?: LineCause
 }
 
 export type ThreadNudges = {

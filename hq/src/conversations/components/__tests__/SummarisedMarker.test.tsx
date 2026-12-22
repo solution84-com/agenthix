@@ -69,11 +69,10 @@ describe('the summarised marker @SC-984', () => {
   })
 
   it('says in place of the segment that it cannot be read', () => {
-    h.segment = { data: undefined, error: new Error('Segment not found'), isLoading: false }
+    h.segment = { data: undefined, error: Object.assign(new Error('Segment not found'), { statusCode: 404 }), isLoading: false }
     render(<MemoryRouter><MessageItem message={marker(body)} agent={null} work={work} /></MemoryRouter>)
     fireEvent.click(screen.getByRole('button', { expanded: false }))
-    expect(screen.getByText('The summarised messages could not be read')).toBeTruthy()
-    expect(screen.getByText('HQ did not answer.')).toBeTruthy()
+    expect(screen.getByRole('status').textContent).toBe('Segment not found')
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 })
