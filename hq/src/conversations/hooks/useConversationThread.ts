@@ -257,13 +257,13 @@ export function useConversationThread(conversationId: string) {
   /**
    * Runs an action of the person's on the conversation; its refusal is a line after the thread's last message, in the
    * server's words, with Try again, and goes once the same action works or what it is `about` is over. What it changed
-   * is read again quietly.
+   * is read again quietly. `again` is what Try again does when the press does more than `run`.
    */
-  const act = useCallback(async (key: string, title: string, run: () => Promise<unknown>, about?: LineCause): Promise<boolean> => {
+  const act = useCallback(async (key: string, title: string, run: () => Promise<unknown>, about?: LineCause, again?: () => unknown): Promise<boolean> => {
     try {
       await run()
     } catch (err) {
-      push({ key, text: threadLine(title, actionErrorText(err)), retry: () => void act(key, title, run, about), about })
+      push({ key, text: threadLine(title, actionErrorText(err)), retry: () => void (again ? again() : act(key, title, run, about)), about })
       return false
     }
     clear(key)
@@ -364,7 +364,7 @@ export function useConversationThread(conversationId: string) {
     answerAttempt.current = clientIdFor(answerAttempt.current, `${operationId}:${answer}:${note ?? ''}`)
     const { id } = answerAttempt.current
     setAnswering(true)
-    const ok = await act(`answer:${operationId}`, 'The request was not answered', () => answerConversationApproval({ conversationId, operationId, answer, note, clientMessageId: id }), { requestId: operationId })
+    const ok = await act(`answer:${operationId}`, 'The request was not answered', () => answerConversationApproval({ conversationId, operationId, answer, note, clientMessageId: id }), { requestId: operationId }, () => answerApproval(operationId, answer, note))
     setAnswering(false)
     if (ok) answerAttempt.current = null
     refetchActivity()
@@ -373,7 +373,7 @@ export function useConversationThread(conversationId: string) {
 
   const stopOperation = useCallback(async (operationId: string): Promise<boolean> => {
     setAnswering(true)
-    const ok = await act(`stop:${operationId}`, 'The work was not stopped', () => cancelConversationOperation({ conversationId, operationId }), { workId: operationId })
+    const ok = await act(`stop:${operationId}`, 'The work was not stopped', () => cancelConversationOperation({ conversationId, operationId }), { workId: operationId }, () => stopOperation(operationId))
     setAnswering(false)
     refetchActivity()
     return ok

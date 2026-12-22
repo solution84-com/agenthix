@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { GROUP_TITLES, platformDomain } from './toolLabels'
 import { AddPattern, GroupHeading, PatternRow, ToolRow } from './ToolRows'
 import type { PermissionsDraft } from './permissionsModel'
@@ -14,7 +14,7 @@ export interface ToolGroupsActions {
   onRemovePattern: (pattern: string) => void
 }
 
-type Common = { draft: PermissionsDraft; readOnly: boolean } & ToolGroupsActions
+type Common = { draft: PermissionsDraft; /** What is saved now, which `draft` changes. */ saved: PermissionsDraft; readOnly: boolean } & ToolGroupsActions
 
 function rows(c: Common, group: ToolGroupId, only?: (name: string) => boolean) {
   const narrowing = c.draft.level === 'narrowing'
@@ -39,15 +39,10 @@ function Commands(c: Common) {
 
 function Web(c: Common) {
   const notes = riskNotes(c.draft)
-  // A risky combination is said under the group once a change makes it, before Save, and stays while it holds; one
-  // already saved is not said again on opening.
-  const opened = useRef<string | null>(null)
-  const [changed, setChanged] = useState(false)
-  const seen = notes.map(n => n.title).join('|')
-  useEffect(() => {
-    if (opened.current === null) { opened.current = seen; return }
-    if (seen !== opened.current) setChanged(true)
-  }, [seen])
+  // A risky combination is said under the group once a change makes it, before Save, and goes once it is saved; one
+  // already saved is not said on opening.
+  const titles = (d: PermissionsDraft) => riskNotes(d).map(n => n.title).join('|')
+  const changed = titles(c.draft) !== titles(c.saved)
   return (
     <section aria-label={GROUP_TITLES.web}>
       <GroupHeading title={GROUP_TITLES.web} onSetAll={c.readOnly ? undefined : s => c.onGroup('web', s)} />

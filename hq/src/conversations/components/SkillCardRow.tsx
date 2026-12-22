@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { isFinal, useBackgroundRead } from '@agenthix/ui/attention'
+import { ReadFailedLine } from '../../shared/siteRead'
 import {
   useAction, useQuery, acceptSkillProposal, aimSkillProposal, getSkillDraftCard, getSkillProposal, publishAssetDraft,
   publishPlaceSkillDraft, rejectSkillProposal,
@@ -26,6 +27,11 @@ function Unavailable({ text }: { text: string }) {
   return <p className="px-3 py-2 text-micro text-text-muted">{text}</p>
 }
 
+/** A read that did not come back: one line, as the card is, with Try again. */
+function Unread(props: { error: unknown; what: string; retry: () => void }) {
+  return <div className="px-3 py-2"><ReadFailedLine {...props} /></div>
+}
+
 function ProposalRow({ proposalId }: { proposalId: string }) {
   const query = useQuery(getSkillProposal, { proposalId })
   const { data, error: readError, refetch } = query
@@ -36,7 +42,7 @@ function ProposalRow({ proposalId }: { proposalId: string }) {
   const [state, setState] = useState<{ busy: boolean; error: string | null }>({ busy: false, error: null })
   const last = useRef<(() => void) | null>(null)
   // One who may not see it gets the plain line (a final answer); a read that did not come back says so, with Try again.
-  if (!data && readError) return isFinal(readError) ? <Unavailable text="A skill was proposed here." /> : <>{read.nudge}</>
+  if (!data && readError) return isFinal(readError) ? <Unavailable text="A skill was proposed here." /> : <Unread error={readError} what="The skill proposal" retry={() => void refetch()} />
   if (!data) return null
   const run = async (work: () => Promise<unknown>, fallback: string) => {
     last.current = () => void run(work, fallback)
@@ -76,7 +82,7 @@ function DraftRow({ card }: { card: Extract<SkillCardRef, { kind: 'draft' }> }) 
   const publishPlace = useAction(publishPlaceSkillDraft)
   const [state, setState] = useState<{ busy: boolean; error: string | null }>({ busy: false, error: null })
   const [publishedHere, setPublishedHere] = useState(false)
-  if (!data && readError) return isFinal(readError) ? <Unavailable text={`A draft of ${card.name} was changed here.`} /> : <>{read.nudge}</>
+  if (!data && readError) return isFinal(readError) ? <Unavailable text={`A draft of ${card.name} was changed here.`} /> : <Unread error={readError} what={`The draft of ${card.name}`} retry={() => void refetch()} />
   if (!data) return null
   const onPublish = async (note: string) => {
     setState({ busy: true, error: null })

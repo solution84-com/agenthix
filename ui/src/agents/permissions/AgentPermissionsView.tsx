@@ -101,7 +101,7 @@ export function AgentPermissionsView({ initial, agentName, title, canChange, onS
         <PresetChips presets={presets} selected={selectedPreset} readOnly={!canChange} onPick={pickPreset} />
         {narrowing && <p className="text-micro text-text-muted">A preset never loosens the organisation&apos;s: each tool takes the stricter of the two.</p>}
         <ToolGroups
-          draft={draft} readOnly={!canChange}
+          draft={draft} saved={initial} readOnly={!canChange}
           onTool={(n, s) => change(setToolState(draft, n, s))}
           onGroup={(g, s) => change(setGroupState(draft, g, s))}
           onPattern={(p, s) => change(setPatternState(draft, p, s))}

@@ -101,6 +101,27 @@ describe('an editable section of the instructions @SC-1908', () => {
   })
 })
 
+describe('a saved section of the instructions @SC-1941', () => {
+  it('shows what was saved even when the instructions cannot be read again', async () => {
+    const section = (content: string) => ({ sections: [{ key: 'instructions', label: 'Instructions', content, editable: true }] })
+    const getAgentPromptPreview = vi.fn().mockResolvedValueOnce(section('old words'))
+      .mockRejectedValue(Object.assign(new Error('No.'), { statusCode: 403 }))
+    const slots = {
+      renderMarkdown: ({ content }: { content: string }) => <span>{content}</span>,
+      renderEditor: ({ value, onChange }: { value: string; onChange: (v: string) => void }) => <textarea aria-label="words" value={value} onChange={e => onChange(e.target.value)} />,
+    } as never
+    const updateAgentFile = vi.fn().mockResolvedValue(undefined)
+    render(<PromptTab agent={agent} queries={{ getAgentPromptPreview } as never} actions={{ updateAgentFile } as never} slots={slots} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit Instructions' }))
+    fireEvent.change(screen.getByLabelText('words'), { target: { value: 'new words' } })
+    fireEvent.click(screen.getByRole('button', { name: /^Save/ }))
+    expect(await screen.findByText('new words')).toBeTruthy()
+    await waitFor(() => expect(getAgentPromptPreview).toHaveBeenCalledTimes(2))
+    expect(updateAgentFile).toHaveBeenCalledWith(expect.objectContaining({ content: 'new words' }))
+    expect(screen.queryByText('old words')).toBeNull()
+  })
+})
+
 describe('the new-agent form', () => {
   it('is a dialog whose labels belong to their inputs, and Escape closes it', () => {
     const onClose = vi.fn()

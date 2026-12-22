@@ -46,6 +46,8 @@ vi.mock('@agenthix/ui/attention', async (original) => ({
 
 import { useConversationThread } from '../useConversationThread'
 
+type Thread = ReturnType<typeof useConversationThread>
+
 function msg(seq: number, over: Partial<ConversationMessageView> = {}): ConversationMessageView {
   return {
     id: `m${seq}`, seq, clientMessageId: null, role: 'PERSON', authorId: 'u1', agentId: null, kind: 'TEXT',
@@ -264,6 +266,23 @@ describe('the work underway @SC-972 @SC-1009', () => {
     const [first, second] = h.answer.mock.calls.map((c) => c[0])
     expect(first).toMatchObject({ conversationId: 'c1', operationId: 'o1', answer: 'approve' })
     expect(second.clientMessageId).toBe(first.clientMessageId)
+  })
+
+  it.each([
+    ['Approve', h.answer, (t: Thread) => t.answerApproval('o1', 'approve')],
+    ['Stop', h.cancelOp, (t: Thread) => t.stopOperation('o1')],
+  ])('shows %s as being answered on Try again too, as on the first press', async (_name, server, press) => {
+    server.mockRejectedValueOnce(new Error('Not built yet'))
+    const { result } = await mounted()
+    await act(() => press(result.current))
+    expect(result.current.answering).toBe(false)
+    let done!: () => void
+    server.mockReturnValueOnce(new Promise<void>((r) => { done = r }))
+    act(() => { result.current.nudges.nudges[0]!.retry!() })
+    expect(result.current.answering).toBe(true)
+    await act(async () => { done() })
+    expect(result.current.answering).toBe(false)
+    expect(result.current.nudges.nudges).toEqual([])
   })
 
   it('stops work and shows the server\'s words when it refuses', async () => {

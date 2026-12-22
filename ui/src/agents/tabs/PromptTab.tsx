@@ -116,7 +116,9 @@ export function PromptTab({ agent, queries, actions, slots }: PromptTabProps) {
     setSaveError(null)
     try {
       await actions.updateAgentFile({ agentId: agent.id, filename, content: editContent })
-      await refetchPreview()
+      // What was saved shows at once, so a re-read that fails never leaves the words from before the save.
+      setPreview(held => held && { sections: held.sections.map(s => (s.key === editingKey ? { ...s, content: editContent } : s)) })
+      void refetchPreview()
       setEditingKey(null)
       setEditContent('')
     } catch (err) {

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useLocation } from 'react-router'
 import { exchangeMobileAuthToken } from 'wasp/client/operations'
-import { ReadFailure, isFinal, retryRead } from '@agenthix/ui/attention'
+import { ReadFailure, isFinal } from '@agenthix/ui/attention'
 
 declare global {
   interface Window {
@@ -10,7 +10,7 @@ declare global {
 }
 
 type Status = 'loading' | 'success' | 'error'
-// `unread`: HQ gave no final answer through the retries, so the code may still be good: Try again.
+// `unread`: HQ gave no final answer, so the code may still be good: Try again.
 type ErrorReason = 'expired' | 'used' | 'invalid' | 'unread'
 
 export function MobileConnectPage() {
@@ -27,7 +27,9 @@ export function MobileConnectPage() {
       return
     }
     setStatus('loading')
-    retryRead(() => exchangeMobileAuthToken({ token }))
+    // Asked once: the code works once, so an answer lost on the way may have used it, and asking again on its own would
+    // say someone had. Try again is the person's.
+    exchangeMobileAuthToken({ token })
       .then(({ sessionId }) => {
         localStorage.setItem('wasp:sessionId', JSON.stringify(sessionId))
         window.ReactNativeWebView?.postMessage(
