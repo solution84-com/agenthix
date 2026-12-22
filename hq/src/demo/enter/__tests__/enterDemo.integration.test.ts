@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import fs from 'node:fs/promises'
+import path from 'node:path'
 import { prisma } from '../../../test/db'
 
 // Enter the demo against the real test database: a visitor account each press, the member role and never an admin,
@@ -26,6 +28,7 @@ import { setDemoModeForTests } from '../../demoMode'
 import { ACTIVE_WINDOW_MS, activeVisitors, markSeen } from '../../activeVisitors'
 import { resetRateLimit } from '../../../server/rateLimit'
 import { createProject, createUserWithRole } from '../../../test/factories'
+import { getHqStorageRoot } from '../../../server/hqStoragePaths'
 
 beforeEach(async () => {
   await resetRateLimit()
@@ -45,6 +48,17 @@ describe('Enter the demo', () => {
     expect(isVisitorUsername(username)).toBe(true)
     expect(user.displayName).toBe(`Visitor ${visitorNumber(username)}`)
     expect(user.settings?.role).toBe('MEMBER')
+  })
+
+  it('gives a visitor a cover when they join, drawn as a person\'s default, and their initials for a face @SC-2005', async () => {
+    const entered = await enterDemo('203.0.113.7')
+    if (!entered.ok) throw new Error('not entered')
+    const { auth } = await prisma.session.findUniqueOrThrow({ where: { id: entered.sessionId }, include: { auth: true } })
+    const visitor = await prisma.user.findUniqueOrThrow({ where: { id: auth.userId! } })
+    expect(visitor.coverUrl).toMatch(new RegExp(`^/people/${visitor.id}/images/`))
+    expect(visitor.coverRecipe).toMatchObject({ kind: 'cover' })
+    expect(visitor).toMatchObject({ avatarUrl: null, avatarRecipe: null })
+    expect(await fs.stat(path.join(getHqStorageRoot(), String(visitor.coverUrl)))).toBeTruthy()
   })
 
   it('stops an address after its cap for the hour @SC-1950', async () => {
