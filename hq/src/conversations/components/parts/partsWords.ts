@@ -3,6 +3,7 @@
  * React: a block's mark, the message box's *To:* and who can read what is typed, the line when a place is lost, and
  * the two lines hq writes in place of an answer. Nothing on screen is called a channel.
  */
+import { pressFailureAnd } from '../../../shared/failureWords'
 import type { ConversationPartRef, ConversationPartView, SharedFrom } from '@agenthix/core'
 
 /** "A", "A and B", "A, B and C". */
@@ -63,10 +64,10 @@ export function readersLine(part: ConversationPartView, others: readonly Other[]
 }
 
 /** Under the box while Send waits for the parts (handler 11: a refused control's reason, in place). */
-export function sendHeldWords(held: 'reading' | 'failed'): string {
+export function sendHeldWords(held: 'reading' | 'failed', error?: unknown): string {
   return held === 'reading'
     ? 'Checking who can read it…'
-    : 'Who can read it could not be checked: HQ did not answer. Send waits until it can.'
+    : `Who can read it could not be checked: ${pressFailureAnd(error, undefined, 'Send waits until it can.')}`
 }
 
 /** The placeholder of a box that offers the choice and sends to everyone. */

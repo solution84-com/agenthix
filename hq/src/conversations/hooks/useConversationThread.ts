@@ -57,6 +57,7 @@ export function useConversationThread(conversationId: string) {
   const [loadError, setLoadError] = useState<unknown>(null)
   // Earlier messages could not be read through the retries: said at the top of the thread, until Try again.
   const [olderFailed, setOlderFailed] = useState(false)
+  const [olderError, setOlderError] = useState<unknown>(null)
   const [pressFailure, setPressFailure] = useState<string | null>(null)
   const [pressHeld, setPressHeld] = useState(false)
   // Why the message in the box was not sent: said in the box's own slot, the words kept in it.
@@ -245,7 +246,7 @@ export function useConversationThread(conversationId: string) {
         setPressFailure(actionErrorText(err))
         // The scroll and the fill do not read again until a press works: the dialog has said it.
         setPressHeld(true)
-      } else setOlderFailed(true)
+      } else { setOlderError(err); setOlderFailed(true) }
     } finally {
       setLoadingOlder(false)
     }
@@ -390,6 +391,7 @@ export function useConversationThread(conversationId: string) {
     loadError,
     retryLoad: loadFirst,
     olderFailed,
+    olderError,
     olderPressFailure: pressFailure,
     clearOlderPressFailure: () => setPressFailure(null),
     olderHeld: pressHeld,

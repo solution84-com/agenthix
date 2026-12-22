@@ -8,6 +8,7 @@ import { DEMO_GUIDE_URL, DEMO_PRIVACY_URL } from './useDemo'
 
 const TERMS_URL = 'https://agenthix.com/terms/'
 const PRIVACY_POLICY_URL = 'https://agenthix.com/privacy/'
+import { pressFailureWords } from '../shared/failureWords'
 
 /** What the notice says after its two links (live demo spec, *Getting in*). */
 export const DEMO_NOTICE_TAIL = `Don't type anything personal: the demo is shared and wiped every ${DEMO_RESET_EVERY_HOURS} hours.`
@@ -40,7 +41,7 @@ export function EnterDemoPanel({ nextResetAt, lastResetAt = null, leave = leaveF
       const e = handleApiError(err) as { statusCode?: number; data?: { error?: string; reason?: string } }
       if (e.data?.reason === 'address') setStopped({ label: 'Too many visitors from your network', text: e.data.error ?? 'Too many visitors from your network this hour. Try again later.' })
       else if (e.data?.reason === 'full') setStopped({ label: 'The demo is full', text: e.data.error ?? 'The demo is full right now. Come back in a little while.' })
-      else attention.show({ title: 'Could not enter the demo', text: 'HQ did not answer. Try again.', retry: () => void enter() })
+      else attention.show({ title: 'Could not enter the demo', text: e.data?.error ?? pressFailureWords(e), retry: () => void enter() })
     } finally {
       setBusy(false)
     }

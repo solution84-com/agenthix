@@ -103,7 +103,7 @@ export function useSharedFiles(conversationId: string, share: ShareOne) {
         update(item.id, { state: 'kept', kept: file, progress: undefined })
         kept.push(file)
       } catch (err) {
-        update(item.id, { state: 'failed', progress: undefined, error: `${item.file.name || 'A file'} wasn't added: ${actionErrorText(err, "HQ didn't answer.")}` })
+        update(item.id, { state: 'failed', progress: undefined, error: `${item.file.name || 'A file'} wasn't added: ${actionErrorText(err)}` })
         return null
       }
     }

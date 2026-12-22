@@ -63,8 +63,10 @@ notice box; `role="alert"` outside the dialog; the browser's `alert`, `confirm` 
 - **A nudge never moves a control.** It uses a slot that is there anyway (in place of the content, a meta line, a
   row's detail, after a thread's last message); it wraps as one sentence with its action whole; `role="status"`.
 - **A shared component used in a thread and elsewhere** takes its handler from its caller (9 in a thread, 1 elsewhere).
-- **Words say what is true.** "HQ did not answer" only when it was HQ; a Fleet Console read that failed names the
-  Fleet Console or Cloud.
+- **Words say what is true.** `failureWords` decides them from the failure, for a press and a read alike: "HQ did not
+  answer" only when no answer came, "Something went wrong in HQ" for its own error, HQ's words for a refusal. Hand the
+  failure over (`<ReadFailure error={…}>`, `useBackgroundRead`, `pressFailureWords`); never write the cause by hand. A
+  Fleet Console read that failed names the Fleet Console or Cloud.
 
 ## The retry policy
 

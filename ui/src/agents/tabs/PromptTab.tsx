@@ -13,7 +13,7 @@ import {
 } from '../promptSections'
 import { useAttentionWhen } from '../../attention/useAttentionWhen'
 import { ReadFailure } from '../../attention/ReadFailure'
-import { isFinal, retryRead } from '../../attention/retry'
+import { retryRead } from '../../attention/retry'
 
 export type PromptMode = 'chat' | 'task'
 
@@ -68,7 +68,7 @@ export function PromptTab({ agent, queries, actions, slots }: PromptTabProps) {
 
   const [preview, setPreview] = useState<{ sections: PromptSection[] } | null>(null)
   // The preview's read failed through its retries: said in place of it, a final answer in its own words.
-  const [previewError, setPreviewError] = useState<{ final: string | null } | null>(null)
+  const [previewError, setPreviewError] = useState<{ error: unknown } | null>(null)
   // The host may build `queries` inline; a new object alone must not refetch.
   const queriesRef = useRef(queries)
   queriesRef.current = queries
@@ -81,7 +81,7 @@ export function PromptTab({ agent, queries, actions, slots }: PromptTabProps) {
       const r = await retryRead(() => queriesRef.current.getAgentPromptPreview({ agentId: agent.id, mode }))
       if (ticket === latestRequest.current) setPreview(r)
     } catch (err) {
-      if (ticket === latestRequest.current) setPreviewError({ final: isFinal(err) ? (err as Error)?.message || 'These instructions are not there for you.' : null })
+      if (ticket === latestRequest.current) setPreviewError({ error: err })
     }
   }, [agent.id, mode])
   useEffect(() => {
@@ -159,9 +159,7 @@ export function PromptTab({ agent, queries, actions, slots }: PromptTabProps) {
 
         {errorDialog}
         {!preview && previewError ? (
-          previewError.final !== null
-            ? <ReadFailure what="The instructions" final={previewError.final} />
-            : <ReadFailure what="The instructions" retry={() => void refetchPreview()} />
+          <ReadFailure what="The instructions" error={previewError.error} retry={() => void refetchPreview()} />
         ) : !preview ? (
           <div className="flex items-center justify-center py-12">
             <Loader2 className="w-5 h-5 text-text-muted/70 animate-spin" />

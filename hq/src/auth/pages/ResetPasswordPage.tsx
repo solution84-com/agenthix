@@ -8,21 +8,22 @@ import { AuthLayout } from './parts/AuthLayout'
 import { Field, Heading, PRIMARY, ProblemScreen, SECONDARY, SignInInstead } from './parts/authUi'
 import { initialOf, usePublicIdentity, type ShownIdentity } from './parts/orgCard'
 import { ShowAttention, retryRead } from '@agenthix/ui/attention'
+import { pressFailureWords } from '../../shared/failureWords'
 
 type ResetView = { person: { name: string; handle: string | null }; madeBy: { name: string } | null; expiresAt: string; org: ShownIdentity }
-type Read = { view: ResetView } | { problem: string } | { unreachable: true }
+type Read = { view: ResetView } | { problem: string } | { unread: string }
 
 async function readReset(token: string): Promise<Read> {
   try {
     const res = await retryRead(async () => {
       const answer = await fetch('/api/auth/password-reset/read', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token }) })
-      if (answer.status >= 500) throw Object.assign(new Error('HQ did not answer.'), { status: answer.status })
+      if (answer.status >= 500) throw { status: answer.status }
       return answer
     })
     const data = await res.json().catch(() => ({}))
     return res.ok ? { view: data as ResetView } : { problem: data.error ?? "This reset link doesn't work." }
-  } catch {
-    return { unreachable: true }
+  } catch (error) {
+    return { unread: pressFailureWords(error) }
   }
 }
 
@@ -86,10 +87,10 @@ export function ResetPasswordPage() {
   }
 
   if (!read) return <div className="min-h-screen bg-surface-1" />
-  if ('unreachable' in read) {
+  if ('unread' in read) {
     return (
       <ProblemScreen identity={publicIdentity} title="The reset link could not be read" actions={<button type="button" className={SECONDARY} onClick={() => token && load(token)}>Try again</button>}>
-        HQ did not answer.
+        {read.unread}
       </ProblemScreen>
     )
   }

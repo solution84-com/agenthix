@@ -163,7 +163,7 @@ describe('a failed panel stays (P17, T5)', () => {
     wait(HOVER_OPEN_MS)
     const p = panel('floating')!
     expect(within(p).getByText('Your space could not be read')).toBeTruthy()
-    expect(within(p).getByText('HQ did not answer.')).toBeTruthy()
+    expect(within(p).getByText('Something went wrong in HQ.')).toBeTruthy()
     expect(within(p).queryByRole('button', { name: /close/i })).toBeNull()
     fireEvent.mouseLeave(rail('Spaces'))
     wait(HOVER_CLOSE_MS * 5)

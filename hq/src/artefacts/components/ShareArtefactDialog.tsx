@@ -3,7 +3,7 @@ import { Eye, Files, Info, Share } from 'lucide-react'
 import { getArtefactSharePreview, getConversationHeader, shareConversationArtefact, useQuery } from 'wasp/client/operations'
 import { formatTime } from '@agenthix/ui/sessions'
 import { Button, Modal } from '@agenthix/ui/primitives'
-import { ReadFailure, isFinal } from '@agenthix/ui/attention'
+import { ReadFailure } from '@agenthix/ui/attention'
 import { isArtefactKind } from '@agenthix/core'
 import { actionErrorText, clientIdFor } from '../../conversations/hooks/threadState'
 import { fromName, shareWarning } from '../../conversations/components/parts/partsWords'
@@ -42,7 +42,7 @@ export function ShareArtefactDialog({ conversationId, artefactId, onClose }: {
       await shareConversationArtefact({ conversationId, artefactId, previewKey: preview.previewKey, clientMessageId: attempt.current.id })
       onClose()
     } catch (err) {
-      setProblem(actionErrorText(err, 'HQ did not answer.'))
+      setProblem(actionErrorText(err))
       if ((err as { statusCode?: number } | null)?.statusCode === 409) void refetch()
     } finally {
       setBusy(false)
@@ -71,7 +71,7 @@ export function ShareArtefactDialog({ conversationId, artefactId, onClose }: {
     <Modal open onClose={onClose} title={from ? `Share from ${from} to ${into}` : 'Share'} maxWidth="max-w-md" fullScreenBelow="sm" bounded footer={footer}>
       {!preview ? (
         error
-          ? isFinal(error) ? <ReadFailure what="The preview" final={actionErrorText(error)} /> : <ReadFailure what="The preview" retry={() => void refetch()} />
+          ? <ReadFailure what="The preview" error={error} retry={() => void refetch()} />
           : <p className="text-small text-text-muted">Loading…</p>
       ) : (
         <div data-testid="artefact-share-preview">

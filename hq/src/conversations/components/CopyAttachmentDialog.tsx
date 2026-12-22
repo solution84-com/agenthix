@@ -46,7 +46,7 @@ export function CopyAttachmentDialog({ conversationId, attachment, places, onClo
     setPhase({ at: 'copying' })
     copyAttachmentTo({ conversationId, attachmentId: attachment.id, to: { ownerType: place.ownerType, ownerId: place.ownerId }, folder })
       .then(copied => setPhase({ at: 'done', name: copied.name, path: copied.path }))
-      .catch((err: unknown) => setPhase({ at: 'failed', why: actionErrorText(err, `HQ didn't answer, so nothing was copied.`) }))
+      .catch((err: unknown) => setPhase({ at: 'failed', why: actionErrorText(err) }))
   }
 
   if (phase.at === 'failed') {

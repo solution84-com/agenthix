@@ -99,6 +99,17 @@ describe('the panel view', () => {
     expect(triggerAgentRun).toHaveBeenLastCalledWith({ sessionId: 's1', inputText: 'Add a line about the voice sounds' })
   })
 
+  it.each([
+    ['no answer', Object.assign(new Error('Request failed due to a network error: POST http://hq/x'), { name: 'NetworkError' }), 'HQ did not answer.'],
+    ['a 500', Object.assign(new Error('Request failed with status code 500: POST http://hq/x'), { statusCode: 500 }), 'Something went wrong in HQ.'],
+    ['a 403', Object.assign(new Error('Only members may send here.'), { statusCode: 403 }), 'Only members may send here.'],
+    ['a 404', Object.assign(new Error('Request failed with status code 404: POST http://hq/x'), { statusCode: 404 }), 'This could not be found.'],
+  ])('a message not sent for %s says that', async (_, error, words) => {
+    render(<PanelChatView sessionId="s1" socket={null} queries={queries()} actions={actions({ triggerAgentRun: vi.fn().mockRejectedValue(error) })} />)
+    await type('hello')
+    await waitFor(() => expect(screen.getByRole('status').textContent).toContain(`Not sent: ${words}`))
+  })
+
   it('a message accepted while the agent works, whose re-read fails, is never "Not sent"', async () => {
     const getSession = vi.fn().mockResolvedValueOnce(session).mockRejectedValue(new Error('down'))
     const triggerAgentRun = vi.fn().mockResolvedValue({ id: 'r1' })

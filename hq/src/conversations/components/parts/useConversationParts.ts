@@ -45,9 +45,10 @@ export type PartsState = {
   draftKey: number
   /**
    * Send waits: the parts are not read yet, and the conversation may have more than one person in it, so where a message
-   * goes is not known (a first read that is slow must never send to everyone). `failed`: the read did not answer.
+   * goes is not known (a first read that is slow must never send to everyone). `failed`: the read failed, with `sendHeldError`.
    */
   sendHeld: null | 'reading' | 'failed'
+  sendHeldError?: unknown
   /** Who wrote a message the screen holds, and when: for Share's preview. */
   sourceOf: (messageId: string) => { who: string; at: string } | null
   /** The agents that read a channel's part, by name. */
@@ -211,6 +212,6 @@ export function useConversationParts({ conversationId, myId, messages, agent, pe
 
   return useMemo(() => ({
     conversationId, myId, parts, choose: !!data?.choose, shared, partOf, nameOf, agentName, others, lost,
-    to, setTo: setExplicit, draftKey, sourceOf, agentsOf, sendHeld,
-  }), [conversationId, myId, parts, data?.choose, shared, partOf, nameOf, agentName, others, lost, to, draftKey, sourceOf, agentsOf, sendHeld])
+    to, setTo: setExplicit, draftKey, sourceOf, agentsOf, sendHeld, sendHeldError: error,
+  }), [conversationId, myId, parts, data?.choose, shared, partOf, nameOf, agentName, others, lost, to, draftKey, sourceOf, agentsOf, sendHeld, error])
 }

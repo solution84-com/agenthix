@@ -62,7 +62,7 @@ describe('ShowAttention (a failure handed to it) @SC-1906', () => {
 describe('ReadFailure @SC-1906', () => {
   it('says what could not be read in place of the content, quietly, with Try again', () => {
     const retry = vi.fn()
-    render(<ReadFailure what="The agents" retry={retry} />)
+    render(<ReadFailure what="The agents" error={new TypeError('Failed to fetch')} retry={retry} />)
     const nudge = screen.getByRole('status')
     expect(nudge.textContent).toContain('The agents could not be read')
     expect(nudge.textContent).toContain('HQ did not answer.')
@@ -78,7 +78,7 @@ describe('ReadFailure @SC-1906', () => {
   })
 
   it('is held back while the frame line says HQ is not answering', () => {
-    render(<ReadNudgesHeld.Provider value><ReadFailure what="The agents" retry={() => {}} /></ReadNudgesHeld.Provider>)
+    render(<ReadNudgesHeld.Provider value><ReadFailure what="The agents" error={new TypeError('Failed to fetch')} retry={() => {}} /></ReadNudgesHeld.Provider>)
     expect(screen.queryByRole('status')).toBeNull()
   })
 })

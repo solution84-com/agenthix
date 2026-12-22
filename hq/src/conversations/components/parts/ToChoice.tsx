@@ -93,7 +93,7 @@ export function ToChoice({ fixed }: { fixed: ConversationPartView | null }) {
 export function ReadersLine({ fixed }: { fixed: ConversationPartView | null }) {
   const parts = useParts()
   if (parts?.sendHeld) {
-    return <p data-testid="readers-line" className="flex items-center gap-1.5 px-3 pt-1.5 text-micro text-text-muted"><span role="status">{sendHeldWords(parts.sendHeld)}</span></p>
+    return <p data-testid="readers-line" className="flex items-center gap-1.5 px-3 pt-1.5 text-micro text-text-muted"><span role="status">{sendHeldWords(parts.sendHeld, parts.sendHeldError)}</span></p>
   }
   if (!parts || !parts.shared) return null
   const part = fixed ?? parts.to

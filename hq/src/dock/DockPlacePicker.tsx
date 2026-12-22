@@ -81,7 +81,7 @@ function PlaceChoices({ place, onChoose }: { place: ListPlace; onChoose: (place:
           <>
             <Choice place={ALL_PLACES} chosen={place.kind === 'all'} onChoose={onChoose} />
             <Choice place={YOUR_SPACE} chosen={place.kind === 'space'} onChoose={onChoose} />
-            <ReadFailure what="Your projects" retry={() => { void projectsRead.refetch() }} />
+            <ReadFailure what="Your projects" error={projectsRead.error} retry={() => { void projectsRead.refetch() }} />
           </>
         ) : searching ? (
           <Group heading="Projects">{findProjects(projects, search).map(row)}</Group>

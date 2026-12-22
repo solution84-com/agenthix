@@ -26,7 +26,7 @@ function Frame() {
   return (
     <ReadNudgesHeld.Provider value={frame.holdReadNudges}>
       <output data-testid="line">{frame.words ?? ''}</output>
-      <ReadFailure what="The providers" retry={() => {}} />
+      <ReadFailure what="The providers" error={new TypeError('Failed to fetch')} retry={() => {}} />
     </ReadNudgesHeld.Provider>
   )
 }

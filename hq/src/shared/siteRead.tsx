@@ -2,6 +2,7 @@ import { useContext, type ReactNode } from 'react'
 import {
   Nudge, ReadFailure, ReadNudgesHeld, backgroundRetry, isFinal, useBackgroundRead, type BackgroundQuery, type BackgroundRead, type BackgroundReadOptions,
 } from '@agenthix/ui/attention'
+import { pressFailureWords } from './failureWords'
 import { isSiteUnreachable } from './siteSilence'
 
 /**
@@ -12,12 +13,12 @@ export function siteReadRetry(failures: number, error: unknown): boolean {
   return !isSiteUnreachable(error) && backgroundRetry(failures, error)
 }
 
-function wordsOf(error: unknown, otherwise: string): string {
+/** HQ's words for a site that did not answer. A front door's own 503 carries none: it is HQ that gave no answer. */
+function siteWords(error: unknown): string {
   const message = (error as { message?: unknown } | null)?.message
-  return typeof message === 'string' && message ? message : otherwise
+  if (typeof message !== 'string' || !message) return "The site holding it isn't answering."
+  return /^Request failed with status code/i.test(message) ? pressFailureWords(error) : message
 }
-
-const siteWords = (error: unknown) => wordsOf(error, "The site holding it isn't answering.")
 
 /**
  * `useBackgroundRead` for a read held on an Execution Site. A site that did not answer is said at once, in its own
@@ -55,8 +56,7 @@ export function ReadFailed({ error, what, retry }: { error: unknown; what: strin
   if (isSiteUnreachable(error)) {
     return <Nudge place="content" title={`${what} could not be read`} action={{ label: 'Try again', onClick: retry }}>{siteWords(error)}</Nudge>
   }
-  if (isFinal(error)) return <ReadFailure what={what} final={wordsOf(error, 'It is not there for you.')} />
-  return <ReadFailure what={what} retry={retry} />
+  return <ReadFailure what={what} error={error} retry={retry} />
 }
 
 /**
@@ -66,7 +66,7 @@ export function ReadFailed({ error, what, retry }: { error: unknown; what: strin
  */
 export function ReadFailedLine({ error, what, retry }: { error: unknown; what: string; retry: () => void }): ReactNode {
   const held = useContext(ReadNudgesHeld)
-  if (isFinal(error)) return <Nudge place="meta">{wordsOf(error, 'It is not there for you.')}</Nudge>
+  if (isFinal(error)) return <Nudge place="meta">{pressFailureWords(error)}</Nudge>
   if (held) return null
   return <Nudge place="meta" action={{ label: 'Try again', onClick: retry }}>{`${what} could not be read.`}</Nudge>
 }

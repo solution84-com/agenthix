@@ -7,13 +7,13 @@ import { AppLayout } from '../../shared/layouts/AppLayout'
 import { AgentConversations } from './place/AgentConversations'
 import { useAgentPlace } from './place/useAgentPlace'
 
-function Missing({ loading, notFound, retry }: { loading: boolean; notFound: boolean; retry: () => void }) {
+function Missing({ loading, notFound, error, retry }: { loading: boolean; notFound: boolean; error: unknown; retry: () => void }) {
   return (
     <AppLayout breadcrumbs={[{ label: 'Agents', href: '/agents' }, { label: loading ? '…' : 'Not found' }]}>
       <div className="px-6 py-16 text-center">
         {loading ? <div className="mx-auto h-8 w-8 animate-spin rounded-full border-b-2 border-text-secondary" /> : (
           <>
-            {notFound ? <ReadFailure what="The agent" final="Agent not found. It does not exist or has been deleted." /> : <ReadFailure what="The agent" retry={retry} />}
+            {notFound ? <ReadFailure what="The agent" final="Agent not found. It does not exist or has been deleted." /> : <ReadFailure what="The agent" error={error} retry={retry} />}
             <Link to="/agents" className={`rounded font-medium text-link hover:underline ${FOCUS_RING}`}>Back to Agents</Link>
           </>
         )}
@@ -28,7 +28,7 @@ export function AgentPlacePage() {
   const { view, place, isLoading, error, retry } = useAgentPlace(handle)
   if (!view || !place) {
     const notFound = !!error && (error as { statusCode?: number }).statusCode === 404
-    return <Missing loading={isLoading && !error} notFound={notFound} retry={retry} />
+    return <Missing loading={isLoading && !error} notFound={notFound} error={error} retry={retry} />
   }
 
   return (

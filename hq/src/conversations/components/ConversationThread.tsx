@@ -15,10 +15,9 @@ import { workBar } from '../hooks/workBarState'
 import { useSummariseNow } from '../hooks/useSummariseNow'
 import { voiceLineOf } from '../voiceClient/voiceUi'
 import { newConversationPath } from '../threadPaths'
-import { ReadFailure, ShowAttention, isFinal, useBackgroundRead } from '@agenthix/ui/attention'
+import { ReadFailure, ShowAttention, useBackgroundRead } from '@agenthix/ui/attention'
 import { keepAndArchive } from '../hooks/keepAndArchive'
 import { voiceNudgeOf } from '../hooks/voiceNudge'
-import { actionErrorText } from '../hooks/threadState'
 import { ShownViewer } from './ShownViewer'
 import type { ConversationFiles } from './conversationFiles'
 import { useConversationOwner } from '../hooks/useConversationOwner'
@@ -148,9 +147,7 @@ export function ConversationThread({ conversationId, listPath, agentsById, onSee
   // Data before error: a thread on screen stays when a re-read of it fails.
   if (!view && viewRead.failedWithoutData) return <>{viewRead.nudge}</>
   if (view && !t.loaded && t.loadError) {
-    return isFinal(t.loadError)
-      ? <ReadFailure what="The conversation" final={actionErrorText(t.loadError)} />
-      : <ReadFailure what="The conversation" retry={t.retryLoad} />
+    return <ReadFailure what="The conversation" error={t.loadError} retry={t.retryLoad} />
   }
   if (!view || !t.loaded) return <p className="px-4 py-6 text-small text-text-muted">Loading…</p>
 
@@ -235,6 +232,7 @@ export function ConversationThread({ conversationId, listPath, agentsById, onSee
         onNudgeAction={(n) => { if (n.key !== voiceNudge?.key) clear(n.key); n.retry?.() }}
         stale={viewRead.nudge}
         olderFailed={t.olderFailed}
+        olderError={t.olderError}
         olderHeld={t.olderHeld}
         toEnd={inVoice && !!voiceCall.say}
         artefacts={artefacts.cards}

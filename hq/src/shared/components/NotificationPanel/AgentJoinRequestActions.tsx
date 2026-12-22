@@ -20,7 +20,7 @@ export function AgentJoinRequestActions({ notificationId, addLabel }: { notifica
       const status = (err as { statusCode?: number } | null)?.statusCode
       attention.show({
         title: choice === 'add' ? 'The agent was not added' : 'The request was not answered',
-        text: actionErrorText(err, "HQ didn't answer."),
+        text: actionErrorText(err),
         ...(status === 404 || status === 403 ? {} : { retry: () => void answer(choice) }),
       })
     } finally {

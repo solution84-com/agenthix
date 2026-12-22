@@ -90,7 +90,7 @@ export const newProjectDialog = {
 
 /** A forbidding answer, as hq gives for a place the viewer cannot see. */
 export const notFound = Object.assign(new Error('Not found'), { statusCode: 404 })
-/** A read that failed, as when HQ did not answer. */
+/** A read that failed with HQ's own error. */
 export const failed = Object.assign(new Error(''), { statusCode: 500 })
 
 export const project: PlaceNav = {

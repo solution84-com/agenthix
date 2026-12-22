@@ -409,7 +409,7 @@ Current contents of `@agenthix/ui` (canonical; hq consumes them):
   `kind: 'alert'` opens the dialog when it becomes words (and again when they change or come back), `kind: 'nudge'`
   returns the nudge to render where it sits; `ShowAttention` is the same as a component, for an early `return` (`text`
   takes words, a node or an `Error`; `onClose` lets a caller clear the state that held it); `Nudge` (`place`:
-  `content`, `meta`, `row`, `thread`); `ReadFailure` (`retry`, or `final` for a final answer) in place of the content;
+  `content`, `meta`, `row`, `thread`); `ReadFailure` (`error`, the failure itself; or `because` or `final`, the caller's own words) in place of the content;
   `useBackgroundRead` (`{ nudge, stale, failedWithoutData }`) and `ReadNudgesHeld`; the retry policy (`isFinal`,
   `backgroundRetry`, `backgroundRetryDelay`, `retryRead`); `ToastHost` and `useToast`; `FrameLine`; `Refused` greys a
   group of controls that cannot take a `refusal` of their own (a radio group, a select)

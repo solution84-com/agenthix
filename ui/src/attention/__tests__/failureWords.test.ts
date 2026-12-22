@@ -25,6 +25,19 @@ describe('failureWords @SC-2153', () => {
       .toBe('Only an organisation admin may change providers.')
   })
 
+  it('a refusal without words says what its status means', () => {
+    const bare = (code: number) => failureWords(http(code, `Request failed with status code ${code}: POST http://hq/operations/x`), 'HQ')
+    expect(bare(401)).toBe('You are signed out. Sign in again.')
+    expect(bare(403)).toBe('You do not have access to this.')
+    expect(bare(404)).toBe('This could not be found.')
+    expect(bare(413)).toBe('HQ refused this.')
+  })
+
+  it('a fault in the page, or an answer that could not be read, never shows its developer message', () => {
+    expect(failureWords(new SyntaxError('Unexpected token < in JSON'), 'HQ')).toBe('Something went wrong in HQ.')
+    expect(failureWords(new TypeError('x is not a function'), 'HQ')).toBe('Something went wrong in HQ.')
+  })
+
   it('a 5xx HQ wrote words for keeps them', () => {
     const words = 'The Execution Site running this workflow can\'t be reached; try again once it is back. Nothing was changed.'
     expect(failureWords(http(503, words, { message: words }), 'HQ')).toBe(words)

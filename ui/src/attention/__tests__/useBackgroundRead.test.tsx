@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { useBackgroundRead, type BackgroundQuery } from '..'
+import { FailureServer, useBackgroundRead, type BackgroundQuery } from '..'
 
 const READ_AT = new Date(2026, 10, 11, 10, 42).getTime()
 
@@ -9,6 +9,10 @@ function Screen({ query, because, limit }: { query: BackgroundQuery; because?: s
   const { nudge, stale, failedWithoutData } = useBackgroundRead(query, { what: 'The providers', because, ...limit })
   return <div data-testid="screen" data-stale={stale} data-empty={failedWithoutData}>{nudge}</div>
 }
+
+/** A failure as Wasp throws it: a status line for a message when the server wrote no words. */
+const status = (statusCode: number, message?: string) =>
+  Object.assign(new Error(message ?? `Request failed with status code ${statusCode}: POST http://hq/operations/x`), { statusCode, data: message ? { message } : undefined })
 
 const q = (over: Partial<BackgroundQuery>): BackgroundQuery => ({ data: undefined, error: null, dataUpdatedAt: 0, refetch: vi.fn(), ...over })
 
@@ -33,9 +37,38 @@ describe('useBackgroundRead @SC-1941', () => {
     expect(refetch).toHaveBeenCalled()
   })
 
-  it('says "HQ did not answer." unless the caller gives the cause, as words or from the error', () => {
+  it('says "HQ did not answer." only when no answer came: a network error, a timeout or a gateway', () => {
+    const failed = (name: string) => Object.assign(new Error(`Request failed: POST http://hq/operations/x`), { name })
+    const { rerender } = render(<Screen query={q({ error: failed('NetworkError') })} />)
+    for (const error of [failed('NetworkError'), failed('TimeoutError'), new TypeError('Failed to fetch'), status(502)]) {
+      rerender(<Screen query={q({ error })} />)
+      expect(screen.getByRole('status').textContent).toBe('The providers could not be readHQ did not answer.Try again')
+    }
+  })
+
+  it('a 500 is HQ’s own fault, and a 503 HQ explains keeps its words, each with Try again', () => {
+    const { rerender } = render(<Screen query={q({ error: status(500) })} />)
+    expect(screen.getByRole('status').textContent).toBe('The providers could not be readSomething went wrong in HQ.Try again')
+    rerender(<Screen query={q({ error: status(503, 'HQ is moving.') })} />)
+    expect(screen.getByRole('status').textContent).toBe('The providers could not be readHQ is moving.Try again')
+  })
+
+  it('a 403 and a 404 say what they are, in HQ’s words or plain ones, never the address, without Try again', () => {
+    const { rerender } = render(<Screen query={q({ error: status(403, 'Only an admin may read this.') })} />)
+    const says = (error: unknown) => { rerender(<Screen query={q({ error })} />); return screen.getByRole('status').textContent }
+    expect(says(status(403, 'Only an admin may read this.'))).toBe('Only an admin may read this.')
+    expect(says(status(403))).toBe('You do not have access to this.')
+    expect(says(status(404))).toBe('This could not be found.')
+    expect(screen.queryByRole('button')).toBeNull()
+  })
+
+  it('names the server the root gave', () => {
+    render(<FailureServer name="the Fleet Console"><Screen query={q({ error: status(500) })} /></FailureServer>)
+    expect(screen.getByRole('status').textContent).toContain('Something went wrong in the Fleet Console.')
+  })
+
+  it('says the cause the caller gives, as words or from the error', () => {
     const { rerender } = render(<Screen query={q({ error: new Error('down') })} />)
-    expect(screen.getByRole('status').textContent).toContain('HQ did not answer.')
     rerender(<Screen query={q({ error: new Error('down') })} because="The Fleet Console did not answer." />)
     expect(screen.getByRole('status').textContent).toContain('The Fleet Console did not answer.')
     expect(screen.getByRole('status').textContent).not.toContain('HQ did not answer.')

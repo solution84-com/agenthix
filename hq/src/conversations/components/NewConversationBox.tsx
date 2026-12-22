@@ -12,6 +12,7 @@ import { actionErrorText, clientIdFor } from '../hooks/threadState'
 import { threadPath } from '../threadPaths'
 import { AgentPicker } from './AgentPicker'
 import { StartModelPicker } from './StartModelPicker'
+import { pressFailureWords } from '../../shared/failureWords'
 import { randomId } from '../../shared/randomId'
 import { microphonePossible, SECURE_PAGE_WORDS } from '../../shared/securePage'
 import { StartSkillPicker } from './atPicker/SkillPicker'
@@ -216,8 +217,8 @@ export function NewConversationBox({ home, projectId, basePath, placeholder, noA
     return (
       <div className="shrink-0 px-4 pb-4 pt-2">
         {isFinal(unread)
-          ? <Nudge place="meta">{unread.message}</Nudge>
-          : readsHeld ? null : <Nudge place="meta" action={{ label: 'Try again', onClick: () => void refetchChoices() }}>The agents could not be read: HQ did not answer.</Nudge>}
+          ? <Nudge place="meta">{pressFailureWords(unread)}</Nudge>
+          : readsHeld ? null : <Nudge place="meta" action={{ label: 'Try again', onClick: () => void refetchChoices() }}>The agents could not be read: {pressFailureWords(unread)}</Nudge>}
       </div>
     )
   }

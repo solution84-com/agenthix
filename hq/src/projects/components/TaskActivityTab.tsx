@@ -44,7 +44,7 @@ export function TaskActivityTab({ taskId, projectId, onOpen }: {
       setMore({ busy: false, done: page.length < PAGE })
     } catch (err) {
       setMore({ busy: false, done: false })
-      attention.show({ title: 'Earlier activity could not be read', text: pressFailureWords(err, 'HQ did not answer.'), retry: () => void loadOlder() })
+      attention.show({ title: 'Earlier activity could not be read', text: pressFailureWords(err), retry: () => void loadOlder() })
     }
   }
 

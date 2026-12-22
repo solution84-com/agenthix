@@ -27,7 +27,7 @@ import { ConversationPopup } from './ConversationPopup'
 import type { WorkLineActions } from './WorkLineFold'
 import { ReadFailure } from '../attention/ReadFailure'
 import { Nudge } from '../attention/Nudge'
-import { isFinal, retryRead } from '../attention/retry'
+import { retryRead } from '../attention/retry'
 import type { ThreadLine } from './useConversationActions'
 
 export type { PanelChatViewQueries, PanelChatViewActions, PanelChatViewProps } from './panelChatViewTypes'
@@ -44,7 +44,7 @@ export function PanelChatView({
   const [sessionData, setSessionData] = useState<SessionDetail | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   // The first read's failure, after its retries; a final answer (not found, not allowed) is said in its own words.
-  const [loadFailed, setLoadFailed] = useState<{ final: string | null } | null>(null)
+  const [loadFailed, setLoadFailed] = useState<{ error: unknown } | null>(null)
   const [pendingManifestFromDb, setPendingManifestFromDb] = useState<PendingManifestData | null>(null)
   const [inputText, setInputText] = useState('')
   const [optimistic, setOptimistic] = useState<string | null>(null)
@@ -105,7 +105,7 @@ export function PanelChatView({
       }),
       retryRead(() => queries.getSessionPendingManifest({ sessionId })).then(data => { if (current) setPendingManifestFromDb(data) }),
     ]).catch((e: unknown) => {
-      if (current) setLoadFailed({ final: isFinal(e) ? (e as Error)?.message || 'This conversation is not there for you.' : null })
+      if (current) setLoadFailed({ error: e })
     })
       .finally(() => { if (current) setIsLoading(false) })
     return () => { current = false }
@@ -203,9 +203,7 @@ export function PanelChatView({
           {isLoading ? (
             <div className="flex h-full items-center justify-center"><p className="text-small text-text-muted">Loading…</p></div>
           ) : loadFailed && !sessionData ? (
-            loadFailed.final !== null
-              ? <ReadFailure what="The conversation" final={loadFailed.final} />
-              : <ReadFailure what="The conversation" retry={() => setAttempt(a => a + 1)} />
+            <ReadFailure what="The conversation" error={loadFailed.error} retry={() => setAttempt(a => a + 1)} />
           ) : !hasMessages ? (
             <div className="flex h-full flex-col items-center justify-center gap-2 px-6 text-center">
               <AgentAvatar name={agentName} avatarUrl={avatarUrl} size="sm" />

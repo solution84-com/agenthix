@@ -1,10 +1,10 @@
 import { useState, type Dispatch, type FormEvent, type MutableRefObject, type RefObject, type SetStateAction } from 'react'
+import { failureWords } from '../attention/failureWords'
+import { useFailureServer } from '../attention/failureServer'
 import { retryRead } from '../attention/retry'
 import type { PanelChatViewActions } from './panelChatViewTypes'
 import type { useLiveRun } from './useLiveRun'
 import type { SessionDetail } from './types'
-
-const errorText = (e: unknown, fallback: string) => (e as Error)?.message || fallback
 
 /**
  * A conversation's own failure, said as a line after the thread's last message: not stored, gone after a reload or
@@ -32,6 +32,8 @@ export function useConversationActions({ sessionId, actions, live, refetch, inpu
   sendDisabledReason?: string
 }) {
   const [trying, setTrying] = useState(false)
+  const server = useFailureServer() ?? 'HQ'
+  const words = (error: unknown) => failureWords(error, server)
   // A re-read after an action that worked: the next good read, or the next update, puts it right.
   const readAgain = () => { void retryRead(refetch).catch(() => {}) }
 
@@ -57,7 +59,7 @@ export function useConversationActions({ sessionId, actions, live, refetch, inpu
       if (!busy) { live.setIsSending(false); setOptimistic(null) }
       // The words go back in the box, unless the person has started typing something else meanwhile.
       setInputText(prev => (prev.trim() ? prev : text))
-      setNotSent(errorText(err, 'HQ did not answer.'))
+      setNotSent(words(err))
       return
     }
     if (busy) readAgain()
@@ -76,7 +78,7 @@ export function useConversationActions({ sessionId, actions, live, refetch, inpu
       await actions.cancelAgentRun({ runId, sessionId })
       setLine(null)
     } catch (err) {
-      setLine({ words: `The reply could not be stopped: ${errorText(err, 'HQ did not answer.')}`, retry: () => void handleStop() })
+      setLine({ words: `The reply could not be stopped: ${words(err)}`, retry: () => void handleStop() })
     }
   }
 
@@ -86,7 +88,7 @@ export function useConversationActions({ sessionId, actions, live, refetch, inpu
       live.track((await start()).id)
       if (summarising) live.setSummarising(true)
     } catch (err) {
-      setLine({ words: errorText(err, 'That did not work.'), retry: again })
+      setLine({ words: words(err), retry: again })
     }
   }
   const handleTryAgain = async () => {
@@ -102,7 +104,7 @@ export function useConversationActions({ sessionId, actions, live, refetch, inpu
       await actions.updateSession({ id: sessionId, model })
       readAgain()
     } catch (err) {
-      setLine({ words: `The model was not changed: ${errorText(err, 'HQ did not answer.')}`, retry: () => void changeModel(model) })
+      setLine({ words: `The model was not changed: ${words(err)}`, retry: () => void changeModel(model) })
     }
   }
   // A waiting message's Send now or Cancel.
@@ -112,7 +114,7 @@ export function useConversationActions({ sessionId, actions, live, refetch, inpu
       try {
         await act({ sessionId, runId })
       } catch (err) {
-        setLine({ words: errorText(err, 'That did not work.'), retry: () => void go(runId) })
+        setLine({ words: words(err), retry: () => void go(runId) })
         return
       }
       readAgain()

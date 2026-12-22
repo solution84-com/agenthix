@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { Eye, Info, Share } from 'lucide-react'
 import { getConversationHeader, getSharePreview, shareConversationMessage, useQuery } from 'wasp/client/operations'
 import { Button, Modal, Textarea } from '@agenthix/ui/primitives'
-import { ReadFailure, isFinal } from '@agenthix/ui/attention'
+import { ReadFailure } from '@agenthix/ui/attention'
 import { actionErrorText, clientIdFor } from '../../hooks/threadState'
 import { MarkdownMessage } from '../../../shared/components/MarkdownMessage'
 import { fromName, shareWarning } from './partsWords'
@@ -50,7 +50,7 @@ export function ShareDialog({ conversationId, messageId, source, onClose }: {
       })
       onClose()
     } catch (err) {
-      setProblem(actionErrorText(err, 'HQ did not answer.'))
+      setProblem(actionErrorText(err))
       // Who can see it changed: the preview is read again, so the next Share is of what is shown.
       if ((err as { statusCode?: number } | null)?.statusCode === 409) void refetch()
     } finally {
@@ -80,7 +80,7 @@ export function ShareDialog({ conversationId, messageId, source, onClose }: {
     <Modal open onClose={onClose} title={title} maxWidth="max-w-md" fullScreenBelow="sm" bounded footer={footer}>
       {!preview ? (
         error
-          ? isFinal(error) ? <ReadFailure what="The preview" final={actionErrorText(error)} /> : <ReadFailure what="The preview" retry={() => void refetch()} />
+          ? <ReadFailure what="The preview" error={error} retry={() => void refetch()} />
           : <p className="text-small text-text-muted">Loading…</p>
       ) : (
         <div data-testid="share-preview">
