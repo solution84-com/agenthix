@@ -13,7 +13,7 @@ vi.mock('wasp/server', async () => {
   return { ...actual, prisma }
 })
 
-import { runPlaces } from '../knowledgeReach'
+import { runPlaces, runReach } from '../knowledgeReach'
 
 const claims = (over: Partial<CapabilityClaims>): CapabilityClaims => ({
   tokenType: 'capability', userId: 'u', runner: { kind: 'person', userId: 'u' }, startedBy: 'person', agentId: 'a', sessionId: 's',
@@ -43,6 +43,17 @@ describe("a run's reach against real projects @SC-1408", () => {
     const owner = await createUser()
     const side = await createProject({ name: 'Side', slug: 'side', personalOwnerId: owner.id, personalSpace: false })
     expect(await runPlaces(claims({ projectId: side.id }))).toEqual([{ level: 'side', owner: { ownerType: 'project', ownerId: side.id } }])
+  })
+
+  it("a run's whole reach is its one real place, its person and agent, and may change only with a write tool", async () => {
+    const shop = await createProject({ name: 'Shop', slug: 'shop' })
+    const reach = await runReach(claims({ projectId: shop.id, agentId: 'agent-7' }), 'u1', 'run-1')
+    expect(reach).toMatchObject({
+      places: [{ level: 'shop', owner: { ownerType: 'project', ownerId: shop.id } }],
+      userId: 'u1', agent: { agentId: 'agent-7', runId: 'run-1' }, callerKey: 'run-1', mayChange: false,
+    })
+    const writes = { bypassed: true, allowedTools: [], allowedBashPatterns: [], neverTools: [] }
+    expect((await runReach(claims({ projectId: shop.id, permissions: writes }), 'u1', 'run-2')).mayChange).toBe(true)
   })
 
   it('a project that is gone reaches no place', async () => {
