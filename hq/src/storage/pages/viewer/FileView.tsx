@@ -17,6 +17,7 @@ import { CommentTrayContext } from '../../../comments/commentTray'
 import { useCommentsView } from '../../../comments/hooks/useCommentsView'
 import { AttachmentToolsProvider } from '../../../conversations/components/AttachmentToolsProvider'
 import { useAttachmentBar } from './attachmentBar'
+import { useFocusChatBox } from './useFocusChatBox'
 
 export type FileTargetInView = Exclude<ViewerTarget, { kind: 'artefact' }>
 
@@ -93,10 +94,11 @@ function FileViewBody({ target, phone, onClose, onOpen }: FileViewProps) {
     if (fromConversation) rememberChat(next === 'chat')
   }
 
+  const writeInChat = useFocusChatBox()
   // Message <agent>… opens Chat on the attachment's conversation, its box ready to write in.
   const messageAgent = () => {
     if (mode !== 'chat') toggleChat()
-    requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>('[data-testid="pinned-chat"] textarea')?.focus())
+    writeInChat()
   }
   const attachment = useAttachmentBar(target, conversation as ConversationView | undefined, me?.id ?? null, messageAgent)
 

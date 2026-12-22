@@ -77,7 +77,8 @@ The rail is a navigation landmark called **Main**, and every place with a panel 
 | **Tab** | In a panel | Moves on in page order. Tabbing out of a floating panel closes it |
 | **Enter** or **↓** | A panel's name **▾** | Opens the switcher with its search ready; **Esc** closes only the switcher |
 
-Nothing traps focus.
+Nothing traps focus. On a phone, the open menu keeps **Tab** inside it until you close it: going back a layer puts you on
+what opened that layer, and closing it puts you back on **☰**.
 
 ## The Spaces and Projects panels
 

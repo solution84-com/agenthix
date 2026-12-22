@@ -52,6 +52,8 @@ export function PhoneDrawer({ placeNav, pageOwner, pathname }: {
   const [switcher, setSwitcher] = useState<PhoneSwitcher | null>(null)
   const [dialog, setDialog] = useState<ReactNode>(null)
   const [drawn, setDrawn] = useState(open)
+  // Going back: what opened the layer left, for the focus to return to.
+  const returnTo = useRef<string | null>(null)
 
   useEffect(() => { setSwitcher(null) }, [layer, open])
   useEffect(() => {
@@ -61,8 +63,8 @@ export function PhoneDrawer({ placeNav, pageOwner, pathname }: {
   }, [open])
 
   const back = useCallback(() => {
-    if (switcher) setSwitcher(null)
-    else if (layer) setLayer(null)
+    if (switcher) { returnTo.current = '[data-opens-switcher]'; setSwitcher(null) }
+    else if (layer) { returnTo.current = `[data-opens-layer="${layer}"]`; setLayer(null) }
     else closeDrawer()
   }, [switcher, layer, setLayer, closeDrawer])
 
@@ -83,7 +85,7 @@ export function PhoneDrawer({ placeNav, pageOwner, pathname }: {
 
   const shown = drawn && layer ? layer : null
   const navRef = useRef<HTMLElement>(null)
-  useDrawerFocus(navRef, open, `${shown ?? ''}:${switcher ? 'switcher' : ''}`)
+  useDrawerFocus(navRef, open, `${shown ?? ''}:${switcher ? 'switcher' : ''}`, returnTo)
   const Panel = shown ? layerPanel(shown) : undefined
   const owns = !!shown && phoneLayerOfPlace(pageOwner) === shown
   const api: SlotPanelApi | null = shown ? {
@@ -109,6 +111,7 @@ export function PhoneDrawer({ placeNav, pageOwner, pathname }: {
         ref={navRef}
         tabIndex={-1}
         aria-label="Main"
+        inert={!open}
         data-layer={shown ? (switcher ? 'switcher' : 'panel') : 'places'}
         className={`fixed inset-y-0 left-0 z-40 flex h-full w-[300px] max-w-[85vw] shrink-0 flex-col overflow-hidden border-r border-border-subtle bg-surface-0 outline-none transition-transform duration-300 ${open ? 'translate-x-0 shadow-pop' : '-translate-x-full'}`}
       >

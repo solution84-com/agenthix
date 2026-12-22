@@ -1,4 +1,4 @@
-import { useEffect, useRef, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
+import { useEffect, useId, useRef, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
 import { PanelLeft } from 'lucide-react'
 import { BUTTON_GHOST, Tooltip } from '@agenthix/ui/primitives'
 import { useDock } from '../../../dock/DockContext'
@@ -25,29 +25,35 @@ export const NEEDS_ROOM = 'Needs more room beside the conversation to keep the p
 
 /**
  * Keep-open: a panel-sidebar icon, never a pin (P6, R4), a toggle button saying what it does. Where the window or the
- * dock leaves no room it shows as unavailable, its reason in the tooltip: the window, or the room the dock takes (P13, P14).
+ * dock leaves no room it shows as unavailable, its reason in the tooltip and as its description: the window, or the
+ * room the dock takes (P13, P14).
  */
 export function KeepOpenButton() {
   const { keepOpen, mode } = useSlotPanel()
+  const reason = useId()
   // A phone has no keep-open (L15).
   if (mode === 'drawer') return null
   const label = !keepOpen.available ? KEEP_OPEN : keepOpen.pressed ? LET_FLOAT : KEEP_OPEN
   const why = keepOpen.unavailable === 'room' ? NEEDS_ROOM : NEEDS_WIDER
   // Keep-open sits at the panel's right edge: its tooltip opens to the right, over the page, never over the panel.
   return (
-    <Tooltip label={keepOpen.available ? label : why} side="right">
-      <button
-        type="button"
-        data-testid="keep-open"
-        aria-label={label}
-        aria-pressed={keepOpen.available && keepOpen.pressed}
-        aria-disabled={!keepOpen.available || undefined}
-        onClick={() => { if (keepOpen.available) keepOpen.toggle() }}
-        className={`flex shrink-0 items-center justify-center rounded-lg p-1 ${BUTTON_GHOST} ${keepOpen.available && keepOpen.pressed ? 'text-text-primary' : 'text-text-muted'} ${keepOpen.available ? '' : 'cursor-not-allowed opacity-50'}`}
-      >
-        <PanelLeft size={16} aria-hidden />
-      </button>
-    </Tooltip>
+    <>
+      <Tooltip label={keepOpen.available ? label : why} side="right">
+        <button
+          type="button"
+          data-testid="keep-open"
+          aria-label={label}
+          aria-pressed={keepOpen.available && keepOpen.pressed}
+          aria-disabled={!keepOpen.available || undefined}
+          aria-describedby={keepOpen.available ? undefined : reason}
+          onClick={() => { if (keepOpen.available) keepOpen.toggle() }}
+          className={`flex shrink-0 items-center justify-center rounded-lg p-1 ${BUTTON_GHOST} ${keepOpen.available && keepOpen.pressed ? 'text-text-primary' : 'text-text-muted'} ${keepOpen.available ? '' : 'cursor-not-allowed opacity-50'}`}
+        >
+          <PanelLeft size={16} aria-hidden />
+        </button>
+      </Tooltip>
+      {!keepOpen.available && <span id={reason} hidden>{why}</span>}
+    </>
   )
 }
 

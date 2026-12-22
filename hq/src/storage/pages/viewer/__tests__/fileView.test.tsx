@@ -7,7 +7,7 @@
  */
 import React from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import type { FileOpenAnswer } from '@agenthix/core'
 
@@ -47,7 +47,12 @@ vi.mock('../useFileViewer', () => ({ useFileViewer: () => h.viewer }))
 vi.mock('../../../../dock/DockContext', () => ({ useDock: () => null }))
 vi.mock('../../../../dock/useDockWidth', () => ({ useDockWidth: () => h.width }))
 vi.mock('../../../../artefacts/components/PinnedChat', () => ({
-  PinnedChat: ({ conversationId }: { conversationId: string }) => <aside data-testid="pinned-chat">chat of {conversationId}</aside>,
+  PinnedChat: ({ conversationId }: { conversationId: string }) => {
+    // As the real one: its message box is drawn only once the conversation has been read.
+    const [read, setRead] = React.useState(false)
+    React.useEffect(() => { const t = setTimeout(() => setRead(true), 50); return () => clearTimeout(t) }, [])
+    return <aside data-testid="pinned-chat">chat of {conversationId}{read && <textarea aria-label="Message" />}</aside>
+  },
 }))
 vi.mock('../../../../conversations/components/NewConversationBox', () => ({
   NewConversationBox: ({ initialText, basePath }: { initialText?: string; basePath: string }) => <textarea aria-label="New message" data-base={basePath} defaultValue={initialText} />,
@@ -173,6 +178,40 @@ describe('a file in the full-screen view @SC-2296 @SC-2266 @SC-2296', () => {
     fireEvent.click(bar.getByRole('button', { name: 'More' }))
     fireEvent.click(screen.getByRole('menuitem', { name: /Copy to Storefront…/ }))
     expect(screen.getByRole('dialog', { name: 'Copy photo.png' })).toBeTruthy()
+  })
+
+  describe('Message <agent>… leaves the keyboard in the message box', () => {
+    const attached = async () => {
+      h.data.getConversation = { id: 'c9', title: 'Launch plan', agent: { id: 'k', name: 'Kernel', handle: 'kernel', avatarUrl: null }, people: [] }
+      await show({ kind: 'attachment', conversationId: 'c9', id: 'a1', name: 'photo.png', from: { kind: 'conversation', conversationId: 'c9' } })
+      const press = (el: HTMLElement) => { el.focus(); fireEvent.click(el) }
+      return { press, choose: () => { press(screen.getByRole('button', { name: 'More' })); press(screen.getByRole('menuitem', { name: /Message Kernel…/ })) } }
+    }
+
+    it('when it opens Chat, whose box comes only once the conversation is read', async () => {
+      const { press, choose } = await attached()
+      press(screen.getByRole('button', { name: 'Chat' }))
+      choose()
+      expect(screen.queryByRole('textbox', { name: 'Message' })).toBeNull()
+      await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Message' })))
+    })
+
+    it('when Chat is open already', async () => {
+      const { choose } = await attached()
+      const box = await screen.findByRole('textbox', { name: 'Message' })
+      choose()
+      expect(document.activeElement).toBe(box)
+    })
+
+    it('but not when the person has gone on to something else meanwhile', async () => {
+      const { press, choose } = await attached()
+      press(screen.getByRole('button', { name: 'Chat' }))
+      choose()
+      fireEvent.keyDown(document.activeElement!, { key: 'Tab' })
+      screen.getByRole('button', { name: 'Close' }).focus()
+      await screen.findByRole('textbox', { name: 'Message' })
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Close' }))
+    })
   })
 
   it("says the attachment was added by you when it was, and leaves Message out with no agent", async () => {

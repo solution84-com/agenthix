@@ -22,7 +22,7 @@ vi.mock('../../../context/NavDrawerContext', () => ({ useNavDrawer: () => ({ ope
 import { AppSidebar } from '../../AppSidebar'
 import { HOVER_CLOSE_MS, HOVER_OPEN_MS } from '../usePanelSlot'
 import { DOCKED_KEY } from '../slotState'
-import { KeepOpenButton, NEEDS_ROOM, NEEDS_WIDER } from '../PanelChrome'
+import { KEEP_OPEN, KeepOpenButton, NEEDS_ROOM, NEEDS_WIDER } from '../PanelChrome'
 import { SlotPanelContext, type SlotPanelApi } from '../SlotContext'
 import { failed, resetServer, server, yourView } from './slotFakes'
 
@@ -202,7 +202,14 @@ describe('keep-open’s reason (P13, P14)', () => {
       const { unmount } = render(<SlotPanelContext.Provider value={api(why)}><KeepOpenButton /></SlotPanelContext.Provider>)
       fireEvent.mouseEnter(screen.getByTestId('keep-open'))
       expect(screen.getByTestId('tooltip').textContent).toBe(words)
+      // The tooltip is for the eye only: a screen reader hears the reason as the button's description.
+      expect(screen.getByRole('button', { name: KEEP_OPEN, description: words })).toBe(screen.getByTestId('keep-open'))
       unmount()
     }
+  })
+
+  it('while it can be kept open, the button has no reason to describe', () => {
+    render(<SlotPanelContext.Provider value={{ ...api('narrow'), keepOpen: { pressed: false, available: true, toggle: () => {} } }}><KeepOpenButton /></SlotPanelContext.Provider>)
+    expect(screen.getByTestId('keep-open').hasAttribute('aria-describedby')).toBe(false)
   })
 })

@@ -132,7 +132,7 @@ export function SpaceSwitcherButton({ currentId, label, className, children, sid
 
   return (
     <span className={side === 'below' ? 'relative min-w-0' : 'min-w-0'}>
-      <button ref={opener} type="button" aria-label={label} aria-haspopup="dialog" aria-expanded={open} onClick={press} onKeyDown={phone ? undefined : onKeyDown} className={className}>
+      <button ref={opener} type="button" data-opens-switcher aria-label={label} aria-haspopup="dialog" aria-expanded={open} onClick={press} onKeyDown={phone ? undefined : onKeyDown} className={className}>
         {children}
       </button>
       {open && (

@@ -82,7 +82,7 @@ export function FindProjectButton({ nav, label, className, children, side = 'bel
   return (
     // A flex box, so the button inside shrinks with it and its ▾ never runs past it (into a breadcrumb's "/").
     <span className={side === 'below' ? 'relative flex min-w-0' : 'flex min-w-0'}>
-      <button ref={opener} type="button" aria-label={label} aria-haspopup="dialog" aria-expanded={open} onClick={press} onKeyDown={phone ? undefined : onKeyDown} className={className}>
+      <button ref={opener} type="button" data-opens-switcher aria-label={label} aria-haspopup="dialog" aria-expanded={open} onClick={press} onKeyDown={phone ? undefined : onKeyDown} className={className}>
         {children}
       </button>
       {open && (
