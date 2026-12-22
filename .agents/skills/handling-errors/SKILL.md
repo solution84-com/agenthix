@@ -57,9 +57,9 @@ notice box; `role="alert"` outside the dialog; the browser's `alert`, `confirm` 
 - **A re-read after an action is not the action.** Keep it out of the action's `try`: a message accepted whose
   re-read failed is never "Not sent" (the person would send it twice).
 - **A hand-built nudge reads `ReadNudgesHeld`** and draws nothing while the frame line says HQ is not answering.
-- **The signed-in person is never read again on its own** (hq's query client: `readsOnItsOwn`). Wasp's page wrapper
-  replaces the whole app with an error box when that read fails, even with the person known, so a refetch on a page
-  opening while HQ is away would stop the person. Keep it so.
+- **The signed-in person is never read again on its own** (hq's query client: `readsOnItsOwn`), and an action's re-read
+  of them that fails keeps them as last read (`keepSignedInPerson`): Wasp's page wrapper would replace the whole app with
+  an error box. Signing out, and a session that ended, still go to the sign-in page. Keep it so.
 - **A nudge never moves a control.** It uses a slot that is there anyway (in place of the content, a meta line, a
   row's detail, after a thread's last message); it wraps as one sentence with its action whole; `role="status"`.
 - **A shared component used in a thread and elsewhere** takes its handler from its caller (9 in a thread, 1 elsewhere).

@@ -30,6 +30,7 @@ Agenthix, not for its developers. The rule for when an entry is written is in
 - **A request leaves Needs you as soon as it is answered or replaced**, for everyone it went to. Some stayed until the list was next opened, and Home could count one the list no longer showed.
 - **A tool request from a message in a task's session is listed under Needs you** until it is answered. It used to disappear at once unless the task itself was waiting too.
 - **A failure says who failed.** “HQ did not answer” is said only when it didn't; a refusal, something that is gone and HQ's own error each say so.
+- **Losing the connection to HQ while you save keeps the page and what you typed**, and says so where you pressed. Signing out works with HQ away too.
 
 ## [0.2.1] - 2026-12-20
 

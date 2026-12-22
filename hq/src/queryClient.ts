@@ -1,18 +1,16 @@
-import { configureQueryClient } from 'wasp/client/operations'
+import { getSessionId } from 'wasp/client/api'
+import { configureQueryClient, queryClientInitialized } from 'wasp/client/operations'
 import { backgroundRetryDelay } from '@agenthix/ui/attention'
 import { siteReadRetry } from './shared/siteRead'
+import { SIGNED_IN, keepSignedInPerson } from './shared/signedInPerson'
 import { initTheme } from './shared/theme'
-
-/** Wasp's query of the signed-in person (`useAuth`), as its key is registered. */
-const SIGNED_IN = 'auth/me'
 
 type KeyedQuery = { queryKey: readonly unknown[] }
 
 /**
  * Whether a query may read again on its own (on a page opening, the window's focus, a reconnect). The signed-in
- * person is read once and again only when signing in or out: Wasp's page wrapper replaces the whole app with an error
- * box when that read fails, even with the person already known, so a read made on its own while HQ is away would stop
- * the person on a navigation (ui/DESIGN-SYSTEM.md, *Messages*: a read never opens what stops the person).
+ * person is read once, and again only when they sign in or out or an action that changes people ends: nothing on a
+ * screen waits for it. That later read may fail without replacing the page (`keepSignedInPerson`).
  */
 export const readsOnItsOwn = (query: KeyedQuery): boolean => query.queryKey[0] !== SIGNED_IN
 
@@ -24,6 +22,7 @@ export const readsOnItsOwn = (query: KeyedQuery): boolean => query.queryKey[0] !
 // HQ already waited for it, so it is said at once. A query with a rule of its own keeps it.
 export function setupClient(): void {
   initTheme()
+  void queryClientInitialized.then(client => keepSignedInPerson(client, () => getSessionId() !== null))
   configureQueryClient({
     defaultOptions: {
       queries: {

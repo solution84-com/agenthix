@@ -268,8 +268,9 @@ intervals, whichever is longer), then "Not up to date · read HH:MM · Try again
 While the frame line says HQ is not answering, each screen's own "could not be read" nudge is held back
 (`ReadNudgesHeld`). A read HQ answers from an Execution Site is not retried by the page when the site did not answer,
 since HQ already waited for it (`siteReadRetry`, hq's query default); that failure is said at once, in the site's own
-words (`useSiteRead`). The signed-in person is the one read hq never makes again on its own (`readsOnItsOwn`): Wasp's page
-wrapper replaces the whole app with an error box when it fails, so a refetch while HQ is away would stop the person.
+words (`useSiteRead`). The signed-in person is the one read hq never makes again on its own (`readsOnItsOwn`), and
+when an action makes it and it fails, the person stays as last read (`keepSignedInPerson`): Wasp's page wrapper would
+replace the whole app with an error box.
 
 ### How a nudge looks
 
