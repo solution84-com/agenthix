@@ -30,6 +30,7 @@ vi.mock('../../../coordinator/mailbox', async () => {
 
 import * as dispatchFake from '../../../../test/fakes/dispatchService'
 import * as siteStore from '../../../../test/fakes/siteRuntimeStore'
+import { ensureExecutionSite } from '../../../../test/factories'
 import { runTaskTool } from '../../tasks/runTaskTool'
 import { taskWorld, type TaskWorld } from '../../tasks/__tests__/taskWorld'
 import { reconcileStrandedTaskOperations, reconcileTasksOn, TAKEN_OFF_QUEUE } from '../tasks'
@@ -48,6 +49,7 @@ const siteRun = (id: string, over: Record<string, unknown> = {}) =>
 
 beforeEach(async () => {
   ended.length = 0
+  await ensureExecutionSite({ siteId: SITE })
   w = await taskWorld()
   const outcome = await runTaskTool.run(w.capability, { taskId: w.taskId }, { signal: new AbortController().signal })
   operationId = (outcome as { operationId: string }).operationId

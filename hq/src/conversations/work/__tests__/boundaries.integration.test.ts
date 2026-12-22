@@ -8,10 +8,11 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { prisma } from '../../../test/db'
 import { createAgent, createProject, createUserWithRole, joinProjectAs } from '../../../test/factories'
 
+const asked = vi.hoisted(() => ({ count: 0 }))
 vi.mock('wasp/server', async () => {
   const actual = await vi.importActual<object>('wasp/server')
   const { prisma } = await import('../../../test/db')
-  return { ...actual, prisma }
+  return { ...actual, prisma: prisma.$extends({ query: { $allOperations: ({ args, query }) => { asked.count++; return query(args) } } }) }
 })
 
 import { admitToBoundary, admittedBoundaries, personalBoundary, placesNamed, sharedBoundaries, unassignedProjects } from '../boundaries'
@@ -131,6 +132,59 @@ describe('admission to a boundary @SC-961', () => {
     expect(await admit(asBoundary(shop))).toEqual({ ok: false, reason: "Developer isn't allowed to start work in Shop" })
     expect(await admit(personalBoundary(person.id))).toEqual({ ok: true })
     expect((await admittedBoundaries(person.id, agent.id)).map(b => b.name)).toEqual(['your space'])
+  })
+
+  it('answers for all of them together as it does for each alone, whatever the project, the narrowing and the tool, in as many queries', async () => {
+    const never = (...tools: string[]) => tools.map(name => ({ name, state: 'never' }))
+    const narrow = (boundaryType: 'project' | 'user', boundaryId: string, more: Record<string, unknown>, agentId = agent.id) => prisma.agentOverride.create({ data: { boundaryType, boundaryId, agentId, ...more } })
+    const other = await createAgent({ name: 'Other' })
+    const assigned = async (name: string, role: 'ADMIN' | 'MEMBER' | 'PLANNER' | 'VIEWER' | null = 'MEMBER', more: Record<string, unknown> = {}) => {
+      const project = await createProject({ name, ...more })
+      if (role) await joinProjectAs(project.id, person.id, role)
+      await prisma.projectAgent.create({ data: { projectId: project.id, agentId: agent.id } })
+      return project
+    }
+    await assigned('Admin', 'ADMIN')
+    await assigned('Planner', 'PLANNER')
+    await assigned('Viewer', 'VIEWER')
+    await assigned('Nobody', null)
+    await assigned('Closed', 'MEMBER', { closedAt: new Date() })
+    await assigned('Own', null, { personalOwnerId: person.id })
+    await joinProjectAs((await createProject({ name: 'Agent not in it' })).id, person.id, 'MEMBER')
+    await narrow('project', (await assigned('No start')).id, { allowedTools: never('start_work') })
+    await narrow('project', (await assigned('No tasks')).id, { allowedTools: never('create_task') })
+    await narrow('project', (await assigned('Immediate')).id, { approval: 'immediate' })
+    await narrow('project', (await assigned('Malformed')).id, { allowedTools: 'start_work' })
+    // Another agent's narrowing, and one of a person whose id is no project's, narrow nothing here.
+    await narrow('project', (await assigned('Narrowed for another')).id, { allowedTools: never('start_work') }, other.id)
+    await narrow('user', shop.id, { allowedTools: never('start_work') })
+    await narrow('project', person.id, { allowedTools: never('start_work') })
+    const oneByOne = async (tool: string, by = agent.id) => {
+      const projects = await prisma.project.findMany({ select: { id: true, key: true, name: true }, where: { personalOwnerId: null }, orderBy: { name: 'asc' } })
+      const out: SharedBoundary[] = []
+      for (const b of [personalBoundary(person.id), ...projects.map(asBoundary)]) if ((await admitToBoundary({ personId: person.id, agentId: by, boundary: b, tool })).ok) out.push(b)
+      return out
+    }
+    const same = async (tool: string) => {
+      const together = await admittedBoundaries(person.id, agent.id, tool)
+      expect(together).toEqual(await oneByOne(tool))
+      return together.map(b => b.name)
+    }
+    expect(await same('start_work')).toEqual(['your space', 'Admin', 'Immediate', 'Malformed', 'Narrowed for another', 'No tasks', 'Shop'])
+    expect(await same('create_task')).not.toContain('No tasks')
+    await narrow('user', person.id, { allowedTools: never('start_work') })
+    expect(await same('start_work')).not.toContain('your space')
+    for (const own of [{ allowedTools: never('start_work') }, { allowedTools: never('start_work'), approval: 'bypassed' }, { allowedTools: [], approval: 'bypassed' }]) {
+      await prisma.agent.update({ where: { id: agent.id }, data: own })
+      await same('start_work')
+    }
+    const queries = async () => { asked.count = 0; await admittedBoundaries(person.id, agent.id); return asked.count }
+    const few = await queries()
+    for (let n = 0; n < 5; n++) await assigned(`More ${n}`)
+    expect(await queries()).toBe(few)
+    expect(await admittedBoundaries(person.id, 'gone')).toEqual(await oneByOne('start_work', 'gone'))
+    await prisma.user.update({ where: { id: person.id }, data: { deactivatedAt: new Date() } })
+    expect(await same('start_work')).toEqual([])
   })
 
   it("checks another tool by its own name, the agent's own Never binding everywhere", async () => {

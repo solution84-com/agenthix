@@ -11,7 +11,8 @@
 import { prisma } from 'wasp/server'
 import type { Prisma } from '@prisma/client'
 import type { CapabilityEffectivePermissions } from '@agenthix/core'
-import { runPermissions, type OverrideBoundary } from '../../agents/overrides/agentOverrideService'
+import { organisationPermissions, overrideFromRow, runPermissions, type OverrideBoundary } from '../../agents/overrides/agentOverrideService'
+import { resolveEffectivePermissions, type EffectivePermissions } from '../../agents/permissions/effectivePermissions'
 import { isProjectVisibleTo, projectStanding, visibleProjectsFilter, worksInProjectsFilter } from '../../projects/membership'
 import { turnToolState } from '../../server/controlplane/turnCaller'
 import type { AdmitToBoundary, SharedBoundary } from '../contract'
@@ -87,7 +88,7 @@ export function placeLine(b: SharedBoundary): string {
   return `${b.key} (${b.type === 'user' ? 'your space' : b.name})`
 }
 
-function asCapabilityPermissions(effective: Awaited<ReturnType<typeof runPermissions>>): CapabilityEffectivePermissions {
+function asCapabilityPermissions(effective: EffectivePermissions): CapabilityEffectivePermissions {
   const bypassed = effective.approval === 'bypassed'
   return {
     bypassed,
@@ -97,9 +98,14 @@ function asCapabilityPermissions(effective: Awaited<ReturnType<typeof runPermiss
   }
 }
 
-async function memberRefusal(personId: string, boundary: SharedBoundary): Promise<string | null> {
+async function leftRefusal(personId: string): Promise<string | null> {
   const person = await prisma.user.findUnique({ where: { id: personId }, select: { deactivatedAt: true } })
-  if (!person || person.deactivatedAt !== null) return "you're no longer in the organisation"
+  return !person || person.deactivatedAt !== null ? "you're no longer in the organisation" : null
+}
+
+async function memberRefusal(personId: string, boundary: SharedBoundary): Promise<string | null> {
+  const left = await leftRefusal(personId)
+  if (left) return left
   if (boundary.type === 'user') return boundary.id === personId ? null : "that space is someone else's"
   const standing = await projectStanding(boundary.id, personId)
   // A project the person cannot see is not named to them (spaces spec S13).
@@ -114,11 +120,13 @@ export function notAssigned(agentName: string, projectName: string): string {
     `open Members, select ＋ Add, then An agent, and Assign beside ${agentName}`
 }
 
+const agentToAdmit = (agentId: string) => prisma.agent.findUnique({
+  where: { id: agentId },
+  select: { id: true, name: true, approval: true, allowedTools: true, allowedBashPatterns: true },
+})
+
 async function agentRefusal(agentId: string, boundary: SharedBoundary, tool: string): Promise<string | null> {
-  const agent = await prisma.agent.findUnique({
-    where: { id: agentId },
-    select: { id: true, name: true, approval: true, allowedTools: true, allowedBashPatterns: true },
-  })
+  const agent = await agentToAdmit(agentId)
   if (!agent) return 'this agent no longer exists'
   if (boundary.type === 'project') {
     const assigned = await prisma.projectAgent.findUnique({
@@ -128,13 +136,16 @@ async function agentRefusal(agentId: string, boundary: SharedBoundary, tool: str
     if (!assigned) return notAssigned(agent.name, boundary.name)
   }
   // The agent's own permissions with the boundary's override on top, the strictest winning: what a run there gets.
-  const permissions = asCapabilityPermissions(await runPermissions(agent, boundary as OverrideBoundary))
+  return toolRefusal(agent.name, await runPermissions(agent, boundary as OverrideBoundary), boundary, tool)
+}
+
+function toolRefusal(agentName: string, effective: EffectivePermissions, boundary: SharedBoundary, tool: string): string | null {
   // Read by the tool's own name: run_task, the start-work group's other tool, is always injected and can never be
   // turned off, so start_work is off only where a list sets start_work itself to Never.
-  if (turnToolState(permissions, tool) === 'never') {
+  if (turnToolState(asCapabilityPermissions(effective), tool) === 'never') {
     return tool === 'start_work'
-      ? `${agent.name} isn't allowed to start work in ${boundary.name}`
-      : `${agent.name} isn't allowed to use ${tool} in ${boundary.name}`
+      ? `${agentName} isn't allowed to start work in ${boundary.name}`
+      : `${agentName} isn't allowed to use ${tool} in ${boundary.name}`
   }
   return null
 }
@@ -167,13 +178,21 @@ async function inConversation(boundaries: SharedBoundary[], conversationId?: str
   return boundaries.filter(b => places.some(p => samePlace(p, { type: b.type, id: b.id })))
 }
 
-/** The shared boundaries the agent may start work in for this person now, among the conversation's places if given. */
+/**
+ * The shared boundaries the agent may start work in for this person now, among the conversation's places if given: the
+ * answer `admitToBoundary` gives for each, in as many queries for a hundred as for one.
+ */
 export async function admittedBoundaries(personId: string, agentId: string, tool = 'start_work', conversationId?: string): Promise<SharedBoundary[]> {
   const shared = await inConversation(await sharedBoundaries(personId, agentId), conversationId)
-  const admitted = await Promise.all(
-    shared.map(async boundary => ((await admitToBoundary({ personId, agentId, boundary, tool })).ok ? boundary : null)),
-  )
-  return admitted.filter((b): b is SharedBoundary => b !== null)
+  if (shared.length === 0 || (await leftRefusal(personId))) return []
+  // The list is itself of the projects the person works in and the agent is assigned to; what is left to ask is the tool.
+  const agent = await agentToAdmit(agentId)
+  if (!agent) return []
+  const rows = await prisma.agentOverride.findMany({
+    where: { agentId, OR: (['project', 'user'] as const).map(type => ({ boundaryType: type, boundaryId: { in: shared.filter(b => b.type === type).map(b => b.id) } })) },
+  })
+  const overrides = new Map(rows.map(r => [`${r.boundaryType}:${r.boundaryId}`, overrideFromRow(r)]))
+  return shared.filter(b => !toolRefusal(agent.name, resolveEffectivePermissions(organisationPermissions(agent), overrides.get(`${b.type}:${b.id}`) ?? null), b, tool))
 }
 
 /** The projects the agent is not assigned to, among the conversation's places. */
