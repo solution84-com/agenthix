@@ -13,6 +13,8 @@ import { ManifestRequestCard } from './ManifestRequestCard'
 import type { RequestCardFailureAs } from './RequestCard'
 import type { PendingManifestData, RenderMarkdown } from './types'
 import { defaultRenderMarkdown } from './types'
+import { failureWords } from '../attention/failureWords'
+import { useFailureServer } from '../attention/failureServer'
 
 export interface ManifestApprovalBubbleActions {
   // sessionId rides along (plan 5d-2 task 9a): a chat run's PENDING_APPROVAL
@@ -36,6 +38,7 @@ export interface ManifestApprovalBubbleProps {
 }
 
 export function ManifestApprovalBubble({ data, actions, onSettled, renderMarkdown, agentName = 'The agent', failureAs }: ManifestApprovalBubbleProps) {
+  const server = useFailureServer() ?? 'HQ'
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [settled, setSettled] = useState<{ approved: boolean; at: string } | null>(null)
@@ -50,7 +53,7 @@ export function ManifestApprovalBubble({ data, actions, onSettled, renderMarkdow
       setSettled({ approved, at: new Date().toISOString() })
       onSettled?.()
     } catch (e) {
-      setError((e as Error)?.message ?? (approved ? 'Failed to approve' : 'Failed to deny'))
+      setError(failureWords(e, server, approved ? 'The approval was not saved.' : 'The denial was not saved.'))
     } finally {
       setBusy(false)
     }

@@ -23,7 +23,13 @@ export function useLiveRun<R extends { entries: TranscriptEntry[] }>({ socket, s
   const [runNotice, setRunNotice] = useState<string | null>(null)
   const [workingSecs, setWorkingSecs] = useState(0)
   const [summarising, setSummarising] = useState(false)
+  // The run on screen: the ref for the handlers, the state for what is drawn about that one run.
   const activeRunIdRef = useRef<string | null>(null)
+  const [activeRunId, setActiveRunId] = useState<string | null>(null)
+  const follow = useCallback((runId: string | null) => {
+    activeRunIdRef.current = runId
+    setActiveRunId(runId)
+  }, [])
   const { displayText: streamed, appendText, reset: resetStreamed } = useStreamingText()
 
   const clearLive = useCallback(() => {
@@ -38,9 +44,9 @@ export function useLiveRun<R extends { entries: TranscriptEntry[] }>({ socket, s
     setIsSending(false)
     setPendingManifest(null)
     setSummarising(false)
-    activeRunIdRef.current = null
+    follow(null)
     clearLive()
-  }, [sessionId, clearLive])
+  }, [sessionId, clearLive, follow])
 
   useEffect(() => { subscribeToSession(socket, sessionId) }, [socket, sessionId])
 
@@ -54,12 +60,12 @@ export function useLiveRun<R extends { entries: TranscriptEntry[] }>({ socket, s
   // On a fresh load a run may already be going: adopt the run id from the first event that arrives in the room.
   const accept = useCallback((runId: string): boolean => {
     if (activeRunIdRef.current === null) {
-      activeRunIdRef.current = runId
+      follow(runId)
       setIsSending(true)
       return true
     }
     return runId === activeRunIdRef.current
-  }, [])
+  }, [follow])
 
   useSiteSocketListener(socket, 'agentStreamDelta', useCallback((d: { runId: string; textDelta: string }) => {
     if (!accept(d.runId)) return
@@ -95,23 +101,23 @@ export function useLiveRun<R extends { entries: TranscriptEntry[] }>({ socket, s
     if (d.status === 'COMPLETED' || d.status === 'FAILED' || d.status === 'CANCELLED') {
       setIsSending(false)
       setSummarising(false)
-      activeRunIdRef.current = null
+      follow(null)
       void refetch().then(record => {
         clearLive()
         onRunEnded(d.status, d.error, record)
       })
     }
-  }, [accept, refetch, clearLive, onRunEnded]))
+  }, [accept, follow, refetch, clearLive, onRunEnded]))
 
   useSiteSocketListener(socket, 'manifestPendingApproval', useCallback((d: PendingManifestData) => {
     setIsSending(false)
     setPendingManifest(d)
-    activeRunIdRef.current = null
+    follow(null)
     void refetch().then(record => {
       clearLive()
       onRunEnded('PENDING_APPROVAL', undefined, record)
     })
-  }, [refetch, clearLive, onRunEnded]))
+  }, [follow, refetch, clearLive, onRunEnded]))
 
   useSiteSocketListener(socket, 'manifestRejected', useCallback(() => {
     setPendingManifest(null)
@@ -120,12 +126,12 @@ export function useLiveRun<R extends { entries: TranscriptEntry[] }>({ socket, s
 
   /** A run this view started: events for it are the ones to show. */
   const track = useCallback((runId: string) => {
-    activeRunIdRef.current = runId
+    follow(runId)
     setIsSending(true)
-  }, [])
+  }, [follow])
 
   return {
     isSending, setIsSending, liveToolCalls, liveThought, thoughtAt, streamed, resetStreamed, runNotice, workingSecs,
-    pendingManifest, setPendingManifest, summarising, setSummarising, activeRunIdRef, track, clearLive,
+    pendingManifest, setPendingManifest, summarising, setSummarising, activeRunIdRef, activeRunId, track, clearLive,
   }
 }

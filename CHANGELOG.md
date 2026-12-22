@@ -31,6 +31,7 @@ Agenthix, not for its developers. The rule for when an entry is written is in
 - **A tool request from a message in a task's session is listed under Needs you** until it is answered. It used to disappear at once unless the task itself was waiting too.
 - **A failure says who failed.** “HQ did not answer” is said only when it didn't; a refusal, something that is gone and HQ's own error each say so.
 - **Losing the connection to HQ while you save keeps the page and what you typed**, and says so where you pressed. Signing out works with HQ away too.
+- **A failure in a conversation is in plain words and goes once it is over**, so no **Try again** is left that does nothing.
 
 ## [0.2.1] - 2026-12-20
 

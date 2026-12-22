@@ -93,7 +93,7 @@ export function PromptTab({ agent, queries, actions, slots }: PromptTabProps) {
   const [editingKey, setEditingKey]   = useState<PromptSectionKey | null>(null)
   const [editContent, setEditContent] = useState('')
   const [saving, setSaving]           = useState(false)
-  const [saveError, setSaveError]     = useState<string | null>(null)
+  const [saveError, setSaveError]     = useState<unknown>(null)
   const errorDialog = useAttentionWhen(saveError, { kind: 'alert' })
 
   const startEdit = useCallback((section: PromptSection) => {
@@ -120,7 +120,7 @@ export function PromptTab({ agent, queries, actions, slots }: PromptTabProps) {
       setEditingKey(null)
       setEditContent('')
     } catch (err) {
-      setSaveError(err instanceof Error ? err.message : 'Save failed')
+      setSaveError(err)
     } finally {
       setSaving(false)
     }

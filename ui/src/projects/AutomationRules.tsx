@@ -46,18 +46,18 @@ export function AutomationRules(props: AutomationRulesProps) {
   const { org } = status
   const [editing, setEditing] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useState<unknown>(null)
   const errorDialog = useAttentionWhen(error, { kind: 'alert' })
   // The organisation forbids agent start times: the switch says so, and a press opens the reason.
   const refusal = !org.agentSchedules && !status.agentSchedules ? { reason: 'The organisation does not allow it.' } : undefined
 
   const setAgentSchedules = async (on: boolean) => {
     setBusy(true)
-    setError('')
+    setError(null)
     try {
       await props.onSaveAgentSchedules(on)
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not save')
+      setError(e)
     } finally {
       setBusy(false)
     }

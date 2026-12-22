@@ -76,7 +76,7 @@ export function PanelChatView({
     onRunEnded: (status, error, record) => {
       setOptimistic(null)
       // A site that does not record a failure in the conversation still has its reason said.
-      if (status === 'FAILED' && error && !record.entries.some(e => e.kind === 'RUN_FAILED')) setLine({ words: `The reply failed: ${error}` })
+      if (status === 'FAILED' && error && !record.entries.some(e => e.kind === 'RUN_FAILED')) setLine({ words: `The reply failed: ${error}`, run: live.activeRunIdRef.current })
     },
   })
 
@@ -120,15 +120,16 @@ export function PanelChatView({
     textareaRef.current?.focus()
   }, []))
 
-  const { handleSend, sendAgain, handleStop, handleTryAgain, handleSummarise, afterWaiting, changeModel, trying } = useConversationActions({
-    sessionId, actions, live, refetch, inputText, setInputText, setOptimistic, setLine, setNotSent, textareaRef, stickToBottomRef, sendDisabledReason,
+  const items = useMemo(() => conversationItems(sessionData?.entries ?? []), [sessionData?.entries])
+  const waitingRuns = items.flatMap(i => (i.type === 'user' && i.waiting && i.entry.runId ? [i.entry.runId] : []))
+  const { changeInput, handleSend, sendAgain, handleStop, handleTryAgain, handleSummarise, afterWaiting, changeModel, trying } = useConversationActions({
+    sessionId, actions, live, refetch, inputText, setInputText, setOptimistic, line, setLine, setNotSent, waitingRuns, textareaRef, stickToBottomRef, sendDisabledReason,
   })
   const threadLine = line && <Nudge place="thread" action={line.retry && { label: 'Try again', onClick: line.retry }}>{line.words}</Nudge>
 
   const agentName = agentNameProp ?? sessionData?.agent?.name ?? 'Agent'
   const avatarUrl = sessionData?.agent?.avatarUrl
   const currentModel = sessionData?.model ?? DEFAULT_AGENT_MODEL
-  const items = useMemo(() => conversationItems(sessionData?.entries ?? []), [sessionData?.entries])
   const record = sessionData?.conversation
   const contextUse = record?.contextUse ?? null
   const showOptimistic = !!optimistic && !items.some(i => i.type === 'user' && i.entry.runStatus === 'RUNNING' && i.entry.content === optimistic)
@@ -261,7 +262,7 @@ export function PanelChatView({
         <>
           <PanelChatComposer
             inputText={inputText}
-            onInputChange={setInputText}
+            onInputChange={changeInput}
             onSend={handleSend}
             notSent={notSent}
             onSendAgain={() => void sendAgain()}

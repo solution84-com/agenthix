@@ -288,14 +288,37 @@ describe('a box that cannot be written in now @SC-1911 @SC-1007', () => {
 describe('a message not sent (handler 10) @SC-1934', () => {
   it('says "Not sent" with why in the box’s own slot, keeps the words, and sends them again on Send again', async () => {
     const onSend = vi.fn(async () => true)
-    render(<MessageBox placeholder="Message Kernel…" running={false} sending={false} onSend={onSend} onStop={vi.fn()} voice={voice()} notSent="HQ did not answer." />)
+    const drawn = (notSent: string | null) => <MessageBox placeholder="Message Kernel…" running={false} sending={false} onSend={onSend} onStop={vi.fn()} voice={voice()} notSent={notSent} />
+    const { rerender } = render(drawn(null))
     type('Add a line about the voice sounds')
+    rerender(drawn('HQ did not answer.'))
     const slot = screen.getByTestId('message-box-slot')
     expect(slot.textContent).toContain('Not sent: HQ did not answer.')
     expect(slot.querySelector('[role="status"]')).toBeTruthy()
     expect(screen.queryByRole('dialog')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Send again' }))
     await vi.waitFor(() => expect(onSend).toHaveBeenCalledWith('Add a line about the voice sounds'))
+  })
+
+  it('goes when the box is emptied, stays gone while other words are typed, and is said again for a new failure', () => {
+    const drawn = (notSent: string | null) => <MessageBox placeholder="Message Kernel…" running={false} sending={false} onSend={vi.fn(async () => true)} onStop={vi.fn()} voice={voice()} notSent={notSent} />
+    const { rerender } = render(drawn(null))
+    type('Add a line')
+    rerender(drawn('HQ did not answer.'))
+    expect(screen.getByRole('button', { name: 'Send again' })).toBeTruthy()
+    type('')
+    expect(screen.queryByTestId('message-box-slot')).toBeNull()
+    type('Something else')
+    expect(screen.queryByTestId('message-box-slot')).toBeNull()
+    rerender(drawn(null))
+    rerender(drawn('HQ did not answer.'))
+    expect(screen.getByTestId('message-box-slot').textContent).toContain('Not sent: HQ did not answer.')
+  })
+
+  it('says a suggestion that was not sent, without a Send again that has nothing to send', () => {
+    box({ notSent: 'HQ did not answer.' })
+    expect(screen.getByTestId('message-box-slot').textContent).toContain('Not sent: HQ did not answer.')
+    expect(screen.queryByRole('button', { name: 'Send again' })).toBeNull()
   })
 
   it('has no slot when nothing failed', () => {

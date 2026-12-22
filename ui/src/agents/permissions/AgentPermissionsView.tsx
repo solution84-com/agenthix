@@ -52,7 +52,7 @@ export function AgentPermissionsView({ initial, agentName, title, canChange, onS
   const [draft, setDraft] = useState(initial)
   const [confirming, setConfirming] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useState<unknown>(null)
   const errorDialog = useAttentionWhen(error, { kind: 'alert' })
   useEffect(() => { setDraft(initial); setConfirming(false) }, [initial])
 
@@ -70,12 +70,12 @@ export function AgentPermissionsView({ initial, agentName, title, canChange, onS
 
   const save = async () => {
     setBusy(true)
-    setError('')
+    setError(null)
     try {
       await onSave(toSave(draft))
       setConfirming(false)
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not save')
+      setError(e)
     } finally {
       setBusy(false)
     }

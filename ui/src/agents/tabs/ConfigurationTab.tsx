@@ -21,7 +21,7 @@ export function ConfigurationTab({ agent, actions }: ConfigurationTabProps) {
   const [name, setName] = useState(agent.name)
 
   const [saving, setSaving] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<unknown>(null)
   const [nameError, setNameError] = useState<string | undefined>()
   const errorDialog = useAttentionWhen(error, { kind: 'alert' })
 
@@ -38,7 +38,7 @@ export function ConfigurationTab({ agent, actions }: ConfigurationTabProps) {
     try {
       await actions.updateAgent({ id: agent.id, name: name.trim() })
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : 'Failed to save')
+      setError(e)
     } finally {
       setSaving(false)
     }

@@ -8,6 +8,9 @@ import { OUTSTANDING_OPERATION_STATES } from '../../shared/conversations/work'
 
 const LIVE: ReadonlySet<OperationStateValue> = new Set(OUTSTANDING_OPERATION_STATES)
 
+/** Still queued, working or waiting for the person's okay. */
+export const isLive = (row: OperationActivityView): boolean => LIVE.has(row.state)
+
 export type WorkBarView = {
   /** Work waiting for the person's okay, oldest first. */
   requests: OperationActivityView[]
@@ -21,7 +24,7 @@ export type WorkBarView = {
 const oldestFirst = (a: OperationActivityView, b: OperationActivityView) => a.createdAt.localeCompare(b.createdAt)
 
 export function workBar(rows: OperationActivityView[]): WorkBarView {
-  const live = rows.filter((r) => LIVE.has(r.state)).sort(oldestFirst)
+  const live = rows.filter(isLive).sort(oldestFirst)
   const requests = live.filter((r) => r.state === 'WAITING_FOR_APPROVAL')
   const others = live.filter((r) => r.state !== 'WAITING_FOR_APPROVAL')
   return { requests, others, working: live.length, needYou: requests.length }

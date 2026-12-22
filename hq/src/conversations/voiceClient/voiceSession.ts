@@ -20,6 +20,7 @@ import { VOICE_SETTINGS } from './settings'
 import { createVoiceParts } from './voiceParts'
 import { IDLE, type Reveal, type VoiceDeps, type VoicePhase, type VoiceSnapshot } from './voiceSnapshot'
 import { randomId } from '../../shared/randomId'
+import { pressFailureWords } from '../../shared/failureWords'
 
 export type { LooseSocket, Reveal, VoiceDeps, VoicePhase, VoiceSnapshot }
 
@@ -80,7 +81,7 @@ export function createVoiceSession(deps: VoiceDeps) {
     if (!conversationId) return
     set({ partial: '', phase: 'thinking' })
     deps.sendMessage({ conversationId, clientMessageId: newId(), text, spoken: true, ...(trailedOff && { trailedOff }) }).catch((err: unknown) => {
-      const why = err instanceof Error && err.message.trim() ? err.message.trim() : 'That did not work.'
+      const why = pressFailureWords(err, 'That did not work.')
       if (snap.phase !== 'off') set({ phase: 'listening', notice: `Your words were not sent. ${why}`, noticeFor: conversationId })
     })
   }

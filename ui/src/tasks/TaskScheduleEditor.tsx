@@ -42,17 +42,17 @@ export function TaskScheduleEditor({ schedule, canEdit, onSave, onClear }: TaskS
   const [editing, setEditing] = useState<Editing>(null)
   const [at, setAt] = useState(toLocalInput(schedule.at))
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useState<unknown>(null)
   const errorDialog = useAttentionWhen(error, { kind: 'alert' })
 
   const run = async (fn: () => Promise<void>) => {
     setBusy(true)
-    setError('')
+    setError(null)
     try {
       await fn()
       setEditing(null)
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not save')
+      setError(e)
     } finally {
       setBusy(false)
     }
@@ -76,7 +76,7 @@ export function TaskScheduleEditor({ schedule, canEdit, onSave, onClear }: TaskS
 
       {canEdit && editing === null && (
         <div className="flex flex-wrap gap-x-3 gap-y-1">
-          <button type="button" onClick={() => { setAt(toLocalInput(schedule.at)); setError(''); setEditing('start') }} className={TEXT_BUTTON}>
+          <button type="button" onClick={() => { setAt(toLocalInput(schedule.at)); setError(null); setEditing('start') }} className={TEXT_BUTTON}>
             {pending ? 'Change' : 'Set a start time'}
           </button>
         </div>
