@@ -7,6 +7,10 @@ Agenthix, not for its developers. The rule for when an entry is written is in
 
 ## [Unreleased]
 
+### Changed
+
+- **The Roadmap's timeline opens sooner under No milestone** in projects with thousands of tasks.
+
 ### Fixed
 
 - **Closing a project that fails part-way leaves it as it was**: open, with its tasks back in line and their start times kept.

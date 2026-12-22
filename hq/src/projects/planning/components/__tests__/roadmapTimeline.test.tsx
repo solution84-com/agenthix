@@ -50,7 +50,7 @@ const dates = (start: string | null, beneath: { from: string; to: string } | nul
 const ungrouped = { done: 1, total: 3, atRisk: 0 }
 
 beforeEach(() => {
-  ops.data = { getRoadmapWork: { sprints: [], starts: [], runs: { slices: [], unavailable: null } } }
+  ops.data = { getRoadmapWork: { sprints: [], starts: [], startsCover: null, runs: { slices: [], unavailable: null } } }
   ops.rows = () => under([])
   ops.errors = {}
   ops.asked = []
@@ -193,7 +193,7 @@ describe('dates @SC-567 @SC-2476', () => {
   })
 
   const work = {
-    sprints: [{ id: 's', label: 'Sprint 1', startDate: '2031-04-07', finishDate: '2031-04-20', finishedAt: null }], starts: [{ taskId: 't4', startAt: new Date('2031-04-11T09:00:00Z') }, { taskId: 't5', startAt: new Date('2031-04-11T09:00:00Z') }],
+    sprints: [{ id: 's', label: 'Sprint 1', startDate: '2031-04-07', finishDate: '2031-04-20', finishedAt: null }], starts: [{ taskId: 't4', startAt: new Date('2031-04-11T09:00:00Z') }, { taskId: 't5', startAt: new Date('2031-04-11T09:00:00Z') }], startsCover: { from: '2031-04-11', to: '2031-04-11' },
     runs: { slices: [{ runId: 'r', taskId: 't4', status: 'COMPLETED', start: '2031-04-09T09:00:00Z', end: '2031-04-09T12:00:00Z' }], unavailable: null },
   }
   it('in one project’s roadmap have its sprints on top and, on its own rows, start times and work; every project’s asks for none', () => {

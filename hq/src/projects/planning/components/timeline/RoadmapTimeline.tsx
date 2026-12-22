@@ -107,10 +107,10 @@ export function RoadmapTimeline({ groups, projects, only, released, asked, cover
 }
 
 /** A project's sprints, as a row on top, and the days the chart reaches for them and for its work. */
-function Work({ work: { sprints, starts, runs } }: { work: RoadmapWork }) {
+function Work({ work: { sprints, startsCover, runs } }: { work: RoadmapWork }) {
   const day = (at: Date | string) => new Date(at).toISOString().slice(0, 10)
   useCovered('work', spanOf([
-    ...sprints.map(s => ({ from: day(s.startDate), to: day(s.finishDate) })), ...starts.map(s => ({ from: day(s.startAt), to: day(s.startAt) })), ...runs.slices.map(s => ({ from: day(s.start), to: day(s.end ?? s.start) })),
+    ...sprints.map(s => ({ from: day(s.startDate), to: day(s.finishDate) })), startsCover, ...runs.slices.map(s => ({ from: day(s.start), to: day(s.end ?? s.start) })),
   ]))
   const said = (s: RoadmapWork['sprints'][number]) => `${s.label}, ${s.startDate} to ${s.finishDate}`
   return sprints.length > 0 && (

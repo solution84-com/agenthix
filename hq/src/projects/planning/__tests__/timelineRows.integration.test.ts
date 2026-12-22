@@ -152,7 +152,7 @@ describe('one project’s sprints, start times and work @AS3 @SC-2476', () => {
     expect(listRunsPage).toHaveBeenCalledWith(siteId, expect.objectContaining({ taskIds: [task.id] }))
     vi.mocked(listRunsPage).mockClear()
     await joinProjectAs(w.bakery.id, w.outsider.id, 'VIEWER')
-    for (const who of [w.baker, w.outsider]) expect(await getRoadmapWork({ projectId: w.bakery.id }, as(who))).toEqual({ sprints: [expect.objectContaining({ number: 1 })], starts: [], runs: { slices: [], unavailable: null } })
+    for (const who of [w.baker, w.outsider]) expect(await getRoadmapWork({ projectId: w.bakery.id }, as(who))).toEqual({ sprints: [expect.objectContaining({ number: 1 })], starts: [], startsCover: null, runs: { slices: [], unavailable: null } })
     expect(listRunsPage).not.toHaveBeenCalled()
   })
 
