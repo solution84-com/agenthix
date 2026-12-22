@@ -17,6 +17,7 @@ Agenthix, not for its developers. The rule for when an entry is written is in
 - **The Roadmap's timeline opens sooner under No milestone** in projects with thousands of tasks.
 - **Pictures and covers no longer load again on every page.** Your browser keeps each for a few minutes.
 - **When something you confirmed fails, the question closes and one message says why**, for providers, secrets, Library assets and skills.
+- **A large JSON file's folded records show their first values**, and its text view ends at a whole record.
 
 ### Fixed
 
