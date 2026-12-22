@@ -24,6 +24,7 @@ import { BUTTON_SECONDARY, ConfirmDialog, FOCUS_RING } from '@agenthix/ui/primit
 import { isFinal, useBackgroundRead, useToast } from '@agenthix/ui/attention'
 import { useAttention } from '../../../shared/components/AttentionDialog'
 import { pressFailureWords } from '../../../shared/failureWords'
+import { useSiteRead } from '../../../shared/siteRead'
 
 function ManageAgent({ handle }: { handle: string }) {
   const navigate = useNavigate()
@@ -49,7 +50,7 @@ function ManageAgent({ handle }: { handle: string }) {
   const [asking, setAsking] = useState<'stop' | 'delete' | null>(null)
   const [busy, setBusy] = useState(false)
   const readStub = useBackgroundRead(stub, { what: 'The agent' })
-  const readDetail = useBackgroundRead(detail, { what: 'The agent' })
+  const readDetail = useSiteRead(detail, { what: 'The agent' })
   const readUsage = useBackgroundRead(usage, { what: 'The usage' })
 
   const exportAgentZip = (id: string) => exportZip({ agentId: id }).then(downloadAgentZip)

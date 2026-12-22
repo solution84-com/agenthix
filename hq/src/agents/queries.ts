@@ -16,8 +16,9 @@ import { resolveAgentSiteId, sitesForAgent } from './agentSite'
 import * as siteRuntimeStore from '../sessions/siteRuntimeStore'
 import { toAgentConfigPayload } from './dispatchPayloads'
 import { rethrowSiteUnreachableAsHttp, rethrowDispatchErrorAsHttp } from '../storage/httpErrors'
+import { SiteUnreachableError } from '../storage/workspaceStore'
 import { resolveRunPackages } from '../packages/runPackages'
-import { entitledProjectsFilter } from '../projects/membership'
+import { entitledProjectsFilter, isOrgAdmin } from '../projects/membership'
 import { sessionsInEntitledProjects } from '../sessions/sessionEntitlement'
 import { runVisibilityFilter } from '../sessions/runReadHelpers'
 import { Logger } from '../server/utils/logger'
@@ -173,6 +174,10 @@ export const getAgentDetail: GetAgentDetail<GetAgentDetailArgs, any> = async (ar
     }
     runs.sort((a, b) => b.createdAt.localeCompare(a.createdAt))
   } catch (err) {
+    // Anyone signed in may ask for an agent, and only an organisation admin may see which site runs it.
+    if (err instanceof SiteUnreachableError && !(await isOrgAdmin(context.user.id))) {
+      throw new HttpError(503, 'The site that runs this agent did not answer.')
+    }
     rethrowSiteUnreachableAsHttp(err)
   }
 

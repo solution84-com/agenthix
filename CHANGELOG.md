@@ -34,6 +34,7 @@ Agenthix, not for its developers. The rule for when an entry is written is in
 - **A failure in a conversation is in plain words and goes once it is over**, so no **Try again** is left that does nothing.
 - **Your space, New task in… and Recent say when they can't be read**, with **Try again**, instead of “Loading…” for ever.
 - **A task's Files tab says when it is loading**, and the way back up from a folder stays when the folder can't be listed.
+- **An agent's page says when its site is the one that is away**, instead of blaming HQ.
 
 ## [0.2.1] - 2026-12-20
 
