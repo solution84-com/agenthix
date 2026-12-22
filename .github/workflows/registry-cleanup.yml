@@ -112,7 +112,19 @@ jobs:
           jq -c '.[]' "$RUNNER_TEMP/plan/cleanup.json" | while IFS= read -r entry; do
             path="$(jq -r .path <<<"$entry")"
             [[ "$path" =~ ^(orgs|users)/[^/]+/packages/container/[^/]+/versions/[0-9]+$ ]] || { echo "::error::Not a package version: $path"; exit 1; }
-            echo "Deleting $(jq -r '"\(.package) \(.digest): \(.reason)"' <<<"$entry")"
-            gh api -X DELETE "$path"
+            what="$(jq -r '"\(.package) \(.digest)"' <<<"$entry")"
+            # Asked again just before deleting: an image that was given a tag since the plan stays.
+            now="$(gh api "$path")"
+            if ! jq -e --argjson plan "$entry" \
+              '.name == $plan.digest and (.metadata.container.tags | sort) == ($plan.tags | sort)' <<<"$now" > /dev/null; then
+              echo "Kept $what: it is no longer as the plan saw it." | tee -a "$GITHUB_STEP_SUMMARY"
+              continue
+            fi
+            echo "Deleting $what: $(jq -r .reason <<<"$entry")"
+            # The registry answers a delete it does not allow with "Package not found", though it was read just above.
+            gh api -X DELETE "$path" || {
+              echo "::error::$what was read but not deleted. If the answer is 404, this repository lacks the Admin role on that package (the package's settings, Manage Actions access)."
+              exit 1
+            }
+            echo "Deleted $what." >> "$GITHUB_STEP_SUMMARY"
           done
-          echo "Deleted $(jq length "$RUNNER_TEMP/plan/cleanup.json") images." | tee -a "$GITHUB_STEP_SUMMARY"

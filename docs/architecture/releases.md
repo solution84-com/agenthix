@@ -68,7 +68,10 @@ too, and it refuses to run anywhere but at a tag:
    step ([the guide's README](../guide/README.md#releasing-the-screenshots)).
 
 **Cleanup.** The weekly *Registry cleanup* workflow deletes untagged images and `build-…` tags older than 90 days, only
-when no release record names them (`scripts/release/cleanup.mjs`); a release's version tag is never deleted. The
+when no release record names them (`scripts/release/cleanup.mjs`); a release's version tag is never deleted, and an
+image whose tags changed after the list was made is left alone. The workflow needs the **Admin** role on each image's
+package (the package's settings, *Manage Actions access*), which a package first pushed from a person's machine does
+not give it; without the role, the registry answers a deletion with *Package not found*. The
 repository's tag ruleset stops `v*` tags being moved or deleted, with the repository admin's bypass kept for a publish
 that failed part-way.
 
