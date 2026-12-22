@@ -1,4 +1,6 @@
 import { useMemo } from 'react'
+import { useBackgroundRead } from '@agenthix/ui/attention'
+import { ReadNudge } from '../../../shared/siteRead'
 import { FOCUS_RING } from '@agenthix/ui/primitives'
 import { useAuth } from 'wasp/client/auth'
 import {
@@ -68,7 +70,10 @@ export function useAgentPlace(handle: string | undefined) {
   const usage = useQuery(getAgentUsage, { agentId: agentId!, since }, { enabled: !!agentId })
   const view = place.data
   const modelLine = useAgentModelLine()
-  const usageLine = usageCount(usage.data)
+  // The row says it when nothing is held; what is held and old, the line over the place does.
+  const usageLine = usage.error && !usage.data ? 'could not be read' : usageCount(usage.data)
+  const placeRead = useBackgroundRead(place, { what: 'The agent' })
+  const usageRead = useBackgroundRead(usage, { what: 'The usage' })
 
   const asPlace: Place | undefined = useMemo(() => {
     if (!view || !user) return undefined
@@ -98,6 +103,8 @@ export function useAgentPlace(handle: string | undefined) {
     }
   }, [view, user, usageLine, since, modelLine])
 
+  const old = [placeRead, usageRead].find((r) => r.stale && r.nudge)
+  const shown = asPlace && old ? { ...asPlace, notice: <ReadNudge read={old} /> } : asPlace
   const retry = () => { void (stub.error ? stub.refetch() : place.refetch()) }
-  return { view, place: asPlace, isLoading: stub.isLoading || place.isLoading, error: stub.error ?? place.error, retry }
+  return { view, place: shown, isLoading: stub.isLoading || place.isLoading, error: stub.error ?? place.error, retry }
 }

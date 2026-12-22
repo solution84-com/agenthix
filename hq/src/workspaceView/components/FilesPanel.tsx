@@ -7,7 +7,7 @@ import type { BranchRef, GitTreeView } from '../../branches/views'
 import { useOnWorkspaceChange } from '../hooks/useWorkspaceLive'
 import { MARK_HINT, baseName, changedFolders, changesByPath, deletedIn, markerStatus, onlyChangedIn } from './changeMarks'
 import { FOCUS_RING_INSET, ROW_CHOSEN, ROW_ITEM } from '@agenthix/ui/primitives'
-import { ReadNudge, useSiteRead } from '../../shared/siteRead'
+import { ReadFailedLine, ReadNudge, useSiteRead } from '../../shared/siteRead'
 
 interface TreeProps {
   workspaceId: string
@@ -91,9 +91,13 @@ function Folder(s: Shared & { path: string; depth: number }) {
   useOnWorkspaceChange(refetch)
   const tree = data as GitTreeView | undefined
   useEffect(() => { if (tree) onListed?.(tree.entries) }, [tree, onListed])
-  // Data before error: a failed refetch keeps the folder as it was; only the top level speaks, in place when nothing is
-  // shown and as a meta line over the tree when the old listing is held.
-  if (read.failedWithoutData) return depth === 0 ? <ReadNudge read={read} /> : null
+  // Data before error: a failed refetch keeps the folder as it was, and only the top level says so, as a meta line over
+  // the tree. With nothing to show, each folder says it in its own place.
+  if (read.failedWithoutData) {
+    return depth === 0 ? <ReadNudge read={read} /> : (
+      <div style={pad(depth)} className="py-1 pr-2"><ReadFailedLine error={query.error} what={baseName(path)} retry={() => { void refetch() }} /></div>
+    )
+  }
   if (!tree) return depth === 0 ? <p className="px-3 py-2 text-small text-text-muted">Loading…</p> : null
   const gone = deletedIn(s.changes, path)
   if (tree.entries.length === 0 && gone.length === 0 && depth === 0) return <p className="px-3 py-2 text-small text-text-muted">No files yet.</p>

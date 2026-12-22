@@ -2,6 +2,7 @@ import { FOCUS_RING_INSET, ROW_ITEM, FOCUS_RING } from '@agenthix/ui/primitives'
 import { Link } from 'react-router'
 import { worksInProject } from '@agenthix/core'
 import { useQuery, getPins, getProjectCards, getProjects } from 'wasp/client/operations'
+import { useBackgroundRead } from '@agenthix/ui/attention'
 import { PlaceAvatar } from '@agenthix/ui/primitives'
 import { ReadFailedLine } from '../../shared/siteRead'
 
@@ -19,11 +20,23 @@ export function projectLine(card: { needsYouCount: number; runningCount: number;
   return parts.length > 0 ? parts.join(' · ') : 'All quiet'
 }
 
+const GOING_ON = 'What is going on in them'
+
 /** The projects the person pinned, with what is going on in each; the whole list is on Projects. */
 export function HomePinned() {
-  const { data: pins, error: pinsError, refetch: refetchPins } = useQuery(getPins)
-  const { data: cards } = useQuery(getProjectCards)
-  const { data: listed } = useQuery(getProjects)
+  const pinsQuery = useQuery(getPins)
+  const { data: pins, error: pinsError, refetch: refetchPins } = pinsQuery
+  const cardsQuery = useQuery(getProjectCards)
+  const { data: cards } = cardsQuery
+  const listedQuery = useQuery(getProjects)
+  const { data: listed } = listedQuery
+  const reads = [
+    useBackgroundRead(pinsQuery, { what: 'Your pinned projects' }),
+    useBackgroundRead(cardsQuery, { what: GOING_ON }),
+    useBackgroundRead(listedQuery, { what: GOING_ON }),
+  ]
+  // Each project's line needs both: which are theirs to work in, and what is going on.
+  const unread = [cardsQuery, listedQuery].find((q) => q.error && !q.data)
   const tasksOnly = new Set((listed ?? []).filter((p) => !worksInProject(p)).map((p) => p.id))
   const projects = (pins ?? []).filter((p) => p.kind === 'PROJECT')
   return (
@@ -32,6 +45,8 @@ export function HomePinned() {
         <h2 className="text-small font-medium text-text-primary">Pinned projects</h2>
         <Link to="/projects" className={`rounded text-small font-medium text-link hover:underline ${FOCUS_RING}`}>All projects</Link>
       </div>
+      {reads.find((r) => r.stale && r.nudge)?.nudge}
+      {projects.length > 0 && unread && <ReadFailedLine error={unread.error} what={GOING_ON} retry={() => { void unread.refetch() }} />}
       {projects.length === 0 ? (
         !pins && pinsError ? <div className="py-2"><ReadFailedLine error={pinsError} what="Your pinned projects" retry={() => { void refetchPins() }} /></div>
           : <p className="py-2 text-small text-text-muted">{pins ? 'Pin a project to see what is going on in it here.' : 'Loading…'}</p>

@@ -35,7 +35,9 @@ function InstructionsSection({ agent }: { agent: AgentDetail }) {
   return (
     <ManageSection
       title="Instructions"
-      summary={text ? <>{read.nudge}<p className="line-clamp-4 whitespace-pre-line">{lines(text, 4)}</p></> : read.failedWithoutData ? read.nudge : <span className="text-text-muted">None yet.</span>}
+      summary={read.failedWithoutData ? read.nudge : !data ? <span className="text-text-muted">Loading…</span> : (
+        <>{read.nudge}{text ? <p className="line-clamp-4 whitespace-pre-line">{lines(text, 4)}</p> : <p className="text-text-muted">None yet.</p>}</>
+      )}
       editor={
         <PromptTab
           agent={agent}

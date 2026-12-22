@@ -5,6 +5,7 @@ import { AutomationSwitch } from '@agenthix/ui/projects'
 import { OrgAdminHeading, OrgAdminPage } from '../../org/pages/OrgAdminPage'
 import { FEATURE_WORDS, STAGE_WORDS, type FeaturesAnswer, type FeatureRow } from '../../shared/features'
 import { ShowAttention, useBackgroundRead } from '@agenthix/ui/attention'
+import { ReadNudge } from '../../shared/siteRead'
 import { pressFailureWords } from '../../shared/failureWords'
 
 const day = (at: string) => new Date(at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
@@ -75,7 +76,7 @@ export function FeaturesPage() {
         Features you can try before they are finished. A switch applies to the whole organisation; switching one off
         keeps what it stored.
       </OrgAdminHeading>
-      {read.failedWithoutData && read.nudge}
+      <ReadNudge read={read} className="mb-4" />
       {data && (
         <>
           <dl className="mb-6 space-y-1 text-small" aria-label="What the stages mean">

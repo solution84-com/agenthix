@@ -18,7 +18,8 @@
  */
 import React from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
 
 const useQuery = vi.hoisted(() => vi.fn())
 vi.mock('wasp/client/operations', () => ({
@@ -129,5 +130,44 @@ describe('OperationsPanel when the state cannot be read @SC-1321', () => {
     answerWith({ data: { repoUrl: null, isGitRepo: false, hasFiles: false } })
     const { container } = render(<OperationsPanel target={target} />)
     expect(container.textContent).toBe('')
+  })
+})
+
+describe('the repository panels when a later read fails, or one list of several @SC-1929 @SC-1930', () => {
+  const connected = { repoUrl: 'https://github.com/acme/docs', isGitRepo: true, hasFiles: true, mayAdminister: true }
+  const down = new TypeError('Failed to fetch')
+  const answers = (over: Record<string, Record<string, unknown>>) => useQuery.mockImplementation((operation: string) => ({
+    data: operation === 'getRepoState' ? connected : operation === 'getPlaceWorkflows' ? { workflows: [] } : [],
+    error: null, isLoading: false, dataUpdatedAt: Date.now(), refetch: vi.fn(), ...over[operation],
+  }))
+  const show = (panel: React.ReactElement) => render(<MemoryRouter>{panel}</MemoryRouter>).container
+
+  it('each keeps the repository it holds and says how old it is', () => {
+    answers({ getRepoState: { error: down, dataUpdatedAt: Date.now() - 300_000 } })
+    expect(show(<RepoPanel target={target} />).textContent).toContain('Not up to date')
+    expect(screen.getByText('https://github.com/acme/docs')).toBeDefined()
+    expect(show(<OperationsPanel target={target} />).textContent).toContain('Not up to date')
+  })
+
+  it.each([
+    ['getPlaceWorkflows', 'The workflows that reach GitHub could not be read', 'None are approved yet.'],
+    ['getWorkflows', 'The GitHub workflows could not be read', 'None yet. An agent adds one through a pull request.'],
+    ['getRepoSecrets', 'The secrets on GitHub could not be read', 'None. To set one for GitHub workflows'],
+  ])('%s: says it could not be read, never that there are none', (operation, said, none) => {
+    answers({ [operation]: { data: undefined, error: down } })
+    const text = show(<OperationsPanel target={target} />).textContent
+    expect(text).toContain(said)
+    expect(text).not.toContain(none)
+  })
+
+  it('a workflow has "No run yet" only once its runs are read', () => {
+    const workflow = { data: [{ id: 1, name: 'CI', path: '.github/workflows/ci.yml' }] }
+    answers({ getWorkflows: workflow, getRuns: { data: undefined, error: down } })
+    const failed = show(<OperationsPanel target={target} />).textContent
+    expect(failed).toContain('Their last runs could not be read')
+    expect(failed).not.toContain('No run yet')
+    cleanup()
+    answers({ getWorkflows: workflow })
+    expect(show(<OperationsPanel target={target} />).textContent).toContain('No run yet')
   })
 })

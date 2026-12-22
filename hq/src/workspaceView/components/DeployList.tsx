@@ -34,6 +34,7 @@ export function DeployList({ place, workspaceId }: { place: WorkflowPlace; works
   if (runnable.length === 0) {
     return (
       <div role="status" className={box} data-testid="deploy-none">
+        {workflowsRead.nudge}
         <p>{DEPLOY_NONE}</p>
         {approved.length > 0 && <p className="text-micro text-text-muted">{DEPLOY_PREVIEW_ONLY}</p>}
       </div>
@@ -52,6 +53,7 @@ export function DeployList({ place, workspaceId }: { place: WorkflowPlace; works
 
   return (
     <div className={box} data-testid="deploy-list">
+      {workflowsRead.nudge}
       <p>Runs an approved workflow on main.</p>
       <ul className="space-y-1">
         {runnable.map(w => (

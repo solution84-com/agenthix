@@ -1,6 +1,7 @@
 import { FOCUS_RING_INSET, ROW_ITEM, FOCUS_RING } from '@agenthix/ui/primitives'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
+import { useBackgroundRead } from '@agenthix/ui/attention'
 import { useQuery, getNotifications, getMyRuns } from 'wasp/client/operations'
 import { groupNotifications, type NotificationItem } from '../../notifications/notificationKinds'
 import { AuthedAgentAvatar } from '../../shared/components/AuthedAgentAvatar'
@@ -17,10 +18,13 @@ function Card({ title, label, children }: { title: string; label: string; childr
 
 /** What needs the person, as the Notifications panel's Needs you lists it: one line each, opening where to act on it. */
 export function HomeNeedsYou() {
-  const { data, error, refetch } = useQuery(getNotifications)
+  const query = useQuery(getNotifications)
+  const { data, error, refetch } = query
+  const read = useBackgroundRead(query, { what: 'What needs you' })
   const items = groupNotifications((data ?? []) as NotificationItem[]).needsYou
   return (
     <Card title="Needs you" label="Needs you">
+      {read.stale && read.nudge}
       {items.length === 0 ? (
         !data && error ? <div className="py-2"><ReadFailedLine error={error} what="What needs you" retry={() => { void refetch() }} /></div>
           : <p className="py-2 text-small text-text-muted">{data ? 'Nothing needs you.' : 'Loading…'}</p>
@@ -43,10 +47,13 @@ export function HomeNeedsYou() {
 
 /** The person's runs going now, as the Runs panel lists them. */
 export function HomeRunning() {
-  const { data, error, refetch } = useQuery(getMyRuns)
+  const query = useQuery(getMyRuns)
+  const { data, error, refetch } = query
+  const read = useBackgroundRead(query, { what: 'Your runs' })
   const running = (data ?? []).filter((r) => r.group === 'running')
   return (
     <Card title="Running now" label="Running now">
+      {read.stale && read.nudge}
       {running.length === 0 ? (
         !data && error ? <div className="py-2"><ReadFailedLine error={error} what="Your runs" retry={() => { void refetch() }} /></div>
           : <p className="py-2 text-small text-text-muted">{data ? 'Nothing is running.' : 'Loading…'}</p>

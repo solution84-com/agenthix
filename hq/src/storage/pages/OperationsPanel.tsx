@@ -14,7 +14,8 @@ const fileOf = (path: string) => path.split('/').pop() ?? path
  * the repository's own GitHub workflows with their last run, and the secrets on GitHub by name. Nothing is sent to
  * GitHub from here, and there is no Run button: a GitHub workflow runs through a workflow or on GitHub, and a secret
  * reaches GitHub from the Vault through `set-github-secrets`.
- * Self-gates: nothing until a repository is connected, and the reason when its state cannot be read.
+ * Self-gates: nothing until a repository is connected, and the reason when its state cannot be read. Each list is its
+ * own read, and says None only once it has been read.
  */
 export function OperationsPanel({ target }: { target: ExplorerTarget }) {
   // The read's failure is read, not ignored: the repository state is read from the Execution Site that holds the
@@ -25,15 +26,23 @@ export function OperationsPanel({ target }: { target: ExplorerTarget }) {
   const stateRead = useSiteRead(stateQuery, { what: 'GitHub details' })
   const connected = !!state?.repoUrl
   const place = { type: target.ownerType, id: target.ownerId }
-  const { data: library } = useQuery(getPlaceWorkflows, { place }, { enabled: connected })
-  const { data: workflows } = useQuery(getWorkflows, { target }, { enabled: connected })
+  const libraryQuery = useQuery(getPlaceWorkflows, { place }, { enabled: connected })
+  const { data: library } = libraryQuery
+  const workflowsQuery = useQuery(getWorkflows, { target }, { enabled: connected })
+  const { data: workflows } = workflowsQuery
   // Poll runs while one is queued or in progress so the last run is current; stop once every run has ended.
   const [runsPoll, setRunsPoll] = useState<number | false>(false)
-  const { data: runs } = useQuery(getRuns, { target }, { enabled: connected, refetchInterval: runsPoll })
+  const runsQuery = useQuery(getRuns, { target }, { enabled: connected, refetchInterval: runsPoll })
+  const { data: runs } = runsQuery
   useEffect(() => {
     setRunsPoll(Array.isArray(runs) && runs.some((r) => r.status === 'queued' || r.status === 'in_progress') ? 5000 : false)
   }, [runs])
-  const { data: secrets } = useQuery(getRepoSecrets, { target }, { enabled: connected })
+  const secretsQuery = useQuery(getRepoSecrets, { target }, { enabled: connected })
+  const { data: secrets } = secretsQuery
+  const libraryRead = useSiteRead(libraryQuery, { what: 'The workflows that reach GitHub' })
+  const workflowsRead = useSiteRead(workflowsQuery, { what: 'The GitHub workflows' })
+  const runsRead = useSiteRead(runsQuery, { what: 'Their last runs' })
+  const secretsRead = useSiteRead(secretsQuery, { what: 'The secrets on GitHub' })
 
   if (stateRead.failedWithoutData) return <ReadNudge read={stateRead} />
   if (!connected) return null
@@ -45,8 +54,10 @@ export function OperationsPanel({ target }: { target: ExplorerTarget }) {
 
   return (
     <section aria-label="GitHub" data-testid="workspace-github">
+      <ReadNudge read={stateRead} />
       <FilesGroupHeading>Workflows that reach GitHub</FilesGroupHeading>
-      {reaching.length === 0 && <FilesQuietLine>None are approved yet.</FilesQuietLine>}
+      <ReadNudge read={libraryRead} />
+      {!libraryRead.failedWithoutData && reaching.length === 0 && <FilesQuietLine>{library ? 'None are approved yet.' : 'Loading…'}</FilesQuietLine>}
       <ul>
         {reaching.map((w) => (
           <li key={w.id} className="flex flex-wrap items-baseline justify-between gap-x-3 border-b border-border-subtle px-4 py-2 text-small">
@@ -59,7 +70,9 @@ export function OperationsPanel({ target }: { target: ExplorerTarget }) {
       </ul>
 
       <FilesGroupHeading>GitHub workflows in the repository</FilesGroupHeading>
-      {!workflows?.length && <FilesQuietLine>None yet. An agent adds one through a pull request.</FilesQuietLine>}
+      <ReadNudge read={workflowsRead} />
+      {!workflowsRead.failedWithoutData && !workflows?.length && <FilesQuietLine>{workflows ? 'None yet. An agent adds one through a pull request.' : 'Loading…'}</FilesQuietLine>}
+      {!!workflows?.length && <ReadNudge read={runsRead} />}
       <ul>
         {(workflows ?? []).map((w) => {
           const run = lastRunOf(w.name)
@@ -70,7 +83,7 @@ export function OperationsPanel({ target }: { target: ExplorerTarget }) {
                 <a href={run.htmlUrl} target="_blank" rel="noreferrer" className={`rounded text-text-muted hover:underline ${FOCUS_RING}`}>
                   Last run #{run.runNumber} {changedLabel(run.createdAt, now)} · {run.conclusion ?? run.status} ↗
                 </a>
-              ) : <span className="text-text-muted">No run yet</span>}
+              ) : runs && <span className="text-text-muted">No run yet</span>}
             </li>
           )
         })}
@@ -80,7 +93,8 @@ export function OperationsPanel({ target }: { target: ExplorerTarget }) {
         <FilesGroupHeading>Secrets on GitHub</FilesGroupHeading>
         <a href={`${repoUrl}/settings/secrets/actions`} target="_blank" rel="noreferrer" className={`rounded text-micro text-link hover:underline ${FOCUS_RING}`}>Manage on GitHub ↗</a>
       </div>
-      {!secrets?.length && <FilesQuietLine>None. To set one for GitHub workflows, add it in the Vault and tick Also set it on GitHub.</FilesQuietLine>}
+      <ReadNudge read={secretsRead} />
+      {!secretsRead.failedWithoutData && !secrets?.length && <FilesQuietLine>{secrets ? 'None. To set one for GitHub workflows, add it in the Vault and tick Also set it on GitHub.' : 'Loading…'}</FilesQuietLine>}
       <ul>
         {(secrets ?? []).map((s) => (
           <li key={`${s.environment ?? ''}/${s.name}`} className="border-b border-border-subtle px-4 py-2 text-small">

@@ -45,6 +45,7 @@ export function RepoPanel({ target, repoName }: { target: ExplorerTarget; repoNa
     return (
       <section className="space-y-3">
         <Heading />
+        <ReadNudge read={stateRead} className="" />
         <div className="flex items-center justify-between">
           <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-micro font-medium bg-success/15 text-success">Connected</span>
           {mayAdminister && <button onClick={async () => { setBusy(true); setError(null); try { await disconnect({ target }) } catch (e: unknown) { setError(pressFailureWords(e, 'Failed')) } finally { setBusy(false) } }} disabled={busy} className="flex items-center gap-1.5 px-2.5 py-1 text-micro font-medium text-text-muted not-disabled:hover:text-danger border border-border not-disabled:hover:border-danger/30 rounded-lg transition-all">
@@ -60,6 +61,7 @@ export function RepoPanel({ target, repoName }: { target: ExplorerTarget; repoNa
   return (
     <section className="space-y-3">
       <Heading />
+      <ReadNudge read={stateRead} className="" />
       {stateLoading && <p className="text-small text-text-muted">Reading this location's repository state…</p>}
       {(!mayAdminister || !appRegistered) && (
         <Button

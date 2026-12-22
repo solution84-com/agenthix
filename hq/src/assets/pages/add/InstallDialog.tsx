@@ -7,7 +7,8 @@ import { ReadPackage } from './ReadPackage'
 import { TemplateBrings } from './TemplateBrings'
 import type { PackageFrom } from './packageSource'
 import { NEW_PUBLISHER_WARNING, UNSIGNED_WORDS, dialogState, sourceWords, titleOf } from './installWords'
-import { ShowAttention } from '@agenthix/ui/attention'
+import { ShowAttention, useBackgroundRead } from '@agenthix/ui/attention'
+import { ReadNudge } from '../../../shared/siteRead'
 
 const titleCase = (slug: string) => slug.split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')
 
@@ -39,7 +40,9 @@ function DifferentSigner({ preview, have, onKeep, onGo }: { preview: InstallPrev
 export function InstallDialog({ source, onClose, onInstalled }: { source: PackageFrom; onClose: () => void; onInstalled: (result: InstallResult, preview: InstallPreview) => void }) {
   const preview = useAction(previewAssetInstall)
   const install = useAction(installAsset)
-  const { data: library } = useQuery(getLibraryAssets)
+  const libraryQuery = useQuery(getLibraryAssets)
+  const { data: library } = libraryQuery
+  const libraryRead = useBackgroundRead(libraryQuery, { what: 'What the Library already has' })
   const [shown, setShown] = useState<InstallPreview | null>(null)
   const [failed, setFailed] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -90,8 +93,10 @@ export function InstallDialog({ source, onClose, onInstalled }: { source: Packag
       setBusy(false)
     }
   }
+  // Until what is here already is known, nobody can be told that it came from another signer: a new signer's package waits.
+  const signersKnown = state !== 'new-publisher' || library !== undefined
   const nothingNew = !shown.refusal && (shown.main.outcome === 'same' || shown.main.outcome === 'older') && shown.embedded.length === 0
-  const ready = !nothingNew && (state !== 'unsigned' || read) && (state !== 'new-publisher' || displayName.trim().length > 0 || !trusting)
+  const ready = !nothingNew && signersKnown && (state !== 'unsigned' || read) && (state !== 'new-publisher' || displayName.trim().length > 0 || !trusting)
   const what = shown.kind === 'skill' ? `${shown.main.identity} · ${shown.version}` : `${shown.main.identity} · ${shown.version} · ${shown.kind} template`
 
   return (
@@ -103,6 +108,9 @@ export function InstallDialog({ source, onClose, onInstalled }: { source: Packag
         {state === 'new-publisher' && (
           <>
             <p>Signed by <strong className="text-text-primary">{shown.signedBy}</strong>. You haven't installed anything from them before. {NEW_PUBLISHER_WARNING}</p>
+            {!signersKnown && (libraryRead.failedWithoutData
+              ? <ReadNudge read={libraryRead} />
+              : <p className="text-small text-text-muted">Checking whether you have it from someone else…</p>)}
             {!shown.publisherFixed && mayTrust && (
               <label className="block text-small">Call this publisher
                 <Input value={displayName} onChange={e => setDisplayName(e.target.value)} className="mt-1" />
