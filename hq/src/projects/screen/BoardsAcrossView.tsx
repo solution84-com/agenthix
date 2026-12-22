@@ -11,6 +11,7 @@ import { boardWhat, type FilterNames } from '../boards/boardViewModel'
 import { projectPlace, visibleBoards } from './acrossLists'
 import { ListControls } from './ListControls'
 import { useAcrossListUrl } from './acrossListUrl'
+import { HeadingLine } from '../../shared/layouts/HeadingLine'
 
 /** How often the list reads the boards again, so "N needs you" keeps up. */
 const REFRESH_MS = 15_000
@@ -84,7 +85,7 @@ export function BoardsAcrossView() {
           </FilterSelect>
         )}
       </ListControls>
-      {!read.failedWithoutData && read.nudge}
+      {!read.failedWithoutData && <HeadingLine>{read.nudge}</HeadingLine>}
       {read.failedWithoutData ? (
         read.nudge
       ) : isLoading ? (

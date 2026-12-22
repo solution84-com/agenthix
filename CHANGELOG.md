@@ -44,6 +44,7 @@ Agenthix, not for its developers. The rule for when an entry is written is in
 - **Lists that could not be read no longer look empty or show 0**, and what is shown says when it is out of date. Remove team no longer leaves out the choice of the next default agent.
 - **The @ picker says when a place's site isn't answering**, instead of “No files match”.
 - **The keyboard stays in the phone's menu while it is open**, and a screen reader hears why a panel can't be kept open.
+- **“Not up to date” no longer pushes the page down** on Boards, Routines, Workrooms and the conversation list.
 
 ## [0.2.1] - 2026-12-20
 

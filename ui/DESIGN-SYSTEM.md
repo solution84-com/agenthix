@@ -265,6 +265,8 @@ poll uses `retryRead`. **Nothing is shown during the retries.** After them, `use
 decides: nothing on screen yet → the nudge in place of the content (`failedWithoutData`), a final answer in its own
 words without Try again; data on screen → keep it, and say nothing until it is over a minute old (or two poll
 intervals, whichever is longer), then "Not up to date · read HH:MM · Try again" in the meta line. A good read clears it.
+The line must move nothing: on a page with a heading it goes in the heading's own row, at the right (hq's `HeadingLine`),
+where there is room already. Where there is none for the time, hide the part marked `data-read-at`.
 While the frame line says HQ is not answering, each screen's own "could not be read" nudge is held back
 (`ReadNudgesHeld`). A read HQ answers from an Execution Site is not retried by the page when the site did not answer,
 since HQ already waited for it (`siteReadRetry`, hq's query default); that failure is said at once, in the site's own

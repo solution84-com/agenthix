@@ -23,8 +23,9 @@ export function useWorkroomClock() {
  * What keeps a Workroom live: a read again on each tick of its clock and whenever a run's status changes, and one way
  * to do something that shows a refusal as a centred dialog (with Try again) and reads again either way.
  */
-export function useWorkroomActs(refetch: () => unknown, now: Date) {
-  useEffect(() => { void refetch() }, [now, refetch])
+export function useWorkroomActs(refetch: (options?: { cancelRefetch: boolean }) => unknown, now: Date) {
+  // A tick never cuts short a read still under way: HQ slow to fail would then never be seen to have failed.
+  useEffect(() => { void refetch({ cancelRefetch: false }) }, [now, refetch])
   const onRunStatus = useCallback(() => { void refetch() }, [refetch])
   useSocketListener('agentRunStatus', onRunStatus)
 

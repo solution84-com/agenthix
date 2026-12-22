@@ -33,7 +33,7 @@ handler looks is [`ui/DESIGN-SYSTEM.md`](../../../ui/DESIGN-SYSTEM.md) *Messages
 | During a call: the agent's state, reconnecting, voice ending | 6 Call bar | `VoiceBar`, `LiveLine` |
 | A read the screen made on its own failed once | 15 Quiet retry (nothing shown) | hq's query default; `retryRead` for a hand-written read |
 | …kept failing, nothing on screen yet | 7 Nudge in place of the content, replacing the empty state or "Loading…" | `useBackgroundRead(...).nudge` when `failedWithoutData`; `ReadFailure` |
-| …kept failing, content held and over a minute old | 8 "Not up to date · read HH:MM · Try again" in the meta line | `useBackgroundRead(...).nudge` |
+| …kept failing, content held and over a minute old | 8 "Not up to date · read HH:MM · Try again" in the meta line, in a page's heading where it has one, so nothing moves | `useBackgroundRead(...).nudge`; `HeadingLine` (hq) |
 | A final answer: not found, not allowed, admins only | 7 in its own words, no Try again | `ReadFailure` with `final` |
 | A site did not answer (not retried: HQ already waited) | 8 in the meta line or the site's row; 7 when nothing is held | `UnansweredSitesNotice`, `useSiteRead` (hq) |
 | A conversation's own action failed (Stop, Retry, Keep, a card's button, Approve or Deny) | 9 Line in the thread, with Try again; gone on reload or success | `useThreadNudges` (hq), `Nudge place="thread"` |

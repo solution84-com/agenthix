@@ -185,11 +185,12 @@ function ListBody({ archived, visible, mode, maximised, kept, place, agentIds, s
   rowsOut.current = rows
   return (
     <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
-      <div className={maximised ? 'mx-auto w-full max-w-3xl' : ''}>
+      <div className={`relative ${maximised ? 'mx-auto w-full max-w-3xl' : ''}`}>
         {!loaded
           ? unread ?? <p className="px-2 py-3 text-small text-text-muted">Loading…</p>
           : <Rows rows={rows} shown={shown} openId={openId} oneHome={place.kind !== 'all'} searching={mode === 'search'} selected={selected} onRow={onRow} empty={empty} />}
-        {stale}
+        {/* On the first heading's line, where there is room, so no row and no Show older moves; under the words of an empty list. */}
+        {stale && <div data-testid="stale-line" className={rows.length > 0 ? 'absolute right-2 top-2 whitespace-nowrap bg-surface-1 pl-2 [&_[data-read-at]]:hidden' : 'px-2'}>{stale}</div>}
         {loaded && rows.length > shown && (
           <p className="flex justify-center px-2 pt-2">
             <button type="button" onClick={onMore} className={`rounded text-small font-medium text-link hover:underline ${FOCUS_RING}`}>Show older</button>
