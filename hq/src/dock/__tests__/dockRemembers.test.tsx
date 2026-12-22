@@ -30,7 +30,7 @@ vi.mock('../../conversations/components/ConversationThread', () => ({
 vi.mock('../../conversations/components/NewConversationBox', () => ({
   NewConversationBox: ({ home, projectId }: { home: string; projectId?: string }) => <div data-testid="new-box" data-home={home} data-project={projectId ?? ''} />,
 }))
-vi.mock('wasp/client/auth', () => ({ useAuth: () => ({ data: undefined }) }))
+vi.mock('wasp/client/auth', () => ({ useAuth: () => ({ data: { id: 'me' } }) }))
 vi.mock('wasp/client/operations', () => {
   const getConversation = async () => null
   const getProjects = async () => []

@@ -169,14 +169,17 @@ describe('the public demo', () => {
     demo.info = { on: true, nextResetAt: new Date(Date.now() + (2 * 60 + 14) * 60_000 - 1_000).toISOString(), agents: {} }
     await open()
     expect(screen.getByTestId('enter-demo').textContent).toBe('Enter the demo')
-    expect(screen.getByTestId('demo-notice').textContent).toBe("By entering, you agree to our Terms and Privacy Policy. Don't type anything personal: the demo is shared and wiped every 6 hours.")
-    for (const [name, href] of [['Terms', 'https://agenthix.com/terms/'], ['Privacy Policy', 'https://agenthix.com/privacy/']]) {
-      const link = screen.getByRole('link', { name })
-      expect(link.getAttribute('href')).toBe(href)
-      expect(link.getAttribute('target')).toBe('_blank')
+    expect(screen.getByTestId('demo-notice').textContent).toBe("By entering, you agree to our Terms ↗(opens in a new tab) and Privacy Policy ↗(opens in a new tab). Don't type anything personal: the demo is shared and wiped every 6 hours.")
+    // Each link says what it opens and, to the eye and to a screen reader, that it opens a new tab (#270).
+    const links = screen.getAllByRole('link').filter(l => l.getAttribute('target') === '_blank')
+    expect(links.map(l => l.textContent!.replace('(opens in a new tab)', ''))).toEqual(['Terms ↗', 'Privacy Policy ↗', "What the demo can and can't do ↗", "The demo's privacy notice ↗"])
+    for (const [name, href] of [
+      ['Terms', /^https:\/\/agenthix\.com\/terms\/$/], ['Privacy Policy', /^https:\/\/agenthix\.com\/privacy\/$/],
+      ["What the demo can and can't do", /getting-started\/trying-the-demo\/$/], ["The demo's privacy notice", /getting-started\/demo-privacy\/$/],
+    ] as const) {
+      expect(screen.getByRole('link', { name: `${name} (opens in a new tab)` }).getAttribute('href')).toMatch(href)
     }
     expect(screen.getByTestId('demo-countdown').textContent).toBe('Next reset in 2 h 14 min')
-    expect(screen.getByRole('link', { name: 'Privacy ↗' }).getAttribute('href')).toMatch(/getting-started\/demo-privacy\/$/)
     expect(screen.queryByLabelText('Password')).toBeNull()
   })
 

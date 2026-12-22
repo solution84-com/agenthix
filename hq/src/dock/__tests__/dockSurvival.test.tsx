@@ -48,7 +48,7 @@ vi.mock('../../conversations/components/ConversationThread', async () => {
     },
   }
 })
-vi.mock('wasp/client/auth', () => ({ useAuth: () => ({ data: undefined }) }))
+vi.mock('wasp/client/auth', () => ({ useAuth: () => ({ data: { id: 'me' } }) }))
 vi.mock('wasp/client/operations', () => {
   const getConversation = async () => null
   const getProject = async () => null

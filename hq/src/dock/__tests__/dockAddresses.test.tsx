@@ -26,7 +26,7 @@ vi.mock('../../conversations/components/ConversationThread', () => ({
     return <div data-testid="thread" data-id={conversationId} data-instance={instance} />
   },
 }))
-vi.mock('wasp/client/auth', () => ({ useAuth: () => ({ data: undefined }) }))
+vi.mock('wasp/client/auth', () => ({ useAuth: () => ({ data: { id: 'me' } }) }))
 vi.mock('wasp/client/operations', () => {
   const getConversation = async () => ({ status: 'ACTIVE' })
   return {

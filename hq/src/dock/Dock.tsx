@@ -19,9 +19,10 @@ import { useDockSize } from './dockSize'
  * socket subscription, a streaming reply, its scroll and unsent text survive every change of the canvas; so do the
  * list's place, search and scroll and the draft's text, each view kept mounted while another is shown. Its state only
  * moves it: hidden to its rail, beside the page, maximised as the content area; on a phone folded away, or full screen
- * with ⋮ for the menu. Unframed (a page that shows no shell) it stays mounted, hidden.
+ * with ⋮ for the menu. Unframed (a page that shows no shell) it stays mounted, hidden. Signed
+ * out it is not drawn: everything in it asks HQ about the person, and HQ refuses.
  */
-export function Dock({ framed }: { framed: boolean }) {
+export function Dock({ framed, signedIn }: { framed: boolean; signedIn: boolean }) {
   const dock = useDock()
   const size = useDockSize()
   const { pathname } = useLocation()
@@ -32,7 +33,7 @@ export function Dock({ framed }: { framed: boolean }) {
   useEffect(() => { setMenu(false) }, [pathname])
   const listShown = !!dock && dock.position !== 'collapsed' && dock.view === 'list'
   useEffect(() => { if (listShown) setListVisited(true) }, [listShown])
-  if (!dock) return null
+  if (!dock || !signedIn) return null
   const narrow = dock.width === 'narrow'
   const collapsed = dock.position === 'collapsed'
   const maximised = dock.position === 'expanded' && !narrow

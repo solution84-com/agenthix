@@ -94,7 +94,7 @@ export function RootShell({ children, dataRouter = false }: {
             framed={active !== null}
             frameLine={frame.words}
             frameLineLink={frame.link ?? null}
-            dock={<Dock framed={active !== null} />}
+            dock={<Dock framed={active !== null} signedIn={!!me} />}
             screenHidden={screenCovered(dock.width, dock.position)}
             breadcrumbs={breadcrumbs}
             placeNav={placeNav}

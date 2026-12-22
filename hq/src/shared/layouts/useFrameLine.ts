@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useAuth } from 'wasp/client/auth'
 import { useQuery, getHqReadOnly } from 'wasp/client/operations'
 import { useSocket } from 'wasp/client/webSocket'
 import type { FrameLineLink } from '@agenthix/ui/attention'
@@ -40,7 +41,10 @@ export function useFrameLine(): FrameLineState {
   const [downSince, setDownSince] = useState<number | null>(null)
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => { setDownSince(isConnected ? null : Date.now()) }, [isConnected])
+  const { data: me } = useAuth()
   const probe = useQuery(getHqReadOnly, undefined, {
+    // HQ answers it only for someone signed in, and before that there is no frame to say it in.
+    enabled: !!me,
     refetchInterval: downSince === null ? PROBE_MS : PROBE_WHILE_DOWN_MS,
     // While the connection is down the probe is the retry: each failure counts at once.
     retry: downSince === null ? undefined : false,
