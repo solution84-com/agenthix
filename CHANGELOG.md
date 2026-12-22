@@ -20,6 +20,7 @@ Agenthix, not for its developers. The rule for when an entry is written is in
 - **A task held because its person lost access needs only the project's admins.** It no longer counts as needing the
   person who lost access, nor in the counts across projects; its admins see it in that project's Workroom, boards and card.
 - **On a phone, going back straight after choosing the page you are already on in the menu** takes you to the page before. A quick back used to stay on the same page.
+- **The GitHub page says “Waiting for GitHub…”** while it checks for the installation you just made.
 
 ## [0.2.1] - 2026-12-20
 
