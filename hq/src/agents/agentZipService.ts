@@ -14,20 +14,14 @@
  * settings. A `packageVersion` in an older archive's agent.json is ignored.
  *
  * An uploaded archive is untrusted input (an import requires ADMIN, but the
- * bytes themselves are attacker-controlled): `assertDeclaredSizeEarly` refuses
- * an archive whose *declared* entry count/sizes already exceed the bound —
- * a fast, cheap early rejection — but a declared size cannot be trusted (a
- * hand-crafted central directory can lie about it), so every entry actually
- * read is pulled through `readEntryCounted`, which sums real inflated bytes
- * across the whole archive as they stream out and aborts, before the entry
- * finishes inflating, the moment the running total crosses the cap. A symlink
- * entry is refused outright. Every skill path is checked with
- * `isValidPackagePath` (rejects `..`, absolute and backslash segments) before
- * it is read, and every entry must resolve under the archive's single root
- * folder — except a Finder-zip's `__MACOSX/`/dotfile metadata, which is
- * skipped rather than treated as an escape attempt.
+ * bytes themselves are attacker-controlled): it is opened by the bounded reader
+ * library packages go through too (`library/packages/zipArchive.ts`), which
+ * limits its entries and its bytes and refuses a symlink. Every skill path is
+ * checked with `isValidPackagePath` (rejects `..`, absolute and backslash
+ * segments) before it is read, and every entry must resolve under the
+ * archive's single root folder — except a Finder-zip's `__MACOSX/`/dotfile
+ * metadata, which is skipped rather than treated as an escape attempt.
  */
-import JSZip from 'jszip'
 import { prisma, HttpError } from 'wasp/server'
 import { isValidPackagePath, PACKAGE_MAX_BYTES, type ToolPermission, type BashPatternPermission } from '@agenthix/core'
 import { createAgent } from './agentService'
@@ -39,16 +33,8 @@ import {
   INSTRUCTIONS_FILE, type AgentContent, type AgentSettings,
 } from '../packages/agentPackageService'
 import { PackageContentError, type PackageFileInput } from '../packages/packageStore'
+import { isFinderMetadata, MAX_ARCHIVE_ENTRIES, openArchive, type ArchiveProblem } from '../library/packages/zipArchive'
 import { redrawIfFollowsName } from '../pictures/service'
-
-/** A sane ceiling on how many entries an uploaded archive may carry. */
-const MAX_ARCHIVE_ENTRIES = 2000
-
-/** A path's first segment names Finder-zip metadata, not package content. */
-function isFinderMetadata(name: string): boolean {
-  const first = name.split('/')[0]
-  return first.startsWith('__') || first.startsWith('.')
-}
 
 export interface AgentArchiveRecord {
   name: string
@@ -73,91 +59,22 @@ export interface ParsedAgentZip {
 /** A `type` alias (not interface) so it satisfies Wasp's SuperJSON Payload constraint. */
 export type ImportAgentResult = { agentId: string; handle: string; created: boolean }
 
-/**
- * Cheap, early refusal on an uploaded archive's *declared* shape: too many
- * entries, or declared uncompressed bytes already over the cap, or a
- * non-regular (symlink) entry. JSZip's central-directory parse (`loadAsync`)
- * already knows each entry's declared uncompressed size and unix mode without
- * decompressing its content, so this reads only that metadata — but a
- * declared size is exactly that, declared: a hand-crafted central directory
- * can understate it arbitrarily, so this is a fast-path guard, never the only
- * guard (see `readEntryCounted` below for the one that actually counts).
- */
-function assertDeclaredSizeEarly(zip: JSZip): void {
-  const entries = Object.values(zip.files)
-  if (entries.length > MAX_ARCHIVE_ENTRIES) {
-    throw new PackageContentError(`Invalid ZIP: ${entries.length} entries exceeds the limit of ${MAX_ARCHIVE_ENTRIES}`)
+function refusal(p: ArchiveProblem): PackageContentError {
+  switch (p.kind) {
+    case 'malformed': return new PackageContentError('Invalid ZIP: not a ZIP archive')
+    case 'zip64': return new PackageContentError('Invalid ZIP: ZIP64 archives are not read')
+    case 'entries': return new PackageContentError(`Invalid ZIP: ${p.count} entries exceeds the limit of ${MAX_ARCHIVE_ENTRIES}`)
+    case 'declared': return new PackageContentError(`Invalid ZIP: declared uncompressed content is ${p.bytes} bytes; the limit is ${PACKAGE_MAX_BYTES}`)
+    case 'symlink': return new PackageContentError(`Invalid ZIP: ${p.name} is a symlink, not a regular file`)
+    case 'inflated': return new PackageContentError(
+      `Invalid ZIP: uncompressed content reached ${p.bytes} bytes while streaming ${p.name}; the limit is ${PACKAGE_MAX_BYTES}`,
+    )
+    case 'unreadable': return new PackageContentError(`Invalid ZIP: ${p.name} could not be read: ${p.reason}`)
   }
-  let totalBytes = 0
-  for (const file of entries) {
-    if (file.dir) continue
-    const mode = (file as unknown as { unixPermissions?: number | null }).unixPermissions
-    // S_IFLNK (0xA000): a symlink entry could point outside the extracted tree.
-    if (typeof mode === 'number' && (mode & 0xf000) === 0xa000) {
-      throw new PackageContentError(`Invalid ZIP: ${file.name} is a symlink, not a regular file`)
-    }
-    totalBytes += (file as unknown as { _data?: { uncompressedSize?: number } })._data?.uncompressedSize ?? 0
-  }
-  if (totalBytes > PACKAGE_MAX_BYTES) {
-    throw new PackageContentError(`Invalid ZIP: declared uncompressed content is ${totalBytes} bytes; the limit is ${PACKAGE_MAX_BYTES}`)
-  }
-}
-
-/**
- * Reads one entry's full content while enforcing `budget` — a running total
- * shared across every entry `parseAgentZip` reads out of one archive. A
- * declared size is untrusted (assertDeclaredSizeEarly's check on it is only a
- * fast path), so this counts real bytes as JSZip's decompression worker
- * produces them and — the moment the running total would cross the cap —
- * stops pulling from the worker for good, rather than first inflating the
- * entry's full, possibly-enormous content into memory.
- */
-function readEntryCounted(file: JSZip.JSZipObject, budget: { used: number }): Promise<Buffer> {
-  return new Promise((resolve, reject) => {
-    const chunks: Buffer[] = []
-    let settled = false
-    // internalStream (the primitive .async()/.nodeStream() are themselves
-    // built on, not in JSZip's public .d.ts) needs an explicit .resume() to
-    // start flowing — which lets a caller simply never call it again to leave
-    // the underlying decompression worker paused for good, aborting the read.
-    type StreamHelperLike = {
-      on(event: 'data' | 'error' | 'end', cb: (...args: any[]) => void): StreamHelperLike
-      resume(): StreamHelperLike
-      pause(): StreamHelperLike
-    }
-    const helper = (file as unknown as { internalStream(type: 'nodebuffer'): StreamHelperLike }).internalStream('nodebuffer')
-    helper.on('data', (chunk: Buffer) => {
-      if (settled) return
-      budget.used += chunk.length
-      if (budget.used > PACKAGE_MAX_BYTES) {
-        settled = true
-        helper.pause()
-        reject(new PackageContentError(
-          `Invalid ZIP: uncompressed content reached ${budget.used} bytes while streaming ${file.name}; the limit is ${PACKAGE_MAX_BYTES}`,
-        ))
-        return
-      }
-      chunks.push(chunk)
-    })
-    helper.on('error', (err: Error) => {
-      if (settled) return
-      settled = true
-      // An entry that fails to inflate (JSZip's own "uncompressed data size
-      // mismatch", a bad CRC) is a malformed upload, not a server fault.
-      reject(new PackageContentError(`Invalid ZIP: ${file.name} could not be read: ${err.message}`))
-    })
-    helper.on('end', () => {
-      if (settled) return
-      settled = true
-      resolve(Buffer.concat(chunks))
-    })
-    helper.resume()
-  })
 }
 
 export async function parseAgentZip(buffer: Buffer): Promise<ParsedAgentZip> {
-  const zip = await JSZip.loadAsync(buffer)
-  assertDeclaredSizeEarly(zip)
+  const zip = await openArchive(buffer, refusal)
   const fileNames = Object.keys(zip.files)
   const rootDir = [...new Set(fileNames.filter(f => f.includes('/')).map(f => f.split('/')[0]))]
     .find(d => d && !isFinderMetadata(d))
@@ -175,10 +92,9 @@ export async function parseAgentZip(buffer: Buffer): Promise<ParsedAgentZip> {
     if (!name.startsWith(prefix)) throw new PackageContentError(`Invalid ZIP: unsafe path ${name}`)
   }
 
-  const budget = { used: 0 }
   const read = async (relative: string): Promise<string | null> => {
-    const file = zip.file(prefix + relative)
-    return file ? (await readEntryCounted(file, budget)).toString('utf-8') : null
+    const file = Object.hasOwn(zip.files, prefix + relative) ? zip.files[prefix + relative] : null
+    return file && !file.dir ? (await zip.read(file)).toString('utf-8') : null
   }
 
   const recordJson = await read('agent.json')
@@ -196,7 +112,7 @@ export async function parseAgentZip(buffer: Buffer): Promise<ParsedAgentZip> {
     if (file.dir || !filePath.startsWith(`${prefix}skills/`)) continue
     const relative = filePath.slice(prefix.length)
     if (!isValidPackagePath(relative)) throw new PackageContentError(`Invalid ZIP: unsafe path ${relative}`)
-    skillFiles.push({ path: relative, content: await readEntryCounted(file, budget) })
+    skillFiles.push({ path: relative, content: await zip.read(file) })
   }
   // Ordinal, not locale-collated: package file order must be stable across
   // environments.

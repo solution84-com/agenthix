@@ -25,6 +25,7 @@ Agenthix, not for its developers. The rule for when an entry is written is in
   person who lost access, nor in the counts across projects; its admins see it in that project's Workroom, boards and card.
 - **On a phone, going back straight after choosing the page you are already on in the menu** takes you to the page before. A quick back used to stay on the same page.
 - **The GitHub page says “Waiting for GitHub…”** while it checks for the installation you just made.
+- **Importing an agent from a file that isn't a readable ZIP archive says so**, instead of a server error. An archive in the ZIP64 format is refused; make it again as a plain ZIP.
 
 ## [0.2.1] - 2026-12-20
 
