@@ -404,7 +404,10 @@ Current contents of `@agenthix/ui` (canonical; hq consumes them):
   is built on it. `withoutHover` (`controlStyles.ts`) drops a control's hover and pressed steps while it is refused,
   since `not-disabled:` does not catch `aria-disabled`
 - `ConfirmDialog` (`ConfirmDialog.tsx`): the one confirm dialog (handler 2) — title, `description` or children, Cancel
-  and `confirmLabel` (named for what it does), `destructive`, `busy`; Escape and a press outside are Cancel
+  and `confirmLabel` (named for what it does), `destructive`, `busy`, `ready` (false while what it reaches is not known)
+  and one `alternative`; Escape and a press outside are Cancel. In hq, `ConfirmAction`
+  (`shared/components/ConfirmAction.tsx`) is the dialog with its action: when the action fails the question closes and
+  the failure is said once, with Try again
 - `@agenthix/ui/attention`, the declarative forms, one per job, for hq, ui and the Fleet Console alike (*Messages*):
   `useAttentionWhen(text, { kind, place, title, retry, actions, onClose })` says a failure handed to a component —
   `kind: 'alert'` opens the dialog when it becomes words (and again when they change or come back), `kind: 'nudge'`

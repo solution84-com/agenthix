@@ -1,18 +1,22 @@
-import { Button, Modal } from '@agenthix/ui/primitives'
+import { ConfirmAction } from '../../../shared/components/ConfirmAction'
 import type { SkillGroup } from './placeSkillsModel'
 
+const FAILED = { failedTitle: 'The skill was not changed', fallback: "That didn't work. Nothing was changed." }
+
 /** *All on* and *All off* name what they would switch before they do it. */
-export function ConfirmSwitchAll({ on, group, names, busy, onCancel, onConfirm }: {
+export function ConfirmSwitchAll({ on, group, names, act, onClose }: {
   on: boolean
   group?: SkillGroup
   names: string[]
-  busy: boolean
-  onCancel: () => void
-  onConfirm: () => void
+  act: () => Promise<unknown>
+  onClose: () => void
 }) {
   const scope = group ? 'in this group' : 'on this page'
   return (
-    <Modal open onClose={onCancel} title={on ? 'Switch these skills on?' : 'Switch these skills off?'} maxWidth="max-w-md">
+    <ConfirmAction
+      title={on ? 'Switch these skills on?' : 'Switch these skills off?'} confirmLabel={on ? 'All on' : 'All off'} ready={names.length > 0}
+      act={act} {...FAILED} failedTitle="The skills were not changed" onClose={onClose}
+    >
       <div className="space-y-3" data-testid="confirm-switch-all">
         {names.length === 0 ? (
           <p className="text-small text-text-secondary">Nothing {scope} would change. Nothing was changed.</p>
@@ -25,25 +29,15 @@ export function ConfirmSwitchAll({ on, group, names, busy, onCancel, onConfirm }
             {on && <p className="text-small text-text-muted">Only a skill whose files are still the ones shown is switched; any other is left as it was.</p>}
           </>
         )}
-        <div className="flex justify-end gap-2">
-          <Button variant="secondary" onClick={onCancel}>Cancel</Button>
-          <Button onClick={onConfirm} disabled={busy || names.length === 0}>{on ? 'All on' : 'All off'}</Button>
-        </div>
       </div>
-    </Modal>
+    </ConfirmAction>
   )
 }
 
-export function ConfirmRemove({ name, note, busy, onCancel, onConfirm }: { name: string; note: string; busy: boolean; onCancel: () => void; onConfirm: () => void }) {
+export function ConfirmRemove({ name, note, act, onClose }: { name: string; note: string; act: () => Promise<unknown>; onClose: () => void }) {
   return (
-    <Modal open onClose={onCancel} title={`Remove ${name}?`} maxWidth="max-w-md">
-      <div className="space-y-3" data-testid="confirm-remove-skill">
-        <p className="text-small text-text-secondary">{note}</p>
-        <div className="flex justify-end gap-2">
-          <Button variant="secondary" onClick={onCancel}>Cancel</Button>
-          <Button variant="danger" onClick={onConfirm} disabled={busy}>Remove</Button>
-        </div>
-      </div>
-    </Modal>
+    <ConfirmAction title={`Remove ${name}?`} confirmLabel="Remove" destructive act={act} {...FAILED} onClose={onClose}>
+      <p className="text-small text-text-secondary" data-testid="confirm-remove-skill">{note}</p>
+    </ConfirmAction>
   )
 }

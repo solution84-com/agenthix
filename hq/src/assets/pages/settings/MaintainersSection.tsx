@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { useAction, useQuery, getOrgPeople, listLibraryMaintainers, nameLibraryMaintainer, removeLibraryMaintainer } from 'wasp/client/operations'
 import { refusalText } from '../../../shared/refusal'
 import { SettingBlock } from './ChoiceGroup'
-import { ConfirmDialog, NativeSelect, BUTTON_SECONDARY } from '@agenthix/ui/primitives'
+import { ConfirmAction } from '../../../shared/components/ConfirmAction'
+import { NativeSelect, BUTTON_SECONDARY } from '@agenthix/ui/primitives'
 import { ShowAttention, useBackgroundRead } from '@agenthix/ui/attention'
 
 const PLAIN = `rounded-lg px-3 py-1.5 text-body ${BUTTON_SECONDARY}`
@@ -39,12 +40,6 @@ export function MaintainersSection() {
     const out = await name({ userId: choice })
     if (!out.named) setAsking({ userId: choice, reach: out.reach })
   })
-  const confirm = () => void run(async () => {
-    if (!asking) return
-    await name({ userId: asking.userId, reachConfirmed: true })
-    setAsking(null)
-    setChoice('')
-  })
 
   return (
     <SettingBlock title="Library maintainers"
@@ -59,10 +54,13 @@ export function MaintainersSection() {
         ))}
         {maintainers.data?.length === 0 && <li className="py-2 text-small text-text-muted">None named. Administrators do everything a Library maintainer does.</li>}
       </ul>
-      <ConfirmDialog
-        open={asking !== null} title={`Make ${asking ? nameOf(asking.userId) : ''} a Library maintainer?`} description={asking?.reach}
-        confirmLabel="Make Library maintainer" busy={state.busy} onCancel={() => setAsking(null)} onConfirm={confirm}
-      />
+      {asking && (
+        <ConfirmAction
+          title={`Make ${nameOf(asking.userId)} a Library maintainer?`} description={asking.reach} confirmLabel="Make Library maintainer"
+          act={() => name({ userId: asking.userId, reachConfirmed: true })} failedTitle="The maintainers were not changed"
+          onDone={() => { setAsking(null); setChoice(''); void maintainers.refetch() }} onClose={() => setAsking(null)}
+        />
+      )}
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <label className="sr-only" htmlFor="maintainer-person">Person to name</label>
           <NativeSelect size="md" id="maintainer-person" value={choice} onChange={e => setChoice(e.target.value)}>

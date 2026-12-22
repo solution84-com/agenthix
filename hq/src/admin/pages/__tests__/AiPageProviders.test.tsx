@@ -118,6 +118,20 @@ describe('the other dialogs @SC-1173 @SC-1174', () => {
     await waitFor(() => expect(act('removeAiProvider')).toHaveBeenCalledWith({ id: 'p1' }))
   })
 
+  it('closes the question when the removal failed, says so once, and removes it on Try again @SC-1936', async () => {
+    h.data.getAiProviderImpact = { provider: { id: 'p1', name: 'Anthropic' }, defaults: [], agents: [], goesDown: [] }
+    show()
+    act('removeAiProvider').mockClear()
+    act('removeAiProvider').mockRejectedValueOnce(Object.assign(new Error('Failed to fetch'), { name: 'NetworkError' }))
+    openMenu('Anthropic', 'Remove')
+    fireEvent.click(screen.getByRole('button', { name: 'Remove' }))
+    expect((await screen.findByRole('alert')).textContent).toBe('HQ did not answer.')
+    expect(screen.getAllByRole('dialog')).toHaveLength(1)
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    await waitFor(() => expect(act('removeAiProvider')).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+
   it('removes the last of a type after saying it goes down until another is added', async () => {
     h.data.getAiProviderImpact = { provider: { id: 'p2', name: 'AssemblyAI' }, defaults: [], agents: [], goesDown: ['stt'] }
     show()

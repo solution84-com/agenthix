@@ -40,8 +40,8 @@ export function VariableRow({ place, variable, mayChange, onMoveToSecrets }: {
       </div>
       {dialog === 'edit' && <VariableDialog open onClose={close} place={place} editing={{ name: variable.name, value: variable.value }} onMoveToSecrets={onMoveToSecrets} />}
       {dialog === 'history' && <HistoryDialog open onClose={close} place={place} kind="variable" name={variable.name} />}
-      {dialog === 'turnoff' && <TurnOffDialog open onClose={close} place={place} kind="variable" name={variable.name} usedBy={variable.usedBy} />}
-      {dialog === 'delete' && <DeleteDialog open onClose={close} place={place} kind="variable" name={variable.name} usedBy={variable.usedBy} onTurnOff={() => setDialog('turnoff')} />}
+      {dialog === 'turnoff' && <TurnOffDialog onClose={close} place={place} kind="variable" name={variable.name} usedBy={variable.usedBy} />}
+      {dialog === 'delete' && <DeleteDialog onClose={close} place={place} kind="variable" name={variable.name} usedBy={variable.usedBy} onTurnOff={() => setDialog('turnoff')} />}
     </li>
   )
 }

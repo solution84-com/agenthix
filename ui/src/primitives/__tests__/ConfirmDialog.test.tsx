@@ -20,6 +20,14 @@ describe('ConfirmDialog @SC-1945', () => {
     expect(onCancel).toHaveBeenCalledTimes(2)
   })
 
+  it('holds the action until it is ready, and offers another way on beside it', () => {
+    const other = vi.fn()
+    render(<ConfirmDialog open ready={false} title="Delete it?" confirmLabel="Delete" alternative={{ label: 'Turn it off', onClick: other }} onConfirm={() => {}} onCancel={() => {}} />)
+    expect((screen.getByRole('button', { name: 'Delete' }) as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: 'Turn it off' }))
+    expect(other).toHaveBeenCalledOnce()
+  })
+
   it('holds the action while busy, and draws nothing closed', () => {
     const { rerender } = render(<ConfirmDialog open busy title="Cancel it?" confirmLabel="Cancel it" onConfirm={() => {}} onCancel={() => {}}>It goes.</ConfirmDialog>)
     expect((screen.getByRole('button', { name: 'Cancel it' }) as HTMLButtonElement).disabled).toBe(true)

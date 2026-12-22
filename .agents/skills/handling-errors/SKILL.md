@@ -23,7 +23,7 @@ handler looks is [`ui/DESIGN-SYSTEM.md`](../../../ui/DESIGN-SYSTEM.md) *Messages
 | The person pressed something and it did not happen | 1 Attention dialog, with Try again where there is a way | `useAttention().show`, or `useAttentionWhen` / `ShowAttention` with `kind: 'alert'` |
 | An autosave keeps failing while the person types | 1 | the same |
 | A refused control is pressed anyway | 1, with the full reason | `refusal` / `useRefusal` (it opens the dialog itself) |
-| Before a press whose effects cannot be taken back (delete, stop or start work at once, wider reach, a merge, a safety check removed) | 2 Confirm dialog | `ConfirmDialog` (`@agenthix/ui/primitives`) |
+| Before a press whose effects cannot be taken back (delete, stop or start work at once, wider reach, a merge, a safety check removed) | 2 Confirm dialog; when its action fails it closes and 1 says so | hq: `ConfirmAction` (`shared/components/ConfirmAction.tsx`); elsewhere `ConfirmDialog` (`@agenthix/ui/primitives`) |
 | The press worked and the screen does not show it (Copied, Invitation sent) | 3 Toast | `toast(words)` / `useToast()` |
 | The press worked and the screen shows it | 16 No message | — |
 | The press worked and the screen shows it out of date | Read again after success; 16 | — |

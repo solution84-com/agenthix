@@ -5,7 +5,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, fireEvent, cleanup, within, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { ReadNudgesHeld } from '@agenthix/ui/attention'
-import { scanPlaceSkills } from 'wasp/client/operations'
+import { scanPlaceSkills, switchAllPlaceSkills } from 'wasp/client/operations'
 import { MAY_ALL, MAY_NONE, skill } from './fixtures'
 import type { PlaceSkillsData } from '../placeSkillsModel'
 
@@ -88,6 +88,20 @@ describe('PlaceSkillsTool @SC-1642 @SC-1647 @SC-1935', () => {
     expect(screen.getAllByRole('menuitem').map((i) => i.firstChild?.textContent)).toEqual(['All on', 'All off'])
     fireEvent.click(screen.getByRole('menuitem', { name: /^All on/ }))
     expect(screen.getByTestId('confirm-switch-all').textContent).toMatch(/bug-triage/)
+  })
+
+  it('closes the question when All on failed, and says so once with Try again @SC-1936', async () => {
+    vi.mocked(switchAllPlaceSkills).mockRejectedValueOnce(Object.assign(new Error('Failed to fetch'), { name: 'NetworkError' }) as never)
+    h.place = data()
+    draw()
+    fireEvent.click(within(screen.getByTestId('place-skill-group')).getByRole('button', { name: /^More about For every agent/ }))
+    fireEvent.click(screen.getByRole('menuitem', { name: /^All on/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'All on' }))
+    expect((await screen.findByRole('alert')).textContent).toBe('HQ did not answer.')
+    expect(screen.getAllByRole('dialog')).toHaveLength(1)
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    await waitFor(() => expect(switchAllPlaceSkills).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })
 
   it('a project shows Yours · private to you with one line on clashes', () => {

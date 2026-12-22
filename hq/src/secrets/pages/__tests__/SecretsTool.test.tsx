@@ -90,7 +90,25 @@ describe('the Secrets tab @SC-1935', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'Delete' }))
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
     await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('Nothing was changed.'))
-    expect(screen.getByRole('button', { name: 'Turn off what uses it' })).toBeTruthy()
+    // The question has closed: one dialog, the refusal, with the way on, which opens Turn off's own question.
+    expect(screen.getAllByRole('dialog')).toHaveLength(1)
+    expect(screen.queryByTestId('delete-dialog')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Turn off what uses it' }))
+    expect(screen.getByTestId('turn-off-dialog').textContent).toContain('deploy-staging')
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('says once that the workflows were not turned off, and turns them off on Try again @SC-1936', async () => {
+    actions.turnOffWhatUsesIt.mockRejectedValueOnce(Object.assign(new Error('Failed to fetch'), { name: 'NetworkError' }))
+      .mockResolvedValue({ workflows: [{ id: 'w1', name: 'deploy-staging', enabled: false }], runsStopped: 0, next: 'Replace it.' })
+    render(<SecretsTool place={place} />)
+    fireEvent.click(screen.getByRole('button', { name: 'More for STAGING_DEPLOY_KEY' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Turn off what uses it' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Turn off 1 workflow' }))
+    expect((await screen.findByRole('alert')).textContent).toBe('HQ did not answer.')
+    expect(screen.getAllByRole('dialog')).toHaveLength(1)
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    await waitFor(() => expect(screen.getByTestId('turn-off-dialog').textContent).toContain('Turned off: deploy-staging.'))
   })
 })
 
