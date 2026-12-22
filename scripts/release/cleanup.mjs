@@ -5,7 +5,7 @@
 // a week old, so nothing still being pushed is touched), or tagged build-… only and more than 90 days old; and in both
 // cases only when no release record names it, nothing kept refers to it (as an index's platform image), and it is not
 // a signature or attestation of something kept. A version with any other tag, a release's version tag above all, is
-// never deleted. Writes the plan, [{package, id, digest, reason}], and deletes nothing: the workflow does that.
+// never deleted. Writes the plan, [{package, path, id, digest, tags, reason}], and deletes nothing: the workflow does that.
 // Needs gh (GH_TOKEN, GITHUB_REPOSITORY), IMAGE_NAMES (each part's image name, {part: name}, as the release build
 // works them out) and docker buildx with a registry login, to read manifests. Each image is asked for by its name: the
 // workflow's own token may read this repository's packages, and is refused a listing of all the owner's.
@@ -31,7 +31,7 @@ export function recordedDigests(records) {
 
 /**
  * versions: [{id, digest, created_at, tags}] of one image; manifestOf(digest) returns its manifest, or throws.
- * Returns [{id, digest, reason}] to delete.
+ * Returns [{id, digest, tags, reason}] to delete; the tags are what the workflow checks again before each deletion.
  */
 export function planDeletions({ versions, recorded, manifestOf, now }) {
   const age = v => Math.floor((now - Date.parse(v.created_at)) / DAY)
@@ -66,7 +66,7 @@ export function planDeletions({ versions, recorded, manifestOf, now }) {
       }
     }
   }
-  return versions.filter(v => !kept.has(v.digest)).map(v => ({ id: v.id, digest: v.digest, reason: reasons.get(v.digest) }))
+  return versions.filter(v => !kept.has(v.digest)).map(v => ({ id: v.id, digest: v.digest, tags: v.tags, reason: reasons.get(v.digest) }))
 }
 
 /** IMAGE_NAMES as the release build writes it: {part: image name}, each a bare registry name. */

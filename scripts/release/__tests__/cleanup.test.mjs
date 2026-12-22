@@ -23,6 +23,12 @@ test('old untagged images and build images past 90 days go; young ones and anyth
   assert.deepEqual(plan(versions), [d('1'), d('3')])
 })
 
+test('the plan carries each image\'s tags, for the check made just before deleting @SC-1272', () => {
+  const versions = [v(d('1'), [], 30), v(d('3'), ['build-k-amd64'], 120)]
+  const planned = planDeletions({ versions, recorded: new Set(), now, manifestOf: () => image })
+  assert.deepEqual(planned.map(x => x.tags), [[], ['build-k-amd64']])
+})
+
 test('nothing a release record names is deleted, however old @SC-1272', () => {
   const records = [{ parts: { host: { index: d('a'), platforms: { amd64: d('1'), arm64: d('3') } } } }]
   const versions = [v(d('1'), [], 300), v(d('3'), ['build-k-arm64'], 300), v(d('8'), [], 300)]
