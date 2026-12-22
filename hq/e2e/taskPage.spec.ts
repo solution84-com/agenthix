@@ -20,7 +20,7 @@ test.describe("a task's page", () => {
     await signIn(page, ADMIN)
     await page.goto(`/tasks/${PROJECT_KEY}-1`)
     test.skip(await page.getByText('This task doesn’t exist any more').isVisible().catch(() => false), 'needs task 1 in the project')
-    const tabs = page.getByRole('tablist', { name: 'Comments, activity and runs' })
+    const tabs = page.getByRole('tablist', { name: "The task's record" })
     await expect(tabs.getByRole('tab').first()).toHaveText(/^Comments/)
     await expect(tabs.getByRole('tab', { name: /^Comments/ })).toHaveAttribute('aria-selected', 'true')
     await expect(tabs.getByRole('tab', { name: /^Activity/ })).toBeVisible()

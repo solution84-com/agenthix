@@ -34,6 +34,10 @@ describe('the tabs @SC-2444', () => {
     expect(names()).toEqual(['Comments', 'Activity', 'Runs'])
     expect(screen.getByText('talk')).toBeTruthy()
   })
+  it('are named for the whole record, not for some of them @SC-2119', () => {
+    render(<TaskTabs {...content} files={<p>files</p>} />)
+    expect(screen.getByRole('tablist', { name: "The task's record" })).toBeTruthy()
+  })
   it('never show one that isn’t there, though the address names it', () => {
     render(<TaskTabs {...content} noRuns tab="runs" />)
     expect(names()).toEqual(['Comments', 'Activity'])

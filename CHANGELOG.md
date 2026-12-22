@@ -33,6 +33,7 @@ Agenthix, not for its developers. The rule for when an entry is written is in
 - **Losing the connection to HQ while you save keeps the page and what you typed**, and says so where you pressed. Signing out works with HQ away too.
 - **A failure in a conversation is in plain words and goes once it is over**, so no **Try again** is left that does nothing.
 - **Your space, New task in… and Recent say when they can't be read**, with **Try again**, instead of “Loading…” for ever.
+- **A task's Files tab says when it is loading**, and the way back up from a folder stays when the folder can't be listed.
 
 ## [0.2.1] - 2026-12-20
 

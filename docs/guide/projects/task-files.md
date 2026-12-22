@@ -16,7 +16,8 @@ written, it says **The files this task's runs write in its own folder show here.
 view, where it takes [comments](comments.md) like any file; see [Open and download files](open-and-download-files.md). When a run's
 result names one of these files, for example `pages/work.md`, the name is a link that opens it.
 
-If the machine that keeps them is off, the tab says **The site holding this task's files isn't answering.**
+If the machine that keeps them is off, the tab says **The site holding this task's files isn't answering.** Inside a folder,
+**‹** and the folder's name goes back up, even when that folder can't be listed.
 
 ## Upload a file
 
@@ -38,7 +39,7 @@ Someone who may only read the folder has no **Upload**; dropping a file says why
 to someone in the project.
 
 A file named in the task's text that isn't in its folder says so, for example **There's no file at report/q3.md in QR-1's
-working files.** When the project's **Files** has a file at that path, a button opens it.
+files.** When the project's **Files** has a file at that path, a button opens it.
 
 To point an agent at a task or one of its files, write its reference in a message: `tasks/MOP-1` for the task and
 `tasks/MOP-1/notes.md` for a file in its folder. Each becomes a small piece you can select. See

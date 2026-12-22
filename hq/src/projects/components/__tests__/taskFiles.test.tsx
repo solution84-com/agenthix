@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/** Files open in the file viewer (the file viewer's rule 1): a conversation's attachment, a task's working files, their link, a path a run's result names. */
+/** Files open in the file viewer (the file viewer's rule 1): a conversation's attachment, a task's files, their link, a path a run's result names. */
 import React from 'react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, act, cleanup } from '@testing-library/react'
@@ -105,13 +105,13 @@ describe('a working file opened in the file viewer @SC-1559 @SC-1869', () => {
     opened(working('drafts/notes.md'))
     expect(await screen.findByRole('heading', { name: 'Notes' })).toBeTruthy()
     expect(ops.openFile).toHaveBeenCalledWith({ file: { space: 'place', loc, path: 'drafts/notes.md' } })
-    expect(screen.getByRole('navigation', { name: 'Breadcrumb' }).textContent).toBe('WEB-42 › Working files › drafts')
+    expect(screen.getByRole('navigation', { name: 'Breadcrumb' }).textContent).toBe('WEB-42 › Files › drafts')
   })
 
   it('says a path that names nothing is not there, never that it was deleted (S18) @SC-1874', async () => {
     ops.openFile.mockResolvedValue({ state: 'not-found' })
     opened(working('report/q3-sales-report.md'))
-    expect(await screen.findByText("There's no file at report/q3-sales-report.md in WEB-42's working files.")).toBeTruthy()
+    expect(await screen.findByText("There's no file at report/q3-sales-report.md in WEB-42's files.")).toBeTruthy()
     expect(screen.queryByText(/isn't here any more/)).toBeNull()
   })
 
@@ -136,7 +136,7 @@ describe('a working file opened in the file viewer @SC-1559 @SC-1869', () => {
   })
 })
 
-describe('the task\'s working files @SC-1560 @SC-2119', () => {
+describe('the task\'s files @SC-1560 @SC-2119', () => {
   it('say where a task\'s files come from when the folder is empty', () => {
     ops.data.listLocationFiles = { entries: [] }
     const { container } = render(<TaskWorkingFiles loc={loc} onOpen={vi.fn()} />)
@@ -171,12 +171,36 @@ describe('the task\'s working files @SC-1560 @SC-2119', () => {
   it('say a failed read in place with Try again, and are held back while the frame says HQ is not answering', () => {
     ops.data['listLocationFiles:error'] = new Error('down')
     const { container, unmount } = render(<TaskWorkingFiles loc={loc} onOpen={vi.fn()} />)
-    expect(screen.getByText('The working files could not be read')).toBeTruthy()
+    expect(screen.getByText('The files could not be read')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy()
     unmount()
     const held = render(<ReadNudgesHeld.Provider value><TaskWorkingFiles loc={loc} onOpen={vi.fn()} /></ReadNudgesHeld.Provider>)
     expect(held.container.textContent).not.toContain('could not be')
     expect(container).toBeTruthy()
+  })
+
+  it('say they are loading until they are listed or have failed, never an empty panel', () => {
+    const { container } = render(<TaskWorkingFiles loc={loc} onOpen={vi.fn()} />)
+    expect(container.textContent).toBe('Loading…')
+  })
+
+  it.each([
+    ['the read failed', new Error('down'), 'The files could not be read'],
+    ['its site does not answer', Object.assign(new Error('Execution Site "x" is unreachable'), { statusCode: 503 }), "The site holding this task's files isn't answering."],
+    ['it is loading', null, 'Loading…'],
+  ])('keep the way back up from a folder when %s', (_why, error, words) => {
+    ops.data.listLocationFiles = { entries: [{ name: 'charts', isDir: true }] }
+    const { container } = render(<TaskWorkingFiles loc={loc} onOpen={vi.fn()} />)
+    const { listLocationFiles: top } = ops.data
+    delete ops.data.listLocationFiles
+    if (error) ops.data['listLocationFiles:error'] = error
+    fireEvent.click(screen.getByRole('button', { name: 'charts' }))
+    expect(container.textContent).toContain(words)
+    ops.data.listLocationFiles = top
+    delete ops.data['listLocationFiles:error']
+    fireEvent.click(screen.getByRole('button', { name: '‹ charts' }))
+    expect(screen.getByRole('button', { name: 'charts' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: '‹ charts' })).toBeNull()
   })
 
   it('offer no Try again on a final answer', () => {
