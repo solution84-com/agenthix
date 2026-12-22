@@ -7,7 +7,7 @@ import React from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 
-type Answer = { data?: { places: unknown[] }; isLoading: boolean; isFetching: boolean }
+type Answer = { data?: { places: unknown[] }; isLoading: boolean; isFetching: boolean; refetch?: () => void }
 const query = vi.hoisted(() => ({ answers: new Map<string, Answer>(), calls: [] as string[] }))
 
 vi.mock('wasp/client/operations', () => ({
@@ -123,17 +123,30 @@ describe('the @ picker @SC-1545', () => {
     expect(screen.queryByTestId('at-picker')).toBeNull()
   })
 
-  it('says when it is finding, when nothing matches, and and says nothing of a place that is not answering', async () => {
+  it('says when it is finding, and when nothing matches', async () => {
     box()
     typeInto(LABEL, '@zz')
     await waitFor(() => expect(screen.getByText('Finding files…')).toBeTruthy())
     query.answers.set('zzz', { data: { places: [{ name: 'Shop', state: 'ready', truncated: false, files: [] }] }, isLoading: false, isFetching: false })
     typeInto(LABEL, '@zzz')
     await waitFor(() => expect(screen.getByText('No files match “zzz”')).toBeTruthy())
-    query.answers.set('w', { data: { places: [{ name: 'Shop', state: 'not-answering', truncated: false, files: [] }] }, isLoading: false, isFetching: false })
+  })
+
+  it.each([
+    ['its site is not answering', { state: 'not-answering' }, "Shop isn't answering, so its files aren't listed.", true],
+    ['its site refused', { state: 'refused', why: 'its site is not allowed to read its folder.' }, 'Shop could not be searched: its site is not allowed to read its folder.', false],
+    ['its site refused without a reason', { state: 'refused' }, 'Shop could not be searched.', false],
+  ])('says so of a place when %s, never that no files match', async (_why, place, words, again) => {
+    box()
+    const refetch = vi.fn()
+    query.answers.set('w', { data: { places: [{ name: 'Shop', truncated: false, files: [], ...place }] }, isLoading: false, isFetching: false, refetch })
     typeInto(LABEL, '@w')
-    await waitFor(() => expect(screen.getByText('No files match “w”')).toBeTruthy())
-    expect(screen.queryByText(/isn’t answering/)).toBeNull()
+    expect(await screen.findByText(words)).toBeTruthy()
+    expect(screen.queryByText(/No files match/)).toBeNull()
+    const button = screen.queryByRole('button', { name: 'Try again' })
+    expect(button !== null).toBe(again)
+    if (button) fireEvent.click(button)
+    expect(refetch).toHaveBeenCalledTimes(again ? 1 : 0)
   })
 
   it('lets Enter send when there is nothing to choose', async () => {

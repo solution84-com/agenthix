@@ -37,6 +37,7 @@ Agenthix, not for its developers. The rule for when an entry is written is in
 - **A task's Files tab says when it is loading**, and the way back up from a folder stays when the folder can't be listed.
 - **An agent's page says when its site is the one that is away**, instead of blaming HQ.
 - **Lists that could not be read no longer look empty or show 0**, and what is shown says when it is out of date. Remove team no longer leaves out the choice of the next default agent.
+- **The @ picker says when a place's site isn't answering**, instead of “No files match”.
 
 ## [0.2.1] - 2026-12-20
 

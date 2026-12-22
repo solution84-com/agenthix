@@ -4,20 +4,21 @@
  * reference Mention would put in. Read-only: nothing is signed or recorded, and it answers while hq is read-only.
  *
  * The person's access to the place is checked before its site is asked, as a file's open checks it; a place they
- * can't read is left out without a word. A site that doesn't answer leaves its place out with a note, never an error
- * for the whole picker.
+ * can't read is left out without a word. A site that doesn't answer, or refuses, leaves its place out with a note
+ * saying which of the two it was, never an error for the whole picker.
  *
  * Only the place the person's turn acts in is searched (`actingPlace.ts`): the home, or their own space when they
  * cannot act in it. A reference (`files/…`) is read by their turn in that place's folder.
  */
 import { HttpError } from 'wasp/server'
 import {
-  FIND_FILES_MAX_FRAGMENT, LOCATION_FILE_METHODS,
+  FIND_FILES_MAX_FRAGMENT, LOCATION_FILE_METHODS, LocationFileError,
   type LocationFindFilesResult, type LocationRef, type SiteFileRef,
 } from '@agenthix/core'
 import { assertLocationAccess } from '../storage/locationAccess'
 import { resolveStorageSite } from '../storage/storageSite'
-import { siteChannelRegistry } from '../sites/channel'
+import { siteChannelRegistry, ChannelRequestFailed } from '../sites/channel'
+import { SiteUnreachableError } from '../storage/workspaceStore'
 import { referenceOf } from '../storage/pages/fileReferences'
 import { requireConversationReader } from './readingRule'
 import { placeKey, summaries, type Place } from './places'
@@ -36,7 +37,10 @@ export type FoundPlaceFile = {
 }
 export type PlaceFilesFound = {
   name: string
-  state: 'ready' | 'not-answering'
+  /** `refused`: its site answered, and could not search it. */
+  state: 'ready' | 'not-answering' | 'refused'
+  /** Why it was refused, in words, where the site said. */
+  why?: string
   files: FoundPlaceFile[]
   truncated: boolean
 }
@@ -63,6 +67,25 @@ function found(loc: LocationRef, result: LocationFindFilesResult): FoundPlaceFil
   })
 }
 
+const UNANSWERED = new Set(['offline', 'timeout', 'disconnected'])
+
+/** What a site's refusal means to the person: its own message names methods and ids, so only its code is read. */
+const REFUSED: Partial<Record<LocationFileError['code'], string>> = {
+  outside: 'its folder has been replaced by something else.',
+  not_a_directory: 'its folder has been replaced by something else.',
+  refused: 'its site is not allowed to read its folder.',
+}
+
+/** Whether its site gave no answer, or answered that it can't search the place. */
+function unlisted(err: unknown): Pick<PlaceFilesFound, 'state' | 'why'> {
+  if (err instanceof SiteUnreachableError || (err instanceof ChannelRequestFailed && UNANSWERED.has(err.code))) return { state: 'not-answering' }
+  const code = err instanceof Error ? LocationFileError.fromWire(err.message)?.code : undefined
+  // The connection went away part-way: the same to the person as no answer.
+  if (code === 'cancelled') return { state: 'not-answering' }
+  const why = code && REFUSED[code]
+  return { state: 'refused', ...(why ? { why } : {}) }
+}
+
 export async function findConversationFiles(
   args: FindConversationFilesArgs, userId: string, deps: FindConversationFilesDeps,
 ): Promise<FindConversationFilesResult> {
@@ -77,8 +100,8 @@ export async function findConversationFiles(
     try {
       const result = await deps.find(loc, args.fragment)
       return { name, state: 'ready', files: found(loc, result), truncated: result.truncated }
-    } catch {
-      return { name, state: 'not-answering', files: [], truncated: false }
+    } catch (err) {
+      return { name, ...unlisted(err), files: [], truncated: false }
     }
   }))
   return { places: answers.filter((a): a is PlaceFilesFound => a !== null) }
