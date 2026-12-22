@@ -40,7 +40,7 @@ vi.mock('wasp/client/operations', () => {
   const projects = [
     { id: 'p1', key: 'AGX', name: 'Agenthix', isMember: true, personalOwnerId: null },
     { id: 'p2', key: 'FIN', name: 'Finance', isMember: true, personalOwnerId: null },
-    { id: 'p3', key: 'KAD', name: 'Kadenzi', isMember: true, personalOwnerId: null },
+    { id: 'p3', key: 'HAR', name: 'Harbour', isMember: true, personalOwnerId: null },
     { id: 'p4', key: 'OPEN', name: 'Not mine', isMember: false, personalOwnerId: null },
   ]
   return {

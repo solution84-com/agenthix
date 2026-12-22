@@ -41,7 +41,7 @@ vi.mock('wasp/client/operations', () => {
   const projects = [
     { id: 'p1', key: 'AGX', name: 'Agenthix', isMember: true, personalOwnerId: null },
     { id: 'p2', key: 'FIN', name: 'Finance', isMember: true, personalOwnerId: null },
-    { id: 'p3', key: 'KAD', name: 'Kadenzi', isMember: true, personalOwnerId: null },
+    { id: 'p3', key: 'HAR', name: 'Harbour', isMember: true, personalOwnerId: null },
     { id: 'p4', key: 'OPEN', name: 'Not mine', isMember: false, personalOwnerId: null },
   ]
   const act = (name: string) => async ({ conversationId }: { conversationId: string }) => {
@@ -132,7 +132,7 @@ describe('the Conversations view', () => {
     expect(within(picker).getByRole('region', { name: 'Recent' }).textContent).toContain('Finance')
     fireEvent.click(within(picker).getByRole('button', { name: 'All projects…' }))
     const all = within(screen.getByTestId('dock-place-picker')).getByRole('region', { name: 'All projects' })
-    expect(within(all).getAllByRole('button').map((b) => b.textContent?.slice(1))).toEqual(['Agenthix', 'Finance', 'Kadenzi'])
+    expect(within(all).getAllByRole('button').map((b) => b.textContent?.slice(1))).toEqual(['Agenthix', 'Finance', 'Harbour'])
     fireEvent.click(within(screen.getByTestId('dock-place-picker')).getByRole('button', { name: /^Agenthix/ }))
     // Homed in Agenthix only: c4 only worked there.
     expect(rows()).toEqual(['c1'])
@@ -144,9 +144,9 @@ describe('the Conversations view', () => {
     renderDataRouter('/projects')
     pressRail('Conversations')
     fireEvent.click(within(list()).getByRole('button', { name: /choose a place/ }))
-    fireEvent.change(within(screen.getByTestId('dock-place-picker')).getByPlaceholderText('Find a project…'), { target: { value: 'kad' } })
-    fireEvent.click(within(screen.getByTestId('dock-place-picker')).getByRole('button', { name: 'Kadenzi' }))
-    expect(within(list()).getByText('No conversations in Kadenzi yet.')).toBeTruthy()
+    fireEvent.change(within(screen.getByTestId('dock-place-picker')).getByPlaceholderText('Find a project…'), { target: { value: 'har' } })
+    fireEvent.click(within(screen.getByTestId('dock-place-picker')).getByRole('button', { name: 'Harbour' }))
+    expect(within(list()).getByText('No conversations in Harbour yet.')).toBeTruthy()
     fireEvent.click(within(list()).getByRole('button', { name: 'New conversation here' }))
     expect(screen.getByTestId('dock').dataset.view).toBe('new')
     expect(screen.getByTestId('dock-draft')).toBeTruthy()
