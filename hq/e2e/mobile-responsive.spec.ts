@@ -57,6 +57,8 @@ test.describe('mobile 375px — the phone shell @SC-221 @SC-223', () => {
   })
 
   test('the system back gesture goes back one layer, then closes the drawer; closed, by any way, back leaves the page (L17b) @SC-2374', async ({ page }) => {
+    // Eight page loads, each a few seconds on a loaded machine.
+    test.slow()
     const nav = page.getByRole('navigation', { name: 'Main' })
     const backdrop = page.getByTestId('nav-drawer-backdrop')
     const opened = async () => {
