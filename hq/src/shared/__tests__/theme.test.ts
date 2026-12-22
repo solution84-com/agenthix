@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach } from 'vitest'
-import { applyTheme, getStoredTheme, initTheme, THEME_STORAGE_KEY } from '../theme'
+import { applyTheme, getStoredTheme, showStoredTheme, THEME_STORAGE_KEY } from '../theme'
 
 beforeEach(() => {
   localStorage.clear()
@@ -25,8 +25,8 @@ describe('theme @SC-489', () => {
     expect(getStoredTheme()).toBe('light')
   })
 
-  it('initTheme sets dark before the first render only for a stored dark choice', () => {
-    const run = () => initTheme()
+  it('showStoredTheme sets dark as the app is drawn only for a stored dark choice', () => {
+    const run = () => showStoredTheme()
     run()
     expect(document.documentElement.getAttribute('data-theme')).toBeNull()
     localStorage.setItem(THEME_STORAGE_KEY, 'dark')

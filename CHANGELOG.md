@@ -46,6 +46,7 @@ Agenthix, not for its developers. The rule for when an entry is written is in
 - **The keyboard stays in the phone's menu while it is open**, and a screen reader hears why a panel can't be kept open.
 - **“Not up to date” no longer pushes the page down** on Boards, Routines, Workrooms and the conversation list.
 - **The live demo's links can be told apart**, and each says it opens a new tab.
+- **With dark chosen, HQ is dark from the start**, without a light flash while it loads.
 
 ## [0.2.1] - 2026-12-20
 

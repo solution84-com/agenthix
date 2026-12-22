@@ -652,7 +652,7 @@ The unit *Agenthix is usable — every screen reviewed* (adr-0095, adr-0096). A 
 
 ### The shell
 
-- **SC-489** — hq is light by default; a person chooses dark (or light again) under Appearance in their Settings, the choice is remembered in their browser and applied before the first screen is drawn, and every colour comes from the design tokens so both themes hold. · fulfils AC-209a · tests `hq/src/shared/__tests__/theme.test.ts`, `hq/src/settings/pages/__tests__/AppearanceSection.test.tsx`
+- **SC-489** — hq is light by default; a person chooses dark (or light again) under Appearance in their Settings, the choice is remembered in their browser and applied before the first screen is drawn, and every colour comes from the design tokens so both themes hold. · fulfils AC-209a · tests `hq/src/shared/__tests__/theme.test.ts`, `hq/src/shared/__tests__/themeOnLoad.test.tsx`, `hq/src/settings/pages/__tests__/AppearanceSection.test.tsx`
 - **SC-490** — Organisation links Products, Programs and Library for everyone; their pages and addresses are unchanged, and the Projects screen filters by product and program. The Organisation page lays them out as cards (see **SC-534**, **SC-664**). · fulfils AC-016d · tests `hq/src/org/pages/__tests__/OrgPage.test.tsx`
 
 ### Pins

@@ -3,7 +3,6 @@ import { configureQueryClient, queryClientInitialized } from 'wasp/client/operat
 import { backgroundRetryDelay } from '@agenthix/ui/attention'
 import { siteReadRetry } from './shared/siteRead'
 import { SIGNED_IN, keepSignedInPerson } from './shared/signedInPerson'
-import { initTheme } from './shared/theme'
 
 type KeyedQuery = { queryKey: readonly unknown[] }
 
@@ -21,7 +20,6 @@ export const readsOnItsOwn = (query: KeyedQuery): boolean => query.queryKey[0] !
 // Every read retries quietly by the one policy (ui/DESIGN-SYSTEM.md, *Messages*), except a site that did not answer:
 // HQ already waited for it, so it is said at once. A query with a rule of its own keeps it.
 export function setupClient(): void {
-  initTheme()
   void queryClientInitialized.then(client => keepSignedInPerson(client, () => getSessionId() !== null))
   configureQueryClient({
     defaultOptions: {
