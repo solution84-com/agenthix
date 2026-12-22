@@ -11,6 +11,8 @@ import { DeleteProductDialog } from './DeleteProductDialog'
 import type { Group } from './groupKinds'
 import { productForest, type ProductTreeNode } from '../productTree'
 import { ProductPageBody } from './ProductPageBody'
+import { NOT_FOUND_CRUMB, NotFound } from '../../notFound/NotFound'
+import { noRecord } from '../../notFound/notFoundWords'
 
 type Listed = Group & { parentId: string | null }
 
@@ -27,10 +29,11 @@ export function ProductScreen({ slug }: { slug?: string }) {
   const [dialog, setDialog] = useState<'new' | 'edit' | 'delete' | null>(null)
   const listed = (products.data ?? []) as Listed[]
   const opened = listed.find(p => p.slug === slug)
+  const missing = !!slug && !opened && !products.isLoading && !read.failedWithoutData
   const forest = productForest(listed.map(p => ({ id: p.id, name: p.name, parentId: p.parentId })))
   const bySlug = new Map(listed.map(p => [p.id, p]))
 
-  const crumbs = [{ label: 'Organisation', href: '/org' }, opened ? { label: 'Products', href: '/products' } : { label: 'Products' }, ...(opened ? [{ label: opened.name }] : [])]
+  const crumbs = [{ label: 'Organisation', href: '/org' }, opened || missing ? { label: 'Products', href: '/products' } : { label: 'Products' }, ...(opened ? [{ label: opened.name }] : missing ? [NOT_FOUND_CRUMB] : [])]
   return (
     <AppLayout breadcrumbs={crumbs}>
       <div className="grid grid-cols-1 gap-8 px-4 py-6 lg:grid-cols-[20rem_1fr] lg:px-8">
@@ -50,8 +53,8 @@ export function ProductScreen({ slug }: { slug?: string }) {
           <p className="mt-3 text-small text-text-muted">Programs are the same list, with a goal: <Link to="/programs" className={`rounded text-link hover:underline ${FOCUS_RING}`}>Programs ›</Link></p>
         </div>
         <div className={slug ? '' : 'hidden lg:block'}>
-          {slug && !opened && !products.isLoading && !read.failedWithoutData && (
-            <p className="text-body text-text-muted">That product was not found. <Link to="/products" className={`rounded text-link hover:underline ${FOCUS_RING}`}>Back to Products</Link></p>
+          {missing && (
+            <NotFound words={noRecord('product', slug)} />
           )}
           {!slug && <p className="hidden text-body text-text-muted lg:block">Choose a product to see who works on it and what is planned for it.</p>}
           {opened && (

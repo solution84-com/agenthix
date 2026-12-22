@@ -15,6 +15,8 @@ import { useSavePictures } from '../../shared/pictures/picker/useSavePictures'
 import { BUTTON_SECONDARY, ConfirmDialog } from '@agenthix/ui/primitives'
 import { useAttentionWhen, useBackgroundRead } from '@agenthix/ui/attention'
 import { pressFailureWords } from '../../shared/failureWords'
+import { RecordNotFoundPage } from '../../notFound/RecordNotFoundPage'
+import { saysNotFound } from '../../notFound/notFoundWords'
 
 const BUTTON = `px-3 py-1.5 text-body rounded-lg font-medium ${BUTTON_SECONDARY}`
 
@@ -39,6 +41,7 @@ export function TeamPage() {
   const isAdmin = me?.role === 'ADMIN'
 
   const crumbs = [rootCrumbFor(pathname), { label: 'Teams', href: base }, { label: team?.name ?? '…' }]
+  if (!team && saysNotFound(teamQuery.error)) return <RecordNotFoundPage kind="team" trail={crumbs.slice(0, 2)} />
   if (!team) {
     return (
       <AppLayout breadcrumbs={crumbs}>

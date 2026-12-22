@@ -52,7 +52,7 @@ A project that only its people see is never named or counted to anyone else, in 
 
 When a space's last admin has left the organisation, its card, Overview and Settings tell only organisation admins: they read **No admin.** where its admins would be named, with **Appoint one in Settings**. On those pages, and on an empty Projects, everyone else sees no admins named, and where the page would say whom to ask, it says "Ask an organisation admin."
 
-If an address names a space that doesn't exist, or someone else's Your space, the page says it was not found, with a way on to **All spaces**.
+If an address names a space that doesn't exist, or someone else's Your space, the page says there is no such space here, with **Go to all spaces**.
 
 ## Your space
 

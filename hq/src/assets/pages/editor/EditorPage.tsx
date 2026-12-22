@@ -13,6 +13,8 @@ import { retryUnlessDenied } from '../../../projects/place/retryUnlessDenied'
 import { useBackgroundRead } from '@agenthix/ui/attention'
 import { useAttention } from '../../../shared/components/AttentionDialog'
 import { pressFailureWords } from '../../../shared/failureWords'
+import { RecordNotFoundPage } from '../../../notFound/RecordNotFoundPage'
+import { notInLibrary, saysNotFound } from '../../../notFound/notFoundWords'
 
 const POLL_MS = 5000
 
@@ -58,6 +60,8 @@ function EditorScreen({ target }: { target: EditorTarget }) {
       attention.show({ title: 'The copy was not made', text: pressFailureWords(err, 'The copy could not be made. Nothing was changed.'), retry: () => void makeCopy() })
     }
   }
+  // In a place, one that is not there and one in a place the person may not see; in the Library, a refusal says who may edit.
+  if (!view && (library ? notInLibrary : saysNotFound)(query.error)) return <RecordNotFoundPage kind="skill" />
   return (
     <AppLayout breadcrumbs={crumbs}>
         {read.failedWithoutData ? (

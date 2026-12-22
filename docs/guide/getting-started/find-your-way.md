@@ -119,6 +119,10 @@ Below 1024 px there is no rail and no panel beside it. **☰** in the bar at the
 
 A project's sections are the second layer of the **Projects** row, reached with one more tap than before. The menu that used to open from the right for a project is gone.
 
+## An address with nothing at it
+
+An old or mistyped address says **There is no page here**, with **Go to Home** and **Go back**. An address of a task, project, agent or anything else that isn't there says so, for example **There is no task QR-2 here**, with a link to where that kind is listed. It reads the same for something that was deleted and something you don't have access to, so if you expected to see it, ask whoever sent you the address. A page that could not be read says that instead, with **Try again**.
+
 ## Where to go next
 
 - [Projects, and who sees what](../projects/projects.md) for what a project's sections hold.

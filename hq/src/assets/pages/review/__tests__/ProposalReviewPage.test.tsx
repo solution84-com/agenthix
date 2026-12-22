@@ -45,11 +45,11 @@ beforeEach(() => { h.accept.mockReset(); h.reject.mockReset(); h.error = undefin
 afterEach(cleanup)
 
 describe('a proposal that is not there @SC-1663 @SC-1929', () => {
-  it("says HQ's answer on the page, not that HQ did not answer @SC-1912", () => {
+  it("says there is none here, not that HQ did not answer @SC-1912", () => {
     h.data = undefined
     h.error = Object.assign(new Error("That proposal isn't there, or isn't yours to see. Nothing was changed."), { statusCode: 404 })
     renderPage()
-    expect(screen.getByRole('status').textContent).toContain("isn't there")
+    expect(screen.getByRole('status').textContent).toContain('There is no such proposal here')
     expect(screen.queryByText(/HQ did not answer/)).toBeNull()
   })
 

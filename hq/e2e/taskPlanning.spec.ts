@@ -174,7 +174,7 @@ test('what a Planner is writing stays, with why, when they are made a Viewer und
   }
   await call(admin, 'delete-task', { taskId: made.id })
   await planner.getByRole('button', { name: 'Save' }).click()
-  await expect(planner.getByRole('heading', { name: 'This task doesn’t exist any more' })).toBeVisible()
+  await expect(planner.getByRole('heading', { name: /^There is no task .+ here$/ })).toBeVisible()
   await expect(planner.getByRole('region', { name: 'What you were writing' }).getByRole('textbox', { name: 'The description' })).toHaveValue('Oak, two metres.')
   await Promise.all([admin.context().close(), planner.context().close()])
 })

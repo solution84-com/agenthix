@@ -12,6 +12,8 @@ import { whenWords } from './workflowWords'
 import type { WorkflowPlace } from './workflowTypes'
 import type { WorkflowsScreen } from './useWorkflowsUrl'
 import { ShowAttention, useBackgroundRead } from '@agenthix/ui/attention'
+import { NotFound } from '../../notFound/NotFound'
+import { noRecord, saysNotFound } from '../../notFound/notFoundWords'
 
 type Tab = 'steps' | 'versions' | 'runs'
 
@@ -38,6 +40,7 @@ export function WorkflowView({ place, screen, onBack, onTab, onVersion, onRun, o
   const names = useWorkflowNames(place)
   const [switchError, setSwitchError] = useState<unknown>(null)
 
+  if (!workflow && saysNotFound(query.error)) return <NotFound words={noRecord('workflow')} />
   if (read.failedWithoutData) return read.nudge
   if (!workflow) return <p className="px-4 py-6 text-small text-text-muted">Loading…</p>
   const waiting = workflow.versions.filter((v) => v.state === 'PROPOSED')

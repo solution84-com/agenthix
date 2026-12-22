@@ -3,6 +3,8 @@ import { useQuery, getSession } from 'wasp/client/operations'
 import { AppLayout } from '../../shared/layouts/AppLayout'
 import { PanelChatView } from '../../shared/components/ChatPanel/PanelChatView'
 import { useBackgroundRead } from '@agenthix/ui/attention'
+import { RecordNotFoundPage } from '../../notFound/RecordNotFoundPage'
+import { saysNotFound } from '../../notFound/notFoundWords'
 
 type SessionRow = {
   taskId: string | null
@@ -21,6 +23,8 @@ export function ChatSessionPage() {
   const session = sessionQuery.data as SessionRow | undefined
 
   if (session && !session.taskId) return <Navigate to="/chat" replace />
+
+  if (saysNotFound(sessionQuery.error) && !session) return <RecordNotFoundPage kind="session" />
 
   const agentName = session?.agent?.name ?? 'Chat'
   const ctx = session?.primaryLocation

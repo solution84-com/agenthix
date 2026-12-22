@@ -9,9 +9,11 @@ import { useDock } from '../../../dock/DockContext'
 import { filesToSend, isEdited, liveChanges, type Edits } from './liveChanges'
 import { ReviewEditor } from './ReviewEditor'
 import { reviewWords } from './reviewWords'
-import { isDenied, retryUnlessDenied } from '../../../projects/place/retryUnlessDenied'
+import { retryUnlessDenied } from '../../../projects/place/retryUnlessDenied'
 import { FIELD as FIELD_LOOK, FOCUS_RING, DISABLED, BUTTON_PRIMARY, BUTTON_SECONDARY } from '@agenthix/ui/primitives'
 import { ShowAttention, useBackgroundRead } from '@agenthix/ui/attention'
+import { RecordNotFoundPage } from '../../../notFound/RecordNotFoundPage'
+import { saysNotFound } from '../../../notFound/notFoundWords'
 
 const BUTTON = 'rounded-lg px-3 py-1.5 text-body font-medium max-lg:min-h-10'
 const PLAIN = `${BUTTON} ${BUTTON_SECONDARY}`
@@ -39,8 +41,8 @@ export function ProposalReviewPage() {
   const dock = useDock()
 
   const crumbs = (last: string) => [{ label: 'Library', href: LIBRARY_PATH }, { label: 'Waiting for review', href: QUEUE_PATH }, { label: last }]
-  // A not-found or not-yours answer is HQ's own, said in its words without Try again; a read that got no answer offers it.
-  if (read.failedWithoutData) return <AppLayout breadcrumbs={crumbs(isDenied(query.error) ? 'Not found' : 'Proposal')}>{read.nudge}</AppLayout>
+  if (!data && saysNotFound(query.error)) return <RecordNotFoundPage kind="proposal" trail={crumbs('').slice(0, 2)} />
+  if (read.failedWithoutData) return <AppLayout breadcrumbs={crumbs('Proposal')}>{read.nudge}</AppLayout>
   if (!data) return <AppLayout breadcrumbs={crumbs('…')}><p className="px-4 py-6 text-body text-text-muted lg:px-8">Loading…</p></AppLayout>
 
   const { proposal: p, files, changes } = data

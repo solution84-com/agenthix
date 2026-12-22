@@ -1,3 +1,4 @@
+import { useCallback, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { AppShell } from '../../shared/layouts/AppShell'
 import { placeNavOf } from '../../places/placeNav'
@@ -7,6 +8,7 @@ import { useProjectPlace } from '../place/useProjectPlace'
 import { placeHeadCrumbs } from '../place/placeHeadCrumbs'
 import { TaskInToolView } from './TaskInToolView'
 import { tasksListPath } from '../components/taskPageState'
+import { NOT_FOUND_CRUMB } from '../../notFound/NotFound'
 
 const TASKS_SECTION = 'tasks'
 
@@ -23,21 +25,23 @@ export function TaskPage() {
   const { project, place } = useProjectPlace(projectKey)
   const back = place ? sectionHref(place, TASKS_SECTION) : tasksListPath(taskKey)
   const nav = place ? placeNavOf(place, TASKS_SECTION) : null
+  const [missing, setMissing] = useState<string | null>(null)
+  const onMissing = useCallback(() => setMissing(taskKey), [taskKey])
   const breadcrumbs = [
     ...placeHeadCrumbs(place, project?.name),
     { label: 'Tasks', href: back },
-    { label: taskKey },
+    missing === taskKey ? NOT_FOUND_CRUMB : { label: taskKey },
   ]
   return (
     <AppShell
       breadcrumbs={breadcrumbs}
       placeNav={nav}
-      mobileHeader={nav ? <PlaceDrillMobileHeader nav={nav} backHref={back} title={taskKey} /> : undefined}
+      mobileHeader={nav ? <PlaceDrillMobileHeader nav={nav} backHref={back} title={missing === taskKey ? NOT_FOUND_CRUMB.label : taskKey} /> : undefined}
     >
       <main className="min-w-0 flex-1 overflow-y-auto pb-8">
         <TaskInToolView
           key={taskKey} taskKey={taskKey} focusWaiting={params.get('at') === 'waiting'}
-          onGone={() => navigate(back)} onOpenSession={() => navigate(`/tasks/${encodeURIComponent(taskKey)}/session`)}
+          onGone={() => navigate(back)} onMissing={onMissing} onOpenSession={() => navigate(`/tasks/${encodeURIComponent(taskKey)}/session`)}
         />
       </main>
     </AppShell>

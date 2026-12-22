@@ -104,14 +104,14 @@ describe('Every state (§6) @SC-2321', () => {
     expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy()
   })
 
-  it('says Not found for a key that names nothing, with no Try again, and offers the way on to All spaces', () => {
+  it('says there is no such space for a key that names nothing, with no Try again, and offers the way on to All spaces', () => {
     h.space = { error: Object.assign(new Error('Not found'), { statusCode: 404 }) }
     show('/spaces/nowhere')
-    expect(screen.getByText('Not found')).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'There is no space nowhere here' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
     // The breadcrumb's way on is All spaces too, not the address that was not found.
-    expect(screen.getByRole('navigation', { name: 'crumbs' }).textContent).toBe('Spaces')
-    fireEvent.click(screen.getByRole('button', { name: 'All spaces' }))
+    expect(screen.getByRole('navigation', { name: 'crumbs' }).textContent).toBe('Spaces / Not found')
+    fireEvent.click(screen.getByRole('link', { name: 'Go to all spaces' }))
     expect(screen.getByTestId('where').textContent).toBe('/spaces')
   })
 })

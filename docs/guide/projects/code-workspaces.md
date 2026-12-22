@@ -200,12 +200,11 @@ On a phone:
 
 ### A workspace that can't be opened
 
-When a workspace cannot be shown, the page says why, who can fix it, and a way back, instead of loading for ever:
+When a workspace cannot be shown, the page says why and a way on, instead of loading for ever:
 
-- **You can't open this workspace**: you are not a member of its project. It names the project when you may see that it exists,
-  says to ask an admin of the project to add you, and has **Copy this link**.
-- **This workspace isn't here any more**: it may have been deleted or moved.
-- **This workspace can't be shown right now**: its branches could not be read. The page says what went wrong.
+- **There is no such workspace here**: it may have been deleted, or you may not have access to its project. The two read the
+  same, so an address never tells anyone that a workspace exists. If someone sent you the link, ask them to add you.
+- **This workspace can't be opened right now** or **can't be shown right now**: it, or its branches, could not be read. The page says what went wrong.
 
 ## Merge into main
 

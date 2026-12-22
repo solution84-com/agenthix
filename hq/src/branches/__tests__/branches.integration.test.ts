@@ -266,7 +266,7 @@ describe("the workspace's branches, as the branch select reads them @SC-1678", (
   it('lists main and the open branches, with whose they are, to a member, who only reads once the project is closed; a Viewer gets none', async () => {
     const { branch } = await openBranch()
     site.answer['branch.list'] = listAnswer([{ name: 'add-login-page', ahead: 3, behind: 1 }])
-    await expect(getWorkspaceBranchesQuery({ workspaceId }, ctx(viewer))).rejects.toMatchObject({ statusCode: 403 })
+    await expect(getWorkspaceBranchesQuery({ workspaceId }, ctx(viewer))).rejects.toMatchObject({ statusCode: 404 })
     await prisma.project.update({ where: { id: projectId }, data: { closedAt: new Date() } })
     const view = await getWorkspaceBranchesQuery({ workspaceId }, ctx(member))
     expect(view).toMatchObject({ git: true, canAct: false, main: { name: 'main', head: MAIN } })

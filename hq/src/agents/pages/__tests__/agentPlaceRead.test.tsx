@@ -13,6 +13,7 @@ vi.mock('../../../places/components/PlaceMobileHeader', () => ({ PlaceMobileHead
 vi.mock('../../../shared/layouts/AppLayout', () => ({ AppLayout: ({ breadcrumbs, children }: { breadcrumbs: { label: string }[]; children: ReactNode }) => <><nav>{breadcrumbs.map(b => b.label).join(' / ')}</nav>{children}</> }))
 
 import { AgentPlacePage } from '../AgentPlacePage'
+import { saysNotFound } from '../../../notFound/notFoundWords'
 import { READ_FAILURES } from '../../../shared/testing/readFailures'
 
 const show = () => render(<MemoryRouter><AgentPlacePage /></MemoryRouter>)
@@ -21,12 +22,16 @@ const path = () => screen.getByRole('navigation').textContent
 afterEach(cleanup)
 
 describe('an agent’s page that cannot be read @SC-1929 @SC-1937', () => {
-  it.each(READ_FAILURES)('%s', (name, error, words) => {
+  it.each(READ_FAILURES)('%s', (_name, error, words) => {
     h.error = error
     show()
-    const gone = name === 'a 404'
-    expect(path()).toBe(gone ? 'Agents / Not found' : 'Agents / Agent')
-    expect(screen.getByRole('status').textContent).toContain(gone ? 'Agent not found.' : words)
+    if (saysNotFound(error)) {
+      expect(path()).toBe('Agents / Not found')
+      expect(screen.getByRole('heading').textContent).toMatch(/^There is no agent /)
+      return
+    }
+    expect(path()).toBe('Agents / Agent')
+    expect(screen.getByRole('status').textContent).toContain(words)
   })
 
   it('says nothing while it is read', () => {

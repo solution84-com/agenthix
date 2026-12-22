@@ -86,7 +86,7 @@ test.describe("a conversation's photos and files", () => {
       test.setTimeout(60_000)
       await signIn(page, ADMIN)
       await page.goto(`/tasks/${PROJECT_KEY}-1?tab=files`)
-      test.skip(await page.getByText('This task doesn’t exist any more').isVisible().catch(() => false), 'needs task 1 in the project')
+      test.skip(await page.getByRole('heading', { name: /^There is no task / }).isVisible().catch(() => false), 'needs task 1 in the project')
       const drop = page.getByTestId('upload-drop')
       await expect(drop.getByRole('button', { name: 'Upload' })).toBeVisible({ timeout: 20_000 })
       const name = runName('e2e-upload', 'txt')

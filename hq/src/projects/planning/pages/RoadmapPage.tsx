@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
-import { Link, useSearchParams } from 'react-router'
+import { useSearchParams } from 'react-router'
 import { ChevronDown } from 'lucide-react'
-import { Button, FOCUS_RING, PopSheet } from '@agenthix/ui/primitives'
+import { Button, PopSheet } from '@agenthix/ui/primitives'
 import { useBackgroundRead } from '@agenthix/ui/attention'
 import { RoadmapProjects } from '../../../shared/components/slot/RoadmapProjects'
 import { AppShell } from '../../../shared/layouts/AppShell'
@@ -10,6 +10,8 @@ import { RoadmapView } from '../components/roadmap/RoadmapView'
 import { PROJECT_PARAM, ROADMAP_HREF, roadmapModeOf, type RoadmapMode } from '../paths'
 import { projectLabel, type ListedProject } from '../roadmapProjects'
 import { useRoadmapProjects } from '../useRoadmapProjects'
+import { NOT_FOUND_CRUMB, NotFound } from '../../../notFound/NotFound'
+import { noRecord } from '../../../notFound/notFoundWords'
 
 function Frame({ project, children }: { /** The one looked at: the panel that names it may be out of sight. */ project?: string; children: ReactNode }) {
   return (
@@ -29,7 +31,7 @@ export function RoadmapPage() {
   useRecordProjectOpen(chosen)
   if (read.failedWithoutData) return <Frame><div className="px-6 py-6 max-lg:px-3">{read.nudge}</div></Frame>
   if (!projects) return <Frame><p className="px-6 py-6 text-small text-text-muted max-lg:px-3">Loading…</p></Frame>
-  if (key && !chosen) return <Frame><NoSuchProject /></Frame>
+  if (key && !chosen) return <Frame project={NOT_FOUND_CRUMB.label}><NotFound words={{ ...noRecord('project', key), way: { label: "See every project's roadmap", href: ROADMAP_HREF } }} /></Frame>
   return (
     <Frame project={chosen && projectLabel(chosen)}>
       <RoadmapView key={chosen?.id ?? 'all'} only={chosen?.id} projects={projects} chooser={<Chooser projects={projects} chosen={chosen} mode={roadmapModeOf(params)} />} />
@@ -52,17 +54,5 @@ function Chooser({ projects, chosen, mode }: { projects: readonly ListedProject[
         </PopSheet>
       )}
     </span>
-  )
-}
-
-/** The same words for one that isn't there and one the person can't see (access.md A3). */
-function NoSuchProject() {
-  return (
-    <div className="space-y-2 px-6 py-6 max-lg:px-3">
-      <h1 className="text-h2 font-medium text-text-primary">Nothing here</h1>
-      <p className="text-body text-text-secondary">
-        This project doesn't exist, or you can't see it. <Link to={ROADMAP_HREF} className={`rounded text-link hover:underline ${FOCUS_RING}`}>See every project's roadmap</Link>
-      </p>
-    </div>
   )
 }

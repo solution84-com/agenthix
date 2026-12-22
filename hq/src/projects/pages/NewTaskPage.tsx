@@ -13,6 +13,7 @@ import { useTaskRights } from '../../shared/hooks/useTaskRights'
 import { NEW_TASK_FORM_ID } from '../newTask/NewTaskForm'
 import { NewTaskIn } from '../newTask/NewTaskIn'
 import type { NewTaskDefaults } from '../newTask/newTaskState'
+import { ProjectPlaceMissing } from '../place/ProjectPlaceMissing'
 
 const TASKS_SECTION = 'tasks'
 
@@ -29,7 +30,7 @@ export function NewTaskPage() {
   const [params] = useSearchParams()
   const navigate = useNavigate()
   const inToolPanel = useInToolPanel()
-  const { project, place } = useProjectPlace(key)
+  const { project, place, read: projectRead } = useProjectPlace(key)
   const whyNot = useTaskRights(project?.id).whyNotPlan
   // With something written, Create stays: hq says why it is refused, and the words may be for another project.
   const [written, setWritten] = useState(false)
@@ -62,6 +63,7 @@ export function NewTaskPage() {
     </div>
   )
   if (inToolPanel) return content
+  if (!project && projectRead.error) return <ProjectPlaceMissing read={projectRead} />
   return <NewTaskFrame place={place} projectName={project?.name} back={back} blockedReason={written ? undefined : whyNot}>{content}</NewTaskFrame>
 }
 

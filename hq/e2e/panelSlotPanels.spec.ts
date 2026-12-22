@@ -115,7 +115,7 @@ test.describe('on a phone (places.md §5)', () => {
     const lost = await projectTheOperatorLoses(page)
     await lost.remove()
     await page.goto(`/projects/${lost.key}`)
-    await expect(page.getByText('Project not found')).toBeVisible()
+    await expect(page.getByRole('heading', { name: `There is no project ${lost.key} here` })).toBeVisible()
     await page.getByTestId('mobile-header').getByRole('button', { name: /^Open menu/ }).click()
     await rail(page).getByRole('button', { name: 'Projects' }).click()
     const layer = rail(page).getByRole('navigation', { name: 'Projects menu' })

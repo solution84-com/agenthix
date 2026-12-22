@@ -19,6 +19,8 @@ import { fleetAdminRole, localTimeText, shortDate, shownHandle, type OrgRole } f
 import { useAttentionWhen, useBackgroundRead } from '@agenthix/ui/attention'
 import { useDemo } from '../../../demo/useDemo'
 import { pressFailureWords } from '../../../shared/failureWords'
+import { RecordNotFoundPage } from '../../../notFound/RecordNotFoundPage'
+import { saysNotFound } from '../../../notFound/notFoundWords'
 
 function LeftNotice({ userId, name, leftAt, leftBy, erased, onErase }: { userId: string; name: string; leftAt: Date | null; leftBy: string | null; erased: boolean; onErase: () => void }) {
   const reactivate = useAction(reactivatePerson)
@@ -60,6 +62,7 @@ function OrgPerson({ userId }: { userId: string }) {
   const savePictures = useSavePictures({ kind: 'person', id: userId })
   const crumbs = (last: string) => [ADMIN_CRUMB, { label: 'People', href: '/admin/people' }, { label: last }]
 
+  if (!view && saysNotFound(query.error)) return <RecordNotFoundPage kind="person" trail={crumbs('').slice(0, 2)} />
   if (!view) {
     return (
       <AppLayout breadcrumbs={crumbs('…')}>

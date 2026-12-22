@@ -8,7 +8,7 @@ import { HttpError, prisma } from 'wasp/server'
 import type { Prisma, WorkflowReviewLevel } from '@prisma/client'
 import type { WorkflowCheckFlag, WorkflowDefinition, WorkflowListEntry } from '@agenthix/core'
 import { NEEDS_APPROVAL_AGAIN } from './imageUpgrade'
-import type { WorkflowPlace } from './placeAccess'
+import { mayReadPlace, type WorkflowPlace } from './placeAccess'
 import { diffVersions, type VersionDiff } from './versionDiff'
 
 const definitionOf = (json: unknown) => json as WorkflowDefinition
@@ -97,10 +97,19 @@ export function toListEntry(w: LibraryWorkflow): WorkflowListEntry {
   }
 }
 
+const NO_SUCH_WORKFLOW = 'There is no such workflow.'
+
 export async function workflowPlace(workflowId: string): Promise<WorkflowPlace> {
   const w = await prisma.workflow.findUnique({ where: { id: workflowId }, select: { placeType: true, placeId: true } })
-  if (!w) throw new HttpError(404, 'There is no such workflow.')
+  if (!w) throw new HttpError(404, NO_SUCH_WORKFLOW)
   return { type: w.placeType, id: w.placeId }
+}
+
+/** Its place, for a person who may read it. One they may not is answered as one that is not there, so its address tells nothing. */
+export async function readableWorkflowPlace(workflowId: string, userId: string): Promise<WorkflowPlace> {
+  const place = await workflowPlace(workflowId)
+  if (!(await mayReadPlace(place, userId))) throw new HttpError(404, NO_SUCH_WORKFLOW)
+  return place
 }
 
 export async function readWorkflow(workflowId: string) {

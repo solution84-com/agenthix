@@ -1,11 +1,12 @@
 /**
  * A code workspace as the branch operations reach it (live preview spec, *Who sees what*): the workspace, its
  * owner, and the site that holds it, after the location access rule. Both need a Member or Admin of
- * the project, or the owner of their own storage; in a closed project, acting is refused 403. A Viewer is refused both.
+ * the project, or the owner of their own storage; in a closed project, acting is refused 403. A Viewer is refused both:
+ * reading is answered 404, as for a workspace that is not there.
  */
 import { HttpError } from 'wasp/server'
 import type { WorkspaceRepoRef } from '@agenthix/core'
-import { assertLocationAccess, type LocationUse } from '../storage/locationAccess'
+import { assertLocationAccess, assertReadsWorkspace, WORKSPACE_NOT_FOUND, type LocationUse } from '../storage/locationAccess'
 import { locateWorkspace, type LocatedWorkspace } from './workspaceLocation'
 import { rethrowSiteUnreachableAsHttp } from '../storage/httpErrors'
 import { projectStanding } from '../projects/membership'
@@ -31,8 +32,9 @@ export async function reachWorkspace(workspaceId: unknown, userId: string, use: 
   } catch (err) {
     rethrowSiteUnreachableAsHttp(err)
   }
-  if (!found) throw new HttpError(404, 'Workspace not found')
-  await assertLocationAccess({ ...found.ref }, userId, use)
+  if (!found) throw new HttpError(404, WORKSPACE_NOT_FOUND)
+  if (use === 'read') await assertReadsWorkspace({ ...found.ref }, userId)
+  else await assertLocationAccess({ ...found.ref }, userId, use)
   return { ...found, canAct: use === 'work' ? true : await mayActIn(found.ref, userId) }
 }
 

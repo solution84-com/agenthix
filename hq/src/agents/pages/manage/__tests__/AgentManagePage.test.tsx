@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { READ_FAILURES } from '../../../../shared/testing/readFailures'
+import { saysNotFound } from '../../../../notFound/notFoundWords'
 
 const h = vi.hoisted(() => ({ detail: {} as Record<string, unknown>, refetch: vi.fn() }))
 vi.mock('wasp/client/operations', () => ({
@@ -49,7 +50,8 @@ describe('an agent\'s page whose details could not be read @SC-344', () => {
   it.each(READ_FAILURES)('says %s in its own words', (_name, error, words, canRetry) => {
     h.detail = { error }
     const { container } = open()
-    expect(container.textContent).toContain(words)
+    // An agent that is not there, or not this person's to see, is the not-found page.
+    expect(container.textContent).toContain(saysNotFound(error) ? 'There is no agent @ada here' : words)
     expect(screen.queryByRole('button', { name: 'Try again' }) !== null).toBe(canRetry)
   })
 })

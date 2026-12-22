@@ -1,13 +1,15 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
-import { Navigate, useNavigate } from 'react-router'
+import { Navigate } from 'react-router'
 import { useQuery, getSpace } from 'wasp/client/operations'
-import { Nudge, isFinal, useBackgroundRead } from '@agenthix/ui/attention'
+import { isFinal, useBackgroundRead } from '@agenthix/ui/attention'
 import { AppLayout } from '../../shared/layouts/AppLayout'
 import type { Breadcrumb } from '../../shared/layouts/ScreenBar'
 import { PinButton } from '../../pins/components/PinButton'
 import { useRecordOpen } from '../../navigation/useRecordOpen'
 import { ALL_SPACES_HREF, YOUR_SPACE_HREF, spaceHref } from '../../shared/components/sidebar/spaceNav'
 import type { SpaceSection, SpaceViewOf } from '../spaceView'
+import { NOT_FOUND_CRUMB, NotFound } from '../../notFound/NotFound'
+import { listedUnder, noRecord } from '../../notFound/notFoundWords'
 
 const SECTION_LABEL: Record<SpaceSection, string> = { overview: 'Overview', projects: 'Projects', people: 'People', settings: 'Settings' }
 
@@ -75,7 +77,6 @@ export function SpaceFrame({ spaceKey, section, action, children }: {
   children: (view: SpaceViewOf) => ReactNode
 }) {
   const { view, read, notFound } = useSpaceView(spaceKey)
-  const navigate = useNavigate()
   const [held, setHeld] = useState(false)
   // A team space's open goes to HQ, the switchers' Recent (navigation L13); Your space is never recent.
   useRecordOpen('SPACE', view?.kind === 'TEAM' ? view.id : undefined)
@@ -92,7 +93,7 @@ export function SpaceFrame({ spaceKey, section, action, children }: {
   return (
     <HoldPage.Provider value={setHeld}>
       <AppLayout
-        breadcrumbs={crumbsOf(spaceKey, view, section, read.failedWithoutData)}
+        breadcrumbs={notFound ? [listedUnder('space'), NOT_FOUND_CRUMB] : crumbsOf(spaceKey, view, section, read.failedWithoutData)}
         title={title}
         titlePin={pin}
         subtitle={view && section !== 'overview' ? SECTION_LABEL[section] : undefined}
@@ -102,7 +103,7 @@ export function SpaceFrame({ spaceKey, section, action, children }: {
           ? <div className="space-y-6 px-4 py-6 lg:px-8">{read.nudge}{children(view)}</div>
           : notFound
             // A key that names nothing (§6): said, with the way on to every space.
-            ? <div className="px-4 py-6 lg:px-8"><Nudge place="content" title="Not found" action={{ label: 'All spaces', onClick: () => navigate(ALL_SPACES_HREF) }} /></div>
+            ? <NotFound words={noRecord('space', spaceKey ?? undefined)} />
             : read.failedWithoutData
             ? <div className="px-4 py-6 lg:px-8">{read.nudge}</div>
             : <Skeleton />}

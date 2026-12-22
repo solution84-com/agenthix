@@ -12,7 +12,8 @@ import { holdersOf } from '../../lifecycle/holders'
 import { librarySkill, libraryTarget } from '../../lifecycle/records'
 import { nextVersion } from '../../lifecycle/versions'
 import { newestVersion, readPlaceDraft, skillNameOf } from '../../places/placeDrafts'
-import { placeOfSkill } from '../../places/place'
+import { noSuchPlaceSkill, placeOfSkill } from '../../places/place'
+import { isProjectMember } from '../../../projects/membership'
 import { may, type PersonActor } from '../../policy'
 import { PERSON_SELECT, personSummary } from '../../../server/identity/personSummary'
 import type { EditorFileData, EditorRevision, EditorTarget, EditorView } from './editorTypes'
@@ -78,8 +79,9 @@ export async function libraryEditorView(db: PrismaClient, actor: PersonActor, as
 }
 
 export async function placeEditorView(db: PrismaClient, actor: PersonActor, placeSkillId: unknown): Promise<EditorView> {
-  const draft = await readPlaceDraft(db, actor, placeSkillId)
   const { ctx, skill } = await placeOfSkill(db, placeSkillId)
+  if (!(await isProjectMember(ctx.projectId, actor.userId))) throw noSuchPlaceSkill()
+  const draft = await readPlaceDraft(db, actor, placeSkillId)
   const newest = await newestVersion(db, skill.id)
   const base = newest ? await readContent(newest.digest, db) : []
   const project = await db.project.findUnique({ where: { id: ctx.projectId }, select: { name: true, personalSpace: true } })

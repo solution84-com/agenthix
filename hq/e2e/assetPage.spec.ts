@@ -73,7 +73,7 @@ test.describe("an asset's page", () => {
     await expect(dialog).toBeVisible()
     await expect(page.getByTestId('remove-reach')).toContainText(/(has|have) it\.|No agent has it\.|Every agent has it\./)
     await expect(page.getByText(/Its history is kept/)).toBeVisible()
-    await page.getByTestId('remove-reach').locator('xpath=..').getByRole('button', { name: 'Cancel' }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
     await expect(dialog).toHaveCount(0)
     await expect(page.getByTestId('asset-page')).toBeVisible()
   })
@@ -90,7 +90,7 @@ test.describe("an asset's page", () => {
     await page.getByRole('menuitem', { name: /^Remove/ }).click()
     await expect(page.getByTestId('remove-reach')).toContainText(/Nothing has been made from it\.|made from it\. (It stays as it is|They stay as they are)\./)
     await expect(page.getByText(/an administrator can put it back/)).toBeVisible()
-    await page.getByTestId('remove-reach').locator('xpath=..').getByRole('button', { name: 'Cancel' }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
     await expect(page.getByTestId('asset-page')).toBeVisible()
   })
 
@@ -122,7 +122,7 @@ test.describe("an asset's page", () => {
   test('an address that is not an asset says so in words @SC-1632', async ({ page }) => {
     await signIn(page, ADMIN)
     await page.goto('/library/not-an-asset')
-    await expect(page.getByRole('status').filter({ hasText: "That isn't in the Library" })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'There is no such Library item here' })).toBeVisible()
   })
 
   test("a copy's page shows the original under it, and the original's page says it is set aside and links back @SC-1628", async ({ page }) => {

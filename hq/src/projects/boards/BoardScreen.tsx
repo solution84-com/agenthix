@@ -26,6 +26,8 @@ import { PinButton } from '../../pins/components/PinButton'
 import { usePinPhoneAction } from '../../pins/components/usePinPhoneAction'
 import { useRecordOpen } from '../../navigation/useRecordOpen'
 import { PageRoleLine } from '../components/RoleLine'
+import { NOT_FOUND_CRUMB, NotFound } from '../../notFound/NotFound'
+import { noRecord } from '../../notFound/notFoundWords'
 
 const PHONE_WIDTH = 640
 const NOT_DRAGGED = 'Cards here move by themselves, as their runs do.'
@@ -61,7 +63,9 @@ export function BoardScreen({ project, board, overrides, onBack, onBoard, onView
   // The parent just searched for, named until the board is read with it.
   const [picked, setPicked] = useState<{ id: string; key: string; name: string } | null>(null)
   const [held, setHeld] = useState<ViewCardData | null>(null)
-  const title = board === 'new' ? 'New board · not saved' : s.base?.saved?.name ?? (board === 'execution' ? 'Execution' : 'Task state')
+  // Read, and there is no such board, or the answer is final.
+  const missing = !s.view && (s.error ? isFinal(s.error) : !s.loading)
+  const title = missing ? NOT_FOUND_CRUMB.label : board === 'new' ? 'New board · not saved' : s.base?.saved?.name ?? (board === 'execution' ? 'Execution' : 'Task state')
   usePlaceCrumb(hidden ? null : title)
   const itemId = boardItemId(project.id, board, s.base)
   useRecordOpen('BOARD', itemId)
@@ -88,15 +92,16 @@ export function BoardScreen({ project, board, overrides, onBack, onBoard, onView
   const onPhone = usePhoneActions(hidden ? null : phoneRows)
   usePlaceOwnTalk(!hidden && !!talk)
 
-  const gone = !view && !s.loading && !s.error
-  if (backgroundRead.failedWithoutData || gone) {
+  if (backgroundRead.failedWithoutData || missing) {
     return (
-      <div className={hidden ? 'hidden' : 'px-6 py-6'}>
-        {gone || isFinal(s.error)
-          ? <p className="text-body text-text-primary">This board is not here any more: someone deleted it, or it is not one of {project.name}'s.</p>
-          : backgroundRead.nudge}
-        <Button variant="secondary" className="mt-3" onClick={onBack}>Back to Boards</Button>
-      </div>
+      missing
+        ? <div className={hidden ? 'hidden' : ''}><NotFound words={{ ...noRecord('board'), way: { label: 'Go to its boards', href: `/projects/${encodeURIComponent(project.key)}?tool=boards` } }} /></div>
+        : (
+          <div className={hidden ? 'hidden' : 'px-6 py-6'}>
+            {backgroundRead.nudge}
+            <Button variant="secondary" className="mt-3" onClick={onBack}>Back to Boards</Button>
+          </div>
+        )
     )
   }
   if (!view || !s.read) return <p className={hidden ? 'hidden' : 'px-6 py-6 text-small text-text-muted'}>Loading…</p>

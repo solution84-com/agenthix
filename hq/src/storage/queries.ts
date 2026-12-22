@@ -11,7 +11,7 @@ import { askEverySite } from '../sites/combinedRead'
 import * as store from './workspaceStore'
 import { rethrowSiteUnreachableAsHttp, rethrowLocationFileErrorAsHttp, rethrowRepoWorkErrorAsHttp } from './httpErrors'
 import { entitledProjectsFilter } from '../projects/membership'
-import { assertLocationAccess } from './locationAccess'
+import { assertLocationAccess, assertReadsWorkspace, WORKSPACE_NOT_FOUND } from './locationAccess'
 import { listFilesOnSite } from './locationFileStore'
 
 type Ctx = { user?: { id: string } }
@@ -92,10 +92,10 @@ export const getWorkspaceQuery = async ({ workspaceId }: { workspaceId: string }
   const { ws, attachment } = await (async () => {
     try {
       const ws = await store.getWorkspace(workspaceId)
-      if (!ws) throw new HttpError(404, 'Workspace not found')
+      if (!ws) throw new HttpError(404, WORKSPACE_NOT_FOUND)
       // The row carries the owning project's name and key, its repo URL and its
       // tool cap, so reading it is reading what the boundary owns.
-      await assertLocationAccess({ ownerType: ws.ownerType, ownerId: ws.ownerId, workspaceId }, context.user!.id, 'read')
+      await assertReadsWorkspace({ ownerType: ws.ownerType, ownerId: ws.ownerId, workspaceId }, context.user!.id)
       const attachment = await getAttachment(ws.siteId, { ownerType: ws.ownerType, ownerId: ws.ownerId, workspaceId: ws.id })
       return { ws, attachment }
     } catch (err) {

@@ -49,7 +49,7 @@ test.describe('a link into a place someone can\'t see @SC-1538', () => {
   test('gets the place\'s usual "not found", never the file\'s name', async ({ page }) => {
     await signIn(page, MEMBER)
     await page.goto('/projects/E2ENOSUCH?tool=files&file=secret-plans%2Fq4-roadmap.md')
-    await expect(page.getByText('Project not found')).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'There is no project E2ENOSUCH here' })).toBeVisible()
     await expect(page.getByText('q4-roadmap.md')).toHaveCount(0)
   })
 })

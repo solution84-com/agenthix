@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
 import React from 'react'
-import { describe, it, expect, afterEach } from 'vitest'
+import { describe, it, expect, afterEach, vi } from 'vitest'
 import { render, screen, cleanup } from '@testing-library/react'
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router'
+vi.mock('../../notFound/NotFoundPage', () => ({ NotFoundPage: () => <p>no page here</p> }))
+
 import { LegacyOrgRedirectPage } from '../pages/LegacyOrgRedirectPage'
 
 function Where() {
@@ -34,9 +36,9 @@ describe('old /org addresses redirect to the admin area @SC-1190', () => {
     expect(screen.getByTestId('where').textContent).toBe('/admin/where-work-runs/s1')
   })
 
-  it('sends an address it does not know to the organisation', () => {
+  it('says there is no page at an address it does not know', () => {
     open('/org/nonsense')
-    expect(screen.getByText('the organisation')).toBeTruthy()
+    expect(screen.getByText('no page here')).toBeTruthy()
   })
 
   it('leaves the members\' Teams where it is', () => {

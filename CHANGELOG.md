@@ -10,6 +10,7 @@ Agenthix, not for its developers. The rule for when an entry is written is in
 ### Added
 
 - **Recent errors lists the runs HQ refuses** before they reach a site, such as one for a closed project or a person without access, with what to do.
+- **An address with nothing at it says so, with a way on**, instead of an error box. Something that doesn't exist and something you may not see read the same.
 
 ### Changed
 
