@@ -5,8 +5,8 @@ import { useBackgroundRead, type BackgroundQuery } from '..'
 
 const READ_AT = new Date(2026, 10, 11, 10, 42).getTime()
 
-function Screen({ query, because }: { query: BackgroundQuery; because?: string | ((error: unknown) => string) }) {
-  const { nudge, stale, failedWithoutData } = useBackgroundRead(query, { what: 'The providers', because })
+function Screen({ query, because, limit }: { query: BackgroundQuery; because?: string | ((error: unknown) => string); limit?: { staleAfterMs?: number; pollMs?: number } }) {
+  const { nudge, stale, failedWithoutData } = useBackgroundRead(query, { what: 'The providers', because, ...limit })
   return <div data-testid="screen" data-stale={stale} data-empty={failedWithoutData}>{nudge}</div>
 }
 
@@ -66,5 +66,30 @@ describe('useBackgroundRead @SC-1941', () => {
     rerender(<Screen query={q({ data: [1, 2], dataUpdatedAt: READ_AT + 120_000, error: null })} />)
     expect(screen.queryByRole('status')).toBeNull()
     expect(screen.getByTestId('screen').dataset.stale).toBe('false')
+  })
+
+  it('takes its own limit as how old the data may be, and for a poll two of its intervals when that is longer', () => {
+    const old = (ms: number) => { vi.setSystemTime(READ_AT + ms); return q({ data: [1], dataUpdatedAt: READ_AT, error: new Error('down') }) }
+    const { rerender } = render(<Screen query={old(15_000)} limit={{ staleAfterMs: 10_000 }} />)
+    expect(screen.getByRole('status').textContent).toContain('Not up to date')
+    rerender(<Screen query={old(15_000)} limit={{ staleAfterMs: 30_000 }} />)
+    expect(screen.queryByRole('status')).toBeNull()
+    // A poll every 60 s: a minute and a half is still one missed turn, two minutes is not.
+    rerender(<Screen query={old(90_000)} limit={{ pollMs: 60_000 }} />)
+    expect(screen.queryByRole('status')).toBeNull()
+    expect(screen.getByTestId('screen').dataset.stale).toBe('false')
+    rerender(<Screen query={old(125_000)} limit={{ pollMs: 60_000 }} />)
+    expect(screen.getByRole('status').textContent).toContain('Not up to date')
+    // A short poll does not shorten the minute.
+    rerender(<Screen query={old(30_000)} limit={{ pollMs: 5_000 }} />)
+    expect(screen.queryByRole('status')).toBeNull()
+  })
+
+  it('says it once the limit passes while the screen is open', () => {
+    render(<Screen query={q({ data: [1], dataUpdatedAt: READ_AT, error: new Error('down') })} limit={{ pollMs: 60_000 }} />)
+    act(() => { vi.advanceTimersByTime(100_000) })
+    expect(screen.queryByRole('status')).toBeNull()
+    act(() => { vi.advanceTimersByTime(20_000) })
+    expect(screen.getByRole('status').textContent).toContain('Not up to date')
   })
 })
