@@ -15,6 +15,7 @@ import { openJson, sealJson, sealText, openText } from '../../sealing'
 import { outstandingOperations } from '../settle'
 import { conversationEvents } from '../../coordinator/events'
 import { createOperation } from '../../store/operations'
+import { markOperationNotificationsHandled } from '../../../notifications/handled'
 
 export interface NewTaskOperation {
   capability: TurnCapability & { actingUserId: string }
@@ -140,7 +141,10 @@ export async function attachStartedRun(taskId: string, runId: string, siteId: st
       where: { id: op.id, state: op.state, runId: op.runId },
       data: { state: 'RUNNING', runId, siteId },
     })
-    if (count === 1) moved.push(op.id)
+    if (count !== 1) continue
+    moved.push(op.id)
+    // A newer run replaced the request the operation waited on.
+    if (op.state === 'WAITING_FOR_APPROVAL') await markOperationNotificationsHandled(op.id)
   }
   return moved
 }

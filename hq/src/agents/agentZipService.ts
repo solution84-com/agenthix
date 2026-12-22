@@ -35,6 +35,7 @@ import {
 import { PackageContentError, type PackageFileInput } from '../packages/packageStore'
 import { isFinderMetadata, MAX_ARCHIVE_ENTRIES, openArchive, type ArchiveProblem } from '../library/packages/zipArchive'
 import { redrawIfFollowsName } from '../pictures/service'
+import { syncAdminNotices } from '../notifications/adminNotices'
 
 export interface AgentArchiveRecord {
   name: string
@@ -157,6 +158,7 @@ export async function importAgentZip(buffer: Buffer, importedById: string | null
     })
     triggerSnapshotPush()
     if (existing.name !== record.name) await redrawIfFollowsName({ kind: 'agent', id: existing.id })
+    await syncAdminNotices()
     agentId = existing.id
     created = false
   } else {

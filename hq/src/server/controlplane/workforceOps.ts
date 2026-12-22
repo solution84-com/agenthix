@@ -10,6 +10,7 @@ import { originOfRun } from './runOnBehalfOf'
 import { MADE_FROM_WORKFORCE_ASSEMBLY, PROPOSAL_IN_REVIEW, WORKFORCE_ASSEMBLY_TEMPLATE } from '../../library/systemTemplates'
 import { getSiteClientUrl } from '../siteConfig'
 import { requireDefaultExecutionSiteId } from '../../sites/localSite'
+import { syncAdminNotices } from '../../notifications/adminNotices'
 
 type Assembly = { projectId: string; inReviewColumnId: string }
 
@@ -104,6 +105,7 @@ export async function proposeWorkforceTemplateOp(
       applicationData: { templateId: template.id },
     },
   })
+  await syncAdminNotices()
 
   return {
     success: true,

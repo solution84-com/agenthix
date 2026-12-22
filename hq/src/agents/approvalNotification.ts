@@ -9,6 +9,7 @@
 import { prisma } from 'wasp/server'
 import { Logger } from '../server/utils/logger'
 import { notificationsChanged } from '../server/personEvents'
+import { handleNoticesOfTask } from '../notifications/handled'
 
 const logger = new Logger('ApprovalNotification')
 
@@ -37,13 +38,15 @@ export async function notifyApprovalWaiting(
       select: { title: true, number: true, onBehalfOfUserId: true, runOnBehalfOfUserId: true, project: { select: { key: true } } },
     })
     if (!task) return
+    const taskKey = `${task.project.key}-${task.number}`
+    // Only the newest run's request can be answered: this one replaced any older one, whoever that went to.
+    await handleNoticesOfTask(taskKey)
     const runPersonId = personId ?? task.runOnBehalfOfUserId ?? task.onBehalfOfUserId
     // A removed person cannot be told; their tasks are blocked for loss of access instead.
     const person = await prisma.user.findUnique({ where: { id: runPersonId }, select: { id: true } })
     if (!person) return
     const agent = await prisma.agent.findUnique({ where: { id: agentId }, select: { handle: true } })
 
-    const taskKey = `${task.project.key}-${task.number}`
     const who = agent ? `@${agent.handle}` : 'An agent'
     const detail = summary ? ` ${clip(summary, SUMMARY_MAX_LENGTH)}` : ''
     await prisma.notification.create({

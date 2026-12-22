@@ -17,6 +17,8 @@ import {
 import { deletePackage } from '../packages/packageStore'
 import { Logger } from '../server/utils/logger'
 import { applyDefaultPictures, redrawIfFollowsName } from '../pictures/service'
+import { syncAdminNotices } from '../notifications/adminNotices'
+import { settleTaskNotices } from '../notifications/taskNotices'
 
 const logger = new Logger('Agents')
 
@@ -95,6 +97,7 @@ export async function createAgent(params: CreateAgentParams) {
   // Every new agent starts with a random robot (Thumbs without the robots) and a random cover (ADR-0187).
   const pictures = await applyDefaultPictures({ kind: 'agent', id: agent.id })
   triggerSnapshotPush()
+  if (agent.approval === 'bypassed') await syncAdminNotices()
   return { ...agent, ...pictures }
 }
 
@@ -124,6 +127,7 @@ export async function updateAgent(params: UpdateAgentParams) {
   const agent = await prisma.agent.update({ where: { id }, data: data as any })
   const pictures = data.name !== undefined && data.name !== before?.name ? await redrawIfFollowsName({ kind: 'agent', id }) : {}
   triggerSnapshotPush()
+  if (data.name !== undefined) await syncAdminNotices()
   return { ...agent, ...pictures }
 }
 
@@ -169,6 +173,8 @@ export async function deleteAgent(agentId: string) {
     await tx.userSettings.updateMany({ where: { primaryAgentId: agentId }, data: { primaryAgentId: null } })
     await tx.agent.delete({ where: { id: agentId } })
   })
+  await syncAdminNotices()
+  await settleTaskNotices(sessions.flatMap(s => s.taskId ?? []))
 
   // Stop any of the agent's live containers — site-side now (plan 5d-2 task
   // 10), same `agent.stop` call actions.ts's own stopAgent action uses. A

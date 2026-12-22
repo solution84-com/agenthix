@@ -9,8 +9,9 @@ import { HttpError, prisma } from 'wasp/server'
 import { entitledProjectsFilter } from '../projects/membership'
 import type { HomeSignals } from '../shared/homeTypes'
 import type { HomeSignalsArgs } from '@agenthix/core'
-import { NEEDS_ACTION_TYPES, OPEN_STATUSES, latestPerTask } from '../notifications/notificationKinds'
+import { NEEDS_ACTION_TYPES, OPEN_STATUSES } from '../notifications/notificationKinds'
 import { readableNotifications, READABLE_SELECT } from '../notifications/readable'
+import { stillWaiting } from '../notifications/staleRequests'
 import { countMyRunsGoing } from '../runs/myRuns'
 
 /** "Today" never reaches further than this, whatever the browser says its day's end is. */
@@ -43,12 +44,12 @@ export const getHomeSignals: GetHomeSignals<Args, HomeSignals> = async (args, co
   return { notificationsNeedingYou, agentsAtWork, comingUpToday: routineFirings + scheduledTasks }
 }
 
-/** The total under Needs you: one per task, as the panel lists them. */
+/** The total under Needs you: one per task and none answered since, as the panel lists them. */
 async function countNeedingYou(me: string): Promise<number> {
   const open = await prisma.notification.findMany({
     where: { userId: me, type: { in: [...NEEDS_ACTION_TYPES] }, status: { in: [...OPEN_STATUSES] } },
     orderBy: { createdAt: 'desc' },
-    select: READABLE_SELECT,
+    select: { ...READABLE_SELECT, id: true, operationId: true },
   })
-  return latestPerTask(await readableNotifications(open, me)).kept.length
+  return (await stillWaiting(await readableNotifications(open, me))).length
 }

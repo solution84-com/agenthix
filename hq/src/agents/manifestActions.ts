@@ -196,9 +196,6 @@ export async function approveRequest(args: ApproveManifestArgs, userId: string):
   await assertCanMutateManifest(session, userId, 'approve')
   await requireCurrentRequest(siteId, run)
 
-  // Answered, by whoever: the request no longer waits in anyone's notifications.
-  const answeredTaskId = run.taskId ?? session.taskId
-
   if (run.taskId) {
     const taskId = run.taskId
     const task = await prisma.task.findUnique({ where: { id: taskId }, select: { runState: true, runStartedBy: true, runOnBehalfOfUserId: true } })
@@ -210,6 +207,8 @@ export async function approveRequest(args: ApproveManifestArgs, userId: string):
     const { approved } = await siteRuntimeStore.approveRun(siteId, args.runId, userId)
     // Missing, answered or overtaken on the site since it was read here.
     if (!approved) throw new HttpError(409, REPLACED_REQUEST_REFUSAL)
+    // Answered now, whatever becomes of the run it starts: the request no longer waits in anyone's notifications.
+    await markTaskNotificationsHandled(taskId)
     // A person approving a tool does not make the run theirs: a run a start
     // time or an agent started is re-run as one. Every claimed task records its
     // starter, and one it cannot read is re-run as an agent's, never a person's.
@@ -236,6 +235,7 @@ export async function approveRequest(args: ApproveManifestArgs, userId: string):
     const runPersonId = session.taskId ? await requireRunPersonOnTask(session.taskId, run) : null
     const { approved } = await siteRuntimeStore.approveRun(siteId, args.runId, userId)
     if (!approved) throw new HttpError(409, REPLACED_REQUEST_REFUSAL)
+    if (session.taskId) await markTaskNotificationsHandled(session.taskId)
     try {
       await dispatchService.dispatchChatRun(session.id, CONTINUE_AFTER_APPROVAL, agent, session.model, {
         hideUserMessage: true,
@@ -245,7 +245,6 @@ export async function approveRequest(args: ApproveManifestArgs, userId: string):
       rethrowDispatchErrorAsHttp(err)
     }
   }
-  if (answeredTaskId) await markTaskNotificationsHandled(answeredTaskId)
 
   return { ok: true }
 }

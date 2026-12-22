@@ -6,6 +6,7 @@ import { triggerSnapshotPush } from '../server/dashboard/debouncedPush'
 import { rethrowSiteUnreachableAsHttp } from '../storage/httpErrors'
 import { requireTaskAccess } from '../projects/resourceEntitlement'
 import { personalSessionOwner, requireOrphanedSessionAdmin, tasklessSessionPerson } from './sessionEntitlement'
+import { settleTaskNotices } from '../notifications/taskNotices'
 
 type UpdateSessionArgs = {
   id: string
@@ -146,6 +147,7 @@ export const deleteTaskSession = async (args: { sessionId: string }, context: an
     rethrowSiteUnreachableAsHttp(err)
   }
   await context.entities.AgentSession.delete({ where: { id: args.sessionId } })
+  if (session.taskId) await settleTaskNotices([session.taskId])
 }
 
 export { triggerAgentRun, cancelAgentRun, stopTaskSession, stopAllSessions } from './runActions'

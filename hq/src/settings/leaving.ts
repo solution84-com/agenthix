@@ -35,6 +35,7 @@ import { appTickets } from '../relays'
 import { onlyTheirs } from '../conversations/members/ownConversations'
 import { removePersonEverywhereIn } from '../conversations/members/membership'
 import { afterDepartures } from '../conversations/members/departure'
+import { syncAdminNotices } from '../notifications/adminNotices'
 
 /** Leaving every conversation takes each one's row lock in turn, inside the removal's one transaction. */
 const LEAVING_TIMEOUT_MS = 60_000
@@ -150,6 +151,7 @@ export const removePerson = async (args: RemovePersonArgs, context: Ctx): Promis
   }, { timeout: LEAVING_TIMEOUT_MS })
   void deliverHeldInstructionsTo(instructSites)
   if (handedOn.told.length > 0) notificationsChanged(handedOn.told)
+  await syncAdminNotices()
   // The org admin may now read more of their conversations' parts.
   if (handedOn.projectIds.length > 0) partsMayHaveChanged([context.user!.id])
   // Their sign-ins are gone; so are the screens they still have open, and every room those were in.
@@ -175,5 +177,6 @@ export const reactivatePerson = async ({ userId }: { userId: string }, context: 
   if (person.erasedAt) throw new HttpError(400, 'An erased person cannot be reactivated')
   if (!person.deactivatedAt) throw new HttpError(400, 'This person has not left')
   await prisma.user.update({ where: { id: userId }, data: { deactivatedAt: null, deactivatedById: null } })
+  await syncAdminNotices()
   return { ok: true }
 }

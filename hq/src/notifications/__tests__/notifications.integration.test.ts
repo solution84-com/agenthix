@@ -88,7 +88,7 @@ describe('getNotifications @SC-109 @SC-525', () => {
     expect(n).toMatchObject({ command: 'real-command' })
   })
 
-  it("lists a task once, by its latest request, and handles the older ones", async () => {
+  it("lists a task once, by its latest request, and changes none of them", async () => {
     const me = await createUser()
     const url = '/tasks/WEB-17'
     // The task exists and still waits on its newest request, which the site still holds pending.
@@ -106,7 +106,7 @@ describe('getNotifications @SC-109 @SC-525', () => {
     expect(result.map((n) => n.id)).toEqual([latest.id])
     const rows = await prisma.notification.findMany({ where: { id: { in: [oldest.id, old.id, latest.id] } } })
     expect(Object.fromEntries(rows.map((r) => [r.id, r.status]))).toEqual({
-      [oldest.id]: 'handled', [old.id]: 'handled', [latest.id]: 'unread',
+      [oldest.id]: 'unread', [old.id]: 'unread', [latest.id]: 'unread',
     })
   })
 

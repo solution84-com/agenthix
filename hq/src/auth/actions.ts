@@ -3,6 +3,7 @@ import type { CreateInvite, RevokeInvite } from 'wasp/server/operations'
 import { generateInviteToken, hashInviteToken } from './inviteToken'
 import { addressWorksOnlyHere, invitationLink } from './hqLinks'
 import { openToFilter } from '../projects/openTo'
+import { syncAdminNotices } from '../notifications/adminNotices'
 
 /**
  * `note` is who the invitation is for, shown in the list of invitations;
@@ -95,4 +96,5 @@ export const revokeInvite: RevokeInvite<RevokeInviteArgs, void> = async (args, c
     where: { id: invite.id },
     data: { revokedAt: new Date() },
   })
+  await syncAdminNotices()
 }

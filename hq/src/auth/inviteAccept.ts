@@ -16,6 +16,7 @@ import { normaliseDisplayName } from '../server/identity/personSummary'
 import { lockFirstAdmin } from './firstAdmin'
 import { ensureGeneralSpace, ensurePersonSpace, joinGeneral } from '../spaces/defaultSpaces'
 import { UNKNOWN_CODE, findInvite, inviteRefusal, type InviteRefusal, type Role } from './inviteService'
+import { syncAdminNotices } from '../notifications/adminNotices'
 
 /** Where the first admin goes once their account exists: setup's next step. */
 export const SETUP_PATH = '/setup'
@@ -89,6 +90,7 @@ async function acceptFirstAdmin(invite: Invite, account: { username: string; has
   if (outcome === 'taken') return takenError(account.username)
   await ensurePersonalProjectAfterSignup(outcome.id)
   await applyDefaultPictures({ kind: 'person', id: outcome.id })
+  await syncAdminNotices()
   return { success: true, landAt: SETUP_PATH }
 }
 
@@ -135,6 +137,8 @@ async function acceptInvitation(invite: Invite, account: { username: string; has
   if (outcome === 'taken') return takenError(account.username)
   await ensurePersonalProjectAfterSignup(outcome.user.id)
   await applyDefaultPictures({ kind: 'person', id: outcome.user.id })
+  // One invitation fewer unanswered, and perhaps one more admin to tell.
+  await syncAdminNotices()
   return { success: true, landAt: outcome.firstKey ? `/projects/${outcome.firstKey}` : '/' }
 }
 

@@ -28,6 +28,7 @@ import { ensureBuiltInSkills } from '../assets/builtins/boot'
 import { ensureOrgPackage } from '../packages/orgPackageService'
 import { startPackageContentSweep } from '../packages/packageContentSweep'
 import { startMemoryMaintenance } from '../memory/maintenance'
+import { startNoticeSweep } from '../notifications/noticeSweep'
 // Statically, not `await import(...)` like its neighbours below. Nothing else
 // in the server graph imports this module, so a dynamic-only import makes it a
 // second Rollup chunk, and the generated server bundles to `output.file` — which
@@ -324,6 +325,9 @@ export const setupServer: ServerSetupFn = async ({ app }) => {
   // Inworld's list of models, read with its key and kept in memory (routing/inworldModelsRefresh.ts). Not in demo mode,
   // where the key is the fake one and the read would reach Inworld every minute.
   if (shouldStartInworldModelsRefresh(process.env)) startInworldModelsRefresh()
+
+  // The task and admin notices no change announces: one a stop of hq left open, an invitation turning a week old.
+  startNoticeSweep()
 
   // Secrets due for rotation: a notice to the place's administrators a week before, overdue after (secrets/).
   startRotationNotices()
