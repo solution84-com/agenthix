@@ -48,6 +48,7 @@ Agenthix, not for its developers. The rule for when an entry is written is in
 - **“Not up to date” no longer pushes the page down** on Boards, Routines, Workrooms and the conversation list.
 - **The live demo's links can be told apart**, and each says it opens a new tab.
 - **With dark chosen, HQ is dark from the start**, without a light flash while it loads.
+- **The workflow reviewer no longer warns about a token set for one command**, as HQ's own starters do.
 
 ## [0.2.1] - 2026-12-20
 
