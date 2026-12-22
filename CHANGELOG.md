@@ -10,6 +10,7 @@ Agenthix, not for its developers. The rule for when an entry is written is in
 ### Changed
 
 - **The Roadmap's timeline opens sooner under No milestone** in projects with thousands of tasks.
+- **Pictures and covers no longer load again on every page.** Your browser keeps each for a few minutes.
 
 ### Fixed
 

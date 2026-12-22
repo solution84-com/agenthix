@@ -2,12 +2,13 @@
  * Pictures signed once per ticket life. An avatar or an organisation's picture shows many times on a busy screen, and
  * each link asked for would otherwise sign a ticket and write a `FileOpened` row. So the ticket hq last signed for a
  * picture is given again, for the same person, file version, purpose and relay, until it is within a minute of
- * expiring; only a new ticket is signed, and so recorded (T11 holds: every ticket signed is recorded).
+ * expiring; the browser keeps what that address showed (the relay's `keepUntilTicketExpires`), so it is not fetched
+ * again either. Only a new ticket is signed, and so recorded (T11 holds: every ticket signed is recorded).
  *
  * Access is still checked on every ask, before this. Task attachments, and every space but `upload`, sign per request.
  * The tickets are kept in memory, at most `max` of them, dropping the one used longest ago.
  */
-import type { FileTicketInput } from '@agenthix/core'
+import { isPictureUploadPath, type FileTicketInput } from '@agenthix/core'
 
 type Issued = { token: string; expiresAt: number }
 type Issue = (input: FileTicketInput) => Promise<Issued>
@@ -16,7 +17,7 @@ export const PICTURE_TICKET_REUSE_MARGIN_MS = 60_000
 const DEFAULT_MAX = 2_000
 
 const isPicture = (input: FileTicketInput): input is Extract<FileTicketInput, { space: 'upload' }> =>
-  input.space === 'upload' && !input.path.startsWith('/files/')
+  input.space === 'upload' && isPictureUploadPath(input.path)
 
 export function reusePictureTickets(issue: Issue, opts: { now?: () => number; max?: number } = {}): Issue {
   const now = opts.now ?? Date.now

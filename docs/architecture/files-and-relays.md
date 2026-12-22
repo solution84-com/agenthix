@@ -183,7 +183,10 @@ A plain Node server (`relay/`, [`relay/AGENTS.md`](../../relay/AGENTS.md)) that 
   A download is always an attachment and an octet stream.
 - **Every answer**, refusals included, carries `Content-Security-Policy: sandbox`, `X-Content-Type-Options: nosniff`,
   `Referrer-Policy: no-referrer`, `Cache-Control: private, no-store`, and CORS for hq's origin only, never with
-  credentials. Cookies and authorisation headers are dropped. Ranges are passed to the site as the browser sent them.
+  credentials. One answer may be kept: a picture of hq's own (the organisation's, a person's, an agent's or a team's),
+  known by the path in its verified ticket, carries `Cache-Control: private, max-age=<seconds left on the ticket, a day
+  at most>, immutable` instead. hq and its pages give one picture one address while its ticket lives, so the browser
+  shows it again without asking. A refusal, a task attachment and every other file stay `no-store`. Cookies and authorisation headers are dropped. Ranges are passed to the site as the browser sent them.
 - **hq's uploads.** An `upload` ticket names the relay as its audience, so the relay verifies it itself, as a site
   would, and opens the file from `HQ_UPLOADS_ROOT` with no link anywhere on the way and no second hard link.
 - **Conversations' files.** A `conversation` ticket also names the relay as its audience, and the relay verifies it

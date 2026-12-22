@@ -1,7 +1,8 @@
 /**
  * The headers every answer to a browser carries, refusals included (spec part 1 step 8, part 6 T2, T7, T8): whatever
  * the file turns out to be, it gets no origin and no script, no type but the one sent, and no referrer; and only the
- * app's origin may read it, never with credentials — the ticket is the only authority.
+ * app's origin may read it, never with credentials — the ticket is the only authority. The browser stores none of it,
+ * except hq's own pictures (`keepUntilTicketExpires`).
  */
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { isDemoMode, relayAnswerForm, type FileServeHead, type RelayDoor } from '@agenthix/core'
@@ -41,6 +42,18 @@ export function dispositionFor(kind: 'inline' | 'attachment', fileName: string):
     return `${kind}; filename="${plain}"`
   }
   return `${kind}; filename="${plain}"; filename*=UTF-8''${encoded}`
+}
+
+const LONGEST_KEPT_SECONDS = 24 * 60 * 60
+
+/**
+ * For one of hq's pictures alone, in place of `no-store`: the browser keeps it until the ticket in its address expires,
+ * a day at most. The ticket names the file's version, so what that address answers never changes. No shared cache may
+ * keep it: the ticket is one person's.
+ */
+export function keepUntilTicketExpires(res: ServerResponse, expSeconds: number, nowMs: number): void {
+  const left = Math.min(Math.floor(expSeconds - nowMs / 1000), LONGEST_KEPT_SECONDS)
+  if (left > 0) res.setHeader('Cache-Control', `private, max-age=${left}, immutable`)
 }
 
 export type ServedHead = Extract<FileServeHead, { status: 200 | 206 }>

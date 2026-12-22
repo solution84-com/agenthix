@@ -3157,6 +3157,7 @@
     ".: isOverdue",
     ".: isPackageRef",
     ".: isPackageScope",
+    ".: isPictureUploadPath",
     ".: isPlaceTarget",
     ".: isPublishedVersion",
     ".: isRank",

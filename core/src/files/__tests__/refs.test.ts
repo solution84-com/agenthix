@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { fileRefName, readFileRef, SITE_FILE_SPACES } from '../refs.js'
-import { isUploadPath, mayBeShownBeforeSignIn, UPLOAD_PATH_PATTERNS } from '../uploadPaths.js'
+import { isPictureUploadPath, isUploadPath, mayBeShownBeforeSignIn, UPLOAD_PATH_PATTERNS } from '../uploadPaths.js'
 
 const place = { space: 'place', loc: { ownerType: 'project', ownerId: 'p1', workspaceId: 'w1' }, path: 'reports/q3.pdf' }
 const artefact = { space: 'artefact', owner: { ownerType: 'user', ownerId: 'u1' }, name: 'summary.md' }
@@ -92,6 +92,15 @@ describe('the uploads hq keeps, named by path @SC-1453', () => {
       '/files/task/t1/a1//x', '/org/images/..', '/org/images/.', '/org/images/a\0b', '/org/images/a\\..\\b',
       '/org/images/logo.svg?x=1#y'.replace('?x=1#y', '\n'), '/data/files/task/t1/a1/x', '/teams/t1/images/',
     ]) expect(isUploadPath(path), JSON.stringify(path)).toBe(false)
+  })
+
+  it('tells a picture from a task attachment by where it is kept, never by its type', () => {
+    for (const path of ['/agents/a1/images/face.webp', '/people/u1/images/me.webp', '/org/images/logo.svg', '/teams/t1/images/crest.png']) {
+      expect(isPictureUploadPath(path), path).toBe(true)
+    }
+    for (const path of [
+      '/files/task/t1/a1/photo.png', '/files/task/agents/a1/images/face.png', '/org/images/..', '/agents/a1/images/sub/face.png',
+    ]) expect(isPictureUploadPath(path), path).toBe(false)
   })
 
   it('names the pictures the sign-in page may show', () => {
