@@ -34,7 +34,7 @@ async function setUp() {
   return { person, project: p, builtIn, make }
 }
 
-describe('what can be planned', () => {
+describe('what can be planned @SC-1796', () => {
   it('lists Backlog and To do in no sprint, in rank order, leaving out done work, other sprints and archived tasks', async () => {
     const { project: p, builtIn, make } = await setUp()
     const sprint = await startSprints(p.id, { startDate: day('2026-11-02'), days: 14 })

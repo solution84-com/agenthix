@@ -45,7 +45,7 @@ async function world() {
 
 const routineOf = (id: string) => prisma.routine.findUniqueOrThrow({ where: { id } })
 
-describe('who may make and change a routine (N6)', () => {
+describe('who may make and change a routine (N6) @SC-1819', () => {
   it('a member changes another member\'s routine, and it then runs on their behalf', async () => {
     const { routineId, member } = await world()
     await updateRoutine({ routineId, instructions: 'Check every link' }, ctx(member))
@@ -81,7 +81,7 @@ describe('who may make and change a routine (N6)', () => {
   })
 })
 
-describe('Run now (N6)', () => {
+describe('Run now (N6) @SC-1820', () => {
   it('is one run on behalf of whoever pressed it, and the routine stays whose it was', async () => {
     const { routineId, member, person } = await world()
     const res = await runRoutineNow({ routineId }, ctx(member))
@@ -93,7 +93,7 @@ describe('Run now (N6)', () => {
   })
 })
 
-describe('reading routines', () => {
+describe('reading routines @SC-1825', () => {
   it('a member reads them, told they may not change them once the project is closed; its runs come newest first with who started each', async () => {
     const { project, routineId, member } = await world()
     await runRoutineNow({ routineId }, ctx(member))
@@ -118,7 +118,7 @@ describe('reading routines', () => {
   })
 })
 
-describe('deleting a routine', () => {
+describe('deleting a routine @SC-1825', () => {
   it('takes its record of runs with it', async () => {
     const { routineId, member } = await world()
     await runRoutineNow({ routineId }, ctx(member))

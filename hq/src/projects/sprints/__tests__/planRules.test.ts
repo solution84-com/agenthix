@@ -27,7 +27,7 @@ describe('the left list', () => {
   })
 })
 
-describe('where a row lands', () => {
+describe('where a row lands @SC-1796', () => {
   const sprint = [row('a'), row('b'), row('c')]
 
   it('goes after the row above, or before the first at the top', () => {

@@ -24,7 +24,7 @@ afterEach(() => { cleanup(); vi.clearAllMocks() })
 
 const change = (_what: string, work: () => Promise<unknown>) => { void work() }
 
-describe("a task's Sprint", () => {
+describe("a task's Sprint @SC-1796", () => {
   it('with none in progress, can still be planned into the next sprint; with nothing planned or no sprints, says why', () => {
     const task = { id: 't1', projectId: 'p1', sprintId: null }
     const between = { ...SERIES, current: null }
@@ -69,7 +69,7 @@ describe("a task's Sprint", () => {
   })
 })
 
-describe("a task's custom fields", () => {
+describe("a task's custom fields @SC-1790", () => {
   it('shows one row per field with its value, — for none, and sets a value only in that field', () => {
     render(<TaskFieldFacts task={{ id: 't1' }} fields={FIELDS as never} values={[{ fieldId: 'f1', optionId: 'o2' }]} change={change} onChanged={vi.fn()} />)
     const select = screen.getByRole('combobox', { name: 'Launch stage' }) as HTMLSelectElement

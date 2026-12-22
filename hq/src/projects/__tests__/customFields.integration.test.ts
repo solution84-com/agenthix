@@ -32,7 +32,7 @@ async function project() {
   return { person, project: p, make }
 }
 
-describe('fields', () => {
+describe('fields @SC-1789', () => {
   it('makes a single-select field with its options in order, last in the list, its name unique in any case', async () => {
     const { project: p } = await project()
     await createCustomField({ projectId: p.id, name: 'Audience' })
@@ -79,7 +79,7 @@ describe('fields', () => {
   })
 })
 
-describe('options', () => {
+describe('options @SC-1789', () => {
   it('adds, renames, recolours, reorders and removes; a task with a removed option has no value', async () => {
     const { project: p, make } = await project()
     const f = await createCustomField({ projectId: p.id, name: 'Stage', options: [{ name: 'Copy' }] })
@@ -95,7 +95,7 @@ describe('options', () => {
   })
 })
 
-describe('a task\'s values', () => {
+describe('a task\'s values @SC-1790', () => {
   it('one option per field, changed or cleared, never touching the state, recorded in its activity', async () => {
     const { person, project: p, make } = await project()
     const f = await createCustomField({ projectId: p.id, name: 'Stage', options: [{ name: 'Copy' }, { name: 'Live' }] })

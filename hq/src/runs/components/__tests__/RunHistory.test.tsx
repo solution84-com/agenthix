@@ -62,7 +62,7 @@ const show = (r: RunHistoryResult | undefined, at = '/projects/WEB?tool=runs', o
 
 beforeEach(() => vi.clearAllMocks())
 
-describe('the Runs history @RU5 @D19', () => {
+describe('the Runs history @RU5 @D19 @SC-1814', () => {
   it('shows the tabs with their counts, what Needs you holds, and twenty of the total', () => {
     show(result())
     const tabs = within(screen.getByRole('group', { name: 'Show runs' }))

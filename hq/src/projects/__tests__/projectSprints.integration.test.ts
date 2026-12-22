@@ -41,7 +41,7 @@ async function project() {
 
 const row = (id: string) => prisma.task.findUniqueOrThrow({ where: { id } })
 
-describe('the series', () => {
+describe('the series @SC-1795', () => {
   it('starts once, plans up to two ahead, each the day after the last', async () => {
     const { project: p } = await project()
     const s1 = await startSprints(p.id, { startDate: day('2026-11-03'), days: 14 })
@@ -75,7 +75,7 @@ describe('the series', () => {
   })
 })
 
-describe('planning', () => {
+describe('planning @SC-1796', () => {
   it('a Backlog task planned into a sprint moves to To do, on its type\'s default To do column (N1)', async () => {
     const { project: p, make } = await project()
     const bug = await createTaskType({ projectId: p.id, name: 'Bug' })
@@ -126,7 +126,7 @@ describe('planning', () => {
   })
 })
 
-describe('finishing', () => {
+describe('finishing @SC-1797', () => {
   it('asks where the unfinished go; done tasks stay recorded; the rest move on to the next, which is planned, not started', async () => {
     const { project: p, make } = await project()
     const done = await make('Done one', { state: 'TODO' })

@@ -4,7 +4,7 @@ import {
   ORG_AUTOMATION_DEFAULTS, agentsMaySchedule, orgAutomationFromRow, orgAutomationProblem,
 } from '../automationSettings'
 
-describe("the organisation's values", () => {
+describe("the organisation's values @SC-1811", () => {
   it('start with agents unable to set start times and a maximum depth of 3', () => {
     expect(ORG_AUTOMATION_DEFAULTS).toEqual({ agentSchedules: false, maxDepth: 3 })
   })
@@ -22,7 +22,7 @@ describe("the organisation's values", () => {
   })
 })
 
-describe('whether agents may set start times', () => {
+describe('whether agents may set start times @SC-1803 @SC-1829', () => {
   it('only where the organisation and the project both allow it', () => {
     expect(agentsMaySchedule({ agentSchedules: true, maxDepth: 3 }, { agentSchedules: true })).toBe(true)
     expect(agentsMaySchedule({ agentSchedules: false, maxDepth: 3 }, { agentSchedules: true })).toBe(false)

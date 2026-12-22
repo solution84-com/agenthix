@@ -37,7 +37,7 @@ async function scheduled(patch: Record<string, unknown> = {}, withAgent = true) 
 
 const taskRow = (id: string) => prisma.task.findUnique({ where: { id } })
 
-describe('a scheduled task falling due', () => {
+describe('a scheduled task falling due @SC-1803', () => {
   it('is claimed once, and starts at its time through TaskRunner as the schedule, whatever the project', async () => {
     const { task, agent } = await scheduled()
     expect(await startSchedulesDue(NOW)).toBe(1)
@@ -103,7 +103,7 @@ describe('a scheduled task falling due', () => {
   })
 })
 
-describe('a scheduled time reached when the task cannot start', () => {
+describe('a scheduled time reached when the task cannot start @SC-1803', () => {
   it.each([
     ['blocked because its person lost access', { runState: 'RUN_BLOCKED', runStateReason: LOST_ACCESS_REASON }],
     ['failed', { runState: 'RUN_FAILED', runStateReason: 'boom' }],

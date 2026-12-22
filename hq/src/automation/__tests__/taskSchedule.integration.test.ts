@@ -31,7 +31,7 @@ beforeEach(() => {
 
 const taskRow = (id: string) => prisma.task.findUnique({ where: { id } })
 
-describe('setTaskSchedule — a start time to come withdraws a run waiting to start', () => {
+describe('setTaskSchedule — a start time to come withdraws a run waiting to start @SC-1803', () => {
   it.each(['RUN_QUEUED'])('a %s run is withdrawn, so it starts at its time and not early', async state => {
     const project = await createProject()
     const task = await taskIn(project.id, { runState: state, runStartedBy: 'person' })
@@ -47,7 +47,7 @@ describe('setTaskSchedule — a start time to come withdraws a run waiting to st
   })
 })
 
-describe('setTaskSchedule — a start time falls on the minute', () => {
+describe('setTaskSchedule — a start time falls on the minute @SC-1803', () => {
   it('rounds a time with seconds up to its minute', async () => {
     const project = await createProject()
     const task = await taskIn(project.id)
@@ -68,7 +68,7 @@ describe('setTaskSchedule — a start time falls on the minute', () => {
   })
 })
 
-describe('clearTaskSchedule — the column rule applies again', () => {
+describe('clearTaskSchedule — the column rule applies again @SC-1803', () => {
   async function scheduledIn(state: 'BACKLOG' | 'TODO' | 'DONE') {
     const project = await createProject()
     const agent = await createAgent()
@@ -104,7 +104,7 @@ describe('clearTaskSchedule — the column rule applies again', () => {
   })
 })
 
-describe('setTaskSchedule — the person behind a schedule (adr-0089)', () => {
+describe('setTaskSchedule — the person behind a schedule (adr-0089) @SC-1803', () => {
   it('a person setting it makes the task done on their behalf', async () => {
     const project = await createProject()
     const task = await taskIn(project.id)
@@ -131,7 +131,7 @@ describe('setTaskSchedule — the person behind a schedule (adr-0089)', () => {
   })
 })
 
-describe('mayScheduleTask — who answers for a task decides its schedule (adr-0089)', () => {
+describe('mayScheduleTask — who answers for a task decides its schedule (adr-0089) @SC-1803', () => {
   it('the person the task is done on behalf of may', async () => {
     const project = await createProject()
     const task = await taskIn(project.id, { onBehalfOfUserId: 'dana' })

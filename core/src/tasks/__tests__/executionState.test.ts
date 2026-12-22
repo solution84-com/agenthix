@@ -6,7 +6,7 @@ import {
 
 const none: ExecutionFacts = { inLine: false, latestRun: null, ask: null }
 
-describe('the execution state of a task', () => {
+describe('the execution state of a task @SC-1798', () => {
   it('is Not started with no run and nothing pending', () => {
     expect(executionStateOf(none)).toBe('NOT_STARTED')
   })
@@ -53,7 +53,7 @@ describe('the execution state of a task', () => {
   })
 })
 
-describe('what needs the person', () => {
+describe('what needs the person @SC-1799', () => {
   it('a task asking for an okay or an answer', () => {
     expect(needsPersonReason({ kind: 'task', taskState: 'IN_PROGRESS', ...none, ask: 'approval' })).toBe('approval')
     expect(needsPersonReason({ kind: 'task', taskState: 'TODO', ...none, ask: 'answer' })).toBe('answer')

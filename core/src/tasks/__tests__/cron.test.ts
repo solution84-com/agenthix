@@ -9,7 +9,7 @@ function rule(cron: string): CronRule {
 
 const iso = (ds: Date[]) => ds.map(d => d.toISOString())
 
-describe('reading a cron rule', () => {
+describe('reading a cron rule @SC-1816', () => {
   it('reads lists, ranges, steps and names', () => {
     expect(rule('0,30 9-17/4 * JAN-MAR mon-fri')).toMatchObject({
       minutes: [0, 30], hours: [9, 13, 17], daysOfMonth: null, months: [1, 2, 3],
@@ -39,7 +39,7 @@ describe('reading a cron rule', () => {
   })
 })
 
-describe('the 5-minute floor', () => {
+describe('the 5-minute floor @SC-1816 @SC-1817', () => {
   it('refuses a step under 5 minutes, in the words the control shows', () => {
     expect(routineScheduleProblem('*/2 * * * *', 'UTC')).toBe('Every 2 minutes is too often: a routine runs at most every 5 minutes')
     expect(routineScheduleProblem('* * * * *', 'UTC')).toMatch(/Every 1 minute is too often/)
@@ -64,7 +64,7 @@ describe('the 5-minute floor', () => {
   })
 })
 
-describe('the next times', () => {
+describe('the next times @SC-1816 @SC-1817', () => {
   it('gives the next three in the rule\'s timezone, strictly after now', () => {
     const now = new Date('2026-11-07T00:46:00Z') // Friday 11:46 in Sydney
     expect(iso(nextCronTimes(rule('0 9 * * 1-5'), 'Australia/Sydney', now, 3))).toEqual([
@@ -97,7 +97,7 @@ describe('the next times', () => {
   })
 })
 
-describe('clock changes', () => {
+describe('clock changes @SC-1818', () => {
   // New York: 8 March 2026 jumps 02:00 → 03:00; 1 November 2026 falls back 02:00 → 01:00.
   const NY = 'America/New_York'
 

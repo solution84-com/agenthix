@@ -21,7 +21,7 @@ import { createTaskType } from '../taskTypeService'
 import { taskTypeUse } from '../taskTypeUse'
 import { originByPerson } from '../taskOnBehalfOf'
 
-describe('task type use', () => {
+describe('task type use @SC-1782', () => {
   it('counts tasks and open tasks per type, and an archived task still counts as use', async () => {
     const person = await createUser()
     const p = await createProject()

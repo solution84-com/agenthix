@@ -33,7 +33,7 @@ beforeEach(async () => { socket.emitTaskUpdated.mockReset(); await ensureExecuti
 const later = () => new Date(Date.now() + 6 * 3_600_000)
 const row = (id: string) => prisma.task.findUniqueOrThrow({ where: { id } })
 
-describe("an agent's Stop", () => {
+describe("an agent's Stop @SC-1807", () => {
   it('takes every waiting task of the agent out of line, back to Not started, its Run at… times included', async () => {
     const w = await agentInProject()
     const queued = await addTask(w, { runStartedBy: 'person', executionState: 'WAITING' })
@@ -89,7 +89,7 @@ describe("an agent's Stop", () => {
   })
 })
 
-describe('Stop every run takes waiting tasks out of line (N4)', () => {
+describe('Stop every run takes waiting tasks out of line (N4) @SC-1808', () => {
   it('across the project, every agent, and clears every Run at… still to come', async () => {
     const w = await agentInProject()
     const a = await addTask(w, { runStartedBy: 'person' })

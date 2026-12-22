@@ -88,7 +88,7 @@ describe('blockTasksForLostAccess (adr-0089)', () => {
     expect((await task(running.id)).runState).toBe('RUN_BLOCKED')
   })
 
-  it("switches the person's routines there off too, saying why, until someone who works there switches one back on (N6)", async () => {
+  it("switches the person's routines there off too, saying why, until someone who works there switches one back on (N6) @SC-1823", async () => {
     const { dana, other, project } = await cast()
     const routine = (onBehalfOfUserId: string) => prisma.routine.create({
       data: { projectId: project.id, title: 'R', cron: '0 9 * * *', timezone: 'UTC', nextDueAt: new Date(), onBehalfOfUserId },

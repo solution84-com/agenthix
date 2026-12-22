@@ -59,7 +59,7 @@ describe('Task types @SC-2461', () => {
     expect(archive.title).toBe('Open tasks still use it: change their type first')
   })
 
-  it('offers who may not change them no New task type and no ⋯ @T5b @SC-2492', () => {
+  it('offers who may not change them no New task type and no ⋯ @T5b @SC-2492 @SC-1782', () => {
     ops.mayWork = false
     wrap(<TaskTypesActions project={project} />)
     expect(screen.queryByRole('button', { name: 'New task type' })).toBeNull()

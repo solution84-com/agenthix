@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { dueBy } from '../dueTime'
 
-describe('a tick counts what falls due within its own minute', () => {
+describe('a tick counts what falls due within its own minute @SC-1803 @SC-1821', () => {
   const due = (iso: string, tick: string) => new Date(iso) <= dueBy(new Date(tick))
 
   it('a start time due at 2:40:00.001 fires on the 2:40:00.000 tick, not the 2:41 one', () => {

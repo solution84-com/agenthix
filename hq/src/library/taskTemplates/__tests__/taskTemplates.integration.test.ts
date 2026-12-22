@@ -52,7 +52,7 @@ beforeEach(async () => {
   await ensureBuiltInTaskTypes(projectId)
 })
 
-describe('adding a task template to a project', () => {
+describe('adding a task template to a project @SC-1826', () => {
   it('adds its types with their columns and its fields, noting the version, and leaves alone a field of the same name', async () => {
     const t = await libraryTemplate()
     await prisma.customField.create({ data: { projectId, name: 'channel', options: { create: [{ name: 'Website', order: 0 }] } } })
@@ -101,7 +101,7 @@ describe('adding a task template to a project', () => {
   })
 })
 
-describe("sharing a project's types and fields", () => {
+describe("sharing a project's types and fields @SC-1827", () => {
   async function bugType() {
     return createTaskType({ projectId, name: 'Bug', icon: 'bug' })
   }
@@ -170,7 +170,7 @@ describe("sharing a project's types and fields", () => {
   })
 })
 
-describe("the Library's list", () => {
+describe("the Library's list @SC-1827", () => {
   it('lists a task template with the projects made from it, and a proposed one waiting for review', async () => {
     const t = await libraryTemplate()
     await installTaskTemplate({ assetId: t.assetId, projectId, versionId: t.versionId, types: ['Content piece'], fields: ['Channel'] })

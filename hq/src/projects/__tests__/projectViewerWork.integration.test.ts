@@ -86,7 +86,7 @@ const PLAN: ReadonlySet<string> = new Set([
 /** Asked first whether they plan, then whether the field is the plan's. */
 const CHOOSES_AN_AGENT: ReadonlySet<string> = new Set(['createTask with an assigned agent', 'updateTask assigning an agent'])
 
-describe.each(writes)('%s changes the project @SC-625', (name, call, taskData) => {
+describe.each(writes)('%s changes the project @SC-625 @SC-1809', (name, call, taskData) => {
   it('refuses its Viewer with 403 saying so, and changes and starts nothing', async () => {
     const cast = await castFor('VIEWER', taskData)
     const before = await projectState()

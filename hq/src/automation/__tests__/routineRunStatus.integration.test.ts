@@ -39,7 +39,7 @@ async function world(run: Record<string, unknown> = {}) {
 }
 const reread = (id: string) => prisma.routineRun.findUniqueOrThrow({ where: { id } })
 
-describe("a routine run's frames", () => {
+describe("a routine run's frames @SC-1824", () => {
   it('a frame that beats the dispatch answer still lands, recording the run', async () => {
     const { run } = await world()
     await processRoutineRunStatus(frame({ status: 'RUNNING' }), 'site-1')

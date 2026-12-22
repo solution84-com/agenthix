@@ -9,7 +9,7 @@ const line = (over: Partial<LineTask>): LineTask => ({
   id: 'x', title: 'A task', runState: 'RUN_QUEUED', runStateReason: null, scheduleNextDueAt: null, ...over,
 })
 
-describe('todayWindow', () => {
+describe('todayWindow @SC-1812', () => {
   it("takes the viewer's own start of today", () => {
     expect(todayWindow('2026-11-07T00:00:00.000Z', NOW).toISOString()).toBe('2026-11-07T00:00:00.000Z')
   })
@@ -22,7 +22,7 @@ describe('todayWindow', () => {
   })
 })
 
-describe('ringOf', () => {
+describe('ringOf @SC-1800', () => {
   it('turns while at work, before what needs a person, before a failure, before waiting', () => {
     expect(ringOf({ running: 2, asking: 1, failed: 1, waiting: 2 })).toBe('RUNNING')
     expect(ringOf({ running: 0, asking: 1, failed: 1, waiting: 1 })).toBe('NEEDS_YOU')
@@ -32,7 +32,7 @@ describe('ringOf', () => {
   })
 })
 
-describe('lineWhy', () => {
+describe('lineWhy @SC-1812', () => {
   it('says the first is next after the run at work, and each after it waits for the one before', () => {
     const tasks = [line({ id: 'a', title: 'Draft the case-study page' }), line({ id: 'b', title: 'Second' })]
     expect(lineWhy(tasks, 0, 'Fix the contact form', null, NOW)).toEqual({ kind: 'next', after: 'Fix the contact form' })
@@ -53,14 +53,14 @@ describe('lineWhy', () => {
   })
 })
 
-describe('waitsOnItsSite', () => {
+describe('waitsOnItsSite @SC-1812', () => {
   it('holds a running task its site keeps waiting for a slot as in line, not at work', () => {
     expect(waitsOnItsSite({ runState: 'RUN_ACTIVE', runStateReason: WAITING_FOR_SLOT_REASON })).toBe(true)
     expect(waitsOnItsSite({ runState: 'RUN_ACTIVE', runStateReason: null })).toBe(false)
   })
 })
 
-describe('needOf', () => {
+describe('needOf @SC-1799', () => {
   const task = { state: 'IN_PROGRESS' as const }
   it('names an okay, an answer and a failure, by the one rule', () => {
     expect(needOf({ ...task, runState: 'RUN_BLOCKED', runStateReason: `${MANIFEST_BLOCKED_REASON}: npm run build` })).toBe('approval')
@@ -85,7 +85,7 @@ const agent = (over: Partial<WorkroomAgent>): WorkroomAgent => ({
   spentToday: 0, now: [], line: [], needs: [], finishedToday: 0, lastFinished: null, ...over,
 })
 
-describe('countsOf', () => {
+describe('countsOf @SC-1812', () => {
   it('adds up the cards: what needs a person by kind, runs by kind, waiting, finished, spent and ready', () => {
     const need = { taskId: 't', taskKey: 'WEB-1', title: 'T', href: '/tasks/WEB-1', detail: null, runNumber: 1, since: NOW.toISOString() }
     const run = { key: 'r', title: 'T', taskId: 't', taskKey: 'WEB-1', href: null, sessionId: 's', runNumber: 1, since: null, startedBy: null }

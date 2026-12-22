@@ -35,7 +35,7 @@ const ready = (rank: string, data: Record<string, unknown> = {}) => ({ runState:
 const row = (id: string) => prisma.task.findUniqueOrThrow({ where: { id } })
 const runStates = async (ids: string[]) => Promise.all(ids.map(async id => (await row(id)).runState))
 
-describe('the ready tasks a Start lists', () => {
+describe('the ready tasks a Start lists @SC-1804', () => {
   it("are the agent's To do tasks never run, in rank order, an epic among them; one with a Run at… time cannot run; others are not listed", async () => {
     const w = await agentInProject()
     const second = await addTask(w, ready('m', { title: 'Second' }))
@@ -68,7 +68,7 @@ describe('the ready tasks a Start lists', () => {
   })
 })
 
-describe("an agent's Start", () => {
+describe("an agent's Start @SC-1804", () => {
   it("puts the ticked ready tasks in its line on the person's behalf at depth 0, and starts the first in rank order", async () => {
     const w = await agentInProject()
     const b = await addTask(w, ready('m', { queueDepth: 4 }))
@@ -83,7 +83,7 @@ describe("an agent's Start", () => {
     expect(dispatchFake.dispatchedTaskRuns.map(r => r.taskId)).toEqual([a.id])
   })
 
-  it('takes the next one when the run before it ends — a failure does not hold the line (N3)', async () => {
+  it('takes the next one when the run before it ends — a failure does not hold the line (N3) @SC-1806', async () => {
     const w = await agentInProject()
     const a = await addTask(w, ready('c'))
     const b = await addTask(w, ready('m'))
@@ -158,7 +158,7 @@ describe("an agent's Start", () => {
   })
 })
 
-describe('Start all agents', () => {
+describe('Start all agents @SC-1805', () => {
   it('starts each agent on its own ticked tasks, side by side, one run each', async () => {
     const w = await agentInProject()
     const otherAgent = await createAgent()
@@ -180,7 +180,7 @@ describe('Start all agents', () => {
   })
 })
 
-describe('the ticks', () => {
+describe('the ticks @SC-1804', () => {
   it('are a list of 1 to 500 ids; anything else is refused before anything changes', () => {
     expect(checkedTaskIds(['a', 'a', 'b'])).toEqual(['a', 'b'])
     for (const bad of [[], 'a', [1], [''], null, Array(501).fill('x')]) expect(() => checkedTaskIds(bad)).toThrow(/Nothing was changed/)

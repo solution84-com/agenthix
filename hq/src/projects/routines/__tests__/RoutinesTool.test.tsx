@@ -62,7 +62,7 @@ beforeEach(() => {
 })
 afterEach(cleanup)
 
-describe("a place's Routines @SC-RT1", () => {
+describe("a place's Routines @SC-1825", () => {
   it('shows the counts, Up next and a card per routine, each saying what it does and for whom', () => {
     show()
     expect(screen.getByRole('group', { name: 'Routines at a glance' }).textContent).toContain('Routines on2 of 3')
@@ -95,7 +95,7 @@ describe("a place's Routines @SC-RT1", () => {
   })
 })
 
-describe('saving asks first @SC-RT2', () => {
+describe('saving asks first @SC-1819', () => {
   it("asks before switching off someone else's routine, then saves it as a change (N6)", async () => {
     show()
     const card = within(screen.getByRole('article', { name: 'Weekly link check' }))
@@ -136,7 +136,7 @@ describe('saving asks first @SC-RT2', () => {
   })
 })
 
-describe("a routine's page is its edit screen @SC-RT1", () => {
+describe("a routine's page is its edit screen @SC-1825", () => {
   const detail: RoutineDetail = {
     ...routine('r1', 'Weekly link check'), projectKey: 'WEB', isPersonal: false, instructions: 'Check every link.',
     nextTimes: [], createdBy: 'Kai Mensah', moreRuns: false,

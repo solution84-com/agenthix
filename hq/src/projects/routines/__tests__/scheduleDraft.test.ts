@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { choose, draftOf, draftProblem, oneMoreTime, readBack, withCron, withPreset } from '../scheduleDraft'
 import { nextRunLine } from '../routineWords'
 
-describe('the schedule builder @SC-RT1', () => {
+describe('the schedule builder @SC-1817', () => {
   it('selects the preset a rule says, with its fields filled', () => {
     const d = draftOf('0 9,15 * * 1-5', 'Europe/London')
     expect(d.chosen).toBe('weekdays')

@@ -6,7 +6,7 @@ import {
 
 const run = (over: Record<string, unknown> = {}) => ({ id: 'r1', status: 'COMPLETED', manifestStatus: null, error: null, ...over }) as Parameters<typeof placeRun>[0]
 
-describe('the Runs history: what the browser asked for', () => {
+describe('the Runs history: what the browser asked for @SC-1814', () => {
   it('keeps what is known and drops the rest, never an error', () => {
     const f = parseHistoryArgs({ state: 'needs', kind: 'routine', sort: 'cost', page: 3, search: '  footer  ', agentId: 'a'.repeat(65) } as never)
     expect(f).toMatchObject({ state: 'needs', kind: 'routine', sort: 'cost', page: 3, search: 'footer', agentId: null })
@@ -15,7 +15,7 @@ describe('the Runs history: what the browser asked for', () => {
   })
 })
 
-describe('the Runs history: where a run sits @RU5', () => {
+describe('the Runs history: where a run sits @RU5 @SC-1814', () => {
   it('a run going now, one waiting to start on its site, and one finished', () => {
     expect(placeRun(run({ status: 'RUNNING' }), null)).toMatchObject({ group: 'running', ring: 'RUNNING' })
     expect(placeRun(run({ status: 'PENDING' }), null)).toMatchObject({ group: 'waiting', ring: 'WAITING' })
@@ -42,7 +42,7 @@ describe('the Runs history: where a run sits @RU5', () => {
   })
 })
 
-describe('the Runs history: who started a run, and for whom', () => {
+describe('the Runs history: who started a run, and for whom @SC-1814', () => {
   const me = 'me'
   const names = (id: string) => ({ kai: 'Kai' } as Record<string, string>)[id] ?? null
 
@@ -73,7 +73,7 @@ describe('the Runs history: who started a run, and for whom', () => {
   })
 })
 
-describe('the Runs history: counting, sorting and paging', () => {
+describe('the Runs history: counting, sorting and paging @SC-1814', () => {
   const row = (at: string, cost: number | null, took: number | null, group: 'running' | 'finished' = 'finished') => ({ at, cost, tookMs: took, group })
 
   it('counts each tab', () => {

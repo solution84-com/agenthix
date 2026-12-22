@@ -23,7 +23,7 @@ beforeEach(() => {
 
 const FAR = () => new Date(Date.now() + 48 * 3_600_000)
 
-describe('setTaskSchedule', () => {
+describe('setTaskSchedule @SC-1803', () => {
   async function setUp() {
     const project = await privateProject()
     const person = await createUserWithRole('MEMBER')
@@ -94,7 +94,7 @@ describe('setTaskSchedule', () => {
   })
 })
 
-describe('clearTaskSchedule', () => {
+describe('clearTaskSchedule @SC-1803', () => {
   async function scheduled() {
     const project = await privateProject()
     const person = await createUserWithRole('MEMBER')

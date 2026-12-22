@@ -44,7 +44,7 @@ async function cast(runState = 'RUN_NONE', extra: Record<string, unknown> = {}) 
 }
 const fresh = (id: string) => prisma.task.findUniqueOrThrow({ where: { id } })
 
-describe('Run @SC-034 @SC-2289', () => {
+describe('Run @SC-034 @SC-2289 @SC-1802', () => {
   it.each(['RUN_NONE', 'RUN_FAILED', 'RUN_BLOCKED'])('from %s, queues a run asked for by the person, tells the boards, and starts it', async (runState) => {
     const { operator, agent, project, task } = await cast(runState, { runStateReason: runState === 'RUN_NONE' ? null : 'why' })
 
@@ -144,7 +144,7 @@ describe('Stop @SC-408', () => {
   })
 })
 
-describe('Dismiss', () => {
+describe('Dismiss @SC-1802', () => {
   it.each([['RUN_FAILED', 'it failed'], ['RUN_BLOCKED', 'Awaiting tool approval']])('clears a %s run back to none pending, and tells the boards', async (runState, reason) => {
     const { operator, project, task } = await cast(runState, { runStateReason: reason })
     await dismissTaskRun({ taskId: task.id }, ctx(operator))

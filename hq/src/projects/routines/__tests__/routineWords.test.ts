@@ -17,7 +17,7 @@ const routine = (over: Partial<RoutineSummary> = {}): RoutineSummary => ({
 const sam = { id: 'sam', name: 'Sam Okafor' }
 const VIEWER = 'You are a Viewer here'
 
-describe("a routine's runs as marks and words @SC-RT1", () => {
+describe("a routine's runs as marks and words @SC-1825", () => {
   it('gives each ending its own mark', () => {
     expect(runMark(run())).toBe('finished')
     expect(runMark(run({ state: 'FAILED' }))).toBe('failed')
@@ -53,7 +53,7 @@ describe("a routine's runs as marks and words @SC-RT1", () => {
   })
 })
 
-describe('when it runs next, and Run now @SC-RT1', () => {
+describe('when it runs next, and Run now @SC-1825 @SC-1820', () => {
   const now = new Date('2026-11-07T11:46:00Z')
 
   it('counts down within a day, names the day further off, and says a run is going', () => {
@@ -87,7 +87,7 @@ describe('when it runs next, and Run now @SC-RT1', () => {
   })
 })
 
-describe('on whose behalf, and saving asks first @SC-RT2', () => {
+describe('on whose behalf, and saving asks first @SC-1819 @SC-1825', () => {
   it('names who it runs for, the viewer as "(you)"', () => {
     expect(whoWords(routine(), sam)).toBe('Reviewer · on behalf of Kai Mensah')
     expect(whoWords(routine({ onBehalfOf: { userId: 'sam', username: 'Sam Okafor' } }), sam)).toBe('Reviewer · on behalf of Sam Okafor (you)')

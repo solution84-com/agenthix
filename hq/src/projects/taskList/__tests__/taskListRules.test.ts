@@ -5,7 +5,7 @@ import { compareRows, countRows, hasNoAgent, isLate, matchesSearch, onCard, sear
 const TODAY = '2026-11-07'
 const task = (over: Partial<CardFields> = {}): CardFields => ({ state: 'TODO', due: null, agentId: 'a1', ...over })
 
-describe('where a task is counted', () => {
+describe('where a task is counted @SC-1815', () => {
   it('counts each task under its task state, and also as Late or No agent', () => {
     const rows = [
       task({ state: 'BACKLOG', agentId: null }),
@@ -41,7 +41,7 @@ const row = (over: Partial<SortFields>): SortFields => ({
 })
 const order = (rows: SortFields[], sort: Parameters<typeof compareRows>[0]) => [...rows].sort(compareRows(sort)).map(r => r.number)
 
-describe('the orders', () => {
+describe('the orders @SC-1815', () => {
   it('Rank is the project’s one order, compared as text; an unplaced task goes last, then by number', () => {
     expect(order([row({ number: 1, rank: 'm' }), row({ number: 2, rank: 'b' }), row({ number: 3 }), row({ number: 4, rank: 'b0' })], 'rank'))
       .toEqual([2, 4, 1, 3])

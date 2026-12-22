@@ -13,7 +13,7 @@ describe("a queued task's place in its agent's line", () => {
   })
 })
 
-describe('what may start a task in a line', () => {
+describe('what may start a task in a line @SC-1801', () => {
   it('is an explicit act only: a person, a start time, or an agent with its tool', () => {
     expect(['person', 'schedule', 'agent'].map(explicitStarterOf)).toEqual(['person', 'schedule', 'agent'])
   })

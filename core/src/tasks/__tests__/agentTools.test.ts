@@ -11,7 +11,7 @@ const SPEC_TOOLS = [
   'finish_sprint', 'start_sprint', 'rename_sprint', 'run_task', 'create_routine', 'update_routine',
 ]
 
-describe('the agents\' task tools, in the new model', () => {
+describe('the agents\' task tools, in the new model @SC-1828', () => {
   it('declare each tool the spec names, once, and no other', () => {
     expect(TASK_TOOL_DECLARATIONS.map(t => t.name).sort()).toEqual([...SPEC_TOOLS].sort())
     expect([...TASK_TOOL_NAMES].sort()).toEqual([...SPEC_TOOLS].sort())

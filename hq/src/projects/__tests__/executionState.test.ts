@@ -3,7 +3,7 @@ import { runLimitReason } from '@agenthix/core'
 import { executionStateFor, runAskOf, withExecutionState } from '../executionState'
 import { LOST_ACCESS_REASON, MANIFEST_BLOCKED_REASON } from '../../agents/taskExecutionReasons'
 
-describe("a task's execution state, from its run state (spec D2, N3, N4)", () => {
+describe("a task's execution state, from its run state (spec D2, N3, N4) @SC-1798", () => {
   it.each([
     ['RUN_QUEUED', false, 'WAITING'],
     ['RUN_ACTIVE', false, 'RUNNING'],

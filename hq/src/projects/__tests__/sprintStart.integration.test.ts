@@ -32,7 +32,7 @@ async function finishedOne() {
   return { p, s1, next }
 }
 
-describe('starting a sprint', () => {
+describe('starting a sprint @SC-1797', () => {
   it('after a finish none is in progress until someone starts the next, which keeps its planned dates', async () => {
     const { p, next } = await finishedOne()
     expect(await currentSprintId(p.id)).toBeNull()

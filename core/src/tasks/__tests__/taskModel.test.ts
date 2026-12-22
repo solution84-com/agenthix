@@ -21,7 +21,7 @@ describe('the task state', () => {
   })
 })
 
-describe('a type\'s columns', () => {
+describe('a type\'s columns @SC-1783', () => {
   it('pass with one default column in every state', () => {
     expect(typeColumnProblems(stateColumns())).toEqual([])
     expect(typeColumnProblems([col('Reported', 'BACKLOG', true), col('Triaged', 'TODO', true), col('Fixing', 'IN_PROGRESS', true),
@@ -51,7 +51,7 @@ describe('a type\'s columns', () => {
   })
 })
 
-describe('every project\'s own types and boards', () => {
+describe('every project\'s own types and boards @SC-1781', () => {
   it('are Task, Epic and Initiative, each with the four states as its columns', () => {
     const types = builtInTaskTypes()
     expect(types.map(t => [t.name, t.kind])).toEqual([['Task', 'TASK'], ['Epic', 'EPIC'], ['Initiative', 'INITIATIVE']])
