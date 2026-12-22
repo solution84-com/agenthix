@@ -81,12 +81,16 @@ export async function encodeUpload(input: Buffer, kind: PictureKind): Promise<En
   const sniffed = sniffUploadFormat(input)
   if (!sniffed) throw new UploadRefused('format', 'its first bytes name no picture format an upload may be in')
   try {
-    const { format } = await decode(input).metadata()
+    const { format, width, height, pageHeight } = await sharp(input, { limitInputPixels: false, failOn: 'error' }).metadata()
     if (format !== sniffed) throw new UploadRefused('format', `read as ${format ?? 'nothing'}, not ${sniffed}`)
+    // Reading the header decodes no pixel, so the limit is lifted for it alone: the header's size is compared below, so the reason does not hang on sharp's wording.
+    const pixels = (width ?? 0) * (pageHeight ?? height ?? 0)
+    if (pixels > MAX_INPUT_PIXELS) throw new UploadRefused('pixels', `its header declares ${pixels} pixels in one frame`)
     return await encodePicture(input, kind, 'inside')
   } catch (err) {
     if (err instanceof UploadRefused) throw err
     const message = err instanceof Error ? err.message : String(err)
+    // Only a fallback for a size the header did not give: the header check above is what normally decides.
     throw new UploadRefused(/pixel limit/i.test(message) ? 'pixels' : 'unreadable', message)
   }
 }
