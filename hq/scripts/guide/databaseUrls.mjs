@@ -1,6 +1,7 @@
 // The guide databases' names and addresses, shared by with-guide-db.mjs and the sample
 // organisation's seed. Pure: nothing here reads a file, the environment or the network.
 
+import { createDecipheriv } from 'node:crypto'
 import { join } from 'node:path'
 
 export const HQ_GUIDE_DB_NAME = 'agenthix_guide'
@@ -43,6 +44,37 @@ export function assertGuideSecretsKey(env) {
   }
   return key
 }
+
+/**
+ * Whether `key` is the one hq sealed a row with. `row` is the value of the signing key's row, which hq makes the first
+ * time it starts and seals with its own key (`{ privatePkcs8Enc: 'iv.tag.ciphertext' }`, base64, AES-256-GCM).
+ * `'opens'`: it is hq's. `'differs'`: hq's row does not open with it, so hq runs with another key. `'unchecked'`: there
+ * is no row yet, or it is not in a form this can read, so nothing is known either way.
+ */
+export function sealedRowCheck(row, key) {
+  let sealed
+  try {
+    sealed = JSON.parse(row ?? 'null')?.privatePkcs8Enc
+  } catch {
+    return 'unchecked'
+  }
+  const [iv, tag, ciphertext] = typeof sealed === 'string' ? sealed.split('.') : []
+  if (!iv || !tag || !ciphertext) return 'unchecked'
+  const raw = Buffer.from(key ?? '', 'base64')
+  if (raw.length !== 32) return 'differs'
+  try {
+    const decipher = createDecipheriv('aes-256-gcm', raw, Buffer.from(iv, 'base64'), { authTagLength: 16 })
+    decipher.setAuthTag(Buffer.from(tag, 'base64'))
+    decipher.update(Buffer.from(ciphertext, 'base64'))
+    decipher.final()
+    return 'opens'
+  } catch {
+    return 'differs'
+  }
+}
+
+/** The sentence the seed stops with when `sealedRowCheck` says `'differs'`. */
+export const WRONG_SECRETS_KEY = 'SECRETS_MASTER_KEY is not the key the guide hq runs with: a row that hq sealed does not open with it, and what the seed stored would not open either. Set SECRETS_MASTER_KEY to the key hq was started with. Nothing was changed.'
 
 /**
  * Where each app's guide database is. An explicit address wins (CI supplies both); otherwise it is the
