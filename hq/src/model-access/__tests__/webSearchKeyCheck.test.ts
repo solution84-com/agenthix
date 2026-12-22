@@ -1,10 +1,11 @@
 /** The web search key checked with Exa: what each answer means, and the request it sends. Exa itself is never asked. */
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { EXA_SEARCH_URL, exaKeyCheck, exaVerdict } from '../webSearchKeyCheck'
+import { KEY_CHECK_TIMEOUT_MS, realVendorChecks } from '../../providers/checks'
 
 const KEY = 'exa-0123456789abcdef0123'
 
-afterEach(() => { vi.unstubAllGlobals() })
+afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks() })
 
 describe('what an Exa answer says of a key @SC-2142', () => {
   it('works on a 2xx', () => {
@@ -45,5 +46,16 @@ describe('the check @SC-2142', () => {
   it('refused on a 401 whose body is not JSON', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('nope', { status: 401 })))
     expect(await exaKeyCheck.check(KEY)).toEqual({ ok: false, outcome: 'refused', detail: null })
+  })
+})
+
+describe('the wait for a vendor @SC-2142', () => {
+  it('is one the web search key and a model provider’s key share', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockImplementation(async () => new Response('{}', { status: 200 })))
+    const timeout = vi.spyOn(AbortSignal, 'timeout')
+    await exaKeyCheck.check(KEY)
+    await realVendorChecks.check({ vendor: 'openai', key: KEY, baseUrl: null })
+    expect(timeout.mock.calls).toEqual([[KEY_CHECK_TIMEOUT_MS], [KEY_CHECK_TIMEOUT_MS]])
+    expect(KEY_CHECK_TIMEOUT_MS).toBe(10_000)
   })
 })
