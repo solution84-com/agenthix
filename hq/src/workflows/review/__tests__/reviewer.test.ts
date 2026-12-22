@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { readReviewAnswer } from '../answer'
 import { reviewRequest } from '../prompt'
-import { askReviewer, type ReviewModel } from '../reviewer'
+import { askReviewer, wholeAnswer, type ReviewModel } from '../reviewer'
 import { UNREADABLE_NOTE } from '../types'
 import { step, version } from '../../checks/__tests__/support'
 import { STARTERS_AT_CONNECT, starterSource } from '../../starters/definitions'
@@ -82,8 +82,8 @@ describe('how the reviewer is told to read NAME=value command @SC-1285', () => {
 })
 
 describe('asking the reviewer @SC-1285', () => {
-  const model = (answers: (string | Error)[]): { model: ReviewModel; asked: number } => {
-    const state = { asked: 0, model: { ask: async () => { const a = answers[state.asked++]; if (a instanceof Error) throw a; return a } } }
+  const model = (answers: (string | Error)[]): { model: ReviewModel; asked: number; least: boolean[] } => {
+    const state = { asked: 0, least: [] as boolean[], model: { ask: async ({ leastThinking }: { leastThinking: boolean }) => { state.least.push(leastThinking); const a = answers[state.asked++]; if (a instanceof Error) throw a; return a } } }
     return state
   }
 
@@ -98,6 +98,7 @@ describe('asking the reviewer @SC-1285', () => {
     const recorded: unknown[] = []
     const out = await askReviewer(input, async () => ({ model: m.model }), async (o) => { recorded.push(o) })
     expect(m.asked).toBe(2)
+    expect(m.least, 'thinks as it would, then as little as it can').toEqual([false, true])
     expect(recorded).toEqual([{ level: null, review: { points: [], note: 'The reviewer couldn\'t read this version: the provider timed out. Trying again.' } }])
     expect(out.level).toBe('HIGH')
   })
@@ -105,6 +106,12 @@ describe('asking the reviewer @SC-1285', () => {
   it('leaves no level after a second failure, and never blocks', async () => {
     const out = await askReviewer(input, async () => ({ model: null, why: 'No provider works.' }), async () => {})
     expect(out).toEqual({ level: null, review: { points: [], note: 'The reviewer couldn\'t read this version: No provider works.' } })
+  })
+
+  it('takes thinking that left no answer, or half of one, as a failed call', () => {
+    expect(() => wholeAnswer({ text: '', finishReason: 'stop' })).toThrow('it gave no answer')
+    expect(() => wholeAnswer({ text: '{"level":"lo', finishReason: 'length' })).toThrow('its answer was cut off')
+    expect(wholeAnswer({ text: '{"level":"low","points":[]}', finishReason: 'stop' })).toBe('{"level":"low","points":[]}')
   })
 
   it('stores an unreadable answer as look closely', async () => {

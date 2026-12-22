@@ -49,6 +49,7 @@ Agenthix, not for its developers. The rule for when an entry is written is in
 - **The live demo's links can be told apart**, and each says it opens a new tab.
 - **With dark chosen, HQ is dark from the start**, without a light flash while it loads.
 - **The workflow reviewer no longer warns about a token set for one command**, as HQ's own starters do.
+- **The workflow reviewer answers with models that think first.** With some it gave no answer, so the version was marked to look at closely.
 
 ## [0.2.1] - 2026-12-20
 

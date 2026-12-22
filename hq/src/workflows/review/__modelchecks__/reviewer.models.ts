@@ -3,10 +3,9 @@
  * suite). The settings are the lead's (`src/conversations/__modelchecks__/README.md`): MODEL_CHECK_PROVIDER,
  * MODEL_CHECK_MODELS, MODEL_CHECK_API_KEY, MODEL_CHECK_RUNS. MODEL_CHECK_ONLY names the checks to run.
  */
-import { generateText } from 'ai'
 import { describe, expect, it } from 'vitest'
 import { checkAccess, checkAsked } from '../../../conversations/__modelchecks__/env'
-import { languageModelFor } from '../../../conversations/model/providers'
+import { callReviewModel, wholeAnswer } from '../reviewer'
 import { REVIEW_CHECKS, gradeReview, requestOf } from './reviewerChecks'
 
 describe('the workflow reviewer with a real model', () => {
@@ -15,11 +14,13 @@ describe('the workflow reviewer with a real model', () => {
     if ('skip' in access) return ctx.skip(access.skip)
     const failures: string[] = []
     for (const resolved of access.accesses) {
-      const model = languageModelFor(resolved)
       for (const check of REVIEW_CHECKS.filter(c => checkAsked(process.env, c.id))) {
         const { system, prompt } = requestOf(check)
         for (let run = 1; run <= access.runs; run++) {
-          const { text } = await generateText({ model, system, prompt, maxOutputTokens: 1_500, abortSignal: AbortSignal.timeout(120_000) })
+          // As the product asks: again with the least thinking when the first try gives no whole answer.
+          const ask = async (leastThinking: boolean) =>
+            wholeAnswer(await callReviewModel(resolved, { system, prompt, signal: AbortSignal.timeout(120_000), leastThinking }))
+          const text = await ask(false).catch(() => ask(true))
           const grade = gradeReview(check, text)
           console.log(`${grade.passed ? 'passed' : 'FAILED'}  ${resolved.model}  ${check.id}  run ${run}: ${grade.why}`.split(resolved.apiKey).join('[key]'))
           if (!grade.passed) failures.push(`${resolved.model} ${check.id} run ${run}: ${grade.why}`)
