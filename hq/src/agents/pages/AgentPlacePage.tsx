@@ -9,7 +9,7 @@ import { useAgentPlace } from './place/useAgentPlace'
 
 function Missing({ loading, notFound, error, retry }: { loading: boolean; notFound: boolean; error: unknown; retry: () => void }) {
   return (
-    <AppLayout breadcrumbs={[{ label: 'Agents', href: '/agents' }, { label: loading ? '…' : 'Not found' }]}>
+    <AppLayout breadcrumbs={[{ label: 'Agents', href: '/agents' }, { label: loading ? '…' : notFound ? 'Not found' : 'Agent' }]}>
       <div className="px-6 py-16 text-center">
         {loading ? <div className="mx-auto h-8 w-8 animate-spin rounded-full border-b-2 border-text-secondary" /> : (
           <>

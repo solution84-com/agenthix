@@ -27,7 +27,7 @@ export function VersionsSection({ page, onChanged }: { page: AssetPageView; onCh
   const who = (id: string | null) => (id ? page.names[id] ?? null : null)
 
   return (
-    <Section title="Versions" count={rows.length} testId="asset-versions"
+    <Section title="Versions" count={data?.versions.length} testId="asset-versions"
       aside={page.can.update && !page.builtIn && page.kind === 'skill' ? <button type="button" className={SMALL_BUTTON} onClick={() => setOnPurpose(true)}>Install another version…</button> : undefined}>
       {read.nudge}
       <ul className="space-y-2">

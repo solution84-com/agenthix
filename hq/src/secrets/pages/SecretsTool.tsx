@@ -21,7 +21,8 @@ const TAB_NOTE: Record<SecretsTab, string> = {
 
 /**
  * The Vault: secrets and variables (secrets spec part 3; screens part 5, U6), two tabs with the same columns.
- * Everyone in the place reads; only its administrators see the controls that write.
+ * Everyone in the place reads; only its administrators see the controls that write. Each tab is its own read: one that
+ * failed says so in its own tab, with no count, and the other is used as ever.
  */
 export function SecretsTool({ place }: { place: SecretsPlace }) {
   const { tab, setTab } = useSecretsUrl()
@@ -32,33 +33,30 @@ export function SecretsTool({ place }: { place: SecretsPlace }) {
   const { workspaces } = useWorkspaces({ ownerType: place.type, ownerId: place.id })
   const [adding, setAdding] = useState(false)
   const [addingSecretNamed, setAddingSecretNamed] = useState<string | null>(null)
-  const active = tab === 'secrets' ? secrets : variables
+  const activeRead = tab === 'secrets' ? secretsRead : variablesRead
   const mayChange = secrets.data?.mayChange ?? variables.data?.mayChange ?? false
   const withRepo = (workspaces ?? []).find((w) => w.repoUrl)
   const repository = withRepo?.repoUrl ? { workspaceId: withRepo.id, repoUrl: withRepo.repoUrl } : null
 
-  if (!secrets.data || !variables.data) {
-    const failed = (secretsRead.failedWithoutData && secretsRead.nudge) || (variablesRead.failedWithoutData && variablesRead.nudge)
-    return failed ? <>{failed}</> : <p className="px-4 py-6 text-small text-text-muted">Loading…</p>
-  }
-
-  const rows = tab === 'secrets' ? secrets.data.secrets : variables.data.variables
+  const held = secrets.data?.secrets, values = variables.data?.variables
+  const rows = tab === 'secrets' ? held : values
+  const counted = (label: string, list: unknown[] | undefined) => (list ? `${label} · ${list.length}` : label)
   return (
     <div className="max-w-5xl space-y-4 p-4">
-      {secretsRead.nudge || variablesRead.nudge}
+      {!activeRead.failedWithoutData && activeRead.nudge}
       <div className="flex items-center gap-2">
         <div className="flex-1">
           <SegmentedControl kind="tabs" label="Vault" value={tab} onChange={setTab}
             options={[
-              { value: 'secrets', label: `Secrets · ${secrets.data.secrets.length}` },
-              { value: 'variables', label: `Variables · ${variables.data.variables.length}` },
+              { value: 'secrets', label: counted('Secrets', held) },
+              { value: 'variables', label: counted('Variables', values) },
             ]} />
         </div>
-        {mayChange && <Button onClick={() => setAdding(true)}>{tab === 'secrets' ? 'Add a secret' : 'Add a variable'}</Button>}
+        {rows && mayChange && <Button onClick={() => setAdding(true)}>{tab === 'secrets' ? 'Add a secret' : 'Add a variable'}</Button>}
       </div>
       <p className="text-small text-text-secondary">{TAB_NOTE[tab]}</p>
-      {!mayChange && <p className="text-small text-text-muted">Only the administrators change these.</p>}
-      {rows.length === 0 ? (
+      {rows && !mayChange && <p className="text-small text-text-muted">Only the administrators change these.</p>}
+      {!rows ? (activeRead.nudge ?? <p className="py-2 text-small text-text-muted">Loading…</p>) : rows.length === 0 ? (
         <EmptyState icon={KeyRound} variant="inline" title={tab === 'secrets' ? 'No secrets yet' : 'No variables yet'}
           hint={tab === 'secrets' ? 'A secret is a key, password or token a workflow step may use. It is kept encrypted and never shown.' : 'A variable is a plain setting, such as a host name or an environment.'} />
       ) : (
@@ -66,8 +64,8 @@ export function SecretsTool({ place }: { place: SecretsPlace }) {
           <ColumnHeads />
           <ul aria-label={tab === 'secrets' ? 'Secrets' : 'Variables'} className="space-y-2">
             {tab === 'secrets'
-              ? secrets.data.secrets.map((s) => <SecretRow key={s.name} place={place} secret={s} mayChange={mayChange} />)
-              : variables.data.variables.map((v) => <VariableRow key={v.name} place={place} variable={v} mayChange={mayChange} onMoveToSecrets={(name) => { setTab('secrets'); setAddingSecretNamed(name) }} />)}
+              ? held?.map((s) => <SecretRow key={s.name} place={place} secret={s} mayChange={mayChange} />)
+              : values?.map((v) => <VariableRow key={v.name} place={place} variable={v} mayChange={mayChange} onMoveToSecrets={(name) => { setTab('secrets'); setAddingSecretNamed(name) }} />)}
           </ul>
         </div>
       )}

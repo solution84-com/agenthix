@@ -3,12 +3,12 @@ import React from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react'
 
-const data = vi.hoisted(() => ({ secrets: null as unknown, variables: null as unknown }))
+const data = vi.hoisted(() => ({ secrets: null as unknown, variables: null as unknown, errors: {} as Record<string, unknown> }))
 const actions = vi.hoisted(() => ({ addPlaceVariable: vi.fn(), turnOffWhatUsesIt: vi.fn(), deletePlaceSecret: vi.fn() }))
 vi.mock('wasp/client/operations', () => ({
   useQuery: (op: string) => {
-    if (op === 'getPlaceSecrets') return { data: data.secrets, isLoading: false }
-    if (op === 'getPlaceVariables') return { data: data.variables, isLoading: false }
+    if (op === 'getPlaceSecrets') return { data: data.secrets, error: data.errors[op] ?? null, isLoading: false, refetch: vi.fn() }
+    if (op === 'getPlaceVariables') return { data: data.variables, error: data.errors[op] ?? null, isLoading: false, refetch: vi.fn() }
     return { data: [], isLoading: false }
   },
   useAction: (op: string) => (actions as Record<string, ReturnType<typeof vi.fn>>)[op] ?? vi.fn(),
@@ -21,6 +21,7 @@ vi.mock('../../../storage/pages/filesToolData', () => ({ useWorkspaces: () => ({
 vi.mock('react-router', () => ({ useSearchParams: () => [new URLSearchParams(window.location.search), vi.fn()] }))
 
 import { SecretsTool } from '../SecretsTool'
+import { READ_FAILURES } from '../../../shared/testing/readFailures'
 
 const place = { type: 'project' as const, id: 'p1' }
 const sam = { id: 'u1', name: 'Sam' }
@@ -34,6 +35,7 @@ beforeEach(() => {
   cleanup()
   vi.clearAllMocks()
   window.history.replaceState({}, '', '/')
+  data.errors = {}
   data.secrets = { mayChange: true, secrets: [secret(), secret({ name: 'GITHUB_TOKEN', kind: 'from_github', description: 'per run', rotateBy: null, rotation: 'none', changedAt: null, changedBy: null, usedBy: [] })] }
   data.variables = { mayChange: true, variables: [variable] }
 })
@@ -126,5 +128,40 @@ describe('the Variables tab @SC-1335', () => {
     expect(await screen.findByText(/Add it under Secrets instead\?/)).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: "It isn't a secret: save it" }))
     await waitFor(() => expect(actions.addPlaceVariable).toHaveBeenLastCalledWith({ place, name: 'NOTE', value: 'ghp_x', notASecret: true }))
+  })
+})
+
+describe('each tab is its own read @SC-1335 @SC-1929', () => {
+  it.each(READ_FAILURES)('%s of the variables leaves the secrets as they are, and is said in its own tab', (_, error, words) => {
+    data.variables = undefined
+    data.errors = { getPlaceVariables: error }
+    const { unmount } = render(<SecretsTool place={place} />)
+    expect(screen.getAllByTestId('secret-row')).toHaveLength(2)
+    expect(screen.getByRole('button', { name: 'Add a secret' })).toBeTruthy()
+    expect(screen.queryByRole('status')).toBeNull()
+    expect(screen.getByRole('tab', { name: 'Variables' })).toBeTruthy()
+    unmount()
+    window.history.replaceState({}, '', '/?stab=variables')
+    render(<SecretsTool place={place} />)
+    expect(screen.getByRole('status').textContent).toContain(words)
+    expect(screen.queryByText('No variables yet')).toBeNull()
+    expect(screen.getByRole('tab', { name: 'Secrets · 2' })).toBeTruthy()
+  })
+
+  it('a failed read of the secrets leaves the variables as they are', () => {
+    window.history.replaceState({}, '', '/?stab=variables')
+    data.secrets = undefined
+    data.errors = { getPlaceSecrets: new TypeError('Failed to fetch') }
+    render(<SecretsTool place={place} />)
+    expect(screen.getByTestId('variable-value').textContent).toBe('staging.example.com')
+    expect(screen.getByRole('button', { name: 'Add a variable' })).toBeTruthy()
+    expect(screen.getByRole('tab', { name: 'Secrets' })).toBeTruthy()
+  })
+
+  it('while a tab is read it says Loading…, and never who may change it', () => {
+    data.secrets = undefined
+    render(<SecretsTool place={place} />)
+    expect(screen.getByText('Loading…')).toBeTruthy()
+    expect(screen.queryByText('Only the administrators change these.')).toBeNull()
   })
 })
