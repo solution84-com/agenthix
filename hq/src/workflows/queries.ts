@@ -7,11 +7,13 @@ import type { GetPlaceWorkflows, GetWorkflow, GetWorkflowVersion } from 'wasp/se
 import { HttpError, prisma } from 'wasp/server'
 import { isWorkflowPlace, requireMayReadPlace, mayAdministerPlace, mayStartRunsInPlace, type WorkflowPlace } from './placeAccess'
 import { proposingConversations, type ProposedIn } from './proposedIn'
-import { listPlaceWorkflows, readVersion, readWorkflow, workflowPlace, type LibraryWorkflow } from './library'
+import { listPlaceWorkflows, readVersion, readWorkflow, workflowPlace, type LibraryWorkflow, type WaitingVersion } from './library'
 
 type PlaceArgs = { place: WorkflowPlace }
+/** `proposedIn`: the conversation a waiting version was proposed in, where the reader may read it. */
+export type PlaceWorkflow = Omit<LibraryWorkflow, 'waiting'> & { waiting: (Omit<WaitingVersion, 'proposedByRunId'> & { proposedIn: ProposedIn | null })[] }
 
-export const getPlaceWorkflows: GetPlaceWorkflows<PlaceArgs, { workflows: LibraryWorkflow[]; mayAdminister: boolean; mayRun: boolean }> = async (args, context) => {
+export const getPlaceWorkflows: GetPlaceWorkflows<PlaceArgs, { workflows: PlaceWorkflow[]; mayAdminister: boolean; mayRun: boolean }> = async (args, context) => {
   if (!context.user) throw new HttpError(401, 'Not authenticated')
   if (!isWorkflowPlace(args?.place)) throw new HttpError(400, 'A place is a project or a person\'s own storage.')
   await requireMayReadPlace(args.place, context.user.id, 'Reading this place\'s workflows')
@@ -20,7 +22,13 @@ export const getPlaceWorkflows: GetPlaceWorkflows<PlaceArgs, { workflows: Librar
     mayAdministerPlace(args.place, context.user.id),
     mayStartRunsInPlace(args.place, context.user.id),
   ])
-  return { workflows, mayAdminister, mayRun }
+  const where = await proposingConversations(workflows.flatMap((w) => w.waiting.map((v) => v.proposedByRunId)), context.user.id)
+  return {
+    workflows: workflows.map((w) => ({
+      ...w, waiting: w.waiting.map(({ proposedByRunId, ...v }) => ({ ...v, proposedIn: (proposedByRunId && where.get(proposedByRunId)) || null })),
+    })),
+    mayAdminister, mayRun,
+  }
 }
 
 type WorkflowRead = Awaited<ReturnType<typeof readWorkflow>>

@@ -1,17 +1,15 @@
 import { ShieldQuestion } from 'lucide-react'
-import { useQuery, getWorkflow } from 'wasp/client/operations'
 import { Button } from '@agenthix/ui/primitives'
 import { inConversationWords, levelWords } from '../pages/workflowWords'
 import type { ListedWorkflow, WorkflowPlace } from '../pages/workflowTypes'
 import { useWorkflowNames } from './useWorkflowNames'
 
 /** One version waiting for the place's administrators: who proposed it, the reviewer's level, the one-line change. */
-export function NeedsYouRow({ place, workflow, number, onReview }: { place: WorkflowPlace; workflow: ListedWorkflow; number: number; onReview: () => void }) {
-  const { data } = useQuery(getWorkflow, { workflowId: workflow.id })
+export function NeedsYouRow({ place, workflow, version, onReview }: { place: WorkflowPlace; workflow: ListedWorkflow; version: ListedWorkflow['waiting'][number]; onReview: () => void }) {
   const names = useWorkflowNames(place)
-  const version = data?.versions.find((v) => v.number === number)
-  const origin = version?.origin === 'STARTER' ? 'Starter workflow' : version?.origin === 'IMAGE_UPGRADE' ? 'Same workflow on a newer image' : `Proposed by ${names.agent(version?.proposedByAgentId)}${inConversationWords(version?.proposedIn)}`
-  const detail = [origin, version ? `Reviewer: ${levelWords(version.reviewLevel)}` : null, version?.checkSummary ?? version?.needsApprovalAgain].filter(Boolean).join(' · ')
+  const { number } = version
+  const origin = version.origin === 'STARTER' ? 'Starter workflow' : version.origin === 'IMAGE_UPGRADE' ? 'Same workflow on a newer image' : `Proposed by ${names.agent(version.proposedByAgentId)}${inConversationWords(version.proposedIn)}`
+  const detail = [origin, `Reviewer: ${levelWords(version.reviewLevel)}`, version.checkSummary ?? version.needsApprovalAgain].filter(Boolean).join(' · ')
   return (
     <li className="flex items-center gap-3 rounded-xl border border-warning/40 bg-warning/5 px-3 py-2.5" data-testid="needs-you-row">
       <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-warning/15 text-warning"><ShieldQuestion size={14} aria-hidden /></span>
