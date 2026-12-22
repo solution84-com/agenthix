@@ -7,12 +7,13 @@ import { HttpError, prisma } from 'wasp/server'
 import { requireSeesTask } from '../taskAccess'
 import { milestoneAddress } from './milestoneAddress'
 import { MILESTONE_NOT_FOUND } from './milestones'
-import { planCards, type PlanCard } from './planCards'
-import { readPlanIn, readPlanOf, readPlanOfNone } from './planRead'
+import { ungroupedTopsByDate } from './nonePage'
+import { planCards, type PlanCard, type Reader } from './planCards'
+import { readPlanIn, readPlanOf } from './planRead'
 import { isPlanned, tasksIn, type Plan, type PlanTask } from './progress'
 import { chosenHere, lookOf, MILESTONE, onRoadmap, type Look } from './roadmapRead'
-import { datedIn, topsOf, unseenBeside, type RowDates } from './rowDates'
-import { inNone, ungroupedOn } from './sections'
+import { datedIn, topsOf, unseenBeside, type Dated, type RowDates } from './rowDates'
+import { ungroupedOn } from './sections'
 import { userOf } from './subtasks'
 
 /** How many are read at a time. */
@@ -43,12 +44,12 @@ async function underMilestone(named: string, look: Look): Promise<Under> {
   return { plan, tasks: topsOf(ungroupedOn(plan, found, tasksIn(plan, found.id).filter(isPlanned), reader.sees, only)) }
 }
 
-async function underNone(look: Look): Promise<Under> {
-  const whose = chosenHere(look)
-  const tops = topsOf(inNone(await readPlanOfNone([...whose]), whose).ungrouped)
+/** Read a page at a time, since a project may keep everything it does here. */
+async function pageOfNone(look: Look, skip: number): Promise<{ plan: Plan; page: PlanTask[]; left: number }> {
+  const { tasks, count } = await ungroupedTopsByDate(chosenHere(look), look.reader.sees, skip, ROWS_PAGE)
   // What is beneath them may have a milestone, or be in a project not looked at.
-  const plan = await readPlanOf(tops.map(t => t.id))
-  return { plan, tasks: tops }
+  const plan = await readPlanOf(tasks.map(t => t.id))
+  return { plan, page: tasks.flatMap(t => plan.tasks.get(t.id) ?? []), left: Math.max(0, count - skip - tasks.length) }
 }
 
 export const getTimelineRows = async (args: TimelineRowsArgs | void, context: { user?: { id: string } | null }): Promise<TimelineRows> => {
@@ -56,18 +57,21 @@ export const getTimelineRows = async (args: TimelineRowsArgs | void, context: { 
   const { taskId, milestone, none, projectId, from, skip = 0 } = args ?? {}
   if (!Number.isSafeInteger(skip) || skip < 0) throw new HttpError(400, 'skip is how many are shown already')
   const look = await lookOf({ projectId, from }, context), { reader } = look
-  const { plan, tasks, of } = typeof taskId === 'string' ? await underTask(taskId, look, me)
-    : typeof milestone === 'string' ? await underMilestone(milestone, look)
-      : none === true ? await underNone(look) : refuse()
+  if (typeof taskId !== 'string' && typeof milestone !== 'string') {
+    if (none !== true) throw new HttpError(400, 'Say what is opened: a task, a milestone, or none')
+    const { plan, page, left } = await pageOfNone(look, skip)
+    return { rows: await rowsOf(plan, page, reader, datedIn(plan, reader.sees)), left, unseen: 0 }
+  }
+  const { plan, tasks, of } = typeof taskId === 'string' ? await underTask(taskId, look, me) : await underMilestone(milestone!, look)
   const dated = datedIn(plan, reader.sees)
   const page = [...tasks].sort(dated.byDate).slice(skip, skip + ROWS_PAGE)
-  const cards = await planCards(plan, page.map(t => t.id), reader)
   return {
-    rows: page.flatMap((t) => { const card = cards.get(t.id); return card ? [{ ...card, dates: dated.dates(t) }] : [] }),
+    rows: await rowsOf(plan, page, reader, dated),
     left: Math.max(0, tasks.length - skip - page.length), unseen: of === undefined ? 0 : unseenBeside(dated, of, tasks),
   }
 }
 
-function refuse(): never {
-  throw new HttpError(400, 'Say what is opened: a task, a milestone, or none')
+async function rowsOf(plan: Plan, page: readonly PlanTask[], reader: Reader, dated: Dated): Promise<TimelineRow[]> {
+  const cards = await planCards(plan, page.map(t => t.id), reader)
+  return page.flatMap((t) => { const card = cards.get(t.id); return card ? [{ ...card, dates: dated.dates(t) }] : [] })
 }

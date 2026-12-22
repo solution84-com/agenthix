@@ -23,10 +23,16 @@ import { addRun } from '../../test/fakes/siteRuntimeStore'
 import { getNeedsAttention } from '../needsAttention'
 import { acknowledgeBypassedAgents, dismissNotification } from '../actions'
 import { getNotifications } from '../queries'
+import { sweepNotices } from '../noticeSweep'
 import { ORG_NOTIFICATION_TYPES as T } from '../notificationKinds'
 import { seedWorkforceAssembly } from '../../assets/templates/__tests__/templateFixtures'
 
 const ctx = (user?: { id: string }) => ({ user, entities: { Notification: prisma.notification } }) as any
+/** These rows are written straight to the database, so the sweep brings the notices up to date; what each change does itself is adminNotices.integration.test.ts. */
+const attention = async (user: { id: string }) => {
+  await sweepNotices()
+  return getNeedsAttention(undefined, ctx(user))
+}
 const DAY = 24 * 60 * 60 * 1000
 
 describe('getNeedsAttention @SC-666', () => {
@@ -81,7 +87,7 @@ describe('the agents with approval Bypassed @SC-667', () => {
     await createAgent({ name: 'Data analyst', approval: 'bypassed' })
     await createAgent({ name: 'Writer', approval: 'deferred' })
 
-    const [item] = await getNeedsAttention(undefined, ctx(admin))
+    const [item] = await attention(admin)
     expect(item).toMatchObject({
       type: T.bypassed, title: '2 agents run with approval Bypassed', acknowledgeable: true, dismissible: false,
       body: expect.stringContaining('Data analyst and Release bot'),
@@ -90,8 +96,8 @@ describe('the agents with approval Bypassed @SC-667', () => {
 
     await acknowledgeBypassedAgents(undefined, ctx(admin))
 
-    expect(await getNeedsAttention(undefined, ctx(admin))).toEqual([])
-    expect(await getNeedsAttention(undefined, ctx(otherAdmin))).toEqual([])
+    expect(await attention(admin)).toEqual([])
+    expect(await attention(otherAdmin)).toEqual([])
     expect((await prisma.org.findFirstOrThrow()).acknowledgedBypassedAgentIds).toContain(bot.id)
   })
 
@@ -103,17 +109,17 @@ describe('the agents with approval Bypassed @SC-667', () => {
     await acknowledgeBypassedAgents(undefined, ctx(admin))
 
     await prisma.agent.update({ where: { id: analyst.id }, data: { approval: 'deferred' } })
-    expect(await getNeedsAttention(undefined, ctx(admin))).toEqual([])
+    expect(await attention(admin)).toEqual([])
 
     await createAgent({ name: 'Scraper', approval: 'bypassed' })
-    const [item] = await getNeedsAttention(undefined, ctx(admin))
+    const [item] = await attention(admin)
     expect(item).toMatchObject({ type: T.bypassed, title: '2 agents run with approval Bypassed' })
     expect(item.body).toContain(bot.name)
 
     // Set to Bypassed again after it stopped, an agent counts as another.
     await acknowledgeBypassedAgents(undefined, ctx(admin))
     await prisma.agent.update({ where: { id: analyst.id }, data: { approval: 'bypassed' } })
-    expect((await getNeedsAttention(undefined, ctx(admin))).map(i => i.type)).toEqual([T.bypassed])
+    expect((await attention(admin)).map(i => i.type)).toEqual([T.bypassed])
   })
 
   it('putting it away from Notifications acknowledges it too, since it is the same item', async () => {
@@ -121,11 +127,12 @@ describe('the agents with approval Bypassed @SC-667', () => {
     await prisma.org.create({ data: { name: 'Acme' } })
     await createAgent({ name: 'Release bot', approval: 'bypassed' })
 
+    await sweepNotices()
     const listed = await getNotifications(undefined as any, ctx(admin))
     const notice = listed.find(n => n.type === T.bypassed)!
     await dismissNotification({ id: notice.id }, ctx(admin))
 
-    expect(await getNeedsAttention(undefined, ctx(admin))).toEqual([])
+    expect(await attention(admin)).toEqual([])
   })
 
   it('refuses a member acknowledging it', async () => {
@@ -142,11 +149,11 @@ describe('invitations unanswered for a week @SC-666', () => {
     await prisma.invite.create({ data: { tokenHash: 'h2', note: 'Lee', createdBy: admin.id, createdAt: old } })
     await prisma.invite.create({ data: { tokenHash: 'h3', note: 'New', createdBy: admin.id } })
 
-    const [item] = await getNeedsAttention(undefined, ctx(admin))
+    const [item] = await attention(admin)
     expect(item).toMatchObject({ type: T.invitations, title: '2 invitations unanswered', body: expect.stringContaining('Ana and Lee') })
 
     await prisma.invite.updateMany({ data: { revokedAt: new Date() } })
-    expect(await getNeedsAttention(undefined, ctx(admin))).toEqual([])
+    expect(await attention(admin)).toEqual([])
     expect(await prisma.notification.count({ where: { type: T.invitations, status: 'handled' } })).toBe(1)
     void ana
   })
@@ -162,7 +169,7 @@ describe('a team the built-in agent proposed @SC-666', () => {
       onBehalfOfUserId: (await createUser()).id, applicationData: { templateId: 'wft-solo-dev' },
     } })
 
-    const [item] = await getNeedsAttention(undefined, ctx(admin))
+    const [item] = await attention(admin)
     expect(item).toMatchObject({
       type: T.teamProposed,
       title: 'The built-in agent proposed a team: Solo Developer',
@@ -171,6 +178,6 @@ describe('a team the built-in agent proposed @SC-666', () => {
 
     const done = await prisma.typeColumn.findFirstOrThrow({ where: { typeId, name: 'Done' } })
     await prisma.task.update({ where: { id: task.id }, data: { columnId: done.id, state: 'DONE' } })
-    expect(await getNeedsAttention(undefined, ctx(admin))).toEqual([])
+    expect(await attention(admin)).toEqual([])
   })
 })

@@ -49,7 +49,7 @@ async function cast() {
   return { me, kai, outsider, agent, project, taskSession, reply }
 }
 
-describe('getRunHistory: a project’s Runs @RU5 @D19', () => {
+describe('getRunHistory: a project’s Runs @RU5 @D19 @SC-1814', () => {
   it('lists every run in the project, task runs and replies, newest first, with each one’s tab and who started it', async () => {
     const { me, kai, agent, project, taskSession, reply } = await cast()
     const a = await taskSession({ title: 'Fix the contact form', onBehalfOfUserId: kai.id })
@@ -123,7 +123,7 @@ describe('getRunHistory: a project’s Runs @RU5 @D19', () => {
   })
 })
 
-describe('getRunHistory: the organisation’s Runs @D19', () => {
+describe('getRunHistory: the organisation’s Runs @D19 @SC-1814', () => {
   it('lists only the person’s own runs, each naming its project, and Whose narrows them', async () => {
     const { me, kai, agent, project, taskSession } = await cast()
     const mine = await taskSession({ title: 'Mine' })
@@ -138,7 +138,7 @@ describe('getRunHistory: the organisation’s Runs @D19', () => {
   })
 })
 
-describe('getRunPage: a run’s own page @RN1', () => {
+describe('getRunPage: a run’s own page @RN1 @SC-1814', () => {
   it('finds a task’s run by its id alone, with its number, limits, cost and the runs either side', async () => {
     const { me, agent, taskSession } = await cast()
     const a = await taskSession({ title: 'Check every footer link' })

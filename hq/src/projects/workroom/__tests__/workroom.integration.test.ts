@@ -39,7 +39,7 @@ async function taskSession(w: { agent: { id: string }; person: { id: string } },
 
 beforeEach(async () => { await ensureExecutionSite({ siteId: 'site-1' }) })
 
-describe("a project's Workroom", () => {
+describe("a project's Workroom @SC-1812", () => {
   it('draws each agent at work, in line with why, what needs a person, and what ran today and cost', async () => {
     const w = await agentInProject()
     await inProject(w)
@@ -105,7 +105,7 @@ describe("a project's Workroom", () => {
   })
 })
 
-describe('Workrooms', () => {
+describe('Workrooms @SC-1813', () => {
   it("shows only the viewer's own runs: started by them or on their behalf", async () => {
     const w = await agentInProject()
     await inProject(w)

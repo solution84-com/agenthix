@@ -13,6 +13,12 @@
 export const TASK_NOTIFICATION_TYPES = ['tool_approval', 'task_waiting'] as const
 
 /**
+ * The subject of a tool request from a run that a message into the task's session started: that run is not the task's
+ * own, so the task's run state says nothing of whether the request still waits.
+ */
+export const SESSION_REQUEST_SUBJECT = 'session-request'
+
+/**
  * The persistent kinds Execution Sites raises (spec §3), all to organisation
  * admins (`sites/siteNotifications.ts`).
  */

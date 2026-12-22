@@ -83,7 +83,7 @@ describe('createTask records who it is for, and never starts work (adr-0175)', (
   })
 })
 
-describe('the other queueing paths', () => {
+describe('the other queueing paths @SC-1786 @SC-1801', () => {
   // SC-033: a person queues by Run, not by an edit.
   it('editing a task never changes its run state or who queued it, whatever the edit carries @SC-033', async () => {
     const { agent, project } = await cast()
@@ -103,7 +103,7 @@ describe('the other queueing paths', () => {
   })
 })
 
-describe('a move never changes the run state, except to withdraw (spec §6)', () => {
+describe('a move never changes the run state, except to withdraw (spec §6) @SC-1786', () => {
   it('a running task stays running when moved', async () => {
     const { agent, col, inColumn } = await cast()
     const task = await inColumn('Review', { assignedAgentId: agent.id, runState: 'RUN_ACTIVE', runStateReason: 'going' })

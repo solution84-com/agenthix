@@ -85,6 +85,8 @@ export async function replaceTaskRequests(taskId: string): Promise<void> {
  * that was waiting only for that approval waits no more.
  */
 export async function releaseTaskFromReplacedRequest(taskId: string): Promise<void> {
+  // Whatever the task itself waits for, the request that was open in its session can no longer be answered.
+  await markTaskNotificationsHandled(taskId, ['tool_approval'])
   const { count } = await prisma.task.updateMany({
     where: { id: taskId, runState: 'RUN_BLOCKED', runStateReason: { startsWith: MANIFEST_BLOCKED_REASON } },
     data: withExecutionState({ runState: 'RUN_NONE', runStateReason: null }),

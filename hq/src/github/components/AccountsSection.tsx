@@ -5,7 +5,7 @@ import type { GitHubPermissions } from '@agenthix/core'
 import { Button, StatePill, BUTTON_SECONDARY, FOCUS_RING } from '@agenthix/ui/primitives'
 import { AllowDialog } from './AllowDialog'
 import { InstallLinkDialog } from './InstallLinkDialog'
-import { acceptance, accountKind, agoWords, cannotCreateWords, reachWords, ruleWords, type AccountRow } from './githubWords'
+import { acceptance, accountKind, agoWords, cannotCreateWords, POLL_WORDS, reachWords, ruleWords, type AccountRow } from './githubWords'
 import { useAccountPolling } from './useAccountPolling'
 import { ShowAttention } from '@agenthix/ui/attention'
 
@@ -25,7 +25,7 @@ export function AccountsSection({ data, onChanged }: { data: AccountsData; onCha
   const [linkOpen, setLinkOpen] = useState(false)
   const [error, setError] = useState<unknown>(null)
   const known = useMemo(() => data.accounts.map((a) => a.installationId), [data.accounts])
-  const { start } = useAccountPolling(data.poll, known, onChanged)
+  const { waiting, start } = useAccountPolling(data.poll, known, onChanged)
 
   const projectNames = useMemo(() => new Map((projects ?? []).map((p) => [p.id, p.name])), [projects])
   const personNames = useMemo(() => new Map((people?.people ?? []).map((r) => [r.person.userId, r.person.name])), [people])
@@ -90,6 +90,7 @@ export function AccountsSection({ data, onChanged }: { data: AccountsData; onCha
         </a>
         <Button variant="secondary" onClick={() => { setLinkOpen(true); start() }}>Get an install link for a client</Button>
       </div>
+      {waiting && <p role="status" className="text-small text-text-muted">{POLL_WORDS}</p>}
 
       {dialog && <AllowDialog account={dialog.account} mode={dialog.mode} onClose={() => setDialog(null)} onDone={() => { setDialog(null); onChanged() }} />}
       {linkOpen && <InstallLinkDialog onClose={() => setLinkOpen(false)} />}

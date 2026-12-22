@@ -18,7 +18,7 @@ const bugColumns = [
   { id: 'fixing', name: 'Fixing', colour: 'nonsense', state: 'IN_PROGRESS' as const },
 ]
 
-describe('a board\'s columns', () => {
+describe('a board\'s columns @SC-1791', () => {
   it('are a type\'s own columns, with an unknown colour drawn neutral', () => {
     const cols = boardColumns('TYPE', { typeColumns: bugColumns })
     expect(cols.map(c => c.key)).toEqual(['reported', 'triaged', 'fixing'])
@@ -36,7 +36,7 @@ describe('a board\'s columns', () => {
   })
 })
 
-describe('which tasks a board holds', () => {
+describe('which tasks a board holds @SC-1791', () => {
   it('a type\'s board holds only that type\'s tasks', () => {
     expect(isOnBoard(spec(), row())).toBe(true)
     expect(isOnBoard(spec(), row({ typeId: 'task' }))).toBe(false)
@@ -60,7 +60,7 @@ describe('which tasks a board holds', () => {
   })
 })
 
-describe('a board\'s filter', () => {
+describe('a board\'s filter @SC-1792', () => {
   it('to the current sprint follows the project\'s current one, and keeps nothing when it has none', () => {
     const f = { sprint: { current: true as const } }
     expect(matchesFilter(f, row({ sprintId: 's4' }), 's4')).toBe(true)
@@ -87,7 +87,7 @@ describe('a board\'s filter', () => {
   })
 })
 
-describe('a drop', () => {
+describe('a drop @SC-1793', () => {
   const typeCols = boardColumns('TYPE', { typeColumns: bugColumns })
   it('on a type\'s column sets the column', () => {
     expect(dropChange(spec(), typeCols, row(), 'fixing')).toEqual({ sets: 'column', columnId: 'fixing' })
@@ -116,7 +116,7 @@ describe('a drop', () => {
   })
 })
 
-describe('needs you, on a board', () => {
+describe('needs you, on a board @SC-1791', () => {
   it('is an ask, or a failure of open work', () => {
     expect(rowNeedsYou(row({ executionState: 'NEEDS_YOU' }))).toBe(true)
     expect(rowNeedsYou(row({ executionState: 'FAILED' }))).toBe(true)

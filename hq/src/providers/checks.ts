@@ -19,7 +19,8 @@ export type VendorChecks = {
   listModels(target: CheckTarget): Promise<string[]>
 }
 
-const TIMEOUT_MS = 10_000
+/** How long a key's check waits for its vendor: every check of a key, a model provider's or the web search's, shares it. */
+export const KEY_CHECK_TIMEOUT_MS = 10_000
 
 type Probe = { url: string; headers: Record<string, string> }
 
@@ -106,7 +107,7 @@ async function checkOnce(target: CheckTarget, llm: boolean): Promise<CheckResult
   const { url, headers } = probeFor(target, llm)
   let res: Response
   try {
-    res = await fetch(url, { headers, signal: AbortSignal.timeout(TIMEOUT_MS), redirect: 'error' })
+    res = await fetch(url, { headers, signal: AbortSignal.timeout(KEY_CHECK_TIMEOUT_MS), redirect: 'error' })
   } catch (err) {
     const timedOut = err instanceof Error && err.name === 'TimeoutError'
     return { ok: false, kind: 'unavailable', detail: unreachableDetail(target.vendor, timedOut) }
@@ -149,7 +150,7 @@ export const realVendorChecks: VendorChecks = {
     if (target.vendor !== 'openai_compatible') return []
     const { url, headers } = probeFor(target)
     try {
-      const res = await fetch(url, { headers, signal: AbortSignal.timeout(TIMEOUT_MS), redirect: 'error' })
+      const res = await fetch(url, { headers, signal: AbortSignal.timeout(KEY_CHECK_TIMEOUT_MS), redirect: 'error' })
       if (!res.ok) return []
       return modelIdsOf(await res.json().catch(() => null))
     } catch {

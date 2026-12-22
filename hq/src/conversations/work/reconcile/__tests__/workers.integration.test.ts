@@ -24,6 +24,7 @@ vi.mock('../../../coordinator/mailbox', async () => {
 
 import * as dispatch from '../../../../test/fakes/dispatchService'
 import * as siteStore from '../../../../test/fakes/siteRuntimeStore'
+import { ensureExecutionSite } from '../../../../test/factories'
 import { CONTINUE_AFTER_APPROVAL } from '../../../../agents/manifestRequests'
 import { RESTATE_RESULT } from '../../workers/runReads'
 import { mailbox, settleOperation } from '../../../coordinator/mailbox'
@@ -43,6 +44,7 @@ const restarted = () => new Date(Date.now() + 60_000)
 
 beforeEach(async () => {
   vi.clearAllMocks()
+  await ensureExecutionSite({ siteId: SITE })
   w = await world()
 })
 

@@ -15,6 +15,16 @@ export function workRange(now: Date): Range {
   return { from: new Date(to - MAX_RANGE_DAYS * DAY_MS), to: new Date(to) }
 }
 
+/** As far back and on as a chart draws on the widest screen: it stops at a year back and three on, or a screen from today where that is more. */
+const START_BACK_DAYS = 800
+const START_ON_DAYS = 2600
+
+/** The start times a roadmap shows: any further off is on no chart. */
+export function startRange(now: Date): Range {
+  const today = dayStart(now)
+  return { from: new Date(today - START_BACK_DAYS * DAY_MS), to: new Date(today + START_ON_DAYS * DAY_MS) }
+}
+
 export type RunSlice = { runId: string; taskId: string; status: RunRow['status']; start: string; end: string | null }
 
 /**

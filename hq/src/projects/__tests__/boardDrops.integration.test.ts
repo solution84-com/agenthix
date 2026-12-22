@@ -41,7 +41,7 @@ const ordered = async (projectId: string) =>
   (await prisma.task.findMany({ where: { projectId }, select: { title: true, rank: true } }))
     .sort((a, b) => compareRanks(a.rank!, b.rank!)).map(t => t.title)
 
-describe('a drop on a type\'s board', () => {
+describe('a drop on a type\'s board @SC-1793', () => {
   it('sets the column, and so the state, and the rank after the card above', async () => {
     const { project: p, make } = await project()
     const bug = await createTaskType({ projectId: p.id, name: 'Bug' })
@@ -66,7 +66,7 @@ describe('a drop on a type\'s board', () => {
   })
 })
 
-describe('a drop on the task state board', () => {
+describe('a drop on the task state board @SC-1793', () => {
   it('sets the state, landing on the type\'s default column for it', async () => {
     const { project: p, make } = await project()
     const bug = await createTaskType({ projectId: p.id, name: 'Bug' })
@@ -89,7 +89,7 @@ describe('a drop on the task state board', () => {
   })
 })
 
-describe('a drop on a field\'s board', () => {
+describe('a drop on a field\'s board @SC-1790 @SC-1793', () => {
   it('sets that value only, never the state, and clears it on "No value"', async () => {
     const { project: p, make } = await project()
     const field = await createCustomField({ projectId: p.id, name: 'Stage', options: [{ name: 'Design' }] })
@@ -103,7 +103,7 @@ describe('a drop on a field\'s board', () => {
   })
 })
 
-describe('the execution board', () => {
+describe('the execution board @SC-1793', () => {
   it('is never dragged', async () => {
     const { project: p, make } = await project()
     const t = await make('A')
@@ -111,7 +111,7 @@ describe('the execution board', () => {
   })
 })
 
-describe('a drop on a filtered board', () => {
+describe('a drop on a filtered board @SC-1793', () => {
   it('goes right after the visible card above it; the hidden tasks keep their order', async () => {
     const { project: p, make } = await project()
     const a = await make('A', { state: 'TODO' })

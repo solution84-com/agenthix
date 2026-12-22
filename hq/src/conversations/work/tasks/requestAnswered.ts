@@ -6,6 +6,7 @@
  */
 import { prisma } from 'wasp/server'
 import { settleOperation } from '../../coordinator/mailbox'
+import { markOperationNotificationsHandled } from '../../../notifications/handled'
 import { announce, moveOperation } from './taskOperations'
 
 export const DECLINED_LINE = 'The request was declined; the task waits for a person.'
@@ -14,7 +15,10 @@ export async function taskRequestAnswered(runId: string, answer: 'approve' | 'de
   const waiting = await prisma.operation.findMany({ where: { kind: 'TASK', runId, state: 'WAITING_FOR_APPROVAL' }, select: { id: true } })
   for (const { id } of waiting) {
     if (answer === 'approve') {
-      if (await moveOperation(id, ['WAITING_FOR_APPROVAL'], { state: 'QUEUED', runId: null })) await announce(id)
+      if (await moveOperation(id, ['WAITING_FOR_APPROVAL'], { state: 'QUEUED', runId: null })) {
+        await markOperationNotificationsHandled(id)
+        await announce(id)
+      }
     } else {
       await settleOperation(id, { state: 'CANCELLED', result: { summary: DECLINED_LINE, runId } })
     }

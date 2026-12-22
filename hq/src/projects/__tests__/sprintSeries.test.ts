@@ -9,7 +9,7 @@ const day = (s: string) => new Date(`${s}T00:00:00.000Z`)
 const sprint = (number: number, start: string, finish: string, finishedAt: Date | null | 'planned' = null) =>
   ({ id: `s${number}`, number, startDate: day(start), finishDate: day(finish), startedAt: finishedAt === 'planned' ? null : day(start), finishedAt: finishedAt === 'planned' ? null : finishedAt })
 
-describe('a sprint\'s dates', () => {
+describe('a sprint\'s dates @SC-1795', () => {
   it('run from its first day to its last, both included', () => {
     expect(spanFrom(new Date('2026-11-03T15:00:00Z'), 14)).toEqual({ startDate: day('2026-11-03'), finishDate: day('2026-11-16') })
     expect(sprintDays({ startDate: day('2026-11-03'), finishDate: day('2026-11-16') })).toBe(14)
@@ -28,7 +28,7 @@ describe('a sprint\'s dates', () => {
   })
 })
 
-describe('the series', () => {
+describe('the series @SC-1795', () => {
   const series = [
     sprint(1, '2026-10-06', '2026-10-19', day('2026-10-19')),
     sprint(3, '2026-11-03', '2026-11-16'),
@@ -62,7 +62,7 @@ describe('the series', () => {
   })
 })
 
-describe('days left and overdue (N7)', () => {
+describe('days left and overdue (N7) @SC-1797', () => {
   const s = sprint(4, '2026-11-03', '2026-11-14')
   it('counts today as a day left, and none after the last day', () => {
     expect(daysLeft(s, new Date('2026-11-14T20:00:00Z'))).toBe(1)
@@ -76,7 +76,7 @@ describe('days left and overdue (N7)', () => {
   })
 })
 
-describe('a sprint\'s title', () => {
+describe('a sprint\'s title @SC-1795', () => {
   it('keeps the number through a rename', () => {
     expect(sprintTitle({ number: 12, name: null })).toBe('Sprint 12')
     expect(sprintTitle({ number: 12, name: 'Pricing push' })).toBe('Sprint 12 · Pricing push')

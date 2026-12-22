@@ -11,6 +11,9 @@ import { api } from 'wasp/client/api'
  * to every caller that asks for the same path while it lives — a session's
  * sidebar row and its open chat panel can show the same agent at once.
  *
+ * The browser keeps the picture at that address until the link expires, so the same link is a picture shown again without
+ * asking the relay; HQ also gives the same link again after a reload (`reusePictureTickets`).
+ *
  * An entry is dropped a minute before its link expires, so the next caller
  * gets a fresh one; an image already on screen stays, since the browser has it.
  * A failure is not cached: the next mount tries again.

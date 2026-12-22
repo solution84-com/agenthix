@@ -53,6 +53,9 @@ describe('a conversation file on hq\'s relay @SC-2245 @SC-2247', () => {
     expect(a.headers['content-type']).toMatch(/^text\/html/)
     expect(a.headers['content-length']).toBe('23')
     expect(a.headers['content-security-policy']).toBe('sandbox')
+    expect(a.headers['cache-control']).toBe('private, no-store')
+    const image = await ask(relay.port, `/t/${await ticket(photo, 'checkout-bug.png')}`)
+    expect([image.status, image.headers['cache-control']]).toEqual([200, 'private, no-store'])
   })
 
   it('serves a range across chunks, and the whole of a large file', async () => {

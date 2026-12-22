@@ -62,7 +62,9 @@ Fleet admins have their own about machines, raised and cleared the same way (`hq
 machine not heard from for 10 minutes — unless it was stopped on purpose, or its fleet admins chose not to be told —
 and a machine that left by itself, until it is removed in the Fleet Console ([the fleet](../fleet/fleet.md)).
 
-Three more go to organisation admins, worked out afresh whenever an admin's notifications are read:
+Three more go to organisation admins, worked out afresh whenever one of their facts changes — an agent made, changed
+or deleted, an invitation revoked or accepted, who the admins are, a proposal arriving in or leaving review — and
+every five minutes, since an invitation turns a week old with nobody doing anything (`hq/src/notifications/noticeSweep.ts`):
 
 | Kind (`type`) | What it says | How it clears |
 |---|---|---|
@@ -83,8 +85,8 @@ The panel lists **Needs you** first, then **Earlier**, each newest first.
 - **Needs you** holds every notification of a kind that asks for an action, until it is **handled**. Seeing it
   does not handle it.
 - **Earlier** holds the rest: notices that ask for nothing, and anything handled.
-- **One item per task.** A task appears once, by its latest request or notice; reading the list hands the older
-  ones.
+- **One item per task.** A task appears once, by its latest request or notice; raising a newer one handles
+  the older ones, whoever they went to.
 - **Every item is two lines and one action**: what it is, with the task's key; then why, in one line. A tool
   request's one button approves it at once; tapping the item opens the request inside the panel, with what the
   agent wants to run and its reason, Approve, Deny and a link to the task.
@@ -109,14 +111,21 @@ put the bell out while a site is still down. The Needs you heading, and Home's c
 A request no longer waits once its run has moved on or someone answered it, whoever they were. hq then marks
 the task's `tool_approval` and `task_waiting` notifications `handled`, for everyone they went to:
 
-- when a new run of the task is dispatched;
-- when anyone approves or rejects the task's request, from the panel, the task or the conversation.
+- when anyone approves or rejects the task's request, from the panel, the task or the conversation;
+- when anything newer replaces the request: a message into the task's session, a new run, or a newer notice;
+- after any write of the task's run state that leaves it waiting no more — run again, stopped, dismissed, ended,
+  released (`hq/src/notifications/taskNotices.ts`, called with the boards' own notice of the change);
+- when the task, or the session that asked, is deleted.
 
-Some paths do not pass through either point — a task stopped or dismissed by hand, for example. So when a
-person's list is read, hq also checks what is still under Needs you: a tool request whose session has no run
-pending approval any more, and a waiting notice whose task is no longer blocked or failed, are handled then. A
-site that cannot be asked leaves the request as it is; it is never cleared on a guess. A handled item's second
-line says it is no longer waiting.
+A conversation's approval is handled when it is answered or stopped, and whatever else ends the work that asked.
+
+**Reading writes nothing.** A person's list, Home's count and Needs attention are each read through one more check, so
+a request that was answered is never shown as waiting even if its clearing was missed: a tool request whose session has
+no run pending approval any more, a waiting notice whose task is no longer blocked or failed, and a conversation's
+approval whose work no longer waits are shown under Earlier. It costs one question to a site for each open tool request
+whose task is still blocked (`hq/src/notifications/staleRequests.ts`). A request from a run that a message into the
+task's session started does not block the task, so only its session's newest run says whether it still waits. A site that cannot be asked leaves the request as
+it is; it is never put away on a guess. A handled item's second line says it is no longer waiting.
 
 A task's notifications are matched to the task by their link (`/tasks/KEY-N`), because a notification has no
 task column of its own.
@@ -129,7 +138,7 @@ task column of its own.
 | Which kinds need the person, grouping, what is new, one per task | `hq/src/notifications/notificationKinds.ts` |
 | The two lines | `hq/src/notifications/notificationText.ts` |
 | Reading, marking seen, dismissing | `hq/src/notifications/queries.ts`, `actions.ts` |
-| Handling a task's requests; clearing those that stopped waiting | `hq/src/notifications/handled.ts`, `staleRequests.ts` |
+| Handling a task's requests; settling them when the task changes; the check made on reading | `hq/src/notifications/handled.ts`, `taskNotices.ts`, `staleRequests.ts` |
 | Persistent notifications: raising, updating, reopening, clearing | `hq/src/notifications/persistent.ts` |
 | Raising them | `hq/src/agents/approvalNotification.ts`, `taskSessionApproval.ts`, `taskWaitingNotification.ts`; `hq/src/sites/channel/siteEventHandler.ts` (a person's expired Claude login); `hq/src/providers/notices.ts` (providers); `hq/src/sites/siteNotifications.ts`; `hq/src/notifications/adminNotices.ts` (Bypassed, invitations, proposed teams); `hq/src/automation/routineFailing.ts` |
 | Needs attention | `hq/src/notifications/needsAttention.ts` |

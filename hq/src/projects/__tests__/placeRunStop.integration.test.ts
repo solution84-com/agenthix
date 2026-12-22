@@ -56,7 +56,7 @@ async function busyProject() {
   return { admin, member, project, running, queued, held, blocked }
 }
 
-describe('stopPlaceRuns in a project @SC-1808', () => {
+describe('stopPlaceRuns in a project @SC-1808 @SC-1809', () => {
   it("withdraws its queued tasks, stops its running ones and the caller's own conversations there", async () => {
     const c = await busyProject()
     const elsewhere = await createProject()

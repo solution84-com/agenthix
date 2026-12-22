@@ -21,7 +21,7 @@ beforeEach(() => {
   scoped.mockResolvedValue({ id: 'task-1', projectId: 'p-1', runState: 'RUN_ACTIVE' })
 })
 
-describe('run_task from inside a task\'s own run', () => {
+describe('run_task from inside a task\'s own run @SC-1810', () => {
   it('is refused, by the task\'s id however the agent named it, and nothing is started', async () => {
     await expect(runTaskOp(run('task-1'), { taskId: 'SHOP-7' })).rejects.toMatchObject({ code: 'forbidden', message: OWN_TASK })
     expect(db.task.findUnique).not.toHaveBeenCalled()

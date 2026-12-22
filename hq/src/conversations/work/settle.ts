@@ -8,6 +8,7 @@ import type { Prisma } from '@prisma/client'
 import { OUTSTANDING_OPERATION_STATES } from '../../shared/conversations/protocol'
 import type { Mailbox, OperationEnd, SettleOperation } from '../contract'
 import { sealJson } from '../sealing'
+import { markOperationNotificationsHandled } from '../../notifications/handled'
 
 export function createSettleOperation(mailbox: () => Mailbox): SettleOperation {
   return async (operationId, end: OperationEnd) => {
@@ -26,6 +27,8 @@ export function createSettleOperation(mailbox: () => Mailbox): SettleOperation {
       data,
     })
     if (count === 0) return false
+    // Ended while it waited for approval, whatever ended it: nothing is left to answer.
+    await markOperationNotificationsHandled(operationId)
     await mailbox().operationEnded(operationId)
     return true
   }

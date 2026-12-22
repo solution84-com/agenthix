@@ -50,7 +50,7 @@ beforeEach(async () => {
   await prisma.projectAgent.create({ data: { projectId: w.projectId, agentId: 'agent-1' } })
 })
 
-describe('create_routine', () => {
+describe('create_routine @SC-1829', () => {
   it.each(['pulse', 'schedule', 'agent'] as const)("is refused in a run the %s started — unattended work, a routine's own run included, never schedules work", async (startedBy) => {
     await expectCode(createRoutineOp(chat({ startedBy }), args()), 'forbidden', /only available when a person asked/)
     expect(await prisma.routine.count()).toBe(0)
@@ -88,7 +88,7 @@ describe('create_routine', () => {
   })
 })
 
-describe('update_routine', () => {
+describe('update_routine @SC-1829', () => {
   let routineId: string
   beforeEach(async () => {
     routineId = ((await createRoutineOp(chat(), args())) as { routineId: string }).routineId
@@ -125,7 +125,7 @@ describe('update_routine', () => {
   })
 })
 
-describe("a routine's cron rule is read in its person's timezone", () => {
+describe("a routine's cron rule is read in its person's timezone @SC-1829", () => {
   const noZone = () => { const { timezone: _omit, ...rest } = args(); return rest }
 
   beforeEach(async () => {
@@ -172,7 +172,7 @@ describe("a routine's cron rule is read in its person's timezone", () => {
   })
 })
 
-describe('the tools agents see', () => {
+describe('the tools agents see @SC-1829', () => {
   it("their words say times are read in the person's timezone unless one is named", () => {
     const describedAs = (tool: string, arg: string) => (CONTROL_PLANE_TOOLS.find((t) => t.name === tool)!.schema[arg] as { description?: string }).description
     expect(describedAs('set_task_schedule', 'timezone')).toMatch(/Default: the person's you work for/)

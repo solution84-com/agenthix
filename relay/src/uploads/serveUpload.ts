@@ -8,18 +8,19 @@
  *     a path core's upload patterns accept.
  *  2. The file opened without following a link (`openUpload`).
  *  3. The version from the open descriptor's own stat, so the file checked is the file read.
- *  4. The answer by the door's rule, then the whole file or one range, at the pace the browser reads.
+ *  4. The answer by the door's rule, then the whole file or one range, at the pace the browser reads. A picture is the
+ *     browser's to keep until its ticket expires; anything else is never stored.
  */
 import type { ServerResponse } from 'node:http'
 import type { FileHandle } from 'node:fs/promises'
 import path from 'node:path'
 import {
-  FILE_TICKET_TOKEN_TYPE, TICKET_PURPOSES, contentTypeForName, fileVersion, parseByteRange,
+  FILE_TICKET_TOKEN_TYPE, TICKET_PURPOSES, contentTypeForName, fileVersion, isPictureUploadPath, parseByteRange,
   verifyRelayToken, type FileServeHead, type JsonWebKeySet, type RelayDoor,
 } from '@agenthix/core'
 import type { KeySet } from '../keySet'
 import { BARE_REFUSAL, bareRefuses } from '../http/door'
-import { answerPlain, setFileHeaders, type ServedHead } from '../http/responseHeaders'
+import { answerPlain, keepUntilTicketExpires, setFileHeaders, type ServedHead } from '../http/responseHeaders'
 import { answerRefusal } from '../http/serveStream'
 import { openUpload, type UploadFolder } from './uploadFolder'
 
@@ -80,6 +81,8 @@ export async function serveUpload(req: UploadRequest, res: ServerResponse, deps:
       contentType: contentTypeForName(fileName), purpose: claims.purpose, fileName,
     }
     setFileHeaders(res, head as ServedHead, req.door)
+    // Said by the path hq signed, never by the file's name or type; every refusal above stays `no-store`.
+    if (isPictureUploadPath(claims.path)) keepUntilTicketExpires(res, claims.exp, deps.now())
     res.writeHead(head.status)
     const span = range ?? (stat.size > 0 ? { start: 0, end: stat.size - 1 } : null)
     if (req.headOnly || !span || res.destroyed) {

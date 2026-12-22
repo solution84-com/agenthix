@@ -41,7 +41,7 @@ const setState = (runState: 'RUN_NONE' | 'RUN_FAILED' | 'RUN_BLOCKED' | 'RUN_ACT
   prisma.task.update({ where: { id: 't1' }, data: { runState } })
 const t1 = () => prisma.task.findUniqueOrThrow({ where: { id: 't1' } })
 
-describe('run_task', () => {
+describe('run_task @SC-1810', () => {
   it.each([
     ['RUN_FAILED', /failed its last run/],
     ['RUN_BLOCKED', /blocked until a person acts/],
@@ -75,7 +75,7 @@ describe('run_task', () => {
     expect(runTask).not.toHaveBeenCalled()
   })
 
-  it("past the organisation's maximum depth it is not started", async () => {
+  it("past the organisation's maximum depth it is not started @SC-1811", async () => {
     await setState('RUN_NONE')
     await projectAutomation(w.projectId, { maxDepth: 0 })
     await prisma.task.update({ where: { id: 't0' }, data: { queueDepth: 0 } })
@@ -102,7 +102,7 @@ describe('run_task', () => {
   })
 })
 
-describe("run_task: only at a person's request, and what it starts is the agent's (adr-0087, adr-0091)", () => {
+describe("run_task: only at a person's request, and what it starts is the agent's (adr-0087, adr-0091) @SC-1810", () => {
   const agent2 = expect.objectContaining({ id: 'agent-2' })
 
   it("a run a person started starts a run that is the agent's, not the person's — the turn limit applies to it", async () => {

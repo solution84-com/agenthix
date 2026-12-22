@@ -21,6 +21,7 @@ import { Logger } from '../../../server/utils/logger'
 import { handleTaskRunStatus } from '../tasks/runListener'
 import { RUN_NOT_ON_SITE } from './workers'
 import { eachOperation } from './each'
+import { taskOperationsFor } from './onSite'
 
 const logger = new Logger('ConversationReconcile')
 
@@ -86,7 +87,7 @@ const SELECT = { id: true, state: true, siteId: true, runId: true, taskId: true,
 /** Every outstanding TASK operation whose task runs on this site. */
 export async function reconcileTasksOn(siteId: string): Promise<void> {
   const ops = await prisma.operation.findMany({
-    where: { kind: 'TASK', state: { in: ['RUNNING', 'UNCERTAIN', 'ACCEPTED', 'QUEUED'] } },
+    where: { id: { in: await taskOperationsFor(siteId) } },
     select: SELECT,
     orderBy: { createdAt: 'asc' },
   })

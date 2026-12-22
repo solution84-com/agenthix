@@ -19,7 +19,7 @@ describe('the scheduler', () => {
     expect(msToNextMinute(new Date('2026-10-03T10:00:00.000Z'))).toBe(60_000)
   })
 
-  it('fires the routines that are due and starts the start times that are due, and nothing else (adr-0175, adr-0177)', async () => {
+  it('fires the routines that are due and starts the start times that are due, and nothing else (adr-0175, adr-0177) @SC-1801 @SC-1821', async () => {
     await tick(new Date())
     expect(calls).toEqual(['routines', 'schedules'])
   })

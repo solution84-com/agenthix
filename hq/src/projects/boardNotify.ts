@@ -3,11 +3,13 @@
  * refreshes on). A task is on no board (adr-0176), so every board of its project may show it: the event goes to the
  * project's own room, `board:<projectId>`, which every board of it joins, the built-in ones included, and to each
  * saved board's room. Every write of a task's place or run state calls one of these after it, so a board never shows
- * a state that has already moved on. A notification never fails the write it follows.
+ * a state that has already moved on. The notices that waited on the tasks are settled here too, for the same reason
+ * (`notifications/taskNotices.ts`). A notification never fails the write it follows.
  */
 import { prisma } from 'wasp/server'
 import type { Prisma } from '@prisma/client'
 import { Logger } from '../server/utils/logger'
+import { settleProjectTaskNotices, settleTaskNotices } from '../notifications/taskNotices'
 import { readPlanIn } from './planning/planRead'
 
 const logger = new Logger('BoardNotify')
@@ -29,12 +31,13 @@ async function safely(what: string, fn: () => Promise<void>): Promise<void> {
 }
 
 /** The boards of these tasks' projects, each told once. */
-export function notifyBoardsOfTasks(taskIds: string[]): Promise<void> {
-  return safely('a task change', async () => {
+export async function notifyBoardsOfTasks(taskIds: string[]): Promise<void> {
+  await safely('a task change', async () => {
     if (taskIds.length === 0) return
     const tasks = await prisma.task.findMany({ where: { id: { in: taskIds } }, select: { projectId: true } })
     await emitToProjects(tasks.map(t => t.projectId))
   })
+  await settleTaskNotices(taskIds)
 }
 
 /** The projects of the tasks `where` selects, read before a bulk write changes what it selects. */
@@ -67,10 +70,16 @@ export async function projectsShowingMilestones(milestoneIds: readonly string[])
 
 /** A change of these milestones, told as a task's is: each project's room hears that something of it changed, and nothing of what or where. */
 export async function notifyMilestones(...milestoneIds: (string | null | undefined)[]): Promise<void> {
-  await notifyProjectBoards(await projectsShowingMilestones(milestoneIds.filter((id): id is string => !!id)))
+  await emitProjectBoards(await projectsShowingMilestones(milestoneIds.filter((id): id is string => !!id)))
 }
 
-/** Every board of these projects. */
-export function notifyProjectBoards(projectIds: string | string[]): Promise<void> {
-  return safely('a task change', () => emitToProjects(typeof projectIds === 'string' ? [projectIds] : projectIds))
+function emitProjectBoards(projectIds: string[]): Promise<void> {
+  return safely('a task change', () => emitToProjects(projectIds))
+}
+
+/** Every board of these projects, whose tasks changed. */
+export async function notifyProjectBoards(projectIds: string | string[]): Promise<void> {
+  const ids = typeof projectIds === 'string' ? [projectIds] : projectIds
+  await emitProjectBoards(ids)
+  await settleProjectTaskNotices(ids)
 }

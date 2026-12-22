@@ -24,7 +24,7 @@ import * as dispatchFake from '../../test/fakes/dispatchService'
 import { dispatchRoutineRun, routineRunInput } from '../routineDispatch'
 import { createProjectWithUsers, routineIn } from './automationWorld'
 
-describe("a routine run's dispatch", () => {
+describe("a routine run's dispatch @SC-1824", () => {
   it("runs in a chat session of its own, the run's person's, in the project's storage, and names the routine", async () => {
     const { project, users } = await createProjectWithUsers()
     const agent = await prisma.agent.create({ data: { id: 'agent-1', name: 'Reviewer', handle: 'reviewer' } })

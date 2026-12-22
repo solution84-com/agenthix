@@ -16,7 +16,7 @@ const message = (raw: unknown): string => {
   return ''
 }
 
-describe('a task template\'s content', () => {
+describe('a task template\'s content @SC-1827', () => {
   it('reads types with their columns and fields with their options', () => {
     const t = readTaskTemplate({ types: [contentPiece], fields: [channel] })
     expect(t.types[0]!.columns.map(c => [c.name, c.state, c.defaultForState, c.colour])).toEqual([
@@ -60,7 +60,7 @@ describe('a task template\'s content', () => {
   })
 })
 
-describe('installing a task template', () => {
+describe('installing a task template @SC-1826', () => {
   it('adds what the project lacks and leaves alone a type or field of the same name, ignoring case', () => {
     const t = readTaskTemplate({ types: [contentPiece], fields: [channel] })
     const plan = taskTemplateInstallPlan(t, { typeNames: ['Task', 'Epic'], fieldNames: ['channel'] })

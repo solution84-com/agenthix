@@ -324,8 +324,10 @@ or `disabled:` (the hover is written `not-disabled:hover:`), and `bg-accent` wit
 button: `BUTTON_PRIMARY`), `role="alert"` outside the attention dialog (an inline alert: the few that stay, a field's
 error among them, are listed in the test by why), the retired message helpers (`RefusedAction`, `ErrorDialog`,
 `FormError`, `ErrorLine`, `readFailure`, the old confirm dialogs) by name or by file, the browser's `alert`, `confirm`
-and `prompt` (a function of the file's own named `confirm` is not one), a `useAttentionWhen`, `ShowAttention` or
-(in the Fleet Console) `Notice` without a `kind`, and a site's silence (`UnansweredSitesNotice`, `SilentSitesLine`)
+and `prompt` (a function of the file's own named `confirm` is not one, but only where it is declared), a `useAttentionWhen`,
+`ShowAttention` or (in the Fleet Console) `Notice` without a `kind`, a dialog handed a query's failure (a read that failed is
+a nudge, never the dialog), a menu, listbox, dialog or tooltip drawn in a fill of the page's own states (`bg-surface-2`,
+`bg-field`…) and not `bg-popover`, which the dark theme re-steps those fills under, and a site's silence (`UnansweredSitesNotice`, `SilentSitesLine`)
 drawn as a dialog. `console-web` keeps its own palette, so only the hex and palette rules apply there. A match
 that stays on purpose is on the `ALLOW` list in the test, with the reason (a data mark, a ticked box, Markdown the
 author wrote); keep that list short. An entry nothing needs any more fails the test.

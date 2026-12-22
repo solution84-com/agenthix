@@ -8,6 +8,7 @@ import type { OrgRole } from '../server/identity/rolePolicy'
 import { leaveRoomsNoLongerAllowed } from '../server/roomAccess'
 import { parseRiskRules } from './riskRules'
 import { redrawIfFollowsName } from '../pictures/service'
+import { syncAdminNotices } from '../notifications/adminNotices'
 
 type UpdateUserSettingsArgs = {
   config?: any
@@ -91,6 +92,8 @@ export const updateUserRole: UpdateUserRole<{ userId: string; role: OrgRole }, v
       update: { role: args.role },
     })
   })
+  // Who the admins are is who the admin notices are for.
+  await syncAdminNotices()
   // A role taken away may take a room with it.
   void leaveRoomsNoLongerAllowed([args.userId])
 }

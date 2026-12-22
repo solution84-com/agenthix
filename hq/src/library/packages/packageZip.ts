@@ -1,13 +1,11 @@
 /**
  * A library package's ZIP, read and written (`packageManifest.ts` has the
  * layout). An uploaded archive is untrusted even though importing needs an
- * admin, so reading it holds to the same bounds as an agent archive
- * (`agents/agentZipService.ts`): a ceiling on entries; declared sizes checked
- * first as a fast refusal; then real inflated bytes counted as they stream,
- * stopping the moment the total passes the cap, since a declared size can lie;
- * no symlink entries; one root folder; and every path checked with
- * `isValidPackagePath` (no `..`, absolute or backslash segments). A Finder
- * zip's `__MACOSX/` and dotfile metadata is skipped, not treated as an escape.
+ * admin, so it is opened by the bounded reader an agent archive goes through
+ * too (`zipArchive.ts`); here it must hold one root folder, and every path is
+ * checked with `isValidPackagePath` (no `..`, absolute or backslash segments).
+ * A Finder zip's `__MACOSX/` and dotfile metadata is skipped, not treated as
+ * an escape.
  *
  * An asset's package is read stricter (`readZipEntries`, spec part 3 *The
  * protocol* 2, security review H1): JSZip keeps one file per name, so two
@@ -18,8 +16,7 @@
 import JSZip from 'jszip'
 import { isValidPackagePath, PACKAGE_MAX_BYTES } from '@agenthix/core'
 import { PACKAGE_MANIFEST_FILE, PackageManifestError, parseManifest, type PackageManifest } from './packageManifest'
-
-const MAX_ENTRIES = 2000
+import { isFinderMetadata, MAX_ARCHIVE_ENTRIES, openArchive, type ArchiveProblem } from './zipArchive'
 
 export type PackageFile = { path: string; content: Buffer }
 
@@ -34,88 +31,16 @@ export type ReadPackage = {
 
 export class PackageZipError extends Error {}
 
-const isFinderMetadata = (name: string) => {
-  const first = name.split('/')[0]
-  return first.startsWith('__') || first.startsWith('.')
-}
-
-function assertDeclaredShape(zip: JSZip): void {
-  const entries = Object.values(zip.files)
-  if (entries.length > MAX_ENTRIES) throw new PackageZipError(`Invalid package: more than ${MAX_ENTRIES} entries`)
-  let declared = 0
-  for (const file of entries) {
-    if (file.dir) continue
-    const mode = (file as unknown as { unixPermissions?: number | null }).unixPermissions
-    if (typeof mode === 'number' && (mode & 0xf000) === 0xa000) throw new PackageZipError(`Invalid package: ${file.name} is a symlink`)
-    declared += (file as unknown as { _data?: { uncompressedSize?: number } })._data?.uncompressedSize ?? 0
+function refusal(p: ArchiveProblem): PackageZipError {
+  switch (p.kind) {
+    case 'malformed': return new PackageZipError('Invalid package: not a ZIP archive')
+    case 'zip64': return new PackageZipError('Invalid package: ZIP64 archives are not read')
+    case 'entries': return new PackageZipError(`Invalid package: more than ${MAX_ARCHIVE_ENTRIES} entries`)
+    case 'declared': return new PackageZipError(`Invalid package: its content is over the limit of ${PACKAGE_MAX_BYTES} bytes`)
+    case 'symlink': return new PackageZipError(`Invalid package: ${p.name} is a symlink`)
+    case 'inflated': return new PackageZipError(`Invalid package: its content passed the limit of ${PACKAGE_MAX_BYTES} bytes`)
+    case 'unreadable': return new PackageZipError(`Invalid package: ${p.name} could not be read: ${p.reason}`)
   }
-  if (declared > PACKAGE_MAX_BYTES) throw new PackageZipError(`Invalid package: its content is over the limit of ${PACKAGE_MAX_BYTES} bytes`)
-}
-
-/** Reads one entry, counting real bytes against the archive-wide budget and stopping at the cap. */
-function readCounted(file: JSZip.JSZipObject, budget: { used: number }): Promise<Buffer> {
-  return new Promise((resolve, reject) => {
-    const chunks: Buffer[] = []
-    let settled = false
-    // JSZip's internal stream (what .async() is built on) only flows once resumed,
-    // so pausing it and never resuming abandons the inflate where it stands.
-    type Stream = { on(event: string, cb: (...args: never[]) => void): Stream; resume(): Stream; pause(): Stream }
-    const stream = (file as unknown as { internalStream(type: 'nodebuffer'): Stream }).internalStream('nodebuffer')
-    stream.on('data', (chunk: Buffer) => {
-      if (settled) return
-      budget.used += chunk.length
-      if (budget.used > PACKAGE_MAX_BYTES) {
-        settled = true
-        stream.pause()
-        reject(new PackageZipError(`Invalid package: its content passed the limit of ${PACKAGE_MAX_BYTES} bytes`))
-        return
-      }
-      chunks.push(chunk)
-    })
-    stream.on('error', (err: Error) => {
-      if (settled) return
-      settled = true
-      reject(new PackageZipError(`Invalid package: ${file.name} could not be read: ${err.message}`))
-    })
-    stream.on('end', () => {
-      if (settled) return
-      settled = true
-      resolve(Buffer.concat(chunks))
-    })
-    stream.resume()
-  })
-}
-
-async function loadZip(buffer: Buffer): Promise<JSZip> {
-  let zip: JSZip
-  try {
-    zip = await JSZip.loadAsync(buffer, { createFolders: false })
-  } catch {
-    throw new PackageZipError('Invalid package: not a ZIP archive')
-  }
-  assertDeclaredShape(zip)
-  return zip
-}
-
-const EOCD = Buffer.from([0x50, 0x4b, 0x05, 0x06])
-const CENTRAL_HEADER = 0x02014b50
-
-/** How many records the central directory really holds, walked as JSZip walks it. */
-function centralDirectoryRecords(buffer: Buffer): number {
-  const end = buffer.lastIndexOf(EOCD)
-  if (end < 0 || end + 22 > buffer.length) throw new PackageZipError('Invalid package: not a ZIP archive')
-  const size = buffer.readUInt32LE(end + 12)
-  if (buffer.readUInt16LE(end + 10) === 0xffff || size === 0xffffffff || buffer.readUInt32LE(end + 16) === 0xffffffff) {
-    throw new PackageZipError('Invalid package: ZIP64 archives are not read')
-  }
-  let at = end - size
-  if (at < 0) throw new PackageZipError('Invalid package: not a ZIP archive')
-  let records = 0
-  while (at + 46 <= end && buffer.readUInt32LE(at) === CENTRAL_HEADER) {
-    records++
-    at += 46 + buffer.readUInt16LE(at + 28) + buffer.readUInt16LE(at + 30) + buffer.readUInt16LE(at + 32)
-  }
-  return records
 }
 
 export type ZipEntry = { name: string; content: Buffer }
@@ -125,33 +50,31 @@ export type ZipEntry = { name: string; content: Buffer }
  * entry's name, folders included, before any content is inflated, and throws to refuse.
  */
 export async function readZipEntries(buffer: Buffer, checkNames: (names: string[]) => void): Promise<ZipEntry[]> {
-  const zip = await loadZip(buffer)
+  const zip = await openArchive(buffer, refusal)
   const entries = Object.values(zip.files)
-  if (entries.length !== centralDirectoryRecords(buffer)) {
+  if (entries.length !== zip.records) {
     throw new PackageZipError('Invalid package: two entries in it have the same name')
   }
   for (const file of entries) {
-    const original = (file as unknown as { unsafeOriginalName?: string }).unsafeOriginalName
+    const original = file.unsafeOriginalName
     if (original !== undefined && original !== file.name) throw new PackageZipError(`Invalid package: unsafe path ${original}`)
   }
   checkNames(entries.map(f => f.name))
-  const budget = { used: 0 }
   const out: ZipEntry[] = []
   for (const file of entries.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))) {
-    if (!file.dir) out.push({ name: file.name, content: await readCounted(file, budget) })
+    if (!file.dir) out.push({ name: file.name, content: await zip.read(file) })
   }
   return out
 }
 
 export async function readPackageZip(buffer: Buffer): Promise<ReadPackage> {
-  const zip = await loadZip(buffer)
+  const zip = await openArchive(buffer, refusal)
   const names = Object.keys(zip.files).filter(n => !isFinderMetadata(n))
   const roots = new Set(names.map(n => n.split('/')[0]))
   const [root] = roots
   if (roots.size !== 1 || !root || !names.every(n => n.startsWith(`${root}/`))) {
     throw new PackageZipError('Invalid package: everything in it must sit in one folder')
   }
-  const budget = { used: 0 }
   const files: PackageFile[] = []
   let manifest: PackageManifest | null = null
   for (const name of names.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))) {
@@ -159,7 +82,7 @@ export async function readPackageZip(buffer: Buffer): Promise<ReadPackage> {
     if (file.dir) continue
     const relative = name.slice(root.length + 1)
     if (!isValidPackagePath(relative)) throw new PackageZipError(`Invalid package: unsafe path ${relative}`)
-    const content = await readCounted(file, budget)
+    const content = await zip.read(file)
     if (relative !== PACKAGE_MANIFEST_FILE) {
       files.push({ path: relative, content })
       continue

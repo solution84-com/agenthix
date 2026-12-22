@@ -31,7 +31,7 @@ async function project() {
   return { project: p, builtIn, make }
 }
 
-describe('task types', () => {
+describe('task types @SC-1782', () => {
   it('adds a type with one column per state, last in the list, and refuses a name taken in any case', async () => {
     const { project: p } = await project()
     const bug = await createTaskType({ projectId: p.id, name: 'Bug', icon: 'bug' })
@@ -82,7 +82,7 @@ describe('task types', () => {
   })
 })
 
-describe("a type's columns", () => {
+describe("a type's columns @SC-1783", () => {
   it('adds a column after its state\'s others, never the default, and keeps the states\' order', async () => {
     const { builtIn } = await project()
     const view = await addTypeColumn({ typeId: builtIn.TASK, name: 'Review', colour: 'warning', state: 'IN_PROGRESS' })

@@ -16,6 +16,12 @@ vi.mock('wasp/server', async () => {
 })
 vi.mock('../../server/dashboard/debouncedPush', () => import('../../test/fakes/debouncedPush'))
 // The site's answer for the workspace's connection: none, so the mint gate refuses GITHUB_TOKEN.
+// The token's issuer: revoking one is asked of GitHub, which a test never reaches.
+const revoked = vi.hoisted(() => [] as string[])
+vi.mock('../../github/mintGate', async () => ({
+  ...(await vi.importActual<object>('../../github/mintGate')),
+  revokeGateToken: vi.fn(async (token: string) => { revoked.push(token); return true }),
+}))
 vi.mock('../../storage/workspaceStore', async () => ({
   ...(await vi.importActual<object>('../../storage/workspaceStore')),
   getRepoForTarget: vi.fn(async () => null),
@@ -33,6 +39,8 @@ import { handleWorkflowResultEvent, handleWorkflowStepEvent } from '../runsEvent
 import { addSecret } from '../../secrets/store'
 import { addVariable } from '../../secrets/variables'
 import { maskFormHmac } from '../runsMasking'
+import { encryptBytesBound } from '../../server/crypto/secretCrypto'
+import { mintedTokenAssociatedData } from '../integrationValues'
 
 const CANARY = 'CANARY-7c1a-not-a-real-secret-55e2'
 const OTHER = 'CANARY-other-secret-of-the-place-91'
@@ -233,6 +241,61 @@ describe('starting a run', () => {
     await expect(start(asPerson(member.id), standInSite('unreachable').deps)).rejects.toMatchObject({ statusCode: 503 })
     expect(await prisma.workflowRun.count({ where: { workflowId } })).toBe(0)
     expect(await prisma.secretRecord.count({ where: { action: 'USED' } })).toBe(0)
+  })
+
+  describe('when the site may or may not have taken it @SC-1292', () => {
+    const TOKEN = 'ghs_canary_minted_for_the_run_5d1e'
+
+    /** A site that holds the run's token as hq minted it, then answers that it lost touch (`sent: 'unknown'`). */
+    function lostTouch(during?: (runId: string) => Promise<void>, stopFails = false) {
+      const { deps, sent, stops } = standInSite()
+      deps.site = {
+        ...deps.site,
+        async run(_siteId, instruction) {
+          sent.push({ siteId, instruction })
+          const id = crypto.randomUUID()
+          await prisma.workflowMintedToken.create({
+            data: { id, runId: instruction.runId, placeType: 'project', placeId: place.id, name: 'GITHUB_TOKEN',
+              ciphertext: encryptBytesBound(Buffer.from(TOKEN), mintedTokenAssociatedData(id, place)), expiresAt: new Date(Date.now() + 3_600_000) },
+          })
+          await during?.(instruction.runId)
+          return { sent: 'unknown' }
+        },
+      }
+      deps.stop = { async stop(_siteId, p) { stops.push(p.runId); if (stopFails) throw new Error('no answer'); return { stopped: true, reached: true } } }
+      return { deps, stops }
+    }
+
+    it('fails the run saying it may have run in part, asks the site to stop it, revokes its tokens, and keeps what it recorded', async () => {
+      revoked.length = 0
+      const { deps, stops } = lostTouch()
+      const { runId } = await start(asPerson(member.id), deps)
+      const run = await prisma.workflowRun.findUniqueOrThrow({ where: { id: runId } })
+      expect(run).toMatchObject({ state: 'FAILED', failureCode: 'site_error', failureMessage: expect.stringMatching(/may have run in part.*asked the site to stop it/) })
+      expect(run.endedAt).not.toBeNull()
+      expect(stops).toEqual([runId])
+      expect(revoked).toEqual([TOKEN])
+      expect(await prisma.workflowMintedToken.findMany({ where: { runId }, select: { revokedAt: true } })).toEqual([{ revokedAt: expect.any(Date) }])
+      expect(await prisma.secretRecord.count({ where: { action: 'USED' } })).toBeGreaterThan(0)
+    })
+
+    it('is as failed when the site cannot be asked to stop it', async () => {
+      revoked.length = 0
+      const { deps, stops } = lostTouch(undefined, true)
+      const { runId } = await start(asPerson(member.id), deps)
+      expect(stops).toEqual([runId])
+      expect((await prisma.workflowRun.findUniqueOrThrow({ where: { id: runId } })).state).toBe('FAILED')
+      expect(revoked).toEqual([TOKEN])
+    })
+
+    it('leaves a run alone that the site already ended before the answer was lost', async () => {
+      revoked.length = 0
+      const { deps } = lostTouch(async (runId) => {
+        await prisma.workflowRun.update({ where: { id: runId }, data: { state: 'PASSED', endedAt: new Date() } })
+      })
+      const { runId } = await start(asPerson(member.id), deps)
+      expect(await prisma.workflowRun.findUniqueOrThrow({ where: { id: runId } })).toMatchObject({ state: 'PASSED', failureCode: null })
+    })
   })
 
   it('refuses GITHUB_TOKEN through the mint gate when the workspace has no repository connected, leaving nothing @SC-1304', async () => {

@@ -30,7 +30,7 @@ async function world() {
 
 const person = (userId: string) => ({ kind: 'person' as const, userId })
 
-describe('making a routine', () => {
+describe('making a routine @SC-1816', () => {
   it('stores its cron rule and timezone, on, its first time Monday 09:00 in Sydney, for its maker', async () => {
     const { project, person: kai } = await world()
     const r = await createRoutine(project.id, input(), person(kai.id), NOW)
@@ -53,7 +53,7 @@ describe('making a routine', () => {
   })
 })
 
-describe('changing a routine (N6)', () => {
+describe('changing a routine (N6) @SC-1819', () => {
   it("makes it run on behalf of whoever changed it, and leaves its next time alone unless the schedule changed", async () => {
     const { project, person: kai, member: sam } = await world()
     const r = await createRoutine(project.id, input(), person(kai.id), NOW)
@@ -79,7 +79,7 @@ describe('changing a routine (N6)', () => {
   })
 })
 
-describe('when its person can no longer work in its project', () => {
+describe('when its person can no longer work in its project @SC-1823', () => {
   it('is switched off with the reason, and someone who works there switches it back on for themselves', async () => {
     const { project, person: kai, member: sam } = await world()
     const r = await createRoutine(project.id, input(), person(kai.id), NOW)

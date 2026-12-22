@@ -16,7 +16,7 @@ import { builtInTaskTypes, rankBetween } from '@agenthix/core'
 import { mkdirSync, readFileSync, utimesSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join, resolve } from 'node:path'
-import { assertGuideDatabase, assertGuideSecretsKey } from '../../scripts/guide/databaseUrls.mjs'
+import { WRONG_SECRETS_KEY, assertGuideDatabase, assertGuideSecretsKey, sealedRowCheck } from '../../scripts/guide/databaseUrls.mjs'
 import { seedAgentInstructions } from './guide-sample-agents.mjs'
 import { seedRuns } from './guide-sample-runs.mjs'
 import { seedAccess } from './guide-sample-access.mjs'
@@ -73,6 +73,18 @@ function seedTaskFile({ projectId, taskId, name, at, content }) {
   mkdirSync(dir, { recursive: true })
   writeFileSync(join(dir, name), content)
   utimesSync(join(dir, name), at, at)
+}
+
+// The key must be hq's: a row hq sealed at its first start (its token-signing key) has to open with it. Where hq has
+// sealed nothing yet there is nothing to compare, so the key is taken as given, as before.
+const sealed = await hq.siteSecret.findUnique({ where: { type: 'HQ_SIGNING_KEY' } })
+const keyCheck = sealedRowCheck(sealed?.value, process.env.SECRETS_MASTER_KEY)
+if (keyCheck === 'differs') {
+  console.error(`[seed-guide-data] ${WRONG_SECRETS_KEY}`)
+  process.exit(1)
+}
+if (keyCheck === 'unchecked') {
+  console.warn('[seed-guide-data] hq has sealed nothing on these databases yet, so SECRETS_MASTER_KEY could not be checked against hq\'s; using it as given.')
 }
 
 const defaultSite = await hq.executionSite.findFirst({ where: { isDefault: true } })

@@ -25,6 +25,7 @@ import { handleWorkerRunStatus } from '../workers/runEvents'
 import { continueAfterAnswerText, frameOfRun } from '../workers/runReads'
 import { isBriefInput } from '../workers/opening'
 import { eachOperation } from './each'
+import { workerOperationsFor } from './onSite'
 
 /** When this process started: an operation accepted before it was being started by a process that has gone. */
 export function processStartedAt(): Date {
@@ -130,7 +131,7 @@ async function startedUnheard(op: WorkerOp, siteId: string): Promise<void> {
 /** Every outstanding brief of a worker on this site, read against the site. */
 export async function reconcileWorkersOn(siteId: string, startedAt: Date = processStartedAt()): Promise<void> {
   const ops: WorkerOp[] = await prisma.operation.findMany({
-    where: { kind: 'WORKER', state: { in: ['RUNNING', 'UNCERTAIN', 'ACCEPTED', 'QUEUED'] } },
+    where: { id: { in: await workerOperationsFor(siteId) } },
     select: { id: true, state: true, siteId: true, runId: true, brief: true, workerSessionId: true, updatedAt: true },
     orderBy: { createdAt: 'asc' },
   })

@@ -44,7 +44,7 @@ const show = (v: RunPageView | null) => {
 
 beforeEach(() => vi.clearAllMocks())
 
-describe('a run’s own page @RN1', () => {
+describe('a run’s own page @RN1 @SC-1814', () => {
   it('names the task’s run by its number, shows it running with Stop, and opens the run before it', () => {
     show(view())
     expect(screen.getByRole('heading', { name: 'Check every footer link · Run 2' })).toBeTruthy()

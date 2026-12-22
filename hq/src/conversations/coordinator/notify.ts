@@ -61,6 +61,12 @@ async function taskAgentName(taskId: string): Promise<string | null> {
   return task?.assignedAgent?.name ?? null
 }
 
+/** A request answered while the reply about it was being written asks nothing of anyone any more. */
+async function stillWaits(operationId: string | null): Promise<boolean> {
+  if (operationId === null) return true
+  return (await prisma.operation.count({ where: { id: operationId, state: 'WAITING_FOR_APPROVAL' } })) > 0
+}
+
 export async function notifyCard(notice: CardNotice): Promise<void> {
   const conversation = await prisma.conversation.findUnique({
     where: { id: notice.conversationId },
@@ -70,7 +76,7 @@ export async function notifyCard(notice: CardNotice): Promise<void> {
   const agentName = conversation.agent?.name ?? (conversation.taskId ? await taskAgentName(conversation.taskId) : null)
   const readers = await readersOf(conversation)
   if (readers.length === 0) return
-  const type = notice.approval ? CONVERSATION_NOTIFICATION_TYPES.approval : CONVERSATION_NOTIFICATION_TYPES.result
+  const type = notice.approval && (await stillWaits(notice.card.operationId)) ? CONVERSATION_NOTIFICATION_TYPES.approval : CONVERSATION_NOTIFICATION_TYPES.result
   const subjectKey = `card:${notice.card.id}`
   const actionUrl = await linkOf(conversation)
   // The one rule (members/reading.ts): a notification's line is content, so it goes only to someone who may see the
@@ -99,7 +105,7 @@ export async function notifyCard(notice: CardNotice): Promise<void> {
 }
 
 /**
- * After a reply that answered no person: its first line, about the first card it took; when it said nothing — it
+ * After a reply that answered no person: its first line, about the first card it took, or the request it presents; when it said nothing — it
  * failed, its access unusable — each card's own line.
  */
 export async function notifyAfterCardTurn(conversationId: string, turnId: string, text: string | null): Promise<void> {
@@ -117,7 +123,11 @@ export async function notifyAfterCardTurn(conversationId: string, turnId: string
     const reply = (await prisma.conversationMessage.findFirst({
       where: { conversationId, turnId, role: 'AGENT', kind: 'TEXT' }, orderBy: { seq: 'desc' }, select: { sourcePlaces: true, channelId: true },
     })) ?? { sourcePlaces: ['unknown:'] }
-    await notifyCard({ conversationId, card: first, line, approval: cards.some(c => c.kind === 'APPROVAL_REQUEST'), reply })
+    // Of several cards, the request is what the notification is about: answering it is what clears it.
+    const asks = cards.filter(c => c.kind === 'APPROVAL_REQUEST')
+    let card = asks[0] ?? first
+    for (const c of asks) if (await stillWaits(c.operationId)) { card = c; break }
+    await notifyCard({ conversationId, card, line, approval: card.kind === 'APPROVAL_REQUEST', reply })
     return
   }
   for (const card of cards) await notifyCard({ conversationId, card, line: cardLine(card), approval: card.kind === 'APPROVAL_REQUEST' })

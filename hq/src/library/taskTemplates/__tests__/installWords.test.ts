@@ -9,7 +9,7 @@ const template: TaskTemplateContent = {
 }
 const project = { id: 'p', name: 'Website relaunch' }
 
-describe('adding a task template', () => {
+describe('adding a task template @SC-1826', () => {
   it('says on the button exactly how many types and fields it adds', () => {
     expect(addButtonWords({ adds: { types: template.types, fields: [] } })).toBe('Add 1 type')
     expect(addButtonWords({ adds: { types: template.types, fields: template.fields } })).toBe('Add 1 type and 1 field')

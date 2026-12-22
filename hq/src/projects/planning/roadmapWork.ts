@@ -13,7 +13,9 @@ import { SiteUnreachableError } from '../../storage/workspaceStore'
 import { sprintView } from '../boardReads'
 import { placeStorageOf } from '../personalProject'
 import { requireTasksReader } from '../taskAccess'
-import { pageCursorAt, runSlices, workRange, type RunSlice } from '../timelineRange'
+import { pageCursorAt, runSlices, startRange, workRange, type RunSlice } from '../timelineRange'
+import { dayOf } from './planCards'
+import type { Days } from './rowDates'
 import { userOf } from './subtasks'
 
 const logger = new Logger('RoadmapWork')
@@ -22,8 +24,10 @@ const RUN_PAGE = 1000
 
 export type RoadmapWork = {
   sprints: SprintView[]
-  /** When tasks are set to start: empty to someone who doesn't see the work. */
+  /** When tasks are set to start, of those a chart can reach (`startRange`): empty to someone who doesn't see the work. */
   starts: { taskId: string; startAt: Date }[]
+  /** The first and the last day of every start time, those too far off to be drawn too: the chart's width follows them. */
+  startsCover: Days | null
   /** `unavailable` says why runs are missing (the site could not be asked), so none is never read as no work. */
   runs: { slices: RunSlice[]; unavailable: string | null }
 }
@@ -32,13 +36,19 @@ export const getRoadmapWork = async (args: { projectId: string } | undefined, co
   const me = userOf(context), projectId = args?.projectId
   if (typeof projectId !== 'string') throw new HttpError(400, 'Name the project')
   const { seesWork } = await requireTasksReader(projectId, me)
-  const now = new Date()
-  const [sprints, starts, runs] = await Promise.all([
+  const now = new Date(), reach = startRange(now)
+  const starting = { projectId, archived: false }
+  const [sprints, starts, ends, runs] = await Promise.all([
     prisma.sprint.findMany({ where: { projectId }, orderBy: { number: 'asc' } }),
-    seesWork ? prisma.task.findMany({ where: { projectId, archived: false, scheduleNextDueAt: { not: null } }, select: { id: true, scheduleNextDueAt: true } }) : [],
+    seesWork ? prisma.task.findMany({ where: { ...starting, scheduleNextDueAt: { gte: reach.from, lt: reach.to } }, select: { id: true, scheduleNextDueAt: true } }) : [],
+    seesWork ? prisma.task.aggregate({ where: starting, _min: { scheduleNextDueAt: true }, _max: { scheduleNextDueAt: true } }) : null,
     seesWork ? readRuns(projectId, now) : { slices: [], unavailable: null },
   ])
-  return { sprints: sprints.map(s => sprintView(s, now)), starts: starts.map(t => ({ taskId: t.id, startAt: t.scheduleNextDueAt! })), runs }
+  const from = dayOf(ends?._min.scheduleNextDueAt ?? null), to = dayOf(ends?._max.scheduleNextDueAt ?? null)
+  return {
+    sprints: sprints.map(s => sprintView(s, now)), starts: starts.map(t => ({ taskId: t.id, startAt: t.scheduleNextDueAt! })),
+    startsCover: from !== null && to !== null ? { from, to } : null, runs,
+  }
 }
 
 async function readRuns(projectId: string, now: Date): Promise<RoadmapWork['runs']> {

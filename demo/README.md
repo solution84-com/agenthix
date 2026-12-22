@@ -15,7 +15,7 @@ and tasks match the sample organisation, Fernhill & Co, that the demo seeds.
 | `agents/<handle>.json` | The lead script of the agent with that handle: intents, the fallback, its own closing lines (`spoken`), suggested prompts, voice lines and the first voice line |
 | `runs/<handle>/<id>.json` | One run script of that agent: what it is for, its timed events, the files it writes, and how it ends |
 | `voice/` | The recorded clips the scripts name, such as `writer-draft-home-page.mp3`, `writer-first-line.mp3`, `writer-fallback.mp3` and `writer-done.mp3`, one per spoken line. `scripts/demo/record-voice.mjs` records them again and sets `voiceClip` on each line |
-| `seed/organisation.json` | hq's part of the sample: people, teams, agents, projects, task types, milestones, tasks, comments, attachments and routines |
+| `seed/organisation.json` | hq's part of the sample: people, teams, agents, projects, task types, milestones, tasks, boards and who opened them, comments, attachments and routines |
 | `seed/activity.json` | Past activity: the model, sessions, conversations and notifications |
 | `seed/library.json` | The library and settings: skills, workflows, secret and variable names, providers (with a fake key), defaults, billing profiles and usage |
 | `seed/site.json` | The site's part: workspaces, Knowledge pages and files, and the attachment files |

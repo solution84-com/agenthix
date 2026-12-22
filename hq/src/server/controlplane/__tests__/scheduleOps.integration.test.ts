@@ -43,7 +43,7 @@ beforeEach(async () => {
   await prisma.agentSession.create({ data: { id: 'chat-1', userId: dana, agentId: 'agent-1', sessionType: 'chat' } })
 })
 
-describe('set_task_schedule — an agent only when a person asked (spec §3)', () => {
+describe('set_task_schedule — an agent only when a person asked (spec §3) @SC-1803 @SC-1829', () => {
   it.each(['pulse', 'schedule'] as const)('is refused in a run the %s started', async (startedBy) => {
     const err = await expectForbidden(setTaskScheduleOp(taskRun(w, { startedBy }), { taskId: 't1', at: inAnHour() }))
     expect(err.message).toMatch(/only available when a person asked/)
@@ -98,7 +98,7 @@ describe('set_task_schedule — an agent only when a person asked (spec §3)', (
   })
 })
 
-describe('set_task_schedule — on behalf of the person behind the run (adr-0089)', () => {
+describe('set_task_schedule — on behalf of the person behind the run (adr-0089) @SC-1803 @SC-1829', () => {
   it("in a task run a person started, the task's person — not the session's routing identity", async () => {
     await setTaskScheduleOp(taskRun(w), { taskId: 't1', at: inAnHour() })
     expect(await t1()).toMatchObject({ onBehalfOfUserId: w.u1, scheduleSetByUserId: w.u1 })
@@ -126,7 +126,7 @@ describe('set_task_schedule — on behalf of the person behind the run (adr-0089
   })
 })
 
-describe("set_task_schedule reads a time on its person's clock", () => {
+describe("set_task_schedule reads a time on its person's clock @SC-1829", () => {
   /** 2026-10-05 09:00 in Sydney (UTC+11 in daylight time) is 2026-10-04 22:00 UTC. */
   const NINE_SYDNEY = '2026-10-04T22:00:00.000Z'
   beforeEach(async () => {

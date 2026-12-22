@@ -7,6 +7,7 @@
 import type { UpdateAgentFile, UpdateAgentSettings } from 'wasp/server/operations'
 import { HttpError } from 'wasp/server'
 import { requireRole } from '../server/identity/requireRole'
+import { syncAdminNotices } from '../notifications/adminNotices'
 import { packageWriteOrHttp } from '../packages/writeErrors'
 import {
   changeAgentContent, updateAgentSettings as updateSettings, INSTRUCTIONS_FILE,
@@ -38,5 +39,7 @@ export const updateAgentSettings: UpdateAgentSettings<UpdateAgentSettingsArgs, {
   const { agentId, ...change } = args
   if (!(await context.entities.Agent.findUnique({ where: { id: agentId }, select: { id: true } }))) throw new HttpError(404, 'Agent not found')
   await packageWriteOrHttp(() => updateSettings(agentId, change))
+  // Which agents have approval Bypassed is told to the admins.
+  if (change.approval !== undefined) await syncAdminNotices()
   return { ok: true }
 }

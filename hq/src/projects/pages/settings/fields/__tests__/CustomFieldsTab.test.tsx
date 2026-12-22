@@ -29,7 +29,7 @@ afterEach(() => { cleanup(); vi.clearAllMocks(); ops.mayWork = true })
 const project = { id: 'p1', key: 'WEB', name: 'Website relaunch' } as SettingsProject
 const wrap = (ui: React.ReactElement) => render(<MemoryRouter>{ui}</MemoryRouter>)
 
-describe('Custom fields', () => {
+describe('Custom fields @SC-1789', () => {
   it('lists each field with its options, archived ones last, and opens one to its options', () => {
     wrap(<CustomFieldsTab project={project} newOpen={false} onNewClose={vi.fn()} />)
     const list = screen.getByRole('list', { name: 'Custom fields' })

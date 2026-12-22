@@ -11,10 +11,9 @@ import type { Notification } from '@prisma/client'
 import { HttpError, prisma } from 'wasp/server'
 import { requireRole } from '../server/identity/requireRole'
 import { entitledProjectsFilter } from '../projects/membership'
-import { ORG_NOTIFICATION_TYPES, OPEN_STATUSES, RUN_SHORT_NOTIFICATION, SITE_NOTIFICATION_TYPES, taskKeyOf } from './notificationKinds'
-import { syncAdminNotices } from './adminNotices'
+import { ORG_NOTIFICATION_TYPES, OPEN_STATUSES, RUN_SHORT_NOTIFICATION, SITE_NOTIFICATION_TYPES, TASK_NOTIFICATION_TYPES, taskKeyOf } from './notificationKinds'
 import { readableNotifications } from './readable'
-import { staleRequestIds } from './staleRequests'
+import { stillWaiting } from './staleRequests'
 import { skillProposalsItem, SKILL_PROPOSALS_ITEM_TYPE } from '../assets/pages/review/attention'
 
 type Ctx = { user?: { id: string } | null }
@@ -95,20 +94,17 @@ export const getNeedsAttention = async (_args: unknown, context: Ctx): Promise<A
   await requireRole(context, 'ADMIN', 'Reading what needs an admin')
   if (!context.user) throw new HttpError(401)
   const me = context.user.id
-  await syncAdminNotices()
   const open = await prisma.notification.findMany({
-    where: { userId: me, type: { in: ATTENTION_TYPES }, status: { in: [...OPEN_STATUSES] } },
+    // A waiting notice is Home's, and is read only for the one rule: a task is listed once, by its latest notice.
+    where: { userId: me, type: { in: [...ATTENTION_TYPES, ...TASK_NOTIFICATION_TYPES] }, status: { in: [...OPEN_STATUSES] } },
     orderBy: { createdAt: 'desc' },
   })
-  // An approval answered before its notification cleared is handled here, as the panel does.
-  const requests = await readableNotifications(open.filter(n => n.type === 'tool_approval'), me)
-  const answered = new Set(await staleRequestIds(requests))
-  if (answered.size > 0) {
-    await prisma.notification.updateMany({ where: { id: { in: [...answered] }, userId: me }, data: { status: 'handled' } })
-  }
-  const approvals = await approvalsItem(requests.filter(n => !answered.has(n.id)), me)
+  const ofTasks = (n: Notification) => (TASK_NOTIFICATION_TYPES as readonly string[]).includes(n.type)
+  // The same requests the notifications list shows as waiting; an answered one is never counted.
+  const waiting = await stillWaiting(await readableNotifications(open.filter(ofTasks), me))
+  const approvals = await approvalsItem(waiting.filter(n => n.type === 'tool_approval'), me)
   // Read from the proposals themselves, so handling the last one clears it.
   const skills = await skillProposalsItem(prisma, me)
-  const items = [...open.filter(n => n.type !== 'tool_approval').map(itemOf), ...(approvals ? [approvals] : []), ...(skills ? [skills] : [])]
+  const items = [...open.filter(n => !ofTasks(n)).map(itemOf), ...(approvals ? [approvals] : []), ...(skills ? [skills] : [])]
   return items.sort((a, b) => ORDER.indexOf(a.type) - ORDER.indexOf(b.type))
 }

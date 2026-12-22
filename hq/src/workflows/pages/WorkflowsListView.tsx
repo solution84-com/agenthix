@@ -24,7 +24,7 @@ export function WorkflowsListView({ place, onOpen, onReview, onRunStarted }: {
   const read = useBackgroundRead(query, { what: 'The workflows', pollMs: WORKFLOWS_REFRESH_MS })
   if (isLoading) return <p className="px-4 py-6 text-small text-text-muted">Loading…</p>
   if (read.failedWithoutData || !data) return read.nudge
-  const waiting = data.workflows.flatMap((w) => w.waiting.map((v) => ({ workflow: w, number: v.number })))
+  const waiting = data.workflows.flatMap((w) => w.waiting.map((v) => ({ workflow: w, version: v })))
 
   return (
     <div className="max-w-3xl space-y-4 p-4">
@@ -34,7 +34,7 @@ export function WorkflowsListView({ place, onOpen, onReview, onRunStarted }: {
         <section aria-label="Needs you" className="space-y-2">
           <h2 className="text-micro font-medium uppercase tracking-wide text-text-muted">Needs you</h2>
           <ul className="space-y-2">
-            {waiting.map((w) => <NeedsYouRow key={`${w.workflow.id}-${w.number}`} place={place} workflow={w.workflow} number={w.number} onReview={() => onReview(w.workflow.id, w.number)} />)}
+            {waiting.map((w) => <NeedsYouRow key={`${w.workflow.id}-${w.version.number}`} place={place} workflow={w.workflow} version={w.version} onReview={() => onReview(w.workflow.id, w.version.number)} />)}
           </ul>
         </section>
       )}

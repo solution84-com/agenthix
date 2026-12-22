@@ -1,7 +1,8 @@
 /** How far back work is asked for, and runs as slices (adr-0098). */
 import { describe, it, expect } from 'vitest'
 import { parseRunPageCursor, type RunRow } from '@agenthix/core'
-import { pageCursorAt, runSlices, workRange } from '../timelineRange'
+import { chartView, withinReach } from '@agenthix/ui/timeline'
+import { pageCursorAt, runSlices, startRange, workRange } from '../timelineRange'
 
 const day = (s: string) => new Date(`${s}T00:00:00.000Z`)
 const R = { from: day('2026-10-01'), to: day('2026-11-01') }
@@ -9,6 +10,21 @@ const R = { from: day('2026-10-01'), to: day('2026-11-01') }
 describe('workRange @SC-565', () => {
   it('is the last 400 days, today in it whatever the reader’s clock', () => {
     expect(workRange(new Date('2026-10-20T23:30:00Z'))).toEqual({ from: day('2025-09-17'), to: day('2026-10-22') })
+  })
+})
+
+describe('startRange @SC-2476', () => {
+  it('has every day a chart draws, on each scale and up to the widest screen', () => {
+    const today = day('2026-10-20').getTime()
+    const { known } = withinReach({ from: 0, to: day('2100-01-01').getTime() }, today)
+    const { from, to } = startRange(new Date('2026-10-20T23:30:00Z'))
+    for (const scale of ['week', 'month', 'quarter'] as const) {
+      for (const px of [540, 1920, 7680]) {
+        const view = chartView(scale, known, today, px)
+        expect(view.from).toBeGreaterThan(from.getTime())
+        expect(view.to).toBeLessThan(to.getTime())
+      }
+    }
   })
 })
 

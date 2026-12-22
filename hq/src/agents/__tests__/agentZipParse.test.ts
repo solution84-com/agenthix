@@ -10,6 +10,7 @@ import JSZip from 'jszip'
 
 import { parseAgentZip } from '../agentZipService'
 import { PackageContentError } from '../../packages/packageStore'
+import { withDeclaredSize } from '../../library/packages/__tests__/forgedZip'
 
 async function makeZip(files: Record<string, string>): Promise<Buffer> {
   const zip = new JSZip()
@@ -100,10 +101,7 @@ describe('parseAgentZip archive limits', () => {
 
   // The declared-size check alone is not the real guard: a hand-crafted
   // central directory can under-report an entry's uncompressed size while its
-  // compressed bytes still inflate to something enormous (a "zip bomb"). This
-  // reproduces that by patching the size JSZip itself reports after loading a
-  // real, validly-structured archive — the only thing a forged central
-  // directory record could achieve without JSZip refusing to parse it at all.
+  // compressed bytes still inflate to something enormous (a "zip bomb").
   it.each(['STORE', 'DEFLATE'] as const)('refuses an archive whose real inflated content exceeds the cap even when the declared size lies (%s)', async (compression) => {
     const zip = new JSZip()
     zip.file('scout/agent.json', JSON.stringify({ name: 'S', handle: 'scout' }))
@@ -111,36 +109,16 @@ describe('parseAgentZip archive limits', () => {
     // the wire — the shape of the archive a hand-crafted central directory
     // record would accompany.
     zip.file('scout/skills/x/SKILL.md', Buffer.alloc(20 * 1024 * 1024, 0))
-    const buf = await zip.generateAsync({ type: 'nodebuffer', compression })
+    const buf = withDeclaredSize(await zip.generateAsync({ type: 'nodebuffer', compression }), 'scout/skills/x/SKILL.md', 100)
 
-    const realLoadAsync = JSZip.loadAsync.bind(JSZip)
-    const spy = vi.spyOn(JSZip, 'loadAsync').mockImplementation(async (...args: Parameters<typeof JSZip.loadAsync>) => {
-      const loaded = await realLoadAsync(...args)
-      const entry = loaded.file('scout/skills/x/SKILL.md') as unknown as { _data?: { uncompressedSize?: number } }
-      // What a lying central directory "uncompressed size" field looks like
-      // once JSZip has parsed it — the declared-size early check must not be
-      // what catches this.
-      if (entry._data) entry._data.uncompressedSize = 100
-      return loaded
-    })
-    try {
-      let caught: unknown
-      try {
-        await parseAgentZip(buf)
-      } catch (err) {
-        caught = err
-      }
-      expect(caught).toBeInstanceOf(Error)
-      const message = (caught as Error).message
-      expect(message).toMatch(/reached \d+ bytes while streaming/i)
-      const bytesRead = Number(/reached (\d+) bytes/i.exec(message)?.[1])
-      // Refused while still streaming the 20 MiB entry, not after buffering
-      // all of it: comfortably over the 8 MiB cap, nowhere near the full size.
-      expect(bytesRead).toBeGreaterThan(8 * 1024 * 1024)
-      expect(bytesRead).toBeLessThan(12 * 1024 * 1024)
-    } finally {
-      spy.mockRestore()
-    }
+    const caught = await parseAgentZip(buf).catch(e => e)
+    expect(caught).toBeInstanceOf(PackageContentError)
+    expect(caught.message).toMatch(/reached \d+ bytes while streaming/i)
+    const bytesRead = Number(/reached (\d+) bytes/i.exec(caught.message)?.[1])
+    // Refused while still streaming the 20 MiB entry, not after buffering
+    // all of it: comfortably over the 8 MiB cap, nowhere near the full size.
+    expect(bytesRead).toBeGreaterThan(8 * 1024 * 1024)
+    expect(bytesRead).toBeLessThan(12 * 1024 * 1024)
   })
 })
 
@@ -149,22 +127,10 @@ describe('parseAgentZip entry that fails to inflate', () => {
     const zip = new JSZip()
     zip.file('scout/agent.json', JSON.stringify({ name: 'S', handle: 'scout' }))
     zip.file('scout/skills/x/SKILL.md', 'short skill body')
-    const buf = await zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' })
-
-    const realLoadAsync = JSZip.loadAsync.bind(JSZip)
-    const spy = vi.spyOn(JSZip, 'loadAsync').mockImplementation(async (...args: Parameters<typeof JSZip.loadAsync>) => {
-      const loaded = await realLoadAsync(...args)
-      const entry = loaded.file('scout/skills/x/SKILL.md') as unknown as { _data?: { uncompressedSize?: number } }
-      if (entry._data) entry._data.uncompressedSize = 3
-      return loaded
-    })
-    try {
-      const err = await parseAgentZip(buf).catch(e => e)
-      expect(err).toBeInstanceOf(PackageContentError)
-      expect(err.message).toMatch(/size mismatch/)
-    } finally {
-      spy.mockRestore()
-    }
+    const buf = withDeclaredSize(await zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' }), 'scout/skills/x/SKILL.md', 3)
+    const err = await parseAgentZip(buf).catch(e => e)
+    expect(err).toBeInstanceOf(PackageContentError)
+    expect(err.message).toMatch(/size mismatch/)
   })
 })
 

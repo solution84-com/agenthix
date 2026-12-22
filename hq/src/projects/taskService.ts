@@ -22,6 +22,7 @@ import { withExecutionState } from './executionState'
 import { nextPlaceNumber } from './placeNumber'
 import { placeData, rankAtEnd, resolveNewTaskPlace } from './taskPlace'
 import { notifyBoardsOfTasks, notifyMilestones } from './boardNotify'
+import { deletedTaskNotices } from '../notifications/taskNotices'
 import { TASK_KIND_INCLUDE } from './taskWire'
 import { recordMilestoneMove } from './planning/milestoneActivity'
 import { checkedOperational, holdToJoin, type CheckedMilestoneId } from './planning/milestones'
@@ -197,6 +198,7 @@ export async function updateTask(params: {
  * same transaction as the task, so nothing of it is left to read. Anyone still in its rooms leaves them.
  */
 export async function deleteTask(taskId: string) {
+  const task = await prisma.task.findUnique({ where: { id: taskId }, select: { number: true, project: { select: { key: true } } } })
   if ((await prisma.agentSession.count({ where: { taskId } })) > 0) {
     const fallbackSiteId = await resolveSiteIdForTask(taskId).catch(() => null)
     await deleteTaskSessionsOnSites({ taskId }, fallbackSiteId)
@@ -208,6 +210,7 @@ export async function deleteTask(taskId: string) {
     prisma.task.delete({ where: { id: taskId } }),
   ]), 'Task not found')
   await taskDeleted(taskId)
+  if (task) await deletedTaskNotices(taskId, `${task.project.key}-${task.number}`)
   triggerSnapshotPush()
   void leaveRoomsNoLongerAllowed()
   return result

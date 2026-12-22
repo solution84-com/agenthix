@@ -5,7 +5,7 @@
  * secrets, never more.
  */
 import { HttpError, prisma } from 'wasp/server'
-import type { Prisma } from '@prisma/client'
+import type { Prisma, WorkflowReviewLevel } from '@prisma/client'
 import type { WorkflowCheckFlag, WorkflowDefinition, WorkflowListEntry } from '@agenthix/core'
 import { NEEDS_APPROVAL_AGAIN } from './imageUpgrade'
 import type { WorkflowPlace } from './placeAccess'
@@ -14,7 +14,12 @@ import { diffVersions, type VersionDiff } from './versionDiff'
 const definitionOf = (json: unknown) => json as WorkflowDefinition
 const secretsOf = (d: WorkflowDefinition) => [...new Set(d.steps.flatMap((s) => s.secrets))].sort()
 
-export type WaitingVersion = { number: number; hash: string; origin: string; needsApprovalAgain: string | null; createdAt: Date }
+type WaitingRow = {
+  number: number; hash: string; origin: string; createdAt: Date
+  proposedByAgentId: string | null; proposedByRunId: string | null; reviewLevel: WorkflowReviewLevel | null; checkSummary: string | null
+}
+/** With what the list says of it: who proposed it, the reviewer's level and the one-line change. */
+export type WaitingVersion = WaitingRow & { needsApprovalAgain: string | null }
 
 /** A workflow's newest run for the list: its state, when it ended, and who it was for (a person, or an agent's name via agentId). */
 export type LastRun = {
@@ -36,8 +41,8 @@ export type LibraryWorkflow = {
   lastRun: LastRun | null
 }
 
-function waitingOf(v: { number: number; hash: string; origin: string; createdAt: Date }): WaitingVersion {
-  return { ...v, needsApprovalAgain: v.origin === 'IMAGE_UPGRADE' ? NEEDS_APPROVAL_AGAIN : null }
+function waitingOf({ number, hash, origin, createdAt, proposedByAgentId, proposedByRunId, reviewLevel, checkSummary }: WaitingRow): WaitingVersion {
+  return { number, hash, origin, createdAt, proposedByAgentId, proposedByRunId, reviewLevel, checkSummary, needsApprovalAgain: origin === 'IMAGE_UPGRADE' ? NEEDS_APPROVAL_AGAIN : null }
 }
 
 export async function listPlaceWorkflows(place: WorkflowPlace): Promise<LibraryWorkflow[]> {
@@ -54,7 +59,10 @@ export async function listPlaceWorkflows(place: WorkflowPlace): Promise<LibraryW
       versions: {
         where: { state: { in: ['APPROVED', 'PROPOSED'] } },
         orderBy: { number: 'asc' },
-        select: { number: true, hash: true, state: true, origin: true, definition: true, createdAt: true },
+        select: {
+          number: true, hash: true, state: true, origin: true, definition: true, createdAt: true,
+          proposedByAgentId: true, proposedByRunId: true, reviewLevel: true, checkSummary: true,
+        },
       },
     },
   })

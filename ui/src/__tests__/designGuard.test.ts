@@ -1,5 +1,6 @@
 /// <reference types="vite/client" />
 import { describe, expect, it } from 'vitest'
+import { browserDialogs, closing, dialogsOfFailedReads, openingTag, raisedLayersWithoutColours } from './designGuardReaders'
 
 // The guard for the design system (ui/DESIGN-SYSTEM.md, "The guard test"): it reads every source file of ui, hq and
 // console-web (tests excluded) and fails, naming file and line, on a retired pattern that can be matched as text.
@@ -46,29 +47,10 @@ const INLINE_ALERT = 'an inline alert (role="alert" outside the attention dialog
 const BROWSER_DIALOG = "the browser's alert, confirm or prompt"
 const NO_KIND = 'a message without a kind (useAttentionWhen, ShowAttention, Notice)'
 const SILENCE_AS_DIALOG = "a site's silence drawn as a dialog"
+const READ_AS_DIALOG = "a dialog handed a query's failure"
+const RAISED_LAYER = "a raised layer in the page's own state fills, not bg-popover (the dark theme re-steps them only under it)"
 
 // Rules that need more than one line: a call or an element read whole, or a name looked up in the whole file.
-
-/** The index just past the bracket that closes the one at `from`, skipping strings. */
-function closing(source: string, from: number): number {
-  let depth = 0
-  for (let i = from; i < source.length; i++) {
-    const c = source[i]
-    if (c === "'" || c === '"' || c === '`') { i = source.indexOf(c, i + 1); if (i < 0) return source.length; continue }
-    if (c === '(' || c === '{' || c === '[') depth++
-    else if (c === ')' || c === '}' || c === ']') { depth--; if (depth === 0) return i + 1 }
-  }
-  return source.length
-}
-
-/** The opening tag that starts at `from`, braces skipped, up to its `>`. */
-function openingTag(source: string, from: number): string {
-  for (let i = from; i < source.length; i++) {
-    if (source[i] === '{') { i = closing(source, i) - 1; continue }
-    if (source[i] === '>') return source.slice(from, i + 1)
-  }
-  return source.slice(from)
-}
 
 const lineOf = (source: string, at: number) => source.slice(0, at).split('\n').length
 const textAt = (source: string, at: number) => source.split('\n')[lineOf(source, at) - 1].trim().slice(0, 120)
@@ -84,17 +66,6 @@ function withoutKind(file: string, source: string): number[] {
   }
   const tags = file.startsWith('console-web/') ? /<(?:ShowAttention|Notice)\b/g : /<ShowAttention\b/g
   for (const m of source.matchAll(tags)) if (!/\skind=/.test(openingTag(source, m.index))) at.push(m.index)
-  return at
-}
-
-// The browser's own dialogs. A function of the file's own named `confirm` (a dialog's action) is not one.
-function browserDialogs(source: string): number[] {
-  const at: number[] = []
-  for (const m of source.matchAll(/(?<![\w.$])(window\.)?(alert|confirm|prompt)\(/g)) {
-    const name = m[2]
-    const bound = new RegExp(`\\b(?:function|const|let|var)\\s+${name}\\b|[{,(]\\s*${name}\\s*[,})=:]`).test(source)
-    if (m[1] || !bound) at.push(m.index)
-  }
   return at
 }
 
@@ -179,6 +150,8 @@ function scan() {
     const add = (rule: string) => (at: number) => found.push({ file, line: lineOf(source, at), rule, text: textAt(source, at) })
     withoutKind(file, source).forEach(add(NO_KIND))
     browserDialogs(source).forEach(add(BROWSER_DIALOG))
+    dialogsOfFailedReads(source).forEach(add(READ_AS_DIALOG))
+    raisedLayersWithoutColours(source).forEach(add(RAISED_LAYER))
     if (SITE_SILENCE.includes(file)) for (const m of source.matchAll(/\b(?:useAttention|ShowAttention)\b/g)) add(SILENCE_AS_DIALOG)(m.index)
     source.split('\n').forEach((text, i) => {
       for (const rule of RULES) {
@@ -214,6 +187,43 @@ describe('the design system guard @SC-1905', () => {
     expect(withoutKind('console-web/src/x.tsx', '<Notice title="x">y</Notice>')).toHaveLength(1)
     expect(browserDialogs("if (!confirm('Sure?')) return\nwindow.alert('x')\nprompt('y')")).toHaveLength(3)
     expect(browserDialogs('const confirm = async () => {}\nonClick={() => void confirm()}')).toEqual([])
+  })
+
+  it('takes a bare confirm as the browser\'s unless the name is declared where it is called', () => {
+    // Declared in one component; the call is in another function of the same file.
+    expect(browserDialogs('function Dialog() {\n  const confirm = async () => {}\n  return <b onClick={() => void confirm()} />\n}\nfunction Other() {\n  if (confirm(\'Sure?\')) go()\n}')).toHaveLength(1)
+    expect(browserDialogs("function Dialog() {\n  async function confirm() {}\n  return <b onClick={() => void confirm()} />\n}\nfunction Other() { alert('x') }")).toHaveLength(1)
+    // A name that is only used as a value, or a key, does not declare it.
+    expect(browserDialogs("const label = { confirm: 'Yes' }\nfunction f() { return confirm('Sure?') }")).toHaveLength(1)
+    // A parameter, a destructured prop and a destructured hook result are the file's own, inside their function only.
+    expect(browserDialogs('function Row({ confirm }) {\n  return <b onClick={() => confirm(1)} />\n}')).toEqual([])
+    expect(browserDialogs('const Row = (confirm) => confirm(1)\nfunction g() { confirm(2) }')).toHaveLength(1)
+    expect(browserDialogs('function Dialog() {\n  const { confirm } = useThing()\n  return <b onClick={() => confirm(1)} />\n}')).toEqual([])
+    expect(browserDialogs("function Dialog() {\n  window.confirm('x')\n  const confirm = () => {}\n}")).toHaveLength(1)
+  })
+
+  it('refuses a dialog handed a query\'s failure, and not one handed a press\'s', () => {
+    const query = "function Panel() {\n  const { data, error } = useQuery(op)\n  const d = useAttentionWhen(error, { kind: 'alert' })\n}"
+    expect(dialogsOfFailedReads(query)).toHaveLength(1)
+    expect(dialogsOfFailedReads("function Panel() {\n  const q = useQuery(op)\n  return <ShowAttention kind=\"alert\" text={q.error} title=\"x\" />\n}")).toHaveLength(1)
+    expect(dialogsOfFailedReads("function Panel() {\n  const { error: failed } = useBackgroundQuery(op)\n  return <ShowAttention text={failed ? 'x' : null} kind=\"alert\" />\n}")).toHaveLength(1)
+    // The same read said as a nudge in the page, a press's failure in state, and another function's own `error`.
+    expect(dialogsOfFailedReads("function Panel() {\n  const { error } = useQuery(op)\n  return <ShowAttention kind=\"nudge\" text={error} />\n}")).toEqual([])
+    expect(dialogsOfFailedReads("function Panel() {\n  const { error } = useQuery(op)\n  const n = useAttentionWhen(error, { kind: 'nudge' })\n}")).toEqual([])
+    expect(dialogsOfFailedReads("function Panel() {\n  const [error, setError] = useState(null)\n  const d = useAttentionWhen(error, { kind: 'alert' })\n}")).toEqual([])
+    expect(dialogsOfFailedReads("function Panel() {\n  const { error } = useQuery(op)\n  return null\n}\nfunction Form() {\n  const [error, setError] = useState(null)\n  return <ShowAttention kind=\"alert\" text={error} />\n}")).toEqual([])
+    expect(dialogsOfFailedReads("function Panel() {\n  const save = useMutation(op)\n  const d = useAttentionWhen(save.error, { kind: 'alert' })\n}")).toEqual([])
+  })
+
+  it('refuses a raised layer drawn in the page\'s own state fills, not bg-popover', () => {
+    expect(raisedLayersWithoutColours('<div role="menu" className="rounded-lg bg-surface-2 p-1">')).toHaveLength(1)
+    expect(raisedLayersWithoutColours('<div role="dialog" aria-modal="true" className={`fixed bg-surface-3 ${x}`}>')).toHaveLength(1)
+    expect(raisedLayersWithoutColours('<ul role="listbox" className="bg-field">')).toHaveLength(1)
+    expect(raisedLayersWithoutColours('<div role="menu" className="rounded-lg bg-popover p-1">')).toEqual([])
+    // The page's own levels do not sink its fills, and an element that is no layer may draw any fill.
+    expect(raisedLayersWithoutColours('<div role="dialog" className="fixed inset-0 bg-surface-1">')).toEqual([])
+    expect(raisedLayersWithoutColours('<div className="rounded bg-surface-2">')).toEqual([])
+    expect(raisedLayersWithoutColours('<div role="menu" onClick={() => go(a > b)} className="bg-surface-2">')).toHaveLength(1)
   })
 
   it('reads the sources it is meant to', () => {

@@ -13,7 +13,7 @@ const routine = (id: string, over: Partial<RoutineSummary> = {}): RoutineSummary
   lastRuns: [], ...over,
 })
 
-describe('the counts and Up next over routines @SC-RT1', () => {
+describe('the counts and Up next over routines @SC-1825', () => {
   const list = [
     routine('daily', { cron: '0 14 * * *' }),
     routine('asks', { lastRuns: [run({ state: 'STOPPED', ask: 'approval' })] }),
@@ -44,7 +44,7 @@ describe('the counts and Up next over routines @SC-RT1', () => {
   })
 })
 
-describe("a routine run's cost and today's runs, from the sites @SC-RT2", () => {
+describe("a routine run's cost and today's runs, from the sites @SC-1825", () => {
   const today = new Date('2026-11-07T00:00:00Z')
   const usage = { inputTokens: 1000, outputTokens: 1000 } as never
 

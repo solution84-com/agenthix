@@ -6,8 +6,6 @@ import { describeNotification, firstRequest, type TaskOfNotification } from './n
 import { readableNotifications } from './readable'
 import { taskOfNotification } from './taskMention'
 import { staleRequestIds } from './staleRequests'
-import { isOrgAdmin } from '../projects/membership'
-import { syncAdminNotices } from './adminNotices'
 import { APPROVAL_COMMENT_PREFIX } from '../projects/taskArgs'
 import { PERSON_SELECT, missingPerson, personSummary } from '../server/identity/personSummary'
 
@@ -21,13 +19,11 @@ const APPROVAL_PREFIX = APPROVAL_COMMENT_PREFIX
  * that needs them, then the latest of the rest and every unseen one that names them. One about a task carries the
  * task — its key, title and agent — and a tool request carries the first thing
  * it wants to run, so each can be shown in two lines. A task is listed once,
- * by its latest request. One whose subject they may no longer read is left out (`readable.ts`).
+ * by its latest request. Reading writes nothing. One whose subject they may no longer read is left out (`readable.ts`).
  */
 export const getNotifications: GetNotifications<void, NotificationItem[]> = async (_args, context) => {
   if (!context.user) throw new HttpError(401)
   const me = context.user.id
-  // What needs an admin about the workplace is worked out when it is read (adminNotices.ts).
-  if (await isOrgAdmin(me)) await syncAdminNotices()
   const open = { type: { in: [...NEEDS_ACTION_TYPES] }, status: { in: [...OPEN_STATUSES] } }
   const unseenMention = { type: TASK_MENTION_TYPE, status: 'unread' }
   const [needing, unseen, latest] = await Promise.all([
@@ -40,13 +36,10 @@ export const getNotifications: GetNotifications<void, NotificationItem[]> = asyn
     }),
   ])
   const earlier = [...unseen, ...latest].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
-  // One item per task, its latest request: the older ones are handled and no longer listed.
-  const { kept: list, superseded } = latestPerTask(await readableNotifications([...needing, ...earlier], me))
+  // One item per task, its latest request, and one answered since is shown under Earlier. Both are cleared where they
+  // happen (taskNotices.ts, handled.ts); this only never shows one that was missed, and writes nothing.
+  const { kept: list } = latestPerTask(await readableNotifications([...needing, ...earlier], me))
   const answered = new Set(await staleRequestIds(list.filter(needsYou)))
-  const stale = [...superseded.filter(needsYou).map(n => n.id), ...answered]
-  if (stale.length > 0) {
-    await prisma.notification.updateMany({ where: { id: { in: stale }, userId: me }, data: { status: 'handled' } })
-  }
   for (const n of list) if (answered.has(n.id)) n.status = 'handled'
   const tasks = await tasksOf(list.map(taskOfNotification), me)
   const actors = await actorsOf(list.map(n => n.actorId))

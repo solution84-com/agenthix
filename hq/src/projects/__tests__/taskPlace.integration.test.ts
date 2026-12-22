@@ -39,7 +39,7 @@ const row = (id: string) => prisma.task.findUniqueOrThrow({ where: { id } })
 const order = async (projectId: string) => (await prisma.task.findMany({ where: { projectId }, select: { id: true, rank: true } }))
   .sort((a, b) => compareRanks(a.rank!, b.rank!)).map(t => t.id)
 
-describe('a new task (D11, N2)', () => {
+describe('a new task (D11, N2) @SC-1784', () => {
   it('starts in Backlog on its type\'s Backlog column, last in the order', async () => {
     const { types, col, make, project: p } = await project()
     const a = await make('A')
@@ -68,7 +68,7 @@ describe('a new task (D11, N2)', () => {
   })
 })
 
-describe('moving a task (D5, D10)', () => {
+describe('moving a task (D5, D10) @SC-1785', () => {
   it('to a column writes its state with it; to a state lands on the default column', async () => {
     const { col, make } = await project()
     const t = await make('A')
@@ -128,7 +128,7 @@ describe('moving a task (D5, D10)', () => {
   })
 })
 
-describe('the project\'s one order (D14)', () => {
+describe('the project\'s one order (D14) @SC-1787', () => {
   it('a task placed after another goes right after it; before, right before', async () => {
     const { make, project: p } = await project()
     const [a, b, c] = [await make('A'), await make('B'), await make('C')]

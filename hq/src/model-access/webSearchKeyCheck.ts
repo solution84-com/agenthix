@@ -6,13 +6,10 @@
  *
  * Behind `WebSearchKeyCheck` so tests stand in for Exa (`useWebSearchKeyCheck`).
  */
-import { messageOf } from '../providers/checks'
+import { KEY_CHECK_TIMEOUT_MS, messageOf } from '../providers/checks'
 import { vendorMessage } from '../providers/secrecy'
 
 export const EXA_SEARCH_URL = 'https://api.exa.ai/search'
-
-/** The same as a model provider's check (`providers/checks.ts`). */
-const TIMEOUT_MS = 10_000
 
 /**
  * What Exa said of a key: it works; Exa refused it (`refused`, a final answer: the key is wrong, has no credit, or may
@@ -43,7 +40,7 @@ export const exaKeyCheck: WebSearchKeyCheck = {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'x-api-key': key },
         body: JSON.stringify({ query: 'Exa', numResults: 1 }),
-        signal: AbortSignal.timeout(TIMEOUT_MS),
+        signal: AbortSignal.timeout(KEY_CHECK_TIMEOUT_MS),
         redirect: 'error',
       })
     } catch {

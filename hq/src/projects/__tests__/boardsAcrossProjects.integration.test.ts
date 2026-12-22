@@ -18,7 +18,7 @@ const board = (projectId: string, name: string) => prisma.board.create({ data: {
 const listFor = (user: { id: string }) => getAllBoards(undefined, { user, entities: {} } as any)
 const saved = (rows: Awaited<ReturnType<typeof listFor>>) => rows.filter(r => r.id !== r.project.id).map(r => r.name)
 
-describe('the deprecated Boards across projects @SC-655', () => {
+describe('the deprecated Boards across projects @SC-655 @SC-1794', () => {
   it('lists the Task state board and the saved boards of the projects the person is a member of, with each board’s project', async () => {
     const me = await createUser()
     const mine = await createProject({ name: 'Mine', key: 'MINE' })

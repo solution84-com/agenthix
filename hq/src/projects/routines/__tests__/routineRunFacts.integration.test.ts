@@ -43,7 +43,7 @@ async function world() {
 
 beforeEach(() => { feed.rows = []; feed.asked = [] })
 
-describe('getRoutineRunFacts @SC-RT2', () => {
+describe('getRoutineRunFacts @SC-1825', () => {
   it("gives each firing its session's cost, and counts today's runs, a member reading", async () => {
     const w = await world()
     feed.rows = [

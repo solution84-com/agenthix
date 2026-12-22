@@ -68,7 +68,7 @@ function show(r: WorkroomProject, admin = true) {
 beforeEach(() => { mayWork.value = true; pins.value = []; recordOpen.mockClear(); for (const k of Object.keys(actions)) delete actions[k] })
 afterEach(cleanup)
 
-describe('the Workroom', () => {
+describe('the Workroom @SC-1812', () => {
   it('counts about running only, and draws one scorecard per agent with its ring as its status', () => {
     show(room([writer, tester]))
     const counts = screen.getByRole('group', { name: 'Runs today' })

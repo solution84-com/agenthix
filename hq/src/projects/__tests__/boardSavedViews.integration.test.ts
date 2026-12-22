@@ -40,7 +40,7 @@ async function project() {
 
 const titles = (cards: Array<{ title: string }>) => cards.map(c => c.title)
 
-describe('reading a board', () => {
+describe('reading a board @SC-1791', () => {
   it('a type\'s board shows that type\'s columns and only its tasks, in rank order, with counts', async () => {
     const { project: p, make } = await project()
     const bug = await createTaskType({ projectId: p.id, name: 'Bug', icon: 'bug' })
@@ -90,7 +90,7 @@ describe('reading a board', () => {
     expect(read.columns[0].key).toBe(NO_VALUE_KEY)
   })
 
-  it('a filter to the current sprint, an epic or an agent only hides cards @SC-2460', async () => {
+  it('a filter to the current sprint, an epic or an agent only hides cards @SC-2460 @SC-1792', async () => {
     const { project: p, builtIn, make } = await project()
     const agent = await createAgent()
     const epic = await make('Launch', { typeId: builtIn.EPIC })
@@ -116,7 +116,7 @@ describe('reading a board', () => {
   })
 })
 
-describe('saved boards', () => {
+describe('saved boards @SC-1794', () => {
   it('saves a view with a name and filter, reads it back by id, and keeps what it shows', async () => {
     const { project: p } = await project()
     const bug = await createTaskType({ projectId: p.id, name: 'Bug' })
@@ -141,7 +141,7 @@ describe('saved boards', () => {
   })
 })
 
-describe('the Boards list', () => {
+describe('the Boards list @SC-1794', () => {
   it('puts the two built-in boards first, then the saved ones, each with its spread and needs-you count', async () => {
     const { project: p, make } = await project()
     const field = await createCustomField({ projectId: p.id, name: 'Stage', options: [{ name: 'Copy' }] })

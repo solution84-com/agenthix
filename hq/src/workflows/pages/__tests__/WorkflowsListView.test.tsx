@@ -3,14 +3,14 @@ import React from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, cleanup } from '@testing-library/react'
 
-const data = vi.hoisted(() => ({ place: null as unknown, runs: [] as unknown[], detail: null as unknown, runsRead: 0 }))
+const data = vi.hoisted(() => ({ place: null as unknown, runs: [] as unknown[], runsRead: 0, detailsRead: 0 }))
 const switchAction = vi.hoisted(() => vi.fn())
 vi.mock('wasp/client/operations', () => ({
   getDemoInfo: 'getDemoInfo',
   useQuery: (op: string) => {
     if (op === 'getPlaceWorkflows') return { data: data.place, isLoading: false }
     if (op === 'getWorkflowRuns') { data.runsRead += 1; return { data: data.runs } }
-    if (op === 'getWorkflow') return { data: data.detail }
+    if (op === 'getWorkflow') { data.detailsRead += 1; return { data: undefined } }
     return { data: [] }
   },
   useAction: (op: string) => (op === 'switchWorkflow' ? switchAction : vi.fn()),
@@ -29,6 +29,9 @@ const definition = (secrets: string[], parameters: unknown[] = []) => ({
 const workflow = (over: Record<string, unknown> = {}) => ({
   id: 'w1', name: 'deploy', description: 'Build and ship', enabled: true, approved: { number: 1, hash: 'h', definition: definition(['KEY']) }, waiting: [], lastRun: null, ...over,
 })
+const waiting = (over: Record<string, unknown> = {}) => ({
+  number: 2, hash: 'h2', origin: 'PROPOSED', needsApprovalAgain: null, createdAt: new Date(), proposedByAgentId: 'a1', reviewLevel: 'LOW', checkSummary: 'Adds one step.', proposedIn: null, ...over,
+})
 const place = { type: 'project' as const, id: 'p1' }
 const handlers = { onOpen: vi.fn(), onReview: vi.fn(), onRunStarted: vi.fn() }
 
@@ -37,7 +40,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   data.runs = []
   data.runsRead = 0
-  data.detail = { versions: [{ number: 2, origin: 'PROPOSED', proposedByAgentId: null, reviewLevel: 'LOW', checkSummary: 'Adds one step.', needsApprovalAgain: null }] }
+  data.detailsRead = 0
 })
 
 describe('the Workflows section @SC-1290', () => {
@@ -52,7 +55,7 @@ describe('the Workflows section @SC-1290', () => {
   })
 
   it('puts what waits for an administrator first, with Review', () => {
-    data.place = { mayAdminister: true, mayRun: true, workflows: [workflow({ waiting: [{ number: 2, hash: 'h2', origin: 'PROPOSED', needsApprovalAgain: null, createdAt: new Date() }] })] }
+    data.place = { mayAdminister: true, mayRun: true, workflows: [workflow({ waiting: [waiting()] })] }
     render(<WorkflowsListView place={place} {...handlers} />)
     expect(screen.getByTestId('needs-you-row').textContent).toContain('deploy · version 2')
     expect(screen.getByTestId('needs-you-row').textContent).toContain('Adds one step.')
@@ -60,8 +63,21 @@ describe('the Workflows section @SC-1290', () => {
     expect(handlers.onReview).toHaveBeenCalledWith('w1', 2)
   })
 
+  it('says of each who proposed it, the reviewer’s level and the change from the list’s own answer, without reading each workflow', () => {
+    data.place = { mayAdminister: true, mayRun: true, workflows: [
+      workflow({ waiting: [waiting({ proposedIn: { conversationId: 'c1', title: 'Shipping' } })] }),
+      workflow({ id: 'w2', name: 'backup', waiting: [waiting({ origin: 'STARTER', reviewLevel: null, checkSummary: null })] }),
+      workflow({ id: 'w3', name: 'clean', waiting: [waiting({ origin: 'IMAGE_UPGRADE', reviewLevel: 'HIGH', checkSummary: null, needsApprovalAgain: 'Approve it again.' })] }),
+    ] }
+    render(<WorkflowsListView place={place} {...handlers} />)
+    expect(screen.getAllByTestId('needs-you-row').map((r) => r.querySelectorAll('p')[1]!.textContent)).toEqual([
+      'Proposed by an agent in "Shipping" · Reviewer: low risk · Adds one step.', 'Starter workflow · Reviewer: still reading it', 'Same workflow on a newer image · Reviewer: high risk · Approve it again.',
+    ])
+    expect(data.detailsRead).toBe(0)
+  })
+
   it('tells others only that a version waits for an administrator, and gives them no switch', () => {
-    data.place = { mayAdminister: false, mayRun: true, workflows: [workflow({ waiting: [{ number: 2, hash: 'h2', origin: 'PROPOSED', needsApprovalAgain: null, createdAt: new Date() }] })] }
+    data.place = { mayAdminister: false, mayRun: true, workflows: [workflow({ waiting: [waiting()] })] }
     render(<WorkflowsListView place={place} {...handlers} />)
     expect(screen.queryByTestId('needs-you-row')).toBeNull()
     expect(screen.queryByRole('switch')).toBeNull()

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { compareRanks, isRank, rankBetween, ranksBetween } from '../rank.js'
 
-describe('a task\'s rank', () => {
+describe('a task\'s rank @SC-1787', () => {
   it('places the first task in the middle of the order', () => {
     const r = rankBetween(null, null)
     expect(isRank(r)).toBe(true)

@@ -1,5 +1,6 @@
+import { createCipheriv, randomBytes } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
-import { assertGuideDatabase, assertGuideSecretsKey, databaseNameOf, guideStorageRoot, guideUrls, urlWithDatabase } from '../databaseUrls.mjs'
+import { WRONG_SECRETS_KEY, assertGuideDatabase, assertGuideSecretsKey, sealedRowCheck, databaseNameOf, guideStorageRoot, guideUrls, urlWithDatabase } from '../databaseUrls.mjs'
 
 const HQ_DEV = 'postgresql://agenthix:secret@127.0.0.1:4109/agenthix'
 const SITE_DEV = 'postgresql://agenthix:secret@localhost:4209/agenthix_site'
@@ -67,5 +68,32 @@ describe('the guide seed\'s secrets key', () => {
     expect(() => assertGuideSecretsKey({})).toThrow(/SECRETS_MASTER_KEY/)
     expect(() => assertGuideSecretsKey({ SECRETS_MASTER_KEY: '' })).toThrow(/Nothing was changed\./)
     expect(assertGuideSecretsKey({ SECRETS_MASTER_KEY: 'abc' })).toBe('abc')
+  })
+})
+
+describe('the guide seed checks its secrets key against a row hq sealed', () => {
+  const hqKey = randomBytes(32).toString('base64')
+  const rowSealedWith = (key: string) => {
+    const iv = randomBytes(12)
+    const cipher = createCipheriv('aes-256-gcm', Buffer.from(key, 'base64'), iv)
+    const ct = Buffer.concat([cipher.update('-----BEGIN PRIVATE KEY-----', 'utf8'), cipher.final()])
+    return JSON.stringify({ kid: 'k', publicJwk: {}, privatePkcs8Enc: `${iv.toString('base64')}.${cipher.getAuthTag().toString('base64')}.${ct.toString('base64')}` })
+  }
+
+  it('takes hq\'s own key', () => {
+    expect(sealedRowCheck(rowSealedWith(hqKey), hqKey)).toBe('opens')
+  })
+
+  it('refuses another key, in a sentence that names the variable', () => {
+    expect(sealedRowCheck(rowSealedWith(hqKey), randomBytes(32).toString('base64'))).toBe('differs')
+    expect(sealedRowCheck(rowSealedWith(hqKey), 'not-a-key')).toBe('differs')
+    expect(WRONG_SECRETS_KEY).toMatch(/SECRETS_MASTER_KEY/)
+    expect(WRONG_SECRETS_KEY).toMatch(/Nothing was changed\./)
+  })
+
+  it('says nothing is known where hq has sealed no row yet, or the row is not one it can read', () => {
+    expect(sealedRowCheck(undefined, hqKey)).toBe('unchecked')
+    expect(sealedRowCheck('not json', hqKey)).toBe('unchecked')
+    expect(sealedRowCheck(JSON.stringify({ kid: 'k' }), hqKey)).toBe('unchecked')
   })
 })

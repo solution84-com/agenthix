@@ -15,7 +15,7 @@ import { BOARD_NAME_MAX_LENGTH } from '../../../projects/boardSaveService'
 
 const schemaOf = (name: string) => z.object(CONTROL_PLANE_TOOLS.find(t => t.name === name)!.schema)
 
-describe('the task tools on hq', () => {
+describe('the task tools on hq @SC-1828', () => {
   it('are every served declaration but open_board, which a conversation has to itself', () => {
     expect([...TASK_TOOL_NAME_SET].sort()).toEqual(SERVED_TASK_TOOL_DECLARATIONS.map(d => d.name).filter(n => n !== 'open_board').sort())
     expect(CONTROL_PLANE_TOOLS.map(t => t.name)).not.toContain('open_board')

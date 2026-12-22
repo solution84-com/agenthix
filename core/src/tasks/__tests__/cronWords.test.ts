@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { cronOfPreset, describeSchedule, presetOfCron, presetProblem, zoneWords, type SchedulePreset } from '../cronWords.js'
 import { routineScheduleProblem } from '../cron.js'
 
-describe('presets', () => {
+describe('presets @SC-1817', () => {
   const presets: Array<[SchedulePreset, string]> = [
     [{ kind: 'everyMinutes', every: 15 }, '*/15 * * * *'],
     [{ kind: 'everyHours', every: 1, minute: 0 }, '0 * * * *'],
@@ -41,7 +41,7 @@ describe('presets', () => {
   })
 })
 
-describe('read back in words', () => {
+describe('read back in words @SC-1817', () => {
   it('says presets as people would', () => {
     expect(describeSchedule('0 9 * * 1-5', 'Australia/Sydney')).toBe('At 09:00, Monday to Friday, Sydney time')
     expect(describeSchedule('0 3 * * *', 'Australia/Sydney')).toBe('At 03:00 every day, Sydney time')

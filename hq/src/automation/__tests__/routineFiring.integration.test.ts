@@ -62,7 +62,7 @@ async function world() {
 const runsOf = (routineId: string) => prisma.routineRun.findMany({ where: { routineId }, orderBy: { createdAt: 'asc' } })
 const routineOf = (id: string) => prisma.routine.findUniqueOrThrow({ where: { id } })
 
-describe('a scheduled firing', () => {
+describe('a scheduled firing @SC-1821', () => {
   it('starts one run on behalf of the routine\'s person, numbered, and moves its due time on to the next', async () => {
     const { routine, person } = await world()
     expect(await fireRoutinesDue(TICK)).toBe(1)
@@ -87,7 +87,7 @@ describe('a scheduled firing', () => {
     expect(await fireRoutinesDue(TICK)).toBe(1)
   })
 
-  it('is skipped, and listed, while the last run is still going', async () => {
+  it('is skipped, and listed, while the last run is still going @SC-1822', async () => {
     const { routine } = await world()
     await fireRoutinesDue(TICK)
     // Due again five minutes on, well inside the first run's 30-minute limit: that run is still going.
@@ -99,7 +99,7 @@ describe('a scheduled firing', () => {
     expect(runs.map(r => [r.number, r.state, r.reason])).toEqual([[1, 'RUNNING', null], [null, 'SKIPPED', 'Run 1 was still going']])
   })
 
-  it('a run whose end was never heard of stops counting as going after its time limit and a margin', async () => {
+  it('a run whose end was never heard of stops counting as going after its time limit and a margin @SC-1822', async () => {
     const { routine } = await world()
     await fireRoutinesDue(TICK)
     const [first] = await runsOf(routine.id)
@@ -111,7 +111,7 @@ describe('a scheduled firing', () => {
     expect((await runsOf(routine.id)).map(r => [r.number, r.state])).toEqual([[1, 'FAILED'], [2, 'RUNNING']])
   })
 
-  it('whose person can no longer work in the project switches the routine off, saying why, and starts nothing', async () => {
+  it('whose person can no longer work in the project switches the routine off, saying why, and starts nothing @SC-1823', async () => {
     const { routine, person, project } = await world()
     await prisma.projectMember.delete({ where: { projectId_userId: { projectId: project.id, userId: person.id } } })
     await fireRoutinesDue(TICK)
@@ -120,7 +120,7 @@ describe('a scheduled firing', () => {
     expect((await runsOf(routine.id)).map(r => r.state)).toEqual(['FAILED'])
   })
 
-  it('with no agent, or one taken off the project, is listed as failed, and the routine keeps its schedule', async () => {
+  it('with no agent, or one taken off the project, is listed as failed, and the routine keeps its schedule @SC-1823', async () => {
     const { routine, project } = await world()
     await prisma.projectAgent.deleteMany({ where: { projectId: project.id } })
     await fireRoutinesDue(TICK)
@@ -128,7 +128,7 @@ describe('a scheduled firing', () => {
     expect((await routineOf(routine.id)).enabled).toBe(true)
   })
 
-  it('that its site refuses is listed as failed with why, and frees the routine for its next firing', async () => {
+  it('that its site refuses is listed as failed with why, and frees the routine for its next firing @SC-1823', async () => {
     const { routine } = await world()
     dispatch.fail = new Error("the site wasn't answering")
     await fireRoutinesDue(TICK)
@@ -138,7 +138,7 @@ describe('a scheduled firing', () => {
   })
 })
 
-describe('races', () => {
+describe('races @SC-1820 @SC-1821 @SC-1822', () => {
   it('two ticks at once fire it once', async () => {
     const { routine } = await world()
     const fired = await Promise.all([fireRoutinesDue(TICK), fireRoutinesDue(TICK), fireRoutinesDue(TICK)])
@@ -213,7 +213,7 @@ describe('races', () => {
   })
 })
 
-describe('Run now (N6)', () => {
+describe('Run now (N6) @SC-1820', () => {
   it('is one run on behalf of whoever pressed it, listed as theirs, and changes nothing about whose routine it is', async () => {
     const { routine, person, member } = await world()
     const run = await runRoutineNow(routine.id, member.id, TICK)

@@ -5,8 +5,11 @@
  * built-in agent proposed. Each pass works out the whole state from the
  * database and makes the open notifications match it
  * (`syncPersistentNotifications`), so one clears itself once handled, wherever
- * it was handled. A pass runs whenever an admin's notifications or Needs
- * attention are read.
+ * it was handled. A pass runs after each change that can alter one — an agent
+ * made, changed or deleted, an invitation made, accepted or revoked, who the
+ * admins are, a proposal arriving in or leaving review — and on a sweep, since
+ * an invitation turns a week old, and expires, with nobody doing anything.
+ * Reading the notifications never runs one.
  *
  * Bypassed is a fact, not a warning: Bypassed is expected for automation. An
  * admin may acknowledge it, which records the agents acknowledged; it returns
@@ -130,8 +133,7 @@ export async function syncTeamProposalNotices(admins?: string[]): Promise<void> 
   await syncPersistentNotifications(T.teamProposed, notices, admins ?? (await orgAdmins()))
 }
 
-/** Every pass, best effort: a failure is logged and never fails the read that asked. */
-export async function syncAdminNotices(): Promise<void> {
+async function pass(): Promise<void> {
   try {
     const admins = await orgAdmins()
     await syncBypassedNotice(admins)
@@ -140,4 +142,24 @@ export async function syncAdminNotices(): Promise<void> {
   } catch (err) {
     logger.error('could not bring the admin notices up to date', err)
   }
+}
+
+let running: Promise<void> | null = null
+let next: Promise<void> | null = null
+
+/**
+ * Called once the change is committed. Resolves when a pass that began after the call has ended: one pass runs at a
+ * time, so an older one never writes over a newer, and calls made while one runs share the next. Best effort: a failure
+ * is logged and never fails the change that asked.
+ */
+export function syncAdminNotices(): Promise<void> {
+  if (!running) {
+    running = pass().finally(() => { running = null })
+    return running
+  }
+  next ??= running.then(() => {
+    next = null
+    return syncAdminNotices()
+  })
+  return next
 }

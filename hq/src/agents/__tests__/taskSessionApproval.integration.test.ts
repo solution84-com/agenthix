@@ -18,9 +18,13 @@ vi.mock('wasp/server', async () => {
 vi.mock('../../sessions/siteRuntimeStore', () => import('../../test/fakes/siteRuntimeStore'))
 type Listener = (e: RunStatusEvent, siteId: string) => Promise<void>
 const listeners = vi.hoisted(() => new Map<string, Listener>())
+vi.mock('../../server/socket', () => ({ emitTaskUpdated: vi.fn() }))
 vi.mock('../../sites/channel/siteEventHandler', () => ({ onRunStatus: (name: string, l: Listener) => listeners.set(name, l) }))
 
 import { registerTaskSessionApprovalListener } from '../taskSessionApproval'
+import { getNotifications } from '../../notifications/queries'
+import { needsYou } from '../../notifications/notificationKinds'
+import { notifyBoardsOfTasks } from '../../projects/boardNotify'
 import * as siteStore from '../../test/fakes/siteRuntimeStore'
 
 beforeEach(() => registerTaskSessionApprovalListener())
@@ -72,5 +76,23 @@ describe("a tool request in a task's session tells the person whose message star
     await tell({ ...frame, manifestPending: null }, siteId)
     expect(await prisma.notification.count()).toBe(0)
     expect(await notified(sender.id)).toBe(0)
+  })
+
+  it('waits under Needs you while the site holds it, though the task itself has no run pending', async () => {
+    const { sender, task, frame, siteId } = await messageRunAsking()
+    const run = siteStore.addRun(siteId, {
+      id: `asking-${task.id}`, sessionId: frame.sessionId, agentId: frame.agentId, taskId: null, status: 'COMPLETED', manifestStatus: 'PENDING_APPROVAL', createdAt: '2099-01-01T00:00:00.000Z',
+    })
+    await prisma.task.update({ where: { id: task.id }, data: { runState: 'RUN_NONE', runStateReason: null } })
+    const waiting = async () => (await getNotifications(undefined as never, { user: { id: sender.id } } as never)).filter(needsYou).map(n => n.type)
+    await tell(frame, siteId)
+
+    expect(await waiting()).toEqual(['tool_approval'])
+    // A change of the task that says nothing of its session leaves it too.
+    await notifyBoardsOfTasks([task.id])
+    expect(await waiting()).toEqual(['tool_approval'])
+
+    run.manifestStatus = 'REJECTED'
+    expect(await waiting()).toEqual([])
   })
 })

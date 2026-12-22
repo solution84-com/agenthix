@@ -20,6 +20,7 @@ function expectSecurityHeaders(a: Answer) {
   expect(a.headers['content-security-policy']).toBe('sandbox')
   expect(a.headers['x-content-type-options']).toBe('nosniff')
   expect(a.headers['referrer-policy']).toBe('no-referrer')
+  expect(a.headers['cache-control']).toBe('private, no-store')
   expect(a.headers['access-control-allow-credentials']).toBeUndefined()
 }
 
@@ -56,6 +57,13 @@ describe('a browser asks for /t/<ticket> @SC-1474 @SC-1564', () => {
     const a = await ask(relay.port, `/t/${ticket()}`)
     expect(a.status).toBe(200)
     expect(a.headers['content-disposition']).toBe('inline; filename="bad_.txt"')
+  })
+
+  it('lets the browser keep nothing of a site\'s file, a picture by its type or not', async () => {
+    await withSite(() => ({ head: ok({ contentType: 'image/png', fileName: 'face.png' }), body: new TextEncoder().encode('hello') }))
+    const a = await ask(relay.port, `/t/${ticket()}`)
+    expect(a.headers['content-type']).toBe('image/png')
+    expectSecurityHeaders(a)
   })
 
   it('replaces a content type that is not a plain media type', async () => {

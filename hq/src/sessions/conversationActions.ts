@@ -25,6 +25,7 @@ import { interruptForWaitingMessage } from './busyConversationInterrupt'
 import { personName } from './transcriptAuthors'
 import { CONVERSATION_ROWS_READ } from './conversationRead'
 import { tryAgainPrompt } from './conversationRecord'
+import { releaseTaskFromReplacedRequest } from '../agents/manifestRequests'
 
 type SessionArgs = { sessionId: string }
 type WaitingMessageArgs = { sessionId: string; runId: string }
@@ -69,6 +70,8 @@ export const tryAgain = async (args: SessionArgs, context: Context): Promise<{ i
       hideUserMessage: true,
       senderId: userId,
     })
+    // As a message does: the new run replaced any request left unanswered in the task's session.
+    if (session.taskId) await releaseTaskFromReplacedRequest(session.taskId)
     return { id: runId }
   } catch (err) {
     if (err instanceof HttpError) throw err
@@ -116,6 +119,8 @@ export const summariseConversation = async (args: SessionArgs, context: Context)
       hideUserMessage: true,
       senderId: userId,
     })
+    // As a message does: the new run replaced any request left unanswered in the task's session.
+    if (session.taskId) await releaseTaskFromReplacedRequest(session.taskId)
     return { id: runId }
   } catch (err) {
     if (err instanceof HttpError) throw err

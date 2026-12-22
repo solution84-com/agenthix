@@ -14,6 +14,7 @@ import { prisma } from 'wasp/server'
 import { Logger } from '../server/utils/logger'
 import { LOST_ACCESS_REASON } from '../projects/taskOnBehalfOf'
 import { notificationsChanged } from '../server/personEvents'
+import { handleNoticesOfTask } from '../notifications/handled'
 
 const logger = new Logger('TaskWaitingNotification')
 
@@ -35,17 +36,17 @@ export async function notifyTaskWaiting(taskId: string, reason: string | null): 
       select: { title: true, number: true, onBehalfOfUserId: true, runOnBehalfOfUserId: true, project: { select: { key: true } } },
     })
     if (!task) return
-    // The run's person when someone started it, else the task's (adr-0095).
-    const person = await prisma.user.findUnique({ where: { id: task.runOnBehalfOfUserId ?? task.onBehalfOfUserId }, select: { id: true } })
-    if (!person) return
-
     const taskKey = `${task.project.key}-${task.number}`
     const actionUrl = `/tasks/${taskKey}`
-    const standing = await prisma.notification.findFirst({
+    // The run's person when someone started it, else the task's (adr-0095).
+    const person = await prisma.user.findUnique({ where: { id: task.runOnBehalfOfUserId ?? task.onBehalfOfUserId }, select: { id: true } })
+    const standing = person && await prisma.notification.findFirst({
       where: { userId: person.id, type: TASK_WAITING_NOTIFICATION_TYPE, actionUrl, status: 'unread' },
       select: { id: true },
     })
-    if (standing) return
+    // The task's newest notice is the one that counts: what an earlier run asked is replaced, whoever it went to.
+    await handleNoticesOfTask(taskKey, { except: standing?.id })
+    if (!person || standing) return
 
     const detail = reason ? ` ${clip(reason, REASON_MAX_LENGTH)}` : ''
     await prisma.notification.create({

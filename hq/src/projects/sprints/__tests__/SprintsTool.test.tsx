@@ -40,7 +40,7 @@ afterEach(() => { cleanup(); vi.clearAllMocks(); ops.mayPlan = true })
 
 const show = () => render(<MemoryRouter><SprintsTool projectKey="WEB" workroomHref="/projects/WEB?tool=runs" /></MemoryRouter>)
 
-describe('Sprints', () => {
+describe('Sprints @SC-1795 @SC-1797', () => {
   it('with no sprints, says what they are and offers Start sprints, which asks the length and the first day', () => {
     ops.series = { lengthDays: null, current: null, upcoming: [], past: [], mayPlanAhead: false }
     show()
