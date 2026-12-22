@@ -56,6 +56,7 @@ import { taskCommentsForRun } from './taskCommentsForRun'
 import { RunPersonLostAccessError, TaskRewordedError } from './taskExecutionReasons'
 import { scheduledChangeHold } from '../sites/scheduled/runHold'
 import { chooseTaskRun, readyTaskSession } from './taskRunModel'
+import { markHeld, reachingSite, recordRefusedRun } from '../diagnostics/dispatchRefusals'
 import { resolveSiteIdForSession } from './dispatchSiteResolution'
 import { isOwnConversation } from '../assets/delivery/personSkills'
 import { codeWorkForRun } from '../branches/runCodeWork'
@@ -78,7 +79,7 @@ export const TASK_CONTINUE_MESSAGE = 'Your work on this task was paused part way
  * none is named, as for a voice turn), who is recorded on the message. In a
  * task's session the sender must still be on the task's project.
  */
-export async function dispatchChatRun(
+async function startChatRun(
   sessionId: string,
   inputText: string,
   agent: Agent,
@@ -91,7 +92,7 @@ export async function dispatchChatRun(
   requireOpenSession(session)
   // A message waits while a scheduled change holds runs where it would run (host-management spec §14).
   const hold = await scheduledChangeHold(await resolveSiteIdForSession(session))
-  if (hold) throw new HttpError(409, hold.message)
+  if (hold) throw markHeld(new HttpError(409, hold.message))
   const senderId = opts?.senderId ?? session.userId
   if (session.taskId) await requireSenderOnTaskProject(session.taskId, senderId)
 
@@ -166,8 +167,18 @@ export async function dispatchChatRun(
     session, primaryLoc, personId: session.taskId ? senderId : session.userId, agentId: agent.id, runSiteId: claims.siteId, inputText,
   })
   if (code) context.codeWork = code.codeWork
-  const result = await dispatchHolding(code, () => siteRuntimeStore.dispatchRun(claims.siteId, payload))
+  const result = await dispatchHolding(code, () => reachingSite(() => siteRuntimeStore.dispatchRun(claims.siteId, payload)))
   return { runId: result.runId }
+}
+
+/** A refusal or failure before the run reaches its site is a recent error (diagnostics/dispatchRefusals.ts). */
+export async function dispatchChatRun(...args: Parameters<typeof startChatRun>): ReturnType<typeof startChatRun> {
+  try {
+    return await startChatRun(...args)
+  } catch (err) {
+    await recordRefusedRun(err, { agentId: args[2].id })
+    throw err
+  }
 }
 
 /**
@@ -201,7 +212,7 @@ async function requireSenderOnTaskProject(taskId: string, senderId: string): Pro
  * ADMIN user exists — mirroring TaskRunner.execute's own early-return
  * behavior in both cases.
  */
-export async function dispatchTaskRun(
+async function startTaskRun(
   taskId: string,
   agent: Agent,
   startedBy: RunStartedBy,
@@ -246,7 +257,7 @@ export async function dispatchTaskRun(
 
   // The words this run is given are the ones just read here: changed since the claim by someone who can't see the
   // work, they wait for a member to read them (access.md A10).
-  if (task.rewordedAt) throw new TaskRewordedError(taskId)
+  if (task.rewordedAt) throw markHeld(new TaskRewordedError(taskId))
 
   // Every start of a task passes here — a person's Run or Start, an approval, a
   // start time or an agent's tool — so this is where a task whose person has lost access is held
@@ -385,10 +396,21 @@ export async function dispatchTaskRun(
 
   const code = await codeWorkForRun({ session: agentSession, primaryLoc, personId: runPersonId, agentId: agent.id, runSiteId: claims.siteId })
   if (code) context.codeWork = code.codeWork
-  const result = await dispatchHolding(code, () => siteRuntimeStore.dispatchRun(claims.siteId, payload))
+  const result = await dispatchHolding(code, () => reachingSite(() => siteRuntimeStore.dispatchRun(claims.siteId, payload)))
   // Taken only now the site holds the run with its first message: a dispatch that failed loses no answer.
   await markWakeTaken(taskId, woken, runPersonId)
   return { runId: result.runId, sessionId: result.sessionId }
+}
+
+/** As `dispatchChatRun`, for a task: its project is kept with the record. */
+export async function dispatchTaskRun(...args: Parameters<typeof startTaskRun>): ReturnType<typeof startTaskRun> {
+  try {
+    return await startTaskRun(...args)
+  } catch (err) {
+    const task = await prisma.task.findUnique({ where: { id: args[0] }, select: { projectId: true } }).catch(() => null)
+    await recordRefusedRun(err, { agentId: args[1].id, projectId: task?.projectId ?? null })
+    throw err
+  }
 }
 
 // Site resolution for post-dispatch callers (resolveSiteIdForTask,

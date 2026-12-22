@@ -7,6 +7,10 @@ Agenthix, not for its developers. The rule for when an entry is written is in
 
 ## [Unreleased]
 
+### Added
+
+- **Recent errors lists the runs HQ refuses** before they reach a site, such as one for a closed project or a person without access, with what to do.
+
 ### Changed
 
 - **The Roadmap's timeline opens sooner under No milestone** in projects with thousands of tasks.
