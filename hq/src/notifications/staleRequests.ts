@@ -1,7 +1,8 @@
 /**
  * A request answered or replaced is cleared where that happens (`taskNotices.ts`, `handled.ts`). This is the check behind
  * it, made each time the notifications are read, and it writes nothing: one whose clearing was missed is still never
- * shown as waiting. A tool request waits only while its task is blocked and the newest run of its session is pending
+ * shown as waiting. A tool request waits only while its task is blocked (unless a message into the task's session started
+ * the run that asked, which leaves the task as it was) and the newest run of its session is pending
  * approval on the site; a "needs you" notice only while its task is blocked or failed; a conversation's approval only
  * while its work waits for one. A site that cannot be asked leaves the request as it is: it is never put away on a guess.
  *
@@ -14,7 +15,7 @@ import * as siteRuntimeStore from '../sessions/siteRuntimeStore'
 import { CONVERSATION_NOTIFICATION_TYPES, TASK_NOTIFICATION_TYPES, latestPerTask, taskKeyOf } from './notificationKinds'
 import { taskNoticeIsOver, tasksByKey } from './taskNotices'
 
-type Open = { id: string; type: string; actionUrl: string | null; operationId: string | null }
+type Open = { id: string; type: string; actionUrl: string | null; subjectKey: string | null; operationId: string | null }
 
 export async function staleRequestIds(open: Open[]): Promise<string[]> {
   const [ofTasks, ofConversations] = await Promise.all([
@@ -39,7 +40,7 @@ async function staleTaskNotices(open: Open[]): Promise<string[]> {
     if (!key) return false
     // A task deleted since: nothing can answer its request, and a missing row is certain, unlike an unreachable site.
     const task = tasks.get(key) ?? null
-    return taskNoticeIsOver(n.type, task) || (n.type === 'tool_approval' && (await requestAnswered(task!.session!)))
+    return taskNoticeIsOver(n, task) || (n.type === 'tool_approval' && (await requestAnswered(task!.session!)))
   }))
   return open.filter((_, i) => stale[i]).map(n => n.id)
 }

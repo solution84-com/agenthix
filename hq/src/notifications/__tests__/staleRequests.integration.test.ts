@@ -125,9 +125,9 @@ describe('requests that stopped waiting @SC-527 @SC-643', () => {
       const operation = await prisma.operation.create({ data: {
         conversationId: conversation.id, kind: 'TOOL', toolName: 'update_task', state, mode: 'BACKGROUND', title: 'Rename', idempotencyKey: `k-${state}`, authorisedById: me.id,
       } as any })
-      return { id: `n-${state}`, type: 'conversation_approval', actionUrl: null, operationId: operation.id }
+      return { id: `n-${state}`, type: 'conversation_approval', actionUrl: null, subjectKey: null, operationId: operation.id }
     }
-    const open = [await approval('WAITING_FOR_APPROVAL'), await approval('CANCELLED'), { id: 'n-gone', type: 'conversation_approval', actionUrl: null, operationId: 'no-such-work' }]
+    const open = [await approval('WAITING_FOR_APPROVAL'), await approval('CANCELLED'), { id: 'n-gone', type: 'conversation_approval', actionUrl: null, subjectKey: null, operationId: 'no-such-work' }]
 
     expect(await staleRequestIds(open)).toEqual(['n-CANCELLED', 'n-gone'])
   })

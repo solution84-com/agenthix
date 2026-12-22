@@ -10,6 +10,7 @@ import { prisma } from 'wasp/server'
 import { Logger } from '../server/utils/logger'
 import { notificationsChanged } from '../server/personEvents'
 import { handleNoticesOfTask } from '../notifications/handled'
+import { SESSION_REQUEST_SUBJECT } from '../notifications/notificationKinds'
 
 const logger = new Logger('ApprovalNotification')
 
@@ -57,6 +58,7 @@ export async function notifyApprovalWaiting(
         body: `${who} asked to use tools it is not allowed while working on "${clip(task.title, TITLE_MAX_LENGTH)}" on your behalf.${detail}`,
         actionLabel: 'Review the request',
         actionUrl: `/tasks/${taskKey}`,
+        ...(personId ? { subjectKey: SESSION_REQUEST_SUBJECT } : {}),
       },
     })
     notificationsChanged([person.id])

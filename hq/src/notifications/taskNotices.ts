@@ -14,17 +14,17 @@ import { PROPOSAL_WAITING } from '../library/systemTemplates'
 import { handleNoticesOfTask, handleOpenNotifications } from './handled'
 import { clearPersistentNotification } from './persistent'
 import { syncAdminNotices } from './adminNotices'
-import { ORG_NOTIFICATION_TYPES, OPEN_STATUSES, TASK_NOTIFICATION_TYPES, taskActionUrl, taskKeyOf } from './notificationKinds'
+import { ORG_NOTIFICATION_TYPES, OPEN_STATUSES, SESSION_REQUEST_SUBJECT, TASK_NOTIFICATION_TYPES, taskActionUrl, taskKeyOf } from './notificationKinds'
 
 const logger = new Logger('TaskNotices')
 
 type TaskState = { runState: TaskRunState; session: { id: string } | null }
 
 /** Whether hq's own rows already say this notice waits no more; null is a task that no longer exists. */
-export function taskNoticeIsOver(type: string, task: TaskState | null): boolean {
+export function taskNoticeIsOver({ type, subjectKey }: { type: string; subjectKey: string | null }, task: TaskState | null): boolean {
   if (type === 'task_waiting') return task?.runState !== 'RUN_BLOCKED' && task?.runState !== 'RUN_FAILED'
   // A task that is not blocked was dismissed, run again or settled otherwise: its request was replaced.
-  if (type === 'tool_approval') return task?.runState !== 'RUN_BLOCKED' || !task.session
+  if (type === 'tool_approval') return !task?.session || (task.runState !== 'RUN_BLOCKED' && subjectKey !== SESSION_REQUEST_SUBJECT)
   return false
 }
 
@@ -41,11 +41,11 @@ export async function tasksByKey<S extends Prisma.TaskSelect>(keys: string[], se
 }
 
 async function settleOpen(where: Prisma.NotificationWhereInput): Promise<void> {
-  const open = await prisma.notification.findMany({ where: { AND: [OPEN_TASK_NOTICES, where] }, select: { id: true, type: true, actionUrl: true } })
+  const open = await prisma.notification.findMany({ where: { AND: [OPEN_TASK_NOTICES, where] }, select: { id: true, type: true, actionUrl: true, subjectKey: true } })
   if (open.length === 0) return
   const keys = [...new Set(open.map(n => taskKeyOf(n.actionUrl)).filter((k): k is string => !!k))]
   const tasks = await tasksByKey(keys, { runState: true, session: { select: { id: true } } })
-  const over = open.filter(n => taskNoticeIsOver(n.type, tasks.get(taskKeyOf(n.actionUrl) ?? '') ?? null))
+  const over = open.filter(n => taskNoticeIsOver(n, tasks.get(taskKeyOf(n.actionUrl) ?? '') ?? null))
   await handleOpenNotifications({ id: { in: over.map(n => n.id) } })
 }
 

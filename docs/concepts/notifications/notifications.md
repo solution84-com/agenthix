@@ -123,7 +123,8 @@ A conversation's approval is handled when it is answered or stopped, and whateve
 a request that was answered is never shown as waiting even if its clearing was missed: a tool request whose session has
 no run pending approval any more, a waiting notice whose task is no longer blocked or failed, and a conversation's
 approval whose work no longer waits are shown under Earlier. It costs one question to a site for each open tool request
-whose task is still blocked (`hq/src/notifications/staleRequests.ts`). A site that cannot be asked leaves the request as
+whose task is still blocked (`hq/src/notifications/staleRequests.ts`). A request from a run that a message into the
+task's session started does not block the task, so only its session's newest run says whether it still waits. A site that cannot be asked leaves the request as
 it is; it is never put away on a guess. A handled item's second line says it is no longer waiting.
 
 A task's notifications are matched to the task by their link (`/tasks/KEY-N`), because a notification has no
