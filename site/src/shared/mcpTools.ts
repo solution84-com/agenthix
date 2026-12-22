@@ -275,7 +275,7 @@ export const ALL_SYSTEM_MCP_TOOL_NAMES = new Set<string>([
 
 /**
  * Every tool name a workspace cap can meaningfully name — for the workspace
- * settings UI (spec §H6). Combines every MCP tool group in this file with the
+ * settings UI (the tool intersection cap). Combines every MCP tool group in this file with the
  * runtime built-ins (filesystem/bash/web), deduplicated and sorted.
  */
 export function listKnownToolNames(): string[] {

@@ -68,7 +68,7 @@ async function modelFor(raw: unknown, projectId: string, actor: RoutineActor, ag
 }
 
 export async function createRoutineOp(ctx: CallerContext, args: CreateRoutineArgs) {
-  // A routine starts work, so it needs the role the browser asks of it (R-032).
+  // A routine starts work, so it needs the role the browser asks of it.
   await requireProjectEntitlement(ctx, args.projectId, 'create_routine', 'work')
   await requireMaySchedule(ctx, args.projectId, 'create_routine')
   await refuseInRoutineRun(ctx, 'create_routine')

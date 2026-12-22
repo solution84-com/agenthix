@@ -1,5 +1,5 @@
 /**
- * Opaque per-run MCP bearer (spec §H4). The container gets this token, never the
+ * Opaque per-run MCP bearer. The container gets this token, never the
  * capability JWT: resolving it server-side to the run's live holder means renewal
  * (which mutates the holder in place — capabilityRenewal.ts) reaches every later
  * MCP request without touching the container, and the token is useless anywhere

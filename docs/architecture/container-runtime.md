@@ -33,10 +33,10 @@ starts the right harness in it, gates each tool call, and records what happened.
 - A **runner** is who a container runs for: a person, or the project itself for work nobody is behind,
   such as a task in a project ([ADR-0074](../adr/adr-0074-a-container-is-keyed-on-its-boundary-and-its-runner.md)).
   The runner records who is running; it grants nothing
-  ([identity-and-trust.md](identity-and-trust.md#the-runner-claim)).
+  ([run-capability.md](run-capability.md#the-runner-claim)).
 - A **run capability** is the token hq signs for each run, saying what it may do: its agent, its storage,
   its tool permissions. The site checks it and keeps it; the container never sees it
-  ([identity-and-trust.md](identity-and-trust.md#the-run-capability)).
+  ([run-capability.md](run-capability.md)).
 - A **storage boundary** is one owner's storage, a project's or a person's
   ([storage-and-placement.md](storage-and-placement.md)).
 - A **harness home** is the runner's private folder for the harness's own state: its session files and,
@@ -70,7 +70,7 @@ Follow one chat message, or a worker's brief, on the site. Every step names the 
    parameters, creates or reuses the session row from hq's seed, and hands the run to `runChat`
    or `runTask` (`chatExecution.ts`, `taskExecution.ts`). Each
    creates a `PENDING` run row and starts the engine without waiting; the dispatch is answered at once
-   ([control-channel.md](control-channel.md#dispatch-how-work-reaches-a-site)).
+   ([dispatch.md](dispatch.md)).
 2. **Queued.** `AgentEngine.run` (`site/src/agents/runtime/AgentEngine.ts`) puts the run in a queue keyed
    by its conversation, then waits for a slot: the site runs at most a fixed number of runs at once
    (below). A run that has to wait for one tells hq so (`run.waiting`).

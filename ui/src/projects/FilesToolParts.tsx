@@ -112,12 +112,10 @@ export interface WorkspaceCardProps {
   onOpen: () => void
   /** The card's one action, e.g. "Connect GitHub". */
   action?: ReactNode
-  /** Whether a preview of it is running. */
-  previewRunning?: boolean
 }
 
 /** One codebase: its name, its repository and its site, with what a person may do next. */
-export function WorkspaceCard({ name, repository, site, onOpen, action, previewRunning }: WorkspaceCardProps) {
+export function WorkspaceCard({ name, repository, site, onOpen, action }: WorkspaceCardProps) {
   return (
     // The whole tile opens the workspace; the name stays the button a keyboard or screen reader uses.
     <div onClick={onOpen} className={`mx-4 mb-2 cursor-pointer rounded-xl border bg-card p-3 ${CARD_CLICKABLE}`}>
@@ -127,7 +125,6 @@ export function WorkspaceCard({ name, repository, site, onOpen, action, previewR
       </div>
       <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-small text-text-muted">
         <span className="font-mono">{repository ?? 'No repository'}</span>
-        {previewRunning && <span className="inline-flex items-center gap-1 text-text-secondary"><span aria-hidden className="h-1.5 w-1.5 rounded-full bg-success" />Preview running</span>}
         {site && <span>{site}</span>}
       </div>
     </div>

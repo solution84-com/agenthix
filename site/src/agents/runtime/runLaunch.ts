@@ -188,7 +188,7 @@ export async function assembleRunLaunch(
   const { agent, session } = await resolveAgentContext(ctx.agent, { session: sessionRow })
 
   // 3-1. The exact package content hq dispatched, by digest. Content not in
-  // the cache fails the run here — it never runs any other content (ruling P9).
+  // the cache fails the run here — it never runs any other content.
   const packages = await resolveRunPackageDirs(ctx.packages)
 
   // 3a. Resolve primary location — the session's working directory (ADR-0039 §8).
@@ -375,11 +375,11 @@ export async function assembleRunLaunch(
 
   // Resolve MCP config
   let mcpServers = options.mcpServers
-  const gitCredEnv: Record<string, string> = {}
+  const harnessEnv: Record<string, string> = {}
   if (!mcpServers) {
     const siteUrl = getAgentFacingSiteUrl()
     if (siteUrl) {
-      // §H4: the container carries an opaque run token — never the site key and
+      // The container carries an opaque run token — never the site key and
       // never the capability JWT. site's MCP handler (Task 8) resolves it to the
       // live capability, which the renewal loop refreshes in place, so long runs
       // never hold a stale bearer and the container never holds a durable credential.
@@ -395,8 +395,8 @@ export async function assembleRunLaunch(
       // The harness's own environment carries the run token, which its platform connection reads, and which a
       // process that lives across turns has pointed at the conversation's (ClaudeSDKRuntime's
       // withConversationToken). The command launcher removes it from every command's environment.
-      gitCredEnv[PLATFORM_TOKEN_ENV] = sink.runToken
-      gitCredEnv.AGENT_HANDLE = agent.handle
+      harnessEnv[PLATFORM_TOKEN_ENV] = sink.runToken
+      harnessEnv.AGENT_HANDLE = agent.handle
     }
   }
 
@@ -436,7 +436,7 @@ export async function assembleRunLaunch(
     deferredManifest: options.deferredManifest,
     ...(effectiveTaskId ? { ownTask: { id: effectiveTaskId, key: ctx.task?.taskId === effectiveTaskId ? ctx.task.taskKey : null } } : {}),
     containerName: containerName ?? undefined,
-    gitCredEnv: Object.keys(gitCredEnv).length > 0 ? gitCredEnv : undefined,
+    harnessEnv: Object.keys(harnessEnv).length > 0 ? harnessEnv : undefined,
     // In dev (no container): native host path of the primary location.
     // In container mode: container-side path determined in prepareAgentContainer.
     cwd: containerResult?.primaryContainerPath ?? workingTreeDir,

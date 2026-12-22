@@ -1,5 +1,5 @@
 /**
- * The two package methods hq calls (ruling P1): `packages.missing` on the
+ * The two package methods hq calls (ADR-0072): `packages.missing` on the
  * control channel, `packages.put` on the content transport.
  *
  * A content handler must end its own half, and must read with 'data'/'end'

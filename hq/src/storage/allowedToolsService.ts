@@ -3,7 +3,7 @@ import { listKnownToolNames } from '../shared/mcpTools'
 
 const MAX_ALLOWED_TOOLS = 200
 
-/** Workspace.allowedTools input: null clears the cap; a string list caps (spec §H6).
+/** Workspace.allowedTools input: null clears the cap; a string list caps the run's tools.
  *  Anything else is refused — the legacy ToolPermission[] object shape would be read
  *  by the mint as "no tool matches" and silently lock out every tool (5b-1 ledger 15).
  *

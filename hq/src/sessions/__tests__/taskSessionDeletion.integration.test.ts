@@ -16,7 +16,6 @@ vi.mock('wasp/server', async () => {
 })
 vi.mock('../siteRuntimeStore', () => import('../../test/fakes/siteRuntimeStore'))
 vi.mock('../../server/dashboard/debouncedPush', () => import('../../test/fakes/debouncedPush'))
-vi.mock('../../server/dashboard/activity', () => import('../../test/fakes/activity'))
 
 import { deleteTask, deleteProject } from '../../projects/projectService'
 import { deleteTaskSessionsOnSites } from '../taskSessionDeletion'

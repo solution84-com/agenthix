@@ -4,7 +4,7 @@
  * works in its project (spec §3); any other conversation is its person's alone
  * (adr-0041), and a refused caller is told it does not exist. Owning a chat is
  * not entitlement to the project it works in: membership is checked again
- * (R-197, adr-0102). A closed conversation takes nothing more (adr-0076).
+ * (adr-0102). A closed conversation takes nothing more (adr-0076).
  *
  * Decided from hq's own copy, before any call to the site.
  */

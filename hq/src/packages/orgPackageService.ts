@@ -1,5 +1,5 @@
 /**
- * The org's package (ruling P11): ORG.md, edited without a publish step (ADR-0072). ORG.md's name, vision and
+ * The org's package: ORG.md, edited without a publish step (ADR-0072). ORG.md's name, vision and
  * mission come from the Org row at every write; its body carries over from the current content. A new organisation's
  * package carries no skills: its skills are installed assets (adr-0157), and none of Agenthix's offered skills is
  * installed by itself (spec part 1, *What Agenthix ships*).

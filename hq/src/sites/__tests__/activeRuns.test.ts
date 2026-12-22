@@ -18,7 +18,7 @@ afterEach(() => {
   delete (globalThis as { __wasp_io__?: Io }).__wasp_io__
 })
 
-describe('failRunsForRevokedSite — R-058', () => {
+describe('failRunsForRevokedSite', () => {
   it("tells the room of each session with a run still going on the revoked site that the run failed", async () => {
     trackRunStatus({ runId: 'run-1', sessionId: 'sess-1', status: 'RUNNING' }, 'site-1')
     trackRunStatus({ runId: 'run-2', sessionId: 'sess-2', status: 'RUNNING' }, 'site-1')

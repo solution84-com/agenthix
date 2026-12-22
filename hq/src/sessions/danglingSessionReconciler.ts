@@ -44,7 +44,8 @@ import * as siteRuntimeStore from './siteRuntimeStore'
 import { resolveSiteIdForSession } from '../agents/dispatchSiteResolution'
 import type { SessionLocationFields } from '../storage/primaryLocationService'
 import { SiteUnreachableError } from '../storage/workspaceStore'
-import { applySiteTitle, UNTITLED_SESSION_TITLE } from './siteSessionTitle'
+import { UNTITLED_SESSION_TITLE } from '@agenthix/core'
+import { applySiteTitle } from './siteSessionTitle'
 import { Logger } from '../server/utils/logger'
 
 const logger = new Logger('DanglingSessionReconciler')

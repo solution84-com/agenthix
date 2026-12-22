@@ -15,158 +15,36 @@ import {
   ModelCallError,
   type AppendMessage,
   type LeadMessage,
-  type MailboxSink,
-  type MintTurnCapability,
-  type ModelAdapter,
-  type ResolveConversationAccess,
   type ResolvedAccess,
-  type LedgerKeeper,
   type LeadToolCall,
-  type ToolAdapter,
-  type ToolCallOutcome,
-  type TurnUsage,
-  type UpdateMessage,
 } from '../contract'
-import { ControlPlaneError } from '../../server/controlplane/types'
-import type { OperationStateValue, ReplyStepView } from '../../shared/conversations/protocol'
 import { isEncouragement, withoutEncouragementLine } from '../../shared/conversations/shownParts'
-import type { ClaimedTurn, TurnConversation } from './claim'
-import type { ContextTurn, LeadContext } from './context'
-import type { ConversationEvents } from './events'
-import type { TurnEnd, TurnRecord } from './turnRecord'
+import type { TurnEnd } from './turnRecord'
 import { turnLogLine } from './observability'
 import { endsReply } from '../memory/usedMemory'
-import { createStepLog, type StepCall, type StepLog, type StepNames } from './replySteps'
+import { createStepLog, type StepCall, type StepLog } from './replySteps'
 import { claimsStart, NO_START_CALL, onlyStartedWork, STARTS_WORK, startedLine } from './startedWords'
 import { runStepTools } from './stepTools'
 import { ignoringKeepListening } from './keepListening'
 import { calledName, unwrapUseTool } from '../tools/foldedTools'
-import type { FoldedName } from '@agenthix/core'
 import { KEEP_LISTENING, canHold, heldNote, readLeadStep, reasoningFor } from '../lead/voiceLogic'
 import {
   MOVED_TO_BACKGROUND, STOPPED_WITHOUT_ANSWER, canStartWork, moveToBackground, stepMode, toolChoiceFor, wordsNote,
-  type BackgroundSources, type StepMode,
+  type StepMode,
 } from './moveToBackground'
 import { withClock } from './clock'
-import type { TurnSpeech } from '../voice/session'
-import type { HeldUpdate } from '../voice/hand'
-import type { CompactAtStart } from '../long/turnStart'
 import { costedToTurn } from '../../billing/sources/hqCalls'
-import type { TurnPictures } from './turnPictures'
-import { WHOLE, type PartFilter } from '../members/parts'
+import { WHOLE } from '../members/parts'
 import { toolsForPart } from './partTools'
 import { forgetTurnPlaces, noteTurnPlaces } from './turnPlaces'
+import type { ErrorKind, RunningTurn, TurnDeps, TurnOutcome } from './turnTypes'
+import { add, ZERO } from './turnUsage'
+import { forModel, reasonOf } from './outcomeWords'
+
+export type { OperationLine, RunningTurn, StopReason, TurnDeps, TurnOutcome } from './turnTypes'
 
 export const NO_AGENT = "This conversation's agent no longer exists. Start a new conversation to keep going."
 export const SOMETHING_WENT_WRONG = 'Something went wrong while writing this reply. Send your message again to retry.'
-
-/** Why a turn's signal was aborted: Stop, a message sent with Interrupt, or the lock lost to recovery. */
-/**
- * `withheld`: stopped because what it was built from may no longer be shown to who reads its part now (a person's
- * memory, when someone joins; conversations/memory/heldMemory.ts). It ends as stopped and writes nothing.
- */
-export type StopReason = 'stop' | 'interrupt' | 'lost' | 'withheld'
-
-export interface TurnDeps {
-  model: ModelAdapter
-  tools: ToolAdapter
-  resolveAccess: ResolveConversationAccess
-  fixTalkingAccess(conversationId: string, access: ResolvedAccess): Promise<boolean>
-  mint: MintTurnCapability
-  context(conversation: TurnConversation, agentId: string, turn: ContextTurn, foldedTools?: readonly FoldedName[], part?: PartFilter): Promise<LeadContext>
-  /**
-   * What an agent answering in this part of the conversation may be given, as access stands now (members/parts.ts);
-   * without it, the whole conversation, as before shared conversations.
-   */
-  part?(conversation: TurnConversation, channelId: string | null): Promise<PartFilter>
-  appendMessage: AppendMessage
-  updateMessage: UpdateMessage
-  /** Whether the thread already shows this operation as started. */
-  hasOperationStarted(operationId: string): Promise<boolean>
-  /** The operation's own line, from its row, and the conversation's outstanding count with it; null when it is gone. */
-  operationLine(operationId: string): Promise<OperationLine | null>
-  record: TurnRecord
-  events: ConversationEvents
-  mailbox: MailboxSink
-  log(line: string): void
-  logError(message: string, err: unknown): void
-  now(): Date
-  waitLimitMs: number
-  /** Model calls in one turn at most: each tool round is one. Its last is words only. */
-  maxSteps: number
-  /** Steps that looked something up, after which hq moves the rest of the reply to the background. */
-  moveAfterSteps: number
-  /** What hq's own move reads; without it, a long reply ends in words. */
-  background?: BackgroundSources
-  /** The time now for the person, as the model is told it; without it, the model is told none. */
-  clock?(personId: string | null): Promise<string | null>
-  /** The person's timezone, for when a task set for a time starts; without it, such a time is told in UTC. */
-  timezone?(personId: string): Promise<string | null>
-  /** Names a step's line may show (a project's); without it, a step names none. */
-  stepNames?: StepNames
-  /** Names an untitled conversation from the person's first message and `reply`, on `access`; one titled is left. */
-  titleConversation?(conversationId: string, access: ResolvedAccess, reply: string, turnId?: string): Promise<void>
-  /** Voice (conversations/voice/): the turn's speech, when someone is listening to it. */
-  voice?: {
-    begin(claimed: ClaimedTurn): TurnSpeech | null
-    /** While someone holds voice, cards awaiting a turn wait for their invitation, and the agent raises its hand. */
-    holdsCards?(conversationId: string): boolean
-    raiseHand?(conversationId: string, update: HeldUpdate): void
-  }
-  /** Compaction at the marks (long/), before the context is assembled; what the summariser used counts as the turn's. */
-  compactAtStart?: CompactAtStart
-  /** The ledger (long/): an operation this turn started is open in it. */
-  ledger?: Pick<LedgerKeeper, 'record'>
-  /** The pictures the turn gives its model beside the words (turnPictures.ts); without it, the words alone. */
-  pictures?(conversation: TurnConversation, access: ResolvedAccess, inputIds: readonly string[], part?: PartFilter): TurnPictures
-  /** The model a reply was written on, as its body carries it (core's `AnswerModel`); null to carry none. */
-  answerModel?(conversation: TurnConversation, access: ResolvedAccess): Promise<string | null>
-}
-
-export interface RunningTurn {
-  claimed: ClaimedTurn
-  signal: AbortSignal
-  /** Everything streamed so far, after each piece: what a screen joining now is replayed. */
-  onText(text: string): void
-  /** The reply's steps so far, and when it began to work: what a screen joining now is replayed. */
-  onSteps?(live: { from: Date; steps: ReplyStepView[] }): void
-}
-
-/** `startsAt`: when a task set for a time starts; setting it completed the operation (walkthrough finding 33). */
-export interface OperationLine { title: string; state: OperationStateValue; boundaryName?: string; startsAt?: Date; outstanding: number }
-
-/** How the turn ended, and what it said: a turn that answers no person notifies with its first line. */
-export interface TurnOutcome { state: TurnEnd; error: string | null; text: string }
-
-type ErrorKind = ModelCallError['kind'] | null
-
-const ZERO: TurnUsage = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 }
-
-function add(a: TurnUsage, b: TurnUsage): TurnUsage {
-  return {
-    inputTokens: a.inputTokens + b.inputTokens,
-    outputTokens: a.outputTokens + b.outputTokens,
-    cacheReadTokens: a.cacheReadTokens + b.cacheReadTokens,
-    cacheWriteTokens: a.cacheWriteTokens + b.cacheWriteTokens,
-  }
-}
-
-/** What the lead is told a call gave: the result itself, or the call's state in the contract's words. */
-function forModel(outcome: ToolCallOutcome): unknown {
-  switch (outcome.status) {
-    case 'done': return outcome.result
-    case 'accepted': return { operationId: outcome.operationId, status: 'accepted' }
-    case 'waitingApproval': return { operationId: outcome.operationId, status: 'waitingApproval' }
-    case 'refused': return { status: 'refused', reason: outcome.reason }
-  }
-}
-
-/** A failure a person should read as it is; anything else is logged and told in general words. */
-function reasonOf(err: unknown): string | null {
-  if (err instanceof ModelCallError) return err.reasonForPerson
-  if (err instanceof ControlPlaneError) return err.message
-  return null
-}
 
 export async function runTurn(deps: TurnDeps, turn: RunningTurn): Promise<TurnOutcome> {
   const { claimed, signal } = turn

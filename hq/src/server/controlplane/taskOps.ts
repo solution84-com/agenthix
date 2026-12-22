@@ -138,7 +138,7 @@ async function unreadWords(task: { rewordedById: string | null; rewordedAt: Date
   } : {}
 }
 
-// ── archive_task / delete_task (spec §H5: as in the browser) ──
+// ── archive_task / delete_task (as in the browser) ──
 
 export async function archiveTaskOp(ctx: CallerContext, args: { taskId: string }) {
   const task = await loadTaskScoped(ctx, args.taskId, 'archive_task', 'plan')

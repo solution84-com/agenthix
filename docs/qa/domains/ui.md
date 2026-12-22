@@ -18,7 +18,7 @@ updated: 2026-11-03
 | 6 | Tasks: lists, panel & forms | Task | task lists and views, filters, the task panel and its meta sidebar, creation and scheduling forms, comments, badges, pickers and the task tool |
 | 7 | Automation & routines | ProjectAutomation, Routine | a boundary's automation settings: overview, rules, limits, switch and header, and routines with their form, rule fields, rounds and squares |
 | 8 | Projects, products & programs | Project, Product, Program | project cards, header, tab bar, picker, stats, progress and agents list, place cards and file-tool parts, project creation, and the product and program lists, cards and detail screens |
-| 9 | People & dashboard | Person, dashboard | a project's people: lists, profile cards, add and remove views, last-admin rule and lines; and the dashboard widgets: stats, costs, runs, activity, system load and the site filter |
+| 9 | People | Person | a project's people: lists, profile cards, add and remove views, last-admin rule and lines |
 | 10 | Conversation transcript & replies | AgentSession (display) | how a conversation reads: messages and items, live and streaming replies, reply blocks and actions, folded work lines, the transcript, mentions, memory bar, usage button, and the hooks that run it on the socket |
 | 11 | Chat panel, task sessions & approvals | chat panel | the docked and floating chat panel: header, composer, session and activity lists, the popup, task sessions, and the cards where a person approves or rejects a run's manifest or a tool call |
 | 12 | File viewing & diff | file renderers | showing a file by kind: the frame and renderer registry, the code, image, JSON, Markdown, PDF, table and text renderers, read-failure states, and the diff and change list |
@@ -38,8 +38,8 @@ updated: 2026-11-03
 - **Note:** Consumed by every other domain, `hq` and `console-web`.
 
 ### 3. Agents: profile, configuration & project agents
-- **Files (26):** `src/agents/` (AgentManageHeader.tsx, AgentOverrideForm.tsx, CreateAgentModal.tsx, MdFileEditor.tsx, ModelSelect.tsx, ProfileCard.tsx, ProjectAgentAssign.tsx, ProjectAgentInstructions.tsx, ProjectAgentParts.tsx, ProjectAgentRemove.tsx, ProjectAgentView.tsx, SkillLibraryPicker.tsx, agentNowLines.ts, aiMetrics.ts, helpers.tsx, index.ts, mcpTools.ts, modelGroups.ts, projectAgentTypes.ts, promptSections.ts, runtimeTools.ts, sanitizeHandle.ts, types.ts); `src/agents/tabs/` (ConfigurationTab.tsx, PromptTab.tsx, SkillsTab.tsx, voiceFilters.ts)
-- **Ops:** `AgentManageHeader`, `AgentOverrideForm`, `CreateAgentModal`, `MdFileEditor`, `ModelSelect`, `ProfileCard`, `ProjectAgentAssign`, `ProjectAgentInstructions`, `ProjectAgentRemove`, `ProjectAgentView`, `SkillLibraryPicker`, `ConfigurationTab`, `PromptTab`, `SkillsTab`
+- **Files (22):** `src/agents/` (AgentManageHeader.tsx, AgentOverrideForm.tsx, CreateAgentModal.tsx, ModelSelect.tsx, ProfileCard.tsx, ProjectAgentAssign.tsx, ProjectAgentInstructions.tsx, ProjectAgentParts.tsx, ProjectAgentRemove.tsx, ProjectAgentView.tsx, agentNowLines.ts, aiMetrics.ts, helpers.tsx, index.ts, mcpTools.ts, modelGroups.ts, projectAgentTypes.ts, promptSections.ts, runtimeTools.ts, sanitizeHandle.ts, types.ts); `src/agents/tabs/` (ConfigurationTab.tsx, PromptTab.tsx)
+- **Ops:** `AgentManageHeader`, `AgentOverrideForm`, `CreateAgentModal`, `ModelSelect`, `ProfileCard`, `ProjectAgentAssign`, `ProjectAgentInstructions`, `ProjectAgentRemove`, `ProjectAgentView`, `ConfigurationTab`, `PromptTab`
 - **Note:** Consumed by `hq`.
 
 ### 4. Agent permissions & tool approvals
@@ -67,9 +67,9 @@ updated: 2026-11-03
 - **Ops:** `PlaceCard`, `ProjectAgentsList`, `ProjectCard`, `ProjectHeader`, `ProjectPicker`, `ProjectProgressBar`, `ProjectStats`, `ProjectTabBar`, `ProductCard`, `ProductDetailContent`, `ProductDetailHeader`, `ProductDetailTabs`, `ProductOverviewTab`, `ProductSettingsTab`, `ProductsListContent`, `ProgramCard`, `ProgramDetailContent`, `ProgramsListContent`
 - **Note:** Consumed by `hq`.
 
-### 9. People & dashboard
-- **Files (24):** `src/dashboard/` (ActivityFeed.tsx, AgentCostList.tsx, DashboardLayout.tsx, FinancialOverview.tsx, RecentProjectsList.tsx, RunsOverview.tsx, SiteFilterBar.tsx, StatsCards.tsx, SystemLoadIndicator.tsx, TaskOverviewBar.tsx, TopAgentsList.tsx, index.ts, types.ts); `src/people/` (AddPeopleView.tsx, PersonAvatar.tsx, PersonProfileCardView.tsx, ProjectPeopleList.tsx, ProjectPersonView.tsx, ProjectPreviewView.tsx, RemovePersonView.tsx, index.ts, lastAdmin.ts, personLines.ts, types.ts)
-- **Ops:** `AddPeopleView`, `PersonAvatar`, `PersonProfileCardView`, `ProjectPeopleList`, `ProjectPersonView`, `ProjectPreviewView`, `RemovePersonView`, `lastAdmin`, `ActivityFeed`, `AgentCostList`, `DashboardLayout`, `FinancialOverview`, `RecentProjectsList`, `RunsOverview`, `SiteFilterBar`, `StatsCards`, `SystemLoadIndicator`, `TaskOverviewBar`, `TopAgentsList`
+### 9. People
+- **Files (10):** `src/people/` (PersonAvatar.tsx, PersonProfileCardView.tsx, ProjectPersonView.tsx, ProjectPreviewView.tsx, RemovePersonView.tsx, index.ts, lastAdmin.ts, personLines.ts, rowButton.ts, types.ts)
+- **Ops:** `PersonAvatar`, `PersonProfileCardView`, `ProjectPersonView`, `ProjectPreviewView`, `RemovePersonView`, `lastAdmin`
 - **Note:** `people/lastAdmin.ts` is the client-side guard against removing the last administrator (the server enforces it too). Consumed by `hq`.
 
 ### 10. Conversation transcript & replies

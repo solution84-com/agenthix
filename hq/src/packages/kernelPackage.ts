@@ -1,5 +1,5 @@
 /**
- * The built-in agent is an agent like any other (ruling P13): its
+ * The built-in agent is an agent like any other: its
  * content is written at boot from its asset files — until a person edits it.
  * From then on boot keeps that person's content. Its approval starts Deferred,
  * the schema's default, and is the organisation's to change. Its skills are

@@ -39,3 +39,12 @@ test('the epoch is raised by one, the rest of parts.json left as it is @SC-2161'
   assert.equal(raiseEpoch(text), '{\n  "rebuildEpoch": 5,\n  "parts": { "a": {} }\n}\n')
   assert.throws(() => raiseEpoch('{"parts":{}}'), /rebuildEpoch/)
 })
+
+test('the summary lists what npm left below the newest version in range, and says nothing of it when there is none', () => {
+  const left = [{ module: 'hq', name: '@dicebear/core', at: '9.4.2', newest: '9.4.3' }]
+  assert.match(summary(taken('2026-12-01', '2026-12', npm, images, actions), left), /Left below the newest version in range[\s\S]*\| hq \| @dicebear\/core \| 9\.4\.2 \| 9\.4\.3 \|/)
+  assert.doesNotMatch(summary(taken('2026-12-01', '2026-12', npm, images, actions)), /Left below/)
+  const none = taken('2026-12-01', '2026-12', { moves: [], others: {} }, [], [])
+  assert.equal(summary(none), 'Nothing moved: every package, base image and action is already the newest its rules allow.\n')
+  assert.match(summary(none, left), /^Nothing moved[\s\S]*\| hq \| @dicebear\/core \|/)
+})

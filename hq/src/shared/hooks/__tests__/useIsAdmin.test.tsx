@@ -10,7 +10,7 @@ vi.mock('wasp/client/operations', () => ({
 
 import { useIsAdmin, ONLY_ADMIN_SHAPES_AGENTS } from '../useIsAdmin'
 
-describe('useIsAdmin (R-195)', () => {
+describe('useIsAdmin', () => {
   it.each([
     ['MEMBER', false],
     ['ADMIN', true],

@@ -1,11 +1,5 @@
 import { prisma } from 'wasp/server'
-
-/**
- * The title hq seeds a new session with (createSession), and the one title a
- * site's title may replace: the same value site's own row starts from, which is
- * how it knows the session is still unnamed.
- */
-export const UNTITLED_SESSION_TITLE = 'New Conversation'
+import { UNTITLED_SESSION_TITLE } from '@agenthix/core'
 
 /**
  * Applies a title a site generated onto hq's copy — only while the copy still

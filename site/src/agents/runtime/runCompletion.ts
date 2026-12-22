@@ -1,6 +1,6 @@
 /**
  * The end of a run that streamed to completion, split out of AgentEngine.processRun
- * (R-071): persist the transcript and audit summary, mark the row COMPLETED, count
+ *: persist the transcript and audit summary, mark the row COMPLETED, count
  * the run's tokens onto the session, and send the run's terminal frame — or, for a
  * deferred run, withhold it.
  *

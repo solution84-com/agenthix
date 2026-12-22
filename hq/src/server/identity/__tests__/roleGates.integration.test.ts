@@ -1,6 +1,6 @@
 /**
  * The browser-side organisation role gate every organisation-wide action in
- * spec §H2's table uses (@SC-310), against the real test database: a person's
+ * uses (@SC-310), against the real test database: a person's
  * role is their settings row, and no row is no role. Work in a project is the
  * project's role (adr-0102, membershipRules). Also the count of people in the
  * org, read each time.

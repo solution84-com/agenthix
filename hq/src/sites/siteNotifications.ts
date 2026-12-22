@@ -1,7 +1,6 @@
 /**
  * The persistent notifications Execution Sites raises to organisation admins
- * (every screen reviewed spec §3): machines asking to connect, a request whose
- * code expired, a site that needs upgrading, one not connected while work
+ * (every screen reviewed spec §3): a site that needs upgrading, one not connected while work
  * waits on it, HQ's own site ("hq-box · HQ's site") not running, and Docker not running or a disk
  * nearly full. Each clears itself when its problem is fixed.
  *
@@ -17,7 +16,7 @@
  * open rather than having it cleared and raised again, and a problem that
  * returns after it was fixed reopens the same one (`persistent.ts`).
  *
- * A machine asking to connect is no longer news here: a site is added in the Fleet Console (host-management spec §10).
+ * A machine asking to connect is no longer news here: a site is added in the Fleet Console (host-management.md).
  */
 import { prisma } from 'wasp/server'
 import { SITE_NOTIFICATION_TYPES as T } from '../notifications/notificationKinds'
@@ -39,7 +38,7 @@ const logger = new Logger('SiteNotifications')
 
 export const SITES_PAGE_URL = '/admin/where-work-runs'
 
-/** Twice a minute: a request's code or a site's grace runs out at most this long before an admin is told. */
+/** Twice a minute: a site's grace runs out at most this long before an admin is told. */
 export const RECONCILE_INTERVAL_MS = 30_000
 
 /** A machine names itself, so its name is clipped before it reaches anyone's notifications. */

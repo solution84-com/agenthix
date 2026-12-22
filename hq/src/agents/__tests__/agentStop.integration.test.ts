@@ -72,7 +72,7 @@ describe('stopAgent @SC-057 @SC-179', () => {
     await expect(stopAgent({ id: 'nope' }, ctx(admin))).rejects.toMatchObject({ statusCode: 404 })
   })
 
-  // R-195: stopping an agent cancels its runs on
+  // Stopping an agent cancels its runs on
   // every site — the organisation admin's, like every other change to an agent.
   it.each(['MEMBER'] as const)('refuses a %s with 403 naming ADMIN, and changes nothing', async (role) => {
     const caller = await createUserWithRole(role)

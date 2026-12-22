@@ -303,8 +303,8 @@ describe('one claude process per conversation', () => {
     const fake = useFake()
     const platform = { platform: { type: 'http' as const, url: 'http://site/mcp', headers: { Authorization: 'Bearer ${SITE_MCP_KEY}' } } }
     const holder = { jwt: 'jwt', expiresAt: Date.now() + 60_000 }
-    await turn({ capability: holder, mcpServers: platform, gitCredEnv: { SITE_MCP_KEY: 'run-token-1' } })
-    await turn({ runId: 'run-2', isNewSession: false, capability: holder, mcpServers: platform, gitCredEnv: { SITE_MCP_KEY: 'run-token-2' } })
+    await turn({ capability: holder, mcpServers: platform, harnessEnv: { SITE_MCP_KEY: 'run-token-1' } })
+    await turn({ runId: 'run-2', isNewSession: false, capability: holder, mcpServers: platform, harnessEnv: { SITE_MCP_KEY: 'run-token-2' } })
 
     expect(fake.started).toHaveLength(1)
     expect(optionsOf(fake.started[0]!).mcpServers.platform.headers.Authorization).toBe('Bearer ${SITE_MCP_KEY}')
@@ -321,7 +321,7 @@ describe('one claude process per conversation', () => {
       return { staged: [{ source: 'org', slug: 'x', name: 'org-x', fingerprint: 'f', userInvocable: true, modelInvocable: true }], refused: [] }
     })
     const fake = useFake()
-    await turn({ containerName: 'c1', credential: { kind: 'apiKey', provider: 'anthropic', apiKey: 'sk-run' }, gitCredEnv: { AGENT_HANDLE: 'coder', USE_BUILTIN_RIPGREP: '1' } })
+    await turn({ containerName: 'c1', credential: { kind: 'apiKey', provider: 'anthropic', apiKey: 'sk-run' }, harnessEnv: { AGENT_HANDLE: 'coder', USE_BUILTIN_RIPGREP: '1' } })
     vi.mocked(stageSkills).mockImplementation(async () => ({ staged: [], refused: [] }))
 
     const env = execEnvOf(fake.started[0]!)

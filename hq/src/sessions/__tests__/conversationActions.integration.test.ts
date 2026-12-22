@@ -19,7 +19,6 @@ vi.mock('wasp/server', async () => {
 vi.mock('../../agents/dispatchService', () => import('../../test/fakes/dispatchService'))
 vi.mock('../siteRuntimeStore', () => import('../../test/fakes/siteRuntimeStore'))
 vi.mock('../../server/dashboard/debouncedPush', () => import('../../test/fakes/debouncedPush'))
-vi.mock('../../server/dashboard/activity', () => import('../../test/fakes/activity'))
 
 import { tryAgain, sendWaitingMessageNow, cancelWaitingMessage, summariseConversation } from '../conversationActions'
 import { getSession } from '../queries'

@@ -6,7 +6,7 @@
  * real control-plane op (get_task_details) reading the real test DB.
  *
  * The load-bearing scenario is the audience pin itself (@SC-307/@SC-308):
- * a task-minted capability scopes a run to one project (spec §H2), and this
+ * a task-minted capability scopes a run to one project, and this
  * endpoint additionally pins the capability's `siteId` audience to the
  * X-Site-Id the caller just authenticated as with its machine credential.
  */

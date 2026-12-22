@@ -160,7 +160,7 @@ describe('revoke', () => {
   })
 })
 
-describe('closeForRotation — R-132', () => {
+describe('closeForRotation', () => {
   it('closes the open socket so the site reconnects with its new credential', async () => {
     const ws = fakeSocket()
     await registry.add('s1', ws as never)

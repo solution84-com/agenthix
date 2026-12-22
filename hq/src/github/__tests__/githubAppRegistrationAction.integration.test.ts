@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { prisma } from '../../test/db'
 import { createUser, createUserWithRole } from '../../test/factories'
 
-// Starting a GitHub App registration from inside hq (R-166), against the real
+// Starting a GitHub App registration from inside hq, against the real
 // test database: the caller's role and a connected App are real rows.
 
 vi.mock('wasp/server', async () => {
@@ -28,7 +28,7 @@ afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals() })
 const githubSays = (status: number, body: unknown) =>
   vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(body), { status })))
 
-describe('startGithubAppRegistration (R-166) @SC-1307', () => {
+describe('startGithubAppRegistration @SC-1307', () => {
   it('requires the ADMIN role, and a person with no role is refused too (403)', async () => {
     for (const caller of [await createUserWithRole('MEMBER'), await createUser()]) {
       await expect(startGithubAppRegistration({ owner: 'personal' }, { user: caller } as never)).rejects.toMatchObject({ statusCode: 403 })

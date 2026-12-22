@@ -515,7 +515,7 @@ Current contents of `@agenthix/ui` (canonical; hq consumes them):
 
 **`ui/src/agents/`** — agent-domain composites:
 - `CreateAgentModal`, `ModelSelect` / `ModelOptions` (with `modelOptionLabel`, `filterModels`, `groupByProvider`), `sanitizeHandle`
-- `AgentManageHeader` and the manage tabs: `ConfigurationTab`, `PromptTab`, `SkillsTab`, `VoiceTab`
+- `AgentManageHeader` and the manage tabs: `ConfigurationTab`, `PromptTab`, `VoiceTab`
 - `AgentPermissionsView` (`permissions/`), `PermissionsSummary`, `BypassedMark`; the pure rules in `permissionsModel.ts`
 - `AgentOverrideForm`, `ProfileCard`
 - A project's agents: `ProjectAgentView`, `ProjectAgentEdit`, `ProjectAgentRemove`, `ProjectAgentAssign`; `nowLine` (`agentNowLines.ts`)
@@ -531,7 +531,7 @@ hq-only shared pieces (`hq/src/shared/components/`), kept out of `@agenthix/ui` 
 
 **`ui/src/people/`** — person-domain composites:
 - `PersonAvatar`, `PersonProfileCardView`
-- A project's people: `ProjectPeopleList`, `ProjectPersonView`, `AddPeopleView`, `RemovePersonView`, `ProjectPreviewView`
+- A project's people: `ProjectPersonView`, `RemovePersonView`, `ProjectPreviewView`
 - Pure rules: `isLastAdmin` (`lastAdmin.ts`) and the wording in `personLines.ts` (`orgRoleLabel`, `projectRoleLabel`, `personStatusLine`, …)
 
 **`ui/src/voice/`** — voice calls:
@@ -539,10 +539,6 @@ hq-only shared pieces (`hq/src/shared/components/`), kept out of `@agenthix/ui` 
 - `VoiceControlPanel`, `VoiceButton`
 
 **`ui/src/brand/`** — `Logo`, `Logomark`, `Wordmark`
-
-**`ui/src/dashboard/`** — `StatsCards`, `RecentProjectsList`, `TopAgentsList`, `AgentCostList`, `FinancialOverview`,
-`TaskOverviewBar`, `ActivityFeed`, `RunsOverview`, `SystemLoadIndicator`, `SiteFilterBar`, `DashboardLayout` /
-`DashboardCard`. Exported as `@agenthix/ui/dashboard`, but nothing in hq imports it today.
 
 When adding a new component here, add it to this list.
 

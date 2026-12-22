@@ -51,7 +51,7 @@ export type WorkspaceRow = {
   /**
    * The workspace's tool cap: the tool names it allows, or null for no cap. The site writes no other shape
    * (workspaceRows.ts's `parseAllowedToolsShape` refuses anything else). It is still a stored JSON column, so the
-   * §H6 intersection (`hq/src/server/identity/capabilityService.ts`) and the write-side guard
+   * tool intersection (`hq/src/server/identity/capabilityService.ts`) and the write-side guard
    * (`hq/src/storage/allowedToolsService.ts`) keep their own `Array.isArray` guards: a value of another shape read
    * as "no tool matches" would silently lock out every tool.
    */

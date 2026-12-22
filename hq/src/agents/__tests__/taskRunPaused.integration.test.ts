@@ -17,7 +17,6 @@ vi.mock('wasp/server', async () => {
 vi.mock('../dispatchService', () => import('../../test/fakes/dispatchService'))
 vi.mock('../../sessions/siteRuntimeStore', () => import('../../test/fakes/siteRuntimeStore'))
 vi.mock('../../server/dashboard/debouncedPush', () => import('../../test/fakes/debouncedPush'))
-vi.mock('../../server/dashboard/activity', () => import('../../test/fakes/activity'))
 vi.mock('../../server/socket', () => ({ emitTaskUpdated: vi.fn() }))
 vi.mock('../../sites/activeRunTracker', () => ({ registerActiveRunTracker: vi.fn() }))
 const listeners = vi.hoisted(() => new Map<string, (e: unknown, siteId: string) => Promise<void>>())

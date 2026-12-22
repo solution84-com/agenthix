@@ -158,8 +158,8 @@ export function planSteps(sel, { logs }) {
   // The user guide's screenshots, as the release rehearsal and GitHub take them (scripts/guide/capture.mjs): its own
   // hq and site, and one browser. A stack, so it counts toward the stacks run at once.
   add(sel.e2e, plain('guide-capture', 'stacks', '.', ['node', 'scripts/guide/capture.mjs', '--no-build', '--logs', `${logs}/guide-capture`], { slots: 2, stack: true, lane: 'guide' }))
-  // Then each screenshot against the one its page links, read from the releases with the GitHub login while the
-  // repository is private, as the release rehearsal does; the report is hq/e2e/guide/.report/.
+  // Then each screenshot against the one its page links, read from the releases through GitHub's API with the GitHub
+  // login when there is one, as the release rehearsal does; the report is hq/e2e/guide/.report/.
   add(sel.e2e, plain('guide-compare', 'stacks', 'hq', ['sh', '-c', 'GH_TOKEN="${GH_TOKEN:-$(gh auth token 2>/dev/null || true)}" npm run guide:compare'], { lane: 'guide' }))
   return steps
 }

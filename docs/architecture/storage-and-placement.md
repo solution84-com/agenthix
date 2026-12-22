@@ -208,7 +208,7 @@ The site's own database holds the `Workspace` and `RepoAttachment` rows (`site/s
 hq through `site/src/server/storage/workspaceRows.ts`. `WorkspacePlacement` is hq's index into those rows,
 written only by hq, so there is one writer and nothing to keep in step.
 
-The **default site** is the one that comes with hq ([control-channel.md](control-channel.md#how-a-site-takes-part)).
+The **default site** is the one that comes with hq ([site-participation.md](site-participation.md)).
 It is where a person's own storage goes and where the organisation's knowledge is placed (`hq/src/sites/localSite.ts`). With no default site connected, anything that needs one fails with
 "No Execution Site is connected" (`hq/src/sites/noExecutionSite.ts`).
 
@@ -236,14 +236,14 @@ flowchart TD
 
 - **Personal**, a person's default personal project, has no storage of its own: its tasks resolve to
   `tasks/<task id>` inside the person's own storage, so their runs go to the site holding that storage and
-  run as the person ([identity-and-trust.md](identity-and-trust.md#the-runner-claim)).
+  run as the person ([run-capability.md](run-capability.md#the-runner-claim)).
 - **The primary location** comes from `resolvePrimaryLocation` (`hq/src/storage/primaryLocationService.ts`;
   the site has an identical copy, `site/src/server/storage/primaryLocationService.ts`, held equal by a test).
 - **The site** comes from `resolveExecutionSiteId` (`hq/src/server/identity/capabilityService.ts`), which
   calls `resolveStorageSite` (`hq/src/storage/storageSite.ts`). Dispatch and the signed run capability use
   the same call, so the site a run is sent to and the site its capability names cannot disagree.
 - **When that site is down**, a task waits for it and starts when it reconnects
-  ([control-channel.md](control-channel.md#dispatch-how-work-reaches-a-site)); a chat, or a brief to a worker there, fails with an
+  ([dispatch.md](dispatch.md)); a chat, or a brief to a worker there, fails with an
   explicit error naming the site, and the conversation itself stays readable and can be written in. Work is never moved to another site.
 
 ---

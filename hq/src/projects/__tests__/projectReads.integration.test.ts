@@ -1,6 +1,6 @@
 /**
- * What a private project shows to whom (spec §6.4, SC-304, SC-397, R-107,
- * R-110), against the real test DB. A private project the caller is not on is
+ * What a private project shows to whom (spec §6.4, SC-304, SC-397), against the
+ * real test DB. A private project the caller is not on is
  * not listed, and every read of it or its boards and tasks answers an outsider
  * exactly as it answers a thing that does not exist — never "forbidden", and
  * never with the key or id it was asked about.

@@ -3,7 +3,7 @@
  * real test DB. A task session's `userId` is a routing identity — TaskRunner's
  * arbitrary-administrator fallback — never an owner: a task session belongs to
  * its task's project, a chat to its person, and a task session whose task was
- * deleted to the org admin (R-196). The site is the shared fake, so what the
+ * deleted to the org admin. The site is the shared fake, so what the
  * site holds after each call is checked there.
  */
 import { describe, it, expect, vi } from 'vitest'
@@ -16,7 +16,6 @@ vi.mock('wasp/server', async () => {
   return { ...actual, prisma }
 })
 vi.mock('../../server/dashboard/debouncedPush', () => import('../../test/fakes/debouncedPush'))
-vi.mock('../../server/dashboard/activity', () => import('../../test/fakes/activity'))
 vi.mock('../../agents/dispatchService', () => import('../../test/fakes/dispatchService'))
 vi.mock('../siteRuntimeStore', () => import('../../test/fakes/siteRuntimeStore'))
 

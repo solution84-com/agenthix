@@ -16,7 +16,6 @@ vi.mock('wasp/server', async () => {
   return { prisma, HttpError, Prisma: (await import('@prisma/client')).Prisma }
 })
 vi.mock('../../dashboard/debouncedPush', () => import('../../../test/fakes/debouncedPush'))
-vi.mock('../../dashboard/activity', () => import('../../../test/fakes/activity'))
 vi.mock('../../../agents/TaskRunner', () => import('../../../test/fakes/TaskRunner'))
 vi.mock('../../../sessions/siteRuntimeStore', () => import('../../../test/fakes/siteRuntimeStore'))
 vi.mock('../../../agents/dispatchService', () => import('../../../test/fakes/dispatchService'))
@@ -161,7 +160,7 @@ describe('identity pinning (SC-309)', () => {
   })
 })
 
-describe("archive_task / delete_task refuse a run on behalf of the project's Viewer (spec §H5, adr-0101, adr-0102)", () => {
+describe("archive_task / delete_task refuse a run on behalf of the project's Viewer (adr-0101, adr-0102)", () => {
   it.each([
     ['archive_task', () => taskOps.archiveTaskOp(chatCtx(w.member.id), { taskId: w.task.id })],
     ['delete_task', () => taskOps.deleteTaskOp(chatCtx(w.member.id), { taskId: w.task.id })],

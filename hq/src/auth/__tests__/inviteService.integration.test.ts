@@ -89,7 +89,7 @@ describe('acceptInviteToken @SC-007 @SC-719', () => {
     expect(await prisma.authIdentity.count()).toBe(0)
   })
 
-  it('does not accept the stored hash as if it were the token (R-134)', async () => {
+  it('does not accept the stored hash as if it were the token', async () => {
     const invite = await createInvite()
     expect(await validateToken(invite.tokenHash)).toMatchObject({ valid: false, status: 404, reason: 'unknown' })
   })
@@ -109,7 +109,7 @@ describe('acceptInviteToken — a taken username @SC-146', () => {
     ['used', { consumedAt: new Date() }],
     ['revoked', { revokedAt: new Date() }],
     ['expired', { expiresAt: new Date(Date.now() - 1000) }],
-  ])('answers a taken username behind a %s code as that refusal, not as taken (R-201)', async (reason, data) => {
+  ])('answers a taken username behind a %s code as that refusal, not as taken', async (reason, data) => {
     await createInviterUser('taken')
     const invite = await createInvite(data)
     expect(await accept(invite.token, 'taken')).toMatchObject({ status: 410, reason })

@@ -5,7 +5,7 @@
  * - the terminal-frame latch: a second terminal frame for a run (the deferred
  *   manifest report, a stale reconcile frame) runs no side effect again, while
  *   the status listeners still get every frame; and
- * - a site's title is a compare-and-set on the placeholder title (R-057), so a
+ * - a site's title is a compare-and-set on the placeholder title, so a
  *   person's rename is never undone by a frame already in flight.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
@@ -16,7 +16,6 @@ vi.mock('wasp/server', async () => {
   const { HttpError } = await vi.importActual<typeof import('wasp/server')>('wasp/server')
   return { prisma, HttpError }
 })
-vi.mock('../../../server/dashboard/activity', () => import('../../../test/fakes/activity'))
 vi.mock('../../../server/dashboard/debouncedPush', () => import('../../../test/fakes/debouncedPush'))
 // The real task runner registers itself on this handler as it loads, which would
 // load it in the middle of loading the handler; it is not what these tests are about.
@@ -26,7 +25,6 @@ import {
   handleSiteEvent, onRunStatus, __resetForTests, TERMINAL_LATCH_MAX_AGE_MS, TERMINAL_LATCH_HARD_CAP,
 } from '../siteEventHandler'
 import * as dashboardPush from '../../../test/fakes/debouncedPush'
-import * as activityFeed from '../../../test/fakes/activity'
 import { personalSession, sessionRow, statusEvent, installFakeIo, removeFakeIo, type FakeIo } from './siteEventFixtures'
 
 let io: FakeIo
@@ -63,7 +61,6 @@ describe('run.status terminal-frame latch @SC-343', () => {
 
     // Side effects: exactly once, from the FIRST frame.
     expect(await tokens()).toBe(1)
-    expect(activityFeed.recordActivity).toHaveBeenCalledTimes(1)
     expect(dashboardPush.triggerSnapshotPush).toHaveBeenCalledTimes(1)
     expect(statusEmits()).toHaveLength(1)
 
@@ -125,7 +122,7 @@ describe('run.status terminal-frame latch @SC-343', () => {
   }, 60_000)
 })
 
-// R-057: a site names a session once; a person's rename must never be undone by
+// A site names a session once; a person's rename must never be undone by
 // a frame that was already in flight (a deferred run's final frame is sent well
 // after the title was read).
 describe('a site-generated title is a compare-and-set on the placeholder title', () => {

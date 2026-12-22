@@ -37,15 +37,18 @@ an ordinary link, built and spent the same way, and announced to hq's admins
 
 ### Flow 1 — Bootstrap mode detection
 
-The login page asks hq whether any `User` rows exist (`GET /api/auth/bootstrap-status`, which counts users) to decide what to show the visitor. That count is the only source of truth; the server also records it in `SiteConfig.bootstrapRequired` at boot, but nothing reads that flag to decide anything.
+The login page reads hq's claim state from `GET /api/org/public-identity`, which needs no session, to decide what to show the visitor. The claim state is worked out from the data each time, never stored (`hq/src/setup/setupState.ts`): `unclaimed` while hq has no `User` rows, `setting_up` once the first account exists and setup is not finished, and `set_up` after. The server also records whether it had no users in `SiteConfig.bootstrapRequired` at boot, but nothing reads that flag to decide anything.
+
+`GET /api/auth/bootstrap-status`, which answers `bootstrapRequired` from a count of users, is deprecated since 0.3 and stops working in 0.4; nothing calls it, and nothing replaces it.
 
 ```mermaid
 flowchart LR
     subgraph Client["Client: login page"]
         direction TB
-        Load[User opens /login] --> Poll[GET /api/auth/bootstrap-status]
-        Poll -->|bootstrapRequired: true| Setup["Show where the setup link is: HQ's log, or agenthix hq invite-admin"]
-        Poll -->|bootstrapRequired: false| Login[Show /login as normal]
+        Load[User opens /login] --> Poll[GET /api/org/public-identity]
+        Poll -->|claimState: unclaimed| Setup["Show where the setup link is: HQ's log, or agenthix hq invite-admin"]
+        Poll -->|claimState: setting_up| Almost["Show the sign-in form, with a line that setup is not finished"]
+        Poll -->|claimState: set_up| Login[Show /login as normal]
     end
 ```
 
@@ -301,7 +304,7 @@ An Execution Site has no users of its own. Browsers only ever talk to hq, and a 
 |---|---|
 | `hq/schema.prisma` | `Invite`, `PasswordReset`, `RateLimit`, `UserSettings.role`; `setupCompletedAt` and `signInShows` on `Org`; `bootstrapRequired` on `SiteConfig` |
 | `hq/main.wasp.ts` | `auth:` (username and password, `onBeforeSignup`, `onBeforeLogin`) |
-| `hq/src/auth/auth.wasp.ts` | routes `/login`, `/invite/:token?` and `/reset-password/:token?`, the APIs `/api/auth/bootstrap-status`, `/api/auth/validate-invite`, `/api/auth/accept-invite`, `/api/auth/password-reset/read`, `/api/auth/password-reset`, `/api/auth/change-password`, and the operations `createInvite`, `revokeInvite`, `createPasswordResetLink`, `listInvites` |
+| `hq/src/auth/auth.wasp.ts` | routes `/login`, `/invite/:token?` and `/reset-password/:token?`, the APIs `/api/auth/bootstrap-status` (deprecated since 0.3; stops working in 0.4), `/api/auth/validate-invite`, `/api/auth/accept-invite`, `/api/auth/password-reset/read`, `/api/auth/password-reset`, `/api/auth/change-password`, and the operations `createInvite`, `revokeInvite`, `createPasswordResetLink`, `listInvites` |
 | `hq/src/settings/settings.wasp.ts` | the operations `removePerson`, `reactivatePerson`, `erasePerson`, `getOrgPeople`, `getOrgPerson` |
 | `hq/src/auth/inviteService.ts` | Reading an invitation, why one is refused, rate limiting |
 | `hq/src/auth/inviteAccept.ts` | Accepting an invitation or the first-admin link |

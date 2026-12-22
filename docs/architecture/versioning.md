@@ -165,7 +165,7 @@ is built once per content and reused until its code changes, so a patch to one p
   whose code has not changed.
 - **Built images are kept by key.** The release build pushes each image by digest, tags it `build-<key>-<arch>` and
   attests it; before building a part it reuses an image that tag names when the image is attested by the release
-  build ([deployment.md](deployment.md#releases-and-the-images-they-publish)). A `build-…` tag is never offered as a
+  build ([releases.md](releases.md)). A `build-…` tag is never offered as a
   version: the host service lists only release-version tags. On a dev machine the start test keeps its images as
   `imgtest/<part>:dev` with the key in a label, and builds only the parts whose key differs.
 
@@ -386,7 +386,7 @@ namespace the host service records at its first start (`agenthix` for a new inst
 product would leave an existing install's names as they are. Each part that lives a life of its own is its own
 group in Docker, so acting on one never removes another. The full list of names, the groups, and the address ranges
 an install's networks take (`10.214.0.0/16` for its own, `10.213.0.0/16` for the agents') are in
-[deployment.md](deployment.md#installing).
+[installing.md](installing.md).
 
 No product name goes into anything stored or exchanged: headers, fields, the `User-Agent` parties, the variables one
 part passes another, and the settings a person writes in `host.env` use neutral words (site, host, client, Cloud,

@@ -16,7 +16,6 @@ vi.mock('wasp/server', async () => {
   return { ...actual, prisma }
 })
 vi.mock('../../server/dashboard/debouncedPush', () => import('../../test/fakes/debouncedPush'))
-vi.mock('../../server/dashboard/activity', () => import('../../test/fakes/activity'))
 vi.mock('../../sessions/siteRuntimeStore', () => import('../../test/fakes/siteRuntimeStore'))
 
 import { deleteAgent as deleteAgentAction } from '../actions'
@@ -155,5 +154,5 @@ describe('deleteAgent takes what only the agent row named @SC-052', () => {
   })
 })
 
-// R-195 / SC-389 / SC-390: shaping an agent is the organisation admin's. A
+// SC-389 / SC-390: shaping an agent is the organisation admin's. A
 // viewer or an operator can rename it or delete it

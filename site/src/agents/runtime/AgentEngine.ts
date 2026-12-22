@@ -51,7 +51,7 @@
  * RUN-PROCESSING PIPELINE: invoking `assembleRunLaunch`, the streaming loop,
  * persistence, the terminal frame, and all error handling.
  *
- * Split again at close-out R-071, by responsibility, with no change in behaviour:
+ * Split again by responsibility, with no change in behaviour:
  * the streaming loop is runEventLoop.ts, the COMPLETED ending is runCompletion.ts,
  * the FAILED/CANCELLED ending is runFailure.ts and the `finally`'s resource
  * release is runCleanup.ts. What remains here is queueing, dedup, cancellation and

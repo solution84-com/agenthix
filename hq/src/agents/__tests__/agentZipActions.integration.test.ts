@@ -1,6 +1,6 @@
 /**
  * Integration tests (ADR-0094 — real test DB) for the archive actions: exportAgent and importAgent, an
- * organisation admin's (R-195). The archive's parsing and size limits are in agentZipParse.test.ts.
+ * organisation admin's. The archive's parsing and size limits are in agentZipParse.test.ts.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import JSZip from 'jszip'
@@ -13,7 +13,6 @@ vi.mock('wasp/server', async () => {
   return { ...actual, prisma }
 })
 vi.mock('../../server/dashboard/debouncedPush', () => import('../../test/fakes/debouncedPush'))
-vi.mock('../../server/dashboard/activity', () => import('../../test/fakes/activity'))
 
 import * as dashboardPush from '../../test/fakes/debouncedPush'
 import { exportAgent, importAgent } from '../agentZipActions'

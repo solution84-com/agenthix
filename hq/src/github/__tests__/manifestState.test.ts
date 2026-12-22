@@ -9,7 +9,7 @@ import {
 
 beforeEach(() => clearManifestStates())
 
-describe('manifest state store (R-166)', () => {
+describe('manifest state store', () => {
   it('issues 32 random bytes as base64url, different each time', () => {
     const a = issueManifestState('admin-1')
     const b = issueManifestState('admin-1')

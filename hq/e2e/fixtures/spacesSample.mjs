@@ -1,5 +1,5 @@
 // The spaces spec's sample organisation, Fernhill (docs/work spaces spec, spaces-screens.md): for the spaces
-// end-to-end spec (spaces.spec.ts), which loads it in its beforeAll, and for walks and reviews of the space screens on
+// end-to-end specs (spaces.spec.ts and spacesChanges.spec.ts), each of which loads it in its beforeAll, and for walks and reviews of the space screens on
 // a development hq:
 //
 //   node e2e/fixtures/spacesSample.mjs        (from hq/, with hq and its site running)

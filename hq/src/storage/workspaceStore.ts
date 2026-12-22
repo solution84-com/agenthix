@@ -129,28 +129,6 @@ export class DanglingPlacementError extends Error {
   }
 }
 
-/**
- * Raised when `workspace.listByIds` answers with fewer rows than ids asked —
- * the §H6 tool intersection (capabilityService.ts) must never silently drop a
- * workspace's cap from the computation just because the site it asked didn't
- * have that row (wrong site addressed, or the row moved/was deleted without
- * hq's placement index noticing). Failing closed here is what makes that
- * impossible to do quietly: a partial answer throws instead of returning the
- * subset.
- */
-export class WorkspacePlacementMismatchError extends Error {
-  constructor(
-    public readonly missingIds: string[],
-    public readonly logicalSiteId: string,
-  ) {
-    super(
-      `Execution Site ${logicalSiteId} did not return workspace(s) ${missingIds.join(', ')} — ` +
-        `refusing to compute the §H6 tool intersection with a missing cap`,
-    )
-    this.name = 'WorkspacePlacementMismatchError'
-  }
-}
-
 type SiteInfo = { label: string; status: string | null; protocolVersion: string | null }
 
 /**
@@ -220,12 +198,6 @@ export function listWorkspacesByOwner(
   logicalSiteId: string,
   ownerType: WorkspaceOwnerType,
   ownerId: string,
-  select: 'caps',
-): Promise<WorkspaceCapsRow[]>
-export function listWorkspacesByOwner(
-  logicalSiteId: string,
-  ownerType: WorkspaceOwnerType,
-  ownerId: string,
   select: 'names',
 ): Promise<WorkspaceNameRow[]>
 export function listWorkspacesByOwner(
@@ -241,31 +213,6 @@ export function listWorkspacesByOwner(
   select?: WorkspaceListByOwnerSelect,
 ): Promise<WorkspaceRow[] | WorkspaceCapsRow[] | WorkspaceNameRow[]> {
   return request(logicalSiteId, SITE_DATA_METHODS.workspaceListByOwner, { ownerType, ownerId, select })
-}
-
-/**
- * Fails CLOSED on a partial answer — see `WorkspacePlacementMismatchError`.
- * The §H6 intersection this feeds must never silently proceed one workspace
- * short of what it asked for.
- *
- * Deliberately unused by capabilityService's chat branch today: a chat's
- * candidate workspace set is usually one id whose owning site isn't
- * necessarily the run's own siteId (a product/program-owned workspace can be
- * anchored elsewhere), so that path resolves placement-addressed per id
- * (`getWorkspace`) instead of asking one site for a same-site batch. This
- * stays exported for the task-run shape 5d is expected to add — a batch read
- * against workspaces already known to share one site (e.g. a project's own
- * set, read by id rather than by owner) — and is exercised directly by
- * workspaceStore.test.ts in the meantime.
- */
-export async function listWorkspacesByIds(logicalSiteId: string, ids: string[]): Promise<WorkspaceCapsRow[]> {
-  const rows = await request(logicalSiteId, SITE_DATA_METHODS.workspaceListByIds, { ids, select: 'caps' })
-  if (rows.length !== ids.length) {
-    const found = new Set(rows.map((r) => r.id))
-    const missing = ids.filter((id) => !found.has(id))
-    throw new WorkspacePlacementMismatchError(missing, logicalSiteId)
-  }
-  return rows
 }
 
 export function listAllWorkspaces(logicalSiteId: string): Promise<WorkspaceRow[]> {

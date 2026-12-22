@@ -186,9 +186,9 @@ function replacementReason(running: ClaudeProcess, start: ClaudeStart): string |
  * capability now and at nothing once the turn ends.
  */
 function withConversationToken(context: RunContext): RunContext {
-  if (!context.gitCredEnv?.[PLATFORM_TOKEN_ENV] || !context.capability) return context
+  if (!context.harnessEnv?.[PLATFORM_TOKEN_ENV] || !context.capability) return context
   const token = pointConversationToken(context.sessionId, context.runId, context.capability)
-  return { ...context, gitCredEnv: { ...context.gitCredEnv, [PLATFORM_TOKEN_ENV]: token } }
+  return { ...context, harnessEnv: { ...context.harnessEnv, [PLATFORM_TOKEN_ENV]: token } }
 }
 
 function logLaunch(context: RunContext, sdkSessionId: string, skills: StagedTurnSkills | null): void {

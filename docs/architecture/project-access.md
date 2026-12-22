@@ -31,7 +31,7 @@ shapes an answer about a task has. 8: what a place nobody thought of does.
 - **A closed project caps both**: the work at `reads`, the tasks at `views`, its admins included.
 - **A personal project is its owner's alone**, whatever its rows say. That is checked first.
 - **No organisation role counts** in either. An organisation admin reaches a project's work only by taking it over
-  ([identity-and-trust.md](identity-and-trust.md#people-in-hq)).
+  ([people-in-hq.md](people-in-hq.md)).
 - **The live demo is the one exception**: its visitors are Viewers of the sample projects and read the work there, so that there is
   something to look at. They can't comment on it
   ([ADR-0186](../adr/adr-0186-a-demo-is-a-setting-of-the-install.md)).

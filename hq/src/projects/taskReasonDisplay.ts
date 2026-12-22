@@ -14,7 +14,7 @@ const VERSION_MISMATCH = 'VERSION_MISMATCH'
 
 /**
  * Swaps each held task's stored reason for the one a person should read
- * (R-033). The stored reason is untouched in the database; only the copy that
+ *. The stored reason is untouched in the database; only the copy that
  * leaves hq changes. A held task on a site hq refuses for its protocol version
  * is waiting for an upgrade, not a reconnect, and only the project's site
  * knows which — so the site's status is looked up, and only when some task in

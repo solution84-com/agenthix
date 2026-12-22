@@ -13,9 +13,10 @@
 
 # The robots bundle (ADR-0187), a release asset of this repository rather than committed: downloaded from the pin in
 # hq/src/pictures/robotsBundle.ts and checked against its SHA-256 and its manifest; a mismatch fails the build. Its
-# own stage on the building machine's platform, as its output is the same pictures for every image. While the
-# repository is private the download needs a GitHub token, passed as the build secret `github_token`
-# (`--secret id=github_token,env=GH_TOKEN`); it is read only by this step and kept in no layer.
+# own stage on the building machine's platform, as its output is the same pictures for every image. A GitHub token is
+# optional, passed as the build secret `github_token` (`--secret id=github_token,env=GH_TOKEN`): with one the download
+# goes through GitHub's API, without one from the release's public address. It is read only by this step and kept in
+# no layer.
 FROM --platform=$BUILDPLATFORM node:24.23.0-alpine3.23@sha256:5628fc5dfc8988bba1d56977ef27a39c4d42e3f33f6cf59c207e19e1379c8b35 AS robots
 WORKDIR /build
 COPY hq/package.json hq/

@@ -9,7 +9,6 @@ vi.mock('wasp/server', async () => {
   return { ...actual, prisma }
 })
 vi.mock('../../../server/dashboard/debouncedPush', () => ({ triggerSnapshotPush: vi.fn() }))
-vi.mock('../../../server/dashboard/activity', () => import('../../../test/fakes/activity'))
 
 import { createTaskOp, updateTaskOp } from '../../../server/controlplane/taskWriteOps'
 import { changeTasksOp } from '../../../server/controlplane/changeTasksOp'

@@ -54,6 +54,7 @@ export type OrgSettingsState = {
   voiceOn: boolean
 }
 
+/** @deprecated since 0.3; stops working in 0.4. Nothing replaces it: no screen reads it. */
 export const getOrgSettingsState = async (_args: unknown, context: Ctx): Promise<OrgSettingsState> => {
   await requireRole(context, 'ADMIN', "Reading the organisation's settings")
   const [providers, githubAccounts, runLimits, config, voice] = await Promise.all([

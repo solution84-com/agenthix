@@ -1,11 +1,10 @@
 import type { RunStatusEvent, RunStreamEvent, CredentialHealthEvent } from '@agenthix/core'
 import { RUN_STREAM_EVENT_NAMES, RUN_STREAM_TARGET_ROOMS, SESSION_PATCH_EVENT, RUN_WAITING_EVENT, SITE_HEALTH_EVENT, SCHEDULED_CHANGE_EVENT, WORKFLOW_STEP_EVENT, WORKFLOW_RESULT_EVENT } from '@agenthix/core'
 import { prisma } from 'wasp/server'
-import { recordActivity } from '../../server/dashboard/activity'
 import { triggerSnapshotPush } from '../../server/dashboard/debouncedPush'
 import { Logger } from '../../server/utils/logger'
 import { emitRunChanged } from '../../server/runEvents'
-import { sessionOwnedBy, cachedSessionProjectFields, cachedSessionContentFields, __resetSessionOwnerCacheForTests } from './sessionOwnerSite'
+import { sessionOwnedBy, cachedSessionContentFields, __resetSessionOwnerCacheForTests } from './sessionOwnerSite'
 import { handleSubscriptionRefreshedEvent } from '../subscriptionGrants'
 import { handleSessionPatch } from './sessionPatchEvent'
 import { handleRunWaiting } from './runWaitingEvent'
@@ -13,7 +12,6 @@ import { handleSiteHealthEvent } from '../siteHealth'
 import { handleScheduledChangeEvent } from '../scheduled/scheduledChanges'
 import { isValidAgentHandle } from '../../agents/agentHandle'
 import { applySiteTitle } from '../../sessions/siteSessionTitle'
-import { projectIdOfSession, projectIdOfSessionRow } from '../../sessions/sessionProject'
 import { forwardRunFrame } from './operationLinesForward'
 import { clientRunEvent } from './clientRunEvents'
 import { RUN_CLIENT_SOCKET, type RunStatusClientEvent } from '../../shared/conversations/runEvents'
@@ -65,7 +63,7 @@ export function onSiteEvent(event: string, handler: EventHandler): void {
   eventHandlers.set(event, handler)
 }
 
-/** Same name/shape as dashboard/activity.ts's __resetForTests — test-only reset. */
+/** Test-only reset. */
 export function __resetForTests(): void {
   statusListeners.clear()
   terminalLatch.clear()
@@ -209,7 +207,7 @@ const TERMINAL_STATUSES = new Set<RunStatusEvent['status']>(['COMPLETED', 'FAILE
  * Terminal-frame latch:
  * once a terminal frame (COMPLETED/FAILED/CANCELLED) has been processed for
  * a runId, every SUBSEQUENT frame for that same runId — terminal or not —
- * skips every side effect below (the sessionPatch write, recordActivity/triggerSnapshotPush, the agentRunStatus socket
+ * skips every side effect below (the sessionPatch write, triggerSnapshotPush, the agentRunStatus socket
  * emit), but ALWAYS still runs the status listeners. Two real hazards
  * without this, not hypothetical ones:
  *
@@ -217,7 +215,7 @@ const TERMINAL_STATUSES = new Set<RunStatusEvent['status']>(['COMPLETED', 'FAILE
  *     task 8): the engine's own terminal frame already ran every side
  *     effect once; the second frame exists ONLY to carry `manifestPending`
  *     to T9's listener. Without the latch it would run a double
- *     `recordActivity`/`triggerSnapshotPush` and a duplicate
+ *     `triggerSnapshotPush` and a duplicate
  *     `agentRunStatus` emit in the browser.
  *  2. A stale reconcile frame arriving after the real terminal one (T6's
  *     reconciliation can interleave with a live frame on reconnect) — this
@@ -281,20 +279,6 @@ function latchTerminal(sessionId: string, runId: string): void {
   }
 }
 
-// The entry carries the session's project so the feed can hide it from someone
-// not on that project. If the project cannot be resolved the entry is skipped:
-// an entry recorded without one is shown to everybody, so guessing would leak.
-async function recordRunCompleted(e: RunStatusEvent): Promise<void> {
-  try {
-    // From the ownership lookup's own row; a read only if that cache entry is gone.
-    const fields = cachedSessionProjectFields(e.sessionId)
-    const projectId = fields ? await projectIdOfSessionRow(fields) : await projectIdOfSession(e.sessionId)
-    recordActivity('run_completed', `@${e.agentHandle} completed run`, e.runId, projectId)
-  } catch (err) {
-    logger.warn(`run_completed not recorded for run ${e.runId}: ${err instanceof Error ? err.message : String(err)}`)
-  }
-}
-
 async function handleStatus(siteId: string, e: RunStatusEvent): Promise<void> {
   // Ownership first, BEFORE the latch is read: a frame from a site that does
   // not own this session applies nothing and must not latch the run, or a
@@ -328,10 +312,7 @@ async function handleStatus(siteId: string, e: RunStatusEvent): Promise<void> {
       // rename the person made while it was in flight.
       if (typeof title === 'string' && title.length > 0) await applySiteTitle(e.sessionId, title).catch(warnFailed)
     }
-    if (e.status === 'COMPLETED') {
-      await recordRunCompleted(e)
-      triggerSnapshotPush()
-    }
+    if (e.status === 'COMPLETED') triggerSnapshotPush()
     const io = (globalThis as any).__wasp_io__
     // Synthesized here from the status frame — a site must not also send this
     // as a run.stream frame, or the browser sees it twice.

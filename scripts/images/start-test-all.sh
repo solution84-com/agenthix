@@ -21,8 +21,8 @@ fi
 TOOLS_KEY="$(node scripts/images/keys.mjs --worktree --tools-key)" || { echo "Could not compute the tools stage key." >&2; exit 2; }
 KEYS="$(node scripts/images/keys.mjs --worktree --json)" || { echo "Could not compute the content keys." >&2; exit 2; }
 PARTS="$(node scripts/images/parts.mjs)" || { echo "Could not read scripts/images/parts.json." >&2; exit 2; }
-# hq fetches the robots bundle while building, which needs a GitHub token while the repository is private: GH_TOKEN,
-# else the GitHub CLI's login.
+# hq fetches the robots bundle while building. A GitHub token is optional: with one (GH_TOKEN, else the GitHub CLI's
+# login) the download goes through GitHub's API; without one it is fetched from the release's public address.
 if [ -z "${GH_TOKEN:-}" ] && command -v gh >/dev/null; then
   GH_TOKEN="$(gh auth token 2>/dev/null || true)"
   [ -z "$GH_TOKEN" ] || export GH_TOKEN

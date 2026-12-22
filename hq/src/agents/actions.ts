@@ -128,6 +128,7 @@ export const deleteAgent: DeleteAgent<DeleteAgentArgs, any> = async (args, conte
 
 type SaveAgentSkillArgs = { agentId: string; slug: string; content: string }
 
+/** @deprecated since 0.3; stops working in 0.4. Nothing replaces it: no screen reads or writes an agent package's own skills. */
 export const saveAgentSkill: SaveAgentSkill<SaveAgentSkillArgs, void> = async (args, context) => {
   await requireRole(context, 'ADMIN', "Changing an agent's skills")
   await packageWriteOrHttp(() => changeAgentContent(
@@ -139,6 +140,7 @@ export const saveAgentSkill: SaveAgentSkill<SaveAgentSkillArgs, void> = async (a
 
 type DeleteAgentSkillArgs = { agentId: string; slug: string }
 
+/** @deprecated since 0.3; stops working in 0.4. Nothing replaces it: no screen reads or writes an agent package's own skills. */
 export const deleteAgentSkill: DeleteAgentSkill<DeleteAgentSkillArgs, void> = async (args, context) => {
   await requireRole(context, 'ADMIN', "Changing an agent's skills")
   await packageWriteOrHttp(() => changeAgentContent(args.agentId, d => ({ ...d, skillFiles: removeSkill(d.skillFiles, args.slug) }), context.user!.id))

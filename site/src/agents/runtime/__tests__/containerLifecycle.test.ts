@@ -102,7 +102,7 @@ beforeEach(() => {
   process.env.SITE_ROOT = SITE_ROOT
   process.env.HOST_NAMESPACE = 'agenthix'
   // Every container knob one test or another sets. Kept identical to
-  // AgentContainerManager.test.ts's own block: two copies that drift leave a
+  // resetContainerMocks in agentContainerManagerHarness.ts: two copies that drift leave a
   // value set for whichever file runs next.
   delete process.env.AGENT_CONTAINER_MEMORY
   delete process.env.AGENT_CONTAINER_PIDS_LIMIT

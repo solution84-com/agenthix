@@ -1,16 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
-import { Loader2 } from 'lucide-react'
 import { useAuth } from 'wasp/client/auth'
 import { archiveConversation, getReplyVoice, useQuery } from 'wasp/client/operations'
-import type { ConversationAgentView, ConversationMessageView } from '../../shared/conversations/protocol'
-import { splitShownParts, type ShownPart } from '../../shared/conversations/shownParts'
+import type { ConversationAgentView } from '../../shared/conversations/protocol'
 import { useVoiceCall } from '../../shared/providers/VoiceCallProvider'
 import { useFloatingRoom } from '../hooks/useFloatingRoom'
 import { headShown, replyTextOf, spokenReveal } from '../voiceClient/reveal'
 import { REVEAL } from '../../shared/components/reveal/pace'
 import { useConversationThread } from '../hooks/useConversationThread'
-import { PartsContext, useConversationParts } from './parts/useConversationParts'
+import { useConversationParts } from './parts/useConversationParts'
 import { REMOVED_WORDS } from './parts/partsWords'
 import { useFailureControls } from '../hooks/useFailureControls'
 import { workBar } from '../hooks/workBarState'
@@ -18,24 +16,19 @@ import { useSummariseNow } from '../hooks/useSummariseNow'
 import { voiceLineOf } from '../voiceClient/voiceUi'
 import { newConversationPath } from '../threadPaths'
 import { ReadFailure, ShowAttention, isFinal, useBackgroundRead } from '@agenthix/ui/attention'
-import { ThreadNudgesContext } from '../hooks/useThreadNudges'
 import { keepAndArchive } from '../hooks/keepAndArchive'
-import { ThreadFailure } from './ThreadFailure'
 import { voiceNudgeOf } from '../hooks/voiceNudge'
 import { actionErrorText } from '../hooks/threadState'
-import { closedRefusal } from './ClosedNotice'
-import { AccessRefusal } from './AccessLine'
-import { ConversationComposer } from './ConversationComposer'
 import { ShownViewer } from './ShownViewer'
-import { ConversationFilesContext, type ConversationFiles } from './conversationFiles'
+import type { ConversationFiles } from './conversationFiles'
 import { useConversationOwner } from '../hooks/useConversationOwner'
 import { useFileViewer } from '../../storage/pages/viewer/useFileViewer'
 import { conversationFileTarget, conversationTaskFileTarget } from './conversationFiles'
 import type { ReplyView } from './ReplyBody'
 import { ThreadMessages } from './ThreadMessages'
 import { WorkBar } from './WorkBar'
-import { RequestsContext, mayAnswer, type RequestsView } from './approvals/requestsContext'
-import { stripRequests, WaitingStrip } from './approvals/WaitingStrip'
+import { mayAnswer, type RequestsView } from './approvals/requestsContext'
+import { stripRequests } from './approvals/WaitingStrip'
 import { useConversationWorkflowRuns } from '../hooks/useConversationWorkflowRuns'
 import { isRunActive } from './WorkflowRunRow'
 import { ConversationTop } from './members/ConversationTop'
@@ -43,17 +36,17 @@ import { useMembership } from './members/useMembership'
 import { ConversationHeaderTools } from './ConversationHeaderTools'
 import { usePhotosAndFilesEntry } from './PhotosAndFiles'
 import { useArtefactsEntry } from '../../artefacts/components/ConversationArtefacts'
-import { AttachmentToolsProvider } from './AttachmentToolsProvider'
 import { usePanelPlacement } from '../../dock/panelPlacement'
 import { RenameConversationDialog } from './RenameConversationDialog'
-import { LiveLine } from './LiveLine'
-import { VoiceLine } from './VoiceLine'
-import { ListenContext } from './ListenButton'
 import { DeleteConversationDialog } from './DeleteConversationDialog'
 import { writersById, type WorkContext } from './WorkContext'
 import { saveToTask } from './SaveToTask'
-import { UsedSkillOpenerContext, type UsedSkillRef } from '../../assets/conversation/usedSkillOpener'
+import type { UsedSkillRef } from '../../assets/conversation/usedSkillOpener'
 import { UsedSkillPanel } from '../../assets/conversation/UsedSkillPanel'
+import { ThreadProviders } from './ThreadProviders'
+import { ThreadFoot } from './ThreadFoot'
+import { shownPartOf } from './shownPart'
+import { SummarisingLine } from './SummarisingLine'
 
 /** What is going on in a conversation, for a view of it that shows only a sign (the dock's rail and pill). */
 export interface ThreadActivity {
@@ -204,13 +197,7 @@ export function ConversationThread({ conversationId, listPath, agentsById, onSee
   const waiting = stripRequests(t.activityRows, (row) => mayAnswer(row, canAct))
   const liveSteps = t.steps && (!t.turnId || t.steps.turnId === t.turnId) ? t.steps : null
   return (
-    <ConversationFilesContext.Provider value={files}>
-    <PartsContext.Provider value={parts}>
-    <ListenContext.Provider value={listen}>
-    <UsedSkillOpenerContext.Provider value={openSkill}>
-    <RequestsContext.Provider value={requests}>
-    <ThreadNudgesContext.Provider value={nudgeApi}>
-    <AttachmentToolsProvider conversationId={conversationId} openedById={view.openedById}>
+    <ThreadProviders conversationId={conversationId} openedById={view.openedById} files={files} parts={parts} listen={listen} openSkill={openSkill} requests={requests} nudgeApi={nudgeApi}>
     <div ref={root} className="flex h-full min-h-0">
     <div className="relative isolate flex h-full min-h-0 min-w-0 flex-1 flex-col">
       <div className="shrink-0">
@@ -252,12 +239,7 @@ export function ConversationThread({ conversationId, listPath, agentsById, onSee
         toEnd={inVoice && !!voiceCall.say}
         artefacts={artefacts.cards}
         bar={<>
-          {summary.summarising && (
-            <div role="status" data-testid="summarising" className="mx-auto flex w-full max-w-[720px] items-center gap-2 px-4 py-1 text-small text-text-secondary">
-              <Loader2 size={12} aria-hidden className="shrink-0 text-text-muted motion-safe:animate-spin" />
-              Summarising…
-            </div>
-          )}
+          {summary.summarising && <SummarisingLine />}
           <WorkBar
             rows={t.activityRows}
             liveLines={t.liveLines}
@@ -276,74 +258,21 @@ export function ConversationThread({ conversationId, listPath, agentsById, onSee
       <ShowAttention kind="alert" text={t.olderPressFailure} title="Earlier messages could not be read" retry={() => void t.loadOlder(true)} onClose={t.clearOlderPressFailure} />
 
       {/* The box floats: the thread runs under it and fades out above it. */}
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10" data-testid="floating-box">
-      <div aria-hidden className="absolute inset-x-0 -top-8 bottom-0 bg-gradient-to-t from-surface-1 from-70% to-transparent" />
-      <div ref={floating.ref} className="pointer-events-auto relative mx-auto w-full max-w-[720px] [&_[data-testid=message-pill]]:shadow-pop">
-        <ThreadFailure text={summary.failure} title="The conversation was not summarised" retry={() => void summary.summarise()} />
-        {/* The strip, while a request waits, takes the live line's place: one line above the box. */}
-        {/* The demo's scripted call says its state in its own panel, under this; only its thinking is said here. */}
-        {!(view.canSpeak && !closed && waiting.length > 0) && (voiceLine ? (voiceCall.say && voiceLine !== 'thinking' ? null : (
-          <VoiceLine
-            state={voiceLine}
-            agentName={agent?.name ?? 'The agent'}
-            run={{ since: liveSteps?.since ?? t.turnSince, steps: liveSteps?.steps ?? [], writing: !!t.stream?.text }}
-            scripted={!!voiceCall.say}
-          />
-        )) : (t.running || t.stream) && (
-          <LiveLine
-            agentName={agent?.name ?? 'The agent'}
-            run={{ since: liveSteps?.since ?? t.turnSince, steps: liveSteps?.steps ?? [], writing: !!t.stream?.text }}
-            quietWhileWriting
-          />
-        ))}
-        {closed ? (
-          <ConversationComposer
-            conversationId={conversationId}
-            view={view}
-            running={false}
-            sending={false}
-            onSend={async () => false}
-            onStop={t.stop}
-            refusal={closedRefusal(view.status, view.closedReason, () => navigate(newConversationPath(listPath, agent?.id ?? null))) ?? undefined}
-          />
-        ) : view.canSpeak ? (
-          <>
-          <WaitingStrip
-            requests={waiting}
-            agentName={agent?.name ?? 'The agent'}
-            onShow={showRequest}
-          />
-          {failure.accessLine && view.accessProblem ? (
-            <AccessRefusal problem={view.accessProblem} offer={view.accessOffer} onSwitch={() => void t.switchAccess()}>
-              {(refusal) => (
-                <ConversationComposer
-                  conversationId={conversationId}
-                  view={view}
-                  running={false}
-                  sending={false}
-                  onSend={async () => false}
-                  onStop={t.stop}
-                  refusal={refusal}
-                />
-              )}
-            </AccessRefusal>
-          ) : (
-            <ConversationComposer
-              conversationId={conversationId}
-              view={view}
-              running={t.running}
-              sending={t.sending}
-              onSend={t.send}
-              onStop={t.stop}
-              notSent={t.sendError}
-            />
-          )}
-          </>
-        ) : (
-          <p className="px-4 pb-4 pt-2 text-small text-text-muted">You can read this conversation but not write in it.</p>
-        )}
-      </div>
-      </div>
+      <ThreadFoot
+        conversationId={conversationId}
+        view={view}
+        closed={closed}
+        t={t}
+        voiceCall={voiceCall}
+        summary={summary}
+        failure={failure}
+        waiting={waiting}
+        voiceLine={voiceLine}
+        liveSteps={liveSteps}
+        floatingRef={floating.ref}
+        showRequest={showRequest}
+        onNewConversation={() => navigate(newConversationPath(listPath, agent?.id ?? null))}
+      />
       </div>
 
       {renaming && <RenameConversationDialog conversationId={conversationId} title={view.title ?? ''} onClose={() => setRenaming(false)} />}
@@ -364,24 +293,6 @@ export function ConversationThread({ conversationId, listPath, agentsById, onSee
     {openedPart && <ShownViewer part={openedPart} onClose={() => setOpened(null)} />}
     {openedSkill && <UsedSkillPanel conversationId={conversationId} skill={openedSkill} onClose={() => setOpenedSkill(null)} />}
     </div>
-    </AttachmentToolsProvider>
-    </ThreadNudgesContext.Provider>
-    </RequestsContext.Provider>
-    </UsedSkillOpenerContext.Provider>
-    </ListenContext.Provider>
-    </PartsContext.Provider>
-    </ConversationFilesContext.Provider>
+    </ThreadProviders>
   )
-}
-
-/** The part a card opened, read from the reply as it stands now: still streaming, or in the record. */
-function shownPartOf(
-  opened: { key: string; index: number },
-  stream: { turnId: string; text: string } | null,
-  messages: ConversationMessageView[],
-): ShownPart | null {
-  const record = messages.find((m) => m.turnId === opened.key || m.id === opened.key)
-  const text = stream?.turnId === opened.key ? stream.text : record?.kind === 'TEXT' ? record.body.text : ''
-  const parts = splitShownParts(text).flatMap((s) => (s.kind === 'shown' ? [s.part] : []))
-  return parts[opened.index] ?? null
 }

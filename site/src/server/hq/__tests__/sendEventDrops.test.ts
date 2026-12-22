@@ -1,5 +1,5 @@
 /**
- * R-036, the site-side buffer overflow case.
+ * The site-side buffer overflow case.
  *
  * There is no outbound buffer to overflow. `sendEvent` (run.status, run.stream
  * and the credential events) is fire-and-forget by design: with the channel

@@ -15,7 +15,6 @@ vi.mock('wasp/server', async () => {
   return { ...actual, prisma }
 })
 vi.mock('../../server/dashboard/debouncedPush', () => import('../../test/fakes/debouncedPush'))
-vi.mock('../../server/dashboard/activity', () => import('../../test/fakes/activity'))
 // No robots in the test run: an agent gets a Thumbs character, Kernel its fixed look.
 vi.mock('../robots', async () => ({ ...(await vi.importActual<typeof import('../robots')>('../robots')), getRobots: async () => null }))
 

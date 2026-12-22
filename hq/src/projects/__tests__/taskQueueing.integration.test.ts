@@ -16,7 +16,6 @@ vi.mock('wasp/server', async () => {
   return { ...actual, prisma }
 })
 vi.mock('../../server/dashboard/debouncedPush', () => import('../../test/fakes/debouncedPush'))
-vi.mock('../../server/dashboard/activity', () => import('../../test/fakes/activity'))
 vi.mock('../../agents/TaskRunner', () => import('../../test/fakes/TaskRunner'))
 vi.mock('../../agents/dispatchService', () => import('../../test/fakes/dispatchService'))
 vi.mock('../../sessions/siteRuntimeStore', () => import('../../test/fakes/siteRuntimeStore'))
@@ -26,7 +25,6 @@ import { moveTask } from '../taskColumnService'
 import { applyMoveToRunState } from '../taskRunMoves'
 import { updateTask as updateTaskAction } from '../actions'
 import { originByAgentRun, originByPerson } from '../taskOnBehalfOf'
-import * as activityFeed from '../../test/fakes/activity'
 
 beforeEach(() => socket.emitTaskUpdated.mockClear())
 
@@ -138,17 +136,6 @@ describe('a move never changes the run state, except to withdraw (spec §6)', ()
     await moveTask(going.id, { state: 'BACKLOG' })
     expect(await fresh(queued.id)).toMatchObject({ state: 'BACKLOG', runState: 'RUN_NONE', runStartedBy: null })
     expect((await fresh(going.id)).runState).toBe('RUN_ACTIVE')
-  })
-})
-
-describe('closing a task (spec §6)', () => {
-  it("a move into a done column, by anyone, records task_closed in the dashboard's activity — and not again between done columns", async () => {
-    const { agent, project, col, inColumn } = await cast()
-    const task = await inColumn('Review')
-    await moveTask(task.id, { columnId: col.Done }, { kind: 'agent', agentId: agent.id })
-    await moveTask(task.id, { columnId: col.Shipped })
-    expect(activityFeed.recordActivity).toHaveBeenCalledTimes(1)
-    expect(activityFeed.recordActivity).toHaveBeenCalledWith('task_closed', `PRJ-${task.number} closed`, task.id, project.id)
   })
 })
 

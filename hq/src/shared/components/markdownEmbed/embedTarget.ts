@@ -50,7 +50,7 @@ export type EmbedTarget =
   | { kind: 'file'; ref: SiteFileRef; name: string }
   /** A folder of the place, written with a trailing slash (`files/reports/`). */
   | { kind: 'folder'; ref: SiteFileRef; name: string }
-  /** A task or one of its files (`tasks/MOP-1`, `attachments/MOP-1/a.png`), in a conversation: found across the organisation. */
+  /** A task or one of its files (`tasks/MOP-1`, `tasks/MOP-1/notes.md`), in a conversation: found across the organisation. */
   | { kind: 'task'; ref: TaskReference; reference: string }
   /** An attachment of the task the text belongs to, named by its file name; hq finds and checks it when opened. */
   | { kind: 'outside'; name: string }

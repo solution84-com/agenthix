@@ -125,7 +125,7 @@ and nothing sends a secret, a token or a run's unmasked output toward an agent. 
   `*.integration.test.ts` beside the code, using `src/test/db.ts` and `src/test/factories.ts`. Unit tests are for
   pure logic.
 - **The five modules many tests need replaced have one shared fake each**, in `src/test/fakes/` (the dashboard
-  notifier, the site read store, the task runner, the activity feed, dispatch). Wire it with
+  notifier, the site read store, the task runner, dispatch, the embedding models). Wire it with
   `vi.mock('<module>', () => import('<path>/test/fakes/<module>'))`; never write a separate mock of them.
 - **A test that only checks a mock was called is not kept** once a test that checks a result covers the same
   behaviour. Calls that leave hq — to a site, GitHub, a voice provider — may still be replaced.

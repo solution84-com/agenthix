@@ -1,10 +1,10 @@
 /**
- * Spec §H4 defect 3: the agent container gets an opaque, run-scoped MCP
+ * The agent container gets an opaque, run-scoped MCP
  * bearer, never the site's static MCP key and never the capability JWT
  * itself. This exercises AgentEngine.run() end to end (the real MCP-config
  * block, capability-holder wiring, and run-cleanup path in AgentEngine.ts)
  * against a fully mocked runtime/DB/collaborator boundary — there is no
- * lighter seam that still observes the actual `mcpServers`/`gitCredEnv`
+ * lighter seam that still observes the actual `mcpServers`/`harnessEnv`
  * headers AgentEngine builds and hands to the runtime.
  *
  * AGENT_CONTAINER_ISOLATION is unset in unit tests (unit-setup.ts does not
@@ -107,7 +107,7 @@ vi.mock('../selectRuntime', () => ({
       h.capturedContext = context
       // Resolve the bearer THE RUNTIME WAS HANDED, from inside the run — this is
       // the point at which a real container would present it to the MCP handler.
-      const bearer = context.gitCredEnv?.SITE_MCP_KEY
+      const bearer = context.harnessEnv?.SITE_MCP_KEY
       h.midRunHolder = bearer ? resolveRunToken(bearer) : null
       yield { type: 'status', status: 'completed' }
     },
@@ -157,7 +157,7 @@ const DISPATCH_CONTEXT: RunContextPayload = {
   },
 }
 
-describe('AgentEngine — run token replaces the static MCP key (spec §H4) @SC-302', () => {
+describe('AgentEngine — run token replaces the static MCP key @SC-302', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     h.capturedContext = null
@@ -171,7 +171,7 @@ describe('AgentEngine — run token replaces the static MCP key (spec §H4) @SC-
   it('mints an opaque run token — not the capability JWT — and it resolves to the run holder while the run is live', async () => {
     await agentEngine.run('run-1', { dispatchContext: DISPATCH_CONTEXT, capabilityJwt: CAPABILITY_JWT, runLimits: DEFAULT_RUN_LIMITS })
 
-    const bearer = h.capturedContext.gitCredEnv.SITE_MCP_KEY
+    const bearer = h.capturedContext.harnessEnv.SITE_MCP_KEY
     expect(bearer).toMatch(/.+/)
     expect(bearer).not.toBe(CAPABILITY_JWT)
 
@@ -192,13 +192,13 @@ describe('AgentEngine — run token replaces the static MCP key (spec §H4) @SC-
     await agentEngine.run('run-1', { dispatchContext: DISPATCH_CONTEXT, capabilityJwt: CAPABILITY_JWT, runLimits: DEFAULT_RUN_LIMITS })
 
     expect(h.capturedContext.mcpServers.platform.headers.Authorization).toBe('Bearer ${SITE_MCP_KEY}')
-    expect(JSON.stringify(h.capturedContext.mcpServers)).not.toContain(h.capturedContext.gitCredEnv.SITE_MCP_KEY)
+    expect(JSON.stringify(h.capturedContext.mcpServers)).not.toContain(h.capturedContext.harnessEnv.SITE_MCP_KEY)
   })
 
   it('revokes the run token once the run completes successfully', async () => {
     await agentEngine.run('run-1', { dispatchContext: DISPATCH_CONTEXT, capabilityJwt: CAPABILITY_JWT, runLimits: DEFAULT_RUN_LIMITS })
 
-    const bearer = h.capturedContext.gitCredEnv.SITE_MCP_KEY
+    const bearer = h.capturedContext.harnessEnv.SITE_MCP_KEY
     expect(resolveRunToken(bearer)).toBeNull()
   })
 
@@ -214,7 +214,7 @@ describe('AgentEngine — run token replaces the static MCP key (spec §H4) @SC-
 
     await agentEngine.run('run-1', { dispatchContext: DISPATCH_CONTEXT, capabilityJwt: CAPABILITY_JWT, runLimits: DEFAULT_RUN_LIMITS }) // processRun swallows the error internally
 
-    const bearer = h.capturedContext.gitCredEnv.SITE_MCP_KEY
+    const bearer = h.capturedContext.harnessEnv.SITE_MCP_KEY
     expect(resolveRunToken(bearer)).toBeNull()
     expect(mockPrisma.agentRun.update).toHaveBeenCalledWith(
       expect.objectContaining({ data: expect.objectContaining({ status: 'FAILED' }) }),

@@ -71,7 +71,7 @@ async function assertCanMutateManifest(
       throw new HttpError(403, `Only the session owner can ${verb} tools for this conversation`)
     }
     // Approving starts the conversation's next run, which acts in the project
-    // the chat is bound to, so the owner must work in it (R-197). Declining is
+    // the chat is bound to, so the owner must work in it. Declining is
     // open to the owner: it ends the run, and starts the next one only for
     // someone who may work there (`nextRunAfterDecline`).
     if (verb === 'approve') await requireStillEntitledToSessionProject(session, userId)

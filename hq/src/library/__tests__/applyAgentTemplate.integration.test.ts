@@ -14,7 +14,6 @@ vi.mock('wasp/server', async () => {
   return { prisma, HttpError }
 })
 vi.mock('../../server/dashboard/debouncedPush', () => import('../../test/fakes/debouncedPush'))
-vi.mock('../../server/dashboard/activity', () => import('../../test/fakes/activity'))
 
 import { applyAgentTemplate, listAgentTemplates } from '../agentTemplateService'
 import { readAgentContent } from '../../packages/agentPackageService'

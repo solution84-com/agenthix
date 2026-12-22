@@ -22,11 +22,8 @@ export type FileOpenAnswer =
   | { state: 'no-relay'; siteName: string }
   /** The site's relay isn't answering: "Files on {siteName} can't be opened right now: {relayName} isn't answering." */
   | { state: 'relay-unavailable'; siteName: string; relayName: string }
-  /**
-   * `upgrade`: the site answers, but is too old for what was asked, so it must be upgraded first. Absent: the site
-   * isn't answering.
-   */
-  | { state: 'site-unavailable'; upgrade?: { siteName: string } }
+  /** The site isn't answering. */
+  | { state: 'site-unavailable' }
   /** Not there, not a file, or not the person's to open: the answer does not say which. */
   | { state: 'not-found' }
   /** The file is hard-linked to another file on the machine, so the site won't show it: its own reason, no download. */

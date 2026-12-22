@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { prisma } from '../../test/db'
 import { createUser, createProduct, createProgram, createProject, createTestTask } from '../../test/factories'
 
-// SC-402, SC-395, R-198 against the real test DB: a product or program is org
+// SC-402, SC-395 against the real test DB: a product or program is org
 // structure, but the projects filed under it are not — a private project's name,
 // key, description, task counts and states are for its members only, in every
 // list, page and count.

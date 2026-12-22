@@ -110,6 +110,6 @@ then `npx playwright test --project guide-fresh --workers 1`. After that, load t
 
 `npm run guide:screenshots` does the rest in order once the servers are running on empty guide databases — the
 name check, the fresh recipes, the sample organisation, then the other recipes — and `npm run guide:compare` compares the captures with
-the pictures the pages link (set `GH_TOKEN` to read the releases while the repository is private:
-`GH_TOKEN="$(gh auth token)" npm run guide:compare`). `npm run guide:pin -- --tag <tag>` is the step run while
+the pictures the pages link (with `GH_TOKEN` set it reads the releases through GitHub's API, without it from each
+picture's address: `GH_TOKEN="$(gh auth token)" npm run guide:compare`). `npm run guide:pin -- --tag <tag>` is the step run while
 preparing a release.

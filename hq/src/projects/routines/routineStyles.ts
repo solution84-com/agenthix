@@ -14,6 +14,3 @@ export const CARD_LABEL = 'mb-1 text-micro font-medium uppercase tracking-wide t
 
 /** A link-like button: the accent's words, the grey fill on hover. */
 export const LINK_BUTTON = `inline-flex items-center gap-1 rounded-lg px-1 text-small text-link hover:bg-surface-hover max-sm:min-h-11 ${FOCUS_RING}`
-
-/** A row that scrolls sideways on a phone fades at its right edge: `SCROLL_EDGE_FADE`, which the library does not export. */
-export const EDGE_FADE = 'max-sm:[mask-image:linear-gradient(to_right,black_calc(100%_-_2rem),transparent)]'

@@ -12,7 +12,6 @@ vi.mock('../../sites/channel', async () => {
 
 import {
   listWorkspacesByOwner,
-  listWorkspacesByIds,
   listAllWorkspaces,
   listAllRepos,
   createWorkspace,
@@ -20,7 +19,6 @@ import {
   findRepoByUrl,
   createRepo,
   deleteRepo,
-  WorkspacePlacementMismatchError,
 } from '../workspaceStore'
 
 beforeEach(() => {
@@ -32,11 +30,11 @@ beforeEach(() => {
 describe('owner-scoped calls @SC-320', () => {
   it('listWorkspacesByOwner calls workspace.listByOwner with the logical siteId and exact params', async () => {
     request.mockResolvedValue([{ id: 'w1' }])
-    await listWorkspacesByOwner('site-logical-1', 'project', 'p1', 'caps')
+    await listWorkspacesByOwner('site-logical-1', 'project', 'p1', 'names')
     expect(request).toHaveBeenCalledWith('site-logical-1', 'workspace.listByOwner', {
       ownerType: 'project',
       ownerId: 'p1',
-      select: 'caps',
+      select: 'names',
     })
   })
 
@@ -48,30 +46,6 @@ describe('owner-scoped calls @SC-320', () => {
       ownerId: 'p1',
       select: undefined,
     })
-  })
-
-  it('listWorkspacesByIds always sends select: caps', async () => {
-    request.mockResolvedValue([{ id: 'w1', allowedTools: null }, { id: 'w2', allowedTools: null }])
-    await listWorkspacesByIds('site-logical-1', ['w1', 'w2'])
-    expect(request).toHaveBeenCalledWith('site-logical-1', 'workspace.listByIds', { ids: ['w1', 'w2'], select: 'caps' })
-  })
-
-  it('listWorkspacesByIds returns the rows when every id comes back', async () => {
-    const rows = [{ id: 'w1', allowedTools: null }, { id: 'w2', allowedTools: ['bash'] }]
-    request.mockResolvedValue(rows)
-    await expect(listWorkspacesByIds('site-logical-1', ['w1', 'w2'])).resolves.toEqual(rows)
-  })
-
-  it('listWorkspacesByIds fails closed on a partial answer, naming the missing id', async () => {
-    request.mockResolvedValue([{ id: 'w1', allowedTools: null }])
-
-    await expect(listWorkspacesByIds('site-logical-1', ['w1', 'w2'])).rejects.toBeInstanceOf(WorkspacePlacementMismatchError)
-    await expect(listWorkspacesByIds('site-logical-1', ['w1', 'w2'])).rejects.toMatchObject({
-      missingIds: ['w2'],
-      logicalSiteId: 'site-logical-1',
-      message: expect.stringContaining('w2'),
-    })
-    expect(request).toHaveBeenCalledWith('site-logical-1', 'workspace.listByIds', { ids: ['w1', 'w2'], select: 'caps' })
   })
 
   it('listAllWorkspaces calls workspace.list with empty params', async () => {

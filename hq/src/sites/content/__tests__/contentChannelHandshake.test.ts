@@ -41,7 +41,7 @@ afterEach(async () => {
   await new Promise<void>(r => server.close(() => r()))
 })
 
-describe('content channel: a site that stops mid-handshake (R-036)', () => {
+describe('content channel: a site that stops mid-handshake', () => {
   it('is not left registered, and does not crash hq, when it hangs up while its credential is still being checked', async () => {
     const uncaught: unknown[] = []
     const collect = (err: unknown) => { uncaught.push(err) }

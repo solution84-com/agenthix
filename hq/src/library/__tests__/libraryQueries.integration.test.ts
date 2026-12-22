@@ -193,7 +193,7 @@ describe('saveWorkforceDraft @SC-067', () => {
     ).rejects.toMatchObject({ statusCode: 404 })
   })
 
-  // R-195: the draft is part of shaping the organisation's workforce.
+  // The draft is part of shaping the organisation's workforce.
   it('rejects a caller below the ADMIN role (403) and stores nothing', async () => {
     const project = await makeProject()
     const task = await makeTask({ projectId: project.id, applicationData: { templateId: 't' } })

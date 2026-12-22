@@ -22,7 +22,7 @@ import { aloneInConversation } from '../../conversations/members/standing'
  * added to one side and missing from the other is a privilege escalation.
  */
 
-/** Org-escaping tools (spec §H2): the person's role must clear the floor. They
+/** Org-escaping tools: the person's role must clear the floor. They
  *  act on the whole organisation, so only a caller that is not confined to
  *  chosen projects may use them: a person's chat in their own storage, or a
  *  connection with no project list. A run in a project stays in its project. */

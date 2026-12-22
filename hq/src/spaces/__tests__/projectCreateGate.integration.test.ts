@@ -20,7 +20,6 @@ vi.mock('wasp/server', async () => {
   return { ...actual, prisma }
 })
 vi.mock('../../server/dashboard/debouncedPush', () => import('../../test/fakes/debouncedPush'))
-vi.mock('../../server/dashboard/activity', () => import('../../test/fakes/activity'))
 
 import { createProject } from '../../projects/actions'
 import { createPersonalProject } from '../../projects/personalProjectActions'

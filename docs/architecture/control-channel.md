@@ -61,7 +61,7 @@ credential>`, `X-Site-Id` (its own id, `SiteConfig.siteId`) and `X-Site-Protocol
    `core/src/protocol/compatibility.ts`). Otherwise, or when the site states no version or one that is not
    `major.minor`, hq records the site as `VERSION_MISMATCH` and answers `426`, stating its own version in the same
    header so the site can say which of the two must upgrade; the site keeps retrying once a minute, and work for it
-   waits (below).
+   waits ([dispatch.md](dispatch.md#dispatch-how-work-reaches-a-site)).
 
 The machine credential and where it comes from are in [identity-and-trust.md](identity-and-trust.md).
 
@@ -160,83 +160,7 @@ The site's side of every one is the closed map in `site/src/server/hq/channelMet
 
 ## Dispatch: how work reaches a site
 
-hq executes nothing on a site. A chat message, a worker's brief or a task run becomes a `run.dispatch` request
-to the site that holds the run's storage ([storage-and-placement.md](storage-and-placement.md) says how
-that site is chosen).
-
-```mermaid
-sequenceDiagram
-    actor U as Person
-    participant HQ as hq
-    participant S as Execution Site
-    participant B as Browser (Socket.io room)
-    U->>HQ: sends a chat message
-    HQ->>HQ: build run context, sign run capability
-    HQ->>S: channel.request run.dispatch
-    S->>S: create session and run rows, start the engine
-    S-->>HQ: channel.response with runId and sessionId
-    loop while the run works
-        S-)HQ: site.event run.stream (text, tool calls)
-        HQ-)B: re-emitted into the session room
-    end
-    S-)HQ: site.event run.status COMPLETED
-    HQ-)B: agentRunStatus
-```
-
-- **hq side**: `dispatchChatRun` and `dispatchTaskRun` in
-  `hq/src/agents/dispatchService.ts`. Each builds the run's context (`hq/src/agents/runContext.ts`), signs
-  a run capability (see [identity-and-trust.md](identity-and-trust.md)), and calls
-  `siteRuntimeStore.dispatchRun` (`hq/src/sessions/siteRuntimeStore.ts`). Agent packages the site lacks are
-  sent first, over the content transport (`hq/src/packages/packageDelivery.ts`).
-- **What crosses** (`RunDispatchPayload`, `core/src/protocol/runtimeData.ts`): the kind of run, the signed
-  capability, a seed for the site's session row, the input text and model, and a context holding the
-  agent's configuration, the chat or task details, the run's providers (`modelAccess`, below), the memory found for the run
-  (`memory`, only while conversations are on), the package digests, the skills the run is to have (`installedSkills`, `fileSkills`, `personSkills`, and the skill the person picked; [skills-and-assets.md](skills-and-assets.md#delivery-to-a-run)) and the person's timezone. The site stores none of the secrets: the run row keeps
-  only the kind. Two fields say how the run is to be held:
-  - `startedBy` is what started it: `person`, `schedule` (a task's Run at… time, or a routine's scheduled firing) or
-    `agent` (an agent called `run_task`). It is required, and the capability carries it too, signed, so hq can
-    read it inside a tool call. Anything that is not `person` is treated as nobody watching.
-  - `runLimits` is the time limit, and for a run not started by a person the turn limit, which the site
-    enforces ([container-runtime.md](container-runtime.md#limits-and-slots)).
-- **The run's providers** (`modelAccess`, `RunModelAccess`, `core/src/protocol/runProvider.ts`): hq's resolver chose the
-  run's model via a provider ([model-resolution.md](model-resolution.md)), and the dispatch carries a **provider
-  descriptor** for it and for any other provider a helper of the run may be sent to, each once, with the billing profile
-  the run's calls are costed to. A descriptor is one of `api_key` (the provider's id, vendor and key, held for this run
-  only, and the address for a custom endpoint), `subscription` (a person's own Claude login, with a grant id, only for a
-  run that runs as its owner in their own place) or `cloud` (the vendor API Agenthix Cloud's gateway is spoken to in, and
-  its address, with no secret). The site keeps no provider table and learns of a provider only here.
-- **Site side**: `handleRunDispatch` in `site/src/server/runtime/dispatchHandler.ts` validates the
-  parameters, creates or reuses the session row, creates the run row and starts the engine without waiting
-  for it ([container-runtime.md](container-runtime.md) follows the run from there).
-- **The answer is acceptance, never completion.** The response says the run was created. How it ends
-  arrives later as `run.status` events, however long the run takes.
-- **Back in hq**: `siteEventHandler.ts` checks the session belongs to the sending site, then re-emits
-  stream frames into the browser's Socket.io room (`session:<id>` or `task:<id>`). For a status frame it
-  emits `agentRunStatus` itself, applies the allowed session fields, and hands the status to listeners such
-  as the task state machine (`hq/src/agents/taskStatusListener.ts`).
-- **Waiting for a slot.** A site at its limit on runs at once sends a one-way `run.waiting` event
-  (`RUN_WAITING_EVENT`) when a run starts to wait for a slot and again when it gets one, so hq can say why a
-  task has not started.
-- **Other run controls** on the same path: `run.cancel`, `run.approve`, `run.reject` (`RUNTIME_METHODS`).
-  `run.reject` with `replaced: true` marks a request nobody answered `SUPERSEDED`. There is no `run.resume`: an
-  approval starts the next run
-  ([tool-manifest.md](tools/tool-manifest.md#lifecycle)).
-
-- **A site's health.** While its channel is open, a site sends a one-way `site.health` event
-  (`core/src/protocol/siteHealth.ts`) at once and then every minute: runs now and the most it takes at once,
-  disk free and total under `SITE_ROOT`, whether Docker answers, and whether the agent image is present, with
-  the version the site was given (`APP_VERSION`) when it is (`site/src/server/hq/siteHealthReport.ts`). hq checks it field by field
-  and keeps the latest on `ExecutionSite.health` and `healthReportedAt` (`hq/src/sites/siteHealth.ts`). An
-  admin's **Check again** asks for a report at once with `site.healthNow` instead of waiting for the next one.
-
-**When the site is down.** A chat or a read fails at once with an explicit error naming the site, such as
-"Execution Site "Home server" is unreachable". The error is `SiteUnreachableError`
-(`hq/src/storage/workspaceStore.ts`), which carries the site's label, its id, the reason (offline, revoked
-or a protocol version mismatch) and its version, and becomes HTTP 503 in `hq/src/storage/httpErrors.ts`.
-When hq last heard from a site is `ExecutionSite.lastSeenAt`. A
-task does not fail: `TaskRunner` puts it back in the queue with the reason "site unreachable
-— held for reconnect", and the reconnect steps above start it again. Stream frames sent while the channel
-is down are lost; the transcript on the site is the durable record.
+How work reaches a site, and what happens when the site is down, is in [dispatch.md](dispatch.md).
 
 ---
 
@@ -253,7 +177,7 @@ into `SiteUnreachableError` rather than returning empty results:
 | `hq/src/storage/locationFileStore.ts` | File listings and contents |
 | `hq/src/storage/repoWorkStore.ts` | Git state of a location |
 
-Some views have no single owning site: the Organisation page's Today figures, the activity feed, what is running now. Those
+Some views have no single owning site: the Organisation page's Today figures, what is running now. Those
 ask every site at once with a 4-second deadline and show what came back, naming the sites that stayed
 silent (`hq/src/sites/combinedRead.ts`, `siteSilence.ts`).
 
@@ -280,74 +204,7 @@ and hq counts a call id once ([model-resolution.md](model-resolution.md#the-rela
 
 ## How a site takes part
 
-A site connects to an hq in one of two ways, and in both the site holds its credential in its environment from the
-start: nothing is registered or approved on the site's side.
-
-**hq's own site is connected by configuration**
-([ADR-0070](../adr/adr-0070-hq-and-its-own-site-are-connected-by-configuration.md)). One secret,
-`HQ_PAIRING_SECRET`, is set in both apps' environments by the host service at install. At every boot hq makes sure one
-default `ExecutionSite` row exists holding the secret's hash (`ensureDefaultSite`, `hq/src/sites/defaultSite.ts`), and
-the site uses the secret as its credential (`site/src/server/registration/pairing.ts`). It reaches hq-web by its
-container name over hq's private link network, never through `localhost`. It is named after hq's machine, which the
-host service passes as `HQ_MACHINE_NAME`, and shown tagged, *hq-box · HQ's site* (`hq/src/shared/siteName.ts`). It
-cannot be removed or made to leave; it goes only with hq. When hq refuses it, the host service on hq's machine passes
-the cause through hq's control socket, so hq can say why (`hq/src/sites/defaultSiteCause.ts`).
-
-**Every other site takes part when a fleet admin adds it in the Fleet Console**
-([ADR-0115](../adr/adr-0115-a-site-takes-part-when-a-fleet-admin-or-cloud-adds-it.md)), on a machine whose host
-service has just joined the Fleet Console with a one-time code
-([host-management.md](host-management.md#adding-a-site-and-leaving)):
-
-```mermaid
-sequenceDiagram
-    participant HM as Fleet Console
-    participant HQ as hq
-    participant HS as Host service
-    participant S as Site
-    HM-)HS: install the site (signed, sealed, relayed by hq)
-    HS->>HS: make the site's credential; write its compose project with it
-    HS-->>HM: the credential's hash only
-    HM->>HQ: site.register over the console link: the hash, for this machine
-    HQ->>HQ: an ExecutionSite row holding the hash, named after the machine
-    HS->>S: start
-    S->>HQ: /hq-link with the credential
-    HQ->>HQ: the row takes the site's own id
-```
-
-- hq accepts and removes a non-default site's credential **only from the Fleet Console** over its link (`site.register`,
-  `site.remove`; `hq/src/fleet/siteCredentials.ts`), or from Agenthix Cloud for the sites it runs. Cloud asks the host
-  service on hq's machine over its own link, and that host service passes the request over hq's control socket
-  (`site.register`, `site.unregister`; `hq/src/fleet/cloudSites.ts`; [host-management.md](host-management.md#agenthix-clouds-controller)).
-  Such a site's row holds `cloudMachineId`, the machine Cloud knows it by, and only a row that has it can be removed
-  by Cloud. Nothing an organisation admin reaches in hq adds or removes a site, and hq has no route for Cloud to call: it
-  never takes a request from Cloud directly.
-- The row holds a placeholder id until the site's first connection with the credential replaces it
-  (`registrationService.ts`), as the default site's does.
-- A site's name is its machine's, from hq's own record of the machine; two sites of one name are refused.
-- There is no registration route and no registration token: a site cannot ask to join from a machine the Fleet Console
-  does not know.
-
-**The site's own command.** `agenthix-site` talks to the running site over a Unix socket only the machine's user can
-open (`site/src/server/control/controlSocket.ts`; `<SITE_ROOT>/run/control.sock`, or `SITE_CONTROL_SOCKET` in the
-image). It accepts `status` and `unregister`.
-
-**Leaving.** A site is taken out when a fleet admin disconnects its machine in the Fleet Console (`site.remove`), or
-when its machine disconnects itself, which tells hq with the site's own credential (`POST /api/v1/sites/leave`,
-`hq/src/sites/leaveApi.ts`) and its machine's (`POST /api/v1/hosts/leave`, `machineLeaveApi.ts`). Either way
-`revokeSite` (`hq/src/sites/revokeSite.ts`) marks the row `REVOKED`, closes its sockets and fails its running and held
-tasks, and records who took it out: the Fleet Console, or the machine itself (`leftByItself`). A site restored on a new
-machine renews its credential first, and from then on the old machine's copy is refused, and told why
-([identity-and-trust.md](identity-and-trust.md#machines-and-the-fleet); `hq/src/fleet/replacedSite.ts`).
-
-**Notifications to admins.** Execution Sites raises persistent notifications
-(`hq/src/notifications/persistent.ts`) to organisation admins, each clearing itself when its problem is
-fixed (`hq/src/sites/siteNotifications.ts`): a site that needs upgrading, one not connected while a held task or
-instruction waits on it, hq's own site not running, and Docker not running or a disk nearly full. A site counts as not
-connected once hq has not heard from it for 90 seconds, counted from hq's own start at the earliest, so a restart or
-a network blip tells nobody. Each pass works out the whole state from the database and runs where a state changes and
-every 30 seconds, so a missed event cannot leave a notification stuck. Fleet admins get their own about machines —
-one not heard from for 10 minutes, one that left by itself — judged from the host link rather than the site's channel
-([host-management.md](host-management.md#a-machine-that-stops-answering)).
+How hq's own site and every other site take part, the site's own command, leaving and the notifications to admins are in [site-participation.md](site-participation.md).
 
 ---
 

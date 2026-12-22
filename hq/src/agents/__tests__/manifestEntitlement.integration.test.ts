@@ -69,7 +69,7 @@ describe("a task run's manifest answers to its project", () => {
   })
 })
 
-// R-197: approving starts the conversation's next run, and a chat bound to a project acts in it.
+// Approving starts the conversation's next run, and a chat bound to a project acts in it.
 describe("approving a chat run needs its owner to still belong to the chat's project @SC-645", () => {
   it('an owner removed from the project is refused, and no run is started', async () => {
     const owner = await makeUser()

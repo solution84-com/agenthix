@@ -8,7 +8,6 @@ import { prisma, HttpError } from 'wasp/server'
 import { deriveSlug } from '../shared/identifiers'
 import { AGENT_HANDLE_MAX_LENGTH, INVALID_AGENT_HANDLE_MESSAGE, isValidAgentHandle } from './agentHandle'
 import { triggerSnapshotPush } from '../server/dashboard/debouncedPush'
-import { recordActivity } from '../server/dashboard/activity'
 import { sitesForSessions, SESSION_SITE_SELECT } from './agentSite'
 import * as siteRuntimeStore from '../sessions/siteRuntimeStore'
 import { initialAgentContent } from '../packages/agentAssets'
@@ -95,7 +94,6 @@ export async function createAgent(params: CreateAgentParams) {
   })
   // Every new agent starts with a random robot (Thumbs without the robots) and a random cover (ADR-0187).
   const pictures = await applyDefaultPictures({ kind: 'agent', id: agent.id })
-  recordActivity('agent_added', `@${agent.handle} added`, agent.id)
   triggerSnapshotPush()
   return { ...agent, ...pictures }
 }

@@ -32,7 +32,7 @@ export const DEFAULT_TOOL_PERMISSIONS: ToolPermission[] = [
   // Web — ask by default: a page read can steer an agent, so a person approves each use unless an admin says Always
   { name: RUNTIME_TOOLS.WEB.WEB_FETCH,  state: 'ask' as const },
   { name: RUNTIME_TOOLS.WEB.WEB_SEARCH, state: 'ask' as const },
-  // Always-injected MCP tools — on unless a mounted workspace's §H6 cap narrows
+  // Always-injected MCP tools — on unless a mounted workspace's tool cap narrows
   // them (see mergeWithAlwaysInjected below for the agent-config-vs-workspace-cap split)
   ...ALWAYS_INJECTED_MCP_TOOLS.map(n => ({ name: n, state: 'always' as const })),
   // Default-on MCP tools — always on when null
@@ -92,10 +92,10 @@ export function coerceBashPatternPermissions(
  * Ensure always-injected MCP tools are pinned to 'always', regardless of
  * what the agent config says. Called after coercion before building the context.
  *
- * This pin defeats AGENT-CONFIG downgrades only. It runs before the mint's §H6
+ * This pin defeats AGENT-CONFIG downgrades only. It runs before the mint's tool
  * workspace-cap intersection (capabilityService.ts), which deliberately still
  * narrows these same tools to 'never' when a mounted workspace's allowedTools
- * omits them — that intersection is absolute by design (spec §H6: a layer that
+ * omits them — that intersection is absolute by design (a layer that
  * could override another could widen; the cap is a data-protection boundary,
  * not a permission the agent config gets to out-rank).
  */
@@ -187,7 +187,7 @@ export interface RunWritePermissions {
  * files. When false, prepareAgentContainer (containerPrep.ts) binds every
  * work-location mount read-only so the kernel enforces what the registry
  * refuses — spec §6.4, closing the 5b-1 gap where approval: 'bypassed'
- * bypassed the §H6 intersection for the runtime built-ins (buildSdkBuiltinTools,
+ * bypassed the tool intersection for the runtime built-ins (buildSdkBuiltinTools,
  * sdkNames.ts, deliberately grants those agents every built-in — MCP tools alone
  * were bound by the intersection). neverTools is the hard deny derived AFTER
  * the intersection (capabilityService.ts), so it binds even bypassed agents:

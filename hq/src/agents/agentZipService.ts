@@ -9,7 +9,7 @@
  *     skills/{slug}/…     ← every file of every skill
  *
  * Archives from before packages carry PROFILE.md and RESPONSIBILITIES.md;
- * importing one merges them by ruling P14. The handle is the
+ * importing one merges them into its instructions. The handle is the
  * upsert key — importing an existing handle replaces that agent's content and
  * settings. A `packageVersion` in an older archive's agent.json is ignored.
  *

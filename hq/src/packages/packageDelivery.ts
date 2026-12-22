@@ -1,5 +1,5 @@
 /**
- * Delivery (ruling P1, ADR-0072): hq pushes; a site never asks. Before a run is
+ * Delivery (ADR-0072): hq pushes; a site never asks. Before a run is
  * dispatched, resumed or previewed, the content of every package it loads is on
  * the site's disk, or the dispatch fails saying why. The site answers which
  * digests it lacks, so content reaches a site once per change and is reused

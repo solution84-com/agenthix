@@ -33,7 +33,6 @@ vi.mock('wasp/server', () => ({
   },
 }))
 vi.mock('../../server/dashboard/debouncedPush', () => import('../../test/fakes/debouncedPush'))
-vi.mock('../../server/dashboard/activity', () => import('../../test/fakes/activity'))
 vi.mock('../../agents/TaskRunner', () => import('../../test/fakes/TaskRunner'))
 vi.mock('../../server/socket', () => ({ emitTaskUpdated: vi.fn(), emitTasksToHq: vi.fn() }))
 // Deleting a task deletes the site-held half of its session first (SITE-FIRST, SC-346): site resolution runs for
@@ -98,8 +97,8 @@ async function makeTask(projectId: string, data: Record<string, unknown> = {}) {
   })
 }
 
-// Starting, releasing, clearing and deleting work need someone who works in the project (adr-0102)
-// (R-032, R-196), read from the caller's own settings row — a caller without
+// Starting, releasing, clearing and deleting work need someone who works in the project (adr-0102),
+// read from the caller's own settings row — a caller without
 // one is refused, so every caller here is given it.
 beforeEach(async () => {
   vi.clearAllMocks()

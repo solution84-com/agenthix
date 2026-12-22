@@ -15,7 +15,6 @@ vi.mock('wasp/server', async () => {
   return { ...actual, prisma }
 })
 vi.mock('../../dashboard/debouncedPush', () => import('../../../test/fakes/debouncedPush'))
-vi.mock('../../dashboard/activity', () => import('../../../test/fakes/activity'))
 vi.mock('../../../sessions/siteRuntimeStore', () => import('../../../test/fakes/siteRuntimeStore'))
 vi.mock('../../../sites/channel', () => ({ siteChannelRegistry: { isOnline: () => false, request: vi.fn() } }))
 

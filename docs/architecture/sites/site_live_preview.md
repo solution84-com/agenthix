@@ -59,7 +59,7 @@ An app's address comes from the pattern `PREVIEW_PATTERN` (`hq/src/relays/appAdd
 given once per app and branch. On a laptop with hq at `http://localhost:<port>` the pattern is `p-<id>.preview.localhost:<port>`.
 The host service sets the pattern from the preview domain (`agenthix front-door on --previews`), and its front door asks hq
 (`/preview-certificate-ask`) before getting a certificate, which hq grants only for an app id it has recorded. See
-[deployment.md](../deployment.md#in-front-of-hq).
+[hq-address-and-front-door.md](../hq-address-and-front-door.md#in-front-of-hq).
 
 ## States
 
@@ -148,5 +148,5 @@ The site protocol carries `livePreview.*`, `site.livePreviews`, `app.serve`, dup
 - [The container runtime](../container-runtime.md): the agent's container.
 - [The control channel](../control-channel.md): how the `livePreview.*` methods cross.
 - [Files and relays](../files-and-relays.md): the relay, tickets and lines.
-- [Deployment](../deployment.md#in-front-of-hq): the preview domain and the front door.
+- [hq's address and its front door](../hq-address-and-front-door.md#in-front-of-hq): the preview domain and the front door.
 - [Platform tools](../mcp/tools.md): the agent's tools.

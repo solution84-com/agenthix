@@ -1,6 +1,6 @@
 /**
  * What a run gives back when it ends, split out of AgentEngine.processRun's
- * `finally` (R-071). Runs on every exit path — normal completion, a thrown error
+ * `finally`. Runs on every exit path — normal completion, a thrown error
  * or an aborted run — and never rejects: a problem tearing one resource down must
  * not turn a finished run into a rejected promise or skip the resources after it.
  */
@@ -55,7 +55,7 @@ export async function releaseRunResources(sink: RunLaunchSink, renewal: { stop()
   // §2a: stop the renewal timer. A leaked timer would keep firing renewals
   // forever after the run ends.
   renewal?.stop()
-  // §H4: revoke the run's MCP bearer — the container's credential must not
+  // Revoke the run's MCP bearer — the container's credential must not
   // outlive the run it was minted for.
   if (sink.runToken) revokeRunToken(sink.runToken)
   // A granted subscription: a last look at the home, and the run counted out

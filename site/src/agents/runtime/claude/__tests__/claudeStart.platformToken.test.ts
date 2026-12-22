@@ -14,7 +14,7 @@ const platform = (authorization: string) => ({ platform: { type: 'http' as const
 describe("a claude process's platform token is never on its command line", () => {
   it('in a container: the connection names the variable, and only the exec environment holds the token', () => {
     const start = buildClaudeStart(claudeTestContext({
-      containerName: 'agent-c1', mcpServers: platform(PLATFORM_AUTHORIZATION), gitCredEnv: { [PLATFORM_TOKEN_ENV]: TOKEN },
+      containerName: 'agent-c1', mcpServers: platform(PLATFORM_AUTHORIZATION), harnessEnv: { [PLATFORM_TOKEN_ENV]: TOKEN },
     }), null)
     expect(JSON.stringify(start.options)).not.toContain(TOKEN)
     expect((start.options.mcpServers as ReturnType<typeof platform>).platform.headers.Authorization).toBe('Bearer ${SITE_MCP_KEY}')
@@ -22,7 +22,7 @@ describe("a claude process's platform token is never on its command line", () =>
   })
 
   it("without a container: the token is in the process's own environment, which the CLI expands the connection from", () => {
-    const start = buildClaudeStart(claudeTestContext({ mcpServers: platform(PLATFORM_AUTHORIZATION), gitCredEnv: { [PLATFORM_TOKEN_ENV]: TOKEN } }), null)
+    const start = buildClaudeStart(claudeTestContext({ mcpServers: platform(PLATFORM_AUTHORIZATION), harnessEnv: { [PLATFORM_TOKEN_ENV]: TOKEN } }), null)
     const { env, ...rest } = start.options
     expect(JSON.stringify(rest)).not.toContain(TOKEN)
     expect((env as Record<string, string>)[PLATFORM_TOKEN_ENV]).toBe(TOKEN)
@@ -30,12 +30,12 @@ describe("a claude process's platform token is never on its command line", () =>
 
   it('refuses a connection that carries the token itself', () => {
     expect(() => buildClaudeStart(claudeTestContext({
-      containerName: 'agent-c1', mcpServers: platform(`Bearer ${TOKEN}`), gitCredEnv: { [PLATFORM_TOKEN_ENV]: TOKEN },
+      containerName: 'agent-c1', mcpServers: platform(`Bearer ${TOKEN}`), harnessEnv: { [PLATFORM_TOKEN_ENV]: TOKEN },
     }), null)).toThrow(/command line/)
   })
 
   it('starts a new process when the token changes', () => {
-    const start = (token: string) => buildClaudeStart(claudeTestContext({ mcpServers: platform(PLATFORM_AUTHORIZATION), gitCredEnv: { [PLATFORM_TOKEN_ENV]: token } }), null)
+    const start = (token: string) => buildClaudeStart(claudeTestContext({ mcpServers: platform(PLATFORM_AUTHORIZATION), harnessEnv: { [PLATFORM_TOKEN_ENV]: token } }), null)
     expect(start('token-one-0123').fingerprint).not.toBe(start('token-two-0123').fingerprint)
   })
 })

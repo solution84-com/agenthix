@@ -10,7 +10,7 @@ const params = (username: string): Params =>
     prisma: {},
   }) as unknown as Params
 
-describe('refuseSignup (R-194)', () => {
+describe('refuseSignup', () => {
   it.each(['alice', 'admin', ''])('refuses a framework sign-up for %j with 403', async (username) => {
     await expect(refuseSignup(params(username))).rejects.toMatchObject({ statusCode: 403 })
   })

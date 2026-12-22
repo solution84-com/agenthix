@@ -79,7 +79,7 @@ describe('site connection state @SC-294', () => {
   })
 })
 
-describe('markVersionMismatch — a stale write cannot overwrite a newer sign of life (R-035)', () => {
+describe('markVersionMismatch — a stale write cannot overwrite a newer sign of life', () => {
   it('records the mismatch on a site that has shown no life since the attempt began', async () => {
     await site({ status: 'OFFLINE' })
     vi.setSystemTime(T1)
@@ -146,7 +146,7 @@ describe('markVersionMismatch — a stale write cannot overwrite a newer sign of
   })
 })
 
-describe('the store clears a mismatch when the site comes online (R-036)', () => {
+describe('the store clears a mismatch when the site comes online', () => {
   it('moves a VERSION_MISMATCH site to ONLINE and stamps lastSeenAt', async () => {
     await site({ status: 'VERSION_MISMATCH', protocolVersion: '7.0' })
     vi.setSystemTime(T1)

@@ -32,7 +32,7 @@ afterEach(() => {
   delete (globalThis as { __wasp_io__?: unknown }).__wasp_io__
 })
 
-describe('the active-run tracker — R-058', () => {
+describe('the active-run tracker', () => {
   it('tracks a run that starts on the site that owns its session', async () => {
     mockOwnedBy.mockResolvedValue(true)
     await listeners.get('active-run-tracker')!(frame('RUNNING'), 'site-1')

@@ -1,5 +1,5 @@
 /**
- * The streaming half of a run, split out of AgentEngine.processRun (R-071): turns
+ * The streaming half of a run, split out of AgentEngine.processRun: turns
  * the runtime's events into the live `run.stream` frames hq relays to the browser
  * and accumulates what the persistence step and the terminal frame need afterwards.
  * Nothing here touches the database or decides the run's outcome — a failed or

@@ -5,12 +5,9 @@
  */
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
-import { demoDataDir } from '@agenthix/core'
+import { DEMO_VOICE_CLIP, demoDataDir } from '@agenthix/core'
 import type { DemoVoiceClipApi } from 'wasp/server/api'
 import { demoOn } from '../demoMode'
-
-/** The loader's clip pattern (core's `DEMO_VOICE_CLIP`), which core does not export. */
-export const DEMO_CLIP_NAME = /^[a-z0-9][a-z0-9_-]{0,62}\.(mp3|wav|ogg)$/
 
 const TYPES: Record<string, string> = { mp3: 'audio/mpeg', wav: 'audio/wav', ogg: 'audio/ogg' }
 
@@ -35,7 +32,7 @@ async function clipBytes(name: string): Promise<Buffer | null> {
 
 export const demoVoiceClipHandler: DemoVoiceClipApi = async (req, res) => {
   const name = req.params.clip
-  if (!demoOn() || typeof name !== 'string' || !DEMO_CLIP_NAME.test(name)) return res.status(404).json({ error: 'Not found' })
+  if (!demoOn() || typeof name !== 'string' || !DEMO_VOICE_CLIP.test(name)) return res.status(404).json({ error: 'Not found' })
   const bytes = await clipBytes(name)
   if (!bytes) return res.status(404).json({ error: 'Not found' })
   res.set({

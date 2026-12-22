@@ -21,7 +21,6 @@
     "./programs": "./src/programs/index.ts",
     "./agents": "./src/agents/index.ts",
     "./people": "./src/people/index.ts",
-    "./dashboard": "./src/dashboard/index.ts",
     "./sessions": "./src/sessions/index.ts",
     "./files": "./src/files/index.ts",
     "./editor": "./src/editor/index.ts"

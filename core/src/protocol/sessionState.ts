@@ -7,6 +7,12 @@
  * generated types, so the apps' zod validators feed from these arrays instead.
  */
 
+/**
+ * The title hq seeds a new session with, and the one title a site's generated title may replace: both apps' rows
+ * start from it, which is how each knows a session is still unnamed.
+ */
+export const UNTITLED_SESSION_TITLE = 'New Conversation'
+
 export const SESSION_STATUSES = ['ACTIVE', 'ARCHIVED', 'CLOSED'] as const
 export type SessionStatusValue = (typeof SESSION_STATUSES)[number]
 

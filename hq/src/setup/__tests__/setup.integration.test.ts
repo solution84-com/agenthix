@@ -92,7 +92,7 @@ describe('setup, once per hq @SC-710', () => {
     expect(org.defaultTtsProviderId).toBeNull()
   })
 
-  it('succeeds with no Execution Site, and creates nothing beyond the record (R-169)', async () => {
+  it('succeeds with no Execution Site, and creates nothing beyond the record', async () => {
     await prisma.org.create({ data: { name: 'My Organisation' } })
     const admin = await firstAdmin()
     await withModelsAndVoice()

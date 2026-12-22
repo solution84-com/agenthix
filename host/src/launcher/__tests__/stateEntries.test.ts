@@ -19,7 +19,7 @@ const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const BY_HAND: Record<string, string[]> = {
   'backups/export.ts': ['exports', 'exports-held'],
   'backups/store.ts': ['hq', 'site'],
-  'frontDoor/frontDoor.ts': ['front-door'],
+  'frontDoor/change.ts': ['front-door'],
   'lifecycle/erase.ts': ['site', 'hq', 'front-door'],
   'link/handover.ts': ['console', 'link'],
   'move/restoreHq.ts': ['hq', 'site', 'console'],

@@ -213,7 +213,7 @@ describe('repo attachment row params @SC-320', () => {
     await expect(rows.findRepoAttachmentByUrl({})).rejects.toThrow()
   })
 
-  // R-091: rows linked before the canonical form was enforced keep the pasted URL.
+  // Rows linked before the canonical form was enforced keep the pasted URL.
   it('findByUrl finds a row stored in a pre-canonical form', async () => {
     repoFindMany.mockResolvedValue([
       { id: 'r0', repoUrl: 'https://github.com/acme/other', ownerType: 'project', ownerId: 'p0', workspaceId: null },

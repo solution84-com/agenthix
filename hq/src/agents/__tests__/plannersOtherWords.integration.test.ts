@@ -22,7 +22,6 @@ vi.mock('../../storage/workspaceStore', async (importOriginal) => {
   return { ...actual, listWorkspacesByOwner: vi.fn().mockResolvedValue([]) }
 })
 vi.mock('../../server/dashboard/debouncedPush', () => import('../../test/fakes/debouncedPush'))
-vi.mock('../../server/dashboard/activity', () => import('../../test/fakes/activity'))
 vi.mock('../../server/socket', () => ({ emitTaskUpdated: vi.fn() }))
 vi.mock('../../sites/activeRunTracker', () => ({ registerActiveRunTracker: vi.fn() }))
 vi.mock('../../sites/channel/siteEventHandler', () => ({ onRunStatus: vi.fn() }))

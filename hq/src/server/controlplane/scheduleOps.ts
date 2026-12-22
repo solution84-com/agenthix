@@ -29,7 +29,7 @@ interface SetTaskScheduleArgs extends ScheduleInput {
 export async function setTaskScheduleOp(ctx: CallerContext, args: SetTaskScheduleArgs) {
   const task = await prisma.task.findUnique({ where: { id: args.taskId }, select: { id: true, projectId: true } })
   if (!task) throw new ControlPlaneError('not_found', `Task ${args.taskId} not found`)
-  // Setting a start time is starting work, as in the browser (R-032).
+  // Setting a start time is starting work, as in the browser.
   await requireProjectEntitlement(ctx, task.projectId, 'set_task_schedule', 'work')
 
   await requireMaySchedule(ctx, task.projectId, 'set_task_schedule')

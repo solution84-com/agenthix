@@ -78,7 +78,7 @@ export function buildClaudeStart(context: RunContext, skills: StagedTurnSkills |
     // the platform token its connection names, and the run's key.
     env: {
       ...process.env, ...HARNESS_ENV,
-      ...(!context.containerName ? context.gitCredEnv : {}),
+      ...(!context.containerName ? context.harnessEnv : {}),
       ...(!context.containerName && apiKey ? { ANTHROPIC_API_KEY: apiKey } : {}),
     },
     systemPrompt,
@@ -112,7 +112,7 @@ export function buildClaudeStart(context: RunContext, skills: StagedTurnSkills |
     skills: skills?.hash ?? null,
     mcpServers: context.mcpServers ?? null,
     // Without a container the token is in no exec environment: a changed one still needs a new process.
-    platformToken: context.gitCredEnv?.[PLATFORM_TOKEN_ENV] ?? null,
+    platformToken: context.harnessEnv?.[PLATFORM_TOKEN_ENV] ?? null,
     // The skills folder is compared by content, above, and the key by its hash.
     execEnv: Object.fromEntries(Object.entries(execEnv).filter(([k]) => k !== COMMAND_READABLE_ENV)),
     credential: credentialIdentity(context),
@@ -128,7 +128,7 @@ export function buildClaudeStart(context: RunContext, skills: StagedTurnSkills |
  * own environment.
  */
 function refuseTokenOnCommandLine(context: RunContext): void {
-  const token = context.gitCredEnv?.[PLATFORM_TOKEN_ENV]
+  const token = context.harnessEnv?.[PLATFORM_TOKEN_ENV]
   if (token && context.mcpServers && JSON.stringify(context.mcpServers).includes(token)) {
     throw new Error("The platform connection holds the run's token, which would put it on the harness's command line.")
   }
@@ -177,7 +177,7 @@ export function apiKeyHelperCommand(siteUrl: string = getAgentFacingSiteUrl()): 
 function claudeExecEnv(context: RunContext, skills: StagedTurnSkills | null, relayed: boolean): Record<string, string> {
   return {
     ...INSTALL_ENV,
-    ...context.gitCredEnv,
+    ...context.harnessEnv,
     ...HARNESS_ENV,
     ...conversationProcessTag(context.sessionId),
     CLAUDE_CODE_SHELL_PREFIX: CLAUDE_COMMAND_SHELL_PREFIX,

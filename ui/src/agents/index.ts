@@ -29,13 +29,9 @@ export type {
 } from './permissions/permissionsTypes'
 export type { ToolPermission, ToolPermissionState, BashPatternPermission } from './permissionTypes'
 
-export { matchesVoiceSearch, voiceAccents, voiceGender, type VoiceGender } from './tabs/voiceFilters'
-
 export { PromptTab } from './tabs/PromptTab'
 export type { PromptTabProps, PromptTabQueries, PromptTabActions, PromptTabSlots, PromptMode } from './tabs/PromptTab'
 
-export { SkillsTab } from './tabs/SkillsTab'
-export type { SkillsTabProps, SkillsTabQueries, SkillsTabActions, AgentSkill, LibrarySkill } from './tabs/SkillsTab'
 
 
 export { AgentManageHeader } from './AgentManageHeader'

@@ -22,7 +22,6 @@ vi.mock('wasp/server', async () => {
   return { ...actual, prisma }
 })
 vi.mock('../../server/dashboard/debouncedPush', () => import('../../test/fakes/debouncedPush'))
-vi.mock('../../server/dashboard/activity', () => import('../../test/fakes/activity'))
 vi.mock('../../sessions/siteRuntimeStore', () => import('../../test/fakes/siteRuntimeStore'))
 
 import { createPersonalProject } from '../personalProjectActions'
@@ -30,7 +29,6 @@ import { deleteProject } from '../actions'
 import { getProjects, getProjectByKey } from '../queries'
 import { ensurePersonalProject } from '../personalProject'
 import { projectStanding } from '../membership'
-import * as activity from '../../test/fakes/activity'
 
 const as = (user: { id: string } | undefined) => ({ user, entities: { Project: prisma.project } }) as any
 let SITE_ROW_ID: string
@@ -92,11 +90,10 @@ describe('making a personal project @SC-1207', () => {
     expect(SITE_ROW_ID).not.toBe(other.id)
   })
 
-  it('asks for nothing but a name, and says nothing about it in the organisation’s activity', async () => {
+  it('asks for nothing but a name', async () => {
     const person = await createUser()
     await expect(createPersonalProject({ name: '   ' }, as(person))).rejects.toMatchObject({ statusCode: 400 })
-    await createPersonalProject({ name: 'Private thing' }, as(person))
-    expect(JSON.stringify(vi.mocked(activity.recordActivity).mock.calls)).not.toContain('Private thing')
+    await expect(createPersonalProject({ name: 'Private thing' }, as(person))).resolves.toBeTruthy()
   })
 
   it('refuses someone signed out, and someone who has left the organisation', async () => {

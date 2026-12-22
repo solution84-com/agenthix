@@ -4,7 +4,7 @@ import { HELD_FOR_RECONNECT_REASON, SITE_REVOKED_REASON } from '../taskExecution
 
 const HELD = { runState: 'RUN_QUEUED', runStateReason: HELD_FOR_RECONNECT_REASON }
 
-describe('displayRunStateReason — R-033', () => {
+describe('displayRunStateReason', () => {
   it('says a task held for a site with a version mismatch waits for an upgrade, not a reconnect', () => {
     const shown = displayRunStateReason(HELD, 'VERSION_MISMATCH')
     expect(shown).toMatch(/upgrad/i)

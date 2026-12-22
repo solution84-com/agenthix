@@ -1,5 +1,5 @@
 // Reads a released screenshot from the GitHub Release that holds it: through GitHub's API with a token (GH_TOKEN or
-// GITHUB_TOKEN), as the repository needs while it is private, and from the picture's own address without one.
+// GITHUB_TOKEN), and from the picture's own address without one.
 
 import { REPOSITORY, screenshotUrl } from './screenshotLinks.mjs'
 

@@ -80,7 +80,7 @@ function context(overrides: Partial<RunContext> = {}): RunContext {
     runStaging: { serverDir: path.join(dir, 'run-staging'), visibleDir: '/run/staging' },
     // Not what a real run's git helper carries: the way this test gives the
     // process the stand-in's address and keeps anything else from leaving.
-    gitCredEnv: {
+    harnessEnv: {
       HTTPS_PROXY: 'http://127.0.0.1:9', HTTP_PROXY: 'http://127.0.0.1:9', NO_PROXY: '127.0.0.1,localhost,host.docker.internal',
       DISABLE_AUTOUPDATER: '1', CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
       [PLATFORM_TOKEN_ENV]: PLATFORM_TOKEN,

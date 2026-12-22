@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // What an update run moved, put together from the three parts' JSON (scripts/deps/npm.mjs, images.mjs, actions.mjs):
-// printed as a summary in Markdown, by module, version to version. With --record, the run is also recorded in
+// printed as a summary in Markdown, by module, version to version, then each package npm left below the newest version
+// its range allows. With --record, the run is also recorded in
 // scripts/deps/taken.json, with the month it ran in Australia/Sydney (the month scripts/deps/due.mjs reads), and the
 // rebuild epoch in scripts/images/parts.json is raised by one, so every image is built again and takes its system
 // packages' fixes. Run by scripts/deps/update.sh.
@@ -17,10 +18,11 @@ export function taken(date, month, npm, images, actions) {
   return { date, month, moved: sorted(moved), others: sorted(npm.others) }
 }
 
-export function summary(record) {
+export function summary(record, left = []) {
   const modules = [...new Set([...Object.keys(record.moved), ...Object.keys(record.others)])].sort((a, b) => a.localeCompare(b))
-  if (modules.length === 0) return 'Nothing moved: every package, base image and action is already the newest its rules allow.\n'
-  const lines = []
+  const nothing = 'Nothing moved: every package, base image and action is already the newest its rules allow.\n'
+  if (modules.length === 0 && left.length === 0) return nothing
+  const lines = modules.length === 0 ? [nothing] : []
   for (const module of modules) {
     lines.push(`**${module}**`, '')
     const moves = record.moved[module] ?? []
@@ -32,6 +34,10 @@ export function summary(record) {
   }
   const node = record.moved.Node?.[0]
   if (node) lines.push(`Node moved to ${node.to} (.nvmrc): install it on the dev machine (\`nvm install\`).`, '')
+  if (left.length) {
+    lines.push('**Left below the newest version in range**: npm did not take these; take each or say why not.', '',
+      '| Module | Package | At | Newest in range |', '|---|---|---|---|', ...left.map(l => `| ${l.module} | ${l.name} | ${l.at} | ${l.newest} |`), '')
+  }
   return `${lines.join('\n')}\n`
 }
 
@@ -53,7 +59,7 @@ function main() {
     const parts = path.join(root, 'scripts/images/parts.json')
     fs.writeFileSync(parts, raiseEpoch(fs.readFileSync(parts, 'utf8')))
   }
-  process.stdout.write(summary(record))
+  process.stdout.write(summary(record, read(arg('--npm')).left ?? []))
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

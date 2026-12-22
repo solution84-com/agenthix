@@ -1,5 +1,5 @@
 /**
- * Who may start a run in a session and cancel one (spec §6.4, R-032, R-197),
+ * Who may start a run in a session and cancel one (spec §6.4),
  * against the real test DB. A task session belongs to its task's project, a
  * chat to its person; a chat bound to a project's storage is re-checked against
  * that project every time it is used. The dispatcher and the site are the
@@ -16,7 +16,6 @@ vi.mock('wasp/server', async () => {
   return { ...actual, prisma }
 })
 vi.mock('../../server/dashboard/debouncedPush', () => import('../../test/fakes/debouncedPush'))
-vi.mock('../../server/dashboard/activity', () => import('../../test/fakes/activity'))
 vi.mock('../../agents/dispatchService', () => import('../../test/fakes/dispatchService'))
 vi.mock('../siteRuntimeStore', () => import('../../test/fakes/siteRuntimeStore'))
 
@@ -97,7 +96,7 @@ describe('who may start a run in a session', () => {
   })
 })
 
-// R-197 / SC-400 / SC-414: membership is checked when a chat is created, so a
+// SC-400 / SC-414: membership is checked when a chat is created, so a
 // chat bound to a project's storage is re-checked when it is used — a person
 // removed from the project, or a project turned private, would otherwise keep
 // acting as that project through a chat opened earlier.

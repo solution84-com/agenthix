@@ -15,10 +15,8 @@ vi.mock('wasp/server', async () => {
   return { ...actual, prisma }
 })
 vi.mock('../../server/dashboard/debouncedPush', () => import('../../test/fakes/debouncedPush'))
-vi.mock('../../server/dashboard/activity', () => import('../../test/fakes/activity'))
 
 import * as dashboardPush from '../../test/fakes/debouncedPush'
-import * as activity from '../../test/fakes/activity'
 import { createAgent as createAgentAction, updateAgent as updateAgentAction } from '../actions'
 import { readAgentContent } from '../../packages/agentPackageService'
 import { contextWithRole, useTempRoots, type TempRoots } from './definitionFixtures'
@@ -54,7 +52,6 @@ describe('createAgent @SC-044', () => {
     const result = await createAgentAction({ name: 'Scout', handle: 'scout-x' }, ctx)
 
     expect((await prisma.package.findFirst({ where: { key: result.id } }))?.updatedById).toBe(user.id)
-    expect(activity.recordActivity).toHaveBeenCalledWith('agent_added', '@scout-x added', result.id)
     expect(dashboardPush.triggerSnapshotPush).toHaveBeenCalled()
   })
 

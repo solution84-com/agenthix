@@ -8,7 +8,7 @@ const ALL = [
 ]
 const project = { agents: [{ agent: { id: 'a1' } }, { agent: { id: 'a3' } }] }
 
-describe('agentsForProjectPicker (R-109)', () => {
+describe('agentsForProjectPicker', () => {
   it("offers only the project's assigned agents", () => {
     expect(agentsForProjectPicker(ALL, project).map(a => a.id)).toEqual(['a1', 'a3'])
   })

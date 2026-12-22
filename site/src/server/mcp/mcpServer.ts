@@ -122,7 +122,7 @@ export function createMcpServer(opts: CreateMcpServerOptions): McpServer {
     { instructions: areas ? `${PLATFORM_TOOLS_INSTRUCTIONS}\n\n${areas}` : PLATFORM_TOOLS_INSTRUCTIONS },
   )
 
-  // Same disabledTools patch as hq's mcpServer.ts — §H6's workspace-intersection
+  // Same disabledTools patch as hq's mcpServer.ts — the workspace tool intersection's
   // can push an otherwise always-injected tool into neverTools for this run. A
   // tool call the gate refused (callRefusal) is answered with the refusal.
   const callRefusal = opts.callRefusal ?? null
