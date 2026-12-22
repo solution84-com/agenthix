@@ -66,6 +66,15 @@ export type SeedColumn = { name: string; state: 'BACKLOG' | 'TODO' | 'IN_PROGRES
 /** A task type a project makes besides its built-in types, with the board that shows it. */
 export type SeedTaskType = { key: string; project: string; name: string; icon: string; columns: SeedColumn[]; board: { id: string; name: string } | null }
 
+/** A board a person saved in a project: its task state, showing only the tasks under `parent`. */
+export type SeedBoard = { id: string; project: string; name: string; parent: string; createdAt: SeedMinutes }
+
+/**
+ * The boards a person has opened, which their Boards panel lists: newest first, the first at `newest` and each
+ * `every` minutes before the one above. A board is its id, or `WEB:state` or `WEB:execution` for a project's built-in one.
+ */
+export type SeedBoardOpens = { person: string; newest: SeedMinutes; every: number; boards: string[] }
+
 /** `at`: its date, or null for none yet. `releasedAt` with `releasedBy`, a person's key: it has been released. */
 export type SeedMilestone = {
   id: string; project: string; name: string; description?: string; at: SeedMinutes | null; releasedAt?: SeedMinutes; releasedBy?: string
@@ -139,6 +148,8 @@ export type SeedOrganisation = {
   taskTypes: SeedTaskType[]
   milestones: SeedMilestone[]
   tasks: SeedTask[]
+  boards: SeedBoard[]
+  boardOpens: SeedBoardOpens[]
   comments: SeedComment[]
   attachments: SeedAttachment[]
   routines: SeedRoutine[]

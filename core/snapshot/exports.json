@@ -2504,6 +2504,8 @@
     ".: SeedArtefact",
     ".: SeedAttachment",
     ".: SeedAttachmentFile",
+    ".: SeedBoard",
+    ".: SeedBoardOpens",
     ".: SeedColumn",
     ".: SeedComment",
     ".: SeedConversation",

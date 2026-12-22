@@ -49,7 +49,8 @@ export function parseDemoSeed(texts: Record<(typeof DEMO_SEED_FILES)[number], st
   const lists: [string, unknown][] = [
     ['organisation.people', organisation?.people], ['organisation.teams', organisation?.teams], ['organisation.agents', organisation?.agents],
     ['organisation.projects', organisation?.projects], ['organisation.taskTypes', organisation?.taskTypes], ['organisation.milestones', organisation?.milestones],
-    ['organisation.tasks', organisation?.tasks], ['organisation.comments', organisation?.comments], ['organisation.attachments', organisation?.attachments],
+    ['organisation.tasks', organisation?.tasks], ['organisation.boards', organisation?.boards],
+    ['organisation.boardOpens', organisation?.boardOpens], ['organisation.comments', organisation?.comments], ['organisation.attachments', organisation?.attachments],
     ['organisation.routines', organisation?.routines], ['organisation.sprints', organisation?.sprints],
     ['organisation.invitations', organisation?.invitations], ['activity.sessions', activity?.sessions], ['activity.conversations', activity?.conversations],
     ['activity.notifications', activity?.notifications], ['library.skills', library?.skills], ['library.workflows', library?.workflows],
@@ -85,6 +86,7 @@ export function parseDemoSeed(texts: Record<(typeof DEMO_SEED_FILES)[number], st
   const projects = keysOf('organisation.projects', organisation.projects)
   const types = keysOf('organisation.taskTypes', organisation.taskTypes)
   const tasks = keysOf('organisation.tasks', organisation.tasks)
+  keysOf('organisation.boards', organisation.boards, false)
   keysOf('organisation.milestones', organisation.milestones, false)
   keysOf('organisation.routines', organisation.routines, false)
   keysOf('organisation.sprints', organisation.sprints, false)
@@ -136,6 +138,19 @@ export function parseDemoSeed(texts: Record<(typeof DEMO_SEED_FILES)[number], st
     if (t.key !== `${t.project}-${t.number}`) add(at, 'A task\'s key is its project\'s key, a hyphen and its number.')
     if (numbers.has(t.key)) add(at, 'Used twice.')
     numbers.add(t.key)
+  }
+  for (const b of organisation.boards) {
+    const at = `organisation.boards ${b.name}`
+    need(at, projects, 'The project', b.project)
+    need(at, tasks, 'The parent', b.parent)
+  }
+  const boards = new Set([...organisation.boards.map(b => b.id), ...organisation.taskTypes.flatMap(t => (t.board ? [t.board.id] : []))])
+  const builtIn = organisation.projects.flatMap(p => [`${p.key}:state`, `${p.key}:execution`])
+  for (const o of organisation.boardOpens) {
+    need('organisation.boardOpens', people, 'The person', o.person)
+    for (const b of o.boards) need('organisation.boardOpens', boards, 'The board', b, builtIn)
+    if (new Set(o.boards).size !== o.boards.length) add('organisation.boardOpens', `${o.person} opened a board that is listed twice.`)
+    if (o.newest > 0 || o.every < 0) add('organisation.boardOpens', `${o.person} opened a board after now.`)
   }
   for (const c of organisation.comments) {
     need('organisation.comments', tasks, 'The task', c.task)

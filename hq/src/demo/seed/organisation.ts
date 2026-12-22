@@ -2,6 +2,7 @@ import { builtInTaskTypes, idFor, rankBetween } from '@agenthix/core'
 import type { SeedOrganisation } from '@agenthix/core'
 import { seedPlanning } from './planning'
 import { GENERAL_SPACE_KEY, GENERAL_SPACE_NAME, ensurePersonSpace } from '../../spaces/defaultSpaces'
+import { builtInBoardId } from '../../navigation/lists/builtInBoards'
 import type { SeedContext } from './types'
 
 type Column = { id: string; state: string }
@@ -17,6 +18,7 @@ export async function seedOrganisation(c: SeedContext): Promise<void> {
   const types = await seedTypes(c, o)
   await seedTasks(c, o, types)
   await seedTaskExtras(c, o)
+  await seedBoards(c, o)
   await seedPlanning(c, o)
   // Where each workspace on the site lives: hq's index of them. The site holds the workspaces' rows, from the same data.
   for (const w of c.seed.site.workspaces) await c.db.workspacePlacement.create({ data: { workspaceId: w.id, siteId: c.siteId } })
@@ -171,6 +173,26 @@ async function seedTasks(c: SeedContext, o: SeedOrganisation, types: Record<stri
       },
     })
   }
+}
+
+/** The boards people saved, each of one task's subtasks, and which boards they opened: what their Boards panel lists. */
+async function seedBoards(c: SeedContext, o: SeedOrganisation) {
+  const { db, ids } = c
+  await db.board.createMany({
+    data: o.boards.map(b => ({
+      id: b.id, name: b.name, projectId: idFor(ids.projects, b.project, 'project'), view: 'STATE' as const,
+      filter: { parentId: idFor(ids.tasks, b.parent, 'task') }, createdAt: c.at(b.createdAt),
+    })),
+  })
+  const itemOf = (board: string) => {
+    const [project, builtIn] = board.split(':')
+    return builtIn ? builtInBoardId(idFor(ids.projects, project!, 'project'), builtIn) : board
+  }
+  await db.recentOpen.createMany({
+    data: o.boardOpens.flatMap(p => p.boards.map((board, i) => ({
+      userId: idFor(ids.people, p.person, 'person'), kind: 'BOARD' as const, itemId: itemOf(board), openedAt: c.at(p.newest - i * p.every),
+    }))),
+  })
 }
 
 async function seedTaskExtras(c: SeedContext, o: SeedOrganisation) {

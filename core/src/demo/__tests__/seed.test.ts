@@ -140,6 +140,33 @@ describe("parseDemoSeed: the sprint, the invitation and the skill's places @SC-1
   })
 })
 
+describe('parseDemoSeed: the boards @SC-1985', () => {
+  it('gives one person more boards opened than a list panel loads at a time, each made before it was opened', async () => {
+    const { organisation } = await loadDemoSeed(REPO_DEMO, nodeReader)
+    const [opens] = organisation.boardOpens
+    expect(opens!.person).toBe('sam')
+    expect(opens!.boards.length).toBeGreaterThan(30)
+    for (const b of organisation.boards) expect(b.createdAt).toBeLessThan(opens!.newest - opens!.boards.indexOf(b.id) * opens!.every)
+    // They are of Sam's own project, which no visitor of the demo sees.
+    const own = organisation.projects.find(p => p.personalOwner === 'sam')!.key
+    expect(new Set(organisation.boards.map(b => b.project))).toEqual(new Set([own]))
+  })
+
+  it('refuses a board of a task that is not there, and an open of a board that is not there, twice or after now', async () => {
+    const texts = await readDemoSeed(REPO_DEMO, nodeReader)
+    const doc = JSON.parse(texts.organisation)
+    doc.boards[0].parent = 'TAX-999'
+    doc.boardOpens[0].boards.push('WEB:nope', 'WEB:state')
+    doc.boardOpens[0].newest = 1
+    const err = (() => { try { parseDemoSeed({ ...texts, organisation: JSON.stringify(doc) }) } catch (e) { return e as DemoSeedError } })()
+    const said = err?.problems.map(p => p.message).join('\n')
+    expect(said).toMatch(/parent TAX-999 is not in the data/)
+    expect(said).toMatch(/board WEB:nope is not in the data/)
+    expect(said).toMatch(/listed twice/)
+    expect(said).toMatch(/after now/)
+  })
+})
+
 describe('seedTime @SC-1985', () => {
   it('counts minutes from now, the past negative', () => {
     const now = new Date('2026-11-11T12:00:00.000Z')
