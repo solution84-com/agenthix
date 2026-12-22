@@ -1,7 +1,7 @@
 /**
  * The executor's run against real executor containers: each step in a container of its own, with only its own
  * secrets, the snapshot read-only for a step with a secret, `/run/out` handed on, the version's own files run, and a
- * stop or a time limit removing the container. Masking and the scan are the site's fail-closed defaults, except where
+ * stop or a time limit removing the container, and a link in the workspace that points outside it never followed. Masking and the scan are the site's fail-closed defaults, except where
  * a test passes a scan that finds nothing, as lane 2d's will when nothing is there.
  *
  * Run with `npm run test:container` from site/ (vitest.container.config.ts). Needs Docker and the executor image
@@ -137,6 +137,24 @@ describe.skipIf(!IMAGE_ID)('the executor, in real containers @SC-1343', () => {
     const r = await run({ definition: d, files: [] }, 'run-timeout')
     expect(r.failure?.code).toBe('step_timeout')
     expect(r.steps.map(s => s.state)).toEqual(['failed', 'skipped'])
+  })
+
+  it('never follows a link in the workspace that points outside it, and writes nothing through it', async () => {
+    const outside = path.join(siteRoot, 'outside')
+    await writeTree(outside, { 'secret.txt': 'outside the workspace' })
+    await fs.symlink(path.join(outside, 'secret.txt'), path.join(ws, 'link.txt'))
+    await fs.symlink(outside, path.join(ws, 'linked-dir'))
+    const d = definition({
+      files: [],
+      steps: [{ name: 'Look', run: 'test -L link.txt && test ! -e link.txt && test ! -e linked-dir/secret.txt && ! grep -r "outside the workspace" . && echo built > built.txt', secrets: [], timeoutSeconds: null }],
+    })
+    const r = await run({ definition: d, files: [] }, 'run-links')
+    expect(r.failure).toBeNull()
+    expect(r.steps.map(s => s.state)).toEqual(['passed'])
+    expect(await fs.readFile(path.join(ws, 'built.txt'), 'utf8')).toBe('built\n')
+    expect((await fs.lstat(path.join(ws, 'link.txt'))).isSymbolicLink()).toBe(true)
+    expect((await fs.lstat(path.join(ws, 'linked-dir'))).isSymbolicLink()).toBe(true)
+    expect(await fs.readFile(path.join(outside, 'secret.txt'), 'utf8')).toBe('outside the workspace')
   })
 
   it('removes a step container a crash left behind, when the site starts', async () => {
