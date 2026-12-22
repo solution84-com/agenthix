@@ -203,7 +203,7 @@ tools have fixed levels. An admin can add rules under Manage organisation › Se
 |---|---|---|
 | Chat | An approval card (`ApprovalCard`, Approve and Deny) where the run asked, folded to one line once answered | Its `APPROVAL_REQUESTED` transcript row, read with the request's state (`approvalCard` on the conversation read, `hq/src/sessions/conversationRecord.ts`); delivered live by the `manifestPendingApproval` socket event |
 | Conversation: a worker's request, or a tool the lead has at *ask* | A row in the **work bar** with what would run, the work it belongs to and why, and **Approve** and **Decline** (with a note); the request takes no turn, and the answer is the person's message. Whoever answers must pass the checks the asker would, and is named on the card | The `APPROVAL_REQUEST` and `APPROVAL_ANSWER` messages of the conversation's record and its operation, answered with `answerConversationApproval` ([conversations](../conversations/conversations.md#approvals)) |
-| Task | A notification to the person the task is done on behalf of, the request in the task's own view (`TaskWaiting`), and a comment on the task | `ManifestApprovalComment`, from the `__MANIFEST_APPROVAL__:` comment hq wrote; its state is read from `getRunManifestStatus`, so it shows the real state after a reload |
+| Task | A notification to the person the task is done on behalf of, the request in the task's own view (`TaskWaiting`), and a comment that marks it, which the task's page leaves out of its comments | `getSessionPendingManifest`, so it shows the real state after a reload; the marker is the `__MANIFEST_APPROVAL__:` comment hq wrote |
 
 After a decision the card shows approved or rejected. Only the newest run's request is offered:
 `getSessionPendingManifest` and the Runs panel read the newest run of a session, and a task's request is shown
@@ -226,7 +226,7 @@ chat's bubble (`hq/src/server/socket.ts`).
 | `hq/src/agents/manifestActions.ts` | `approveManifest`, `rejectManifest`, who may decide |
 | `hq/src/agents/manifestQueries.ts` | `getRunManifestStatus`, `getSessionPendingManifest`, `getToolCallLog` |
 | `site/src/agents/runtime/riskRating.ts` | `computeRiskLevel` |
-| `ui/src/sessions/ApprovalCard.tsx`, `ManifestApprovalBubble.tsx`, `ManifestApprovalComment.tsx` | The approval cards |
+| `ui/src/sessions/ApprovalCard.tsx`, `ManifestApprovalBubble.tsx` | The approval cards |
 
 ## What must not break
 

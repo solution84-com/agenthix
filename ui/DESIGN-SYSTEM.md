@@ -490,14 +490,13 @@ Current contents of `@agenthix/ui` (canonical; hq consumes them):
 - The registry (`RENDERERS`, `createRegistry`) and the `Renderer` entry: a renderer is given the file's facts and its bytes, and reports one state; each lives in `renderers/<name>/`. `createFileBytes` reads a ticket link by range, with no credentials, aborted when the renderer unmounts
 
 **`ui/src/sessions/`** — session/chat-domain composites:
-- `ChatPanel` — width-responsive master-detail chat panel (session list + chat view, two-pane or single-pane by width)
-- `PanelSessionList`, `PanelChatView` — the two panes `ChatPanel` composes; also usable standalone
+- `PanelChatView` — one conversation: its thread, its approvals and the message box
 - `PanelActivityList`, `PanelActivitySession` — the running-agents activity panel and its single-session detail view (read-only)
 - `SessionTranscript` — a session's record drawn as a conversation draws it (who replied and when, the work line, approvals, failures, icons under each reply) with the run in progress live; every view of a run's conversation uses it, passing only the actions it offers. `SessionUsageButton` — the total usage behind a header icon
 - `TaskSessionSection` — a task's execution/session card (run state, run count, last message)
 - `SessionComponents` — `AgentAvatar` and `formatTime`
 - `RequestCard` — the one card for a request for a person's okay, wherever it is answered (a conversation, a task's page, its session): the request in plain words, Approve and Deny (or the kind's own buttons), and once answered the outcome in place (*You approved it · 06:31 PM*). `ManifestRequestCard` draws a run's request on it
-- `ManifestApprovalBubble`, `ManifestApprovalComment` — a run's request on a task's page and in a task comment, each as `ManifestRequestCard`
+- `ManifestApprovalBubble` — a run's request on a task's page, as `ManifestRequestCard`
 - `ClosedConversationNotice` (presenter — takes `ClosedConversationNoticeCopy`; the app composes the words, for the same reason as `UnansweredSitesNotice` above) — what a closed conversation shows in place of its message box (adr-0076)
 - `socketHooks` (`useSiteSocketListener`, `subscribeToSession`, `subscribeToTask`, `subscribeToBoard`), `useStreamingText` — session-panel hooks and helpers, not components
 

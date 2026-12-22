@@ -57,12 +57,12 @@ buttons. A request that has arrived live but is not yet in the record is shown b
 ```
 
 **A task** has its agent's text in the session transcript. What waits is shown in the task's own view (`TaskWaiting`,
-using `ManifestApprovalBubble`) with Approve and Reject, and as a comment on the task (`ManifestApprovalComment`);
-once decided each shows "Approved" or "Rejected" in place of the buttons. Rejecting asks for an optional reason,
+using `ManifestApprovalBubble`) with Approve and Reject;
+once decided it shows "Approved" or "Rejected" in place of the buttons. Rejecting asks for an optional reason,
 "Rejected by user" if none is given.
 
-The cards are in `ui/src/sessions/` (`ApprovalCard.tsx`, `ManifestApprovalBubble.tsx`, `ManifestApprovalComment.tsx`);
-hq wraps the task's in `hq/src/projects/components/TaskWaiting.tsx` and `ManifestApprovalComment.tsx`.
+The cards are in `ui/src/sessions/` (`ApprovalCard.tsx`, `ManifestApprovalBubble.tsx`);
+hq wraps the task's in `hq/src/projects/components/TaskWaiting.tsx`.
 
 ---
 
@@ -75,14 +75,14 @@ flowchart LR
     PEND --> CMT["Task only: a comment starting __MANIFEST_APPROVAL__"]
     LIVE --> BUBBLE["Chat: the approval bubble"]
     READ --> BUBBLE
-    CMT --> CARD["Task: the approval comment"]
-    READ --> CARD
+    READ --> CARD["Task: the request in its Now section"]
+    CMT --> MARK["A marker in the record, not shown as a comment"]
 ```
 
 | Path | Delivered by | Restored on reload by |
 |---|---|---|
 | Chat | The `APPROVAL_REQUESTED` line of the conversation's record, with the request and its answer read off the run (`hq/src/sessions/conversationRecord.ts`); live, the `manifestPendingApproval` socket event, sent to the session room as the site's stream frame is relayed (`hq/src/sites/channel/siteEventHandler.ts`) | The conversation read itself; `getSessionPendingManifest` finds a run still `PENDING_APPROVAL` on the site |
-| Task | A comment written by hq's status listener (`hq/src/agents/taskStatusListener.ts`), and a notification to the person the task is done on behalf of (`approvalNotification.ts`), whose button opens the task; the same socket event reaches the task room | The comment is persisted in hq's database; its buttons or its decided state come from `getRunManifestStatus` |
+| Task | A comment written by hq's status listener (`hq/src/agents/taskStatusListener.ts`), and a notification to the person the task is done on behalf of (`approvalNotification.ts`), whose button opens the task; the same socket event reaches the task room | `getSessionPendingManifest`, read by the task's page while the task is blocked; the comment is only a marker, which the page leaves out |
 
 The `manifestRejected` socket event (`hq/src/server/socket.ts`) clears a chat's bubble when a manifest is
 rejected, and a rejected task gets a second comment starting `__MANIFEST_REJECTED__`.
@@ -118,7 +118,7 @@ stateDiagram-v2
 
 | File | Role |
 |---|---|
-| `ui/src/sessions/ApprovalCard.tsx`, `ManifestApprovalBubble.tsx`, `ManifestApprovalComment.tsx` | The chat card, and the task's two |
+| `ui/src/sessions/ApprovalCard.tsx`, `ManifestApprovalBubble.tsx` | The chat card, and the task's |
 | `ui/src/sessions/PanelChatView.tsx`, `ConversationItems.tsx` | Listens for the socket events and shows the chat card |
 | `hq/src/agents/manifestQueries.ts` | `getSessionPendingManifest`, `getRunManifestStatus` |
 | `hq/src/agents/manifestActions.ts` | `approveManifest`, `rejectManifest` |
