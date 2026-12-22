@@ -16,23 +16,26 @@ export type SpaceChoice = {
 export const RECENT_SHOWN = 3
 
 /**
- * The switcher's two groups (N6). Pinned: Your space, always first and never a pin, then the team spaces the person
- * pinned, in their pins' order. Recent: of the team spaces HQ lists as opened (`getPanelList`), most recent first, the
- * first three that are not pinned. `recentIds` is null until HQ's record is read; Your spaces then waits. When both hold no team space, Your spaces: the team spaces the person is in. Each holds only what the server lists to the person, so a pin or a space opened that they can
- * no longer see stays kept and unshown.
+ * The switcher's groups (N6). Pinned: Your space, always first and never a pin, then the team spaces the person pinned,
+ * in their pins' order. Recent: of the team spaces HQ lists as opened (`getPanelList`), most recent first, the first
+ * three that are not pinned. `recentIds` is null until HQ's record is read; Your spaces then waits. When both hold no
+ * team space, Your spaces: the team spaces the person is in. When Recent could not be read (`recentFailed`), Your spaces
+ * too, less those pinned, so switching still works. Each holds only what the server lists to the person, so a pin or a
+ * space opened that they can no longer see stays kept and unshown.
  */
 export function switcherGroups(
   spaces: SpaceChoice[],
   pinnedIds: readonly string[],
   recentIds: readonly string[] | null,
+  recentFailed = false,
 ): { pinned: SpaceChoice[]; recent: SpaceChoice[]; yours: SpaceChoice[] } {
   const teams = new Map(spaces.filter((s) => s.kind === 'TEAM').map((s) => [s.id, s]))
   const pinnedTeams = pinnedIds.flatMap((id) => teams.get(id) ?? [])
   const pinned = new Set(pinnedTeams.map((s) => s.id))
   const recent = (recentIds ?? []).flatMap((id) => (pinned.has(id) ? [] : teams.get(id) ?? [])).slice(0, RECENT_SHOWN)
   // Before anything is pinned or opened, the team spaces the person is in or has a project in, A–Z, so a new person can reach theirs (S9).
-  const yours = recentIds === null || pinnedTeams.length || recent.length ? []
-    : [...teams.values()].filter((s) => s.myRole !== null || (s.myProjectCount ?? 0) > 0).sort((a, b) => a.name.localeCompare(b.name))
+  const yours = !recentFailed && (recentIds === null || pinnedTeams.length || recent.length) ? []
+    : [...teams.values()].filter((s) => !pinned.has(s.id)).filter((s) => s.myRole !== null || (s.myProjectCount ?? 0) > 0).sort((a, b) => a.name.localeCompare(b.name))
   return { pinned: [...spaces.filter((s) => s.kind === 'PERSON'), ...pinnedTeams], recent, yours }
 }
 

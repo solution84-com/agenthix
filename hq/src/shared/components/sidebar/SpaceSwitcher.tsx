@@ -21,7 +21,8 @@ import { usePhoneLayer } from '../slot/SlotContext'
  * shown is its highlighted row, with no word beside it. A team space's row has its pin, on hover or focus only, and
  * none on a phone (`noPins`).
  * A failed read of the spaces keeps the list open and says so, with Try again (§6). Until the pins are read Pinned is
- * Your space alone; a read of them that kept failing says so under it, with Try again, and switching still works.
+ * Your space alone; a read of them that kept failing says so under it, with Try again, and switching still works. Recent
+ * that could not be read says so in its place, over Your spaces.
  */
 export function SpaceSwitcherList({ currentId, onChoose, noPins = false, allSpacesFoot = true }: {
   currentId: string | null
@@ -36,10 +37,10 @@ export function SpaceSwitcherList({ currentId, onChoose, noPins = false, allSpac
   const pins = pinsQuery.data
   const pinsRead = useBackgroundRead(pinsQuery, { what: 'Your pins' })
   const all = (spaces.data ?? []) as SpaceChoice[]
-  const recentIds = useSwitcherRecent('SPACE')
+  const opened = useSwitcherRecent('SPACE')
   const [search, setSearch] = useState('')
   const pinnedIds = ((pins ?? []) as PinnedItem[]).filter((p) => p.kind === 'SPACE').map((p) => p.itemId)
-  const { pinned, recent, yours } = switcherGroups(all, pinnedIds, recentIds)
+  const { pinned, recent, yours } = switcherGroups(all, pinnedIds, opened.ids, opened.failed)
   const found = search.trim() ? findSpaces(all, search) : null
   const keepFocus = useRowPinFocus<HTMLDivElement>()
 
@@ -63,7 +64,7 @@ export function SpaceSwitcherList({ currentId, onChoose, noPins = false, allSpac
     )
   }
 
-  const group = (heading: string, rows: SpaceChoice[], foot?: ReactNode) => rows.length > 0 && (
+  const group = (heading: string, rows: SpaceChoice[], foot?: ReactNode) => (rows.length > 0 || foot) && (
     <section aria-label={heading} className="py-1">
       <h3 className="px-3 pt-1 pb-0.5 text-micro font-medium uppercase tracking-wide text-text-muted">{heading}</h3>
       {rows.map(row)}
@@ -79,7 +80,7 @@ export function SpaceSwitcherList({ currentId, onChoose, noPins = false, allSpac
       ? (found.length ? group('Spaces', found) : <p className="px-3 py-2 text-small text-text-muted">No space matches.</p>)
       : <>
           {group('Pinned', pinned, pinsRead.failedWithoutData ? <div className="px-3 py-1.5">{pinsRead.nudge}</div> : undefined)}
-          {group('Recent', recent)}
+          {group('Recent', recent, opened.line ? <div className="px-3 py-1.5">{opened.line}</div> : undefined)}
           {group('Your spaces', yours)}
         </>
 

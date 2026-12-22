@@ -9,10 +9,10 @@ import { answer, BAKERY, byDate, card, listed, section, VANS } from '../../__tes
 vi.mock('../../../../../../ui/node_modules/lucide-react/dist/esm/lucide-react.mjs', async () => await import('lucide-react'))
 vi.mock('../../../../../../ui/node_modules/lucide-react/dist/cjs/lucide-react.js', async () => await import('lucide-react'))
 
-const ops = vi.hoisted(() => ({ data: {} as Record<string, unknown>, asked: [] as [string, unknown][] }))
+const ops = vi.hoisted(() => ({ data: {} as Record<string, unknown>, errors: {} as Record<string, unknown>, asked: [] as [string, unknown][] }))
 vi.mock('wasp/client/operations', () => ({
   useAction: (a: unknown) => a,
-  useQuery: (q: string, args?: unknown) => { ops.asked.push([q, args]); return { data: ops.data[q], error: null, dataUpdatedAt: Date.now(), refetch: vi.fn() } },
+  useQuery: (q: string, args?: unknown) => { ops.asked.push([q, args]); return { data: ops.data[q], error: ops.errors[q] ?? null, dataUpdatedAt: Date.now(), refetch: vi.fn() } },
   getRoadmap: 'getRoadmap', getProjectSpaces: 'getProjectSpaces', getPins: 'getPins', getPanelList: 'getPanelList', getProjects: 'getProjects', getReleasedMilestones: 'getReleasedMilestones', getMilestoneOutOfSight: 'getMilestoneOutOfSight', getSubtasksOutOfSight: 'getSubtasksOutOfSight',
   updateTaskPlan: vi.fn(), createMilestone: vi.fn(), takeOffMilestone: vi.fn(), takeOffSubtask: vi.fn(), createTask: vi.fn(), getTaskTypes: 'getTaskTypes', getMilestoneChoices: 'getMilestoneChoices', setTaskSchedule: vi.fn(), addTasksToSprint: vi.fn(), setTaskFieldValue: vi.fn(),
 }))
@@ -45,6 +45,7 @@ const options = { statuses: [{ id: 'TODO:To do', name: 'To do', state: 'TODO' as
 
 beforeEach(() => {
   ops.asked = []
+  ops.errors = {}
   ops.data = {
     getRoadmap: answer(byDate([section(1, { cards: [card(4)] })]), { options }), getPins: [], getPanelList: { pinned: [], recent: [{ id: 'p2' }], nextCursor: null },
     getProjectSpaces: [{ id: 's1', key: 'shops', name: 'Shops', kind: 'TEAM', projectIds: ['p1', 'p2'] }],
@@ -231,6 +232,18 @@ describe('what is chosen @SC-2479 @SC-2471', () => {
     expect(where()).toBe('?from=space:shops')
     fireEvent.click(inPanel().getByRole('checkbox', { name: 'Tasks with no milestone' }))
     expect(lastAsked()).toMatchObject({ from: ['space:shops'], noMilestone: false })
+  })
+  it('says under the list that Recent could not be read, with Try again, while nothing is typed @SC-1929', () => {
+    delete ops.data.getPanelList
+    ops.errors.getPanelList = new TypeError('Failed to fetch')
+    show()
+    fireEvent.click(view())
+    const box = inPanel().getByRole('searchbox', { name: 'Find a project or space' })
+    fireEvent.click(box)
+    expect(inPanel().getByText(/Recent could not be read/).textContent).toContain('Try again')
+    expect(ticks().map(t => t[0])).toContain('Shops, 2 projects')
+    fireEvent.change(box, { target: { value: 'bak' } })
+    expect(inPanel().queryByText(/Recent could not be read/)).toBeNull()
   })
   it('a press on another filter opens it: the list above it closes once the press is over, and not under it', () => {
     show()

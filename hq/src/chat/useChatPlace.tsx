@@ -10,10 +10,18 @@ import { useProjectPlace } from '../projects/place/useProjectPlace'
  * person and their space are known.
  */
 export function useChatPlace(): Place | undefined {
+  return useChatPlaceRead().place
+}
+
+/** The same, and, when a read it needs failed with nothing held, why, with its Try again: never Loading… for ever. */
+export function useChatPlaceRead(): { place: Place | undefined; failed: { error: unknown; retry: () => void } | null } {
   const { data: user } = useAuth()
-  const { data: personal } = useQuery(getMyPersonalProject)
-  const key = (personal as { key: string } | undefined)?.key
-  const { project, place } = useProjectPlace(key)
-  if (!user || !project?.personalSpace) return undefined
-  return place
+  const personal = useQuery(getMyPersonalProject)
+  const key = (personal.data as { key: string } | undefined)?.key
+  const { project, place, read } = useProjectPlace(key)
+  const failing = [personal, read].find((q) => !!q.error && q.data === undefined)
+  return {
+    place: user && project?.personalSpace ? place : undefined,
+    failed: failing ? { error: failing.error, retry: () => { void failing.refetch() } } : null,
+  }
 }

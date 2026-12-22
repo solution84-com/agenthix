@@ -22,7 +22,7 @@ export function FromPicker({ world, from, onTick, open, onOpen }: {
 }) {
   const [text, setText] = useState('')
   const { data: pins } = useQuery(getPins)
-  const recentIds = useSwitcherRecent('PROJECT')
+  const opened = useSwitcherRecent('PROJECT')
   const box = useRef<HTMLDivElement>(null), tabbing = useRef(false)
   // Once a press elsewhere is over: closed as it begins, what is under the pointer would move away from it.
   const close = useRef(() => {})
@@ -65,7 +65,8 @@ export function FromPicker({ world, from, onTick, open, onOpen }: {
         <SearchField label={FIND} value={text} onChange={type} inputProps={{ onClick: () => onOpen(true) }} />
         {open && (
           <div onMouseDown={e => e.preventDefault()}>
-            <TickList label="Projects and spaces" groups={offeredFrom(world, text, (pins ?? []) as PinRef[], recentIds)} chosen={from} onTick={onTick} nothing="No project or space matches." />
+            <TickList label="Projects and spaces" groups={offeredFrom(world, text, (pins ?? []) as PinRef[], opened.ids)} chosen={from} onTick={onTick} nothing="No project or space matches." />
+            {opened.line && !world.only && !text.trim() && <div className="px-2 py-1.5">{opened.line}</div>}
           </div>
         )}
       </div>
