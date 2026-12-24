@@ -40,6 +40,8 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
   reporter: 'list',
+  // How long a check waits for the page: the default five seconds is too short on a machine with other work.
+  expect: { timeout: 10_000 },
   // A failing test of an in-development feature's own group is recorded and reported, not failed (adr-0236).
   globalSetup: './e2e/fixtures/developmentFailures.global.ts',
   use: {

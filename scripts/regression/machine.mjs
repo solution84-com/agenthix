@@ -5,8 +5,8 @@ import { mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 
-// The machine's one heavy lock, shared by every repository and worktree on it (the maintainers' heavy.sh takes the same
-// one, with the same files): HEAVY_LOCK moves it. A run started under a holder that exported HEAVY_LOCK_HELD with this
+// The machine's one heavy lock, shared by every repository and worktree on it (any other tool may take
+// the same one, with the same files): HEAVY_LOCK moves it. A run started under a holder that exported HEAVY_LOCK_HELD with this
 // path is inside that holder's claim, and takes nothing.
 export const HEAVY_LOCK = process.env.HEAVY_LOCK || '/tmp/machine-heavy.lock'
 export const heldByParent = (path = HEAVY_LOCK, env = process.env) => env.HEAVY_LOCK_HELD === path
@@ -43,9 +43,8 @@ const localTime = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.ge
 
 /**
  * Takes the lock: a folder made atomically, holding `pid`, `repo`, `what` and `since`. Waits while a live process holds
- * it, saying who once a minute; clears one whose holder died. `whole` (a run that plans its own parallelism, as
- * `heavy --whole` is) also writes the empty file `whole`, which lets light commands (`heavy --light`) run beside it in
- * its shared slots, `light/<n>/pid`.
+ * it, saying who once a minute; clears one whose holder died. `whole` (a run that plans its own parallelism) also
+ * writes the empty file `whole`, which lets light commands run beside it in its shared slots, `light/<n>/pid`.
  */
 export async function takeLock(path = HEAVY_LOCK, pid = process.pid, waitMs = 3000, { what = '', repo = basename(process.cwd()), say = () => {}, whole = false } = {}) {
   let polls = 0
@@ -94,7 +93,7 @@ export function lightSlotsInUse(path = HEAVY_LOCK) {
 
 /**
  * Publishes how many light commands may run beside the holder: `light-allowed` in the lock folder, a bare number,
- * written whole (a temporary file renamed over it) so heavy.sh never reads half of it.
+ * written whole (a temporary file renamed over it) so that nobody reads half of it.
  */
 export function writeLightAllowed(path, allowed) {
   const tmp = join(path, `.light-allowed.${process.pid}`)

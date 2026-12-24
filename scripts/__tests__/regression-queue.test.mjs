@@ -59,9 +59,11 @@ test('a queue is used only when one is set, once, and not to print something', (
 })
 
 test('the runner asks the queue for its turn with its own options, and ends as the queue says', () => inFolder(async (dir) => {
-  const { code } = await runner(['--full', '--mode', 'shared'], { REGRESSION_QUEUE: standIn(dir, 7) })
+  writeFileSync(join(dir, 'summary.json'), '{"ok":true}') // an earlier run's record must not stand for one that never ran
+  const { code } = await runner(['--full', '--mode', 'shared', '--logs', dir], { REGRESSION_QUEUE: standIn(dir, 7) })
   assert.equal(code, 7)
-  assert.deepEqual(asked(dir), [{ args: ['run', '--', 'env', 'REGRESSION_QUEUED=1', process.execPath, RUNNER, '--full', '--mode', 'shared'] }])
+  assert.equal(existsSync(join(dir, 'summary.json')), false)
+  assert.deepEqual(asked(dir), [{ args: ['run', '--', 'env', 'REGRESSION_QUEUED=1', process.execPath, RUNNER, '--full', '--mode', 'shared', '--logs', dir] }])
 }))
 
 test('a queue that starts its jobs in an environment of its own still starts the run once', () => inFolder(async (dir) => {
@@ -84,6 +86,16 @@ test('a wrong option is said at once, and the queue is not asked', () => inFolde
   assert.equal(code, 1)
   assert.match(out, /unknown option --fulll/)
   assert.deepEqual(asked(dir), [])
+}))
+
+test('too few slots are said at once, and the queue is not asked', () => inFolder(async (dir) => {
+  mkdirSync(join(dir, 'logs'))
+  writeFileSync(join(dir, 'logs/summary.json'), '{"ok":true}') // an earlier run's record
+  const { code, out } = await runner(['--full', '--affected', 'HEAD', '--slots', '1', '--logs', join(dir, 'logs')], { REGRESSION_QUEUE: standIn(dir) })
+  assert.equal(code, 1)
+  assert.match(out, /1 slot\(s\) are too few for .*images \(\d+\).*Nothing was started/)
+  assert.deepEqual(asked(dir), [])
+  assert.equal(existsSync(join(dir, 'logs/summary.json')), false)
 }))
 
 test("a queue's command that is not there is said, with nothing run", async () => {

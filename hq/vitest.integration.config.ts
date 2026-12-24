@@ -22,6 +22,8 @@ export default defineConfig({
     fileParallelism: workers > 1,
     // Every test empties its database first; on a busy CI runner that hook alone can pass the default ten seconds.
     hookTimeout: 60_000,
+    // A test that passes alone in under a second has passed the default five with every processor busy.
+    testTimeout: 20_000,
     sequence: { concurrent: false },
   },
   resolve: {

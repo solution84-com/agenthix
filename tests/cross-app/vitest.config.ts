@@ -23,6 +23,9 @@ class FilenameSequencer extends BaseSequencer {
   }
 }
 
+// One file at a time, always: Vitest lets VITEST_MAX_WORKERS override the setting below.
+delete process.env.VITEST_MAX_WORKERS
+
 export default defineConfig({
   test: {
     include: ['**/*.test.ts'],

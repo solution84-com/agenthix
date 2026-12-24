@@ -1,5 +1,8 @@
 import { defineConfig } from 'vitest/config'
 
+// One file at a time, always: Vitest lets VITEST_MAX_WORKERS override the setting below.
+delete process.env.VITEST_MAX_WORKERS
+
 // Needs Docker. The images are HOST_IMAGE and CONSOLE_IMAGE, else this checkout's own from the working tree, built first
 // when missing or stale (src/__tests__/containerImageSetup.global.ts).
 // Each file runs under a namespace of its own for the run and drives Docker only through the guard

@@ -19,7 +19,7 @@ import { PARTS_FILE, parsePartsFile } from './parts.mjs'
 const git = (cwd, args, env) => execFileSync('git', args, { cwd, encoding: 'utf8', env: { ...process.env, ...env }, maxBuffer: 1 << 26 }).trim()
 
 /** A tree object for the working tree, made in a throwaway index so the real one is not touched. */
-function worktreeTree(cwd) {
+export function worktreeTree(cwd) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'keys-index-'))
   try {
     const env = { GIT_INDEX_FILE: path.join(dir, 'index') }

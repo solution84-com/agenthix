@@ -170,3 +170,70 @@ test("the repository's reminders are the first lines of the run's output", async
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('shared mode in a queue runs its steps in turn with the workers asked for, however busy the processors', async () => {
+  const dir = folder()
+  try {
+    const seen = (id) => join(dir, id)
+    const env = (id) => `require('fs').writeFileSync(${JSON.stringify(seen(id))}, [process.env.VITEST_MAX_WORKERS, process.env.E2E_WORKERS, process.env.TEST_DB_WORKERS].join(' '))`
+    const ok = await main(['--mode', 'shared', '--workers', '2', '--logs', join(dir, 'logs')], {
+      ...quiet, queued: true, lockPath: join(dir, 'heavy.lock'), durationsPath: join(dir, 'd.json'), read: () => 80, load: () => 99, tree: () => 't1',
+      steps: [step('one', env('one')), { ...step('two', env('two')), dbWorkers: true, workers: [2, 8] }],
+    })
+    assert.equal(ok, true)
+    assert.equal(readFileSync(seen('one'), 'utf8'), '2 2 ')
+    assert.equal(readFileSync(seen('two'), 'utf8'), '2 2 2')
+    assert.equal(JSON.parse(readFileSync(join(dir, 'logs', 'summary.json'), 'utf8')).tree, 't1')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('--workers is refused in close-out mode, which sizes each step itself', async () => {
+  await assert.rejects(main(['--workers', '2'], quiet), /--workers is for --mode shared/)
+})
+
+test("a run clears the folder's earlier record before its steps, and says when files changed while it ran", async () => {
+  const dir = folder()
+  try {
+    const logs = join(dir, 'logs')
+    const record = join(logs, 'summary.json')
+    mkdirSync(logs, { recursive: true })
+    writeFileSync(record, '{"ok":true}')
+    const trees = ['t1', 't2']
+    await main(['--mode', 'shared', '--logs', logs], {
+      ...quiet, queued: true, lockPath: join(dir, 'heavy.lock'), durationsPath: join(dir, 'd.json'), read: () => 80, load: () => 0, tree: () => trees.shift(),
+      steps: [step('one', `process.exit(require('fs').existsSync(${JSON.stringify(record)}) ? 1 : 0)`)],
+    })
+    const summary = JSON.parse(readFileSync(record, 'utf8'))
+    assert.equal(summary.steps[0].ok, true)
+    assert.deepEqual([summary.tree, summary.filesChanged], ['t1', true])
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('a run whose slots a step can never fit in says so and starts nothing; shared mode needs none', async () => {
+  const dir = folder()
+  const said = []
+  const log = console.log
+  console.log = (line) => said.push(line)
+  try {
+    const marker = join(dir, 'ran')
+    const deps = { ...quiet, lockPath: join(dir, 'heavy.lock'), durationsPath: join(dir, 'd.json'), read: () => 80, weight: new Map([['wide', 1.5]]),
+      steps: [{ ...step('wide', writes(marker)), slots: 2 }, step('one', writes(marker))] }
+    mkdirSync(join(dir, 'logs'))
+    writeFileSync(join(dir, 'logs/summary.json'), '{"ok":true}') // an earlier run's record must not stand for this one
+    assert.equal(await main(['--logs', join(dir, 'logs'), '--slots', '2'], deps), false)
+    assert.equal(existsSync(join(dir, 'logs/summary.json')), false)
+    assert.equal(existsSync(marker), false)
+    assert.equal(existsSync(join(dir, 'heavy.lock')), false)
+    assert.match(said.at(-1), /2 slot\(s\) are too few for wide \(3\)\. Nothing was started\. Give --slots 3 or more/)
+    assert.equal(await main(['--logs', join(dir, 'logs'), '--slots', '3'], deps), true)
+    assert.equal(await main(['--logs', join(dir, 'logs'), '--mode', 'shared'], { ...deps, cores: 1 }), true)
+    for (const wrong of ['0', 'many', '1.5']) await assert.rejects(main(['--slots', wrong], deps), /--slots is a whole number/)
+  } finally {
+    console.log = log
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

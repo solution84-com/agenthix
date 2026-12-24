@@ -7,6 +7,9 @@ import { defineConfig } from 'vitest/config'
 const image = (part: string) =>
   execFileSync('node', [path.join(import.meta.dirname, '../scripts/images/tag.mjs'), part], { encoding: 'utf8' }).trim()
 
+// One file at a time, always: Vitest lets VITEST_MAX_WORKERS override the setting below.
+delete process.env.VITEST_MAX_WORKERS
+
 // Checks that run against a real agent container (`*.container.test.ts`):
 // they need docker and the agent image, start one capped container at a time,
 // and call no model — the model and the platform's tools are local stand-ins.
