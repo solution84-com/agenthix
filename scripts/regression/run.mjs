@@ -72,6 +72,7 @@ import { startTestDatabase } from './testdb.mjs'
 import { ROOT } from './stack.mjs'
 import { readChanges } from './changes.mjs'
 import { reminderLines } from './reminders.mjs'
+import { testImage } from '../images/tag.mjs'
 import { dockerConfigWithoutHelper } from '../dev/docker-config.mjs'
 
 const MAX_RERUNS = 25
@@ -112,12 +113,12 @@ function parseArgs(argv) {
   return o
 }
 
-/** The image parts whose kept image (imgtest/<part>:dev) is missing or was built from other content. */
+/** The image parts whose kept image (scripts/images/tag.mjs) is missing or was built from other content. */
 function staleImageParts() {
   const keys = JSON.parse(execFileSync('node', ['scripts/images/keys.mjs', '--worktree', '--json'], { cwd: ROOT, encoding: 'utf8' }))
   const label = (part) => {
     try {
-      return execFileSync('docker', ['image', 'inspect', '-f', '{{index .Config.Labels "content-key"}}', `imgtest/${part}:dev`],
+      return execFileSync('docker', ['image', 'inspect', '-f', '{{index .Config.Labels "content-key"}}', testImage(part)],
         { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()
     } catch {
       return ''

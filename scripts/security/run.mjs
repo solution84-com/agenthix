@@ -9,7 +9,7 @@
 // not run.
 //
 // The integration suites need the test databases, the container suites Docker with the executor and agent images
-// (EXECUTOR_TEST_IMAGE, AGENT_TEST_IMAGE; `imgtest/executor:dev` and `imgtest/agent:dev` by default), and the
+// (EXECUTOR_TEST_IMAGE, AGENT_TEST_IMAGE; this checkout's own by default), and the
 // cross-app suite both test databases and its own packages (`npm ci` in tests/cross-app, as `npm run test:cross-app`
 // does). The knowledge rows need ripgrep (`rg`) on PATH.
 import { spawnSync } from 'node:child_process'
@@ -17,10 +17,11 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { testImage } from '../images/tag.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
-const EXECUTOR_IMAGE = process.env.EXECUTOR_TEST_IMAGE ?? 'imgtest/executor:dev'
-const AGENT_IMAGE = process.env.AGENT_TEST_IMAGE ?? 'imgtest/agent:dev'
+const EXECUTOR_IMAGE = process.env.EXECUTOR_TEST_IMAGE ?? testImage('executor')
+const AGENT_IMAGE = process.env.AGENT_TEST_IMAGE ?? testImage('agent')
 
 // Each suite: where it runs, how, and whether a flag leaves it out.
 const SUITES = {

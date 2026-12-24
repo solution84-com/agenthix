@@ -20,7 +20,7 @@
 #   UPGRADE_TEST_FROM_TAG      instead: the images here as <image name>:<tag> (agenthix-hq-server:<tag> …)
 #   UPGRADE_TEST_FROM_REFS     instead: a file of `<part> <image>` lines, such as images by digest
 #   UPGRADE_TEST_TO_TAG        the candidate: the images here as <image name>:<tag>. Unset, the images built from the
-#                              working tree (imgtest/<part>:dev, built when missing by scripts/images/start-test-all.sh)
+#                              working tree (imgtest/<part>:<this checkout's tag>, built when missing by scripts/images/start-test-all.sh)
 #   UPGRADE_TEST_HOST_IMAGE    the host service's image, a development build (the candidate's host image unless set)
 #   UPGRADE_TEST_REGISTRY      where a version is pulled from (ghcr.io/solution84-com unless set)
 #   UPGRADE_TEST_NO_BUILD=1    build nothing: a missing image is an error
@@ -136,7 +136,8 @@ from_ref() { # <part>: the image installed first
     echo "${UPGRADE_TEST_REGISTRY:-ghcr.io/solution84-com}/$PREFIX-$1:$FROM_VERSION"
   fi
 }
-to_ref() { if [ -n "${UPGRADE_TEST_TO_TAG:-}" ]; then echo "$(image "$1"):$UPGRADE_TEST_TO_TAG"; else echo "imgtest/$1:dev"; fi; }
+TAG="$(node "$ROOT/scripts/images/tag.mjs")"
+to_ref() { if [ -n "${UPGRADE_TEST_TO_TAG:-}" ]; then echo "$(image "$1"):$UPGRADE_TEST_TO_TAG"; else echo "imgtest/$1:$TAG"; fi; }
 
 say 'Finding the images'
 if [ -z "${UPGRADE_TEST_TO_TAG:-}" ] && [ "${UPGRADE_TEST_NO_BUILD:-0}" != 1 ]; then
@@ -153,7 +154,7 @@ for part in $PARTS; do
   fi
   docker image inspect "$(to_ref "$part")" >/dev/null 2>&1 || fail "the candidate's image $(to_ref "$part") is not here."
 done
-HOST_IMAGE="${UPGRADE_TEST_HOST_IMAGE:-$( [ -n "${UPGRADE_TEST_TO_TAG:-}" ] && echo "$(image host):$UPGRADE_TEST_TO_TAG" || echo imgtest/host:dev)}"
+HOST_IMAGE="${UPGRADE_TEST_HOST_IMAGE:-$( [ -n "${UPGRADE_TEST_TO_TAG:-}" ] && echo "$(image host):$UPGRADE_TEST_TO_TAG" || echo "imgtest/host:$TAG")}"
 docker image inspect "$HOST_IMAGE" >/dev/null 2>&1 || fail "the host service's image $HOST_IMAGE is not here."
 case "$HOST_IMAGE" in */"$PREFIX"-host:*) fail "$HOST_IMAGE is a published host service's name, which would run as that version: the test needs a development build, named locally." ;; esac
 

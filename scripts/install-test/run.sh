@@ -48,7 +48,6 @@ fi
 core() { node --input-type=module -e "const m = await import('$ROOT/core/dist/index.js'); console.log($1)"; }
 CLI="$(core 'm.BRANDING.cliCommand')"
 image() { core "m.imageName('$1')"; }
-HOST_IMAGE="$(image host)"
 
 # Free ports it chooses from the range a person may choose from, unless told which to use; each is checked before
 # anything is touched.
@@ -83,29 +82,32 @@ echo "Namespace $NS; HQ at $ADDRESS; the Fleet Console on 127.0.0.1:$CONSOLE_POR
 
 # --- Every image, the ones the image start test built ----------------------------------------------------------------
 # The parts are listed in scripts/images/parts.json. The test installs the images the start test keeps
-# (imgtest/<part>:dev) and builds none of its own: a part whose image is missing is built, and started, by
-# scripts/images/start-test-all.sh. Each is tagged with the name the host service runs for a development build.
+# (imgtest/<part>:<this checkout's tag>, scripts/images/tag.mjs) and builds none of its own: a part whose image is missing is built, and started, by
+# scripts/images/start-test-all.sh. The installation finds them by a tag that carries the test's namespace
+# (install --image-tag), never by their bare names, which every checkout on the machine shares.
+TAG="$(node "$ROOT/scripts/images/tag.mjs")"
 PARTS="$(node "$ROOT/scripts/images/parts.mjs" | cut -d ' ' -f 1)"
 for part in $PARTS; do
-  if ! docker image inspect "imgtest/$part:dev" >/dev/null 2>&1; then
-    [ "${INSTALL_TEST_NO_BUILD:-0}" != 1 ] || fail "the image imgtest/$part:dev is missing, and INSTALL_TEST_NO_BUILD=1 builds none. Nothing was touched."
+  if ! docker image inspect "imgtest/$part:$TAG" >/dev/null 2>&1; then
+    [ "${INSTALL_TEST_NO_BUILD:-0}" != 1 ] || fail "the image imgtest/$part:$TAG is missing, and INSTALL_TEST_NO_BUILD=1 builds none. Nothing was touched."
     node "$ROOT/scripts/images/free-disk.mjs" || fail 'there is not enough free disk to build the images.'
-    say "Building imgtest/$part:dev (scripts/images/start-test-all.sh)"
+    say "Building imgtest/$part:$TAG (scripts/images/start-test-all.sh)"
     "$ROOT/scripts/images/start-test-all.sh" "$part" >"$LOGS/build-$part.log" 2>&1 \
-      || { tail -40 "$LOGS/build-$part.log" >&2; fail "the image imgtest/$part:dev did not build and start."; }
+      || { tail -40 "$LOGS/build-$part.log" >&2; fail "the image imgtest/$part:$TAG did not build and start."; }
   fi
-  docker tag "imgtest/$part:dev" "$(image "$part")"
 done
+HOST_IMAGE="imgtest/host:$TAG"
 
 # --- Tear down only what it made --------------------------------------------------------------------------------
 STATE="$(mktemp -d "${TMPDIR:-/tmp}/install-test-state.XXXXXX")"
 MODEL_PID=''
-ours() { # <containers|volumes|networks>: the names that carry the namespace
+ours() { # <containers|volumes|networks|tags>: the names that carry the namespace
   case "$1" in
-    containers) docker ps --all --format '{{.Names}}' ;;
-    volumes) docker volume ls --format '{{.Name}}' ;;
-    networks) docker network ls --format '{{.Name}}' ;;
-  esac | grep -E "^$NS-" || true
+    containers) docker ps --all --format '{{.Names}}' | grep -E "^$NS-" ;;
+    volumes) docker volume ls --format '{{.Name}}' | grep -E "^$NS-" ;;
+    networks) docker network ls --format '{{.Name}}' | grep -E "^$NS-" ;;
+    tags) docker image ls --format '{{.Repository}}:{{.Tag}}' | grep -E ":$NS-test$" ;;
+  esac || true
 }
 teardown() {
   local status=$?
@@ -114,7 +116,7 @@ teardown() {
   [ -n "$MODEL_PID" ] && kill "$MODEL_PID" 2>/dev/null || true
   for c in $(ours containers); do docker logs "$c" >"$LOGS/container-$c.log" 2>&1 || true; done
   if [ "${INSTALL_TEST_KEEP:-0}" = 1 ]; then
-    echo "Kept. To remove it: the containers, volumes and networks whose names start with $NS-, the firewall table" \
+    echo "Kept. To remove it: the containers, volumes and networks whose names start with $NS-, the image tags :$NS-test, the firewall table" \
       "${NS}_agents, and $STATE."
     exit "$status"
   fi
@@ -126,12 +128,14 @@ teardown() {
   docker run --rm --network host --cap-add NET_ADMIN --entrypoint nft "$HOST_IMAGE" delete table inet "${NS}_agents" >/dev/null 2>&1 || true
   docker run --rm -v "$STATE:/state" --entrypoint sh "$HOST_IMAGE" -c 'rm -rf /state/* /state/.[!.]*' >/dev/null 2>&1 || true
   rm -rf "$STATE"
-  left="$(ours containers; ours volumes; ours networks)"
+  for t in $(ours tags); do docker image rm "$t" >/dev/null 2>&1 || true; done
+  left="$(ours containers; ours volumes; ours networks; ours tags)"
   [ -z "$left" ] || echo "Not removed, remove by hand: $left" >&2
   echo "Logs: $LOGS"
   exit "$status"
 }
 trap teardown EXIT
+for part in $PARTS; do [ "$part" = host ] || docker tag "imgtest/$part:$TAG" "$(image "$part"):$NS-test"; done
 
 # --- The host service, under the test's namespace ---------------------------------------------------------------
 say 'Starting the host service'
@@ -151,7 +155,7 @@ node "$ROOT/scripts/install-test/stand-in-model.mjs" "$MODEL_PORT" "$LOGS/model.
 MODEL_PID=$!
 
 say "Installing at $ADDRESS"
-docker exec "$NS-host" "$CLI" install --address "$ADDRESS" --hq-port "$HQ_PORT" --console-port "$CONSOLE_PORT" --yes 2>&1 | tee "$LOGS/install.txt"
+docker exec "$NS-host" "$CLI" install --address "$ADDRESS" --hq-port "$HQ_PORT" --console-port "$CONSOLE_PORT" --image-tag "$NS-test" --yes 2>&1 | tee "$LOGS/install.txt"
 # The install wraps its words at the terminal's width, so the lines are joined before looking.
 tr -s ' \n' ' ' < "$LOGS/install.txt" | grep -q 'Voice and dictation do not work at this address' \
   || fail 'the install did not say that voice and dictation need https or localhost at this address.'

@@ -209,9 +209,10 @@ plugin, `@agenthix/core`, and `@aws-sdk/client-s3` for a backup location Cloud s
 ## Testing
 
 `npm test` runs the unit tests with Docker stood in by a fake (`src/__tests__/fakeMachine.ts`). Tests that need a
-real Docker and the built image are `*.container.test.ts`, run with `npm run test:container`. They test the image
-`HOST_IMAGE` names, else `imgtest/host:dev`, which the suite first builds from the working tree when it is missing or
-stale (`scripts/images/start-test-all.sh host`), and it says which image it tests before it starts.
+real Docker and the built image are `*.container.test.ts`, run with `npm run test:container`. They test the images
+`HOST_IMAGE` and `CONSOLE_IMAGE` name, else this checkout's own (`scripts/images/tag.mjs`), which the suite first builds
+from the working tree when missing or stale (`scripts/images/start-test-all.sh host console`), and it says which images it
+tests before it starts.
 
 Each container test runs under a namespace of its own (`hte<tag><pid>`, `testNamespace`), recorded in the state folder
 of any host service it starts, and every Docker command it runs goes through a guard
