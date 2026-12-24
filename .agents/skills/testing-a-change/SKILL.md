@@ -161,6 +161,10 @@ node scripts/regression/run.mjs --full             # the full regression
   its flag setting. So the runs overlap, never touch the development servers or databases, and the Preview pass leaves
   nothing switched on. hq runs from one build (`scripts/regression/hq-built.mjs --build`, made once before the
   groups start), since two `wasp start` in one checkout restart each other.
+- **A stopped run leaves no container behind**: host's and the site's container suites and the cross-app suite each run
+  beside a small process of their own (`scripts/test-containers/`), which removes the containers and networks that run
+  made, and only those, however it ended, killed outright included. Volumes and images stay. A test that starts a
+  container calls `docker` through `PATH`, or takes its name from `testNamespace` (host), so that the process knows it.
 - **It starts with the repository's reminders**: a line when the monthly dependency updates or a security alert are
   due (`scripts/deps/due.mjs` and `security.mjs`, `--line`); a reminder never fails or holds up the run. Then it says
   whether the upgrade test runs, and why.

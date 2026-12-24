@@ -20,6 +20,7 @@ export default defineConfig({
     globals: true,
     include: ['src/**/*.container.test.ts', 'opencode-plugin/**/*.container.test.ts'],
     exclude: ['**/node_modules/**', 'dist/**', '.wasp/**'],
+    globalSetup: ['../scripts/test-containers/setup.mjs'],
     maxWorkers: 1,
     fileParallelism: false,
     testTimeout: 180_000,

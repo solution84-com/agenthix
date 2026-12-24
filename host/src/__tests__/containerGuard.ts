@@ -25,6 +25,9 @@ export function testNamespace(tag: string): string {
   if (!/^[a-z]+$/.test(tag)) throw new Error(`"${tag}" must be lowercase letters.`)
   const ns = `hte${tag}${process.pid}`
   if (!VALID.test(ns) || ns.startsWith(DEFAULT_INSTALL_NAMESPACE)) throw new Error(`"${ns}" cannot be a test's namespace.`)
+  // Containers a host service under test makes carry this name and no label: a stopped run is cleaned up by it.
+  const record = process.env.TEST_CONTAINERS_PREFIXES
+  if (record) fs.appendFileSync(record, `${ns}-\n`)
   return ns
 }
 

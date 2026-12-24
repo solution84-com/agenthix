@@ -13,7 +13,7 @@ export default defineConfig({
   test: {
     environment: 'node',
     fileParallelism: false,
-    globalSetup: ['./src/__tests__/containerImageSetup.global.ts'],
+    globalSetup: ['../scripts/test-containers/setup.mjs', './src/__tests__/containerImageSetup.global.ts'],
     include: ['**/*.container.test.ts'],
     exclude: ['**/node_modules/**', 'dist/**'],
     testTimeout: 120_000,
