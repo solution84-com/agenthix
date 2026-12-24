@@ -19,7 +19,7 @@ work running beside it, and CI's machines run the long suites side by side.
 
 | When | Where | Runs |
 |---|---|---|
-| **While working, and before each push** | The dev machine | The tests of the files you touched, the typecheck of each module you touched, and the e2e specs of a screen you changed. Heavy commands go through `heavy --light`. Nothing else |
+| **While working, and before each push** | The dev machine | The tests of the files you touched, the typecheck of each module you touched, and the e2e specs of a screen you changed. On a machine that other work shares, they take turns (*Sharing the machine*, below). Nothing else |
 | **Each pull request** | CI (*Checks*) | Everything the change reaches (below), the browser and cross-app suites included, split over machines, with the flags as shipped, and run again as the Preview pass (every flag at preview switched on) while some flag is at preview; the images with their start, install and upgrade tests when how an image is built changes. *All checks passed* is the merge gate |
 | **Each merge to `main`** | CI | Nothing again when the pull request proved the same tree, except the images rebuilt to save their cache when the merge reached them. A push whose tree no pull request proved runs what it reaches |
 | **A release** | CI and the `releasing` skill | `main` passing, the QA audit, the upgrade test and the model checks; the *Release* workflow also captures the guide's screenshots and runs host's and the site's container suites |
@@ -55,8 +55,8 @@ dependents too; any path it has not seen selects everything. *Checks* runs from 
 Both upgrade-proving checks start from the newest release tag (`git describe --tags --match 'v*' --abbrev=0`) unless
 `MIGRATION_CHECK_FROM` or `UPGRADE_TEST_FROM` says otherwise.
 
-**A new worktree has no installs**: `heavy scripts/dev/worktree-setup.sh` installs core, ui, hq, the site and the relay
-as CI does, and builds hq's server for the browser tests' stacks (name modules to install only those). hq's typecheck and build raise the lock's 3 GB heap cap to the 6 GB they need (`scripts/dev/heap.mjs`). **A changed screen's specs** run on a stack of their own, beside the
+**A new worktree has no installs**: `scripts/dev/worktree-setup.sh` installs core, ui, hq, the site and the relay
+as CI does, and builds hq's server for the browser tests' stacks (name modules to install only those). hq's typecheck and build raise Node's heap cap to the 6 GB they need when it is lower (`scripts/dev/heap.mjs`). **A changed screen's specs** run on a stack of their own, beside the
 development servers: `node scripts/regression/e2e-stack.mjs --flags shipped --out <folder> --spec <file>[:line]`
 (repeatable). Its test databases go on the development database servers (`docker compose up -d hq-db site-db`) unless
 `TEST_DB_SERVER_URL` names another. **A CI failure is reproduced** the same way, or with the committed runner below, `--only` the failing step;
@@ -71,6 +71,28 @@ everything above: every build, the dependency rules, the workflows' lint, the gu
 check always; the upgrade test still only when what it proves changed. With these it proves every check CI makes that
 a dev machine can make; what only GitHub can do (signing, publishing, the contributor agreement) has its scripts' tests
 run instead.
+
+## Sharing the machine
+
+Where other work runs on the same machine, give each command its turn through whatever queue or lock the machine has,
+and say how big it is:
+
+| Size | Commands | Beside it |
+|---|---|---|
+| **Small** | A few files' unit tests, one module's typecheck or build (not hq's), the relay's and the command-line client's suites | Anything |
+| **Medium** | hq's typecheck, a Wasp compile or an hq build, a whole unit suite, hq's integration suite (below), a screen's specs on a stack of their own, the cross-app suite, the migration check | Small and medium ones; two workers each (`VITEST_MAX_WORKERS=2`, `E2E_WORKERS=2`) |
+| **Large** | The site's integration suite, image builds, the install, upgrade and container tests, a regression run as one job, anything that measures speed | Small ones only |
+
+hq's integration suite shares the machine with a database of its own and two workers, since its script asks for four:
+`TEST_DB_NAME=<your work>_test TEST_DB_WORKERS=2 npm run test:integration`.
+
+A large job never contains a build or a download that could take its turn before it as a small or medium one: install
+packages, pull images and compile first. Large steps share a job only when they share a slow setup; the others
+are jobs of their own, each asked for once the one before has ended, so that others get a turn in between. So a full
+regression is several jobs, each with a `REGRESSION_QUEUE` for its own size: `--only prepare` for the builds the other
+groups run from, then `--no-prepare` with `--only units`, `integration`, `docker` and `stacks` in turn. The `docker`
+group stays whole, because its tests share the image builds: an image is built and tested in one turn. Never compile or
+build in a worktree while its tests run.
 
 ## Running a regression: `scripts/regression/run.mjs`
 
@@ -101,13 +123,17 @@ node scripts/regression/run.mjs --full             # the full regression
   growing, and its slots fit in the budget (the processor count, `--slots`). A step's slots are weighed by the
   processors it was measured using in the last run (kept in `node_modules/.cache/regression/cores.json`). A Vitest or
   Playwright step gets the free slots as workers when it starts, up to its most (hq integration 8, each with a test
-  database of its own). The Docker steps run one after another. Beside it, lanes' light commands (`heavy --light`: their files'
+  database of its own). The Docker steps run one after another. Beside it, light commands (their files'
   tests, one typecheck) may run: the run keeps one slot for them and offers more, up to `--light-max` (4), only of what
   its own ready steps cannot use, and none under 30% free memory; it publishes the number as `light-allowed` in the
   lock folder. `--dry-run` prints the order and each step's slots. Started under a holder that exported
   `HEAVY_LOCK_HELD` with the lock's path, it runs inside that claim; its own steps get `HEAVY_LOCK_HELD` in turn.
   `--mode shared` is for when lanes or other work share the machine:
   the groups one after another, each step claiming the lock in turn, one Vitest and one Playwright worker.
+- **A machine with a queue of its own** sets `REGRESSION_QUEUE` to the command that starts a large job there, such as
+  `my-queue run --` (words split at spaces, no quoting). The runner then starts itself again through it, in either mode,
+  as one job: don't wrap it yourself. Inside, it takes no lock and doesn't look for other test runs, since the queue
+  keeps those away. Stopping the runner stops the job, and it ends with the job's exit code.
 - **The machine is protected in either mode**: each step waits while free memory is under 25% (`--min-free-memory`) or
   swap grew since the last reading, and when free memory falls under 10% the run stops its own steps, says which did
   not run, and fails. Free memory is what is available, not what the machine has: an installation running beside it

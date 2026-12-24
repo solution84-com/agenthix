@@ -5,7 +5,7 @@
  * viewer says ＋ Add is picking, rebuilt from an element's or an area's fields alone, and a page reaches hq's viewer by
  * no other way. `__accepted` is what the viewer would take: from the wrapper's window, on the files origin.
  *
- * Run with the page frame's test: cd relay && heavy --light npx vitest run --config vitest.browser.config.ts
+ * Run with the page frame's test: cd relay && npx vitest run --config vitest.browser.config.ts
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { ARTEFACT_PAGE_PICK_MESSAGE, ARTEFACT_PAGE_PICKING_MESSAGE } from '@agenthix/core'

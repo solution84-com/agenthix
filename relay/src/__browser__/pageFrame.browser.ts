@@ -6,7 +6,7 @@
  * sending data out must leave it with nothing. And a page's own relative files still load.
  *
  * Self-contained: no app, no database, every port a free one. Run with
- *   cd relay && heavy --light npx vitest run --config vitest.browser.config.ts
+ *   cd relay && npx vitest run --config vitest.browser.config.ts
  * Playwright and its browsers are hq's (`hq/node_modules/playwright-core`, `npx playwright install` from `hq/`); a
  * browser that is not installed is skipped, and the test says so.
  */

@@ -166,7 +166,7 @@ export function planSteps(sel, { logs }) {
 
 /** Variables no step inherits from the caller's shell: each step that needs one is given its own. */
 export const NEVER_INHERITED = [/^SECRETS_MASTER_KEY$/, /^TEST_DB_SERVER_URL$/, /^TEST_PREVIEW_FEATURES$/, /^DEV_FEATURES$/, /^TEST_DB_NAME$/, /^TEST_DB_WORKERS$/,
-  /^VITEST_MAX_WORKERS$/, /^CROSSAPP_/, /^E2E_/, /^DEVELOPMENT_FAILURES_DIR$/, /^PLAYWRIGHT_JSON_OUTPUT_NAME$/]
+  /^VITEST_MAX_WORKERS$/, /^CROSSAPP_/, /^E2E_/, /^DEVELOPMENT_FAILURES_DIR$/, /^PLAYWRIGHT_JSON_OUTPUT_NAME$/, /^REGRESSION_QUEUED?$/]
 
 /** The caller's environment without what no step inherits, and with Wasp's telemetry off, as CI runs it. */
 export function baseEnv(env) {

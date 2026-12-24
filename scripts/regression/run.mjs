@@ -24,7 +24,7 @@
 //   --max-stacks <n>   close-out: at most this many cross-app and e2e runs at once (no ceiling unless given)
 //   --slots <n>        close-out: the budget's slots (the processor count unless given; the load must stay under the
 //                      processor count whatever this says)
-//   --light-max <n>    close-out: at most this many light commands (`heavy --light`) beside the run (4). It keeps one
+//   --light-max <n>    close-out: at most this many light commands (the lock's shared slots) beside it (4). It keeps one
 //                      slot free for them, and gives them more only of what its own steps cannot use; 0 keeps none
 //   --durations <file> close-out: order the steps by the durations in this file (a run's summary.json, or the kept
 //                      durations); by default those this checkout's last close-out run kept, else a committed table
@@ -34,12 +34,16 @@
 // steps did not run. The machine's one heavy lock (HEAVY_LOCK, else /tmp/machine-heavy.lock) is claimed per step in
 // shared mode, and once for the whole run in close-out mode (not at all when started under a holder that exported
 // HEAVY_LOCK_HELD; its steps get HEAVY_LOCK_HELD in turn), which then refuses to start while another vitest,
-// playwright or wasp process runs. Close-out mode marks its claim `whole`, so a lane's light command (`heavy --light`)
+// playwright or wasp process runs. Close-out mode marks its claim `whole`, so a lane's light command
 // may run beside it in a shared slot, which its budget counts. In close-out mode a step starts only while the load is
 // under the processor count (a one-slot step up to one and a half times it) and its slots, weighed by the processors
 // it was measured using (cpu.mjs), fit beside those running; a Vitest step's workers (hq's integration databases too,
 // and an e2e run's Playwright workers) are the slots free when it starts, up to its most. Run uncapped beside other
 // work on 13 Nov, an earlier version took a 24 GB machine into swap.
+//
+// On a machine whose heavy jobs take turns in a queue of its own, REGRESSION_QUEUE holds the command that starts a job
+// there (words split at spaces). The run then starts itself again through it, in either mode, takes no lock and leaves
+// what may run beside it to the queue (queue.mjs). The memory and processor checks stay.
 //
 // After the builds, the run starts a throwaway database server of its own (testdb.mjs) and every step's test
 // databases go to it (TEST_DB_SERVER_URL); it is removed when the run ends. A step that ends with no test report runs
@@ -63,6 +67,7 @@ import { GROUPS, baseEnv, fullSelection, planSteps, selectionFromAffected } from
 import { previewFlagsIn } from '../preview-flags.mjs'
 import { LIGHT_MAX, estimates, lightAllowance, longestFirst, readCores, readDurations, schedule, slotRange, weights, writeCores, writeDurations } from './schedule.mjs'
 import { CpuMeter } from './cpu.mjs'
+import { insideQueue, queueCommand, runThroughQueue } from './queue.mjs'
 import { startTestDatabase } from './testdb.mjs'
 import { ROOT } from './stack.mjs'
 import { readChanges } from './changes.mjs'
@@ -143,12 +148,14 @@ function stopRun(reason) {
   for (const child of running) child.kill('SIGTERM')
 }
 
-for (const signal of ['SIGINT', 'SIGTERM']) {
-  process.on(signal, () => {
-    stopRun(`stopped by ${signal}`)
-    // The steps' own teardowns get a minute; main() writes the summary when they are done.
-    setTimeout(() => process.exit(130), 60_000).unref()
-  })
+function stopOnSignals() {
+  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
+    process.on(signal, () => {
+      stopRun(`stopped by ${signal}`)
+      // The steps' own teardowns get a minute; main() writes the summary when they are done.
+      setTimeout(() => process.exit(130), 60_000).unref()
+    })
+  }
 }
 
 function exec(cmd, { cwd, env, log, info = {} }) {
@@ -230,10 +237,10 @@ async function runStep(step, ctx, sized = null) {
   const cmd = step.kind === 'vitest' || step.kind === 'chain' ? [...step.cmd, ...vitestReport(json)] : step.cmd
   const cwd = join(ROOT, step.cwd)
   const started = Date.now()
-  const claimStep = ctx.mode === 'shared' && !heldByParent(ctx.lockPath)
+  const claimStep = ctx.mode === 'shared' && !ctx.queued && !heldByParent(ctx.lockPath)
   if (claimStep) await takeLock(ctx.lockPath, process.pid, 3000, { what: `regression step ${step.id}`, repo: basename(ROOT), say: (m) => console.log(`[${step.id}] ${m}`) })
   // Inside a claim (this run's, or the one it was started under), a step that takes the lock itself passes through.
-  if (claimStep || ctx.wholeClaim) env.HEAVY_LOCK_HELD = ctx.lockPath
+  if (claimStep || ctx.wholeClaim || ctx.queued) env.HEAVY_LOCK_HELD = ctx.lockPath
   let exitCode
   const info = {}
   if (ctx.cpu && sized) info.onSpawn = (pid) => ctx.cpu.track(step.id, pid, { docker: step.lane === 'docker' })
@@ -306,7 +313,7 @@ async function runGroup(group, steps, ctx) {
  * `deps` replaces what the run reads from the machine, for its tests: `steps` (instead of the plan), `read` and `swap`
  * (free memory and swap), `load` (the 1-minute load), `cores`, `light` (light commands beside the run), `processes`
  * (for close-out's check), `lockPath`, `durationsPath` (the kept durations), `everyMs` (how often the machine is read),
- * `staleImageParts` (the images the run would build).
+ * `staleImageParts` (the images the run would build), `queued` (whether the machine's queue started this run).
  */
 const releasedOnExit = new Set()
 
@@ -329,8 +336,11 @@ export async function main(argv, deps = {}) {
   printPlan(o, steps, est, o.slots ?? deps.cores ?? CORES, deps.cores ?? CORES, weight)
   if (o.dryRun) return true
   const lockPath = deps.lockPath ?? HEAVY_LOCK
-  const claimWhole = o.mode === 'close-out' && !heldByParent(lockPath)
-  if (o.mode === 'close-out') {
+  const queued = deps.queued ?? insideQueue()
+  const claimWhole = o.mode === 'close-out' && !queued && !heldByParent(lockPath)
+  // In the machine's queue the turn is already ours: no lock, and the queue keeps other heavy runs away. A command that
+  // waits in it names the test run it will start, so looking for other test processes here would find those.
+  if (o.mode === 'close-out' && !queued) {
     // The whole run is one claim on the machine-wide lock: its steps run in parallel inside it, and other heavy work
     // waits. Released on every way out, the 10%-memory stop and Ctrl-C included. Started under a holder's claim
     // (heavy.sh --whole), it runs inside that one.
@@ -355,7 +365,7 @@ export async function main(argv, deps = {}) {
     }
   }
   try {
-    return await runAll(o, steps, logs, { ...deps, est, durationsPath, coresPath, weight }, lockPath, o.mode === 'close-out')
+    return await runAll(o, steps, logs, { ...deps, est, durationsPath, coresPath, weight, queued }, lockPath, o.mode === 'close-out')
   } finally {
     if (claimWhole) releaseLock(lockPath)
   }
@@ -385,7 +395,7 @@ function printPlan(o, steps, est, slots, cores, weight) {
 
 async function runAll(o, steps, logs, deps, lockPath, wholeClaim) {
   markNeverIndexed(logs)
-  const ctx = { mode: o.mode, logs, minFree: o.minFree, base: baseEnv(process.env), records: [], groups: {}, lockPath, wholeClaim, crashed: [],
+  const ctx = { mode: o.mode, logs, minFree: o.minFree, base: baseEnv(process.env), records: [], groups: {}, lockPath, wholeClaim, queued: deps.queued, crashed: [],
     readings: { ...(deps.read && { read: deps.read }), ...(deps.swap && { swap: deps.swap }), ...(deps.everyMs && { everyMs: deps.everyMs }) } }
   const watch = new MemoryWatch({ ...(deps.read && { read: deps.read }), ...(deps.everyMs && { everyMs: deps.everyMs }),
     onAbort: (free) => stopRun(`free memory fell to ${free}%`) })
@@ -415,9 +425,9 @@ async function runAll(o, steps, logs, deps, lockPath, wholeClaim) {
     ctx.cpu.start()
     await schedule(rest, {
       cores: deps.cores ?? CORES, slots: o.slots ?? deps.cores ?? CORES, est: deps.est, lightMax: o.lightMax,
-      publishLight: (n) => writeLightAllowed(lockPath, n), holdUnder: o.minFree, maxStacks: o.maxStacks, maxGroups: o.maxGroups,
+      publishLight: deps.queued ? () => {} : (n) => writeLightAllowed(lockPath, n), holdUnder: o.minFree, maxStacks: o.maxStacks, maxGroups: o.maxGroups,
       read: deps.read ?? freeMemoryPercent, swap: deps.swap ?? swapUsedMb, load: deps.load ?? (() => loadavg()[0]),
-      light: deps.light ?? (() => lightSlotsInUse(lockPath)), totalMemMb: totalmem() / 1024 / 1024, everyMs: deps.everyMs ?? 5000,
+      light: deps.light ?? (deps.queued ? () => 0 : () => lightSlotsInUse(lockPath)), totalMemMb: totalmem() / 1024 / 1024, everyMs: deps.everyMs ?? 5000,
       isStopped: () => stopping !== null, onAbort: (free) => stopRun(`free memory fell to ${free}%`), say: (m) => console.log(m),
       weight: deps.weight,
       start: (step, workers, slots, declared) => {
@@ -457,9 +467,16 @@ async function runAll(o, steps, logs, deps, lockPath, wholeClaim) {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const args = process.argv.slice(2)
+  const queue = queueCommand(process.env, args)
+  if (queue) {
+    parseArgs(args) // A wrong option is said now, not when the turn comes.
+    process.exit(await runThroughQueue(queue, [process.execPath, fileURLToPath(import.meta.url), ...args]))
+  }
+  stopOnSignals()
   // No credential helper for the run's Docker commands, its steps' included: one can wait for ever with no terminal,
   // and the images the run pulls are public. A DOCKER_CONFIG the caller set is kept.
   const dockerConfig = dockerConfigWithoutHelper()
   if (dockerConfig) process.env.DOCKER_CONFIG = dockerConfig
-  process.exit((await main(process.argv.slice(2))) ? 0 : 1)
+  process.exit((await main(args)) ? 0 : 1)
 }
