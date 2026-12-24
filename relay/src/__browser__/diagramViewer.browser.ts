@@ -6,7 +6,7 @@
  * directive loosening Mermaid's settings — and the canary must hear nothing. Each case also says whether the drawing
  * drew and whether the hostile thing reached the drawing's document, so a silent canary is never an empty proof.
  *
- *   cd relay && heavy --light npx vitest run --config vitest.browser.config.ts src/__browser__/diagramViewer.browser.ts
+ *   cd relay && npx vitest run --config vitest.browser.config.ts src/__browser__/diagramViewer.browser.ts
  */
 import { writeFileSync } from 'node:fs'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'

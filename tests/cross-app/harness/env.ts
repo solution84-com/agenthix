@@ -66,6 +66,10 @@ function deriveTestUrl(baseUrl: string | undefined, dbName: string, label: strin
 export const RUN_ID = process.env.CROSSAPP_RUN_ID ?? newRunId()
 process.env.CROSSAPP_RUN_ID = RUN_ID
 export const TEST_DB_NAMES = runDatabaseNames(RUN_ID)
+
+// A run has one database per app: with a worker count in the caller's environment, hq's wrapper would make one per
+// worker instead, and nothing would remove them.
+delete process.env.TEST_DB_WORKERS
 // A caller's own test database server (the regression's, TEST_DB_SERVER_URL) holds both apps' run databases; else each
 // app's development server does. The wrappers read the same variable, so the apps and the harness agree.
 const serverUrl = process.env.TEST_DB_SERVER_URL

@@ -5,7 +5,7 @@
  * and reports where it is drawn, again after the page scrolls; the wrapper passes back only keys with a rectangle or
  * `lost`, and only while it holds parts. Nothing the page adds reaches hq's window through the wrapper.
  *
- * Run: cd relay && heavy --light npx vitest run --config vitest.browser.config.ts src/__browser__/pagePins.browser.ts
+ * Run: cd relay && npx vitest run --config vitest.browser.config.ts src/__browser__/pagePins.browser.ts
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { ARTEFACT_PAGE_PINS_MESSAGE, ARTEFACT_PAGE_PLACES_MESSAGE } from '@agenthix/core'

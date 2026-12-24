@@ -8,8 +8,8 @@
 # the browser tests' stacks run from (scripts/regression/e2e-stack.mjs).
 #
 # A module already installed is left as it is. hq installs through its own script (scripts/install.sh), which compiles
-# Wasp with the heap it needs. Run it through the machine's heavy lock (`heavy scripts/dev/worktree-setup.sh`) when
-# other work shares the machine.
+# Wasp with the heap it needs. When other work shares the machine, run it as a medium job
+# (the testing-a-change skill, *Sharing the machine*).
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 

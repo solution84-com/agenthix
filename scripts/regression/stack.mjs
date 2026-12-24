@@ -71,10 +71,21 @@ function prismaFor(appRoot, url) {
   return new PrismaClient({ datasources: { db: { url } } })
 }
 
-/** Creates and migrates a run's database through the app's own wrapper, as the cross-app harness does. */
+/**
+ * What a stack's apps inherit from the caller: not its database, its port, or a worker count, with which hq's wrapper
+ * makes a database per worker instead of the stack's one. DEV_FEATURES is blank, over a developer's hq/.env.server: a
+ * stack's hq is a development build, and its flags are the seed's alone (adr-0236).
+ */
+export function appsEnv(env) {
+  const base = { ...env, DEV_FEATURES: '' }
+  for (const key of ['DATABASE_URL', 'TEST_DB_NAME', 'TEST_DB_WORKERS', 'PORT']) delete base[key]
+  return base
+}
+
+/** Creates and migrates a run's one database through the app's own wrapper, as the cross-app harness does. */
 function provision(appRoot, url, name) {
   const r = spawnSync('node', ['scripts/test/with-test-db.mjs', 'node', '-e', 'process.exit(0)'], {
-    cwd: appRoot, encoding: 'utf8', env: { ...process.env, DATABASE_URL: url, TEST_DB_NAME: name },
+    cwd: appRoot, encoding: 'utf8', env: { ...appsEnv(process.env), DATABASE_URL: url, TEST_DB_NAME: name },
   })
   if (r.status !== 0) throw new Error(`the database ${name} was not prepared: ${r.stderr || r.stdout}`)
 }
@@ -130,10 +141,7 @@ export async function startStack({ dir, env = process.env, onStart = () => {} })
 
   const pairing = randomBytes(32).toString('hex')
   const relaySecret = randomBytes(32).toString('hex')
-  // DEV_FEATURES blank, over a developer's hq/.env.server: a stack's hq is a development build, and its flags are the
-  // seed's alone (adr-0236).
-  const base = { ...env, DEV_FEATURES: '' }
-  for (const key of ['DATABASE_URL', 'TEST_DB_NAME', 'PORT']) delete base[key]
+  const base = appsEnv(env)
   startApp(stack, 'relay', RELAY, ['node', '--enable-source-maps', 'dist/relay.js'], {
     ...base, RELAY_HQ_ADDRESS: stack.serverUrl, HQ_RELAY_SECRET: relaySecret, HQ_URL: stack.clientUrl, FILES_ORIGIN: '',
     RELAY_PORT: String(relay), RELAY_LISTEN_HOST: '127.0.0.1', HQ_UPLOADS_ROOT: stack.hqStorage,
@@ -199,6 +207,23 @@ function removeSiteLeftovers(ids) {
       .map((line) => line.split('\t')[0])
     if (found.length) docker(kind[0] === 'ps' ? ['rm', '-f', ...found] : ['network', 'rm', ...found])
   }
+}
+
+/**
+ * Runs `cleanUp` once, whether the work ends by itself (call what this returns) or the process is told to stop, and
+ * leaves only when it has finished. A stop often comes twice (the terminal or a queue tells every process, then the
+ * runner tells its steps), so the handlers stay: a signal with none would end the process in the middle.
+ */
+export function cleanUpWhenStopped(cleanUp) {
+  let cleaning = null
+  const once = () => (cleaning ??= cleanUp())
+  for (const signal of ['SIGTERM', 'SIGINT', 'SIGHUP']) {
+    process.on(signal, async () => {
+      await once()
+      process.exit(1)
+    })
+  }
+  return once
 }
 
 /** Stops every process of the stack, removes what its site made in Docker, and drops its databases. */

@@ -55,6 +55,8 @@ let relayHandle: AppHandle | null = null
 let isProcessOwner = false
 export function markAsProcessOwner(): void {
   isProcessOwner = true
+  // A closed terminal: vitest has no handler for it, and a process it ends runs no 'exit' listener (below).
+  process.on('SIGHUP', () => process.exit(129))
 }
 
 // Last-resort orphan guard: vitest's own SIGINT handler calls process.exit()

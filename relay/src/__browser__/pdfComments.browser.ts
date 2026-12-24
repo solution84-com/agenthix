@@ -7,7 +7,7 @@
  * scroll. Every message reaches hq's window from the viewer's own window on the files origin.
  *
  * Builds the relay first (`npm run build`, which writes `dist/`). Run:
- * cd relay && heavy --light npx vitest run --config vitest.browser.config.ts src/__browser__/pdfComments.browser.ts
+ * cd relay && npx vitest run --config vitest.browser.config.ts src/__browser__/pdfComments.browser.ts
  */
 import { execFileSync } from 'node:child_process'
 import { createServer, type Server } from 'node:http'

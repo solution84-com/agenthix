@@ -161,6 +161,8 @@ case "$HOST_IMAGE" in */"$PREFIX"-host:*) fail "$HOST_IMAGE is a published host 
 STATE="$(mktemp -d "${TMPDIR:-/tmp}/$NS-state.XXXXXX")"
 teardown() {
   local status=$?
+  # Told to stop again (a runner's TERM after the terminal's Ctrl-C), it still finishes, or containers stay.
+  trap '' INT TERM HUP
   for c in $(ours containers); do docker logs "$c" >"$LOGS/container-$c.log" 2>&1 || true; done
   if [ "${UPGRADE_TEST_KEEP:-0}" = 1 ]; then
     echo "Kept. To remove it: the containers, volumes and networks named $NS-…, the image tags :$NS-…, the firewall table ${NS}_agents, and $STATE."

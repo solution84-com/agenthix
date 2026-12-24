@@ -116,7 +116,7 @@ async function main() {
     console.error(`[hq-built] hq's server exited (${code})`)
     void stop(code ?? 1)
   })
-  for (const signal of ['SIGTERM', 'SIGINT']) process.on(signal, () => void stop(0))
+  for (const signal of ['SIGTERM', 'SIGINT', 'SIGHUP']) process.on(signal, () => void stop(0))
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

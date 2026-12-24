@@ -52,6 +52,8 @@ fail() {
 }
 
 cleanup() {
+  # Told to stop again (a runner's TERM after the terminal's Ctrl-C), it still finishes, or containers stay.
+  trap '' INT TERM HUP
   if [ -n "$state" ] && [ "${#containers[@]}" -gt 0 ]; then
     # What the host service wrote belongs to root on a Linux machine, so it is removed from inside.
     docker exec "${containers[0]}" sh -c 'rm -rf /state/* /state/.[!.]*' > /dev/null 2>&1

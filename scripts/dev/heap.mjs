@@ -3,8 +3,8 @@
 //
 //   node scripts/dev/heap.mjs <MB> <command> [args…]
 //
-// hq's type check and build need more heap than the machine's heavy lock gives a light command (3 GB), so a cap below
-// theirs is raised: Node takes the last --max-old-space-size it is given.
+// hq's type check and build may need more heap than a machine that shares its memory between jobs gives a small one, so
+// a cap below theirs is raised: Node takes the last --max-old-space-size it is given.
 import { spawnSync } from 'node:child_process'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
