@@ -6,7 +6,7 @@
 // Set up for tests, as CI's service container is: its data is never flushed to disk (fsync, synchronous commit and
 // full-page writes off, and the least write-ahead log), so it lives in the page cache; it has more buffer memory than
 // the development server, and room for the connections of every suite running at once. Its data is on the container's
-// own volume, removed with it: in memory (tmpfs) a full run's databases outgrew 3 GB and the server stopped (closeout-7,
+// own volume, removed with it (`-v`): in memory (tmpfs) a full run's databases outgrew 3 GB and the server stopped (closeout-7,
 // 13 Nov). A crash loses it, which costs nothing: the next run makes a new one.
 import { execFileSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
@@ -53,7 +53,7 @@ const alive = (pid) => {
 export async function startTestDatabase({ root, docker = (args) => execFileSync('docker', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }), say = () => {}, wait = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
   for (const left of docker(['ps', '-a', '--filter', `name=^${PREFIX}`, '--format', '{{.Names}}']).split('\n').filter(Boolean)) {
     const pid = Number(left.slice(PREFIX.length))
-    if (pid && !alive(pid)) docker(['rm', '-f', left])
+    if (pid && !alive(pid)) docker(['rm', '-f', '-v', left])
   }
   const { CONTAINER_DATABASE_PORT } = await import(pathToFileURL(join(root, 'core/dist/index.js')).href)
   const name = `${PREFIX}${process.pid}`
@@ -61,7 +61,7 @@ export async function startTestDatabase({ root, docker = (args) => execFileSync(
   docker(runArgs(name, password, CONTAINER_DATABASE_PORT))
   const stop = () => {
     try {
-      docker(['rm', '-f', name])
+      docker(['rm', '-f', '-v', name])
     } catch { /* already gone */ }
   }
   try {

@@ -109,6 +109,8 @@ ours() { # <containers|volumes|networks>: the names that carry the namespace
 }
 teardown() {
   local status=$?
+  # Told to stop again (a runner's TERM after the terminal's Ctrl-C), it still finishes, or containers stay.
+  trap '' INT TERM HUP
   [ -n "$MODEL_PID" ] && kill "$MODEL_PID" 2>/dev/null || true
   for c in $(ours containers); do docker logs "$c" >"$LOGS/container-$c.log" 2>&1 || true; done
   if [ "${INSTALL_TEST_KEEP:-0}" = 1 ]; then

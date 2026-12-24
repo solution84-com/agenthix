@@ -17,7 +17,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { fromPlaywright, playwrightRerunVerdict } from './results.mjs'
-import { ROOT, startStack, stopStack } from './stack.mjs'
+import { ROOT, cleanUpWhenStopped, startStack, stopStack } from './stack.mjs'
 
 const HQ = join(ROOT, 'hq')
 const SEEDS = ['seed-e2e-users.mjs', 'seed-e2e-data.mjs', 'seed-e2e-knowledge.mjs', 'seed-e2e-files.mjs']
@@ -135,12 +135,7 @@ async function main(argv) {
   let stack = null
   let ok = false
   // Stopped from outside (the runner, Ctrl-C): the stack's processes are in groups of their own, so stop them here.
-  for (const signal of ['SIGTERM', 'SIGINT']) {
-    process.once(signal, async () => {
-      if (stack) await stopStack(stack)
-      process.exit(1)
-    })
-  }
+  const stop = cleanUpWhenStopped(async () => { if (stack) await stopStack(stack) })
   try {
     stack = await startStack({ dir: join(out, 'stack'), env, onStart: (s) => { stack = s } })
     const vars = await seed(stack, flags, env, out)
@@ -175,7 +170,7 @@ async function main(argv) {
     result.error = err instanceof Error ? err.message : String(err)
     console.error(`[e2e-stack] ${result.error}`)
   } finally {
-    if (stack) await stopStack(stack)
+    await stop()
     writeFileSync(join(out, 'result.json'), `${JSON.stringify(result, null, 2)}\n`)
   }
   return ok

@@ -52,10 +52,12 @@ PASSWORD="$(LC_ALL=C tr -dc 'a-zA-Z0-9' </dev/urandom | head -c 24 || true)"
 
 teardown() {
   local status=$?
+  # Told to stop again (a runner's TERM after the terminal's Ctrl-C), it still finishes, or containers stay.
+  trap '' INT TERM HUP
   if [ "${MIGRATION_CHECK_KEEP:-0}" = 1 ]; then
     echo "Kept: the container $DB (postgresql://postgres@127.0.0.1:$PORT), and $WORK."
   else
-    case "$DB" in "$NS"-*) docker rm -f "$DB" >/dev/null 2>&1 || true ;; esac
+    case "$DB" in "$NS"-*) docker rm -f -v "$DB" >/dev/null 2>&1 || true ;; esac
     rm -rf "$WORK"
   fi
   exit "$status"
