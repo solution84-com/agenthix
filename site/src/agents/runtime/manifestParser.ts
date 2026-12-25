@@ -7,9 +7,17 @@
  *
  * Pure functions — no Prisma, no side effects.
  */
+import { z } from 'zod'
 import type { ApprovedManifest, ManifestRequest } from './types'
 
 const MANIFEST_OPEN  = '<manifest>'
+
+const approvedManifestShape = z.object({ tools: z.array(z.string()), bashPatterns: z.array(z.string()), approvedAt: z.string() })
+
+/** The stored record of what a run was approved to do, or null when there is none or it is not the shape one has. */
+export function readApprovedManifest(stored: unknown): ApprovedManifest | null {
+  return approvedManifestShape.safeParse(stored).data ?? null
+}
 
 /**
  * Extract the agent's summary text — everything before the <manifest> tag, trimmed.

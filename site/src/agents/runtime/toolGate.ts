@@ -98,11 +98,6 @@ const DEFERRED_TEXT = (what: string) =>
   `and do not move the task on. In your last message, say what is waiting for approval, why it is needed, and what ` +
   `is left to do once it is approved.`
 
-const UNATTENDED_TOOL_TEXT = (name: string) =>
-  `${name} needs a person's approval, and this is a scheduled run with nobody to approve it, so it is not available here. Carry on without it.`
-const UNATTENDED_BASH_TEXT =
-  "This bash command needs a person's approval, and this is a scheduled run with nobody to approve it, so it cannot run here. Carry on without it."
-
 /** Writes the call's `ToolCallLog` row. */
 export async function recordToolCall(
   context: Pick<RunContext, 'runId'>,
@@ -193,8 +188,7 @@ async function decide(context: RunContext, call: GateCall, options: GateOptions)
  * The agent's tool states and bash patterns: a refusal, or null to go on.
  * `never` — a tool's, or a bash pattern's — binds every run of a restricted
  * agent, whatever the manifest approves. `ask` is decided against the run's
- * approved manifest; a run with none has nobody to approve,
- * so there `ask` is refused as `never` is (runIsUnattended).
+ * approved manifest, which every run has (runLaunch.ts refuses one without).
  */
 async function checkPermissions(context: RunContext, call: GateCall): Promise<GateDecision | null> {
   if (context.bypassed) return null
@@ -220,14 +214,6 @@ async function checkPermissions(context: RunContext, call: GateCall): Promise<Ga
       return refuse('This bash command pattern is not permitted for this agent.')
     }
     const needsApproval = patternState === 'ask'
-
-    // Unattended (runIsUnattended): nobody can approve an ask
-    if (!manifest) {
-      if (!needsApproval) return null
-      await recordToolCall(context, call, { riskLevel: 'FLAGGED', blocked: true, blockReason: 'bash-ask-unattended' })
-      logger.warn(`[hitl] BLOCKED run=${context.runId} tool=Bash cmd=${cmd.slice(0, 120)} (ask, unattended)`)
-      return refuse(UNATTENDED_BASH_TEXT)
-    }
 
     if (needsApproval && !commandApproved(cmd, manifest.bashPatterns)) {
       await recordToolCall(context, call, { riskLevel: 'FLAGGED', blocked: true, blockReason: 'bash-not-in-manifest' })
@@ -259,41 +245,32 @@ async function checkPermissions(context: RunContext, call: GateCall): Promise<Ga
     return refuse(`${never} is not available for this agent.`)
   }
 
-  // Unattended (runIsUnattended): an ask tool has nobody to approve it
-  if (!manifest) {
-    const ask = names.find(name => getToolState(name, context.allowedTools) === 'ask')
-    if (!ask) return null
-    await recordToolCall(context, call, { riskLevel: 'LOW', blocked: true, blockReason: 'tool-ask-unattended' })
-    logger.warn(`[hitl] BLOCKED run=${context.runId} tool=${ask} (ask, unattended)`)
-    return refuse(UNATTENDED_TOOL_TEXT(ask))
-  }
-
-  // Every other tool — always: pass; ask: the manifest decides, else deferred
-  if (context.deferredManifest) {
-    for (const name of names) {
-      const toolState = getToolState(name, context.allowedTools)
-
-      if (toolState === 'ask' && !manifest.tools.includes(name)) {
-        if (context.resultStated) {
-          await recordToolCall(context, call, { riskLevel: 'LOW', blocked: true, blockReason: 'ask-after-result' })
-          return refuse(FINISHED_RUN_ASKS_TEXT(name))
-        }
-        const existing = context.deferredManifest.tools.find(t => t.name === name)
-        const target = call.target ?? null
-        if (!existing) {
-          context.deferredManifest.tools.push({ name, reason: target ?? undefined })
-        } else if (target && !existing.reason?.includes(target)) {
-          existing.reason = existing.reason ? `${existing.reason}, ${target}` : target
-        }
-        await recordToolCall(context, call, { riskLevel: 'LOW', blocked: true, blockReason: 'tool-deferred' })
-        if (context.immediateApproval) {
-          logger.info(`[immediate] run=${context.runId} tool=${name} — blocked, stopping run`)
-          return refuse(`${name} is not available in this run. This action requires approval before it can proceed. Explain what you were trying to do and why you need access to ${name}, then end your turn. The user will review and approve or reject before the run continues.`)
-        }
-        logger.info(`[deferred] run=${context.runId} tool=${name} — skipped, continuing`)
-        return refuse(DEFERRED_TEXT(name))
-      }
+  // Every other tool — always: pass; ask: the manifest decides, else deferred, else refused
+  const unapproved = names.find(name => getToolState(name, context.allowedTools) === 'ask' && !manifest.tools.includes(name))
+  if (unapproved) {
+    if (!context.deferredManifest) {
+      await recordToolCall(context, call, { riskLevel: 'LOW', blocked: true, blockReason: 'tool-not-in-manifest' })
+      logger.warn(`[hitl] BLOCKED run=${context.runId} tool=${unapproved} (ask, nothing collects requests)`)
+      return refuse(`${unapproved} is not approved for this run.`)
     }
+    if (context.resultStated) {
+      await recordToolCall(context, call, { riskLevel: 'LOW', blocked: true, blockReason: 'ask-after-result' })
+      return refuse(FINISHED_RUN_ASKS_TEXT(unapproved))
+    }
+    const existing = context.deferredManifest.tools.find(t => t.name === unapproved)
+    const target = call.target ?? null
+    if (!existing) {
+      context.deferredManifest.tools.push({ name: unapproved, reason: target ?? undefined })
+    } else if (target && !existing.reason?.includes(target)) {
+      existing.reason = existing.reason ? `${existing.reason}, ${target}` : target
+    }
+    await recordToolCall(context, call, { riskLevel: 'LOW', blocked: true, blockReason: 'tool-deferred' })
+    if (context.immediateApproval) {
+      logger.info(`[immediate] run=${context.runId} tool=${unapproved} — blocked, stopping run`)
+      return refuse(`${unapproved} is not available in this run. This action requires approval before it can proceed. Explain what you were trying to do and why you need access to ${unapproved}, then end your turn. The user will review and approve or reject before the run continues.`)
+    }
+    logger.info(`[deferred] run=${context.runId} tool=${unapproved} — skipped, continuing`)
+    return refuse(DEFERRED_TEXT(unapproved))
   }
 
   return null

@@ -75,9 +75,8 @@ The site's MCP server omits the tools in the run's capability `neverTools` (for 
 allowed list leaves out), and lists the rest in two parts: the must-have tools in full, with `find_tools` and
 `use_tool`, and every other tool by name in the server's instructions, found and called through those two
 ([tool-search.md](./tool-search.md)). `ask`-state tools stay offered by design: Claude can plan around them, and
-calling one, directly or through `use_tool`, goes to approval; in a run nobody can approve, an `ask` tool is neither
-shown nor found. Enforcement happens at the call level — the gate refuses or defers any call to a tool the agent hasn't
-been granted, deciding a `use_tool` call on the tool it names. The same tools are also passed in `disallowedTools` as
+calling one, directly or through `use_tool`, goes to approval. Enforcement happens at the call level — the gate
+refuses or defers any call to a tool the agent hasn't been granted, deciding a `use_tool` call on the tool it names. The same tools are also passed in `disallowedTools` as
 `mcp__platform__<tool>`, in case the server's filter ever misses one. OpenCode's connection is filtered by the same server.
 
 ---
@@ -154,7 +153,7 @@ permissions, not its archetype:
 
 | Agent | Built-ins in `tools` |
 |---|---|
-| Restricted | Each of `Read`, `Write`, `Edit`, `Glob`, `Grep`, `Bash`, `WebFetch`, `WebSearch` whose canonical tool is `always` or `ask`, and `TodoWrite` and `Skill`. In a run with no approved manifest (none today: every chat and task run has one) `ask` built-ins are left out too, and `Bash` is kept only while it is `always` or an `always` bash pattern exists ([tool-control.md](./tool-control.md)) |
+| Restricted | Each of `Read`, `Write`, `Edit`, `Glob`, `Grep`, `Bash`, `WebFetch`, `WebSearch` whose canonical tool is `always` or `ask`, and `TodoWrite` and `Skill`. |
 | Bypassed | `Read`, `Write`, `Edit`, `Bash`, `Glob`, `Grep`, `WebFetch`, `WebSearch`, `TodoWrite`, `Agent`, `Skill` |
 
 ### What we blacklist (pass in `disallowedTools`)
@@ -172,8 +171,8 @@ TeamCreate
 TeamDelete
 ```
 
-and the run's `never`-state platform tools, as `mcp__platform__<tool>` — in an unattended run, its
-`ask`-state platform tools as well (`buildSdkDisallowedTools`). Everything else is left out of
+and the run's `never`-state platform tools, as `mcp__platform__<tool>`
+(`buildSdkDisallowedTools`). Everything else is left out of
 `tools` — absent tools are invisible to Claude without needing to be explicitly blacklisted.
 
 ---
@@ -220,7 +219,7 @@ differ replaces the process ([agent-runtimes.md](../sites/agent-runtimes.md)):
 // tools  →  the only built-ins Claude can see
 tools: buildSdkBuiltinTools(context),
 
-disallowedTools: buildSdkDisallowedTools(context),   // meta tools, never-state (and unattended ask-state) platform tools
+disallowedTools: buildSdkDisallowedTools(context),   // meta tools, never-state platform tools
 
 permissionMode: 'bypassPermissions',   // every call goes to the PreToolUse hook instead
 settingSources: [],                    // no settings files

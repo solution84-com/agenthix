@@ -96,12 +96,6 @@ describe('find_tools @SC-2180', () => {
     expect(folded.has('create_milestone')).toBe(false)
     expect(folded.has('update_milestone')).toBe(true)
   })
-
-  it('never searches a tool at Ask in a run nobody can approve', () => {
-    const unattended = { runId: 'run-7', sessionId: 's1', bypassed: false, approvedManifest: null, allowedTools: [{ name: 'create_milestone', state: 'ask' }] } as never
-    const { folded } = runForwardedTools({ ...opts, siteTools: { context: unattended, openCode: false } })
-    expect(folded.has('create_milestone')).toBe(false)
-  })
 })
 
 describe('use_tool @SC-2181', () => {

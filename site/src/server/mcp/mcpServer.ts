@@ -23,7 +23,6 @@ import { CODE_TOOL_NAME_SET, SITE_CODE_TOOL_NAMES } from './forwardedCodeSchemas
 import { APP_TOOL_NAME_SET, appToolsOn } from './forwardedAppSchemas'
 import { registerPreviewInstallTools } from './previewInstallTools'
 import { runIsAsking } from '../../agents/runtime/askingRun'
-import { unattendedAskTools } from '../../agents/runtime/toolPermissions'
 import { SYSTEM_MCP_TOOLS } from '../../shared/mcpTools'
 import { agentSchema, foldedAreaLines, isMustHave, registerToolSearchTools } from './toolSearchTools'
 import type { CapabilityLivePreview, FeatureSwitches } from '@agenthix/core'
@@ -100,11 +99,9 @@ export function runForwardedTools(opts: CreateMcpServerOptions): { shown: Map<st
     !disabledTools.has(name) && !WITHDRAWN.has(name) &&
     !(CODE_TOOL_NAME_SET.has(name) && !turn?.codeWork) &&
     !(APP_TOOL_NAME_SET.has(name) && (!livePreviewOn || (!livePreview && !turn?.codeWork))))
-  // A tool at Ask in a run nobody can approve is refused on every call (toolGate.ts), so it is not found either.
-  const unapprovable = new Set(turn ? unattendedAskTools(turn, offered.map(t => t.name)) : [])
   return {
     shown: new Map(offered.filter(t => isMustHave(t.name)).map(t => [t.name, t])),
-    folded: new Map(offered.filter(t => !isMustHave(t.name) && !unapprovable.has(t.name)).map(t => [t.name, t])),
+    folded: new Map(offered.filter(t => !isMustHave(t.name)).map(t => [t.name, t])),
   }
 }
 

@@ -18,6 +18,7 @@ export function claudeTestContext(overrides: Partial<RunContext> = {}): RunConte
       defaultModel: 'claude-sonnet-4-6',
     },
     credential: { kind: 'apiKey', provider: 'anthropic', apiKey: 'test-key' },
+    approvedManifest: { tools: [], bashPatterns: [], approvedAt: 't' },
     riskRules: null,
     packages: {
       refs: {

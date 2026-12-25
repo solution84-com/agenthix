@@ -129,7 +129,7 @@ describe('a run in the demo', () => {
     vi.stubEnv('AGENT_CONTAINER_ISOLATION', 'true')
     mockPrisma.agentRun.findUnique.mockResolvedValue({
       id: 'run-1', status: 'PENDING', sessionId: 'sess-1', agentId: 'agent-1',
-      taskId: null, inputText: 'hi', approvedManifest: null,
+      taskId: null, inputText: 'hi', approvedManifest: { tools: [], bashPatterns: [], approvedAt: 't' },
     })
     mockPrisma.agentRun.update.mockResolvedValue(undefined)
     mockPrisma.transcriptEntry.count.mockResolvedValue(0)

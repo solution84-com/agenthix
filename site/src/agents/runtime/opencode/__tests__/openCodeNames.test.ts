@@ -142,7 +142,6 @@ describe('the built-ins a session hides', () => {
   const restricted = (states: Record<string, 'always' | 'ask' | 'never'>) => ({
     bypassed: false,
     allowedTools: Object.entries(states).map(([name, state]) => ({ name, state })),
-    approvedManifest: { tools: [], bashPatterns: [], approvedAt: 't' },
   })
 
   it('names each never-state built-in by its OpenCode permission', () => {
@@ -164,56 +163,9 @@ describe('the built-ins a session hides', () => {
   })
 })
 
-describe('the tools a session hides in a run with no manifest', () => {
-  const unattended = (states: Record<string, 'always' | 'ask' | 'never'>, patterns: { pattern: string; state: 'always' | 'ask' | 'never' }[] = []) => ({
-    bypassed: false,
-    allowedTools: Object.entries(states).map(([name, state]) => ({ name, state })),
-    allowedBashPatterns: patterns,
-  })
-
-  it('hides ask-state built-ins, and those missing from the permissions, as never ones', () => {
-    expect(openCodeHiddenBuiltins(unattended({ read_file: 'always', glob_files: 'ask', bash: 'never' }))).toEqual(['bash', 'edit', 'glob', 'grep', 'webfetch'])
-  })
-
-  it('hides the edit group only when both file-changing tools are withheld', () => {
-    const always = { read_file: 'always', glob_files: 'always', grep_files: 'always', web_fetch: 'always', bash: 'never' } as const
-    expect(openCodeHiddenBuiltins(unattended({ ...always, edit_file: 'ask', write_file: 'always' }))).toEqual(['bash'])
-    expect(openCodeHiddenBuiltins(unattended({ ...always, edit_file: 'ask', write_file: 'never' }))).toEqual(['bash', 'edit'])
-  })
-
-  it('keeps bash while an always pattern lets some command run, whether bash is always or ask', () => {
-    const tools = { read_file: 'always', glob_files: 'always', grep_files: 'always', web_fetch: 'always', edit_file: 'always', write_file: 'always' } as const
-    expect(openCodeHiddenBuiltins(unattended({ ...tools, bash: 'ask' }, [{ pattern: 'git', state: 'always' }]))).toEqual([])
-    expect(openCodeHiddenBuiltins(unattended({ ...tools, bash: 'always' }, [{ pattern: 'git', state: 'always' }]))).toEqual([])
-    expect(openCodeHiddenBuiltins(unattended({ ...tools, bash: 'ask' }, [{ pattern: 'npm', state: 'ask' }]))).toEqual(['bash'])
-  })
-
-  it('keeps bash while bash is always, since any other command runs', () => {
-    const tools = { read_file: 'always', glob_files: 'always', grep_files: 'always', web_fetch: 'always', edit_file: 'always', write_file: 'always' } as const
-    expect(openCodeHiddenBuiltins(unattended({ ...tools, bash: 'always' }, [{ pattern: 'npm', state: 'ask' }]))).toEqual([])
-  })
-
-  it('hides ask-state platform tools, missing ones included, by their tool id on the connection', () => {
-    const hidden = openCodeHiddenPlatformTools(unattended({ fetch_my_queued_tasks: 'always', run_task: 'always', create_task: 'ask', web_search: 'ask', create_project: 'never' }), conn)
-    expect(hidden).toContain(`${conn}_create_task`)
-    expect(hidden).toContain(`${conn}_web_search`)
-    expect(hidden).toContain(`${conn}_list_tasks`)
-    expect(hidden).not.toContain(`${conn}_fetch_my_queued_tasks`)
-    expect(hidden).not.toContain(`${conn}_run_task`)
-    expect(hidden).not.toContain(`${conn}_create_project`)
-  })
-
-  it('hides no platform tool in a run with a manifest, or for a bypassed agent, when the org has a search key', () => {
-    const webSearchKey = 'exa-key'
-    expect(openCodeHiddenPlatformTools({ ...unattended({ create_task: 'ask' }), approvedManifest: { tools: [], bashPatterns: [], approvedAt: 't' }, webSearchKey }, conn)).toEqual([])
-    expect(openCodeHiddenPlatformTools({ bypassed: true, allowedTools: undefined, webSearchKey }, conn)).toEqual([])
-    expect(openCodeHiddenBuiltins({ bypassed: true, allowedTools: undefined })).toEqual([])
-  })
-
-  it('hides web_search from a turn with no search key, whatever the agent may use, and lists it with one @SC-2155', () => {
-    expect(openCodeHiddenPlatformTools({ bypassed: true, allowedTools: undefined }, conn)).toEqual([`${conn}_web_search`])
-    expect(openCodeHiddenPlatformTools({ bypassed: true, allowedTools: undefined, webSearchKey: 'exa-key' }, conn)).not.toContain(`${conn}_web_search`)
-    const askOnly = openCodeHiddenPlatformTools(unattended({ web_search: 'ask' }), conn)
-    expect(askOnly.filter(t => t === `${conn}_web_search`)).toHaveLength(1)
+describe('the platform tools a session hides', () => {
+  it('are web_search on a turn with no search key, whatever the agent may use, and none with one @SC-2155', () => {
+    expect(openCodeHiddenPlatformTools({}, conn)).toEqual([`${conn}_web_search`])
+    expect(openCodeHiddenPlatformTools({ webSearchKey: 'exa-key' }, conn)).toEqual([])
   })
 })

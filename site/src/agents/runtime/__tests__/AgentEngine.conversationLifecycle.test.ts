@@ -120,7 +120,7 @@ describe('a turn and its conversation', () => {
     h.order.length = 0
     mockPrisma.agentRun.findUnique.mockResolvedValue({
       id: 'run-1', status: 'PENDING', sessionId: 'sess-1', agentId: 'agent-1',
-      taskId: null, inputText: 'hi', approvedManifest: null,
+      taskId: null, inputText: 'hi', approvedManifest: { tools: [], bashPatterns: [], approvedAt: 't' },
     })
     mockPrisma.agentRun.update.mockResolvedValue(undefined)
     mockPrisma.agentSession.updateMany.mockResolvedValue({ count: 1 })

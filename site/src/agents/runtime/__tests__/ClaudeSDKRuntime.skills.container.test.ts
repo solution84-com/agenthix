@@ -161,7 +161,6 @@ describe.skipIf(!enabled)("a turn's staged skills, in a real claude process", ()
   it.each([
     ['a bypassed agent', {}],
     ['a restricted agent', restricted],
-    ['a restricted agent with no approved manifest', { ...restricted, approvedManifest: undefined }],
   ])('gives %s the Skill tool and shows it the staged skills, and only those', async (_label, overrides) => {
     const { sent } = await turn('TURN hello', { isNewSession: true, sessionId: randomUUID(), ...overrides })
     expect(sent.length).toBeGreaterThan(0)

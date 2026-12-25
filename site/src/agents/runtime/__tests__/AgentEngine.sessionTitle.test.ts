@@ -105,7 +105,7 @@ import { verifyHqToken } from '../../../server/identity/verifyHqToken'
 function mockAgentRun(overrides: Record<string, unknown> = {}) {
   mockPrisma.agentRun.findUnique.mockResolvedValue({
     id: 'run-1', status: 'PENDING', sessionId: 'sess-1', agentId: 'agent-1',
-    taskId: null, inputText: 'hi', approvedManifest: null,
+    taskId: null, inputText: 'hi', approvedManifest: { tools: [], bashPatterns: [], approvedAt: 't' },
     ...overrides,
   })
   mockPrisma.agentRun.update.mockResolvedValue(undefined)

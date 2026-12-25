@@ -37,12 +37,13 @@ allow.
 
 ## How a run collects it
 
-Every chat and task run starts with an **approved manifest**: the agent's `always` tools, the tools every
+Every run starts with an **approved manifest**: the agent's `always` tools, the tools every
 agent has, and, for a task, whatever an earlier run of the same task already had approved
 (`buildApprovedManifest`, `site/src/agents/runtime/manifestParser.ts`; `taskExecution.ts`). The gate
 (`decideToolCall`, `site/src/agents/runtime/toolGate.ts`) checks each `ask` call against it. A call it
 does not cover is refused, logged as `tool-deferred` or `bash-not-in-manifest`, and added to the run's
-**deferred manifest**: the tool's name and what it was aimed at, or the command's first word.
+**deferred manifest**: the tool's name and what it was aimed at, or the command's first word. A run whose record of
+its approved manifest is missing or malformed is refused at launch.
 
 The agent's **approval** (`Agent.approval`, the strictest of the organisation's and a narrowing's) changes
 only what the agent is told:
@@ -56,8 +57,7 @@ only what the agent is told:
 Either way the call does not run, and the decision waits until the run has ended.
 
 A tool the agent reaches through `use_tool` ([tool-search.md](./tool-search.md)) is decided, refused and listed in the
-manifest under its own name, as its direct call would be, and approving it approves that tool, not `use_tool`. In a run
-nobody can approve, an `ask` tool is not offered at all.
+manifest under its own name, as its direct call would be, and approving it approves that tool, not `use_tool`.
 
 **A refused command is recorded by its first word.** Bash patterns match by prefix, so approving a deferred
 `git push origin main` approves `git`: every command starting with `git`, for the rest of that run, unless

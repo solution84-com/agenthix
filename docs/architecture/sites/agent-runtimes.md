@@ -170,8 +170,7 @@ stream is followed again for later turns.
    conversation's working folder (the `directory` query parameter), with Agenthix's title for it — so
    OpenCode never asks a model for one. The session's rules begin with Agenthix's whole set, deny every
    `agx*` connection, then allow the conversation's own, and for a restricted agent deny its `never`
-   built-ins — and, in a run with no approved manifest, its `ask` built-ins and `ask`
-   platform tools too. The last matching rule wins, so a conversation sees only its own platform tools, whoever
+   built-ins. The last matching rule wins, so a conversation sees only its own platform tools, whoever
    joins the server later. Permissions are read at every turn, so a resumed session's rules are brought up
    to the turn's before the message is sent (`GET` then, if they differ, `PATCH /session/:id`).
 4. It records the session's turn for the plugin: the conversation id, the platform token, and the header

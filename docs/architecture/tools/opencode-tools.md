@@ -100,10 +100,9 @@ site's machine (`site/src/server/mcp/siteTools.ts`):
 On OpenCode the configuration allows every tool (`"*": "allow"`) and denies with pattern `*` only `task`,
 `question` and OpenCode's own skill listing. Each session's rules then deny every other conversation's
 connection and, for a restricted agent, each built-in set to `never` (`openCodeHiddenBuiltins`,
-`openCodeNames.ts`): a deny with pattern `*` removes the tool from the list the model receives. In a
-run with no approved manifest (none today: every chat and task run has one) the rules also deny the
-agent's `ask` built-ins (`bash` only when it is not `always` and no `always` bash pattern exists) and each `ask` platform tool by
-its id, `<connection>_<tool>` (`openCodeHiddenPlatformTools`), since nobody is there to approve them
+`openCodeNames.ts`): a deny with pattern `*` removes the tool from the list the model receives. On a turn of
+an organisation with no search key the rules also deny `web_search` by its id, `<connection>_web_search`
+(`openCodeHiddenPlatformTools`). An `ask` tool stays listed, and the gate decides its calls
 ([tool-control.md](./tool-control.md)). OpenCode hides tools by permission key, and `edit`, `write` and
 `apply_patch` share the one key `edit`, so the three are hidden only when both `edit_file` and
 `write_file` are withheld; with one of them allowed, all three stay listed and the gate refuses the other

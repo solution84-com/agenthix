@@ -90,7 +90,7 @@ export type RunContext = {
   allowedTools?: ToolPermission[]    // Per-tool states (always/ask/never) from agent config; undefined = approval bypassed
   allowedBashPatterns?: BashPatternPermission[]  // Per-pattern states from agent config
   neverTools?: string[]              // Canonical names of 'never'-state tools — always populated for disallowedTools SDK option
-  approvedManifest?: ApprovedManifest  // Present for task/chat runs after manifest approval
+  approvedManifest: ApprovedManifest // What the run was approved for; a run with no record of it is refused at launch (runLaunch.ts)
   deferredManifest?: DeferredManifest  // Mutable; PreToolUse pushes deferred tool requests here during execution
   /**
    * The task the run works on — a task's run's, or the task whose conversation the turn is in — with its key when the

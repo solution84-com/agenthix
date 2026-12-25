@@ -4,7 +4,7 @@
  * instructions say web search isn't set up. A turn with the key is shown the tool and told nothing.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { NO_WEB_SEARCH_INSTRUCTIONS, webSearchWithheldInstructions, type ApprovedManifest } from '@agenthix/core'
+import { NO_WEB_SEARCH_INSTRUCTIONS, webSearchWithheldInstructions } from '@agenthix/core'
 
 vi.mock('#db', () => ({ prisma: {} }))
 vi.mock('../../../server/siteConfig', () => ({ getAgentFacingSiteUrl: () => 'http://site' }))
@@ -88,10 +88,9 @@ describe("an OpenCode turn whose agent's tools withhold web search (W2) @SC-2156
     expect(systems(relays[0].calls)).toEqual([`You are Ada.\n\n${webSearchWithheldInstructions('never')}`])
   })
 
-  it('at Ask, in a run a person can approve, is told nothing', async () => {
+  it('at Ask is told nothing', async () => {
     const { servers, relays } = scripted(replyAndIdle)
-    const approvedManifest = { tools: [], bashPatterns: [] } as unknown as ApprovedManifest
-    await collect(new OpenCodeRuntime({ servers, store: memoryStore(), stageSkills: noSkills }).run(context({ ...tools('ask'), approvedManifest })))
+    await collect(new OpenCodeRuntime({ servers, store: memoryStore(), stageSkills: noSkills }).run(context(tools('ask'))))
     expect(systems(relays[0].calls)).toEqual(['You are Ada.'])
   })
 })

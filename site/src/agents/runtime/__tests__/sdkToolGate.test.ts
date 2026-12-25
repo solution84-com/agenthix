@@ -24,6 +24,7 @@ function ctx(over: Partial<RunContext> = {}): RunContext {
     cwd: '/projects/p1/files',
     agent: { id: 'a', handle: 'coder', name: 'Coder', systemPrompt: null, defaultModel: 'm' },
     credential: null,
+    approvedManifest: { tools: [], bashPatterns: [], approvedAt: 't' },
     riskRules: null,
     packages: { refs: { agent: null, org: null, platform: null }, agentDir: null, orgDir: null, platformDir: null } as unknown as RunContext['packages'],
     boundaryOverride: null,
@@ -83,11 +84,11 @@ describe('sdkToolGate — the Claude adapter, pinned', () => {
   describe('Skill', () => {
     const staged = ['agent-hello', 'org-review']
 
-    it('loads a staged skill whatever the permissions, in a strict, deferred or unattended run, and records it as skill', async () => {
+    it('loads a staged skill whatever the permissions, in a strict or deferred run, and records it as skill', async () => {
       const strict = manifestCtx({ immediateApproval: true, allowedTools: [{ name: 'read_file', state: 'ask' }] })
-      const unattended = ctx({ allowedTools: [{ name: 'read_file', state: 'ask' }] })
+      const deferred = manifestCtx({ allowedTools: [{ name: 'read_file', state: 'ask' }] })
       expect(await call(strict, 'Skill', { skill: 'agent-hello' }, staged)).toEqual({})
-      expect(await call(unattended, 'Skill', { skill: 'org-review' }, staged)).toEqual({})
+      expect(await call(deferred, 'Skill', { skill: 'org-review' }, staged)).toEqual({})
       expect(strict.deferredManifest?.tools).toEqual([])
       expect(rows()).toEqual([
         expect.objectContaining({ toolName: 'skill', toolInput: { skill: 'agent-hello' }, blocked: false }),
@@ -192,37 +193,12 @@ describe('sdkToolGate — the Claude adapter, pinned', () => {
     it('is not enforced for a bypassed agent', async () => {
       expect(await call(manifestCtx({ bypassed: true }), 'Bash', { command: 'make' })).toEqual({})
     })
-
-    it('blocks an ask command without a manifest, with nobody to approve it, and records it', async () => {
-      expect(await call(ctx({ allowedTools: [{ name: 'bash', state: 'ask' }] }), 'Bash', { command: 'make' })).toEqual({ decision: 'block', reason: 'This bash command needs a person\'s approval, and this is a scheduled run with nobody to approve it, so it cannot run here. Carry on without it.' })
-      expect(rows()).toEqual([expect.objectContaining({ toolName: 'bash', blocked: true, blockReason: 'bash-ask-unattended' })])
-    })
   })
 
   describe('other tools', () => {
     it('blocks a never-state tool, and records it', async () => {
       expect(await call(manifestCtx(), 'WebFetch', { url: 'https://x' })).toEqual({ decision: 'block', reason: 'web_fetch is not available for this agent.' })
       expect(rows()).toEqual([expect.objectContaining({ toolName: 'web_fetch', riskLevel: 'FLAGGED', blocked: true, blockReason: 'tool-never' })])
-    })
-
-    it('blocks a never-state tool and a never-state pattern without a manifest too', async () => {
-      const c = ctx({ allowedTools: [{ name: 'web_fetch', state: 'never' }, { name: 'bash', state: 'always' }], allowedBashPatterns: [{ pattern: 'rm', state: 'never' }] })
-      expect(await call(c, 'WebFetch', { url: 'https://x' })).toEqual({ decision: 'block', reason: 'web_fetch is not available for this agent.' })
-      expect(await call(c, 'Bash', { command: 'rm -rf x' })).toEqual({ decision: 'block', reason: 'This bash command pattern is not permitted for this agent.' })
-      // A command no pattern matches follows bash's own state: Always runs it, Ask has nobody to ask here.
-      expect(await call(c, 'Bash', { command: 'ls' })).toEqual({})
-      const asks = ctx({ allowedTools: [{ name: 'bash', state: 'ask' }], allowedBashPatterns: [{ pattern: 'rm', state: 'never' }] })
-      expect(await call(asks, 'Bash', { command: 'ls' })).toEqual({ decision: 'block', reason: 'This bash command needs a person\'s approval, and this is a scheduled run with nobody to approve it, so it cannot run here. Carry on without it.' })
-    })
-
-    it('blocks an ask-state tool without a manifest, and allows an always-state one', async () => {
-      const c = ctx({ allowedTools: [{ name: 'read_file', state: 'ask' }, { name: 'glob_files', state: 'always' }] })
-      expect(await call(c, 'Read', { file_path: '/projects/p1/files/a.ts' })).toEqual({
-        decision: 'block',
-        reason: 'read_file needs a person\'s approval, and this is a scheduled run with nobody to approve it, so it is not available here. Carry on without it.',
-      })
-      expect(await call(c, 'Glob', { pattern: '*.ts' })).toEqual({})
-      expect(rows()[0]).toEqual(expect.objectContaining({ toolName: 'read_file', blocked: true, blockReason: 'tool-ask-unattended' }))
     })
 
     it('allows an always-state tool and an ask-state tool the manifest holds', async () => {
@@ -250,8 +226,9 @@ describe('sdkToolGate — the Claude adapter, pinned', () => {
       expect(r).toEqual({ decision: 'block', reason: 'create_task is not available in this run. This action requires approval before it can proceed. Explain what you were trying to do and why you need access to create_task, then end your turn. The user will review and approve or reject before the run continues.' })
     })
 
-    it('skips the manifest check without a deferred-manifest collector', async () => {
-      expect(await call(manifestCtx({}, null), 'Write', { file_path: 'a.ts' })).toEqual({})
+    it('blocks an ask-state tool the manifest lacks outright when nothing collects deferrals', async () => {
+      expect(await call(manifestCtx({}, null), 'Write', { file_path: 'a.ts' })).toEqual({ decision: 'block', reason: 'write_file is not approved for this run.' })
+      expect(rows()).toEqual([expect.objectContaining({ toolName: 'write_file', blocked: true, blockReason: 'tool-not-in-manifest' })])
     })
 
     it('applies the site risk rules to bash commands, and not to a platform tool', async () => {
