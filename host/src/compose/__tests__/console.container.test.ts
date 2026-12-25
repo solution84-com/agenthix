@@ -1,8 +1,7 @@
 /**
  * The Fleet Console's compose project against a real Docker (`npm run test:container`), laid out as on HQ's machine:
  * its own network with its port published to 127.0.0.1, and HQ's link network, where a stand-in for hq-web runs.
- * Build the Fleet Console's image first, at the repository root:
- * `docker build -f console/docker/Dockerfile -t agenthix-console .` (or name another with CONSOLE_IMAGE).
+ * The Fleet Console's image is this checkout's own, built first when stale (or name another with CONSOLE_IMAGE).
  * It publishes on a free port it chooses on 127.0.0.1 (CONSOLE_TEST_PORT overrides), so it runs beside an installation's
  * Fleet Console, and refuses to start, touching nothing, when that port is held. Its project, container and networks carry a namespace
  * of its own for the run, and every docker command goes through the guard (`containerGuard.ts`), so it can run
@@ -18,7 +17,7 @@ import { CONSOLE_PORT, consoleProject } from '../console'
 import { machineSubnets } from '../../__tests__/containerSubnets'
 import { claimNames, guardedDocker, freePorts, portsTaken, testNamespace } from '../../__tests__/containerGuard'
 
-const IMAGE = process.env.CONSOLE_IMAGE || 'agenthix-console'
+const IMAGE = process.env.CONSOLE_IMAGE || 'imgtest/console:dev'
 let PORT = Number(process.env.CONSOLE_TEST_PORT) || 0
 const NS = testNamespace('console')
 const names = claimNames(NS)

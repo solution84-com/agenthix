@@ -91,6 +91,22 @@ async function warm(server) {
   console.log(`[hq-built] the web page is warm: ${files.length} files in ${Math.round((Date.now() - started) / 1000)} s`)
 }
 
+/** Ends hq's server and the web page's together: when the server ends by itself, or this process is told to stop. */
+export function stopTogether(server, vite) {
+  const stop = async (code) => {
+    server.kill('SIGTERM')
+    // Removed first: a stop that escalates to SIGKILL while Vite closes would leave it behind.
+    rmSync(vite.cacheDir, { recursive: true, force: true })
+    await Promise.race([vite.server.close().catch(() => {}), sleep(5000)])
+    process.exit(code)
+  }
+  server.on('exit', (code) => {
+    console.error(`[hq-built] hq's server exited (${code})`)
+    void stop(code ?? 1)
+  })
+  for (const signal of ['SIGTERM', 'SIGINT', 'SIGHUP']) process.on(signal, () => void stop(0))
+}
+
 async function main() {
   if (!existsSync(join(SERVER, 'bundle/server.js'))) {
     console.error('[hq-built] hq has no server bundle: run `node scripts/regression/hq-built.mjs --build` first')
@@ -104,19 +120,7 @@ async function main() {
     stdio: 'inherit',
     env: { ...process.env, NODE_ENV: 'development' },
   })
-  const vite = await startVite()
-  const stop = async (code) => {
-    server.kill('SIGTERM')
-    // Removed first: a stop that escalates to SIGKILL while Vite closes would leave it behind.
-    rmSync(vite.cacheDir, { recursive: true, force: true })
-    await Promise.race([vite.server.close().catch(() => {}), sleep(5000)])
-    process.exit(code)
-  }
-  server.on('exit', (code) => {
-    console.error(`[hq-built] hq's server exited (${code})`)
-    void stop(code ?? 1)
-  })
-  for (const signal of ['SIGTERM', 'SIGINT', 'SIGHUP']) process.on(signal, () => void stop(0))
+  stopTogether(server, await startVite())
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

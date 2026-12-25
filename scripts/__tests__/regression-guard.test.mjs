@@ -17,7 +17,7 @@ const ps = `
  101   100 npm exec vitest run
  102   101 node /w/hq/node_modules/.bin/vitest run
  200     1 node /other/hq/node_modules/.bin/vitest run
- 300     1 /bin/zsh heavy.sh npx tsc --noEmit
+ 300     1 /bin/zsh queue.sh npx tsc --noEmit
  400     1 node /x/node_modules/.bin/playwright test
  500     1 /x/wasp-bin compile
  700     1 /x/wasp-bin start
@@ -50,10 +50,10 @@ test('the memory watch stops the run once when free memory drops under a tenth',
   assert.deepEqual(aborted, [8])
 })
 
-test('a shell naming a test command is not a heavy run: heavy waiting in the queue, an agent\'s zsh -c', () => {
+test('a shell naming a test command is not a heavy run: a script waiting for its turn, an agent\'s zsh -c', () => {
   const list = [
-    { pid: 10, ppid: 1, command: "/bin/zsh -c cd /x && heavy env CI=1 npx playwright test e2e/a.spec.ts" },
-    { pid: 11, ppid: 10, command: '/bin/bash /Users/u/.local/bin/heavy env CI=1 npx playwright test e2e/a.spec.ts' },
+    { pid: 10, ppid: 1, command: "/bin/zsh -c cd /x && queue env CI=1 npx playwright test e2e/a.spec.ts" },
+    { pid: 11, ppid: 10, command: '/bin/bash /usr/local/bin/queue env CI=1 npx playwright test e2e/a.spec.ts' },
     { pid: 12, ppid: 1, command: 'bash -c vitest run' },
   ]
   assert.equal(otherHeavyRun({ processes: list, self: 100 }), null)

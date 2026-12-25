@@ -15,7 +15,9 @@
 //   --mode close-out   (default) nothing else is running: one claim on the heavy lock for the whole run, its steps
 //                      at the same time inside it, longest first, as many as the machine has room for (schedule.mjs)
 //   --mode shared      other work shares the machine: the groups one after another, every step through the machine's
-//                      heavy lock (HEAVY_LOCK, else /tmp/machine-heavy.lock), one Vitest worker, one Playwright worker
+//                      heavy lock (HEAVY_LOCK, else /tmp/machine-heavy.lock), one Vitest worker, one Playwright worker.
+//                      It waits for memory, never for idle processors
+//   --workers <n>      shared: this many workers of each kind instead of one, hq's test databases too
 //   --only <names>     only these groups or steps, comma-separated (prepare, units, integration, docker, stacks); prepare runs
 //                      whenever a later group needs it unless --no-prepare
 //   --logs <folder>    where the logs go (a new folder under the system's temporary folder)
@@ -52,26 +54,28 @@
 //   --dry-run          list the steps and stop
 //   --help             this text
 //
+// A full run can be several, one group each (--full --only units, …): join.mjs reads their records as one result.
+//
 // <logs>/summary.txt has one line per step as it finishes; <logs>/summary.json the whole record; <logs>/<step>.log
 // each step's output.
-import { execFileSync, spawn } from 'node:child_process'
+import { spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { appendFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { availableParallelism, loadavg, totalmem } from 'node:os'
 import { basename, dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { exactPattern, fromVitest, rerunVerdict, summaryLine } from './results.mjs'
 import { HEAVY_LOCK, defaultLogs, freeMemoryPercent, heldByParent, lightSlotsInUse, markNeverIndexed, releaseLock, swapUsedMb, takeLock, waitForMemory, writeLightAllowed } from './machine.mjs'
 import { MemoryWatch, otherHeavyRun, readProcesses } from './guard.mjs'
-import { GROUPS, baseEnv, fullSelection, planSteps, selectionFromAffected } from './steps.mjs'
-import { previewFlagsIn } from '../preview-flags.mjs'
-import { LIGHT_MAX, estimates, lightAllowance, longestFirst, readCores, readDurations, schedule, slotRange, weights, writeCores, writeDurations } from './schedule.mjs'
+import { GROUPS, baseEnv } from './steps.mjs'
+import { chosenSteps, printPlan, tooFewSlots } from './plan.mjs'
+import { LIGHT_MAX, estimates, lightAllowance, readCores, readDurations, schedule, weights, writeCores, writeDurations } from './schedule.mjs'
 import { CpuMeter } from './cpu.mjs'
 import { insideQueue, queueCommand, runThroughQueue } from './queue.mjs'
 import { startTestDatabase } from './testdb.mjs'
 import { ROOT } from './stack.mjs'
-import { readChanges } from './changes.mjs'
 import { reminderLines } from './reminders.mjs'
+import { worktreeTree } from '../images/keys.mjs'
 import { dockerConfigWithoutHelper } from '../dev/docker-config.mjs'
 
 const MAX_RERUNS = 25
@@ -83,7 +87,7 @@ const KEPT_CORES = join(ROOT, 'node_modules/.cache/regression/cores.json')
 
 function parseArgs(argv) {
   const o = { mode: 'close-out', base: 'main', full: false, only: null, logs: null, minFree: 25, dryRun: false, prepare: true,
-    maxGroups: Infinity, maxStacks: Infinity, durations: null, slots: null, lightMax: LIGHT_MAX, upgradeTest: false }
+    maxGroups: Infinity, maxStacks: Infinity, durations: null, slots: null, lightMax: LIGHT_MAX, upgradeTest: false, workers: 1 }
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]
     const next = () => argv[++i]
@@ -95,6 +99,7 @@ function parseArgs(argv) {
     else if (a === '--min-free-memory') o.minFree = Number(next())
     else if (a === '--max-groups') o.maxGroups = Number(next())
     else if (a === '--max-stacks') o.maxStacks = Number(next())
+    else if (a === '--workers') o.workers = Number(next())
     else if (a === '--slots') o.slots = Number(next())
     else if (a === '--light-max') o.lightMax = Number(next())
     else if (a === '--durations') o.durations = resolve(next())
@@ -109,30 +114,10 @@ function parseArgs(argv) {
     } else throw new Error(`unknown option ${a} (--help lists them)`)
   }
   if (!['close-out', 'shared'].includes(o.mode)) throw new Error('--mode is close-out or shared')
+  if (!Number.isInteger(o.workers) || o.workers < 1) throw new Error('--workers is a whole number of at least 1')
+  if (o.slots !== null && (!Number.isInteger(o.slots) || o.slots < 1)) throw new Error('--slots is a whole number of at least 1')
+  if (o.workers > 1 && o.mode !== 'shared') throw new Error('--workers is for --mode shared: close-out sizes each step itself')
   return o
-}
-
-/** The image parts whose kept image (imgtest/<part>:dev) is missing or was built from other content. */
-function staleImageParts() {
-  const keys = JSON.parse(execFileSync('node', ['scripts/images/keys.mjs', '--worktree', '--json'], { cwd: ROOT, encoding: 'utf8' }))
-  const label = (part) => {
-    try {
-      return execFileSync('docker', ['image', 'inspect', '-f', '{{index .Config.Labels "content-key"}}', `imgtest/${part}:dev`],
-        { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()
-    } catch {
-      return ''
-    }
-  }
-  return Object.keys(keys).filter((part) => label(part) !== keys[part])
-}
-
-/** The steps' selection, and the image parts this run will build (the image start test builds only those). */
-function selection(o) {
-  const changes = readChanges({ root: ROOT, base: o.base, asked: o.upgradeTest })
-  const stale = staleImageParts()
-  if (o.full) return { sel: fullSelection({ changes, previewPass: previewFlagsIn().length > 0 }), stale }
-  const result = JSON.parse(execFileSync('node', ['scripts/affected.mjs', o.base, '--json'], { cwd: ROOT, encoding: 'utf8' }))
-  return { sel: selectionFromAffected(result, { staleImageParts: stale, changes }), stale }
 }
 
 // The steps running now. Stopped with the runner, so that a stopped run leaves no suite, stack or server behind: each
@@ -222,8 +207,10 @@ async function runStep(step, ctx, sized = null) {
   const env = { ...ctx.base, ...step.env }
   if (step.secretsKey) env.SECRETS_MASTER_KEY = randomBytes(32).toString('base64')
   if (ctx.mode === 'shared') {
-    env.VITEST_MAX_WORKERS = '1'
-    env.E2E_WORKERS = '1'
+    const workers = String(ctx.workers)
+    env.VITEST_MAX_WORKERS = workers
+    env.E2E_WORKERS = workers
+    if (step.dbWorkers) env.TEST_DB_WORKERS = workers
     env.NODE_OPTIONS = `--max-old-space-size=3072 ${env.NODE_OPTIONS ?? ''}`.trim()
   } else {
     const workers = String(sized?.workers ?? 1)
@@ -317,23 +304,36 @@ async function runGroup(group, steps, ctx) {
  */
 const releasedOnExit = new Set()
 
+const keptCores = (deps) => deps.coresPath ?? (deps.durationsPath ? join(dirname(deps.durationsPath), 'cores.json') : KEPT_CORES)
+
+/** Too few slots, said before the queue is asked for a turn. Only for a number the caller gave: it takes planning the run. */
+function refusedBeforeQueue(o) {
+  if (o.slots === null || o.mode === 'shared') return null
+  const { steps } = chosenSteps(o, {}, o.logs ?? '')
+  return tooFewSlots(o, steps, o.slots, weights(steps, readCores(KEPT_CORES)))
+}
+
 export async function main(argv, deps = {}) {
   stopping = null
   const o = parseArgs(argv)
   const logs = o.logs ?? defaultLogs()
   mkdirSync(logs, { recursive: true })
+  // An earlier run's record must not stand for this one if this one is refused or killed (join.mjs reads it).
+  if (!o.dryRun) rmSync(join(logs, 'summary.json'), { force: true })
   for (const line of (deps.reminders ?? (() => reminderLines({ root: ROOT })))()) console.log(line)
-  const { sel, stale } = deps.steps ? { sel: null, stale: deps.staleImageParts ?? [] } : selection(o)
-  let steps = deps.steps ?? planSteps(sel, { logs })
-  if (o.only) steps = steps.filter((s) => o.only.has(s.group) || o.only.has(s.id) || (o.prepare && s.group === 'prepare'))
-  if (!o.prepare) steps = steps.filter((s) => s.group !== 'prepare')
+  const { sel, stale, steps } = chosenSteps(o, deps, logs)
   console.log(`regression: ${o.full ? 'full' : `what the change from ${o.base} reaches`}, ${o.mode} mode; logs in ${logs}`)
   if (sel) console.log(sel.upgradeTest ? `  the upgrade test runs: ${sel.upgradeTest}` : `  no upgrade test: nothing it proves changed since ${o.base} (--upgrade-test runs it anyway)`)
   const durationsPath = deps.durationsPath ?? KEPT_DURATIONS
   const est = estimates(steps, readDurations(o.durations ?? durationsPath), { imagesToBuild: stale.length })
-  const coresPath = deps.coresPath ?? (deps.durationsPath ? join(dirname(deps.durationsPath), 'cores.json') : KEPT_CORES)
+  const coresPath = keptCores(deps)
   const weight = deps.weight ?? weights(steps, readCores(coresPath))
   printPlan(o, steps, est, o.slots ?? deps.cores ?? CORES, deps.cores ?? CORES, weight)
+  const tooFew = tooFewSlots(o, steps, o.slots ?? deps.cores ?? CORES, weight)
+  if (tooFew) {
+    console.log(tooFew)
+    return false
+  }
   if (o.dryRun) return true
   const lockPath = deps.lockPath ?? HEAVY_LOCK
   const queued = deps.queued ?? insideQueue()
@@ -342,8 +342,8 @@ export async function main(argv, deps = {}) {
   // waits in it names the test run it will start, so looking for other test processes here would find those.
   if (o.mode === 'close-out' && !queued) {
     // The whole run is one claim on the machine-wide lock: its steps run in parallel inside it, and other heavy work
-    // waits. Released on every way out, the 10%-memory stop and Ctrl-C included. Started under a holder's claim
-    // (heavy.sh --whole), it runs inside that one.
+    // waits. Released on every way out, the 10%-memory stop and Ctrl-C included. Started under a holder's claim,
+    // it runs inside that one.
     if (claimWhole) await takeLock(lockPath, process.pid, 3000, { what: `regression, close-out mode (${o.full ? 'full' : `from ${o.base}`})`, repo: basename(ROOT), say: console.log, whole: true })
     // During the builds, one step at a time: light commands get the floor and the rest of the budget.
     writeLightAllowed(lockPath, lightAllowance({ free: (deps.read ?? freeMemoryPercent)(), memoryHold: false, live: 0, spare: (o.slots ?? deps.cores ?? CORES) - 2, max: o.lightMax }))
@@ -371,36 +371,16 @@ export async function main(argv, deps = {}) {
   }
 }
 
-function printPlan(o, steps, est, slots, cores, weight) {
-  if (o.mode === 'shared') {
-    for (const g of GROUPS) {
-      const ids = steps.filter((s) => s.group === g).map((s) => s.id)
-      if (ids.length) console.log(`  ${g}: ${ids.join(', ')}`)
-    }
-    return
-  }
-  const prepare = steps.filter((s) => s.group === 'prepare')
-  if (prepare.length) console.log(`  first, one after another: ${prepare.map((s) => s.id).join(', ')}`)
-  console.log(`  then longest first, within ${slots} slots (a step's slots times its measured weight) while the load is under ${cores}`)
-  console.log(`  (a one-slot step up to ${cores * 1.5}) and memory above ${o.minFree}% free,`)
-  console.log(`  keeping one slot free for a light command beside it, and giving light commands the slots it cannot use (1 to ${o.lightMax}; none under 30% free memory):`)
-  for (const [i, s] of longestFirst(steps.filter((x) => x.group !== 'prepare'), est).entries()) {
-    const { min, max } = slotRange(s)
-    const slots = min === max ? `${min} slot${min > 1 ? 's' : ''}` : `${min}–${max} slots`
-    const sized = s.workers ? ` (${s.stackSlots ? `${s.stackSlots} for its stack, ` : ''}${s.workers[0]}–${s.workers[1]} workers${s.dbWorkers ? ', a test database each' : ''})` : ''
-    const w = weight.get(s.id) ?? 1
-    console.log(`  ${String(i + 1).padStart(3)}. ${s.id.padEnd(22)} ${s.group.padEnd(12)} ~${String(est.get(s.id)).padStart(4)} s  ${slots}${w > 1 ? ` x${w}` : ''}${sized}${s.lane ? `  after the ${s.lane} steps before it` : ''}`)
-  }
-}
-
 async function runAll(o, steps, logs, deps, lockPath, wholeClaim) {
   markNeverIndexed(logs)
-  const ctx = { mode: o.mode, logs, minFree: o.minFree, base: baseEnv(process.env), records: [], groups: {}, lockPath, wholeClaim, queued: deps.queued, crashed: [],
+  const ctx = { mode: o.mode, workers: o.workers, logs, minFree: o.minFree, base: baseEnv(process.env), records: [], groups: {}, lockPath, wholeClaim, queued: deps.queued, crashed: [],
     readings: { ...(deps.read && { read: deps.read }), ...(deps.swap && { swap: deps.swap }), ...(deps.everyMs && { everyMs: deps.everyMs }) } }
   const watch = new MemoryWatch({ ...(deps.read && { read: deps.read }), ...(deps.everyMs && { everyMs: deps.everyMs }),
     onAbort: (free) => stopRun(`free memory fell to ${free}%`) })
   watch.start()
   writeFileSync(join(logs, 'summary.txt'), '')
+  const readTree = deps.tree ?? (() => worktreeTree(ROOT))
+  const tree = readTree()
   const started = Date.now()
   let ok = await runGroup('prepare', steps, ctx)
   // The run's own database server, for every step after the builds (testdb.mjs); removed on every way out.
@@ -455,14 +435,17 @@ async function runAll(o, steps, logs, deps, lockPath, wholeClaim) {
   }
   const ran = new Set(ctx.records.filter((r) => !r.notRun).map((r) => r.id))
   const notRun = steps.filter((s) => !ran.has(s.id)).map((s) => s.id)
-  if (stopping) ok = false
+  const filesChanged = readTree() !== tree
+  // A full run speaks for one state of the files.
+  if (stopping || (filesChanged && o.full)) ok = false
   const lines = [`${ok ? 'PASS' : 'FAIL'}  regression  ${ctx.records.filter((r) => !r.ok && !r.notRun).length} of ${ran.size} steps failed  ${Math.round((Date.now() - started) / 1000)} s`]
+  if (filesChanged) lines.push('CHANGED  files changed while it ran, so not every step tested the same ones')
   if (stopping) lines.push(`STOPPED  ${stopping}; did not run: ${notRun.join(', ') || 'none'}`)
   for (const line of lines) {
     console.log(line)
     appendFileSync(join(logs, 'summary.txt'), `${line}\n`)
   }
-  writeFileSync(join(logs, 'summary.json'), `${JSON.stringify({ ok, mode: o.mode, full: o.full, base: o.base, durationMs: Date.now() - started, stopped: stopping, notRun, groups: ctx.groups, steps: ctx.records.filter((r) => !r.notRun) }, null, 2)}\n`)
+  writeFileSync(join(logs, 'summary.json'), `${JSON.stringify({ ok, mode: o.mode, full: o.full, base: o.base, tree, filesChanged, durationMs: Date.now() - started, stopped: stopping, notRun, groups: ctx.groups, steps: ctx.records.filter((r) => !r.notRun) }, null, 2)}\n`)
   return ok
 }
 
@@ -470,7 +453,12 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const args = process.argv.slice(2)
   const queue = queueCommand(process.env, args)
   if (queue) {
-    parseArgs(args) // A wrong option is said now, not when the turn comes.
+    const o = parseArgs(args) // A wrong option, or too few slots, is said now, not when the turn comes.
+    const refused = refusedBeforeQueue(o)
+    if (refused) console.log(refused)
+    // An earlier run's record must not stand for this one, whatever becomes of it in the queue (join.mjs reads it).
+    if (o.logs) rmSync(join(o.logs, 'summary.json'), { force: true })
+    if (refused) process.exit(1)
     process.exit(await runThroughQueue(queue, [process.execPath, fileURLToPath(import.meta.url), ...args]))
   }
   stopOnSignals()

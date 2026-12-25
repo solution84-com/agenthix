@@ -1,8 +1,8 @@
 // How close-out mode fills the machine while it holds the heavy lock (everything else waits behind it, so it should
 // finish as fast as it safely can). Steps start longest first. A live budget decides when the next one starts: only
 // while the 1-minute load is under the processor count, free memory is above its floor and swap is not growing, and
-// only when the step's slots fit beside the slots of the steps running (and the light commands heavy.sh lets run beside
-// the run). A step is sized when it starts: a Vitest step gets as many workers as there are free slots, up to its most.
+// only when the step's slots fit beside the slots of the steps running (and the light commands running beside the
+// run in the lock's shared slots). A step is sized when it starts: a Vitest step gets as many workers as there are free slots, up to its most.
 //
 // A step's slots (steps.mjs declares them): `slots` for a step of fixed weight (1 when unsaid); `workers: [min, max]`
 // for a step sized at its start, whose slots are its workers plus `stackSlots` (the servers of an e2e run's stack).
@@ -24,9 +24,9 @@ export const DEFAULT_SECONDS = {
   'core-package': 40, 'console-build': 20,
 }
 const UNKNOWN_SECONDS = 5
-// What one light command beside the run (heavy --light) is counted as: a slot of processor, and about this much memory.
+// What one light command beside the run is counted as: a slot of processor, and about this much memory.
 export const LIGHT_SLOT_MB = 1024
-// Light commands are allowed only while at least this much memory is free (heavy.sh holds them under it too).
+// Light commands are allowed only while at least this much memory is free.
 export const LIGHT_MIN_FREE = 30
 export const LIGHT_MAX = 4
 
@@ -135,6 +135,12 @@ export function sizeStep(step, free, weight = 1) {
   if (!step.workers) return { slots: cost(min), declared: min, workers: null }
   const declared = Math.max(min, Math.min(max, Math.floor(free / weight + 1e-9)))
   return { slots: cost(declared), declared, workers: declared - (step.stackSlots ?? 0) }
+}
+
+/** The steps no budget of `slots` has room for, even alone, and what each needs: the scheduler would wait for ever. */
+export function neverFit(steps, slots, weight = new Map()) {
+  return steps.filter((s) => !sizeStep(s, slots, weight.get(s.id) ?? 1))
+    .map((s) => ({ id: s.id, needs: Math.ceil(slotRange(s).min * (weight.get(s.id) ?? 1) - 1e-9) }))
 }
 
 /** A step's priority: its own expected seconds, and for a step in a lane, those of the lane's steps after it too. */

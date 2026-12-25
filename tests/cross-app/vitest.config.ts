@@ -23,11 +23,15 @@ class FilenameSequencer extends BaseSequencer {
   }
 }
 
+// One file at a time, always: Vitest lets VITEST_MAX_WORKERS override the setting below.
+delete process.env.VITEST_MAX_WORKERS
+
 export default defineConfig({
   test: {
     include: ['**/*.test.ts'],
     exclude: ['**/node_modules/**', '**/*.unit.test.ts'],
-    globalSetup: ['./globalSetup.ts', './developmentFailuresSetup.ts'],
+    // The first is torn down last: it removes what the run's own teardown did not reach.
+    globalSetup: ['../../scripts/test-containers/setup.mjs', './globalSetup.ts', './developmentFailuresSetup.ts'],
     setupFiles: ['./harness/featuresSetup.ts'],
     fileParallelism: false,
     sequence: { concurrent: false, sequencer: FilenameSequencer },

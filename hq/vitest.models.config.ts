@@ -17,6 +17,9 @@ if (fs.existsSync(dev)) {
   if (process.env.MODEL_CHECK_API_KEY === undefined && key) process.env.MODEL_CHECK_API_KEY = key
 }
 
+// One file at a time, always: Vitest lets VITEST_MAX_WORKERS override the setting below.
+delete process.env.VITEST_MAX_WORKERS
+
 // The model checks (src/conversations/__modelchecks__/README.md): real model calls, on demand and before a release.
 // Not the unit suite's provider guard, which fails any call to a model; the same storage and environment set-up
 // otherwise, and the same stand-in for wasp/server, so nothing here can reach a database.

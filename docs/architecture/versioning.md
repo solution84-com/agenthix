@@ -167,7 +167,9 @@ is built once per content and reused until its code changes, so a patch to one p
   attests it; before building a part it reuses an image that tag names when the image is attested by the release
   build ([releases.md](releases.md)). A `build-…` tag is never offered as a
   version: the host service lists only release-version tags. On a dev machine the start test keeps its images as
-  `imgtest/<part>:dev` with the key in a label, and builds only the parts whose key differs.
+  `imgtest/<part>:<tag>` with the key in a label, and builds only the parts whose key differs. The tag is `dev` in an
+  ordinary clone, and the folder's name with a hash of its path in a git worktree, so one checkout's build never replaces the images another's
+  tests run on (`scripts/images/tag.mjs`).
 
 ## The protocols
 

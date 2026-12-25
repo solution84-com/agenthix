@@ -37,7 +37,7 @@ export function ownTree(processes, self) {
 // A development server (`wasp start`) is not a heavy run: a person may keep theirs open. Compiling or building is.
 const HEAVY = [['vitest', /\bvitest\b/], ['playwright', /\bplaywright\b/], ['wasp', /\bwasp(-bin)?\s+(compile|build)\b/]]
 
-// A shell is never the run itself: `heavy` (a bash script) waiting in the lock's queue and an agent's `zsh -c` name the
+// A shell is never the run itself: a script waiting for the lock and an agent's `zsh -c` name the
 // test command without running it. The run they start is a child of its own, and that child is what counts.
 const SHELL = /^(\S*\/)?(ba|z|da|fi)?sh$/
 

@@ -35,6 +35,7 @@ function bundle(files: Record<string, string>): Uint8Array {
 beforeEach(async () => {
   root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'artefacts-')))
   process.env.SITE_ROOT = root
+  delete process.env.AGENT_CONTAINER_ISOLATION
   forgetRunScratch()
   await registerRunScratch(RUN.runId, RUN.sessionId, KEY)
   scratch = runScratchFor(KEY)

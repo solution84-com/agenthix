@@ -27,73 +27,17 @@ import {
 import { siteDb } from './db'
 import { recordSiteId } from './siteLeftovers'
 import { type AppHandle, pollUntilReady, readPid, stopHandle } from './appProcess'
+import { endAppsWithThisProcess } from './processOwner'
 import { spawnApp } from './spawnApp'
 
 let hqHandle: AppHandle | null = null
 let siteHandle: AppHandle | null = null
 let relayHandle: AppHandle | null = null
 
-// Armed only by globalSetup.ts (via markAsProcessOwner, below) — never by a
-// test-file worker. Tightened while chasing a real cross-file hq death (plan
-// 5f task 5 — see spawnApp's own comment (spawnApp.ts) for the actual root cause that
-// investigation found; this hook turned out not to be it, but the same
-// investigation surfaced this as a real, separate latent bug worth closing
-// while in here). apps.ts is imported into every process that touches this
-// harness, globalSetup's own process AND each per-test-file worker alike
-// (db.ts's own comment already documents this split for its Prisma clients).
-// 01-registration.test.ts's restart scenario calls startHq()/startSite()
-// itself mid-file to exercise a real restart — which sets
-// hqHandle/siteHandle in THAT WORKER's own module state, not globalSetup's.
-// Left unguarded, the exit-hook below would fire when that worker process
-// wound down at the end of its own file — an ordinary, successful exit,
-// nothing like the Ctrl-C case the hook exists for — and SIGKILL the very hq
-// process 01 had just restarted, out from under every file that runs after
-// it. Only globalSetup's process is ever responsible for these apps'
-// full-run lifecycle (its own returned `cleanup` is what the harness
-// actually relies on for orderly teardown — see globalSetup.ts), so only it
-// should ever be allowed to fire this last-resort path.
-let isProcessOwner = false
+/** Called by globalSetup.ts alone: its process ends the apps when it ends (processOwner.ts). */
 export function markAsProcessOwner(): void {
-  isProcessOwner = true
-  // A closed terminal: vitest has no handler for it, and a process it ends runs no 'exit' listener (below).
-  process.on('SIGHUP', () => process.exit(129))
+  endAppsWithThisProcess(() => [readPid('hq') ?? hqHandle?.child.pid, readPid('site') ?? siteHandle?.child.pid, readPid('relay') ?? relayHandle?.child.pid])
 }
-
-// Last-resort orphan guard: vitest's own SIGINT handler calls process.exit()
-// synchronously on Ctrl-C, which skips awaiting globalSetup's teardown (and
-// detached children never receive the terminal's SIGINT directly, since
-// spawnApp puts them in their own process group). 'exit' listeners DO still
-// run during a synchronous process.exit(), so this is the only hook left
-// that can reach the process groups before this process itself is gone —
-// best-effort, synchronous, no async cleanup possible at this point.
-process.on('exit', () => {
-  if (!isProcessOwner) return
-  for (const [name, handle] of [
-    ['hq', hqHandle],
-    ['site', siteHandle],
-    ['relay', relayHandle],
-  ] as const) {
-    // F: the pid file is read FIRST, not the module-level handle — this
-    // process's own hqHandle/siteHandle go stale the moment a worker
-    // restarts an app mid-run (01-registration's hq-restart scenario spawns
-    // a NEW child in a DIFFERENT process, per this module's own header
-    // comment on the pid-file design), and by the time this hook fires on
-    // Ctrl-C the handle here may name a pid that has already been recycled
-    // by the OS for something unrelated. readPid() is a synchronous
-    // readFileSync — safe to call from an 'exit' listener — so it always
-    // reflects whichever process most recently spawned this app, in any
-    // process; the handle's own pid is only a fallback for the case no pid
-    // file exists at all (nothing was ever spawned).
-    const pid = readPid(name) ?? handle?.child.pid
-    if (pid == null) continue
-    try {
-      process.kill(-pid, 'SIGKILL')
-    } catch {
-      // already gone
-    }
-  }
-})
-
 
 /**
  * HQ_PAIRING_SECRET is blanked (empty string, not deleted) for both apps unless

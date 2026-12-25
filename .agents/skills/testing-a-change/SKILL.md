@@ -89,10 +89,21 @@ hq's integration suite shares the machine with a database of its own and two wor
 A large job never contains a build or a download that could take its turn before it as a small or medium one: install
 packages, pull images and compile first. Large steps share a job only when they share a slow setup; the others
 are jobs of their own, each asked for once the one before has ended, so that others get a turn in between. So a full
-regression is several jobs, each with a `REGRESSION_QUEUE` for its own size: `--only prepare` for the builds the other
-groups run from, then `--no-prepare` with `--only units`, `integration`, `docker` and `stacks` in turn. The `docker`
-group stays whole, because its tests share the image builds: an image is built and tested in one turn. Never compile or
-build in a worktree while its tests run.
+regression is several jobs, each with a `REGRESSION_QUEUE` for its own size, then one result:
+
+```bash
+LOGS=<a new folder outside the checkout>
+run() { node scripts/regression/run.mjs --full --mode shared --workers 2 --logs "$LOGS/$1" --only "$@"; }
+run prepare                # the builds the others run from; stop here if it fails
+run units --no-prepare     # then integration, docker and stacks the same way, one after another
+node scripts/regression/join.mjs "$LOGS"/{prepare,units,integration,docker,stacks}
+```
+
+`--mode shared` runs one step at a time and never waits for idle processors. The join fails when a step of the full plan
+did not run or files changed since the first of them. To run a failed step again, give it a new folder
+(`--only <step>`) and name that folder too: it replaces the failure, and the result says so. After `images` runs again,
+so must the steps that test them, so run the `docker` group again whole. When you ask for the upgrade test with
+`--upgrade-test`, give it to the `docker` run and to the join. Never compile or build in a worktree while its tests run.
 
 ## Running a regression: `scripts/regression/run.mjs`
 
@@ -120,7 +131,8 @@ node scripts/regression/run.mjs --full             # the full regression
   up to five minutes for one that is ending). After the builds, its steps start longest first (by the durations the
   checkout's last close-out run kept, else a committed table); the next one starts only while the 1-minute load is under
   the processor count (a one-slot step up to one and a half times it), free memory is at least 25% and swap is not
-  growing, and its slots fit in the budget (the processor count, `--slots`). A step's slots are weighed by the
+  growing, and its slots fit in the budget (the processor count, `--slots`; a budget some step can never fit in is
+  refused before anything starts). A step's slots are weighed by the
   processors it was measured using in the last run (kept in `node_modules/.cache/regression/cores.json`). A Vitest or
   Playwright step gets the free slots as workers when it starts, up to its most (hq integration 8, each with a test
   database of its own). The Docker steps run one after another. Beside it, light commands (their files'
@@ -149,6 +161,10 @@ node scripts/regression/run.mjs --full             # the full regression
   its flag setting. So the runs overlap, never touch the development servers or databases, and the Preview pass leaves
   nothing switched on. hq runs from one build (`scripts/regression/hq-built.mjs --build`, made once before the
   groups start), since two `wasp start` in one checkout restart each other.
+- **A stopped run leaves no container behind**: host's and the site's container suites and the cross-app suite each run
+  beside a small process of their own (`scripts/test-containers/`), which removes the containers and networks that run
+  made, and only those, however it ended, killed outright included. Volumes and images stay. A test that starts a
+  container calls `docker` through `PATH`, or takes its name from `testNamespace` (host), so that the process knows it.
 - **It starts with the repository's reminders**: a line when the monthly dependency updates or a security alert are
   due (`scripts/deps/due.mjs` and `security.mjs`, `--line`); a reminder never fails or holds up the run. Then it says
   whether the upgrade test runs, and why.

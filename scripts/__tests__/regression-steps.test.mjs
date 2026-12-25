@@ -47,9 +47,10 @@ test('the full regression runs what CI proves besides the suites: the rules, the
   assert.equal(by('hq-build').env.NODE_OPTIONS, '--max-old-space-size=6144')
 })
 
-test("console-web's build, the guide's capture and its comparison run one after another, the token from the GitHub login when none is given", () => {
+test("console-web's build is made before every group, and the guide's capture and its comparison run one after another, the token from the GitHub login when none is given", () => {
   const steps = planSteps(fullSelection(), { logs: '/logs' })
-  assert.deepEqual(steps.filter((s) => s.lane === 'guide').map((s) => s.id), ['console-web-build', 'guide-capture', 'guide-compare'])
+  assert.deepEqual(steps.filter((s) => s.lane === 'guide').map((s) => s.id), ['guide-capture', 'guide-compare'])
+  assert.equal(steps.find((s) => s.id === 'console-web-build').group, 'prepare')
   const compare = steps.find((s) => s.id === 'guide-compare')
   assert.equal(compare.cwd, 'hq')
   assert.match(compare.cmd.at(-1), /GH_TOKEN="\$\{GH_TOKEN:-\$\(gh auth token 2>\/dev\/null \|\| true\)\}" npm run guide:compare/)
@@ -130,7 +131,7 @@ test('changed image parts are start-tested, then the install test runs', () => {
 })
 
 test("no step inherits the caller's secrets key, flag switch or run state", () => {
-  const env = baseEnv({ PATH: '/bin', SECRETS_MASTER_KEY: 'k', TEST_PREVIEW_FEATURES: '1', DEV_FEATURES: 'cloud', CROSSAPP_PORTS: '1,2', E2E_TASK_KEY: 'x', VITEST_MAX_WORKERS: '1', DATABASE_URL: 'u' })
+  const env = baseEnv({ PATH: '/bin', SECRETS_MASTER_KEY: 'k', TEST_PREVIEW_FEATURES: '1', DEV_FEATURES: 'cloud', CROSSAPP_PORTS: '1,2', E2E_TASK_KEY: 'x', VITEST_MAX_WORKERS: '1', AGENT_CONTAINER_ISOLATION: 'true', DATABASE_URL: 'u' })
   assert.deepEqual(env, { PATH: '/bin', DATABASE_URL: 'u', WASP_TELEMETRY_DISABLE: '1' })
 })
 
@@ -169,7 +170,7 @@ test('a limiter runs at most its limit at once', async () => {
   assert.equal(most, 2)
 })
 
-test('the heavy lock says who holds it in the files heavy.sh reads, and a waiter says so', async () => {
+test('the heavy lock says who holds it in the files of its folder, and a waiter says so', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'regression-lock-'))
   const lock = join(dir, 'heavy.lock')
   try {

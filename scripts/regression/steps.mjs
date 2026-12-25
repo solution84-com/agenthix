@@ -90,6 +90,8 @@ export function planSteps(sel, { logs }) {
   // with the old columns, and the site doesn't start.
   add(has('site') || stacks, plain('site-client', 'prepare', 'site', ['npx', 'prisma', 'generate']))
   add(has('hq') || stacks, plain('hq-build', 'prepare', '.', ['node', 'scripts/regression/hq-built.mjs', '--build'], { env: HQ_HEAP }))
+  // Before every group: the guide's capture, in another group and perhaps another run, uses this build.
+  add(has('console-web') || sel.e2e, plain('console-web-build', 'prepare', 'console-web', ['npm', 'run', 'build']))
   add(stacks, plain('relay-build', 'prepare', 'relay', ['npm', 'run', 'build']))
   add(stacks, plain('platform-guide', 'prepare', 'hq', ['node', 'scripts/guide/build-platform-guide.mjs']))
   add(sel.crossApp, plain('cross-app-install', 'prepare', 'tests/cross-app', ['sh', '-c', '[ -d node_modules ] || npm ci --no-audit --no-fund']))
@@ -112,11 +114,9 @@ export function planSteps(sel, { logs }) {
     steps.push(plain(`${m}-typecheck`, 'units', m, m === 'ui' ? ['npx', 'tsc', '--noEmit'] : ['npm', 'run', 'typecheck']))
     if (m === 'site') steps.push(plain('site-plugin-typecheck', 'units', 'site/opencode-plugin', ['npm', 'run', 'typecheck']))
     steps.push(vitest(`${m}-test`, 'units', m, 'test'))
-    // The builds CI makes, and the host service's bundles started as its image starts them. console-web's build is
-    // the one the guide's capture makes again, into the same folder, so the two run one after the other.
+    // The builds CI makes, and the host service's bundles started as its image starts them. console-web's is in prepare.
     if (m === 'host') steps.push(plain('host-build', 'units', m, ['sh', '-c', 'npm run build && npm run check:bundles']))
     if (m === 'console') steps.push(plain('console-build', 'units', m, ['npm', 'run', 'build']))
-    if (m === 'console-web') steps.push(plain('console-web-build', 'units', m, ['npm', 'run', 'build'], { lane: 'guide' }))
     // The command-line client as a person installs it: built, packed, installed from the packed file and run with Node.
     if (m === 'cli') steps.push(plain('cli-package', 'units', m, ['sh', '-c', 'npm run build && npm run check:package']))
   }
@@ -147,8 +147,9 @@ export function planSteps(sel, { logs }) {
   // A Postgres container of its own, and Prisma: no image built, so it runs beside the Docker steps.
   add(sel.migrationCheck, plain('migration-check', 'docker', '.', ['scripts/migration-check/run.sh']))
 
-  // A cross-app run: its stack's servers and one test file at a time. An e2e run: its stack, and a browser per worker.
-  const crossApp = (id, env) => ({ id, group: 'stacks', cwd: 'tests/cross-app', cmd: ['npx', 'vitest', 'run'], kind: 'chain', slots: 2, env: { CROSSAPP_PREBUILT: '1', CROSSAPP_DB_CONNECTION_LIMIT: String(DB_CONNECTION_LIMIT), ...env } })
+  // A cross-app run: its stack's servers and one test file at a time, its site running agents in containers, as in CI.
+  // An e2e run: its stack, and a browser per worker.
+  const crossApp = (id, env) => ({ id, group: 'stacks', cwd: 'tests/cross-app', cmd: ['npx', 'vitest', 'run'], kind: 'chain', slots: 2, env: { AGENT_CONTAINER_ISOLATION: 'true', CROSSAPP_PREBUILT: '1', CROSSAPP_DB_CONNECTION_LIMIT: String(DB_CONNECTION_LIMIT), ...env } })
   const e2e = (id, flags) => ({ id, group: 'stacks', cwd: '.', cmd: ['node', 'scripts/regression/e2e-stack.mjs', '--flags', flags, '--out', `${logs}/${id}`], kind: 'stack', out: `${logs}/${id}`, workers: [2, 3], stackSlots: 1 })
   add(sel.crossApp, crossApp('cross-app', {}))
   // The Preview pass: the same suites with every flag at preview switched on, as an admin who tried them all has it.
@@ -166,7 +167,7 @@ export function planSteps(sel, { logs }) {
 
 /** Variables no step inherits from the caller's shell: each step that needs one is given its own. */
 export const NEVER_INHERITED = [/^SECRETS_MASTER_KEY$/, /^TEST_DB_SERVER_URL$/, /^TEST_PREVIEW_FEATURES$/, /^DEV_FEATURES$/, /^TEST_DB_NAME$/, /^TEST_DB_WORKERS$/,
-  /^VITEST_MAX_WORKERS$/, /^CROSSAPP_/, /^E2E_/, /^DEVELOPMENT_FAILURES_DIR$/, /^PLAYWRIGHT_JSON_OUTPUT_NAME$/, /^REGRESSION_QUEUED?$/]
+  /^VITEST_MAX_WORKERS$/, /^AGENT_CONTAINER_ISOLATION$/, /^CROSSAPP_/, /^E2E_/, /^DEVELOPMENT_FAILURES_DIR$/, /^PLAYWRIGHT_JSON_OUTPUT_NAME$/, /^REGRESSION_QUEUED?$/]
 
 /** The caller's environment without what no step inherits, and with Wasp's telemetry off, as CI runs it. */
 export function baseEnv(env) {
