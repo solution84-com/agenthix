@@ -28,10 +28,10 @@ describe('secret and variable names @SC-1362', () => {
 
   it('refuses a variable that changes how programs run', () => {
     for (const n of ['PATH', 'HOME', 'BASH_ENV', 'ENV', 'NODE_OPTIONS', 'LD_PRELOAD', 'GIT_DIR', 'SSH_AUTH_SOCK', 'GH_TOKEN',
-      'NPM_CONFIG_REGISTRY', 'LD_LIBRARY_PATH', 'HTTPS_PROXY', 'BASH_FUNC_X']) {
+      'NPM_CONFIG_REGISTRY', 'LD_LIBRARY_PATH', 'HTTPS_PROXY', 'BASH_FUNC_X', 'DOCKER_HOST', 'DOCKER_CONFIG', 'DOCKER_CONTEXT', 'DOCKER_CLI_PLUGIN_EXTRA_DIRS']) {
       expect(validateVariableName(n).ok, n).toBe(false)
     }
-    for (const n of ['STAGING_HOST', 'NODE_ENV', 'REGION', 'PATHWAY']) expect(validateVariableName(n).ok, n).toBe(true)
+    for (const n of ['STAGING_HOST', 'NODE_ENV', 'REGION', 'PATHWAY', 'DOCKER_USERNAME']) expect(validateVariableName(n).ok, n).toBe(true)
   })
 
   it('parameter names are plain lower-case file names', () => {

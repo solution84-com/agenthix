@@ -18,6 +18,7 @@ Agenthix, not for its developers. The rule for when an entry is written is in
 - **Pictures and covers no longer load again on every page.** Your browser keeps each for a few minutes.
 - **When something you confirmed fails, the question closes and one message says why**, for providers, secrets, Library assets and skills.
 - **A large JSON file's folded records show their first values**, and its text view ends at a whole record.
+- **More names are refused for a workflow's variables.** A variable can't have a name that the Docker client reads for its own settings: `DOCKER_CONFIG`, `DOCKER_CONTEXT`, `DOCKER_CERT_PATH`, `DOCKER_TLS`, `DOCKER_TLS_VERIFY`, `DOCKER_API_VERSION`, `DOCKER_AUTH_CONFIG`, `DOCKER_DEFAULT_PLATFORM`, `DOCKER_CUSTOM_HEADERS`, and any that starts with `DOCKER_CLI_` or `DOCKER_CONTENT_TRUST`. `DOCKER_HOST` was refused already. A workflow that uses one no longer starts. Add the variable under another name, and approve a version of the workflow that uses it.
 
 ### Fixed
 
