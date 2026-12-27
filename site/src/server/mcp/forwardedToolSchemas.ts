@@ -23,6 +23,8 @@ import { FORWARDED_TASK_TOOLS } from './forwardedTaskSchemas'
 import { FORWARDED_WORKFLOW_TOOLS } from './forwardedWorkflowSchemas'
 import { FORWARDED_ATTACHMENT_TOOLS, FORWARDED_SKILL_TOOLS } from './forwardedSkillSchemas'
 import { FORWARDED_KNOWLEDGE_TOOLS } from './forwardedKnowledgeSchemas'
+import { FORWARDED_PLACE_ARTEFACT_TOOLS } from './forwardedPlaceArtefactSchemas'
+import { FORWARDED_QUESTION_TOOLS } from './forwardedQuestionSchemas'
 import { FORWARDED_CODE_TOOLS } from './forwardedCodeSchemas'
 import { FORWARDED_APP_TOOLS } from './forwardedAppSchemas'
 import { FORWARDED_ARTEFACT_TOOLS } from './forwardedArtefactSchemas'
@@ -211,6 +213,8 @@ export const FORWARDED_TOOLS: ForwardedTool[] = [
   ...FORWARDED_SKILL_TOOLS,
   ...FORWARDED_ATTACHMENT_TOOLS,
   ...FORWARDED_KNOWLEDGE_TOOLS,
+  ...FORWARDED_PLACE_ARTEFACT_TOOLS,
+  ...FORWARDED_QUESTION_TOOLS,
   ...FORWARDED_CODE_TOOLS,
   ...FORWARDED_APP_TOOLS,
   ...FORWARDED_ARTEFACT_TOOLS,

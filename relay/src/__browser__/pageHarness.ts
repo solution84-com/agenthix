@@ -34,25 +34,31 @@ export type Browser = { newPage(): Promise<Page>; close(): Promise<void> }
 export type BrowserType = { launch(opts: { headless: boolean }): Promise<Browser>; executablePath(): string }
 export type BrowserName = 'chromium' | 'firefox' | 'webkit'
 
-const hqRequire = createRequire(path.resolve(__dirname, '../../../hq/package.json'))
-function playwright(): Record<BrowserName, BrowserType> | null {
+const requireFrom = createRequire(path.resolve(__dirname, '../../../hq/package.json'))
+function playwright(from: string): Partial<Record<BrowserName, BrowserType>> {
   try {
-    return hqRequire('playwright-core')
+    return requireFrom(from)
   } catch {
-    return null
+    return {}
+  }
+}
+const isInstalled = (type: BrowserType | undefined): type is BrowserType => {
+  try {
+    return !!type && existsSync(type.executablePath())
+  } catch {
+    return false
   }
 }
 
-/** Each browser, with whether it is installed here (one that is not is skipped, by name). */
+/**
+ * Each browser, with whether it is installed here (one that is not is skipped, by name). PAGE_TESTS_PLAYWRIGHT: the folder
+ * of another version of playwright-core, for the browsers hq's version has not installed.
+ */
 export function browsers(): { name: BrowserName; type: BrowserType | undefined; installed: boolean }[] {
-  const pw = playwright()
+  const versions = ['playwright-core', process.env.PAGE_TESTS_PLAYWRIGHT].flatMap(from => from ? [playwright(from)] : [])
   return (['chromium', 'firefox', 'webkit'] as const).map(name => {
-    const type = pw?.[name]
-    let installed = false
-    try {
-      installed = !!type && existsSync(type.executablePath())
-    } catch { /* not installed */ }
-    return { name, type, installed }
+    const type = versions.map(pw => pw[name]).find(isInstalled)
+    return { name, type, installed: !!type }
   })
 }
 
@@ -102,13 +108,15 @@ export type Served = {
   open(browser: Browser, entry: string): Promise<{ page: Page; frame: () => Frame | undefined; why: () => string }>
   /** hq's page framing `src` (any address) directly, as `open` frames the wrapper. */
   hqPage(src: string): string
+  /** The path of a ticket for another publish's folder, `/t/<ticket>`, as hq hands it to an open page. */
+  folder(publish: string): Promise<string>
   /** A file of the artefact at its own address, with no wrapper above it (for a control). */
   direct(entry: string): Promise<string>
   close(): Promise<void>
 }
 
-/** hq's relay serving one artefact made of `files`, and hq's page that frames it. */
-export async function servePages(files: Record<string, string | Buffer>): Promise<Served> {
+/** hq's relay serving one artefact made of `files`, and hq's page that frames it; `later`: its later publishes, by name. */
+export async function servePages(files: Record<string, string | Buffer>, later: Record<string, Record<string, string | Buffer>> = {}): Promise<Served> {
   const item: Item = { conversation: 'c1', kind: 'artefact', item: 'a1' }
   const hq: Server = createServer((req, res) => {
     res.setHeader('Content-Type', 'text/html')
@@ -117,6 +125,7 @@ export async function servePages(files: Record<string, string | Buffer>): Promis
   const hqPort = await listen(hq)
   const disk: ConversationsOnDisk = makeConversationsOnDisk()
   for (const [name, body] of Object.entries(files)) await disk.put(item, name, body)
+  for (const [publish, its] of Object.entries(later)) for (const [name, body] of Object.entries(its)) await disk.put({ ...item, item: publish }, name, body)
   const opened = openConversationStore(disk.root)
   if (!opened.ok) throw new Error(opened.problem)
   const relay = await startRelay({ conversations: opened.store, secret: RELAY_SECRET, filesHost: '127.0.0.1', appOrigin: `http://localhost:${hqPort}` })
@@ -133,6 +142,7 @@ export async function servePages(files: Record<string, string | Buffer>): Promis
     relayLog,
     hqPage: src => hqPage(src),
     direct: entry => ticket(entry),
+    folder: async publish => `/t/${await relay.signer.sign(await disk.claims({ ...item, item: publish }, undefined))}`,
     async open(browser, entry) {
       const wrapper = `${await ticket()}#entry=${entry}`
       const page = await browser.newPage()

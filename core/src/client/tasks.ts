@@ -6,6 +6,7 @@
  */
 import type { TaskRunState } from '../models/task.js'
 import type { TaskState, TaskTypeRef, TypeColumnRef } from '../tasks/taskModel.js'
+import type { AgentReport } from '../tasks/agentReport.js'
 import type { ExecutionState } from '../tasks/executionState.js'
 import type { ProjectFields } from './projects.js'
 import type { RunWaitNote } from './runs.js'
@@ -102,6 +103,8 @@ export type TaskProjectRef = { id: string; name: string; key: string }
 /** A task in a project's list (`getTasks`): its agent, its type and column, and why its run waits. */
 export type ProjectTaskListItem = TaskFields & {
   assignedAgent: AgentRef | null
+  /** The connected agent that does it, when no agent of the project does: `via`, for the person whose connection it is (since 2.4). */
+  connectedAgent?: { userId: string; name: string; via: string; /** What it last said of its work, to who sees the project's work. */ report?: AgentReport }
   /** Its type; absent while it has none. */
   type?: TaskTypeRef
   /** Its column, by name: a screen shows the column only, never the state beside it. */

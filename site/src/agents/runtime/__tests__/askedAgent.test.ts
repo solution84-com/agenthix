@@ -10,7 +10,7 @@ vi.mock('#db', () => ({ prisma: { toolCallLog: { create: h.create } } }))
 
 import { decideToolCall } from '../toolGate'
 import { resetGateRunsForTests } from '../toolGateRuns'
-import { RESULT_WHILE_AGENT_ASKED_TEXT, TASK_MOVE_WHILE_AGENT_ASKED_TEXT } from '../askingRun'
+import { RESULT_WHILE_AGENT_ASKED_TEXT, RESULT_WHILE_PERSON_ASKED_TEXT, TASK_MOVE_WHILE_PERSON_ASKED_TEXT, TASK_MOVE_WHILE_AGENT_ASKED_TEXT } from '../askingRun'
 import type { RunContext } from '../types'
 
 const context = (over: Partial<RunContext> = {}) => ({
@@ -51,5 +51,14 @@ describe('a run that has asked another agent @SC-2294', () => {
 
   it('a run that has asked no one is not held', async () => {
     expect((await decideToolCall(context({ askedAgent: undefined }), { toolName: 'set_result', input: { result: 'Done' } }, {})).allow).toBe(true)
+  })
+})
+
+describe('a run that has asked a person a question', () => {
+  const asked = () => context({ askedAgent: undefined, askedPerson: true })
+  it('may not state its result, nor move its own task, and may go on working', async () => {
+    expect(await decideToolCall(asked(), { toolName: 'set_result', input: { result: 'Done' } }, {})).toEqual({ allow: false, reason: RESULT_WHILE_PERSON_ASKED_TEXT })
+    expect(await decideToolCall(asked(), { toolName: 'update_task', input: { taskId: 'QR-14', state: 'DONE' } }, {})).toEqual({ allow: false, reason: TASK_MOVE_WHILE_PERSON_ASKED_TEXT })
+    expect((await decideToolCall(asked(), { toolName: 'update_task', input: { taskId: 'QR-14', title: 'Clearer' } }, {})).allow).toBe(true)
   })
 })

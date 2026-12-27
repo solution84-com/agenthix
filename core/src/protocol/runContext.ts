@@ -99,7 +99,11 @@ export type RunContextPayload = {
    * person or the person has set none. The agent's scheduling tools read the
    * person's timezone on hq's side either way.
    */
-  person?: { timezone: string }
+  person?: {
+    timezone: string
+    /** What they wrote for agents about when they are around and how to work with them, as hq words it; absent when nothing. */
+    about?: string
+  }
   /**
    * What memory found for this run when it started (ADR-0188): hq searches the memory of the person the
    * run is for, scoped to this agent and place, with the run's brief as the query (the task's title and

@@ -101,6 +101,8 @@ export type RunContext = {
   answering?: import('@agenthix/core').CapabilityAnswering
   /** Mutable: set once hq has taken one of the run's `ask_agent` calls; the run then waits for the answer (askingRun.ts). */
   askedAgent?: boolean
+  /** Mutable: while a question the run asked a person holds up its task (`ask_question`); it then ends, and a new run carries on (askingRun.ts). */
+  askedPerson?: boolean
   /** Mutable: set once the run's `set_result` has been recorded by hq. A run that has stated its result asks for nothing more. */
   resultStated?: boolean
   containerName?: string               // Set when AGENT_CONTAINER_ISOLATION is active; read by ClaudeSDKRuntime

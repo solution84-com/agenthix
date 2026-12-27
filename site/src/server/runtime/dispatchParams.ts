@@ -118,7 +118,7 @@ export const runContextParams = z
     webSearchKey: z.string().min(1).optional(),
     packages: runPackagesParams,
     // The person the run is on behalf of; absent when there is none or they set no timezone.
-    person: z.object({ timezone: z.string().min(1).max(64) }).optional(),
+    person: z.object({ timezone: z.string().min(1).max(64), about: z.string().min(1).max(3000).optional() }).optional(),
     // What memory found for this run at its start; the site writes it as a file in the run's staging.
     memory: z
       .object({

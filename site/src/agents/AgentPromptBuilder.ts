@@ -43,7 +43,7 @@ import {
   buildOrgSection,
   buildAgendaSection,
   buildNoAgendaSection,
-  buildLocalTimeSection,
+  buildAboutPersonSection, buildLocalTimeSection,
   buildBoardSection,
   buildTaskSection,
   buildNewCommentsSection,
@@ -75,11 +75,12 @@ function buildIdentitySection(agent: AgentLike, content: PromptContent, pinnedMe
   return sections
 }
 
-/** The person a run is on behalf of, as far as the prompt needs: the zone their clock is in. */
-export interface PersonClock { timezone: string }
+/** The person a run is on behalf of, as far as the prompt needs: the zone their clock is in, and what they wrote for agents. */
+export interface PersonClock { timezone: string; about?: string }
 
 function pushLocalTime(sections: string[], person: PersonClock | null | undefined, now: Date = new Date()): void {
   if (person?.timezone) sections.push(buildLocalTimeSection(person.timezone, now))
+  if (person?.about) sections.push(buildAboutPersonSection(person.about))
 }
 
 // ─── Container mounts type ───────────────────────────────────────────────────

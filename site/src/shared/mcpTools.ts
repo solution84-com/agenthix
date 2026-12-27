@@ -5,7 +5,7 @@
  * domain group — matching the canonical tool reference in docs/domains/tools/tools.md.
  *
  * Domain groups: PLATFORM, ORG, PRODUCT, PROJECT, BOARD, MILESTONE, RUN, TASK, AGENT, LIBRARY, GIT, MEMORY, WORKFLOW,
- * KNOWLEDGE, SKILL, TOOL_SEARCH
+ * KNOWLEDGE, PLACE_ARTEFACT, SKILL, TOOL_SEARCH
  *
  * Access tiers (cross-cutting):
  *   ALWAYS_INJECTED  — PLATFORM tools + task execution lifecycle; never user-configurable
@@ -87,6 +87,9 @@ export const SYSTEM_MCP_TOOLS = {
     SET_RESULT:       'set_result',
     /** A task's run asks another agent, read-only, in an agent conversation (the unit's agent conversations spec). */
     ASK_AGENT:        'ask_agent',
+    /** A task's run asks a person something it needs decided, and reads what came of it (Home and Questions spec, Q14). */
+    ASK_QUESTION:     'ask_question',
+    READ_ANSWERS:     'read_answers',
   },
 
   /**
@@ -167,6 +170,18 @@ export const SYSTEM_MCP_TOOLS = {
   },
 
   /**
+   * The run's own project's artefacts and status update (hq's placeArtefacts/). Always injected: they reach only the
+   * run's own place, and a run's site gives publish and write only to a run that may change files.
+   */
+  PLACE_ARTEFACT: {
+    LIST_ARTEFACTS:   'list_artefacts',
+    READ_ARTEFACT:    'read_artefact',
+    PUBLISH_ARTEFACT: 'publish_artefact',
+    READ_STATUS:      'read_status',
+    WRITE_STATUS:     'write_status',
+  },
+
+  /**
    * Proposing a skill (skills spec part 5), forwarded to hq: a draft or a proposal a person reviews, never a live
    * skill. Always injected: hq lets it reach only the run's own place, its person's own space and the Library.
    */
@@ -206,11 +221,14 @@ export const ALWAYS_INJECTED_MCP_TOOLS: string[] = [
   SYSTEM_MCP_TOOLS.TASK.RUN_TASK,
   SYSTEM_MCP_TOOLS.RUN.SET_RESULT,
   SYSTEM_MCP_TOOLS.RUN.ASK_AGENT,
+  SYSTEM_MCP_TOOLS.RUN.ASK_QUESTION,
+  SYSTEM_MCP_TOOLS.RUN.READ_ANSWERS,
   SYSTEM_MCP_TOOLS.MEMORY.REMEMBER,
   SYSTEM_MCP_TOOLS.MEMORY.FORGET,
   SYSTEM_MCP_TOOLS.MEMORY.RECALL,
   ...Object.values(SYSTEM_MCP_TOOLS.WORKFLOW),
   ...Object.values(SYSTEM_MCP_TOOLS.KNOWLEDGE),
+  ...Object.values(SYSTEM_MCP_TOOLS.PLACE_ARTEFACT),
   ...Object.values(SYSTEM_MCP_TOOLS.SKILL),
   ...Object.values(SYSTEM_MCP_TOOLS.ATTACHMENT),
   ...Object.values(SYSTEM_MCP_TOOLS.TOOL_SEARCH),
@@ -298,4 +316,5 @@ export type SystemMcpTool =
   | typeof SYSTEM_MCP_TOOLS.GIT[keyof typeof SYSTEM_MCP_TOOLS.GIT]
   | typeof SYSTEM_MCP_TOOLS.MEMORY[keyof typeof SYSTEM_MCP_TOOLS.MEMORY]
   | typeof SYSTEM_MCP_TOOLS.KNOWLEDGE[keyof typeof SYSTEM_MCP_TOOLS.KNOWLEDGE]
+  | typeof SYSTEM_MCP_TOOLS.PLACE_ARTEFACT[keyof typeof SYSTEM_MCP_TOOLS.PLACE_ARTEFACT]
   | typeof SYSTEM_MCP_TOOLS.TOOL_SEARCH[keyof typeof SYSTEM_MCP_TOOLS.TOOL_SEARCH]

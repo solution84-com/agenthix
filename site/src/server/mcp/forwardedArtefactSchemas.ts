@@ -4,6 +4,7 @@
  */
 import { z, type ZodRawShape } from 'zod'
 import { ARTEFACT_TOOL_DECLARATIONS, ARTEFACT_TOOL_NAMES, ATTACHMENT_COPY_DECLARATION, type ToolPermission } from '@agenthix/core'
+import { PLACE_ARTEFACT_CHANGE_TOOLS } from './forwardedPlaceArtefactSchemas'
 import type { ForwardedTool } from './forwardedToolSchemas'
 
 export const FORWARDED_ARTEFACT_TOOLS: ForwardedTool[] = ARTEFACT_TOOL_DECLARATIONS.map(d => {
@@ -20,12 +21,13 @@ export const ARTEFACT_TOOL_NAMES_FORWARDED: ReadonlySet<string> = new Set(FORWAR
  * What a run whose role only reads (`runHasWriteTools`, the mode of its container) is not offered, so it is never told
  * of a tool it cannot use: it gets no scratch folder (runScratch.ts), so no working copy to make, open or show, and a
  * copy into its place would be a write (storage spec, security rule 10), and deleting an artefact is a change it has
- * no role to make. `artefact_list` stays.
+ * no role to make. `artefact_list` stays. Nor does it publish to its project or write its status update.
  */
 export const WITHHELD_FROM_READ_ONLY_RUNS: readonly string[] = [
   ARTEFACT_TOOL_NAMES.new, ARTEFACT_TOOL_NAMES.open, ARTEFACT_TOOL_NAMES.show, ARTEFACT_TOOL_NAMES.copy,
   ARTEFACT_TOOL_NAMES.delete,
   ATTACHMENT_COPY_DECLARATION.name,
+  ...PLACE_ARTEFACT_CHANGE_TOOLS,
 ]
 
 /**

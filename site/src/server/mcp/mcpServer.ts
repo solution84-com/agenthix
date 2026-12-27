@@ -105,6 +105,9 @@ export function runForwardedTools(opts: CreateMcpServerOptions): { shown: Map<st
   }
 }
 
+/** Whether hq's answer to a call says yes to `field`. */
+const says = (result: unknown, field: string): boolean => (result as Record<string, unknown> | null)?.[field] === true
+
 export function createMcpServer(opts: CreateMcpServerOptions): McpServer {
   const disabledTools = opts.disabledTools ?? new Set<string>()
   const turn = opts.siteTools?.context ?? null
@@ -156,6 +159,9 @@ export function createMcpServer(opts: CreateMcpServerOptions): McpServer {
         : await callHqData(name, sent, opts.capabilityJwt)
       if (turn && name === SYSTEM_MCP_TOOLS.RUN.SET_RESULT) turn.resultStated = true
       if (turn && name === SYSTEM_MCP_TOOLS.RUN.ASK_AGENT) turn.askedAgent = true
+      if (turn && name === SYSTEM_MCP_TOOLS.RUN.ASK_QUESTION && says(result, 'holdsUpWork')) turn.askedPerson = true
+      // Answered while it still works: it may finish, unless another question holds it up.
+      if (turn && name === SYSTEM_MCP_TOOLS.RUN.READ_ANSWERS && !says(result, 'stillWaits')) turn.askedPerson = false
       return tool.textResult ? mcpText(result) : mcpOk(result)
     } catch (e) {
       if (e instanceof HqDataError) return mcpError(e.message)
