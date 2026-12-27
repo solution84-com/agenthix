@@ -22,6 +22,7 @@ import { checkSameSite, restoreSiteInPlace } from './siteInPlace'
 import { consoleProject } from '../compose/console'
 import { refuseWhileReceiving } from '../move/record'
 import { localHqAddress, type StoredConsole } from '../install/console'
+import { endedByRestore } from '../upgrades/settings'
 import { installSubnets, type InstallSubnets } from '../compose/subnets'
 import { keepAgentSlice, pickAgentSlice } from '../compose/agentSlice'
 import { installationOf, readInstallation, recordPorts, type Installation } from '../state/installation'
@@ -182,6 +183,7 @@ async function apply(
       })
     })
     fs.writeFileSync(ctx.state.path('site', 'data', RESTORED_NOTE), `${JSON.stringify({ night: header.night, takenAt: header.takenAt })}\n`, { mode: 0o644 })
+    endedByRestore(ctx.state, header.takenAt, ctx.now())
     const hqAnswers = await step(progress, 'Starting HQ and the site', async () => {
       await ctx.docker.composeUp(written.hq.project, written.hq.file)
       await ctx.docker.composeUp(written.site.project, written.site.file)

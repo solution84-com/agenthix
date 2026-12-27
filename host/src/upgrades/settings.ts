@@ -64,6 +64,8 @@ export type UpgradeSettings = {
   rolledBack: string[]
   underWay: UnderWay | null
   stopping: Stopping | null
+  /** Unfinished upgrades that a restore replaced. A backup taken before `until`, and after the upgrade's own, holds what it left. */
+  replaced: (UnderWay & { until: string })[]
   /** How the last upgrade ended, so `status` can say one was rolled back after the person who asked has gone. */
   last: LastUpgrade | null
 }
@@ -83,6 +85,7 @@ export function readUpgrades(state: StateFolder): UpgradeSettings {
     rolledBack: Array.isArray(s.rolledBack) ? s.rolledBack : [],
     underWay: s.underWay ?? null,
     stopping: s.stopping ?? null,
+    replaced: Array.isArray(s.replaced) ? s.replaced : [],
     last: s.last ?? null,
   }
 }
@@ -92,6 +95,30 @@ export function writeUpgrades(state: StateFolder, change: (s: UpgradeSettings) =
   change(s)
   state.writeJson([FILE], s)
   return s
+}
+
+/**
+ * A restore of a backup taken at `takenAt` has replaced what was here. An unfinished upgrade is then over, unless that
+ * backup was taken while one was unfinished: it holds what that one left, so that one is unfinished again.
+ */
+export function endedByRestore(state: StateFolder, takenAt: string, now: Date): void {
+  const { underWay, stopping, replaced } = readUpgrades(state)
+  if (!underWay && !stopping && !replaced.length) return
+  const at = Date.parse(takenAt)
+  const left = [...replaced, ...(underWay ? [{ ...underWay, until: now.toISOString() }] : [])]
+  const again = left.find(u => at > Date.parse(u.backupTakenAt) && at <= Date.parse(u.until))
+  writeUpgrades(state, (s) => {
+    s.stopping = null
+    s.replaced = left.filter(u => u !== again)
+    s.underWay = null
+    if (again) {
+      const { until: _, ...u } = again
+      s.underWay = u
+    } else if (underWay?.problem && !underWay.built && !s.rolledBack.includes(`${underWay.target}@${underWay.to}`)) {
+      // As when it is put back: it isn't tried again by itself.
+      s.rolledBack.push(`${underWay.target}@${underWay.to}`)
+    }
+  })
 }
 
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']

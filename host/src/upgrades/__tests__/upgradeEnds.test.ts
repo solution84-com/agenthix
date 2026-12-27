@@ -1,12 +1,15 @@
 import fs from 'node:fs'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { digestOf, fakeMachine, type FakeMachine } from '../../__tests__/fakeMachine'
+import { restoreHere } from '../../backups/restore'
+import { BackupStore, fileNameOf } from '../../backups/store'
+import { takeBackup } from '../../backups/take'
 import { install } from '../../install/install'
 import { installed } from '../../service/context'
 import { scheduleChange, tickScheduled } from '../../scheduled/scheduler'
 import { readStore } from '../../scheduled/store'
 import type { HqStatusData } from '../../hq/control'
-import { upgrade } from '../upgrade'
+import { finishUnderWay, upgrade } from '../upgrade'
 import { readUpgrades } from '../settings'
 import { upgradesStatus } from '../status'
 import { statusText } from '../../cli/statusText'
@@ -99,6 +102,86 @@ describe('an upgrade whose health check fails and whose put-back fails too', () 
     expect(s.underWay).toMatchObject({ to: '0.2.1', from: '0.2.0', problem: words })
     const started = m.backups.started
     expect(started.slice(-2)).toEqual(['agenthix-hq:hq-db', 'agenthix-site:site-db'])
+  })
+
+  it('is over once an earlier night is restored, so nothing puts its backup over what was made since', async () => {
+    m.backups.databases.set('agenthix_site', Buffer.from('that night'))
+    await takeBackup(m.ctx, 'now')
+    const [{ header }] = await new BackupStore(m.ctx.state).list()
+    m.backups.databases.set('agenthix_site', Buffer.from('before the upgrade'))
+    const restoreDatabase = m.ctx.backupIO.restoreDatabase
+    hqAnswers(null)
+    failPutBack()
+    await expect(upgrade(m.ctx, 'hq', '0.2.1', () => {})).rejects.toBeInstanceOf(EndedPartway)
+    m.ctx.backupIO.restoreDatabase = restoreDatabase
+    await restoreHere(m.ctx, { kind: 'machine', name: fileNameOf(header) }, undefined, () => {})
+    expect(m.backups.databases.get('agenthix_site')?.toString()).toBe('that night')
+    m.backups.databases.set('agenthix_site', Buffer.from('since the restore'))
+    expect(await finishUnderWay(m.ctx)).toBeNull()
+    expect(m.backups.databases.get('agenthix_site')?.toString()).toBe('since the restore')
+    expect(readUpgrades(m.ctx.state)).toMatchObject({ underWay: null, stopping: null, rolledBack: ['hq@0.2.1'] })
+  })
+
+  describe('and a backup is restored after it', () => {
+    const site = () => m.backups.databases.get('agenthix_site')?.toString()
+    const now = (text: string) => m.backups.databases.set('agenthix_site', Buffer.from(text))
+    const names = async () => new Set((await new BackupStore(m.ctx.state).list()).map(b => fileNameOf(b.header)))
+    const backedUp = async (work: () => Promise<unknown>) => {
+      const had = await names()
+      await m.ctx.sleep(MIN)
+      await work()
+      return [...await names()].find(n => !had.has(n))!
+    }
+    const restore = (name: string) => backedUp(() => restoreHere(m.ctx, { kind: 'machine', name }, undefined, () => {}))
+    let night: string
+
+    beforeEach(async () => {
+      now('that night')
+      night = await backedUp(() => takeBackup(m.ctx, 'nightly'))
+      now('before the upgrade')
+      await m.ctx.sleep(MIN)
+      const restoreDatabase = m.ctx.backupIO.restoreDatabase
+      hqAnswers(null)
+      failPutBack()
+      await expect(upgrade(m.ctx, 'hq', '0.2.1', () => {})).rejects.toBeInstanceOf(EndedPartway)
+      m.ctx.backupIO.restoreDatabase = restoreDatabase
+      now('half put back')
+    })
+
+    it('puts its own backup back when that was an ordinary night taken since', async () => {
+      const since = await backedUp(() => takeBackup(m.ctx, 'nightly'))
+      await restore(since)
+      expect(await finishUnderWay(m.ctx)).toMatchObject({ rolledBack: true })
+      expect(site()).toBe('before the upgrade')
+    })
+
+    it('puts its own backup back when a restore that completed is undone', async () => {
+      const undo = await restore(night)
+      expect(readUpgrades(m.ctx.state).underWay).toBeNull()
+      expect(await finishUnderWay(m.ctx)).toBeNull()
+      expect(site()).toBe('that night')
+      await restore(undo)
+      expect(site()).toBe('half put back')
+      expect(await finishUnderWay(m.ctx)).toMatchObject({ rolledBack: true })
+      expect(site()).toBe('before the upgrade')
+    })
+
+    it('puts nothing back when what was made after the restore is restored', async () => {
+      await restore(night)
+      now('made since')
+      const later = await backedUp(() => takeBackup(m.ctx, 'nightly'))
+      await restore(night)
+      await restore(later)
+      expect(await finishUnderWay(m.ctx)).toBeNull()
+      expect(site()).toBe('made since')
+    })
+
+    it('is over when its own backup is the one restored', async () => {
+      const own = (await new BackupStore(m.ctx.state).find(readUpgrades(m.ctx.state).underWay!.backupId))!.name
+      await restore(own)
+      expect(await finishUnderWay(m.ctx)).toBeNull()
+      expect(site()).toBe('before the upgrade')
+    })
   })
 
   it('scheduled: ends the change, and status and scheduled say the upgrade is part-way and what to run', async () => {

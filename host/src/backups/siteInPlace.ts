@@ -13,6 +13,7 @@ import { installed, type Context, type StoredSite } from '../service/context'
 import { Refusal } from '../owner/results'
 import { cmd } from '../cli/words'
 import { startDatabases, startTarget, stopTarget, writeProjects } from '../upgrades/rollback'
+import { endedByRestore } from '../upgrades/settings'
 import { eachPart, PART, sources } from './parts'
 import type { Checked } from './restoreSource'
 import { RESTORED_NOTE } from './restore'
@@ -60,6 +61,7 @@ export async function restoreSiteInPlace(ctx: Context, { header, manifest, recor
     })
     ctx.state.folder('site', 'data')
     fs.writeFileSync(ctx.state.path('site', 'data', RESTORED_NOTE), `${JSON.stringify({ night: header.night, takenAt: header.takenAt })}\n`, { mode: 0o644 })
+    endedByRestore(ctx.state, header.takenAt, ctx.now())
     await step(`Starting the site ${site.name}`, () => startTarget(ctx, 'site'), 'running')
     return { siteName: site.name, night: header.night, takenAt: header.takenAt, holds: header.holds }
   } catch (err) {
