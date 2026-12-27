@@ -149,18 +149,18 @@ test.describe('mobile 375px — the phone shell @SC-221 @SC-223', () => {
     await expect(menu).toBeFocused()
   })
 
-  test('Notifications and Runs are rows in the ☰ drawer, not the header, and open full-screen, closed from their own header', async ({ page }) => {
+  test('Questions, Notifications and Runs are rows in the ☰ drawer, not the header, and open full-screen, closed from their own header', async ({ page }) => {
     const header = page.getByTestId('mobile-header')
-    await expect(header.getByRole('button', { name: /^(Notifications|Runs)/ })).toHaveCount(0)
-    for (const name of ['Notifications', 'Runs']) {
-      await header.getByRole('button', { name: 'Open menu' }).click()
+    await expect(header.getByRole('button', { name: /^(Questions|Notifications|Runs)/ })).toHaveCount(0)
+    for (const name of ['Questions', 'Notifications', 'Runs']) {
+      await header.getByRole('button', { name: /^Open menu/ }).click()
       await page.getByRole('navigation', { name: 'Main' }).getByTestId('sidebar-foot').getByRole('button', { name: new RegExp(`^${name}`) }).click()
       const panel = page.getByTestId('shell-panel')
       await expect(panel).toHaveAttribute('aria-label', name)
       const box = await panel.boundingBox()
       expect(box?.width).toBeGreaterThanOrEqual(374)
       expect(box?.height).toBeGreaterThanOrEqual(811)
-      // On a phone the panel's own header closes it: Notifications' ‹ and its name, Runs' top bar its ‹ Back.
+      // On a phone the panel's own header closes it: Questions' and Notifications' ‹ and their name, Runs' top bar its ‹ Back.
       await panel.getByRole('button', { name: new RegExp(`^(${name}|Back)$`) }).first().click()
       await expect(panel).toHaveCount(0)
     }

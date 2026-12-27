@@ -75,6 +75,28 @@ async function showParents(page: Page) {
   await page.keyboard.press('Escape')
 }
 
+test('Fields adds an Owner column between Status and Agent, and Filter narrows the list to one owner @SC-2459', async ({ browser }) => {
+  const page = await as(browser, ADMIN)
+  await page.goto(`/projects/${SHARED.key}?tool=tasks`)
+  const header = page.getByTestId('list-header')
+  await expect(header).toBeVisible()
+  await expect(header.getByText('Owner')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Fields', exact: true }).click()
+  await page.getByRole('menuitemcheckbox', { name: 'Owner' }).click()
+  await page.keyboard.press('Escape')
+  await expect(header.locator('span')).toContainText(['Status', 'Owner', 'Agent', 'Due'])
+  const lines = page.getByTestId('task-line')
+  const all = await lines.count()
+  await page.getByRole('button', { name: 'Filter' }).click()
+  await page.getByRole('menuitem', { name: 'Owner' }).click()
+  await page.getByRole('menu', { name: 'Owner' }).getByRole('menuitem').last().click()
+  const clear = page.getByRole('button', { name: /^Clear Owner: / })
+  await expect(clear).toBeVisible()
+  await clear.click()
+  await expect(lines).toHaveCount(all)
+  await page.context().close()
+})
+
 test('Fields adds a Parent column to the list, which has a search for a parent in any project, and one Status filter @SC-2459', async ({ browser }) => {
   const page = await as(browser, ADMIN)
   await page.goto(`/projects/${SHARED.key}?tool=tasks`)
