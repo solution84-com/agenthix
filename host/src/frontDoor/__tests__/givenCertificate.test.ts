@@ -24,7 +24,7 @@ beforeEach(async () => {
   let skew = 0
   m.ctx.now = () => new Date(Date.now() + skew)
   m.ctx.sleep = async ms => { skew += ms }
-  certs = new Map([['hq.acme.example', { ok: true, expiresAt: '2027-01-10T00:00:00.000Z' }], ['files.acme.example', { ok: true, expiresAt: '2027-01-10T00:00:00.000Z' }]])
+  certs = new Map([['hq.acme.example', { ok: true, expiresAt: '2127-01-10T00:00:00.000Z' }], ['files.acme.example', { ok: true, expiresAt: '2127-01-10T00:00:00.000Z' }]])
   m.ctx.frontDoorProbes = {
     certificate: async host => certs.get(host) ?? { ok: false, problem: 'connect ECONNREFUSED 127.0.0.1:443' },
   }
@@ -136,11 +136,11 @@ withFeature('cloud', () => {
       m.ctx.frontDoorProbes = {
           certificate: async (_host, expected) => {
           asked.push(expected)
-          return expected === given.certificate ? { ok: true, expiresAt: '2027-01-10T00:00:00.000Z' } : { ok: false, problem: 'unable to get local issuer certificate' }
+          return expected === given.certificate ? { ok: true, expiresAt: '2127-01-10T00:00:00.000Z' } : { ok: false, problem: 'unable to get local issuer certificate' }
         },
       }
       expect(await cloud({ ...given, filesHost: 'files.acme.example' })).toMatchObject({ ok: true, result: { on: true } })
-      expect(await frontDoorFigures(m.ctx)).toEqual({ on: true, certificateExpiresAt: '2027-01-10T00:00:00.000Z', renewalProblem: null })
+      expect(await frontDoorFigures(m.ctx)).toEqual({ on: true, certificateExpiresAt: '2127-01-10T00:00:00.000Z', renewalProblem: null })
       expect(asked.every(e => e === given.certificate)).toBe(true)
     })
 
