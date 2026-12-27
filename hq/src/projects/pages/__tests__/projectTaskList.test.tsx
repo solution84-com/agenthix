@@ -20,6 +20,7 @@ vi.mock(uiDndCore, () => ({
 
 const h = vi.hoisted(() => ({ data: {} as Record<string, unknown>, talk: vi.fn(), ownTalk: [] as boolean[] }))
 vi.mock('../../components/RoleLine', () => ({ PageRoleLine: ({ when }: { when: boolean }) => (when ? <p role="note">The line says why</p> : null) }))
+vi.mock('wasp/client/auth', () => ({ useAuth: () => ({ data: { id: 'me' } }) }))
 vi.mock('wasp/client/operations', () => new Proxy({
   useQuery: (op: string) => ({ data: h.data[op], error: null, isLoading: false, dataUpdatedAt: 0, refetch: vi.fn() }),
   useAction: () => vi.fn().mockResolvedValue(undefined),
@@ -69,6 +70,23 @@ describe('a project’s Tasks, by role @SC-2459', () => {
     cleanup()
     as('MEMBER', [named])
     expect(headings()).toEqual(['Task', 'Status', 'Parent', 'Agent', 'Due'])
+  })
+
+  it('has no Owner column until Fields adds it, between Status and Agent, and then remembers it @SC-2672', () => {
+    const owned = { ...row, owner: { userId: 'u2', name: 'Sam Okafor' } }
+    const headings = () => within(screen.getByTestId('list-header')).getAllByText(/./).map(e => e.textContent)
+    as('MEMBER', [owned])
+    expect(headings()).not.toContain('Owner')
+    expect(screen.queryByText('Sam Okafor')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Fields' }))
+    fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Owner' }))
+    expect(headings()).toEqual(['Task', 'Status', 'Owner', 'Agent', 'Due'])
+    expect(screen.getAllByText('Sam Okafor').length).toBeGreaterThan(0)
+    // A narrow line has no headings, so it says that this is the owner.
+    expect(within(screen.getByTestId('line-narrow')).getByTestId('owner').textContent).toContain('Owner')
+    cleanup()
+    as('VIEWER', [owned])
+    expect(headings()).toEqual(['Task', 'Status', 'Owner', 'Agent', 'Due'])
   })
 
   it('a Planner does all of it but talk, and choose an agent, which is left out and said once @T5b @SC-2492', () => {

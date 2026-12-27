@@ -71,15 +71,48 @@ export const TOOL_GROUPS: Readonly<Record<string, ConnectionGroup>> = {
   generate_agent_picture: 'manage',
 }
 
+/** The tools only a connection reaches by a group: a run and a conversation have Knowledge of their own, and a run its place's artefacts, under their own rules (turnCaller.ts, placeArtefacts/toolCaller.ts). */
+const PAGE_TOOL_GROUPS: Readonly<Record<string, ConnectionGroup>> = {
+  search_knowledge: 'read_pages',
+  read_knowledge: 'read_pages',
+  write_knowledge: 'write_pages',
+  edit_knowledge: 'write_pages',
+  list_artefacts: 'read_pages',
+  read_artefact: 'read_pages',
+  read_status: 'read_pages',
+  publish_artefact: 'write_pages',
+  write_status: 'write_pages',
+  start_artefact_upload: 'write_pages',
+}
+
+/** What an agent outside Agenthix asks its person with, and the words it is given about them: a connection's alone. */
+const PERSON_TOOL_GROUPS: Readonly<Record<string, ConnectionGroup>> = {
+  ask_question: 'change_tasks',
+  list_questions: 'change_tasks',
+  read_answers: 'change_tasks',
+  close_question: 'change_tasks',
+  withdraw_question: 'change_tasks',
+  record_event: 'change_tasks',
+  list_events: 'change_tasks',
+  report_work: 'change_tasks',
+  read_working_with_you: 'change_tasks',
+  write_working_with_you: 'change_tasks',
+}
+
+function groupOf(tool: string): ConnectionGroup | undefined {
+  for (const groups of [TOOL_GROUPS, PAGE_TOOL_GROUPS, PERSON_TOOL_GROUPS]) if (Object.prototype.hasOwnProperty.call(groups, tool)) return groups[tool]
+  return undefined
+}
+
 /** Whether a connection's groups cover a tool: what it is offered (tools/list) and may call. */
 export function connectionOffers(grant: ConnectionGrant, tool: string): boolean {
-  const group = Object.prototype.hasOwnProperty.call(TOOL_GROUPS, tool) ? TOOL_GROUPS[tool] : undefined
+  const group = groupOf(tool)
   return group !== undefined && grant.groups.has(group)
 }
 
 /** Refuses a tool a connection's groups do not cover, naming the group to turn on. */
 export function requireConnectionGroup(grant: ConnectionGrant, tool: string): void {
-  const group = Object.prototype.hasOwnProperty.call(TOOL_GROUPS, tool) ? TOOL_GROUPS[tool] : undefined
+  const group = groupOf(tool)
   if (!group) {
     throw new ControlPlaneError('forbidden', `${tool} is not available through a connection`)
   }

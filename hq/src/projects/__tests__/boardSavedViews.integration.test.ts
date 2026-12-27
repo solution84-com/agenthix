@@ -68,11 +68,13 @@ describe('reading a board @SC-1791', () => {
     expect(read.board).toMatchObject({ name: 'Task state', builtIn: true, readOnly: false })
   })
 
-  it('the execution board shows the execution states, read-only, an epic among them', async () => {
+  it('the execution board shows the execution states, read-only, of what an agent has or had', async () => {
     const { project: p, builtIn, make } = await project()
     const t = await make('Running one')
     await prisma.task.update({ where: { id: t.id }, data: { executionState: 'RUNNING' } })
-    await make('An epic', { typeId: builtIn.EPIC })
+    await make('An epic no agent has', { typeId: builtIn.EPIC })
+    const its = await make('An epic an agent has', { typeId: builtIn.EPIC })
+    await prisma.task.update({ where: { id: its.id }, data: { assignedAgentId: (await createAgent()).id } })
     const read = await readBoard({ projectId: p.id, kind: 'EXECUTION' }, readerOf())
     expect(read.board.readOnly).toBe(true)
     expect(titles(read.columns.find(c => c.key === 'RUNNING')!.cards)).toEqual(['Running one'])

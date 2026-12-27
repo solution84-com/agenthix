@@ -34,6 +34,8 @@ import { useProjectSpace, type ProjectSpaceRef } from '../screen/useProjectSpace
 import { whenLine } from '../screen/projectDays'
 import { RoadmapTool } from '../planning/components/roadmap/RoadmapTool'
 import { ROADMAP_SECTION } from '../planning/paths'
+import { EventsTool } from '../../events/components/EventsTool'
+import { StatusUpdateTool } from '../../placeArtefacts/components/StatusUpdateTool'
 
 /** What the place reads from `getProjectByKey`, cast at the boundary. */
 export interface ProjectPlaceData {
@@ -68,7 +70,7 @@ type Member = { userId: string; role: 'ADMIN' | 'MEMBER' }
 
 /** A project's sections after Overview and Conversations (spec §7). */
 const PROJECT_SECTION_ORDER = [
-  'roadmap', 'tasks', 'boards', 'sprints', 'workroom', 'runs', 'routines', 'automation', 'workflows', 'skills', 'files', 'artefacts', 'knowledge', 'workspaces', 'members', 'github', 'secrets', 'settings',
+  'status', 'roadmap', 'tasks', 'boards', 'sprints', 'events', 'workroom', 'runs', 'routines', 'automation', 'workflows', 'skills', 'files', 'artefacts', 'knowledge', 'workspaces', 'members', 'github', 'secrets', 'settings',
 ]
 
 /** The sections of each kind of project place, in order (Your space and a personal project share one menu). */
@@ -104,10 +106,16 @@ export function projectTools(project: ProjectPlaceData, extra: {
   const work: PlaceToolGroup = {
     label: 'Work',
     tools: [
+      // Your space's is the person's own, across their projects; someone who has only the tasks has none (access.md A7).
+      ...(project.seesWork === false ? [] : [{
+        id: 'status', label: 'Status update',
+        render: () => <StatusUpdateTool projectId={space ? undefined : project.id} place={{ key: space ? null : project.key }} agentsSection={personal ? 'agents' : 'members'} />,
+      }]),
       { id: ROADMAP_SECTION, label: 'Roadmap', render: () => <RoadmapTool projectId={project.id} /> },
       { id: 'tasks', label: 'Tasks', count: tasks, render: () => <ProjectTasksPage projectKey={keyed} /> },
       { id: 'boards', label: 'Boards', count: String(boardsCount(project.boards, project.seesWork !== false)), render: () => <ProjectBoardsPage projectKey={keyed} /> },
       ...(personal ? [] : [{ id: 'sprints', label: 'Sprints', render: () => <SprintsTool projectKey={project.key} workroomHref={`/projects/${encodeURIComponent(project.key)}?tool=workroom`} /> }]),
+      ...(project.seesWork === false ? [] : [{ id: 'events', label: 'Events', render: () => <EventsTool projectId={project.id} projectName={space ? 'your space' : project.name} /> }]),
     ],
   }
   const agentsAtWork: PlaceToolGroup = {
@@ -154,8 +162,8 @@ export function projectTools(project: ProjectPlaceData, extra: {
       siteLabel: space ? space.siteLabel : project.executionSite?.label ?? null,
       counts: extra.filesCounts,
       personal,
-      // A shared project lists its conversations' artefacts.
-      artefactsOf: !personal && !space ? project.id : undefined,
+      // Your space keeps none of its own; what its conversations made is in Your artefacts.
+      artefactsOf: space ? undefined : project.id,
     }),
     settings,
   ]

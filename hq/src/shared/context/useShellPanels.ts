@@ -1,7 +1,8 @@
 import { useCallback } from 'react'
 import { useSearchParams } from 'react-router'
 
-export type ShellPanel = 'notifications' | 'runs'
+export type ShellPanel = 'questions' | 'notifications' | 'runs'
+const PANELS: readonly string[] = ['questions', 'notifications', 'runs'] satisfies ShellPanel[]
 
 export const PANEL_PARAM = 'panel'
 // A run opened inside the Runs panel. Kept as `?runs=<sessionId>` so links made
@@ -9,8 +10,8 @@ export const PANEL_PARAM = 'panel'
 export const RUN_PARAM = 'runs'
 
 /**
- * The Notifications and Runs panels open beside the navigation. Their state lives
- * in the URL (`?panel=notifications`, `?panel=runs`, `?runs=<sessionId>`): every
+ * The Questions, Notifications and Runs panels open beside the navigation. Their state lives
+ * in the URL (`?panel=questions`, `?panel=notifications`, `?panel=runs`, `?runs=<sessionId>`): every
  * page renders its own layout, so the URL is what survives a re-render and what a
  * link can carry. Leaving the page drops the parameters, and with them the panel.
  */
@@ -20,7 +21,7 @@ export function useShellPanels() {
   const panelParam = searchParams.get(PANEL_PARAM)
   const activePanel: ShellPanel | null = runSessionId
     ? 'runs'
-    : panelParam === 'notifications' || panelParam === 'runs' ? panelParam : null
+    : panelParam && PANELS.includes(panelParam) ? panelParam as ShellPanel : null
 
   const update = useCallback((panel: ShellPanel | null, runId: string | null = null) => {
     setSearchParams(prev => {
@@ -37,6 +38,10 @@ export function useShellPanels() {
   const openRuns = useCallback(() => update('runs'), [update])
   const openRunsSession = useCallback((sessionId: string) => update('runs', sessionId), [update])
   const close = useCallback(() => update(null), [update])
+  const toggleQuestions = useCallback(
+    () => update(activePanel === 'questions' ? null : 'questions'),
+    [update, activePanel],
+  )
   const toggleNotifications = useCallback(
     () => update(activePanel === 'notifications' ? null : 'notifications'),
     [update, activePanel],
@@ -48,6 +53,6 @@ export function useShellPanels() {
 
   return {
     activePanel, runSessionId,
-    openNotifications, openRuns, openRunsSession, close, toggleNotifications, toggleRuns,
+    openNotifications, openRuns, openRunsSession, close, toggleQuestions, toggleNotifications, toggleRuns,
   }
 }

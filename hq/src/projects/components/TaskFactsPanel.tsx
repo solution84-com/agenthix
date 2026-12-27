@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
-import { AgentPicker, TaskFact } from '@agenthix/ui/tasks'
+import { AgentPicker, TaskFact, connectedAgentName } from '@agenthix/ui/tasks'
 import { DateField, NativeSelect, FOCUS_RING } from '@agenthix/ui/primitives'
-import { useAction, updateTaskPlan } from 'wasp/client/operations'
+import { useAction, clearTaskSchedule, updateTaskPlan } from 'wasp/client/operations'
 import type { TaskMilestonePointer, TaskPointer } from '@agenthix/core'
 import type { TaskRights } from '../../shared/hooks/useTaskRights'
 import { TaskModelField } from '../../models-settings/components/TaskModelField'
@@ -11,6 +11,10 @@ import { RiskPill } from '../planning/components/marks'
 import { planDay } from '../planning/components/planDay'
 import type { TaskSubtasks } from '../planning/subtasks'
 import type { TaskCreator } from '../taskCreator'
+import { TaskWaitsForMark } from '../../questions/components/TaskQuestions'
+import { WorkedOnByFact } from '../holder/components/WorkedOnByFact'
+import { useAskFirst } from '../holder/components/useAskFirst'
+import { heldAs } from '../holder/holder'
 import { TaskOnBehalfOfSection } from './TaskOnBehalfOfSection'
 import { TaskProductsFact } from '../../products/components/TaskProductsFact'
 import { TaskCodeWorkspaceFact } from './TaskWorkspaceField'
@@ -61,9 +65,9 @@ export function DueFact({ task, why, change, atRisk }: { task: { id: string; pla
 }
 
 /**
- * A task's Details (tasks.md T3), the same for every type, in groups: Who (its agent, the model under it), Plan (type,
+ * A task's Details (tasks.md T3), the same for every type, in groups: Who (its owner, its agent and that one's model, and who worked on it), Plan (type,
  * status, sprint, parent, milestone, products, what blocks it; the rank is never a field: D14), When (due, and when Run at… starts
- * it), Fields (the project's custom fields, when it has any: D4) and About (priority, for, workspace, who created it).
+ * it), Fields (the project's custom fields, when it has any: D4) and About (priority, workspace, who created it).
  * What the person may not change is plain text, and left out when it has nothing in it; the line above says why, once
  * (tasks.md T5a).
  */
@@ -81,24 +85,33 @@ export function TaskFactsPanel({ detail, place, change, rights, seesWork = true,
   /** Opens Run at…. */
   onRunAt: () => void
 }) {
+  const clearStart = useAction(clearTaskSchedule)
   const task = detail.task
   const fields = useTaskFields(task)
+  const { askFirst, dialog } = useAskFirst()
   if (!task) return null
   const refetch = () => void detail.refetchTask()
   const { parent = null, milestone = null, modelChoice } = task as { parent?: TaskPointer | null; milestone?: TaskMilestonePointer | null; modelChoice?: string | null }
   const why = rights.whyNotPlan, whyWork = rights.whyNotWork
-  const agentName = (task as { assignedAgent?: { name: string } | null }).assignedAgent?.name ?? detail.agents.find(a => a.id === task.assignedAgentId)?.name
   const planned = { id: task.id, project }
+  const connected = task.connectedAgent ?? null
+  const agentName = task.assignedAgent?.name ?? detail.agents.find(a => a.id === task.assignedAgentId)?.name ?? (connected && connectedAgentName(connected))
   return (
     <>
       <Group name="Who">
+        <TaskOnBehalfOfSection taskId={task.id} onChanged={refetch} />
         {!rights.whyNotAgent ? (
           <TaskFact label="Agent">
-            <AgentPicker currentAgentId={task.assignedAgentId ?? null} agents={detail.agents} onAssign={id => change('The agent', () => detail.patch({ assignedAgentId: id || null }))} />
+            <AgentPicker
+              currentAgentId={task.assignedAgentId ?? null} connected={connected} agents={detail.agents}
+              onAssign={id => askFirst([task], detail.agents.find(a => a.id === id)?.name ?? null, () =>
+                change('The agent', () => detail.patch({ assignedAgentId: id || null, agentSeen: heldAs({ agentId: task.assignedAgentId, connected }) })))}
+            />
+            {dialog}
           </TaskFact>
         ) : agentName && <TaskFact label="Agent">{agentName}</TaskFact>}
         {/* The task's model shows once its read carries the choice. */}
-        {seesWork && modelChoice !== undefined && (whyWork
+        {seesWork && modelChoice !== undefined && !!task.assignedAgentId && (whyWork
           // `<provider>/<model>`: the model's own name is said; the agent's default, nothing chosen, isn't.
           ? modelChoice && <TaskFact label="Model">{modelChoice.slice(modelChoice.indexOf('/') + 1)}</TaskFact>
           : <TaskModelField
@@ -106,6 +119,7 @@ export function TaskFactsPanel({ detail, place, change, rights, seesWork = true,
               onChange={v => change('The model', () => detail.patch({ modelChoice: v || null }))}
             />
         )}
+        {seesWork && <WorkedOnByFact taskId={task.id} />}
       </Group>
       <Group name="Plan">
         {why ? place.type && <TaskFact label="Type">{place.type.name}</TaskFact> : <TaskFact label="Type">
@@ -126,6 +140,7 @@ export function TaskFactsPanel({ detail, place, change, rights, seesWork = true,
             {place.columnChoices.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
           </NativeSelect>
         </TaskFact>}
+        <TaskWaitsForMark taskId={task.id} className="-mt-1.5 block" />
         <TaskSprintFact task={task} whyNot={why} change={change} onChanged={refetch} />
         <ParentFact task={planned} why={why} change={change} parent={parent} />
         <MilestoneFact task={planned} why={why} change={change} milestone={milestone} operational={plan?.operational ?? !!task.operational} from={plan?.milestoneFrom ?? null} />
@@ -137,14 +152,19 @@ export function TaskFactsPanel({ detail, place, change, rights, seesWork = true,
         {seesWork && (task.scheduleAt || !whyWork) && (
           <TaskFact label="Starts">
             <span className={task.scheduleAt ? '' : 'text-text-muted'}>{startsText(task.scheduleAt)}</span>
-            {!whyWork && (
+            {/* A connected agent starts where its person runs it: its task takes no time, and one it had may be taken off. */}
+            {!whyWork && (!connected || task.scheduleAt) && (
               <>
                 {' · '}
-                <button type="button" onClick={onRunAt} className={`rounded text-link hover:underline ${FOCUS_RING}`}>
-                  {task.scheduleAt ? 'Change…' : 'Run at…'}
+                <button
+                  type="button" className={`rounded text-link hover:underline ${FOCUS_RING}`}
+                  onClick={connected ? () => change('The start time', () => clearStart({ taskId: task.id })) : onRunAt}
+                >
+                  {connected ? 'Clear' : task.scheduleAt ? 'Change…' : 'Run at…'}
                 </button>
               </>
             )}
+            {!whyWork && connected && <p className="mt-1 text-micro text-text-muted">A connected agent isn’t started from here.</p>}
           </TaskFact>
         )}
       </Group>
@@ -161,7 +181,6 @@ export function TaskFactsPanel({ detail, place, change, rights, seesWork = true,
             </NativeSelect>
           )}
         </TaskFact>
-        <TaskOnBehalfOfSection taskId={task.id} onChanged={refetch} />
         {seesWork && (
           <TaskCodeWorkspaceFact
             projectId={task.projectId} taskId={task.id} disabled={!!whyWork}

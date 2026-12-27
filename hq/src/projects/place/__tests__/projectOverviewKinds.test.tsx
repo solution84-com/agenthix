@@ -10,13 +10,14 @@ vi.mock('../../../../../ui/node_modules/react/jsx-dev-runtime.js', async () => a
 
 const h = vi.hoisted(() => ({ total: 0, agents: 1 as number, description: null as string | null, mayPlan: true }))
 const wren = { id: 'a1', name: 'Wren', handle: 'wren', role: 'Writer', avatarUrl: null }
-vi.mock('wasp/client/operations', () => ({
+vi.mock('wasp/client/operations', async importOriginal => ({
+  ...(await importOriginal<object>()),
   useQuery: (op: string) => {
     if (op === 'getProjectPreview') {
       return { data: { project: { id: 'p1', key: 'MINE', name: 'Notes', description: h.description, lead: null, defaultAgentId: null }, people: [], agents: h.agents ? [wren] : [] } }
     }
     if (op === 'getProjectOverview') {
-      return { data: { milestones: { ours: [], others: [] }, attention: [], more: 0, counts: { BACKLOG: 0, TODO: 0, IN_PROGRESS: 0, DONE: 0, total: h.total }, running: [] } }
+      return { data: { milestones: { ours: [], others: [] }, needs: [], work: { now: { rows: [], more: 0 }, next: { rows: [], more: 0 }, counts: { running: 0, waiting: 0, late: 0, latestBy: 0, dueThisWeek: 0, dueToday: 0 }, sprints: [] }, counts: { BACKLOG: 0, TODO: 0, IN_PROGRESS: 0, DONE: 0, total: h.total }} }
     }
     if (op === 'getProjects') {
       return { data: [{ id: 'p1', key: 'MINE', isMember: true, myRole: 'ADMIN', personalOwnerId: h.mayPlan ? 'me' : null, closedAt: null, name: 'Notes', personalSpace: false }, { id: 'p2', key: 'ZED', name: 'Zed notes', personalOwnerId: 'me', personalSpace: false }, { id: 'p3', key: 'ABE', name: 'Abe notes', personalOwnerId: 'me', personalSpace: false }] }

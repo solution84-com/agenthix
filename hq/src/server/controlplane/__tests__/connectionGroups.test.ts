@@ -64,7 +64,15 @@ describe('a call to a tool whose group is off', () => {
     }
   })
 
-  it.each([...DATA_PATH_ONLY_TOOLS, ...KNOWLEDGE_TOOLS].map(t => t.name))('%s is refused to a connection with every group on', async (tool) => {
+  it.each([
+    ['search_knowledge', 'read_pages', /"Read pages"/], ['read_knowledge', 'read_pages', /"Read pages"/],
+    ['write_knowledge', 'write_pages', /"Write pages"/], ['edit_knowledge', 'write_pages', /"Write pages"/],
+  ] as [string, ConnectionGroup, RegExp][])('%s is refused without the %s group', async (tool, group, label) => {
+    const others = new Set(CONNECTION_GROUPS.filter(g => g !== group))
+    expect((await refusal(callOperation(tool, connectionCaller({ groups: others }), {}))).message).toMatch(label)
+  })
+
+  it.each([...DATA_PATH_ONLY_TOOLS.map(t => t.name), ...KNOWLEDGE_TOOLS.map(t => t.name).filter(n => !['search_knowledge', 'read_knowledge', 'write_knowledge', 'edit_knowledge'].includes(n))])('%s is refused to a connection with every group on', async (tool) => {
     const err = await refusal(callOperation(tool, connectionCaller(), {}))
     expect(err.message).toMatch(/not available through a connection/)
   })

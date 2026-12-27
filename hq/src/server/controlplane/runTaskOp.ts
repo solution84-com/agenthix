@@ -36,7 +36,9 @@ export async function runTaskOp(ctx: CallerContext, args: { taskId: string }) {
     throw new ControlPlaneError('invalid', `Task ${args.taskId} is archived: bring it back with update_task (archived: false) first. Nothing was changed.`)
   }
   if (!task.assignedAgent) {
-    throw new ControlPlaneError('invalid', `Task ${args.taskId} has no agent to do it: assign one with update_task first. Nothing was changed.`)
+    throw new ControlPlaneError('invalid', task.assignedUserId
+      ? `Task ${args.taskId} has a connected agent, so it can't be run here: give it to one of the project's agents with update_task (assignedAgentId) first. Nothing was changed.`
+      : `Task ${args.taskId} has no agent to do it: assign one with update_task first. Nothing was changed.`)
   }
   if (task.runState !== 'RUN_NONE' && task.runState !== 'RUN_QUEUED') {
     throw new ControlPlaneError('invalid', `Task ${args.taskId} ${NOT_STARTABLE[task.runState]}. Nothing was changed.`)
@@ -52,7 +54,11 @@ export async function runTaskOp(ctx: CallerContext, args: { taskId: string }) {
   // failure has no domain error type worth translating, so it propagates
   // uncaught rather than forwarding err.message into a 400 body — dataApi.ts's
   // generic catch turns it into an opaque 500 instead.
-  if (task.runState === 'RUN_QUEUED') await prisma.task.updateMany({ where: { id: task.id, runState: 'RUN_QUEUED' }, data: await startedInPerson(task.id, gate) })
+  if (task.runState === 'RUN_QUEUED') {
+    const inPerson = await startedInPerson(task.id, gate, callerQueuer(ctx))
+    const { count } = await prisma.task.updateMany({ where: { id: task.id, runState: 'RUN_QUEUED' }, data: inPerson.data })
+    if (count === 1) await inPerson.record()
+  }
   const result: RunTaskResult | null = task.runState === 'RUN_QUEUED'
     ? await taskRunner.runTask(args.taskId, task.assignedAgent, gate.startedBy, gate.personId)
     : await startByTool(task, task.assignedAgent, gate, callerQueuer(ctx))

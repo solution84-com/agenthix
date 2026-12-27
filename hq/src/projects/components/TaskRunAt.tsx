@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { ChevronDown, Play } from 'lucide-react'
-import { Button, DateField, MENU_ITEM, Modal, PopSheet, fieldDayText } from '@agenthix/ui/primitives'
+import { Button, DateField, MENU_ITEM, Modal, PopSheet, fieldDayText, type Refusal } from '@agenthix/ui/primitives'
 
 const two = (n: number) => String(n).padStart(2, '0')
 
@@ -22,8 +22,8 @@ export function startsText(at: string | Date | null | undefined, now: Date = new
  * The header's one filled button on a task that may be run (D6): Run ▾, opening Run now and Run at… a date and time.
  * Greyed, with why, where it cannot run (no agent, a Viewer).
  */
-export function TaskRunButton({ disabledWhy, busy, wide = false, onRunNow, onRunAt }: {
-  disabledWhy?: string
+export function TaskRunButton({ refusal, busy, wide = false, onRunNow, onRunAt }: {
+  refusal?: Refusal
   busy?: boolean
   /** As wide as what holds it. */
   wide?: boolean
@@ -34,7 +34,7 @@ export function TaskRunButton({ disabledWhy, busy, wide = false, onRunNow, onRun
   return (
     <div className="relative">
       <Button
-        aria-haspopup="menu" aria-expanded={open} disabled={!!disabledWhy || busy} title={disabledWhy} className={wide ? 'w-full justify-center' : ''}
+        aria-haspopup="menu" aria-expanded={open} disabled={busy} refusal={refusal} className={wide ? 'w-full justify-center' : ''}
         leadingIcon={<Play size={14} aria-hidden />} onClick={() => setOpen(o => !o)}
       >
         Run<ChevronDown size={14} aria-hidden />

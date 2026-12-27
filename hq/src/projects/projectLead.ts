@@ -9,6 +9,8 @@ import { projectRole, requireProjectAdmin } from './membership'
 import { refuseOnPersonalProject } from './personalProject'
 import { personById } from '../server/identity/people'
 import type { PersonSummary } from '../server/identity/personSummary'
+import { recordEvent } from '../events/record'
+import { personActor } from './taskActivity'
 
 export type ProjectLead = { userId: string; username: string; person: PersonSummary }
 
@@ -22,7 +24,14 @@ export const setProjectLead: SetProjectLead<{ projectId: string; userId: string 
   if (leadUserId !== null && (await projectRole(args.projectId, leadUserId)) === null) {
     throw new HttpError(400, "A project's lead must be someone added to the project")
   }
-  await prisma.project.update({ where: { id: args.projectId }, data: { leadUserId } })
+  const actor = personActor(context.user.id)
+  await prisma.$transaction(async (tx) => {
+    // Of two choices at once, or one repeated, only a change of lead is an event.
+    const { count } = await tx.project.updateMany({
+      where: { id: args.projectId, ...(leadUserId === null ? { leadUserId: { not: null } } : { OR: [{ leadUserId: null }, { leadUserId: { not: leadUserId } }] }) }, data: { leadUserId },
+    })
+    if (count > 0) await recordEvent(tx, args.projectId, { kind: 'LEAD_CHANGED', lead: leadUserId }, actor)
+  })
 }
 
 /**

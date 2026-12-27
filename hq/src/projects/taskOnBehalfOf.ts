@@ -8,13 +8,14 @@ import { mayPlanInProject } from './taskAccess'
 import { isActivePerson } from '../server/identity/people'
 import { LOST_ACCESS_REASON } from '../agents/taskExecutionReasons'
 
-/** Who put a task in the queue: a person, or an agent during a run (its session). */
+/** Who put a task in the queue: a person (`via` the connection of that name), or an agent during a run (its session). */
 export type Queuer =
-  | { kind: 'person'; userId: string }
+  | { kind: 'person'; userId: string; via?: string }
   | { kind: 'agent'; agentId: string; sessionId: string }
 
 export type QueuedByFields = {
   queuedByUserId: string | null
+  queuedViaConnection: string | null
   queuedByAgentId: string | null
   queuedBySessionId: string | null
 }
@@ -24,14 +25,14 @@ export type QueuedByFields = {
  * a run of a task queued; `null` when no one is behind the act.
  */
 export function queuedBy(queuer: Queuer | null): QueuedByFields {
-  if (!queuer) return { queuedByUserId: null, queuedByAgentId: null, queuedBySessionId: null }
+  if (!queuer) return { queuedByUserId: null, queuedViaConnection: null, queuedByAgentId: null, queuedBySessionId: null }
   return queuer.kind === 'person'
-    ? { queuedByUserId: queuer.userId, queuedByAgentId: null, queuedBySessionId: null }
-    : { queuedByUserId: null, queuedByAgentId: queuer.agentId, queuedBySessionId: queuer.sessionId }
+    ? { queuedByUserId: queuer.userId, queuedViaConnection: queuer.via ?? null, queuedByAgentId: null, queuedBySessionId: null }
+    : { queuedByUserId: null, queuedViaConnection: null, queuedByAgentId: queuer.agentId, queuedBySessionId: queuer.sessionId }
 }
 
-export function personQueuer(userId: string): Queuer {
-  return { kind: 'person', userId }
+export function personQueuer(userId: string, via?: string): Queuer {
+  return { kind: 'person', userId, ...(via ? { via } : {}) }
 }
 
 /** Who a new task is done on behalf of, and who would be queueing it if it is created queued. */
@@ -40,9 +41,9 @@ export interface TaskOrigin {
   queuer: Queuer
 }
 
-/** A task a person created themselves is on their own behalf. */
-export function originByPerson(userId: string): TaskOrigin {
-  return { onBehalfOfUserId: userId, queuer: personQueuer(userId) }
+/** A task a person created themselves, or through a connection of theirs, is on their own behalf. */
+export function originByPerson(userId: string, via?: string): TaskOrigin {
+  return { onBehalfOfUserId: userId, queuer: personQueuer(userId, via) }
 }
 
 /** A task an agent created during a run, on behalf of the person that run was for. */

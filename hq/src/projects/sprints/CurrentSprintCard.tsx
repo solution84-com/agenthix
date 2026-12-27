@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { ChevronRight } from 'lucide-react'
 import { Button, FOCUS_RING, FOCUS_RING_INSET } from '@agenthix/ui/primitives'
-import { TaskTypePill } from '@agenthix/ui/tasks'
+import { TaskTypePill, connectedAgentName } from '@agenthix/ui/tasks'
 import { MoreMenu } from '../../org/components/menus'
 import type { SprintSummary } from '../projectSprintView'
 import { SprintStateBar } from './SprintStateBar'
@@ -27,7 +27,7 @@ function SprintTable({ tasks }: { tasks: SprintCard[] }) {
         <Link key={t.id} role="row" to={taskPath(t.key)} className={`${GRID} min-h-11 border-t border-border-subtle hover:bg-surface-hover active:bg-surface-pressed ${FOCUS_RING_INSET}`}>
           <span role="cell" className="font-mono text-micro text-text-muted">{t.key}</span>
           <span role="cell" className="flex min-w-0 items-center gap-1.5 text-small text-text-secondary">
-            {t.agent ? <><SprintAgentMark task={t} /><span className="truncate">{t.agent.name}</span></> : <span className="text-text-muted">None</span>}
+            {t.agent ? <><SprintAgentMark task={t} /><span className="truncate">{t.agent.name}</span></> : t.connectedAgent ? <><SprintAgentMark task={t} /><span className="truncate">{connectedAgentName(t.connectedAgent)}</span></> : <span className="text-text-muted">No agent</span>}
           </span>
           <span role="cell" className="truncate text-small font-medium text-text-primary">{t.title}</span>
           <span role="cell" className="flex min-w-0">{t.type && <TaskTypePill name={t.type.name} kind={t.type.kind} />}</span>

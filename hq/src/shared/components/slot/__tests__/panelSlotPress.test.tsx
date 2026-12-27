@@ -14,7 +14,7 @@ vi.mock('../yourSpaceMenu', () => import('./slotFakes').then((m) => m.yourSpaceM
 vi.mock('../../../../projects/screen/NewProjectDialog', () => import('./slotFakes').then((m) => m.newProjectDialog))
 vi.mock('../../sidebar/OrgSwitcher', () => ({ OrgSwitcher: () => null }))
 vi.mock('../../../hooks/useIsMobile', () => ({ useIsMobile: () => false }))
-vi.mock('../../../layouts/useShellCounts', () => ({ useShellCounts: () => ({ unreadNotifications: 0, runsInProgress: 0, runsNeedingYou: 0 }) }))
+vi.mock('../../../layouts/useShellCounts', () => ({ useShellCounts: () => ({ openQuestions: 0, unreadNotifications: 0, runsInProgress: 0, runsNeedingYou: 0 }) }))
 vi.mock('../../../layouts/ShellPanelButtons', () => ({ ShellPanelButtons: () => null, ShellPanelRows: () => null }))
 vi.mock('../../../context/NavDrawerContext', () => ({ useNavDrawer: () => ({ open: false, openDrawer: () => {}, closeDrawer: () => {} }) }))
 

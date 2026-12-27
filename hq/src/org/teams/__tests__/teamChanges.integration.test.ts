@@ -152,9 +152,9 @@ describe('someone there through a team is changed through the team @SC-674', () 
     const team = await makeTeam(orgAdmin, [], [writer, both])
     await addTeamToProject({ projectId: project.id, teamId: team.id }, as(projectAdmin))
 
-    await expect(removeAgentFromProject({ projectId: project.id, agentId: writer.id, openTasksTo: null, newDefaultAgentId: null }))
+    await expect(removeAgentFromProject({ projectId: project.id, agentId: writer.id, openTasksTo: null, newDefaultAgentId: null }, null))
       .rejects.toMatchObject({ statusCode: 400 })
-    await removeAgentFromProject({ projectId: project.id, agentId: both.id, openTasksTo: null, newDefaultAgentId: null })
+    await removeAgentFromProject({ projectId: project.id, agentId: both.id, openTasksTo: null, newDefaultAgentId: null }, null)
 
     expect(await agentRowOf(project.id, writer.id)).toEqual({ direct: false })
     expect(await agentRowOf(project.id, both.id)).toEqual({ direct: false })

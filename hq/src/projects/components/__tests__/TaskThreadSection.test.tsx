@@ -63,12 +63,13 @@ describe('Talk about this task @SC-976', () => {
     expect(h.dock!.startNew).toHaveBeenCalledWith({ kind: 'project', key: 'AGX' }, null, { taskId: 't1', taskKey: 'AGX-4', agentName: 'Kernel' })
   })
 
-  it('is off, saying why on hover, when the task has no agent or the person may not talk', () => {
+  it('is off, saying why on hover and when pressed, when the task has no agent or the person may not talk', () => {
     h.conversation = view({ canStart: false, refusal: 'Assign an agent to talk here.', lead: null })
     render(<TaskThreadSection taskId="t1" taskKey="AGX-4" />)
     const button = screen.getByRole('button', { name: 'Talk about this task' }) as HTMLButtonElement
-    expect(button.disabled).toBe(true)
-    expect(button.title).toBe('Assign an agent to talk here.')
+    expect(button.getAttribute('aria-disabled')).toBe('true')
+    fireEvent.click(button)
+    expect(screen.getByRole('alert').textContent).toBe('Assign an agent to talk here.')
   })
 
   it('has no message box and no thread of its own on the page', () => {

@@ -5,13 +5,17 @@
  * to the task is taken off it, so neither a late answer nor one already back reaches a later run. Only then does the
  * task stop waiting, under the same condition the wake uses, so an answer that woke it first wins.
  *
+ * A person's question is not this person's to settle: it stays open, holds the task up no longer, and what comes of it
+ * goes to the task's next run, whenever that is (questions/askedInRun.ts).
+ *
  * A late answer finds its ask no longer asked (answers.ts takes only an asked one), and is dropped.
  */
 import { prisma } from 'wasp/server'
 import * as siteRuntimeStore from '../../sessions/siteRuntimeStore'
 import { resolveSiteIdForSession } from '../../agents/dispatchSiteResolution'
 import { personName } from '../../sessions/transcriptAuthors'
-import { WAITING_FOR_ANSWER_REASON } from '../../agents/taskExecutionReasons'
+import { stopHoldingUp } from '../../questions/askedInRun'
+import { isAnswerWait } from '../../agents/taskExecutionReasons'
 import { withExecutionState } from '../../projects/executionState'
 import { appendMessage } from '../store/messages'
 import { Logger } from '../../server/utils/logger'
@@ -29,7 +33,7 @@ export async function stopWaiting(taskId: string, userId: string): Promise<boole
   const now = new Date()
   const cancelled = await prisma.$transaction(async (tx) => {
     const row = await tx.$queryRaw<{ runState: string; runStateReason: string | null }[]>`SELECT "runState", "runStateReason" FROM "Task" WHERE id = ${taskId} FOR UPDATE`
-    if (row[0]?.runState !== 'RUN_BLOCKED' || row[0].runStateReason !== WAITING_FOR_ANSWER_REASON) return null
+    if (row[0]?.runState !== 'RUN_BLOCKED' || !isAnswerWait(row[0].runStateReason)) return null
     const open = await tx.agentAsk.findMany({ where: { askingTaskId: taskId, state: { in: [...OPEN] } } })
     await tx.agentAsk.updateMany({
       where: { id: { in: open.map(a => a.id) }, state: { in: [...OPEN] } },
@@ -37,6 +41,7 @@ export async function stopWaiting(taskId: string, userId: string): Promise<boole
     })
     // Answers already back but not yet given to a run: taken off the task, as the person was told.
     await tx.agentAsk.updateMany({ where: { askingTaskId: taskId, deliveredAt: null }, data: { deliveredAt: now } })
+    await stopHoldingUp(tx, taskId)
     await tx.task.update({ where: { id: taskId }, data: withExecutionState({ runState: 'RUN_NONE', runStateReason: null }) })
     return open
   })

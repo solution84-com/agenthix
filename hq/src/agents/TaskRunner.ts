@@ -36,7 +36,7 @@ import { Logger } from '../server/utils/logger'
 import { SiteUnreachableError } from '../storage/workspaceStore'
 import * as dispatchService from './dispatchService'
 import {
-  DISPATCH_DECLINED_REASON, HELD_FOR_RECONNECT_REASON, REWORDED_REASON, REWORDED_START_NOTE, RunPersonLostAccessError, TaskRewordedError,
+  DISPATCH_DECLINED_REASON, HELD_FOR_RECONNECT_REASON, NEW_OWNER_REASON, NEW_OWNER_START_NOTE, REWORDED_REASON, REWORDED_START_NOTE, RunPersonLostAccessError, TaskOwnerUnreadError, TaskRewordedError,
 } from './taskExecutionReasons'
 import { OnBehalfOfLostAccessError, LOST_ACCESS_REASON } from '../projects/taskOnBehalfOf'
 import { registerTaskStatusListener } from './taskStatusListener'
@@ -44,7 +44,7 @@ import { registerTaskSessionApprovalListener } from './taskSessionApproval'
 import { failTasksForRevokedSite } from './revokedSiteSweep'
 import { tasksRunOnSite } from '../projects/personalProject'
 import { registerActiveRunTracker } from '../sites/activeRunTracker'
-import { claimNext, claimTask, tellHeldUnread } from './taskSlotClaim'
+import { claimNext, claimTask, tellHeldUnread, tellNewOwner } from './taskSlotClaim'
 import { explicitStarterOf, type ExplicitStarter } from './agentLineOrder'
 import * as siteRuntimeStore from '../sessions/siteRuntimeStore'
 import { markTaskNotificationsHandled } from '../notifications/handled'
@@ -52,7 +52,7 @@ import { nudgeScheduler } from '../automation/schedulerNudge'
 import { notifyBoardsOfTasks } from '../projects/boardNotify'
 import { scheduledChangeHold } from '../sites/scheduled/runHold'
 import { numberTaskRun } from '../server/controlplane/taskRunResults'
-import { recordTaskActivity, type TaskActor } from '../projects/taskActivity'
+import { personActor, recordTaskActivity, type TaskActor } from '../projects/taskActivity'
 
 export {
   HELD_FOR_RECONNECT_REASON,
@@ -120,6 +120,10 @@ export class TaskRunner {
       logger.info(`TaskRunner: task ${taskId} was reworded by someone who can't see the work — held until a member reads it`)
       return { outcome: 'failed', reason: REWORDED_START_NOTE }
     }
+    if (claim === 'heldForOwner') {
+      logger.info(`TaskRunner: task ${taskId} would run as an owner somebody else chose — held until they read it`)
+      return { outcome: 'failed', reason: NEW_OWNER_START_NOTE }
+    }
     if (claim === 'waiting') {
       logger.info(`TaskRunner: agent ${agent.handle} already running a task in project ${task.projectId} — task ${taskId} goes next`)
       return { outcome: 'waiting' }
@@ -184,6 +188,13 @@ export class TaskRunner {
         await this.triggerNext(agent, await this.getProjectId(taskId))
         return { outcome: 'failed', reason: REWORDED_START_NOTE }
       }
+      if (err instanceof TaskOwnerUnreadError) {
+        logger.info(`TaskRunner: task ${taskId} was given another owner as it started — held until they read it`)
+        await this.settleClaim(taskId, 'RUN_BLOCKED', NEW_OWNER_REASON)
+        await tellNewOwner(taskId)
+        await this.triggerNext(agent, await this.getProjectId(taskId))
+        return { outcome: 'failed', reason: NEW_OWNER_START_NOTE }
+      }
       if (err instanceof RunPersonLostAccessError) {
         logger.warn(`TaskRunner: the person who started task ${taskId} has lost access to its project — not run`)
         await this.settleClaim(taskId, 'RUN_FAILED', err.message)
@@ -244,8 +255,8 @@ export class TaskRunner {
     try {
       const siteId = await dispatchService.resolveSiteIdForTask(taskId)
       const number = await numberTaskRun({ runId: run.runId, siteId, sessionId: run.sessionId, taskId })
-      const task = await prisma.task.findUnique({ where: { id: taskId }, select: { runOnBehalfOfUserId: true, queuedByAgentId: true } })
-      const actor: TaskActor = startedBy === 'person' && task?.runOnBehalfOfUserId ? { kind: 'person', userId: task.runOnBehalfOfUserId }
+      const task = await prisma.task.findUnique({ where: { id: taskId }, select: { runOnBehalfOfUserId: true, queuedByUserId: true, queuedViaConnection: true, queuedByAgentId: true } })
+      const actor: TaskActor = startedBy === 'person' && task?.runOnBehalfOfUserId ? personActor(task.runOnBehalfOfUserId, task.queuedByUserId === task.runOnBehalfOfUserId ? task.queuedViaConnection : null)
         : startedBy === 'agent' && task?.queuedByAgentId ? { kind: 'agent', agentId: task.queuedByAgentId }
         : null
       await recordTaskActivity({ taskId, kind: 'RUN_STARTED', actor, runId: run.runId, detail: { number, startedBy } })

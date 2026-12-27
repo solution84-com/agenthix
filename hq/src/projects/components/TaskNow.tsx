@@ -11,6 +11,8 @@ export interface TaskNowProps {
   /** The latest run's result, as it stated it; null when it stated none. */
   result: string | null
   agentName: string | null
+  /** The connected agent that has it, when none of the project's does. */
+  connectedName?: string | null
   now: Date
   /** The request card, answered in place. */
   approval?: ReactNode
@@ -110,7 +112,10 @@ export function TaskNow(p: TaskNowProps) {
       // Never run and waiting for nothing: no block.
       return p.scheduledAt ? (
         <section aria-label="Now" className={`${BLOCK} border-border bg-card`}>
-          <p className="text-body text-text-primary">{p.agentName ?? 'Its agent'} runs it at {whenText(p.scheduledAt, p.now)}.</p>
+          <p className="text-body text-text-primary">
+            {p.agentName ? `${p.agentName} runs it at ${whenText(p.scheduledAt, p.now)}.`
+              : `It is set to start at ${whenText(p.scheduledAt, p.now)}, but ${p.connectedName ? `${p.connectedName}, has it, so nothing here will run it. Choose one of the project’s agents, or clear the start time.` : 'it has no agent, so nothing will run. Choose one first.'}`}
+          </p>
         </section>
       ) : null
   }

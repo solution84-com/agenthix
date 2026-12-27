@@ -97,7 +97,7 @@ describe('claimNext', () => {
 
   it('a person writes their name on the run when they start it, never one left from an earlier run (adr-0095)', async () => {
     const where = await agentInProject()
-    const task = await addTask(where, { runStartedBy: 'schedule', runOnBehalfOfUserId: where.person.id })
+    const task = await addTask(where, { runStartedBy: 'agent', runOnBehalfOfUserId: where.person.id })
     await claimNext(where.agent.id, where.project.id)
     expect((await row(task.id)).runOnBehalfOfUserId).toBeNull()
   })

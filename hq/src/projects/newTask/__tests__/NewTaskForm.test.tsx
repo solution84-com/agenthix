@@ -13,6 +13,7 @@ vi.mock('../../../../../ui/node_modules/lucide-react/dist/cjs/lucide-react.js', 
 vi.mock('../../../shared/components/MarkdownMessage', () => ({ MarkdownMessage: ({ content }: { content: string }) => <div>{content}</div> }))
 
 const h = vi.hoisted(() => ({ data: {} as Record<string, unknown>, asked: undefined as unknown }))
+vi.mock('wasp/client/auth', () => ({ useAuth: () => ({ data: { id: 'me' } }) }))
 vi.mock('wasp/client/operations', () => ({
   useQuery: (op: string, a: unknown, o?: { enabled?: boolean }) => ({ data: o?.enabled === false ? undefined : op === 'getMilestoneChoices' ? (h.asked = a, h.data[op]) : h.data[op], error: null, dataUpdatedAt: 0, refetch: vi.fn() }),
   findTasks: 'findTasks', getMilestoneChoices: 'getMilestoneChoices', getTask: 'getTask', getProjectProducts: 'getProjectProducts',
@@ -42,7 +43,7 @@ function setup(over: Partial<NewTaskFormProps> = {}) {
     defaults: {}, types, agents: [{ id: 'a1', name: 'Dana' }], project: WEB, projects: [WEB, OPS], onProject: vi.fn(),
     sprints: [{ id: 's1', name: 'Sprint 1 (current)' }, { id: 's2', name: 'Sprint 2' }],
     fields: [{ id: 'f1', projectId: 'p', name: 'Severity', order: 0, archivedAt: null, options: [{ id: 'o1', fieldId: 'f1', name: 'Major', order: 0 }] }] as unknown as NewTaskFormProps['fields'],
-    renderModel: () => <div>model picker</div>, renderWorkspace: () => <div>workspace field</div>, personName: 'sam',
+    renderModel: () => <div>model picker</div>, renderWorkspace: () => <div>workspace field</div>, owners: [{ userId: 'sam', name: 'Sam' }, { userId: 'priya', name: 'Priya' }],
     onCreate: vi.fn().mockResolvedValue({ number: 9 }),
     onCreated: vi.fn(), onCancel: vi.fn(), ...over,
   }
@@ -54,6 +55,11 @@ const type_ = (label: string, value: string) => fireEvent.change(screen.getByLab
 const details = () => within(screen.getByRole('complementary', { name: 'Details' }))
 const status = () => details().getByLabelText('Status') as HTMLSelectElement
 const statusNow = () => status().selectedOptions[0].textContent
+
+const pickAgent = () => {
+  fireEvent.click(details().getByRole('button', { name: 'Agent: No agent' }))
+  fireEvent.click(screen.getByRole('menuitemradio', { name: /Dana/ }))
+}
 
 describe('the new task page', () => {
   it('has Project, Type, Status, Sprint, Parent and Milestone (each None) under Plan, and a Fields group with the project’s fields, each —', () => {
@@ -102,10 +108,18 @@ describe('the new task page', () => {
     expect(statusNow()).toBe('Fixing')
   })
 
+  it('says beside the owner that the others could not be read, and reads them again', () => {
+    const onOwnersAgain = vi.fn()
+    setup({ owners: [{ userId: 'u1', name: 'You' }], onOwnersAgain })
+    expect(details().getByText('You')).toBeTruthy()
+    expect(details().getByRole('status').textContent).toContain('Others not read')
+    fireEvent.click(details().getByRole('button', { name: 'Try again' }))
+    expect(onOwnersAgain).toHaveBeenCalledOnce()
+  })
+
   it('offers an epic what it offers any task', () => {
     setup()
-    fireEvent.click(details().getByRole('button', { name: 'Agent: No agent' }))
-    fireEvent.click(screen.getByRole('menuitemradio', { name: /Dana/ }))
+    pickAgent()
     type_('Type', 'epic')
     expect(screen.getByText('model picker')).toBeTruthy()
     for (const label of ['Sprint', 'Starts']) expect(details().getByLabelText(label)).toBeTruthy()
@@ -117,7 +131,7 @@ describe('the new task page', () => {
     setup({ defaults: { parent } })
     expect(field(/^Parent: WEB-3 Checkout/)).toBeTruthy()
     expect(field(/^Milestone: Launch, from WEB-3/)).toBeTruthy()
-    expect(details().getByText('sam (you)')).toBeTruthy()
+    expect(details().getByRole('option', { name: 'Sam (you)' })).toBeTruthy()
   })
 
   it('takes a parent and a milestone from the search, and says who will see one of another project', async () => {
@@ -165,7 +179,9 @@ describe('the new task page', () => {
 
   it('offers someone who only plans its plan alone (T11)', () => {
     setup({ seesWork: false })
-    expect(details().getAllByRole('heading').map(x => x.textContent)).toEqual(['Plan', 'When', 'Fields', 'About'])
+    expect(details().getAllByRole('heading').map(x => x.textContent)).toEqual(['Who', 'Plan', 'When', 'Fields', 'About'])
+    expect(details().getByText('Sam (you)').tagName).not.toBe('OPTION')
+    expect(details().queryByRole('button', { name: /^Agent/ })).toBeNull()
     expect(details().queryByLabelText('Starts')).toBeNull()
     expect(details().queryByText('workspace field')).toBeNull()
     expect(screen.queryByPlaceholderText(/paste or drop an image/)).toBeNull()
@@ -235,7 +251,7 @@ describe('the new task page', () => {
 
 describe('a person who may no longer add a task here, with one half written', () => {
   const again = (over: Partial<NewTaskFormProps>) => {
-    const props = { defaults: {}, types, agents: [{ id: 'a1', name: 'Dana' }], project: WEB, projects: [WEB, OPS], onProject: vi.fn(), sprints: [], fields: [], renderModel: () => null, renderWorkspace: () => null, personName: 'sam', onCreate: vi.fn().mockResolvedValue({ number: 9 }), onCreated: vi.fn(), onCancel: vi.fn() }
+    const props = { defaults: {}, types, agents: [{ id: 'a1', name: 'Dana' }], project: WEB, projects: [WEB, OPS], onProject: vi.fn(), sprints: [], fields: [], renderModel: () => null, renderWorkspace: () => null, owners: [{ userId: 'sam', name: 'Sam' }, { userId: 'priya', name: 'Priya' }], onCreate: vi.fn().mockResolvedValue({ number: 9 }), onCreated: vi.fn(), onCancel: vi.fn() }
     const view = render(<NewTaskForm {...props} />)
     type_('Title', 'Ship it')
     return { props, change: () => view.rerender(<NewTaskForm {...props} {...over} />) }
@@ -261,9 +277,8 @@ describe('a person who may no longer add a task here, with one half written', ()
 
   it('is told what is left out when they only plan now', () => {
     const f = again({ seesWork: false })
-    fireEvent.click(details().getByRole('button', { name: 'Agent: No agent' }))
-    fireEvent.click(screen.getByRole('menuitemradio', { name: /Dana/ }))
+    pickAgent()
     f.change()
-    expect(screen.getByRole('status').textContent).toContain('Only members choose the agent')
+    expect(screen.getByRole('status').textContent).toContain('Only members choose the owner, the agent')
   })
 })

@@ -10,12 +10,13 @@ import type { MilestoneActivityDetail } from './milestoneActivity'
 import { MILESTONE_NOT_FOUND, projectOfMilestone } from './milestones'
 import { projectsSeenBy } from './planRead'
 import { userOf } from './subtasks'
+import { personWords } from '../personWords'
 
 export type MilestoneActivityRow = {
   id: string
   kind: MilestoneActivityKind
   by: 'person' | 'agent' | 'hq'
-  /** "You" for the reader; null for hq, and for an agent where the reader can't see the task. */
+  /** "You" for the reader, and "Claude Code, for Avery" through a connection; null for hq, and for an agent where the reader can't see the task. */
   name: string | null
   /** The task put on it or taken off, where the reader sees it. */
   task: { id: string; key: string; title: string } | null
@@ -55,7 +56,7 @@ export const getMilestoneActivity = async (
     const hidden = ofTask && !project
     const previous = rows.at(-1)
     // Those out of sight that the same one moved one after another are one line, continued from its last.
-    if (hidden && previous && last && previous.tasks > 0 && !previous.task && last.kind === r.kind && last.userId === r.userId && last.agentId === r.agentId) {
+    if (hidden && previous && last && previous.tasks > 0 && !previous.task && last.kind === r.kind && last.userId === r.userId && last.viaConnection === r.viaConnection && last.agentId === r.agentId) {
       previous.tasks++
       previous.id = r.id
       last = r
@@ -64,7 +65,7 @@ export const getMilestoneActivity = async (
     rows.push({
       id: r.id, kind: r.kind, createdAt: r.createdAt, tasks: ofTask ? 1 : 0, detail: r.detail as MilestoneActivityDetail,
       by: r.userId ? 'person' : r.agentId ? 'agent' : 'hq',
-      name: r.userId ? (r.userId === me ? 'You' : people.get(r.userId) ?? 'A removed person') : r.agentId && !hidden ? agentNames.get(r.agentId) ?? 'A removed agent' : null,
+      name: r.userId ? personWords(r, me, people) : r.agentId && !hidden ? agentNames.get(r.agentId) ?? 'A removed agent' : null,
       task: project && r.task ? { id: r.task.id, key: `${project.key}-${r.task.number}`, title: r.task.title } : null,
     })
     last = r

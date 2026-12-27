@@ -36,6 +36,7 @@ import * as siteStore from '../../../test/fakes/siteRuntimeStore'
 import * as runnerFake from '../../../test/fakes/TaskRunner'
 import { askAgentOp } from '../askAgent'
 import { applyAnswerFrame } from '../answers'
+import { questionsOnReopen } from '../../../questions/unseen'
 
 async function seed() {
   const s = await site('site-1', true)
@@ -89,6 +90,17 @@ describe('stop waiting for another agent’s answer @SC-2295', () => {
     expect(siteStore.cancelledRuns).toEqual([expect.objectContaining({ siteId: 'site-1', runId: ask.answeringRunId })])
     expect(await task()).toMatchObject({ runState: 'RUN_NONE', runStateReason: null })
     expect(runnerFake.startedTasks).toEqual([])
+  })
+
+  it('and in a project closed meanwhile it goes on waiting, and carries on once when it is reopened', async () => {
+    const ask = await waiting()
+    await prisma.project.update({ where: { id: 'shop' }, data: { closedAt: new Date() } })
+    await applyAnswerFrame({ runId: ask.answeringRunId!, status: 'CANCELLED' } as never, 'site-1')
+    expect(await task()).toMatchObject({ runState: 'RUN_BLOCKED', runStateReason: WAITING_FOR_ANSWER_REASON })
+    expect(runnerFake.startedTasks).toEqual([])
+    await prisma.project.update({ where: { id: 'shop' }, data: { closedAt: null } })
+    await questionsOnReopen('shop')
+    expect(runnerFake.startedTasks).toHaveLength(1)
   })
 
   it('an answer that comes late is not delivered into the task, nor wakes it', async () => {

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import {
-  useAction, useQuery, finishProjectSprint, getProjectByKey, getProjectSprints, getProjectSprintTasks, planNextSprint,
+  useAction, useQuery, getProjectByKey, getProjectSprints, getProjectSprintTasks, planNextSprint,
   setSprintLength, startProjectSprint, startSprints, updateProjectSprint,
 } from 'wasp/client/operations'
 import { Button, EmptyState, FOCUS_RING, DISABLED } from '@agenthix/ui/primitives'
@@ -11,15 +11,16 @@ import { usePhoneActions, type PhoneAction } from '../../shared/layouts/phoneAct
 import { refusalText } from '../../shared/refusal'
 import type { ProjectSprints, SprintSummary } from '../projectSprintView'
 import { CurrentSprintCard } from './CurrentSprintCard'
-import { FinishSprintDialog, RenameSprintDialog, SprintLengthDialog, StartSprintsDialog } from './SprintDialogs'
+import { RenameSprintDialog, SprintLengthDialog, StartSprintsDialog } from './SprintDialogs'
 import { PastSprintsDialog, UpcomingSprints } from './SprintLists'
 import { planSprintPath } from './sprintPaths'
+import { useFinishSprint } from './useFinishSprint'
 import type { SprintCard } from './SprintTaskBits'
 import { seriesLine } from './sprintWords'
 import { isFinal, useBackgroundRead } from '@agenthix/ui/attention'
 import { PageRoleLine } from '../components/RoleLine'
 
-type Dialog = 'start' | 'length' | 'rename' | 'finish' | 'past' | null
+type Dialog = 'start' | 'length' | 'rename' | 'past' | null
 
 const QUIET_LINK = `rounded text-link not-disabled:hover:underline ${FOCUS_RING} ${DISABLED}`
 
@@ -47,15 +48,15 @@ export function SprintsTool({ projectKey, workroomHref }: { projectKey?: string;
   const planNext = useAction(planNextSprint)
   const setLength = useAction(setSprintLength)
   const update = useAction(updateProjectSprint)
-  const finish = useAction(finishProjectSprint)
   const startOne = useAction(startProjectSprint)
   const attention = useAttention()
   const [dialog, setDialog] = useState<Dialog>(null)
 
+  const readAgain = () => { void refetch(); void refetchTasks() }
+  const finishing = useFinishSprint(series, readAgain)
   // A refusal is final: the series changed under the page (finished elsewhere first), so it is read again, not retried.
   const run = (title: string, work: () => Promise<unknown>, then?: (result: unknown) => void) => {
     setDialog(null)
-    const readAgain = () => { void refetch(); void refetchTasks() }
     work().then(result => { readAgain(); then?.(result) }, err => {
       if (isFinal(err)) readAgain()
       attention.show({ title, text: refusalText(err), retry: isFinal(err) ? undefined : () => run(title, work, then) })
@@ -74,13 +75,6 @@ export function SprintsTool({ projectKey, workroomHref }: { projectKey?: string;
     if (next) navigate(planSprintPath(key, next.id))
     else run(`Sprint ${nextNumber} was not planned`, () => planNext({ projectId }), s => navigate(planSprintPath(key, (s as { id: string }).id)))
   }
-  const onFinish = () => {
-    if (!current) return
-    const open = current.counts.total - current.counts.DONE
-    if (open === 0) run(`${current.title} was not finished`, () => finish({ projectId: current.projectId }))
-    else setDialog('finish')
-  }
-
   // What they may not do isn't offered: the page says why once (tasks.md T5b).
   const actions: PhoneAction[] | null = !series || why ? null : hasSeries
     ? [
@@ -133,7 +127,7 @@ export function SprintsTool({ projectKey, workroomHref }: { projectKey?: string;
             {current ? (
               <CurrentSprintCard
                 sprint={current} tasks={currentTasks as SprintCard[] | undefined} projectKey={key} why={why}
-                workroomHref={workroomHref} onFinish={onFinish} onRename={() => setDialog('rename')}
+                workroomHref={workroomHref} onFinish={finishing.finish} onRename={() => setDialog('rename')}
               />
             ) : (
               <p className="rounded-xl border border-border bg-card px-4 py-3 text-small text-text-muted max-lg:px-3">
@@ -169,15 +163,8 @@ export function SprintsTool({ projectKey, workroomHref }: { projectKey?: string;
         <RenameSprintDialog number={current.number} name={current.name} onCancel={() => setDialog(null)}
           onSave={name => run(`${current.title} was not renamed`, () => update({ sprintId: current.id, name }))} />
       )}
-      {dialog === 'finish' && current && (
-        <FinishSprintDialog
-          title={current.title} done={current.counts.DONE} open={current.counts.total - current.counts.DONE}
-          next={next ? { title: next.title, startDate: next.startDate, finishDate: next.finishDate } : { title: `Sprint ${current.number + 1}` }}
-          onCancel={() => setDialog(null)}
-          onFinish={unfinished => run(`${current.title} was not finished`, () => finish({ projectId: current.projectId, unfinished }))}
-        />
-      )}
       {dialog === 'past' && <PastSprintsDialog sprints={series.past} projectKey={key} onClose={() => setDialog(null)} />}
+      {finishing.dialog}
       {attention.dialog}
     </div>
   )

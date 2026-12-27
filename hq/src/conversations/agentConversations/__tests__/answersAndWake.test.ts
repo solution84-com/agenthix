@@ -45,6 +45,8 @@ const h = vi.hoisted(() => {
     },
     agent: { findUnique: async () => ({ name: 'Architect' }) },
     task: {
+      // In no closed project.
+      count: async () => 0,
       findUnique: async () => ({ assignedAgent: { id: 'kernel' } }),
       updateMany: async (q: unknown) => { state.taskUpdates.push(q); return { count: state.taskWaiting ? 1 : 0 } },
     },
@@ -53,6 +55,8 @@ const h = vi.hoisted(() => {
 })
 
 vi.mock('wasp/server', () => ({ prisma: h.prisma }))
+// What a run asked a person: questions/__tests__/askedInRun.integration.test.ts holds both together.
+vi.mock('../../../questions/askedInRun', () => ({ awaitsPeople: async () => false, claimAnswers: async () => 'none', answersToGive: async () => [], markGiven: async () => {} }))
 vi.mock('../../../sessions/siteRuntimeStore', () => ({ getRun: async () => ({ outputText: h.state.output }) }))
 vi.mock('../../../agents/dispatchSiteResolution', () => ({ resolveSiteIdForSession: async () => h.state.workerSite }))
 vi.mock('../../../sites/channel/siteEventHandler', () => ({ onRunStatus: () => {} }))
@@ -64,6 +68,7 @@ vi.mock('../../store/messages', () => ({
 
 import { applyAnswerFrame } from '../answers'
 import { answersAwaitedBy, markWakeTaken, wakeIfAnswered, wakeInputFor, WAITING_FOR_ANSWER_REASON } from '../wake'
+import { WAITING_FOR_PERSON_REASON } from '../../../agents/taskExecutionReasons'
 
 const ask = (over: Record<string, unknown> = {}) => ({
   id: 'ask-1', state: 'ASKED', conversationId: 'c1', askingTaskId: 't1', personId: 'mia', askedAgentId: 'architect',
@@ -153,7 +158,7 @@ describe('the asking run waits and is woken', () => {
   it('is woken once nothing is open, for the person of its asks, only if the task still waits', async () => {
     h.state.asks.push(ask({ state: 'ANSWERED' }))
     await wakeIfAnswered('t1')
-    expect(h.state.taskUpdates[0]).toMatchObject({ where: { id: 't1', runState: 'RUN_BLOCKED', runStateReason: WAITING_FOR_ANSWER_REASON } })
+    expect(h.state.taskUpdates[0]).toMatchObject({ where: { id: 't1', runState: 'RUN_BLOCKED', runStateReason: { in: [WAITING_FOR_ANSWER_REASON, WAITING_FOR_PERSON_REASON] } } })
     expect(h.state.started).toEqual([['t1', { id: 'kernel' }, 'person', 'mia']])
     h.state.taskWaiting = false
     await wakeIfAnswered('t1')
@@ -166,10 +171,10 @@ describe('the asking run waits and is woken', () => {
     expect(h.state.started).toHaveLength(1)
   })
 
-  it('wakes a scheduled run as a schedule, never as a person', async () => {
+  it('wakes a scheduled run as a schedule, for whoever set its time', async () => {
     h.state.asks.push(ask({ state: 'ANSWERED', askingStartedBy: 'schedule' }))
     await wakeIfAnswered('t1')
-    expect(h.state.started).toEqual([['t1', { id: 'kernel' }, 'schedule', null]])
+    expect(h.state.started).toEqual([['t1', { id: 'kernel' }, 'schedule', 'mia']])
   })
 
   it('takes in the answer, once the site has the run that carries it', async () => {

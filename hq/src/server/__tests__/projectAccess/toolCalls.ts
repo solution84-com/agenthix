@@ -4,6 +4,7 @@ import type { ProjectWorld } from './world'
 /** The tools that act in a run's own place, and take the run that calls them. */
 export const OWN_RUN: ReadonlySet<string> = new Set([
   'artefact_copy', 'artefact_delete', 'artefact_list', 'artefact_new', 'artefact_open', 'artefact_show',
+  'list_artefacts', 'read_artefact', 'publish_artefact', 'read_status', 'write_status',
   'comments_list', 'comments_reply', 'commit', 'delete_knowledge', 'edit_knowledge', 'list_apps',
   'list_workflows', 'merge_into_main', 'propose_skill', 'propose_workflow', 'read_knowledge',
   'reload_view', 'run_workflow', 'search_knowledge', 'set_auto_reload', 'start_app', 'stop_app',
@@ -12,6 +13,7 @@ export const OWN_RUN: ReadonlySet<string> = new Set([
 
 /** A task's plan alone, so what stops a Planner is never a field of the work: that is `planWrites`' to prove. */
 const idle = (w: ProjectWorld) => ({ taskId: w.idle.id })
+const aPage = { files: [{ path: 'index.html', text: 'Hello' }], uploadId: undefined, version: undefined, entry: undefined }
 export const TOOL_ALSO: Record<string, (w: ProjectWorld) => Record<string, unknown>> = {
   create_task: () => ({ workspaceId: undefined, milestoneId: undefined, sprintId: undefined }),
   update_task: w => ({ ...idle(w), workspaceId: undefined, milestoneId: undefined }),
@@ -22,6 +24,11 @@ export const TOOL_ALSO: Record<string, (w: ProjectWorld) => Record<string, unkno
   get_product: w => ({ productId: w.product.id }),
   finish_sprint: () => ({ unfinished: 'none' }),
   start_sprint: () => ({}),
+  read_artefact: w => ({ id: w.placeArtefact.id, file: undefined }),
+  publish_artefact: () => ({ id: undefined, ...aPage }),
+  read_status: () => ({ file: undefined }),
+  write_status: () => aPage,
+  report_work: w => ({ ...idle(w), state: 'running', where: undefined, link: undefined }),
   create_board: () => ({ typeId: undefined, fieldId: undefined, sprintId: undefined, agentId: undefined }),
 }
 
@@ -58,8 +65,10 @@ export const TOOL_NOT_REACHED: ReadonlySet<string> = new Set([
   // A run's memory of its own person, its own stated result, and the queue of the agent itself.
   'fetch_my_queued_tasks', 'forget', 'recall', 'remember', 'set_result',
   // Only a conversation's run, or a task's, has these: what they reach is that conversation's, or the run's own place.
-  'artefact_copy', 'artefact_delete', 'artefact_list', 'artefact_new', 'artefact_open', 'artefact_show', 'ask_agent', 'comments_list', 'comments_reply',
+  'artefact_copy', 'artefact_delete', 'artefact_list', 'artefact_new', 'artefact_open', 'artefact_show', 'ask_agent', 'ask_question', 'comments_list', 'comments_reply',
   'edit_knowledge', 'propose_skill', 'run_workflow', 'search_knowledge',
+  // The person's own two texts, and what their own connection asked: questions/__tests__/questions.integration.test.ts holds those.
+  'close_question', 'withdraw_question', 'read_answers', 'read_working_with_you', 'write_working_with_you',
 ])
 
 /** Open comments as they are written, and that something on a board moved: no run, and nothing of one (access.md A8). */

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('wasp/server', () => ({ HttpError: class extends Error {}, prisma: {} }))
 vi.mock('../../agents/kernelGuards', () => ({ KERNEL_HANDLE: 'kernel' }))
-vi.mock('../../projects/membership', () => ({ projectStanding: vi.fn(), VIEWER_REFUSAL: '' }))
+vi.mock('../../projects/membership', () => ({ projectStanding: vi.fn(), VIEWER_REFUSAL: '', NOTHING_CHANGED: '' }))
 
 import { orderAgentChoices } from '../primaryAgent'
 

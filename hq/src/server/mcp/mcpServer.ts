@@ -15,6 +15,7 @@
  * - `ping` and `get_site_info` — answered here; they touch no data
  * - every tool of `CONTROL_PLANE_TOOLS` (controlplane/toolSchemas.ts), each dispatched through `callOperation`
  * - the organisation's task types' tools (controlplane/orgTaskTypeToolSchemas.ts), a connection's alone
+ * - the knowledge tools as a connection takes them (controlplane/knowledgeToolSchemas.ts)
  * - the workforce tools (workforceTools.ts)
  *
  * A person's connection is the only caller (handler.ts). It is offered only the tools its permission groups cover
@@ -28,6 +29,12 @@ import { callOperation } from '../controlplane/operations'
 import { refuseRetiredArguments } from '../controlplane/retiredArguments'
 import { ControlPlaneError, type CallerContext, type ControlPlaneErrorCode } from '../controlplane/types'
 import { CONTROL_PLANE_TOOLS } from '../controlplane/toolSchemas'
+import { CONNECTION_KNOWLEDGE_TOOLS } from '../controlplane/knowledgeToolSchemas'
+import { PLACE_ARTEFACT_TOOLS } from '../../placeArtefacts/toolSchemas'
+import { QUESTION_TOOLS } from '../../questions/toolSchemas'
+import { EVENT_TOOLS } from '../../events/toolSchemas'
+import { REPORT_TOOLS } from '../../projects/holder/reportToolSchemas'
+import { WORKING_WITH_YOU_TOOLS } from '../../workingWithYou/toolSchemas'
 import { ORG_TASK_TYPE_TOOLS } from '../controlplane/orgTaskTypeToolSchemas'
 import { connectionOffers } from '../controlplane/connectionGroups'
 import { BRANDING, TASK_MODEL_CONCEPTS } from '@agenthix/core'
@@ -70,7 +77,7 @@ export function createMcpServer(opts: { caller: CallerContext; sent?: readonly u
     try {
       opts.sent?.forEach(refuseRetiredArguments)
       const result = await callOperation(name, callerCtx, args)
-      return { content: [{ type: 'text' as const, text: JSON.stringify(result) }] }
+      return { content: [{ type: 'text' as const, text: typeof result === 'string' ? result : JSON.stringify(result) }] }
     } catch (e) {
       // The text is the same for every client; the code beside it lets a script tell a refusal from a failure.
       if (e instanceof ControlPlaneError) {
@@ -95,6 +102,11 @@ export function createMcpServer(opts: { caller: CallerContext; sent?: readonly u
         '- Create a task with create_task for new work: it starts in Backlog unless you name a status or a state, and nothing starts it until someone does.',
         '- Do not call run_task on a task that was just created unless the person asked for it to start.',
         '- Starting work (run_task, create_task with queue: true, set_task_schedule) and routines need this connection\'s Start work permission; what they start is on behalf of the person who made this connection.',
+        ...(offers('read_knowledge') ? ["- What the organisation and its projects have written down is in Knowledge: look there with search_knowledge before asking the person. To change a page, read it first and pass its version; if it changed since, start again from the text you are given."] : []),
+        ...(offers('write_status') ? ["- A project has one status update, a page you write and design: read_status first, then write_status with its version, which replaces the whole page. Other pages for the project's people go in its artefacts, with publish_artefact."] : []),
+        ...(offers('record_event') ? ["- When something is decided that people would look up in three months, or there is a release, an incident or a change of plan, record it with record_event. Before you reopen a matter, look for it with list_events."] : []),
+        ...(offers('report_work') ? ["- While you work on a task, say so with report_work: when you start, now and then as you go, when you need your person, and when you stop. Move the task yourself with update_task: In progress when you start, Done when it is finished."] : []),
+        ...(offers('ask_question') ? ["- When you need the person to decide something, ask it with ask_question as well as here: it waits for them in Agenthix. When you start or resume work, look at read_answers. If they answer you here, record it with close_question; if it no longer needs an answer, take it back with withdraw_question."] : []),
         ...offPermissionsLine(callerCtx),
       ].join('\n'),
     },
@@ -118,7 +130,7 @@ export function createMcpServer(opts: { caller: CallerContext; sent?: readonly u
   // `runOp(name, args)` passthrough is safe even for the schemas that accept
   // a client-supplied `createdBy` no op actually reads.
   // The organisation's task types' tools are a connection's alone: no agent's tool list has them.
-  for (const { name, description, schema } of [...CONTROL_PLANE_TOOLS, ...ORG_TASK_TYPE_TOOLS]) {
+  for (const { name, description, schema } of [...CONTROL_PLANE_TOOLS, ...ORG_TASK_TYPE_TOOLS, ...CONNECTION_KNOWLEDGE_TOOLS, ...PLACE_ARTEFACT_TOOLS, ...QUESTION_TOOLS, ...EVENT_TOOLS, ...REPORT_TOOLS, ...WORKING_WITH_YOU_TOOLS]) {
     if (!offers(name)) continue
     const handler = async (args: unknown) => runOp(name, args)
     if (description) {

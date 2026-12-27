@@ -3,7 +3,7 @@ import { heldForPersonWords, useTaskPerson } from './useTaskPerson'
 
 /**
  * Now, for a task held because the person it is for could no longer work in the project (adr-0089): nothing failed, and
- * nothing of it starts until a project admin says who it is for. Once that person can work there again, keeping it for
+ * nothing of it starts until somebody who works there chooses its owner. Once that person can work there again, keeping it for
  * them is one press.
  */
 export function TaskLostAccess({ taskId, onChanged }: { taskId: string; onChanged: () => void }) {
@@ -16,8 +16,8 @@ export function TaskLostAccess({ taskId, onChanged }: { taskId: string; onChange
         <p className="text-body text-text-primary wrap-anywhere">Waiting: {heldForPersonWords(name, mayWork)}</p>
         <p className="text-small text-text-muted">
           {mayWork
-            ? `It was held while they couldn’t. ${canReassign ? 'Keep it for them, or choose someone else in For.' : 'One of the project’s admins keeps it for them, or chooses someone else.'}`
-            : `No agent starts it until ${canReassign ? 'you choose who it is for, in For' : 'one of the project’s admins chooses who it is for'}.`}
+            ? `It was held while they couldn’t. ${canReassign ? 'Keep it for them, or choose another owner.' : 'Somebody who works here keeps it for them, or chooses someone else.'}`
+            : `No agent starts it until ${canReassign ? 'you choose another owner' : 'somebody who works here chooses another owner'}.`}
         </p>
       </div>
       {mayWork && canReassign && <Button variant="secondary" className="max-w-full" disabled={busy} onClick={() => void choose(userId)}><span className="truncate">Keep it for {name}</span></Button>}

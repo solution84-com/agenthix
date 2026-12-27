@@ -10,9 +10,11 @@
  * own, named `personal`, for their space.
  */
 import { prisma } from 'wasp/server'
+import type { Prisma, Project } from '@prisma/client'
 import type { CapabilityClaims, CapabilityEffectivePermissions, KnowledgeOwnerRef } from '@agenthix/core'
 import type { KnowledgeReach } from '../../knowledge'
 import { PERSONAL_LEVEL } from '../../knowledge/reach'
+import type { ConnectionGrant } from './types'
 import type { TurnCapability } from '../../conversations/contract'
 import { placeStorageOf } from '../../projects/personalProject'
 import { WRITE_TOOLS } from '../../agents/toolPermissions'
@@ -21,17 +23,17 @@ import { placesBesidesOwn } from '../../conversations/placesUsed'
 
 export type KnowledgePlace = KnowledgeReach['places'][number]
 
-/** The level name of a person's own space. */
-
 const personal = (userId: string): KnowledgePlace => ({ level: PERSONAL_LEVEL, owner: { ownerType: 'user', ownerId: userId } })
+
+const PLACE_SELECT = { id: true, slug: true, key: true, personalOwnerId: true, personalSpace: true } as const
 
 /** A project's place: its own storage under its slug, or its person's own space. Null for a project that is gone. */
 export async function placeOfProject(projectId: string): Promise<KnowledgePlace | null> {
-  const project = await prisma.project.findUnique({
-    where: { id: projectId },
-    select: { id: true, slug: true, key: true, personalOwnerId: true, personalSpace: true },
-  })
-  if (!project) return null
+  const project = await prisma.project.findUnique({ where: { id: projectId }, select: PLACE_SELECT })
+  return project && placeOf(project)
+}
+
+function placeOf(project: Pick<Project, keyof typeof PLACE_SELECT>): KnowledgePlace {
   const storage = placeStorageOf(project)
   if (storage.ownerType === 'user') return personal(storage.ownerId)
   const owner: KnowledgeOwnerRef = { ownerType: 'project', ownerId: project.id }
@@ -92,6 +94,24 @@ export async function runReach(claims: CapabilityClaims, userId: string, runId: 
     agent: { agentId: claims.agentId, runId },
     mayChange: runHasWriteTools(claims.permissions),
     callerKey: runId,
+  }
+}
+
+/**
+ * A connection's places: every project whose work its person sees, of those it may reach (adr-0090). With `named`, the
+ * level a call names, that place alone when it is one of them, so naming a page asks nothing of the others.
+ */
+export async function connectionReach(grant: ConnectionGrant, projects: Prisma.ProjectWhereInput, named: string | null): Promise<KnowledgeReach> {
+  const found = await prisma.project.findMany({ where: projects, select: PLACE_SELECT, orderBy: { name: 'asc' } })
+  const places = found.map(placeOf)
+  const one = places.filter(p => p.level === named)
+  return {
+    places: one.length ? one : places,
+    userId: grant.userId,
+    via: grant.name,
+    // Each tool is under Read pages or Write pages (connectionGroups.ts): one it may not use never gets here.
+    mayChange: true,
+    callerKey: `connection:${grant.connectionId}`,
   }
 }
 

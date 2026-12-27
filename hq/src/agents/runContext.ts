@@ -12,7 +12,9 @@
 import { prisma } from 'wasp/server'
 import type { Agent, AgentSession } from '@prisma/client'
 import type { RunContextPayload, AgentConfigPayload, CapabilityClaims } from '@agenthix/core'
-import { normalizeTimezone, type LocationRef, type RunStartedBy } from '@agenthix/core'
+import type { LocationRef, RunStartedBy } from '@agenthix/core'
+import { personTimezone } from '../server/controlplane/personTimezone'
+import { wordsAbout } from '../workingWithYou/store'
 import { memoryForRun } from '../memory/runMemory'
 import { fetchPrimaryOwnerSlug } from './locationResolver'
 import { runModelAccess } from '../routing/reaching'
@@ -179,11 +181,11 @@ async function runSkills(
   })
 }
 
-/** The person's timezone for the agent, or undefined when there is no person or they have set none. */
+/** The person's timezone for the agent, and what they wrote for agents; undefined when there is no person or they have set no timezone. */
 async function personContext(userId: string | null | undefined): Promise<RunContextPayload['person']> {
   if (!userId) return undefined
-  const timezone = normalizeTimezone(
-    (await prisma.userSettings.findUnique({ where: { userId }, select: { timezone: true } }))?.timezone,
-  )
-  return timezone ? { timezone } : undefined
+  const timezone = await personTimezone(userId)
+  if (!timezone) return undefined
+  const about = await wordsAbout(userId)
+  return { timezone, ...(about ? { about } : {}) }
 }

@@ -13,6 +13,8 @@ import { notificationsChanged } from '../server/personEvents'
 import { partsMayHaveChanged } from '../server/partsChanged'
 import { PROJECT_TAKEN_OVER_TYPE } from '../notifications/notificationKinds'
 import { writePerson } from '../org/teams/writeThrough'
+import { recordEvent } from '../events/record'
+import { personActor } from './taskActivity'
 import { requireId } from './requireId'
 import { NOTHING_CHANGED } from './membership'
 
@@ -42,6 +44,7 @@ export async function takeOverIn(
   if (row?.role === 'ADMIN') return null
   await writePerson(tx, project.id, actorId, 'ADMIN')
   await tx.projectChange.create({ data: { projectId: project.id, kind: 'TAKEN_OVER', byId: actorId } })
+  if (!row) await recordEvent(tx, project.id, { kind: 'PEOPLE_ADDED', people: [actorId], tookOver: true }, personActor(actorId))
   const members = await tx.projectMember.findMany({
     where: { projectId: project.id, userId: { not: actorId }, user: { deactivatedAt: null } },
     select: { userId: true },

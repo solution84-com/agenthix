@@ -4,7 +4,7 @@
  * read that failed is neither: it says it failed, with Try again.
  */
 import type { ComponentType, ReactNode } from 'react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import type { Breadcrumb } from '../../shared/layouts/ScreenBar'
@@ -52,6 +52,9 @@ beforeEach(() => { h.status = 404; h.message = '' })
 afterEach(cleanup)
 
 describe.each(PAGES)('opened by its address: $kind @SC-1937', (page) => {
+  // A page's code takes seconds to load on a busy machine, which is not the test's time.
+  beforeAll(async () => { await page.load() }, 60_000)
+
   it('says the same when it is not there and when the person may not see it', async () => {
     const missing = await open(page, 404, 'It was not found.')
     expect(screen.getByRole('heading', { name: page.title })).toBeTruthy()

@@ -1,13 +1,17 @@
 /**
  * The knowledge tools for a worker's run (agent knowledge spec, part 3 *Serving*; part 4 *Who reaches what*): what a
  * call reaches is built from the run's capability alone — its one place, its person, its agent and run — and a run
- * that may change no files may change no knowledge. A turn and a connection are refused here.
+ * that may change no files may change no knowledge. A turn is refused here; a
+ * person's connection reaches its own projects' pages.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import type { CapabilityClaims } from '@agenthix/core'
 
 const h = vi.hoisted(() => ({
   findUnique: vi.fn(),
+  findMany: vi.fn(),
+  visible: vi.fn(),
+  answers: { read_knowledge: vi.fn() },
   getRun: vi.fn(),
   lastClaims: { sessionId: 's1', taskId: 't1' as string | null },
   actingPerson: vi.fn(),
@@ -18,11 +22,12 @@ const h = vi.hoisted(() => ({
   del: vi.fn(async (_reach: unknown, _params: unknown) => 'Done.'),
 }))
 
-vi.mock('wasp/server', () => ({ prisma: { project: { findUnique: h.findUnique } } }))
+vi.mock('wasp/server', () => ({ prisma: { project: { findUnique: h.findUnique, findMany: h.findMany } } }))
 vi.mock('../../../sessions/siteRuntimeStore', () => ({ getRun: h.getRun }))
+vi.mock('../runProjectScope', () => ({ projectsVisibleToRun: h.visible }))
 vi.mock('../runPerson', () => ({ actingPerson: h.actingPerson }))
 vi.mock('../../../knowledge', () => ({
-  searchKnowledge: h.search, readKnowledge: h.read, writeKnowledge: h.write, editKnowledge: h.edit, deleteKnowledge: h.del,
+  searchKnowledge: h.search, readKnowledge: h.read, writeKnowledge: h.write, editKnowledge: h.edit, deleteKnowledge: h.del, knowledgeAnswers: h.answers,
 }))
 
 import {
@@ -136,10 +141,25 @@ describe('refusals @SC-1408', () => {
     expect(err.code).toBe(code)
   }
 
-  it("refuses a conversation's turn and a person's connection, which reach knowledge by their own path", async () => {
+  it("refuses a conversation's turn, which reaches knowledge by its own path", async () => {
     await refusal(searchKnowledgeOp(turnCaller(), { pattern: 'x', runId: 'r' }), 'forbidden')
-    await refusal(searchKnowledgeOp(connectionCaller(), { pattern: 'x', runId: 'r' }), 'forbidden')
     expect(h.search).not.toHaveBeenCalled()
+  })
+
+  it("answers a person's connection as itself, in its projects, and turns a refusal into an error", async () => {
+    h.visible.mockResolvedValue({ id: 'p1' })
+    h.findMany.mockResolvedValue([{ id: 'p1', slug: 'shop', key: 'SHOP', personalOwnerId: null, personalSpace: false }])
+    h.answers.read_knowledge.mockResolvedValueOnce({ text: 'read text' })
+    expect(await readKnowledgeOp(connectionCaller(), { page: 'shop:a.md' })).toBe('read text')
+    expect(h.answers.read_knowledge).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: 'user-conn', via: 'Claude Code', places: [{ level: 'shop', owner: { ownerType: 'project', ownerId: 'p1' } }] }), { page: 'shop:a.md' })
+    h.answers.read_knowledge.mockResolvedValueOnce({ text: 'There is no such page.', refused: 'not_found' })
+    await refusal(readKnowledgeOp(connectionCaller(), { page: 'shop:b.md' }), 'not_found')
+  })
+
+  it('never deletes through a connection', async () => {
+    await refusal(deleteKnowledgeOp(connectionCaller(), { page: 'shop:a.md' }), 'forbidden')
+    expect(h.del).not.toHaveBeenCalled()
   })
 
   it("refuses a run id that is not of the capability's own session or task, before the service is asked", async () => {

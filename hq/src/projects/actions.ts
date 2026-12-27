@@ -32,7 +32,7 @@ import { requireRole } from '../server/identity/requireRole'
 import { requireDefaultSiteRef } from '../sites/localSite'
 import { requireMayCreateProjectIn } from '../spaces/projectCreateGate'
 import { isOrgAdmin, NOTHING_CHANGED, requireProjectAdmin, requireMayAssignAgents } from './membership'
-import { usernames } from './onBehalfOfOperations'
+import { checkedNewOwner, usernames } from './onBehalfOfOperations'
 import { requireMentions } from './taskMentions'
 import { requireMayComment, requireMayPlan, requireMayPlanTask, seesTasks } from './taskAccess'
 import { refuseChangingRuns, refuseWorkFields } from './workFields'
@@ -52,10 +52,11 @@ import { sitesForProject } from '../sites/membershipEnding'
 import { closeProjectConversations, closeProjectSessions, declineWaitingInProject } from '../conversations/closing'
 import { notifyBoardsOfTasks } from './boardNotify'
 import { LOST_ACCESS_REASON } from './taskOnBehalfOf'
-import { LOST_ACCESS_RUN_REFUSAL, WAITING_FOR_ANSWER_REASON, WAITING_FOR_ANSWER_RUN_REFUSAL } from '../agents/taskExecutionReasons'
+import { LOST_ACCESS_RUN_REFUSAL, isAnswerWait, WAITING_FOR_ANSWER_RUN_REFUSAL } from '../agents/taskExecutionReasons'
 import { personActor } from './taskActivity'
+import { ownerHasRead } from './owner/changeOwner'
 import { READ_BY_A_MEMBER } from './taskWords'
-import { takenUpBy } from './takeUp'
+import { recordTakenUp, takenUpBy } from './takeUp'
 import { moveTask as moveTaskInPlan } from './taskColumnService'
 import { refuseWhileRunning } from './taskArchiveActions'
 import { checkedNewProjectDates, checkedProjectDates } from './projectDates'
@@ -230,9 +231,11 @@ export const createTask: CreateTask<CreateTaskArgs, TaskFields> = async (given, 
   // Nor one put on a milestone they can't open. It is read off the request, as the model is.
   const milestoneId = await checkedMilestone((given as { milestoneId?: string | null }).milestoneId, projectId => seesTasks(projectId, me))
   const operational = checkedOperational((given as { operational?: unknown }).operational, milestoneId)
+  // And its owner, when that isn't who makes it.
+  const owner = await checkedNewOwner(args.projectId, (given as { ownerUserId?: unknown }).ownerUserId, me)
   const made = await createTaskRecord({
     ...fields, modelChoice, milestoneId, operational, ...(workspaceId ? { workspaceId } : {}), productIds: given.productIds ?? undefined,
-    origin: originByPerson(me), by: { userId: me, seesWork, inPerson: true }, parentId,
+    origin: { ...originByPerson(me), onBehalfOfUserId: owner }, ...(owner === me ? {} : { ownerUnread: true }), by: { userId: me, seesWork, inPerson: true }, parentId,
   })
   if (!parentId) return taskFieldsFor(made, seesWork, me)
   return taskNow(made.id, me)
@@ -249,6 +252,8 @@ export const updateTask: UpdateTask<
     title?: string
     description?: string
     assignedAgentId?: string | null
+    /** Its agent on the screen (`heldAs`): with another now, nothing is changed. */
+    agentSeen?: string
     priority?: string
     labels?: string[]
     modelChoice?: string | null
@@ -271,6 +276,7 @@ export const updateTask: UpdateTask<
   const workspaceId = await checkedTaskWorkspace(projectId, args.workspaceId)
   await updateTaskRecord({
     taskId, title, description, assignedAgentId, priority, labels, actor: personActor(context.user.id),
+    ...(typeof args.agentSeen === 'string' ? { agentSeen: args.agentSeen } : {}),
     // The change to its words the page showed is hq's own pages' to say, read off the request as the model is.
     by: { userId: context.user.id, seesWork, inPerson: true, rewordedAt: shownRewording(args) },
     ...(modelChoice !== undefined ? { modelChoice } : {}), ...(workspaceId !== undefined ? { workspaceId } : {}),
@@ -283,13 +289,13 @@ export const runTask: RunTask<{ taskId: string }, void> = async ({ taskId }, con
   await requireTaskAccess(taskId, context.user.id, 'Running this task')
   const task = await context.entities.Task.findUnique({ where: { id: taskId } })
   if (!task) throw new HttpError(404, 'Task not found')
-  if (!task.assignedAgentId) throw new HttpError(400, 'Task has no assigned agent')
+  if (!task.assignedAgentId) throw new HttpError(400, task.assignedUserId ? 'A connected agent has this task, so it can’t be run from here. Choose one of the project’s agents first.' : 'Task has no assigned agent')
   // Running again would be re-blocked at dispatch: only reassigning releases it (adr-0089).
   if (task.runState === 'RUN_BLOCKED' && task.runStateReason === LOST_ACCESS_REASON) {
     throw new HttpError(409, LOST_ACCESS_RUN_REFUSAL)
   }
   // Its answer wakes it: a run started now would leave that answer with no run to take it.
-  if (task.runState === 'RUN_BLOCKED' && task.runStateReason === WAITING_FOR_ANSWER_REASON) {
+  if (task.runState === 'RUN_BLOCKED' && isAnswerWait(task.runStateReason)) {
     throw new HttpError(409, WAITING_FOR_ANSWER_RUN_REFUSAL)
   }
   const agent = await context.entities.Agent.findUnique({ where: { id: task.assignedAgentId } })
@@ -298,13 +304,16 @@ export const runTask: RunTask<{ taskId: string }, void> = async ({ taskId }, con
   // started by this person (depth 0, adr-0091): from no run pending, or over a
   // failed or blocked one, which running again clears (spec §6) — never over a
   // run already queued or going.
+  const takes = await takenUpBy(task, context.user.id)
   const { count } = await context.entities.Task.updateMany({
     where: { id: taskId, ...RUNNABLE_AGAIN },
     // Pressing Run takes the task up, and whoever presses it has read what it says.
-    data: { ...askedToStart('person', personQueuer(context.user.id), 'queued by user'), ...READ_BY_A_MEMBER, ...(await takenUpBy(task, context.user.id)) },
+    data: { ...askedToStart('person', personQueuer(context.user.id), 'queued by user'), ...READ_BY_A_MEMBER, ...takes },
   })
   if (count === 0) throw new HttpError(409, 'A run of this task is already queued or under way')
+  await recordTakenUp(task.id, task.onBehalfOfUserId, takes)
   await notifyBoardsOfTasks([task.id])
+  await ownerHasRead(task.id, context.user.id)
   // Running again replaces a request the last run left unanswered, even while this run waits its turn.
   await replaceTaskRequests(task.id)
   void taskRunner.runTask(task.id, agent, 'person', context.user.id)
@@ -334,7 +343,7 @@ export const addAgentToProject: AddAgentToProject<{ projectId: string; agentId: 
   await requireMayAssignAgents(args.projectId, context.user.id)
   const agent = await prisma.agent.findUnique({ where: { id: args.agentId }, select: { id: true } })
   if (!agent) throw new HttpError(404, 'Agent not found')
-  return addAgentToProjectRecord(args)
+  return addAgentToProjectRecord(args, personActor(context.user.id))
 }
 
 /**
@@ -357,7 +366,7 @@ export const removeAgentFromProject: RemoveAgentFromProject<
   if (newDefaultAgentId !== undefined && !isIdOrNull(newDefaultAgentId)) {
     throw new HttpError(400, 'The new default agent is another agent in the project, or none')
   }
-  return removeAgentFromProjectRecord({ projectId: args.projectId, agentId: args.agentId, openTasksTo, newDefaultAgentId })
+  return removeAgentFromProjectRecord({ projectId: args.projectId, agentId: args.agentId, openTasksTo, newDefaultAgentId }, personActor(context.user.id))
 }
 
 export const addTaskComment: AddTaskComment<AddTaskCommentArgs & { mentions?: string[] | null }, TaskCommentView> = async (

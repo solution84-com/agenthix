@@ -12,6 +12,10 @@ describe('the time the model is told @SC-947', () => {
     expect(clockNote(at, null)).toBe('[It is now Saturday 17 October 2026, 23:30 UTC; the person has no timezone set.]')
   })
 
+  it('carries what the person wrote for agents, when they wrote anything', () => {
+    expect(clockNote(at, null, 'How to work with Avery:\nBriefly')).toMatch(/no timezone set\.\]\n\n\[What the person wrote for every agent\..*\nHow to work with Avery:\nBriefly\]$/)
+  })
+
   it("joins the turn's last input, or follows it when that message is cached or not the person's", () => {
     const note = '[now]'
     expect(withClock([{ role: 'user', content: 'hi' }], note)).toEqual([{ role: 'user', content: 'hi\n\n[now]' }])

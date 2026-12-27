@@ -14,6 +14,8 @@ import { ensurePersonalProjectAfterSignup } from '../projects/personalProject'
 import { applyDefaultPictures } from '../pictures/service'
 import { normaliseDisplayName } from '../server/identity/personSummary'
 import { lockFirstAdmin } from './firstAdmin'
+import { recordEvent } from '../events/record'
+import { personActor } from '../projects/taskActivity'
 import { ensureGeneralSpace, ensurePersonSpace, joinGeneral } from '../spaces/defaultSpaces'
 import { UNKNOWN_CODE, findInvite, inviteRefusal, type InviteRefusal, type Role } from './inviteService'
 import { syncAdminNotices } from '../notifications/adminNotices'
@@ -127,6 +129,7 @@ async function acceptInvitation(invite: Invite, account: { username: string; has
       data: projects.map(p => ({ projectId: p.id, userId: user.id, role: 'MEMBER' as const })),
       skipDuplicates: true,
     })
+    for (const p of projects) await recordEvent(tx, p.id, { kind: 'PEOPLE_ADDED', people: [user.id] }, personActor(user.id))
     await tx.pin.createMany({
       data: projects.map((p, position) => ({ userId: user.id, kind: 'PROJECT' as const, itemId: p.id, position })),
       skipDuplicates: true,

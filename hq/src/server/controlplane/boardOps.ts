@@ -21,7 +21,8 @@ import { listTaskTypes } from '../../projects/taskTypeService'
 import { listOrgTaskTypes } from '../../projects/orgTaskTypes'
 import { listCustomFields } from '../../projects/fieldService'
 import { readProjectSprints, type SprintSummary } from '../../projects/projectSprintView'
-import { finishProjectSprint, SPRINT_NOT_FOUND, sprintOf, startProjectSprint, unfinishedGoTo, updateProjectSprint } from '../../projects/projectSprintService'
+import { SPRINT_NOT_FOUND, sprintOf, updateProjectSprint } from '../../projects/projectSprintService'
+import { finishProjectSprint, startProjectSprint, unfinishedGoTo } from '../../projects/sprintTurn'
 import type { TasksReader } from '../../projects/taskAccess'
 import { sprintTitle } from '../../projects/sprintSeries'
 
@@ -162,7 +163,7 @@ export async function finishSprintOp(ctx: CallerContext, args: { projectId: stri
 /** Starts a planned sprint of the project, the next by default, while none is in progress. */
 export async function startSprintOp(ctx: CallerContext, args: { projectId: string; sprintId?: string }) {
   await requireProjectEntitlement(ctx, args.projectId, 'start_sprint', 'plan')
-  const started = await asControlPlane(() => startProjectSprint(args.projectId, args.sprintId))
+  const started = await asControlPlane(() => startProjectSprint(args.projectId, args.sprintId, callerActor(ctx)))
   return { success: true, inProgress: sprintOut(started) }
 }
 

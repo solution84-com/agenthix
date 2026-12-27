@@ -20,6 +20,8 @@ export interface NewTaskValues {
   columnId: string
   title: string
   description: string
+  /** Somebody else who will own it; '' is whoever makes it. */
+  ownerId: string
   agentId: string
   /** A picker value (`<providerId>/<model>`); '' follows the default. */
   modelChoice: string
@@ -76,7 +78,7 @@ export function emptyNewTask(defaults: NewTaskDefaults = {}, types: readonly Tas
   return {
     typeId,
     columnId: defaults.columnId && type?.columns.some(c => c.id === defaults.columnId) ? defaults.columnId : '',
-    title: defaults.title ?? '', description: defaults.description ?? '', agentId: '', modelChoice: '', workspaceId: undefined,
+    title: defaults.title ?? '', description: defaults.description ?? '', ownerId: '', agentId: '', modelChoice: '', workspaceId: undefined,
     due: defaults.due ?? '', startsAt: '', priority: 'MEDIUM', parent: defaults.parent ?? null, milestone: defaults.milestone ?? null, operational: defaults.operational ?? false, sprintId: '', fields: {}, files: [],
   }
 }
@@ -106,7 +108,7 @@ export function forAnotherProject(v: NewTaskValues, types: readonly TaskTypeView
   const type = types.find(t => t.id === v.typeId)
   const column = type?.columns.find(c => c.id === v.columnId)
   return {
-    ...v, typeId: '', columnId: '', agentId: '', modelChoice: '', workspaceId: undefined, startsAt: '', sprintId: '', fields: {}, productIds: undefined,
+    ...v, typeId: '', columnId: '', ownerId: '', agentId: '', modelChoice: '', workspaceId: undefined, startsAt: '', sprintId: '', fields: {}, productIds: undefined,
     before: type ? { type: { kind: type.kind, name: type.name }, status: column ? { name: column.name, state: column.state } : null } : v.before,
   }
 }

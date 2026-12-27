@@ -13,14 +13,17 @@ import { Logger } from '../server/utils/logger'
 
 const logger = new Logger('TaskActivity')
 
-export type TaskActor = { kind: 'person'; userId: string } | { kind: 'agent'; agentId: string } | null
+/** `via`: the name of the connection the person acted through, when they did. */
+export type TaskActor = { kind: 'person'; userId: string; via?: string } | { kind: 'agent'; agentId: string } | null
 
 /** What changed, by kind. Ids, never names: a name is read when the activity is shown. */
 export type TaskActivityDetail =
   /** `aboutTaskIds`: the subtasks a parent's line is about. Read to decide who is named, and never sent (`taskActivityQueries.ts`). */
   | { fields: string[]; aboutTaskIds?: string[] }
   | { fromColumnId: string | null; toColumnId: string | null }
-  | { fromAgentId: string | null; toAgentId: string | null }
+  /** `…UserId`: a person, or their connection by its name (`…Via`). */
+  | { fromAgentId: string | null; toAgentId: string | null; fromUserId?: string; fromVia?: string | null; toUserId?: string; toVia?: string | null; /** A person's name, as the reader is told it: added when it is read. */ fromName?: string; toName?: string }
+  | { fromUserId?: string; toUserId?: string }
   | { number: number | null; startedBy?: string; reason?: string | null }
   | { commentId: string; parentId: string | null }
   | { runId: string; messageId: string; agentId: string | null }
@@ -41,6 +44,7 @@ function row(e: TaskActivityEntry): Prisma.TaskActivityCreateManyInput {
     taskId: e.taskId,
     kind: e.kind,
     userId: e.actor?.kind === 'person' ? e.actor.userId : null,
+    viaConnection: e.actor?.kind === 'person' ? e.actor.via ?? null : null,
     agentId: e.actor?.kind === 'agent' ? e.actor.agentId : null,
     runId: e.runId ?? null,
     detail: (e.detail ?? {}) as Prisma.InputJsonValue,
@@ -58,13 +62,13 @@ export async function recordTaskActivity(entries: TaskActivityEntry | TaskActivi
 }
 
 /** Who a queuer is, as the activity names them: a person, or an agent (its session is not kept here). */
-export function actorOf(who: { kind: 'person'; userId: string } | { kind: 'agent'; agentId: string } | null | undefined): TaskActor {
+export function actorOf(who: { kind: 'person'; userId: string; via?: string } | { kind: 'agent'; agentId: string } | null | undefined): TaskActor {
   if (!who) return null
-  return who.kind === 'person' ? { kind: 'person', userId: who.userId } : { kind: 'agent', agentId: who.agentId }
+  return who.kind === 'person' ? personActor(who.userId, who.via) : { kind: 'agent', agentId: who.agentId }
 }
 
-export function personActor(userId: string): TaskActor {
-  return { kind: 'person', userId }
+export function personActor(userId: string, via?: string | null): TaskActor {
+  return { kind: 'person', userId, ...(via ? { via } : {}) }
 }
 
 /** The content fields an edit changed, compared with what the task held before. */

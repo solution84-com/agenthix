@@ -8,7 +8,7 @@ import {
   EXECUTION_STATE_LABELS, EXECUTION_STATES, TASK_STATE_LABELS, TASK_STATES, isBoardColour,
   type BoardColour, type BoardFilter, type BoardKind, type ExecutionState, type TaskState,
 } from '@agenthix/core'
-import { LOST_ACCESS_REASON } from '../agents/taskExecutionReasons'
+import { LOST_ACCESS_REASON, isAnswerWait } from '../agents/taskExecutionReasons'
 
 /** What a board is a view of; a saved board's row holds the same, a built-in or unsaved one is sent as it is. */
 export type BoardSpec = { kind: BoardKind; typeId: string | null; fieldId: string | null; filter: BoardFilter }
@@ -33,6 +33,8 @@ export type BoardTaskRow = {
   parentId: string | null
   assignedAgentId: string | null
   optionId?: string | null
+  /** For a connected agent's task: where on the execution board it sits, by what it last said (holder/view.ts). */
+  connectedState?: ExecutionState | null
   /** Why its run waits, as stored: a task held because its person lost access needs only its project's admins. */
   runStateReason?: string | null
 }
@@ -64,9 +66,11 @@ export function boardColumns(
   }
 }
 
-/** Whether a task is on the board at all, before its filter: a type's board holds that type's tasks, any other every task. */
+/** Whether a task is on the board at all, before its filter: a type's board holds that type's tasks, the execution board those an agent has or had, any other every task. */
 export function isOnBoard(spec: Pick<BoardSpec, 'kind' | 'typeId'>, row: BoardTaskRow): boolean {
   if (spec.kind === 'TYPE') return row.typeId !== null && row.typeId === spec.typeId
+  // Nothing has started what no agent has.
+  if (spec.kind === 'EXECUTION') return row.executionState !== 'NOT_STARTED' || row.assignedAgentId !== null || !!row.connectedState
   return true
 }
 
@@ -75,7 +79,7 @@ export function columnKeyOf(kind: BoardKind, row: BoardTaskRow): string | null {
   switch (kind) {
     case 'TYPE': return row.columnId
     case 'STATE': return row.state
-    case 'EXECUTION': return row.executionState
+    case 'EXECUTION': return row.connectedState ?? row.executionState
     case 'FIELD': return row.optionId ?? NO_VALUE_KEY
   }
 }
@@ -142,9 +146,11 @@ export function groupIntoColumns<R extends BoardTaskRow>(kind: BoardKind, column
 
 /**
  * Whether a task needs the person, from its stored execution state: an ask, or a failed run of open work (N3). A task
- * held because its person lost access asks its project's admins alone (`projectAdmin`; core's `needsPersonReason`).
+ * held because its person lost access asks those who work in its project alone (`mayChooseOwner`; core's `needsPersonReason`).
  */
-export function rowNeedsYou(row: Pick<BoardTaskRow, 'executionState' | 'state' | 'runStateReason'>, projectAdmin = false): boolean {
-  if (row.executionState === 'NEEDS_YOU') return projectAdmin || row.runStateReason !== LOST_ACCESS_REASON
+export function rowNeedsYou(row: Pick<BoardTaskRow, 'executionState' | 'state' | 'runStateReason'>, mayChooseOwner = false): boolean {
+  // Whom it waits for is said by its question, to them (questions/waiting.ts); another agent's answer is nobody's to give.
+  if (isAnswerWait(row.runStateReason)) return false
+  if (row.executionState === 'NEEDS_YOU') return mayChooseOwner || row.runStateReason !== LOST_ACCESS_REASON
   return row.executionState === 'FAILED' && row.state !== 'DONE'
 }

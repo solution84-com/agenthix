@@ -89,7 +89,7 @@ describe('the lead follows the task @SC-976', () => {
   })
 
   it("hands its open tasks' threads over when the agent leaves the project", async () => {
-    await removeAgentFromProject({ projectId, agentId: writer.id, openTasksTo: developer.id })
+    await removeAgentFromProject({ projectId, agentId: writer.id, openTasksTo: developer.id }, null)
     expect(await notices()).toEqual(['Developer took over from Writer'])
   })
 

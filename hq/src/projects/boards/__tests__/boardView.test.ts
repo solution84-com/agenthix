@@ -6,7 +6,7 @@ import {
 } from '../boardViewModel'
 import { cardMenu, ASSIGN_AN_AGENT_FIRST, THE_SYSTEM_MOVES_THESE, type CardMenuContext } from '../boardCardMenu'
 import { columnsMenu, filterControls, type ParentPanel } from '../boardControls'
-import { finishingColumn, movedColumns, slotWords } from '../boardCards'
+import { viewCard, finishingColumn, movedColumns, slotWords } from '../boardCards'
 import { screenOf } from '../useBoardsToolUrl'
 
 const col = (id: string, name: string, state: 'BACKLOG' | 'TODO' | 'IN_PROGRESS' | 'DONE', defaultForState = true) =>
@@ -26,6 +26,13 @@ const choices: BoardChoices = {
 }
 
 const bugs: ViewSpec = { kind: 'TYPE', typeId: 'feat', fieldId: null, filter: {} }
+
+describe('a card', () => {
+  it('says which connected agent has it', () => {
+    const connectedAgent = { userId: 'u1', name: 'Priya', via: 'Codex' }
+    expect(viewCard({ id: 't', key: 'WEB-1', title: 'x', agent: null, connectedAgent } as unknown as Parameters<typeof viewCard>[0])).toMatchObject({ agent: null, connectedAgent })
+  })
+})
 
 describe('the view a board shows', () => {
   it('is what was saved, with what the address changes; a cleared part is "any"', () => {

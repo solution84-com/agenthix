@@ -44,7 +44,8 @@ import * as dispatchService from './dispatchService'
 import * as siteRuntimeStore from '../sessions/siteRuntimeStore'
 import { personMayWorkInProject, personQueuer } from '../projects/taskOnBehalfOf'
 import { askedToStart } from '../projects/taskQueueing'
-import { explicitStarterOf } from './agentLineOrder'
+import { ownerHasRead } from '../projects/owner/changeOwner'
+import { explicitStarterOf, startedForAPerson } from './agentLineOrder'
 import { markTaskNotificationsHandled } from '../notifications/handled'
 import { rethrowDispatchErrorAsHttp } from '../storage/httpErrors'
 import { CONTINUE_AFTER_APPROVAL, REPLACED_REQUEST_REFUSAL, continueAfterDenial, replaceRequestOnSite, requestIsCurrent } from './manifestRequests'
@@ -217,7 +218,11 @@ export async function approveRequest(args: ApproveManifestArgs, userId: string):
     const startedBy = explicitStarterOf(task?.runStartedBy) ?? 'agent'
     const { count } = await prisma.task.updateMany({
       where: { id: taskId, runState: { notIn: TASK_RUN_UNDER_WAY } },
-      data: askedToStart(startedBy, personQueuer(userId), 'manifest approved — re-queued'),
+      // Whose run it is stays as it was: approving a tool gives the run nobody else's access, not for a moment either.
+      data: {
+        ...askedToStart(startedBy, personQueuer(userId), 'manifest approved — re-queued'),
+        runOnBehalfOfUserId: startedForAPerson(startedBy) ? task?.runOnBehalfOfUserId ?? null : null,
+      },
     })
     // A newer run was queued between the read above and here: it goes on, and this approval starts nothing.
     if (count === 0) throw new HttpError(409, REPLACED_REQUEST_REFUSAL)
@@ -226,6 +231,8 @@ export async function approveRequest(args: ApproveManifestArgs, userId: string):
     await recordRunAct({ taskId, runId: args.runId, act: 'approved', byUserId: userId, what: requestPhraseForLine(session, taskId, run.pendingManifest) })
     // A conversation that commissioned the run follows the run this approval starts.
     await taskRequestAnswered(args.runId, 'approve')
+    // Approving it, its owner has read what it is about to do as them.
+    await ownerHasRead(taskId, userId)
     void taskRunner.runTask(taskId, agent, startedBy, task?.runOnBehalfOfUserId ?? null)
   } else {
     // A conversation's run ended when it asked; approving starts its next run,

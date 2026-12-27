@@ -122,9 +122,6 @@ export function useTaskDetail(taskId: string | undefined, seesWork = true, shown
 
   const handleWorkspaceChange = (workspaceId: string | null) => void patch({ workspaceId })
 
-  const handleAgentChange = (agentId: string | null) =>
-    void patch({ assignedAgentId: agentId || null })
-
   // Names the change to its words the page shows, so saving counts as having read it. Where the two reads of the task
   // differ, the page is between two versions and names none.
   const rewordedAt = shown?.reworded && shown.title === task?.title && shown.description === task?.description ? shown.reworded.at : undefined
@@ -227,7 +224,6 @@ export function useTaskDetail(taskId: string | undefined, seesWork = true, shown
     patch,
     handlePriorityChange,
     handleWorkspaceChange,
-    handleAgentChange,
     handleSaveTitle,
     handleSaveDescription,
     handleStartTask,

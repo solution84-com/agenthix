@@ -6,8 +6,10 @@
  */
 import type { BoardMenuItem, ViewCardData, ViewColumnData } from '@agenthix/ui/board'
 import type { BoardChoices } from '../boardChoices'
+import { CONNECTED_AGENT_HAS_IT } from '../connectedAgentWords'
 
 export const ASSIGN_AN_AGENT_FIRST = 'Assign an agent first'
+const whyNoRun = (card: ViewCardData) => (card.agent ? undefined : card.connectedAgent ? CONNECTED_AGENT_HAS_IT : ASSIGN_AN_AGENT_FIRST)
 export const THE_SYSTEM_MOVES_THESE = 'The system moves cards here'
 
 export interface CardMenuContext {
@@ -40,11 +42,11 @@ function runItem(card: ViewCardData, ctx: CardMenuContext): BoardMenuItem | null
     case 'WAITING':
       return { label: 'Stop', onSelect: () => ctx.on.stop(card) }
     case 'FAILED':
-      return { label: 'Run again', onSelect: () => ctx.on.run(card), disabledReason: card.agent ? undefined : ASSIGN_AN_AGENT_FIRST }
+      return { label: 'Run again', onSelect: () => ctx.on.run(card), disabledReason: whyNoRun(card) }
     case 'NEEDS_YOU':
       return null
     default:
-      return { label: 'Run', onSelect: () => ctx.on.run(card), disabledReason: card.agent ? undefined : ASSIGN_AN_AGENT_FIRST }
+      return { label: 'Run', onSelect: () => ctx.on.run(card), disabledReason: whyNoRun(card) }
   }
 }
 

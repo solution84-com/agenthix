@@ -12,6 +12,8 @@ import type {
 } from '@agenthix/core'
 import { isBoardColour } from '@agenthix/core'
 import { requireTaskReader } from './taskAccess'
+import type { PersonRow } from '../server/identity/personSummary'
+import { CONNECTED_AGENT_SELECT, connectedAgentOf } from './holder/view'
 import { parentOf } from './planning/pointers'
 import { milestoneShown, productsShown, shownPointers, type ShownPointers } from './planning/shownPointers'
 
@@ -101,7 +103,7 @@ export function taskProjectRef(p: TaskProjectRef): TaskProjectRef {
 
 /** The include every task list reads with: its agent, its type and its column. */
 export const LISTED_TASK_INCLUDE = {
-  assignedAgent: { select: { id: true, name: true, handle: true } },
+  assignedAgent: { select: { id: true, name: true, handle: true } }, assignedUser: CONNECTED_AGENT_SELECT.assignedUser,
   typeColumn: { select: { id: true, name: true, colour: true, state: true } },
   type: { select: { id: true, name: true, icon: true, kind: true } },
 } as const
@@ -110,13 +112,16 @@ type ListedRow = Omit<Task, 'type'> & {
   type: TaskTypeRef | null
   result?: string | null
   assignedAgent: AgentRef | null
+  assignedUser: PersonRow | null
   typeColumn?: { id: string; name: string; colour: string; state: TaskState } | null
   runWait: RunWaitNote | null
 }
 
 export function projectTaskListItem(t: ListedRow, seesWork: boolean, shown: ShownPointers): ProjectTaskListItem {
+  const connected = connectedAgentOf(t, seesWork)
   return {
     ...taskFields(t, seesWork, shown), assignedAgent: agentRef(t.assignedAgent), runWait: seesWork ? t.runWait : null,
+    ...(connected ? { connectedAgent: { userId: connected.userId, name: connected.name, via: connected.via, ...(connected.report ? { report: connected.report } : {}) } } : {}),
     ...(t.type ? { type: { id: t.type.id, name: t.type.name, icon: t.type.icon, kind: t.type.kind } } : {}),
     ...(t.typeColumn ? { typeColumn: { ...t.typeColumn, colour: isBoardColour(t.typeColumn.colour) ? t.typeColumn.colour : 'neutral' } } : {}),
   }

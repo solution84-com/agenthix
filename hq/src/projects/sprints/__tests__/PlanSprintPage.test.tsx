@@ -36,7 +36,7 @@ vi.mock('../../../shared/layouts/AppShell', () => ({ AppShell: ({ children }: { 
 vi.mock('../../../shared/hooks/useTaskRights', () => ({ useTaskRights: () => ({ whyNotPlan: ops.why }) }))
 vi.mock('../../../places/components/PlaceDrillMobileHeader', () => ({ PlaceDrillMobileHeader: () => null }))
 vi.mock('../../../dock/DockContext', () => ({ useDock: () => ({ startNew: vi.fn() }) }))
-vi.mock('@agenthix/ui/tasks', () => ({ RunAvatar: ({ children }: { children: React.ReactNode }) => <>{children}</>, TaskTypePill: ({ name }: { name: string }) => <span>{name}</span> }))
+vi.mock('@agenthix/ui/tasks', () => ({ WaitsForMark: () => null, RunAvatar: ({ children }: { children: React.ReactNode }) => <>{children}</>, TaskTypePill: ({ name }: { name: string }) => <span>{name}</span> }))
 // In a worktree ui's lucide icons load a second React; the search box and filters are the library's, tested there.
 vi.mock('@agenthix/ui/primitives', async (actual) => ({
   ...(await actual<Record<string, unknown>>()),

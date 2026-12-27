@@ -34,9 +34,10 @@ export function useSiteRead(query: BackgroundQuery, options: BackgroundReadOptio
       nudge: <Nudge place="content" title={`${options.what} could not be read`} action={action}>{siteWords(query.error)}</Nudge>,
       stale: false,
       failedWithoutData: true,
+      retry: read.retry,
     }
   }
-  return { nudge: <Nudge place="meta" action={action}>{siteWords(query.error)}</Nudge>, stale: false, failedWithoutData: false }
+  return { nudge: <Nudge place="meta" action={action}>{siteWords(query.error)}</Nudge>, stale: false, failedWithoutData: false, retry: read.retry }
 }
 
 /**

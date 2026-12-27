@@ -123,6 +123,17 @@ export const RUN_ONLY_READS: Readonly<Record<string, RunReads>> = {
   create_org_task_type: 'checked',
   update_org_task_type: 'checked',
   archive_org_task_type: 'checked',
+  // A person's connection's alone too (placeArtefacts/toolOps.ts).
+  start_artefact_upload: 'checked',
+  // And these (questions/toolOps.ts, workingWithYou/toolOps.ts, events/toolOps.ts, projects/holder/report.ts).
+  list_questions: 'checked',
+  close_question: 'checked',
+  withdraw_question: 'checked',
+  read_working_with_you: 'checked',
+  write_working_with_you: 'checked',
+  record_event: 'checked',
+  list_events: 'checked',
+  report_work: 'checked',
   // Start work, and the two withdrawn from agents
   run_task: 'checked',
   set_task_schedule: 'checked',
@@ -138,6 +149,9 @@ export const RUN_ONLY_READS: Readonly<Record<string, RunReads>> = {
   set_result: 'run',
   // An agent conversation: it gives back only fixed words, and its answer reaches the run only by a wake (agentConversations/)
   ask_agent: 'run',
+  // Its own task's questions to people, and what came of them (questions/runToolOps.ts)
+  ask_question: 'run',
+  read_answers: 'run',
   search_knowledge: 'run',
   read_knowledge: 'run',
   write_knowledge: 'run',
@@ -163,6 +177,12 @@ export const RUN_ONLY_READS: Readonly<Record<string, RunReads>> = {
   artefact_list: 'run',
   artefact_copy: 'run',
   artefact_delete: 'run',
+  // Its place's own artefacts and status update (placeArtefacts/toolCaller.ts)
+  list_artefacts: 'run',
+  read_artefact: 'run',
+  publish_artefact: 'run',
+  read_status: 'run',
+  write_status: 'run',
   comments_list: 'run',
   comments_reply: 'run',
   [FIND_TOOLS]: 'run',

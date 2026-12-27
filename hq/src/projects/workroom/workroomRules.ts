@@ -4,6 +4,7 @@
  */
 import { needsPersonReason, type NeedsPersonReason } from '@agenthix/core'
 import { HELD_FOR_RECONNECT_REASON, WAITING_FOR_BRANCH_REASON, WAITING_FOR_SLOT_REASON } from '../../agents/taskExecutionReasons'
+import { isAnswerWait } from '../../agents/taskExecutionReasons'
 import { executionFactsOf } from '../executionState'
 import type { WorkroomAgent, WorkroomCounts, WorkroomLineWhy, WorkroomRing } from './workroomTypes'
 
@@ -37,15 +38,17 @@ type NeedTask = {
 }
 
 /**
- * Why a task needs the person, by the one rule (core's `needsPersonReason`); null when it does not. `projectAdmin`:
+ * Why a task needs the person, by the one rule (core's `needsPersonReason`); null when it does not. `mayChooseOwner`:
  * they say who the project's tasks are for, so a task held because its person lost access needs them.
  */
-export function needOf(t: NeedTask, projectAdmin = false): NeedsPersonReason | null {
+export function needOf(t: NeedTask, mayChooseOwner = false): NeedsPersonReason | null {
   if (t.runState !== 'RUN_BLOCKED' && t.runState !== 'RUN_FAILED') return null
+  // Another agent's answer is nobody's to give, and a person's question asks them itself.
+  if (isAnswerWait(t.runStateReason)) return null
   const facts = executionFactsOf(t.runState, t.runStateReason)
   return needsPersonReason({
     kind: 'task', taskState: t.state, ...facts,
-  }, projectAdmin)
+  }, mayChooseOwner)
 }
 
 export type LineTask = {

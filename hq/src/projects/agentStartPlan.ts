@@ -36,7 +36,7 @@ export type StartPlanTask = {
   columnName: string | null
 }
 
-export type CantRunReason = 'startTime' | 'noAgent'
+export type CantRunReason = 'startTime' | 'noAgent' | 'connectedAgent'
 
 export type CantRunTask = StartPlanTask & { agentId: string | null; reason: CantRunReason; startsAt?: string }
 
@@ -53,7 +53,7 @@ export type StartPlanAgent = {
 export type StartPlan = { agents: StartPlanAgent[]; cantRun: CantRunTask[] }
 
 const TASK_SELECT = {
-  id: true, number: true, title: true, assignedAgentId: true, scheduleNextDueAt: true,
+  id: true, number: true, title: true, assignedAgentId: true, assignedUserId: true, scheduleNextDueAt: true,
   type: { select: { name: true } },
   typeColumn: { select: { name: true } },
 } as const
@@ -86,7 +86,7 @@ export async function startPlan(projectId: string, agentId: string | null, now: 
     const base = { ...shown(t), agentId: t.assignedAgentId }
     if (t.scheduleNextDueAt && t.scheduleNextDueAt.getTime() > now.getTime()) {
       cantRun.push({ ...base, reason: 'startTime', startsAt: t.scheduleNextDueAt.toISOString() })
-    } else if (!t.assignedAgentId) cantRun.push({ ...base, reason: 'noAgent' })
+    } else if (!t.assignedAgentId) cantRun.push({ ...base, reason: t.assignedUserId ? 'connectedAgent' : 'noAgent' })
     else ready.set(t.assignedAgentId, [...(ready.get(t.assignedAgentId) ?? []), shown(t)])
   }
 

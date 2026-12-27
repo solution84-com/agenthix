@@ -3,7 +3,7 @@
  */
 import { describe, it, expect } from 'vitest'
 import { takeoverLine } from '../takeover'
-import { ASSIGN_AN_AGENT } from '../lead'
+import { ASSIGN_AN_AGENT, CHOOSE_A_PROJECT_AGENT } from '../lead'
 
 describe('the line when a task changes hands @SC-976', () => {
   it('names the new agent and the one it took over from', () => {
@@ -16,6 +16,7 @@ describe('the line when a task changes hands @SC-976', () => {
 
   it('says to assign an agent when the task is left with none', () => {
     expect(takeoverLine('Writer', null)).toBe(`Writer is no longer assigned. ${ASSIGN_AN_AGENT}`)
+    expect(takeoverLine('Writer', null, true)).toBe(`Writer is no longer assigned. ${CHOOSE_A_PROJECT_AGENT}`)
   })
 
   it('says nothing when nothing changed', () => {

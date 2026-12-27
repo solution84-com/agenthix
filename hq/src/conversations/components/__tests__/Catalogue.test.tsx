@@ -89,7 +89,7 @@ describe('the task card @SC-1004', () => {
   it('names the state when the task is in no column, and still draws before the task is read', () => {
     h.task = { typeColumn: null, state: 'TODO', assignedAgent: null }
     draw(task)
-    expect(screen.getByTestId('task-card').textContent).toContain('Task AGX-4 · To do · no agent yet')
+    expect(screen.getByTestId('task-card').textContent).toContain('Task AGX-4 · To do · no agent')
     cleanup()
     h.task = undefined
     draw(task)

@@ -37,6 +37,7 @@ import { getLibraryAssets } from '../../library/assetList/operations'
 import { getNeedsAttention } from '../../notifications/needsAttention'
 import { getDiagnosticsSummary, getRecentErrors } from '../../diagnostics/operations'
 import { getHomeSignals } from '../../home/homeSignals'
+import { getMyWork } from '../../home/myWork'
 import { getConversationInbox } from '../../conversations/inbox/getConversationInbox'
 import { getSkillProposalQueues } from '../../assets/pages/review/operations'
 import { getOnboardingData } from '../../onboarding/queries'
@@ -105,6 +106,7 @@ export const ENTRIES: Entry[] = [
   { name: 'getDiagnosticsSummary', call: u => getDiagnosticsSummary(undefined as never, as(u)) },
   { name: 'getRecentErrors', call: u => getRecentErrors(undefined as never, as(u)) },
   { name: 'getHomeSignals', call: u => getHomeSignals({ until: new Date(Date.now() + 86_400_000).toISOString() }, as(u)) },
+  { name: 'getMyWork', call: u => getMyWork(undefined, as(u)) },
   { name: 'getConversationInbox', call: u => getConversationInbox(undefined, as(u)) },
   { name: 'getSkillProposalQueues', call: u => getSkillProposalQueues(undefined, as(u)) },
   { name: 'getOnboardingData', call: u => getOnboardingData(undefined, as(u)) },

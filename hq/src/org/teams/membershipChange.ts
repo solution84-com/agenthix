@@ -23,6 +23,8 @@ import { refuseRaisingOneself } from '../../projects/ownRole'
 import { lockPeopleOf, writeAgent, writePerson, type AgentChange, type PersonChange, type Tx } from './writeThrough'
 import { afterWorkEnded, endWorkIn, losesTheWork, type WorkEnding } from '../../projects/lossOfWork'
 import { leaveRoomsNoLongerAllowed } from '../../server/roomAccess'
+import { recordMembershipChanges } from '../../events/record'
+import { personActor } from '../../projects/taskActivity'
 
 /** What happens to the work of those who leave a project. */
 export type LeavingChoice = {
@@ -62,6 +64,7 @@ export async function changeMemberships(args: {
       const choice = args.choices?.get(projectId)
       const outcome = await rewriteProject(tx, projectId, userIds, agentIds, choice, sites)
       for (const change of outcome.people) refuseRaisingOneself(change, args.actorId)
+      await recordMembershipChanges(tx, projectId, outcome, personActor(args.actorId))
       out.push(outcome)
     }
     return out

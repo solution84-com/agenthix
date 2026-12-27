@@ -6,7 +6,8 @@
  * **The five are served**: given to every run in the always-injected tier (shared/mcpTools.ts) — write, edit and
  * delete only to a run that may change files — through its site's MCP server and the data path
  * (`KNOWLEDGE_DATA_PATH_TOOLS`, with the run's id the site fills in), and to the lead as its conversation's own
- * tools (conversations/memory/leadKnowledgeTools.ts). They are in no connection group. `suggest_place` is the lead's
+ * tools (conversations/memory/leadKnowledgeTools.ts). A person's connection has four of them, in its own words
+ * (`CONNECTION_KNOWLEDGE_TOOLS`). `suggest_place` is the lead's
  * alone, as its conversation's own tool (conversations/placesSuggest.ts); no run is given it.
  */
 import { z } from 'zod'
@@ -107,6 +108,40 @@ export const KNOWLEDGE_TOOLS: ControlPlaneTool[] = [
     schema: { page: PAGE },
   },
 ]
+
+const VERSION = z.string().regex(/^[0-9a-f]{64}$/, 'the whole version, as read_knowledge gives it')
+
+/** What `write_knowledge` says to a connection: a run's words, but for whose asking it is and how a save names its version. */
+function connectionWriteWords(runs: string): string {
+  const changes: [string, string][] = [
+    ['Change knowledge only when a person asks you to or corrects it; what you learn on your own belongs in memory. platform: pages cannot be changed.',
+      'org: and platform: pages cannot be changed.'],
+    ['Read a page before replacing it: if it changed since, the write is refused with its current text.',
+      'To replace a page, give the version read_knowledge gave: if the page changed since, the write is refused with its current text and version.'],
+  ]
+  return changes.reduce((text, [from, to]) => {
+    if (!text.includes(from)) throw new Error(`write_knowledge no longer says: ${from}`)
+    return text.replace(from, to)
+  }, runs)
+}
+
+/**
+ * The four a person's connection may use (never delete): several sessions may share one, so hq can't tell which read
+ * what, and a save names the version it started from.
+ */
+export const CONNECTION_KNOWLEDGE_TOOLS: ControlPlaneTool[] = KNOWLEDGE_TOOLS.filter(t => t.name !== 'delete_knowledge').map((t): ControlPlaneTool => {
+  if (t.name === 'write_knowledge') {
+    return {
+      ...t,
+      description: connectionWriteWords(t.description ?? ''),
+      schema: { ...t.schema, version: VERSION.optional().describe('The version you started from, as read_knowledge gives it. Leave it out only for a new page') },
+    }
+  }
+  if (t.name === 'edit_knowledge') {
+    return { ...t, schema: { ...t.schema, version: VERSION.describe('The version you started from, as read_knowledge gives it') } }
+  }
+  return t
+})
 
 /** The five as the data path takes them: the site adds the calling run's id, which the agent is never shown. */
 export const KNOWLEDGE_DATA_PATH_TOOLS: ControlPlaneTool[] = KNOWLEDGE_TOOLS.map(t => ({

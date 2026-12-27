@@ -5,6 +5,7 @@
  */
 import { prisma } from 'wasp/server'
 import type { FileTicketInput } from '@agenthix/core'
+import { ownerOfHolder } from '../placeArtefacts/holder'
 import { signFileTicket, type SignedRelayToken } from './relayTokens'
 
 /** The `FileOpened` row for a ticket: who, which file at which version, for what, through which relay. */
@@ -21,6 +22,11 @@ export type FileOpenedEntry = {
   purpose: string
   siteId: string | null
   relayId: string
+}
+
+function ownerColumns(folder: string): { ownerType?: string; ownerId?: string } {
+  const owner = ownerOfHolder(folder)
+  return owner ? { ownerType: owner.kind === 'person' ? 'user' : 'project', ownerId: owner.id } : {}
 }
 
 export function fileOpenedEntry(input: FileTicketInput): FileOpenedEntry {
@@ -44,8 +50,9 @@ export function fileOpenedEntry(input: FileTicketInput): FileOpenedEntry {
       return { ...common, ...none, space: 'upload', siteId: null, path: input.path }
     case 'conversation':
       // Never the key it carries: the row records what was opened, not how.
+      // A place's own artefact names the place as its owner; a conversation's file names none.
       return {
-        ...common, ...none, space: 'conversation', siteId: null,
+        ...common, ...none, ...ownerColumns(input.conversation), space: 'conversation', siteId: null,
         path: [input.conversation, input.kind, input.item, ...(input.path ? [input.path] : [])].join('/'),
       }
   }

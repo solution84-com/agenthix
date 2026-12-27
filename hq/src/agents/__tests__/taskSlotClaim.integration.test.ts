@@ -88,11 +88,11 @@ describe('a claim records the person a run is on behalf of @SC-520', () => {
   it('a start nobody made records nobody, whatever was recorded before', async () => {
     const { project, agent, tasks } = await setup(1)
     await prisma.task.update({ where: { id: tasks[0].id }, data: { runOnBehalfOfUserId: 'ana' } })
-    expect(await claimTask(tasks[0].id, agent.id, project.id, 'schedule', 'ana')).toBe('claimed')
+    expect(await claimTask(tasks[0].id, agent.id, project.id, 'agent', 'ana')).toBe('claimed')
     expect(await personOf(tasks[0].id)).toBeNull()
   })
 
-  it("the next in line keeps the person who asked for it, and a start time's run is nobody's", async () => {
+  it("the next in line keeps the person who asked for it, or who set its start time (Home and Questions, O7)", async () => {
     const { project, agent, tasks } = await setup(2)
     await prisma.task.update({ where: { id: tasks[0].id }, data: { runOnBehalfOfUserId: 'ana', rank: 'a' } })
     await prisma.task.update({ where: { id: tasks[1].id }, data: { runStartedBy: 'schedule', runOnBehalfOfUserId: 'ben', rank: 'b' } })
@@ -102,7 +102,7 @@ describe('a claim records the person a run is on behalf of @SC-520', () => {
 
     await prisma.task.update({ where: { id: tasks[0].id }, data: { runState: 'RUN_NONE' } })
     expect(await claimNext(agent.id, project.id)).toMatchObject({ id: tasks[1].id, startedBy: 'schedule' })
-    expect(await personOf(tasks[1].id)).toBeNull()
+    expect(await personOf(tasks[1].id)).toBe('ben')
   })
 })
 

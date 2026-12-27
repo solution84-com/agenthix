@@ -131,6 +131,7 @@ export function commentTargetOf(target: ViewerTarget, artefactEntry?: string): C
     const path = target.file ?? artefactEntry
     return path ? { artefact: target.id, path } : null
   }
+  if (target.kind === 'placeArtefact') return null
   const ref = target.ref
   if (ref.space !== 'place' || ref.commit) return null
   const { ownerType, ownerId, workspaceId, taskId } = ref.loc

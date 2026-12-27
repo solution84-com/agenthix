@@ -37,16 +37,16 @@ describe('a task held because its person lost the work', () => {
     expect(document.body.textContent).not.toMatch(/failed/i)
     fireEvent.click(screen.getByRole('button', { name: 'Keep it for Grower' }))
     await waitFor(() => expect(onChanged).toHaveBeenCalled())
-    expect(h.set).toHaveBeenCalledWith({ taskId: 't', userId: 'g' })
+    expect(h.set).toHaveBeenCalledWith({ taskId: 't', userId: 'g', seen: 'g' })
   })
 
   it('lets For choose that same person, shown as nobody chosen until then', async () => {
     h.data = held(true)
     show()
-    const choice = screen.getByRole('combobox', { name: 'On behalf of' }) as HTMLSelectElement
+    const choice = screen.getByRole('combobox', { name: 'Owner' }) as HTMLSelectElement
     expect(choice.value).toBe('')
     fireEvent.change(choice, { target: { value: 'g' } })
-    await waitFor(() => expect(h.set).toHaveBeenCalledWith({ taskId: 't', userId: 'g' }))
+    await waitFor(() => expect(h.set).toHaveBeenCalledWith({ taskId: 't', userId: 'g', seen: 'g' }))
   })
 
   it('offers no Keep while they cannot work here, nor to someone who may not choose', () => {
@@ -58,7 +58,7 @@ describe('a task held because its person lost the work', () => {
     h.data = held(true, false)
     show()
     expect(screen.queryByRole('button')).toBeNull()
-    expect(screen.getByText(/One of the project’s admins keeps it for them/)).toBeTruthy()
+    expect(screen.getByText(/Somebody who works here keeps it for them/)).toBeTruthy()
   })
 
   it('says a refused press, and tries it again', async () => {
@@ -66,7 +66,7 @@ describe('a task held because its person lost the work', () => {
     h.set.mockRejectedValueOnce(Object.assign(new Error('This project is closed.'), { statusCode: 409 }))
     show()
     fireEvent.click(screen.getByRole('button', { name: 'Keep it for Grower' }))
-    const dialog = await screen.findByRole('dialog', { name: /Who it is for was not changed/ })
+    const dialog = await screen.findByRole('dialog', { name: /The owner was not changed/ })
     expect(dialog.textContent).toContain('This project is closed.')
     expect(onChanged).not.toHaveBeenCalled()
   })

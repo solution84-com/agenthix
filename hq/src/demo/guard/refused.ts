@@ -16,7 +16,7 @@ export const REFUSED_OPERATIONS = {
     'allowGitHubAccount', 'ignoreGitHubAccount', 'changeGitHubAccountRule', 'setProjectGitHubDefault', 'connectRepo',
     'disconnectRepo', 'turnGitOn',
     'connectHqToCloud', 'disconnectHqFromCloud',
-    'createConnection', 'revokeConnection', 'renewConnection', 'checkConnect',
+    'createConnection', 'changeConnectionPermissions', 'revokeConnection', 'renewConnection', 'checkConnect',
     'addTrustedPublisher', 'trustPublisher', 'removeTrustedPublisher', 'renameTrustedPublisher', 'setTrustedPackageScopes',
     // Speech goes to a voice vendor; the demo voice plays recorded lines instead.
     'getSpeechToken', 'speakAnswer', 'previewVoice',

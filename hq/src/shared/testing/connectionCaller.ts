@@ -7,6 +7,7 @@ export function connectionCaller(overrides: Partial<ConnectionGrant> = {}): Call
     kind: 'connection',
     connection: {
       connectionId: 'conn-1',
+      name: 'Claude Code',
       userId: 'user-conn',
       role: 'ADMIN',
       groups: new Set(CONNECTION_GROUPS),

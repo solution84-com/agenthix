@@ -10,6 +10,7 @@ import { planCards, type PlanCard, type Reader } from './planCards'
 import { projectsPlannedBy, projectsSeenBy, readPlanOf, seesOf } from './planRead'
 import { milestonePointers } from './pointers'
 import { beneath, isPlanned, milestoneOf, operationalOf, outOfSightBeneath, progressByState, riskOf, unseenOf, type Progress } from './progress'
+import { waitsForPeople, type TaskWaitsFor } from '../../questions/waiting'
 import { rowsWaitedFor } from './waitsFor'
 
 type Ctx = { user?: { id: string } | null }
@@ -29,6 +30,8 @@ export type SubtaskRow = PlanCard & {
   mayTakeOff: boolean
   /** The keys of the other subtasks here that it, or something under it, waits for (T22a). */
   waitsFor: string[]
+  /** Whom it waits for an answer from; null for nobody. */
+  waitsForPeople: TaskWaitsFor | null
 }
 
 export type TaskSubtasks = {
@@ -51,8 +54,8 @@ export const getSubtasks = async ({ taskId }: { taskId: string }, context: Ctx):
   const [plan, reader] = await Promise.all([readPlanOf([taskId]), readerOf(me)])
   const direct = (plan.children.get(taskId) ?? []).filter(t => t.id !== taskId && isPlanned(t) && reader.sees.has(t.projectId))
   const due = milestoneOf(plan, taskId), operational = operationalOf(plan, taskId), holds = due ?? operational
-  const [cards, pointers, waits] = await Promise.all([
-    planCards(plan, direct.map(t => t.id), reader), milestonePointers(due ? [due.milestone.id] : [], me), rowsWaitedFor(plan, direct.map(t => t.id), reader.sees),
+  const [cards, pointers, waits, people] = await Promise.all([
+    planCards(plan, direct.map(t => t.id), reader), milestonePointers(due ? [due.milestone.id] : [], me), rowsWaitedFor(plan, direct.map(t => t.id), reader.sees), waitsForPeople(direct.map(t => t.id), me),
   ])
   const holder = holds && holds.holder.id !== taskId ? holds.holder : null
   const holderProject = holder && reader.projects.get(holder.projectId)
@@ -62,7 +65,7 @@ export const getSubtasks = async ({ taskId }: { taskId: string }, context: Ctx):
     milestoneFrom: holder ? { key: holderProject ? `${holderProject.key}-${holder.number}` : null } : null,
     // In the order they were made, so a new one comes last and none moves as it changes.
     subtasks: [...cards.values()].map(card => ({
-      ...card, mayTakeOff: card.mayPlan || reader.plans.has(projectId), waitsFor: (waits.get(card.id) ?? []).flatMap(id => cards.get(id)?.key ?? []),
+      ...card, mayTakeOff: card.mayPlan || reader.plans.has(projectId), waitsFor: (waits.get(card.id) ?? []).flatMap(id => cards.get(id)?.key ?? []), waitsForPeople: people.get(card.id) ?? null,
     })),
   }
 }

@@ -42,7 +42,15 @@ describe('which tasks a board holds @SC-1791', () => {
     expect(isOnBoard(spec(), row({ typeId: 'task' }))).toBe(false)
   })
   it('the state and execution boards hold every task, whatever its type', () => {
-    for (const kind of ['STATE', 'EXECUTION'] as const) expect(isOnBoard(spec({ kind, typeId: null }), row({ typeId: 'epic' }))).toBe(true)
+    expect(isOnBoard(spec({ kind: 'STATE', typeId: null }), row({ typeId: 'epic' }))).toBe(true)
+    // Not started is said of what an agent has; what one did is kept when it has it no more.
+    const onExecution = (over: Partial<BoardTaskRow>) => isOnBoard(spec({ kind: 'EXECUTION', typeId: null }), row(over))
+    expect(onExecution({ executionState: 'NOT_STARTED', assignedAgentId: null })).toBe(false)
+    expect(onExecution({ executionState: 'NOT_STARTED', assignedAgentId: 'a1' })).toBe(true)
+    // A connected agent's sits where that agent last said it was.
+    expect(onExecution({ connectedState: 'RUNNING' })).toBe(true)
+    expect(columnKeyOf('EXECUTION', row({ connectedState: 'RUNNING' }))).toBe('RUNNING')
+    expect(onExecution({ executionState: 'FINISHED', assignedAgentId: null })).toBe(true)
   })
   it('puts each task in the column its kind reads', () => {
     const r = row({ optionId: 'o1', state: 'IN_PROGRESS', executionState: 'RUNNING' })

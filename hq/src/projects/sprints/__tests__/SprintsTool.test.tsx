@@ -32,7 +32,7 @@ vi.mock('wasp/client/operations', () => ({
 vi.mock('../../../shared/hooks/useTaskRights', () => ({ useTaskRights: () => ({ whyNotPlan: ops.mayPlan ? undefined : "You're a Viewer here." }) }))
 vi.mock('../../../shared/components/AuthedAgentAvatar', () => ({ AuthedAgentAvatar: ({ name }: { name: string }) => <span>{name[0]}</span> }))
 // The ring is the shared library's, tested there; here it is its words.
-vi.mock('@agenthix/ui/tasks', () => ({ RunAvatar: ({ name, state, children }: { name: string; state: string; children: React.ReactNode }) => <span title={`${name} · ${state}`}>{children}</span>, TaskTypePill: ({ name }: { name: string }) => <span>{name}</span> }))
+vi.mock('@agenthix/ui/tasks', () => ({ WaitsForMark: () => null, RunAvatar: ({ name, state, children }: { name: string; state: string; children: React.ReactNode }) => <span title={`${name} · ${state}`}>{children}</span>, TaskTypePill: ({ name }: { name: string }) => <span>{name}</span> }))
 
 import { SprintsTool } from '../SprintsTool'
 
@@ -102,7 +102,7 @@ describe('Sprints @SC-1795 @SC-1797', () => {
     expect(within(dialog).getByRole('radio', { name: /Sprint 5/ }).getAttribute('aria-checked')).toBe('true')
     fireEvent.click(within(dialog).getByRole('radio', { name: /No sprint/ }))
     fireEvent.click(within(dialog).getByRole('button', { name: 'Finish sprint' }))
-    expect(ops.finish).toHaveBeenCalledWith({ projectId: 'p1', unfinished: 'none' })
+    expect(ops.finish).toHaveBeenCalledWith({ projectId: 'p1', sprintId: 's4', unfinished: 'none' })
   })
 
   it('finishes at once, without asking, when every task is done', () => {
@@ -110,7 +110,7 @@ describe('Sprints @SC-1795 @SC-1797', () => {
     show()
     fireEvent.click(screen.getAllByRole('button', { name: 'Finish sprint…' })[0])
     expect(screen.queryByRole('dialog')).toBeNull()
-    expect(ops.finish).toHaveBeenCalledWith({ projectId: 'p1' })
+    expect(ops.finish).toHaveBeenCalledWith({ projectId: 'p1', sprintId: 's4' })
   })
 
   it('with none in progress, says so, and starts the next planned sprint, by its id, from its row', () => {

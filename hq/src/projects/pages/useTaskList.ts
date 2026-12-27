@@ -26,7 +26,7 @@ function jsonColumns(raw: string): TaskListColumn[] | null {
   try { return parseColumns(JSON.parse(raw)) } catch { return null }
 }
 
-const NO_OPTIONS: TaskListPageData['options'] = { types: [], statuses: [], parents: [], sprints: [], agents: [], projects: [], fields: [] }
+const NO_OPTIONS: TaskListPageData['options'] = { types: [], statuses: [], parents: [], sprints: [], owners: [], agents: [], projects: [], fields: [] }
 
 /** What the filters offer, kept while the next page is read, so a filter's chip doesn't lose its name meanwhile. */
 export function useListOptions(page: TaskListPageData | undefined): TaskListPageData['options'] {
@@ -72,8 +72,8 @@ export function useTaskList(
     write(columnsKey(list), JSON.stringify(next))
   }, [list])
 
-  // The parent's name is this browser's, for the filter's chip: HQ is asked by its id.
-  const { parentName: _name, ...asked } = filters
+  // The parent's and the owner's names are this browser's, for the filter's chip: HQ is asked by their ids.
+  const { parentName: _parent, ownerName: _owner, ...asked } = filters
 
   return {
     card,

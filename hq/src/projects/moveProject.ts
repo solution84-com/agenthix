@@ -14,6 +14,7 @@ import { notificationsChanged } from '../server/personEvents'
 import { PROJECT_MOVED_TYPE } from '../notifications/notificationKinds'
 import { NOTHING_CHANGED } from './membership'
 import { leaveRoomsNoLongerAllowed } from '../server/roomAccess'
+import { sendBackUnseen } from '../questions/unseen'
 import { requireMove, type MoveProjectArgs } from './moveProjectPreview'
 
 type Ctx = { user?: { id: string } | null }
@@ -50,5 +51,6 @@ export const moveProject: MoveProject<MoveProjectArgs, MoveProjectResult> = asyn
   if (told.length) notificationsChanged(told)
   // Open to its space, it is now open to another one: the old one's people leave its tasks' rooms.
   void leaveRoomsNoLongerAllowed()
+  await sendBackUnseen({ projectId: project.id })
   return { ok: true, key: project.key, from: { id: from.id, name: from.name }, to: { id: to.id, name: to.name } }
 }

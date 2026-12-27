@@ -5,11 +5,11 @@
  */
 import React from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router'
 
 vi.mock('lucide-react', async (importOriginal) => ({ ...(await importOriginal<typeof import('lucide-react')>()), Bell: () => null, Activity: () => null }))
-const counts = vi.hoisted(() => ({ unreadNotifications: 0, runsInProgress: 0, runsNeedingYou: 0 }))
+const counts = vi.hoisted(() => ({ questionsUnread: false, openQuestions: 0, unreadNotifications: 0, runsInProgress: 0, runsNeedingYou: 0 }))
 vi.mock('../useShellCounts', async (importOriginal) => ({ ...(await importOriginal<typeof import('../useShellCounts')>()), useShellCounts: () => counts }))
 const mobile = { value: false }
 vi.mock('../../hooks/useIsMobile', () => ({ useIsMobile: () => mobile.value }))
@@ -32,6 +32,8 @@ vi.mock('../../components/RunsPanel/RunsPanelSession', () => ({
   RunsPanelSession: ({ sessionId }: { sessionId: string }) => <p>run {sessionId}</p>,
 }))
 
+vi.mock('../../../questions/components/QuestionsPanel', () => ({ QuestionsPanel: () => <p>question list</p> }))
+
 import { ShellPanelButtons, ShellPanelRows } from '../ShellPanelButtons'
 import { ShellPanelHost } from '../ShellPanelHost'
 
@@ -52,6 +54,8 @@ function renderShell(entry = '/projects/AGX/tasks') {
 
 beforeEach(() => {
   mobile.value = false
+  counts.openQuestions = 0
+  counts.questionsUnread = false
   counts.unreadNotifications = 0
   counts.runsInProgress = 0
   counts.runsNeedingYou = 0
@@ -197,5 +201,62 @@ describe('Notifications and Runs in the phone drawer’s foot @SC-2538', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Runs/ }))
     expect(onOpen).toHaveBeenCalledTimes(1)
     expect(screen.getByTestId('where').textContent).toBe('/projects?panel=runs')
+  })
+})
+
+describe('Questions beside the bell @SC-2675', () => {
+  it('opens over the page from its own button, which says how many there are to answer, and closes back to it', () => {
+    counts.openQuestions = 3
+    renderShell()
+    const button = screen.getByRole('button', { name: 'Questions, 3 to answer' })
+    expect(screen.getByTestId('questions-count').textContent).toBe('3')
+    fireEvent.click(button)
+    expect(screen.getByRole('dialog', { name: 'Questions' }).textContent).toBe('question list')
+    expect(screen.getByTestId('where').textContent).toBe('/projects/AGX/tasks?panel=questions')
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(screen.getByTestId('where').textContent).toBe('/projects/AGX/tasks')
+  })
+
+  it('takes the keyboard into the panel, and back to its button once it is closed', async () => {
+    renderShell()
+    const button = screen.getByRole('button', { name: 'Questions' })
+    button.focus()
+    fireEvent.click(button)
+    expect(document.activeElement).toBe(screen.getByRole('dialog', { name: 'Questions' }))
+    fireEvent.keyDown(window, { key: 'Escape' })
+    await waitFor(() => expect(document.activeElement).toBe(button))
+  })
+
+  it('stays open when Escape was for a dialog over it', () => {
+    renderShell('/?panel=questions')
+    const escape = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true })
+    escape.preventDefault()
+    fireEvent(window, escape)
+    expect(screen.getByRole('dialog', { name: 'Questions' })).toBeTruthy()
+  })
+
+  it('says that they could not be read, and not that there are none', () => {
+    counts.questionsUnread = true
+    renderShell()
+    expect(screen.getByRole('button', { name: 'Questions, could not be read' })).toBeTruthy()
+    expect(screen.getByTestId('questions-unread')).toBeTruthy()
+  })
+
+  it('has no number with none to answer', () => {
+    renderShell()
+    expect(screen.getByRole('button', { name: 'Questions' })).toBeTruthy()
+    expect(screen.queryByTestId('questions-count')).toBeNull()
+  })
+
+  it("is the first row of the phone's menu foot, and fills the phone's screen", () => {
+    mobile.value = true
+    counts.openQuestions = 3
+    const opened = vi.fn()
+    render(<MemoryRouter><ShellPanelRows onOpen={opened} /><ShellPanelHost /></MemoryRouter>)
+    const rows = screen.getAllByRole('button')
+    expect(rows.map(r => r.textContent)).toEqual(['Questions3 to answer', 'Notifications', 'Runs'])
+    fireEvent.click(rows[0]!)
+    expect(opened).toHaveBeenCalled()
+    expect(screen.getByRole('dialog', { name: 'Questions' }).className).toContain('fixed inset-0')
   })
 })

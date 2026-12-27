@@ -11,6 +11,7 @@ vi.mock('../../../../../ui/node_modules/react/jsx-dev-runtime.js', async () => a
 vi.mock('../../../../../ui/node_modules/lucide-react/dist/esm/lucide-react.mjs', async () => await import('lucide-react'))
 vi.mock('../../../../../ui/node_modules/lucide-react/dist/cjs/lucide-react.js', async () => await import('lucide-react'))
 
+vi.mock('wasp/client/auth', () => ({ useAuth: () => ({ data: { id: 'me' } }) }))
 vi.mock('wasp/client/operations', () => new Proxy({ useQuery: () => ({ data: undefined, refetch: vi.fn() }), useAction: () => vi.fn() }, {
   get: (target, name) => (name in target ? target[name as keyof typeof target] : String(name)),
   has: () => true,
@@ -44,13 +45,28 @@ describe("a task's details for who may not change them @T5a @SC-2491", () => {
   it.each(['VIEWER', 'PLANNER'] as const)('a %s reads the agent by name, and never its model, start time or workspace', (role) => {
     draw(role)
     expect(within(group('Who')).getByText('Juniper')).toBeTruthy()
-    expect(screen.queryByRole('button', { name: /^Agent/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Agent|Assign/ })).toBeNull()
     for (const work of ['Model picker', 'Starts', 'Code workspace', 'a-model']) expect(screen.queryByText(work)).toBeNull()
   })
 
   it('with no agent, Who has nothing in it', () => {
     draw('PLANNER', task({ assignedAgentId: null, assignedAgent: null }))
     expect(within(group('Who')).queryByText('Agent')).toBeNull()
+  })
+
+  it('a connected agent is shown by its name and whose it is, and a start time its task still has may only be cleared', () => {
+    const clear = { id: 't1', assignedAgentId: null, assignedAgent: null, connectedAgent: { userId: 'u1', name: 'Priya', via: 'Claude Code' } }
+    render(
+      <MemoryRouter>
+        <TaskFactsPanel
+          detail={{ task: task(clear), agents: [], patch: vi.fn(), refetchTask: vi.fn() } as never} place={PLACE as never} change={vi.fn()}
+          rights={taskRights({ isMember: true, myRole: 'MEMBER' })} seesWork project={PROJECT} onRunAt={vi.fn()}
+        />
+      </MemoryRouter>,
+    )
+    expect(within(group('Who')).getByRole('button', { name: 'Agent: Claude Code, for Priya' })).toBeTruthy()
+    expect(within(group('When')).getByText('A connected agent isn’t started from here.')).toBeTruthy()
+    expect(within(group('When')).getByRole('button', { name: /Clear/ })).toBeTruthy()
   })
 
   it('a Viewer reads the plan as text, with no control, and nothing for a date it has none of', () => {

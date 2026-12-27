@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { BoardMenu, type BoardMenuItem } from '@agenthix/ui/board'
 import { FOCUS_RING } from '@agenthix/ui/primitives'
-import { ColumnChip, TaskTypePill } from '@agenthix/ui/tasks'
+import { ColumnChip, TaskTypePill, WaitsForMark, type TaskWaitsFor } from '@agenthix/ui/tasks'
 import type { PlanCard } from '../../planCards'
 import { taskHref } from '../links'
 import { CountBar, RiskPill } from '../marks'
@@ -22,7 +22,7 @@ const waitsWords = (keys: readonly string[]) => (keys.length === 1 ? `Waits for 
 /** Ticking rows to act on several: those that may be, and those that are. */
 export interface Ticks { may: ReadonlySet<string>; on: ReadonlySet<string>; toggle: (t: PlanCard) => void }
 
-function Row({ task: t, waitsFor = [], action, menus, marked, ticks }: { task: PlanCard; waitsFor?: readonly string[]; action?: BoardMenuItem; menus: boolean; marked: boolean; ticks?: Ticks }) {
+function Row({ task: t, waitsFor = [], people, action, menus, marked, ticks }: { task: PlanCard; waitsFor?: readonly string[]; people?: TaskWaitsFor | null; action?: BoardMenuItem; menus: boolean; marked: boolean; ticks?: Ticks }) {
   const ticked = !!ticks?.on.has(t.id)
   return (
     <li data-ticked={ticked || undefined} className={`relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 py-2.5 pr-4 ${ticks ? 'pl-11' : 'pl-4'} ${menus ? WIDE.menus : WIDE.plain} ${ticked ? 'bg-selected' : marked ? 'bg-surface-hover' : ''}`}>
@@ -36,6 +36,7 @@ function Row({ task: t, waitsFor = [], action, menus, marked, ticks }: { task: P
         <span className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-micro text-text-muted">
           <TaskTypePill name={t.type.name} kind={t.type.kind} /><span className="shrink-0">{t.key}</span><span className="min-w-0 truncate" title={t.project.name}>· {t.project.name}</span>
           {t.atRisk && <RiskPill why={t.atRisk} />}
+          <WaitsForMark waitsFor={people} />
           {waitsFor.length > 0 && <span title={waitsFor.join(', ')} className="shrink-0 rounded-full bg-chip px-2 py-0.5 text-text-secondary">{waitsWords(waitsFor)}</span>}
         </span>
       </span>
@@ -52,7 +53,7 @@ function Row({ task: t, waitsFor = [], action, menus, marked, ticks }: { task: P
 interface Lines {
   title: string
   /** `waitsFor`: the keys of the others here that it waits for. */
-  tasks: readonly (PlanCard & { waitsFor?: readonly string[] })[]
+  tasks: readonly (PlanCard & { waitsFor?: readonly string[]; waitsForPeople?: TaskWaitsFor | null })[]
   /** A row's ⋯: what this reader may do with it. */
   actionOf?: (t: PlanCard) => BoardMenuItem | undefined
   /** The id of one just added. */
@@ -73,7 +74,7 @@ export function TaskLines({ title, tasks, actionOf, marked, ticks, whole = false
     <>
       {tasks.length > 0 && (
         <ul aria-label={title} className="divide-y divide-border-subtle border-t border-border-subtle">
-          {shown.map(t => <Row key={t.id} task={t} waitsFor={t.waitsFor} action={actions.get(t.id)} menus={menus} marked={t.id === marked} ticks={ticks} />)}
+          {shown.map(t => <Row key={t.id} task={t} waitsFor={t.waitsFor} people={t.waitsForPeople} action={actions.get(t.id)} menus={menus} marked={t.id === marked} ticks={ticks} />)}
         </ul>
       )}
       {folded && (

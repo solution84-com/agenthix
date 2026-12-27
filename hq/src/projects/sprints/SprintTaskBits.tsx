@@ -1,17 +1,19 @@
-import { RunAvatar, TaskTypePill } from '@agenthix/ui/tasks'
+import { ConnectedAgentAvatar, RunAvatar, TaskTypePill, WaitsForMark, type ConnectedAgent } from '@agenthix/ui/tasks'
 import type { TaskState } from '@agenthix/core'
 import { AuthedAgentAvatar } from '../../shared/components/AuthedAgentAvatar'
 import { ColumnChip } from '../components/TypeStateColumns'
 import type { BoardCard } from '../boardCardService'
 
 /** The parts of a task row on Sprints and Plan Sprint, which read the board's card shape. */
-export type SprintCard = Pick<BoardCard, 'id' | 'key' | 'title' | 'executionState' | 'parent' | 'type' | 'column'> & {
+export type SprintCard = Pick<BoardCard, 'id' | 'key' | 'title' | 'executionState' | 'parent' | 'type' | 'column' | 'waitsFor'> & {
   state: TaskState
   agent: { id: string; name: string; avatarUrl: string | null } | null
+  connectedAgent?: ConnectedAgent | null
 }
 
-/** The task's agent, its avatar ringed with the run (D18), or a dashed circle where it has none. */
+/** The task's agent, its avatar ringed with its run (D18), or a dashed circle for none. */
 export function SprintAgentMark({ task }: { task: SprintCard }) {
+  if (!task.agent && task.connectedAgent) return <ConnectedAgentAvatar agent={task.connectedAgent} size="md" />
   if (!task.agent) {
     return <span role="img" aria-label="No agent" title="No agent" className="m-[3px] inline-block h-8 w-8 shrink-0 rounded-full border border-dashed border-border-strong" />
   }
@@ -29,6 +31,7 @@ export function SprintTaskFacts({ task }: { task: SprintCard }) {
       {task.type && <TaskTypePill name={task.type.name} kind={task.type.kind} />}
       <span className="shrink-0 font-mono text-micro text-text-muted">{task.key}</span>
       {task.column && <ColumnChip name={task.column.name} />}
+      <WaitsForMark waitsFor={task.waitsFor} />
     </span>
   )
 }

@@ -23,7 +23,7 @@ vi.mock('../../coordinator/scheduler', async (importOriginal) => ({
 }))
 
 import { getTaskConversation, getTaskThreadMarks, markConversationRead, startTaskConversation, TALKING_HERE_NEEDS_WORK } from '../operations'
-import { ASSIGN_AN_AGENT } from '../lead'
+import { ASSIGN_AN_AGENT, CHOOSE_A_PROJECT_AGENT } from '../lead'
 import { requireConversationReader, requireConversationSpeaker } from '../../readingRule'
 import { sendConversationMessage } from '../../sendMessage'
 import { setConversationModel, TASK_THREAD_MODEL } from '../../modelChoice'
@@ -117,6 +117,9 @@ describe('who reads and speaks in it @SC-976', () => {
     await expect(requireConversationReader(conversationId, other.id)).resolves.toMatchObject({ agentId: null })
     await expect(sendConversationMessage({ conversationId, clientMessageId: 'x', text: 'Hello?' }, ctx(other)))
       .rejects.toMatchObject({ statusCode: 409, message: ASSIGN_AN_AGENT })
+    await prisma.task.update({ where: { id: taskId }, data: { assignedUserId: member.id, assignedConnectionId: 'c1', assignedViaConnection: 'Codex' } })
+    await expect(sendConversationMessage({ conversationId, clientMessageId: 'y', text: 'Hello?' }, ctx(other)))
+      .rejects.toMatchObject({ statusCode: 409, message: CHOOSE_A_PROJECT_AGENT })
   })
 })
 

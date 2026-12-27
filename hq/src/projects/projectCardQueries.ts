@@ -13,7 +13,7 @@
  */
 import type { GetProjectCards } from 'wasp/server/operations'
 import { HttpError, prisma } from 'wasp/server'
-import type { ProjectCard, ProjectCardsView } from '@agenthix/core'
+import { roleWorks, type ProjectCard, type ProjectCardsView } from '@agenthix/core'
 import { projectsWithWork, visibleProjectsFilter } from './membership'
 import { needsYou, NEEDS_YOU_SELECT } from './needsYou'
 import { NO_AGENT_REASON } from '../agents/taskExecutionReasons'
@@ -56,15 +56,15 @@ export const getProjectCards: GetProjectCards<void, ProjectCardsView> = async (_
   const lastRun = lastRunBy(usage.rows, row => (row.ownerType && row.ownerId ? `${row.ownerType}:${row.ownerId}` : null))
   const cards = projects.map((p): ProjectCard => {
     const here = tasks.filter(t => t.projectId === p.id)
-    // A task held because its person lost access needs the project's admins, who say who it is for (choosesWhoTasksAreFor).
-    const projectAdmin = p.members[0]?.role === 'ADMIN' && p.closedAt === null
-    const waiting = here.filter(t => needsYou(t, projectAdmin))
+    // A task held because its person lost access needs those who work there, who choose its owner (choosesWhoTasksAreFor).
+    const mayChooseOwner = roleWorks(p.members[0]?.role) && p.closedAt === null
+    const waiting = here.filter(t => needsYou(t, mayChooseOwner))
     const ranAt = withWork.has(p.id) ? lastRun.get(p.personalOwnerId && p.personalSpace ? `user:${p.personalOwnerId}` : `project:${p.id}`) ?? null : null
     return {
       projectId: p.id,
       isMember: p.personalOwnerId ? p.personalOwnerId === me : p.members.length > 0,
       needsYouCount: waiting.length,
-      runningCount: here.filter(t => t.runState === 'RUN_ACTIVE' && !needsYou(t, projectAdmin)).length,
+      runningCount: here.filter(t => t.runState === 'RUN_ACTIVE' && !needsYou(t, mayChooseOwner)).length,
       lastRunAt: ranAt,
       openCount: openBy.get(p.id) ?? 0,
       lastActivityAt: latest([p.updatedAt.toISOString(), touchedBy.get(p.id)?.toISOString() ?? null, ranAt]),

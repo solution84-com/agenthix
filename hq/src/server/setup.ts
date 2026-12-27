@@ -63,6 +63,8 @@ import { startRejectedProposalSweep } from '../assets/proposals/sweep'
 import { startPictureSweep } from '../pictures/sweep'
 import { prismaSweepDeps, startConversationStoreSweep } from '../storage/conversationStore'
 import { artefactItemsRecorded, startArtefactClearing } from '../artefacts/clearing'
+import { startPlaceArtefactClearing } from '../placeArtefacts/clearing'
+import { ownerOfHolder } from '../placeArtefacts/holder'
 import { startCommentClearing } from '../comments/clearing'
 import { registerTaskOperationListener } from '../conversations/work/tasks'
 import { registerRunResultListener } from './controlplane/runResults'
@@ -297,9 +299,10 @@ export const setupServer: ServerSetupFn = async ({ app }) => {
   startConversationStoreSweep(undefined, {
     ...prismaSweepDeps,
     itemsRecorded: (conversationId, kind, ids) =>
-      kind === 'artefact' ? artefactItemsRecorded(conversationId, kind, ids) : prismaSweepDeps.itemsRecorded!(conversationId, kind, ids),
+      kind === 'artefact' && !ownerOfHolder(conversationId) ? artefactItemsRecorded(conversationId, kind, ids) : prismaSweepDeps.itemsRecorded!(conversationId, kind, ids),
   })
   startArtefactClearing()
+  startPlaceArtefactClearing()
   startCommentClearing()
   // A run's end: its result marked, then any conversation's task operation it carries out (after the task's own state).
   registerRunResultListener()

@@ -51,7 +51,7 @@ describe('what the turn made, at the end of the answer', () => {
     h.task = { typeColumn: null, state: 'TODO', assignedAgent: null }
     draw(false)
     const card = screen.getByTestId('task-card')
-    expect(card.textContent).toBe('Check the footer linksTask WEB-9 · To do · no agent yet')
+    expect(card.textContent).toBe('Check the footer linksTask WEB-9 · To do · no agent')
     expect(card.getAttribute('href')).toBe('/tasks/WEB-9')
     const block = screen.getByTestId('agent-block')
     // After the words, before the icons under the answer.

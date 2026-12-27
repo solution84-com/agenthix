@@ -18,7 +18,7 @@ type Entry = { milestoneId: string; kind: MilestoneActivityKind; taskId?: string
 
 export async function recordMilestoneActivity(tx: Tx, entries: readonly Entry[], actor: TaskActor): Promise<void> {
   if (entries.length === 0) return
-  const by = { userId: actor?.kind === 'person' ? actor.userId : null, agentId: actor?.kind === 'agent' ? actor.agentId : null }
+  const by = { userId: actor?.kind === 'person' ? actor.userId : null, agentId: actor?.kind === 'agent' ? actor.agentId : null, viaConnection: actor?.kind === 'person' ? actor.via ?? null : null }
   await tx.milestoneActivity.createMany({ data: entries.map(e => ({ ...e, ...by, detail: e.detail ?? {} })) })
 }
 

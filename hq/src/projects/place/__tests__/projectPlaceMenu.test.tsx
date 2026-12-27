@@ -10,6 +10,7 @@ vi.mock('../../pages/ProjectSettingsPage', () => ({ ProjectSettingsPage: none })
 vi.mock('../../../runs/pages/ProjectRunsTool', () => ({ ProjectRunsTool: none }))
 vi.mock('../../workroom/WorkroomTool', () => ({ WorkroomTool: none }))
 vi.mock('../../routines/RoutinesTool', () => ({ RoutinesTool: none }))
+vi.mock('../../../placeArtefacts/components/StatusUpdateTool', () => ({ StatusUpdateTool: none }))
 vi.mock('../ProjectOverview', () => ({ ProjectOverview: none }))
 vi.mock('../ProjectRunControls', () => ({ ProjectRunControls: none }))
 vi.mock('../projectToolViews', () => ({ ProjectAutomationTool: none }))
@@ -25,9 +26,9 @@ vi.mock('../PersonalProjectsFact', () => ({ PersonalProjectsFact: none }))
 vi.mock('../../../sites/scheduled/SiteScheduleFact', () => ({ SiteScheduleFact: none }))
 vi.mock('../../../storage/pages/filesToolGroup', () => ({
   useFilesToolCounts: () => ({}),
-  filesToolGroup: ({ owner }: { owner: { ownerType: string } }) => ({
+  filesToolGroup: ({ owner, artefactsOf }: { owner: { ownerType: string }; artefactsOf?: string }) => ({
     label: 'Files',
-    tools: ['files', 'knowledge', 'workspaces'].map((id) => ({ id, label: id[0].toUpperCase() + id.slice(1), owner: owner.ownerType, render: () => null })),
+    tools: ['files', ...(artefactsOf ? ['artefacts'] : []), 'knowledge', 'workspaces'].map((id) => ({ id, label: id[0].toUpperCase() + id.slice(1), owner: owner.ownerType, render: () => null })),
   }),
 }))
 
@@ -67,9 +68,9 @@ function menu(kind: ProjectPlaceKind) {
   return placeSections(place).map((s) => s.label)
 }
 
-const PERSONAL_MENU = [
-  'Overview', 'Conversations', 'Roadmap', 'Tasks', 'Boards', 'Runs', 'Routines', 'Automation', 'Workflows', 'Skills',
-  'Files', 'Knowledge', 'Workspaces', 'Agents', 'Vault', 'Settings',
+const PROJECT_MENU = [
+  'Overview', 'Conversations', 'Status update', 'Roadmap', 'Tasks', 'Boards', 'Events', 'Runs', 'Routines', 'Automation', 'Workflows', 'Skills',
+  'Files', 'Artefacts', 'Knowledge', 'Workspaces', 'Agents', 'Vault', 'Settings',
 ]
 
 describe('the side menu of a project place @SC-2114 @SC-2118 @SC-2435', () => {
@@ -79,16 +80,16 @@ describe('the side menu of a project place @SC-2114 @SC-2118 @SC-2435', () => {
     expect(projectPlaceKind({ personalOwnerId: 'u1', personalSpace: true })).toBe('space')
   })
 
-  it('gives Your space and a personal project one menu, with Settings', () => {
-    expect(menu('space')).toEqual(PERSONAL_MENU)
-    expect(menu('personal')).toEqual(PERSONAL_MENU)
+  it('gives Your space and a personal project one menu, with Settings; Your space keeps no artefacts', () => {
+    expect(menu('personal')).toEqual(PROJECT_MENU)
+    expect(menu('space')).toEqual(PROJECT_MENU.filter(l => l !== 'Artefacts'))
   })
 
   it('is a shared project’s, less Sprints, Workroom, Members and GitHub, in the same order', () => {
     const shared = menu('shared')
     for (const left of ['Sprints', 'Workroom', 'Members', 'GitHub']) expect(shared).toContain(left)
     const withoutTeam = shared.filter((l) => !['Sprints', 'Workroom', 'GitHub', 'Memory'].includes(l))
-    expect(withoutTeam).toEqual(PERSONAL_MENU.map((l) => (l === 'Agents' ? 'Members' : l)))
+    expect(withoutTeam).toEqual(PROJECT_MENU.map((l) => (l === 'Agents' ? 'Members' : l)))
   })
 
   it("has only the plan for someone who doesn't see its work (access.md A7)", () => {

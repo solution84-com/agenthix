@@ -1,18 +1,21 @@
-import { useEffect, useState } from 'react'
-import { useShellPanels } from '../context/useShellPanels'
+import { useEffect, useRef, useState } from 'react'
+import { useShellPanels, type ShellPanel } from '../context/useShellPanels'
 import { useIsMobile } from '../hooks/useIsMobile'
 import { NotificationPanel } from '../components/NotificationPanel/NotificationPanel'
 import { RunsPanelList } from '../components/RunsPanel/RunsPanelList'
 import { RunsPanelSession } from '../components/RunsPanel/RunsPanelSession'
+import { QuestionsPanel } from '../../questions/components/QuestionsPanel'
 import { ApprovalRequestView } from '../components/NotificationPanel/ApprovalRequestView'
 
+const LABELS: Record<ShellPanel, string> = { questions: 'Questions', notifications: 'Notifications', runs: 'Runs' }
+
 /**
- * Shows the open Notifications or Runs panel. From the right rail (polish round 1, f6) it floats against the rail,
+ * Shows the open Questions, Notifications or Runs panel. From the right rail (polish round 1, f6) it floats against the rail,
  * full height, over the docked conversation or the screen, so nothing narrows for a glance; clicking outside it or
  * pressing Escape closes it, and the screen beneath was never left. In the admin area, which has no right rail, it
  * lies against the screen's left edge. On a small screen it fills the screen.
  *
- * Tapping a waiting tool request in either panel opens it in the panel itself, in place
+ * Tapping a waiting tool request in Notifications or Runs opens it in the panel itself, in place
  * of its list, with one header row back to it.
  */
 export function ShellPanelHost({ fromRightRail = false }: { fromRightRail?: boolean }) {
@@ -25,17 +28,34 @@ export function ShellPanelHost({ fromRightRail = false }: { fromRightRail?: bool
 
   useEffect(() => {
     if (!activePanel) return
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') close() }
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.defaultPrevented) close() }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [activePanel, close])
 
+  // The keyboard goes into the panel with the person, and back to where it was once the panel is closed.
+  const panelRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!activePanel) return
+    const before = document.activeElement
+    panelRef.current?.focus({ preventScroll: true })
+    return () => {
+      requestAnimationFrame(() => {
+        if (document.activeElement && document.activeElement !== document.body) return
+        // On a phone it was a row of the menu, which has closed: the menu's own button then.
+        const back = before instanceof HTMLElement && before !== document.body && before.isConnected ? before : document.querySelector<HTMLElement>('button[aria-label^="Open menu"]')
+        back?.focus({ preventScroll: true })
+      })
+    }
+  }, [activePanel])
+
   if (!activePanel) return null
 
-  const label = activePanel === 'notifications' ? 'Notifications' : 'Runs'
+  const label = LABELS[activePanel]
   const openRequest = (taskKey: string) => setRequest({ panel: activePanel, taskKey })
   const content = shownRequest
     ? <ApprovalRequestView taskKey={shownRequest.taskKey} from={label} onBack={() => setRequest(null)} />
+    : activePanel === 'questions' ? <QuestionsPanel />
     : activePanel === 'notifications'
       ? <NotificationPanel onOpenRequest={openRequest} />
       : runSessionId ? <RunsPanelSession sessionId={runSessionId} /> : <RunsPanelList onOpenRequest={openRequest} />
@@ -43,10 +63,12 @@ export function ShellPanelHost({ fromRightRail = false }: { fromRightRail?: bool
   if (isMobile) {
     return (
       <div
+        ref={panelRef}
+        tabIndex={-1}
         role="dialog"
         aria-label={label}
         data-testid="shell-panel"
-        className="fixed inset-0 z-50 bg-surface-1 flex flex-col overflow-hidden"
+        className="outline-none fixed inset-0 z-50 bg-surface-1 flex flex-col overflow-hidden"
       >
         {content}
       </div>
@@ -60,10 +82,12 @@ export function ShellPanelHost({ fromRightRail = false }: { fromRightRail?: bool
     <>
       <div data-testid="shell-panel-dismiss" onClick={close} className={`absolute inset-y-0 z-30 bg-text-muted/10 ${layer}`} />
       <div
+        ref={panelRef}
+        tabIndex={-1}
         role="dialog"
         aria-label={label}
         data-testid="shell-panel"
-        className={`absolute inset-y-0 z-30 ${panel} w-[420px] max-w-full bg-surface-1 border-border shadow-pop flex flex-col overflow-hidden`}
+        className={`outline-none absolute inset-y-0 z-30 ${panel} w-[420px] max-w-full bg-surface-1 border-border shadow-pop flex flex-col overflow-hidden`}
       >
         {content}
       </div>

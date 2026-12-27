@@ -18,7 +18,7 @@ vi.mock('../ShellNotices', () => ({ ShellNotices: () => null }))
 vi.mock('../VoiceBar', () => ({ VoiceBar: () => null }))
 vi.mock('../ShellPanelButtons', () => ({ ShellPanelButtons: () => null, ShellPanelRows: () => null }))
 vi.mock('@agenthix/ui/primitives', async (importOriginal) => ({ ...(await importOriginal<object>()), PlaceAvatar: () => null }))
-vi.mock('../useShellCounts', () => ({ useShellCounts: () => ({ unreadNotifications: 0, runsInProgress: 0, runsNeedingYou: 0 }) }))
+vi.mock('../useShellCounts', () => ({ useShellCounts: () => ({ openQuestions: 0, unreadNotifications: 0, runsInProgress: 0, runsNeedingYou: 0 }) }))
 vi.mock('wasp/client/auth', () => ({ useAuth: () => ({ data: { id: 'u1', identities: { username: { id: 'sam' } } } }), logout: vi.fn() }))
 // The shell asks which conversation to fill an empty dock with; here it never learns.
 vi.mock('wasp/client/operations', async (importOriginal) => ({ ...(await importOriginal<object>()), useQuery: () => ({ data: undefined }) }))

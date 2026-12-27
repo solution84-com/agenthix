@@ -25,7 +25,11 @@ const SAYS: Partial<Record<TaskActivityKind, (detail: Record<string, unknown>, o
     return fields.length > 0 ? { fields, ...(Array.isArray(d.aboutTaskIds) ? { aboutTaskIds: d.aboutTaskIds as string[] } : {}) } : null
   },
   MOVED: d => ({ fromColumnId: id(d.fromColumnId), toColumnId: id(d.toColumnId) }),
-  ASSIGNED: d => ({ fromAgentId: id(d.fromAgentId), toAgentId: id(d.toAgentId) }),
+  ASSIGNED: d => ({
+    fromAgentId: id(d.fromAgentId), toAgentId: id(d.toAgentId),
+    ...(id(d.fromUserId) ? { fromUserId: id(d.fromUserId)!, fromVia: id(d.fromVia) } : {}), ...(id(d.toUserId) ? { toUserId: id(d.toUserId)!, toVia: id(d.toVia) } : {}),
+  }),
+  OWNER_CHANGED: d => ({ ...(id(d.fromUserId) ? { fromUserId: id(d.fromUserId)! } : {}), ...(id(d.toUserId) ? { toUserId: id(d.toUserId)! } : {}) }),
   COMMENTED: (d, openComments) => {
     const commentId = id(d.commentId)
     return commentId !== null && openComments.has(commentId) ? { commentId, parentId: id(d.parentId) } : null

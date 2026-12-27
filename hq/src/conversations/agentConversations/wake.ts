@@ -2,6 +2,9 @@
  * The asking run does not sit waiting (the unit's agent conversations spec): it ends its turn, its task waits while
  * an ask is open, and a new run of the task is started with what became of each ask once none is open.
  *
+ * What a run asked a person (Home and Questions spec, Q14; questions/askedInRun.ts) waits, wakes and is given the same way, so a task
+ * that asked both carries on once, with all of it.
+ *
  * - `answersAwaitedBy`: where a task run's end settles while its asks are undelivered (taskStatusListener.ts):
  *   blocked, waiting for an answer, its session kept, instead of finished and archived.
  * - `wakeIfAnswered`: once no ask of the task is open, queues the task again for the person of its asks and starts
@@ -11,11 +14,13 @@
  *   asking run's own place, as it was written; for one not given, only that it is not there. Nothing of an ask
  *   across places is ever given, whatever its stored state (askState.ts).
  */
+import { startedForAPerson } from '../../agents/agentLineOrder'
 import { prisma } from 'wasp/server'
 import { agentAskFailureOf } from '@agenthix/core'
 import type { RunStatusEvent } from '@agenthix/core'
 import { withExecutionState } from '../../projects/executionState'
-import { WAITING_FOR_ANSWER_REASON } from '../../agents/taskExecutionReasons'
+import { ANSWER_WAITS, WAITING_FOR_ANSWER_REASON, WAITING_FOR_PERSON_REASON } from '../../agents/taskExecutionReasons'
+import { answersToGive, awaitsPeople, claimAnswers, markGiven } from '../../questions/askedInRun'
 import { appendMessage, toMessageView } from '../store/messages'
 import { Logger } from '../../server/utils/logger'
 import { wakeInput, type WakeItem } from './words'
@@ -32,30 +37,56 @@ const RESOLVED = ['ANSWERED', 'FAILED', 'CANCELLED', 'HELD', 'LET_IN', 'KEPT_OUT
 export async function answersAwaitedBy(taskId: string, e: Pick<RunStatusEvent, 'status' | 'manifestPending'>): Promise<{ runState: 'RUN_BLOCKED'; reason: string } | null> {
   if (e.manifestPending || e.status !== 'COMPLETED') return null
   const waiting = await prisma.agentAsk.count({ where: { askingTaskId: taskId, deliveredAt: null, state: { in: [...OPEN, ...RESOLVED] } } })
-  return waiting > 0 ? { runState: 'RUN_BLOCKED', reason: WAITING_FOR_ANSWER_REASON } : null
+  if (waiting > 0) return { runState: 'RUN_BLOCKED', reason: WAITING_FOR_ANSWER_REASON }
+  return (await awaitsPeople(taskId)) ? { runState: 'RUN_BLOCKED', reason: WAITING_FOR_PERSON_REASON } : null
 }
 
-/** Starts the task again once none of its asks is open. Best effort: a failure leaves the task waiting, and is logged. */
-export async function wakeIfAnswered(taskId: string): Promise<void> {
+/**
+ * Starts the task again once none of its asks, nor a person's question that holds it up, is open. `waitForStart`: false
+ * for a person's press, which is done once the task is in line. Best effort: a failure leaves the task waiting, and is
+ * logged.
+ */
+export async function wakeIfAnswered(taskId: string, waitForStart = true): Promise<void> {
   try {
+    // In a closed project nothing runs, and everything waits as it is until it is reopened (questions/unseen.ts).
+    if (await prisma.task.count({ where: { id: taskId, project: { closedAt: { not: null } } } })) return
     const open = await prisma.agentAsk.count({ where: { askingTaskId: taskId, deliveredAt: null, state: { in: [...OPEN] } } })
     if (open > 0) return
     const first = await prisma.agentAsk.findFirst({
       where: { askingTaskId: taskId, deliveredAt: null, state: { in: [...RESOLVED] } }, orderBy: { createdAt: 'asc' }, select: { personId: true, askingStartedBy: true },
     })
-    if (!first) return
-    const task = await prisma.task.findUnique({ where: { id: taskId }, select: { assignedAgent: true } })
-    if (!task?.assignedAgent) return
+    const people = await claimAnswers(taskId)
+    if (people === 'open') {
+      // The other agents have answered, and a person has not: it waits for them now, and says so.
+      await prisma.task.updateMany({ where: { id: taskId, runState: 'RUN_BLOCKED', runStateReason: WAITING_FOR_ANSWER_REASON }, data: { runStateReason: WAITING_FOR_PERSON_REASON } })
+      return
+    }
+    if (!first && people === 'none') return
+    const task = await prisma.task.findUnique({ where: { id: taskId }, select: { assignedAgent: true, archived: true, runStartedBy: true, runOnBehalfOfUserId: true } })
+    if (!task) return
+    if (!task.assignedAgent || task.archived) {
+      // Its agent was taken off, or it was archived, while it waited: nothing carries on, and the next run is given what was said.
+      await prisma.task.updateMany({ where: { id: taskId, runState: 'RUN_BLOCKED', runStateReason: { in: [...ANSWER_WAITS] } }, data: withExecutionState({ runState: 'RUN_NONE', runStateReason: null }) })
+      return
+    }
+    // For the person of the run that asked: an ask says who, and a waiting task still holds it from that run's claim.
+    const personId = first ? first.personId : task.runOnBehalfOfUserId
+    const asker = first ? first.askingStartedBy : task.runStartedBy
+    // A person's start that is nobody's now: whoever made it has left. It would use the access of the task's owner, who
+    // didn't start it, so they read the task first (Home and Questions, O7).
+    const starterLeft = personId === null && startedForAPerson(asker)
     // Only a task still waiting for its answers: a run still going is woken by its own end.
     const { count } = await prisma.task.updateMany({
-      where: { id: taskId, runState: 'RUN_BLOCKED', runStateReason: WAITING_FOR_ANSWER_REASON },
-      data: { ...withExecutionState({ runState: 'RUN_QUEUED', runStateReason: null }), queuedByUserId: first.personId },
+      where: { id: taskId, runState: 'RUN_BLOCKED', runStateReason: { in: [...ANSWER_WAITS] } },
+      data: { ...withExecutionState({ runState: 'RUN_QUEUED', runStateReason: null }), queuedByUserId: personId, queuedViaConnection: null, ...(starterLeft ? { ownerUnread: true } : {}) },
     })
     if (count !== 1) return
-    // Started as the asking run was: a person's start for that person, otherwise as a schedule or an agent started it.
-    const startedBy = first.askingStartedBy === 'person' || first.askingStartedBy === 'schedule' ? first.askingStartedBy : 'agent'
+    // Started as the asking run was: a person's start, or a time they set, for that person; otherwise as an agent started it.
+    const startedBy = asker === 'person' || asker === 'schedule' ? asker : 'agent'
     const { taskRunner } = await import('../../agents/TaskRunner')
-    await taskRunner.runTask(taskId, task.assignedAgent, startedBy, startedBy === 'person' ? first.personId : null)
+    const started = taskRunner.runTask(taskId, task.assignedAgent, startedBy, startedForAPerson(startedBy) ? personId : null)
+    if (waitForStart) await started
+    else void started.catch(err => logger.error(`could not start task ${taskId} with its answers`, err))
   } catch (err) {
     logger.error(`could not wake task ${taskId} with its answers`, err)
   }
@@ -69,16 +100,20 @@ async function messageText(id: string | null): Promise<string | null> {
   return view.kind === 'TEXT' ? view.body.text : null
 }
 
-/** What the woken run is given: its first message, and the asks it carries, to be marked taken once the site has it. */
-export type WakeInput = { text: string; askIds: string[]; personId: string }
+/**
+ * What the woken run is given: its first message, and the asks and questions it carries, to be marked taken once the
+ * site has it. `carriesOn`: the task waited for them, so this is all the run is told; without it they go with a run
+ * somebody started for another reason.
+ */
+export type WakeInput = { text: string; askIds: string[]; questionIds: string[]; carriesOn: boolean }
 
 /**
- * The woken run's first message, or null when no answer of its person waits. Nothing is marked here: an answer is
+ * The woken run's first message, or null when no answer waits: another agent's only for its person, a person's for any
+ * run of the task, since everyone who works in the project reads it. Nothing is marked here: an answer is
  * taken only once the site has accepted the run that carries it (`markWakeTaken`), so a dispatch that fails loses none.
  */
 export async function wakeInputFor(taskId: string, personId: string | null): Promise<WakeInput | null> {
-  if (!personId) return null
-  const asks = await prisma.agentAsk.findMany({
+  const asks = personId === null ? [] : await prisma.agentAsk.findMany({
     where: { askingTaskId: taskId, personId, deliveredAt: null, state: { in: [...RESOLVED] } }, orderBy: { createdAt: 'asc' },
   })
   const items: WakeItem[] = []
@@ -89,7 +124,11 @@ export async function wakeInputFor(taskId: string, personId: string | null): Pro
       : ask.state === 'FAILED' ? { kind: 'failed', agent, reason: agentAskFailureOf(ask.failureReason) ?? 'run_failed' }
       : { kind: 'not-given', agent })
   }
-  return items.length > 0 ? { text: wakeInput(items), askIds: asks.map(a => a.id), personId } : null
+  const answers = await answersToGive(taskId)
+  for (const a of answers) items.push({ kind: 'person', answer: a })
+  if (items.length === 0) return null
+  const carriesOn = asks.length > 0 || answers.some(a => a.holdsUpWork)
+  return { text: wakeInput(items, carriesOn), askIds: asks.map(a => a.id), questionIds: answers.map(a => a.id), carriesOn }
 }
 
 /**
@@ -103,6 +142,7 @@ export async function markWakeTaken(taskId: string, woken: WakeInput | null, run
       await prisma.agentAsk.updateMany({ where: { askingTaskId: taskId, personId: { not: runPersonId }, deliveredAt: null, state: { in: [...RESOLVED] } }, data: { deliveredAt: new Date() } })
     }
     if (!woken) return
+    if (woken.questionIds.length > 0) await markGiven(woken.questionIds)
     for (const id of woken.askIds) {
       const { count } = await prisma.agentAsk.updateMany({ where: { id, deliveredAt: null }, data: { deliveredAt: new Date() } })
       if (count !== 1) continue

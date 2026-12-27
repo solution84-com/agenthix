@@ -40,8 +40,10 @@ describe('the one filled button', () => {
   it('is greyed on a task with no agent, with why', () => {
     render(<>{taskPrimary(input({ refusal: ASSIGN_AN_AGENT_FIRST }))}</>)
     const run = screen.getByRole('button', { name: 'Run' }) as HTMLButtonElement
-    expect(run.disabled).toBe(true)
-    expect(run.title).toBe(ASSIGN_AN_AGENT_FIRST)
+    expect(run.disabled).toBe(false)
+    expect(run.getAttribute('aria-disabled')).toBe('true')
+    fireEvent.click(run)
+    expect(screen.getByRole('alert').textContent).toContain(ASSIGN_AN_AGENT_FIRST)
   })
 
   it('is Review while an okay waits, outlined while the request’s own Approve is on the page', () => {

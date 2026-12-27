@@ -24,9 +24,9 @@ async function agentName(agentId: string | null): Promise<string | null> {
 
 /**
  * The tasks' agent went from one to another: each of their threads gets the quiet line, and anything waiting in
- * it for an agent is taken up by the new one.
+ * it for an agent is taken up by the new one. `toConnection`: a connected agent has them now.
  */
-export async function taskLeadChanged(taskIds: readonly string[], fromAgentId: string | null, toAgentId: string | null): Promise<void> {
+export async function taskLeadChanged(taskIds: readonly string[], fromAgentId: string | null, toAgentId: string | null, toConnection = false): Promise<void> {
   if (taskIds.length === 0 || fromAgentId === toAgentId) return
   try {
     const threads = await prisma.conversation.findMany({
@@ -34,7 +34,7 @@ export async function taskLeadChanged(taskIds: readonly string[], fromAgentId: s
       select: { id: true },
     })
     if (threads.length === 0) return
-    const line = takeoverLine(await agentName(fromAgentId), await agentName(toAgentId))
+    const line = takeoverLine(await agentName(fromAgentId), await agentName(toAgentId), toConnection)
     for (const thread of threads) {
       if (line) {
         const { message } = await appendMessage({ conversationId: thread.id, role: 'PLATFORM', kind: 'NOTICE', body: { text: line } })

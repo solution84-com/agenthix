@@ -24,6 +24,8 @@ export type PersonCard = {
   /** Null once erased. */
   orgRole: OrgRole | null
   timezone: string | null
+  /** When they say they are around, for everyone in the organisation (workingWithYou). */
+  aroundWhen?: string | null
   viewerTimezone: string | null
   sharedProjects: { id: string; key: string; name: string }[]
   /** Their role and tasks in the project the card was opened in, when both of you are in it. */
@@ -55,7 +57,7 @@ export const getPersonCard: GetPersonCard<{ userId: string; projectId?: string }
   if (!exists) throw new HttpError(404, 'Person not found')
   const [person, settings, recipes, viewerSettings, shared, viewerIsOrgAdmin] = await Promise.all([
     personById(args.userId),
-    prisma.userSettings.findUnique({ where: { userId: args.userId }, select: { role: true, timezone: true } }),
+    prisma.userSettings.findUnique({ where: { userId: args.userId }, select: { role: true, timezone: true, aroundWhen: true } }),
     prisma.user.findUnique({ where: { id: args.userId }, select: { avatarRecipe: true, coverRecipe: true } }),
     prisma.userSettings.findUnique({ where: { userId: viewerId }, select: { timezone: true } }),
     prisma.project.findMany({
@@ -72,6 +74,7 @@ export const getPersonCard: GetPersonCard<{ userId: string; projectId?: string }
     person,
     orgRole: settings?.role ?? null,
     timezone: settings?.timezone ?? null,
+    aroundWhen: person.state === 'active' ? settings?.aroundWhen ?? null : null,
     viewerTimezone: viewerSettings?.timezone ?? null,
     sharedProjects: args.userId === viewerId ? [] : shared,
     here: args.projectId ? await hereFor(args.projectId, args.userId, viewerId) : null,

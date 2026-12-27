@@ -4,8 +4,8 @@ import { NativeSelect } from '../../shared/components/ui/NativeSelect'
 import { heldForPersonWords, useTaskPerson } from './useTaskPerson'
 
 /**
- * Who the task is done on behalf of, and who queued it (adr-0089): plain text for anyone but a project admin, with no
- * line about it (tasks.md T3), and for a project admin, who may choose someone else, which is also how a task held because its person lost access is released. While it
+ * The task's owner: who it is done on behalf of, and who queued it (adr-0089): plain text for who may not change it, with no
+ * line about it (tasks.md T3). Whoever works in the project may choose someone else, which is also how a task held because its person lost access is released. While it
  * is held nobody is shown as chosen, so choosing the same person again is a choice too.
  */
 export function TaskOnBehalfOfSection({ taskId, onChanged }: {
@@ -18,7 +18,7 @@ export function TaskOnBehalfOfSection({ taskId, onChanged }: {
   const chosen = !blockedForLostAccess && candidates.some(c => c.userId === onBehalfOf.userId)
 
   return (
-    <TaskFact label="For">
+    <TaskFact label="Owner">
       <div className="space-y-1.5">
         {canReassign ? (
           <NativeSelect
@@ -26,7 +26,7 @@ export function TaskOnBehalfOfSection({ taskId, onChanged }: {
             value={chosen ? onBehalfOf.userId : ''}
             disabled={busy}
             onChange={e => { if (e.target.value && !(chosen && e.target.value === onBehalfOf.userId)) void choose(e.target.value) }}
-            aria-label="On behalf of"
+            aria-label="Owner"
           >
             {!chosen && <option value="">{name} — choose someone</option>}
             {candidates.map(c => (
@@ -38,7 +38,7 @@ export function TaskOnBehalfOfSection({ taskId, onChanged }: {
         )}
         {blockedForLostAccess && (
           <p className="text-micro text-text-muted">
-            {heldForPersonWords(name, onBehalfOf.mayWork)}. It waits until {canReassign ? 'you choose who it is for' : 'one of the project’s admins chooses who it is for'}.
+            {heldForPersonWords(name, onBehalfOf.mayWork)}. It waits until {canReassign ? 'you choose its owner' : 'somebody who works here chooses its owner'}.
           </p>
         )}
         {queuedBy && (

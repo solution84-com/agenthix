@@ -10,13 +10,14 @@ import {
   canCreate, emptyNewTask, forAnotherProject, freshAfterCreate, onceTypesAreRead, withChange, type NewTaskDefaults, type NewTaskValues,
 } from './newTaskState'
 import { isFinal, Nudge } from '@agenthix/ui/attention'
+import { keepFocus } from '../../shared/keepFocus'
 import { pressFailureWords } from '../../shared/failureWords'
 import { useKeepWords } from '../../shared/keptWords/KeptWords'
 import { PageRoleLine } from '../components/RoleLine'
 
 export const NEW_TASK_FORM_ID = 'new-task-form'
 
-export interface NewTaskFormProps extends Pick<NewTaskDetailsProps, 'agents' | 'project' | 'projects' | 'settled' | 'seesWork' | 'sprints' | 'fields' | 'renderModel' | 'personName'> {
+export interface NewTaskFormProps extends Pick<NewTaskDetailsProps, 'agents' | 'project' | 'projects' | 'settled' | 'seesWork' | 'sprints' | 'fields' | 'renderModel' | 'owners' | 'onOwnersAgain'> {
   renderWorkspace: (state: { value: string | null | undefined; onChange: (id: string | null) => void }) => ReactNode
   defaults: NewTaskDefaults
   /** Another project was chosen: its types, agents, sprints and fields are then given. */
@@ -56,7 +57,7 @@ function detailsSummary(v: NewTaskValues, types: TaskTypeView[], agents: NewTask
  * the description in the one Markdown editor and Create more on the left, and its Details on the right, the type among
  * them, Task until another is chosen. A failure opens a centred dialog and keeps what was typed, and so does losing the right to add one here.
  */
-export function NewTaskForm({ defaults, types, agents, project, projects, onProject, settled, seesWork = true, sprints, fields, renderModel, renderWorkspace, personName, onCreate, onCreated, onCancel, blockedReason, topBarOnPhone = false, inDialog = false, onState }: NewTaskFormProps) {
+export function NewTaskForm({ defaults, types, agents, project, projects, onProject, settled, seesWork = true, sprints, fields, renderModel, renderWorkspace, owners, onOwnersAgain, onCreate, onCreated, onCancel, blockedReason, topBarOnPhone = false, inDialog = false, onState }: NewTaskFormProps) {
   const [values, setValues] = useState(() => emptyNewTask(defaults, types))
   const [createMore, setCreateMore] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -82,12 +83,13 @@ export function NewTaskForm({ defaults, types, agents, project, projects, onProj
   const why = (cutOff ? undefined : blockedReason) ?? (canCreate(values) ? undefined : 'Give the task a title first')
   useKeepWords('new-task', settled === 'parent' ? 'The new subtask' : 'The new task', [values.title, values.description].filter(t => t.trim()).join('\n\n'))
   const leftOut = seesWork ? [] : [
-    ...(values.agentId || values.startsAt ? ['Only members choose the agent and when it starts, so those are left out.'] : []),
+    ...(values.ownerId || values.agentId || values.startsAt ? ['Only members choose the owner, the agent and when it starts, so those are left out.'] : []),
     ...(values.files.length > 0 ? [`What you pasted or dropped isn't added: only members add files to ${project.name}.`] : []),
   ]
 
   const submit = async () => {
     if (busy || why) return
+    keepFocus()
     setBusy(true)
     setFailure(null)
     try {
@@ -152,7 +154,7 @@ export function NewTaskForm({ defaults, types, agents, project, projects, onProj
               : <ChevronDown size={14} aria-hidden className="ml-auto shrink-0 text-text-muted" />}
           </button>
           <div className={`${detailsOpen ? 'mt-4 block' : 'hidden'} lg:mt-0 lg:block`}>
-            <NewTaskDetails values={values} onChange={change} types={types} agents={agents} project={project} projects={projects} onProject={moveTo} settled={settled} seesWork={seesWork} sprints={sprints} fields={fields} renderModel={renderModel} personName={personName}
+            <NewTaskDetails values={values} onChange={change} types={types} agents={agents} project={project} projects={projects} onProject={moveTo} settled={settled} seesWork={seesWork} sprints={sprints} fields={fields} renderModel={renderModel} owners={owners} onOwnersAgain={onOwnersAgain}
               renderWorkspace={() => renderWorkspace({ value: values.workspaceId, onChange: workspaceId => change({ workspaceId }) })}
             />
           </div>

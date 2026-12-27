@@ -13,6 +13,8 @@ export type TaskListFilters = {
   status?: string
   parentId?: string
   sprintId?: string
+  /** Whose tasks: their owner's user id. */
+  ownerUserId?: string
   agentId?: string
   priority?: 'LOW' | 'MEDIUM' | 'HIGH'
   /** One custom field's option: the tasks whose value in that field is it. */
@@ -87,6 +89,7 @@ export function parseTaskListArgs(raw: unknown): TaskListArgs {
     priority: oneOf(a.priority, ['LOW', 'MEDIUM', 'HIGH'] as const, 'priority'),
     parentId: idOf(a.parentId, 'parentId'),
     sprintId: idOf(a.sprintId, 'sprintId'),
+    ownerUserId: idOf(a.ownerUserId, 'ownerUserId'),
     agentId: idOf(a.agentId, 'agentId'),
     optionId: idOf(a.optionId, 'optionId'),
     projectId: idOf(a.projectId, 'projectId'),

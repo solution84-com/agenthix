@@ -12,13 +12,16 @@ import { notifyProjectBoards } from './boardNotify'
 import { withExecutionState } from './executionState'
 import { HttpError, prisma } from 'wasp/server'
 import { mayWorkInProject } from './membership'
-import { isActivePerson, personById } from '../server/identity/people'
-import { createTaskComment } from './taskStateService'
+import { isActivePerson } from '../server/identity/people'
+import { personActor, recordTaskActivity } from './taskActivity'
+import { ownedBy, ownerChanged, starterLeft } from './owner/changeOwner'
 import { blockTasksForLostAccess } from './lossOfAccess'
 import { LOST_ACCESS_REASON } from './taskOnBehalfOf'
 import { pauseRoutinesForLostAccess } from '../automation/routines'
+import { releaseConnectionsOf } from './holder/assign'
 import { triggerSnapshotPush } from '../server/dashboard/debouncedPush'
 import type { OpenTasksDestination } from './openTasksDestination'
+import { sendBackUnseen } from '../questions/unseen'
 
 /** A task still to be done: not finished and not archived. */
 export const OPEN_TASK = { archived: false, state: { not: 'DONE' as const } }
@@ -45,18 +48,20 @@ export async function checkOpenTasksDestination(
   }
 }
 
-export async function handOverOpenTasks(args: {
-  projectId: string
-  fromUserId: string
-  destination: OpenTasksDestination
-  actorId: string
-}): Promise<{ moved: number; waiting: number }> {
+type HandOver = { projectId: string; fromUserId: string; destination: OpenTasksDestination; actorId: string }
+
+/** Their open tasks go where they go; then what agents asked them, if they no longer see the project, goes back. */
+export async function handOverOpenTasks(args: HandOver): Promise<{ moved: number; waiting: number }> {
+  const done = await moveOpenTasks(args)
+  await sendBackUnseen({ projectId: args.projectId, forUserId: args.fromUserId })
+  return done
+}
+
+async function moveOpenTasks(args: HandOver): Promise<{ moved: number; waiting: number }> {
   const { projectId, fromUserId, destination, actorId } = args
+  await releaseConnectionsOf(projectId, fromUserId)
   // A run they started on someone else's task goes back to being that task's person's.
-  await prisma.task.updateMany({
-    where: { projectId, runOnBehalfOfUserId: fromUserId, onBehalfOfUserId: { not: fromUserId } },
-    data: { runOnBehalfOfUserId: null },
-  })
+  await starterLeft({ projectId, runOnBehalfOfUserId: fromUserId, onBehalfOfUserId: { not: fromUserId } })
   if (destination.kind === 'wait') {
     const waiting = await blockTasksForLostAccess({ projectId, onBehalfOfUserId: fromUserId }, { stopActiveRuns: false })
     return { moved: 0, waiting }
@@ -72,18 +77,17 @@ export async function handOverOpenTasks(args: {
   await prisma.$transaction([
     prisma.task.updateMany({
       where: { id: { in: tasks.map(t => t.id) } },
-      data: { onBehalfOfUserId: destination.userId, runOnBehalfOfUserId: null },
+      data: ownedBy(destination.userId, actorId),
     }),
+    // Theirs alone: a start somebody else made stays that person's.
+    prisma.task.updateMany({ where: { id: { in: tasks.map(t => t.id) }, runOnBehalfOfUserId: fromUserId }, data: { runOnBehalfOfUserId: null } }),
     // Released to no run pending, as choosing someone else on a task does (onBehalfOfOperations.ts).
     prisma.task.updateMany({
       where: { id: { in: blockedForLostAccess.map(t => t.id) } },
       data: withExecutionState({ runState: 'RUN_NONE', runStateReason: null }),
     }),
   ])
-  const name = (await personById(destination.userId)).name
-  for (const task of tasks) {
-    await createTaskComment({ taskId: task.id, authorType: 'USER', userId: actorId, content: `This task is now done on behalf of ${name}.` })
-  }
+  await recordTaskActivity(tasks.map(t => ownerChanged(t.id, fromUserId, destination.userId, personActor(actorId))))
   await notifyProjectBoards(tasks.map(t => t.projectId))
   triggerSnapshotPush()
   return { moved: tasks.length, waiting: 0 }

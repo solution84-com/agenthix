@@ -19,7 +19,8 @@ import { asControlPlane } from './asControlPlane'
 import { createTask, updateTask } from '../../projects/projectService'
 import { refuseChangingRuns, refuseWorkFields } from '../../projects/workFields'
 import { setTaskPlan, hasPlanChange, type PlanChange } from '../../projects/taskPlanService'
-import { requireAgentOnProject } from '../../projects/resourceEntitlement'
+import { assignByTool, holderAsked } from '../../projects/holder/toolHolder'
+import type { Holder } from '../../projects/holder/holder'
 import { checkedTaskWorkspace } from '../../branches/taskWorkspace'
 import { applyBlockers, blockerIdsOf, optionalTaskIdOf, opensTasks, parentIdOf, readToolTask } from './taskToolShapes'
 import { checkedMilestone, checkedOperational } from '../../projects/planning/milestones'
@@ -58,10 +59,6 @@ interface TaskFieldArgs {
   fieldValues?: Record<string, string>
 }
 
-async function checkedAgent(projectId: string, agentId: string | null | undefined): Promise<void> {
-  if (agentId) await asControlPlane(() => requireAgentOnProject(projectId, agentId))
-}
-
 const planOf = (a: Omit<TaskFieldArgs, 'milestoneId'> & Pick<PlanChange, 'parentId' | 'milestoneId'>): PlanChange =>
   ({ planStart: a.planStart, planFinish: a.planFinish, parentId: a.parentId, milestoneId: a.milestoneId, operational: a.operational })
 
@@ -85,10 +82,10 @@ async function personOfCall(ctx: CallerContext): Promise<string | null> {
   return personOfRun(ctx.claims)
 }
 
-async function checkedModelChoice(ctx: CallerContext, task: { id: string; projectId: string }, args: UpdateTaskArgs): Promise<string | null> {
+async function checkedModelChoice(ctx: CallerContext, task: { id: string; projectId: string }, args: UpdateTaskArgs, to: Holder | undefined): Promise<string | null> {
   const userId = await personOfCall(ctx)
   if (!userId) throw new ControlPlaneError('forbidden', 'The model is chosen for a person, and this call is for no one. Nothing was changed.')
-  const agentId = args.assignedAgentId !== undefined ? args.assignedAgentId
+  const agentId = to !== undefined ? (to?.kind === 'agent' ? to.agentId : null)
     : (await prisma.task.findUnique({ where: { id: task.id }, select: { assignedAgentId: true } }))?.assignedAgentId ?? null
   try {
     return await checkedTaskModel(args.modelChoice, { projectId: task.projectId, agentId, userId })
@@ -122,23 +119,23 @@ export async function updateTaskOp(ctx: CallerContext, args: UpdateTaskArgs) {
   const plan = planOf({ ...args, parentId, milestoneId })
   const content = Object.fromEntries(Object.entries({
     title: args.title, description: args.description, labels: args.labels, priority: args.priority,
-    assignedAgentId: args.assignedAgentId,
   }).filter(([, v]) => v !== undefined))
   const fields = args.fieldValues && Object.keys(args.fieldValues).length > 0 ? args.fieldValues : null
   const asked = hasPlace(place) || hasPlanChange(plan) || Object.keys(content).length > 0 || args.workspaceId !== undefined ||
     args.sprintId !== undefined || blockedBy !== undefined || fields !== null || args.archived !== undefined || args.modelChoice !== undefined ||
-    args.productIds !== undefined
+    args.productIds !== undefined || args.assignedAgentId !== undefined
   if (!asked) throw new ControlPlaneError('invalid', 'Name at least one thing to change. Nothing was changed.')
 
-  await checkedAgent(task.projectId, args.assignedAgentId)
+  const to = await holderAsked(ctx, task.projectId, args)
   const workspaceId = await asControlPlane(() => checkedTaskWorkspace(task.projectId, args.workspaceId))
-  const modelChoice = args.modelChoice === undefined ? undefined : await checkedModelChoice(ctx, task, args)
+  const modelChoice = args.modelChoice === undefined ? undefined : await checkedModelChoice(ctx, task, args, to)
 
   await asControlPlane(() => refuseChangingRuns([task.id], { columnId: args.columnId, state: args.state, archived: args.archived }, task.seesWork))
 
   // The changes most often refused go first, so a refusal usually leaves the task as it was.
   const done: string[] = []
   try {
+    if (to !== undefined) { await assignByTool(ctx, task.id, to, await editorOfCall(ctx, task.seesWork)); done.push('its agent') }
     if (hasPlace(place)) { await applyPlace(task.id, place, actor); done.push('its place') }
     if (hasPlanChange(plan)) {
       const mover = (await editorOfCall(ctx, task.seesWork))?.userId
@@ -172,7 +169,7 @@ interface CreateTaskArgs extends TaskFieldArgs {
 export async function createTaskOp(ctx: CallerContext, args: CreateTaskArgs) {
   const planner = await requireProjectEntitlement(ctx, args.projectId, 'create_task', 'plan')
   await asControlPlane(async () => refuseWorkFields(args, planner.seesWork, { making: true }))
-  await checkedAgent(args.projectId, args.assignedAgentId)
+  const holder = await holderAsked(ctx, args.projectId, args)
   const workspaceId = await asControlPlane(() => checkedTaskWorkspace(args.projectId, args.workspaceId))
   const parentId = await parentIdOf(args.parent, ctx, { projectId: args.projectId })
   const blockedBy = await blockerIdsOf(args.blockedBy, ctx)
@@ -188,7 +185,7 @@ export async function createTaskOp(ctx: CallerContext, args: CreateTaskArgs) {
   const task = await asControlPlane(() => createTask({
     title: args.title, projectId: args.projectId,
     typeId: args.typeId, columnId: args.columnId, state: args.state,
-    assignedAgentId: args.assignedAgentId ?? undefined, description: args.description, labels: args.labels,
+    holder, description: args.description, labels: args.labels,
     priority: args.priority, milestoneId, operational: args.operational, ...(workspaceId ? { workspaceId } : {}), productIds: args.productIds,
     origin, by, parentId,
   }))
@@ -217,7 +214,8 @@ async function startCreated(
   gate: Parameters<typeof startByTool>[2],
   queuer: Parameters<typeof startByTool>[3],
 ): Promise<{ queued: boolean; note?: string }> {
-  const task = await prisma.task.findUnique({ where: { id: taskId }, select: { assignedAgent: true } })
+  const task = await prisma.task.findUnique({ where: { id: taskId }, select: { assignedAgent: true, assignedUserId: true } })
+  if (task?.assignedUserId) return { queued: false, note: 'The task was not started: a connected agent has it, so nothing here runs it.' }
   if (!task?.assignedAgent) return { queued: false, note: 'The task was not started: it has no agent to do it. Assign one with update_task, then start it with run_task.' }
   const result = await startByTool({ id: taskId, projectId }, task.assignedAgent, gate, queuer)
   if (!result || result.outcome === 'skipped') return { queued: false, note: 'The task was not started: something else changed it first.' }
