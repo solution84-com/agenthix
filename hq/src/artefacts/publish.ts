@@ -18,7 +18,7 @@ import {
 import { contentItem, readPublished, sha256Hex, type ContentStore } from './content'
 
 export class PublishRefused extends Error {
-  constructor(message: string, readonly code: 'refused' | 'conflict' | 'unavailable' = 'refused') {
+  constructor(message: string, readonly code: 'refused' | 'conflict' | 'unavailable' | 'not_found' = 'refused') {
     super(message)
   }
 }
@@ -43,6 +43,25 @@ const NOTHING = 'Nothing was published.'
 
 type Checked = { manifest: ArtefactFile[]; sent: Map<string, Uint8Array> }
 
+/**
+ * The rules every published set follows, whoever sends it: at least one file, the caps, each path plain and there
+ * once, and the file it opens on among them. `whole` names the set in a refusal ("The working folder").
+ */
+export function checkManifest(manifest: readonly ArtefactFile[], entry: string, whole: string): Map<string, ArtefactFile> {
+  if (manifest.length === 0) throw new PublishRefused(`${whole} is empty. ${NOTHING}`)
+  const refusal = copyInListRefusal(manifest.map(f => ({ path: f.path, size: f.size })))
+  if (refusal) throw new PublishRefused(`${refusal.entry ? `${refusal.entry}: ` : ''}${refusal.detail}. ${NOTHING}`)
+  const byPath = new Map<string, ArtefactFile>()
+  for (const f of manifest) {
+    if (copyInPathProblem(f.path) || !isConversationItemPath(f.path) || byPath.has(f.path)) {
+      throw new PublishRefused(`${f.path}: not a path an artefact can hold. ${NOTHING}`)
+    }
+    byPath.set(f.path, f)
+  }
+  if (!byPath.has(entry)) throw new PublishRefused(`${whole} has no ${entry}, the file it opens on. ${NOTHING}`)
+  return byPath
+}
+
 /** The site's answer, checked whole against what hq asked for and the rules a publish follows. */
 export function checkCollected(frames: BundleFrame[], row: PublishRow): Checked {
   const [first] = frames
@@ -54,17 +73,7 @@ export function checkCollected(frames: BundleFrame[], row: PublishRow): Checked 
   }
   if (first?.header.t !== 'manifest' || frames[frames.length - 1].header.t !== 'end') throw new PublishRefused(`The site's answer was not whole. ${NOTHING}`, 'unavailable')
   const manifest = first.header.files
-  if (manifest.length === 0) throw new PublishRefused(`The working folder is empty. ${NOTHING}`)
-  const refusal = copyInListRefusal(manifest.map(f => ({ path: f.path, size: f.size })))
-  if (refusal) throw new PublishRefused(`${refusal.entry ? `${refusal.entry}: ` : ''}${refusal.detail}. ${NOTHING}`)
-  const byPath = new Map<string, ArtefactFile>()
-  for (const f of manifest) {
-    if (copyInPathProblem(f.path) || !isConversationItemPath(f.path) || byPath.has(f.path)) {
-      throw new PublishRefused(`${f.path}: not a path an artefact can hold. ${NOTHING}`)
-    }
-    byPath.set(f.path, f)
-  }
-  if (!byPath.has(row.entry)) throw new PublishRefused(`The working folder has no ${row.entry}, the file it opens on. ${NOTHING}`)
+  const byPath = checkManifest(manifest, row.entry, 'The working folder')
 
   const known = new Map(row.contentId ? row.files.map(f => [f.path, f.sha256]) : [])
   const sent = new Map<string, Uint8Array>()
@@ -94,19 +103,42 @@ export async function publishArtefact(current: PublishRow, deps: PublishDeps): P
   if (!old) throw new PublishRefused(`Files published before are missing from HQ's store. ${NOTHING}`, 'unavailable')
   const oldBytes = new Map(old.map(f => [f.path, f.bytes]))
 
-  const contentId = artefactContentId(row.id, deps.randomHex())
-  const item = contentItem(row.conversationId, contentId)
-  try {
-    for (const f of manifest) await deps.store.write(item, f.path, sent.get(f.path) ?? (oldBytes.get(f.path) as Uint8Array))
-    if (!(await deps.commit({ contentId, files: manifest }, row.contentId))) {
-      throw new PublishRefused(`It was published at the same moment by another call; call artefact_show again. ${NOTHING}`, 'conflict')
-    }
-  } catch (err) {
-    await deps.store.remove(item).catch(() => {})
-    throw err
-  }
-  if (row.contentId) await deps.store.remove(contentItem(row.conversationId, row.contentId)).catch(() => {})
+  await publishSet({
+    id: row.id, holder: row.conversationId, previous: row.contentId, files: manifest, store: deps.store, randomHex: deps.randomHex,
+    bytesOf: path => sent.get(path) ?? (oldBytes.get(path) as Uint8Array),
+    commit: next => deps.commit(next, row.contentId),
+    movedMeanwhile: `It was published at the same moment by another call; call artefact_show again. ${NOTHING}`,
+  })
 
   const removed = [...previous.keys()].filter(p => !manifest.some(f => f.path === p)).length
   return { id: row.id, files: manifest.length, changed: sent.size, removed, first: row.contentId === null }
+}
+
+/**
+ * Writes a checked set whole, new, under a fresh content id, points the record at it (`commit`) and removes the set it
+ * replaced. A failure before the record moved removes what was written and leaves the last publish as it was.
+ */
+export async function publishSet(p: {
+  id: string
+  /** The folder of the store its sets are in: a conversation's id, or a place's (placeArtefacts/holder.ts). */
+  holder: string
+  previous: string | null
+  files: ArtefactFile[]
+  bytesOf(path: string): Uint8Array
+  store: ContentStore
+  randomHex(): string
+  commit(next: { contentId: string; files: ArtefactFile[] }): Promise<boolean>
+  movedMeanwhile: string
+}): Promise<string> {
+  const contentId = artefactContentId(p.id, p.randomHex())
+  const item = contentItem(p.holder, contentId)
+  try {
+    for (const f of p.files) await p.store.write(item, f.path, p.bytesOf(f.path))
+    if (!(await p.commit({ contentId, files: p.files }))) throw new PublishRefused(p.movedMeanwhile, 'conflict')
+  } catch (err) {
+    await p.store.remove(item).catch(() => {})
+    throw err
+  }
+  if (p.previous) await p.store.remove(contentItem(p.holder, p.previous)).catch(() => {})
+  return contentId
 }

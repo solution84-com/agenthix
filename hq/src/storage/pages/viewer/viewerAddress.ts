@@ -41,6 +41,8 @@ export type ViewerTarget =
    * files opened from *Files (n)*. Who may see it is hq's to decide when it is opened.
    */
   | { kind: 'artefact'; id: string; file?: string; from: ViewerFrom; comment?: string }
+  /** A project's own artefact, or a status update (placeArtefacts/): no conversation and no comments. */
+  | { kind: 'placeArtefact'; id: string; file?: string; from: ViewerFrom; comment?: undefined }
 
 const PLACE_PATH = /^\/(?:projects\/[A-Za-z0-9_-]{1,64}|chat|space)$/
 const ID = /^[A-Za-z0-9_-]{1,100}$/
@@ -83,6 +85,11 @@ export function readViewerTarget(v: unknown): ViewerTarget | null {
     if (typeof v.id !== 'string' || !ID.test(v.id)) return null
     const file = artefactFileOf(v.file)
     return { kind: 'artefact', id: v.id, ...(file ? { file } : {}), from, ...comment }
+  }
+  if (v.kind === 'placeArtefact') {
+    const id = idOf(v.id)
+    const file = artefactFileOf(v.file)
+    return id ? { kind: 'placeArtefact', id, ...(file ? { file } : {}), from } : null
   }
   if (v.kind !== 'file') return null
   const ref = readFileRef(v.ref)

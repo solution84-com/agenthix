@@ -14,9 +14,9 @@ export function PageRow({ row, onOpen }: { row: KnowledgePageRow; onOpen: () => 
   const properties = Object.entries(row.properties).filter(([, v]) => valueText(v) !== '')
   return (
     <button type="button" onClick={onOpen} className={`block w-full border-b border-border-subtle px-4 py-2.5 text-left ${ROW_ITEM} ${FOCUS_RING_INSET}`}>
-      <span className="flex items-baseline justify-between gap-2">
-        <span className="min-w-0 truncate text-body font-medium text-text-primary">{pageLabel(row)}</span>
-        <span className="shrink-0 text-small text-text-muted">
+      <span className="flex flex-wrap items-baseline justify-between gap-x-2 sm:flex-nowrap">
+        <span className="min-w-0 max-w-full truncate text-body font-medium text-text-primary">{pageLabel(row)}</span>
+        <span className="min-w-0 max-w-full break-words text-small text-text-muted sm:max-w-[50%] sm:shrink-0 sm:truncate">
           {changedLabel(row.lastChange?.at ?? row.modifiedAt)}{row.lastChange ? ` · ${authorWords(row.lastChange.by)}` : ''}
         </span>
       </span>

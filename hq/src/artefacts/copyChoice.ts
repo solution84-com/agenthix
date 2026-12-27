@@ -12,7 +12,7 @@ export type CopyChoice = { places: CopyPlace[] } | { refused: string }
 export type CopyFacts = {
   me: string | null
   /** A project's name, by id, and whether the person may add files there. */
-  project: (id: string) => { name: string; mayWork: boolean } | null
+  project: (id: string) => { name: string; mayWork: boolean; closed?: boolean } | null
   /** The projects of the conversation the person may work in, home first, as `getCopyPlaces` offers them. */
   conversationPlaces: readonly { kind: string; projectId?: string; name: string }[]
 }
@@ -39,6 +39,7 @@ export function copyChoiceOf(copyTo: ArtefactView['copyTo'], facts: CopyFacts): 
     const name = placeName(copyTo.only, facts)
     if (place?.kind === 'project') {
       const project = facts.project(place.id)
+      if (project?.closed) return { refused: `This came from ${name}, which is closed: nothing can be added there until one of its admins reopens it.` }
       if (project?.mayWork) return { places: [{ ownerType: 'project', ownerId: place.id, name: project.name }] }
       return { refused: `This came from ${name}, and you can't add files there. Ask one of its admins, or share it first.` }
     }
@@ -49,7 +50,7 @@ export function copyChoiceOf(copyTo: ArtefactView['copyTo'], facts: CopyFacts): 
   for (const p of facts.conversationPlaces) {
     if (p.kind !== 'project' || !p.projectId || places.some(o => o.ownerId === p.projectId)) continue
     const project = facts.project(p.projectId)
-    if (project ? project.mayWork : true) places.push({ ownerType: 'project', ownerId: p.projectId, name: p.name })
+    if (project ? project.mayWork && !project.closed : true) places.push({ ownerType: 'project', ownerId: p.projectId, name: p.name })
   }
   if (facts.me) places.push({ ownerType: 'user', ownerId: facts.me, name: 'Your space' })
   return places.length > 0 ? { places } : { refused: 'There is no place you can add files to.' }

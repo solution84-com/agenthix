@@ -7,10 +7,11 @@ import { pressFailureWords } from '../../shared/failureWords'
 import type { ConversationView } from '../../shared/conversations/protocol'
 import type { ViewerTarget } from '../../storage/pages/viewer/viewerAddress'
 import type { ArtefactView } from '../rows'
-import { frameAnswerOf, inShownOrder, updatedWords } from '../artefactWords'
+import { frameAnswerOf, inShownOrder } from '../artefactWords'
 import { copyItemLabel } from '../copyChoice'
 import { useArtefactEvents } from '../hooks/useArtefactEvents'
-import { useArtefactOpen } from '../hooks/useArtefactOpen'
+import { useArtefactOpen, useReopenOnChange } from '../hooks/useArtefactOpen'
+import { useUpdated } from '../hooks/useUpdated'
 import { useConversationArtefacts } from '../hooks/useConversationArtefacts'
 import { useArtefactActions } from '../hooks/useArtefactActions'
 import { mayShare } from '../shareWords'
@@ -29,17 +30,6 @@ type ArtefactTarget = Extract<ViewerTarget, { kind: 'artefact' }>
 type Shown = ArtefactView & { mayChange: boolean }
 
 const kindOfFrame = (a: ReturnType<typeof frameAnswerOf>) => (a.state === 'ready' || a.state === 'no-files-address' ? a.facts.kind : undefined)
-
-/** "Updated just now", kept current while the view is open. */
-function useUpdated(iso: string | null): string {
-  const [now, setNow] = useState(() => new Date())
-  useEffect(() => {
-    const timer = setInterval(() => setNow(new Date()), 30_000)
-    return () => clearInterval(timer)
-  }, [])
-  useEffect(() => { setNow(new Date()) }, [iso])
-  return updatedWords(iso, now)
-}
 
 /**
  * An artefact in a view of its own, full screen (artefacts spec sections 5 and 6, *Screens*; the reference's 01): no app
@@ -87,16 +77,7 @@ export function ArtefactViewer({ target, phone, onClose, onShow, onOpenConversat
     setUnseen(n => n + 1)
   }, [me?.id])
   useArtefactEvents(conversationId, onArtefact, onMessage)
-  // A deleted or restored artefact is asked for again: what it is now decides what the view shows.
-  // Only a change from one known state to another: the record's first arrival opens it once, through its own ask.
-  const state = view?.state
-  const known = useRef<string | undefined>(undefined)
-  useEffect(() => {
-    if (!state) return
-    const before = known.current
-    known.current = state
-    if (before && before !== state) reopen()
-  }, [state, reopen])
+  useReopenOnChange(view?.state, reopen)
 
   const toggleChat = () => {
     const next = mode === 'chat' ? null : 'chat'

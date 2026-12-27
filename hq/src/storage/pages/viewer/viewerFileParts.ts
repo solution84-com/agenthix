@@ -53,7 +53,7 @@ export const projectPathOfTask = (taskKey: string) => `/projects/${encodeURIComp
 /** Copy link's stable link: the place's address and the parameters naming the file; a task's file on its task. */
 export function linkOf(target: ViewerTarget): { names: Record<string, string>; base?: string } | null {
   // An attachment is the conversation's: it is opened from its message, not by a link of its own.
-  if (target.kind === 'attachment' || target.kind === 'artefact') return null
+  if (target.kind !== 'file') return null
   const { ref } = target
   if (ref.space === 'place' && ref.loc.taskId) {
     return target.taskKey ? { names: { task: target.taskKey, file: ref.path }, base: projectPathOfTask(target.taskKey) } : null

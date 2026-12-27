@@ -36,7 +36,7 @@ export function ViewerFile({ target, back, onOpen, inView, commentsFor }: {
 }) {
   if (target.kind === 'attachment') return <ViewerAttachment target={target} back={back} inView={inView} commentsFor={commentsFor} />
   // An artefact is drawn by its own full-screen view, never in this frame.
-  if (target.kind === 'artefact') return null
+  if (target.kind === 'artefact' || target.kind === 'placeArtefact') return null
   return <ViewerPlaceFile target={target} back={back} onOpen={onOpen} inView={inView} commentsFor={commentsFor} />
 }
 

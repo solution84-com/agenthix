@@ -18,6 +18,7 @@ const h = vi.hoisted(() => ({
   errors: {} as Record<string, unknown>,
   refetch: vi.fn(),
   copyArtefactTo: vi.fn(),
+  copyArtefactToProject: vi.fn(),
   deleteArtefact: vi.fn(),
   restoreArtefact: vi.fn(),
   openArtefact: vi.fn(),
@@ -25,8 +26,9 @@ const h = vi.hoisted(() => ({
 }))
 vi.mock('wasp/client/operations', () => ({
   getFeatures: 'getFeatures', getConversationArtefacts: 'getConversationArtefacts', getProjects: 'getProjects',
-  getCopyPlaces: 'getCopyPlaces', getProjectArtefacts: 'getProjectArtefacts', getYourArtefacts: 'getYourArtefacts',
+  getCopyPlaces: 'getCopyPlaces', getProjectArtefacts: 'getProjectArtefacts', getPlaceArtefacts: 'getPlaceArtefacts', getYourArtefacts: 'getYourArtefacts',
   listLocationFiles: 'listLocationFiles',
+  openPlaceArtefact: vi.fn(), deletePlaceArtefact: vi.fn(), restorePlaceArtefact: vi.fn(), copyArtefactToProject: h.copyArtefactToProject,
   copyArtefactTo: h.copyArtefactTo, deleteArtefact: h.deleteArtefact, restoreArtefact: h.restoreArtefact, openArtefact: h.openArtefact,
   useQuery: (op: string, args: { subPath?: string } | undefined, opts?: { enabled?: boolean }) => {
     if (opts?.enabled === false) return { data: undefined, error: null, refetch: h.refetch, dataUpdatedAt: 0 }
@@ -156,13 +158,29 @@ describe('Copy to… for an artefact @SC-2250', () => {
     expect(screen.getByRole('status').textContent).toBe('Copied to Storefront › Files › designs › Checkout (2). “Checkout” was already there, so the folder is “Checkout (2)”.')
   })
 
-  it("says a refused copy in the attention dialog in the server's words, with Try again", async () => {
+  it("says a refused copy in the attention dialog in the server's words, with Try again only where it can help", async () => {
     h.copyArtefactTo.mockRejectedValueOnce(Object.assign(new Error('This came from another place; copy it there, or share it first. Nothing was copied.'), { statusCode: 403 }))
     await openCopy()
     pickDesigns()
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Copy' })) })
     expect(screen.getByRole('dialog', { name: '“Checkout” was not copied to Storefront' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
+    fireEvent.click(screen.getAllByRole('button', { name: 'Close' }).at(-1)!)
+    h.copyArtefactTo.mockRejectedValueOnce(new Error('Failed to fetch'))
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Copy' })) })
     expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy()
+  })
+
+  it("keeps it as one of the project's own artefacts, with no folder to choose", async () => {
+    h.copyArtefactToProject.mockResolvedValue({ artefactId: 'own1' })
+    await openCopy()
+    fireEvent.change(screen.getByLabelText('Copy it into'), { target: { value: 'artefacts' } })
+    expect(screen.queryByRole('button', { name: 'Folder' })).toBeNull()
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Copy' })) })
+    expect(h.copyArtefactToProject).toHaveBeenCalledWith({ artefactId: PAGE.id, projectId: 'p1' })
+    expect(h.copyArtefactTo).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Open' }))
+    expect(h.viewer.open).toHaveBeenCalledWith({ kind: 'placeArtefact', id: 'own1', from: { kind: 'page' } })
   })
 
   it('says why before the press when it came from several places', async () => {

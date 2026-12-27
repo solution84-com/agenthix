@@ -122,8 +122,10 @@ export function PageView(props: PageViewProps) {
   const linkedFrom = read.data?.linkedFrom ?? []
   return (
     <>
-      <FilesViewHeader back={backLabel} onBack={onBack} title={title} action={actions} />
+      <FilesViewHeader back={backLabel} onBack={onBack} title={props.wide ? title : undefined} action={actions} />
       <div className="px-4 pt-3">
+        {/* On a narrow view the header's buttons leave a title no room. */}
+        {!props.wide && <h3 className="mb-1 break-words text-h3 font-medium text-text-primary">{title}</h3>}
         {description && <p className="text-body text-text-secondary">{description}</p>}
         <div className="mt-1.5 flex flex-wrap items-center gap-1">
           {tags.map(t => <span key={t} className="rounded-full bg-surface-2 px-2 py-0.5 text-micro text-text-secondary">{t}</span>)}

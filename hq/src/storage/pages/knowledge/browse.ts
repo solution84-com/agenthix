@@ -71,8 +71,23 @@ export function applyFilters(pages: KnowledgePageRow[], by: BrowseFilters): Know
   })
 }
 
+const DAY = /^\d{4}-\d{2}-\d{2}$/
+
+/** The day a page is about, where it has a `date` property that is one: a reflection on 12 December belongs there, whenever it was last edited. */
+function ownDate(p: KnowledgePageRow): string | null {
+  const held = Object.entries(p.properties).find(([name]) => name.toLowerCase() === 'date')?.[1]
+  return typeof held === 'string' && DAY.test(held.trim()) ? held.trim() : null
+}
+
+/** The latest changed first. */
 export function newestFirst(pages: KnowledgePageRow[]): KnowledgePageRow[] {
   return [...pages].sort((a, b) => b.modifiedAt.localeCompare(a.modifiedAt))
+}
+
+/** A section's pages: the newest first by each page's own date, else by when it was last changed. */
+export function byOwnDate(pages: KnowledgePageRow[]): KnowledgePageRow[] {
+  const when = (p: KnowledgePageRow) => ownDate(p) ?? p.modifiedAt
+  return [...pages].sort((a, b) => when(b).localeCompare(when(a)) || b.modifiedAt.localeCompare(a.modifiedAt))
 }
 
 export function tagsOfPages(pages: KnowledgePageRow[]): string[] {

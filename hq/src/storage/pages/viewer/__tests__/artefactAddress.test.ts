@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { viewerTargetOf, withViewer, type ViewerTarget } from '../viewerAddress'
+import { readViewerTarget, viewerTargetOf, withViewer, type ViewerTarget } from '../viewerAddress'
 
 const enc = (v: unknown) => `?open=${encodeURIComponent(btoa(JSON.stringify(v)))}`
 
@@ -13,5 +13,12 @@ describe("an artefact's own address (artefacts spec section 6)", () => {
     expect(viewerTargetOf(enc({ kind: 'artefact', id: 'a1', file: '../secrets', from: { kind: 'page' } }))).toEqual({ kind: 'artefact', id: 'a1', from: { kind: 'page' } })
     expect(viewerTargetOf(enc({ kind: 'artefact', id: 'a1', file: '/etc/passwd', from: { kind: 'page' } }))).toEqual({ kind: 'artefact', id: 'a1', from: { kind: 'page' } })
     expect(viewerTargetOf(enc({ kind: 'artefact', id: '../x', from: { kind: 'page' } }))).toBeNull()
+  })
+
+  it("reads a place's own artefact the same way, and never a comment on it", () => {
+    const target: ViewerTarget = { kind: 'placeArtefact', id: 'a1', file: 'images/logo.png', from: { kind: 'page' } }
+    expect(readViewerTarget({ ...target, comment: '20261124T095900000Z-aaaa1111' })).toEqual(target)
+    expect(readViewerTarget({ kind: 'placeArtefact', id: '../x', from: { kind: 'page' } })).toBeNull()
+    expect(readViewerTarget({ kind: 'placeArtefact', id: 'a1', file: '../secrets' })).toEqual({ kind: 'placeArtefact', id: 'a1', from: { kind: 'page' } })
   })
 })

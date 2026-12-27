@@ -14,7 +14,8 @@ import { LOST_ACCESS_REASON } from '../projects/taskOnBehalfOf'
 import { withdrawPendingRun } from '../projects/taskRunMoves'
 import { roundUpToMinute } from './scheduleRule'
 import { projectRole } from '../projects/membership'
-import { takenUpBy, TAKE_UP_SELECT } from '../projects/takeUp'
+import { recordTakenUp, takenUpBy, TAKE_UP_SELECT } from '../projects/takeUp'
+import { ownerHasRead } from '../projects/owner/changeOwner'
 import { READ_BY_A_MEMBER } from '../projects/taskWords'
 
 export interface ScheduleInput {
@@ -47,6 +48,9 @@ export async function mayScheduleTask(taskId: string, userId: string): Promise<b
 export const NOT_YOURS_TO_SCHEDULE =
   "Only the person this task is done on behalf of, or an admin of its project, can change its schedule"
 
+/** Only a task of the project's own agents starts by itself. */
+export const CONNECTED_AGENT_HAS_IT = 'A connected agent has this task, so nothing here would start it. Choose one of the project’s agents first. Nothing was changed.'
+
 export interface StoredSchedule {
   scheduleAt: Date | null
   scheduleNextDueAt: Date | null
@@ -69,19 +73,20 @@ export async function setTaskSchedule(
   now: Date = new Date(),
 ): Promise<StoredSchedule> {
   const at = toStartTime(input, now)
-  // Setting a schedule moves who the task is done on behalf of, so on a task
-  // blocked because its person lost access it would release the block —
-  // which only a project admin choosing someone else may do.
-  const current = await prisma.task.findUnique({ where: { id: taskId }, select: { runState: true, runStateReason: true } })
+  // One blocked because its person lost access waits for a project admin's choice.
+  const current = await prisma.task.findUnique({ where: { id: taskId }, select: { ...TAKE_UP_SELECT, assignedUserId: true } })
+  if (current?.assignedUserId) throw new ScheduleError(CONNECTED_AGENT_HAS_IT)
   if (current?.runState === 'RUN_BLOCKED' && current.runStateReason === LOST_ACCESS_REASON) {
-    throw new ScheduleError('This task is blocked until a project admin chooses who it is done on behalf of')
+    throw new ScheduleError('This task is blocked until somebody who works in its project chooses another owner')
   }
+  const takes = current ? await takenUpBy(current, setter.userId) : {}
   const stored = await prisma.task.update({
     where: { id: taskId },
     data: {
       scheduleAt: at,
       scheduleNextDueAt: at,
-      onBehalfOfUserId: setter.userId,
+      // Its owner stays, but for a task whose owner can't work here: whoever schedules it takes it up (Home and Questions, O12).
+      ...takes,
       scheduleSetByUserId: setter.userId,
       // A person who sets its time has read what it says; an agent setting one for them has not.
       ...(setter.kind === 'person' ? READ_BY_A_MEMBER : {}),
@@ -89,6 +94,8 @@ export async function setTaskSchedule(
     },
     select: { scheduleAt: true, scheduleNextDueAt: true },
   })
+  if (current) await recordTakenUp(taskId, current.onBehalfOfUserId, takes)
+  if (setter.kind === 'person') await ownerHasRead(taskId, setter.userId)
   // A run queued before the time was set must not start early: it starts at its time, as a Run asked for later. One already going keeps going; its start time stands for later.
   await withdrawPendingRun(taskId)
   return stored

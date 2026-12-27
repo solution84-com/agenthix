@@ -19,7 +19,7 @@ import { AttachmentToolsProvider } from '../../../conversations/components/Attac
 import { useAttachmentBar } from './attachmentBar'
 import { useFocusChatBox } from './useFocusChatBox'
 
-export type FileTargetInView = Exclude<ViewerTarget, { kind: 'artefact' }>
+export type FileTargetInView = Exclude<ViewerTarget, { kind: 'artefact' | 'placeArtefact' }>
 
 /**
  * The frame's own header is left out under the view's bar, which carries the name, where it lives, when it changed and

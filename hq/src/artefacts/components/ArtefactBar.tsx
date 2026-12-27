@@ -21,13 +21,15 @@ export type BarMenu = {
   share?: { onShare: () => void }
   download?: { hint: string; onDownload: () => void }
   onDelete?: () => void
+  /** Where a deleted one is kept, when it is not Recently deleted. */
+  deleteHint?: string
 }
 
 /**
  * The view's ⋯ (artefacts spec *Screens*): Files (n), whose list opens one of them in this view; Download, one file;
  * Delete, kept in Recently deleted for 30 days. On a phone a sheet headed by the title, with Copy to… in it.
  */
-function MoreMenu({ title, menu, phone }: { title: string; menu: BarMenu; phone: boolean }) {
+export function MoreMenu({ title, menu, phone }: { title: string; menu: BarMenu; phone: boolean }) {
   const [open, setOpen] = useState<'menu' | 'files' | null>(null)
   const pick = (action: () => void) => () => { setOpen(null); action() }
   return (
@@ -41,10 +43,10 @@ function MoreMenu({ title, menu, phone }: { title: string; menu: BarMenu; phone:
         <PopSheet label={title} onClose={() => setOpen(null)} width="sm:w-64">
           <div className="sm:hidden"><MenuHeading label={title} /></div>
           <MenuItem icon={<Files size={14} />} label={`Files (${menu.files.length})`} hint={menu.files.map(f => f.path).join(', ')} onClick={() => setOpen('files')} />
-          {menu.copy && <MenuItem icon={<FolderInput size={14} />} label={menu.copy.label} hint="Copies its files into a folder you choose" onClick={pick(menu.copy.onCopy)} />}
+          {menu.copy && <MenuItem icon={<FolderInput size={14} />} label={menu.copy.label} hint="Into a folder, or the project's artefacts" onClick={pick(menu.copy.onCopy)} />}
           {menu.share && <MenuItem icon={<Share size={14} />} label="Share…" hint="Into the main conversation, every file" onClick={pick(menu.share.onShare)} />}
           {menu.download && <MenuItem icon={<Download size={14} />} label="Download" hint={menu.download.hint} onClick={pick(menu.download.onDownload)} />}
-          {menu.onDelete && <MenuItem icon={<Trash2 size={14} />} label="Delete" hint="Kept in Recently deleted for 30 days" danger separator onClick={pick(menu.onDelete)} />}
+          {menu.onDelete && <MenuItem icon={<Trash2 size={14} />} label="Delete" hint={menu.deleteHint ?? 'Kept in Recently deleted for 30 days'} danger separator onClick={pick(menu.onDelete)} />}
         </PopSheet>
       )}
       {open === 'files' && (
@@ -72,7 +74,7 @@ function Pager({ at, total, onStep, phone }: { at: number; total: number; onStep
 }
 
 /** ✦ Artefact · Page, or ▤ File · CSS for one of its files: the category and the kind in words, with the card's icon. */
-function Badge({ view, file }: { view: ArtefactView; file?: string }) {
+export function Badge({ view, file }: { view: Pick<ArtefactView, 'kind'>; file?: string }) {
   return (
     <span className={BADGE} data-testid="artefact-badge">
       {file ? <FileText size={14} aria-hidden className="text-text-secondary" /> : <ArtefactKindIcon kind={view.kind} size={14} className="text-text-secondary" />}

@@ -61,6 +61,19 @@ describe('the Knowledge tool, wide @SC-1929', () => {
     expect(screen.queryByText('Release process')).toBeNull()
   })
 
+  it('lists a section by each page’s own date, and All pages by the latest change', () => {
+    const day = (d: string, days: number) => row(`reflections/${d}.md`, { title: d, properties: { date: d }, modifiedAt: iso(days) })
+    data.useKnowledgePages.mockReturnValue(ok(listOf([day('2026-12-20', 0), day('2026-12-22', 9), day('2026-12-21', 4)])))
+    const titles = () => screen.getAllByText(/^2026-12-2\d$/).filter(e => e.closest('button') && !e.closest('nav') && e.className.includes('font-medium')).map(e => e.textContent)
+    setAddress('tool=knowledge&section=reflections')
+    const { unmount } = render(<KnowledgeTool owner={owner} />)
+    expect(titles()).toEqual(['2026-12-22', '2026-12-21', '2026-12-20'])
+    unmount()
+    setAddress('tool=knowledge')
+    render(<KnowledgeTool owner={owner} />)
+    expect(titles()).toEqual(['2026-12-20', '2026-12-21', '2026-12-22'])
+  })
+
   it('filters by Tag and by each property the listed pages use @SC-1428', () => {
     setAddress('tool=knowledge&section=decisions')
     render(<KnowledgeTool owner={owner} />)

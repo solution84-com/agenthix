@@ -70,6 +70,12 @@ export type ArtefactView = {
   copyTo: { any: true } | { only: string } | { none: string[] }
 }
 
+/** What a view needs to open an artefact and frame it, a conversation's or a place's own (placeArtefacts/). */
+export type FramedArtefact = Pick<ArtefactView, 'id' | 'title' | 'kind' | 'entry' | 'files' | 'updatedAt'> & {
+  /** Each file's SHA-256 by path, where an open page is handed only the data files that changed (core's `pageChange.ts`). */
+  hashes?: Record<string, string>
+}
+
 export const RECENTLY_DELETED_MS = 30 * 24 * 60 * 60 * 1000
 
 export function viewOf(row: ArtefactRow): ArtefactView {

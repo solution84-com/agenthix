@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { SearchField, FilterSelect } from '@agenthix/ui/primitives'
 import { FilesGroupHeading, FilesQuietLine } from '@agenthix/ui/projects'
 import {
-  applyFilters, newestFirst, propertiesOfPages, tagsOfPages, NO_FILTERS, type BrowseFilters,
+  applyFilters, byOwnDate, newestFirst, propertiesOfPages, tagsOfPages, NO_FILTERS, type BrowseFilters,
 } from './browse'
 import { PageRow } from './PageRow'
 import { useKnowledgeSearch } from './knowledgeData'
@@ -65,9 +65,11 @@ function Filters({ pages, filters, onChange }: { pages: KnowledgePageRow[]; filt
 }
 
 /** The pages of the view being browsed, newest first, under their filters. */
-export function PageList({ owner, personal = false, heading, pages, filters, onFilters, empty, onOpen }: {
+export function PageList({ owner, personal = false, inSection = false, heading, pages, filters, onFilters, empty, onOpen }: {
   owner: KnowledgeOwner
   personal?: boolean
+  /** One section's pages, listed by their own dates. */
+  inSection?: boolean
   heading: string
   pages: KnowledgePageRow[]
   filters: BrowseFilters
@@ -76,7 +78,7 @@ export function PageList({ owner, personal = false, heading, pages, filters, onF
   empty: string
   onOpen: (page: string) => void
 }) {
-  const shown = newestFirst(applyFilters(pages, filters))
+  const shown = (inSection ? byOwnDate : newestFirst)(applyFilters(pages, filters))
   const filtered = filters.query !== '' || filters.tag !== '' || Object.values(filters.properties).some(v => v !== '')
   const searching = filters.query.trim() !== ''
   return (

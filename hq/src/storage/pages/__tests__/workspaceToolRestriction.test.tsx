@@ -76,9 +76,9 @@ describe('workspace tool restriction @SC-311', () => {
     expect(actionMocks['setWorkspaceAllowedTools']).toHaveBeenCalledWith({
       workspaceId: 'ws-1',
       allowedTools: [
-        'add_comment', 'ask_agent', 'attachment_copy', 'delete_knowledge', 'edit_knowledge', 'fetch_my_queued_tasks', 'forget', 'get_site_info', 'get_task_details',
-        'list_workflows', 'ping', 'propose_skill', 'propose_workflow', 'read_knowledge', 'recall', 'remember', 'run_task', 'run_workflow',
-        'search_knowledge', 'set_result', 'stop_processes', 'workflow_run', 'write_knowledge',
+        'add_comment', 'ask_agent', 'ask_question', 'attachment_copy', 'delete_knowledge', 'edit_knowledge', 'fetch_my_queued_tasks', 'forget', 'get_site_info', 'get_task_details', 'list_artefacts',
+        'list_workflows', 'ping', 'propose_skill', 'propose_workflow', 'publish_artefact', 'read_answers', 'read_artefact', 'read_knowledge', 'read_status', 'recall', 'remember', 'run_task', 'run_workflow',
+        'search_knowledge', 'set_result', 'stop_processes', 'workflow_run', 'write_knowledge', 'write_status',
       ],
     })
   })
@@ -96,10 +96,10 @@ describe('workspace tool restriction @SC-311', () => {
     expect(actionMocks['setWorkspaceAllowedTools']).toHaveBeenCalledWith({
       workspaceId: 'ws-1',
       allowedTools: [
-        'add_comment', 'ask_agent', 'attachment_copy', 'bash', 'create_task', 'delete_knowledge', 'edit_knowledge', 'fetch_my_queued_tasks', 'forget',
-        'get_site_info', 'get_task_details', 'list_workflows', 'ping', 'propose_skill', 'propose_workflow', 'read_knowledge', 'recall',
+        'add_comment', 'ask_agent', 'ask_question', 'attachment_copy', 'bash', 'create_task', 'delete_knowledge', 'edit_knowledge', 'fetch_my_queued_tasks', 'forget',
+        'get_site_info', 'get_task_details', 'list_artefacts', 'list_workflows', 'ping', 'propose_skill', 'propose_workflow', 'publish_artefact', 'read_answers', 'read_artefact', 'read_knowledge', 'read_status', 'recall',
         'remember', 'run_task', 'run_workflow', 'search_knowledge', 'set_result', 'stop_processes',
-        'workflow_run', 'write_knowledge',
+        'workflow_run', 'write_knowledge', 'write_status',
       ],
     })
   })

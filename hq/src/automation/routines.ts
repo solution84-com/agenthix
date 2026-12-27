@@ -77,7 +77,9 @@ export function nextDueAfter(r: Pick<Routine, 'cron' | 'timezone'>, after: Date)
 }
 
 /** Makes a routine, on, last in its project's order, its first firing at the schedule's first time from now. */
-export async function createRoutine(projectId: string, input: RoutineInput, actor: RoutineActor, now: Date = new Date()): Promise<Routine> {
+export async function createRoutine(
+  projectId: string, input: RoutineInput & { statusOf?: string }, actor: RoutineActor, now: Date = new Date(),
+): Promise<Routine> {
   checkText(input)
   const cron = input.cron.trim()
   checkSchedule(cron, input.timezone)
@@ -87,7 +89,7 @@ export async function createRoutine(projectId: string, input: RoutineInput, acto
   const routine = await prisma.routine.create({
     data: {
       projectId, position: (last._max.position ?? -1) + 1, title: input.title.trim(), agentId: input.agentId, instructions: input.instructions, cron,
-      timezone: input.timezone, modelChoice: input.modelChoice, enabled: true,
+      timezone: input.timezone, modelChoice: input.modelChoice, enabled: true, statusOf: input.statusOf ?? null,
       nextDueAt: nextCronTime(cron, input.timezone, now), onBehalfOfUserId: actor.userId, ...actorFields(actor),
     },
   })
