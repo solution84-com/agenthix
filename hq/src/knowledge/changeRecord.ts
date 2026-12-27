@@ -28,6 +28,7 @@ export async function recordKnowledgeChange(entry: KnowledgeChangeEntry): Promis
       kind: KIND[entry.kind],
       version: entry.version,
       actorUserId: reach.userId,
+      viaConnection: reach.via ?? null,
       agentId: reach.agent?.agentId ?? null,
       conversationId: reach.agent?.conversationId ?? null,
       runId: reach.agent?.runId ?? null,

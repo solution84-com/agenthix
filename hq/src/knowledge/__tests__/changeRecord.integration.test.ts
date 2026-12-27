@@ -11,6 +11,7 @@ vi.mock('wasp/server', async () => {
 })
 
 import { recordKnowledgeChange } from '../changeRecord'
+import { changeAuthors } from '../people/authors'
 import { ensureOrgKnowledgePlacement } from '../../storage/storageSite'
 
 describe('recordKnowledgeChange @SC-1406', () => {
@@ -41,6 +42,17 @@ describe('recordKnowledgeChange @SC-1406', () => {
       ['USER', person.id, null, 'CREATED', person.id, null],
       ['ORG', null, null, 'DELETED', person.id, null],
     ])
+  })
+})
+
+describe('a change made through a connection', () => {
+  it('is recorded with it, and named with its person', async () => {
+    const project = await createProject()
+    const person = await createUser()
+    const owner = { ownerType: 'project' as const, ownerId: project.id }
+    await recordKnowledgeChange({ owner, page: 'n.md', kind: 'created', version: 'd'.repeat(64), reach: { userId: person.id, via: 'Claude Code' } })
+    const last = await changeAuthors.lastChanges(owner, [{ page: 'n.md', version: 'd'.repeat(64) }])
+    expect(last.get('n.md')?.by).toEqual({ kind: 'person', name: expect.stringMatching(/^Claude Code, for \S/) })
   })
 })
 

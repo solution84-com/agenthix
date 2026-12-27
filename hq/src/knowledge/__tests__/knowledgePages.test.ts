@@ -236,3 +236,45 @@ describe('never throwing for what a caller did (S8) @SC-1407', () => {
     expect(text).not.toContain('10.0.0.7')
   })
 })
+
+describe("through a person's connection", () => {
+  const NAME = 'website-rebuild:processes/release.md'
+  const via = () => reach({ agent: undefined, via: 'Claude Code' })
+  const NEXT = '---\ntitle: Release\n---\nDeploys go out on Fridays.\n'
+
+  it('replaces a page from the version it names, gives the whole next version, and records the connection', async () => {
+    const { service, records } = setup()
+    const { text, refused } = await service.answers.write_knowledge(via(), { page: NAME, content: NEXT, version: v(PAGE) })
+    expect(refused).toBeUndefined()
+    expect(text).toContain(`Version ${v(NEXT)}.`)
+    expect(records[0]).toMatchObject({ kind: 'edited', reach: { via: 'Claude Code' } })
+  })
+
+  it('refuses a write or an edit from an older version, with the current text and version, and changes nothing', async () => {
+    const { service, sites } = setup()
+    const old = v('older')
+    for (const answer of [
+      await service.answers.write_knowledge(via(), { page: NAME, content: NEXT, version: old }),
+      await service.answers.edit_knowledge(via(), { page: NAME, old_string: 'Staging', new_string: 'X', version: old }),
+    ]) {
+      expect(answer.refused).toBe('conflict')
+      expect(answer.text).toContain('Staging deploys go out')
+      expect(answer.text).toContain(v(PAGE))
+    }
+    expect(sites.text(WEB, 'processes/release.md')).toBe(PAGE)
+  })
+
+  it('never takes what another session of the same connection read as read by this one', async () => {
+    const { service, sites } = setup()
+    const shared = via()
+    await service.answers.read_knowledge(shared, { page: NAME })
+    expect((await service.answers.write_knowledge(shared, { page: NAME, content: NEXT })).refused).toBe('conflict')
+    expect(sites.text(WEB, 'processes/release.md')).toBe(PAGE)
+  })
+
+  it('cannot change the organisation\'s pages, even for an admin', async () => {
+    const { service, admins } = setup()
+    admins.add('u1')
+    expect((await service.answers.write_knowledge(via(), { page: 'org:new.md', content: NEXT })).refused).toBe('forbidden')
+  })
+})

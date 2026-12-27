@@ -3,17 +3,19 @@
  * offered, so what is checked is what was described. Fields the schema does not name are dropped.
  */
 import { z } from 'zod'
-import { KNOWLEDGE_TOOLS } from '../server/controlplane/knowledgeToolSchemas'
+import { CONNECTION_KNOWLEDGE_TOOLS, KNOWLEDGE_TOOLS } from '../server/controlplane/knowledgeToolSchemas'
 import { MESSAGES } from './messages'
 
 type ToolName = 'search_knowledge' | 'read_knowledge' | 'write_knowledge' | 'edit_knowledge' | 'delete_knowledge'
 
 const schemas = new Map(KNOWLEDGE_TOOLS.map(t => [t.name, z.object(t.schema)]))
 
+const connectionSchemas = new Map(CONNECTION_KNOWLEDGE_TOOLS.map(t => [t.name, z.object(t.schema)]))
+
 export type ParsedParams = { ok: true; value: Record<string, unknown> } | { ok: false; parameter: string; message: string }
 
-export function parseToolParams(tool: ToolName, input: unknown): ParsedParams {
-  const schema = schemas.get(tool)
+export function parseToolParams(tool: ToolName, input: unknown, viaConnection = false): ParsedParams {
+  const schema = (viaConnection ? connectionSchemas : schemas).get(tool)
   if (!schema) throw new Error(`No schema for ${tool}`)
   const parsed = schema.safeParse(input ?? {})
   if (parsed.success) return { ok: true, value: parsed.data as Record<string, unknown> }
