@@ -1,6 +1,8 @@
 import { AgentAvatar } from '../sessions/SessionComponents'
 import { RunAvatar } from '../tasks/RunAvatar'
+import { ConnectedAgentAvatar } from '../tasks/connectedAgent'
 import { TaskTypePill } from '../tasks/TaskTypePill'
+import { WaitsForMark } from '../tasks/waitsFor'
 import { ProgressRing } from '../tasks/TaskMarks'
 import { BoardMenu, type BoardMenuItem } from './CardMenu'
 import type { ViewCardData } from './types'
@@ -18,7 +20,7 @@ export function CardKeyLine({ card, showType }: { card: ViewCardData; showType: 
 
 /** The assignee's avatar, whose ring is the run (D18); the words are its tooltip. */
 export function CardAssignee({ card }: { card: ViewCardData }) {
-  if (!card.agent) return null
+  if (!card.agent) return card.connectedAgent ? <ConnectedAgentAvatar agent={card.connectedAgent} /> : null
   return (
     <RunAvatar name={card.agent.name} state={card.executionState}>
       <AgentAvatar name={card.agent.name} avatarUrl={card.agent.avatarUrl} size="sm" />
@@ -30,7 +32,8 @@ export function CardAssignee({ card }: { card: ViewCardData }) {
  * A task on a board (board cards layout C): the key line, then the title across the full width, two lines at most. The
  * bottom row is there only when the task has an assignee: the avatar at the left and the ⋯ at the right, shown on hover
  * and keyboard focus; with no assignee the ⋯ sits over the card's top right corner. No type-and-column words and no
- * buttons on a card. One with subtasks shows how many are done.
+ * buttons on a card. One that waits for someone's answer says whose, and one
+ * with subtasks shows how many are done.
  */
 export function ViewCard({ card, showType, onOpen, menu, lifted = false }: {
   card: ViewCardData
@@ -53,13 +56,14 @@ export function ViewCard({ card, showType, onOpen, menu, lifted = false }: {
       >
         <CardKeyLine card={card} showType={showType} />
         <span title={card.title} className="line-clamp-2 text-body leading-[19px] text-text-primary">{card.title}</span>
+        <WaitsForMark waitsFor={card.waitsFor} />
         {card.progress && (
           <span className="flex items-center text-micro leading-4 text-text-secondary">
             <ProgressRing done={card.progress.done} total={card.progress.total} />
           </span>
         )}
       </button>
-      {card.agent ? (
+      {card.agent || card.connectedAgent ? (
         <div className="flex min-h-[30px] items-center gap-1">
           <CardAssignee card={card} />
           {actions && <span className="ml-auto">{actions}</span>}

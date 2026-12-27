@@ -3,6 +3,8 @@
  * offers. hq's `getTaskList` and `getMyTaskList` answer exactly this shape.
  */
 import type { ExecutionState, TaskState } from '@agenthix/core'
+import type { ConnectedAgent } from './connectedAgent'
+import type { TaskWaitsFor } from './waitsFor'
 import type { TaskTypePillKind } from './TaskTypePill'
 
 /** A scorecard: a task state, Late or No agent; All is no card. Never a run state (D9). */
@@ -22,9 +24,15 @@ export type TaskListRow = {
   /** Its status, by name only (never the task state beside it). */
   column: { id: string | null; name: string }
   project: { id: string; key: string; name: string }
+  /** Whose task it is. */
+  owner?: { userId: string; name: string }
   agent: { id: string; name: string; handle: string } | null
+  /** Who it is assigned to when that is no agent. */
+  connectedAgent?: ConnectedAgent | null
   /** Why its run waits or stops, as stored: the ring's words after its state. */
   runDetail: string | null
+  /** Whom it waits for an answer from; null or absent for nobody. */
+  waitsFor?: TaskWaitsFor | null
   /** The task it is a subtask of: its id and key only where the reader can open it. */
   parent: { id?: string; key?: string; name: string } | null
   sprint: { id: string; name: string } | null
@@ -58,6 +66,8 @@ export type TaskListPageData = {
     /** The parents the list's tasks have, of those the reader can open. */
     parents: (TaskListOption & { key?: string })[]
     sprints: TaskListOption[]
+    /** Whose tasks the list holds; a project's Tasks only. */
+    owners?: TaskListOption[]
     agents: TaskListOption[]
     projects: TaskListOption[]
     fields: TaskListFieldOption[]
@@ -72,7 +82,10 @@ export type TaskListFilters = {
   parentId?: string
   /** The parent's name, for its chip: any task may be searched for, so the list's own choices need not hold it. */
   parentName?: string
+  /** The chosen owner's name, for the filter's chip once none of the list's tasks is theirs. */
+  ownerName?: string
   sprintId?: string
+  ownerUserId?: string
   agentId?: string
   priority?: 'LOW' | 'MEDIUM' | 'HIGH'
   /** One custom field's option. */
@@ -87,4 +100,4 @@ export type TaskListFilters = {
 export type TaskListKind = 'project' | 'mine'
 
 /** A line's extra column (Fields ▾): a fixed one, or a custom field by `field:<id>`. */
-export type TaskListColumn = 'column' | 'parent' | 'agent' | 'due' | 'sprint' | 'priority' | `field:${string}`
+export type TaskListColumn = 'column' | 'parent' | 'owner' | 'agent' | 'due' | 'sprint' | 'priority' | `field:${string}`

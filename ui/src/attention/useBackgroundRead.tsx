@@ -34,6 +34,8 @@ export interface BackgroundRead {
    * `error`: with data held, a failure keeps the content on screen.
    */
   failedWithoutData: boolean
+  /** What the nudge's Try again does: for a page that says it once for several reads. */
+  retry: () => void
 }
 
 const pad = (n: number) => String(n).padStart(2, '0')
@@ -62,18 +64,19 @@ export function useBackgroundRead(query: BackgroundQuery, { what, staleAfterMs =
     return () => clearTimeout(t)
   }, [failed, hasData, staleAt])
   const retry = () => { void query.refetch() }
-  if (!failed) return { nudge: null, stale: false, failedWithoutData: false }
+  if (!failed) return { nudge: null, stale: false, failedWithoutData: false, retry }
   if (!hasData) {
     const nudge = because === undefined || isFinal(query.error)
       ? <ReadFailure what={what} retry={retry} error={query.error} />
       : <ReadFailure what={what} retry={retry} because={typeof because === 'function' ? because(query.error) : because} />
-    return { nudge, stale: false, failedWithoutData: true }
+    return { nudge, stale: false, failedWithoutData: true, retry }
   }
   const stale = Math.max(now, Date.now()) >= staleAt
-  if (!stale || held) return { nudge: null, stale, failedWithoutData: false }
+  if (!stale || held) return { nudge: null, stale, failedWithoutData: false, retry }
   return {
     nudge: <Nudge place="meta" action={{ label: 'Try again', onClick: retry }}>Not up to date <span data-read-at>· read {clock(query.dataUpdatedAt)} </span>·</Nudge>,
     stale,
     failedWithoutData: false,
+    retry,
   }
 }

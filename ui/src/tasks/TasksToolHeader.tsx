@@ -47,7 +47,12 @@ function AddFilter({ kind, filters, options, onFilters, parentSearch }: Pick<Tas
     const v: unknown = filters[filterFieldOf(k)]
     return typeof v === 'string' ? v : null
   }
-  return <AddFilterMenu kinds={kinds} chosen={chosen} onChoose={(k, value) => onFilters(withFilter(filters, k as FilterKind, value))} />
+  const choose = (key: string, value: string) => {
+    const k = key as FilterKind
+    const next = withFilter(filters, k, value)
+    onFilters(k === 'owner' ? { ...next, ownerName: filterChoices(k, options).find(c => c.value === value)?.label } : next)
+  }
+  return <AddFilterMenu kinds={kinds} chosen={chosen} onChoose={choose} />
 }
 
 /** A filter in use, with its ✕: on the task lists and the roadmap. */
@@ -81,7 +86,7 @@ export function TasksToolHeader(p: TasksToolHeaderProps) {
         <AddFilter kind={p.kind} filters={p.filters} options={p.options} onFilters={p.onFilters} parentSearch={p.parentSearch} />
         <div className="ml-auto flex shrink-0 items-center gap-2">
           {p.columns && p.onColumns && (
-            <div className="max-sm:hidden"><TasksFieldsMenu columns={p.columns} fields={p.options.fields} onColumns={p.onColumns} /></div>
+            <div className="max-sm:hidden"><TasksFieldsMenu kind={p.kind} columns={p.columns} fields={p.options.fields} onColumns={p.onColumns} /></div>
           )}
           <SortMenu value={p.sort} choices={SORTS[p.kind].map(s => ({ value: s.sort, label: s.label, hint: s.hint }))} onChange={p.onSort} />
         </div>

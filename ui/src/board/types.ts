@@ -1,4 +1,6 @@
+import type { TaskWaitsFor } from '../tasks/waitsFor'
 import type { BoardKind, ExecutionState, TaskState } from '@agenthix/core'
+import type { ConnectedAgent } from '../tasks/connectedAgent'
 
 // What the board screens draw (adr-0176): a board is a saved view of a project's tasks in columns. The client that
 // reads a board shapes its data into these; dates may arrive as strings or Dates.
@@ -16,6 +18,10 @@ export interface ViewCardData {
   /** Null to someone who doesn't see the project's work. */
   executionState: ExecutionState | null
   agent: { id: string; name: string; avatarUrl?: string | null } | null
+  /** Who it is assigned to when that is no agent. */
+  connectedAgent?: ConnectedAgent | null
+  /** Whom it waits for an answer from; absent for nobody. */
+  waitsFor?: TaskWaitsFor
   /** Where it has subtasks: how many of them are done. */
   progress?: { done: number; total: number } | null
 }

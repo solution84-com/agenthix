@@ -12,7 +12,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
-  ARTEFACT_WRAPPER_ENTRY_PARAM, ARTEFACT_WRAPPER_FRAME_SANDBOX, decideLink, pagePickingMessage, readPageLinkMessage, readPagePointingMessage,
+  ARTEFACT_WRAPPER_ENTRY_PARAM, ARTEFACT_WRAPPER_FRAME_SANDBOX, decideLink, pageChangeMessage, pagePickingMessage, readPageLinkMessage, readPagePointingMessage,
 } from '@agenthix/core'
 import { ConfirmDialog } from '../../../primitives/ConfirmDialog'
 import type { Renderer, RendererProps } from '../../renderer'
@@ -54,7 +54,7 @@ function hasUserActivation(): boolean {
   return activation?.isActive ?? false
 }
 
-export function PageFrame({ facts, link, report, comments, allowList, openTab = (href: string) => window.open(href, '_blank', 'noopener,noreferrer') }: RendererProps & {
+export function PageFrame({ facts, link, changed, report, comments, allowList, openTab = (href: string) => window.open(href, '_blank', 'noopener,noreferrer') }: RendererProps & {
   allowList?: readonly string[]
   openTab?: (href: string) => void
 }) {
@@ -62,8 +62,20 @@ export function PageFrame({ facts, link, report, comments, allowList, openTab = 
   const [asking, setAsking] = useState<string | null>(null)
   const [pointing, setPointing] = useState<[number, number, number, number] | null>(null)
   const parsed = pageSource(link)
-  const src = parsed?.href ?? null
+  const now = parsed?.href ?? null
   const origin = parsed?.origin ?? null
+  // Handed what changed, the frame stays where it is and the page draws itself again (core's `pageChange.ts`). Before the
+  // wrapper has loaded there is no page to hand it to: the frame goes to the new address, as for any other publish.
+  const framed = useRef(now)
+  const loaded = useRef<string | null>(null)
+  const change = parsed && changed && now !== framed.current && framed.current !== null && loaded.current === framed.current
+    ? pageChangeMessage(parsed.pathname, changed) : null
+  if (!change) framed.current = now
+  const src = framed.current
+  const changeSaid = change && JSON.stringify(change)
+  useEffect(() => {
+    if (changeSaid && origin) frame.current?.contentWindow?.postMessage(JSON.parse(changeSaid), origin)
+  }, [changeSaid, origin])
 
   useEffect(() => {
     if (!src) report({ state: 'failed', reason: 'unavailable' })
@@ -131,7 +143,7 @@ export function PageFrame({ facts, link, report, comments, allowList, openTab = 
         src={src}
         sandbox={ARTEFACT_WRAPPER_FRAME_SANDBOX}
         referrerPolicy="no-referrer"
-        onLoad={() => { report({ state: 'ready' }); tellPicking(); pins.tell() }}
+        onLoad={() => { loaded.current = src; report({ state: 'ready' }); tellPicking(); pins.tell() }}
         className="block h-full min-h-[24rem] w-full rounded-md border border-border bg-surface-0"
       />
       {comments && <FramePinsOverlay comments={comments} places={pins.places} keys={pins.keys} picked={pins.picked} pointing={pointing} />}

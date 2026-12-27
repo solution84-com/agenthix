@@ -21,6 +21,8 @@ export interface ProjectOverviewViewProps {
   renderAgentAvatar: RenderAgentAvatar
   profileOf?: (userId: string, children: ReactNode) => ReactNode
   agentProfileOf?: (agentId: string, children: ReactNode) => ReactNode
+  /** What an agent is doing now, in words; left out where the reader doesn't see the work. */
+  agentDoing?: (agentId: string) => string
   /** How the project is going, drawn by the host on the left. */
   body: ReactNode
   actions?: ProjectOverviewActions
@@ -127,6 +129,7 @@ function AgentsCard({ p }: { p: ProjectOverviewViewProps }) {
               <div className="truncate text-small text-text-muted">
                 {[agent.id === project.defaultAgentId ? 'Default agent' : null, agent.role].filter(Boolean).join(' · ')}
               </div>
+              {p.agentDoing && <div className="text-small text-text-secondary wrap-anywhere">{p.agentDoing(agent.id)}</div>}
             </div>
           </div>
         ))

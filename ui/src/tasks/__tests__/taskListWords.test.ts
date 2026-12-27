@@ -45,6 +45,7 @@ const options: TaskListPageData['options'] = {
     { id: 'BACKLOG:Backlog', name: 'Backlog', state: 'BACKLOG' }, { id: 'BACKLOG:Reported', name: 'Reported', state: 'BACKLOG' }, { id: 'DONE:Done', name: 'Done', state: 'DONE' },
   ],
   parents: [{ id: 'e1', name: 'Launch pages' }], sprints: [{ id: 's4', name: 'Sprint 4' }], agents: [{ id: 'a1', name: 'Writer' }],
+  owners: [{ id: 'u1', name: 'Avery Stone' }, { id: 'u2', name: 'Sam Okafor' }],
   projects: [{ id: 'p1', name: 'Website relaunch' }], fields: [{ id: 'f1', name: 'Launch stage', options: [{ id: 'o1', name: 'Copy' }] }],
 }
 
@@ -68,6 +69,18 @@ describe('the filter chips (T3) @SC-2459', () => {
     expect(filterChoices('status', options).map(c => [c.group, c.label])).toEqual([['Backlog', 'Backlog'], ['Backlog', 'Reported'], ['Done', 'Done']])
     expect(filterChips({ status: 'BACKLOG:Reported' }, 'project', options)[0].label).toBe('Status: Backlog · Reported')
     expect(filterChips({ status: 'DONE:Done' }, 'project', options)[0].label).toBe('Status: Done')
+  })
+
+  it('offers a project’s owners, and none on Your tasks, which are all one person’s', () => {
+    expect(filterKindsOf('project', options)).toContain('owner')
+    expect(filterChoices('owner', options).map(c => c.label)).toEqual(['Avery Stone', 'Sam Okafor'])
+    expect(withFilter({}, 'owner', 'u2')).toEqual({ ownerUserId: 'u2' })
+    expect(filterChips({ ownerUserId: 'u2' }, 'project', options).map(c => c.label)).toEqual(['Owner: Sam Okafor'])
+    // Once their last task is somebody else's, the chip still says whose it was.
+    const kept = { ownerUserId: 'u2', ownerName: 'Sam Okafor' }
+    expect(filterChips(kept, 'project', { ...options, owners: [] }).map(c => c.label)).toEqual(['Owner: Sam Okafor'])
+    expect(withFilter(kept, 'owner', null)).toEqual({})
+    expect(filterKindsOf('mine', options)).not.toContain('owner')
   })
 
   it('Your tasks offers Project first, and no custom field', () => {
@@ -121,8 +134,9 @@ describe('Your tasks by when (Y1) @SC-2459', () => {
 
 describe('the columns (Fields ▾) @SC-2459', () => {
   const fields = [{ id: 'f2', name: 'Audience', options: [] }, { id: 'f1', name: 'Launch stage', options: [] }]
-  it('stand Status first, then the custom fields in the project’s order, then Parent, Sprint, Priority, Agent and Due', () => {
-    expect(orderedColumns(['due', 'agent', 'field:f1', 'priority', 'parent', 'column', 'field:f2'], fields)).toEqual(['column', 'field:f2', 'field:f1', 'parent', 'priority', 'agent', 'due'])
+  it('stand Status first, then the custom fields in the project’s order, then Parent, Sprint, Priority, Owner, Agent and Due', () => {
+    expect(orderedColumns(['due', 'agent', 'owner', 'field:f1', 'priority', 'parent', 'column', 'field:f2'], fields)).toEqual(['column', 'field:f2', 'field:f1', 'parent', 'priority', 'owner', 'agent', 'due'])
+    expect(orderedColumns(['column', 'agent', 'due', 'owner'], fields)).toEqual(['column', 'owner', 'agent', 'due'])
     expect(orderedColumns(['column', 'field:gone'], fields)).toEqual(['column'])
   })
 
@@ -131,6 +145,9 @@ describe('the columns (Fields ▾) @SC-2459', () => {
     expect(columnsTemplate(['column'], true)).toBe('24px minmax(0,1fr) 8.5rem')
     // With Parent added, the columns stand closer beside the docked chat, so a title keeps its room.
     expect(columnsTemplates(['column', 'parent', 'agent', 'due'], false)).toEqual({ wide: 'minmax(0,1fr) 6.5rem 7.5rem 7rem 6.25rem', widest: 'minmax(0,1fr) 8.5rem 11rem 9.5rem 6.5rem' })
+    expect(columnsTemplates(['column', 'owner', 'agent', 'due'], false).wide).toBe('minmax(0,1fr) 6.5rem 7rem 7rem 6.25rem')
+    // More than four give way to the title.
+    expect(columnsTemplate(['column', 'parent', 'owner', 'agent', 'due'], false)).toBe('minmax(10rem,1fr) minmax(0,8.5rem) minmax(0,11rem) minmax(0,9.5rem) minmax(0,9.5rem) 6.5rem')
     const asItStarts = 'minmax(0,1fr) 8.5rem 9.5rem 6.5rem'
     expect(columnsTemplates(DEFAULT_COLUMNS, false)).toEqual({ wide: asItStarts, widest: asItStarts })
   })

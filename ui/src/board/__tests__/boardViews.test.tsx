@@ -181,6 +181,13 @@ describe('what has subtasks, on a phone', () => {
     render(<PhoneColumns columns={columns} current="t" onColumn={() => {}} showType held={null} onOpen={() => {}} onHold={() => {}} emptyWords="" />)
     expect(screen.getByRole('img', { name: '1 of 6 done' })).toBeTruthy()
   })
+
+  it('shows a connected agent as it shows a project’s own', () => {
+    const columns: ViewColumnData[] = [{ key: 't', name: 'To do', state: 'TODO', count: 1, cards: [card({ connectedAgent: { userId: 'u1', name: 'Priya', via: 'Codex' } })] }]
+    render(<PhoneColumns columns={columns} current="t" onColumn={() => {}} showType held={null} onOpen={() => {}} onHold={() => {}} emptyWords="" />)
+    expect(screen.getByRole('button', { name: /^Open WEB-14/ }).textContent).toContain('P')
+    expect(screen.getByRole('img', { name: 'Codex, for Priya' })).toBeTruthy()
+  })
 })
 
 describe('a filter that is searched for', () => {

@@ -10,6 +10,11 @@ export interface RendererProps {
    * `bytes` reads through the live one, and a framed renderer hands it to its viewer.
    */
   link: string
+  /**
+   * The data files changed since the renderer was mounted, with `link` to where they are now: a page is handed them to
+   * redraw from. Without it a new link loads the page again.
+   */
+  changed?: readonly string[]
   mode: RendererMode
   /** One report: ready, partial or failed. The frame turns it into words; a renderer never draws its own error. */
   report: (report: RendererReport) => void

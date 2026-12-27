@@ -78,6 +78,8 @@ export type PersonCardData = {
   person: PersonData
   orgRole: OrgRoleData | null
   timezone: string | null
+  /** When they say they are around; absent from an older server. */
+  aroundWhen?: string | null
   viewerTimezone: string | null
   sharedProjects: { id: string; key: string; name: string }[]
   here: { projectId: string; role: ProjectRoleData; tasks: TaskCountsData } | null

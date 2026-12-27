@@ -1,4 +1,6 @@
+import { ConnectedAgentAvatar } from './connectedAgent'
 import { executionStateHasRing } from '@agenthix/core'
+import { PersonAvatar } from '../people/PersonAvatar'
 import { AgentAvatar } from '../sessions/SessionComponents'
 import { CalendarGlyph } from '../primitives/Glyphs'
 import { FOCUS_RING } from '../primitives/controlStyles'
@@ -49,20 +51,42 @@ export function ParentCell({ parent, onOpen }: { parent: Row['parent']; onOpen?:
   )
 }
 
+/** Whose task it is: their initial and their name. `named` says that it is the owner, where no column heading does. */
+export function OwnerMark({ owner, named = false }: { owner: NonNullable<Row['owner']>; named?: boolean }) {
+  return (
+    <span data-testid="owner" title={`Owner: ${owner.name}`} className="flex min-w-0 items-center gap-2 text-small text-text-secondary">
+      {named && <span className="shrink-0 text-text-muted">Owner</span>}
+      <PersonAvatar person={owner} src={null} size="sm" />
+      <span className="truncate">{owner.name}</span>
+    </span>
+  )
+}
+
 export function PriorityMark({ priority }: { priority: Row['priority'] }) {
   return <PriorityFlag priority={priority} label={PRIORITY_WORD[priority] ?? priority} />
 }
 
 /**
- * Who has the task, with its run as the avatar's ring (D18): the words on hover, and a click on a ringed avatar opens
- * the run. No agent is an empty dashed circle. `withName` adds the agent's name beside it (the wide line).
+ * The task's agent, with its run as the avatar's ring (D18): the words on hover, and a click on a ringed avatar opens
+ * the run. No agent is an empty dashed circle. Named at every width; `wide` also says whom a connected agent works for, and No agent.
  */
-export function AgentMark({ row, withName, onOpenRun }: { row: Row; withName: boolean; onOpenRun?: (row: Row) => void }) {
+export function AgentMark({ row, wide, onOpenRun }: { row: Row; wide: boolean; onOpenRun?: (row: Row) => void }) {
+  if (!row.agent && row.connectedAgent) {
+    return (
+      <span className="flex min-w-0 items-center gap-2 text-small text-text-secondary">
+        <ConnectedAgentAvatar agent={row.connectedAgent} />
+        <span className="min-w-0">
+          <span className="block truncate">{row.connectedAgent.via}</span>
+          {wide && <span className="block truncate text-micro text-text-muted">for {row.connectedAgent.name}</span>}
+        </span>
+      </span>
+    )
+  }
   if (!row.agent) {
     return (
       <span className="flex min-w-0 items-center gap-2 text-small">
         <span aria-hidden data-testid="no-agent" className="m-[3px] h-6 w-6 shrink-0 rounded-full border border-dashed border-border-strong" />
-        {withName && <span className="truncate text-text-muted">No agent</span>}
+        {wide && <span className="truncate text-text-muted">No agent</span>}
       </span>
     )
   }
@@ -80,7 +104,7 @@ export function AgentMark({ row, withName, onOpenRun }: { row: Row; withName: bo
           {avatar}
         </button>
       ) : avatar}
-      {withName && <span className="truncate">{row.agent.name}</span>}
+      <span className="truncate">{row.agent.name}</span>
     </span>
   )
 }
