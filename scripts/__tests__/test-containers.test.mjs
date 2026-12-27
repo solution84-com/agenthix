@@ -70,7 +70,7 @@ async function withSuite(use) {
     await use({ at, start, others, made: () => readFileSync(at('made'), 'utf8') })
   } finally {
     spawnSync('pkill', ['-f', `watch.mjs ${at('bin/docker')}`]) // it would go on looking for a while
-    rmSync(dir, { recursive: true, force: true })
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }) // what was just stopped may still write here
   }
 }
 

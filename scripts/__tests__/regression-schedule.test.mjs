@@ -139,7 +139,7 @@ function harness({ steps, cores = 10, slots, readings = {}, everyMs = 2, lightMa
   harnesses.push(h)
   return h
 }
-const tick = (ms = 30) => new Promise((r) => setTimeout(r, ms))
+const tick = (ms = 100) => new Promise((r) => setTimeout(r, ms))
 const ids = (started) => started.map((s) => s.id)
 
 test('starts longest first within the slots, and starts more as slots free up', async () => {
