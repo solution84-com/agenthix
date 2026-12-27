@@ -7,6 +7,15 @@ const TASKS = [
   { taskId: 't2', key: 'SHOP-2', title: 'Refund\nby card', type: null, column: 'Done', columnId: 'c2', state: 'DONE', priority: null, agent: null, parent: { key: 'SHOP-1', title: 'Pay' } },
 ]
 
+describe('one task made or read @SC-2500', () => {
+  it('takes the fields of the task hq made, and never those of the parent or the milestone beside a task', () => {
+    expect(pickFields({ success: true, taskId: 't3', task: { taskId: 't3', key: 'SHOP-3', title: 'Child' } }, ['key', 'title'])).toEqual({ key: 'SHOP-3', title: 'Child' })
+    const details = { taskId: 't3', taskKey: 'SHOP-3', title: 'Child', parent: { key: 'SHOP-1', title: 'Parent' }, milestone: null }
+    expect(pickFields(details, ['taskKey', 'title'])).toEqual({ taskKey: 'SHOP-3', title: 'Child' })
+    expect(() => pickFields(details, ['key'])).toThrow('No field key')
+  })
+})
+
 describe('a list reads as a table @SC-2500', () => {
   it('finds the list an answer carries: the answer itself, or the one list its envelope wraps', () => {
     expect(itemsOf(TASKS)?.items).toHaveLength(2)

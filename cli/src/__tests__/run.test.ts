@@ -6,7 +6,7 @@
 import { describe, it, expect } from 'vitest'
 import { EXIT } from '../run.js'
 import type { Tool } from '../commands.js'
-import { HQ, TOKEN, cli, fakeHq } from './fakeHq.js'
+import { HQ, TOKEN, cli, fakeHq, memoryFiles } from './fakeHq.js'
 
 const tasks = () => ({ text: JSON.stringify([{ key: 'SHOP-1', title: 'Pay' }]) })
 
@@ -52,6 +52,17 @@ describe('a command calls its tool through the connection, as its person @SC-249
     expect(hq.auth.every(a => a === `Bearer ${TOKEN}`)).toBe(true)
     const json = await cli(['tasks', 'list', 'SHOP', '--json'], fetch)
     expect(JSON.parse(json.out)).toEqual([{ key: 'SHOP-1', title: 'Pay' }])
+  })
+
+  it('names what a command needs and was not given, and sends nothing; with --input the lines may bring it', async () => {
+    const { hq, fetch } = fakeHq(tasks)
+    const short = await cli(['tasks', 'update', '--title', 'Pay'], fetch)
+    expect(short.code).toBe(EXIT.usage)
+    expect(short.err).toContain('--task-id')
+    expect(hq.calls).toEqual([])
+    const lines = await cli(['tasks', 'update', '--title', 'Pay', '--input', '-'], fetch, undefined, { stdin: { text: '{"taskId":"SHOP-1"}\n' } })
+    expect(lines.code).toBe(EXIT.done)
+    expect(hq.calls).toEqual([{ name: 'update_task', args: { taskId: 'SHOP-1', title: 'Pay' } }])
   })
 
   it('reads an answer hq sends as an event stream', async () => {
@@ -119,7 +130,13 @@ describe('a command the connection is not offered says why @SC-2496', () => {
     const listOnly = [{ name: 'list_tasks', inputSchema: { type: 'object', properties: {} } }]
     const { code, err } = await cli(['tasks', 'create', '--title', 'x'], fakeHq(tasks, { tools: listOnly, instructions: OFF }).fetch)
     expect(code).toBe(EXIT.usage)
-    expect(err).toBe('No command tasks create for this connection. This connection\'s "Change tasks" permission is off, so their tools are not offered. Its person can turn them on in hq under Settings → Connections. See: agenthix-cli --help')
+    expect(err).toBe('No command tasks create for this connection. See: agenthix-cli --help, which lists what there is. If it should be there: This connection\'s "Change tasks" permission is off, so their tools are not offered. Its person can turn them on in hq under Settings → Connections.')
+  })
+
+  it('names the noun meant when only its singular or plural is wrong, and blames no permission', async () => {
+    const { code, err } = await cli(['task', 'list'], fakeHq(tasks, { instructions: OFF }).fetch)
+    expect(code).toBe(EXIT.usage)
+    expect(err).toBe('No command task list for this connection. Did you mean tasks? See: agenthix-cli --help')
   })
 
   it('says only that there is none when every permission is on', async () => {
@@ -163,5 +180,25 @@ describe('the token is never taken from the command line or printed @SC-2494', (
     const { code } = await cli(['tasks', 'list', 'SHOP'], fetch, { AGENTHIX_TOKEN: TOKEN, AGENTHIX_HQ_URL: 'http://hq.example.com' })
     expect(code).toBe(EXIT.usage)
     expect(hq.auth).toEqual([])
+  })
+})
+
+describe('text from a file', () => {
+  const WRITE: Tool = { name: 'write_knowledge', inputSchema: { type: 'object', properties: { page: { type: 'string' }, content: { type: 'string' } }, required: ['page', 'content'] } }
+  const PAGE = '# Refunds\n\n"Quoted" and `ticked`: $HOME\n'
+
+  it.each([['a file', 'refunds.md', {}], ['standard input', '-', { stdin: { text: PAGE } }]])('sends %s as it is', async (_, from, given) => {
+    const { hq, fetch } = fakeHq(() => ({ text: 'Saved' }), { tools: [WRITE] })
+    const { code } = await cli(['write_knowledge', 'refunds.md', '--content-file', from], fetch, undefined, { files: memoryFiles({ 'refunds.md': PAGE }), ...given })
+    expect(code).toBe(EXIT.done)
+    expect(hq.calls.map(c => c.args)).toEqual([{ page: 'refunds.md', content: PAGE }])
+  })
+
+  it('sends nothing when the file cannot be read', async () => {
+    const { hq, fetch } = fakeHq(() => ({ text: 'Saved' }), { tools: [WRITE] })
+    const { code, err } = await cli(['write_knowledge', 'refunds.md', '--content-file', 'gone.md'], fetch)
+    expect(code).toBe(EXIT.usage)
+    expect(err).toContain("Can't read gone.md.")
+    expect(hq.calls).toEqual([])
   })
 })

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { UsageError, argumentsOf, commandsOf, findCommand, type Tool } from '../commands.js'
+import { UsageError, argumentsOf, checkNeeded, commandsOf, findCommand, flagHelp, type Tool } from '../commands.js'
 
 const TOOLS: Tool[] = [
   { name: 'list_tasks', description: 'Tasks.', inputSchema: { type: 'object', properties: { projectId: { type: 'string' }, limit: { type: 'number' } }, required: ['projectId'] } },
@@ -19,6 +19,17 @@ const TOOLS: Tool[] = [
   { name: 'read_knowledge', inputSchema: { type: 'object', properties: { page: { type: 'string' }, offset: { type: 'integer' } }, required: ['page'] } },
   { name: 'search_knowledge', inputSchema: { type: 'object', properties: { pattern: { type: 'string' }, '-i': { type: 'boolean' }, output_mode: { type: 'string', enum: ['content', 'count'] } } } },
   { name: 'get_org', inputSchema: { type: 'object', properties: {} } },
+  {
+    name: 'publish_artefact',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        projectId: { type: 'string' }, id: { type: 'string' }, remove: { type: 'array', items: { type: 'string' } }, replaceAll: { type: 'boolean' },
+        files: { type: 'array', items: { type: 'object', properties: { path: { type: 'string' }, text: { type: 'string' } } } },
+      },
+      required: ['projectId'],
+    },
+  },
   { name: 'ping', inputSchema: { type: 'object', properties: {} } },
 ]
 
@@ -66,6 +77,37 @@ describe('commands are made from the tools hq offers, grouped by noun @SC-2493',
     expect(() => argumentsOf(find('tasks', 'list')!.command, ['--limit', 'five'])).toThrow(UsageError)
     expect(() => argumentsOf(update, ['T-1', '--reason'])).toThrow(/needs a value/)
   })
+
+  it('says which needed flag is missing, and passes over one with a value of its own', () => {
+    expect(() => checkNeeded(find('tasks', 'list')!.command, { limit: 5 })).toThrow('Needs --project-id. See: agenthix-cli tasks list --help')
+    const note: Tool = { name: 'create_note', inputSchema: { type: 'object', properties: { title: { type: 'string' }, text: { type: 'string' }, kind: { type: 'string', default: 'plain' } }, required: ['title', 'text', 'kind'] } }
+    const create = commandsOf([note])[0]!
+    expect(() => checkNeeded(create, {})).toThrow('Needs --title and --text.')
+    expect(() => checkNeeded(create, { title: 'A', text: 'b' })).not.toThrow()
+  })
+
+  it('sends files by path with --file, for a tool that takes a list of files', () => {
+    const publish = findCommand(commands, ['publish_artefact'])!.command
+    const textOf = (file: string) => (file === 'photo.png' ? '\uFFFDPNG' : `words of ${file}`)
+    expect(argumentsOf(publish, ['--project', 'SHOP', '--file', 'out/data.json', '--file=images/a.svg=./a.svg', '--remove', 'old.json', '--replace-all'], textOf)).toEqual({
+      projectId: 'SHOP', remove: ['old.json'], replaceAll: true,
+      files: [{ path: 'data.json', text: 'words of out/data.json' }, { path: 'images/a.svg', text: 'words of ./a.svg' }],
+    })
+    expect(() => argumentsOf(publish, ['--file', 'photo.png'], textOf)).toThrow(/isn't a text file/)
+    expect(() => argumentsOf(publish, ['--file', 'a='], textOf)).toThrow(/needs a file/)
+    expect(() => argumentsOf(find('tasks', 'update')!.command, ['T-1', '--file', 'x'], textOf)).toThrow(/Unknown option/)
+  })
+
+  it('takes text from a file with -file after the flag, and only for a flag that takes text', () => {
+    const update = find('tasks', 'update')!.command
+    const textOf = (file: string) => `words of ${file}`
+    expect(argumentsOf(update, ['T-1', '--reason-file', 'why.md'], textOf)).toEqual({ taskId: 'T-1', reason: 'words of why.md' })
+    expect(argumentsOf(update, ['T-1', '--reason-file=-'], textOf)).toEqual({ taskId: 'T-1', reason: 'words of -' })
+    expect(() => argumentsOf(update, ['T-1', '--queue-file', 'x'], textOf)).toThrow(/Unknown option/)
+    expect(() => argumentsOf(find('knowledge', 'search')!.command, ['--output-mode-file', 'x'], textOf)).toThrow(/Unknown option/)
+    expect(() => argumentsOf(update, ['T-1', '--reason', 'a', '--reason-file', 'b'], textOf)).toThrow(/once/)
+    expect(() => argumentsOf(update, ['T-1', '--reason-file'], textOf)).toThrow(/needs a value/)
+  })
 })
 
 describe('a list of records is given as JSON @SC-2493', () => {
@@ -81,5 +123,24 @@ describe('a list of records is given as JSON @SC-2493', () => {
     const command = findCommand(commandsOf([create, { name: 'list_org_task_types' }]), ['org-task-types', 'create'])!.command
     expect(argumentsOf(command, ['Bug', '--statuses', '[{"name":"Open","state":"TODO"}]'])).toEqual({ name: 'Bug', statuses: [{ name: 'Open', state: 'TODO' }] })
     expect(() => argumentsOf(command, ['Bug', '--statuses', '[not json'])).toThrow(UsageError)
+  })
+
+  it('of numbers is one flag for each, or JSON', () => {
+    const ask: Tool = { name: 'ask_question', inputSchema: { type: 'object', properties: { recommended: { type: 'array', items: { type: 'integer' } } } } }
+    const { command } = findCommand(commandsOf([ask]), ['question', 'ask'])!
+    expect(argumentsOf(command, ['--recommended', '2'])).toEqual({ recommended: [2] })
+    expect(argumentsOf(command, ['--recommended', '1', '--recommended', '3'])).toEqual({ recommended: [1, 3] })
+    expect(argumentsOf(command, ['--recommended', '[1,3]'])).toEqual({ recommended: [1, 3] })
+    expect(() => argumentsOf(command, ['--recommended', 'Drop it'])).toThrow('--recommended takes a number')
+  })
+
+  it('or one flag for each, as JSON or as its one needed text; the help says how, and so does a refusal', () => {
+    const option = { type: 'object', properties: { label: { type: 'string' }, detail: { type: 'string' } }, required: ['label'] }
+    const ask: Tool = { name: 'ask_question', inputSchema: { type: 'object', properties: { question: { type: 'string' }, options: { type: 'array', items: option, description: 'The choices' } }, required: ['question'] } }
+    const command = findCommand(commandsOf([ask]), ['question', 'ask'])!.command
+    expect(argumentsOf(command, ['When?', '--options', 'In May', '--options', '{"label":"In June","detail":"Later"}'])).toEqual({ question: 'When?', options: [{ label: 'In May' }, { label: 'In June', detail: 'Later' }] })
+    expect(flagHelp(ask).find(f => f.flag === '--options')!.description).toBe('The choices. Give the flag once for each, as {"label": "…", "detail": "…"}, or just its label; or a JSON list of them')
+    const both: Tool = { ...ask, inputSchema: { type: 'object', properties: { options: { type: 'array', items: { ...option, required: ['label', 'detail'] } } } } }
+    expect(() => argumentsOf(findCommand(commandsOf([both]), ['ask_question'])!.command, ['--options', 'In May'])).toThrow('--options takes JSON such as {"label": "…", "detail": "…"}')
   })
 })

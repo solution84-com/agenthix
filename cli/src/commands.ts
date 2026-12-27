@@ -14,6 +14,7 @@ export type JsonSchema = {
   items?: JsonSchema
   enum?: unknown[]
   anyOf?: JsonSchema[]
+  default?: unknown
 }
 
 export type Tool = { name: string; description?: string; inputSchema?: JsonSchema }
@@ -50,7 +51,9 @@ export function commandsOf(tools: readonly Tool[]): Command[] {
 }
 
 /** The command `words` name, and the words left over for its flags: `tasks update SHOP-1 …` or `update_task SHOP-1 …`. */
-export function findCommand(commands: readonly Command[], words: readonly string[]): { command: Command; rest: string[] } | null {
+export function findCommand(commands: readonly Command[], given: readonly string[]): { command: Command; rest: string[] } | null {
+  // "tasks list" handed over as one word, as a script's variable often is.
+  const words = [...(given[0]?.trim().split(/\s+/) ?? []), ...given.slice(1)]
   const [first, second, ...after] = words
   const byName = commands.find(c => c.tool.name === first)
   if (byName) return { command: byName, rest: words.slice(1) }
@@ -82,6 +85,32 @@ export function hasFlag(tool: Tool, flag: string): boolean {
   return flagsOf(tool).has(flag)
 }
 
+/** `--<flag>-file` gives a text argument from a file, so a page's words need no quoting; a tool's own flag of that name comes first. */
+function fileFlagOf(flags: ReadonlyMap<string, Flag>, name: string): Flag | undefined {
+  if (!name.endsWith('-file') || flags.has(name)) return undefined
+  const flag = flags.get(name.slice(0, -'-file'.length))
+  return flag && !flag.schema.enum && typesOf(flag.schema).includes('string') ? flag : undefined
+}
+
+/** `--file <path>` adds a text file to the tool's list of files (`{ path, text }`), for a tool with such a list and no `file` of its own. */
+function fileListOf(flags: ReadonlyMap<string, Flag>, name: string): Flag | undefined {
+  if (name !== 'file' || flags.has(name)) return undefined
+  const files = flags.get('files')
+  const item = files?.schema.items?.properties
+  return files && typesOf(files.schema).includes('array') && item?.path && item.text ? files : undefined
+}
+
+/** `data.json`, sent by its own name, or `images/chart.svg=./chart.svg` to name it in the tool's list. */
+function namedFile(raw: string, textOf: (file: string) => string): { path: string; text: string } {
+  const eq = raw.indexOf('=')
+  const from = raw.slice(eq + 1)
+  const path = eq === -1 ? from.split(/[\\/]/).pop()! : raw.slice(0, eq)
+  if (!path || !from || from === '-') throw new UsageError('--file needs a file, or <name>=<file>')
+  const text = textOf(from)
+  if (/[\0\uFFFD]/.test(text)) throw new UsageError(`${from} isn't a text file, so it can't be sent as text`)
+  return { path, text }
+}
+
 /** The one argument a command takes without a flag: its first required one, as `tasks update SHOP-120`. */
 export function positionalOf(tool: Tool): string | null {
   const properties = Object.keys(tool.inputSchema?.properties ?? {})
@@ -93,6 +122,30 @@ function typesOf(schema: JsonSchema): string[] {
   if (schema.anyOf) return schema.anyOf.flatMap(typesOf)
   if (Array.isArray(schema.type)) return schema.type
   return schema.type ? [schema.type] : []
+}
+
+/** The record each item of a list flag is, as JSON to copy: `{"label": "…", "detail": "…"}`; null when its items are plain. */
+function recordShape(schema: JsonSchema): string | null {
+  const properties = schema.items?.properties
+  if (!properties || !typesOf(schema).includes('array')) return null
+  const sample = (s: JsonSchema) => (typesOf(s).includes('number') || typesOf(s).includes('integer') ? '1' : typesOf(s).includes('boolean') ? 'true' : '"…"')
+  return `{${Object.entries(properties).map(([name, s]) => `"${name}": ${sample(s)}`).join(', ')}}`
+}
+
+/** One item of a list flag: a record given as JSON, or plain words for a record that needs only one text, as `--options "Yes"`. */
+function itemFor(flag: string, schema: JsonSchema, raw: string): unknown {
+  const shape = recordShape(schema)
+  if (!shape) return schema.items ? valueFor(flag, schema.items, raw) : raw
+  if (raw.trimStart().startsWith('{')) {
+    try {
+      return JSON.parse(raw)
+    } catch {
+      throw new UsageError(`--${flag} takes JSON such as ${shape}`)
+    }
+  }
+  const needed = schema.items!.required ?? []
+  if (needed.length === 1 && typesOf(schema.items!.properties![needed[0]!] ?? {}).includes('string')) return { [needed[0]!]: raw }
+  throw new UsageError(`--${flag} takes JSON such as ${shape}`)
 }
 
 function valueFor(flag: string, schema: JsonSchema, raw: string): unknown {
@@ -115,11 +168,13 @@ function valueFor(flag: string, schema: JsonSchema, raw: string): unknown {
       throw new UsageError(`--${flag} takes JSON`)
     }
   }
-  return raw
+  return types.includes('array') ? itemFor(flag, schema, raw) : raw
 }
 
-/** The tool's arguments from the words after the command. Unknown flags are refused, never passed on. */
-export function argumentsOf(command: Command, words: readonly string[]): Record<string, unknown> {
+const noFiles = (file: string): string => { throw new UsageError(`Can't read ${file}.`) }
+
+/** The tool's arguments from the words after the command. Unknown flags are refused, never passed on. `textOf` reads a `--<flag>-file`. */
+export function argumentsOf(command: Command, words: readonly string[], textOf: (file: string) => string = noFiles): Record<string, unknown> {
   const tool = command.tool
   const flags = flagsOf(tool)
   const args: Record<string, unknown> = {}
@@ -136,7 +191,9 @@ export function argumentsOf(command: Command, words: readonly string[]): Record<
     const eq = word.indexOf('=')
     const name = word.slice(2, eq === -1 ? undefined : eq)
     const negated = name.startsWith('no-') && !flags.has(name) ? flags.get(name.slice(3)) : undefined
-    const flag = flags.get(name) ?? negated
+    const fromFile = fileFlagOf(flags, name)
+    const fileList = fileListOf(flags, name)
+    const flag = flags.get(name) ?? negated ?? fromFile ?? fileList
     if (!flag) throw new UsageError(`Unknown option --${name}. See: agenthix-cli ${commandName(command)} --help`)
     const types = typesOf(flag.schema)
     const isSwitch = types.includes('boolean') && !types.includes('string')
@@ -150,7 +207,13 @@ export function argumentsOf(command: Command, words: readonly string[]): Record<
     else if (isSwitch && (words[i + 1] === undefined || words[i + 1]!.startsWith('--'))) raw = 'true'
     else raw = words[++i]
     if (raw === undefined) throw new UsageError(`--${name} needs a value`)
-    const value = valueFor(name, flag.schema, raw)
+    if (fromFile) {
+      if (raw === '') throw new UsageError(`--${name} needs a file`)
+      if (flag.property in args) throw new UsageError(`Give --${flagOf(flag.property)} or --${name}, once`)
+      args[flag.property] = textOf(raw)
+      continue
+    }
+    const value = fileList ? namedFile(raw, textOf) : valueFor(name, flag.schema, raw)
     // A list flag given again adds to the list.
     if (types.includes('array') && !Array.isArray(value)) {
       const held = args[flag.property]
@@ -162,17 +225,35 @@ export function argumentsOf(command: Command, words: readonly string[]): Record<
   return args
 }
 
+/** Refuses a call that lacks something its tool needs, naming the flags. Not for --input, whose lines bring their own. */
+export function checkNeeded(command: Command, args: Record<string, unknown>): void {
+  const { required = [], properties = {} } = command.tool.inputSchema ?? {}
+  const missing = required.filter(p => !(p in args) && properties[p]?.default === undefined)
+  if (missing.length) throw new UsageError(`Needs ${missing.map(p => `--${flagOf(p)}`).join(' and ')}. See: agenthix-cli ${commandName(command)} --help`)
+}
+
 export function commandName(command: Command): string {
   return command.noun === command.tool.name ? command.tool.name : `${command.noun} ${command.verb}`
+}
+
+/** How a list is given, which its kind alone doesn't say. */
+function listHint(schema: JsonSchema): string {
+  if (!typesOf(schema).includes('array')) return ''
+  const shape = recordShape(schema)
+  if (!shape) return 'Give the flag once for each, or a JSON list'
+  const plain = (schema.items!.required ?? []).length === 1 ? `, or just its ${schema.items!.required![0]}` : ''
+  return `Give the flag once for each, as ${shape}${plain}; or a JSON list of them`
 }
 
 /** The flags a command takes, for its help: each flag, its kind, whether it is required, and hq's words for it. */
 export function flagHelp(tool: Tool): { flag: string; kind: string; required: boolean; description: string }[] {
   const required = new Set(tool.inputSchema?.required ?? [])
-  return Object.entries(tool.inputSchema?.properties ?? {}).map(([property, schema]) => ({
+  const file = fileListOf(flagsOf(tool), 'file')
+    ? [{ flag: '--file', kind: 'path', required: false, description: 'A text file to send, by its own name, or as <name>=<path>; give it again for more' }] : []
+  return [...Object.entries(tool.inputSchema?.properties ?? {}).map(([property, schema]) => ({
     flag: `--${flagOf(property)}`,
     kind: schema.enum ? schema.enum.map(String).join('|') : typesOf(schema).filter(t => t !== 'null').join('|') || 'value',
     required: required.has(property),
-    description: schema.description ?? '',
-  }))
+    description: [schema.description ?? '', listHint(schema)].filter(Boolean).join('. '),
+  })), ...file]
 }
