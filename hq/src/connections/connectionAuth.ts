@@ -4,6 +4,7 @@
  * call — its person's current org role, and its own groups and project list —
  * so a change of role, a revocation or an expiry takes effect on the next call.
  */
+import type { PersonConnection } from '@prisma/client'
 import { prisma } from 'wasp/server'
 import { credentialMatches, hashCredential } from '../sites/credentials'
 import type { ConnectionGrant } from '../server/controlplane/types'
@@ -24,6 +25,16 @@ export async function authenticateConnection(token: string, now: Date = new Date
   const row = await prisma.personConnection.findUnique({ where: { tokenHash: hashCredential(token) } })
   // The lookup is by hash; the timing-safe compare is the check itself.
   if (!row || !credentialMatches(token, row.tokenHash)) return null
+  return grantOf(row, now)
+}
+
+/** The same grant for a connection hq already knows by id: an upload one of its calls started (placeArtefacts/uploads.ts). */
+export async function connectionGrantById(id: string, now: Date = new Date()): Promise<ConnectionGrant | null> {
+  const row = await prisma.personConnection.findUnique({ where: { id } })
+  return row ? grantOf(row, now) : null
+}
+
+async function grantOf(row: PersonConnection, now: Date): Promise<ConnectionGrant | null> {
   if (row.revokedAt !== null) return null
   if (row.expiresAt.getTime() <= now.getTime()) return null
 
@@ -38,6 +49,7 @@ export async function authenticateConnection(token: string, now: Date = new Date
   recordUse(row.id, row.lastUsedAt, now)
   return {
     connectionId: row.id,
+    name: row.name,
     userId: row.userId,
     role: role as OrgRole,
     groups: groupsOf(row),
@@ -47,6 +59,8 @@ export async function authenticateConnection(token: string, now: Date = new Date
 
 export function groupsOf(row: {
   canRead: boolean
+  canReadPages: boolean
+  canWritePages: boolean
   canChangeTasks: boolean
   canStartWork: boolean
   canManage: boolean
@@ -56,6 +70,8 @@ export function groupsOf(row: {
   if (row.canChangeTasks) groups.add('change_tasks')
   if (row.canStartWork) groups.add('start_work')
   if (row.canManage) groups.add('manage')
+  if (row.canReadPages) groups.add('read_pages')
+  if (row.canWritePages) groups.add('write_pages')
   return groups
 }
 

@@ -31,12 +31,12 @@ export function ConnectionsPage() {
           <div>
             <h1 className="text-h1 font-medium text-text-primary">Connections</h1>
             <p className="text-small text-text-secondary mt-0.5">
-              Let a tool outside {BRANDING.displayName} — your own Claude Code, or any MCP client — work in hq as you. A
+              Let a tool outside {BRANDING.displayName} — your own Claude Code, or any MCP client — work in HQ as you. A
               connection can do only what you can, and only what you turn on for it.
             </p>
           </div>
           {!creating && (
-            <Button onClick={() => { setCreating(true); setIssued(null) }}>New connection</Button>
+            <Button className="shrink-0 whitespace-nowrap" onClick={() => { setCreating(true); setIssued(null) }}>New connection</Button>
           )}
         </div>
 

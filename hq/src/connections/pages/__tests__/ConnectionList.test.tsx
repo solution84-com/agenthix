@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
 
 const h = vi.hoisted(() => ({ revoke: vi.fn() }))
 vi.mock('wasp/client/operations', () => ({ revokeConnection: h.revoke, renewConnection: vi.fn() }))
@@ -18,7 +19,7 @@ describe('revoking a connection @SC-1935', () => {
   it('asks in the confirm dialog, never the browser\'s, and revokes only on the named button', async () => {
     const browserConfirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
     h.revoke.mockResolvedValue({})
-    render(<ConnectionList connections={[connection]} />)
+    render(<MemoryRouter><ConnectionList connections={[connection]} /></MemoryRouter>)
     fireEvent.click(screen.getByRole('button', { name: 'Revoke' }))
     expect(h.revoke).not.toHaveBeenCalled()
     expect(screen.getByText(/stops working at once/)).toBeTruthy()
@@ -29,7 +30,7 @@ describe('revoking a connection @SC-1935', () => {
   })
 
   it('does nothing when cancelled', () => {
-    render(<ConnectionList connections={[connection]} />)
+    render(<MemoryRouter><ConnectionList connections={[connection]} /></MemoryRouter>)
     fireEvent.click(screen.getByRole('button', { name: 'Revoke' }))
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(h.revoke).not.toHaveBeenCalled()

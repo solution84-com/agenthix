@@ -15,7 +15,8 @@ vi.mock('wasp/server', async () => {
   return { prisma, HttpError }
 })
 
-import { createConnection, getMyConnections, renewConnection, revokeConnection } from '../operations'
+import { changeConnectionPermissions, createConnection, getMyConnections, renewConnection, revokeConnection } from '../operations'
+import { authenticateConnection } from '../connectionAuth'
 
 const as = (user?: { id: string }) => ({ user }) as any
 const DAY = 86_400_000
@@ -127,6 +128,37 @@ describe('getMyConnections', () => {
 
   it('refuses a caller who is not signed in (401)', async () => {
     await expect(getMyConnections(undefined as never, as())).rejects.toMatchObject({ statusCode: 401 })
+  })
+})
+
+describe('changeConnectionPermissions', () => {
+  it('replaces what it may do and nothing else; the token it was given stays good', async () => {
+    const me = await createUserWithRole('MEMBER')
+    const project = await memberOf(me.id)
+    const { token, connection } = await createConnection({ name: 'L', groups: ['read', 'manage'], projectIds: [project.id] }, as(me))
+
+    const changed = await changeConnectionPermissions({ id: connection.id, groups: ['read', 'change_tasks'] }, as(me))
+
+    expect(changed).toEqual({ ...connection, groups: ['read', 'change_tasks'] })
+    expect((await authenticateConnection(token))?.groups).toEqual(new Set(['read', 'change_tasks']))
+  })
+
+  it('refuses none, an unknown one, and a revoked connection (400), changing nothing', async () => {
+    const me = await createUserWithRole('MEMBER')
+    const { connection } = await createConnection({ name: 'L', groups: ['read'] }, as(me))
+    await expect(changeConnectionPermissions({ id: connection.id, groups: [] }, as(me))).rejects.toMatchObject({ statusCode: 400 })
+    await expect(changeConnectionPermissions({ id: connection.id, groups: ['read', 'admin' as any] }, as(me))).rejects.toMatchObject({ statusCode: 400 })
+    await revokeConnection({ id: connection.id }, as(me))
+    await expect(changeConnectionPermissions({ id: connection.id, groups: ['manage'] }, as(me))).rejects.toMatchObject({ statusCode: 400 })
+    expect(await prisma.personConnection.findUniqueOrThrow({ where: { id: connection.id } })).toMatchObject({ canRead: true, canManage: false })
+  })
+
+  it("someone else's is not found (404), an admin's request included; no one signed in is 401", async () => {
+    const me = await createUserWithRole('MEMBER')
+    const admin = await createUserWithRole('ADMIN')
+    const { connection } = await createConnection({ name: 'L', groups: ['read'] }, as(me))
+    await expect(changeConnectionPermissions({ id: connection.id, groups: ['manage'] }, as(admin))).rejects.toMatchObject({ statusCode: 404 })
+    await expect(changeConnectionPermissions({ id: connection.id, groups: ['manage'] }, as())).rejects.toMatchObject({ statusCode: 401 })
   })
 })
 
