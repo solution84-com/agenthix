@@ -12,9 +12,9 @@ Part of [Identity and Trust](identity-and-trust.md).
   it inside a tool call, where it decides what the run may do: only a run a person started may set a
   start time or a routine, or call `run_task`, and a missing or unknown value is never read as a person
   (`parseRunStartedBy`);
-- **`onBehalfOfUserId`**: the person a person-started run in a task is for (the sender of a message into the
-  task's conversation, or whoever pressed Run); absent for a chat, whose person is its own, and for a task run
-  nobody started, whose person is the task's;
+- **`onBehalfOfUserId`**: the person a run in a task is for: the sender of a message into the task's
+  conversation, whoever pressed Run or set its time, or else the task's owner when it started; absent for a
+  chat, whose person is its own;
 - **`role`**: set only for a chat in the person's own storage, as a marker of that kind of run (personal git access
   reads it). It authorises nothing: hq reads the person's current role at each call;
 - **`permissions`**: the tools allowed, the bash command patterns allowed, the tools never allowed, and
@@ -40,9 +40,9 @@ intersection, never a union.
   project's credentials; a run in a person's own storage uses that person's. A task in a person's personal
   project is a run in their own storage, confined to that personal project.
 - **The person bounds it.** Every run is on behalf of one person
-  ([ADR-0095](../adr/adr-0095-a-run-is-on-behalf-of-whoever-started-it.md)): whoever started it,
-  signed into the capability as `onBehalfOfUserId`; for a task run nobody started, the task's person; for a
-  chat, its own person (`personOfRun`, `hq/src/server/controlplane/runOnBehalfOf.ts`). Each control-plane
+  ([ADR-0095](../adr/adr-0095-a-run-is-on-behalf-of-whoever-started-it.md)): whoever started it, or, for a task run nobody
+  started, the task's owner as it started; either is signed into the capability as `onBehalfOfUserId`, and stays
+  the run's person until it ends; for a chat, its own person (`personOfRun`, `hq/src/server/controlplane/runOnBehalfOf.ts`). Each control-plane
   operation checks that person as its browser twin checks the signed-in person: still in the organisation,
   their organisation role as it is at that call, their membership of the project the entity is in, and the
   same role floors (`actingPerson`, `runPerson.ts`; `requireProjectEntitlement`, `requireRoleFloor`,

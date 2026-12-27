@@ -73,7 +73,8 @@ Defined in `hq/schema.prisma` (model `Task`) and `core/src/tasks/`:
 | `parentId` | The task it is a subtask of, if any, in any project. See [planning.md](./planning.md#parent-and-subtasks). |
 | `products` | The products it names (`TaskProduct`): none, one or several of its project's products or ones under them, its own and never its parent's. A new task in a project that works on exactly one product starts with it. See [product.md](../projects/product.md#a-task-names-its-products). |
 | `doneAt` | When it entered a Done state; null otherwise. What [automatic archiving](#archiving-finished-tasks) measures from. |
-| `assignedAgentId` | The agent that runs it. Null means unassigned. |
+| `assignedAgentId` | The project's agent that runs it. Null when it has none, or a connected one. |
+| `assignedConnectionId`, `assignedUserId`, `assignedViaConnection` | The **connected agent** that does it, when no agent of the project does: the [connection](../auth/connections.md), whose it is, and its name then. All three or none, and never with `assignedAgentId`; the database checks both. |
 | `executionState`, `runStateReason`, `runCount` | The execution state, a short text saying why (a failure, what it waits for, what a person must do), and how many runs have started. |
 | `scheduleAt` | A **Run at…** time: when it starts, once. See [automation.md](./automation.md#run-at). |
 | `onBehalfOfUserId`, `runOnBehalfOfUserId` | The person the work is done for, and the person a run was started by. See [On behalf of](#on-behalf-of). |
@@ -103,6 +104,13 @@ Creation goes through `createTask` in `hq/src/projects/taskService.ts`. A task i
 status or state named, else in its type's Backlog status, and last in the project's order. **Creating a task never starts
 it**, whatever its status or agent. An agent may only be assigned if it is assigned to the project
 ([ADR-0062](../../adr/adr-0062-people-are-members-agents-are-assigned.md)); assigning starts nothing.
+
+**A task has one owner, a person, and at most one agent.** No other person is on it: a part somebody else does is a
+[subtask](./subtask.md) with an owner of its own. The agent is one of the project's, or a connected one, which puts itself on a task
+through a person's connection and works where that person runs it: nothing in HQ starts it, now or at a time. Every change
+goes through `assignTask` (`hq/src/projects/holder/assign.ts`), is a line in the task's Activity, and is refused when a page made it over an
+agent it had not shown. A revoked connection, or a person who no longer works in the project, leaves their open tasks with no
+agent. An agent that needs a person asks a question and keeps the task.
 
 **Who may do what with a task** follows the project's four roles
 ([ADR-0231](../../adr/adr-0231-a-project-role-opens-its-tasks-or-its-work.md), [project.md](../projects/project.md#the-four-roles)):
@@ -137,8 +145,8 @@ automated work reads back to the person responsible.
 
 **Each run has its own person** ([ADR-0095](../../adr/adr-0095-a-run-is-on-behalf-of-whoever-started-it.md)). A run a
 person starts, with Run, Run again, an agent's Start or Start all agents, or a message into the task's session, is on their
-behalf, and their access is checked before it starts (`Task.runOnBehalfOfUserId`, and the site's run). A run nobody
-started, such as a Run at… time arriving, is on behalf of the task's person. A task an agent creates during a run is on
+behalf, and their access is checked before it starts (`Task.runOnBehalfOfUserId`, and the site's run). A run that
+starts at a set time is on behalf of whoever set it, and one nobody started, of the task's owner. It keeps that person until it ends. A task an agent creates during a run is on
 behalf of that run's person.
 
 - **Approvals go to the run's person.** When a run defers a tool it was not allowed, that person is notified in hq with a
@@ -150,7 +158,12 @@ behalf of that run's person.
   in progress finishes first and the admin may instead hand their open tasks to another member
   (`hq/src/projects/openTaskHandover.ts`). Changing who can see a project's tasks takes the work from nobody. A task is never given to
   another person automatically.
-- **Reassigning releases it.** A project admin chooses someone who works in the project (a Member or an
+- **Anyone who works in the project may change its owner**
+  ([ADR-0248](../../adr/adr-0248-any-member-chooses-a-tasks-owner-and-a-new-owners-access-waits-until-they-have-read-it.md)), to someone
+  else who works there; its Activity says who did. When somebody else chose them, a start that nobody made
+  themselves waits (`Task.ownerUnread`) until the new owner has read the task, since it would run with their access
+  (`hq/src/projects/owner/changeOwner.ts`). A start a person made goes ahead as theirs, and a run under way keeps whose access it has.
+- **Choosing an owner releases the hold.** Anyone who works in the project chooses someone who does (a Member or an
   Admin), from the task's page: someone else, or the same person once they work there again, which the project's Overview offers too; the task goes back to Not started, and a person starts it again. That is the only way out
   of the hold: **Run** and **Dismiss** refuse it, because running it again would only stop again.
 - Setting a Run at… time makes the work done on behalf of whoever set it, so only the task's person or a project admin may

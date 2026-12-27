@@ -174,8 +174,8 @@ This map was named `site.md` until 2026-09-26. After the split, hq holds the con
 - **Note:** the scheduler (one tick a minute, firing routines and Run at… times) is internal runtime with no human actor; what a person does is the operations above. The pulse, the throttle, the queue limit and the automation switch are gone (adr-0175). Ownership by aggregate root puts the personal project's creation here although `Project` is domain 4's root.
 
 ### 22. Connections
-- **Files:** `src/connections/` (operations.ts, connectionAuth.ts, connectionToken.ts); `src/shared/connections.ts`; `src/server/controlplane/connectionGroups.ts`; `src/connections/pages/ConnectionsPage.tsx`, `ConnectionList.tsx`, `CreateConnectionForm.tsx`, `NewConnectionToken.tsx`
-- **Ops:** getMyConnections, createConnection, renewConnection, revokeConnection (and the authentication of `/mcp` by a connection token, domain 16's `mcpApi`)
+- **Files:** `src/connections/` (operations.ts, connectionAuth.ts, connectionToken.ts); `src/shared/connections.ts`; `src/server/controlplane/connectionGroups.ts`; `src/connections/pages/ConnectionsPage.tsx`, `ConnectionPage.tsx`, `ConnectionList.tsx`, `CreateConnectionForm.tsx`, `NewConnectionToken.tsx`
+- **Ops:** getMyConnections, createConnection, changeConnectionPermissions, renewConnection, revokeConnection (and the authentication of `/mcp` by a connection token, domain 16's `mcpApi`)
 
 
 ### 23. Diagnostics & logs

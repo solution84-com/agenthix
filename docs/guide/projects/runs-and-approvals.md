@@ -9,7 +9,10 @@ A **run** is one stretch of an agent working: a message in a conversation, a tas
 
 ## Where to look
 
+- **Home** lists what waits for you under **Questions**, and what stopped under **Issues**. A project's **Overview** has the same two for everyone in it.
 - The [Workroom](workroom.md) shows a project's agents at work and what needs you; **Workrooms** shows every project's.
+- **Questions**, on the right rail (on a phone, in the menu), opens what agents ask you over the page you are on. The first is ready to
+  answer, and the next opens once you have answered it. An answer stays there until you close the panel, with **Undo** as long as its agent hasn't read it. What you write and don't send is kept. A request for an okay before an agent uses a tool isn't there: it is on Home, under the bell and in **Runs**.
 - The **Notifications** bell and the **Runs** button sit together on the right rail (on a phone, in the menu).
   **Notifications** lists what waits on you under **Needs you**, and what has passed under **Earlier**. An item stays under
   **Needs you** until it is handled, which happens by itself when its run moves on or anyone answers it. **You're all caught

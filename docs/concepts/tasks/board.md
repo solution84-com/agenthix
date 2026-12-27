@@ -75,13 +75,14 @@ can be renamed; its number stays, shown beside the name ("Sprint 12 · Pricing p
   progress; its dates stay as planned. Starting the series starts Sprint 1. Two starts at once start one.
 - **Adding a Backlog task to a sprint commits to it**: the task moves to To do, on its type's default status there. Any
   other state is kept. Taking a task out of a sprint keeps its state. A task of any type may be in a sprint.
-- **Finish sprint** (`finishProjectSprint` in `hq/src/projects/projectSprintService.ts`) finishes the sprint in progress
+- **Finish sprint** (`finishProjectSprint` in `hq/src/projects/sprintTurn.ts`) finishes the sprint in progress
   and starts none. It keeps the sprint's done tasks recorded in it, plans the next sprint if none is planned (not
   started), and sends its unfinished tasks where
   whoever finishes it says: `next` (the next sprint) or `none` (no sprint). **The destination is required, with no
   default**, in hq's action and in the agents' `finish_sprint` alike; with nothing unfinished, none is asked. Their state
-  and status stay either way. A finish names no sprint: with none in progress it is refused ("No sprint is in
-  progress. Nothing was changed."), so a repeated finish changes nothing, and two at once finish it once.
+  and status stay either way. With none in progress a finish is refused ("No sprint is in
+  progress. Nothing was changed."), so a repeated finish changes nothing, and two at once finish it once. A finish from a page names the
+  sprint the person was looking at (`sprintId`), so it never finishes one started since.
 - A sprint's last day is its `finishDate`, and the next sprint starts the day after. The series' length is its newest
   sprint's; changing it re-lays the sprints planned ahead and leaves the one in progress alone.
 - While none is in progress, a filter to the current sprint keeps no task, and `list_tasks` with `sprintId: "current"`

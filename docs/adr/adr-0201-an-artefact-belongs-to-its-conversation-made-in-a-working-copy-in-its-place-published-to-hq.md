@@ -26,6 +26,9 @@ keeping happen in different places.
 
 ## Decision
 
+> **Amended by adr-0247** *(2026-12-24)*: a project, or a person, can have artefacts of its own too. A conversation's stay
+> as decided here.
+
 **An artefact belongs to its conversation**: a record hq owns and the files last published for it, kept in hq's
 conversation store (adr-0200). Who sees it follows the conversation, and in a place's channel that place.
 

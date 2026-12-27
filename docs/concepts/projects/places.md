@@ -95,8 +95,8 @@ The section is the address's `?tool=` (none opens Overview), so a link, a reload
 A Viewer, a Planner and anyone a project is only open to have its **tasks' side** alone: Overview, Roadmap, Tasks, Boards
 and Sprints ([the four roles](project.md#the-four-roles)). Any other section's address opens Overview for them.
 
-**Overview** says how a project is going, in three questions (On track?, Needs attention, Now;
-[planning](../tasks/planning.md#a-projects-overview)), with its Lead, People and Agents at the right. Your space and a personal
+**Overview** says how a project is going: four counts, then Questions, Issues, Now, Next and its milestones
+([planning](../tasks/planning.md#a-projects-overview)), with its Lead, People and Agents, and what each agent is doing, at the right. Your space and a personal
 project have no Lead or People; Your space lists the person's personal projects. Where a project runs and who can see its tasks
 are in its Settings. **Conversations** is the list of the place's conversations; choosing one opens
 it in the dock.

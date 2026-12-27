@@ -49,6 +49,9 @@ front of someone who did not choose it, under their name.
   > **Superseded by adr-0231** *(2026-12-14)*, this point only: only a task with an agent or a run is blocked. It is
   > still never reassigned automatically.
 
+  > **Superseded by adr-0248** *(2026-12-25)*, on who chooses: anyone who works in the project may, and a start
+  > with the new owner's access waits until they have read the task.
+
 ## What this binds
 
 - **Every path that creates a task must set the person**, including agent tools, stages, templates

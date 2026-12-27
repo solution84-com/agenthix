@@ -28,7 +28,7 @@ Open a task and select **Run**. **Run now** starts it at once. **Run at…** ask
 once then. The task's **Starts** detail shows the time, or **Not scheduled**. Clear it to cancel. Changing a task's plan
 dates never starts or stops a run.
 
-The run is done on behalf of the task's **For** person, and their access bounds it.
+A run you start, now or at a time you set, has your access. One that nobody started has the access of the task's **Owner**.
 
 ## When a planned start waits for you
 
@@ -37,10 +37,21 @@ project's files. So a Member or an Admin has to have read the words before an ag
 later waits: a **Run at…** time, its turn after an agent's **Start**, or a start by another agent.
 
 For example, Sam sets a task to run at 18:00, and Priya, a Planner, rewrites it at 16:00. At 18:00 it doesn't start. It reads "Waiting for
-you: Priya changed what it says", on the task, under **Needs you** and on the project's Overview, and the person the task is for is told.
+you: Priya changed what it says", on the task, and under **Issues** on Home and on the project's Overview, and the person the task is for is told.
 
 Open it, read the title, the description, the labels and the milestone, and select **Review**. The start then goes on. **Run** does the same, and so does
 editing the words yourself. Any Member or Admin of the project can do it. Moving the task or changing its priority isn't reading it.
+
+## When a task has a new owner
+
+A start that nobody pressed, such as one an agent makes, runs with the access of the task's owner. When somebody else makes you the owner, that start waits
+until you have read the task.
+
+For example, Sam makes Priya the owner of a task, and an agent starts it that evening. It doesn't run. It reads "Waiting for its new
+owner to read it", and Priya is told.
+
+Priya opens it, reads it and selects **I have read it**. The start then goes on. Only the new owner can do that. Anyone else who works in the
+project can select **Run**, which starts it with their own access. If you make yourself the owner, nothing waits.
 
 ## Start, and Start all agents
 

@@ -1,9 +1,9 @@
 ---
 name: User Stories — hq
 description: Business-level requirements for Agenthix's hq web app and the Execution Site machine owner (projects, tasks, boards, agents, sessions, skills, products, org, people and roles, model access, integrations, machines). Written for business readers.
-updated: 2026-12-17
+updated: 2026-12-26
 verified: 2026-12-18
-next-us: US-556
+next-us: US-572
 ---
 
 # User Stories — `hq/`
@@ -5495,3 +5495,76 @@ As a member, I want one list of my conversations next to what I am doing, with i
 - AC-553e: I choose several agents to see only the conversations they are in, with a line that says so and a way to show all; my browser remembers the choice; I mark everything shown as read in one press.
 - AC-553f: I view archived conversations and select several to mark read, archive or unarchive; an archive can be undone for a few seconds, and when some fail I am told how many and why, and can try those again.
 - AC-553g: the old Chat address opens this list, and no other list of conversations stays.
+
+---
+
+## Home, questions, and who has a task (added 2026-12-26)
+
+### US-565 — See at a glance what needs me
+
+As a member, I want Home and each project to show what needs me, what is going on and what is late, so that I don't have to look in several places.
+
+**Acceptance criteria:**
+- AC-565a: Home shows it over all my projects, and a project's Overview for that project, in the same order.
+- AC-565b: what holds up work comes first, then the nearest date.
+- AC-565c: anything that stopped work is a question or an issue; what stops nothing stays in my notifications.
+- AC-565d: my browser can tell me of a new question while HQ is open, only if I turn it on.
+- AC-565e: from any page I see how many questions wait for me, and answer them without leaving it.
+- AC-565f: a question says about how much work waits for my answer, beside how long it takes me, so that I can choose what to answer first.
+
+### US-566 — Answer what an agent asks
+
+As a member, I want to answer an agent's question where I see it, so that the work goes on without me copying anything across.
+
+**Acceptance criteria:**
+- AC-566a: an agent outside HQ, or one of ours, can ask me, saying why it matters and what it recommends.
+- AC-566b: I pick an option, or several where the question lets me, write my own words, dismiss it or say it isn't for me, and can take that back.
+- AC-566c: only I answer a question for me, and my answer changes nothing by itself: it goes to the agent that asked.
+- AC-566d: an agent of ours that asked while running carries on by itself once I have answered.
+- AC-566e: a question that no longer needs me is withdrawn by the agent outside HQ that asked it, and I can see that it was and why.
+
+### US-567 — Know who has a task
+
+As a member, I want each task to have one owner and at most one agent, so that everyone knows who answers for it and whose turn it is.
+
+**Acceptance criteria:**
+- AC-567a: anyone who works in the project can change the owner, and nothing new runs with that person's access until they have read the task.
+- AC-567b: a task's agent is one of the project's or a connected one, never both.
+- AC-567c: a task that waits for people says for whom.
+- AC-567d: I can see and filter a project's tasks by owner.
+
+### US-568 — Look up what happened in a project
+
+As a member, I want a project's decisions, releases and changes kept in one place, so that I can find out later what was decided, by whom and why.
+
+**Acceptance criteria:**
+- AC-568a: HQ adds what it knows itself, and people and agents add the rest.
+- AC-568b: a decision says who made it and who recorded it.
+- AC-568c: nothing is rewritten: a correction is added beside what it replaces.
+
+### US-569 — Read how a project is going
+
+As a member, I want a page about each project that an agent writes, so that I know the outlook and the risks without asking around.
+
+**Acceptance criteria:**
+- AC-569a: a project has one status update, for those who work in it, and I have one that only I see.
+- AC-569b: agents can publish and update a project's pages, never over a newer version, and never delete them.
+- AC-569c: a routine can write it, once someone turns it on.
+- AC-569d: a page that shows data follows new data without losing my place.
+
+### US-570 — Let my own agent keep a project
+
+As a member, I want the agent I use outside HQ to keep my project's tasks, pages and events through my connection, so that I don't copy its work across by hand.
+
+**Acceptance criteria:**
+- AC-570a: I choose what the connection may do, and can change that later.
+- AC-570b: it can say how its work on a task goes, and HQ never shows it running on a guess.
+- AC-570c: whatever it changes names it and me.
+
+### US-571 — Tell agents how to work with me
+
+As a member, I want to say once when I'm around and how to work with me, so that every agent knows, without my repeating it.
+
+**Acceptance criteria:**
+- AC-571a: I or my own agent can change it, and nobody's newer words are lost.
+- AC-571b: I see exactly what agents are told.

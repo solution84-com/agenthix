@@ -158,15 +158,22 @@ the chart are `ui/src/timeline/`, and the screens `components/timeline/`.
 
 ## A project's Overview
 
-It answers three questions (`hq/src/projects/planning/overviewRead.ts`):
+Home and a project's Overview are drawn from the same lists (`hq/src/projects/work/`), Home over all the person's projects
+and an Overview for one. A list with nothing in it isn't shown.
 
-| Question | What it shows |
+| Part | What it shows |
 |---|---|
-| **On track?** | The project's own milestones, then the others its tasks are in, up to three each, next first |
-| **Needs attention** | What waits for a person, what failed, what couldn't start for want of an agent, what is held for a member to read; then what is late or at risk, up to five rows in all |
-| **Now** | The project's tasks by state, and what is running |
+| Four counts | **Need you**, **Running now**, **Late** and **Due this week**; with a sprint running, an Overview has the sprint in the place of Due this week. Pressing one goes to its list |
+| **Questions** | What an agent asks, and requests for an okay. What holds up work comes first. Home has the person's own; an Overview has theirs, then those waiting for others, then *Answered* |
+| **Issues** | What stopped and needs a person, each with what settles it: a run that failed or reached its limit, a task that couldn't start, changed words a member has to read, a person who lost access |
+| **Now** | Every task in progress, and what was done today: what waits for the reader first, then failed, running, in line, the rest |
+| **Next** | Tasks not started, by due date, late ones first. With a sprint running an Overview lists the sprint's, and marks a late or dated one outside it "Not in this sprint". Home lists dated tasks only |
+| Milestones | An Overview: the project's own, then the others its tasks are in, up to three each. Home: each project's next |
 
-Someone who doesn't see the project's work is shown only what is late or at risk, and nothing that runs.
+Which list a kind of need belongs to is one table, `needPlaces.ts`, whose test fails when a new kind has no place in it. A late
+task still in Backlog isn't counted as late: nobody has planned it yet.
+
+Someone who doesn't see the project's work is shown its tasks and dates, and nothing that runs, failed or waits.
 
 ## What agents can do
 

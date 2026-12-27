@@ -55,7 +55,8 @@ agent and the person who asked.
 
 - **Sections:** select a section to list its pages.
 - **Filters:** **Tag**, and one filter for each property the pages use, such as **status**.
-- **All pages** lists every page, newest first.
+- **All pages** lists every page, the latest changed first. A section lists its pages by their own **date** property,
+  newest first, such as a daily reflection's, and a page with none by when it last changed.
 - **Needs fixing** gathers pages with a problem, such as no description or a link to a page that is gone. The problem
   is shown in place of the description. Open the page and edit it.
 - **Search:** type in the search box. The list is replaced by the pages that match, each with its title, description, where

@@ -53,13 +53,13 @@ read what the task says now, or fails. The **Needs you** count is the one place 
 number in the Workroom, in the **Runs** button and on the run itself. Tasks do not count runs: the Tasks list counts
 planning only.
 
-A task held because the person it is done for lost access to the project needs its admins, who choose who it is for
-now. It counts as needing you only for them, in that project's own Workroom, boards and card, and never for the person
-who lost access. Counts across projects, such as the **Runs** button and **Workrooms** in the rail, leave it out.
+A task held because its owner lost access to the project needs a Member or an Admin, who chooses its next owner. It
+counts as needing you for each of them, in that project's own Workroom, boards and card, and never for the person who
+lost access. Counts across projects, such as the **Runs** button and **Workrooms** in the rail, leave it out.
 
 ## The Runs panel and Runs
 
-The **Notifications** bell and the **Runs** button sit together on the right rail (on a phone, they are rows in
+**Questions**, the **Notifications** bell and the **Runs** button sit together on the right rail (on a phone, they are rows in
 the menu). **Runs** shows a count of what needs you and opens a panel with your runs in four groups: **Needs you**,
 **Running**, **Waiting** and **Finished today**. **All runs ›** opens **Runs**, and **Open Workrooms ›** opens Workrooms.
 

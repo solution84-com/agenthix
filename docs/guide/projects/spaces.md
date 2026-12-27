@@ -58,7 +58,7 @@ If an address names a space that doesn't exist, or someone else's Your space, th
 
 Your space opens at `/space`. Its menu has **Overview**, **Projects** and **Settings**, and no **People**, since only you are in it. **Overview** and **Settings** are the Overview and Settings of **Personal**, drawn as a project's place: see [Your space](../getting-started/first-conversation.md#your-space). **Projects** (`/space/projects`) lists Personal and your other personal projects. Your space is not on the list of any other person, and nothing in it is named to anyone else.
 
-**Your tasks**, the list of tasks assigned to you across projects, is unchanged. The project that used to be called **My tasks** is now **Personal**.
+**Your tasks**, the list of tasks you own across projects, is unchanged. The project that used to be called **My tasks** is now **Personal**.
 
 ## Projects open to a space
 

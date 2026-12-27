@@ -132,8 +132,8 @@ equal footing ([ADR-0095](../../adr/adr-0095-a-run-is-on-behalf-of-whoever-start
   is on that person's behalf: their access to the project is checked before it starts, its tool requests notify
   them, and a task its agent creates is on their behalf. hq records the person on the task's claim
   (`Task.runOnBehalfOfUserId`), sends them in the dispatch, and signs them into the run's capability, which
-  carries them through renewal. A run nobody started — a Run at… time — is on
-  behalf of the task's person ([task](../tasks/task.md#on-behalf-of)). A run whose starter has left the project
+  carries them through renewal. One that starts at a set time is on behalf of whoever
+  set it, and one nobody started, of the task's owner ([task](../tasks/task.md#on-behalf-of)). A run whose starter has left the project
   fails instead of starting.
 - **Who sent each message.** Every person's message records its sender (`TranscriptEntry.authorId` on the
   site), and hq shows it with their name: "You" for the reader's own, "Someone" for a person no longer in the

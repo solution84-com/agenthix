@@ -10,10 +10,18 @@ comes with a built-in agent, **Kernel**, which knows how Agenthix works and can 
 
 ## Start from Home
 
-![Home, with the greeting, what needs you, what is running and three ways to begin](https://github.com/solution84-com/agenthix/releases/download/v0.2.1/home.png)
+![Home, with the greeting, your counts and lists, and three ways to begin](https://github.com/solution84-com/agenthix/releases/download/v0.2.1/home.png)
 
-**Home** is the first thing you see after signing in. It shows how your HQ is doing: what needs you, what's running,
-what's coming up today and the projects you pinned. It has no message box of its own, because you write in the
+**Home** is the first thing you see after signing in. It opens with four counts: what needs you, what's
+running, what's late and what's due this week. Below them are your **Questions**, the **Issues** that stopped work, what is
+in progress **Now** and what is **Next**, over all your projects, and at the right your projects with what is going on in each.
+A list with nothing in it isn't shown. Under the greeting is when you're around, as your agents are told it, with **Change**.
+
+Home asks once in each browser whether it may **Turn on** notices of new questions. They show while HQ is open in a tab and
+you are looking at something else; with no tab open there are none. Turn them on or off later in **Settings**, under
+**Browser notices**.
+
+Home has no message box of its own, because you write in the
 conversation beside the page. While the conversation panel is hidden, a box floats at the foot of Home so you can start
 one straight away:
 

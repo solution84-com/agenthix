@@ -309,6 +309,11 @@ hq checks the call against the run's conversation, its part of it and its place;
   project a question, on behalf of the run's person, and ends its turn; the run is woken with the answer. The asked agent
   answers read-only, in a run that changes nothing, and only an agent in the run's own project can be asked
   ([conversation layer](../conversation-layer.md#agent-conversations)).
+- **`ask_question` and `read_answers`** (`hq/src/questions/runToolOps.ts`). A task's run asks a person something about that
+  task, and ends its turn. The task waits, and once every question that holds it up is answered, dismissed or sent back a
+  new run starts with what was said, for the same person as the run that asked (`hq/src/questions/askedInRun.ts`). With
+  `holdsUpWork: false` the task doesn't wait, and its next run is given the answer. The task is always the run's own.
+  A question that holds up work, in a run or through a connection, says about how much (`heldUpMinutes`), or it is refused.
 
 A person does not configure these in an agent's tool list: they are offered to the runs they apply to.
 
@@ -325,7 +330,7 @@ runs of one workflow are limited per hour. How a run goes is [workflows.md](../w
 hq's own `POST /mcp` (`hq/src/server/mcp/handler.ts`) serves the same registry to a tool outside the product, such
 as a person's own Claude Code, which agents never call. It authenticates with a **connection** the person created,
 not with an org-wide key (there is none): the call is that person, narrowed by the connection's permission groups
-and project list. Each tool belongs to one group (read, change tasks, start work, manage), in
+and project list. Each tool belongs to one group (read, change tasks, start work, read pages, write pages, manage), in
 `hq/src/server/controlplane/connectionGroups.ts`; a tool with no group, such as the agent-only
 `remember` and `set_result`, is refused to a connection. A refusal or error from an operation is the tool's `isError`
 result: its text, and beside it `structuredContent: { error: { code } }`, the control plane's code (`forbidden`,
@@ -333,6 +338,22 @@ result: its text, and beside it `structuredContent: { error: { code } }`, the co
 (`cli/`) is a client of this endpoint: it reads `tools/list`, offers each tool as a command, and sets its exit code
 from that code. See
 [run-capability.md](../run-capability.md#a-persons-own-connection-to-hq).
+
+### What an agent outside HQ keeps, through a connection only
+
+An agent outside HQ has no run, so what a run does by itself it does with tools of its own. No agent's tool list or tool
+search has these (`NOT_AN_AGENTS` in `findToolsOp.ts`). A run has its own `ask_question` and `read_answers`, above.
+
+| Tools | Group | What they do |
+|---|---|---|
+| `ask_question`, `list_questions`, `read_answers`, `close_question`, `withdraw_question` (`hq/src/questions/toolSchemas.ts`) | Change tasks | Ask one person something in a project, about a task or not; read the answers; close one answered elsewhere, or withdraw one that needs no answer any more. HQ stores an answer and never carries it out |
+| `record_event`, `list_events` (`hq/src/events/toolSchemas.ts`) | Change tasks | Add a decision, release, incident or change of plan to a project's events. Nothing edits or removes one |
+| `report_work` (`hq/src/projects/holder/reportToolSchemas.ts`) | Change tasks | Say that the work on a task is running, needs its person or stopped |
+| `read_working_with_you`, `write_working_with_you` (`hq/src/workingWithYou/toolSchemas.ts`) | Change tasks | The person's two texts for agents |
+| `list_artefacts`, `read_artefact`, `publish_artefact`, `read_status`, `write_status` (`hq/src/placeArtefacts/toolSchemas.ts`) | Read pages, Write pages | A project's artefacts and its status update, or the person's own. A publish sends only the files that changed and names the version it started from |
+| `start_artefact_upload` | Write pages | An address to send an artefact's files to, for one larger than a call holds |
+
+Runs have the artefact and status tools too, under their own rules (`runToolSchemas.ts` there).
 
 ### The organisation's task types, through a connection only
 

@@ -33,7 +33,7 @@ You land in the first project you were invited to, or on **Home** if there was n
 
 ## Find your way in
 
-- **Home** shows what needs you and lets you start a conversation: see [Your first conversation](first-conversation.md).
+- **Home** shows what needs you and what is next, and lets you start a conversation: see [Your first conversation](first-conversation.md).
 - **Projects** are the shared places you were invited to: see [Your first task](first-task.md).
 - **Spaces** group the organisation's projects, and **Your space** is the first of them: your own private place, outside any project. **Chat** lists your conversations in it. See [Spaces and Your space](../projects/spaces.md).
 
