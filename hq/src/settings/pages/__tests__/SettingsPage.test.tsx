@@ -71,7 +71,7 @@ describe('Settings is one page of the person’s own @SC-1935', () => {
     expect(screen.getByText('Avery')).toBeTruthy()
     expect(screen.getByText(/^Admin · in Agenthix since/)).toBeTruthy()
     expect(headings()).toEqual([
-      'Profile', 'Appearance', 'Conversations', 'Voice', 'Primary agent', 'Your Claude subscription', 'Which models may run for you', 'Memory', 'Devices and connections', 'Sign-in',
+      'Profile', 'Appearance', 'Browser notices', 'Conversations', 'Voice', 'Primary agent', 'Your Claude subscription', 'Which models may run for you', 'Agents', 'Memory', 'Devices and connections', 'Sign-in',
     ])
     expect(screen.getByText('@avery · your sign-in name')).toBeTruthy()
     expect(screen.getByTestId('claude-subscription')).toBeTruthy()

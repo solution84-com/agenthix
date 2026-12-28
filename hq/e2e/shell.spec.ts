@@ -105,7 +105,10 @@ test.describe('the Notifications and Runs panels @SC-014', () => {
     await rightRail(page).getByRole('button', { name: /^Notifications/ }).click()
     await expect(panel).toHaveAttribute('aria-label', 'Notifications')
     await expect(page).toHaveURL(/panel=notifications/)
-    // The other button switches to its panel.
+    // Another button switches to its panel.
+    await rightRail(page).getByRole('button', { name: /^Questions/ }).click()
+    await expect(panel).toHaveAttribute('aria-label', 'Questions')
+    await expect(page).toHaveURL(/panel=questions/)
     await rightRail(page).getByRole('button', { name: /^Runs/ }).click()
     await expect(panel).toHaveAttribute('aria-label', 'Runs')
     await expect(page).toHaveURL(/panel=runs/)

@@ -17,6 +17,7 @@ export type ListedRow = SortFields & CardFields & {
   columnName: string
   parentId: string | null
   sprintId: string | null
+  ownerUserId: string
   optionIds: string[]
 }
 
@@ -25,7 +26,9 @@ function passes(r: ListedRow, a: TaskListArgs): boolean {
   if (a.status && statusOf(r.state, r.columnName) !== a.status) return false
   if (a.parentId && r.parentId !== a.parentId) return false
   if (a.sprintId && r.sprintId !== a.sprintId) return false
-  if (a.agentId && r.agentId !== a.agentId) return false
+  if (a.ownerUserId && r.ownerUserId !== a.ownerUserId) return false
+  // An agent of the project by its id, or a connected one by its connection's.
+  if (a.agentId && r.agentId !== a.agentId && r.connectionId !== a.agentId) return false
   if (a.priority && r.priority !== a.priority) return false
   if (a.optionId && !r.optionIds.includes(a.optionId)) return false
   if (a.projectId && r.projectId !== a.projectId) return false

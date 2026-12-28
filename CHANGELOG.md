@@ -12,12 +12,26 @@ Agenthix, not for its developers. The rule for when an entry is written is in
 - **Recent errors lists the runs HQ refuses** before they reach a site, such as one for a closed project or a person without access, with what to do.
 - **An address with nothing at it says so, with a way on**, instead of an error box. Something that doesn't exist and something you may not see read the same.
 
+- **Home and each project's Overview show what needs you**: questions, issues that stopped work, what is in progress and what is next, with four counts at the top.
+- **Agents can ask you questions**, with options and what they recommend. A question lets you choose one option or several, and you can always answer in your own words. You answer on Home, the Overview, the task, or from any page under **Questions** on the right rail. Badges say about how much work waits for your answer and how long the answer takes you. A question that no longer needs you is withdrawn, and stays on record as that. An agent that asked while
+  working on a task carries on by itself once you have answered. Your browser can tell you of a new one, if you turn that on.
+- **Each project has Events**: its decisions, releases, incidents and changes of plan, with who decided and why, beside the milestones, sprints and people HQ adds itself.
+- **Each project has a Status update and artefacts of its own**, which its agents write and everyone who works in it reads. A routine can write the update; it is off until you turn it on.
+- **An agent you use outside HQ can keep a project through your connection**: be a task's agent, say how its work goes, ask questions, and write events and,
+  with the new **Read pages** and **Write pages** permissions, Knowledge, artefacts and the status update. Both are off on every connection, and a connection's permissions can now be changed.
+- **Working with you**: say once when you're around and how agents should work with you.
+- **A project's Tasks can show who owns each task**, under **Fields**, and be filtered by owner.
+
 ### Changed
 
+- **"For" on a task is now Owner**, and anyone who works in the project can change it. An agent doesn't start with a new owner's access until they have read the task, unless they took it themselves.
+- **A task's start time runs as whoever set it**, and setting one no longer changes the task's owner.
+- **Changes made through a connection name it and its person**, such as "Claude Code, for Avery". A connection that has **Change tasks** can now also ask questions, add events, report on work and change *Working with you*.
 - **The Roadmap's timeline opens sooner under No milestone** in projects with thousands of tasks.
 - **Pictures and covers no longer load again on every page.** Your browser keeps each for a few minutes.
 - **When something you confirmed fails, the question closes and one message says why**, for providers, secrets, Library assets and skills.
 - **A large JSON file's folded records show their first values**, and its text view ends at a whole record.
+- **More names are refused for a workflow's variables.** A variable can't have a name that the Docker client reads for its own settings: `DOCKER_CONFIG`, `DOCKER_CONTEXT`, `DOCKER_CERT_PATH`, `DOCKER_TLS`, `DOCKER_TLS_VERIFY`, `DOCKER_API_VERSION`, `DOCKER_AUTH_CONFIG`, `DOCKER_DEFAULT_PLATFORM`, `DOCKER_CUSTOM_HEADERS`, and any that starts with `DOCKER_CLI_` or `DOCKER_CONTENT_TRUST`. `DOCKER_HOST` was refused already. A workflow that uses one no longer starts. Add the variable under another name, and approve a version of the workflow that uses it.
 
 ### Fixed
 
@@ -28,6 +42,7 @@ Agenthix, not for its developers. The rule for when an entry is written is in
 - **Deleting a project removes its notifications and the voice recaps that could summarise it.**
 - **A request that reaches a closed conversation is declined at once**, and after HQ restarts a read you had approved runs without asking again.
 - **A refused request to another agent leaves no empty conversation behind.**
+- **A restored night stays as it was restored**, also when an upgrade before it had failed and could not be put back.
 - **A malformed New project request gets a clear refusal** instead of a server error.
 - **A task held because its person lost access needs only the project's admins.** It no longer counts as needing the
   person who lost access, nor in the counts across projects; its admins see it in that project's Workroom, boards and card.

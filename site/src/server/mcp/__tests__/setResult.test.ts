@@ -77,6 +77,26 @@ describe('what the forward tells hq, and the run, of a stated result and of a re
     expect(mockCallHqData).toHaveBeenLastCalledWith('ask_agent', { agent: 'architect', question: 'q', runId: 'run-7' }, 'jwt-1')
   })
 
+  it('marks the run as waiting for a person while a question holds up its task, and no longer once its answers are read', async () => {
+    const context = { runId: 'run-7', sessionId: 's1' } as { runId: string; sessionId: string; askedPerson?: boolean }
+    createMcpServer({ capabilityJwt: 'jwt-1', siteTools: { context: context as never, openCode: false } })
+    const ask = () => registrations.get('ask_question')!.handler({ question: 'q', why: 'w' })
+    mockCallHqData.mockResolvedValue({ id: 'q1', holdsUpWork: false })
+    await ask()
+    expect(context.askedPerson).toBeUndefined()
+    mockCallHqData.mockResolvedValue({ id: 'q2', holdsUpWork: true })
+    await ask()
+    expect(mockCallHqData).toHaveBeenLastCalledWith('ask_question', { question: 'q', why: 'w', runId: 'run-7' }, 'jwt-1')
+    expect(context.askedPerson).toBe(true)
+    const read = () => registrations.get('use_tool')!.handler({ name: 'read_answers', input: {} })
+    mockCallHqData.mockResolvedValue({ answers: [], stillWaits: true })
+    await read()
+    expect(context.askedPerson).toBe(true)
+    mockCallHqData.mockResolvedValue({ answers: [{}], stillWaits: false })
+    await read()
+    expect(context.askedPerson).toBe(false)
+  })
+
   it('tells hq when the run has asked for something that waits for approval, and only then', async () => {
     mockCallHqData.mockResolvedValue({ success: true })
     const context = { runId: 'run-7', sessionId: 's1', deferredManifest: { tools: [], bashPatterns: [] } }

@@ -5,7 +5,7 @@
  */
 import { describe, it, expect, vi } from 'vitest'
 import { prisma } from '../../test/db'
-import { createAgent, createProject } from '../../test/factories'
+import { createAgent, createProject, createUserWithRole, joinProjectAs } from '../../test/factories'
 
 vi.mock('wasp/server', async () => {
   const actual = await vi.importActual<any>('wasp/server')
@@ -17,6 +17,7 @@ const socket = vi.hoisted(() => ({ emitTaskUpdated: vi.fn() }))
 vi.mock('../../server/socket', () => socket)
 
 import { startSchedulesDue, NO_AGENT_REASON } from '../scheduledStart'
+import { SETTER_LEFT_REASON } from '../../agents/taskExecutionReasons'
 import { LOST_ACCESS_REASON } from '../../projects/taskOnBehalfOf'
 import * as taskRunnerFake from '../../test/fakes/TaskRunner'
 import { taskIn } from './automationWorld'
@@ -28,11 +29,14 @@ const runner = taskRunnerFake.taskRunner
 async function scheduled(patch: Record<string, unknown> = {}, withAgent = true) {
   const project = await createProject()
   const agent = await createAgent()
+  // Who set the time, and still works there: the run is theirs (Home and Questions, O7).
+  const setter = (await createUserWithRole('MEMBER')).id
+  await joinProjectAs(project.id, setter)
   const task = await taskIn(project.id, {
     title: 'Board review', assignedAgentId: withAgent ? agent.id : null, scheduleAt: DUE, scheduleNextDueAt: DUE,
-    onBehalfOfUserId: 'dana', scheduleSetByUserId: 'dana', ...patch,
+    onBehalfOfUserId: 'dana', scheduleSetByUserId: setter, ...patch,
   })
-  return { project, agent, task }
+  return { project, agent, task, setter }
 }
 
 const taskRow = (id: string) => prisma.task.findUnique({ where: { id } })
@@ -62,10 +66,11 @@ describe('a scheduled task falling due @SC-1803', () => {
   })
 
   it('is asked to start, as the schedule, at depth 0 and queued by the person who set it — a person set it (adr-0089, adr-0091)', async () => {
-    const { task } = await scheduled({ scheduleSetByUserId: 'erin', queueDepth: 3 })
+    const { task, setter } = await scheduled({ queueDepth: 3 })
     await startSchedulesDue(NOW)
     expect(await taskRow(task.id)).toMatchObject({
-      runState: 'RUN_QUEUED', runStartedBy: 'schedule', queueDepth: 0, queuedByUserId: 'erin', queuedByAgentId: null,
+      runState: 'RUN_QUEUED', runStartedBy: 'schedule', queueDepth: 0, queuedByUserId: setter, queuedByAgentId: null,
+      runOnBehalfOfUserId: setter, onBehalfOfUserId: 'dana',
     })
   })
 
@@ -112,6 +117,15 @@ describe('a scheduled time reached when the task cannot start @SC-1803', () => {
     await startSchedulesDue(NOW)
     expect(runner.runTask).not.toHaveBeenCalled()
     expect(await taskRow(task.id)).toMatchObject({ ...state, scheduleNextDueAt: null })
+  })
+
+  it('set by someone who can no longer work there, starts nothing and says so, rather than run with the owner’s access', async () => {
+    const left = (await createUserWithRole('MEMBER')).id
+    const { task } = await scheduled({ scheduleSetByUserId: left })
+    await prisma.project.update({ where: { id: task.projectId }, data: { accessLevel: 'PRIVATE' } })
+    await startSchedulesDue(NOW)
+    expect(runner.runTask).not.toHaveBeenCalled()
+    expect(await taskRow(task.id)).toMatchObject({ runState: 'RUN_NONE', runStateReason: SETTER_LEFT_REASON, scheduleNextDueAt: null })
   })
 
   it('with no agent assigned, says so — once: a task starts at most once (adr-0092)', async () => {

@@ -43,23 +43,22 @@ test.afterAll(async () => { await db?.$disconnect() })
 // the default 30. Slow triples it.
 test.beforeEach(() => { test.slow() })
 
-test('an Overview says whether it is on track, what is late, and what is happening now @SC-2439', async ({ page }) => {
+test('an Overview says what is late and next, and how its milestones stand @SC-2439', async ({ page }) => {
   const project = await projectFor('PRIVATE')
   await as(page, 'sam')
   await page.goto(`/projects/${project.key}`)
   const body = page.getByTestId('overview-body')
   await expect(body.getByText('No tasks yet')).toBeVisible()
-  await expect(body.getByText('Nothing needs you')).toBeVisible()
-  await expect(page.getByRole('region', { name: 'On track?' })).toHaveCount(0)
+  await expect(page.getByRole('region', { name: 'Milestones' })).toHaveCount(0)
 
   const sam = await opAs('sam')
   const milestone = await sam<{ id: string }>('create-milestone', { projectId: project.id, name: 'Books closed', date: '2030-03-31' })
-  const task = await sam<{ id: string }>('create-task', { projectId: project.id, title: 'Reconcile the bank' })
+  const task = await sam<{ id: string }>('create-task', { projectId: project.id, title: 'Reconcile the bank', state: 'TODO' })
   await sam('update-task-plan', { taskId: task.id, milestoneId: milestone.id, planFinish: '2020-01-08' })
   await page.reload()
-  await expect(page.getByRole('region', { name: 'On track?' }).getByRole('link', { name: new RegExp(`Books closed.*${project.key}-1 · .*0 of 1 done.*This project.*0 of 1.*Other projects.*None`) })).toBeVisible(LIVE)
-  await expect(page.getByRole('list', { name: 'Needs attention' })).toContainText(/Reconcile the bank\s*Late\s*Was due 8 Jan/)
-  await expect(page.getByRole('region', { name: 'Now' })).toContainText('1 task')
+  await expect(page.getByRole('region', { name: 'Milestones' }).getByRole('link', { name: new RegExp(`Books closed.*${project.key}-1 · .*0 of 1 done.*This project.*0 of 1.*Other projects.*None`) })).toBeVisible(LIVE)
+  await expect(page.getByRole('region', { name: 'Next' }).getByRole('link', { name: /Reconcile the bank.*days late/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Late/ })).toContainText('1')
 })
 
 test('on a phone a milestone’s long name takes nothing off the screen: how many are at risk is still said @SC-2439', async ({ page }) => {
@@ -74,7 +73,7 @@ test('on a phone a milestone’s long name takes nothing off the screen: how man
   for (const width of [390, 360]) {
     await page.setViewportSize({ width, height: 844 })
     await page.goto(`/projects/${project.key}`)
-    const cards = page.getByRole('region', { name: 'On track?' }).getByRole('link')
+    const cards = page.getByRole('region', { name: 'Milestones' }).getByRole('link')
     await expect(cards.getByText('1 at risk')).toBeInViewport({ ratio: 1 })
     for (const card of await cards.all()) expect((await card.boundingBox())!.x + (await card.boundingBox())!.width).toBeLessThanOrEqual(width)
     // Its own page has the whole name, broken where the page ends.

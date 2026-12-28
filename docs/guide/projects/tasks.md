@@ -78,12 +78,12 @@ to show only those tasks; select **All** to see every task again. The cards coun
 agents are doing is on the [Workroom](workroom.md).
 
 Under the cards, search by title or number, and narrow the list with **＋ Filter**: by type, status, parent,
-sprint, agent, priority, a custom field, the [operational](plan-across-projects.md#operational-work) tasks, or the archived ones. **Status** lists each type's statuses under **Backlog**, **To do**,
+sprint, owner, agent, priority, a custom field, the [operational](plan-across-projects.md#operational-work) tasks, or the archived ones. **Status** lists each type's statuses under **Backlog**, **To do**,
 **In progress** and **Done**. **Parent** lists the parents in the list, and finds any other
 task by name or key. Each filter in use is a chip, and its **✕** takes it
 away. **Sort** orders the list by **Rank** (the default), **Priority**, **Due date**, **Recently updated** or
 **Newest**. **Fields ▾** chooses which columns each line shows: **Status**, **Agent** and **Due** to
-start with, and **Parent**, **Sprint**, **Priority** and each custom field if you add them. In the **Parent** column, select a name to open it. Dragging a line changes its rank while the list is
+start with, and **Parent**, **Owner**, **Sprint**, **Priority** and each custom field if you add them. In the **Parent** column, select a name to open it. Dragging a line changes its rank while the list is
 sorted by **Rank**.
 
 Each line shows the task's title and, under it, its type, its key, a ring with how many of its subtasks are done when it has any,
@@ -92,8 +92,8 @@ carries a ring while a run matters: a thin dotted ring for **Waiting**, a turnin
 a dot for **Needs you**, and a full ring with a ! for **Failed**. There is no ring for **Not started** and **Finished**.
 Words appear when you hover over the ring. Only Members and Admins see the rings.
 
-**Your tasks** in the rail is the same list for the tasks planned for you, across all your projects, by due date:
-the tasks that are done on your behalf. Each line names its project too, after the subtasks done. What needs you from a run is in [Runs and the Workroom](workroom.md), not here.
+**Your tasks** in the rail is the same list for your own tasks, across all your projects, by due date:
+the tasks you own. Each line names its project too, after the subtasks done. What needs you from a run is in [Runs and the Workroom](workroom.md), not here.
 
 ### Select several tasks
 
@@ -101,7 +101,7 @@ Tick the box at the start of a line to select it, or on a phone hold a finger on
 tap on a line ticks it instead of opening it. A bar at the foot shows how many are selected and what you can do with
 them: **Move to To do**, **Add to sprint…**, **Set parent…**, **Assign agent…** and **Archive**. On a phone the top bar
 changes while you select: **✕** leaves selection, the title says how many are selected, and the **⋯** holds the same
-actions and **Select all**. Choosing an agent is for Members and Admins, so a Planner isn't offered **Assign agent…**; a Viewer has nothing to tick.
+actions and **Select all**. Choosing who does a task is for Members and Admins, so a Planner isn't offered **Assign agent…**; a Viewer has nothing to tick.
 
 ## Add a task
 
@@ -120,6 +120,9 @@ A task added from a board's column starts in that column, at the bottom of the p
 Select a task to open it. Every type has the same page. The title and the description are text you can select and copy; each has **✎ Edit** at its right. A title being edited wraps onto more lines, with **Cancel** and **Save** under it; **Enter** saves it and **Esc** cancels. The description sits flush under the title, headed with who last changed it and when (or who wrote it, when it hasn't been changed since). While you edit it, it becomes a bordered card whose header keeps **Cancel** and **Save**; the box is half the window high and scrolls, its grip drags it to any height (remembered on that device), **⌘↵** (**Ctrl+↵**) saves, and **⤢** spreads it over the page until **⤡** or **Esc**, which keeps what you wrote. Under the title are the task's type, its key and **At risk** when it is, as on every list and card; the type is changed in the details. Below the description, in order:
 
 - **Now**, while there is something to say: the run that is going, a request or a question waiting for you, why the last run failed, or its result. A task that has never run and waits for nothing has none.
+- **Questions**, while any is open: what an agent asked about this task, yours first. Select one to open it. It may link to a page to look at first: answering changes nothing on that page. Choose an option, or several where it says **Choose any that apply**, or write your own answer, or select **Dismiss**,
+  or **Not me** when somebody else has to answer it. Only the person asked can do so. If they leave, or can no longer see the project, the question goes back to the agent, and the task carries on. One that holds up work says so wherever the task is listed: "Waiting for you and Sam". Once
+  answered, a question and its answer stay in **Activity**. An agent can withdraw a question that needs no answer any more: it leaves your lists, and **Activity** says so, with why. What you were writing stays on the screen.
 - **Progress** and **Subtasks**: see [Plan across projects](plan-across-projects.md#break-a-task-down).
 - Four tabs: **Comments** (below); **Activity**, everything that happened to the task, newest first; **Runs**, every run of the task, newest
   first; and **Files**, what its runs wrote (see [A task's files](task-files.md)).
@@ -128,7 +131,9 @@ The details are beside them, with the task's actions at the top:
 
 | Detail | What it sets |
 |---|---|
-| **Agent**, **Model** | Who does it, and which model it uses. A task can't run without an agent |
+| **Owner** | The one person the task is for. A run has the access of whoever started it, or the owner's if nobody did, and the same person answers its approvals. Any Member or Admin can choose another owner, and **Activity** says who did. A start an agent makes then waits until the new owner has read the task: see [When a task has a new owner](starting-work.md#when-a-task-has-a-new-owner) |
+| **Agent**, **Model** | The agent that does the work for the owner, if any: one of the project's, or a connected agent. The model is for the project's own agents, which are the ones that run here. See [Who does a task](#who-does-a-task) |
+| **Worked on by** | Everyone who ran the task or changed it. It fills itself in |
 | **Type**, **Status** | What kind of work it is, and where it stands. Changing the status changes the task state |
 | **Sprint** | The sprint it is planned in |
 | **Parent**, **Milestone**, **Blocked by** | What it is part of, what it is due for and what it waits on, each in any project: see [Plan across projects](plan-across-projects.md) |
@@ -136,16 +141,41 @@ The details are beside them, with the task's actions at the top:
 | **Products** | The products it is for, from those its project works on: see [Products](products.md#say-which-products-a-task-is-for) |
 | **Fields** | The project's custom fields |
 | **Priority** | **High**, **Medium** or **Low** |
-| **For** | The person the work is done for. Their access bounds the run, and they answer its approvals. A project administrator can choose someone else |
 | **Code workspace** | One of the project's workspaces that use Git. Its runs then change the code there, on a branch of their own that you merge into main. It starts at **None**; the task keeps its own folder either way. Shown only where the project has such a workspace, or the task has one already |
 | **Created by** | Who made it |
 
-**Agent** is a Member's or an Admin's to choose, and **Model**, **Starts**, **Code workspace**, **Now**, **Runs** and **Files** show only to them.
+**Owner** and **Agent** are a Member's or an Admin's to change, and **Model**, **Worked on by**, **Starts**, **Code workspace**, **Now**, **Runs** and **Files** show only to them.
 
 The one filled button is **Run**, **Stop**, **Review**, **Answer** or **Run again**, whichever fits where the task is.
 **Run** opens **Run now** and **Run at…**: see [Starting work](starting-work.md). Beside it are **Talk** and **⋯**, which holds **Run again** (on a
 finished task), **Move to top**, **Move to bottom**, **Copy link**, **Archive** (or **Unarchive**) and **Delete…**. A Planner can delete a task only
 while it has never run and has no conversation.
+
+### Who does a task
+
+Every task has one **Owner**, a person. It can also have an **Agent**, which does the work for them. With **No agent**, the owner
+does it themselves.
+
+- **To share the work, break the task down.** Make a subtask for each part somebody else does: it has its own owner, agent and
+  status. See [Break a task down](plan-across-projects.md#break-a-task-down).
+- **To pass the whole task on, choose another owner.** The owner before them is under **Activity**.
+- **To choose the agent**, select it under **Agent** in the details. For several tasks, tick them in the list and select
+  **Assign agent…**. It starts nothing. If somebody else changes the agent while you choose, HQ says so and changes nothing.
+- **When an agent needs a person, it asks a question.** The task stays with the agent, and shows whom it waits for
+  under **Questions**.
+- **A connected agent puts itself on a task**, and shows by its name and whose it is, such as "Claude Code, for Avery". It works
+  where that person runs it, so the task can't be run or given a start time in HQ until you choose one of the project's agents.
+  If its connection is revoked, the task has no agent, and its owner stays.
+- **An agent can ask you a question while it works on a task.** Its run then ends, and the task waits for the answer: it says so, and
+  the question is in **Questions** on the task and on Home. Once it is answered, dismissed or sent back, a new run carries on with what
+  was said. **Stop waiting** on the task lets it go without the answer: the question stays open, and the agent gets the answer the next
+  time it runs the task.
+- **A connected agent can say how its work goes**: running, needs you or stopped. Its picture then carries the same rings as a
+  run, and the task's page says where it runs, with **Open its session** when it gave a link. HQ can't stop it or talk to it, and knows only
+  what it says: after 10 minutes of silence, a running one shows when it was **last heard from** instead. If you choose one of the
+  project's agents while it last said it was running, HQ asks first, since both may do the same work.
+  When what it needs is a question it asked, only the question waits for you, and Home and the Overview ask nothing more of you once you answer. The task's own page says
+  what the agent last reported, until it reports again.
 
 ### Comments
 

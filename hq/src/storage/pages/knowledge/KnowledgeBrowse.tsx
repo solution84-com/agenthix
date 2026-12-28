@@ -63,7 +63,7 @@ export function KnowledgeBrowse({ owner, personal, list, wide, selected, onSelec
   const body = view?.view === 'deleted' ? deleted() : (
     <>
       {naming && <NewSection parent={section} onCreate={onNewPage} onCancel={() => setNaming(false)} />}
-      <PageList owner={owner} personal={personal} heading={heading} pages={listed} filters={filters} onFilters={setFilters} empty={empty} onOpen={onOpenPage} />
+      <PageList owner={owner} personal={personal} inSection={view?.view === 'section'} heading={heading} pages={listed} filters={filters} onFilters={setFilters} empty={empty} onOpen={onOpenPage} />
     </>
   )
 

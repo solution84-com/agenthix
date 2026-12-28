@@ -131,24 +131,6 @@ describe('an OpenCode turn', () => {
     expect((create.body as { permission: unknown }).permission).toEqual(sessionPermissionRules(CONN, ['bash', 'webfetch']))
   })
 
-  it('creates the session of a run with no approved manifest with its ask-state built-ins and platform tools denied too', async () => {
-    const { servers, relays } = scripted(replyAndIdle)
-    const tools = ['read_file', 'write_file', 'edit_file', 'glob_files', 'grep_files', 'web_fetch'].map(name => ({ name, state: 'always' as const }))
-    const unattended = context({
-      bypassed: false,
-      allowedTools: [...tools, { name: 'bash', state: 'ask' }, { name: 'fetch_my_queued_tasks', state: 'always' }, { name: 'run_task', state: 'always' }],
-    })
-    await collect(new OpenCodeRuntime({ servers, store: memoryStore(), stageSkills: noSkills }).run(unattended))
-    const create = relays[0].calls.find(c => c.path.startsWith('/session?'))!
-    const denied = (create.body as { permission: { permission: string; action: string }[] }).permission
-      .slice(sessionPermissionRules(CONN).length).map(r => r.permission)
-    expect(denied[0]).toBe('bash')
-    expect(denied).toContain(`${CONN}_create_task`)
-    expect(denied).not.toContain(`${CONN}_fetch_my_queued_tasks`)
-    expect(denied).not.toContain(`${CONN}_run_task`)
-    expect(denied).not.toContain('read')
-  })
-
   it('brings a resumed session\'s rules up to this turn\'s permissions, and leaves rules already current', async () => {
     const current = sessionPermissionRules(CONN, ['bash'])
     let held: unknown[] = sessionPermissionRules(CONN)

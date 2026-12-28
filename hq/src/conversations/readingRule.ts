@@ -16,7 +16,7 @@
 import { HttpError, prisma } from 'wasp/server'
 import { projectStanding, VIEWER_REFUSAL } from '../projects/membership'
 import type { ConversationHomeRef, RequireConversationReader, RequireConversationSpeaker } from './contract'
-import { ASSIGN_AN_AGENT } from './taskThread/lead'
+import { noLeadWords } from './taskThread/lead'
 import { isPersonIn } from './members/reading'
 
 export const CONVERSATION_NOT_FOUND = 'Conversation not found'
@@ -96,7 +96,7 @@ export async function readConversationAs(conversationId: string, userId: string)
   if (found.status === 'CLOSED') speakingRefusal = closedConversationMessage(found.closedReason)
   else if (found.refusal) speakingRefusal = found.refusal
   else if (found.standing === 'reads') speakingRefusal = `Talking to this project's agents needs the Member or Admin role in it. ${VIEWER_REFUSAL}`
-  else if (found.ref.home === 'TASK' && !found.ref.agentId) speakingRefusal = ASSIGN_AN_AGENT
+  else if (found.ref.home === 'TASK' && !found.ref.agentId) speakingRefusal = await noLeadWords(found.ref.taskId)
   return { ref: found.ref, speakingRefusal }
 }
 

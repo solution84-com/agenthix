@@ -29,4 +29,4 @@ const service = createKnowledgeService({
   log: { warn: (message, fields) => logger.warn(message, fields ?? {}) },
 })
 
-export const { searchKnowledge, readKnowledge, writeKnowledge, editKnowledge, deleteKnowledge } = service
+export const { searchKnowledge, readKnowledge, writeKnowledge, editKnowledge, deleteKnowledge, answers: knowledgeAnswers } = service

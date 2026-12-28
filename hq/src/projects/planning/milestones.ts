@@ -10,6 +10,7 @@ import { notifyBoardsOfTasks, notifyMilestones, notifyProjectBoards, projectsSho
 import { NOTHING_CHANGED } from '../membership'
 import { planDates } from '../planSpan'
 import { nextPlaceNumber } from '../placeNumber'
+import { recordEvent } from '../../events/record'
 import { recordTaskActivity, type TaskActor } from '../taskActivity'
 import { atOnce } from './atOnce'
 import { recordMilestoneActivity, recordMilestoneMove, type MilestoneActivityDetail } from './milestoneActivity'
@@ -44,6 +45,7 @@ export async function createMilestone(params: { projectId: string } & MilestoneF
   const made = await prisma.$transaction(async (tx) => {
     const milestone = await tx.milestone.create({ data: { ...data, number: await nextPlaceNumber(tx, projectId) } })
     await recordMilestoneActivity(tx, [{ milestoneId: milestone.id, kind: 'CREATED' }], actor)
+    await recordEvent(tx, projectId, { kind: 'MILESTONE_CREATED', milestone }, actor)
     return milestone
   })
   await notifyMilestones(made.id)
@@ -92,6 +94,7 @@ export async function updateMilestone(params: { milestoneId: string } & Partial<
     }
     const fields = [...(detail.name ? ['name' as const] : []), ...(detail.date ? ['date' as const] : []), ...(before.description !== after.description ? ['description' as const] : [])]
     if (fields.length > 0) await recordMilestoneActivity(tx, [{ milestoneId: before.id, kind: 'EDITED', detail: { fields, ...detail } }], actor)
+    if (detail.date) await recordEvent(tx, before.projectId, { kind: 'MILESTONE_MOVED', milestone: after, from: before.date }, actor)
     if (detail.name && by) await rewordedWithMilestone(tx, before.id, by.userId)
     return after
   })
@@ -102,8 +105,9 @@ export async function updateMilestone(params: { milestoneId: string } & Partial<
 /** What is in it stays as it is (RD11). `userId`: the person who released it, or whose agent did. */
 export async function releaseMilestone(milestoneId: string, userId: string, actor: TaskActor) {
   const released = await prisma.$transaction(async (tx) => {
-    await heldNotReleased(tx, milestoneId)
+    const milestone = await heldNotReleased(tx, milestoneId)
     await recordMilestoneActivity(tx, [{ milestoneId, kind: 'RELEASED' }], actor)
+    await recordEvent(tx, milestone.projectId, { kind: 'MILESTONE_RELEASED', milestone }, actor)
     return tx.milestone.update({ where: { id: milestoneId }, data: { releasedAt: new Date(), releasedById: userId } })
   })
   await notifyMilestones(milestoneId)

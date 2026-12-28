@@ -42,6 +42,8 @@ export interface TurnCaller {
  */
 export interface ConnectionGrant {
   connectionId: string
+  /** The name its person gave it, kept with each change it makes. */
+  name: string
   userId: string
   role: OrgRole
   groups: ReadonlySet<ConnectionGroup>

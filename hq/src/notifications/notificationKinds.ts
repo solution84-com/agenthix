@@ -92,10 +92,17 @@ export const PROVIDER_NOTIFICATION_TYPES = {
 /** A secret due for rotation, or overdue (secrets/rotation.ts). */
 export const SECRET_ROTATION_NOTIFICATION = 'secret_rotation'
 
+/** An agent outside Agenthix asked the person something (`questions/notice.ts`): until it is answered, dismissed or closed. */
+export const QUESTION_NOTIFICATION = 'question'
+/** The body of one that left Needs you unanswered, because its project was closed. */
+export const ITS_PROJECT_IS_CLOSED = 'Its project is closed'
+/** A question is answered on Home; it has no page of its own. */
+export const questionUrl = (id: string): string => `/?question=${id}`
+
 export const PERSISTENT_TYPES: readonly string[] = [
   ...Object.values(SITE_NOTIFICATION_TYPES), ...Object.values(ORG_NOTIFICATION_TYPES), ROUTINE_FAILING_TYPE,
   RUN_SHORT_NOTIFICATION, SITE_NEARLY_OUT_NOTIFICATION, ...Object.values(FLEET_MACHINE_NOTIFICATION_TYPES),
-  PROVIDER_NOTIFICATION_TYPES.notWorking, SECRET_ROTATION_NOTIFICATION,
+  PROVIDER_NOTIFICATION_TYPES.notWorking, SECRET_ROTATION_NOTIFICATION, QUESTION_NOTIFICATION,
 ]
 
 /**
@@ -163,10 +170,12 @@ export function isPersistent(n: { type: string }): boolean {
 /**
  * What the bell counts: Needs you items and being named in a comment, until each is seen, and every persistent one
  * still open, seen or not — opening the panel does not put the bell out while
- * a site is still down. The Needs you heading and Home count the total.
+ * a site is still down. A question is listed and not counted: Questions, beside
+ * the bell, counts those (`useShellCounts`). The Needs you heading counts what is under it but the questions.
  */
 export function countsOnBell(n: { type: string; status: string }): boolean {
   if (n.type === TASK_MENTION_TYPE) return n.status === 'unread'
+  if (n.type === QUESTION_NOTIFICATION) return false
   return needsYou(n) && (n.status === 'unread' || isPersistent(n))
 }
 

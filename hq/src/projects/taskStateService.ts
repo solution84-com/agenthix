@@ -7,7 +7,7 @@
  */
 import { Prisma } from '@prisma/client'
 import { HttpError, prisma } from 'wasp/server'
-import { recordTaskActivity } from './taskActivity'
+import { personActor, recordTaskActivity } from './taskActivity'
 import { NOTHING_CHANGED } from './membership'
 import { commentRoom, isOpenToAll, isRunMarker, taskCommentChanged } from './taskCommentLive'
 import { peopleToTell, tellMentioned } from './taskMentions'
@@ -39,6 +39,7 @@ export async function createTaskComment({
   authorType,
   agentId,
   userId,
+  via,
   runId,
   content,
   parentId,
@@ -49,6 +50,8 @@ export async function createTaskComment({
   authorType: 'AGENT' | 'USER'
   agentId?: string
   userId?: string
+  /** The name of the connection its writer wrote it through. */
+  via?: string
   runId?: string
   content: string
   /** The top-level comment of the same task this one replies to. */
@@ -66,7 +69,7 @@ export async function createTaskComment({
   const { comment, reopened, told } = await prisma.$transaction(async (tx) => {
     const comment = await tx.taskComment.create({
       data: {
-        taskId, authorType, agentId: agentId ?? null, userId: userId ?? null, runId: runId ?? null, content, parentId: parentId ?? null,
+        taskId, authorType, agentId: agentId ?? null, userId: userId ?? null, viaConnection: via ?? null, runId: runId ?? null, content, parentId: parentId ?? null,
         open: open ?? false, mentions: { create: mentions.map(id => ({ userId: id })) },
       },
       include: { agent: { select: { id: true, name: true, handle: true } }, parent: { select: { open: true } }, mentions: { select: { userId: true } } },
@@ -83,7 +86,7 @@ export async function createTaskComment({
   })
   told()
   if (!isRunMarker(content)) {
-    const actor = authorType === 'AGENT' ? (agentId ? { kind: 'agent' as const, agentId } : null) : (userId ? { kind: 'person' as const, userId } : null)
+    const actor = authorType === 'AGENT' ? (agentId ? { kind: 'agent' as const, agentId } : null) : (userId ? personActor(userId, via) : null)
     await recordTaskActivity({ taskId, kind: 'COMMENTED', actor, detail: { commentId: comment.id, parentId: comment.parentId } })
   }
 

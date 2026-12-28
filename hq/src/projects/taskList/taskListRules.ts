@@ -20,6 +20,8 @@ export type CardFields = {
   /** `YYYY-MM-DD`, the day it is due; null when it has none. */
   due: string | null
   agentId: string | null
+  /** The connection of the connected agent that does it, when no agent of the project does. */
+  connectionId: string | null
 }
 
 /** Late: due before today and not done. `today` is `YYYY-MM-DD` in the reader's day. */
@@ -27,9 +29,9 @@ export function isLate(r: CardFields, today: string): boolean {
   return r.state !== 'DONE' && r.due !== null && r.due < today
 }
 
-/** No agent: open work nobody's agent holds. A done task needs none. */
+/** No agent: open work no agent does, of the project's or connected. A done task needs none. */
 export function hasNoAgent(r: CardFields): boolean {
-  return r.state !== 'DONE' && !r.agentId
+  return r.state !== 'DONE' && !r.agentId && !r.connectionId
 }
 
 export function onCard(r: CardFields, card: TaskListCard, today: string): boolean {

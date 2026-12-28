@@ -15,6 +15,7 @@ import { Logger } from '../../server/utils/logger'
 import { existingStoreRoot } from './folders'
 import { removeStoreEntry } from './removal'
 import { attachmentsRecorded, clearUnsentAttachments } from '../../conversations/attachments/unsent'
+import { holdersRecorded, ownerOfHolder, placeItemsRecorded } from '../../placeArtefacts/holder'
 
 const logger = new Logger('ConversationStore')
 
@@ -22,7 +23,7 @@ export const STORE_SWEEP_GRACE_MS = 24 * 60 * 60 * 1000
 const DAY = 24 * 60 * 60 * 1000
 
 export type SweepDeps = {
-  /** Which of these conversation ids have a record. */
+  /** Which of these folders have a record: a conversation's, or a place's for its own artefacts (placeArtefacts/holder.ts). */
   conversationsRecorded(ids: string[]): Promise<Set<string>>
   /** Which of a conversation's item ids of a kind have a record; absent, item folders are not swept. */
   itemsRecorded?(conversationId: string, kind: ConversationItemKind, ids: string[]): Promise<Set<string>>
@@ -32,12 +33,15 @@ export type StoreSweepResult = { conversations: number; items: number; strays: n
 
 export const prismaSweepDeps: SweepDeps = {
   async conversationsRecorded(ids) {
-    const rows = await prisma.conversation.findMany({ where: { id: { in: ids } }, select: { id: true } })
-    return new Set(rows.map(r => r.id))
+    const [rows, places] = await Promise.all([
+      prisma.conversation.findMany({ where: { id: { in: ids } }, select: { id: true } }), holdersRecorded(ids),
+    ])
+    return new Set([...rows.map(r => r.id), ...places])
   },
   // Attachments have records; any other kind is answered as all recorded until its own records answer for it, so no
   // folder of a kind without records yet is ever swept for want of one.
   async itemsRecorded(conversationId, kind, ids) {
+    if (ownerOfHolder(conversationId)) return placeItemsRecorded(conversationId, kind, ids)
     return kind === 'attachment' ? attachmentsRecorded(conversationId, ids) : new Set(ids)
   },
 }

@@ -6,7 +6,7 @@ const TODAY = '2026-11-07'
 let n = 0
 const row = (over: Partial<ListedRow> = {}): ListedRow => ({
   id: `t${++n}`, title: `Task ${n}`, number: n, projectId: 'p1', projectKey: 'WEB', typeName: 'Task', columnName: 'To do',
-  state: 'TODO', due: null, agentId: 'a1', parentId: null, sprintId: null, optionIds: [], priority: 'MEDIUM', rank: null,
+  state: 'TODO', due: null, agentId: 'a1', connectionId: null, parentId: null, sprintId: null, ownerUserId: 'u1', optionIds: [], priority: 'MEDIUM', rank: null,
   updatedAt: new Date('2026-11-01'), createdAt: new Date('2026-10-01'), ...over,
 })
 
@@ -31,6 +31,13 @@ describe('a page of a list', () => {
     // Two types may use one name for statuses in different states.
     const reviews = [row({ columnName: 'Review', state: 'IN_PROGRESS' }), row({ columnName: 'Review', state: 'DONE' })]
     expect(pageOf(reviews, { status: 'DONE:Review' }, TODAY, 'rank').rows).toEqual([reviews[1]])
+  })
+
+  it('filters by owner, and counts only theirs @SC-2672', () => {
+    const theirs = row({ ownerUserId: 'u2' })
+    const page = pageOf([theirs, row()], { ownerUserId: 'u2' }, TODAY, 'rank')
+    expect(page.rows).toEqual([theirs])
+    expect(page.counts.all).toBe(1)
   })
 
   it('narrows to Late and No agent', () => {

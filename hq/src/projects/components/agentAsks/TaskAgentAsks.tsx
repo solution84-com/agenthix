@@ -9,7 +9,7 @@ import { pressFailureAnd, pressFailureWords } from '../../../shared/failureWords
 import { useDock } from '../../../dock/DockContext'
 import { threadPath } from '../../../conversations/threadPaths'
 import { AgentAskCardView } from './AgentAskCardView'
-import { WAITING_NO_CARDS, isOpenAsk } from './agentAskWords'
+import { WAITING_NO_CARDS, isOpenAsk, waitingForPerson } from './agentAskWords'
 import { StopWaiting } from './StopWaiting'
 
 const NOT_STOPPED = { title: 'The task is still waiting', fallback: 'It did not stop waiting.' }
@@ -35,7 +35,7 @@ export function TaskAgentAsks({ taskId, projectKey, version, waiting, onChanged,
   /** Changes when the task's run state does, so the cards are read again with it. */
   version: string
   /** The task waits for an answer: Now says so even before a card is read. */
-  waiting: boolean
+  waiting: 'agent' | 'person' | null
   onChanged: () => void
   /** The task's agent, which waits. */
   agentName?: string
@@ -79,12 +79,13 @@ export function TaskAgentAsks({ taskId, projectKey, version, waiting, onChanged,
     }
   }
 
+  const line = <p className="rounded-xl border border-border bg-card px-4 py-3 text-small text-text-secondary">{waiting === 'person' ? waitingForPerson(agentName) : WAITING_NO_CARDS}</p>
   const stop = waiting && onStopWaiting
-    ? <StopWaiting agentName={agentName} asked={[...new Set(cards.filter(isOpenAsk).map(c => c.askedAgent))]} busy={busy} onStop={() => void stopWaiting()} />
+    ? <StopWaiting agentName={agentName} asked={[...new Set(cards.filter(isOpenAsk).map(c => c.askedAgent))]} forPerson={waiting === 'person'} busy={busy} onStop={() => void stopWaiting()} />
     : null
   if (final) return <>{attention.dialog}</>
-  if (read.failedWithoutData) return <>{waiting && <WaitingLine />}{stop}{read.nudge}{attention.dialog}</>
-  if (cards.length === 0) return <>{waiting && <WaitingLine />}{stop}{attention.dialog}</>
+  if (read.failedWithoutData) return <>{waiting && line}{stop}{read.nudge}{attention.dialog}</>
+  if (cards.length === 0) return <>{waiting && line}{stop}{attention.dialog}</>
   // Open asks first, then the rest; newest first within each (hq gives them oldest first).
   const newest = [...cards].reverse()
   const ordered = [...newest.filter(isOpenAsk), ...newest.filter(c => !isOpenAsk(c))]
@@ -93,14 +94,10 @@ export function TaskAgentAsks({ taskId, projectKey, version, waiting, onChanged,
       {ordered.map(card => (
         <AgentAskCardView key={card.id} card={card} presses={{ onOpenConversation: openConversation }} />
       ))}
-      {waiting && !cards.some(isOpenAsk) && <WaitingLine />}
+      {waiting && !cards.some(isOpenAsk) && line}
       {stop}
       {read.nudge}
       {attention.dialog}
     </section>
   )
-}
-
-function WaitingLine() {
-  return <p className="rounded-xl border border-border bg-card px-4 py-3 text-small text-text-secondary">{WAITING_NO_CARDS}</p>
 }

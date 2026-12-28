@@ -16,6 +16,7 @@ import { HttpError } from 'wasp/server'
 import { entitledProjectsFilter, projectsWithWork, visibleProjectsFilter } from './membership'
 import { addedToProjectsFilter, requireSeesBoard, requireTaskReader, requireTasksReader } from './taskAccess'
 import { withDisplayReasons } from './taskReasonDisplay'
+import { personById } from '../server/identity/people'
 import { rewordedOf, type TaskReworded } from './taskWords'
 import { statedClientVersion } from '../server/clientScope'
 import { withRunFacts } from './taskRunFacts'
@@ -31,10 +32,11 @@ import type {
 import { readAllBoards, readBoardFields, readBoardView } from './boardReads'
 import { WARNED_SITE_SELECT, projectSiteAsShown } from '../sites/resources/projectSiteWarning'
 import { creatorOf, type TaskCreator } from './taskCreator'
+import { personWords } from './personWords'
 import { PROJECT_PRODUCTS, projectDetail, projectFields, projectListItem, readsItsWork, type ReadsItsWork } from './projectWire'
 import { isTaskState as isNewTaskState } from '@agenthix/core'
 import {
-  LISTED_TASK_INCLUDE, OPEN_COMMENTS, projectTaskListItem, REMOVED_PERSON, TASK_KIND_INCLUDE, taskCommentView, taskFields, taskProjectFacts,
+  LISTED_TASK_INCLUDE, OPEN_COMMENTS, projectTaskListItem, TASK_KIND_INCLUDE, taskCommentView, taskFields, taskProjectFacts,
   type TaskProjectFacts,
 } from './taskWire'
 import { parentOf } from './planning/pointers'
@@ -203,16 +205,19 @@ export const getTaskByKey: GetTaskByKey<GetTaskByKeyArgs, TaskByKey & { project:
 
   const [shown] = await withRunFacts([task], () => seesWork)
   const named = projectTaskListItem(shown, seesWork, await shownPointers([task], context.user.id))
-  return { ...named, taskKey, project: { ...projectFields(project, seesWork), ...readsItsWork(seesWork) }, ...(await taskForPages(task, seesWork)) }
+  return { ...named, taskKey, project: { ...projectFields(project, seesWork), ...readsItsWork(seesWork) }, ...(await taskForPages(task, seesWork, context.user.id)) }
 }
 
+/** Whether it is the reader who has to read it, and their name. */
+export type NewOwner = { you: boolean; name: string }
+
 /** `reworded`: who changed what it says since a member read it, only for who sees the work. */
-type TaskForPages = { createdBy?: TaskCreator | null; reworded?: TaskReworded | null }
+type TaskForPages = { createdBy?: TaskCreator | null; reworded?: TaskReworded | null; /** Its owner hasn't read it since somebody else chose them. */ newOwner?: NewOwner | null }
 
 /** What hq's own page of a task has besides what the client protocol declares. */
-async function taskForPages(task: Parameters<typeof rewordedOf>[0] & { id: string }, seesWork: boolean): Promise<TaskForPages> {
+async function taskForPages(task: Parameters<typeof rewordedOf>[0] & { id: string; ownerUnread: boolean; onBehalfOfUserId: string }, seesWork: boolean, me: string): Promise<TaskForPages> {
   if (statedClientVersion() !== null) return {}
-  return { createdBy: await creatorOf(task.id), ...(seesWork ? { reworded: await rewordedOf(task) } : {}) }
+  return { createdBy: await creatorOf(task.id), ...(seesWork ? { reworded: await rewordedOf(task), newOwner: task.ownerUnread ? { you: task.onBehalfOfUserId === me, name: (await personById(task.onBehalfOfUserId)).name } : null } : {}) }
 }
 
 export const getTaskComments: GetTaskComments<TaskIdArgs, TaskCommentListItem[]> = async ({ taskId }, context) => {
@@ -228,7 +233,7 @@ export const getTaskComments: GetTaskComments<TaskIdArgs, TaskCommentListItem[]>
   const names = await usernames(comments.flatMap(c => [...(c.userId ? [c.userId] : []), ...c.mentions.map(m => m.userId)]))
   return comments.map(c => ({
     ...taskCommentView(c, seesWork, names),
-    userName: c.userId === null ? null : c.userId === me ? 'You' : names.get(c.userId) ?? REMOVED_PERSON,
+    userName: c.userId === null ? null : personWords(c, me, names),
   }))
 }
 

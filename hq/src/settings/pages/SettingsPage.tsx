@@ -11,6 +11,7 @@ import { ClaudeSubscriptionSection } from '../../model-access/pages/ClaudeSubscr
 import { OwnList } from '../../models-settings/components/OwnList'
 import { AppearanceSection } from './AppearanceSection'
 import { TimezoneSection } from './TimezoneSection'
+import { BrowserNoticesSection } from './BrowserNoticesSection'
 import { BusyConversationSection } from './BusyConversationSection'
 import { AdaptiveVoiceSection } from './AdaptiveVoiceSection'
 import { VoiceSoundsSection } from './VoiceSoundsSection'
@@ -56,6 +57,10 @@ export function SettingsPage() {
           <AppearanceSection />
         </SettingsSection>
 
+        <SettingsSection title="Browser notices" description="For this browser only.">
+          <BrowserNoticesSection />
+        </SettingsSection>
+
         <SettingsSection title="Conversations" description="What happens when you send a message while an agent is still answering.">
           <BusyConversationSection />
         </SettingsSection>
@@ -82,6 +87,12 @@ export function SettingsPage() {
             <OwnList owner="person" ownerId={user.id} intro={orgName => `Only narrows ${orgName}'s list for you; it never widens it.`} />
           </SettingsSection>
         )}
+
+        <SettingsSection title="Agents">
+          <SettingsRow label="Working with you" action={<Link to="/settings/working-with-you" className={rowLink}>Change</Link>}>
+            When you’re around and how to work with you, as agents are told it
+          </SettingsRow>
+        </SettingsSection>
 
         <SettingsSection title="Memory">
           <SettingsRow label="Memory" action={<Link to="/settings/memory" className={rowLink}>Manage</Link>}>

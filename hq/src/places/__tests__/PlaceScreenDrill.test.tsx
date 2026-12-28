@@ -19,7 +19,7 @@ vi.mock('../../shared/layouts/AppShell', () => ({
     </div>
   ),
 }))
-vi.mock('../../shared/layouts/useShellCounts', () => ({ useShellCounts: () => ({ unreadNotifications: 0, runsInProgress: 0, runsNeedingYou: 0 }) }))
+vi.mock('../../shared/layouts/useShellCounts', () => ({ useShellCounts: () => ({ openQuestions: 0, unreadNotifications: 0, runsInProgress: 0, runsNeedingYou: 0 }) }))
 const openDrawer = vi.hoisted(() => vi.fn())
 vi.mock('../../shared/context/NavDrawerContext', () => ({ useNavDrawer: () => ({ openDrawer, open: false, closeDrawer: () => {}, layer: null, setLayer: () => {} }) }))
 vi.mock('wasp/client/auth', () => ({ useAuth: () => ({ data: { id: 'u1' } }) }))

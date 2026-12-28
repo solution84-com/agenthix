@@ -45,7 +45,7 @@ export function useGrouping({ ungrouped, cards, of, closed = false, onFailure }:
   const takes = new Set(projects.filter(p => !p.closedAt && sameSide({ own: isOwn(p) }, { own })).map(p => p.id))
   const put = async (parentId: string | null) => {
     setChoosing(false)
-    const moved = await each(placedWords(parentId), id => plan({ taskId: id, parentId }))
+    const { done: moved } = await each(placedWords(parentId), id => plan({ taskId: id, parentId }))
     // Under one of those above they leave the list, which says it; under any other they may stay.
     if (moved > 0 && !cards.some(c => c.id === parentId)) toast(parentId ? 'Parent set' : 'Parent removed')
   }

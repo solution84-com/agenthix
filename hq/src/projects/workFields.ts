@@ -7,11 +7,11 @@ import { HttpError, prisma } from 'wasp/server'
 import type { TaskState } from '@prisma/client'
 import { NOTHING_CHANGED } from './membership'
 import { WAITING_START } from './taskQueueing'
-import { REWORDED_REASON } from '../agents/taskExecutionReasons'
+import { HELD_TO_BE_READ } from '../agents/taskExecutionReasons'
 
 /** Each field of a task that is its work, as a refusal names it. */
 const WORK_FIELDS = {
-  assignedAgentId: 'its agent', modelChoice: 'its model', workspaceId: 'its workspace', scheduleAt: 'its start time', queue: 'whether it runs',
+  assignedAgentId: 'its agent', ownerUserId: 'its owner', modelChoice: 'its model', workspaceId: 'its workspace', scheduleAt: 'its start time', queue: 'whether it runs',
   runState: 'its run', executionState: 'what its agent is doing',
 } as const satisfies Record<string, string>
 
@@ -48,7 +48,7 @@ export async function refuseChangingRuns(taskIds: string[], change: PlaceChange,
   if (waiting.length === 0) return
   const column = change.columnId ? await prisma.typeColumn.findUnique({ where: { id: change.columnId }, select: { state: true } }) : null
   const state = column?.state ?? change.state ?? null
-  const waits = (t: (typeof waiting)[number]) => t.runState === 'RUN_QUEUED' || (t.runState === 'RUN_BLOCKED' && t.runStateReason === REWORDED_REASON)
+  const waits = (t: (typeof waiting)[number]) => t.runState === 'RUN_QUEUED' || (t.runState === 'RUN_BLOCKED' && HELD_TO_BE_READ.includes(t.runStateReason ?? ''))
   const stopped = waiting.filter(t =>
     (waits(t) && (state === 'BACKLOG' || state === 'DONE') && state !== t.state)
     || (change.archived !== undefined && change.archived !== t.archived))

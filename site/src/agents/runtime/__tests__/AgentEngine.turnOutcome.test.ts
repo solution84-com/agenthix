@@ -140,7 +140,7 @@ describe('AgentEngine — how a turn ends', () => {
     mockPrisma.toolCallLog.findMany.mockResolvedValue([])
     h.resolveAgentContext.mockResolvedValue({ agent: AGENT_FIXTURE, session: SESSION_FIXTURE })
     mockPrisma.agentRun.findUnique.mockResolvedValue({
-      id: 'run-1', status: 'PENDING', sessionId: 'sess-1', agentId: 'agent-1', taskId: null, inputText: 'hi', approvedManifest: null,
+      id: 'run-1', status: 'PENDING', sessionId: 'sess-1', agentId: 'agent-1', taskId: null, inputText: 'hi', approvedManifest: { tools: [], bashPatterns: [], approvedAt: 't' },
     })
     mockPrisma.agentRun.update.mockResolvedValue(undefined)
     mockPrisma.agentRun.updateMany.mockResolvedValue({ count: 1 })

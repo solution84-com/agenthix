@@ -26,6 +26,7 @@ import * as siteRuntimeStore from '../sessions/siteRuntimeStore'
 import { rethrowSiteUnreachableAsHttp } from '../storage/httpErrors'
 import { removeLocationOnSite } from '../storage/locationFileStore'
 import { removeProjectStorageOnSite } from '../projects/projectStorageRemoval'
+import { columnsOf } from '../projects/holder/holder'
 import { resolveStorageSite } from '../storage/storageSite'
 import { getPersonImagesDir } from '../server/hqStoragePaths'
 import { PERSON_SELECT, personSummary } from '../server/identity/personSummary'
@@ -40,6 +41,10 @@ import { declineWaitingInThreads } from '../conversations/taskThread/lifecycle'
 import { onlyTheirs } from '../conversations/members/ownConversations'
 import { removePersonEverywhere } from '../conversations/members/membership'
 import { afterDepartures } from '../conversations/members/departure'
+
+import { OPEN_PROJECT } from '../projects/closedProject'
+import { connectionNamesCleared, REMOVED_CONNECTION } from './connectionNames'
+import { wakeIfAnswered } from '../conversations/agentConversations/wake'
 
 const logger = new Logger('ErasePerson')
 
@@ -130,6 +135,8 @@ export const erasePerson = async (
   await deleteOwnSessionsOnSites(sessions)
   const storageSite = await resolveStorageSite({ ownerType: 'user', ownerId: userId }).catch(() => null)
   const ownProjects = await ownProjectsToErase(userId)
+  // In a closed project the task carries on once it is reopened (questions/unseen.ts).
+  const waitedOn = await prisma.question.findMany({ where: { forUserId: userId, askedByAgentId: { not: null }, state: 'OPEN', project: OPEN_PROJECT }, select: { taskId: true } })
   const instructSites = new Set<string>()
   for (const p of ownProjects) for (const site of await sitesForProject(p.id, p.siteId)) instructSites.add(site)
 
@@ -172,6 +179,17 @@ export const erasePerson = async (
     prisma.project.updateMany({ where: { leadUserId: userId }, data: { leadUserId: null } }),
     prisma.memoryItem.deleteMany({ where: { OR: [{ userId }, { placeType: 'user', placeId: userId }, { placeType: 'project', placeId: { in: ownProjectIds } }] } }),
     prisma.agentOverride.deleteMany({ where: { boundaryType: 'user', boundaryId: userId } }),
+    // Their own status update; its files, which no record names any more, go with hq's daily sweep.
+    prisma.placeArtefact.deleteMany({ where: { personId: userId } }),
+    prisma.placeArtefactUpload.deleteMany({ where: { userId } }),
+    // Questions for them go with their answers; those their connections asked someone else stay, naming no one.
+    // One a task's run waits on is sent back to it instead, or the task would wait for nobody.
+    prisma.question.updateMany({ where: { forUserId: userId, askedByAgentId: { not: null }, state: 'OPEN' }, data: { state: 'NOT_THEIRS', settledAt: new Date() } }),
+    prisma.question.deleteMany({ where: { forUserId: userId, NOT: { askedByAgentId: { not: null }, state: 'NOT_THEIRS' } } }),
+    prisma.question.updateMany({ where: { askedByUserId: userId }, data: { askedByUserId: null, connectionId: null, viaConnection: REMOVED_CONNECTION } }),
+    // What their connections were called goes, from the done tasks they still had too.
+    prisma.task.updateMany({ where: { assignedUserId: userId }, data: columnsOf(null) }),
+    ...connectionNamesCleared(userId),
     prisma.personConnection.deleteMany({ where: { userId } }),
     prisma.cloudAccountLink.deleteMany({ where: { userId } }),
     prisma.cloudSignInAsk.deleteMany({ where: { userId } }),
@@ -198,6 +216,7 @@ export const erasePerson = async (
     prisma.user.update({ where: { id: userId }, data: { displayName: null, avatarUrl: null, avatarRecipe: Prisma.DbNull, coverUrl: null, coverRecipe: Prisma.DbNull, erasedAt: new Date() } }),
   ])
   void deliverHeldInstructionsTo(instructSites)
+  for (const taskId of new Set(waitedOn.flatMap(q => (q.taskId ? [q.taskId] : [])))) await wakeIfAnswered(taskId)
   await declineWaitingInThreads(taskThreadIds)
   await afterDepartures(left, context.user!.id)
   await removeOwnStorage(userId, storageSite)

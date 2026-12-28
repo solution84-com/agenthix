@@ -84,7 +84,7 @@ describe("MCP handler — a person's connection is the only way in", () => {
     const res = await call(`Bearer ${token}`)
     expect(res.code).toBe(200)
     expect(serve).toHaveBeenCalledWith({
-      caller: { kind: 'connection', connection: { connectionId: id, userId, role: 'MEMBER', groups: new Set(['read', 'manage']), projectIds: ['p1'] } },
+      caller: { kind: 'connection', connection: { connectionId: id, name: 'My tool', userId, role: 'MEMBER', groups: new Set(['read', 'manage']), projectIds: ['p1'] } },
       sent: [],
     })
   })

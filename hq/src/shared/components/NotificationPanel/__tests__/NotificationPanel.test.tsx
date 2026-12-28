@@ -5,7 +5,7 @@
  */
 import React from 'react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, fireEvent, within, act } from '@testing-library/react'
+import { cleanup, render, screen, fireEvent, within, act } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router'
 
 const useQuery = vi.hoisted(() => vi.fn())
@@ -52,6 +52,8 @@ const mention = {
   id: 'n4', type: 'task_mention', title: 'You were named in a comment', body: 'b', actionLabel: 'Open the comment', actionUrl: '/tasks/WEB-30?tab=comments&comment=c1',
   status: 'unread', createdAt: at, task: { key: 'WEB-30', title: 'Agree the date', agent: null }, detail: 'Grower named you in a comment', command: null,
 }
+
+const question = { ...credential, id: 'n5', type: 'question', title: 'Which oven?', actionLabel: 'Answer', actionUrl: '/?question=q1', detail: '' }
 
 function Where() {
   return <output data-testid="where">{useLocation().pathname}</output>
@@ -209,5 +211,17 @@ describe('the Notifications panel @SC-524 @SC-525 @SC-526 @SC-529 @SC-1935', () 
   it('says so when there is nothing', () => {
     show([])
     expect(screen.getByText("You're all caught up")).toBeTruthy()
+  })
+})
+
+describe('a question in the panel @SC-2675', () => {
+  const heading = () => screen.getByRole('region', { name: 'Needs you' }).firstElementChild!.textContent
+  it('is listed under Needs you, which counts everything but it', () => {
+    show([question, credential])
+    expect(screen.getByText('Which oven?')).toBeTruthy()
+    expect(heading()).toBe('Needs you1')
+    cleanup()
+    show([question])
+    expect(heading()).toBe('Needs you')
   })
 })

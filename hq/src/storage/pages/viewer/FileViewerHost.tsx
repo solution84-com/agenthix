@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef } from 'react'
+import { lazy, Suspense, useEffect, useRef, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useDockWidth } from '../../../dock/useDockWidth'
 import { useDock } from '../../../dock/DockContext'
@@ -6,6 +6,7 @@ import type { ViewerTarget } from './viewerAddress'
 
 // Loaded when an artefact is first opened: the view carries a whole conversation's thread for its Chat panel.
 const ArtefactViewer = lazy(() => import('../../../artefacts/components/ArtefactViewer').then(m => ({ default: m.ArtefactViewer })))
+const PlaceArtefactViewer = lazy(() => import('../../../placeArtefacts/components/PlaceArtefactViewer').then(m => ({ default: m.PlaceArtefactViewer })))
 // The same for a file's full-screen view: its Chat is the same pinned conversation.
 const FileView = lazy(() => import('./FileView').then(m => ({ default: m.FileView })))
 import { useFileViewer } from './useFileViewer'
@@ -41,6 +42,13 @@ export function FileViewerHost() {
     }
     return <ArtefactLayer target={target} phone={phone} open={open} close={closeThenOpen} openedHere={openedHere} />
   }
+  if (target.kind === 'placeArtefact') {
+    return (
+      <Layer label="Artefact" testId="artefact-layer">
+        <PlaceArtefactViewer target={target} phone={phone} onClose={close} onShow={open} />
+      </Layer>
+    )
+  }
   return <FileLayer target={target} phone={phone} open={open} close={close} />
 }
 
@@ -53,48 +61,50 @@ function ArtefactLayer({ target, phone, open, close, openedHere }: {
   close: (thenConversation: string | null) => void
   openedHere: boolean
 }) {
-  const region = useRef<HTMLElement>(null)
-  useEffect(() => { region.current?.focus({ preventScroll: true }) }, [])
   // Opened from a link, there is no page of the person's own under it: Close goes to the artefact's conversation.
   const closeArtefact = (conversationId: string | null) => close(openedHere ? null : conversationId)
-  return createPortal(
-    <section
-      ref={region}
-      tabIndex={-1}
-      aria-label="Artefact"
-      data-testid="artefact-layer"
-      className="fixed inset-0 z-50 flex min-h-0 flex-col bg-surface-1 outline-none"
-    >
-      <Suspense fallback={<p role="status" className="px-4 py-6 text-small text-text-muted">Opening…</p>}>
-        <ArtefactViewer
-          target={target} phone={phone} onClose={closeArtefact} onShow={next => open(next)}
-          onOpenConversation={(id) => close(id)}
-        />
-      </Suspense>
-    </section>,
-    document.body,
+  return (
+    <Layer label="Artefact" testId="artefact-layer">
+      <ArtefactViewer
+        target={target} phone={phone} onClose={closeArtefact} onShow={next => open(next)}
+        onOpenConversation={(id) => close(id)}
+      />
+    </Layer>
   )
 }
 
 /** A file's full-screen view (artefacts spec section 6): the same layer as an artefact's, over the whole window. */
 function FileLayer({ target, phone, open, close }: {
-  target: Exclude<ViewerTarget, { kind: 'artefact' }>
+  target: Exclude<ViewerTarget, { kind: 'artefact' | 'placeArtefact' }>
   phone: boolean
   open: (target: ViewerTarget) => void
   close: () => void
 }) {
+  return (
+    <Layer label="File" testId="file-layer">
+      <FileView target={target} phone={phone} onClose={close} onOpen={open} />
+    </Layer>
+  )
+}
+
+/** The layer itself, over the whole window: it takes the keyboard's focus as it opens, and gives it back as it closes. */
+function Layer({ label, testId, children }: { label: string; testId: string; children: ReactNode }) {
   const region = useRef<HTMLElement>(null)
-  useEffect(() => { region.current?.focus({ preventScroll: true }) }, [])
+  useEffect(() => {
+    const before = document.activeElement
+    region.current?.focus({ preventScroll: true })
+    return () => { if (before instanceof HTMLElement && before.isConnected) before.focus({ preventScroll: true }) }
+  }, [])
   return createPortal(
     <section
       ref={region}
       tabIndex={-1}
-      aria-label="File"
-      data-testid="file-layer"
+      aria-label={label}
+      data-testid={testId}
       className="fixed inset-0 z-50 flex min-h-0 flex-col bg-surface-1 outline-none"
     >
       <Suspense fallback={<p role="status" className="px-4 py-6 text-small text-text-muted">Opening…</p>}>
-        <FileView target={target} phone={phone} onClose={close} onOpen={open} />
+        {children}
       </Suspense>
     </section>,
     document.body,

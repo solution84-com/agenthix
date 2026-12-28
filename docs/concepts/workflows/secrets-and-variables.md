@@ -15,8 +15,8 @@ seen. Both belong to one place — a project, or a person's own storage — and 
 | Who changes it | The place's administrators; for a person's own storage, that person. Typed or uploaded once, then only replaced | The same people, edited in place |
 
 **Agents never set or change either kind.** Names are capitals, digits and `_`. A variable cannot take a name that
-changes how programs run — `PATH`, `HOME`, `LD_PRELOAD`, `NODE_OPTIONS`, proxy settings, and anything starting `GIT_`,
-`SSH_`, `GH_` or `GITHUB_`, among others — since the executor sets those itself. Saving a variable that looks like a
+changes how programs run — `PATH`, `HOME`, `LD_PRELOAD`, `NODE_OPTIONS`, proxy and Docker client settings, and anything
+starting `GIT_`, `SSH_`, `GH_` or `GITHUB_`, among others — since the executor sets those itself. Saving a variable that looks like a
 secret (a key's `BEGIN` line, a known token prefix) asks whether it belongs under Secrets.
 
 ## How a secret is kept

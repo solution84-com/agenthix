@@ -67,10 +67,10 @@ export const SORTS: Record<TaskListKind, TaskSortChoice[]> = {
 export const DEFAULT_SORT: Record<TaskListKind, TaskListSort> = { project: 'rank', mine: 'due' }
 
 /** A filter: a fixed one, or one custom field's options (`field:<id>`). */
-export type FilterKind = 'type' | 'status' | 'parent' | 'sprint' | 'agent' | 'priority' | 'project' | 'operational' | 'archived' | `field:${string}`
+export type FilterKind = 'type' | 'status' | 'parent' | 'sprint' | 'owner' | 'agent' | 'priority' | 'project' | 'operational' | 'archived' | `field:${string}`
 
 const FIXED_LABEL: Record<Exclude<FilterKind, `field:${string}`>, string> = {
-  type: 'Type', status: 'Status', parent: 'Parent', sprint: 'Sprint', agent: 'Agent', priority: 'Priority',
+  type: 'Type', status: 'Status', parent: 'Parent', sprint: 'Sprint', owner: 'Owner', agent: 'Agent', priority: 'Priority',
   project: 'Project', operational: 'Operational', archived: 'Archived',
 }
 
@@ -81,10 +81,10 @@ export function filterLabel(k: FilterKind, options: TaskListPageData['options'])
   return isField(k) ? fieldOf(k, options)?.name ?? 'Field' : FIXED_LABEL[k]
 }
 
-/** The filters each list offers under ＋ Filter (T3): a project's custom fields after its own, then Operational and Archived. */
+/** The filters each list offers under ＋ Filter (T3): a project's custom fields after its own, then Operational and Archived. Your tasks have one owner, so no filter by it. */
 export function filterKindsOf(kind: TaskListKind, options: TaskListPageData['options']): FilterKind[] {
   if (kind === 'mine') return ['project', 'type', 'status', 'parent', 'sprint', 'agent', 'priority', 'operational']
-  return ['type', 'status', 'parent', 'sprint', 'agent', 'priority', ...options.fields.map(f => `field:${f.id}` as const), 'operational', 'archived']
+  return ['type', 'status', 'parent', 'sprint', 'owner', 'agent', 'priority', ...options.fields.map(f => `field:${f.id}` as const), 'operational', 'archived']
 }
 
 /** A filter that is on or off, with no value to choose. */
@@ -92,7 +92,7 @@ export type SwitchFilter = 'operational' | 'archived'
 export const isSwitch = (k: FilterKind): k is SwitchFilter => k === 'operational' || k === 'archived'
 type FilterField = Exclude<keyof TaskListFilters, SwitchFilter>
 const FIELD_OF: Record<Exclude<FilterKind, SwitchFilter | `field:${string}`>, FilterField> = {
-  type: 'type', status: 'status', parent: 'parentId', sprint: 'sprintId', agent: 'agentId',
+  type: 'type', status: 'status', parent: 'parentId', sprint: 'sprintId', owner: 'ownerUserId', agent: 'agentId',
   priority: 'priority', project: 'projectId',
 }
 
@@ -121,6 +121,7 @@ export function filterChoices(k: FilterKind, options: TaskListPageData['options'
     case 'status': return options.statuses.map(s => ({ value: s.id, label: s.name, group: TASK_STATE_LABELS[s.state] }))
     case 'parent': return named(options.parents)
     case 'sprint': return named(options.sprints)
+    case 'owner': return named(options.owners ?? [])
     case 'agent': return named(options.agents)
     case 'project': return named(options.projects)
   }
@@ -134,6 +135,7 @@ export function withFilter(f: TaskListFilters, k: FilterKind, value: string | nu
     return next
   }
   if (k === 'parent') delete next.parentName
+  if (k === 'owner') delete next.ownerName
   const field = filterFieldOf(k)
   if (value) (next as Record<string, unknown>)[field] = value
   else delete next[field]
@@ -151,7 +153,7 @@ export function filterChips(f: TaskListFilters, kind: TaskListKind, options: Tas
     if (typeof value !== 'string') return []
     const choice = filterChoices(k, options).find(c => c.value === value)
     if (isField(k) && !choice) return []
-    const named = choice ? aloneLabel(choice) : k === 'parent' ? f.parentName : undefined
+    const named = choice ? aloneLabel(choice) : k === 'parent' ? f.parentName : k === 'owner' ? f.ownerName : undefined
     return [{ kind: k, label: `${filterLabel(k, options)}: ${named ?? 'one no longer listed'}` }]
   })
   // An option whose field is gone still shows, so it can be cleared.

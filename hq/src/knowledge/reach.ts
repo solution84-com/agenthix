@@ -17,6 +17,11 @@ export interface KnowledgeReach {
   userId: string
   /** Set for an agent: who to record (G5). */
   agent?: { agentId: string; conversationId?: string; runId?: string }
+  /**
+   * The person's connection the call came through, by its name: recorded with a change (G5). Several sessions may share
+   * one, so what each last read is not remembered for them: a save names the version it started from itself.
+   */
+  via?: string
   /** False for a turn that does not answer a person, or a run without write tools: change calls refuse. */
   mayChange: boolean
   /** The key the rate limit and the read-before-write record use: the run's or the conversation's id. */

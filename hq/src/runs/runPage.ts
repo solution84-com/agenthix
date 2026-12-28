@@ -66,8 +66,8 @@ export async function readRunPage(me: string, args: { runId: string; sessionId?:
     })
     : null
   // A task held because its person lost access needs those who say who it is for: its project's admins.
-  const projectAdmin = task !== null && heldForAccess(task) && (await choosesWhoTasksAreFor(task.projectId, me))
-  const need = task ? needOf(task, projectAdmin) : null
+  const mayChooseOwner = task !== null && heldForAccess(task) && (await choosesWhoTasksAreFor(task.projectId, me))
+  const need = task ? needOf(task, mayChooseOwner) : null
   const placed = placeRun(run, task ? { latestRunId: task.runId, need } : null)
   const kind = task ? 'task' as const : 'reply' as const
   const dispatch = dispatchFactsOf(run.metadata)

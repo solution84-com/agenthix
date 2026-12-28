@@ -15,6 +15,7 @@ model User {
   settings      UserSettings?
   sessions      AgentSession[]
   conversationsOpened Conversation[] @relation("ConversationOpener")
+  placeArtefacts PlaceArtefact[]
   conversationMemberships ConversationMember[] @relation("ConversationMemberPerson")
   conversationMembersAdded ConversationMember[] @relation("ConversationMemberAddedBy")
   attachmentsAdded ConversationAttachment[]
@@ -48,6 +49,7 @@ model User {
   pins             Pin[]
   recentOpens      RecentOpen[]
   leadOf           Project[]            @relation("ProjectLead")
+  tasksAssigned    Task[]               @relation("TaskAssignedUser")
   teams            TeamPerson[]
   // The name and picture shown wherever the person is (every screen reviewed
   // spec §3, People); the login name stays their @handle. Null until set.
@@ -116,6 +118,12 @@ model UserSettings {
   voiceExpressiveTone        Boolean @default(true)
   // The short sounds of a call (voice on and off, mute, a lost connection). The person's own; on by default.
   voiceSounds                Boolean @default(true)
+  // Working with you (Home and Questions spec): two short texts the person writes for agents. When they are around is shown to their
+  // organisation; both are given to agents, so neither may hold anything private.
+  aroundWhen                 String?
+  aroundWhenChangedAt        DateTime?
+  howToWork                  String?
+  howToWorkChangedAt         DateTime?
   createdAt      DateTime       @default(now())
   updatedAt      DateTime       @updatedAt
 }
@@ -1088,6 +1096,63 @@ model ConversationChannel {
   @@index([place])
 }
 
+/// A project's own artefact, or a status update: a project's, or a person's across their projects. Apart from
+/// ConversationArtefact, whose access, comments and life are its conversation's; this one outlives any conversation.
+/// Exactly one of projectId and personId is set (a check in the database).
+model PlaceArtefact {
+  /// core's makeArtefactId, as a conversation's artefact has.
+  id             String    @id
+  project        Project?  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  projectId      String?
+  person         User?     @relation(fields: [personId], references: [id], onDelete: Cascade)
+  personId       String?
+  /// Set for a status update, to the place it is of (`project:<id>`, `person:<id>`), so a place never has two.
+  statusOf       String?   @unique
+  title          String
+  /// core's ArtefactKind, decided from the entry's name; never the writer's choice.
+  kind           String
+  entry          String
+  /// The published files' content id in hq's store. A save names the one it started from, as its version.
+  contentId      String
+  /// core's ArtefactFile[] (path, size, SHA-256).
+  files          Json
+  /// Who last published it: a person, through a connection of theirs (by the name it had), or an agent for a person.
+  writtenById    String?
+  viaConnection  String?
+  writtenByAgentId String?
+  publishedAt    DateTime
+  /// In Recently deleted since then, until hq's daily job removes its files and then the row.
+  deletedAt      DateTime?
+  deletedById    String?
+  /// Claimed by that job: it can no longer be restored.
+  removedAt      DateTime?
+  createdAt      DateTime  @default(now())
+
+  @@index([projectId, publishedAt])
+  @@index([personId])
+  @@index([deletedAt])
+}
+
+/// Files sent ahead of a publish that a tool call is too small to carry. Its files are in hq's store under its id; the
+/// daily job removes it a day after it was started, published or not.
+model PlaceArtefactUpload {
+  /// core's makeArtefactId: also the item its files are kept under.
+  id           String   @id
+  /// The folder of the store it is in (placeArtefacts/holder.ts).
+  holder       String
+  /// Who started it, and through which connection: only that connection publishes from it.
+  userId       String
+  connectionId String
+  /// SHA-256 of the token its files are sent with.
+  tokenHash    String   @unique
+  /// How many files it holds and their bytes in all, counted before each is written, so two sent at once keep the caps.
+  fileCount    Int      @default(0)
+  bytes        Int      @default(0)
+  createdAt    DateTime @default(now())
+
+  @@index([createdAt])
+}
+
 /// An artefact (adr-0201, artefacts spec section 3): what an agent made to show people in a conversation. The row is the
 /// truth about what exists: its published files are in hq's conversation store under `contentId`
 /// (`conversations/<conversation id>/artefacts/<content id>/`), and a folder there with no row is never listed, opened
@@ -1426,7 +1491,7 @@ model OfferDismissal {
 
 // ──────────────────────────────────────────────
 // A person's own connection to hq's /mcp endpoint (adr-0090). It acts as its
-// person, never as more: their reach and role, narrowed by its four permission
+// person, never as more: their reach and role, narrowed by its permission
 // groups and, unless allProjects, by projectIds. Only the SHA-256 of its token
 // is stored; the token is shown once, when created.
 // ──────────────────────────────────────────────
@@ -1442,6 +1507,9 @@ model PersonConnection {
   canChangeTasks Boolean   @default(false)
   canStartWork   Boolean   @default(false)
   canManage      Boolean   @default(false)
+  /// Knowledge, a project's artefacts and its status update. Writing needs reading.
+  canReadPages   Boolean   @default(false)
+  canWritePages  Boolean   @default(false)
   /// true: every project its person can reach. false: only projectIds.
   allProjects    Boolean   @default(true)
   projectIds     String[]  @default([])
@@ -1768,6 +1836,9 @@ model Program {
 
 model Project {
   id             String          @id @default(uuid())
+  placeArtefacts PlaceArtefact[]
+  questions      Question[]
+  events           ProjectEvent[]
   name           String
   slug           String?         @unique  // auto-generated from name; null for a personal project, whose name nobody else may learn is taken
   key            String          @unique
@@ -2065,6 +2136,8 @@ model MilestoneActivity {
   kind        MilestoneActivityKind
   /// Who did it: a person, or an agent; neither, hq itself. Not relations, so the row outlives them.
   userId      String?
+  /// The name of the connection that person acted through, as it was then; null when they acted themselves.
+  viaConnection String?
   agentId     String?
   /// The task put on it or taken off, in any project; null for anything else, and once the task is deleted.
   task        Task?                 @relation(fields: [taskId], references: [id], onDelete: SetNull)
@@ -2119,8 +2192,15 @@ model ProjectAgent {
   @@id([projectId, agentId])
 }
 
+enum AgentReportState {
+  RUNNING
+  NEEDS_YOU
+  STOPPED
+}
+
 model Task {
   id              String             @id @default(uuid())
+  questions     Question[]
   title           String
   description     String?
   project         Project            @relation(fields: [projectId], references: [id])
@@ -2143,6 +2223,18 @@ model Task {
   sprintId        String?
   assignedAgent   Agent?             @relation(fields: [assignedAgentId], references: [id])
   assignedAgentId String?
+  /// The connected agent that does it, when no agent of the project does (Home and Questions): the connection, its name then, and
+  /// whose it is. Never set with assignedAgentId (Task_one_holder_check), nor a person without a connection
+  /// (Task_no_person_alone_check).
+  assignedUserId        String?
+  assignedUser          User?     @relation("TaskAssignedUser", fields: [assignedUserId], references: [id], onDelete: SetNull)
+  assignedConnectionId  String?
+  assignedViaConnection String?
+  /// What that connection last said of its work, and when (core's AgentReport): never without it (Task_report_check).
+  reportedState         AgentReportState?
+  reportedWhere         String?
+  reportedLink          String?
+  reportedAt            DateTime?
   priority        TaskPriority       @default(MEDIUM)
   labels          Json               @default("[]")
   archived        Boolean            @default(false)
@@ -2178,6 +2270,9 @@ model Task {
   /// relation, so removing the person from the org leaves the id behind and
   /// the task blocked until a project admin assigns someone else.
   onBehalfOfUserId  String
+  /// Somebody else made them its owner, and they haven't read it since: no start nobody made themselves uses their
+  /// access until they have (projects/owner/changeOwner.ts).
+  ownerUnread       Boolean             @default(false)
   /// The model its runs name (`<providerId>/<model>`), chosen on the task; null follows the assigned agent's default
   /// model, else the organisation's. Checked again when a run starts.
   modelChoice       String?
@@ -2186,6 +2281,8 @@ model Task {
   /// that sets the task QUEUED. At most one of queuedByUserId and queuedByAgentId
   /// is set; neither when hq itself re-queued it with no one behind the act.
   queuedByUserId    String?
+  /// The name of the connection that person queued it through, as it was then.
+  queuedViaConnection String?
   queuedByAgentId   String?
   queuedBySessionId String?
   // Start time (adr-0088): a Run a person asked for later. A task starts at most
@@ -2195,8 +2292,8 @@ model Task {
   scheduleNextDueAt      DateTime?
   /// Who set the schedule: always the person — the one who set it, or the one
   /// whose run the setting agent was in — plus the agent when an agent set it.
-  /// Setting a schedule also makes that person the one the task is done on
-  /// behalf of; this keeps who set it after a later reassignment.
+  /// The run at that time is on their behalf. It changes the task's owner only when it takes up a task whose owner
+  /// can't work in the project (projects/takeUp.ts).
   scheduleSetByUserId    String?
   scheduleSetByAgentId   String?
   // Plan (adr-0098): the dates the work is meant to happen. Apart from the start
@@ -2238,6 +2335,7 @@ model Task {
   @@index([projectId, rank])
   @@index([typeId])
   @@index([columnId])
+  @@index([assignedUserId])
   @@index([sprintId])
   @@index([parentId])
   @@index([milestoneId])
@@ -2837,6 +2935,8 @@ model TaskComment {
   agentId    String?
   agent      Agent?     @relation(fields: [agentId], references: [id])
   userId     String?
+  /// The name of the connection that person acted through, as it was then; null when they acted themselves.
+  viaConnection String?
   runId      String?
   content    String
   /// A reply's comment: always a top-level one (one level of replies). Null on a top-level comment.
@@ -2884,6 +2984,8 @@ enum TaskActivityKind {
   COMMENTED
   ARCHIVED
   UNARCHIVED
+  /// Somebody else is its owner now.
+  OWNER_CHANGED
   /// A person's message joined its run (Steer). One row per steer, so its run is in `detail`, not `runId`.
   RUN_STEERED
 }
@@ -2897,6 +2999,8 @@ model TaskActivity {
   taskId    String
   kind      TaskActivityKind
   userId    String?
+  /// The name of the connection that person acted through, as it was then; null when they acted themselves.
+  viaConnection String?
   agentId   String?
   /// The run it is about, for a run's start, end, approval or denial: one row of each kind per run.
   runId     String?
@@ -3080,6 +3184,8 @@ model KnowledgeChange {
   /// (`actorUserId`) and the conversation or run it acted in. Plain ids: a history outlives a conversation, a run
   /// and a removed agent.
   actorUserId  String?
+  /// The name of the person's connection it came through; null, not through one.
+  viaConnection String?
   agentId      String?
   conversationId String?
   runId        String?
@@ -3150,6 +3256,129 @@ model RecordedError {
 // ──────────────────────────────────────────────
 // Module: Notifications
 // ──────────────────────────────────────────────
+/// A question an agent outside Agenthix asks one person through a connection (Home and Questions spec, Questions): its options, one
+/// recommended, and their answer, which the connection reads back. It is the project's work (adr-0231), and its
+/// person's to answer. Not a notification: reading it settles nothing.
+model Question {
+  id               String        @id @default(uuid())
+  projectId        String
+  project          Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  /// The task it is about, whose page lists it too.
+  taskId           String?
+  task             Task?         @relation(fields: [taskId], references: [id], onDelete: SetNull)
+  /// Whose answer it needs. A logical reference, as every person's is here: an erased person's open questions go.
+  forUserId        String
+  /// The person whose connection asked, the connection, and the name it had then (it outlives a rename or a removal).
+  askedByUserId    String?
+  connectionId     String?
+  viaConnection    String
+  /// An Agenthix agent that asked during a run of the task instead: viaConnection is then its name, and nobody's connection asked.
+  askedByAgentId   String?
+  title            String
+  why              String
+  /// [{ id, label, detail? }], in the order asked; empty for one answered in the person's own words.
+  options          Json          @default("[]")
+  /// Whether the person may choose more than one of them.
+  several          Boolean       @default(false)
+  /// One, or for a question with several, one or more: each an option's id.
+  recommendedIds   String[]      @default([])
+  /// The agent's estimate of the person's time, in minutes.
+  estimateMinutes  Int?
+  neededBy         DateTime?     @db.Date
+  holdsUpWork      Boolean       @default(false)
+  /// The agent's estimate of the work that waits for the answer, in minutes. Asked for whenever it holds up work.
+  heldUpMinutes    Int?
+  /// Where it was asked, an http or https address: "Open where this was asked".
+  askedAt          String?
+  state            QuestionState @default(OPEN)
+  /// The options chosen, in the order asked. At most one unless `several`.
+  answerOptionIds  String[]      @default([])
+  answerText       String?
+  /// Why the agent withdrew it, in one line.
+  withdrawnReason  String?
+  /// When it was answered, dismissed, closed or withdrawn.
+  settledAt        DateTime?
+  /// When the asking connection first read the answer: until then the person can take it back.
+  readBackAt       DateTime?
+  /// For one an Agenthix agent asked: when a run was given what came of it. Until then the task's next run is.
+  givenToRunAt     DateTime?
+  createdAt        DateTime      @default(now())
+
+  @@index([forUserId, state])
+  @@index([taskId])
+  @@index([projectId, state])
+  @@index([askedByUserId, state])
+}
+
+enum QuestionState {
+  OPEN
+  ANSWERED
+  DISMISSED
+  /// Answered in chat and closed by the agent, which recorded the answer.
+  CLOSED
+  /// "Not me": the person says someone else has to answer it. The agent that asked chooses whom to ask.
+  NOT_THEIRS
+  /// Taken back by the connection that asked: it needs no answer any more.
+  WITHDRAWN
+}
+
+enum ProjectEventKind {
+  DECISION
+  RELEASE
+  INCIDENT
+  PLAN_CHANGE
+  MILESTONE_CREATED
+  MILESTONE_RELEASED
+  MILESTONE_MOVED
+  SPRINT_STARTED
+  SPRINT_FINISHED
+  PEOPLE_ADDED
+  PEOPLE_REMOVED
+  AGENTS_ADDED
+  AGENTS_REMOVED
+  LEAD_CHANGED
+}
+
+/// What happened in a project that someone would look up in three months (Home and Questions spec, Events): the first four kinds are
+/// written by a person or an agent, the rest by hq with the change they record. Never edited or removed: a correction
+/// is an event that names the one it replaces, and an admin can only take the words out of one.
+model ProjectEvent {
+  id            String           @id @default(uuid())
+  projectId     String
+  project       Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  kind          ProjectEventKind
+  at            DateTime         @default(now())
+  /// What was written, or the milestone's or sprint's name as it was then. Null once its words are taken out, and for people and agents.
+  title         String?
+  reason        String?
+  /// An http or https address: "Open where this was decided".
+  link          String?
+  /// Who did or recorded it: a person, perhaps through a connection, or an agent; neither, hq itself. Not relations, so the row outlives them.
+  userId        String?
+  viaConnection String?
+  agentId       String?
+  /// Who made a decision; null when whoever recorded it did.
+  decidedById   String?
+  /// The connection of theirs that made it, when a correction keeps an agent's own decision as its.
+  decidedVia    String?
+  peopleIds     String[]
+  agentIds      String[]
+  milestoneId   String?
+  sprintId      String?
+  /// A milestone's date before and after it moved, or a sprint's first and last day.
+  fromDate      DateTime?        @db.Date
+  toDate        DateTime?        @db.Date
+  /// Someone added as an organisation admin who took the project over.
+  tookOver      Boolean          @default(false)
+  replacesId    String?          @unique
+  replaces      ProjectEvent?    @relation("EventReplaces", fields: [replacesId], references: [id], onDelete: Cascade)
+  replacedBy    ProjectEvent?    @relation("EventReplaces")
+  blankedAt     DateTime?
+  blankedById   String?
+
+  @@index([projectId, at, id])
+}
+
 model Notification {
   id          String   @id @default(cuid())
   userId      String
@@ -3468,6 +3697,9 @@ model Routine {
   /// Who set it up: a person, or an agent in a run when a person asked.
   createdByUserId       String?
   createdByAgentId      String?
+  /// Set on the routine that writes a status update, to the place it is of (`project:<id>`, `person:<id>`), as
+  /// PlaceArtefact.statusOf is, so a place never has two.
+  statusOf              String?      @unique
   /// Its place in the project's list of routines, the same for everyone; a new one goes last.
   position              Int          @default(0)
   runs                  RoutineRun[]

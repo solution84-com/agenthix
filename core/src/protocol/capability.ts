@@ -214,8 +214,8 @@ export function runnerBoundaryMismatch(args: {
 
 /**
  * Reads the run's person off a verified token's payload (`onBehalfOfUserId`),
- * or null when it is absent or malformed. Null means nobody started the run
- * (or hq minted the token before the claim existed), never a person's start.
+ * or null when it is absent or malformed. Every task run is signed with one, so
+ * null means hq minted the token before that, never that a person started it.
  */
 export function parseCapabilityOnBehalfOf(value: unknown): string | null {
   return typeof value === 'string' && value.length > 0 ? value : null
@@ -287,12 +287,12 @@ export interface CapabilityClaims {
    */
   startedBy: RunStartedBy
   /**
-   * The person the run's work is for, when a person started it inside a task:
-   * the sender of a message into the task's session, or whoever started the
-   * task run. A task the run creates is on their behalf (adr-0089). It says who
+   * The person the run's work is for, for a run inside a task: the sender of a
+   * message into the task's session, whoever started the task run or set its
+   * time, or else the task's owner when it started. A task the run creates is on their behalf (adr-0089). It says who
    * the work is for and authorises nothing (ADR-0060); hq still checks that
    * person's access wherever it is used. Absent for a plain chat (its person
-   * is its owner) and for a run nobody started (its task's person).
+   * is its owner), and in capabilities older than hq's signing of every task run.
    */
   onBehalfOfUserId?: string
   agentId: string

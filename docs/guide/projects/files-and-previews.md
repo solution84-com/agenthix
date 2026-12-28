@@ -27,15 +27,36 @@ Only a project administrator can back a project up or disconnect one. Connecting
 
 ## Artefacts
 
-An **artefact** is what an agent makes in a conversation for you to open and improve together: a page, a document, a diagram, a table of options, or any set of files. Ask for one in a conversation, for example "make a small page about our launch", and its card appears there. An artefact is kept with its conversation, not in **Files**, and always shows the agent's latest version. **Artefacts** in the conversation's **⋯** menu, with its count, lists its artefacts, last updated first, with **Recently deleted** under them. A project's **Artefacts** lists those of the conversations homed in it that you can read, its tasks' conversations included, newest first under **Today**, **This week** and **Older**, each naming its conversation; **Your artefacts** lists every one you can read.
+An **artefact** is what an agent makes in a conversation for you to open and improve together: a page, a document, a diagram, a table of options, or any set of files. Ask for one in a conversation, for example "make a small page about our launch", and its card appears there. An artefact made in a conversation is kept with it, not in **Files**, and always shows the agent's latest version. **Artefacts** in the conversation's **⋯** menu, with its count, lists its artefacts, last updated first, with **Recently deleted** under them. A project's **Artefacts** starts with [those the project keeps itself](#artefacts-kept-by-the-project). Under **From conversations** come those of the conversations homed in it that you can read, its tasks' conversations included, newest first under **Today**, **This week** and **Older**, each naming its conversation; **Your artefacts** lists every one you can read.
 
 An artefact opens full screen. An HTML page is drawn running, but sandboxed: it can run scripts and load its own files, and it can send nothing anywhere and open nothing on its own. A link in it opens in a new tab at once only for a place in Agenthix or on a short list of trusted sites; for any other, a dialog, **Leaving Agenthix**, shows the full address and opens it only when you select **Open**. A Mermaid diagram is drawn as a diagram. Any other file is drawn as it is in [Open and download files](open-and-download-files.md). With several artefacts in a conversation, the bar steps through them in the order they were first shown.
 
 Its bar has **Comments · n** to [comment](comments.md) on any part, **Chat** to talk about it beside it, and **Copy to…**. **⋯** has **Files (n)**, **Share…**, **Download** and **Delete**.
 
-- **Copy to…** copies its files into a new folder inside a folder you choose in a place, as ordinary files of that place from then on. The new folder is named after the artefact, and the screen says its name before you press; if a folder of that name is already there the new one gets a number, and nothing is replaced or merged. A copy goes only into the place the artefact came from, or, for one made in the whole conversation, any place you may write in; otherwise the screen says *This came from Payments; copy it there, or share it first*. An agent's `artefact_copy` follows the same rule.
+- **Copy to…** copies its files into a new folder inside a folder you choose in a place, as ordinary files of that place from then on. The new folder is named after the artefact, and the screen says its name before you press; if a folder of that name is already there the new one gets a number, and nothing is replaced or merged. A copy goes only into the place the artefact came from, or, for one made in the whole conversation, any place you may write in; otherwise the screen says *This came from Payments; copy it there, or share it first*. An agent's `artefact_copy` follows the same rule. For a project, **Copy it into** also offers **Project artefacts**, which keeps it as one of the project's own, with no folder to choose.
 - **Share…**, for an artefact made in a project's part of a conversation, puts all of it into the whole conversation, as a snapshot marked *shared from* the project, after a preview of who will see it. See [Conversations with other people](shared-conversations.md#what-each-person-sees).
 - **Delete** keeps it in **Recently deleted** for 30 days, where **Restore** brings it back. An organisation's retention setting may clear one sooner, and its card then says **Removed under the organisation's retention policy**. Deleting its conversation deletes its artefacts.
+
+### Artefacts kept by the project
+
+A project can keep artefacts of its own, listed first under **Kept by the project**. Everyone who works in the project sees them, and they stay when a conversation is deleted. A Viewer and a Planner don't see them. There are three ways to add one:
+
+- **Copy to…** on an artefact in a conversation, then **Project artefacts**. The original stays in its conversation, and changing one doesn't change the other.
+- An agent working in the project, when you ask it to publish something there. An agent that can only read can't.
+- A tool of yours that writes through a [connection](../your-tools/connections.md) with **Write pages**.
+
+Each row says who last updated it and when. Publishing can send only the files that changed, and the others stay; earlier versions aren't kept. So a page can read its numbers from a file of its own, such as `data.json`, that [a script keeps up to date](../your-tools/connections.md#work-from-a-terminal-with-agenthix-cli). **Delete** moves it to **Recently deleted** at the end of the list, where **Restore** brings it back for 30 days. These artefacts take no comments.
+
+## Status update
+
+A project's **Status update** is one page that an agent writes and designs: how the project is going, the risks, what was learned and why dates moved. Everyone who works in the project sees it, with who updated it and when; a Viewer and a Planner don't. **Full screen** opens it over the whole window, and **⋯** has its files, **Download** and **Delete**.
+
+**Status update** in **Your space** is your own, across your projects. Only you see it.
+
+Nothing writes it until you ask. There are two ways, and both can be used:
+
+- **Turn on**, on the page. An agent that works in the project then writes it at 18:00, Monday to Friday. From then on the page says who writes it and when, with **Write one now**, **Change** and **Turn off**. It is a [routine](../automation/routines.md) like any other: **Change** opens it, to give it another agent, another time or other instructions, and it runs on behalf of whoever changed it last. An agent that can only read can't write it.
+- A tool of yours, through a [connection](../your-tools/connections.md) with **Write pages**.
 
 ## Knowledge
 

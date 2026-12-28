@@ -6,7 +6,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen } from '@testing-library/react'
-import { ARTEFACT_PAGE_LINK_MESSAGE } from '@agenthix/core'
+import { ARTEFACT_PAGE_CHANGE_MESSAGE, ARTEFACT_PAGE_LINK_MESSAGE } from '@agenthix/core'
 import { PageFrame, pageSource } from '../renderers/page/pageRenderer'
 import { DiagramView, diagramViewerSource } from '../renderers/diagram/diagramRenderer'
 import { facts } from './testKit'
@@ -205,5 +205,35 @@ describe('a part picked inside a page (comments spec section 7; security rules 1
     // Out of Comments mode, it is told nothing more.
     fireEvent.load(frame)
     expect(post).not.toHaveBeenCalled()
+  })
+})
+
+describe('a page open while its data changes', () => {
+  const NEXT = 'https://files.example.org/t/d.e.f/index.html'
+  const SENT = { type: ARTEFACT_PAGE_CHANGE_MESSAGE, at: '/t/d.e.f', paths: ['data.json'] }
+  const opened = () => {
+    const view = render(<PageFrame {...props()} />)
+    const frame = view.container.querySelector('iframe')!
+    const post = vi.spyOn(frame.contentWindow!, 'postMessage')
+    const said = () => post.mock.calls.filter(c => (c[0] as { type?: string }).type === ARTEFACT_PAGE_CHANGE_MESSAGE)
+    return { ...view, frame, said }
+  }
+
+  it('keeps the frame where it is and hands it what changed, once', () => {
+    const { frame, rerender, said } = opened()
+    fireEvent.load(frame)
+    rerender(<PageFrame {...props({ link: NEXT, changed: ['data.json'] })} />)
+    rerender(<PageFrame {...props({ link: NEXT, changed: ['data.json'] })} />)
+    expect(frame.getAttribute('src')).toBe('https://files.example.org/t/a.b.c#entry=index.html')
+    expect(said()).toEqual([[SENT, 'https://files.example.org']])
+  })
+  it('goes to the new address when more than data changed, or before the page has loaded', () => {
+    const { frame, rerender, said } = opened()
+    rerender(<PageFrame {...props({ link: NEXT, changed: ['data.json'] })} />)
+    expect(frame.getAttribute('src')).toBe('https://files.example.org/t/d.e.f#entry=index.html')
+    fireEvent.load(frame)
+    rerender(<PageFrame {...props()} />)
+    expect(frame.getAttribute('src')).toBe('https://files.example.org/t/a.b.c#entry=index.html')
+    expect(said()).toEqual([])
   })
 })

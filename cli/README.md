@@ -31,7 +31,8 @@ address from `--hq` or `AGENTHIX_HQ_URL`, either of which wins over the saved on
 else can read is refused (Windows has no such check, so keep the file in your own profile). The token is never given on
 the command line, and never printed.
 
-**Output.** A list prints as a table and anything else as `key: value` lines. `--json` prints the whole answer as JSON;
+**Output.** A list prints as a table and anything else as `key: value` lines; a note on standard error names the fields a
+table leaves out, ids of other things aside. Answers people gave print in full. `--json` prints the whole answer as JSON;
 `--json key,title` prints only those fields of each item. Before the command's words, fields are given as
 `--json=key,title`, since a word after a bare `--json` there is the command's. There is no query language: pipe `--json`
 to `jq`.
@@ -40,6 +41,21 @@ to `jq`.
 across pages: 50 items by default, `--limit <n>` for up to n, `--all` for every one. When more remain, standard error
 says how many there are. On a command that doesn't page, `--limit` is the tool's own flag, if it has one.
 `get_task_details` pages its comments separately (`--comments-cursor`), which the client does not follow for you.
+
+**Text from a file.** Any flag that takes text can take it from a file instead: add `-file` to its name (`-` for standard
+input). So a page's words need no quoting:
+
+```sh
+agenthix-cli knowledge write shop:processes/refunds.md --content-file refunds.md
+```
+
+**Files.** A command that takes a list of files, such as `artefacts publish`, sends a text file with `--file <path>`, by its
+own name, or by another with `--file <name>=<path>`; give it again for more. Other files of the artefact stay as they are:
+
+```sh
+version=$(agenthix-cli artefacts read "$id" --json | jq -r .version)
+agenthix-cli artefacts publish --project SHOP --id "$id" --version "$version" --file data.json
+```
 
 **Many calls from one file.** `--input <file>` (`-` for standard input) runs the command once for each line of a file of
 JSON lines; each line is one call's arguments, named as the tool names them (`projectId`, not `--project`), over the
@@ -60,7 +76,7 @@ Exit codes:
 |---|---|
 | 0 | Done |
 | 1 | Failed: hq could not do it (for example the request conflicts with a change made meanwhile, or its arguments are wrong), or sent an answer the client cannot read |
-| 2 | Wrong usage: an unknown command or flag, or no token or address |
+| 2 | Wrong usage: an unknown command or flag, a needed one left out, or no token or address |
 | 3 | Refused: the token is unknown, expired or revoked, or the connection or its person may not do this, such as a command for a project outside the connection's projects |
 | 4 | Not found: what was named isn't there; a request or a page outside the connection's projects reads as not there |
 | 5 | Unreachable: hq, or what it needs (such as a site), is not answering; trying again later may work |

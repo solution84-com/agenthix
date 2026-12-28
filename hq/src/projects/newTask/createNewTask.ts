@@ -31,6 +31,7 @@ export function createArgs(projectId: string, v: NewTaskValues, workspaceId: str
     priority: v.priority,
     typeId: v.typeId,
     ...(v.columnId ? { columnId: v.columnId } : {}),
+    ...(seesWork && v.ownerId ? { ownerUserId: v.ownerId } : {}),
     ...(agentId ? { assignedAgentId: agentId } : {}),
     ...(agentId && v.modelChoice ? { modelChoice: v.modelChoice } : {}),
     ...(workspaceId ? { workspaceId } : {}),

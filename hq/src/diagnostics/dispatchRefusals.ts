@@ -13,7 +13,7 @@
 import { HttpError } from 'wasp/server'
 import { OnBehalfOfLostAccessError } from '../projects/taskOnBehalfOf'
 import { NOTHING_STARTS_WHEN_CLOSED } from '../projects/closedProject'
-import { RunPersonLostAccessError, TaskRewordedError } from '../agents/taskExecutionReasons'
+import { RunPersonLostAccessError, TaskOwnerUnreadError, TaskRewordedError } from '../agents/taskExecutionReasons'
 import { SessionClosedError } from '../sessions/closedSession'
 import { runFailureAdvice, type Advice } from './errorAdvice'
 import { recordError } from './recordedErrors'
@@ -34,7 +34,7 @@ const REFUSALS: Record<string, Advice> = {
   'refused-lost-access': {
     kind: 'refused-lost-access',
     title: 'A task could not start: the person it is done for has lost access to its project',
-    advice: 'A project admin chooses someone else for the task, and it can be run again.',
+    advice: 'Someone who works in the project chooses another owner for the task, and it can be run again.',
   },
   'refused-starter-lost-access': {
     kind: 'refused-starter-lost-access',
@@ -76,7 +76,7 @@ export async function reachingSite<T>(call: () => Promise<T>): Promise<T> {
 }
 
 function refusalOf(err: unknown): { advice: Advice; detail: string | null } | null {
-  if (err instanceof TaskRewordedError) return null
+  if (err instanceof TaskRewordedError || err instanceof TaskOwnerUnreadError) return null
   if (err instanceof OnBehalfOfLostAccessError) return { advice: REFUSALS['refused-lost-access'], detail: null }
   if (err instanceof RunPersonLostAccessError) return { advice: REFUSALS['refused-starter-lost-access'], detail: null }
   if (err instanceof SessionClosedError) return { advice: REFUSALS['refused-closed-conversation'], detail: null }

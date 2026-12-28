@@ -170,9 +170,9 @@ describe('ticking lines (T4)', () => {
     expect(onOpen).not.toHaveBeenCalled()
   })
 
-  it('has no tick boxes outside the planning view until something is ticked', () => {
+  it('has its tick boxes on a wide list only, outside the planning view, until something is ticked', () => {
     render(<TasksList rows={[row()]} kind="project" now={NOW} onOpen={vi.fn()} emptyText="" selection={{ selected: new Set(), boxes: false, onToggle: vi.fn(), onLongPress: vi.fn() }} />)
-    expect(screen.queryByRole('checkbox')).toBeNull()
+    expect(screen.getByRole('checkbox').className).toMatch(/hidden @2xl:flex/)
   })
 })
 
@@ -231,11 +231,19 @@ describe('the header: search, filter chips, Fields and sort (T3) @SC-1815 @SC-51
     expect(props.onSearch).toHaveBeenCalledWith('pricing')
   })
 
+  it('keeps the chosen owner’s name for the chip', () => {
+    const props = header({ options: { ...options, owners: [{ id: 'u2', name: 'Sam Okafor' }] } })
+    fireEvent.click(screen.getByRole('button', { name: 'Filter' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Owner' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Sam Okafor' }))
+    expect(props.onFilters).toHaveBeenCalledWith({ ownerUserId: 'u2', ownerName: 'Sam Okafor' })
+  })
+
   it('offers a project’s filters, its custom fields among them, and sets one from Filter', () => {
     const props = header()
     fireEvent.click(screen.getByRole('button', { name: 'Filter' }))
     expect(screen.getAllByRole('menuitem').map(m => m.textContent)).toEqual([
-      'Type', 'Status', 'Parent', 'Sprint', 'Agent', 'Priority', 'Launch stage', 'Operational', 'Archived',
+      'Type', 'Status', 'Parent', 'Sprint', 'Owner', 'Agent', 'Priority', 'Launch stage', 'Operational', 'Archived',
     ])
     fireEvent.click(screen.getByRole('menuitem', { name: 'Launch stage' }))
     fireEvent.click(screen.getByRole('menuitem', { name: 'Copy' }))

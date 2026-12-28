@@ -191,9 +191,9 @@ describe('addAgentToProject places no site requirement on the agent', () => {
     const otherProject = await makeProject({ executionSiteId: siteB.id })
     const project = await makeProject({ executionSiteId: siteA.id })
     const agent = await makeAgent()
-    await addAgentToProject({ projectId: otherProject.id, agentId: agent.id })
+    await addAgentToProject({ projectId: otherProject.id, agentId: agent.id }, null)
 
-    await addAgentToProject({ projectId: project.id, agentId: agent.id })
+    await addAgentToProject({ projectId: project.id, agentId: agent.id }, null)
 
     const assignment = await prisma.projectAgent.findUnique({
       where: { projectId_agentId: { projectId: project.id, agentId: agent.id } },

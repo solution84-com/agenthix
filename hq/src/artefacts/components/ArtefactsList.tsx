@@ -43,7 +43,7 @@ export function ArtefactsList({ query, rows, empty, heading }: {
         {read.nudge}
         {groupByRecency(rows).map(group => (
           <section key={group.label} aria-label={group.label}>
-            <h3 className="mt-3 text-micro font-medium uppercase tracking-wide text-text-muted">{group.label}</h3>
+            <h4 className="mt-3 text-micro font-medium uppercase tracking-wide text-text-muted">{group.label}</h4>
             <ul className="mt-1 space-y-0.5">
               {group.rows.map(row => (
                 <li key={row.id}>

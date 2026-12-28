@@ -4,6 +4,8 @@
  * one `@agenthix/ui/tasks`' `TaskListPageData` draws, so a page passes it on as it is.
  */
 import type { ExecutionState, TaskPointer, TaskState, TaskTypeKind } from '@agenthix/core'
+import type { ConnectedAgent } from '../holder/view'
+import type { TaskWaitsFor } from '../../questions/waiting'
 import type { TaskListCounts } from './taskListRules'
 
 export type TaskListRowWire = {
@@ -19,9 +21,15 @@ export type TaskListRowWire = {
   /** Its column, by name; a task not placed yet shows its state's name. */
   column: { id: string | null; name: string }
   project: { id: string; key: string; name: string }
+  /** Whose task it is; someone erased is "Former member". */
+  owner: { userId: string; name: string }
   agent: { id: string; name: string; handle: string } | null
+  /** The connected agent that does it, when no agent of the project does. */
+  connectedAgent: ConnectedAgent | null
   /** What its run is doing, after the state, in its avatar's words ("asked you something"); null to someone who doesn't see the work. */
   runDetail: string | null
+  /** Whom it waits for an answer from (Home and Questions spec, O10); null for nobody. */
+  waitsFor: TaskWaitsFor | null
   /** The task it is a subtask of, as the reader is shown it. */
   parent: TaskPointer | null
   sprint: { id: string; name: string } | null
@@ -54,6 +62,8 @@ export type TaskListPageWire = {
     /** The parents the rows have, and the rows that may have subtasks, of those the reader can open, with their keys. */
     parents: Array<TaskListOption & { key: string }>
     sprints: TaskListOption[]
+    /** Whose tasks the rows are; none on Your tasks, which are all the reader's own. */
+    owners: TaskListOption[]
     agents: TaskListOption[]
     projects: TaskListOption[]
     /** A project's single-select fields with their options; none on Your tasks. */

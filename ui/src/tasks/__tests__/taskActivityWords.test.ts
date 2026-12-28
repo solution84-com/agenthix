@@ -19,6 +19,27 @@ describe("a task's activity in words, one line each", () => {
     expect(text(row('ASSIGNED', { detail: { fromAgentId: 'w', toAgentId: null } }))).toBe('Sam Okafor unassigned Writer')
   })
 
+  it('says who took a task from whom, and who gave their own to nobody', () => {
+    expect(text(row('ASSIGNED', { name: 'You', detail: { fromAgentId: 'w', toAgentId: null, toName: 'You' } }))).toBe('You took it from Writer')
+    expect(text(row('ASSIGNED', { name: 'You', detail: { fromAgentId: null, toAgentId: null, toName: 'You' } }))).toBe('You took it')
+    expect(text(row('ASSIGNED', { name: 'You', detail: { fromAgentId: null, toAgentId: null, fromName: 'You' } }))).toBe('You unassigned yourself')
+  })
+
+  it('keeps a question with its answer, and says who sent one back', () => {
+    const detail = { questionId: 'q1', title: 'Which floor?', forName: 'You', state: 'ANSWERED', answer: 'Oak. Both rooms' }
+    const lines = activityLines([row('QUESTION_SETTLED', { name: 'You', detail }), row('QUESTION_ASKED', { name: 'Codex, for Sam', detail })], names)
+    expect(lines.map(l => l.text)).toEqual(['You answered “Which floor?”: Oak. Both rooms', 'Codex, for Sam asked you: Which floor?'])
+    expect(lines.map(l => l.questionId)).toEqual(['q1', 'q1'])
+    expect(text(row('QUESTION_SETTLED', { detail: { ...detail, state: 'NOT_THEIRS', answer: null } }))).toBe('“Which floor?” went back to the agent: it isn’t for Sam Okafor to answer')
+    expect(text(row('QUESTION_SETTLED', { name: 'You', detail: { ...detail, forName: 'You', state: 'NOT_THEIRS', answer: null } }))).toContain('it isn’t for you to answer')
+  })
+
+  it('says who withdrew a question and why, never as an answer', () => {
+    const detail = { questionId: 'q1', title: 'Which floor?', forName: 'You', state: 'WITHDRAWN', answer: null, reason: 'The oak is sold out' }
+    expect(text(row('QUESTION_SETTLED', { name: 'Codex, for Sam', detail }))).toBe('Codex, for Sam withdrew “Which floor?”: The oak is sold out')
+    expect(text(row('QUESTION_SETTLED', { name: 'Codex, for Sam', detail: { ...detail, reason: null } }))).toBe('Codex, for Sam withdrew “Which floor?”')
+  })
+
   it('names the sprint and a custom field by their words, never by their ids', () => {
     expect(text(row('EDITED', { name: 'You', detail: { fields: ['sprintId', 'field:f1'] } }))).toBe('You changed its sprint and the Severity')
     expect(text(row('EDITED', { name: 'You', detail: { fields: ['field:gone'] } }))).toBe('You changed a field')

@@ -26,7 +26,7 @@ flowchart TD
 |---|---|---|
 | Shown in full | `CONVERSATION_MUST_HAVES` in `core/src/harness/toolSearch.ts`, and while they apply the approval, cancel, keep-listening, live-preview and folded-history tools (`hq/src/conversations/tools/foldedTools.ts`) | `RUN_MUST_HAVES`, the code tools only for code work and the app tools only with the live preview on (`site/src/server/mcp/mcpServer.ts`), and the harness's own file and shell tools, which are never folded |
 | Named, not shown | every other tool the turn may use, by name under a plain label for its area (`areaLines`), in the conversation's instructions (`lead/instructions.ts`) | the same lines, after the platform tools' instructions in the MCP server's own instructions |
-| Never offered | a tool at Never; the legacy tools in `WITHDRAWN_FROM_AGENTS` | the same, and a tool at Ask in a run nobody can approve |
+| Never offered | a tool at Never; the legacy tools in `WITHDRAWN_FROM_AGENTS` | the same |
 
 `find_tools` and `use_tool` are added once anything is folded. The tool list does not change within a conversation,
 so the provider's cached prefix stays whole. A tool connected from outside is named only by its connector, so the lines

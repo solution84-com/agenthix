@@ -4,7 +4,7 @@
  * state and agent, never its rank, which is only its place in the project's order.
  */
 import { HttpError, prisma } from 'wasp/server'
-import type { BoardFilter, TaskMilestonePointer, TaskPointer } from '@agenthix/core'
+import { isReportQuiet, type AgentReport, type BoardFilter, type TaskMilestonePointer, type TaskPointer } from '@agenthix/core'
 import { boardCard, CARD_SELECT, type BoardCard, type CardRow } from '../../projects/boardCardService'
 import { checkedParent, seenParent, type CheckedParentId } from '../../projects/planning/parent'
 import { changeBlockers, checkedBlocker, readBlockers, type Blocker, type CheckedBlockerId } from '../../projects/planning/blockers'
@@ -30,6 +30,8 @@ export type ToolTask = {
   executionState: string | null
   priority: string
   agent: { id: string; name: string } | null
+  /** The connected agent that does it, when no agent of the project does: the connection's name, and whose it is. */
+  connectedAgent?: { name: string; for: { id: string; name: string }; reported?: { state: string; at: string; where: string | null; quiet?: true } }
   sprintId: string | null
   parent: ToolParent | null
   /** The products it is for, by id; left out when it names none. */
@@ -78,12 +80,17 @@ export async function toolTasks(rows: CardRow[], reader: TasksReader, ctx: Calle
   })
 }
 
+/** `quiet`: it said it was running, and has said nothing for ten minutes. */
+const reportedForTool = (r: AgentReport | undefined) =>
+  (r ? { reported: { state: r.state.toLowerCase(), at: r.at, where: r.where, ...(isReportQuiet(r, new Date()) ? { quiet: true as const } : {}) } } : {})
+
 /** A board's card, as the tools answer it. */
 export function toolTaskOfCard(c: BoardCard, ctx: CallerContext): ToolTask {
   return {
     taskId: c.id, key: c.key, title: c.title, type: c.type?.name ?? null, column: c.column?.name ?? null,
     columnId: c.column?.id ?? null, state: c.state, executionState: c.executionState, priority: c.priority,
-    agent: c.agent ? { id: c.agent.id, name: c.agent.name } : null, sprintId: c.sprintId,
+    agent: c.agent ? { id: c.agent.id, name: c.agent.name } : null,
+    ...(c.connectedAgent ? { connectedAgent: { name: c.connectedAgent.via, for: { id: c.connectedAgent.userId, name: c.connectedAgent.name }, ...reportedForTool(c.connectedAgent.report) } } : {}), sprintId: c.sprintId,
     parent: toolParent(c.parent, c.key, ctx),
   }
 }

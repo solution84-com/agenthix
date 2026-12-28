@@ -15,9 +15,10 @@ import { prisma } from 'wasp/server'
 import type { Agent, Task } from '@prisma/client'
 import { Logger } from '../server/utils/logger'
 import { taskRunner } from '../agents/TaskRunner'
-import { NO_AGENT_REASON } from '../agents/taskExecutionReasons'
+import { CONNECTED_AGENT_HAS_IT_REASON, NO_AGENT_REASON, SETTER_LEFT_REASON } from '../agents/taskExecutionReasons'
+import { notifyTaskWaiting } from '../agents/taskWaitingNotification'
 import { dueBy } from './dueTime'
-import { personQueuer } from '../projects/taskOnBehalfOf'
+import { personMayWorkInProject, personQueuer } from '../projects/taskOnBehalfOf'
 import { askedToStart } from '../projects/taskQueueing'
 
 const logger = new Logger('ScheduledStart')
@@ -55,15 +56,18 @@ export async function startSchedulesDue(now: Date): Promise<number> {
   return started
 }
 
+async function notStarted(task: Task, runStateReason: string): Promise<void> {
+  await prisma.task.update({ where: { id: task.id }, data: { runStateReason } })
+  await notifyProjectBoards(task.projectId)
+}
+
 async function startScheduledTask(task: Task & { assignedAgent: Agent | null }): Promise<void> {
   // Already under way (a person pressed Run before its time): that run is its start.
   if (task.runState === 'RUN_ACTIVE') return
 
   const agent = task.assignedAgent
   if (!agent) {
-    await prisma.task.update({ where: { id: task.id }, data: { runStateReason: NO_AGENT_REASON } })
-    await notifyProjectBoards(task.projectId)
-    return
+    return notStarted(task, task.assignedUserId ? CONNECTED_AGENT_HAS_IT_REASON : NO_AGENT_REASON)
   }
 
   // A failed or blocked run waits for a person (spec §6): its time passing does
@@ -74,9 +78,17 @@ async function startScheduledTask(task: Task & { assignedAgent: Agent | null }):
     return
   }
 
+  // It is theirs, with their access, so not once they work here no more (Home and Questions, O7). Where they are its owner too, the
+  // start itself blocks the task until a project admin chooses another (adr-0089).
+  if (task.scheduleSetByUserId && task.scheduleSetByUserId !== task.onBehalfOfUserId && !(await personMayWorkInProject(task.projectId, task.scheduleSetByUserId))) {
+    await notStarted(task, SETTER_LEFT_REASON)
+    await notifyTaskWaiting(task.id, 'It did not start at its time: whoever set the time can no longer work in this project. Press Run to start it as yours.')
+    return
+  }
   // Queued on behalf of the person behind the schedule (adr-0089), only from no
   // run pending or one already queued — never over a run that started meanwhile.
-  const queuer = personQueuer(task.scheduleSetByUserId ?? task.onBehalfOfUserId)
+  // With nobody known to have set it, it is nobody's start: it has the owner's access only as any other such start does.
+  const queuer = task.scheduleSetByUserId ? personQueuer(task.scheduleSetByUserId) : null
   const { count } = await prisma.task.updateMany({
     where: { id: task.id, archived: false, runState: { in: ['RUN_NONE', 'RUN_QUEUED'] } },
     data: askedToStart('schedule', queuer, SCHEDULED_START_REASON),

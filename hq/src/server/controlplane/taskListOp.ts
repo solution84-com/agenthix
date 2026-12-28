@@ -14,6 +14,7 @@ import { LIST_TASKS_MAX } from '@agenthix/core'
 import type { CallerContext } from './types'
 import { ControlPlaneError } from './types'
 import { requireProjectEntitlement } from './authorize'
+import { callingAgent, isMe } from '../../projects/holder/toolHolder'
 import { CARD_SELECT, RANK_ORDER } from '../../projects/boardCardService'
 import { currentSprintId } from '../../projects/boardViewService'
 import { filterParentOf, toolTasks } from './taskToolShapes'
@@ -39,6 +40,8 @@ interface ListTasksArgs {
   /** Operational, by itself or from above; false, the rest. */
   operational?: boolean
   includeArchived?: boolean
+  /** due: the soonest due first, those with no due date last. Default: the project's order. */
+  order?: 'rank' | 'due'
   limit?: number
   /** The last page's nextCursor. */
   cursor?: string
@@ -47,19 +50,31 @@ interface ListTasksArgs {
 const DEFAULT_LIMIT = 50
 const BAD_CURSOR = 'That cursor is not one list_tasks gave: pass the nextCursor of the last page, or leave it out to start from the first task'
 
-type Cursor = { r: string | null; n: number }
+/** The last task given: its rank, or its due date (ISO) in a list by due date, and its number. */
+type Cursor = { r: string | null; n: number } | { d: string | null; n: number }
 
 const isCursor = (v: unknown): v is Cursor =>
-  typeof v === 'object' && v !== null && ((v as Cursor).r === null || typeof (v as Cursor).r === 'string') && Number.isInteger((v as Cursor).n)
+  typeof v === 'object' && v !== null && Number.isInteger((v as Cursor).n) &&
+  ('r' in v ? v.r === null || typeof v.r === 'string' : 'd' in v && (v.d === null || (typeof v.d === 'string' && !Number.isNaN(Date.parse(v.d)))))
 
-function readCursor(raw: unknown): Cursor {
+const DUE_ORDER = [{ planFinish: { sort: 'asc', nulls: 'last' } }, { number: 'asc' }] satisfies Prisma.TaskOrderByWithRelationInput[]
+
+/** The cursor of a page of a list in this order; one of the other order's list is refused. */
+function readCursor(raw: unknown, byDue: boolean): Cursor {
   const cursor = decodeCursor(raw, isCursor)
-  if (!cursor) throw new ControlPlaneError('invalid', BAD_CURSOR)
+  if (!cursor || 'd' in cursor !== byDue) throw new ControlPlaneError('invalid', BAD_CURSOR)
   return cursor
 }
 
-/** The tasks after the cursor's in RANK_ORDER: a higher rank, the same rank and a higher number, then the unranked. */
-function after({ r, n }: Cursor): Prisma.TaskWhereInput {
+/** The tasks after the cursor's in its order: a higher rank (or later due), the same and a higher number, then those with none. */
+function after(cursor: Cursor): Prisma.TaskWhereInput {
+  const { n } = cursor
+  if ('d' in cursor) {
+    if (cursor.d === null) return { planFinish: null, number: { gt: n } }
+    const due = new Date(cursor.d)
+    return { OR: [{ planFinish: { gt: due } }, { planFinish: due, number: { gt: n } }, { planFinish: null }] }
+  }
+  const { r } = cursor
   if (r === null) return { rank: null, number: { gt: n } }
   return { OR: [{ rank: { gt: r } }, { rank: r, number: { gt: n } }, { rank: null }] }
 }
@@ -77,7 +92,10 @@ export async function listTasksOp(ctx: CallerContext, args: ListTasksArgs) {
   if (args.typeId) where.typeId = args.typeId
   if (args.state) where.state = args.state
   if (args.executionState) where.executionState = args.executionState
-  if (args.assignedAgentId) where.assignedAgentId = args.assignedAgentId
+  if (args.assignedAgentId) {
+    const agent = isMe(args.assignedAgentId) ? callingAgent(ctx) : { kind: 'agent' as const, agentId: args.assignedAgentId }
+    Object.assign(where, agent.kind === 'agent' ? { assignedAgentId: agent.agentId } : { assignedConnectionId: agent.connectionId })
+  }
   if (args.optionId) where.fieldValues = { some: { optionId: args.optionId } }
   // labels is a JSON list of strings: containment matches one element exactly, never part of one.
   if (args.label !== undefined) where.labels = { array_contains: [args.label] }
@@ -96,22 +114,23 @@ export async function listTasksOp(ctx: CallerContext, args: ListTasksArgs) {
     where.sprintId = current
   } else if (args.sprintId) where.sprintId = args.sprintId
 
+  const byDue = args.order === 'due'
   const limit = Math.min(Math.max(args.limit ?? DEFAULT_LIMIT, 1), LIST_TASKS_MAX)
-  const page: Prisma.TaskWhereInput = args.cursor !== undefined ? { AND: [where, after(readCursor(args.cursor))] } : where
+  const page: Prisma.TaskWhereInput = args.cursor !== undefined ? { AND: [where, after(readCursor(args.cursor, byDue))] } : where
   const [found, total, fromHere] = await Promise.all([
-    prisma.task.findMany({ where: page, select: { ...CARD_SELECT, rank: true, labels: true }, orderBy: RANK_ORDER, take: limit + 1 }),
+    prisma.task.findMany({ where: page, select: { ...CARD_SELECT, rank: true, labels: true, planFinish: true }, orderBy: byDue ? DUE_ORDER : RANK_ORDER, take: limit + 1 }),
     prisma.task.count({ where }),
     args.cursor !== undefined ? prisma.task.count({ where: page }) : null,
   ])
   const rows = found.slice(0, limit)
   const last = rows[rows.length - 1]!
-  const nextCursor = found.length > limit ? encodeCursor({ r: last.rank, n: last.number } satisfies Cursor) : null
+  const nextCursor = found.length > limit ? encodeCursor((byDue ? { d: last.planFinish?.toISOString() ?? null, n: last.number } : { r: last.rank, n: last.number }) satisfies Cursor) : null
   const first = total - (fromHere ?? total) + 1
   const note = total > rows.length
-    ? `Tasks ${first} to ${first + rows.length - 1} of ${total}, in the project's order${nextCursor ? '; for the rest, call again with cursor set to nextCursor' : ''}`
+    ? `Tasks ${first} to ${first + rows.length - 1} of ${total}, ${byDue ? 'soonest due first' : "in the project's order"}${nextCursor ? '; for the rest, call again with cursor set to nextCursor' : ''}`
     : null
   const above = await readPlanAbove(rows.map(r => r.id))
-  const tasks = (await toolTasks(rows, reader, ctx)).map((task, i) => ({ ...task, labels: labelsOf(rows[i]!.labels), ...(operationalOf(above, rows[i]!.id) ? { operational: true } : {}) }))
+  const tasks = (await toolTasks(rows, reader, ctx)).map((task, i) => ({ ...task, labels: labelsOf(rows[i]!.labels), due: rows[i]!.planFinish?.toISOString().slice(0, 10) ?? null, ...(operationalOf(above, rows[i]!.id) ? { operational: true } : {}) }))
   return { tasks, total, nextCursor, ...(note ? { note } : {}) }
 }
 

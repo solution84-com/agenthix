@@ -17,6 +17,7 @@
  */
 import { ARTEFACT_PAGE_LINK_MESSAGE } from './pagePolicy.js'
 import { ARTEFACT_PAGE_PICK_MESSAGE, ARTEFACT_PAGE_PICKING_MESSAGE, ARTEFACT_PAGE_PICK_SCRIPT, ARTEFACT_PAGE_POINTING_MESSAGE } from './pagePick.js'
+import { ARTEFACT_PAGE_CHANGE_SCRIPT, WRAPPER_READS_CHANGE } from './pageChange.js'
 import { ARTEFACT_PAGE_PIN_SCRIPT, ARTEFACT_PAGE_PINS_MESSAGE, ARTEFACT_PAGE_PLACES_MESSAGE } from './pagePins.js'
 
 const PICK = JSON.stringify(ARTEFACT_PAGE_PICK_MESSAGE)
@@ -39,17 +40,19 @@ export const ARTEFACT_WRAPPER_ENTRY_PARAM = 'entry'
  * parts whose pins hq draws (`pagePins.ts`) come only from its parent on hq's origin, rebuilt field by field, and are
  * handed down again when the page loads; the places the page reports go to hq only while it holds parts, each rebuilt
  * as a key and four numbers, or a key and `lost`. While picking, where the pointer's outline goes is passed on too, as
- * four numbers or none.
+ * four numbers or none. Which data files changed since the page was opened (`pageChange.ts`) comes from hq alone too, and
+ * is handed down again when the page loads.
  */
 export const ARTEFACT_WRAPPER_SCRIPT =
   "(function(){var m=/^entry=([^&]*)$/.exec(location.hash.slice(1));var e=m?decodeURIComponent(m[1]):'';" +
-  "var ok=e&&e.split('/').every(function(p){return p&&p!=='.'&&p!=='..'&&!/[\\\\\\u0000-\\u001f]/.test(p)});" +
-  "var f=document.getElementById('page');if(!ok){return}" +
+  "function plain(p){return p.split('/').every(function(s){return s&&s!=='.'&&s!=='..'&&!/[\\\\\\u0000-\\u001f]/.test(s)})}" +
+  "var f=document.getElementById('page');if(!e||!plain(e)){return}" +
   "f.src=location.pathname+'/'+e.split('/').map(encodeURIComponent).join('/');" +
   "var hq=document.querySelector('meta[name=hq-origin]').content;var picking=false;" +
+  WRAPPER_READS_CHANGE + 'var changed=null;' +
   "var pins=[],reveal=null;function k(v){return typeof v==='number'&&v>=0&&v<200&&Math.floor(v)===v}" +
   `function tell(){if(!f.contentWindow)return;f.contentWindow.postMessage({type:${PICKING},picking:picking},'*');` +
-  `f.contentWindow.postMessage({type:${PINS},parts:pins,reveal:reveal},'*')}` +
+  `f.contentWindow.postMessage({type:${PINS},parts:pins,reveal:reveal},'*');if(changed)f.contentWindow.postMessage(changed,'*')}` +
   "f.addEventListener('load',tell);" +
   "function s(v,n){return typeof v==='string'&&v.length>0&&v.length<=n?v:null}" +
   "function x(v){return typeof v==='number'&&isFinite(v)?v:null}" +
@@ -61,7 +64,8 @@ export const ARTEFACT_WRAPPER_SCRIPT =
   "addEventListener('message',function(v){var d=v.data;" +
   `if(v.source===parent&&v.origin===hq){if(d&&d.type===${PICKING}&&typeof d.picking==='boolean'){picking=d.picking;tell()}` +
   `else if(d&&d.type===${PINS}&&Array.isArray(d.parts)){var q=[];for(var i=0;i<d.parts.length&&i<200;i++){var o=d.parts[i],r=o&&k(o.key)?part(o):null;if(r){r.key=o.key;q.push(r)}}` +
-  "pins=q;reveal=k(d.reveal)?d.reveal:null;tell()}return}" +
+  "pins=q;reveal=k(d.reveal)?d.reveal:null;tell()}" +
+  "else if(d){var g=change(d);if(g){changed=g;tell()}}return}" +
   "if(v.source!==f.contentWindow)return;" +
   `if(d&&d.type===${JSON.stringify(ARTEFACT_PAGE_LINK_MESSAGE)}&&typeof d.href==='string')` +
   `parent.postMessage({type:${JSON.stringify(ARTEFACT_PAGE_LINK_MESSAGE)},href:d.href},hq);` +
@@ -76,7 +80,7 @@ export const ARTEFACT_WRAPPER_SCRIPT =
 export const ARTEFACT_WRAPPER_STYLE = 'html,body,iframe{margin:0;border:0;width:100%;height:100%;display:block}'
 
 /** SHA-256 of each, as CSP names them; `pageServing.test.ts` checks they are the script's and style's own. */
-export const ARTEFACT_WRAPPER_SCRIPT_HASH = 'sha256-YpbcoCxuKnri7filAW9RK8ljensUQqVBdDfOEUxiBdU='
+export const ARTEFACT_WRAPPER_SCRIPT_HASH = 'sha256-zG1Adp7P0MdcyH5FclDdjWLnQ2tqjkGt7AgsFREg6Z4='
 export const ARTEFACT_WRAPPER_STYLE_HASH = 'sha256-Apyktckb/ejvW5DD4ynkj/+N2CGpcPZ9BpOdXuy4prk='
 
 const escapeAttribute = (value: string) =>
@@ -125,11 +129,11 @@ export function artefactWrapperPolicy(opts: { appOrigin: string; filesHost: stri
  * leaves the folder is stopped and sent to the viewer, which decides; a link inside the folder is followed as usual.
  * Then `resourceHintGuard`, best effort. Ahead of all of it, Comments mode's pick script (`pagePick.ts`), which does
  * nothing until the wrapper says the viewer is picking, and the pin script (`pagePins.ts`), which reports nothing until
- * it is given parts.
+ * it is given parts; then the script that hands the page its changed data files (`pageChange.ts`).
  */
 export const ARTEFACT_PAGE_GUARD_SCRIPT =
   // The pick first, so a press while picking is taken before the link handler below sees it; then where pins go.
-  ARTEFACT_PAGE_PICK_SCRIPT + ARTEFACT_PAGE_PIN_SCRIPT +
+  ARTEFACT_PAGE_PICK_SCRIPT + ARTEFACT_PAGE_PIN_SCRIPT + ARTEFACT_PAGE_CHANGE_SCRIPT +
   "(function(){var w=window,n=['RTCPeerConnection','webkitRTCPeerConnection','mozRTCPeerConnection','RTCDataChannel'," +
   "'RTCIceTransport','RTCDtlsTransport','RTCSctpTransport','RTCIceCandidate','RTCSessionDescription','RTCRtpSender'," +
   "'RTCRtpReceiver','RTCRtpTransceiver','RTCCertificate','RTCPeerConnectionIceEvent','RTCDTMFSender'];" +

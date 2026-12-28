@@ -20,6 +20,7 @@ import { Refusal } from '../owner/results'
 import { installSecrets } from '../state/secrets'
 import { makeSiteCredential, siteComposeProject } from '../install/siteCompose'
 import type { ConsolePin } from '../link/pin'
+import { endedByRestore } from '../upgrades/settings'
 import { eachPart, PART, sources } from './parts'
 import { RESTORED_NOTE, refuseWhereSomethingRuns } from './restore'
 import { openChecked, type Checked, type SourceRef } from './restoreSource'
@@ -124,6 +125,7 @@ export function restoreJoinedSite(ctx: Context, source: JoinedSource, pin: Conso
         else if (name === PART.siteData) await step(progress, "Restoring the site's workspaces", () => ctx.backupIO.writeFolder(src[name], bytes))
       })
       fs.writeFileSync(ctx.state.path('site', 'data', RESTORED_NOTE), `${JSON.stringify({ night: header.night, takenAt: header.takenAt })}\n`, { mode: 0o644 })
+      endedByRestore(ctx.state, header.takenAt, ctx.now())
 
       const { credential } = makeSiteCredential(ctx.state, ctx.now())
       const renewed = await step(progress, "Renewing the site's credential at HQ", async () => {

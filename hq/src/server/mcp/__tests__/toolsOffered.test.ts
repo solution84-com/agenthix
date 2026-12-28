@@ -9,15 +9,18 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 
 const calls = vi.hoisted(() => [] as string[])
 vi.mock('../../controlplane/operations', () => ({
-  callOperation: vi.fn(async (name: string) => { calls.push(name); return { ok: true } }),
+  callOperation: vi.fn(async (name: string) => { calls.push(name); return name === 'read_knowledge' ? '     1\t# "Refunds"' : { ok: true } }),
 }))
 
 import { createMcpServer } from '../mcpServer'
 import { TOOL_GROUPS } from '../../controlplane/connectionGroups'
 import { connectionCaller } from '../../../shared/testing/connectionCaller'
-import type { ConnectionGroup } from '../../../shared/connections'
+import { CONNECTION_GROUPS, type ConnectionGroup } from '../../../shared/connections'
 
 const ALWAYS = ['get_site_info', 'ping']
+const READ_PAGES = ['read_knowledge', 'search_knowledge', 'list_artefacts', 'read_artefact', 'read_status']
+const PERSON = ['ask_question', 'list_questions', 'read_answers', 'close_question', 'withdraw_question', 'record_event', 'list_events', 'report_work', 'read_working_with_you', 'write_working_with_you']
+const WRITE_PAGES = ['edit_knowledge', 'write_knowledge', 'publish_artefact', 'write_status', 'start_artefact_upload']
 
 async function connect(groups: ConnectionGroup[]) {
   const server = createMcpServer({ caller: connectionCaller({ groups: new Set(groups) }) })
@@ -41,15 +44,27 @@ describe('the tools a connection is offered', () => {
   })
 
   it('a connection with every group lists every tool that has one', async () => {
-    const client = await connect(['read', 'change_tasks', 'start_work', 'manage'])
+    const client = await connect([...CONNECTION_GROUPS])
     const names = (await client.listTools()).tools.map(t => t.name).sort()
-    expect(names).toEqual([...ALWAYS, ...Object.keys(TOOL_GROUPS)].sort())
+    expect(names).toEqual([...ALWAYS, ...Object.keys(TOOL_GROUPS), ...READ_PAGES, ...WRITE_PAGES, ...PERSON].sort())
+  })
+
+  it('asks and answers for its person with Change tasks', async () => {
+    const names = (await (await connect(['change_tasks'])).listTools()).tools.map(t => t.name)
+    expect(names).toEqual(expect.arrayContaining(PERSON))
+  })
+
+  it('offers pages by their own permissions, never deleting, and gives a page as its words', async () => {
+    const client = await connect(['read_pages'])
+    expect((await client.listTools()).tools.map(t => t.name).sort()).toEqual([...ALWAYS, ...READ_PAGES].sort())
+    const page = await client.callTool({ name: 'read_knowledge', arguments: { page: 'shop:refunds.md' } })
+    expect(page.content).toEqual([{ type: 'text', text: '     1\t# "Refunds"' }])
   })
 
   it("names the permissions that are off, and where its person turns them on; none when all are on", async () => {
     const instructions = (await connect(['read', 'change_tasks'])).getInstructions() ?? ''
-    expect(instructions).toMatch(/"Start work" and "Manage" permissions are off.*Settings → Connections/)
-    expect((await connect(['read', 'change_tasks', 'start_work', 'manage'])).getInstructions()).not.toMatch(/are off|is off/)
+    expect(instructions).toMatch(/"Start work", "Read pages", "Write pages" and "Manage" permissions are off.*Settings → Connections/)
+    expect((await connect([...CONNECTION_GROUPS])).getInstructions()).not.toMatch(/are off|is off/)
   })
 
   it('a call to a tool it was not offered is refused and reaches no operation', async () => {

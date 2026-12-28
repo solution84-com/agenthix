@@ -46,7 +46,8 @@ The **Columns** menu chooses what the columns are:
 - **A custom field**: a column for each of the field's options. A task can be
   on several such boards, and moving it between the columns sets only that field.
 - **Execution state**: **Not started**, **Waiting**, **Running**, **Needs you**, **Failed** and **Finished**. It is
-  read-only (marked **Read-only**): the system moves the cards as runs start and end, and you can't drag them.
+  read-only (marked **Read-only**): the system moves the cards as runs start and end, and you can't drag them. A task with no
+  agent isn't on it until one has run it, and a connected agent's sits where that agent last said it was.
 
 Only a type's statuses change a task's state. A custom field is an extra view and never does.
 

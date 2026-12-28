@@ -13,30 +13,9 @@ import { copyChoiceOf, type CopyChoice } from '../copyChoice'
 import { CopyArtefactDialog } from '../components/CopyArtefactDialog'
 import { ShareArtefactDialog } from '../components/ShareArtefactDialog'
 import { mayShare } from '../shareWords'
+import { notReadyWords, saveFrom } from '../opening'
 
-/** Hands a link to the browser to save, as every download is: the browser shows it (handler 16). */
-export function saveFrom(url: string) {
-  const a = document.createElement('a')
-  a.href = url
-  a.rel = 'noopener'
-  a.download = ''
-  document.body.appendChild(a)
-  a.click()
-  a.remove()
-}
-
-/** Why an artefact's answer gave nothing to open or save, in words. */
-export function notReadyWords(state: Exclude<ArtefactOpenAnswer['state'], 'ready' | 'no-files-address'>): string {
-  switch (state) {
-    case 'deleted': return 'This artefact was deleted.'
-    case 'removed': return "Its files were removed under the organisation's retention policy."
-    case 'draft': return 'The agent has not shown it yet.'
-    case 'missing': return "This artefact's files are missing."
-    case 'no-relay': return "HQ's relay isn't answering, so its files can't be reached right now."
-  }
-}
-
-type Project = { id: string; name: string; isMember: boolean; myRole: ProjectRole | null }
+type Project = { id: string; name: string; isMember: boolean; myRole: ProjectRole | null; closedAt?: Date | string | null }
 
 /**
  * What a person can do with an artefact from its menus (artefacts spec sections 7 to 9): Copy to…, Share…, Download,
@@ -58,7 +37,7 @@ export function useArtefactActions(conversationId: string | null) {
       me: me?.id ?? null,
       project: (id) => {
         const p = projects.find(x => x.id === id)
-        return p ? { name: p.name, mayWork: worksInProject(p) } : null
+        return p ? { name: p.name, mayWork: worksInProject(p), closed: !!p.closedAt } : null
       },
       // Only the projects the server offers this person (conversations/copyPlaces.ts); their own space is added below.
       conversationPlaces: (placesRead?.places ?? []).flatMap(p => p.ownerType === 'project' ? [{ kind: 'project', projectId: p.ownerId, name: p.name }] : []),

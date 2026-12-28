@@ -200,7 +200,7 @@ The lead's own tools are `start_work`, `create_task`, `run_task`, `cancel_operat
 `write_knowledge`, `edit_knowledge` and `delete_knowledge`, besides hq's task, board and project
 tools. `recall` searches memory only; knowledge is searched with `search_knowledge`
 ([knowledge](../knowledge/knowledge.md)). The change tools are offered only in a turn that answers a person. A worker gets
-the platform tools too, and `set_result`, with which a run states what it achieved; a task's run can also `ask_agent` ([below](#agents-asking-agents)).
+the platform tools too, and `set_result`, with which a run states what it achieved; a task's run can also `ask_agent` ([below](#agents-asking-agents)) and `ask_question`, which asks a person: the task waits for the answer, and a new run starts with it.
 
 `create_task` is three asks: *now* (started for its agent, as the person asked), *later* (Backlog, nothing runs) and *at a time* (a Run at… time). A task
 set for a time is done in the turn that sets it: its card shows the time, and nothing comes back to the conversation

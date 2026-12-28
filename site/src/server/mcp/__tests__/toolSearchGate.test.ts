@@ -58,11 +58,6 @@ describe('a call through use_tool is gated as the tool it names @SC-2181', () =>
     expect(rows()).toEqual([expect.objectContaining({ toolName: 'run_workflow', blocked: false })])
   })
 
-  it('refuses an Ask tool in a run nobody can approve', async () => {
-    const refusal = await refusePlatformCall(turn({ approvedManifest: undefined }), 'run-1', 'use_tool', use('run_workflow', { name: 'x' }))
-    expect(refusal).toMatch(/scheduled run with nobody to approve it/)
-  })
-
   it('serves on the pass the harness\'s gate granted for the inner call, deciding and recording it once', async () => {
     const ctx = turn()
     const called = use('create_milestone', JSON.stringify({ projectId: 'WEB', name: 'Beta' }))

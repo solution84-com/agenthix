@@ -33,8 +33,15 @@ import { COMMENT_TOOL_SCHEMAS } from '../../comments/toolSchemas'
 import { ATTACHMENT_TOOL_SCHEMAS } from '../../conversations/attachments/toolSchemas'
 import { PLANNING_TOOLS } from './planningToolSchemas'
 import { ORG_TASK_TYPE_TOOLS } from './orgTaskTypeToolSchemas'
+import { PLACE_ARTEFACT_RUN_TOOLS } from '../../placeArtefacts/runToolSchemas'
+import { ARTEFACT_UPLOAD_TOOLS } from '../../placeArtefacts/toolSchemas'
 import { TASK_TOOLS } from './taskToolSchemas'
 import { KNOWLEDGE_DATA_PATH_TOOLS } from './knowledgeToolSchemas'
+import { CONNECTION_QUESTION_TOOLS } from '../../questions/toolSchemas'
+import { RUN_QUESTION_TOOLS } from '../../questions/runToolSchemas'
+import { EVENT_TOOLS } from '../../events/toolSchemas'
+import { REPORT_TOOLS } from '../../projects/holder/reportToolSchemas'
+import { WORKING_WITH_YOU_TOOLS } from '../../workingWithYou/toolSchemas'
 import { WORKFLOW_TOOL_SCHEMAS } from '../../workflows/agentToolsSchemas'
 import { PROPOSE_SKILL_SCHEMA } from '../../assets/proposals/tool'
 import { MEMORY_BODY_MAX_CHARS, MEMORY_MAX_TAGS, MEMORY_TITLE_MAX_CHARS } from '../../shared/memory/protocol'
@@ -430,6 +437,13 @@ export const ALL_CONTROL_PLANE_TOOLS: ControlPlaneTool[] = [
   // A person's connection's alone (orgTaskTypeToolSchemas.ts): here so every caller's arguments are checked, and kept
   // out of the tool search (findToolsOp.ts) and every agent's tool list.
   ...ORG_TASK_TYPE_TOOLS,
+  // Data-path-only too: a run in its own place; a person's connection has them in its own words (placeArtefacts/toolSchemas.ts).
+  ...PLACE_ARTEFACT_RUN_TOOLS,
+  // For a run of a task, in its words; a connection has them in its own (questions/toolSchemas.ts).
+  ...RUN_QUESTION_TOOLS,
+  // Refused to every caller but a person's connection.
+  ...ARTEFACT_UPLOAD_TOOLS,
+  ...CONNECTION_QUESTION_TOOLS, ...EVENT_TOOLS, ...REPORT_TOOLS, ...WORKING_WITH_YOU_TOOLS,
 ]
 
 export { COMMIT_TOOL_SCHEMA, MERGE_TOOL_SCHEMA, UPDATE_TOOL_SCHEMA } from './codeWorkToolSchemas'

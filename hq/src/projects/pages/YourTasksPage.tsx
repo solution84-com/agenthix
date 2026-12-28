@@ -28,7 +28,7 @@ function scorecardOf(view: string | null): TaskListCard | null {
 }
 
 /**
- * Your tasks (Y1, D9): the person's planned work, the tasks whose *For* is them in every project they are in, by due
+ * Your tasks (Y1, D9): the person's planned work, the tasks they own in every project they are in, by due
  * date with breaks by when. The same scorecards and line as a project's Tasks, with the project first; no run state
  * and no Needs you, which lives in Runs. New task asks which project first. A task opens in its project; a ringed
  * avatar opens its run. The chosen scorecard is in the address: `/tasks?view=done`.
@@ -70,7 +70,7 @@ export function YourTasksPage() {
           title="Your tasks" level={1} compact action={newTask}
           counts={page && list.narrowed && page.total !== undefined
             ? narrowedLine({ shown: shownCount(page.counts, list.card), total: page.total })
-            : 'Tasks for you, in every project you’re in'}
+            : 'Tasks you own, in every project you’re in'}
         />
         {/* The phone's ⋯ opens the same menu, as a sheet. */}
         {choosing && <div className="lg:hidden"><NewTaskInMenu onChoose={newTaskIn} onClose={() => setChoosing(false)} /></div>}
@@ -90,7 +90,7 @@ export function YourTasksPage() {
           <p className="px-6 py-6 max-lg:px-3 text-small text-text-muted">Loading tasks…</p>
         ) : page.total === 0 ? (
           <div className="px-6 pt-4 max-lg:px-3">
-            <EmptyState variant="inline" title="Nothing planned for you" hint="Tasks for you in any project show here, by due date." />
+            <EmptyState variant="inline" title="Nothing planned for you" hint="Tasks you own in any project show here, by due date." />
           </div>
         ) : (
           <div className="pt-4">

@@ -7,6 +7,14 @@
 import { prisma } from 'wasp/server'
 
 export const ASSIGN_AN_AGENT = 'Assign an agent to talk here.'
+/** The same where a connected agent has it, which talks where its person works with it. */
+export const CHOOSE_A_PROJECT_AGENT = 'A connected agent has this task. Choose one of the project’s agents to talk here.'
+
+/** Why nobody can talk in the thread of a task no agent has. */
+export async function noLeadWords(taskId: string | null): Promise<string> {
+  const task = taskId ? await prisma.task.findUnique({ where: { id: taskId }, select: { assignedUserId: true } }) : null
+  return task?.assignedUserId ? CHOOSE_A_PROJECT_AGENT : ASSIGN_AN_AGENT
+}
 
 /** The task's agent now, or null when it has none or the task is gone. */
 export async function taskLeadId(taskId: string | null): Promise<string | null> {

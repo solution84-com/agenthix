@@ -16,7 +16,7 @@ let next = 0
 const made = (_: string, args: unknown) => {
   const { title } = args as { title: string }
   if (title === 'Refused') return { text: 'create_task needs this connection\'s "Change tasks" permission, which is off.', isError: true, code: 'forbidden' }
-  return { text: JSON.stringify({ taskId: `t${++next}`, key: `SHOP-${next}`, title }) }
+  return { text: JSON.stringify({ success: true, taskId: `t${++next}`, task: { taskId: `t${next}`, key: `SHOP-${next}`, title } }) }
 }
 const LINES = [
   '{"title":"Checkout rebuilt","labels":["gh:413"]}',

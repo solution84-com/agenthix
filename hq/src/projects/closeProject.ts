@@ -11,6 +11,8 @@
  * again — and the person told to try again, so a project is never shown closed while its work still runs.
  */
 import { HttpError, prisma } from 'wasp/server'
+import { projectQuestionNotices } from '../questions/notice'
+import { questionsOnReopen } from '../questions/unseen'
 import type { Prisma } from '@prisma/client'
 import { administersProject, isProjectVisibleTo, NOTHING_CHANGED, requireProjectMember } from './membership'
 import { requireId } from './requireId'
@@ -91,6 +93,7 @@ export const closeProject = async (args: ProjectIdArgs, context: Ctx): Promise<C
       await putBackInLine(back).catch(e => logger.error(`could not put back the tasks of project ${project.id} after a failed close`, e))
       await nudgeLines(project.id, back.tasks.map(t => t.id)).catch(e => logger.warn(`could not restart the lines of project ${project.id}: ${String(e)}`))
     }
+    await questionsAgain(project.id)
     if (err instanceof RunsNotConfirmedStopped) {
       throw new HttpError(err.status, `Not every run here could be confirmed stopped, so the project was not closed: ${err.detail}. Try again.`)
     }
@@ -108,8 +111,13 @@ export const closeProject = async (args: ProjectIdArgs, context: Ctx): Promise<C
     await tx.projectChange.create({ data: { projectId: project.id, kind: 'CLOSED', byId: userId, at: closedAt } })
     return off
   })
+  await questionNotices(project.id, 'closed')
   return { ok: true, closedAt, stopped, withdrawn: tasks.length + startTimes, routinesOff }
 }
+
+/** The project is closed or open whether or not the bell follows. */
+const questionNotices = (projectId: string, now: 'closed' | 'open') =>
+  projectQuestionNotices(projectId, now).catch(e => logger.error(`could not bring the question notices of project ${projectId} up to date`, e))
 
 /** A queued task put back may have missed its agent's run ending in between: each of their agents' lines goes on. */
 async function nudgeLines(projectId: string, taskIds: string[]): Promise<void> {
@@ -133,10 +141,18 @@ export const reopenProject = async (args: ProjectIdArgs, context: Ctx): Promise<
   const sources = await teamSourcesOf(project.id)
   if (!sources) {
     await prisma.$transaction(reopen)
+    await questionsAgain(project.id)
     return { ok: true }
   }
   await changeMemberships({ projectIds: [project.id], ...sources, actorId: userId, change: reopen })
+  await questionsAgain(project.id)
   return { ok: true }
+}
+
+/** Its questions are asked again, but for those whose person can no longer see it. The project is open whatever comes of this. */
+async function questionsAgain(projectId: string): Promise<void> {
+  await questionsOnReopen(projectId).catch(e => logger.error(`could not carry on what waited for an answer in project ${projectId}`, e))
+  await questionNotices(projectId, 'open')
 }
 
 /** Everyone whose row in the project its teams may have changed, or null when it has no teams. */

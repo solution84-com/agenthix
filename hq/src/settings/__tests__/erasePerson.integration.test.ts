@@ -16,10 +16,14 @@ vi.mock('wasp/server', async () => {
   return { ...actual, prisma }
 })
 vi.mock('../../sessions/siteRuntimeStore', () => import('../../test/fakes/siteRuntimeStore'))
+vi.mock('../../agents/TaskRunner', () => import('../../test/fakes/TaskRunner'))
 vi.mock('../../server/dashboard/debouncedPush', () => import('../../test/fakes/debouncedPush'))
 vi.mock('../../server/socket', () => ({ emitTaskUpdated: vi.fn() }))
 
+import { questionsOnReopen } from '../../questions/unseen'
 import { erasePerson, getErasedProjectCount } from '../erasePerson'
+import { WAITING_FOR_PERSON_REASON } from '../../agents/taskExecutionReasons'
+import * as runner from '../../test/fakes/TaskRunner'
 import * as siteStore from '../../test/fakes/siteRuntimeStore'
 import { personById } from '../../server/identity/people'
 import { FORMER_MEMBER } from '../../server/identity/personSummary'
@@ -92,6 +96,47 @@ describe('erasePerson — what goes @SC-609', () => {
     expect(await prisma.auth.count({ where: { userId: user.id } })).toBe(0)
     expect(await prisma.userSettings.count({ where: { userId: user.id } })).toBe(0)
     expect(await personById(user.id)).toMatchObject({ name: FORMER_MEMBER, handle: null, state: 'erased' })
+  })
+
+  it('the questions they were asked and what they wrote for agents; one they asked someone else stays and names no one', async () => {
+    const admin = await createUserWithRole('ADMIN')
+    const { user } = await leftPerson()
+    const project = await createProject()
+    const ask = (forUserId: string, askedByUserId: string) => prisma.question.create({
+      data: { projectId: project.id, forUserId, askedByUserId, connectionId: 'c1', viaConnection: 'Dana’s laptop', title: 'Which plan?', why: 'It waits.' },
+    })
+    const [forThem, byThem] = [await ask(user.id, admin.id), await ask(admin.id, user.id)]
+    const event = await prisma.projectEvent.create({ data: { projectId: project.id, kind: 'DECISION', title: 'Macs first', userId: user.id, viaConnection: 'Dana’s laptop', decidedById: user.id, decidedVia: 'Dana’s laptop' } })
+    await prisma.userSettings.update({ where: { userId: user.id }, data: { aroundWhen: '9 to 5', howToWork: 'Briefly' } })
+    await erasePerson({ userId: user.id, confirm: 'Dana Reyes' }, ctx(admin.id))
+    expect(await prisma.question.findUnique({ where: { id: forThem.id } })).toBeNull()
+    expect(await prisma.projectEvent.findUniqueOrThrow({ where: { id: event.id } })).toMatchObject({ title: 'Macs first', viaConnection: 'A removed connection', decidedVia: 'A removed connection' })
+    const kept = await prisma.question.findUniqueOrThrow({ where: { id: byThem.id } })
+    expect(kept).toMatchObject({ askedByUserId: null, connectionId: null, title: 'Which plan?' })
+    expect(kept.viaConnection).not.toContain('Dana')
+    expect(await prisma.userSettings.findUnique({ where: { userId: user.id } })).toBeNull()
+  })
+
+  it('what their connections were called, in every history that named one', async () => {
+    const admin = await createUserWithRole('ADMIN')
+    const { user } = await leftPerson()
+    const project = await createProject()
+    const named = { userId: user.id, viaConnection: 'Dana’s laptop' }
+    const task = await taskFor(project.id, admin.id, { queuedByUserId: user.id, queuedViaConnection: 'Dana’s laptop' })
+    const another = await prisma.taskActivity.create({ data: { taskId: task.id, kind: 'EDITED', userId: admin.id, viaConnection: 'Codex' } })
+    await prisma.taskActivity.create({ data: { taskId: task.id, kind: 'EDITED', ...named } })
+    await prisma.taskActivity.create({ data: { taskId: task.id, kind: 'ASSIGNED', userId: admin.id, detail: { fromAgentId: null, toAgentId: null, fromUserId: user.id, fromVia: 'Dana’s laptop', toUserId: admin.id, toVia: 'Codex' } } })
+    await prisma.taskActivity.create({ data: { taskId: task.id, kind: 'ASSIGNED', userId: admin.id, detail: { fromAgentId: null, toAgentId: null, toUserId: user.id, toVia: 'Dana’s laptop' } } })
+    await prisma.taskComment.create({ data: { taskId: task.id, authorType: 'USER', content: 'Done.', ...named } })
+    await prisma.placeArtefact.create({ data: { id: 'art_1', projectId: project.id, title: 'Plan', kind: 'PAGE', entry: 'index.html', contentId: 'c', files: [], writtenById: user.id, viaConnection: 'Dana’s laptop', publishedAt: new Date() } })
+    await erasePerson({ userId: user.id, confirm: 'Dana Reyes' }, ctx(admin.id))
+    const kept = JSON.stringify([
+      await prisma.task.findMany(), await prisma.taskActivity.findMany(), await prisma.taskComment.findMany(), await prisma.placeArtefact.findMany(),
+    ])
+    expect(kept).not.toContain('Dana’s laptop')
+    expect(kept.split('A removed connection')).toHaveLength(7)
+    expect((await prisma.taskActivity.findUniqueOrThrow({ where: { id: another.id } })).viaConnection).toBe('Codex')
+    expect(await prisma.taskActivity.count({ where: { detail: { path: ['toVia'], equals: 'Codex' } } })).toBe(1)
   })
 
   it("blanks them as the actor of someone else's notification, which keeps its words and names no one", async () => {
@@ -221,5 +266,41 @@ describe('erasePerson — what stays @SC-609', () => {
     const erased = await createUser({ deactivatedAt: new Date(), erasedAt: new Date() })
     await ensurePersonalProjectsForEveryone()
     expect(await prisma.project.count({ where: { personalOwnerId: erased.id } })).toBe(0)
+  })
+})
+
+describe('erasePerson — a question an agent asked them in a run', () => {
+  it('goes back to the task, whose agent carries on without the answer; one a connection asked them goes', async () => {
+    const admin = await createUserWithRole('ADMIN')
+    const { user } = await leftPerson()
+    const project = await createProject({ accessLevel: 'PRIVATE' })
+    const agent = await createAgent({ name: 'Writer' })
+    const task = await taskFor(project.id, admin.id, {
+      assignedAgentId: agent.id, runState: 'RUN_BLOCKED', runStateReason: WAITING_FOR_PERSON_REASON, runStartedBy: 'person', runOnBehalfOfUserId: admin.id,
+    })
+    const about = { projectId: project.id, taskId: task.id, forUserId: user.id, why: 'It waits.', options: [], holdsUpWork: true }
+    const asked = await prisma.question.create({ data: { ...about, title: 'Which plan?', askedByAgentId: agent.id, viaConnection: 'Writer' } })
+    await prisma.question.create({ data: { ...about, title: 'Which name?', askedByUserId: admin.id, viaConnection: 'Codex' } })
+    await erasePerson({ userId: user.id, confirm: 'Dana Reyes' }, ctx(admin.id))
+    expect(await prisma.question.findMany({ where: { taskId: task.id }, select: { id: true, state: true } })).toEqual([{ id: asked.id, state: 'NOT_THEIRS' }])
+    expect(runner.startedTasks).toHaveLength(1)
+    expect(await prisma.task.findUniqueOrThrow({ where: { id: task.id } })).toMatchObject({ runState: 'RUN_QUEUED', queuedByUserId: admin.id })
+  })
+
+  it('in a closed project the task goes on waiting, and carries on once it is reopened', async () => {
+    const admin = await createUserWithRole('ADMIN')
+    const { user } = await leftPerson()
+    const project = await createProject({ accessLevel: 'PRIVATE', closedAt: new Date() })
+    const agent = await createAgent({ name: 'Writer' })
+    const task = await taskFor(project.id, admin.id, {
+      assignedAgentId: agent.id, runState: 'RUN_BLOCKED', runStateReason: WAITING_FOR_PERSON_REASON, runStartedBy: 'person', runOnBehalfOfUserId: admin.id,
+    })
+    await prisma.question.create({ data: { projectId: project.id, taskId: task.id, forUserId: user.id, why: 'It waits.', options: [], holdsUpWork: true, title: 'Which plan?', askedByAgentId: agent.id, viaConnection: 'Writer' } })
+    await erasePerson({ userId: user.id, confirm: 'Dana Reyes' }, ctx(admin.id))
+    expect(runner.startedTasks).toHaveLength(0)
+    expect((await prisma.task.findUniqueOrThrow({ where: { id: task.id } })).runState).toBe('RUN_BLOCKED')
+    await prisma.project.update({ where: { id: project.id }, data: { closedAt: null } })
+    await questionsOnReopen(project.id)
+    expect(runner.startedTasks).toHaveLength(1)
   })
 })

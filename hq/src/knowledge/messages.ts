@@ -53,6 +53,10 @@ export const MESSAGES = {
     `Only an organisation admin, or an agent acting for one, can change org: pages. Ask an organisation admin of HQ to make this change. ${UNCHANGED}`,
   mayNotChange: () =>
     `Knowledge cannot be changed from here: only a turn answering a person, or a run that has write tools, may change it. Tell the person what should change, and they can ask for it. ${UNCHANGED}`,
+  orgReadOnly: () =>
+    `org: pages can be read through a connection, not changed. An organisation admin changes them in HQ. ${UNCHANGED}`,
+  changedSince: (name: string) =>
+    `${name} changed since the version you started from. Its current text is below: make the change on what it says now, and give its version. ${UNCHANGED}`,
   viewerOnly: (level: string) =>
     `${level}: is a project the person this acts for may read and not change. ` +
     `Tell the person what should change. ${UNCHANGED}`,

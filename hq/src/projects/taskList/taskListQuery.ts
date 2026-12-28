@@ -1,15 +1,20 @@
 /**
  * The two task lists (spec T1–T5, Y1): a project's Tasks (`getTaskList`) and Your tasks (`getMyTaskList`), each one
  * query with its filters, order, scorecard counts and paging. A list holds what is open and what was done in the
- * last 30 days; with Archived, the archived tasks instead. Your tasks is the person's planned work: the tasks whose
- * *For* is them (ADR-0095), in every project whose tasks they see. What needs the person is in Runs.
+ * last 30 days; with Archived, the archived tasks instead. Your tasks is the person's planned work: the tasks they
+ * own (ADR-0095), in every project whose tasks they see. What needs the person is in Runs.
  */
+import { CONNECTED_AGENT_SELECT, connectedAgentOf } from '../holder/view'
+import { waitsForPeople } from '../../questions/waiting'
 import { HttpError, prisma } from 'wasp/server'
 import type { GetTaskList, GetMyTaskList } from 'wasp/server/operations'
 import type { Prisma } from '@prisma/client'
 import { TASK_STATE_LABELS, TASK_STATES, type ExecutionState, type TaskTypeKind } from '@agenthix/core'
+import { peopleByIds } from '../../server/identity/people'
+import type { PersonSummary } from '../../server/identity/personSummary'
 import { projectsWithWork } from '../membership'
-import { requireSeesTasks, taskProjectsFilter } from '../taskAccess'
+import { requireSeesTasks } from '../taskAccess'
+import { yourTasksFilter } from '../yourTasks'
 import { operationalIn, progressOfEach } from '../planning/planRead'
 import { parentOf, parentsOf, type ParentPointers } from '../planning/pointers'
 import { withDisplayReasons } from '../taskReasonDisplay'
@@ -20,12 +25,12 @@ import { pageOf, type ListedRow } from './taskListPage'
 import type { TaskListFieldOption, TaskListOption, TaskListPageWire, TaskListRowWire } from './taskListWire'
 
 const SELECT = {
-  id: true, number: true, title: true, priority: true, state: true, executionState: true, runState: true,
-  runStateReason: true, rank: true, parentId: true, sprintId: true, projectId: true, assignedAgentId: true,
+  id: true, number: true, title: true, priority: true, executionState: true, runState: true,
+  runStateReason: true, rank: true, parentId: true, sprintId: true, projectId: true, assignedAgentId: true, onBehalfOfUserId: true,
   planFinish: true, createdAt: true, updatedAt: true,
   type: { select: { name: true, icon: true, kind: true } },
   typeColumn: { select: { id: true, name: true } },
-  assignedAgent: { select: { id: true, name: true, handle: true } },
+  assignedAgent: { select: { id: true, name: true, handle: true } }, assignedConnectionId: true, ...CONNECTED_AGENT_SELECT,
   sprint: { select: { id: true, number: true, name: true } },
   project: { select: { id: true, key: true, name: true } },
   fieldValues: { select: { fieldId: true, optionId: true, option: { select: { name: true } } } },
@@ -55,7 +60,7 @@ export const getMyTaskList: GetMyTaskList<(TaskListArgs & { today?: string }) | 
   if (!context.user) throw new HttpError(401, 'Not authenticated')
   const args = parseTaskListArgs(raw)
   const me = context.user.id
-  return readTaskList({ onBehalfOfUserId: me, project: taskProjectsFilter(me) }, args, todayOf(raw), null, me)
+  return readTaskList(yourTasksFilter(me), args, todayOf(raw), null, me)
 }
 
 const dayOf = (d: Date | null | undefined) => (d ? d.toISOString().slice(0, 10) : null)
@@ -71,24 +76,25 @@ function typeOf(row: Row): { name: string; icon: string; kind: TaskTypeKind } {
 async function readTaskList(scope: Prisma.TaskWhereInput, args: TaskListArgs, today: string, projectId: string | null, readerId: string): Promise<TaskListPageWire> {
   const since = new Date(Date.now() - DONE_WINDOW_MS)
   const where: Prisma.TaskWhereInput = args.archived
-    ? { ...scope, archived: true }
-    : { ...scope, archived: false, OR: [{ state: { not: 'DONE' } }, { doneAt: { gte: since } }] }
+    ? { AND: [scope], archived: true }
+    : { AND: [scope], archived: false, OR: [{ state: { not: 'DONE' } }, { doneAt: { gte: since } }] }
   const rows = await prisma.task.findMany({ where, select: SELECT })
 
   const operational = args.operational ? new Set(await operationalIn([...new Set(rows.map(r => r.projectId))])) : null
   const listed = rows.map(row => ({ ...listedOf(row), ...(operational ? { operational: operational.has(row.id) } : {}) }))
-  const parents = await parentsOf(rows, readerId)
+  const [parents, owners] = await Promise.all([parentsOf(rows, readerId), peopleByIds(rows.map(r => r.onBehalfOfUserId))])
   const page = pageOf(listed, args, today, projectId ? 'rank' : 'due')
   // Nothing above reads what an agent is doing, so no filter, count or order tells of it (D9).
   const withWork = await projectsWithWork(page.rows.map(r => r.projectId), readerId)
-  const [pageRows, progress] = await Promise.all([withDisplayReasons(page.rows.map(r => r.row)), progressOfEach(page.rows.map(r => r.id), readerId)])
+  const ids = page.rows.map(r => r.id)
+  const [pageRows, progress, waits] = await Promise.all([withDisplayReasons(page.rows.map(r => r.row)), progressOfEach(ids, readerId), waitsForPeople(ids, readerId)])
 
   return {
-    rows: pageRows.map((row, i) => rowWire(row, page.rows[i], today, progress.get(row.id) ?? null, withWork.has(row.projectId), parents)),
+    rows: pageRows.map((row, i) => ({ ...rowWire(row, page.rows[i], today, progress.get(row.id) ?? null, withWork.has(row.projectId), parents, owners), waitsFor: waits.get(row.id) ?? null })),
     hasMore: page.hasMore,
     total: listed.length,
     counts: page.counts,
-    options: { ...optionsOf(listed, parents), fields: projectId ? await fieldsOf(projectId) : [] },
+    options: { ...optionsOf(listed, parents), owners: projectId ? ownersOf(owners) : [], fields: projectId ? await fieldsOf(projectId) : [] },
   }
 }
 
@@ -97,7 +103,7 @@ function listedOf(row: Row): Listed {
   return {
     row, id: row.id, title: row.title, number: row.number, projectId: row.projectId, projectKey: row.project.key,
     typeName: type.name, columnName: row.typeColumn?.name ?? TASK_STATE_LABELS[row.state],
-    state: row.state, due: dayOf(row.planFinish), agentId: row.assignedAgentId, parentId: row.parentId, sprintId: row.sprintId,
+    state: row.state, due: dayOf(row.planFinish), agentId: row.assignedAgentId, connectionId: row.assignedConnectionId, parentId: row.parentId, sprintId: row.sprintId, ownerUserId: row.onBehalfOfUserId,
     optionIds: row.fieldValues.map(v => v.optionId), priority: row.priority, rank: row.rank,
     updatedAt: row.updatedAt, createdAt: row.createdAt,
   }
@@ -105,13 +111,13 @@ function listedOf(row: Row): Listed {
 
 const RING_DETAIL = new Set<ExecutionState>(['NEEDS_YOU', 'FAILED', 'WAITING'])
 
-function rowWire(row: Row, listed: Listed, today: string, progress: TaskListRowWire['progress'], seesWork: boolean, parents: ParentPointers): TaskListRowWire {
+function rowWire(row: Row, listed: Listed, today: string, progress: TaskListRowWire['progress'], seesWork: boolean, parents: ParentPointers, owners: Owners): Omit<TaskListRowWire, 'waitsFor'> {
   const type = typeOf(row)
   return {
     id: row.id, key: `${row.project.key}-${row.number}`, number: row.number, title: row.title, priority: row.priority,
     state: row.state, executionState: seesWork ? row.executionState : null, type,
     column: { id: row.typeColumn?.id ?? null, name: listed.columnName },
-    project: row.project, agent: row.assignedAgent,
+    project: row.project, owner: { userId: row.onBehalfOfUserId, name: owners.get(row.onBehalfOfUserId)!.name }, agent: row.assignedAgent, connectedAgent: connectedAgentOf(row, seesWork),
     runDetail: seesWork && RING_DETAIL.has(row.executionState) ? row.runStateReason : null,
     parent: parentOf(row, parents), sprint: row.sprint ? { id: row.sprint.id, name: sprintName(row.sprint) } : null,
     due: listed.due, late: isLate(listed, today),
@@ -136,6 +142,14 @@ function distinct(pairs: [string, string][]): TaskListOption[] {
 }
 const named = (names: string[]) => distinct(names.map(n => [n, n]))
 
+type Owners = ReadonlyMap<string, PersonSummary>
+
+/** The rows' owners; two of one name are told apart by their handles. */
+function ownersOf(owners: Owners): TaskListOption[] {
+  const people = [...owners.values()]
+  return people.map(p => ({ id: p.userId, name: p.handle && people.some(o => o !== p && o.name === p.name) ? `${p.name} (@${p.handle})` : p.name })).sort(byName)
+}
+
 /** Every status the rows have, under the states in their order. */
 function statusesOf(listed: Listed[]): TaskListPageWire['options']['statuses'] {
   return TASK_STATES.flatMap(state => named(listed.filter(r => r.state === state).map(r => r.columnName)).map(o => ({ id: statusOf(state, o.name), name: o.name, state })))
@@ -151,13 +165,17 @@ function parentsToOffer(listed: Listed[], parents: ParentPointers): TaskListPage
 }
 
 /** What each filter offers: the values the list's rows hold, before any filter. */
-function optionsOf(listed: Listed[], parents: ParentPointers): Omit<TaskListPageWire['options'], 'fields'> {
+function optionsOf(listed: Listed[], parents: ParentPointers): Omit<TaskListPageWire['options'], 'fields' | 'owners'> {
   return {
     types: named(listed.map(r => r.typeName)),
     statuses: statusesOf(listed),
     parents: parentsToOffer(listed, parents),
     sprints: distinct(listed.flatMap(r => (r.row.sprint ? [[r.row.sprint.id, sprintName(r.row.sprint)] as [string, string]] : []))),
-    agents: distinct(listed.flatMap(r => (r.row.assignedAgent ? [[r.row.assignedAgent.id, r.row.assignedAgent.name] as [string, string]] : []))),
+    agents: distinct(listed.flatMap(({ row }) => {
+      const connected = connectedAgentOf(row, false)
+      return row.assignedAgent ? [[row.assignedAgent.id, row.assignedAgent.name] as [string, string]]
+        : connected && row.assignedConnectionId ? [[row.assignedConnectionId, `${connected.via}, for ${connected.name}`] as [string, string]] : []
+    })),
     projects: distinct(listed.map(r => [r.projectId, r.row.project.name] as [string, string])),
   }
 }

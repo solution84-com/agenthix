@@ -21,6 +21,9 @@ const idle = (w: ProjectWorld) => ({ taskId: w.idle.id })
 const unfiltered = () => ({ agentIds: undefined, keep: undefined })
 const openTopic = (w: ProjectWorld) => ({ commentId: w.openComment.id, mentions: undefined })
 
+const placeArtefact = (w: ProjectWorld) => ({ artefactId: w.placeArtefact.id })
+const aQuestion = (w: ProjectWorld) => ({ questionId: w.question.id })
+
 export const ALSO: Record<string, (w: ProjectWorld) => Record<string, unknown>> = {
   addConversationPlace: w => ({ place: { type: 'project', id: w.project.id } }),
   removeConversationPlace: w => ({ place: { type: 'project', id: w.project.id } }),
@@ -30,6 +33,9 @@ export const ALSO: Record<string, (w: ProjectWorld) => Record<string, unknown>> 
   answerMemoryNote: () => ({ answer: 'use', messageId: 'none' }),
   approveWorkflowVersion: () => ({ hash: HASH }),
   declineWorkflowVersion: () => ({ hash: HASH }),
+  getPlaceArtefact: placeArtefact, openPlaceArtefact: placeArtefact, deletePlaceArtefact: placeArtefact, restorePlaceArtefact: placeArtefact,
+  getQuestion: aQuestion, answerQuestion: aQuestion, dismissQuestion: aQuestion, questionNotForMe: aQuestion, reopenMyQuestion: aQuestion,
+  removeEventText: w => ({ eventId: w.event.id }),
   archiveSession: id(w => w.session.id),
   updateSession: id(w => w.session.id),
   getSession: id(w => w.session.id),
@@ -50,6 +56,7 @@ export const ALSO: Record<string, (w: ProjectWorld) => Record<string, unknown>> 
   getModelList: w => ({ owner: 'project', ownerId: w.project.id }),
   setModelList: w => ({ owner: 'project', ownerId: w.project.id, mode: 'ALL', entries: [] }),
   getHomeSignals: () => ({ until: new Date(Date.now() + 3_600_000).toISOString() }),
+  turnOnStatusRoutine: () => ({ timezone: 'Europe/London' }),
   getRoutineRunFacts: () => ({ todayFrom: new Date(0).toISOString() }),
   getProjectConversations: () => ({ filter: 'all' }),
   getProjectMemberList: () => ({ filter: 'everyone', sort: 'name' }),
@@ -128,6 +135,7 @@ export const OPEN_TO: Record<string, { who: 'viewer' | 'planner'; why: string }>
   getTaskList: { who: 'viewer', why: THE_TASKS },
   getTask: { who: 'viewer', why: THE_TASKS },
   getTaskByKey: { who: 'viewer', why: THE_TASKS },
+  getTaskWorkedOnBy: { who: 'viewer', why: 'Nobody: who worked on a task is told to who sees its work' },
   getTaskOnBehalfOf: { who: 'viewer', why: 'Who a task is for, and not who queued it' },
   getTaskFieldValues: { who: 'viewer', why: "A task's custom fields" },
   getTaskComments: { who: 'viewer', why: 'The comments marked open, a reply under an open topic' },
@@ -157,7 +165,8 @@ export const OPEN_TO: Record<string, { who: 'viewer' | 'planner'; why: string }>
   getNoMilestoneTasks: { who: 'viewer', why: 'The tasks they see with no milestone, in no epic or initiative, and the epics and initiatives with none' },
   getOperationalTasks: { who: 'viewer', why: 'The operational tasks they see, open and done, with agents only of projects whose work they see' },
   getRoadmapWork: { who: 'viewer', why: "A project's sprints, with no runs and no start times" },
-  getProjectOverview: { who: 'viewer', why: 'Its milestones, its tasks by state, and what is late or at risk: nothing that runs, failed or waits' },
+  getMyWork: { who: 'viewer', why: 'The same of every project they are in, on Home: its next milestone, its tasks by state, and those in progress or next' },
+  getProjectOverview: { who: 'viewer', why: 'Its milestones, its tasks by state, and those in progress or next: nothing that runs, failed or waits' },
   getAllTasks: { who: 'viewer', why: ACROSS },
   getAllBoards: { who: 'viewer', why: ACROSS },
   getBoardViewsAcrossProjects: { who: 'viewer', why: ACROSS },
@@ -244,15 +253,15 @@ const UNREACHED = [
   ],
   [
     // The person's own account, settings, pins, notifications or memory; what of a project reaches one is tested where it does.
-    'askForCloudSignIn', 'cancelClaudeLogin', 'completeClaudeLogin', 'completeSetup', 'createConnection',
+    'askForCloudSignIn', 'cancelClaudeLogin', 'changeConnectionPermissions', 'completeClaudeLogin', 'completeSetup', 'createConnection',
     'createPersonalProject', 'dismissCloudOffer', 'dismissNotification', 'dismissPledge', 'exchangeMobileAuthToken',
     'forgetMemoryItem', 'generateMobileAuthToken', 'getMemory', 'getMemoryChoices', 'getMyClaudeSubscription',
     'getMyCloudOffers', 'getMyCloudSignIn', 'getMyConnections', 'getMyGitHubAccounts', 'getMyModelAccess',
     'getMyPersonalProject', 'getMyPhones', 'getMyPledge', 'getMyRunsGoingCount', 'getMyStorageSite',
     'getNotifications', 'getPanelList', 'getPins', 'getPledgeCard', 'getPrimaryAgent', 'getSetupResume',
-    'getUserSettings', 'getWhereHqRuns', 'markNotificationsRead', 'previewVoice', 'recordOpen',
+    'getUserSettings', 'getWhereHqRuns', 'getWorkingWithYou', 'markNotificationsRead', 'previewVoice', 'recordOpen',
     'removeMyClaudeSubscription', 'renewConnection', 'reorderPins', 'reportSpeechSession', 'revokeConnection',
-    'savePictures', 'setMemoryScope', 'setMyTimezone', 'setPrimaryAgent', 'setWebSearchKey', 'signOutPhone',
+    'savePictures', 'saveWorkingWithYou', 'setMemoryScope', 'setMyTimezone', 'setPrimaryAgent', 'setWebSearchKey', 'signOutPhone',
     'startClaudeLogin', 'syncBrowserTimezone', 'unpinItem', 'updateUserSettings',
   ],
   [

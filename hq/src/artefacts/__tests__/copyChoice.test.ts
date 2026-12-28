@@ -26,4 +26,10 @@ describe('where Copy to… may copy an artefact (R3) @SC-2250', () => {
     expect(copyChoiceOf({ none: ['project:p1', 'project:p2'] }, facts)).toEqual({ refused: "This came from Storefront and Payments; it can't be copied until it is shared." })
     expect(copyChoiceOf({ only: 'person:u9' }, facts)).toEqual({ refused: "This came from someone's own space; copy it there, or share it first." })
   })
+
+  it('never offers a closed project, and says it is closed when it is the only place', () => {
+    const closed: CopyFacts = { ...facts, project: () => ({ name: 'Storefront', mayWork: true, closed: true }) }
+    expect(copyChoiceOf({ any: true }, closed)).toEqual({ places: [{ ownerType: 'user', ownerId: 'u1', name: 'Your space' }] })
+    expect(copyChoiceOf({ only: 'project:p1' }, closed)).toEqual({ refused: 'This came from Storefront, which is closed: nothing can be added there until one of its admins reopens it.' })
+  })
 })

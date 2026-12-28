@@ -16,7 +16,7 @@ vi.mock('@agenthix/ui/primitives', async importOriginal => ({ ...(await importOr
 
 import { KeptWords, WordsKept } from '../../../shared/keptWords/KeptWords'
 import { TaskDescriptionField, TaskTitleField } from '../TaskTextFields'
-import { lastDescriptionEdit } from '../useDescriptionEdit'
+import { lastDescriptionEdit, writtenBy } from '../useDescriptionEdit'
 
 afterEach(() => { cleanup(); copied.mockReset() })
 
@@ -163,6 +163,11 @@ describe('its last change, from the Activity @SC-2522', () => {
   it('is unknown where none of the rows read is one, or nothing is read yet', () => {
     expect(lastDescriptionEdit([row('CREATED', undefined, 'Ada', '2026-12-01')])).toBeNull()
     expect(lastDescriptionEdit(undefined)).toBeNull()
+  })
+
+  it("says you only of what the reader wrote themself, not of what a connection of theirs wrote", () => {
+    expect(writtenBy('2026-12-01', { name: 'Ada', userId: 'u1' }, 'u1')?.by).toBe('You')
+    expect(writtenBy('2026-12-01', { name: 'Claude Code, for Ada', userId: 'u1', viaConnection: 'Claude Code' }, 'u1')?.by).toBe('Claude Code, for Ada')
   })
 })
 

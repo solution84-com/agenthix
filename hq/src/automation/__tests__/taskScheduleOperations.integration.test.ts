@@ -84,13 +84,13 @@ describe('setTaskSchedule @SC-1803', () => {
     })
   })
 
-  it('lets a project admin set it, moving the task to be done on their behalf, and holds back a run already queued', async () => {
-    const { project, task } = await setUp()
+  it('lets a project admin set it, leaving its owner as it is, and holds back a run already queued', async () => {
+    const { project, person, task } = await setUp()
     const admin = await createUserWithRole('MEMBER')
     await addMember(project.id, admin.id, 'ADMIN')
     await prisma.task.update({ where: { id: task.id }, data: { runState: 'RUN_QUEUED' } })
     await setTaskSchedule({ taskId: task.id, at: FAR().toISOString() }, ctx(admin))
-    expect(await prisma.task.findUnique({ where: { id: task.id } })).toMatchObject({ onBehalfOfUserId: admin.id, runState: 'RUN_NONE' })
+    expect(await prisma.task.findUnique({ where: { id: task.id } })).toMatchObject({ onBehalfOfUserId: person.id, scheduleSetByUserId: admin.id, runState: 'RUN_NONE' })
   })
 })
 

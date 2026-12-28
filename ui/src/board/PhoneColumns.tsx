@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { FOCUS_RING, ROW_CHOSEN, ROW_ITEM, SCROLL_EDGE_FADE } from '../primitives/controlStyles'
 import { SegmentedControl } from '../primitives/SegmentedControl'
 import { BoardMenu, type BoardMenuItem } from './CardMenu'
+import { WaitsForMark } from '../tasks/waitsFor'
 import { ProgressRing } from '../tasks/TaskMarks'
 import { CardAssignee, CardKeyLine } from './ViewCard'
 import type { ViewCardData, ViewColumnData } from './types'
@@ -32,7 +33,8 @@ function PhoneRow({ card, showType, held, onOpen, onHold }: {
       >
         <CardKeyLine card={card} showType={showType} />
         <span className="line-clamp-2 text-body text-text-primary">{card.title}</span>
-        {(card.progress || card.agent) && (
+        <WaitsForMark waitsFor={card.waitsFor} />
+        {(card.progress || card.agent || card.connectedAgent) && (
           <span className="flex items-center gap-2">
             {card.progress && <ProgressRing done={card.progress.done} total={card.progress.total} />}
             <CardAssignee card={card} />

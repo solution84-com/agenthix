@@ -90,7 +90,7 @@ export type RunContext = {
   allowedTools?: ToolPermission[]    // Per-tool states (always/ask/never) from agent config; undefined = approval bypassed
   allowedBashPatterns?: BashPatternPermission[]  // Per-pattern states from agent config
   neverTools?: string[]              // Canonical names of 'never'-state tools — always populated for disallowedTools SDK option
-  approvedManifest?: ApprovedManifest  // Present for task/chat runs after manifest approval
+  approvedManifest: ApprovedManifest // What the run was approved for; a run with no record of it is refused at launch (runLaunch.ts)
   deferredManifest?: DeferredManifest  // Mutable; PreToolUse pushes deferred tool requests here during execution
   /**
    * The task the run works on — a task's run's, or the task whose conversation the turn is in — with its key when the
@@ -101,6 +101,8 @@ export type RunContext = {
   answering?: import('@agenthix/core').CapabilityAnswering
   /** Mutable: set once hq has taken one of the run's `ask_agent` calls; the run then waits for the answer (askingRun.ts). */
   askedAgent?: boolean
+  /** Mutable: while a question the run asked a person holds up its task (`ask_question`); it then ends, and a new run carries on (askingRun.ts). */
+  askedPerson?: boolean
   /** Mutable: set once the run's `set_result` has been recorded by hq. A run that has stated its result asks for nothing more. */
   resultStated?: boolean
   containerName?: string               // Set when AGENT_CONTAINER_ISOLATION is active; read by ClaudeSDKRuntime

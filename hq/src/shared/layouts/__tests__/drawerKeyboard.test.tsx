@@ -15,7 +15,7 @@ vi.mock('../../components/slot/yourSpaceMenu', () => import('../../components/sl
 vi.mock('../../../projects/screen/NewProjectDialog', () => import('../../components/slot/__tests__/slotFakes').then((m) => m.newProjectDialog))
 vi.mock('../../components/sidebar/OrgSwitcher', () => ({ OrgSwitcher: () => <button type="button">Solution84, organisations</button> }))
 vi.mock('../../components/AuthedAgentAvatar', () => ({ AuthedAgentAvatar: () => null }))
-vi.mock('../useShellCounts', () => ({ useShellCounts: () => ({ unreadNotifications: 0, runsInProgress: 0, runsNeedingYou: 0 }) }))
+vi.mock('../useShellCounts', () => ({ useShellCounts: () => ({ openQuestions: 0, unreadNotifications: 0, runsInProgress: 0, runsNeedingYou: 0 }) }))
 vi.mock('../ShellPanelButtons', () => ({ ShellPanelButtons: () => null, ShellPanelRows: () => null }))
 vi.mock('../ShellPanelHost', () => ({ ShellPanelHost: () => null }))
 vi.mock('../VoiceBar', () => ({ VoiceBar: () => null }))

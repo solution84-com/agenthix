@@ -73,21 +73,21 @@ export type NeedsPersonSubject =
 /**
  * Why it needs the person, or null when it does not. A failed run of a task
  * already Done, or one taken back into line, waits for nobody. A task held
- * because the person it is for lost access (`access`) waits for its project's
- * admins alone, who say who it is for: it needs the reader only when
- * `projectAdmin` says they are one, on that project's own lists, and never the
+ * because the person it is for lost access (`access`) waits for whoever works in
+ * its project, who choose its next owner: it needs the reader only when
+ * `mayChooseOwner` says they do, on that project's own lists, and never the
  * person it is for, nor any count across projects.
  */
-export function needsPersonReason(s: NeedsPersonSubject, projectAdmin = false): NeedsPersonReason | null {
-  if (s.ask === 'access') return projectAdmin ? 'access' : null
+export function needsPersonReason(s: NeedsPersonSubject, mayChooseOwner = false): NeedsPersonReason | null {
+  if (s.ask === 'access') return mayChooseOwner ? 'access' : null
   if (s.ask) return s.ask
   if (s.latestRun?.outcome !== 'failed') return null
   if (s.kind === 'task' && (s.taskState === 'DONE' || s.inLine)) return null
   return 'failed'
 }
 
-export function needsThePerson(s: NeedsPersonSubject, projectAdmin = false): boolean {
-  return needsPersonReason(s, projectAdmin) !== null
+export function needsThePerson(s: NeedsPersonSubject, mayChooseOwner = false): boolean {
+  return needsPersonReason(s, mayChooseOwner) !== null
 }
 
 /** Which state shows a ring on the agent's avatar (D18): Waiting, Running, Needs you and Failed; the others none. */

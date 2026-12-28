@@ -4,7 +4,7 @@ import { TaskFact } from '@agenthix/ui/tasks'
 import type { ProjectSprints, SprintSummary } from '../projectSprintView'
 import type { TaskChange } from './TaskFactsPanel'
 
-type SprintedTask = { id: string; projectId: string; sprintId?: string | null; type?: { kind: string } | null }
+type SprintedTask = { id: string; projectId: string; sprintId?: string | null; planFinish?: string | Date | null; state?: string; type?: { kind: string } | null }
 
 export const FINISHED_SPRINT_KEEPS = 'Its sprint is finished, and keeps its record as it was.'
 export const NO_SPRINTS_YET = 'This project has no sprints yet: start them on Sprints.'
@@ -46,8 +46,10 @@ export function TaskSprintFact({ task, whyNot, change, onChanged }: {
   const choices = sprintChoices(series)
   const current = task.sprintId ? [series?.current, ...(series?.upcoming ?? []), ...(series?.past ?? [])].find(s => s?.id === task.sprintId) : null
   const why = sprintFixedWhy(task, series, whyNot)
+  // One with a date is among what is next even so, and says it is outside the sprint, as the Overview does (Home and Questions spec, H15).
+  const outside = !!series?.current && task.sprintId !== series.current.id && !!task.planFinish && task.state !== 'DONE'
   // Who may not plan reads its sprint by name, and nothing where it is in none (tasks.md T5a).
-  if (whyNot) return current ? <TaskFact label="Sprint">{current.title}</TaskFact> : null
+  if (whyNot) return current || outside ? <TaskFact label="Sprint">{current?.title}{outside && <NotInThisSprint />}</TaskFact> : null
   const choose = (sprintId: string) => change('The sprint', async () => {
     if (sprintId) await plan({ sprintId, taskIds: [task.id] })
     else await takeOut({ projectId: task.projectId, taskIds: [task.id] })
@@ -62,9 +64,12 @@ export function TaskSprintFact({ task, whyNot, change, onChanged }: {
           {choices.map(s => <option key={s.id} value={s.id}>{s.title}{s.status === 'current' ? ' (current)' : ''}</option>)}
         </NativeSelect>
       </span>
+      {outside && <NotInThisSprint />}
     </TaskFact>
   )
 }
+
+const NotInThisSprint = () => <span className="mt-1 block text-small text-text-muted">Not in this sprint</span>
 
 /** The task's sprint by name; null when it is in none, or while it is read. */
 export function useTaskSprintName(task: SprintedTask | null | undefined): string | null {

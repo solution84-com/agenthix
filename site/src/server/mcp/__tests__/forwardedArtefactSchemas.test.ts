@@ -26,7 +26,7 @@ describe("the artefact tools on a run's MCP server", () => {
 
   it('puts the working-copy tools and both copies at Never for a run whose role only reads, and keeps artefact_list', () => {
     expect([...WITHHELD_FROM_READ_ONLY_RUNS].sort())
-      .toEqual(['artefact_copy', 'artefact_delete', 'artefact_new', 'artefact_open', 'artefact_show', 'attachment_copy'])
+      .toEqual(['artefact_copy', 'artefact_delete', 'artefact_new', 'artefact_open', 'artefact_show', 'attachment_copy', 'publish_artefact', 'write_status'])
     const perms = withArtefactTools([{ name: 'Read', state: 'always' }, { name: 'artefact_show', state: 'always' }], 'ro')
     for (const name of WITHHELD_FROM_READ_ONLY_RUNS) {
       expect(perms.filter(p => p.name === name), name).toEqual([{ name, state: 'never' }])

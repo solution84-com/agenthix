@@ -94,14 +94,13 @@ for a file tool the paths it will open — and, in order:
      manifest approves, `*` included; so is `bash` in state `never`, and a command whose bash pattern is
      `never`. For a patch that adds or deletes a file, `write_file`'s state counts too. Logged as
      `tool-never` or `bash-pattern-never`.
-   - **An attended run asks through its manifest.** Chat and task runs carry an **approved manifest**: the
-     calls already approved for this run ([tool-manifest.md](./tool-manifest.md)). An `ask` call it does
-     not cover is refused and added to the run's deferred manifest, for a person to decide after the run.
-   - **A run with no approved manifest refuses what needs asking.** Such a run has nobody to approve
-     anything: an `ask` tool is refused (`tool-ask-unattended`), and so is a command that needs approval (an
-     `ask` pattern, or a command matching no pattern while bash is `ask`) (`bash-ask-unattended`). No run is like this today, because every chat and task run carries a manifest,
-     including a task or routine a schedule started, whose requests wait for the person it is done on behalf
-     of; the rule stays so a run without one fails safe.
+   - **An `ask` call is decided by the run's approved manifest**: the calls already approved for this run
+     ([tool-manifest.md](./tool-manifest.md)). One it does not cover is refused and added to the run's deferred
+     manifest, for a person to decide after the run; for a run a schedule started, that is the person it is done on
+     behalf of. Where a run has no deferred manifest to add it to, the call is refused all the same
+     (`tool-not-in-manifest`, `bash-not-in-manifest`).
+   - **Every run has an approved manifest.** One whose record of it is missing or malformed is refused at launch,
+     before anything is prepared for it (`runLaunch.ts`), and its conversation says why.
    - **A tool missing from the agent's permissions counts as `ask`.**
 4. **Rates the call's risk** (`riskRating.ts`, on the canonical name) and **writes its `ToolCallLog` row**,
    with the harness's call id as `toolUseId`.
@@ -147,13 +146,12 @@ The gate decides calls; each harness also decides which tools the model sees at 
 
 | | Claude | OpenCode |
 |---|---|---|
-| Built-in tools | Only the agent's `always` and `ask` built-ins — in an unattended run, `always` only — plus `TodoWrite` and `Skill`, are in the SDK's `tools` list; a bypassed agent gets the full useful set (`buildSdkBuiltinTools`, `sdkNames.ts`) | Each session's rules deny with pattern `*`, which hides them, a restricted agent's `never` built-ins and, in an unattended run, its `ask` ones; `edit`, `write` and `apply_patch` share one permission key, so they are hidden only when both `edit_file` and `write_file` are withheld. The rules are brought up to date at every turn ([opencode-tools.md](./opencode-tools.md)) |
+| Built-in tools | Only the agent's `always` and `ask` built-ins, plus `TodoWrite` and `Skill`, are in the SDK's `tools` list; a bypassed agent gets the full useful set (`buildSdkBuiltinTools`, `sdkNames.ts`) | Each session's rules deny with pattern `*`, which hides them, a restricted agent's `never` built-ins; `edit`, `write` and `apply_patch` share one permission key, so they are hidden only when both `edit_file` and `write_file` are withheld. The rules are brought up to date at every turn ([opencode-tools.md](./opencode-tools.md)) |
 | Always removed | `disallowedTools`: `AskUserQuestion`, `EnterPlanMode`, `ExitPlanMode`, `CronCreate`/`Delete`/`List`, `TeamCreate`/`Delete` | Denied with pattern `*`: `task`, `question`, and every other conversation's tool connection |
-| Platform tools | The site's MCP server leaves the run's `never` tools out of its tool list, shows the must-have tools in full and offers the rest through `find_tools` and `use_tool` ([tool-search.md](./tool-search.md)), which the gate decides on the inner tool's name; they are also in `disallowedTools`, and in an unattended run so is every `ask` platform tool (`buildSdkDisallowedTools`) | The same MCP server, on the conversation's own connection; in an unattended run the session's rules also deny each `ask` platform tool by its id, `<connection>_<tool>` |
+| Platform tools | The site's MCP server leaves the run's `never` tools out of its tool list, shows the must-have tools in full and offers the rest through `find_tools` and `use_tool` ([tool-search.md](./tool-search.md)), which the gate decides on the inner tool's name; they are also in `disallowedTools` (`buildSdkDisallowedTools`) | The same MCP server, on the conversation's own connection |
 
-In an unattended run `bash` stays listed while it is `always` or any `always` pattern exists, since some
-command can still run, and is hidden otherwise. Whatever a harness lists, the gate refuses a `never` tool or command in
-every run, and an `ask` one in an unattended run, when called.
+Whatever a harness lists, the gate refuses a `never` tool or command in every run, and an `ask` one the run was not
+approved for, when called.
 
 ---
 

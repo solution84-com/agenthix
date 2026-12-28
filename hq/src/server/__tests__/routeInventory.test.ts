@@ -101,6 +101,7 @@ const API_ROUTES: Record<string, Review> = {
   'POST /api/demo/enter': { public: 'Enter the demo: 404 unless DEMO_MODE is on, then capped per address and overall (demo/enter)' },
   'POST /api/auth/validate-invite': { public: 'reads an invitation code, which is its own proof' },
   'POST /api/mobile/register-session': { session: true },
+  'POST /api/artefacts/upload': { checks: /uploadOfToken/ },
   'POST /api/conversations/attachments': { session: true },
   'POST /api/files/upload': { session: true },
   'POST /api/v1/capabilities/renew': { checks: /authenticateSite/ },

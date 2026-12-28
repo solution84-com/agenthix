@@ -11,6 +11,7 @@ import { MemoryRouter } from 'react-router'
 vi.mock('../../../../../../ui/node_modules/lucide-react/dist/esm/lucide-react.mjs', async () => await import('lucide-react'))
 vi.mock('../../../../../../ui/node_modules/lucide-react/dist/cjs/lucide-react.js', async () => await import('lucide-react'))
 const h = vi.hoisted(() => ({ data: {} as Record<string, unknown> }))
+vi.mock('wasp/client/auth', () => ({ useAuth: () => ({ data: { id: 'me' } }) }))
 vi.mock('wasp/client/operations', () => {
   const ops = ['getProjects', 'getMyPersonalProject', 'getRoadmap', 'getProjectSpaces', 'getReleasedMilestones', 'getTaskTypes', 'getMilestoneChoices', 'getMilestoneActivity', 'getMilestoneOutOfSight', 'getSubtasksOutOfSight', 'findTasks', 'getProjectSprints', 'getCustomFields', 'getTask', 'getTaskWorkspaces', 'getRoleToAsk']
   const actions = ['createTask', 'updateTaskPlan', 'createMilestone', 'updateMilestone', 'releaseMilestone', 'reopenMilestone', 'deleteMilestone', 'takeOffMilestone', 'takeOffSubtask', 'addSubtasks', 'addToMilestone', 'setTaskSchedule', 'addTasksToSprint', 'setTaskFieldValue']

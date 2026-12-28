@@ -54,6 +54,7 @@ export function PersonProfileCardView(p: PersonProfileCardViewProps) {
   const time = localTimeBeside(card.timezone, card.viewerTimezone, p.at)
   const rows: [string, string][] = []
   if (time) rows.push(['Local time', time])
+  if (card.aroundWhen) rows.push(['Around', card.aroundWhen])
   if (!card.isMe && card.sharedProjects.length > 0) rows.push(['You share', card.sharedProjects.map(x => x.name).join(' · ')])
   if (card.here) rows.push(['Here', `${projectRoleLabel(card.here.role)} · ${tasksLine(card.here.tasks).toLowerCase()}`])
 
@@ -74,7 +75,7 @@ export function PersonProfileCardView(p: PersonProfileCardViewProps) {
           {rows.length > 0 && (
             <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-small">
               {rows.map(([label, value]) => (
-                <div key={label} className="contents"><dt className="text-text-muted">{label}</dt><dd className="min-w-0 text-text-primary">{value}</dd></div>
+                <div key={label} className="contents"><dt className="text-text-muted">{label}</dt><dd className="min-w-0 whitespace-pre-wrap break-words text-text-primary">{value}</dd></div>
               ))}
             </dl>
           )}

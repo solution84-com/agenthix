@@ -32,7 +32,7 @@ const card = (over: Partial<AgentAskCard> = {}): AgentAskCard => ({
 
 const httpError = (statusCode: number, message: string) => Object.assign(new Error(message), { statusCode, data: { message } })
 
-function show(onChanged = vi.fn(), waiting = true) {
+function show(onChanged = vi.fn(), waiting: 'agent' | 'person' | null = 'agent') {
   render(
     <MemoryRouter>
       <TaskAgentAsks taskId="t1" projectKey="SF" version="RUN_BLOCKED|x" waiting={waiting} onChanged={onChanged} />
@@ -67,7 +67,7 @@ describe('stop waiting (Dismiss on a task waiting for an answer)', () => {
   function showStop(stop: () => Promise<void>, onChanged = vi.fn()) {
     render(
       <MemoryRouter>
-        <TaskAgentAsks taskId="t1" projectKey="SF" version="v" waiting onChanged={onChanged} agentName="Kernel" onStopWaiting={stop} />
+        <TaskAgentAsks taskId="t1" projectKey="SF" version="v" waiting="agent" onChanged={onChanged} agentName="Kernel" onStopWaiting={stop} />
       </MemoryRouter>,
     )
     return onChanged
@@ -124,7 +124,7 @@ describe('stop waiting (Dismiss on a task waiting for an answer)', () => {
     show()
     expect(screen.queryByRole('button', { name: 'Stop waiting' })).toBeNull()
     cleanup()
-    render(<MemoryRouter><TaskAgentAsks taskId="t1" projectKey="SF" version="v" waiting={false} onChanged={vi.fn()} agentName="Kernel" onStopWaiting={vi.fn()} /></MemoryRouter>)
+    render(<MemoryRouter><TaskAgentAsks taskId="t1" projectKey="SF" version="v" waiting={null} onChanged={vi.fn()} agentName="Kernel" onStopWaiting={vi.fn()} /></MemoryRouter>)
     expect(screen.queryByRole('button', { name: 'Stop waiting' })).toBeNull()
   })
 })
@@ -136,9 +136,17 @@ describe('what Now shows', () => {
     expect(screen.getByText(WAITING_NO_CARDS)).toBeTruthy()
   })
 
+  it('the task waits for a person’s answer: says so, and what stopping does with the question', () => {
+    h.query.data = []
+    render(<MemoryRouter><TaskAgentAsks taskId="t1" projectKey="SF" version="v" waiting="person" onChanged={vi.fn()} agentName="Kernel" onStopWaiting={vi.fn()} /></MemoryRouter>)
+    expect(screen.getByText('Waiting for an answer to its question. Kernel carries on once it has one.')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Stop waiting' }))
+    expect(document.body.textContent).toContain('The question stays open, and Kernel gets the answer the next time it runs this task.')
+  })
+
   it('nothing at all on a task with no asks that is not waiting', () => {
     h.query.data = []
-    show(vi.fn(), false)
+    show(vi.fn(), null)
     expect(screen.queryByTestId('agent-asks')).toBeNull()
     expect(screen.queryByText(WAITING_NO_CARDS)).toBeNull()
   })
@@ -156,7 +164,7 @@ describe('what Now shows', () => {
 describe('reading the cards', () => {
   it('a final answer drops every card at once', () => {
     h.query = { data: [card()], error: Object.assign(new Error('Task not found'), { statusCode: 404 }), dataUpdatedAt: Date.now(), refetch: vi.fn() }
-    show(vi.fn(), false)
+    show(vi.fn(), null)
     expect(screen.queryByTestId('agent-ask-line')).toBeNull()
     expect(document.body.textContent).not.toContain('Storefront')
   })

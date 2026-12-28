@@ -56,7 +56,7 @@ export interface KnowledgeChangeEntry {
   page: string
   kind: KnowledgeChangeKind
   version: string
-  reach: Pick<KnowledgeReach, 'userId' | 'agent'>
+  reach: Pick<KnowledgeReach, 'userId' | 'agent' | 'via'>
 }
 
 /** What a person may do in a place now: change its knowledge, only read it, or nothing. */

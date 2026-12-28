@@ -27,8 +27,7 @@ export function TaskThreadSection({ taskId, taskKey }: { taskId: string; taskKey
       variant="secondary"
       data-testid="talk-about-task"
       onClick={talk.open}
-      disabled={!!talk.refusal}
-      title={talk.refusal ?? undefined}
+      refusal={talk.refusal ? { reason: talk.refusal } : undefined}
       aria-label={TALK_ABOUT_TASK}
       className={ACTION}
     >

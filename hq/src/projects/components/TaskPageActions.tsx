@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
-import { Button, dayLabel } from '@agenthix/ui/primitives'
-import type { OverflowItem } from '@agenthix/ui/tasks'
+import { Button, dayLabel, type Refusal } from '@agenthix/ui/primitives'
+import { connectedAgentName, type ConnectedAgent, type OverflowItem } from '@agenthix/ui/tasks'
 import type { PhoneAction } from '../../shared/layouts/phoneActions'
 import { TaskRunButton } from './TaskRunAt'
 import type { HeaderButton } from './taskPageState'
@@ -33,9 +33,12 @@ const SECOND_WORD: Record<'review' | 'answer', string> = { review: 'Review', ans
  * own Approve, Review is outlined so the page keeps one filled button. Null where the state has none.
  */
 export function taskPrimary(a: TaskPageActionsInput): ReactNode {
+  const refusal: Refusal | undefined = a.refusal
+    ? { reason: a.refusal, title: 'It can’t be run', detail: `${a.refusal}, under Agent in its details.` }
+    : undefined
   switch (a.button) {
     case 'run':
-      return <div className="flex-1"><TaskRunButton wide disabledWhy={a.refusal} busy={a.busy} onRunNow={a.on.runNow} onRunAt={a.on.runAt} /></div>
+      return <div className="flex-1"><TaskRunButton wide refusal={refusal} busy={a.busy} onRunNow={a.on.runNow} onRunAt={a.on.runAt} /></div>
     case 'stop':
       return (
         <>
@@ -45,7 +48,7 @@ export function taskPrimary(a: TaskPageActionsInput): ReactNode {
         </>
       )
     case 'runAgain':
-      return <Button className={ACTION} disabled={!!a.refusal || a.busy} title={a.refusal} onClick={a.on.runNow}>Run again</Button>
+      return <Button className={ACTION} disabled={a.busy} refusal={refusal} onClick={a.on.runNow}>Run again</Button>
     case 'review':
     case 'answer':
       return <Button className={ACTION} variant={a.requestShown ? 'secondary' : 'primary'} onClick={a.on.review}>{SECOND_WORD[a.button]}</Button>
@@ -80,8 +83,8 @@ export function taskPhoneActions(a: TaskPageActionsInput): PhoneAction[] {
 
 /** The folded Details' one line on a phone: "In progress · Writer · Sprint 4 · High · 12 Nov". */
 export function taskDetailsSummary(task: {
-  priority: string; planFinish?: string | Date | null; assignedAgent: { name: string } | null
+  priority: string; planFinish?: string | Date | null; assignedAgent: { name: string } | null; connectedAgent?: ConnectedAgent
 }, status: string | null, sprint: string | null, now: Date): string {
   const priority = task.priority.charAt(0) + task.priority.slice(1).toLowerCase()
-  return [status, task.assignedAgent?.name, sprint, priority, task.planFinish ? dayLabel(new Date(task.planFinish), now) : null].filter(Boolean).join(' · ')
+  return [status, task.assignedAgent?.name ?? (task.connectedAgent && connectedAgentName(task.connectedAgent)), sprint, priority, task.planFinish ? dayLabel(new Date(task.planFinish), now) : null].filter(Boolean).join(' · ')
 }

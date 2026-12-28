@@ -45,6 +45,9 @@ export async function isLiveArtefactRef(ref: ConversationFileRef): Promise<boole
   return ref.path === undefined || filesOf(row.files).some(f => f.path === ref.path)
 }
 
+/** What opening needs of a record: a conversation's artefact, or a place's, whose `conversationId` is its folder in the store. */
+export type OpenableArtefact = Pick<ArtefactRow, 'conversationId' | 'contentId' | 'kind' | 'entry' | 'files' | 'publishedAt' | 'deletedAt' | 'removedAt'>
+
 export type OpenArtefactDeps = {
   issue: typeof issueConversationFileTicket
   ticketDeps: ReturnType<typeof conversationTicketDeps>
@@ -66,7 +69,7 @@ export const openArtefactDeps = (): OpenArtefactDeps => ({
  * opened on its entry. `path` given with `download`: that one file, as a download.
  */
 export async function openArtefactFor(
-  row: ArtefactRow, userId: string, req: { path?: string; purpose: TicketPurpose }, deps: OpenArtefactDeps = openArtefactDeps(),
+  row: OpenableArtefact, userId: string, req: { path?: string; purpose: TicketPurpose }, deps: OpenArtefactDeps = openArtefactDeps(),
 ): Promise<ArtefactOpenAnswer> {
   if (row.removedAt) return { state: 'removed' }
   if (row.deletedAt) return { state: 'deleted' }

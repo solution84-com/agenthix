@@ -48,7 +48,7 @@ vi.mock('lucide-react', async (importOriginal) => ({
   Gauge: () => null, ScrollText: () => null, Circle: () => null,
 }))
 
-const counts = { unreadNotifications: 0, runsInProgress: 0, runsNeedingYou: 0 }
+const counts = { openQuestions: 0, unreadNotifications: 0, runsInProgress: 0, runsNeedingYou: 0 }
 vi.mock('../../layouts/useShellCounts', () => ({ useShellCounts: () => counts }))
 vi.mock('../../layouts/ShellPanelButtons', () => ({
   ShellPanelButtons: () => React.createElement('div', { 'data-testid': 'panel-buttons' }),

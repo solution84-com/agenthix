@@ -3,7 +3,7 @@ import { describe, it, expect } from 'vitest'
 import { compareRows, countRows, hasNoAgent, isLate, matchesSearch, onCard, searchedNumber, type CardFields, type SortFields } from '../taskListRules'
 
 const TODAY = '2026-11-07'
-const task = (over: Partial<CardFields> = {}): CardFields => ({ state: 'TODO', due: null, agentId: 'a1', ...over })
+const task = (over: Partial<CardFields> = {}): CardFields => ({ state: 'TODO', due: null, agentId: 'a1', connectionId: null, ...over })
 
 describe('where a task is counted @SC-1815', () => {
   it('counts each task under its task state, and also as Late or No agent', () => {

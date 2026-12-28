@@ -47,7 +47,7 @@ import { onRunStatus } from '../sites/channel/siteEventHandler'
 import * as dispatchService from './dispatchService'
 import { archiveTaskSession } from './taskSessionArchive'
 import { enqueueForTask } from './taskFrameChain'
-import { MANIFEST_BLOCKED_REASON } from './taskExecutionReasons'
+import { MANIFEST_BLOCKED_REASON, WAITING_FOR_PERSON_REASON } from './taskExecutionReasons'
 import { nudgeScheduler } from '../automation/schedulerNudge'
 import { notifyBoardsOfTasks } from '../projects/boardNotify'
 import { notifyApprovalWaiting } from './approvalNotification'
@@ -124,7 +124,7 @@ async function processTaskStatus(e: RunStatusEvent, taskId: string, siteId: stri
   }
 
   await recordRunEnd(e, taskId, task.assignedAgentId)
-  // A run that asked another agent waits, its session kept, and is woken with the answer (agent conversations).
+  // A run that asked another agent or a person waits, its session kept, and is woken with the answer (agent conversations).
   const awaited = await answersAwaitedBy(taskId, e)
   const settled = awaited ?? settledRunState(e)
   if (settled.runState === 'RUN_QUEUED') settled.reason = await pausedTaskReason(siteId)
@@ -138,8 +138,8 @@ async function processTaskStatus(e: RunStatusEvent, taskId: string, siteId: stri
     if (settled.runState === 'RUN_QUEUED') await markTaskConversationPaused(taskId)
     await notifyBoardsOfTasks([taskId])
     await afterSettled(e, taskId, siteId, settled.runState)
-    // A tool request is told by its approval notification, in afterSettled.
-    if (settled.runState === 'RUN_BLOCKED' && !e.manifestPending) await notifyTaskWaiting(taskId, settled.reason)
+    // A tool request is told by its approval notification, in afterSettled, and a question by its own, to whom it is for.
+    if (settled.runState === 'RUN_BLOCKED' && !e.manifestPending && settled.reason !== WAITING_FOR_PERSON_REASON) await notifyTaskWaiting(taskId, settled.reason)
     // Answers that came back while the run was going wake it now.
     if (awaited) await wakeIfAnswered(taskId)
   }

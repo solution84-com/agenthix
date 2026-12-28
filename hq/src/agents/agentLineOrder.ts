@@ -9,6 +9,12 @@ import type { RunStartedBy } from '@agenthix/core'
 
 export const LINE_ORDER: Prisma.TaskOrderByWithRelationInput[] = [{ rank: { sort: 'asc', nulls: 'last' } }, { number: 'asc' }]
 
+/**
+ * Whether a run started this way is somebody's own: theirs who pressed Run, or who set the time it starts at. It then has
+ * their access, not the owner's (Home and Questions, O7).
+ */
+export const startedForAPerson = (startedBy: string | null | undefined): boolean => startedBy === 'person' || startedBy === 'schedule'
+
 /** What may start a task in an agent's line: an explicit act (adr-0175). 'pulse' is never one. */
 export const EXPLICIT_STARTERS = ['person', 'schedule', 'agent'] as const satisfies readonly RunStartedBy[]
 

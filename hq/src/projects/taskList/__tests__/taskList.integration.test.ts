@@ -18,6 +18,7 @@ vi.mock('../../../server/dashboard/debouncedPush', () => import('../../../test/f
 vi.mock('../../../agents/dispatchService', () => import('../../../test/fakes/dispatchService'))
 vi.mock('../../../sessions/siteRuntimeStore', () => import('../../../test/fakes/siteRuntimeStore'))
 
+import { getMyTasks } from '../../myTasksQueries'
 import { getMyTaskList, getTaskList } from '../taskListQuery'
 
 const DAY = 24 * 60 * 60 * 1000
@@ -128,6 +129,30 @@ describe('a project’s Tasks @SC-1815', () => {
     expect(byStatus.rows.map(r => r.id)).toEqual([bug.id])
   })
 
+  it('says whose each task is, and filters by owner, one who has left or been erased included @SC-2672', async () => {
+    const { me, sam, project } = await projectWithMember()
+    await prisma.auth.create({ data: { userId: sam.id, identities: { create: { providerName: 'username', providerUserId: `sam-${sam.id}` } } } })
+    const left = await createUser({ displayName: 'Sam Okafor', deactivatedAt: new Date() })
+    const erased = await createUser({ displayName: 'Lee', deactivatedAt: new Date(), erasedAt: new Date() })
+    const mine = await makeTask(project.id, { onBehalfOfUserId: me.id })
+    const sams = await makeTask(project.id, { onBehalfOfUserId: sam.id })
+    await makeTask(project.id, { onBehalfOfUserId: left.id })
+    const former = await makeTask(project.id, { onBehalfOfUserId: erased.id })
+    const page = await getTaskList({ projectId: project.id }, ctx(me))
+    expect(page.rows.find(r => r.id === sams.id)!.owner).toEqual({ userId: sam.id, name: 'Sam Okafor' })
+    expect(page.rows.find(r => r.id === former.id)!.owner.name).toBe('Former member')
+    expect(page.options.owners.map(o => o.id).sort()).toEqual([me.id, sam.id, left.id, erased.id].sort())
+    // Two people of one name are told apart.
+    expect(page.options.owners.find(o => o.id === sam.id)!.name).toBe(`Sam Okafor (@sam-${sam.id})`)
+
+    const narrowed = await getTaskList({ projectId: project.id, ownerUserId: sam.id }, ctx(me))
+    expect(narrowed.rows.map(r => r.id)).toEqual([sams.id])
+    expect(narrowed.options.owners).toHaveLength(4)
+    const yours = await getMyTaskList(undefined, ctx(me))
+    expect(yours.rows.map(r => r.id)).toEqual([mine.id])
+    expect(yours.options.owners).toEqual([])
+  })
+
   it('shows only operational tasks with Operational, what is under one too @SC-2608', async () => {
     const { me, project } = await projectWithMember()
     const patch = await makeTask(project.id, { onBehalfOfUserId: me.id, title: 'Patch', operationalSince: new Date() })
@@ -171,6 +196,11 @@ describe('Your tasks @SC-517', () => {
     expect(page.rows.map(r => r.id)).toEqual([sooner.id, later.id, undated.id, epic.id])
     expect(page.counts.all).toBe(4)
     expect(page.options.projects.map(p => p.id).sort()).toEqual([project.id, other.id].sort())
+
+    // Somebody else's that my connected agent does is theirs still (Home and Questions spec, O14).
+    const theirs = await makeTask(project.id, { onBehalfOfUserId: sam.id, assignedUserId: me.id, assignedConnectionId: 'c1', assignedViaConnection: 'Codex' })
+    expect((await getMyTaskList({ today: TODAY }, ctx(me))).rows.map(r => r.id)).not.toContain(theirs.id)
+    expect((await getMyTasks(undefined, { ...ctx(me), entities: { Task: prisma.task } } as never)).map(t => t.id)).not.toContain(theirs.id)
 
     const inOne = await getMyTaskList({ projectId: other.id }, ctx(me))
     expect(inOne.rows.map(r => r.id)).toEqual([sooner.id])

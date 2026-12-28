@@ -13,7 +13,10 @@ vi.mock('wasp/server', async () => {
   return { ...actual, prisma }
 })
 
-import { runPlaces, runReach } from '../knowledgeReach'
+import { connectionReach, runPlaces, runReach } from '../knowledgeReach'
+import { projectsVisibleToRun } from '../runProjectScope'
+import { connCtx, seedWorld, setProjectRole } from './controlPlaneFixtures'
+import type { ConnectionGrant } from '../types'
 
 const claims = (over: Partial<CapabilityClaims>): CapabilityClaims => ({
   tokenType: 'capability', userId: 'u', runner: { kind: 'person', userId: 'u' }, startedBy: 'person', agentId: 'a', sessionId: 's',
@@ -58,5 +61,35 @@ describe("a run's reach against real projects @SC-1408", () => {
 
   it('a project that is gone reaches no place', async () => {
     expect(await runPlaces(claims({ projectId: '00000000-0000-4000-8000-000000000000' }))).toEqual([])
+  })
+})
+
+describe("a connection's reach is its person's projects, of those it is limited to", () => {
+  const reachOf = async (userId: string, over: Partial<ConnectionGrant> = {}, named: string | null = null) => {
+    const ctx = connCtx(userId, over)
+    if (ctx.kind !== 'connection') throw new Error('not a connection')
+    return connectionReach(ctx.connection, await projectsVisibleToRun(ctx, 'read_knowledge'), named)
+  }
+
+  it('reaches a project its person works in, and not one they are not in', async () => {
+    const w = await seedWorld()
+    const other = await createProject({ name: 'Other', slug: 'other' })
+    const ids = (await reachOf(w.member.id)).places.map(p => p.owner.ownerId)
+    expect(ids).toContain(w.project.id)
+    expect(ids).not.toContain(other.id)
+    expect((await reachOf(w.outsider.id)).places.map(p => p.owner.ownerId)).not.toContain(w.project.id)
+  })
+
+  it('reaches nothing outside its project list, nor a level named that it does not hold', async () => {
+    const w = await seedWorld()
+    expect((await reachOf(w.member.id, { projectIds: [] })).places).toEqual([])
+    const other = await createProject({ name: 'Other', slug: 'other' })
+    expect((await reachOf(w.member.id, {}, 'other')).places.map(p => p.owner.ownerId)).not.toContain(other.id)
+  })
+
+  it("holds no project whose work its person no longer sees", async () => {
+    const w = await seedWorld()
+    await setProjectRole(w.project.id, w.member.id, 'VIEWER')
+    expect((await reachOf(w.member.id)).places.map(p => p.owner.ownerId)).not.toContain(w.project.id)
   })
 })

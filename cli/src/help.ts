@@ -29,6 +29,8 @@ export const USAGE = [
   '  --json                print the whole answer as JSON',
   '  --json key,title      print only these fields of each item, as JSON',
   '  --limit <n>, --all    for a list that pages: read across pages to n items (50 by default), or to its end',
+  '  --<flag>-file <path>  give a flag that takes text the words of a file; - reads standard input',
+  '  --file <path>         for a command that takes files: send this text file, by its own name or as <name>=<path>',
   '  --input <file>        run the command once for each line of a file of JSON lines, each line its arguments',
   '                        over the flags given; - reads standard input. One result line each, then a count',
   '  --help, --version',

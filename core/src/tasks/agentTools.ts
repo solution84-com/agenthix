@@ -70,7 +70,7 @@ export const STATE_ARG: TaskToolArg = {
 export const COLUMN_ARG: TaskToolArg = { type: 'string', description: 'Its status: one of its type\'s, by id. Sets its state too' }
 const SPRINT: TaskToolArg = { type: 'string', description: 'A sprint of the project, by id, or null for none' }
 const PARENT: TaskToolArg = { type: 'string', description: 'The task it is a subtask of, by key or id: any task, of any type. null for none' }
-export const AGENT_ARG: TaskToolArg = { type: 'string', description: 'The agent that does it, by id, or null for none. It must be in the project' }
+export const AGENT_ARG: TaskToolArg = { type: 'string', description: 'The agent that does it: one of the project\'s by id, "me" for yourself, or null for none. Starts nothing' }
 const CRON = {
   type: 'string', maxLength: 120,
   description: 'A cron rule of five fields (minute hour day-of-month month day-of-week), such as "0 9 * * 1-5" for weekdays at 9:00. At most every 5 minutes',
@@ -120,7 +120,7 @@ export const TASK_TOOL_DECLARATIONS: TaskToolDeclaration[] = [
     area: 'tasks',
     description:
       'List a project\'s tasks in its order, each with its key, type, status (`column`), task state, execution state, agent, ' +
-      'sprint, parent, products, labels and whether it is operational, filtered by any of those, a label or a custom field option. Archived tasks only if you ask. A page ' +
+      'sprint, parent, products, labels, due date and whether it is operational, filtered by any of those, a label or a custom field option. Archived tasks only if you ask. A page ' +
       'answers nextCursor while more remain, null at the end.',
     args: {
       projectId: PROJECT_ARG,
@@ -129,12 +129,13 @@ export const TASK_TOOL_DECLARATIONS: TaskToolDeclaration[] = [
       executionState: opt({ type: 'string', values: EXECUTION_STATES, description: 'Only tasks whose run is in this state' }),
       sprintId: opt({ type: 'string', description: 'Only this sprint\'s tasks, by id, or "current": the one in progress (none while no sprint is)' }),
       parent: opt({ type: 'string', description: 'Only this task\'s subtasks, one level down, by its key or id' }),
-      assignedAgentId: opt({ type: 'string', description: 'Only this agent\'s tasks, by id' }),
+      assignedAgentId: opt({ type: 'string', description: 'Only this agent\'s tasks, by id, or "me" for yours' }),
       optionId: opt({ type: 'string', description: 'Only tasks with this custom field option, by id' }),
       productId: opt({ type: 'string', description: 'Only tasks that name this product, by id, or a product under it' }),
       label: opt({ type: 'string', description: 'Only tasks with this label, exactly as written' }),
       operational: opt({ type: 'boolean', description: 'true: only operational tasks, by themselves or from what they are under; false: only the others' }),
       includeArchived: opt({ type: 'boolean', description: 'true includes archived tasks' }),
+      order: opt({ type: 'string', values: ['rank', 'due'], description: 'due: the soonest due first, those with no due date last. Default: rank, the project\'s order' }),
       limit: opt({ type: 'number', description: `At most this many a page (default 50, at most ${LIST_TASKS_MAX})` }),
       cursor: opt({ type: 'string', description: 'The nextCursor of the last page, to read on from there. Omit it for the first page' }),
     },
@@ -183,7 +184,7 @@ export const TASK_TOOL_DECLARATIONS: TaskToolDeclaration[] = [
       state: opt(STATE_ARG),
       sprintId: clearable({ ...SPRINT, description: 'A sprint of the project, by id (list_boards lists them), or null for none' }),
       parent: clearable({ ...PARENT, description: 'The task they are subtasks of, by key or id, or null for none' }),
-      assignedAgentId: clearable({ ...AGENT_ARG, description: 'The agent that does them, by id, or null for none' }),
+      assignedAgentId: clearable({ ...AGENT_ARG, description: 'The agent that does them: one of the project\'s by id, "me" for yourself, or null for none' }),
       archived: opt({ type: 'boolean', description: 'true archives them, false brings them back' }),
     },
   },
@@ -193,7 +194,7 @@ export const TASK_TOOL_DECLARATIONS: TaskToolDeclaration[] = [
     description:
       'Start a task now. It joins its agent\'s line (an agent does one task at a time in a project, in its order), ' +
       'so it runs now or when that agent\'s running task ends. Answers at once; the task\'s execution state shows how ' +
-      'it goes. Refused for the task this run is working on, an archived task, a task with no agent, one ' +
+      'it goes. Refused for the task this run is working on, an archived task, a task with no agent or a connected one, one ' +
       'already running, failed or needing a person, one with a start time still to come, and a start deeper in a ' +
       'chain of work agents started for each other than the organisation allows. To start it later, use ' +
       'set_task_schedule.',

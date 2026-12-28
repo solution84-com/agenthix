@@ -28,8 +28,11 @@ import { refuseRaisingOneself } from './ownRole'
 import { personRow, PROJECT_ROLES } from '../org/teams/teamRoles'
 import { afterWorkEnded, endWorkIn, losesTheWork, type WorkEnding } from './lossOfWork'
 import { leaveRoomsNoLongerAllowed } from '../server/roomAccess'
+import { sendBackUnseen } from '../questions/unseen'
 import { partsMayHaveChanged } from '../server/partsChanged'
 import { requireId } from './requireId'
+import { recordEvent } from '../events/record'
+import { personActor } from './taskActivity'
 import { refuseWhenClosed } from './closedProject'
 
 const ACCESS_LEVELS: readonly string[] = ['OPEN', 'SPACE', 'PRIVATE'] satisfies readonly ProjectAccessLevel[]
@@ -125,6 +128,7 @@ export const addProjectMember = async (
     await lockPeopleOf(tx, [projectId])
     const row = await tx.projectMember.findUnique({ where: { projectId_userId: { projectId, userId } }, select: { direct: true } })
     if (!row?.direct) refuseRaisingOneself(await writePerson(tx, projectId, userId, role), actorId)
+    if (!row) await recordEvent(tx, projectId, { kind: 'PEOPLE_ADDED', people: [userId] }, personActor(actorId))
   })
   partsMayHaveChanged([userId])
   return prisma.projectMember.findUniqueOrThrow({ where: { projectId_userId: { projectId, userId } } })
@@ -185,13 +189,14 @@ async function stayThroughTeams(projectId: string, userId: string, actorId: stri
 }
 
 /** Ends one person's membership: the row, and all that ends with their work there (`lossOfWork.ts`). */
-async function endMembership(projectId: string, userId: string, act: string) {
+async function endMembership(projectId: string, userId: string, act: string, actorId: string) {
   const ending: WorkEnding[] = [{ userId, siteIds: await sitesForMemberInProject(projectId, userId) }]
   const removed = await prisma.$transaction(async tx => {
     await lockPeopleOf(tx, [projectId])
     const row = await tx.projectMember.delete({ where: { projectId_userId: { projectId, userId } } })
     await keepAnAdmin(tx, projectId, row.role, act)
     await endWorkIn(tx, projectId, ending)
+    await recordEvent(tx, projectId, { kind: 'PEOPLE_REMOVED', people: [userId] }, personActor(actorId))
     return row
   })
   void afterWorkEnded(projectId, ending)
@@ -224,7 +229,7 @@ export const removeProjectMember = async (
   await assertNotTheLastAdmin(projectId, userId, 'Removing this person', staysAs)
   if (staysAs !== null) return stayThroughTeams(projectId, userId, context.user.id, 'Removing this person')
   await checkOpenTasksDestination(projectId, userId, destination)
-  const removed = await endMembership(projectId, userId, 'Removing this person')
+  const removed = await endMembership(projectId, userId, 'Removing this person', context.user.id)
   await handOverOpenTasks({ projectId, fromUserId: userId, destination, actorId: context.user.id })
   return removed
 }
@@ -256,7 +261,7 @@ export const leaveProject = async ({ projectId }: { projectId: string }, context
     await stayThroughTeams(projectId, userId, userId, 'Leaving')
     return { ok: true }
   }
-  await endMembership(projectId, userId, 'Leaving')
+  await endMembership(projectId, userId, 'Leaving', userId)
   await handOverOpenTasks({ projectId, fromUserId: userId, destination: { kind: 'wait' }, actorId: userId })
   return { ok: true }
 }
@@ -279,5 +284,6 @@ export const setProjectAccessLevel = async (
   const updated = await prisma.project.update({ where: { id: projectId }, data: { accessLevel } })
   // Whoever it no longer reaches is nobody on a list here, so every open screen is checked.
   void leaveRoomsNoLongerAllowed()
+  await sendBackUnseen({ projectId })
   return updated
 }

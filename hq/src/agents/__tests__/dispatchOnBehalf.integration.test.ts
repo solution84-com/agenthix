@@ -26,7 +26,7 @@ vi.mock('../../storage/workspaceStore', async (importOriginal) => {
 import { dispatchChatRun, dispatchTaskRun } from '../dispatchService'
 import { RunPersonLostAccessError } from '../taskExecutionReasons'
 import * as siteStore from '../../test/fakes/siteRuntimeStore'
-import { originOfRun } from '../../server/controlplane/runOnBehalfOf'
+import { originOfRun, personOfRun } from '../../server/controlplane/runOnBehalfOf'
 
 let ready: Awaited<ReturnType<typeof readyToDispatch>>
 beforeEach(async () => {
@@ -69,13 +69,25 @@ describe("a task run is on behalf of whoever started it @SC-520", () => {
     expect(dispatched().claims.onBehalfOfUserId).toBe(starter.id)
   })
 
-  it("signs no person into a run nobody started, so the task's person stays the answer", async () => {
-    const { starter, agent, task } = await sharedTask()
+  it("signs the task's owner into a run nobody started, and keeps to them", async () => {
+    const { owner, starter, agent, task } = await sharedTask()
     await prisma.task.update({ where: { id: task.id }, data: { runOnBehalfOfUserId: starter.id } })
 
     await dispatchTaskRun(task.id, agent, 'pulse')
 
-    expect(dispatched().claims).not.toHaveProperty('onBehalfOfUserId')
+    const { claims } = dispatched()
+    expect(claims.onBehalfOfUserId).toBe(owner.id)
+    await prisma.task.update({ where: { id: task.id }, data: { onBehalfOfUserId: starter.id } })
+    expect(await personOfRun(claims as never)).toBe(owner.id)
+  })
+
+  it('signs whoever set the time into a run that starts by itself', async () => {
+    const { starter, agent, task } = await sharedTask()
+    await prisma.task.update({ where: { id: task.id }, data: { runOnBehalfOfUserId: starter.id } })
+
+    await dispatchTaskRun(task.id, agent, 'schedule')
+
+    expect(dispatched().claims.onBehalfOfUserId).toBe(starter.id)
   })
 
   it("is on the task's person when nobody started it, whatever the task last recorded", async () => {

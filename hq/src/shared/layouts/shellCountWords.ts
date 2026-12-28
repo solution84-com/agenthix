@@ -1,8 +1,8 @@
 import type { ShellCounts } from './useShellCounts'
 
-/** The phone's ☰ shows a dot while anything waits for the person: a notification, or a run that needs them. */
-export function somethingNeedsYou(counts: Pick<ShellCounts, 'unreadNotifications' | 'runsNeedingYou'>): boolean {
-  return counts.unreadNotifications > 0 || counts.runsNeedingYou > 0
+/** The phone's ☰ shows a dot while anything waits for the person: a question, a notification, or a run that needs them. */
+export function somethingNeedsYou(counts: Pick<ShellCounts, 'openQuestions' | 'unreadNotifications' | 'runsNeedingYou'>): boolean {
+  return counts.openQuestions > 0 || counts.unreadNotifications > 0 || counts.runsNeedingYou > 0
 }
 
 export function formatCount(n: number): string {

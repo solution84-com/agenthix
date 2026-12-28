@@ -17,7 +17,7 @@ export function MenuButton() {
   const { openDrawer } = useNavDrawer()
   const counts = useShellCounts()
   const needs = somethingNeedsYou(counts)
-  const waiting = counts.unreadNotifications + counts.runsNeedingYou
+  const waiting = counts.openQuestions + counts.unreadNotifications + counts.runsNeedingYou
   return (
     <button type="button" onClick={() => openDrawer()} aria-label={needs ? `Open menu, ${waiting} to look at` : 'Open menu'} className={`relative ${TOP_BAR_BUTTON}`}>
       <Menu size={18} aria-hidden />
@@ -45,7 +45,7 @@ export function TopBarTitle({ title, under }: { title: string; under?: string })
  * The phone's top bar, the one every screen below `lg` draws (spec, *The phone*): ☰ or ‹ Back, the title, then the chat
  * and one ⋯ — two icons at the right, never more. The ⋯ holds the screen's actions, the main one first: those the bar
  * is given (`actions`), then those the screen published (`usePhoneActions`); on a project's screen the last item opens
- * the project's menu (`placeMenu`). Notifications and Runs are rows in the ☰ drawer, not here.
+ * the project's menu (`placeMenu`). Questions, Notifications and Runs are rows in the ☰ drawer, not here.
  */
 export function TopBar({ leading, children, actions = [], placeMenu = null, withScreenActions = true }: {
   leading: ReactNode

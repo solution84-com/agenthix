@@ -23,7 +23,6 @@ import { CODE_TOOL_NAME_SET, SITE_CODE_TOOL_NAMES } from './forwardedCodeSchemas
 import { APP_TOOL_NAME_SET, appToolsOn } from './forwardedAppSchemas'
 import { registerPreviewInstallTools } from './previewInstallTools'
 import { runIsAsking } from '../../agents/runtime/askingRun'
-import { unattendedAskTools } from '../../agents/runtime/toolPermissions'
 import { SYSTEM_MCP_TOOLS } from '../../shared/mcpTools'
 import { agentSchema, foldedAreaLines, isMustHave, registerToolSearchTools } from './toolSearchTools'
 import type { CapabilityLivePreview, FeatureSwitches } from '@agenthix/core'
@@ -100,13 +99,14 @@ export function runForwardedTools(opts: CreateMcpServerOptions): { shown: Map<st
     !disabledTools.has(name) && !WITHDRAWN.has(name) &&
     !(CODE_TOOL_NAME_SET.has(name) && !turn?.codeWork) &&
     !(APP_TOOL_NAME_SET.has(name) && (!livePreviewOn || (!livePreview && !turn?.codeWork))))
-  // A tool at Ask in a run nobody can approve is refused on every call (toolGate.ts), so it is not found either.
-  const unapprovable = new Set(turn ? unattendedAskTools(turn, offered.map(t => t.name)) : [])
   return {
     shown: new Map(offered.filter(t => isMustHave(t.name)).map(t => [t.name, t])),
-    folded: new Map(offered.filter(t => !isMustHave(t.name) && !unapprovable.has(t.name)).map(t => [t.name, t])),
+    folded: new Map(offered.filter(t => !isMustHave(t.name)).map(t => [t.name, t])),
   }
 }
+
+/** Whether hq's answer to a call says yes to `field`. */
+const says = (result: unknown, field: string): boolean => (result as Record<string, unknown> | null)?.[field] === true
 
 export function createMcpServer(opts: CreateMcpServerOptions): McpServer {
   const disabledTools = opts.disabledTools ?? new Set<string>()
@@ -159,6 +159,9 @@ export function createMcpServer(opts: CreateMcpServerOptions): McpServer {
         : await callHqData(name, sent, opts.capabilityJwt)
       if (turn && name === SYSTEM_MCP_TOOLS.RUN.SET_RESULT) turn.resultStated = true
       if (turn && name === SYSTEM_MCP_TOOLS.RUN.ASK_AGENT) turn.askedAgent = true
+      if (turn && name === SYSTEM_MCP_TOOLS.RUN.ASK_QUESTION && says(result, 'holdsUpWork')) turn.askedPerson = true
+      // Answered while it still works: it may finish, unless another question holds it up.
+      if (turn && name === SYSTEM_MCP_TOOLS.RUN.READ_ANSWERS && !says(result, 'stillWaits')) turn.askedPerson = false
       return tool.textResult ? mcpText(result) : mcpOk(result)
     } catch (e) {
       if (e instanceof HqDataError) return mcpError(e.message)

@@ -20,8 +20,7 @@ import path from 'node:path'
 import type { GateCall } from '../toolGate'
 import type { RunContext } from '../types'
 import type { HarnessRealPaths } from '../harnessPathRule'
-import { builtinWithheld, unattendedAskTools } from '../toolPermissions'
-import { ALL_SYSTEM_MCP_TOOL_NAMES } from '../../../shared/mcpTools'
+import { builtinWithheld } from '../toolPermissions'
 import { RUNTIME_TOOLS } from '../../../shared/runtimeTools'
 
 type Args = Record<string, unknown>
@@ -46,12 +45,9 @@ const OPENCODE_RUNTIME_TOOLS: Readonly<Record<string, string>> = {
  */
 const OPENCODE_PERMISSION_FREE_TOOLS: ReadonlySet<string> = new Set(['todowrite', 'skill', 'invalid'])
 
-type HidingContext = Pick<RunContext, 'bypassed' | 'allowedTools' | 'allowedBashPatterns' | 'approvedManifest' | 'webSearchKey'>
-
 /**
  * The OpenCode permission keys a session denies so the model is not shown a
- * restricted agent's withheld built-ins — `never`, and `ask` in a run with no
- * manifest (builtinWithheld) — as Claude's `tools` list leaves them out (spec,
+ * restricted agent's `never` built-ins, as Claude's `tools` list leaves them out (spec,
  * "Per-call authorization gate" item 1). OpenCode hides a tool by its
  * permission key (`permission/index.ts` `disabled`): `edit`, `write` and
  * `apply_patch` share `edit`, so it is denied only when both `edit_file` and
@@ -60,7 +56,7 @@ type HidingContext = Pick<RunContext, 'bypassed' | 'allowedTools' | 'allowedBash
  * MCP-resource tools, which the gate refuses anyway. An bypassed agent is
  * shown every built-in, as on Claude.
  */
-export function openCodeHiddenBuiltins(context: HidingContext): string[] {
+export function openCodeHiddenBuiltins(context: Pick<RunContext, 'bypassed' | 'allowedTools'>): string[] {
   if (context.bypassed || !context.allowedTools) return []
   const withheld = (canonical: string) => builtinWithheld(canonical, context)
   const hidden = Object.entries(OPENCODE_RUNTIME_TOOLS)
@@ -70,23 +66,16 @@ export function openCodeHiddenBuiltins(context: HidingContext): string[] {
   return hidden.sort()
 }
 
-/** Every platform tool a conversation's connection can list: hq's, and the site's own `web_search`. */
-const OPENCODE_PLATFORM_TOOLS: readonly string[] = [...ALL_SYSTEM_MCP_TOOL_NAMES, RUNTIME_TOOLS.WEB.WEB_SEARCH]
-
 /**
- * The OpenCode tool ids a session denies so the model is not shown a restricted
- * agent's `ask` platform tools in a run with no manifest, where nobody can
- * approve them. `never` ones the platform server already leaves out of its list.
- *
- * `web_search` is denied too on a turn of an organisation with no search key,
- * for every agent: the connection keeps listing it for the conversation's later
- * turns, so the turn's rules, not the listing, decide whether a key saved or
- * removed mid-conversation shows it (what agents can do, spec section 4).
+ * The platform tools' OpenCode ids a session denies. `never` ones the platform
+ * server already leaves out of its list, so only `web_search` is named here: it
+ * is denied on a turn of an organisation with no search key, for every agent.
+ * The connection keeps listing it for the conversation's later turns, so the
+ * turn's rules, not the listing, decide whether a key saved or removed
+ * mid-conversation shows it (what agents can do, spec section 4).
  */
-export function openCodeHiddenPlatformTools(context: HidingContext, connectionName: string): string[] {
-  const hidden = new Set(unattendedAskTools(context, OPENCODE_PLATFORM_TOOLS))
-  if (!context.webSearchKey) hidden.add(RUNTIME_TOOLS.WEB.WEB_SEARCH)
-  return [...hidden].map(tool => `${connectionName}_${tool}`).sort()
+export function openCodeHiddenPlatformTools(context: Pick<RunContext, 'webSearchKey'>, connectionName: string): string[] {
+  return context.webSearchKey ? [] : [`${connectionName}_${RUNTIME_TOOLS.WEB.WEB_SEARCH}`]
 }
 
 const PATCH_HEADERS = ['*** Add File:', '*** Delete File:', '*** Update File:', '*** Move to:'] as const

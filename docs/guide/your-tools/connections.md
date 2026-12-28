@@ -20,10 +20,12 @@ on for it.
 
    | Permission | What it covers |
    |---|---|
-   | **Read** | Projects, boards, tasks, comments. On to begin with |
-   | **Change tasks** | Create, edit, move and comment on tasks |
-   | **Start work** | Run a task, set a schedule. Work it starts counts as started by you |
-   | **Manage** | Boards, workforce templates, project settings, only where your role already allows it |
+   | **Read** | Projects, boards, tasks, comments and the roadmap. On to begin with |
+   | **Change tasks** | Create, edit, move, comment on and delete tasks and milestones, run sprints, ask you questions, and read and add [events](../projects/events.md) |
+   | **Start work** | Run a task, set a schedule or a routine. The work runs on your behalf |
+   | **Read pages** | Search and read [Knowledge](../projects/knowledge.md), the organisation's included, and read projects' artefacts and status updates |
+   | **Write pages** | Write a project's Knowledge, artefacts and status update, and never delete them. Turning it on turns on **Read pages** |
+   | **Manage** | Change the organisation's name, vision and mission, create projects, spaces, boards, agents and teams, and change or delete products and task types, only where your role already allows it |
 
 5. Under **Projects**, choose **All my projects**, or **Only these** and tick the projects.
 6. Choose **Expires after**: 7, 30, 90, 180 or 365 days. It begins at 90.
@@ -92,6 +94,51 @@ agenthix-cli tasks list --project SHOP --all --json key,title,labels > tasks.jso
 agenthix-cli tasks list --project SHOP --label gh:413
 ```
 
+**Tasks by due date.** `agenthix-cli tasks list --project SHOP --order due` gives the soonest due first, each with its
+date, and those with no due date last.
+
+**Knowledge pages.** With **Read pages** and **Write pages** on, a tool can search, read, write and edit Knowledge in
+the projects the connection reaches. A page is named by its project first, as the search shows it. Add `-file` to any
+flag that takes text to send a file's words:
+
+```sh
+agenthix-cli knowledge search --pattern refund
+agenthix-cli knowledge read shop:processes/refunds.md
+agenthix-cli knowledge write shop:processes/refunds.md --content-file refunds.md --version <version>
+```
+
+To change a page that exists, give the version you read. If someone changed the page since, nothing is saved, and the
+answer has the page as it is now. A tool can read the organisation's pages, but can't change them.
+
+**Artefacts and status updates.** With **Write pages** on, a tool can publish a project's artefacts and its status
+update, sending only the files that changed. So a script can keep a page's numbers up to date with no agent involved:
+the page reads them from a file of its own, such as `data.json`, and the script sends that file.
+
+```sh
+version=$(agenthix-cli artefacts read "$id" --json | jq -r .version)
+agenthix-cli artefacts publish --project SHOP --id "$id" --version "$version" --file data.json
+```
+
+The other files stay as they are. To take one away, name it with `--remove old.json`. To send the whole page again, add
+`--replace-all` and a `--file` for each of its files. If someone published since the version you read, nothing is published: read
+the version again and send again. A page someone has open shows the new version within about half a minute. For the status
+update, use `status read` and `status write` in the same way.
+
+Loading a page again loses the reader's place in it. A page can avoid that when only its data changed: Agenthix sends the open
+page an `artefactchange` event with the files that changed, and a page that draws them itself says so with `preventDefault()`:
+
+```js
+addEventListener('artefactchange', event => {
+  const file = event.detail.files.find(f => f.path === 'data.json')
+  if (!file) return
+  draw(JSON.parse(file.text)) // the page's own function
+  event.preventDefault()
+})
+```
+
+`files` holds each data file that changed since the page was opened, as `{ path, url, text }`; `text` is `null` for a picture, which
+`url` shows. If the page doesn't call `preventDefault()`, or its HTML, scripts or styles changed too, it loads again.
+
 **Many changes at once.** `--input <file>` runs a command once for each line of a file of JSON lines, each line that
 call's arguments, named as the tool names them, over the flags you give. `-` reads standard input:
 
@@ -125,6 +172,7 @@ its icon; `org-task-types archive` stops new tasks being made of it, once none o
 them.
 
 
+For a script, it exits with a number:
 
 - 0 when done;
 - 1 when it failed;
@@ -142,6 +190,16 @@ they differ.
 
 Each connection lists its **Permissions**, its **Projects**, when it was **Last used** and when it **Expires**.
 
+What a connection does carries its name and yours, such as **Claude Code, for Avery**, in a task's activity and comments,
+in a milestone's activity and in a Knowledge page's history. It keeps the name the connection had then, even once you revoke it. Changes made
+before HQ kept this show your name alone.
+
+A tool that works on a task can say how it goes, and the task shows it to everyone who works in the project: see
+[Who does a task](../projects/tasks.md#who-does-a-task).
+
+- **Change permissions** opens the connection's own page. Tick what it may do and select **Save**. It applies from the
+  next thing the connection does, and the token stays the same. A connection made before **Read pages** and
+  **Write pages** existed has them off.
 - **Renew for 90 days** starts its time again.
 - **Revoke** ends it at once, after you confirm. Anything using it stops working. You can have up to 25 active
   connections.

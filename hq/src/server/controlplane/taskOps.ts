@@ -39,6 +39,7 @@ import { requireCommentContent } from '../../projects/taskArgs'
 import { rewordedOf } from '../../projects/taskWords'
 import { deletePlannedTask } from '../../projects/deletePlannedTask'
 import { requireMayComment } from '../../projects/taskAccess'
+import { peopleByIds } from '../identity/people'
 import { refuseChangingRuns } from '../../projects/workFields'
 
 // update_task and create_task live in taskWriteOps.ts, change_tasks in changeTasksOp.ts, list_tasks in taskListOp.ts,
@@ -76,12 +77,13 @@ export async function getTaskDetailsOp(ctx: CallerContext, args: { taskId: strin
   const task = seesWork ? await withDisplayReason(found) : found
   if (!task) throw new ControlPlaneError('not_found', `Task ${args.taskId} not found`)
   const taskKey = `${task.project.key}-${task.number}`
-  const [place, blockers, fieldValues, latestRun, milestones] = await Promise.all([
+  const [place, blockers, fieldValues, latestRun, milestones, owner] = await Promise.all([
     readToolTask(task.id, reader, ctx),
     toolBlockers(task.id, reader, ctx),
     taskFieldValues(task.id),
     seesWork ? latestTaskRuns([task.id]).then(runs => runs.get(task.id) ?? null) : null,
     milestonesShown([task.id], reader.userId),
+    peopleByIds([task.onBehalfOfUserId]).then(found => ({ id: task.onBehalfOfUserId, name: found.get(task.onBehalfOfUserId)?.name ?? 'a removed person' })),
   ])
   const columns = task.typeId
     ? await prisma.typeColumn.findMany({ where: { typeId: task.typeId }, orderBy: { order: 'asc' }, select: { id: true, name: true, state: true, defaultForState: true } })
@@ -91,6 +93,8 @@ export async function getTaskDetailsOp(ctx: CallerContext, args: { taskId: strin
     // What a reply writes to show the task to a person.
     taskId: task.id, taskKey, reference: taskReference(taskKey), title: task.title, description: task.description,
     priority: task.priority, projectId: task.projectId, assignedAgentId: task.assignedAgentId,
+    // The connected agent that does it, when no agent of the project does; and whose task it is.
+    connectedAgent: place.connectedAgent ?? null, owner,
     // Where it is in the plan: its type and column, so its task state (adr-0174); what an agent is doing with it is
     // its execution state, set by the system.
     type: place.type, typeId: task.typeId, column: place.column, columnId: task.columnId, state: task.state,
@@ -232,7 +236,7 @@ export async function addCommentOp(ctx: CallerContext, args: { taskId: string; c
     return requireCommentContent(args.content)
   })
   // A connection writes as its person, never as an agent it names (adr-0090); a turn's agent is the capability's.
-  const writer = ctx.kind === 'turn' ? { authorType: 'AGENT' as const, agentId: ctx.turn.agentId } : { authorType: 'USER' as const }
+  const writer = ctx.kind === 'turn' ? { authorType: 'AGENT' as const, agentId: ctx.turn.agentId } : { authorType: 'USER' as const, via: ctx.connection.name }
   const comment = await createTaskComment({ taskId: args.taskId, ...writer, userId, content, open: true })
   return { success: true, commentId: comment.id, source: 'local' }
 }

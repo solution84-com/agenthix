@@ -7,6 +7,7 @@ import { prisma } from 'wasp/server'
 import type { KnowledgeChangeKind as PrismaChangeKind, KnowledgePlaceKind, Prisma } from '@prisma/client'
 import type { KnowledgeChangeKind, KnowledgeOwnerRef } from '@agenthix/core'
 import { missingPerson, personSummary, PERSON_SELECT } from '../../server/identity/personSummary'
+import { personWords } from '../../projects/personWords'
 import type { ChangeAuthors } from './deps'
 import type { ChangeAuthorView, KnowledgeLastChange } from './types'
 
@@ -23,6 +24,7 @@ type Row = {
   version: string
   createdAt: Date
   actorUserId: string | null
+  viaConnection: string | null
   agentId: string | null
   conversationId: string | null
   runId: string | null
@@ -40,7 +42,7 @@ async function rowsFor(ref: KnowledgeOwnerRef, where: Prisma.KnowledgeChangeWher
   return prisma.knowledgeChange.findMany({
     where: { ...placeWhere(ref), ...where },
     orderBy: { createdAt: 'desc' },
-    select: { page: true, kind: true, version: true, createdAt: true, actorUserId: true, agentId: true, conversationId: true, runId: true },
+    select: { page: true, kind: true, version: true, createdAt: true, actorUserId: true, viaConnection: true, agentId: true, conversationId: true, runId: true },
   })
 }
 
@@ -56,7 +58,7 @@ async function authorsOf(rows: Row[]): Promise<(row: Row) => ChangeAuthorView> {
   const agentName = new Map<string, string>(agents.map((a): [string, string] => [a.id, a.name]))
   const nameOf = (userId: string | null) => (userId ? personName.get(userId) ?? missingPerson(userId).name : missingPerson('').name)
   return row => {
-    if (!row.agentId) return { kind: 'person', name: nameOf(row.actorUserId) }
+    if (!row.agentId) return { kind: 'person', name: row.viaConnection ? personWords({ userId: row.actorUserId, viaConnection: row.viaConnection }, null, personName) : nameOf(row.actorUserId) }
     return {
       kind: 'agent',
       agentName: agentName.get(row.agentId) ?? REMOVED_AGENT,

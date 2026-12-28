@@ -9,6 +9,11 @@ import { FIND_TOOLS, WITHDRAWN_FROM_AGENTS, nothingFoundNote, type FindToolsAnsw
 import { searchTools, type ToolEntry } from '../../tools/search'
 import { ALL_CONTROL_PLANE_TOOLS, type ControlPlaneTool } from './toolSchemas'
 import { ORG_TASK_TYPE_TOOL_NAMES } from './orgTaskTypeToolSchemas'
+import { ARTEFACT_UPLOAD_TOOL } from '../../placeArtefacts/toolSchemas'
+import { CONNECTION_QUESTION_TOOLS } from '../../questions/toolSchemas'
+import { EVENT_TOOLS } from '../../events/toolSchemas'
+import { REPORT_TOOLS } from '../../projects/holder/reportToolSchemas'
+import { WORKING_WITH_YOU_TOOLS } from '../../workingWithYou/toolSchemas'
 import { ControlPlaneError, type CallerContext } from './types'
 
 export const FIND_TOOLS_MAX_QUERY = 500
@@ -37,9 +42,11 @@ function agentInput(schema: ZodRawShape): unknown {
 
 let entriesMade: ToolEntry[] | null = null
 
+const NOT_AN_AGENTS: readonly string[] = [...WITHDRAWN_FROM_AGENTS, ...ORG_TASK_TYPE_TOOL_NAMES, ARTEFACT_UPLOAD_TOOL, ...[...CONNECTION_QUESTION_TOOLS, ...EVENT_TOOLS, ...REPORT_TOOLS, ...WORKING_WITH_YOU_TOOLS].map(t => t.name)]
+
 /** Every control-plane tool as an index entry, made once: the declarations ship with the code. */
 function allEntries(): ToolEntry[] {
-  entriesMade ??= ALL_CONTROL_PLANE_TOOLS.filter(t => !WITHDRAWN_FROM_AGENTS.includes(t.name) && !ORG_TASK_TYPE_TOOL_NAMES.includes(t.name)).map(t => ({
+  entriesMade ??= ALL_CONTROL_PLANE_TOOLS.filter(t => !NOT_AN_AGENTS.includes(t.name)).map(t => ({
     name: t.name, area: t.area, description: t.description ?? t.name.replace(/_/g, ' '), input: agentInput(t.schema),
   }))
   return entriesMade

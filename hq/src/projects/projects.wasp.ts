@@ -33,6 +33,8 @@ import { addProjectMember, setProjectMemberRole, removeProjectMember, setProject
 import { getProjectPreview, getProjectPanelRows } from "./projectPreview" with { type: "ref" };
 import { getProjectPeople, getProjectPerson } from "./projectPeopleQueries" with { type: "ref" };
 import { getProjectMemberList } from "./memberListQuery" with { type: "ref" };
+import { readAsOwner } from "./owner/changeOwner" with { type: "ref" };
+import { getTaskWorkedOnBy } from "./holder/workedOnBy" with { type: "ref" };
 import { getTaskOnBehalfOf, setTaskOnBehalfOf } from "./onBehalfOfOperations" with { type: "ref" };
 import { reviewTaskWords } from "./taskWords" with { type: "ref" };
 import { steerTaskRun, getTaskSteer } from "./steerTaskOperations" with { type: "ref" };
@@ -138,6 +140,8 @@ export const projectsSpec: Spec = [
     action(stopAgentInProject, { entities: ["Task", "Project", "AgentSession", "TaskActivity"] }),
     action(dismissTaskRun, { entities: ["Task"] }),
     query(getTaskOnBehalfOf, { entities: ["Task", "ProjectMember", "User"] }),
+    query(getTaskWorkedOnBy, { entities: ["Task", "TaskActivity"] }),
+    action(readAsOwner, { entities: ["Task"] }),
     action(setTaskOnBehalfOf, { entities: ["Task", "TaskComment"] }),
     action(reviewTaskWords, { entities: ["Task"] }),
     action(deleteTask, { entities: ["Task"] }),

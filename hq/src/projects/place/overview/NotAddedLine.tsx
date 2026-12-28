@@ -4,7 +4,7 @@ import { useAuth } from 'wasp/client/auth'
 import { FOCUS_RING } from '@agenthix/ui/primitives'
 import type { ProjectRole } from '@agenthix/core'
 import { useTakeOver } from '../../screen/TakeOver'
-import { TAP_LINE } from './AttentionList'
+import { TAP_LINE } from './tapLine'
 
 type Member = { userId: string; role: ProjectRole; person: { name: string; state: string } }
 

@@ -15,6 +15,9 @@ const PREFERRED = ['key', 'id', 'title', 'name', 'column', 'state', 'status', 't
 /** Ids of other things are for scripts (`--json`), not for reading. */
 const OTHER_ID = /.Ids?$/
 
+/** What a person wrote is read whole: a list whose records hold it is no table. */
+const THEIR_WORDS = 'words'
+
 const isRow = (v: unknown): v is Row => v !== null && typeof v === 'object' && !Array.isArray(v)
 const isScalar = (v: unknown) => v === null || v === undefined || typeof v !== 'object'
 
@@ -45,10 +48,19 @@ function cellOf(v: unknown): string {
   if (v === null || v === undefined) return ''
   if (Array.isArray(v)) return v.map(cellOf).filter(Boolean).join(', ')
   if (isRow(v)) {
-    const name = v.key ?? v.name ?? v.title ?? v.id
+    const name = v.key ?? v.name ?? v.title ?? v.label ?? v.id
     return isScalar(name) && name !== null && name !== undefined ? cellOf(name) : ''
   }
   return printable(String(v)).replace(/\s*\n\s*/g, ' ').replace(/\t/g, ' ')
+}
+
+export const readWhole = (items: readonly Row[]): boolean => items.some(item => THEIR_WORDS in item)
+
+/** The fields a table leaves out though a record has them, ids of other things aside: they are only in `--json`. */
+export function leftOutOf(items: readonly Row[]): string[] {
+  const columns = columnsOf(items)
+  const keys = [...new Set(items.flatMap(item => Object.keys(item)))]
+  return keys.filter(k => !columns.includes(k) && !OTHER_ID.test(k) && k !== 'id' && items.some(item => cellOf(item[k]) !== ''))
 }
 
 export function columnsOf(items: readonly Row[]): string[] {
@@ -78,10 +90,18 @@ export function fieldsOf(text: string): string[] {
   return fields
 }
 
+/**
+ * One thing made or changed: hq tells a task as `{ taskId, task: { key, title, … } }`, and what is inside is what people
+ * mean. Only that: a task's own details name its parent and its milestone beside it, which are other things.
+ */
+export function recordOf(value: Row): Row {
+  return isRow(value.task) && 'taskId' in value && !('title' in value) ? { ...value.task, ...value } : value
+}
+
 /** Only `fields` of each item of a list answer, or of a single record. A field no item has is refused, by name. */
 export function pickFields(value: unknown, fields: readonly string[]): unknown {
   const list = Array.isArray(value) ? value : envelopeOf(value)?.items
-  const records = list ?? (isRow(value) ? [value] : null)
+  const records = list ?? (isRow(value) ? [recordOf(value)] : null)
   if (!records || !records.every(isRow)) throw new UsageError('This answer has no fields to choose from: use --json alone.')
   const known = new Set(records.flatMap(r => Object.keys(r)))
   const missing = records.length ? fields.filter(f => !known.has(f)) : []

@@ -155,6 +155,16 @@ export async function projectWorld() {
   } })
   const content = await prisma.packageContent.create({ data: { digest: 'world-digest', formatVersion: 1 } })
   await prisma.conversationArtefact.update({ where: { id: artefact.id }, data: { contentId: 'world-content' } })
+  const placeArtefact = await prisma.placeArtefact.create({ data: {
+    id: 'world-place-artefact', projectId: project.id, title: SECRET, kind: 'page', entry: 'index.html', contentId: 'world-place-content',
+    files: [{ path: 'index.html', size: 1, sha256: 'x' }], writtenById: admin!.id, publishedAt: new Date(),
+  } })
+  const question = await prisma.question.create({ data: {
+    id: 'world-question', projectId: project.id, taskId: task.id, forUserId: admin!.id, askedByUserId: admin!.id, viaConnection: 'World', title: SECRET, why: SECRET,
+  } })
+  const event = await prisma.projectEvent.create({ data: {
+    id: 'world-event', projectId: project.id, kind: 'DECISION', title: SECRET, reason: SECRET, userId: admin!.id,
+  } })
   const placeSkill = await prisma.placeSkill.create({ data: {
     placeType: 'project', placeId: project.id, path: 'skills/one', name: 'one', group: 'PLACE', versions: { create: { number: 1, digest: content.digest } },
   } as never })
@@ -187,7 +197,7 @@ export async function projectWorld() {
   return {
     people: { admin: admin!, viewer: viewer!, planner: planner!, outsider: outsider! }, member: member!, space, agent, project, typeId, column, milestone, sprint, field,
     task, other, idle, taskComment, openComment, board, conversation, taskConversation, session, artefact, workspaceId, branch, livePreview, routine, placeSkill, proposal, fileComment, reply, message, workflow, version, workflowRun,
-    secret, variable, site, team, product, program, orgViewer, orgOutsider,
+    secret, variable, placeArtefact, question, event, site, team, product, program, orgViewer, orgOutsider,
   }
 }
 

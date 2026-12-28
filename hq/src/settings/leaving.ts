@@ -27,10 +27,15 @@ import { sitesForPerson } from '../sites/membershipEnding'
 import { blockTasksForLostAccess } from '../projects/lossOfAccess'
 import { openToFilter } from '../projects/openTo'
 import { parseDestinationsByProject, type OpenTasksDestination, type ProjectDestination } from '../projects/openTasksDestination'
+import { starterLeft } from '../projects/owner/changeOwner'
+import { releaseConnectionsOf } from '../projects/holder/assign'
 import { checkOpenTasksDestination, handOverOpenTasks, openTaskCountsOf } from '../projects/openTaskHandover'
+import { sendBackUnseen } from '../questions/unseen'
 import { OWN_CONVERSATION_HOMES } from './erasePerson'
 import { disconnectPerson } from '../server/roomAccess'
 import { lockPeopleOf } from '../org/teams/writeThrough'
+import { recordEvent } from '../events/record'
+import { personActor } from '../projects/taskActivity'
 import { appTickets } from '../relays'
 import { onlyTheirs } from '../conversations/members/ownConversations'
 import { removePersonEverywhereIn } from '../conversations/members/membership'
@@ -129,7 +134,10 @@ export const removePerson = async (args: RemovePersonArgs, context: Ctx): Promis
     await lockPeopleOf(tx, (await tx.projectMember.findMany({ where: { userId }, select: { projectId: true } })).map(m => m.projectId))
     handedOn = await handOnIn(tx, userId, context.user!.id)
     // Their own project stays theirs, for Reactivate; every other membership ends.
-    await tx.projectMember.deleteMany({ where: { userId, project: { personalOwnerId: null } } })
+    const theirs = { userId, project: { personalOwnerId: null } }
+    const leaves = await tx.projectMember.findMany({ where: theirs, select: { projectId: true } })
+    await tx.projectMember.deleteMany({ where: theirs })
+    for (const { projectId } of leaves) await recordEvent(tx, projectId, { kind: 'PEOPLE_REMOVED', people: [userId] }, personActor(context.user!.id))
     await requireEveryProjectHasAnAdmin(tx, handedOn.projectIds)
     // They leave every space as they leave every project; their own space stays, as their own project does.
     await tx.spaceMember.deleteMany({ where: { userId } })
@@ -166,9 +174,11 @@ export const removePerson = async (args: RemovePersonArgs, context: Ctx): Promis
   for (const [projectId, destination] of destinations) {
     moved += (await handOverOpenTasks({ projectId, fromUserId: userId, destination, actorId: context.user!.id })).moved
   }
+  await releaseConnectionsOf(null, userId)
   // Everything not handed on waits — in projects they had already left, and in their own — and no run is theirs.
-  await prisma.task.updateMany({ where: { runOnBehalfOfUserId: userId }, data: { runOnBehalfOfUserId: null } })
+  await starterLeft({ runOnBehalfOfUserId: userId })
   const waiting = await blockTasksForLostAccess({ onBehalfOfUserId: userId }, { stopActiveRuns: false })
+  await sendBackUnseen({ forUserId: userId })
   return { ok: true, moved, waiting }
 }
 

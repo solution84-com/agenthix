@@ -12,6 +12,7 @@ vi.mock('../../../../../../ui/node_modules/lucide-react/dist/cjs/lucide-react.js
 
 const type = (project: string, id: string, name: string, kind: string) => ({ id: `${project}-${id}`, projectId: project, name, kind, icon: 'task', archivedAt: null, columns: [] })
 const h = vi.hoisted(() => ({ types: {} as Record<string, unknown[]>, found: [] as unknown[], read: vi.fn(), create: vi.fn(), add: vi.fn(), put: vi.fn(), opened: null as unknown }))
+vi.mock('wasp/client/auth', () => ({ useAuth: () => ({ data: { id: 'me' } }) }))
 vi.mock('wasp/client/operations', () => ({
   useQuery: (op: string, args: { projectId?: string }) => ({ data: op === (h.read as unknown) ? h.types[args.projectId!] : h.found, error: null, dataUpdatedAt: 0, refetch: vi.fn() }),
   useAction: (a: unknown) => a, getTaskTypes: h.read, findTasks: 'findTasks', createTask: h.create, addSubtasks: h.add, addToMilestone: h.put, takeOffSubtask: vi.fn(),

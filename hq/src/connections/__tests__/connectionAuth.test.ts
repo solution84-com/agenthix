@@ -29,6 +29,7 @@ function rowFor(token: string, over: Record<string, unknown> = {}) {
   return {
     id: 'conn-1', userId: 'u1', name: 'Laptop', tokenHash: sha256(token), tokenPrefix: token.slice(0, 15),
     canRead: true, canChangeTasks: false, canStartWork: true, canManage: false,
+    canReadPages: false, canWritePages: false,
     allProjects: true, projectIds: [],
     expiresAt: new Date(NOW.getTime() + 86_400_000), lastUsedAt: null, revokedAt: null,
     createdAt: NOW, updatedAt: NOW,

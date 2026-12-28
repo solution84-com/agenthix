@@ -3,6 +3,7 @@ import { useQuery, getTaskActivity, getTaskTypes, getAgents, getCustomFields } f
 import { useBackgroundRead } from '@agenthix/ui/attention'
 import { useAttention } from '../../shared/components/AttentionDialog'
 import { TaskActivityList, activityLines, type ActivityLine, type ActivityNames, type TaskActivityRowLike } from '@agenthix/ui/tasks'
+import { ActivityQuestion } from '../../questions/components/ActivityQuestion'
 import { pressFailureWords } from '../../shared/failureWords'
 
 const PAGE = 100
@@ -55,6 +56,7 @@ export function TaskActivityTab({ taskId, projectId, onOpen }: {
       <TaskActivityList
         lines={activityLines(rows, names)}
         onOpen={onOpen}
+        renderQuestion={(id, close) => <ActivityQuestion id={id} onClose={close} />}
         onMore={hasMore ? () => void loadOlder() : undefined}
         loading={isLoading || more.busy}
       />

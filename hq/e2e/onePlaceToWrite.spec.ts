@@ -19,9 +19,8 @@ test.beforeEach(async ({ page }) => {
 test.describe('Home and the Chat page keep one box @SC-509', () => {
   test('Home shows how HQ is doing and floats a box at its foot only while the chat is minimised', async ({ page }) => {
     await page.goto('/')
-    await expect(page.getByRole('region', { name: 'Needs you' })).toBeVisible()
-    await expect(page.getByRole('region', { name: 'Running now' })).toBeVisible()
-    await expect(page.getByRole('region', { name: 'Pinned projects' })).toBeVisible()
+    await expect(page.getByRole('group', { name: 'At a glance' })).toContainText('Running now')
+    await expect(page.getByRole('region', { name: 'Projects', exact: true })).toBeVisible()
     await expect(page.getByTestId('dock')).toBeVisible()
     // Kernel's first suggestions arrive with the agents and push the regions down; measure once they are drawn.
     await expect(page.getByTestId('first-suggestions')).toBeVisible()
@@ -30,11 +29,11 @@ test.describe('Home and the Chat page keep one box @SC-509', () => {
     await expect(page.getByTestId('floating-composer')).toBeVisible()
     await expect(page.getByTestId('floating-composer').getByRole('textbox', { name: 'Ask any agent…' })).toBeVisible()
 
-    const before = await page.getByRole('region', { name: 'Needs you' }).boundingBox()
+    const before = await page.getByRole('region', { name: 'Projects', exact: true }).boundingBox()
     await chat(page)
     await expect(page.getByTestId('floating-composer')).toHaveCount(0)
     // The page's content does not move when the box goes.
-    const after = await page.getByRole('region', { name: 'Needs you' }).boundingBox()
+    const after = await page.getByRole('region', { name: 'Projects', exact: true }).boundingBox()
     expect(after!.y).toBe(before!.y)
   })
 

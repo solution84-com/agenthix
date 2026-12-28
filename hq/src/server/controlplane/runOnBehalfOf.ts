@@ -2,9 +2,10 @@
  * The person a run is on behalf of, so a task the run creates is on behalf of
  * them too (adr-0089) — followed up the chain, so it always ends at a person.
  *
- * A run a person started in a task — Run, or a message into the task's
- * session — is on their behalf, read from the capability's signed
- * `onBehalfOfUserId`. A task run nobody started is on its task's person. A chat
+ * A run in a task is on behalf of whoever started it or set its time, and one
+ * nobody started, of its task's owner when it started. Either is read from the
+ * capability's signed `onBehalfOfUserId`; a capability without one is
+ * its task's owner's. A chat
  * is on behalf of the person whose conversation it is. The capability's
  * `userId` is not used for a task run: a task session's owner is a routing
  * identity, not the person the work is for (dispatchService's `dispatchTaskRun`).
@@ -24,11 +25,11 @@ export async function originOfRun(ctx: CallerContext, projectId: string, what: s
   const may = (person: string) => (use === 'plan' ? personMayPlanInProject : personMayWorkInProject)(projectId, person)
   // A connection is its person acting (adr-0090): the task is on their behalf.
   if (ctx.kind === 'connection') {
-    const { userId } = ctx.connection
+    const { userId, name } = ctx.connection
     if (!(await may(userId))) {
       throw new ControlPlaneError('forbidden', `${what}: this connection's person cannot work in this project`)
     }
-    return originByPerson(userId)
+    return originByPerson(userId, name)
   }
   // A turn asks for the person whose message it answers, as that person would on the board.
   if (ctx.kind === 'turn') {
@@ -87,7 +88,7 @@ async function taskPerson(taskId: string): Promise<string | null> {
 /** Who is queueing a task through this call: the run's agent, a connection's person through it, or a turn's person. */
 export function callerQueuer(ctx: CallerContext): Queuer {
   if (ctx.kind === 'connection') {
-    return personQueuer(ctx.connection.userId)
+    return personQueuer(ctx.connection.userId, ctx.connection.name)
   }
   if (ctx.kind === 'turn') {
     if (!ctx.turn.actingUserId) throw new ControlPlaneError('forbidden', 'This turn acts for no one, so it may only read')
@@ -98,7 +99,7 @@ export function callerQueuer(ctx: CallerContext): Queuer {
 
 /** Who a call is, as a task's activity names them: the person (through a connection or a turn), or the run's agent. */
 export function callerActor(ctx: CallerContext): TaskActor {
-  if (ctx.kind === 'connection') return { kind: 'person', userId: ctx.connection.userId }
+  if (ctx.kind === 'connection') return { kind: 'person', userId: ctx.connection.userId, via: ctx.connection.name }
   if (ctx.kind === 'turn') return ctx.turn.actingUserId ? { kind: 'person', userId: ctx.turn.actingUserId } : null
   return { kind: 'agent', agentId: ctx.claims.agentId }
 }

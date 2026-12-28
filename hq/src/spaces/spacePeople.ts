@@ -10,6 +10,7 @@ import type { AddSpaceMember, GetSpacePeople, RemoveSpaceMember, SetSpaceMemberR
 import { ACTIVE_PERSON, peopleByIds } from '../server/identity/people'
 import type { PersonSummary } from '../server/identity/personSummary'
 import { leaveRoomsNoLongerAllowed } from '../server/roomAccess'
+import { sendBackUnseen } from '../questions/unseen'
 import { hideOtherVisitors } from '../demo/visitors'
 import { activeSpaceAdmins, requireSpaceAdmin, requireTeamSpace, spaceRoleOf } from './spaceMembership'
 
@@ -95,6 +96,7 @@ export const removeSpaceMember: RemoveSpaceMember<RemoveSpaceMemberArgs, void> =
   })
   // The tasks of its projects open to the space are no longer open to them.
   void leaveRoomsNoLongerAllowed([userId])
+  await sendBackUnseen({ forUserId: userId })
 }
 
 export type SpacePerson = PersonSummary & { role: SpaceRole }

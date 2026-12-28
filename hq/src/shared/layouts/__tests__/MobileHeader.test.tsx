@@ -13,14 +13,14 @@ const mockOpenDrawer = vi.fn()
 vi.mock('../../context/NavDrawerContext', () => ({
   useNavDrawer: () => ({ openDrawer: mockOpenDrawer, open: false, closeDrawer: vi.fn(), toggleDrawer: vi.fn() }),
 }))
-const counts = vi.hoisted(() => ({ unreadNotifications: 0, runsInProgress: 0, runsNeedingYou: 0 }))
+const counts = vi.hoisted(() => ({ openQuestions: 0, unreadNotifications: 0, runsInProgress: 0, runsNeedingYou: 0 }))
 vi.mock('../useShellCounts', async (importOriginal) => ({ ...(await importOriginal<typeof import('../useShellCounts')>()), useShellCounts: () => counts }))
 vi.mock('../../../dock/DockPhoneButton', () => ({ DockPhoneButton: () => <button data-testid="dock-phone-button" /> }))
 
 import { MobileHeader } from '../MobileHeader'
 import { PhoneActionsProvider, usePhoneActions, usePhoneSelection, type PhoneSelection } from '../phoneActions'
 
-beforeEach(() => { counts.unreadNotifications = 0; counts.runsNeedingYou = 0 })
+beforeEach(() => { counts.openQuestions = 0; counts.unreadNotifications = 0; counts.runsNeedingYou = 0 })
 
 function Screen({ actions }: { actions: Parameters<typeof usePhoneActions>[0] }) {
   usePhoneActions(actions)
@@ -53,9 +53,13 @@ describe('MobileHeader @SC-220 @SC-221 @SC-152', () => {
     unmount()
     counts.runsNeedingYou = 2
     counts.unreadNotifications = 3
-    render(<MobileHeader title="Agenthix" />)
+    const { unmount: away } = render(<MobileHeader title="Agenthix" />)
     expect(screen.getByTestId('menu-dot')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Open menu, 5 to look at' })).toBeTruthy()
+    away()
+    Object.assign(counts, { runsNeedingYou: 0, unreadNotifications: 0, openQuestions: 1 })
+    render(<MobileHeader title="Agenthix" />)
+    expect(screen.getByRole('button', { name: 'Open menu, 1 to look at' })).toBeTruthy()
   })
 
   it('has no ⋯ when the screen has no actions', () => {

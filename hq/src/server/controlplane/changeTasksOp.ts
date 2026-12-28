@@ -15,10 +15,9 @@ import { keyReaderOf, taskIdFor } from './taskKey'
 import { parentIdOf } from './taskToolShapes'
 import { editorOfCall } from './taskWriteOps'
 import { applyArchived, applyPlace, applySprint, refusalAfter } from './taskToolWrites'
-import { updateTask } from '../../projects/projectService'
 import { setTaskPlan } from '../../projects/taskPlanService'
 import { refuseChangingRuns, refuseWorkFields } from '../../projects/workFields'
-import { requireAgentOnProject } from '../../projects/resourceEntitlement'
+import { assignByTool, holderAsked } from '../../projects/holder/toolHolder'
 import { refuseOwnTaskMoveWhileAsking } from './ownTaskWhileAsking'
 
 interface ChangeTasksArgs {
@@ -62,7 +61,7 @@ export async function changeTasksOp(ctx: CallerContext, args: ChangeTasksArgs) {
   await asControlPlane(async () => refuseWorkFields(args, seesWork))
   await asControlPlane(() => refuseChangingRuns(tasks.map(t => t.id), { state: args.state, archived: args.archived }, seesWork))
   refuseOwnTaskMoveWhileAsking(ctx, tasks.map(t => t.id), args.state !== undefined)
-  if (args.assignedAgentId) await asControlPlane(() => requireAgentOnProject(projectId, args.assignedAgentId!))
+  const to = await holderAsked(ctx, projectId, args)
   const parentId = await parentIdOf(args.parent, ctx, { taskIds: tasks.map(t => t.id) })
   const actor = callerActor(ctx)
   const by = await editorOfCall(ctx, seesWork)
@@ -77,7 +76,7 @@ export async function changeTasksOp(ctx: CallerContext, args: ChangeTasksArgs) {
     try {
       if (args.state) { await applyPlace(task.id, { state: args.state }, actor); done.push('its state') }
       if (parentId !== undefined) { await asControlPlane(() => setTaskPlan(task.id, { parentId }, actor, false, by?.userId)); done.push('its parent') }
-      if (args.assignedAgentId !== undefined) { await updateTask({ taskId: task.id, assignedAgentId: args.assignedAgentId, actor, by }); done.push('its agent') }
+      if (to !== undefined) { await assignByTool(ctx, task.id, to, by); done.push('its agent') }
       if (args.archived !== undefined) await applyArchived(task, args.archived, actor)
       changed.push(key)
     } catch (err) {

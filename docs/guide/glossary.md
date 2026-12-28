@@ -39,7 +39,7 @@ Also said: permission request, sign-off, ask, "needs you".
 
 ## Artefacts
 
-What an agent makes in a conversation for you to open and improve together, such as a page, a document or a diagram. An artefact is kept with its conversation, opens full screen, and takes comments; **Copy to…** copies its files into a new folder, named after the artefact, inside a folder of a place you choose, as ordinary files. Where: its card in the conversation, **Your artefacts** (`/artefacts`), and **Artefacts** in a project.
+What an agent makes in a conversation for you to open and improve together, such as a page, a document or a diagram. An artefact is kept with its conversation, opens full screen, and takes comments; a project can also keep [its own](projects/files-and-previews.md#artefacts-kept-by-the-project); **Copy to…** copies its files into a new folder, named after the artefact, inside a folder of a place you choose, as ordinary files. Where: its card in the conversation, **Your artefacts** (`/artefacts`), and **Artefacts** in a project.
 Also said: artifacts, outputs, generated files, things the agent made.
 
 ## Asset
@@ -49,7 +49,7 @@ Also said: package, item, template (for an agent, task template or team), librar
 
 ## At risk
 
-A task that isn't done and is due after its milestone's date, and whatever that task is under. HQ works it out and says why; nobody sets it. Where: under **Due** on a task's page, on the roadmap, and under **Needs attention** on a project's **Overview**. See [Plan across projects](projects/plan-across-projects.md#set-what-it-is-all-for).
+A task that isn't done and is due after its milestone's date, and whatever that task is under. HQ works it out and says why; nobody sets it. Where: under **Due** on a task's page, on the roadmap, and in **Now** and **Next** on a project's **Overview**. See [Plan across projects](projects/plan-across-projects.md#set-what-it-is-all-for).
 Also said: late, slipping, behind.
 
 ## Attachment
@@ -137,6 +137,11 @@ Also said: work in progress, unpublished change, saved draft.
 A task type every project has, for a larger piece of work with tasks under it. It is a label: an epic is a task like any other and can be run. Where: a task's **Type**; filter **Tasks** by it. See [Tasks](projects/tasks.md#types-and-statuses).
 Also said: theme, goal, big task.
 
+## Events
+
+What happened in a project and who decided it, newest first: decisions, releases, incidents and changes of plan that people and their tools add, and the changes to milestones, sprints and members that HQ adds by itself. Where: **Events** in a project's menu (`/projects/<key>?tool=events`). See [Events](projects/events.md).
+Also said: decision log, history, activity, audit, timeline of changes.
+
 ## Execution Site
 
 The machine that runs agents, in containers, and keeps the files of the places it serves. It connects out to HQ and has no web page of its own. Where: **Manage › Where work runs › Sites** (`/admin/where-work-runs`).
@@ -179,7 +184,7 @@ Also said: the default space, the main space.
 
 ## Home
 
-The first screen after you sign in, with what needs you and ways to begin with the built-in agent. Where: **Home** (`/`).
+The first screen after you sign in, with your questions, what stopped, what is in progress and what is next, and ways to begin with the built-in agent. Where: **Home** (`/`).
 A conversation also has a home, a project or its starter's own space: see [The home](projects/shared-conversations.md#the-home).
 Also said: dashboard, start page, landing page.
 
@@ -304,7 +309,7 @@ Also said: allowed actions, access, guardrails, what the agent can do, risk rule
 
 ## Personal
 
-The default project in **Your space**, made with your account, for your own tasks, files and conversations. It was called **My tasks**, and can't be closed or deleted. **Your tasks**, the list of tasks assigned to you across projects, is a different thing. Where: **Your space** (`/space`).
+The default project in **Your space**, made with your account, for your own tasks, files and conversations. It was called **My tasks**, and can't be closed or deleted. **Your tasks**, the list of tasks you own across projects, is a different thing. Where: **Your space** (`/space`).
 Also said: My tasks, my default project.
 
 ## Personal project
@@ -319,7 +324,7 @@ Also said: avatar, profile picture, photo, icon.
 
 ## Pinned
 
-Projects, agents and team spaces you have pinned, to keep them in your list. A pin keeps something in your list; it never keeps a panel open (see **Keep open**). Pinned projects come first on the Projects screen and in a project's switcher, pinned spaces come first in the space switcher, and pinned projects show on Home and in the chat bar. Where: the pin right of a space's, a project's or an agent's title on its page, the pin on a project's card, the pin that appears on a row in a switcher when you point at it, and **Pinned** on the Projects screen.
+Projects, agents and team spaces you have pinned, to keep them in your list. A pin keeps something in your list; it never keeps a panel open (see **Keep open**). Pinned projects come first on the Projects screen and in a project's switcher, pinned spaces come first in the space switcher, and pinned projects come first on Home and show in the chat bar. Where: the pin right of a space's, a project's or an agent's title on its page, the pin on a project's card, the pin that appears on a row in a switcher when you point at it, and **Pinned** on the Projects screen.
 Also said: favourites, bookmarks, shortcuts.
 
 ## Place
@@ -369,7 +374,7 @@ Also said: API key, vendor, LLM provider, model account, STT, TTS, AI step.
 
 ## Rail
 
-The narrow strip of icons down the left edge, holding the places you work in: Home, Spaces, Roadmap, Projects, Boards, Your tasks, Your artefacts, Workspaces, Routines, Workrooms and Agents. Down the right edge, **the right rail** holds you, Manage, Chat, Conversations, New conversation, Notifications and Runs. On a phone both are one menu behind **☰**. Where: the left and right edges. See [Find your way around HQ](getting-started/find-your-way.md).
+The narrow strip of icons down the left edge, holding the places you work in: Home, Spaces, Roadmap, Projects, Boards, Your tasks, Your artefacts, Workspaces, Routines, Workrooms and Agents. Down the right edge, **the right rail** holds you, Manage, Chat, Conversations, New conversation, Questions, Notifications and Runs. On a phone both are one menu behind **☰**. Where: the left and right edges. See [Find your way around HQ](getting-started/find-your-way.md).
 Also said: side bar, navigation, menu.
 
 ## Rank
@@ -461,6 +466,11 @@ Also said: iteration, cycle, time box.
 
 Where a task stands in its type's own steps, such as **Reported** or **Fixed**. Each status sits in one task state. Where: **Status** in a task's details, and a column and filter of **Tasks**. See [Tasks](projects/tasks.md#types-and-statuses).
 Also said: column, stage, step, state.
+
+## Status update
+
+One page an agent writes and designs about how a project is going, for everyone who works in it. Yours, in **Your space**, is across your projects and only you see it. Where: **Status update** in a project's menu. See [Status update](projects/files-and-previews.md#status-update).
+Also said: status report, progress report, project update.
 
 ## Steer
 

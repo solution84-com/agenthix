@@ -64,7 +64,8 @@ export function Modal({ open, onClose, title, children, maxWidth = 'max-w-lg', c
     }
     const handler = (e: KeyboardEvent) => {
       if (openModals[openModals.length - 1] !== me) return
-      if (e.key === 'Escape') { onCloseRef.current(); return }
+      // Said to be answered, so that what the dialog lies over doesn't close with it.
+      if (e.key === 'Escape') { e.preventDefault(); onCloseRef.current(); return }
       if (e.key !== 'Tab' || !dialog) return
       const items = Array.from(dialog.querySelectorAll<HTMLElement>(FOCUSABLE))
       if (items.length === 0) { e.preventDefault(); return }

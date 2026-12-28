@@ -69,10 +69,12 @@ To switch project, select the project's name **▾**, at the top of its panel or
 |---|---|
 | **Overview** | How the project is going: see [The Overview](#the-overview) |
 | **Conversations** | The conversations that worked in the project, **My conversations** and **My agent conversations** (see [Agents asking agents](runs-and-approvals.md#agents-asking-agents)). Select one to open it beside the page: see [The conversation beside your work](../getting-started/first-conversation.md#the-conversation-beside-your-work) |
+| **Status update** | One page an agent writes about how the project is going: see [Status update](files-and-previews.md#status-update) |
 | **Roadmap** | Its milestones and what is in them: see [Plan across projects](plan-across-projects.md#the-roadmap) |
 | **Tasks** | See [Tasks](tasks.md) |
 | **Boards** | See [Boards](boards.md) |
 | **Sprints** | See [Sprints and the timeline](sprints-and-timeline.md) |
+| **Events** | What happened and who decided it: see [Events](events.md) |
 | **Workroom**, **Runs** | See [Starting work](starting-work.md), [The Workroom and Runs](workroom.md) and [Follow what agents are doing](runs-and-approvals.md) |
 | **Routines** | See [Routines](../automation/routines.md) |
 | **Files**, **Artefacts**, **Workspaces** | See [Files, workspaces and previews](files-and-previews.md) |
@@ -82,7 +84,7 @@ To switch project, select the project's name **▾**, at the top of its panel or
 
 A Viewer and a Planner have the first part only: **Overview**, **Roadmap**, **Tasks**, **Boards** and **Sprints**.
 
-On the right rail are your initials, which open a menu with **Your settings**, **Your space**, your **Organisation**, the theme, **Help and the guide** and **Sign out**; **Manage**, for administrators; your conversations; **Notifications** and **Runs**.
+On the right rail are your initials, which open a menu with **Your settings**, **Your space**, your **Organisation**, the theme, **Help and the guide** and **Sign out**; **Manage**, for administrators; your conversations; **Questions**, **Notifications** and **Runs**.
 
 Below 1024 px there is no rail: **☰** opens one menu, where **Projects** has a second layer holding the project's sections, with **‹** to go back. Switching project there replaces that layer. See [On a phone](../getting-started/find-your-way.md#on-a-phone). The section is part of the address, so a link, a reload or Back returns you to it.
 
@@ -90,18 +92,26 @@ Your space's Overview and Settings are drawn as a project's place too, with the 
 
 ### The Overview
 
-A project's **Overview** answers three questions:
+A project's **Overview** opens with four counts: **Need you**, **Running now**, **Late** and **Due this week**. Select one to
+go to its list. While a sprint is running, the sprint takes the place of **Due this week**, with how much of it is done and the
+days left. Below them, a list with nothing in it isn't shown:
 
-- **On track?** **This project's milestones**, then **Other milestones we're part of**, up to three each, the next one first. Each shows its date, how
-  much of it is done, how much of that is this project's and how much other projects', and how many tasks are at risk. Select one to open it;
+- **Questions.** What an agent asks, and requests for an okay. Yours come first, what holds up work at the top. A badge
+  says about how much work waits for your answer (**Blocks 6 h**), if any does, and another how long your agent thinks the
+  answer takes you (**Takes 5 min**). Then those **Waiting for others**, with whom they wait for, and those **Answered** or **Withdrawn** by the agent, which found it no longer needed you.
+- **Issues.** What stopped and needs a person, with the button that settles it: a run that failed (**Run again**, or
+  **Dismiss**), a task with no agent (**Assign an agent**), a task whose words changed (**Review** or **Run**).
+- **The sprint**, when one is running: its goal, how its tasks are spread, the days left and **Finish sprint…**.
+- **Now.** What is in progress, with who has it and what its agent is doing, and what was done today. A task with subtasks shows
+  how many are done.
+- **Next.** Tasks not started, by due date, late ones first. With a sprint running these are the sprint's; a late or dated task
+  outside it is marked **Not in this sprint**.
+- **Milestones.** This project's, then other milestones we're part of, up to three each, the next one first. Each shows its
+  date, the date it had before if it moved, how much of it is done, and how many tasks are at risk. Select one to open it;
   **Roadmap →** opens the rest.
-- **Needs attention.** What waits for a person comes first: an agent that asks something (**Answer**), a run that failed (**Run again**), a task
-  with no agent (**Assign an agent**), and a task whose words changed (**Review** or **Run**). Then come tasks that are **Late** or **At risk**.
-  When there is nothing, it says **Nothing needs you**.
-- **Now.** How the tasks spread across the task states, and what is running, by which agent and for how long.
 
-On the right are the project's lead, its people and its agents. A Viewer and a Planner see what is late or at risk, and nothing about
-runs.
+On the right are the project's lead, its people and its agents, with what each agent is doing. A Viewer and a Planner see the
+tasks and their dates, and nothing about runs.
 
 ## Personal projects
 
@@ -154,7 +164,7 @@ A few things follow:
 - **A task runs on words a Member has read.** When a Planner changes what a task says, a start that was set for later waits until a Member
   or an Admin has looked: see [When a planned start waits for you](starting-work.md#when-a-planned-start-waits-for-you).
 - **Taking the work away is immediate.** Someone made a Viewer or a Planner loses the conversations, files and runs at once, and those of their open
-  tasks that have an agent or a run wait for someone else. HQ says so and asks first. An admin says who each is for on the task or on the
+  tasks that have an agent or a run wait for someone else. HQ says so and asks first. A Member or an Admin chooses each one's owner on the task or on the
   project's **Overview**, and if the person works here again, **Keep it for** them is one press.
 - **Nobody raises their own role.** An organisation admin who needs the work of a project
   [takes it over](close-move-and-take-over.md#take-over-a-project), which its people are told about.

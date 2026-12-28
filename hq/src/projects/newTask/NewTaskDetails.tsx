@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import type { CustomFieldView, TaskTypeView } from '@agenthix/core'
 import { useQuery, getTask } from 'wasp/client/operations'
+import { Nudge } from '@agenthix/ui/attention'
 import { NativeSelect, DateField } from '@agenthix/ui/primitives'
 import { AgentPicker, TaskFact } from '@agenthix/ui/tasks'
 import { columnChoices, startsIn } from '../components/taskPlace'
@@ -60,8 +61,10 @@ export interface NewTaskDetailsProps {
   fields: CustomFieldView[]
   /** The model picker for the chosen agent: the host's, which reads what the project allows. */
   renderModel: (state: { agentId: string; value: string; onChange: (v: string) => void }) => ReactNode
-  /** Who it is for: the person making it. */
-  personName: string | null
+  /** Who may own it: those who can work in the project, whoever makes it first, as "You" until the people are read. One alone is only said. */
+  owners: { userId: string; name: string }[]
+  /** The others could not be read: said beside the owner, where it moves nothing, with Try again. */
+  onOwnersAgain?: () => void
   /** The workspace its runs work in: the host's field, which reads the project's workspaces. */
   renderWorkspace: () => ReactNode
 }
@@ -72,7 +75,7 @@ export interface NewTaskDetailsProps {
  * it goes at the bottom of the project's order. A sprint chosen moves a Backlog task to To do once it is made (N1). Someone who doesn't see the project's work is
  * offered its plan alone (tasks.md T11).
  */
-export function NewTaskDetails({ values: v, onChange, types, agents, project, projects, onProject, settled, seesWork = true, sprints, fields, renderModel, personName, renderWorkspace }: NewTaskDetailsProps) {
+export function NewTaskDetails({ values: v, onChange, types, agents, project, projects, onProject, settled, seesWork = true, sprints, fields, renderModel, owners, onOwnersAgain, renderWorkspace }: NewTaskDetailsProps) {
   // What is chosen is on this project's side, so only those on it may take its place.
   const here = projects.find(p => p.id === project.id) ?? project
   const places = projects.filter(p => (!v.milestone && !v.parent) || sameSide(p, here))
@@ -81,12 +84,26 @@ export function NewTaskDetails({ values: v, onChange, types, agents, project, pr
   const statuses = columnChoices(type, null)
   return (
     <div className="space-y-4">
-      {seesWork && (
+      {(seesWork || owners.length > 0) && (
         <Group title="Who">
-          <TaskFact label="Agent">
+          {owners[0] && (
+            <TaskFact label="Owner">
+              {seesWork && owners.length > 1 ? (
+                <NativeSelect size="sm" aria-label="Owner" value={v.ownerId || owners[0].userId} onChange={e => onChange({ ownerId: e.target.value === owners[0]!.userId ? '' : e.target.value })}>
+                  {owners.map((o, i) => <option key={o.userId} value={o.userId}>{o.name}{i === 0 && ' (you)'}</option>)}
+                </NativeSelect>
+              ) : (
+                <span className="flex min-w-0 items-baseline gap-2">
+                  <span className="truncate">{owners[0].name === 'You' ? 'You' : `${owners[0].name} (you)`}</span>
+                  {seesWork && onOwnersAgain && <span className="shrink-0"><Nudge place="row" action={{ label: 'Try again', onClick: onOwnersAgain }}>Others not read</Nudge></span>}
+                </span>
+              )}
+            </TaskFact>
+          )}
+          {seesWork && <TaskFact label="Agent">
             <AgentPicker currentAgentId={v.agentId || null} agents={agents} onAssign={id => onChange({ agentId: id ?? '' })} />
-          </TaskFact>
-          {showsModel(v) && renderModel({ agentId: v.agentId, value: v.modelChoice, onChange: modelChoice => onChange({ modelChoice }) })}
+          </TaskFact>}
+          {seesWork && showsModel(v) && renderModel({ agentId: v.agentId, value: v.modelChoice, onChange: modelChoice => onChange({ modelChoice }) })}
         </Group>
       )}
 
@@ -163,7 +180,6 @@ export function NewTaskDetails({ values: v, onChange, types, agents, project, pr
             {(['HIGH', 'MEDIUM', 'LOW'] as const).map(p => <option key={p} value={p}>{p.charAt(0) + p.slice(1).toLowerCase()}</option>)}
           </NativeSelect>
         </TaskFact>
-        {personName && <TaskFact label="For">{personName} (you)</TaskFact>}
         {seesWork && renderWorkspace()}
       </Group>
     </div>

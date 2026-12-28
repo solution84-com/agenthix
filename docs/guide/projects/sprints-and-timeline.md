@@ -49,12 +49,12 @@ A sprint is finished only when someone finishes it. If its date passes, it stays
 
 1. Select **Finish sprint…**.
 2. The dialog says how many tasks are done, which stay recorded in the sprint, and asks where the tasks not done go:
-   **the next sprint**, or **No sprint**, to plan them again. Nothing is chosen for you. Their status stays
+   **the next sprint**, which is chosen at first, or **No sprint**, to plan them again. Their status stays
    as it is.
 3. Select **Finish sprint**. The sprint is finished and no sprint is in progress. If none was planned, the next one is
    planned now, but it does not start.
 
-If someone else finished the sprint first, you are told **No sprint is in progress**, and nothing is changed.
+If someone else finished the sprint first, you are told that it was already finished, and nothing is changed.
 
 ### Start the next sprint
 

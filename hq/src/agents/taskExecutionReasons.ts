@@ -31,6 +31,12 @@ export const AUTOMATION_OFF_REASON = "scheduled time reached while this project'
 /** A scheduled task that fell due with no agent to run it. */
 export const NO_AGENT_REASON = 'scheduled time reached, but no agent is assigned'
 
+/** A scheduled task that fell due after whoever set its time stopped working in the project: it never runs as someone else. */
+export const SETTER_LEFT_REASON = 'scheduled time reached, but whoever set it can no longer work in this project'
+
+/** A scheduled task that fell due while a connected agent has it. */
+export const CONNECTED_AGENT_HAS_IT_REASON = 'scheduled time reached, but a connected agent has this task, so nothing here runs it'
+
 /** A dispatch that found nothing to run (its task gone, or no admin to record the session under): back in the queue. */
 export const DISPATCH_DECLINED_REASON = 'the dispatch found nothing to run — left queued'
 
@@ -65,9 +71,30 @@ export class TaskRewordedError extends Error {
   }
 }
 
+/**
+ * The stored RUN_BLOCKED reason of a start held because somebody else made a person the task's owner, and it would run
+ * with that person's access before they have read it (projects/owner/changeOwner.ts).
+ */
+export const NEW_OWNER_REASON = 'Waiting for its new owner to read it'
+
+/** The same, as whatever tried to start it is told. */
+export const NEW_OWNER_START_NOTE =
+  'it would run with the access of its new owner, who has to read it first. It waits for them to press Review on its page, or for anyone who works in the project to press Run and start it as theirs'
+
+/** The reasons a start is held for somebody to read the task: whatever takes a waiting start away takes these too. */
+export const HELD_TO_BE_READ: readonly string[] = [REWORDED_REASON, NEW_OWNER_REASON]
+
+/** Thrown at dispatch for an owner chosen after the claim: the start is held as it would have been there. */
+export class TaskOwnerUnreadError extends Error {
+  constructor(public readonly taskId: string) {
+    super(NEW_OWNER_REASON)
+    this.name = 'TaskOwnerUnreadError'
+  }
+}
+
 /** Why Run is unavailable on a task blocked for lost access: running it again would only be blocked again. */
 export const LOST_ACCESS_RUN_REFUSAL =
-  'This task cannot be run: the person it is done on behalf of can no longer work in its project. A project admin must choose someone else for it first.'
+  'This task cannot be run: the person it is done on behalf of can no longer work in its project. Choose another owner for it first.'
 
 /**
  * The stored RUN_BLOCKED reason while a task's last run waits for another agent's answer (agent conversations,
@@ -75,12 +102,19 @@ export const LOST_ACCESS_RUN_REFUSAL =
  */
 export const WAITING_FOR_ANSWER_REASON = 'Waiting for an answer from another agent'
 
+/** The same, while it waits for a person's answer to a question the run asked (Home and Questions spec, Q14; questions/askedInRun.ts). */
+export const WAITING_FOR_PERSON_REASON = 'Waiting for an answer to its question'
+
+/** The two waits an answer ends by starting the next run. Nothing else moves a task off either but *stop waiting*. */
+export const ANSWER_WAITS: readonly string[] = [WAITING_FOR_ANSWER_REASON, WAITING_FOR_PERSON_REASON]
+export const isAnswerWait = (reason: string | null | undefined): boolean => !!reason && ANSWER_WAITS.includes(reason)
+
 /**
  * Why Run, Run again and Dismiss are refused on a task waiting for an answer: each would move it off that wait, and
  * the answer would then wake no run (or be counted as taken by a run another person started).
  */
 export const WAITING_FOR_ANSWER_RUN_REFUSAL =
-  'This task is waiting for an answer from another agent, and carries on by itself once it has it. Nothing was changed.'
+  'This task is waiting for an answer, and carries on by itself once it has it. Stop it waiting first to run it now. Nothing was changed.'
 
 /** The RUN_FAILED reason when the person who started a run can no longer reach the task's project; anyone on it may run it again. */
 export const RUN_PERSON_LOST_ACCESS_REASON = 'the person who started this run can no longer work in its project'

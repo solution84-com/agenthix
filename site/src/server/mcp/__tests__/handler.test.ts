@@ -174,7 +174,7 @@ describe('MCP handler — the one auth branch', () => {
     await mcpHandler(makeReqRes({ authorization: 'Bearer t' }).req, makeReqRes().res)
     expect(h.createMcpServer).toHaveBeenLastCalledWith(expect.objectContaining({
       disabledTools: new Set(['delete_task', 'write_knowledge', 'edit_knowledge', 'delete_knowledge',
-        'artefact_new', 'artefact_open', 'artefact_show', 'artefact_copy', 'artefact_delete', 'attachment_copy']),
+        'artefact_new', 'artefact_open', 'artefact_show', 'artefact_copy', 'artefact_delete', 'attachment_copy', 'publish_artefact', 'write_status']),
     }))
   })
 

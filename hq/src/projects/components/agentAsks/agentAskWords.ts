@@ -5,16 +5,18 @@
  */
 import type { AgentAskCard } from '@agenthix/core'
 
-import { WAITING_FOR_ANSWER_REASON } from '@agenthix/ui/tasks'
+import { WAITING_FOR_ANSWER_REASON, WAITING_FOR_PERSON_REASON } from '@agenthix/ui/tasks'
 
 /**
  * The reason a task waits while its run's asks are open, as hq writes it (`WAITING_FOR_ANSWER_REASON`, server side in
  * `agents/taskExecutionReasons.ts`; a test holds the two equal). The task's state words read it as Waiting (ui).
  */
-export { WAITING_FOR_ANSWER_REASON }
+export { WAITING_FOR_ANSWER_REASON, WAITING_FOR_PERSON_REASON }
 
-export function waitsForAnswer(task: { runState: string; runStateReason: string | null }): boolean {
-  return task.runState === 'RUN_BLOCKED' && task.runStateReason === WAITING_FOR_ANSWER_REASON
+/** Whose answer a task waits for before its next run, if any. */
+export function waitsForAnswer(task: { runState: string; runStateReason: string | null }): 'agent' | 'person' | null {
+  if (task.runState !== 'RUN_BLOCKED') return null
+  return task.runStateReason === WAITING_FOR_ANSWER_REASON ? 'agent' : task.runStateReason === WAITING_FOR_PERSON_REASON ? 'person' : null
 }
 
 export const isOpenAsk = (card: Pick<AgentAskCard, 'state'>): boolean => card.state === 'ASKED'
@@ -26,3 +28,4 @@ export function failedTitle(card: Pick<AgentAskCard, 'askedAgent'>): string {
 
 export const OPEN_CONVERSATION = 'Open the agent conversation'
 export const WAITING_NO_CARDS = 'Waiting for an answer from another agent. The run carries on once it has one.'
+export const waitingForPerson = (agentName: string): string => `Waiting for an answer to its question. ${agentName} carries on once it has one.`

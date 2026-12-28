@@ -5,6 +5,7 @@
  */
 import type { Prisma, TaskRunState } from '@prisma/client'
 import { prisma } from 'wasp/server'
+import { personActor, recordTaskActivity } from './taskActivity'
 import { LOST_ACCESS_REASON, personMayWorkInProject } from './taskOnBehalfOf'
 
 export type TakeUpTask = { projectId: string; onBehalfOfUserId: string; runState: TaskRunState; runStateReason: string | null }
@@ -17,11 +18,17 @@ export const TAKE_UP_SELECT = { projectId: true, onBehalfOfUserId: true, runStat
  * works there already. One blocked because its person lost access stays so: a project admin chooses who it is for next
  * (adr-0089).
  */
-export async function takenUpBy(task: TakeUpTask, userId: string): Promise<{ onBehalfOfUserId?: string }> {
+export async function takenUpBy(task: TakeUpTask, userId: string): Promise<{ onBehalfOfUserId?: string; ownerUnread?: false }> {
   if (task.onBehalfOfUserId === userId) return {}
   if (task.runState === 'RUN_BLOCKED' && task.runStateReason === LOST_ACCESS_REASON) return {}
   if (await personMayWorkInProject(task.projectId, task.onBehalfOfUserId)) return {}
-  return (await personMayWorkInProject(task.projectId, userId)) ? { onBehalfOfUserId: userId } : {}
+  return (await personMayWorkInProject(task.projectId, userId)) ? { onBehalfOfUserId: userId, ownerUnread: false } : {}
+}
+
+/** The line a take-up leaves in the task's activity, as any change of owner does (Home and Questions, O4). Nothing when `takes` changed no owner. */
+export async function recordTakenUp(taskId: string, fromUserId: string, takes: { onBehalfOfUserId?: string }, via?: string): Promise<void> {
+  const to = takes.onBehalfOfUserId
+  if (to) await recordTaskActivity({ taskId, kind: 'OWNER_CHANGED', actor: personActor(to, via), detail: { fromUserId, toUserId: to } })
 }
 
 /**
@@ -36,7 +43,12 @@ export async function writeTakenUp(
   const write = (ids: string[], more: Prisma.TaskUpdateManyMutationInput = {}) =>
     prisma.task.updateMany({ where: { AND: [{ id: { in: ids } }, still] }, data: { ...data, ...more } })
   const [theirs, others] = await prisma.$transaction([
-    write([...taken], { onBehalfOfUserId: userId }), write(tasks.filter(t => !taken.has(t.id)).map(t => t.id)),
+    write([...taken], { onBehalfOfUserId: userId, ownerUnread: false }), write(tasks.filter(t => !taken.has(t.id)).map(t => t.id)),
   ])
+  if (theirs.count > 0) {
+    const now = await prisma.task.findMany({ where: { id: { in: [...taken] }, onBehalfOfUserId: userId }, select: { id: true } })
+    const from = new Map(tasks.map(t => [t.id, t.onBehalfOfUserId]))
+    for (const t of now) await recordTakenUp(t.id, from.get(t.id)!, { onBehalfOfUserId: userId })
+  }
   return theirs.count + others.count
 }

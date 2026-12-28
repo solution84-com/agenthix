@@ -1,7 +1,7 @@
 ---
 name: User-journey coverage map
 description: For each kind of person who uses Agenthix, the journeys that matter to them, what "works" means, which scenarios cover each, and whether a test backs them. Written from users' expectations, not from the code.
-updated: 2026-12-05
+updated: 2026-12-26
 ---
 
 # User-journey coverage map
@@ -392,6 +392,17 @@ Not yet counted in the summary below, and no test carries an `@SC` tag for them 
 | **OPR-91** Plan from the lists, boards and the timeline | Important | The lists and boards show a task's parent and its status, a type is a pill, and a Viewer or a Planner sees none of an agent's state. | SC-2444, SC-2459, SC-2460, SC-2461, SC-2462 | 2 of 5 | Scenario only (no automated test) |
 | **OPR-93** Keep operational work out of the plan and in sight | Important | What has to be done whatever the plan says counts toward no milestone, shows on the roadmap however much there is, and is never lost once done. | SC-2603, SC-2604, SC-2605, SC-2606, SC-2607, SC-2608, SC-2609 | 7 of 7 | Covered by a scenario and a test |
 | **OPR-92** Upgrade without losing tasks or starting work | Critical | The upgrade keeps every row, narrows a Viewer to tasks, makes every type able to run, and starts nothing; an older app is told to update. | SC-2403, SC-2424, SC-2425, SC-2463, SC-2464, SC-2465, SC-2466 | 6 of 7 | Scenario only (no automated test) |
+
+### Journeys added at the close of *Home and Questions*
+
+Written on 2026-12-26, not yet counted in the summary below; the full audit before the next release counts them.
+
+| Journey | Weight | What "works" means | Scenarios | Tests cite | Status |
+|---|---|---|---|---|---|
+| **OPR-98** See what needs me, and answer it | Critical | Questions and issues in one order on Home and each Overview; questions answered from any page; an answer reaches the agent that asked, and only the person asked gives it. | SC-2654, SC-2655, SC-2656, SC-2657, SC-2658, SC-2659, SC-2660, SC-2675 | 8 of 8 | Covered by a scenario and a test |
+| **OPR-99** Know who has a task | Critical | One owner and at most one agent; no new run uses an owner's access before they have read the task. | SC-2661, SC-2662, SC-2672 | 3 of 3 | Covered by a scenario and a test |
+| **OPR-100** Look up what was decided, and read how a project is going | Important | Events that are never rewritten, and a status update an agent writes, seen only by those who work there. | SC-2665, SC-2666, SC-2667, SC-2668, SC-2669 | 5 of 5 | Covered by a scenario and a test |
+| **OPR-101** Let my own agent keep a project | Critical | It does only what its connection may, as its person and named with them, and is never shown running on a guess. | SC-2663, SC-2664, SC-2670, SC-2671 | 4 of 4 | Covered by a scenario and a test |
 
 ## Summary
 

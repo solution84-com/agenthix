@@ -99,12 +99,25 @@ approvals waiting on them gathered as one item, then invitations, proposed teams
 item is the admin's own notification, so handling it in either place clears both. Their own waiting tasks are
 not in it; those are Home's.
 
+## On Home and an Overview
+
+A notification that stops work is also on Home, under Questions or Issues; one that stops none stays in the bell. Which is
+which is said in `hq/src/projects/work/needPlaces.ts`, where every kind has a place. A task's own request is told once, from
+the task.
+
+## Browser notices
+
+A new question can also be told by the browser, if the person turns it on: Home asks once in each browser, and Settings turns
+it on or off (`hq/src/notifications/browserNotices.ts`). The choice and the list of what was told are kept in that browser.
+A notice comes from an open page of HQ, only for a question that arrives while the page is open and the person is
+elsewhere, and once however many tabs are open. With no page open there is none. Nothing goes through another company's service.
+
 ## Seen
 
 A notification is `unread` until it has been in view in the open panel — those visible when it opens, without
 scrolling, and the rest as they come into view. It then becomes `read`. **The bell counts what is new:** Needs
 you items and mentions (`task_mention`) not yet seen, and every persistent notification still open, seen or not, so opening the panel does not
-put the bell out while a site is still down. The Needs you heading, and Home's count, keep the total.
+put the bell out while a site is still down. The Needs you heading keeps the total.
 
 ## Handled, and how requests clear themselves
 
@@ -119,7 +132,7 @@ the task's `tool_approval` and `task_waiting` notifications `handled`, for every
 
 A conversation's approval is handled when it is answered or stopped, and whatever else ends the work that asked.
 
-**Reading writes nothing.** A person's list, Home's count and Needs attention are each read through one more check, so
+**Reading writes nothing.** A person's list, Home's lists and Needs attention are each read through one more check, so
 a request that was answered is never shown as waiting even if its clearing was missed: a tool request whose session has
 no run pending approval any more, a waiting notice whose task is no longer blocked or failed, and a conversation's
 approval whose work no longer waits are shown under Earlier. It costs one question to a site for each open tool request

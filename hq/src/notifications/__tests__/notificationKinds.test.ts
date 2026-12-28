@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { countsOnBell, groupNotifications, isPersistent, latestPerTask, needsYou, taskKeyOf, PERSISTENT_TYPES, PROVIDER_NOTIFICATION_TYPES, SITE_NOTIFICATION_TYPES, TASK_MENTION_TYPE } from '../notificationKinds'
+import { countsOnBell, groupNotifications, isPersistent, latestPerTask, needsYou, taskKeyOf, PERSISTENT_TYPES, QUESTION_NOTIFICATION, PROVIDER_NOTIFICATION_TYPES, SITE_NOTIFICATION_TYPES, TASK_MENTION_TYPE } from '../notificationKinds'
 import { describeNotification, firstRequest } from '../notificationText'
 
 const n = (type: string, status: string, id = `${type}-${status}`) => ({ id, type, status })
@@ -93,7 +93,7 @@ describe('countsOnBell @SC-526 @SC-734', () => {
   })
 
   it('keeps counting a persistent one while it is open, seen or not, and stops once it is handled', () => {
-    for (const type of PERSISTENT_TYPES) {
+    for (const type of PERSISTENT_TYPES.filter(t => t !== QUESTION_NOTIFICATION)) {
       expect(isPersistent(n(type, 'read'))).toBe(true)
       expect(countsOnBell(n(type, 'unread'))).toBe(true)
       expect(countsOnBell(n(type, 'read'))).toBe(true)
@@ -102,6 +102,14 @@ describe('countsOnBell @SC-526 @SC-734', () => {
     }
     expect(isPersistent(n('tool_approval', 'read'))).toBe(false)
     expect(countsOnBell(n('tool_approval', 'read'))).toBe(false)
+  })
+})
+
+describe('a question in the bell @SC-2675', () => {
+  it('is listed under Needs you and never counted: Questions, beside the bell, counts it', () => {
+    expect(groupNotifications([n(QUESTION_NOTIFICATION, 'unread')]).needsYou).toHaveLength(1)
+    expect(countsOnBell(n(QUESTION_NOTIFICATION, 'unread'))).toBe(false)
+    expect(countsOnBell(n(QUESTION_NOTIFICATION, 'read'))).toBe(false)
   })
 })
 

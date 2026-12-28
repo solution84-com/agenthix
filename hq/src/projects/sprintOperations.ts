@@ -8,10 +8,8 @@ import { HttpError } from 'wasp/server'
 import { requireMayPlan, requireTasksReader } from './taskAccess'
 import { personActor } from './taskActivity'
 import type { BoardCard } from './boardCardService'
-import {
-  addNextSprint as addNext, finishProjectSprint as finishSprintRecord, startProjectSprint as startSprintRecord, planIntoSprint, setSprintLength as setLength, sprintOf,
-  startSprints as startSeries, takeOutOfSprint, unfinishedGoTo, updateProjectSprint as updateSprint, type SprintRow, type UnfinishedGoTo,
-} from './projectSprintService'
+import { addNextSprint as addNext, planIntoSprint, setSprintLength as setLength, sprintOf, startSprints as startSeries, takeOutOfSprint, updateProjectSprint as updateSprint, type SprintRow } from './projectSprintService'
+import { finishProjectSprint as finishSprintRecord, startProjectSprint as startSprintRecord, unfinishedGoTo, type SprintFinish, type UnfinishedGoTo } from './sprintTurn'
 import { readProjectSprints, readSprintTasks, type ProjectSprints } from './projectSprintView'
 import { readSprintPlanning, type SprintPlanning } from './sprintPlanningView'
 
@@ -75,7 +73,7 @@ export const startSprints = async (args: { projectId: string; startDate: string 
   const user = userOf(context)
   const projectId = text(args.projectId, 'A project id')
   await requireMayPlan(projectId, user.id, CHANGING_SPRINTS)
-  return startSeries(projectId, { startDate: day(args.startDate), days: args.days })
+  return startSeries(projectId, { startDate: day(args.startDate), days: args.days }, personActor(user.id))
 }
 
 export const planNextSprint = async (args: { projectId: string }, context: Ctx): Promise<SprintRow> => {
@@ -124,17 +122,17 @@ export const removeTasksFromSprint = async (args: { projectId: string; taskIds: 
 }
 
 /**
- * Finishes the sprint in progress; `unfinished` ("next" or "none") is required while any of its tasks is not done.
- * It names no sprint: a repeated finish finds none in progress and is refused. Nothing starts.
+ * Finishes the sprint in progress; `unfinished` ("next" or "none") is required while any of its tasks is not done. Nothing starts.
+ * `sprintId`: the one the person was looking at; with another in progress it is refused.
  */
 export const finishProjectSprint = async (
-  args: { projectId: string; unfinished?: UnfinishedGoTo },
+  args: { projectId: string; unfinished?: UnfinishedGoTo; sprintId?: string },
   context: Ctx,
-): Promise<{ finished: SprintRow; next: SprintRow; movedTaskIds: string[]; unfinished: UnfinishedGoTo | null }> => {
+): Promise<SprintFinish> => {
   const user = userOf(context)
   const projectId = text(args.projectId, 'A project id')
   await requireMayPlan(projectId, user.id, 'Finishing this sprint')
-  return finishSprintRecord(projectId, unfinishedGoTo(args.unfinished), personActor(user.id))
+  return finishSprintRecord(projectId, unfinishedGoTo(args.unfinished), personActor(user.id), new Date(), optionalText(args.sprintId, 'A sprint id'))
 }
 
 /** Starts a planned sprint, the next by default, while none is in progress. */
@@ -142,5 +140,5 @@ export const startProjectSprint = async (args: { projectId: string; sprintId?: s
   const user = userOf(context)
   const projectId = text(args.projectId, 'A project id')
   await requireMayPlan(projectId, user.id, 'Starting a sprint')
-  return startSprintRecord(projectId, optionalText(args.sprintId, 'A sprint id'))
+  return startSprintRecord(projectId, optionalText(args.sprintId, 'A sprint id'), personActor(user.id))
 }

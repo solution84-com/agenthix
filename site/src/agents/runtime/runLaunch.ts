@@ -22,7 +22,7 @@ import { selectRuntime } from './selectRuntime'
 import { resolveAgentContext } from './agentUtils'
 import { Logger } from '../../server/utils/logger'
 import { runModel } from './runModel'
-import { CLAUDE_SDK_RUNTIME, type AgentRuntime, type ApprovedManifest, type RunContext, type RunOptions } from './types'
+import { CLAUDE_SDK_RUNTIME, type AgentRuntime, type RunContext, type RunOptions } from './types'
 import { AgentPromptBuilder } from '../AgentPromptBuilder'
 import type { ContainerMounts } from '../AgentPromptBuilder'
 import { resolveRunPackageDirs } from '../../packages/runPackages'
@@ -53,6 +53,7 @@ import { resolveRunAgenda } from './locationResolver'
 import { agentContainerManager } from './AgentContainerManager'
 import { requireResumableSession } from './sessionExistenceCheck'
 import { ReadableRunError } from './readableRunError'
+import { readApprovedManifest } from './manifestParser'
 import { readContainerCounters, type ContainerCounters } from './runResourceCause'
 import { homeIsShared, writePinnedMemory } from './pinnedMemoryFiles'
 import { runStagingOf } from './runStaging'
@@ -64,6 +65,11 @@ import { withArtefactTools } from '../../server/mcp/forwardedArtefactSchemas'
 import { withCommentTools } from '../../server/mcp/forwardedCommentSchemas'
 
 const logger = new Logger('AgentEngine')
+
+/** What a person reads of a run refused because its row does not say what it was approved to do. */
+export const NO_APPROVAL_RECORD =
+  'This run was not started: it has no record of what the agent was approved to do. ' +
+  'Run the task again, or send your message again.'
 
 /** Mutated in place as soon as each value exists — see this module's own doc comment. */
 export interface RunLaunchSink {
@@ -164,6 +170,10 @@ export async function assembleRunLaunch(
     logger.info(`Run ${runId} skipped (status: ${run?.status})`)
     return { kind: 'skip' }
   }
+  // 1a. The column may be empty, so an old row may hold no record. Refused before anything is written or prepared.
+  const approvedManifest = readApprovedManifest(run.approvedManifest)
+  if (!approvedManifest) throw new ReadableRunError(NO_APPROVAL_RECORD)
+
   // 2. Mark RUNNING
   await prisma.agentRun.update({
     where: { id: runId },
@@ -399,11 +409,6 @@ export async function assembleRunLaunch(
       harnessEnv.AGENT_HANDLE = agent.handle
     }
   }
-
-  // Resolve approved manifest — present for task/chat runs after HITL approval
-  const approvedManifest = run.approvedManifest
-    ? (run.approvedManifest as unknown as ApprovedManifest)
-    : undefined
 
   const context: RunContext = {
     runId,

@@ -92,6 +92,15 @@ describe('Now, one block by state', () => {
     expect(screen.getByText('Writer runs it at 7 Nov, 08:30.')).toBeTruthy()
   })
 
+  it('says that a start time does nothing while a connected agent has the task, or none', () => {
+    const at = { scheduledAt: new Date(2026, 10, 7, 8, 30), agentName: null }
+    now({}, { over: { ...at, connectedName: 'Claude Code, for Priya' } })
+    expect(screen.getByText('It is set to start at 7 Nov, 08:30, but Claude Code, for Priya, has it, so nothing here will run it. Choose one of the project’s agents, or clear the start time.')).toBeTruthy()
+    cleanup()
+    now({}, { over: at })
+    expect(screen.getByText('It is set to start at 7 Nov, 08:30, but it has no agent, so nothing will run. Choose one first.')).toBeTruthy()
+  })
+
   it('says why a waiting task has not started', () => {
     now({ runState: 'RUN_QUEUED' }, { over: { waitText: '2nd in line for Writer' } })
     expect(screen.getByText('Waiting')).toBeTruthy()

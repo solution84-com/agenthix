@@ -136,11 +136,15 @@ const siteInfo = extractFromFiles([
   ['../forwardedToolSchemas.ts', 'site-forwardedToolSchemas.ts'],
   ['../forwardedPlanningSchemas.ts', 'site-forwardedPlanningSchemas.ts'],
   ['../forwardedKnowledgeSchemas.ts', 'site-forwardedKnowledgeSchemas.ts'],
+  ['../forwardedPlaceArtefactSchemas.ts', 'site-forwardedPlaceArtefactSchemas.ts'],
+  ['../forwardedQuestionSchemas.ts', 'site-forwardedQuestionSchemas.ts'],
 ])
 const hqInfo = extractFromFiles([
   [`${HQ_CONTROLPLANE}/toolSchemas.ts`, 'hq-toolSchemas.ts'],
   [`${HQ_CONTROLPLANE}/planningToolSchemas.ts`, 'hq-planningToolSchemas.ts'],
   [`${HQ_CONTROLPLANE}/knowledgeToolSchemas.ts`, 'hq-knowledgeToolSchemas.ts'],
+  ['../../../../../hq/src/placeArtefacts/runToolSchemas.ts', 'hq-runToolSchemas.ts'],
+  ['../../../../../hq/src/questions/runToolSchemas.ts', 'hq-questionRunToolSchemas.ts'],
 ])
 const siteFields = new Map([...siteInfo].map(([name, info]) => [name, info.fields]))
 const hqFields = new Map([...hqInfo].map(([name, info]) => [name, info.fields]))

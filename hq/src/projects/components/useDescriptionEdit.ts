@@ -11,10 +11,10 @@ export function lastDescriptionEdit(rows: readonly Row[] | undefined): Descripti
   return row ? { at: row.createdAt, by: row.name ?? 'HQ', how: 'edited' } : null
 }
 
-/** With no edit known, the description is as the task was made: when, and by whom ("You" for the reader). */
+/** With no edit known, the description is as the task was made: when, and by whom ("You" for the reader's own). */
 export function writtenBy(madeAt: string | Date | undefined, creator: TaskCreator | null | undefined, readerId: string | undefined): DescriptionEdit | null {
   if (!madeAt || !creator) return null
-  return { at: madeAt, by: creator.userId && creator.userId === readerId ? 'You' : creator.name, how: 'written' }
+  return { at: madeAt, by: !creator.viaConnection && creator.userId && creator.userId === readerId ? 'You' : creator.name, how: 'written' }
 }
 
 /**

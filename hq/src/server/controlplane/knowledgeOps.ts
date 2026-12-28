@@ -3,24 +3,44 @@
  * the run's site, which fills in the calling run's id as it does for set_result. What a call reaches is built from
  * the run's capability alone (knowledgeReach.ts); the knowledge service validates the tool's own input and answers
  * its text. A conversation's lead reaches the same service through its own tools (conversations/memory/
- * leadKnowledgeTools.ts), so a turn is refused here, as a connection is.
+ * leadKnowledgeTools.ts), so a turn is refused here. A person's connection reaches it here, in the projects it may
+ * reach, naming the version each save started from.
  *
  * The site names the run, and hq checks it as set_result does: it must be a run of the capability's own session (and
  * task), since the id keys the call's rate limit and the record of who changed what.
  */
 import {
-  deleteKnowledge, editKnowledge, readKnowledge, searchKnowledge, writeKnowledge, type KnowledgeReach,
+  deleteKnowledge, editKnowledge, knowledgeAnswers, readKnowledge, searchKnowledge, writeKnowledge, type KnowledgeReach,
 } from '../../knowledge'
-import { ControlPlaneError, type CallerContext } from './types'
+import { splitName } from '../../knowledge/reach'
+import { ControlPlaneError, type CallerContext, type ConnectionCaller } from './types'
 import { actingPerson } from './runPerson'
-import { runReach } from './knowledgeReach'
+import { connectionReach, runReach } from './knowledgeReach'
+import { projectsVisibleToRun } from './runProjectScope'
 import { runOfCapability } from './capabilityRun'
 
 type KnowledgeCall = (reach: KnowledgeReach, params: unknown) => Promise<string>
 type WithRun = Record<string, unknown> & { runId?: string }
 
+/** The level a call names, by its page, its scope or its path. */
+function levelNamed({ page, scope, path }: Record<string, unknown>): string | null {
+  if (typeof scope === 'string') return scope.replace(/:$/, '')
+  const name = page ?? path
+  return typeof name === 'string' ? splitName(name)?.level ?? null : null
+}
+
+/** A connection's call: its person's pages, in the projects it reaches. A refusal is an error, so a script can tell. */
+async function throughConnection(ctx: ConnectionCaller, tool: string, params: Record<string, unknown>): Promise<string> {
+  if (!Object.prototype.hasOwnProperty.call(knowledgeAnswers, tool)) throw new ControlPlaneError('forbidden', `${tool} is not available through a connection`)
+  const reach = await connectionReach(ctx.connection, await projectsVisibleToRun(ctx, tool), levelNamed(params))
+  const { text, refused } = await knowledgeAnswers[tool as keyof typeof knowledgeAnswers](reach, params)
+  if (refused) throw new ControlPlaneError(refused, text)
+  return text
+}
+
 function knowledgeOp(tool: string, call: KnowledgeCall) {
   return async (ctx: CallerContext, args: WithRun): Promise<string> => {
+    if (ctx.kind === 'connection') return throughConnection(ctx, tool, args ?? {})
     if (ctx.kind !== 'run') throw new ControlPlaneError('forbidden', `${tool} is for an agent's run`)
     const { runId, ...params } = args ?? {}
     if (!runId) throw new ControlPlaneError('invalid', `${tool} needs the run it is called from, which this site did not say`)

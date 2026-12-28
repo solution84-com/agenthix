@@ -1,11 +1,14 @@
 import {
-  AUTOMATION_OFF_REASON, LOST_ACCESS_REASON, LOST_ACCESS_RUN_REFUSAL, HELD_FOR_RECONNECT_REASON, NO_AGENT_REASON,
+  AUTOMATION_OFF_REASON, LOST_ACCESS_REASON, LOST_ACCESS_RUN_REFUSAL, CONNECTED_AGENT_HAS_IT_REASON, HELD_FOR_RECONNECT_REASON, NO_AGENT_REASON, SETTER_LEFT_REASON,
 } from '../../agents/taskExecutionReasons'
 import { HELD_FOR_UPGRADE_DISPLAY } from '../../agents/taskDisplayReason'
 
 /** What a member reads of a run no site can take: who can see why, in words, never a link to a page they may not open. */
 export const NO_SITE_AVAILABLE_NOTICE =
   'Waiting: no site is available. Your run starts as soon as a site can take it. Your fleet admins can see why in the Fleet Console.'
+
+/** Why a start time passed and nothing ran. */
+const NOT_STARTED_REASONS: readonly string[] = [NO_AGENT_REASON, CONNECTED_AGENT_HAS_IT_REASON, SETTER_LEFT_REASON]
 
 /**
  * The reason to tell a person about a task that is waiting for something real,
@@ -23,7 +26,7 @@ export function heldTaskNotice(task: { runState: string; runStateReason?: string
     if (reason === HELD_FOR_RECONNECT_REASON || reason === HELD_FOR_UPGRADE_DISPLAY) return NO_SITE_AVAILABLE_NOTICE
     return reason === AUTOMATION_OFF_REASON ? reason : null
   }
-  if (task.runState === 'RUN_NONE') return reason === NO_AGENT_REASON ? reason : null
+  if (task.runState === 'RUN_NONE') return NOT_STARTED_REASONS.includes(reason ?? '') ? reason! : null
   return null
 }
 

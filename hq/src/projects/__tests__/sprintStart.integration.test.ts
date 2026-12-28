@@ -16,10 +16,8 @@ vi.mock('../../server/dashboard/debouncedPush', () => import('../../test/fakes/d
 vi.mock('../../agents/dispatchService', () => import('../../test/fakes/dispatchService'))
 vi.mock('../../server/socket', () => ({ emitTaskUpdated: vi.fn() }))
 
-import {
-  addNextSprint, finishProjectSprint, NO_SPRINTS, NONE_PLANNED, setSprintLength, SPRINT_FINISHED, SPRINT_NOT_FOUND,
-  startProjectSprint, startSprints,
-} from '../projectSprintService'
+import { addNextSprint, NO_SPRINTS, setSprintLength, SPRINT_FINISHED, SPRINT_NOT_FOUND, startSprints } from '../projectSprintService'
+import { finishProjectSprint, NONE_PLANNED, startProjectSprint } from '../sprintTurn'
 import { readProjectSprints } from '../projectSprintView'
 import { currentSprintId } from '../boardViewService'
 

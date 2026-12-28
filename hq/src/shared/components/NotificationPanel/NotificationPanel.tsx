@@ -5,13 +5,13 @@ import {
 } from 'wasp/client/operations'
 import { PanelGroupHeading } from '@agenthix/ui/primitives'
 import { useBackgroundRead } from '@agenthix/ui/attention'
-import { groupNotifications, type NotificationItem } from '../../../notifications/notificationKinds'
+import { groupNotifications, QUESTION_NOTIFICATION, type NotificationItem } from '../../../notifications/notificationKinds'
 import { PanelHead } from './PanelHead'
 import { NotificationRow } from './NotificationRow'
 import { useMarkSeen } from './useMarkSeen'
 
 /**
- * The Notifications panel (spec §6): Needs you — what waits on the person —
+ * The Notifications panel (spec §6): Needs you — what waits on the person, its questions listed and not counted —
  * then Earlier. An item is marked seen once it has been in view here; one that
  * needs the person stays under Needs you until it is handled, which happens by
  * itself when its run moves on or anyone answers it.
@@ -47,7 +47,7 @@ export function NotificationPanel({ onOpenRequest }: { onOpenRequest: (taskKey: 
           <>
             {groups.needsYou.length > 0 && (
               <section aria-label="Needs you">
-                <PanelGroupHeading label="Needs you" count={groups.needsYou.length} tone="warning" />
+                <PanelGroupHeading label="Needs you" count={groups.needsYou.filter(n => n.type !== QUESTION_NOTIFICATION).length} tone="warning" />
                 <ul>{groups.needsYou.map(n => row(n, true))}</ul>
               </section>
             )}

@@ -34,7 +34,10 @@ export const REFUSED_VARIABLE_NAMES: readonly string[] = [
   'RUBYOPT', 'RUBYLIB', 'GCONV_PATH', 'HOSTALIASES', 'LOCALDOMAIN', 'RES_OPTIONS',
   'HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'NO_PROXY', 'FTP_PROXY',
   'SSL_CERT_FILE', 'SSL_CERT_DIR', 'CURL_CA_BUNDLE', 'REQUESTS_CA_BUNDLE', 'CURL_HOME', 'WGETRC',
-  'GNUPGHOME', 'EDITOR', 'VISUAL', 'PAGER', 'DOCKER_HOST',
+  'GNUPGHOME', 'EDITOR', 'VISUAL', 'PAGER',
+  // What a container client reads for its own settings.
+  'DOCKER_HOST', 'DOCKER_CONFIG', 'DOCKER_CONTEXT', 'DOCKER_CERT_PATH', 'DOCKER_TLS', 'DOCKER_TLS_VERIFY',
+  'DOCKER_API_VERSION', 'DOCKER_AUTH_CONFIG', 'DOCKER_DEFAULT_PLATFORM', 'DOCKER_CUSTOM_HEADERS',
 ]
 
 /**
@@ -42,7 +45,8 @@ export const REFUSED_VARIABLE_NAMES: readonly string[] = [
  * and the loader's, bash's, XDG's and the executor's own.
  */
 export const REFUSED_VARIABLE_PREFIXES: readonly string[] = [
-  'GIT_', 'SSH_', 'GH_', 'NPM_CONFIG_', 'LD_', 'DYLD_', 'BASH_', 'XDG_', 'GITHUB_', 'RUNNER_',
+  'GIT_', 'SSH_', 'GH_', 'NPM_CONFIG_', 'LD_', 'DYLD_', 'BASH_', 'XDG_', 'GITHUB_', 'RUNNER_', 'DOCKER_CLI_',
+  'DOCKER_CONTENT_TRUST',
 ]
 
 export function validateWorkflowName(name: string): ValidationResult {

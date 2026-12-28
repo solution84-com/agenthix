@@ -2,19 +2,20 @@ import { Link } from 'react-router'
 import { ChevronRight, SquareCheck } from 'lucide-react'
 import { useQuery, getTask } from 'wasp/client/operations'
 import { CARD_CLICKABLE } from '@agenthix/ui/primitives'
+import { connectedAgentName, type ConnectedAgent } from '@agenthix/ui/tasks'
 import type { TaskBody } from '../../shared/conversations/protocol'
 import { taskPath } from '../toolLink'
 import { TASK_STATE_LABELS } from '@agenthix/core'
 
 const STATE_WORDS: Record<string, string> = TASK_STATE_LABELS
 
-type TaskNow = { typeColumn?: { name: string } | null; state?: string; assignedAgent?: { name: string } | null } | null
+type TaskNow = { typeColumn?: { name: string } | null; state?: string; assignedAgent?: { name: string } | null; connectedAgent?: ConnectedAgent } | null
 
-/** The quieter second line: what it is, its key, where it is, and who has it ("Task WEB-9 · To do · no agent yet"). */
+/** The quieter second line: what it is, its key, where it is, and its agent ("Task WEB-9 · To do · no agent"). */
 export function taskCardLine(key: string, task: TaskNow | undefined): string {
   if (!task) return `Task ${key}`
   const state = task.typeColumn?.name || STATE_WORDS[task.state ?? ''] || null
-  return [`Task ${key}`, state, task.assignedAgent?.name ?? 'no agent yet'].filter(Boolean).join(' · ')
+  return [`Task ${key}`, state, task.assignedAgent?.name ?? (task.connectedAgent ? connectedAgentName(task.connectedAgent) : 'no agent')].filter(Boolean).join(' · ')
 }
 
 /**

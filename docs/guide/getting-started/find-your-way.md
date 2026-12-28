@@ -34,10 +34,11 @@ Down the right edge is a second rail, for you and what comes to you. Top to bott
 | **Chat** | The conversation you were last in, beside the page |
 | **Conversations** | Every conversation you can open; its badge counts the conversations with something unread |
 | **New conversation** | A new conversation to write; a dot while a draft waits |
-| **Notifications** | A quick look at your notifications, with its badge |
+| **Questions** | What agents ask you, over all your projects, to answer without leaving the page; its badge counts those still to answer |
+| **Notifications** | A quick look at your notifications, with its badge. A question is listed here too, and counted under **Questions** alone |
 | **Runs** | A quick look at what is running and what needs you, with its badge |
 
-**Chat**, **Conversations** and **New conversation** share the one panel beside the right rail, one at a time, and each keeps its own state while another shows: see [Your first conversation](first-conversation.md#the-conversation-beside-your-work). **Notifications** and **Runs** float over whatever is there, the conversation or the page, full height against the rail, so nothing narrows for a glance; a click outside or **Esc** closes them.
+**Chat**, **Conversations** and **New conversation** share the one panel beside the right rail, one at a time, and each keeps its own state while another shows: see [Your first conversation](first-conversation.md#the-conversation-beside-your-work). **Questions**, **Notifications** and **Runs** float over whatever is there, the conversation or the page, full height against the rail, so nothing narrows for a glance; a click outside or **Esc** closes them.
 
 ## A panel beside the rail
 
@@ -115,7 +116,7 @@ It holds a card each for **People**, **All spaces**, **Agents**, **Teams**, **Kn
 
 ## On a phone
 
-Below 1024 px there is no rail and no panel beside it. **☰** in the bar at the top opens **one menu** from the left, with your organisation at its top. Its rows are the places, each tall enough to tap; a place with a panel shows **›**. Tap one and its panel opens as the menu's second layer, with **‹** to go back. Switching space or project replaces that second layer, so the menu is never more than two layers deep. Choose a section and the menu closes and shows the page. The places include **Chat**, the list of your conversations, since a phone has no right rail. The foot is the right rail's, in the same order: you, **Manage**, **Notifications** and **Runs**. **‹**, the back gesture and **Esc** go back one layer; **✕**, or a tap on the dimmed page, closes the menu. A phone has no keep-open, and the rows of a switcher or a panel have no pin: on a phone you pin an item from its own page, right of its title. The six list panels scroll in the second layer as they do beside the rail.
+Below 1024 px there is no rail and no panel beside it. **☰** in the bar at the top opens **one menu** from the left, with your organisation at its top. Its rows are the places, each tall enough to tap; a place with a panel shows **›**. Tap one and its panel opens as the menu's second layer, with **‹** to go back. Switching space or project replaces that second layer, so the menu is never more than two layers deep. Choose a section and the menu closes and shows the page. The places include **Chat**, the list of your conversations, since a phone has no right rail. The foot is the right rail's, in the same order: you, **Manage**, **Questions**, **Notifications** and **Runs**. **‹**, the back gesture and **Esc** go back one layer; **✕**, or a tap on the dimmed page, closes the menu. A phone has no keep-open, and the rows of a switcher or a panel have no pin: on a phone you pin an item from its own page, right of its title. The six list panels scroll in the second layer as they do beside the rail.
 
 A project's sections are the second layer of the **Projects** row, reached with one more tap than before. The menu that used to open from the right for a project is gone.
 

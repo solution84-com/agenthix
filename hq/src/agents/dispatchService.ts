@@ -28,6 +28,7 @@
  * 9b when this file's own growth (createSession's D3 seeding,
  * getAgentPromptPreview's re-point) pushed it back over.
  */
+import { startedForAPerson } from './agentLineOrder'
 import { HttpError, prisma } from 'wasp/server'
 import { sessionMayUseMemory } from '../conversations/memory/memoryRule'
 import { noteHeldMemory } from '../conversations/memory/heldMemoryMark'
@@ -53,7 +54,7 @@ import { fellBackLine, keepModelNote } from '../conversations/work/workers/workM
 import { personMayWorkInProject, OnBehalfOfLostAccessError } from '../projects/taskOnBehalfOf'
 import { placeStorageOf } from '../projects/personalProject'
 import { taskCommentsForRun } from './taskCommentsForRun'
-import { RunPersonLostAccessError, TaskRewordedError } from './taskExecutionReasons'
+import { RunPersonLostAccessError, TaskOwnerUnreadError, TaskRewordedError } from './taskExecutionReasons'
 import { scheduledChangeHold } from '../sites/scheduled/runHold'
 import { chooseTaskRun, readyTaskSession } from './taskRunModel'
 import { markHeld, reachingSite, recordRefusedRun } from '../diagnostics/dispatchRefusals'
@@ -226,6 +227,7 @@ async function startTaskRun(
       onBehalfOfUserId: true,
       runOnBehalfOfUserId: true,
       rewordedAt: true,
+      ownerUnread: true,
       modelChoice: true,
       number: true,
       type: { select: { name: true, columns: { select: { name: true, state: true }, orderBy: { order: 'asc' } } } },
@@ -265,9 +267,12 @@ async function startTaskRun(
   if (!(await personMayWorkInProject(task.projectId, task.onBehalfOfUserId))) {
     throw new OnBehalfOfLostAccessError(taskId)
   }
-  // A run a person started is on their behalf (spec §9); one nobody started is
+  // A run a person started, or set the time of, is on their behalf (spec §9); any other is
   // on the task's person. The starter must still be on the project too.
-  const runPersonId = (startedBy === 'person' && task.runOnBehalfOfUserId) || task.onBehalfOfUserId
+  const starterId = startedForAPerson(startedBy) ? task.runOnBehalfOfUserId : null
+  const runPersonId = starterId || task.onBehalfOfUserId
+  // The owner's access, and somebody else made them the owner: not before they have read it (Home and Questions, O7).
+  if (!starterId && task.ownerUnread) throw markHeld(new TaskOwnerUnreadError(taskId))
   if (runPersonId !== task.onBehalfOfUserId && !(await personMayWorkInProject(task.projectId, runPersonId))) {
     throw new RunPersonLostAccessError(taskId)
   }
@@ -342,12 +347,11 @@ async function startTaskRun(
     ? await chooseKeptSessionRun({ agentId: agent.id, boundary: runBoundaryOf, userId: runPersonId, session: { runtime: agentSession.runtime!, model: agentSession.model! } })
     : chosen
 
-  // The admin on a task session's row is bookkeeping. Only a person's start is
-  // signed in; a run nobody started is left to the control plane's default, the
-  // task's person as it is when asked.
+  // The admin on a task session's row is bookkeeping. The person the run is for is signed in, whatever started it
+  // (adr-0248: a run keeps the person it started with).
   const claims = await resolveCapabilityClaims({
     agent, session: agentSession, primaryLoc, taskId, startedBy,
-    onBehalfOfUserId: startedBy === 'person' ? runPersonId : null,
+    onBehalfOfUserId: runPersonId,
   })
   const context = await buildContext(
     agent,
@@ -377,15 +381,18 @@ async function startTaskRun(
   const { token: capabilityJwt } = await signCapability(claims)
 
   const ask = startedBy === 'person' ? await askForTaskRun(taskId) : null
-  // A run woken with the answers to what its task's last run asked other agents (agent conversations).
-  const woken = await wakeInputFor(taskId, runPersonId)
+  // A run woken with the answers to what its task's last run asked other agents and people (agent conversations). An
+  // answer the task didn't wait for goes with whatever this run is told.
+  const answers = await wakeInputFor(taskId, runPersonId)
+  const woken = answers?.carriesOn ? answers : null
+  const told = paused ? TASK_CONTINUE_MESSAGE : taskRunInput(TASK_INPUT_MESSAGE, ask?.brief ?? null)
   const payload: RunDispatchPayload = {
     kind: 'task',
     startedBy,
     capabilityJwt,
     session: toSeed(agentSession),
     // A run asked for in the task's thread carries the person's ask as its brief.
-    inputText: woken?.text ?? (paused ? TASK_CONTINUE_MESSAGE : taskRunInput(TASK_INPUT_MESSAGE, ask?.brief ?? null)),
+    inputText: woken?.text ?? (answers ? `${told}\n\n${answers.text}` : told),
     ...(ask?.skill && !paused && !woken ? { skill: ask.skill } : {}),
     model: choice.model || agentSession.model || '',
     hideUserMessage: false,
@@ -398,7 +405,7 @@ async function startTaskRun(
   if (code) context.codeWork = code.codeWork
   const result = await dispatchHolding(code, () => reachingSite(() => siteRuntimeStore.dispatchRun(claims.siteId, payload)))
   // Taken only now the site holds the run with its first message: a dispatch that failed loses no answer.
-  await markWakeTaken(taskId, woken, runPersonId)
+  await markWakeTaken(taskId, answers, runPersonId)
   return { runId: result.runId, sessionId: result.sessionId }
 }
 

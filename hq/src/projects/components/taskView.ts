@@ -1,5 +1,5 @@
 import type { ExecutionState, TaskState } from '@agenthix/core'
-import type { runWaitText } from '@agenthix/ui/tasks'
+import type { ConnectedAgent, runWaitText } from '@agenthix/ui/tasks'
 
 /** A task as its page reads it. */
 export interface TaskView {
@@ -26,6 +26,7 @@ export interface TaskView {
   runWait: Parameters<typeof runWaitText>[0]
   assignedAgentId: string | null
   assignedAgent: { name: string } | null
+  connectedAgent?: ConnectedAgent
   column: string | null
   projectId: string
   onBehalfOfUserId?: string | null

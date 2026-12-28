@@ -22,6 +22,11 @@ import { commitOp, mergeIntoMainOp, updateFromMainOp } from '../../branches/agen
 import { APP_TOOL_OPERATIONS } from '../../livePreviews/appTools'
 import { attachmentCopyOp } from '../../conversations/attachments/copyOperations'
 import { ARTEFACT_TOOL_OPERATIONS } from '../../artefacts/toolOps'
+import { PLACE_ARTEFACT_TOOL_OPERATIONS } from '../../placeArtefacts/toolOps'
+import { QUESTION_TOOL_OPERATIONS } from '../../questions/toolOps'
+import { EVENT_TOOL_OPERATIONS } from '../../events/toolOps'
+import { REPORT_TOOL_OPERATIONS } from '../../projects/holder/report'
+import { WORKING_WITH_YOU_TOOL_OPERATIONS } from '../../workingWithYou/toolOps'
 import { COMMENT_TOOL_OPERATIONS } from '../../comments/toolOps'
 import { ControlPlaneError, type CallerContext } from './types'
 import { refuseRetiredArguments } from './retiredArguments'
@@ -127,6 +132,13 @@ export const operations: Record<string, (ctx: CallerContext, args: any) => Promi
   ...APP_TOOL_OPERATIONS,
   // the artefact tools (artefacts spec section 4) — data-path-only: the conversation and channel are the run's own
   ...ARTEFACT_TOOL_OPERATIONS,
+  // a project's own artefacts and the status updates (placeArtefacts/toolOps.ts)
+  ...PLACE_ARTEFACT_TOOL_OPERATIONS,
+  // questions for a person, a project's events, and the words about working with them: a connection's alone
+  ...QUESTION_TOOL_OPERATIONS,
+  ...EVENT_TOOL_OPERATIONS,
+  ...REPORT_TOOL_OPERATIONS,
+  ...WORKING_WITH_YOU_TOOL_OPERATIONS,
   // the comment tools (comments spec, the agent's side) — data-path-only: the conversation and channel are the run's own
   ...COMMENT_TOOL_OPERATIONS,
   // the tool search (adr-0193) — data-path-only: a run finds the tools it was not shown

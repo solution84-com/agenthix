@@ -97,6 +97,13 @@ describe('approving a task run re-queues it @SC-640', () => {
     expect(taskRunnerFake.startedTasks).toEqual([expect.objectContaining({ taskId: task.id, startedBy: 'schedule' })])
   })
 
+  it("leaves a run at somebody's start time theirs, not the approver's", async () => {
+    const { task, run, project } = await makeTaskRun({ runStartedBy: 'schedule' })
+    await prisma.task.update({ where: { id: task.id }, data: { runOnBehalfOfUserId: 'setter' } })
+    await approveManifest({ runId: run.id }, ctxFor((await makeMember(project)).id))
+    expect(await taskRow(task.id)).toMatchObject({ runStartedBy: 'schedule', runOnBehalfOfUserId: 'setter' })
+  })
+
   it("a run whose starter it cannot read is re-run as an agent's, never a person's", async () => {
     const { task, run, project } = await makeTaskRun({ runStartedBy: 'pulse' })
     await approveManifest({ runId: run.id }, ctxFor((await makeMember(project)).id))

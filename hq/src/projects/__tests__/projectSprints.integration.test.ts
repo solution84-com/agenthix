@@ -23,10 +23,8 @@ import { ensureBuiltInTaskTypes } from '../taskTypes'
 import { createTaskType } from '../taskTypeService'
 import { addTypeColumn, setDefaultColumn } from '../typeColumnService'
 import { originByPerson } from '../taskOnBehalfOf'
-import {
-  addNextSprint, finishProjectSprint, NONE_IN_PROGRESS, planIntoSprint, SAY_WHERE_UNFINISHED, setSprintLength,
-  NO_SPRINTS, SPRINT_FINISHED, SPRINTS_ALREADY_STARTED, startSprints, takeOutOfSprint, updateProjectSprint,
-} from '../projectSprintService'
+import { addNextSprint, planIntoSprint, setSprintLength, NO_SPRINTS, SPRINT_FINISHED, SPRINTS_ALREADY_STARTED, startSprints, takeOutOfSprint, updateProjectSprint } from '../projectSprintService'
+import { FINISHED_ALREADY, finishProjectSprint, NONE_IN_PROGRESS, SAY_WHERE_UNFINISHED, startProjectSprint } from '../sprintTurn'
 import { readProjectSprints, readSprintTasks } from '../projectSprintView'
 
 const day = (s: string) => new Date(`${s}T00:00:00.000Z`)
@@ -176,6 +174,15 @@ describe('finishing @SC-1797', () => {
     expect(await prisma.sprint.findUniqueOrThrow({ where: { id: next.id } })).toMatchObject({ startedAt: null, finishedAt: null })
     expect(await prisma.sprint.count({ where: { projectId: p.id } })).toBe(2)
     expect((await row(open.id)).sprintId).toBe(next.id)
+  })
+
+  it('a finish of the sprint a person was looking at never finishes the one started since', async () => {
+    const { project: p } = await project()
+    const s1 = await startSprints(p.id, { startDate: new Date(), days: 14 })
+    const { next } = await finishProjectSprint(p.id, undefined, null, new Date(), s1.id)
+    await startProjectSprint(p.id, next.id)
+    await expect(finishProjectSprint(p.id, undefined, null, new Date(), s1.id)).rejects.toMatchObject({ statusCode: 409, message: FINISHED_ALREADY('Sprint 1') })
+    expect(await prisma.sprint.findUniqueOrThrow({ where: { id: next.id } })).toMatchObject({ finishedAt: null })
   })
 
   it('refuses a finish in a project with no sprints as such', async () => {

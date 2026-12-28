@@ -62,13 +62,6 @@ describe('toolGate — a command matching no pattern follows Any other command @
   it('refuses it when Bash is Never', async () => {
     expect(await bash(context('never'), 'make build')).toEqual({ allow: false, reason: 'Bash is not available for this agent.' })
   })
-
-  it('runs it unattended when Bash is Always, and refuses it unattended when Bash is Ask', async () => {
-    expect(await bash(context('always', { approvedManifest: undefined, deferredManifest: undefined }), 'make')).toEqual({ allow: true })
-    const asked = await bash(context('ask', { approvedManifest: undefined, deferredManifest: undefined }), 'make')
-    expect(asked.allow).toBe(false)
-    expect(rows().at(-1)).toEqual(expect.objectContaining({ blocked: true, blockReason: 'bash-ask-unattended' }))
-  })
 })
 
 describe('toolGate — a matching pattern still wins over Any other command @SC-768', () => {

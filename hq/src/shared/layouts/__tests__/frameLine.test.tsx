@@ -24,6 +24,8 @@ vi.mock('wasp/client/operations', async (importOriginal) => ({
   getDemoInfo: 'getDemoInfo',
 }))
 
+vi.mock('../../../notifications/useBrowserNotices', () => ({ useBrowserNotices: () => {} }))
+
 import { NOT_ANSWERING_AFTER_MS, notAnswering, useFrameLine } from '../useFrameLine'
 import { HQ_NOT_ANSWERING } from '../shellNoticeWords'
 import { ShellNotices } from '../ShellNotices'

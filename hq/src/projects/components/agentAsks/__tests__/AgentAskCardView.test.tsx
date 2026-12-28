@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import type { AgentAskCard } from '@agenthix/core'
 import { AgentAskCardView, type AgentAskPresses } from '../AgentAskCardView'
-import { OPEN_CONVERSATION, waitsForAnswer, WAITING_FOR_ANSWER_REASON } from '../agentAskWords'
+import { OPEN_CONVERSATION, waitsForAnswer, WAITING_FOR_ANSWER_REASON, WAITING_FOR_PERSON_REASON } from '../agentAskWords'
 
 afterEach(cleanup)
 
@@ -67,8 +67,9 @@ describe('the agent conversation', () => {
 
 describe('a task waiting for an answer', () => {
   it('is known by the reason hq writes', () => {
-    expect(waitsForAnswer({ runState: 'RUN_BLOCKED', runStateReason: WAITING_FOR_ANSWER_REASON })).toBe(true)
-    expect(waitsForAnswer({ runState: 'RUN_BLOCKED', runStateReason: 'Waiting for approval' })).toBe(false)
-    expect(waitsForAnswer({ runState: 'RUN_FAILED', runStateReason: WAITING_FOR_ANSWER_REASON })).toBe(false)
+    expect(waitsForAnswer({ runState: 'RUN_BLOCKED', runStateReason: WAITING_FOR_ANSWER_REASON })).toBe('agent')
+    expect(waitsForAnswer({ runState: 'RUN_BLOCKED', runStateReason: WAITING_FOR_PERSON_REASON })).toBe('person')
+    expect(waitsForAnswer({ runState: 'RUN_BLOCKED', runStateReason: 'Waiting for approval' })).toBeNull()
+    expect(waitsForAnswer({ runState: 'RUN_FAILED', runStateReason: WAITING_FOR_ANSWER_REASON })).toBeNull()
   })
 })

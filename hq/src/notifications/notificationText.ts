@@ -3,7 +3,7 @@
  * the task with its key when it is about one, else its title; line 2 says why
  * it is here. Pure: the query hands it the rows it read.
  */
-import type { NotificationItem } from './notificationKinds'
+import { ITS_PROJECT_IS_CLOSED, QUESTION_NOTIFICATION, type NotificationItem } from './notificationKinds'
 
 export type PendingRequest = { command: string | null; tool: string | null; more: number }
 
@@ -34,8 +34,8 @@ function waitingReason(body: string): string | null {
 
 function why(n: Row, task: TaskOfNotification | null): { detail: string; command: string | null } {
   // A request or notice that stopped waiting says so, rather than what it once asked.
-  if (n.status === 'handled' && (n.type === 'tool_approval' || n.type === 'task_waiting')) {
-    return { detail: 'No longer waiting', command: null }
+  if (n.status === 'handled' && (n.type === 'tool_approval' || n.type === 'task_waiting' || n.type === QUESTION_NOTIFICATION)) {
+    return { detail: n.type === QUESTION_NOTIFICATION && n.body === ITS_PROJECT_IS_CLOSED ? n.body : 'No longer waiting', command: null }
   }
   switch (n.type) {
     case 'tool_approval': {

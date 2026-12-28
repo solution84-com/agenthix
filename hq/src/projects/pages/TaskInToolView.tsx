@@ -10,8 +10,10 @@ import { TaskRecordTabs } from '../components/TaskRecordTabs'
 import { isManifestApprovalComment } from '../components/comments/said'
 import { TaskFactsPanel, type TaskChange } from '../components/TaskFactsPanel'
 import { TaskNowSection } from '../components/TaskNowSection'
+import { TaskQuestions } from '../../questions/components/TaskQuestions'
 import { RoleLine } from '../components/RoleLine'
 import type { TaskReworded as Reworded } from '../taskWords'
+import type { NewOwner } from '../queries'
 import type { TaskCreator } from '../taskCreator'
 import type { TaskSubtasks } from '../planning/subtasks'
 import { Subtasks } from '../planning/components/task/Subtasks'
@@ -42,7 +44,7 @@ import { retryUnlessDenied } from '../place/retryUnlessDenied'
 import { pressFailureAnd, tryAgain } from '../../shared/failureWords'
 import { KeptWords, WordsKept } from '../../shared/keptWords/KeptWords'
 
-type Shown = { title: string; description: string | null; reworded?: Reworded | null; createdBy?: TaskCreator | null }
+type Shown = { title: string; description: string | null; reworded?: Reworded | null; newOwner?: NewOwner | null; createdBy?: TaskCreator | null }
 type PageProject = { id: string; key: string; name: string; personalSpace?: boolean; personalOwnerId?: string | null; seesWork?: boolean }
 
 /**
@@ -189,12 +191,13 @@ function ShownTask({ taskKey, focusWaiting, backLabel, onBack, onGone, onMissing
               <div ref={nowRef} className="scroll-mt-14 [&:not(:has(>:not(:empty)))]:hidden">
                 {steer.box}
                 <TaskNowSection
-                  task={task} projectKey={project.key} detail={detail} words={words} latest={latestRun(runs)} runs={runs} pending={pending} reworded={shown?.reworded}
+                  task={task} projectKey={project.key} detail={detail} words={words} latest={latestRun(runs)} runs={runs} pending={pending} reworded={shown?.reworded} newOwner={shown?.newOwner}
                   readOnly={!!rights.whyNotWork} people={runPeople} embed={embed} files={files.working} now={now} change={change}
                   onOpenSession={onOpenSession} onSettled={onSettled} onSeeRun={seeRuns}
                 />
               </div>
             )}
+            <TaskQuestions taskId={task.id} />
             {planRead.nudge}
             {plan && <Subtasks task={here} read={plan} change={change} mayAdd={rights.known && !rights.whyNotPlan} />}
           </>

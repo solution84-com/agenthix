@@ -8,6 +8,7 @@ import type { PhoneAction } from '../../shared/layouts/phoneActions'
 import { pressFailureAnd, tryAgain } from '../../shared/failureWords'
 import type { TaskRights } from '../../shared/hooks/useTaskRights'
 import type { useTaskDetail } from '../hooks/useTaskDetail'
+import { CONNECTED_AGENT_HAS_IT } from '../connectedAgentWords'
 import { lostAccessRunNotice } from '../pages/taskHeldNotice'
 import type { TaskChange } from './TaskFactsPanel'
 import { TaskDeleteDialog } from './TaskDeleteDialog'
@@ -94,7 +95,7 @@ export function useTaskPageActions({ task, taskKey, detail, place, rights, seesW
     // A run that lost its access is not run again from here: Now says why. Where they may not work, as in a closed
     // project, nothing to run, stop or talk about is offered: the line at the top of the details says why (tasks.md T5b).
     button: !seesWork || rights.whyNotWork || (lostAccessRunNotice(task) && button !== 'stop') ? null : button,
-    refusal: task.assignedAgentId ? undefined : ASSIGN_AN_AGENT_FIRST,
+    refusal: task.assignedAgentId ? undefined : task.connectedAgent ? CONNECTED_AGENT_HAS_IT : ASSIGN_AN_AGENT_FIRST,
     busy: detail.actionBusy,
     requestShown,
     talk: talk && !rights.whyNotWork ? { label: TALK_ABOUT_TASK, open: talk.open, refusal: talk.refusal ?? undefined } : null,

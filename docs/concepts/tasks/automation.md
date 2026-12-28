@@ -87,7 +87,7 @@ time is cleared by Stop and Stop every run.
 ### Who can set one
 
 - **The person the task is done on behalf of, or an admin of its project**, because a Run at… time makes the work done on
-  behalf of whoever set it. (Reassigning the task to someone else is a project admin's alone,
+  behalf of whoever set it. (Anyone who works in the project may change its owner,
   [task.md](./task.md#on-behalf-of).)
 - **An agent, only when a person asked it to**, with `set_task_schedule`, `create_routine` and `update_routine`. Only in a
   run a person started directly (their chat, or a task they pressed Run on), never in a run a schedule or another agent

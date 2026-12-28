@@ -14,7 +14,7 @@ vi.mock('../../slot/yourSpaceMenu', () => import('../../slot/__tests__/slotFakes
 vi.mock('../../../../projects/screen/NewProjectDialog', () => import('../../slot/__tests__/slotFakes').then((m) => m.newProjectDialog))
 vi.mock('../OrgSwitcher', () => ({ OrgSwitcher: () => <button type="button">Solution84, organisations</button> }))
 vi.mock('../../AuthedAgentAvatar', () => ({ AuthedAgentAvatar: () => null }))
-vi.mock('../../../layouts/useShellCounts', () => ({ useShellCounts: () => ({ unreadNotifications: 0, runsInProgress: 0, runsNeedingYou: 0 }) }))
+vi.mock('../../../layouts/useShellCounts', () => ({ useShellCounts: () => ({ openQuestions: 0, unreadNotifications: 0, runsInProgress: 0, runsNeedingYou: 0 }) }))
 vi.mock('../../../layouts/ShellPanelButtons', () => ({ ShellPanelButtons: () => null, ShellPanelRows: () => <div data-testid="panel-rows" /> }))
 vi.mock('../../../../dock/DockPhoneButton', () => ({ DockPhoneButton: () => null }))
 

@@ -31,6 +31,7 @@ export const STARTERS = ['start_work', 'run_task'] as const
 type Placement = { found: 'any' | 'writes' | 'taskInProject' } | { left: string }
 
 const RUN_ENDS = 'states what a run achieved at its end; there is nothing to brief'
+const ANSWERS = 'a run is given what came of its questions when it starts; there is nothing to brief'
 const CODE_WORK = "only a run on a code workspace's branch has it, which hq decides at dispatch; the lead briefs code work in its place by its own rules"
 const OWN = "the conversation has its own version, which a turn is offered or not by its own rules"
 const CONNECTION_ONLY = "a person's own connection's alone; hq refuses it to every run and turn"
@@ -43,6 +44,12 @@ export const BACKGROUND_PLACEMENT: Readonly<Record<string, Placement>> = {
   [ARTEFACT_TOOL_NAMES.copy]: { found: 'writes' },
   [ARTEFACT_TOOL_NAMES.delete]: { found: 'writes' },
   [ARTEFACT_TOOL_NAMES.list]: { found: 'any' },
+  // The project's own artefacts and its status update (placeArtefacts/toolOps.ts).
+  list_artefacts: { found: 'any' },
+  read_artefact: { found: 'any' },
+  publish_artefact: { found: 'writes' },
+  read_status: { found: 'any' },
+  write_status: { found: 'writes' },
   // Copies an attachment into the run's place, so only a run that may write finds it.
   attachment_copy: { found: 'writes' },
   comments_list: { found: 'any' },
@@ -57,6 +64,9 @@ export const BACKGROUND_PLACEMENT: Readonly<Record<string, Placement>> = {
   update_routine: { found: 'any' },
   // hq answers it only for a task's run in a project (agentConversations/askAgent.ts).
   ask_agent: { found: 'taskInProject' },
+  // A run of a task's alone too (questions/runToolOps.ts); a lead asks in its reply.
+  ask_question: { found: 'taskInProject' },
+  read_answers: { left: ANSWERS },
   set_result: { left: RUN_ENDS },
   // Also in the conversation's own tools (memory/, memory/leadKnowledgeTools.ts): never found as the work's.
   remember: { left: OWN },
@@ -79,6 +89,15 @@ export const BACKGROUND_PLACEMENT: Readonly<Record<string, Placement>> = {
   create_org_task_type: { left: CONNECTION_ONLY },
   update_org_task_type: { left: CONNECTION_ONLY },
   archive_org_task_type: { left: CONNECTION_ONLY },
+  start_artefact_upload: { left: CONNECTION_ONLY },
+  list_questions: { left: CONNECTION_ONLY },
+  close_question: { left: CONNECTION_ONLY },
+  withdraw_question: { left: CONNECTION_ONLY },
+  read_working_with_you: { left: CONNECTION_ONLY },
+  write_working_with_you: { left: CONNECTION_ONLY },
+  record_event: { left: CONNECTION_ONLY },
+  list_events: { left: CONNECTION_ONLY },
+  report_work: { left: CONNECTION_ONLY },
 }
 
 /** The mark a found tool's description starts with. */

@@ -30,6 +30,7 @@ import { notifyAfterCardTurn } from './notify'
 import { listeningTurnVoice } from '../voice/listening/turnHooks'
 import { compactAtStart, ledger } from '../long'
 import { personTimezone } from '../../server/controlplane/personTimezone'
+import { wordsAbout } from '../../workingWithYou/store'
 import type { BackgroundSources } from './moveToBackground'
 import { clockNote } from './clock'
 import { titleFrom, titleRequest } from './titling'
@@ -118,7 +119,10 @@ export const turnDeps: TurnDeps = {
   maxSteps: MAX_TURN_STEPS,
   moveAfterSteps: MOVE_AFTER_STEPS,
   background,
-  clock: async personId => clockNote(new Date(), personId ? await personTimezone(personId) : null),
+  clock: async personId => {
+    const [timezone, about] = personId ? await Promise.all([personTimezone(personId), wordsAbout(personId)]) : [null, null]
+    return clockNote(new Date(), timezone, about)
+  },
   timezone: personTimezone,
   stepNames: { project: projectName },
   voice: listeningTurnVoice,

@@ -1,10 +1,11 @@
 /**
  * A person's own connections to hq (adr-0090, agents own schedule spec §10):
- * create, list, renew, revoke. Every operation acts on the signed-in person's
+ * create, list, change what one may do, renew, revoke. Every operation acts on the signed-in person's
  * own connections only — no one, an admin included, sees or changes another's.
  */
+import { releaseConnection } from '../projects/holder/assign'
 import { HttpError, prisma } from 'wasp/server'
-import type { GetMyConnections, CreateConnection, RenewConnection, RevokeConnection } from 'wasp/server/operations'
+import type { GetMyConnections, CreateConnection, ChangeConnectionPermissions, RenewConnection, RevokeConnection } from 'wasp/server/operations'
 import {
   CONNECTION_EXPIRY_DAYS, CONNECTION_GROUPS, DEFAULT_CONNECTION_EXPIRY_DAYS, isConnectionGroup,
   type ConnectionGroup, type ConnectionsOverview, type ConnectionView,
@@ -74,9 +75,7 @@ export const createConnection: CreateConnection<CreateConnectionArgs, { token: s
   const userId = requireUser(context)
   const name = typeof args.name === 'string' ? args.name.trim() : ''
   if (!name || name.length > MAX_NAME_LENGTH) throw new HttpError(400, `A connection needs a name of up to ${MAX_NAME_LENGTH} characters`)
-  if (!Array.isArray(args.groups) || !args.groups.every(isConnectionGroup)) throw new HttpError(400, 'Unknown permission group')
-  const groups = new Set(args.groups)
-  if (groups.size === 0) throw new HttpError(400, 'Turn on at least one permission')
+  const permissions = permissionColumns(args.groups)
 
   const projectIds = await ownProjectList(userId, args.projectIds)
   const now = new Date()
@@ -88,16 +87,28 @@ export const createConnection: CreateConnection<CreateConnectionArgs, { token: s
   const row = await prisma.personConnection.create({
     data: {
       userId, name, tokenHash, tokenPrefix, expiresAt,
-      canRead: groups.has('read'),
-      canChangeTasks: groups.has('change_tasks'),
-      canStartWork: groups.has('start_work'),
-      canManage: groups.has('manage'),
+      ...permissions,
       allProjects: projectIds === null,
       projectIds: projectIds ?? [],
     },
   })
   const [connection] = await toViews(userId, [row])
   return { token, connection }
+}
+
+/** The columns that hold a connection's permissions, from the groups turned on: at least one, and only known ones. */
+function permissionColumns(chosen: unknown) {
+  if (!Array.isArray(chosen) || !chosen.every(isConnectionGroup)) throw new HttpError(400, 'Unknown permission group')
+  const groups = new Set<ConnectionGroup>(chosen)
+  if (groups.size === 0) throw new HttpError(400, 'Turn on at least one permission')
+  return {
+    canRead: groups.has('read'),
+    canChangeTasks: groups.has('change_tasks'),
+    canStartWork: groups.has('start_work'),
+    canManage: groups.has('manage'),
+    canReadPages: groups.has('read_pages') || groups.has('write_pages'),
+    canWritePages: groups.has('write_pages'),
+  }
 }
 
 async function requireRoomForAnother(userId: string, now: Date): Promise<void> {
@@ -127,6 +138,18 @@ async function ownConnection(id: unknown, userId: string) {
   return row
 }
 
+/** Applies from the connection's next call, which reads its permissions fresh (connectionAuth.ts). */
+export const changeConnectionPermissions: ChangeConnectionPermissions<{ id: string; groups: ConnectionGroup[] }, ConnectionView> = async (args, context) => {
+  const userId = requireUser(context)
+  const row = await ownConnection(args.id, userId)
+  const permissions = permissionColumns(args.groups)
+  // In the write itself, so one revoked meanwhile is not changed.
+  const { count } = await prisma.personConnection.updateMany({ where: { id: row.id, revokedAt: null }, data: permissions })
+  if (count === 0) throw new HttpError(400, 'A revoked connection cannot be changed; create a new one')
+  const [view] = await toViews(userId, [await ownConnection(row.id, userId)])
+  return view
+}
+
 export const renewConnection: RenewConnection<{ id: string; expiresInDays?: number }, ConnectionView> = async (args, context) => {
   const userId = requireUser(context)
   const row = await ownConnection(args.id, userId)
@@ -148,6 +171,7 @@ export const revokeConnection: RevokeConnection<{ id: string }, ConnectionView> 
   const updated = row.revokedAt
     ? row
     : await prisma.personConnection.update({ where: { id: row.id }, data: { revokedAt: new Date() } })
+  await releaseConnection(row.id)
   const [view] = await toViews(userId, [updated])
   return view
 }

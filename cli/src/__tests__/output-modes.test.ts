@@ -16,6 +16,25 @@ describe('a list prints as a table by default @SC-2500', () => {
     expect(out).toBe('KEY     TITLE   COLUMN  LABELS\nSHOP-1  Pay     Doing   gh:412\nSHOP-2  Refund  Done\n\ntotal: 2')
   })
 
+  it('says which fields it leaves out, and nothing when it shows them all', async () => {
+    const event = { id: 'e1', title: 'Open in March', kind: 'decision', at: 'today', by: 'Sam', decidedBy: 'Sam', link: null, reason: 'The painter needs a week', projectId: 'p1' }
+    const left = await cli(['tasks', 'list', 'SHOP'], fakeHq(() => ({ text: JSON.stringify({ events: [event] }) })).fetch)
+    expect(left.err).toBe('Also in this list: reason. See them with --json.')
+    expect((await cli(['tasks', 'list', 'SHOP'], fakeHq(listing).fetch)).err).toBe('')
+    expect((await cli(['tasks', 'list', 'SHOP', '--json'], fakeHq(() => ({ text: JSON.stringify({ events: [event] }) })).fetch)).err).toBe('')
+  })
+
+  it('what a person answered is read whole, never cut to a cell', async () => {
+    const words = `The company’s, as last year. ${'And keep a copy. '.repeat(10)}`.trim()
+    const answers = [{ id: 'q1', question: 'Whose name is the permit in?', state: 'answered', options: ['The company’s'], words }, { id: 'q2', question: 'A picture?', state: 'dismissed', options: [], words: null }]
+    const { out, err } = await cli(['tasks', 'list', 'SHOP'], fakeHq(() => ({ text: JSON.stringify({ answers, stillOpen: 1 }) })).fetch)
+    expect(out).toMatch(/options:\s*(- )?The company’s/)
+    expect(out).toContain(`words: ${words}`)
+    expect(out).toContain('state: dismissed')
+    expect(out).toContain('stillOpen: 1')
+    expect(err).toBe('')
+  })
+
   it('a single record still reads as key: value lines', async () => {
     const { out } = await cli(['tasks', 'update', 'SHOP-1', '--title', 'Paid'], fakeHq(() => ({ text: JSON.stringify({ key: 'SHOP-1', title: 'Paid' }) })).fetch)
     expect(out).toBe('key: SHOP-1\ntitle: Paid')

@@ -29,7 +29,7 @@ vi.mock('../../projects/membership', () => ({
   entitledProjectsFilter: () => ({}),
   VIEWER_REFUSAL: 'A Viewer reads this project and changes nothing; ask one of its admins.',
 }))
-vi.mock('../taskThread/lead', () => ({ ASSIGN_AN_AGENT: 'Assign an agent' }))
+vi.mock('../taskThread/lead', () => ({ noLeadWords: async () => 'Assign an agent' }))
 
 import { readConversationAs, requireConversationReader, requireConversationSpeaker } from '../readingRule'
 

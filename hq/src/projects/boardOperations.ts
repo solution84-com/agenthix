@@ -16,6 +16,6 @@ function userOf(context: Ctx): { id: string } {
 
 export const getProjectBoards = async ({ projectId }: ProjectBoardsArgs, context: Ctx): Promise<BoardSummary[]> => {
   const user = userOf(context)
-  const { seesWork, projectAdmin } = await requireTasksReader(projectId, user.id)
-  return readProjectBoards(projectId, seesWork, projectAdmin)
+  const { seesWork, mayChooseOwner } = await requireTasksReader(projectId, user.id)
+  return readProjectBoards(projectId, seesWork, mayChooseOwner)
 }

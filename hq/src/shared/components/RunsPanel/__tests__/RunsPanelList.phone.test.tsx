@@ -16,7 +16,7 @@ vi.mock('../../../context/useShellPanels', () => ({ useShellPanels: () => ({ clo
 vi.mock('../../../hooks/useIsMobile', () => ({ useIsMobile: () => true }))
 vi.mock('../../../hooks/useAgentImageUrl', () => ({ useAgentImageUrl: () => null }))
 vi.mock('../../../hooks/useMayWork', () => ({ useMayWork: () => true, useMayWorkWhere: () => () => true, VIEWER_CANNOT_WORK: '' }))
-vi.mock('../../../layouts/useShellCounts', () => ({ useShellCounts: () => ({ unreadNotifications: 0, runsInProgress: 0, runsNeedingYou: 0 }) }))
+vi.mock('../../../layouts/useShellCounts', () => ({ useShellCounts: () => ({ openQuestions: 0, unreadNotifications: 0, runsInProgress: 0, runsNeedingYou: 0 }) }))
 vi.mock('../../../../dock/DockPhoneButton', () => ({ DockPhoneButton: () => <button type="button" aria-label="Chat" /> }))
 
 import { RunsPanelList } from '../RunsPanelList'

@@ -10,7 +10,8 @@ import { useMayPlan } from '../../shared/hooks/useMayPlan'
 import { useMayWork } from '../../shared/hooks/useMayWork'
 import { NotAddedLine } from './overview/NotAddedLine'
 import { PageRoleLine } from '../components/RoleLine'
-import { OverviewBody } from './overview/OverviewBody'
+import { OverviewBody, useProjectOverview } from './overview/OverviewBody'
+import { agentsDoing } from '../work/components/agentsDoing'
 import { PersonalProjectsFact } from './PersonalProjectsFact'
 import type { ProjectPlaceKind } from './placeKind'
 import { SPACE_PATH } from '../../chat/chatPlacePaths'
@@ -36,6 +37,7 @@ export function ProjectOverview({ project, kind = 'shared', isProjectAdmin, fact
   const mayPlan = useMayPlan(project.id)
   const query = useQuery(getProjectPreview, { projectId: project.id }, { refetchInterval: REFRESH_MS })
   const read = useBackgroundRead(query, { what: 'The project', pollMs: REFRESH_MS })
+  const going = useProjectOverview(project.id)
   if (!query.data) return read.failedWithoutData ? read.nudge : <p className="px-4 py-6 text-small text-text-muted">Loading…</p>
 
   const home = kind === 'space' ? SPACE_PATH : `/projects/${project.key}`
@@ -58,7 +60,8 @@ export function ProjectOverview({ project, kind = 'shared', isProjectAdmin, fact
       renderAgentAvatar={avatarOf}
       profileOf={(userId, children) => <PersonProfileTrigger userId={userId}>{children}</PersonProfileTrigger>}
       agentProfileOf={(agentId, children) => <AgentProfileTrigger agentId={agentId}>{children}</AgentProfileTrigger>}
-      body={<OverviewBody project={project} home={home} agents={preview.agents} mayAct={mayWork} onNewTask={mayPlan ? go('tasks') : undefined} />}
+      agentDoing={going.data && seesWork ? agentsDoing(going.data.work.now.rows) : undefined}
+      body={<OverviewBody project={project} home={home} agents={preview.agents} mayAct={mayWork} mayPlan={mayPlan} seesWork={seesWork} onNewTask={mayPlan ? go('tasks') : undefined} />}
       actions={personal ? {
         openAgents: go('agents'),
         ...(isProjectAdmin ? { assignAgent: go('agents'), addDescription: go('settings') } : {}),

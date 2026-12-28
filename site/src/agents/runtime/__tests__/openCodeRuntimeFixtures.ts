@@ -25,6 +25,7 @@ export function context(over: Partial<RunContext> = {}): RunContext {
     credential: { kind: 'apiKey', provider: 'openrouter', apiKey: 'or-key' },
     // The organisation's search key: a turn without one is not shown web_search (OpenCodeRuntime.webSearch.test.ts).
     webSearchKey: 'exa-key',
+    approvedManifest: { tools: [], bashPatterns: [], approvedAt: 't' },
     riskRules: null, packages: {} as RunContext['packages'], boundaryOverride: null, skills: null,
     claudeHome: { serverDir: '/h', visibleDir: '/home/appuser' }, runStaging: { serverDir: '/s', visibleDir: '/run/staging' }, workingTreeDir: '/w',
     abortSignal: new AbortController().signal,

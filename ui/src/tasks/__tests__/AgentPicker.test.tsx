@@ -30,6 +30,15 @@ describe('a task’s agent picker', () => {
     expect(screen.queryByRole('menuitem', { name: 'Unassign' })).toBeNull()
   })
 
+  it('shows a connected agent, which may be taken off and is never offered', () => {
+    const onAssign = vi.fn()
+    render(<AgentPicker currentAgentId={null} connected={{ userId: 'u1', name: 'Avery', via: 'Claude Code' }} agents={agents} onAssign={onAssign} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Agent: Claude Code, for Avery' }))
+    expect(screen.getAllByRole('menuitemradio').map(o => o.getAttribute('aria-checked'))).toEqual(['false', 'false'])
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Unassign' }))
+    expect(onAssign).toHaveBeenCalledWith(null)
+  })
+
   it('opens nothing while disabled', () => {
     render(<AgentPicker currentAgentId="a" agents={agents} onAssign={() => {}} disabled disabledReason="Viewers cannot assign" />)
     const trigger = screen.getByRole('button', { name: 'Agent: Writer' }) as HTMLButtonElement

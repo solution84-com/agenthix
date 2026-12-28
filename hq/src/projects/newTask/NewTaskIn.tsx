@@ -1,8 +1,9 @@
 import { useMemo, useRef, useState } from 'react'
 import type { CustomFieldView, TaskTypeView } from '@agenthix/core'
-import { useQuery, getTaskTypes, getProjectSprints, getCustomFields } from 'wasp/client/operations'
+import { useAuth } from 'wasp/client/auth'
+import { roleWorks } from '@agenthix/core'
+import { useQuery, getProjectMembers, getTaskTypes, getProjectSprints, getCustomFields } from 'wasp/client/operations'
 import { useBackgroundRead } from '@agenthix/ui/attention'
-import { useUsername } from '../../shared/useUsername'
 import { useTaskRights } from '../../shared/hooks/useTaskRights'
 import { TaskModelField } from '../../models-settings/components/TaskModelField'
 import { useProjectAgents } from '../hooks/useProjectAgents'
@@ -44,7 +45,17 @@ export function NewTaskIn({ project: first, defaults, settled, onMade, onCreated
   const { data: series } = useQuery(getProjectSprints, { projectId })
   const { data: fieldRows } = useQuery(getCustomFields, { projectId })
   const agents = useProjectAgents(projectId)
-  const personName = useUsername()
+  const { data: me } = useAuth()
+  const membersQuery = useQuery(getProjectMembers, { projectId })
+  const membersRead = useBackgroundRead(membersQuery, { what: 'The project’s people' })
+  const members = membersQuery.data
+  const owners = useMemo(() => {
+    const own = members?.find(m => m.userId === me?.id)
+    const others = (members ?? []).filter(m => m.userId !== me?.id && roleWorks(m.role) && m.person.state === 'active')
+    // Whoever makes it owns it, whether the others can be read or not.
+    if (!own) return me ? [{ userId: me.id, name: 'You' }] : []
+    return [own, ...others].map(m => ({ userId: m.userId, name: m.person.name }))
+  }, [members, me])
   const actions = useNewTaskActions()
   // A try that failed after the task was made carries on from there; a success starts a new one.
   const progress = useRef(freshProgress())
@@ -57,7 +68,7 @@ export function NewTaskIn({ project: first, defaults, settled, onMade, onCreated
       {typesRead.nudge && <div className="px-6 pt-4 max-sm:px-3">{typesRead.nudge}</div>}
       <NewTaskForm
         defaults={defaults} types={types} agents={agents} project={project} projects={projects} settled={settled} seesWork={seesWork}
-        sprints={sprints} fields={(fieldRows ?? []) as CustomFieldView[]} personName={personName} blockedReason={rights.whyNotPlan} topBarOnPhone={topBarOnPhone} inDialog={inDialog} onState={onState}
+        sprints={sprints} fields={(fieldRows ?? []) as CustomFieldView[]} owners={owners} onOwnersAgain={membersRead.failedWithoutData ? membersRead.retry : undefined} blockedReason={rights.whyNotPlan} topBarOnPhone={topBarOnPhone} inDialog={inDialog} onState={onState}
         // A task made in the project before, with a step after it that failed, stays there: the next try makes one here.
         onProject={(id) => { progress.current = freshProgress(); setProject(projects.find(p => p.id === id) ?? first) }}
         renderModel={({ agentId, value, onChange }) => <TaskModelField projectId={projectId} agentId={agentId} value={value} onChange={onChange} />}

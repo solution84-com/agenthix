@@ -12,6 +12,7 @@ import { boardCard, showsOnlyWork, boardRowOf, readCards, type BoardCard, type C
 import { progressOfEach } from './planning/planRead'
 import { parentsOf, taskPointers } from './planning/pointers'
 import type { TasksReader } from './taskAccess'
+import { waitsForPeople } from '../questions/waiting'
 import {
   boardColumns, BUILT_IN_BOARDS, groupIntoColumns, isOnBoard, matchesFilter, type BoardColumnDef, type BoardSpec,
 } from './boardViewRules'
@@ -157,19 +158,21 @@ export async function readBoard(ref: BoardRef, reader: TasksReader): Promise<Boa
   ])
   const shown = tasks.filter(t => matchesFilter(spec.filter, t.row, sprintId))
   const grouped = groupIntoColumns(spec.kind, columns, shown.map(t => ({ ...t.row, card: t.card })))
-  const [progress, parents, named] = await Promise.all([
+  const [progress, parents, named, waits] = await Promise.all([
     progressOfEach(shown.map(t => t.card.id), reader.userId),
     parentsOf(shown.map(t => t.card), reader.userId),
     filterParents([spec.filter], reader.userId),
+    waitsForPeople(shown.map(t => t.card.id), reader.userId),
   ])
   const drawn = columns.map(c => {
     const inColumn = grouped.get(c.key) ?? []
     return {
       ...c, count: inColumn.length,
       cards: inColumn.map(t => {
-        const card = boardCard(t.card, reader.seesWork, parents, reader.projectAdmin)
+        const card = boardCard(t.card, reader.seesWork, parents, reader.mayChooseOwner)
         const done = progress.get(card.id)
-        return done ? { ...card, progress: { done: done.done, total: done.total } } : card
+        const waitsFor = waits.get(card.id)
+        return { ...card, ...(done ? { progress: { done: done.done, total: done.total } } : {}), ...(waitsFor ? { waitsFor } : {}) }
       }),
     }
   })

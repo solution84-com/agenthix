@@ -10,7 +10,7 @@ author: leang
 
 Decisions that bind **this codebase** — hq, the Execution Site and what they share: agent runtime, workspace, tasks, connectors, and the rest of the product's own mechanism. Decisions that bind more than this codebase are recorded outside this repository.
 
-**Next number: `adr-0239`.** A number is claimed once and never reused, including by one later retired.
+**Next number: `adr-0251`.** A number is claimed once and never reused, including by one later retired.
 
 **Flat, and records never move.** A superseded record stays in the sequence — its state lives in the file, not in where it sits.
 
@@ -26,6 +26,7 @@ Decisions that bind **this codebase** — hq, the Execution Site and what they s
 | 0052 | Retired 2026-08-30. Never accepted, for the same reason as 0053 and answering a narrower slice of the same question. Nothing unique is lost: the proposal for the same question states that everything this record described is carried forward there. A second copy of it would be a second register to keep in step. |
 | 0053 | Retired 2026-08-30. It was `Proposed` — a state the framework no longer has — and it was a weighed design for work nobody had committed to, ending with a section titled *"Before this can be accepted"*. That is a **proposal**, which is an issue, not a record. The design moved intact to a proposal, which is where the question now sits; nothing about it changed but the shelf. |
 | 0043 | Cited by earlier specs in this codebase for a decision recorded outside it, on cross-org federation. Reusing the number here would be legal but would produce a confident misread every time someone greps. (0042 was held the same way until the HQ / Execution Site ownership decision was recorded here as [ADR-0042](adr-0042-hq-is-the-orgs-own.md).) |
+| 0240–0246, 0249 | Claimed by work not merged yet. |
 | 0002–0003, 0007, 0012–0014, 0028–0029, 0033–0034 | Never claimed. |
 
 ## Decisions recorded outside this repository
@@ -226,6 +227,7 @@ risk that later resolved. What changes a decision is another record.
 | [ADR-0089](adr-0089-every-task-runs-on-behalf-of-a-person.md) | Every Task Runs on Behalf of a Person | Accepted |
 | [ADR-0089-s-1](adr-0089-every-task-runs-on-behalf-of-a-person.md#decision) | ↳ The task's person answers every approval (its *Decision*, "That person answers its approvals") | Superseded by adr-0095 |
 | [ADR-0089-s-2](adr-0089-every-task-runs-on-behalf-of-a-person.md#decision) | ↳ Every task of someone who loses access is blocked (its *Decision*, "If that person loses access") | Superseded by adr-0231 |
+| [ADR-0089-s-3](adr-0089-every-task-runs-on-behalf-of-a-person.md#decision) | ↳ Only a project admin gives a blocked task to someone else (its *Decision*, "If that person loses access") | Superseded by adr-0248 |
 | [ADR-0090](adr-0090-a-connection-to-hq-is-a-persons-own.md) | A Connection to hq Is a Person's Own | Accepted |
 | [ADR-0091](adr-0091-work-agents-cause-is-bounded-by-its-depth.md) | Work Agents Cause Is Bounded by Its Depth, Not Its Pace | Accepted |
 | [ADR-0092](adr-0092-a-routine-is-its-own-thing-that-creates-tasks.md) | A Routine Is Its Own Thing That Creates Tasks | Superseded by adr-0177 |
@@ -385,3 +387,6 @@ risk that later resolved. What changes a decision is another record.
 | [ADR-0237](adr-0237-products-nest-and-belong-to-projects-and-tasks-and-still-own-nothing.md) | Products Nest and Belong to Projects and Tasks, and Still Own Nothing | Accepted |
 | [ADR-0238](adr-0238-the-right-panel-is-opened-only-by-the-person-and-maximising-is-a-state-of-the-page.md) | The Right Panel Is Opened Only by the Person, and Maximising Is a State of the Page | Accepted |
 | [ADR-0239](adr-0239-until-1-0-0-a-patch-may-add.md) | Until 1.0.0, a Patch May Add | Accepted |
+| [ADR-0247](adr-0247-an-artefact-belongs-to-a-conversation-a-project-or-a-person.md) | An Artefact Belongs to a Conversation, a Project or a Person | Accepted |
+| [ADR-0248](adr-0248-any-member-chooses-a-tasks-owner-and-a-new-owners-access-waits-until-they-have-read-it.md) | Any Member Chooses a Task's Owner, and a New Owner's Access Waits Until They Have Read It | Accepted |
+| [ADR-0250](adr-0250-a-question-stands-alone-and-agenthix-never-carries-out-its-answer.md) | A Question Stands Alone, and Agenthix Never Carries Out Its Answer | Accepted |

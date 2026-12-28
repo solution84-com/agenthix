@@ -1,5 +1,5 @@
 /**
- * A task list's columns (spec T2, D4): Status, Agent and Due to start with; Parent, Sprint, Priority and each
+ * A task list's columns (spec T2, D4): Status, Agent and Due to start with; Parent, Owner, Sprint, Priority and each
  * single-select custom field can be added from Fields ▾. Pure: the order they stand in and the grid they make.
  */
 import type { TaskListColumn, TaskListFieldOption } from './taskListTypes'
@@ -7,14 +7,14 @@ import type { TaskListColumn, TaskListFieldOption } from './taskListTypes'
 export const DEFAULT_COLUMNS: readonly TaskListColumn[] = ['column', 'agent', 'due']
 
 /** The fixed columns, in the order a line shows them; custom fields stand after Status. */
-const FIXED: readonly TaskListColumn[] = ['column', 'parent', 'sprint', 'priority', 'agent', 'due']
+const FIXED: readonly TaskListColumn[] = ['column', 'parent', 'sprint', 'priority', 'owner', 'agent', 'due']
 
-const LABEL: Record<string, string> = { column: 'Status', parent: 'Parent', agent: 'Agent', due: 'Due', sprint: 'Sprint', priority: 'Priority' }
+const LABEL: Record<string, string> = { column: 'Status', parent: 'Parent', owner: 'Owner', agent: 'Agent', due: 'Due', sprint: 'Sprint', priority: 'Priority' }
 
-const WIDTH: Record<string, string> = { column: '8.5rem', parent: '11rem', agent: '9.5rem', due: '6.5rem', sprint: '7.5rem', priority: '6.5rem' }
+const WIDTH: Record<string, string> = { column: '8.5rem', parent: '11rem', owner: '9.5rem', agent: '9.5rem', due: '6.5rem', sprint: '7.5rem', priority: '6.5rem' }
 const FIELD_WIDTH = '7.5rem'
-/** Beside the docked chat a list is narrow: with a Parent column they stand closer, so the title keeps its room. */
-const TIGHT: Record<string, string> = { ...WIDTH, column: '6.5rem', parent: '7.5rem', agent: '7rem', due: '6.25rem' }
+/** Beside the docked chat a list is narrow: with a Parent or an Owner column they stand closer, so the title keeps its room. */
+const TIGHT: Record<string, string> = { ...WIDTH, column: '6.5rem', parent: '7.5rem', owner: '7rem', agent: '7rem', due: '6.25rem' }
 
 export const fieldColumn = (fieldId: string): TaskListColumn => `field:${fieldId}`
 export const fieldIdOf = (c: TaskListColumn): string | null => (c.startsWith('field:') ? c.slice('field:'.length) : null)
@@ -26,7 +26,7 @@ export function columnLabel(c: TaskListColumn, fields: TaskListFieldOption[]): s
 
 /**
  * The columns chosen, in the order a line shows them: Status, then the custom fields in the project's order, then
- * Parent, Sprint, Priority, Agent and Due. A field the project no longer has is left out.
+ * Parent, Sprint, Priority, Owner, Agent and Due. A field the project no longer has is left out.
  */
 export function orderedColumns(chosen: readonly TaskListColumn[], fields: TaskListFieldOption[]): TaskListColumn[] {
   const on = new Set(chosen)
@@ -40,15 +40,22 @@ export function toggleColumn(chosen: readonly TaskListColumn[], c: TaskListColum
   return chosen.includes(c) ? chosen.filter(x => x !== c) : [...chosen, c]
 }
 
+/** With more columns than this they give way to the title and to Due, whose date is never cut. */
+const ROOMY = 4
+
 /** The wide line's grid: an optional tick, the task, then each column at its width. */
 export function columnsTemplate(columns: readonly TaskListColumn[], withTick: boolean, width = WIDTH): string {
-  const widths = columns.map(c => (fieldIdOf(c) ? FIELD_WIDTH : width[c] ?? FIELD_WIDTH))
-  return [...(withTick ? ['24px'] : []), 'minmax(0,1fr)', ...widths].join(' ')
+  const many = columns.length > ROOMY
+  const widths = columns.map(c => {
+    const w = fieldIdOf(c) ? FIELD_WIDTH : width[c] ?? FIELD_WIDTH
+    return many && c !== 'due' ? `minmax(0,${w})` : w
+  })
+  return [...(withTick ? ['24px'] : []), many ? 'minmax(10rem,1fr)' : 'minmax(0,1fr)', ...widths].join(' ')
 }
 
-/** The line's grid at its two widths: with a Parent column, the columns stand closer on the narrower. */
+/** The line's grid at its two widths: with a Parent or an Owner column, the columns stand closer on the narrower. */
 export function columnsTemplates(columns: readonly TaskListColumn[], withTick: boolean): { wide: string; widest: string } {
-  return { wide: columnsTemplate(columns, withTick, columns.includes('parent') ? TIGHT : WIDTH), widest: columnsTemplate(columns, withTick) }
+  return { wide: columnsTemplate(columns, withTick, columns.includes('parent') || columns.includes('owner') ? TIGHT : WIDTH), widest: columnsTemplate(columns, withTick) }
 }
 
 /** A stored choice, read back: only the columns this list knows. */

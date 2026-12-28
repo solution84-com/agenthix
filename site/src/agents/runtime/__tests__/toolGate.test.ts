@@ -129,11 +129,12 @@ describe('toolGate — failing closed and stopped runs', () => {
   })
 })
 
-describe('toolGate — never, in a run with no manifest @SC-768', () => {
+describe('toolGate — never, whatever the manifest approves @SC-768', () => {
   beforeEach(() => { h.create.mockReset(); h.create.mockResolvedValue({}); resetGateRunsForTests() })
 
-  const unattended: Partial<RunContext> = {
+  const restricted: Partial<RunContext> = {
     bypassed: false,
+    approvedManifest: { tools: ['web_fetch', 'write_file', 'bash'], bashPatterns: ['ls', 'rm -rf x'], approvedAt: 't' },
     allowedTools: [
       { name: 'bash', state: 'always' },
       { name: 'read_file', state: 'always' },
@@ -144,7 +145,7 @@ describe('toolGate — never, in a run with no manifest @SC-768', () => {
     ],
     allowedBashPatterns: [{ pattern: 'rm', state: 'never' }, { pattern: 'git', state: 'always' }],
   }
-  const run = (call: GateCall, over: Partial<RunContext> = {}) => decide(call, identity, { ...unattended, ...over })
+  const run = (call: GateCall, over: Partial<RunContext> = {}) => decide(call, identity, { ...restricted, ...over })
 
   it('refuses a never-state tool, and records it', async () => {
     expect(await run({ toolName: 'web_fetch', input: { url: 'https://x' }, toolUseId: 'c1' })).toEqual({ allow: false, reason: 'web_fetch is not available for this agent.' })
@@ -204,11 +205,13 @@ describe('toolGate — a never bash pattern in a run with a manifest @SC-768', (
   })
 })
 
-describe('toolGate — ask, in a run with no manifest @SC-768', () => {
+describe('toolGate — ask, for a tool the manifest does not hold @SC-768', () => {
   beforeEach(() => { h.create.mockReset(); h.create.mockResolvedValue({}); resetGateRunsForTests() })
 
-  const unattended: Partial<RunContext> = {
+  const restricted = (): Partial<RunContext> => ({
     bypassed: false,
+    approvedManifest: { tools: [], bashPatterns: [], approvedAt: 't' },
+    deferredManifest: { tools: [], bashPatterns: [] },
     allowedTools: [
       { name: 'bash', state: 'always' },
       { name: 'read_file', state: 'always' },
@@ -220,41 +223,25 @@ describe('toolGate — ask, in a run with no manifest @SC-768', () => {
       { name: 'run_task', state: 'always' },
     ],
     allowedBashPatterns: [{ pattern: 'git', state: 'always' }, { pattern: 'npm', state: 'ask' }],
-  }
-  const run = (call: GateCall, over: Partial<RunContext> = {}) => decide(call, identity, { ...unattended, ...over })
-  const toolText = (name: string) =>
-    `${name} needs a person's approval, and this is a scheduled run with nobody to approve it, so it is not available here. Carry on without it.`
-  const bashText = 'This bash command needs a person\'s approval, and this is a scheduled run with nobody to approve it, so it cannot run here. Carry on without it.'
+  })
+  const run = (call: GateCall, over: Partial<RunContext> = {}) => decide(call, identity, { ...restricted(), ...over })
+  const waits = (name: string) => ({ allow: false, reason: expect.stringContaining(`${name} was not run: it needs a person's approval`) })
 
   it('refuses an ask-state built-in and platform tool, and records each', async () => {
-    expect(await run({ toolName: 'grep_files', input: {}, paths: ['.'], toolUseId: 'c1' })).toEqual({ allow: false, reason: toolText('grep_files') })
-    expect(await run({ toolName: 'create_task', input: { title: 't' } })).toEqual({ allow: false, reason: toolText('create_task') })
+    expect(await run({ toolName: 'grep_files', input: {}, paths: ['.'], toolUseId: 'c1' })).toEqual(waits('grep_files'))
+    expect(await run({ toolName: 'create_task', input: { title: 't' } })).toEqual(waits('create_task'))
     expect(rows()).toEqual([
-      expect.objectContaining({ toolName: 'grep_files', toolUseId: 'c1', blocked: true, riskLevel: 'LOW', blockReason: 'tool-ask-unattended' }),
-      expect.objectContaining({ toolName: 'create_task', blocked: true, riskLevel: 'LOW', blockReason: 'tool-ask-unattended' }),
+      expect.objectContaining({ toolName: 'grep_files', toolUseId: 'c1', blocked: true, riskLevel: 'LOW', blockReason: 'tool-deferred' }),
+      expect.objectContaining({ toolName: 'create_task', blocked: true, riskLevel: 'LOW', blockReason: 'tool-deferred' }),
     ])
   })
 
   it('refuses a tool missing from the agent\'s permissions, which reads as ask', async () => {
-    expect(await run({ toolName: 'glob_files', input: {}, paths: ['.'] })).toEqual({ allow: false, reason: toolText('glob_files') })
+    expect(await run({ toolName: 'glob_files', input: {}, paths: ['.'] })).toEqual(waits('glob_files'))
   })
 
   it('refuses a call that also needs an ask-state tool', async () => {
-    expect(await run({ toolName: 'edit_file', input: {}, paths: ['a.ts'], alsoRequires: ['write_file'] })).toEqual({ allow: false, reason: toolText('write_file') })
-  })
-
-  it('refuses an ask pattern, and a command no pattern matches while bash is ask, and records each', async () => {
-    expect(await run({ toolName: 'bash', input: { command: 'ls' } }, { allowedTools: [{ name: 'bash', state: 'ask' }], allowedBashPatterns: [] })).toEqual({ allow: false, reason: bashText })
-    expect(await run({ toolName: 'bash', input: { command: 'npm install' } })).toEqual({ allow: false, reason: bashText })
-    expect(await run({ toolName: 'bash', input: { command: 'make' } }, { allowedTools: [{ name: 'bash', state: 'ask' }] })).toEqual({ allow: false, reason: bashText })
-    expect(rows()).toHaveLength(3)
-    expect(rows().every(r => r.blocked === true && r.riskLevel === 'FLAGGED' && r.blockReason === 'bash-ask-unattended')).toBe(true)
-  })
-
-  it('runs a command an always pattern matches, whether bash is always or ask', async () => {
-    for (const state of ['always', 'ask'] as const) {
-      expect(await run({ toolName: 'bash', input: { command: 'git status' } }, { allowedTools: [{ name: 'bash', state }] })).toEqual({ allow: true })
-    }
+    expect(await run({ toolName: 'edit_file', input: {}, paths: ['a.ts'], alsoRequires: ['write_file'] })).toEqual(waits('write_file'))
   })
 
   it('still allows always-state tools, the run\'s own platform tools, and permission-free tools', async () => {
@@ -270,10 +257,19 @@ describe('toolGate — ask, in a run with no manifest @SC-768', () => {
     expect(await run({ toolName: 'bash', input: { command: 'make' } }, { bypassed: true, allowedTools: undefined })).toEqual({ allow: true })
   })
 
-  it('does not apply to a run with a manifest: ask calls there are as before', async () => {
-    const withManifest: Partial<RunContext> = { approvedManifest: { tools: [], bashPatterns: ['*'], approvedAt: 't' } }
-    expect(await run({ toolName: 'grep_files', input: {}, paths: ['.'] }, withManifest)).toEqual({ allow: true })
-    expect(await run({ toolName: 'bash', input: { command: 'make' } }, withManifest)).toEqual({ allow: true })
-    expect(rows().every(r => r.blocked === false)).toBe(true)
+  it('refuses it outright where nothing collects requests, and allows only what the manifest holds', async () => {
+    const collectsNothing: Partial<RunContext> = { deferredManifest: undefined }
+    const refused = (name: string) => ({ allow: false, reason: `${name} is not approved for this run.` })
+    expect(await run({ toolName: 'grep_files', input: {}, paths: ['.'], toolUseId: 'c1' }, collectsNothing)).toEqual(refused('grep_files'))
+    expect(await run({ toolName: 'create_task', input: {} }, collectsNothing)).toEqual(refused('create_task'))
+    expect(await run({ toolName: 'glob_files', input: {}, paths: ['.'] }, collectsNothing)).toEqual(refused('glob_files'))
+    expect(await run({ toolName: 'edit_file', input: {}, paths: ['a.ts'], alsoRequires: ['write_file'] }, collectsNothing)).toEqual(refused('write_file'))
+    expect(await run({ toolName: 'grep_files', input: {}, paths: ['.'] }, { ...collectsNothing, immediateApproval: true })).toEqual(refused('grep_files'))
+    expect(rows()[0]).toEqual(expect.objectContaining({ toolName: 'grep_files', toolUseId: 'c1', blocked: true, riskLevel: 'LOW', blockReason: 'tool-not-in-manifest' }))
+    expect(rows().every(r => r.blocked === true)).toBe(true)
+
+    expect(await run({ toolName: 'read_file', input: {}, paths: ['a.ts'] }, collectsNothing)).toEqual({ allow: true })
+    const holdsIt = { ...collectsNothing, approvedManifest: { tools: ['grep_files'], bashPatterns: [], approvedAt: 't' } }
+    expect(await run({ toolName: 'grep_files', input: {}, paths: ['.'] }, holdsIt)).toEqual({ allow: true })
   })
 })

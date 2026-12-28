@@ -57,11 +57,11 @@ describe('set_task_schedule — an agent only when a person asked (spec §3) @SC
     expect((await t1()).scheduleAt).toBeNull()
   })
 
-  it("in a person's chat, sets it on behalf of that person and records the agent", async () => {
+  it("in a person's chat, sets it as that person, leaves its owner as it is and records the agent (Home and Questions, O12)", async () => {
     const at = inAnHour()
     expect(await setTaskScheduleOp(danasChat(), { taskId: 't1', at })).toMatchObject({ scheduled: true })
     expect(await t1()).toMatchObject({
-      onBehalfOfUserId: dana, scheduleSetByUserId: dana, scheduleSetByAgentId: 'agent-1',
+      onBehalfOfUserId: w.u1, scheduleSetByUserId: dana, scheduleSetByAgentId: 'agent-1',
       scheduleNextDueAt: new Date(at),
     })
   })

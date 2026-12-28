@@ -17,6 +17,10 @@ import { middlewareConfig } from "./src/server/middleware" with { type: "ref" };
 import { seed } from "./src/server/seed" with { type: "ref" };
 import { adminSpec } from "./src/admin/admin.wasp";
 import { artefactsSpec } from "./src/artefacts/artefacts.wasp";
+import { placeArtefactsSpec } from "./src/placeArtefacts/placeArtefacts.wasp";
+import { questionsSpec } from "./src/questions/questions.wasp";
+import { eventsSpec } from "./src/events/events.wasp";
+import { workingWithYouSpec } from "./src/workingWithYou/workingWithYou.wasp";
 import { commentsSpec } from "./src/comments/comments.wasp";
 import { agentsSpec } from "./src/agents/agents.wasp";
 import { authSpec } from "./src/auth/auth.wasp";
@@ -100,6 +104,10 @@ export default app({
     api("POST", "/api/v1/data", dataApi, { auth: false }),
     agentsSpec,
     artefactsSpec,
+    placeArtefactsSpec,
+    questionsSpec,
+    eventsSpec,
+    workingWithYouSpec,
     commentsSpec,
     authSpec,
     billingSpec,

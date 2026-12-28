@@ -11,7 +11,7 @@ import { DOCK_BUTTON, SELECTED } from './dockStyles'
 /**
  * The right rail (polish round 1, f2): you and what comes to you. At the top, you (your menu) and Manage for
  * organisation admins; then the panel's three docked views, Chat, Conversations (with the count of conversations with
- * something unread) and New (a dot while a draft waits); then Notifications and Runs, which float. A press on a view
+ * something unread) and New (a dot while a draft waits); then Questions, Notifications and Runs, which float. A press on a view
  * shows it in the panel; a press on the lit one hides the panel. Hidden, the rail is all that is left of the panel.
  */
 export function RightRail({ dock }: { dock: DockValue }) {

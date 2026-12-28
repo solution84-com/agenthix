@@ -5,7 +5,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { prisma } from '../../test/db'
-import { createAgent, createProject } from '../../test/factories'
+import { createAgent, createProject, createUserWithRole, joinProjectAs } from '../../test/factories'
 
 vi.mock('wasp/server', async () => {
   const actual = await vi.importActual<any>('wasp/server')
@@ -105,21 +105,29 @@ describe('clearTaskSchedule — the column rule applies again @SC-1803', () => {
 })
 
 describe('setTaskSchedule — the person behind a schedule (adr-0089) @SC-1803', () => {
-  it('a person setting it makes the task done on their behalf', async () => {
+  const worksIn = async (projectId: string) => {
+    const { id } = await createUserWithRole('MEMBER')
+    await joinProjectAs(projectId, id)
+    return id
+  }
+
+  it('a person setting it leaves its owner as it is (Home and Questions, O12)', async () => {
     const project = await createProject()
-    const task = await taskIn(project.id)
-    await setTaskSchedule(task.id, { at: AT }, { kind: 'person', userId: 'dana' }, NOW)
+    const [owner, dana] = [await worksIn(project.id), await worksIn(project.id)]
+    const task = await taskIn(project.id, { onBehalfOfUserId: owner })
+    await setTaskSchedule(task.id, { at: AT }, { kind: 'person', userId: dana }, NOW)
     expect(await taskRow(task.id)).toMatchObject({
-      onBehalfOfUserId: 'dana', scheduleSetByUserId: 'dana', scheduleSetByAgentId: null,
+      onBehalfOfUserId: owner, scheduleSetByUserId: dana, scheduleSetByAgentId: null,
     })
   })
 
-  it('an agent setting it makes the task done on behalf of the person its run is for, and records the agent', async () => {
+  it('a task whose owner can’t work there is taken up by the person an agent sets it for, and the agent is recorded', async () => {
     const project = await createProject()
+    const erin = await worksIn(project.id)
     const task = await taskIn(project.id)
-    await setTaskSchedule(task.id, { at: AT }, { kind: 'agent', agentId: 'a1', userId: 'erin' }, NOW)
+    await setTaskSchedule(task.id, { at: AT }, { kind: 'agent', agentId: 'a1', userId: erin }, NOW)
     expect(await taskRow(task.id)).toMatchObject({
-      onBehalfOfUserId: 'erin', scheduleSetByUserId: 'erin', scheduleSetByAgentId: 'a1',
+      onBehalfOfUserId: erin, scheduleSetByUserId: erin, scheduleSetByAgentId: 'a1',
     })
   })
 

@@ -27,6 +27,7 @@ import { openJson, sealJson } from '../sealing'
 import { projectPlace } from '../sourcePlaces'
 import { projectAdmins, requireMayAssignAgents } from '../../projects/membership'
 import { addAgentToProject } from '../../projects/agentAssignment'
+import { personActor } from '../../projects/taskActivity'
 import { notificationsChanged } from '../../server/personEvents'
 import { AGENT_JOIN_REQUEST_TYPE } from '../../notifications/notificationKinds'
 import { storedWayInOf } from './card'
@@ -93,7 +94,7 @@ async function add(card: Card, userId: string): Promise<WayIn> {
   const w = card.wayIn
   if (w.state === 'added' || w.state === 'declined') return w
   await requireMayAssignAgents(w.projectId, userId)
-  await addAgentToProject({ projectId: w.projectId, agentId: w.agentId })
+  await addAgentToProject({ projectId: w.projectId, agentId: w.agentId }, personActor(userId))
   const next = await mark(card, { ...w, state: 'added' })
   await handleRequests(card.id)
   await lineBeside(card, `${w.agentName} was added to ${w.projectName}. Ask again to start the work there.`)

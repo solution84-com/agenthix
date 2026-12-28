@@ -10,11 +10,14 @@
 import { HttpError, prisma } from 'wasp/server'
 import { teamNamesThrough, writeAgent } from '../org/teams/writeThrough'
 import { taskLeadChanged } from '../conversations/taskThread/lifecycle'
+import { recordEvent } from '../events/record'
+import type { TaskActor } from './taskActivity'
 
 /** The first agent a project gets becomes its default, so a conversation there has an agent to start with. */
-export async function addAgentToProject(params: { projectId: string; agentId: string }) {
+export async function addAgentToProject(params: { projectId: string; agentId: string }, actor: TaskActor) {
   return prisma.$transaction(async (tx) => {
-    await writeAgent(tx, params.projectId, params.agentId, true)
+    const { before } = await writeAgent(tx, params.projectId, params.agentId, true)
+    if (!before) await recordEvent(tx, params.projectId, { kind: 'AGENTS_ADDED', agents: [params.agentId] }, actor)
     return tx.projectAgent.findUniqueOrThrow({ where: { projectId_agentId: { projectId: params.projectId, agentId: params.agentId } } })
   })
 }
@@ -42,7 +45,7 @@ async function requireOtherAgentHere(tx: Tx, projectId: string, agentId: string,
  */
 export async function removeAgentFromProject(params: {
   projectId: string; agentId: string; openTasksTo: string | null; newDefaultAgentId?: string | null
-}) {
+}, actor: TaskActor) {
   const { projectId, agentId, openTasksTo, newDefaultAgentId } = params
   let handedOver: string[] = []
   const outcome = await prisma.$transaction(async (tx) => {
@@ -79,6 +82,7 @@ export async function removeAgentFromProject(params: {
       data: { agentId: openTasksTo },
     })
     const removed = await tx.projectAgent.deleteMany({ where: { projectId, agentId } })
+    if (removed.count > 0) await recordEvent(tx, projectId, { kind: 'AGENTS_REMOVED', agents: [agentId] }, actor)
     return { count: removed.count, movedTasks: moved.count, movedRoutines: movedRoutines.count }
   })
   // Each handed-over task's thread carries on with its new agent, or waits for one (taskThread/lifecycle.ts).

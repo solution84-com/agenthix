@@ -49,8 +49,8 @@ export async function resolveCapabilityClaims(args: {
   /** What started the run, signed into the claims so a tool call can read it (adr-0087). */
   startedBy: RunStartedBy
   /**
-   * The person a person-started run in a task is for (the message's sender, or
-   * the task run's starter). Signed so the control plane can follow adr-0089's
+   * The person a run in a task is for (the message's sender, the task run's
+   * starter, or the task's owner when it started). Signed so the control plane can follow adr-0089's
    * chain from a tool call. Says who the work is for; grants nothing.
    */
   onBehalfOfUserId?: string | null

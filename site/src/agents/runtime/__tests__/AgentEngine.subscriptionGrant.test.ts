@@ -158,7 +158,7 @@ describe('the document leaves the home with the run @SC-782', () => {
     delete process.env.AGENT_CONTAINER_ISOLATION
     mockPrisma.agentRun.findUnique.mockResolvedValue({
       id: 'run-1', status: 'PENDING', sessionId: 'sess-1', agentId: 'agent-1',
-      taskId: null, inputText: 'hi', approvedManifest: null,
+      taskId: null, inputText: 'hi', approvedManifest: { tools: [], bashPatterns: [], approvedAt: 't' },
     })
     mockPrisma.agentRun.update.mockResolvedValue(undefined)
     mockPrisma.transcriptEntry.count.mockResolvedValue(0)
@@ -206,7 +206,7 @@ describe('a subscription hq granted @SC-1231', () => {
     delete process.env.AGENT_CONTAINER_ISOLATION
     mockPrisma.agentRun.findUnique.mockResolvedValue({
       id: 'run-1', status: 'PENDING', sessionId: 'sess-1', agentId: 'agent-1',
-      taskId: null, inputText: 'hi', approvedManifest: null,
+      taskId: null, inputText: 'hi', approvedManifest: { tools: [], bashPatterns: [], approvedAt: 't' },
     })
     mockPrisma.agentRun.update.mockResolvedValue(undefined)
     mockPrisma.transcriptEntry.count.mockResolvedValue(0)

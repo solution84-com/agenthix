@@ -47,6 +47,26 @@ describe('a held touch on a line @SC-2459', () => {
   })
 })
 
+describe('the tick boxes', () => {
+  const drawn = (boxes: boolean) => render(<TasksList rows={[row]} kind="project" now={new Date()} emptyText="" onOpen={vi.fn()} selection={{ selected: new Set(), boxes, onToggle: vi.fn(), onLongPress: vi.fn() }} />)
+  it('stand on every line of a wide list, and on a narrow one only while ticking or planning', () => {
+    drawn(false)
+    expect(screen.getByRole('checkbox').className).toMatch(/hidden @2xl:flex/)
+    cleanup()
+    drawn(true)
+    expect(screen.getByRole('checkbox').className).not.toMatch(/hidden/)
+  })
+})
+
+describe('who has a line', () => {
+  it('names a connected agent at every width, marked as one', () => {
+    render(<TasksList rows={[{ ...row, connectedAgent: { userId: 'sam', name: 'Sam', via: 'Claude Code' } }]} kind="project" now={new Date()} emptyText="" onOpen={vi.fn()} />)
+    expect(screen.getAllByText('Claude Code')).toHaveLength(2)
+    expect(screen.getAllByText('for Sam')).toHaveLength(1)
+    expect(screen.getAllByTestId('via-connection')).toHaveLength(2)
+  })
+})
+
 describe('a ticked line @SC-2487', () => {
   it('is marked, so that its type’s pill, whose fill is the line’s own, takes another', () => {
     const drawn = (selected: string[]) => render(<TasksList rows={[row]} kind="project" now={new Date()} columns={[]} fields={[]} emptyText="" hasMore={false} onShowMore={vi.fn()} onOpen={vi.fn()} selection={{ selected: new Set(selected), boxes: true, onToggle: vi.fn(), onLongPress: vi.fn() }} />)
@@ -94,13 +114,24 @@ describe('the pick dialog @SC-2459', () => {
 })
 
 describe('Fields ▾ @SC-2459', () => {
+  it('offers Owner on a project’s list, and not on Your tasks @SC-2672', () => {
+    for (const [kind, there] of [['project', true], ['mine', false]] as const) {
+      render(<TasksFieldsMenu kind={kind} columns={['column', 'agent', 'due']} fields={[]} onColumns={vi.fn()} />)
+      fireEvent.click(screen.getByRole('button', { name: /Fields/ }))
+      const owner = screen.queryByRole('menuitemcheckbox', { name: 'Owner' })
+      expect(!!owner).toBe(there)
+      if (owner) expect(owner.getAttribute('aria-checked')).toBe('false')
+      cleanup()
+    }
+  })
+
   it('ticks the columns shown, the fixed ones then the custom fields', () => {
     const onColumns = vi.fn()
-    render(<TasksFieldsMenu columns={['column', 'parent', 'agent', 'due']} fields={[{ id: 'f1', name: 'Audience', options: [] }]} onColumns={onColumns} />)
+    render(<TasksFieldsMenu kind="project" columns={['column', 'parent', 'agent', 'due']} fields={[{ id: 'f1', name: 'Audience', options: [] }]} onColumns={onColumns} />)
     fireEvent.click(screen.getByRole('button', { name: /Fields/ }))
     const items = screen.getAllByRole('menuitemcheckbox')
     expect(items.map(i => [i.textContent, i.getAttribute('aria-checked')])).toEqual([
-      ['Status', 'true'], ['Parent', 'true'], ['Agent', 'true'], ['Due', 'true'], ['Sprint', 'false'], ['Priority', 'false'], ['Audiencesingle select', 'false'],
+      ['Status', 'true'], ['Parent', 'true'], ['Owner', 'false'], ['Agent', 'true'], ['Due', 'true'], ['Sprint', 'false'], ['Priority', 'false'], ['Audiencesingle select', 'false'],
     ])
     fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Agent' }))
     expect(onColumns).toHaveBeenCalledWith(['column', 'parent', 'due'])

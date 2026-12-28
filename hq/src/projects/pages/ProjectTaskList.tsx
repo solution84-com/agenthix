@@ -56,6 +56,7 @@ export function ProjectTaskList({ project, initialCard, onOpen, onOpenRun }: {
   const parents = parentChoices(options.parents)
   const selection = useTaskSelection({
     project, rows, parents, enabled: mayPlan, whyNotAgent, onFailure: text => attention.show({ text }),
+    readAgain: async () => (await refetch()).data?.rows ?? null,
   })
 
   const newTask = () => navigate(`/projects/${project.key}/tasks/new`)
@@ -118,7 +119,7 @@ export function ProjectTaskList({ project, initialCard, onOpen, onOpenRun }: {
           />
         </div>
       ) : (
-        <div className="pt-4">
+        <div ref={selection.list} tabIndex={-1} className="pt-4 focus:outline-none">
           <TasksList
             rows={rows} kind="project" now={now} columns={columns} fields={options.fields}
             emptyText={matching ? `No task matches ${matching}` : 'No task matches.'}

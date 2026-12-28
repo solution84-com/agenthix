@@ -1,4 +1,6 @@
 export { AgentPicker } from './AgentPicker'
+export { ConnectedAgentAvatar, agentReportWords, connectedAgentName, reportedAtText, useReportNow } from './connectedAgent'
+export type { ConnectedAgent } from './connectedAgent'
 export type { AgentPickerOption, AgentPickerProps } from './AgentPicker'
 
 export { TaskComment } from './TaskComment'
@@ -15,7 +17,7 @@ export {
   RUN_STATES, SHOWN_RUN_STATES, runStateLabel, runStateClasses, isRunPending, runNeedsPerson, runWaitText,
 } from './runState'
 export type { RunState, RunWaitNote } from './runState'
-export { taskStateWords, TASK_STATE_WORDS, LOST_ACCESS_REASON_START, UNREAD_REASON_START, WAITING_FOR_ANSWER_REASON } from './taskStateWords'
+export { taskStateWords, TASK_STATE_WORDS, LOST_ACCESS_REASON_START, NEW_OWNER_REASON, UNREAD_REASON_START, WAITING_FOR_ANSWER_REASON, WAITING_FOR_PERSON_REASON } from './taskStateWords'
 export type { TaskStateInput, TaskStateWords, TaskStateKind, TaskNextStep, TaskWaitsOn } from './taskStateWords'
 export { PRIORITY_SELECTED_CLASSES } from './priorityColors'
 
@@ -27,6 +29,8 @@ export { runLineWords, runTitle, whenText } from './taskRunLines'
 export type { RunLineWords, RunTone } from './taskRunLines'
 export { TaskActivityList } from './TaskActivityList'
 export type { TaskActivityListProps } from './TaskActivityList'
+export { WaitsForMark, waitsForWords } from './waitsFor'
+export type { TaskWaitsFor } from './waitsFor'
 export { activityLines } from './taskActivityWords'
 export type { ActivityLine, ActivityNames, ActivityIcon, TaskActivityRowLike } from './taskActivityWords'
 export { threadComments } from './commentThreads'

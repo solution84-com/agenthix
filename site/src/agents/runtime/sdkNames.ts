@@ -2,7 +2,7 @@
 import { ALL_SYSTEM_MCP_TOOL_NAMES } from '../../shared/mcpTools'
 import type { SystemMcpTool } from '../../shared/mcpTools'
 import type { RunContext } from './types'
-import { builtinWithheld, unattendedAskTools } from './toolPermissions'
+import { builtinWithheld } from './toolPermissions'
 
 export const MCP_SERVER_NAME = 'platform'
 
@@ -83,10 +83,9 @@ const ALL_USEFUL_SDK_TOOLS = [
  *   kernel (the smoke-test Finding 2 regression). neverTools still governs the MCP
  *   disallowedTools path separately.
  * - **restricted**: allowed always/ask-state built-ins, minus never-state, the to-do list and Skill.
- *   In a run with no manifest, ask-state ones go too: nobody can approve them (builtinWithheld).
  */
 export function buildSdkBuiltinTools(
-  context: Pick<RunContext, 'bypassed' | 'neverTools' | 'allowedTools' | 'allowedBashPatterns' | 'approvedManifest'>,
+  context: Pick<RunContext, 'bypassed' | 'neverTools' | 'allowedTools'>,
 ): string[] {
   const neverSdkSet = new Set(
     (context.neverTools ?? []).map(n => CLAUDE_RUNTIME_TOOL_MAP[n]).filter(Boolean) as string[],
@@ -100,16 +99,12 @@ export function buildSdkBuiltinTools(
 }
 
 /**
- * The SDK's `disallowedTools`: the meta tools, the never-state platform tools in
- * case a tools/list filter misses one, and — in a run with no manifest — the
- * ask-state platform tools, which nobody can approve there.
+ * The SDK's `disallowedTools`: the meta tools, and the never-state platform tools in
+ * case a tools/list filter misses one.
  */
-export function buildSdkDisallowedTools(
-  context: Pick<RunContext, 'bypassed' | 'neverTools' | 'allowedTools' | 'allowedBashPatterns' | 'approvedManifest'>,
-): string[] {
+export function buildSdkDisallowedTools(context: Pick<RunContext, 'neverTools'>): string[] {
   const never = (context.neverTools ?? []).filter(n => ALL_SYSTEM_MCP_TOOL_NAMES.has(n))
-  const ask = unattendedAskTools(context, ALL_SYSTEM_MCP_TOOL_NAMES).filter(n => !never.includes(n))
-  return [...BLACKLISTED_SDK_TOOLS, ...toSdkToolNames([...never, ...ask])]
+  return [...BLACKLISTED_SDK_TOOLS, ...toSdkToolNames(never)]
 }
 
 /** Convert a raw MCP tool name to Claude's mcp__<server>__<tool> format. */

@@ -20,7 +20,7 @@ export interface ActivityNames {
   field?: (fieldId: string) => string | null | undefined
 }
 
-export type ActivityIcon = 'created' | 'edited' | 'moved' | 'assigned' | 'started' | 'finished' | 'failed' | 'stopped' | 'steered' | 'approved' | 'denied' | 'comment' | 'archived'
+export type ActivityIcon = 'created' | 'edited' | 'moved' | 'assigned' | 'started' | 'finished' | 'failed' | 'stopped' | 'steered' | 'approved' | 'denied' | 'comment' | 'archived' | 'asked' | 'answered'
 
 export interface ActivityLine {
   id: string
@@ -29,13 +29,19 @@ export interface ActivityLine {
   at: string | Date
   /** The tab the line opens: a run's line opens Runs at it, a comment's line opens Comments. */
   opens?: { tab: 'runs'; runId: string } | { tab: 'comments'; commentId: string }
+  /** The question the line is about, which opens under it with its answer. */
+  questionId?: string
 }
 
 type Detail = {
   fields?: string[]; fromColumnId?: string | null; toColumnId?: string | null; fromAgentId?: string | null; toAgentId?: string | null
+  /** A person it was taken from or given to, as the reader is told their name. */
+  fromName?: string; toName?: string
   number?: number | null; startedBy?: string; reason?: string | null; commentId?: string; parentId?: string | null
   /** A steer's: the run it joined and the agent of that run (its row names no run of its own: one row per steer). */
   runId?: string; agentId?: string | null
+  /** A question's: whose answer it needs ("You" for the reader), and what came of it. */
+  questionId?: string; title?: string; forName?: string; state?: string; answer?: string | null
 }
 
 const FIELD: Record<string, string> = {
@@ -62,6 +68,18 @@ function list(words: string[]): string {
 }
 
 const firstLine = (text: string) => text.trim().split('\n')[0].trim()
+
+/** What came of a question, with the question: its answer alone says nothing later. */
+function settledWords(who: string, d: Detail): string {
+  const said = d.answer ? `: ${firstLine(d.answer)}` : ''
+  switch (d.state) {
+    case 'DISMISSED': return `${who} dismissed “${d.title}”`
+    case 'NOT_THEIRS': return `“${d.title}” went back to the agent: it isn’t for ${who === 'You' ? 'you' : who} to answer`
+    case 'WITHDRAWN': return `${who} withdrew “${d.title}”${d.reason ? `: ${firstLine(d.reason)}` : ''}`
+    case 'CLOSED': return `${who} answered “${d.title}” in chat${said}`
+    default: return `${who} answered “${d.title}”${said}`
+  }
+}
 
 /**
  * A task's activity as lines (T0, the Activity tab), in the order given (HQ answers newest first): one line per thing
@@ -96,8 +114,15 @@ export function activityLines(rows: TaskActivityRowLike[], names: ActivityNames 
         return line('moved', `${who} moved it`)
       }
       case 'ASSIGNED':
-        if (!d.toAgentId) return line('assigned', `${who} unassigned ${agent(d.fromAgentId)}`)
-        return line('assigned', `${agent(d.toAgentId)} was assigned${r.name ? ` by ${whoAfter}` : ''}`)
+        if (!d.toAgentId && !d.toName) return line('assigned', `${who} unassigned ${d.fromName && d.fromName === r.name ? (d.fromName === 'You' ? 'yourself' : 'themselves') : d.fromName === 'You' ? 'you' : d.fromName ?? agent(d.fromAgentId)}`)
+        // Whoever takes a task themselves says so once.
+        if (d.toName && d.toName === r.name) return line('assigned', d.fromName || d.fromAgentId ? `${who} took it from ${d.fromName === 'You' ? 'you' : d.fromName ?? agent(d.fromAgentId)}` : `${who} took it`)
+        return line('assigned', `${d.toName ?? agent(d.toAgentId)} ${d.toName === 'You' ? 'were' : 'was'} assigned${r.name ? ` by ${whoAfter}` : ''}`)
+      case 'OWNER_CHANGED': {
+        const from = d.fromName ? ` instead of ${d.fromName === 'You' ? 'you' : d.fromName}` : ''
+        if (d.toName === r.name) return line('assigned', `${who} made ${who === 'You' ? 'yourself' : 'themselves'} its owner${from}`)
+        return line('assigned', `${who} made ${d.toName === 'You' ? 'you' : d.toName ?? 'someone'} its owner${from}`)
+      }
       case 'RUN_STARTED': {
         const by = r.name ? ` by ${whoAfter}` : d.startedBy && STARTER[d.startedBy] ? ` ${STARTER[d.startedBy]}` : ''
         return line('started', `${run} started${by}`, opensRun)
@@ -118,6 +143,8 @@ export function activityLines(rows: TaskActivityRowLike[], names: ActivityNames 
       }
       case 'ARCHIVED': return line('archived', `${who} archived it`)
       case 'UNARCHIVED': return line('archived', `${who} took it out of the archive`)
+      case 'QUESTION_ASKED': return line('asked', `${who} asked ${d.forName === 'You' ? 'you' : d.forName}: ${d.title}`, { questionId: d.questionId })
+      case 'QUESTION_SETTLED': return line('answered', settledWords(who, d), { questionId: d.questionId })
       default: return line('edited', `${who} changed it`)
     }
   })

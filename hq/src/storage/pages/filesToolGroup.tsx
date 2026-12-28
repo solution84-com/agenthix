@@ -18,8 +18,8 @@ export function useFilesToolCounts(owner: Owner | undefined): FilesToolCounts {
 
 /**
  * The Files heading of a place's tools list (every screen reviewed spec §3): Files, Knowledge and Workspaces, each a
- * tool of its own. A shared project also has Artefacts: the artefacts of the
- * conversations homed there, read from their records (an artefact is a conversation's, never a file of the place).
+ * tool of its own. A project also has Artefacts: those it keeps as its own, then those of the conversations homed
+ * there, read from their records (an artefact is never a file of the place).
  * A project and the person's own space differ only in whose storage it is.
  */
 export function filesToolGroup({ owner, siteLabel, counts, personal, artefactsOf }: {
@@ -27,7 +27,7 @@ export function filesToolGroup({ owner, siteLabel, counts, personal, artefactsOf
   siteLabel: string | null
   counts: FilesToolCounts
   personal?: boolean
-  /** The project whose conversations' artefacts the Artefacts tool lists. */
+  /** The project whose artefacts the Artefacts tool lists. */
   artefactsOf?: string
 }): PlaceToolGroup {
   return {

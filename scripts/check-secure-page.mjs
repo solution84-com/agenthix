@@ -43,6 +43,7 @@ export const HANDLED = {
     audioWorklet: 'reached only once the microphone opened through securePage.ts',
     AudioWorkletNode: 'reached only once the microphone opened through securePage.ts',
   },
+  'hq/src/notifications/browserNotices.ts': { Notification: 'asked for and shown only where noticesState found a secure page that has it; elsewhere it says unsupported' },
   'hq/src/conversations/voiceClient/models/modelFiles.ts': {
     'crypto.subtle': 'voice only; refuses in the words of securePage.ts when missing',
   },

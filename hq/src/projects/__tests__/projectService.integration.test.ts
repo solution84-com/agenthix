@@ -69,10 +69,10 @@ describe('addAgentToProject @SC-020', () => {
     const project = await createProjectRow()
     const agent = await createAgentRow()
 
-    await addAgentToProject({ projectId: project.id, agentId: agent.id })
+    await addAgentToProject({ projectId: project.id, agentId: agent.id }, null)
     expect(await prisma.projectAgent.count({ where: { projectId: project.id } })).toBe(1)
 
-    await removeAgentFromProject({ projectId: project.id, agentId: agent.id, openTasksTo: null, newDefaultAgentId: null })
+    await removeAgentFromProject({ projectId: project.id, agentId: agent.id, openTasksTo: null, newDefaultAgentId: null }, null)
     expect(await prisma.projectAgent.count({ where: { projectId: project.id } })).toBe(0)
   })
 
@@ -80,8 +80,8 @@ describe('addAgentToProject @SC-020', () => {
     const project = await createProjectRow()
     const agent = await createAgentRow()
 
-    await addAgentToProject({ projectId: project.id, agentId: agent.id })
-    await addAgentToProject({ projectId: project.id, agentId: agent.id })
+    await addAgentToProject({ projectId: project.id, agentId: agent.id }, null)
+    await addAgentToProject({ projectId: project.id, agentId: agent.id }, null)
 
     expect(await prisma.projectAgent.count({ where: { projectId: project.id } })).toBe(1)
   })

@@ -2,6 +2,7 @@ import { useCallback, useState, type ReactNode } from 'react'
 import { useAction, updateRoutine, runRoutineNow, deleteRoutine, reorderRoutines } from 'wasp/client/operations'
 import { Button, Modal } from '@agenthix/ui/primitives'
 import { useAttention } from '../../shared/components/AttentionDialog'
+import { tryAgain } from '../../shared/failureWords'
 import { refusalText } from '../../shared/refusal'
 import { askWords, nextRunLine, savingAsks, type Changeable, type Me, type RoutinePatch } from './routineWords'
 
@@ -29,7 +30,7 @@ function SaveAsksDialog({ asking, onDone }: { asking: Asking; onDone: () => void
  * A routine's acts, the same on its card and its page: a change (switching on or off included) asks first when it
  * would move whose behalf the routine runs on; Run now is one run on behalf of whoever pressed it; Delete; and the
  * project's order, which changes no routine's behalf. A refusal
- * opens the centred dialog with why; a result the screen shows gets no message.
+ * opens the centred dialog with why, and Try again for a change that got no answer (never for Run now, which may have started); a result the screen shows gets no message.
  */
 export function useRoutineActs({ me, refetch }: { me: Me; refetch?: () => unknown }): {
   change: (r: Changeable, patch: RoutinePatch) => Promise<boolean>
@@ -47,14 +48,14 @@ export function useRoutineActs({ me, refetch }: { me: Me; refetch?: () => unknow
   const [asking, setAsking] = useState<Asking | null>(null)
   const [busyId, setBusyId] = useState<string | null>(null)
 
-  const perform = useCallback(async (id: string, title: string, fn: () => Promise<unknown>): Promise<boolean> => {
+  const perform = useCallback(async (id: string, title: string, fn: () => Promise<unknown>, again?: () => void): Promise<boolean> => {
     setBusyId(id)
     try {
       await fn()
       await refetch?.()
       return true
     } catch (e) {
-      attention.show({ title, text: refusalText(e, 'That did not work. Nothing was changed.') })
+      attention.show({ title, text: refusalText(e, 'That did not work. Nothing was changed.'), ...(again ? tryAgain(e, again) : {}) })
       return false
     } finally {
       setBusyId(null)
@@ -62,7 +63,7 @@ export function useRoutineActs({ me, refetch }: { me: Me; refetch?: () => unknow
   }, [attention, refetch])
 
   const change = useCallback((r: Changeable, patch: RoutinePatch): Promise<boolean> => {
-    const go = () => perform(r.id, `${r.title} was not changed`, () => update({ routineId: r.id, ...patch }))
+    const go = (): Promise<boolean> => perform(r.id, `${r.title} was not changed`, () => update({ routineId: r.id, ...patch }), () => void go())
     if (!savingAsks(r, me)) return go()
     return new Promise(resolve => setAsking({ title: r.title, text: askWords(r, me), next: nextRunLine(r, patch, new Date()), go, resolve }))
   }, [me, perform, update])

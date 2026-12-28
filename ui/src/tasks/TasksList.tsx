@@ -34,7 +34,7 @@ export interface TasksListProps {
   /** Lines can be ticked (T4's actions on a selection). */
   selection?: {
     selected: ReadonlySet<string>
-    /** The tick boxes show even before anything is ticked (the planning view on a wide screen). */
+    /** The tick boxes show on a narrow list too before anything is ticked (the planning view); a wide one always has them. */
     boxes: boolean
     onToggle: (row: Row) => void
     onLongPress: (row: Row) => void
@@ -93,7 +93,7 @@ export function TasksList(props: TasksListProps) {
   const sel = props.selection
   const selecting = !!sel && sel.selected.size > 0
   const boxes = !!sel && (sel.boxes || selecting)
-  const grids = columnsTemplates(columns, boxes)
+  const grids = columnsTemplates(columns, !!sel)
 
   const selectionOf = (row: Row): RowSelection | undefined => sel && {
     selecting, selected: sel.selected.has(row.id), showBox: boxes,
@@ -141,7 +141,7 @@ export function TasksList(props: TasksListProps) {
         data-testid="list-header"
         className="hidden gap-x-3 border-b border-border-subtle py-2 text-micro font-medium uppercase tracking-wide text-text-muted @2xl:grid @2xl:[grid-template-columns:var(--task-wide)] @4xl:[grid-template-columns:var(--task-widest)]"
       >
-        {boxes && <span />}
+        {sel && <span />}
         <span>Task</span>
         {columns.map(c => <span key={c} className="truncate">{columnLabel(c, fields)}</span>)}
       </div>

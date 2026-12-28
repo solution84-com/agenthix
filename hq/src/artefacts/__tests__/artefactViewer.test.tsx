@@ -31,7 +31,7 @@ const h = vi.hoisted(() => ({
 vi.mock('wasp/client/operations', () => ({
   getFileComments: 'getFileComments', getArtefact: 'getArtefact', getConversation: 'getConversation', getConversationArtefacts: 'getConversationArtefacts',
   getProjects: 'getProjects', getCopyPlaces: 'getCopyPlaces',
-  openArtefact: h.openArtefact, deleteArtefact: h.deleteArtefact, restoreArtefact: h.restoreArtefact, copyArtefactTo: vi.fn(),
+  openArtefact: h.openArtefact, deleteArtefact: h.deleteArtefact, restoreArtefact: h.restoreArtefact, copyArtefactTo: vi.fn(), copyArtefactToProject: vi.fn(),
   getPins: 'getPins', pinItem: 'pinItem', unpinItem: 'unpinItem', recordOpen: (args: unknown) => h.recordOpen(args),
   useAction: (op: string) => (op === 'pinItem' ? h.pinItem : vi.fn()),
   useQuery: (op: string, _args: unknown, opts?: { enabled?: boolean }) => {

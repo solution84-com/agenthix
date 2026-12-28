@@ -71,8 +71,8 @@ async function requireMayPlanBoard(boardId: string, userId: string): Promise<voi
 export const getBoardViews = async (args: { projectId: string }, context: Ctx): Promise<ListedBoard[]> => {
   const user = userOf(context)
   const projectId = text(args.projectId, 'A project id')
-  const { seesWork, projectAdmin } = await requireTasksReader(projectId, user.id)
-  return withFilterParents(await listBoards(projectId, seesWork, projectAdmin), user.id)
+  const { seesWork, mayChooseOwner } = await requireTasksReader(projectId, user.id)
+  return withFilterParents(await listBoards(projectId, seesWork, mayChooseOwner), user.id)
 }
 
 /** Every board of every project the person was added to, for Boards in the rail. */
@@ -105,13 +105,13 @@ export const dropOnBoard = async (args: DropOnBoardArgs, context: Ctx): Promise<
   const projectId = await projectOfRef(ref)
   const planner = await requireMayPlan(projectId, user.id, 'Moving this task', BOARD_NOT_FOUND)
   // The card it answers with says whether it needs them, as the board they dropped it on does.
-  const projectAdmin = await choosesWhoTasksAreFor(projectId, user.id)
+  const mayChooseOwner = await choosesWhoTasksAreFor(projectId, user.id)
   return dropOnBoardRecord(ref, {
     taskId: text(args.taskId, 'A task id'),
     column: text(args.column, 'A column'),
     afterTaskId: optionalText(args.afterTaskId, 'afterTaskId'),
     beforeTaskId: optionalText(args.beforeTaskId, 'beforeTaskId'),
-  }, personActor(user.id), { ...planner, projectAdmin })
+  }, personActor(user.id), { ...planner, mayChooseOwner })
 }
 
 // ── Saved boards ──

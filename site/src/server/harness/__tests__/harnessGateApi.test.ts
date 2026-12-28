@@ -34,6 +34,7 @@ function context(over: Partial<RunContext> = {}): RunContext {
     containerName: 'agent-c1',
     agent: { id: 'a', handle: 'coder', name: 'Coder', systemPrompt: null, defaultModel: 'm' },
     credential: null,
+    approvedManifest: { tools: [], bashPatterns: [], approvedAt: 't' },
     riskRules: null,
     packages: {} as RunContext['packages'],
     boundaryOverride: null,

@@ -7,13 +7,14 @@
 import { prisma } from 'wasp/server'
 import { ensurePersonalProject } from '../../projects/personalProject'
 import { addAgentToProject } from '../../projects/agentAssignment'
+import { personActor } from '../../projects/taskActivity'
 import { addTypeColumn } from '../../projects/typeColumnService'
 import { DEMO_REVIEW_COLUMN, DEMO_REVIEW_COLUMN_NAME } from '@agenthix/core'
 
 export async function visitorSpaceFor(personId: string, agentId: string): Promise<string> {
   const space = await ensurePersonalProject(personId)
   const onIt = await prisma.projectAgent.findUnique({ where: { projectId_agentId: { projectId: space.id, agentId } }, select: { agentId: true } })
-  if (!onIt) await addAgentToProject({ projectId: space.id, agentId })
+  if (!onIt) await addAgentToProject({ projectId: space.id, agentId }, personActor(personId))
   const type = await prisma.taskType.findFirst({
     where: { projectId: space.id, kind: 'TASK' },
     select: { id: true, columns: { select: { name: true } } },

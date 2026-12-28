@@ -11,7 +11,7 @@ import { HttpError, prisma } from 'wasp/server'
 import { projectsWithWork } from './membership'
 import { TASK_LEVELS_MAX } from './planning/parent'
 import type { Prisma } from '@prisma/client'
-import { REWORDED_REASON } from '../agents/taskExecutionReasons'
+import { NEW_OWNER_REASON, REWORDED_REASON } from '../agents/taskExecutionReasons'
 import { personById } from '../server/identity/people'
 import { markTaskNotificationsHandled } from '../notifications/handled'
 import { notifyBoardsOfTasks } from './boardNotify'
@@ -152,12 +152,12 @@ async function readAsOf(taskId: string, rewordedAt: string): Promise<boolean> {
 }
 
 /**
- * Lets a held start go on once the words are read: back in its agent's line, started by whoever or whatever started it,
+ * Lets a held start go on once the words are read, or its new owner has read the task (owner/changeOwner.ts): back in its agent's line, started by whoever or whatever started it,
  * and taken now if the agent is free. A task that was not held is left as it is.
  */
 export async function goOnOnceRead(taskId: string): Promise<void> {
   const { count } = await prisma.task.updateMany({
-    where: { id: taskId, runState: 'RUN_BLOCKED', runStateReason: REWORDED_REASON, rewordedAt: null, archived: false },
+    where: { id: taskId, runState: 'RUN_BLOCKED', archived: false, OR: [{ runStateReason: REWORDED_REASON, rewordedAt: null }, { runStateReason: NEW_OWNER_REASON, ownerUnread: false }] },
     data: withExecutionState({ runState: 'RUN_QUEUED', runStateReason: null }),
   })
   if (count === 0) return

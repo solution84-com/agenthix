@@ -125,39 +125,11 @@ export function getToolState(
   return entry?.state ?? 'ask'
 }
 
-// ── Runs nobody can approve ───────────────────────────────────────────────────
+// ── Built-ins a run never has ─────────────────────────────────────────────────
 
-type UnattendedContext = Pick<RunContext, 'bypassed' | 'allowedTools' | 'allowedBashPatterns' | 'approvedManifest'>
-
-/**
- * A run with no approved manifest has nobody to approve an
- * `ask` call, so a restricted agent's `ask` tools and commands are refused in
- * it (toolGate.ts) and hidden from its model, as `never` ones are in every run.
- * Chat and task runs always carry a manifest, so they are never unattended.
- */
-export function runIsUnattended(context: Pick<RunContext, 'approvedManifest'>): boolean {
-  return !context.approvedManifest
-}
-
-/** The tools among `names` a restricted agent has in state `ask`, when its run is unattended; none otherwise. */
-export function unattendedAskTools(context: UnattendedContext, names: Iterable<string>): string[] {
-  if (context.bypassed || !context.allowedTools || !runIsUnattended(context)) return []
-  return [...names].filter(name => getToolState(name, context.allowedTools) === 'ask')
-}
-
-/**
- * Whether a restricted agent's built-in is refused on every call of this run:
- * `never`, or `ask` in an unattended run. Bash counts only when no command can
- * run — unattended, a command runs when an `always` pattern matches it, or when
- * bash itself is `always` and no pattern matches it.
- */
-export function builtinWithheld(name: string, context: UnattendedContext): boolean {
-  if (context.bypassed || !context.allowedTools) return false
-  const state = getToolState(name, context.allowedTools)
-  if (state === 'never') return true
-  if (!runIsUnattended(context)) return false
-  if (name === RUNTIME_TOOLS.BASH.BASH) return state !== 'always' && !(context.allowedBashPatterns ?? []).some(p => p.state === 'always')
-  return state === 'ask'
+/** Whether a restricted agent's built-in is refused on every call, so its model is not shown it. */
+export function builtinWithheld(name: string, context: Pick<RunContext, 'bypassed' | 'allowedTools'>): boolean {
+  return !context.bypassed && getToolState(name, context.allowedTools) === 'never'
 }
 
 // ── Write-tool detection (spec §6.4) ──────────────────────────────────────────

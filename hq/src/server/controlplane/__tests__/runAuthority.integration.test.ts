@@ -23,7 +23,8 @@ vi.mock('../../../sessions/siteRuntimeStore', () => import('../../../test/fakes/
 vi.mock('../../../agents/dispatchService', () => import('../../../test/fakes/dispatchService'))
 
 import { callOperation } from '../operations'
-import { finishProjectSprint, startSprints } from '../../../projects/projectSprintService'
+import { startSprints } from '../../../projects/projectSprintService'
+import { finishProjectSprint } from '../../../projects/sprintTurn'
 import { createMilestone } from '../../../projects/planning/milestones'
 import type { CallerContext } from '../types'
 import { claims, expectForbidden, expectNoTask } from './controlPlaneFixtures'

@@ -27,7 +27,7 @@ import { admitMessage } from '../coordinator/admission'
 import { appendMessageIn } from '../store/messages'
 import { afterMessageAdmitted } from '../afterAdmission'
 import { toAgentView } from '../primaryAgent'
-import { ASSIGN_AN_AGENT } from './lead'
+import { ASSIGN_AN_AGENT, CHOOSE_A_PROJECT_AGENT } from './lead'
 import { UNREAD_KINDS } from './unread'
 
 type Ctx = { user?: { id: string } | null }
@@ -50,14 +50,14 @@ function requireTaskId(args: { taskId?: unknown } | undefined): string {
 async function taskOf(taskId: string) {
   return prisma.task.findUniqueOrThrow({
     where: { id: taskId },
-    select: { id: true, projectId: true, assignedAgent: { select: { id: true, name: true, handle: true, avatarUrl: true, role: true } } },
+    select: { id: true, projectId: true, assignedUserId: true, assignedAgent: { select: { id: true, name: true, handle: true, avatarUrl: true, role: true } } },
   })
 }
 
 /** Why this person may not start the task's thread now; null when they may. */
 async function startRefusal(task: Awaited<ReturnType<typeof taskOf>>, userId: string): Promise<string | null> {
   if ((await projectStanding(task.projectId, userId)) !== 'works') return TALKING_HERE_NEEDS_WORK
-  return task.assignedAgent ? null : ASSIGN_AN_AGENT
+  return task.assignedAgent ? null : task.assignedUserId ? CHOOSE_A_PROJECT_AGENT : ASSIGN_AN_AGENT
 }
 
 export const getTaskConversation = async (args: TaskConversationArgs, context: Ctx): Promise<TaskConversationView> => {

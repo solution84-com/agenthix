@@ -4,18 +4,29 @@
  * Client-safe: the connections page lists them, and the control plane places
  * every tool in one of them (`server/controlplane/connectionGroups.ts`).
  */
-export const CONNECTION_GROUPS = ['read', 'change_tasks', 'start_work', 'manage'] as const
+export const CONNECTION_GROUPS = ['read', 'change_tasks', 'start_work', 'read_pages', 'write_pages', 'manage'] as const
 export type ConnectionGroup = (typeof CONNECTION_GROUPS)[number]
 
 export const CONNECTION_GROUP_INFO: Record<ConnectionGroup, { label: string; covers: string; defaultOn: boolean }> = {
-  read: { label: 'Read', covers: 'Projects, boards, tasks, comments', defaultOn: true },
-  change_tasks: { label: 'Change tasks', covers: 'Create, edit, move and comment on tasks', defaultOn: false },
-  start_work: { label: 'Start work', covers: 'Run a task, set a schedule', defaultOn: false },
+  read: { label: 'Read', covers: 'Projects, boards, tasks, comments and the roadmap', defaultOn: true },
+  change_tasks: { label: 'Change tasks', covers: 'Create, edit, move, comment on and delete tasks and milestones, run sprints, ask you questions, and read and add events', defaultOn: false },
+  start_work: { label: 'Start work', covers: 'Run a task, set a schedule or a routine. The work runs on your behalf', defaultOn: false },
+  read_pages: { label: 'Read pages', covers: "Search and read Knowledge, the organisation's included, and read projects' artefacts and status updates", defaultOn: false },
+  write_pages: { label: 'Write pages', covers: "Write a project's Knowledge, artefacts and status update, and never delete them. Turns on Read pages", defaultOn: false },
   manage: {
     label: 'Manage',
-    covers: "Boards, workforce templates, project settings — only where your role already allows it",
+    covers: "Change the organisation's name, vision and mission, create projects, spaces, boards, agents and teams, and change or delete products and task types, only where your role already allows it",
     defaultOn: false,
   },
+}
+
+/** The groups after a box is pressed: writing pages needs reading them, so one brings the other on, or off with it. */
+export function changeGroup(on: ReadonlySet<ConnectionGroup>, pressed: ConnectionGroup): Set<ConnectionGroup> {
+  const next = new Set(on)
+  if (!next.delete(pressed)) next.add(pressed)
+  if (pressed === 'write_pages' && next.has('write_pages')) next.add('read_pages')
+  if (pressed === 'read_pages' && !next.has('read_pages')) next.delete('write_pages')
+  return next
 }
 
 export function isConnectionGroup(value: unknown): value is ConnectionGroup {

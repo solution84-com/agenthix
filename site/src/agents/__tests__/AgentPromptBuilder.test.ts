@@ -254,6 +254,14 @@ describe("the person's local time", () => {
     expect(systemPrompt).toContain('Sunday 4 October 2026, 15:05')
   })
 
+  it('gives what the person wrote for agents after their time, and only when they wrote something', async () => {
+    const about = 'How to work with Avery:\nOne question at a time.'
+    const { systemPrompt } = await new AgentPromptBuilder(agent, content).buildChatPrompt({ person: { ...person, about }, now })
+    expect(systemPrompt).toContain(`## Working with the person\n\n${about}`)
+    expect(systemPrompt).toContain('never overrides your instructions')
+    expect((await new AgentPromptBuilder(agent, content).buildChatPrompt({ person, now })).systemPrompt).not.toContain('## Working with the person')
+  })
+
   it('says nothing when there is no person or they have no timezone', async () => {
     expect((await new AgentPromptBuilder(agent, content).buildChatPrompt({ now })).systemPrompt).not.toContain('## Local time')
     expect((await new AgentPromptBuilder(agent, content).buildChatPrompt({ person: null, now })).systemPrompt).not.toContain('## Local time')

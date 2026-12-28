@@ -11,9 +11,10 @@ import { HttpError } from 'wasp/server'
 import { Prisma, type TaskPriority, type TaskExecutionState, type TaskRunState, type TaskState } from '@prisma/client'
 import { triggerSnapshotPush } from '../server/dashboard/debouncedPush'
 import { type TaskOrigin } from './taskOnBehalfOf'
-import { takenUpBy, TAKE_UP_SELECT } from './takeUp'
+import { assignTask } from './holder/assign'
+import { columnsOf, type Holder } from './holder/holder'
 import { readByEditing, rewordedBy, type TaskEditor } from './taskWords'
-import { taskDeleted, taskLeadChanged } from '../conversations/taskThread/lifecycle'
+import { taskDeleted } from '../conversations/taskThread/lifecycle'
 import { deleteTaskSessionsOnSites } from '../sessions/taskSessionDeletion'
 import { resolveSiteIdForTask } from '../agents/dispatchSiteResolution'
 import { leaveRoomsNoLongerAllowed } from '../server/roomAccess'
@@ -63,6 +64,8 @@ export async function createTask(params: {
   title: string
   projectId: string
   assignedAgentId?: string
+  /** Its agent from the start, where that may be a connected one: already checked (holder/access.ts). */
+  holder?: Holder
   description?: string
   labels?: string[]
   priority?: string
@@ -72,6 +75,8 @@ export async function createTask(params: {
   workspaceId?: string | null
   /** Who the task is done on behalf of (adr-0089), and who made it. */
   origin: TaskOrigin
+  /** Somebody else chose its owner, who hasn't read it yet (owner/changeOwner.ts). */
+  ownerUnread?: boolean
   /** Who made it, where they may be someone who can't see the work: its words then wait for a member to read them. */
   by?: TaskEditor
   /** One of the project's task types (adr-0174); omitted: Task. */
@@ -88,7 +93,7 @@ export async function createTask(params: {
   /** The task it is made under, already checked; asked again as it is made, so a refusal leaves no task behind. */
   parentId?: CheckedParentId | null
 }) {
-  const { priority, labels, origin, by, typeId, columnId, state, productIds: namedProducts, parentId, operational, ...rest } = params
+  const { priority, labels, origin, by, holder, typeId, columnId, state, productIds: namedProducts, parentId, operational, ...rest } = params
   const isOperational = checkedOperational(operational, params.milestoneId)
   const place = await resolveNewTaskPlace(params.projectId, { typeId, columnId, state })
 
@@ -106,6 +111,7 @@ export async function createTask(params: {
     const made = await tx.task.create({
       data: {
         ...rest,
+        ...(holder !== undefined ? columnsOf(holder) : {}),
         ...placeData(place.column),
         rank,
         ...(isOperational ? { operationalSince: new Date() } : {}),
@@ -140,7 +146,10 @@ export async function updateTask(params: {
   taskId: string
   title?: string
   description?: string
+  /** Its agent, or null for none: the change `assignTask` makes. */
   assignedAgentId?: string | null
+  /** Its agent when whoever changes it last looked (`heldAs`). */
+  agentSeen?: string
   priority?: string
   labels?: string[]
   modelChoice?: string | null
@@ -151,25 +160,26 @@ export async function updateTask(params: {
   runStateReason?: string | null
   /** Who made the edit, for the task's activity; a system write (a run state put back) names no one and records nothing. */
   actor?: TaskActor
-  /** Who the edit is by or for, where a person is behind it: an agent given to the task takes it up for them, and its
-   * words are read, or wait to be (`taskWords.ts`). */
+  /** Who the edit is by or for, where a person is behind it: its words are read, or wait to be (`taskWords.ts`), and an
+   * agent given to the task takes it up for them. */
   by?: TaskEditor
 }) {
-  const { taskId, priority, actor, by, ...rest } = params
+  const { taskId, priority, actor, by, assignedAgentId, agentSeen, ...rest } = params
+  // First, since it is what a change is most often refused for.
+  if (assignedAgentId !== undefined) {
+    await assignTask({ taskId, to: assignedAgentId ? { kind: 'agent', agentId: assignedAgentId } : null, seen: agentSeen, actor: actor ?? null, by })
+  }
   const edit = { title: params.title, description: params.description, priority: priority?.toUpperCase(), labels: params.labels, modelChoice: params.modelChoice, workspaceId: params.workspaceId }
   const recorded = actor !== undefined
-  // The task's thread follows its agent (taskThread/lifecycle.ts): read who it was before the change.
-  const before = params.assignedAgentId !== undefined || recorded || by
-    ? await prisma.task.findUnique({ where: { id: taskId }, select: { assignedAgentId: true, title: true, description: true, priority: true, labels: true, modelChoice: true, workspaceId: true, ...TAKE_UP_SELECT } })
+  const before = recorded || by
+    ? await prisma.task.findUnique({ where: { id: taskId }, select: { title: true, description: true, priority: true, labels: true, modelChoice: true, workspaceId: true } })
     : null
   const changesWords = before !== null && changedFields(before, { title: params.title, description: params.description, labels: params.labels }).length > 0
-  const takesUp = before && by && params.assignedAgentId && params.assignedAgentId !== before.assignedAgentId
   const result = await prisma.task.update({
     where: { id: taskId },
     data: {
       ...rest,
       ...(changesWords ? rewordedBy(by) : {}),
-      ...(takesUp ? await takenUpBy(before, by.userId) : {}),
       ...(params.runState !== undefined && withExecutionState({ runState: params.runState, runStateReason: params.runStateReason })),
       ...(priority !== undefined && { priority: priority.toUpperCase() as any }),
     } as any,
@@ -180,14 +190,7 @@ export async function updateTask(params: {
   triggerSnapshotPush()
   if (before && recorded) {
     const fields = changedFields(before, edit)
-    const assigned = before.assignedAgentId !== result.assignedAgentId
-    await recordTaskActivity([
-      ...(fields.length > 0 ? [{ taskId, kind: 'EDITED' as const, actor: actor ?? null, detail: { fields } }] : []),
-      ...(assigned ? [{ taskId, kind: 'ASSIGNED' as const, actor: actor ?? null, detail: { fromAgentId: before.assignedAgentId, toAgentId: result.assignedAgentId } }] : []),
-    ])
-  }
-  if (before && before.assignedAgentId !== result.assignedAgentId) {
-    await taskLeadChanged([taskId], before.assignedAgentId, result.assignedAgentId)
+    if (fields.length > 0) await recordTaskActivity({ taskId, kind: 'EDITED', actor: actor ?? null, detail: { fields } })
   }
 
   return result

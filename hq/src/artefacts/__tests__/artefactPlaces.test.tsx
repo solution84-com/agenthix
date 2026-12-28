@@ -13,7 +13,7 @@ const artefact = (over: Parameters<typeof atNoon>[0] = {}) => atNoon(over, new D
 
 const h = vi.hoisted(() => ({ data: undefined as unknown }))
 vi.mock('wasp/client/operations', () => ({
-  getYourArtefacts: 'getYourArtefacts', getProjectArtefacts: 'getProjectArtefacts',
+  getYourArtefacts: 'getYourArtefacts', getProjectArtefacts: 'getProjectArtefacts', getPlaceArtefacts: 'getPlaceArtefacts',
   useQuery: (_op: string, _a: unknown, opts?: { enabled?: boolean }) => {
     return { data: opts?.enabled === false ? undefined : h.data, error: null, refetch: vi.fn(), dataUpdatedAt: Date.now() }
   },

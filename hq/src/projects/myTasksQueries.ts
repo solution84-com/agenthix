@@ -2,7 +2,7 @@ import { HttpError } from 'wasp/server'
 import type { GetMyTasks } from 'wasp/server/operations'
 import type { TaskListItem } from '@agenthix/core'
 import { projectsWithWork } from './membership'
-import { taskProjectsFilter } from './taskAccess'
+import { yourTasksFilter } from './yourTasks'
 import { withRunFacts } from './taskRunFacts'
 import { shownPointers } from './planning/shownPointers'
 import { LISTED_TASK_INCLUDE, projectTaskListItem, taskProjectRef } from './taskWire'
@@ -12,8 +12,8 @@ import { DONE_WINDOW_MS } from './doneWindow'
 export { DONE_WINDOW_MS }
 
 /**
- * Your tasks (every screen reviewed spec §3): the tasks done on the caller's
- * behalf, in every project whose tasks they see — their own space included. Finished
+ * Your tasks (every screen reviewed spec §3): the tasks the caller owns,
+ * in every project whose tasks they see — their own space included. Finished
  * work only as far back as the Done view shows.
  */
 export const getMyTasks: GetMyTasks<void, TaskListItem[]> = async (_args, context) => {
@@ -21,9 +21,8 @@ export const getMyTasks: GetMyTasks<void, TaskListItem[]> = async (_args, contex
   const since = new Date(Date.now() - DONE_WINDOW_MS)
   const tasks = await context.entities.Task.findMany({
     where: {
-      onBehalfOfUserId: context.user.id,
+      AND: [yourTasksFilter(context.user.id)],
       archived: false,
-      project: taskProjectsFilter(context.user.id),
       OR: [{ state: { not: 'DONE' } }, { doneAt: { gte: since } }],
     },
     include: { ...LISTED_TASK_INCLUDE, project: { select: { id: true, name: true, key: true } } },

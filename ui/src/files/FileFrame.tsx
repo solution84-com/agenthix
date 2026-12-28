@@ -34,6 +34,8 @@ export interface FileFrameProps {
    */
   grow?: boolean
   registry?: RendererRegistry
+  /** The data files of an open page that changed: `answer` keeps the version it was opened with, so the page stays (RendererProps). */
+  changedFiles?: readonly string[]
   /** The caller's words after an action, shown for a moment under the actions: "Link copied." */
   notice?: string
   onMention?: () => void
@@ -96,7 +98,7 @@ function FrameForView({ view, ...props }: FileFrameProps & { view: FrameView }) 
   const mode = props.mode ?? 'opened'
   const line = factsLine(facts, props.changed, kindFact)
   const renderer = view.phase === 'render' && !notice ? (
-    <RendererHost renderer={view.renderer} facts={view.facts} link={view.previewLink} mode={mode} onReport={onReport} onFact={onFact} comments={mode === 'opened' ? props.comments : undefined} />
+    <RendererHost renderer={view.renderer} facts={view.facts} link={view.previewLink} changed={props.changedFiles} mode={mode} onReport={onReport} onFact={onFact} comments={mode === 'opened' ? props.comments : undefined} />
   ) : null
 
   if (mode === 'embedded') {

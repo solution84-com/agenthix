@@ -2,9 +2,10 @@ import { useState, type FormEvent } from 'react'
 import { createConnection } from 'wasp/client/operations'
 import { Button, FormField, Input, NativeSelect } from '@agenthix/ui/primitives'
 import {
-  CONNECTION_EXPIRY_DAYS, CONNECTION_GROUPS, CONNECTION_GROUP_INFO, DEFAULT_CONNECTION_EXPIRY_DAYS,
+  CONNECTION_EXPIRY_DAYS, CONNECTION_GROUPS, CONNECTION_GROUP_INFO, DEFAULT_CONNECTION_EXPIRY_DAYS, changeGroup,
   type ConnectionGroup, type ConnectionView,
 } from '../../shared/connections'
+import { PermissionChoices } from './PermissionChoices'
 import { ShowAttention } from '@agenthix/ui/attention'
 import { pressFailureWords } from '../../shared/failureWords'
 
@@ -61,25 +62,7 @@ export function CreateConnectionForm({ projects, onCreated, onCancel }: Props) {
       </FormField>
 
       <FormField label="Permissions" hint="Each only narrows what you can do yourself.">
-        <div className="space-y-2">
-          {CONNECTION_GROUPS.map(g => (
-            <label key={g} className="flex items-start gap-2.5 cursor-pointer">
-              <input
-                type="checkbox"
-                className="mt-0.5 accent-accent"
-                checked={groups.has(g)}
-                onChange={() => setGroups(toggle(groups, g))}
-              />
-              <span>
-                <span className="block text-body text-text-primary">{CONNECTION_GROUP_INFO[g].label}</span>
-                <span className="block text-small text-text-muted">{CONNECTION_GROUP_INFO[g].covers}</span>
-              </span>
-            </label>
-          ))}
-          {groups.has('start_work') && (
-            <p className="text-small text-text-muted">Work this connection starts counts as started by you.</p>
-          )}
-        </div>
+        <PermissionChoices value={groups} onChange={(g) => setGroups(now => changeGroup(now, g))} />
       </FormField>
 
       <FormField label="Projects">

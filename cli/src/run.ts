@@ -3,14 +3,14 @@
  * effect comes in through `Io`, so the tests drive it whole.
  */
 import { runAuth } from './auth.js'
-import { argumentsOf, commandName, commandsOf, findCommand, hasFlag, UsageError, type Command } from './commands.js'
+import { argumentsOf, checkNeeded, commandName, commandsOf, findCommand, hasFlag, UsageError, type Command } from './commands.js'
 import { INTRO, USAGE, commandHelp, deprecation, nounHelp, nounList } from './help.js'
 import { Failed, HqClient, Refused, Unreachable } from './hqClient.js'
 import { runInput } from './input.js'
 import { EXIT, exitForCode, type Io } from './io.js'
 import { printable, withoutOwnToken } from './output.js'
 import { DEFAULT_LIMIT, callPaged, moreNote, pages, type Paged } from './paging.js'
-import { render } from './render.js'
+import { leftOutNote, render } from './render.js'
 import { fieldsOf } from './table.js'
 import { SetupError, TOKEN_ENV, hqAddressOf, mcpUrlOf, readToken } from './token.js'
 
@@ -150,8 +150,12 @@ async function runOrThrow(argv: readonly string[], io: Io, hold: (token: string)
   if (!found) {
     // hq offers a connection only the tools its permissions cover: a command may be missing for that reason alone.
     const off = client.permissionsOff()
+    // A noun said in the singular or the plural when hq has the other is a slip, not a permission.
+    const said = options.words[0]!
+    const meant = commands.find(c => c.noun === `${said}s` || `${c.noun}s` === said)?.noun
     const missing = `No command ${options.words.slice(0, 2).join(' ')} for this connection.` +
-      (off ? ` ${off} Its person can turn them on in hq under Settings → Connections.` : '') + ' See: agenthix-cli --help'
+      (meant ? ` Did you mean ${meant}?` : '') + ' See: agenthix-cli --help' +
+      (off && !meant ? `, which lists what there is. If it should be there: ${off} Its person can turn them on in hq under Settings → Connections.` : '')
     const noun = commands.filter(c => c.noun === options.words[0])
     if (noun.length > 0) {
       const asked = (options.help || options.words.slice(1).every(w => w === '--help' || w === '-h')) && options.words.length <= 2
@@ -168,7 +172,11 @@ async function runOrThrow(argv: readonly string[], io: Io, hold: (token: string)
     return EXIT.done
   }
 
-  const args = argumentsOf(found.command, rest)
+  // Read before the arguments are, since standard input is read only as it arrives.
+  const piped = rest.some((w, i) => /^--.+-file=-$/.test(w) || (w === '-' && /^--.+-file$/.test(rest[i - 1] ?? '')))
+  if (piped && options.input === '-') throw new UsageError('Standard input can be read once: give --input or the text a file.')
+  const stdin = piped ? await inputOf('-', io) : ''
+  const args = argumentsOf(found.command, rest, file => (file === '-' ? stdin : readText(file, io)))
   const mode = { json: options.json, fields: options.fields }
   const notice = deprecation(found.command)
   if (notice) io.err(printable(notice))
@@ -177,9 +185,12 @@ async function runOrThrow(argv: readonly string[], io: Io, hold: (token: string)
   const call = (callArgs: Record<string, unknown>): Promise<Paged> =>
     pages(tool) ? callPaged(client, tool, callArgs, paging) : client.call(tool.name, callArgs)
   if (options.input !== undefined) return runInput(call, found.command, args, await inputOf(options.input, io), mode, io)
+  checkNeeded(found.command, args)
   const result = await call(args)
   if (result.error) return fail(io, exitForCode(result.code), result.text || 'hq could not do it.')
   io.out(render(result.text, mode))
+  const leftOut = leftOutNote(result.text, mode)
+  if (leftOut) io.err(leftOut)
   const more = moreNote(result)
   if (more) io.err(more)
   return EXIT.done
@@ -190,6 +201,10 @@ async function inputOf(file: string, io: Io): Promise<string> {
     if (!io.stdin) throw new UsageError('There is no standard input to read.')
     return io.stdin.read()
   }
+  return readText(file, io)
+}
+
+function readText(file: string, io: Io): string {
   const text = io.files.read(file)
   if (text === null) throw new UsageError(`Can't read ${file}.`)
   return text
