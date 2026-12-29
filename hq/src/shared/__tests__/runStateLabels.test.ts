@@ -53,12 +53,18 @@ describe('why a queued task has not started, in words (spec §6)', () => {
   })
 
     it('a run on a branch waiting for the other runs in its project to end', () => {
+    expect(runWaitText({ kind: 'ending' })).toMatch(/^Waiting until its last container has stopped/)
     expect(runWaitText({ kind: 'branch' })).toBe("Waiting for this project's other runs to finish before working on a branch")
   })
 
   it('a run its site holds for a free place: the site is at capacity', () => {
     expect(runWaitText({ kind: 'slot', siteName: 'office-server' })).toBe('Runs are waiting: office-server is at capacity')
     expect(runWaitText({ kind: 'slot', siteName: null })).toBe('Runs are waiting: its site is at capacity')
+  })
+
+  it('a run its site holds because its disk is full', () => {
+    expect(runWaitText({ kind: 'disk', siteName: 'office-server' })).toBe('Waiting for space: the disk of office-server is full')
+    expect(runWaitText({ kind: 'disk', siteName: null })).toBe('Waiting for space: the disk of its site is full')
   })
 
   it('nothing when there is no note', () => {

@@ -55,54 +55,9 @@ import {
 } from '@agenthix/core'
 import { siteChannelRegistry, ChannelRequestFailed } from '../sites/channel'
 import { displaySiteName } from '../shared/siteName'
-import { upgradeSide } from '../sites/siteStanding'
+import { SiteUnreachableError, reasonFor, type SiteUnavailableReason } from '../sites/siteUnreachable'
 
-/** ExecutionSite.status values that matter to the messages below — see schema.prisma. */
-const REVOKED = 'REVOKED'
-const VERSION_MISMATCH = 'VERSION_MISMATCH'
-
-export type SiteUnavailableReason = 'offline' | 'revoked' | 'version_mismatch'
-
-export class SiteUnreachableError extends Error {
-  readonly revoked: boolean
-
-  constructor(
-    public readonly siteLabel: string,
-    public readonly logicalSiteId: string,
-    public readonly reason: SiteUnavailableReason = 'offline',
-    public readonly protocolVersion: string | null = null,
-  ) {
-    super(messageFor(siteLabel, reason, protocolVersion))
-    this.name = 'SiteUnreachableError'
-    this.revoked = reason === 'revoked'
-  }
-}
-
-function messageFor(label: string, reason: SiteUnavailableReason, version: string | null): string {
-  switch (reason) {
-    case 'revoked':
-      return `Execution Site "${label}" has been revoked — its workspaces are unavailable`
-    case 'version_mismatch': {
-      // Not "until it reconnects": it is connected and refused, and stays so
-      // until the side behind is upgraded. A missing header is recorded as
-      // '', which must read as unknown rather than as a blank version.
-      const known = version || null
-      const until = upgradeSide(known) === 'hq' ? 'HQ is upgraded' : 'the site is upgraded'
-      return known
-        ? `Execution Site "${label}" runs protocol ${known}, which this HQ does not accept — its runs and workspaces are unavailable until ${until}`
-        : `Execution Site "${label}" runs an incompatible protocol version, which this HQ does not accept — its runs and workspaces are unavailable until ${until}`
-    }
-    default:
-      return `Execution Site "${label}" is unreachable — its runs and workspaces are unavailable until it reconnects`
-  }
-}
-
-/** Maps an `ExecutionSite.status` value to the reason a `SiteUnreachableError` should carry. */
-export function reasonFor(status: string | null): SiteUnavailableReason {
-  if (status === REVOKED) return 'revoked'
-  if (status === VERSION_MISMATCH) return 'version_mismatch'
-  return 'offline'
-}
+export { SiteUnreachableError, reasonFor, type SiteUnavailableReason }
 
 export class WorkspaceNotPlacedError extends Error {
   constructor(public readonly workspaceId: string) {

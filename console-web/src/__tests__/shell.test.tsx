@@ -46,16 +46,16 @@ describe('the menu', () => {
     await waitFor(() => expect(within(sites).getAllByRole('link')).toHaveLength(4))
     const all = links(nav)
     expect(all.slice(0, 2)).toEqual(['Dashboard', 'HQ'])
-    expect(links(sites)).toEqual(['machine-d', 'lab-01', 'lab-02', 'office-server'])
+    expect(links(sites)).toEqual(['machine-d', 'lab-01', 'lab-02', 'office'])
     // Remote access is Agenthix Cloud's, listed only while its flag is on (adr-0189).
     expect(all.slice(6)).toEqual(['Maintenance', 'Backups', 'Activity', 'Fleet admins', 'Help'])
     expect(all).not.toContain('Fleet')
   })
 
-  it('names each site after its machine, HQ’s first, then by name, with its state in words beside the dot @SC-894', () => {
+  it('names each site, HQ’s first, then by name, with its state in words beside the dot @SC-894', () => {
     const now = new Date()
     const sites = menuSites(FLEET.hosts, now)
-    expect(sites.map(s => s.name)).toEqual(['machine-d', 'lab-01', 'lab-02', 'office-server'])
+    expect(sites.map(s => s.name)).toEqual(['machine-d', 'lab-01', 'lab-02', 'office'])
     expect(sites.map(s => s.dot)).toEqual(['healthy', 'none', 'attention', 'healthy'])
     expect(sites[2].state).toBe('Not answering')
   })
@@ -70,7 +70,7 @@ describe('the menu', () => {
   })
 
   it('Find a site filters the sites as you type, by the machine’s name or the site’s @SC-894', async () => {
-    expect(findSites(menuSites(FLEET.hosts, new Date()), 'OFF').map(s => s.name)).toEqual(['office-server'])
+    expect(findSites(menuSites(FLEET.hosts, new Date()), 'OFF').map(s => s.name)).toEqual(['office'])
     fakeServer(SIGNED_IN_WITH_FLEET)
     const nav = await openAt('/')
     const sites = await within(nav).findByRole('list', { name: 'Sites' })
@@ -88,9 +88,9 @@ describe('the menu', () => {
     await waitFor(() => expect(hq.getAttribute('href')).toBe('/hq'))
     expect(within(nav).getByRole('link', { name: 'Dashboard' }).getAttribute('aria-current')).toBe('page')
 
-    fireEvent.click(within(nav).getByRole('link', { name: /^office-server/ }))
+    fireEvent.click(within(nav).getByRole('link', { name: /^office/ }))
     expect(window.location.pathname).toBe(`/sites/${'office-server'.padEnd(64, '0')}`)
-    expect(within(nav).getByRole('link', { name: /^office-server/ }).getAttribute('aria-current')).toBe('page')
+    expect(within(nav).getByRole('link', { name: /^office/ }).getAttribute('aria-current')).toBe('page')
     expect(within(nav).getByRole('link', { name: 'Dashboard' }).getAttribute('aria-current')).toBeNull()
   })
 

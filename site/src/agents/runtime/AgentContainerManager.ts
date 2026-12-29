@@ -1,12 +1,13 @@
 import { Logger } from '../../server/utils/logger'
 import type { CapabilityRunner } from '@agenthix/core'
-import { containerNameFor, labelKey, resolveComposeProjectName, siteIdFilterArgs } from './containerLabels'
+import { containerNameFor, installLabels, labelKey } from './containerLabels'
 import { checkAgentCredentials } from './agentCredentials'
 import { harnessHomeBind, prepareHarnessHome, runnerClaudeHome, writeRunCredential } from './boundaryClaudeHome'
 import type { AgentMounts, ContainerKey, ContainerContext, ContainerState } from './containerTypes'
-import { docker, dockerWithin, DOCKER_SWEEP_TIMEOUT_MS, ContainerLifecycle } from './containerLifecycle'
-import { ensureAgentNetwork, releaseAgentNetwork } from './containerNetwork'
-import { buildContainerRunCommand } from './containerRunArgs'
+import { giveUpPod } from '../cluster/lostLines'
+import { removeContainer, DOCKER_SWEEP_TIMEOUT_MS, ContainerLifecycle } from './containerLifecycle'
+import { containers } from './containers'
+import { startAgentContainer } from './containers/startAgent'
 import { prepareOpenCodeConfigMounts } from './openCodeConfigMounts'
 import { prepareRunStaging } from './runStaging'
 import { prepareRunScratch } from '../../server/artefacts/runScratch'
@@ -20,6 +21,9 @@ import { mustWaitForBinds, waitForRunsToEnd, BINDS_DRAIN_POLL_MS } from './binds
 import { hostFigures } from '../../server/host/hostFigures'
 
 const logger = new Logger('AgentContainerManager')
+
+const ENDING_POLL_MS = 1_000
+const SAY_ENDING_AFTER_MS = 5_000
 
 export class AgentContainerManager {
   // Keyed by container NAME, which is boundary × runner (ADR-0074) — nothing here
@@ -82,20 +86,81 @@ export class AgentContainerManager {
     this.runs.forgetWhatDiedWithIt(name)
   }
 
-  async ensureRunning(
+  /** A connection to the container was lost, so nobody knows whether its agents still work: it is ended, once. */
+  giveUp(name: string, pod: string): void {
+    if (!giveUpPod(pod)) return
+    const state = this.getOrCreateState(name)
+    state.ending = true
+    state.stopping = this.removeAtLast(name, pod).then(() => {
+      delete state.ending
+      delete state.stopping
+      this.forgetWhatDiedWithIt(name)
+    })
+  }
+
+  /** However long it takes until its machine says that nothing of it runs any more, or is itself lost and cut off. */
+  private async removeAtLast(name: string, pod: string): Promise<void> {
+    for (let said = false; ; said = true) {
+      try {
+        await containers().remove(name, DOCKER_SWEEP_TIMEOUT_MS, pod)
+        return
+      } catch (err) {
+        if (!said) logger.warn(`[container] ${name} is not known to have ended yet: ${err instanceof Error ? err.message : String(err)}`)
+      }
+      await new Promise(r => setTimeout(r, ENDING_POLL_MS))
+    }
+  }
+
+  /** Resolves once a container that was given up has ended; undefined when none of that name is waited for. */
+  whenEnded(name: string): Promise<void> | undefined {
+    const state = this.containerStates.get(name)
+    return state?.ending ? state.stopping : undefined
+  }
+
+  /** Waits for a removal under way. One of a container that was given up says so, and ends when its run is stopped. */
+  async untilStopped(name: string, ctx: Pick<ContainerContext, 'onWaitForRoom' | 'stillWanted'>): Promise<void> {
+    const state = this.containerStates.get(name)
+    if (!state?.ending) return state?.stopping
+    const sayAt = Date.now() + SAY_ENDING_AFTER_MS
+    let said = false
+    try {
+      while (state.ending) {
+        if (ctx.stillWanted && !(await ctx.stillWanted())) throw new ReadableRunError('The run was stopped while it waited for its last container to end.')
+        if (!said && Date.now() >= sayAt) {
+          said = true
+          ctx.onWaitForRoom?.(true, 'ending')
+        }
+        await Promise.race([state.stopping, new Promise(r => setTimeout(r, ENDING_POLL_MS))])
+      }
+    } finally {
+      if (said) ctx.onWaitForRoom?.(false, 'ending')
+    }
+  }
+
+  /**
+   * No agent starts, in a new container or one already up, until the host service's agent protections hold
+   * (host-management spec §8): asked before anything is written for the run, and again once its container is up, since it
+   * may have waited long for room.
+   */
+  async ensureRunning(key: ContainerKey, ctx: ContainerContext, mounts: AgentMounts): Promise<string> {
+    await this.untilProtected(ctx)
+    const name = await this.readyContainer(key, ctx, mounts)
+    await this.untilProtected(ctx)
+    return name
+  }
+
+  private async untilProtected(ctx: ContainerContext): Promise<void> {
+    const unprotected = await hostFigures.protectionsProblemForRun(ctx.stillWanted)
+    if (!unprotected) return
+    logger.warn(`[container] not starting a run: the host service's agent protections do not hold`)
+    throw new ReadableRunError(unprotected)
+  }
+
+  private async readyContainer(
     key: ContainerKey,
     ctx: ContainerContext,
     mounts: AgentMounts,
   ): Promise<string> {
-    // No agent starts, in a new container or one already up, until the host
-    // service's agent protections hold (host-management spec §8). Before
-    // anything is written for the run.
-    const unprotected = await hostFigures.protectionsProblem()
-    if (unprotected) {
-      logger.warn(`[container] not starting a run: the host service's agent protections do not hold`)
-      throw new ReadableRunError(unprotected)
-    }
-
     const name = this.containerName(key)
     const home = runnerClaudeHome(key)
     // The limits are part of the signature, so a container started under other
@@ -144,8 +209,10 @@ export class AgentContainerManager {
       // through to a plain start below rather than trusting _isRunning/mountSig,
       // which can't be relied on while the container is being torn down under us.
       if (state.stopping) {
-        await state.stopping
+        await this.untilStopped(name, ctx)
         state = this.getOrCreateState(name)
+        // Another run that waited for it too was first.
+        if (state.starting || state.stopping) return this.ensureRunning(key, ctx, mounts)
       } else {
         // Reuse the running container only when its binds are this run's — for a
         // container this process started they always are, since every bind is a
@@ -166,8 +233,9 @@ export class AgentContainerManager {
           return name
         }
         if (state.stopping) {
-          await state.stopping
+          await this.untilStopped(name, ctx)
           state = this.getOrCreateState(name)
+          if (state.starting || state.stopping) return this.ensureRunning(key, ctx, mounts)
         }
       }
 
@@ -220,14 +288,7 @@ export class AgentContainerManager {
   }
 
   private async _isRunning(containerName: string): Promise<boolean> {
-    try {
-      const { stdout } = await dockerWithin([
-        'inspect', '--format', '{{.State.Running}}', containerName,
-      ], DOCKER_SWEEP_TIMEOUT_MS)
-      return stdout.trim() === 'true'
-    } catch {
-      return false
-    }
+    return containers().isRunning(containerName, DOCKER_SWEEP_TIMEOUT_MS).catch(() => false)
   }
 
   private async _start(
@@ -255,27 +316,18 @@ export class AgentContainerManager {
     // Remove any stopped (or adopted, unverified) container with the same name
     // before recreating. "Never rebound" is enforced here and nowhere else:
     // there is no path that hands an existing container new binds.
-    // Gated on the removal LANDING, as the other removal paths are: a failed
-    // `rm` on a container that is still up must not announce it destroyed.
-    const removed = await dockerWithin(['rm', '-f', containerName], DOCKER_SWEEP_TIMEOUT_MS).then(() => true).catch(() => false)
-    if (removed) this.forgetWhatDiedWithIt(containerName)
+    // Nothing starts beside one that may still run: two agents would work on the same files.
+    const removed = await containers().remove(containerName, DOCKER_SWEEP_TIMEOUT_MS).catch((err: unknown) => {
+      logger.warn(`[container] ${containerName} was not removed: ${err instanceof Error ? err.message : String(err)}`)
+      throw new ReadableRunError('The last container of this work is not known to have ended, so no new one was started. Try again in a minute.')
+    })
+    if (removed === 'removed') this.forgetWhatDiedWithIt(containerName)
     this.containerIds.delete(containerName)
 
-    // ADR-0066: one network per agent container, whose only other member is
-    // the site — see containerNetwork.ts's own doc comment. Marked `pending`
-    // until the container below is up, released in `finally` so a sweep
-    // racing this start never takes a network with nothing attached to it yet.
-    const network = await ensureAgentNetwork(containerName, 'agents', { internal: key.offline === true })
-    let startedId = ''
-    try {
-      logger.info(`[container] starting ${containerName} (storage: ${mounts.boundary.hostDir}→${mounts.boundary.containerDir})`)
-      const { args, clientEnv } = buildContainerRunCommand(key, ctx, containerName, mounts, network, limits)
-      ;({ stdout: startedId } = await docker(args, clientEnv))
-    } finally {
-      releaseAgentNetwork(containerName)
-    }
-    const id = startedId.trim()
-    if (/^[0-9a-f]{12,64}$/.test(id)) this.containerIds.set(containerName, id)
+    logger.info(`[container] starting ${containerName} (storage: ${mounts.boundary.hostDir}→${mounts.boundary.containerDir})`)
+    const room = this.lifecycle.makeRoom(ctx.onWaitForRoom)
+    const id = await startAgentContainer({ name: containerName, key, ctx: { ...ctx, onWaitForRoom: room.waiting }, mounts, limits }).finally(room.done)
+    if (id) this.containerIds.set(containerName, id)
     const started = this.getOrCreateState(containerName)
     started.mountSig = sig
     delete started.draining
@@ -335,24 +387,18 @@ export class AgentContainerManager {
   async stopAgent(handle: string): Promise<{ allRemoved: boolean }> {
     logger.info(`[container] stopping every container last started by ${handle}`)
     try {
-      const project = resolveComposeProjectName()
-      const { stdout } = await dockerWithin([
-        'ps', '-a',
-        '--filter', `label=${labelKey('agent')}=${handle}`,
-        '--filter', `label=com.docker.compose.project=${project}`,
-        ...siteIdFilterArgs(),
-        '--format', '{{.Names}}',
-      ], DOCKER_SWEEP_TIMEOUT_MS)
-      const names = stdout.trim().split('\n').filter(Boolean)
+      const found = await containers().list({
+        labels: { [labelKey('agent')]: handle, ...installLabels() }, stopped: true, timeoutMs: DOCKER_SWEEP_TIMEOUT_MS,
+      })
       let allRemoved = true
-      for (const name of names) {
+      for (const { name } of found) {
         const state = this.containerStates.get(name)
         if (state && state.activeRuns > 0) {
           logger.info(`[container] skipping ${name} — has a live run, leaving it in place`)
           allRemoved = false
           continue
         }
-        const ok = await dockerWithin(['rm', '-f', name], DOCKER_SWEEP_TIMEOUT_MS).then(() => true).catch(() => false)
+        const ok = await removeContainer(name)
         if (ok) {
           this.containerStates.delete(name)
           this.forgetWhatDiedWithIt(name)

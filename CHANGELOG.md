@@ -9,6 +9,10 @@ Agenthix, not for its developers. The rule for when an entry is written is in
 
 ### Added
 
+- **A site can run on several Linux machines.** A fleet admin adds one on the site's page in the Fleet Console, and it stays
+  one site to everyone else. A project's files stay on one machine, and its agents work on another when that one is full.
+  A machine can be taken out again once it is empty: its projects move first, every file checked, and its Computers push the
+  work in their Git workspaces. If one can't move, the machine stays and its page says why.
 - **An agent whose site has no room waits its turn** and says so.
 - **Recent errors lists the runs HQ refuses** before they reach a site, such as one for a closed project or a person without access, with what to do.
 - **An address with nothing at it says so, with a way on**, instead of an error box. Something that doesn't exist and something you may not see read the same.

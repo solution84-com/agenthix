@@ -17,9 +17,10 @@ import {
 import { clearRunCredential } from './boundaryClaudeHome'
 import { within } from './containerLifecycle'
 import { endRunWindowMs } from './containerRuns'
-import type { RunLaunchSink } from './runLaunch'
+import type { RunLaunchSink } from './runLaunchSink'
 import { leaveSubscriptionLogin } from './subscriptionLogins'
 import { releasePinnedMemory } from './pinnedMemoryFiles'
+import { podNow } from '../cluster/lostLines'
 import { endCodeWork } from '../../server/branches/codeWorkRun'
 import { releaseRunScratch } from '../../server/artefacts/runScratch'
 
@@ -35,9 +36,15 @@ const logger = new Logger('AgentEngine')
  */
 export function createRunLaunchSink(): RunLaunchSink {
   let claudeHome: string | null = null
+  let containerName: string | null = null
   return {
     run: null,
-    containerName: null,
+    pod: null,
+    get containerName() { return containerName },
+    set containerName(name: string | null) {
+      containerName = name
+      this.pod = name && podNow(name)
+    },
     runToken: null,
     subscription: null,
     resourceBaseline: null,
@@ -51,10 +58,8 @@ export function createRunLaunchSink(): RunLaunchSink {
   }
 }
 
-export async function releaseRunResources(sink: RunLaunchSink, renewal: { stop(): void } | null): Promise<void> {
-  // §2a: stop the renewal timer. A leaked timer would keep firing renewals
-  // forever after the run ends.
-  renewal?.stop()
+export async function releaseRunResources(sink: RunLaunchSink): Promise<void> {
+  sink.away?.stop()
   // Revoke the run's MCP bearer — the container's credential must not
   // outlive the run it was minted for.
   if (sink.runToken) revokeRunToken(sink.runToken)
@@ -73,7 +78,13 @@ export async function releaseRunResources(sink: RunLaunchSink, renewal: { stop()
   const home = sink.claudeHome
   const lastInHome = home ? leaveCredentialHome(home) : false
   // A run on a branch's copy: what it left is committed and its branch brought back (codeWorkRun.ts). Never throws.
-  if (sink.codeWork) await endCodeWork(sink.codeWork)
+  const { codeWork } = sink
+  if (codeWork) {
+    // One that lost touch with its agent keeps the copy until that has ended, which may still write there.
+    const ended = sink.containerName ? agentContainerManager.whenEnded(sink.containerName) : undefined
+    if (ended) void ended.then(() => endCodeWork(codeWork))
+    else await endCodeWork(codeWork)
+  }
   if (sink.containerName) agentContainerManager.markRunEnd(sink.containerName)
   // The credential leaves the home only with the last run using it (spec §2):
   // the document is bound into every run in the home, and a credential must

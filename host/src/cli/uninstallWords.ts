@@ -19,6 +19,12 @@ function lines(p: UninstallPlan): string[] {
   if (p.fleetConsole) out.push('the Fleet Console, with its keys')
   if (p.agentContainers) out.push(`${plural(p.agentContainers, 'agent container')}`)
   if (p.firewallTable) out.push(`the agent protections' firewall table, ${p.firewallTable}`)
+  if (p.cluster) out.push("the site's cluster (K3s), with its containers, its folders and its firewall table")
+  if (p.computers === null) out.push('any Computer that runs here, with whatever it has not saved: whether one does could not be told')
+  else if (p.computers) out.push(`${plural(p.computers, 'Computer')} running here, with whatever ${p.computers === 1 ? 'it has' : 'they have'} not saved`)
+  for (const { folder, projects } of p.projectFiles) {
+    out.push(`${projects === null ? "any project's files" : `the files of ${plural(projects, 'project')}`} in ${folder}, which may be nowhere else`)
+  }
   if (p.volumes.length) out.push(`the ${p.volumes.length === 1 ? 'volume' : 'volumes'} ${listed(p.volumes)}`)
   if (p.networks.length) out.push(`the ${p.networks.length === 1 ? 'network' : 'networks'} ${listed(p.networks)}`)
   if (p.images.length) out.push(`${plural(p.images.length, 'image')} it fetched, each unless another container uses it`)
@@ -40,8 +46,10 @@ export function uninstallWarning(p: UninstallPlan): string {
   const out = [wrap(`This takes ${product} off ${p.machine}, leaving nothing of it behind. It removes:`), '']
   for (const line of lines(p)) out.push(bullet(line))
   out.push('')
+  if (p.inSite) out.push(wrap(`${p.machine} is still one of the machines of a site. Remove it from its site first, in the Fleet Console: its projects move to the site's other machines, and nothing is lost. Go on only if the site is gone for good.`), '')
   const kept = [
-    p.backupLocation ? `Your backup location, ${p.backupLocation}, is not touched: the copies there stay.` : 'Nothing outside the state folder is touched.',
+    p.backupLocation ? `Your backup location, ${p.backupLocation}, is not touched: the copies there stay.` : p.cluster ? 'Nothing else on this machine is touched.' : 'Nothing outside the state folder is touched.',
+    p.projectFiles.length ? 'Copy the project files you want to keep to another place first.' : '',
     p.stateFolder && p.exports ? `Copy any export you want to keep out of ${p.stateFolder}/exports first.` : '',
   ].filter(Boolean).join(' ')
   out.push(wrap(kept), '')

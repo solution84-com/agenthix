@@ -265,6 +265,10 @@ model AgentRun {
   auditSummary       Json?     // AuditSummary — written at run completion
   skillsUsed         Json?     // RunSkillUse[] — each skill staged for the run, with the fingerprint of what was staged
 
+  // Where it worked, on a site that runs in a cluster (ADR-0242); null on any other, and for a run that never got so far.
+  machine      String?
+  awayFromHome Boolean? // on another machine than the one that holds its project's files
+
   toolCallLogs ToolCallLog[]
 
   @@index([agentId])
@@ -476,4 +480,17 @@ model ExecutorSnapshot {
   kind      ExecutorSnapshotKind
   createdAt DateTime             @default(now())
   removedAt DateTime?
+}
+
+/// The machine that keeps a project's files, on a Site of several (ADR-0242). A project without one is the first
+/// machine's, as a person's own files and the organisation's are.
+model ProjectHome {
+  projectId String   @id
+  /// By its name in the Site's cluster.
+  machine   String
+  /// The machine that kept them before, until the copy left there is removed.
+  leftOn    String?
+  createdAt DateTime @default(now())
+
+  @@index([machine])
 }

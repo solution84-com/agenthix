@@ -7,9 +7,10 @@ export const quietReadPolicy: { retries: number | undefined } = { retries: undef
 /**
  * One read the screen makes on its own (an opening read, a poll's turn): tried again quietly, as hq's reads are
  * (ui/DESIGN-SYSTEM.md, *Messages*), so a failure that passes is never seen. Throws the last failure once the retries
- * are spent, or at once for a final answer (400, 401, 403, 404, 409, 422).
+ * are spent, or at once for a final answer (400, 401, 403, 404, 409, 422) and for a machine that did not answer, which the
+ * server already waited for.
  */
-export const quietly = <T>(read: () => Promise<T>, signal?: AbortSignal): Promise<T> => retryRead(read, { retries: quietReadPolicy.retries, signal })
+export const quietly = <T>(read: () => Promise<T>, signal?: AbortSignal): Promise<T> => retryRead(read, { retries: quietReadPolicy.retries, signal, except: err => err instanceof ApiError && err.code === 'no_answer' })
 
 export const apiRead = <T>(path: string, signal?: AbortSignal): Promise<T> => quietly(() => api<T>(path), signal)
 

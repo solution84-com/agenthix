@@ -14,7 +14,7 @@ vi.mock('wasp/server', async () => {
 })
 
 import { withRunWaitNotes } from '../queueNotes'
-import { WAITING_FOR_SLOT_REASON } from '../../agents/taskExecutionReasons'
+import { WAITING_FOR_DISK_REASON, WAITING_FOR_SLOT_REASON } from '../../agents/taskExecutionReasons'
 import { taskIn } from './automationWorld'
 
 async function world() {
@@ -83,6 +83,12 @@ describe('the rest', () => {
     const { task } = await world()
     const held = await task('RUN_ACTIVE', { runStateReason: WAITING_FOR_SLOT_REASON })
     expect(await noteOf(held.id)).toEqual({ kind: 'slot', siteName: "Test Execution Site · HQ's site" })
+  })
+
+  it('one held because the disk of its site is full says that', async () => {
+    const { task } = await world()
+    const held = await task('RUN_ACTIVE', { runStateReason: WAITING_FOR_DISK_REASON })
+    expect(await noteOf(held.id)).toEqual({ kind: 'disk', siteName: "Test Execution Site · HQ's site" })
   })
 
   it('nothing to say for any other task', async () => {

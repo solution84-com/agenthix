@@ -1,25 +1,30 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import type { MachineLock } from '@agenthix/core'
 import { useBackgroundRead } from '@agenthix/ui/attention'
 import { ApiError } from '../../api/client'
 import { apiRead, backgroundQuery, becauseOf } from '../../api/quietRead'
 import { REFRESH_MS } from '../dashboard/useFleet'
 import type { FleetHost } from '../dashboard/types'
 
+/** The site's other machines, on its first one's page; or, on another's, the site it is part of. */
+export type Around = { members: FleetHost[]; first: { fingerprint: string; siteName: string; machineName?: string; lock?: MachineLock | null } | null }
+const ALONE: Around = { members: [], first: null }
+
 export type HostState =
   | { phase: 'loading' }
-  | { phase: 'ready'; host: FleetHost; readAt: Date }
+  | { phase: 'ready'; host: FleetHost; around: Around; readAt: Date }
   /** `host` is the last read that worked, if any; `missing` when the Fleet Console does not know the machine. */
-  | { phase: 'failed'; message: string; error: unknown; missing: boolean; host: FleetHost | null; readAt: Date | null }
+  | { phase: 'failed'; message: string; error: unknown; missing: boolean; host: FleetHost | null; around: Around; readAt: Date | null }
 
 /** One machine, read again every 15 seconds while its page is open, and when the window comes back to the front. */
 export function useHost(fingerprint: string): HostState & { refresh: () => void } {
   const [state, setState] = useState<HostState>({ phase: 'loading' })
-  const last = useRef<{ host: FleetHost; readAt: Date } | null>(null)
+  const last = useRef<{ host: FleetHost; around: Around; readAt: Date } | null>(null)
 
   const refresh = useCallback(() => {
-    apiRead<{ host: FleetHost }>(`/hosts/${fingerprint}`)
-      .then(({ host }) => {
-        last.current = { host, readAt: new Date() }
+    apiRead<{ host: FleetHost } & Partial<Around>>(`/hosts/${fingerprint}`)
+      .then(({ host, members, first }) => {
+        last.current = { host, around: { members: members ?? [], first: first ?? null }, readAt: new Date() }
         setState({ phase: 'ready', ...last.current })
       })
       .catch((err: unknown) => {
@@ -29,6 +34,7 @@ export function useHost(fingerprint: string): HostState & { refresh: () => void 
           error: err,
           missing: err instanceof ApiError && err.status === 404,
           host: last.current?.host ?? null,
+          around: last.current?.around ?? ALONE,
           readAt: last.current?.readAt ?? null,
         })
       })

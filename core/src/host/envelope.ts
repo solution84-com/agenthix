@@ -20,6 +20,7 @@ import type { HandedOverHost, ConsoleHandoverCertificate } from './join.js'
 import type { MoveReport, TransferStep } from './transfer.js'
 import type { HostStoppingMessage } from './stopping.js'
 import type { CloudControllerMessage } from './cloud.js'
+import type { ClusterInvite } from './cluster.js'
 
 export const HOST_ENVELOPE_VERSION = 1
 
@@ -108,6 +109,8 @@ export type HostMessage =
    * the machine's card reads, never what may be done to it.
    */
   | HostStoppingMessage
+  /** A Site's first machine → one joining it (cluster.ts), carried inside the Fleet Console's own request. */
+  | { kind: 'clusterInvite'; invite: ClusterInvite }
 
 /** Anything an envelope may carry: a Fleet Console's and a machine's messages, and the Cloud controller's. */
 export type SealedMessage = HostMessage | CloudControllerMessage

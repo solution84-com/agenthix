@@ -28,6 +28,7 @@ export function problemText(p: SiteProblem): string {
     case 'dockerDown': return 'Docker is not running'
     case 'diskNearlyFull': return 'Disk nearly full'
     case 'memoryNearlyFull': return 'Nearly out of memory'
+    case 'machineAway': return `${p.machine ?? 'One of its machines'} isn't answering since ${sinceText(p.since)}`
     case 'removedWithProjects': return 'Removed'
   }
 }

@@ -25,7 +25,10 @@ import type { ImageRow } from '../docker/removal'
 import { protectionsTablePresent } from '../protections/protections'
 import { tableFor } from '../protections/rules'
 import { helperName } from '../launcher/uninstall'
+import { filesHeld, heldHere, type Held } from '../cluster/held'
+import { isDockersOwnMachine } from '../protections/machine'
 import { binEntries } from './bin'
+import { installationOf } from '../state/installation'
 import { suspended } from './suspend'
 
 export type Binned = { target: HostTarget; name: string; erasedAt: string; purgeAfter: string; location: string | null }
@@ -39,6 +42,14 @@ export type UninstallPlan = {
   leavesFleet: boolean
   agentContainers: number
   firewallTable: string | null
+  /** It is one of a site's further machines, which goes only once its name is typed. */
+  inSite: boolean
+  /** Whether this machine is set up as the site's cluster, which goes with its firewall table. */
+  cluster: boolean
+  /** How many Computers run on it; null when that can't be told. */
+  computers: number | null
+  /** The projects' files that only this machine may have, by their folder; a number is null when that can't be told. */
+  projectFiles: { folder: string; projects: number | null }[]
   volumes: string[]
   networks: string[]
   images: string[]
@@ -68,7 +79,7 @@ export const installNetworks = (ctx: Context) => {
 }
 
 /** The host service's other containers, removed by the service itself; its own goes last, by the helper. */
-export const otherHostContainers = (ctx: Context) => [ctx.names.previousHostContainer, ctx.names.launcherContainer, helperName(ctx.names)]
+export const otherHostContainers = (ctx: Context) => [ctx.names.previousHostContainer, ctx.names.launcherContainer, ctx.names.waitingContainer, helperName(ctx.names)]
 
 const PUBLISHED_REPOSITORIES = new Set(TRUSTED_PUBLISHERS.flatMap(p => PUBLISHED_PARTS.map(part => `${p.registry}/${p.imagePrefix}-${part}`)))
 const PINNED_THIRD_PARTY = [POSTGRES_IMAGE, FRONT_DOOR_IMAGE].map(ref => {
@@ -92,6 +103,8 @@ export function fetchedImages(rows: ImageRow[], hostServiceVersion: string): str
   })
   return [...new Set(refs)]
 }
+
+export const isFurther = (ctx: Context): boolean => !!installationOf(ctx.state).cluster?.joined
 
 const inside = (child: string, parent: string) => {
   const rel = path.relative(parent, child)
@@ -147,6 +160,14 @@ const count = (dir: string, keep: (name: string) => boolean = () => true) => {
   }
 }
 
+/** What this machine holds of a site's cluster, also when its record was lost; none where a site runs in Docker. */
+export async function clusterHere(ctx: Context): Promise<Held | null> {
+  const recorded: Held | null = installationOf(ctx.state).cluster ? { as: 'first', computers: null } : null
+  if (!ctx.machineItself || isDockersOwnMachine(await ctx.docker.system())) return recorded
+  // One that can't be read must not keep the rest from going.
+  return heldHere(ctx, ctx.machineItself).catch(() => recorded)
+}
+
 export async function uninstallPlan(ctx: Context): Promise<UninstallPlan> {
   await uninstallRefusal(ctx)
   const removal = ctx.docker.removal()
@@ -158,6 +179,7 @@ export async function uninstallPlan(ctx: Context): Promise<UninstallPlan> {
   for (const name of otherHostContainers(ctx)) if (await ctx.containers.inspect(name).catch(() => null)) others.push(name)
   const table = tableFor(ctx.names.namespace)
   const store = new BackupStore(ctx.state)
+  const held = await clusterHere(ctx)
   return {
     machine: ctx.machine.name,
     binned: binnedEntries(ctx),
@@ -165,6 +187,10 @@ export async function uninstallPlan(ctx: Context): Promise<UninstallPlan> {
     leavesFleet: !!readPin(ctx.state) && !readPin(ctx.state)?.local,
     agentContainers: agents.length,
     firewallTable: (await protectionsTablePresent(table)) ? table : null,
+    inSite: isFurther(ctx),
+    cluster: !!held,
+    computers: held?.computers === undefined ? 0 : held.computers,
+    projectFiles: ctx.machineItself ? await filesHeld(ctx, ctx.machineItself) : [],
     volumes: installVolumes(ctx).filter(v => volumes.includes(v)),
     networks: [...installNetworks(ctx).filter(n => networks.includes(n)), ...agentNetworks],
     images: fetchedImages(rows, ctx.machine.hostServiceVersion),

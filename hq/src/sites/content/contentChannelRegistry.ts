@@ -1,4 +1,5 @@
 import { StreamMux, CONTENT_OPEN_TIMEOUT_MS, type StreamEvents } from '@agenthix/core'
+import { filesUnreachedOr } from '../filesUnreachedFailure'
 import { ContentStream, ContentStreamFailed } from './contentStream'
 
 /** The slice of a `ws` socket the registry uses — narrow, so tests need no network. */
@@ -131,7 +132,7 @@ export class ContentChannelRegistry {
           if (!settled) {
             settled = true
             clearTimeout(timer)
-            reject(new ContentStreamFailed(message, code))
+            reject(filesUnreachedOr(new ContentStreamFailed(message, code), siteId))
             return
           }
           deliver(e => e.onError(code, message))
@@ -141,7 +142,7 @@ export class ContentChannelRegistry {
       // The open failed synchronously — nothing to attach.
       if (settled) return
 
-      const attached = ContentStream.attach(conn.mux, id)
+      const attached = ContentStream.attach(conn.mux, id, siteId)
       stream = attached.stream
       events = attached.events
       for (const fn of queued.splice(0)) fn(events)

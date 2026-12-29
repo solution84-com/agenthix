@@ -104,6 +104,22 @@ describe('a site not connected while work waits on it @SC-631', () => {
     expect(await open(T.offlineWithWork)).toEqual([])
   })
 
+  it('says nothing while the site is away for a change to it, and says it once the change is far over its time', async () => {
+    const site = await makeSite({ status: 'OFFLINE', lastSeenAt: longAgo, label: 'Home' })
+    const project = await createProject({ executionSiteId: site.id })
+    await createTestTask({ data: { title: 't', projectId: project.id, number: 1, onBehalfOfUserId: admin.id, runState: 'RUN_QUEUED', runStateReason: HELD_FOR_RECONNECT_REASON } })
+    const change = await prisma.scheduledChange.create({ data: {
+      source: `site:${site.siteId}`, changeId: 'c1', siteId: site.siteId, kind: 'upgrade', at: new Date(), state: 'running', lastUpdate: 'started',
+      machineName: 'home', sentAt: new Date(), pausedAt: new Date(),
+    } })
+    await reconcileSiteNotifications()
+    expect(await open(T.offlineWithWork)).toEqual([])
+
+    await prisma.scheduledChange.update({ where: { id: change.id }, data: { at: new Date(Date.now() - 3 * 60 * 60_000) } })
+    await reconcileSiteNotifications()
+    expect(await open(T.offlineWithWork)).toHaveLength(1)
+  })
+
   it('says nothing for a site away with nothing waiting', async () => {
     await makeSite({ status: 'OFFLINE', lastSeenAt: longAgo })
     await reconcileSiteNotifications()
@@ -220,5 +236,23 @@ describe('a missed event @SC-633', () => {
     await prisma.executionSite.update({ where: { id: site.id }, data: { status: 'REVOKED', revokedAt: new Date(), revokedById: admin.id } })
     await reconcileSiteNotifications()
     expect(await open(T.upgrade)).toEqual([])
+  })
+})
+
+describe('a machine of a site that does not answer', () => {
+  it('is told to fleet admins alone, by name and with how many projects wait, until it answers @SC-2646', async () => {
+    await createUserWithRole('ADMIN')
+    const since = new Date().toISOString()
+    const site = await makeSite({ label: 'Office', health: { ...healthy, machinesAway: [{ machine: 'office-2', since, projectIds: ['p1', 'p2'] }] } })
+    await reconcileSiteNotifications()
+    const told = await open(T.machineAway)
+    expect(told.map(n => n.userId)).toEqual([admin.id])
+    expect(told[0]).toMatchObject({ title: "office-2, a machine of Office, isn't answering", body: expect.stringContaining('the files of 2 projects') })
+    await reconcileSiteNotifications()
+    expect(await open(T.machineAway)).toHaveLength(1)
+
+    await prisma.executionSite.update({ where: { id: site.id }, data: { health: healthy } })
+    await reconcileSiteNotifications()
+    expect(await open(T.machineAway)).toEqual([])
   })
 })

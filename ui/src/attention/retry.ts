@@ -37,6 +37,8 @@ export interface RetryReadOptions {
   retries?: number
   /** Stops waiting between tries; the read's last failure is thrown. */
   signal?: AbortSignal
+  /** Failures not to try again besides the final ones, such as one the server already waited for. */
+  except?: (error: unknown) => boolean
 }
 
 const sleep = (ms: number, signal?: AbortSignal) => new Promise<void>(resolve => {
@@ -58,12 +60,12 @@ const whenShown = (signal?: AbortSignal) => new Promise<void>(resolve => {
  * The same policy for a hand-written read or one turn of a poll: tries `read`, and on a failure that is not final tries
  * again after the policy's delay, up to `retries` times. Resolves with the first answer; throws the last failure.
  */
-export async function retryRead<T>(read: () => Promise<T>, { retries = BACKGROUND_RETRIES, signal }: RetryReadOptions = {}): Promise<T> {
+export async function retryRead<T>(read: () => Promise<T>, { retries = BACKGROUND_RETRIES, signal, except }: RetryReadOptions = {}): Promise<T> {
   for (let attempt = 0; ; attempt++) {
     try {
       return await read()
     } catch (error) {
-      if (isFinal(error) || attempt >= retries || signal?.aborted) throw error
+      if (isFinal(error) || except?.(error) || attempt >= retries || signal?.aborted) throw error
       await sleep(backgroundRetryDelay(attempt), signal)
       await whenShown(signal)
       if (signal?.aborted) throw error

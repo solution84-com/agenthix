@@ -21,6 +21,9 @@ export async function handleSiteHealthEvent(siteId: string, data: unknown): Prom
   const previous = before?.health ? parseSiteHealth(before.health) : null
   await recordSiteHealth(siteId, health)
   await reconcileSiteNotifications()
+  // Loaded when first needed: the channel is what this is called from.
+  const still = new Set(health.machinesAway?.map(m => m.machine))
+  void (await import('./channel')).onSiteReported(siteId, !!previous?.machinesAway?.some(m => !still.has(m.machine)))
   // Fleet admins are told when a site's memory passes 80% and when it is back (live preview spec section 5). Loaded
   // when first needed: live previews reach the channel this module is part of.
   await (await import('../livePreviews/notices')).watchMemory(siteId, health.livePreviews)

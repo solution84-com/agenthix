@@ -18,7 +18,7 @@ import { sessionOwnedBy, __resetSessionOwnerCacheForTests, OWNER_RECHECK_MIN_MS 
 import { handleSessionPatch } from '../sessionPatchEvent'
 import { handleRunWaiting } from '../runWaitingEvent'
 import { SLOT_TAKEN_REASON } from '../../../agents/taskSlotClaim'
-import { WAITING_FOR_SLOT_REASON, WAITING_FOR_BRANCH_REASON } from '../../../agents/taskExecutionReasons'
+import { WAITING_FOR_BRANCH_REASON, WAITING_FOR_DISK_REASON, WAITING_FOR_END_REASON, WAITING_FOR_SLOT_REASON } from '../../../agents/taskExecutionReasons'
 
 let seq = 0
 function makeSite() {
@@ -206,6 +206,29 @@ describe('run.waiting intake', () => {
     await handleRunWaiting(site.siteId, { ...waiting(task.id, true), reason: 'branch' })
     expect(await reasonOf(task.id)).toBe(WAITING_FOR_BRANCH_REASON)
     await handleRunWaiting(site.siteId, { ...waiting(task.id, false), reason: 'branch' })
+    expect(await reasonOf(task.id)).toBe(SLOT_TAKEN_REASON)
+  })
+
+  it("says a run waits for space on its site's full disk, follows what it waits for, and takes a reason it doesn't know for a slot", async () => {
+    const site = await makeSite()
+    const task = await runningTask(site)
+
+    for (const [reason, said] of [['disk', WAITING_FOR_DISK_REASON], ['ending', WAITING_FOR_END_REASON], ['slot', WAITING_FOR_SLOT_REASON], ['disk', WAITING_FOR_DISK_REASON], ['newer', WAITING_FOR_SLOT_REASON]]) {
+      await handleRunWaiting(site.siteId, { ...waiting(task.id, true), reason })
+      expect(await reasonOf(task.id)).toBe(said)
+    }
+    await handleRunWaiting(site.siteId, { ...waiting(task.id, true), reason: 'disk' })
+    await handleRunWaiting(site.siteId, waiting(task.id, false))
+    expect(await reasonOf(task.id)).toBe(SLOT_TAKEN_REASON)
+  })
+
+  it('says a run waits until its last container has ended, and clears that once it goes on @SC-2635', async () => {
+    const site = await makeSite()
+    const task = await runningTask(site)
+
+    await handleRunWaiting(site.siteId, { ...waiting(task.id, true), reason: 'ending' })
+    expect(await reasonOf(task.id)).toBe(WAITING_FOR_END_REASON)
+    await handleRunWaiting(site.siteId, { ...waiting(task.id, false), reason: 'ending' })
     expect(await reasonOf(task.id)).toBe(SLOT_TAKEN_REASON)
   })
 

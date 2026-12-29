@@ -26,6 +26,7 @@
  */
 import path from 'node:path'
 import { getSiteRoot } from '../../agents/agentDiskPaths'
+import { assertOurs } from '../homes/homes'
 import type { WorkspaceOwnerType } from '@prisma/client'
 import type { KnowledgeOwnerRef, KnowledgeOwnerType, LocationRef } from '@agenthix/core'
 
@@ -69,6 +70,7 @@ export function ownerKindDirIn(root: string, ownerType: WorkspaceOwnerType): str
  * site's own whole-place work starts here: removing a place, listing the places it holds.
  */
 export function placeDir(ownerType: WorkspaceOwnerType, ownerId: string): string {
+  assertOurs({ ownerType, ownerId })
   return placeDirIn(getStorageRoot(), ownerType, ownerId)
 }
 
@@ -78,6 +80,7 @@ export function placeDir(ownerType: WorkspaceOwnerType, ownerId: string): string
  * the mount point itself, which cannot be moved or replaced from inside.
  */
 export function placeContainerDir(ownerType: WorkspaceOwnerType, ownerId: string): string {
+  assertOurs({ ownerType, ownerId })
   return placeContainerDirIn(getStorageRoot(), ownerType, ownerId)
 }
 
@@ -148,10 +151,11 @@ export function getCodeOwnerDir(ownerType: WorkspaceOwnerType, ownerId: string):
 /**
  * Where the site works on a copy of a boundary's files before putting a result back (adr-0173): turning a workspace
  * into a repository builds the repository here first, and backing `files/` up to GitHub makes its first push from
- * here. Site-only, outside every place, and on the same disk so a finished repository is renamed into place.
+ * here. Site-only, and in the place's own code space, so a finished repository is renamed into place even where each
+ * place has a disk of its own. No workspace's id starts with a dot.
  */
-export function getCodeWorkDir(): string {
-  return path.join(getStorageRoot(), 'code', '.work')
+export function getCodeWorkDir(ownerType: WorkspaceOwnerType, ownerId: string): string {
+  return path.join(getCodeOwnerDir(ownerType, ownerId), '.work')
 }
 
 /**

@@ -46,19 +46,25 @@ import { markCodeWorkspaceFolders } from './codeWorkspaceMounts'
 import type { AgentSession } from '@prisma/client'
 import type { CapabilityClaims, RunContextPayload } from '@agenthix/core'
 import { prepareAgentContainer, resolveContainerKey } from './containerPrep'
+import type { ContainerKey } from './containerTypes'
+import { machineOf } from '../cluster/startAgent'
+import { hereInCluster } from '../cluster/here'
+import { lostMachines } from './containers'
+import { continuePrompt } from './runRestart'
+import type { RunLaunchSink } from './runLaunchSink'
 import { requireAnsweringFit, requireNoPersonalLogin } from './answeringRun'
 import { runnerClaudeHome, resolveVisibleClaudeHome } from './boundaryClaudeHome'
-import { joinSubscriptionLogin, type SubscriptionMembership } from './subscriptionLogins'
+import { joinSubscriptionLogin } from './subscriptionLogins'
 import { resolveRunAgenda } from './locationResolver'
 import { agentContainerManager } from './AgentContainerManager'
 import { requireResumableSession } from './sessionExistenceCheck'
 import { ReadableRunError } from './readableRunError'
 import { readApprovedManifest } from './manifestParser'
-import { readContainerCounters, type ContainerCounters } from './runResourceCause'
+import { readContainerCounters } from './runResourceCause'
 import { homeIsShared, writePinnedMemory } from './pinnedMemoryFiles'
 import { runStagingOf } from './runStaging'
 import { registerRunScratch } from '../../server/artefacts/runScratch'
-import { resolveCodeWork, startCodeWork, type CodeWorkRun } from '../../server/branches/codeWorkRun'
+import { codeWorkIsOn, resolveCodeWork, startCodeWork } from '../../server/branches/codeWorkRun'
 import { withCodeWorkTools } from '../../server/mcp/forwardedCodeSchemas'
 import { withAppTools } from '../../server/mcp/forwardedAppSchemas'
 import { withArtefactTools } from '../../server/mcp/forwardedArtefactSchemas'
@@ -70,35 +76,6 @@ const logger = new Logger('AgentEngine')
 export const NO_APPROVAL_RECORD =
   'This run was not started: it has no record of what the agent was approved to do. ' +
   'Run the task again, or send your message again.'
-
-/** Mutated in place as soon as each value exists — see this module's own doc comment. */
-export interface RunLaunchSink {
-  run: Awaited<ReturnType<typeof prisma.agentRun.findUnique>>
-  containerName: string | null
-  runToken: string | null
-  /** Set for a run given a subscription hq granted: the run is counted into
-   *  that login's copies on this site, which are kept in step and reported
-   *  back against the grant (subscriptionLogins.ts) — for a person's, a
-   *  project's or the organisation's login alike. */
-  subscription: SubscriptionMembership | null
-  /** The runner's Claude home, as this process sees it. Assigning it counts the
-   *  run into the home (runCleanup.ts's `createRunLaunchSink`), and the run's
-   *  credential leaves the home when the last run counted there ends — the
-   *  document would otherwise outlive the authority that granted it. Null only
-   *  before the launch reached the point of resolving one. */
-  claudeHome: string | null
-  /** The container's resource counters as the run started, for a failure to be put down to memory or processes
-   *  (runResourceCause.ts). Read without waiting; null before the container is ready. */
-  resourceBaseline: Promise<ContainerCounters | null> | null
-  /** The run's pinned memory file, which `releaseRunResources` removes when the run ends (pinnedMemoryFiles.ts). */
-  pinnedMemory?: { staging: string; sessionId: string } | null
-  /** The runner's run staging as this process sees it, which holds the conversation's staged skills. */
-  runStaging?: string | null
-  /** The run whose scratch folder this launch registered, which `releaseRunResources` removes (artefacts/runScratch.ts). */
-  scratchRunId?: string | null
-  /** A run on a branch's copy: swept while it goes, and its branch brought back at its end (codeWorkRun.ts). */
-  codeWork?: CodeWorkRun | null
-}
 
 export type RunLaunchResult =
   | { kind: 'skip' }
@@ -118,6 +95,8 @@ export type RunLaunchResult =
 export async function assembleRunLaunch(
   runId: string,
   options: Omit<RunOptions, 'queued'>,
+  /** The run's capability, renewed in place all along: every use of it is of THIS object, as a copy would not be renewed. */
+  capabilityHolder: CapabilityHolder,
   ctx: RunContextPayload,
   sink: RunLaunchSink,
   abortControllers: Map<string, AbortController>,
@@ -131,6 +110,8 @@ export async function assembleRunLaunch(
    * is prepared.
    */
   sessionRow: AgentSession | null,
+  /** A run that goes on after its machine was lost (runRestart.ts). */
+  restart = false,
 ): Promise<RunLaunchResult> {
   // 0. Verify the §2a capability hq minted for this run — the FIRST thing this
   // try block does, before any side effect: the RUNNING row write, the RUNNING
@@ -141,7 +122,7 @@ export async function assembleRunLaunch(
   // (ADR-0044) verifies it, self-pinning the audience to this site's own
   // siteId — the same security property hq's `verifyHqToken(jwt, 'capability',
   // mintedClaims.siteId)` call had, reached a different way.
-  const capabilityJwt = options.capabilityJwt
+  const capabilityJwt = capabilityHolder.jwt
   const verified = await verifyHqToken(capabilityJwt, 'capability')
   const capability = verified as unknown as CapabilityClaims
   // A capability with no numeric `exp` claim is a protocol violation — hq
@@ -152,21 +133,17 @@ export async function assembleRunLaunch(
   if (typeof verified.exp !== 'number') {
     throw new Error(`Capability for run ${runId} carries no numeric exp claim — refusing to treat it as valid`)
   }
-  const capabilityExpiresAt = verified.exp * 1000
+  if (capabilityHolder.jwt === capabilityJwt) capabilityHolder.expiresAt = verified.exp * 1000
   // Who the run is for, checked against the boundary it works in.
   const runner = requireRunnerForBoundary(verified, sessionRow)
   const answering = requireAnsweringFit(verified, runner, sessionRow?.sessionType ?? null)
 
-  // Single holder instance for this run's capability — issueRunToken, the
-  // renewal loop (AgentEngine.ts), and context.capability all reference THIS
-  // object. startCapabilityRenewal mutates it in place; a copy anywhere would
-  // silently detach that object from renewal (see runTokens.ts's doc comment).
-  const capabilityHolder: CapabilityHolder = { jwt: capabilityJwt, expiresAt: capabilityExpiresAt }
+  sink.capability = capabilityHolder
 
   // 1. Fetch & verify
   const run = await prisma.agentRun.findUnique({ where: { id: runId } })
   sink.run = run
-  if (!run || run.status !== 'PENDING') {
+  if (!run || run.status !== (restart ? 'RUNNING' : 'PENDING')) {
     logger.info(`Run ${runId} skipped (status: ${run?.status})`)
     return { kind: 'skip' }
   }
@@ -175,21 +152,23 @@ export async function assembleRunLaunch(
   if (!approvedManifest) throw new ReadableRunError(NO_APPROVAL_RECORD)
 
   // 2. Mark RUNNING
-  await prisma.agentRun.update({
-    where: { id: runId },
-    data: { status: 'RUNNING', startedAt: new Date() }
-  })
-  siteStream.status({
-    runId,
-    sessionId: run.sessionId,
-    taskId: run.taskId ?? null,
-    agentId: ctx.agent.id,
-    agentHandle: ctx.agent.handle,
-    status: 'RUNNING',
-    error: null,
-    sessionPatch: options.sessionTitle ? { title: options.sessionTitle } : null,
-    manifestPending: null,
-  })
+  if (!restart) {
+    await prisma.agentRun.update({
+      where: { id: runId },
+      data: { status: 'RUNNING', startedAt: new Date() }
+    })
+    siteStream.status({
+      runId,
+      sessionId: run.sessionId,
+      taskId: run.taskId ?? null,
+      agentId: ctx.agent.id,
+      agentHandle: ctx.agent.handle,
+      status: 'RUNNING',
+      error: null,
+      sessionPatch: options.sessionTitle ? { title: options.sessionTitle } : null,
+      manifestPending: null,
+    })
+  }
 
   // 3. Resolve context — agent config arrives pre-resolved (dispatch); the
   // session row was read once, before this run was queued, and threaded in.
@@ -271,7 +250,17 @@ export async function assembleRunLaunch(
   // directory, read by the parts of the server that touch the disk themselves
   // rather than through the container.
   //
-  // A run on a code workspace works in its branch's copy instead, checked against the site's own record of it.
+  const containerKey: ContainerKey = resolveContainerKey(
+    primaryLoc,
+    { bypassed, allowedTools: toolPermissions, neverTools },
+    runner,
+    answering !== null,
+  )
+  const waitsForRoom = {
+    onWaitForRoom: (waiting: boolean, reason?: 'slot' | 'disk') => siteStream.waiting({ runId, sessionId: session.id, taskId: effectiveTaskId, waiting, reason }),
+    stillWanted: async () => (await prisma.agentRun.findUnique({ where: { id: runId }, select: { status: true } }))?.status === 'RUNNING',
+  }
+  // A run on a code workspace works in its branch's copy instead of its location, checked against the site's own record of it.
   const codeWork = ctx.codeWork ? await resolveCodeWork(runId, ctx.codeWork, primaryLoc, options.features) : null
   if (codeWork) {
     await startCodeWork(codeWork)
@@ -286,12 +275,6 @@ export async function assembleRunLaunch(
   // inside `prepareAgentContainer` because a dev run has a home but no
   // container: the home is keyed the same way either way (spec §6.1 — nothing
   // agent-scoped is mounted), and the skills staged for the run live inside it.
-  const containerKey = resolveContainerKey(
-    primaryLoc,
-    { bypassed, allowedTools: toolPermissions, neverTools },
-    runner,
-    answering !== null,
-  )
   const claudeHome = {
     serverDir: runnerClaudeHome(containerKey),
     visibleDir: resolveVisibleClaudeHome(containerKey),
@@ -324,12 +307,19 @@ export async function assembleRunLaunch(
     {
       // A run that has to wait for its container to be made again says why (live preview spec, *Where the copy lives*).
       onWaitForBinds: (waiting) => siteStream.waiting({ runId, sessionId: session.id, taskId: effectiveTaskId, waiting, reason: 'branch' }),
-      stillWanted: async () => (await prisma.agentRun.findUnique({ where: { id: runId }, select: { status: true } }))?.status === 'RUNNING',
+      ...waitsForRoom,
+      onlyOn: codeWork?.heldOn ?? undefined,
     },
   )
   const containerName = containerResult?.containerName ?? null
   sink.containerName = containerName
   if (containerName) agentContainerManager.markRunStart(containerName)
+  const here = containerName ? hereInCluster() : null
+  const machine = here && containerName ? await machineOf(here.api, containerName) : null
+  if (codeWork) codeWorkIsOn(codeWork, machine)
+  if (here) await prisma.agentRun.update({ where: { id: runId }, data: { machine, awayFromHome: machine !== here.site.machine } })
+  // At home there is nothing to watch: this process stops with that machine.
+  if (here && containerName && machine && machine !== here.site.machine) sink.away = await lostMachines(here.api).watch(containerName, machine)
   if (containerName) sink.resourceBaseline = readContainerCounters(containerName)
 
   // 5. Build run context
@@ -337,7 +327,10 @@ export async function assembleRunLaunch(
   abortControllers.set(runId, controller)
 
   const priorEntryCount = await prisma.transcriptEntry.count({ where: { sessionId: session.id, role: 'ASSISTANT' } })
-  await requireResumableSession(runtime, { session, isNewSession: priorEntryCount === 0, harnessHomeDir: claudeHome.serverDir, workingDirectory: containerResult?.primaryContainerPath ?? workingTreeDir, containerName })
+  const kept = { harnessHomeDir: claudeHome.serverDir, workingDirectory: containerResult?.primaryContainerPath ?? workingTreeDir, containerName }
+  // A first turn cut off by its machine's loss has no reply on record, and may have a harness session.
+  const isNewSession = priorEntryCount === 0 && !(restart && await runtime.sessionExists({ sessionId: session.id, ...kept }))
+  await requireResumableSession(runtime, { session, isNewSession, ...kept })
   const resolvedModel = runModel(runtimeName, session.model, run.model, agent.defaultModel)
 
   // Build system prompt — AgentPromptBuilder is the single owner of all prompt content.
@@ -419,8 +412,8 @@ export async function assembleRunLaunch(
     taskId: run.taskId ?? null,
     projectId,
     model: resolvedModel,
-    isNewSession: priorEntryCount === 0,
-    prompt: run.inputText,
+    isNewSession,
+    prompt: restart && !isNewSession ? continuePrompt(run.inputText) : run.inputText,
     summarise: options.summarise,
     ...(options.pickedSkill ? { pickedSkill: options.pickedSkill } : {}),
     agent: {

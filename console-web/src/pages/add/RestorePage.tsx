@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Button, EmptyState, StatePill } from '@agenthix/ui/primitives'
 import { Card, HowThisWorks, Notice, NOTIFY_HINT, NotifyChoice, PageHeading, Problem } from '../../components'
 import { api } from '../../api/client'
+import { pressFailure, type PressFailure } from '../../api/pressFailure'
 import { useSessionDetails } from '../../auth/useSessionDetails'
 import { navigate } from '../../router'
 import { useFleet, useFleetRead } from '../dashboard/useFleet'
@@ -76,13 +77,13 @@ function Warning({ lost, back, onOpened }: { lost: FleetHost; back: () => void; 
   // The new machine's own setting, asked here; the lost machine's is where it starts.
   const [notify, setNotify] = useState(true)
   const [opening, setOpening] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<PressFailure | null>(null)
   const open = () => {
     setOpening(true)
     setError(null)
     api<OpenedJoin>('/joins', { method: 'POST', body: { restoreMachine: lost.fingerprint, notify } })
       .then(onOpened)
-      .catch((err: unknown) => setError(err instanceof Error ? err.message : String(err)))
+      .catch((err: unknown) => setError(pressFailure('No code was made', err, open)))
       .finally(() => setOpening(false))
   }
   return (
@@ -92,7 +93,7 @@ function Warning({ lost, back, onOpened }: { lost: FleetHost; back: () => void; 
         {warning.paragraphs.map(p => <p key={p} className="mb-1 last:mb-0">{p}</p>)}
       </section>
       <p className="text-small text-text-secondary">{lastHeard(lost.since, new Date())} Every fleet admin and organisation admin is told when it is restored.</p>
-      {error && <Notice kind="alert" title="No code was made">{error}</Notice>}
+      {error && <Notice kind="alert" title={error.title} retry={error.retry}>{error.text}</Notice>}
       <label className="flex items-start gap-2 text-small text-text-primary">
         <input type="checkbox" checked={understood} onChange={e => setUnderstood(e.target.checked)} className="mt-0.5" />
         <span>I understand that {lost.machineName} is replaced, and that what {lost.siteName} did after its backup is lost.</span>
@@ -117,7 +118,7 @@ function Restoring({ lost, opened, pollMs }: { lost: FleetHost; opened: { join: 
     return (
       <>
         <PageHeading title={`Restore ${lost.siteName}`} lede="A machine used the code. Check it is the new machine, and the backup it restores." meta={nudge} />
-        {error && <Notice kind="alert">{error}</Notice>}
+        {error && <Notice kind="alert" title={error.title} retry={error.retry}>{error.text}</Notice>}
         <div className="max-w-2xl">
           <MachineCheck machine={p.machine} warnings={confirmWarning(view, now)} confirmLabel={`Confirm ${p.machine.name} and restore ${lost.siteName}`} busy={busy} onConfirm={confirm} onRefuse={refuse} />
         </div>
@@ -152,7 +153,7 @@ function Restoring({ lost, opened, pollMs }: { lost: FleetHost; opened: { join: 
       )}
       {!ended && (
         <div className="flex max-w-2xl flex-col gap-4">
-          {error && <Notice kind="alert">{error}</Notice>}
+          {error && <Notice kind="alert" title={error.title} retry={error.retry}>{error.text}</Notice>}
           <CodePanel code={join.code} lifetime={codeLifetime(join.expiresAt, at)} command={restoreCommand(address, join.code)} />
           <p className="text-small text-text-secondary">
             On the new machine, where nothing runs yet, its machine admin chooses the backup — the backup location's folder or the export

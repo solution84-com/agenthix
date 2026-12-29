@@ -9,7 +9,7 @@ vi.mock('../../../agents/runtime/AgentEngine', async () => {
   return { maxConcurrentRuns: () => positiveNumberEnv('AGENT_MAX_CONCURRENT_RUNS', 5, { integer: true }) }
 })
 
-import { takeHealth, startHealthReports } from '../siteHealthReport'
+import { reportHealthNow, setMachinesAway, setOlderCopies, startHealthReports, takeHealth } from '../siteHealthReport'
 
 const GIB = 1024 ** 3
 const now = () => new Date('2026-10-09T10:00:00.000Z')
@@ -106,6 +106,37 @@ describe("a site's health report @SC-766", () => {
     })
     expect(health.disk).toBeNull()
     expect(health.runs.running).toBe(0)
+  })
+
+  it('says where older copies are, and which machines may have some @SC-2681', async () => {
+    const older = { on: [{ machine: 'office-2', projectIds: ['p1'] }], silent: ['office-3'] }
+    setOlderCopies(() => older)
+    try {
+      expect((await takeHealth({ docker: dockerAnswering(), countRunning: async () => 0, disk, now })).olderCopies).toEqual(older)
+    } finally {
+      setOlderCopies(() => ({ on: [], silent: [] }))
+    }
+    expect(await takeHealth({ docker: dockerAnswering(), countRunning: async () => 0, disk, now })).not.toHaveProperty('olderCopies')
+  })
+
+  it('says which of its machines are away, at once when told of a change, and nothing once stopped', async () => {
+    const send = vi.fn()
+    const stop = startHealthReports(send, { docker: dockerAnswering(), countRunning: async () => 0, disk, now })
+    await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(1))
+    expect(send.mock.calls[0][0]).not.toHaveProperty('machinesAway')
+    const away = [{ machine: 'office-2', since: now().toISOString(), projectIds: ['p1'] }]
+    setMachinesAway(() => away)
+    try {
+      reportHealthNow()
+      await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(2))
+      expect(send.mock.calls[1][0]).toMatchObject({ machinesAway: away })
+      stop()
+      reportHealthNow()
+      await new Promise(r => setTimeout(r, 50))
+      expect(send).toHaveBeenCalledTimes(2)
+    } finally {
+      setMachinesAway(() => [])
+    }
   })
 
   it('reports at once, then on a timer, until stopped', async () => {

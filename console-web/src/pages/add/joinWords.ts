@@ -30,20 +30,23 @@ export type JoinPhase =
   | { phase: 'arrived'; machine: NonNullable<JoinView['machine']>; warnings: string[] }
   | { phase: 'working'; steps: JoinStep[] }
   | { phase: 'done'; siteName: string; steps: JoinStep[]; note: string | null }
-  | { phase: 'failed'; problem: string; steps: JoinStep[]; canRetry: boolean }
+  | { phase: 'failed'; problem: string; siteName: string; steps: JoinStep[]; canRetry: boolean }
   | { phase: 'expired' }
   | { phase: 'refused' }
 
-const STEPS = ['Machine confirmed, identities pinned', 'The site installed and started on it', 'Registered with HQ, by the Fleet Console']
+const SITE_STEPS = ['Machine confirmed, identities pinned', 'The site installed and started on it', 'Registered with HQ, by the Fleet Console']
+/** A further machine for a site that runs already. */
+export const MACHINE_STEPS = ['Machine confirmed, identities pinned', "Checked, and joined to the site's other machines over an encrypted link"]
 
-const steps = (done: number, failedAt: number | null = null): JoinStep[] =>
-  STEPS.map((label, i) => ({ label, state: i < done ? 'done' : i === failedAt ? 'failed' : i === done && failedAt === null ? 'current' : 'todo' }))
+const stepsOf = (labels: string[]) => (done: number, failedAt: number | null = null): JoinStep[] =>
+  labels.map((label, i) => ({ label, state: i < done ? 'done' : i === failedAt ? 'failed' : i === done && failedAt === null ? 'current' : 'todo' }))
 
 /**
  * `view` null: the Fleet Console no longer knows the code — it ran out, or was withdrawn. `refused`: this screen
  * refused the machine, and the code is spent.
  */
-export function joinPhase(view: JoinView | null, now: Date, refused = false): JoinPhase {
+export function joinPhase(view: JoinView | null, now: Date, refused = false, labels = SITE_STEPS): JoinPhase {
+  const steps = stepsOf(labels)
   if (refused) return { phase: 'refused' }
   if (!view) return { phase: 'expired' }
   const open = view.state === 'waiting' || view.state === 'confirming'
@@ -60,12 +63,12 @@ export function joinPhase(view: JoinView | null, now: Date, refused = false): Jo
     case 'restoring':
       return { phase: 'working', steps: steps(1) }
     case 'done':
-      return { phase: 'done', siteName: view.siteName ?? view.machine?.name ?? 'The site', steps: steps(STEPS.length), note: view.problem }
+      return { phase: 'done', siteName: view.siteName ?? view.machine?.name ?? 'The site', steps: steps(labels.length), note: view.problem }
     case 'failed': {
       // A site name is given only once the machine was accepted: then confirming again installs the site again.
       const accepted = view.siteName !== null
       return {
-        phase: 'failed', problem: view.problem ?? 'The site could not be added.',
+        phase: 'failed', problem: view.problem ?? 'The site could not be added.', siteName: view.siteName ?? view.machine?.name ?? '',
         steps: accepted ? steps(1, 1) : steps(0, 0), canRetry: accepted,
       }
     }
@@ -84,7 +87,10 @@ export function codeLifetime(expiresAt: string, givenAt: Date): string {
   return `Works once, for the next ${minutes === 1 ? 'minute' : `${minutes} minutes`}.`
 }
 
+/** Stands in a command for HQ's address until it is read. */
+export const NO_ADDRESS = '<hq address>'
+
 /** What the machine admin runs on the new machine. Without HQ's address, it says where the address goes. */
 export function connectCommand(hqAddress: string | null, code: string): string {
-  return `${BRANDING.cliCommand} console connect ${hqAddress ?? '<hq address>'} ${code}`
+  return `${BRANDING.cliCommand} console connect ${hqAddress ?? NO_ADDRESS} ${code}`
 }

@@ -42,9 +42,10 @@ export async function untilSwitched(workspaceId: string | null | undefined): Pro
 }
 
 /** A site-only folder to build in, removed after `work` whatever happens. */
-export async function withCodeWorkFolder<T>(work: (dir: string) => Promise<T>): Promise<T> {
-  await fs.mkdir(getCodeWorkDir(), { recursive: true })
-  const dir = await fs.mkdtemp(path.join(getCodeWorkDir(), 'w-'))
+export async function withCodeWorkFolder<T>(place: Pick<WorkspaceRepoRef, 'ownerType' | 'ownerId'>, work: (dir: string) => Promise<T>): Promise<T> {
+  const all = getCodeWorkDir(place.ownerType, place.ownerId)
+  await fs.mkdir(all, { recursive: true })
+  const dir = await fs.mkdtemp(path.join(all, 'w-'))
   try {
     return await work(dir)
   } finally {
@@ -67,7 +68,7 @@ export async function becomeRepository<T>(
   const run = (async () => {
     if (previous) await previous.catch(() => {})
     if (await isCodeWorkspace(ws)) throw new AlreadyRepository(`workspace ${ws.workspaceId} is already a repository`)
-    return withCodeWorkFolder(async work => {
+    return withCodeWorkFolder(ws, async work => {
       const repo = path.join(work, 'repo')
       const boundary = placeContainerDir(ws.ownerType, ws.ownerId)
       if (from === 'files') await copyOutOfBoundary(boundary, `workspaces/${ws.workspaceId}`, repo)

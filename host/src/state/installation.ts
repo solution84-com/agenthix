@@ -9,7 +9,8 @@
  * install. The ports and the agent block are filled in by the commands that choose them, and read back by every
  * operation after.
  */
-import type { InstallNamespace } from '@agenthix/core'
+import { isIPv4 } from 'node:net'
+import { isFingerprint, isMembershipId, isSiteFolder, type InstallNamespace } from '@agenthix/core'
 import type { StateFolder } from './folder'
 import { namesFor, VALID_NAMESPACE, type InstallNames } from './namespace'
 
@@ -29,6 +30,63 @@ export type Installation = {
    * the Docker socket, and no Fleet Console. Absent on every other installation.
    */
   demo?: true
+  /** The cluster its site runs in, and this machine in it (ADR-0240). Absent where the site runs in Docker. */
+  cluster?: ClusterMachine
+  /** The folder this machine kept of a Site it left with projects' files on it, and its name there (cluster/kept.ts). */
+  kept?: KeptFolder
+}
+
+export type KeptFolder = { machine: string; folder: string }
+
+export type ClusterMachine = {
+  /** This machine's name in the cluster. */
+  machine: string
+  /** The address the Site's other machines reach it on. */
+  address: string
+  /** On the Site's first machine: the ones it let in since. `fingerprint` is their host service's. */
+  others?: OtherMachine[]
+  /** On the Site's first machine: the ones a person has switched Computers off for. */
+  computersOff?: string[]
+  /** And the ones a person has switched them on for, which a machine that is itself a virtual machine needs. */
+  computersOn?: string[]
+  /** On a machine that joined: where the first one answers, the addresses of all of them, the Site's folder, and the id of this joining. */
+  joined?: { server: string; machines: string[]; root: string; membershipId: string }
+}
+
+/** `membershipId`: new each time a machine is let in, while its name is another's once it has left. */
+export type OtherMachine = { machine: string; address: string; fingerprint: string; membershipId: string }
+
+/** Every address of the Site's machines that this one knows, its own included. */
+export const clusterAddresses = (c: ClusterMachine): string[] =>
+  [...new Set([c.address, ...(c.others ?? []).map(o => o.address), ...(c.joined?.machines ?? [])])].sort()
+
+const NODE_NAME = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/
+const isAddress = (v: unknown): v is string => typeof v === 'string' && isIPv4(v)
+const isNamed = (v: unknown): v is { machine: string; address: string } => {
+  const m = v as { machine?: unknown; address?: unknown } | null
+  return typeof m?.machine === 'string' && NODE_NAME.test(m.machine) && isAddress(m.address)
+}
+const isCluster = (v: unknown): v is ClusterMachine => {
+  if (!isNamed(v)) return false
+  const { others, joined, computersOff, computersOn } = v as { others?: unknown; joined?: unknown; computersOff?: unknown; computersOn?: unknown }
+  const j = joined as { server?: unknown; machines?: unknown; root?: unknown; membershipId?: unknown } | null | undefined
+  const isNodes = (l: unknown) => l === undefined || (Array.isArray(l) && l.every(m => typeof m === 'string' && NODE_NAME.test(m)))
+  return isNodes(computersOff) && isNodes(computersOn)
+    && (others === undefined || (Array.isArray(others) && others.every(o => isNamed(o) && isFingerprint((o as { fingerprint?: unknown }).fingerprint) && isMembershipId((o as { membershipId?: unknown }).membershipId))))
+    && (j === undefined || (isAddress(j?.server) && Array.isArray(j?.machines) && j.machines.every(isAddress) && isSiteFolder(j.root) && isMembershipId(j.membershipId)))
+}
+/** Field by field, so nothing else the file holds is carried on. */
+const clusterFrom = (c: ClusterMachine): ClusterMachine => ({
+  machine: c.machine, address: c.address,
+  ...(c.others ? { others: c.others.map(o => ({ machine: o.machine, address: o.address, fingerprint: o.fingerprint, membershipId: o.membershipId })) } : {}),
+  ...(c.computersOff?.length ? { computersOff: [...c.computersOff] } : {}),
+  ...(c.computersOn?.length ? { computersOn: [...c.computersOn] } : {}),
+  ...(c.joined ? { joined: { server: c.joined.server, machines: [...c.joined.machines], root: c.joined.root, membershipId: c.joined.membershipId } } : {}),
+})
+
+const isKept = (v: unknown): v is KeptFolder => {
+  const k = v as { machine?: unknown; folder?: unknown } | null
+  return typeof k?.machine === 'string' && NODE_NAME.test(k.machine) && isSiteFolder(k.folder)
 }
 
 const isPort = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= 65535
@@ -42,10 +100,11 @@ function parse(raw: unknown, file: string): Installation {
   const agentRange = r?.agentRange ?? null
   if (!r || typeof r.namespace !== 'string' || !VALID_NAMESPACE.test(r.namespace) || hq === undefined || fleetConsole === undefined
     || (agentRange !== null && typeof agentRange !== 'string') || typeof r.recordedAt !== 'string'
-    || (r.demo !== undefined && r.demo !== true)) {
+    || (r.demo !== undefined && r.demo !== true) || (r.cluster !== undefined && !isCluster(r.cluster))
+    || (r.kept !== undefined && !isKept(r.kept))) {
     throw new Error(`${file} does not hold an installation the host service reads; it is left as it is.`)
   }
-  return { namespace: r.namespace, ports: { hq, console: fleetConsole }, agentRange, recordedAt: r.recordedAt, ...(r.demo ? { demo: true as const } : {}) }
+  return { namespace: r.namespace, ports: { hq, console: fleetConsole }, agentRange, recordedAt: r.recordedAt, ...(r.demo ? { demo: true as const } : {}), ...(r.cluster ? { cluster: clusterFrom(r.cluster) } : {}), ...(r.kept ? { kept: { machine: r.kept.machine, folder: r.kept.folder } } : {}) }
 }
 
 /** The installation recorded in `state`; null before the host service has first started. Throws when it is unreadable. */
@@ -134,6 +193,25 @@ export function recordPorts(state: StateFolder, ports: Partial<InstallationPorts
   const installation: Installation = { ...before, ports: { ...before.ports, ...ports } }
   state.writeJson([FILE], installation)
   return installation
+}
+
+/** Records the cluster this installation's site runs in, keeping the rest of the record as it is. */
+export function recordCluster(state: StateFolder, cluster: ClusterMachine): void {
+  state.writeJson([FILE], { ...installationOf(state), cluster })
+}
+
+/** Forgets the cluster, once this machine has left it. */
+export function forgetCluster(state: StateFolder): void {
+  const installation: Installation = { ...installationOf(state) }
+  delete installation.cluster
+  state.writeJson([FILE], installation)
+}
+
+/** Records what is kept of a Site this machine left, or that nothing is, keeping the rest of the record as it is. */
+export function recordKept(state: StateFolder, kept: KeptFolder | null): void {
+  const installation: Installation = { ...installationOf(state) }
+  delete installation.kept
+  state.writeJson([FILE], { ...installation, ...(kept ? { kept } : {}) })
 }
 
 /** Records the agents' address block a site's first install chose, keeping the rest of the record as it is. */

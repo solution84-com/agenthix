@@ -37,6 +37,7 @@ const h = vi.hoisted(() => ({
 
 function matchesWhere(row: Record<string, unknown>, where: Record<string, unknown>): boolean {
   return Object.entries(where).every(([key, cond]) => {
+    if (key === 'AND') return (cond as Record<string, unknown>[]).every(c => matchesWhere(row, c))
     const value = row[key]
     if (cond && typeof cond === 'object') {
       const c = cond as { in?: unknown[]; not?: unknown }

@@ -117,7 +117,7 @@ describe('files/ backed up to GitHub, the one exception', () => {
     expect(await git(filesFolder(), 'rev-parse', 'HEAD')).toBe(await git(remote, 'rev-parse', 'main'))
     expect(await fs.readdir(filesFolder())).toEqual(expect.arrayContaining(['.git', 'notes.md']))
     // Nothing of the site's own copy is left behind.
-    expect(await fs.readdir(path.join(root, 'code', '.work'))).toEqual([])
+    expect(await fs.readdir(path.join(root, 'projects', 'p1', 'code', '.work'))).toEqual([])
   })
 
   it('refuses a .git holding a symbolic link, which git on this machine would follow, and pushes nothing', async () => {

@@ -63,19 +63,23 @@ import { Logger } from '../../server/utils/logger'
 import type { RunEvent, RunOptions, RunOutcome } from './types'
 import { prisma } from '#db'
 import type { AgentSession } from '@prisma/client'
-import { startCapabilityRenewal } from './capabilityRenewal'
+import { holdCapability, startCapabilityRenewal, type CapabilityHolder } from './capabilityRenewal'
 import { renewCapabilityViaHq } from '../../server/hq/capabilityRenewClient'
 import { KeyedAsyncQueue, GlobalSlots } from './runQueue'
 import { runQueueKey } from './runQueueKey'
-import { assembleRunLaunch, type RunLaunchSink } from './runLaunch'
-import { consumeRunEvents, newStreamedRun } from './runEventLoop'
+import { assembleRunLaunch } from './runLaunch'
+import type { RunLaunchSink } from './runLaunchSink'
+import { consumeRunEvents } from './runEventLoop'
 import { completeRun } from './runCompletion'
-import { failRun, type FailedTurn } from './runFailure'
+import { failRun } from './runFailure'
+import { MOST_RESTARTS, newGoingRun, RECONNECT_NOTICE, RESTART_NOTICE, restarted, whatWasLost, type GoingRun } from './runRestart'
 import { turnStop, type StopReason } from './turnStop'
 import { pauseRun } from './runPause'
-import { startRunLimitWatch, type RunLimitWatch } from './runLimitWatch'
+import { startRunLimitWatch } from './runLimitWatch'
 import { createRunLaunchSink, releaseRunResources } from './runCleanup'
-import { stopGateRun } from './toolGateRuns'
+import { restartGateRun, stopGateRun } from './toolGateRuns'
+import { checkLines } from '../cluster/lostLines'
+import { agentContainerManager } from './AgentContainerManager'
 import { conversationLifecycle } from './conversationLifecycle'
 import { ConversationClosedError } from './sessionExistenceCheck'
 import { siteCeilings } from './containerLimits'
@@ -112,6 +116,8 @@ export class AgentEngine {
   private abortControllers = new Map<string, AbortController>()
   /** Why a running turn was cancelled, for the turn's own end to record (turnStop.ts). */
   private stopReasons = new Map<string, StopReason>()
+  /** Where each run is at work, on a cluster. */
+  private podOf = new Map<string, string>()
 
   /**
    * Single entry point for all agent runs.
@@ -140,11 +146,31 @@ export class AgentEngine {
   async run(runId: string, options: RunOptions): Promise<RunOutcome | undefined> {
     // Strip routing-only flag before passing to processRun
     const { queued: _, ...execOptions } = options
+    // §2a: one renewal for all of the run, its waits included, so a run that had to wait long still starts.
+    const capability = holdCapability(execOptions.capabilityJwt)
+    const renewal = startCapabilityRenewal({
+      holder: capability,
+      renew: async (currentJwt) => renewCapabilityViaHq(currentJwt),
+      onError: (err) => logger.warn(`Run ${runId} capability renewal failed (honouring until expiry): ${err.message}`),
+    })
+    try {
+      return await this.runInTurn(runId, options.queued === true, execOptions, capability)
+    } finally {
+      renewal.stop()
+    }
+  }
 
+  private async runInTurn(
+    runId: string, queued: boolean, options: Omit<RunOptions, 'queued'>, capability: CapabilityHolder,
+  ): Promise<RunOutcome | undefined> {
     const runWithSlot = async (session: AgentSession | null): Promise<RunOutcome | undefined> => {
       await this.acquireSlot(runId, session)
+      const going = newGoingRun(capability)
       try {
-        return await this.processRun(runId, execOptions, session)
+        for (;;) {
+          const outcome = await this.processRun(runId, options, session, going)
+          if (outcome !== 'restart') return outcome
+        }
       } finally {
         this.processingRunIds.delete(runId)
         this.abortControllers.delete(runId)
@@ -152,7 +178,7 @@ export class AgentEngine {
       }
     }
 
-    if (options.queued === true) {
+    if (queued) {
       // Chat path: dedup, then the session queue
       if (this.processingRunIds.has(runId)) {
         logger.info(`Run ${runId} already in flight. Deduplicating trigger.`)
@@ -284,7 +310,10 @@ export class AgentEngine {
     const controller = this.abortControllers.get(runId)
     if (controller) {
       logger.info(`Stopping run ${runId} via signal...`)
-      controller.abort()
+      // An agent whose connection is dead isn't told to stop by ending it, so that is found out first.
+      const checked = checkLines(this.podOf.get(runId) ?? null)
+      if (checked) void checked.finally(() => controller.abort())
+      else controller.abort()
       this.abortControllers.delete(runId)
     }
     const { error } = turnStop(stopReason)
@@ -303,15 +332,12 @@ export class AgentEngine {
     runId: string,
     options: Omit<RunOptions, 'queued'>,
     sessionRow: AgentSession | null,
-  ): Promise<RunOutcome | undefined> {
-    logger.info(`>>> Processing run ${runId}`)
+    /** What it keeps when its machine is lost and it goes on in another container (runRestart.ts). */
+    going: GoingRun,
+  ): Promise<RunOutcome | 'restart' | undefined> {
+    logger.info(`>>> Processing run ${runId}${going.restarts ? ', again' : ''}`)
     const ctx = options.dispatchContext
-    // §2a: capability renewal for this run. Declared here (not inside try) so the
-    // `finally` below can always stop it, however the try exits — normal completion,
-    // thrown error, or an aborted run that falls through to normal completion.
-    let renewal: { stop(): void } | null = null
-    // The run's time and turn limits, watched from launch to the end of the run.
-    let limitWatch: RunLimitWatch | null = null
+    const began = Date.now()
     // Mutated by assembleRunLaunch (runLaunch.ts) as soon as each value exists —
     // so the `catch`/`finally` below see them even when launch itself throws
     // partway through (see runLaunch.ts's own doc comment for why a mutable sink,
@@ -326,30 +352,28 @@ export class AgentEngine {
     const conversationId = sessionRow?.id ?? null
     if (conversationId) await conversationLifecycle.turnStarting(conversationId)
     let conversationClosed = false
+    let restarting = false
+    let completed = false
     // Filled as the turn streams, so a turn that throws part way still records what it did.
-    const turn: FailedTurn = { streamed: newStreamedRun() }
+    const { turn } = going
 
     try {
-      const launch = await assembleRunLaunch(runId, options, ctx, sink, this.abortControllers, sessionRow)
+      const launch = await assembleRunLaunch(runId, options, going.capability, ctx, sink, this.abortControllers, sessionRow, going.restarts > 0)
       if (launch.kind === 'skip') {
+        // Stopped between its two containers: nothing else tells hq.
+        if (going.restarts) throw Object.assign(new Error('Cancelled'), { name: 'AbortError' })
         await reportSkippedRunTitle(sink.run, ctx.agent, options.sessionTitle)
         return undefined
       }
       launched = true
+      if (sink.pod) this.podOf.set(runId, sink.pod)
       const { run, agent, session, context, resolvedModel, runtime, controller } = launch
       conversationLifecycle.turnLaunched(session.id, {
         containerName: launch.containerName, runtime, runStagingServerDir: context.runStaging.serverDir,
       })
 
-      renewal = context.capability
-        ? startCapabilityRenewal({
-            holder: context.capability,
-            renew: async (currentJwt) => renewCapabilityViaHq(currentJwt),
-            onError: (err) => logger.warn(`Run ${runId} capability renewal failed (honouring until expiry): ${err.message}`),
-          })
-        : null
-
-      limitWatch = startRunLimitWatch(options.runLimits, options.startedBy, (kind, limits) => {
+      // The run's time and turn limits, watched from its first launch to its end.
+      going.limitWatch ??= startRunLimitWatch(options.runLimits, options.startedBy, (kind, limits) => {
         logger.warn(`Run ${runId} reached its ${kind === 'time' ? 'time' : 'turn'} limit — stopping it`)
         void this.stopRun(runId, { limit: kind, limits })
       })
@@ -359,13 +383,14 @@ export class AgentEngine {
       const events: AsyncIterable<RunEvent> = controller.signal.aborted ? (async function* () {})() : runtime.run(context)
       const streamed = await consumeRunEvents(events, {
         runId, sessionId: session.id, taskId: run.taskId ?? null, signal: controller.signal,
-        onModelRoundTrip: () => limitWatch?.roundTrip(),
+        onModelRoundTrip: () => going.limitWatch?.roundTrip(),
       }, turn.streamed)
       // A stopped turn is CANCELLED, whatever the harness said after the stop.
       const stopped = controller.signal.aborted || streamed.runCancelled
         ? turnStop(this.stopReasons.get(runId))
         : undefined
       if (!stopped && streamed.runFailed) throw new Error(streamed.runError ?? 'Run failed')
+      completed = !stopped
 
       return await completeRun({
         runId, sessionId: session.id, taskId: run.taskId ?? null, agent, resolvedModel, streamed, options, stopped,
@@ -373,20 +398,53 @@ export class AgentEngine {
       })
     } catch (error) {
       conversationClosed = error instanceof ConversationClosedError
-      if (this.stopReasons.has(runId)) turn.stopped = turnStop(this.stopReasons.get(runId))
-      return await failRun(runId, error as { name?: string; message?: string }, options, ctx, sink, turn)
+      const { run } = sink
+      const wanted = () => !this.stopReasons.has(runId)
+      const lost = run && wanted() && going.restarts < MOST_RESTARTS ? await whatWasLost(sink, began) : null
+      if (run && lost && wanted()) {
+        logger.warn(`Run ${runId} lost its ${lost}, and goes on in a new container`)
+        const { sessionId, taskId } = run
+        siteStream.stream({
+          sessionId, runId, taskId, targetRoom: 'session',
+          name: 'agentRunNotice', data: { runId, notice: lost === 'machine' ? RESTART_NOTICE : RECONNECT_NOTICE },
+        })
+        // It keeps its branch's copy and its credentials meanwhile, and the old agent is allowed nothing more.
+        restartGateRun(runId)
+        if (sink.containerName) {
+          await agentContainerManager.untilStopped(sink.containerName, {
+            stillWanted: async () => wanted(),
+            onWaitForRoom: (waiting, reason) => siteStream.waiting({ runId, sessionId, taskId, waiting, reason }),
+          }).catch((err: unknown) => logger.info(`Run ${runId}: ${err instanceof Error ? err.message : String(err)}`))
+        }
+        if (wanted()) {
+          restarted(going)
+          restarting = true
+          return 'restart'
+        }
+      }
+      let why = error as { name?: string; message?: string }
+      if (this.stopReasons.has(runId)) {
+        // As above, whatever the harness said: a run paused for a move that ended as failed would never go on.
+        turn.stopped = turnStop(this.stopReasons.get(runId))
+        logger.info(`Run ${runId} was stopped; its harness said: ${why.message ?? String(why)}`)
+        if (!conversationClosed) why = { name: 'AbortError', message: turn.stopped.error }
+      }
+      return await failRun(runId, why, options, ctx, sink, turn)
     } finally {
-      limitWatch?.stop()
-      this.stopReasons.delete(runId)
+      if (!restarting) going.limitWatch?.stop()
+      this.podOf.delete(runId)
       // The turn is over: the gate allows nothing more for it.
-      if (launched) stopGateRun(runId)
+      if (launched && !restarting) stopGateRun(runId)
+      // One that doesn't go on leaves no agent at work either, whose connection was lost.
+      if (launched && !restarting && !completed) await whatWasLost(sink, began).catch(() => null)
+      this.stopReasons.delete(runId)
       if (conversationId) {
         await conversationLifecycle.turnEnded(conversationId, {
           ended: conversationClosed,
           fallback: { containerName: sink.containerName, runtimeName: sessionRow?.runtime ?? null, runStagingServerDir: sink.runStaging ?? null },
         })
       }
-      await releaseRunResources(sink, renewal)
+      await releaseRunResources(sink)
     }
   }
 }

@@ -26,15 +26,18 @@ const runTask: Spy<Real.TaskRunner['runTask']> = vi.fn(async (taskId, agent, sta
 const startNext: Spy<Real.TaskRunner['startNext']> = vi.fn(async () => null)
 const triggerNext: Spy<Real.TaskRunner['triggerNext']> = vi.fn(async () => {})
 const drainHeldTasks: Spy<Real.TaskRunner['drainHeldTasks']> = vi.fn(async () => {})
+/** No task is held for any site. */
+const hasHeldTasks: Spy<Real.TaskRunner['hasHeldTasks']> = vi.fn(async () => false)
 const failTasksForRevokedSite: Spy<Real.TaskRunner['failTasksForRevokedSite']> = vi.fn(async () => {})
 
-export const taskRunner = { runTask, startNext, triggerNext, drainHeldTasks, failTasksForRevokedSite }
+export const taskRunner = { runTask, startNext, triggerNext, drainHeldTasks, hasHeldTasks, failTasksForRevokedSite }
 
 export class TaskRunner {
   runTask = runTask
   startNext = startNext
   triggerNext = triggerNext
   drainHeldTasks = drainHeldTasks
+  hasHeldTasks = hasHeldTasks
   failTasksForRevokedSite = failTasksForRevokedSite
 }
 

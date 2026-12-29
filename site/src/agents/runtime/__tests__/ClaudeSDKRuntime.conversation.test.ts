@@ -42,6 +42,7 @@ import { resolveRelayToken } from '../../../server/modelRelay/relayTokens'
 import type { RunContext, RunEvent } from '../types'
 import { fakeClaudeQueries, type FakeClaudeQuery } from './fakeClaudeQuery'
 import { claudeTestContext } from './claudeTestContext'
+import { lineLost, podSeen } from '../../cluster/lostLines'
 
 let home: string
 const runtime = new ClaudeSDKRuntime()
@@ -269,6 +270,26 @@ describe('one claude process per conversation', () => {
 
     expect(fake.started).toHaveLength(2)
     expect(optionsOf(fake.started[1]!)).toMatchObject({ resume: 'session-1' })
+  })
+
+  it('tries a turn again in a new process, but not while the last one may still be at work @SC-2635', async () => {
+    podSeen('c1', 'pod-1')
+    let drops = false
+    const fake = useFake((t, _, q) => {
+      if (t !== 2) return []
+      // It ends before it answers anything.
+      Object.assign(q, { emit: () => {} })
+      if (drops) lineLost('c1', 'pod-1', 'it closed')
+      q.die()
+      return []
+    })
+    await turn({ containerName: 'c1' })
+    expect(statusOf(await turn({ runId: 'run-2', isNewSession: false, containerName: 'c1' }))).toMatchObject({ status: 'completed' })
+    expect(fake.started).toHaveLength(2)
+
+    drops = true
+    await expect(turn({ runId: 'run-3', isNewSession: false, containerName: 'c1' })).rejects.toThrow()
+    expect(fake.started).toHaveLength(2)
   })
 
   it('replaces the process after a failed turn', async () => {

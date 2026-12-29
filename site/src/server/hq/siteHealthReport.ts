@@ -1,7 +1,8 @@
 import { statfs } from 'node:fs/promises'
 import os from 'node:os'
-import { SITE_HEALTH_INTERVAL_MS, machineMemoryNearlyFull, type SiteHealth } from '@agenthix/core'
+import { SITE_HEALTH_INTERVAL_MS, machineMemoryNearlyFull, type MachineAway, type OlderCopiesReport, type ProjectLock, type SiteHealth } from '@agenthix/core'
 import { prisma } from '#db'
+import { inCluster } from '../../agents/cluster/here'
 import { dockerWithin } from '../../agents/runtime/containerLifecycle'
 import { maxConcurrentRuns } from '../../agents/runtime/AgentEngine'
 import { siteCeilings } from '../../agents/runtime/containerLimits'
@@ -9,7 +10,7 @@ import { getStorageRoot } from '../storage/paths'
 import { readMacAvailableBytes } from './macMemory'
 import { branchCopiesReport } from './branchCopiesSize'
 import { runtimeCheck } from './runtimeCheck'
-import { executorImageReport } from './executorImageReport'
+import { clusterExecutorImage, executorImageReport } from './executorImageReport'
 import { executorImageName } from '../../agents/runtime/agentImage'
 import { livePreviewsCapacity } from '../livePreviews/livePreviewCapacity'
 
@@ -65,13 +66,16 @@ async function diskOf(path: string): Promise<{ freeBytes: number; totalBytes: nu
 export async function takeHealth(deps: HealthDeps = {}): Promise<SiteHealth> {
   const docker = deps.docker ?? ((args: string[]) => dockerWithin(args, IMAGE_VERSION_TIMEOUT_MS))
   const [check, running, disk] = await Promise.all([
-    runtimeCheck({ docker }),
+    runtimeCheck(deps),
     (deps.countRunning ?? (() => prisma.agentRun.count({ where: { status: 'RUNNING' } })))().catch(() => 0),
     (deps.disk ?? diskOf)(getStorageRoot()).catch(() => null),
   ])
+  const away = machinesAway()
+  const older = olderCopies()
+  const locks = projectLocks()
   const dockerRunning = check.containerRuntime === 'available'
   const executorImage = dockerRunning
-    ? await executorImageReport(docker)
+    ? inCluster() && !deps.docker ? clusterExecutorImage() : await executorImageReport(docker)
     : { name: executorImageName(), present: false, digest: null, release: null, toolsKey: null }
   return {
     takenAt: (deps.now ?? (() => new Date()))().toISOString(),
@@ -90,9 +94,28 @@ export async function takeHealth(deps: HealthDeps = {}): Promise<SiteHealth> {
     // A condition, never a figure (spec §10).
     memoryNearlyFull: memoryCondition((deps.memory ?? machineMemory)()),
     branchCopies: await (deps.branchCopies ?? (() => branchCopiesReport(getStorageRoot())))(),
+    ...(away.length ? { machinesAway: away } : {}),
+    ...(older.on.length || older.silent.length ? { olderCopies: older } : {}),
+    ...(locks.length ? { projectLocks: locks } : {}),
     ...await (deps.livePreviews ?? livePreviewsCapacity)().then(c => (c ? { livePreviews: c } : {}), () => ({})),
   }
 }
+
+/** Given by the lines to the other machines, where the Site has any (homes/startHomeLinks.ts). */
+let machinesAway: () => MachineAway[] = () => []
+export const setMachinesAway = (source: () => MachineAway[]): void => { machinesAway = source }
+
+/** Given by the look at the machines (homes/homeUpkeep.ts). */
+let olderCopies: () => OlderCopiesReport = () => ({ on: [], silent: [] })
+export const setOlderCopies = (source: () => OlderCopiesReport): void => { olderCopies = source }
+
+/** Given by the moves (homes/moveLock.ts). */
+let projectLocks: () => ProjectLock[] = () => []
+export const setProjectLocks = (source: () => ProjectLock[]): void => { projectLocks = source }
+
+let reporting: (() => void) | null = null
+/** A report between the regular ones, of a change that isn't to wait; nothing while hq isn't connected, which is told when it is. */
+export const reportHealthNow = (): void => reporting?.()
 
 /**
  * Reports health while the control channel is open: at once, then every
@@ -105,10 +128,12 @@ export function startHealthReports(send: (health: SiteHealth) => void, deps: Hea
     void takeHealth(deps).then((h) => { if (!stopped) send(h) }).catch(() => {})
   }
   report()
+  reporting = report
   const timer = setInterval(report, SITE_HEALTH_INTERVAL_MS)
   timer.unref?.()
   return () => {
     stopped = true
+    if (reporting === report) reporting = null
     clearInterval(timer)
   }
 }

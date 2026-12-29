@@ -10,7 +10,7 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { randomUUID, createHash } from 'node:crypto'
 import {
-  PACKAGE_FORMAT_VERSION, PACKAGE_MAX_BYTES, PACKAGE_DIGEST_PATTERN, SKILL_TREE_MAX_DEPTH, SKILL_TREE_MAX_ENTRIES,
+  CLUSTER_ENV, PACKAGE_FORMAT_VERSION, PACKAGE_MAX_BYTES, PACKAGE_DIGEST_PATTERN, SKILL_TREE_MAX_DEPTH, SKILL_TREE_MAX_ENTRIES,
   checkAssetFileList, isPackageRef, isValidPackagePath, packageDigestInput,
   type PackageContents, type PackageRef, type PackageTransfer,
 } from '@agenthix/core'
@@ -35,8 +35,9 @@ const META_FILE = 'package.json'
 const FILES_DIR = 'files'
 export const INCOMING_DIR = '.incoming'
 
+/** One for the whole Site: a process for another machine of it reads the first one's, which the Site's own writes. */
 export function getPackageCacheRoot(): string {
-  return path.join(getSiteRoot(), 'packages')
+  return process.env[CLUSTER_ENV.packages]?.trim() || path.join(getSiteRoot(), 'packages')
 }
 
 export function packageDir(ref: PackageRef): string {

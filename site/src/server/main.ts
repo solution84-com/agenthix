@@ -11,25 +11,35 @@ import { createShutdown, installShutdownSignals } from './shutdown'
 import { Logger } from './utils/logger'
 import { startLogFile } from './utils/logFile'
 import { getSiteRoot } from '../agents/agentDiskPaths'
+import { bootHome } from './homes/homeBoot'
+import { homeLinks } from './homes/homeLinks'
+import { isHomeProcess } from './homes/homes'
 
 const logger = new Logger('server')
 
 async function main(): Promise<void> {
   // This site's own log, kept under its data folder (adr-0106). Without SITE_ROOT the
   // boot below refuses to start, and says so on standard output.
-  if (process.env.SITE_ROOT?.trim()) startLogFile(path.join(getSiteRoot(), 'logs'))
+  // A process of another machine of this Site hands its lines to the Site's own (homes/homeBoot.ts).
+  if (process.env.SITE_ROOT?.trim() && !isHomeProcess()) startLogFile(path.join(getSiteRoot(), 'logs'))
   const port = Number(process.env.PORT || 4201)
   const server = http.createServer(createApp())
+  let stopHome = () => {}
 
   installShutdownSignals(createShutdown({
     server,
-    stopHqLink: () => hqConnectionManager.stop(),
+    stopHqLink: () => {
+      hqConnectionManager.stop()
+      homeLinks()?.stop()
+      stopHome()
+    },
     disconnectDb: () => prisma.$disconnect(),
     exit: code => process.exit(code),
     log: line => logger.info(line),
   }))
 
-  await setupServer()
+  if (isHomeProcess()) stopHome = await bootHome()
+  else await setupServer()
 
   server.on('error', (err: NodeJS.ErrnoException) => {
     if (err.syscall !== 'listen') throw err

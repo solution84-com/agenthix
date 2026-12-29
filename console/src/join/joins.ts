@@ -16,7 +16,7 @@
 import { randomUUID } from 'node:crypto'
 import {
   JOIN_CODE_TTL_MS, formatFingerprint, formatJoinCode, isPublishedVersion, parseRestoreClaim,
-  type HostActor, type HostIdentity, type JoinPurpose, type JoinRestoreClaim,
+  type HostActor, type HostIdentity, type JoinPurpose, type JoinRestoreClaim, sameSiteName,
 } from '@agenthix/core'
 import {
   fingerprintOf, generateJoinCode, isHostIdentity, joinLookup, consoleJoinBinding, verifyHostJoinBinding,
@@ -25,10 +25,12 @@ import {
 import type { Activity } from '../activity'
 import type { HqLink } from '../hq/link'
 import type { PinnedHost, PinnedHosts } from '../state/hosts'
+import { addMachine } from './addMachine'
 import { installSite } from './installSite'
 import { restoreSite } from './restoreSite'
 import { hqClaimHolder, inFleetOnline, view, type JoinView } from './view'
-import { nameTakenBy, nameTakenText } from './names'
+import { nameTakenBy, nameTakenText, siteNameTaken } from './names'
+import { lostHqMachines, replaceLost } from './restoredHq'
 import type { HostCommands } from '../hosts/commands'
 import type { Presence } from '../hosts/presence'
 
@@ -134,6 +136,16 @@ export class Joins {
     return { ...view(join, this.deps.hosts, this.deps.presence), code: formatJoinCode(join.code!) }
   }
 
+  /** A code for *Add a machine to this Site*: `first` is the fingerprint of the site's first machine. */
+  async openMachine(by: FleetAdmin, first: string, notify = true): Promise<JoinView & { code: string }> {
+    const to = this.deps.hosts.byFingerprint(first)
+    if (!to || to.memberOf || (!to.executionSiteId && !to.hqMachine)) throw new JoinError(404, 'That machine carries no site in the fleet.')
+    const join = await this.create({ kind: 'addMachine', first }, JOIN_CODE_TTL_MS, false, notify)
+    join.siteName = to.siteName
+    await this.deps.activity.record(by.userId, 'machine.addStarted', `A one-time code to add a machine to ${to.siteName}`, false)
+    return { ...view(join, this.deps.hosts, this.deps.presence), code: formatJoinCode(join.code!) }
+  }
+
   /** A code for hq's own machine, asked for by the host service at install; this join alone confirms itself. */
   async openLocal(ttlMs: number): Promise<{ code: string }> {
     const join = await this.create({ kind: 'add' }, ttlMs, true)
@@ -185,8 +197,7 @@ export class Joins {
     // A machine already in the fleet cannot be joined over while it is online: whoever holds this code is not it.
     const already = this.deps.hosts.byFingerprint(fingerprint)
     if (already && this.deps.presence.of(fingerprint).online) return this.turnAway(join, inFleetOnline(already))
-    // A site is called by its machine's name, so two machines of the same name cannot both be sites.
-    const taken = nameTakenBy(this.deps.hosts, join.purpose, fingerprint, f.machineName)
+    const taken = nameTakenBy(this.deps.hosts, join.purpose, fingerprint, f.machineName, join.local)
     if (taken) return this.turnAway(join, nameTakenText(taken))
     join.replaces = already
     join.state = 'confirming'
@@ -204,17 +215,20 @@ export class Joins {
     if (join.timer) clearTimeout(join.timer)
     join.timer = null
     this.finished(join, 'failed', why)
+    // No one is looking at a machine that joins by itself.
+    if (join.local) console.error(`[console] HQ's own machine was turned away: ${why}`)
     await this.deps.link.call('join.refuse', { joinId: join.joinId }).catch(() => {})
   }
 
   /**
-   * Step 4: the fleet admin compared the fingerprint and confirms. Then the site is installed and registered, named
-   * after its machine: no other name is asked.
+   * Step 4: the fleet admin compared the fingerprint and confirms. Then the site is installed and registered, under the
+   * name they gave it, or its machine's.
    */
-  async confirm(joinId: string, by: FleetAdmin, options: { version?: string }): Promise<JoinView> {
+  async confirm(joinId: string, by: FleetAdmin, options: { version?: string; siteName?: string }): Promise<JoinView> {
     const join = this.joins.get(joinId)
     if (!join) throw new JoinError(404, 'No such code, or it has expired.')
     if (join.purpose.kind === 'restoreSite') return this.confirmRestore(join, by, join.purpose.siteId)
+    if (join.purpose.kind === 'addMachine') return this.confirmMachine(join, by, join.purpose.first)
     if (join.purpose.kind !== 'add') return this.confirmMove(join, by)
     if (join.claimsHq && !join.local) return this.confirmHqMachine(join, by)
     // A development build installs the site built on the machine itself (its host service refuses unless it is a
@@ -222,7 +236,12 @@ export class Joins {
     const version = options.version ?? this.deps.version
     const development = version === 'dev' && this.deps.version === 'dev'
     if (!development && !isPublishedVersion(version)) throw new JoinError(409, 'Say which published version the site installs, for example 0.2.0.')
+    const name = options.siteName ?? join.siteName ?? join.machine?.name ?? ''
+    const taken = join.machine && siteNameTaken(this.deps.hosts, join.machine.fingerprint, name)
+    if (taken) throw new JoinError(409, taken)
     if (join.state === 'failed' && join.siteName && join.machine && this.deps.hosts.byFingerprint(join.machine.fingerprint)) {
+      join.siteName = name
+      this.deps.hosts.update(join.machine.fingerprint, { siteName: name })
       this.install(join, by, version)
       return view(join, this.deps.hosts, this.deps.presence)
     }
@@ -249,7 +268,7 @@ export class Joins {
         }
       }
     }
-    await this.accept(join, by, join.machine.name)
+    await this.accept(join, by, name)
     this.install(join, by, version)
     return view(join, this.deps.hosts, this.deps.presence)
   }
@@ -273,6 +292,23 @@ export class Joins {
       this.finished(join, 'done')
       await this.deps.activity.record(by.userId, 'hq.machineMarked', `${join.machine.name} (${formatFingerprint(join.machine.fingerprint)}), which said it runs HQ`, true)
     }
+    return view(join, this.deps.hosts, this.deps.presence)
+  }
+
+  /** A site's further machine: pinned like any, with no site of its own, then taken into the site's cluster. */
+  private async confirmMachine(join: Join, by: FleetAdmin, first: string): Promise<JoinView> {
+    const again = join.state === 'failed' && join.machine && this.deps.hosts.byFingerprint(join.machine.fingerprint)
+    if (!again) {
+      if (join.state !== 'confirming' || !join.machine || !join.code) throw new JoinError(409, 'No machine is waiting to be confirmed with this code.')
+      if (join.replaces) throw new JoinError(409, `This machine is already in the fleet as ${join.replaces.machineName}. Remove it from the fleet first, then add it with a new code.`)
+      if (!this.deps.hosts.byFingerprint(first)) throw new JoinError(404, "The site's first machine is no longer in the fleet. Nothing was added.")
+      await this.accept(join, by, join.siteName ?? '')
+    }
+    join.state = 'installing'
+    join.problem = null
+    addMachine(this.deps, { fingerprint: join.machine!.fingerprint, first, by })
+      .then(() => this.finished(join, 'done'))
+      .catch(err => this.finished(join, 'failed', err instanceof Error ? err.message : 'The machine could not join the site.'))
     return view(join, this.deps.hosts, this.deps.presence)
   }
 
@@ -325,8 +361,7 @@ export class Joins {
   /**
    * Sends the console's binding, pins the machine and records it. `by` null: the machine admin, for hq's machine.
    * `hqMachine`: a fleet admin confirmed a machine that said it runs hq, and no other holds the mark. `siteName` is the
-   * site the join is about, for the words; the machine is pinned with its own name for its site's, or none while it
-   * waits to receive a site that moves.
+   * site the join is about; the machine is pinned with it, or with none while it waits to receive a site that moves.
    */
   private async accept(join: Join, by: FleetAdmin | null, siteName: string, hqMachine = false, restoring?: string): Promise<void> {
     join.state = 'accepting'
@@ -341,12 +376,15 @@ export class Joins {
           binding: await consoleJoinBinding(code, consoleFp, machine.fingerprint),
         },
       })
-      const moving = join.purpose.kind === 'moveSite' || join.purpose.kind === 'moveHq'
+      // One that is to receive a site, or to join one, carries none of its own.
+      const noSite = join.purpose.kind === 'moveSite' || join.purpose.kind === 'moveHq' || join.purpose.kind === 'addMachine'
+      const lost = join.local ? lostHqMachines(this.deps, machine.fingerprint) : []
       await this.deps.hosts.pin({
-        fingerprint: machine.fingerprint, hostId, identity: machine.identity, machineName: machine.name, siteName: moving ? '' : machine.name,
+        fingerprint: machine.fingerprint, hostId, identity: machine.identity, machineName: machine.name, siteName: noSite ? '' : siteName,
         executionSiteId: null, connectedAt: new Date().toISOString(), connectedBy: by?.userId ?? null,
         ...(join.local || (hqMachine && by !== null && join.claimsHq) ? { hqMachine: true } : { notifyIfSilent: join.notify }),
       })
+      await replaceLost(this.deps, lost, machine.name)
     } catch (err) {
       join.state = 'confirming'
       throw err
@@ -361,9 +399,11 @@ export class Joins {
       const hq = join.purpose.kind === 'moveHq'
       await this.deps.activity.record(by?.userId ?? null, hq ? 'hq.moveMachineJoined' : 'site.moveMachineJoined',
         `${machine.name} joined to receive ${hq ? 'HQ' : siteName} (${fp})`, false)
+    } else if (join.purpose.kind === 'addMachine') {
+      await this.deps.activity.record(by?.userId ?? null, 'machine.added', `${machine.name} (${fp}), for ${siteName}`, false)
     } else {
       // A restore is announced by HQ once the site's credential is renewed there (adr-0119), so not twice.
-      await this.deps.activity.record(by?.userId ?? null, 'site.added', restoring ?? `${machine.name} (${fp})`, !restoring)
+      await this.deps.activity.record(by?.userId ?? null, 'site.added', restoring ?? (sameSiteName(siteName, machine.name) ? `${machine.name} (${fp})` : `${siteName}, on ${machine.name} (${fp})`), !restoring)
     }
     if (join.local) this.finished(join, 'done')
   }

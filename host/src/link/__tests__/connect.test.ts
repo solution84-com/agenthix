@@ -1,5 +1,5 @@
 import fs from 'node:fs'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { JoinRequest } from '@agenthix/core'
 import { fingerprintOf, verifyHostJoinBinding } from '@agenthix/core/host-crypto'
 import { install } from '../../install/install'
@@ -7,9 +7,14 @@ import { hostKeys } from '../../identity/identity'
 import { writeSend } from '../../move/record'
 import { fakeMachine, type FakeMachine } from '../../__tests__/fakeMachine'
 import type { Progress } from '../../sockets/lineServer'
+import type { Joining } from '../../cluster/joining'
+import { connected } from '../../cli/consoleWords'
 import { connectConsole } from '../manage'
 import { readPin } from '../pin'
 import { FakeConsole, FakeRelay, type Connection } from './fakeRelay'
+
+const asked: { joining: Joining | null } = { joining: null }
+vi.mock('../../cluster/joining', () => ({ joiningNow: () => asked.joining, forgetJoining: () => { asked.joining = null } }))
 
 const CODE = '7KQ4-M2XD-46Q3'
 const ADDRESS = 'https://hq.acme.example'
@@ -124,6 +129,37 @@ describe('console connect @SC-845', () => {
   it('refuses plain http across a network, which would carry the machine credential unencrypted', async () => {
     await expect(connectConsole(m.ctx, 'http://hq.acme.example', CODE, () => {})).rejects.toThrow(/plain http/)
     expect(relay.connections).toEqual([])
+  })
+})
+
+describe('a machine added to a site there is', () => {
+  /** What the Fleet Console asks shows between one look and the next. */
+  const then = (...states: Joining[]) => {
+    const { sleep } = m.ctx
+    m.ctx.sleep = async ms => { asked.joining = states.shift() ?? asked.joining; await sleep(ms) }
+  }
+  const steps = () => progress.flatMap(p => (p.event === 'step' ? [p.step] : p.event === 'stepDone' ? [p.outcome] : [])).slice(-2)
+  beforeEach(() => confirmWith(join => fleetConsole.acceptance(CODE.replace(/-/g, ''), join.identity)))
+
+  it('waits until it has joined, and for no site of its own', async () => {
+    then({ state: 'underWay' }, { state: 'underWay' }, { state: 'joined' })
+    const from = m.ctx.now().getTime()
+    const r = await connect()
+    expect(steps()).toEqual(["Joining the site's other machines", 'done'])
+    expect(connected(r)).toMatch(/^Taking part\. This machine is one of the site's machines now\./)
+    expect(m.ctx.now().getTime() - from).toBeLessThan(m.ctx.waits.siteMs)
+  })
+
+  it('says why it did not join', async () => {
+    then({ state: 'ended', why: 'This machine runs Linux 6.8. Nothing was changed.' })
+    expect(connected(await connect()).replace(/\s+/g, ' ')).toMatch(/not part of the site: This machine runs Linux 6\.8\./)
+    expect(steps()[1]).toBe('did not happen')
+  })
+
+  it('leaves a long join to carry on', async () => {
+    then({ state: 'underWay' })
+    expect(connected(await connect()).replace(/\s+/g, ' ')).toMatch(/still joining .* carries on by itself/)
+    expect(steps()[1]).toBe('not yet')
   })
 })
 

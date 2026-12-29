@@ -9,6 +9,7 @@ import type { Context } from '../service/context'
 import { installed } from '../service/context'
 import { installManagedSite } from '../install/managedSite'
 import type { ConsolePin } from '../link/pin'
+import { clusterOperation, isClusterRequest } from '../cluster/joining'
 import { hostOperation } from './dispatch'
 import { Refusal } from './results'
 import { awaitingSite } from '../move/record'
@@ -29,6 +30,8 @@ export async function controllerOperation(ctx: Context, request: HostRequest, by
       result = await installManagedSite(ctx, request, pin, progress)
     } else if (request.op === 'move') {
       result = await moveOperation(ctx, request, by, pin)
+    } else if (isClusterRequest(request)) {
+      result = await clusterOperation(ctx, request)
     } else if (request.op === 'remove' && request.target === 'site') {
       result = await removeMovedSite(ctx)
     } else if (request.op === 'remove' && request.target === 'hq') {
@@ -41,7 +44,7 @@ export async function controllerOperation(ctx: Context, request: HostRequest, by
     }
     return { ok: true, op: request.op, result } as HostResult
   } catch (err) {
-    if (err instanceof Refusal) return { ok: false, op: request.op, refusal: { code: err.code, message: err.message } }
+    if (err instanceof Refusal) return { ok: false, op: request.op, refusal: { code: err.code, message: err.message, ...(err.projects ? { projects: err.projects } : {}) } }
     return { ok: false, op: request.op, refusal: { code: 'failed', message: err instanceof Error ? err.message : String(err) } }
   }
 }

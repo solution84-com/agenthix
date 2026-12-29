@@ -35,7 +35,8 @@ vi.mock('../../hq/hqConnection', () => ({ hqConnectionManager: { sendEvent: (eve
 
 import { branchCreate } from '../branchWorkMethods'
 import { gitInit } from '../mainWorkMethods'
-import { bringBackPending, endCodeWork, resetCodeWorkRuns, resolveCodeWork, startCodeWork } from '../codeWorkRun'
+import { codeWorkIsOn, bringBackPending, endCodeWork, resetCodeWorkRuns, resolveCodeWork, startCodeWork } from '../codeWorkRun'
+import { heldOn } from '../treeHolds'
 import { AUTHOR, COPY_A, sh, write } from './gitFixture'
 
 let root: string
@@ -96,6 +97,70 @@ describe('a run on a branch\'s copy', () => {
     await vi.waitFor(() => expect(sent.some(s => s.data.cause === 'sweep')).toBe(true))
     await endCodeWork(run)
     expect(sent.filter(s => s.data.cause === 'run_end')).toEqual([])
+  })
+
+  it('refuses a run whose container is on another machine than the one its copy is held on', async () => {
+    const [one, two] = [await resolveCodeWork('run-1', codeWork, boundary), await resolveCodeWork('run-2', codeWork, boundary)]
+    await startCodeWork(one)
+    codeWorkIsOn(one, 'machine-2')
+    await startCodeWork(two)
+    expect(two.heldOn).toBe('machine-2')
+    expect(() => codeWorkIsOn(two, 'machine-1')).toThrow(ReadableRunError)
+    await endCodeWork(two)
+    expect(heldOn(COPY_A)).toBe('machine-2')
+  })
+
+  it('makes a run wait while another on its copy finds a machine, and decides itself when that one never got there', async () => {
+    const runs = await Promise.all(['run-1', 'run-2', 'run-3'].map(id => resolveCodeWork(id, codeWork, boundary)))
+    await startCodeWork(runs[0]!)
+    const started: string[] = []
+    const others = runs.slice(1).map(run => startCodeWork(run).then(() => started.push(run.runId)))
+    await new Promise(r => setTimeout(r, 20))
+    expect(started).toEqual([])
+    await endCodeWork(runs[0]!)
+    await others[0]
+    expect([started, runs[1]!.heldOn]).toEqual([['run-2'], undefined])
+    codeWorkIsOn(runs[1]!, 'machine-2')
+    await others[1]
+    expect(runs[2]!.heldOn).toBe('machine-2')
+  })
+
+  it('holds its copy until its branch is back', async () => {
+    const run = await resolveCodeWork('run-1', codeWork, boundary)
+    await startCodeWork(run)
+    codeWorkIsOn(run, 'machine-2')
+    write(copy(), 'half.txt', 'half done\n')
+    // As a Git command leaves them when its machine loses its power.
+    write(copy(), '.git/index.lock', '')
+    write(copy(), '.git/refs/heads/add-login-page.lock', '')
+    const ending = endCodeWork(run)
+    expect(heldOn(COPY_A)).toBe('machine-2')
+    await ending
+    expect(heldOn(COPY_A)).toBeUndefined()
+    expect(sh(main(), ['show', 'add-login-page:half.txt'])).toBe('half done')
+    expect(sh(copy(), ['status', '--porcelain'])).toBe('')
+    expect(fs.existsSync(path.join(copy(), '.git/index.lock'))).toBe(false)
+  })
+
+  it('leaves the copy marked when a run starts on it while the last one is still bringing its branch back', async () => {
+    const one = await resolveCodeWork('run-1', codeWork, boundary)
+    await startCodeWork(one)
+    write(copy(), 'half.txt', 'half done\n')
+    const ending = endCodeWork(one)
+    const two = await resolveCodeWork('run-2', codeWork, boundary)
+    const starting = startCodeWork(two)
+    await ending
+    await starting
+    codeWorkIsOn(two, null)
+    expect(db.copies.get(COPY_A)?.backPending).toBe(true)
+    expect(heldOn(COPY_A)).toBe(null)
+  })
+
+  it('gives the copy back when the run could not be started on it', async () => {
+    const run = await resolveCodeWork('run-1', codeWork, boundary)
+    db.copies.delete(COPY_A)
+    await expect(startCodeWork(run)).rejects.toThrow()
+    expect(heldOn(COPY_A)).toBeUndefined()
   })
 
   it('after a start of the site, brings back every copy still marked @SC-1725', async () => {

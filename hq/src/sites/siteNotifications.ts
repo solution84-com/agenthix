@@ -95,6 +95,13 @@ export function diskFillingNotice(site: SiteFacts, label: string, warned = false
     `Branches keep a working copy each; delete branches whose work is over, free space on that machine, or give it a larger disk.${by}`)
 }
 
+/** One for each machine of the site that doesn't answer, until it does. */
+export function machineAwayNotices(siteId: string, label: string, problems: SiteProblem[]): PersistentNotice[] {
+  return problems.flatMap(p => (p.kind !== 'machineAway' || !p.machine ? [] : [open(T.machineAway, `${siteId}:${p.machine}`,
+    `${name(p.machine)}, a machine of ${label}, isn't answering`,
+    `It keeps the files of ${plural(p.projects, 'project')}, whose runs wait until it is back. Start it, or see it in the Fleet Console on the page of ${label}; the runs then start by themselves.`)]))
+}
+
 async function orgAdmins(): Promise<string[]> {
   const rows = await prisma.userSettings.findMany({
     where: { role: 'ADMIN', user: { deactivatedAt: null, erasedAt: null } },
@@ -143,7 +150,7 @@ async function pass(): Promise<void> {
   const now = new Date()
   const [admins, fleet, sites] = await Promise.all([orgAdmins(), fleetAdminRecipients(), readSiteFacts()])
   const byType = new Map<string, PersistentNotice[]>(
-    [T.upgrade, T.hqSiteDown, T.offlineWithWork, T.health, T.diskFilling].map(t => [t, [] as PersistentNotice[]]))
+    [T.upgrade, T.hqSiteDown, T.offlineWithWork, T.health, T.diskFilling, T.machineAway].map(t => [t, [] as PersistentNotice[]]))
   // Sites away for less than the grace: their not-connected notifications, if open, stay as they are.
   const undecided: string[] = []
   const nearlyOut: NearlyOut[] = []
@@ -155,6 +162,7 @@ async function pass(): Promise<void> {
     const { problems } = siteStanding(site, now, hqStartedAt)
     for (const [type, notice] of Object.entries(noticesFor(site, problems))) if (notice) byType.get(type)!.push(notice)
     const filling = diskFillingNotice(site, name(displaySiteName(site)), fillingOpen.has(site.siteId))
+    byType.get(T.machineAway)!.push(...machineAwayNotices(site.siteId, name(displaySiteName(site)), problems))
     if (filling) byType.get(T.diskFilling)!.push(filling)
     for (const shortage of machineShortages(problems)) nearlyOut.push({ siteId: site.siteId, siteName: name(displaySiteName(site)), shortage })
     if (awayWithinGrace(site, now, hqStartedAt)) undecided.push(site.siteId)
@@ -162,7 +170,7 @@ async function pass(): Promise<void> {
   }
   for (const [type, notices] of byType) {
     const keep = type === T.hqSiteDown || type === T.offlineWithWork ? undecided : []
-    await syncPersistentNotifications(type, notices, type === T.health || type === T.diskFilling ? fleet : admins, { keep })
+    await syncPersistentNotifications(type, notices, type === T.health || type === T.diskFilling || type === T.machineAway ? fleet : admins, { keep })
   }
   await syncNearlyOutNotices(nearlyOut)
 }

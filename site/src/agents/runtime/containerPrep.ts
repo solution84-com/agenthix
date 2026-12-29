@@ -97,7 +97,7 @@ export async function prepareAgentContainer(
   /** A run on a branch's copy: its working folder is the copy (live preview spec, *Where the copy lives*). */
   codeWork: { copyId: string; livePreview?: boolean } | null = null,
   /** Told when the run waits for its container's other runs to end before using it (`bindsDrain.ts`). */
-  bindsWait: Pick<ContainerContext, 'onWaitForBinds' | 'stillWanted'> = {},
+  waits: Pick<ContainerContext, 'onWaitForBinds' | 'onWaitForRoom' | 'stillWanted' | 'onlyOn'> = {},
 ): Promise<{ containerName: string; mounts: AgentMounts; primaryContainerPath: string } | null> {
   if (process.env.AGENT_CONTAINER_ISOLATION !== 'true') return null
 
@@ -111,7 +111,7 @@ export async function prepareAgentContainer(
     taskId: effectiveTaskId,
     credential: ctx.credential,
     codeWork: codeWork !== null,
-    ...bindsWait,
+    ...waits,
   }
 
   // Read off the key rather than recomputed: `resolveContainerKey` decided it,

@@ -30,7 +30,8 @@ export function WaitingForMachine({ move, code, join, cancel, busy, error, nudge
       <PageHeading title={`Move ${what} to a new machine`}
         lede={move.at ? `Scheduled for ${whenIs(move.at, new Date())}, once the new machine is confirmed.` : 'It moves as soon as the new machine is confirmed.'} meta={nudge ?? join.nudge} />
       <div className="flex max-w-2xl flex-col gap-3">
-        {(error ?? join.error) && <Notice kind="alert">{error ?? join.error}</Notice>}
+        {error ? <Notice kind="alert">{error}</Notice>
+          : join.error && <Notice kind="alert" title={join.error.title} retry={join.error.retry}>{join.error.text}</Notice>}
         {p?.phase === 'arrived' && (
           <>
             <p className="text-body text-text-primary">A machine used the code. Check it is the one you meant: it receives {receives} and starts no site of its own.</p>

@@ -40,6 +40,10 @@ export function moveDidNotHappen(kind: 'hq' | 'site', siteName: string, from: st
 }
 
 export function connected(r: ConnectResult): string {
+  const further = r.furtherMachine
+  if (further?.state === 'joined') return wrap("Taking part. This machine is one of the site's machines now. The site's page in the Fleet Console shows it.")
+  if (further?.state === 'ended') return wrap(`Connected to the Fleet Console, but not part of the site: ${further.why} The fleet admin can try again from the Fleet Console.`)
+  if (further) return wrap("This machine is still joining the site's other machines. It carries on by itself; the Fleet Console shows how it stands.")
   const move = r.incoming
   if (move?.ended) return moveDidNotHappen(move.kind, move.siteName, move.from, move.ended)
   if (move?.kind === 'hq') {

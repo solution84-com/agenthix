@@ -37,10 +37,10 @@ const SAMPLE_NOTICES: FleetNoticeView[] = [
 ]
 
 const SAMPLE_SITES: MenuSite[] = [
-  { fingerprint: 'd'.repeat(64), name: 'machine-d', siteName: 'machine-d', hq: true, dot: 'healthy', state: 'Healthy' },
-  { fingerprint: 'b'.repeat(64), name: 'lab-01', siteName: 'lab-01', hq: false, dot: 'attention', state: 'Not answering' },
-  { fingerprint: 'c'.repeat(64), name: 'lab-02', siteName: '', hq: false, dot: 'none', state: 'No site' },
-  { fingerprint: 'a'.repeat(64), name: 'office-server', siteName: 'office-server', hq: false, dot: 'silent', state: 'Stopped' },
+  { fingerprint: 'd'.repeat(64), name: 'machine-d', machines: ['machine-d'], hq: true, dot: 'healthy', state: 'Healthy' },
+  { fingerprint: 'b'.repeat(64), name: 'lab-01', machines: ['lab-01'], hq: false, dot: 'attention', state: 'Not answering' },
+  { fingerprint: 'c'.repeat(64), name: 'lab-02', machines: ['lab-02'], hq: false, dot: 'none', state: 'No site' },
+  { fingerprint: 'a'.repeat(64), name: 'office-server', machines: ['office-server'], hq: false, dot: 'silent', state: 'Stopped' },
 ]
 
 export default function ComponentsPage() {

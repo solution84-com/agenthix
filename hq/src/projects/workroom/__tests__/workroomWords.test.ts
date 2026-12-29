@@ -28,7 +28,10 @@ describe('the Workroom words', () => {
     expect(lineWhyText({ kind: 'next', after: 'Fix the contact form' })).toBe('next, after Fix the contact form')
     expect(lineWhyText({ kind: 'after', title: 'Draft the case-study page' })).toBe('after Draft the case-study page')
     expect(lineWhyText({ kind: 'siteBusy', siteName: 'fernhill-hq' })).toMatch(/fernhill-hq is busy; starts when one ends$/)
+    expect(lineWhyText({ kind: 'siteDisk', siteName: 'fernhill-hq' })).toMatch(/fernhill-hq is full; starts when there is space on it$/)
     expect(lineWhyText({ kind: 'siteAway', siteName: 'fernhill-studio' })).toMatch(/starts when fernhill-studio answers again$/)
+    expect(lineWhyText({ kind: 'filesAway' })).toMatch(/starts when the project's files can be reached again$/)
+    expect(lineWhyText({ kind: 'paused', reason: 'Paused for the upgrade of studio.' })).toBe('Paused for the upgrade of studio.')
     expect(lineWhyText({ kind: 'next', after: 'Fix the contact form' }, true)).toBe('next')
   })
 

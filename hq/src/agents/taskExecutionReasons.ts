@@ -4,6 +4,12 @@
  *  string literals. */
 export const HELD_FOR_RECONNECT_REASON = 'site unreachable — held for reconnect'
 
+/**
+ * RUN_QUEUED, and its run starts once its project's files are on their other machine. It begins as every reason of a
+ * paused run does (core's `RUN_PAUSED_REASON_PREFIX`), which is what the drain and a scheduled change's end start again.
+ */
+export const HELD_FOR_MOVE_REASON = 'Paused for the move of its files to another machine. It starts by itself afterwards.'
+
 /** The RUN_FAILED reason for a task whose site was revoked while it held or ran it. */
 export const SITE_REVOKED_REASON = 'Execution Site revoked'
 
@@ -19,11 +25,21 @@ export const WAITING_FOR_AGENT_REASON = "waiting for this agent's running task i
 /** RUN_ACTIVE, but its run is waiting for a free run slot on its Execution Site (the site's limit on runs at once). */
 export const WAITING_FOR_SLOT_REASON = 'waiting for a free run slot on its Execution Site'
 
+/** RUN_ACTIVE, but its run starts once there is space on its Execution Site's disk, which is full. */
+export const WAITING_FOR_DISK_REASON = "waiting for space on its Execution Site's disk, which is full"
+
 /**
  * RUN_ACTIVE, but its run, on a branch, waits for the other runs in its project's container to end, so the container
  * is made again with the project's code workspaces read-only (live preview spec, *Where the copy lives*).
  */
 export const WAITING_FOR_BRANCH_REASON = "waiting for this project's other runs to finish before working on a branch"
+
+/** RUN_ACTIVE, but its run lost touch with its container, and goes on in another once that one is known to have ended. */
+export const WAITING_FOR_END_REASON = 'waiting until its last container has stopped, so that two agents never change the same files. It goes on by itself'
+
+/** RUN_ACTIVE, but held by its Execution Site: its run has not started. */
+export const isSiteWait = (reason: string | null): boolean =>
+  reason === WAITING_FOR_SLOT_REASON || reason === WAITING_FOR_DISK_REASON || reason === WAITING_FOR_BRANCH_REASON || reason === WAITING_FOR_END_REASON
 
 /** A scheduled task that fell due while its project's automation was off (spec §3). */
 export const AUTOMATION_OFF_REASON = "scheduled time reached while this project's automation is off — waiting for a person"

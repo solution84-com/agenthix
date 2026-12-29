@@ -2,6 +2,8 @@ import WebSocket from 'ws'
 import { CONTENT_LINK_MAX_MESSAGE_BYTES, StreamMux, HQ_SITE_REPLACED_HEADER, SITE_SILENCE_TIMEOUT_MS } from '@agenthix/core'
 import { isUnknownSite, siteDialOptions, statedHqVersion } from '../hqAnswers'
 import { ContentStream } from './contentStream'
+import { streamFor } from '../../homes/forward'
+import { messageForHq } from '../../homes/homeLinks'
 import { contentMethods, type ContentHandler } from './contentMethods'
 import { Logger } from '../../utils/logger'
 
@@ -155,10 +157,10 @@ export class ContentConnection {
     // the same way as one that rejects, rather than thrown out of the socket's
     // 'message' listener.
     Promise.resolve()
-      .then(() => handler(stream, params))
+      .then(() => streamFor(method, handler)(stream, params))
       .catch(err => {
         // The message, not the stack: hq logs this and an operator reads it there.
-        mux.fail(id, 'handler_failed', err instanceof Error ? err.message : 'Handler failed')
+        mux.fail(id, 'handler_failed', messageForHq(err))
         stream.destroy()
       })
   }

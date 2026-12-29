@@ -6,7 +6,7 @@
 import { BRANDING } from '@agenthix/core'
 import type { FleetHost } from '../dashboard/types'
 import { spanOf, whenIs } from '../dashboard/words'
-import type { JoinStep, JoinView } from './joinWords'
+import { NO_ADDRESS, type JoinStep, type JoinView } from './joinWords'
 
 /** Heard from within this long, a machine is more likely restarting or cut off than lost: the warning says so. */
 export const RECENTLY_MS = 24 * 60 * 60_000
@@ -60,7 +60,7 @@ export function confirmWarning(view: JoinView, now: Date): string[] {
 
 /** What the machine admin runs on the new machine: the backup and its key stay there. */
 export function restoreCommand(hqAddress: string | null, code: string): string {
-  return `${BRANDING.cliCommand} restore --from <folder or file> ${hqAddress ?? '<hq address>'} ${code}`
+  return `${BRANDING.cliCommand} restore --from <folder or file> ${hqAddress ?? NO_ADDRESS} ${code}`
 }
 
 const STEPS = (site: string, machine: string, lost: string | null) => [

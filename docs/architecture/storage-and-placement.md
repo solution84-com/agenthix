@@ -18,7 +18,6 @@ flowchart LR
         subgraph DISK ["SITE_ROOT"]
             P1["projects/ one folder per project:<br/>container/, knowledge/, code/"]
             U1["users/ one folder per person"]
-            C1["code/.work/ (where repositories are built)"]
             H1["homes/ (harness homes)"]
             R1["run-staging/"]
         end
@@ -70,10 +69,10 @@ into a path.
 │   │   ├── members/<person id>/    one member's area in the project, holding their agenda.md
 │   │   └── clones/<copy id>/       a branch's copy of a repository workspace, where its runs work
 │   ├── knowledge/                  protected: pages/ and versions/, changed only through the knowledge gate
-│   └── code/<workspace id>/        protected: each repository workspace's main
+│   └── code/                       protected: each repository workspace's main, in <workspace id>/, and .work/, where
+│                                   the site builds one, or backs up files/, before putting it in place
 ├── users/<person id>/              the same shape, without members/; mounted at /users/<person id>
 ├── knowledge/org/                  the organisation's knowledge, which has no place, on its default site only
-├── code/.work/                     where the site builds a repository, or backs up files/, before putting it in place
 ├── homes/                          harness homes, outside every place
 │   ├── users/<person id>/personal/
 │   ├── users/<person id>/<project id>/
@@ -214,6 +213,103 @@ It is where a person's own storage goes and where the organisation's knowledge i
 
 ---
 
+## A site of several machines
+
+A site may be several Linux machines ([ADR-0240](../adr/adr-0240-a-site-is-one-or-more-linux-machines-run-as-one-k3s-cluster.md)).
+hq still knows only the site. Inside it, **each project has a home machine**, whose disk keeps its files
+([ADR-0242](../adr/adr-0242-each-project-has-a-home-machine-and-overflow-runs-mount-its-files.md)).
+
+- **Which machine.** `ProjectHome` in the site's database holds the machine's name for each project kept away from the
+  first machine. A person's files, the organisation's knowledge and a project with no row are the first machine's. A
+  new project goes to the machine with the most free disk, among those that take work and have a fifth of it free;
+  when two are within 10%, the one with fewer projects (`site/src/server/homes/placing.ts`).
+- **One path everywhere.** The first machine's folder is `SITE_ROOT`. Another's is `<SITE_ROOT>-homes/<machine>`, on its
+  own disk there and mounted at that path on the others over NFS 4.2, inside the cluster's encrypted network. The
+  host service runs a files server on each machine and makes the mounts (`host/src/cluster/files.ts`). A machine is
+  served only the folders its runs mount; the first is given each other machine's whole folder, since the site runs there.
+- **No file is lent out.** By default Linux lends a file to the machine that writes it over NFS, and until it is given
+  back, a program on the file's own machine that doesn't wait for it can't open it: `grep -r` and `tar` leave it out. The
+  files server turns that off for its machine (`fs.leases-enable`). Reading many small files again over the network is
+  slower for it, about half a millisecond a file; Git and writing take as long as before.
+- **A process for each further machine.** All runs on the first machine: the site's own process, and one more for each
+  other machine, with that machine's folder as its `SITE_ROOT`. A call to files on a machine that lost its power
+  hangs, and enough of them would stop a process's file work, so they hang in that machine's process and no other.
+  Each calls the site's own process, which alone talks to hq, sends it the requests that are its projects'
+  (`site/src/server/homes/routing.ts`), and answers for it when it, or its machine's files, stop answering.
+- **When a machine doesn't answer**, a request for a project kept there is refused, in words that say the other projects
+  aren't affected. One that was under way is ended after about ten seconds, and the person is told that the change may or
+  may not have been made. It is never sent again by the site.
+- **What hq knows of it.** Once a machine that keeps projects hasn't answered for thirty seconds, the site's health
+  report names it, with its projects (`machinesAway`), and the site reports at once when that changes. The site stays
+  connected, so everything else goes on. hq tells the project's members that its files can't be reached, and fleet
+  admins which machine it is. Tasks refused for it are held, as for a site that is away, and start by themselves with
+  the first report that no longer lists their project (`hq/src/sites/filesAway.ts`).
+- **A run on a machine that is lost**, whose files are elsewhere, starts again on another machine and carries on its
+  conversation, three times at most (`site/src/agents/runtime/runRestart.ts`). Kubernetes takes about fifty seconds to
+  call a silent machine lost.
+- **A run whose connection to its agent is lost**, while the machine still answers, starts again in a new container on any
+  machine, as the same run (`cluster/lostLines.ts`, `runRestart.ts`), and gets its tools and model back with its next turn.
+  The site ends the old container once, by Kubernetes' own id for it. Every run that needs a container of that name waits,
+  for as long as it takes, until its machine says that nothing of it runs: two agents would change the same files. The
+  task says so when that takes long, and a stop or the run's limits end the wait. The run keeps its branch's copy and its
+  credentials meanwhile. One that doesn't go on, because it was stopped or lost too many, has its old container ended the
+  same way, and its branch is committed and given back only then.
+- **No container starts beside one that may still run.** A removal waits for the machine to say that the container has ended,
+  and one that isn't known to have landed is an error. The exception is a machine that Kubernetes calls lost, which can't say
+  so: its containers are forgotten at once and cut off from the folders instead (`cluster/containers.ts`).
+- **Where runs go.** A run starts on its project's home machine. When that has had no room for a while, it goes to
+  another that has some to spare, and works on the same files, mounted; every number of that rule is in
+  `core/src/cluster/overflow.ts`. The containers of one runner are never on two machines at once, and a copy of a
+  repository is used on one machine at a time.
+- **A home moves by itself, and rarely** (`site/src/server/homes/homeUpkeep.ts`): off a machine that is to leave the
+  site, off one with under a tenth of its disk free, and off one where half of a day's runs had no room. One project at
+  a time, only to a machine that keeps a fifth of its disk free. The numbers are in `core/src/cluster/overflow.ts`. On a
+  site of two machines a nearly full one keeps its projects: the backup that a move needs could go only on that same disk,
+  so the move is refused, and a person frees space or adds a machine.
+- **How it moves** (`moveHome.ts`). Its files are backed up and copied while work goes on. Once nothing has run on it for
+  about a minute, the project is **locked** (`moveLock.ts`): nothing is asked of its files, and its runs wait in hq. It is backed up
+  again, what changed since is copied, everything is compared, its row changes, and it is unlocked. The last copy took about a
+  minute for a very large project (50 GB, 500,000 files). When anything fails before the row changes, the project is where it was,
+  unlocked. **On a machine that is to leave**, agents at work on it get ten minutes to finish and are then stopped; their
+  tasks start again afterwards. A move that nobody asked for never stops or holds a run: it is given up when the project isn't
+  quiet within an hour, or as soon as a machine is to leave, and tried again later. Deleting the project ends its move at once.
+- **Its last backup is never only where it goes.** The backup under the lock is added, on a third machine where there is one, and
+  takes no other's place. What the project left on its old machine is removed only once its new home has a backup on another
+  machine; of a site's last two machines, it stays until the machine leaves. For a project that moved to the site's first machine,
+  that backup counts only once the first machine's own, taken after it, names it. That one is whole only with the last backup of
+  every project with files there beside it on the same machine. The databases are read first, then each project that lacks its
+  last backup there is backed up, and the list that makes it whole is written last (`hourly/siteItself.ts`). A project that
+  can't be backed up is named in it, and a restore says that it comes back older or without its files. A record of what is left behind is forgotten
+  when that machine leaves, and once after a restore: nothing is removed by a record that may be out of date, and what is there
+  becomes an older copy.
+- **Nothing else is ever removed** (`olderCopies.ts`). A machine can have files of a project whose home is elsewhere
+  that no finished move left: it came back after its projects were restored on another, or joined again after the site's
+  first machine was lost. They may be newer than the project's own, so the site looks for them about every
+  minute, later while a project moves, and moves them into `older-copies/<project>-<time>/` of that machine's folder. It reads the project's row again for each, and
+  changes no home meanwhile. A project that arrives where such files are, or is given its first home there, has them set
+  aside first. The machine's page
+  names each copy, and a person copies files out by hand. A machine that leaves the site keeps them, and an uninstall
+  names them before it asks. Deleting a project also removes what its last move left behind, where that machine answers.
+  It doesn't delete an older copy, and neither does erasing a person: the site's
+  health report says which machines have one and which don't answer, and HQ says so before and after
+  (`hq/src/sites/filesThatStay.ts`).
+- **A copy is proved before it counts** (`treeCopy.ts`). The machine that receives a file writes it to its disk, reads it
+  back and compares it with the sum of what was sent. On the last copy it also checks that every name in every folder
+  arrived. Otherwise the move fails, and the project stays where it was.
+- **Of a machine that is to leave, each project is tried twice.** The others go on moving when one fails. After the
+  second time the site says which project can't be moved and why: the other disk became full, its copy was not the same,
+  it could not be backed up (or no other machine had the space for its backup), or the move failed. Asked again, each is tried anew. A project that waits for its work to end is never counted as failed.
+- **What the site knows of this is in one file**, `homes.json` in its folder, which the first machine's host service
+  reads (`core/src/cluster/files.ts`): where each project is, what moves now and what it waits for, what can't move, and
+  which old copies are still there, and which older copies each machine keeps. When it can't be written, it is written with
+  the next look.
+
+**Limits.** A program that watches files isn't told of a change made on another machine. A machine that doesn't answer
+and is home to a project can't be taken out of the site, since nothing can be copied from it. Deleting a project, and
+removing a person or an agent, wait until every machine answers.
+
+---
+
 ## Placing a run
 
 **A run executes on the site that holds its primary location**
@@ -351,7 +447,7 @@ attachment is a `RepoAttachment` row on the site holding the repository's GitHub
 
 - **A repository workspace's main lives in the place's code space**, `<place>/code/<workspace id>/`, beside
   `container/` and never in it: a workspace is one when its folder there holds a `.git` (`site/src/server/storage/codeSpace.ts`).
-  Turning Git on, or connecting a workspace to GitHub, builds the repository in `code/.work/` — the workspace's files
+  Turning Git on, or connecting a workspace to GitHub, builds the repository in the place's `code/.work/` — the workspace's files
   copied out of `container/` without following a symlink, or nothing for a pull — and renames it into the code space
   only when it is finished. New runs in the workspace wait meanwhile; then the workspace's old folder in `container/`
   is removed, and `main` is mounted in its place. Every git command the site runs on the repository runs there, and
@@ -406,6 +502,9 @@ attachment is a `RepoAttachment` row on the site holding the repository's GitHub
 
 - **hq never reads or writes a site's disk**, and never assumes it shares a filesystem with one.
 - **Paths are derived from ids, on the site.** Never store a path, and never key a folder by a name.
+- **A project's files have one writing machine's process on the site**, its home's. Code that reads or writes a project's
+  files runs there: a new channel method or content stream is given its row in `homes/routing.ts`.
+- **Nothing is renamed between two projects, or between a project and the site's own folders.** They may be on two disks.
 - **A container mounts exactly one boundary's `container/`, never a place's folder.** Mounting two would let a run in
   one owner's storage reach another's; mounting the place's folder would hand it `knowledge/` and `code/`.
 - **Protected folders stay beside `container/`.** A page or a `main` inside `container/` could be changed without the

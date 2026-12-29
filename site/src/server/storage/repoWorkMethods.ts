@@ -47,7 +47,7 @@ import {
   type RepoStateParams,
   type RepoStateResult,
   type WorkspaceRepoRef,
-  type LocationRef as WireLocationRef,
+  type LocationRef, type LocationRef as WireLocationRef,
 } from '@agenthix/core'
 import fs from 'node:fs/promises'
 import path from 'node:path'
@@ -171,9 +171,9 @@ export async function repoConnect(params: unknown): Promise<RepoConnectResult> {
       await inTurn(place.ws.workspaceId, () => connectWorkspace(place.ws, direction, repoUrl, token, deadline, hasFiles))
     } else if (direction === 'pull') {
       if ((await folderState(place.boundary, place.rel)).hasFiles) hasFiles()
-      await pullIntoFolder(place.boundary, place.rel, repoUrl, token, deadline)
+      await pullIntoFolder(loc, place.boundary, place.rel, repoUrl, token, deadline)
     } else {
-      await backUpFolder(place.boundary, place.rel, repoUrl, token, deadline)
+      await backUpFolder(loc, place.boundary, place.rel, repoUrl, token, deadline)
     }
   } catch (err) {
     refuse(asRefusal(err, method, loc), method, loc, token, direction)
@@ -205,8 +205,8 @@ async function connectWorkspace(
  * Pulls a repository into an empty boundary folder: pulled into a folder of the site's own, then written into the
  * boundary folder through open folders. A `.git` left there with no files is replaced.
  */
-async function pullIntoFolder(boundary: string, rel: string, repoUrl: string, token: string, deadline: GitDeadline): Promise<void> {
-  await withCodeWorkFolder(async work => {
+async function pullIntoFolder(loc: LocationRef, boundary: string, rel: string, repoUrl: string, token: string, deadline: GitDeadline): Promise<void> {
+  await withCodeWorkFolder(loc, async work => {
     const repo = path.join(work, 'repo')
     await fs.mkdir(repo)
     await linkAndPullRepo(repo, repoUrl, token, deadline)
@@ -223,8 +223,8 @@ async function pullIntoFolder(boundary: string, rel: string, repoUrl: string, to
  * finished `.git` is written into the folder through open folders, beside it first and renamed into place. The site
  * never commits or pushes in the folder itself.
  */
-async function backUpFolder(boundary: string, rel: string, repoUrl: string, token: string, deadline: GitDeadline): Promise<void> {
-  await withCodeWorkFolder(async work => {
+async function backUpFolder(loc: LocationRef, boundary: string, rel: string, repoUrl: string, token: string, deadline: GitDeadline): Promise<void> {
+  await withCodeWorkFolder(loc, async work => {
     const repo = path.join(work, 'repo')
     await copyOutOfBoundary(boundary, rel, repo)
     await initAndPushRepo(repo, repoUrl, token, deadline)

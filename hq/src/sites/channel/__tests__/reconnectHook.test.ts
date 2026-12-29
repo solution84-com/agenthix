@@ -21,7 +21,7 @@ vi.mock('../../registrationService', () => ({ authenticateSite: vi.fn(), siteExi
 vi.mock('../siteEventHandler', () => ({ handleSiteEvent: vi.fn() }))
 vi.mock('../siteStatusStore', () => ({ prismaSiteStatusStore: {}, markAllOfflineAtBoot: vi.fn() }))
 
-import { startSiteChannel } from '../index'
+import { onSiteReported, startSiteChannel } from '../index'
 import * as taskRunnerFake from '../../../test/fakes/TaskRunner'
 
 beforeEach(() => {
@@ -49,5 +49,33 @@ describe('onSiteConnected', () => {
 
     expect(h.reconcileSite).toHaveBeenCalled()
     expect(taskRunnerFake.taskRunner.drainHeldTasks).toHaveBeenCalledWith('s1')
+  })
+})
+
+describe('onSiteReported', () => {
+  it('starts the held tasks once what became of their last runs is known, and one sweep at a time', async () => {
+    const order: string[] = []
+    let first!: () => void
+    h.reconcileSite.mockImplementationOnce(() => new Promise<void>(r => { first = () => { order.push('connected'); r() } }))
+      .mockImplementation(async () => { order.push('reconciled') })
+    taskRunnerFake.taskRunner.drainHeldTasks.mockImplementation(async () => { order.push('drained') })
+    taskRunnerFake.taskRunner.hasHeldTasks.mockResolvedValue(true)
+
+    h.deps!.onSiteConnected!('s1')
+    const reported = onSiteReported('s1', false)
+    await vi.waitFor(() => expect(first).toBeDefined())
+    expect(order).toEqual([])
+    first()
+    await reported
+
+    expect(order).toEqual(['connected', 'drained', 'reconciled', 'drained'])
+    expect(h.deliverHeldInstructions).toHaveBeenCalledTimes(1)
+  })
+
+  it('asks the site nothing when no task waits, and sends what it is owed when a machine of it is back', async () => {
+    taskRunnerFake.taskRunner.hasHeldTasks.mockResolvedValue(false)
+    await onSiteReported('s1', true)
+    expect(h.reconcileSite).not.toHaveBeenCalled()
+    expect(h.deliverHeldInstructions).toHaveBeenCalledWith('s1')
   })
 })

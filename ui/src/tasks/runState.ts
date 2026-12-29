@@ -60,9 +60,13 @@ export type RunWaitNote =
   | { kind: 'line'; position: number; agentName: string; agentBusy: boolean }
   /** Its site is at its containers-at-once ceiling. */
   | { kind: 'slot'; siteName?: string | null }
+  /** Its site's disk is full. */
+  | { kind: 'disk'; siteName?: string | null }
   | { kind: 'noAgent' }
   /** A run on a branch waits for the other runs in its project's container to end. */
   | { kind: 'branch' }
+  /** Its run lost touch with its container, and goes on once that one has stopped. */
+  | { kind: 'ending' }
   /** Core's wire type still lists these two (deprecated, never sent); they say nothing. */
   | { kind: 'round'; roundOpen: boolean; nextAt: string | null }
   | { kind: 'automationOff' }
@@ -86,9 +90,13 @@ export function runWaitText(note: RunWaitNote | null | undefined): string | null
       return null
     case 'slot':
       return atCapacityText(note.siteName ?? null)
+    case 'disk':
+      return `Waiting for space: the disk of ${note.siteName ?? 'its site'} is full`
     case 'noAgent':
       return 'No agent assigned — nothing can run this until one is'
     case 'branch':
       return "Waiting for this project's other runs to finish before working on a branch"
+    case 'ending':
+      return 'Waiting until its last container has stopped, so that two agents never change the same files. It goes on by itself'
   }
 }

@@ -2,9 +2,8 @@
  * The Workroom's pure rules: an agent's ring, why each task in its line waits, the window "today" covers, and the
  * counts above the cards. The reads (`workroomRead.ts`) fetch; these decide.
  */
-import { needsPersonReason, type NeedsPersonReason } from '@agenthix/core'
-import { HELD_FOR_RECONNECT_REASON, WAITING_FOR_BRANCH_REASON, WAITING_FOR_SLOT_REASON } from '../../agents/taskExecutionReasons'
-import { isAnswerWait } from '../../agents/taskExecutionReasons'
+import { isRunPausedReason, needsPersonReason, type NeedsPersonReason } from '@agenthix/core'
+import { HELD_FOR_RECONNECT_REASON, isSiteWait, isAnswerWait, WAITING_FOR_BRANCH_REASON, WAITING_FOR_DISK_REASON, WAITING_FOR_END_REASON, WAITING_FOR_SLOT_REASON } from '../../agents/taskExecutionReasons'
 import { executionFactsOf } from '../executionState'
 import type { WorkroomAgent, WorkroomCounts, WorkroomLineWhy, WorkroomRing } from './workroomTypes'
 
@@ -61,13 +60,20 @@ export type LineTask = {
 
 /**
  * Why the task at `index` of an agent's line (rank order) waits, given the title of the run the agent is at work on.
- * The four reasons left once nothing starts on its own: next after the run at work, its Run at… time, the site's
- * runs at once all busy, the site not answering; and a branch run waiting for the project's other runs.
+ * The reasons left once nothing starts on its own: next after the run at work, its Run at… time, the site's
+ * runs at once all busy or its disk full, the site not answering or being changed; and a branch run waiting for the project's other runs.
  */
-export function lineWhy(line: LineTask[], index: number, atWork: string | null, siteName: string | null, now: Date): WorkroomLineWhy {
+export function lineWhy(line: LineTask[], index: number, atWork: string | null, siteName: string | null, now: Date, filesAway = false, waits: string | null = null): WorkroomLineWhy {
   const t = line[index]
-  if (t.runState === 'RUN_ACTIVE') return t.runStateReason === WAITING_FOR_BRANCH_REASON ? { kind: 'branch' } : { kind: 'siteBusy', siteName }
-  if (t.runStateReason === HELD_FOR_RECONNECT_REASON) return { kind: 'siteAway', siteName }
+  if (t.runState === 'RUN_ACTIVE') {
+    if (t.runStateReason === WAITING_FOR_BRANCH_REASON) return { kind: 'branch' }
+    if (t.runStateReason === WAITING_FOR_END_REASON) return { kind: 'ending' }
+    return { kind: t.runStateReason === WAITING_FOR_DISK_REASON ? 'siteDisk' : 'siteBusy', siteName }
+  }
+  if (t.runStateReason === HELD_FOR_RECONNECT_REASON) {
+    return filesAway ? { kind: 'filesAway' } : waits ? { kind: 'paused', reason: waits } : { kind: 'siteAway', siteName }
+  }
+  if (t.runState === 'RUN_QUEUED' && t.runStateReason && isRunPausedReason(t.runStateReason)) return { kind: 'paused', reason: t.runStateReason }
   if (t.runState !== 'RUN_QUEUED' && t.scheduleNextDueAt && t.scheduleNextDueAt.getTime() > now.getTime()) {
     return { kind: 'startsAt', at: t.scheduleNextDueAt.toISOString() }
   }
@@ -76,9 +82,9 @@ export function lineWhy(line: LineTask[], index: number, atWork: string | null, 
   return before.length === 0 ? { kind: 'next', after: atWork } : { kind: 'after', title: before[before.length - 1].title }
 }
 
-/** A running task that its site holds for a free slot, or for its branch, is in line rather than at work. */
+/** A running task that its site holds for a free slot, for space on its disk or for its branch, is in line rather than at work. */
 export function waitsOnItsSite(t: { runState: string; runStateReason: string | null }): boolean {
-  return t.runState === 'RUN_ACTIVE' && (t.runStateReason === WAITING_FOR_SLOT_REASON || t.runStateReason === WAITING_FOR_BRANCH_REASON)
+  return t.runState === 'RUN_ACTIVE' && isSiteWait(t.runStateReason)
 }
 
 export const NO_COUNTS: WorkroomCounts = {
