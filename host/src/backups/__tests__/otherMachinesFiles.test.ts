@@ -30,7 +30,7 @@ async function exported() {
   return { said, key: /Key: (\S+)/.exec(said)![1]! }
 }
 
-it('names the projects of the other machines at the export, and again before a restore @SC-2678', async () => {
+it('names the projects of the other machines at the export, and again before a restore @SC-2685', async () => {
   const { said, key } = await exported()
   expect(said).toContain('The files of 3 projects are not in it, since another machine of the site keeps them: p2, p3, p4.')
   const [name] = fs.readdirSync(fresh.backups.onMachine('/mnt/away'))
@@ -38,14 +38,14 @@ it('names the projects of the other machines at the export, and again before a r
   expect(await run(fresh, ['1', key, 'n'], 'restore', '--from', '/mnt/away')).toContain('3 of its projects come back without their files, which are not in this backup: p2, p3, p4.')
 })
 
-it('says so when which projects those are could not be told @SC-2678', async () => {
+it('says so when which projects those are could not be told @SC-2685', async () => {
   site.homesUnread = true
   const { said, key } = await exported()
   expect(said).toContain('If the site has other machines, the files of the projects they keep are not in it')
   expect(await run(fresh, ['1', key, 'n'], 'restore', '--from', '/mnt/away')).toContain('which projects those are could not be told when it was made')
 })
 
-it('says nothing of it where the Site has one machine @SC-2678', async () => {
+it('says nothing of it where the Site has one machine @SC-2685', async () => {
   site.homes = {}
   const { said, key } = await exported()
   expect(said).not.toContain('not in it')

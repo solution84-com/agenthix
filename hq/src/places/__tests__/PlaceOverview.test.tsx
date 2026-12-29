@@ -19,14 +19,14 @@ describe('PlaceOverview @SC-1023', () => {
     expect(within(tools).getByRole('button', { name: /Tasks/ }).textContent).toContain('1 needs you · 12')
   })
 
-  it('shows the description under the facts’ heading @SC-1046', () => {
+  it('shows the description under the facts’ heading', () => {
     renderOverview(testPlace({ description: 'Rebuild the website: new pages and faster loading.' }))
     const facts = screen.getByRole('region', { name: 'About this project' })
     expect(within(facts).getByText('Rebuild the website: new pages and faster loading.')).toBeTruthy()
     expect(facts.querySelector('p')).not.toBeNull()
   })
 
-  it('shows no description paragraph when the project has none @SC-1046', () => {
+  it('shows no description paragraph when the project has none', () => {
     renderOverview(testPlace({ description: null }))
     expect(screen.getByRole('region', { name: 'About this project' }).querySelector('p')).toBeNull()
   })

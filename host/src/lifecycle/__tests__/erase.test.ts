@@ -70,7 +70,7 @@ describe('erasing HQ @SC-843', () => {
     expect(binEntries(m.ctx)).toEqual([])
   })
 
-  it('is refused while the site has other machines and a Fleet Console could take them out', async () => {
+  it('is refused while the site has other machines and a Fleet Console could take them out @SC-2684', async () => {
     const here = { machine: 'agenthix-1', address: '192.168.1.10' }
     recordCluster(m.ctx.state, { ...here, others: [{ machine: 'agenthix-2', address: '192.168.1.11', fingerprint: 'f'.repeat(64), membershipId: 'f'.repeat(8) }] })
     const fleetConsole = await generateHostKeys('console')
@@ -146,7 +146,7 @@ describe('erasing HQ @SC-843', () => {
       .toMatchObject({ update: 'cancelled', reason: 'The resize of the site hq-box was cancelled: the site hq-box is no longer on hq-box.' })
   })
 
-  it('stopped partway, says what is gone; asked again, finishes with the first final backup, which then brings HQ back', async () => {
+  it('stopped partway, says what is gone; asked again, finishes with the first final backup, which then brings HQ back @SC-2683', async () => {
     const down = m.ctx.docker.composeDownWithVolumes.bind(m.ctx.docker)
     m.ctx.docker.composeDownWithVolumes = async (project, file) => {
       if (project === m.ctx.names.hqProject) throw new Error('Docker did not answer')
@@ -230,7 +230,7 @@ describe('erasing HQ @SC-843', () => {
     expect(await ask({ op: 'erased.restore', target: 'hq' })).toMatchObject({ ok: false, refusal: { code: 'not_found' } })
   })
 
-  it('lists its backups from the first one it moves; asked again, takes a new final one, as HQ may have run since', async () => {
+  it('lists its backups from the first one it moves; asked again, takes a new final one, as HQ may have run since @SC-2683', async () => {
     await ask({ op: 'backup.take' })
     await m.ctx.sleep(60_000)
     await ask({ op: 'backup.take' })

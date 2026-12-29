@@ -42,7 +42,7 @@ beforeEach(async () => {
 })
 afterEach(() => m.cleanup())
 
-describe('an upgrade of HQ and its site @SC-835', () => {
+describe('an upgrade of HQ and its site @SC-835 @SC-2677', () => {
   it('refuses an unsigned new image before anything stops, is fetched or is backed up', async () => {
     m.signatures.set(tagged('hq-web', '0.2.1'), { kind: 'unsigned' })
     await expect(upgrade(m.ctx, 'hq', '0.2.1', () => {})).rejects.toThrow('carries no signature')
@@ -182,7 +182,7 @@ describe('an upgrade of HQ and its site @SC-835', () => {
   })
 })
 
-describe('an upgrade a restart cut short @SC-835', () => {
+describe('an upgrade a restart cut short @SC-835 @SC-2677', () => {
   const change = { why: 'upgrade', target: 'hq', from: '0.2.0', to: '0.2.1' } as const
   async function cutShort(stage: 'trial' | 'changing'): Promise<void> {
     const backup = await takeBackup(m.ctx, 'beforeUpgrade')

@@ -311,7 +311,7 @@ it('never says that the project is on its way without saying that it moves, in w
   for (const { machines, moving, left } of lists) for (const id of machines['agenthix-2'] ?? []) expect(moving || left?.['agenthix-1']?.includes(id)).toBeTruthy()
 })
 
-it('locks the project while its recovery point and its last copy are made, and not before', async () => {
+it('locks the project while its recovery point and its last copy are made, and not before @SC-2678', async () => {
   await write(near, FILE, 'one')
   const said: unknown[] = []
   answer = async ({ when }) => {
@@ -332,7 +332,7 @@ it.each([
   ['there is no room for the backup made ahead', 'ahead', { ok: false, why: 'room', needsBytes: 5e9 }, 'needs 5.0 GB'],
   ['a file cannot be read for the recovery point', 'locked', { ok: false, why: 'unread', file: 'projects/p1/x' }, "projects/p1/x can't be read"],
   ['nothing answers for the recovery point', 'locked', null, 'not made in time'],
-])('gives up and unlocks at once when %s', async (_, at, its, why) => {
+])('gives up and unlocks at once when %s @SC-2678', async (_, at, its, why) => {
   await write(near, FILE, 'one')
   answer = ({ when }) => (when === at ? its : OK)
   const err = await moveHome('p1', 'agenthix-2', undefined, { ...TIMES, lockedBackupMs: 100 }).catch((e: unknown) => e)

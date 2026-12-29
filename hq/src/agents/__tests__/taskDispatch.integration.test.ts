@@ -174,7 +174,7 @@ describe('a dispatch that fails', () => {
     })
   })
 
-  it('for a person who lost access to the project blocks the task with that reason, and frees the slot', async () => {
+  it('for a person who lost access to the project blocks the task with that reason, and frees the slot @SC-475', async () => {
     const { agent, task, next } = await withNextAsked()
     dispatchFake.dispatchTaskRun.mockRejectedValueOnce(new OnBehalfOfLostAccessError(task.id))
 

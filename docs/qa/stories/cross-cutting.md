@@ -239,7 +239,7 @@ As a member or an admin, I want to be told when HQ, a site or a scheduled change
 As a member, I want a conversation's own failures shown in its thread and a message that did not go to stay in my box, so that I never lose my words or send twice.
 
 **Acceptance criteria:**
-- AC-466a: Stop, Retry, a card's button, Approve or Deny, reading an answer aloud or earlier messages that did not load say so as a line after the last message, with Try again, and the line goes when it works or I reload.
+- AC-466a: Stop, Retry, a card's button, Approve or Deny, or reading an answer aloud that did not work says so as a line after the last message, and earlier messages that did not load say so at the top, where they would be, with Try again, and the line goes when it works or I reload.
 - AC-466b: a message that could not be sent stays in the box as *Not sent*, with why and Send again; a new conversation that could not start is a dialog and my words stay.
 
 ### US-467 — Be asked before what cannot be undone, and told when a press did not work

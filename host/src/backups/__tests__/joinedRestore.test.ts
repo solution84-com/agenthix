@@ -114,7 +114,7 @@ describe('restoring a lost site onto a new machine @SC-834', () => {
     expect(fresh.up.size).toBe(0)
   })
 
-  it('is no installation when it was cut short: everything says so, and it is run again with a new code', async () => {
+  it('is no installation when it was cut short: everything says so, and it is run again with a new code @SC-2632 @SC-2682', async () => {
     const restore = fresh.ctx.backupIO.restoreDatabase
     const down = fresh.ctx.docker.composeDownWithVolumes
     // As when the host service ends in the middle: nothing gets to clear anything.
@@ -149,7 +149,7 @@ describe('restoring a lost site onto a new machine @SC-834', () => {
     expect(restorePartway(fresh.ctx)).toBeNull()
   })
 
-  it('is given up with an uninstall, which clears it away without an erase', async () => {
+  it('is given up with an uninstall, which clears it away without an erase @SC-2682', async () => {
     fresh.ctx.backupIO.restoreDatabase = async () => { throw new Error('no space left on device') }
     const down = fresh.ctx.docker.composeDownWithVolumes
     fresh.ctx.docker.composeDownWithVolumes = async () => { throw new Error('Docker does not answer') }

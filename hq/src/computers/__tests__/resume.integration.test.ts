@@ -108,7 +108,7 @@ describe('an agent that waited for a Computer @SC-2650', () => {
   })
 })
 
-describe('an agent whose Computer ended before it ran', () => {
+describe('an agent whose Computer ended before it ran @SC-2686', () => {
   const site: SiteAsk = {
     online: () => true, start: async () => ({ started: false, why: 'none' }), list: async () => [], save: async () => ({ saved: true, branches: [] }), end: async () => {},
   }

@@ -32,7 +32,7 @@ beforeEach(async () => {
 })
 
 describe('site.register @SC-926', () => {
-  it("has its machine's name when none is given, and a second site of that name is refused @SC-870", async () => {
+  it("has its machine's name when none is given, and a second site of that name is refused @SC-870 @SC-443", async () => {
     const { executionSiteId } = await registerSite({ hostId, credentialHash: hashCredential(CREDENTIAL) })
     expect(await prisma.executionSite.findUniqueOrThrow({ where: { id: executionSiteId } })).toMatchObject({ label: 'office-server' })
     const twin = await prisma.relayHost.create({
@@ -43,7 +43,7 @@ describe('site.register @SC-926', () => {
     })
   })
 
-  it("has the name a fleet admin gave it, and is renamed to one no other site has, HQ's own included", async () => {
+  it("has the name a fleet admin gave it, and is renamed to one no other site has, HQ's own included @SC-443", async () => {
     const hqSite = await ensureExecutionSite()
     const { executionSiteId } = await registerSite({ hostId, credentialHash: hashCredential(CREDENTIAL), name: 'Home' })
     const label = async (id: string) => (await prisma.executionSite.findUniqueOrThrow({ where: { id } })).label

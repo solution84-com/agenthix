@@ -142,7 +142,7 @@ describe('a place’s environments @SC-2652', () => {
     expect(await environmentNames(P)).toEqual(['Default'])
   })
 
-  it('keeps one whose values a Computer still has, and says to release that first', async () => {
+  it('keeps one whose values a Computer still has, and says to release that first @SC-2687', async () => {
     await addEnvironment(P, ADMIN, 'Production')
     db.holding = { on: true, environments: ['Production', 'Staging'] }
     expect(await refusal(deleteEnvironment(PRODUCTION, ADMIN))).toMatchObject({ code: 'in_use', message: expect.stringContaining('A Computer of this project still has the values of Production: release it') })

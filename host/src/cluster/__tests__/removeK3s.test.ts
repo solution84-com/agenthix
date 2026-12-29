@@ -34,7 +34,7 @@ beforeEach(() => {
 })
 afterEach(() => fs.rmSync(root, { recursive: true, force: true }))
 
-describe('taking K3s off a machine', () => {
+describe('taking K3s off a machine @SC-2624', () => {
   it('leaves nothing of it', async () => {
     uninstaller(true)
     expect(await removeK3s(machine, 'agenthix')).toBe(true)

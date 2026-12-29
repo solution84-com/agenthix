@@ -124,7 +124,7 @@ describe('variables through the operations @SC-1332', () => {
   })
 })
 
-describe('an environment deleted by one administrator while another adds to it @SC-2652', () => {
+describe('an environment deleted by one administrator while another adds to it @SC-2652 @SC-2687', () => {
   const production = () => ({ ...place, environment: 'Production' })
   const row = () => ({ placeType: 'project' as const, placeId: place.id, name: 'Production' })
   /** What it came to: `done`, or the status it was refused with. */

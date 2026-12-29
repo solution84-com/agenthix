@@ -1923,7 +1923,7 @@ As a project's Viewer, I want to read what the agents did there, and be unable t
 As an admin, I want to be the only one who shapes the organisation's agents and templates, so that they change by decision and are recorded.
 
 **Acceptance criteria:**
-- AC-170a: creating, renaming, deleting, stopping, changing and importing agents, and the library and board templates, need the admin role; the kernel agent stays protected.
+- AC-170a: creating, renaming, deleting, stopping, changing and importing agents, and removing from the Library, need the admin role; the Library's skills and templates may also be written by its maintainers; the kernel agent stays protected.
 - AC-170b: ~~each change to how an agent behaves is a new recorded version, and runs record the version they used.~~ *(Retired 2026-09-27 — an agent is one current definition edited in place, with no versions (ADR-0072); see AC-170c)*
 - AC-170c: a change to an agent is saved in place and used by its next run, with nothing to publish; a run already under way keeps what it started with; each run records exactly which content it used.
 
@@ -2068,14 +2068,14 @@ As the owner of a machine, I want the site to refuse an unsafe setup and to expo
 
 ### US-183 — Register my machine with an organisation
 
-As the owner of a machine, I want to join an organisation only when I and one of its admins both agree, so that nothing binds my machine without me.
+As the owner of a machine, I want to join an organisation only when I and one of its fleet admins both agree, so that nothing binds my machine without me.
 
 **Acceptance criteria:**
-- AC-183a: one command prints an address and a short code and waits; the machine joins only after I ran it and an admin approved; interrupting leaves nothing behind.
-- AC-183b: when it cannot finish it says what happened and what to do.
-- AC-183c: my credential never travels over plain http to a public address, and registration never follows a redirect.
+- ~~AC-183a: one command prints an address and a short code and waits; the machine joins only after I ran it and an admin approved; interrupting leaves nothing behind.~~ *(Retired 2026-12-29 — the site's command has no `register`: a machine joins HQ through its host service, with a one-time code a fleet admin makes in the Fleet Console)*
+- ~~AC-183b: when it cannot finish it says what happened and what to do.~~ *(Retired 2026-12-29 — with AC-183a)*
+- AC-183c: my credential never travels over plain http to a public address, and the connection to HQ never follows a redirect.
 - AC-183d: when the machine that comes with hq cannot pair, the machine says why in its log and status.
-- AC-183e: I can give my machine a name, so it is not mistaken for another.
+- AC-183e: my machine's site has the name a fleet admin gives it, or my machine's, and no other site has the same, so it is not mistaken for another.
 
 ---
 
@@ -2203,7 +2203,7 @@ As a person, I want to be the one asked when work done for me needs a decision, 
 **Acceptance criteria:**
 - AC-193a: every task records the person it is done for, and who queued it, however it came about.
 - AC-193b: when a run I started, or one done for me that nobody started, asks for a tool it was not allowed, I am notified with a link to the request, and anyone on the project who may start runs can approve it.
-- AC-193c: if I lose access to a project, my tasks there are blocked at once with a reason, until a project admin assigns them to someone else; they are never given to anyone automatically.
+- AC-193c: if I lose access to a project, my unfinished tasks there that have an agent, a run or a start time are blocked at once with a reason, until someone who works in the project gives them to someone else; they are never given to anyone automatically.
 
 ---
 
@@ -2293,7 +2293,7 @@ As a member of a project, I want my conversations about a project to live in it,
 As a member, I want a place's facts and tools beside my conversation, so that I can check or change the work while I keep talking.
 
 **Acceptance criteria:**
-- AC-201a: a place's Overview shows its facts and its sections in groups, each with a count or state, and each opens that section. *(Changed 2026-10-18: the tools panel is gone; a place's sections are in the left panel, US-329)*
+- AC-201a: an agent's Overview shows its facts and its sections in groups, with a count where there is one, and each opens that section; a project's sections, with their counts, are in the left panel. *(Changed 2026-10-18: the tools panel is gone; a place's sections are in the left panel, US-329)*
 - AC-201b: when the first agent is added to a project, it becomes the project's default agent.
 - AC-201c: a project may name a lead, shown in its facts, who has no rights of their own.
 - AC-201d: Run all starts every queued task in the place, and Stop all stops the place's runs and queued work after asking me.
@@ -2329,8 +2329,8 @@ As a person, I want one place of my own for conversations and work that belong t
 As a member, I want Home to be where I start talking, so that I can get going at once and see whether anything waits on me.
 
 **Acceptance criteria:**
-- AC-204a: Home greets me and puts the message box in front of me; my first message starts a conversation in my own space with my primary agent and opens it beside Home. *(Changed 2026-10-18: not the agent I used last; and it opens in the dock, Home staying)*
-- AC-204b: it tells me how many notifications need me, how many of my runs are going and how much of mine starts today, each opening where I deal with it.
+- AC-204a: Home greets me, and my first message, in the chat beside it or in the box at its foot while the chat is hidden, starts a conversation in my own space with my primary agent and opens it beside Home. *(Changed 2026-10-18: not the agent I used last; and it opens in the dock, Home staying)*
+- AC-204b: it tells me how much needs me, runs now, is late and is due this week, each opening where I deal with it.
 - ~~AC-204c: it lists my most recent conversations from every place, each naming its place.~~ *(Retired 2026-10-18 — Jump back in listed chats only and is gone; a list across places is later work)*
 
 ---
@@ -2848,7 +2848,7 @@ As an organisation admin, I want one list of what needs me across the workplace 
 
 **Acceptance criteria:**
 - AC-256a: Needs attention is at the top of the Organisation page, for admins only, and says so when nothing needs me.
-- AC-256b: it lists a site in trouble, model access failing, a machine asking to connect, approvals waiting (as one item), invitations unanswered for a week and a team the built-in agent proposed, each with one action.
+- AC-256b: it lists a site in trouble, model access failing, approvals waiting (as one item), invitations unanswered for a week, a team the built-in agent proposed and skill changes waiting for review, each with one action.
 - AC-256c: handling an item here or in Notifications clears it in both.
 - AC-256d: the agents with approval set to Bypassed are one lasting item that I acknowledge, not dismiss; it comes back when another agent is set to Bypassed.
 - AC-256e: while agents cannot answer anyone, model access is on the list with a link to the fix.
@@ -3162,7 +3162,7 @@ As an organisation admin, I want a file I can send when asking for help, so that
 As the person who runs HQ, I want the public health check to say only that HQ is up, so that it tells an attacker nothing.
 
 **Acceptance criteria:**
-- AC-281a: `/health` answers its status and nothing else; admins read the version and commit on Infrastructure › HQ.
+- AC-281a: `/health` answers its status and nothing else; admins read the version on Infrastructure › HQ.
 - AC-281b: the old debug page is gone, with no forwarding.
 
 ---
@@ -3182,7 +3182,7 @@ As an organisation admin, I want HQ's own site named plainly and a way to list e
 As an organisation admin, I want the bell to stay lit while a problem that needs me is open, so that looking at it once does not make me forget it.
 
 **Acceptance criteria:**
-- AC-283a: the bell counts the items under Needs you that I have not seen and every lasting one that is still open, seen or not, and a comment that names me until I have seen it, which is not under Needs you; it goes out once the problem is handled; the Needs you heading and Home keep the total. (How lasting notifications are raised, cleared and kept is US-238.)
+- AC-283a: the bell counts the items under Needs you that I have not seen and every lasting one that is still open, seen or not, and a comment that names me until I have seen it, which is not under Needs you; it goes out once the problem is handled; the Needs you heading keeps the total. (How lasting notifications are raised, cleared and kept is US-238.)
 
 ## The user guide's screenshots and printed compose commands (added 2026-10-12)
 
@@ -3425,7 +3425,7 @@ As a member, I want the left panel to become the place I am in — a project, my
 **Acceptance criteria:**
 - AC-329a: a project, my space and an agent's page list their sections in the left panel, each with its count, in a fixed order under small group labels, opening on Overview; the section I choose fills the page, and the address names it, so a link opens it and Back returns.
 - AC-329b: a project's, an agent's and my space's sections are in the panel beside the rail, which floats on hover and can be kept open (US-522); there is no icon-width panel; on a phone the sections are the second layer of the one menu (US-527). *(Changed 2026-12-05: the icon width is retired)*
-- AC-329c: Overview shows the place's facts, a project's description and its sections with their counts, each opening that section; the place's avatar and name head the panel (no pin), with a button in the bar to talk about the place.
+- AC-329c: a project's Overview shows its description under its name and how its work stands (US-535); an agent's shows its facts and its sections with their counts, each opening that section; the place's avatar and name head the panel (no pin), with a button in the bar to talk about the place.
 - AC-329d: my own space has its own entry and address, with the same kind of sections as a project; Chat opens the conversations list.
 - AC-329e: the navigation, the bar and the panels are drawn once, so moving between pages never resets them.
 - ~~AC-329f: ‹ in the panel shows the main navigation over it, to go anywhere; choosing where I am, ✕, Esc or a click outside closes it and nothing moves.~~ *(Retired 2026-12-05 — ‹ and its Go to overlay are gone: the rail goes anywhere, and a panel is chosen from it)*
@@ -4772,7 +4772,7 @@ Written at the close of the unit *0.1.0-alpha.4*, from the finished code. A task
 As a member, I want the files a task's runs wrote in its folder in a tab of the task's page, with how many there are, so that I find them where I look at the task's work, not at the bottom of its side panel.
 
 **Acceptance criteria:**
-- AC-486a: the task's page has a *Files* tab after Activity, Comments and Runs, with a count of the files and folders at the top of the task's folder, hidden ones not counted; an epic's page and a task of Your space have none.
+- AC-486a: the task's page has a *Files* tab after Activity, Comments and Runs, with a count of the files and folders at the top of the task's folder, hidden ones not counted; a task of Your space has none.
 - AC-486b: it lists the folder, folder by folder, and I step into a folder and back and open a file beside the task; an empty folder says what shows there, and a listing that cannot be read says so, with Try again where it can help.
 - AC-486c: the open tab is kept in the address, and the task's side panel no longer holds the working files.
 
@@ -5115,8 +5115,8 @@ Finding your way. The rail holds the places a person works in; one panel slot be
 As a member, I want a rail of the places I work in, named and lit, so that I know where I am and can go anywhere in one move.
 
 **Acceptance criteria:**
-- AC-521a: the left rail lists Home, Spaces, Roadmap, Projects, Boards, Your tasks, Your artefacts, Workspaces, Routines, Workrooms and Agents, with no foot, and Chat on a phone's drawer; the right rail holds me, Manage (organisation admins only), Chat, Conversations, New, Notifications and Runs; every icon is named by its tooltip, and Spaces and Projects have clearly different icons.
-- AC-521b: the place whose panel is open, or whose page I am on, is the one lit; no place on the left rail carries a badge; what needs me is counted by Runs and Notifications on the right rail.
+- AC-521a: the left rail lists Home, Spaces, Roadmap, Projects, Boards, Your tasks, Your artefacts, Workspaces, Routines, Workrooms and Agents, with no foot, and Chat on a phone's drawer; the right rail holds me, Manage (organisation admins only), Chat, Conversations, New, Questions, Notifications and Runs; every icon is named by its tooltip or its open panel, and Spaces and Projects have clearly different icons.
+- AC-521b: the place whose panel is open, or whose page I am on, is the one lit; no place on the left rail carries a badge; what needs me is counted by Questions, Notifications and Runs on the right rail.
 - AC-521c: Notifications keeps its own popover and does not use the panel slot.
 - AC-521d: a place's name shows as a tooltip while its panel is kept open beside the rail, and is not shown where its panel floats on a rest or is already open; Home and Chat, which have no panel, show theirs at once. *(Changed 2026-12-18)*
 
@@ -5287,13 +5287,13 @@ As a member, I want work that has to be done whatever the plan says to have a pl
 
 ### US-535 — Know from a project's Overview whether we are on track
 
-As a member, I want three answers on a project's Overview, so that I know without opening the lists.
+As a member, I want a project's Overview to say how its milestones and its work stand, and what waits for someone, so that I know without opening the lists.
 
 **Acceptance criteria:**
-- AC-535a: On track shows this project's milestones, then the others it is part of, up to three each, next first, with the key, how many are at risk, the date and how far off, the total done, and how much of it is this project's and how much others'; it is left out when there are none.
-- AC-535b: Needs attention lists in order what waits for a person (an agent asks), what is held since the person it is for lost the work here (the project's admins see who, and whether they work here again), what failed and why, what could not start for want of an agent, what is held for reading, then late and at-risk tasks, enough to make five rows with "N more in Tasks"; a button appears only where there is something to press.
-- AC-535c: Now counts the tasks by status, and says what is running, by whom and for how long.
-- AC-535d: a Viewer or a Planner, and anyone the project's tasks are open to, gets what is late or at risk and nothing of the work, with no running rows.
+- AC-535a: Milestones shows this project's milestones, then the others it is part of, up to three each, next first, with the key, how many are at risk, the date and how far off, the total done, and how much of it is this project's and how much others'; it is left out when there are none.
+- AC-535b: Questions lists what waits for a person's answer, mine first, and Issues what is held since the person it is for lost the work here (those who work in the project see who, and whether they work here again), what failed and why, what could not start for want of an agent and what is held for reading, five at first with "Show more"; late tasks are in the counts and in Next; a button appears only where there is something to press.
+- AC-535c: four counts open the page: what needs me, what is running, what is late and what is due this week, or in the sprint; Now lists every task in progress, what runs and what was done today, each with who has it and what is happening to it.
+- AC-535d: a Viewer or a Planner, and anyone the project's tasks are open to, gets its tasks and dates, and nothing of the work but a question asked of them.
 - AC-535e: Your space and a personal project have the same page without a Lead or People; Your space adds its personal projects.
 
 ### US-536 — Choose how much of a project each person has
@@ -5529,16 +5529,17 @@ As a member, I want my agent to use the project's Computer fully, so that it can
 
 **Acceptance criteria:**
 - AC-560a: starting or joining one is asked of me first unless I decided otherwise, and after that the agent works there without asking for each command.
-- AC-560b: a command the agent may never run is refused there too, and a stopped run does nothing more there.
+- AC-560b: a command the agent may never run is refused there too; a stopped run asks nothing more there, and the command it waited for is stopped, while what it had left running goes on.
 - AC-560c: each piece of work has its own folder and branch there, and comes back only by a push under the project's rules.
 - AC-560d: the agent's own sign-in, its model and its run stay on the site, never on the Computer.
+- AC-560e: when a Computer my agent waits for won't come, I am told why, and nothing goes on without me.
 
 ### US-561 — Keep secrets in environments
 
 As a project admin, I want separate values for Development, Staging and Production, so that a workflow meant for one can never use another's.
 
 **Acceptance criteria:**
-- AC-561a: a place has Default and those I add; the same name may have a value in each; I delete only an empty one that nothing approved uses.
+- AC-561a: a place has Default and those I add; the same name may have a value in each; I delete only an empty one that nothing approved uses and whose values no Computer still has.
 - AC-561b: a workflow names the one it uses as part of what is approved, and changing it needs a new approval.
 - AC-561c: a name missing in that environment stops the run, saying which and where, and is never taken from another.
 - AC-561d: a value printed by a run is hidden whichever environment it is from.
@@ -5549,7 +5550,7 @@ As a project admin, I want to say which environment Computers may use, so that a
 
 **Acceptance criteria:**
 - AC-562a: it is off until I turn it on with my password, after reading who can then read the values; turning it off needs no password.
-- AC-562b: a Computer has all of the one environment it was started for and nothing of another, and none once that is no longer allowed.
+- AC-562b: a Computer has all of the one environment it was started for and nothing of another; once that is no longer allowed no further Computer gets it, and one that has the values keeps them until it ends.
 - AC-562c: I see who turned it on, which Computers still hold values, and when those have changed since.
 
 ## Home, questions, and who has a task (added 2026-12-26)

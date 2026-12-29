@@ -105,7 +105,7 @@ describe('getAgentDetail', () => {
     expect(detail.runs.map((r: { id: string }) => r.id)).toEqual(['r-far', 'r-task'])
   })
 
-  it('answers 503 when a site holding its runs cannot be reached, naming the site to an organisation admin only (SC-344)', async () => {
+  it('answers 503 when a site holding its runs cannot be reached, naming the site to an organisation admin only @SC-344', async () => {
     const { site, owner, agent } = await seed()
     siteStore.makeSiteUnreachable(site.siteId)
     const admin = await createUserWithRole('ADMIN')

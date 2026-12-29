@@ -239,7 +239,7 @@ async function run(names: readonly string[]): Promise<string | null> {
 
 const NAMES = (() => { const w = new World(); const names = Object.keys(w.steps); w.site.cleanup(); site = null; return names })()
 
-describe("the first machine's own backup brings back each of its projects @SC-2681", () => {
+describe("the first machine's own backup brings back each of its projects @SC-2678 @SC-2681", () => {
   it.runIf(ALL)('after every two steps, each followed by a look', async () => {
     const wrong: string[] = []
     for (const a of NAMES) for (const b of NAMES) for (const c of ALL ? ['ten minutes', 'hour'] : ['ten minutes']) {

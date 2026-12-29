@@ -59,7 +59,7 @@ const section = () => screen.getByTestId('screen').getAttribute('data-section')
 
 beforeEach(() => { dock.value = { width: 'wide', show: vi.fn(), startNew: vi.fn() } })
 
-describe('your space and the Chat page @SC-1027', () => {
+describe('your space and the Chat page @SC-507 @SC-1027', () => {
   it('shows your space’s sections at /space, the section from the address', () => {
     renderAt('/space?tool=files')
     expect(where()).toBe('/space?tool=files')

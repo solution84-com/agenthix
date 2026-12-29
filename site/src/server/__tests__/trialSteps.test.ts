@@ -18,7 +18,7 @@ function stepsBeforeTrial(file: string, from: string): string[] {
   return [...new Set([...text.slice(start + from.length, end).matchAll(CALL)].map(m => m[1]))].filter(n => !NOT_STEPS.has(n))
 }
 
-describe('what a site does on trial', () => {
+describe('what a site does on trial @SC-2676', () => {
   it('is only what is listed: the site\'s own process', () => {
     expect(stepsBeforeTrial('../setup.ts', 'export async function setupServer(): Promise<void> {')).toEqual(['validateEnv', 'ensureSiteConfig', 'setContainerSiteId'])
   })

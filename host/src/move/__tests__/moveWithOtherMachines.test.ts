@@ -15,8 +15,8 @@ const cleanups: (() => unknown)[] = []
 afterEach(async () => { for (const c of cleanups.splice(0)) await c() })
 
 const KINDS = [
-  { what: "a site's move @SC-858", make: twoMachines, runs: [SITE] },
-  { what: "HQ's move, with its site @SC-859", make: hqMachines, runs: [HQ, SITE] },
+  { what: "a site's move @SC-858 @SC-2684", make: twoMachines, runs: [SITE] },
+  { what: "HQ's move, with its site @SC-859 @SC-2684", make: hqMachines, runs: [HQ, SITE] },
 ]
 
 for (const { what, make, runs } of KINDS) {
