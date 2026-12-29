@@ -136,7 +136,10 @@ export function installK3sAgent(into: Install, here: ClusterMachine, server: str
   return install(into, 'k3s-agent', agentArgs({ name: here.machine, address: here.address, memoryBytes: machineSize().memoryBytes }, { address: server, apiPort: CLUSTER_PORTS.kubernetesApi }, JOIN_TOKEN), token)
 }
 
-/** An authority for this one certificate, whose own key is thrown away. Made here by openssl: Node signs no certificate. */
+/**
+ * An authority for this one certificate, whose own key is thrown away. Made here by openssl: Node signs no certificate.
+ * What it makes is parted by `#`, which no PEM text holds; its own first and last lines end in dashes.
+ */
 const CERTIFICATE = `
 d=$(mktemp -d); trap 'rm -rf "$d"' EXIT; cd "$d"
 new="-newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes"
@@ -144,11 +147,11 @@ openssl req -x509 $new -keyout ca.key -out ca.crt -days 3650 -subj "/CN=$1 signi
 openssl req $new -keyout tls.key -out tls.csr -subj "/CN=$2" 2>/dev/null
 printf 'subjectAltName=DNS:%s\\n' "$2" > names
 openssl x509 -req -in tls.csr -CA ca.crt -CAkey ca.key -CAcreateserial -days 3650 -extfile names -out tls.crt 2>/dev/null
-cat tls.crt; echo ----; cat tls.key; echo ----; cat ca.crt`
+cat tls.crt; echo '#'; cat tls.key; echo '#'; cat ca.crt`
 
 /** The signing check, which then stands before every pod (admission/manifests.ts). `image`: this host service's own. */
 export async function installSigningCheck(kubectl: Kubectl, image: string, here: ClusterMachine, namespace: string, siteProject: string): Promise<void> {
-  const [certificate, key, authority] = (await commandRunner('sh')(['-ec', CERTIFICATE, 'certificate', namespace, ADMISSION_HOST])).stdout.split('----\n')
+  const [certificate, key, authority] = (await commandRunner('sh')(['-ec', CERTIFICATE, 'certificate', namespace, ADMISSION_HOST])).stdout.split('#\n')
   if (!certificate || !key || !authority) throw new Error("The signing check's certificate could not be made.")
   const folder = `/var/lib/${namespace}-signing-check`
   await kubectl.machine.script('install -d -m 0700 -o 1001 -g 1001 "$1"', [folder])
