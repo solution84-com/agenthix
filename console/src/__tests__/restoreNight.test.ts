@@ -15,6 +15,7 @@ let host: FakeHost
 let seen = 0
 /** What the machine was asked, in order. */
 let asked: HostRequest[]
+let refusal: Extract<HostResult, { ok: false }>['refusal'] | null = null
 let listing: { backups: BackupListed[]; location: 'none' | 'read' | 'unreadable' }
 
 async function pin(fake: FakeHost, name: string, hqMachine = false) {
@@ -36,6 +37,7 @@ async function answerRequests(): Promise<void> {
     asked.push(r)
     let result: HostResult
     if (r.op === 'backup.list') result = { ok: true, op: r.op, result: listing }
+    else if (r.op === 'backup.restore' && refusal) result = { ok: false, op: r.op, refusal }
     else if (r.op === 'backup.restore') result = { ok: true, op: r.op, result: { backup: { id: MONDAY.id, night: MONDAY.night, takenAt: MONDAY.takenAt, sizeBytes: 1, holds: ['site'], inLocation: false } } }
     else if (r.op === 'schedule') result = { ok: true, op: r.op, result: { change: { id: '1' } as never } }
     else continue
@@ -77,6 +79,15 @@ describe("a machine's nights", () => {
 })
 
 describe('Restore…', () => {
+  it('says by name which projects have moved since that night, when the site refuses it for them @SC-2676', async () => {
+    refusal = { code: 'conflict', message: '2 projects are not on the machine that kept them that night: p1, p2.', projects: ['p1', 'p2'] }
+    h.link.handle('project.names', () => ({ projects: [{ id: 'p1', name: 'Shopfront' }] }))
+    try {
+      const res = await restore({ backupId: MONDAY.id, from: 'machine', confirmName: 'office-server' })
+      expect(JSON.stringify(res.json)).toContain('that night: Shopfront, p2.')
+    } finally { refusal = null }
+  })
+
   it("needs the machine's name typed to confirm, and asks nothing of the machine without it", async () => {
     const res = await restore({ backupId: MONDAY.id, from: 'machine', confirmName: 'office' })
     expect(res.status).toBe(400)

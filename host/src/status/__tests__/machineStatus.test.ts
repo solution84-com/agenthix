@@ -27,7 +27,8 @@ const run: DockerRunner = async (args, options) => {
     return ok(`${JSON.stringify(answer)}\n`)
   }
   if (args[0] === 'exec' && args[2] === 'ns-site') {
-    expect(options?.input).toContain("command: 'status'")
+    expect(options?.input).toContain('SITE_CONTROL_SOCKET')
+    expect(args).toContain('{"command":"status"}')
     return siteSays === null ? { code: 3, stdout: '', stderr: '' } : ok(`${JSON.stringify(siteSays)}\n`)
   }
   return { code: 1, stdout: '', stderr: `unexpected ${args.join(' ')}` }

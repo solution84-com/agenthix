@@ -267,7 +267,7 @@ describe('deleting a project', () => {
   it('still succeeds when the site is down — the folder is left behind, the rows are not', async () => {
     const { admin, project } = await doomed()
     files.removeLocationOnSite.mockRejectedValue(new Error('unreachable'))
-    await expect(deleteProject({ projectId: project.id }, as(admin))).resolves.toBeUndefined()
+    await expect(deleteProject({ projectId: project.id }, as(admin))).resolves.toEqual({ stays: [expect.stringMatching(/^The site isn't connected to HQ/)] })
     expect(await projectExists(project.id)).toBe(false)
     // The warning names the project and the site, so the folder can be found and removed by hand.
     expect(console.warn).toHaveBeenCalledWith(expect.stringMatching(new RegExp(`project ${project.id}.*${SITE}.*unreachable`, 's')))

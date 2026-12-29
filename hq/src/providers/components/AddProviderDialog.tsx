@@ -104,7 +104,7 @@ export function AddProviderForm({ existingVendors, onAdded, onCancel, onTitle, a
           <Input id="provider-name" data-initial-focus value={name} onChange={e => setName(e.target.value)} placeholder={info.label} />
         </FormField>
         {info.hasAddress && (
-          <FormField label="Address" htmlFor="provider-address" hint="Prompts are sent here, so use an address the agents can reach: host.docker.internal, not localhost, for a server on this machine.">
+          <FormField label="Address" htmlFor="provider-address" hint="Prompts are sent here, so use an address the site can reach, never localhost. For a server on the site’s own machine: host.docker.internal on a Mac. A site on Linux needs it on a machine outside the site.">
             <Input id="provider-address" value={baseUrl} onChange={e => setBaseUrl(e.target.value)} placeholder="https://models.example.org/v1" required />
           </FormField>
         )}

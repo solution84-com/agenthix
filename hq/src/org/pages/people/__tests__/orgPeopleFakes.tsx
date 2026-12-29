@@ -21,7 +21,7 @@ export const operations = {
   getUserSettings: op('getUserSettings'), getOrgPeople: op('getOrgPeople'), getOrgPerson: op('getOrgPerson'), getRemovalHandovers: op('getRemovalHandovers'),
   getProjectMembers: op('getProjectMembers'), getProjects: op('getProjects'),
   updateUserRole: op('updateUserRole'), revokeInvite: op('revokeInvite'), removePerson: op('removePerson'),
-  erasePerson: op('erasePerson'), getErasedProjectCount: op('getErasedProjectCount'), reactivatePerson: op('reactivatePerson'), createInvite: op('createInvite'), createPasswordResetLink: op('createPasswordResetLink'),
+  erasePerson: op('erasePerson'), getErasedProjectCount: op('getErasedProjectCount'), getFilesThatStay: op('getFilesThatStay'), reactivatePerson: op('reactivatePerson'), createInvite: op('createInvite'), createPasswordResetLink: op('createPasswordResetLink'),
   addProjectMember: op('addProjectMember'), setProjectMemberRole: op('setProjectMemberRole'),
   setPersonName: op('setPersonName'), uploadPersonPicture: op('uploadPersonPicture'), removePersonPicture: op('removePersonPicture'), savePictures: op('savePictures'),
   useQuery: (o: { name: string }) => ({ data: data[o.name], isLoading: data[o.name] === undefined && !errors[o.name], error: errors[o.name], dataUpdatedAt: 0, refetch: () => {} }),

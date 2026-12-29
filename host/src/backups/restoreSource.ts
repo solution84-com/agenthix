@@ -9,7 +9,9 @@ import { Refusal } from '../owner/results'
 import { folderProblem, type Bytes } from './io'
 import { CLOUD_LOCATION_DIR, CLOUD_LOCATION_LABEL } from './cloudLocation'
 import { machineHolder, parseLocationKey } from './keys'
-import { holderFrom, openBackup, readHeader, WrongKey, type BackupHeader, type Holder, type SealedRecord } from './seal'
+import { ABOUT } from './hourly/take'
+import { openHourly } from './hourly/openHourly'
+import { holderFrom, openBackup, parseHeader, readHeader, WrongKey, type BackupHeader, type Holder, type OpenedBackup, type SealedRecord } from './seal'
 import { readManifest, type Manifest } from './parts'
 import { BackupStore, isBackupFileName } from './store'
 import { isPublishedVersion } from '@agenthix/core'
@@ -37,6 +39,12 @@ export async function listAt(ctx: Context, from: string): Promise<{ dir: string;
       ? `The backup location ${CLOUD_LOCATION_LABEL} cannot be read now. Try again when Agenthix Cloud has sent new credentials.`
       : `${dir} cannot be read on ${ctx.machine.name}. Check the folder is mounted, then run this again.`)
   }
+  // One entry, its newest: an earlier hour is not chosen here.
+  if (!isFile && files.some(f => f.name === ABOUT)) {
+    const parts: Buffer[] = []
+    for await (const b of ctx.backupIO.folder.read(dir, ABOUT)) parts.push(b)
+    return { dir, backups: [{ name: ABOUT, sizeBytes: 0, header: parseHeader(Buffer.concat(parts)) }] }
+  }
   const wanted = isFile ? files.filter(f => f.name === path.posix.basename(from)) : files.filter(f => isBackupFileName(f.name))
   if (isFile && wanted.length === 0) throw new Refusal('not_found', `There is no file ${from} on ${ctx.machine.name}.`)
   const backups: Listed[] = []
@@ -63,7 +71,7 @@ export function compareVersions(a: string, b: string): number {
   return 0
 }
 
-export type Checked = { header: BackupHeader; manifest: Manifest; records: AsyncGenerator<SealedRecord> }
+export type Checked = OpenedBackup & { manifest: Manifest }
 
 /**
  * Opens a backup and checks it before anything changes: the key opens it, it is of this install's namespace, and
@@ -76,18 +84,23 @@ export async function openChecked(ctx: Context, ref: SourceRef, key?: string): P
   else {
     const bytes = key ? parseLocationKey(key) : null
     if (!bytes) throw new Refusal('malformed', 'That is not a key: a key is six groups of four letters and digits, as it was shown. Nothing was changed.')
+    if (ref.name === ABOUT) return checkedHere(ctx, () => openHourly(ctx, ref.dir, bytes))
     holder = holderFrom(bytes)
   }
+  return checkedHere(ctx, () => openBackup(bytesOf(ctx, ref), holder))
+}
+
+async function checkedHere(ctx: Context, open: () => Promise<OpenedBackup>): Promise<Checked> {
   let opened
   try {
-    opened = await openBackup(bytesOf(ctx, ref), holder)
+    opened = await open()
   } catch (err) {
     if (err instanceof WrongKey) {
-      throw new Refusal('conflict', 'That key does not open this backup. Nothing was changed. Use the key shown when the backup location was set, or when the export was made.')
+      throw new Refusal('conflict', 'That key does not open this backup. Nothing was changed. Use the key shown when the backup location was set, when the export was made, or when the recovery key was.')
     }
     throw new Refusal('failed', `${err instanceof Error ? err.message : String(err)} Nothing was changed.`)
   }
-  const { header, records } = opened
+  const { header, records, withoutFiles, older } = opened
   if (header.namespace !== ctx.names.namespace) {
     await records.return(undefined)
     throw new Refusal('conflict', `This backup is of an install named "${header.namespace}", and this machine's is "${ctx.names.namespace}"; restoring it here would mix the two. Nothing was changed.`)
@@ -103,5 +116,5 @@ export async function openChecked(ctx: Context, ref: SourceRef, key?: string): P
     await records.return(undefined)
     throw new Refusal('failed', `${err instanceof Error ? err.message : String(err)} Nothing was changed.`)
   }
-  return { header, manifest, records }
+  return { header, manifest, records, ...(withoutFiles?.length ? { withoutFiles } : {}), ...(older?.length ? { older } : {}) }
 }

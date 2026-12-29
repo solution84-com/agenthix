@@ -186,7 +186,7 @@ export class Machine {
       if (secrets) local.writePrivate(['secrets.json'], secrets)
       const site: StoredSite = {
         name: this.name, version: 'dev', hqUrl: 'http://hq.invalid', installedAt,
-        images: { 'site-server': imageRef('site-server', 'dev'), agent: imageRef('agent', 'dev'), executor: imageRef('executor', 'dev') },
+        images: { 'site-server': imageRef('site-server', 'dev'), agent: imageRef('agent', 'dev'), executor: imageRef('executor', 'dev'), computer: imageRef('computer', 'dev') },
       }
       makeSiteCredential(local, new Date())
       const made = installSecrets(local)
@@ -210,7 +210,7 @@ export class Machine {
   /** Everything this machine made, gone: its container, its compose projects with their volumes and networks. */
   cleanUp(): void {
     const quiet = this.docker.quiet
-    quiet('rm', '-f', this.names.hostContainer)
+    quiet('rm', '-f', this.names.hostContainer, this.names.waitingContainer)
     // HQ's project last: the site and the Fleet Console join its link network, which goes with it.
     for (const p of [this.names.siteProject, this.names.consoleProject, this.names.hqProject]) quiet('compose', '-p', p, 'down', '-v')
     // By name, which the guard checks carries the namespace, never by an id it cannot.

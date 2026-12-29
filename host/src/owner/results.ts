@@ -42,7 +42,8 @@ export type OwnerAnswer =
 
 /** Thrown inside an operation to refuse it with words a person reads. */
 export class Refusal extends Error {
-  constructor(readonly code: HostRefusalCode, message: string) {
+  /** `projects`: the ids in `message` of projects, which the Fleet Console says by their names. */
+  constructor(readonly code: HostRefusalCode, message: string, readonly projects?: string[]) {
     super(message)
     this.name = 'Refusal'
   }

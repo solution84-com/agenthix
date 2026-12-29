@@ -1,6 +1,7 @@
 import { useState } from 'react'
-import { useAction, useQuery, erasePerson, getErasedProjectCount } from 'wasp/client/operations'
+import { useAction, useQuery, erasePerson, getErasedProjectCount, getFilesThatStay } from 'wasp/client/operations'
 import { Modal, Button, Input } from '@agenthix/ui/primitives'
+import { FilesThatStay } from '../../../sites/components/FilesThatStay'
 import { eraseConfirmationMatches } from './peopleFormat'
 import { useAttentionWhen } from '@agenthix/ui/attention'
 import { pressFailureWords } from '../../../shared/failureWords'
@@ -10,6 +11,8 @@ type Person = { userId: string; name: string; handle: string | null }
 export function ErasePersonDialog({ person, open, onClose }: { person: Person; open: boolean; onClose: () => void }) {
   const erase = useAction(erasePerson)
   const { data: projects } = useQuery(getErasedProjectCount, { userId: person.userId }, { enabled: open })
+  const [left, setLeft] = useState<string[] | null>(null)
+  const { data: stays, error: unknown } = useQuery(getFilesThatStay, { userId: person.userId }, { enabled: open && left === null })
   const others = projects?.count ?? 0
   const [typed, setTyped] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -19,7 +22,16 @@ export function ErasePersonDialog({ person, open, onClose }: { person: Person; o
   async function submit() {
     setBusy(true)
     setError(null)
-    try { await erase({ userId: person.userId, confirm: typed }); onClose() } catch (e) { setError(pressFailureWords(e)) } finally { setBusy(false) }
+    try { const done = await erase({ userId: person.userId, confirm: typed }); if (done?.stays?.length) setLeft(done.stays); else onClose() } catch (e) { setError(pressFailureWords(e)) } finally { setBusy(false) }
+  }
+
+  if (left) {
+    return (
+      <Modal open={open} onClose={onClose} title="Their data is erased">
+        <FilesThatStay lines={left} />
+        <div className="mt-4 flex justify-end"><Button onClick={onClose}>Close</Button></div>
+      </Modal>
+    )
   }
 
   return (
@@ -35,6 +47,7 @@ export function ErasePersonDialog({ person, open, onClose }: { person: Person; o
         <div>
           <p className="font-medium text-text-primary">Stays</p>
           <p>Tasks, comments and task runs stay with their projects, with the name replaced by <em>Former member</em>.</p>
+          <div className="mt-2 empty:hidden"><FilesThatStay lines={stays} failed={!!unknown} /></div>
         </div>
         <p className="font-medium text-danger">This cannot be undone.</p>
         <div>

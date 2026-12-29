@@ -55,7 +55,7 @@ describe('erasePerson — when it may run @SC-609 @SC-2277', () => {
   it('takes the handle, with or without its @, as confirmation', async () => {
     const admin = await createUserWithRole('ADMIN')
     const { user, handle } = await leftPerson()
-    await expect(erasePerson({ userId: user.id, confirm: `@${handle}` }, ctx(admin.id))).resolves.toEqual({ ok: true })
+    await expect(erasePerson({ userId: user.id, confirm: `@${handle}` }, ctx(admin.id))).resolves.toEqual({ ok: true, stays: [] })
   })
 })
 

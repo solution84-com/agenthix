@@ -9,12 +9,13 @@ import type { PillTone } from '@agenthix/ui/primitives'
 import type { FleetHost } from '../dashboard/types'
 import { GB, MB, possessive, silenceOf, silenceSentence, whenIs } from '../dashboard/words'
 import { gbOf } from '../site/words'
+import { keptElsewhere } from './hourly'
 
 export type BackupState = 'noFigures' | 'offline' | 'suspended' | 'failed' | 'none' | 'copied' | 'copyPending' | 'copyMissed' | 'onlyHere'
 
 export type SiteBackupWords = {
   state: BackupState
-  /** The site's machine's name — "office-server" — or "HQ" for HQ's machine, whose backup holds HQ and its own site. */
+  /** The site's name — "office-server" — or "HQ" for HQ's machine, whose backup holds HQ and its own site. */
   name: string
   holds: string
   last: string
@@ -36,6 +37,7 @@ const LOCATION_PILL: Record<LocationState, SiteBackupWords['pill']> = {
   copyMissed: { label: 'Copy missed', tone: 'warning' },
   onlyHere: { label: 'No copy elsewhere', tone: 'warning' },
 }
+const HOURLY_PILL: SiteBackupWords['pill'] = { label: 'Copied every hour', tone: 'healthy' }
 
 const DAY = 86400_000
 
@@ -97,13 +99,13 @@ export function siteBackupWords(h: FleetHost, now: Date): SiteBackupWords {
   if (b.lastNightlyOk === false) {
     return { ...base, state: 'failed', last: `The last backup, ${lastAt}, failed`, location, pill: { label: 'Last backup failed', tone: 'danger' } }
   }
-  return { ...base, state, last: `Last backup ${lastAt}`, location, pill: LOCATION_PILL[state] }
+  return { ...base, state, last: `Last backup ${lastAt}`, location, pill: state === 'onlyHere' && keptElsewhere(h) ? HOURLY_PILL : LOCATION_PILL[state] }
 }
 
 /** On a site with no backup location (board *A site with no backup location*); null when one is set or unknown. */
 export function exportWarning(h: FleetHost, now: Date): string | null {
   const b = h.figures?.backups
-  if (!b || b.locationSet) return null
+  if (!b || b.locationSet || b.hourly) return null
   const m = h.machineName
   return `This site's backups are only on ${m}. If ${m} is lost, so are they. ${exportWords(b.lastExportAt, now)} Set a backup location on ${m}, or export a backup now.`
 }
@@ -117,7 +119,7 @@ export function backupsLede(hosts: FleetHost[]): string | null {
   if (known.length === 0) return null
   const times = [...new Set(known.map(h => h.figures!.backups.nightlyAt))]
   const nightly = times.length === 1 ? `Every night at each machine's ${times[0]}.` : 'Every night, at the time each machine is set to.'
-  const only = known.filter(h => !h.figures!.backups.locationSet).length
+  const only = known.filter(h => !keptElsewhere(h)).length
   return `${nightly} ${only} of ${known.length} keep their backups on their own machine only.`
 }
 

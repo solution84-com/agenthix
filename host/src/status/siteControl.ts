@@ -4,7 +4,7 @@
  * Only the cause is taken from the answer, from a closed set; nothing the site says is passed on as text.
  */
 import fs from 'node:fs'
-import { parseSiteCause, SITE_CAUSES, type SiteCause } from '@agenthix/core'
+import { parseHomesPlan, parseSiteCause, type HomesPlan, SITE_CAUSES, type SiteCause } from '@agenthix/core'
 import type { Docker } from '../docker/docker'
 
 export { SITE_CAUSES, type SiteCause }
@@ -23,16 +23,17 @@ const timeOf = (v: unknown): string | null => (typeof v === 'string' && v.length
 const addressOf = (v: unknown): string | null => (typeof v === 'string' && v.length <= 512 && ADDRESS.test(v) ? v : null)
 
 /**
- * Piped into `node` inside the site's container: one `status` request to the site's control socket (the image sets
- * `SITE_CONTROL_SOCKET`), and the first line it answers. Exit 3 means the site is not answering.
+ * Piped into `node` inside the site's container: the request it is given goes to the site's control socket (the image
+ * sets `SITE_CONTROL_SOCKET`), and it prints the first line of the answer. Exit 3 means the site is not answering.
  */
-export const SITE_STATUS_SCRIPT = `
+export const SITE_ASK_SCRIPT = `
 import net from 'node:net'
+const [request, seconds] = process.argv.slice(2)
 const conn = net.createConnection(process.env.SITE_CONTROL_SOCKET)
 let reply = ''
 conn.setEncoding('utf8')
-conn.setTimeout(10000, () => process.exit(3))
-conn.on('connect', () => conn.write(JSON.stringify({ command: 'status' }) + '\\n'))
+conn.setTimeout(Number(seconds) * 1000, () => process.exit(3))
+conn.on('connect', () => conn.write(request + '\\n'))
 conn.on('data', chunk => {
   reply += chunk
   const end = reply.indexOf('\\n')
@@ -40,6 +41,9 @@ conn.on('data', chunk => {
 })
 conn.on('error', () => process.exit(3))
 `
+
+const askSite = (docker: Docker, container: string, request: object, seconds: number) =>
+  docker.exec(container, ['node', '--input-type=module', '-', JSON.stringify(request), String(seconds)], SITE_ASK_SCRIPT, (seconds + 5) * 1000)
 
 /** What the site's control socket answered, down to the facts the host service uses; null for anything else. */
 export function parseSiteReport(stdout: string): SiteReport | null {
@@ -79,6 +83,30 @@ export function siteContainerOf(composeFile: string): string | null {
 }
 
 export async function readSiteReport(docker: Docker, container: string): Promise<SiteReport | null> {
-  const r = await docker.exec(container, ['node', '--input-type=module', '-'], SITE_STATUS_SCRIPT, 15_000)
+  const r = await askSite(docker, container, { command: 'status' }, 10)
   return r.code === 0 ? parseSiteReport(r.stdout) : null
+}
+
+/** A project's files are back, under `run/arriving` of the machine `to`: the Site takes them over, and `to` is its home. */
+export async function takeRestoredHome(docker: Docker, container: string, its: { projectId: string; from: string; to: string; folders: string[] }): Promise<void> {
+  const r = await askSite(docker, container, { command: 'homeRestored', ...its }, 120)
+  if (r.code !== 0) throw new Error('the Site did not answer')
+  const reply = JSON.parse(r.stdout) as { type?: string; message?: string }
+  if (reply.type !== 'homeRestored') throw new Error(reply.message ?? 'the Site did not take it')
+}
+
+/** The project goes on without the files that `from`, which is lost, kept. */
+export async function giveUpHome(docker: Docker, container: string, its: { projectId: string; from: string }): Promise<void> {
+  const r = await askSite(docker, container, { command: 'homeGivenUp', ...its }, 120)
+  if (r.code !== 0) throw new Error('the Site did not answer')
+  const reply = JSON.parse(r.stdout) as { type?: string; message?: string }
+  if (reply.type !== 'homeGivenUp') throw new Error(reply.message ?? 'the Site did not do it')
+}
+
+/** Where a machine's projects would go if it left now; null when the Site does not say in time. Their sizes are read for it. */
+export async function askHomesPlan(docker: Docker, container: string, machine: string): Promise<HomesPlan | null> {
+  const r = await askSite(docker, container, { command: 'homesPlan', machine }, 20)
+  if (r.code !== 0) return null
+  const reply = JSON.parse(r.stdout) as { type?: string; plan?: unknown }
+  return reply.type === 'homesPlan' ? parseHomesPlan(reply.plan) : null
 }

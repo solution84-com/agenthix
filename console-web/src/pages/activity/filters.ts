@@ -19,7 +19,9 @@ export const KINDS = {
 } as const
 export type ActivityKind = keyof typeof KINDS
 
-const SITES = new Set(['site.addStarted', 'site.added', 'site.addRefused', 'site.registered', 'site.disconnected', 'hq.machineMarked', 'machine.notifySet'])
+const SITES = new Set(['site.addStarted', 'site.added', 'site.addRefused', 'site.registered', 'site.renamed', 'site.disconnected', 'hq.machineMarked', 'machine.notifySet',
+  'machine.addStarted', 'machine.added', 'machine.joined', 'machine.leaving', 'machine.leavingAnyway', 'machine.kept', 'machine.couldNotLeave', 'machine.removed', 'machine.projectsRestored', 'machine.projectGivenUp',
+  'machine.computersOn', 'machine.computersOff'])
 
 export function kindOf(action: string): ActivityKind {
   if (action === 'signedIn' || action === 'signedOut') return 'signIns'

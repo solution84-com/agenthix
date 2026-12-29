@@ -227,4 +227,4 @@ Open **Settings**. Each part saves on its own, and people who can't change a par
 | **Billing** | **AI cost billed to**, the billing profile this project's AI cost is charged to. Shown when the organisation has more than one. Only an organisation administrator changes it: see [Billing profiles and usage](../your-tools/billing-and-usage.md) |
 | **Run time limit (minutes)** | Stops any run in the project after this long. It can only be tighter than the organisation's limit |
 | **Archive finished tasks after** | How long a finished task stays in the lists before it is archived |
-| **Delete** | **Delete project** removes it with all its tasks and boards, permanently. Only an organisation administrator can |
+| **Delete** | **Delete project** removes it with all its tasks and boards, permanently. If a machine keeps an older copy of its files, that stays, and Agenthix says where. Only an organisation administrator can |

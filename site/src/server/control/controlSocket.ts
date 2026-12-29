@@ -4,6 +4,9 @@ import path from 'node:path'
 import { getSiteRoot } from '../../agents/agentDiskPaths'
 import { readStatus, type SiteStatusReport } from './commands'
 import { unregister, type LeaveOutcome } from './leave'
+import { isClusterNode, type HomesPlan } from '@agenthix/core'
+import { whereTheyWouldGo } from '../homes/homeUpkeep'
+import { giveUpHome, takeRestored } from '../homes/restoredHome'
 import { Logger } from '../utils/logger'
 
 const logger = new Logger('control')
@@ -17,6 +20,9 @@ const logger = new Logger('control')
 export type ControlReply =
   | { type: 'status'; status: SiteStatusReport }
   | { type: 'unregistered'; toldHq: boolean; hq: LeaveOutcome }
+  | { type: 'homeRestored' }
+  | { type: 'homeGivenUp' }
+  | { type: 'homesPlan'; plan: HomesPlan }
   | { type: 'error'; message: string }
 
 // A request line this large is never a legitimate command — every field the
@@ -50,6 +56,20 @@ export async function handleControlRequest(
       case 'unregister':
         reply({ type: 'unregistered', ...(await unregister()) })
         return
+      case 'homeRestored':
+        await takeRestored(request)
+        reply({ type: 'homeRestored' })
+        return
+      case 'homeGivenUp':
+        await giveUpHome(request)
+        reply({ type: 'homeGivenUp' })
+        return
+      case 'homesPlan': {
+        const { machine } = req as { machine?: unknown }
+        if (!isClusterNode(machine)) throw new Error('Name one of the machines')
+        reply({ type: 'homesPlan', plan: await whereTheyWouldGo(machine) })
+        return
+      }
       default:
         reply({ type: 'error', message: `Unknown command: ${String(req.command)}` })
     }

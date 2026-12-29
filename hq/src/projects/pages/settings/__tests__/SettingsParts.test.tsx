@@ -7,10 +7,10 @@ import { MemoryRouter } from 'react-router'
 
 const ops = vi.hoisted(() => ({
   updateProject: vi.fn(), deleteProject: vi.fn(), getModelList: vi.fn(), getProjectModelsLine: vi.fn(),
-  setModelList: vi.fn(), query: vi.fn(), navigate: vi.fn(),
+  setModelList: vi.fn(), getFilesThatStay: vi.fn(), query: vi.fn(), navigate: vi.fn(),
 }))
 vi.mock('wasp/client/operations', () => ({
-  useAction: (a: unknown) => a, useQuery: (q: unknown) => ops.query(q),
+  useAction: (a: unknown) => a, useQuery: (q: unknown) => ops.query(q) ?? {}, getFilesThatStay: ops.getFilesThatStay,
   updateProject: ops.updateProject, deleteProject: ops.deleteProject, getModelList: ops.getModelList,
   getProjectModelsLine: ops.getProjectModelsLine, setModelList: ops.setModelList,
 }))
@@ -62,6 +62,24 @@ describe('deleting a project', () => {
     expect(go.disabled).toBe(false)
     fireEvent.click(go)
     await waitFor(() => expect(ops.deleteProject).toHaveBeenCalledWith({ projectId: 'p1' }))
+    await waitFor(() => expect(ops.navigate).toHaveBeenCalledWith('/projects'))
+  })
+
+  it('says before and after which machines keep older copies @SC-2681', async () => {
+    const line = 'Older copies stay on office-2.'
+    ops.query.mockImplementation(q => (q === ops.getFilesThatStay ? { data: [line] } : undefined))
+    ops.deleteProject.mockResolvedValue({ stays: [line] })
+    wrap(<DeleteSection project={project()} offer="delete" />)
+    fireEvent.click(screen.getByRole('button', { name: 'Delete project…' }))
+    expect(screen.getByText(line)).toBeTruthy()
+    fireEvent.change(screen.getByLabelText(/Type the project's key/), { target: { value: 'WEB' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Delete project' }))
+    expect(await screen.findByRole('dialog', { name: 'Website relaunch is deleted' })).toBeTruthy()
+    expect(screen.getByText(line)).toBeTruthy()
+    expect(ops.navigate).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+    expect(ops.navigate).toHaveBeenCalledWith('/projects')
+    ops.query.mockReset()
   })
 })
 

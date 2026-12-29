@@ -10,7 +10,7 @@ import { listAt } from './restoreSource'
 import type { BackupHeader } from './seal'
 import { BackupStore, fileMachine, machineOfFileName } from './store'
 
-function listed(h: BackupHeader, sizeBytes: number, where: 'machine' | 'location'): BackupListed {
+function listed(h: BackupHeader & { kind: BackupListed['kind'] }, sizeBytes: number, where: 'machine' | 'location'): BackupListed {
   return {
     id: h.id, night: h.night, takenAt: h.takenAt, kind: h.kind, holds: h.holds, sizeBytes,
     onMachine: where === 'machine', inLocation: where === 'location',
@@ -20,7 +20,9 @@ function listed(h: BackupHeader, sizeBytes: number, where: 'machine' | 'location
 export async function listBackups(ctx: Context): Promise<HostResults['backup.list']> {
   const here = installed(ctx)
   const holdsHq = here.hq !== null
-  const fits = (h: BackupHeader) => here.site !== null && h.holds.includes('hq') === holdsHq
+  // The hourly ones are not listed: they bring back a lost machine, and what is here goes back to a night.
+  type Nightly = BackupHeader & { kind: BackupListed['kind'] }
+  const fits = (h: BackupHeader): h is Nightly => h.kind !== 'hourly' && here.site !== null && h.holds.includes('hq') === holdsHq
   const store = new BackupStore(ctx.state)
   const byId = new Map<string, BackupListed>()
   for (const b of await store.list()) if (fits(b.header)) byId.set(b.header.id, listed(b.header, b.sizeBytes, 'machine'))

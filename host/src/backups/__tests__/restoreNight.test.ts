@@ -8,7 +8,10 @@ import { readPin, writePin } from '../../link/pin'
 import { FakeConsole } from '../../link/__tests__/fakeRelay'
 import { readSiteCredential } from '../../install/siteCompose'
 import { listScheduled, scheduleChange, tickScheduled } from '../../scheduled/scheduler'
+import { homesList } from '@agenthix/core'
+import { recordCluster } from '../../state/installation'
 import { BackupStore } from '../store'
+import { readLock } from '../../lifecycle/lock'
 
 const LOCATION = '/mnt/nas/agenthix'
 const fleetAdmin = { kind: 'fleetAdmin', userId: 'u1', name: 'Avery Chen' } as const
@@ -102,6 +105,27 @@ describe('restoring a site to an earlier night on its own machine', () => {
     expect((await new BackupStore(m.ctx.state).list()).map(b => b.header.kind)).toEqual(['beforeRestore', 'now'])
   })
 
+  it.each([
+    ["was away before too, so the site isn't judged by it", 'unreachable', 'unreachable', 'Monday'],
+    ['refuses the site as before, so it is no worse', 'credentialRefused', 'credentialRefused', 'Monday'],
+    ['answers no more since, so it goes back', null, 'unreachable', 'Tuesday'],
+    ['refuses what was restored, so it goes back', 'unreachable', 'credentialRefused', 'Tuesday'],
+  ] as const)('restores while HQ %s @SC-2677', async (_, before, after, then) => {
+    const says = (problem: string | null) => { m.siteReport.value = { type: 'status', status: { problem, hq: { connected: problem === null, url: 'https://hq.acme.example' } } } }
+    m.backups.databases.set('agenthix_site', Buffer.from('Monday'))
+    const monday = (await askOn(m, { op: 'backup.take' })).result.backup
+    m.backups.databases.set('agenthix_site', Buffer.from('Tuesday'))
+    says(before)
+    const real = m.ctx.backupIO.restoreDatabase
+    let times = 0
+    // What was there before is as well as it was once it is put back.
+    m.ctx.backupIO.restoreDatabase = async (...a) => { says(times++ === 0 ? after : before); return real(...a) }
+
+    expect((await askOn(m, { op: 'backup.restore', target: 'site', source: { from: 'machine', backupId: monday.id } })).ok).toBe(then === 'Monday')
+    expect(m.backups.databases.get('agenthix_site')?.toString()).toBe(then)
+    expect([readLock(m.ctx), m.up.has('agenthix-site')]).toEqual([null, true])
+  })
+
   it('restores a copy in the backup location with its key', async () => {
     const key = await setLocation(m)
     m.backups.databases.set('agenthix_site', Buffer.from('Monday'))
@@ -185,5 +209,46 @@ describe('the refusal of restore --from where something runs', () => {
     expect((await askOn(site, { op: 'restore.list', from: LOCATION })).refusal.message).toBe(
       'Not restored: the site office-server already runs on office-server. To go back to an earlier night, a fleet admin restores it in the Fleet Console, Backups › office-server, Restore… beside the night. It backs up the current state first.')
     site.cleanup()
+  })
+})
+
+describe('a night of a site of several machines @SC-2676', () => {
+  let m: FakeMachine
+  let list: string
+  beforeEach(async () => {
+    m = fakeMachine()
+    await install(m.ctx, { address: 'https://hq.acme.example' }, () => {})
+    recordCluster(m.ctx.state, { machine: 'agenthix-1', address: '192.168.1.20', others: [{ machine: 'agenthix-2', address: '192.168.1.21', fingerprint: 'a'.repeat(64), membershipId: 'member-2' }] })
+    Object.assign(m.ctx, { machineItself: { script: async (_: string, args: string[] = []) => (args[0]?.endsWith('homes.json') ? list : '') } })
+  })
+  afterEach(() => m.cleanup())
+
+  it('goes back while each project is where it was, and otherwise is refused before anything is backed up or changed', async () => {
+    list = homesList({ machines: { 'agenthix-2': ['p1'] } })
+    const { id } = (await askOn(m, { op: 'backup.take' })).result.backup
+    const kinds = async () => (await new BackupStore(m.ctx.state).list()).map(b => b.header.kind)
+    const back = () => askOn(m, { op: 'backup.restore', target: 'hq', source: { from: 'machine', backupId: id } })
+    list = homesList({ machines: { 'agenthix-2': [] } })
+    expect(await back()).toMatchObject({ ok: false, refusal: { code: 'conflict', projects: ['p1'] } })
+    list = ''
+    expect(await back()).toMatchObject({ ok: false, refusal: { message: expect.stringContaining("can't be told now") } })
+    expect(await kinds()).toEqual(['now'])
+    list = homesList({ machines: { 'agenthix-2': ['p1'] } })
+    expect(await back()).toMatchObject({ ok: true })
+    expect((await kinds()).sort()).toEqual(['beforeRestore', 'now'])
+  })
+
+  it('is refused, with everything started again, when a project moves while what is here is backed up', async () => {
+    list = homesList({ machines: { 'agenthix-2': ['p1'] } })
+    m.backups.databases.set('agenthix_site', Buffer.from('that night'))
+    const { id } = (await askOn(m, { op: 'backup.take' })).result.backup
+    m.backups.databases.set('agenthix_site', Buffer.from('now'))
+    const stop = m.ctx.docker.composeStop.bind(m.ctx.docker)
+    m.ctx.docker.composeStop = async (...of) => { list = homesList({ machines: {} }); return stop(...of) }
+    const back = await askOn(m, { op: 'backup.restore', target: 'hq', source: { from: 'machine', backupId: id } })
+    expect(back).toMatchObject({ ok: false, refusal: { code: 'conflict', projects: ['p1'], message: expect.stringContaining('Nothing was changed') } })
+    expect(m.backups.databases.get('agenthix_site')?.toString()).toBe('now')
+    expect(readLock(m.ctx)).toBeNull()
+    expect(['agenthix-hq', 'agenthix-site'].every(p => m.up.has(p))).toBe(true)
   })
 })

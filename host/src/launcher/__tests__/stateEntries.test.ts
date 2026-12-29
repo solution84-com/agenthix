@@ -18,17 +18,20 @@ const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
  */
 const BY_HAND: Record<string, string[]> = {
   'backups/export.ts': ['exports', 'exports-held'],
+  'backups/hourly/openHourly.ts': ['backups'],
+  'backups/hourly/record.ts': ['backups'],
+  'backups/partway.ts': ['hq', 'console'],
   'backups/store.ts': ['hq', 'site'],
   'frontDoor/change.ts': ['front-door'],
-  'lifecycle/erase.ts': ['site', 'hq', 'front-door'],
   'link/handover.ts': ['console', 'link'],
-  'move/restoreHq.ts': ['hq', 'site', 'console'],
+  'move/restoreHq.ts': ['hq', 'console'],
 }
 
 function sources(dir: string): string[] {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap(e => {
     const at = path.join(dir, e.name)
-    if (e.isDirectory()) return e.name === '__tests__' ? [] : sources(at)
+    // The cluster's signing check runs as a pod and keeps its file in a folder of its own, not in the state folder.
+    if (e.isDirectory()) return ['__tests__', 'admission'].includes(e.name) ? [] : sources(at)
     return e.name.endsWith('.ts') && e.name !== 'folder.ts' ? [at] : []
   })
 }

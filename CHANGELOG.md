@@ -13,6 +13,11 @@ Agenthix, not for its developers. The rule for when an entry is written is in
   one site to everyone else. A project's files stay on one machine, and its agents work on another when that one is full.
   A machine can be taken out again once it is empty: its projects move first, every file checked, and its Computers push the
   work in their Git workspaces. If one can't move, the machine stays and its page says why.
+- **A site of several machines is backed up every hour**, each machine's backup on another. A lost machine's projects are
+  restored from the site's page, and `agenthix backup recovery-key` makes the key for losing the first machine.
+  If the machine comes back, its own files of those projects are kept as older copies, which its page names,
+  and deleting a project or erasing a person says where such copies stay. An earlier night
+  can be restored while every project is on the machine it was on that night. No project moves while an upgrade is checked.
 - **A site has a name of its own**, given when it is added and changed with **Rename…** on its page.
 - **An agent whose site has no room waits its turn** and says so.
 - **Recent errors lists the runs HQ refuses** before they reach a site, such as one for a closed project or a person without access, with what to do.

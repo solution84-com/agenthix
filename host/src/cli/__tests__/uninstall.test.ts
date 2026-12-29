@@ -4,6 +4,7 @@ import { install } from '../../install/install'
 import { ownerHandler } from '../../owner/dispatch'
 import { Firewall } from '../../protections/firewall'
 import { AgentProtections, useProtections } from '../../protections/protections'
+import { recordCluster } from '../../state/installation'
 import { parseCommand } from '../commands'
 import { runCommand, type Io, type Send } from '../run'
 
@@ -63,6 +64,33 @@ describe('agenthix uninstall', () => {
     expect(out).toContain('Nothing was changed.')
     expect(m.agentContainers).toEqual(['agenthix-agent-1'])
     expect(helperStarted()).toBe(false)
+  })
+
+  it("says the site's cluster goes too, on a machine that is set up as one", async () => {
+    recordCluster(m.ctx.state, { machine: 'agenthix-1', address: '10.0.0.9' })
+    answers = ['n']
+    await cli('uninstall')
+    expect(flat(out)).toContain("- the site's cluster (K3s), with its containers, its folders and its firewall table")
+    expect(flat(out)).toContain('Nothing else on this machine is touched.')
+  })
+
+  it('goes on, on a machine that is still in a site, only once its own name is typed @SC-2676', async () => {
+    recordCluster(m.ctx.state, { machine: 'agenthix-2', address: '10.0.0.9', joined: { server: '10.0.0.8', machines: ['10.0.0.8', '10.0.0.9'], root: '/srv/site/data', membershipId: 'membership-2' } })
+    expect(await send({ op: 'machine.uninstall', confirmed: true, purge: [] }, () => {})).toMatchObject({ ok: false, refusal: { code: 'conflict', message: expect.stringContaining('Remove it from its site first') } })
+    expect(await cli('uninstall', '--yes')).toBe(1)
+    answers = ['another-box']
+    expect(await cli('uninstall')).toBe(1)
+    expect(flat(out)).toContain('hq-box is still one of the machines of a site. Remove it from its site first')
+    expect(helperStarted()).toBe(false)
+  })
+
+  it('says how many Computers run here, whose unsaved work goes with them @SC-2673', async () => {
+    const { uninstallWarning } = await import('../uninstallWords')
+    const plan = (await send({ op: 'machine.uninstallCheck' }, () => {})).result as Parameters<typeof uninstallWarning>[0]
+    expect(flat(uninstallWarning(plan))).not.toContain('Computer')
+    expect(flat(uninstallWarning({ ...plan, computers: 1 }))).toContain('- 1 Computer running here, with whatever it has not saved')
+    expect(flat(uninstallWarning({ ...plan, projectFiles: [{ folder: '/srv/data-homes/agenthix-2', projects: 2 }] }))).toMatch(/the files of 2 projects in \/srv\/data-homes\/agenthix-2, which may be nowhere else.* Copy the project files you want to keep/)
+    expect(flat(uninstallWarning({ ...plan, computers: null }))).toContain('whether one does could not be told')
   })
 
   it('says it leaves the fleet, and HQ is told, when a Fleet Console elsewhere manages the machine', async () => {

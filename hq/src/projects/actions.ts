@@ -44,9 +44,11 @@ import { checkedTaskWorkspace } from '../branches/taskWorkspace'
 import { askedToStart, RUNNABLE_AGAIN } from './taskQueueing'
 import { rethrowLocationFileErrorAsHttp } from '../storage/httpErrors'
 import { findProjectStorageSite, removeProjectStorageOnSite } from './projectStorageRemoval'
+import { projectFilesThatStay } from '../sites/filesThatStay'
 import { stopProjectRuns } from './projectRunStop'
 import { refuseOnPersonalProject, refuseRenamingYourSpace, requireMayDeleteProject } from './personalProject'
 import { heldInstructionRows, deliverHeldInstructionsTo } from '../sites/heldInstructions'
+import { computersOfProjects } from '../computers/leaving'
 import { deleteTaskSessionsOnSites } from '../sessions/taskSessionDeletion'
 import { sitesForProject } from '../sites/membershipEnding'
 import { closeProjectConversations, closeProjectSessions, declineWaitingInProject } from '../conversations/closing'
@@ -192,6 +194,7 @@ export const deleteProject: DeleteProject<{ projectId: string }, any> = async ({
   // The site is read off the project's row, so it is asked for first; the
   // folder goes only once the delete has committed, and never fails it.
   const siteId = await findProjectStorageSite(projectId)
+  const stays = await projectFilesThatStay(projectId, context)
   // Its running and queued work stops first: a run outliving its project keeps
   // its storage and its credentials. Refuses the delete if that is unconfirmed.
   await stopProjectRuns(projectId, siteId)
@@ -201,7 +204,8 @@ export const deleteProject: DeleteProject<{ projectId: string }, any> = async ({
   // instruction is held with the delete, so a site that is down gets it later.
   // Its conversations in hq close with it.
   const instructSites = await sitesForProject(projectId, siteId)
-  const result = await deleteProjectRecord(projectId, async tx => {
+  const endItsComputers = await computersOfProjects([projectId])
+  await deleteProjectRecord(projectId, async tx => {
     await tx.heldSiteInstruction.createMany({
       data: heldInstructionRows(instructSites, { method: MEMBERSHIP_METHODS.projectDeleted, params: { projectId } }),
     })
@@ -209,9 +213,10 @@ export const deleteProject: DeleteProject<{ projectId: string }, any> = async ({
     await closeProjectSessions(tx, projectId)
   })
   void deliverHeldInstructionsTo(instructSites)
+  void endItsComputers()
   void declineWaitingInProject(projectId)
   await removeProjectStorageOnSite(projectId, siteId)
-  return result
+  return { stays }
 }
 
 export const createTask: CreateTask<CreateTaskArgs, TaskFields> = async (given, context) => {

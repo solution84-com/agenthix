@@ -5,9 +5,10 @@
  */
 import type { BackupSummary } from '@agenthix/core'
 import type { ExportResult } from '../backups/export'
-import type { LocationPrepared } from '../backups/location'
+import type { RecoveryKeySet } from '../backups/hourly/recoveryKey'
+import type { KeyLabel, LocationPrepared } from '../backups/location'
 import type { RestoreCheckResult, RestoreListResult } from '../backups/operations'
-import type { RestoreResult } from '../backups/restore'
+import type { RestoreResult } from '../backups/restoreEmpty'
 import type { PortChoice } from '../install/ports'
 import type { Command } from './commands'
 import { clock, dayMonth, fullDate, nightLabel, size, when } from './backupWords'
@@ -23,7 +24,7 @@ export type BackupIo = {
   confirm: (question: string) => Promise<boolean>
 }
 
-async function showKey(call: Ask, io: BackupIo, key: string, label: 'location' | 'export'): Promise<boolean> {
+async function showKey(call: Ask, io: BackupIo, key: string, label: KeyLabel): Promise<boolean> {
   io.out(`  Key: ${key}`)
   if (await io.confirm('Save it to a file instead?')) {
     const { file } = await call<{ file: string }>({ op: 'backup.saveKey', key, label })
@@ -98,6 +99,18 @@ export async function backupLocation(call: Ask, io: BackupIo, path?: string): Pr
   return 0
 }
 
+export async function backupRecoveryKey(call: Ask, io: BackupIo): Promise<number> {
+  const { key } = await call<{ key: string }>({ op: 'backup.recoveryKey' })
+  io.out(wrap("Every hour another machine of this Site is given a backup of this one. This key opens it if this machine is lost. It is shown only now, and once it is set, no earlier one opens it."))
+  if (!(await showKey(call, io, key, 'recovery'))) {
+    io.out('Not set. Nothing changed.')
+    return 1
+  }
+  const { keptOn } = await call<RecoveryKeySet>({ op: 'backup.recoveryKeySet', key })
+  io.out(wrap(keptOn ? `Set. It opens the backup that ${keptOn} keeps.` : 'Set. It opens the first hourly backup, which is not taken yet, and those after it.'))
+  return 0
+}
+
 function listLines(r: RestoreListResult): string[] {
   const machines = [...new Set(r.backups.map(x => x.header.machine))]
   const lines: string[] = []
@@ -106,8 +119,9 @@ function listLines(r: RestoreListResult): string[] {
     lines.push(`Backups of ${h.machine} (${h.holds.includes('hq') ? `HQ and its site ${h.siteName}` : `the site ${h.siteName}`}), newest first:`)
   } else lines.push('Backups here, newest first:')
   r.backups.forEach((x, i) => {
-    const what = `${machines.length > 1 ? `${x.header.machine} · ` : ''}${nightLabel(x.header.night)}, ${clock(new Date(x.header.takenAt))}`
-    lines.push(`  ${String(i + 1).padEnd(2)} ${what.padEnd(46)} ${size(x.sizeBytes)}`)
+    const at = new Date(x.header.takenAt)
+    const what = `${machines.length > 1 ? `${x.header.machine} · ` : ''}${x.header.kind === 'hourly' ? fullDate(at) : nightLabel(x.header.night)}, ${clock(at)}`
+    lines.push(`  ${String(i + 1).padEnd(2)} ${what.padEnd(46)} ${x.sizeBytes ? size(x.sizeBytes) : ''}`.trimEnd())
   })
   return lines
 }
@@ -127,7 +141,7 @@ export async function restoreFrom(call: Ask, io: BackupIo, from: string, join?: 
     io.out(wrap(`This file is a backup of ${chosen.header.machine} taken on ${fullDate(at)}, ${clock(at)}. Its key is the one shown when it was made.`))
   } else {
     for (const line of listLines(listed)) io.out(line)
-    const picked = await io.ask('Which night? [1] ')
+    const picked = await io.ask(chosen.header.kind === 'hourly' ? 'Which one? [1] ' : 'Which night? [1] ')
     if (picked === null) return 1
     const n = picked.trim() ? Number(picked.trim()) : 1
     if (!Number.isInteger(n) || n < 1 || n > listed.backups.length) {
@@ -145,6 +159,8 @@ export async function restoreFrom(call: Ask, io: BackupIo, from: string, join?: 
   if (key === null) return 1
   const checked = await call<RestoreCheckResult>({ op: 'restore.check', from, name: chosen.name, key, ...(site && join ? join : {}) })
   io.out(stepLine('Checking the key', 'passes'))
+  if (checked.withoutFiles?.length) io.out(wrap(withoutFilesText(checked.withoutFiles)))
+  if (checked.older?.length) io.out(wrap(olderText(checked.older)))
   if (site && join) {
     for (const line of restoreSiteWhat(machine, checked.siteName, checked.night, checked.takenAt)) io.out(line)
     if (!(await io.confirm('Restore?'))) {
@@ -172,11 +188,25 @@ export async function restoreFrom(call: Ask, io: BackupIo, from: string, join?: 
     ? `Restored. HQ answers on this machine once ${r.hqAddress} points at it. Other sites reconnect by themselves.`
     : `Restored. HQ answers at ${r.hqAddress}. Other sites reconnect by themselves.`))
   io.out(wrap(`Files changed after ${clock(taken)} on ${dayMonth(taken)} were lost with the machine. HQ will say so on each site as it reconnects.`))
+  const address = giveItsAddress(r.hqAddress)
+  if (address) io.out(address)
   if (!r.hqAnswers) io.out(nextStep('HQ has not answered yet. To see how it is doing:', cmd('status')))
   return 0
 }
 
-export function backupCommand(command: Extract<Command, { kind: 'backupNow' | 'backupExport' | 'backupLocation' | 'restore' }>, call: Ask, io: BackupIo): Promise<number> {
+/** Before a person decides: an earlier backup, kept elsewhere, may have them. */
+export const withoutFilesText = (ids: readonly string[]) => `${ids.length === 1 ? 'One of its projects comes' : `${ids.length} of its projects come`} back without ${ids.length === 1 ? 'its' : 'their'} files, which could not be backed up beside it: ${ids.join(', ')}. ` +
+  "The backups on the site's other machines may have them, so keep those."
+
+export const olderText = (its: readonly { id: string; at: string }[]) => `${its.length === 1 ? 'One of its projects comes' : `${its.length} of its projects come`} back as of an earlier backup, since a later one could not be made beside it: ` +
+  `${its.map(({ id, at }) => `${id} from ${clock(new Date(at))} on ${dayMonth(new Date(at))}`).join(', ')}. The site's other machines may have a later one, so keep those.`
+
+/** What to do when HQ was at a number, which is the lost machine's own and doesn't come along as a name does. */
+export const giveItsAddress = (hqAddress: string | null) => /^https?:\/\/(?!127\.)\d+(\.\d+){3}(:|\/|$)/.test(hqAddress ?? '')
+  ? nextStep('If this machine has another address, give it to HQ:', cmd('hq address <address>'))
+  : null
+
+export function backupCommand(command: Extract<Command, { kind: 'backupNow' | 'backupExport' | 'backupLocation' | 'backupRecoveryKey' | 'restore' }>, call: Ask, io: BackupIo): Promise<number> {
   switch (command.kind) {
     case 'backupNow':
       return backupNow(call, io)
@@ -184,6 +214,8 @@ export function backupCommand(command: Extract<Command, { kind: 'backupNow' | 'b
       return backupExport(call, io, command.to)
     case 'backupLocation':
       return backupLocation(call, io, command.path)
+    case 'backupRecoveryKey':
+      return backupRecoveryKey(call, io)
     case 'restore':
       return restoreFrom(call, io, command.from, command.address && command.code ? { address: command.address, code: command.code } : undefined, {
         ...(command.hqPort === undefined ? {} : { hqPort: command.hqPort }), ...(command.consolePort === undefined ? {} : { consolePort: command.consolePort }),

@@ -4,14 +4,18 @@
  * host service's own, which is how the closed set of operations stays closed (adr-0107).
  */
 import { spawn } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
 import { childEnv, type RegistryEnv } from '../images/registryAuth'
 import { parseNetworkInspect, type DockerNetwork } from '../compose/subnets'
 import { DockerRemoval } from './removal'
 import { CONTAINER_FORMAT, parseContainerInspect, type MachineContainer } from './machineContainers'
 import { mountArg } from './mountArg'
+import { withNetworksFree } from './remadeNetworks'
 import { publishArgs, readPublishProbe } from './publishProbe'
 import { dockerSystem, probeLandlock, type DockerSystem } from './landlockProbe'
 import { dockerEngine, type DockerEngine } from './engineProbe'
+import type { ResticCall } from '../backups/hourly/repository'
+import type { SiteProject } from '../cluster/siteProject'
 
 export type RunResult = { code: number; stdout: string; stderr: string }
 
@@ -51,7 +55,13 @@ export type ServiceState = { service: string; state: string; health: string }
 export class Docker {
   private readonly images = new Map<string, string>()
 
-  constructor(private readonly run: DockerRunner) {}
+  /** `cluster`: runs the site instead, on a machine whose site is in one (cluster/siteProject.ts). */
+  constructor(private readonly run: DockerRunner, private readonly cluster?: SiteProject) {}
+
+  /** The Site's processes for its machines after the first, as those come and go. */
+  async keepHomes(): Promise<void> {
+    await this.cluster?.keepHomes()
+  }
 
   private async ok(args: string[], options?: RunOptions): Promise<string> {
     const r = await this.run(args, options)
@@ -64,19 +74,23 @@ export class Docker {
   }
 
   async composeUp(project: string, file: string): Promise<void> {
-    await this.ok(this.compose(project, file, 'up', '-d', '--remove-orphans'), { timeoutMs: 15 * 60_000 })
+    if (this.cluster?.is(file)) return this.cluster.up(file)
+    await withNetworksFree(this.run, project, file, () => this.ok(this.compose(project, file, 'up', '-d', '--remove-orphans'), { timeoutMs: 15 * 60_000 }))
   }
 
   async composeStop(project: string, file: string): Promise<void> {
+    if (this.cluster?.is(file)) return this.cluster.stop(file)
     await this.ok(this.compose(project, file, 'stop'), { timeoutMs: 5 * 60_000 })
   }
 
   async composeStart(project: string, file: string): Promise<void> {
+    if (this.cluster?.is(file)) return this.cluster.up(file)
     await this.ok(this.compose(project, file, 'start'), { timeoutMs: 5 * 60_000 })
   }
 
   /** Removes a project's containers, networks and volumes (an erase, spec §15); external volumes are left alone. */
   async composeDownWithVolumes(project: string, file: string): Promise<void> {
+    if (this.cluster?.is(file)) return this.cluster.remove(file)
     await this.ok(this.compose(project, file, 'down', '--volumes', '--remove-orphans'), { timeoutMs: 10 * 60_000 })
   }
 
@@ -101,7 +115,8 @@ export class Docker {
    */
   async stopSite(site: { project: string; file: string }, agentsProject: string): Promise<void> {
     await this.composeStop(site.project, site.file)
-    await this.removeGroup(agentsProject)
+    if (this.cluster?.is(site.file)) await this.cluster.removeAgents()
+    else await this.removeGroup(agentsProject)
   }
 
   /** Every network on the machine, with its IPv4 subnets (compose/subnets.ts). */
@@ -151,12 +166,14 @@ export class Docker {
   }
 
   async composeLogs(project: string, file: string, tail: number, service?: string, since?: string): Promise<string> {
+    if (this.cluster?.is(file)) return this.cluster.logs(file, tail, service, since)
     const args = this.compose(project, file, 'logs', '--no-color', '--timestamps', '--tail', String(tail), ...(since ? ['--since', since] : []))
     return this.ok(service ? [...args, service] : args, { timeoutMs: 60_000 })
   }
 
   /** Every service of a project, running or not; none when the project does not exist. */
   async composePs(project: string, file: string): Promise<ServiceState[]> {
+    if (this.cluster?.is(file)) return this.cluster.states(file)
     const out = await this.ok(this.compose(project, file, 'ps', '--all', '--format', 'json'), { timeoutMs: 60_000 })
     return parseComposePs(out)
   }
@@ -172,7 +189,7 @@ export class Docker {
 
   /** Runs a command in a running container, with `input` on its standard input. */
   async exec(container: string, command: string[], input: string, timeoutMs = 30_000): Promise<RunResult> {
-    return this.run(['exec', '-i', container, ...command], { input, timeoutMs })
+    return this.run(await this.cluster?.execArgs(container, command) ?? ['exec', '-i', container, ...command], { input, timeoutMs })
   }
 
   /** Where a container's mount at `destination` comes from on the machine; null when it has none there. */
@@ -184,12 +201,19 @@ export class Docker {
 
   /** The id of the image a container runs (`sha256:…`); null when there is no such container. */
   async containerImage(container: string): Promise<string | null> {
+    const inCluster = await this.cluster?.runs(container)
+    if (inCluster !== undefined) return inCluster?.imageId || null
     const r = await this.run(['container', 'inspect', '--format', '{{.Image}}', container], { timeoutMs: 30_000 })
     return r.code === 0 ? r.stdout.trim() || null : null
   }
 
-  /** A container's environment, as its `docker run` or compose project set it; null when there is no such container. */
+  /**
+   * A container's environment, as its `docker run` or compose project set it; null when there is no such container. Of a
+   * site in a cluster it is the version alone, since the rest is in a Secret that may be newer than the pod.
+   */
   async containerEnv(container: string): Promise<Record<string, string> | null> {
+    const inCluster = await this.cluster?.runs(container)
+    if (inCluster !== undefined) return inCluster && { APP_VERSION: inCluster.version }
     const r = await this.run(['container', 'inspect', '--format', '{{json .Config.Env}}', container], { timeoutMs: 30_000 })
     if (r.code !== 0) return null
     const pairs = JSON.parse(r.stdout) as unknown
@@ -257,11 +281,14 @@ export const dockerStream: StreamRunner = (args, input) => {
   })
   const stdin = child.stdin
   stdin.on('error', () => {})
+  // Nothing waits for a command that ended to take more.
+  stdin.once('close', () => stdin.emit('drain'))
   if (!input) stdin.end()
   else {
     void (async () => {
       try {
         for await (const chunk of input) {
+          if (stdin.destroyed) break
           if (!stdin.write(chunk)) await new Promise(r => stdin.once('drain', r))
         }
       } catch (err) {
@@ -284,7 +311,11 @@ export const WRITE_SCRIPT = `p="${LOCATION}/.$1.part"; rm -f "$p"; trap 'rm -f "
 export class DockerStreams {
   private helper: string | null = null
 
-  constructor(private readonly run: DockerRunner, private readonly stream: StreamRunner, private readonly hostContainer: string) {}
+  constructor(private readonly run: DockerRunner, private readonly stream: StreamRunner, private readonly hostContainer: string, private readonly cluster?: SiteProject) {}
+
+  private async execArgs(container: string, command: string[]): Promise<string[]> {
+    return await this.cluster?.execArgs(container, command) ?? ['exec', '-i', container, ...command]
+  }
 
   private async ok(args: string[], timeoutMs = 120_000): Promise<string> {
     const r = await this.run(args, { timeoutMs })
@@ -324,21 +355,23 @@ export class DockerStreams {
     return ['run', '--rm', '-i', '--network', 'none', '--mount', mount, '--entrypoint', 'sh', await this.helperImage(), '-c', ...rest]
   }
 
-  dumpDatabase(container: string, database: string): AsyncIterable<Buffer> {
-    return this.out(['exec', container, 'pg_dump', '-U', 'postgres', '--format=custom', database])
+  async *dumpDatabase(container: string, database: string): AsyncGenerator<Buffer> {
+    yield* this.out(await this.execArgs(container, ['pg_dump', '-U', 'postgres', '--format=custom', database]))
   }
 
   async restoreDatabase(container: string, database: string, dump: AsyncIterable<Buffer>): Promise<void> {
-    await this.ok(['exec', container, 'dropdb', '-U', 'postgres', '--if-exists', '--force', database])
-    await this.ok(['exec', container, 'createdb', '-U', 'postgres', database])
-    await this.in(['exec', '-i', container, 'pg_restore', '-U', 'postgres', '--no-owner', '--exit-on-error', '-d', database], dump)
+    await this.ok(await this.execArgs(container, ['dropdb', '-U', 'postgres', '--if-exists', '--force', database]))
+    await this.ok(await this.execArgs(container, ['createdb', '-U', 'postgres', database]))
+    await this.in(await this.execArgs(container, ['pg_restore', '-U', 'postgres', '--no-owner', '--exit-on-error', '-d', database]), dump)
   }
 
   async createProject(project: string, file: string): Promise<void> {
-    await this.ok(['compose', '-p', project, '-f', file, 'create'], 10 * 60_000)
+    if (this.cluster?.is(file)) return this.cluster.create(file)
+    await withNetworksFree(this.run, project, file, () => this.ok(['compose', '-p', project, '-f', file, 'create'], 10 * 60_000))
   }
 
   async startServices(project: string, file: string, services: string[]): Promise<void> {
+    if (this.cluster?.is(file)) return this.cluster.startOnly(file, services)
     await this.ok(['compose', '-p', project, '-f', file, 'up', '-d', '--wait', ...services], 10 * 60_000)
   }
 
@@ -352,8 +385,50 @@ export class DockerStreams {
     yield* this.out(await this.helperArgs(this.mountOf(source, true), `tar -C ${FOLDER} -cf - .`))
   }
 
-  async writeFolder(source: { volume: string } | { machinePath: string }, tar: AsyncIterable<Buffer>): Promise<void> {
-    await this.in(await this.helperArgs(this.mountOf(source, false), `find ${FOLDER} -mindepth 1 -delete && tar -C ${FOLDER} -xf -`), tar)
+  async writeFolder(source: { volume: string } | { machinePath: string; keep?: string }, tar: AsyncIterable<Buffer>): Promise<void> {
+    await this.in(await this.helperArgs(this.mountOf(source, false), `find ${FOLDER} -mindepth 1 -maxdepth 1 ${'keep' in source && source.keep ? `! -name ${source.keep} ` : ''}-exec rm -rf -- {} + && tar -C ${FOLDER} -xf -`), tar)
+  }
+
+  private resticName(): string {
+    return `${this.hostContainer}-restic-${randomUUID()}`
+  }
+
+  /** Ends those of a host service that stopped before they ended: they would still write to a backup whose lock is taken from them. */
+  async endRestic(): Promise<void> {
+    const of = `${this.hostContainer}-restic-`
+    const names = (await this.ok(['ps', '--all', '--format', '{{.Names}}'])).split('\n').filter(n => n.startsWith(of))
+    if (names.length) await this.ok(['rm', '--force', ...names])
+  }
+
+  /** Behind the Site's own work where the processors are short, and without a network. */
+  private async resticArgs({ mounts, args, script }: ResticCall, name = this.resticName()): Promise<string[]> {
+    const given = mounts.flatMap(({ source, at, readOnly }) => ['--mount', 'volume' in source
+      ? mountArg({ type: 'volume', name: source.volume, destination: at, readOnly })
+      : mountArg({ type: 'bind', source: source.machinePath, destination: at, readOnly })])
+    return ['run', '--rm', '-i', '--network', 'none', '--cpu-shares', '256', '--name', name, ...given,
+      '--entrypoint', script ? 'sh' : 'restic', await this.helperImage(), ...(script ? ['-c', script, 'restic'] : []), ...args]
+  }
+
+  async restic(call: ResticCall, input?: AsyncIterable<Buffer>, stop?: AbortSignal): Promise<RunResult> {
+    stop?.throwIfAborted()
+    const name = this.resticName()
+    const { stdout, done, kill } = this.stream(await this.resticArgs(call, name), input)
+    // The container first: it would outlive the command that started it.
+    const end = () => void this.run(['rm', '--force', name], { timeoutMs: 60_000 }).catch(() => {}).finally(kill)
+    stop?.addEventListener('abort', end, { once: true })
+    const parts: Buffer[] = []
+    try {
+      for await (const part of stdout) parts.push(part as Buffer)
+      const result = await done
+      stop?.throwIfAborted()
+      return { ...result, stdout: Buffer.concat(parts).toString('utf8') }
+    } finally {
+      stop?.removeEventListener('abort', end)
+    }
+  }
+
+  async *resticRead(call: ResticCall): AsyncGenerator<Buffer> {
+    yield* this.out(await this.resticArgs(call))
   }
 
   private bind(dir: string, readonly = false): string {

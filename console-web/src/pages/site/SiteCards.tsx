@@ -5,6 +5,8 @@ import { Link } from '../../router'
 import { changeWords, pendingChanges } from '../dashboard/overview'
 import type { FleetHost } from '../dashboard/types'
 import { notifies, spanOf, whenIs } from '../dashboard/words'
+import { HourlyRows, hourlyWords } from '../backups/hourly'
+import { lockOf } from './locked'
 import { ceilingWords, copiesWords, healthWords, protectionWords } from './words'
 
 const Sub = ({ children }: { children: React.ReactNode }) => <p className="text-small text-text-secondary">{children}</p>
@@ -12,12 +14,12 @@ const tidy = 'normal-case tracking-normal'
 export const asideLink = 'normal-case tracking-normal text-small font-medium text-accent hover:underline'
 
 /** The site's runs: how many go now against how many at once, and what each run is given. */
-export function RunsCard({ host }: { host: FleetHost }) {
+export function RunsCard({ host, machines = 1 }: { host: FleetHost; machines?: number }) {
   const a = host.agents
   const c = host.figures ? ceilingWords(host.figures.ceilings) : null
   return (
     <FactCard title="Runs" help={<HowThisWorks topic="add-a-site" section="how-many-runs-at-once" className={tidy} />} aside={host.siteRegistered ? undefined : <StatePill>Not yet in HQ</StatePill>}>
-      <KeyValueRow label="Now">{a ? `${a.running} of ${a.maxAtOnce} at once` : c ? `— of ${c.atOnce} at once · HQ has not said` : '—'}</KeyValueRow>
+      <KeyValueRow label="Now">{a ? `${a.running} of ${a.maxAtOnce} at once${machines > 1 ? `, across ${machines} machines` : ''}` : c ? `— of ${c.atOnce} at once · HQ has not said` : '—'}</KeyValueRow>
       <KeyValueRow label="Each run">{c ? c.each : 'No figures yet'}</KeyValueRow>
     </FactCard>
   )
@@ -28,7 +30,7 @@ export function VersionCard({ host, target, now }: { host: FleetHost; target: Ho
   const install = host.figures?.installs.find(i => i.target === target)
   const planned = pendingChanges(host).filter(c => c.target === target)
   return (
-    <FactCard title="Version" aside={install && !install.healthy && install.state !== 'starting' ? <StatePill tone="danger">{install.state}</StatePill> : undefined}>
+    <FactCard title="Version" aside={install && !lockOf(host) && !install.healthy && install.state !== 'starting' ? <StatePill tone="danger">{install.state}</StatePill> : undefined}>
       <KeyValueRow label="Running">{install?.version ?? '—'}</KeyValueRow>
       <KeyValueRow label="Planned">{planned.length === 0 ? 'none' : planned.map(c => `${changeWords(c)} ${whenIs(c.at, now)}`).join('; ')}</KeyValueRow>
     </FactCard>
@@ -36,8 +38,16 @@ export function VersionCard({ host, target, now }: { host: FleetHost; target: Ho
 }
 
 /** The last backup, where backups are kept, and — with no backup location — what is at stake. */
-export function BackupsCard({ host, now, backupsTo, next = false }: { host: FleetHost; now: Date; backupsTo: string; next?: boolean }) {
+export function BackupsCard({ host, members = [], now, backupsTo, next = false }: { host: FleetHost; members?: readonly FleetHost[]; now: Date; backupsTo: string; next?: boolean }) {
   const b = host.figures?.backups
+  const hourly = hourlyWords(host, members, now)
+  if (hourly) {
+    return (
+      <FactCard title="Backups" help={<HowThisWorks topic="backups-and-restoring" className={tidy} />} aside={hourly.pill ? <StatePill tone={hourly.pill.tone}>{hourly.pill.label}</StatePill> : undefined}>
+        <HourlyRows words={hourly} />
+      </FactCard>
+    )
+  }
   return (
     <FactCard title="Backups" help={<HowThisWorks topic="backups-and-restoring" className={tidy} />} aside={b && !b.locationSet ? <StatePill tone="warning">On this machine only</StatePill> : undefined}>
       {!b ? <Sub>No figures yet.</Sub> : (
@@ -61,9 +71,11 @@ export function BackupsCard({ host, now, backupsTo, next = false }: { host: Flee
 /** The machine's health: what fills up, and a verdict. */
 export function HealthCard({ figures, copiesBytes }: { figures: HostFigures; copiesBytes?: number | null }) {
   const w = healthWords(figures)
+  const { problem } = figures.machine
   const copies = copiesWords(figures.resources.disk, copiesBytes)
   return (
-    <FactCard title="Health" aside={<StatePill tone={w.tone}>{w.verdict}</StatePill>}>
+    <FactCard title="Health" aside={<StatePill tone={problem ? 'danger' : w.tone}>{problem ? 'Needs attention' : w.verdict}</StatePill>}>
+      {problem && <Say warn>{problem}</Say>}
       <KeyValueRow label="Disk">{w.disk}</KeyValueRow>
       {copies && <KeyValueRow label="Branch copies">{copies}</KeyValueRow>}
       <KeyValueRow label="Memory">{w.memory}</KeyValueRow>

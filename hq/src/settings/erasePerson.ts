@@ -32,7 +32,9 @@ import { getPersonImagesDir } from '../server/hqStoragePaths'
 import { PERSON_SELECT, personSummary } from '../server/identity/personSummary'
 import { MEMBERSHIP_METHODS } from '@agenthix/core'
 import { heldInstructionRows, deliverHeldInstructionsTo } from '../sites/heldInstructions'
+import { computersOfProjects } from '../computers/leaving'
 import { sitesForProject } from '../sites/membershipEnding'
+import { personFilesThatStay } from '../sites/filesThatStay'
 import { Logger } from '../server/utils/logger'
 import { deletePlaceRecordsOf } from '../secrets/placeDeletion'
 import { personSkillErasure } from '../assets/conversation/usedSkillErase'
@@ -117,7 +119,7 @@ async function removeOwnStorage(userId: string, siteId: string | null): Promise<
 export const erasePerson = async (
   { userId, confirm }: { userId: string; confirm: string },
   context: Ctx,
-): Promise<{ ok: true }> => {
+): Promise<{ ok: true; stays: string[] }> => {
   await requireRole(context, 'ADMIN', 'Erasing a person')
   const row = await prisma.user.findUnique({ where: { id: userId }, select: PERSON_SELECT })
   if (!row) throw new HttpError(404, 'Person not found')
@@ -135,6 +137,7 @@ export const erasePerson = async (
   await deleteOwnSessionsOnSites(sessions)
   const storageSite = await resolveStorageSite({ ownerType: 'user', ownerId: userId }).catch(() => null)
   const ownProjects = await ownProjectsToErase(userId)
+  const stays = await personFilesThatStay(userId)
   // In a closed project the task carries on once it is reopened (questions/unseen.ts).
   const waitedOn = await prisma.question.findMany({ where: { forUserId: userId, askedByAgentId: { not: null }, state: 'OPEN', project: OPEN_PROJECT }, select: { taskId: true } })
   const instructSites = new Set<string>()
@@ -159,6 +162,7 @@ export const erasePerson = async (
   // A conversation other people are in is never deleted because they are erased: they leave it (as Remove already
   // did), and only those no other person is in are deleted, whoever opened them.
   const left = await removePersonEverywhere(userId)
+  const endTheirComputers = await computersOfProjects(ownProjectIds)
   await prisma.$transaction([
     // Told to every site that holds any of their projects' homes and containers; a site that is down gets it later.
     prisma.heldSiteInstruction.createMany({
@@ -216,11 +220,12 @@ export const erasePerson = async (
     prisma.user.update({ where: { id: userId }, data: { displayName: null, avatarUrl: null, avatarRecipe: Prisma.DbNull, coverUrl: null, coverRecipe: Prisma.DbNull, erasedAt: new Date() } }),
   ])
   void deliverHeldInstructionsTo(instructSites)
+  void endTheirComputers()
   for (const taskId of new Set(waitedOn.flatMap(q => (q.taskId ? [q.taskId] : [])))) await wakeIfAnswered(taskId)
   await declineWaitingInThreads(taskThreadIds)
   await afterDepartures(left, context.user!.id)
   await removeOwnStorage(userId, storageSite)
   for (const p of ownProjects) await removeProjectStorageOnSite(p.id, p.siteId)
   await fs.rm(getPersonImagesDir(userId), { recursive: true, force: true })
-  return { ok: true }
+  return { ok: true, stays }
 }

@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
-import { useAction, deleteProject } from 'wasp/client/operations'
+import { useAction, useQuery, deleteProject, getFilesThatStay } from 'wasp/client/operations'
 import { Button, Modal } from '@agenthix/ui/primitives'
 import { INPUT } from './Part'
+import { FilesThatStay } from '../../../sites/components/FilesThatStay'
 import type { DeleteOffer } from './settingsRights'
 import type { SettingsProject } from './types'
 import { ShowAttention } from '@agenthix/ui/attention'
@@ -19,6 +20,8 @@ export function DeleteSection({ project, offer }: { project: SettingsProject; of
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState('')
   const [typed, setTyped] = useState('')
+  const [left, setLeft] = useState<string[] | null>(null)
+  const { data: stays, error: unknown } = useQuery(getFilesThatStay, { projectId: project.id }, { enabled: open && left === null })
   const matches = typed.trim().toUpperCase() === project.key
 
   if (offer === 'none') return null
@@ -31,8 +34,9 @@ export function DeleteSection({ project, offer }: { project: SettingsProject; of
     setBusy(true)
     setProblem('')
     try {
-      await remove({ projectId: project.id })
-      navigate('/projects')
+      const done = await remove({ projectId: project.id })
+      if (done?.stays?.length) setLeft(done.stays)
+      else navigate('/projects')
     } catch (err) {
       setProblem(pressFailureWords(err, 'Could not delete the project'))
       setBusy(false)
@@ -43,8 +47,13 @@ export function DeleteSection({ project, offer }: { project: SettingsProject; of
     <div className="space-y-2">
       <p className="text-small text-text-muted">Deletes the project with all its boards, tasks and files. Organisation admins only.</p>
       <Button variant="danger" size="sm" onClick={() => setOpen(true)}>Delete project…</Button>
-      <Modal open={open} onClose={close} title={`Delete ${project.name}?`} maxWidth="max-w-md">
+      <Modal open={left !== null} onClose={() => navigate('/projects')} title={`${project.name} is deleted`} maxWidth="max-w-md">
+        <FilesThatStay lines={left ?? []} />
+        <div className="mt-5 flex justify-end"><Button onClick={() => navigate('/projects')}>Close</Button></div>
+      </Modal>
+      <Modal open={open && left === null} onClose={close} title={`Delete ${project.name}?`} maxWidth="max-w-md">
         <p className="text-body text-text-secondary">This deletes the project with all its boards, tasks and files. It cannot be undone.</p>
+        <div className="mt-3 empty:hidden"><FilesThatStay lines={stays} failed={!!unknown} /></div>
         <label htmlFor="delete-confirm" className="mt-4 block text-small font-medium text-text-secondary">
           Type the project&apos;s key, <span className="font-mono text-text-primary">{project.key}</span>, to delete it
         </label>
