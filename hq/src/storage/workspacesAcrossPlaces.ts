@@ -10,6 +10,7 @@ import type { SiteSilence } from '@agenthix/core'
 import { getMyStorageQuery } from './queries'
 import { isOrgFeatureOn } from '../features/switches'
 import { worksInProjectsFilter } from '../projects/membership'
+import { siteAsShown } from '../shared/siteName'
 
 export type WorkspaceAcrossPlaces = {
   id: string
@@ -20,7 +21,8 @@ export type WorkspaceAcrossPlaces = {
   place: { ownerType: 'project' | 'user'; ownerId: string; key: string | null; name: string }
 }
 
-export type PlaceOption = { ownerType: 'project' | 'user'; ownerId: string; key: string | null; name: string; mayAdd: boolean }
+/** `siteLabel`: on the person's own storage only, the site that holds it, or none before its first use. */
+export type PlaceOption = { ownerType: 'project' | 'user'; ownerId: string; key: string | null; name: string; mayAdd: boolean; siteLabel?: string | null }
 
 export type WorkspacesAcrossPlaces = { workspaces: WorkspaceAcrossPlaces[]; places: PlaceOption[]; unanswered: SiteSilence[] }
 
@@ -37,9 +39,11 @@ export const getWorkspacesAcrossPlacesQuery = async (_args: unknown, context: { 
     : []
   const running = new Set(previews.map(p => p.workspaceId))
 
+  const own = await prisma.userStoragePlacement.findUnique({ where: { userId: me }, select: { site: { select: { label: true, isDefault: true } } } })
   const places: PlaceOption[] = groups.map(g => ({
     ownerType: g.ownerType, ownerId: g.ownerId, key: g.place?.key ?? null, name: g.place?.name ?? 'Chat',
     mayAdd: g.ownerType === 'user' || mayWork.has(g.ownerId),
+    ...(g.ownerType === 'user' ? { siteLabel: siteAsShown(own?.site ?? null)?.label ?? null } : {}),
   }))
   const workspaces = groups.flatMap(g => g.workspaces.map((w): WorkspaceAcrossPlaces => ({
     id: w.id, name: w.name, repoUrl: w.repoUrl, siteLabel: w.siteLabel, previewRunning: running.has(w.id),

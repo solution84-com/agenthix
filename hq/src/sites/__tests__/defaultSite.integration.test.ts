@@ -59,11 +59,11 @@ describe('the default site against a real database', () => {
     expect((await prisma.executionSite.findMany())).toHaveLength(1)
   })
 
-  it("takes the name of the machine HQ starts on, moved or restored there", async () => {
+  it("keeps its name when HQ starts on another machine, moved or restored there", async () => {
     await ensureDefaultSite()
     process.env.HQ_MACHINE_NAME = 'lab-02'
-    expect(await ensureDefaultSite()).toBe('updated')
-    expect(await prisma.executionSite.findMany()).toMatchObject([{ isDefault: true, label: 'lab-02', credentialHash: hashCredential(SECRET) }])
+    expect(await ensureDefaultSite()).toBe('unchanged')
+    expect(await prisma.executionSite.findMany()).toMatchObject([{ isDefault: true, label: 'hq-box', credentialHash: hashCredential(SECRET) }])
   })
 
   it('writes nothing without a secret, and leaves an existing default row alone', async () => {
@@ -139,6 +139,23 @@ describe('the default site against a real database', () => {
     await authenticateSite('new-id', SECRET)
     expect(await prisma.workspacePlacement.count({ where: { siteId: 'new-id' } })).toBe(1)
     expect(await prisma.workspacePlacement.count()).toBe(2)
+  })
+
+  it('adopting a new id marks the working copies the lost database knew as gone, and no other site\'s', async () => {
+    await ensureDefaultSite()
+    const row = await prisma.executionSite.findFirstOrThrow()
+    const other = await prisma.executionSite.create({ data: { siteId: 'elsewhere', label: 'elsewhere' } })
+    const copyOn = async (siteId: string, folderId: string) => {
+      const branch = await prisma.workspaceBranch.create({ data: { workspaceId: `ws-${folderId}`, ownerType: 'user', ownerId: 'u1', userId: 'u1', name: folderId } })
+      await prisma.branchCopy.create({ data: { branchId: branch.id, siteId, folderId, state: 'READY' } })
+    }
+    await copyOn(row.id, 'lost')
+    await copyOn(other.id, 'kept')
+
+    await authenticateSite('new-id', SECRET)
+
+    const states = await prisma.branchCopy.findMany({ select: { folderId: true, state: true }, orderBy: { folderId: 'asc' } })
+    expect(states).toEqual([{ folderId: 'kept', state: 'READY' }, { folderId: 'lost', state: 'REMOVED' }])
   })
 
   it('the very first pairing adopts the site\'s id without failing when nothing names the placeholder', async () => {

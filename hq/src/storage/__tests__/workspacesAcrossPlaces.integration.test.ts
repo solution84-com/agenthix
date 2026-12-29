@@ -54,6 +54,15 @@ describe('the Workspaces view @SC-657', () => {
     ])
   })
 
+  it('names the site that holds the person’s own storage, which need not be HQ’s own', async () => {
+    const me = await createUser()
+    const chat = async () => (await getWorkspacesAcrossPlacesQuery(undefined, ctx(me))).places.find(p => p.ownerType === 'user')?.siteLabel
+    expect(await chat()).toBeNull()
+    const site = await prisma.executionSite.create({ data: { siteId: 'site-b', label: 'Build server' } })
+    await prisma.userStoragePlacement.create({ data: { userId: me.id, siteId: site.id } })
+    expect(await chat()).toBe('Build server')
+  })
+
   it('leaves out the workspaces of a project the person is not in, and names the site that did not answer', async () => {
     const me = await createUser()
     const other = await createUser()

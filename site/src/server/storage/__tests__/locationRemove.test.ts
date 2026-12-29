@@ -61,6 +61,13 @@ afterEach(async () => {
 })
 
 describe('location.remove — a whole owner', () => {
+  it('removes a folder that was closed to writing, with what is in it', async () => {
+    const owner = await seedProject('p1')
+    await fs.chmod(path.join(owner, 'workspaces', 'ws-1'), 0o555)
+    expect(await removeLocation({ loc: { ownerType: 'project', ownerId: 'p1' }, wholeOwner: true })).toEqual({ removed: true })
+    expect(await exists(placeDir('project', 'p1'))).toBe(false)
+  })
+
   it('deletes the place\'s entire folder, its container/ half included, and says it did', async () => {
     const owner = await seedProject('proj-1')
     expect(await removeLocation({ loc: { ownerType: 'project', ownerId: 'proj-1' }, wholeOwner: true })).toEqual({ removed: true })

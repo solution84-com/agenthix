@@ -30,12 +30,13 @@ export const boardPlaces = (projects: PlaceProject[]): NewPlace[] => places(proj
 /** Where a workspace may be added, each with the site it would be on. */
 export function workspacePlaces(across: WorkspacesAcrossPlaces | undefined, projects: PlaceProject[], sites: PlaceSite[]): NewPlace[] {
   const labelOf = (id: string | null | undefined) => sites.find(s => s.id === id)?.label ?? null
+  // Where a person's own storage goes the first time it is used.
   const defaultLabel = sites.find(s => s.isDefault && s.status !== 'REVOKED')?.label ?? null
   return (across?.places ?? []).filter(p => p.mayAdd).map(p => ({
     id: p.ownerId,
     value: p.key ?? CHAT_PLACE,
     name: p.name,
     key: p.key,
-    siteLabel: p.key ? labelOf(projects.find(pr => pr.id === p.ownerId)?.executionSiteId) : defaultLabel,
+    siteLabel: p.key ? labelOf(projects.find(pr => pr.id === p.ownerId)?.executionSiteId) : p.siteLabel ?? defaultLabel,
   }))
 }

@@ -20,7 +20,7 @@ const MIN_SECRET_LENGTH = 32
 const NAME = /^[^\u0000-\u001f\u007f-\u009f\u2028\u2029]{1,64}$/
 
 /**
- * HQ's own site is named after HQ's machine, as every site is after its own (host-management spec §6). The host service
+ * HQ's own site has the name of HQ's machine until a fleet admin gives it its own, and hq's relay always. The host service
  * gives the name (`HQ_MACHINE_NAME`); without it — a development run on the machine itself — the machine's host name.
  * A label only: nothing is found or trusted by it.
  */
@@ -63,12 +63,10 @@ export async function ensureDefaultSite(): Promise<'created' | 'updated' | 'unch
   }
 
   const revoked = existing.status === 'REVOKED'
-  // HQ may start on another machine — moved or restored there — and its site takes that machine's name.
-  const label = hqMachineName()
-  if (existing.credentialHash === credentialHash && !revoked && existing.label === label) return 'unchanged'
+  if (existing.credentialHash === credentialHash && !revoked) return 'unchanged'
   await prisma.executionSite.update({
     where: { id: existing.id },
-    data: { credentialHash, label, ...(revoked ? { status: 'REGISTERED' } : {}) },
+    data: { credentialHash, ...(revoked ? { status: 'REGISTERED' } : {}) },
   })
   return 'updated'
 }
@@ -119,13 +117,15 @@ function keepsSeededPlacements(lastSeenAt: Date | null): boolean {
 /**
  * A workspace's placement holds the site row's own id as a plain string, with no foreign key. A site that comes back
  * with a new id of its own has lost its database, so the workspaces placed on it are gone with it.
- * Rows that follow the ExecutionSite row's own id (UserStoragePlacement,
- * Project) are not touched.
+ * So are the branches' working copies on it, whose rows say so, or a branch's next run would be sent to one.
+ * Rows that say where something is placed next as well as now (UserStoragePlacement, OrgKnowledgePlacement, Project)
+ * are not touched.
  */
 async function clearRowsNamingSite(tx: Prisma.TransactionClient, rowId: string): Promise<number> {
   const where = { siteId: rowId }
   const results = [
     await tx.workspacePlacement.deleteMany({ where }),
+    await tx.branchCopy.updateMany({ where: { ...where, state: { not: 'REMOVED' } }, data: { state: 'REMOVED', removedAt: new Date() } }),
   ]
   return results.reduce((total, r) => total + r.count, 0)
 }
