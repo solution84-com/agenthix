@@ -50,6 +50,10 @@ Agenthix, not for its developers. The rule for when an entry is written is in
 
 ### Fixed
 
+- **A run that waits more than 15 minutes for its turn starts when it comes.** It used to fail.
+- **A run that starts while the host service is starting again waits for it**, for up to a minute. It used to fail at once.
+- **A task run keeps the person it started with.** If the task gets a new person while it runs, the run doesn't take on
+  their access.
 - **Closing a project that fails part-way leaves it as it was**: open, with its tasks back in line and their start times kept.
 - **One skill proposal can't be published twice** when two reviewers accept it at the same moment.
 - **A workflow run ends in HQ even when some of its output could not be scanned for secrets.** It used to stay running.

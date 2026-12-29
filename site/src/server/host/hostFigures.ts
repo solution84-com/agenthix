@@ -23,12 +23,15 @@ const logger = new Logger('hostFigures')
 export const HOST_FIGURES_REFRESH_MS = 30_000
 const READ_TIMEOUT_MS = 5_000
 const MAX_ANSWER_BYTES = 1024 * 1024
+/** How long a run waits where the protections aren't known: the host service may be starting again, or its machine very busy. */
+const UNKNOWN_WAIT_MS = 60_000
+const UNKNOWN_AGAIN_MS = 5_000
 /** The host service checks the protections every minute; a check older than this does not count. */
 export const PROTECTIONS_FRESH_MS = 3 * 60_000
 
 export type HostReading = {
   ceilings: HostCeilings
-  protections: { holding: boolean; checkedAt: number; rules: ProtectionRule[]; drops: ProtectionDrop[] | null; publicAddressKnown: boolean }
+  protections: { holding: boolean; checkedAt: number; rules: ProtectionRule[]; drops: ProtectionDrop[] | null; publicAddressKnown: boolean; publicAddresses: string[] }
   /** The machine's memory and processor use, as whole percents only (live preview capacity); null when not given. */
   use: { memoryPercent: number | null; cpuPercent: number | null }
   readAt: number
@@ -99,11 +102,12 @@ export function parseReading(answer: unknown, readAt: number): HostReading | nul
   if (a.ok !== true || !a.result || typeof a.result !== 'object') return null
   const r = a.result as { ceilings?: unknown; protections?: unknown; resources?: unknown }
   const ceilings = parseHostCeilings(r.ceilings)
-  const p = r.protections as { holding?: unknown; checkedAt?: unknown; rules?: unknown; drops?: unknown; publicAddressKnown?: unknown } | null | undefined
+  const p = r.protections as { holding?: unknown; checkedAt?: unknown; rules?: unknown; drops?: unknown; publicAddressKnown?: unknown; publicAddresses?: unknown } | null | undefined
   const checkedAt = typeof p?.checkedAt === 'string' ? Date.parse(p.checkedAt) : NaN
   if (!ceilings || typeof p?.holding !== 'boolean' || Number.isNaN(checkedAt)) return null
   const rules = Array.isArray(p.rules) ? RULE_NAMES.filter(n => (p.rules as unknown[]).includes(n)) : []
-  return { ceilings, protections: { holding: p.holding, checkedAt, rules, drops: readDrops(p.drops), publicAddressKnown: p.publicAddressKnown === true }, use: readUse(r.resources), readAt }
+  const publicAddresses = Array.isArray(p.publicAddresses) ? p.publicAddresses.filter((a): a is string => typeof a === 'string' && net.isIPv4(a)) : []
+  return { ceilings, protections: { holding: p.holding, checkedAt, rules, drops: readDrops(p.drops), publicAddressKnown: p.publicAddressKnown === true, publicAddresses }, use: readUse(r.resources), readAt }
 }
 
 /** What a run that did not start says, in the words the person reads in its conversation. */
@@ -117,6 +121,7 @@ export class HostFigures {
   // The scheduled changes' notices the host service offers, which the site passes to hq (scheduledRelay.ts).
   private notices: ScheduledChangeNotice[] = []
   private noticeListeners = new Set<() => void>()
+  private reading: Promise<HostReading | null> | null = null
 
   constructor(
     private readonly socket: string | undefined,
@@ -148,7 +153,12 @@ export class HostFigures {
     return () => { this.noticeListeners.delete(listener) }
   }
 
-  async refresh(): Promise<HostReading | null> {
+  /** One reading at a time: whoever asks meanwhile gets that one. */
+  refresh(): Promise<HostReading | null> {
+    return this.reading ??= this.readOnce().finally(() => { this.reading = null })
+  }
+
+  private async readOnce(): Promise<HostReading | null> {
     if (!this.socket) return null
     let reading: HostReading | null
     try {
@@ -175,15 +185,36 @@ export class HostFigures {
   }
 
   /**
+   * Whether an agent may start now, by a reading no older than the refresh. Null when that isn't known: the host service
+   * gave none, or hasn't checked the protections since it started, or not lately.
+   */
+  private async holding(): Promise<boolean | null> {
+    const checkedLately = (r: HostReading | null) => r && this.now() - r.protections.checkedAt <= PROTECTIONS_FRESH_MS ? r : null
+    const last = this.last && this.now() - this.last.readAt < HOST_FIGURES_REFRESH_MS ? checkedLately(this.last) : null
+    return (last ?? checkedLately(await this.refresh()))?.protections.holding ?? null
+  }
+
+  /**
    * Why no agent may start now; null when one may. Read again when the last reading is older than the refresh,
    * so a run never starts on a reading the host service has since changed by more than that.
    */
   async protectionsProblem(): Promise<string | null> {
+    return !this.socket || await this.holding() ? null : PROTECTIONS_MISSING
+  }
+
+  /**
+   * `protectionsProblem` for a run, which waits a while where the answer isn't known rather than fail: the protections may
+   * well hold, and it starts only once they are known to. Where they are known not to, it is refused at once.
+   */
+  async protectionsProblemForRun(stillWanted: () => Promise<boolean> = async () => true): Promise<string | null> {
     if (!this.socket) return null
-    const fresh = this.last && this.now() - this.last.readAt < HOST_FIGURES_REFRESH_MS ? this.last : await this.refresh()
-    if (!fresh) return PROTECTIONS_MISSING
-    const { holding, checkedAt } = fresh.protections
-    return holding && this.now() - checkedAt <= PROTECTIONS_FRESH_MS ? null : PROTECTIONS_MISSING
+    const until = this.now() + UNKNOWN_WAIT_MS
+    for (;;) {
+      const holding = await this.holding()
+      if (holding) return null
+      if (holding === false || this.now() >= until || !(await stillWanted())) return PROTECTIONS_MISSING
+      await new Promise(r => setTimeout(r, UNKNOWN_AGAIN_MS))
+    }
   }
 
   /**
@@ -205,6 +236,11 @@ export class HostFigures {
   /** What each rule dropped, by agent address, as last read; null where the host service does not count them. */
   drops(): ProtectionDrop[] | null {
     return this.last?.protections.drops ?? null
+  }
+
+  /** The public addresses this machine is seen from, as last read: its router's own, when it is behind one. */
+  publicAddresses(): string[] {
+    return this.last?.protections.publicAddresses ?? []
   }
 
   /** The machine's memory and processor use as last read, in whole percents. */

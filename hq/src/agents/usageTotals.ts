@@ -58,8 +58,7 @@ function add(t: UsageTotals, row: RunUsageRow): void {
 }
 
 /**
- * The person a run is on behalf of: the one its dispatch named (a person
- * started it), else a chat's person, else its task's person (adr-0089, adr-0095).
+ * The person a run is on behalf of: the one its dispatch named, else a chat's person, else its task's person (adr-0089, adr-0095).
  */
 export function runPerson(row: RunUsageRow, session: UsageSession | undefined): string | null {
   if (row.onBehalfOfUserId) return row.onBehalfOfUserId

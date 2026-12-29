@@ -1,4 +1,5 @@
 import { CAPABILITY_RENEWAL_FRACTION } from '@agenthix/core'
+import { decodeJwt } from 'jose'
 
 /**
  * §2a proactive renewal: renew at CAPABILITY_RENEWAL_FRACTION of TTL; on failure
@@ -14,6 +15,18 @@ import { CAPABILITY_RENEWAL_FRACTION } from '@agenthix/core'
 export interface CapabilityHolder {
   jwt: string
   expiresAt: number // epoch ms
+}
+
+/**
+ * A run's capability as it was dispatched, for its renewal to start before the run does: a run can wait for its turn, or
+ * for a machine with room, for longer than a capability lasts. Nothing is trusted from it here: the launch verifies it.
+ */
+export function holdCapability(jwt: string): CapabilityHolder {
+  try {
+    return { jwt, expiresAt: (decodeJwt(jwt).exp ?? 0) * 1000 }
+  } catch {
+    return { jwt, expiresAt: 0 }
+  }
 }
 
 const RETRY_INTERVAL_MS = 60_000

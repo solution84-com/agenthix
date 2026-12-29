@@ -155,7 +155,7 @@ behalf of that run's person.
   a Planner in it, or removed from the organisation), every unfinished task done on their behalf there that has an agent or a run is set to Needs you at once
   with a reason that says so, and the rest stay as they are: no start is made on behalf of someone who can't work there, whenever it
   is asked for. Of those held, a running one is stopped, unless the person is being removed or is leaving, where a run
-  in progress finishes first and the admin may instead hand their open tasks to another member
+  in progress is not stopped, though what it asks of HQ from then on is refused as theirs, and the admin may instead hand their open tasks to another member
   (`hq/src/projects/openTaskHandover.ts`). Changing who can see a project's tasks takes the work from nobody. A task is never given to
   another person automatically.
 - **Anyone who works in the project may change its owner**

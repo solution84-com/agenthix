@@ -27,7 +27,7 @@ const host = vi.hoisted(() => ({
 }))
 vi.mock('../../../server/host/hostFigures', () => ({
   hostFigures: {
-    protectionsProblem: async () => host.problem,
+    protectionsProblemForRun: async () => host.problem,
     machineCeilings: () => host.ceilings,
     onChange: () => {},
   },
@@ -86,6 +86,19 @@ describe('a site the host service runs', () => {
     const manager = new AgentContainerManager()
     await manager.ensureRunning(KEY, CTX, MOUNTS)
     host.problem = 'This run did not start: the protections are not in place.'
+    await expect(manager.ensureRunning(KEY, CTX, MOUNTS)).rejects.toBeInstanceOf(ReadableRunError)
+    expect(runs).toHaveLength(1)
+  })
+
+  it('starts none where they stopped holding while its container waited to start @SC-825', async () => {
+    const manager = new AgentContainerManager()
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the mock stands in for every execFile overload
+    const before = mockExecFile.getMockImplementation() as any
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- as above
+    mockExecFile.mockImplementation(((...a: any[]) => {
+      if (a[1]?.[0] === 'run') host.problem = 'This run did not start: the protections are not in place.'
+      return before(...a)
+    }) as never)
     await expect(manager.ensureRunning(KEY, CTX, MOUNTS)).rejects.toBeInstanceOf(ReadableRunError)
     expect(runs).toHaveLength(1)
   })

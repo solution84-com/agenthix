@@ -19,6 +19,8 @@ const socket = vi.hoisted(() => ({ emitTaskUpdated: vi.fn() }))
 vi.mock('../../server/socket', () => socket)
 
 import { reconcileSite, type EmitStatus } from '../reconcileService'
+import { claimTask } from '../taskSlotClaim'
+import { startEnds } from '../startsUnderWay'
 import * as siteStore from '../../test/fakes/siteRuntimeStore'
 
 const NO_RECORD = "site has no record of this task's run"
@@ -117,6 +119,24 @@ describe('what reconciling does', () => {
     await reconcileSite(here.siteId, emitStatus)
     expect((await stateOf(task.id)).runState).toBe('RUN_ACTIVE')
     expect(emitStatus).not.toHaveBeenCalled()
+  })
+
+  it('leaves a task alone while it is being handed to the site, whose newest run of it is still an earlier one', async () => {
+    const here = await ensureExecutionSite()
+    const where = await agentInProject({ executionSiteId: here.id })
+    const [paused, first] = [await addTask(where), await addTask({ ...where, agent: await createAgent() })]
+    siteStore.addRun(here.siteId, { id: 'run-paused', taskId: paused.id, agentId: where.agent.id, status: 'CANCELLED', error: 'Paused for the move of its files to another machine.' })
+    for (const task of [paused, first]) expect(await claimTask(task.id, task.assignedAgentId!, where.project.id, 'person', where.person.id)).toBe('claimed')
+
+    await reconcileSite(here.siteId, emitStatus)
+    expect(emitStatus).not.toHaveBeenCalled()
+    for (const task of [paused, first]) expect((await stateOf(task.id)).runState).toBe('RUN_ACTIVE')
+
+    // The hand-over ended without a run being recorded: now they are reconciled as any other.
+    for (const task of [paused, first]) startEnds(task.id)
+    await reconcileSite(here.siteId, emitStatus)
+    expect(emitStatus).toHaveBeenCalledTimes(1)
+    expect(await stateOf(first.id)).toMatchObject({ runState: 'RUN_FAILED', runStateReason: NO_RECORD })
   })
 
   it('stops quietly when the site goes away again mid-sweep, changing nothing', async () => {

@@ -35,7 +35,7 @@ vi.mock('../boundaryClaudeHome', async () => {
 import { createRunLaunchSink, releaseRunResources } from '../runCleanup'
 import { clearRunCredential, writeRunCredential } from '../boundaryClaudeHome'
 import { credentialHomeInUse, serialiseCredentialHome } from '../agentCredentials'
-import type { RunLaunchSink } from '../runLaunch'
+import type { RunLaunchSink } from '../runLaunchSink'
 import { writePinnedMemory } from '../pinnedMemoryFiles'
 
 const document = (expiresAt: number) => JSON.stringify({ claudeAiOauth: { accessToken: 't', expiresAt } })
@@ -72,7 +72,7 @@ describe("a run's credential leaves the home with the last run using it", () => 
     const sink = await arrive()
     expect(await exists(credentialFile())).toBe(true)
 
-    await releaseRunResources(sink, null)
+    await releaseRunResources(sink)
 
     expect(await exists(credentialFile())).toBe(false)
     expect(credentialHomeInUse(home)).toBe(false)
@@ -82,10 +82,10 @@ describe("a run's credential leaves the home with the last run using it", () => 
     const a = await arrive()
     const b = await arrive()
 
-    await releaseRunResources(a, null)
+    await releaseRunResources(a)
     expect(await exists(credentialFile())).toBe(true)
 
-    await releaseRunResources(b, null)
+    await releaseRunResources(b)
     expect(await exists(credentialFile())).toBe(false)
   })
 
@@ -97,8 +97,8 @@ describe("a run's credential leaves the home with the last run using it", () => 
 
     expect(await exists(credentialFile())).toBe(true)
 
-    await releaseRunResources(second, null)
-    await releaseRunResources(first, null)
+    await releaseRunResources(second)
+    await releaseRunResources(first)
     expect(await exists(credentialFile())).toBe(false)
   })
 
@@ -109,7 +109,7 @@ describe("a run's credential leaves the home with the last run using it", () => 
     await writeRunCredential(home, { kind: 'apiKey', provider: 'anthropic', apiKey: 'k' } as never)
 
     expect(await exists(credentialFile())).toBe(false)
-    await releaseRunResources(sink, null)
+    await releaseRunResources(sink)
   })
 
   it('stays for a run that has named its home but not yet written its credential', async () => {
@@ -120,11 +120,11 @@ describe("a run's credential leaves the home with the last run using it", () => 
     const b = createRunLaunchSink()
     b.claudeHome = home
 
-    await releaseRunResources(a, null)
+    await releaseRunResources(a)
     expect(await exists(credentialFile())).toBe(true)
 
     await writeRunCredential(home, SUBSCRIPTION)
-    await releaseRunResources(b, null)
+    await releaseRunResources(b)
     expect(await exists(credentialFile())).toBe(false)
   })
 
@@ -138,7 +138,7 @@ describe("a run's credential leaves the home with the last run using it", () => 
     const blocker = serialiseCredentialHome(home, () => new Promise<void>(r => { release = r }))
     await vi.waitFor(() => expect(release).toBeTypeOf('function'))
 
-    const ending = releaseRunResources(a, null)
+    const ending = releaseRunResources(a)
     const b = createRunLaunchSink()
     b.claudeHome = home
     release()
@@ -147,7 +147,7 @@ describe("a run's credential leaves the home with the last run using it", () => 
 
     expect(vi.mocked(clearRunCredential)).not.toHaveBeenCalled()
     expect(await exists(credentialFile())).toBe(true)
-    await releaseRunResources(b, null)
+    await releaseRunResources(b)
     expect(await exists(credentialFile())).toBe(false)
   })
 
@@ -155,10 +155,10 @@ describe("a run's credential leaves the home with the last run using it", () => 
     const running = await arrive()
     const failedEarly = createRunLaunchSink()   // failed at capability verification, say
 
-    await releaseRunResources(failedEarly, null)
+    await releaseRunResources(failedEarly)
     expect(await exists(credentialFile())).toBe(true)
 
-    await releaseRunResources(running, null)
+    await releaseRunResources(running)
     expect(await exists(credentialFile())).toBe(false)
   })
 
@@ -169,18 +169,18 @@ describe("a run's credential leaves the home with the last run using it", () => 
     const failed = await arrive()
     failed.containerName = null
 
-    await releaseRunResources(failed, null)
+    await releaseRunResources(failed)
     expect(h.markRunEnd).toHaveBeenCalledTimes(0)
     expect(await exists(credentialFile())).toBe(true)
 
-    await releaseRunResources(running, null)
+    await releaseRunResources(running)
     expect(await exists(credentialFile())).toBe(false)
   })
 
   it('ends the run in its container', async () => {
     const sink = await arrive()
 
-    await releaseRunResources(sink, null)
+    await releaseRunResources(sink)
 
     expect(h.markRunEnd).toHaveBeenCalledWith('agent-container')
   })
@@ -189,17 +189,17 @@ describe("a run's credential leaves the home with the last run using it", () => 
     vi.mocked(clearRunCredential).mockRejectedValueOnce(Object.assign(new Error('EACCES'), { code: 'EACCES' }))
     const sink = await arrive()
 
-    await expect(releaseRunResources(sink, null)).resolves.toBeUndefined()
+    await expect(releaseRunResources(sink)).resolves.toBeUndefined()
   })
 
   it('gives up on a removal that hangs, and frees the home for the next one', async () => {
     process.env.AGENT_CONTAINER_ENDRUN_SECONDS = '0.05'
     vi.mocked(clearRunCredential).mockImplementationOnce(() => new Promise(() => { /* never settles */ }))
     const first = await arrive()
-    await expect(releaseRunResources(first, null)).resolves.toBeUndefined()
+    await expect(releaseRunResources(first)).resolves.toBeUndefined()
 
     const second = await arrive()
-    await releaseRunResources(second, null)
+    await releaseRunResources(second)
     expect(await exists(credentialFile())).toBe(false)
   })
 })
@@ -217,7 +217,7 @@ describe("a run's pinned memory leaves run staging when the run ends", () => {
     const folder = path.join(staging, 'pinned-memory', 'sess1')
     expect(await exists(path.join(folder, 'pinned.md'))).toBe(true)
 
-    await releaseRunResources(sink, null)
+    await releaseRunResources(sink)
 
     expect(await exists(folder)).toBe(false)
   })
@@ -239,13 +239,13 @@ describe("a run's scratch folder leaves with the run that registered it", () => 
       // A second launch of the same run, which skipped it as already going, took no scratch.
       const skipped = createRunLaunchSink()
       skipped.run = { id: 'run-live' } as never
-      await releaseRunResources(skipped, null)
+      await releaseRunResources(skipped)
       expect(await exists(folder)).toBe(true)
       expect(runScratchOf('run-live', 'sess1')).not.toBeNull()
 
       const owner = createRunLaunchSink()
       owner.scratchRunId = 'run-live'
-      await releaseRunResources(owner, null)
+      await releaseRunResources(owner)
       expect(await exists(path.join(runScratchFor(KEY), 'sess1', 'run-live'))).toBe(false)
       expect(runScratchOf('run-live', 'sess1')).toBeNull()
     } finally {
@@ -271,7 +271,7 @@ describe("a run's scratch folder leaves with the run that registered it", () => 
       await fs.mkdir(path.join(runScratchFor(KEY), 'sess1', 'run-stuck'))
       const sink = await arrive()
       sink.scratchRunId = 'run-stuck'
-      await expect(releaseRunResources(sink, null)).resolves.toBeUndefined()
+      await expect(releaseRunResources(sink)).resolves.toBeUndefined()
       expect(rmdir.mock.calls.some(([target]) => path.basename(String(target)) === 'run-stuck')).toBe(true)
       expect(await exists(credentialFile())).toBe(false)
       expect(h.markRunEnd).toHaveBeenCalledWith('agent-container')
